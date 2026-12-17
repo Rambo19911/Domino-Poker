@@ -1,4 +1,6 @@
 # systemd serviss Domino Poker multiplayer serverim.
+# Viens no TRIM servisiem; pārējie divi: domino-web.service (web klients, ports 3000) un
+# domino-admin.service (admin portāls, ports 3001).
 # Uzstādīšana (kā root uz VPS):
 #   sudo cp deploy/domino-poker.service /etc/systemd/system/
 #   sudo systemctl daemon-reload && sudo systemctl enable --now domino-poker

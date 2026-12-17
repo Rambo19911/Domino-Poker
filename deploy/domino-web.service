@@ -1,0 +1,30 @@
+# systemd serviss Domino Poker web klientam (Next.js, ports 3000).
+# Viens no TRIM servisiem reālajā izvietojumā:
+#   domino-poker.service  — multiplayer serveris (ports 4000)
+#   domino-web.service    — web klients (ports 3000)
+#   domino-admin.service  — admin portāls (ports 3001)
+# Priekšā stāv Caddy vai nginx (sk. Caddyfile.example / nginx.conf.example).
+# Uzstādīšana (kā root uz VPS):
+#   sudo cp deploy/domino-web.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now domino-web
+# Pirms tam: `npm ci && npm run build` repozitorija saknē.
+
+[Unit]
+Description=Domino Poker web klientam (Next.js)
+After=network.target
+
+[Service]
+Type=simple
+User=domino
+Group=domino
+WorkingDirectory=/opt/domino-poker/apps/web
+Environment=NODE_ENV=production
+# Next raksta kešu zem $HOME; servisa lietotājam nav savas mājas mapes.
+Environment=HOME=/opt/domino-poker
+# Klausās tikai uz loopback — no ārpuses sasniedzams tikai caur reverso starpniekserveri.
+ExecStart=/opt/domino-poker/node_modules/.bin/next start -H 127.0.0.1 -p 3000
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

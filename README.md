@@ -36,6 +36,12 @@ all in a fast, installable web app that works on desktop and mobile.
 - 🪙 **A gold-coin economy.** Register to claim a welcome bonus, earn coins by winning
   single-player games, and ante up in paid multiplayer rooms where the prize pot goes to the
   top finishers. Anonymous play always stays free and unaffected.
+- ✅ **Daily & weekly tasks.** Four daily single-player goals and four bigger weekly ones —
+  including special "boss" rooms with tougher bots — pay out coins when you claim them.
+- 💡 **Hints when you're stuck.** Up to three times per round, ask the trained bot what it
+  would play. Works in both single-player and multiplayer.
+- 🎰 **Domino Slots.** A 5×3 slot machine with 11 paylines and domino symbols, played with
+  the same gold coins. Every spin is decided on the server.
 - 🎨 **Unlockable themes.** Spend your coins in the in-game store on six animated background
   themes — *Twilight, Rain Drops, Pop Out, Confetti, Bubbles, Luminous*. Pure cosmetics: **no
   real money, no pay-to-win.**
@@ -110,6 +116,11 @@ economy** on top, kept fully **server-authoritative** so it can't be cheated:
 - **Paid multiplayer rooms**: a host can set an entry fee; each seated player pays it, and the
   prize pot is split **70/30** between the top two registered human finishers (bots and
   players who forfeit are excluded).
+- **Daily and weekly tasks**: win single-player games at a set difficulty and length, or
+  finish multiplayer games, then claim the reward. Daily tasks reset at 00:00 UTC, weekly
+  ones every Monday.
+- **Domino Slots**: bet coins per line on a 5×3 slot machine. Registered accounts only; the
+  server draws every result and settles the wallet.
 - **In-game store** (a coin *sink*, never real money): unlock six animated themes for a flat
   price each. Owned themes are tied to your account.
 
@@ -211,15 +222,16 @@ is deterministic and reproducible from the match seed — the shuffle "feel" is 
 apps/web         Next.js web app: single-player game, multiplayer lobby/table UI, auth/profile,
                  coins, store, 21-language UI, PWA
 apps/server      Authoritative multiplayer server (gateway, rooms, timers, storage, chat,
-                 auth, wallet, stats)
+                 auth, wallet, stats, daily/weekly tasks, slots)
 apps/admin       Separate internal "Game Manager" portal (players, moderation, analytics)
 packages/core    Pure TypeScript rules, scoring, state, AI — incl. the `multiplayer/` zone
+                 and the `slots/` math
 packages/shared  Protocol contracts + single-source economy constants — one source of truth
 packages/ai_bot  Trained single-player bot (ISMCTS); `engine` + `ai` consumed by apps/web
                  (standalone repo: github.com/Rambo19911/Domino_Poker_MAX_BOT)
 tools/simulators Headless full-game simulator (determinism + invariant stress tests)
 tools/load-test  Local WebSocket load generator (npm run load:local)
-deploy           Deployment examples (Dockerfile, systemd, nginx, Caddy, backups)
+deploy           Deployment examples (three systemd units, Caddy or nginx, Dockerfile, backups)
 docs             Rules, scoring examples, and design notes
 Screenshots      Public README screenshots
 ```
@@ -351,13 +363,17 @@ bot-fill, real-time play, server turn timers + timeout auto-play, reconnect; lob
 live translation; SQLite/PostgreSQL persistence; a local load test; optional accounts with
 profiles, avatars, stats, and a global leaderboard; the gold-coin economy (welcome bonus,
 single-player rewards, paid multiplayer rooms with 70/30 pot split); an in-game cosmetics
-store with six animated themes; deep per-player statistics; a 21-language UI; email-based
+store with six animated themes; daily and weekly tasks; in-game hints from the trained bot;
+Domino Slots; deep per-player statistics; a 21-language UI; email-based
 password reset; an internal admin/moderation portal; an installable PWA with a responsive
 desktop/mobile UI.
 
 **Not done yet / intentionally deferred (post-MVP):** ranked matchmaking;
 tournaments; spectator mode; full horizontal scaling with active room failover; in-room (table)
-chat; trained AI bots in multiplayer (the server still uses the lightweight heuristic bot).
+chat.
+
+**By design:** multiplayer seats are filled with a lightweight heuristic bot, not the trained
+one. A bot that wins most games would take the point out of playing against other people.
 
 ## Contributing
 
