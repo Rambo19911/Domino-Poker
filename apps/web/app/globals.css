@@ -32,3 +32,4 @@
 @import "../styles/public-pages.css";
 /* Glass slānis pēdējais — `.glass`/`.glass-strong` jāpārraksta chrome elementu foni. */
 @import "../styles/glass.css";
+@import "../styles/glass-controls.css";

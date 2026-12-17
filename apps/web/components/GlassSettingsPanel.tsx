@@ -16,6 +16,7 @@ import {
   type GlassSettings
 } from "../lib/glass/settings";
 import { supportsLens } from "../lib/glass/liquidGlass";
+import { GlassSlider, GlassSwitch } from "./GlassControls";
 
 const PRESET_LABEL: Record<GlassPresetId, keyof AppStrings> = {
   regular: "glassPresetRegular",
@@ -72,8 +73,7 @@ export function GlassSettingsPanel({
       <div className="audioControls">
         <label>
           <span>{t.glassEnabledLabel}</span>
-          <input
-            type="checkbox"
+          <GlassSwitch
             checked={s.enabled}
             onChange={(e) => commit({ ...s, enabled: e.target.checked })}
           />
@@ -124,8 +124,7 @@ export function GlassSettingsPanel({
                   {t[label]}
                   <output className="glassSliderValue">{format(s[key], r.step, unit)}</output>
                 </span>
-                <input
-                  type="range"
+                <GlassSlider
                   aria-label={t[label]}
                   min={r.min}
                   max={r.max}
