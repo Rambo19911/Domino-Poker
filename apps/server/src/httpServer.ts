@@ -37,10 +37,12 @@ export interface HealthHttpServerOptions {
    */
   readonly connectionCount?: () => number;
   /**
-   * Opcionāla DB veselības zonde `/metrics` (tikai PostgreSQL režīmā). Injicē
+   * Opcionāla DB veselības zonde `/metrics` un `/health` (tikai PostgreSQL režīmā). Injicē
    * `index.ts` no `PostgresStorage.healthCheck`; SQLite režīmā netiek dota.
    */
   readonly dbHealth?: () => Promise<DbHealthSnapshot>;
+  /** Cik ilgi `/health` gaida `dbHealth` (ms); noklusējums 2000. Testiem. */
+  readonly healthTimeoutMs?: number;
   /**
    * Opcionāls auth HTTP maršrutu apstrādātājs (`/auth/*`). Injicē `index.ts` no
    * `createAuthHandler`. Atgriež `true`, ja apstrādāja ceļu, citādi `false` → 404.
@@ -94,7 +96,7 @@ export interface HealthHttpServerOptions {
 }
 
 /**
- * Mazs HTTP serviss operāciju vajadzībām: `/health` (dzīvīgums) un `/metrics`
+ * Mazs HTTP serviss operāciju vajadzībām: `/health` (dzīvīgums + datubāze) un `/metrics`
  * (Fāze 11 — servera RSS/CPU/uptime/savienojumi slodzes testam un VPS uzraudzībai).
  * Apzināti bez ārējām atkarībām; spēles loģika šeit neiekļūst.
  */
@@ -108,7 +110,7 @@ function handleRequest(
   options: HealthHttpServerOptions
 ): void {
   if (request.method === "GET" && request.url === "/health") {
-    writeJson(response, 200, { ok: true });
+    void answerHealth(response, options);
     return;
   }
 
@@ -140,6 +142,46 @@ function handleRequest(
   }
 
   routeAuthOr404(request, response, options);
+}
+
+/** Cik ilgi `/health` gaida datubāzi, pirms atbild 503 (zonde nedrīkst karāties). */
+const DEFAULT_HEALTH_TIMEOUT_MS = 2000;
+
+/**
+ * `/health`: 200, ja process dzīvs UN datubāze atbild; 503, ja datubāze nav sasniedzama,
+ * pārbaude met kļūdu vai nepabeidzas laikā. Bez `dbHealth` (SQLite: datubāze ir fails tajā
+ * pašā procesā) paliek vienkāršs dzīvīguma signāls.
+ */
+async function answerHealth(
+  response: ServerResponse,
+  options: HealthHttpServerOptions
+): Promise<void> {
+  if (options.dbHealth === undefined) {
+    writeJson(response, 200, { ok: true });
+    return;
+  }
+  const db = await isDatabaseUp(
+    options.dbHealth,
+    options.healthTimeoutMs ?? DEFAULT_HEALTH_TIMEOUT_MS
+  );
+  writeJson(response, db ? 200 : 503, { ok: db, db });
+}
+
+async function isDatabaseUp(
+  dbHealth: () => Promise<DbHealthSnapshot>,
+  timeoutMs: number
+): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  const timedOut = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), timeoutMs);
+  });
+  try {
+    return await Promise.race([dbHealth().then((report) => report.ok), timedOut]);
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function routeAuthOr404(
