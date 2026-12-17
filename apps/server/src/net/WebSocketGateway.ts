@@ -13,6 +13,7 @@ import { errorEvent, GATEWAY_CLOSE } from "./gatewayEvents.js";
 import type { ConnectionState, GatewayConnection } from "./GatewayConnection.js";
 import type { GatewayHub } from "./GatewayHub.js";
 import type { MessageRouter } from "./messageRouter.js";
+import { createTokenBucket, takeToken, type TokenBucket } from "./tokenBucket.js";
 import type { ServerEventBus } from "./ServerEventBus.js";
 import type { DurableSessionStore } from "../sessions/DurableSessionStore.js";
 import {
@@ -29,7 +30,30 @@ interface ConnectionContext {
   identity: SessionIdentity | undefined;
   /** Pēdējā ienākošā kadra servera laiks (heartbeat liveness pārbaudei). */
   lastSeenAt: number;
+  /** HELLO tiek apstrādāts (async auth/reģistrācija) — otrs HELLO tikmēr tiek noraidīts. */
+  helloInFlight: boolean;
+  /** Ienākošo kadru budžets šim savienojumam. */
+  readonly budget: TokenBucket;
+  /** Pēc kārtas noraidīto kadru skaits (atiestatās, kad kadrs tiek pieņemts). */
+  rejectedInARow: number;
 }
+
+/**
+ * Ienākošo kadru budžets uz savienojumu. Godīgs klients sūta dažus kadrus sekundē
+ * (PING ik 15 s, gājieni, čats); noklusējums atstāj lielu rezervi, bet neļauj vienam
+ * socketam aizņemt serveri. Pārsniegums → kadrs tiek izmests; ilgstošs → socket aizvērts.
+ */
+export interface MessageBudget {
+  readonly burst: number;
+  readonly refillPerSecond: number;
+  readonly closeAfterRejected: number;
+}
+
+const DEFAULT_MESSAGE_BUDGET: MessageBudget = {
+  burst: 60,
+  refillPerSecond: 20,
+  closeAfterRejected: 200
+};
 
 /** Cik bieži (ms) klients sūta `PING`; serveris pēc tā mēra klusumu. */
 const DEFAULT_PING_INTERVAL_MS = 15_000;
@@ -73,6 +97,8 @@ export interface WebSocketGatewayOptions {
    * (NE uz ziņu). `undefined` = banu nav (vai atspējots).
    */
   readonly isUserBanned?: (userId: string) => Promise<boolean>;
+  /** Ienākošo kadru budžets uz savienojumu (noklusējums: 60 uzreiz, tad 20/s). */
+  readonly messageBudget?: MessageBudget;
 }
 
 /**
@@ -98,6 +124,7 @@ export class WebSocketGateway implements GatewayHub {
   private readonly eventBus: ServerEventBus | undefined;
   private readonly resolveAuth: AuthResolver | undefined;
   private readonly isUserBanned: ((userId: string) => Promise<boolean>) | undefined;
+  private readonly messageBudget: MessageBudget;
 
   constructor(options: WebSocketGatewayOptions) {
     this.clock = options.clock;
@@ -108,6 +135,7 @@ export class WebSocketGateway implements GatewayHub {
     this.eventBus = options.eventBus;
     this.resolveAuth = options.resolveAuth;
     this.isUserBanned = options.isUserBanned;
+    this.messageBudget = options.messageBudget ?? DEFAULT_MESSAGE_BUDGET;
     this.sessions = new SessionManager({
       displayIds: options.displayIds,
       ...(options.createSessionId ? { createSessionId: options.createSessionId } : {}),
@@ -125,7 +153,10 @@ export class WebSocketGateway implements GatewayHub {
       conn,
       state: "connected",
       identity: undefined,
-      lastSeenAt: this.clock()
+      lastSeenAt: this.clock(),
+      helloInFlight: false,
+      budget: createTokenBucket(this.messageBudget.burst, this.clock()),
+      rejectedInARow: 0
     });
   }
 
@@ -136,6 +167,9 @@ export class WebSocketGateway implements GatewayHub {
       return;
     }
     ctx.lastSeenAt = this.clock(); // jebkurš kadrs apliecina liveness
+    if (!this.withinBudget(ctx)) {
+      return;
+    }
 
     const parsed = safeParse(raw);
     if (!parsed.ok) {
@@ -162,6 +196,31 @@ export class WebSocketGateway implements GatewayHub {
       conn,
       this.router.route({ identity: ctx.identity, conn, hub: this, serverNow: this.clock() }, message)
     );
+  }
+
+  /**
+   * Patērē vienu kadru no savienojuma budžeta PIRMS parsēšanas (lēts noraidījums).
+   * Pirmais noraidītais kadrs sērijā saņem `RATE_LIMITED`; pārējie tiek izmesti klusi,
+   * lai plūdi neradītu tikpat lielu atbilžu plūsmu. Ilgstoši plūdi aizver socketu.
+   */
+  private withinBudget(ctx: ConnectionContext): boolean {
+    const { burst, refillPerSecond, closeAfterRejected } = this.messageBudget;
+    if (takeToken(ctx.budget, this.clock(), burst, 1000 / refillPerSecond)) {
+      ctx.rejectedInARow = 0;
+      return true;
+    }
+    ctx.rejectedInARow += 1;
+    if (ctx.rejectedInARow === 1) {
+      ctx.conn.send(errorEvent("RATE_LIMITED", "You are sending messages too quickly."));
+    }
+    if (ctx.rejectedInARow >= closeAfterRejected) {
+      this.teardown(ctx, {
+        closeSocket: true,
+        code: GATEWAY_CLOSE.rateLimited,
+        reason: "message rate limit exceeded"
+      });
+    }
+    return false;
   }
 
   /** Savienojums aizvērts transporta pusē (socket jau slēgts) — notīra identitāti. */
@@ -385,12 +444,16 @@ export class WebSocketGateway implements GatewayHub {
       return;
     }
 
-    if (ctx.identity) {
+    // Viens handshake uz savienojumu: gan pabeigts, gan vēl procesā esošs (async auth/
+    // reģistrācija). Citādi vairāki HELLO pirms pirmā WELCOME katrs reģistrētu savu sesiju,
+    // un aizvēršana notīrītu tikai pēdējo — pārējās paliktu "online" bez socketa.
+    if (ctx.identity || ctx.helloInFlight) {
       ctx.conn.send(
         errorEvent("INVALID_MESSAGE", "Handshake already completed for this connection.")
       );
       return;
     }
+    ctx.helloInFlight = true;
 
     // Opcionālā autentifikācija: atrisinām paralēli sesijas reģistrācijai. Nederīgs/
     // iztrūkstošs tokens → `undefined` → anonīms (NEKAD nebloķē spēli).
@@ -422,9 +485,12 @@ export class WebSocketGateway implements GatewayHub {
           }
           this.completeHello(ctx, resolvedRegister, resolvedAuth);
         }
-      );
+      ).finally(() => {
+        ctx.helloInFlight = false;
+      });
     }
     this.completeHello(ctx, register, undefined);
+    ctx.helloInFlight = false;
   }
 
   /**

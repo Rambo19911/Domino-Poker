@@ -15,7 +15,9 @@ export const GATEWAY_CLOSE = {
    * Konta profils (username) mainījās — sesija klusi jāpārhandshake'o, lai WELCOME/
    * profila kešs nes jauno vārdu. Klients šo kodu neapstrādā īpaši → auto-reconnect.
    */
-  profileRefresh: 4005
+  profileRefresh: 4005,
+  /** Savienojums turpināja sūtīt kadrus krietni virs ziņojumu budžeta. */
+  rateLimited: 4006
 } as const;
 
 /** Veido drošu `ERROR` eventu (tikai kods + ziņojums + neobligāts `requestId`). */

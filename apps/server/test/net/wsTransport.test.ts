@@ -8,7 +8,7 @@ import { createHealthHttpServer } from "../../src/httpServer.js";
 import { DisplayIdRegistry } from "../../src/identity/DisplayIdRegistry.js";
 import { CoreMessageRouter } from "../../src/net/messageRouter.js";
 import { WebSocketGateway } from "../../src/net/WebSocketGateway.js";
-import { attachWebSocketGateway } from "../../src/net/wsTransport.js";
+import { attachWebSocketGateway, type AttachOptions } from "../../src/net/wsTransport.js";
 import { RoomManager } from "../../src/rooms/RoomManager.js";
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -17,7 +17,7 @@ afterEach(async () => {
   await Promise.all(cleanups.splice(0).map((fn) => fn()));
 });
 
-async function startServer(): Promise<number> {
+async function startServer(attachOptions: AttachOptions = {}): Promise<number> {
   const displayIds = new DisplayIdRegistry();
   const rooms = new RoomManager({ clock: () => Date.now(), displayIds });
   const chat = new LobbyChat({ clock: () => Date.now() });
@@ -27,7 +27,7 @@ async function startServer(): Promise<number> {
     router: new CoreMessageRouter({ rooms, chat })
   });
   const server = createHealthHttpServer();
-  attachWebSocketGateway(server, gateway);
+  attachWebSocketGateway(server, gateway, attachOptions);
   await new Promise<void>((resolve) => server.listen(0, resolve));
   cleanups.push(
     () =>
@@ -154,5 +154,45 @@ describe("attachWebSocketGateway (decision B — WS on the HTTP port)", () => {
     });
 
     expect(closeCode).toBe(1009);
+  });
+});
+
+describe("per-IP connection limit (D6)", () => {
+  function openFrom(port: number, ip?: string): Promise<WebSocket> {
+    const client = new WebSocket(
+      `ws://127.0.0.1:${port}/ws`,
+      ip === undefined ? {} : { headers: { "x-forwarded-for": ip } }
+    );
+    cleanups.push(async () => client.close());
+    return new Promise<WebSocket>((resolve, reject) => {
+      client.once("open", () => resolve(client));
+      client.once("error", reject);
+    });
+  }
+  const closed = (client: WebSocket): Promise<void> =>
+    new Promise((resolve) => {
+      client.once("close", () => resolve());
+      client.close();
+    });
+
+  it("refuses connections beyond the limit from one address and frees the slot on close", async () => {
+    const port = await startServer({ trustProxy: true, maxConnectionsPerIp: 2 });
+    const first = await openFrom(port, "203.0.113.5");
+    await openFrom(port, "203.0.113.5");
+
+    await expect(openFrom(port, "203.0.113.5")).rejects.toBeDefined();
+    // Cita adrese netiek skarta.
+    await openFrom(port, "203.0.113.6");
+
+    await closed(first);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await openFrom(port, "203.0.113.5");
+  });
+
+  it("does not limit loopback, where the real client address is unknown", async () => {
+    const port = await startServer({ maxConnectionsPerIp: 1 });
+    await openFrom(port);
+    await openFrom(port);
+    await openFrom(port);
   });
 });

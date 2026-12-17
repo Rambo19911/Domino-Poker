@@ -23,6 +23,7 @@ import { publishGameUpdate } from "./gameUpdateDelivery.js";
 import { errorEvent } from "./gatewayEvents.js";
 import type { GatewayConnection } from "./GatewayConnection.js";
 import type { GatewayHub } from "./GatewayHub.js";
+import { createTokenBucket, takeToken, type TokenBucket } from "./tokenBucket.js";
 import type { SessionIdentity as ConnectionIdentity } from "../sessions/SessionManager.js";
 
 /**
@@ -45,6 +46,13 @@ export type PostHandshakeMessage = Exclude<ClientMessage, { type: "HELLO" }>;
  * ierobežo līdz ~1 istabai ik `ROOM_CREATE_REFILL_MS` — pasargā no `create →
  * leave → create` spama, neapgrūtinot normālu lietošanu.
  */
+/**
+ * `REQUEST_HINT` drosele uz spēlētāju: katrs pieprasījums maksā DB vaicājumus, tāpēc
+ * pēc `HINT_REQUEST_BURST` pēc kārtas atļauj vienu ik `HINT_REQUEST_REFILL_MS`.
+ * Cilvēks padomu prasa dažas reizes gājienā; tas viņu neskar.
+ */
+const HINT_REQUEST_BURST = 5;
+const HINT_REQUEST_REFILL_MS = 2000;
 const ROOM_CREATE_BURST = 5;
 const ROOM_CREATE_REFILL_MS = 5000;
 
@@ -141,6 +149,8 @@ export class CoreMessageRouter implements MessageRouter {
   private pendingLobbyHub: GatewayHub | undefined;
   /** Per-savienojuma istabu-izveides token-bucket (M5: novērš create-spam DoS). */
   private readonly roomCreateBuckets = new Map<string, { tokens: number; updatedAt: number }>();
+  /** Per-spēlētāja `REQUEST_HINT` žetonu spainis (aizmirsts pie atvienošanās). */
+  private readonly hintBuckets = new Map<string, TokenBucket>();
   /**
    * Fāze 3 refundu retry rinda (atslēga = `entryId`): ja `refundEntryFee` DB izsaukums
    * neizdodas PĒC tam, kad sēdvieta jau atbrīvota, refundu aiztur šeit un periodiskais
@@ -638,6 +648,12 @@ export class CoreMessageRouter implements MessageRouter {
       ctx,
       async () => {
         this.requireMembership(ctx, message.roomId);
+        if (!this.consumeHintToken(ctx.identity.playerId, ctx.serverNow)) {
+          ctx.conn.send(
+            errorEvent("RATE_LIMITED", "You are requesting hints too quickly.", message.requestId)
+          );
+          return;
+        }
         await this.ensureOwnership(message.roomId, ctx.serverNow);
         const userId = ctx.identity.userId;
         if (userId === undefined || !this.wallet) {
@@ -873,6 +889,7 @@ export class CoreMessageRouter implements MessageRouter {
       // liela mēroga; atgriežoties spēlētājs sāk ar pilnu uzliesmojuma budžetu).
       this.chat.forget(disconnected.playerId);
       this.roomCreateBuckets.delete(disconnected.playerId);
+      this.hintBuckets.delete(disconnected.playerId);
       // M3 piezīme: durable sesiju (token + displayId) NEATBRĪVOJAM šeit — token
       // apzināti pārdzīvo atvienojumu (reconnect grace + nepareiza-token impostora
       // noraidīšana, sk. WebSocketGateway token validāciju). Atbrīvošana notiek
@@ -1027,6 +1044,15 @@ export class CoreMessageRouter implements MessageRouter {
    * atļauta. Atspoguļo `LobbyChat.consumeToken` loģiku; stāvoklis tiek iztīrīts
    * pie pilnas atvienošanās (`onDisconnected`).
    */
+  private consumeHintToken(playerId: string, now: number): boolean {
+    let bucket = this.hintBuckets.get(playerId);
+    if (!bucket) {
+      bucket = createTokenBucket(HINT_REQUEST_BURST, now);
+      this.hintBuckets.set(playerId, bucket);
+    }
+    return takeToken(bucket, now, HINT_REQUEST_BURST, HINT_REQUEST_REFILL_MS);
+  }
+
   private consumeRoomCreateToken(playerId: string, now: number): boolean {
     const bucket = this.roomCreateBuckets.get(playerId);
     if (!bucket) {

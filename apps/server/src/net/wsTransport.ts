@@ -19,6 +19,19 @@ export interface AttachOptions {
    */
   readonly isIpBanned?: (ip: string) => Promise<boolean>;
   readonly trustProxy?: boolean;
+  /**
+   * Vienlaicīgo savienojumu griesti no vienas adreses (noklusējums 20 — pietiek mājsaimniecībai
+   * vai birojam aiz viena NAT, bet viens skripts nevar atvērt tūkstošiem socketu). Loopback
+   * netiek ierobežots: tur īstā klienta adrese nav zināma (lokāla izstrāde vai proxy bez
+   * `trustProxy`), un limits citādi nogrieztu visus spēlētājus uzreiz.
+   */
+  readonly maxConnectionsPerIp?: number;
+}
+
+const DEFAULT_MAX_CONNECTIONS_PER_IP = 20;
+
+function isLoopback(ip: string): boolean {
+  return ip === "::1" || ip.startsWith("127.") || ip.startsWith("::ffff:127.");
 }
 
 /**
@@ -45,7 +58,34 @@ export function attachWebSocketGateway(
   const path = options.path ?? "/ws";
   const isIpBanned = options.isIpBanned;
   const trustProxy = options.trustProxy ?? false;
+  const maxConnectionsPerIp = options.maxConnectionsPerIp ?? DEFAULT_MAX_CONNECTIONS_PER_IP;
+  const connectionsByIp = new Map<string, number>();
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_WS_PAYLOAD_BYTES });
+
+  /**
+   * Rezervē vietu adresei sinhroni (pirms async bana pārbaudes, lai vienlaicīgi upgrade
+   * nevarētu visi paspēt garām limitam) un atbrīvo to, kad TCP socket aizveras —
+   * vienalga, vai pēc spēles, vai pēc neizdevušās upgrade.
+   */
+  const reserveSlot = (ip: string, socket: { once(event: "close", fn: () => void): unknown }): boolean => {
+    if (isLoopback(ip)) {
+      return true;
+    }
+    const open = connectionsByIp.get(ip) ?? 0;
+    if (open >= maxConnectionsPerIp) {
+      return false;
+    }
+    connectionsByIp.set(ip, open + 1);
+    socket.once("close", () => {
+      const remaining = (connectionsByIp.get(ip) ?? 1) - 1;
+      if (remaining <= 0) {
+        connectionsByIp.delete(ip);
+      } else {
+        connectionsByIp.set(ip, remaining);
+      }
+    });
+    return true;
+  };
 
   httpServer.on("upgrade", (request, socket, head) => {
     let pathname: string;
@@ -59,6 +99,11 @@ export function attachWebSocketGateway(
       socket.destroy();
       return;
     }
+    const ip = clientIp(request, trustProxy);
+    if (!reserveSlot(ip, socket)) {
+      socket.destroy();
+      return;
+    }
     const accept = (): void => {
       wss.handleUpgrade(request, socket, head, (ws) => {
         wss.emit("connection", ws, request);
@@ -69,7 +114,7 @@ export function attachWebSocketGateway(
       return;
     }
     // IP-bans (D1(c/d)): noraida banotu IP pirms socket pieņemšanas. DB kļūme → fail-open.
-    void isIpBanned(clientIp(request, trustProxy))
+    void isIpBanned(ip)
       .then((banned) => {
         if (banned) {
           socket.destroy();

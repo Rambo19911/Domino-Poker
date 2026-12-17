@@ -657,3 +657,109 @@ describe("WebSocketGateway profile refresh (unikāli username)", () => {
     expect(gateway.onlineCount()).toBe(1);
   });
 });
+
+describe("WebSocketGateway HELLO race (D5)", () => {
+  it("completes only one handshake when several HELLOs arrive before the first resolves", async () => {
+    const displayIds = new DisplayIdRegistry();
+    const rooms = new RoomManager({ clock: () => FIXED_NOW, displayIds });
+    const chat = new LobbyChat({ clock: () => FIXED_NOW });
+    let releaseAuth: () => void = () => undefined;
+    const authGate = new Promise<void>((resolve) => {
+      releaseAuth = resolve;
+    });
+    const gateway = new WebSocketGateway({
+      clock: () => FIXED_NOW,
+      displayIds,
+      router: new CoreMessageRouter({ rooms, chat }),
+      resolveAuth: async () => {
+        await authGate;
+        return undefined;
+      }
+    });
+    const conn = new FakeConnection("c1");
+    gateway.open(conn);
+
+    for (let i = 0; i < 5; i += 1) {
+      gateway.message(conn, hello({ clientId: `ghost-${i}`, authToken: "any" }));
+    }
+    releaseAuth();
+    await vi.waitFor(() =>
+      expect(conn.sent.filter((event) => event.type === "WELCOME")).toHaveLength(1)
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(conn.sent.filter((event) => event.type === "WELCOME")).toHaveLength(1);
+    expect(gateway.onlineCount()).toBe(1);
+
+    gateway.close(conn);
+    expect(gateway.onlineCount()).toBe(0);
+  });
+});
+
+describe("WebSocketGateway per-connection message budget (D6)", () => {
+  function budgetGateway(clock: () => number): WebSocketGateway {
+    const displayIds = new DisplayIdRegistry();
+    const rooms = new RoomManager({ clock, displayIds });
+    const chat = new LobbyChat({ clock });
+    return new WebSocketGateway({
+      clock,
+      displayIds,
+      router: new CoreMessageRouter({ rooms, chat }),
+      messageBudget: { burst: 10, refillPerSecond: 5, closeAfterRejected: 20 }
+    });
+  }
+  const ping = JSON.stringify({ type: "PING", clientTime: 1 });
+  const count = (conn: FakeConnection, type: string): number =>
+    conn.sent.filter((event) => event.type === type).length;
+
+  it("drops frames beyond the burst and says so once", () => {
+    const gateway = budgetGateway(() => FIXED_NOW);
+    const conn = new FakeConnection("c1");
+    gateway.open(conn);
+    gateway.message(conn, hello());
+
+    for (let i = 0; i < 15; i += 1) {
+      gateway.message(conn, ping);
+    }
+
+    expect(count(conn, "PONG")).toBe(9); // 10 burst − HELLO
+    const errors = conn.sent.filter((event) => event.type === "ERROR");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ code: "RATE_LIMITED" });
+    expect(conn.isClosed).toBe(false);
+  });
+
+  it("serves again once the budget refills", () => {
+    let now = FIXED_NOW;
+    const gateway = budgetGateway(() => now);
+    const conn = new FakeConnection("c1");
+    gateway.open(conn);
+    gateway.message(conn, hello());
+    for (let i = 0; i < 15; i += 1) {
+      gateway.message(conn, ping);
+    }
+    const before = count(conn, "PONG");
+
+    now += 1000; // 5 jauni žetoni
+    for (let i = 0; i < 8; i += 1) {
+      gateway.message(conn, ping);
+    }
+
+    expect(count(conn, "PONG") - before).toBe(5);
+  });
+
+  it("closes a connection that keeps flooding", () => {
+    const gateway = budgetGateway(() => FIXED_NOW);
+    const conn = new FakeConnection("c1");
+    gateway.open(conn);
+    gateway.message(conn, hello());
+
+    for (let i = 0; i < 40; i += 1) {
+      gateway.message(conn, ping);
+    }
+
+    expect(conn.isClosed).toBe(true);
+    expect(conn.closedCode).toBe(4006);
+    expect(gateway.onlineCount()).toBe(0);
+  });
+});

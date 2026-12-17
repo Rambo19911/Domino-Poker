@@ -257,4 +257,24 @@ describe("REQUEST_HINT routing (B daļa)", () => {
     expect(outsider.typed("HINT_GRANTED")).toHaveLength(0);
     expect(outsider.typed("HINT_DENIED")).toHaveLength(0);
   });
+
+  it("throttles a burst of hint requests before they reach the database (D6)", async () => {
+    const { gateway, wallet } = await buildHarness();
+    await seedUser(wallet, "host");
+    await grantBotOwnership(wallet, "host");
+    const host = await startOwnerGameAtPlayingTurn(gateway);
+    const turnId = lastTurnIdForPlayer(host, "1");
+    const lookups = vi.spyOn(wallet, "listOwnedItems");
+
+    for (let i = 0; i < 12; i += 1) {
+      send(gateway, host, { type: "REQUEST_HINT", requestId: `h${i}`, roomId: "room-1", turnId });
+    }
+
+    await vi.waitFor(() =>
+      expect(host.typed("HINT_GRANTED").length + host.typed("HINT_DENIED").length).toBe(5)
+    );
+    expect(lookups).toHaveBeenCalledTimes(5);
+    const limited = host.typed("ERROR").filter((event) => event.code === "RATE_LIMITED");
+    expect(limited).toHaveLength(7);
+  });
 });
