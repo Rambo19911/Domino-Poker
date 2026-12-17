@@ -3,6 +3,7 @@ import Script from "next/script";
 import "../globals.css";
 import { appStrings, defaultLocale } from "../../lib/i18n";
 import { BootstrapScripts } from "../../components/BootstrapScripts";
+import { ClientErrorReporter } from "../../components/ClientErrorReporter";
 import { PwaRegister } from "../../components/PwaRegister";
 import { SITE_NAME, SITE_URL } from "../../lib/site";
 
@@ -69,6 +70,7 @@ export default function RootLayout({
           });
         `}</Script>
         {children}
+        <ClientErrorReporter />
         <PwaRegister />
       </body>
     </html>

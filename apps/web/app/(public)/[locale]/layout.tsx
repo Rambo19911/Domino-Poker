@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 // piecus. Sk. `app/public.css` galvenē — tur ir gan mērījums, gan katra faila pamatojums.
 import "../../public.css";
 import { BootstrapScripts } from "../../../components/BootstrapScripts";
+import { ClientErrorReporter } from "../../../components/ClientErrorReporter";
 import { PwaRegister } from "../../../components/PwaRegister";
 import {
   INDEXED_LOCALES,
@@ -63,6 +64,7 @@ export default async function PublicRootLayout({
       <body>
         <BootstrapScripts />
         {children}
+        <ClientErrorReporter />
         <PwaRegister />
       </body>
     </html>

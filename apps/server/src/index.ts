@@ -20,6 +20,7 @@ import { LobbyChat } from "./chat/LobbyChat.js";
 import { createChatTranslateHandler } from "./chat/chatTranslateRoutes.js";
 import { loadServerConfig } from "./config.js";
 import { createAuthHandler } from "./http/authRoutes.js";
+import { createClientErrorHandler, logClientError } from "./http/clientErrorRoutes.js";
 import { createContactHandler } from "./http/contactRoutes.js";
 import { createDailyTaskHandler } from "./http/dailyTaskRoutes.js";
 import { createWeeklyTaskHandler } from "./http/weeklyTaskRoutes.js";
@@ -624,6 +625,14 @@ const server = createHealthHttpServer({
         })
       }
     : {}),
+  // Klienta kļūdu ziņojumi (`POST /stats/client-error`) → viena JSON rinda žurnālā.
+  clientErrorHandler: createClientErrorHandler({
+    report: logClientError,
+    webOrigins: config.webOrigins,
+    clock,
+    dev: config.nodeEnv !== "production",
+    trustProxy: config.trustProxy
+  }),
   // Kontaktforma (`POST /contact`) — pieejama tikai, ja ir e-pasta senderis (tāpat
   // kā paroles atjaunošana); anonīmiem atļauta, ar IP rate-limit anti-spam.
   ...(emailSender && config.email.contactTo !== undefined

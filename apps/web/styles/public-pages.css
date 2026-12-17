@@ -252,6 +252,23 @@
   }
 }
 
+/* Kļūdas ekrāna pogas (`ErrorScreen`); pārējais izkārtojums ir `.notFoundPage`. */
+.errorScreenActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.errorScreenActions button {
+  padding: 0.6rem 1.1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 .notFoundPage {
   width: min(70ch, 100%);
   margin: 0 auto;

@@ -4,6 +4,7 @@ import process from "node:process";
 import type { AdminHandler } from "./admin/adminRoutes.js";
 import type { ChatTranslateHandler } from "./chat/chatTranslateRoutes.js";
 import type { AuthHandler } from "./http/authRoutes.js";
+import type { ClientErrorHandler } from "./http/clientErrorRoutes.js";
 import type { ContactHandler } from "./http/contactRoutes.js";
 import type { DailyTaskHandler } from "./http/dailyTaskRoutes.js";
 import type { WeeklyTaskHandler } from "./http/weeklyTaskRoutes.js";
@@ -80,6 +81,8 @@ export interface HealthHttpServerOptions {
    * ir e-pasta senderis. Mēģināts API ķēdē; atgriež `true`, ja apstrādāja ceļu.
    */
   readonly contactHandler?: ContactHandler;
+  /** Klienta kļūdu ziņojumi (`POST /stats/client-error`); jāmēģina PIRMS `statsHandler`. */
+  readonly clientErrorHandler?: ClientErrorHandler;
   /** Optional MP lobby chat translation HTTP route (`/chat/translate`). */
   readonly chatTranslateHandler?: ChatTranslateHandler;
   /**
@@ -161,6 +164,12 @@ async function routeApiHandlers(
       return;
     }
     if (options.spRewardHandler !== undefined && (await options.spRewardHandler(request, response))) {
+      return;
+    }
+    if (
+      options.clientErrorHandler !== undefined &&
+      (await options.clientErrorHandler(request, response))
+    ) {
       return;
     }
     if (options.statsHandler !== undefined && (await options.statsHandler(request, response))) {
