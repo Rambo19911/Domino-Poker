@@ -114,7 +114,10 @@ export type AuthHandler = (
 ) => Promise<boolean>;
 
 export function createAuthHandler(options: AuthRoutesOptions): AuthHandler {
-  // Login: 20/5min uz IP + 5/15min uz lietotājvārdu; register: 5/h uz IP.
+  // Login: 20/5min uz IP + 5 NEVEIKSMES/15min uz (lietotājvārds, IP) pāri; register: 5/h uz IP.
+  // Atslēga ir pāris, nevis tikai lietotājvārds: citādi jebkurš ar 5 nepareizām parolēm
+  // nobloķētu svešu kontu tā īpašniekam. Cena: minētājs ar daudzām adresēm saņem 5
+  // mēģinājumus uz katru; to ierobežo IP limits un paroles stiprums.
   const loginIpLimiter = new RateLimiter(20, 5 * 60_000, options.clock);
   const loginUserLimiter = new RateLimiter(5, 15 * 60_000, options.clock);
   const registerLimiter = new RateLimiter(5, 60 * 60_000, options.clock);
@@ -283,11 +286,18 @@ async function handleLogin(
     writeJson(response, 400, { error: "invalid_input" });
     return;
   }
-  if (!userLimiter.check(parsed.data.username.trim().toLowerCase())) {
+  const failureKey = `${parsed.data.username.trim().toLowerCase()}|${ip}`;
+  if (userLimiter.isLimited(failureKey)) {
     writeJson(response, 429, { error: "rate_limited" });
     return;
   }
   const result = await auth.login(parsed.data);
+  // Skaita tikai nepareizas paroles; veiksme (arī banota konta pareiza parole) dzēš skaitītāju.
+  if (!result.ok && result.error !== "banned") {
+    userLimiter.check(failureKey);
+  } else {
+    userLimiter.reset(failureKey);
+  }
   // Login mēģinājuma audits (veiksme + neveiksme); fire-and-forget (sk. LoginAttemptInfo).
   const userAgent =
     typeof request.headers["user-agent"] === "string"

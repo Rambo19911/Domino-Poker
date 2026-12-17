@@ -107,7 +107,7 @@ describe("admin HTTP routes (integration)", () => {
         webOrigins: [ORIGIN],
         clock: () => nowMs,
         dev: true,
-        trustProxy: false
+        trustProxy: true
       })
     });
     await new Promise<void>((resolve) => server.listen(0, resolve));
@@ -711,6 +711,20 @@ describe("admin HTTP routes (integration)", () => {
       headers: { cookie: auth.cookieHeader, "x-csrf-token": auth.csrf }
     });
     expect(again.status).toBe(404);
+  });
+
+  it("does not let other addresses exhaust the admin's sign-in attempts (D7)", async () => {
+    const from = (ip: string): Record<string, string> => ({ "x-forwarded-for": ip });
+    for (let attacker = 1; attacker <= 5; attacker += 1) {
+      for (let n = 0; n < 5; n += 1) {
+        await post("/admin/login", { password: "guess" }, from(`203.0.113.${attacker}`));
+      }
+    }
+
+    const login = await post("/admin/login", { password: PASSWORD }, from("198.51.100.4"));
+    expect(login.status).toBe(200);
+    const verify = await post("/admin/verify", { code: email.lastCode }, from("198.51.100.4"));
+    expect(verify.status).toBe(200);
   });
 });
 

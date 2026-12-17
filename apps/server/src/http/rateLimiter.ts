@@ -37,6 +37,17 @@ export class RateLimiter {
     return true;
   }
 
+  /** Vai limits atslēgai jau ir sasniegts — NEskaitot šo jautājumu kā mēģinājumu. */
+  isLimited(key: string): boolean {
+    const bucket = this.buckets.get(key);
+    return bucket !== undefined && this.clock() < bucket.resetAt && bucket.count >= this.limit;
+  }
+
+  /** Aizmirst atslēgas skaitītāju (piem., pēc veiksmīgas pieteikšanās). */
+  reset(key: string): void {
+    this.buckets.delete(key);
+  }
+
   private prune(now: number): void {
     for (const [key, bucket] of this.buckets) {
       if (now >= bucket.resetAt) {

@@ -42,8 +42,6 @@ const MAX_ADMIN_BODY_BYTES = 2048;
 const LOGIN_RATE_LIMIT = 5;
 /** Verify: 10 mēģinājumi uz IP / 15 min (OTP attempts cap ir papildu glabātavā). */
 const VERIFY_RATE_LIMIT = 10;
-/** Identitātes (globālais) limits — viens admins, tāpēc kopējais slieksnis / 15 min. */
-const IDENTITY_RATE_LIMIT = 20;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 /** Audit saraksta lapas izmērs (drošs maksimums). */
 const AUDIT_MAX_LIMIT = 100;
@@ -149,7 +147,8 @@ const LOGINS_DEFAULT_LIMIT = 25;
 export function createAdminHandler(options: AdminRoutesOptions): AdminHandler {
   const ipLimiter = new RateLimiter(LOGIN_RATE_LIMIT, RATE_WINDOW_MS, options.clock);
   const verifyIpLimiter = new RateLimiter(VERIFY_RATE_LIMIT, RATE_WINDOW_MS, options.clock);
-  const identityLimiter = new RateLimiter(IDENTITY_RATE_LIMIT, RATE_WINDOW_MS, options.clock);
+  // Globāla (visām adresēm kopīga) limita šeit apzināti NAV: to jebkurš varēja izsmelt un
+  // tā nobloķēt vienīgo adminu. Paroli sargā limits uz IP, OTP — mēģinājumu griesti glabātavā.
   // Pilna PII eksporta limits (Fāze 4B.2, Codex): 20 / 15 min uz IP.
   const exportLimiter = new RateLimiter(20, RATE_WINDOW_MS, options.clock);
   const secureCookies = !options.dev;
@@ -169,11 +168,11 @@ export function createAdminHandler(options: AdminRoutesOptions): AdminHandler {
 
     try {
       if (path === "/admin/login" && request.method === "POST") {
-        await handleLogin(request, response, options, ipLimiter, identityLimiter);
+        await handleLogin(request, response, options, ipLimiter);
         return true;
       }
       if (path === "/admin/verify" && request.method === "POST") {
-        await handleVerify(request, response, options, verifyIpLimiter, identityLimiter, secureCookies);
+        await handleVerify(request, response, options, verifyIpLimiter, secureCookies);
         return true;
       }
       if (path === "/admin/logout" && request.method === "POST") {
@@ -312,11 +311,10 @@ async function handleLogin(
   request: IncomingMessage,
   response: ServerResponse,
   options: AdminRoutesOptions,
-  ipLimiter: RateLimiter,
-  identityLimiter: RateLimiter
+  ipLimiter: RateLimiter
 ): Promise<void> {
   const ip = clientIp(request, options.trustProxy);
-  if (!ipLimiter.check(ip) || !identityLimiter.check("admin")) {
+  if (!ipLimiter.check(ip)) {
     writeJson(response, 429, { error: "rate_limited" });
     return;
   }
@@ -342,11 +340,10 @@ async function handleVerify(
   response: ServerResponse,
   options: AdminRoutesOptions,
   verifyIpLimiter: RateLimiter,
-  identityLimiter: RateLimiter,
   secureCookies: boolean
 ): Promise<void> {
   const ip = clientIp(request, options.trustProxy);
-  if (!verifyIpLimiter.check(ip) || !identityLimiter.check("admin")) {
+  if (!verifyIpLimiter.check(ip)) {
     writeJson(response, 429, { error: "rate_limited" });
     return;
   }

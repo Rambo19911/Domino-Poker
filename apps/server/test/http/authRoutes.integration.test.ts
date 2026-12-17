@@ -373,4 +373,72 @@ describe("auth HTTP routes (integration)", () => {
     expect((await patch("/auth/me/language", { language: "xx" }, token)).status).toBe(400);
     expect((await patch("/auth/me/language", {}, token)).status).toBe(400);
   });
+
+  describe("login throttling does not lock out the account owner (D7)", () => {
+    let proxied: ReturnType<typeof createHealthHttpServer>;
+    let proxiedBase: string;
+
+    beforeEach(async () => {
+      const auth = new AuthService({ store: storage, clock: () => Date.now() });
+      const leaderboard = new LeaderboardService({
+        store: storage,
+        clock: () => Date.now(),
+        size: 100,
+        minGames: 1,
+        refreshMs: 0
+      });
+      proxied = createHealthHttpServer({
+        authHandler: createAuthHandler({
+          auth,
+          leaderboard,
+          webOrigins: [ORIGIN],
+          clock: () => Date.now(),
+          dev: true,
+          trustProxy: true
+        })
+      });
+      await new Promise<void>((resolve) => proxied.listen(0, resolve));
+      proxiedBase = `http://127.0.0.1:${(proxied.address() as AddressInfo).port}`;
+      await registerUser("Alice");
+    });
+
+    afterEach(async () => {
+      await new Promise<void>((resolve) => proxied.close(() => resolve()));
+    });
+
+    function login(ip: string, password: string): Promise<Response> {
+      return fetch(`${proxiedBase}/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": ip },
+        body: JSON.stringify({ username: "Alice", password })
+      });
+    }
+
+    it("throttles the guessing address but lets the owner sign in from another", async () => {
+      for (let n = 0; n < 5; n += 1) {
+        expect((await login("203.0.113.9", "wrong-password")).status).toBe(401);
+      }
+      // Minētājs ir apturēts — pat ar pareizo paroli.
+      expect((await login("203.0.113.9", "secret123")).status).toBe(429);
+      // Īpašnieks no citas adreses netiek skarts.
+      expect((await login("198.51.100.4", "secret123")).status).toBe(200);
+    });
+
+    it("does not count successful logins toward the limit", async () => {
+      for (let n = 0; n < 8; n += 1) {
+        expect((await login("198.51.100.4", "secret123")).status).toBe(200);
+      }
+    });
+
+    it("forgets earlier typos once the owner signs in", async () => {
+      for (let n = 0; n < 4; n += 1) {
+        expect((await login("198.51.100.4", "typo")).status).toBe(401);
+      }
+      expect((await login("198.51.100.4", "secret123")).status).toBe(200);
+      for (let n = 0; n < 4; n += 1) {
+        expect((await login("198.51.100.4", "typo")).status).toBe(401);
+      }
+      expect((await login("198.51.100.4", "secret123")).status).toBe(200);
+    });
+  });
 });
