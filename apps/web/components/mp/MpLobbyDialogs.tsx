@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassSwitch } from "../GlassControls";
 import { useState } from "react";
 
 import {
@@ -266,8 +267,7 @@ function CreateRoomDialog({
         </div>
 
         <label className="mpCheckboxOption">
-          <input
-            type="checkbox"
+          <GlassSwitch
             checked={fillWithBots}
             onChange={(event) => setFillWithBots(event.currentTarget.checked)}
           />

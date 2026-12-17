@@ -1,5 +1,6 @@
 import type { AudioSettings } from "../lib/useAudioSettings";
 import type { AppStrings } from "../lib/i18n";
+import { GlassSlider, GlassSwitch } from "./GlassControls";
 
 export function AudioControls({
   audio,
@@ -12,12 +13,11 @@ export function AudioControls({
     <div className="audioControls">
       <label>
         <span><VolumeIcon /> {labels.allSounds}</span>
-        <input type="checkbox" checked={!audio.isMuted} onChange={audio.toggleMute} />
+        <GlassSwitch checked={!audio.isMuted} onChange={audio.toggleMute} />
       </label>
       <label>
         <span><MusicIcon /> {labels.backgroundMusic}</span>
-        <input
-          type="checkbox"
+        <GlassSwitch
           checked={audio.isMusicEnabled && !audio.isMuted}
           disabled={audio.isMuted}
           onChange={audio.toggleMusic}
@@ -25,8 +25,7 @@ export function AudioControls({
       </label>
       <label className="sliderLabel">
         <span>{labels.music}: {Math.round(audio.musicVolume * 100)}%</span>
-        <input
-          type="range"
+        <GlassSlider
           min="0"
           max="1"
           step="0.1"
@@ -37,8 +36,7 @@ export function AudioControls({
       </label>
       <label className="sliderLabel">
         <span><VolumeIcon /> {labels.effects}: {Math.round(audio.effectsVolume * 100)}%</span>
-        <input
-          type="range"
+        <GlassSlider
           min="0"
           max="1"
           step="0.1"

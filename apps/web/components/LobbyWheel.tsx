@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassSlider } from "./GlassControls";
 import { useState, type CSSProperties, type PointerEvent } from "react";
 import type { AppStrings } from "../lib/i18n";
 
@@ -202,9 +203,8 @@ function CompactRoundSelector({
         >
           -
         </button>
-        <input
+        <GlassSlider
           id={id}
-          type="range"
           min={min}
           max={max}
           value={value}

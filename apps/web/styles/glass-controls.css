@@ -1,0 +1,167 @@
+/* rust-glass / GlassKit slīdnis un slēdzis (`components/GlassControls.tsx`).
+   Izmēri no GlassKit `Slider.kt` / `Toggles.kt`. Kloķa elements VIENMĒR ir pacelto
+   izmērā (lēcu izcep tam), miera stāvoklī to saspiež ar `scale` un pārklāj ar baltu
+   — turot (`:active`) tas izplešas un kļūst par dzidru lēcu, kas lauž sliedi zem sevis.
+   Īstais `<input>` ir neredzams un pārklāj visu vadīklu. */
+
+.gSlider,
+.gSwitch {
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gInput {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.gInput:disabled {
+  cursor: default;
+}
+
+.gSlider:has(.gInput:disabled),
+.gSwitch:has(.gInput:disabled) {
+  opacity: 0.45;
+}
+
+/* ── Kloķis ──────────────────────────────────────────────────────────────── */
+.gKnob {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  border-radius: 999px;
+  pointer-events: none;
+  translate: -50% -50%;
+  background-color: rgb(255 255 255 / 0.97);
+  box-shadow:
+    0 2.5px 9px rgb(0 0 0 / 0.18),
+    0 0 0 0.5px rgb(0 0 0 / 0.06);
+  transition:
+    scale 300ms cubic-bezier(0.3, 1.55, 0.5, 1),
+    left 90ms ease-out,
+    background-color 180ms ease,
+    box-shadow 220ms ease;
+}
+
+.gInput:active:not(:disabled) ~ .gKnob {
+  scale: 1;
+  background-color: rgb(255 255 255 / 0.03);
+  box-shadow:
+    0 6px 16px rgb(0 0 0 / 0.2),
+    inset 0 0 0 1px rgb(255 255 255 / 0.5);
+}
+
+/* Ar lēcu malu zīmē izceptais `--lg-rim` (glass.css), tāpēc inset līnija nav vajadzīga. */
+:root[data-glass="on"][data-glass-fx="lens"] .gInput:active:not(:disabled) ~ .gKnob {
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.2);
+}
+
+.gInput:focus-visible ~ .gKnob {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+/* ── Slīdnis ─────────────────────────────────────────────────────────────── */
+.gSlider {
+  --kw: 37px;
+  display: block;
+  width: 100%;
+  min-width: 80px;
+  height: 32px;
+}
+
+/* Natīvā īkšķa platums = miera kloķa platums, lai klikšķis kartējas uz to pašu vērtību,
+   kur kloķis stāv. */
+.gSlider .gInput::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--kw);
+  height: 32px;
+}
+
+.gSlider .gInput::-moz-range-thumb {
+  width: var(--kw);
+  height: 32px;
+  border: 0;
+}
+
+.gSliderTrack {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 7.2px;
+  margin-top: -3.6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(var(--text-primary-rgb) / 0.18);
+}
+
+.gSliderFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--kw) / 2 + var(--f) * (100% - var(--kw)));
+  border-radius: inherit;
+  background: var(--gslider-fill, var(--slider-active));
+  transition: width 90ms ease-out;
+}
+
+.gSlider .gKnob {
+  left: calc(var(--kw) / 2 + var(--f) * (100% - var(--kw)));
+  width: 50px;
+  height: 35px;
+  scale: 0.74 0.686;
+}
+
+/* ── Slēdzis ─────────────────────────────────────────────────────────────── */
+.gSwitch {
+  display: inline-block;
+  flex: none;
+  width: 60px;
+  height: 27px;
+}
+
+.gSwitchTrack {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: rgb(var(--text-primary-rgb) / 0.18);
+  transition: background-color 250ms ease;
+}
+
+.gSwitch .gInput:checked ~ .gSwitchTrack {
+  background: var(--slider-active);
+}
+
+.gSwitch .gKnob {
+  left: 20px;
+  width: 52px;
+  height: 35px;
+  scale: 0.692 0.657;
+  transition:
+    scale 300ms cubic-bezier(0.3, 1.55, 0.5, 1),
+    left 320ms cubic-bezier(0.3, 1.35, 0.5, 1),
+    background-color 180ms ease,
+    box-shadow 220ms ease;
+}
+
+.gSwitch .gInput:checked ~ .gKnob {
+  left: 40px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gKnob,
+  .gSwitch .gKnob,
+  .gSliderFill,
+  .gSwitchTrack {
+    transition: none;
+  }
+}

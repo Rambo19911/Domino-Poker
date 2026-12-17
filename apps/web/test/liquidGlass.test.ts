@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_GLASS_SETTINGS } from "../lib/glass/settings";
-import { filterMarkup, lensWanted } from "../lib/glass/liquidGlass";
+import { filterMarkup, lensWanted, opticsFor } from "../lib/glass/liquidGlass";
 
 describe("when the lens runs", () => {
   const env = { supported: true, lowMotion: false };
@@ -45,5 +45,17 @@ describe("SVG filter", () => {
 
   it("escapes the map URL so it cannot break out of the attribute", () => {
     expect(filterMarkup({ ...base, dispersion: 0, map: 'x" onload="y' })).not.toContain('" onload="');
+  });
+});
+
+describe("optics per element", () => {
+  const mine = { ...DEFAULT_GLASS_SETTINGS, refraction: 70, blur: 30, dispersion: 0.9, rim: 0.2 };
+
+  it("panels follow the user's glass settings", () => {
+    expect(opticsFor(undefined, mine)).toMatchObject({ refraction: 70, blur: 30, dispersion: 0.9, rim: 0.2 });
+  });
+
+  it("slider and switch knobs are always the clear GlassKit lens", () => {
+    expect(opticsFor("knob", mine)).toMatchObject({ refraction: 20, depth: 9, dispersion: 0.17, blur: 0, rim: 1 });
   });
 });

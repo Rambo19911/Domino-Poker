@@ -55,10 +55,6 @@
   grid-template-columns: 1fr;
 }
 
-.sliderLabel input {
-  width: 100%;
-  accent-color: var(--slider-active);
-}
 
 .settingsDialog {
   width: min(560px, 100%);

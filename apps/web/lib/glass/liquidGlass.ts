@@ -1,5 +1,11 @@
 import { bakeDisplacement, bakeRim, type BakedMap } from "./lens";
-import { GLASS_CHANGE_EVENT, readGlassSettings, type GlassSettings } from "./settings";
+import {
+  GLASS_CHANGE_EVENT,
+  GLASS_PRESETS,
+  readGlassSettings,
+  type GlassLook,
+  type GlassSettings
+} from "./settings";
 
 /**
  * Šķidrā stikla runtime: atrod VISUS stikla elementus, katram izcep lēcu
@@ -13,7 +19,18 @@ import { GLASS_CHANGE_EVENT, readGlassSettings, type GlassSettings } from "./set
  * jāmaina, lai tie saņemtu jauno stiklu.
  */
 export const GLASS_SELECTOR =
-  ".glass, .soundPanel, .mpGameConnection .mpConnBanner:not(.mpConn-connected)";
+  ".glass, .soundPanel, .mpGameConnection .mpConnBanner:not(.mpConn-connected), .lgKnob";
+
+/**
+ * Elementa optika. Paneļi seko lietotāja iestatījumiem; slīdņu un slēdžu kloķi
+ * (`data-lg-optics="knob"`, sk. `GlassControls`) vienmēr ir dzidrā GlassKit lēca
+ * (`thumbMaterial` pacelts = `Material.LENS`), jo tie ir mazi un tiem jālauž sliede.
+ */
+export type OpticsKind = "knob";
+
+export function opticsFor(kind: string | undefined, s: GlassSettings): GlassLook {
+  return kind === "knob" ? { ...GLASS_PRESETS.lens, rim: 1 } : s;
+}
 
 export interface LensEnvironment {
   /** Pārlūks prot `backdrop-filter: url()`. */
@@ -123,15 +140,15 @@ export function startLiquidGlass(): () => void {
   const active = () =>
     lensWanted(settings, { supported, lowMotion: root.dataset.themeMotion === "static" });
 
-  const bake = (w: number, h: number, r: number, dpr: number): Bake => {
-    const key = [w, h, r, dpr, settings.refraction, settings.depth, settings.rim].join("|");
+  const bake = (w: number, h: number, r: number, dpr: number, look: GlassLook): Bake => {
+    const key = [w, h, r, dpr, look.refraction, look.depth, look.rim].join("|");
     const hit = cache.get(key);
     if (hit) return hit;
     const shape = { width: w, height: h, radius: r };
-    const d = bakeDisplacement(shape, settings);
+    const d = bakeDisplacement(shape, look);
     const out = {
       map: toDataUrl(d),
-      rim: toDataUrl(bakeRim(shape, { rim: settings.rim }, dpr)),
+      rim: toDataUrl(bakeRim(shape, { rim: look.rim }, dpr)),
       scale: d.scale
     };
     cache.set(key, out);
@@ -155,12 +172,13 @@ export function startLiquidGlass(): () => void {
     const r = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const t = tracked.get(el) ?? { id: `lg-${++nextId}`, key: "", filter: null };
-    const key = [w, h, r, dpr, JSON.stringify(settings)].join("|");
+    const look = opticsFor(el.dataset.lgOptics, settings);
+    const key = [w, h, r, dpr, JSON.stringify(look)].join("|");
     if (t.key === key && t.filter?.isConnected) return;
-    const b = bake(w, h, r, dpr);
+    const b = bake(w, h, r, dpr, look);
     const markup = filterMarkup({
       id: t.id, width: w, height: h, map: b.map, scale: b.scale,
-      blur: settings.blur, saturation: settings.saturation, dispersion: settings.dispersion
+      blur: look.blur, saturation: look.saturation, dispersion: look.dispersion
     });
     const parsed = new DOMParser().parseFromString(markup, "image/svg+xml").documentElement;
     const filter = document.importNode(parsed, true);

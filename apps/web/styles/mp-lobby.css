@@ -549,10 +549,13 @@
   background: rgb(var(--overlay-rgb) / 0.32);
 }
 
-.mpRadioOption input,
-.mpCheckboxOption input {
+.mpRadioOption input {
   margin-top: 3px;
   accent-color: var(--primary);
+}
+
+.mpCheckboxOption .gSwitch {
+  margin-top: 2px;
 }
 
 .mpRadioOption span,
