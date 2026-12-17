@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { securityHeaders } from "../web/securityHeaders";
+
 const configDir = dirname(fileURLToPath(import.meta.url));
 
 /**
@@ -10,8 +12,12 @@ const configDir = dirname(fileURLToPath(import.meta.url));
  * = repo sakne (kā apps/web), lai monorepo node_modules atrisinās korekti.
  */
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   turbopack: {
     root: join(configDir, "../..")
+  },
+  async headers() {
+    return [{ source: "/:path*", headers: [...securityHeaders] }];
   }
 };
 

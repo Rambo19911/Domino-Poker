@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { securityHeaders } from "./securityHeaders";
+
 const configDir = dirname(fileURLToPath(import.meta.url));
 
 // Vienota spēles versija no repo saknes VERSION faila (single source of truth).
@@ -18,6 +20,7 @@ const noStoreHeaders = [{ key: "Cache-Control", value: "no-cache, max-age=0, mus
 
 const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_APP_VERSION: appVersion },
+  poweredByHeader: false,
   transpilePackages: ["@domino-poker/core"],
   experimental: {
     // `app/global-not-found.tsx` prasa šo karogu (Next 16 tas joprojām ir eksperimentāls,
@@ -31,6 +34,7 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      { source: "/:path*", headers: [...securityHeaders] },
       { source: "/sw.js", headers: noStoreHeaders },
       { source: "/manifest.webmanifest", headers: noStoreHeaders }
     ];
