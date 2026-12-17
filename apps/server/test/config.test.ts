@@ -21,7 +21,7 @@ const opsDefaults = {
 const adminDefaults = {
   enabled: false,
   passwordHash: undefined,
-  email: "rihardslaskovs@gmail.com",
+  email: undefined,
   webOrigins: ["http://localhost:3001"]
 };
 
@@ -53,7 +53,7 @@ describe("loadServerConfig", () => {
         resendApiKey: undefined,
         from: undefined,
         appBaseUrl: "http://localhost:3000",
-        contactTo: "rihardslaskovs@gmail.com"
+        contactTo: undefined
       },
       admin: adminDefaults
     });
@@ -85,7 +85,7 @@ describe("loadServerConfig", () => {
         resendApiKey: undefined,
         from: undefined,
         appBaseUrl: "http://localhost:3000",
-        contactTo: "rihardslaskovs@gmail.com"
+        contactTo: undefined
       },
       admin: adminDefaults
     });
@@ -210,7 +210,7 @@ describe("loadServerConfig", () => {
       resendApiKey: "re_test_key",
       from: "no-reply@domino-poker.com",
       appBaseUrl: "https://domino-poker.com",
-      contactTo: "rihardslaskovs@gmail.com"
+      contactTo: undefined
     });
   });
 
@@ -224,7 +224,7 @@ describe("loadServerConfig", () => {
     expect(loadServerConfig({}, missingEnvPath).admin).toEqual({
       enabled: false,
       passwordHash: undefined,
-      email: "rihardslaskovs@gmail.com",
+      email: undefined,
       webOrigins: ["http://localhost:3001"]
     });
     const enabled = loadServerConfig(
@@ -241,6 +241,32 @@ describe("loadServerConfig", () => {
       email: "owner@example.com",
       webOrigins: ["https://admin.domino-poker.com", "https://admin2.example.com"]
     });
+  });
+
+  it("has no owner address of its own: recipients come only from the environment (D18)", () => {
+    const bare = loadServerConfig({}, missingEnvPath);
+    expect(bare.admin.email).toBeUndefined();
+    expect(bare.email.contactTo).toBeUndefined();
+  });
+
+  it("keeps admin disabled when the password hash is set but ADMIN_EMAIL is not", () => {
+    const admin = loadServerConfig(
+      { ADMIN_PASSWORD_HASH: "scrypt$16384$8$1$c2FsdA==$aGFzaA==" },
+      missingEnvPath
+    ).admin;
+    expect(admin.enabled).toBe(false);
+  });
+
+  it("sends the contact form to ADMIN_EMAIL unless CONTACT_EMAIL is set", () => {
+    expect(
+      loadServerConfig({ ADMIN_EMAIL: "owner@example.com" }, missingEnvPath).email.contactTo
+    ).toBe("owner@example.com");
+    expect(
+      loadServerConfig(
+        { ADMIN_EMAIL: "owner@example.com", CONTACT_EMAIL: "help@example.com" },
+        missingEnvPath
+      ).email.contactTo
+    ).toBe("help@example.com");
   });
 
   it("parses a comma-separated WEB_ORIGIN allowlist", () => {

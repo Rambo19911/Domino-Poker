@@ -176,7 +176,10 @@ const slots = wallet && isSlotStore(storage) ? new SlotService({ wallet }) : und
 // (abas to ir). Citādi `/admin/*` maršruti netiek mounted (404). Pilnīgi atsevišķa no
 // spēlētāju auth: cita parole, citas tabulas, obligāts 2FA.
 const adminAuth =
-  config.admin.enabled && config.admin.passwordHash !== undefined && emailSender && isAdminStore(storage)
+  config.admin.passwordHash !== undefined &&
+  config.admin.email !== undefined &&
+  emailSender &&
+  isAdminStore(storage)
     ? new AdminAuthService({
         store: storage,
         passwordHash: config.admin.passwordHash,
@@ -621,7 +624,7 @@ const server = createHealthHttpServer({
     : {}),
   // Kontaktforma (`POST /contact`) — pieejama tikai, ja ir e-pasta senderis (tāpat
   // kā paroles atjaunošana); anonīmiem atļauta, ar IP rate-limit anti-spam.
-  ...(emailSender
+  ...(emailSender && config.email.contactTo !== undefined
     ? {
         contactHandler: createContactHandler({
           email: emailSender,
