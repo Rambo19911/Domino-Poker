@@ -469,7 +469,8 @@ const server = createHealthHttpServer({
           clock,
           dev: config.nodeEnv !== "production",
           trustProxy: config.trustProxy,
-          rateLimitPerMinute: config.translation.rateLimitPerMinute
+          rateLimitPerMinute: config.translation.rateLimitPerMinute,
+          isChatText: (text) => chat.hasRecentText(text)
         })
       }
     : {}),

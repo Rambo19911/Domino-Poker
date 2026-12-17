@@ -163,3 +163,17 @@ describe("LobbyChat moderation (Phase 3.2)", () => {
     expect(chat.announce("toolong")).toBeUndefined();
   });
 });
+
+describe("LobbyChat.hasRecentText (D8)", () => {
+  it("knows texts it accepted, including ones that scrolled out of history", () => {
+    const chat = new LobbyChat({ clock: () => 0, historyLimit: 2, burstCapacity: 100 });
+    chat.submit("p1", "#AAAAA", "  first  ");
+    chat.submit("p1", "#AAAAA", "second");
+    chat.submit("p1", "#AAAAA", "third");
+
+    expect(chat.history().map((message) => message.text)).toEqual(["second", "third"]);
+    expect(chat.hasRecentText("first")).toBe(true);
+    expect(chat.hasRecentText("third")).toBe(true);
+    expect(chat.hasRecentText("never said")).toBe(false);
+  });
+});

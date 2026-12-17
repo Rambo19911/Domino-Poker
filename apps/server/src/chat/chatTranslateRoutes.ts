@@ -28,6 +28,11 @@ export interface ChatTranslateRoutesOptions {
   readonly trustProxy: boolean;
   readonly clock: () => number;
   readonly rateLimitPerMinute: number;
+  /**
+   * Vai teksts ir nesen čatā redzēta ziņa. Ja dots, citu tekstu netulko — maršruts nav
+   * atvērts tulkošanas starpnieks patvaļīgam tekstam uz spēles rēķina.
+   */
+  readonly isChatText?: (text: string) => boolean;
 }
 
 export function createChatTranslateHandler(options: ChatTranslateRoutesOptions): ChatTranslateHandler {
@@ -49,7 +54,8 @@ export function createChatTranslateHandler(options: ChatTranslateRoutesOptions):
       writeJson(response, 405, { error: "method_not_allowed" });
       return true;
     }
-    if (!limiter.check(clientIp(request, options.trustProxy))) {
+    const ip = clientIp(request, options.trustProxy);
+    if (!limiter.check(ip)) {
       writeJson(response, 429, { error: "rate_limited" });
       return true;
     }
@@ -66,11 +72,19 @@ export function createChatTranslateHandler(options: ChatTranslateRoutesOptions):
       return true;
     }
 
+    if (options.isChatText !== undefined && !options.isChatText(parsed.data.text)) {
+      writeJson(response, 404, { error: "unknown_message" });
+      return true;
+    }
+
     try {
-      const result = await options.translation.translate({
-        text: parsed.data.text,
-        targetLanguage: normalizeLanguageTag(parsed.data.targetLanguage)
-      });
+      const result = await options.translation.translate(
+        {
+          text: parsed.data.text,
+          targetLanguage: normalizeLanguageTag(parsed.data.targetLanguage)
+        },
+        ip
+      );
       if (!result.ok) {
         writeJson(response, 429, { error: result.error });
         return true;
