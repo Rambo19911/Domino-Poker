@@ -198,7 +198,6 @@
   --modal-scrim: rgb(0 0 0 / 0.30);
 }
 
-
 /* ── PER-EKRĀNA KRĀSU SASKAŅOŠANA AR SVG FONA PALETI ──────────────────────────
    Katrs ekrāns lieto savu swappable SVG fonu (`--bg-*`) ar atšķirīgu paleti. Tā
    saknes konteiners pārraksta VISU tematisko/dekoratīvo krāsu komplektu uz attiecīgā
