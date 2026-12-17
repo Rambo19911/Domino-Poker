@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomInt } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 
 import { verifyPassword } from "../auth/passwords.js";
 import type { EmailSender } from "../auth/EmailSender.js";
@@ -79,13 +79,19 @@ export class AdminAuthService {
    * ceļa, lai tīkla latence neatklāj paroles pareizību). Piegādes kļūme tiek LOGOTA (ops), bet
    * NEKAD neatklāta klientam — HTTP slānis vienmēr atbild ar konstantu 200. Atgriež `void`.
    */
-  async login(password: string): Promise<void> {
+  /**
+   * Atgriež IZAICINĀJUMU, kas pierāda, ka paroles solis tikko izdevies; `verify` bez tā kodu
+   * pat nemēģina (citādi svešinieks varētu minēt kodu vai ar nepareiziem minējumiem to
+   * sadedzināt, kamēr admins piesakās). Nepareizai parolei atgriež tādas pašas formas
+   * NEDERĪGU izaicinājumu — atbilde abos gadījumos izskatās vienādi (nav paroles oracle).
+   */
+  async login(password: string): Promise<string> {
     const valid = await verifyPassword(password, this.passwordHash);
+    const now = this.clock();
     if (!valid) {
-      return;
+      return `${now}.${randomBytes(32).toString("hex")}`;
     }
     const code = generateOtp();
-    const now = this.clock();
     await this.store.createAdminLoginCode({
       codeHash: hashSecret(code),
       createdAt: now,
@@ -95,14 +101,46 @@ export class AdminAuthService {
     void this.emailSender.sendAdminLoginCode(this.email, code).catch((error: unknown) => {
       console.error("[admin] login code delivery failed:", error);
     });
+    return `${now}.${this.signChallenge(now)}`;
+  }
+
+  /**
+   * Izaicinājums ir bez stāvokļa: `<izsniegšanas laiks>.<HMAC>`, parakstīts ar atslēgu, ko
+   * zina tikai serveris (admina paroles hash no `.env`). Tas pārdzīvo restartu un neprasa
+   * glabātuvi; derīgs tikpat ilgi, cik OTP.
+   */
+  private signChallenge(issuedAt: number): string {
+    return createHmac("sha256", this.passwordHash).update(`admin-challenge:${issuedAt}`).digest("hex");
+  }
+
+  private isValidChallenge(challenge: string | undefined, now: number): boolean {
+    const [issuedAtText, signature, ...rest] = (challenge ?? "").split(".");
+    if (issuedAtText === undefined || signature === undefined || rest.length > 0) {
+      return false;
+    }
+    const issuedAt = Number(issuedAtText);
+    if (!Number.isSafeInteger(issuedAt) || issuedAt > now || now - issuedAt >= this.otpTtlMs) {
+      return false;
+    }
+    const expected = Buffer.from(this.signChallenge(issuedAt), "hex");
+    const given = Buffer.from(signature, "hex");
+    return given.length === expected.length && timingSafeEqual(given, expected);
   }
 
   /**
    * 2. solis: patērē OTP. Ja derīgs, izsniedz jaunu sesijas tokenu (glabā hash) + CSRF
    * tokenu. Atgriež `undefined`, ja kods nederīgs/beidzies/izsmelti mēģinājumi.
    */
-  async verify(code: string, context: AdminSessionContext): Promise<IssuedAdminSession | undefined> {
+  async verify(
+    code: string,
+    challenge: string | undefined,
+    context: AdminSessionContext
+  ): Promise<IssuedAdminSession | undefined> {
     const now = this.clock();
+    // Bez derīga paroles soļa pierādījuma kodu neaiztiekam — mēģinājumu skaitītājs nekustas.
+    if (!this.isValidChallenge(challenge, now)) {
+      return undefined;
+    }
     const result = await this.store.consumeAdminLoginCode(hashSecret(code), now, this.otpMaxAttempts);
     if (result.status !== "ok") {
       return undefined;

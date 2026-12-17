@@ -10,6 +10,8 @@ import type { IncomingMessage } from "node:http";
 export const ADMIN_SESSION_COOKIE = "admin_session";
 /** CSRF sīkdatnes nosaukums (NE HttpOnly; double-submit). */
 export const ADMIN_CSRF_COOKIE = "admin_csrf";
+/** Paroles soļa pierādījums starp `/admin/login` un `/admin/verify` (HttpOnly, īss mūžs). */
+export const ADMIN_CHALLENGE_COOKIE = "admin_challenge";
 /** CSRF headeris, ko klients sūta mutējošos pieprasījumos. */
 export const ADMIN_CSRF_HEADER = "x-csrf-token";
 

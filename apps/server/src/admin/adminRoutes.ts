@@ -18,6 +18,7 @@ import type { AdminPlayerWriteService } from "./AdminPlayerWriteService.js";
 import type { BanService } from "./BanService.js";
 import type { ChatModerationService } from "./ChatModerationService.js";
 import {
+  ADMIN_CHALLENGE_COOKIE,
   ADMIN_CSRF_COOKIE,
   ADMIN_CSRF_HEADER,
   ADMIN_SESSION_COOKIE,
@@ -43,6 +44,8 @@ const LOGIN_RATE_LIMIT = 5;
 /** Verify: 10 mēģinājumi uz IP / 15 min (OTP attempts cap ir papildu glabātavā). */
 const VERIFY_RATE_LIMIT = 10;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
+/** Izaicinājuma sīkdatnes mūžs = OTP derīgums (10 min); serveris laiku pārbauda pats. */
+const CHALLENGE_COOKIE_MAX_AGE_MS = 10 * 60 * 1000;
 /** Audit saraksta lapas izmērs (drošs maksimums). */
 const AUDIT_MAX_LIMIT = 100;
 const AUDIT_DEFAULT_LIMIT = 50;
@@ -331,7 +334,16 @@ async function handleLogin(
   // Konstantas formas atbilde: VIENMĒR 200 { ok: true } neatkarīgi no tā, vai parole
   // pareiza vai vai e-pasts aizgāja (paroles oracle novēršana — Codex). `login` palaiž
   // vienādu scrypt darbu abos ceļos un sūta e-pastu fire-and-forget (kļūme logota, ne atklāta).
-  await options.adminAuth.login(parsed.data.password);
+  const challenge = await options.adminAuth.login(parsed.data.password);
+  // Sīkdatne tiek uzlikta VIENMĒR (nepareizai parolei — nederīga), lai tās esamība neko neatklāj.
+  response.setHeader(
+    "Set-Cookie",
+    serializeCookie(ADMIN_CHALLENGE_COOKIE, challenge, {
+      maxAgeMs: CHALLENGE_COOKIE_MAX_AGE_MS,
+      httpOnly: true,
+      secure: !options.dev
+    })
+  );
   writeJson(response, 200, { ok: true });
 }
 
@@ -360,7 +372,8 @@ async function handleVerify(
   const userAgent = typeof request.headers["user-agent"] === "string"
     ? request.headers["user-agent"].slice(0, 256)
     : undefined;
-  const issued = await options.adminAuth.verify(parsed.data.code, { ip, userAgent });
+  const challenge = parseCookies(request).get(ADMIN_CHALLENGE_COOKIE);
+  const issued = await options.adminAuth.verify(parsed.data.code, challenge, { ip, userAgent });
   if (!issued) {
     // Neveiksmīgs 2FA mēģinājums ir drošības signāls (brute-force) → auditē.
     await options.audit.record({ action: "admin.verify_failed", summary: "Failed 2FA code attempt", ip });
@@ -368,6 +381,7 @@ async function handleVerify(
     return;
   }
   response.setHeader("Set-Cookie", [
+    serializeCookie(ADMIN_CHALLENGE_COOKIE, "", { maxAgeMs: 0, httpOnly: true, secure: secureCookies }),
     serializeCookie(ADMIN_SESSION_COOKIE, issued.token, {
       maxAgeMs: COOKIE_MAX_AGE_MS,
       httpOnly: true,

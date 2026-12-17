@@ -147,13 +147,26 @@ describe("admin HTTP routes (integration)", () => {
     });
   }
 
+  /**
+   * Paroles solis: atgriež galvenes verify solim — ar izaicinājuma sīkdatni, ko serveris
+   * izsniedza (pārlūks to nestu automātiski).
+   */
+  async function passwordStep(
+    password: string = PASSWORD,
+    headers: Record<string, string> = {}
+  ): Promise<Record<string, string>> {
+    const login = await post("/admin/login", { password }, headers);
+    expect(login.status).toBe(200);
+    const challenge = cookieValue(login.headers.getSetCookie(), "admin_challenge");
+    return { ...headers, ...(challenge ? { cookie: `admin_challenge=${challenge}` } : {}) };
+  }
+
   /** Izpilda pilnu login→verify plūsmu un atgriež sesijas + CSRF sīkdatnes vērtības. */
   async function signIn(): Promise<{ cookieHeader: string; csrf: string }> {
-    const login = await post("/admin/login", { password: PASSWORD });
-    expect(login.status).toBe(200);
+    const step = await passwordStep();
     const code = email.lastCode;
     expect(code).toMatch(/^\d{6}$/u);
-    const verify = await post("/admin/verify", { code });
+    const verify = await post("/admin/verify", { code }, step);
     expect(verify.status).toBe(200);
     const setCookies = verify.headers.getSetCookie();
     const session = cookieValue(setCookies, "admin_session");
@@ -187,8 +200,8 @@ describe("admin HTTP routes (integration)", () => {
   });
 
   it("issues HttpOnly session + readable CSRF cookies on a correct 2FA code", async () => {
-    await post("/admin/login", { password: PASSWORD });
-    const verify = await post("/admin/verify", { code: email.lastCode });
+    const step = await passwordStep();
+    const verify = await post("/admin/verify", { code: email.lastCode }, step);
     expect(verify.status).toBe(200);
     const cookies = verify.headers.getSetCookie();
     const sessionCookie = cookies.find((c) => c.startsWith("admin_session="));
@@ -200,8 +213,8 @@ describe("admin HTTP routes (integration)", () => {
   });
 
   it("rejects a wrong 2FA code (401)", async () => {
-    await post("/admin/login", { password: PASSWORD });
-    const verify = await post("/admin/verify", { code: "000000" });
+    const step = await passwordStep();
+    const verify = await post("/admin/verify", { code: "000000" }, step);
     // Kods nesakrīt (ļoti maz ticams, ka 000000 == ģenerētais) → invalid.
     expect([401]).toContain(verify.status);
   });
@@ -289,8 +302,8 @@ describe("admin HTTP routes (integration)", () => {
   });
 
   it("records a security audit entry for a failed 2FA attempt", async () => {
-    await post("/admin/login", { password: PASSWORD });
-    const bad = await post("/admin/verify", { code: "000000" });
+    const step = await passwordStep();
+    const bad = await post("/admin/verify", { code: "000000" }, step);
     // 000000 gandrīz noteikti != ģenerētais kods → 401 + audit signāls.
     if (bad.status === 401) {
       const { cookieHeader } = await signIn();
@@ -721,10 +734,46 @@ describe("admin HTTP routes (integration)", () => {
       }
     }
 
-    const login = await post("/admin/login", { password: PASSWORD }, from("198.51.100.4"));
-    expect(login.status).toBe(200);
-    const verify = await post("/admin/verify", { code: email.lastCode }, from("198.51.100.4"));
+    const step = await passwordStep(PASSWORD, from("198.51.100.4"));
+    const verify = await post("/admin/verify", { code: email.lastCode }, step);
     expect(verify.status).toBe(200);
+  });
+
+  describe("the 2FA code is bound to the password step (D10)", () => {
+    const from = (ip: string): Record<string, string> => ({ "x-forwarded-for": ip });
+
+    it("refuses the right code from someone who never passed the password step", async () => {
+      await passwordStep();
+      const stranger = await post("/admin/verify", { code: email.lastCode }, from("203.0.113.9"));
+      expect(stranger.status).toBe(401);
+    });
+
+    it("does not let a stranger burn the admin's code with wrong guesses", async () => {
+      const step = await passwordStep(PASSWORD, from("198.51.100.4"));
+      for (let n = 0; n < 8; n += 1) {
+        await post("/admin/verify", { code: "000000" }, from("203.0.113.9"));
+      }
+      const verify = await post("/admin/verify", { code: email.lastCode }, step);
+      expect(verify.status).toBe(200);
+    });
+
+    it("hands out a cookie for a wrong password too, but that cookie opens nothing", async () => {
+      const decoy = await passwordStep("wrong-password", from("203.0.113.9"));
+      expect(decoy.cookie).toMatch(/^admin_challenge=/u);
+
+      await passwordStep(PASSWORD, from("198.51.100.4"));
+      const verify = await post("/admin/verify", { code: email.lastCode }, decoy);
+      expect(verify.status).toBe(401);
+    });
+
+    it("stops accepting the cookie once the code would have expired", async () => {
+      const step = await passwordStep();
+      const code = email.lastCode;
+      nowMs += 11 * 60 * 1000;
+      await passwordStep(PASSWORD, from("198.51.100.4")); // svaigs kods, bet vecā sīkdatne
+      expect((await post("/admin/verify", { code: email.lastCode }, step)).status).toBe(401);
+      expect(code).toBeDefined();
+    });
   });
 });
 
