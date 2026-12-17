@@ -546,3 +546,67 @@
   display: none;
 }
 
+
+/* Stikla iestatījumi (`GlassSettingsPanel`). Pogas lieto `.difficultyOption` stilu;
+   slīdņi — `.audioControls .sliderLabel` konvenciju. */
+.glassSettingsGroup {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 14px 0;
+  border: 0;
+  min-width: 0;
+}
+
+.glassSettingsGroup:disabled {
+  opacity: 0.45;
+}
+
+.glassSettingsLegend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  font-size: 13px;
+  color: rgb(var(--text-primary-rgb) / 0.78);
+}
+
+.glassSettingsCustom {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: rgb(var(--primary-rgb) / 0.18);
+  color: var(--primary);
+  font-size: 12px;
+}
+
+.glassOptions {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+
+.glassSliders {
+  margin: 0 -14px;
+}
+
+.glassSliders .sliderLabel span {
+  justify-content: space-between;
+}
+
+.glassSliderValue {
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--text-primary-rgb) / 0.7);
+}
+
+.glassResetButton {
+  justify-self: start;
+  margin: 6px 14px 12px;
+  padding: 6px 14px;
+  border: 1px solid rgb(var(--text-primary-rgb) / 0.22);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}

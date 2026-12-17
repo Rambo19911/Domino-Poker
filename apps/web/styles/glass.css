@@ -13,7 +13,7 @@
   border: 1px solid var(--glass-border);
   box-shadow:
     0 22px 60px var(--glass-shadow-color),
-    inset 0 1px 0 rgb(var(--glass-highlight-rgb) / 0.22),
+    inset 0 1px 0 rgb(var(--glass-highlight-rgb) / var(--glass-highlight-alpha, 0.22)),
     inset 0 -1px 0 var(--glass-inset-shadow-color);
 }
 
@@ -65,5 +65,26 @@
         rgb(var(--glass-highlight-rgb) / 0.02) 100%
       ),
       var(--glass-bg-strong);
+  }
+}
+
+/* Šķidrā stikla lēca (`lib/glass/liquidGlass.ts`). Runtime katram elementam uzliek
+   `--lg-filter` (SVG filtrs: blur + laušana + dispersija + piesātinājums, izcepts no
+   rust-glass lēcas matemātikas) un `--lg-rim` (spīdīgā mala un virziena gaisma).
+   `data-glass-fx="lens"` ir tikai Chromium pārlūkos un ne vājos datoros (kvalitāte
+   "Auto"); citur paliek blur recepte augstāk. Kamēr elements vēl nav izcepts, `var()`
+   atkāpjas uz to pašu blur. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root[data-glass="on"][data-glass-fx="lens"] :is(.glass, .soundPanel, .mpGameConnection .mpConnBanner:not(.mpConn-connected)) {
+    -webkit-backdrop-filter: var(--lg-filter, blur(var(--glass-blur)) saturate(var(--glass-saturate)));
+    backdrop-filter: var(--lg-filter, blur(var(--glass-blur)) saturate(var(--glass-saturate)));
+  }
+
+  :root[data-glass-fx="lens"] :is(.glass, .soundPanel, .mpGameConnection .mpConnBanner:not(.mpConn-connected)) {
+    background-image:
+      var(--lg-rim, none),
+      linear-gradient(180deg, rgb(var(--glass-highlight-rgb) / 0.06) 0%, rgb(var(--glass-highlight-rgb) / 0) 40%);
+    background-size: 100% 100%, auto;
+    background-repeat: no-repeat;
   }
 }
