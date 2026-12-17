@@ -89,7 +89,9 @@ export interface MessageRouter {
 export type RouterWallet = Pick<
   WalletService,
   "debitEntryFee" | "refundEntryFee" | "listOwnedItems"
->;
+> &
+  // Neobligāts: maks bez turējumu glabātuves (vai testa dubultnieks) darbojas kā agrāk.
+  Partial<Pick<WalletService, "holdEntryFee">>;
 
 export interface CoreMessageRouterOptions {
   readonly rooms: RoomManager;
@@ -276,6 +278,7 @@ export class CoreMessageRouter implements MessageRouter {
     }
 
     try {
+      await this.holdEntry(hostEntry, fee, room.id);
       await this.ensureOwnership(room.id, ctx.serverNow);
       if (message.fillWithBots === true) {
         this.rooms.fillSeatsWithBots(ctx.identity.playerId);
@@ -373,6 +376,7 @@ export class CoreMessageRouter implements MessageRouter {
       const room = code
         ? this.rooms.joinRoom(ctx.identity.playerId, { code, seatIndex: message.seatIndex }, entry)
         : this.rooms.joinRoom(ctx.identity.playerId, { roomId, seatIndex: message.seatIndex }, entry);
+      await this.holdEntry(entry, fee, room.id);
       this.pushRoomView(ctx.hub, room.id);
       ctx.conn.send({ type: "WALLET_UPDATED", balance: debit.balance });
       this.pushLobbyState(ctx.hub);
@@ -1130,6 +1134,19 @@ export class CoreMessageRouter implements MessageRouter {
    */
   private ensureOwnership(roomId: string, now: number): Promise<void> {
     return Promise.resolve(this.roomOwnership.ensureOwner(roomId, now));
+  }
+
+  /**
+   * Noturīgi reģistrē apmaksātu sēdvietu kā turētu iemaksu, lai restarts/krahs to
+   * nesadedzinātu (sk. `WalletService.holdEntryFee`). Kļūda NEATCEĻ sēdvietu: spēlētājs
+   * jau samaksāja un sēž; zaudēta tiktu tikai aizsardzība pret restartu, tāpēc reģistrējam.
+   */
+  private async holdEntry(entry: SeatEntry, fee: number, roomId: string): Promise<void> {
+    try {
+      await this.wallet?.holdEntryFee?.(entry.payerUserId, entry.entryId, fee, roomId);
+    } catch (error) {
+      console.error(`[wallet] failed to hold entry ${entry.payerUserId}/${entry.entryId}:`, error);
+    }
   }
 
   /**

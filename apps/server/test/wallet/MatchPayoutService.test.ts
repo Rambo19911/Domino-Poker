@@ -48,6 +48,62 @@ function startedRecord(
 }
 
 describe("MatchPayoutService", () => {
+  it("releases the room's entry holds before paying, so a finished match is never refunded", async () => {
+    const order: string[] = [];
+    const wallet = {
+      async releaseRoomHolds(roomId: string): Promise<void> {
+        order.push(`release:${roomId}`);
+      },
+      async payoutCoins(userId: string): Promise<number> {
+        order.push(`pay:${userId}`);
+        return 5100;
+      }
+    };
+    const svc = new MatchPayoutService({ wallet });
+    svc.matchStarted(startedRecord("m1", [seat(0, "human", { userId: "u1", clientId: "c1" })], 100));
+
+    await svc.gameOver("m1", ["1"]);
+
+    expect(order).toEqual(["release:m1", "pay:u1"]);
+  });
+
+  it("pays nothing when the holds cannot be released (the fees get refunded instead)", async () => {
+    const onError = vi.fn();
+    const payoutCoins = vi.fn().mockResolvedValue(5100);
+    const wallet = {
+      releaseRoomHolds: vi.fn().mockRejectedValue(new Error("db down")),
+      payoutCoins
+    };
+    const svc = new MatchPayoutService({ wallet, onError });
+    svc.matchStarted(startedRecord("m1", [seat(0, "human", { userId: "u1", clientId: "c1" })], 100));
+
+    expect(await svc.gameOver("m1", ["1"])).toEqual([]);
+    expect(payoutCoins).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalled();
+  });
+
+  it("reports a paid match as pending until it is settled or abandoned", async () => {
+    const svc = new MatchPayoutService({ wallet: fakeWallet() });
+    expect(svc.isPending("m1")).toBe(false);
+
+    svc.matchStarted(startedRecord("m1", [seat(0, "human", { userId: "u1", clientId: "c1" })], 100));
+    expect(svc.isPending("m1")).toBe(true);
+
+    await svc.gameOver("m1", ["1"]);
+    expect(svc.isPending("m1")).toBe(false);
+  });
+
+  it("releases the holds of an abandoned match (the pot is forfeited, not refunded later)", async () => {
+    const releaseRoomHolds = vi.fn().mockResolvedValue(undefined);
+    const svc = new MatchPayoutService({ wallet: { ...fakeWallet(), releaseRoomHolds } });
+    svc.matchStarted(startedRecord("m1", [seat(0, "human", { userId: "u1", clientId: "c1" })], 100));
+
+    svc.matchAbandoned("m1");
+
+    expect(releaseRoomHolds).toHaveBeenCalledWith("m1");
+    expect(svc.isPending("m1")).toBe(false);
+  });
+
   it("splits a pot 70/30 between the top-2 registered humans (remainder to 1st)", async () => {
     const wallet = fakeWallet();
     const svc = new MatchPayoutService({ wallet });

@@ -6,6 +6,7 @@ import type { ChatMessage } from "@domino-poker/shared";
 import type { AdminStore } from "../../src/admin/AdminStore.js";
 import type { AuthStore, UserRecord } from "../../src/auth/AuthStore.js";
 import type { CoinStore } from "../../src/storage/CoinStore.js";
+import type { EntryHoldStore } from "../../src/storage/EntryHoldStore.js";
 import type { PlayerStatsStore } from "../../src/storage/PlayerStatsStore.js";
 import type { SlotStore } from "../../src/storage/SlotStore.js";
 import type { MatchStartedRecord, StoragePort } from "../../src/storage/StoragePort.js";
@@ -24,6 +25,7 @@ import type { MatchStartedRecord, StoragePort } from "../../src/storage/StorageP
 export type ContractStorage = StoragePort &
   AuthStore &
   CoinStore &
+  EntryHoldStore &
   SlotStore &
   PlayerStatsStore &
   AdminStore;
@@ -632,6 +634,65 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         });
         expect(overdraw).toEqual({ ok: false, reason: "insufficient" });
         expect(await storage.getBalance("user-1")).toBe(250);
+      });
+    });
+
+    describe("paid entry holds (escrow that survives a restart)", () => {
+      beforeEach(async () => {
+        expect(await storage.createUser(makeUser())).toBe("created");
+        expect(
+          await storage.createUser(
+            makeUser({ id: "user-2", username: "Otrs", usernameNorm: "otrs" })
+          )
+        ).toBe("created");
+      });
+
+      const hold = (entryId: string, userId: string, roomId: string) => ({
+        entryId,
+        userId,
+        roomId,
+        fee: 100,
+        now: 500
+      });
+
+      it("starts with no holds", async () => {
+        expect(await storage.listEntryHolds()).toEqual([]);
+      });
+
+      it("keeps a held entry until it is released", async () => {
+        await storage.holdEntry(hold("entry-A", "user-1", "room-1"));
+
+        expect(await storage.listEntryHolds()).toEqual([
+          { entryId: "entry-A", userId: "user-1", roomId: "room-1", fee: 100, createdAt: 500 }
+        ]);
+
+        await storage.releaseEntryHold("entry-A");
+        expect(await storage.listEntryHolds()).toEqual([]);
+      });
+
+      it("holds the same entry only once (idempotent)", async () => {
+        await storage.holdEntry(hold("entry-A", "user-1", "room-1"));
+        await storage.holdEntry({ ...hold("entry-A", "user-1", "room-1"), fee: 999, now: 900 });
+
+        expect(await storage.listEntryHolds()).toEqual([
+          { entryId: "entry-A", userId: "user-1", roomId: "room-1", fee: 100, createdAt: 500 }
+        ]);
+      });
+
+      it("releases every hold of one room and leaves other rooms alone", async () => {
+        await storage.holdEntry(hold("entry-A", "user-1", "room-1"));
+        await storage.holdEntry(hold("entry-B", "user-2", "room-1"));
+        await storage.holdEntry(hold("entry-C", "user-2", "room-2"));
+
+        await storage.releaseRoomEntryHolds("room-1");
+
+        expect((await storage.listEntryHolds()).map((entry) => entry.entryId)).toEqual(["entry-C"]);
+      });
+
+      it("treats releasing an unknown entry or room as a no-op", async () => {
+        await storage.releaseEntryHold("missing");
+        await storage.releaseRoomEntryHolds("missing");
+        expect(await storage.listEntryHolds()).toEqual([]);
       });
     });
 

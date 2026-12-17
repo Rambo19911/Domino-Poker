@@ -38,6 +38,7 @@ import type {
   UserStatsRecord
 } from "./StoragePort.js";
 import type { ApplyLedgerResult, CoinStore, LedgerEntryInput } from "./CoinStore.js";
+import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
 import {
   slotSpinRowToRecord,
   type SlotSpinRecord,
@@ -140,6 +141,7 @@ export class PostgresStorage
     DurableSessionStore,
     AuthStore,
     CoinStore,
+    EntryHoldStore,
     SlotStore,
     PlayerStatsStore,
     AdminStore
@@ -1027,6 +1029,38 @@ export class PostgresStorage
       [userId, reason]
     );
     return result.rows.map((row) => row.ref);
+  }
+
+  async holdEntry(hold: EntryHoldInput): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO mp_entry_holds (entry_id, user_id, room_id, fee, created_at)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (entry_id) DO NOTHING`,
+      [hold.entryId, hold.userId, hold.roomId, hold.fee, hold.now]
+    );
+  }
+
+  async releaseEntryHold(entryId: string): Promise<void> {
+    await this.pool.query(`DELETE FROM mp_entry_holds WHERE entry_id = $1`, [entryId]);
+  }
+
+  async releaseRoomEntryHolds(roomId: string): Promise<void> {
+    await this.pool.query(`DELETE FROM mp_entry_holds WHERE room_id = $1`, [roomId]);
+  }
+
+  async listEntryHolds(): Promise<readonly EntryHold[]> {
+    const result = await this.pool.query<EntryHoldRow>(
+      `SELECT entry_id, user_id, room_id, fee, created_at
+         FROM mp_entry_holds ORDER BY created_at, entry_id`
+    );
+    return result.rows.map((row) => ({
+      entryId: row.entry_id,
+      userId: row.user_id,
+      roomId: row.room_id,
+      fee: Number(row.fee),
+      // PG BIGINT atnāk kā virkne.
+      createdAt: Number(row.created_at)
+    }));
   }
 
   async getUserStats(userId: string): Promise<UserStatsRecord | undefined> {
@@ -2078,4 +2112,12 @@ function timingSafeEqualHex(a: string, b: string): boolean {
     return false;
   }
   return timingSafeEqual(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"));
+}
+
+interface EntryHoldRow extends QueryResultRow {
+  readonly entry_id: string;
+  readonly user_id: string;
+  readonly room_id: string;
+  readonly fee: number | string;
+  readonly created_at: number | string;
 }

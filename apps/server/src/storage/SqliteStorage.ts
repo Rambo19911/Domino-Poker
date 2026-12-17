@@ -53,6 +53,7 @@ import {
   type SuspiciousPlayer
 } from "../admin/AdminStore.js";
 import type { ApplyLedgerResult, CoinStore, LedgerEntryInput } from "./CoinStore.js";
+import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
 import {
   slotSpinRowToRecord,
   type SlotSpinRecord,
@@ -90,7 +91,14 @@ export interface SqliteStorageOptions {
  * restartu). Nekādu dzīvu objektu vai spēles state šeit.
  */
 export class SqliteStorage
-  implements StoragePort, AuthStore, CoinStore, SlotStore, PlayerStatsStore, AdminStore
+  implements
+    StoragePort,
+    AuthStore,
+    CoinStore,
+    EntryHoldStore,
+    SlotStore,
+    PlayerStatsStore,
+    AdminStore
 {
   private readonly db: DatabaseSync;
 
@@ -881,6 +889,33 @@ export class SqliteStorage
       .prepare(`SELECT ref FROM coin_ledger WHERE user_id = ? AND reason = ?`)
       .all(userId, reason) as Array<{ ref: string }>;
     return rows.map((row) => row.ref);
+  }
+
+  async holdEntry(hold: EntryHoldInput): Promise<void> {
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO mp_entry_holds (entry_id, user_id, room_id, fee, created_at)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .run(hold.entryId, hold.userId, hold.roomId, hold.fee, hold.now);
+  }
+
+  async releaseEntryHold(entryId: string): Promise<void> {
+    this.db.prepare(`DELETE FROM mp_entry_holds WHERE entry_id = ?`).run(entryId);
+  }
+
+  async releaseRoomEntryHolds(roomId: string): Promise<void> {
+    this.db.prepare(`DELETE FROM mp_entry_holds WHERE room_id = ?`).run(roomId);
+  }
+
+  async listEntryHolds(): Promise<readonly EntryHold[]> {
+    const rows = this.db
+      .prepare(
+        `SELECT entry_id, user_id, room_id, fee, created_at
+           FROM mp_entry_holds ORDER BY created_at, entry_id`
+      )
+      .all() as unknown as EntryHoldRow[];
+    return rows.map(toEntryHold);
   }
 
   async getUserStats(userId: string): Promise<UserStatsRecord | undefined> {
@@ -1895,4 +1930,22 @@ function timingSafeEqualHex(a: string, b: string): boolean {
     return false;
   }
   return timingSafeEqual(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"));
+}
+
+interface EntryHoldRow {
+  readonly entry_id: string;
+  readonly user_id: string;
+  readonly room_id: string;
+  readonly fee: number;
+  readonly created_at: number;
+}
+
+function toEntryHold(row: EntryHoldRow): EntryHold {
+  return {
+    entryId: row.entry_id,
+    userId: row.user_id,
+    roomId: row.room_id,
+    fee: row.fee,
+    createdAt: row.created_at
+  };
 }

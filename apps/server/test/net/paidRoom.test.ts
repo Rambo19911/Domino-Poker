@@ -55,7 +55,7 @@ let storage: SqliteStorage;
 
 async function buildHarness(options: { routerWallet?: (real: WalletService) => RouterWallet } = {}) {
   storage = new SqliteStorage({ filename: ":memory:" });
-  const wallet = new WalletService({ coins: storage, clock: () => NOW });
+  const wallet = new WalletService({ coins: storage, entryHolds: storage, clock: () => NOW });
   const displayIds = new DisplayIdRegistry();
   let roomSeq = 0;
   let codeSeq = 0;
@@ -289,6 +289,96 @@ describe("Paid MP rooms (Phase 3 routing)", () => {
     const view = rooms.findRoom(roomId);
     const aliceSeats = view.seats.filter((s) => s.entry?.payerUserId === "alice");
     expect(aliceSeats).toHaveLength(1);
+  });
+
+  /** Simulē restartu: jauns process (jauns maks uz tās pašas DB), kurā nevienas istabas vairs nav. */
+  async function restartAndReconcile(): Promise<WalletService> {
+    const afterRestart = new WalletService({ coins: storage, entryHolds: storage, clock: () => NOW });
+    await afterRestart.refundOrphanedEntries(async () => false);
+    return afterRestart;
+  }
+
+  it("refunds a paid seat in a waiting room after the server restarts", async () => {
+    await seedUser(wallet, "alice");
+    const alice = await connect(gateway, "c-a", "client-a", "alice");
+    send(gateway, alice, { type: "CREATE_ROOM", entryFee: 100 });
+    await vi.waitFor(() => expect(alice.lastTyped("ROOM_CREATED")).toBeDefined());
+    expect(await wallet.getBalance("alice")).toBe(4900);
+
+    const afterRestart = await restartAndReconcile();
+
+    expect(await afterRestart.getBalance("alice")).toBe(5000);
+  });
+
+  it("refunds a paid match that was running when the server restarted", async () => {
+    await seedUser(wallet, "alice");
+    const alice = await connect(gateway, "c-a", "client-a", "alice");
+    send(gateway, alice, { type: "CREATE_ROOM", entryFee: 100, fillWithBots: true });
+    await vi.waitFor(() => expect(alice.lastTyped("ROOM_CREATED")).toBeDefined());
+    send(gateway, alice, { type: "START_GAME" });
+    await vi.waitFor(() => expect(alice.lastTyped("STATE_SNAPSHOT")).toBeDefined());
+    expect(await wallet.getBalance("alice")).toBe(4900);
+
+    const afterRestart = await restartAndReconcile();
+
+    expect(await afterRestart.getBalance("alice")).toBe(5000);
+  });
+
+  it("refunds every paid seat of a room that was open when the server restarted", async () => {
+    await seedUser(wallet, "alice");
+    await seedUser(wallet, "bob");
+    const alice = await connect(gateway, "c-a", "client-a", "alice");
+    const bob = await connect(gateway, "c-b", "client-b", "bob");
+    send(gateway, alice, { type: "CREATE_ROOM", entryFee: 100 });
+    await vi.waitFor(() => expect(alice.lastTyped("ROOM_CREATED")).toBeDefined());
+    send(gateway, bob, { type: "JOIN_ROOM", roomId: "room-1", seatIndex: 1 });
+    await vi.waitFor(async () => expect(await wallet.getBalance("bob")).toBe(4900));
+
+    const afterRestart = await restartAndReconcile();
+
+    expect(await afterRestart.getBalance("alice")).toBe(5000);
+    expect(await afterRestart.getBalance("bob")).toBe(5000);
+  });
+
+  it("does not refund a seat whose room is still live", async () => {
+    await seedUser(wallet, "alice");
+    const alice = await connect(gateway, "c-a", "client-a", "alice");
+    send(gateway, alice, { type: "CREATE_ROOM", entryFee: 100 });
+    await vi.waitFor(() => expect(alice.lastTyped("ROOM_CREATED")).toBeDefined());
+
+    await wallet.refundOrphanedEntries(async (roomId) => roomId === "room-1");
+
+    expect(await wallet.getBalance("alice")).toBe(4900);
+  });
+
+  it("refunds an orphaned seat only once across repeated reconciliations", async () => {
+    await seedUser(wallet, "alice");
+    const alice = await connect(gateway, "c-a", "client-a", "alice");
+    send(gateway, alice, { type: "CREATE_ROOM", entryFee: 100 });
+    await vi.waitFor(() => expect(alice.lastTyped("ROOM_CREATED")).toBeDefined());
+
+    const afterRestart = await restartAndReconcile();
+    await afterRestart.refundOrphanedEntries(async () => false);
+    await restartAndReconcile();
+
+    expect(await afterRestart.getBalance("alice")).toBe(5000);
+  });
+
+  it("leaves nothing to refund once a seat was already refunded by leaving", async () => {
+    await seedUser(wallet, "alice");
+    await seedUser(wallet, "bob");
+    const alice = await connect(gateway, "c-a", "client-a", "alice");
+    const bob = await connect(gateway, "c-b", "client-b", "bob");
+    send(gateway, alice, { type: "CREATE_ROOM", entryFee: 100 });
+    await vi.waitFor(() => expect(alice.lastTyped("ROOM_CREATED")).toBeDefined());
+    send(gateway, bob, { type: "JOIN_ROOM", roomId: "room-1", seatIndex: 1 });
+    await vi.waitFor(async () => expect(await wallet.getBalance("bob")).toBe(4900));
+    send(gateway, bob, { type: "LEAVE_ROOM" });
+    await vi.waitFor(async () => expect(await wallet.getBalance("bob")).toBe(5000));
+
+    await vi.waitFor(async () =>
+      expect((await storage.listEntryHolds()).map((entry) => entry.userId)).toEqual(["alice"])
+    );
   });
 
   it("retries a transient refund failure on the next sweep (idempotent)", async () => {

@@ -489,6 +489,11 @@ export class RoomManager {
     this.disposeRoom(roomId);
   }
 
+  /** Vai istaba eksistē šajā procesā (jebkurā fāzē). */
+  hasRoom(roomId: string): boolean {
+    return this.lobby.hasRoom(roomId);
+  }
+
   findRoom(roomId: string): Room {
     return this.lobby.getRoom(roomId);
   }

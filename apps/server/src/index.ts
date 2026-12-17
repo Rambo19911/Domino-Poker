@@ -53,6 +53,7 @@ import { SystemTurnTimerScheduler } from "./timers/SystemTurnTimerScheduler.js";
 import { StoreService } from "./store/StoreService.js";
 import { MatchPayoutService } from "./wallet/MatchPayoutService.js";
 import { WalletService } from "./wallet/WalletService.js";
+import { isEntryHoldStore } from "./storage/EntryHoldStore.js";
 
 const config = loadServerConfig();
 const clock: () => number = () => Date.now();
@@ -161,6 +162,8 @@ const wallet = isCoinStore(storage)
       // Slotu spēja ir atsevišķa saskarne, ko implementē tā pati klase; ja tās nav,
       // `settleSlotSpin` atgriež `unsupported` un slotu maršruts netiek reģistrēts.
       ...(isSlotStore(storage) ? { slots: storage } : {}),
+      // Turētās MP iemaksas: restarts/krahs maksas istabas laikā tās vairs nesadedzina.
+      ...(isEntryHoldStore(storage) ? { entryHolds: storage } : {}),
       clock
     })
   : undefined;
@@ -646,6 +649,12 @@ attachWebSocketGateway(server, gateway, {
   trustProxy: config.trustProxy
 });
 
+// Klausīšanās kļūda (piem. aizņemts ports) IR fatāla: bez šī tā nonāktu zemāk esošajā
+// `uncaughtException` tīklā un process paliktu dzīvs, neko neapkalpojot.
+server.once("error", (error) => {
+  console.error("[fatal] HTTP server failed to listen:", error);
+  process.exit(1);
+});
 server.listen(config.httpPort, config.serverHost, () => {
   console.log(
     `Domino Poker multiplayer server listening on ${config.serverHost}:${config.httpPort} ` +
@@ -684,6 +693,47 @@ if (isAuthStore(storage)) {
   authTokenCleanupTimer.unref();
 }
 
+// Turēto MP iemaksu saskaņošana: atmaksā katru iemaksu, kuras istaba vairs nav dzīva.
+// Pēc restarta/kraha tās ir VISAS iepriekšējā procesa maksas istabas un mači (stāvoklis
+// bija tikai atmiņā). Istaba ir dzīva, ja tā eksistē šajā procesā, tās banka vēl gaida
+// norēķinu, vai citai instancei uz to ir nebeigusies noma (PG daudz-instanču režīms;
+// pēc restarta vecā procesa nomas beidzas ROOM_LEASE_TTL_MS laikā, tāpēc atkārtojam).
+const ENTRY_HOLD_RECONCILE_INTERVAL_MS = 60 * 1000;
+const leaseStore = isRoomLeaseStore(storage) ? storage : undefined;
+const isRoomLive = async (roomId: string): Promise<boolean> => {
+  if (rooms.hasRoom(roomId) || payouts?.isPending(roomId)) return true;
+  const lease = await leaseStore?.getRoomLease(roomId);
+  return lease !== undefined && lease.expiresAt > clock();
+};
+let reconcilingEntryHolds = false;
+const reconcileEntryHolds = async (): Promise<void> => {
+  if (!wallet || reconcilingEntryHolds) return;
+  reconcilingEntryHolds = true;
+  try {
+    const refunded = await wallet.refundOrphanedEntries(isRoomLive);
+    if (refunded.length > 0) {
+      console.log(`[wallet] refunded ${refunded.length} orphaned paid entr${refunded.length === 1 ? "y" : "ies"}.`);
+    }
+  } catch (error) {
+    console.error("[wallet] entry hold reconciliation failed:", error);
+  } finally {
+    reconcilingEntryHolds = false;
+  }
+};
+void reconcileEntryHolds();
+const entryHoldReconcileTimer = setInterval(() => void reconcileEntryHolds(), ENTRY_HOLD_RECONCILE_INTERVAL_MS);
+entryHoldReconcileTimer.unref();
+
+// Viena neķerta kļūda (piem. kādas istabas taimerī) nedrīkst nogāzt procesu: visas
+// istabas un mači dzīvo tikai atmiņā, tāpēc krahs nogalina VISU spēlētāju partijas.
+// Reģistrējam skaļi un turpinām; kļūda paliek žurnālā labošanai.
+process.on("uncaughtException", (error) => {
+  console.error("[fatal-avoided] uncaught exception:", error);
+});
+process.on("unhandledRejection", (reason) => {
+  console.error("[fatal-avoided] unhandled rejection:", reason);
+});
+
 // Graceful shutdown: aizver DB (izskalo WAL), lai dati nepazustu pie restarta.
 let shuttingDown = false;
 async function shutdown(signal: string): Promise<void> {
@@ -692,6 +742,7 @@ async function shutdown(signal: string): Promise<void> {
   console.log(`Received ${signal}, shutting down...`);
   server.close();
   if (authTokenCleanupTimer) clearInterval(authTokenCleanupTimer);
+  clearInterval(entryHoldReconcileTimer);
   roomOwnership?.stopRenewing();
   try {
     await eventBus?.close();

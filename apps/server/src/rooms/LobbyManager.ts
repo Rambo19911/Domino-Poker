@@ -146,6 +146,10 @@ export class LobbyManager {
   }
 
   /** Servera iekšējais lasījums (satur `playerId`). Met ROOM_NOT_FOUND, ja nav. */
+  hasRoom(roomId: string): boolean {
+    return this.rooms.has(roomId);
+  }
+
   getRoom(roomId: string): Room {
     const room = this.rooms.get(roomId);
     if (!room) {

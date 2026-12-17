@@ -15,6 +15,8 @@ export interface PayoutResult {
 }
 
 interface PayoutState {
+  /** Norēķins sākts (turējumi tiek atbrīvoti) — atkārtots GAME_OVER tad ir no-op. */
+  settling: boolean;
   readonly pot: number;
   /** Partijas SĀKUMA sastāvs (eligibility un userId no šejienes, NE no dzīvajām sēdvietām). */
   readonly roster: readonly MatchSeatRecord[];
@@ -22,8 +24,15 @@ interface PayoutState {
   readonly forfeited: Set<string>;
 }
 
+/**
+ * `releaseRoomHolds` ir neobligāts: maks bez turējumu glabātuves (vai testa dubultnieks)
+ * vienkārši izmaksā kā agrāk.
+ */
+export type PayoutWallet = Pick<WalletService, "payoutCoins"> &
+  Partial<Pick<WalletService, "releaseRoomHolds">>;
+
 export interface MatchPayoutServiceOptions {
-  readonly wallet: Pick<WalletService, "payoutCoins">;
+  readonly wallet: PayoutWallet;
   readonly onError?: (context: string, error: unknown) => void;
 }
 
@@ -42,11 +51,15 @@ export interface MatchPayoutServiceOptions {
  *    ledger `mp_payout/ref=matchId` kā galīgais aizsargs pret dubultu izmaksu).
  *
  * Fire-and-forget izmaksa (kā `OutcomeRecorder`): kešotais sastāvs+pods nav atkarīgs
- * no istabas dzīves cikla, tāpēc droši arī pēc istabas iznīcināšanas. DB kļūdas tiek
- * reģistrētas (R3: bez outbox; atlikušais risks dokumentēts).
+ * no istabas dzīves cikla, tāpēc droši arī pēc istabas iznīcināšanas.
+ *
+ * **Restarts/krahs mača laikā:** šis kešs pazūd, bet iemaksas ir noturīgi turētas
+ * (`EntryHoldStore`), tāpēc nākamais starts tās atmaksā. Lai tā pati nauda netiktu gan
+ * izmaksāta, gan atmaksāta, norēķins VISPIRMS atbrīvo turējumus un tikai tad izmaksā;
+ * ja atbrīvošana neizdodas, izmaksas nav (iemaksas atgriež saskaņošana).
  */
 export class MatchPayoutService {
-  private readonly wallet: Pick<WalletService, "payoutCoins">;
+  private readonly wallet: PayoutWallet;
   private readonly onError: (context: string, error: unknown) => void;
   private readonly matches = new Map<string, PayoutState>();
 
@@ -63,6 +76,7 @@ export class MatchPayoutService {
   matchStarted(record: MatchStartedRecord): void {
     if (record.pot === undefined || record.pot <= 0) return;
     this.matches.set(record.matchId, {
+      settling: false,
       pot: record.pot,
       roster: record.players,
       forfeited: new Set()
@@ -76,22 +90,48 @@ export class MatchPayoutService {
 
   /** Pamesta istaba (visi offline): neviena nav, kam izmaksāt → atmet (pods paliek neizmaksāts). */
   matchAbandoned(matchId: string): void {
-    this.matches.delete(matchId);
+    this.discard(matchId);
   }
 
   /** Aizmirst partiju bez izmaksas (piem. istaba iznīcināta citā ceļā). */
   forget(matchId: string): void {
-    this.matches.delete(matchId);
+    this.discard(matchId);
+  }
+
+  /**
+   * Vai šai partijai vēl ir neizmaksāta banka (mačs notiek vai norēķins vēl rit).
+   * Saskaņošana to jautā, lai neatmaksātu iemaksas, kuras tūlīt tiks izmaksātas.
+   */
+  isPending(matchId: string): boolean {
+    return this.matches.has(matchId);
+  }
+
+  /** Banka apzināti zaudēta: iemaksas vairs nav atmaksājamas (politika nemainās). */
+  private discard(matchId: string): void {
+    if (!this.matches.delete(matchId)) return;
+    void this.wallet.releaseRoomHolds?.(matchId).catch((error: unknown) => {
+      this.onError("releaseRoomHolds", error);
+    });
   }
 
   /**
    * Normāls fināls: sadala podu top-2 reģistrētajiem, NE-forfeitējušajiem cilvēkiem
    * pēc `standings` (core id rangā; index 0 = 1. vieta). Atgriež izmaksas bilances
-   * push vajadzībām. Idempotents: kešs dzēsts uzreiz, atkārtots izsaukums → `[]`.
+   * push vajadzībām. Idempotents: atkārtots izsaukums (arī norēķina laikā) → `[]`.
    */
   async gameOver(matchId: string, standings: readonly string[]): Promise<readonly PayoutResult[]> {
     const state = this.matches.get(matchId);
-    if (!state) return [];
+    if (!state || state.settling) return [];
+    state.settling = true;
+
+    // Turējumi nost PIRMS izmaksas; partija paliek `isPending`, līdz tas izdarīts.
+    try {
+      await this.wallet.releaseRoomHolds?.(matchId);
+    } catch (error) {
+      this.matches.delete(matchId);
+      this.onError("releaseRoomHolds", error);
+      return [];
+    }
     this.matches.delete(matchId);
 
     const seatByCore = new Map(state.roster.map((seat) => [seat.corePlayerId, seat] as const));

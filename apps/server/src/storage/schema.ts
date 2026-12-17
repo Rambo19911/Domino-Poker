@@ -654,6 +654,32 @@ function slotSpinsSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0017: turētās MP dalības maksas (escrow) — sk. `EntryHoldStore`.
+ *
+ * Rinda eksistē, kamēr iemaksa ir atskaitīta, bet nav ne atmaksāta, ne noslēgta ar
+ * mača beigām. Istabu stāvoklis dzīvo tikai atmiņā, tāpēc šī tabula ir vienīgais,
+ * kas pēc restarta/kraha zina, kam jāatdod nauda. Tukša sākumā: vēsturiskās
+ * `mp_entry` rindas netiek aiztiktas (tām turējuma nav, tātad tās nekad neatmaksā).
+ *
+ * `entry_id` PK = ledger `mp_entry`/`mp_refund` ref, tāpēc atmaksa paliek idempotenta.
+ * Indekss pēc `room_id`, jo mača noslēgšana atbrīvo visus istabas turējumus uzreiz.
+ * Tikai `CREATE ... IF NOT EXISTS` → identisks abos dialektos (šablons: 0007/0016).
+ */
+function mpEntryHoldsSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS mp_entry_holds (
+    entry_id   TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    room_id    TEXT NOT NULL,
+    fee        INTEGER NOT NULL CHECK (fee > 0),
+    created_at ${t.bigint} NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_mp_entry_holds_room ON mp_entry_holds (room_id);
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -694,6 +720,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
       id: "0015_player_game_results_variant",
       up: playerGameResultsVariantSchema(dialect)
     },
-    { id: "0016_slot_spins", up: slotSpinsSchema(t) }
+    { id: "0016_slot_spins", up: slotSpinsSchema(t) },
+    { id: "0017_mp_entry_holds", up: mpEntryHoldsSchema(t) }
   ];
 }

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { STARTING_COINS } from "@domino-poker/shared";
 
 import type { CoinStore } from "../storage/CoinStore.js";
+import type { EntryHoldStore } from "../storage/EntryHoldStore.js";
 import type { SlotSpinRecord, SlotStore } from "../storage/SlotStore.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 
@@ -24,6 +25,12 @@ export interface WalletServiceOptions {
    * nav pieejams un `index.ts` slotu maršrutu nereģistrē.
    */
   readonly slots?: SlotStore;
+  /**
+   * Turēto MP iemaksu glabātuve (tā pati instance, kas `coins`). Ar to restarts vai
+   * krahs maksas istabas/mača laikā vairs nesadedzina iemaksas: sk. `holdEntryFee` un
+   * `refundOrphanedEntries`. Bez tās turējumu metodes ir no-op (uzvedība kā agrāk).
+   */
+  readonly entryHolds?: EntryHoldStore;
 }
 
 /**
@@ -40,6 +47,7 @@ export interface WalletServiceOptions {
 export class WalletService {
   private readonly coins: CoinStore;
   private readonly slots: SlotStore | undefined;
+  private readonly entryHolds: EntryHoldStore | undefined;
   private readonly clock: Clock;
   private readonly createId: () => string;
   /** Per-lietotāja secības ķēde (serializē griestu-pārbaudi + kreditēšanu; pašattīrās). */
@@ -48,6 +56,7 @@ export class WalletService {
   constructor(options: WalletServiceOptions) {
     this.coins = options.coins;
     this.slots = options.slots;
+    this.entryHolds = options.entryHolds;
     this.clock = options.clock;
     this.createId = options.createId ?? (() => randomUUID());
   }
@@ -161,7 +170,53 @@ export class WalletService {
       ref: entryId,
       now: this.clock()
     });
+    // Atmaksāts → turējums vairs nav vajadzīgs. Secība ir svarīga: vispirms nauda,
+    // tad turējums. Krahs starp abiem atstāj turējumu, un nākamā saskaņošana atkārto
+    // (idempotento) atmaksu un tad to noņem — nauda nekad nepazūd un nedubultojas.
+    await this.entryHolds?.releaseEntryHold(entryId);
     return result.ok ? result.balance : this.coins.getBalance(userId);
+  }
+
+  /**
+   * Reģistrē, ka `entryId` iemaksa tiek turēta istabai `roomId` (sauc PĒC veiksmīga
+   * debeta un sēdvietas ieņemšanas). No šī brīža iemaksa ir aizsargāta: ja process
+   * nomirst, pirms tā ir atmaksāta vai mačs noslēgts, `refundOrphanedEntries` to atdod.
+   */
+  async holdEntryFee(userId: string, entryId: string, fee: number, roomId: string): Promise<void> {
+    await this.entryHolds?.holdEntry({ entryId, userId, roomId, fee, now: this.clock() });
+  }
+
+  /**
+   * Mačs noslēgts (banka izmaksāta vai apzināti zaudēta): istabas iemaksas vairs nav
+   * atmaksājamas. JĀSAUC PIRMS izmaksas — citādi krahs starp izmaksu un atbrīvošanu
+   * nākamajā startā atmaksātu iemaksas, kas jau izmaksātas kā banka (dubulta nauda).
+   */
+  async releaseRoomHolds(roomId: string): Promise<void> {
+    await this.entryHolds?.releaseRoomEntryHolds(roomId);
+  }
+
+  /**
+   * Atmaksā katru turēto iemaksu, kuras istaba vairs nav dzīva (`isRoomLive` → false):
+   * restarts, krahs vai atmaksa, kas iepriekš neizdevās. Idempotents — atmaksa ir
+   * ledger-idempotenta pēc `entryId`, tāpēc atkārtota vai vienlaicīga palaišana nevar
+   * samaksāt divreiz. Vienas iemaksas kļūda neaptur pārējās (tā paliek nākamajai reizei).
+   * Atgriež atmaksātos lietotājus un jauno bilanci.
+   */
+  async refundOrphanedEntries(
+    isRoomLive: (roomId: string) => Promise<boolean>
+  ): Promise<readonly { userId: string; entryId: string; balance: number }[]> {
+    if (!this.entryHolds) return [];
+    const refunded: { userId: string; entryId: string; balance: number }[] = [];
+    for (const hold of await this.entryHolds.listEntryHolds()) {
+      try {
+        if (await isRoomLive(hold.roomId)) continue;
+        const balance = await this.refundEntryFee(hold.userId, hold.entryId, hold.fee);
+        refunded.push({ userId: hold.userId, entryId: hold.entryId, balance });
+      } catch (error) {
+        console.error(`[wallet] orphaned entry refund failed ${hold.userId}/${hold.entryId}:`, error);
+      }
+    }
+    return refunded;
   }
 
   /**
