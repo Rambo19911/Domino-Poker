@@ -4,6 +4,7 @@ import { GAME_LANGUAGES } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { emailField, passwordField, usernameField } from "../auth/authFields.js";
+import { readImageInfo } from "../auth/imageInfo.js";
 import type { AuthService, BanInfo } from "../auth/AuthService.js";
 import type { LeaderboardService } from "../leaderboard/LeaderboardService.js";
 import type { WalletService } from "../wallet/WalletService.js";
@@ -579,21 +580,28 @@ async function handleResetPassword(
 }
 
 /**
- * Magic-byte sniff: pieņemam TIKAI WebP (RIFF....WEBP) vai JPEG (FFD8FF) — klients
- * vienmēr ģenerē WebP (fallback JPEG). NEpaļaujamies uz klienta Content-Type.
+ * Lielākā pieņemamā avatara mala pikseļos. Klients vienmēr sūta tieši 512×512
+ * (`AVATAR_TARGET_SIZE` iekš `apps/web/lib/auth/avatarUpload.ts`); lielāks attēls nav
+ * no mūsu klienta un liktu citu spēlētāju pārlūkiem dekodēt nevajadzīgi lielu bildi.
  */
-function sniffImageType(bytes: Buffer): "image/webp" | "image/jpeg" | undefined {
+const MAX_AVATAR_DIMENSION = 512;
+
+/**
+ * Avatars ir derīgs, ja tas ir WebP vai JPEG ar nolasāmu galveni (NEpaļaujamies uz klienta
+ * Content-Type, un ar pareiziem pirmajiem baitiem vien nepietiek), nav animēts un
+ * neiziet ārpus `MAX_AVATAR_DIMENSION`.
+ */
+function acceptedAvatarType(bytes: Buffer): "image/webp" | "image/jpeg" | undefined {
+  const info = readImageInfo(bytes);
   if (
-    bytes.length >= 12 &&
-    bytes.toString("ascii", 0, 4) === "RIFF" &&
-    bytes.toString("ascii", 8, 12) === "WEBP"
+    info === undefined ||
+    info.animated ||
+    info.width > MAX_AVATAR_DIMENSION ||
+    info.height > MAX_AVATAR_DIMENSION
   ) {
-    return "image/webp";
+    return undefined;
   }
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return "image/jpeg";
-  }
-  return undefined;
+  return info.type;
 }
 
 async function handleAvatarUpload(
@@ -619,7 +627,7 @@ async function handleAvatarUpload(
     writeJson(response, body.status, { error: body.status === 413 ? "too_large" : "invalid_input" });
     return;
   }
-  const contentType = sniffImageType(body.bytes);
+  const contentType = acceptedAvatarType(body.bytes);
   if (contentType === undefined) {
     writeJson(response, 400, { error: "invalid_image" });
     return;

@@ -7,6 +7,7 @@ import { createAuthHandler } from "../../src/http/authRoutes.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
 import { LeaderboardService } from "../../src/leaderboard/LeaderboardService.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
+import { jpeg512, jpeg600x400, webpAlpha512, webpLossy512, webpLossy600 } from "../auth/imageFixtures.js";
 
 const ORIGIN = "http://localhost:3000";
 
@@ -223,8 +224,7 @@ describe("auth HTTP routes (integration)", () => {
   it("uploads a WebP avatar, marks avatar='custom', and serves it back", async () => {
     const reg = await post("/auth/register", { username: "Alice", password: "secret123", email: "alice@x.co" });
     const { token, user } = (await reg.json()) as { token: string; user: { id: string } };
-    // Minimāls derīgs WebP (RIFF....WEBP magic-bytes).
-    const webp = Buffer.concat([Buffer.from("RIFF"), Buffer.from([20, 0, 0, 0]), Buffer.from("WEBP"), Buffer.alloc(20, 1)]);
+    const webp = webpLossy512;
     const up = await fetch(`${base}/auth/avatar`, {
       method: "POST",
       headers: { "content-type": "image/webp", authorization: `Bearer ${token}` },
@@ -241,7 +241,7 @@ describe("auth HTTP routes (integration)", () => {
   });
 
   it("rejects an avatar upload without a token (401)", async () => {
-    const webp = Buffer.concat([Buffer.from("RIFF"), Buffer.from([20, 0, 0, 0]), Buffer.from("WEBP"), Buffer.alloc(20, 1)]);
+    const webp = webpLossy512;
     const res = await fetch(`${base}/auth/avatar`, {
       method: "POST",
       headers: { "content-type": "image/webp" },
@@ -260,6 +260,43 @@ describe("auth HTTP routes (integration)", () => {
     });
     expect(res.status).toBe(400);
     await expect(res.json()).resolves.toEqual({ error: "invalid_image" });
+  });
+
+  describe("avatar content checks (D15)", () => {
+    async function upload(body: Buffer<ArrayBuffer>): Promise<Response> {
+      const { token } = await registerUser(`U${Math.random().toString(36).slice(2, 10)}`);
+      return fetch(`${base}/auth/avatar`, {
+        method: "POST",
+        headers: { "content-type": "image/webp", authorization: `Bearer ${token}` },
+        body
+      });
+    }
+
+    it("rejects a file that has only the WebP magic bytes", async () => {
+      const fake = Buffer.concat([Buffer.from("RIFF"), Buffer.from([20, 0, 0, 0]), Buffer.from("WEBP"), Buffer.alloc(20, 1)]);
+      const res = await upload(fake);
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toEqual({ error: "invalid_image" });
+    });
+
+    it("rejects images larger than the avatar size", async () => {
+      for (const image of [webpLossy600, jpeg600x400]) {
+        const res = await upload(image);
+        expect(res.status).toBe(400);
+        await expect(res.json()).resolves.toEqual({ error: "invalid_image" });
+      }
+    });
+
+    it("rejects an animated WebP", async () => {
+      const animated = Buffer.from(webpAlpha512);
+      animated[20] = animated[20]! | 0x02;
+      expect((await upload(animated)).status).toBe(400);
+    });
+
+    it("accepts what the client actually produces: 512 px WebP or JPEG", async () => {
+      expect((await upload(webpLossy512)).status).toBe(200);
+      expect((await upload(jpeg512)).status).toBe(200);
+    });
   });
 
   it("returns 404 for an unknown avatar and a malformed userId encoding", async () => {
