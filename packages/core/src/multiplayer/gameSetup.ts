@@ -1,6 +1,6 @@
 import { createNewGame } from "../gameState";
 import type { DominoTile, GameState } from "../types";
-import { createSeededRng, shuffleMultiplayerDominoSet } from "./determinism";
+import { createDealRng, shuffleMultiplayerDominoSet } from "./determinism";
 
 const defaultNumberOfRounds = 7;
 /** Noklusējuma turna ilgums (ms), ja `CREATE_GAME` to nenorāda. */
@@ -122,7 +122,7 @@ function applyHumanSeats(state: GameState, humanSeatIndices: readonly number[]):
 }
 
 function deriveDealerIndex(seed: string, playerCount: number): number {
-  const rng = createSeededRng(`${seed}:dealer`);
+  const rng = createDealRng(`${seed}:dealer`);
   return Math.floor(rng() * playerCount);
 }
 
