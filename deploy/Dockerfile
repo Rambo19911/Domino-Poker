@@ -3,8 +3,9 @@
 # Run:    docker run -d --name domino-poker -p 4000:4000 --env-file .env \
 #           -v "$(pwd)/data:/app/data" --restart unless-stopped domino-poker
 #
-# Node 24 (iebūvētais node:sqlite prasa ≥ 22.5). Vienkārša viena-stadijas būve MVP-am;
-# vēlāk var optimizēt uz daudz-stadiju (atmest dev atkarības mazākam attēlam).
+# Node 24 (iebūvētais node:sqlite prasa ≥ 22.5). Vienkārša viena-stadijas būve.
+# Process darbojas kā neprivileģēts `node` lietotājs; ja montē `data` mapi no resursdatora,
+# tai jābūt rakstāmai lietotājam ar uid 1000 (`chown 1000:1000 data`).
 
 FROM node:24-slim
 
@@ -28,7 +29,14 @@ RUN npm ci
 COPY . .
 RUN npm run build --workspace packages/core --workspace packages/shared --workspace apps/server
 
+# Pēc būves dev atkarības (TypeScript, testu rīki) izpildei vairs nav vajadzīgas.
+RUN npm prune --omit=dev
+
 ENV NODE_ENV=production
 EXPOSE 4000
+
+# Nedarbināt kā root: ja serverī atrod izpildes caurumu, tas nedod root konteinerā.
+RUN mkdir -p /app/data && chown node:node /app/data
+USER node
 
 CMD ["node", "apps/server/dist/index.js"]
