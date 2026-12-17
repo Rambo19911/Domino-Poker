@@ -1,6 +1,6 @@
 import Script from "next/script";
 
-import { getGlassBootstrapScript } from "../lib/glassPrefs";
+import { getGlassBootstrapScript } from "../lib/glass/settings";
 import { getThemeBootstrapScript } from "../lib/theme";
 
 /**
@@ -18,7 +18,7 @@ export function BootstrapScripts() {
       <Script id="theme-bootstrap" strategy="beforeInteractive">
         {getThemeBootstrapScript()}
       </Script>
-      {/* Uzstāda `data-glass` / `data-dark-glass` no saglabātajām izvēlēm. */}
+      {/* Uzliek saglabātos stikla iestatījumus (`data-glass*` + `--glass-*`) pirms krāsošanas. */}
       <Script id="glass-bootstrap" strategy="beforeInteractive">
         {getGlassBootstrapScript()}
       </Script>
