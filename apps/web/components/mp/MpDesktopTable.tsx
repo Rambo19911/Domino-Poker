@@ -20,6 +20,7 @@ import { ExitIcon } from "../GameDialogs";
 import { HelpIcon } from "../RulesDialog";
 import { IconButton } from "../ui/IconButton";
 import { formatTemplate, seatLabel } from "../../lib/mp/seatLabel";
+import { LOGO_SRC } from "../../lib/site";
 
 const HAND_SIZE = 7;
 
@@ -198,7 +199,7 @@ function MpTableCenter({
   const showLeadInfo = !frozen && table.leadTile !== undefined && table.phase === "playing";
   return (
     <section className="table" aria-label={t.currentTrickLabel}>
-      <img className="tableLogo" src="/assets/images/domino_poker_logo.png" alt="" aria-hidden="true" />
+      <img className="tableLogo" src={LOGO_SRC} alt="" aria-hidden="true" />
       <div className="tableContent">
         {showLeadInfo ? <MpTrickInfo labels={t} table={table} /> : null}
         {hasTrick ? (

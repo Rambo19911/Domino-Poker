@@ -3,6 +3,7 @@
 import { GlassSlider } from "./GlassControls";
 import { useState, type CSSProperties, type PointerEvent } from "react";
 import type { AppStrings } from "../lib/i18n";
+import { LOGO_SRC } from "../lib/site";
 
 export function LobbyWheel({
   disabled,
@@ -103,7 +104,7 @@ export function LobbyWheel({
       </div>
 
       <div className="modeWheelLogo">
-        <img src="/assets/images/domino_poker_logo.png" alt="" />
+        <img src={LOGO_SRC} alt="" />
       </div>
     </div>
   );
@@ -130,7 +131,7 @@ export function CompactLobbyPanel({
 }) {
   return (
     <div className="compactLobbyPanel" aria-label={labels.gameModes}>
-      <img className="compactLobbyLogo" src="/assets/images/domino_poker_logo.png" alt="" />
+      <img className="compactLobbyLogo" src={LOGO_SRC} alt="" />
       <CompactRoundSelector
         decreaseLabel={labels.decreaseRounds}
         disabled={disabled}

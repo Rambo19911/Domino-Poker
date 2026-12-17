@@ -14,7 +14,9 @@
    iepriekšējo versiju kešus, tāpēc CACHE versija jāpalielina laidienos, kas maina
    kešotos aktīvus (statisks SW nevar pats atvasināt build id). */
 const CACHE = "domino-poker-v7.8";
-const PRECACHE = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
+// `icon-512.png` (435 KB) šeit apzināti NAV: to lieto tikai instalēšanas brīdī, un tad
+// pārlūks to paņem pats no manifesta. Iepriekš kešojot, to lejupielādēja katrs apmeklētājs.
+const PRECACHE = ["/", "/manifest.webmanifest", "/icons/icon-192.png"];
 
 // Novērojamība (m12): kešošanas kļūdas paliek NE-fatālas (SW nedrīkst lauzt lapu),
 // bet dev vidē (localhost) tās tiek izvadītas, lai PWA/bezsaistes regresijas

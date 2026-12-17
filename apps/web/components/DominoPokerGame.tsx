@@ -41,6 +41,7 @@ import { IconButton } from "./ui/IconButton";
 import type { AppStrings } from "../lib/i18n";
 import { useIsPhonePortrait } from "../lib/mobileStage";
 import type { AudioSettings } from "../lib/useAudioSettings";
+import { LOGO_SRC } from "../lib/site";
 
 const CANVAS_WIDTH = 1920;
 const CANVAS_HEIGHT = 1080;
@@ -686,7 +687,7 @@ function GameTable({
     <section className="table" aria-label={labels.currentTrickLabel}>
       <img
         className="tableLogo"
-        src="/assets/images/domino_poker_logo.png"
+        src={LOGO_SRC}
         alt=""
         aria-hidden="true"
       />

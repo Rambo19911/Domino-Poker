@@ -42,7 +42,12 @@ export function useAudioSettings() {
   const effectPoolCursorRef = useRef<Partial<Record<EffectName, number>>>({});
 
   useEffect(() => {
-    const audio = new Audio(audioPaths.backgroundMusic);
+    // `preload = "none"` PIRMS `src`: citādi pārlūks lejupielādē visu 2,2 MB failu jau pie
+    // lapas ielādes — arī tiem, kam mūzika ir izslēgta vai kam pārlūks to neļauj atskaņot.
+    // Fails tiek ielādēts tikai tad, kad mūzika tiešām sāk skanēt.
+    const audio = new Audio();
+    audio.preload = "none";
+    audio.src = audioPaths.backgroundMusic;
     audio.loop = true;
     musicRef.current = audio;
     return () => {

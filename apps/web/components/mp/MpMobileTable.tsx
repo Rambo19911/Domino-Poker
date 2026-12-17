@@ -21,6 +21,7 @@ import { DominoTileView } from "../DominoTileView";
 import { ExitIcon } from "../GameDialogs";
 import { MobilePot } from "../MobilePot";
 import { MobileRoundCount } from "../MobileRoundCount";
+import { LOGO_SRC } from "../../lib/site";
 
 /**
  * Portrēta (telefonu) izkārtojums MP galdam. Atsevišķs renderēšanas ceļš no
@@ -100,7 +101,7 @@ export function MpMobileTable({
         aria-label={t.currentTrickLabel}
         style={centerBox(MP_MOBILE_POS.table, MP_MOBILE_SIZE.tablePx, MP_MOBILE_SIZE.tableAspect)}
       >
-        <img className="mpmTableLogo" src="/assets/images/domino_poker_logo.png" alt="" aria-hidden="true" />
+        <img className="mpmTableLogo" src={LOGO_SRC} alt="" aria-hidden="true" />
       </section>
 
       {showLeadInfo && (table.isTrumpLead || table.isAceLead) ? (

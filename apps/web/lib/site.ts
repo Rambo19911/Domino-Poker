@@ -105,3 +105,9 @@ export const OG_IMAGE = {
 // tas pieder pie `subjectOf`, ne `sameAs`.
 export const GITHUB_REPO_URL = "https://github.com/Rambo19911/Domino-Poker";
 export const YOUTUBE_VIDEO_URL = "https://youtu.be/QoCuoa6lhTo";
+
+/**
+ * Spēles emblēma (lobijs, galda ūdenszīme). WebP 881×881, ~84 KB — viena vieta visām
+ * atsaucēm; agrākā PNG versija bija 441×441 un 290 KB.
+ */
+export const LOGO_SRC = "/assets/images/domino_poker_logo.webp";
