@@ -21,6 +21,8 @@ import { titleLabel } from "../lib/auth/titleLabel";
 import type { AuthResult } from "../lib/auth/authApi";
 import { useAuthUser } from "../lib/auth/useAuthUser";
 import { reconcileStoredTheme, startMotionFpsProbe } from "../lib/theme";
+import { applyGlassCss, glassCss, readGlassSettings } from "../lib/glass/settings";
+import { startLiquidGlass } from "../lib/glass/liquidGlass";
 import { apiFetchOwned } from "../lib/store/storeApi";
 import { apiSpComplete, apiSpStart, type SpGameResult, type SpStartResponse } from "../lib/sp/spReward";
 import {
@@ -122,6 +124,13 @@ export function AppShell() {
   // statisku posteri (papildina bootstrap pre-paint heiristikas). Vienreiz uz mount.
   useEffect(() => {
     startMotionFpsProbe();
+  }, []);
+
+  // Šķidrais stikls: pielieto iestatījumus (arī vecā "Dark glass" migrāciju) un palaiž
+  // lēcas runtime, kas lauž fonu zem VISIEM stikla elementiem (sk. `lib/glass/`).
+  useEffect(() => {
+    applyGlassCss(glassCss(readGlassSettings()));
+    return startLiquidGlass();
   }, []);
 
   // P2 (Codex) — account-bound tēmas saskaņošana app-shell līmenī, NEatkarīgi no tā, vai

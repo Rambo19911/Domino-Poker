@@ -32,6 +32,7 @@ import {
   type Locale
 } from "../lib/i18n";
 import { getPublicChrome } from "../lib/publicNav";
+import { GlassSettingsPanel } from "./GlassSettingsPanel";
 import { PUBLIC_PAGES, PUBLIC_ROUTES, publicLocaleFor } from "../lib/site";
 import type { AudioSettings } from "../lib/useAudioSettings";
 
@@ -475,6 +476,9 @@ function SettingsDialog({
 
             <div className="settingsSectionTitle">{t.audioSection}</div>
             <AudioControls audio={audio} labels={labels} />
+
+            <div className="settingsSectionTitle">{t.glassSectionTitle}</div>
+            <GlassSettingsPanel labels={t} onClick={() => audio.play("uiClick")} />
 
             <div className="settingsSectionTitle">{t.languageSection}</div>
             <LanguageSelector

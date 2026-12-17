@@ -6,7 +6,10 @@
   place-items: center;
   padding: 20px;
   background: rgb(var(--shadow-rgb) / 0.45);
-  animation: backdropIn var(--motion-base) var(--ease-standard) both;
+  /* `backwards`, ne `both`: beigu stāvoklis (opacity 1) ir noklusējums, bet aizpildīta
+     animācija paliek kompozitora slānī, un tad Chromium nepielieto šķidrā stikla
+     `backdrop-filter: url()` dialogam (sk. `lib/glass/liquidGlass.ts`). */
+  animation: backdropIn var(--motion-base) var(--ease-standard) backwards;
 }
 
 /* Panelis (jebkurš dialoga `section[role="dialog"]`) ienāk maigi. Mērķis ir PANELIS,
