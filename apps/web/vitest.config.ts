@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 import { defineConfig } from "vitest/config";
 
 // MP klienta loģikas testi (lib/mp/*). Tīra TS — node vide pietiek. Protokola
@@ -7,6 +9,17 @@ import { defineConfig } from "vitest/config";
 // React hook/komponentu testi lieto `.test.tsx` ar per-failu pragmu
 // `// @vitest-environment happy-dom` (sk. useLobbyTransientErrors.test.tsx).
 export default defineConfig({
+  resolve: {
+    // Spēles dzinēju testi ņem no AVOTA — tāpat kā Next būve (`tsconfig.json` `paths`).
+    // Bez šī tie ielādētu `packages/core/dist`, un noteikumu maiņa avotā paliktu nepamanīta,
+    // līdz kāds pārbūvē pakotni (tieši tā `rulesParity.test.ts` sākumā neredzēja bojājumus).
+    alias: [
+      {
+        find: /^@domino-poker\/core(\/(?:multiplayer|slots))?$/,
+        replacement: fileURLToPath(new URL("../../packages/core/src$1/index.ts", import.meta.url))
+      }
+    ]
+  },
   test: {
     include: ["test/**/*.test.ts", "test/**/*.test.tsx"],
     // Node 25+ pats definē globālu `localStorage`, kas bez `--localstorage-file` ir
