@@ -131,6 +131,9 @@ export function createAuthHandler(options: AuthRoutesOptions): AuthHandler {
   const leaderboardLimiter = new RateLimiter(100, 15 * 60_000, options.clock);
   // Valodas maiņa (autentificēta, reta): 30/15min uz IP.
   const languageLimiter = new RateLimiter(30, 15 * 60_000, options.clock);
+  // Profila maiņa: 20/15min uz KONTU (katra vārda maiņa pārstartē WS sesijas un
+  // invalidē leaderboard kešu; atslēga ir konts, lai kopīga adrese netraucē citiem).
+  const profileLimiter = new RateLimiter(20, 15 * 60_000, options.clock);
 
   return async (request, response) => {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
@@ -178,7 +181,13 @@ export function createAuthHandler(options: AuthRoutesOptions): AuthHandler {
           options.trustProxy
         );
       } else if (request.method === "PATCH" && path === "/auth/me") {
-        await handleUpdateProfile(request, response, options.auth, options.onUsernameChanged);
+        await handleUpdateProfile(
+          request,
+          response,
+          options.auth,
+          profileLimiter,
+          options.onUsernameChanged
+        );
       } else if (request.method === "GET" && path === "/auth/leaderboard") {
         await handleLeaderboard(
           request,
@@ -448,12 +457,17 @@ async function handleUpdateProfile(
   request: IncomingMessage,
   response: ServerResponse,
   auth: AuthService,
+  limiter: RateLimiter,
   onUsernameChanged: ((userId: string) => void) | undefined
 ): Promise<void> {
   const token = bearerToken(request);
   const user = token ? await auth.resolveToken(token) : undefined;
   if (!user) {
     writeJson(response, 401, { error: "unauthorized" });
+    return;
+  }
+  if (!limiter.check(user.id)) {
+    writeJson(response, 429, { error: "rate_limited" });
     return;
   }
   const body = await readJsonBody(request);

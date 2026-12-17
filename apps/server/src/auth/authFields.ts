@@ -13,8 +13,27 @@ import { z } from "zod";
  * `authorDisplayId: "Admin"`); ja spēlētājs to paņemtu, viņa čata ziņas būtu neatšķiramas
  * no admina (uzdošanās / maldinošs saturs). Salīdzina REĢISTRNEJUTĪGI (sk. `usernameField`),
  * jo čatā rādītais vārds ir neapstrādāts `username`. SVARĪGI: tur sinhroni ar `LobbyChat`.
+ *
+ * Pārējie vārdi liedz uzdoties par personālu vai pašu sistēmu (čatā un pie galda vārds ir
+ * vienīgais, pēc kā spēlētājs spriež, kas ar viņu runā).
  */
-export const RESERVED_USERNAMES: ReadonlySet<string> = new Set(["admin"]);
+export const RESERVED_USERNAMES: ReadonlySet<string> = new Set([
+  "admin",
+  "administrator",
+  "moderator",
+  "mod",
+  "support",
+  "helpdesk",
+  "staff",
+  "official",
+  "owner",
+  "system",
+  "server",
+  "root",
+  "dominopoker",
+  "domino-poker",
+  "domino_poker"
+]);
 
 /**
  * Lietotājvārds: 3–20 rakstzīmes, tikai `[A-Za-z0-9_-]`, apgriezts, NE rezervēts

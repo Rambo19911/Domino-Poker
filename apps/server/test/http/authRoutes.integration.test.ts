@@ -374,6 +374,27 @@ describe("auth HTTP routes (integration)", () => {
     expect((await patch("/auth/me/language", {}, token)).status).toBe(400);
   });
 
+  it("rejects usernames that pose as staff or the system (D11)", async () => {
+    for (const username of ["Moderator", "support", "SYSTEM", "Administrator", "DominoPoker"]) {
+      const res = await post("/auth/register", { username, password: "secret123", email: `${username}@x.co` });
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it("limits how often one account can change its profile (D11)", async () => {
+    const alice = await registerUser("Alice");
+    for (let n = 0; n < 20; n += 1) {
+      const res = await patch("/auth/me", { username: "Alice", avatar: "avatar-01" }, alice.token);
+      expect(res.status).toBe(200);
+    }
+    const over = await patch("/auth/me", { username: "Alice", avatar: "avatar-01" }, alice.token);
+    expect(over.status).toBe(429);
+
+    // Cits konts no tās pašas adreses netiek skarts.
+    const bob = await registerUser("Bob");
+    expect((await patch("/auth/me", { username: "Bob", avatar: "avatar-01" }, bob.token)).status).toBe(200);
+  });
+
   describe("login throttling does not lock out the account owner (D7)", () => {
     let proxied: ReturnType<typeof createHealthHttpServer>;
     let proxiedBase: string;
