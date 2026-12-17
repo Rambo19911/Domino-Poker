@@ -164,8 +164,9 @@ export class CoreMessageRouter implements MessageRouter {
    * Fāze 3 refundu retry rinda (atslēga = `entryId`): ja `refundEntryFee` DB izsaukums
    * neizdodas PĒC tam, kad sēdvieta jau atbrīvota, refundu aiztur šeit un periodiskais
    * `sweepExpiredRooms` to atkārto (idempotents pēc `entryId`). Tas novērš īslaicīgu DB
-   * kļūmju radītu iesprūdušu maksu. Atlikušais risks (R3): in-memory → process crash
-   * starp atbrīvošanu un retry pazaudē ierakstu (pieņemts virtuālai valūtai; bez DB outbox).
+   * kļūmju radītu iesprūdušu maksu. Rinda ir tikai ātrāks ceļš: neatmaksātas iemaksas
+   * turējums paliek DB (`mp_entry_holds`), tāpēc pēc kraha to atmaksā turējumu saskaņošana
+   * (`WalletService.refundOrphanedEntries`), tiklīdz istaba vairs nav dzīva.
    */
   private readonly pendingRefunds = new Map<string, SeatRefund>();
 
