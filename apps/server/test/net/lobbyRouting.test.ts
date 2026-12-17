@@ -386,3 +386,33 @@ describe("Room TTL sweep broadcasts LOBBY_STATE", () => {
   });
 });
 
+
+describe("room code guessing is throttled (D9)", () => {
+  it("stops answering code lookups after a burst and names the reason", () => {
+    const { gateway } = buildHarness();
+    const guesser = connect(gateway, "c1", "guesser");
+
+    for (let i = 0; i < 15; i += 1) {
+      send(gateway, guesser, { type: "VIEW_ROOM", code: `GUESS${i}` });
+    }
+
+    const codes = guesser.typed("ERROR").map((event) => event.code);
+    expect(codes.filter((code) => code === "ROOM_NOT_FOUND")).toHaveLength(10);
+    expect(codes.filter((code) => code === "RATE_LIMITED")).toHaveLength(5);
+  });
+
+  it("counts JOIN_ROOM by code against the same budget", () => {
+    const { gateway } = buildHarness();
+    const guesser = connect(gateway, "c1", "guesser");
+
+    for (let i = 0; i < 6; i += 1) {
+      send(gateway, guesser, { type: "VIEW_ROOM", code: `GUESS${i}` });
+    }
+    for (let i = 0; i < 6; i += 1) {
+      send(gateway, guesser, { type: "JOIN_ROOM", code: `GUESS${i}`, seatIndex: 1 });
+    }
+
+    const codes = guesser.typed("ERROR").map((event) => event.code);
+    expect(codes.filter((code) => code === "RATE_LIMITED")).toHaveLength(2);
+  });
+});

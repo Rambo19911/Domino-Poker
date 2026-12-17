@@ -53,6 +53,13 @@ export type PostHandshakeMessage = Exclude<ClientMessage, { type: "HELLO" }>;
  */
 const HINT_REQUEST_BURST = 5;
 const HINT_REQUEST_REFILL_MS = 2000;
+/**
+ * Istabas meklēšana pēc koda (`VIEW_ROOM`/`JOIN_ROOM` ar `code`) uz spēlētāju: pēc
+ * `CODE_LOOKUP_BURST` pēc kārtas viena ik `CODE_LOOKUP_REFILL_MS`. Cilvēks kodu ievada
+ * dažas reizes; skripts, kas kodus min, tiek apturēts.
+ */
+const CODE_LOOKUP_BURST = 10;
+const CODE_LOOKUP_REFILL_MS = 6000;
 const ROOM_CREATE_BURST = 5;
 const ROOM_CREATE_REFILL_MS = 5000;
 
@@ -151,6 +158,8 @@ export class CoreMessageRouter implements MessageRouter {
   private readonly roomCreateBuckets = new Map<string, { tokens: number; updatedAt: number }>();
   /** Per-spēlētāja `REQUEST_HINT` žetonu spainis (aizmirsts pie atvienošanās). */
   private readonly hintBuckets = new Map<string, TokenBucket>();
+  /** Per-spēlētāja istabas-koda meklējumu žetonu spainis (aizmirsts pie atvienošanās). */
+  private readonly codeLookupBuckets = new Map<string, TokenBucket>();
   /**
    * Fāze 3 refundu retry rinda (atslēga = `entryId`): ja `refundEntryFee` DB izsaukums
    * neizdodas PĒC tam, kad sēdvieta jau atbrīvota, refundu aiztur šeit un periodiskais
@@ -310,6 +319,9 @@ export class CoreMessageRouter implements MessageRouter {
   ): MaybePromise<void> {
     return this.guard(ctx, () => {
       const code = message.code?.trim();
+      if (code && !this.allowCodeLookup(ctx)) {
+        return;
+      }
       const target = code
         ? this.rooms.viewRoom({ code })
         : message.roomId !== undefined
@@ -403,6 +415,9 @@ export class CoreMessageRouter implements MessageRouter {
   ): MaybePromise<void> {
     return this.guard(ctx, () => {
       const code = message.code?.trim();
+      if (code && !this.allowCodeLookup(ctx)) {
+        return;
+      }
       const room = code
         ? this.rooms.viewRoom({ code })
         : message.roomId !== undefined
@@ -890,6 +905,7 @@ export class CoreMessageRouter implements MessageRouter {
       this.chat.forget(disconnected.playerId);
       this.roomCreateBuckets.delete(disconnected.playerId);
       this.hintBuckets.delete(disconnected.playerId);
+      this.codeLookupBuckets.delete(disconnected.playerId);
       // M3 piezīme: durable sesiju (token + displayId) NEATBRĪVOJAM šeit — token
       // apzināti pārdzīvo atvienojumu (reconnect grace + nepareiza-token impostora
       // noraidīšana, sk. WebSocketGateway token validāciju). Atbrīvošana notiek
@@ -1044,6 +1060,21 @@ export class CoreMessageRouter implements MessageRouter {
    * atļauta. Atspoguļo `LobbyChat.consumeToken` loģiku; stāvoklis tiek iztīrīts
    * pie pilnas atvienošanās (`onDisconnected`).
    */
+  /** Patērē vienu koda meklējumu; ja budžets izsmelts, atbild `RATE_LIMITED` un atgriež `false`. */
+  private allowCodeLookup(ctx: RouteContext): boolean {
+    const playerId = ctx.identity.playerId;
+    let bucket = this.codeLookupBuckets.get(playerId);
+    if (!bucket) {
+      bucket = createTokenBucket(CODE_LOOKUP_BURST, ctx.serverNow);
+      this.codeLookupBuckets.set(playerId, bucket);
+    }
+    if (takeToken(bucket, ctx.serverNow, CODE_LOOKUP_BURST, CODE_LOOKUP_REFILL_MS)) {
+      return true;
+    }
+    ctx.conn.send(errorEvent("RATE_LIMITED", "You are trying room codes too quickly."));
+    return false;
+  }
+
   private consumeHintToken(playerId: string, now: number): boolean {
     let bucket = this.hintBuckets.get(playerId);
     if (!bucket) {

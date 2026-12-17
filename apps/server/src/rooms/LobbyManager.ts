@@ -524,6 +524,22 @@ function defaultRoomId(): string {
   return globalThis.crypto.randomUUID();
 }
 
+/**
+ * Istabas koda alfabēts: 32 simboli bez viegli sajaucamiem (I/1, O/0). 32 dala 256 bez
+ * atlikuma, tāpēc `baits & 31` ir vienmērīgs.
+ */
+const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const ROOM_CODE_LENGTH = 8;
+
+/**
+ * Privātas istabas kods ir vienīgais, kas to sargā, tāpēc tam jābūt neuzminamam:
+ * 8 simboli × 5 biti = 40 biti no CSPRNG (agrāk 6 hex zīmes = 24 biti).
+ */
 function defaultRoomCode(): string {
-  return globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase();
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(ROOM_CODE_LENGTH));
+  let code = "";
+  for (const byte of bytes) {
+    code += ROOM_CODE_ALPHABET[byte & 31];
+  }
+  return code;
 }

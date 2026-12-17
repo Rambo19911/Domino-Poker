@@ -353,3 +353,16 @@ describe("LobbyManager paid rooms (Phase 3: entryFee / pot / entry)", () => {
     }
   });
 });
+
+describe("LobbyManager default room codes (D9)", () => {
+  it("generates 8-character codes from an unambiguous 32-symbol alphabet", () => {
+    const lobby = new LobbyManager({ clock: () => 0 });
+    const codes = new Set<string>();
+    for (let i = 0; i < 200; i += 1) {
+      const room = lobby.createRoom({ hostPlayerId: `host-${i}`, visibility: "private" });
+      expect(room.code).toMatch(/^[A-HJ-NP-Z2-9]{8}$/u);
+      codes.add(room.code);
+    }
+    expect(codes.size).toBe(200);
+  });
+});
