@@ -22,7 +22,9 @@ export const maxIdentifierLength = 128;
 export const maxChatTextLength = 1000;
 const nonEmpty = z.string().min(1).max(maxIdentifierLength);
 const pip = z.number().int().min(0).max(6);
-const clientId = z.string().min(1).max(maxIdentifierLength);
+// `trim` PIRMS `min(1)`: tikai atstarpju id ir tukšs id un krīt jau pie robežas
+// (serveris id apgriež; neapgriezts " " agrāk izraisīja neķertu kļūdu sesiju slānī).
+const clientId = z.string().trim().min(1).max(maxIdentifierLength);
 const reconnectToken = z.string().max(maxIdentifierLength);
 
 export const tileSchema = z.object({

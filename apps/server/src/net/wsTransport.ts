@@ -5,6 +5,7 @@ import type { RawData, WebSocket } from "ws";
 
 import { clientIp } from "../http/httpUtils.js";
 import type { GatewayConnection } from "./GatewayConnection.js";
+import { errorEvent } from "./gatewayEvents.js";
 import type { WebSocketGateway } from "./WebSocketGateway.js";
 
 export interface AttachOptions {
@@ -85,7 +86,16 @@ export function attachWebSocketGateway(
   wss.on("connection", (ws: WebSocket, _request: IncomingMessage) => {
     const conn = createConnection(ws);
     gateway.open(conn);
-    ws.on("message", (data: RawData) => gateway.message(conn, decode(data)));
+    // Viena kadra apstrādes kļūda nedrīkst nogāzt procesu (un līdz ar to visas
+    // atmiņā dzīvojošās istabas): to noķer šeit, pie transporta robežas.
+    ws.on("message", (data: RawData) => {
+      try {
+        gateway.message(conn, decode(data));
+      } catch (error) {
+        console.error(`[gateway] message handler failed for ${conn.id}:`, error);
+        conn.send(errorEvent("INTERNAL_ERROR", "The server could not process this message."));
+      }
+    });
     ws.on("close", () => gateway.close(conn));
     ws.on("error", () => gateway.close(conn));
   });

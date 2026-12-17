@@ -115,6 +115,19 @@ describe("client message schemas", () => {
     ).toBe(false);
   });
 
+  it("rejects a whitespace-only clientId and trims a padded one", () => {
+    const base = { type: "HELLO", protocolVersion: "1", clientBuild: "dev" } as const;
+    // Tikai atstarpes = tukšs id: serveris to apgriež, tāpēc tam jākrīt jau pie robežas.
+    expect(parseClientMessage({ ...base, clientId: " " }).success).toBe(false);
+    expect(parseClientMessage({ ...base, clientId: " \t\n " }).success).toBe(false);
+
+    const padded = parseClientMessage({ ...base, clientId: "  c1  " });
+    expect(padded.success).toBe(true);
+    if (padded.success && padded.message.type === "HELLO") {
+      expect(padded.message.clientId).toBe("c1");
+    }
+  });
+
   it("bounds clientBuild, identifiers, and chat text length (F4)", () => {
     // clientBuild robežots ar maxIdentifierLength.
     const helloBase = { type: "HELLO", protocolVersion: "1", clientId: "c1" } as const;
