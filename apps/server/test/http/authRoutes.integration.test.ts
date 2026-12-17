@@ -1,5 +1,6 @@
 import type { AddressInfo } from "node:net";
 
+import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AuthService } from "../../src/auth/AuthService.js";
@@ -237,7 +238,9 @@ describe("auth HTTP routes (integration)", () => {
     expect(got.status).toBe(200);
     expect(got.headers.get("content-type")).toBe("image/webp");
     expect(got.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(Buffer.from(await got.arrayBuffer()).length).toBe(webp.length);
+    // Pasniegts tiek servera pārkodēts attēls, nevis augšupielādētie baiti.
+    const served = Buffer.from(await got.arrayBuffer());
+    expect(await sharp(served).metadata()).toMatchObject({ format: "webp", width: 512, height: 512 });
   });
 
   it("rejects an avatar upload without a token (401)", async () => {
@@ -291,6 +294,31 @@ describe("auth HTTP routes (integration)", () => {
       const animated = Buffer.from(webpAlpha512);
       animated[20] = animated[20]! | 0x02;
       expect((await upload(animated)).status).toBe(400);
+    });
+
+    it("rejects a file with a valid header but corrupt pixel data", async () => {
+      const corrupt = Buffer.concat([webpLossy512.subarray(0, 40), Buffer.alloc(600, 0x41)]);
+      const res = await upload(corrupt);
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toEqual({ error: "invalid_image" });
+    });
+
+    it("serves a re-encoded WebP without the uploader's metadata", async () => {
+      const withExif = await sharp({ create: { width: 300, height: 300, channels: 3, background: "red" } })
+        .jpeg()
+        .withExif({ IFD0: { Copyright: "secret-owner" } })
+        .toBuffer();
+      const { token, id } = await registerUser("Exif");
+      const up = await fetch(`${base}/auth/avatar`, {
+        method: "POST",
+        headers: { "content-type": "image/jpeg", authorization: `Bearer ${token}` },
+        body: Buffer.from(withExif)
+      });
+      expect(up.status).toBe(200);
+
+      const got = await fetch(`${base}/auth/avatar/${id}`);
+      expect(got.headers.get("content-type")).toBe("image/webp");
+      expect(Buffer.from(await got.arrayBuffer()).includes("secret-owner")).toBe(false);
     });
 
     it("accepts what the client actually produces: 512 px WebP or JPEG", async () => {

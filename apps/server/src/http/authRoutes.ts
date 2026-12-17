@@ -4,7 +4,7 @@ import { GAME_LANGUAGES } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { emailField, passwordField, usernameField } from "../auth/authFields.js";
-import { readImageInfo } from "../auth/imageInfo.js";
+import { normalizeAvatar } from "../auth/avatarImage.js";
 import type { AuthService, BanInfo } from "../auth/AuthService.js";
 import type { LeaderboardService } from "../leaderboard/LeaderboardService.js";
 import type { WalletService } from "../wallet/WalletService.js";
@@ -579,31 +579,6 @@ async function handleResetPassword(
   writeJson(response, 200, { ok: true });
 }
 
-/**
- * Lielākā pieņemamā avatara mala pikseļos. Klients vienmēr sūta tieši 512×512
- * (`AVATAR_TARGET_SIZE` iekš `apps/web/lib/auth/avatarUpload.ts`); lielāks attēls nav
- * no mūsu klienta un liktu citu spēlētāju pārlūkiem dekodēt nevajadzīgi lielu bildi.
- */
-const MAX_AVATAR_DIMENSION = 512;
-
-/**
- * Avatars ir derīgs, ja tas ir WebP vai JPEG ar nolasāmu galveni (NEpaļaujamies uz klienta
- * Content-Type, un ar pareiziem pirmajiem baitiem vien nepietiek), nav animēts un
- * neiziet ārpus `MAX_AVATAR_DIMENSION`.
- */
-function acceptedAvatarType(bytes: Buffer): "image/webp" | "image/jpeg" | undefined {
-  const info = readImageInfo(bytes);
-  if (
-    info === undefined ||
-    info.animated ||
-    info.width > MAX_AVATAR_DIMENSION ||
-    info.height > MAX_AVATAR_DIMENSION
-  ) {
-    return undefined;
-  }
-  return info.type;
-}
-
 async function handleAvatarUpload(
   request: IncomingMessage,
   response: ServerResponse,
@@ -627,12 +602,13 @@ async function handleAvatarUpload(
     writeJson(response, body.status, { error: body.status === 413 ? "too_large" : "invalid_input" });
     return;
   }
-  const contentType = acceptedAvatarType(body.bytes);
-  if (contentType === undefined) {
+  // Glabājam un pasniedzam TIKAI servera pārkodētu WebP, nekad augšupielādētos baitus.
+  const avatar = await normalizeAvatar(body.bytes);
+  if (avatar === undefined) {
     writeJson(response, 400, { error: "invalid_image" });
     return;
   }
-  const avatarVersion = await auth.setAvatarUpload(user.id, contentType, body.bytes);
+  const avatarVersion = await auth.setAvatarUpload(user.id, "image/webp", avatar);
   writeJson(response, 200, { user: { ...user, avatar: "custom", avatarVersion } });
 }
 
