@@ -43,7 +43,7 @@ describe("Weekly tasks — end-to-end simulation (real handlers, controllable cl
     const auth = new AuthService({ store: storage, clock });
     const wallet = new WalletService({ coins: storage, clock });
     const stats = new PlayerStatsService({ store: storage });
-    const tokens = new SpRewardTokens({ clock, ttlMs: 60 * 60 * 1000, maxPerUser: 8, createId: idFactory() });
+    const tokens = new SpRewardTokens({ store: storage, clock, ttlMs: 60 * 60 * 1000, maxPerUser: 8, createId: idFactory() });
     // ĪSTAIS noklusējuma epoch (NEinjicējam launchEpochMs) → sargā pret epoch-nākotnē bugu.
     const weekly = new WeeklyTaskService({ stats: storage, wallet, clock });
     server = createHealthHttpServer({

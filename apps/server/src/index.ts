@@ -42,6 +42,7 @@ import { SpRewardTokens } from "./sp/SpRewardTokens.js";
 import { isCoinStore } from "./storage/CoinStore.js";
 import { SlotService } from "./slots/SlotService.js";
 import { isSlotStore } from "./storage/SlotStore.js";
+import { isSpTokenStore } from "./storage/SpTokenStore.js";
 import { isPlayerStatsStore } from "./storage/PlayerStatsStore.js";
 import { MpStatsRecorder } from "./stats/MpStatsRecorder.js";
 import { DailyTaskService } from "./daily/DailyTaskService.js";
@@ -236,10 +237,11 @@ const weeklyTasks =
     : undefined;
 // Fāze 3: MP poda izmaksas dzinējs (atsevišķs no OutcomeRecorder; tikai ar maku).
 const payouts = wallet ? new MatchPayoutService({ wallet }) : undefined;
-// Fāze 2: SP balvas vienreizējie spēles tokeni (in-memory, vienas instances anti-cheat).
+// Fāze 2: SP balvas vienreizējie spēles tokeni (glabāti DB, lai pārdzīvo restartu).
 const spRewardTokens =
-  authService && wallet
+  authService && wallet && isSpTokenStore(storage)
     ? new SpRewardTokens({
+        store: storage,
         clock,
         // 2h: lēna/AFK/50-raundu (SP_MAX_ROUNDS) spēle var pārsniegt 30 min — tad tokens
         // izbeigtos pirms /sp/complete un zustu gan statistika, gan balva. 50 raundi reāli

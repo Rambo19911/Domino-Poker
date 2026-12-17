@@ -26,7 +26,7 @@ describe("SP reward HTTP routes (integration)", () => {
     storage = new SqliteStorage({ filename: ":memory:" });
     const auth = new AuthService({ store: storage, clock });
     wallet = new WalletService({ coins: storage, clock });
-    const tokens = new SpRewardTokens({ clock, ttlMs: 30 * 60 * 1000, maxPerUser: 3, createId: idFactory() });
+    const tokens = new SpRewardTokens({ store: storage, clock, ttlMs: 30 * 60 * 1000, maxPerUser: 3, createId: idFactory() });
     const stats = new PlayerStatsService({ store: storage });
     server = createHealthHttpServer({
       authHandler: createAuthHandler({ auth, wallet, webOrigins: [ORIGIN], clock, dev: true, trustProxy: false }),

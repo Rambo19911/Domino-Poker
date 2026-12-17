@@ -19,7 +19,8 @@ const EXPECTED_IDS = [
   "0014_player_game_results_duration",
   "0015_player_game_results_variant",
   "0016_slot_spins",
-  "0017_mp_entry_holds"
+  "0017_mp_entry_holds",
+  "0018_sp_reward_tokens"
 ];
 
 const SHARED_TABLES = [
@@ -44,7 +45,8 @@ const SHARED_TABLES = [
   "bans",
   "chat_blocked_words",
   "slot_spins",
-  "mp_entry_holds"
+  "mp_entry_holds",
+  "sp_reward_tokens"
 ];
 
 const PG_ONLY_TABLES = ["player_sessions", "room_leases", "server_event_fanout"];

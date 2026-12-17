@@ -9,6 +9,7 @@ import type { CoinStore } from "../../src/storage/CoinStore.js";
 import type { EntryHoldStore } from "../../src/storage/EntryHoldStore.js";
 import type { PlayerStatsStore } from "../../src/storage/PlayerStatsStore.js";
 import type { SlotStore } from "../../src/storage/SlotStore.js";
+import type { SpTokenRecord, SpTokenStore } from "../../src/storage/SpTokenStore.js";
 import type { MatchStartedRecord, StoragePort } from "../../src/storage/StoragePort.js";
 
 /**
@@ -27,6 +28,7 @@ export type ContractStorage = StoragePort &
   CoinStore &
   EntryHoldStore &
   SlotStore &
+  SpTokenStore &
   PlayerStatsStore &
   AdminStore;
 
@@ -634,6 +636,75 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         });
         expect(overdraw).toEqual({ ok: false, reason: "insufficient" });
         expect(await storage.getBalance("user-1")).toBe(250);
+      });
+    });
+
+    describe("SP reward tokens (survive a restart)", () => {
+      beforeEach(async () => {
+        expect(await storage.createUser(makeUser())).toBe("created");
+        expect(
+          await storage.createUser(
+            makeUser({ id: "user-2", username: "Otrs", usernameNorm: "otrs" })
+          )
+        ).toBe("created");
+      });
+
+      const record = (token: string, userId: string, issuedAt: number): SpTokenRecord => ({
+        token,
+        userId,
+        difficulty: "hard",
+        roundCount: 7,
+        issuedAt
+      });
+
+      it("finds a stored token without consuming it, variant included", async () => {
+        const weekly: SpTokenRecord = { ...record("tok-A", "user-1", 500), variant: "weekly_bosses" };
+        await storage.putSpToken(weekly);
+        await storage.putSpToken(record("tok-B", "user-1", 600));
+
+        expect(await storage.findSpToken("tok-A")).toEqual(weekly);
+        expect(await storage.findSpToken("tok-A")).toEqual(weekly);
+        expect(await storage.findSpToken("tok-B")).toEqual(record("tok-B", "user-1", 600));
+        expect(await storage.findSpToken("missing")).toBeUndefined();
+      });
+
+      it("takes a token exactly once, and only for its owner", async () => {
+        await storage.putSpToken(record("tok-A", "user-1", 500));
+
+        expect(await storage.takeSpToken("tok-A", "user-2")).toBeUndefined();
+        expect(await storage.findSpToken("tok-A")).toBeDefined();
+
+        const [first, second] = await Promise.all([
+          storage.takeSpToken("tok-A", "user-1"),
+          storage.takeSpToken("tok-A", "user-1")
+        ]);
+        expect([first, second].filter((taken) => taken !== undefined)).toEqual([
+          record("tok-A", "user-1", 500)
+        ]);
+        expect(await storage.findSpToken("tok-A")).toBeUndefined();
+      });
+
+      it("lists one user's tokens oldest first", async () => {
+        await storage.putSpToken(record("tok-new", "user-1", 700));
+        await storage.putSpToken(record("tok-old", "user-1", 500));
+        await storage.putSpToken(record("tok-other", "user-2", 100));
+
+        expect((await storage.listSpTokens("user-1")).map((entry) => entry.token)).toEqual([
+          "tok-old",
+          "tok-new"
+        ]);
+      });
+
+      it("deletes tokens issued at or before a cutoff", async () => {
+        await storage.putSpToken(record("tok-1", "user-1", 500));
+        await storage.putSpToken(record("tok-2", "user-1", 600));
+        await storage.putSpToken(record("tok-3", "user-2", 601));
+
+        await storage.deleteSpTokensIssuedUpTo(600);
+
+        expect(await storage.findSpToken("tok-1")).toBeUndefined();
+        expect(await storage.findSpToken("tok-2")).toBeUndefined();
+        expect(await storage.findSpToken("tok-3")).toBeDefined();
       });
     });
 

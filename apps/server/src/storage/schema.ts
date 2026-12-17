@@ -654,6 +654,29 @@ function slotSpinsSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0018: SP balvas spēles tokeni — sk. `SpTokenStore`.
+ *
+ * Rinda eksistē no SP spēles sākuma līdz balvas atprasīšanai vai derīguma beigām. Līdz šim
+ * tokeni dzīvoja procesa atmiņā, tāpēc restarts atņēma balvu visām notiekošajām spēlēm.
+ * Tukša sākumā. Indekss pēc `user_id`, jo limits uz lietotāju lasa viņa tokenus pie katras
+ * izsniegšanas. Tikai `CREATE ... IF NOT EXISTS` → identisks abos dialektos (šablons: 0017).
+ */
+function spRewardTokensSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS sp_reward_tokens (
+    token       TEXT PRIMARY KEY,
+    user_id     TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    difficulty  TEXT NOT NULL,
+    round_count INTEGER NOT NULL,
+    variant     TEXT,
+    issued_at   ${t.bigint} NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_sp_reward_tokens_user ON sp_reward_tokens (user_id, issued_at);
+`;
+}
+
+/**
  * 0017: turētās MP dalības maksas (escrow) — sk. `EntryHoldStore`.
  *
  * Rinda eksistē, kamēr iemaksa ir atskaitīta, bet nav ne atmaksāta, ne noslēgta ar
@@ -721,6 +744,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
       up: playerGameResultsVariantSchema(dialect)
     },
     { id: "0016_slot_spins", up: slotSpinsSchema(t) },
-    { id: "0017_mp_entry_holds", up: mpEntryHoldsSchema(t) }
+    { id: "0017_mp_entry_holds", up: mpEntryHoldsSchema(t) },
+    { id: "0018_sp_reward_tokens", up: spRewardTokensSchema(t) }
   ];
 }

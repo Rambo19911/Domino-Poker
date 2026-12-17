@@ -1,10 +1,10 @@
 import type { CoinDifficulty, SpVariant } from "@domino-poker/shared";
 
+import type { SpTokenRecord, SpTokenStore } from "../storage/SpTokenStore.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 
-/** Viens izsniegts SP spēles tokens (in-memory; vienas instances anti-cheat). */
-interface SpToken {
-  readonly userId: string;
+/** Tokena momentuzņēmums (peek/consume rezultāts): serverī uzticamie spēles parametri. */
+export interface SpTokenSnapshot {
   /** Grūtība momentuzņemta SĀKUMĀ — balva tiek atvasināta no ŠĪS, ne no klienta. */
   readonly difficulty: CoinDifficulty;
   /**
@@ -22,15 +22,9 @@ interface SpToken {
   readonly issuedAt: number;
 }
 
-/** Tokena momentuzņēmums (peek/consume rezultāts): serverī uzticamie spēles parametri. */
-export interface SpTokenSnapshot {
-  readonly difficulty: CoinDifficulty;
-  readonly roundCount: number;
-  readonly variant?: SpVariant;
-  readonly issuedAt: number;
-}
-
 export interface SpRewardTokensOptions {
+  /** Kur tokeni dzīvo. Noturīga glabātuve → tokens pārdzīvo servera restartu. */
+  readonly store: SpTokenStore;
   readonly clock: Clock;
   /** Tokena derīgums (ms); pēc tam balva netiek piešķirta (SP spēle pa to laiku beidzas). */
   readonly ttlMs: number;
@@ -45,18 +39,19 @@ export interface SpRewardTokensOptions {
  * piešķir TIKAI pret derīgu, neizmantotu, neizbeigušos tokenu, kas pieder tam pašam
  * lietotājam. `consume` to dzēš (vienreizējs) — atkārtota izmantošana neizdodas.
  *
- * In-memory + vienas instances (SP notiek vienā pārlūkā pret vienu serveri; tokeniem
- * nav nepieciešama cross-instance koplietošana). DB-līmeņa idempotence (ledger ref =
- * gameToken) ir papildu sargs pret dubultu kreditēšanu.
+ * Noteikumi (derīgums, limits uz lietotāju) dzīvo šeit; pats tokens dzīvo glabātuvē,
+ * tāpēc izvietošana vai krahs spēles laikā balvu neatņem. DB-līmeņa idempotence
+ * (ledger ref = gameToken) ir papildu sargs pret dubultu kreditēšanu.
  */
 export class SpRewardTokens {
-  private readonly tokens = new Map<string, SpToken>();
+  private readonly store: SpTokenStore;
   private readonly clock: Clock;
   private readonly ttlMs: number;
   private readonly maxPerUser: number;
   private readonly createId: () => string;
 
   constructor(options: SpRewardTokensOptions) {
+    this.store = options.store;
     this.clock = options.clock;
     this.ttlMs = options.ttlMs;
     this.maxPerUser = options.maxPerUser;
@@ -64,12 +59,18 @@ export class SpRewardTokens {
   }
 
   /** Izsniedz jaunu vienreizēju tokenu lietotājam, momentuzņemot grūtību + raundu skaitu + variantu. */
-  issue(userId: string, difficulty: CoinDifficulty, roundCount: number, variant?: SpVariant): string {
+  async issue(
+    userId: string,
+    difficulty: CoinDifficulty,
+    roundCount: number,
+    variant?: SpVariant
+  ): Promise<string> {
     const now = this.clock();
-    this.prune(now);
-    this.enforcePerUserLimit(userId);
+    await this.prune(now);
+    await this.makeRoomFor(userId);
     const token = this.createId();
-    this.tokens.set(token, {
+    await this.store.putSpToken({
+      token,
       userId,
       difficulty,
       roundCount,
@@ -84,65 +85,43 @@ export class SpRewardTokens {
    * un pieder `userId`; citādi `null`. Lieto `/sp/complete`, lai DB kļūme PĒC peek
    * nepazaudētu tokenu (token patērē TIKAI pēc veiksmīgas ierakstīšanas — sk. plānu).
    */
-  peek(token: string, userId: string): SpTokenSnapshot | null {
-    const now = this.clock();
-    this.prune(now);
-    const entry = this.tokens.get(token);
-    if (!entry || entry.userId !== userId) {
-      return null;
-    }
-    return {
-      difficulty: entry.difficulty,
-      roundCount: entry.roundCount,
-      ...(entry.variant === undefined ? {} : { variant: entry.variant }),
-      issuedAt: entry.issuedAt
-    };
+  async peek(token: string, userId: string): Promise<SpTokenSnapshot | null> {
+    await this.prune(this.clock());
+    const record = await this.store.findSpToken(token);
+    return record === undefined || record.userId !== userId ? null : toSnapshot(record);
   }
 
   /**
    * Patērē (vienreizēji) tokenu. Atgriež momentuzņēmumu, ja tokens derīgs, neizbeidzies
-   * un pieder `userId`; citādi `null`. Dzēš tokenu.
+   * un pieder `userId`; citādi `null`. Izņemšana ir atomāra: no diviem vienlaicīgiem
+   * pieprasījumiem tieši viens saņem tokenu.
    */
-  consume(token: string, userId: string): SpTokenSnapshot | null {
-    const now = this.clock();
-    this.prune(now);
-    const entry = this.tokens.get(token);
-    if (!entry || entry.userId !== userId) {
-      return null;
-    }
-    this.tokens.delete(token);
-    return {
-      difficulty: entry.difficulty,
-      roundCount: entry.roundCount,
-      ...(entry.variant === undefined ? {} : { variant: entry.variant }),
-      issuedAt: entry.issuedAt
-    };
+  async consume(token: string, userId: string): Promise<SpTokenSnapshot | null> {
+    await this.prune(this.clock());
+    const record = await this.store.takeSpToken(token, userId);
+    return record === undefined ? null : toSnapshot(record);
   }
 
-  /** Izstumj beigušos tokenus (slinki, pie katra issue/consume). */
-  private prune(now: number): void {
-    for (const [token, entry] of this.tokens) {
-      if (now - entry.issuedAt >= this.ttlMs) {
-        this.tokens.delete(token);
-      }
-    }
+  /** Izmet beigušos tokenus (slinki, pie katra izsaukuma): derīgs, kamēr `now - issuedAt < ttlMs`. */
+  private async prune(now: number): Promise<void> {
+    await this.store.deleteSpTokensIssuedUpTo(now - this.ttlMs);
   }
 
-  /** Ja lietotājam jau ir `maxPerUser` aktīvi tokeni, izstumj vecāko. */
-  private enforcePerUserLimit(userId: string): void {
-    const userTokens: Array<{ token: string; issuedAt: number }> = [];
-    for (const [token, entry] of this.tokens) {
-      if (entry.userId === userId) {
-        userTokens.push({ token, issuedAt: entry.issuedAt });
-      }
-    }
-    if (userTokens.length < this.maxPerUser) {
-      return;
-    }
-    userTokens.sort((a, b) => a.issuedAt - b.issuedAt);
-    const evict = userTokens.length - this.maxPerUser + 1;
-    for (let i = 0; i < evict; i += 1) {
-      this.tokens.delete(userTokens[i]!.token);
+  /** Ja lietotājam jau ir `maxPerUser` aktīvi tokeni, izstumj vecākos, lai jaunajam būtu vieta. */
+  private async makeRoomFor(userId: string): Promise<void> {
+    const held = await this.store.listSpTokens(userId);
+    const excess = held.length - this.maxPerUser + 1;
+    for (const record of held.slice(0, Math.max(0, excess))) {
+      await this.store.takeSpToken(record.token, userId);
     }
   }
+}
+
+function toSnapshot(record: SpTokenRecord): SpTokenSnapshot {
+  return {
+    difficulty: record.difficulty,
+    roundCount: record.roundCount,
+    ...(record.variant === undefined ? {} : { variant: record.variant }),
+    issuedAt: record.issuedAt
+  };
 }

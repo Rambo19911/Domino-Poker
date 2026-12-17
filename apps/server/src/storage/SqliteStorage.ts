@@ -54,6 +54,7 @@ import {
 } from "../admin/AdminStore.js";
 import type { ApplyLedgerResult, CoinStore, LedgerEntryInput } from "./CoinStore.js";
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
+import type { SpTokenRecord, SpTokenStore } from "./SpTokenStore.js";
 import {
   slotSpinRowToRecord,
   type SlotSpinRecord,
@@ -96,6 +97,7 @@ export class SqliteStorage
     AuthStore,
     CoinStore,
     EntryHoldStore,
+    SpTokenStore,
     SlotStore,
     PlayerStatsStore,
     AdminStore
@@ -889,6 +891,53 @@ export class SqliteStorage
       .prepare(`SELECT ref FROM coin_ledger WHERE user_id = ? AND reason = ?`)
       .all(userId, reason) as Array<{ ref: string }>;
     return rows.map((row) => row.ref);
+  }
+
+  async putSpToken(record: SpTokenRecord): Promise<void> {
+    this.db
+      .prepare(
+        `INSERT INTO sp_reward_tokens (token, user_id, difficulty, round_count, variant, issued_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        record.token,
+        record.userId,
+        record.difficulty,
+        record.roundCount,
+        record.variant ?? null,
+        record.issuedAt
+      );
+  }
+
+  async findSpToken(token: string): Promise<SpTokenRecord | undefined> {
+    const row = this.db
+      .prepare(`SELECT token, user_id, difficulty, round_count, variant, issued_at FROM sp_reward_tokens WHERE token = ?`)
+      .get(token) as unknown as SpTokenRow | undefined;
+    return row === undefined ? undefined : toSpTokenRecord(row);
+  }
+
+  async takeSpToken(token: string, userId: string): Promise<SpTokenRecord | undefined> {
+    const row = this.db
+      .prepare(
+        `DELETE FROM sp_reward_tokens WHERE token = ? AND user_id = ?
+         RETURNING token, user_id, difficulty, round_count, variant, issued_at`
+      )
+      .get(token, userId) as unknown as SpTokenRow | undefined;
+    return row === undefined ? undefined : toSpTokenRecord(row);
+  }
+
+  async listSpTokens(userId: string): Promise<readonly SpTokenRecord[]> {
+    const rows = this.db
+      .prepare(
+        `SELECT token, user_id, difficulty, round_count, variant, issued_at FROM sp_reward_tokens
+          WHERE user_id = ? ORDER BY issued_at, token`
+      )
+      .all(userId) as unknown as SpTokenRow[];
+    return rows.map(toSpTokenRecord);
+  }
+
+  async deleteSpTokensIssuedUpTo(cutoff: number): Promise<void> {
+    this.db.prepare(`DELETE FROM sp_reward_tokens WHERE issued_at <= ?`).run(cutoff);
   }
 
   async holdEntry(hold: EntryHoldInput): Promise<void> {
@@ -1930,6 +1979,27 @@ function timingSafeEqualHex(a: string, b: string): boolean {
     return false;
   }
   return timingSafeEqual(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"));
+}
+
+interface SpTokenRow {
+  readonly token: string;
+  readonly user_id: string;
+  readonly difficulty: string;
+  readonly round_count: number;
+  readonly variant: string | null;
+  readonly issued_at: number;
+}
+
+/** Rinda → ieraksts. `difficulty`/`variant` rakstām tikai mēs paši, tāpēc tipam uzticamies. */
+function toSpTokenRecord(row: SpTokenRow): SpTokenRecord {
+  return {
+    token: row.token,
+    userId: row.user_id,
+    difficulty: row.difficulty as SpTokenRecord["difficulty"],
+    roundCount: row.round_count,
+    ...(row.variant === null ? {} : { variant: row.variant as NonNullable<SpTokenRecord["variant"]> }),
+    issuedAt: row.issued_at
+  };
 }
 
 interface EntryHoldRow {

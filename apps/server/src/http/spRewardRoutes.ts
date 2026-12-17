@@ -140,7 +140,7 @@ async function handleStart(
     writeJson(response, 400, { error: "invalid_input" });
     return;
   }
-  const gameToken = options.tokens.issue(
+  const gameToken = await options.tokens.issue(
     user.id,
     parsed.data.difficulty,
     parsed.data.rounds,
@@ -176,7 +176,7 @@ async function handleReward(
     return;
   }
 
-  const claimed = options.tokens.consume(parsed.data.gameToken, user.id);
+  const claimed = await options.tokens.consume(parsed.data.gameToken, user.id);
   if (!claimed) {
     // Nederīgs / izmantots / izbeidzies / cita lietotāja tokens.
     writeJson(response, 409, { error: "invalid_token" });
@@ -239,7 +239,7 @@ async function handleComplete(
 
   // PEEK (NEpatērē): DB kļūme PĒC peek nepazaudē tokenu — to patērējam TIKAI pēc
   // veiksmīga ieraksta+kredīta, tāpēc daļēja kļūme ir atkārtojama (idempotenti).
-  const claimed = options.tokens.peek(parsed.data.gameToken, user.id);
+  const claimed = await options.tokens.peek(parsed.data.gameToken, user.id);
   if (!claimed) {
     // Tokens jau patērēts/izbeidzies. Ja šī spēle JAU ierakstīta (replay PĒC veiksmes)
     // un pieder šim lietotājam → stabils success (recorded:false), NE 409 — idempotentās
@@ -306,7 +306,7 @@ async function handleComplete(
   // 3) Patērē tokenu TIKAI tagad (pēc veiksmes). Ja šis neizdotos, replay ir nekaitīgs
   //    (DB id + ledger ref idempotence). Dublikāts ar dzīvu tokenu → recorded:false,
   //    awarded:0 (stabils success, NE kļūda).
-  options.tokens.consume(parsed.data.gameToken, user.id);
+  await options.tokens.consume(parsed.data.gameToken, user.id);
   writeJson(response, 200, { recorded, coinsAwarded: awarded, balance });
 }
 
