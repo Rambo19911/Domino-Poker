@@ -281,6 +281,12 @@ describeIfPostgres("Weekly Cup HTTP routes (real PostgreSQL)", () => {
     }
   });
 
+  it("a path that only begins like the cup's is not the cup's: the server answers as for any unknown path", async () => {
+    for (const path of ["/cup", "/cupboard", "/cups/current"]) {
+      expect(await call("GET", path), path).toMatchObject({ status: 404, body: { error: "Not found" } });
+    }
+  });
+
   it("limits how often one account may send commands, across all three", async () => {
     const alice = await signedIn("alice", RICH);
     const bob = await signedIn("bob", RICH);

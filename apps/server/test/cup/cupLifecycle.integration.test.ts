@@ -108,6 +108,21 @@ describeIfPostgres("Weekly Cup: creating a cup and opening check-in (real Postgr
     expect(row?.seed_commit).toBe(sha256Hex(Buffer.from(row?.seed ?? "", "hex")));
   });
 
+  it("left to itself the service makes a seed of 32 random bytes, different every time", async () => {
+    const seeds: string[] = [];
+    for (let round = 0; round < 2; round += 1) {
+      await world.close();
+      world = await World.open();
+      world.clock.now = OPENS;
+      await (await world.instance({ seed: "random" })).wake();
+      const [row] = await world.cups();
+      expect(row?.seed).toMatch(/^[0-9a-f]{64}$/u);
+      expect(row?.seed_commit).toBe(sha256Hex(Buffer.from(row?.seed ?? "", "hex")));
+      seeds.push(row?.seed ?? "");
+    }
+    expect(seeds[0]).not.toBe(seeds[1]);
+  });
+
   it("a wake that comes late still opens check-in; the cup then stays in check-in after its start", async () => {
     const service = await world.instance();
     await service.wake();

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { CupService } from "../../src/cup/CupService.js";
 import { describeIfPostgres } from "./pgSchema.js";
-import { CUP_ID, FEE, OPENS, START, World } from "./world.js";
+import { CUP_ID, FEE, OPENS, START, World, beforeFirst } from "./world.js";
 
 const RICH = 3 * FEE;
 /** Every race is run this many times, each with a fresh account, on two servers. */
@@ -407,6 +407,63 @@ describeIfPostgres("Weekly Cup: register, withdraw, check in (real PostgreSQL)",
           expect(await world.entries()).toEqual([{ user_id: "u1", attempt: 1, state: "registered" }]);
         }
       }
+    });
+
+    it("a cup that starts between the decision and the write takes no fee", async () => {
+      await world.addUser("u1", RICH);
+      world.clock.now = OPENS;
+      await one.wake();
+      const slow = await world.instance({
+        wrap: ({ store, money }) => ({
+          money,
+          // What the slice that starts cups will do, at the worst moment for this call.
+          store: beforeFirst(store, "openAttempt", async () => {
+            await world.schema.sql.query(`UPDATE cups SET state = 'running', stage_idx = 0, rev = rev + 1`);
+          })
+        })
+      });
+
+      expect(await slow.register("u1", CUP_ID)).toEqual({ ok: false, code: "CUP_REGISTRATION_CLOSED" });
+
+      expect(await world.balance("u1")).toBe(RICH);
+      expect(await world.entries()).toEqual([]);
+      expect(await world.cupLedger()).toEqual([]);
+    });
+
+    it("check-in that opens between the decision and the write refuses the withdrawal and keeps the fee", async () => {
+      await world.addUser("u1", RICH);
+      await one.register("u1", CUP_ID);
+      const onTime = await world.instance({ clock: { now: OPENS } });
+      const early = await world.instance({
+        clock: { now: OPENS - 1 },
+        wrap: ({ store, money }) => ({ money, store: beforeFirst(store, "moveEntry", () => onTime.wake()) })
+      });
+
+      expect(await early.withdraw("u1", CUP_ID)).toEqual({ ok: false, code: "CUP_WITHDRAW_CLOSED" });
+
+      expect((await world.cups())[0]?.state).toBe("check_in");
+      expect(await world.entries()).toEqual([{ user_id: "u1", attempt: 1, state: "registered" }]);
+      expect(await world.expectLegal("u1", RICH)).toBe("in");
+    });
+
+    it("an entry that another call moved first is read again, not written over", async () => {
+      await world.addUser("u1", RICH);
+      await one.register("u1", CUP_ID);
+      // The same withdrawal arrives twice; the second finds the entry already withdrawn.
+      const second = await world.instance({
+        wrap: ({ store, money }) => ({
+          money,
+          store: beforeFirst(store, "moveEntry", async () => {
+            await one.withdraw("u1", CUP_ID);
+          })
+        })
+      });
+
+      expect(await second.withdraw("u1", CUP_ID)).toMatchObject({
+        ok: true,
+        view: { me: { entry: { state: "withdrawn", attempt: 1 }, balance: RICH } }
+      });
+      expect(await world.cupLedger("u1")).toHaveLength(2);
     });
 
     it("many accounts registering and withdrawing at once leave the books balanced", async () => {

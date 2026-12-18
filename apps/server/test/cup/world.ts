@@ -22,10 +22,34 @@ export interface Clock {
   now: number;
 }
 
+/**
+ * `target`, except that `hook` runs once, right before the first call of `method`:
+ * the place to let something else happen between a decision and its write.
+ */
+export function beforeFirst<T extends object>(target: T, method: keyof T & string, hook: () => Promise<void>): T {
+  let ran = false;
+  return new Proxy(target, {
+    get(inner, name) {
+      const value = Reflect.get(inner, name) as unknown;
+      if (name !== method || typeof value !== "function") {
+        return typeof value === "function" ? (value.bind(inner) as unknown) : value;
+      }
+      return async (...parts: unknown[]) => {
+        if (!ran) {
+          ran = true;
+          await hook();
+        }
+        return Reflect.apply(value, inner, parts) as unknown;
+      };
+    }
+  });
+}
+
 export interface InstanceOptions {
   /** A clock of its own, for two servers that disagree about the time. */
   readonly clock?: Clock;
-  readonly seed?: Uint8Array;
+  /** The seed this server would give a cup; `"random"` leaves the service to make its own. */
+  readonly seed?: Uint8Array | "random";
   /** Wrap the two ports, to make this instance die between two writes. */
   readonly wrap?: (ports: { store: CupStore; money: CupMoney }) => { store: CupStore; money: CupMoney };
 }
@@ -88,11 +112,19 @@ export class World {
     this.stores.push(store);
     const clock = options.clock ?? this.clock;
     const ports = { store: store as CupStore, money: this.wallet as CupMoney };
+    const seed = options.seed ?? SEED_A;
     return new CupService({
       ...(options.wrap ? options.wrap(ports) : ports),
       clock: () => clock.now,
-      randomSeed: () => options.seed ?? SEED_A
+      ...(seed === "random" ? {} : { randomSeed: () => seed })
     });
+  }
+
+  /** A store of its own, for tests of the store itself. */
+  store(): PostgresCupStore {
+    const store = PostgresCupStore.open(this.schema.url);
+    this.stores.push(store);
+    return store;
   }
 
   /** An account whose balance is exactly `coins`. */
