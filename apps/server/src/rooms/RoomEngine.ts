@@ -79,6 +79,12 @@ export interface RoomEngineOptions {
    * tā kļūdas tiek apslāpētas, lai NEKAD nesalauztu single-writer plūsmu.
    */
   readonly onEventsAppended?: (events: readonly SequencedRoomEvent[]) => void;
+  /**
+   * A state to start from instead of an empty engine waiting for `CREATE_GAME`.
+   * A Weekly Cup table rebuilt after a crash starts from its last checkpoint.
+   * `seq`, the event log and the request cache start empty either way.
+   */
+  readonly initialState?: MultiplayerGameState;
 }
 
 /**
@@ -128,6 +134,7 @@ export class RoomEngine {
     this.maxEventLog = options.maxEventLog ?? DEFAULT_MAX_EVENT_LOG;
     this.onTurnTimeout = options.onTurnTimeout;
     this.onEventsAppended = options.onEventsAppended;
+    this.state = options.initialState;
   }
 
   /**
