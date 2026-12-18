@@ -35,6 +35,20 @@ const CLOSE_SUPERSEDED = 4003;
 
 export type ClientSocketFactory = (url: string, handlers: ClientSocketHandlers) => ClientSocket;
 
+/** Pārlūka signāli, pēc kuriem nav jēgas nosēdēt reconnect aizkavi līdz galam. */
+export interface ConnectivityHandlers {
+  /** Pārlūks ziņo, ka tīkls ir atpakaļ. */
+  readonly onOnline: () => void;
+  /** Lapa atkal ir redzama (tabs priekšplānā, telefons atbloķēts). */
+  readonly onVisible: () => void;
+}
+
+/**
+ * Piesaista `ConnectivityHandlers` pārlūka notikumiem un atgriež funkciju, kas tos noņem.
+ * Reālo `window`/`document` piesaisti dod `watchBrowserConnectivity`; klase pati pārlūku neaiztiek.
+ */
+export type ConnectivityWatcher = (handlers: ConnectivityHandlers) => () => void;
+
 /** Gājiena nodoms (UI to nodod; klients pievieno roomId/turnId/requestId). */
 export type MoveIntent = Extract<ClientMessage, { type: "SUBMIT_MOVE" }>["move"];
 export interface CreateRoomOptions {
@@ -69,11 +83,38 @@ export interface MultiplayerClientOptions {
   readonly setTimeoutFn?: (run: () => void, delayMs: number) => TimerHandle;
   readonly clearTimeoutFn?: (handle: TimerHandle) => void;
   readonly reconnectDelaysMs?: readonly number[];
+  /** Nejaušības avots reconnect aizkaves izkliedei, vērtības [0, 1); noklusējums `Math.random`. */
+  readonly random?: () => number;
+  /** Pārlūka tīkla/redzamības notikumi; bez tā klients paļaujas tikai uz timeriem. */
+  readonly watchConnectivity?: ConnectivityWatcher;
   readonly pingIntervalMs?: number;
 }
 
 const DEFAULT_RECONNECT_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000];
 const DEFAULT_PING_INTERVAL_MS = 15_000;
+/**
+ * Cik ilgi pēc PING gaidām jebkuru servera kadru, pirms socketu uzskatām par mirušu. Īss, lai
+ * spēlētājs negaida pie beigta savienojuma; pietiekams lēnam mobilajam tīklam pēc pamošanās.
+ */
+const PONG_TIMEOUT_MS = 5_000;
+/**
+ * Cik ilgi viens mēģinājums drīkst gaidīt WELCOME no brīža, kad socket tika izveidots. Starpniekserveris
+ * var turēt savienojuma pieprasījumu bez atbildes, un telefons var zaudēt tīklu handshake vidū; pārlūks
+ * pats tad gaida minūtēm, un `online`/`visible` handshake neaiztiek. Normāls handshake ilgst < 2 s.
+ */
+const HANDSHAKE_TIMEOUT_MS = 10_000;
+
+/**
+ * Reconnect aizkaves izkliede (jitter) — formula dzīvo tikai šeit. Pēc servera restarta visi
+ * klienti zaudē savienojumu vienā mirklī; ar fiksētām aizkavēm tie arī atgrieztos vienā mirklī.
+ * Tāpēc katra aizkave ir vienmērīgi izkliedēta [RECONNECT_JITTER_FLOOR × bāze, bāze): nekad
+ * garāka par bāzi (līdzšinējo aizkavi) un nekad 0, ja bāze nav 0. `random` ir no [0, 1).
+ */
+const RECONNECT_JITTER_FLOOR = 0.5;
+
+function jitteredDelay(baseMs: number, random: number): number {
+  return baseMs * (RECONNECT_JITTER_FLOOR + (1 - RECONNECT_JITTER_FLOOR) * random);
+}
 
 /**
  * MP WebSocket klients (Fāze 8.1). Pārvalda savienojuma dzīves ciklu (HELLO
@@ -89,6 +130,7 @@ export class MultiplayerClient {
   private readonly setTimeoutFn: (run: () => void, delayMs: number) => TimerHandle;
   private readonly clearTimeoutFn: (handle: TimerHandle) => void;
   private readonly now: () => number;
+  private readonly random: () => number;
 
   private view: ClientView = initialClientView;
   private socket: ClientSocket | undefined;
@@ -98,6 +140,9 @@ export class MultiplayerClient {
   private reconnectAttempt = 0;
   private reconnectTimer: TimerHandle | undefined;
   private pingTimer: TimerHandle | undefined;
+  private pongTimer: TimerHandle | undefined;
+  private handshakeTimer: TimerHandle | undefined;
+  private stopWatchingConnectivity: (() => void) | undefined;
   private requestSeq = 0;
   private socketGeneration = 0;
   private snapshotRequest:
@@ -112,6 +157,7 @@ export class MultiplayerClient {
     this.setTimeoutFn = options.setTimeoutFn ?? ((run, delayMs) => setTimeout(run, delayMs));
     this.clearTimeoutFn = options.clearTimeoutFn ?? ((handle) => clearTimeout(handle));
     this.now = options.now ?? (() => Date.now());
+    this.random = options.random ?? Math.random;
   }
 
   getView(): ClientView {
@@ -121,14 +167,21 @@ export class MultiplayerClient {
   /** Atver savienojumu (un sāk reconnect ciklu, ja tas pārtrūkst). */
   connect(): void {
     this.closedByUser = false;
+    this.stopWatchingConnectivity = this.options.watchConnectivity?.({
+      onOnline: () => {
+        // Tīkla nebija: tikmēr neizdevušos mēģinājumus neskaitām, sākam atkal no īsākās aizkaves.
+        this.reconnectAttempt = 0;
+        this.wake();
+      },
+      onVisible: () => this.wake()
+    });
     this.openSocket();
   }
 
   /** Aizver pēc lietotāja gribas — bez reconnect. */
   close(): void {
-    this.closedByUser = true;
+    this.stop();
     this.socketGeneration += 1;
-    this.clearTimers();
     this.socket?.close();
     this.socket = undefined;
     this.socketOpen = false;
@@ -253,6 +306,8 @@ export class MultiplayerClient {
   private openSocket(): void {
     this.welcomed = false;
     const generation = (this.socketGeneration += 1);
+    // Neviens cits handshake timeris šeit vairs nav: tos atceļ WELCOME, aizvēršana un `stop`.
+    this.handshakeTimer = this.setTimeoutFn(() => this.dropSocket(), HANDSHAKE_TIMEOUT_MS);
     this.socket = this.options.socketFactory(this.options.url, {
       onOpen: () => {
         if (this.isCurrentSocket(generation)) this.handleOpen();
@@ -287,6 +342,8 @@ export class MultiplayerClient {
   }
 
   private handleMessage(data: string): void {
+    // Jebkurš servera kadrs (ne tikai PONG) pierāda, ka socket ir dzīvs.
+    this.pongTimer = this.cancelTimer(this.pongTimer);
     let json: unknown;
     try {
       json = JSON.parse(data);
@@ -320,8 +377,7 @@ export class MultiplayerClient {
 
     if (event.type === "ERROR" && event.code === "PROTOCOL_VERSION_MISMATCH") {
       // Neatkārtojam savienojumu nesaderīgas versijas gadījumā.
-      this.closedByUser = true;
-      this.clearTimers();
+      this.stop();
     }
 
     this.view = reduceServerEvent(this.view, event);
@@ -332,6 +388,7 @@ export class MultiplayerClient {
     }
 
     if (event.type === "WELCOME") {
+      this.handshakeTimer = this.cancelTimer(this.handshakeTimer);
       this.reconnectAttempt = 0;
       this.options.onReconnectToken?.(event.reconnectToken);
       if (!this.welcomed) {
@@ -385,12 +442,12 @@ export class MultiplayerClient {
     this.socket = undefined;
     this.snapshotRequest = undefined;
     this.stopPing();
+    this.handshakeTimer = this.cancelTimer(this.handshakeTimer);
     if (this.closedByUser) return;
     if (code === CLOSE_SUPERSEDED) {
       // Cits savienojums (cits tabs) pārņēma šo clientId — NEatkārtojam savienojumu,
       // lai nerastos bezgalīga ping-pong cīņa starp diviem tabiem.
-      this.closedByUser = true;
-      this.clearTimers();
+      this.stop();
       this.view = { ...this.view, connection: "error" };
       this.options.onView(this.view);
       return;
@@ -400,6 +457,28 @@ export class MultiplayerClient {
     this.scheduleReconnect();
   }
 
+  /** Galīga apstāšanās: bez reconnect, bez timeriem un bez pārlūka notikumu klausītājiem. */
+  private stop(): void {
+    this.closedByUser = true;
+    this.clearTimers();
+    this.stopWatchingConnectivity?.();
+  }
+
+  /**
+   * Tīkls vai lapa ir atpakaļ. Ja gaidījām reconnect — savienojamies tūlīt (timeris tiek atcelts,
+   * tāpēc otrs socket vēlāk neatveras). Ja socket apgalvo, ka ir atvērts — pārbaudām to tūlīt:
+   * kamēr lapa gulēja, PING nesūtījās un serveris savienojumu varēja jau aizvērt. Handshake
+   * laikā neko nedarām (PING pirms WELCOME serveris noraida ar kļūdu).
+   */
+  private wake(): void {
+    if (this.reconnectTimer !== undefined) {
+      this.reconnectTimer = this.cancelTimer(this.reconnectTimer);
+      this.openSocket();
+    } else if (this.socketOpen && this.welcomed) {
+      this.probe();
+    }
+  }
+
   private scheduleReconnect(): void {
     const delays = this.options.reconnectDelaysMs ?? DEFAULT_RECONNECT_DELAYS_MS;
     const delay = delays[Math.min(this.reconnectAttempt, delays.length - 1)] ?? 1_000;
@@ -407,32 +486,51 @@ export class MultiplayerClient {
     this.reconnectTimer = this.setTimeoutFn(() => {
       this.reconnectTimer = undefined;
       this.openSocket();
-    }, delay);
+    }, jitteredDelay(delay, this.random()));
   }
 
   private startPing(): void {
     this.stopPing();
     const interval = this.options.pingIntervalMs ?? DEFAULT_PING_INTERVAL_MS;
     const tick = (): void => {
-      this.send({ type: "PING", clientTime: this.now() });
+      this.probe();
       this.pingTimer = this.setTimeoutFn(tick, interval);
     };
     this.pingTimer = this.setTimeoutFn(tick, interval);
   }
 
+  /**
+   * Dzīvības noteikums — dzīvo tikai šeit: sūtām PING un gaidām `PONG_TIMEOUT_MS`. Ja tikmēr no
+   * servera nepienāk neviens kadrs, socket ir miris, lai ko tas pats par sevi apgalvotu
+   * (pārlūks pusatvērtu TCP savienojumu var turēt "atvērtu" minūtēm ilgi).
+   */
+  private probe(): void {
+    // Gaidīšanu skaita no pirmā neatbildētā PING: atkārtota pārbaude termiņu neatliek.
+    this.pongTimer ??= this.setTimeoutFn(() => this.dropSocket(), PONG_TIMEOUT_MS);
+    this.send({ type: "PING", clientTime: this.now() });
+  }
+
+  /** Mirušu socketu aizveram paši un ejam parasto zaudēta savienojuma ceļu (reconnect). */
+  private dropSocket(): void {
+    this.socket?.close();
+    this.handleClose();
+  }
+
   private stopPing(): void {
-    if (this.pingTimer !== undefined) {
-      this.clearTimeoutFn(this.pingTimer);
-      this.pingTimer = undefined;
-    }
+    this.pingTimer = this.cancelTimer(this.pingTimer);
+    this.pongTimer = this.cancelTimer(this.pongTimer);
   }
 
   private clearTimers(): void {
     this.stopPing();
-    if (this.reconnectTimer !== undefined) {
-      this.clearTimeoutFn(this.reconnectTimer);
-      this.reconnectTimer = undefined;
-    }
+    this.handshakeTimer = this.cancelTimer(this.handshakeTimer);
+    this.reconnectTimer = this.cancelTimer(this.reconnectTimer);
+  }
+
+  /** Atceļ timeri, ja tāds ir; atgriež `undefined`, ko ierakstīt atpakaļ timera laukā. */
+  private cancelTimer(handle: TimerHandle | undefined): undefined {
+    if (handle !== undefined) this.clearTimeoutFn(handle);
+    return undefined;
   }
 
   private nextRequestId(): string {
