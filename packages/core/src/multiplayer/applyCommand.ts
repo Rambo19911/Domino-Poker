@@ -753,7 +753,8 @@ function applyCreateGame(
       playerName: command.playerName,
       numberOfRounds: command.numberOfRounds,
       humanSeatIndices: command.humanSeatIndices,
-      turnDurationMs: command.turnDurationMs
+      turnDurationMs: command.turnDurationMs,
+      dealerIndex: command.dealerIndex
     });
     return ok(createInitialMultiplayerGameState(setup), []);
   } catch (error) {

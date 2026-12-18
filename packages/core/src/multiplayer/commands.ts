@@ -51,6 +51,11 @@ export interface CreateGameCommand extends MultiplayerCommandBase<"CREATE_GAME">
    * izdali (tās atkarīgas tikai no `seed`), tāpēc determinisms paliek nemainīgs.
    */
   readonly turnDurationMs?: number | undefined;
+  /**
+   * The seat that deals round 1; the next seat bids first. Left out, the seed
+   * chooses it, as it always did. It changes nobody's tiles.
+   */
+  readonly dealerIndex?: number | undefined;
 }
 
 export interface AddPlayerCommand extends MultiplayerCommandBase<"ADD_PLAYER"> {
