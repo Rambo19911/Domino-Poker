@@ -1,0 +1,1580 @@
+/* Weekly Cup: the branch that grows out of the lobby's wheel, and the cup's own
+   layer over the lobby ("the arena"). Colours come from tokens only: the
+   lobby's accent (--primary), the wheel's arcs, and the cup's status colours
+   (--cup-*, see tokens.css).
+
+   Widths the lobby answers to:
+     over 820px wide and over 680px high   the wheel, with the branch on its orbit
+     otherwise                             the compact panel, with the branch by its logo */
+
+/* ── The pulsing dot: something is happening now ─────────────────────────── */
+.cupLiveDot {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--cup-live);
+  vertical-align: 0.06em;
+  animation: cupBeat 1.6s ease-out infinite;
+}
+
+@keyframes cupBeat {
+  0% {
+    box-shadow: 0 0 0 0 rgb(var(--cup-live-rgb) / 0.6);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 7px rgb(var(--cup-live-rgb) / 0);
+  }
+}
+
+/* ── The branch on the wheel ─────────────────────────────────────────────── */
+.cupBranchArt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* One drawing per size; a width shows exactly one (see the end of this block). */
+.cupBranchArt g {
+  display: none;
+}
+
+.cupOrbitEnd {
+  stop-color: var(--primary);
+  stop-opacity: 0;
+}
+
+.cupOrbitMiddle {
+  stop-color: var(--primary);
+  stop-opacity: 0.6;
+}
+
+.cupOrbit {
+  fill: none;
+  stroke: url("#cup-orbit-fade");
+  stroke-width: 1.5;
+  stroke-dasharray: 1 8;
+  stroke-linecap: round;
+}
+
+.cupShaft {
+  stroke: rgb(var(--primary-rgb) / 0.6);
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 4px rgb(var(--primary-rgb) / 0.5));
+}
+
+.cupSpark {
+  fill: var(--primary);
+  opacity: 0;
+}
+
+.cupPlate {
+  fill: rgb(var(--wheel-arc-bottom-rgb) / 0.94);
+  stroke: rgb(var(--primary-rgb) / 0.8);
+  stroke-width: 3;
+  transition:
+    fill var(--motion-base) var(--ease-standard),
+    filter var(--motion-base) var(--ease-standard);
+}
+
+.cupPlateRing {
+  fill: none;
+  stroke: rgb(var(--primary-rgb) / 0.2);
+  stroke-width: 1;
+}
+
+.modeWheel:has(.cupBranch:hover) .cupPlate,
+.modeWheel:has(.cupBranch:focus-visible) .cupPlate {
+  fill: rgb(var(--wheel-arc-top-rgb) / 0.98);
+  filter: drop-shadow(0 0 14px rgb(var(--primary-rgb) / 0.45));
+}
+
+.modeWheel:has(.cupBranch:hover) .cupSpark {
+  animation: cupSparkRun 0.9s var(--ease-standard) infinite;
+}
+
+@keyframes cupSparkRun {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(var(--cup-run));
+  }
+}
+
+.cupBranch {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-primary);
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cupBranch:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 4px;
+}
+
+.cupBranchWheel {
+  position: absolute;
+  left: var(--cup-wide-x);
+  top: var(--cup-wide-y);
+  /* Above the wheel's controls: the plate sits outside the wheel, nothing is covered. */
+  z-index: 7;
+  width: var(--cup-wide-d);
+  aspect-ratio: 1;
+}
+
+.cupBranchBg {
+  position: absolute;
+  inset: 2.5%;
+  overflow: hidden;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.cupBranchBg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.62;
+  transition: opacity var(--motion-base) var(--ease-standard);
+}
+
+.cupBranch:hover .cupBranchBg img {
+  opacity: 0.85;
+}
+
+/* A veil behind the words, so they read on the emblem. */
+.cupBranchWheel .cupBranchBg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 43%,
+    rgb(var(--cup-layer-rgb) / 0.82) 0 24%,
+    rgb(var(--cup-layer-rgb) / 0.52) 42%,
+    rgb(var(--cup-layer-rgb) / 0) 64%
+  );
+}
+
+.cupBranchText {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  max-width: 84%;
+  margin-bottom: 16%;
+  line-height: 1.15;
+  text-shadow:
+    0 1px 2px rgb(var(--shadow-rgb) / 0.9),
+    0 0 12px rgb(var(--shadow-rgb) / 0.8);
+}
+
+.cupBranchTitle {
+  font-size: 16px;
+  font-weight: var(--weight-semibold);
+  text-wrap: balance;
+}
+
+.cupBranchLabel {
+  color: rgb(var(--text-primary-rgb) / 0.78);
+  font-size: 12px;
+}
+
+.cupBranchValue {
+  display: inline-flex;
+  align-items: center;
+  color: var(--primary);
+  font-size: 15px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cupBranchArt g[data-size="wide"] {
+  display: inline;
+}
+
+@media (max-width: 1079px) {
+  .cupBranchArt g[data-size="wide"] {
+    display: none;
+  }
+
+  .cupBranchArt g[data-size="narrow"] {
+    display: inline;
+  }
+
+  .cupBranchWheel {
+    left: var(--cup-narrow-x);
+    top: var(--cup-narrow-y);
+    width: var(--cup-narrow-d);
+  }
+
+  .cupBranchTitle {
+    font-size: 13px;
+  }
+
+  .cupBranchLabel {
+    display: none;
+  }
+
+  .cupBranchValue {
+    font-size: 13px;
+  }
+}
+
+/* The narrowest desktop lobby: the plate comes closer, so it stays on screen. */
+@media (max-width: 899px) {
+  .cupBranchArt g[data-size="narrow"] {
+    display: none;
+  }
+
+  .cupBranchArt g[data-size="tight"] {
+    display: inline;
+  }
+
+  .cupBranchWheel {
+    left: var(--cup-tight-x);
+    top: var(--cup-tight-y);
+    width: var(--cup-tight-d);
+  }
+
+  .cupBranchText {
+    max-width: 90%;
+    margin-bottom: 10%;
+  }
+
+  .cupBranchTitle {
+    font-size: 11px;
+  }
+
+  .cupBranchValue {
+    font-size: 11.5px;
+  }
+
+  .cupBranchValue .cupLiveDot {
+    width: 6px;
+    height: 6px;
+    margin-right: 4px;
+  }
+}
+
+/* ── The branch of the compact lobby ─────────────────────────────────────── */
+.cupCompactHub,
+.cupBranchCompact {
+  display: none;
+}
+
+@media (max-width: 820px), (max-height: 680px) {
+  .cupCompactHub {
+    position: relative;
+    display: block;
+    justify-self: center;
+    width: min(178px, 48vw);
+  }
+
+  .cupCompactHub .compactLobbyLogo {
+    display: block;
+    width: 100%;
+  }
+
+  .cupBranchCompact {
+    --cup-plate: 64px;
+    --cup-stem: 22px;
+    position: absolute;
+    top: 50%;
+    left: calc(-1 * (var(--cup-plate) + var(--cup-stem)));
+    display: block;
+    width: var(--cup-plate);
+    height: var(--cup-plate);
+    margin-top: -42px;
+    background: rgb(var(--wheel-arc-bottom-rgb) / 0.94);
+    box-shadow:
+      inset 0 0 0 2px rgb(var(--primary-rgb) / 0.8),
+      0 8px 18px rgb(var(--shadow-rgb) / 0.45);
+  }
+
+  /* The stem to the logo. */
+  .cupBranchCompact::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 100%;
+    width: var(--cup-stem);
+    height: 1.5px;
+    background: rgb(var(--primary-rgb) / 0.6);
+  }
+
+  /* A finger does not need to hit the plate itself: its words count too. */
+  .cupBranchCompact::before {
+    content: "";
+    position: absolute;
+    inset: -6px -14px -44px;
+  }
+
+  .cupBranchCompact .cupBranchBg {
+    inset: 3px;
+  }
+
+  .cupBranchCompact .cupBranchBg img {
+    opacity: 0.95;
+  }
+
+  .cupBranchCompact .cupBranchText {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    width: max-content;
+    max-width: 96px;
+    margin: 0;
+    transform: translateX(-50%);
+    text-shadow: none;
+  }
+
+  .cupBranchCompact .cupBranchTitle {
+    font-size: 11px;
+  }
+
+  .cupBranchCompact .cupBranchLabel {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 10.5px;
+  }
+
+  .cupBranchCompact .cupBranchValue {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 380px) {
+  .cupBranchCompact {
+    --cup-plate: 54px;
+    --cup-stem: 12px;
+    margin-top: -38px;
+  }
+
+  .cupBranchCompact .cupBranchText {
+    max-width: 72px;
+  }
+
+  .cupBranchCompact .cupBranchValue {
+    white-space: normal;
+  }
+}
+
+/* ── The arena: the cup's own layer over the lobby ───────────────────────── */
+
+/* The page behind does not scroll while the layer is open. Where it had a
+   scrollbar, the scrollbar's room stays, so nothing jumps sideways. */
+html:has(.lobbyShell[data-cup-open]) {
+  overflow: hidden;
+}
+
+html:has(.lobbyShell[data-cup-open="gutter"]) {
+  scrollbar-gutter: stable;
+}
+
+/* The wheel has docked into the layer's corner: it is not also behind it. Nor
+   is anything else of the lobby, which the layer's edge would cut in half. */
+.lobbyShell:has([data-cup-branch]) :is(.lobbyContent, .lobbyAbout) {
+  transition: opacity var(--motion-slow) var(--ease-standard);
+}
+
+.lobbyShell[data-cup-open] :is(.lobbyContent, .lobbyAbout) {
+  opacity: 0;
+}
+
+.cupArena {
+  /* Where the dock's button sits in the window, and the wheel in it. */
+  --cup-dock-left: 22px;
+  --cup-dock-top: 14px;
+  --cup-dock-wheel: 54px;
+  --cup-dock-wheel-x: 32px;
+  --cup-dock-wheel-y: 32px;
+  position: fixed;
+  inset: 0;
+  /* Over the lobby and its profile, under the lobby's top bar and every dialog. */
+  z-index: 3;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.cupArena[data-state="closing"] {
+  pointer-events: none;
+  animation: cupArenaOut var(--motion-base) var(--ease-exit) both;
+}
+
+@keyframes cupArenaOut {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Grows out of the branch that was pressed. */
+.cupStage {
+  position: absolute;
+  inset: 0;
+  animation: cupGrow 0.7s cubic-bezier(0.22, 0.9, 0.24, 1) backwards;
+}
+
+@keyframes cupGrow {
+  from {
+    clip-path: var(--cup-from, inset(12px round 18px));
+  }
+  to {
+    clip-path: inset(0 round 0);
+  }
+}
+
+.cupPanel {
+  position: absolute;
+  inset: 12px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  border: 1.5px solid rgb(var(--primary-rgb) / 0.5);
+  border-radius: 18px;
+  background: rgb(var(--cup-layer-rgb) / 0.93);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.cupPanel > * {
+  animation: cupFadeIn 0.45s var(--ease-standard) 0.3s backwards;
+}
+
+@keyframes cupFadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The dock: the lobby's wheel, small, in the layer's corner. It leads back. */
+.cupDock {
+  position: absolute;
+  top: var(--cup-dock-top);
+  left: var(--cup-dock-left);
+  z-index: 1;
+  width: 64px;
+  height: 82px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cupDockWheel {
+  position: absolute;
+  top: var(--cup-dock-wheel-y);
+  left: var(--cup-dock-wheel-x);
+  display: block;
+  width: var(--cup-dock-wheel);
+  height: var(--cup-dock-wheel);
+  border-radius: 50%;
+  box-shadow: 0 6px 16px rgb(var(--shadow-rgb) / 0.5);
+  transform: translate(-50%, -50%);
+  transition: box-shadow var(--motion-base) var(--ease-standard);
+  animation: cupDockIn 0.7s cubic-bezier(0.22, 0.9, 0.24, 1) backwards;
+}
+
+/* Flies in from where the wheel stood. */
+@keyframes cupDockIn {
+  from {
+    top: calc(var(--cup-wheel-y, var(--cup-dock-top) + var(--cup-dock-wheel-y)) - var(--cup-dock-top));
+    left: calc(var(--cup-wheel-x, var(--cup-dock-left) + var(--cup-dock-wheel-x)) - var(--cup-dock-left));
+    width: var(--cup-wheel-d, var(--cup-dock-wheel));
+    height: var(--cup-wheel-d, var(--cup-dock-wheel));
+  }
+}
+
+.cupDockWheel svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Small, the wheel's rim needs a heavier line to be seen; flying in, it starts as the wheel's own. */
+.cupDockWheel .modeWheelArc {
+  stroke-width: 14;
+  animation: cupDockRim 0.7s cubic-bezier(0.22, 0.9, 0.24, 1) backwards;
+}
+
+@keyframes cupDockRim {
+  from {
+    stroke-width: 4;
+  }
+}
+
+.cupDockWheel img {
+  position: absolute;
+  inset: 21%;
+  width: 58%;
+  height: 58%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.cupDock:hover .cupDockWheel,
+.cupDock:focus-visible .cupDockWheel {
+  box-shadow:
+    0 0 0 3px rgb(var(--primary-rgb) / 0.55),
+    0 6px 16px rgb(var(--shadow-rgb) / 0.5);
+}
+
+.cupDock:focus-visible {
+  outline: none;
+}
+
+.cupDock:hover {
+  color: var(--text-primary);
+}
+
+.cupDockCaption {
+  position: absolute;
+  top: 63px;
+  right: 0;
+  left: 0;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 1.2;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: cupFadeIn 0.45s var(--ease-standard) 0.4s backwards;
+}
+
+/* ── Header: the cup's name, its state, its pages ────────────────────────── */
+.cupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 16px;
+  /* Right: the lobby's top bar stays usable above the layer. Left: the dock. */
+  padding: 14px calc(var(--cup-top-reserve, 392px) + 8px) 0 96px;
+  border-bottom: 1px solid rgb(var(--primary-rgb) / 0.18);
+}
+
+.cupHead h2 {
+  margin: 0;
+  color: rgb(var(--primary-rgb) / 0.95);
+  font-size: 32px;
+  font-weight: 300;
+  line-height: 1.25;
+}
+
+.cupWeek {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.cupChip {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: rgb(var(--primary-rgb) / 0.12);
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.cupChip[data-phase="check_in"],
+.cupChip[data-phase="starting"],
+.cupChip[data-phase="running"] {
+  background: rgb(var(--cup-live-rgb) / 0.14);
+  color: var(--cup-live);
+}
+
+.cupChip[data-phase="finished"] {
+  background: rgb(var(--cup-gold-rgb) / 0.14);
+  color: var(--cup-gold);
+}
+
+.cupChip[data-phase="cancelled"] {
+  background: rgb(var(--cup-out-rgb) / 0.16);
+  color: var(--cup-out);
+}
+
+.cupTabs {
+  flex: 0 0 100%;
+  margin: 10px 0 0 -14px;
+}
+
+/* ── Body: the stale strip, the status bar, the page ─────────────────────── */
+.cupBody {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Lies over the foot of the layer, so its coming and going moves nothing. */
+.cupStale {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 2px 24px;
+  padding-bottom: calc(2px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgb(var(--cup-live-rgb) / 0.4);
+  background:
+    linear-gradient(rgb(var(--cup-live-rgb) / 0.16), rgb(var(--cup-live-rgb) / 0.16)),
+    rgb(var(--cup-layer-rgb));
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+/* The cup's buttons: the lobby's accent on the wheel's own colour. */
+.uiButton.cupAction {
+  padding: 0 20px;
+  border-width: 2px;
+  border-color: rgb(var(--primary-rgb) / 0.8);
+  border-radius: 10px;
+  background: rgb(var(--wheel-arc-top-rgb) / 0.9);
+  color: var(--primary);
+  font-size: 14.5px;
+  font-weight: var(--weight-bold);
+}
+
+.uiButton.cupAction:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: rgb(var(--wheel-arc-top-rgb) / 1);
+}
+
+.uiButton.cupAction[data-variant="text"] {
+  border-color: rgb(var(--text-primary-rgb) / 0.25);
+  background: none;
+  color: rgb(var(--text-primary-rgb) / 0.88);
+  font-weight: var(--weight-medium);
+}
+
+.uiButton.cupAction[data-variant="text"]:hover:not(:disabled) {
+  border-color: rgb(var(--text-primary-rgb) / 0.5);
+  background: rgb(var(--text-primary-rgb) / 0.06);
+}
+
+.uiButton.cupAction[data-size="sm"] {
+  min-height: 44px;
+  padding: 0 14px;
+  border-color: transparent;
+  font-size: 13px;
+  text-decoration: underline;
+}
+
+.cupYou {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-height: 58px;
+  padding: 9px 24px;
+  border-bottom: 1px solid rgb(var(--primary-rgb) / 0.18);
+  background: rgb(var(--primary-rgb) / 0.07);
+}
+
+.cupYou[data-tone="attention"] {
+  background: rgb(var(--cup-live-rgb) / 0.1);
+}
+
+.cupYouWords {
+  display: grid;
+  flex: 1 1 260px;
+  gap: 1px;
+  min-width: 0;
+}
+
+.cupYouWords b {
+  font-size: 15.5px;
+  font-weight: var(--weight-semibold);
+  line-height: 1.3;
+}
+
+.cupYouWords span {
+  color: rgb(var(--text-primary-rgb) / 0.82);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.cupYou[data-tone="good"] .cupYouWords b {
+  color: var(--cup-through);
+}
+
+.cupYou[data-tone="attention"] .cupYouWords b,
+.cupYou[data-tone="attention"] .cupYouTimer b {
+  color: var(--cup-live);
+}
+
+.cupYou[data-tone="out"] .cupYouWords b {
+  color: var(--cup-out);
+}
+
+.cupYou[data-tone="out"] .uiAvatar {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+
+.cupYouTimer,
+.cupYouFact {
+  display: grid;
+  flex: 0 0 auto;
+  justify-items: end;
+  gap: 1px;
+  line-height: 1.1;
+}
+
+.cupYouTimer small,
+.cupYouFact small {
+  color: var(--text-secondary);
+  font-size: 11.5px;
+}
+
+.cupYouTimer b,
+.cupYouFact b {
+  color: var(--primary);
+  font-size: 26px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cupProblem {
+  flex: 0 0 100%;
+  margin: 0;
+  color: var(--danger-text);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.cupPane {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.cupPane:focus-visible {
+  outline: 2px solid rgb(var(--primary-rgb) / 0.7);
+  outline-offset: -3px;
+}
+
+.cupPane[data-tab="rules"] {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* ── Overview ────────────────────────────────────────────────────────────── */
+.cupOverview,
+.cupSkeleton {
+  display: grid;
+  grid-template-columns: 350px minmax(0, 1fr) 340px;
+  height: 100%;
+}
+
+.cupOverview[data-cancelled] {
+  grid-template-columns: 350px minmax(0, 1fr);
+}
+
+.cupCol {
+  min-height: 0;
+  padding: 22px 26px 26px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.cupCol + .cupCol {
+  border-left: 1px solid rgb(var(--primary-rgb) / 0.14);
+}
+
+.cupOverview h3 {
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: var(--weight-semibold);
+}
+
+.cupOverview h3 small {
+  font-size: inherit;
+  font-weight: var(--weight-regular);
+}
+
+.cupWhen {
+  font-size: 21px;
+  font-weight: 300;
+  line-height: 1.25;
+}
+
+.cupWhen small {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: var(--weight-regular);
+}
+
+.cupClock {
+  display: flex;
+  gap: 14px;
+  margin: 16px 0 22px;
+}
+
+.cupClock span {
+  display: grid;
+  justify-items: start;
+}
+
+.cupClock b {
+  color: var(--primary);
+  font-size: 46px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.cupClock i {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.cupPhaseLine {
+  margin: 14px 0 -8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.cupPhase {
+  margin: 16px 0 22px;
+}
+
+.cupPhaseTitle {
+  display: flex;
+  align-items: baseline;
+  margin: 0 0 4px;
+  color: var(--primary);
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.cupPhase[data-live] .cupPhaseTitle {
+  color: var(--cup-live);
+}
+
+.cupPhase[data-live] .cupLiveDot {
+  width: 10px;
+  height: 10px;
+  margin-right: 9px;
+}
+
+.cupPhase[data-out] .cupPhaseTitle {
+  color: var(--cup-out);
+}
+
+.cupPhaseOver {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.cupPhaseOver img {
+  flex: 0 0 auto;
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
+}
+
+.cupPhaseOver .cupPhaseTitle {
+  color: var(--cup-gold);
+}
+
+.cupPool {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cup-gold);
+  font-size: 36px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.cupCoin {
+  flex: 0 0 auto;
+  width: 0.72em;
+  height: 0.72em;
+}
+
+.cupSplit {
+  display: flex;
+  gap: 3px;
+  height: 8px;
+  margin: 12px 0 10px;
+}
+
+.cupSplit i {
+  flex-basis: 0;
+  border-radius: 4px;
+  background: var(--cup-gold);
+}
+
+.cupSplit i:nth-child(2) {
+  opacity: 0.72;
+}
+
+.cupSplit i:nth-child(3) {
+  opacity: 0.5;
+}
+
+.cupSplit i:nth-child(n + 4) {
+  opacity: 0.34;
+}
+
+.cupPay,
+.cupFacts {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.cupPay > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px minmax(72px, auto);
+  gap: 12px;
+}
+
+.cupFacts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cupPay dt,
+.cupFacts dt {
+  color: var(--text-secondary);
+}
+
+.cupPay dd,
+.cupFacts dd {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.cupPay .cupPayShare {
+  color: var(--text-secondary);
+  font-weight: var(--weight-regular);
+}
+
+.cupGold {
+  color: var(--cup-gold);
+}
+
+.cupFine {
+  margin: 10px 0 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.cupClock + .cupFineTight {
+  margin: -12px 0 22px;
+}
+
+.cupSep {
+  height: 1px;
+  margin: 18px 0;
+  background: rgb(var(--primary-rgb) / 0.14);
+}
+
+.cupNote {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+/* The path to the final: a dot for every stage, joined by a line. */
+.cupPath {
+  max-width: 760px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cupPath li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 14px;
+  padding: 0 0 20px 28px;
+}
+
+.cupPath li::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 0;
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgb(var(--primary-rgb) / 0.6);
+  border-radius: 50%;
+}
+
+.cupPath li::after {
+  content: "";
+  position: absolute;
+  top: 22px;
+  bottom: -1px;
+  left: 5.5px;
+  width: 2px;
+  background: rgb(var(--primary-rgb) / 0.2);
+}
+
+.cupPath li:last-child {
+  padding-bottom: 4px;
+}
+
+.cupPath li:last-child::after {
+  display: none;
+}
+
+.cupPath li[data-final]::before {
+  border-color: var(--cup-gold);
+  background: rgb(var(--cup-gold-rgb) / 0.25);
+}
+
+.cupPathName {
+  grid-column: 1;
+  font-size: 18px;
+  font-weight: var(--weight-medium);
+  line-height: 1.25;
+}
+
+.cupPath li[data-final] .cupPathName {
+  color: var(--cup-gold);
+}
+
+.cupPathMeta {
+  grid-column: 1;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: var(--weight-semibold);
+}
+
+.cupPathMeta i {
+  font-style: normal;
+  opacity: 0.6;
+}
+
+.cupPath p {
+  grid-column: 1;
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.cupPathCount {
+  display: grid;
+  grid-row: 1 / span 3;
+  grid-column: 2;
+  align-content: start;
+  justify-items: end;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.cupPathCount b {
+  color: var(--white);
+  font-size: 24px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.cupKnow {
+  display: grid;
+  gap: 16px;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.cupOverview[data-cancelled] .cupKnow {
+  max-width: 520px;
+}
+
+.cupKnow b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--white);
+  font-size: 15px;
+}
+
+/* ── Loading and failure ─────────────────────────────────────────────────── */
+.cupSkeleton .cupCol {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  overflow: hidden;
+}
+
+/* The status bar's own room, kept while the cup is on its way. */
+.cupYouWaiting .cupYouWords {
+  gap: 8px;
+}
+
+.cupYouWaiting i {
+  display: block;
+  width: min(220px, 60%);
+  height: 14px;
+  border-radius: 7px;
+  background: rgb(var(--text-primary-rgb) / 0.09);
+  animation: cupWait 1.4s ease-in-out infinite alternate;
+}
+
+.cupYouWaiting i + i {
+  width: min(420px, 90%);
+  height: 11px;
+}
+
+.cupBody:has(.cupStale) .cupPane {
+  padding-bottom: 56px;
+}
+
+.cupSkeleton i {
+  display: block;
+  width: 60%;
+  height: 14px;
+  border-radius: 7px;
+  background: rgb(var(--text-primary-rgb) / 0.09);
+  animation: cupWait 1.4s ease-in-out infinite alternate;
+}
+
+.cupSkeleton i[data-w="40"] {
+  width: 40%;
+}
+
+.cupSkeleton i[data-w="70"] {
+  width: 70%;
+}
+
+.cupSkeleton i[data-w="80"] {
+  width: 80%;
+}
+
+.cupSkeleton i[data-w="90"] {
+  width: 90%;
+}
+
+.cupSkeleton i[data-tall] {
+  height: 46px;
+}
+
+@keyframes cupWait {
+  to {
+    opacity: 0.45;
+  }
+}
+
+.cupLoadFailed {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  max-width: 460px;
+  padding: 32px 26px;
+}
+
+.cupLoadFailed b {
+  font-size: 18px;
+}
+
+.cupLoadFailed p {
+  margin: 0 0 8px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* ── Rules ───────────────────────────────────────────────────────────────── */
+.cupRules {
+  padding: 24px 28px 30px;
+  columns: 3 300px;
+  column-gap: 40px;
+  column-rule: 1px solid rgb(var(--primary-rgb) / 0.14);
+  color: rgb(var(--text-primary-rgb) / 0.86);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+
+.cupRules section {
+  margin-bottom: 24px;
+  break-inside: avoid;
+}
+
+.cupRules h3 {
+  margin: 0 0 8px;
+  color: var(--primary);
+  font-size: 16px;
+  font-weight: var(--weight-semibold);
+}
+
+.cupRules p {
+  margin: 0 0 8px;
+}
+
+.cupRules ul {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+
+.cupRules li::marker {
+  color: rgb(var(--primary-rgb) / 0.7);
+}
+
+.cupRules dl {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.cupRules dl > div {
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr;
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid rgb(var(--primary-rgb) / 0.12);
+}
+
+.cupRules dt {
+  color: var(--white);
+  font-weight: var(--weight-semibold);
+}
+
+.cupRules dd {
+  margin: 0;
+}
+
+/* ── Confirmations ───────────────────────────────────────────────────────── */
+.alertDialog.cupConfirm {
+  width: min(460px, 100%);
+  padding: 20px 22px;
+  text-align: left;
+}
+
+.cupConfirmSums {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: rgb(var(--primary-rgb) / 0.07);
+  font-size: 15px;
+}
+
+.cupConfirmSums > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cupConfirmSums dt {
+  color: var(--text-secondary);
+}
+
+.cupConfirmSums dd {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--cup-gold);
+  font-size: 18px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.cupConfirmTerms {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.cupConfirmTerms li {
+  position: relative;
+  padding-left: 18px;
+}
+
+.cupConfirmTerms li::before {
+  content: "";
+  position: absolute;
+  top: 0.5em;
+  left: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cup-through);
+}
+
+.cupConfirmTerms li[data-warn]::before {
+  background: var(--cup-live);
+}
+
+.cupConfirmText {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.cupConfirm .cupProblem {
+  margin-top: 12px;
+}
+
+.cupConfirm .dialogActions {
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+
+/* ── Narrower desktop: two columns, the third under them; the page scrolls ─ */
+@media (max-width: 1100px) {
+  .cupPane {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .cupOverview,
+  .cupSkeleton {
+    grid-template-columns: 300px minmax(0, 1fr);
+    height: auto;
+  }
+
+  .cupCol {
+    overflow: visible;
+  }
+
+  .cupOverview:not([data-cancelled]) .cupCol:nth-child(3),
+  .cupSkeleton .cupCol:nth-child(3) {
+    grid-column: 1 / -1;
+    border-top: 1px solid rgb(var(--primary-rgb) / 0.14);
+    border-left: 0;
+  }
+
+  .cupOverview:not([data-cancelled]) .cupKnow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+
+/* ── The compact lobby: the layer fills the window, the wheel docks top right ─ */
+@media (max-width: 820px), (max-height: 680px) {
+  /* The lobby's top bar is under the layer here: there is no room beside it. It
+     goes at once: its own transition would leave it over the header for a moment. */
+  .lobbyShell[data-cup-open] .lobbyTopBar {
+    visibility: hidden;
+    transition: none;
+  }
+
+  .cupArena {
+    --cup-dock-left: calc(100vw - 58px - env(safe-area-inset-right));
+    --cup-dock-top: calc(16px + env(safe-area-inset-top));
+    --cup-dock-wheel: 44px;
+    --cup-dock-wheel-x: 22px;
+    --cup-dock-wheel-y: 22px;
+  }
+
+  .cupDock {
+    width: 44px;
+    height: 44px;
+  }
+
+  .cupDockCaption {
+    display: none;
+  }
+
+  .cupPanel {
+    inset: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border: 0;
+    border-radius: 0;
+    background: rgb(var(--cup-layer-rgb) / 0.97);
+  }
+
+  .cupHead {
+    padding: 14px 70px 0 16px;
+  }
+
+  .cupHead h2 {
+    font-size: 27px;
+  }
+
+  .cupWeek {
+    display: none;
+  }
+
+  .cupTabs {
+    margin: 12px -70px 0 -16px;
+    padding: 0 6px;
+  }
+
+  .cupTabs .uiTab {
+    padding: 0 10px;
+    font-size: 13.5px;
+  }
+
+  /* One scroll for everything under the header. */
+  .cupBody {
+    display: block;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .cupPane,
+  .cupPane[data-tab="rules"] {
+    overflow: visible;
+  }
+
+  .cupOverview,
+  .cupSkeleton {
+    height: auto;
+  }
+
+  .cupCol {
+    overflow: visible;
+  }
+
+  .cupYou {
+    padding: 10px 16px;
+  }
+
+  .cupStale {
+    padding: 2px 16px;
+  }
+
+  .cupYouTimer b,
+  .cupYouFact b {
+    font-size: 22px;
+  }
+}
+
+@media (max-width: 520px) {
+  .cupYouTimer,
+  .cupYouFact {
+    justify-items: start;
+  }
+}
+
+/* What has to be done now stays in sight while the page scrolls, where the
+   window is tall enough to leave room for the page under it. */
+@media (max-width: 820px) and (min-height: 700px), (max-height: 680px) and (min-width: 821px) {
+  .cupYou[data-tone="attention"] {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background:
+      linear-gradient(rgb(var(--cup-live-rgb) / 0.12), rgb(var(--cup-live-rgb) / 0.12)),
+      rgb(var(--cup-layer-rgb));
+  }
+}
+
+@media (max-width: 820px) {
+  .cupOverview,
+  .cupOverview[data-cancelled],
+  .cupSkeleton {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cupCol {
+    padding: 18px 16px;
+  }
+
+  .cupCol + .cupCol,
+  .cupOverview:not([data-cancelled]) .cupCol:nth-child(3) {
+    border-top: 1px solid rgb(var(--primary-rgb) / 0.14);
+    border-left: 0;
+  }
+
+  .cupOverview:not([data-cancelled]) .cupKnow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .cupClock b {
+    font-size: 40px;
+  }
+
+  .cupRules {
+    padding: 18px 16px 24px;
+    columns: 1;
+  }
+}
+
+@media (max-width: 520px) {
+  /* The words keep the row beside the avatar; the clock and the button go under them. */
+  .cupYouWords {
+    flex-basis: calc(100% - 52px);
+  }
+
+  .cupYou .cupAction {
+    flex: 1 1 100%;
+  }
+
+  .cupYou .cupAction[data-quiet] {
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+
+  .cupConfirm .dialogActions .uiButton {
+    flex: 1 1 auto;
+  }
+}
+
+/* The game shrinks its dialogs on a phone. These two decide about coins: they
+   keep their full size, with words that can be read and buttons a finger hits. */
+@media (max-width: 480px) {
+  .modalScale:has(.cupConfirm) {
+    width: calc(100vw - 32px);
+    transform: translate(-50%, -50%);
+  }
+
+  .alertDialog.cupConfirm {
+    width: 100%;
+    max-height: calc(100dvh - 32px);
+    padding: 18px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}

@@ -6,6 +6,8 @@
 @import "../styles/ui-button.css";
 @import "../styles/ui-icon-button.css";
 @import "../styles/ui-text-field.css";
+@import "../styles/ui-avatar.css";
+@import "../styles/ui-tabs.css";
 @import "../styles/lobby.css";
 @import "../styles/sp-table.css";
 @import "../styles/tiles.css";
@@ -28,6 +30,9 @@
 @import "../styles/store.css";
 @import "../styles/slots.css";
 @import "../styles/avatar-badge.css";
+/* Weekly Cup: the branch on the lobby wheel and the cup's own layer. After
+   responsive.css: it has its own answers for the compact lobby. */
+@import "../styles/cup.css";
 /* Publiskās satura lapas — atsevišķs, no spēles UI neatkarīgs slānis. */
 @import "../styles/public-pages.css";
 /* Glass slānis pēdējais — `.glass`/`.glass-strong` jāpārraksta chrome elementu foni. */

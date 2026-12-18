@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AudioControls } from "./AudioControls";
 import { ContactForm } from "./ContactForm";
@@ -11,6 +11,8 @@ import { InstallPrompt } from "./InstallPrompt";
 import { LeaderboardDialog, TrophyIcon } from "./LeaderboardDialog";
 import { CoinGif } from "./CoinGif";
 import { CompactLobbyPanel, LobbyWheel } from "./LobbyWheel";
+import { CupArena, type ArenaOrigin } from "./cup/CupArena";
+import { CupCompactBranch, CupWheelBranch } from "./cup/CupBranch";
 import { DailyTasksDialog, DailyTasksIcon } from "./DailyTasksDialog";
 import { StoreDialog, StoreIcon } from "./StoreDialog";
 import { SlotsDialog, SlotsIcon, useSlotsAvailable } from "./SlotsDialog";
@@ -23,7 +25,12 @@ import { IconButton } from "./ui/IconButton";
 
 import { SP_REWARDS } from "@domino-poker/shared";
 import type { BotDifficulty } from "../lib/bot/difficulty";
+import { avatarUrl } from "../lib/auth/avatarUrl";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
+import { branchView } from "../lib/cup/branchView";
+import { cupFormat } from "../lib/cup/format";
+import { cupTexts } from "../lib/cup/texts";
+import type { UseCup } from "../lib/cup/useCup";
 import {
   getAppStrings,
   isLocale,
@@ -71,6 +78,8 @@ export function LobbyScreen({
   labels: t,
   locale,
   auth,
+  cup,
+  cupArena,
   tasksRefreshSignal,
   selectedRoundCount,
   onRoundCountChange,
@@ -85,6 +94,10 @@ export function LobbyScreen({
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly auth: LobbyAuth;
+  /** The Weekly Cup as the client knows it. Nothing of it is drawn while the server has none. */
+  readonly cup: UseCup;
+  /** Whether the cup's layer is open, and the two ways to change that. */
+  readonly cupArena: { readonly open: boolean; readonly enter: () => void; readonly leave: () => void };
   /** Palielinās pēc katras SP spēles pabeigšanas → dienas + nedēļas uzdevumu progress atsvaidzinās. */
   readonly tasksRefreshSignal: number;
   readonly selectedRoundCount: number;
@@ -128,8 +141,37 @@ export function LobbyScreen({
     setAuthOpen(true);
   };
 
+  // Weekly Cup: a branch on the wheel while there is a cup, and its layer over the lobby.
+  const cupNow = cup.data.status === "ready" ? cup.data.cup : null;
+  const cupBranch = useMemo(
+    () => (cupNow === null ? null : { view: branchView(cupNow, cupTexts(locale), cupFormat(locale)), t: cupTexts(locale) }),
+    [cupNow, locale]
+  );
+  // The layer is for a cup: a server without one has nothing to show in it.
+  const cupArenaOpen = cupArena.open && cup.data.status !== "absent";
+  const leaveCupArena = cupArena.leave;
+  useEffect(() => {
+    if (cupArena.open && cup.data.status === "absent") leaveCupArena();
+  }, [cupArena.open, cup.data.status, leaveCupArena]);
+  const [cupOrigin, setCupOrigin] = useState<ArenaOrigin>({ branch: null, wheel: null });
+  // The page stops scrolling under the layer. Where it had a scrollbar, the
+  // scrollbar's room is kept, so nothing jumps sideways as the layer opens.
+  const [cupKeepsGutter, setCupKeepsGutter] = useState(false);
+  const openCupArena = () => {
+    audio.play("uiClick");
+    setCupOrigin({ branch: rectOf("[data-cup-branch]"), wheel: rectOf(".modeWheel, .compactLobbyLogo") });
+    setCupKeepsGutter(window.innerWidth > document.documentElement.clientWidth);
+    cupArena.enter();
+  };
+  // Focus goes back to the branch the layer was opened from.
+  const cupWasOpen = useRef(false);
+  useEffect(() => {
+    if (cupWasOpen.current && !cupArenaOpen) visibleElement("[data-cup-branch]")?.focus({ preventScroll: true });
+    cupWasOpen.current = cupArenaOpen;
+  }, [cupArenaOpen]);
+
   return (
-    <main className="lobbyShell">
+    <main className="lobbyShell" data-cup-open={cupArenaOpen ? (cupKeepsGutter ? "gutter" : "plain") : undefined}>
       <header className="lobbyTopBar">
         {auth.status !== "authenticated" ? (
           <IconButton
@@ -215,7 +257,7 @@ export function LobbyScreen({
         </IconButton>
       </header>
 
-      <section className="lobbyContent" aria-labelledby="lobby-title">
+      <section className="lobbyContent" aria-labelledby="lobby-title" inert={cupArenaOpen}>
         <h1 className="srOnly" id="lobby-title">{t.lobbyTitle}</h1>
         <LobbyProfile
           labels={t}
@@ -235,6 +277,11 @@ export function LobbyScreen({
           onStartSinglePlayer={onStartSinglePlayer}
           onStartMultiplayer={onStartMultiplayer}
           selectedRoundCount={selectedRoundCount}
+          branch={
+            cupBranch === null ? null : (
+              <CupWheelBranch view={cupBranch.view} t={cupBranch.t} now={cup.serverNow} onOpen={openCupArena} />
+            )
+          }
         />
 
         <CompactLobbyPanel
@@ -246,6 +293,11 @@ export function LobbyScreen({
           onStartSinglePlayer={onStartSinglePlayer}
           onStartMultiplayer={onStartMultiplayer}
           selectedRoundCount={selectedRoundCount}
+          branch={
+            cupBranch === null ? null : (
+              <CupCompactBranch view={cupBranch.view} t={cupBranch.t} now={cup.serverNow} onOpen={openCupArena} />
+            )
+          }
         />
 
       </section>
@@ -262,7 +314,7 @@ export function LobbyScreen({
           Publiskās lapas ir tikai EN/LV, tāpēc UI valoda tiek sašaurināta ar
           `publicLocaleFor`: `lv` → `/lv`, pārējās 19 → `/en`. Saišu etiķetes ir
           galamērķa valodā, jo tur arī saturs būs tajā valodā. */}
-      <aside className="lobbyAbout" aria-labelledby="lobby-about-title">
+      <aside className="lobbyAbout" aria-labelledby="lobby-about-title" inert={cupArenaOpen}>
         {/* Virsraksts un saites ir galamērķa valodā, apraksts — lietotāja UI valodā,
             tāpēc `lang` ir tikai uz tiem, kas patiešām maina valodu. */}
         <h2 className="lobbyAboutTitle" id="lobby-about-title" lang={publicLocale}>
@@ -356,9 +408,29 @@ export function LobbyScreen({
       {/* PWA instalēšanas piedāvājums — tikai galvenajā lobby, nekad spēles laikā.
           Paslēpts, kamēr atvērts kāds dialogs (banneris ir virs modālā fona slāņa
           un citādi paliktu klikšķināms ārpus modālā konteksta). */}
-      {!settingsOpen && !rulesOpen && !leaderboardOpen && !dailyOpen && !storeOpen && !slotsOpen && !authOpen ? (
+      {!settingsOpen && !rulesOpen && !leaderboardOpen && !dailyOpen && !storeOpen && !slotsOpen && !authOpen && !cupArenaOpen ? (
         <InstallPrompt labels={t} />
       ) : null}
+
+      <Presence open={cupArenaOpen}>
+        <CupArena
+          cup={cup}
+          locale={locale}
+          cancelLabel={t.cancel}
+          viewer={
+            auth.status === "authenticated" && auth.user !== null
+              ? { name: auth.user.username, avatarSrc: avatarUrl(auth.user.avatar, auth.user.id, auth.user.avatarVersion) }
+              : null
+          }
+          origin={cupOrigin}
+          onClose={leaveCupArena}
+          onLogin={openAuth}
+          onOpenStore={() => {
+            audio.play("uiClick");
+            setStoreOpen(true);
+          }}
+        />
+      </Presence>
 
       <Presence open={authOpen}>
         <AuthDialog
@@ -380,6 +452,18 @@ export function LobbyScreen({
       </Presence>
     </main>
   );
+}
+
+/** The first element matching the selector that is drawn: the lobby has a desktop and a compact layout in the page at once. */
+function visibleElement(selector: string): HTMLElement | null {
+  for (const element of document.querySelectorAll<HTMLElement>(selector)) {
+    if (element.getClientRects().length > 0) return element;
+  }
+  return null;
+}
+
+function rectOf(selector: string): DOMRect | null {
+  return visibleElement(selector)?.getBoundingClientRect() ?? null;
 }
 
 function SettingsDialog({

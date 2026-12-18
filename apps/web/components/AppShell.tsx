@@ -20,6 +20,9 @@ import { avatarUrl } from "../lib/auth/avatarUrl";
 import { titleLabel } from "../lib/auth/titleLabel";
 import type { AuthResult } from "../lib/auth/authApi";
 import { useAuthUser } from "../lib/auth/useAuthUser";
+import { CUP_ON } from "../lib/cup/cupSwitch";
+import { useCup } from "../lib/cup/useCup";
+import { useCupArena } from "../lib/cup/useCupArena";
 import { reconcileStoredTheme, startMotionFpsProbe } from "../lib/theme";
 import { applyGlassCss, glassCss, readGlassSettings } from "../lib/glass/settings";
 import { startLiquidGlass } from "../lib/glass/liquidGlass";
@@ -105,6 +108,10 @@ export function AppShell() {
   const [tasksRefreshSignal, setTasksRefreshSignal] = useState(0);
   const audio = useAudioSettings();
   const auth = useAuthUser();
+  // Weekly Cup: one copy of the cup above the screens (the lobby screen unmounts
+  // when a game starts), asked for only while the lobby is shown.
+  const cupArena = useCupArena();
+  const cup = useCup({ enabled: CUP_ON, auth, lobby: screen === "lobby", arenaOpen: cupArena.open });
   const refreshAuth = auth.refresh;
   const getAuthToken = auth.getToken;
   const t = getAppStrings(locale);
@@ -385,6 +392,8 @@ export function AppShell() {
       labels={t}
       locale={locale}
       auth={authForLobby}
+      cup={cup}
+      cupArena={cupArena}
       tasksRefreshSignal={tasksRefreshSignal}
       selectedRoundCount={selectedRoundCount}
       onRoundCountChange={setSelectedRoundCount}
