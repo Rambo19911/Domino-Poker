@@ -16,6 +16,13 @@ export interface GameDirectorOptions {
   readonly createTurnId?: () => string;
   /** requestId ģenerators (noklusējums unikāls `dir-<n>:<label>`). */
   readonly createRequestId?: (label: string) => string;
+  /**
+   * Seats of people that the director also plays, like a bot's seat and with the
+   * same `autoBid` / `autoMove`. Asked at every step, so the answer may change
+   * during a game. Left out, it plays bot seats only. The Weekly Cup uses it for
+   * a seat on autopilot, which must not wait for the move clock.
+   */
+  readonly playsFor?: (playerId: string) => boolean;
 }
 
 export interface AdvanceResult {
@@ -55,6 +62,7 @@ export class GameDirector {
   private readonly gameId: string;
   private readonly createTurnId: () => string;
   private readonly createRequestId: (label: string) => string;
+  private readonly playsFor: (playerId: string) => boolean;
   private turnCounter = 0;
   private requestCounter = 0;
 
@@ -64,6 +72,7 @@ export class GameDirector {
     this.createTurnId = options.createTurnId ?? (() => `turn-${(this.turnCounter += 1)}`);
     this.createRequestId =
       options.createRequestId ?? ((label) => `dir-${(this.requestCounter += 1)}:${label}`);
+    this.playsFor = options.playsFor ?? (() => false);
   }
 
   /**
@@ -130,12 +139,12 @@ export class GameDirector {
       // Vai tikko atvērtais turns pieder cilvēkam? Tad apstājamies (gaidām SUBMIT).
       const started = this.engine.getGameState();
       const actor = started.players.find((player) => player.playerId === started.currentTurn?.playerId);
-      const status = actor && actor.status !== "bot" ? "awaiting-human" : "bot-turn-started";
+      const status = actor && this.waitsFor(actor) ? "awaiting-human" : "bot-turn-started";
       return { events, status, trickComplete: false };
     }
 
     const actingPlayer = state.players.find((player) => player.playerId === activeTurn.playerId);
-    if (actingPlayer && actingPlayer.status !== "bot") {
+    if (actingPlayer && this.waitsFor(actingPlayer)) {
       // Cilvēka turns jau aktīvs: apstājamies un gaidām klienta SUBMIT.
       return { events: [], status: "awaiting-human", trickComplete: false };
     }
@@ -143,6 +152,11 @@ export class GameDirector {
     // Botu turns: deterministiska auto-darbība.
     const events = this.autoPlayBot(activeTurn.playerId, activeTurn.turnId, phase);
     return { events, status: "bot-acted", trickComplete: hasTrickComplete(events) };
+  }
+
+  /** A seat the director does not play: a person's, unless `playsFor` says otherwise. */
+  private waitsFor(player: { readonly playerId: string; readonly status: string }): boolean {
+    return player.status !== "bot" && !this.playsFor(player.playerId);
   }
 
   private autoPlayBot(
