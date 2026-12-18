@@ -33,50 +33,47 @@ describe("outage: how long nobody conducted the cups, as a running cup lives thr
 describe("tableOpening: how a table of the stage a cup is in is opened by a server", () => {
   const STARTS = NOW + 30_000;
 
-  it("the first time, as drawn: deal attempt 1, play at the instant of the draw", () => {
-    expect(cup.tableOpening({ dealAttempt: 0, checkpoint: false, stageStartsAt: STARTS, downSince: undefined, now: NOW })).toEqual({
-      kind: "draw",
-      dealAttempt: 1,
+  it("the first time, as drawn: play at the instant of the draw", () => {
+    expect(cup.tableOpening({ openedBefore: false, checkpoint: false, stageStartsAt: STARTS, downSince: undefined, now: NOW })).toEqual({
+      kind: "start",
       startsAt: STARTS
     });
   });
 
   it("the first time, but its play should have started already (the server died after the draw): a whole countdown from now", () => {
-    expect(cup.tableOpening({ dealAttempt: 0, checkpoint: false, stageStartsAt: NOW - 1, downSince: NOW - 5_000, now: NOW })).toEqual({
-      kind: "draw",
-      dealAttempt: 1,
+    expect(cup.tableOpening({ openedBefore: false, checkpoint: false, stageStartsAt: NOW - 1, downSince: NOW - 5_000, now: NOW })).toEqual({
+      kind: "start",
       startsAt: NOW + gapMs
     });
-    expect(cup.tableOpening({ dealAttempt: 0, checkpoint: false, stageStartsAt: NOW, downSince: undefined, now: NOW }).startsAt).toBe(NOW + gapMs);
+    expect(cup.tableOpening({ openedBefore: false, checkpoint: false, stageStartsAt: NOW, downSince: undefined, now: NOW }).startsAt).toBe(NOW + gapMs);
+    // Not even a server that has hosted nothing yet deals at once a table nobody has seen.
+    expect(cup.tableOpening({ openedBefore: false, checkpoint: false, stageStartsAt: NOW - 60_000, downSince: NOW - 30_000, now: NOW }).startsAt).toBe(NOW + gapMs);
   });
 
-  it("again, while it was counting down when the server went down: a whole countdown from now, round 1 is dealt anew", () => {
-    expect(cup.tableOpening({ dealAttempt: 1, checkpoint: false, stageStartsAt: STARTS, downSince: STARTS - 1, now: NOW })).toEqual({
-      kind: "again",
-      dealAttempt: 2,
-      startsAt: NOW + gapMs
+  it("again, while it was counting down when the server went down: the same countdown while it runs, a whole one from now once it is over", () => {
+    expect(cup.tableOpening({ openedBefore: true, checkpoint: false, stageStartsAt: STARTS, downSince: STARTS - 40_000, now: NOW })).toEqual({
+      kind: "start",
+      startsAt: STARTS
     });
-    // The countdown would have ended by now: it is still a whole one.
-    expect(cup.tableOpening({ dealAttempt: 3, checkpoint: false, stageStartsAt: NOW - 10_000, downSince: NOW - 10_001, now: NOW })).toEqual({
-      kind: "again",
-      dealAttempt: 4,
+    // The countdown ended while the server was down: nobody saw play begin, so it counts down again.
+    expect(cup.tableOpening({ openedBefore: true, checkpoint: false, stageStartsAt: NOW - 10_000, downSince: NOW - 10_001, now: NOW })).toEqual({
+      kind: "start",
       startsAt: NOW + gapMs
     });
   });
 
   it("again, in round 1 when the server went down: round 1 is dealt anew at once, no countdown", () => {
-    expect(cup.tableOpening({ dealAttempt: 1, checkpoint: false, stageStartsAt: NOW - 60_000, downSince: NOW - 60_000, now: NOW })).toEqual({
-      kind: "again",
-      dealAttempt: 2,
+    expect(cup.tableOpening({ openedBefore: true, checkpoint: false, stageStartsAt: NOW - 60_000, downSince: NOW - 60_000, now: NOW })).toEqual({
+      kind: "start",
       startsAt: NOW - 60_000
     });
     // Opened again by the server that hosted it: what was due is due.
-    expect(cup.tableOpening({ dealAttempt: 1, checkpoint: false, stageStartsAt: NOW - 1, downSince: undefined, now: NOW }).startsAt).toBe(NOW - 1);
+    expect(cup.tableOpening({ openedBefore: true, checkpoint: false, stageStartsAt: NOW - 1, downSince: undefined, now: NOW }).startsAt).toBe(NOW - 1);
   });
 
-  it("from its checkpoint: the round after the last one saved is dealt anew with the next attempt", () => {
-    expect(cup.tableOpening({ dealAttempt: 1, checkpoint: true, stageStartsAt: NOW - 600_000, downSince: NOW - 9_000, now: NOW })).toEqual({ kind: "checkpoint", dealAttempt: 2 });
-    expect(cup.tableOpening({ dealAttempt: 7, checkpoint: true, stageStartsAt: NOW - 600_000, downSince: undefined, now: NOW })).toEqual({ kind: "checkpoint", dealAttempt: 8 });
+  it("from its checkpoint: the round after the last one saved is dealt anew, whenever its stage started", () => {
+    expect(cup.tableOpening({ openedBefore: true, checkpoint: true, stageStartsAt: NOW - 600_000, downSince: NOW - 9_000, now: NOW })).toEqual({ kind: "checkpoint" });
+    expect(cup.tableOpening({ openedBefore: true, checkpoint: true, stageStartsAt: NOW - 600_000, downSince: undefined, now: NOW })).toEqual({ kind: "checkpoint" });
   });
 });
 

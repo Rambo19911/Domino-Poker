@@ -30,22 +30,23 @@ export function outage(aliveAt: number | undefined, now: number): Outage {
 }
 
 /**
- * How a server opens a table it does not host. Every opening claims the next
- * deal attempt and saves it before anything is dealt, so no two openings, by
- * two servers or by one after a crash, ever deal the same attempt.
- *   draw        the first opening: the players have seen nothing of it yet;
- *   again       opened before and no round of it is saved: it counts down again
- *               from now, or, if its play had begun, deals round 1 anew at once;
+ * How a server opens a table it does not host. Every opening first claims the
+ * next deal attempt in the database, so no two openings, by two servers or by
+ * one after a crash, ever deal the same attempt; that number is the database's
+ * to give, not decided here.
+ *   start       no round of it is saved: it starts at `startsAt`. If its play had
+ *               begun before the server went down, that is the instant it began,
+ *               and round 1 is dealt anew at once. Otherwise it counts down to
+ *               the stage's start, or, if that instant is behind it, for a whole
+ *               gap from now: nobody plays without a countdown;
  *   checkpoint  rebuilt from the last round saved: the points of the rounds
  *               played are kept, and the round after them is dealt anew.
  */
-export type TableOpening =
-  | { readonly kind: "draw" | "again"; readonly dealAttempt: number; readonly startsAt: number }
-  | { readonly kind: "checkpoint"; readonly dealAttempt: number };
+export type TableOpening = { readonly kind: "start"; readonly startsAt: number } | { readonly kind: "checkpoint" };
 
 export function tableOpening(input: {
-  /** The deal attempt the database holds: 0 until a server first opened the table. */
-  readonly dealAttempt: number;
+  /** Whether a server opened the table before: its deal attempt in the database is above 0. */
+  readonly openedBefore: boolean;
   /** Whether a round of it is saved. */
   readonly checkpoint: boolean;
   /** When play starts at every table of the stage, as the draw wrote it. */
@@ -55,15 +56,11 @@ export function tableOpening(input: {
   readonly now: number;
 }): TableOpening {
   const { stageStartsAt, now } = input;
-  const dealAttempt = input.dealAttempt + 1;
   if (input.checkpoint) {
-    return { kind: "checkpoint", dealAttempt };
+    return { kind: "checkpoint" };
   }
-  if (input.dealAttempt === 0) {
-    return { kind: "draw", dealAttempt, startsAt: stageStartsAt > now ? stageStartsAt : now + CUP_CONFIG.gapMs };
-  }
-  const began = stageStartsAt <= (input.downSince ?? now);
-  return { kind: "again", dealAttempt, startsAt: began ? stageStartsAt : now + CUP_CONFIG.gapMs };
+  const began = input.openedBefore && stageStartsAt <= (input.downSince ?? now);
+  return { kind: "start", startsAt: began || stageStartsAt > now ? stageStartsAt : now + CUP_CONFIG.gapMs };
 }
 
 /**
