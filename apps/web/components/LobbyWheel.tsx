@@ -1,7 +1,7 @@
 "use client";
 
 import { GlassSlider } from "./GlassControls";
-import { useState, type CSSProperties, type PointerEvent } from "react";
+import { useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { AppStrings } from "../lib/i18n";
 import { LOGO_SRC } from "../lib/site";
 
@@ -13,7 +13,8 @@ export function LobbyWheel({
   onRoundCountChange,
   onStartSinglePlayer,
   onStartMultiplayer,
-  selectedRoundCount
+  selectedRoundCount,
+  branch
 }: {
   readonly disabled: boolean;
   readonly labels: AppStrings;
@@ -23,6 +24,8 @@ export function LobbyWheel({
   readonly onStartSinglePlayer: () => void;
   readonly onStartMultiplayer: () => void;
   readonly selectedRoundCount: number;
+  /** A branch that grows out of the wheel (the Weekly Cup). Nothing is drawn without one. */
+  readonly branch?: ReactNode;
 }) {
   const playButtonPoint = getWheelPoint(348, 215);
   const multiplayerButtonPoint = getWheelPoint(12, 215);
@@ -106,6 +109,7 @@ export function LobbyWheel({
       <div className="modeWheelLogo">
         <img src={LOGO_SRC} alt="" />
       </div>
+      {branch}
     </div>
   );
 }
@@ -118,7 +122,8 @@ export function CompactLobbyPanel({
   onRoundCountChange,
   onStartSinglePlayer,
   onStartMultiplayer,
-  selectedRoundCount
+  selectedRoundCount,
+  branch
 }: {
   readonly disabled: boolean;
   readonly labels: AppStrings;
@@ -128,10 +133,20 @@ export function CompactLobbyPanel({
   readonly onStartSinglePlayer: () => void;
   readonly onStartMultiplayer: () => void;
   readonly selectedRoundCount: number;
+  /** A branch that grows out of the logo (the Weekly Cup). Without one the panel is as it always was. */
+  readonly branch?: ReactNode;
 }) {
+  const logo = <img className="compactLobbyLogo" src={LOGO_SRC} alt="" />;
   return (
     <div className="compactLobbyPanel" aria-label={labels.gameModes}>
-      <img className="compactLobbyLogo" src={LOGO_SRC} alt="" />
+      {branch === undefined || branch === null ? (
+        logo
+      ) : (
+        <div className="cupCompactHub">
+          {logo}
+          {branch}
+        </div>
+      )}
       <CompactRoundSelector
         decreaseLabel={labels.decreaseRounds}
         disabled={disabled}
