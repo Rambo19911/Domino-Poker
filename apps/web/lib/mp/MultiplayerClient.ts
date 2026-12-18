@@ -35,6 +35,20 @@ const CLOSE_SUPERSEDED = 4003;
 
 export type ClientSocketFactory = (url: string, handlers: ClientSocketHandlers) => ClientSocket;
 
+/** Pārlūka signāli, pēc kuriem nav jēgas nosēdēt reconnect aizkavi līdz galam. */
+export interface ConnectivityHandlers {
+  /** Pārlūks ziņo, ka tīkls ir atpakaļ. */
+  readonly onOnline: () => void;
+  /** Lapa atkal ir redzama (tabs priekšplānā, telefons atbloķēts). */
+  readonly onVisible: () => void;
+}
+
+/**
+ * Piesaista `ConnectivityHandlers` pārlūka notikumiem un atgriež funkciju, kas tos noņem.
+ * Reālo `window`/`document` piesaisti dod `watchBrowserConnectivity`; klase pati pārlūku neaiztiek.
+ */
+export type ConnectivityWatcher = (handlers: ConnectivityHandlers) => () => void;
+
 /** Gājiena nodoms (UI to nodod; klients pievieno roomId/turnId/requestId). */
 export type MoveIntent = Extract<ClientMessage, { type: "SUBMIT_MOVE" }>["move"];
 export interface CreateRoomOptions {
@@ -71,6 +85,8 @@ export interface MultiplayerClientOptions {
   readonly reconnectDelaysMs?: readonly number[];
   /** Nejaušības avots reconnect aizkaves izkliedei, vērtības [0, 1); noklusējums `Math.random`. */
   readonly random?: () => number;
+  /** Pārlūka tīkla/redzamības notikumi; bez tā klients paļaujas tikai uz timeriem. */
+  readonly watchConnectivity?: ConnectivityWatcher;
   readonly pingIntervalMs?: number;
 }
 
@@ -119,6 +135,7 @@ export class MultiplayerClient {
   private reconnectTimer: TimerHandle | undefined;
   private pingTimer: TimerHandle | undefined;
   private pongTimer: TimerHandle | undefined;
+  private stopWatchingConnectivity: (() => void) | undefined;
   private requestSeq = 0;
   private socketGeneration = 0;
   private snapshotRequest:
@@ -143,14 +160,21 @@ export class MultiplayerClient {
   /** Atver savienojumu (un sāk reconnect ciklu, ja tas pārtrūkst). */
   connect(): void {
     this.closedByUser = false;
+    this.stopWatchingConnectivity = this.options.watchConnectivity?.({
+      onOnline: () => {
+        // Tīkla nebija: tikmēr neizdevušos mēģinājumus neskaitām, sākam atkal no īsākās aizkaves.
+        this.reconnectAttempt = 0;
+        this.wake();
+      },
+      onVisible: () => this.wake()
+    });
     this.openSocket();
   }
 
   /** Aizver pēc lietotāja gribas — bez reconnect. */
   close(): void {
-    this.closedByUser = true;
+    this.stop();
     this.socketGeneration += 1;
-    this.clearTimers();
     this.socket?.close();
     this.socket = undefined;
     this.socketOpen = false;
@@ -344,8 +368,7 @@ export class MultiplayerClient {
 
     if (event.type === "ERROR" && event.code === "PROTOCOL_VERSION_MISMATCH") {
       // Neatkārtojam savienojumu nesaderīgas versijas gadījumā.
-      this.closedByUser = true;
-      this.clearTimers();
+      this.stop();
     }
 
     this.view = reduceServerEvent(this.view, event);
@@ -413,8 +436,7 @@ export class MultiplayerClient {
     if (code === CLOSE_SUPERSEDED) {
       // Cits savienojums (cits tabs) pārņēma šo clientId — NEatkārtojam savienojumu,
       // lai nerastos bezgalīga ping-pong cīņa starp diviem tabiem.
-      this.closedByUser = true;
-      this.clearTimers();
+      this.stop();
       this.view = { ...this.view, connection: "error" };
       this.options.onView(this.view);
       return;
@@ -422,6 +444,28 @@ export class MultiplayerClient {
     this.view = { ...this.view, connection: "reconnecting" };
     this.options.onView(this.view);
     this.scheduleReconnect();
+  }
+
+  /** Galīga apstāšanās: bez reconnect, bez timeriem un bez pārlūka notikumu klausītājiem. */
+  private stop(): void {
+    this.closedByUser = true;
+    this.clearTimers();
+    this.stopWatchingConnectivity?.();
+  }
+
+  /**
+   * Tīkls vai lapa ir atpakaļ. Ja gaidījām reconnect — savienojamies tūlīt (timeris tiek atcelts,
+   * tāpēc otrs socket vēlāk neatveras). Ja socket apgalvo, ka ir atvērts — pārbaudām to tūlīt:
+   * kamēr lapa gulēja, PING nesūtījās un serveris savienojumu varēja jau aizvērt. Handshake
+   * laikā neko nedarām (PING pirms WELCOME serveris noraida ar kļūdu).
+   */
+  private wake(): void {
+    if (this.reconnectTimer !== undefined) {
+      this.reconnectTimer = this.cancelTimer(this.reconnectTimer);
+      this.openSocket();
+    } else if (this.socketOpen && this.welcomed) {
+      this.probe();
+    }
   }
 
   private scheduleReconnect(): void {
@@ -450,7 +494,8 @@ export class MultiplayerClient {
    * (pārlūks pusatvērtu TCP savienojumu var turēt "atvērtu" minūtēm ilgi).
    */
   private probe(): void {
-    this.pongTimer = this.setTimeoutFn(() => this.dropSocket(), PONG_TIMEOUT_MS);
+    // Gaidīšanu skaita no pirmā neatbildētā PING: atkārtota pārbaude termiņu neatliek.
+    this.pongTimer ??= this.setTimeoutFn(() => this.dropSocket(), PONG_TIMEOUT_MS);
     this.send({ type: "PING", clientTime: this.now() });
   }
 

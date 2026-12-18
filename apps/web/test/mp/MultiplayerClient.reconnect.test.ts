@@ -5,6 +5,7 @@ import {
   MultiplayerClient,
   type ClientSocket,
   type ClientSocketHandlers,
+  type ConnectivityHandlers,
   type MultiplayerClientOptions
 } from "../../lib/mp/MultiplayerClient";
 
@@ -84,6 +85,8 @@ function buildHarness(overrides: Partial<MultiplayerClientOptions> = {}) {
   let nowMs = 0;
   let timerSeq = 0;
   let timers: Timer[] = [];
+  /** Pārlūka notikumu klausītāji; `undefined`, kamēr klients neklausās (kā pēc removeEventListener). */
+  let watched: ConnectivityHandlers | undefined;
 
   const client = new MultiplayerClient({
     url: "ws://test/ws",
@@ -108,6 +111,12 @@ function buildHarness(overrides: Partial<MultiplayerClientOptions> = {}) {
     clearTimeoutFn: (handle) => {
       timers = timers.filter((timer) => timer.id !== (handle as unknown as number));
     },
+    watchConnectivity: (handlers) => {
+      watched = handlers;
+      return () => {
+        watched = undefined;
+      };
+    },
     ...overrides
   });
 
@@ -130,7 +139,13 @@ function buildHarness(overrides: Partial<MultiplayerClientOptions> = {}) {
     client,
     sockets,
     advance,
-    pendingDelays: (): number[] => timers.map((timer) => timer.delayMs)
+    pendingDelays: (): number[] => timers.map((timer) => timer.delayMs),
+    /** Pārlūka notikumi; nesasniedz klientu, kas vairs neklausās. */
+    browser: {
+      online: (): void => watched?.onOnline(),
+      visible: (): void => watched?.onVisible(),
+      isWatched: (): boolean => watched !== undefined
+    }
   };
 }
 
@@ -299,5 +314,229 @@ describe("MultiplayerClient liveness: a PING must be answered", () => {
     expect(pendingDelays()).toEqual([]);
     advance(60_000);
     expect(sockets).toHaveLength(1);
+  });
+});
+
+/** Klients, kas zaudējis savienojumu un gaida pirmo reconnect (viens timeris, nav socketa). */
+function waitingHarness() {
+  const harness = connectedHarness();
+  harness.sockets[0]!.serverClose();
+  return harness;
+}
+
+describe("MultiplayerClient when the browser says the network is back (online)", () => {
+  it("reconnects at once, and the timer it was waiting on never opens another socket", () => {
+    const { sockets, advance, pendingDelays, browser } = waitingHarness();
+
+    browser.online();
+
+    expect(sockets).toHaveLength(2);
+    expect(pendingDelays()).toEqual([]);
+    advance(60_000);
+    expect(sockets).toHaveLength(2);
+  });
+
+  /** Tīkls ir prom: savienojums neizdodas piecas reizes, un klients gaida jau 4 s soli. */
+  function afterFiveFailedAttempts() {
+    const harness = waitingHarness();
+    for (const delay of [250, 500, 1_000, 2_000]) {
+      harness.advance(delay);
+      harness.sockets.at(-1)!.serverClose();
+    }
+    expect(harness.pendingDelays()).toEqual([4_000]);
+    return harness;
+  }
+
+  it("keeps today's pace while the network is down, then starts over from the shortest delay", () => {
+    const { sockets, pendingDelays, browser } = afterFiveFailedAttempts();
+
+    browser.online();
+    expect(sockets).toHaveLength(6);
+
+    // `online` mēdz pienākt mirkli pirms tīkls tiešām strādā: arī šis mēģinājums neizdodas.
+    sockets[5]!.serverClose();
+    expect(pendingDelays()).toEqual([FIRST_RECONNECT_DELAY_MS]);
+  });
+
+  it("does not forget failed attempts just because the page became visible", () => {
+    const { sockets, pendingDelays, browser } = afterFiveFailedAttempts();
+
+    browser.visible();
+    expect(sockets).toHaveLength(6);
+
+    sockets[5]!.serverClose();
+    expect(pendingDelays()).toEqual([4_000]);
+  });
+
+  it("checks an open socket, because the path it used may be gone", () => {
+    const { sockets, advance, browser } = connectedHarness();
+
+    browser.online();
+    expect(sockets[0]!.count("PING")).toBe(1);
+
+    advance(PONG_TIMEOUT_MS);
+    expect(sockets[0]!.closed).toBe(true);
+  });
+});
+
+describe("MultiplayerClient when the page is visible again", () => {
+  it("reconnects at once if it was waiting, and the old timer never opens another socket", () => {
+    const { sockets, advance, pendingDelays, browser } = waitingHarness();
+
+    browser.visible();
+
+    expect(sockets).toHaveLength(2);
+    expect(pendingDelays()).toEqual([]);
+    advance(60_000);
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("sends a PING at once on an open socket and drops it when nothing answers", () => {
+    const { client, sockets, advance, pendingDelays, browser } = connectedHarness();
+    advance(1_000);
+
+    browser.visible();
+    expect(sockets[0]!.count("PING")).toBe(1);
+
+    advance(PONG_TIMEOUT_MS - 1);
+    expect(sockets[0]!.closed).toBe(false);
+
+    advance(1);
+    expect(sockets[0]!.closed).toBe(true);
+    expect(client.getView().connection).toBe("reconnecting");
+    expect(pendingDelays()).toEqual([FIRST_RECONNECT_DELAY_MS]);
+
+    advance(FIRST_RECONNECT_DELAY_MS);
+    expect(sockets).toHaveLength(2);
+    sockets[1]!.open();
+    expect(sockets[1]!.sent[0]).toMatchObject({ type: "HELLO", reconnectToken: "tok-1" });
+  });
+
+  it("does nothing more when the PONG comes in time", () => {
+    const { client, sockets, advance, browser } = connectedHarness();
+    advance(1_000);
+
+    browser.visible();
+    advance(100);
+    sockets[0]!.pong();
+    advance(PING_INTERVAL_MS - 1_101);
+
+    expect(sockets[0]!.count("PING")).toBe(1);
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0]!.closed).toBe(false);
+    expect(client.getView().connection).toBe("connected");
+  });
+
+  it("opens no second socket on a healthy connection, however often the page comes back", () => {
+    const { client, sockets, advance, browser } = connectedHarness();
+    sockets[0]!.emit({ type: "LOBBY_STATE", rooms: [], onlineCount: 1 });
+
+    // Divas atgriešanās, pirms pienāk pirmā atbilde; tad viena atbilde.
+    browser.visible();
+    advance(1_000);
+    browser.visible();
+    sockets[0]!.pong();
+    advance(PING_INTERVAL_MS - 1_001);
+
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0]!.closed).toBe(false);
+    expect(client.getView().connection).toBe("connected");
+  });
+
+  it("counts the wait from the first unanswered PING, so coming back again cannot postpone it", () => {
+    const { sockets, advance, browser } = connectedHarness();
+
+    browser.visible();
+    advance(3_000);
+    browser.visible();
+    advance(PONG_TIMEOUT_MS - 3_000 - 1);
+    expect(sockets[0]!.closed).toBe(false);
+
+    advance(1);
+    expect(sockets[0]!.closed).toBe(true);
+  });
+
+  it("leaves a handshake alone: no second socket, and no PING before WELCOME", () => {
+    const { client, sockets, pendingDelays, browser } = buildHarness(shortestDelays);
+    client.connect();
+
+    browser.visible();
+    browser.online();
+    expect(sockets).toHaveLength(1);
+
+    sockets[0]!.open();
+    browser.visible();
+    browser.online();
+
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0]!.sent.map((message) => message.type)).toEqual(["HELLO"]);
+    expect(pendingDelays()).toEqual([PING_INTERVAL_MS]);
+  });
+
+  it.each([
+    ["online then visible", ["online", "visible"] as const],
+    ["visible then online", ["visible", "online"] as const]
+  ])("opens one socket when both events arrive together (%s)", (_name, events) => {
+    const { sockets, advance, pendingDelays, browser } = waitingHarness();
+
+    for (const event of events) browser[event]();
+
+    expect(sockets).toHaveLength(2);
+    expect(pendingDelays()).toEqual([]);
+    advance(60_000);
+    expect(sockets).toHaveLength(2);
+  });
+});
+
+describe("MultiplayerClient stops listening to the browser when it stops for good", () => {
+  it("listens from connect() on", () => {
+    const { client, browser } = buildHarness();
+    client.connect();
+
+    expect(browser.isWatched()).toBe(true);
+  });
+
+  it("removes its listeners on a user close; an event already on its way does nothing", () => {
+    let late: ConnectivityHandlers | undefined;
+    let removed = false;
+    const { client, sockets, advance, pendingDelays } = buildHarness({
+      ...shortestDelays,
+      watchConnectivity: (handlers) => {
+        late = handlers;
+        return () => {
+          removed = true;
+        };
+      }
+    });
+    client.connect();
+    sockets[0]!.open();
+    sockets[0]!.welcome();
+
+    client.close();
+    expect(removed).toBe(true);
+
+    late!.onOnline();
+    late!.onVisible();
+
+    expect(pendingDelays()).toEqual([]);
+    advance(60_000);
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0]!.count("PING")).toBe(0);
+  });
+
+  it("removes its listeners when another tab takes over (close 4003)", () => {
+    const { sockets, browser } = connectedHarness();
+
+    sockets[0]!.serverClose(4003);
+
+    expect(browser.isWatched()).toBe(false);
+  });
+
+  it("removes its listeners on a protocol version mismatch", () => {
+    const { sockets, browser } = connectedHarness();
+
+    sockets[0]!.emit({ type: "ERROR", code: "PROTOCOL_VERSION_MISMATCH", message: "bad version" });
+
+    expect(browser.isWatched()).toBe(false);
   });
 });
