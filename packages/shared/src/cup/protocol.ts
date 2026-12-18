@@ -1,7 +1,8 @@
 /**
  * A cup table over the socket: what the connection of a seated account is sent
- * and what it may send. Each schema here is the whole list of what its message
- * may carry: a field that is not named is dropped as the message is parsed.
+ * and what it may send, and the same for a connection that watches the table.
+ * Each schema here is the whole list of what its message may carry: a field
+ * that is not named is dropped as the message is parsed.
  *
  * The table message is always the seat's whole view, so any one of them is
  * enough to draw the table; the events beside it only say what just happened,
@@ -11,7 +12,7 @@
 import { z } from "zod";
 
 import { maxIdentifierLength } from "../clientMessages.js";
-import { cupTableErrorCodeSchema } from "../errors.js";
+import { cupTableReplyCodeSchema } from "../errors.js";
 import type { MatchResult } from "./table.js";
 
 /** What a client names in HELLO `capabilities` to be sent cup messages. */
@@ -114,14 +115,19 @@ const game = z.object({
   turnId: z.string().optional()
 });
 
+/** `PublicTableView` of `table`: the table as anyone sees it. */
+const tableInPublic = { ...tableKey, moment, seats: z.tuple([seat, seat, seat, seat]).readonly(), game };
+
 /** `SeatTableView` of `table`: the table as anyone sees it and the viewer's own hand. */
-const seatTableView = z.object({
-  ...tableKey,
-  moment,
-  seats: z.tuple([seat, seat, seat, seat]).readonly(),
-  game,
-  you: z.object({ seat: seatNo, hand: z.array(tile).readonly() })
-});
+const seatTableView = z.object({ ...tableInPublic, you: z.object({ seat: seatNo, hand: z.array(tile).readonly() }) });
+
+/**
+ * The view a watcher is sent. It has no viewer and so no hand, and `you` says
+ * so both ways: a seat's view is not of this type, so the server cannot be
+ * written to put one here, and a message that carries one is refused whole
+ * rather than read without it.
+ */
+const publicTableView = z.object({ ...tableInPublic, you: z.never().optional() });
 
 /**
  * What just happened at the table, for animation only: the view beside it
@@ -157,8 +163,8 @@ const tableResult = z.object({
 
 export type TableResultView = z.infer<typeof tableResult>;
 
-const seatTableMessage = z.object({
-  type: z.literal("CUP_TABLE"),
+/** What a table message says beside its view: the same for a seat and for a watcher. */
+const tableUpdate = {
   /**
    * The table's version. It grows with every message the table sends, so a
    * message whose `v` is not above the last one seen is stale or a copy.
@@ -166,17 +172,64 @@ const seatTableMessage = z.object({
   v: z.number().int().min(0),
   /** The server's clock as the message was made: every instant in the view is on this clock. */
   serverNow: z.number(),
-  view: seatTableView,
   events: z.array(tableEvent),
   /** There from the moment the match is over. */
   result: tableResult.optional()
-});
+};
+
+const seatTableMessage = z.object({ type: z.literal("CUP_TABLE"), ...tableUpdate, view: seatTableView });
 
 /** The table as its seat sees it. The first one a connection is sent has no events. */
 export type SeatTableMessage = z.infer<typeof seatTableMessage>;
 
-/** The table is no longer played on this server: nothing more will come from it. */
+const publicTableMessage = z.object({ type: z.literal("CUP_TABLE_PUBLIC"), ...tableUpdate, view: publicTableView });
+
+/**
+ * The table as a connection that watches it is sent it: all that anyone at the
+ * table sees, under the version and with the hints its seats are sent, and no
+ * hand. A message type of its own, so that no field of it can ever hold one.
+ */
+export type PublicTableMessage = z.infer<typeof publicTableMessage>;
+
+/**
+ * The table is no longer played on this server: nothing more will come from
+ * it, and a connection that watched it watches nothing.
+ */
 const tableClosedMessage = z.object({ type: z.literal("CUP_TABLE_CLOSED"), ...tableKey, v: z.number().int().min(0) });
+
+/**
+ * The connection no longer watches the table named, though it did not ask to
+ * stop and the table is still played. `seated`: its account was given a seat
+ * at a table that has just opened, and its connections belong to that table.
+ */
+const watchEndedMessage = z.object({ type: z.literal("CUP_TABLE_WATCH_ENDED"), ...tableKey, reason: z.enum(["seated"]) });
+
+// ---- the table's chat: one for its four seats and its watchers ----
+
+const author = { userId: z.string(), name: z.string() };
+
+/**
+ * Who wrote a line. A seat is named as the table names it (the name frozen at
+ * the draw) and says which seat; a watcher is named as its account was when
+ * its connection signed in, and has no seat.
+ */
+const chatAuthor = z.discriminatedUnion("role", [
+  z.object({ role: z.literal("seat"), ...author, seat: seatNo }),
+  z.object({ role: z.literal("spectator"), ...author })
+]);
+
+export type TableChatAuthor = z.infer<typeof chatAuthor>;
+
+/** `at` is on the server's clock. The text is as the chat stored it: cut, and with blocked words masked. */
+const chatMessage = z.object({ id: z.string(), at: z.number(), text: z.string(), author: chatAuthor });
+
+export type TableChatMessage = z.infer<typeof chatMessage>;
+
+/** One new line, sent to everyone who sits at the table or watches it, its author included. */
+const tableChatMessage = z.object({ type: z.literal("CUP_TABLE_CHAT_MESSAGE"), ...tableKey, message: chatMessage });
+
+/** The latest lines, oldest first, sent to a connection as it joins a table whose chat has any. */
+const tableChatHistory = z.object({ type: z.literal("CUP_TABLE_CHAT_HISTORY"), ...tableKey, messages: z.array(chatMessage) });
 
 /**
  * The answer to one request, sent to the connection that made it. A request
@@ -188,13 +241,21 @@ const tableReplyMessage = z.union([
     type: z.literal("CUP_TABLE_REPLY"),
     requestId: identifier.optional(),
     ok: z.literal(false),
-    code: cupTableErrorCodeSchema
+    code: cupTableReplyCodeSchema
   })
 ]);
 
 export type TableReplyMessage = z.infer<typeof tableReplyMessage>;
 
-export const tableServerMessageSchema = z.union([seatTableMessage, tableClosedMessage, tableReplyMessage]);
+export const tableServerMessageSchema = z.union([
+  seatTableMessage,
+  publicTableMessage,
+  tableClosedMessage,
+  watchEndedMessage,
+  tableChatMessage,
+  tableChatHistory,
+  tableReplyMessage
+]);
 
 export type TableServerMessage = z.infer<typeof tableServerMessageSchema>;
 

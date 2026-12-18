@@ -1,19 +1,29 @@
-import { applyCommand, autoBid, autoMove, createPlayerSnapshot, type MultiplayerGameState } from "@domino-poker/core/multiplayer";
+import { applyCommand, autoBid, autoMove, createPlayerSnapshot, createPublicSnapshot, type MultiplayerGameState } from "@domino-poker/core/multiplayer";
 import { describe, expect, it } from "vitest";
 
 import { maxIdentifierLength, parseClientMessage } from "../../src/clientMessages.js";
-import { cupErrorCodes, cupTableErrorCodes, protocolErrorCodes } from "../../src/errors.js";
+import {
+  cupErrorCodes,
+  cupTableChatErrorCodes,
+  cupTableErrorCodes,
+  cupTableReplyCodes,
+  cupTableWatchErrorCodes,
+  protocolErrorCodes
+} from "../../src/errors.js";
+import { CUP_TABLE_AUDIENCE } from "../../src/cup/audience.js";
 import {
   CUP_CAPABILITY,
   CUP_MESSAGE_PREFIX,
   tableClientMessageSchema,
   tableResultView,
   tableServerMessageSchema,
+  type PublicTableMessage,
   type SeatTableMessage,
+  type TableChatMessage,
   type TableServerMessage
 } from "../../src/cup/protocol.js";
 import { PROTOCOL_VERSION } from "../../src/protocolVersion.js";
-import { matchResult, seatTableView, type RoundRecord, type SeatAtTable, type TableKey } from "../../src/cup/table.js";
+import { matchResult, publicTableView, seatTableView, type RoundRecord, type SeatAtTable, type TableKey } from "../../src/cup/table.js";
 
 const SEED = Uint8Array.from({ length: 32 }, (_, i) => (i * 29 + 3) & 0xff);
 const KEY: TableKey = { cupId: "cup-2026-W51", stage: 0, tableNo: 7 };
@@ -324,5 +334,167 @@ describe("tableResultView: the result a table's accounts are shown", () => {
 
     expect(tableServerMessageSchema.safeParse(withPlace(1)).success).toBe(true);
     expect(tableServerMessageSchema.safeParse(withPlace(0)).success).toBe(false);
+  });
+});
+
+// ---- the table's audience: those who watch, and what anyone at a table may say ----
+
+/** The same instant of the same table as `seatMessage`, as a watcher is sent it. */
+function publicMessage(): PublicTableMessage {
+  const { view: _seatView, type: _type, ...rest } = seatMessage();
+  return { type: "CUP_TABLE_PUBLIC", ...rest, view: publicTableView(KEY, SEATS, createPublicSnapshot(gameInPlay()), { kind: "play" }) };
+}
+
+describe("what a connection that watches is sent", () => {
+  it("the public table message: the table as anyone sees it, with the version, the time and the hints the seats get", () => {
+    const message = publicMessage();
+    const seat = seatMessage();
+    const { you: _you, ...seatsPublicPart } = seat.view;
+
+    expect(tableServerMessageSchema.parse(overTheWire(message))).toEqual(overTheWire(message));
+    expect(message.view).toEqual(seatsPublicPart);
+    expect({ v: message.v, serverNow: message.serverNow, events: message.events }).toEqual({ v: seat.v, serverNow: seat.serverNow, events: seat.events });
+    // One tile is on the table: the counts of the four hands are public, the hands are not.
+    expect(message.view.seats.map((at) => at.handCount).sort()).toEqual([6, 7, 7, 7]);
+    expect(JSON.stringify(message)).not.toContain("hand\"");
+  });
+
+  it("has no place for a hand: one that carries a viewer's part is not a public message at all", () => {
+    const message = overTheWire(publicMessage()) as PublicTableMessage;
+    const seat = overTheWire(seatMessage()) as SeatTableMessage;
+
+    expect(tableServerMessageSchema.safeParse({ ...message, view: seat.view }).success).toBe(false);
+    expect(tableServerMessageSchema.safeParse({ ...message, view: { ...message.view, you: { seat: 0, hand: [] } } }).success).toBe(false);
+    // And a seat's message is never read as a public one: it is not a seat's message without its viewer's part.
+    expect(tableServerMessageSchema.safeParse({ ...seat, view: message.view }).success).toBe(false);
+    // The compiler refuses it before the wire does.
+    // @ts-expect-error a seat's view is not a public view: it has a hand.
+    const leak: PublicTableMessage = { ...message, view: seat.view };
+    expect(leak.type).toBe("CUP_TABLE_PUBLIC");
+  });
+
+  it("anything else planted in it is dropped by the schema, as in a seat's message", () => {
+    const message = overTheWire(publicMessage()) as PublicTableMessage;
+    const planted = {
+      ...message,
+      masterSeed: "00ff",
+      hand: [{ side1: 6, side2: 6 }],
+      view: {
+        ...message.view,
+        hands: [[{ side1: 6, side2: 6 }]],
+        seats: message.view.seats.map((seat) => ({ ...seat, hand: [{ side1: 6, side2: 6 }], tieKey: "ab" })),
+        game: { ...message.view.game, seed: "s", players: [{ hand: [] }] }
+      }
+    };
+
+    expect(tableServerMessageSchema.parse(planted)).toEqual(message);
+  });
+
+  it("carries the result once the match is over, and must have a view and a version", () => {
+    const result = tableResultView(matchResult({ key: KEY, seats: SEATS, masterSeed: SEED, rounds: ROUNDS }));
+    const over = overTheWire({ ...publicMessage(), result });
+    const { view: _view, ...withoutView } = publicMessage();
+    const { v: _v, ...withoutVersion } = publicMessage();
+
+    expect(tableServerMessageSchema.parse(over)).toEqual(over);
+    expect(tableServerMessageSchema.safeParse(overTheWire(withoutView)).success).toBe(false);
+    expect(tableServerMessageSchema.safeParse(overTheWire(withoutVersion)).success).toBe(false);
+    expect(tableServerMessageSchema.safeParse(overTheWire({ ...publicMessage(), v: -1 })).success).toBe(false);
+  });
+
+  it("that it stopped watching because its account was seated at a table", () => {
+    const ended = { type: "CUP_TABLE_WATCH_ENDED", ...KEY, reason: "seated" } as const;
+
+    expect(tableServerMessageSchema.parse(overTheWire(ended))).toEqual(ended);
+    expect(tableServerMessageSchema.safeParse({ ...ended, reason: "because" }).success).toBe(false);
+    expect(tableServerMessageSchema.safeParse({ type: "CUP_TABLE_WATCH_ENDED", reason: "seated" }).success).toBe(false);
+  });
+});
+
+describe("a line of a table's chat", () => {
+  const bySeat: TableChatMessage = { id: "m1", at: 2_500, text: "gl", author: { role: "seat", userId: "ann", name: "Ann", seat: 0 } };
+  const byWatcher: TableChatMessage = { id: "m2", at: 2_600, text: "go Ann", author: { role: "spectator", userId: "eve", name: "eve" } };
+
+  it("carries an id, the time, the text and its author with a role; a seat's line says which seat", () => {
+    const one = { type: "CUP_TABLE_CHAT_MESSAGE", ...KEY, message: bySeat } as const;
+    const history = { type: "CUP_TABLE_CHAT_HISTORY", ...KEY, messages: [bySeat, byWatcher] } as const;
+
+    expect(tableServerMessageSchema.parse(overTheWire(one))).toEqual(one);
+    expect(tableServerMessageSchema.parse(overTheWire(history))).toEqual(history);
+    expect(tableServerMessageSchema.parse({ type: "CUP_TABLE_CHAT_HISTORY", ...KEY, messages: [] })).toEqual({ type: "CUP_TABLE_CHAT_HISTORY", ...KEY, messages: [] });
+  });
+
+  it.each<[string, unknown]>([
+    ["a seat's line without its seat", { ...bySeat, author: { role: "seat", userId: "ann", name: "Ann" } }],
+    ["a seat that is not at a table of four", { ...bySeat, author: { ...bySeat.author, seat: 4 } }],
+    ["a role the chat does not know", { ...byWatcher, author: { ...byWatcher.author, role: "admin" } }],
+    ["an author without an account", { ...byWatcher, author: { role: "spectator", name: "eve" } }],
+    ["an author without a name", { ...byWatcher, author: { role: "spectator", userId: "eve" } }],
+    ["a line without text", { ...byWatcher, text: undefined }],
+    ["a text that is not a string", { ...byWatcher, text: { side1: 1, side2: 2 } }],
+    ["a line without its time", { ...byWatcher, at: undefined }],
+    ["a line without an id", { ...byWatcher, id: undefined }]
+  ])("is not %s", (_what, message) => {
+    expect(tableServerMessageSchema.safeParse({ type: "CUP_TABLE_CHAT_MESSAGE", ...KEY, message }).success).toBe(false);
+    expect(tableServerMessageSchema.safeParse({ type: "CUP_TABLE_CHAT_HISTORY", ...KEY, messages: [message] }).success).toBe(false);
+  });
+
+  it("a watcher's line has no seat, and nothing else rides in a line", () => {
+    const planted = { ...byWatcher, hand: [{ side1: 1, side2: 2 }], author: { ...byWatcher.author, seat: 2, ip: "10.0.0.1" } };
+
+    expect(tableServerMessageSchema.parse({ type: "CUP_TABLE_CHAT_MESSAGE", ...KEY, message: planted, to: "ann" })).toEqual({
+      type: "CUP_TABLE_CHAT_MESSAGE",
+      ...KEY,
+      message: byWatcher
+    });
+  });
+
+  it("names its table", () => {
+    expect(tableServerMessageSchema.safeParse({ type: "CUP_TABLE_CHAT_MESSAGE", message: bySeat }).success).toBe(false);
+    expect(tableServerMessageSchema.safeParse({ type: "CUP_TABLE_CHAT_HISTORY", messages: [] }).success).toBe(false);
+  });
+});
+
+describe("why a table refuses to be watched or to take a line", () => {
+  it("each rule has a code of its own, and an answer may carry any of them", () => {
+    expect(cupTableWatchErrorCodes).toEqual([
+      "CUP_TABLE_WATCH_NOT_LIVE",
+      "CUP_TABLE_WATCH_OWN_TABLE",
+      "CUP_TABLE_WATCH_STILL_PLAYING",
+      "CUP_TABLE_WATCH_FULL"
+    ]);
+    expect(cupTableChatErrorCodes).toEqual([
+      "CUP_TABLE_CHAT_BAD_TEXT",
+      "CUP_TABLE_CHAT_RATE_LIMITED",
+      "CUP_TABLE_CHAT_BUSY",
+      "CUP_TABLE_CHAT_NOT_AT_TABLE"
+    ]);
+    expect(cupTableReplyCodes).toEqual([...cupTableErrorCodes, ...cupTableWatchErrorCodes, ...cupTableChatErrorCodes]);
+    expect(new Set(cupTableReplyCodes).size).toBe(14);
+    for (const code of cupTableReplyCodes) {
+      const refusal = { type: "CUP_TABLE_REPLY", requestId: "r1", ok: false, code };
+      expect(tableServerMessageSchema.parse(refusal), code).toEqual(refusal);
+    }
+  });
+
+  it("they are the table's own, apart from every other list of codes", () => {
+    const others: readonly string[] = [...cupErrorCodes, ...protocolErrorCodes];
+    expect(cupTableReplyCodes.filter((code) => others.includes(code))).toEqual([]);
+    expect(cupTableReplyCodes.filter((code) => !code.startsWith("CUP_TABLE_"))).toEqual([]);
+  });
+});
+
+describe("CUP_TABLE_AUDIENCE: the numbers of watching and of the chat", () => {
+  it("are the ones the design names, and cannot be changed", () => {
+    expect(CUP_TABLE_AUDIENCE).toEqual({
+      maxWatchers: 200,
+      chat: { maxLength: 200, authorIntervalMs: 3_000, tableMessagesPerSecond: 5, historySize: 30 }
+    });
+    expect(() => {
+      (CUP_TABLE_AUDIENCE.chat as { maxLength: number }).maxLength = 1;
+    }).toThrow(TypeError);
+    expect(() => {
+      (CUP_TABLE_AUDIENCE as { maxWatchers: number }).maxWatchers = 1;
+    }).toThrow(TypeError);
   });
 });

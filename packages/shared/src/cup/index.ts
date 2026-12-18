@@ -10,4 +10,5 @@ export * from "./entry.js";
 export * from "./view.js";
 export * from "./control.js";
 export * from "./table.js";
+export * from "./audience.js";
 export * from "./protocol.js";

@@ -73,7 +73,7 @@ export const cupErrorCodeSchema = z.enum(cupErrorCodes);
 export const cupTableErrorCodes = [
   /** The message is not one the table knows, or a field of it is missing or out of range. */
   "CUP_TABLE_BAD_REQUEST",
-  /** The connection is not signed in: a seat belongs to an account. */
+  /** The connection is not signed in: a seat, a place among the watchers and a line of the chat belong to an account. */
   "CUP_TABLE_SIGN_IN_REQUIRED",
   /** The account holds no seat at the table named, or no such table is being played. */
   "CUP_TABLE_NOT_SEATED",
@@ -88,3 +88,42 @@ export const cupTableErrorCodes = [
 export type CupTableErrorCode = (typeof cupTableErrorCodes)[number];
 
 export const cupTableErrorCodeSchema = z.enum(cupTableErrorCodes);
+
+/**
+ * Weekly Cup: why a table may not be watched by the connection that asked. A
+ * list of its own beside the seats' codes above: the rules of watching are not
+ * the rules of play, and a new one changes no other list.
+ */
+export const cupTableWatchErrorCodes = [
+  /** No table of that name is being played on this server. */
+  "CUP_TABLE_WATCH_NOT_LIVE",
+  /** The account has a seat at the table named: its connections are sent that table as its seat. */
+  "CUP_TABLE_WATCH_OWN_TABLE",
+  /** The account's own match is not over: until it is, its connections belong to its table. */
+  "CUP_TABLE_WATCH_STILL_PLAYING",
+  /** The table has as many watchers as it takes. */
+  "CUP_TABLE_WATCH_FULL"
+] as const;
+
+export type CupTableWatchErrorCode = (typeof cupTableWatchErrorCodes)[number];
+
+/** Weekly Cup: why a table's chat did not take a line. */
+export const cupTableChatErrorCodes = [
+  /** The text is empty or longer than a line may be. */
+  "CUP_TABLE_CHAT_BAD_TEXT",
+  /** The author's last line is too recent. */
+  "CUP_TABLE_CHAT_RATE_LIMITED",
+  /** The table has taken all the lines it takes in a second: the same line may be sent again in a moment. */
+  "CUP_TABLE_CHAT_BUSY",
+  /** The sender neither sits at the table named nor watches it, or no such table is being played. */
+  "CUP_TABLE_CHAT_NOT_AT_TABLE"
+] as const;
+
+export type CupTableChatErrorCode = (typeof cupTableChatErrorCodes)[number];
+
+/** Every code the answer to a request about a cup table may carry. */
+export const cupTableReplyCodes = [...cupTableErrorCodes, ...cupTableWatchErrorCodes, ...cupTableChatErrorCodes] as const;
+
+export type CupTableReplyCode = (typeof cupTableReplyCodes)[number];
+
+export const cupTableReplyCodeSchema = z.enum(cupTableReplyCodes);
