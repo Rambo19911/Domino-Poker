@@ -23,3 +23,17 @@ data/*.sqlite-shm
 .playwright-mcp/
 logs/
 test-results/
+# Nevienam attēlam nevajadzīgi faili. Bez šī (a) `deploy.sh` ar produkcijas servera
+# adresi nonāktu attēla slāņos, un (b) jebkurš labojums dokumentos, testos vai skriptos
+# anulētu `COPY . .` kešu un pārbūvētu serveri, web un admin (`npm run cup:up`).
+# Sākuma `/` = tikai repo saknē: `packages/core/scripts` būvei IR vajadzīgs.
+deploy.sh
+/deploy/
+/scripts/
+/docs/
+/tests/
+/Screenshots/
+/glasskit/
+/project_context/
+/.github/
+**/coverage
