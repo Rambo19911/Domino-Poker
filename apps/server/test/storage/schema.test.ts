@@ -53,7 +53,8 @@ const SHARED_TABLES = [
   "cup_stages",
   "cup_tables",
   "cup_seats",
-  "cup_checkpoints"
+  "cup_checkpoints",
+  "cup_conductor"
 ];
 
 const PG_ONLY_TABLES = ["player_sessions", "room_leases", "server_event_fanout"];

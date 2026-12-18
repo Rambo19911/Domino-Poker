@@ -176,9 +176,30 @@ describe.each(dialects)("Weekly Cup schema (%s)", (_name, open) => {
       await illegal(CUP("c1", { entry_fee: "0" }));
       await illegal(CUP("c2", { guarantee: "-1" }));
       await illegal(CUP("c3", { rev: "-1" }));
-      await illegal(CUP("c4", { paused_ms: "-1" }));
       await illegal(CUP("c5", { state: "'paid'", field_size: "-1", ...SEEDED }));
       await legal(CUP("c6", { guarantee: "0" }));
+    });
+
+    it("may say why it was stopped, in any state", async () => {
+      await legal(CUP("c1", { state: "'running'", stage_idx: "0", halted: "'5 entries play, the stage has 4'", ...SEEDED }));
+      await legal(CUP("c2", { state: "'finished'", halted: "'x'", ...SEEDED }));
+    });
+  });
+
+  describe("cup_conductor", () => {
+    const LEASE = (id: number, aliveAt: number, expiresAt: number): string =>
+      `INSERT INTO cup_conductor (id, owner, expires_at, alive_at) VALUES (${id}, 'p1', ${expiresAt}, ${aliveAt})`;
+
+    it("is one row: one process conducts", async () => {
+      await legal(LEASE(1, 10, 20));
+      await illegal(LEASE(1, 10, 20));
+      await illegal(LEASE(2, 10, 20));
+    });
+
+    it("is never alive past its own lease, and always names its owner", async () => {
+      await illegal(LEASE(1, 21, 20));
+      await legal(LEASE(1, 20, 20));
+      await illegal(`UPDATE cup_conductor SET owner = NULL`);
     });
   });
 

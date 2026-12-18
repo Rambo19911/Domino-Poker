@@ -728,8 +728,20 @@ function mpEntryHoldsSchema(t: DialectTypes): string {
  * like every other flag in this schema.
  *
  * Deleting an account removes its entries and seats (CASCADE), like its ledger rows.
- * A cup with entries cannot be deleted. Only `CREATE ... IF NOT EXISTS`: identical in
- * both dialects, safe to run again.
+ * The account store refuses to delete an account whose cup has started and is not
+ * settled yet (`hardDeleteUser`), so a cup in play never loses a seat or a fee.
+ * A cup with entries cannot be deleted.
+ *
+ * `cups.halted`: why the conductor stopped the cup (numbers that did not fit), for
+ * whoever looks; while it is set the cup is not conducted, across restarts too.
+ *
+ * `cup_conductor` is one row: the process that conducts the cups (`owner`), until
+ * when its lease runs (`expires_at`), and the last instant it wrote that it was
+ * alive (`alive_at`). Only the owner opens tables and moves cups on; another
+ * process takes the row over once the lease has run out. `alive_at` is how long a
+ * cup was down is measured from.
+ *
+ * Only `CREATE ... IF NOT EXISTS`: identical in both dialects, safe to run again.
  */
 function weeklyCupSchema(t: DialectTypes): string {
   return `
@@ -748,8 +760,8 @@ function weeklyCupSchema(t: DialectTypes): string {
     field_size    INTEGER CHECK (field_size >= 0),
     seed_commit   TEXT,
     seed          TEXT,
-    paused_ms     ${t.bigint} NOT NULL DEFAULT 0 CHECK (paused_ms >= 0),
     cancel_reason TEXT,
+    halted        TEXT,
     CHECK ((stage_idx IS NOT NULL) = (state = 'running')),
     CHECK ((seed IS NULL) = (seed_commit IS NULL)),
     CHECK (state <> 'registration' OR seed IS NULL),
@@ -833,6 +845,14 @@ function weeklyCupSchema(t: DialectTypes): string {
     state_json TEXT NOT NULL,
     PRIMARY KEY (cup_id, stage_idx, table_no),
     FOREIGN KEY (cup_id, stage_idx, table_no) REFERENCES cup_tables (cup_id, stage_idx, table_no)
+  );
+
+  CREATE TABLE IF NOT EXISTS cup_conductor (
+    id         INTEGER PRIMARY KEY CHECK (id = 1),
+    owner      TEXT NOT NULL,
+    expires_at ${t.bigint} NOT NULL,
+    alive_at   ${t.bigint} NOT NULL,
+    CHECK (alive_at <= expires_at)
   );
 `;
 }
