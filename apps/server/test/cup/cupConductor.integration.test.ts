@@ -2,6 +2,7 @@ import { cup } from "@domino-poker/shared";
 import { afterEach, expect, it } from "vitest";
 
 import { TABLE_WRITE_RETRY_MS } from "../../src/cup/CupConductor.js";
+import { CupInvariantError } from "../../src/cup/CupPlayStore.js";
 import { WAKE_INTERVAL_MS } from "../../src/cup/mountCup.js";
 import type { Client } from "./netWorld.js";
 import { describeIfPostgres } from "./pgSchema.js";
@@ -400,6 +401,51 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
     expect(world.closed).toHaveLength(3);
     expect((await world.stages())[0]?.completed_at).toBeGreaterThan(failedAt + 3 * WAKE_INTERVAL_MS);
     world.wakeFailures.length = 0;
+  });
+
+  it("a cup whose payout fails does not hold up another cup's start: the pass goes on, fails with that error when all have had their turn, and the next pass pays", async () => {
+    // No turn of the loop comes by itself here: each pass is asked for below.
+    world = await PlayWorld.open({ wakeEveryMs: 10_000 * HOUR });
+    await world.finishedCup(9, 2);
+    // A second cup in play, as only the rows can make one today: checked in by nine, and its start, which is now, a minute after the first cup's.
+    const next = "cup-2026-W52";
+    const now = world.clock.now();
+    await world.rows(`UPDATE cups SET starts_at = $2 WHERE id = $1`, [CUP_ID, now - 60_000]);
+    const field = (await world.entries()).filter((row) => row.state !== "no_show").map((row) => row.user_id);
+    await world.rows(
+      `INSERT INTO cups (id, game, local_start, tz, starts_at, state, rev, entry_fee, guarantee, seed, seed_commit, cancel_reason)
+       VALUES ($1, 'poker', '2026-12-26T20:00', 'Europe/Riga', $2, 'check_in', 1, $3, 0, $4, $5, NULL)`,
+      [next, now, FEE, "ab".repeat(32), "cd".repeat(32)]
+    );
+    await world.rows(`INSERT INTO cup_entries (cup_id, user_id, attempt, state) SELECT $1, id, 1, 'checked_in' FROM UNNEST($2::text[]) AS id`, [next, field]);
+    const second = async (): Promise<unknown> => (await world.rows(`SELECT state, rev, stage_idx, field_size FROM cups WHERE id = $1`, [next]))[0];
+    expect([(await world.cup()).state, await second()]).toEqual(["finished", { state: "check_in", rev: 1, stage_idx: null, field_size: null }]);
+    let down = true;
+    world.fault = (method) => method === "settle" && down;
+
+    const failed: unknown = await world.conductor.conduct().then(
+      () => undefined,
+      (error: unknown) => error
+    );
+
+    // The first cup's failure, an ordinary one: thrown, after the second cup had its turn in the same pass.
+    expect(failed).toBeInstanceOf(Error);
+    expect(failed).not.toBeInstanceOf(CupInvariantError);
+    expect(world.faults).toBe(1);
+    expect(await world.cup()).toMatchObject({ state: "finished", rev: 4 });
+    expect(await second()).toEqual({ state: "running", rev: 2, stage_idx: 0, field_size: 9 });
+    expect(world.opened.map((table) => table.input.cupId)).toEqual([next, next, next]);
+    expect(world.lines).toEqual([expect.stringContaining(`[cup] ${next}: started with a field of 9, 0 did not check in`)]);
+    expect((await world.ledger()).filter((row) => row.reason === "cup_prize")).toEqual([]);
+
+    down = false;
+    await world.conductor.conduct();
+    await world.settle();
+
+    expect(await world.cup()).toMatchObject({ state: "paid", rev: 5 });
+    expect((await world.ledger()).filter((row) => row.reason === "cup_prize")).toHaveLength(4);
+    expect(world.lines.slice(1)).toEqual([expect.stringContaining(`[cup] ${CUP_ID}: paid, a pool of 420000 to its four finalists`)]);
+    expect(await second()).toMatchObject({ state: "running", rev: 2 });
   });
 
   it("numbers that do not match stop the cup, loudly and once: nothing is written, no table is closed, and the loop leaves it alone", async () => {
