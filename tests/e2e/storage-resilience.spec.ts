@@ -96,17 +96,16 @@ test.describe("public pages and stored preferences", () => {
       // izietu pat tad, ja glass bootstrap būtu pazudis.
       window.localStorage.setItem("domino-poker-theme", "twilight");
       window.localStorage.setItem("domino-poker-glass", "on");
-      window.localStorage.setItem("domino-poker-dark-glass", "on");
     });
 
     // Ja publiskā sakne būtu zaudējusi `BootstrapScripts`, šie atribūti paliktu noklusējuma
     // vērtībā un lapa ielādētos ar citu izskatu nekā spēle (D5 obligātais nosacījums).
-    // Pārbaudītas VISAS trīs izvēles: tēma un abi glass slāņi nāk no diviem atsevišķiem
-    // bootstrap skriptiem, tāpēc viena pārbaude neaptvertu otru.
+    // Pārbaudītas ABAS izvēles: tēma un glass nāk no diviem atsevišķiem bootstrap skriptiem,
+    // tāpēc viena pārbaude neaptvertu otru. (`data-dark-glass` atribūts vairs neeksistē —
+    // "Dark glass" pārslēgs ir aizstāts ar toni glass iestatījumos.)
     await page.goto("/en/rules");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "twilight");
     await expect(page.locator("html")).toHaveAttribute("data-glass", "on");
-    await expect(page.locator("html")).toHaveAttribute("data-dark-glass", "on");
 
     // Spēles saknē tiek pārbaudīts TIKAI glass, un tas nav izlaidums:
     // `reconcileStoredTheme` anonīmam lietotājam atstata nenopirktu MAKSAS tēmu atpakaļ uz
@@ -116,7 +115,6 @@ test.describe("public pages and stored preferences", () => {
     // spēles saknē nav. Glass izvēles nav piesaistītas īpašumtiesībām un paliek.
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("data-glass", "on");
-    await expect(page.locator("html")).toHaveAttribute("data-dark-glass", "on");
 
     expect(runtimeErrors).toEqual([]);
   });
