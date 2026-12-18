@@ -31,6 +31,11 @@ export interface CupConfig {
    * table plays all its rounds, so results of different tables are comparable.
    */
   readonly moveClockMs: number;
+  /**
+   * Move clocks a seat may let run out in a row before the autopilot plays it.
+   * So a player who left costs the table two move clocks, not one for every move.
+   */
+  readonly timeoutsToAutopilot: number;
   /** Between the last table ending and the next stage's draw. */
   readonly gapMs: number;
   readonly checkInWindowMs: number;
@@ -58,6 +63,7 @@ export const CUP_CONFIG: CupConfig = deepFreeze({
   tableSize: 4,
   roundsPerMatch: 3,
   moveClockMs: 30_000,
+  timeoutsToAutopilot: 2,
   gapMs: 60_000,
   checkInWindowMs: 15 * 60_000,
   startGraceMs: 10 * 60_000,

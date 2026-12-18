@@ -11,6 +11,7 @@ describe("CUP_CONFIG", () => {
       tableSize: 4,
       roundsPerMatch: 3,
       moveClockMs: 30_000,
+      timeoutsToAutopilot: 2,
       gapMs: 60_000,
       checkInWindowMs: 15 * 60_000,
       startGraceMs: 10 * 60_000,
