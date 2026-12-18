@@ -9,7 +9,10 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Piesprausts, NEVIS `ubuntu-latest`: kad GitHub pārcēla `latest` uz 26.04, Playwright
+    # (1.60, atkarības iesaldētas) vairs nevarēja uzinstalēt Chromium, un CI krita 4 mēnešus.
+    # Paaugstināt tikai kopā ar Playwright versiju, kas atbalsta jauno Ubuntu.
+    runs-on: ubuntu-24.04
 
     # Īsts PostgreSQL serviss integrācijas testiem (LISTEN/NOTIFY, leases, JSONB,
     # ON CONFLICT, migrācijas, concurrency) — tas, ko SQLite testi neatklāj.
