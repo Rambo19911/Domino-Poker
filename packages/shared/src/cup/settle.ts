@@ -89,8 +89,9 @@ export function decideSettlement(facts: SettlementFacts): Settlement {
   const paid = entries.filter((entry) => FEE_HELD_STATES.includes(entry.state)).length;
   const pool = prizePool(paid, cup);
   const amounts = prizes(paid, cup);
+  // Only a finalist's entry can hold a place: the entries' table refuses any other.
   const places = entries
-    .flatMap((entry) => (entry.state === "finalist" && entry.finalPlace !== null ? [{ userId: entry.userId, place: entry.finalPlace }] : []))
+    .flatMap((entry) => (entry.finalPlace !== null ? [{ userId: entry.userId, place: entry.finalPlace }] : []))
     .sort((a, b) => a.place - b.place);
   const expected = amounts.map((_amount, index) => index + 1);
   if (places.map((finalist) => finalist.place).join() !== expected.join()) {

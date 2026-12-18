@@ -66,6 +66,12 @@ describe("decideSettlement, T7: a cup whose final is over", () => {
     });
   });
 
+  it("tells the pool of the cup's own fee and guarantee once it is paid", () => {
+    const terms = { entryFee: 100, guarantee: 1_003 };
+    const ledger = [...ENTRIES.map((row) => fee(row.userId, 1, 100)), prize("f1", 1_053), prize("f2", 525), prize("f3", 315), prize("f4", 210)];
+    expect(decideSettlement(finished({ ledger }, terms))).toMatchObject({ kind: "paid", pool: 2_103 });
+  });
+
   it("pays only the prizes the ledger does not hold yet", () => {
     expect(decideSettlement(finished({ ledger: [...FEES, PAID_OUT[0]!, PAID_OUT[2]!] }))).toEqual({ kind: "pay", prizes: [PRIZES[1], PRIZES[3]] });
     expect(decideSettlement(finished({ ledger: [...FEES, ...PAID_OUT.slice(0, 3)] }))).toEqual({ kind: "pay", prizes: [PRIZES[3]] });
@@ -94,6 +100,21 @@ describe("decideSettlement, T7: a cup whose final is over", () => {
     const returned = [...ledger, back("late"), back("later", 2)];
     expect(decideSettlement(finished({ entries, ledger: returned }))).toEqual({ kind: "pay", prizes: PRIZES });
     expect(decideSettlement(finished({ entries, ledger: [...returned, ...PAID_OUT] }))).toEqual({ kind: "paid", pool: 420_000, prizes: PRIZES });
+  });
+
+  it("waits for a single such fee as for many", () => {
+    const entries = [...ENTRIES, entry("late", "pending")];
+    expect(decideSettlement(finished({ entries, ledger: [...FEES, fee("late")] }))).toEqual({ kind: "wait", unsettled: 1 });
+  });
+
+  it("stops when the fee that is held is of an attempt the entry has left behind: registration returns only the entry's own", () => {
+    // The account's first fee never came back; its second attempt was withdrawn and returned.
+    const entries = [...ENTRIES, entry("back", "withdrawn", null, 2)];
+    const ledger = [...FEES, fee("back", 1), fee("back", 2), back("back", 2)];
+    expect(decideSettlement(finished({ entries, ledger }))).toEqual({
+      kind: "stop",
+      problem: "the cup holds 240000 in fees, and 11 entries at 20000 are 220000"
+    });
   });
 
   it.each<[string, readonly CupLedgerRow[], string]>([
@@ -183,6 +204,8 @@ describe("decideSettlement, T8: a cup that was cancelled", () => {
     const entries = [...CAME, ...MISSED];
     const ledger = [...entries.map((row) => fee(row.userId)), back("c2"), back("n1")];
     expect(decideSettlement(cancelled(entries, ledger))).toEqual({ kind: "refund", fees: [held("c1"), held("c3")] });
+    // The last one of them is returned like the first.
+    expect(decideSettlement(cancelled(entries, [...ledger, back("c1")]))).toEqual({ kind: "refund", fees: [held("c3")] });
   });
 
   it("is refunded once nothing is held: every fee has its refund, or nobody ever paid", () => {
@@ -197,6 +220,9 @@ describe("decideSettlement, T8: a cup that was cancelled", () => {
     const entries = [...CAME];
     const ledger = [...CAME.flatMap((row) => [fee(row.userId), back(row.userId)]).slice(0, -1), back("c3", 1, FEE + 5)];
     expect(decideSettlement(cancelled(entries, ledger))).toEqual({ kind: "stop", problem: "fees and refunds of the cancelled cup add up to 5, not to 0" });
+    // A refund that is less than the fee leaves coins held that no row is left to return.
+    const short = [...CAME.flatMap((row) => [fee(row.userId), back(row.userId)]).slice(0, -1), back("c3", 1, FEE - 5)];
+    expect(decideSettlement(cancelled(entries, short))).toEqual({ kind: "stop", problem: "fees and refunds of the cancelled cup add up to -5, not to 0" });
     // A refund with no fee to return is no better.
     expect(decideSettlement(cancelled(entries, [back("c1")]))).toEqual({ kind: "stop", problem: "fees and refunds of the cancelled cup add up to 20000, not to 0" });
   });
