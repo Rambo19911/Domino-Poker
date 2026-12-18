@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CUP_CONFIG } from "../../src/cup/config.js";
 import type { Entry, EntryState } from "../../src/cup/entry.js";
 import { newCup, type Cup, type CupState } from "../../src/cup/lifecycle.js";
-import { cupStatus } from "../../src/cup/status.js";
+import { cupStatus, stageAt } from "../../src/cup/status.js";
 import { cupView, type CupStanding, type CupView } from "../../src/cup/view.js";
 
 const START = Date.parse("2026-12-19T18:00:00Z");
@@ -221,5 +221,17 @@ describe("cupStatus: what happens to the one who looks", () => {
       code: "guest",
       entriesOpen: false
     });
+  });
+});
+
+describe("stageAt: the stage an index names in the plan of a field", () => {
+  it("is the stage of that field's plan", () => {
+    expect(stageAt(22, 0)).toMatchObject({ index: 0, name: "heats", players: 22, rounds: 7 });
+    expect(stageAt(22, 2)).toMatchObject({ name: "final", players: 4 });
+    expect(stageAt(9, 1)).toMatchObject({ name: "final" });
+  });
+
+  it("reads an index past the plan as the last stage, never as nothing", () => {
+    expect(stageAt(22, 7)).toMatchObject({ index: 2, name: "final" });
   });
 });

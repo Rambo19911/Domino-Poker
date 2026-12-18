@@ -100,10 +100,10 @@ function playerStatus(cup: CupSummary, me: CupAccountView, phase: CupPhase): Cup
       return { code: "no_show" };
     case "playing":
       return me.standing?.kind === "playing"
-        ? { code: "playing", stage: stageOf(cup, me.standing.stage), tableNo: me.standing.tableNo }
+        ? { code: "playing", stage: stageAt(cup.checkedIn, me.standing.stage), tableNo: me.standing.tableNo }
         : { code: "awaiting_table" };
     case "eliminated":
-      return { code: "eliminated", stage: me.standing?.kind === "eliminated" ? stageOf(cup, me.standing.stage) : null };
+      return { code: "eliminated", stage: me.standing?.kind === "eliminated" ? stageAt(cup.checkedIn, me.standing.stage) : null };
     case "finalist":
       return { code: "finalist", place: me.standing?.kind === "finalist" ? me.standing.place : null };
   }
@@ -133,10 +133,10 @@ function registered(cup: CupSummary, me: CupAccountView): CupPlayerStatus {
 }
 
 /**
- * The stage of the drawn field's plan. From the start on `checkedIn` is that
- * field. An index past the plan is read as its last stage.
+ * The stage an index names in the plan of a field of `fieldSize` players. An
+ * index past the plan is read as its last stage.
  */
-function stageOf(cup: CupSummary, index: number): Stage {
-  const stages = plan(cup.checkedIn);
+export function stageAt(fieldSize: number, index: number): Stage {
+  const stages = plan(fieldSize);
   return stages[Math.min(index, stages.length - 1)]!;
 }
