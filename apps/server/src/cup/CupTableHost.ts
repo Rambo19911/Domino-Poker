@@ -1,0 +1,478 @@
+import type { MultiplayerCommand, MultiplayerGameState, PlayerSnapshot } from "@domino-poker/core/multiplayer";
+import { cup } from "@domino-poker/shared";
+
+import { GameDirector } from "../rooms/GameDirector.js";
+import { pacingDelayAfter, type Pace } from "../rooms/pacing.js";
+import { RoomEngine, type SequencedRoomEvent } from "../rooms/RoomEngine.js";
+import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
+import { checkpointFor, takeCheckpoint, type CupTableCheckpoint } from "./tableCheckpoint.js";
+import { tableInputProblem, type CupTableInput } from "./tableInput.js";
+
+export type { CupTableCheckpoint } from "./tableCheckpoint.js";
+export type { CupTableInput } from "./tableInput.js";
+
+/**
+ * One table of a Weekly Cup stage, from "seated" to its result.
+ *
+ * It is the multiplayer room's own `RoomEngine` and `GameDirector` under another
+ * policy, not a second game runtime. The engine applies the rules and runs the
+ * move clock; the director opens turns and plays the seats nobody is waited for.
+ * What this class adds:
+ *
+ * - seats belong to accounts (`userId`), never to a connection, and are never
+ *   given away;
+ * - every round is dealt from the cup's seed (`cup.dealSeed`), so the deals can
+ *   be recomputed after the cup;
+ * - a person's seat has `control` (who makes its moves) and `presence` (whether
+ *   the account is connected), and only control affects play;
+ * - after each round it hands out a checkpoint and waits until it is saved;
+ * - when the match is over it reports the result `cup.rankTable` ranks.
+ *
+ * It knows no network, no database and no money: it reports through
+ * `CupTableListener` and is driven by a clock, by commands and by its caller.
+ * It never pays and never writes multiplayer statistics, because nothing here
+ * can.
+ */
+
+type Tile = PlayerSnapshot["hand"][number];
+
+/** A person's bid or move. `turnId` is the turn the client saw (`game.turnId` of a view). */
+export type CupTableCommand =
+  | { readonly type: "bid"; readonly requestId: string; readonly turnId: string; readonly bid: number }
+  | {
+      readonly type: "move";
+      readonly requestId: string;
+      readonly turnId: string;
+      readonly tile: Tile;
+      readonly declaredNumber?: number;
+    };
+
+export type CupTableOutcome =
+  | { readonly ok: true }
+  /** The account holds no seat at this table. Nothing changed. */
+  | { readonly ok: false; readonly reason: "not_seated" }
+  /** The table was disposed of. Nothing changed. */
+  | { readonly ok: false; readonly reason: "stopped" }
+  /** The game refused the command: `code` is the game's own error code. Nothing changed. */
+  | { readonly ok: false; readonly reason: "rejected"; readonly code: string };
+
+const OK: CupTableOutcome = { ok: true };
+const NOT_SEATED = { ok: false, reason: "not_seated" } as const;
+const STOPPED = { ok: false, reason: "stopped" } as const;
+
+/** Something anyone at the table may be told: the game's events since the last update. */
+export interface CupTableUpdate {
+  readonly events: readonly SequencedRoomEvent[];
+}
+
+export interface CupTableListener {
+  /** Play moved on, or a seat's control or presence changed: the views are new. */
+  onUpdate(update: CupTableUpdate): void;
+  /**
+   * A round that is not the last is over. The next round is dealt only after
+   * `checkpointSaved(checkpoint.rounds.length)`: a table must never be ahead of
+   * what a restart could rebuild.
+   */
+  onCheckpoint(checkpoint: CupTableCheckpoint): void;
+  /** The match is over. Called once. */
+  onResult(result: cup.MatchResult): void;
+}
+
+export interface CupTableDeps {
+  readonly clock: Clock;
+  /** One timer each; the table asks for two: the move clock and the pacing of server-made moves. */
+  readonly createScheduler: () => TurnTimerScheduler;
+  /** The tempo of server-made moves: the multiplayer rooms' own two numbers. */
+  readonly pace: Pace;
+  readonly listener: CupTableListener;
+}
+
+/** As in `cup_tables.state`. */
+export type CupTableState = "seated" | "running" | "complete";
+
+type PersonSeat = Extract<cup.SeatAtTable, { readonly kind: "user" }>;
+
+/** The input, if a table can be made of it. Throws otherwise. */
+function valid(input: CupTableInput): CupTableInput {
+  const problem = tableInputProblem(input);
+  if (problem !== undefined) {
+    throw new Error(`Cup table ${input.cupId}/${input.table.stage}/${input.table.tableNo}: ${problem}`);
+  }
+  return input;
+}
+
+/** The four seats with `changed` in its own place. */
+function withSeat(seats: cup.Four<cup.SeatAtTable>, changed: cup.SeatAtTable): cup.Four<cup.SeatAtTable> {
+  const at = (seat: cup.SeatNo): cup.SeatAtTable => (seat === changed.seat ? changed : seats[seat]);
+  return [at(0), at(1), at(2), at(3)];
+}
+
+type Phase =
+  | { readonly kind: "seated" }
+  | { readonly kind: "running" }
+  /** Between two rounds, until the checkpoint of `rounds` finished rounds is saved. */
+  | { readonly kind: "saving"; readonly rounds: number }
+  | { readonly kind: "complete"; readonly result: cup.MatchResult }
+  /** Disposed of before the match was over. Nothing moves it again. */
+  | { readonly kind: "stopped"; readonly was: "seated" | "running" };
+
+export class CupTableHost {
+  readonly key: cup.TableKey;
+  private readonly masterSeed: cup.MasterSeed;
+  private readonly dealAttempt: number;
+  private readonly gameId: string;
+  private readonly clock: Clock;
+  private readonly pace: Pace;
+  private readonly listener: CupTableListener;
+  private readonly engine: RoomEngine;
+  private readonly director: GameDirector;
+  /** Paces the steps the server takes itself. The move clock is the engine's own timer. */
+  private readonly pacing: TurnTimerScheduler;
+  private seats: cup.Four<cup.SeatAtTable>;
+  private rounds: readonly cup.RoundRecord[];
+  private phase: Phase = { kind: "seated" };
+  private turns = 0;
+
+  /** A table as the draw made it. Round 1 is dealt at once; play waits for `start`. */
+  static open(input: CupTableInput, deps: CupTableDeps): CupTableHost {
+    return new CupTableHost(valid(input), deps, undefined);
+  }
+
+  /**
+   * The table rebuilt at a round boundary from `checkpoint`, a value read back
+   * from storage. The finished rounds keep their points; the round that was
+   * interrupted is dealt anew from `input.dealAttempt`, which the caller must
+   * have raised and saved first. A table that has no checkpoint yet is simply
+   * opened again with the raised deal attempt. Play waits for `start`.
+   */
+  static restore(input: CupTableInput, checkpoint: unknown, deps: CupTableDeps): CupTableHost {
+    return new CupTableHost(valid(input), deps, checkpointFor(valid(input), checkpoint));
+  }
+
+  private constructor(input: CupTableInput, deps: CupTableDeps, from: CupTableCheckpoint | undefined) {
+    const { stage, tableNo } = input.table;
+    this.key = { cupId: input.cupId, stage, tableNo };
+    this.masterSeed = input.masterSeed;
+    this.dealAttempt = input.dealAttempt;
+    this.gameId = `${input.cupId}:${stage}:${tableNo}`;
+    this.clock = deps.clock;
+    this.pace = deps.pace;
+    this.listener = deps.listener;
+    this.pacing = deps.createScheduler();
+    const seatAt = (seat: cup.Seat): cup.SeatAtTable => {
+      const before = from?.seats[seat.seat];
+      const control = before?.kind === "user" ? before.control : cup.PLAYER_IN_CONTROL;
+      // A restart drops every connection, so presence always starts offline.
+      return seat.kind === "user"
+        ? { ...seat, displayName: input.displayNames[seat.userId]!, control, presence: "offline" }
+        : seat;
+    };
+    const [a, b, c, d] = input.table.seats;
+    this.seats = [seatAt(a), seatAt(b), seatAt(c), seatAt(d)];
+    this.rounds = from?.rounds ?? [];
+    this.engine = new RoomEngine({
+      clock: deps.clock,
+      scheduler: deps.createScheduler(),
+      onTurnTimeout: (events) => this.afterTimeout(events),
+      ...(from !== undefined ? { initialState: this.gameOf(from) } : {})
+    });
+    this.director = new GameDirector({
+      engine: this.engine,
+      gameId: this.gameId,
+      createTurnId: () => this.nextTurnId(),
+      playsFor: (playerId) => this.onAutopilot(playerId)
+    });
+    if (from !== undefined) {
+      this.dealRound(from.rounds.length + 1);
+      return;
+    }
+    this.must({
+      type: "CREATE_GAME",
+      gameId: this.gameId,
+      requestId: "cup:create",
+      seed: this.dealSeedOf(1),
+      humanSeatIndices: this.seats.filter((seat) => seat.kind === "user").map((seat) => seat.seat),
+      numberOfRounds: cup.CUP_CONFIG.roundsPerMatch,
+      turnDurationMs: cup.CUP_CONFIG.moveClockMs
+    });
+  }
+
+  /** A table that was disposed of says the state it was stopped in. */
+  state(): CupTableState {
+    switch (this.phase.kind) {
+      case "saving":
+        return "running";
+      case "stopped":
+        return this.phase.was;
+      default:
+        return this.phase.kind;
+    }
+  }
+
+  /** The result once the match is over. */
+  result(): cup.MatchResult | undefined {
+    return this.phase.kind === "complete" ? this.phase.result : undefined;
+  }
+
+  /** Begins play. The first turn opens one bot pace later, as in a multiplayer room. */
+  start(): void {
+    if (this.phase.kind !== "seated") {
+      return;
+    }
+    this.phase = { kind: "running" };
+    this.stepAfter(this.pace.botPaceMs);
+  }
+
+  /**
+   * A bid or a move from the account `userId`. Only a command the game accepts
+   * changes anything: it makes the move, returns control to the player and
+   * starts the count of timeouts again. A copy of a request already made is
+   * accepted and changes nothing.
+   */
+  command(userId: string, command: CupTableCommand): CupTableOutcome {
+    const seat = this.listeningTo(userId);
+    if ("ok" in seat) {
+      return seat;
+    }
+    const result = this.engine.dispatch(this.toGameCommand(seat, command));
+    if (!result.accepted) {
+      return { ok: false, reason: "rejected", code: result.errors[0]?.code ?? "unknown" };
+    }
+    if (result.idempotentReplay) {
+      return OK;
+    }
+    this.seats = withSeat(this.seats, { ...seat, control: cup.controlAfter(seat.control, "commanded") });
+    this.publish(result.events);
+    this.stepAfter(this.pace.botPaceMs);
+    return OK;
+  }
+
+  /**
+   * "I'm back": the account takes its seat back from the autopilot. If the
+   * autopilot was about to move, the move is left to the player for what is left
+   * of the turn's clock.
+   */
+  resumeControl(userId: string): CupTableOutcome {
+    const seat = this.listeningTo(userId);
+    if ("ok" in seat) {
+      return seat;
+    }
+    this.seats = withSeat(this.seats, { ...seat, control: cup.controlAfter(seat.control, "resumed") });
+    if (seat.control.control !== "player") {
+      this.listener.onUpdate({ events: [] });
+    }
+    return OK;
+  }
+
+  /** Records whether the account is connected. Shown to the table; play never reads it. */
+  setPresence(userId: string, presence: cup.Presence): CupTableOutcome {
+    const seat = this.listeningTo(userId);
+    if ("ok" in seat) {
+      return seat;
+    }
+    if (seat.presence !== presence) {
+      this.seats = withSeat(this.seats, { ...seat, presence });
+      this.listener.onUpdate({ events: [] });
+    }
+    return OK;
+  }
+
+  /** The checkpoint of `rounds` finished rounds is safe: deal the next round. */
+  checkpointSaved(rounds: number): void {
+    if (this.phase.kind !== "saving" || this.phase.rounds !== rounds) {
+      return;
+    }
+    this.phase = { kind: "running" };
+    this.publish(this.dealRound(rounds + 1));
+    this.stepAfter(pacingDelayAfter({ status: "round-advanced", trickComplete: false }, this.pace));
+  }
+
+  /**
+   * Stops the table for good: both timers are cancelled and nothing moves it
+   * again, not even a checkpoint write that ends later. It can still be read.
+   * A finished table stays finished.
+   */
+  dispose(): void {
+    this.engine.dispose();
+    this.pacing.cancel();
+    if (this.phase.kind !== "complete" && this.phase.kind !== "stopped") {
+      this.phase = { kind: "stopped", was: this.phase.kind === "seated" ? "seated" : "running" };
+    }
+  }
+
+  /** What anyone may see: no hand, nothing that tells a hidden tile. */
+  publicView(): cup.PublicTableView {
+    return cup.publicTableView(this.key, this.seats, this.engine.getPublicSnapshot());
+  }
+
+  /** What the account's seat may see: the public view and its own hand. Nothing for an account not at the table. */
+  seatView(userId: string): cup.SeatTableView | undefined {
+    const seat = this.seatOf(userId);
+    if (seat === undefined) {
+      return undefined;
+    }
+    return cup.seatTableView(this.key, this.seats, this.engine.getSnapshotForPlayer(this.playerIdOf(seat.seat)));
+  }
+
+  // ---- the loop ----
+
+  private stepAfter(delayMs: number): void {
+    this.pacing.schedule(this.clock() + delayMs, () => this.step());
+  }
+
+  /**
+   * One step of the match: close a finished round, or let the director open a
+   * turn or play a seat it plays for. It stops when a person is waited for: from
+   * there the engine's move clock or that person's command carries on.
+   */
+  private step(): void {
+    if (this.engine.getGameState().coreState.phase === "roundEnd") {
+      this.endRound();
+      return;
+    }
+    const result = this.director.step();
+    this.publish(result.events);
+    if (result.status !== "awaiting-human") {
+      this.stepAfter(pacingDelayAfter(result, this.pace));
+    }
+  }
+
+  /** The engine's move clock ran out and the engine made the seat's move. */
+  private afterTimeout(events: readonly SequencedRoomEvent[]): void {
+    for (const { event } of events) {
+      const seat = event.type === "TURN_TIMEOUT" ? this.seatOfPlayer(event.playerId) : undefined;
+      if (seat !== undefined) {
+        this.seats = withSeat(this.seats, { ...seat, control: cup.controlAfter(seat.control, "timed_out") });
+      }
+    }
+    this.publish(events);
+    this.stepAfter(this.pace.botPaceMs);
+  }
+
+  private endRound(): void {
+    this.rounds = [...this.rounds, this.roundJustPlayed()];
+    if (this.rounds.length < cup.CUP_CONFIG.roundsPerMatch) {
+      this.phase = { kind: "saving", rounds: this.rounds.length };
+      this.listener.onCheckpoint(
+        takeCheckpoint({ key: this.key, rounds: this.rounds, seats: this.seats, game: this.engine.getGameState() })
+      );
+      return;
+    }
+    // After the last round this only closes the game: nothing is dealt.
+    const events = this.must({ type: "START_NEXT_ROUND", gameId: this.gameId, requestId: "cup:close" });
+    const result = cup.matchResult({ key: this.key, seats: this.seats, masterSeed: this.masterSeed, rounds: this.rounds });
+    this.phase = { kind: "complete", result };
+    this.dispose();
+    this.publish(events);
+    this.listener.onResult(result);
+  }
+
+  /** Read from the game at the end of a round, before the next deal resets bids and tricks. */
+  private roundJustPlayed(): cup.RoundRecord {
+    const { players, currentRound } = this.engine.getGameState().coreState;
+    const seatAt = (seat: cup.SeatNo): cup.RoundSeat => {
+      const { bid, tricksWon, totalScore } = players[seat]!;
+      const before = this.rounds.reduce((sum, round) => sum + round.seats[seat].points, 0);
+      return { bid, tricksWon, points: totalScore - before };
+    };
+    return { round: currentRound, dealAttempt: this.dealAttempt, seats: [seatAt(0), seatAt(1), seatAt(2), seatAt(3)] };
+  }
+
+  // ---- seats ----
+
+  /** The account's seat, or why the table does not listen to the account. */
+  private listeningTo(userId: string): PersonSeat | typeof STOPPED | typeof NOT_SEATED {
+    if (this.phase.kind === "stopped") {
+      return STOPPED;
+    }
+    return this.seatOf(userId) ?? NOT_SEATED;
+  }
+
+  private seatOf(userId: string): PersonSeat | undefined {
+    return this.people().find((seat) => seat.userId === userId);
+  }
+
+  private seatOfPlayer(playerId: string): PersonSeat | undefined {
+    return this.people().find((seat) => this.playerIdOf(seat.seat) === playerId);
+  }
+
+  private people(): PersonSeat[] {
+    return this.seats.filter((seat): seat is PersonSeat => seat.kind === "user");
+  }
+
+  /** The game's own id for the player in a seat. */
+  private playerIdOf(seat: cup.SeatNo): string {
+    return this.engine.getGameState().players[seat]!.playerId;
+  }
+
+  private onAutopilot(playerId: string): boolean {
+    return this.seatOfPlayer(playerId)?.control.control === "autopilot";
+  }
+
+  // ---- the game ----
+
+  /** Deals a round after the first, from the cup's seed for that round. */
+  private dealRound(round: number): readonly SequencedRoomEvent[] {
+    return this.must({
+      type: "START_NEXT_ROUND",
+      gameId: this.gameId,
+      requestId: `cup:deal:${round}`,
+      deckSeed: this.dealSeedOf(round)
+    });
+  }
+
+  /**
+   * The game a checkpoint was taken from. Its seed is the one the game was
+   * created with: the deal seed of round 1 under the attempt round 1 was dealt with.
+   */
+  private gameOf(checkpoint: CupTableCheckpoint): MultiplayerGameState {
+    const { stage, tableNo } = this.key;
+    const seed = cup.dealSeed(this.masterSeed, stage, tableNo, 1, checkpoint.rounds[0]!.dealAttempt);
+    return { ...checkpoint.game, gameId: this.gameId, seed };
+  }
+
+  private dealSeedOf(round: number): cup.DealSeed {
+    return cup.dealSeed(this.masterSeed, this.key.stage, this.key.tableNo, round, this.dealAttempt);
+  }
+
+  /** Round, deal attempt and a counter: a turn id of this deal can never match one of a deal before a recovery. */
+  private nextTurnId(): string {
+    const round = this.engine.getGameState().coreState.currentRound;
+    return `${round}.${this.dealAttempt}.${(this.turns += 1)}`;
+  }
+
+  private toGameCommand(seat: cup.UserSeat, command: CupTableCommand): MultiplayerCommand {
+    const base = {
+      gameId: this.gameId,
+      // The director's own requests are "dir-<n>:..."; a person's can never look like one.
+      requestId: `user:${command.requestId}`,
+      playerId: this.playerIdOf(seat.seat),
+      turnId: command.turnId,
+      now: 0
+    };
+    return command.type === "bid"
+      ? { type: "SUBMIT_BID", ...base, bid: command.bid }
+      : {
+          type: "SUBMIT_MOVE",
+          ...base,
+          tile: command.tile,
+          ...(command.declaredNumber !== undefined ? { declaredNumber: command.declaredNumber } : {})
+        };
+  }
+
+  /** A command of the table's own that the game must accept; if it does not, the table is broken. */
+  private must(command: MultiplayerCommand): readonly SequencedRoomEvent[] {
+    const result = this.engine.dispatch(command);
+    if (!result.accepted) {
+      const codes = result.errors.map((error) => error.code).join(", ");
+      throw new Error(`Cup table ${this.gameId}: ${command.type} was refused (${codes}).`);
+    }
+    return result.events;
+  }
+
+  private publish(events: readonly SequencedRoomEvent[]): void {
+    if (events.length > 0) {
+      this.listener.onUpdate({ events });
+    }
+  }
+}

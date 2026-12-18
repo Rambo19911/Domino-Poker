@@ -1,0 +1,48 @@
+import type { cup } from "@domino-poker/shared";
+
+/** What a cup table is opened with. Everything in it is decided before the table exists. */
+export interface CupTableInput {
+  readonly cupId: string;
+  /** From `cup.draw`: the stage, the table's number and its four seats. */
+  readonly table: cup.Table;
+  /** The cup's seed. It stays inside the table: no view, update, checkpoint or result carries it. */
+  readonly masterSeed: cup.MasterSeed;
+  /** Names frozen at the draw, by user id: one for every person at the table. */
+  readonly displayNames: Readonly<Record<string, string>>;
+  /**
+   * Which deal attempt this table deals with: 0 at the draw, the table row's
+   * counter after a recovery. Rounds finished before a recovery keep the attempt
+   * they were played with.
+   */
+  readonly dealAttempt: number;
+}
+
+/**
+ * Why a table cannot be opened with `input`, or nothing. The input comes from
+ * our own draw and database, so a problem here is a bug upstream; it is caught
+ * before a match is played on it rather than after.
+ */
+export function tableInputProblem(input: CupTableInput): string | undefined {
+  const { seats, stage } = input.table;
+  if (seats.some((seat, index) => seat.seat !== index)) {
+    return "The seats are not in seat order.";
+  }
+  const userIds = seats.flatMap((seat) => (seat.kind === "user" ? [seat.userId] : []));
+  if (new Set(userIds).size !== userIds.length) {
+    return "An account holds more than one seat.";
+  }
+  if (userIds.length === 0) {
+    return "There is no person at the table.";
+  }
+  if (userIds.length < seats.length && stage !== 0) {
+    return "A bot may fill a seat only in the heats.";
+  }
+  const unnamed = userIds.find((userId) => !input.displayNames[userId]);
+  if (unnamed !== undefined) {
+    return `Account ${unnamed} has no display name.`;
+  }
+  if (!Number.isInteger(input.dealAttempt) || input.dealAttempt < 0) {
+    return `The deal attempt must be a whole number from 0. Received ${input.dealAttempt}.`;
+  }
+  return undefined;
+}
