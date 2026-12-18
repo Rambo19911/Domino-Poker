@@ -6,6 +6,7 @@ import { pacingDelayAfter, type Pace } from "../rooms/pacing.js";
 import { RoomEngine, type SequencedRoomEvent } from "../rooms/RoomEngine.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import { checkpointFor, takeCheckpoint, type CupTableCheckpoint } from "./tableCheckpoint.js";
+import { tableEventsOf } from "./tableEvents.js";
 import { tableInputProblem, type CupTableInput } from "./tableInput.js";
 
 export type { CupTableCheckpoint } from "./tableCheckpoint.js";
@@ -376,6 +377,18 @@ export class CupTableHost {
     }
     const mine = this.engine.getSnapshotForPlayer(this.playerIdOf(seat.seat));
     return cup.seatTableView(this.key, this.seats, mine, this.moment());
+  }
+
+  /**
+   * What a screen may be told of an update: its events with every seat by
+   * number, and none of the game's own bookkeeping. Only a hint: the views
+   * already show what came of it.
+   */
+  hints(update: CupTableUpdate): readonly cup.TableEvent[] {
+    return tableEventsOf(
+      update.events.map(({ event }) => event),
+      (playerId) => this.seats.find((seat) => this.playerIdOf(seat.seat) === playerId)?.seat
+    );
   }
 
   // ---- the moments around play ----
