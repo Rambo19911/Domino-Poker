@@ -55,6 +55,9 @@
 	import to_server /store*
 	import to_server /weekly/*
 	import to_server /slots/*
+	# Weekly Cup (CUP_MODE=on in deploy/docker.env.example). Not a production route
+	# yet: it joins deploy/Caddyfile.example when the cup is turned on there.
+	import to_server /cup/*
 
 	reverse_proxy web:3000
 }

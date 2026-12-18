@@ -5,7 +5,9 @@
 // It uses the server's own built code, so an account is created exactly as
 // POST /auth/register creates it (same validation, password hashing and signup
 // bonus), but without the HTTP rate limit of 5 registrations per hour per address.
-// Safe to run again: an existing account is left as it is.
+// Every account also gets `extraCoins` from the seed file on top of the signup bonus,
+// once, so it can pay a Weekly Cup entry fee several times over.
+// Safe to run again: an existing account is left as it is, and gets no coins twice.
 
 import { readFileSync } from "node:fs";
 
@@ -25,36 +27,48 @@ const [config, storageModule, authService, authStore, authFields, walletService,
     ].map((file) => import(`${SERVER_DIST}/${file}`))
   );
 
+/** The ledger key of the seed's coins: one grant per account, however often the seed runs. */
+const EXTRA_COINS_REF = "cup-seed-extra-coins";
+
 /** Checks the seed where it enters, with the same field rules the register route uses. */
-function parseAccounts(text) {
-  const { accounts } = JSON.parse(text);
+function parseSeed(text) {
+  const { accounts, extraCoins } = JSON.parse(text);
   if (!Array.isArray(accounts) || accounts.length === 0) {
     throw new Error(`${SEED_FILE} must contain a non-empty "accounts" array.`);
   }
-  return accounts.map((account, index) => {
-    const parsed = {
-      username: authFields.usernameField.safeParse(account?.username),
-      email: authFields.emailField.safeParse(account?.email),
-      password: authFields.passwordField.safeParse(account?.password)
-    };
-    for (const [field, result] of Object.entries(parsed)) {
-      if (!result.success) {
-        throw new Error(`${SEED_FILE}: accounts[${index}].${field} is not valid.`);
-      }
-    }
-    return {
-      username: parsed.username.data,
-      email: parsed.email.data,
-      password: parsed.password.data
-    };
-  });
+  if (!Number.isSafeInteger(extraCoins) || extraCoins < 0) {
+    throw new Error(`${SEED_FILE}: "extraCoins" must be a whole number, 0 or more.`);
+  }
+  return { extraCoins, accounts: accounts.map(parseAccount) };
 }
 
-/** Creates the account, or confirms that the existing one still has the seeded password. */
-async function seedAccount(account, auth, wallet) {
+function parseAccount(account, index) {
+  const parsed = {
+    username: authFields.usernameField.safeParse(account?.username),
+    email: authFields.emailField.safeParse(account?.email),
+    password: authFields.passwordField.safeParse(account?.password)
+  };
+  for (const [field, result] of Object.entries(parsed)) {
+    if (!result.success) {
+      throw new Error(`${SEED_FILE}: accounts[${index}].${field} is not valid.`);
+    }
+  }
+  return {
+    username: parsed.username.data,
+    email: parsed.email.data,
+    password: parsed.password.data
+  };
+}
+
+/**
+ * Creates the account, or confirms that the existing one still has the seeded
+ * password. Either way the account has its extra coins afterwards, granted once.
+ */
+async function seedAccount(account, extraCoins, auth, wallet) {
   const registered = await auth.register(account);
   if (registered.ok) {
     await wallet.grantSignupBonus(registered.user.id);
+    await grantExtraCoins(registered.user.id, extraCoins, wallet);
     await auth.logout(registered.token);
     return "created";
   }
@@ -68,11 +82,19 @@ async function seedAccount(account, auth, wallet) {
         "Run `npm run cup:reset` to start from an empty database."
     );
   }
+  await grantExtraCoins(login.user.id, extraCoins, wallet);
   await auth.logout(login.token);
   return "exists";
 }
 
-const accounts = parseAccounts(readFileSync(SEED_FILE, "utf8"));
+/** The wallet applies one adjustment id once, so a second run grants nothing. */
+async function grantExtraCoins(userId, extraCoins, wallet) {
+  if (extraCoins > 0) {
+    await wallet.adminAdjust(userId, EXTRA_COINS_REF, extraCoins);
+  }
+}
+
+const { accounts, extraCoins } = parseSeed(readFileSync(SEED_FILE, "utf8"));
 const { databaseUrl, pg } = config.loadServerConfig();
 if (!storageModule.isPostgresDatabaseUrl(databaseUrl)) {
   throw new Error("The Docker test environment must use PostgreSQL (check DATABASE_URL).");
@@ -89,9 +111,12 @@ try {
 
   const counts = { created: 0, exists: 0 };
   for (const account of accounts) {
-    counts[await seedAccount(account, auth, wallet)] += 1;
+    counts[await seedAccount(account, extraCoins, auth, wallet)] += 1;
   }
-  console.log(`Seed: ${counts.created} account(s) created, ${counts.exists} already there.`);
+  console.log(
+    `Seed: ${counts.created} account(s) created, ${counts.exists} already there; ` +
+      `each has ${extraCoins} extra coins, granted once.`
+  );
 } finally {
   await storage.close();
 }

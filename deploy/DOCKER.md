@@ -17,7 +17,7 @@ Run them from the repository root. Docker Desktop must be running.
 | `npm run cup:down` | Stops and removes the containers. The data stays. |
 | `npm run cup:reset` | `cup:down`, then drops the database. The next `cup:up` starts empty and seeds again. |
 | `npm run cup:smoke` | Checks the running environment from the host, through Caddy. **The full run restarts the stack and drops the test database** (it proves that data survives `cup:down` + `cup:up` and does not survive `cup:reset`). |
-| `npm run cup:smoke -- --quick` | The same checks without the restart and the reset. Leaves the data alone. |
+| `npm run cup:smoke -- --quick` | The same checks without the restart and the reset. Leaves the data alone: the account it registers for the Weekly Cup (`cup_p4`) ends in the cup or out of it as it was found, with the same balance. |
 
 Logs and status work with plain Compose:
 
@@ -51,7 +51,24 @@ at the same time. To add an account, add it to the file and run `npm run cup:up`
 
 `cup:up` creates the accounts inside the `server` container with the server's own code
 (`scripts/cup/seed.mjs`), so they are exactly what registering in the game produces,
-including the 5 000 starting coins.
+including the 5 000 starting coins. On top of that every account gets `extraCoins` from
+the seed file (95 000), once, so it can pay the Weekly Cup entry fee of 20 000 several
+times. An account that has spent its coins gets them back with `npm run cup:reset`.
+
+## Weekly Cup
+
+The cup is on here (`CUP_MODE=on` in `deploy/docker.env.example`) and off everywhere
+else. The server creates the cup of the next Saturday 20:00 (Riga time) when it starts.
+So far the cup can be seen, registered for, withdrawn from and checked in to:
+`GET /cup/current`, `POST /cup/register`, `/cup/withdraw`, `/cup/check-in`. Nothing
+starts it yet: after its start time a cup stays in check-in, and it stays the current
+cup until `npm run cup:reset`.
+
+`npm run cup:smoke` registers `cup_p4` through Caddy and checks the money: the balance
+drops by exactly the fee, a second registration takes nothing, a withdrawal returns
+the fee, and registering again is a second attempt with one fee held. These checks
+need a cup that is still open for registration; from 15 minutes before the start
+they are skipped with a message, until the next `cup:reset`.
 
 ## The certificate warning
 
@@ -135,6 +152,7 @@ the LAN address on the PC too.
 | HTTP/3 | Caddy's default | no: only TCP ports are published |
 | Client address | the real one | every browser and phone arrives from the same Docker address. Limits that count per address count all of them together: 20 WebSocket connections, 20 logins per 5 minutes, 5 registrations per hour |
 | Data | production | six seeded test accounts |
+| Weekly Cup | off (`CUP_MODE` not set), no `/cup/*` route in Caddy | on, `/cup/*` routed to the server |
 
 The same in both: `NODE_ENV=production`, PostgreSQL 17, migrations run when the server
 starts, `TRUST_PROXY=true` behind Caddy with the same `X-Forwarded-For` handling, the

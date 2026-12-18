@@ -2,9 +2,13 @@
 // Caddy only: the same doors a browser uses. TLS is verified against Caddy's own
 // root certificate, so a wrong or missing certificate fails the check.
 //
+// It also proves the Weekly Cup's money through the same doors: a seeded account
+// registers, the balance drops by exactly the entry fee, and so on (see below).
+//
 // The full run restarts the stack and DROPS the Docker test database (it proves
 // that data survives cup:down + cup:up and does not survive cup:reset).
-// `npm run cup:smoke -- --quick` skips that part and leaves the data alone.
+// `npm run cup:smoke -- --quick` skips that part and leaves the data alone: the
+// cup account ends in the cup or out of it as it was found, with the same balance.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -138,6 +142,51 @@ async function whoAmI(token, ca) {
   };
 }
 
+/** The coin balance `/auth/me` reports: the wallet's own word, not the cup's. */
+async function balanceOf(token, ca) {
+  const response = await request(`${gameOrigin()}/auth/me`, {
+    headers: { authorization: `Bearer ${token}` },
+    ca
+  });
+  assert.equal(response.status, 200, `/auth/me answered HTTP ${response.status}`);
+  const { balance } = JSON.parse(response.body);
+  assert.ok(Number.isSafeInteger(balance), "/auth/me reported no balance");
+  return balance;
+}
+
+/** Every cup answer the smoke saw, to check at the end that none carries the seed. */
+const cupBodies = [];
+
+/** One call to a cup route; `body` is the parsed JSON. */
+async function cupCall(method, path, { token, json, ca }) {
+  const response = await request(`${gameOrigin()}${path}`, {
+    method,
+    headers: token === undefined ? {} : { authorization: `Bearer ${token}` },
+    json,
+    ca
+  });
+  cupBodies.push(response.body);
+  return { status: response.status, body: JSON.parse(response.body) };
+}
+
+/** The current cup as the account sees it. */
+async function cupView(token, ca) {
+  const response = await cupCall("GET", "/cup/current", { token, ca });
+  assert.equal(response.status, 200, `GET /cup/current answered HTTP ${response.status}`);
+  return response.body;
+}
+
+/** register, withdraw or check-in for the given cup; fails unless the cup accepted it. */
+async function cupCommand(name, cupId, token, ca) {
+  const response = await cupCall("POST", `/cup/${name}`, { token, json: { cupId }, ca });
+  assert.equal(
+    response.status,
+    200,
+    `POST /cup/${name} answered HTTP ${response.status} ${JSON.stringify(response.body)}`
+  );
+  return response.body;
+}
+
 async function fetchRootCertificate() {
   const url = `${helperOrigin()}${ROOT_CERTIFICATE_PATH}`;
   let response;
@@ -221,6 +270,103 @@ await check(`seeded account ${account.username} logs in`, async () => {
   assert.deepEqual(await whoAmI(token, ca), { status: 200, username: account.username });
 });
 
+// --- Weekly Cup: registration and money, through Caddy ---
+// A different account than the one a person plays with: the last one in the seed file.
+const cupAccount = readSeedAccounts().at(-1);
+let cupToken;
+/** The cup, the fee and what the account must have after the checks: used again after the restart. */
+let cupExpectation;
+
+await check("the Weekly Cup is on: anyone can see the current cup", async () => {
+  const { cup, me } = await cupView(undefined, ca);
+  assert.equal(me, undefined, "an anonymous caller was told about an account");
+  assert.match(cup.id, /^cup-\d{4}-W\d{2}$/u);
+  assert.ok(cup.entryFee > 0 && cup.startsAt > cup.checkInOpensAt);
+  assert.equal(cup.prizePool, cup.guarantee + cup.entryFee * cup.entries, "prize pool");
+  assert.equal(
+    cup.seedCommitment === null,
+    cup.state === "registration",
+    "the seed commitment is published exactly from check-in on"
+  );
+});
+
+await check(`seeded account ${cupAccount.username} sees its own entry, balance and actions`, async () => {
+  cupToken = await login(cupAccount, ca);
+  const { me } = await cupView(cupToken, ca);
+  assert.equal(me.balance, await balanceOf(cupToken, ca), "the cup and the wallet disagree about the balance");
+  assert.deepEqual(Object.keys(me.actions).sort(), ["checkIn", "register", "withdraw"]);
+});
+
+const cupBefore = await cupView(cupToken, ca);
+// Withdrawing, which the checks need, is possible only until check-in opens.
+const withdrawOpen = cupBefore.cup.state === "registration" && cupBefore.now < cupBefore.cup.checkInOpensAt;
+if (!withdrawOpen) {
+  console.log(
+    `skip - Weekly Cup money checks: the cup is in "${cupBefore.cup.state}" and withdrawing is closed. ` +
+      "They need a cup that is open for registration: npm run cup:reset, then npm run cup:up."
+  );
+} else {
+  const { id: cupId, entryFee: fee } = cupBefore.cup;
+  const wasIn = cupBefore.me.entry?.state === "registered";
+  let start;
+  let attempt;
+
+  await check("the account starts outside the cup with enough coins for the fee", async () => {
+    const view = wasIn ? await cupCommand("withdraw", cupId, cupToken, ca) : cupBefore;
+    start = await balanceOf(cupToken, ca);
+    attempt = view.me.entry?.attempt ?? 0;
+    assert.notEqual(view.me.entry?.state, "registered");
+    assert.ok(start >= fee, `balance ${start} does not cover the fee ${fee}: check "extraCoins" in the seed file`);
+    assert.deepEqual(view.me.actions.register, { allowed: true });
+  });
+
+  await check("registering takes exactly the entry fee", async () => {
+    const entriesBefore = (await cupView(cupToken, ca)).cup.entries;
+    const view = await cupCommand("register", cupId, cupToken, ca);
+    assert.deepEqual(view.me.entry, { state: "registered", attempt: attempt + 1 });
+    assert.equal(view.cup.entries, entriesBefore + 1);
+    assert.equal(view.cup.prizePool, view.cup.guarantee + fee * view.cup.entries);
+    assert.equal(await balanceOf(cupToken, ca), start - fee);
+  });
+
+  await check("registering again takes nothing more", async () => {
+    const view = await cupCommand("register", cupId, cupToken, ca);
+    assert.deepEqual(view.me.entry, { state: "registered", attempt: attempt + 1 });
+    assert.equal(await balanceOf(cupToken, ca), start - fee);
+  });
+
+  await check("a refusal is a code: check-in is not open yet", async () => {
+    const response = await cupCall("POST", "/cup/check-in", { token: cupToken, json: { cupId }, ca });
+    assert.deepEqual(response, { status: 409, body: { error: "CUP_CHECK_IN_NOT_OPEN" } });
+  });
+
+  await check("withdrawing returns the whole fee", async () => {
+    const view = await cupCommand("withdraw", cupId, cupToken, ca);
+    assert.deepEqual(view.me.entry, { state: "withdrawn", attempt: attempt + 1 });
+    assert.equal(await balanceOf(cupToken, ca), start);
+  });
+
+  await check("registering after a withdrawal is a second attempt, with one fee held in the end", async () => {
+    const view = await cupCommand("register", cupId, cupToken, ca);
+    assert.deepEqual(view.me.entry, { state: "registered", attempt: attempt + 2 });
+    assert.equal(await balanceOf(cupToken, ca), start - fee);
+    cupExpectation = { cupId, entry: view.me.entry, balance: start - fee, start, wasIn };
+  });
+
+  await check("a cup route needs a signed-in account to change anything", async () => {
+    const response = await cupCall("POST", "/cup/withdraw", { json: { cupId }, ca });
+    assert.deepEqual(response, { status: 401, body: { error: "unauthorized" } });
+    assert.equal(await balanceOf(cupToken, ca), start - fee);
+  });
+}
+
+await check("no cup answer carries the seed", async () => {
+  assert.ok(cupBodies.length > 0);
+  for (const body of cupBodies) {
+    assert.doesNotMatch(body, /"seed"/u);
+  }
+});
+
 if (lan === undefined) {
   console.log("skip - no LAN address found, the phone path was not checked");
 } else {
@@ -235,11 +381,23 @@ if (lan === undefined) {
 
 if (quick) {
   console.log("skip - restart and reset checks (--quick)");
+  if (cupExpectation !== undefined && !cupExpectation.wasIn) {
+    await check("the cup account is left outside the cup, with the balance it started with", async () => {
+      await cupCommand("withdraw", cupExpectation.cupId, cupToken, ca);
+      assert.equal(await balanceOf(cupToken, ca), cupExpectation.start);
+    });
+  }
 } else {
   await check("data survives cup:down + cup:up", async () => {
     runStack("down");
     runStack("up");
     assert.deepEqual(await whoAmI(token, ca), { status: 200, username: account.username });
+    if (cupExpectation !== undefined) {
+      const view = await cupView(cupToken, ca);
+      assert.equal(view.cup.id, cupExpectation.cupId, "another cup is current after the restart");
+      assert.deepEqual(view.me.entry, cupExpectation.entry, "the cup entry did not survive the restart");
+      assert.equal(await balanceOf(cupToken, ca), cupExpectation.balance, "the fee did not survive the restart");
+    }
   });
 
   await check("data does not survive cup:reset, and cup:up seeds the accounts again", async () => {
@@ -248,6 +406,9 @@ if (quick) {
     assert.equal((await whoAmI(token, ca)).status, 401, "the old session outlived the reset");
     assert.equal(await fetchRootCertificate(), ca, "the reset replaced Caddy's root certificate");
     token = await login(account, ca);
+    const view = await cupView(await login(cupAccount, ca), ca);
+    assert.equal(view.me.entry, null, "a cup entry outlived the reset");
+    assert.equal(view.cup.entries, 0, "the new cup is not empty");
   });
 }
 
