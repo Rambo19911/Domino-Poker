@@ -21,6 +21,11 @@ describe("prizePool", () => {
     expect(prizePool(100)).toBe(2_200_000);
     expect(prizePool(998)).toBe(200_000 + 998 * 20_000);
   });
+
+  it("uses the fee and the guarantee a cup was created with when they are given", () => {
+    expect(prizePool(9, { entryFee: 100, guarantee: 1_000 })).toBe(1_900);
+    expect(prizePool(0, { entryFee: 100, guarantee: 1_000 })).toBe(1_000);
+  });
 });
 
 describe("splitPool", () => {

@@ -5,9 +5,15 @@
  */
 import { CUP_CONFIG } from "./config.js";
 
-/** `Guarantee + EntryFee × Field`. */
-export function prizePool(field: number): number {
-  return CUP_CONFIG.guarantee + CUP_CONFIG.entryFee * field;
+/** The two numbers a prize pool is built from. A cup keeps the ones it was created with. */
+export interface PoolTerms {
+  readonly entryFee: number;
+  readonly guarantee: number;
+}
+
+/** `Guarantee + EntryFee × Field`, by the config or by the terms of one cup. */
+export function prizePool(field: number, terms: PoolTerms = CUP_CONFIG): number {
+  return terms.guarantee + terms.entryFee * field;
 }
 
 /**

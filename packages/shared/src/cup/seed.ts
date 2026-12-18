@@ -40,6 +40,15 @@ export function hmacSha256(key: Uint8Array, message: Uint8Array): Uint8Array {
   return sha256(joined(masked(block, OUTER_PAD), inner));
 }
 
+/**
+ * `SeedCommitment`: SHA-256 of the seed's bytes, 64 lowercase hex characters.
+ * Published when check-in opens; the seed itself only after the cup, so anyone
+ * can check that the seed was not changed once the field was known.
+ */
+export function seedCommitment(seed: MasterSeed): string {
+  return hex(sha256(seed));
+}
+
 export function drawKey(seed: MasterSeed, stage: number, userId: string): DrawKey {
   return derive(seed, ["draw", stage, userId]);
 }

@@ -1,10 +1,10 @@
 /// <reference types="node" />
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 
 import { shuffleMultiplayerDominoSet } from "@domino-poker/core/multiplayer";
 import { describe, expect, it } from "vitest";
 
-import { dealSeed, drawKey, hmacSha256, tieKey } from "../../src/cup/seed.js";
+import { dealSeed, drawKey, hmacSha256, seedCommitment, tieKey } from "../../src/cup/seed.js";
 
 const hex = (bytes: Uint8Array): string => Buffer.from(bytes).toString("hex");
 const ascii = (text: string): Uint8Array => Uint8Array.from(Buffer.from(text, "ascii"));
@@ -135,5 +135,17 @@ describe("cup derivations from the MasterSeed", () => {
     expect(tiles(0)).toBe(tiles(0));
     expect(JSON.parse(tiles(0))).toHaveLength(28);
     expect(tiles(1)).not.toBe(tiles(0));
+  });
+});
+
+describe("seedCommitment", () => {
+  it("is SHA-256 of the seed's bytes in lowercase hex, as any standard tool gives it", () => {
+    const seed = pattern(32, 1);
+    expect(seedCommitment(seed)).toBe(createHash("sha256").update(seed).digest("hex"));
+    expect(seedCommitment(seed)).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("differs for a different seed", () => {
+    expect(seedCommitment(pattern(32, 1))).not.toBe(seedCommitment(pattern(32, 2)));
   });
 });
