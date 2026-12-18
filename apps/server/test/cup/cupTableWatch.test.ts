@@ -155,15 +155,21 @@ describe("everyone who watches a table", () => {
     const world = new NetWorld();
     const { clients, key } = await inPlay(world);
     const watchers = await crowd(world, 12);
+    const publicFramesMadeBy = (act: () => void): number => {
+      const stringify = vi.spyOn(JSON, "stringify");
+      act();
+      const made = stringify.mock.calls.filter(([value]) => (value as { type?: string } | null)?.type === "CUP_TABLE_PUBLIC");
+      stringify.mockRestore();
+      return made.length;
+    };
+
+    // While nobody watches, no public message is made at all.
+    expect(publicFramesMadeBy(() => moveAt(clients))).toBe(0);
     watchers.forEach((watcher) => watcher.watch(key));
     const had = watchers.map((watcher) => watcher.frames.length);
 
-    const stringify = vi.spyOn(JSON, "stringify");
-    moveAt(clients);
-    const serialized = stringify.mock.calls.filter(([value]) => (value as { type?: string } | null)?.type === "CUP_TABLE_PUBLIC");
-    stringify.mockRestore();
+    expect(publicFramesMadeBy(() => world.clock.runUntil(() => onTurn(clients) !== undefined))).toBe(1);
 
-    expect(serialized).toHaveLength(1);
     expect(watchers.map((watcher, index) => watcher.frames.length - had[index]!)).toEqual(watchers.map(() => 1));
     expect(new Set(watchers.map((watcher) => watcher.frames.at(-1))).size).toBe(1);
     expect(watchers[0]!.watched()!.events).toEqual(clients[0]!.table()!.events);

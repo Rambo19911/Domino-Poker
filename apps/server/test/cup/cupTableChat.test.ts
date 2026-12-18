@@ -319,6 +319,21 @@ describe("how often", () => {
     expect(textsOf(clients[1]!)).toEqual(["one", "one"]);
   });
 
+  it("the turn is the account's and not the name's: a watcher who is called what a seat is called has a turn of their own", async () => {
+    const world = new NetWorld();
+    world.usernames.set("eve", "ANN!");
+    const { clients, key } = await seated(world);
+    const [eve] = (await watching(world, key, ["eve"])) as [Client];
+
+    expect(clients[0]!.chat(key, "me")).toMatchObject({ ok: true });
+    expect(eve.chat(key, "me too")).toMatchObject({ ok: true });
+
+    expect(clients[1]!.lines().map((line) => line.message.author)).toEqual([
+      { role: "seat", userId: "ann", name: "ANN!", seat: 0 },
+      { role: "spectator", userId: "eve", name: "ANN!" }
+    ]);
+  });
+
   it("and the turn is the table's: a former player has one at their own table and one at the table they watch", async () => {
     const world = new NetWorld();
     const first = await seated(world, { rounds: 1 });

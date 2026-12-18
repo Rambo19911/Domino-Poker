@@ -28,8 +28,12 @@ const lineOf = (line: ChatMessage, author: cup.TableChatAuthor): cup.TableChatMe
 
 export class TableChat {
   private readonly chat: LobbyChat;
-  /** Who wrote each line the chat still holds, by the line's id. */
-  private readonly authors = new Map<string, cup.TableChatAuthor>();
+  /**
+   * Who wrote each line. Keyed by the chat's own line, and weakly: when the
+   * chat drops a line from its history, the author goes with it, and there is
+   * no second list to keep in step.
+   */
+  private readonly authors = new WeakMap<ChatMessage, cup.TableChatAuthor>();
 
   /** `filterText` masks blocked words: the function the lobby's chat is given, or none. */
   constructor(
@@ -61,21 +65,14 @@ export class TableChat {
     if (!result.ok) {
       return { ok: false, code: result.code === "RATE_LIMITED" ? "CUP_TABLE_CHAT_RATE_LIMITED" : "CUP_TABLE_CHAT_BAD_TEXT" };
     }
-    this.authors.set(result.message.id, author);
-    // The chat dropped its oldest line if it was full; its author goes the same way.
-    for (const oldest of this.authors.keys()) {
-      if (this.authors.size <= cup.CUP_TABLE_AUDIENCE.chat.historySize) {
-        break;
-      }
-      this.authors.delete(oldest);
-    }
+    this.authors.set(result.message, author);
     return { ok: true, message: lineOf(result.message, author) };
   }
 
   /** The lines the chat holds, oldest first, each as it was sent when it was written. */
   history(): cup.TableChatMessage[] {
     // Every line the chat holds was written through `post`, which named its author.
-    return this.chat.history().map((line) => lineOf(line, this.authors.get(line.id)!));
+    return this.chat.history().map((line) => lineOf(line, this.authors.get(line)!));
   }
 
   /** Whether the table has taken all the lines it takes in a second: the latest of them are in the chat's own history. */
