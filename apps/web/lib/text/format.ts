@@ -76,6 +76,11 @@ export function formatDuration(locale: Locale, minutes: number): string {
   return rest === 0 ? unit(hours, "hour") : `${unit(hours, "hour")} ${unit(rest, "minute")}`;
 }
 
+/** A length in whole seconds with the language's short unit: "60 secs", "60 sek." */
+export function formatSeconds(locale: Locale, seconds: number): string {
+  return new Intl.NumberFormat(intlLocale(locale), { style: "unit", unit: "second", unitDisplay: "short" }).format(seconds);
+}
+
 export function formatList(locale: Locale, items: readonly string[], type: "conjunction" | "disjunction"): string {
   return new Intl.ListFormat(intlLocale(locale), { type }).format(items);
 }

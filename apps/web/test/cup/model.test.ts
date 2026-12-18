@@ -79,6 +79,11 @@ describe("cupModel: everything the cup's screens draw, from one view", () => {
     expect(final?.minutes).toBeCloseTo(40 * cup.CUP_CONFIG.estimatedRoundMinutes);
   });
 
+  it("estimates the whole cup for a finalist: every stage and the wait before each", () => {
+    const model = cupModel(viewOf({ entries: 22 }));
+    expect(model.finalistMinutes).toBeCloseTo((7 + 20 + 40) * cup.CUP_CONFIG.estimatedRoundMinutes + 3);
+  });
+
   it("knows the balance and what registering leaves of it; a guest has neither", () => {
     const account = cupModel(viewOf({ balance: 61_240 }));
     expect(account.balance).toBe(61_240);

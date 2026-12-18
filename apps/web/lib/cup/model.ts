@@ -61,6 +61,8 @@ export interface CupModel {
   /** How many players the cup still needs to be played at all. */
   readonly missingPlayers: number;
   readonly stages: readonly CupStageRow[];
+  /** An estimate of the whole cup for one who plays every stage: the stages and the waits before them, in minutes. */
+  readonly finalistMinutes: number;
   /** Null for a guest. */
   readonly balance: number | null;
   readonly balanceAfterFee: number | null;
@@ -83,7 +85,10 @@ export function cupModel(view: cup.CupView): CupModel {
   const { phase, player } = cup.cupStatus(view);
   const drawn = phase === "starting" || phase === "running" || phase === "finished";
   const field = drawn ? summary.checkedIn : summary.entries;
-  const { minField, prizeWeights, estimatedRoundMinutes } = cup.CUP_CONFIG;
+  const { minField, prizeWeights, estimatedRoundMinutes, gapMs } = cup.CUP_CONFIG;
+  const stages = cup
+    .plan(Math.max(field, minField))
+    .map((stage) => ({ stage, minutes: stage.rounds * estimatedRoundMinutes }));
   const week = WEEK_IN_ID.exec(summary.id)?.[1];
   const amounts = cup.splitPool(summary.prizePool, prizeWeights);
   return {
@@ -101,7 +106,8 @@ export function cupModel(view: cup.CupView): CupModel {
     checkedIn: phase === "registration" ? null : summary.checkedIn,
     field,
     missingPlayers: Math.max(0, minField - field),
-    stages: cup.plan(Math.max(field, minField)).map((stage) => ({ stage, minutes: stage.rounds * estimatedRoundMinutes })),
+    stages,
+    finalistMinutes: stages.reduce((sum, row) => sum + row.minutes + gapMs / 60_000, 0),
     balance: view.me?.balance ?? null,
     balanceAfterFee: view.me === undefined ? null : view.me.balance - summary.entryFee,
     lastCup: null
