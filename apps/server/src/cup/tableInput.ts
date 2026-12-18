@@ -15,6 +15,12 @@ export interface CupTableInput {
    * they were played with.
    */
   readonly dealAttempt: number;
+  /**
+   * Rounds of the match: the `rounds` of the table's stage in the cup's plan.
+   * Which numbers can be played is the game's to say, and it says so when the
+   * table is opened; here it only has to be a whole number.
+   */
+  readonly rounds: number;
 }
 
 /**
@@ -43,6 +49,9 @@ export function tableInputProblem(input: CupTableInput): string | undefined {
   }
   if (!Number.isInteger(input.dealAttempt) || input.dealAttempt < 0) {
     return `The deal attempt must be a whole number from 0. Received ${input.dealAttempt}.`;
+  }
+  if (!Number.isInteger(input.rounds)) {
+    return `The table needs a whole number of rounds. Received ${String(input.rounds)}.`;
   }
   return undefined;
 }

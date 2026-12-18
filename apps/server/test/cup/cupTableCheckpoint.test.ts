@@ -406,7 +406,7 @@ describe("what a table refuses to be rebuilt from", () => {
         list(c, "rounds").push({ round, dealAttempt: 0, seats: [noPoints, noPoints, noPoints, noPoints] });
       }
     }],
-    ["of a match of another length", (c) => { at(c, "game.coreState").totalRounds = 5; }],
+    ["of a match of three and a half rounds", (c) => { at(c, "game.coreState").totalRounds = 3.5; }],
     ["on another move clock", (c) => { at(c, "game").turnDurationMs = 10_000; }],
     ["whose points do not add up to the game's scores", (c) => { at(c, "rounds.0.seats.1").points = 1 + (at(c, "rounds.0.seats.1").points as number); }],
     ["where a person's seat is a bot in the game", (c) => { at(c, "game.coreState.players.0").isAI = true; }],

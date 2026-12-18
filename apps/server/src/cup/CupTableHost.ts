@@ -128,6 +128,8 @@ export class CupTableHost {
   readonly key: cup.TableKey;
   private readonly masterSeed: cup.MasterSeed;
   private readonly dealAttempt: number;
+  /** Rounds of the match, as the table's stage plays them. */
+  private readonly totalRounds: number;
   private readonly gameId: string;
   private readonly clock: Clock;
   private readonly pace: Pace;
@@ -163,6 +165,7 @@ export class CupTableHost {
     this.key = { cupId: input.cupId, stage, tableNo };
     this.masterSeed = input.masterSeed;
     this.dealAttempt = input.dealAttempt;
+    this.totalRounds = input.rounds;
     this.gameId = `${input.cupId}:${stage}:${tableNo}`;
     this.clock = deps.clock;
     this.pace = deps.pace;
@@ -204,7 +207,7 @@ export class CupTableHost {
       requestId: "cup:create",
       seed: this.dealSeedOf(1),
       humanSeatIndices: this.seats.filter((seat) => seat.kind === "user").map((seat) => seat.seat),
-      numberOfRounds: cup.CUP_CONFIG.roundsPerMatch,
+      numberOfRounds: this.totalRounds,
       turnDurationMs: cup.CUP_CONFIG.moveClockMs
     });
   }
@@ -363,7 +366,7 @@ export class CupTableHost {
 
   private endRound(): void {
     this.rounds = [...this.rounds, this.roundJustPlayed()];
-    if (this.rounds.length < cup.CUP_CONFIG.roundsPerMatch) {
+    if (this.rounds.length < this.totalRounds) {
       this.phase = { kind: "saving", rounds: this.rounds.length };
       const checkpoint = takeCheckpoint({
         key: this.key,
@@ -472,8 +475,8 @@ export class CupTableHost {
   private must(command: MultiplayerCommand): readonly SequencedRoomEvent[] {
     const result = this.engine.dispatch(command);
     if (!result.accepted) {
-      const codes = result.errors.map((error) => error.code).join(", ");
-      throw new Error(`Cup table ${this.gameId}: ${command.type} was refused (${codes}).`);
+      const reasons = result.errors.map((error) => `${error.code}: ${error.message}`).join("; ");
+      throw new Error(`Cup table ${this.gameId}: ${command.type} was refused (${reasons}).`);
     }
     return result.events;
   }

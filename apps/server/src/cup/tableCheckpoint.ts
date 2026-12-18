@@ -97,7 +97,7 @@ const coreState = z.strictObject({
   dealerIndex: seatIndex,
   // Held to the number of finished rounds below.
   currentRound: z.number(),
-  totalRounds: z.literal(cup.CUP_CONFIG.roundsPerMatch),
+  totalRounds: z.number().int(),
   phase: z.literal("roundEnd"),
   lastRoundWinnerIndex: seatIndex.optional(),
   currentTrick: z.tuple([]),
@@ -182,6 +182,10 @@ export function checkpointFor(input: CupTableInput, value: unknown): CupTableChe
   const { stage, tableNo, seats } = input.table;
   if (checkpoint.cupId !== input.cupId || checkpoint.stage !== stage || checkpoint.tableNo !== tableNo) {
     throw new Error("This is a checkpoint of another table.");
+  }
+  const { totalRounds } = checkpoint.game.coreState;
+  if (totalRounds !== input.rounds) {
+    throw new Error(`This is a checkpoint of a match of ${totalRounds} rounds, and the table plays ${input.rounds}.`);
   }
   const sameSeat = (mine: cup.Seat, theirs: CheckpointSeat): boolean =>
     mine.kind === "user" ? theirs.kind === "user" && theirs.userId === mine.userId : theirs.kind === "filler";

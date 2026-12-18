@@ -84,7 +84,7 @@ describe("a cup table's deals come from the cup's seed", () => {
     expect(handsOf(renamed)).toEqual(handsOf(openTable()));
   });
 
-  it("plays the cup's number of rounds on the cup's move clock", () => {
+  it("plays the rounds it is opened with on the cup's move clock", () => {
     const world = openTable();
     world.table.start();
     world.clock.advance(PACE.botPaceMs);
