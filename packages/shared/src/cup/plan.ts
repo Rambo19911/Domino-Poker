@@ -22,6 +22,8 @@ interface StageShape {
   /** People entering the stage. */
   readonly players: number;
   readonly tables: number;
+  /** Rounds every table of the stage plays: `CUP_CONFIG.roundsByStage` for the stage's name. */
+  readonly rounds: number;
 }
 
 /** Stage 0 of a field above four: the only stage with a runners-up race. */
@@ -53,6 +55,7 @@ export type Stage = HeatsStage | KnockoutStage | FinalStage;
 export type AdvancingStage = HeatsStage | KnockoutStage;
 
 const SEATS = CUP_CONFIG.tableSize;
+const roundsOf = (name: StageName): number => CUP_CONFIG.roundsByStage[name];
 /** Largest stage the client calls the semifinals. */
 const SEMIFINAL_PLAYERS = SEATS * SEATS;
 
@@ -68,6 +71,7 @@ export function plan(n: number): Stage[] {
     name: "heats",
     players: n,
     tables,
+    rounds: roundsOf("heats"),
     lucky: through - tables,
     bots: tables * SEATS - n
   };
@@ -89,13 +93,8 @@ function knockoutStages(players: number): KnockoutStage[] {
   const stages: KnockoutStage[] = [];
   for (let left = players; left > SEATS; ) {
     const rule = halvesToPowerOfFour(left) ? "top2" : "win";
-    stages.push({
-      index: stages.length + 1,
-      rule,
-      name: left <= SEMIFINAL_PLAYERS ? "semifinals" : "roundOf",
-      players: left,
-      tables: left / SEATS
-    });
+    const name = left <= SEMIFINAL_PLAYERS ? "semifinals" : "roundOf";
+    stages.push({ index: stages.length + 1, rule, name, players: left, tables: left / SEATS, rounds: roundsOf(name) });
     left = rule === "top2" ? left / 2 : left / SEATS;
   }
   return stages;
@@ -111,5 +110,5 @@ function halvesToPowerOfFour(players: number): boolean {
 }
 
 function finalStage(index: number, players: number): FinalStage {
-  return { index, rule: "final", name: "final", players, tables: 1, bots: SEATS - players };
+  return { index, rule: "final", name: "final", players, tables: 1, rounds: roundsOf("final"), bots: SEATS - players };
 }

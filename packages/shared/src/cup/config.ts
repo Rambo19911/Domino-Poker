@@ -5,6 +5,8 @@
  * player sees cannot differ from what the server does. Durations are milliseconds.
  */
 
+import type { StageName } from "./plan.js";
+
 /** ISO weekday: Monday is 1, Sunday is 7. */
 export type IsoWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
@@ -24,7 +26,12 @@ export interface CupConfig {
   readonly minField: number;
   /** Seats at a table. The stage path in `plan` is built for exactly four. */
   readonly tableSize: 4;
-  readonly roundsPerMatch: number;
+  /**
+   * Rounds a table plays, by what its stage is called. The later the stage, the
+   * more rounds: fewer rounds leave more to the luck of the deal. Only `plan`
+   * reads this; everything else reads the `rounds` of a stage.
+   */
+  readonly roundsByStage: Readonly<Record<StageName, number>>;
   /**
    * Time for one bid or move. When it runs out the move is made for the player
    * and the turn passes. There is no reserve and no limit on a stage: every
@@ -61,7 +68,7 @@ export const CUP_CONFIG: CupConfig = deepFreeze({
   guarantee: 200_000,
   minField: 9,
   tableSize: 4,
-  roundsPerMatch: 3,
+  roundsByStage: { heats: 7, roundOf: 7, semifinals: 20, final: 40 },
   moveClockMs: 30_000,
   timeoutsToAutopilot: 2,
   gapMs: 60_000,

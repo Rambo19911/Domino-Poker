@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { CUP_CONFIG } from "../../src/cup/config.js";
 import { plan, type Stage } from "../../src/cup/plan.js";
 
 /** Players who leave a stage for the next one, by the stage's own rule. */
@@ -21,60 +22,86 @@ const isPowerOfTwo = (value: number): boolean => Number.isInteger(Math.log2(valu
 describe("plan: the examples of the rules page", () => {
   it("9 players: 3 heats tables with 3 bots, winners plus 1 runner-up, then the final", () => {
     expect(plan(9)).toEqual([
-      { index: 0, rule: "heats", name: "heats", players: 9, tables: 3, lucky: 1, bots: 3 },
-      { index: 1, rule: "final", name: "final", players: 4, tables: 1, bots: 0 }
+      { index: 0, rule: "heats", name: "heats", players: 9, tables: 3, lucky: 1, bots: 3, rounds: 7 },
+      { index: 1, rule: "final", name: "final", players: 4, tables: 1, bots: 0, rounds: 40 }
     ]);
   });
 
   it("22 players: 6 heats tables with 2 bots, 6 + 2 through, semifinals, final", () => {
     expect(plan(22)).toEqual([
-      { index: 0, rule: "heats", name: "heats", players: 22, tables: 6, lucky: 2, bots: 2 },
-      { index: 1, rule: "top2", name: "semifinals", players: 8, tables: 2 },
-      { index: 2, rule: "final", name: "final", players: 4, tables: 1, bots: 0 }
+      { index: 0, rule: "heats", name: "heats", players: 22, tables: 6, lucky: 2, bots: 2, rounds: 7 },
+      { index: 1, rule: "top2", name: "semifinals", players: 8, tables: 2, rounds: 20 },
+      { index: 2, rule: "final", name: "final", players: 4, tables: 1, bots: 0, rounds: 40 }
     ]);
   });
 
   it("100 players: 25 full heats tables, 25 + 7 through, 32 (top two), 16, final", () => {
     expect(plan(100)).toEqual([
-      { index: 0, rule: "heats", name: "heats", players: 100, tables: 25, lucky: 7, bots: 0 },
-      { index: 1, rule: "top2", name: "roundOf", players: 32, tables: 8 },
-      { index: 2, rule: "win", name: "semifinals", players: 16, tables: 4 },
-      { index: 3, rule: "final", name: "final", players: 4, tables: 1, bots: 0 }
+      { index: 0, rule: "heats", name: "heats", players: 100, tables: 25, lucky: 7, bots: 0, rounds: 7 },
+      { index: 1, rule: "top2", name: "roundOf", players: 32, tables: 8, rounds: 7 },
+      { index: 2, rule: "win", name: "semifinals", players: 16, tables: 4, rounds: 20 },
+      { index: 3, rule: "final", name: "final", players: 4, tables: 1, bots: 0, rounds: 40 }
     ]);
   });
 
   it("298 players: 75 heats tables with 2 bots, 75 + 53 through, 128 (top two), 64, 16, final", () => {
     expect(plan(298)).toEqual([
-      { index: 0, rule: "heats", name: "heats", players: 298, tables: 75, lucky: 53, bots: 2 },
-      { index: 1, rule: "top2", name: "roundOf", players: 128, tables: 32 },
-      { index: 2, rule: "win", name: "roundOf", players: 64, tables: 16 },
-      { index: 3, rule: "win", name: "semifinals", players: 16, tables: 4 },
-      { index: 4, rule: "final", name: "final", players: 4, tables: 1, bots: 0 }
+      { index: 0, rule: "heats", name: "heats", players: 298, tables: 75, lucky: 53, bots: 2, rounds: 7 },
+      { index: 1, rule: "top2", name: "roundOf", players: 128, tables: 32, rounds: 7 },
+      { index: 2, rule: "win", name: "roundOf", players: 64, tables: 16, rounds: 7 },
+      { index: 3, rule: "win", name: "semifinals", players: 16, tables: 4, rounds: 20 },
+      { index: 4, rule: "final", name: "final", players: 4, tables: 1, bots: 0, rounds: 40 }
     ]);
   });
 
   it("998 players: 250 heats tables with 2 bots, 250 + 6 through, 256, 64, 16, final", () => {
     expect(plan(998)).toEqual([
-      { index: 0, rule: "heats", name: "heats", players: 998, tables: 250, lucky: 6, bots: 2 },
-      { index: 1, rule: "win", name: "roundOf", players: 256, tables: 64 },
-      { index: 2, rule: "win", name: "roundOf", players: 64, tables: 16 },
-      { index: 3, rule: "win", name: "semifinals", players: 16, tables: 4 },
-      { index: 4, rule: "final", name: "final", players: 4, tables: 1, bots: 0 }
+      { index: 0, rule: "heats", name: "heats", players: 998, tables: 250, lucky: 6, bots: 2, rounds: 7 },
+      { index: 1, rule: "win", name: "roundOf", players: 256, tables: 64, rounds: 7 },
+      { index: 2, rule: "win", name: "roundOf", players: 64, tables: 16, rounds: 7 },
+      { index: 3, rule: "win", name: "semifinals", players: 16, tables: 4, rounds: 20 },
+      { index: 4, rule: "final", name: "final", players: 4, tables: 1, bots: 0, rounds: 40 }
     ]);
+  });
+});
+
+describe("plan: how many rounds a table of a stage plays", () => {
+  it("the heats and the stages before the semifinals play 7, the semifinals 20, the final 40", () => {
+    expect(plan(298).map((stage) => [stage.name, stage.players, stage.rounds])).toEqual([
+      ["heats", 298, 7],
+      ["roundOf", 128, 7],
+      ["roundOf", 64, 7],
+      ["semifinals", 16, 20],
+      ["final", 4, 40]
+    ]);
+  });
+
+  it("a field of four or fewer plays only the final, and plays the final's 40", () => {
+    for (const n of [1, 2, 3, 4]) {
+      expect(plan(n).map((stage) => stage.rounds)).toEqual([40]);
+    }
+  });
+
+  it("for every field size each stage plays what the config says for its name", () => {
+    for (let n = 1; n <= 2000; n += 1) {
+      for (const stage of plan(n)) {
+        expect(stage.rounds, `plan(${n}) stage ${stage.index}`).toBe(CUP_CONFIG.roundsByStage[stage.name]);
+      }
+    }
   });
 });
 
 describe("plan: small fields", () => {
   it("four or fewer players go straight to one final table, bots fill the empty seats", () => {
-    expect(plan(4)).toEqual([{ index: 0, rule: "final", name: "final", players: 4, tables: 1, bots: 0 }]);
-    expect(plan(3)).toEqual([{ index: 0, rule: "final", name: "final", players: 3, tables: 1, bots: 1 }]);
-    expect(plan(1)).toEqual([{ index: 0, rule: "final", name: "final", players: 1, tables: 1, bots: 3 }]);
+    expect(plan(4)).toEqual([{ index: 0, rule: "final", name: "final", players: 4, tables: 1, bots: 0, rounds: 40 }]);
+    expect(plan(3)).toEqual([{ index: 0, rule: "final", name: "final", players: 3, tables: 1, bots: 1, rounds: 40 }]);
+    expect(plan(1)).toEqual([{ index: 0, rule: "final", name: "final", players: 1, tables: 1, bots: 3, rounds: 40 }]);
   });
 
   it("five players need heats: two tables, both runners-up advance", () => {
     expect(plan(5)).toEqual([
-      { index: 0, rule: "heats", name: "heats", players: 5, tables: 2, lucky: 2, bots: 3 },
-      { index: 1, rule: "final", name: "final", players: 4, tables: 1, bots: 0 }
+      { index: 0, rule: "heats", name: "heats", players: 5, tables: 2, lucky: 2, bots: 3, rounds: 7 },
+      { index: 1, rule: "final", name: "final", players: 4, tables: 1, bots: 0, rounds: 40 }
     ]);
   });
 

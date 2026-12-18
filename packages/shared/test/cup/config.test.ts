@@ -1,3 +1,4 @@
+import { applyCommand } from "@domino-poker/core/multiplayer";
 import { describe, expect, it } from "vitest";
 
 import { CUP_CONFIG } from "../../src/cup/config.js";
@@ -9,7 +10,7 @@ describe("CUP_CONFIG", () => {
       guarantee: 200_000,
       minField: 9,
       tableSize: 4,
-      roundsPerMatch: 3,
+      roundsByStage: { heats: 7, roundOf: 7, semifinals: 20, final: 40 },
       moveClockMs: 30_000,
       timeoutsToAutopilot: 2,
       gapMs: 60_000,
@@ -19,6 +20,23 @@ describe("CUP_CONFIG", () => {
       prizeWeights: [50, 25, 15, 10],
       schedule: { weekday: 6, hour: 20, minute: 0, timeZone: "Europe/Riga" }
     });
+  });
+
+  it("every number of rounds is one the game can play, and none can be changed", () => {
+    for (const [stage, rounds] of Object.entries(CUP_CONFIG.roundsByStage)) {
+      const created = applyCommand(undefined, {
+        type: "CREATE_GAME",
+        gameId: "rounds-of-" + stage,
+        requestId: "create",
+        seed: "any",
+        numberOfRounds: rounds
+      });
+      expect(created.errors, stage).toEqual([]);
+      expect(created.nextState?.coreState.totalRounds, stage).toBe(rounds);
+    }
+    expect(() => {
+      (CUP_CONFIG.roundsByStage as { final: number }).final = 1;
+    }).toThrow(TypeError);
   });
 
   it("pays every seat of the final table and the weights are percentages", () => {
