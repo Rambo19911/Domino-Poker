@@ -50,7 +50,10 @@ export interface CupConfig {
   readonly dealPauseMs: number;
   /** How long a finished round's result stays before the next deal. There is none after the last round. */
   readonly roundPauseMs: number;
-  /** Between the last table ending and the next stage's draw. */
+  /**
+   * Between a stage's draw and the start of its play, the heats included: the
+   * tables are open and count down, and nobody holds a tile yet.
+   */
   readonly gapMs: number;
   readonly checkInWindowMs: number;
   /** How long after the start the server may still begin the cup. */
