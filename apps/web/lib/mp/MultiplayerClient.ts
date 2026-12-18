@@ -97,6 +97,12 @@ const DEFAULT_PING_INTERVAL_MS = 15_000;
  * spēlētājs negaida pie beigta savienojuma; pietiekams lēnam mobilajam tīklam pēc pamošanās.
  */
 const PONG_TIMEOUT_MS = 5_000;
+/**
+ * Cik ilgi viens mēģinājums drīkst gaidīt WELCOME no brīža, kad socket tika izveidots. Starpniekserveris
+ * var turēt savienojuma pieprasījumu bez atbildes, un telefons var zaudēt tīklu handshake vidū; pārlūks
+ * pats tad gaida minūtēm, un `online`/`visible` handshake neaiztiek. Normāls handshake ilgst < 2 s.
+ */
+const HANDSHAKE_TIMEOUT_MS = 10_000;
 
 /**
  * Reconnect aizkaves izkliede (jitter) — formula dzīvo tikai šeit. Pēc servera restarta visi
@@ -135,6 +141,7 @@ export class MultiplayerClient {
   private reconnectTimer: TimerHandle | undefined;
   private pingTimer: TimerHandle | undefined;
   private pongTimer: TimerHandle | undefined;
+  private handshakeTimer: TimerHandle | undefined;
   private stopWatchingConnectivity: (() => void) | undefined;
   private requestSeq = 0;
   private socketGeneration = 0;
@@ -299,6 +306,8 @@ export class MultiplayerClient {
   private openSocket(): void {
     this.welcomed = false;
     const generation = (this.socketGeneration += 1);
+    // Neviens cits handshake timeris šeit vairs nav: tos atceļ WELCOME, aizvēršana un `stop`.
+    this.handshakeTimer = this.setTimeoutFn(() => this.dropSocket(), HANDSHAKE_TIMEOUT_MS);
     this.socket = this.options.socketFactory(this.options.url, {
       onOpen: () => {
         if (this.isCurrentSocket(generation)) this.handleOpen();
@@ -379,6 +388,7 @@ export class MultiplayerClient {
     }
 
     if (event.type === "WELCOME") {
+      this.handshakeTimer = this.cancelTimer(this.handshakeTimer);
       this.reconnectAttempt = 0;
       this.options.onReconnectToken?.(event.reconnectToken);
       if (!this.welcomed) {
@@ -432,6 +442,7 @@ export class MultiplayerClient {
     this.socket = undefined;
     this.snapshotRequest = undefined;
     this.stopPing();
+    this.handshakeTimer = this.cancelTimer(this.handshakeTimer);
     if (this.closedByUser) return;
     if (code === CLOSE_SUPERSEDED) {
       // Cits savienojums (cits tabs) pārņēma šo clientId — NEatkārtojam savienojumu,
@@ -512,6 +523,7 @@ export class MultiplayerClient {
 
   private clearTimers(): void {
     this.stopPing();
+    this.handshakeTimer = this.cancelTimer(this.handshakeTimer);
     this.reconnectTimer = this.cancelTimer(this.reconnectTimer);
   }
 

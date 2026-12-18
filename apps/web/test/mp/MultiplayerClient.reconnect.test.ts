@@ -71,6 +71,7 @@ interface Timer {
 // Klienta noklusējuma skaitļi, kā tos redz spēlētājs (testi tos nepārraksta, lai tie būtu piesieti).
 const PING_INTERVAL_MS = 15_000;
 const PONG_TIMEOUT_MS = 5_000;
+const HANDSHAKE_TIMEOUT_MS = 10_000;
 /** Pirmā reconnect aizkave ar nejaušības avotu 0 (`shortestDelays`): puse no 500 ms. */
 const FIRST_RECONNECT_DELAY_MS = 250;
 const shortestDelays = { random: () => 0 };
@@ -287,7 +288,8 @@ describe("MultiplayerClient liveness: a PING must be answered", () => {
 
     sockets[0]!.pong();
     sockets[0]!.serverClose(1006);
-    advance(60_000);
+    // Within the new socket's handshake window: anything opened now would be the old socket's doing.
+    advance(HANDSHAKE_TIMEOUT_MS - 1);
 
     expect(sockets).toHaveLength(2);
     expect(sockets[1]!.closed).toBe(false);
@@ -299,7 +301,7 @@ describe("MultiplayerClient liveness: a PING must be answered", () => {
 
     advance(PING_INTERVAL_MS);
     sockets[0]!.serverClose(4002);
-    advance(60_000);
+    advance(FIRST_RECONNECT_DELAY_MS + HANDSHAKE_TIMEOUT_MS - 1);
 
     expect(sockets).toHaveLength(2);
     expect(sockets[1]!.closed).toBe(false);
@@ -331,8 +333,8 @@ describe("MultiplayerClient when the browser says the network is back (online)",
     browser.online();
 
     expect(sockets).toHaveLength(2);
-    expect(pendingDelays()).toEqual([]);
-    advance(60_000);
+    expect(pendingDelays()).toEqual([HANDSHAKE_TIMEOUT_MS]);
+    advance(HANDSHAKE_TIMEOUT_MS - 1);
     expect(sockets).toHaveLength(2);
   });
 
@@ -386,8 +388,8 @@ describe("MultiplayerClient when the page is visible again", () => {
     browser.visible();
 
     expect(sockets).toHaveLength(2);
-    expect(pendingDelays()).toEqual([]);
-    advance(60_000);
+    expect(pendingDelays()).toEqual([HANDSHAKE_TIMEOUT_MS]);
+    advance(HANDSHAKE_TIMEOUT_MS - 1);
     expect(sockets).toHaveLength(2);
   });
 
@@ -470,7 +472,7 @@ describe("MultiplayerClient when the page is visible again", () => {
 
     expect(sockets).toHaveLength(1);
     expect(sockets[0]!.sent.map((message) => message.type)).toEqual(["HELLO"]);
-    expect(pendingDelays()).toEqual([PING_INTERVAL_MS]);
+    expect(pendingDelays()).toEqual([HANDSHAKE_TIMEOUT_MS, PING_INTERVAL_MS]);
   });
 
   it.each([
@@ -482,9 +484,77 @@ describe("MultiplayerClient when the page is visible again", () => {
     for (const event of events) browser[event]();
 
     expect(sockets).toHaveLength(2);
+    expect(pendingDelays()).toEqual([HANDSHAKE_TIMEOUT_MS]);
+    advance(HANDSHAKE_TIMEOUT_MS - 1);
+    expect(sockets).toHaveLength(2);
+  });
+});
+
+describe("MultiplayerClient gives up a handshake that never ends", () => {
+  // A proxy can hold an upgrade without an answer, and a phone can lose its network mid-handshake:
+  // the browser itself may wait for minutes. Nothing else would end such an attempt, because
+  // `visible` and `online` leave a handshake alone.
+  it.each([
+    ["the socket never opens", (_socket: FakeSocket) => undefined],
+    ["the socket opens, but WELCOME never comes", (socket: FakeSocket) => socket.open()]
+  ])("drops it after %s for 10 s, and tries again", (_name, reach) => {
+    const { client, sockets, advance } = buildHarness(shortestDelays);
+    client.connect();
+    reach(sockets[0]!);
+
+    advance(HANDSHAKE_TIMEOUT_MS - 1);
+    expect(sockets[0]!.closed).toBe(false);
+    advance(1);
+    expect(sockets[0]!.closed).toBe(true);
+
+    advance(FIRST_RECONNECT_DELAY_MS);
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("keeps a socket welcomed in time, and its late close of the dropped one opens nothing", () => {
+    const { client, sockets, advance, pendingDelays } = buildHarness(shortestDelays);
+    client.connect();
+    sockets[0]!.open();
+    advance(HANDSHAKE_TIMEOUT_MS - 1);
+    sockets[0]!.welcome();
+
+    expect(pendingDelays()).toEqual([PING_INTERVAL_MS]);
+    advance(1);
+    expect(sockets[0]!.closed).toBe(false);
+    expect(sockets).toHaveLength(1);
+  });
+
+  it("opens nothing more when the dropped socket's own close arrives later", () => {
+    const { client, sockets, advance } = buildHarness(shortestDelays);
+    client.connect();
+    advance(HANDSHAKE_TIMEOUT_MS);
+    sockets[0]!.serverClose();
+
+    advance(FIRST_RECONNECT_DELAY_MS);
+    expect(sockets).toHaveLength(2);
+    advance(HANDSHAKE_TIMEOUT_MS - 1);
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("forgets the handshake deadline of a socket that closed by itself, so it reconnects once", () => {
+    const { client, sockets, advance, pendingDelays } = buildHarness({ random: () => 0.999 });
+    client.connect();
+    advance(HANDSHAKE_TIMEOUT_MS - 100);
+    sockets[0]!.serverClose();
+
+    expect(pendingDelays()).toHaveLength(1);
+    advance(HANDSHAKE_TIMEOUT_MS - 1);
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("holds no handshake timer once the user has closed", () => {
+    const { client, sockets, advance, pendingDelays } = buildHarness(shortestDelays);
+    client.connect();
+    client.close();
+
     expect(pendingDelays()).toEqual([]);
     advance(60_000);
-    expect(sockets).toHaveLength(2);
+    expect(sockets).toHaveLength(1);
   });
 });
 
