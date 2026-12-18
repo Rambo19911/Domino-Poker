@@ -10,6 +10,7 @@ import {
   MOVE_CLOCK,
   DEAL_PAUSE,
   openTable,
+  ROUND_PAUSE,
   PACE,
   playOut,
   playWith,
@@ -89,7 +90,7 @@ describe("a table plays the number of rounds it is opened with", () => {
     expect(world.table.publicView().seats.map((seat) => seat.points)).toEqual(result.seats.map((seat) => seat.points));
   });
 
-  it("four players who use the whole clock every time: a round lasts its deal pause, 32 move clocks and 32 server paces", () => {
+  it("four players who use the whole clock every time: a round lasts its deal pause, 32 move clocks and 32 server paces, and a round pause follows all but the last", () => {
     const rounds = 2;
     const world = openTable({ rounds });
     const startedAt = world.clock.now();
@@ -102,7 +103,8 @@ describe("a table plays the number of rounds it is opened with", () => {
       return world.table.state() === "complete";
     });
 
-    expect(world.clock.now() - startedAt).toBe(rounds * (DEAL_PAUSE + 32 * (MOVE_CLOCK + PACE.botPaceMs)));
+    const round = DEAL_PAUSE + 32 * (MOVE_CLOCK + PACE.botPaceMs);
+    expect(world.clock.now() - startedAt).toBe(rounds * round + (rounds - 1) * ROUND_PAUSE);
   });
 });
 

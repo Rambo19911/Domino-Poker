@@ -73,7 +73,8 @@ export interface CupTableListener {
   /**
    * A round that is not the last is over. The next round is dealt only after
    * `checkpointSaved(checkpoint.rounds.length)`: a table must never be ahead of
-   * what a restart could rebuild.
+   * what a restart could rebuild. It is not dealt sooner than one round pause
+   * after the round ended either; whichever comes later decides.
    */
   onCheckpoint(checkpoint: CupTableCheckpoint): void;
   /** The match is over. Called once. */
@@ -128,8 +129,10 @@ type Live =
   | { readonly kind: "countdown"; readonly startsAt: number }
   | { readonly kind: "dealing"; readonly until: number }
   | { readonly kind: "play" }
-  /** Round `round` is over, until its checkpoint is saved. */
-  | { readonly kind: "saving"; readonly round: number };
+  /** Round `round` is over and on show, until `shownUntil` at least; its checkpoint is not saved yet. */
+  | { readonly kind: "saving"; readonly round: number; readonly shownUntil: number }
+  /** Round `round` is over, on show and saved: the next round is dealt at `until`. */
+  | { readonly kind: "round_result"; readonly round: number; readonly until: number };
 
 type Phase =
   | Live
@@ -305,7 +308,7 @@ export class CupTableHost {
     }
     this.seats = withSeat(this.seats, { ...seat, control: cup.controlAfter(seat.control, "resumed") });
     if (seat.control.control !== "player") {
-      this.tell("update", () => this.listener.onUpdate({ events: [] }));
+      this.viewsChanged();
     }
     return OK;
   }
@@ -318,19 +321,28 @@ export class CupTableHost {
     }
     if (seat.presence !== presence) {
       this.seats = withSeat(this.seats, { ...seat, presence });
-      this.tell("update", () => this.listener.onUpdate({ events: [] }));
+      this.viewsChanged();
     }
     return OK;
   }
 
-  /** The checkpoint of `rounds` finished rounds is safe: deal the next round. */
+  /**
+   * The checkpoint of `rounds` finished rounds is safe. The next round is dealt
+   * when the round's result has been on show for its pause: now, if the write
+   * took longer than that.
+   */
   checkpointSaved(rounds: number): void {
     if (this.phase.kind !== "saving" || this.phase.round !== rounds) {
       return;
     }
-    const events = this.dealRound(rounds + 1);
-    this.phase = this.dealing();
-    this.publish(events);
+    const { round, shownUntil } = this.phase;
+    if (this.clock() >= shownUntil) {
+      this.dealAfter(round);
+      return;
+    }
+    this.phase = { kind: "round_result", round, until: shownUntil };
+    this.pacing.schedule(shownUntil, () => this.dealAfter(round));
+    this.viewsChanged();
   }
 
   /**
@@ -367,7 +379,7 @@ export class CupTableHost {
   private countdown(startsAt: number): Phase {
     this.pacing.schedule(startsAt, () => {
       this.phase = this.dealing();
-      this.tell("update", () => this.listener.onUpdate({ events: [] }));
+      this.viewsChanged();
     });
     return { kind: "countdown", startsAt };
   }
@@ -383,6 +395,13 @@ export class CupTableHost {
       this.step();
     });
     return { kind: "dealing", until };
+  }
+
+  /** Deals the round after `round` and puts it on show. */
+  private dealAfter(round: number): void {
+    const events = this.dealRound(round + 1);
+    this.phase = this.dealing();
+    this.publish(events);
   }
 
   // ---- the loop ----
@@ -423,7 +442,9 @@ export class CupTableHost {
   private endRound(): void {
     this.rounds = [...this.rounds, this.roundJustPlayed()];
     if (this.rounds.length < this.totalRounds) {
-      this.phase = { kind: "saving", round: this.rounds.length };
+      const shownUntil = this.clock() + cup.CUP_CONFIG.roundPauseMs;
+      this.phase = { kind: "saving", round: this.rounds.length, shownUntil };
+      this.viewsChanged();
       const checkpoint = takeCheckpoint({
         key: this.key,
         rounds: this.rounds,
@@ -434,7 +455,7 @@ export class CupTableHost {
       this.tell("checkpoint", () => this.listener.onCheckpoint(checkpoint));
       return;
     }
-    // After the last round this only closes the game: nothing is dealt.
+    // After the last round there is no pause, and this only closes the game: nothing is dealt.
     const events = this.must({ type: "START_NEXT_ROUND", gameId: this.gameId, requestId: "cup:close" });
     const result = cup.matchResult({ key: this.key, seats: this.seats, masterSeed: this.masterSeed, rounds: this.rounds });
     this.phase = { kind: "over", result };
@@ -541,6 +562,11 @@ export class CupTableHost {
     if (events.length > 0) {
       this.tell("update", () => this.listener.onUpdate({ events }));
     }
+  }
+
+  /** The views are new though the game told nothing: a seat or the table's moment changed. */
+  private viewsChanged(): void {
+    this.tell("update", () => this.listener.onUpdate({ events: [] }));
   }
 
   /**

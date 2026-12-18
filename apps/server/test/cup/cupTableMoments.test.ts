@@ -9,8 +9,10 @@ import {
   handsOf,
   MOVE_CLOCK,
   openTable,
+  PACE,
   playWith,
   restoreTable,
+  ROUND_PAUSE,
   sightOf,
   tilesIn,
   turnOf,
@@ -236,5 +238,156 @@ describe("the deal pause: a deal is shown before its first turn opens", () => {
       rebuilt.clock.advance(1);
       expect(rebuilt.table.publicView().game.deadlineAt).toBe(rebuilt.clock.now() + MOVE_CLOCK);
     }
+  });
+});
+
+describe("between rounds: a round's result stays on show before the next deal", () => {
+  /** Four instant players play until round `round` is over and recorded. Returns that instant. */
+  function endOfRound(world: World, round: number): number {
+    playWith(world, FOUR, () => world.checkpoints.length === round);
+    return world.clock.now();
+  }
+  const roundOf = (world: World): number => world.table.publicView().game.currentRound;
+
+  it("when a round ends the table says so, and shows its result with no instant while the round is not saved", () => {
+    const world = openTable({ holdCheckpoints: true });
+    playWith(world, FOUR, () => world.table.publicView().game.phase === "roundEnd");
+    expect(momentOf(world)).toEqual({ kind: "play" });
+    const told = world.updates.length;
+
+    endOfRound(world, 1);
+
+    expect(momentOf(world)).toEqual({ kind: "round_result", round: 1 });
+    expect(world.updates.slice(told)).toEqual([{ events: [] }]);
+    expect(world.table.publicView().seats.map((seat) => seat.points)).toEqual(
+      world.checkpoints[0]!.rounds[0]!.seats.map((seat) => seat.points)
+    );
+    expect(turnOf(world)).toBeUndefined();
+    expect(world.clock.pendingTimers()).toBe(0);
+  });
+
+  it("once the round is saved the moment says when the next deal comes: one round pause after the round ended", () => {
+    const world = openTable({ holdCheckpoints: true });
+    const ended = endOfRound(world, 1);
+    world.clock.advance(2_000);
+    const told = world.updates.length;
+
+    world.table.checkpointSaved(1);
+
+    expect(momentOf(world)).toEqual({ kind: "round_result", round: 1, until: ended + ROUND_PAUSE });
+    expect(world.updates.slice(told)).toEqual([{ events: [] }]);
+    expect(roundOf(world)).toBe(1);
+    expect(world.clock.nextFireAt()).toBe(ended + ROUND_PAUSE);
+  });
+
+  it("the next round is dealt at that instant, not a millisecond before, and its deal pause follows", () => {
+    const world = openTable({ holdCheckpoints: true });
+    const ended = endOfRound(world, 1);
+    world.table.checkpointSaved(1);
+
+    world.clock.advance(ROUND_PAUSE - 1);
+    expect(roundOf(world)).toBe(1);
+    expect(handCounts(world)).toEqual([0, 0, 0, 0]);
+    world.clock.advance(1);
+
+    expect(roundOf(world)).toBe(2);
+    expect(momentOf(world)).toEqual({ kind: "dealing", until: ended + ROUND_PAUSE + DEAL_PAUSE });
+    expect(handsOf(world)).toEqual(bySeat(expectedDeal(world.input, 2)));
+    world.clock.advance(DEAL_PAUSE);
+    expect(world.table.publicView().game.deadlineAt).toBe(ended + ROUND_PAUSE + DEAL_PAUSE + MOVE_CLOCK);
+  });
+
+  it("saved as soon as it is handed out, the pause is exactly one round pause", () => {
+    const world = openTable();
+
+    const ended = endOfRound(world, 1);
+
+    expect(momentOf(world)).toEqual({ kind: "round_result", round: 1, until: ended + ROUND_PAUSE });
+    world.clock.runUntil(() => roundOf(world) === 2);
+    expect(world.clock.now()).toBe(ended + ROUND_PAUSE);
+  });
+
+  it.each([0, 1, 5_000])("a save that ends %i ms after the pause: the round is dealt the instant it is saved", (late) => {
+    const world = openTable({ holdCheckpoints: true });
+    endOfRound(world, 1);
+
+    world.clock.advance(ROUND_PAUSE + late);
+    expect(roundOf(world)).toBe(1);
+    expect(momentOf(world)).toEqual({ kind: "round_result", round: 1 });
+    const told = world.updates.length;
+    world.table.checkpointSaved(1);
+
+    expect(roundOf(world)).toBe(2);
+    expect(momentOf(world)).toEqual({ kind: "dealing", until: world.clock.now() + DEAL_PAUSE });
+    expect(world.updates.slice(told)).toHaveLength(1);
+  });
+
+  it("a save that ends one millisecond before the pause does still waits for it", () => {
+    const world = openTable({ holdCheckpoints: true });
+    const ended = endOfRound(world, 1);
+
+    world.clock.advance(ROUND_PAUSE - 1);
+    world.table.checkpointSaved(1);
+
+    expect(roundOf(world)).toBe(1);
+    expect(momentOf(world)).toEqual({ kind: "round_result", round: 1, until: ended + ROUND_PAUSE });
+    world.clock.advance(1);
+    expect(roundOf(world)).toBe(2);
+  });
+
+  it("saying twice that a round is saved does not shorten or restart the pause", () => {
+    const world = openTable({ holdCheckpoints: true });
+    const ended = endOfRound(world, 1);
+    world.table.checkpointSaved(1);
+    world.clock.advance(3_000);
+    const before = sightOf(world) + world.updates.length;
+
+    world.table.checkpointSaved(1);
+    world.table.checkpointSaved(2);
+
+    expect(sightOf(world) + world.updates.length).toBe(before);
+    world.clock.runUntil(() => roundOf(world) === 2);
+    expect(world.clock.now()).toBe(ended + ROUND_PAUSE);
+  });
+
+  it("every round but the last has its pause; after the last the result comes at once", () => {
+    const world = openTable();
+    const pauses: number[] = [];
+    let lastTrickAt = 0;
+    const seen = { updates: 0, moment: "" };
+
+    playWith(world, FOUR, () => {
+      const moment = momentOf(world);
+      if (moment.kind === "round_result" && seen.moment !== "round_result") {
+        pauses.push(moment.round);
+      }
+      seen.moment = moment.kind;
+      for (const update of world.updates.slice(seen.updates)) {
+        if (update.events.some(({ event }) => event.type === "TRICK_COMPLETED")) {
+          lastTrickAt = world.clock.now();
+        }
+      }
+      seen.updates = world.updates.length;
+      return world.results.length === 1;
+    });
+
+    expect(pauses).toEqual([1, 2]);
+    expect(momentOf(world)).toEqual({ kind: "over" });
+    // A person played the last tile: the table closes the round one server pace later, and that is all.
+    expect(world.clock.now() - lastTrickAt).toBe(PACE.botPaceMs);
+  });
+
+  it("disposed of during the pause, it deals nothing more and shows the moment it was stopped in", () => {
+    const world = openTable();
+    const ended = endOfRound(world, 1);
+    world.clock.advance(1_000);
+    world.table.dispose();
+
+    world.clock.advance(ROUND_PAUSE + DEAL_PAUSE + MOVE_CLOCK);
+
+    expect(roundOf(world)).toBe(1);
+    expect(momentOf(world)).toEqual({ kind: "round_result", round: 1, until: ended + ROUND_PAUSE });
+    expect(world.table.state()).toBe("running");
+    expect(world.clock.pendingTimers()).toBe(0);
   });
 });

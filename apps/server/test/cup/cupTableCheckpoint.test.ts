@@ -14,6 +14,7 @@ import {
   playOut,
   playWith,
   restoreTable,
+  ROUND_PAUSE,
   SEED,
   tilesIn,
   turnOf,
@@ -113,13 +114,13 @@ describe("a checkpoint after every round but the last", () => {
     expect(world.checkpoints).toHaveLength(1);
   });
 
-  it("once it is saved the next round is dealt at once and its first turn opens one deal pause later", () => {
+  it("once it is saved and the round's pause is over, the next round is dealt and its first turn opens one deal pause later", () => {
     const world = openTable({ holdCheckpoints: true });
     world.clock.runUntil(() => world.checkpoints.length === 1);
-    world.clock.advance(5_000);
+    world.table.checkpointSaved(1);
     const from = world.updates.length;
 
-    world.table.checkpointSaved(1);
+    world.clock.advance(ROUND_PAUSE);
 
     expect(world.table.publicView().game).toMatchObject({ phase: "bidding", currentRound: 2 });
     expect(world.table.publicView().seats.map((seat) => seat.handCount)).toEqual([7, 7, 7, 7]);
@@ -143,9 +144,10 @@ describe("a checkpoint after every round but the last", () => {
     expect(sight()).toBe(waiting);
 
     world.table.checkpointSaved(1);
-    const dealt = sight();
+    const saved = sight();
     world.table.checkpointSaved(1);
-    expect(sight()).toBe(dealt);
+    expect(sight()).toBe(saved);
+    world.clock.advance(ROUND_PAUSE);
     expect(world.table.publicView().game.currentRound).toBe(2);
   });
 });
@@ -280,7 +282,7 @@ describe("a table rebuilt from a checkpoint", () => {
     const interrupted = openTable({ holdCheckpoints: true });
     const json = checkpointAfter(interrupted, 1, ACTIVE);
     interrupted.table.checkpointSaved(1);
-    interrupted.clock.advance(DEAL_PAUSE);
+    interrupted.clock.advance(ROUND_PAUSE + DEAL_PAUSE);
     const lost = turnOf(interrupted)!;
 
     const rebuilt = restoreTable(json, { dealAttempt: 1 });
