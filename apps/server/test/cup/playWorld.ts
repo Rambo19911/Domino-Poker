@@ -282,10 +282,10 @@ export class PlayWorld {
    * Runs the clock, one instant with a timer at a time, until `done()` holds.
    * Before each step `act` may make the moves of clients whose turn it is.
    */
-  async run(done: () => boolean, act: () => void = () => undefined, limit = 3_000_000): Promise<void> {
+  async run(done: () => boolean, act: () => void | Promise<void> = () => undefined, limit = 3_000_000): Promise<void> {
     await this.settle();
     for (let steps = 0; !done(); steps += 1) {
-      act();
+      await act();
       await this.settle();
       if (done()) {
         return;
