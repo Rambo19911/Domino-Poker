@@ -62,7 +62,9 @@ times. An account that has spent its coins gets them back with `npm run cup:rese
 ## Weekly Cup
 
 The cup is on here (`CUP_MODE=on` in `deploy/docker.env.example`) and off everywhere
-else. The server creates the cup of the next Saturday 20:00 (Riga time) when it starts.
+else. The web client has a switch of its own, set when it is built
+(`NEXT_PUBLIC_CUP_MODE: "on"` in `deploy/docker-compose.yml`): a client built without
+it shows nothing of the cup and never asks the server for it. The two go together. The server creates the cup of the next Saturday 20:00 (Riga time) when it starts.
 The cup can be seen, registered for, withdrawn from and checked in to:
 `GET /cup/current`, `POST /cup/register`, `/cup/withdraw`, `/cup/check-in`. At its
 start time the server plays it by itself: with nine or more accounts checked in it
@@ -225,7 +227,7 @@ the LAN address on the PC too.
 | HTTP/3 | Caddy's default | no: only TCP ports are published |
 | Client address | the real one | every browser and phone arrives from the same Docker address. Limits that count per address count all of them together: 20 WebSocket connections, 20 logins per 5 minutes, 5 registrations per hour |
 | Data | production | six seeded test accounts |
-| Weekly Cup | off (`CUP_MODE` not set), no `/cup/*` route in Caddy | on, `/cup/*` routed to the server |
+| Weekly Cup | off (`CUP_MODE` not set, client built without `NEXT_PUBLIC_CUP_MODE`), no `/cup/*` route in Caddy | on: server `CUP_MODE=on`, client built with `NEXT_PUBLIC_CUP_MODE=on`, `/cup/*` routed to the server |
 
 The same in both: `NODE_ENV=production`, PostgreSQL 17, migrations run when the server
 starts, `TRUST_PROXY=true` behind Caddy with the same `X-Forwarded-For` handling, the

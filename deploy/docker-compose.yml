@@ -71,6 +71,8 @@ services:
         # Relative by default, so one build serves localhost and the LAN address.
         # CUP_WS_URL=wss://localhost:8443/ws builds the absolute form the VPS uses.
         NEXT_PUBLIC_MP_WS_URL: ${CUP_WS_URL:-/ws}
+        # The client's twin of CUP_MODE=on in docker.env.example: keep the two together.
+        NEXT_PUBLIC_CUP_MODE: "on"
     restart: on-failure
     healthcheck:
       <<: *health-timing

@@ -46,9 +46,14 @@ ARG NEXT_PUBLIC_MP_WS_URL=/ws
 # VPS). If the variable is not defined at all, the admin portal on `localhost` would
 # try to reach http://localhost:4000.
 ARG NEXT_PUBLIC_ADMIN_API_BASE=""
+# Web: `on` where the server runs with CUP_MODE=on. The client asks for the Weekly Cup
+# only then: a server without the cup answers 404, which a browser writes to its
+# console as an error. Empty (the default) is a client without the cup.
+ARG NEXT_PUBLIC_CUP_MODE=""
 
 ENV NEXT_PUBLIC_MP_WS_URL=${NEXT_PUBLIC_MP_WS_URL} \
     NEXT_PUBLIC_ADMIN_API_BASE=${NEXT_PUBLIC_ADMIN_API_BASE} \
+    NEXT_PUBLIC_CUP_MODE=${NEXT_PUBLIC_CUP_MODE} \
     NEXT_TELEMETRY_DISABLED=1
 
 # The web `prebuild` script builds its own workspace dependencies (engine, ai, core, shared).
