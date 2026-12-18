@@ -1,0 +1,320 @@
+import type { AddressInfo } from "node:net";
+
+import { afterEach, beforeEach, expect, it } from "vitest";
+
+import { AuthService } from "../../src/auth/AuthService.js";
+import { createCupHandler } from "../../src/cup/cupRoutes.js";
+import { createHealthHttpServer } from "../../src/httpServer.js";
+import { describeIfPostgres } from "./pgSchema.js";
+import { CUP_ID, FEE, OPENS, START, World } from "./world.js";
+
+const ORIGIN = "http://localhost:3000";
+const RICH = 3 * FEE;
+
+interface Body {
+  readonly error?: string;
+  readonly now?: number;
+  readonly cup?: Record<string, unknown>;
+  readonly me?: { readonly entry: unknown; readonly balance: number; readonly actions: Record<string, unknown> };
+}
+
+describeIfPostgres("Weekly Cup HTTP routes (real PostgreSQL)", () => {
+  let world: World;
+  let auth: AuthService;
+  let server: ReturnType<typeof createHealthHttpServer>;
+  let base: string;
+
+  beforeEach(async () => {
+    world = await World.open();
+    const clock = (): number => world.clock.now;
+    auth = new AuthService({ store: world.storage, clock });
+    const service = await world.instance();
+    await service.wake();
+    server = createHealthHttpServer({
+      cupHandler: createCupHandler({
+        auth,
+        service,
+        webOrigins: [ORIGIN],
+        clock,
+        dev: false,
+        trustProxy: false,
+        limits: { views: 50, commands: 12 }
+      })
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+
+  afterEach(async () => {
+    await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    await world.expectBooksBalanced();
+    await world.close();
+  });
+
+  /** An account with `coins`, signed in. */
+  async function signedIn(name: string, coins: number): Promise<{ id: string; token: string }> {
+    const result = await auth.register({ username: name, password: "not-a-real-password", email: `${name}@test.invalid` });
+    if (!result.ok) throw new Error(`could not create ${name}`);
+    const bonus = await world.wallet.grantSignupBonus(result.user.id);
+    await world.wallet.adminAdjust(result.user.id, `test-top-up-${name}`, coins - bonus);
+    return { id: result.user.id, token: result.token };
+  }
+
+  async function call(
+    method: string,
+    path: string,
+    options: { token?: string; body?: unknown; raw?: string } = {}
+  ): Promise<{ status: number; body: Body; text: string; headers: Headers }> {
+    const hasBody = options.body !== undefined || options.raw !== undefined;
+    const response = await fetch(`${base}${path}`, {
+      method,
+      headers: {
+        ...(hasBody ? { "content-type": "application/json" } : {}),
+        ...(options.token ? { authorization: `Bearer ${options.token}` } : {})
+      },
+      ...(hasBody ? { body: options.raw ?? JSON.stringify(options.body) } : {})
+    });
+    const text = await response.text();
+    return { status: response.status, body: (text ? JSON.parse(text) : {}) as Body, text, headers: response.headers };
+  }
+
+  const command = (name: string, token: string | undefined, body: unknown = { cupId: CUP_ID }) =>
+    call("POST", `/cup/${name}`, { ...(token ? { token } : {}), body });
+
+  it("GET /cup/current shows the cup to anyone, and nothing about an account", async () => {
+    const response = await call("GET", "/cup/current");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.body).toEqual({
+      now: world.clock.now,
+      cup: {
+        id: CUP_ID,
+        game: "poker",
+        localStart: "2026-12-19T20:00",
+        timeZone: "Europe/Riga",
+        startsAt: START,
+        checkInOpensAt: OPENS,
+        state: "registration",
+        entryFee: FEE,
+        guarantee: 200_000,
+        entries: 0,
+        checkedIn: 0,
+        prizePool: 200_000,
+        seedCommitment: null
+      }
+    });
+  });
+
+  it("GET /cup/current adds the signed-in account's entry, balance and actions", async () => {
+    const alice = await signedIn("alice", RICH);
+
+    const response = await call("GET", "/cup/current", { token: alice.token });
+
+    expect(response.status).toBe(200);
+    expect(response.body.me).toEqual({
+      entry: null,
+      balance: RICH,
+      actions: {
+        register: { allowed: true },
+        withdraw: { allowed: false, reason: "CUP_NOT_REGISTERED" },
+        checkIn: { allowed: false, reason: "CUP_NOT_REGISTERED" }
+      }
+    });
+  });
+
+  it("a token that is not valid is refused, not quietly treated as nobody", async () => {
+    expect(await call("GET", "/cup/current", { token: "not-a-token" })).toMatchObject({
+      status: 401,
+      body: { error: "unauthorized" }
+    });
+  });
+
+  it("register, withdraw and check-in need a signed-in account", async () => {
+    for (const name of ["register", "withdraw", "check-in"]) {
+      expect(await command(name, undefined), name).toMatchObject({ status: 401, body: { error: "unauthorized" } });
+      expect(await command(name, "not-a-token"), name).toMatchObject({ status: 401, body: { error: "unauthorized" } });
+    }
+    expect(await world.entries()).toEqual([]);
+  });
+
+  it("POST /cup/register takes the fee once, however often it is sent", async () => {
+    const alice = await signedIn("alice", RICH);
+
+    const first = await command("register", alice.token);
+    const second = await command("register", alice.token);
+
+    expect(first.status).toBe(200);
+    expect(first.body).toMatchObject({
+      cup: { id: CUP_ID, entries: 1, prizePool: 220_000 },
+      me: { entry: { state: "registered", attempt: 1 }, balance: RICH - FEE }
+    });
+    expect(second.status).toBe(200);
+    expect(second.body.me).toEqual(first.body.me);
+    expect(await world.balance(alice.id)).toBe(RICH - FEE);
+    expect(await world.cupLedger(alice.id)).toHaveLength(1);
+  });
+
+  it("POST /cup/register with too few coins answers 402 with the cup's code and takes nothing", async () => {
+    const poor = await signedIn("poor", FEE - 1);
+
+    const response = await command("register", poor.token);
+
+    expect(response).toMatchObject({ status: 402, body: { error: "CUP_INSUFFICIENT_COINS" } });
+    expect(response.body).toEqual({ error: "CUP_INSUFFICIENT_COINS" });
+    expect(await world.balance(poor.id)).toBe(FEE - 1);
+    expect(await world.entries()).toEqual([]);
+  });
+
+  it("POST /cup/withdraw returns the fee; registering again is a second attempt", async () => {
+    const alice = await signedIn("alice", RICH);
+    await command("register", alice.token);
+
+    const withdrawn = await command("withdraw", alice.token);
+    const again = await command("register", alice.token);
+
+    expect(withdrawn).toMatchObject({
+      status: 200,
+      body: { cup: { entries: 0 }, me: { entry: { state: "withdrawn", attempt: 1 }, balance: RICH } }
+    });
+    expect(again).toMatchObject({
+      status: 200,
+      body: { me: { entry: { state: "registered", attempt: 2 }, balance: RICH - FEE } }
+    });
+    expect(await world.balance(alice.id)).toBe(RICH - FEE);
+  });
+
+  it("a refusal is 409 with a code from the cup's catalogue, never a sentence", async () => {
+    const alice = await signedIn("alice", RICH);
+
+    expect(await command("withdraw", alice.token)).toEqual(
+      expect.objectContaining({ status: 409, body: { error: "CUP_NOT_REGISTERED" } })
+    );
+    expect(await command("register", alice.token, { cupId: "cup-2026-W50" })).toEqual(
+      expect.objectContaining({ status: 409, body: { error: "CUP_NOT_CURRENT" } })
+    );
+    await command("register", alice.token);
+    expect(await command("check-in", alice.token)).toEqual(
+      expect.objectContaining({ status: 409, body: { error: "CUP_CHECK_IN_NOT_OPEN" } })
+    );
+    world.clock.now = OPENS;
+    expect(await command("withdraw", alice.token)).toEqual(
+      expect.objectContaining({ status: 409, body: { error: "CUP_WITHDRAW_CLOSED" } })
+    );
+    world.clock.now = START;
+    expect(await command("check-in", alice.token)).toEqual(
+      expect.objectContaining({ status: 409, body: { error: "CUP_CHECK_IN_CLOSED" } })
+    );
+    expect(await world.balance(alice.id)).toBe(RICH - FEE);
+  });
+
+  it("POST /cup/check-in confirms the place inside the window, and no answer carries the seed", async () => {
+    const alice = await signedIn("alice", RICH);
+    await command("register", alice.token);
+    world.clock.now = OPENS;
+
+    const response = await command("check-in", alice.token);
+    const publicView = await call("GET", "/cup/current");
+
+    expect(response).toMatchObject({
+      status: 200,
+      body: { cup: { state: "check_in", entries: 1, checkedIn: 1 }, me: { entry: { state: "checked_in" } } }
+    });
+    const [row] = await world.cups();
+    expect(row?.seed).toMatch(/^[0-9a-f]{64}$/u);
+    expect(publicView.body.cup?.seedCommitment).toBe(row?.seed_commit);
+    expect(response.text + publicView.text).not.toContain(row?.seed);
+    expect(response.text + publicView.text).not.toMatch(/"seed"/u);
+  });
+
+  it("a body that is not exactly { cupId } is refused before anything is read or written", async () => {
+    const alice = await signedIn("alice", RICH);
+    const bad: unknown[] = [
+      {},
+      { cupId: "" },
+      { cupId: 7 },
+      { cupId: "x".repeat(65) },
+      { cupId: CUP_ID, extra: true },
+      [CUP_ID],
+      "cup"
+    ];
+    for (const body of bad) {
+      expect(await command("register", alice.token, body), JSON.stringify(body)).toMatchObject({
+        status: 400,
+        body: { error: "invalid_input" }
+      });
+    }
+    expect(await call("POST", "/cup/register", { token: alice.token, raw: "{not json" })).toMatchObject({
+      status: 400,
+      body: { error: "invalid_input" }
+    });
+    expect(await call("POST", "/cup/register", { token: alice.token })).toMatchObject({
+      status: 400,
+      body: { error: "invalid_input" }
+    });
+    // Too large: the server answers 413 and drops the connection, so a client sees one or the other.
+    const oversized = await call("POST", "/cup/register", {
+      token: alice.token,
+      body: { cupId: CUP_ID, pad: "x".repeat(5_000) }
+    }).then(
+      (response) => `${response.status} ${response.body.error}`,
+      () => "closed"
+    );
+    expect(["413 too_large", "closed"]).toContain(oversized);
+    expect(await world.entries()).toEqual([]);
+    expect(await world.balance(alice.id)).toBe(RICH);
+  });
+
+  it("anything else under /cup/ is 404", async () => {
+    const alice = await signedIn("alice", RICH);
+    for (const [method, path] of [
+      ["GET", "/cup/nope"],
+      ["GET", "/cup/register"],
+      ["POST", "/cup/current"],
+      ["DELETE", "/cup/register"],
+      ["GET", "/cup/"]
+    ] as const) {
+      expect(await call(method, path, { token: alice.token }), `${method} ${path}`).toMatchObject({
+        status: 404,
+        body: { error: "not_found" }
+      });
+    }
+  });
+
+  it("limits how often one account may send commands, across all three", async () => {
+    const alice = await signedIn("alice", RICH);
+    const bob = await signedIn("bob", RICH);
+    for (let sent = 0; sent < 12; sent += 1) {
+      const name = ["register", "withdraw", "check-in"][sent % 3] ?? "register";
+      expect((await command(name, alice.token)).status, `command ${sent}`).not.toBe(429);
+    }
+    const balance = await world.balance(alice.id);
+
+    expect(await command("register", alice.token)).toMatchObject({ status: 429, body: { error: "rate_limited" } });
+    expect(await command("withdraw", alice.token)).toMatchObject({ status: 429, body: { error: "rate_limited" } });
+    expect(await world.balance(alice.id)).toBe(balance);
+    // Another account is not held back by it, and the window ends.
+    expect((await command("register", bob.token)).status).toBe(200);
+    world.clock.now += 60 * 60 * 1000;
+    expect((await command("register", alice.token)).status).not.toBe(429);
+  });
+
+  it("limits how often the cup may be asked for, per account and per address", async () => {
+    const alice = await signedIn("alice", RICH);
+    for (let sent = 0; sent < 50; sent += 1) {
+      expect((await call("GET", "/cup/current")).status).toBe(200);
+    }
+    expect(await call("GET", "/cup/current")).toMatchObject({ status: 429, body: { error: "rate_limited" } });
+    // A signed-in account is counted on its own, not with everyone behind the same address.
+    expect((await call("GET", "/cup/current", { token: alice.token })).status).toBe(200);
+  });
+
+  it("answers a browser's preflight for an allowed origin only", async () => {
+    const allowed = await fetch(`${base}/cup/register`, { method: "OPTIONS", headers: { origin: ORIGIN } });
+    const other = await fetch(`${base}/cup/register`, { method: "OPTIONS", headers: { origin: "http://evil.test" } });
+
+    expect(allowed.status).toBe(204);
+    expect(allowed.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+    expect(other.headers.get("access-control-allow-origin")).toBeNull();
+  });
+});

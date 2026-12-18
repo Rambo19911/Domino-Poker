@@ -3,6 +3,7 @@ import process from "node:process";
 
 import type { AdminHandler } from "./admin/adminRoutes.js";
 import type { ChatTranslateHandler } from "./chat/chatTranslateRoutes.js";
+import type { CupHandler } from "./cup/cupRoutes.js";
 import type { AuthHandler } from "./http/authRoutes.js";
 import type { ClientErrorHandler } from "./http/clientErrorRoutes.js";
 import type { ContactHandler } from "./http/contactRoutes.js";
@@ -78,6 +79,11 @@ export interface HealthHttpServerOptions {
    * slotu spēju. Mēģināts API ķēdē PIRMS `authHandler`; atgriež `true`, ja apstrādāja ceļu.
    */
   readonly slotsHandler?: SlotHandler;
+  /**
+   * Weekly Cup routes (`/cup/*`). Injected by `index.ts` only with `CUP_MODE=on`;
+   * without it the paths are unknown, like before the cup existed.
+   */
+  readonly cupHandler?: CupHandler;
   /**
    * Opcionāls kontaktformas maršruts (`POST /contact`). Injicē `index.ts`, ja serverim
    * ir e-pasta senderis. Mēģināts API ķēdē; atgriež `true`, ja apstrādāja ceļu.
@@ -227,6 +233,9 @@ async function routeApiHandlers(
       return;
     }
     if (options.slotsHandler !== undefined && (await options.slotsHandler(request, response))) {
+      return;
+    }
+    if (options.cupHandler !== undefined && (await options.cupHandler(request, response))) {
       return;
     }
     if (options.authHandler !== undefined && (await options.authHandler(request, response))) {
