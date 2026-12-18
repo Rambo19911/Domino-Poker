@@ -37,6 +37,11 @@ for (const size of SIZES) {
     test(`${size.name} ${state}`, async ({ page }) => {
       test.skip(only !== undefined && !`${size.name} ${state}`.includes(only));
       await open(page, state, size);
+      if (state === "afterFinal" || state === "afterCancelled") {
+        // On a phone the last cup is further down the page: bring it into the picture.
+        await page.locator(".cupLast").scrollIntoViewIfNeeded();
+        await page.waitForTimeout(200);
+      }
       await page.screenshot({ path: `${dir}/${size.name}-${state}.png` });
     });
   }

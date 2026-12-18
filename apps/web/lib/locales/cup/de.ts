@@ -60,7 +60,7 @@ export const de = {
   youAwaitingTitle: "Du bist im Pokal dabei",
   youAwaitingLine: "Dein nächster Tisch öffnet sich von selbst. Das Spiel beginnt {pause} nach der Auslosung.",
   youOutTitle: "Du bist aus dem Pokal dieser Woche ausgeschieden",
-  youOutLine: "Ausgeschieden in dieser Phase: {stage}. Dir wird nichts weiter abgezogen. Bis nächste Woche.",
+  youOutStage: "Ausgeschieden in dieser Phase: {stage}.",
   youOutLineNoStage: "Dir wird nichts weiter abgezogen. Bis nächste Woche.",
   youFinalTitle: "{place}. Platz im Finale",
   youFinalLine: "Dein Preis beträgt {prize}. Er wird deinem Guthaben wenige Sekunden nach dem Finale gutgeschrieben.",
@@ -170,6 +170,7 @@ export const de = {
   lastCupTitle: "Letzter Pokal",
   lastCupYourPlace: "Dein Platz",
   lastCupYourPrize: "Dein Preis",
+  lastCupRefund: "Dein Startgeld von {fee} wurde deinem Guthaben wieder gutgeschrieben.",
 
   rulesFormatTitle: "Das Format",
   rulesFormatP1: "Ein K.-o.-Turnier in Echtzeit. Alle spielen gleichzeitig an Vierertischen, und in jeder Phase scheiden die meisten Spieler aus, bis vier für das Finale übrig sind.",

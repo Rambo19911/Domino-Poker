@@ -26,17 +26,41 @@ export interface CupPrize {
   readonly amount: number;
 }
 
+/** What a paid cup meant to the one who looks, if they held a place in it. */
+export type LastCupMine =
+  | { readonly kind: "finalist"; readonly place: number; readonly prize: number }
+  /** Out in this stage of that cup's own plan. */
+  | { readonly kind: "eliminated"; readonly stage: cup.Stage }
+  /** Did not check in: the fee stayed in the pool. */
+  | { readonly kind: "no_show" };
+
 /**
- * The outcome of the last settled cup, shown all week beside the next cup's
- * registration: its champion, and the viewer's own place and prize.
+ * The cup that was settled last, shown all week beside the next cup's
+ * registration: a paid cup with the four places of its final, or a cancelled
+ * one with its reason. Every amount is the server's.
  */
-export interface LastCupOutcome {
+export type LastCup = {
+  /** ISO week of that cup, from its id. */
   readonly week: number | null;
-  readonly champion: string;
-  /** Null for a viewer who did not reach the final table. */
-  readonly myPlace: number | null;
-  readonly myPrize: number | null;
-}
+  readonly startsAt: number;
+  /** Who checked in: the field that was drawn, or the one too small to be. */
+  readonly fieldSize: number;
+} & (
+  | {
+      readonly outcome: "paid";
+      readonly prizePool: number;
+      /** The final, champion first. */
+      readonly places: readonly cup.CupPlace[];
+      readonly mine: LastCupMine | null;
+    }
+  | {
+      readonly outcome: "cancelled";
+      /** Null for a reason this client has no words for. */
+      readonly reason: cup.CancelReason | null;
+      /** The fee that came back to the one who looks; null if they held no place. */
+      readonly refund: number | null;
+    }
+);
 
 export interface CupModel {
   /** Names the cup in every command. */
@@ -49,9 +73,11 @@ export interface CupModel {
   readonly checkInOpensAt: number;
   readonly entryFee: number;
   readonly guarantee: number;
-  /** As the server reports it: never computed here. */
+  /** As the server reports them: the pool and the prizes are never computed here. */
   readonly prizePool: number;
   readonly prizes: readonly CupPrize[];
+  /** Why the cup was cancelled; null if it was not, or for a reason this client has no words for. */
+  readonly cancelReason: cup.CancelReason | null;
   /** Accounts that hold a place. */
   readonly entries: number;
   /** Null until check-in opens; from the start on, the field that was drawn. */
@@ -66,11 +92,8 @@ export interface CupModel {
   /** Null for a guest. */
   readonly balance: number | null;
   readonly balanceAfterFee: number | null;
-  /**
-   * NEXT SLICE: the server's view has no field for the last cup's outcome yet.
-   * When it has, map it here; the Overview already draws what this holds.
-   */
-  readonly lastCup: LastCupOutcome | null;
+  /** Null until a cup has been settled. */
+  readonly lastCup: LastCup | null;
 }
 
 /** The server's clock at the instant it answered. */
@@ -89,11 +112,9 @@ export function cupModel(view: cup.CupView): CupModel {
   const stages = cup
     .plan(Math.max(field, minField))
     .map((stage) => ({ stage, minutes: stage.rounds * estimatedRoundMinutes }));
-  const week = WEEK_IN_ID.exec(summary.id)?.[1];
-  const amounts = cup.splitPool(summary.prizePool, prizeWeights);
   return {
     id: summary.id,
-    week: week === undefined ? null : Number(week),
+    week: weekOf(summary.id),
     phase,
     player,
     startsAt: summary.startsAt,
@@ -101,7 +122,8 @@ export function cupModel(view: cup.CupView): CupModel {
     entryFee: summary.entryFee,
     guarantee: summary.guarantee,
     prizePool: summary.prizePool,
-    prizes: prizeWeights.map((weight, index) => ({ place: index + 1, weight, amount: amounts[index] ?? 0 })),
+    prizes: summary.prizes.map((amount, index) => ({ place: index + 1, weight: prizeWeights[index] ?? 0, amount })),
+    cancelReason: knownReason(summary.cancelReason),
     entries: summary.entries,
     checkedIn: phase === "registration" ? null : summary.checkedIn,
     field,
@@ -110,6 +132,43 @@ export function cupModel(view: cup.CupView): CupModel {
     finalistMinutes: stages.reduce((sum, row) => sum + row.minutes + gapMs / 60_000, 0),
     balance: view.me?.balance ?? null,
     balanceAfterFee: view.me === undefined ? null : view.me.balance - summary.entryFee,
-    lastCup: null
+    lastCup: view.last === undefined ? null : lastCup(view.last, view.me?.last)
   };
+}
+
+function weekOf(id: string): number | null {
+  const week = WEEK_IN_ID.exec(id)?.[1];
+  return week === undefined ? null : Number(week);
+}
+
+/** A reason a later server may add is not one this client can put into words. */
+function knownReason(reason: string | null): cup.CancelReason | null {
+  return cup.CANCEL_REASONS.find((known) => known === reason) ?? null;
+}
+
+function lastCup(last: cup.SettledCup, mine: cup.SettledEntry | undefined): LastCup {
+  const common = { week: weekOf(last.id), startsAt: last.startsAt, fieldSize: last.fieldSize };
+  if (last.state === "paid") {
+    return { ...common, outcome: "paid", prizePool: last.prizePool, places: last.places, mine: lastMine(last.fieldSize, mine) };
+  }
+  return {
+    ...common,
+    outcome: "cancelled",
+    reason: knownReason(last.cancelReason),
+    refund: mine?.kind === "refunded" ? mine.amount : null
+  };
+}
+
+/** A word that does not fit a paid cup, or that a later server added, is left out. */
+function lastMine(fieldSize: number, mine: cup.SettledEntry | undefined): LastCupMine | null {
+  switch (mine?.kind) {
+    case "finalist":
+      return { kind: "finalist", place: mine.place, prize: mine.prize };
+    case "eliminated":
+      return { kind: "eliminated", stage: cup.stageAt(fieldSize, mine.stage) };
+    case "no_show":
+      return { kind: "no_show" };
+    default:
+      return null;
+  }
 }

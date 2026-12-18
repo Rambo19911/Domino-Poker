@@ -1139,6 +1139,73 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
   font-size: 15px;
 }
 
+/* ── The cup that was settled last ───────────────────────────────────────── */
+.cupLast h3 small {
+  font-size: inherit;
+  font-weight: var(--weight-regular);
+}
+
+/* One grid for the four places, so the names line up whatever the labels' lengths. */
+.cupPlaces {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.cupPlaces > div {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: baseline;
+}
+
+.cupPlaces dt {
+  color: var(--text-secondary);
+}
+
+.cupPlaces dd {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.cupPlaces .cupPlaceName {
+  overflow: hidden;
+  color: var(--white);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The row of the one who looks: marked without moving anything. */
+.cupPlaces > div[data-mine] {
+  border-radius: 3px;
+  background: rgb(var(--cup-gold-rgb) / 0.14);
+  box-shadow: 0 0 0 4px rgb(var(--cup-gold-rgb) / 0.14);
+}
+
+.cupLastFacts {
+  margin-top: 12px;
+}
+
+.cupLastWord {
+  margin: 10px 0 0;
+  color: var(--white);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.cupLastWord[data-out] {
+  margin: 0;
+  color: var(--cup-out);
+  font-size: 16px;
+  font-weight: var(--weight-semibold);
+}
+
 /* ── Loading and failure ─────────────────────────────────────────────────── */
 .cupSkeleton .cupCol {
   display: grid;

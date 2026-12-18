@@ -60,7 +60,7 @@ export const it = {
   youAwaitingTitle: "Sei in gara",
   youAwaitingLine: "Il tuo prossimo tavolo si apre da solo. Si inizia a giocare {pause} dopo il sorteggio.",
   youOutTitle: "Sei fuori dalla coppa di questa settimana",
-  youOutLine: "La tua corsa si è fermata in questa fase: {stage}. Non ti viene tolto altro. Alla prossima settimana.",
+  youOutStage: "La tua corsa si è fermata in questa fase: {stage}.",
   youOutLineNoStage: "Non ti viene tolto altro. Alla prossima settimana.",
   youFinalTitle: "Il tuo piazzamento in finale: {place}° posto",
   youFinalLine: "Il tuo premio è di {prize}. Viene accreditato sul tuo portafoglio pochi secondi dopo la finale.",
@@ -170,6 +170,7 @@ export const it = {
   lastCupTitle: "Ultima coppa",
   lastCupYourPlace: "Il tuo piazzamento",
   lastCupYourPrize: "Il tuo premio",
+  lastCupRefund: "La tua quota d'ingresso di {fee} è tornata nel tuo portafoglio.",
 
   rulesFormatTitle: "Il formato",
   rulesFormatP1: "Un torneo a eliminazione diretta in tempo reale. Tutti giocano nello stesso momento a tavoli da quattro, e ogni fase manda a casa la maggior parte dei giocatori finché ne restano quattro per la finale.",

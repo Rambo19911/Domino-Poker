@@ -60,7 +60,7 @@ export const hu = {
   youAwaitingTitle: "Versenyben vagy",
   youAwaitingLine: "A következő asztalod magától megnyílik. A játék a sorsolás után {pause} múlva kezdődik.",
   youOutTitle: "Kiestél az e heti kupából",
-  youOutLine: "Ebben a szakaszban estél ki: {stage}. Többet nem vonunk le tőled. Találkozunk a jövő héten.",
+  youOutStage: "Ebben a szakaszban estél ki: {stage}.",
   youOutLineNoStage: "Többet nem vonunk le tőled. Találkozunk a jövő héten.",
   youFinalTitle: "Helyezésed a döntőben: {place}.",
   youFinalLine: "A nyereményed {prize}. A döntő után másodperceken belül jóváírjuk az egyenlegeden.",
@@ -170,6 +170,7 @@ export const hu = {
   lastCupTitle: "Előző kupa",
   lastCupYourPlace: "Helyezésed",
   lastCupYourPrize: "Nyereményed",
+  lastCupRefund: "A nevezési díjad ({fee}) visszakerült az egyenlegedre.",
 
   rulesFormatTitle: "A lebonyolítás",
   rulesFormatP1: "Élő, egyenes kieséses verseny. Mindenki egyszerre játszik négyfős asztaloknál, és minden szakaszban a játékosok többsége kiesik, míg végül négyen maradnak a döntőre.",

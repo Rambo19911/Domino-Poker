@@ -60,7 +60,7 @@ export const sv = {
   youAwaitingTitle: "Du är med i cupen",
   youAwaitingLine: "Ditt nästa bord öppnas av sig självt. Spelet börjar {pause} efter lottningen.",
   youOutTitle: "Du är utslagen ur veckans cup",
-  youOutLine: "Du åkte ut i den här omgången: {stage}. Inget mer dras från dig. Vi ses nästa vecka.",
+  youOutStage: "Du åkte ut i den här omgången: {stage}.",
   youOutLineNoStage: "Inget mer dras från dig. Vi ses nästa vecka.",
   youFinalTitle: "Din placering i finalen: {place}",
   youFinalLine: "Din vinst är {prize}. Den sätts in på ditt saldo inom några sekunder efter finalen.",
@@ -170,6 +170,7 @@ export const sv = {
   lastCupTitle: "Förra cupen",
   lastCupYourPlace: "Din placering",
   lastCupYourPrize: "Din vinst",
+  lastCupRefund: "Din insats på {fee} är tillbaka på ditt saldo.",
 
   rulesFormatTitle: "Formatet",
   rulesFormatP1: "En utslagsturnering i realtid. Alla spelar samtidigt vid bord om fyra, och i varje omgång åker de flesta spelarna ut tills fyra återstår till finalen.",

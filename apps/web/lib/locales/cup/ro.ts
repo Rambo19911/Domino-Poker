@@ -60,7 +60,7 @@ export const ro = {
   youAwaitingTitle: "Ești în cursă",
   youAwaitingLine: "Următoarea ta masă se deschide singură. Jocul începe la {pause} după tragerea la sorți.",
   youOutTitle: "Cupa din această săptămână s-a încheiat pentru tine",
-  youOutLine: "Ai ieșit din cupă în această fază: {stage}. Nu ți se mai ia nimic. Ne vedem săptămâna viitoare.",
+  youOutStage: "Ai ieșit din cupă în această fază: {stage}.",
   youOutLineNoStage: "Nu ți se mai ia nimic. Ne vedem săptămâna viitoare.",
   youFinalTitle: "Locul tău în finală: {place}",
   youFinalLine: "Premiul tău este de {prize}. Intră în portofelul tău la câteva secunde după finală.",
@@ -175,6 +175,7 @@ export const ro = {
   lastCupTitle: "Ultima cupă",
   lastCupYourPlace: "Locul tău",
   lastCupYourPrize: "Premiul tău",
+  lastCupRefund: "Taxa ta de intrare de {fee} s-a întors în portofel.",
 
   rulesFormatTitle: "Formatul",
   rulesFormatP1: "Un turneu eliminatoriu, în timp real. Toată lumea joacă în același timp, la mese de câte patru, iar fiecare fază trimite acasă majoritatea jucătorilor, până rămân patru pentru finală.",

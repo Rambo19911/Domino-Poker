@@ -2,7 +2,7 @@ import type { Page, Route } from "@playwright/test";
 
 import type { CupErrorCode } from "@domino-poker/shared";
 
-import { OPENS, START, viewOf, WEDNESDAY, type ViewInput } from "../../apps/web/test/cup/views";
+import { LAST_PAID, LAST_REFUNDED, lastAs, OPENS, START, viewOf, WEDNESDAY, type ViewInput } from "../../apps/web/test/cup/views";
 
 // The Weekly Cup's server, played by the test: `GET /cup/current` and the three
 // commands, answered from one object the test can change while the page is open.
@@ -148,29 +148,76 @@ function json(route: Route, status: number, body: unknown): Promise<void> {
 }
 
 /** The cup's states a player can meet, each as the server would send it. */
+/**
+ * The states a player meets. Most carry last week's cup, as every week after
+ * the first does; `notRegistered` and `noCoins` are the very first cup, with
+ * none before it. A finished or cancelled cup is the current one only for the
+ * seconds until it is settled; after that it is `last`, beside the next cup.
+ */
+const WITH_LAST = { last: LAST_PAID } as const;
+
 export const STATES = {
-  guest: { view: { guest: true } },
+  guest: { view: { guest: true, ...WITH_LAST } },
   notRegistered: { view: {}, signedIn: true },
   noCoins: { view: { balance: 5_000 }, signedIn: true },
-  registered: { view: { entry: "registered" }, signedIn: true },
-  checkInOpen: { view: { entry: "registered", state: "check_in", now: OPENS + 5 * 60_000 + 13_000, checkedIn: 9 }, signedIn: true },
-  checkedIn: { view: { entry: "checked_in", state: "check_in", now: OPENS + 8 * 60_000, checkedIn: 17 }, signedIn: true },
+  registered: { view: { entry: "registered", ...WITH_LAST, myLast: lastAs.eliminated(0) }, signedIn: true },
+  checkInOpen: {
+    view: { entry: "registered", state: "check_in", now: OPENS + 5 * 60_000 + 13_000, checkedIn: 9, ...WITH_LAST },
+    signedIn: true
+  },
+  checkedIn: { view: { entry: "checked_in", state: "check_in", now: OPENS + 8 * 60_000, checkedIn: 17, ...WITH_LAST }, signedIn: true },
   playing: {
-    view: { entry: "playing", state: "running", now: START + 9 * 60_000, checkedIn: 22, standing: { kind: "playing", stage: 0, tableNo: 5 } },
+    view: {
+      entry: "playing",
+      state: "running",
+      now: START + 9 * 60_000,
+      checkedIn: 22,
+      standing: { kind: "playing", stage: 0, tableNo: 5 },
+      ...WITH_LAST
+    },
     signedIn: true
   },
   eliminated: {
-    view: { entry: "eliminated", state: "running", now: START + 40 * 60_000, checkedIn: 22, standing: { kind: "eliminated", stage: 0 } },
+    view: {
+      entry: "eliminated",
+      state: "running",
+      now: START + 40 * 60_000,
+      checkedIn: 22,
+      standing: { kind: "eliminated", stage: 0 },
+      ...WITH_LAST
+    },
     signedIn: true
   },
   finalist: {
-    view: { entry: "finalist", state: "paid", now: START + 4 * 3_600_000, checkedIn: 22, standing: { kind: "finalist", place: 2 } },
+    view: {
+      entry: "finalist",
+      state: "finished",
+      now: START + 4 * 3_600_000,
+      checkedIn: 22,
+      standing: { kind: "finalist", place: 2 },
+      ...WITH_LAST
+    },
     signedIn: true
   },
-  noShow: { view: { entry: "no_show", state: "running", now: START + 9 * 60_000, checkedIn: 21 }, signedIn: true },
-  watching: { view: { state: "running", now: START + 9 * 60_000, checkedIn: 22 }, signedIn: true },
-  finished: { view: { state: "paid", now: START + 4 * 3_600_000, checkedIn: 22 }, signedIn: true },
-  cancelled: { view: { entry: "checked_in", state: "refunded", now: START + 60_000, entries: 6, checkedIn: 5 }, signedIn: true }
+  noShow: { view: { entry: "no_show", state: "running", now: START + 9 * 60_000, checkedIn: 21, ...WITH_LAST }, signedIn: true },
+  watching: { view: { state: "running", now: START + 9 * 60_000, checkedIn: 22, ...WITH_LAST }, signedIn: true },
+  finished: { view: { state: "finished", now: START + 4 * 3_600_000, checkedIn: 22, ...WITH_LAST }, signedIn: true },
+  cancelled: {
+    view: {
+      entry: "checked_in",
+      state: "cancelled",
+      cancelReason: "below_min_field",
+      now: START + 60_000,
+      entries: 6,
+      checkedIn: 5,
+      ...WITH_LAST
+    },
+    signedIn: true
+  },
+  /** The week after a final the account played in: the next cup is open, the last one is told. */
+  afterFinal: { view: { ...WITH_LAST, myLast: lastAs.finalist(3, 84_000) }, signedIn: true },
+  /** The week after a cup that was cancelled, with the account's fee returned. */
+  afterCancelled: { view: { last: LAST_REFUNDED, myLast: lastAs.refunded }, signedIn: true }
 } as const satisfies Record<string, CupSetup>;
 
 export type StateName = keyof typeof STATES;

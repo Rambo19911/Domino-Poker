@@ -1,4 +1,4 @@
-import type { CupErrorCode } from "@domino-poker/shared";
+import { cup as shared, type CupErrorCode } from "@domino-poker/shared";
 
 import type { CupFailure } from "./cupApi";
 import type { CupModel } from "./model";
@@ -46,4 +46,14 @@ export function failureText(failure: CupFailure, t: CupTexts): string {
 export function staleText(failure: CupFailure, t: CupTexts): string {
   if (failure === "offline") return t("staleOffline");
   return failure === "rate_limited" ? t("staleRateLimited") : t("staleServer");
+}
+
+/** Why a cup was cancelled, in words; null where this client has none for the reason. */
+export function cancelText(reason: shared.CancelReason | null, t: CupTexts): string | null {
+  switch (reason) {
+    case null:
+      return null;
+    case "below_min_field":
+      return t("ovCancelledWhy", { min: shared.CUP_CONFIG.minField });
+  }
 }

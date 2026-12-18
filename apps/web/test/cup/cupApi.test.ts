@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fetchCup, sendCupCommand } from "../../lib/cup/cupApi";
-import { viewOf } from "./views";
+import { LAST_PAID, LAST_REFUNDED, lastAs, viewOf } from "./views";
 
 const requestJson = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/auth/authApi", () => ({
@@ -15,6 +15,9 @@ const failed = (status: number, error: string) => ({ ok: false, status, error })
 afterEach(() => {
   requestJson.mockReset();
 });
+
+const paid = viewOf({ last: LAST_PAID, myLast: lastAs.finalist(2, 140_000) });
+const refunded = viewOf({ last: LAST_REFUNDED, myLast: lastAs.refunded });
 
 describe("fetchCup", () => {
   it("asks for the current cup with the account's token and gives the view", async () => {
@@ -54,6 +57,21 @@ describe("fetchCup", () => {
     expect(requestJson).toHaveBeenLastCalledWith("/cup/current", { method: "GET", body: undefined, token: undefined });
   });
 
+  it.each([
+    ["a paid last cup and a finalist", viewOf({ last: LAST_PAID, myLast: lastAs.finalist(2, 140_000) })],
+    ["a paid last cup and one who went out", viewOf({ last: LAST_PAID, myLast: lastAs.eliminated(0) })],
+    ["a paid last cup and a missed check-in", viewOf({ last: LAST_PAID, myLast: lastAs.noShow })],
+    ["a cancelled last cup and a refund", viewOf({ last: LAST_REFUNDED, myLast: lastAs.refunded })],
+    ["a cancelled last cup that never had a seed", viewOf({ guest: true, last: { ...LAST_REFUNDED, seed: null, seedCommitment: null } })],
+    ["a cancelled cup with its reason", viewOf({ state: "cancelled", cancelReason: "below_min_field" })],
+    // Words a later server may add: the view is still a view, and the model leaves them out.
+    ["a cancel reason of a later server", { ...refunded, last: { ...refunded.last, cancelReason: "meteor" } }],
+    ["a word about the account of a later server", { ...paid, me: { ...paid.me, last: { kind: "promoted" } } }]
+  ])("takes every view the server builds (%s)", async (_name, view) => {
+    requestJson.mockResolvedValueOnce(ok(view));
+    await expect(fetchCup("token-1")).resolves.toEqual({ kind: "view", view });
+  });
+
   it("lets through a view with fields this client does not know", async () => {
     const view = { ...viewOf(), lastCup: { champion: "x" }, cup: { ...viewOf().cup, cancelReason: "too_few" } };
     requestJson.mockResolvedValueOnce(ok(view));
@@ -73,7 +91,22 @@ describe("fetchCup", () => {
     ["an account part without actions", { ...viewOf(), me: { ...viewOf().me, actions: undefined } }],
     ["an action that is not a permission", { ...viewOf(), me: { ...viewOf().me, actions: { ...viewOf().me?.actions, checkIn: {} } } }],
     ["a refusal without a reason", { ...viewOf(), me: { ...viewOf().me, actions: { ...viewOf().me?.actions, register: { allowed: false } } } }],
-    ["an entry that is not one", { ...viewOf(), me: { ...viewOf().me, entry: "registered" } }]
+    ["an entry that is not one", { ...viewOf(), me: { ...viewOf().me, entry: "registered" } }],
+    ["no prizes", { ...viewOf(), cup: { ...viewOf().cup, prizes: undefined } }],
+    ["a prize that is not a number", { ...viewOf(), cup: { ...viewOf().cup, prizes: [1, "2", 3, 4] } }],
+    ["a cancel reason that is not a text", { ...viewOf(), cup: { ...viewOf().cup, cancelReason: 5 } }],
+    ["a last cup that is not one", { ...viewOf(), last: "cup-2026-W50" }],
+    ["a last cup in a state that is not over", { ...paid, last: { ...paid.last, state: "running" } }],
+    ["a last cup without its field", { ...paid, last: { ...paid.last, fieldSize: undefined } }],
+    ["a paid cup without places", { ...paid, last: { ...paid.last, places: undefined } }],
+    ["a place without a name", { ...paid, last: { ...paid.last, places: [{ place: 1, prize: 5 }] } }],
+    ["a place whose prize is not a number", { ...paid, last: { ...paid.last, places: [{ place: 1, name: "a", prize: "5" }] } }],
+    ["a paid cup without its pool", { ...paid, last: { ...paid.last, prizePool: undefined } }],
+    ["a cancelled cup without a reason", { ...refunded, last: { ...refunded.last, cancelReason: undefined } }],
+    ["a word about the account that has no kind", { ...paid, me: { ...paid.me, last: {} } }],
+    ["a finalist without a prize", { ...paid, me: { ...paid.me, last: { kind: "finalist", place: 2 } } }],
+    ["one who went out, without a stage", { ...paid, me: { ...paid.me, last: { kind: "eliminated" } } }],
+    ["a refund without an amount", { ...refunded, me: { ...refunded.me, last: { kind: "refunded" } } }]
   ])("an answer that is not a cup view (%s) is a server failure, never drawn", async (_name, data) => {
     requestJson.mockResolvedValueOnce(ok(data));
     await expect(fetchCup(undefined)).resolves.toEqual({ kind: "failed", failure: "server" });

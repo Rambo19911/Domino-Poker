@@ -60,7 +60,7 @@ export const nl = {
   youAwaitingTitle: "Je zit in de beker",
   youAwaitingLine: "Je volgende tafel gaat vanzelf open. Het spel begint {pause} na de loting.",
   youOutTitle: "Je ligt uit de beker van deze week",
-  youOutLine: "Je bent uitgeschakeld in deze fase: {stage}. Het kost je verder niets. Tot volgende week.",
+  youOutStage: "Je bent uitgeschakeld in deze fase: {stage}.",
   youOutLineNoStage: "Het kost je verder niets. Tot volgende week.",
   youFinalTitle: "Je bent {place}e geworden in de finale",
   youFinalLine: "Je prijs is {prize}. Die wordt binnen enkele seconden na de finale op je saldo bijgeschreven.",
@@ -170,6 +170,7 @@ export const nl = {
   lastCupTitle: "Vorige beker",
   lastCupYourPlace: "Jouw plaats",
   lastCupYourPrize: "Jouw prijs",
+  lastCupRefund: "Je inleg van {fee} staat weer op je saldo.",
 
   rulesFormatTitle: "De opzet",
   rulesFormatP1: "Een live knock-outtoernooi. Iedereen speelt tegelijk aan tafels van vier, en in elke fase valt het grootste deel van de spelers af, tot er vier overblijven voor de finale.",

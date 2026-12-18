@@ -60,7 +60,7 @@ export const pl = {
   youAwaitingTitle: "Jesteś w grze",
   youAwaitingLine: "Następny stół otworzy się sam. Gra rusza {pause} po losowaniu.",
   youOutTitle: "Kończysz grę w pucharze tego tygodnia",
-  youOutLine: "Etap, na którym kończysz: {stage}. Nic więcej nie płacisz. Do zobaczenia za tydzień.",
+  youOutStage: "Etap, na którym kończysz: {stage}.",
   youOutLineNoStage: "Nic więcej nie płacisz. Do zobaczenia za tydzień.",
   youFinalTitle: "Twoje miejsce w finale: {place}",
   youFinalLine: "Twoja nagroda: {prize}. Trafi do Twojego portfela w kilka sekund po finale.",
@@ -177,6 +177,7 @@ export const pl = {
   lastCupTitle: "Poprzedni puchar",
   lastCupYourPlace: "Twoje miejsce",
   lastCupYourPrize: "Twoja nagroda",
+  lastCupRefund: "Twoje wpisowe ({fee}) wróciło do portfela.",
 
   rulesFormatTitle: "Format",
   rulesFormatP1: "Turniej pucharowy na żywo. Wszyscy grają jednocześnie przy czteroosobowych stołach, a po każdym etapie większość graczy odpada, aż do finału zostanie czworo.",

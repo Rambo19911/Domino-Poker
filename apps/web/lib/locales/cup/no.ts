@@ -60,7 +60,7 @@ export const no = {
   youAwaitingTitle: "Du er med i cupen",
   youAwaitingLine: "Det neste bordet ditt åpner seg av seg selv. Spillet starter {pause} etter trekningen.",
   youOutTitle: "Du er ute av ukens cup",
-  youOutLine: "Du røk ut i denne omgangen: {stage}. Du trekkes ikke for noe mer. Vi ses neste uke.",
+  youOutStage: "Du røk ut i denne omgangen: {stage}.",
   youOutLineNoStage: "Du trekkes ikke for noe mer. Vi ses neste uke.",
   youFinalTitle: "Du ble nr. {place} i finalen",
   youFinalLine: "Premien din er {prize}. Den settes inn på saldoen din innen få sekunder etter finalen.",
@@ -170,6 +170,7 @@ export const no = {
   lastCupTitle: "Forrige cup",
   lastCupYourPlace: "Din plassering",
   lastCupYourPrize: "Din premie",
+  lastCupRefund: "Inngangsavgiften din på {fee} er tilbake på saldoen din.",
 
   rulesFormatTitle: "Formatet",
   rulesFormatP1: "En utslagsturnering i sanntid. Alle spiller samtidig ved bord med fire, og i hver omgang ryker de fleste spillerne ut, til fire står igjen til finalen.",

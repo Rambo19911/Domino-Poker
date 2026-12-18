@@ -60,7 +60,7 @@ export const sk = {
   youAwaitingTitle: "Ste v hre",
   youAwaitingLine: "Ďalší stôl sa vám otvorí sám. Hra sa začína {pause} po žrebovaní.",
   youOutTitle: "V pohári tohto týždňa končíte",
-  youOutLine: "Vaša cesta sa skončila tu: {stage}. Nič ďalšie neplatíte. Vidíme sa o týždeň.",
+  youOutStage: "Vaša cesta sa skončila tu: {stage}.",
   youOutLineNoStage: "Nič ďalšie neplatíte. Vidíme sa o týždeň.",
   youFinalTitle: "Vaše miesto vo finále: {place}",
   youFinalLine: "Vaša výhra: {prize}. Do peňaženky vám príde do niekoľkých sekúnd po finále.",
@@ -175,6 +175,7 @@ export const sk = {
   lastCupTitle: "Minulý pohár",
   lastCupYourPlace: "Vaše miesto",
   lastCupYourPrize: "Vaša výhra",
+  lastCupRefund: "Vaše štartovné ({fee}) sa vám vrátilo do peňaženky.",
 
   rulesFormatTitle: "Formát",
   rulesFormatP1: "Živý vyraďovací turnaj. Všetci hrajú súčasne pri stoloch po štyroch a každá fáza väčšinu hráčov vyradí, až kým nezostanú štyria pre finále.",

@@ -60,7 +60,7 @@ export const fi = {
   youAwaitingTitle: "Olet mukana cupissa",
   youAwaitingLine: "Seuraava pöytäsi avautuu itsestään. Peli alkaa {pause} arvonnan jälkeen.",
   youOutTitle: "Tämän viikon cup päättyi osaltasi",
-  youOutLine: "Putosit tässä vaiheessa: {stage}. Sinulta ei peritä enää mitään. Nähdään ensi viikolla.",
+  youOutStage: "Putosit tässä vaiheessa: {stage}.",
   youOutLineNoStage: "Sinulta ei peritä enää mitään. Nähdään ensi viikolla.",
   youFinalTitle: "Sijoituksesi finaalissa: {place}.",
   youFinalLine: "Palkintosi on {prize}. Se maksetaan saldollesi muutamassa sekunnissa finaalin jälkeen.",
@@ -170,6 +170,7 @@ export const fi = {
   lastCupTitle: "Edellinen cup",
   lastCupYourPlace: "Sijasi",
   lastCupYourPrize: "Palkintosi",
+  lastCupRefund: "Osallistumismaksusi {fee} palautui saldollesi.",
 
   rulesFormatTitle: "Pelimuoto",
   rulesFormatP1: "Reaaliaikainen pudotuspeli. Kaikki pelaavat samaan aikaan neljän hengen pöydissä, ja jokaisessa vaiheessa suurin osa pelaajista putoaa, kunnes finaaliin jää neljä.",

@@ -60,7 +60,7 @@ export const lv = {
   youAwaitingTitle: "Tu piedalies kausā",
   youAwaitingLine: "Tavs nākamais galds atvērsies pats. Spēle sāksies {pause} pēc izlozes.",
   youOutTitle: "Šīs nedēļas kauss tev ir beidzies",
-  youOutLine: "Tu izkriti šajā posmā: {stage}. Nekas vairāk no tevis netiek ieturēts. Tiekamies nākamnedēļ.",
+  youOutStage: "Tu izkriti šajā posmā: {stage}.",
   youOutLineNoStage: "Nekas vairāk no tevis netiek ieturēts. Tiekamies nākamnedēļ.",
   youFinalTitle: "Finālā tev {place}. vieta",
   youFinalLine: "Tava balva ir {prize}. Tā tiek ieskaitīta tavā bilancē dažu sekunžu laikā pēc fināla.",
@@ -175,6 +175,7 @@ export const lv = {
   lastCupTitle: "Iepriekšējais kauss",
   lastCupYourPlace: "Tava vieta",
   lastCupYourPrize: "Tava balva",
+  lastCupRefund: "Tava dalības maksa {fee} atgriezās tavā bilancē.",
 
   rulesFormatTitle: "Formāts",
   rulesFormatP1: "Izslēgšanas turnīrs reāllaikā. Visi spēlē vienlaikus pie četrvietīgiem galdiem, un katrā posmā lielākā daļa spēlētāju izkrīt, līdz finālam paliek četri.",

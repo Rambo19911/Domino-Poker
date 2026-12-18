@@ -60,7 +60,7 @@ export const lt = {
   youAwaitingTitle: "Jūs dalyvaujate taurėje",
   youAwaitingLine: "Kitas jūsų stalas atsidarys pats. Žaidimas prasidės praėjus {pause} po burtų traukimo.",
   youOutTitle: "Šios savaitės taurė jums baigėsi",
-  youOutLine: "Iškritote šiame etape: {stage}. Daugiau nieko iš jūsų nenuskaičiuojama. Iki kitos savaitės.",
+  youOutStage: "Iškritote šiame etape: {stage}.",
   youOutLineNoStage: "Daugiau nieko iš jūsų nenuskaičiuojama. Iki kitos savaitės.",
   youFinalTitle: "Jūsų vieta finale: {place}",
   youFinalLine: "Jūsų prizas – {prize}. Jis įskaitomas į jūsų balansą per kelias sekundes po finalo.",
@@ -175,6 +175,7 @@ export const lt = {
   lastCupTitle: "Praėjusi taurė",
   lastCupYourPlace: "Jūsų vieta",
   lastCupYourPrize: "Jūsų prizas",
+  lastCupRefund: "Jūsų dalyvio mokestis ({fee}) grįžo į jūsų balansą.",
 
   rulesFormatTitle: "Formatas",
   rulesFormatP1: "Atkrintamosios varžybos realiuoju laiku. Visi žaidžia vienu metu prie keturviečių stalų, ir kiekviename etape dauguma žaidėjų iškrenta, kol finalui lieka keturi.",

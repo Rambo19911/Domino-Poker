@@ -73,7 +73,7 @@ export const en = {
   youAwaitingTitle: "You're in the cup",
   youAwaitingLine: "Your next table opens by itself. Play starts {pause} after the draw.",
   youOutTitle: "You're out of this week's cup",
-  youOutLine: "You went out in this stage: {stage}. Nothing more is taken from you. See you next week.",
+  youOutStage: "You went out in this stage: {stage}.",
   youOutLineNoStage: "Nothing more is taken from you. See you next week.",
   youFinalTitle: "Your place in the final: {place}",
   youFinalLine: "Your prize is {prize}. It is paid into your wallet within seconds of the final.",
@@ -183,6 +183,7 @@ export const en = {
   lastCupTitle: "Last cup",
   lastCupYourPlace: "Your place",
   lastCupYourPrize: "Your prize",
+  lastCupRefund: "Your entry fee of {fee} came back to your wallet.",
 
   rulesFormatTitle: "The format",
   rulesFormatP1: "A live knockout. Everyone plays at the same time at tables of four, and every stage sends most players home until four are left for the final.",

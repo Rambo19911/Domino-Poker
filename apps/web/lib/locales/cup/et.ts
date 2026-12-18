@@ -60,7 +60,7 @@ export const et = {
   youAwaitingTitle: "Sa osaled karikal",
   youAwaitingLine: "Sinu järgmine laud avaneb ise. Mäng algab {pause} pärast loosimist.",
   youOutTitle: "Selle nädala karikas on sinu jaoks läbi",
-  youOutLine: "Langesid välja selles etapis: {stage}. Sinult ei võeta enam midagi. Näeme järgmisel nädalal.",
+  youOutStage: "Langesid välja selles etapis: {stage}.",
   youOutLineNoStage: "Sinult ei võeta enam midagi. Näeme järgmisel nädalal.",
   youFinalTitle: "Said finaalis {place}. koha",
   youFinalLine: "Sinu auhind on {prize}. See kantakse sinu saldole mõne sekundi jooksul pärast finaali.",
@@ -170,6 +170,7 @@ export const et = {
   lastCupTitle: "Eelmine karikas",
   lastCupYourPlace: "Sinu koht",
   lastCupYourPrize: "Sinu auhind",
+  lastCupRefund: "Sinu osalustasu {fee} jõudis tagasi sinu saldole.",
 
   rulesFormatTitle: "Formaat",
   rulesFormatP1: "Reaalajas väljalangemisturniir. Kõik mängivad samal ajal neljakohalistes laudades ja igas etapis langeb enamik mängijaid välja, kuni finaaliks jääb neli.",

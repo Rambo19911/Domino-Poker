@@ -48,7 +48,9 @@ const BAR: Record<StateName, { readonly title: string; readonly action: string |
   noShow: { title: "You didn't check in", action: null },
   watching: { title: "Registration is closed", action: null },
   finished: { title: "This week's cup is over", action: null },
-  cancelled: { title: "This week's cup was cancelled", action: null }
+  cancelled: { title: "This week's cup was cancelled", action: null },
+  afterFinal: { title: "You're not in this week's cup yet", action: "Register for 20,000" },
+  afterCancelled: { title: "You're not in this week's cup yet", action: "Register for 20,000" }
 };
 
 const label = (size: Size): string => `${size.width}x${size.height}`;
@@ -241,9 +243,55 @@ test.describe("the cup's layer", () => {
     await expect(page.locator(".cupChip")).toHaveText("Cancelled");
     await expect(page.locator(".cupYouWords span")).toHaveText("Your entry fee of 20,000 comes back to your wallet within seconds.");
     await expect(page.locator(".cupPool, .cupPath")).toHaveCount(0);
+    await expect(page.locator(".cupPhase")).toContainText("A cup is played only when enough players check in. Minimum: 9.");
   });
 
-  test("the outcome of the last cup draws nothing while the server sends none", async ({ page }) => {
+  test("all week the last cup is told: its final with names and prizes, and the account's own place", async ({ page }) => {
+    await openArena(page, STATES.afterFinal);
+    const last = page.getByRole("region", { name: /Last cup/u });
+    await expect(last).toContainText("Week 50");
+    await expect(last.locator(".cupPlaces .cupPlaceName")).toHaveText(["domino_wolf", "Ilze", "Marta", "kauls77"]);
+    await expect(last.locator(".cupPlaces dd:last-child")).toHaveText(["280,000", "140,000", "84,000", "56,000"]);
+    await expect(last.locator(".cupPlaces [data-mine]")).toContainText("Marta");
+    await expect(last).toContainText("Your place");
+    await expect(last).toContainText("Your prize");
+    // The next cup is the one the layer is about: its own pool, and registration open.
+    await expect(page.locator(".cupChip")).toHaveText("Registration open");
+    await expect(page.locator(".cupPool")).toHaveText("640,000");
+  });
+
+  test("a last cup that was cancelled says why and that the fee came back", async ({ page }) => {
+    await openArena(page, STATES.afterCancelled);
+    const last = page.getByRole("region", { name: /Last cup/u });
+    await expect(last).toContainText("The cup was cancelled");
+    await expect(last).toContainText("Minimum: 9.");
+    await expect(last).toContainText("Your entry fee of 20,000 came back to your wallet.");
+    await expect(last.locator(".cupPlaces")).toHaveCount(0);
+  });
+
+  for (const size of [PHONE, { width: 320, height: 568 }, { width: 1000, height: 756 }]) {
+    test(`at ${size.width} px a long name in the last final is cut, never pushing the prizes out`, async ({ page }) => {
+      const world = await mockCup(page, STATES.afterFinal);
+      const view = STATES.afterFinal.view;
+      world.view = {
+        ...view,
+        last: { ...view.last, places: view.last.places.map((row) => (row.place === 1 ? { ...row, name: "W".repeat(40) } : row)) }
+      };
+      await page.setViewportSize(size);
+      await page.goto("/#cup");
+      const places = page.locator(".cupPlaces");
+      await expect(places).toBeVisible();
+      await places.scrollIntoViewIfNeeded();
+      const box = await places.boundingBox();
+      for (const prize of await places.locator("dd:last-child").all()) {
+        const cell = await prize.boundingBox();
+        expect((cell?.x ?? 0) + (cell?.width ?? 0)).toBeLessThanOrEqual((box?.x ?? 0) + (box?.width ?? 0) + 0.5);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });
+  }
+
+  test("the last cup draws nothing until a cup has been settled", async ({ page }) => {
     await openArena(page, STATES.notRegistered);
     await expect(page.locator(".cupKnow")).toBeVisible();
     await expect(page.locator(".cupLast")).toHaveCount(0);

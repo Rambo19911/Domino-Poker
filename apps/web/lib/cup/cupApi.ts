@@ -75,20 +75,43 @@ const CUP_NUMBERS = ["startsAt", "checkInOpensAt", "entryFee", "guarantee", "ent
 
 /**
  * The shape the cup's screens rely on. Fields this client does not know are let
- * through untouched, so the server may add to the view.
+ * through untouched, so the server may add to the view; so are a cancel reason
+ * and a word about the account that a later server may add, which the model
+ * leaves out.
  */
 function isCupView(data: unknown): data is cup.CupView {
-  if (!isRecord(data) || typeof data.now !== "number" || !isRecord(data.cup)) {
+  if (!isRecord(data) || typeof data.now !== "number" || !isSummary(data.cup)) {
     return false;
   }
-  const summary = data.cup;
-  if (typeof summary.id !== "string" || typeof summary.state !== "string" || !CUP_STATES.includes(summary.state)) {
+  return (data.last === undefined || isSettledCup(data.last)) && (data.me === undefined || isAccountPart(data.me));
+}
+
+function isSummary(summary: unknown): boolean {
+  if (!isRecord(summary) || typeof summary.id !== "string") {
+    return false;
+  }
+  if (typeof summary.state !== "string" || !CUP_STATES.includes(summary.state)) {
     return false;
   }
   if (!CUP_NUMBERS.every((name) => typeof summary[name] === "number")) {
     return false;
   }
-  return data.me === undefined || isAccountPart(data.me);
+  return isListOf(summary.prizes, isNumber) && (summary.cancelReason === null || typeof summary.cancelReason === "string");
+}
+
+/** A cup that is over: paid with the places of its final, or refunded with the reason it was cancelled for. */
+function isSettledCup(last: unknown): boolean {
+  if (!isRecord(last) || typeof last.id !== "string" || !isNumber(last.startsAt) || !isNumber(last.fieldSize)) {
+    return false;
+  }
+  if (last.state === "paid") {
+    return isNumber(last.prizePool) && isListOf(last.places, isPlace);
+  }
+  return last.state === "refunded" && typeof last.cancelReason === "string";
+}
+
+function isPlace(place: unknown): boolean {
+  return isRecord(place) && isNumber(place.place) && typeof place.name === "string" && isNumber(place.prize);
 }
 
 function isAccountPart(me: unknown): boolean {
@@ -97,7 +120,25 @@ function isAccountPart(me: unknown): boolean {
   }
   const actions = me.actions;
   const entryOk = me.entry === null || (isRecord(me.entry) && typeof me.entry.state === "string");
-  return entryOk && ["register", "withdraw", "checkIn"].every((name) => isPermission(actions[name]));
+  const lastOk = me.last === undefined || isSettledEntry(me.last);
+  return entryOk && lastOk && ["register", "withdraw", "checkIn"].every((name) => isPermission(actions[name]));
+}
+
+/** What the last cup meant to the account. A kind this client knows must carry what that kind carries. */
+function isSettledEntry(mine: unknown): boolean {
+  if (!isRecord(mine) || typeof mine.kind !== "string") {
+    return false;
+  }
+  switch (mine.kind) {
+    case "finalist":
+      return isNumber(mine.place) && isNumber(mine.prize);
+    case "eliminated":
+      return isNumber(mine.stage);
+    case "refunded":
+      return isNumber(mine.amount);
+    default:
+      return true;
+  }
 }
 
 function isPermission(value: unknown): boolean {
@@ -106,4 +147,12 @@ function isPermission(value: unknown): boolean {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function isNumber(value: unknown): value is number {
+  return typeof value === "number";
+}
+
+function isListOf(value: unknown, isItem: (item: unknown) => boolean): boolean {
+  return Array.isArray(value) && value.every(isItem);
 }

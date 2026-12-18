@@ -3,7 +3,8 @@
 import { cup as shared } from "@domino-poker/shared";
 
 import type { CupFormat } from "../../lib/cup/format";
-import type { CupModel, LastCupOutcome } from "../../lib/cup/model";
+import type { CupModel, LastCup } from "../../lib/cup/model";
+import { cancelText } from "../../lib/cup/problemText";
 import { stageName, stageRule } from "../../lib/cup/stageText";
 import type { CupTexts } from "../../lib/cup/texts";
 import { formatNumber } from "../../lib/text/format";
@@ -38,6 +39,7 @@ export function CupOverview({ cup, t, f, now }: OverviewProps) {
         </div>
       )}
       <div className="cupCol">
+        <CupLastOutcome last={cup.lastCup} t={t} f={f} />
         <h3>{t("ovGoodToKnow")}</h3>
         <div className="cupKnow">
           <div>
@@ -53,7 +55,6 @@ export function CupOverview({ cup, t, f, now }: OverviewProps) {
             {t("knowPaidText")}
           </div>
         </div>
-        <CupLastOutcome outcome={cup.lastCup} t={t} locale={f.locale} />
       </div>
     </div>
   );
@@ -110,7 +111,7 @@ function When({ cup, t, f, now }: OverviewProps) {
         <div className="cupPhase" data-out="">
           <p className="cupPhaseTitle">{t("ovCancelled")}</p>
           <p className="cupFine">{t("ovCancelledSub")}</p>
-          <p className="cupFine">{t("ovCancelledWhy", { min: shared.CUP_CONFIG.minField })}</p>
+          <Why reason={cup.cancelReason} t={t} />
         </div>
       ) : null}
     </>
@@ -255,43 +256,107 @@ function Path({ cup, t, f }: Omit<OverviewProps, "now">) {
  * The outcome of the last settled cup. Draws nothing while the server sends
  * none: see `lastCup` in the cup's model.
  */
+function Why({ reason, t }: { readonly reason: shared.CancelReason | null; readonly t: CupTexts }) {
+  const why = cancelText(reason, t);
+  return why === null ? null : <p className="cupFine">{why}</p>;
+}
+
+const placeName = (place: number, t: CupTexts): string =>
+  place === 1 ? t("ovChampion") : t("ovPlace", { place: String(place) });
+
+/**
+ * The cup that was settled last, kept in sight all week: the final of a paid
+ * cup with what it meant to the one who looks, or a cancelled cup with its
+ * reason. Draws nothing until a cup has been settled.
+ */
 export function CupLastOutcome({
-  outcome,
+  last,
   t,
-  locale
+  f
 }: {
-  readonly outcome: LastCupOutcome | null;
+  readonly last: LastCup | null;
   readonly t: CupTexts;
-  readonly locale: CupFormat["locale"];
+  readonly f: CupFormat;
 }) {
-  if (outcome === null) {
+  if (last === null) {
     return null;
   }
   return (
     <section className="cupLast" aria-labelledby="cup-last-title">
-      <div className="cupSep" />
       <h3 id="cup-last-title">
         {t("lastCupTitle")}
-        {outcome.week !== null ? <small> · {t("week", { week: String(outcome.week) })}</small> : null}
+        {last.week !== null ? <small> · {t("week", { week: String(last.week) })}</small> : null}
       </h3>
-      <dl className="cupFacts">
+      {last.outcome === "paid" ? <LastPaid last={last} t={t} f={f} /> : <LastCancelled last={last} t={t} f={f} />}
+      <div className="cupSep" />
+    </section>
+  );
+}
+
+interface LastProps<Outcome extends LastCup["outcome"]> {
+  readonly last: Extract<LastCup, { readonly outcome: Outcome }>;
+  readonly t: CupTexts;
+  readonly f: CupFormat;
+}
+
+function LastPaid({ last, t, f }: LastProps<"paid">) {
+  const { mine } = last;
+  const number = (value: number): string => formatNumber(f.locale, value);
+  return (
+    <>
+      <dl className="cupPlaces">
+        {last.places.map((row) => (
+          <div key={row.place} data-mine={mine?.kind === "finalist" && mine.place === row.place ? "" : undefined}>
+            <dt>{placeName(row.place, t)}</dt>
+            <dd className="cupPlaceName">{row.name}</dd>
+            <dd className={row.place === 1 ? "cupGold" : undefined}>{number(row.prize)}</dd>
+          </div>
+        ))}
+      </dl>
+      <dl className="cupFacts cupLastFacts">
         <div>
-          <dt>{t("ovChampion")}</dt>
-          <dd>{outcome.champion}</dd>
+          <dt>{t("ovPlayers")}</dt>
+          <dd>{number(last.fieldSize)}</dd>
         </div>
-        {outcome.myPlace !== null ? (
-          <div>
-            <dt>{t("lastCupYourPlace")}</dt>
-            <dd>{String(outcome.myPlace)}</dd>
-          </div>
-        ) : null}
-        {outcome.myPrize !== null ? (
-          <div>
-            <dt>{t("lastCupYourPrize")}</dt>
-            <dd className="cupGold">{formatNumber(locale, outcome.myPrize)}</dd>
-          </div>
+        <div>
+          <dt>{t("ovPrizePool")}</dt>
+          <dd>{number(last.prizePool)}</dd>
+        </div>
+        {mine?.kind === "finalist" ? (
+          <>
+            <div>
+              <dt>{t("lastCupYourPlace")}</dt>
+              <dd>{String(mine.place)}</dd>
+            </div>
+            <div>
+              <dt>{t("lastCupYourPrize")}</dt>
+              <dd className="cupGold">{number(mine.prize)}</dd>
+            </div>
+          </>
         ) : null}
       </dl>
-    </section>
+      {mine?.kind === "eliminated" ? (
+        <p className="cupLastWord">{t("youOutStage", { stage: stageName(mine.stage, t) })}</p>
+      ) : null}
+      {mine?.kind === "no_show" ? <p className="cupLastWord">{t("youNoShowTitle")}</p> : null}
+    </>
+  );
+}
+
+function LastCancelled({ last, t, f }: LastProps<"cancelled">) {
+  return (
+    <>
+      <p className="cupLastWord" data-out="">
+        {t("ovCancelled")}
+      </p>
+      <Why reason={last.reason} t={t} />
+      <dl className="cupFacts cupLastFacts">
+        <div>
+          <dt>{t("ovCheckedIn")}</dt>
+          <dd>{formatNumber(f.locale, last.fieldSize)}</dd>
+        </div>
+      </dl>
+      {last.refund !== null ? <p className="cupLastWord">{t("lastCupRefund", { fee: last.refund })}</p> : null}
+    </>
   );
 }

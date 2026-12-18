@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { branchView } from "../../lib/cup/branchView";
 import { cupFormat } from "../../lib/cup/format";
 import { cupModel } from "../../lib/cup/model";
-import { refusalText, failureText } from "../../lib/cup/problemText";
+import { cancelText, failureText, refusalText } from "../../lib/cup/problemText";
 import { stageName, stageRule } from "../../lib/cup/stageText";
 import { cupTexts } from "../../lib/cup/texts";
 import { youBar } from "../../lib/cup/youBar";
@@ -312,5 +312,15 @@ describe("refusals and failures in words", () => {
     expect(failureText("signed_out", t)).toBe("Your session has ended. Log in again.");
     expect(failureText("rate_limited", t)).toBe("Too many attempts. Try again in a few minutes.");
     expect(failureText("server", t)).toBe("Something went wrong on our side. Try again.");
+  });
+});
+
+describe("why a cup was cancelled, in words", () => {
+  it("names the smallest field a cup is played with", () => {
+    expect(cancelText("below_min_field", t)).toBe("A cup is played only when enough players check in. Minimum: 9.");
+  });
+
+  it("says nothing where it has no words for the reason", () => {
+    expect(cancelText(null, t)).toBeNull();
   });
 });

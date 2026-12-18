@@ -60,7 +60,7 @@ export const pt = {
   youAwaitingTitle: "Continuas na taça",
   youAwaitingLine: "A tua próxima mesa abre-se sozinha. O jogo começa {pause} depois do sorteio.",
   youOutTitle: "Estás fora da taça desta semana",
-  youOutLine: "Ficaste por esta fase: {stage}. Não te é cobrado mais nada. Até para a semana.",
+  youOutStage: "Ficaste por esta fase: {stage}.",
   youOutLineNoStage: "Não te é cobrado mais nada. Até para a semana.",
   youFinalTitle: "A tua classificação na final: {place}.º lugar",
   youFinalLine: "O teu prémio é de {prize}. É creditado na tua carteira poucos segundos depois da final.",
@@ -170,6 +170,7 @@ export const pt = {
   lastCupTitle: "Última taça",
   lastCupYourPlace: "A tua classificação",
   lastCupYourPrize: "O teu prémio",
+  lastCupRefund: "A tua taxa de entrada de {fee} voltou à tua carteira.",
 
   rulesFormatTitle: "O formato",
   rulesFormatP1: "Um torneio por eliminatórias, em tempo real. Todos jogam ao mesmo tempo em mesas de quatro, e cada fase manda para casa a maior parte dos jogadores, até restarem quatro para a final.",

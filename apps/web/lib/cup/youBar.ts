@@ -81,7 +81,10 @@ export function youBar(cup: CupModel, t: CupTexts, f: CupFormat): YouBar {
       return bar({
         tone: "out",
         title: t("youOutTitle"),
-        line: player.stage === null ? t("youOutLineNoStage") : t("youOutLine", { stage: stageName(player.stage, t) })
+        line:
+          player.stage === null
+            ? t("youOutLineNoStage")
+            : `${t("youOutStage", { stage: stageName(player.stage, t) })} ${t("youOutLineNoStage")}`
       });
     case "finalist":
       return finalist(cup, player.place, t);

@@ -60,7 +60,7 @@ export const da = {
   youAwaitingTitle: "Du er med i cuppen",
   youAwaitingLine: "Dit næste bord åbner af sig selv. Spillet starter {pause} efter lodtrækningen.",
   youOutTitle: "Du er ude af ugens cup",
-  youOutLine: "Du røg ud i denne fase: {stage}. Du bliver ikke trukket for mere. Vi ses i næste uge.",
+  youOutStage: "Du røg ud i denne fase: {stage}.",
   youOutLineNoStage: "Du bliver ikke trukket for mere. Vi ses i næste uge.",
   youFinalTitle: "Du blev nr. {place} i finalen",
   youFinalLine: "Din præmie er {prize}. Den sættes ind på din beholdning få sekunder efter finalen.",
@@ -170,6 +170,7 @@ export const da = {
   lastCupTitle: "Seneste cup",
   lastCupYourPlace: "Din placering",
   lastCupYourPrize: "Din præmie",
+  lastCupRefund: "Dit deltagergebyr på {fee} er tilbage på din beholdning.",
 
   rulesFormatTitle: "Formatet",
   rulesFormatP1: "En live knockoutturnering. Alle spiller samtidig ved firemandsborde, og hver fase sender de fleste spillere hjem, indtil der er fire tilbage til finalen.",

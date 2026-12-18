@@ -2,7 +2,7 @@ import { cup } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { cupModel } from "../../lib/cup/model";
-import { FEE, OPENS, START, viewOf } from "./views";
+import { FEE, LAST_PAID, LAST_REFUNDED, lastAs, OPENS, START, viewOf } from "./views";
 
 describe("cupModel: everything the cup's screens draw, from one view", () => {
   it("names the cup, its week and its instants", () => {
@@ -19,7 +19,7 @@ describe("cupModel: everything the cup's screens draw, from one view", () => {
     expect({ phase: model.phase, player: model.player }).toEqual(cup.cupStatus(view));
   });
 
-  it("shows the pool the server reports and splits it by the shared weights, the rest to the winner", () => {
+  it("shows the pool and the four prizes the server reports, and works out none of them", () => {
     const model = cupModel(viewOf({ entries: 22 }));
     expect(model.prizePool).toBe(640_000);
     expect(model.prizes).toEqual([
@@ -28,9 +28,19 @@ describe("cupModel: everything the cup's screens draw, from one view", () => {
       { place: 3, weight: 15, amount: 96_000 },
       { place: 4, weight: 10, amount: 64_000 }
     ]);
-    const odd = cupModel({ ...viewOf(), cup: { ...viewOf().cup, prizePool: 200_001 } });
-    expect(odd.prizes.map((prize) => prize.amount)).toEqual([100_001, 50_000, 30_000, 20_000]);
-    expect(odd.prizes.reduce((sum, prize) => sum + prize.amount, 0)).toBe(200_001);
+    // Whatever the server says is shown: the client has no arithmetic of its own to disagree with it.
+    const told = cupModel({ ...viewOf(), cup: { ...viewOf().cup, prizePool: 999, prizes: [7, 5, 3, 1] } });
+    expect(told.prizePool).toBe(999);
+    expect(told.prizes.map((prize) => prize.amount)).toEqual([7, 5, 3, 1]);
+    expect(told.prizes.map((prize) => prize.weight)).toEqual([50, 25, 15, 10]);
+  });
+
+  it("says why a cancelled cup was cancelled, when it knows the reason", () => {
+    expect(cupModel(viewOf()).cancelReason).toBeNull();
+    expect(cupModel(viewOf({ state: "cancelled", cancelReason: "below_min_field" })).cancelReason).toBe("below_min_field");
+    // A reason a later server may add is not one this client can put into words.
+    const later = { ...viewOf({ state: "cancelled" }), cup: { ...viewOf({ state: "cancelled" }).cup, cancelReason: "meteor" } };
+    expect(cupModel(later as never).cancelReason).toBeNull();
   });
 
   it("carries the fee and the guarantee the cup was created with", () => {
@@ -93,8 +103,56 @@ describe("cupModel: everything the cup's screens draw, from one view", () => {
     expect(guest.balanceAfterFee).toBeNull();
   });
 
-  it("has a place for the outcome of the last cup, empty while the server sends none", () => {
+  it("has no last cup while the server tells of none", () => {
     expect(cupModel(viewOf()).lastCup).toBeNull();
+  });
+
+  it("tells the last cup that was paid: its week, its field, its pool and the four places as the server tells them", () => {
+    expect(cupModel(viewOf({ guest: true, last: LAST_PAID })).lastCup).toEqual({
+      outcome: "paid",
+      week: 50,
+      startsAt: START - 7 * 24 * 60 * 60_000,
+      fieldSize: 17,
+      prizePool: 560_000,
+      places: LAST_PAID.places,
+      mine: null
+    });
+  });
+
+  it("tells what the paid cup meant to the account: a place and a prize, the stage it went out in, or a missed check-in", () => {
+    const mine = (myLast: cup.AccountInCup | undefined) => {
+      const last = cupModel(viewOf({ last: LAST_PAID, ...(myLast === undefined ? {} : { myLast }) })).lastCup;
+      return last?.outcome === "paid" ? last.mine : "not a paid cup";
+    };
+    expect(mine(undefined)).toBeNull();
+    expect(mine(lastAs.finalist(3, 84_000))).toEqual({ kind: "finalist", place: 3, prize: 84_000 });
+    // The stage is the one that cup's own field of 17 had: heats, then semifinals, then the final.
+    expect(mine(lastAs.eliminated(0))).toMatchObject({ kind: "eliminated", stage: { name: "heats", players: 17 } });
+    expect(mine(lastAs.eliminated(1))).toMatchObject({ kind: "eliminated", stage: { name: "semifinals" } });
+    expect(mine(lastAs.noShow)).toEqual({ kind: "no_show" });
+  });
+
+  it("tells the last cup that was cancelled: why, how many had checked in, and the fee that came back to the account", () => {
+    expect(cupModel(viewOf({ last: LAST_REFUNDED, myLast: lastAs.refunded })).lastCup).toEqual({
+      outcome: "cancelled",
+      week: 50,
+      startsAt: START - 7 * 24 * 60 * 60_000,
+      fieldSize: 5,
+      reason: "below_min_field",
+      refund: 20_000
+    });
+    expect(cupModel(viewOf({ last: LAST_REFUNDED })).lastCup).toMatchObject({ outcome: "cancelled", refund: null });
+    expect(cupModel(viewOf({ guest: true, last: LAST_REFUNDED })).lastCup).toMatchObject({ outcome: "cancelled", refund: null });
+  });
+
+  it("drops a word about the account that does not fit the cup's outcome, or that it does not know", () => {
+    const withMine = (last: cup.OverCup, mine: unknown) => {
+      const view = viewOf({ last });
+      return cupModel({ ...view, me: { ...view.me, last: mine } } as never).lastCup;
+    };
+    expect(withMine(LAST_PAID, { kind: "refunded", amount: 20_000 })).toMatchObject({ outcome: "paid", mine: null });
+    expect(withMine(LAST_PAID, { kind: "promoted" })).toMatchObject({ outcome: "paid", mine: null });
+    expect(withMine(LAST_REFUNDED, { kind: "finalist", place: 1, prize: 5 })).toMatchObject({ outcome: "cancelled", refund: null });
   });
 
   it("gives the same model for the same cup whatever the instant of asking, inside one phase", () => {
