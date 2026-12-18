@@ -47,6 +47,8 @@ export interface TableOptions {
    * (the update is in `updates`), but a checkpoint it throws on is not acknowledged.
    */
   readonly listenerThrows?: (during: ListenerCall, nth: number) => boolean;
+  /** Called inside every update the table tells, as a caller that sends the views on at once would look at it. */
+  readonly atUpdate?: (table: CupTableHost, update: CupTableUpdate) => void;
   /** What stands in for the manager's error log: "none" leaves it out, "throws" is itself broken. */
   readonly errorHandler?: "records" | "none" | "throws";
 }
@@ -114,6 +116,7 @@ function worldAround(
     listener: {
       onUpdate: (update) => {
         updates.push(update);
+        options.atUpdate?.(table, update);
         fail("update");
       },
       onCheckpoint: (checkpoint) => {

@@ -68,7 +68,11 @@ export interface CupTableUpdate {
 }
 
 export interface CupTableListener {
-  /** Play moved on, or a seat's control or presence changed: the views are new. */
+  /**
+   * The views are new: play moved on, a seat's control or presence changed, or
+   * the table came to another moment (`events` is empty for the last two). The
+   * table can be read from inside the call and already shows what the update is about.
+   */
   onUpdate(update: CupTableUpdate): void;
   /**
    * A round that is not the last is over. The next round is dealt only after

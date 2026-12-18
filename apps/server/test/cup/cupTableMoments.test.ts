@@ -241,6 +241,44 @@ describe("the deal pause: a deal is shown before its first turn opens", () => {
   });
 });
 
+describe("an update and the moment it brings", () => {
+  it("whoever looks at the table inside an update already sees the new moment", () => {
+    const told: string[] = [];
+    const world = openTable({
+      rounds: 2,
+      startsIn: COUNTDOWN,
+      atUpdate: (table) => {
+        const moment = table.publicView().moment;
+        const label = moment.kind === "round_result" && moment.until !== undefined ? "round_result until" : moment.kind;
+        if (told.at(-1) !== label) told.push(label);
+      }
+    });
+
+    playWith(world, FOUR, () => world.table.state() === "complete");
+
+    expect(told).toEqual(["dealing", "play", "round_result", "round_result until", "dealing", "play", "over"]);
+  });
+
+  it("the update that brings a deal brings the tiles with it", () => {
+    const counts: number[][] = [];
+    const world = openTable({
+      rounds: 2,
+      startsIn: COUNTDOWN,
+      atUpdate: (table) => {
+        const view = table.publicView();
+        if (view.moment.kind === "dealing") counts.push(view.seats.map((seat) => seat.handCount));
+      }
+    });
+
+    playWith(world, FOUR, () => world.table.state() === "complete");
+
+    expect(counts).toEqual([
+      [7, 7, 7, 7],
+      [7, 7, 7, 7]
+    ]);
+  });
+});
+
 describe("between rounds: a round's result stays on show before the next deal", () => {
   /** Four instant players play until round `round` is over and recorded. Returns that instant. */
   function endOfRound(world: World, round: number): number {
