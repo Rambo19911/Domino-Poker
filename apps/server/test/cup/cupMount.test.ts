@@ -8,7 +8,10 @@ import { WAKE_INTERVAL_MS, mountCup, type CupModule } from "../../src/cup/mountC
 import { createHealthHttpServer } from "../../src/httpServer.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
+import { noopTurnTimerScheduler } from "../../src/timers/TurnTimerScheduler.js";
+import { NetWorld } from "./netWorld.js";
 import { describeIfPostgres } from "./pgSchema.js";
+import { DEAL_PAUSE, PACE } from "./tableWorld.js";
 import { CUP_ID, World } from "./world.js";
 
 type HttpServer = ReturnType<typeof createHealthHttpServer>;
@@ -30,7 +33,7 @@ describe("CUP_MODE without PostgreSQL", () => {
   let auth: AuthService;
   let wallet: WalletService;
   const clock = (): number => 100_000;
-  const common = { clock, webOrigins: [], dev: true, trustProxy: false };
+  const common = { clock, webOrigins: [], dev: true, trustProxy: false, createScheduler: () => noopTurnTimerScheduler, pace: PACE };
 
   beforeEach(() => {
     storage = new SqliteStorage({ filename: ":memory:" });
@@ -113,6 +116,80 @@ describe("CUP_MODE without PostgreSQL", () => {
   });
 });
 
+describe("CUP_MODE on: the cup's tables", () => {
+  let storage: SqliteStorage;
+
+  beforeEach(() => {
+    storage = new SqliteStorage({ filename: ":memory:" });
+  });
+
+  afterEach(async () => {
+    await storage.close();
+  });
+
+  /** The gateway with the tables of a mounted module attached, as `index.ts` attaches them. No query is made, so the database is never reached. */
+  function mounted(pace: { readonly botPaceMs: number; readonly trickPauseMs: number }): { world: NetWorld; module: CupModule } {
+    const modules: CupModule[] = [];
+    const world = new NetWorld({
+      tables: (clock) => {
+        const module = mountCup({
+          mode: "on",
+          databaseUrl: "postgres://nobody@127.0.0.1:1/none",
+          auth: new AuthService({ store: storage, clock: clock.now }),
+          wallet: new WalletService({ coins: storage, clock: clock.now }),
+          clock: clock.now,
+          webOrigins: [],
+          dev: true,
+          trustProxy: false,
+          createScheduler: clock.createScheduler,
+          pace,
+          startLoop: () => ({ stop: () => Promise.resolve() })
+        });
+        if (module === undefined) throw new Error("the module was not mounted");
+        modules.push(module);
+        return module.tables;
+      }
+    });
+    return { world, module: modules[0]! };
+  }
+
+  it("a table opened in the module's tables reaches its player, on the clock and at the pace the module was mounted with", async () => {
+    const { world, module } = mounted({ botPaceMs: 250, trickPauseMs: 900 });
+    const ann = await world.connect("ann");
+    world.open({ people: ["ann", null, null, null], rounds: 1 });
+    expect(ann.table()).toMatchObject({ serverNow: world.clock.now(), view: { moment: { kind: "dealing" } } });
+    world.clock.advance(DEAL_PAUSE);
+
+    world.play([ann], () => ann.table()?.view.moment.kind === "over");
+
+    // How long the table waited before it said the next thing, after each bid and after each trick.
+    const messages = ann.tables();
+    const waits = (after: "bid" | "trick"): Set<number> =>
+      new Set(
+        messages.flatMap((message, index) =>
+          messages[index - 1]?.events.at(-1)?.type === after ? [message.serverNow - messages[index - 1]!.serverNow] : []
+        )
+      );
+    // After a bid the next turn opens one bot pace later; after a trick, one trick pause later.
+    expect([...waits("bid")]).toEqual([250]);
+    expect([...waits("trick")]).toEqual([900]);
+    await module.stop();
+  });
+
+  it("stopping the module stops its tables: no timer is left, and their players are told", async () => {
+    const { world, module } = mounted(PACE);
+    const ann = await world.connect("ann");
+    world.open({ startsIn: 60_000 });
+    expect(world.clock.pendingTimers()).toBeGreaterThan(0);
+
+    await module.stop();
+
+    expect(module.tables.size).toBe(0);
+    expect(world.clock.pendingTimers()).toBe(0);
+    expect(ann.cupFrames().at(-1)).toMatchObject({ type: "CUP_TABLE_CLOSED" });
+  });
+});
+
 describeIfPostgres("CUP_MODE on PostgreSQL", () => {
   let world: World;
   let auth: AuthService;
@@ -134,7 +211,9 @@ describeIfPostgres("CUP_MODE on PostgreSQL", () => {
     clock: () => world.clock.now,
     webOrigins: [],
     dev: true,
-    trustProxy: false
+    trustProxy: false,
+    createScheduler: () => noopTurnTimerScheduler,
+    pace: PACE
   });
 
   it("off: no cup row is created, whatever is asked of the server", async () => {

@@ -1,10 +1,12 @@
 import type { AuthService } from "../auth/AuthService.js";
 import type { CupMode } from "../config.js";
 import { isPostgresDatabaseUrl } from "../storage/index.js";
-import type { Clock } from "../timers/TurnTimerScheduler.js";
+import type { Pace } from "../rooms/pacing.js";
+import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import type { WalletService } from "../wallet/WalletService.js";
 import { createCupHandler, type CupHandler } from "./cupRoutes.js";
 import { CupService } from "./CupService.js";
+import { CupTables } from "./CupTables.js";
 import { PostgresCupStore } from "./PostgresCupStore.js";
 import { startWakeLoop } from "./wakeLoop.js";
 
@@ -19,7 +21,12 @@ export const WAKE_INTERVAL_MS = 10_000;
 
 export interface CupModule {
   readonly handler: CupHandler;
-  /** Stops the wake loop and closes the cup's database connections. */
+  /**
+   * The cup's live tables. The gateway attaches them to reach their players;
+   * whoever runs the cup's stages opens and disposes of tables in them.
+   */
+  readonly tables: CupTables;
+  /** Stops the wake loop and the tables, and closes the cup's database connections. */
   stop(): Promise<void>;
 }
 
@@ -32,6 +39,10 @@ export interface MountCupOptions {
   readonly webOrigins: readonly string[];
   readonly dev: boolean;
   readonly trustProxy: boolean;
+  /** One timer each, for the tables: the server's own kind, as the rooms have. */
+  readonly createScheduler: () => TurnTimerScheduler;
+  /** The tempo of the moves the server makes at a table: the rooms' own two numbers. */
+  readonly pace: Pace;
   /** The loop that calls `wake`; a test gives its own to call it by hand. */
   readonly startLoop?: typeof startWakeLoop;
 }
@@ -47,7 +58,9 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
   const store = PostgresCupStore.open(options.databaseUrl);
   const service = new CupService({ store, money: wallet, clock: options.clock });
   const loop = (options.startLoop ?? startWakeLoop)(() => service.wake(), WAKE_INTERVAL_MS);
+  const tables = new CupTables({ clock: options.clock, createScheduler: options.createScheduler, pace: options.pace });
   return {
+    tables,
     handler: createCupHandler({
       auth,
       service,
@@ -58,6 +71,7 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
     }),
     stop: async () => {
       await loop.stop();
+      tables.stop();
       await store.close();
     }
   };

@@ -476,8 +476,14 @@ const cupModule = mountCup({
   clock,
   webOrigins: config.webOrigins,
   dev: config.nodeEnv !== "production",
-  trustProxy: config.trustProxy
+  trustProxy: config.trustProxy,
+  createScheduler: () => new SystemTurnTimerScheduler({ clock }),
+  pace: { botPaceMs: config.botPaceMs, trickPauseMs: config.trickPauseMs }
 });
+// The cup's tables reach their players through the gateway, which knows them only as an extension.
+if (cupModule) {
+  gateway.attach(cupModule.tables);
+}
 
 const server = createHealthHttpServer({
   ...(cupModule ? { cupHandler: cupModule.handler } : {}),

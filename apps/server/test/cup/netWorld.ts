@@ -224,16 +224,22 @@ export class NetWorld {
   readonly inputs: CupTableInput[] = [];
   private connections = 0;
 
-  /** `messageBudget`: how fast one connection may send; the gateway's own default unless a test is about more requests than that. */
-  constructor(options: { readonly messageBudget?: MessageBudget } = {}) {
+  /**
+   * `messageBudget`: how fast one connection may send; the gateway's own default
+   * unless a test is about more requests than that. `tables`: the registry to
+   * attach, for a test of whoever builds it; it must run on the clock it is given.
+   */
+  constructor(options: { readonly messageBudget?: MessageBudget; readonly tables?: (clock: FakeClock) => CupTables } = {}) {
     const clock = this.clock.now;
     const displayIds = new DisplayIdRegistry();
-    this.tables = new CupTables({
-      clock,
-      createScheduler: this.clock.createScheduler,
-      pace: PACE,
-      log: (line) => this.logged.push(line)
-    });
+    this.tables =
+      options.tables?.(this.clock) ??
+      new CupTables({
+        clock,
+        createScheduler: this.clock.createScheduler,
+        pace: PACE,
+        log: (line) => this.logged.push(line)
+      });
     this.sink = new RecordingSink(() => this.tables);
     this.gateway = new WebSocketGateway({
       clock,
