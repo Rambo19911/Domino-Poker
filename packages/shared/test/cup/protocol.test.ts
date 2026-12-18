@@ -469,12 +469,23 @@ describe("what a connection that watches is sent", () => {
     expect(tableServerMessageSchema.safeParse(overTheWire({ ...publicMessage(), v: -1 })).success).toBe(false);
   });
 
+  it("its result and its hints are a seat's, to the field: a seed planted in the result is dropped, and a hint that is not one is refused", () => {
+    const result = tableResultView(matchResult({ key: KEY, seats: SEATS, masterSeed: SEED, rounds: ROUNDS }));
+    const over = overTheWire({ ...publicMessage(), result }) as PublicTableMessage;
+
+    expect(tableServerMessageSchema.parse({ ...over, result: { ...over.result, masterSeed: "00ff", tieKeys: ["ab"] } })).toEqual(over);
+    expect(tableServerMessageSchema.safeParse({ ...over, result: "ann won" }).success).toBe(false);
+    expect(tableServerMessageSchema.safeParse({ ...over, events: [{ type: "hand", seat: 0, tiles: [{ side1: 6, side2: 6 }] }] }).success).toBe(false);
+    expect(tableServerMessageSchema.safeParse({ ...over, events: "none" }).success).toBe(false);
+  });
+
   it("that it stopped watching because its account was seated at a table", () => {
     const ended = { type: "CUP_TABLE_WATCH_ENDED", ...KEY, reason: "seated" } as const;
 
     expect(tableServerMessageSchema.parse(overTheWire(ended))).toEqual(ended);
     expect(tableServerMessageSchema.safeParse({ ...ended, reason: "because" }).success).toBe(false);
     expect(tableServerMessageSchema.safeParse({ type: "CUP_TABLE_WATCH_ENDED", reason: "seated" }).success).toBe(false);
+    expect(tableServerMessageSchema.parse({ ...ended, seat: 2, hand: [{ side1: 6, side2: 6 }] })).toEqual(ended);
   });
 });
 
@@ -500,7 +511,8 @@ describe("a line of a table's chat", () => {
     ["a line without text", { ...byWatcher, text: undefined }],
     ["a text that is not a string", { ...byWatcher, text: { side1: 1, side2: 2 } }],
     ["a line without its time", { ...byWatcher, at: undefined }],
-    ["a line without an id", { ...byWatcher, id: undefined }]
+    ["a line without an id", { ...byWatcher, id: undefined }],
+    ["a line without an author", { ...byWatcher, author: undefined }]
   ])("is not %s", (_what, message) => {
     expect(tableServerMessageSchema.safeParse({ type: "CUP_TABLE_CHAT_MESSAGE", ...KEY, message }).success).toBe(false);
     expect(tableServerMessageSchema.safeParse({ type: "CUP_TABLE_CHAT_HISTORY", ...KEY, messages: [message] }).success).toBe(false);
@@ -514,6 +526,13 @@ describe("a line of a table's chat", () => {
       ...KEY,
       message: byWatcher
     });
+  });
+
+  it("nothing else rides in a seat's line or beside the lines so far", () => {
+    const planted = { ...bySeat, tile: { side1: 1, side2: 2 }, author: { ...bySeat.author, hand: [{ side1: 1, side2: 2 }], bid: 3 } };
+    const history = { type: "CUP_TABLE_CHAT_HISTORY", ...KEY, messages: [bySeat] };
+
+    expect(tableServerMessageSchema.parse({ ...history, messages: [planted], masterSeed: "00ff", view: {} })).toEqual(history);
   });
 
   it("names its table", () => {
