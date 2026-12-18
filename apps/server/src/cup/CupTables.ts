@@ -121,7 +121,7 @@ function codeOf(refusal: Refusal): CupTableErrorCode {
 /** The id of a request, if it is one an answer can repeat: read even when the rest of the request cannot be. */
 function requestIdOf(frame: unknown): string | undefined {
   const id = (frame as { readonly requestId?: unknown } | null)?.requestId;
-  return typeof id === "string" && id.length <= maxIdentifierLength ? id : undefined;
+  return typeof id === "string" && id !== "" && id.length <= maxIdentifierLength ? id : undefined;
 }
 
 const REPLY = "CUP_TABLE_REPLY";

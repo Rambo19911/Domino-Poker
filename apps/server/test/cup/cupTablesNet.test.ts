@@ -558,6 +558,18 @@ describe("a request", () => {
   });
 });
 
+describe("a request whose id is the empty string", () => {
+  it("is refused without an id: an answer repeats only an id that is one", async () => {
+    const world = new NetWorld();
+    const { clients, key } = await inPlay(world);
+    const mover = onTurn(clients)!;
+
+    const answer = mover.ask({ type: "CUP_TABLE_RESUME", requestId: "", table: key });
+
+    expect(answer).toEqual({ type: "CUP_TABLE_REPLY", ok: false, code: "CUP_TABLE_BAD_REQUEST" });
+  });
+});
+
 describe("presence follows the account", () => {
   const presenceSeen = (by: Client, seat: number): string => {
     const at = by.table()!.view.seats[seat]!;
