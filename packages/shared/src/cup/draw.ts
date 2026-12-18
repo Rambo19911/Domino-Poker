@@ -34,7 +34,7 @@ export interface Table {
   readonly seats: readonly [Seat, Seat, Seat, Seat];
 }
 
-export function draw(seed: MasterSeed, stage: Stage, userIds: readonly string[]): Table[] {
+export function draw(seed: MasterSeed, stage: Pick<Stage, "index" | "tables">, userIds: readonly string[]): Table[] {
   const ordered = inDrawOrder(seed, stage.index, userIds);
   const everyTable = Math.floor(ordered.length / stage.tables);
   const withOneMore = ordered.length % stage.tables;

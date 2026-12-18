@@ -12,7 +12,6 @@
  * best person, the runner-up the second person, and a bot never advances.
  */
 import type { FillerSeat, UserSeat } from "./draw.js";
-import type { AdvancingStage } from "./plan.js";
 import type { TieKey } from "./seed.js";
 
 export interface Score {
@@ -55,6 +54,11 @@ export interface Standing {
   readonly place: number;
 }
 
+/** What `advancers` reads of a stage: an `AdvancingStage` of the plan is one. */
+export type AdvanceRule =
+  | { readonly index: number; readonly rule: "heats"; readonly lucky: number }
+  | { readonly index: number; readonly rule: "top2" | "win" };
+
 export type Advancer = Standing;
 export type Eliminated = Standing;
 
@@ -85,7 +89,7 @@ export function runnersUpRace(tables: readonly TableResult[]): RunnerUp[] {
 }
 
 /** Every person of a finished stage: through or out, by table and place. */
-export function advancers(stage: AdvancingStage, tables: readonly TableResult[]): StageOutcome {
+export function advancers(stage: AdvanceRule, tables: readonly TableResult[]): StageOutcome {
   const fromEachTable = stage.rule === "top2" ? 2 : 1;
   const lucky = new Set(
     stage.rule === "heats" ? runnersUpRace(tables).slice(0, stage.lucky).map((runnerUp) => runnerUp.userId) : []
