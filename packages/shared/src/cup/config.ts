@@ -25,13 +25,12 @@ export interface CupConfig {
   /** Seats at a table. The stage path in `plan` is built for exactly four. */
   readonly tableSize: 4;
   readonly roundsPerMatch: number;
+  /**
+   * Time for one bid or move. When it runs out the move is made for the player
+   * and the turn passes. There is no reserve and no limit on a stage: every
+   * table plays all its rounds, so results of different tables are comparable.
+   */
   readonly moveClockMs: number;
-  /** Extra time for the whole match, spent once the move clock has run out. */
-  readonly reserveMs: number;
-  /** After this, no new round starts at a table. */
-  readonly stageLimitMs: number;
-  /** Added to the stage limit: after it every seat is on autopilot. */
-  readonly hardLimitExtraMs: number;
   /** Between the last table ending and the next stage's draw. */
   readonly gapMs: number;
   readonly checkInWindowMs: number;
@@ -58,10 +57,7 @@ export const CUP_CONFIG: CupConfig = deepFreeze({
   minField: 9,
   tableSize: 4,
   roundsPerMatch: 3,
-  moveClockMs: 12_000,
-  reserveMs: 45_000,
-  stageLimitMs: 10 * 60_000,
-  hardLimitExtraMs: 3 * 60_000,
+  moveClockMs: 30_000,
   gapMs: 60_000,
   checkInWindowMs: 15 * 60_000,
   startGraceMs: 10 * 60_000,
