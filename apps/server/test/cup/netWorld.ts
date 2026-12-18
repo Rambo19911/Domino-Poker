@@ -48,15 +48,19 @@ export class Client implements GatewayConnection {
   constructor(
     readonly id: string,
     readonly clientId: string,
-    private readonly gateway: WebSocketGateway
+    /** The account it signs in as; a guest has none. */
+    readonly userId: string | undefined,
+    private readonly gateway: WebSocketGateway,
+    private readonly onFrame: (to: Client, payload: string) => void
   ) {}
 
   send(event: ServerEvent): void {
-    this.frames.push(JSON.stringify(event));
+    this.sendSerialized(JSON.stringify(event));
   }
 
   sendSerialized(payload: string): void {
     this.frames.push(payload);
+    this.onFrame(this, payload);
   }
 
   close(code?: number, reason?: string): void {
@@ -221,7 +225,10 @@ export class NetWorld {
   readonly tables: CupTables;
   readonly gateway: WebSocketGateway;
   readonly sink: RecordingSink;
+  /** What every table was opened with, in order; a table opened again is here again. */
   readonly inputs: CupTableInput[] = [];
+  /** Every frame sent to anyone, in the order sent, and how many tables had been opened by then. */
+  readonly sent: { readonly to: Client; readonly payload: string; readonly tablesThen: number }[] = [];
   private connections = 0;
 
   /**
@@ -258,7 +265,9 @@ export class NetWorld {
   async connect(userId: string | undefined, options: ConnectOptions = {}): Promise<Client> {
     const id = `conn-${(this.connections += 1)}`;
     const session = options.inPlaceOf?.session();
-    const client = new Client(id, session?.clientId ?? `device-${id}`, this.gateway);
+    const client = new Client(id, session?.clientId ?? `device-${id}`, userId, this.gateway, (to, payload) =>
+      this.sent.push({ to, payload, tablesThen: this.inputs.length })
+    );
     this.gateway.open(client);
     client.say({
       type: "HELLO",
