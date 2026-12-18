@@ -26,6 +26,8 @@
     "cup:down": "node scripts/cup/stack.mjs down",
     "cup:reset": "node scripts/cup/stack.mjs reset",
     "cup:near": "node scripts/cup/stack.mjs near",
+    "cup:fill": "node scripts/cup/stack.mjs fill",
+    "cup:short": "node scripts/cup/stack.mjs short",
     "cup:smoke": "node scripts/cup/smoke.mjs",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",

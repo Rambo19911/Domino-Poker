@@ -1,4 +1,4 @@
-// npm run cup:up | cup:down | cup:reset | cup:near - the Docker test environment (deploy/DOCKER.md).
+// npm run cup:up | cup:down | cup:reset | cup:near | cup:fill | cup:short - the Docker test environment (deploy/DOCKER.md).
 
 import { spawnSync } from "node:child_process";
 
@@ -89,25 +89,18 @@ function reset() {
 }
 
 /**
- * Brings the start of the cup that is open for registration near: the first whole
- * minute at least `seconds` away (see scripts/cup/near.mjs, which checks the number).
- * Only this test environment has such a command; the server has no part in it.
+ * Runs one of the test environment's own tools inside the `server` container,
+ * with the argument it was given; the tool checks it. Only this test environment
+ * has such commands, and the server has no part in them: each tool refuses to
+ * run without CUP_TEST_ENVIRONMENT=docker, which only this function sets.
+ * - near:  brings the start of the cup that is open for registration near (scripts/cup/near.mjs)
+ * - fill:  adds test accounts to the current cup's field (scripts/cup/fill.mjs)
+ * - short: makes the stages of the running cup that are not drawn yet short (scripts/cup/short.mjs)
  */
-function near() {
-  const seconds = process.argv[3];
-  compose([
-    "exec",
-    "--no-TTY",
-    "--env",
-    "CUP_TEST_ENVIRONMENT=docker",
-    "server",
-    "node",
-    "/cup/near.mjs",
-    ...(seconds === undefined ? [] : [seconds])
-  ]);
-}
+const inServer = (tool) => () =>
+  compose(["exec", "--no-TTY", "--env", "CUP_TEST_ENVIRONMENT=docker", "server", "node", `/cup/${tool}.mjs`, ...process.argv.slice(3, 4)]);
 
-const commands = { up, down, reset, near };
+const commands = { up, down, reset, near: inServer("near"), fill: inServer("fill"), short: inServer("short") };
 const name = process.argv[2] ?? "";
 if (!Object.hasOwn(commands, name)) {
   console.error(`Usage: node scripts/cup/stack.mjs <${Object.keys(commands).join("|")}>`);

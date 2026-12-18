@@ -48,6 +48,9 @@ services:
       - ./docker.seed.json:/cup/seed.json:ro
       # `npm run cup:near` runs this to bring the start of the Weekly Cup near.
       - ../scripts/cup/near.mjs:/cup/near.mjs:ro
+      # `npm run cup:fill` and `npm run cup:short`: a field of test accounts, and short stages.
+      - ../scripts/cup/fill.mjs:/cup/fill.mjs:ro
+      - ../scripts/cup/short.mjs:/cup/short.mjs:ro
     depends_on:
       db:
         condition: service_healthy

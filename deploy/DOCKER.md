@@ -16,9 +16,12 @@ Run them from the repository root. Docker Desktop must be running.
 | `npm run cup:up` | Builds the images, starts everything, waits until every service is healthy, seeds the test accounts. Safe to run again: it rebuilds only what changed and seeds nothing twice. |
 | `npm run cup:down` | Stops and removes the containers. The data stays. |
 | `npm run cup:reset` | `cup:down`, then drops the database. The next `cup:up` starts empty and seeds again. |
-| `npm run cup:near` | Brings the start of the Weekly Cup near: the cup that is open for registration starts at the first whole minute at least 20 seconds away (`npm run cup:near -- 90`: at least 90). Check-in opens at once. Only this environment has it. |
-| `npm run cup:smoke` | Checks the running environment from the host, through Caddy. **The full run restarts the stack and drops the test database** (it proves that data survives `cup:down` + `cup:up` and does not survive `cup:reset`), and it uses up the cup: it brings its start near and lets the server cancel it. |
+| `npm run cup:near` | Brings the start of the Weekly Cup near: the cup that is open for registration starts at the first whole minute at least 20 seconds away (`npm run cup:near -- 90`: at least 90). Check-in opens at once. Can be run again for the next cup as soon as the one before is paid or refunded, with no reset between. Only this environment has it. |
+| `npm run cup:fill` | Adds three test accounts to the current cup: with the six seeded ones, the nine a cup needs (`npm run cup:fill -- 10`: ten). Run after `cup:near` they are checked in too. Nobody can sign in to them and nobody plays for them: the server plays their seats. Only this environment has it. |
+| `npm run cup:short` | Makes the running cup short: every stage that is not drawn yet plays one round (`npm run cup:short -- 3`: three). Run it after the cup has started. Only this environment has it. |
+| `npm run cup:smoke` | Checks the running environment from the host, through Caddy. **The full run restarts the stack and drops the test database** (it proves that data survives `cup:down` + `cup:up` and does not survive `cup:reset`), and it uses up the cup: it brings its start near and lets the server cancel and refund it. |
 | `npm run cup:smoke -- --quick` | The same checks without the restart and the reset. Leaves the data alone: the account it registers for the Weekly Cup (`cup_p4`) ends in the cup or out of it as it was found, with the same balance. |
+| `npm run cup:smoke -- --cup` | Plays a whole cup to its payout and checks the money: 15 to 20 minutes. Needs a cup that is open for registration. Drops nothing. |
 
 Logs and status work with plain Compose:
 
@@ -64,8 +67,13 @@ The cup can be seen, registered for, withdrawn from and checked in to:
 `GET /cup/current`, `POST /cup/register`, `/cup/withdraw`, `/cup/check-in`. At its
 start time the server plays it by itself: with nine or more accounts checked in it
 draws the tables and plays every stage to the end of the final; with fewer it cancels
-the cup. Prizes and refunds are not built yet, so a cup that is finished or cancelled
-keeps its fees and stays the current cup until `npm run cup:reset`.
+the cup. Then it settles the money, within a second or two: a finished cup pays its
+four finalists (50, 25, 15 and 10 of a hundred of the pool, which is the guarantee
+and the fee of everyone who held a place, checked in or not), and a cancelled cup
+returns every fee. From then on the next cup is the current one and takes
+registrations, and `GET /cup/current` tells the cup that is over beside it, as `last`:
+its places and prizes or the reason it was cancelled for, and its seed. The seed is
+told only now; SHA-256 of its bytes is the commitment that was published at check-in.
 
 Nobody has to wait for Saturday: `npm run cup:near` moves the start of the cup that is
 open for registration to about a minute from now (`scripts/cup/near.mjs` changes that
@@ -73,17 +81,67 @@ one row of the test database; the server itself has no such switch). A whole cup
 takes its time: nine players are 7 rounds of heats and 40 rounds of the final, about
 half an hour.
 
+### A whole cup in twenty minutes
+
+```bash
+npm run cup:near -- 60     # the open cup starts in one to two minutes; check-in is open
+npm run cup:fill           # three test accounts register and check in
+#   ... register and check in the six seeded accounts, in the game or through the routes ...
+#   ... wait for the start: the server log says "started with a field of 9" ...
+npm run cup:short          # the final will be one round
+docker compose -f deploy/docker-compose.yml logs -f server | grep "\[cup\]"
+```
+
+`cup:fill` makes its accounts for the current cup (`fill-2026-w51-01`, ...) with the
+server's own code, gives each the coins for one fee, and registers and checks them in
+through the cup's own service, so their fees are in the ledger like anyone's. Their
+passwords are random and kept nowhere. Check-in exists only in the 15 minutes before
+the start: run before `cup:near`, `cup:fill` only registers them; run again after it,
+it checks them in.
+
+`cup:short` changes the rounds of the stages that are not drawn yet. The stage a cup
+starts with is drawn at the start instant, so it always plays its full length: with a
+field of nine that is 7 rounds of heats, then a final of one round. A seat nobody
+plays costs its table two move clocks of 30 seconds before the server takes it over,
+at every table anew; that is most of the fifteen to twenty minutes.
+
+### Cup after cup, and what it does to the ids
+
+A cup is named after the week of its start by the schedule (`cup-2026-W51`), and it
+keeps that id when `cup:near` moves its start. So a cup that was brought near and is
+over has used up its week's id. The server then creates the cup of the following
+week at once and opens it for registration, and that is the cup the next `cup:near`
+moves. Each such run takes the id of one more week: after three cups on one evening
+the current cup is the one of three weeks from now, with a start date to match, and
+the ids run ahead of the calendar until `npm run cup:reset`. Nothing waits for those
+weeks to come: when the real Saturday of a used-up week arrives, its cup is over
+already and nothing happens. While a cup is being played or settled no cup is open
+for registration, and `cup:near` says which cup it is waiting for.
+
 `npm run cup:smoke` registers `cup_p4` through Caddy and checks the money: the balance
 drops by exactly the fee, a second registration takes nothing, a withdrawal returns
 the fee, and registering again is a second attempt with one fee held. These checks
 need a cup that is still open for registration; from 15 minutes before the start
 they are skipped with a message, until the next `cup:reset`.
 
-The full run then proves that the server conducts the cup: all six seeded accounts
-register, `cup:near` brings the start near, three of them check in, and at the start
-instant the server cancels the cup by itself, because fewer than nine came. The smoke
-checks what each account is told afterwards, that every fee is still held, and that
-the cancelled cup is still there after the restart.
+The full run then proves that the server conducts the cup and returns its money: all
+six seeded accounts register, `cup:near` brings the start near, three of them check
+in, and at the start instant the server cancels the cup by itself, because fewer than
+nine came, and refunds it. The smoke checks that all six balances are what they were
+before the fee, that each account is told so, that the seed is revealed and is the one
+committed to at check-in, that no answer held it before, that the next cup is current
+and open, and that all of it is still so after the restart.
+
+`npm run cup:smoke -- --cup` plays a whole cup instead, with nobody at the tables: the
+six seeded accounts and three from `cup:fill` check in, the server starts the cup,
+`cup:short` makes the final one round, and the smoke waits for the payout, saying
+once a minute how far the cup is. While it waits, the six seeded accounts are
+connected and only listen to their tables; a table that stands still writes nothing
+to the server's log, so the smoke fails by itself when no table has said anything
+for 90 seconds. Then it checks the places 1 to 4, that the prizes
+split the pool, that every seeded account's balance changed by exactly the fee and
+its prize, the revealed seed, and the next cup. It needs a cup that is open for
+registration, and it leaves the database as the cup left it.
 
 ## The certificate warning
 
@@ -194,8 +252,10 @@ route is missing in `deploy/Caddyfile.docker`), production builds of both Next a
 | `deploy/Caddyfile.docker` | Caddy: the production path split, with local certificates |
 | `deploy/docker.env.example` | Test configuration, used as it is |
 | `deploy/docker.seed.json` | Test accounts |
-| `scripts/cup/stack.mjs` | `cup:up`, `cup:down`, `cup:reset`, `cup:near` |
+| `scripts/cup/stack.mjs` | `cup:up`, `cup:down`, `cup:reset`, `cup:near`, `cup:fill`, `cup:short` |
 | `scripts/cup/near.mjs` | Moves the start of the open cup; runs inside the `server` container |
+| `scripts/cup/fill.mjs` | Adds test accounts to the current cup's field; runs inside the `server` container |
+| `scripts/cup/short.mjs` | Shortens the stages of the running cup that are not drawn yet; runs inside the `server` container |
 | `scripts/cup/seed.mjs` | Creates the test accounts; runs inside the `server` container |
 | `scripts/cup/smoke.mjs` | `cup:smoke` |
 | `scripts/cup/env.mjs` | Addresses and names the scripts share |
@@ -210,5 +270,13 @@ route is missing in `deploy/Caddyfile.docker`), production builds of both Next a
 - **`cup:up` stops with "unhealthy":** `docker compose -f deploy/docker-compose.yml logs <service>`.
 - **The seed says an account exists with another password:** the database is from an
   older seed. `npm run cup:reset`, then `npm run cup:up`.
+- **`cup:near` says no cup is open for registration:** a cup is being played or
+  settled; it names the cup and its state. The next cup opens when that one is paid
+  or refunded. To start over at once: `npm run cup:reset`, then `npm run cup:up`.
+- **`cup:fill` or `cup:short` says the file is not found:** the containers were started
+  before these tools existed. `npm run cup:up` mounts them.
+- **The server log says a cup is `STOPPED`:** its numbers did not fit, and it stays as
+  it is until the server is restarted; the line says what did not fit. In this
+  environment `npm run cup:reset` starts over.
 - **The phone cannot connect:** check that the PC address is still the one `cup:up`
   printed, and that Windows Firewall allows Docker Desktop on this network.
