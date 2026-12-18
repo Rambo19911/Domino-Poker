@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  countdownClock,
+  countdownParts,
+  formatDuration,
+  formatInstant,
+  formatList,
+  formatNumber
+} from "../../lib/text/format";
+
+/** Saturday 20:00 in Riga. */
+const START = Date.parse("2026-12-19T18:00:00Z");
+
+/** Which kind of space a language puts between digits or before a unit is its own business. */
+const plain = (text: string): string => text.replace(/\s/gu, " ");
+
+describe("formatNumber", () => {
+  it("groups thousands the way the app's language does", () => {
+    expect(formatNumber("en", 3_220_000)).toBe("3,220,000");
+    expect(formatNumber("de", 3_220_000)).toBe("3.220.000");
+    expect(plain(formatNumber("fr", 20_000))).toBe("20 000");
+    expect(formatNumber("en", 7)).toBe("7");
+  });
+});
+
+describe("formatInstant: an instant on the user's own clock", () => {
+  it("is Saturday evening in Riga and Sunday night in Tokyo", () => {
+    expect(formatInstant("en", START, "full", "Europe/Riga")).toBe("Saturday 19 December at 20:00");
+    expect(formatInstant("en", START, "full", "Asia/Tokyo")).toBe("Sunday 20 December at 03:00");
+    expect(formatInstant("en", START, "full", "America/New_York")).toBe("Saturday 19 December at 13:00");
+  });
+
+  it("names the day in the app's language", () => {
+    expect(formatInstant("lv", START, "full", "Europe/Riga")).toBe("sestdiena, 19. decembris 20:00");
+    expect(formatInstant("de", START, "full", "Europe/Riga")).toBe("Samstag, 19. Dezember um 20:00");
+  });
+
+  it("has a short form for the wheel branch, a day form and a bare time", () => {
+    expect(formatInstant("en", START, "short", "Europe/Riga")).toBe("Sat 20:00");
+    expect(formatInstant("en", START, "day", "Europe/Riga")).toBe("Saturday 20:00");
+    expect(formatInstant("en", START, "time", "Europe/Riga")).toBe("20:00");
+    expect(formatInstant("en", START - 15 * 60_000, "time", "Asia/Tokyo")).toBe("02:45");
+  });
+});
+
+describe("countdownParts: what is left until an instant", () => {
+  it("splits the time left into days, hours, minutes and seconds", () => {
+    const left = ((3 * 24 + 4) * 60 + 12) * 60_000 + 9_000;
+    expect(countdownParts(left)).toEqual({ days: 3, hours: 4, minutes: 12, seconds: 9 });
+  });
+
+  it("shows a started second as a whole one, and zero only at the instant", () => {
+    expect(countdownParts(1)).toEqual({ days: 0, hours: 0, minutes: 0, seconds: 1 });
+    expect(countdownParts(1_000)).toEqual({ days: 0, hours: 0, minutes: 0, seconds: 1 });
+    expect(countdownParts(1_001)).toEqual({ days: 0, hours: 0, minutes: 0, seconds: 2 });
+    expect(countdownParts(59_001)).toEqual({ days: 0, hours: 0, minutes: 1, seconds: 0 });
+    expect(countdownParts(0)).toEqual({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+  });
+
+  it("never goes below zero", () => {
+    expect(countdownParts(-5_000)).toEqual({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+  });
+});
+
+describe("countdownClock: the running digits", () => {
+  it("is hours, minutes and seconds while an hour or more is left", () => {
+    expect(countdownClock({ days: 3, hours: 4, minutes: 12, seconds: 9 })).toBe("04:12:09");
+    expect(countdownClock({ days: 0, hours: 1, minutes: 0, seconds: 0 })).toBe("01:00:00");
+  });
+
+  it("is minutes and seconds inside the last hour", () => {
+    expect(countdownClock({ days: 0, hours: 0, minutes: 14, seconds: 32 })).toBe("14:32");
+    expect(countdownClock({ days: 0, hours: 0, minutes: 0, seconds: 9 })).toBe("0:09");
+    expect(countdownClock({ days: 0, hours: 0, minutes: 0, seconds: 0 })).toBe("0:00");
+  });
+
+  it("keeps the hours when days are left, even zero hours", () => {
+    expect(countdownClock({ days: 1, hours: 0, minutes: 5, seconds: 0 })).toBe("00:05:00");
+  });
+});
+
+describe("formatDuration: a length in minutes, in the language's own short units", () => {
+  it("is minutes below an hour, hours and minutes above", () => {
+    expect(plain(formatDuration("fr", 23))).toBe("23 min");
+    expect(plain(formatDuration("fr", 66))).toBe("1 h 6 min");
+    expect(plain(formatDuration("fr", 120))).toBe("2 h");
+    expect(plain(formatDuration("lv", 132))).toBe("2 st. 12 min");
+  });
+
+  it("rounds to whole minutes", () => {
+    expect(plain(formatDuration("fr", 23.1))).toBe("23 min");
+    expect(plain(formatDuration("fr", 59.6))).toBe("1 h");
+    expect(plain(formatDuration("fr", 0))).toBe("0 min");
+  });
+});
+
+describe("formatList", () => {
+  it("joins with the language's own and, or its own or", () => {
+    expect(formatList("en", ["50", "25", "15", "10"], "conjunction")).toBe("50, 25, 15 and 10");
+    expect(formatList("lv", ["8", "32", "128"], "disjunction")).toBe("8, 32 vai 128");
+  });
+});
