@@ -43,6 +43,13 @@ export interface CupConfig {
    * So a player who left costs the table two move clocks, not one for every move.
    */
   readonly timeoutsToAutopilot: number;
+  /**
+   * How long a deal is shown before its first turn opens: the first bidder's
+   * move clock never runs while the tiles are still arriving on a screen.
+   */
+  readonly dealPauseMs: number;
+  /** How long a finished round's result stays before the next deal. There is none after the last round. */
+  readonly roundPauseMs: number;
   /** Between the last table ending and the next stage's draw. */
   readonly gapMs: number;
   readonly checkInWindowMs: number;
@@ -71,6 +78,8 @@ export const CUP_CONFIG: CupConfig = deepFreeze({
   roundsByStage: { heats: 7, roundOf: 7, semifinals: 20, final: 40 },
   moveClockMs: 30_000,
   timeoutsToAutopilot: 2,
+  dealPauseMs: 3_000,
+  roundPauseMs: 8_000,
   gapMs: 60_000,
   checkInWindowMs: 15 * 60_000,
   startGraceMs: 10 * 60_000,

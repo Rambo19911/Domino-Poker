@@ -13,6 +13,8 @@ describe("CUP_CONFIG", () => {
       roundsByStage: { heats: 7, roundOf: 7, semifinals: 20, final: 40 },
       moveClockMs: 30_000,
       timeoutsToAutopilot: 2,
+      dealPauseMs: 3_000,
+      roundPauseMs: 8_000,
       gapMs: 60_000,
       checkInWindowMs: 15 * 60_000,
       startGraceMs: 10 * 60_000,
