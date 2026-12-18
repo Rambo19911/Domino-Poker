@@ -50,6 +50,9 @@ function hiddenFrom(to: { readonly userId: string | undefined }, payload: string
     }
   }
   const frame = JSON.parse(payload) as { readonly type: string };
+  if (frame.type === "CUP_TABLE_PUBLIC") {
+    return hiddenFromWatcher(to, frame, tables);
+  }
   if (frame.type !== "CUP_TABLE") {
     expect(namesIn(frame), `a ${frame.type} frame holds a tile`).toEqual([]);
     if (frame.type.startsWith(cup.CUP_MESSAGE_PREFIX)) {
@@ -96,24 +99,75 @@ function hiddenFrom(to: { readonly userId: string | undefined }, payload: string
   return hidden;
 }
 
+/** The table a view is of, as it was last opened before the frame was sent. */
+const inputOfView = (view: cup.TableKey, tables: readonly CupTableInput[]): CupTableInput | undefined =>
+  tables.filter((table) => table.cupId === view.cupId && table.table.stage === view.stage && table.table.tableNo === view.tableNo).at(-1);
+
+/**
+ * Checks one public table message as it was sent to a connection that watches:
+ * it may show no tile that any of the four seats still holds. Returns how many
+ * tiles that was.
+ */
+function hiddenFromWatcher(to: { readonly userId: string | undefined }, frame: unknown, tables: readonly CupTableInput[]): number {
+  const message = cup.tableServerMessageSchema.parse(frame) as cup.PublicTableMessage;
+  expect(message, "a public table message carries a field its schema does not name").toEqual(frame);
+  const { view } = message;
+  expect(Object.keys(view), "a public view has a viewer's part").not.toContain("you");
+  const input = inputOfView(view, tables);
+  if (input === undefined || to.userId === undefined) {
+    throw new Error(`A public table message of a table that is not open, or to a guest, was sent to ${String(to.userId)}.`);
+  }
+  if (input.table.seats.some((seat) => seat.kind === "user" && seat.userId === to.userId)) {
+    throw new Error(`A public table message was sent to ${to.userId}, who has a seat at the table.`);
+  }
+  const shown = new Set(namesIn(frame));
+  if (view.moment.kind === "countdown") {
+    expect([...shown]).toEqual([]);
+    expect(view.seats.map((seat) => seat.handCount)).toEqual([0, 0, 0, 0]);
+    return 28;
+  }
+  const deal = expectedDeal(input, view.game.currentRound).map(nameOf);
+  const dealtTo = (seat: number): string[] => deal.slice(seat * 7, seat * 7 + 7);
+  const tricks = [...view.game.completedTricks.flat(), ...view.game.currentTrick];
+  for (const played of tricks) {
+    expect(dealtTo(played.playerIndex), "a tile was played by a seat it was not dealt to").toContain(nameOf(played.tile));
+  }
+  const played = new Set(tricks.map((entry) => nameOf(entry.tile)));
+  expect(played.size).toBe(tricks.length);
+  let hidden = 0;
+  for (const seat of [0, 1, 2, 3]) {
+    const held = dealtTo(seat).filter((tile) => !played.has(tile));
+    expect(view.seats[seat]!.handCount).toBe(held.length);
+    expect(held.filter((tile) => shown.has(tile)), `a tile seat ${seat} still holds, sent to a watcher`).toEqual([]);
+    hidden += held.length;
+  }
+  // All that is shown has been played: there is no tile in the message that is not on the table.
+  expect([...shown].filter((tile) => !played.has(tile)), "a tile that was not played, sent to a watcher").toEqual([]);
+  return hidden;
+}
+
 interface Looked {
   /** Frames checked, and how many of them were sent while tiles were hidden from their connection. */
   readonly frames: number;
   readonly withHiddenTiles: number;
   readonly connections: number;
+  /** How many of those were public table messages, sent to a connection that watches. */
+  readonly toWatchers: number;
 }
 
 /** Checks every frame the world sent to anyone. */
 function lookAtEverything(world: NetWorld): Looked {
   let withHiddenTiles = 0;
+  let toWatchers = 0;
   for (const sent of world.sent) {
     if (hiddenFrom(sent.to, sent.payload, world.inputs.slice(0, sent.tablesThen)) > 0) {
       withHiddenTiles += 1;
+      toWatchers += sent.payload.startsWith('{"type":"CUP_TABLE_PUBLIC"') ? 1 : 0;
     }
   }
   // Nothing failed on the way: a failure inside a table is caught there and only logged.
   expect(world.logged).toEqual([]);
-  return { frames: world.sent.length, withHiddenTiles, connections: new Set(world.sent.map((sent) => sent.to)).size };
+  return { frames: world.sent.length, withHiddenTiles, connections: new Set(world.sent.map((sent) => sent.to)).size, toWatchers };
 }
 
 const tricksSeen = (client: Client): number => client.table()?.view.game.completedTricks.length ?? 0;
@@ -225,6 +279,121 @@ describe("what a connection is never sent, through whole matches", () => {
   });
 });
 
+const watchedTricks = (client: Client): number => client.watched()?.view.game.completedTricks.length ?? 0;
+const cupTypesSentTo = (world: NetWorld, client: Client): string[] =>
+  world.sent.filter((sent) => sent.to === client).map((sent) => (JSON.parse(sent.payload) as { type: string }).type).filter((type) => type.startsWith("CUP_"));
+
+describe("what a connection that watches is never sent, through whole matches", () => {
+  it("watchers who come in the countdown, in the middle of a round and in a later round, who leave and come back, at a table with a seat on autopilot", async () => {
+    const world = new NetWorld();
+    const [ann, ben, cid, dan] = (await world.connectAll(FOUR)) as [Client, Client, Client, Client];
+    const [eve, fay, gus] = (await world.connectAll(["eve", "fay", "gus"])) as [Client, Client, Client];
+    const guest = await world.connect(undefined);
+    const old = await world.connect("hal", { cup: false });
+    const key = world.open({ startsIn: 20_000 });
+
+    // Eve is there before a tile is shown to anyone.
+    expect(eve.watch(key)).toMatchObject({ ok: true });
+    expect(guest.watch(key)).toMatchObject({ ok: false });
+    old.say({ type: "CUP_TABLE_WATCH", requestId: "w", table: key });
+    world.clock.advance(20_000);
+
+    // Fay comes in the middle of the first round, with a trick half played; Cid never plays.
+    world.play([ann, ben, dan], () => tricksSeen(ann) >= 2 && ann.table()!.view.game.currentTrick.length === 2);
+    expect(fay.watch(key)).toMatchObject({ ok: true });
+    expect(fay.watched()!.view.game.currentTrick).toHaveLength(2);
+    world.play([ann, ben, dan], () => tricksSeen(ann) >= 5);
+    expect(controlSeen(ann, 2)).toBe("autopilot");
+
+    // Eve leaves and comes back; Gus opens the table in the second round on two devices.
+    eve.unwatch();
+    world.play([ann, ben, dan], () => roundSeen(ann) === 2 && tricksSeen(ann) >= 1);
+    expect(eve.watch(key)).toMatchObject({ ok: true });
+    const tablet = await world.connect("gus");
+    expect(gus.watch(key)).toMatchObject({ ok: true });
+    expect(tablet.watch(key)).toMatchObject({ ok: true });
+    // A watcher asks for what only a seat may, and for what nobody may.
+    fay.bid(key, ann.table()!.view.game.turnId ?? "0.1", 1);
+    fay.say({ type: "CUP_TABLE_PEEK", requestId: "peek", table: key, seat: 0 });
+    world.play([ann, ben, dan], () => isOver(ann));
+
+    const looked = lookAtEverything(world);
+    expect(looked.connections).toBe(10);
+    // Fay alone is sent more than 150 public messages while the seats hold tiles.
+    expect(looked.toWatchers).toBeGreaterThan(450);
+    expect(fay.publics().length).toBeGreaterThan(170);
+    expect(watchedTricks(fay)).toBe(7);
+    expect(fay.watched()!.result).toEqual(ann.table()!.result);
+    // Nobody who watches is ever sent a seat's message; a guest and an old client are sent nothing of the table.
+    for (const watcher of [eve, fay, gus, tablet]) {
+      expect(new Set(cupTypesSentTo(world, watcher))).toEqual(new Set(["CUP_TABLE_PUBLIC", "CUP_TABLE_REPLY"]));
+    }
+    expect(cupTypesSentTo(world, guest)).toEqual(["CUP_TABLE_REPLY"]);
+    expect(cupTypesSentTo(world, old)).toEqual([]);
+  });
+
+  it("a table that is lost in round 2 and rebuilt from its checkpoint with new deals, watched before and after", async () => {
+    const world = new NetWorld();
+    const before = await world.connectAll(FOUR);
+    const [eve, fay] = (await world.connectAll(["eve", "fay"])) as [Client, Client];
+    const key = world.open();
+    eve.watch(key);
+    world.play(before, () => roundSeen(before[0]!) === 2 && tricksSeen(before[0]!) >= 3);
+
+    // The process dies: the table goes, and the seats' connections with it. Eve's connection goes too; Fay's lives on.
+    world.tables.dispose(key);
+    before.forEach((client) => client.drop());
+    eve.drop();
+    world.restore(world.sink.checkpoints[0]!, { dealAttempt: 1 });
+    const after = await world.connectAll(FOUR);
+    const eveAgain = await world.connect("eve");
+
+    // Nobody watches the rebuilt table until they ask again; then they are sent round 2 as it was dealt anew.
+    expect(world.tables.watcherCount(key)).toBe(0);
+    expect(fay.watch(key)).toMatchObject({ ok: true });
+    expect(eveAgain.watch(key)).toMatchObject({ ok: true });
+    expect(fay.watched()!.view).toMatchObject({ ...keyOf(key), game: { currentRound: 2 }, moment: { kind: "dealing" } });
+    expect(fay.watched()!.v).toBeGreaterThan(eve.watched()!.v);
+    world.play(after, () => isOver(after[0]!));
+
+    const looked = lookAtEverything(world);
+    expect(looked.connections).toBe(11);
+    expect(looked.toWatchers).toBeGreaterThan(300);
+    expect(world.sink.results[0]!.rounds.map((round) => round.dealAttempt)).toEqual([0, 1, 1]);
+  });
+
+  it("a former player who watches another table: one whose match is over, and the watcher of a heat with bots", async () => {
+    const world = new NetWorld();
+    const first = await world.connectAll(FOUR);
+    const [ann, ben] = first as [Client, Client, Client, Client];
+    const [eve] = await world.connectAll(["eve"]);
+    const short = world.open({ rounds: 1 });
+    const heat = world.open({ tableNo: 8, people: ["eve", null, "fay", null], startsIn: 30_000 });
+
+    // While her own match is on, Ann is refused; when it is over she watches the heat from its countdown to its end.
+    expect(ann.watch(heat)).toMatchObject({ ok: false });
+    world.play(first, () => isOver(ann));
+    expect(world.clock.now()).toBeLessThan(world.inputs[1]!.startsAt);
+    expect(ann.watch(heat)).toMatchObject({ ok: true });
+    expect(ann.watched()!.view.moment.kind).toBe("countdown");
+    // Ben watches from his second device only, and his first is sent nothing of the heat.
+    const tablet = await world.connect("ben");
+    world.play([eve!], () => (eve!.table()?.view.game.completedTricks.length ?? 0) >= 3);
+    expect(tablet.watch(heat)).toMatchObject({ ok: true });
+    world.tables.dispose(short);
+    world.play([eve!], () => isOver(eve!));
+
+    const looked = lookAtEverything(world);
+    expect(looked.toWatchers).toBeGreaterThan(250);
+    expect(ann.publics().length).toBeGreaterThan(180);
+    expect(ann.watched()!.result!.ranking).toHaveLength(4);
+    expect(cupTypesSentTo(world, ben).filter((type) => type === "CUP_TABLE_PUBLIC")).toEqual([]);
+    // Ann was sent her own table as its seat, and the other as anyone: never the other way round.
+    expect(ann.tables().every((message) => message.view.tableNo === 7)).toBe(true);
+    expect(ann.publics().every((message) => message.view.tableNo === 8)).toBe(true);
+  });
+});
+
 describe("the check itself", () => {
   /** A real table message to ann in the middle of the first round, and the world it was sent in. */
   async function sample(): Promise<{ world: NetWorld; real: Sent; message: cup.SeatTableMessage }> {
@@ -283,6 +452,78 @@ describe("the check itself", () => {
   });
 });
 
+describe("the check itself, for what a watcher is sent", () => {
+  /** A real public message to eve in the middle of the first round, and the world it was sent in. */
+  async function sample(): Promise<{ world: NetWorld; real: Sent; message: cup.PublicTableMessage; seats: cup.SeatTableMessage }> {
+    const world = new NetWorld();
+    const clients = await world.connectAll(FOUR);
+    const eve = await world.connect("eve");
+    const key = world.open();
+    eve.watch(key);
+    world.play(clients, () => tricksSeen(clients[0]!) >= 2);
+    const real = world.sent.filter((sent) => sent.to === eve && sent.payload.includes('"CUP_TABLE_PUBLIC"')).at(-1)!;
+    return { world, real, message: JSON.parse(real.payload) as cup.PublicTableMessage, seats: clients[1]!.table()! };
+  }
+
+  const check = (world: NetWorld, to: { readonly userId: string | undefined }, frame: unknown): number =>
+    hiddenFrom(to, typeof frame === "string" ? frame : JSON.stringify(frame), world.inputs);
+
+  it("passes the frame as it was sent, and counts what was hidden from it: all that the four seats hold", async () => {
+    const { world, real } = await sample();
+
+    // Two tricks are played: 8 tiles of 28, so 20 are in hands.
+    expect(check(world, real.to, real.payload)).toBe(20);
+  });
+
+  it.each<[string, (message: cup.PublicTableMessage, held: Tile, input: CupTableInput, seats: cup.SeatTableMessage) => unknown]>([
+    ["a held tile among the hints", (message, held) => ({ ...message, events: [{ type: "move", seat: 1, tile: held }] })],
+    ["a held tile, written the other way round", (message, held) => ({ ...message, events: [{ type: "move", seat: 1, tile: { side1: held.side2, side2: held.side1 } }] })],
+    ["a held tile in a trick, as if it were played", (message, held) => ({ ...message, view: { ...message.view, game: { ...message.view.game, currentTrick: [...message.view.game.currentTrick, { playerIndex: 1, tile: held }] } } })],
+    ["a held tile as the lead tile", (message, held) => ({ ...message, view: { ...message.view, game: { ...message.view.game, leadTile: held } } })],
+    ["a seat's own part", (message, _held, _input, seats) => ({ ...message, view: { ...message.view, you: seats.view.you } })],
+    ["a seat's own part with nothing in the hand", (message) => ({ ...message, view: { ...message.view, you: { seat: 1, hand: [] } } })],
+    ["a seat's whole view", (message, _held, _input, seats) => ({ ...message, view: seats.view })],
+    ["a hand beside a seat", (message, held) => ({ ...message, view: { ...message.view, seats: message.view.seats.map((seat) => ({ ...seat, hand: [held] })) } })],
+    ["a field the schema does not name", (message) => ({ ...message, debug: true })],
+    ["a count of tiles that is not the seat's", (message) => ({ ...message, view: { ...message.view, seats: message.view.seats.map((seat) => ({ ...seat, handCount: 7 })) } })],
+    ["the seed", (message, _held, input) => ({ ...message, view: { ...message.view, cupId: hex(input.masterSeed) } })],
+    ["the seed as base64", (message, _held, input) => ({ ...message, note: Buffer.from(input.masterSeed).toString("base64") })],
+    ["the seed of a later deal", (message, _held, input) => ({ ...message, note: cup.dealSeed(input.masterSeed, input.table.stage, input.table.tableNo, 3, 0) })],
+    ["a tie key in the result", (message, _held, input) => ({ ...message, result: { ranking: [{ kind: "user", seat: 1, userId: "ben", place: 1, points: 0, exactBids: 0, lastRoundPoints: 0, tieKey: cup.tieKey(input.masterSeed, input.table.stage, input.table.tableNo, "ben") }] } })]
+  ])("fails a public message with %s", async (_what, doctor) => {
+    const { world, real, message, seats } = await sample();
+    const input = world.inputs[0]!;
+    const held = expectedDeal(input, 1)
+      .slice(7, 14)
+      .find((tile) => !namesIn(message).includes(nameOf(tile)))!;
+
+    expect(() => check(world, real.to, doctor(message, held, input, seats))).toThrow();
+  });
+
+  it("fails a public message sent to someone with a seat at the table or to a guest, and a seat's message sent to a watcher", async () => {
+    const { world, real, message, seats } = await sample();
+
+    expect(() => check(world, { userId: "ann" }, message)).toThrow(/has a seat/);
+    expect(() => check(world, { userId: undefined }, message)).toThrow(/to a guest/);
+    expect(() => check(world, real.to, { ...message, view: { ...message.view, tableNo: 99 } })).toThrow(/not open/);
+    expect(() => check(world, real.to, seats)).toThrow(/no seat/);
+  });
+
+  it("fails a public message of the countdown that shows a tile or a count of tiles", async () => {
+    const world = new NetWorld();
+    const eve = await world.connect("eve");
+    const key = world.open({ startsIn: 60_000 });
+    eve.watch(key);
+    const message = eve.watched()!;
+    const seven = { ...message, view: { ...message.view, seats: message.view.seats.map((seat) => ({ ...seat, handCount: 7 })) } };
+    const tile = { ...message, events: [{ type: "move", seat: 0, tile: expectedDeal(world.inputs[0]!, 1)[0]! }] };
+
+    expect(check(world, eve, message)).toBe(28);
+    expect(() => check(world, eve, seven)).toThrow();
+    expect(() => check(world, eve, tile)).toThrow();
+  });
+});
+
 describe("how much a table sends", () => {
   it("a table message is under 4 kB, and a round is at most 70 of them", async () => {
     const world = new NetWorld();
@@ -297,5 +538,24 @@ describe("how much a table sends", () => {
     expect(Math.min(...sizes)).toBeGreaterThan(1000);
     expect(told.length).toBeGreaterThan(2 * 60);
     expect(told.length).toBeLessThanOrEqual(2 * 70);
+  });
+
+  it("a public table message is under 4 kB and always smaller than the seat's, and there is one for each update", async () => {
+    const world = new NetWorld();
+    const clients = await world.connectAll(FOUR);
+    const eve = await world.connect("eve");
+    const key = world.open({ rounds: 2 });
+    eve.watch(key);
+
+    world.play(clients, () => isOver(clients[0]!));
+
+    const told = eve.told();
+    const sizes = told.map((frame) => Buffer.byteLength(frame));
+    // Measured over this match: 1015 to 3258 bytes, 1.9 kB on average.
+    expect(Math.max(...sizes)).toBeLessThan(4096);
+    expect(Math.min(...sizes)).toBeGreaterThan(900);
+    expect(told.length).toBe(clients[0]!.told().length);
+    const seatSizes = clients[0]!.told().map((frame) => Buffer.byteLength(frame));
+    expect(sizes.every((size, index) => size < seatSizes[index]!)).toBe(true);
   });
 });
