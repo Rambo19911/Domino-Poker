@@ -1,3 +1,4 @@
+import { cup } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { CupTableHost } from "../../src/cup/CupTableHost.js";
@@ -82,6 +83,29 @@ describe("a cup table's deals come from the cup's seed", () => {
     const renamed = openTable({ cupId: "cup-2027-W01", people: ["eve", "fay", "gus", "hal"] });
 
     expect(handsOf(renamed)).toEqual(handsOf(openTable()));
+  });
+
+  it("the seat that deals round 1 comes from the cup's seed, and the next seat bids first", () => {
+    const dealers = Array.from({ length: 24 }, (_, i) => {
+      const world = openTable({ stage: i % 3, tableNo: 1 + i });
+      const { game } = world.table.publicView();
+      expect(game.dealerIndex).toBe(cup.firstDealer(world.input.masterSeed, i % 3, 1 + i));
+      expect(game.currentPlayerIndex).toBe((game.dealerIndex + 1) % 4);
+      return game.dealerIndex;
+    });
+
+    expect(new Set(dealers).size).toBe(4);
+  });
+
+  it("a round dealt again has other tiles and the same dealer", () => {
+    for (const tableNo of [1, 2, 3, 4, 5, 6]) {
+      const first = openTable({ tableNo });
+      for (const dealAttempt of [1, 2, 3, 4, 5]) {
+        const again = openTable({ tableNo, dealAttempt });
+        expect(again.table.publicView().game.dealerIndex).toBe(first.table.publicView().game.dealerIndex);
+        expect(handsOf(again)).not.toEqual(handsOf(first));
+      }
+    }
   });
 
   it("plays the rounds it is opened with on the cup's move clock", () => {

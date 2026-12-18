@@ -4,7 +4,7 @@ import { createHash, createHmac } from "node:crypto";
 import { shuffleMultiplayerDominoSet } from "@domino-poker/core/multiplayer";
 import { describe, expect, it } from "vitest";
 
-import { dealSeed, drawKey, hmacSha256, seedCommitment, tieKey } from "../../src/cup/seed.js";
+import { dealSeed, drawKey, firstDealer, hmacSha256, seedCommitment, tieKey } from "../../src/cup/seed.js";
 
 const hex = (bytes: Uint8Array): string => Buffer.from(bytes).toString("hex");
 const ascii = (text: string): Uint8Array => Uint8Array.from(Buffer.from(text, "ascii"));
@@ -135,6 +135,38 @@ describe("cup derivations from the MasterSeed", () => {
     expect(tiles(0)).toBe(tiles(0));
     expect(JSON.parse(tiles(0))).toHaveLength(28);
     expect(tiles(1)).not.toBe(tiles(0));
+  });
+});
+
+describe("firstDealer: the seat that deals round 1 at a table", () => {
+  const seed = pattern(32, 1);
+  const tables = Array.from({ length: 2000 }, (_, i) => ({ stage: i % 5, tableNo: 1 + Math.floor(i / 5) }));
+
+  it("is the first byte of HMAC-SHA256(seed, 'dealer|<stage>|<table>') modulo 4", () => {
+    for (const { stage, tableNo } of tables) {
+      const firstByte = Number.parseInt(nodeHmac(seed, `dealer|${stage}|${tableNo}`).slice(0, 2), 16);
+      expect(firstDealer(seed, stage, tableNo)).toBe(firstByte % 4);
+    }
+  });
+
+  it("gives every seat the deal about as often as the others", () => {
+    const deals = [0, 0, 0, 0];
+    for (const { stage, tableNo } of tables) {
+      deals[firstDealer(seed, stage, tableNo)]! += 1;
+    }
+    for (const count of deals) {
+      expect(count).toBeGreaterThan(430);
+      expect(count).toBeLessThan(570);
+    }
+  });
+
+  it("changes with the seed, the stage and the table", () => {
+    const dealers = (of: (i: number) => number) => Array.from({ length: 64 }, (_, i) => of(i)).join("");
+    const byTable = dealers((i) => firstDealer(seed, 0, i + 1));
+
+    expect(dealers((i) => firstDealer(seed, 1, i + 1))).not.toBe(byTable);
+    expect(dealers((i) => firstDealer(pattern(32, 2), 0, i + 1))).not.toBe(byTable);
+    expect(new Set(byTable).size).toBe(4);
   });
 });
 

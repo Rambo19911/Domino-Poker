@@ -68,9 +68,22 @@ export function dealSeed(
   return derive(seed, ["deal", stage, tableNo, round, dealAttempt]);
 }
 
+/**
+ * The seat that deals round 1 at a table (the next seat bids first): the first
+ * byte of the HMAC, modulo 4. The deal attempt is not in it, so a round dealt
+ * again after a crash changes the tiles and not who deals. From round 2 on the
+ * game's own rule names the dealer.
+ */
+export function firstDealer(seed: MasterSeed, stage: number, tableNo: number): 0 | 1 | 2 | 3 {
+  return (mac(seed, ["dealer", stage, tableNo])[0]! % 4) as 0 | 1 | 2 | 3;
+}
+
 function derive<Key extends string>(seed: MasterSeed, fields: readonly (string | number)[]): Key {
-  const message = new TextEncoder().encode(fields.join("|"));
-  return hex(hmacSha256(seed, message)) as Key;
+  return hex(mac(seed, fields)) as Key;
+}
+
+function mac(seed: MasterSeed, fields: readonly (string | number)[]): Uint8Array {
+  return hmacSha256(seed, new TextEncoder().encode(fields.join("|")));
 }
 
 function masked(block: Uint8Array, pad: number): Uint8Array {

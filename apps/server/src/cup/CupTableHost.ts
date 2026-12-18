@@ -206,6 +206,8 @@ export class CupTableHost {
       gameId: this.gameId,
       requestId: "cup:create",
       seed: this.dealSeedOf(1),
+      // Named, or it would come from the seed above and change when round 1 is dealt again.
+      dealerIndex: cup.firstDealer(this.masterSeed, stage, tableNo),
       humanSeatIndices: this.seats.filter((seat) => seat.kind === "user").map((seat) => seat.seat),
       numberOfRounds: this.totalRounds,
       turnDurationMs: cup.CUP_CONFIG.moveClockMs
