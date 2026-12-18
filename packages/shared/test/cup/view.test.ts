@@ -70,6 +70,37 @@ describe("cupView: what the lobby is told about the current cup", () => {
     });
   });
 
+  it.each<[string, import("../../src/cup/view.js").CupStanding]>([
+    ["the table it plays at", { kind: "playing", stage: 1, tableNo: 3 }],
+    ["the stage it went out in", { kind: "eliminated", stage: 0 }],
+    ["its place in the final", { kind: "finalist", place: 2 }]
+  ])("tells an account that was drawn %s", (_what, standing) => {
+    const view = cupView({
+      cup: { ...CUP, state: "running" },
+      field: { entries: 9, checkedIn: 9 },
+      now: START + 1,
+      account: { entry: { state: "playing", attempt: 1 }, balance: 0, standing }
+    });
+    expect(view.me?.standing).toEqual(standing);
+    expect(view.cup.state).toBe("running");
+  });
+
+  it("says nothing of a standing for an account that has none, and nothing of it to anyone else", () => {
+    const account = { entry: { state: "no_show", attempt: 1 }, balance: 0, standing: undefined } as const;
+    const view = cupView({ cup: { ...CUP, state: "running" }, field: { entries: 9, checkedIn: 9 }, now: START + 1, account });
+    expect(view.me).toEqual({
+      entry: { state: "no_show", attempt: 1 },
+      balance: 0,
+      actions: {
+        register: { allowed: false, reason: "CUP_REGISTRATION_CLOSED" },
+        withdraw: { allowed: false, reason: "CUP_WITHDRAW_CLOSED" },
+        checkIn: { allowed: false, reason: "CUP_CHECK_IN_CLOSED" }
+      }
+    });
+    expect("standing" in view.me!).toBe(false);
+    expect(cupView({ cup: CUP, field: { entries: 9, checkedIn: 9 }, now: START + 1 })).not.toHaveProperty("me");
+  });
+
   it("an attempt that was only opened is shown as no entry, and the account may still register", () => {
     const view = cupView({
       cup: CUP,

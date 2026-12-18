@@ -34,10 +34,22 @@ export interface CupSummary {
   readonly seedCommitment: string | null;
 }
 
+/**
+ * Where an account stands in a cup that has been drawn: the table it plays at
+ * (with the cup's id, all a client needs to find it), the stage it went out
+ * in, or its place in the final once the final is over.
+ */
+export type CupStanding =
+  | { readonly kind: "playing"; readonly stage: number; readonly tableNo: number }
+  | { readonly kind: "eliminated"; readonly stage: number }
+  | { readonly kind: "finalist"; readonly place: number };
+
 export interface CupAccountView {
   readonly entry: Entry | null;
   readonly balance: number;
   readonly actions: CupActions;
+  /** Only once the account was drawn into the cup. */
+  readonly standing?: CupStanding;
 }
 
 export interface CupView {
@@ -52,7 +64,7 @@ export function cupView(input: {
   readonly cup: Cup;
   readonly field: FieldCounts;
   readonly now: number;
-  readonly account?: { readonly entry: Entry | undefined; readonly balance: number };
+  readonly account?: { readonly entry: Entry | undefined; readonly balance: number; readonly standing?: CupStanding | undefined };
 }): CupView {
   const { cup, field, now, account } = input;
   const summary: CupSummary = {
@@ -79,7 +91,8 @@ export function cupView(input: {
     me: {
       entry: visibleEntry(account.entry),
       balance: account.balance,
-      actions: actionsFor({ cup, entry: account.entry, balance: account.balance, now })
+      actions: actionsFor({ cup, entry: account.entry, balance: account.balance, now }),
+      ...(account.standing !== undefined ? { standing: account.standing } : {})
     }
   };
 }
