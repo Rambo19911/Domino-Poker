@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
 import { CupInvariantError, type CupInPlay, type CupPlayStore, type StageEndFacts, type StageToOpen, type StartFacts, type TableToOpen } from "./CupPlayStore.js";
+import { attemptOf, CUP_LEDGER_SQL } from "./cupLedger.js";
 import { CUP_COLUMNS, cupRow, integer } from "./cupRows.js";
 
 /**
@@ -83,6 +84,22 @@ const openRow = stageColumns.extend({
 });
 type OpenRow = z.infer<typeof openRow>;
 
+const settledCupRow = z
+  .object({ state: z.enum(["finished", "cancelled"]), entry_fee: integer, guarantee: integer })
+  .transform((row): cup.SettlementFacts["cup"] => ({ state: row.state, entryFee: row.entry_fee, guarantee: row.guarantee }));
+
+/** One row of the entries of a cup joined with its ledger rows: either side may be missing. */
+const settlementRow = z.object({
+  entry_user: z.string().nullable(),
+  attempt: integer.nullable(),
+  state: z.enum(cup.ENTRY_STATES).nullable(),
+  final_place: integer.nullable(),
+  ledger_user: z.string().nullable(),
+  reason: z.enum(["cup_entry", "cup_refund", "cup_prize"]).nullable(),
+  ref: z.string().nullable(),
+  delta: integer.nullable()
+});
+
 const STAGE_COLUMNS = "idx, rule, players, tables, lucky, rounds";
 
 export class PostgresCupPlayStore implements CupPlayStore {
@@ -94,7 +111,7 @@ export class PostgresCupPlayStore implements CupPlayStore {
               (SELECT s.tables FROM cup_stages s WHERE s.cup_id = cups.id AND s.idx = cups.stage_idx) AS tables,
               (SELECT COUNT(*) FROM cup_tables t
                 WHERE t.cup_id = cups.id AND t.stage_idx = cups.stage_idx AND t.state = 'complete') AS complete
-         FROM cups WHERE state IN ('check_in', 'running') ORDER BY starts_at`
+         FROM cups WHERE state IN ('check_in', 'running', 'finished', 'cancelled') ORDER BY starts_at`
     );
     return result.rows.map((row) => {
       const { stage_idx: index, tables, complete } = cupInPlayRow.parse(row);
@@ -231,6 +248,49 @@ export class PostgresCupPlayStore implements CupPlayStore {
       const drawn = await seat(write, decision.draw);
       await write("the cup", 1, `UPDATE cups SET stage_idx = $2 WHERE id = $1`, [decision.draw.stage]);
       await this.check(client, cupId, drawn);
+      return decision;
+    });
+  }
+
+  settle(input: {
+    readonly cupId: string;
+    readonly rev: number;
+    readonly decide: (facts: cup.SettlementFacts) => cup.Settlement;
+  }): Promise<cup.Settlement | undefined> {
+    const { cupId } = input;
+    return this.transaction(async (client) => {
+      // The cup's row is held to the end: of two that settle at once the second waits here, and then finds the cup moved on.
+      const held = await client.query(`SELECT state, entry_fee, guarantee FROM cups WHERE id = $1 AND rev = $2 AND state IN ('finished', 'cancelled') FOR UPDATE`, [
+        cupId,
+        input.rev
+      ]);
+      if (held.rowCount !== 1) {
+        return undefined;
+      }
+      // One statement, so the entries and the ledger are read at one instant.
+      const read = await client.query(
+        `SELECT e.user_id AS entry_user, e.attempt, e.state, e.final_place, l.user_id AS ledger_user, l.reason, l.ref, l.delta
+           FROM (SELECT user_id, attempt, state, final_place FROM cup_entries WHERE cup_id = $1) e
+           FULL JOIN (SELECT user_id, reason, ref, delta FROM coin_ledger WHERE ${CUP_LEDGER_SQL}) l ON l.user_id = e.user_id
+          ORDER BY COALESCE(e.user_id, l.user_id), l.ref, l.reason`,
+        [cupId]
+      );
+      const decision = input.decide({ cup: settledCupRow.parse(held.rows[0]), ...settlementRows(cupId, read.rows) });
+      const write = writer(client, cupId);
+      if (decision.kind === "paid") {
+        await write(
+          "the finalists' prizes",
+          decision.prizes.length,
+          `UPDATE cup_entries e SET prize = p.amount
+             FROM UNNEST($2::text[], $3::int[]) AS p(user_id, amount)
+            WHERE e.cup_id = $1 AND e.user_id = p.user_id AND e.state = 'finalist'`,
+          [decision.prizes.map((prize) => prize.userId), decision.prizes.map((prize) => prize.amount)]
+        );
+        await write("the cup", 1, `UPDATE cups SET state = 'paid', rev = rev + 1 WHERE id = $1 AND state = 'finished'`, []);
+      }
+      if (decision.kind === "refunded") {
+        await write("the cup", 1, `UPDATE cups SET state = 'refunded', rev = rev + 1 WHERE id = $1 AND state = 'cancelled'`, []);
+      }
       return decision;
     });
   }
@@ -375,6 +435,22 @@ async function seat(write: Write, draw: cup.StageDraw): Promise<cup.StageRow> {
     [stage, seats.map((at) => at.tableNo), seats.map((at) => at.seat), seats.map((at) => at.userId)]
   );
   return stageRow.parse(started);
+}
+
+/** The entries of a cup and its ledger rows, out of the rows of their join: an entry once, however many ledger rows it has. */
+function settlementRows(cupId: string, rows: readonly unknown[]): Pick<cup.SettlementFacts, "entries" | "ledger"> {
+  const entries = new Map<string, cup.SettlementEntry>();
+  const ledger: cup.CupLedgerRow[] = [];
+  for (const row of rows.map((raw) => settlementRow.parse(raw))) {
+    if (row.entry_user !== null && row.attempt !== null && row.state !== null) {
+      entries.set(row.entry_user, { userId: row.entry_user, attempt: row.attempt, state: row.state, finalPlace: row.final_place });
+    }
+    if (row.ledger_user !== null && row.reason !== null && row.ref !== null && row.delta !== null) {
+      const { ledger_user: userId, reason, delta } = row;
+      ledger.push(reason === "cup_prize" ? { reason, userId, delta } : { reason, userId, attempt: attemptOf(cupId, row.ref), delta });
+    }
+  }
+  return { entries: [...entries.values()], ledger };
 }
 
 function fits(cupId: string, stage: cup.StageRow, counts: cup.CupCounts): void {

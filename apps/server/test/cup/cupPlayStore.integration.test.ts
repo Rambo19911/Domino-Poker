@@ -76,7 +76,8 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
     expect((await world.entries()).map((row) => [row.user_id, row.state])).toEqual([...present.map((id) => [id, "checked_in"]), ...absent.map((id) => [id, "no_show"])]);
     expect(await world.stages()).toEqual([]);
     expect(await world.tables()).toEqual([]);
-    expect(await play.cupsInPlay()).toEqual([]);
+    // The conductor is still told of it: its fees are to be returned.
+    expect(await play.cupsInPlay()).toMatchObject([{ cup: { id: CUP_ID, state: "cancelled", rev: 2 }, stage: undefined }]);
     expect(await play.stageToOpen(CUP_ID)).toBeUndefined();
   });
 
@@ -489,7 +490,8 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
     const finalists = (await world.entries()).filter((row) => row.state === "finalist");
     expect(finalists.map((row) => [row.user_id, row.final_place]).sort()).toEqual(bySeat.map((userId, index) => [userId, index + 1]).sort());
     expect((await world.entries()).filter((row) => row.state === "playing")).toEqual([]);
-    expect(await play.cupsInPlay()).toEqual([]);
+    // The conductor is still told of it: it waits for its money.
+    expect(await play.cupsInPlay()).toMatchObject([{ cup: { id: CUP_ID, state: "finished", rev: 4 }, stage: undefined }]);
     expect(await play.endStage({ cupId: CUP_ID, rev: 3, stage: 1, at: NOW + 5, decide: endWith(NOW + 5) })).toBeUndefined();
     expect(await play.endStage({ cupId: CUP_ID, rev: 4, stage: 1, at: NOW + 5, decide: endWith(NOW + 5) })).toBeUndefined();
   });
@@ -533,6 +535,244 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
     expect((await entries.account({ cupId: CUP_ID, userId: winner })).standing).toEqual({ kind: "finalist", place });
     expect(await entries.field(CUP_ID)).toEqual({ entries: 11, checkedIn: 9 });
     expect((await entries.currentCup())?.state).toBe("finished");
+  });
+
+  // ---- settlement ----
+
+  let ledgerRows = 0;
+  const ledger = (userId: string, reason: string, ref: string, delta: number): Promise<unknown[]> =>
+    world.rows(`INSERT INTO coin_ledger (id, user_id, delta, reason, ref, created_at) VALUES ($1, $2, $3, $4, $5, 1)`, [`test-row-${(ledgerRows += 1)}`, userId, delta, reason, ref]);
+  const never = (): never => {
+    throw new Error("The decision was asked for.");
+  };
+
+  /** A field of nine and two who did not check in, played to the end of its final: the cup is finished at revision 4. Returns the finalists, champion first. */
+  async function finishedCup(): Promise<string[]> {
+    await started(9, 2);
+    await finishTables(0, NOW + 1);
+    await play.endStage({ cupId: CUP_ID, rev: 2, stage: 0, at: NOW + 2, decide: endWith(NOW + 2) });
+    await finishTables(1, NOW + 3);
+    await play.endStage({ cupId: CUP_ID, rev: 3, stage: 1, at: NOW + 4, decide: endWith(NOW + 4) });
+    const finalists = (await world.entries()).filter((row) => row.state === "finalist").sort((a, b) => a.final_place! - b.final_place!);
+    return finalists.map((row) => row.user_id);
+  }
+
+  /** A field of eight and two who did not check in: the cup is cancelled at revision 2. */
+  async function cancelledCup(): Promise<void> {
+    await world.seedEntries(8, 2);
+    await play.start({ cupId: CUP_ID, rev: 1, decide: startWith() });
+  }
+
+  const prizesOf = (): Promise<{ user_id: string; prize: number }[]> => world.rows(`SELECT user_id, prize FROM cup_entries WHERE cup_id = $1 AND prize IS NOT NULL ORDER BY prize DESC`, [CUP_ID]);
+
+  it("a finished cup as its settlement reads it: its own fee and guarantee, every entry with its place, and every ledger row of this cup and of no other", async () => {
+    const finalists = await finishedCup();
+    await world.rows(`UPDATE cups SET entry_fee = 700, guarantee = 5000 WHERE id = $1`, [CUP_ID]);
+    await world.rows(`UPDATE cup_entries SET attempt = 2 WHERE cup_id = $1 AND user_id = 'c001'`, [CUP_ID]);
+    await world.rows(`INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) VALUES ('stranger', 'Stranger', 'stranger', 'scrypt$fake', 'avatar-01', 1, 1)`);
+    await ledger("c001", "cup_entry", `${CUP_ID}:1`, -700);
+    await ledger("c001", "cup_refund", `${CUP_ID}:1`, 700);
+    await ledger("c001", "cup_entry", `${CUP_ID}:2`, -700);
+    await ledger("r001", "cup_entry", `${CUP_ID}:1`, -650);
+    await ledger(finalists[0]!, "cup_prize", CUP_ID, 4000);
+    await ledger("stranger", "cup_entry", `${CUP_ID}:3`, -1);
+    await ledger("stranger", "cup_prize", CUP_ID, 2);
+    // None of these is a row of this cup: another cup's, one whose id only begins like this one's, another reason, a key of the wrong kind.
+    await ledger("c001", "cup_entry", "cup-2026-W50:1", -11);
+    await ledger("c001", "cup_refund", "cup-2026-W50:1", 11);
+    await ledger("c001", "cup_prize", "cup-2026-W50", 12);
+    await ledger("c002", "cup_entry", `${CUP_ID}0:1`, -13);
+    await ledger("c002", "cup_prize", `${CUP_ID}0`, 14);
+    await ledger("c002", "signup", "c002", 5000);
+    await ledger("c002", "mp_entry", `${CUP_ID}:1`, -15);
+    await ledger("c003", "cup_prize", `${CUP_ID}:1`, 16);
+    await ledger("c003", "cup_entry", CUP_ID, -17);
+    const seen: cup.SettlementFacts[] = [];
+
+    const decision = await play.settle({
+      cupId: CUP_ID,
+      rev: 4,
+      decide: (facts) => {
+        seen.push(facts);
+        return { kind: "wait", unsettled: 3 };
+      }
+    });
+
+    expect(decision).toEqual({ kind: "wait", unsettled: 3 });
+    const rows = await world.rows<{ user_id: string; attempt: number; state: cup.EntryState; final_place: number | null }>(
+      `SELECT user_id, attempt, state, final_place FROM cup_entries WHERE cup_id = $1 ORDER BY user_id`,
+      [CUP_ID]
+    );
+    expect(rows).toHaveLength(11);
+    expect(seen).toEqual([
+      {
+        cup: { state: "finished", entryFee: 700, guarantee: 5000 },
+        entries: rows.map((row) => ({ userId: row.user_id, attempt: row.attempt, state: row.state, finalPlace: row.final_place })),
+        ledger: expect.any(Array)
+      }
+    ]);
+    const { entries } = seen[0]!;
+    expect(entries.find((row) => row.userId === "c001")?.attempt).toBe(2);
+    expect(entries.filter((row) => row.state === "finalist").sort((a, b) => a.finalPlace! - b.finalPlace!).map((row) => [row.userId, row.finalPlace])).toEqual(
+      finalists.map((userId, index) => [userId, index + 1])
+    );
+    expect(entries.filter((row) => row.state === "no_show").map((row) => [row.userId, row.finalPlace])).toEqual([
+      ["r001", null],
+      ["r002", null]
+    ]);
+    const byUser = (a: cup.CupLedgerRow, b: cup.CupLedgerRow): number => JSON.stringify([a.userId, a.reason, a]).localeCompare(JSON.stringify([b.userId, b.reason, b]));
+    const written: cup.CupLedgerRow[] = [
+        { reason: "cup_entry", userId: "c001", attempt: 1, delta: -700 },
+        { reason: "cup_refund", userId: "c001", attempt: 1, delta: 700 },
+        { reason: "cup_entry", userId: "c001", attempt: 2, delta: -700 },
+        { reason: "cup_entry", userId: "r001", attempt: 1, delta: -650 },
+        { reason: "cup_prize", userId: finalists[0]!, delta: 4000 },
+        { reason: "cup_entry", userId: "stranger", attempt: 3, delta: -1 },
+        { reason: "cup_prize", userId: "stranger", delta: 2 }
+    ];
+    expect([...seen[0]!.ledger].sort(byUser)).toEqual(written.sort(byUser));
+    // Reading settles nothing, and what was read holds no seed.
+    expect(await world.cup()).toMatchObject({ state: "finished", rev: 4 });
+    expect(JSON.stringify(seen)).not.toContain(Buffer.from(SEED).toString("hex"));
+  });
+
+  it("the ledger rows of a cup are handed over in one order, whatever order they were written in", async () => {
+    await cancelledCup();
+    for (const userId of ["c003", "r001", "c001", "c002"]) {
+      await ledger(userId, "cup_entry", `${CUP_ID}:1`, -5);
+    }
+    await ledger("c002", "cup_refund", `${CUP_ID}:1`, 5);
+    await ledger("c002", "cup_entry", `${CUP_ID}:2`, -5);
+    const seen: cup.CupLedgerRow[][] = [];
+
+    await play.settle({
+      cupId: CUP_ID,
+      rev: 2,
+      decide: (facts) => {
+        seen.push([...facts.ledger]);
+        return { kind: "wait", unsettled: 0 };
+      }
+    });
+
+    expect(seen[0]!.map((row) => [row.userId, row.reason, "attempt" in row ? row.attempt : null])).toEqual([
+      ["c001", "cup_entry", 1],
+      ["c002", "cup_entry", 1],
+      ["c002", "cup_refund", 1],
+      ["c002", "cup_entry", 2],
+      ["c003", "cup_entry", 1],
+      ["r001", "cup_entry", 1]
+    ]);
+  });
+
+  it.each<[string, cup.Settlement]>([
+    ["prizes are still to be paid", { kind: "pay", prizes: [{ userId: "c001", place: 1, amount: 5 }] }],
+    ["fees are still to be returned", { kind: "refund", fees: [{ userId: "c001", attempt: 1, amount: 5 }] }],
+    ["it must wait", { kind: "wait", unsettled: 1 }],
+    ["it must stop", { kind: "stop", problem: "the numbers do not fit" }]
+  ])("a decision that %s is handed back and nothing is written: the cup stays finished at its revision", async (_what, decided) => {
+    await finishedCup();
+    const before = { cup: await world.cup(), entries: await world.entries(), prizes: await prizesOf() };
+
+    expect(await play.settle({ cupId: CUP_ID, rev: 4, decide: () => decided })).toEqual(decided);
+
+    expect({ cup: await world.cup(), entries: await world.entries(), prizes: await prizesOf() }).toEqual(before);
+    expect(before.cup).toMatchObject({ state: "finished", rev: 4 });
+  });
+
+  it("a decision that the cup is paid: it is paid at the next revision, each finalist's entry holds its prize, and there is nothing left to settle", async () => {
+    const finalists = await finishedCup();
+    const prizes = finalists.map((userId, index) => ({ userId, place: index + 1, amount: 1000 - 100 * index }));
+
+    const decision = await play.settle({ cupId: CUP_ID, rev: 4, decide: () => ({ kind: "paid", pool: 3400, prizes }) });
+
+    expect(decision).toEqual({ kind: "paid", pool: 3400, prizes });
+    expect(await world.cup()).toMatchObject({ state: "paid", rev: 5, stage_idx: null, field_size: 9, cancel_reason: null, seed: Buffer.from(SEED).toString("hex") });
+    expect(await prizesOf()).toEqual(prizes.map((prize) => ({ user_id: prize.userId, prize: prize.amount })));
+    expect(await play.cupsInPlay()).toEqual([]);
+    // Asked again, at the old revision or the new one: the cup is paid, and nobody is asked to decide.
+    expect(await play.settle({ cupId: CUP_ID, rev: 4, decide: never })).toBeUndefined();
+    expect(await play.settle({ cupId: CUP_ID, rev: 5, decide: never })).toBeUndefined();
+    expect(await world.cup()).toMatchObject({ state: "paid", rev: 5 });
+  });
+
+  it("a decision that the cup is refunded: it is refunded at the next revision and keeps its reason, and there is nothing left to settle", async () => {
+    await cancelledCup();
+    expect(await play.cupsInPlay()).toMatchObject([{ cup: { id: CUP_ID, state: "cancelled", rev: 2, cancelReason: "below_min_field" }, stage: undefined }]);
+    const seen: cup.SettlementFacts[] = [];
+
+    const decision = await play.settle({
+      cupId: CUP_ID,
+      rev: 2,
+      decide: (facts) => {
+        seen.push(facts);
+        return { kind: "refunded" };
+      }
+    });
+
+    expect(decision).toEqual({ kind: "refunded" });
+    expect(seen[0]?.cup).toEqual({ state: "cancelled", entryFee: cup.CUP_CONFIG.entryFee, guarantee: cup.CUP_CONFIG.guarantee });
+    expect(seen[0]?.entries).toHaveLength(10);
+    expect(await world.cup()).toMatchObject({ state: "refunded", rev: 3, stage_idx: null, cancel_reason: "below_min_field", seed: Buffer.from(SEED).toString("hex") });
+    expect(await play.cupsInPlay()).toEqual([]);
+    expect(await play.settle({ cupId: CUP_ID, rev: 2, decide: never })).toBeUndefined();
+    expect(await play.settle({ cupId: CUP_ID, rev: 3, decide: never })).toBeUndefined();
+  });
+
+  it("a cup is settled only at the revision the caller read, and only when it is finished or cancelled", async () => {
+    await started(9);
+    // Running: there is nothing to settle.
+    expect(await play.settle({ cupId: CUP_ID, rev: 2, decide: never })).toBeUndefined();
+    await finishTables(0, NOW + 1);
+    await play.endStage({ cupId: CUP_ID, rev: 2, stage: 0, at: NOW + 2, decide: endWith(NOW + 2) });
+    await finishTables(1, NOW + 3);
+    await play.endStage({ cupId: CUP_ID, rev: 3, stage: 1, at: NOW + 4, decide: endWith(NOW + 4) });
+
+    expect(await play.settle({ cupId: CUP_ID, rev: 3, decide: never })).toBeUndefined();
+    expect(await play.settle({ cupId: CUP_ID, rev: 5, decide: never })).toBeUndefined();
+    expect(await play.settle({ cupId: "cup-2026-W50", rev: 4, decide: never })).toBeUndefined();
+    expect(await world.cup()).toMatchObject({ state: "finished", rev: 4 });
+  });
+
+  it.each<[string, (finalists: string[]) => cup.Settlement, string]>([
+    ["names someone who is not a finalist", (finalists) => ({ kind: "paid", pool: 4, prizes: [...finalists.slice(0, 3), "c999"].map((userId, index) => ({ userId, place: index + 1, amount: 1 })) }), "the finalists' prizes: 3 rows written, 4 decided"],
+    ["says a finished cup is refunded", () => ({ kind: "refunded" }), "the cup: 0 rows written, 1 decided"]
+  ])("a decision that %s is not written at all: the cup stays finished, with no prize on any entry", async (_what, decide, problem) => {
+    const finalists = await finishedCup();
+
+    const failed = await play.settle({ cupId: CUP_ID, rev: 4, decide: () => decide(finalists) }).catch((error: unknown) => error);
+
+    expect(failed).toBeInstanceOf(CupInvariantError);
+    expect((failed as CupInvariantError).problem).toBe(problem);
+    expect(await world.cup()).toMatchObject({ state: "finished", rev: 4 });
+    expect(await prizesOf()).toEqual([]);
+  });
+
+  it("a decision that says a cancelled cup is paid is not written at all", async () => {
+    await cancelledCup();
+
+    const failed = await play.settle({ cupId: CUP_ID, rev: 2, decide: () => ({ kind: "paid", pool: 0, prizes: [] }) }).catch((error: unknown) => error);
+
+    expect(failed).toBeInstanceOf(CupInvariantError);
+    expect((failed as CupInvariantError).problem).toBe("the cup: 0 rows written, 1 decided");
+    expect(await world.cup()).toMatchObject({ state: "cancelled", rev: 2 });
+  });
+
+  it("two processes that settle the same cup at once: one decides and writes, the other is told nothing", async () => {
+    const finalists = await finishedCup();
+    const prizes = finalists.map((userId, index) => ({ userId, place: index + 1, amount: 40 - index }));
+    const other = world.anotherStore().play;
+    let asked = 0;
+    const decide = (): cup.Settlement => {
+      asked += 1;
+      return { kind: "paid", pool: 154, prizes };
+    };
+
+    const results = await Promise.all([play.settle({ cupId: CUP_ID, rev: 4, decide }), other.settle({ cupId: CUP_ID, rev: 4, decide }), play.settle({ cupId: CUP_ID, rev: 4, decide })]);
+
+    expect(results.filter((result) => result !== undefined)).toEqual([{ kind: "paid", pool: 154, prizes }]);
+    expect(asked).toBe(1);
+    expect(await world.cup()).toMatchObject({ state: "paid", rev: 5 });
+    expect(await prizesOf()).toHaveLength(4);
   });
 
   it("opens check-in before any of this, with the seed the test named", async () => {

@@ -216,6 +216,23 @@ export class WalletService {
   }
 
   /**
+   * Pays a Weekly Cup prize (`ref` = the cup's id, built by `cup/cupLedger.ts`):
+   * one prize per account per cup. Asking again pays nothing more, whatever the
+   * amount. Returns the balance afterwards.
+   */
+  async creditCupPrize(userId: string, ref: string, amount: number): Promise<number> {
+    const result = await this.coins.applyLedger({
+      id: this.createId(),
+      userId,
+      delta: amount,
+      reason: "cup_prize",
+      ref,
+      now: this.clock()
+    });
+    return result.ok ? result.balance : this.coins.getBalance(userId);
+  }
+
+  /**
    * Reģistrē, ka `entryId` iemaksa tiek turēta istabai `roomId` (sauc PĒC veiksmīga
    * debeta un sēdvietas ieņemšanas). No šī brīža iemaksa ir aizsargāta: ja process
    * nomirst, pirms tā ir atmaksāta vai mačs noslēgts, `refundOrphanedEntries` to atdod.

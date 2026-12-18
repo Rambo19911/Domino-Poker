@@ -2,8 +2,9 @@ import type { cup } from "@domino-poker/shared";
 
 /**
  * What the database keeps of a cup that is played, as the conductor needs it:
- * the two transitions of a cup (its start, the end of a stage), what a table
- * writes (a checkpoint, its result), and the stage as its tables are opened.
+ * the transitions of a cup (its start, the end of a stage, its settlement),
+ * what a table writes (a checkpoint, its result), and the stage as its tables
+ * are opened.
  *
  * A transition is one transaction. It first moves the cup's revision on, and
  * only if the cup is still as the caller saw it; then it reads the rows the
@@ -41,7 +42,6 @@ export interface TableToOpen {
   readonly dealAttempt: number;
   /** Names frozen at the start, by user id: one for every person at the table. */
   readonly displayNames: Readonly<Record<string, string>>;
-  /** Its match is over and saved: there is nothing left to open. */
 }
 
 /** The stage a running cup is in: all its tables are opened with. */
@@ -69,7 +69,10 @@ export class CupInvariantError extends Error {
 }
 
 export interface CupPlayStore {
-  /** Every cup in `check_in` or `running`, earliest start first. */
+  /**
+   * Every cup the conductor has work with, earliest start first: in `check_in`
+   * or `running`, or `finished` or `cancelled` and waiting for its settlement.
+   */
   cupsInPlay(): Promise<readonly CupInPlay[]>;
 
   /**
@@ -93,6 +96,21 @@ export interface CupPlayStore {
     readonly at: number;
     readonly decide: (facts: StageEndFacts) => cup.StageEndDecision;
   }): Promise<cup.StageEndDecision | undefined>;
+
+  /**
+   * T7 and T8, one step of them. `undefined` if the cup was no longer `finished`
+   * or `cancelled` at `rev`: it is settled already, and nobody is asked.
+   * Otherwise the cup's row is held, `decide` is asked with the entries and
+   * every ledger row of the cup as they are at that instant, and what it said
+   * is handed back. Only `paid` (with the prizes written on the finalists'
+   * entries) and `refunded` are written, and with them the cup moves on a
+   * revision; any other answer leaves every row as it was.
+   */
+  settle(input: {
+    readonly cupId: string;
+    readonly rev: number;
+    readonly decide: (facts: cup.SettlementFacts) => cup.Settlement;
+  }): Promise<cup.Settlement | undefined>;
 
   /** The stage the cup is in, as its tables are opened; `undefined` unless the cup is running. */
   stageToOpen(cupId: string): Promise<StageToOpen | undefined>;

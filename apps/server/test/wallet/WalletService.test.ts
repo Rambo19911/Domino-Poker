@@ -234,6 +234,19 @@ describe("WalletService", () => {
     });
   });
 
+  describe("Weekly Cup prize", () => {
+    it("pays a cup's prize once, however often it is asked for, and another cup's as its own", async () => {
+      await wallet.grantSignupBonus("u1"); // 5000
+      expect(await wallet.creditCupPrize("u1", "cup-2026-W51", 9000)).toBe(14000);
+      expect(await wallet.creditCupPrize("u1", "cup-2026-W51", 9000)).toBe(14000);
+      // Asked again with another amount, the first one stands: the key is the cup, not the sum.
+      expect(await wallet.creditCupPrize("u1", "cup-2026-W51", 1)).toBe(14000);
+      expect(await storage.listLedgerRefs("u1", "cup_prize")).toEqual(["cup-2026-W51"]);
+      expect(await wallet.creditCupPrize("u1", "cup-2026-W52", 500)).toBe(14500);
+      expect(await storage.getBalance("u1")).toBe(14500);
+    });
+  });
+
   describe("settleSlotSpin", () => {
     const input = {
       userId: "u1",
