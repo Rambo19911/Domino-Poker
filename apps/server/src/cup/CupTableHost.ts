@@ -169,9 +169,10 @@ export class CupTableHost {
   private turns = 0;
 
   /**
-   * A table as the draw made it. It starts itself at `input.startsAt`, or as it
-   * is opened if that instant is past: then it had started before, and the
-   * round is dealt again for people who have seen the countdown already.
+   * A table as the draw made it. Until `input.startsAt` it counts down and shows
+   * no tile; at that instant it starts itself. If the instant is past as the
+   * table is opened, its countdown is behind it (the table is being opened again
+   * after a crash): it starts at once, with round 1 on show for the deal pause.
    */
   static open(input: CupTableInput, deps: CupTableDeps): CupTableHost {
     return new CupTableHost(valid(input), deps, undefined);
