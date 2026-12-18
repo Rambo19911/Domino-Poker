@@ -43,21 +43,18 @@ export interface CupAccountView {
 export interface CupView {
   /** The server's clock, so a client counts down from the same instant. */
   readonly now: number;
-  readonly cup: CupSummary | null;
+  readonly cup: CupSummary;
   /** Only for a signed-in account. */
   readonly me?: CupAccountView;
 }
 
 export function cupView(input: {
-  readonly cup: Cup | undefined;
+  readonly cup: Cup;
   readonly field: FieldCounts;
   readonly now: number;
   readonly account?: { readonly entry: Entry | undefined; readonly balance: number };
 }): CupView {
   const { cup, field, now, account } = input;
-  if (cup === undefined) {
-    return { now, cup: null };
-  }
   const summary: CupSummary = {
     id: cup.id,
     game: cup.game,

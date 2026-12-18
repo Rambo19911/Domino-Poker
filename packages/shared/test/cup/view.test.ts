@@ -10,10 +10,6 @@ const WEDNESDAY = Date.parse("2026-12-16T12:00:00Z");
 const CUP = newCup(WEDNESDAY);
 
 describe("cupView: what the lobby is told about the current cup", () => {
-  it("without a cup there is only the server's time", () => {
-    expect(cupView({ cup: undefined, field: { entries: 0, checkedIn: 0 }, now: 5 })).toEqual({ now: 5, cup: null });
-  });
-
   it("shows the cup, its field and the pool that field would play for", () => {
     expect(cupView({ cup: CUP, field: { entries: 12, checkedIn: 3 }, now: WEDNESDAY })).toEqual({
       now: WEDNESDAY,
@@ -41,7 +37,7 @@ describe("cupView: what the lobby is told about the current cup", () => {
       field: { entries: 9, checkedIn: 0 },
       now: WEDNESDAY
     });
-    expect(view.cup?.prizePool).toBe(1_900);
+    expect(view.cup.prizePool).toBe(1_900);
   });
 
   it("shows the seed commitment once the cup has one, and nothing else of the row", () => {
@@ -50,7 +46,7 @@ describe("cupView: what the lobby is told about the current cup", () => {
       field: { entries: 9, checkedIn: 9 },
       now: OPENS
     });
-    expect(view.cup?.seedCommitment).toBe("ab".repeat(32));
+    expect(view.cup.seedCommitment).toBe("ab".repeat(32));
     expect(view.cup).not.toHaveProperty("rev");
     expect(view.cup).not.toHaveProperty("seed");
     expect("me" in view).toBe(false);
@@ -83,15 +79,5 @@ describe("cupView: what the lobby is told about the current cup", () => {
     });
     expect(view.me?.entry).toBeNull();
     expect(view.me?.actions.register).toEqual({ allowed: true });
-  });
-
-  it("without a cup an account sees no entry and no actions", () => {
-    const view = cupView({
-      cup: undefined,
-      field: { entries: 0, checkedIn: 0 },
-      now: 5,
-      account: { entry: undefined, balance: 700 }
-    });
-    expect(view).toEqual({ now: 5, cup: null });
   });
 });
