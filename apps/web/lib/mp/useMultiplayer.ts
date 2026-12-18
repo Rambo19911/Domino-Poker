@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HintDeniedEvent, HintGrantedEvent } from "@domino-poker/shared";
 
 import { readLocalStorage, writeLocalStorage } from "../safeStorage";
+import { watchBrowserConnectivity } from "./browserConnectivity";
 import { getOrCreateClientId } from "./clientId";
 import { initialClientView, type ClientView } from "./clientView";
 import { MultiplayerClient, type CreateRoomOptions, type MoveIntent } from "./MultiplayerClient";
@@ -78,6 +79,7 @@ export function useMultiplayer(options: UseMultiplayerOptions = {}): Multiplayer
       clientId: getOrCreateClientId(),
       clientBuild: "web",
       socketFactory: createBrowserSocket,
+      watchConnectivity: watchBrowserConnectivity,
       onView: setView,
       getReconnectToken: () => readLocalStorage(RECONNECT_TOKEN_KEY) ?? undefined,
       onReconnectToken: (token) => {
