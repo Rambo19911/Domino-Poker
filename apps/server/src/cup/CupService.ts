@@ -57,6 +57,9 @@ type Step =
   | { readonly kind: "again" }
   | { readonly kind: "refused"; readonly code: CupErrorCode };
 
+/** The transitions this service applies: a cup's start and the end of a stage are the conductor's. */
+const isApplied = (transition: cup.Transition): boolean => transition.kind === "create" || transition.kind === "open_check_in";
+
 const DONE: Step = { kind: "done" };
 const AGAIN: Step = { kind: "again" };
 
@@ -229,7 +232,7 @@ export class CupService {
   /** The current cup, after the transitions that are due for it. A timer is a hint; this is the rule. */
   private async cupAt(now: number): Promise<cup.Cup> {
     const current = await this.store.currentCup();
-    if (current !== undefined && cup.dueTransition(current, now).kind === "none") {
+    if (current !== undefined && !isApplied(cup.dueTransition(current, now))) {
       return current;
     }
     await this.transitions(now);

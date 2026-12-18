@@ -1,0 +1,441 @@
+import { cup } from "@domino-poker/shared";
+import { Client } from "pg";
+import { afterEach, beforeEach, expect, it } from "vitest";
+
+import { CupInvariantError, type CupPlayStore, type StageEndFacts, type StartFacts } from "../../src/cup/CupPlayStore.js";
+import { describeIfPostgres } from "./pgSchema.js";
+import { CUP_ID, GAP, OPENS, PlayWorld, START } from "./playWorld.js";
+
+/**
+ * The store of a cup that is played, against real PostgreSQL: what each
+ * transition leaves in the rows, run once, twice, and by two at the same time.
+ * The decisions are the real ones (`cup.decideStart`, `cup.decideStageEnd`).
+ */
+
+const SEED = Uint8Array.from({ length: 32 }, (_unused, index) => (index * 17 + 9) & 0xff);
+const NOW = START + 300;
+
+const startWith = (now = NOW) => (facts: StartFacts) => cup.decideStart({ ...facts, now });
+const endWith = (now: number) => (facts: StageEndFacts) => cup.decideStageEnd({ ...facts, now });
+const key = (stage: number, tableNo: number): cup.TableKey => ({ cupId: CUP_ID, stage, tableNo });
+
+describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQL)", () => {
+  let world: PlayWorld;
+  let play: CupPlayStore;
+
+  beforeEach(async () => {
+    world = await PlayWorld.open({ seed: SEED });
+    play = world.store.play;
+  });
+
+  afterEach(async () => {
+    expect(world.wakeFailures).toEqual([]);
+    await world.close();
+  });
+
+  /** Starts a cup of `n` checked-in entries and returns what was decided. */
+  async function started(n: number, registered = 0): Promise<Extract<cup.StartDecision, { kind: "run" }>> {
+    await world.seedEntries(n, registered);
+    const decision = await play.start({ cupId: CUP_ID, rev: 1, decide: startWith() });
+    if (decision?.kind !== "run") throw new Error("The cup did not start.");
+    return decision;
+  }
+
+  /** Every table of the stage finishes: seat 0 wins, each seat 10 points behind the one before. */
+  async function finishTables(stage: number, at: number): Promise<void> {
+    for (const table of await world.tables(stage)) {
+      const seats = [0, 1, 2, 3].map((seat) => ({ seat: seat as cup.SeatNo, points: 50 - 10 * seat, exactBids: 3 - seat, lastRoundPoints: 5, place: null as number | null }));
+      const people = (await world.seats(stage)).filter((row) => row.table_no === table.table_no && row.user_id !== null);
+      people.forEach((row, index) => {
+        seats[row.seat]!.place = index + 1;
+      });
+      await play.saveResult(key(stage, table.table_no), { rounds: 7, seats, at });
+    }
+  }
+
+  it("the cup the conductor is told of: none in registration, the one in check-in, then the running one with its stage's progress", async () => {
+    expect(await play.cupsInPlay()).toEqual([]);
+    await world.seedEntries(9);
+    expect(await play.cupsInPlay()).toMatchObject([{ cup: { id: CUP_ID, state: "check_in", rev: 1, startsAt: START }, stage: undefined }]);
+
+    await play.start({ cupId: CUP_ID, rev: 1, decide: startWith() });
+    expect(await play.cupsInPlay()).toMatchObject([{ cup: { id: CUP_ID, state: "running", rev: 2 }, stage: { index: 0, tables: 3, complete: 0 } }]);
+
+    await play.saveResult(key(0, 2), { rounds: 7, seats: [], at: NOW });
+    expect((await play.cupsInPlay())[0]?.stage).toEqual({ index: 0, tables: 3, complete: 1 });
+    expect(JSON.stringify(await play.cupsInPlay())).not.toContain(Buffer.from(SEED).toString("hex"));
+  });
+
+  it("the start of a field of 8: the cup is cancelled with its reason, who did not check in is a no-show, and nothing is drawn", async () => {
+    const { present, absent } = await world.seedEntries(8, 2);
+
+    const decision = await play.start({ cupId: CUP_ID, rev: 1, decide: startWith() });
+
+    expect(decision).toEqual({ kind: "cancel", noShows: absent, reason: "below_min_field" });
+    expect(await world.cup()).toMatchObject({ state: "cancelled", rev: 2, stage_idx: null, field_size: null, cancel_reason: "below_min_field" });
+    expect((await world.entries()).map((row) => [row.user_id, row.state])).toEqual([...present.map((id) => [id, "checked_in"]), ...absent.map((id) => [id, "no_show"])]);
+    expect(await world.stages()).toEqual([]);
+    expect(await world.tables()).toEqual([]);
+    expect(await play.cupsInPlay()).toEqual([]);
+    expect(await play.stageToOpen(CUP_ID)).toBeUndefined();
+  });
+
+  it("the start of a field of 9: stages by the plan, the draw of the heats from the seed, names frozen, play one gap away", async () => {
+    await world.seedEntries(9, 2);
+    await world.rows(`INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at)
+                      SELECT id, id, id, 'x', 'avatar-01', 1, 1 FROM UNNEST(ARRAY['w1', 'q1']) AS id`);
+    await world.rows(`INSERT INTO cup_entries (cup_id, user_id, attempt, state) VALUES ($1, 'w1', 1, 'withdrawn'), ($1, 'q1', 1, 'pending')`, [CUP_ID]);
+
+    const decision = await play.start({ cupId: CUP_ID, rev: 1, decide: startWith() });
+
+    const field = Array.from({ length: 9 }, (_unused, index) => `c00${index + 1}`);
+    expect(decision?.kind).toBe("run");
+    expect(await world.cup()).toMatchObject({ state: "running", rev: 2, stage_idx: 0, field_size: 9, cancel_reason: null });
+    expect(await world.stages()).toEqual([
+      { idx: 0, rule: "heats", players: 9, tables: 3, lucky: 1, rounds: 7, state: "running", started_at: NOW + GAP, completed_at: null },
+      { idx: 1, rule: "final", players: 4, tables: 1, lucky: 0, rounds: 40, state: "pending", started_at: null, completed_at: null }
+    ]);
+    expect(await world.tables()).toEqual([1, 2, 3].map((tableNo) => ({ stage_idx: 0, table_no: tableNo, state: "seated", round_no: 0, deal_attempt: 0, completed_at: null })));
+    // The draw can be made again from the seed alone.
+    expect(await world.drawn(0)).toEqual(cup.draw(SEED, { index: 0, tables: 3 }, field));
+    expect((await world.seats()).every((row) => row.points === 0 && row.place === null && row.advanced === null)).toBe(true);
+    expect(await world.entries()).toEqual([
+      ...field.map((id) => ({ user_id: id, state: "playing", display_name: `Name of ${id}`, out_stage: null, final_place: null })),
+      { user_id: "q1", state: "pending", display_name: null, out_stage: null, final_place: null },
+      { user_id: "r001", state: "no_show", display_name: null, out_stage: null, final_place: null },
+      { user_id: "r002", state: "no_show", display_name: null, out_stage: null, final_place: null },
+      { user_id: "w1", state: "withdrawn", display_name: null, out_stage: null, final_place: null }
+    ]);
+  });
+
+  it("a name changed after the start is not the name the cup shows", async () => {
+    await started(9);
+    await world.rows(`UPDATE users SET username = 'Renamed' WHERE id = 'c001'`);
+
+    const stage = await play.stageToOpen(CUP_ID);
+
+    expect(stage?.tables.flatMap((table) => Object.entries(table.displayNames)).find(([userId]) => userId === "c001")).toEqual(["c001", "Name of c001"]);
+  });
+
+  it("the start run twice writes once: the second finds the cup started and is told nothing", async () => {
+    await world.seedEntries(13, 1);
+    const first = await play.start({ cupId: CUP_ID, rev: 1, decide: startWith() });
+    const before = { cup: await world.cup(), stages: await world.stages(), seats: await world.seats(), entries: await world.entries() };
+
+    // Later, with the revision it read before the first one, and with the new one.
+    expect(await play.start({ cupId: CUP_ID, rev: 1, decide: startWith(NOW + 5_000) })).toBeUndefined();
+    expect(await play.start({ cupId: CUP_ID, rev: 2, decide: startWith(NOW + 5_000) })).toBeUndefined();
+
+    expect(first?.kind).toBe("run");
+    expect({ cup: await world.cup(), stages: await world.stages(), seats: await world.seats(), entries: await world.entries() }).toEqual(before);
+  });
+
+  it("two processes that start the same cup at once: one writes, the other is told nothing, and the rows are one start's", async () => {
+    await world.seedEntries(17, 3);
+    const other = world.anotherStore().play;
+
+    const outcomes = await Promise.all([
+      play.start({ cupId: CUP_ID, rev: 1, decide: startWith(NOW) }),
+      other.start({ cupId: CUP_ID, rev: 1, decide: startWith(NOW + 40) }),
+      play.start({ cupId: CUP_ID, rev: 1, decide: startWith(NOW + 80) })
+    ]);
+
+    const written = outcomes.filter((outcome) => outcome !== undefined);
+    expect(written).toHaveLength(1);
+    expect(await world.cup()).toMatchObject({ state: "running", rev: 2, stage_idx: 0, field_size: 17 });
+    expect(await world.tables()).toHaveLength(5);
+    expect((await world.seats()).filter((row) => row.user_id !== null)).toHaveLength(17);
+    expect((await world.stages())[0]?.started_at).toBe((written[0] as Extract<cup.StartDecision, { kind: "run" }>).draw.startsAt);
+  });
+
+  it("the start waits for a check-in that is being written, and counts it", async () => {
+    const { present, absent } = await world.seedEntries(8, 1);
+    // A check-in in flight: it holds the cup row as every write of an entry does, and has not committed.
+    const checkIn = new Client({ connectionString: world.schema.url });
+    await checkIn.connect();
+    try {
+      await checkIn.query("BEGIN");
+      await checkIn.query(`SELECT 1 FROM cups WHERE id = $1 AND state = 'check_in' FOR SHARE`, [CUP_ID]);
+      await checkIn.query(`UPDATE cup_entries SET state = 'checked_in' WHERE cup_id = $1 AND user_id = $2`, [CUP_ID, absent[0]]);
+
+      let decided: cup.StartDecision | undefined;
+      const starting = play.start({ cupId: CUP_ID, rev: 1, decide: startWith() }).then((decision) => {
+        decided = decision;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(decided).toBeUndefined();
+      expect((await world.cup()).state).toBe("check_in");
+
+      await checkIn.query("COMMIT");
+      await starting;
+      // Nine checked in after all: the cup runs, with the late one drawn.
+      expect(decided?.kind).toBe("run");
+      expect((await world.seats()).map((row) => row.user_id).filter((id) => id !== null).sort()).toEqual([...present, absent[0]].sort());
+    } finally {
+      await checkIn.end();
+    }
+  });
+
+  it("a decision that leaves a player out is not written at all: the start is rolled back and the cup stays in check-in", async () => {
+    await world.seedEntries(12);
+    const losesOne = (facts: StartFacts): cup.StartDecision => {
+      const decision = cup.decideStart({ ...facts, now: NOW });
+      if (decision.kind !== "run") return decision;
+      const tables = decision.draw.tables.map((table) => (table.tableNo === 1 ? { ...table, seats: [table.seats[0], table.seats[1], table.seats[2], { kind: "filler", seat: 3 }] as cup.Table["seats"] } : table));
+      return { ...decision, draw: { ...decision.draw, tables } };
+    };
+
+    const failed = await play.start({ cupId: CUP_ID, rev: 1, decide: losesOne }).catch((error: unknown) => error);
+
+    expect(failed).toBeInstanceOf(CupInvariantError);
+    expect((failed as CupInvariantError).problem).toBe("11 people seated, the stage has 12");
+    expect(String((failed as Error).message)).not.toContain(Buffer.from(SEED).toString("hex"));
+    expect(await world.cup()).toMatchObject({ state: "check_in", rev: 1, stage_idx: null, field_size: null });
+    expect(await world.stages()).toEqual([]);
+    expect(await world.seats()).toEqual([]);
+    expect((await world.entries()).every((row) => row.state === "checked_in" && row.display_name === null)).toBe(true);
+    // The real decision still starts it afterwards.
+    expect((await play.start({ cupId: CUP_ID, rev: 1, decide: startWith() }))?.kind).toBe("run");
+  });
+
+  it("a decision that names an entry that is not there is rolled back", async () => {
+    await world.seedEntries(9, 1);
+    const ghost = (facts: StartFacts): cup.StartDecision => {
+      const decision = cup.decideStart({ ...facts, now: NOW });
+      return { ...decision, noShows: [...decision.noShows, "nobody"] };
+    };
+
+    const failed = await play.start({ cupId: CUP_ID, rev: 1, decide: ghost }).catch((error: unknown) => error);
+
+    expect((failed as CupInvariantError).problem).toBe("no-shows: 1 rows written, 2 decided");
+    expect(await world.cup()).toMatchObject({ state: "check_in", rev: 1 });
+    expect((await world.entries()).filter((row) => row.state === "no_show")).toEqual([]);
+  });
+
+  it("the stage a running cup is in, as its tables are opened: the seed, the rounds, the start instant, seats and names as they were written", async () => {
+    const decision = await started(9);
+
+    const stage = await play.stageToOpen(CUP_ID);
+
+    expect(stage).toEqual({
+      cupId: CUP_ID,
+      masterSeed: SEED,
+      stage: { index: 0, rule: "heats", players: 9, tables: 3, lucky: 1, rounds: 7 },
+      startsAt: NOW + GAP,
+      tables: decision.draw.tables.map((table) => ({
+        table,
+        dealAttempt: 0,
+        complete: false,
+        displayNames: Object.fromEntries(table.seats.flatMap((seat) => (seat.kind === "user" ? [[seat.userId, `Name of ${seat.userId}`]] : [])))
+      }))
+    });
+    expect(await play.stageToOpen("cup-2026-W50")).toBeUndefined();
+
+    await world.rows(`UPDATE cup_tables SET deal_attempt = 2 WHERE table_no = 3`);
+    await play.saveResult(key(0, 1), { rounds: 7, seats: [], at: NOW });
+    const later = await play.stageToOpen(CUP_ID);
+    expect(later?.tables.map((table) => [table.table.tableNo, table.dealAttempt, table.complete])).toEqual([
+      [1, 0, true],
+      [2, 0, false],
+      [3, 2, false]
+    ]);
+  });
+
+  it("a table that has lost a seat row is not handed out to be opened", async () => {
+    await started(9);
+    await world.rows(`DELETE FROM cup_seats WHERE table_no = 2 AND seat = 3`);
+
+    await expect(play.stageToOpen(CUP_ID)).rejects.toThrow("table 2 of stage 0 does not have its four seats");
+  });
+
+  it("a checkpoint is the table's round and its state in one write; the next one replaces it", async () => {
+    await started(9);
+
+    await play.saveCheckpoint(key(0, 2), 1, '{"round":1}');
+    expect(await world.rows(`SELECT table_no, round_no, state_json FROM cup_checkpoints`)).toEqual([{ table_no: 2, round_no: 1, state_json: '{"round":1}' }]);
+    expect((await world.tables()).map((row) => [row.table_no, row.state, row.round_no])).toEqual([
+      [1, "seated", 0],
+      [2, "running", 1],
+      [3, "seated", 0]
+    ]);
+
+    await play.saveCheckpoint(key(0, 2), 1, '{"round":1}');
+    await play.saveCheckpoint(key(0, 2), 2, '{"round":2}');
+    expect(await world.rows(`SELECT table_no, round_no, state_json FROM cup_checkpoints`)).toEqual([{ table_no: 2, round_no: 2, state_json: '{"round":2}' }]);
+    expect((await world.tables())[1]).toMatchObject({ state: "running", round_no: 2 });
+  });
+
+  it("a checkpoint of a table that does not exist is refused, and one of a table that is complete does not reopen it", async () => {
+    await started(9);
+
+    await expect(play.saveCheckpoint(key(0, 9), 1, "{}")).rejects.toThrow();
+    await play.saveResult(key(0, 1), { rounds: 7, seats: [], at: NOW });
+    await play.saveCheckpoint(key(0, 1), 3, "{}");
+
+    expect((await world.tables())[0]).toMatchObject({ state: "complete", round_no: 7 });
+  });
+
+  it("a table's result: points, exact bids, last-round points and places on its seats, and the table complete; a second result changes nothing", async () => {
+    await started(9);
+    const seats: cup.SeatScore[] = [
+      { seat: 0, points: 45, exactBids: 4, lastRoundPoints: 10, place: 2 },
+      { seat: 1, points: -15, exactBids: 0, lastRoundPoints: -5, place: 3 },
+      { seat: 2, points: 60, exactBids: 5, lastRoundPoints: 15, place: 1 },
+      { seat: 3, points: 90, exactBids: 6, lastRoundPoints: 20, place: null }
+    ];
+
+    await play.saveResult(key(0, 3), { rounds: 7, seats, at: NOW + 1_000 });
+
+    const written = (await world.seats()).filter((row) => row.table_no === 3);
+    expect(written.map((row) => [row.seat, row.points, row.exact_bids, row.last_round_points, row.place, row.advanced])).toEqual([
+      [0, 45, 4, 10, 2, null],
+      [1, -15, 0, -5, 3, null],
+      [2, 60, 5, 15, 1, null],
+      [3, 90, 6, 20, null, null]
+    ]);
+    expect((await world.tables()).map((row) => [row.table_no, row.state, row.round_no, row.completed_at])).toEqual([
+      [1, "seated", 0, null],
+      [2, "seated", 0, null],
+      [3, "complete", 7, NOW + 1_000]
+    ]);
+    expect((await world.seats()).filter((row) => row.table_no !== 3).every((row) => row.points === 0 && row.place === null)).toBe(true);
+
+    await play.saveResult(key(0, 3), { rounds: 9, seats: seats.map((seat) => ({ ...seat, points: 1, place: seat.place === null ? null : 1 })), at: NOW + 9_000 });
+    expect((await world.seats()).filter((row) => row.table_no === 3)).toEqual(written);
+    expect((await world.tables())[2]).toMatchObject({ round_no: 7, completed_at: NOW + 1_000 });
+  });
+
+  it("a stage does not end while one of its tables is not complete", async () => {
+    await started(9);
+    await play.saveResult(key(0, 1), { rounds: 7, seats: [], at: NOW });
+    await play.saveResult(key(0, 2), { rounds: 7, seats: [], at: NOW });
+
+    expect(await play.endStage({ cupId: CUP_ID, rev: 2, stage: 0, at: NOW, decide: endWith(NOW) })).toBeUndefined();
+    expect(await world.cup()).toMatchObject({ state: "running", rev: 2, stage_idx: 0 });
+    expect((await world.stages()).map((row) => row.state)).toEqual(["running", "pending"]);
+  });
+
+  it("the end of the heats: who goes on, who is out and in which stage, the final drawn from the seed, one gap away", async () => {
+    await started(9);
+    const ended = NOW + 700_000;
+    await finishTables(0, ended - 10);
+    const heats = await world.drawn(0);
+
+    const decision = await play.endStage({ cupId: CUP_ID, rev: 2, stage: 0, at: ended, decide: endWith(ended) });
+
+    if (decision?.kind !== "advance") throw new Error("not an advance");
+    // Seat 0 of every table wins; the runners-up are level, so the lucky one is the tie key's.
+    const winners = heats.map((table) => (table.seats[0] as cup.UserSeat).userId);
+    const runnersUp = heats.map((table) => ({ userId: (table.seats[1] as cup.UserSeat).userId, key: cup.tieKey(SEED, 0, table.tableNo, (table.seats[1] as cup.UserSeat).userId) }));
+    const lucky = [...runnersUp].sort((a, b) => (a.key < b.key ? -1 : 1))[0]!.userId;
+    const through = [...winners, lucky].sort();
+    expect(decision.advancers.map((standing) => standing.userId).sort()).toEqual(through);
+    expect(await world.cup()).toMatchObject({ state: "running", rev: 3, stage_idx: 1, field_size: 9 });
+    expect(await world.stages()).toMatchObject([
+      { idx: 0, state: "complete", started_at: NOW + GAP, completed_at: ended },
+      { idx: 1, state: "running", started_at: ended + GAP, completed_at: null }
+    ]);
+    const seats = await world.seats(0);
+    expect(seats.filter((row) => row.advanced === 1).map((row) => row.user_id).sort()).toEqual(through);
+    expect(seats.filter((row) => row.user_id !== null && row.advanced === 0)).toHaveLength(5);
+    expect(seats.filter((row) => row.user_id === null).map((row) => row.advanced)).toEqual([null, null, null]);
+    const entries = await world.entries();
+    expect(entries.filter((row) => row.state === "playing").map((row) => row.user_id)).toEqual(through);
+    expect(entries.filter((row) => row.state === "eliminated").map((row) => row.out_stage)).toEqual([0, 0, 0, 0, 0]);
+    expect(await world.drawn(1)).toEqual(cup.draw(SEED, { index: 1, tables: 1 }, through));
+    expect(await world.tables(1)).toEqual([{ stage_idx: 1, table_no: 1, state: "seated", round_no: 0, deal_attempt: 0, completed_at: null }]);
+    expect((await play.stageToOpen(CUP_ID))?.startsAt).toBe(ended + GAP);
+  });
+
+  it("the end of a stage run twice, and by two processes at once, is written once", async () => {
+    await started(17);
+    await finishTables(0, NOW + 1);
+    const other = world.anotherStore().play;
+
+    const outcomes = await Promise.all([
+      play.endStage({ cupId: CUP_ID, rev: 2, stage: 0, at: NOW + 10, decide: endWith(NOW + 10) }),
+      other.endStage({ cupId: CUP_ID, rev: 2, stage: 0, at: NOW + 20, decide: endWith(NOW + 20) }),
+      play.endStage({ cupId: CUP_ID, rev: 2, stage: 0, at: NOW + 30, decide: endWith(NOW + 30) })
+    ]);
+    const before = { cup: await world.cup(), stages: await world.stages(), seats: await world.seats(), entries: await world.entries() };
+    const again = await play.endStage({ cupId: CUP_ID, rev: 2, stage: 0, at: NOW + 40, decide: endWith(NOW + 40) });
+    const stale = await play.endStage({ cupId: CUP_ID, rev: 3, stage: 0, at: NOW + 40, decide: endWith(NOW + 40) });
+
+    expect(outcomes.filter((outcome) => outcome !== undefined)).toHaveLength(1);
+    expect([again, stale]).toEqual([undefined, undefined]);
+    expect(before.cup).toMatchObject({ state: "running", rev: 3, stage_idx: 1 });
+    expect(before.seats.filter((row) => row.stage_idx === 1 && row.user_id !== null)).toHaveLength(8);
+    expect(before.entries.filter((row) => row.state === "playing")).toHaveLength(8);
+    expect({ cup: await world.cup(), stages: await world.stages(), seats: await world.seats(), entries: await world.entries() }).toEqual(before);
+  });
+
+  it("the end of the final: the four finalists have the places 1 to 4, and the cup is finished", async () => {
+    await started(9);
+    await finishTables(0, NOW + 1);
+    await play.endStage({ cupId: CUP_ID, rev: 2, stage: 0, at: NOW + 2, decide: endWith(NOW + 2) });
+    await finishTables(1, NOW + 3);
+    const [final] = await world.drawn(1);
+
+    const decision = await play.endStage({ cupId: CUP_ID, rev: 3, stage: 1, at: NOW + 4, decide: endWith(NOW + 4) });
+
+    const bySeat = final!.seats.map((seat) => (seat as cup.UserSeat).userId);
+    expect(decision).toEqual({ kind: "finish", stage: 1, places: bySeat.map((userId, index) => ({ userId, place: index + 1 })) });
+    expect(await world.cup()).toMatchObject({ state: "finished", rev: 4, stage_idx: null, field_size: 9 });
+    expect((await world.stages()).map((row) => [row.state, row.completed_at])).toEqual([
+      ["complete", NOW + 2],
+      ["complete", NOW + 4]
+    ]);
+    const finalists = (await world.entries()).filter((row) => row.state === "finalist");
+    expect(finalists.map((row) => [row.user_id, row.final_place]).sort()).toEqual(bySeat.map((userId, index) => [userId, index + 1]).sort());
+    expect((await world.entries()).filter((row) => row.state === "playing")).toEqual([]);
+    expect(await play.cupsInPlay()).toEqual([]);
+    expect(await play.endStage({ cupId: CUP_ID, rev: 3, stage: 1, at: NOW + 5, decide: endWith(NOW + 5) })).toBeUndefined();
+    expect(await play.endStage({ cupId: CUP_ID, rev: 4, stage: 1, at: NOW + 5, decide: endWith(NOW + 5) })).toBeUndefined();
+  });
+
+  it("numbers that do not match at the end of a stage: nothing of it is written, and the stage can still be ended when they do", async () => {
+    await started(13, 1);
+    await finishTables(0, NOW + 1);
+    // An entry that plays without ever having been drawn.
+    await world.rows(`UPDATE cup_entries SET state = 'playing' WHERE user_id = 'r001'`);
+    const before = { cup: await world.cup(), stages: await world.stages(), seats: await world.seats(), entries: await world.entries() };
+
+    const failed = await play.endStage({ cupId: CUP_ID, rev: 2, stage: 0, at: NOW + 2, decide: endWith(NOW + 2) }).catch((error: unknown) => error);
+
+    expect(failed).toBeInstanceOf(CupInvariantError);
+    expect((failed as CupInvariantError).problem).toBe("5 entries play, the stage has 4");
+    expect({ cup: await world.cup(), stages: await world.stages(), seats: await world.seats(), entries: await world.entries() }).toEqual(before);
+
+    await world.rows(`UPDATE cup_entries SET state = 'no_show' WHERE user_id = 'r001'`);
+    expect((await play.endStage({ cupId: CUP_ID, rev: 2, stage: 0, at: NOW + 2, decide: endWith(NOW + 2) }))?.kind).toBe("advance");
+  });
+
+  it("an account's standing and the field, read by the cup's other store: playing at a table, out in a stage, finalist with a place", async () => {
+    await started(9, 2);
+    const entries = world.store;
+    const [first] = await world.drawn(0);
+    const winner = (first!.seats[0] as cup.UserSeat).userId;
+    const third = (first!.seats[2] as cup.UserSeat).userId;
+
+    expect(await entries.field(CUP_ID)).toEqual({ entries: 11, checkedIn: 9 });
+    expect((await entries.account({ cupId: CUP_ID, userId: winner })).standing).toEqual({ kind: "playing", stage: 0, tableNo: 1 });
+    expect((await entries.account({ cupId: CUP_ID, userId: "r001" })).standing).toBeUndefined();
+
+    await finishTables(0, NOW + 1);
+    await play.endStage({ cupId: CUP_ID, rev: 2, stage: 0, at: NOW + 2, decide: endWith(NOW + 2) });
+    expect((await entries.account({ cupId: CUP_ID, userId: winner })).standing).toEqual({ kind: "playing", stage: 1, tableNo: 1 });
+    expect((await entries.account({ cupId: CUP_ID, userId: third })).standing).toEqual({ kind: "eliminated", stage: 0 });
+
+    await finishTables(1, NOW + 3);
+    await play.endStage({ cupId: CUP_ID, rev: 3, stage: 1, at: NOW + 4, decide: endWith(NOW + 4) });
+    const place = (await world.entries()).find((row) => row.user_id === winner)!.final_place;
+    expect((await entries.account({ cupId: CUP_ID, userId: winner })).standing).toEqual({ kind: "finalist", place });
+    expect(await entries.field(CUP_ID)).toEqual({ entries: 11, checkedIn: 9 });
+    expect((await entries.currentCup())?.state).toBe("finished");
+  });
+
+  it("opens check-in before any of this, with the seed the test named", async () => {
+    await world.jumpTo(OPENS);
+    expect(await world.seed()).toEqual(SEED);
+  });
+});

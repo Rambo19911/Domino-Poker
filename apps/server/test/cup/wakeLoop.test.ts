@@ -84,6 +84,91 @@ describe("the cup's wake loop", () => {
     expect(stopped).toBe(true);
   });
 
+  it("a kick wakes at once, between two turns of the clock", async () => {
+    let wakes = 0;
+    const loop = startWakeLoop(async () => {
+      wakes += 1;
+    }, 1_000);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(wakes).toBe(1);
+
+    loop.kick();
+    expect(wakes).toBe(2);
+
+    // The clock's own turns come when they would have.
+    await vi.advanceTimersByTimeAsync(699);
+    expect(wakes).toBe(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(wakes).toBe(3);
+    await loop.stop();
+  });
+
+  it("kicks during a wake are followed by one more wake when it ends: it may have looked before what the kick was about", async () => {
+    let started = 0;
+    let finish: () => void = () => undefined;
+    const loop = startWakeLoop(() => {
+      started += 1;
+      return new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+    }, 1_000);
+
+    loop.kick();
+    loop.kick();
+    loop.kick();
+    expect(started).toBe(1);
+
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(started).toBe(2);
+    // The kicks are spent: the wake that followed them is not followed by another.
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(started).toBe(2);
+    await loop.stop();
+  });
+
+  it("a kick during a wake that fails is still followed by a wake", async () => {
+    let started = 0;
+    let fail: (error: Error) => void = () => undefined;
+    const loop = startWakeLoop(() => {
+      started += 1;
+      return started === 1
+        ? new Promise<void>((_resolve, reject) => {
+            fail = reject;
+          })
+        : Promise.resolve();
+    }, 1_000);
+
+    loop.kick();
+    fail(new RangeError("SECRET"));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(started).toBe(2);
+    expect(errors).toEqual(["[cup] wake failed: RangeError"]);
+    await loop.stop();
+  });
+
+  it("no wake starts once it is stopped: not for a kick, and not for one that came during the last wake", async () => {
+    let started = 0;
+    let finish: () => void = () => undefined;
+    const loop = startWakeLoop(() => {
+      started += 1;
+      return new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+    }, 1_000);
+
+    loop.kick();
+    const stopping = loop.stop();
+    finish();
+    await stopping;
+    loop.kick();
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(started).toBe(1);
+  });
+
   it("goes on after a wake that failed, and says only what kind of failure it was", async () => {
     let wakes = 0;
     const loop = startWakeLoop(async () => {

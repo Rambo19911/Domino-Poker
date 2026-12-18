@@ -1,0 +1,431 @@
+import { cup } from "@domino-poker/shared";
+
+import type { CupConductor, CupConductorDeps } from "../../src/cup/CupConductor.js";
+import type { CupPlayStore } from "../../src/cup/CupPlayStore.js";
+import type { CupService } from "../../src/cup/CupService.js";
+import type { CupStore } from "../../src/cup/CupStore.js";
+import type { CupTableOpening } from "../../src/cup/CupTables.js";
+import type { CupTableInput } from "../../src/cup/CupTableHost.js";
+import { assembleCup, WAKE_INTERVAL_MS } from "../../src/cup/mountCup.js";
+import { PostgresCupStore } from "../../src/cup/PostgresCupStore.js";
+import { startWakeLoop, type WakeLoop } from "../../src/cup/wakeLoop.js";
+import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
+import { WalletService } from "../../src/wallet/WalletService.js";
+import { NetWorld } from "./netWorld.js";
+import { createTestSchema, type TestSchema } from "./pgSchema.js";
+import { CUP_ID, FEE, OPENS, START, WEDNESDAY } from "./world.js";
+
+/**
+ * A whole cup as the server runs it, on a clock a test moves: the real service,
+ * conductor and wake loop (`assembleCup`, as `mountCup` assembles them), the real
+ * store on PostgreSQL, the real wallet, and the real tables behind the real
+ * gateway. A test is the clock, the accounts and their connections, and it
+ * reads what those would see: rows, frames, views.
+ */
+
+export { CUP_ID, FEE, OPENS, START };
+export const GAP = cup.CUP_CONFIG.gapMs;
+
+type Tables = CupConductorDeps["tables"];
+type PlayMethod = keyof CupPlayStore;
+
+export interface PlayWorldOptions {
+  /** How often the wake loop ticks on the world's clock. Default: as in the server. */
+  readonly wakeEveryMs?: number;
+  /** The seed the cup is given when its check-in opens. */
+  readonly seed?: Uint8Array;
+}
+
+export interface CupRow {
+  readonly state: string;
+  readonly rev: number;
+  readonly stage_idx: number | null;
+  readonly field_size: number | null;
+  readonly cancel_reason: string | null;
+  readonly seed: string | null;
+}
+
+export interface StageDbRow {
+  readonly idx: number;
+  readonly rule: string;
+  readonly players: number;
+  readonly tables: number;
+  readonly lucky: number;
+  readonly rounds: number;
+  readonly state: string;
+  readonly started_at: number | null;
+  readonly completed_at: number | null;
+}
+
+export interface TableDbRow {
+  readonly stage_idx: number;
+  readonly table_no: number;
+  readonly state: string;
+  readonly round_no: number;
+  readonly deal_attempt: number;
+  readonly completed_at: number | null;
+}
+
+export interface SeatDbRow {
+  readonly stage_idx: number;
+  readonly table_no: number;
+  readonly seat: number;
+  readonly user_id: string | null;
+  readonly points: number;
+  readonly exact_bids: number;
+  readonly last_round_points: number;
+  readonly place: number | null;
+  readonly advanced: number | null;
+}
+
+export interface EntryDbRow {
+  readonly user_id: string;
+  readonly state: string;
+  readonly display_name: string | null;
+  readonly out_stage: number | null;
+  readonly final_place: number | null;
+}
+
+/** What PostgreSQL attaches to a failed write: a message and a detail that quote the row. */
+export const databaseFault = (): Error =>
+  Object.assign(new Error("SECRET-IN-MESSAGE"), { code: "57P01", detail: "Failing row contains (SECRET-IN-DETAIL)." });
+
+export class PlayWorld {
+  /** The conductor's log lines, in order. */
+  readonly lines: string[] = [];
+  /** What every table was opened with and how, in order. */
+  readonly opened: { readonly input: CupTableInput; readonly opening: CupTableOpening | undefined; readonly at: number }[] = [];
+  /** The tables that were closed, in order. */
+  readonly closed: cup.TableKey[] = [];
+  /** What the two transitions wrote, in order: a transition that found its work done is not here. */
+  readonly decisions: (cup.StartDecision | cup.StageEndDecision)[] = [];
+  /** What a wake threw. */
+  readonly wakeFailures: unknown[] = [];
+  /** Set by a test: asked before every call of the play store, and the call fails when it says so. */
+  fault: (method: PlayMethod, key?: cup.TableKey) => boolean = () => false;
+  /** How many calls of the play store were made to fail. */
+  faults = 0;
+  service!: CupService;
+  conductor!: CupConductor;
+  private loop!: WakeLoop;
+  /** The wake loop's tick on the world's clock: asks for a wake, and for the next tick. */
+  private tick: () => void = () => undefined;
+  private ticker: ReturnType<NetWorld["clock"]["createScheduler"]> = { schedule: () => undefined, cancel: () => undefined };
+  private readonly wakes = new Set<Promise<void>>();
+  private readonly extraStores: PostgresCupStore[] = [];
+
+  private constructor(
+    readonly schema: TestSchema,
+    readonly storage: PostgresStorage,
+    readonly wallet: WalletService,
+    readonly store: PostgresCupStore,
+    readonly net: NetWorld
+  ) {}
+
+  get clock(): NetWorld["clock"] {
+    return this.net.clock;
+  }
+
+  /** The world on Wednesday: the cup of Saturday exists and is open for registration. */
+  static async open(options: PlayWorldOptions = {}): Promise<PlayWorld> {
+    const schema = await createTestSchema("cup_play");
+    const storage = await PostgresStorage.open(schema.url);
+    const net = new NetWorld({ startAt: WEDNESDAY });
+    const wallet = new WalletService({ coins: storage, clock: net.clock.now });
+    const world = new PlayWorld(schema, storage, wallet, PostgresCupStore.open(schema.url), net);
+    world.assemble(options);
+    await world.settle();
+    return world;
+  }
+
+  private assemble(options: PlayWorldOptions): void {
+    const { net } = this;
+    const tables: Tables = {
+      open: (input, sink, opening) => {
+        // Listed first, as `NetWorld.open` does: the frames sent while it opens are frames of a table that is open.
+        net.inputs.push(input);
+        try {
+          net.tables.open(input, sink, opening);
+        } catch (error) {
+          net.inputs.pop();
+          throw error;
+        }
+        this.opened.push({ input, opening, at: net.clock.now() });
+      },
+      checkpointSaved: (key, rounds) => net.tables.checkpointSaved(key, rounds),
+      dispose: (key) => {
+        this.closed.push(key);
+        net.tables.dispose(key);
+      }
+    };
+    const play = this.store.play;
+    const faulty = new Proxy(play, {
+      get: (target, name) => {
+        const method = Reflect.get(target, name) as unknown;
+        if (typeof method !== "function") {
+          return method;
+        }
+        return async (...parts: unknown[]): Promise<unknown> => {
+          const key = name === "saveCheckpoint" || name === "saveResult" ? (parts[0] as cup.TableKey) : undefined;
+          if (this.fault(name as PlayMethod, key)) {
+            this.faults += 1;
+            throw databaseFault();
+          }
+          const result = (await Reflect.apply(method, target, parts)) as unknown;
+          if ((name === "start" || name === "endStage") && result !== undefined) {
+            this.decisions.push(result as cup.StartDecision | cup.StageEndDecision);
+          }
+          return result;
+        };
+      }
+    });
+    const seed = options.seed;
+    const store: CupStore & { readonly play: CupPlayStore } = new Proxy(this.store, {
+      get: (target, name) => {
+        if (name === "play") {
+          return faulty;
+        }
+        const value = Reflect.get(target, name) as unknown;
+        if (name === "openCheckIn" && seed !== undefined) {
+          // The service draws the seed itself; a test that names one gives it here, where the seed is stored.
+          return (input: Parameters<CupStore["openCheckIn"]>[0]) =>
+            target.openCheckIn({ ...input, seed: Buffer.from(seed).toString("hex"), seedCommitment: cup.seedCommitment(seed) });
+        }
+        return typeof value === "function" ? (value.bind(target) as unknown) : value;
+      }
+    });
+    const parts = assembleCup({
+      store,
+      money: this.wallet,
+      tables,
+      clock: net.clock.now,
+      createScheduler: net.clock.createScheduler,
+      log: (line) => this.lines.push(line),
+      // The real loop, whose own timer never comes in a test: the world's clock ticks it instead.
+      startLoop: (wake) =>
+        startWakeLoop(() => {
+          const running: Promise<void> = wake()
+            .catch((error: unknown) => {
+              this.wakeFailures.push(error);
+            })
+            .finally(() => this.wakes.delete(running));
+          this.wakes.add(running);
+          return running;
+        }, 24 * 60 * 60 * 1000)
+    });
+    this.service = parts.service;
+    this.conductor = parts.conductor;
+    this.loop = parts.loop;
+    const every = options.wakeEveryMs ?? WAKE_INTERVAL_MS;
+    this.ticker = net.clock.createScheduler();
+    this.tick = (): void => {
+      this.loop.kick();
+      this.ticker.schedule(net.clock.now() + every, this.tick);
+    };
+    this.ticker.schedule(net.clock.now() + every, this.tick);
+  }
+
+  /**
+   * Moves the clock to `instant` as a server that was idle till then: the wake
+   * loop's ticks on the way are left out, and one wake comes at the end. Any
+   * other timer on the way fires as it would.
+   */
+  async jumpTo(instant: number): Promise<void> {
+    await this.settle();
+    this.ticker.cancel();
+    this.clock.advance(instant - this.clock.now());
+    this.tick();
+    await this.settle();
+  }
+
+  async close(): Promise<void> {
+    await this.settle();
+    await this.loop.stop();
+    this.conductor.stop();
+    this.net.tables.stop();
+    await this.conductor.settled();
+    await Promise.all([this.store, ...this.extraStores].map((store) => store.close()));
+    await this.storage.close();
+    await this.schema.drop();
+  }
+
+  /** A second store on the same database, as a second process would have. */
+  anotherStore(): PostgresCupStore {
+    const store = PostgresCupStore.open(this.schema.url);
+    this.extraStores.push(store);
+    return store;
+  }
+
+  /** Resolves when nothing the cup started is under way: no wake and no write of a table. */
+  async settle(): Promise<void> {
+    for (;;) {
+      await this.conductor.settled();
+      if (this.wakes.size === 0) {
+        return;
+      }
+      await Promise.all(this.wakes);
+    }
+  }
+
+  /** Moves the clock to `instant`, firing every timer on the way and letting each finish what it started. */
+  async advanceTo(instant: number): Promise<void> {
+    await this.settle();
+    for (let next = this.clock.nextFireAt(); next !== undefined && next <= instant; next = this.clock.nextFireAt()) {
+      this.clock.advance(next - this.clock.now());
+      await this.settle();
+    }
+    this.clock.advance(instant - this.clock.now());
+    await this.settle();
+  }
+
+  /**
+   * Runs the clock, one instant with a timer at a time, until `done()` holds.
+   * Before each step `act` may make the moves of clients whose turn it is.
+   */
+  async run(done: () => boolean, act: () => void = () => undefined, limit = 3_000_000): Promise<void> {
+    await this.settle();
+    for (let steps = 0; !done(); steps += 1) {
+      act();
+      await this.settle();
+      if (done()) {
+        return;
+      }
+      const next = this.clock.nextFireAt();
+      if (next === undefined || steps >= limit) {
+        throw new Error(next === undefined ? "PlayWorld.run: no timer is pending and the condition does not hold." : `PlayWorld.run: not done after ${limit} steps.`);
+      }
+      this.clock.advance(next - this.clock.now());
+      await this.settle();
+    }
+  }
+
+  // ---- accounts ----
+
+  /** `count` accounts with `coins` each. The name others see is not the id, so a frozen name can be told from an id. */
+  async addAccounts(count: number, prefix = "p", coins = FEE): Promise<string[]> {
+    const ids = Array.from({ length: count }, (_unused, index) => `${prefix}${String(index + 1).padStart(3, "0")}`);
+    for (let from = 0; from < ids.length; from += 8) {
+      await Promise.all(
+        ids.slice(from, from + 8).map(async (id) => {
+          await this.storage.createUser({ id, username: nameOf(id), usernameNorm: id, passwordHash: "scrypt$fake", avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
+          const bonus = await this.wallet.grantSignupBonus(id);
+          await this.wallet.adminAdjust(id, `test-top-up-${id}`, coins - bonus);
+          this.net.usernames.set(id, nameOf(id));
+        })
+      );
+    }
+    return ids;
+  }
+
+  /**
+   * Brings the cup to one millisecond before its start through the service, as
+   * accounts would: `absent` register and never check in; `present` register
+   * and check in. Returns when all of it is written.
+   */
+  async toTheStart(present: readonly string[], absent: readonly string[] = []): Promise<void> {
+    for (const userId of [...present, ...absent]) {
+      const registered = await this.service.register(userId, CUP_ID);
+      if (!registered.ok) throw new Error(`${userId} could not register: ${registered.code}`);
+    }
+    await this.jumpTo(OPENS);
+    for (const userId of present) {
+      const checked = await this.service.checkIn(userId, CUP_ID);
+      if (!checked.ok) throw new Error(`${userId} could not check in: ${checked.code}`);
+    }
+    await this.jumpTo(START - 1);
+  }
+
+  /**
+   * The same state written straight into the tables, for tests of the store
+   * that need many entries and no money: check-in is open, and the entries are
+   * there. The clock stays where check-in opened, so the conductor leaves the cup alone.
+   */
+  async seedEntries(checkedIn: number, registered = 0): Promise<{ present: string[]; absent: string[] }> {
+    await this.jumpTo(OPENS);
+    const present = Array.from({ length: checkedIn }, (_unused, index) => `c${String(index + 1).padStart(3, "0")}`);
+    const absent = Array.from({ length: registered }, (_unused, index) => `r${String(index + 1).padStart(3, "0")}`);
+    const all = [...present, ...absent];
+    await this.schema.sql.query(
+      `INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at)
+       SELECT id, 'Name of ' || id, id, 'scrypt$fake', 'avatar-01', 1, 1 FROM UNNEST($1::text[]) AS id`,
+      [all]
+    );
+    await this.schema.sql.query(
+      `INSERT INTO cup_entries (cup_id, user_id, attempt, state)
+       SELECT $1, id, 1, CASE WHEN id = ANY($3) THEN 'checked_in' ELSE 'registered' END FROM UNNEST($2::text[]) AS id`,
+      [CUP_ID, all, present]
+    );
+    return { present, absent };
+  }
+
+  // ---- what the database holds ----
+
+  async rows<T>(sql: string, values: readonly unknown[] = []): Promise<T[]> {
+    const result = await this.schema.sql.query(sql, [...values]);
+    return result.rows as T[];
+  }
+
+  async cup(): Promise<CupRow> {
+    const [row] = await this.rows<CupRow>(`SELECT state, rev, stage_idx, field_size, cancel_reason, seed FROM cups WHERE id = $1`, [CUP_ID]);
+    if (row === undefined) throw new Error("There is no cup.");
+    return row;
+  }
+
+  /** The cup's seed, as bytes: tests only. */
+  async seed(): Promise<cup.MasterSeed> {
+    return Uint8Array.from(Buffer.from((await this.cup()).seed ?? "", "hex"));
+  }
+
+  stages(): Promise<StageDbRow[]> {
+    return this.rows(
+      `SELECT idx, rule, players, tables, lucky, rounds, state, started_at::float8 AS started_at, completed_at::float8 AS completed_at
+         FROM cup_stages WHERE cup_id = $1 ORDER BY idx`,
+      [CUP_ID]
+    );
+  }
+
+  tables(stage?: number): Promise<TableDbRow[]> {
+    return this.rows(
+      `SELECT stage_idx, table_no, state, round_no, deal_attempt, completed_at::float8 AS completed_at FROM cup_tables
+        WHERE cup_id = $1 AND ($2::int IS NULL OR stage_idx = $2) ORDER BY stage_idx, table_no`,
+      [CUP_ID, stage ?? null]
+    );
+  }
+
+  seats(stage?: number): Promise<SeatDbRow[]> {
+    return this.rows(
+      `SELECT stage_idx, table_no, seat, user_id, points, exact_bids, last_round_points, place, advanced FROM cup_seats
+        WHERE cup_id = $1 AND ($2::int IS NULL OR stage_idx = $2) ORDER BY stage_idx, table_no, seat`,
+      [CUP_ID, stage ?? null]
+    );
+  }
+
+  /** What the ledger holds for the cup: the fees it took, less what it gave back. */
+  async feesHeld(): Promise<number> {
+    const [row] = await this.rows<{ held: string }>(
+      `SELECT COALESCE(-SUM(delta), 0) AS held FROM coin_ledger WHERE reason IN ('cup_entry', 'cup_refund', 'cup_prize') AND ref LIKE $1`,
+      [`${CUP_ID}:%`]
+    );
+    return Number(row?.held);
+  }
+
+  entries(): Promise<EntryDbRow[]> {
+    return this.rows(`SELECT user_id, state, display_name, out_stage, final_place FROM cup_entries WHERE cup_id = $1 ORDER BY user_id`, [CUP_ID]);
+  }
+
+  /** The tables of a stage as the draw made them, read back from the seats. */
+  async drawn(stage: number): Promise<cup.Table[]> {
+    const byTable = new Map<number, SeatDbRow[]>();
+    for (const row of await this.seats(stage)) {
+      byTable.set(row.table_no, [...(byTable.get(row.table_no) ?? []), row]);
+    }
+    return [...byTable].map(([tableNo, rows]) => ({
+      stage,
+      tableNo,
+      seats: rows.map((row): cup.Seat => (row.user_id === null ? { kind: "filler", seat: row.seat as cup.SeatNo } : { kind: "user", seat: row.seat as cup.SeatNo, userId: row.user_id })) as unknown as cup.Table["seats"]
+    }));
+  }
+}
+
+/** The name an account of these worlds shows to others. */
+export const nameOf = (userId: string): string => `Name of ${userId}`;

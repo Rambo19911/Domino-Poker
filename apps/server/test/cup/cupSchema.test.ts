@@ -86,6 +86,7 @@ const STAGE = (idx: number, more: Record<string, string> = {}): string => {
     players: "9",
     tables: "3",
     lucky: "1",
+    rounds: "7",
     state: "'pending'",
     ...more
   };
@@ -253,6 +254,12 @@ describe.each(dialects)("Weekly Cup schema (%s)", (_name, open) => {
       await illegal(STAGE(1, { lucky: "-1" }));
       await illegal(STAGE(1, { players: "0" }));
       await illegal(STAGE(1, { tables: "0" }));
+    });
+
+    it("a stage says how many rounds its tables play: at least one", async () => {
+      await illegal(STAGE(1, { rounds: "0" }));
+      await illegal(STAGE(1, { rounds: "NULL" }));
+      await legal(STAGE(1, { rule: "'final'", lucky: "0", rounds: "40" }));
     });
 
     it("a stage or a table has a completion time exactly when it is complete", async () => {

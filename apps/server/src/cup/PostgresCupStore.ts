@@ -4,6 +4,8 @@ import { z } from "zod";
 
 import { ENTRY_REF_SQL } from "./cupLedger.js";
 import type { CupAccount, CupStore, EntryKey, WriteResult } from "./CupStore.js";
+import { CUP_COLUMNS, cupRow, integer } from "./cupRows.js";
+import { PostgresCupPlayStore } from "./PostgresCupPlayStore.js";
 
 /**
  * The Weekly Cup's tables in PostgreSQL. It has a small pool of its own, like
@@ -15,47 +17,31 @@ import type { CupAccount, CupStore, EntryKey, WriteResult } from "./CupStore.js"
  * cup is in registration" holds across servers, not just across calls.
  */
 
-/** The columns a `Cup` is built from. The `seed` column is not among them, on purpose. */
-const CUP_COLUMNS = "id, game, local_start, tz, starts_at, state, rev, entry_fee, guarantee, seed_commit";
-
-/** `BIGINT` comes back from `pg` as text. */
-const integer = z.union([z.number(), z.string()]).transform(Number).pipe(z.number().int());
-
-const cupRow = z
-  .object({
-    id: z.string(),
-    game: z.literal("poker"),
-    local_start: z.string(),
-    tz: z.string(),
-    starts_at: integer,
-    state: z.enum(cup.CUP_STATES),
-    rev: integer,
-    entry_fee: integer,
-    guarantee: integer,
-    seed_commit: z.string().nullable()
-  })
-  .transform(
-    (row): cup.Cup => ({
-      id: row.id,
-      game: row.game,
-      localStart: row.local_start,
-      timeZone: row.tz,
-      startsAt: row.starts_at,
-      state: row.state,
-      rev: row.rev,
-      entryFee: row.entry_fee,
-      guarantee: row.guarantee,
-      seedCommitment: row.seed_commit
-    })
-  );
-
 const accountRow = z.object({
   attempt: integer,
   state: z.enum(cup.ENTRY_STATES),
   paid: integer.nullable(),
   paid_at: integer.nullable(),
-  refunded: z.boolean()
+  refunded: z.boolean(),
+  out_stage: integer.nullable(),
+  final_place: integer.nullable(),
+  seat_stage: integer.nullable(),
+  seat_table: integer.nullable()
 });
+
+/** Where a drawn account stands, from its entry and its seat in the stage the cup is in. */
+function standingOf(row: z.infer<typeof accountRow>): cup.CupStanding | undefined {
+  if (row.state === "playing" && row.seat_stage !== null && row.seat_table !== null) {
+    return { kind: "playing", stage: row.seat_stage, tableNo: row.seat_table };
+  }
+  if (row.state === "eliminated" && row.out_stage !== null) {
+    return { kind: "eliminated", stage: row.out_stage };
+  }
+  if (row.state === "finalist" && row.final_place !== null) {
+    return { kind: "finalist", place: row.final_place };
+  }
+  return undefined;
+}
 
 const fieldRow = z.object({ entries: integer, checked_in: integer });
 const keyRow = z.object({ cup_id: z.string(), user_id: z.string() });
@@ -64,11 +50,18 @@ const entryStateRow = z.object({ attempt: integer, state: z.enum(cup.ENTRY_STATE
 /** Registration is a few short statements per request; the pool can stay small. */
 const POOL_SIZE = 4;
 
-/** States in which an entry holds a place. */
-const IN_STATES = "'registered', 'checked_in'";
+/** States of an entry that came to the start: from the draw on it plays, is out, or is a finalist. */
+const PRESENT_STATES = "'checked_in', 'playing', 'eliminated', 'finalist'";
+/** States of an entry whose fee the cup holds: those that came, and those who did not check in. */
+const PAID_STATES = `'registered', 'no_show', ${PRESENT_STATES}`;
 
 export class PostgresCupStore implements CupStore {
-  private constructor(private readonly pool: Pool) {}
+  /** The rows of a cup that is played, on the same pool. */
+  readonly play: PostgresCupPlayStore;
+
+  private constructor(private readonly pool: Pool) {
+    this.play = new PostgresCupPlayStore(pool);
+  }
 
   /** The tables must exist already: the storage layer runs the migrations at boot. */
   static open(connectionString: string): PostgresCupStore {
@@ -126,8 +119,11 @@ export class PostgresCupStore implements CupStore {
 
   async account(key: EntryKey): Promise<CupAccount> {
     const result = await this.pool.query(
-      `SELECT e.attempt, e.state, -paid.delta AS paid, paid.created_at AS paid_at, (refund.id IS NOT NULL) AS refunded
+      `SELECT e.attempt, e.state, -paid.delta AS paid, paid.created_at AS paid_at, (refund.id IS NOT NULL) AS refunded,
+              e.out_stage, e.final_place, s.stage_idx AS seat_stage, s.table_no AS seat_table
          FROM cup_entries e
+         JOIN cups c ON c.id = e.cup_id
+         LEFT JOIN cup_seats s ON s.cup_id = e.cup_id AND s.user_id = e.user_id AND s.stage_idx = c.stage_idx
          LEFT JOIN coin_ledger paid
            ON paid.user_id = e.user_id AND paid.reason = 'cup_entry' AND paid.ref = ${ENTRY_REF_SQL}
          LEFT JOIN coin_ledger refund
@@ -136,7 +132,7 @@ export class PostgresCupStore implements CupStore {
       [key.cupId, key.userId]
     );
     if (result.rows[0] === undefined) {
-      return { entry: undefined, payment: undefined };
+      return { entry: undefined, payment: undefined, standing: undefined };
     }
     const row = accountRow.parse(result.rows[0]);
     return {
@@ -144,7 +140,8 @@ export class PostgresCupStore implements CupStore {
       payment:
         row.paid === null || row.paid_at === null
           ? undefined
-          : { at: row.paid_at, amount: row.paid, refunded: row.refunded }
+          : { at: row.paid_at, amount: row.paid, refunded: row.refunded },
+      standing: standingOf(row)
     };
   }
 
@@ -180,8 +177,8 @@ export class PostgresCupStore implements CupStore {
 
   async field(cupId: string): Promise<cup.FieldCounts> {
     const result = await this.pool.query(
-      `SELECT COUNT(*) FILTER (WHERE state IN (${IN_STATES})) AS entries,
-              COUNT(*) FILTER (WHERE state = 'checked_in') AS checked_in
+      `SELECT COUNT(*) FILTER (WHERE state IN (${PAID_STATES})) AS entries,
+              COUNT(*) FILTER (WHERE state IN (${PRESENT_STATES})) AS checked_in
          FROM cup_entries WHERE cup_id = $1`,
       [cupId]
     );

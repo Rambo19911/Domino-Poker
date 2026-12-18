@@ -4,11 +4,14 @@ import { isPostgresDatabaseUrl } from "../storage/index.js";
 import type { Pace } from "../rooms/pacing.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import type { WalletService } from "../wallet/WalletService.js";
+import { CupConductor, type CupConductorDeps } from "./CupConductor.js";
+import type { CupPlayStore } from "./CupPlayStore.js";
+import type { CupStore } from "./CupStore.js";
 import { createCupHandler, type CupHandler } from "./cupRoutes.js";
-import { CupService } from "./CupService.js";
+import { CupService, type CupMoney } from "./CupService.js";
 import { CupTables } from "./CupTables.js";
 import { PostgresCupStore } from "./PostgresCupStore.js";
-import { startWakeLoop } from "./wakeLoop.js";
+import { startWakeLoop, type WakeLoop } from "./wakeLoop.js";
 
 /**
  * The one place that decides whether the Weekly Cup exists in this process.
@@ -16,14 +19,18 @@ import { startWakeLoop } from "./wakeLoop.js";
  * timer runs, no row is written, and the server is what it was before the cup.
  */
 
-/** How often the wake loop asks what is due. Requests catch up on their own, so this only bounds the idle delay. */
-export const WAKE_INTERVAL_MS = 10_000;
+/**
+ * How often the wake loop asks what is due. It is the safety net: the start
+ * instant and the end of a table's match ask for a wake of their own, so this
+ * only bounds how late a transition can be when such a hint is lost.
+ */
+export const WAKE_INTERVAL_MS = 2_000;
 
 export interface CupModule {
   readonly handler: CupHandler;
   /**
    * The cup's live tables. The gateway attaches them to reach their players;
-   * whoever runs the cup's stages opens and disposes of tables in them.
+   * the cup's conductor opens and disposes of tables in them.
    */
   readonly tables: CupTables;
   /** Stops the wake loop and the tables, and closes the cup's database connections. */
@@ -62,13 +69,19 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
     throw new Error("CUP_MODE=on needs a PostgreSQL DATABASE_URL: the Weekly Cup has no SQLite store.");
   }
   const store = PostgresCupStore.open(options.databaseUrl);
-  const service = new CupService({ store, money: wallet, clock: options.clock });
-  const loop = (options.startLoop ?? startWakeLoop)(() => service.wake(), WAKE_INTERVAL_MS);
   const tables = new CupTables({
     clock: options.clock,
     createScheduler: options.createScheduler,
     pace: options.pace,
     ...(options.chatFilter !== undefined ? { chatFilter: options.chatFilter } : {})
+  });
+  const { service, conductor, loop } = assembleCup({
+    store,
+    money: wallet,
+    tables,
+    clock: options.clock,
+    createScheduler: options.createScheduler,
+    startLoop: options.startLoop ?? startWakeLoop
   });
   return {
     tables,
@@ -82,8 +95,51 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
     }),
     stop: async () => {
       await loop.stop();
+      conductor.stop();
       tables.stop();
+      // A table's write that was under way ends before the pool it uses does.
+      await conductor.settled();
       await store.close();
     }
   };
+}
+
+export interface CupParts {
+  /** The cup's rows: the entries, and under `play` the rows of a cup that is played. */
+  readonly store: CupStore & { readonly play: CupPlayStore };
+  readonly money: CupMoney;
+  readonly tables: CupConductorDeps["tables"];
+  readonly clock: Clock;
+  readonly createScheduler: () => TurnTimerScheduler;
+  readonly startLoop: typeof startWakeLoop;
+  /** Where the conductor's lines go; the console unless a test keeps them. */
+  readonly log?: (line: string) => void;
+}
+
+/**
+ * The cup's moving parts on one store and one registry of tables, as they run
+ * in the server: registration, the conductor, and the one loop that wakes both.
+ * One wake is one pass of each, registration first: an entry that was paid for
+ * in the last instant before the start is settled before the field is fixed.
+ */
+export function assembleCup(parts: CupParts): { readonly service: CupService; readonly conductor: CupConductor; readonly loop: WakeLoop } {
+  const service = new CupService({ store: parts.store, money: parts.money, clock: parts.clock });
+  const held: { loop?: WakeLoop } = {};
+  const conductor = new CupConductor({
+    store: parts.store.play,
+    tables: parts.tables,
+    clock: parts.clock,
+    createScheduler: parts.createScheduler,
+    wakeNow: () => held.loop?.kick(),
+    ...(parts.log !== undefined ? { log: parts.log } : {})
+  });
+  const wake = async (): Promise<void> => {
+    try {
+      await service.wake();
+    } finally {
+      await conductor.conduct();
+    }
+  };
+  held.loop = parts.startLoop(wake, WAKE_INTERVAL_MS);
+  return { service, conductor, loop: held.loop };
 }

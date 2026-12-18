@@ -14,6 +14,8 @@ import type { cup } from "@domino-poker/shared";
 export interface CupAccount {
   readonly entry: cup.Entry | undefined;
   readonly payment: cup.EntryPayment | undefined;
+  /** Where the account stands in the cup, once it was drawn into it. */
+  readonly standing: cup.CupStanding | undefined;
 }
 
 /**

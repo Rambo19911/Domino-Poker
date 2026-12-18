@@ -783,6 +783,7 @@ function weeklyCupSchema(t: DialectTypes): string {
     players      INTEGER NOT NULL CHECK (players > 0),
     tables       INTEGER NOT NULL CHECK (tables > 0),
     lucky        INTEGER NOT NULL DEFAULT 0 CHECK (lucky >= 0),
+    rounds       INTEGER NOT NULL CHECK (rounds > 0),
     state        TEXT NOT NULL CHECK (state IN ('pending', 'running', 'complete')),
     started_at   ${t.bigint},
     completed_at ${t.bigint},

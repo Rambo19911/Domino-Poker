@@ -260,7 +260,7 @@ export interface ConnectOptions {
 }
 
 export class NetWorld {
-  readonly clock = new FakeClock();
+  readonly clock: FakeClock;
   readonly logged: string[] = [];
   readonly tables: CupTables;
   readonly gateway: WebSocketGateway;
@@ -284,8 +284,11 @@ export class NetWorld {
       readonly tables?: (clock: FakeClock) => CupTables;
       /** What the tables' chats mask words with, as the lobby's chat does. Default: nothing is masked. */
       readonly chatFilter?: (text: string) => string;
+      /** The instant the world's clock starts at, for a test that is about a date. */
+      readonly startAt?: number;
     } = {}
   ) {
+    this.clock = new FakeClock(options.startAt);
     const clock = this.clock.now;
     const displayIds = new DisplayIdRegistry();
     this.tables =

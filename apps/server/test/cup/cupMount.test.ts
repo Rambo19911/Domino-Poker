@@ -1,5 +1,6 @@
 import type { AddressInfo } from "node:net";
 
+import { cup as cupRules } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthService } from "../../src/auth/AuthService.js";
@@ -12,7 +13,7 @@ import { noopTurnTimerScheduler } from "../../src/timers/TurnTimerScheduler.js";
 import { NetWorld } from "./netWorld.js";
 import { describeIfPostgres } from "./pgSchema.js";
 import { DEAL_PAUSE, PACE } from "./tableWorld.js";
-import { CUP_ID, World } from "./world.js";
+import { CUP_ID, FEE, OPENS, START, World } from "./world.js";
 
 type HttpServer = ReturnType<typeof createHealthHttpServer>;
 
@@ -147,7 +148,7 @@ describe("CUP_MODE on: the cup's tables", () => {
           createScheduler: clock.createScheduler,
           pace,
           ...(chatFilter !== undefined ? { chatFilter } : {}),
-          startLoop: () => ({ stop: () => Promise.resolve() })
+          startLoop: () => ({ kick: () => undefined, stop: () => Promise.resolve() })
         });
         if (module === undefined) throw new Error("the module was not mounted");
         modules.push(module);
@@ -260,7 +261,7 @@ describeIfPostgres("CUP_MODE on PostgreSQL", () => {
       startLoop: (wake, intervalMs) => {
         expect(intervalMs).toBe(WAKE_INTERVAL_MS);
         wakes.push(wake);
-        return { stop: stopLoop };
+        return { kick: () => undefined, stop: stopLoop };
       }
     });
     if (module === undefined) throw new Error("the module was not mounted");
@@ -280,6 +281,71 @@ describeIfPostgres("CUP_MODE on PostgreSQL", () => {
       await module.stop();
     }
     expect(stopLoop).toHaveBeenCalledTimes(1);
+  });
+
+  it("on: a wake of the mounted module starts a cup whose start has come, and a player's connection is sent its table and told where it stands", async () => {
+    // Nine accounts in the cup, checked in: all that was done before the start.
+    const before = await world.instance();
+    await before.wake();
+    const account = await auth.register({ username: "mounted", password: "not-a-real-password", email: "mounted@test.invalid" });
+    if (!account.ok) throw new Error("could not create the account");
+    await world.wallet.adminAdjust(account.user.id, "test-top-up-mounted", FEE - (await world.wallet.grantSignupBonus(account.user.id)));
+    const others = Array.from({ length: 8 }, (_unused, index) => `mounted-${index + 1}`);
+    for (const userId of others) {
+      await world.addUser(userId, FEE);
+    }
+    const players = [account.user.id, ...others];
+    for (const userId of players) {
+      expect(await before.register(userId, CUP_ID)).toMatchObject({ ok: true });
+    }
+    world.clock.now = OPENS;
+    await before.wake();
+    for (const userId of players) {
+      expect(await before.checkIn(userId, CUP_ID)).toMatchObject({ ok: true });
+    }
+
+    // The server at the start instant: the gateway has the module's tables, as `index.ts` attaches them.
+    world.clock.now = START;
+    const wakes: (() => Promise<void>)[] = [];
+    const modules: CupModule[] = [];
+    const net = new NetWorld({
+      startAt: START,
+      tables: (clock) => {
+        const module = mountCup({
+          ...options("on"),
+          clock: clock.now,
+          createScheduler: clock.createScheduler,
+          startLoop: (wake) => {
+            wakes.push(wake);
+            return { kick: () => undefined, stop: () => Promise.resolve() };
+          }
+        });
+        if (module === undefined) throw new Error("the module was not mounted");
+        modules.push(module);
+        return module.tables;
+      }
+    });
+    const module = modules[0]!;
+    const server = serverWith(module);
+    const base = await listen(server);
+    try {
+      const client = await net.connect(players[0]);
+      expect(client.cupFrames()).toEqual([]);
+
+      await wakes[0]?.();
+
+      const gap = cupRules.CUP_CONFIG.gapMs;
+      const table = client.table()?.view;
+      expect(table).toMatchObject({ cupId: CUP_ID, stage: 0, moment: { kind: "countdown", startsAt: START + gap } });
+      const response = await fetch(`${base}/cup/current`, { headers: { authorization: `Bearer ${account.token}` } });
+      expect(await response.json()).toMatchObject({
+        cup: { id: CUP_ID, state: "running" },
+        me: { entry: { state: "playing" }, standing: { kind: "playing", stage: 0, tableNo: table?.tableNo } }
+      });
+    } finally {
+      await close(server);
+      await module.stop();
+    }
   });
 
   it("on: the real loop wakes at once, and stopping lets that wake finish: the cup exists before anyone asks", async () => {

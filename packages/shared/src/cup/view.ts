@@ -12,8 +12,12 @@ import { deadlines } from "./schedule.js";
 
 /** How many accounts hold a place, and how many of them have checked in. */
 export interface FieldCounts {
-  /** Registered or checked in: every account whose fee the cup holds. */
+  /**
+   * Every account whose fee the cup holds: registered or checked in before the
+   * start; from the start on, the field and those who did not check in.
+   */
   readonly entries: number;
+  /** Checked in; from the start on, the field that was drawn. */
   readonly checkedIn: number;
 }
 
