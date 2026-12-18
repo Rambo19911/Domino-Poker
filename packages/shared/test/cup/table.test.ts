@@ -111,6 +111,24 @@ describe("matchResult: what a finished table reports", () => {
     ]);
   });
 
+  it.each([1, 7, 20, 40])("counts over a match of %i rounds: nothing in it depends on the number of rounds", (count) => {
+    // Seat 0 hits its bid in every round, seat 1 in every second one, seats 2 and 3 never.
+    const rounds = Array.from({ length: count }, (_, index) =>
+      round(index + 1, 0, [[1, 1, 10], [2, index % 2 === 0 ? 2 : 0, 5], [0, 1, index], [3, 0, -1]])
+    );
+
+    const long = matchResult({ key: KEY, seats: SEATS, masterSeed: SEED, rounds });
+
+    expect(long.rounds).toHaveLength(count);
+    expect(long.seats.map(({ points, exactBids, lastRoundPoints }) => [points, exactBids, lastRoundPoints])).toEqual([
+      [10 * count, count, 10],
+      [5 * count, Math.ceil(count / 2), 5],
+      [(count * (count - 1)) / 2, 0, count - 1],
+      [-count, 0, -1]
+    ]);
+    expect(long.ranking).toEqual(rankTable(long.seats));
+  });
+
   it("a table that played no round has every seat on zero", () => {
     const empty = matchResult({ key: KEY, seats: SEATS, masterSeed: SEED, rounds: [] });
 
