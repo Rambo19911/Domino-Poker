@@ -124,7 +124,7 @@ function isWaitedFor(seat: SeatAtTable | undefined): boolean {
 
 export function publicTableView(key: TableKey, seats: Four<SeatAtTable>, snapshot: PublicSnapshot): PublicTableView {
   const { gameId: _gameId, players, deadlineAt, ...game } = snapshot;
-  const clockRuns = deadlineAt !== undefined && isWaitedFor(seats[snapshot.currentPlayerIndex]);
+  const clockRuns = isWaitedFor(seats[snapshot.currentPlayerIndex]);
   const seatView = (seat: SeatAtTable): SeatView => {
     const { bid, tricksWon, totalScore: points, handCount } = players[seat.seat]!;
     const atPlay = { bid, tricksWon, points, handCount };
