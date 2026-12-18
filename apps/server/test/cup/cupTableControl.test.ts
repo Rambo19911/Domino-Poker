@@ -119,6 +119,29 @@ describe("control: who makes a seat's moves", () => {
     expect(controlOf(world, "cid")).toBe("autopilot");
   });
 
+  it("the move clock is shown for a seat until it is handed over, and not for its turns after that", () => {
+    const world = started();
+    const others = FOUR.filter((userId) => userId !== "cid");
+    const cidSeat = seatOf(world, "cid").seat;
+    const shown = (): number | undefined => world.table.publicView().game.deadlineAt;
+
+    toTurnOf(world, "cid");
+    expect(shown()).toBe(world.clock.now() + MOVE_CLOCK);
+    world.clock.advance(TIMED_OUT);
+    toTurnOf(world, "cid");
+    expect(shown()).toBe(world.clock.now() + MOVE_CLOCK);
+    world.clock.advance(TIMED_OUT);
+    expect(controlOf(world, "cid")).toBe("autopilot");
+
+    playWith(world, others, () => turnOf(world)?.seat === cidSeat);
+    expect(turnOf(world)!.turnId).toEqual(expect.any(String));
+    expect(world.table.publicView().game).not.toHaveProperty("deadlineAt");
+    expect(JSON.stringify(world.table.seatView("ann"))).not.toContain("deadlineAt");
+    // The others are still waited for: their clock is shown.
+    world.clock.runUntil(() => turnOf(world) !== undefined && turnOf(world)!.seat !== cidSeat);
+    expect(shown()).toBe(world.clock.now() + MOVE_CLOCK);
+  });
+
   it("one timeout followed by a move of the player's own does not: the count starts again", () => {
     const world = started();
     toTurnOf(world, "cid");
@@ -196,11 +219,17 @@ describe("getting control back", () => {
     const cidSeat = seatOf(world, "cid").seat;
     playWith(world, FOUR.filter((userId) => userId !== "cid"), () => turnOf(world)?.seat === cidSeat);
     const turn = turnOf(world)!;
-    const deadlineAt = world.table.publicView().game.deadlineAt!;
+    // The turn's clock started when it opened, though nobody was shown it then.
+    const deadlineAt = world.clock.now() + MOVE_CLOCK;
+    expect(world.table.publicView().game).not.toHaveProperty("deadlineAt");
+    expect(world.table.seatView("cid")!.game).not.toHaveProperty("deadlineAt");
     world.clock.advance(100);
 
     const resumedAt = world.updates.length;
     world.table.resumeControl("cid");
+    expect(world.table.publicView().game.deadlineAt).toBe(deadlineAt);
+    expect(world.table.seatView("cid")!.game.deadlineAt).toBe(deadlineAt);
+    expect(world.table.seatView("ann")!.game.deadlineAt).toBe(deadlineAt);
     world.clock.advance(PACE.botPaceMs);
 
     expect(turnOf(world)).toEqual(turn);

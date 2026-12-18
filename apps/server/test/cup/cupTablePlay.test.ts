@@ -362,6 +362,8 @@ describe("a bot's seat in the heats", () => {
     playWith(world, FOUR, () => turnOf(world)?.seat === 3);
     const opened = world.clock.now();
     const from = world.updates.length;
+    expect(world.table.publicView().game).not.toHaveProperty("deadlineAt");
+    expect(JSON.stringify(world.table.seatView("ann"))).not.toContain("deadlineAt");
 
     world.clock.advance(PACE.botPaceMs * 0.4 - 1);
     expect(typesOf(world, from)).toEqual([]);
