@@ -2,7 +2,17 @@ import { cup } from "@domino-poker/shared";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
-import { CupInvariantError, type CupInPlay, type CupPlayStore, type StageEndFacts, type StageToOpen, type StartFacts, type TableToOpen } from "./CupPlayStore.js";
+import {
+  CupInvariantError,
+  type ClaimedTable,
+  type CupInPlay,
+  type CupPlayStore,
+  type Lease,
+  type StageEndFacts,
+  type StageToOpen,
+  type StartFacts,
+  type TableToOpen
+} from "./CupPlayStore.js";
 import { attemptOf, CUP_LEDGER_SQL } from "./cupLedger.js";
 import { CUP_COLUMNS, cupRow, integer } from "./cupRows.js";
 
@@ -37,7 +47,10 @@ const stageRow = stageColumns.transform(stageOf);
 
 const seatNo = integer.pipe(z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]));
 
-const cupInPlayRow = z.object({ stage_idx: integer.nullable(), tables: integer.nullable(), complete: integer });
+const cupInPlayRow = z.object({ stage_idx: integer.nullable(), tables: integer.nullable(), complete: integer, halted: z.string().nullable() });
+const leaseRow = z.object({ held: z.boolean(), owner: z.string().nullable(), alive_at: integer.nullable() });
+const claimedRow = z.object({ deal_attempt: integer, state_json: z.string().nullable() });
+const writtenRow = z.object({ written: z.boolean() });
 
 const startEntryRow = z
   .object({ user_id: z.string(), state: z.enum(["registered", "checked_in"]), username: z.string().min(1) })
@@ -107,16 +120,66 @@ export class PostgresCupPlayStore implements CupPlayStore {
 
   async cupsInPlay(): Promise<readonly CupInPlay[]> {
     const result = await this.pool.query(
-      `SELECT ${CUP_COLUMNS}, stage_idx,
+      `SELECT ${CUP_COLUMNS}, stage_idx, halted,
               (SELECT s.tables FROM cup_stages s WHERE s.cup_id = cups.id AND s.idx = cups.stage_idx) AS tables,
               (SELECT COUNT(*) FROM cup_tables t
                 WHERE t.cup_id = cups.id AND t.stage_idx = cups.stage_idx AND t.state = 'complete') AS complete
          FROM cups WHERE state IN ('check_in', 'running', 'finished', 'cancelled') ORDER BY starts_at`
     );
     return result.rows.map((row) => {
-      const { stage_idx: index, tables, complete } = cupInPlayRow.parse(row);
-      return { cup: cupRow.parse(row), stage: index === null || tables === null ? undefined : { index, tables, complete } };
+      const { stage_idx: index, tables, complete, halted } = cupInPlayRow.parse(row);
+      return { cup: cupRow.parse(row), stage: index === null || tables === null ? undefined : { index, tables, complete }, halted };
     });
+  }
+
+  async cancel(input: { readonly cupId: string; readonly rev: number; readonly reason: cup.CancelReason }): Promise<boolean> {
+    const result = await this.pool.query(
+      `UPDATE cups SET state = 'cancelled', cancel_reason = $3, stage_idx = NULL, rev = rev + 1
+        WHERE id = $1 AND rev = $2 AND state IN ('check_in', 'running')`,
+      [input.cupId, input.rev, input.reason]
+    );
+    return result.rowCount === 1;
+  }
+
+  async halt(cupId: string, problem: string): Promise<void> {
+    await this.pool.query(`UPDATE cups SET halted = $2 WHERE id = $1`, [cupId, problem]);
+  }
+
+  async lease(input: { readonly owner: string; readonly now: number; readonly ttlMs: number }): Promise<Lease> {
+    // `before` is the row as the statement found it; the row is taken only if it is ours or its lease has run out.
+    const result = await this.pool.query(
+      `WITH before AS (SELECT owner, alive_at FROM cup_conductor WHERE id = 1),
+            taken AS (
+              INSERT INTO cup_conductor (id, owner, expires_at, alive_at) VALUES (1, $1, $2::bigint + $3::bigint, $2)
+              ON CONFLICT (id) DO UPDATE SET owner = EXCLUDED.owner, expires_at = EXCLUDED.expires_at, alive_at = EXCLUDED.alive_at
+               WHERE cup_conductor.owner = EXCLUDED.owner OR cup_conductor.expires_at <= EXCLUDED.alive_at
+              RETURNING 1)
+       SELECT EXISTS (SELECT 1 FROM taken) AS held, (SELECT owner FROM before) AS owner, (SELECT alive_at FROM before) AS alive_at`,
+      [input.owner, input.now, input.ttlMs]
+    );
+    const row = leaseRow.parse(result.rows[0]);
+    return row.held ? { held: true, kept: row.owner === input.owner, aliveBefore: row.alive_at ?? undefined } : { held: false };
+  }
+
+  async release(owner: string, now: number): Promise<void> {
+    await this.pool.query(`UPDATE cup_conductor SET expires_at = $2, alive_at = $2 WHERE id = 1 AND owner = $1`, [owner, now]);
+  }
+
+  async claimTable(key: cup.TableKey, claim: { readonly seen: number; readonly owner: string }): Promise<ClaimedTable | undefined> {
+    const result = await this.pool.query(
+      `UPDATE cup_tables t SET deal_attempt = t.deal_attempt + 1
+        WHERE t.cup_id = $1 AND t.stage_idx = $2 AND t.table_no = $3 AND t.deal_attempt = $4 AND t.state <> 'complete'
+          AND EXISTS (SELECT 1 FROM cup_conductor WHERE id = 1 AND owner = $5)
+       RETURNING t.deal_attempt,
+                 (SELECT c.state_json FROM cup_checkpoints c WHERE c.cup_id = t.cup_id AND c.stage_idx = t.stage_idx AND c.table_no = t.table_no) AS state_json`,
+      [key.cupId, key.stage, key.tableNo, claim.seen, claim.owner]
+    );
+    const row = result.rows[0];
+    if (row === undefined) {
+      return undefined;
+    }
+    const claimed = claimedRow.parse(row);
+    return { dealAttempt: claimed.deal_attempt, checkpoint: claimed.state_json === null ? undefined : (JSON.parse(claimed.state_json) as unknown) };
   }
 
   start(input: { readonly cupId: string; readonly rev: number; readonly decide: (facts: StartFacts) => cup.StartDecision }): Promise<cup.StartDecision | undefined> {
@@ -304,7 +367,7 @@ export class PostgresCupPlayStore implements CupPlayStore {
          JOIN cup_tables t ON t.cup_id = c.id AND t.stage_idx = st.idx
          JOIN cup_seats s ON s.cup_id = c.id AND s.stage_idx = st.idx AND s.table_no = t.table_no
          LEFT JOIN cup_entries e ON e.cup_id = c.id AND e.user_id = s.user_id
-        WHERE c.id = $1
+        WHERE c.id = $1 AND t.state <> 'complete'
         ORDER BY t.table_no, s.seat`,
       [cupId]
     );
@@ -326,27 +389,41 @@ export class PostgresCupPlayStore implements CupPlayStore {
     };
   }
 
-  async saveCheckpoint(key: cup.TableKey, rounds: number, stateJson: string): Promise<void> {
-    await this.pool.query(
-      `WITH saved AS (
-         INSERT INTO cup_checkpoints (cup_id, stage_idx, table_no, round_no, state_json) VALUES ($1, $2, $3, $4, $5)
+  async saveCheckpoint(key: cup.TableKey, dealAttempt: number, rounds: number, stateJson: string): Promise<boolean> {
+    // The table's row first: it is the fence. A table claimed again since, or complete, takes no checkpoint.
+    const result = await this.pool.query(
+      `WITH held AS (
+         UPDATE cup_tables SET round_no = $4, state = 'running'
+          WHERE cup_id = $1 AND stage_idx = $2 AND table_no = $3 AND state <> 'complete' AND deal_attempt = $6
+         RETURNING 1),
+       saved AS (
+         INSERT INTO cup_checkpoints (cup_id, stage_idx, table_no, round_no, state_json)
+         SELECT $1, $2, $3, $4, $5 WHERE EXISTS (SELECT 1 FROM held)
          ON CONFLICT (cup_id, stage_idx, table_no) DO UPDATE SET round_no = EXCLUDED.round_no, state_json = EXCLUDED.state_json)
-       UPDATE cup_tables SET round_no = $4, state = 'running'
-        WHERE cup_id = $1 AND stage_idx = $2 AND table_no = $3 AND state <> 'complete'`,
-      [key.cupId, key.stage, key.tableNo, rounds, stateJson]
+       SELECT EXISTS (SELECT 1 FROM held) AS written`,
+      [key.cupId, key.stage, key.tableNo, rounds, stateJson, dealAttempt]
     );
+    return writtenRow.parse(result.rows[0]).written;
   }
 
-  async saveResult(key: cup.TableKey, result: { readonly rounds: number; readonly seats: readonly cup.SeatScore[]; readonly at: number }): Promise<void> {
+  async saveResult(
+    key: cup.TableKey,
+    dealAttempt: number,
+    result: { readonly rounds: number; readonly seats: readonly cup.SeatScore[]; readonly at: number }
+  ): Promise<boolean> {
     const { seats } = result;
-    await this.pool.query(
+    // Written now, or written before by the same attempt: the attempt's result is in either way.
+    const written = await this.pool.query(
       `WITH done AS (
          UPDATE cup_tables SET state = 'complete', completed_at = $4, round_no = $5
-          WHERE cup_id = $1 AND stage_idx = $2 AND table_no = $3 AND state <> 'complete'
-         RETURNING 1)
-       UPDATE cup_seats s SET points = r.points, exact_bids = r.exact_bids, last_round_points = r.last_round_points, place = r.place
-         FROM UNNEST($6::int[], $7::int[], $8::int[], $9::int[], $10::int[]) AS r(seat, points, exact_bids, last_round_points, place)
-        WHERE s.cup_id = $1 AND s.stage_idx = $2 AND s.table_no = $3 AND s.seat = r.seat AND EXISTS (SELECT 1 FROM done)`,
+          WHERE cup_id = $1 AND stage_idx = $2 AND table_no = $3 AND state <> 'complete' AND deal_attempt = $11
+         RETURNING 1),
+       scored AS (
+         UPDATE cup_seats s SET points = r.points, exact_bids = r.exact_bids, last_round_points = r.last_round_points, place = r.place
+           FROM UNNEST($6::int[], $7::int[], $8::int[], $9::int[], $10::int[]) AS r(seat, points, exact_bids, last_round_points, place)
+          WHERE s.cup_id = $1 AND s.stage_idx = $2 AND s.table_no = $3 AND s.seat = r.seat AND EXISTS (SELECT 1 FROM done))
+       SELECT EXISTS (SELECT 1 FROM done)
+           OR EXISTS (SELECT 1 FROM cup_tables WHERE cup_id = $1 AND stage_idx = $2 AND table_no = $3 AND state = 'complete' AND deal_attempt = $11) AS written`,
       [
         key.cupId,
         key.stage,
@@ -357,9 +434,11 @@ export class PostgresCupPlayStore implements CupPlayStore {
         seats.map((seat) => seat.points),
         seats.map((seat) => seat.exactBids),
         seats.map((seat) => seat.lastRoundPoints),
-        seats.map((seat) => seat.place)
+        seats.map((seat) => seat.place),
+        dealAttempt
       ]
     );
+    return writtenRow.parse(written.rows[0]).written;
   }
 
   /** The rows of the stage the cup has just come to, counted, must fit that stage. */

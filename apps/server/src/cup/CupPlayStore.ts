@@ -21,6 +21,22 @@ import type { cup } from "@domino-poker/shared";
 export interface CupInPlay {
   readonly cup: cup.Cup;
   readonly stage: cup.StageProgress | undefined;
+  /** Why a conductor stopped the cup, if one did: nothing more is done with it until someone has looked. */
+  readonly halted: string | null;
+}
+
+/**
+ * The conductor's lease, as one process asked for it. `kept`: the process held
+ * it already, so what it has in memory is still the truth; otherwise it has just
+ * taken it over. `aliveBefore`: the last instant any conductor wrote that it was
+ * alive, before this one did; `undefined` if none ever had.
+ */
+export type Lease = { readonly held: false } | { readonly held: true; readonly kept: boolean; readonly aliveBefore: number | undefined };
+
+/** A table claimed for one more opening: its deal attempt from now on, and its checkpoint if a round of it is saved. */
+export interface ClaimedTable {
+  readonly dealAttempt: number;
+  readonly checkpoint: unknown;
 }
 
 export interface StartFacts {
@@ -112,15 +128,55 @@ export interface CupPlayStore {
     readonly decide: (facts: cup.SettlementFacts) => cup.Settlement;
   }): Promise<cup.Settlement | undefined>;
 
-  /** The stage the cup is in, as its tables are opened; `undefined` unless the cup is running. */
+  /**
+   * A cup in check-in or running that cannot go on is cancelled with `reason`,
+   * at `rev` only. Whether this call cancelled it. Its fees go back in the
+   * refund that follows.
+   */
+  cancel(input: { readonly cupId: string; readonly rev: number; readonly reason: cup.CancelReason }): Promise<boolean>;
+
+  /** Records why a conductor stopped the cup. Every process after it leaves the cup alone too. */
+  halt(cupId: string, problem: string): Promise<void>;
+
+  /**
+   * The lease of the one process that conducts, taken or kept by `owner` at
+   * `now` for `ttlMs`, and with it the instant it is alive at. Refused while
+   * another owner's lease runs.
+   */
+  lease(input: { readonly owner: string; readonly now: number; readonly ttlMs: number }): Promise<Lease>;
+
+  /** Gives the lease up at `now`, if `owner` holds it, so that another process may take it at once. */
+  release(owner: string, now: number): Promise<void>;
+
+  /**
+   * The stage the cup is in, with the tables of it that are not complete, as
+   * they are opened; `undefined` unless the cup is running and has such a table.
+   */
   stageToOpen(cupId: string): Promise<StageToOpen | undefined>;
 
-  /** A table has finished `rounds` rounds: its checkpoint and the round it is at, in one write. Safe to repeat. */
-  saveCheckpoint(key: cup.TableKey, rounds: number, stateJson: string): Promise<void>;
+  /**
+   * Raises the table's deal attempt from `seen` and saves it, for `owner`, which
+   * must hold the lease: nothing is dealt with an attempt that is not saved
+   * first. `undefined`, and nothing written, if the table is complete, its
+   * attempt is no longer `seen`, or `owner` does not hold the lease.
+   */
+  claimTable(key: cup.TableKey, claim: { readonly seen: number; readonly owner: string }): Promise<ClaimedTable | undefined>;
 
-  /** T4. A table's match is over: its seats' scores and places, and the table complete. A second call changes nothing. */
+  /**
+   * A table opened with `dealAttempt` has finished `rounds` rounds: its
+   * checkpoint and the round it is at, in one write. Safe to repeat. `false`,
+   * and nothing written, if the table has been claimed again since, or is complete.
+   */
+  saveCheckpoint(key: cup.TableKey, dealAttempt: number, rounds: number, stateJson: string): Promise<boolean>;
+
+  /**
+   * T4. A table's match is over: its seats' scores and places, and the table
+   * complete. A second call changes nothing and is `true` again; `false`, and
+   * nothing written, if the table has been claimed again since `dealAttempt`.
+   */
   saveResult(
     key: cup.TableKey,
+    dealAttempt: number,
     result: { readonly rounds: number; readonly seats: readonly cup.SeatScore[]; readonly at: number }
-  ): Promise<void>;
+  ): Promise<boolean>;
 }

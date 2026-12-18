@@ -1,6 +1,6 @@
 import { cup } from "@domino-poker/shared";
 import { Client } from "pg";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { CupInvariantError, type CupPlayStore, type StageEndFacts, type StartFacts } from "../../src/cup/CupPlayStore.js";
 import { describeIfPostgres } from "./pgSchema.js";
@@ -51,7 +51,7 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
     await play.start({ cupId: CUP_ID, rev: 1, decide: startWith() });
     expect(await play.cupsInPlay()).toMatchObject([{ cup: { id: CUP_ID, state: "running", rev: 2 }, stage: { index: 0, tables: 3, complete: 0 } }]);
 
-    await play.saveResult(key(0, 2), { rounds: 7, seats: [], at: NOW });
+    await play.saveResult(key(0, 2), 0, { rounds: 7, seats: [], at: NOW });
     expect((await play.cupsInPlay())[0]?.stage).toEqual({ index: 0, tables: 3, complete: 1 });
     expect(JSON.stringify(await play.cupsInPlay())).not.toContain(Buffer.from(SEED).toString("hex"));
   });
@@ -343,7 +343,7 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
   it("a checkpoint is the table's round and its state in one write; the next one replaces it", async () => {
     await started(9);
 
-    await play.saveCheckpoint(key(0, 2), 1, '{"round":1}');
+    await play.saveCheckpoint(key(0, 2), 0, 1, '{"round":1}');
     expect(await world.rows(`SELECT table_no, round_no, state_json FROM cup_checkpoints`)).toEqual([{ table_no: 2, round_no: 1, state_json: '{"round":1}' }]);
     expect((await world.tables()).map((row) => [row.table_no, row.state, row.round_no])).toEqual([
       [1, "seated", 0],
@@ -351,20 +351,21 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
       [3, "seated", 0]
     ]);
 
-    await play.saveCheckpoint(key(0, 2), 1, '{"round":1}');
-    await play.saveCheckpoint(key(0, 2), 2, '{"round":2}');
+    await play.saveCheckpoint(key(0, 2), 0, 1, '{"round":1}');
+    await play.saveCheckpoint(key(0, 2), 0, 2, '{"round":2}');
     expect(await world.rows(`SELECT table_no, round_no, state_json FROM cup_checkpoints`)).toEqual([{ table_no: 2, round_no: 2, state_json: '{"round":2}' }]);
     expect((await world.tables())[1]).toMatchObject({ state: "running", round_no: 2 });
   });
 
-  it("a checkpoint of a table that does not exist is refused, and one of a table that is complete does not reopen it", async () => {
+  it("a checkpoint of a table that does not exist is not written, and one of a table that is complete does not reopen it", async () => {
     await started(9);
 
-    await expect(play.saveCheckpoint(key(0, 9), 1, "{}")).rejects.toThrow();
-    await play.saveResult(key(0, 1), { rounds: 7, seats: [], at: NOW });
-    await play.saveCheckpoint(key(0, 1), 3, "{}");
+    expect(await play.saveCheckpoint(key(0, 9), 0, 1, "{}")).toBe(false);
+    await play.saveResult(key(0, 1), 0, { rounds: 7, seats: [], at: NOW });
+    expect(await play.saveCheckpoint(key(0, 1), 0, 3, "{}")).toBe(false);
 
     expect((await world.tables())[0]).toMatchObject({ state: "complete", round_no: 7 });
+    expect(await world.rows(`SELECT * FROM cup_checkpoints`)).toEqual([]);
   });
 
   it("a table's result: points, exact bids, last-round points and places on its seats, and the table complete; a second result changes nothing", async () => {
@@ -376,7 +377,7 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
       { seat: 3, points: 90, exactBids: 6, lastRoundPoints: 20, place: null }
     ];
 
-    await play.saveResult(key(0, 3), { rounds: 7, seats, at: NOW + 1_000 });
+    await play.saveResult(key(0, 3), 0, { rounds: 7, seats, at: NOW + 1_000 });
 
     const written = (await world.seats()).filter((row) => row.table_no === 3);
     expect(written.map((row) => [row.seat, row.points, row.exact_bids, row.last_round_points, row.place, row.advanced])).toEqual([
@@ -392,15 +393,15 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
     ]);
     expect((await world.seats()).filter((row) => row.table_no !== 3).every((row) => row.points === 0 && row.place === null)).toBe(true);
 
-    await play.saveResult(key(0, 3), { rounds: 9, seats: seats.map((seat) => ({ ...seat, points: 1, place: seat.place === null ? null : 1 })), at: NOW + 9_000 });
+    await play.saveResult(key(0, 3), 0, { rounds: 9, seats: seats.map((seat) => ({ ...seat, points: 1, place: seat.place === null ? null : 1 })), at: NOW + 9_000 });
     expect((await world.seats()).filter((row) => row.table_no === 3)).toEqual(written);
     expect((await world.tables())[2]).toMatchObject({ round_no: 7, completed_at: NOW + 1_000 });
   });
 
   it("a stage does not end while one of its tables is not complete", async () => {
     await started(9);
-    await play.saveResult(key(0, 1), { rounds: 7, seats: [], at: NOW });
-    await play.saveResult(key(0, 2), { rounds: 7, seats: [], at: NOW });
+    await play.saveResult(key(0, 1), 0, { rounds: 7, seats: [], at: NOW });
+    await play.saveResult(key(0, 2), 0, { rounds: 7, seats: [], at: NOW });
 
     expect(await play.endStage({ cupId: CUP_ID, rev: 2, stage: 0, at: NOW, decide: endWith(NOW) })).toBeUndefined();
     expect(await world.cup()).toMatchObject({ state: "running", rev: 2, stage_idx: 0 });
@@ -778,5 +779,152 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
   it("opens check-in before any of this, with the seed the test named", async () => {
     await world.jumpTo(OPENS);
     expect(await world.seed()).toEqual(SEED);
+  });
+
+  describe("who conducts: one process holds the lease", () => {
+    const TTL = 15_000;
+    const lease = (store: CupPlayStore, owner: string, now: number) => store.lease({ owner, now, ttlMs: TTL });
+    const row = async (): Promise<unknown> => (await world.rows(`SELECT owner, expires_at::float8 AS expires_at, alive_at::float8 AS alive_at FROM cup_conductor`))[0];
+    // The conductor of the world itself is stopped and its row gone: these are the only processes.
+    beforeEach(async () => {
+      await world.stopCup();
+      await world.rows(`DELETE FROM cup_conductor`);
+    });
+
+    it("the first to ask takes it; nobody was alive before", async () => {
+      expect(await lease(play, "a", 1_000)).toEqual({ held: true, kept: false, aliveBefore: undefined });
+      expect(await row()).toEqual({ owner: "a", expires_at: 1_000 + TTL, alive_at: 1_000 });
+    });
+
+    it("its owner keeps it with every pass and says when it was alive last; another is refused while it runs", async () => {
+      const other = world.anotherStore().play;
+      await lease(play, "a", 1_000);
+      expect(await lease(other, "b", 2_000)).toEqual({ held: false });
+      expect(await lease(play, "a", 3_000)).toEqual({ held: true, kept: true, aliveBefore: 1_000 });
+      expect(await lease(other, "b", 3_000 + TTL - 1)).toEqual({ held: false });
+      expect(await row()).toEqual({ owner: "a", expires_at: 3_000 + TTL, alive_at: 3_000 });
+    });
+
+    it("once it has run out, another takes it over and is told when the last one was alive; the last one is refused from then on", async () => {
+      const other = world.anotherStore().play;
+      await lease(play, "a", 1_000);
+      expect(await lease(other, "b", 1_000 + TTL)).toEqual({ held: true, kept: false, aliveBefore: 1_000 });
+      expect(await lease(play, "a", 1_000 + TTL + 1)).toEqual({ held: false });
+    });
+
+    it("an owner that is late but not overtaken keeps it", async () => {
+      await lease(play, "a", 1_000);
+      expect(await lease(play, "a", 1_000 + 10 * TTL)).toEqual({ held: true, kept: true, aliveBefore: 1_000 });
+    });
+
+    it("a process that stops gives it up at once, alive until that instant", async () => {
+      const other = world.anotherStore().play;
+      await lease(play, "a", 1_000);
+      await play.release("a", 4_000);
+      // Only its owner gives it up.
+      await other.release("b", 4_500);
+      expect(await lease(other, "b", 5_000)).toEqual({ held: true, kept: false, aliveBefore: 4_000 });
+      await play.release("a", 5_500);
+      expect(await row()).toEqual({ owner: "b", expires_at: 5_000 + TTL, alive_at: 5_000 });
+    });
+
+    it("two that take it at once: one has it", async () => {
+      const others = [world.anotherStore().play, world.anotherStore().play, world.anotherStore().play];
+      const results = await Promise.all(others.map((store, index) => lease(store, `p${index}`, 1_000)));
+      expect(results.filter((result) => result.held)).toHaveLength(1);
+    });
+  });
+
+  describe("a table opened by a server claims the next deal attempt first", () => {
+    /** A started cup, whose conductor is "me" alone: the world's own is stopped. */
+    async function startedAndMine(): Promise<void> {
+      await started(9);
+      await world.stopCup();
+      await world.rows(`DELETE FROM cup_conductor`);
+      await play.lease({ owner: "me", now: NOW, ttlMs: 15_000 });
+    }
+
+    it("the attempt is raised and saved, and the checkpoint is handed over with it; none before the first round is saved", async () => {
+      await startedAndMine();
+      expect(await play.claimTable(key(0, 2), { seen: 0, owner: "me" })).toEqual({ dealAttempt: 1, checkpoint: undefined });
+      expect(await play.saveCheckpoint(key(0, 2), 1, 1, '{"round":1}')).toBe(true);
+
+      expect(await play.claimTable(key(0, 2), { seen: 1, owner: "me" })).toEqual({ dealAttempt: 2, checkpoint: { round: 1 } });
+      expect((await world.tables()).map((row) => [row.table_no, row.deal_attempt])).toEqual([
+        [1, 0],
+        [2, 2],
+        [3, 0]
+      ]);
+    });
+
+    it("a claim made from an attempt that is no longer the table's gets nothing: someone opened it since", async () => {
+      await startedAndMine();
+      await play.claimTable(key(0, 1), { seen: 0, owner: "me" });
+      expect(await play.claimTable(key(0, 1), { seen: 0, owner: "me" })).toBeUndefined();
+      expect((await world.tables())[0]?.deal_attempt).toBe(1);
+    });
+
+    it("a process that does not hold the lease claims nothing, and a complete table is never claimed", async () => {
+      await startedAndMine();
+      expect(await play.claimTable(key(0, 1), { seen: 0, owner: "someone else" })).toBeUndefined();
+      await play.saveResult(key(0, 3), 0, { rounds: 7, seats: [], at: NOW });
+      expect(await play.claimTable(key(0, 3), { seen: 0, owner: "me" })).toBeUndefined();
+      expect((await world.tables()).map((row) => row.deal_attempt)).toEqual([0, 0, 0]);
+    });
+
+    it("a checkpoint or a result of an attempt the table has left behind is not written, and says so", async () => {
+      await startedAndMine();
+      await play.claimTable(key(0, 1), { seen: 0, owner: "me" });
+      await play.claimTable(key(0, 1), { seen: 1, owner: "me" });
+
+      expect(await play.saveCheckpoint(key(0, 1), 1, 1, '{"stale":true}')).toBe(false);
+      expect(await play.saveResult(key(0, 1), 1, { rounds: 7, seats: [{ seat: 0, points: 99, exactBids: 1, lastRoundPoints: 1, place: 1 }], at: NOW })).toBe(false);
+      expect(await world.rows(`SELECT * FROM cup_checkpoints`)).toEqual([]);
+      expect((await world.tables())[0]).toMatchObject({ state: "seated", round_no: 0, deal_attempt: 2 });
+      expect((await world.seats(0)).every((seat) => seat.points === 0)).toBe(true);
+
+      // The attempt that holds the table writes, and a result written again is still its own.
+      expect(await play.saveCheckpoint(key(0, 1), 2, 1, '{"round":1}')).toBe(true);
+      expect(await play.saveResult(key(0, 1), 2, { rounds: 7, seats: [], at: NOW })).toBe(true);
+      expect(await play.saveResult(key(0, 1), 2, { rounds: 7, seats: [], at: NOW })).toBe(true);
+      expect(await play.saveResult(key(0, 1), 1, { rounds: 7, seats: [], at: NOW })).toBe(false);
+    });
+
+    it("the tables to open are those of the stage that are not complete", async () => {
+      await startedAndMine();
+      await play.saveResult(key(0, 2), 0, { rounds: 7, seats: [], at: NOW });
+      expect((await play.stageToOpen(CUP_ID))?.tables.map((table) => table.table.tableNo)).toEqual([1, 3]);
+    });
+  });
+
+  describe("a cup that cannot go on, and a cup that was stopped", () => {
+    it("a running cup is cancelled with its reason at the revision read, once; its stage index is gone and its fees wait for the refund", async () => {
+      await started(9);
+      expect(await play.cancel({ cupId: CUP_ID, rev: 1, reason: "server_down" })).toBe(false);
+      expect(await play.cancel({ cupId: CUP_ID, rev: 2, reason: "server_down" })).toBe(true);
+      expect(await play.cancel({ cupId: CUP_ID, rev: 3, reason: "server_down" })).toBe(false);
+      expect(await world.cup()).toMatchObject({ state: "cancelled", rev: 3, stage_idx: null, cancel_reason: "server_down" });
+      expect(await play.cupsInPlay()).toMatchObject([{ cup: { state: "cancelled", cancelReason: "server_down" }, stage: undefined }]);
+    });
+
+    it("a cup in check-in whose start was missed is cancelled too; a finished one is not", async () => {
+      await world.seedEntries(9);
+      expect(await play.cancel({ cupId: CUP_ID, rev: 1, reason: "start_missed" })).toBe(true);
+      expect(await world.cup()).toMatchObject({ state: "cancelled", cancel_reason: "start_missed" });
+    });
+
+    it("a finished cup is not cancelled", async () => {
+      await world.finishedCup();
+      const { rev } = await world.cup();
+      expect(await play.cancel({ cupId: CUP_ID, rev, reason: "server_down" })).toBe(false);
+      expect(await world.cup()).toMatchObject({ state: "finished", cancel_reason: null });
+    });
+
+    it("a stopped cup says why, to the conductor of every process after it", async () => {
+      await started(9);
+      expect((await play.cupsInPlay())[0]?.halted).toBeNull();
+      await play.halt(CUP_ID, "5 entries play, the stage has 4");
+      expect((await world.anotherStore().play.cupsInPlay())[0]).toMatchObject({ cup: { id: CUP_ID, state: "running" }, halted: "5 entries play, the stage has 4" });
+    });
   });
 });

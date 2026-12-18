@@ -519,7 +519,7 @@ export class PlayWorld {
         .forEach((seat, index) => {
           scores[seat.seat]!.place = index + 1;
         });
-      await this.store.play.saveResult({ cupId: CUP_ID, stage, tableNo: table.table_no }, { rounds: 7, seats: scores, at });
+      await this.store.play.saveResult({ cupId: CUP_ID, stage, tableNo: table.table_no }, table.deal_attempt, { rounds: 7, seats: scores, at });
     }
   }
 

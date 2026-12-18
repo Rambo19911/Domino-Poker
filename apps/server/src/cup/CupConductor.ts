@@ -241,12 +241,26 @@ export class CupConductor {
       onCheckpoint: (checkpoint) => {
         const rounds = checkpoint.rounds.length;
         const json = JSON.stringify(checkpoint);
-        this.write(opened, "checkpoint", () => this.store.saveCheckpoint(key, rounds, json), () => this.tables.checkpointSaved(key, rounds));
+        this.write(
+          opened,
+          "checkpoint",
+          async () => {
+            await this.store.saveCheckpoint(key, table.dealAttempt, rounds, json);
+          },
+          () => this.tables.checkpointSaved(key, rounds)
+        );
       },
       onResult: (result) => {
         const saved = { rounds: result.rounds.length, seats: cup.seatScores(result.ranking), at: this.clock() };
         // The stage may be over now: the pass that follows finds out.
-        this.write(opened, "result", () => this.store.saveResult(key, saved), this.wakeNow);
+        this.write(
+          opened,
+          "result",
+          async () => {
+            await this.store.saveResult(key, table.dealAttempt, saved);
+          },
+          this.wakeNow
+        );
       }
     };
     this.tables.open(input, sink, stage.stage.rule === "final" ? { watchers: "unlimited" } : {});
