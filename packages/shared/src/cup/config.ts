@@ -33,6 +33,11 @@ export interface CupConfig {
    */
   readonly roundsByStage: Readonly<Record<StageName, number>>;
   /**
+   * Minutes one round takes when people think about five seconds a move. Only
+   * an estimate a lobby shows as "about": no table and no stage has a time limit.
+   */
+  readonly estimatedRoundMinutes: number;
+  /**
    * Time for one bid or move. When it runs out the move is made for the player
    * and the turn passes. There is no reserve and no limit on a stage: every
    * table plays all its rounds, so results of different tables are comparable.
@@ -50,6 +55,11 @@ export interface CupConfig {
   readonly dealPauseMs: number;
   /** How long a finished round's result stays before the next deal. There is none after the last round. */
   readonly roundPauseMs: number;
+  /**
+   * How long a finished match's result stays on a player's screen, counting
+   * down, before the client takes the player back to the cup's own page.
+   */
+  readonly matchResultMs: number;
   /**
    * Between a stage's draw and the start of its play, the heats included: the
    * tables are open and count down, and nobody holds a tile yet.
@@ -79,10 +89,12 @@ export const CUP_CONFIG: CupConfig = deepFreeze({
   minField: 9,
   tableSize: 4,
   roundsByStage: { heats: 7, roundOf: 7, semifinals: 20, final: 40 },
+  estimatedRoundMinutes: 3.3,
   moveClockMs: 30_000,
   timeoutsToAutopilot: 2,
   dealPauseMs: 3_000,
   roundPauseMs: 8_000,
+  matchResultMs: 15_000,
   gapMs: 60_000,
   checkInWindowMs: 15 * 60_000,
   startGraceMs: 10 * 60_000,
