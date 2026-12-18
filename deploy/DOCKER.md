@@ -1,0 +1,180 @@
+# Docker test environment
+
+The whole game on this PC, wired the way the VPS is wired: Caddy in front, the web
+client, the admin portal, the game server and PostgreSQL behind it, one container each.
+Nothing reaches the VPS before it works here.
+
+It contains test data only. The accounts come from `deploy/docker.seed.json`, the
+settings from `deploy/docker.env.example`. No production data, no production secrets.
+
+## Commands
+
+Run them from the repository root. Docker Desktop must be running.
+
+| Command | What it does |
+|---|---|
+| `npm run cup:up` | Builds the images, starts everything, waits until every service is healthy, seeds the test accounts. Safe to run again: it rebuilds only what changed and seeds nothing twice. |
+| `npm run cup:down` | Stops and removes the containers. The data stays. |
+| `npm run cup:reset` | `cup:down`, then drops the database. The next `cup:up` starts empty and seeds again. |
+| `npm run cup:smoke` | Checks the running environment from the host, through Caddy. **The full run restarts the stack and drops the test database** (it proves that data survives `cup:down` + `cup:up` and does not survive `cup:reset`). |
+| `npm run cup:smoke -- --quick` | The same checks without the restart and the reset. Leaves the data alone. |
+
+Logs and status work with plain Compose:
+
+```bash
+docker compose -f deploy/docker-compose.yml ps
+docker compose -f deploy/docker-compose.yml logs -f server
+```
+
+The first `cup:up` takes a few minutes (three image builds). After that a start takes
+seconds. A change under `apps/` or `packages/` rebuilds the images on the next `cup:up`;
+a change to documents, tests or scripts does not (see `.dockerignore`).
+
+## Addresses
+
+| What | Address | Reachable from |
+|---|---|---|
+| Game (web client, `/ws`, server API) | `https://localhost:8443` | this PC and the LAN |
+| Admin portal | `https://localhost:8444` | this PC only |
+| Server health | `http://localhost:8480/health` | this PC and the LAN |
+| Caddy's root certificate | `http://localhost:8480/caddy-root.crt` | this PC and the LAN |
+
+Only Caddy publishes ports. The web client (3000), the admin portal (3001), the game
+server (4000) and PostgreSQL (5432) listen inside the Compose network only, so they do
+not collide with local development on those ports.
+
+## Test accounts
+
+`deploy/docker.seed.json` lists them, with their passwords: `cup_owner`, `cup_phone`
+and `cup_p1` to `cup_p4`. Use two different accounts to play from the PC and the phone
+at the same time. To add an account, add it to the file and run `npm run cup:up`.
+
+`cup:up` creates the accounts inside the `server` container with the server's own code
+(`scripts/cup/seed.mjs`), so they are exactly what registering in the game produces,
+including the 5 000 starting coins.
+
+## The certificate warning
+
+The environment uses HTTPS, like production, because the game needs it: without a
+secure origin the browser gives no service worker (PWA) and no `crypto.randomUUID`
+(Domino Slots), and the admin cookies are `Secure`.
+
+The certificates come from Caddy's own local certificate authority, which no browser
+trusts. So the browser shows a warning page first.
+
+- **Quick way:** choose "Advanced", then "Proceed to localhost". The game works,
+  multiplayer included. The service worker does not register (Chrome refuses it on a
+  certificate it does not trust), so there is no PWA install and no offline cache.
+- **Full way (PWA too):** make this PC trust Caddy's root certificate. Download
+  `http://localhost:8480/caddy-root.crt` and run
+  `certutil -user -addstore Root caddy-root.crt` (Chrome and Edge use the Windows
+  store). To undo: `certutil -user -delstore Root "Caddy Local Authority - 2026 ECC Root"`.
+  With a trusted certificate the service worker registers and activates. (Checked by
+  telling a test Chrome to accept this certificate; the `certutil` step was not run.)
+
+Trusting the root certificate means trusting whoever holds its private key. The key
+lives in the Docker volume `domino-cup-caddy` on this PC. Remove the trust when the
+testing is over.
+
+The root certificate survives `cup:down` and `cup:reset`, so it is installed once. To
+get a new one: `npm run cup:down`, then `docker volume rm domino-cup-caddy`.
+
+## From a phone
+
+The phone must be on the same Wi-Fi as this PC.
+
+1. `npm run cup:up` prints the phone address, for example `https://192.168.0.20:8443`.
+   It uses the address of the network interface that has the default route. To choose
+   another one: set `CUP_LAN_IP=<address>` before `npm run cup:up`. `CUP_LAN_IP=off`
+   turns the LAN address off.
+2. On the phone, open `http://<LAN address>:8480/caddy-root.crt` and install the file
+   as a trusted certificate:
+   - **Android:** Settings, search for "CA certificate" (usually Security > Encryption
+     and credentials > Install a certificate > CA certificate), choose the downloaded file.
+   - **iPhone:** open the address in Safari and allow the download. Then Settings >
+     Profile Downloaded > Install, and after that Settings > General > About >
+     Certificate Trust Settings > turn the certificate on.
+3. Open `https://<LAN address>:8443` and log in with a test account.
+
+Without step 2, Android Chrome lets you tap through the warning as on the PC (no PWA).
+Safari on iPhone is expected to refuse the game connection (`wss`) on an untrusted
+certificate, so on an iPhone step 2 is needed.
+
+If the PC gets a new address from the router, run `npm run cup:up` again: Caddy needs
+a certificate for the new address. The root certificate on the phone stays valid.
+
+**Not verified from this PC** (it needs the phone): that Windows Firewall lets the phone
+in (an allow rule for Docker Desktop exists for this network profile), the certificate
+installation steps above, and the game on the phone's browser. What is verified here:
+the game origin answers on the LAN address with a certificate that is valid for that
+address, `/ws` connects there, and the root certificate is served there
+(`npm run cup:smoke` checks all three).
+
+The web client is built with the WebSocket address `/ws` (relative), so one build
+serves both `localhost` and the LAN address. This needs a browser from 2024 or later
+(Chrome 125, Safari 17.3, Firefox 124). For an older phone, build with the absolute
+address instead: `CUP_WS_URL=wss://<LAN address>:8443/ws npm run cup:up`, and then use
+the LAN address on the PC too.
+
+## How it differs from production
+
+| | VPS | Docker test environment |
+|---|---|---|
+| Process manager | systemd, three units | Compose, one container per process, `restart: on-failure` |
+| Listening | `127.0.0.1`, Caddy on the same host | `0.0.0.0` inside the container, Caddy in another container; ports not published |
+| TLS | Let's Encrypt | Caddy's local certificate authority |
+| Game origin | `https://<domain>` | `https://localhost:8443` (and the LAN address) |
+| Admin origin | `https://admin.<domain>` | `https://localhost:8444`. Cookies do not see ports, so the admin cookies also reach the game origin on `localhost` |
+| `NEXT_PUBLIC_MP_WS_URL` | `wss://<domain>/ws` | `/ws`. The browser resolves it to the same `wss://<host>/ws` |
+| HSTS header | sent | removed by Caddy. With a trusted certificate it would force HTTPS on every `localhost` port for a year and break `http://localhost:3000` |
+| `/health` | not routed | routed on the helper port 8480 only. The game origin has exactly the production path split |
+| E-mail (Resend) | configured | not configured: password reset and the contact form are off |
+| Admin login | password + e-mailed code | **not possible**: the server turns the admin API off when it cannot send e-mail. The portal page loads, `/admin/*` answers 404 |
+| Chat translation | Google Cloud | off |
+| Crawler log, `www` redirect | yes | no |
+| HTTP/3 | Caddy's default | no: only TCP ports are published |
+| Client address | the real one | every browser and phone arrives from the same Docker address. Limits that count per address count all of them together: 20 WebSocket connections, 20 logins per 5 minutes, 5 registrations per hour |
+| Data | production | six seeded test accounts |
+
+The same in both: `NODE_ENV=production`, PostgreSQL 17, migrations run when the server
+starts, `TRUST_PROXY=true` behind Caddy with the same `X-Forwarded-For` handling, the
+route list of `deploy/Caddyfile.example` (`cup:smoke` fails if a production server
+route is missing in `deploy/Caddyfile.docker`), production builds of both Next apps
+(`next build` + `next start`), and `/metrics` closed on the game origin.
+
+## What it does not prove
+
+- **VPS resources.** The containers use this PC's CPU and memory, with no limits set.
+- **The real network.** Everything is on one machine or one Wi-Fi: no latency, no
+  packet loss, no mobile network, no real TLS certificate, no DNS.
+- **E-mail, the admin login and chat translation**, which are off (see above).
+- **Deployment.** `deploy.sh`, systemd and the live Caddy configuration are not part
+  of this environment.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `deploy/docker-compose.yml` | The five services and their wiring |
+| `deploy/Dockerfile` | Game server image (the existing one, unchanged) |
+| `deploy/Dockerfile.web` | Web client and admin portal images (production builds) |
+| `deploy/Caddyfile.docker` | Caddy: the production path split, with local certificates |
+| `deploy/docker.env.example` | Test configuration, used as it is |
+| `deploy/docker.seed.json` | Test accounts |
+| `scripts/cup/stack.mjs` | `cup:up`, `cup:down`, `cup:reset` |
+| `scripts/cup/seed.mjs` | Creates the test accounts; runs inside the `server` container |
+| `scripts/cup/smoke.mjs` | `cup:smoke` |
+| `scripts/cup/env.mjs` | Addresses and names the scripts share |
+
+## When something is wrong
+
+- **`cup:up` says a port is already in use:** something else uses 8443, 8444 or 8480.
+  Stop that program. (The ports are written in `deploy/docker-compose.yml`,
+  `deploy/Caddyfile.docker` and `scripts/cup/env.mjs`; they must stay the same in all three.)
+- **A change to `deploy/Caddyfile.docker` seems ignored:** run `npm run cup:up`. It
+  reloads Caddy, and stops with Caddy's error message if the file is not valid.
+- **`cup:up` stops with "unhealthy":** `docker compose -f deploy/docker-compose.yml logs <service>`.
+- **The seed says an account exists with another password:** the database is from an
+  older seed. `npm run cup:reset`, then `npm run cup:up`.
+- **The phone cannot connect:** check that the PC address is still the one `cup:up`
+  printed, and that Windows Firewall allows Docker Desktop on this network.
