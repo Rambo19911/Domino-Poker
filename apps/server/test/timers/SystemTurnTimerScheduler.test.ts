@@ -19,7 +19,16 @@ function makeRecorder(now = 1000) {
       cleared += 1;
     }
   });
-  return { scheduler, scheduled, clearedCount: () => cleared };
+  return {
+    scheduler,
+    scheduled,
+    clearedCount: () => cleared,
+    /** The system timer armed last goes off when the clock says `at`. */
+    fireLastAt: (at: number) => {
+      now = at;
+      scheduled.at(-1)!.run();
+    }
+  };
 }
 
 describe("SystemTurnTimerScheduler (Phase 7.1)", () => {
@@ -49,5 +58,41 @@ describe("SystemTurnTimerScheduler (Phase 7.1)", () => {
     scheduler.cancel();
     scheduler.cancel();
     expect(clearedCount()).toBe(1);
+  });
+
+  // A system timer measures time by another clock than the one the game reads, so it
+  // can go off a millisecond or two before `fireAt`. The engine refuses a timeout whose
+  // deadline has not passed, and nothing would ask again: the turn would never end.
+  it("waits out the rest when the system timer goes off before fireAt", () => {
+    const { scheduler, scheduled, fireLastAt } = makeRecorder(1000);
+    const ran: number[] = [];
+    scheduler.schedule(3500, () => ran.push(1));
+
+    fireLastAt(3499);
+    expect(ran).toEqual([]);
+    expect(scheduled).toHaveLength(2);
+    expect(scheduled[1]?.delay).toBe(1);
+
+    fireLastAt(3500);
+    expect(ran).toEqual([1]);
+    expect(scheduled).toHaveLength(2);
+  });
+
+  it("a timer that was waiting out the rest is still cancelled", () => {
+    const { scheduler, clearedCount, fireLastAt } = makeRecorder(1000);
+    scheduler.schedule(3500, () => {});
+    fireLastAt(3499);
+    scheduler.cancel();
+    expect(clearedCount()).toBe(1);
+  });
+
+  it("runs once and holds no timer afterwards", () => {
+    const { scheduler, clearedCount, fireLastAt } = makeRecorder(1000);
+    let ran = 0;
+    scheduler.schedule(3500, () => (ran += 1));
+    fireLastAt(3501);
+    scheduler.cancel();
+    expect(ran).toBe(1);
+    expect(clearedCount()).toBe(0);
   });
 });
