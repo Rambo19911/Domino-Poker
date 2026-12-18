@@ -1,0 +1,197 @@
+import {
+  applyCommand,
+  createPlayerSnapshot,
+  createPublicSnapshot,
+  type MultiplayerGameState
+} from "@domino-poker/core/multiplayer";
+import { describe, expect, it } from "vitest";
+
+import type { SeatControl } from "../../src/cup/control.js";
+import { rankTable } from "../../src/cup/rank.js";
+import { tieKey } from "../../src/cup/seed.js";
+import {
+  matchResult,
+  publicTableView,
+  seatTableView,
+  type RoundRecord,
+  type RoundSeat,
+  type SeatAtTable,
+  type TableKey
+} from "../../src/cup/table.js";
+
+const SEED = Uint8Array.from({ length: 32 }, (_, i) => (i * 29 + 3) & 0xff);
+const KEY: TableKey = { cupId: "cup-2026-W51", stage: 0, tableNo: 7 };
+const IN_CONTROL: SeatControl = { control: "player", timeoutsInARow: 0 };
+
+const SEATS: readonly [SeatAtTable, SeatAtTable, SeatAtTable, SeatAtTable] = [
+  { kind: "user", seat: 0, userId: "ann", displayName: "Ann", control: IN_CONTROL, presence: "online" },
+  { kind: "user", seat: 1, userId: "ben", displayName: "Ben", control: { control: "autopilot" }, presence: "offline" },
+  { kind: "user", seat: 2, userId: "cid", displayName: "Cid", control: { control: "player", timeoutsInARow: 1 }, presence: "offline" },
+  { kind: "filler", seat: 3 }
+];
+
+type Row = readonly [bid: number, tricksWon: number, points: number];
+
+function round(no: number, dealAttempt: number, rows: readonly [Row, Row, Row, Row]): RoundRecord {
+  const seat = ([bid, tricksWon, points]: Row): RoundSeat => ({ bid, tricksWon, points });
+  return { round: no, dealAttempt, seats: [seat(rows[0]), seat(rows[1]), seat(rows[2]), seat(rows[3])] };
+}
+
+const ROUNDS: readonly RoundRecord[] = [
+  round(1, 0, [[2, 2, 30], [1, 3, 15], [0, 0, 0], [3, 2, -5]]),
+  round(2, 0, [[1, 0, -5], [2, 2, 30], [0, 1, 5], [4, 4, 60]]),
+  round(3, 1, [[3, 3, 45], [1, 1, 15], [2, 3, 15], [0, 0, 0]])
+];
+
+function freshGame(): MultiplayerGameState {
+  const created = applyCommand(undefined, {
+    type: "CREATE_GAME",
+    gameId: "cup-2026-W51:0:7",
+    requestId: "create",
+    seed: "table-view-seed",
+    humanSeatIndices: [0, 1, 2],
+    numberOfRounds: 3,
+    turnDurationMs: 30_000
+  });
+  if (!created.nextState) {
+    throw new Error("The game was not created.");
+  }
+  return created.nextState;
+}
+
+/** Every `{ side1, side2 }` anywhere in a value, as "a-b". */
+function tilesIn(value: unknown): string[] {
+  if (value === null || typeof value !== "object") {
+    return [];
+  }
+  const fields = value as Record<string, unknown>;
+  const own = typeof fields.side1 === "number" && typeof fields.side2 === "number" ? [`${fields.side1}-${fields.side2}`] : [];
+  return [...own, ...Object.values(fields).flatMap(tilesIn)];
+}
+
+describe("matchResult: what a finished table reports", () => {
+  const result = matchResult({ key: KEY, seats: SEATS, masterSeed: SEED, rounds: ROUNDS });
+
+  it("carries the table's key and the rounds as they were played", () => {
+    expect(result).toMatchObject(KEY);
+    expect(result.rounds).toEqual(ROUNDS);
+  });
+
+  it("gives every seat its points over the match, its exact bids and its last round's points", () => {
+    const scores = result.seats.map(({ seat, points, exactBids, lastRoundPoints }) => ({ seat, points, exactBids, lastRoundPoints }));
+
+    expect(scores).toEqual([
+      { seat: 0, points: 70, exactBids: 2, lastRoundPoints: 45 },
+      { seat: 1, points: 60, exactBids: 2, lastRoundPoints: 15 },
+      { seat: 2, points: 20, exactBids: 1, lastRoundPoints: 15 },
+      { seat: 3, points: 55, exactBids: 2, lastRoundPoints: 0 }
+    ]);
+  });
+
+  it("a person's seat carries the account and its tie key for this table; a bot's seat has neither", () => {
+    expect(result.seats[0]).toEqual({
+      kind: "user",
+      seat: 0,
+      userId: "ann",
+      points: 70,
+      exactBids: 2,
+      lastRoundPoints: 45,
+      tieKey: tieKey(SEED, KEY.stage, KEY.tableNo, "ann")
+    });
+    expect(result.seats[3]).toEqual({ kind: "filler", seat: 3, points: 55, exactBids: 2, lastRoundPoints: 0 });
+  });
+
+  it("the ranking is rankTable's, so a bot is listed by its score and holds no place", () => {
+    expect(result.ranking).toEqual(rankTable(result.seats));
+    expect(result.ranking.map((seat) => (seat.kind === "user" ? `${seat.place}:${seat.userId}` : "bot"))).toEqual([
+      "1:ann",
+      "2:ben",
+      "bot",
+      "3:cid"
+    ]);
+  });
+
+  it("a table that played no round has every seat on zero", () => {
+    const empty = matchResult({ key: KEY, seats: SEATS, masterSeed: SEED, rounds: [] });
+
+    expect(empty.seats.map(({ points, exactBids, lastRoundPoints }) => [points, exactBids, lastRoundPoints])).toEqual([
+      [0, 0, 0],
+      [0, 0, 0],
+      [0, 0, 0],
+      [0, 0, 0]
+    ]);
+  });
+});
+
+describe("publicTableView: what anyone may see of a table", () => {
+  const state = freshGame();
+  const view = publicTableView(KEY, SEATS, createPublicSnapshot(state));
+
+  it("names the table and shows each person's name, control and presence", () => {
+    expect(view).toMatchObject(KEY);
+    expect(view.seats[0]).toEqual({
+      kind: "user", seat: 0, userId: "ann", displayName: "Ann", control: "player", presence: "online",
+      bid: -1, tricksWon: 0, points: 0, handCount: 7
+    });
+    expect(view.seats[1]).toMatchObject({ userId: "ben", control: "autopilot", presence: "offline" });
+    expect(view.seats[2]).toMatchObject({ userId: "cid", control: "player", presence: "offline" });
+  });
+
+  it("a bot's seat has no account, no control and no presence", () => {
+    expect(view.seats[3]).toEqual({ kind: "filler", seat: 3, bid: -1, tricksWon: 0, points: 0, handCount: 7 });
+  });
+
+  it("shows the game by seat index, without the engine's own player rows or its game id", () => {
+    expect(view.game).toMatchObject({ phase: "bidding", currentRound: 1, totalRounds: 3 });
+    expect(view.game).not.toHaveProperty("players");
+    expect(view.game).not.toHaveProperty("gameId");
+    expect(JSON.stringify(view)).not.toContain(state.gameId);
+  });
+
+  it("holds no hand and none of the 28 tiles that are still hidden", () => {
+    const json = JSON.stringify(view);
+    const hidden = state.coreState.players.flatMap((player) => tilesIn(player.hand));
+
+    expect(hidden).toHaveLength(28);
+    expect(json).not.toContain('"hand"');
+    expect(tilesIn(JSON.parse(json))).toEqual([]);
+    expect(json).not.toContain(state.seed);
+  });
+
+  it("does not say how many timeouts a seat has behind it", () => {
+    expect(JSON.stringify(view)).not.toContain("timeoutsInARow");
+  });
+});
+
+describe("seatTableView: what one seat may see", () => {
+  const state = freshGame();
+  const view = seatTableView(KEY, SEATS, createPlayerSnapshot(state, "2"));
+
+  it("is the public view plus that seat's own hand", () => {
+    const { you, ...rest } = view;
+
+    expect(rest).toEqual(publicTableView(KEY, SEATS, createPublicSnapshot(state)));
+    expect(you).toEqual({ seat: 1, hand: state.coreState.players[1]!.hand });
+  });
+
+  it("takes the seat from the snapshot's viewer, so a hand cannot carry another seat's number", () => {
+    const third = seatTableView(KEY, SEATS, createPlayerSnapshot(state, "3"));
+
+    expect(third.you).toEqual({ seat: 2, hand: state.coreState.players[2]!.hand });
+  });
+
+  it("refuses a snapshot whose viewer is not at the table", () => {
+    const stranger = { ...createPlayerSnapshot(state, "2"), viewerPlayerId: "9" };
+
+    expect(() => seatTableView(KEY, SEATS, stranger)).toThrow("not at the table");
+  });
+
+  it("holds none of the tiles of the other three seats", () => {
+    const mine = tilesIn(state.coreState.players[1]!.hand);
+    const others = state.coreState.players.filter((_, seat) => seat !== 1).flatMap((player) => tilesIn(player.hand));
+
+    expect(tilesIn(JSON.parse(JSON.stringify(view))).sort()).toEqual([...mine].sort());
+    expect(others).toHaveLength(21);
+    expect(others.filter((tile) => mine.includes(tile))).toEqual([]);
+  });
+});
