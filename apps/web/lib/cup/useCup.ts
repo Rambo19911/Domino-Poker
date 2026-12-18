@@ -14,7 +14,8 @@ import { nextPollDelay, type PollInput } from "./schedule";
  * copy of the data, the server's clock, and the three commands.
  *
  * - `loading`: no answer yet.
- * - `absent`: this server has no cup. Nothing of the cup is drawn.
+ * - `absent`: there is no cup here: the server has none, or this client was
+ *   not told the cup is on (see `cupSwitch`). Nothing of the cup is drawn.
  * - `failed`: no answer ever came. Nothing is known about a cup.
  * - `ready`: the cup. `stale` names the failure of the latest request, if it
  *   failed: the cup shown may be out of date.
@@ -50,13 +51,16 @@ export interface UseCup {
 }
 
 export function useCup(options: {
+  /** This client was told the cup is on. Without that it has no cup and asks for none. */
+  readonly enabled: boolean;
   readonly auth: CupAuth;
   /** The lobby is the screen shown: only then the cup is asked for. */
   readonly lobby: boolean;
   readonly arenaOpen: boolean;
 }): UseCup {
-  const { auth, lobby, arenaOpen } = options;
-  const [data, setData] = useState<CupData>({ status: "loading" });
+  const { enabled, auth, arenaOpen } = options;
+  const lobby = enabled && options.lobby;
+  const [data, setData] = useState<CupData>({ status: enabled ? "loading" : "absent" });
   const [pending, setPending] = useState<CupCommand | null>(null);
   const [visible, setVisible] = useState(true);
   /** Counts settled requests, so the next one is timed even when the answer changed nothing. */
@@ -181,8 +185,10 @@ export function useCup(options: {
   );
 
   const refresh = useCallback((): void => {
-    void load();
-  }, [load]);
+    if (enabled) {
+      void load();
+    }
+  }, [enabled, load]);
 
   return { data, pending, serverNow, refresh, send };
 }

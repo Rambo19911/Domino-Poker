@@ -20,6 +20,7 @@ function authOf(change: Partial<CupAuth> = {}): CupAuth {
 }
 
 interface Props {
+  readonly enabled: boolean;
   readonly auth: CupAuth;
   readonly lobby: boolean;
   readonly arenaOpen: boolean;
@@ -27,7 +28,7 @@ interface Props {
 
 function mount(change: Partial<Props> = {}) {
   return renderHook((props: Props) => useCup(props), {
-    initialProps: { auth: authOf(), lobby: true, arenaOpen: false, ...change }
+    initialProps: { enabled: true, auth: authOf(), lobby: true, arenaOpen: false, ...change }
   });
 }
 
@@ -87,10 +88,25 @@ describe("useCup: the cup as the client knows it", () => {
     const { rerender } = mount({ auth: authOf({ status: "loading", user: null, getToken: () => undefined }) });
     await settle();
     expect(api.fetchCup).not.toHaveBeenCalled();
-    rerender({ auth: authOf({ status: "anonymous", user: null, getToken: () => undefined }), lobby: true, arenaOpen: false });
+    rerender({ enabled: true, auth: authOf({ status: "anonymous", user: null, getToken: () => undefined }), lobby: true, arenaOpen: false });
     await settle();
     expect(api.fetchCup).toHaveBeenCalledTimes(1);
     expect(api.fetchCup).toHaveBeenCalledWith(undefined);
+  });
+
+  it("a client that was not told the cup is on has none and never asks for one", async () => {
+    // A server without the cup answers 404, and a browser writes every 404 to its console as an error.
+    const { result } = mount({ enabled: false });
+    expect(result.current.data).toEqual({ status: "absent" });
+    await pass(11 * MINUTE);
+    act(() => result.current.refresh());
+    await settle();
+    expect(api.fetchCup).not.toHaveBeenCalled();
+    expect(result.current.data).toEqual({ status: "absent" });
+    await act(async () => {
+      expect(await result.current.send("register")).toEqual({ kind: "failed", failure: "server" });
+    });
+    expect(api.sendCupCommand).not.toHaveBeenCalled();
   });
 
   it("where the server has no cup there is none, and that is not an error", async () => {
@@ -154,7 +170,7 @@ describe("useCup: when it asks again", () => {
     const { rerender } = mount({ lobby: false });
     await pass(5 * MINUTE);
     expect(api.fetchCup).not.toHaveBeenCalled();
-    rerender({ auth: authOf(), lobby: true, arenaOpen: false });
+    rerender({ enabled: true, auth: authOf(), lobby: true, arenaOpen: false });
     await settle();
     expect(api.fetchCup).toHaveBeenCalledTimes(1);
   });
@@ -188,7 +204,7 @@ describe("useCup: when it asks again", () => {
   it("opening the arena asks at once", async () => {
     const { rerender } = mount();
     await settle();
-    rerender({ auth: authOf(), lobby: true, arenaOpen: true });
+    rerender({ enabled: true, auth: authOf(), lobby: true, arenaOpen: true });
     await settle();
     expect(api.fetchCup).toHaveBeenCalledTimes(2);
   });
@@ -206,7 +222,7 @@ describe("useCup: when it asks again", () => {
   it("asks again with the new account's token when the one who looks changes", async () => {
     const { result, rerender } = mount({ auth: authOf({ status: "anonymous", user: null, getToken: () => undefined }) });
     await settle();
-    rerender({ auth: authOf({ user: { id: "u2" }, getToken: () => "token-2" }), lobby: true, arenaOpen: false });
+    rerender({ enabled: true, auth: authOf({ user: { id: "u2" }, getToken: () => "token-2" }), lobby: true, arenaOpen: false });
     await settle();
     expect(api.fetchCup).toHaveBeenLastCalledWith("token-2");
     expect(result.current.data).toMatchObject({ status: "ready" });
@@ -217,7 +233,7 @@ describe("useCup: when it asks again", () => {
     api.fetchCup.mockImplementationOnce(() => new Promise<CupLoad>((resolve) => (answerGuest = resolve)));
     const { result, rerender } = mount({ auth: authOf({ status: "anonymous", user: null, getToken: () => undefined }) });
     api.fetchCup.mockResolvedValueOnce(view({ entry: "registered" }));
-    rerender({ auth: authOf(), lobby: true, arenaOpen: false });
+    rerender({ enabled: true, auth: authOf(), lobby: true, arenaOpen: false });
     await settle();
     expect(result.current.data).toMatchObject({ cup: { player: { code: "registered" } } });
     answerGuest(view({ guest: true }));
