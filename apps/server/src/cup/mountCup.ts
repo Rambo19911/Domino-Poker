@@ -43,6 +43,12 @@ export interface MountCupOptions {
   readonly createScheduler: () => TurnTimerScheduler;
   /** The tempo of the moves the server makes at a table: the rooms' own two numbers. */
   readonly pace: Pace;
+  /**
+   * Masks blocked words in the chat of every table: the very function the
+   * lobby's chat is given, so one list of words serves both. Left out where
+   * the lobby has none.
+   */
+  readonly chatFilter?: (text: string) => string;
   /** The loop that calls `wake`; a test gives its own to call it by hand. */
   readonly startLoop?: typeof startWakeLoop;
 }
@@ -58,7 +64,12 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
   const store = PostgresCupStore.open(options.databaseUrl);
   const service = new CupService({ store, money: wallet, clock: options.clock });
   const loop = (options.startLoop ?? startWakeLoop)(() => service.wake(), WAKE_INTERVAL_MS);
-  const tables = new CupTables({ clock: options.clock, createScheduler: options.createScheduler, pace: options.pace });
+  const tables = new CupTables({
+    clock: options.clock,
+    createScheduler: options.createScheduler,
+    pace: options.pace,
+    ...(options.chatFilter !== undefined ? { chatFilter: options.chatFilter } : {})
+  });
   return {
     tables,
     handler: createCupHandler({

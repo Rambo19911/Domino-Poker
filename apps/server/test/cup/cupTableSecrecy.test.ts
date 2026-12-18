@@ -286,7 +286,7 @@ const cupTypesSentTo = (world: NetWorld, client: Client): string[] =>
 describe("what a connection that watches is never sent, through whole matches", () => {
   it("watchers who come in the countdown, in the middle of a round and in a later round, who leave and come back, at a table with a seat on autopilot", async () => {
     const world = new NetWorld();
-    const [ann, ben, cid, dan] = (await world.connectAll(FOUR)) as [Client, Client, Client, Client];
+    const [ann, ben, , dan] = (await world.connectAll(FOUR)) as [Client, Client, Client, Client];
     const [eve, fay, gus] = (await world.connectAll(["eve", "fay", "gus"])) as [Client, Client, Client];
     const guest = await world.connect(undefined);
     const old = await world.connect("hal", { cup: false });
@@ -302,6 +302,9 @@ describe("what a connection that watches is never sent, through whole matches", 
     world.play([ann, ben, dan], () => tricksSeen(ann) >= 2 && ann.table()!.view.game.currentTrick.length === 2);
     expect(fay.watch(key)).toMatchObject({ ok: true });
     expect(fay.watched()!.view.game.currentTrick).toHaveLength(2);
+    // The chat is open to all of them while the tiles are in hands.
+    expect(ann.chat(key, "good luck, all")).toMatchObject({ ok: true });
+    expect(fay.chat(key, "hello from the stands")).toMatchObject({ ok: true });
     world.play([ann, ben, dan], () => tricksSeen(ann) >= 5);
     expect(controlSeen(ann, 2)).toBe("autopilot");
 
@@ -312,6 +315,8 @@ describe("what a connection that watches is never sent, through whole matches", 
     const tablet = await world.connect("gus");
     expect(gus.watch(key)).toMatchObject({ ok: true });
     expect(tablet.watch(key)).toMatchObject({ ok: true });
+    expect(gus.histories()[0]!.messages.map((message) => message.author.role)).toEqual(["seat", "spectator"]);
+    expect(gus.chat(key, "what did I miss?")).toMatchObject({ ok: true });
     // A watcher asks for what only a seat may, and for what nobody may.
     fay.bid(key, ann.table()!.view.game.turnId ?? "0.1", 1);
     fay.say({ type: "CUP_TABLE_PEEK", requestId: "peek", table: key, seat: 0 });
@@ -325,9 +330,11 @@ describe("what a connection that watches is never sent, through whole matches", 
     expect(watchedTricks(fay)).toBe(7);
     expect(fay.watched()!.result).toEqual(ann.table()!.result);
     // Nobody who watches is ever sent a seat's message; a guest and an old client are sent nothing of the table.
+    const forWatchers = ["CUP_TABLE_PUBLIC", "CUP_TABLE_REPLY", "CUP_TABLE_CHAT_MESSAGE", "CUP_TABLE_CHAT_HISTORY"];
     for (const watcher of [eve, fay, gus, tablet]) {
-      expect(new Set(cupTypesSentTo(world, watcher))).toEqual(new Set(["CUP_TABLE_PUBLIC", "CUP_TABLE_REPLY"]));
+      expect(cupTypesSentTo(world, watcher).filter((type) => !forWatchers.includes(type))).toEqual([]);
     }
+    expect(cupTypesSentTo(world, eve).filter((type) => type.startsWith("CUP_TABLE_CHAT"))).toEqual(["CUP_TABLE_CHAT_MESSAGE", "CUP_TABLE_CHAT_MESSAGE", "CUP_TABLE_CHAT_HISTORY", "CUP_TABLE_CHAT_MESSAGE"]);
     expect(cupTypesSentTo(world, guest)).toEqual(["CUP_TABLE_REPLY"]);
     expect(cupTypesSentTo(world, old)).toEqual([]);
   });
@@ -507,6 +514,24 @@ describe("the check itself, for what a watcher is sent", () => {
     expect(() => check(world, { userId: undefined }, message)).toThrow(/to a guest/);
     expect(() => check(world, real.to, { ...message, view: { ...message.view, tableNo: 99 } })).toThrow(/not open/);
     expect(() => check(world, real.to, seats)).toThrow(/no seat/);
+  });
+
+  it("fails a line of chat or a history that carries a tile, a seed or a field the schema does not name", async () => {
+    const { world, real } = await sample();
+    const input = world.inputs[0]!;
+    const held = expectedDeal(input, 1)[0]!;
+    const message = { id: "m1", at: 1, text: "hi", author: { role: "spectator", userId: "eve", name: "eve" } };
+    const line = { type: "CUP_TABLE_CHAT_MESSAGE", cupId: input.cupId, stage: 0, tableNo: 7, message };
+    const history = { type: "CUP_TABLE_CHAT_HISTORY", cupId: input.cupId, stage: 0, tableNo: 7, messages: [message] };
+
+    expect(check(world, real.to, line)).toBe(0);
+    expect(check(world, real.to, history)).toBe(0);
+    expect(() => check(world, real.to, { ...line, message: { ...message, tile: held } })).toThrow();
+    expect(() => check(world, real.to, { ...line, message: { ...message, author: { ...message.author, hand: [] } } })).toThrow();
+    expect(() => check(world, real.to, { ...line, message: { ...message, text: hex(input.masterSeed) } })).toThrow();
+    expect(() => check(world, real.to, { ...line, view: {} })).toThrow();
+    expect(() => check(world, real.to, { ...history, messages: [{ ...message, hand: [held] }] })).toThrow();
+    expect(() => check(world, real.to, { ...history, messages: [{ ...message, id: cup.dealSeed(input.masterSeed, 0, 7, 2, 0) }] })).toThrow();
   });
 
   it("fails a public message of the countdown that shows a tile or a count of tiles", async () => {

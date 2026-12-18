@@ -128,7 +128,10 @@ describe("CUP_MODE on: the cup's tables", () => {
   });
 
   /** The gateway with the tables of a mounted module attached, as `index.ts` attaches them. No query is made, so the database is never reached. */
-  function mounted(pace: { readonly botPaceMs: number; readonly trickPauseMs: number }): { world: NetWorld; module: CupModule } {
+  function mounted(
+    pace: { readonly botPaceMs: number; readonly trickPauseMs: number },
+    chatFilter?: (text: string) => string
+  ): { world: NetWorld; module: CupModule } {
     const modules: CupModule[] = [];
     const world = new NetWorld({
       tables: (clock) => {
@@ -143,6 +146,7 @@ describe("CUP_MODE on: the cup's tables", () => {
           trustProxy: false,
           createScheduler: clock.createScheduler,
           pace,
+          ...(chatFilter !== undefined ? { chatFilter } : {}),
           startLoop: () => ({ stop: () => Promise.resolve() })
         });
         if (module === undefined) throw new Error("the module was not mounted");
@@ -174,6 +178,22 @@ describe("CUP_MODE on: the cup's tables", () => {
     expect([...waits("bid")]).toEqual([250]);
     expect([...waits("trick")]).toEqual([900]);
     await module.stop();
+  });
+
+  it("the chat of the module's tables masks words with the filter the module was mounted with, and with none it masks nothing", async () => {
+    const texts: string[] = [];
+    for (const filter of [(text: string) => text.replace(/heck/g, "****"), undefined]) {
+      const { world, module } = mounted(PACE, filter);
+      const [ann, ben] = await world.connectAll(["ann", "ben"]);
+      const key = world.open();
+
+      ann!.chat(key, "what the heck");
+
+      texts.push(ben!.lines()[0]!.message.text);
+      await module.stop();
+    }
+
+    expect(texts).toEqual(["what the ****", "what the heck"]);
   });
 
   it("stopping the module stops its tables: no timer is left, and their players are told", async () => {

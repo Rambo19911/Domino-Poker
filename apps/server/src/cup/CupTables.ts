@@ -1,6 +1,7 @@
 import {
   cup,
   maxIdentifierLength,
+  type CupTableChatErrorCode,
   type CupTableErrorCode,
   type CupTableReplyCode,
   type CupTableWatchErrorCode
@@ -18,6 +19,7 @@ import {
   type CupTableUpdate
 } from "./CupTableHost.js";
 import { failureKind } from "./failureKind.js";
+import { TableChat } from "./tableChat.js";
 
 /**
  * The cup's live tables and the connections of the accounts that sit at them.
@@ -39,6 +41,10 @@ import { failureKind } from "./failureKind.js";
  * may watch one live table at a time, and is sent the table's public message
  * when it starts and after every update. That message is made of the public
  * view alone, once for all who watch.
+ *
+ * Each table has one chat for its seats and its watchers. A seated account
+ * writes from any of its connections, a watcher from the connection that
+ * watches; everyone at the table is sent each line.
  */
 
 /** As in the design: a connection with more than this still unsent is closed, to open again and be sent the table whole. */
@@ -78,6 +84,16 @@ export interface CupTablesDeps {
   readonly pace: Pace;
   /** One line for each failure: the table or the account, and the kind of failure. Never what a message held. */
   readonly log?: (line: string) => void;
+  /** Masks blocked words in every line of every table's chat: the function the lobby's chat is given. Left out, nothing is masked. */
+  readonly chatFilter?: (text: string) => string;
+}
+
+/** Someone at a table who may write in its chat and be answered: a seated account, or a connection that watches. */
+interface Voice {
+  /** How its lines are signed. */
+  readonly author: cup.TableChatAuthor;
+  /** The answers it was given, by request id, oldest first: a copy of a request is answered as the request was. */
+  readonly replies: Map<string, string>;
 }
 
 interface LiveTable {
@@ -89,12 +105,14 @@ interface LiveTable {
   readonly accounts: readonly string[];
   /** The version of what the table shows now: one higher with every update. */
   v: number;
-  /** For each account with a seat, and for no other: the answers it was given, by request id, oldest first. */
-  readonly replies: ReadonlyMap<string, Map<string, string>>;
-  /** The connections that watch the table. */
-  readonly watchers: Set<ExtensionLink>;
+  /** The voice of each account with a seat, and of no other. */
+  readonly seated: ReadonlyMap<string, Voice>;
+  /** The connections that watch the table, each with its voice. */
+  readonly watchers: Map<ExtensionLink, Voice>;
   /** How many of them the table takes. */
   readonly maxWatchers: number;
+  /** The one chat of its seats and its watchers. */
+  readonly chat: TableChat;
 }
 
 type Refusal = Exclude<CupTableOutcome, { readonly ok: true }>;
@@ -145,6 +163,7 @@ export class CupTables implements GatewayExtension {
   private readonly createScheduler: () => TurnTimerScheduler;
   private readonly pace: Pace;
   private readonly log: (line: string) => void;
+  private readonly chatFilter: ((text: string) => string) | undefined;
   private readonly tables = new Map<string, LiveTable>();
   /** The table each seated account sits at: one at most. */
   private readonly tableOf = new Map<string, LiveTable>();
@@ -161,6 +180,7 @@ export class CupTables implements GatewayExtension {
     this.createScheduler = deps.createScheduler;
     this.pace = deps.pace;
     this.log = deps.log ?? ((line) => console.error(line));
+    this.chatFilter = deps.chatFilter;
   }
 
   /** How many tables are live. */
@@ -196,7 +216,7 @@ export class CupTables implements GatewayExtension {
   }
 
   /**
-   * Stops a table and forgets it: its timers, its seats and its answers. Its
+   * Stops a table and forgets it: its timers, its seats, its answers and its chat. Its
    * accounts' connections and the connections that watch it are told it is
    * closed, and those watch nothing from then on. Nothing for a table that is
    * not live, so it can be called again.
@@ -214,7 +234,7 @@ export class CupTables implements GatewayExtension {
     table.v += 1;
     const closed = frameOf({ type: "CUP_TABLE_CLOSED", ...table.key, v: table.v });
     this.sendToAll(table, () => closed, () => closed);
-    for (const link of table.watchers) {
+    for (const link of table.watchers.keys()) {
       this.watching.delete(link);
     }
     table.watchers.clear();
@@ -245,6 +265,7 @@ export class CupTables implements GatewayExtension {
     }
     if (table !== undefined) {
       link.send(this.tableFrame(table, userId, []));
+      this.sendHistory(table, link);
     }
   }
 
@@ -284,11 +305,23 @@ export class CupTables implements GatewayExtension {
       return link.send(okFrame(request.requestId));
     }
     const table = this.tables.get(nameOf(request.table));
-    const known = table?.replies.get(userId);
-    if (table === undefined || known === undefined) {
+    const seated = table?.seated.get(userId);
+    if (request.type === "CUP_TABLE_CHAT_SEND") {
+      const voice = seated ?? table?.watchers.get(link);
+      if (table === undefined || voice === undefined) {
+        return refuse("CUP_TABLE_CHAT_NOT_AT_TABLE");
+      }
+      return link.send(this.answer(voice.replies, request.requestId, () => this.say(table, voice.author, request.text)));
+    }
+    if (table === undefined || seated === undefined) {
       return refuse("CUP_TABLE_NOT_SEATED");
     }
-    link.send(this.answer(table.host, userId, known, request));
+    link.send(
+      this.answer(seated.replies, request.requestId, () => {
+        const outcome = this.apply(table.host, userId, request);
+        return outcome.ok ? undefined : codeOf(outcome);
+      })
+    );
   }
 
   // ---- a table's life ----
@@ -335,16 +368,23 @@ export class CupTables implements GatewayExtension {
         host.setPresence(userId, "online");
       }
     }
-    const replies = new Map(accounts.map((userId) => [userId, new Map<string, string>()]));
+    const seated = new Map(
+      input.table.seats.flatMap((seat): [string, Voice][] =>
+        seat.kind === "user"
+          ? [[seat.userId, { author: { role: "seat", userId: seat.userId, name: input.displayNames[seat.userId]!, seat: seat.seat }, replies: new Map() }]]
+          : []
+      )
+    );
     const table: LiveTable = {
       key,
       name,
       host,
       accounts,
       v: input.dealAttempt * VERSIONS_PER_DEAL_ATTEMPT,
-      replies,
-      watchers: new Set(),
-      maxWatchers: opening.watchers === "unlimited" ? Number.POSITIVE_INFINITY : cup.CUP_TABLE_AUDIENCE.maxWatchers
+      seated,
+      watchers: new Map(),
+      maxWatchers: opening.watchers === "unlimited" ? Number.POSITIVE_INFINITY : cup.CUP_TABLE_AUDIENCE.maxWatchers,
+      chat: new TableChat(this.clock, this.chatFilter)
     };
     listed.table = table;
     this.tables.set(name, table);
@@ -388,8 +428,8 @@ export class CupTables implements GatewayExtension {
       }
       if (frameForWatchers !== undefined && table.watchers.size > 0) {
         const frame = frameForWatchers();
-        // A watcher that is closed on the way leaves the set as it is walked, which a set allows.
-        table.watchers.forEach((link) => link.send(frame));
+        // A watcher that is closed on the way leaves the map as it is walked, which a map allows.
+        table.watchers.forEach((_voice, link) => link.send(frame));
       }
     } finally {
       this.sending -= 1;
@@ -454,9 +494,10 @@ export class CupTables implements GatewayExtension {
       return "CUP_TABLE_WATCH_FULL";
     }
     this.stopWatching(link);
-    table.watchers.add(link);
+    table.watchers.set(link, { author: { role: "spectator", userId, name: link.displayId }, replies: new Map() });
     this.watching.set(link, table);
     link.send(this.publicFrame(table, []));
+    this.sendHistory(table, link);
     return undefined;
   }
 
@@ -470,17 +511,44 @@ export class CupTables implements GatewayExtension {
     return table;
   }
 
+  // ---- the chat ----
+
+  /**
+   * A line for the table's chat. If the chat takes it, everyone at the table is
+   * sent it, as the same bytes, its author too. Returns why not, if not.
+   */
+  private say(table: LiveTable, author: cup.TableChatAuthor, text: string): CupTableChatErrorCode | undefined {
+    const posted = table.chat.post(author, text);
+    if (!posted.ok) {
+      return posted.code;
+    }
+    const line = frameOf({ type: "CUP_TABLE_CHAT_MESSAGE", ...table.key, message: posted.message });
+    this.sendToAll(table, () => line, () => line);
+    return undefined;
+  }
+
+  /** The lines so far, for a connection that has just joined the table. Nothing, if there are none. */
+  private sendHistory(table: LiveTable, link: ExtensionLink): void {
+    const messages = table.chat.history();
+    if (messages.length > 0) {
+      link.send(frameOf({ type: "CUP_TABLE_CHAT_HISTORY", ...table.key, messages }));
+    }
+  }
+
   // ---- requests ----
 
-  /** The answer to a request of a seated account: the one it was given before (`known`), if it was asked before. */
-  private answer(host: CupTableHost, userId: string, known: Map<string, string>, request: SeatRequest): string {
-    const before = known.get(request.requestId);
+  /**
+   * The answer to a request of someone at a table: the one given before, if it
+   * was asked before (`known`); otherwise `act` is done, and what it returns is
+   * why the request is refused, if it is.
+   */
+  private answer(known: Map<string, string>, requestId: string, act: () => CupTableReplyCode | undefined): string {
+    const before = known.get(requestId);
     if (before !== undefined) {
       return before;
     }
-    const outcome = this.apply(host, userId, request);
-    const { requestId } = request;
-    const reply = outcome.ok ? okFrame(requestId) : replyFrame({ type: REPLY, requestId, ok: false, code: codeOf(outcome) });
+    const refused = act();
+    const reply = refused === undefined ? okFrame(requestId) : replyFrame({ type: REPLY, requestId, ok: false, code: refused });
     known.set(requestId, reply);
     for (const oldest of known.keys()) {
       if (known.size <= REMEMBERED_REPLIES) {

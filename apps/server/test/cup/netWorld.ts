@@ -24,6 +24,8 @@ export type PublicMessage = cup.PublicTableMessage;
 export type Reply = cup.TableReplyMessage;
 type Closed = Extract<cup.TableServerMessage, { readonly type: "CUP_TABLE_CLOSED" }>;
 type WatchEnded = Extract<cup.TableServerMessage, { readonly type: "CUP_TABLE_WATCH_ENDED" }>;
+export type ChatLine = Extract<cup.TableServerMessage, { readonly type: "CUP_TABLE_CHAT_MESSAGE" }>;
+export type ChatHistory = Extract<cup.TableServerMessage, { readonly type: "CUP_TABLE_CHAT_HISTORY" }>;
 
 const isCupFrame = (frame: { readonly type: string }): boolean => frame.type.startsWith(cup.CUP_MESSAGE_PREFIX);
 
@@ -115,6 +117,11 @@ export class Client implements GatewayConnection {
     return this.ask({ type: "CUP_TABLE_UNWATCH", requestId });
   }
 
+  /** Writes a line into the chat of a table. */
+  chat(table: cup.TableKey, text: string, requestId = nextRequestId()): Reply {
+    return this.ask({ type: "CUP_TABLE_CHAT_SEND", requestId, table, text });
+  }
+
   /**
    * Plays the open turn if it is this client's, from nothing but the last table
    * message it was sent: bids 1, or plays the first tile of its hand the table
@@ -200,6 +207,15 @@ export class Client implements GatewayConnection {
     return this.publics().at(-1);
   }
 
+  /** The lines of chat this connection was sent as they were written, in order. */
+  lines(): ChatLine[] {
+    return this.cupFrames().filter((frame): frame is ChatLine => frame.type === "CUP_TABLE_CHAT_MESSAGE");
+  }
+
+  histories(): ChatHistory[] {
+    return this.cupFrames().filter((frame): frame is ChatHistory => frame.type === "CUP_TABLE_CHAT_HISTORY");
+  }
+
   watchesEnded(): WatchEnded[] {
     return this.cupFrames().filter((frame): frame is WatchEnded => frame.type === "CUP_TABLE_WATCH_ENDED");
   }
@@ -262,7 +278,14 @@ export class NetWorld {
    * unless a test is about more requests than that. `tables`: the registry to
    * attach, for a test of whoever builds it; it must run on the clock it is given.
    */
-  constructor(options: { readonly messageBudget?: MessageBudget; readonly tables?: (clock: FakeClock) => CupTables } = {}) {
+  constructor(
+    options: {
+      readonly messageBudget?: MessageBudget;
+      readonly tables?: (clock: FakeClock) => CupTables;
+      /** What the tables' chats mask words with, as the lobby's chat does. Default: nothing is masked. */
+      readonly chatFilter?: (text: string) => string;
+    } = {}
+  ) {
     const clock = this.clock.now;
     const displayIds = new DisplayIdRegistry();
     this.tables =
@@ -271,7 +294,8 @@ export class NetWorld {
         clock,
         createScheduler: this.clock.createScheduler,
         pace: PACE,
-        log: (line) => this.logged.push(line)
+        log: (line) => this.logged.push(line),
+        ...(options.chatFilter !== undefined ? { chatFilter: options.chatFilter } : {})
       });
     this.sink = new RecordingSink(() => this.tables);
     this.gateway = new WebSocketGateway({

@@ -56,7 +56,17 @@ export const tableClientMessageSchema = z.discriminatedUnion("type", [
   /** The connection watches the table named, and no longer the one it watched. */
   z.object({ type: z.literal("CUP_TABLE_WATCH"), ...request }),
   /** The connection watches nothing. It names no table: a connection watches one at most. */
-  z.object({ type: z.literal("CUP_TABLE_UNWATCH"), requestId: identifier })
+  z.object({ type: z.literal("CUP_TABLE_UNWATCH"), requestId: identifier }),
+
+  // ---- what anyone at a table, seated or watching, may say ----
+
+  /**
+   * A line for the chat of the table named, from an account that sits at it or
+   * a connection that watches it. Who wrote it and in what role is the server's
+   * to say. Any string is a request: whether the text will do is the chat's to
+   * answer, with a code of its own.
+   */
+  z.object({ type: z.literal("CUP_TABLE_CHAT_SEND"), ...request, text: z.string() })
 ]);
 
 export type TableClientMessage = z.infer<typeof tableClientMessageSchema>;

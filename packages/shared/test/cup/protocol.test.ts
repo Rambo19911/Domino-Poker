@@ -380,6 +380,38 @@ describe("what a connection may ask about watching", () => {
   });
 });
 
+describe("a line a connection writes into a table's chat", () => {
+  const say = { type: "CUP_TABLE_CHAT_SEND", requestId: "r3", table: KEY, text: "gl hf" } as const;
+
+  it("names its table and carries a text, and is taken as it is", () => {
+    expect(tableClientMessageSchema.parse(overTheWire(say))).toEqual(say);
+  });
+
+  it("says nothing of its author: who wrote it and in what role is not the client's to say", () => {
+    expect(tableClientMessageSchema.parse({ ...say, author: { userId: "ann", role: "seat", seat: 0 }, name: "Ann", role: "seat" })).toEqual(say);
+  });
+
+  it("may hold any string: whether it is empty or too long is the chat's to say, with its own code", () => {
+    expect(tableClientMessageSchema.safeParse({ ...say, text: "" }).success).toBe(true);
+    expect(tableClientMessageSchema.safeParse({ ...say, text: "x".repeat(5000) }).success).toBe(true);
+  });
+
+  it.each([
+    ["a line without a table", { ...say, table: undefined }],
+    ["a line without text", { ...say, text: undefined }],
+    ["a line whose text is not a string", { ...say, text: ["gl", "hf"] }],
+    ["a line whose text is a tile", { ...say, text: { side1: 1, side2: 2 } }],
+    ["a line without a request id", { ...say, requestId: undefined }]
+  ])("refuses %s", (_what, message) => {
+    expect(tableClientMessageSchema.safeParse(message).success).toBe(false);
+  });
+
+  it("is not a room message", () => {
+    expect(say.type.startsWith(CUP_MESSAGE_PREFIX)).toBe(true);
+    expect(parseClientMessage(say).success).toBe(false);
+  });
+});
+
 describe("what a connection that watches is sent", () => {
   it("the public table message: the table as anyone sees it, with the version, the time and the hints the seats get", () => {
     const message = publicMessage();

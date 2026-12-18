@@ -340,14 +340,16 @@ const rooms = new RoomManager({
   // atvienojušies. Dod laiku refresh/reconnect atgriezties pirms forfeit/iznīcināšanas.
   abandonGraceMs: config.abandonGraceMs
 });
+// Fāze 3.2: bloķēto vārdu filtrs (admin-rediģējams saraksts) → `****`. One function for the
+// lobby's chat and for the chats of the cup's tables: one list of words serves both.
+const filterChatText = chatModeration ? (text: string) => chatModeration.filter(text) : undefined;
 const chat = new LobbyChat({
   clock,
   // Cik čata ziņas paturēt atmiņā / ielādēt no DB startā (čats pārdzīvo restartu).
   historyLimit: config.chatHistoryLimit,
   // Fāze 10.3: pieņemtā ziņa → DB (fire-and-forget).
   onMessage: (message) => persistence.chatMessage(message),
-  // Fāze 3.2: bloķēto vārdu filtrs (admin-rediģējams saraksts) → `****`.
-  ...(chatModeration ? { filterText: (text: string) => chatModeration.filter(text) } : {})
+  ...(filterChatText ? { filterText: filterChatText } : {})
 });
 const chatTranslation =
   config.translation.enabled && config.translation.projectId !== undefined
@@ -478,7 +480,8 @@ const cupModule = mountCup({
   dev: config.nodeEnv !== "production",
   trustProxy: config.trustProxy,
   createScheduler: () => new SystemTurnTimerScheduler({ clock }),
-  pace: { botPaceMs: config.botPaceMs, trickPauseMs: config.trickPauseMs }
+  pace: { botPaceMs: config.botPaceMs, trickPauseMs: config.trickPauseMs },
+  ...(filterChatText ? { chatFilter: filterChatText } : {})
 });
 // The cup's tables reach their players through the gateway, which knows them only as an extension.
 if (cupModule) {
