@@ -40,3 +40,27 @@ export const errorPayloadSchema = z.object({
 });
 
 export type ErrorPayload = z.infer<typeof errorPayloadSchema>;
+
+/**
+ * Weekly Cup: why an account may not do something in a cup right now. The server
+ * sends only the code; the client turns it into text in the player's language.
+ * A separate list on purpose: these codes travel over the cup's HTTP routes, so
+ * adding one never changes the WebSocket protocol enum above.
+ */
+export const cupErrorCodes = [
+  /** The request names a cup that is not the current one. */
+  "CUP_NOT_CURRENT",
+  "CUP_REGISTRATION_CLOSED",
+  "CUP_ALREADY_REGISTERED",
+  "CUP_INSUFFICIENT_COINS",
+  "CUP_NOT_REGISTERED",
+  /** Check-in has opened: from here the way out is not to check in. */
+  "CUP_WITHDRAW_CLOSED",
+  "CUP_CHECK_IN_NOT_OPEN",
+  "CUP_CHECK_IN_CLOSED",
+  "CUP_ALREADY_CHECKED_IN"
+] as const;
+
+export type CupErrorCode = (typeof cupErrorCodes)[number];
+
+export const cupErrorCodeSchema = z.enum(cupErrorCodes);
