@@ -48,7 +48,15 @@ export const helloSchema = z.object({
   reconnectToken: reconnectToken.optional(),
   // Opcionālā autentifikācija: ja dots derīgs tokens, serveris atrisina lietotāju
   // un pārraksta publisko displayId ar username. Nederīgs/iztrūkstošs → anonīms.
-  authToken: z.string().max(maxIdentifierLength).optional()
+  authToken: z.string().max(maxIdentifierLength).optional(),
+  /**
+   * What the client understands beyond protocol version 1, by name. The server
+   * sends a kind of message only to connections that named it, so a client
+   * built before that kind existed never receives it, and the version, which
+   * is matched exactly, never has to change. Names the server does not know
+   * are ignored.
+   */
+  capabilities: z.array(z.string().max(32)).max(16).optional()
 });
 
 export const listRoomsSchema = z.object({ type: z.literal("LIST_ROOMS") });

@@ -64,3 +64,27 @@ export const cupErrorCodes = [
 export type CupErrorCode = (typeof cupErrorCodes)[number];
 
 export const cupErrorCodeSchema = z.enum(cupErrorCodes);
+
+/**
+ * Weekly Cup: why a cup table did not do what a connection asked of it. These
+ * travel over the socket in the table's own reply, never in an `ERROR` event,
+ * so adding one changes neither enum above.
+ */
+export const cupTableErrorCodes = [
+  /** The message is not one the table knows, or a field of it is missing or out of range. */
+  "CUP_TABLE_BAD_REQUEST",
+  /** The connection is not signed in: a seat belongs to an account. */
+  "CUP_TABLE_SIGN_IN_REQUIRED",
+  /** The account holds no seat at the table named, or no such table is being played. */
+  "CUP_TABLE_NOT_SEATED",
+  /** No turn is open, or the open turn is another seat's. */
+  "CUP_TABLE_NOT_YOUR_TURN",
+  /** The turn the request was made for is over: the seat has moved or its clock ran out. */
+  "CUP_TABLE_TURN_PASSED",
+  /** The game does not allow this bid or this tile now. */
+  "CUP_TABLE_MOVE_REJECTED"
+] as const;
+
+export type CupTableErrorCode = (typeof cupTableErrorCodes)[number];
+
+export const cupTableErrorCodeSchema = z.enum(cupTableErrorCodes);

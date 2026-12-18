@@ -1,0 +1,216 @@
+/**
+ * A cup table over the socket: what the connection of a seated account is sent
+ * and what it may send. Each schema here is the whole list of what its message
+ * may carry: a field that is not named is dropped as the message is parsed.
+ *
+ * The table message is always the seat's whole view, so any one of them is
+ * enough to draw the table; the events beside it only say what just happened,
+ * for a screen that wants to animate it. There is no delta to apply and so no
+ * gap to recover from: a connection that missed messages needs only the next.
+ */
+import { z } from "zod";
+
+import { maxIdentifierLength } from "../clientMessages.js";
+import { cupTableErrorCodeSchema } from "../errors.js";
+import type { MatchResult } from "./table.js";
+
+/** What a client names in HELLO `capabilities` to be sent cup messages. */
+export const CUP_CAPABILITY = "cup1";
+
+/** Every cup message type, either way, starts with this; no other message type does. */
+export const CUP_MESSAGE_PREFIX = "CUP_";
+
+const identifier = z.string().min(1).max(maxIdentifierLength);
+const pip = z.number().int().min(0).max(6);
+const tile = z.object({ side1: pip, side2: pip });
+const seatNo = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
+
+const tableKey = {
+  cupId: identifier,
+  /** Index of the stage, from 0. */
+  stage: z.number().int().min(0),
+  /** From 1. */
+  tableNo: z.number().int().min(1)
+};
+
+// ---- what a seated account may send ----
+
+/**
+ * Every request names the table it is for, so one meant for a table the account
+ * has left can never land on its next one, and carries an id the answer repeats.
+ */
+const request = { requestId: identifier, table: z.object(tableKey) };
+
+/** `turnId` is the turn the client saw open: `view.game.turnId`. */
+const turn = { ...request, turnId: identifier };
+
+export const tableClientMessageSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("CUP_TABLE_BID"), ...turn, bid: z.number().int().min(0).max(7) }),
+  z.object({ type: z.literal("CUP_TABLE_MOVE"), ...turn, tile, declaredNumber: pip.optional() }),
+  /** "I'm back": the account takes its seat back from the autopilot. */
+  z.object({ type: z.literal("CUP_TABLE_RESUME"), ...request })
+]);
+
+export type TableClientMessage = z.infer<typeof tableClientMessageSchema>;
+
+// ---- what its connection is sent ----
+
+const moment = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("countdown"), startsAt: z.number() }),
+  z.object({ kind: z.literal("dealing"), until: z.number() }),
+  z.object({ kind: z.literal("play") }),
+  z.object({ kind: z.literal("round_result"), round: z.number().int(), until: z.number().optional() }),
+  z.object({ kind: z.literal("over") })
+]);
+
+const seatAtPlay = {
+  seat: seatNo,
+  bid: z.number().int(),
+  tricksWon: z.number().int(),
+  points: z.number().int(),
+  handCount: z.number().int().min(0)
+};
+
+const seat = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("user"),
+    ...seatAtPlay,
+    userId: z.string(),
+    displayName: z.string(),
+    control: z.enum(["player", "autopilot"]),
+    presence: z.enum(["online", "offline"])
+  }),
+  z.object({ kind: z.literal("filler"), ...seatAtPlay })
+]);
+
+const playedTile = z.object({ tile, playerIndex: z.number().int(), declaredNumber: pip.optional() });
+
+const trickValidation = z.object({
+  isValid: z.boolean(),
+  actualWinnerIndex: z.number().int(),
+  expectedWinnerIndex: z.number().int(),
+  errorMessage: z.string().optional()
+});
+
+/** `PublicGame` of `table`: every index in it is a seat number. */
+const game = z.object({
+  phase: z.enum(["bidding", "playing", "roundEnd", "gameEnd"]),
+  currentRound: z.number().int(),
+  totalRounds: z.number().int(),
+  dealerIndex: z.number().int(),
+  currentPlayerIndex: z.number().int(),
+  trickLeaderIndex: z.number().int(),
+  requiredNumber: z.number().optional(),
+  leadTile: tile.optional(),
+  isTrumpLead: z.boolean(),
+  isAceLead: z.boolean(),
+  lastRoundWinnerIndex: z.number().optional(),
+  currentTrick: z.array(playedTile).readonly(),
+  completedTricks: z.array(z.array(playedTile).readonly()).readonly(),
+  trickWinners: z.array(z.number().int()).readonly(),
+  trickValidations: z.array(trickValidation).readonly(),
+  eventSeq: z.number().int(),
+  deadlineAt: z.number().optional(),
+  turnId: z.string().optional()
+});
+
+/** `SeatTableView` of `table`: the table as anyone sees it and the viewer's own hand. */
+const seatTableView = z.object({
+  ...tableKey,
+  moment,
+  seats: z.tuple([seat, seat, seat, seat]).readonly(),
+  game,
+  you: z.object({ seat: seatNo, hand: z.array(tile).readonly() })
+});
+
+/**
+ * What just happened at the table, for animation only: the view beside it
+ * already shows the outcome. A seat is named by its number. That a round was
+ * dealt or is over, and that the match is over, is the view's `moment`.
+ */
+const tableEvent = z.discriminatedUnion("type", [
+  /** A turn opened for the seat. */
+  z.object({ type: z.literal("turn"), seat: seatNo }),
+  z.object({ type: z.literal("bid"), seat: seatNo, bid: z.number().int() }),
+  z.object({ type: z.literal("move"), seat: seatNo, tile, declaredNumber: pip.optional() }),
+  /** The seat's move clock ran out; the bid or move that follows was made for it. */
+  z.object({ type: z.literal("timeout"), seat: seatNo }),
+  /** The seat took the trick. */
+  z.object({ type: z.literal("trick"), seat: seatNo })
+]);
+
+export type TableEvent = z.infer<typeof tableEvent>;
+
+const score = { seat: seatNo, points: z.number().int(), exactBids: z.number().int(), lastRoundPoints: z.number().int() };
+
+const tableResult = z.object({
+  /** The four seats, best first. Places count people only: a bot is listed where its score puts it and holds none. */
+  ranking: z
+    .array(
+      z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("user"), ...score, userId: z.string(), place: z.number().int().min(1) }),
+        z.object({ kind: z.literal("filler"), ...score })
+      ])
+    )
+    .length(4)
+});
+
+export type TableResultView = z.infer<typeof tableResult>;
+
+const seatTableMessage = z.object({
+  type: z.literal("CUP_TABLE"),
+  /**
+   * The table's version. It grows with every message the table sends, so a
+   * message whose `v` is not above the last one seen is stale or a copy.
+   */
+  v: z.number().int().min(0),
+  /** The server's clock as the message was made: every instant in the view is on this clock. */
+  serverNow: z.number(),
+  view: seatTableView,
+  events: z.array(tableEvent),
+  /** There from the moment the match is over. */
+  result: tableResult.optional()
+});
+
+/** The table as its seat sees it. The first one a connection is sent has no events. */
+export type SeatTableMessage = z.infer<typeof seatTableMessage>;
+
+/** The table is no longer played on this server: nothing more will come from it. */
+const tableClosedMessage = z.object({ type: z.literal("CUP_TABLE_CLOSED"), ...tableKey, v: z.number().int().min(0) });
+
+/**
+ * The answer to one request, sent to the connection that made it. A request
+ * that could not be read is refused too, with its id if that much was readable.
+ */
+const tableReplyMessage = z.union([
+  z.object({ type: z.literal("CUP_TABLE_REPLY"), requestId: identifier, ok: z.literal(true) }),
+  z.object({
+    type: z.literal("CUP_TABLE_REPLY"),
+    requestId: identifier.optional(),
+    ok: z.literal(false),
+    code: cupTableErrorCodeSchema
+  })
+]);
+
+export type TableReplyMessage = z.infer<typeof tableReplyMessage>;
+
+export const tableServerMessageSchema = z.union([seatTableMessage, tableClosedMessage, tableReplyMessage]);
+
+export type TableServerMessage = z.infer<typeof tableServerMessageSchema>;
+
+/**
+ * The result as the table's accounts are shown it. Written out field by field:
+ * a `MatchResult` also holds each person's tie key, which is drawn from the
+ * cup's seed and is nobody's to see before the cup is paid.
+ */
+export function tableResultView(result: MatchResult): TableResultView {
+  return {
+    ranking: result.ranking.map((ranked) => {
+      const { seat: seatNumber, points, exactBids, lastRoundPoints } = ranked;
+      const scored = { seat: seatNumber, points, exactBids, lastRoundPoints };
+      return ranked.kind === "user"
+        ? { kind: "user", ...scored, userId: ranked.userId, place: ranked.place }
+        : { kind: "filler", ...scored };
+    })
+  };
+}
