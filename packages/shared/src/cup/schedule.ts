@@ -4,6 +4,7 @@
  * A future start is kept as wall-clock time in a zone; the UTC instant is
  * derived from it. Zone arithmetic uses `Intl.DateTimeFormat` only, and there
  * is no clock here: "now" is always an argument. Instants are Unix milliseconds.
+ * Zone offsets are taken to be whole minutes, which every zone has been since 1972.
  *
  * Around a daylight-saving change:
  * - a local time the clock skips starts later by the length of the jump
@@ -58,15 +59,14 @@ export function deadlines(startsAt: number): StartDeadlines {
 
 /** What a clock in `timeZone` shows at `instant`. */
 export function localTime(instant: number, timeZone: string): LocalDateTime {
-  const { year, month, day, hour, minute } = clockOf(timeZone)(instant);
-  return { year, month, day, hour, minute };
+  return clockOf(timeZone)(instant);
 }
 
 /** The instant a clock in `timeZone` shows `local` (see the top for skipped and repeated times). */
 export function instantOf(local: LocalDateTime, timeZone: string): number {
   const clock = clockOf(timeZone);
   const offsetAt = (instant: number): number => asUtc(clock(instant)) - instant;
-  const wall = asUtc({ ...local, second: 0 });
+  const wall = asUtc(local);
   // The zone's offset a day earlier and a day later: the same unless a change is near.
   const earlierRule = wall - offsetAt(wall - DAY_MS);
   const laterRule = wall - offsetAt(wall + DAY_MS);
@@ -75,9 +75,7 @@ export function instantOf(local: LocalDateTime, timeZone: string): number {
   return shown.length > 0 ? Math.min(...shown) : earlierRule;
 }
 
-type Clock = (instant: number) => LocalDateTime & { readonly second: number };
-
-function clockOf(timeZone: string): Clock {
+function clockOf(timeZone: string): (instant: number) => LocalDateTime {
   const format = new Intl.DateTimeFormat("en-US", {
     timeZone,
     calendar: "gregory",
@@ -86,28 +84,20 @@ function clockOf(timeZone: string): Clock {
     month: "numeric",
     day: "numeric",
     hour: "numeric",
-    minute: "numeric",
-    second: "numeric"
+    minute: "numeric"
   });
   return (instant) => {
     const read: Record<string, number> = {};
     for (const part of format.formatToParts(instant)) {
       read[part.type] = Number(part.value);
     }
-    return {
-      year: read.year!,
-      month: read.month!,
-      day: read.day!,
-      hour: read.hour!,
-      minute: read.minute!,
-      second: read.second!
-    };
+    return { year: read.year!, month: read.month!, day: read.day!, hour: read.hour!, minute: read.minute! };
   };
 }
 
-/** The wall-clock fields read as if they were UTC, whole seconds. */
-function asUtc(local: LocalDateTime & { readonly second: number }): number {
-  return Date.UTC(local.year, local.month - 1, local.day, local.hour, local.minute, local.second);
+/** The wall-clock fields read as if they were UTC. */
+function asUtc(local: LocalDateTime): number {
+  return Date.UTC(local.year, local.month - 1, local.day, local.hour, local.minute);
 }
 
 function daysLater(date: LocalDate, days: number): LocalDate {

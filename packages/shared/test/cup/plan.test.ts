@@ -144,6 +144,16 @@ describe("plan: every field from 1 to 2 000", () => {
     }
   });
 
+  it("from the minimum field of 9 up, leaves at most one seat per table to a bot", () => {
+    for (const n of fields.filter((field) => field >= 9)) {
+      const heats = plan(n)[0]!;
+      // People are spread evenly, so the emptiest table has floor(n / tables) of them.
+      expect(Math.floor(n / heats.tables), `n=${n}`).toBeGreaterThanOrEqual(3);
+    }
+    // Below the minimum it can be two: 5 players sit 3 and 2.
+    expect(Math.floor(5 / plan(5)[0]!.tables)).toBe(2);
+  });
+
   it("never promises more runner-up places than there are heats tables", () => {
     for (const n of fields.filter((field) => field > 4)) {
       const heats = plan(n)[0]!;

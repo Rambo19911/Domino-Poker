@@ -127,6 +127,24 @@ describe("nextStart: local times the clock skips or repeats", () => {
     expect(wall(start, "Australia/Lord_Howe")).toBe("Sun 2026-10-04 02:45");
   });
 
+  it("counts the day in the zone when UTC is already a day ahead", () => {
+    // Saturday 19:00 in New York is Sunday 00:00 UTC: the cup is in one hour, not next week.
+    expect(utc(nextStart(SATURDAY_20, "America/New_York", at("2026-12-20T00:00:00Z")))).toBe("2026-12-20T01:00:00.000Z");
+    // One hour later it has started; the next one is a week on.
+    expect(utc(nextStart(SATURDAY_20, "America/New_York", at("2026-12-20T01:00:00Z")))).toBe("2026-12-27T01:00:00.000Z");
+  });
+
+  it("uses the new offset for a start later on the day the clocks change", () => {
+    const sunday20: WeeklyRule = { weekday: 7, hour: 20, minute: 0 };
+
+    // Riga went to summer time at 03:00 that morning: 20:00 is 17:00 UTC.
+    expect(utc(nextStart(sunday20, RIGA, at("2026-03-28T12:00:00Z")))).toBe("2026-03-29T17:00:00.000Z");
+    // Riga went back to winter time at 04:00 that morning: 20:00 is 18:00 UTC.
+    expect(utc(nextStart(sunday20, RIGA, at("2026-10-24T12:00:00Z")))).toBe("2026-10-25T18:00:00.000Z");
+    // And the old offset for a start on the day before a change.
+    expect(utc(nextStart(SATURDAY_20, RIGA, at("2026-10-24T12:00:00Z")))).toBe("2026-10-24T17:00:00.000Z");
+  });
+
   it("works west of Greenwich and with a half-hour offset", () => {
     // 20:00 in New York is 01:00 UTC on Sunday in winter, 00:00 UTC in summer.
     expect(utc(nextStart(SATURDAY_20, "America/New_York", at("2026-12-17T12:00:00Z")))).toBe("2026-12-20T01:00:00.000Z");

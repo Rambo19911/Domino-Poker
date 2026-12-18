@@ -72,10 +72,15 @@ describe("splitPool", () => {
   });
 
   it("stays exact when pool times weight no longer fits a double", () => {
-    const pool = Number.MAX_SAFE_INTEGER;
-    const prizes = splitPool(pool, CUP_WEIGHTS);
+    // Multiplying first goes wrong here: for the largest safe pool less 11 it pays 4th place one coin short.
+    for (let below = 0; below <= 100; below += 1) {
+      const pool = Number.MAX_SAFE_INTEGER - below;
+      for (const weights of [CUP_WEIGHTS, [7, 5, 3, 2, 1]]) {
+        const prizes = splitPool(pool, weights);
 
-    expect(prizes).toEqual(exactSplit(pool, CUP_WEIGHTS));
-    expect(prizes.reduce((total, prize) => total + BigInt(prize), 0n)).toBe(BigInt(pool));
+        expect(prizes, `largest safe pool - ${below} by ${weights}`).toEqual(exactSplit(pool, weights));
+        expect(prizes.reduce((total, prize) => total + BigInt(prize), 0n)).toBe(BigInt(pool));
+      }
+    }
   });
 });
