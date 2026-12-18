@@ -95,6 +95,33 @@
   --danger-soft-rgb: 214 78 78;      /* mīksts sarkans (MP danger zona) */
   --muted-rgb: 120 120 120;          /* neitrāls pelēks (settings track/disabled) */
   --white: #ffffff;                  /* tīrs balts (augsta kontrasta teksts uz krāsas) */
+
+  /* ── Weekly Cup ──────────────────────────────────────────────────────────────
+     Status colours of the cup. They mean the same in every theme; a theme only
+     moves a value where its own accent would be mistaken for it (see the
+     `.lobbyShell` blocks below).
+       live     something is happening now (pulsing dot, live chip)
+       gold     prize money and the final
+       through  in the cup, advanced
+       out      out of the cup
+       line     the line between those who advance and those who do not
+       layer    the dark layer the cup's pages are drawn on */
+  --cup-live: #ff5d73;
+  --cup-live-rgb: 255 93 115;
+  --cup-gold: #d6ad47;
+  --cup-gold-rgb: 214 173 71;
+  --cup-through: #5effd8;
+  --cup-through-rgb: 94 255 216;
+  --cup-out: #9aa3a0;
+  --cup-out-rgb: 154 163 160;
+  --cup-line: #e8ecea;
+  --cup-line-rgb: 232 236 234;
+  --cup-layer: #07100d;
+  --cup-layer-rgb: 7 16 13;
+  /* An avatar without a picture: initials on a colour taken from the name. Only
+     the hue changes; these keep white initials readable on any of them. */
+  --avatar-initials-fill: 38% 30%;
+  --avatar-initials-ring: 45% 58%;
   --accent-green: #2e9e4f;           /* spilgts zaļš (= --accent-green-rgb, solid forma) */
   --danger-text: #f0b4b4;            /* gaišs sarkans teksts (MP atvienots/noraidīts) */
   --danger-text-coral: #e8736a;      /* korala sarkans teksts (MP mobilais) */
@@ -229,6 +256,13 @@
   --wheel-arc-bottom-rgb: 8 56 47;
   --coin: #d6ad47;
   --coin-rgb: 214 173 71;
+  /* Weekly Cup: "through" is the lobby's own accent here. */
+  --cup-live: #ff5d73; --cup-live-rgb: 255 93 115;
+  --cup-gold: #d6ad47; --cup-gold-rgb: 214 173 71;
+  --cup-through: #5effd8; --cup-through-rgb: 94 255 216;
+  --cup-out: #9aa3a0; --cup-out-rgb: 154 163 160;
+  --cup-line: #e8ecea; --cup-line-rgb: 232 236 234;
+  --cup-layer: #07100d; --cup-layer-rgb: 7 16 13;
 }
 
 .mpLobby {               /* mp-lobby.svg — violets/zils/lavanda; akcents = violets */
@@ -301,6 +335,13 @@
   --felt: #241726; --felt-rgb: 36 23 38;
   --wheel-arc-top-rgb: 46 29 49; --wheel-arc-bottom-rgb: 30 19 32;
   --coin: #d6ad47; --coin-rgb: 214 173 71;
+  /* Weekly Cup: the accent is pink, so live moves to an orange red. */
+  --cup-live: #ff6a4d; --cup-live-rgb: 255 106 77;
+  --cup-gold: #d6ad47; --cup-gold-rgb: 214 173 71;
+  --cup-through: #c98bd4; --cup-through-rgb: 201 139 212;
+  --cup-out: #a59aa8; --cup-out-rgb: 165 154 168;
+  --cup-line: #ece8ee; --cup-line-rgb: 236 232 238;
+  --cup-layer: #0f0a10; --cup-layer-rgb: 15 10 16;
 }
 [data-theme="bubbles"] .mpLobby {
   --bg-mp-lobby: url("/assets/backgrounds/themes/bubbles/mp-lobby.svg?v=1"); --scrim: 0.45;
@@ -336,6 +377,13 @@
   --felt: #241a12; --felt-rgb: 36 26 18;
   --wheel-arc-top-rgb: 46 33 23; --wheel-arc-bottom-rgb: 28 20 14;
   --coin: #d6ad47; --coin-rgb: 214 173 71;
+  /* Weekly Cup: the accent is a warm yellow, so prize gold turns pale. */
+  --cup-live: #ff5d73; --cup-live-rgb: 255 93 115;
+  --cup-gold: #f6ecc8; --cup-gold-rgb: 246 236 200;
+  --cup-through: #ffcb58; --cup-through-rgb: 255 203 88;
+  --cup-out: #a8a096; --cup-out-rgb: 168 160 150;
+  --cup-line: #eeeae4; --cup-line-rgb: 238 234 228;
+  --cup-layer: #0f0b07; --cup-layer-rgb: 15 11 7;
 }
 [data-theme="twilight"] .mpLobby {
   --bg-mp-lobby: url("/assets/backgrounds/themes/twilight/mp-lobby.svg?v=1"); --scrim: 0.55;
@@ -371,6 +419,13 @@
   --felt: #222222; --felt-rgb: 34 34 34;
   --wheel-arc-top-rgb: 44 44 44; --wheel-arc-bottom-rgb: 28 28 28;
   --coin: #d6ad47; --coin-rgb: 214 173 71;
+  /* Weekly Cup: the accent is lemon yellow, so prize gold turns to amber. */
+  --cup-live: #ff5d73; --cup-live-rgb: 255 93 115;
+  --cup-gold: #f2a03d; --cup-gold-rgb: 242 160 61;
+  --cup-through: #ffe34d; --cup-through-rgb: 255 227 77;
+  --cup-out: #a0a0a0; --cup-out-rgb: 160 160 160;
+  --cup-line: #ececec; --cup-line-rgb: 236 236 236;
+  --cup-layer: #0b0b0b; --cup-layer-rgb: 11 11 11;
 }
 [data-theme="rain"] .mpLobby {
   --bg-mp-lobby: url("/assets/backgrounds/themes/rain/mp-lobby.svg?v=1"); --scrim: 0.52;
@@ -406,6 +461,13 @@
   --felt: #241c10; --felt-rgb: 36 28 16;
   --wheel-arc-top-rgb: 46 36 21; --wheel-arc-bottom-rgb: 28 22 14;
   --coin: #d6ad47; --coin-rgb: 214 173 71;
+  /* Weekly Cup: the accent is orange, so live moves to a magenta red. */
+  --cup-live: #ff4f9a; --cup-live-rgb: 255 79 154;
+  --cup-gold: #f3dc8f; --cup-gold-rgb: 243 220 143;
+  --cup-through: #fe7a00; --cup-through-rgb: 254 122 0;
+  --cup-out: #a8a094; --cup-out-rgb: 168 160 148;
+  --cup-line: #eeeae2; --cup-line-rgb: 238 234 226;
+  --cup-layer: #0f0b06; --cup-layer-rgb: 15 11 6;
 }
 [data-theme="pop-out"] .mpLobby {
   --bg-mp-lobby: url("/assets/backgrounds/themes/pop-out/mp-lobby.svg?v=1"); --scrim: 0.50;
@@ -441,6 +503,13 @@
   --felt: #262626; --felt-rgb: 38 38 38;
   --wheel-arc-top-rgb: 48 48 48; --wheel-arc-bottom-rgb: 30 30 30;
   --coin: #d6ad47; --coin-rgb: 214 173 71;
+  /* Weekly Cup: the accent is grey, so "through" takes the functional green. */
+  --cup-live: #ff5d73; --cup-live-rgb: 255 93 115;
+  --cup-gold: #d6ad47; --cup-gold-rgb: 214 173 71;
+  --cup-through: #46c46a; --cup-through-rgb: 70 196 106;
+  --cup-out: #8f9296; --cup-out-rgb: 143 146 150;
+  --cup-line: #ececec; --cup-line-rgb: 236 236 236;
+  --cup-layer: #0c0c0c; --cup-layer-rgb: 12 12 12;
 }
 [data-theme="confetti"] .mpLobby {
   --bg-mp-lobby: url("/assets/backgrounds/themes/confetti/mp-lobby.svg?v=1"); --scrim: 0.48;
@@ -476,6 +545,13 @@
   --felt: #1a1a1a; --felt-rgb: 26 26 26;
   --wheel-arc-top-rgb: 36 36 36; --wheel-arc-bottom-rgb: 22 22 22;
   --coin: #d6ad47; --coin-rgb: 214 173 71;
+  /* Weekly Cup */
+  --cup-live: #ff5d73; --cup-live-rgb: 255 93 115;
+  --cup-gold: #d6ad47; --cup-gold-rgb: 214 173 71;
+  --cup-through: #c0f6d2; --cup-through-rgb: 192 246 210;
+  --cup-out: #9a9f9c; --cup-out-rgb: 154 159 156;
+  --cup-line: #ececec; --cup-line-rgb: 236 236 236;
+  --cup-layer: #090909; --cup-layer-rgb: 9 9 9;
 }
 [data-theme="luminous"] .mpLobby {
   --bg-mp-lobby: url("/assets/backgrounds/themes/luminous/mp-lobby.svg?v=1"); --scrim: 0.22;
