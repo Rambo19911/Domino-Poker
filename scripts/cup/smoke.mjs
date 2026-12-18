@@ -5,6 +5,10 @@
 // It also proves the Weekly Cup's money through the same doors: a seeded account
 // registers, the balance drops by exactly the entry fee, and so on (see below).
 //
+// The full run also proves the conductor: it brings the start of the cup near,
+// checks three of the six seeded accounts in, and waits for the server to cancel
+// the cup at its start by itself, since fewer than nine came.
+//
 // The full run restarts the stack and DROPS the Docker test database (it proves
 // that data survives cup:down + cup:up and does not survive cup:reset).
 // `npm run cup:smoke -- --quick` skips that part and leaves the data alone: the
@@ -116,6 +120,32 @@ function runStack(command) {
     stdio: "inherit"
   });
   assert.equal(result.status, 0, `npm run cup:${command} failed`);
+}
+
+/** `npm run cup:near`: the start of the open cup, brought to the first whole minute at least `seconds` away. */
+function bringStartNear(seconds) {
+  const result = spawnSync(process.execPath, [join(repoRoot, "scripts/cup/stack.mjs"), "near", String(seconds)], {
+    encoding: "utf8"
+  });
+  assert.equal(result.status, 0, `npm run cup:near failed: ${result.stderr}`);
+  const { cupId, startsAt } = JSON.parse(result.stdout.trim().split("\n").at(-1));
+  assert.ok(typeof cupId === "string" && Number.isSafeInteger(startsAt), "cup:near did not say what it did");
+  return { cupId, startsAt };
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
+
+/** Asks again and again until the answer passes, at most for `timeoutMs`; returns the answer that passed. */
+async function until(ask, passes, timeoutMs, everyMs = 250) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const answer = await ask();
+    if (passes(answer)) {
+      return answer;
+    }
+    assert.ok(Date.now() < deadline, `still not so after ${timeoutMs} ms: ${JSON.stringify(answer.cup ?? answer)}`);
+    await sleep(everyMs);
+  }
 }
 
 async function login(account, ca) {
@@ -388,6 +418,86 @@ if (quick) {
     });
   }
 } else {
+  // --- Weekly Cup: the conductor. The server plays the cup; the smoke only watches. ---
+  if (cupExpectation === undefined) {
+    console.log(
+      "skip - Weekly Cup conductor checks: they need a cup that is open for registration: " +
+        "npm run cup:reset, then npm run cup:up."
+    );
+  } else {
+    const { cupId } = cupExpectation;
+    /** The six seeded accounts, signed in: the first three will check in. */
+    const players = [];
+    let near;
+
+    await check("all six seeded accounts are registered, and nobody else is", async () => {
+      for (const seeded of readSeedAccounts()) {
+        const known = { [account.username]: token, [cupAccount.username]: cupToken }[seeded.username];
+        const session = known ?? (await login(seeded, ca));
+        const view = await cupCommand("register", cupId, session, ca);
+        assert.equal(view.me.entry.state, "registered");
+        players.push({ username: seeded.username, token: session, balance: await balanceOf(session, ca) });
+      }
+      const { cup } = await cupView(undefined, ca);
+      assert.equal(
+        cup.entries,
+        players.length,
+        "accounts outside the seed file are in the cup: start from an empty database (npm run cup:reset)"
+      );
+    });
+
+    await check("cup:near brings the start near, and check-in opens with the seed's commitment published", async () => {
+      near = bringStartNear(20);
+      assert.equal(near.cupId, cupId, "cup:near moved another cup");
+      const { cup } = await until(() => cupView(undefined, ca), (view) => view.cup.state === "check_in", 10_000);
+      assert.equal(cup.startsAt, near.startsAt);
+      assert.match(cup.seedCommitment, /^[0-9a-f]{64}$/u);
+    });
+
+    await check("three accounts check in: fewer than the nine a cup needs", async () => {
+      for (const player of players.slice(0, 3)) {
+        const view = await cupCommand("check-in", cupId, player.token, ca);
+        assert.equal(view.me.entry.state, "checked_in");
+      }
+      const { cup } = await cupView(undefined, ca);
+      assert.deepEqual([cup.entries, cup.checkedIn], [6, 3]);
+    });
+
+    await check("at its start instant the server cancels the cup by itself", async () => {
+      await sleep(near.startsAt - Date.now());
+      const { cup } = await until(() => cupView(undefined, ca), (view) => view.cup.state !== "check_in", 15_000, 100);
+      const lateMs = Date.now() - near.startsAt;
+      assert.equal(cup.state, "cancelled", `the cup is "${cup.state}" after its start`);
+      assert.ok(lateMs < 5_000, `the cup was cancelled only ${lateMs} ms after its start`);
+      console.log(`     seen cancelled ${lateMs} ms after the start instant`);
+    });
+
+    await check("a cancelled cup: who checked in and who did not, every fee still held, every command refused", async () => {
+      for (const [index, player] of players.entries()) {
+        const view = await cupView(player.token, ca);
+        assert.equal(view.cup.id, cupId);
+        assert.equal(view.me.entry.state, index < 3 ? "checked_in" : "no_show", player.username);
+        assert.equal(view.me.standing, undefined, "an account of a cup that was never drawn has a standing");
+        assert.deepEqual(
+          [view.me.actions.register.allowed, view.me.actions.withdraw.allowed, view.me.actions.checkIn.allowed],
+          [false, false, false]
+        );
+        // Refunds of a cancelled cup are not built yet: until then the fee is held.
+        assert.equal(await balanceOf(player.token, ca), player.balance, `balance of ${player.username}`);
+      }
+      const refused = await cupCall("POST", "/cup/withdraw", { token: players[0].token, json: { cupId }, ca });
+      assert.equal(refused.status, 409);
+      assert.match(refused.body.error, /^CUP_/u);
+      // The restart below must find the same: a cancelled cup stays the current cup.
+      const mine = await cupView(cupToken, ca);
+      cupExpectation = { ...cupExpectation, entry: mine.me.entry, state: "cancelled" };
+      // Check-in gave the cup a seed: still no answer carries it.
+      for (const body of cupBodies) {
+        assert.doesNotMatch(body, /"seed"/u);
+      }
+    });
+  }
+
   await check("data survives cup:down + cup:up", async () => {
     runStack("down");
     runStack("up");
@@ -395,6 +505,7 @@ if (quick) {
     if (cupExpectation !== undefined) {
       const view = await cupView(cupToken, ca);
       assert.equal(view.cup.id, cupExpectation.cupId, "another cup is current after the restart");
+      assert.equal(view.cup.state, cupExpectation.state ?? view.cup.state, "the cup's state did not survive the restart");
       assert.deepEqual(view.me.entry, cupExpectation.entry, "the cup entry did not survive the restart");
       assert.equal(await balanceOf(cupToken, ca), cupExpectation.balance, "the fee did not survive the restart");
     }

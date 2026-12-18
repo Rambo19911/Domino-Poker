@@ -1,4 +1,4 @@
-// npm run cup:up | cup:down | cup:reset - the Docker test environment (deploy/DOCKER.md).
+// npm run cup:up | cup:down | cup:reset | cup:near - the Docker test environment (deploy/DOCKER.md).
 
 import { spawnSync } from "node:child_process";
 
@@ -88,7 +88,26 @@ function reset() {
   console.log(`Removed the database volume ${DB_VOLUME}. The next cup:up starts empty.`);
 }
 
-const commands = { up, down, reset };
+/**
+ * Brings the start of the cup that is open for registration near: the first whole
+ * minute at least `seconds` away (see scripts/cup/near.mjs, which checks the number).
+ * Only this test environment has such a command; the server has no part in it.
+ */
+function near() {
+  const seconds = process.argv[3];
+  compose([
+    "exec",
+    "--no-TTY",
+    "--env",
+    "CUP_TEST_ENVIRONMENT=docker",
+    "server",
+    "node",
+    "/cup/near.mjs",
+    ...(seconds === undefined ? [] : [seconds])
+  ]);
+}
+
+const commands = { up, down, reset, near };
 const name = process.argv[2] ?? "";
 if (!Object.hasOwn(commands, name)) {
   console.error(`Usage: node scripts/cup/stack.mjs <${Object.keys(commands).join("|")}>`);

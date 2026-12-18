@@ -46,6 +46,8 @@ services:
       # deploy/Dockerfile builds. `npm run cup:up` runs /cup/seed.mjs after the start.
       - ../scripts/cup/seed.mjs:/cup/seed.mjs:ro
       - ./docker.seed.json:/cup/seed.json:ro
+      # `npm run cup:near` runs this to bring the start of the Weekly Cup near.
+      - ../scripts/cup/near.mjs:/cup/near.mjs:ro
     depends_on:
       db:
         condition: service_healthy

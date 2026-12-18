@@ -16,7 +16,8 @@ Run them from the repository root. Docker Desktop must be running.
 | `npm run cup:up` | Builds the images, starts everything, waits until every service is healthy, seeds the test accounts. Safe to run again: it rebuilds only what changed and seeds nothing twice. |
 | `npm run cup:down` | Stops and removes the containers. The data stays. |
 | `npm run cup:reset` | `cup:down`, then drops the database. The next `cup:up` starts empty and seeds again. |
-| `npm run cup:smoke` | Checks the running environment from the host, through Caddy. **The full run restarts the stack and drops the test database** (it proves that data survives `cup:down` + `cup:up` and does not survive `cup:reset`). |
+| `npm run cup:near` | Brings the start of the Weekly Cup near: the cup that is open for registration starts at the first whole minute at least 20 seconds away (`npm run cup:near -- 90`: at least 90). Check-in opens at once. Only this environment has it. |
+| `npm run cup:smoke` | Checks the running environment from the host, through Caddy. **The full run restarts the stack and drops the test database** (it proves that data survives `cup:down` + `cup:up` and does not survive `cup:reset`), and it uses up the cup: it brings its start near and lets the server cancel it. |
 | `npm run cup:smoke -- --quick` | The same checks without the restart and the reset. Leaves the data alone: the account it registers for the Weekly Cup (`cup_p4`) ends in the cup or out of it as it was found, with the same balance. |
 
 Logs and status work with plain Compose:
@@ -59,16 +60,30 @@ times. An account that has spent its coins gets them back with `npm run cup:rese
 
 The cup is on here (`CUP_MODE=on` in `deploy/docker.env.example`) and off everywhere
 else. The server creates the cup of the next Saturday 20:00 (Riga time) when it starts.
-So far the cup can be seen, registered for, withdrawn from and checked in to:
-`GET /cup/current`, `POST /cup/register`, `/cup/withdraw`, `/cup/check-in`. Nothing
-starts it yet: after its start time a cup stays in check-in, and it stays the current
-cup until `npm run cup:reset`.
+The cup can be seen, registered for, withdrawn from and checked in to:
+`GET /cup/current`, `POST /cup/register`, `/cup/withdraw`, `/cup/check-in`. At its
+start time the server plays it by itself: with nine or more accounts checked in it
+draws the tables and plays every stage to the end of the final; with fewer it cancels
+the cup. Prizes and refunds are not built yet, so a cup that is finished or cancelled
+keeps its fees and stays the current cup until `npm run cup:reset`.
+
+Nobody has to wait for Saturday: `npm run cup:near` moves the start of the cup that is
+open for registration to about a minute from now (`scripts/cup/near.mjs` changes that
+one row of the test database; the server itself has no such switch). A whole cup still
+takes its time: nine players are 7 rounds of heats and 40 rounds of the final, about
+half an hour.
 
 `npm run cup:smoke` registers `cup_p4` through Caddy and checks the money: the balance
 drops by exactly the fee, a second registration takes nothing, a withdrawal returns
 the fee, and registering again is a second attempt with one fee held. These checks
 need a cup that is still open for registration; from 15 minutes before the start
 they are skipped with a message, until the next `cup:reset`.
+
+The full run then proves that the server conducts the cup: all six seeded accounts
+register, `cup:near` brings the start near, three of them check in, and at the start
+instant the server cancels the cup by itself, because fewer than nine came. The smoke
+checks what each account is told afterwards, that every fee is still held, and that
+the cancelled cup is still there after the restart.
 
 ## The certificate warning
 
@@ -179,7 +194,8 @@ route is missing in `deploy/Caddyfile.docker`), production builds of both Next a
 | `deploy/Caddyfile.docker` | Caddy: the production path split, with local certificates |
 | `deploy/docker.env.example` | Test configuration, used as it is |
 | `deploy/docker.seed.json` | Test accounts |
-| `scripts/cup/stack.mjs` | `cup:up`, `cup:down`, `cup:reset` |
+| `scripts/cup/stack.mjs` | `cup:up`, `cup:down`, `cup:reset`, `cup:near` |
+| `scripts/cup/near.mjs` | Moves the start of the open cup; runs inside the `server` container |
 | `scripts/cup/seed.mjs` | Creates the test accounts; runs inside the `server` container |
 | `scripts/cup/smoke.mjs` | `cup:smoke` |
 | `scripts/cup/env.mjs` | Addresses and names the scripts share |
