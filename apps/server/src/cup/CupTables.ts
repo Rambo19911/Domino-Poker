@@ -1,0 +1,374 @@
+import { cup, maxIdentifierLength, type CupTableErrorCode } from "@domino-poker/shared";
+
+import type { ExtensionLink, GatewayExtension } from "../net/GatewayExtension.js";
+import type { Pace } from "../rooms/pacing.js";
+import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
+import {
+  CupTableHost,
+  type CupTableCheckpoint,
+  type CupTableDeps,
+  type CupTableInput,
+  type CupTableOutcome,
+  type CupTableUpdate
+} from "./CupTableHost.js";
+import { failureKind } from "./failureKind.js";
+
+/**
+ * The cup's live tables and the connections of the accounts that sit at them.
+ *
+ * A seat belongs to an account, so this is where an account's connections meet
+ * its table: every connection of a seated account is sent the seat's view when
+ * it opens and after every update, an account is present while it has at least
+ * one connection, and a request from a connection is the account's request.
+ *
+ * It keeps nothing: no row is written here. Whoever opens a table is handed its
+ * checkpoints and its result (`CupTableSink`) and says when a checkpoint is
+ * saved. To the gateway it is an extension that knows the capability `cup1`;
+ * the gateway knows nothing of the cup.
+ *
+ * A table message holds a hand, so it is sent to connections of that seat's
+ * account on this instance only, and never through the rooms' event bus.
+ */
+
+/** As in the design: a connection with more than this still unsent is closed, to open again and be sent the table whole. */
+export const CUP_SLOW_CLIENT_BYTES = 512 * 1024;
+
+/** How many answers a table keeps for each account, to answer a copy of a request as it answered the request. */
+const REMEMBERED_REPLIES = 64;
+
+/**
+ * A table's versions start at its deal attempt times this. A table rebuilt
+ * after a crash has a higher deal attempt and remembers no version, and so its
+ * versions still come after every one sent before the crash.
+ */
+const VERSIONS_PER_DEAL_ATTEMPT = 2 ** 32;
+
+/** What the opener of a table is handed. `CupTableListener` says when, and what a throw means. */
+export interface CupTableSink {
+  /** A round is over; the next is dealt after `checkpointSaved`. */
+  onCheckpoint(checkpoint: CupTableCheckpoint): void;
+  /** The match is over. Called once. */
+  onResult(result: cup.MatchResult): void;
+}
+
+export interface CupTablesDeps {
+  readonly clock: Clock;
+  readonly createScheduler: () => TurnTimerScheduler;
+  readonly pace: Pace;
+  /** One line for each failure: the table or the account, and the kind of failure. Never what a message held. */
+  readonly log?: (line: string) => void;
+}
+
+interface LiveTable {
+  readonly key: cup.TableKey;
+  /** "cup/stage/table": the key as a map's key and as logs name the table. */
+  readonly name: string;
+  readonly host: CupTableHost;
+  /** The accounts with a seat, in seat order. */
+  readonly accounts: readonly string[];
+  /** The version of what the table shows now: one higher with every update. */
+  v: number;
+  /** By account, by request id: the answers given, oldest first. */
+  readonly replies: Map<string, Map<string, string>>;
+}
+
+type Refusal = Exclude<CupTableOutcome, { readonly ok: true }>;
+
+const nameOf = (key: cup.TableKey): string => `${key.cupId}/${key.stage}/${key.tableNo}`;
+
+/** The game's reasons, as a client is told them. What the game refuses for any other reason is a move it does not allow. */
+function codeOf(refusal: Refusal): CupTableErrorCode {
+  if (refusal.reason !== "rejected") {
+    return "CUP_TABLE_NOT_SEATED";
+  }
+  switch (refusal.code) {
+    case "turn_not_started":
+    case "wrong_player":
+      return "CUP_TABLE_NOT_YOUR_TURN";
+    case "turn_id_mismatch":
+    case "ACTION_TOO_LATE":
+      return "CUP_TABLE_TURN_PASSED";
+    default:
+      return "CUP_TABLE_MOVE_REJECTED";
+  }
+}
+
+/** The id of a request, if it is one an answer can repeat: read even when the rest of the request cannot be. */
+function requestIdOf(frame: unknown): string | undefined {
+  const id = (frame as { readonly requestId?: unknown } | null)?.requestId;
+  return typeof id === "string" && id.length <= maxIdentifierLength ? id : undefined;
+}
+
+const REPLY = "CUP_TABLE_REPLY";
+
+const replyFrame = (reply: cup.TableReplyMessage): string => JSON.stringify(reply);
+
+export class CupTables implements GatewayExtension {
+  readonly capability = cup.CUP_CAPABILITY;
+  readonly messagePrefix = cup.CUP_MESSAGE_PREFIX;
+  readonly maxBufferedBytes = CUP_SLOW_CLIENT_BYTES;
+
+  private readonly clock: Clock;
+  private readonly createScheduler: () => TurnTimerScheduler;
+  private readonly pace: Pace;
+  private readonly log: (line: string) => void;
+  private readonly tables = new Map<string, LiveTable>();
+  /** The table each seated account sits at: one at most. */
+  private readonly tableOf = new Map<string, LiveTable>();
+  /** The open connections of each signed-in account that has any. */
+  private readonly links = new Map<string, Set<ExtensionLink>>();
+  /** How many sendings to a whole table are under way, and what waits for them to end. */
+  private sending = 0;
+  private readonly afterSending: (() => void)[] = [];
+
+  constructor(deps: CupTablesDeps) {
+    this.clock = deps.clock;
+    this.createScheduler = deps.createScheduler;
+    this.pace = deps.pace;
+    this.log = deps.log ?? ((line) => console.error(line));
+  }
+
+  /** How many tables are live. */
+  get size(): number {
+    return this.tables.size;
+  }
+
+  // ---- for whoever runs the cup ----
+
+  /**
+   * Opens a table as the draw made it. Its accounts' connections are sent it at
+   * once. Throws, and opens nothing, if the table cannot be made of `input`, is
+   * already open, or one of its accounts still sits at another live table.
+   */
+  open(input: CupTableInput, sink: CupTableSink): void {
+    this.seat(input, sink, (deps) => CupTableHost.open(input, deps));
+  }
+
+  /** The same for a table rebuilt from `checkpoint`, a value read back from storage. */
+  restore(input: CupTableInput, checkpoint: unknown, sink: CupTableSink): void {
+    this.seat(input, sink, (deps) => CupTableHost.restore(input, checkpoint, deps));
+  }
+
+  /** The checkpoint of `rounds` finished rounds of the table is saved. Nothing for a table that is not live. */
+  checkpointSaved(key: cup.TableKey, rounds: number): void {
+    this.tables.get(nameOf(key))?.host.checkpointSaved(rounds);
+  }
+
+  /**
+   * Stops a table and forgets it: its timers, its seats and its answers. Its
+   * accounts' connections are told it is closed. Nothing for a table that is
+   * not live, so it can be called again.
+   */
+  dispose(key: cup.TableKey): void {
+    const table = this.tables.get(nameOf(key));
+    if (table === undefined) {
+      return;
+    }
+    table.host.dispose();
+    this.tables.delete(table.name);
+    for (const userId of table.accounts) {
+      this.tableOf.delete(userId);
+    }
+    table.v += 1;
+    const closed = JSON.stringify({ type: "CUP_TABLE_CLOSED", ...table.key, v: table.v });
+    this.sendToAll(table, () => closed);
+  }
+
+  /** Disposes of every table. */
+  stop(): void {
+    for (const table of [...this.tables.values()]) {
+      this.dispose(table.key);
+    }
+  }
+
+  // ---- for the gateway ----
+
+  connected(link: ExtensionLink): void {
+    const userId = link.userId;
+    if (userId === undefined) {
+      return;
+    }
+    const table = this.tableOf.get(userId);
+    const links = this.links.get(userId);
+    if (links === undefined) {
+      // The others are told before this connection is listed, so all it is sent is the table as it then is.
+      table?.host.setPresence(userId, "online");
+      this.links.set(userId, new Set([link]));
+    } else {
+      links.add(link);
+    }
+    if (table !== undefined) {
+      link.send(this.tableFrame(table, userId, []));
+    }
+  }
+
+  disconnected(link: ExtensionLink): void {
+    const userId = link.userId;
+    const links = userId === undefined ? undefined : this.links.get(userId);
+    if (userId === undefined || links === undefined || !links.delete(link) || links.size > 0) {
+      return;
+    }
+    this.links.delete(userId);
+    // A connection is closed for being slow in the middle of a sending: the table says so after it.
+    this.afterSending.push(() => this.tableOf.get(userId)?.host.setPresence(userId, "offline"));
+    this.settle();
+  }
+
+  message(link: ExtensionLink, frame: unknown): void {
+    const requestId = requestIdOf(frame);
+    const refuse = (code: CupTableErrorCode): void =>
+      link.send(replyFrame({ type: REPLY, ...(requestId !== undefined ? { requestId } : {}), ok: false, code }));
+    const userId = link.userId;
+    if (userId === undefined) {
+      return refuse("CUP_TABLE_SIGN_IN_REQUIRED");
+    }
+    const parsed = cup.tableClientMessageSchema.safeParse(frame);
+    if (!parsed.success) {
+      return refuse("CUP_TABLE_BAD_REQUEST");
+    }
+    const table = this.tables.get(nameOf(parsed.data.table));
+    if (table === undefined || !table.accounts.includes(userId)) {
+      return refuse("CUP_TABLE_NOT_SEATED");
+    }
+    link.send(this.answer(table, userId, parsed.data));
+  }
+
+  // ---- a table's life ----
+
+  private seat(input: CupTableInput, sink: CupTableSink, build: (deps: CupTableDeps) => CupTableHost): void {
+    const key: cup.TableKey = { cupId: input.cupId, stage: input.table.stage, tableNo: input.table.tableNo };
+    const name = nameOf(key);
+    if (this.tables.has(name)) {
+      throw new Error(`Cup table ${name} is already open.`);
+    }
+    const accounts = input.table.seats.flatMap((seat) => (seat.kind === "user" ? [seat.userId] : []));
+    const elsewhere = accounts.find((userId) => this.tableOf.has(userId));
+    if (elsewhere !== undefined) {
+      throw new Error(`Cup table ${name}: account ${elsewhere} still sits at ${this.tableOf.get(elsewhere)?.name}.`);
+    }
+    // Until the table is listed nothing is sent: who is connected is part of the first thing sent.
+    const listed: { table?: LiveTable } = {};
+    const host = build({
+      clock: this.clock,
+      createScheduler: this.createScheduler,
+      pace: this.pace,
+      listener: {
+        onUpdate: (update) => {
+          if (listed.table !== undefined) {
+            this.tell(listed.table, update);
+          }
+        },
+        onCheckpoint: (checkpoint) => sink.onCheckpoint(checkpoint),
+        onResult: (result) => sink.onResult(result)
+      },
+      onListenerError: (error, during) => this.log(`[cup] table ${name}: ${during} failed (${failureKind(error)})`)
+    });
+    for (const userId of accounts) {
+      if (this.links.has(userId)) {
+        host.setPresence(userId, "online");
+      }
+    }
+    const table: LiveTable = { key, name, host, accounts, v: input.dealAttempt * VERSIONS_PER_DEAL_ATTEMPT, replies: new Map() };
+    listed.table = table;
+    this.tables.set(name, table);
+    for (const userId of accounts) {
+      this.tableOf.set(userId, table);
+    }
+    this.sendToAll(table, (userId) => this.tableFrame(table, userId, []));
+  }
+
+  /** The table changed: every connection of every seated account is sent its seat's view and what happened. */
+  private tell(table: LiveTable, update: CupTableUpdate): void {
+    table.v += 1;
+    const events = table.host.hints(update);
+    this.sendToAll(table, (userId) => this.tableFrame(table, userId, events));
+  }
+
+  /**
+   * One frame for each account, sent to each of its connections. A connection
+   * that is closed on the way (it was too slow) is not shown offline until
+   * everyone has been sent this, so versions reach everyone in order.
+   */
+  private sendToAll(table: LiveTable, frameFor: (userId: string) => string): void {
+    this.sending += 1;
+    try {
+      for (const userId of table.accounts) {
+        const links = this.links.get(userId);
+        if (links !== undefined) {
+          const frame = frameFor(userId);
+          links.forEach((link) => link.send(frame));
+        }
+      }
+    } finally {
+      this.sending -= 1;
+    }
+    this.settle();
+  }
+
+  private settle(): void {
+    while (this.sending === 0) {
+      const next = this.afterSending.shift();
+      if (next === undefined) {
+        return;
+      }
+      next();
+    }
+  }
+
+  /** The whole of what the account's seat may know of the table, as it is sent. */
+  private tableFrame(table: LiveTable, userId: string, events: readonly cup.TableEvent[]): string {
+    const result = table.host.result();
+    const message: cup.SeatTableMessage = {
+      type: "CUP_TABLE",
+      v: table.v,
+      serverNow: this.clock(),
+      // Only accounts of the table are asked for, and each of them has a seat.
+      view: table.host.seatView(userId)!,
+      events: [...events],
+      ...(result !== undefined ? { result: cup.tableResultView(result) } : {})
+    };
+    return JSON.stringify(message);
+  }
+
+  // ---- requests ----
+
+  /** The answer to a request of a seated account: the one it was given before, if it was asked before. */
+  private answer(table: LiveTable, userId: string, request: cup.TableClientMessage): string {
+    const known = table.replies.get(userId) ?? new Map<string, string>();
+    table.replies.set(userId, known);
+    const before = known.get(request.requestId);
+    if (before !== undefined) {
+      return before;
+    }
+    const outcome = this.apply(table.host, userId, request);
+    const { requestId } = request;
+    const reply = replyFrame(
+      outcome.ok ? { type: REPLY, requestId, ok: true } : { type: REPLY, requestId, ok: false, code: codeOf(outcome) }
+    );
+    known.set(requestId, reply);
+    for (const oldest of known.keys()) {
+      if (known.size <= REMEMBERED_REPLIES) {
+        break;
+      }
+      known.delete(oldest);
+    }
+    return reply;
+  }
+
+  private apply(host: CupTableHost, userId: string, request: cup.TableClientMessage): CupTableOutcome {
+    switch (request.type) {
+      case "CUP_TABLE_BID":
+        return host.command(userId, { type: "bid", requestId: request.requestId, turnId: request.turnId, bid: request.bid });
+      case "CUP_TABLE_MOVE":
+        return host.command(userId, {
+          type: "move",
+          requestId: request.requestId,
+          turnId: request.turnId,
+          tile: request.tile,
+          ...(request.declaredNumber !== undefined ? { declaredNumber: request.declaredNumber } : {})
+        });
+      case "CUP_TABLE_RESUME":
+        return host.resumeControl(userId);
+    }
+  }
+}
