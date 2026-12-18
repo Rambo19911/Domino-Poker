@@ -234,5 +234,5 @@ function tableResults(seed: MasterSeed, stage: number, seats: readonly SeatRow[]
       userId === null ? { kind: "filler", ...score } : { kind: "user", userId, ...score, tieKey: tieKey(seed, stage, tableNo, userId) };
     byTable.set(tableNo, [...(byTable.get(tableNo) ?? []), result]);
   }
-  return [...byTable].map(([tableNo, results]) => ({ tableNo, seats: results })).sort((a, b) => a.tableNo - b.tableNo);
+  return [...byTable].map(([tableNo, results]) => ({ tableNo, seats: results }));
 }
