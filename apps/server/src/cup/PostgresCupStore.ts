@@ -1,0 +1,234 @@
+import { cup } from "@domino-poker/shared";
+import { Pool, type PoolClient } from "pg";
+import { z } from "zod";
+
+import { ENTRY_REF_SQL } from "./cupLedger.js";
+import type { CupAccount, CupStore, EntryKey, WriteResult } from "./CupStore.js";
+
+/**
+ * The Weekly Cup's tables in PostgreSQL. It has a small pool of its own, like
+ * the event bus, so the storage layer of the rest of the game is not touched.
+ *
+ * Concurrency: every write of an entry runs in a transaction that first takes
+ * the cup row `FOR SHARE`. Opening check-in updates that row, so it waits for
+ * the entry writes in flight and they see its result: "withdraw only while the
+ * cup is in registration" holds across servers, not just across calls.
+ */
+
+/** The columns a `Cup` is built from. The `seed` column is not among them, on purpose. */
+const CUP_COLUMNS = "id, game, local_start, tz, starts_at, state, rev, entry_fee, guarantee, seed_commit";
+
+/** `BIGINT` comes back from `pg` as text. */
+const integer = z.union([z.number(), z.string()]).transform(Number).pipe(z.number().int());
+
+const cupRow = z
+  .object({
+    id: z.string(),
+    game: z.literal("poker"),
+    local_start: z.string(),
+    tz: z.string(),
+    starts_at: integer,
+    state: z.enum(cup.CUP_STATES),
+    rev: integer,
+    entry_fee: integer,
+    guarantee: integer,
+    seed_commit: z.string().nullable()
+  })
+  .transform(
+    (row): cup.Cup => ({
+      id: row.id,
+      game: row.game,
+      localStart: row.local_start,
+      timeZone: row.tz,
+      startsAt: row.starts_at,
+      state: row.state,
+      rev: row.rev,
+      entryFee: row.entry_fee,
+      guarantee: row.guarantee,
+      seedCommitment: row.seed_commit
+    })
+  );
+
+const accountRow = z.object({
+  attempt: integer,
+  state: z.enum(cup.ENTRY_STATES),
+  paid: integer.nullable(),
+  paid_at: integer.nullable(),
+  refunded: z.boolean()
+});
+
+const fieldRow = z.object({ entries: integer, checked_in: integer });
+const keyRow = z.object({ cup_id: z.string(), user_id: z.string() });
+const entryStateRow = z.object({ attempt: integer, state: z.enum(cup.ENTRY_STATES) });
+
+/** Registration is a few short statements per request; the pool can stay small. */
+const POOL_SIZE = 4;
+
+/** States in which an entry holds a place. */
+const IN_STATES = "'registered', 'checked_in'";
+
+export class PostgresCupStore implements CupStore {
+  private constructor(private readonly pool: Pool) {}
+
+  /** The tables must exist already: the storage layer runs the migrations at boot. */
+  static open(connectionString: string): PostgresCupStore {
+    const pool = new Pool({ connectionString, max: POOL_SIZE });
+    // An idle connection that breaks must not take the process down; the next query reconnects.
+    pool.on("error", () => undefined);
+    return new PostgresCupStore(pool);
+  }
+
+  async close(): Promise<void> {
+    await this.pool.end();
+  }
+
+  async createCup(row: cup.Cup): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO cups (id, game, local_start, tz, starts_at, state, rev, entry_fee, guarantee)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (id) DO NOTHING`,
+      [row.id, row.game, row.localStart, row.timeZone, row.startsAt, row.state, row.rev, row.entryFee, row.guarantee]
+    );
+  }
+
+  async getCup(cupId: string): Promise<cup.Cup | undefined> {
+    const result = await this.pool.query(`SELECT ${CUP_COLUMNS} FROM cups WHERE id = $1`, [cupId]);
+    return result.rows[0] === undefined ? undefined : cupRow.parse(result.rows[0]);
+  }
+
+  async currentCup(): Promise<cup.Cup | undefined> {
+    const result = await this.pool.query(
+      `SELECT ${CUP_COLUMNS} FROM cups WHERE state NOT IN ('paid', 'refunded') ORDER BY starts_at LIMIT 1`
+    );
+    return result.rows[0] === undefined ? undefined : cupRow.parse(result.rows[0]);
+  }
+
+  async cupsInRegistration(): Promise<readonly cup.Cup[]> {
+    const result = await this.pool.query(
+      `SELECT ${CUP_COLUMNS} FROM cups WHERE state = 'registration' ORDER BY starts_at`
+    );
+    return result.rows.map((row) => cupRow.parse(row));
+  }
+
+  async openCheckIn(input: {
+    readonly cupId: string;
+    readonly rev: number;
+    readonly seed: string;
+    readonly seedCommitment: string;
+  }): Promise<boolean> {
+    const result = await this.pool.query(
+      `UPDATE cups SET state = 'check_in', rev = rev + 1, seed = $3, seed_commit = $4
+       WHERE id = $1 AND state = 'registration' AND rev = $2`,
+      [input.cupId, input.rev, input.seed, input.seedCommitment]
+    );
+    return result.rowCount === 1;
+  }
+
+  async account(key: EntryKey): Promise<CupAccount> {
+    const result = await this.pool.query(
+      `SELECT e.attempt, e.state, -paid.delta AS paid, paid.created_at AS paid_at, (refund.id IS NOT NULL) AS refunded
+         FROM cup_entries e
+         LEFT JOIN coin_ledger paid
+           ON paid.user_id = e.user_id AND paid.reason = 'cup_entry' AND paid.ref = ${ENTRY_REF_SQL}
+         LEFT JOIN coin_ledger refund
+           ON refund.user_id = e.user_id AND refund.reason = 'cup_refund' AND refund.ref = ${ENTRY_REF_SQL}
+        WHERE e.cup_id = $1 AND e.user_id = $2`,
+      [key.cupId, key.userId]
+    );
+    if (result.rows[0] === undefined) {
+      return { entry: undefined, payment: undefined };
+    }
+    const row = accountRow.parse(result.rows[0]);
+    return {
+      entry: { attempt: row.attempt, state: row.state },
+      payment:
+        row.paid === null || row.paid_at === null
+          ? undefined
+          : { at: row.paid_at, amount: row.paid, refunded: row.refunded }
+    };
+  }
+
+  async openAttempt(
+    input: EntryKey & { readonly attempt: number; readonly cupStates: readonly cup.CupState[] }
+  ): Promise<WriteResult> {
+    return this.whileCupIn(input.cupId, input.cupStates, async (client) => {
+      await client.query(
+        `INSERT INTO cup_entries (cup_id, user_id, attempt, state) VALUES ($1, $2, 1, 'pending')
+         ON CONFLICT (cup_id, user_id) DO UPDATE SET attempt = $3, state = 'pending'
+         WHERE cup_entries.state = 'withdrawn' AND cup_entries.attempt = $3 - 1`,
+        [input.cupId, input.userId, input.attempt]
+      );
+      const now = await client.query(`SELECT attempt, state FROM cup_entries WHERE cup_id = $1 AND user_id = $2`, [
+        input.cupId,
+        input.userId
+      ]);
+      const row = entryStateRow.parse(now.rows[0]);
+      return row.state === "pending" && row.attempt === input.attempt ? "done" : "entry_changed";
+    });
+  }
+
+  async moveEntry(input: EntryKey & cup.EntryMove): Promise<WriteResult> {
+    return this.whileCupIn(input.cupId, input.cupStates, async (client) => {
+      const result = await client.query(
+        `UPDATE cup_entries SET state = $5
+         WHERE cup_id = $1 AND user_id = $2 AND attempt = $3 AND state = $4`,
+        [input.cupId, input.userId, input.attempt, input.from, input.to]
+      );
+      return result.rowCount === 1 ? "done" : "entry_changed";
+    });
+  }
+
+  async field(cupId: string): Promise<cup.FieldCounts> {
+    const result = await this.pool.query(
+      `SELECT COUNT(*) FILTER (WHERE state IN (${IN_STATES})) AS entries,
+              COUNT(*) FILTER (WHERE state = 'checked_in') AS checked_in
+         FROM cup_entries WHERE cup_id = $1`,
+      [cupId]
+    );
+    const row = fieldRow.parse(result.rows[0]);
+    return { entries: row.entries, checkedIn: row.checked_in };
+  }
+
+  async unsettled(): Promise<readonly EntryKey[]> {
+    const result = await this.pool.query(
+      `SELECT e.cup_id, e.user_id FROM cup_entries e
+        WHERE e.state IN ('pending', 'withdrawn')
+          AND EXISTS (SELECT 1 FROM coin_ledger l
+                       WHERE l.user_id = e.user_id AND l.reason = 'cup_entry' AND l.ref = ${ENTRY_REF_SQL})
+          AND NOT EXISTS (SELECT 1 FROM coin_ledger l
+                           WHERE l.user_id = e.user_id AND l.reason = 'cup_refund' AND l.ref = ${ENTRY_REF_SQL})
+        ORDER BY e.cup_id, e.user_id`
+    );
+    return result.rows.map((row) => {
+      const key = keyRow.parse(row);
+      return { cupId: key.cup_id, userId: key.user_id };
+    });
+  }
+
+  /**
+   * Runs `write` in a transaction that holds the cup row against a change of state,
+   * and only if the cup is in one of `states`.
+   */
+  private async whileCupIn(
+    cupId: string,
+    states: readonly cup.CupState[],
+    write: (client: PoolClient) => Promise<WriteResult>
+  ): Promise<WriteResult> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const locked = await client.query(`SELECT 1 FROM cups WHERE id = $1 AND state = ANY($2) FOR SHARE`, [
+        cupId,
+        states
+      ]);
+      const result = locked.rowCount === 1 ? await write(client) : "cup_state";
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+}
