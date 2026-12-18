@@ -71,7 +71,14 @@ export interface FillSeatsWithBotsCommand
 export interface StartGameCommand extends MultiplayerCommandBase<"START_GAME"> {}
 
 export interface StartNextRoundCommand
-  extends MultiplayerCommandBase<"START_NEXT_ROUND"> {}
+  extends MultiplayerCommandBase<"START_NEXT_ROUND"> {
+  /**
+   * Seed for the deal of the round that starts, fed to the same shuffle. Left
+   * out, the round is dealt from the match seed (`<seed>:round:<n>`) as before.
+   * The Weekly Cup gives every round its own seed derived from the cup's seed.
+   */
+  readonly deckSeed?: string | undefined;
+}
 
 export interface StartTurnCommand extends MultiplayerCommandBase<"START_TURN"> {
   readonly turnId: string;

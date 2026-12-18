@@ -44,7 +44,7 @@ export function applyCommand(
       );
     case "START_NEXT_ROUND":
       return requireExistingState(state, command, (currentState) =>
-        applyStartNextRound(currentState)
+        applyStartNextRound(currentState, command)
       );
     case "SUBMIT_BID":
       return requireExistingState(state, command, (currentState) =>
@@ -505,7 +505,10 @@ function getAllowedActionTypesForPhase(
   }
 }
 
-function applyStartNextRound(state: MultiplayerGameState): MultiplayerApplyResult {
+function applyStartNextRound(
+  state: MultiplayerGameState,
+  command: Extract<MultiplayerCommand, { readonly type: "START_NEXT_ROUND" }>
+): MultiplayerApplyResult {
   if (state.coreState.phase !== "roundEnd") {
     return fail(
       state,
@@ -513,12 +516,15 @@ function applyStartNextRound(state: MultiplayerGameState): MultiplayerApplyResul
       "START_NEXT_ROUND requires the current round to be finished."
     );
   }
+  if (command.deckSeed === "") {
+    return fail(state, "next_round_rejected", "START_NEXT_ROUND deckSeed must not be empty.");
+  }
 
   const nextRoundDeck =
     state.coreState.currentRound >= state.coreState.totalRounds
       ? []
       : shuffleMultiplayerDominoSet(
-          `${state.seed}:round:${state.coreState.currentRound + 1}`
+          command.deckSeed ?? `${state.seed}:round:${state.coreState.currentRound + 1}`
         );
   const nextCoreState = startNextRound(state.coreState, nextRoundDeck);
   if (nextCoreState === state.coreState) {
