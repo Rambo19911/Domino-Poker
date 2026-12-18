@@ -17,7 +17,13 @@ export const GATEWAY_CLOSE = {
    */
   profileRefresh: 4005,
   /** Savienojums turpināja sūtīt kadrus krietni virs ziņojumu budžeta. */
-  rateLimited: 4006
+  rateLimited: 4006,
+  /**
+   * The connection fell too far behind messages it must not miss (see
+   * `GatewayExtension.maxBufferedBytes`). The client connects again and is
+   * sent the current state whole.
+   */
+  resync: 4007
 } as const;
 
 /** Veido drošu `ERROR` eventu (tikai kods + ziņojums + neobligāts `requestId`). */

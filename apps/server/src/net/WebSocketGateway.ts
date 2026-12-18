@@ -11,6 +11,7 @@ import type { DisplayIdRegistry } from "../identity/DisplayIdRegistry.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 import { errorEvent, GATEWAY_CLOSE } from "./gatewayEvents.js";
 import type { ConnectionState, GatewayConnection } from "./GatewayConnection.js";
+import type { ExtensionLink, GatewayExtension } from "./GatewayExtension.js";
 import type { GatewayHub } from "./GatewayHub.js";
 import type { MessageRouter } from "./messageRouter.js";
 import { createTokenBucket, takeToken, type TokenBucket } from "./tokenBucket.js";
@@ -36,6 +37,10 @@ interface ConnectionContext {
   readonly budget: TokenBucket;
   /** Pēc kārtas noraidīto kadru skaits (atiestatās, kad kadrs tiek pieņemts). */
   rejectedInARow: number;
+  /** What the client named in HELLO `capabilities`. */
+  capabilities: readonly string[];
+  /** There while the connection is handed over to the extension. */
+  link: ExtensionLink | undefined;
 }
 
 /**
@@ -125,6 +130,7 @@ export class WebSocketGateway implements GatewayHub {
   private readonly resolveAuth: AuthResolver | undefined;
   private readonly isUserBanned: ((userId: string) => Promise<boolean>) | undefined;
   private readonly messageBudget: MessageBudget;
+  private extension: GatewayExtension | undefined;
 
   constructor(options: WebSocketGatewayOptions) {
     this.clock = options.clock;
@@ -147,6 +153,15 @@ export class WebSocketGateway implements GatewayHub {
     });
   }
 
+  /**
+   * Gives the gateway its extension: from here on, connections that name its
+   * capability in HELLO are handed to it. Called once as the server is built,
+   * before any connection is open.
+   */
+  attach(extension: GatewayExtension): void {
+    this.extension = extension;
+  }
+
   /** Jauns savienojums (vēl bez identitātes — gaida HELLO). */
   open(conn: GatewayConnection): void {
     this.contexts.set(conn.id, {
@@ -156,7 +171,9 @@ export class WebSocketGateway implements GatewayHub {
       lastSeenAt: this.clock(),
       helloInFlight: false,
       budget: createTokenBucket(this.messageBudget.burst, this.clock()),
-      rejectedInARow: 0
+      rejectedInARow: 0,
+      capabilities: [],
+      link: undefined
     });
   }
 
@@ -171,7 +188,13 @@ export class WebSocketGateway implements GatewayHub {
       return;
     }
 
-    const parsed = safeParse(raw);
+    const json = parseJson(raw);
+    if (ctx.link !== undefined && this.extension !== undefined && isFrameOf(this.extension, json)) {
+      this.extension.message(ctx.link, json);
+      return;
+    }
+
+    const parsed = safeParse(json);
     if (!parsed.ok) {
       conn.send(
         errorEvent("INVALID_MESSAGE", "Message is not valid JSON or does not match the protocol.")
@@ -327,6 +350,9 @@ export class WebSocketGateway implements GatewayHub {
     if (options.closeSocket) {
       ctx.conn.close(options.code, options.reason);
     }
+    if (ctx.link !== undefined) {
+      this.extension?.disconnected(ctx.link);
+    }
     // Tikai handshake pabeigušie ietekmē onlineCount → tikai tad izsūtām.
     // Ja spēlētājam vēl ir aktīvs socket (šis tika AIZSTĀTS ar jaunāku), tad viņš
     // nav atvienojies — nepadodam `disconnected`, lai neatzīmētu kā offline.
@@ -454,6 +480,7 @@ export class WebSocketGateway implements GatewayHub {
       return;
     }
     ctx.helloInFlight = true;
+    ctx.capabilities = message.capabilities ?? [];
 
     // Opcionālā autentifikācija: atrisinām paralēli sesijas reģistrācijai. Nederīgs/
     // iztrūkstošs tokens → `undefined` → anonīms (NEKAD nebloķē spēli).
@@ -628,6 +655,9 @@ export class WebSocketGateway implements GatewayHub {
       this.router.onConnected({ identity, conn: ctx.conn, hub: this, serverNow: this.clock() })
     );
 
+    // Before the client's older connection goes: the extension never sees the client gone in between.
+    this.handOver(ctx, identity);
+
     // Viens aktīvs socket: aizveram veco savienojumu, ja šis clientId jau bija tiešsaistē.
     if (result.replacedConnectionId !== undefined) {
       const replaced = this.contexts.get(result.replacedConnectionId);
@@ -639,6 +669,33 @@ export class WebSocketGateway implements GatewayHub {
         });
       }
     }
+  }
+
+  /**
+   * Hands a connection that named the extension's capability to the extension.
+   * Its link sends raw frames, so a transport that cannot is left out.
+   */
+  private handOver(ctx: ConnectionContext, identity: SessionIdentity): void {
+    const extension = this.extension;
+    const sendSerialized = ctx.conn.sendSerialized?.bind(ctx.conn);
+    if (extension === undefined || sendSerialized === undefined || !ctx.capabilities.includes(extension.capability)) {
+      return;
+    }
+    ctx.link = {
+      connectionId: ctx.conn.id,
+      userId: identity.userId,
+      send: (payload) => {
+        if (ctx.state !== "connected") {
+          return;
+        }
+        if ((ctx.conn.bufferedAmount?.() ?? 0) > extension.maxBufferedBytes) {
+          this.teardown(ctx, { closeSocket: true, code: GATEWAY_CLOSE.resync, reason: "resync" });
+          return;
+        }
+        sendSerialized(payload);
+      }
+    };
+    extension.connected(ctx.link);
   }
 
   /**
@@ -703,15 +760,29 @@ type ParseResult =
   | { readonly ok: true; readonly message: ClientMessage }
   | { readonly ok: false };
 
-function safeParse(raw: string): ParseResult {
-  let json: unknown;
+/** What JSON never parses to, so it can stand for a frame that is not JSON. */
+const NOT_JSON = Symbol("not JSON");
+
+function parseJson(raw: string): unknown {
   try {
-    json = JSON.parse(raw);
+    return JSON.parse(raw);
   } catch {
+    return NOT_JSON;
+  }
+}
+
+function safeParse(json: unknown): ParseResult {
+  if (json === NOT_JSON) {
     return { ok: false };
   }
   const result = parseClientMessage(json);
   return result.success ? { ok: true, message: result.message } : { ok: false };
+}
+
+/** Whether a parsed frame is the extension's to read: an object whose `type` starts with its prefix. */
+function isFrameOf(extension: GatewayExtension, json: unknown): boolean {
+  const type = typeof json === "object" && json !== null ? (json as { readonly type?: unknown }).type : undefined;
+  return typeof type === "string" && type.startsWith(extension.messagePrefix);
 }
 
 function isPromiseLike<T>(value: T | Promise<T>): value is Promise<T> {

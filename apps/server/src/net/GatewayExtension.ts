@@ -1,0 +1,43 @@
+/**
+ * A kind of traffic the gateway carries without knowing what it means.
+ *
+ * A client names a capability in HELLO. A connection that named this one is
+ * handed over once its handshake is done; its frames whose `type` starts with
+ * `messagePrefix` go to the extension as they were parsed from JSON, and the
+ * extension sends it whatever it likes. Everything else on the connection is
+ * the room protocol, untouched. A connection that did not name the capability
+ * is never handed over, so it is never sent anything of the extension's.
+ *
+ * The Weekly Cup is the one extension there is. It is kept behind this so the
+ * gateway holds no cup rule and the cup holds no socket.
+ */
+export interface GatewayExtension {
+  readonly capability: string;
+  readonly messagePrefix: string;
+  /**
+   * A connection with more unsent bytes than this is closed when the extension
+   * sends to it, with a close code that tells the client to connect again. The
+   * rooms skip the message instead, because a room client can ask for what it
+   * missed; what an extension sends must not be silently missing.
+   */
+  readonly maxBufferedBytes: number;
+  /** A connection that named the capability finished its handshake. */
+  connected(link: ExtensionLink): void;
+  /** A frame of the extension's from that connection: parsed JSON, not yet checked. */
+  message(link: ExtensionLink, frame: unknown): void;
+  /** The connection is gone, however it ended. Called once for every `connected`. */
+  disconnected(link: ExtensionLink): void;
+}
+
+/** One connection, as an extension holds it. The same object from `connected` to `disconnected`. */
+export interface ExtensionLink {
+  readonly connectionId: string;
+  /** The account the connection signed in as; a guest has none. */
+  readonly userId: string | undefined;
+  /**
+   * Sends one serialized message down this connection. If the connection is
+   * too far behind it is closed instead, and `disconnected` is called before
+   * this returns. After the connection ended this does nothing.
+   */
+  send(payload: string): void;
+}
