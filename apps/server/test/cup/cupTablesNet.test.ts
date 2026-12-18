@@ -689,6 +689,26 @@ describe("a connection that cannot keep up", () => {
   });
 });
 
+describe("the limit of a connection that cannot keep up, in bytes", () => {
+  it("with 524 288 bytes unsent a connection is still sent the next table message; with 524 289 it is closed", async () => {
+    const world = new NetWorld();
+    const { clients, key } = await inPlay(world);
+    const mover = onTurn(clients)!;
+    const [atTheLimit, overIt] = clients.filter((client) => client !== mover) as [Client, Client, Client];
+    const had = [atTheLimit.told().length, overIt.told().length];
+
+    atTheLimit.buffered = 524_288;
+    overIt.buffered = 524_289;
+    mover.bid(key, turnIdOf(mover), 1);
+
+    // The one at the limit is sent the bid, and then the other's seat shown offline.
+    expect(atTheLimit.closedWith).toBeUndefined();
+    expect(atTheLimit.told().length).toBe(had[0]! + 2);
+    expect(overIt.closedWith).toEqual({ code: 4007, reason: "resync" });
+    expect(overIt.told().length).toBe(had[1]!);
+  });
+});
+
 describe("a table that is over, and one that is gone", () => {
   it("the last message carries the result for everyone, and the conductor is handed the full one once", async () => {
     const world = new NetWorld();
