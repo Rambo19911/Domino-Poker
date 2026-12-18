@@ -345,6 +345,41 @@ function publicMessage(): PublicTableMessage {
   return { type: "CUP_TABLE_PUBLIC", ...rest, view: publicTableView(KEY, SEATS, createPublicSnapshot(gameInPlay()), { kind: "play" }) };
 }
 
+describe("what a connection may ask about watching", () => {
+  const watch = { type: "CUP_TABLE_WATCH", requestId: "r1", table: KEY } as const;
+  const unwatch = { type: "CUP_TABLE_UNWATCH", requestId: "r2" } as const;
+
+  it("to watch a table it names and to stop watching are taken as they are", () => {
+    for (const message of [watch, unwatch]) {
+      expect(tableClientMessageSchema.parse(overTheWire(message)), message.type).toEqual(message);
+    }
+  });
+
+  it("fields the server does not know are dropped: nobody says who they are, and stopping names no table", () => {
+    expect(tableClientMessageSchema.parse({ ...watch, seat: 0, userId: "ann" })).toEqual(watch);
+    expect(tableClientMessageSchema.parse({ ...unwatch, table: KEY })).toEqual(unwatch);
+  });
+
+  it.each([
+    ["watching without a table", { ...watch, table: undefined }],
+    ["watching a table named by a string", { ...watch, table: "cup-2026-W51/0/7" }],
+    ["watching table number zero", { ...watch, table: { ...KEY, tableNo: 0 } }],
+    ["watching without a request id", { ...watch, requestId: undefined }],
+    ["stopping without a request id", { type: "CUP_TABLE_UNWATCH" }],
+    ["stopping with an empty request id", { ...unwatch, requestId: "" }],
+    ["stopping with a request id too long to keep", { ...unwatch, requestId: "r".repeat(maxIdentifierLength + 1) }]
+  ])("refuses %s", (_what, message) => {
+    expect(tableClientMessageSchema.safeParse(message).success).toBe(false);
+  });
+
+  it("neither is a room message", () => {
+    for (const message of [watch, unwatch]) {
+      expect(message.type.startsWith(CUP_MESSAGE_PREFIX)).toBe(true);
+      expect(parseClientMessage(message).success, message.type).toBe(false);
+    }
+  });
+});
+
 describe("what a connection that watches is sent", () => {
   it("the public table message: the table as anyone sees it, with the version, the time and the hints the seats get", () => {
     const message = publicMessage();

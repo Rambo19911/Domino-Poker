@@ -34,7 +34,7 @@ const tableKey = {
   tableNo: z.number().int().min(1)
 };
 
-// ---- what a seated account may send ----
+// ---- what a connection may send ----
 
 /**
  * Every request names the table it is for, so one meant for a table the account
@@ -49,12 +49,19 @@ export const tableClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("CUP_TABLE_BID"), ...turn, bid: z.number().int().min(0).max(7) }),
   z.object({ type: z.literal("CUP_TABLE_MOVE"), ...turn, tile, declaredNumber: pip.optional() }),
   /** "I'm back": the account takes its seat back from the autopilot. */
-  z.object({ type: z.literal("CUP_TABLE_RESUME"), ...request })
+  z.object({ type: z.literal("CUP_TABLE_RESUME"), ...request }),
+
+  // ---- what any signed-in connection may ask about watching ----
+
+  /** The connection watches the table named, and no longer the one it watched. */
+  z.object({ type: z.literal("CUP_TABLE_WATCH"), ...request }),
+  /** The connection watches nothing. It names no table: a connection watches one at most. */
+  z.object({ type: z.literal("CUP_TABLE_UNWATCH"), requestId: identifier })
 ]);
 
 export type TableClientMessage = z.infer<typeof tableClientMessageSchema>;
 
-// ---- what its connection is sent ----
+// ---- what a connection is sent ----
 
 const moment = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("countdown"), startsAt: z.number() }),

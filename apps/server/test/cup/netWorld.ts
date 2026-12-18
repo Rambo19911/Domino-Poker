@@ -2,7 +2,7 @@ import { cup, type ServerEvent } from "@domino-poker/shared";
 import { expect } from "vitest";
 
 import { LobbyChat } from "../../src/chat/LobbyChat.js";
-import { CupTables, type CupTableSink } from "../../src/cup/CupTables.js";
+import { CupTables, type CupTableOpening, type CupTableSink } from "../../src/cup/CupTables.js";
 import type { CupTableCheckpoint, CupTableInput } from "../../src/cup/CupTableHost.js";
 import { DisplayIdRegistry } from "../../src/identity/DisplayIdRegistry.js";
 import type { GatewayConnection } from "../../src/net/GatewayConnection.js";
@@ -20,8 +20,10 @@ import { inputOf, PACE, type TableOptions, type Tile } from "./tableWorld.js";
  */
 
 export type TableMessage = cup.SeatTableMessage;
+export type PublicMessage = cup.PublicTableMessage;
 export type Reply = cup.TableReplyMessage;
 type Closed = Extract<cup.TableServerMessage, { readonly type: "CUP_TABLE_CLOSED" }>;
+type WatchEnded = Extract<cup.TableServerMessage, { readonly type: "CUP_TABLE_WATCH_ENDED" }>;
 
 const isCupFrame = (frame: { readonly type: string }): boolean => frame.type.startsWith(cup.CUP_MESSAGE_PREFIX);
 
@@ -105,6 +107,14 @@ export class Client implements GatewayConnection {
     return this.ask({ type: "CUP_TABLE_RESUME", requestId, table });
   }
 
+  watch(table: cup.TableKey, requestId = nextRequestId()): Reply {
+    return this.ask({ type: "CUP_TABLE_WATCH", requestId, table });
+  }
+
+  unwatch(requestId = nextRequestId()): Reply {
+    return this.ask({ type: "CUP_TABLE_UNWATCH", requestId });
+  }
+
   /**
    * Plays the open turn if it is this client's, from nothing but the last table
    * message it was sent: bids 1, or plays the first tile of its hand the table
@@ -179,6 +189,20 @@ export class Client implements GatewayConnection {
   closedTables(): Closed[] {
     return this.cupFrames().filter((frame): frame is Closed => frame.type === "CUP_TABLE_CLOSED");
   }
+
+  /** The public table messages: what a connection that watches is sent. */
+  publics(): PublicMessage[] {
+    return this.cupFrames().filter((frame): frame is PublicMessage => frame.type === "CUP_TABLE_PUBLIC");
+  }
+
+  /** The last public table message: all a watcher knows of the table it watches. */
+  watched(): PublicMessage | undefined {
+    return this.publics().at(-1);
+  }
+
+  watchesEnded(): WatchEnded[] {
+    return this.cupFrames().filter((frame): frame is WatchEnded => frame.type === "CUP_TABLE_WATCH_ENDED");
+  }
 }
 
 export const keyOf = (key: cup.TableKey): cup.TableKey => ({ cupId: key.cupId, stage: key.stage, tableNo: key.tableNo });
@@ -229,6 +253,8 @@ export class NetWorld {
   readonly inputs: CupTableInput[] = [];
   /** Every frame sent to anyone, in the order sent, and how many tables had been opened by then. */
   readonly sent: { readonly to: Client; readonly payload: string; readonly tablesThen: number }[] = [];
+  /** The username of an account whose username is not its id, as for every account outside a test. */
+  readonly usernames = new Map<string, string>();
   private connections = 0;
 
   /**
@@ -255,7 +281,7 @@ export class NetWorld {
       router: new CoreMessageRouter({ rooms: new RoomManager({ clock, displayIds }), chat: new LobbyChat({ clock }) }),
       resolveAuth: async (token) =>
         token.startsWith("token-of-")
-          ? { userId: token.slice(9), username: token.slice(9), avatar: "avatar-01", title: "student" }
+          ? { userId: token.slice(9), username: this.usernames.get(token.slice(9)) ?? token.slice(9), avatar: "avatar-01", title: "student" }
           : undefined
     });
     this.gateway.attach(this.tables);
@@ -295,19 +321,27 @@ export class NetWorld {
     return clients;
   }
 
-  /** Opens a table as the conductor will: from an input, with the sink to report to. */
-  open(options: TableOptions = {}): cup.TableKey {
+  /** Opens a table as the conductor will: from an input, with the sink to report to, and saying how it is opened if not as usual. */
+  open(options: TableOptions = {}, opening?: CupTableOpening): cup.TableKey {
     const input = inputOf({ ...options, clock: this.clock });
     this.inputs.push(input);
-    this.tables.open(input, this.sink);
+    if (opening === undefined) {
+      this.tables.open(input, this.sink);
+    } else {
+      this.tables.open(input, this.sink, opening);
+    }
     return { cupId: input.cupId, stage: input.table.stage, tableNo: input.table.tableNo };
   }
 
   /** Rebuilds a table from a checkpoint as it comes back from the database. */
-  restore(checkpoint: CupTableCheckpoint, options: TableOptions = {}): cup.TableKey {
+  restore(checkpoint: CupTableCheckpoint, options: TableOptions = {}, opening?: CupTableOpening): cup.TableKey {
     const input = inputOf({ ...options, clock: this.clock });
     this.inputs.push(input);
-    this.tables.restore(input, JSON.parse(JSON.stringify(checkpoint)), this.sink);
+    if (opening === undefined) {
+      this.tables.restore(input, JSON.parse(JSON.stringify(checkpoint)), this.sink);
+    } else {
+      this.tables.restore(input, JSON.parse(JSON.stringify(checkpoint)), this.sink, opening);
+    }
     return { cupId: input.cupId, stage: input.table.stage, tableNo: input.table.tableNo };
   }
 
