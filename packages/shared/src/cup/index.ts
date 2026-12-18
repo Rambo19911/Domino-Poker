@@ -9,6 +9,7 @@ export * from "./lifecycle.js";
 export * from "./entry.js";
 export * from "./view.js";
 export * from "./conduct.js";
+export * from "./settle.js";
 export * from "./control.js";
 export * from "./table.js";
 export * from "./audience.js";

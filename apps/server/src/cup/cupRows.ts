@@ -4,7 +4,7 @@ import { z } from "zod";
 /** How the rows of a cup come back from PostgreSQL, for the two stores that read them. */
 
 /** The columns a `Cup` is built from. The `seed` column is not among them, on purpose. */
-export const CUP_COLUMNS = "id, game, local_start, tz, starts_at, state, rev, entry_fee, guarantee, seed_commit";
+export const CUP_COLUMNS = "id, game, local_start, tz, starts_at, state, rev, entry_fee, guarantee, seed_commit, cancel_reason";
 
 /** `BIGINT` comes back from `pg` as text. */
 export const integer = z.union([z.number(), z.string()]).transform(Number).pipe(z.number().int());
@@ -20,7 +20,8 @@ export const cupRow = z
     rev: integer,
     entry_fee: integer,
     guarantee: integer,
-    seed_commit: z.string().nullable()
+    seed_commit: z.string().nullable(),
+    cancel_reason: z.enum(cup.CANCEL_REASONS).nullable()
   })
   .transform(
     (row): cup.Cup => ({
@@ -33,6 +34,7 @@ export const cupRow = z
       rev: row.rev,
       entryFee: row.entry_fee,
       guarantee: row.guarantee,
-      seedCommitment: row.seed_commit
+      seedCommitment: row.seed_commit,
+      cancelReason: row.cancel_reason
     })
   );

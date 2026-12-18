@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CUP_CONFIG } from "../../src/cup/config.js";
-import { type Cup, type CupState, CUP_STATES, doors, dueTransition, newCup } from "../../src/cup/lifecycle.js";
+import { type Cup, type CupState, CANCEL_REASONS, CUP_STATES, doors, dueTransition, isOver, newCup, upcomingCup } from "../../src/cup/lifecycle.js";
 
 const at = (iso: string): number => {
   const instant = Date.parse(iso);
@@ -30,7 +30,8 @@ describe("newCup", () => {
       rev: 0,
       entryFee: CUP_CONFIG.entryFee,
       guarantee: CUP_CONFIG.guarantee,
-      seedCommitment: null
+      seedCommitment: null,
+      cancelReason: null
     });
   });
 
@@ -120,12 +121,56 @@ describe("dueTransition", () => {
     expect(dueTransition(cupIn("running"), START + 1)).toEqual({ kind: "none" });
   });
 
-  it("has nothing for a cup that is over or waits for its money, whatever it is told of a stage", () => {
-    for (const state of ["finished", "paid", "cancelled", "refunded"] as const) {
+  it("pays a finished cup and refunds a cancelled one, at once and whatever it is told of a stage", () => {
+    const stage = { index: 1, tables: 1, complete: 1 };
+    expect(dueTransition(cupIn("finished", { rev: 9 }), START + 1)).toEqual({ kind: "pay", cupId: "cup-2026-W51", rev: 9 });
+    expect(dueTransition(cupIn("finished", { rev: 9 }), START + 1, stage)).toEqual({ kind: "pay", cupId: "cup-2026-W51", rev: 9 });
+    expect(dueTransition(cupIn("cancelled", { rev: 3 }), START + 1)).toEqual({ kind: "refund", cupId: "cup-2026-W51", rev: 3 });
+    expect(dueTransition(cupIn("cancelled", { rev: 3 }), START + 1, stage)).toEqual({ kind: "refund", cupId: "cup-2026-W51", rev: 3 });
+    // A cup cancelled before its start, whenever that was, is refunded just the same.
+    expect(dueTransition(cupIn("cancelled", { rev: 0 }), WEDNESDAY)).toEqual({ kind: "refund", cupId: "cup-2026-W51", rev: 0 });
+  });
+
+  it("has nothing for a cup that is over, whatever it is told of a stage", () => {
+    for (const state of ["paid", "refunded"] as const) {
       expect(dueTransition(cupIn(state), START + 1), state).toEqual({ kind: "none" });
       expect(dueTransition(cupIn(state), START + 1, { index: 1, tables: 1, complete: 1 }), state).toEqual({ kind: "none" });
     }
     // A stage is a running cup's: a cup in check-in is started, never moved a stage on.
     expect(dueTransition(cupIn("check_in"), START - 1, { index: 0, tables: 1, complete: 1 })).toEqual({ kind: "none" });
+  });
+});
+
+describe("isOver", () => {
+  it("a cup is over once it is paid or refunded, and in no other state", () => {
+    expect(CUP_STATES.filter((state) => isOver(cupIn(state)))).toEqual(["paid", "refunded"]);
+  });
+});
+
+describe("the reasons a cup is cancelled for", () => {
+  it("are the ones the database may hold", () => {
+    expect(CANCEL_REASONS).toEqual(["below_min_field"]);
+  });
+});
+
+describe("upcomingCup: the cup T1 creates", () => {
+  it("is the cup of the next start when no cup of that week is over", () => {
+    expect(upcomingCup(WEDNESDAY, [])).toEqual(newCup(WEDNESDAY));
+    expect(upcomingCup(START, [])).toEqual(newCup(START));
+    // A week that is long past is nobody's next start.
+    expect(upcomingCup(WEDNESDAY, ["cup-2026-W50", "cup-2026-W49"])).toEqual(newCup(WEDNESDAY));
+  });
+
+  it("is next week's cup when this week's was played early and is over already", () => {
+    const next = upcomingCup(WEDNESDAY, ["cup-2026-W51"]);
+    expect(next).toEqual(newCup(START));
+    expect(next).toMatchObject({ id: "cup-2026-W52", localStart: "2026-12-26T20:00", state: "registration", rev: 0 });
+  });
+
+  it("passes over every week whose cup is over, into the next year if it must", () => {
+    expect(upcomingCup(WEDNESDAY, ["cup-2026-W52", "cup-2026-W51"]).id).toBe("cup-2026-W53");
+    expect(upcomingCup(WEDNESDAY, ["cup-2026-W51", "cup-2026-W52", "cup-2026-W53"])).toMatchObject({ id: "cup-2027-W01", localStart: "2027-01-09T20:00" });
+    // A gap is not passed over: the first week that is free is taken.
+    expect(upcomingCup(WEDNESDAY, ["cup-2026-W51", "cup-2026-W53"]).id).toBe("cup-2026-W52");
   });
 });

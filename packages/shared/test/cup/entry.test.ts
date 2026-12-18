@@ -5,6 +5,7 @@ import {
   type Entry,
   type EntryState,
   ENTRY_STATES,
+  FEE_HELD_STATES,
   actionsFor,
   decideCheckIn,
   decideRegister,
@@ -389,6 +390,11 @@ describe("isIn and visibleEntry", () => {
   it("only registered and checked-in entries hold a place and a fee", () => {
     expect(ENTRY_STATES.filter((state) => isIn(entry(state)))).toEqual(["registered", "checked_in"]);
     expect(isIn(undefined)).toBe(false);
+  });
+
+  it("the cup holds the fee of every entry, before the start and after it, but not of an attempt that was only opened or was withdrawn", () => {
+    expect(FEE_HELD_STATES).toEqual(["registered", "checked_in", "no_show", "playing", "eliminated", "finalist"]);
+    expect(ENTRY_STATES.filter((state) => !FEE_HELD_STATES.includes(state))).toEqual(["pending", "withdrawn"]);
   });
 
   it("an attempt that was only opened is not shown as an entry", () => {

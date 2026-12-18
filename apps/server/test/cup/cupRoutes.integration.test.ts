@@ -101,7 +101,9 @@ describeIfPostgres("Weekly Cup HTTP routes (real PostgreSQL)", () => {
         entries: 0,
         checkedIn: 0,
         prizePool: 200_000,
-        seedCommitment: null
+        prizes: [100_000, 50_000, 30_000, 20_000],
+        seedCommitment: null,
+        cancelReason: null
       }
     });
   });

@@ -88,6 +88,13 @@ export interface CupActions {
   readonly checkIn: Permission;
 }
 
+/**
+ * States of an entry whose fee the cup holds, before the start and after it:
+ * every state but an attempt that was only opened and one that was withdrawn.
+ * These are the entries a prize pool is built from.
+ */
+export const FEE_HELD_STATES: readonly EntryState[] = ENTRY_STATES.filter((state) => state !== "pending" && state !== "withdrawn");
+
 /** Cup states in which entries still come and go. From the start on they are fixed. */
 const OPEN_FOR_ENTRIES: readonly CupState[] = ["registration", "check_in"];
 const CLOSED_FOR_ENTRIES: readonly CupState[] = CUP_STATES.filter((state) => !OPEN_FOR_ENTRIES.includes(state));

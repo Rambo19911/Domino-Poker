@@ -1,13 +1,17 @@
 /**
- * What the server tells a client about the current cup, built in one place so the
+ * What the server tells a client about the Weekly Cup, built in one place so the
  * server cannot send something the client does not expect. Pure: rows in, view out.
  *
- * The view is public except `me`. It never carries the `MasterSeed`, only its
- * commitment: `Cup` has no seed to leak.
+ * Two cups are told: the current one, and beside it the one that was settled
+ * last, so last week's result is there all week. The view is public except `me`.
+ * Every amount in it is worked out here; a client shows them and adds nothing.
+ *
+ * The `MasterSeed` is told of a cup that is over and of no other: `Cup` has no
+ * seed to leak, and only an `OverCup` can carry one into this file.
  */
-import { actionsFor, visibleEntry, type CupActions, type Entry } from "./entry.js";
-import type { Cup, CupState } from "./lifecycle.js";
-import { prizePool } from "./payout.js";
+import { actionsFor, FEE_HELD_STATES, visibleEntry, type CupActions, type Entry, type EntryPayment } from "./entry.js";
+import type { CancelReason, Cup, CupState } from "./lifecycle.js";
+import { prizePool, prizes } from "./payout.js";
 import { deadlines } from "./schedule.js";
 
 /** How many accounts hold a place, and how many of them have checked in. */
@@ -35,7 +39,11 @@ export interface CupSummary {
   readonly checkedIn: number;
   /** The pool if every account that holds a place now plays. */
   readonly prizePool: number;
+  /** What the four places of the final get from that pool, champion first: the split the payout makes. */
+  readonly prizes: readonly number[];
   readonly seedCommitment: string | null;
+  /** Why the cup was cancelled; `null` unless it was. */
+  readonly cancelReason: CancelReason | null;
 }
 
 /**
@@ -48,18 +56,88 @@ export type CupStanding =
   | { readonly kind: "eliminated"; readonly stage: number }
   | { readonly kind: "finalist"; readonly place: number };
 
+/** What the rows of one cup say of one account: its entry, the ledger's word on its fee, and where it came. */
+export interface AccountInCup {
+  readonly entry: Entry | undefined;
+  readonly payment: EntryPayment | undefined;
+  /** Where the account stands in the cup, once it was drawn into it. */
+  readonly standing: CupStanding | undefined;
+  /** The prize written on a finalist's entry when the cup was paid. */
+  readonly prize: number | undefined;
+}
+
+/** One place of a final that was paid: the name frozen at the cup's start, and the prize the ledger holds. */
+export interface CupPlace {
+  readonly place: number;
+  readonly name: string;
+  readonly prize: number;
+}
+
+interface OverCupRow {
+  readonly id: string;
+  readonly localStart: string;
+  readonly timeZone: string;
+  readonly startsAt: number;
+  readonly entryFee: number;
+  readonly guarantee: number;
+  readonly field: FieldCounts;
+}
+
+/**
+ * A cup that is over, as the database holds it: paid with its final's four
+ * places, or refunded with the reason it was cancelled for. It carries the
+ * `MasterSeed` in hex, which from here on anyone may see. A cup that was
+ * cancelled before its check-in opened never had one.
+ */
+export type OverCup = OverCupRow &
+  (
+    | { readonly state: "paid"; readonly seedCommitment: string; readonly seed: string; readonly places: readonly CupPlace[] }
+    | { readonly state: "refunded"; readonly seedCommitment: string | null; readonly seed: string | null; readonly cancelReason: CancelReason }
+  );
+
+/** The outcome of a cup that is over, as everyone is told it. SHA-256 of the bytes of `seed` is `seedCommitment`. */
+export type SettledCup = Pick<OverCupRow, "id" | "localStart" | "timeZone" | "startsAt"> & {
+  /** Who checked in: the field that was drawn, or the one that was too small to be. */
+  readonly fieldSize: number;
+} & (
+    | {
+        readonly state: "paid";
+        readonly prizePool: number;
+        /** The final, champion first. */
+        readonly places: readonly CupPlace[];
+        readonly seedCommitment: string;
+        readonly seed: string;
+      }
+    | { readonly state: "refunded"; readonly cancelReason: CancelReason; readonly seedCommitment: string | null; readonly seed: string | null }
+  );
+
+/** What a cup that is over meant to an account that held a place in it. */
+export type SettledEntry =
+  | { readonly kind: "finalist"; readonly place: number; readonly prize: number }
+  /** Out in `stage`, counted from 0. */
+  | { readonly kind: "eliminated"; readonly stage: number }
+  /** It did not check in: its fee stayed in the prize pool. */
+  | { readonly kind: "no_show" }
+  /** The cup was cancelled, and the fee came back. */
+  | { readonly kind: "refunded"; readonly amount: number };
+
 export interface CupAccountView {
   readonly entry: Entry | null;
   readonly balance: number;
   readonly actions: CupActions;
   /** Only once the account was drawn into the cup. */
   readonly standing?: CupStanding;
+  /** Only if the account held a place in the cup that was settled last. */
+  readonly last?: SettledEntry;
 }
 
 export interface CupView {
   /** The server's clock, so a client counts down from the same instant. */
   readonly now: number;
+  /** The current cup: the earliest one that is not over. */
   readonly cup: CupSummary;
+  /** The cup that was settled last; absent until one is over. */
+  readonly last?: SettledCup;
   /** Only for a signed-in account. */
   readonly me?: CupAccountView;
 }
@@ -68,9 +146,16 @@ export function cupView(input: {
   readonly cup: Cup;
   readonly field: FieldCounts;
   readonly now: number;
-  readonly account?: { readonly entry: Entry | undefined; readonly balance: number; readonly standing?: CupStanding | undefined };
+  readonly last?: OverCup | undefined;
+  readonly account?: {
+    readonly entry: Entry | undefined;
+    readonly balance: number;
+    readonly standing?: CupStanding | undefined;
+    /** What the rows of the last cup say of the account. */
+    readonly last?: AccountInCup | undefined;
+  };
 }): CupView {
-  const { cup, field, now, account } = input;
+  const { cup, field, now, last, account } = input;
   const summary: CupSummary = {
     id: cup.id,
     game: cup.game,
@@ -84,19 +169,47 @@ export function cupView(input: {
     entries: field.entries,
     checkedIn: field.checkedIn,
     prizePool: prizePool(field.entries, cup),
-    seedCommitment: cup.seedCommitment
+    prizes: prizes(field.entries, cup),
+    seedCommitment: cup.seedCommitment,
+    cancelReason: cup.cancelReason
   };
+  const told = { now, cup: summary, ...(last !== undefined ? { last: settledCup(last) } : {}) };
   if (account === undefined) {
-    return { now, cup: summary };
+    return told;
   }
+  const mine = last !== undefined && account.last !== undefined ? settledEntry(last.state, account.last) : undefined;
   return {
-    now,
-    cup: summary,
+    ...told,
     me: {
       entry: visibleEntry(account.entry),
       balance: account.balance,
       actions: actionsFor({ cup, entry: account.entry, balance: account.balance, now }),
-      ...(account.standing !== undefined ? { standing: account.standing } : {})
+      ...(account.standing !== undefined ? { standing: account.standing } : {}),
+      ...(mine !== undefined ? { last: mine } : {})
     }
   };
+}
+
+function settledCup(over: OverCup): SettledCup {
+  const { id, localStart, timeZone, startsAt, seedCommitment, seed } = over;
+  const common = { id, localStart, timeZone, startsAt, fieldSize: over.field.checkedIn };
+  if (over.state === "paid") {
+    return { ...common, state: "paid", prizePool: prizePool(over.field.entries, over), places: over.places, seedCommitment: over.seedCommitment, seed: over.seed };
+  }
+  return { ...common, state: "refunded", cancelReason: over.cancelReason, seedCommitment, seed };
+}
+
+function settledEntry(state: OverCup["state"], account: AccountInCup): SettledEntry | undefined {
+  const { entry, payment, standing, prize } = account;
+  if (state === "refunded") {
+    const held = entry !== undefined && FEE_HELD_STATES.includes(entry.state);
+    return held && payment?.refunded === true ? { kind: "refunded", amount: payment.amount } : undefined;
+  }
+  if (standing?.kind === "finalist") {
+    return prize === undefined ? undefined : { kind: "finalist", place: standing.place, prize };
+  }
+  if (standing?.kind === "eliminated") {
+    return { kind: "eliminated", stage: standing.stage };
+  }
+  return entry?.state === "no_show" ? { kind: "no_show" } : undefined;
 }

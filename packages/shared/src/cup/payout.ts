@@ -17,6 +17,15 @@ export function prizePool(field: number, terms: PoolTerms = CUP_CONFIG): number 
 }
 
 /**
+ * What the places of the final get, champion first, when `paid` entries have
+ * paid the fee: the pool of that many, cut by the config's weights. The lobby
+ * shows these numbers and the payout pays them, so they cannot differ.
+ */
+export function prizes(paid: number, terms: PoolTerms = CUP_CONFIG): number[] {
+  return splitPool(prizePool(paid, terms), CUP_CONFIG.prizeWeights);
+}
+
+/**
  * Cuts `pool` by `weights`, 1st place first. Every place gets its share rounded
  * down; the coins the rounding leaves over all go to 1st place.
  *

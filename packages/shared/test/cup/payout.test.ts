@@ -2,7 +2,7 @@ import { createSeededRng } from "@domino-poker/core/multiplayer";
 import { describe, expect, it } from "vitest";
 
 import { CUP_CONFIG } from "../../src/cup/config.js";
-import { prizePool, splitPool } from "../../src/cup/payout.js";
+import { prizePool, prizes, splitPool } from "../../src/cup/payout.js";
 
 const CUP_WEIGHTS = CUP_CONFIG.prizeWeights;
 const sum = (values: readonly number[]): number => values.reduce((total, value) => total + value, 0);
@@ -25,6 +25,25 @@ describe("prizePool", () => {
   it("uses the fee and the guarantee a cup was created with when they are given", () => {
     expect(prizePool(9, { entryFee: 100, guarantee: 1_000 })).toBe(1_900);
     expect(prizePool(0, { entryFee: 100, guarantee: 1_000 })).toBe(1_000);
+  });
+});
+
+describe("prizes: what the four places of the final get", () => {
+  it("is the pool of those who paid, cut by the config's weights, champion first", () => {
+    expect(prizes(9)).toEqual([190_000, 95_000, 57_000, 38_000]);
+    expect(prizes(11)).toEqual([210_000, 105_000, 63_000, 42_000]);
+    // Nobody has paid yet: the guarantee alone is played for.
+    expect(prizes(0)).toEqual([100_000, 50_000, 30_000, 20_000]);
+  });
+
+  it("is cut from the pool of the cup's own fee and guarantee, and always adds up to it", () => {
+    expect(prizes(9, { entryFee: 100, guarantee: 1_000 })).toEqual([950, 475, 285, 190]);
+    // 1 003 coins: the floors are 501, 250, 150, 100, and the two coins left over go to the champion.
+    expect(prizes(1, { entryFee: 3, guarantee: 1_000 })).toEqual([503, 250, 150, 100]);
+    for (let paid = 0; paid <= 300; paid += 1) {
+      const terms = { entryFee: 7, guarantee: 13 };
+      expect(sum(prizes(paid, terms)), `paid ${paid}`).toBe(prizePool(paid, terms));
+    }
   });
 });
 

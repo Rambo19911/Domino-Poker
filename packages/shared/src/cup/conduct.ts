@@ -6,6 +6,7 @@
  */
 import { CUP_CONFIG } from "./config.js";
 import { draw, type SeatNo, type Table } from "./draw.js";
+import type { CancelReason } from "./lifecycle.js";
 import { plan, type Stage, type StageRule } from "./plan.js";
 import { advancers, rankTable, type AdvanceRule, type RankedSeat, type SeatResult, type Standing, type TableResult } from "./rank.js";
 import { tieKey, type MasterSeed } from "./seed.js";
@@ -38,9 +39,6 @@ export interface StartEntry {
   /** The account's name at this instant: the one the cup shows from here on. */
   readonly name: string;
 }
-
-/** Why a cup was cancelled, as the database keeps it. */
-export type CancelReason = "below_min_field";
 
 export type StartDecision =
   | { readonly kind: "cancel"; readonly noShows: readonly string[]; readonly reason: CancelReason }

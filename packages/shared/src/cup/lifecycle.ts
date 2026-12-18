@@ -5,8 +5,11 @@
  * No clock and no database here: "now" is always an argument, so the server and
  * the client reach the same answer from the same cup.
  *
- *   registration --open_check_in--> check_in --start--> running --end_stage (the final's)--> finished
- *                                              \--start (a field too small)--> cancelled
+ *   registration --open_check_in--> check_in --start--> running --end_stage (the final's)--> finished --pay--> paid
+ *                                              \--start (a field too small)--> cancelled --refund--> refunded
+ *
+ * `paid` and `refunded` are where a cup is over: the money is where it belongs,
+ * the seed is shown, and the cup after it is the current one.
  */
 import { CUP_CONFIG } from "./config.js";
 import { cupId, deadlines, localTime, nextStart, type LocalDateTime } from "./schedule.js";
@@ -21,6 +24,10 @@ export const CUP_STATES = [
   "refunded"
 ] as const;
 export type CupState = (typeof CUP_STATES)[number];
+
+/** Why a cup was cancelled, as the database keeps it. */
+export const CANCEL_REASONS = ["below_min_field"] as const;
+export type CancelReason = (typeof CANCEL_REASONS)[number];
 
 /**
  * A cup as anyone may see it. The `MasterSeed` is not part of it: only its
@@ -41,6 +48,8 @@ export interface Cup {
   readonly entryFee: number;
   readonly guarantee: number;
   readonly seedCommitment: string | null;
+  /** Only a cup that was cancelled has one, and keeps it when it is refunded. */
+  readonly cancelReason: CancelReason | null;
 }
 
 /** What a cup lets accounts do at an instant. */
@@ -61,6 +70,10 @@ export type Transition =
   | { readonly kind: "start"; readonly cupId: string; readonly rev: number }
   /** Every table of the stage is complete: the next stage is drawn, or after the final the cup is finished. */
   | { readonly kind: "end_stage"; readonly cupId: string; readonly rev: number; readonly stage: number }
+  /** The final is over: its four finalists are paid their prizes, and the cup is `paid`. */
+  | { readonly kind: "pay"; readonly cupId: string; readonly rev: number }
+  /** The cup was cancelled: every fee it holds goes back, and the cup is `refunded`. */
+  | { readonly kind: "refund"; readonly cupId: string; readonly rev: number }
   | { readonly kind: "none" };
 
 /** The cup of the first start after `now`, as it is created. */
@@ -77,8 +90,27 @@ export function newCup(now: number): Cup {
     rev: 0,
     entryFee: CUP_CONFIG.entryFee,
     guarantee: CUP_CONFIG.guarantee,
-    seedCommitment: null
+    seedCommitment: null,
+    cancelReason: null
   };
+}
+
+/** Whether nothing more happens to the cup: it is paid, or it is refunded. */
+export function isOver(cup: Cup): boolean {
+  return cup.state === "paid" || cup.state === "refunded";
+}
+
+/**
+ * T1: the cup to create at `now`. It is the cup of the first start after `now`,
+ * unless the cup of that week is over already; then it is the cup of the first
+ * week after it whose cup is not. `over` holds the ids of the cups that are over.
+ *
+ * A cup is over before its week's start only if its start was brought forward
+ * (the test environment does that); by the schedule alone `over` never matters.
+ */
+export function upcomingCup(now: number, over: readonly string[]): Cup {
+  const next = newCup(now);
+  return over.includes(next.id) ? upcomingCup(next.startsAt, over) : next;
 }
 
 /** Whether the check-in window of `cup` has opened by `instant`. */
@@ -108,7 +140,8 @@ export function doors(cup: Cup, now: number): Doors {
  * The transition that is due for `cup` at `now`. `cup` is the row of the next
  * start, or `undefined` when there is none yet. `stage` is the progress of the
  * stage a running cup is in; without it nothing is due for a running cup. A
- * cup that is finished or cancelled stays as it is.
+ * finished cup is paid and a cancelled one refunded as soon as anyone looks;
+ * a cup that is over stays as it is.
  */
 export function dueTransition(cup: Cup | undefined, now: number, stage?: StageProgress): Transition {
   if (cup === undefined) {
@@ -122,6 +155,12 @@ export function dueTransition(cup: Cup | undefined, now: number, stage?: StagePr
   }
   if (cup.state === "running" && stage !== undefined && stage.complete >= stage.tables) {
     return { kind: "end_stage", cupId: cup.id, rev: cup.rev, stage: stage.index };
+  }
+  if (cup.state === "finished") {
+    return { kind: "pay", cupId: cup.id, rev: cup.rev };
+  }
+  if (cup.state === "cancelled") {
+    return { kind: "refund", cupId: cup.id, rev: cup.rev };
   }
   return { kind: "none" };
 }
