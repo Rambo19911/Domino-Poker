@@ -1,0 +1,80 @@
+/**
+ * Everything random in a cup comes from one `MasterSeed` through HMAC-SHA256.
+ *
+ * The seed is published after the cup, so anyone can recompute the draw, the
+ * deals and the tie-breaks with a standard tool:
+ *
+ *   HMAC-SHA256(key = seed bytes, message = UTF-8 of the fields joined by "|")
+ *
+ * shown as 64 lowercase hex characters. The numbers are plain decimals and the
+ * only free text, the user id, is always the last field, so two different
+ * inputs can never give the same message.
+ *
+ * Runs in the browser too: no `node:crypto`. SHA-256 is the game's own
+ * (`packages/core`), the same one that shuffles the tiles.
+ */
+import { sha256 } from "@domino-poker/core/multiplayer";
+
+/** The cup's 32 random bytes. */
+export type MasterSeed = Uint8Array;
+
+declare const derived: unique symbol;
+type Derived<Name extends string> = string & { readonly [derived]: Name };
+
+/** Orders the players of a stage for the draw; smallest first. */
+export type DrawKey = Derived<"DrawKey">;
+/** Last step of every ranking; smallest wins. */
+export type TieKey = Derived<"TieKey">;
+/** Seed for the game's deal generator (`createDealRng`). */
+export type DealSeed = Derived<"DealSeed">;
+
+const BLOCK_BYTES = 64;
+const INNER_PAD = 0x36;
+const OUTER_PAD = 0x5c;
+
+/** HMAC-SHA256 (RFC 2104), proven against RFC 4231 and `node:crypto` in tests. */
+export function hmacSha256(key: Uint8Array, message: Uint8Array): Uint8Array {
+  const block = new Uint8Array(BLOCK_BYTES);
+  block.set(key.length > BLOCK_BYTES ? sha256(key) : key);
+  const inner = sha256(joined(masked(block, INNER_PAD), message));
+  return sha256(joined(masked(block, OUTER_PAD), inner));
+}
+
+export function drawKey(seed: MasterSeed, stage: number, userId: string): DrawKey {
+  return derive(seed, ["draw", stage, userId]);
+}
+
+export function tieKey(seed: MasterSeed, stage: number, tableNo: number, userId: string): TieKey {
+  return derive(seed, ["tie", stage, tableNo, userId]);
+}
+
+/** `dealAttempt` grows when a round is dealt again after a crash. */
+export function dealSeed(
+  seed: MasterSeed,
+  stage: number,
+  tableNo: number,
+  round: number,
+  dealAttempt: number
+): DealSeed {
+  return derive(seed, ["deal", stage, tableNo, round, dealAttempt]);
+}
+
+function derive<Key extends string>(seed: MasterSeed, fields: readonly (string | number)[]): Key {
+  const message = new TextEncoder().encode(fields.join("|"));
+  return hex(hmacSha256(seed, message)) as Key;
+}
+
+function masked(block: Uint8Array, pad: number): Uint8Array {
+  return block.map((byte) => byte ^ pad);
+}
+
+function joined(head: Uint8Array, tail: Uint8Array): Uint8Array {
+  const bytes = new Uint8Array(head.length + tail.length);
+  bytes.set(head);
+  bytes.set(tail, head.length);
+  return bytes;
+}
+
+function hex(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}

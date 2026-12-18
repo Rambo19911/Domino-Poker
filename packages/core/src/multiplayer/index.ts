@@ -12,3 +12,4 @@ export * from "./legalMoves";
 export * from "./replay";
 export * from "./snapshots";
 export * from "./types";
+export * from "./sha256";
