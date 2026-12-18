@@ -407,17 +407,17 @@ describe("how many may watch", () => {
     expect(world.tables.watcherCount(key)).toBe(200);
   });
 
-  it("a table opened without the limit, as the final is, takes more", async () => {
+  it("a table opened without the limit, as the final is, takes more: twice the 200 and one, and each of them is sent the table", async () => {
     const world = new NetWorld();
     const clients = await world.connectAll(FOUR);
     const key = world.open({ stage: 3, tableNo: 1 }, { watchers: "unlimited" });
-    const watchers = await crowd(world, 201);
+    const watchers = await crowd(world, 401);
 
     expect(watchers.map((watcher) => watcher.watch(key).ok)).toEqual(watchers.map(() => true));
 
-    expect(world.tables.watcherCount(key)).toBe(201);
+    expect(world.tables.watcherCount(key)).toBe(401);
     world.clock.advance(DEAL_PAUSE);
-    expect(watchers[200]!.watched()!.v).toBe(clients[0]!.table()!.v);
+    expect(watchers.map((watcher) => watcher.watched()!.v)).toEqual(watchers.map(() => clients[0]!.table()!.v));
   });
 
   it("a table rebuilt from a checkpoint has the limit it is rebuilt with: 200, or none", async () => {
@@ -577,6 +577,39 @@ describe("an account that watches and is given a seat", () => {
     expect(world.tables.watcherCount(first.key)).toBe(1);
     expect(world.tables.watcherCount(second.key)).toBe(0);
     expect(ivy.watch(first.key)).toMatchObject({ ok: false, code: "CUP_TABLE_WATCH_STILL_PLAYING" });
+  });
+
+  it("whichever seat it is given: every account of the new table that watched stops watching and is told", async () => {
+    const world = new NetWorld();
+    const { clients, key } = await inPlay(world);
+    const four = await world.connectAll(OTHERS);
+    four.forEach((client) => client.watch(key));
+    const had = four.map((client) => client.cupFrames().length);
+
+    world.open(SECOND);
+    moveAt(clients);
+
+    four.forEach((client, index) => expect(typesOf(client, had[index]), client.userId).toEqual(["CUP_TABLE_WATCH_ENDED", "CUP_TABLE"]));
+    expect(four.map((client) => client.table()!.view.you.seat)).toEqual([0, 1, 2, 3]);
+    expect(world.tables.watcherCount(key)).toBe(0);
+  });
+
+  it("a connection that watches nothing by then is told nothing of watching: it said it stopped, or the table it watched was disposed of", async () => {
+    const world = new NetWorld();
+    const first = await inPlay(world);
+    const second = await inPlay(world, SECOND);
+    const [ivy, joe] = (await world.connectAll(["ivy", "joe"])) as [Client, Client];
+    ivy.watch(first.key);
+    ivy.unwatch();
+    joe.watch(second.key);
+    world.tables.dispose(second.key);
+    const had = [ivy, joe].map((client) => client.cupFrames().length);
+
+    world.open({ tableNo: 9, people: ["ivy", "joe", null, null] });
+
+    expect(typesOf(ivy, had[0])).toEqual(["CUP_TABLE"]);
+    expect(typesOf(joe, had[1])).toEqual(["CUP_TABLE"]);
+    expect([ivy, joe].flatMap((client) => client.watchesEnded())).toEqual([]);
   });
 
   it("a table that cannot be opened ends nobody's watching", async () => {

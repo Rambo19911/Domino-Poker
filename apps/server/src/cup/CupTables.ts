@@ -237,7 +237,6 @@ export class CupTables implements GatewayExtension {
     for (const link of table.watchers.keys()) {
       this.watching.delete(link);
     }
-    table.watchers.clear();
   }
 
   /** Disposes of every table. */

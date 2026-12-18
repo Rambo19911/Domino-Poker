@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { isOver, NetWorld, type Client } from "./netWorld.js";
 import { DEAL_PAUSE, FOUR, type TableOptions } from "./tableWorld.js";
@@ -46,8 +46,13 @@ describe("a line written at a table", () => {
     const everyone = [...clients, tablet, ...watchers];
     const had = everyone.map((client) => client.frames.length);
 
+    const stringify = vi.spyOn(JSON, "stringify");
     const reply = ann.chat(key, "good luck", "c1");
+    const serialized = stringify.mock.calls.filter(([value]) => (value as { type?: string } | null)?.type === "CUP_TABLE_CHAT_MESSAGE");
+    stringify.mockRestore();
 
+    // The line is made into bytes once, however many are sent it.
+    expect(serialized).toHaveLength(1);
     expect(reply).toEqual({ type: "CUP_TABLE_REPLY", requestId: "c1", ok: true });
     const line = ben.lines().at(-1)!;
     expect(line).toEqual({
@@ -109,8 +114,10 @@ describe("a line written at a table", () => {
     eve.chat(key, "hello to you");
 
     expect({ v: clients[0]!.table()!.v, tables: clients.map((client) => client.tables().length), publics: eve.publics().length, timers: world.clock.pendingTimers(), next: world.clock.nextFireAt() }).toEqual(before);
+    // The next thing the table says is its next version: a line did not use one.
     world.clock.advance(DEAL_PAUSE);
-    expect(clients[0]!.table()!.v).toBeGreaterThan(before.v);
+    expect(clients[0]!.tables()[before.tables[0]!]!.v).toBe(before.v + 1);
+    expect(eve.publics()[before.publics]!.v).toBe(before.v + 1);
   });
 
   it("stays at its table: with two tables, each one's seats and watchers are sent their own lines only", async () => {
