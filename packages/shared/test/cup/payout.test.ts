@@ -1,0 +1,81 @@
+import { createSeededRng } from "@domino-poker/core/multiplayer";
+import { describe, expect, it } from "vitest";
+
+import { CUP_CONFIG } from "../../src/cup/config.js";
+import { prizePool, splitPool } from "../../src/cup/payout.js";
+
+const CUP_WEIGHTS = CUP_CONFIG.prizeWeights;
+const sum = (values: readonly number[]): number => values.reduce((total, value) => total + value, 0);
+
+/** The rule in exact arithmetic: floor shares, whole remainder to 1st place. */
+function exactSplit(pool: number, weights: readonly number[]): number[] {
+  const total = BigInt(sum(weights));
+  const shares = weights.map((weight) => (BigInt(pool) * BigInt(weight)) / total);
+  shares[0]! += BigInt(pool) - shares.reduce((a, b) => a + b, 0n);
+  return shares.map(Number);
+}
+
+describe("prizePool", () => {
+  it("is the guarantee plus one entry fee per player of the field", () => {
+    expect(prizePool(9)).toBe(380_000);
+    expect(prizePool(100)).toBe(2_200_000);
+    expect(prizePool(998)).toBe(200_000 + 998 * 20_000);
+  });
+});
+
+describe("splitPool", () => {
+  it("pays 50 / 25 / 15 / 10 percent: the smallest cup gives its champion 190 000", () => {
+    expect(splitPool(prizePool(9), CUP_WEIGHTS)).toEqual([190_000, 95_000, 57_000, 38_000]);
+    expect(splitPool(prizePool(100), CUP_WEIGHTS)).toEqual([1_100_000, 550_000, 330_000, 220_000]);
+  });
+
+  it("gives the whole rounding remainder to 1st place", () => {
+    // Floors are 51, 25, 15, 10: two coins are left over.
+    expect(splitPool(103, CUP_WEIGHTS)).toEqual([53, 25, 15, 10]);
+    // Floors are 3, 3, 3: one coin is left over.
+    expect(splitPool(10, [1, 1, 1])).toEqual([4, 3, 3]);
+    expect(splitPool(1, CUP_WEIGHTS)).toEqual([1, 0, 0, 0]);
+    expect(splitPool(0, CUP_WEIGHTS)).toEqual([0, 0, 0, 0]);
+  });
+
+  it("for every field from 1 to 2 000 pays whole coins that sum exactly to the pool", () => {
+    for (let field = 1; field <= 2000; field += 1) {
+      const pool = prizePool(field);
+      const prizes = splitPool(pool, CUP_WEIGHTS);
+
+      expect(sum(prizes), `field ${field}`).toBe(pool);
+      expect(prizes, `field ${field}`).toEqual(CUP_WEIGHTS.map((weight) => (pool * weight) / 100));
+      expect(prizes.every(Number.isInteger), `field ${field}`).toBe(true);
+    }
+  });
+
+  it("keeps the sum for awkward pools and other weights, and never pays a lower place more", () => {
+    const pools = [0, 1, 2, 3, 7, 99, 101, 997, 1_000_003, 380_001, 2_199_999];
+    const weightSets = [CUP_WEIGHTS, [1, 1, 1], [3, 2, 1], [7, 5, 3, 2, 1], [1]];
+    for (const pool of pools) {
+      for (const weights of weightSets) {
+        const prizes = splitPool(pool, weights);
+
+        expect(prizes, `${pool} by ${weights}`).toEqual(exactSplit(pool, weights));
+        expect(sum(prizes), `${pool} by ${weights}`).toBe(pool);
+        expect([...prizes].sort((a, b) => b - a), `${pool} by ${weights}`).toEqual(prizes);
+      }
+    }
+  });
+
+  it("agrees with exact arithmetic on 2 000 seeded pools", () => {
+    const random = createSeededRng("cup-payout");
+    for (let i = 0; i < 2000; i += 1) {
+      const pool = Math.floor(random() * 50_000_000);
+      expect(splitPool(pool, CUP_WEIGHTS), `pool ${pool}`).toEqual(exactSplit(pool, CUP_WEIGHTS));
+    }
+  });
+
+  it("stays exact when pool times weight no longer fits a double", () => {
+    const pool = Number.MAX_SAFE_INTEGER;
+    const prizes = splitPool(pool, CUP_WEIGHTS);
+
+    expect(prizes).toEqual(exactSplit(pool, CUP_WEIGHTS));
+    expect(prizes.reduce((total, prize) => total + BigInt(prize), 0n)).toBe(BigInt(pool));
+  });
+});
