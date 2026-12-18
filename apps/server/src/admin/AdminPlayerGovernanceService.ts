@@ -43,7 +43,8 @@ export interface AdminPlayerExport {
   readonly bans: readonly BanRecord[];
 }
 
-export type DeletePlayerOutcome = "deleted" | "not_found";
+/** `in_cup`: the account plays in a Weekly Cup that is not settled yet (`AuthStore.hardDeleteUser`); nothing was changed. */
+export type DeletePlayerOutcome = "deleted" | "not_found" | "in_cup";
 
 /** Glabātuve, kas atbalsta pārvaldību (visi backendi implementē visus). */
 export type GovernanceStore = AuthStore &
@@ -111,6 +112,10 @@ export class AdminPlayerGovernanceService {
     if (!snapshot) {
       return "not_found";
     }
+    // Before anything is written or anonymized: an account in a cup that is not settled stays. `hardDeleteUser` holds the same line.
+    if (await this.store.accountInCup(userId)) {
+      return "in_cup";
+    }
     // 2. Audit ar PILNU snapshot = backup. Tiek persistēts PIRMS destrukcijas; ja met → abort.
     await this.audit.record({
       action: "player.delete",
@@ -122,8 +127,10 @@ export class AdminPlayerGovernanceService {
     });
     // 3. Anonimizē partiju datus (noņem userId/clientId no players_json; idempotents).
     await this.store.anonymizeUserInMatches(userId);
-    // 4. Hard-delete kontu (FK CASCADE).
-    await this.store.hardDeleteUser(userId);
+    // 4. Hard-delete kontu (FK CASCADE). A cup that started in the instant since the check above keeps the account.
+    if ((await this.store.hardDeleteUser(userId)) === "in_cup") {
+      return "in_cup";
+    }
     // 5. Atvieno dzīvās WS sesijas (push, kā ban) — autentificēta WS nedrīkst pārdzīvot dzēšanu (Codex).
     this.onUserDeleted?.(userId);
     return "deleted";

@@ -30,9 +30,11 @@ import type {
   PasswordResetTokenRecord,
   ProfileUpdate,
   RankSnapshotRecord,
+  HardDeleteOutcome,
   UpdateProfileResult,
   UserRecord
 } from "../auth/AuthStore.js";
+import { accountCupsSql, holdsAccount } from "../auth/AuthStore.js";
 import {
   ADMIN_LOGIN_CODE_ID,
   type AdminAuditEntry,
@@ -565,12 +567,16 @@ export class SqliteStorage
     this.db.prepare(`DELETE FROM auth_tokens WHERE user_id = ?`).run(userId);
   }
 
-  async hardDeleteUser(userId: string): Promise<boolean> {
+  async hardDeleteUser(userId: string): Promise<HardDeleteOutcome> {
     // Atomiski (D5): PIRMS dzēšanas anonimizē piesaistītās login_attempts rindas (FK SET NULL
     // anulē tikai user_id, bet `username_tried`/`ip`/`user_agent` saglabātu PII — Codex). Tad
     // DELETE users; FK CASCADE noņem pārējās rindas, login_attempts.user_id → NULL (rindas paliek).
     this.db.exec("BEGIN");
     try {
+      if (this.holdsAccountInCup(userId)) {
+        this.db.exec("ROLLBACK");
+        return "in_cup";
+      }
       this.db
         .prepare(
           `UPDATE login_attempts SET username_tried = '[deleted]', ip = NULL, user_agent = NULL
@@ -579,11 +585,21 @@ export class SqliteStorage
         .run(userId);
       const result = this.db.prepare(`DELETE FROM users WHERE id = ?`).run(userId);
       this.db.exec("COMMIT");
-      return Number(result.changes) > 0;
+      return Number(result.changes) > 0 ? "deleted" : "not_found";
     } catch (error) {
       this.db.exec("ROLLBACK");
       throw error;
     }
+  }
+
+  async accountInCup(userId: string): Promise<boolean> {
+    return this.holdsAccountInCup(userId);
+  }
+
+  /** Whether a cup the account has an entry in keeps it from being deleted. One writer: nothing moves the cup meanwhile. */
+  private holdsAccountInCup(userId: string): boolean {
+    const rows = this.db.prepare(accountCupsSql("?")).all(userId) as { state: unknown }[];
+    return holdsAccount(rows.map((row) => row.state));
   }
 
   async deleteExpiredAuthTokens(now: number): Promise<void> {

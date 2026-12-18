@@ -225,7 +225,7 @@ describe("SqliteStorage persistence across reopen", () => {
       success: true,
       createdAt: 5
     });
-    expect(await storage.hardDeleteUser("del-1")).toBe(true);
+    expect(await storage.hardDeleteUser("del-1")).toBe("deleted");
     await storage.close();
 
     // Raw lasījums: login_attempts rinda PALIEK, bet visa identitāte ir anonimizēta.

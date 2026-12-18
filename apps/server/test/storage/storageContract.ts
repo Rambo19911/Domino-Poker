@@ -1241,7 +1241,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await storage.appendLoginAttempt({
           id: "la", userId: "user-1", usernameTried: "Rihards", source: "password", success: true, createdAt: 5
         });
-        expect(await storage.hardDeleteUser("user-1")).toBe(true);
+        expect(await storage.hardDeleteUser("user-1")).toBe("deleted");
         // Konts + FK CASCADE rindas pazudušas.
         expect(await storage.getUserById("user-1")).toBeUndefined();
         expect(await storage.getBalance("user-1")).toBe(0);
@@ -1250,7 +1250,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await storage.exportUserLoginHistory("user-1")).toEqual([]);
         expect((await storage.dailyLogins(0)).reduce((a, b) => a + b.count, 0)).toBe(1);
         // Atkārtots hard-delete uz neesošu → false.
-        expect(await storage.hardDeleteUser("user-1")).toBe(false);
+        expect(await storage.hardDeleteUser("user-1")).toBe("not_found");
       });
     });
 

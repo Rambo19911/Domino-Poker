@@ -76,9 +76,11 @@ import type {
   PasswordResetTokenRecord,
   ProfileUpdate,
   RankSnapshotRecord,
+  HardDeleteOutcome,
   UpdateProfileResult,
   UserRecord
 } from "../auth/AuthStore.js";
+import { accountCupsSql, holdsAccount } from "../auth/AuthStore.js";
 
 /** Viena (rezervēta) pool klienta savienojuma apakškopa transakcijām (`pg` `PoolClient`). */
 interface PgPoolClient {
@@ -700,16 +702,37 @@ export class PostgresStorage
     await this.pool.query(`DELETE FROM auth_tokens WHERE user_id = $1`, [userId]);
   }
 
-  async hardDeleteUser(userId: string): Promise<boolean> {
-    // PIRMS dzēšanas anonimizē piesaistītās login_attempts rindas (FK SET NULL anulē tikai
-    // user_id, bet username_tried/ip/user_agent saglabātu PII — Codex/D5). Tad DELETE users.
-    await this.pool.query(
-      `UPDATE login_attempts SET username_tried = '[deleted]', ip = NULL, user_agent = NULL
-         WHERE user_id = $1`,
-      [userId]
-    );
-    const result = await this.pool.query(`DELETE FROM users WHERE id = $1`, [userId]);
-    return (result.rowCount ?? 0) > 0;
+  async hardDeleteUser(userId: string): Promise<HardDeleteOutcome> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      // The account's cups are held to the end: a cup that starts now waits for this, or this for it, and then sees it running.
+      const cups = await client.query<{ state: string }>(`${accountCupsSql("$1")} FOR SHARE OF c`, [userId]);
+      if (holdsAccount(cups.rows.map((row) => row.state))) {
+        await client.query("ROLLBACK");
+        return "in_cup";
+      }
+      // PIRMS dzēšanas anonimizē piesaistītās login_attempts rindas (FK SET NULL anulē tikai
+      // user_id, bet username_tried/ip/user_agent saglabātu PII — Codex/D5). Tad DELETE users.
+      await client.query(
+        `UPDATE login_attempts SET username_tried = '[deleted]', ip = NULL, user_agent = NULL
+           WHERE user_id = $1`,
+        [userId]
+      );
+      const result = await client.query(`DELETE FROM users WHERE id = $1`, [userId]);
+      await client.query("COMMIT");
+      return (result.rowCount ?? 0) > 0 ? "deleted" : "not_found";
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async accountInCup(userId: string): Promise<boolean> {
+    const cups = await this.pool.query<{ state: string }>(accountCupsSql("$1"), [userId]);
+    return holdsAccount(cups.rows.map((row) => row.state));
   }
 
   async deleteExpiredAuthTokens(now: number): Promise<void> {

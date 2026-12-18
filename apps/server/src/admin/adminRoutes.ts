@@ -878,6 +878,11 @@ async function handlePlayerDelete(
     writeJson(response, 404, { error: "player_not_found" });
     return;
   }
+  if (outcome === "in_cup") {
+    // The account plays in a Weekly Cup that is not settled yet: it can be deleted once its money is.
+    writeJson(response, 409, { error: "player_in_cup" });
+    return;
+  }
   writeJson(response, 200, { ok: true });
 }
 

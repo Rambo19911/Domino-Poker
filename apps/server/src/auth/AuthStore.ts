@@ -100,6 +100,23 @@ export interface AdminAccountUpdate {
 /** "conflict" = username VAI email aizņemts (serviss atrisina, kurš). */
 export type AdminUpdateAccountResult = "updated" | "conflict" | "not_found";
 
+export type HardDeleteOutcome = "deleted" | "not_found" | "in_cup";
+
+/**
+ * The states of a Weekly Cup that has started and whose money is not settled
+ * yet: an account with an entry in such a cup is not deleted. Before the start
+ * an entry goes with its account (its fee goes with the wallet, and the pool is
+ * one fee smaller); once the cup is paid or refunded, so do its rows.
+ */
+export const ACCOUNT_IN_CUP_STATES = ["running", "finished", "cancelled"] as const;
+
+/** The states of the account's cups, as a deletion reads them: `param` is the dialect's placeholder for the account. */
+export const accountCupsSql = (param: string): string => `SELECT c.state FROM cups c JOIN cup_entries e ON e.cup_id = c.id WHERE e.user_id = ${param}`;
+
+/** Whether one of these cup states keeps the account from being deleted. */
+export const holdsAccount = (states: readonly unknown[]): boolean =>
+  states.some((state) => (ACCOUNT_IN_CUP_STATES as readonly unknown[]).includes(state));
+
 /** Login tokena ieraksts. Glabā tikai `sha256(token)`, NEKAD raw tokenu. */
 export interface AuthTokenRecord {
   readonly tokenHash: string;
@@ -166,9 +183,16 @@ export interface AuthStore {
    * Hard-delete konts (Fāze 4B.2, D5): `DELETE FROM users` ar FK CASCADE noņem stats/wallet/
    * ledger/results/avatars/prefs/bans/tokenus; `login_attempts.user_id` kļūst NULL (mēģinājuma
    * vēsture pārdzīvo). `matches`/`match_events` (nav FK) NETIEK aiztikti — tos atsevišķi anonimizē
-   * `StoragePort.anonymizeUserInMatches`. Atgriež `true`, ja konts eksistēja.
+   * `StoragePort.anonymizeUserInMatches`. `not_found`, ja konta nav.
+   *
+   * Weekly Cup: an account with an entry in a cup that has started and is not
+   * settled yet (`ACCOUNT_IN_CUP_STATES`) is not deleted (`in_cup`), so a cup in
+   * play never loses a seat, a fee or a finalist. The check and the delete are
+   * one transaction that holds the account's cups, so a cup cannot start in between.
    */
-  hardDeleteUser(userId: string): Promise<boolean>;
+  hardDeleteUser(userId: string): Promise<HardDeleteOutcome>;
+  /** Whether `hardDeleteUser` would refuse the account now because of a cup: asked before anything is destroyed. */
+  accountInCup(userId: string): Promise<boolean>;
   /** Notīra beigušos tokenus (Fāze 5 cleanup). */
   deleteExpiredAuthTokens(now: number): Promise<void>;
   /** Konta MP statistika (Fāze 3) vai `undefined`, ja vēl nav ieskaitītu spēļu. */
