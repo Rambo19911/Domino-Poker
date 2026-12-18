@@ -102,7 +102,7 @@ export const uk = {
   confirmLate: "Підтвердження участі вже відкрито, тож вашу участь буде підтверджено одразу. Внесок уже не повертається.",
   confirmLateStart: "Жеребкування: {time}.",
   confirmLocalTime: "Час усюди вказано ваш місцевий.",
-  confirmRegisterButton: "Зареєструватися за {fee}",
+  confirmRegisterButton: "Зареєструватися і сплатити {fee}",
   confirmWithdrawTitle: "Скасувати реєстрацію на кубок?",
   confirmWithdrawText: "Ваш вступний внесок ({fee}) одразу повернеться у гаманець. Зареєструватися знову можна до початку кубка.",
   confirmWithdrawButton: "Скасувати реєстрацію",

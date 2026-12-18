@@ -102,7 +102,7 @@ export const de = {
   confirmLate: "Der Check-in ist bereits offen, du bist also sofort eingecheckt. Das Startgeld kann nicht mehr erstattet werden.",
   confirmLateStart: "Die Auslosung ist um {time} Uhr.",
   confirmLocalTime: "Alle Zeiten sind in deiner Ortszeit angegeben.",
-  confirmRegisterButton: "Für {fee} registrieren",
+  confirmRegisterButton: "Registrieren und {fee} bezahlen",
   confirmWithdrawTitle: "Registrierung zurückziehen?",
   confirmWithdrawText: "Dein Startgeld von {fee} wird deinem Guthaben sofort wieder gutgeschrieben. Bis der Pokal beginnt, kannst du dich erneut registrieren.",
   confirmWithdrawButton: "Zurückziehen",
