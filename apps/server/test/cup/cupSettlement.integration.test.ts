@@ -338,7 +338,7 @@ describeIfPostgres("Weekly Cup: a cup's money is settled once (real PostgreSQL)"
 
     await world.advanceTo(world.clock.now() + 10 * WAKE_INTERVAL_MS);
 
-    expect(world.lines).toEqual([`[cup] ${CUP_ID}: STOPPED, its money is not settled: ${problem}. The cup stays as it is until the server is restarted.`]);
+    expect(world.lines).toEqual([`[cup] ${CUP_ID}: STOPPED, its money is not settled: ${problem}. The cup stays as it is until someone has looked.`]);
     expect({ ledger: await world.ledger(), cup: await world.cup() }).toEqual(before);
     expect(before.cup).toMatchObject({ state: "finished", rev: 4 });
     expect(await world.prizes()).toEqual({});
@@ -351,12 +351,12 @@ describeIfPostgres("Weekly Cup: a cup's money is settled once (real PostgreSQL)"
 
     await world.advanceTo(world.clock.now() + 5 * WAKE_INTERVAL_MS);
 
-    expect(world.lines).toEqual([`[cup] ${CUP_ID}: STOPPED, its money is not settled: the ledger holds 1 prize of the cancelled cup. The cup stays as it is until the server is restarted.`]);
+    expect(world.lines).toEqual([`[cup] ${CUP_ID}: STOPPED, its money is not settled: the ledger holds 1 prize of the cancelled cup. The cup stays as it is until someone has looked.`]);
     expect(await world.cup()).toMatchObject({ state: "cancelled", rev: 2 });
     expect(await world.feesHeld()).toBe(10 * FEE);
   });
 
-  it("a stopped cup is looked at again by the server that starts next, and paid when its numbers fit by then", async () => {
+  it("a stopped cup stays stopped after a restart, said once by the new server; once someone has looked and lifted the stop, it is paid", async () => {
     const finalists = await world.finishedCup(9, 2);
     await world.rows(`UPDATE cup_entries SET final_place = 1 WHERE cup_id = $1 AND final_place = 2`, [CUP_ID]);
     await wake();
@@ -366,6 +366,14 @@ describeIfPostgres("Weekly Cup: a cup's money is settled once (real PostgreSQL)"
     await world.advanceTo(world.clock.now() + 5 * WAKE_INTERVAL_MS);
     expect(await world.cup()).toMatchObject({ state: "finished" });
 
+    await world.restart();
+    await world.advanceTo(world.clock.now() + 5 * WAKE_INTERVAL_MS);
+    expect(await world.cup()).toMatchObject({ state: "finished" });
+    expect(await world.balances(finalists)).toEqual([0, 0, 0, 0]);
+    expect(world.lines.slice(1)).toEqual([`[cup] ${CUP_ID}: STOPPED earlier, its numbers did not match. Nothing is done with it until someone has looked.`]);
+
+    // What an admin's resume will do (slice 6): the stop is lifted, and the next pass looks at the numbers again.
+    await world.rows(`UPDATE cups SET halted = NULL WHERE id = $1`, [CUP_ID]);
     await world.restart();
 
     await expectPaid(finalists);
@@ -400,7 +408,7 @@ describeIfPostgres("Weekly Cup: a cup's money is settled once (real PostgreSQL)"
 
     expect(await world.cup()).toMatchObject({ state: "finished", rev: 4 });
     expect(await world.balances(finalists)).toEqual([0, 0, 0, 0]);
-    expect(world.lines).toEqual([`[cup] ${CUP_ID}: not paid yet, fees held by registrations that stopped half way: 1`]);
+    expect(world.lines).toEqual([`[cup] ${CUP_ID}: not paid yet, fees held by registrations that stopped half way: 1 (pass 1)`]);
     expect(world.wakeFailures).toHaveLength(1);
     world.wakeFailures.length = 0;
 

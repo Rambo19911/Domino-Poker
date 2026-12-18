@@ -1,7 +1,7 @@
 import { cup } from "@domino-poker/shared";
 import { afterEach, expect, it } from "vitest";
 
-import { TABLE_WRITE_RETRY_MS } from "../../src/cup/CupConductor.js";
+import { OPEN_RETRY_MS, TABLE_WRITE_RETRY_MS } from "../../src/cup/CupConductor.js";
 import { CupInvariantError } from "../../src/cup/CupPlayStore.js";
 import { WAKE_INTERVAL_MS } from "../../src/cup/mountCup.js";
 import type { Client } from "./netWorld.js";
@@ -71,7 +71,7 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
           table,
           masterSeed: seed,
           displayNames: Object.fromEntries(table.seats.flatMap((seat) => (seat.kind === "user" ? [[seat.userId, nameOf(seat.userId)]] : []))),
-          dealAttempt: 0,
+          dealAttempt: 1,
           rounds: 7,
           startsAt: START + GAP
         }
@@ -208,7 +208,8 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
     expect(client.table()?.view.moment).toMatchObject({ kind: "round_result", round: 1, until: expect.any(Number) as number });
     expect(client.tables().every((message) => message.view.game.currentRound === 1)).toBe(true);
     await world.run(() => client.table()?.view.game.currentRound === 2);
-    expect(failuresOf("checkpoint")).toEqual([1, 2, 3, 4].map((nth) => `[cup] table ${CUP_ID}/0/1: checkpoint not saved (Error 57P01), failure ${nth}`));
+    // Said at the first, second and fourth failure: one that lasts is seen, and does not fill the log.
+    expect(failuresOf("checkpoint")).toEqual([1, 2, 4].map((nth) => `[cup] table ${CUP_ID}/0/1: checkpoint not saved (Error 57P01), failure ${nth}`));
     // The table next to it was not held up by any of this.
     await world.run(() => other.table()?.view.game.currentRound === 2);
     expect(await world.rows(`SELECT round_no FROM cup_checkpoints WHERE table_no = 3`)).toEqual([{ round_no: 1 }]);
@@ -279,7 +280,7 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
           table: (await world.drawn(1))[0],
           masterSeed: await world.seed(),
           displayNames: Object.fromEntries([...finalists].sort().map((userId) => [userId, nameOf(userId)])),
-          dealAttempt: 0,
+          dealAttempt: 1,
           rounds: 40,
           startsAt: endedAt + GAP
         }
@@ -459,7 +460,7 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
     await world.advanceTo(stoppedAt + 20 * WAKE_INTERVAL_MS);
 
     expect(world.lines.filter((line) => line.includes("STOPPED"))).toEqual([
-      `[cup] ${CUP_ID}: STOPPED, nothing was written: 5 entries play, the stage has 4. The cup stays as it is until the server is restarted.`
+      `[cup] ${CUP_ID}: STOPPED, nothing was written: 5 entries play, the stage has 4. The cup stays as it is until someone has looked.`
     ]);
     expect(await world.cup()).toMatchObject({ state: "running", stage_idx: 0 });
     expect((await world.stages()).map((row) => row.state)).toEqual(["running", "pending"]);
@@ -506,7 +507,7 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
     console.info(`[cup measure] field 256: ${JSON.stringify({ startMs: start, firstFrameMs: Math.round(firstFrame), wholePassMs: Math.round(wholePass), endOfHeatsMs: end })}`);
   }, 120_000);
 
-  it("another process starts the cup first: this one writes nothing, says nothing and opens no table", async () => {
+  it("another process starts the cup first: this one writes nothing and says nothing, and, as the one that conducts, opens the tables that one drew", async () => {
     await beforeTheStart(9);
     const other = world.anotherStore().play;
     let raced = false;
@@ -522,10 +523,10 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
     expect(await world.cup()).toMatchObject({ state: "running", rev: 2, stage_idx: 0 });
     expect(world.decisions).toEqual([]);
     expect(world.lines).toEqual([]);
-    expect(world.opened).toEqual([]);
+    expect(world.opened.map((opened) => [opened.input.table.tableNo, opened.input.dealAttempt, opened.input.startsAt])).toEqual([1, 2, 3].map((tableNo) => [tableNo, 1, START + GAP]));
   });
 
-  it("another process ends the stage first: this one writes nothing more, and closes and opens nothing", async () => {
+  it("another process ends the stage first: this one writes nothing more, closes the heats it hosts and opens the final", async () => {
     await beforeTheStart(9);
     await world.advanceTo(START);
     const other = world.anotherStore().play;
@@ -544,8 +545,13 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
     expect(await world.cup()).toMatchObject({ state: "running", rev: 3, stage_idx: 1 });
     expect(world.decisions).toHaveLength(1);
     expect(world.lines).toHaveLength(1);
-    expect(world.closed).toEqual([]);
-    expect(world.opened).toHaveLength(3);
+    expect(world.closed).toEqual([key(0, 1), key(0, 2), key(0, 3)]);
+    expect(world.opened.map((opened) => [opened.input.table.stage, opened.opening])).toEqual([
+      [0, {}],
+      [0, {}],
+      [0, {}],
+      [1, { watchers: "unlimited" }]
+    ]);
   });
 
   it("registration's part of a wake fails: the conductor's part is still done", async () => {
@@ -578,10 +584,11 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
     expect(world.closed).toEqual([1, 2, 3].map((tableNo) => ({ cupId: CUP_ID, stage: 0, tableNo })));
   }, 20_000);
 
-  it("the registry fails when it is told a checkpoint is saved: it is logged by its kind, and the other tables play on", async () => {
+  it("the registry fails when it is told a checkpoint is saved: it is logged by its kind, the other tables play on, and the stuck one is moved on by a later pass", async () => {
     await beforeTheStart(9);
     await world.advanceTo(START);
     const other = await connectAt(0, 3);
+    const stuck = await connectAt(0, 1);
     let failed = 0;
     world.tablesFault = (table) => table.tableNo === 1 && (failed += 1) === 1;
 
@@ -589,6 +596,26 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
 
     expect(failed).toBe(1);
     expect(world.lines.filter((line) => line.includes("after its"))).toEqual(["[cup] table cup-2026-W51/0/1: after its checkpoint was saved (TypeError)"]);
+
+    // Its next round is dealt once a pass finds it waiting past the margin for a checkpoint that is saved.
+    await world.run(() => stuck.table()?.view.game.currentRound === 2);
+    expect(world.lines.filter((line) => line.includes("stuck"))).toEqual([
+      expect.stringMatching(/^\[cup\] table cup-2026-W51\/0\/1: stuck \d+ s past its checkpoint, moved on$/u)
+    ]);
+  });
+
+  it("a table that cannot be moved on is tried on every pass and said once", async () => {
+    await beforeTheStart(9);
+    await world.advanceTo(START);
+    world.tablesFault = (table) => table.tableNo === 1;
+    await world.run(() => world.lines.some((line) => line.includes("could not be moved on")));
+    await world.advanceTo(world.clock.now() + 30 * WAKE_INTERVAL_MS);
+
+    expect(world.lines.filter((line) => line.includes("/0/1:"))).toEqual([
+      "[cup] table cup-2026-W51/0/1: after its checkpoint was saved (TypeError)",
+      expect.stringMatching(/^\[cup\] table cup-2026-W51\/0\/1: stuck \d+ s past its checkpoint, moved on$/u),
+      "[cup] table cup-2026-W51/0/1: could not be moved on (TypeError)"
+    ]);
   });
 
   it("a conductor that is stopped leaves no timer behind: not the hint at the start, and not a failed write's next try", async () => {
@@ -659,25 +686,44 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
     // One account still sits at a live table of something else.
     const elsewhere = world.net.open({ cupId: "another-cup", people: [present[4]!, null, null, null], startsIn: HOUR });
 
-    await world.advanceTo(START + WAKE_INTERVAL_MS);
+    // A minute of failures: tried again 2, 4, 8 and 16 s after a failure, and said at the 1st, 2nd and 4th.
+    await world.advanceTo(START + 60_000);
     expect(world.opened.map((opened) => opened.at)).toEqual([START, START]);
     const blocked = world.lines.filter((line) => line.includes("not opened"));
-    expect(blocked.length).toBeGreaterThanOrEqual(1);
-    expect(blocked[0]).toMatch(/^\[cup\] table cup-2026-W51\/0\/[123]: not opened \(Error\)$/u);
+    const blockedNo = Number(/\/0\/([123]):/u.exec(blocked[0]!)?.[1]);
+    expect(blocked).toEqual([1, 2, 4].map((nth) => `[cup] table ${CUP_ID}/0/${blockedNo}: not opened (Error), failure ${nth}`));
     const client = await world.net.connect(present[4]);
     expect(client.table()?.view.cupId).toBe("another-cup");
+    // Each try claimed the table anew: a deal attempt a try took is never dealt by a later one.
+    const [{ deal_attempt: claimed }] = (await world.rows(`SELECT deal_attempt FROM cup_tables WHERE table_no = $1`, [blockedNo])) as [{ deal_attempt: number }];
+    expect(claimed).toBe(5);
 
-    // What the table is opened with is read again when it is: the deal attempt the database holds by then.
-    const blockedNo = Number(/\/0\/([123]):/u.exec(blocked[0]!)?.[1]);
-    await world.rows(`UPDATE cup_tables SET deal_attempt = 2 WHERE table_no = $1`, [blockedNo]);
     world.net.tables.dispose(elsewhere);
     const said = world.lines.length;
-    await world.advanceTo(START + 3 * WAKE_INTERVAL_MS);
+    await world.advanceTo(START + 60_000 + OPEN_RETRY_MS.last);
 
-    // It is opened with the start the database holds, like the others.
+    // The stage's start has passed while this server conducted: the table is dealt at once, with the stage's start,
+    // as one that was dealt before. (A claim that was never dealt cannot be told from one that was.)
     expect(world.opened).toHaveLength(3);
-    expect(world.opened[2]!.input).toMatchObject({ table: { tableNo: blockedNo }, dealAttempt: 2 });
+    const late = world.opened[2]!;
+    expect(late.input).toMatchObject({ table: { tableNo: blockedNo }, dealAttempt: 6, startsAt: START + GAP });
+    expect(late.opening).toEqual({ openedBefore: true });
+    expect(client.table()?.view).toMatchObject({ cupId: CUP_ID, stage: 0 });
+    expect(client.table()?.view.moment.kind).not.toBe("countdown");
+    expect(world.lines.slice(said)).toEqual([`[cup] table ${CUP_ID}/0/${blockedNo}: opened again, round 1 dealt anew, deal attempt 6`]);
+  });
+
+  it("a table that can be opened again before the stage's start keeps its countdown to that start", async () => {
+    const { present } = await beforeTheStart(9);
+    const elsewhere = world.net.open({ cupId: "another-cup", people: [present[4]!, null, null, null], startsIn: HOUR });
+    await world.advanceTo(START + 20_000);
+    world.net.tables.dispose(elsewhere);
+    await world.advanceTo(START + 40_000);
+
+    expect(world.opened).toHaveLength(3);
+    const late = world.opened[2]!;
+    expect(late.input.startsAt).toBe(START + GAP);
+    const client = await world.net.connect(present[4]);
     expect(client.table()?.view).toMatchObject({ cupId: CUP_ID, stage: 0, moment: { kind: "countdown", startsAt: START + GAP } });
-    expect(world.lines).toHaveLength(said);
   });
 });

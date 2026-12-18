@@ -124,7 +124,11 @@ export function assembleCup(parts: CupParts): {
   readonly service: CupService;
   readonly conductor: CupConductor;
   readonly loop: WakeLoop;
-  /** Ends the loop and the conductor's timers, and resolves when nothing of theirs is under way: the store can be closed after it. */
+  /**
+   * Ends the loop and the conductor's timers, waits until nothing of theirs is
+   * under way, and gives the conductor's lease up so that another process
+   * conducts at once: the store can be closed after it.
+   */
   stop(): Promise<void>;
 } {
   const service = new CupService({ store: parts.store, money: parts.money, clock: parts.clock });
@@ -155,6 +159,7 @@ export function assembleCup(parts: CupParts): {
       await loop.stop();
       conductor.stop();
       await conductor.settled();
+      await conductor.release();
     }
   };
 }

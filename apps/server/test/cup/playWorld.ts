@@ -1,6 +1,6 @@
 import { cup } from "@domino-poker/shared";
 
-import type { CupConductor, CupConductorDeps } from "../../src/cup/CupConductor.js";
+import { CupConductor, LEASE_TTL_MS, type CupConductorDeps } from "../../src/cup/CupConductor.js";
 import { entryRef } from "../../src/cup/cupLedger.js";
 import type { CupPlayStore } from "../../src/cup/CupPlayStore.js";
 import type { CupMoney, CupService } from "../../src/cup/CupService.js";
@@ -106,8 +106,8 @@ export const databaseFault = (): Error =>
 export class PlayWorld {
   /** The conductor's log lines, in order. */
   readonly lines: string[] = [];
-  /** What every table was opened with and how, in order. */
-  readonly opened: { readonly input: CupTableInput; readonly opening: CupTableOpening | undefined; readonly at: number }[] = [];
+  /** What every table was opened with and how, in order; `from`: the checkpoint a table was rebuilt from. */
+  readonly opened: { readonly input: CupTableInput; readonly opening: CupTableOpening | undefined; readonly at: number; readonly from?: unknown }[] = [];
   /** The tables that were closed, in order. */
   readonly closed: cup.TableKey[] = [];
   /** What the two transitions wrote, in order: a transition that found its work done is not here. */
@@ -139,6 +139,7 @@ export class PlayWorld {
   private ticker: ReturnType<NetWorld["clock"]["createScheduler"]> = { schedule: () => undefined, cancel: () => undefined };
   private readonly wakes = new Set<Promise<void>>();
   private readonly extraStores: PostgresCupStore[] = [];
+  private readonly others: CupConductor[] = [];
 
   private constructor(
     readonly schema: TestSchema,
@@ -189,11 +190,44 @@ export class PlayWorld {
    */
   async restart(dieAfter?: number): Promise<void> {
     await this.settle();
-    await this.stopCup();
+    if (this.dead) {
+      // A dead process gives nothing up: its lease runs out before the next one conducts.
+      this.ticker.cancel();
+      this.conductor.stop();
+      await this.loop.stop();
+      await this.settle();
+      this.clock.advance(LEASE_TTL_MS);
+    } else {
+      await this.stopCup();
+    }
     this.ticker.cancel();
     this.settlementWrites.length = 0;
     this.fuse = dieAfter;
     this.dead = dieAfter === 0;
+    this.assemble();
+    await this.settle();
+  }
+
+  /**
+   * The process dies now, in the middle of whatever it does: every call it
+   * makes of the database from here fails, it says nothing more and releases
+   * nothing, and its tables are gone with it (their players are told the table
+   * closed, as a socket that drops). `startAgain` brings the next process.
+   */
+  async crash(): Promise<void> {
+    this.dead = true;
+    this.ticker.cancel();
+    this.conductor.stop();
+    await this.loop.stop();
+    await this.settle();
+    this.net.tables.stop();
+  }
+
+  /** A new process on the same database after `crash`: it knows only what the database holds, and wakes at once. */
+  async startAgain(): Promise<void> {
+    this.dead = false;
+    this.fuse = undefined;
+    this.settlementWrites.length = 0;
     this.assemble();
     await this.settle();
   }
@@ -214,18 +248,20 @@ export class PlayWorld {
 
   private assemble(): void {
     const { net, options } = this;
+    /** Listed first, as `NetWorld.open` does: the frames sent while it opens are frames of a table that is open. */
+    const listed = (input: CupTableInput, opening: CupTableOpening | undefined, from: unknown, open: () => void): void => {
+      net.inputs.push(input);
+      try {
+        open();
+      } catch (error) {
+        net.inputs.pop();
+        throw error;
+      }
+      this.opened.push({ input, opening, at: net.clock.now(), ...(from !== undefined ? { from } : {}) });
+    };
     const tables: Tables = {
-      open: (input, sink, opening) => {
-        // Listed first, as `NetWorld.open` does: the frames sent while it opens are frames of a table that is open.
-        net.inputs.push(input);
-        try {
-          net.tables.open(input, sink, opening);
-        } catch (error) {
-          net.inputs.pop();
-          throw error;
-        }
-        this.opened.push({ input, opening, at: net.clock.now() });
-      },
+      open: (input, sink, opening) => listed(input, opening, undefined, () => net.tables.open(input, sink, opening)),
+      restore: (input, checkpoint, sink, opening) => listed(input, opening, checkpoint, () => net.tables.restore(input, checkpoint, sink, opening)),
       checkpointSaved: (key, rounds) => {
         if (this.tablesFault(key)) {
           throw new TypeError("SECRET-IN-MESSAGE");
@@ -235,7 +271,10 @@ export class PlayWorld {
       dispose: (key) => {
         this.closed.push(key);
         net.tables.dispose(key);
-      }
+      },
+      pause: (paused) => net.tables.pause(paused),
+      waitingFor: (key) => net.tables.waitingFor(key),
+      nudge: (key) => net.tables.nudge(key)
     };
     const play = this.store.play;
     const faulty = new Proxy(play, {
@@ -248,6 +287,8 @@ export class PlayWorld {
           const key = name === "saveCheckpoint" || name === "saveResult" ? (parts[0] as cup.TableKey) : undefined;
           this.alive();
           await this.before(name as keyof CupPlayStore);
+          // The process may have died meanwhile.
+          this.alive();
           if (this.fault(name as keyof CupPlayStore, key)) {
             this.faults += 1;
             throw databaseFault();
@@ -360,8 +401,19 @@ export class PlayWorld {
   }
 
   async close(): Promise<void> {
+    for (const other of this.others) {
+      other.stop();
+      await other.settled();
+    }
     await this.settle();
-    await this.stopCup();
+    if (this.dead) {
+      // A dead process releases nothing; what is left of it in memory ends here.
+      this.ticker.cancel();
+      this.conductor.stop();
+      await this.loop.stop();
+    } else {
+      await this.stopCup();
+    }
     this.net.tables.stop();
     await Promise.all([this.store, ...this.extraStores].map((store) => store.close()));
     await this.storage.close();
@@ -373,6 +425,38 @@ export class PlayWorld {
     const store = PostgresCupStore.open(this.schema.url);
     this.extraStores.push(store);
     return store;
+  }
+
+  /**
+   * A second server on the same database and clock, as `owner` to the lease:
+   * its own store and conductor, whose passes the test makes (`conduct`), and
+   * a registry of tables that records what it is asked to open and closes them
+   * at once as finished. It is stopped as a server stops, with the world.
+   */
+  anotherProcess(owner: string): { readonly conductor: CupConductor; readonly opened: CupTableInput[]; readonly closed: cup.TableKey[]; readonly lines: string[] } {
+    const opened: CupTableInput[] = [];
+    const closed: cup.TableKey[] = [];
+    const lines: string[] = [];
+    const conductor = new CupConductor({
+      store: this.anotherStore().play,
+      money: this.wallet,
+      tables: {
+        open: (input) => void opened.push(input),
+        restore: (input) => void opened.push(input),
+        checkpointSaved: () => undefined,
+        dispose: (key) => void closed.push(key),
+        pause: () => undefined,
+        waitingFor: () => undefined,
+        nudge: () => undefined
+      },
+      clock: this.clock.now,
+      createScheduler: this.clock.createScheduler,
+      wakeNow: () => undefined,
+      log: (line) => void lines.push(line),
+      owner
+    });
+    this.others.push(conductor);
+    return { conductor, opened, closed, lines };
   }
 
   /** Resolves when nothing the cup started is under way: no wake and no write of a table. */
