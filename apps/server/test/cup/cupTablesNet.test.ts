@@ -416,9 +416,14 @@ describe("a request", () => {
       { requestId: "r1", ok: false, code: "CUP_TABLE_BAD_REQUEST" }
     ],
     [
-      "whose id cannot be read",
-      ({ key, mover }) => mover.ask({ type: "CUP_TABLE_BID", requestId: { $: 1 }, table: key, turnId: turnIdOf(mover), bid: 1 }),
+      "whose id is not a string",
+      ({ key, mover }) => mover.ask({ type: "CUP_TABLE_BID", requestId: ["r1"], table: key, turnId: turnIdOf(mover), bid: 1 }),
       { ok: false, code: "CUP_TABLE_BAD_REQUEST" }
+    ],
+    [
+      "that cannot be read but has the longest id there is",
+      ({ mover }) => mover.ask({ type: "CUP_TABLE_RESUME", requestId: "r".repeat(128), table: "mine" }),
+      { requestId: "r".repeat(128), ok: false, code: "CUP_TABLE_BAD_REQUEST" }
     ],
     [
       "whose id is too long to repeat",
@@ -583,6 +588,15 @@ describe("presence follows the account", () => {
     tablet.drop();
     expect(told()).toBe(had + 1);
     expect(presenceSeen(ben, 0)).toBe("offline");
+
+    // Gone and back again: the account is online once more, and a table opened while it was away shows it away.
+    const back = await world.connect("ann");
+    expect(told()).toBe(had + 2);
+    expect(presenceSeen(ben, 0)).toBe("online");
+    back.drop();
+    world.tables.stop();
+    world.open({ startsIn: 60_000 });
+    expect(presenceSeen(ben, 0)).toBe("offline");
   });
 
   it("a connection without the capability, a guest and a client that only took another's place change nothing", async () => {
@@ -615,6 +629,7 @@ describe("presence follows the account", () => {
       expect(client.tables()).toHaveLength(1);
       expect([0, 1, 2, 3].map((seat) => presenceSeen(client, seat))).toEqual(["online", "offline", "online", "offline"]);
     }
+    expect(world.logged).toEqual([]);
   });
 
   it("a seat nobody is connected to is still played to the end", async () => {
@@ -743,7 +758,8 @@ describe("a table that is over, and one that is gone", () => {
     const before = sightOf(world, clients);
 
     expect(() => world.open({ stage: 1, tableNo: 2, people: ["eve", "fay", "ann", "gus"] })).toThrow(/ann/);
-    expect(() => world.open()).toThrow(/cup-2026-W51\/0\/7/);
+    expect(() => world.open()).toThrow("Cup table cup-2026-W51/0/7 is already open.");
+    expect(() => world.open({ people: ["eve", "fay", "gus", "hal"] })).toThrow("Cup table cup-2026-W51/0/7 is already open.");
     expect(world.tables.size).toBe(1);
     expect(sightOf(world, clients)).toBe(before);
 

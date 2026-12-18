@@ -111,6 +111,8 @@ function lookAtEverything(world: NetWorld): Looked {
       withHiddenTiles += 1;
     }
   }
+  // Nothing failed on the way: a failure inside a table is caught there and only logged.
+  expect(world.logged).toEqual([]);
   return { frames: world.sent.length, withHiddenTiles, connections: new Set(world.sent.map((sent) => sent.to)).size };
 }
 

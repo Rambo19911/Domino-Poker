@@ -153,6 +153,7 @@ describe("what a seated account may send", () => {
     ["a bid that is not whole", { ...bid, bid: 1.5 }],
     ["a bid without its turn", { ...bid, turnId: undefined }],
     ["a pip above six", { ...move, tile: { side1: 7, side2: 0 } }],
+    ["a pip that is not whole", { ...move, tile: { side1: 2.5, side2: 0 } }],
     ["a declared number above six", { ...move, declaredNumber: 7 }],
     ["a move without a tile", { ...move, tile: undefined }],
     ["no request id", { ...resume, requestId: undefined }],
@@ -192,6 +193,15 @@ describe("what a seated account's connection is sent", () => {
     expect(message.view.you.hand).toHaveLength(7);
     expect(message.view.you.seat).toBe(message.view.game.currentPlayerIndex);
     expect(tableServerMessageSchema.parse(overTheWire(message))).toEqual(overTheWire(message));
+  });
+
+  it("a table message always has a view, and its version is counted from 0", () => {
+    const { view: _view, ...withoutView } = seatMessage();
+
+    expect(tableServerMessageSchema.safeParse({ ...seatMessage(), v: 0 }).success).toBe(true);
+    expect(tableServerMessageSchema.safeParse({ ...seatMessage(), v: -1 }).success).toBe(false);
+    expect(tableServerMessageSchema.safeParse({ ...seatMessage(), v: 1.5 }).success).toBe(false);
+    expect(tableServerMessageSchema.safeParse(withoutView).success).toBe(false);
   });
 
   it("the schema is the list of what may be on the wire: anything else in a message is dropped by it", () => {
@@ -303,5 +313,16 @@ describe("tableResultView: the result a table's accounts are shown", () => {
     const message = overTheWire({ ...seatMessage(), result: tableResultView(result) });
 
     expect(tableServerMessageSchema.parse(message)).toEqual(message);
+  });
+
+  it("a place is counted from 1", () => {
+    const shown = tableResultView(result);
+    const withPlace = (place: number): unknown => ({
+      ...seatMessage(),
+      result: { ranking: shown.ranking.map((ranked) => (ranked.kind === "user" && ranked.place === 1 ? { ...ranked, place } : ranked)) }
+    });
+
+    expect(tableServerMessageSchema.safeParse(withPlace(1)).success).toBe(true);
+    expect(tableServerMessageSchema.safeParse(withPlace(0)).success).toBe(false);
   });
 });

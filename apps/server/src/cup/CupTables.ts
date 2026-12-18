@@ -68,8 +68,8 @@ interface LiveTable {
   readonly accounts: readonly string[];
   /** The version of what the table shows now: one higher with every update. */
   v: number;
-  /** By account, by request id: the answers given, oldest first. */
-  readonly replies: Map<string, Map<string, string>>;
+  /** For each account with a seat, and for no other: the answers it was given, by request id, oldest first. */
+  readonly replies: ReadonlyMap<string, Map<string, string>>;
 }
 
 type Refusal = Exclude<CupTableOutcome, { readonly ok: true }>;
@@ -227,10 +227,11 @@ export class CupTables implements GatewayExtension {
       return refuse("CUP_TABLE_BAD_REQUEST");
     }
     const table = this.tables.get(nameOf(parsed.data.table));
-    if (table === undefined || !table.accounts.includes(userId)) {
+    const known = table?.replies.get(userId);
+    if (table === undefined || known === undefined) {
       return refuse("CUP_TABLE_NOT_SEATED");
     }
-    link.send(this.answer(table, userId, parsed.data));
+    link.send(this.answer(table.host, userId, known, parsed.data));
   }
 
   // ---- a table's life ----
@@ -268,7 +269,8 @@ export class CupTables implements GatewayExtension {
         host.setPresence(userId, "online");
       }
     }
-    const table: LiveTable = { key, name, host, accounts, v: input.dealAttempt * VERSIONS_PER_DEAL_ATTEMPT, replies: new Map() };
+    const replies = new Map(accounts.map((userId) => [userId, new Map<string, string>()]));
+    const table: LiveTable = { key, name, host, accounts, v: input.dealAttempt * VERSIONS_PER_DEAL_ATTEMPT, replies };
     listed.table = table;
     this.tables.set(name, table);
     for (const userId of accounts) {
@@ -332,15 +334,13 @@ export class CupTables implements GatewayExtension {
 
   // ---- requests ----
 
-  /** The answer to a request of a seated account: the one it was given before, if it was asked before. */
-  private answer(table: LiveTable, userId: string, request: cup.TableClientMessage): string {
-    const known = table.replies.get(userId) ?? new Map<string, string>();
-    table.replies.set(userId, known);
+  /** The answer to a request of a seated account: the one it was given before (`known`), if it was asked before. */
+  private answer(host: CupTableHost, userId: string, known: Map<string, string>, request: cup.TableClientMessage): string {
     const before = known.get(request.requestId);
     if (before !== undefined) {
       return before;
     }
-    const outcome = this.apply(table.host, userId, request);
+    const outcome = this.apply(host, userId, request);
     const { requestId } = request;
     const reply = replyFrame(
       outcome.ok ? { type: REPLY, requestId, ok: true } : { type: REPLY, requestId, ok: false, code: codeOf(outcome) }

@@ -318,8 +318,12 @@ export class NetWorld {
   play(players: readonly Client[], done: () => boolean): void {
     const doneOrActed = (): boolean => {
       if (done()) return true;
-      while (players.some((player) => player.closedWith === undefined && player.act())) {
+      // A turn opens only when the clock moves, so there is one move to make at an instant, by one seat.
+      for (let moves = 0; players.some((player) => player.closedWith === undefined && player.act()); moves += 1) {
         if (done()) return true;
+        if (moves >= 8) {
+          throw new Error("A move was answered ok, and the turn is still that seat's.");
+        }
       }
       return done();
     };
