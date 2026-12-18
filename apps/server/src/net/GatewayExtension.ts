@@ -35,6 +35,12 @@ export interface ExtensionLink {
   /** The account the connection signed in as; a guest has none. */
   readonly userId: string | undefined;
   /**
+   * The name others are shown for the connection: its account's username as it
+   * was when the connection signed in, or a guest's generated id. A username
+   * that changes closes the account's connections, so this is never stale.
+   */
+  readonly displayId: string;
+  /**
    * Sends one serialized message down this connection. If the connection is
    * too far behind it is closed instead, and `disconnected` is called before
    * this returns. After the connection ended this does nothing.

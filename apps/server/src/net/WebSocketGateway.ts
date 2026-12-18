@@ -684,6 +684,7 @@ export class WebSocketGateway implements GatewayHub {
     ctx.link = {
       connectionId: ctx.conn.id,
       userId: identity.userId,
+      displayId: identity.displayId,
       send: (payload) => {
         if (ctx.state !== "connected") {
           return;

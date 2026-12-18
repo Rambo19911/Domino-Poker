@@ -91,7 +91,10 @@ interface Net {
   now: number;
 }
 
-function makeNet(extension: GatewayExtension | undefined, options: { readonly messageBudget?: MessageBudget } = {}): Net {
+function makeNet(
+  extension: GatewayExtension | undefined,
+  options: { readonly messageBudget?: MessageBudget; readonly resolveAuth?: AuthResolver } = {}
+): Net {
   const net: Net = {
     now: 1000,
     gateway: undefined as unknown as WebSocketGateway
@@ -150,6 +153,21 @@ describe("a capability named in HELLO", () => {
     expect(extension.links).toHaveLength(1);
     expect(extension.links[0]).toMatchObject({ connectionId: "c1", userId: "ann" });
     expect(extension.seenAtConnect[0]).toBe("WELCOME");
+  });
+
+  it("says the name others see for the connection: the account's username as it signed in, a guest's generated id", async () => {
+    const extension = new RecordingExtension();
+    const net = makeNet(extension, {
+      resolveAuth: async () => ({ userId: "u-17", username: "Annie", avatar: "avatar-01", title: "student" })
+    });
+
+    const member = await connect(net, "c1", { userId: "ann", capabilities: ["notes1"] });
+    const guest = await connect(net, "c2", { capabilities: ["notes1"] });
+
+    expect(extension.linkOf(member)).toMatchObject({ userId: "u-17", displayId: "Annie" });
+    const welcomed = JSON.parse(guest.frames[0]!) as { displayId: string };
+    expect(welcomed.displayId).toMatch(/^#/);
+    expect(extension.linkOf(guest).displayId).toBe(welcomed.displayId);
   });
 
   it("a guest is handed over too, as nobody", async () => {
