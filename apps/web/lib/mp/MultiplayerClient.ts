@@ -76,6 +76,11 @@ export interface MultiplayerClientOptions {
 
 const DEFAULT_RECONNECT_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000];
 const DEFAULT_PING_INTERVAL_MS = 15_000;
+/**
+ * Cik ilgi pēc PING gaidām jebkuru servera kadru, pirms socketu uzskatām par mirušu. Īss, lai
+ * spēlētājs negaida pie beigta savienojuma; pietiekams lēnam mobilajam tīklam pēc pamošanās.
+ */
+const PONG_TIMEOUT_MS = 5_000;
 
 /**
  * Reconnect aizkaves izkliede (jitter) — formula dzīvo tikai šeit. Pēc servera restarta visi
@@ -113,6 +118,7 @@ export class MultiplayerClient {
   private reconnectAttempt = 0;
   private reconnectTimer: TimerHandle | undefined;
   private pingTimer: TimerHandle | undefined;
+  private pongTimer: TimerHandle | undefined;
   private requestSeq = 0;
   private socketGeneration = 0;
   private snapshotRequest:
@@ -303,6 +309,8 @@ export class MultiplayerClient {
   }
 
   private handleMessage(data: string): void {
+    // Jebkurš servera kadrs (ne tikai PONG) pierāda, ka socket ir dzīvs.
+    this.pongTimer = this.cancelTimer(this.pongTimer);
     let json: unknown;
     try {
       json = JSON.parse(data);
@@ -430,25 +438,42 @@ export class MultiplayerClient {
     this.stopPing();
     const interval = this.options.pingIntervalMs ?? DEFAULT_PING_INTERVAL_MS;
     const tick = (): void => {
-      this.send({ type: "PING", clientTime: this.now() });
+      this.probe();
       this.pingTimer = this.setTimeoutFn(tick, interval);
     };
     this.pingTimer = this.setTimeoutFn(tick, interval);
   }
 
+  /**
+   * Dzīvības noteikums — dzīvo tikai šeit: sūtām PING un gaidām `PONG_TIMEOUT_MS`. Ja tikmēr no
+   * servera nepienāk neviens kadrs, socket ir miris, lai ko tas pats par sevi apgalvotu
+   * (pārlūks pusatvērtu TCP savienojumu var turēt "atvērtu" minūtēm ilgi).
+   */
+  private probe(): void {
+    this.pongTimer = this.setTimeoutFn(() => this.dropSocket(), PONG_TIMEOUT_MS);
+    this.send({ type: "PING", clientTime: this.now() });
+  }
+
+  /** Mirušu socketu aizveram paši un ejam parasto zaudēta savienojuma ceļu (reconnect). */
+  private dropSocket(): void {
+    this.socket?.close();
+    this.handleClose();
+  }
+
   private stopPing(): void {
-    if (this.pingTimer !== undefined) {
-      this.clearTimeoutFn(this.pingTimer);
-      this.pingTimer = undefined;
-    }
+    this.pingTimer = this.cancelTimer(this.pingTimer);
+    this.pongTimer = this.cancelTimer(this.pongTimer);
   }
 
   private clearTimers(): void {
     this.stopPing();
-    if (this.reconnectTimer !== undefined) {
-      this.clearTimeoutFn(this.reconnectTimer);
-      this.reconnectTimer = undefined;
-    }
+    this.reconnectTimer = this.cancelTimer(this.reconnectTimer);
+  }
+
+  /** Atceļ timeri, ja tāds ir; atgriež `undefined`, ko ierakstīt atpakaļ timera laukā. */
+  private cancelTimer(handle: TimerHandle | undefined): undefined {
+    if (handle !== undefined) this.clearTimeoutFn(handle);
+    return undefined;
   }
 
   private nextRequestId(): string {

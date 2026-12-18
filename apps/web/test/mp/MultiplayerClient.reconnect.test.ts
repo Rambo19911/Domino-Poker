@@ -1,3 +1,4 @@
+import type { ServerEvent } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -27,8 +28,35 @@ class FakeSocket implements ClientSocket {
   }
 
   // ---- testa vadība ----
+  open(): void {
+    this.handlers.onOpen();
+  }
+
+  emit(event: ServerEvent): void {
+    this.handlers.onMessage(JSON.stringify(event));
+  }
+
+  welcome(): void {
+    this.emit({
+      type: "WELCOME",
+      sessionId: "s1",
+      playerId: "client-A",
+      displayId: "#00001",
+      reconnectToken: "tok-1",
+      serverNow: 1
+    });
+  }
+
+  pong(): void {
+    this.emit({ type: "PONG", clientTime: 0, serverNow: 0 });
+  }
+
   serverClose(code?: number): void {
     this.handlers.onClose(code);
+  }
+
+  count(type: string): number {
+    return this.sent.filter((message) => message.type === type).length;
   }
 }
 
@@ -39,12 +67,20 @@ interface Timer {
   readonly run: () => void;
 }
 
+// Klienta noklusējuma skaitļi, kā tos redz spēlētājs (testi tos nepārraksta, lai tie būtu piesieti).
+const PING_INTERVAL_MS = 15_000;
+const PONG_TIMEOUT_MS = 5_000;
+/** Pirmā reconnect aizkave ar nejaušības avotu 0 (`shortestDelays`): puse no 500 ms. */
+const FIRST_RECONNECT_DELAY_MS = 250;
+const shortestDelays = { random: () => 0 };
+
 /**
  * Klients ar virtuālu pulksteni: timeri izpildās tikai ar `advance(ms)`, to termiņu secībā —
  * tāpēc tests redz gan to, KAD klients kaut ko dara, gan to, cik timeru vispār gaida.
  */
 function buildHarness(overrides: Partial<MultiplayerClientOptions> = {}) {
   const sockets: FakeSocket[] = [];
+  let token: string | undefined;
   let nowMs = 0;
   let timerSeq = 0;
   let timers: Timer[] = [];
@@ -59,6 +95,10 @@ function buildHarness(overrides: Partial<MultiplayerClientOptions> = {}) {
       return socket;
     },
     onView: () => undefined,
+    getReconnectToken: () => token,
+    onReconnectToken: (next) => {
+      token = next;
+    },
     now: () => nowMs,
     setTimeoutFn: (run, delayMs) => {
       timerSeq += 1;
@@ -146,5 +186,118 @@ describe("MultiplayerClient reconnect jitter", () => {
       expect(delay).toBeLessThan(500);
     }
     expect(new Set(firstDelays).size).toBeGreaterThan(1);
+  });
+});
+
+/** Savienots un sveikts klients: viens atvērts socket, kas zina `tok-1`. */
+function connectedHarness() {
+  const harness = buildHarness(shortestDelays);
+  harness.client.connect();
+  harness.sockets[0]!.open();
+  harness.sockets[0]!.welcome();
+  return harness;
+}
+
+describe("MultiplayerClient waiting to reconnect", () => {
+  it("stays closed when the user closes during the wait", () => {
+    const { client, sockets, advance, pendingDelays } = connectedHarness();
+    sockets[0]!.serverClose();
+    expect(pendingDelays()).toEqual([FIRST_RECONNECT_DELAY_MS]);
+
+    client.close();
+
+    expect(pendingDelays()).toEqual([]);
+    advance(60_000);
+    expect(sockets).toHaveLength(1);
+  });
+});
+
+describe("MultiplayerClient liveness: a PING must be answered", () => {
+  it("drops a socket that stays silent after a PING and reconnects like any lost connection", () => {
+    const { client, sockets, advance, pendingDelays } = connectedHarness();
+
+    advance(PING_INTERVAL_MS);
+    expect(sockets[0]!.count("PING")).toBe(1);
+
+    advance(PONG_TIMEOUT_MS - 1);
+    expect(sockets[0]!.closed).toBe(false);
+    expect(client.getView().connection).toBe("connected");
+
+    advance(1);
+    expect(sockets[0]!.closed).toBe(true);
+    expect(client.getView().connection).toBe("reconnecting");
+    expect(pendingDelays()).toEqual([FIRST_RECONNECT_DELAY_MS]);
+
+    advance(FIRST_RECONNECT_DELAY_MS);
+    expect(sockets).toHaveLength(2);
+    sockets[1]!.open();
+    expect(sockets[1]!.sent[0]).toMatchObject({ type: "HELLO", reconnectToken: "tok-1" });
+    sockets[1]!.welcome();
+    expect(client.getView().connection).toBe("connected");
+  });
+
+  it("keeps a socket that answers every PING", () => {
+    const { client, sockets, advance } = connectedHarness();
+
+    for (let ping = 0; ping < 8; ping += 1) {
+      advance(PING_INTERVAL_MS);
+      sockets[0]!.pong();
+    }
+    advance(PING_INTERVAL_MS - 1);
+
+    expect(sockets[0]!.count("PING")).toBe(8);
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0]!.closed).toBe(false);
+    expect(client.getView().connection).toBe("connected");
+  });
+
+  it.each([
+    ["another server event", JSON.stringify({ type: "LOBBY_STATE", rooms: [], onlineCount: 1 })],
+    ["a frame the client cannot parse", "{ not json"]
+  ])("takes %s as proof of life, not only a PONG", (_name, frame) => {
+    const { sockets, advance } = connectedHarness();
+
+    advance(PING_INTERVAL_MS);
+    sockets[0]!.handlers.onMessage(frame);
+    advance(PING_INTERVAL_MS - 1);
+
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0]!.closed).toBe(false);
+  });
+
+  it("ignores the dropped socket afterwards: its late close opens nothing more", () => {
+    const { client, sockets, advance } = connectedHarness();
+    advance(PING_INTERVAL_MS + PONG_TIMEOUT_MS + FIRST_RECONNECT_DELAY_MS);
+    expect(sockets).toHaveLength(2);
+
+    sockets[0]!.pong();
+    sockets[0]!.serverClose(1006);
+    advance(60_000);
+
+    expect(sockets).toHaveLength(2);
+    expect(sockets[1]!.closed).toBe(false);
+    expect(client.getView().connection).toBe("reconnecting");
+  });
+
+  it("reconnects once when the server closes the socket while a PONG is awaited", () => {
+    const { sockets, advance } = connectedHarness();
+
+    advance(PING_INTERVAL_MS);
+    sockets[0]!.serverClose(4002);
+    advance(60_000);
+
+    expect(sockets).toHaveLength(2);
+    expect(sockets[1]!.closed).toBe(false);
+  });
+
+  it("stays closed when the user closes while a PONG is awaited", () => {
+    const { client, sockets, advance, pendingDelays } = connectedHarness();
+
+    advance(PING_INTERVAL_MS);
+    client.close();
+
+    expect(pendingDelays()).toEqual([]);
+    advance(60_000);
+    expect(sockets).toHaveLength(1);
   });
 });
