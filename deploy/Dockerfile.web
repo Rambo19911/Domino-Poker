@@ -1,0 +1,72 @@
+# Next.js image for the Docker test environment (npm run cup:up, see deploy/DOCKER.md).
+# One file for both Next apps, the web client and the admin portal:
+#   docker build -f deploy/Dockerfile.web --build-arg NEXT_APP=web   --build-arg NEXT_PORT=3000 .
+#   docker build -f deploy/Dockerfile.web --build-arg NEXT_APP=admin --build-arg NEXT_PORT=3001 .
+#
+# Same steps as the VPS (deploy/domino-web.service, deploy/domino-admin.service):
+# `npm ci`, a PRODUCTION build (`next build`), then `next start`. Never `next dev`:
+# a failure that only a build shows must show up here, not on the VPS.
+
+FROM node:24-slim
+
+WORKDIR /app
+
+# Manifests first: the `npm ci` layer stays cached while only code changes.
+# Every workspace of the root package.json, so the install matches package-lock.json.
+COPY package.json package-lock.json .npmrc ./
+COPY packages/core/package.json packages/core/
+COPY packages/shared/package.json packages/shared/
+COPY packages/ai_bot/packages/engine/package.json packages/ai_bot/packages/engine/
+COPY packages/ai_bot/packages/ai/package.json packages/ai_bot/packages/ai/
+COPY apps/server/package.json apps/server/
+COPY apps/web/package.json apps/web/
+COPY apps/admin/package.json apps/admin/
+COPY tools/simulators/package.json tools/simulators/
+COPY tools/load-test/package.json tools/load-test/
+COPY tools/bot-benchmark/package.json tools/bot-benchmark/
+
+RUN npm ci
+
+COPY . .
+
+# Which app, and on which port (web 3000, admin 3001, like the VPS).
+ARG NEXT_APP=web
+ARG NEXT_PORT=3000
+
+# Next compiles NEXT_PUBLIC_* values into the client code at BUILD time; they cannot
+# be changed when the container starts.
+#
+# Web: the WebSocket address of the game server. On the VPS it is `wss://<domain>/ws`.
+# The default here is the relative `/ws`: the browser resolves it against the page
+# address, so ONE build works from https://localhost:8443 and from a phone on the LAN
+# address. The client derives its HTTP base (/auth, /sp, ...) from the same value, so
+# that becomes relative too: same origin, like the VPS.
+ARG NEXT_PUBLIC_MP_WS_URL=/ws
+# Admin: the empty string sends `/admin/*` requests to the page's own origin (like the
+# VPS). If the variable is not defined at all, the admin portal on `localhost` would
+# try to reach http://localhost:4000.
+ARG NEXT_PUBLIC_ADMIN_API_BASE=""
+
+ENV NEXT_PUBLIC_MP_WS_URL=${NEXT_PUBLIC_MP_WS_URL} \
+    NEXT_PUBLIC_ADMIN_API_BASE=${NEXT_PUBLIC_ADMIN_API_BASE} \
+    NEXT_TELEMETRY_DISABLED=1
+
+# The web `prebuild` script builds its own workspace dependencies (engine, ai, core, shared).
+RUN npm run build --workspace apps/${NEXT_APP}
+
+# No `npm prune --omit=dev` on purpose: `next start` loads `next.config.ts`, and the VPS
+# also runs from a full `npm ci` install. Image size does not matter for a test environment.
+
+ENV NODE_ENV=production \
+    NEXT_PORT=${NEXT_PORT}
+EXPOSE ${NEXT_PORT}
+
+# Do not run as root (like deploy/Dockerfile). Next writes its cache under `.next`.
+RUN chown -R node:node /app/apps/${NEXT_APP}/.next
+USER node
+WORKDIR /app/apps/${NEXT_APP}
+
+# The VPS listens on 127.0.0.1 (Caddy runs on the same host). Here Caddy is another
+# container, so Next must listen on the container interface; the port is not published
+# to the host.
+CMD ["sh", "-c", "exec /app/node_modules/.bin/next start -H 0.0.0.0 -p \"$NEXT_PORT\""]
