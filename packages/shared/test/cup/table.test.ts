@@ -16,12 +16,14 @@ import {
   type RoundRecord,
   type RoundSeat,
   type SeatAtTable,
-  type TableKey
+  type TableKey,
+  type TableMoment
 } from "../../src/cup/table.js";
 
 const SEED = Uint8Array.from({ length: 32 }, (_, i) => (i * 29 + 3) & 0xff);
 const KEY: TableKey = { cupId: "cup-2026-W51", stage: 0, tableNo: 7 };
 const IN_CONTROL: SeatControl = { control: "player", timeoutsInARow: 0 };
+const PLAY: TableMoment = { kind: "play" };
 
 const SEATS: readonly [SeatAtTable, SeatAtTable, SeatAtTable, SeatAtTable] = [
   { kind: "user", seat: 0, userId: "ann", displayName: "Ann", control: IN_CONTROL, presence: "online" },
@@ -143,7 +145,7 @@ describe("matchResult: what a finished table reports", () => {
 
 describe("publicTableView: what anyone may see of a table", () => {
   const state = freshGame();
-  const view = publicTableView(KEY, SEATS, createPublicSnapshot(state));
+  const view = publicTableView(KEY, SEATS, createPublicSnapshot(state), PLAY);
 
   it("names the table and shows each person's name, control and presence", () => {
     expect(view).toMatchObject(KEY);
@@ -165,7 +167,7 @@ describe("publicTableView: what anyone may see of a table", () => {
       handCount: 7 - seat
     }));
 
-    const seats = publicTableView(KEY, SEATS, { ...snapshot, players }).seats;
+    const seats = publicTableView(KEY, SEATS, { ...snapshot, players }, PLAY).seats;
 
     expect(seats.map((seat) => [seat.bid, seat.tricksWon, seat.points, seat.handCount])).toEqual([
       [0, 1, 0, 7],
@@ -211,7 +213,7 @@ describe("the move clock in the views: shown only while a player is waited for",
     turnId: "turn-9",
     deadlineAt: DEADLINE
   });
-  const publicWithTurnOf = (seat: number) => publicTableView(KEY, SEATS, withTurnOf(createPublicSnapshot(state), seat));
+  const publicWithTurnOf = (seat: number) => publicTableView(KEY, SEATS, withTurnOf(createPublicSnapshot(state), seat), PLAY);
 
   it.each([
     [0, "a seat under its player's control"],
@@ -232,12 +234,12 @@ describe("the move clock in the views: shown only while a player is waited for",
   });
 
   it("with no turn open there is no deadline", () => {
-    expect(publicTableView(KEY, SEATS, createPublicSnapshot(state)).game.deadlineAt).toBeUndefined();
+    expect(publicTableView(KEY, SEATS, createPublicSnapshot(state), PLAY).game.deadlineAt).toBeUndefined();
   });
 
   it("a seat's own view follows the same rule, whoever is looking", () => {
-    const ann = (seat: number) => seatTableView(KEY, SEATS, withTurnOf(createPlayerSnapshot(state, "1"), seat)).game;
-    const ben = (seat: number) => seatTableView(KEY, SEATS, withTurnOf(createPlayerSnapshot(state, "2"), seat)).game;
+    const ann = (seat: number) => seatTableView(KEY, SEATS, withTurnOf(createPlayerSnapshot(state, "1"), seat), PLAY).game;
+    const ben = (seat: number) => seatTableView(KEY, SEATS, withTurnOf(createPlayerSnapshot(state, "2"), seat), PLAY).game;
 
     expect(ann(0).deadlineAt).toBe(DEADLINE);
     expect(ben(0).deadlineAt).toBe(DEADLINE);
@@ -251,25 +253,73 @@ describe("the move clock in the views: shown only while a player is waited for",
   it("the same turn shows its deadline once its seat is back under its player's control", () => {
     const back: typeof SEATS = [SEATS[0], { ...SEATS[1], control: IN_CONTROL } as SeatAtTable, SEATS[2], SEATS[3]];
 
-    const game = publicTableView(KEY, back, withTurnOf(createPublicSnapshot(state), 1)).game;
+    const game = publicTableView(KEY, back, withTurnOf(createPublicSnapshot(state), 1), PLAY).game;
 
     expect(game.deadlineAt).toBe(DEADLINE);
   });
 });
 
+describe("the moment in the views", () => {
+  const state = freshGame();
+  const COUNTDOWN: TableMoment = { kind: "countdown", startsAt: 2_000_000 };
+  const AFTER_THE_START: readonly TableMoment[] = [
+    { kind: "dealing", until: 2_003_000 },
+    PLAY,
+    { kind: "round_result", round: 1 },
+    { kind: "round_result", round: 1, until: 2_008_000 },
+    { kind: "over" }
+  ];
+
+  it.each([COUNTDOWN, ...AFTER_THE_START])("both views say which moment the table is in: %j", (moment) => {
+    expect(publicTableView(KEY, SEATS, createPublicSnapshot(state), moment).moment).toEqual(moment);
+    expect(seatTableView(KEY, SEATS, createPlayerSnapshot(state, "2"), moment).moment).toEqual(moment);
+  });
+
+  it("during the countdown nobody holds a tile: no seat shows one, and no count of them", () => {
+    const view = publicTableView(KEY, SEATS, createPublicSnapshot(state), COUNTDOWN);
+
+    expect(view.seats.map((seat) => seat.handCount)).toEqual([0, 0, 0, 0]);
+    expect(tilesIn(JSON.parse(JSON.stringify(view)))).toEqual([]);
+  });
+
+  it.each(["1", "2", "3"])("during the countdown player %s's own view holds an empty hand", (playerId) => {
+    const view = seatTableView(KEY, SEATS, createPlayerSnapshot(state, playerId), COUNTDOWN);
+
+    expect(view.you).toEqual({ seat: Number(playerId) - 1, hand: [] });
+    expect(view.seats.map((seat) => seat.handCount)).toEqual([0, 0, 0, 0]);
+    expect(tilesIn(JSON.parse(JSON.stringify(view)))).toEqual([]);
+  });
+
+  it("the countdown still shows who sits where, who deals and who bids first", () => {
+    const view = publicTableView(KEY, SEATS, createPublicSnapshot(state), COUNTDOWN);
+    const playing = publicTableView(KEY, SEATS, createPublicSnapshot(state), PLAY);
+
+    expect(view.seats.map((seat) => ({ ...seat, handCount: 7 }))).toEqual(playing.seats);
+    expect(view.game).toEqual(playing.game);
+    expect(view.game.currentPlayerIndex).toBe((view.game.dealerIndex + 1) % 4);
+  });
+
+  it.each(AFTER_THE_START)("once the table has started the tiles are shown as the game holds them: %j", (moment) => {
+    const view = seatTableView(KEY, SEATS, createPlayerSnapshot(state, "2"), moment);
+
+    expect(view.seats.map((seat) => seat.handCount)).toEqual([7, 7, 7, 7]);
+    expect(view.you.hand).toEqual(state.coreState.players[1]!.hand);
+  });
+});
+
 describe("seatTableView: what one seat may see", () => {
   const state = freshGame();
-  const view = seatTableView(KEY, SEATS, createPlayerSnapshot(state, "2"));
+  const view = seatTableView(KEY, SEATS, createPlayerSnapshot(state, "2"), PLAY);
 
   it("is the public view plus that seat's own hand", () => {
     const { you, ...rest } = view;
 
-    expect(rest).toEqual(publicTableView(KEY, SEATS, createPublicSnapshot(state)));
+    expect(rest).toEqual(publicTableView(KEY, SEATS, createPublicSnapshot(state), PLAY));
     expect(you).toEqual({ seat: 1, hand: state.coreState.players[1]!.hand });
   });
 
   it("takes the seat from the snapshot's viewer, so a hand cannot carry another seat's number", () => {
-    const third = seatTableView(KEY, SEATS, createPlayerSnapshot(state, "3"));
+    const third = seatTableView(KEY, SEATS, createPlayerSnapshot(state, "3"), PLAY);
 
     expect(third.you).toEqual({ seat: 2, hand: state.coreState.players[2]!.hand });
   });
@@ -277,7 +327,7 @@ describe("seatTableView: what one seat may see", () => {
   it("refuses a snapshot whose viewer is not at the table", () => {
     const stranger = { ...createPlayerSnapshot(state, "2"), viewerPlayerId: "9" };
 
-    expect(() => seatTableView(KEY, SEATS, stranger)).toThrow("not at the table");
+    expect(() => seatTableView(KEY, SEATS, stranger, PLAY)).toThrow("not at the table");
   });
 
   it("holds none of the tiles of the other three seats", () => {

@@ -57,6 +57,26 @@ export interface MatchResult extends TableKey {
   readonly ranking: readonly RankedSeat[];
 }
 
+/**
+ * Which moment of its match a table is in. Every instant in it is absolute (ms
+ * on the server's clock), so a screen can count down to it without being told
+ * again.
+ */
+export type TableMoment =
+  /** Seated and not started: nobody holds a tile yet. Play starts at `startsAt`. */
+  | { readonly kind: "countdown"; readonly startsAt: number }
+  /** A round has just been dealt. Its first turn opens at `until`, and no move clock runs before. */
+  | { readonly kind: "dealing"; readonly until: number }
+  | { readonly kind: "play" }
+  /**
+   * Round `round` is over and its result is on show; the next round is dealt at
+   * `until`. There is no `until` while the table still waits for the round to be
+   * saved: until then nobody knows how long it will be.
+   */
+  | { readonly kind: "round_result"; readonly round: number; readonly until?: number }
+  /** The match is over. */
+  | { readonly kind: "over" };
+
 /** What every seat shows of its round and match so far. */
 interface SeatAtPlay {
   /** -1 until the seat has bid in this round. */
@@ -64,7 +84,7 @@ interface SeatAtPlay {
   readonly tricksWon: number;
   /** Points over the rounds that are finished. */
   readonly points: number;
-  /** How many tiles the seat still holds: public at a table. */
+  /** How many tiles the seat still holds: public at a table. 0 during the countdown. */
   readonly handCount: number;
 }
 
@@ -83,11 +103,12 @@ export type PublicGame = Omit<PublicSnapshot, "gameId" | "players">;
 
 /** `PublicSnapshot` of the glossary: the table without anybody's tiles. */
 export interface PublicTableView extends TableKey {
+  readonly moment: TableMoment;
   readonly seats: Four<SeatView>;
   readonly game: PublicGame;
 }
 
-/** The public view and the viewer's own hand, for the account that owns the seat. */
+/** The public view and the viewer's own hand, for the account that owns the seat. The hand is empty during the countdown. */
 export interface SeatTableView extends PublicTableView {
   readonly you: { readonly seat: SeatNo; readonly hand: PlayerSnapshot["hand"] };
 }
@@ -122,12 +143,26 @@ function isWaitedFor(seat: SeatAtTable | undefined): boolean {
   return seat?.kind === "user" && seat.control.control === "player";
 }
 
-export function publicTableView(key: TableKey, seats: Four<SeatAtTable>, snapshot: PublicSnapshot): PublicTableView {
+/**
+ * Whether the tiles are on the table. The game deals round 1 as it is made, so
+ * that who deals and who bids first can be shown before play; the tiles
+ * themselves are for nobody until the table starts.
+ */
+function isDealt(moment: TableMoment): boolean {
+  return moment.kind !== "countdown";
+}
+
+export function publicTableView(
+  key: TableKey,
+  seats: Four<SeatAtTable>,
+  snapshot: PublicSnapshot,
+  moment: TableMoment
+): PublicTableView {
   const { gameId: _gameId, players, deadlineAt, ...game } = snapshot;
   const clockRuns = isWaitedFor(seats[snapshot.currentPlayerIndex]);
   const seatView = (seat: SeatAtTable): SeatView => {
     const { bid, tricksWon, totalScore: points, handCount } = players[seat.seat]!;
-    const atPlay = { bid, tricksWon, points, handCount };
+    const atPlay = { bid, tricksWon, points, handCount: isDealt(moment) ? handCount : 0 };
     return seat.kind === "user"
       ? {
           kind: "user",
@@ -144,6 +179,7 @@ export function publicTableView(key: TableKey, seats: Four<SeatAtTable>, snapsho
     cupId: key.cupId,
     stage: key.stage,
     tableNo: key.tableNo,
+    moment,
     seats: [seatView(seats[0]), seatView(seats[1]), seatView(seats[2]), seatView(seats[3])],
     game: clockRuns ? { ...game, deadlineAt } : game
   };
@@ -153,11 +189,19 @@ export function publicTableView(key: TableKey, seats: Four<SeatAtTable>, snapsho
  * The seat is the one the game made the snapshot for, so a hand can never be
  * shown under another seat's number.
  */
-export function seatTableView(key: TableKey, seats: Four<SeatAtTable>, snapshot: PlayerSnapshot): SeatTableView {
+export function seatTableView(
+  key: TableKey,
+  seats: Four<SeatAtTable>,
+  snapshot: PlayerSnapshot,
+  moment: TableMoment
+): SeatTableView {
   const { viewerPlayerId, hand, ...publicSnapshot } = snapshot;
   const viewer = seats[snapshot.players.findIndex((player) => player.playerId === viewerPlayerId)];
   if (viewer === undefined) {
     throw new Error(`The viewer of the snapshot (${viewerPlayerId}) is not at the table.`);
   }
-  return { ...publicTableView(key, seats, publicSnapshot), you: { seat: viewer.seat, hand } };
+  return {
+    ...publicTableView(key, seats, publicSnapshot, moment),
+    you: { seat: viewer.seat, hand: isDealt(moment) ? hand : [] }
+  };
 }

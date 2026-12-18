@@ -4,6 +4,7 @@ import {
   act,
   FOUR,
   MOVE_CLOCK,
+  DEAL_PAUSE,
   openTable,
   PACE,
   playOut,
@@ -22,8 +23,7 @@ const typesOf = (world: World, from = 0): string[] => eventsOf(world, from).map(
 
 function started(options: Parameters<typeof openTable>[0] = {}): World {
   const world = openTable(options);
-  world.table.start();
-  world.clock.advance(PACE.botPaceMs);
+  world.clock.advance(DEAL_PAUSE);
   return world;
 }
 
@@ -490,8 +490,6 @@ describe("presence: whether the account is connected", () => {
   it("a match plays out the same whoever is online: presence never reaches the game", () => {
     const quiet = openTable();
     const noisy = openTable();
-    quiet.table.start();
-    noisy.table.start();
     let flips = 0;
     const flip = (): void => {
       const userId = FOUR[flips % 4]!;
@@ -514,7 +512,6 @@ describe("presence: whether the account is connected", () => {
   it("with all four offline from the first second the table still gives its result", () => {
     const world = openTable();
     FOUR.forEach((userId) => world.table.setPresence(userId, "offline"));
-    world.table.start();
 
     const result = playOut(world);
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { parseCheckpoint, type CupTableCheckpoint } from "../../src/cup/tableCheckpoint.js";
 import {
+  DEAL_PAUSE,
   expectedDeal,
   FOUR,
   handsOf,
@@ -10,7 +11,6 @@ import {
   MOVE_CLOCK,
   openTable,
   OTHER_SEED,
-  PACE,
   playOut,
   playWith,
   restoreTable,
@@ -43,7 +43,6 @@ function checkpointAfter(world: World, rounds: number, players: readonly string[
 
 function uninterrupted(players: readonly string[], options: TableOptions = {}): cup.MatchResult {
   const world = openTable(options);
-  world.table.start();
   playWith(world, players, () => world.table.state() === "complete");
   return world.table.result()!;
 }
@@ -51,7 +50,6 @@ function uninterrupted(players: readonly string[], options: TableOptions = {}): 
 describe("a checkpoint after every round but the last", () => {
   it("is handed out when a round ends; the last round gives the result instead", () => {
     const world = openTable();
-    world.table.start();
 
     playOut(world);
 
@@ -63,7 +61,6 @@ describe("a checkpoint after every round but the last", () => {
 
   it("names its table and says who sits where under what control; a bot's seat has no control", () => {
     const world = openTable({ people: ["ann", "ben", "cid", null] });
-    world.table.start();
     playWith(world, ["ann"], () => world.checkpoints.length === 1);
 
     const checkpoint = world.checkpoints[0]!;
@@ -79,7 +76,6 @@ describe("a checkpoint after every round but the last", () => {
 
   it("is plain JSON: what comes back from a string is what was handed out, and it is valid", () => {
     const world = openTable();
-    world.table.start();
     const json = checkpointAfter(world, 1, ACTIVE);
 
     expect(JSON.parse(json)).toEqual(world.checkpoints[0]);
@@ -89,7 +85,6 @@ describe("a checkpoint after every round but the last", () => {
 
   it("holds no seed and no tile in anyone's hand", () => {
     const world = openTable();
-    world.table.start();
     const json = checkpointAfter(world, 2, ACTIVE);
     const checkpoint = world.checkpoints[1]!;
 
@@ -106,7 +101,6 @@ describe("a checkpoint after every round but the last", () => {
 
   it("the next round is not dealt until the checkpoint is said to be saved, however long that takes", () => {
     const world = openTable({ holdCheckpoints: true });
-    world.table.start();
     world.clock.runUntil(() => world.checkpoints.length === 1);
     const updates = world.updates.length;
 
@@ -119,9 +113,8 @@ describe("a checkpoint after every round but the last", () => {
     expect(world.checkpoints).toHaveLength(1);
   });
 
-  it("once it is saved the next round is dealt at once and its first turn opens one bot pace later", () => {
+  it("once it is saved the next round is dealt at once and its first turn opens one deal pause later", () => {
     const world = openTable({ holdCheckpoints: true });
-    world.table.start();
     world.clock.runUntil(() => world.checkpoints.length === 1);
     world.clock.advance(5_000);
     const from = world.updates.length;
@@ -131,7 +124,7 @@ describe("a checkpoint after every round but the last", () => {
     expect(world.table.publicView().game).toMatchObject({ phase: "bidding", currentRound: 2 });
     expect(world.table.publicView().seats.map((seat) => seat.handCount)).toEqual([7, 7, 7, 7]);
     expect(typesOf(world, from)).toEqual(["ROUND_RESULT"]);
-    world.clock.advance(PACE.botPaceMs - 1);
+    world.clock.advance(DEAL_PAUSE - 1);
     expect(typesOf(world, from)).toEqual(["ROUND_RESULT"]);
     world.clock.advance(1);
     expect(typesOf(world, from)).toEqual(["ROUND_RESULT", "TURN_STARTED"]);
@@ -140,7 +133,6 @@ describe("a checkpoint after every round but the last", () => {
   it("saying it for another round, twice, or when none is awaited changes nothing", () => {
     const world = openTable({ holdCheckpoints: true });
     world.table.checkpointSaved(1);
-    world.table.start();
     world.table.checkpointSaved(1);
     world.clock.runUntil(() => world.checkpoints.length === 1);
     const sight = (): string => JSON.stringify([world.table.publicView(), world.updates.length, world.clock.pendingTimers()]);
@@ -162,13 +154,11 @@ describe("a table rebuilt from a checkpoint", () => {
   it.each([1, 2])("after round %i, with the same deal attempt, ends exactly as the table that was never interrupted", (rounds) => {
     const whole = uninterrupted(ACTIVE);
     const interrupted = openTable();
-    interrupted.table.start();
     const json = checkpointAfter(interrupted, rounds, ACTIVE);
     interrupted.table.dispose();
 
     const rebuilt = restoreTable(json);
     expect(rebuilt.table.publicView().game).toMatchObject({ phase: "bidding", currentRound: rounds + 1 });
-    rebuilt.table.start();
     playWith(rebuilt, ACTIVE, () => rebuilt.table.state() === "complete");
 
     expect(rebuilt.checkpoints.map((checkpoint) => checkpoint.rounds.length)).toEqual(rounds === 1 ? [2] : []);
@@ -179,11 +169,9 @@ describe("a table rebuilt from a checkpoint", () => {
   it.each([1, 2])("after round %i with nobody at the table ends as the uninterrupted table too", (rounds) => {
     const whole = uninterrupted([]);
     const interrupted = openTable();
-    interrupted.table.start();
     const json = checkpointAfter(interrupted, rounds);
 
     const rebuilt = restoreTable(json);
-    rebuilt.table.start();
 
     expect(playOut(rebuilt)).toEqual(whole);
     expect(typesOf(rebuilt).filter((type) => type === "ROUND_RESULT")).toHaveLength(3 - rounds);
@@ -191,13 +179,12 @@ describe("a table rebuilt from a checkpoint", () => {
 
   it.each([1, 2])("after round %i as recovery rebuilds it deals the interrupted round anew, from the next deal attempt", (rounds) => {
     const interrupted = openTable();
-    interrupted.table.start();
     const json = checkpointAfter(interrupted, rounds, ACTIVE);
     const next = rounds + 1;
 
     const rebuilt = restoreTable(json, { dealAttempt: 1 });
 
-    expect(rebuilt.table.state()).toBe("seated");
+    expect(rebuilt.table.state()).toBe("running");
     expect(rebuilt.table.publicView().game).toMatchObject({ phase: "bidding", currentRound: next, totalRounds: 3 });
     expect(handsOf(rebuilt)).toEqual(bySeat(expectedDeal(rebuilt.input, next, 1)));
     expect(handsOf(rebuilt)).not.toEqual(bySeat(expectedDeal(rebuilt.input, next, 0)));
@@ -205,13 +192,11 @@ describe("a table rebuilt from a checkpoint", () => {
 
   it("keeps the points of the rounds that were finished and records which attempt each round was dealt with", () => {
     const interrupted = openTable();
-    interrupted.table.start();
     const json = checkpointAfter(interrupted, 1, ACTIVE);
     const finished = interrupted.checkpoints[0]!.rounds;
 
     const rebuilt = restoreTable(json, { dealAttempt: 1 });
     expect(rebuilt.table.publicView().seats.map((seat) => seat.points)).toEqual(finished[0]!.seats.map((seat) => seat.points));
-    rebuilt.table.start();
     playWith(rebuilt, ACTIVE, () => rebuilt.table.state() === "complete");
     const result = rebuilt.table.result()!;
 
@@ -225,15 +210,12 @@ describe("a table rebuilt from a checkpoint", () => {
 
   it("survives a second crash: each rebuild deals with the attempt it is given", () => {
     const first = openTable();
-    first.table.start();
     const afterOne = checkpointAfter(first, 1, ACTIVE);
     const second = restoreTable(afterOne, { dealAttempt: 1 });
-    second.table.start();
     playWith(second, ACTIVE, () => second.checkpoints.length === 1);
     const afterTwo = JSON.stringify(second.checkpoints[0]);
 
     const third = restoreTable(afterTwo, { dealAttempt: 2 });
-    third.table.start();
     playWith(third, ACTIVE, () => third.table.state() === "complete");
 
     expect(second.checkpoints[0]!.rounds.map((round) => round.dealAttempt)).toEqual([0, 1]);
@@ -249,13 +231,11 @@ describe("a table rebuilt from a checkpoint", () => {
 
   it("keeps every seat's control: an autopilot seat is not waited for again", () => {
     const interrupted = openTable();
-    interrupted.table.start();
     const json = checkpointAfter(interrupted, 1, ACTIVE);
     expect(controlsOf(interrupted)).toEqual(["player", "player", "autopilot", "autopilot"]);
 
     const rebuilt = restoreTable(json, { dealAttempt: 1 });
     expect(controlsOf(rebuilt)).toEqual(["player", "player", "autopilot", "autopilot"]);
-    rebuilt.table.start();
     playWith(rebuilt, ACTIVE, () => rebuilt.table.state() === "complete");
 
     expect(typesOf(rebuilt)).not.toContain("TURN_TIMEOUT");
@@ -268,14 +248,12 @@ describe("a table rebuilt from a checkpoint", () => {
       return turn !== undefined && userAt(world, turn.seat) === "dan" && world.table.seatView("dan")!.you.hand.length === 1;
     };
     const interrupted = openTable();
-    interrupted.table.start();
     // Everybody plays, dan too, until dan lets the clock run out on his last tile of round 1.
     playWith(interrupted, FOUR, () => danOnLastTile(interrupted));
     playWith(interrupted, others, () => interrupted.checkpoints.length === 1);
     const checkpoint = interrupted.checkpoints[0]!;
 
     const rebuilt = restoreTable(JSON.stringify(checkpoint), { dealAttempt: 1 });
-    rebuilt.table.start();
     playWith(rebuilt, others, () => typesOf(rebuilt).includes("TURN_TIMEOUT"));
 
     expect(checkpoint.seats[3]).toEqual({ kind: "user", seat: 3, userId: "dan", control: { control: "player", timeoutsInARow: 1 } });
@@ -285,7 +263,6 @@ describe("a table rebuilt from a checkpoint", () => {
   it("everyone is offline at a rebuilt table until the connections say otherwise", () => {
     const interrupted = openTable();
     FOUR.forEach((userId) => interrupted.table.setPresence(userId, "online"));
-    interrupted.table.start();
     const json = checkpointAfter(interrupted, 1, ACTIVE);
 
     const rebuilt = restoreTable(json, { dealAttempt: 1 });
@@ -299,27 +276,24 @@ describe("a table rebuilt from a checkpoint", () => {
     expect(json).not.toContain("presence");
   });
 
-  it("waits to be started, tells nobody about the deal it made, and its turn ids cannot match those of the lost deal", () => {
+  it("tells nobody about the deal it made, and its turn ids cannot match those of the lost deal", () => {
     const interrupted = openTable({ holdCheckpoints: true });
-    interrupted.table.start();
     const json = checkpointAfter(interrupted, 1, ACTIVE);
     interrupted.table.checkpointSaved(1);
-    interrupted.clock.advance(PACE.botPaceMs);
+    interrupted.clock.advance(DEAL_PAUSE);
     const lost = turnOf(interrupted)!;
 
     const rebuilt = restoreTable(json, { dealAttempt: 1 });
     expect(rebuilt.updates).toEqual([]);
-    expect(rebuilt.clock.pendingTimers()).toBe(0);
-    rebuilt.table.start();
-    rebuilt.clock.advance(PACE.botPaceMs);
+    expect(rebuilt.clock.pendingTimers()).toBe(1);
+    rebuilt.clock.advance(DEAL_PAUSE);
     const fresh = turnOf(rebuilt)!;
 
     expect(fresh.seat).toBe(lost.seat);
     expect(fresh.turnId).not.toBe(lost.turnId);
     // A second recovery opens the same seat's turn again: the turn id of the first must not fit it.
     const again = restoreTable(json, { dealAttempt: 2 });
-    again.table.start();
-    again.clock.advance(PACE.botPaceMs);
+    again.clock.advance(DEAL_PAUSE);
     expect(turnOf(again)!.seat).toBe(fresh.seat);
     expect(turnOf(again)!.turnId).not.toBe(fresh.turnId);
     const stale = rebuilt.table.command(userAt(rebuilt, fresh.seat)!, { type: "bid", requestId: "old", turnId: lost.turnId, bid: 1 });
@@ -328,7 +302,6 @@ describe("a table rebuilt from a checkpoint", () => {
 
   it("the cup's seed still decides the deals of a rebuilt table", () => {
     const interrupted = openTable();
-    interrupted.table.start();
     const json = checkpointAfter(interrupted, 1, ACTIVE);
 
     const rebuilt = restoreTable(json, { dealAttempt: 1 });
@@ -342,7 +315,6 @@ describe("a table rebuilt from a checkpoint", () => {
 describe("what a table refuses to be rebuilt from", () => {
   function goodCheckpoint(): CupTableCheckpoint {
     const world = openTable();
-    world.table.start();
     return JSON.parse(checkpointAfter(world, 1, ACTIVE)) as CupTableCheckpoint;
   }
   const rebuild = (checkpoint: unknown, options: TableOptions = {}): (() => unknown) => {
@@ -419,7 +391,6 @@ describe("what a table refuses to be rebuilt from", () => {
   it("a checkpoint with a bot under somebody's control, at a table that has a bot", () => {
     const people = ["ann", "ben", "cid", null];
     const world = openTable({ people });
-    world.table.start();
     const checkpoint = JSON.parse(checkpointAfter(world, 1, ACTIVE)) as Json;
     expect(rebuild(checkpoint, { people })).not.toThrow();
 

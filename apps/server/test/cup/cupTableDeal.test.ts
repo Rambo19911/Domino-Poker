@@ -8,6 +8,7 @@ import {
   FOUR,
   handsOf,
   inputOf,
+  DEAL_PAUSE,
   openTable,
   OTHER_SEED,
   PACE,
@@ -29,7 +30,6 @@ function dealsSeen(world: World): Map<number, (readonly Tile[] | undefined)[]> {
     }
   };
   look();
-  world.table.start();
   world.clock.runUntil(() => {
     look();
     return world.table.state() === "complete";
@@ -38,13 +38,12 @@ function dealsSeen(world: World): Map<number, (readonly Tile[] | undefined)[]> {
 }
 
 describe("a cup table's deals come from the cup's seed", () => {
-  it("a table is dealt as soon as it is opened, before it is started", () => {
-    const world = openTable();
+  it("the game is made as the table is opened, before its start", () => {
+    const world = openTable({ startsIn: 60_000 });
 
     expect(world.table.state()).toBe("seated");
     expect(world.table.publicView().game).toMatchObject({ phase: "bidding", currentRound: 1, totalRounds: 3 });
     expect(world.table.publicView().game.turnId).toBeUndefined();
-    expect(world.clock.pendingTimers()).toBe(0);
   });
 
   it("round 1 is the game's own shuffle of dealSeed(seed, stage, table, 1, dealAttempt)", () => {
@@ -110,8 +109,7 @@ describe("a cup table's deals come from the cup's seed", () => {
 
   it("plays the rounds it is opened with on the cup's move clock", () => {
     const world = openTable();
-    world.table.start();
-    world.clock.advance(PACE.botPaceMs);
+    world.clock.advance(DEAL_PAUSE);
 
     const { game } = world.table.publicView();
 

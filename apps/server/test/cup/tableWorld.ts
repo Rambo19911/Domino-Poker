@@ -19,6 +19,8 @@ export const SEED: cup.MasterSeed = Uint8Array.from({ length: 32 }, (_, i) => (i
 export const OTHER_SEED: cup.MasterSeed = Uint8Array.from({ length: 32 }, (_, i) => (i * 43 + 11) & 0xff);
 export const PACE = { botPaceMs: 800, trickPauseMs: 1700 } as const;
 export const MOVE_CLOCK = cup.CUP_CONFIG.moveClockMs;
+export const DEAL_PAUSE = cup.CUP_CONFIG.dealPauseMs;
+export const ROUND_PAUSE = cup.CUP_CONFIG.roundPauseMs;
 /** The move clock and the engine's 1 ms of grace: the first instant a turn has timed out. */
 export const TIMED_OUT = MOVE_CLOCK + 1;
 
@@ -233,6 +235,12 @@ export function handsOf(world: World): (readonly Tile[] | undefined)[] {
   return world.input.table.seats.map((seat) =>
     seat.kind === "user" ? world.table.seatView(seat.userId)?.you.hand : undefined
   );
+}
+
+/** Everything the table shows right now, as it would be sent: the public view and each person's own. */
+export function sightOf(world: World): string {
+  const own = world.input.table.seats.map((seat) => (seat.kind === "user" ? world.table.seatView(seat.userId) : null));
+  return JSON.stringify({ everyone: world.table.publicView(), own });
 }
 
 export const tileName = (tile: Tile): string => `${tile.side1}-${tile.side2}`;

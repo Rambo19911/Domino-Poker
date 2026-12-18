@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   act,
   MOVE_CLOCK,
+  DEAL_PAUSE,
   openTable,
   PACE,
   playWith,
@@ -26,7 +27,6 @@ const PLAYING = ["ann", "ben"];
 
 function playedOut(options: TableOptions = {}): World {
   const world = openTable(options);
-  world.table.start();
   playWith(world, PLAYING, () => world.table.state() === "complete");
   return world;
 }
@@ -63,7 +63,6 @@ describe("a listener that throws does not park the table", () => {
 
   it("in everything at once, with checkpoints acknowledged by the caller: still the undisturbed match", () => {
     const world = openTable({ listenerThrows: () => true });
-    world.table.start();
     playWith(world, PLAYING, () => {
       world.table.checkpointSaved(world.checkpoints.length);
       return world.table.state() === "complete";
@@ -75,8 +74,7 @@ describe("a listener that throws does not park the table", () => {
 
   it("an accepted move is answered { ok: true } and play passes on", () => {
     const world = openTable({ listenerThrows: (during) => during === "update" });
-    world.table.start();
-    world.clock.advance(PACE.botPaceMs);
+    world.clock.advance(DEAL_PAUSE);
     const turn = turnOf(world)!;
     const userId = userAt(world, turn.seat)!;
 
@@ -90,8 +88,7 @@ describe("a listener that throws does not park the table", () => {
 
   it("a timeout still makes the move and passes play on", () => {
     const world = openTable({ listenerThrows: (during) => during === "update" });
-    world.table.start();
-    world.clock.advance(PACE.botPaceMs);
+    world.clock.advance(DEAL_PAUSE);
     const turn = turnOf(world)!;
 
     world.clock.advance(MOVE_CLOCK + 1);
@@ -103,7 +100,6 @@ describe("a listener that throws does not park the table", () => {
 
   it("a resume and a presence change are answered { ok: true } and are made", () => {
     const world = openTable({ listenerThrows: (during) => during === "update" });
-    world.table.start();
     playWith(world, ["ann", "ben", "dan"], () => world.table.publicView().seats[2]!.kind === "user" && controlOf(world, 2) === "autopilot");
 
     expect(world.table.resumeControl("cid")).toEqual({ ok: true });
@@ -121,7 +117,6 @@ describe("a listener that throws does not park the table", () => {
 describe("a checkpoint the listener threw on was not saved", () => {
   it("the table waits for checkpointSaved and deals nothing meanwhile", () => {
     const world = openTable({ listenerThrows: (during) => during === "checkpoint" });
-    world.table.start();
     playWith(world, PLAYING, () => world.checkpoints.length === 1);
     const updates = world.updates.length;
 
@@ -137,7 +132,6 @@ describe("a checkpoint the listener threw on was not saved", () => {
   it("once the caller does save it, the match goes on and ends as the undisturbed one", () => {
     const undisturbed = playedOut();
     const world = openTable({ listenerThrows: (during) => during === "checkpoint" });
-    world.table.start();
 
     for (const rounds of [1, 2]) {
       playWith(world, PLAYING, () => world.checkpoints.length === rounds);
@@ -153,7 +147,6 @@ describe("a checkpoint the listener threw on was not saved", () => {
 describe("the failure is not swallowed silently", () => {
   it("every failure is handed to onListenerError with the call it happened in", () => {
     const world = openTable({ listenerThrows: () => true });
-    world.table.start();
     playWith(world, PLAYING, () => {
       world.table.checkpointSaved(world.checkpoints.length);
       return world.table.state() === "complete";
@@ -189,8 +182,7 @@ describe("the failure is not swallowed silently", () => {
 
   it("the act of a person at a table with a broken listener is still theirs to make", () => {
     const world = openTable({ listenerThrows: (during) => during === "update", errorHandler: "none" });
-    world.table.start();
-    world.clock.advance(PACE.botPaceMs);
+    world.clock.advance(DEAL_PAUSE);
 
     expect(act(world, userAt(world, turnOf(world)!.seat)!)).toBe(true);
   });

@@ -97,7 +97,6 @@ function watchWholeMatch(world: World, players: readonly string[]): number {
     seenUpdates = world.updates.length;
     return world.table.state() === "complete";
   };
-  world.table.start();
   playWith(world, players, look);
   return looksWithHiddenTiles;
 }
@@ -122,7 +121,6 @@ describe("what the views show over a whole match", () => {
 
   it("the same holds for a table rebuilt from a checkpoint", () => {
     const first = openTable();
-    first.table.start();
     playWith(first, ["ann", "ben"], () => first.checkpoints.length === 1);
     const rebuilt = restoreTable(JSON.stringify(first.checkpoints[0]), { dealAttempt: 1 });
 

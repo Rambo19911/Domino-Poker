@@ -23,6 +23,8 @@ export type { CupTableInput } from "./tableInput.js";
  *   given away;
  * - every round is dealt from the cup's seed (`cup.dealSeed`), so the deals can
  *   be recomputed after the cup;
+ * - it starts itself at the instant it was opened with, and until then shows
+ *   no tile; every deal is shown for a pause before its first turn opens;
  * - a person's seat has `control` (who makes its moves) and `presence` (whether
  *   the account is connected), and only control affects play;
  * - after each round it hands out a checkpoint and waits until it is saved;
@@ -80,7 +82,10 @@ export interface CupTableListener {
 
 export interface CupTableDeps {
   readonly clock: Clock;
-  /** One timer each; the table asks for two: the move clock and the pacing of server-made moves. */
+  /**
+   * One timer each; the table asks for two: the move clock, and one for all it
+   * does at its own tempo (the start, the pauses, the moves the server makes).
+   */
   readonly createScheduler: () => TurnTimerScheduler;
   /** The tempo of server-made moves: the multiplayer rooms' own two numbers. */
   readonly pace: Pace;
@@ -95,7 +100,7 @@ export interface CupTableDeps {
 
 export type ListenerCall = "update" | "checkpoint" | "result";
 
-/** As in `cup_tables.state`. */
+/** As in `cup_tables.state`: seated until its start instant, complete once its match is over. */
 export type CupTableState = "seated" | "running" | "complete";
 
 type PersonSeat = Extract<cup.SeatAtTable, { readonly kind: "user" }>;
@@ -115,14 +120,22 @@ function withSeat(seats: cup.Four<cup.SeatAtTable>, changed: cup.SeatAtTable): c
   return [at(0), at(1), at(2), at(3)];
 }
 
+/**
+ * Where a table that is neither over nor stopped is in its match. All but
+ * `saving` are a `cup.TableMoment` as they stand, and are shown as they are.
+ */
+type Live =
+  | { readonly kind: "countdown"; readonly startsAt: number }
+  | { readonly kind: "dealing"; readonly until: number }
+  | { readonly kind: "play" }
+  /** Round `round` is over, until its checkpoint is saved. */
+  | { readonly kind: "saving"; readonly round: number };
+
 type Phase =
-  | { readonly kind: "seated" }
-  | { readonly kind: "running" }
-  /** Between two rounds, until the checkpoint of `rounds` finished rounds is saved. */
-  | { readonly kind: "saving"; readonly rounds: number }
-  | { readonly kind: "complete"; readonly result: cup.MatchResult }
+  | Live
+  | { readonly kind: "over"; readonly result: cup.MatchResult }
   /** Disposed of before the match was over. Nothing moves it again. */
-  | { readonly kind: "stopped"; readonly was: "seated" | "running" };
+  | { readonly kind: "stopped"; readonly was: Live };
 
 export class CupTableHost {
   readonly key: cup.TableKey;
@@ -137,14 +150,22 @@ export class CupTableHost {
   private readonly onListenerError: (error: unknown, during: ListenerCall) => void;
   private readonly engine: RoomEngine;
   private readonly director: GameDirector;
-  /** Paces the steps the server takes itself. The move clock is the engine's own timer. */
+  /**
+   * Times what the table does itself: its start, its pauses and the steps the
+   * server takes. They never overlap, so one timer serves. The move clock is the
+   * engine's own.
+   */
   private readonly pacing: TurnTimerScheduler;
   private seats: cup.Four<cup.SeatAtTable>;
   private rounds: readonly cup.RoundRecord[];
-  private phase: Phase = { kind: "seated" };
+  private phase: Phase;
   private turns = 0;
 
-  /** A table as the draw made it. Round 1 is dealt at once; play waits for `start`. */
+  /**
+   * A table as the draw made it. It starts itself at `input.startsAt`, or as it
+   * is opened if that instant is past: then it had started before, and the
+   * round is dealt again for people who have seen the countdown already.
+   */
   static open(input: CupTableInput, deps: CupTableDeps): CupTableHost {
     return new CupTableHost(valid(input), deps, undefined);
   }
@@ -154,7 +175,8 @@ export class CupTableHost {
    * from storage. The finished rounds keep their points; the round that was
    * interrupted is dealt anew from `input.dealAttempt`, which the caller must
    * have raised and saved first. A table that has no checkpoint yet is simply
-   * opened again with the raised deal attempt. Play waits for `start`.
+   * opened again with the raised deal attempt. A table with a checkpoint had
+   * started, so it goes on as it is rebuilt, whatever `input.startsAt` says.
    */
   static restore(input: CupTableInput, checkpoint: unknown, deps: CupTableDeps): CupTableHost {
     return new CupTableHost(valid(input), deps, checkpointFor(valid(input), checkpoint));
@@ -199,6 +221,7 @@ export class CupTableHost {
     });
     if (from !== undefined) {
       this.dealRound(from.rounds.length + 1);
+      this.phase = this.dealing();
       return;
     }
     this.must({
@@ -212,32 +235,38 @@ export class CupTableHost {
       numberOfRounds: this.totalRounds,
       turnDurationMs: cup.CUP_CONFIG.moveClockMs
     });
+    this.phase = this.clock() < input.startsAt ? this.countdown(input.startsAt) : this.dealing();
   }
 
   /** A table that was disposed of says the state it was stopped in. */
   state(): CupTableState {
-    switch (this.phase.kind) {
-      case "saving":
-        return "running";
-      case "stopped":
-        return this.phase.was;
+    const phase = this.phase.kind === "stopped" ? this.phase.was : this.phase;
+    switch (phase.kind) {
+      case "countdown":
+        return "seated";
+      case "over":
+        return "complete";
       default:
-        return this.phase.kind;
+        return "running";
     }
   }
 
   /** The result once the match is over. */
   result(): cup.MatchResult | undefined {
-    return this.phase.kind === "complete" ? this.phase.result : undefined;
+    return this.phase.kind === "over" ? this.phase.result : undefined;
   }
 
-  /** Begins play. The first turn opens one bot pace later, as in a multiplayer room. */
-  start(): void {
-    if (this.phase.kind !== "seated") {
-      return;
+  /** The moment the views show. A table that was disposed of shows the one it was stopped in. */
+  private moment(): cup.TableMoment {
+    const phase = this.phase.kind === "stopped" ? this.phase.was : this.phase;
+    switch (phase.kind) {
+      case "saving":
+        return { kind: "round_result", round: phase.round };
+      case "over":
+        return { kind: "over" };
+      default:
+        return phase;
     }
-    this.phase = { kind: "running" };
-    this.stepAfter(this.pace.botPaceMs);
   }
 
   /**
@@ -296,12 +325,12 @@ export class CupTableHost {
 
   /** The checkpoint of `rounds` finished rounds is safe: deal the next round. */
   checkpointSaved(rounds: number): void {
-    if (this.phase.kind !== "saving" || this.phase.rounds !== rounds) {
+    if (this.phase.kind !== "saving" || this.phase.round !== rounds) {
       return;
     }
-    this.phase = { kind: "running" };
-    this.publish(this.dealRound(rounds + 1));
-    this.stepAfter(pacingDelayAfter({ status: "round-advanced", trickComplete: false }, this.pace));
+    const events = this.dealRound(rounds + 1);
+    this.phase = this.dealing();
+    this.publish(events);
   }
 
   /**
@@ -312,14 +341,14 @@ export class CupTableHost {
   dispose(): void {
     this.engine.dispose();
     this.pacing.cancel();
-    if (this.phase.kind !== "complete" && this.phase.kind !== "stopped") {
-      this.phase = { kind: "stopped", was: this.phase.kind === "seated" ? "seated" : "running" };
+    if (this.phase.kind !== "over" && this.phase.kind !== "stopped") {
+      this.phase = { kind: "stopped", was: this.phase };
     }
   }
 
   /** What anyone may see: no hand, nothing that tells a hidden tile. */
   publicView(): cup.PublicTableView {
-    return cup.publicTableView(this.key, this.seats, this.engine.getPublicSnapshot());
+    return cup.publicTableView(this.key, this.seats, this.engine.getPublicSnapshot(), this.moment());
   }
 
   /** What the account's seat may see: the public view and its own hand. Nothing for an account not at the table. */
@@ -328,7 +357,32 @@ export class CupTableHost {
     if (seat === undefined) {
       return undefined;
     }
-    return cup.seatTableView(this.key, this.seats, this.engine.getSnapshotForPlayer(this.playerIdOf(seat.seat)));
+    const mine = this.engine.getSnapshotForPlayer(this.playerIdOf(seat.seat));
+    return cup.seatTableView(this.key, this.seats, mine, this.moment());
+  }
+
+  // ---- the moments around play ----
+
+  /** Seated: at `startsAt` the tiles of round 1, dealt as the game was made, are shown. */
+  private countdown(startsAt: number): Phase {
+    this.pacing.schedule(startsAt, () => {
+      this.phase = this.dealing();
+      this.tell("update", () => this.listener.onUpdate({ events: [] }));
+    });
+    return { kind: "countdown", startsAt };
+  }
+
+  /**
+   * A round is dealt and on show. Its first turn opens one deal pause from now,
+   * so no move clock runs while the tiles are still arriving on a screen.
+   */
+  private dealing(): Phase {
+    const until = this.clock() + cup.CUP_CONFIG.dealPauseMs;
+    this.pacing.schedule(until, () => {
+      this.phase = { kind: "play" };
+      this.step();
+    });
+    return { kind: "dealing", until };
   }
 
   // ---- the loop ----
@@ -369,7 +423,7 @@ export class CupTableHost {
   private endRound(): void {
     this.rounds = [...this.rounds, this.roundJustPlayed()];
     if (this.rounds.length < this.totalRounds) {
-      this.phase = { kind: "saving", rounds: this.rounds.length };
+      this.phase = { kind: "saving", round: this.rounds.length };
       const checkpoint = takeCheckpoint({
         key: this.key,
         rounds: this.rounds,
@@ -383,7 +437,7 @@ export class CupTableHost {
     // After the last round this only closes the game: nothing is dealt.
     const events = this.must({ type: "START_NEXT_ROUND", gameId: this.gameId, requestId: "cup:close" });
     const result = cup.matchResult({ key: this.key, seats: this.seats, masterSeed: this.masterSeed, rounds: this.rounds });
-    this.phase = { kind: "complete", result };
+    this.phase = { kind: "over", result };
     this.publish(events);
     this.tell("result", () => this.listener.onResult(result));
   }

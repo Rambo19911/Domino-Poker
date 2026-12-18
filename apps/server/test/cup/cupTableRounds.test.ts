@@ -8,6 +8,7 @@ import {
   FOUR,
   handsOf,
   MOVE_CLOCK,
+  DEAL_PAUSE,
   openTable,
   PACE,
   playOut,
@@ -42,7 +43,6 @@ function dealsOfWholeMatch(world: World): Map<number, (readonly Tile[] | undefin
     return world.table.state() === "complete";
   };
   look();
-  world.table.start();
   world.clock.runUntil(look);
   return seen;
 }
@@ -75,7 +75,6 @@ describe("a table plays the number of rounds it is opened with", () => {
 
   it("the result counts points, exact bids and the last round over all the rounds that were played", () => {
     const world = openTable({ rounds: 7, people: ["ann", "ben", null, null] });
-    world.table.start();
     playWith(world, ["ann"], () => world.table.state() === "complete");
     const result = world.table.result()!;
 
@@ -90,11 +89,10 @@ describe("a table plays the number of rounds it is opened with", () => {
     expect(world.table.publicView().seats.map((seat) => seat.points)).toEqual(result.seats.map((seat) => seat.points));
   });
 
-  it("four players who use the whole clock every time: a round lasts 32 move clocks and 33 server paces", () => {
+  it("four players who use the whole clock every time: a round lasts its deal pause, 32 move clocks and 32 server paces", () => {
     const rounds = 2;
     const world = openTable({ rounds });
     const startedAt = world.clock.now();
-    world.table.start();
     world.clock.runUntil(() => {
       const turn = turnOf(world);
       if (turn !== undefined) {
@@ -104,7 +102,7 @@ describe("a table plays the number of rounds it is opened with", () => {
       return world.table.state() === "complete";
     });
 
-    expect(world.clock.now() - startedAt).toBe(rounds * (32 * MOVE_CLOCK + 33 * PACE.botPaceMs));
+    expect(world.clock.now() - startedAt).toBe(rounds * (DEAL_PAUSE + 32 * (MOVE_CLOCK + PACE.botPaceMs)));
   });
 });
 
@@ -167,7 +165,6 @@ describe("the 40 rounds of a final", () => {
 
 describe("a crash in round k of 40 replays only round k", () => {
   const whole = openTable(FINAL);
-  whole.table.start();
   playOut(whole);
   const rebuiltIn = (round: number, options: TableOptions = {}): World =>
     restoreTable(JSON.stringify(whole.checkpoints[round - 2]), { ...FINAL, ...options });
@@ -178,7 +175,6 @@ describe("a crash in round k of 40 replays only round k", () => {
     expect(rebuilt.table.publicView().game).toMatchObject({ phase: "bidding", currentRound: round, totalRounds: 40 });
     expect(handsOf(rebuilt)).toEqual(bySeat(expectedDeal(rebuilt.input, round, 1)));
     expect(handsOf(rebuilt)).not.toEqual(bySeat(expectedDeal(rebuilt.input, round, 0)));
-    rebuilt.table.start();
     const result = playOut(rebuilt);
 
     expect(result.rounds.slice(0, round - 1)).toEqual(whole.table.result()!.rounds.slice(0, round - 1));
@@ -191,17 +187,14 @@ describe("a crash in round k of 40 replays only round k", () => {
 
   it("rebuilt with the same deal attempt it ends exactly as the table that never stopped", () => {
     const rebuilt = rebuiltIn(17);
-    rebuilt.table.start();
 
     expect(playOut(rebuilt)).toEqual(whole.table.result());
   });
 
   it("two crashes: each replayed round carries the attempt it was dealt with", () => {
     const second = rebuiltIn(10, { dealAttempt: 1 });
-    second.table.start();
     second.clock.runUntil(() => second.checkpoints.length === 3);
     const third = restoreTable(JSON.stringify(second.checkpoints[2]), { ...FINAL, dealAttempt: 2 });
-    third.table.start();
 
     const attempts = playOut(third).rounds.map((played) => played.dealAttempt);
 
@@ -214,7 +207,6 @@ describe("a crash in round k of 40 replays only round k", () => {
 describe("a checkpoint belongs to a match of one length", () => {
   const sevenRounds = (() => {
     const world = openTable({ rounds: 7 });
-    world.table.start();
     world.clock.runUntil(() => world.checkpoints.length === 2);
     return JSON.stringify(world.checkpoints[1]);
   })();
@@ -223,7 +215,6 @@ describe("a checkpoint belongs to a match of one length", () => {
     const rebuilt = restoreTable(sevenRounds, { rounds: 7, dealAttempt: 1 });
 
     expect(rebuilt.table.publicView().game).toMatchObject({ currentRound: 3, totalRounds: 7 });
-    rebuilt.table.start();
     expect(playOut(rebuilt).rounds).toHaveLength(7);
   });
 
@@ -237,8 +228,7 @@ describe("a checkpoint belongs to a match of one length", () => {
 describe("a long match and the game's memory of requests", () => {
   it("a copy of a request from round 1 that arrives in round 30 is still known: accepted, and nothing changes", () => {
     const world = openTable(FINAL);
-    world.table.start();
-    world.clock.advance(PACE.botPaceMs);
+    world.clock.advance(DEAL_PAUSE);
     const first = turnOf(world)!;
     const userId = userAt(world, first.seat)!;
     const command = { type: "bid", requestId: "from-round-1", turnId: first.turnId, bid: 2 } as const;

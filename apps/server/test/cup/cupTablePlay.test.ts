@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   act,
+  DEAL_PAUSE,
   expectedDeal,
   FOUR,
   MOVE_CLOCK,
@@ -24,44 +25,28 @@ const eventsOf = (world: World): GameEvent[] => world.updates.flatMap((update) =
 const typesOf = (world: World, from = 0): string[] =>
   world.updates.slice(from).flatMap((update) => update.events.map((entry) => entry.event.type));
 
-/** Opens a table, starts it and runs to the first open turn. */
+/** Opens a table that starts as it is opened, and runs to its first open turn. */
 function started(options: Parameters<typeof openTable>[0] = {}): World {
   const world = openTable(options);
-  world.table.start();
-  world.clock.advance(PACE.botPaceMs);
+  world.clock.advance(DEAL_PAUSE);
   return world;
 }
 
 describe("a cup table plays its match to the end", () => {
-  it("starting it opens the first turn after one bot pace, for the seat after the dealer", () => {
+  it("its first turn is for the seat after the dealer, and is the first thing it tells", () => {
     const world = openTable();
 
-    world.table.start();
     expect(world.table.state()).toBe("running");
     expect(turnOf(world)).toBeUndefined();
-    world.clock.advance(PACE.botPaceMs - 1);
-    expect(turnOf(world)).toBeUndefined();
-    world.clock.advance(1);
+    world.clock.advance(DEAL_PAUSE);
 
     const { game } = world.table.publicView();
     expect(turnOf(world)?.seat).toBe((game.dealerIndex + 1) % 4);
     expect(typesOf(world)).toEqual(["TURN_STARTED"]);
   });
 
-  it("starting it twice changes nothing", () => {
-    const world = started();
-    const before = JSON.stringify(world.table.publicView());
-
-    world.table.start();
-    world.clock.advance(PACE.botPaceMs);
-
-    expect(JSON.stringify(world.table.publicView())).toBe(before);
-    expect(world.updates).toHaveLength(1);
-  });
-
   it("with nobody ever acting, four people's seats still play all three rounds and give a result", () => {
     const world = openTable();
-    world.table.start();
 
     const result = playOut(world);
 
@@ -81,8 +66,6 @@ describe("a cup table plays its match to the end", () => {
   it("the same seed gives the same match, event for event, and the same result", () => {
     const first = openTable();
     const second = openTable();
-    first.table.start();
-    second.table.start();
 
     const a = playOut(first);
     const b = playOut(second);
@@ -94,7 +77,6 @@ describe("a cup table plays its match to the end", () => {
 
   it("the result is what rankTable takes, and its places are rankTable's", () => {
     const world = openTable({ people: ["ann", "ben", "cid", null] });
-    world.table.start();
 
     const result = playOut(world);
 
@@ -116,7 +98,6 @@ describe("a cup table plays its match to the end", () => {
 
   it("every round takes seven tricks from every seat's four bids and 28 tiles", () => {
     const world = openTable();
-    world.table.start();
 
     const result = playOut(world);
 
@@ -133,11 +114,9 @@ describe("a cup table plays its match to the end", () => {
 
   it("a finished table ignores the clock, commands and being started again", () => {
     const world = openTable();
-    world.table.start();
     const result = playOut(world);
     const updates = world.updates.length;
 
-    world.table.start();
     world.clock.advance(10 * MOVE_CLOCK);
     const refused = world.table.command("ann", { type: "bid", requestId: "late", turnId: "x", bid: 1 });
 
@@ -173,7 +152,6 @@ describe("a disposed table stays stopped", () => {
 
   it("a checkpoint write that ends after it was disposed deals nothing", () => {
     const world = openTable({ holdCheckpoints: true });
-    world.table.start();
     world.clock.runUntil(() => world.checkpoints.length === 1);
     world.table.dispose();
     const before = sightOf(world);
@@ -203,21 +181,8 @@ describe("a disposed table stays stopped", () => {
     expect(sightOf(world)).toBe(before);
   });
 
-  it("it cannot be started, before or after", () => {
-    const never = openTable();
-    never.table.dispose();
-    never.table.dispose();
-    never.table.start();
-    never.clock.advance(MOVE_CLOCK);
-
-    expect(never.table.state()).toBe("seated");
-    expect(never.updates).toEqual([]);
-    expect(never.clock.pendingTimers()).toBe(0);
-  });
-
   it("disposed of between two moves of the server, the next move is never made", () => {
     const world = openTable();
-    world.table.start();
 
     world.table.dispose();
     world.clock.advance(MOVE_CLOCK);
@@ -240,7 +205,6 @@ describe("a disposed table stays stopped", () => {
 
   it("disposing a finished table changes nothing: its result stays", () => {
     const world = openTable();
-    world.table.start();
     const result = playOut(world);
 
     world.table.dispose();
@@ -349,7 +313,6 @@ describe("a bot's seat in the heats", () => {
   it("is played by the MP bot: it bids what the bot bids for its hand", () => {
     const world = openTable(withBot);
     const botHand = expectedDeal(world.input, 1).slice(21, 28);
-    world.table.start();
 
     playWith(world, FOUR, () => world.table.publicView().seats[3]!.bid >= 0);
 
@@ -358,7 +321,6 @@ describe("a bot's seat in the heats", () => {
 
   it("moves at bot tempo: a short think after its turn opens, never the move clock", () => {
     const world = openTable(withBot);
-    world.table.start();
     playWith(world, FOUR, () => turnOf(world)?.seat === 3);
     const opened = world.clock.now();
     const from = world.updates.length;
@@ -375,7 +337,6 @@ describe("a bot's seat in the heats", () => {
 
   it("holds its seat to the end and is ranked without a place", () => {
     const world = openTable(withBot);
-    world.table.start();
 
     const result = playOut(world);
 
@@ -391,7 +352,6 @@ describe("the tempo of moves the server makes", () => {
 
   it("a trick the server finished stays on the table for the trick pause before the next turn opens", () => {
     const world = openTable();
-    world.table.start();
     // Nobody acts: by the end of the first trick all four seats are on autopilot,
     // so the second trick is played and finished by the server alone.
     world.clock.runUntil(() => tricksDone(world) === 2);
