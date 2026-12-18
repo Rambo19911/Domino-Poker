@@ -703,6 +703,140 @@ function mpEntryHoldsSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0019: Weekly Cup (design: docs/backend/weekly-cup/02-architecture.md, "Datu forma").
+ *
+ * Six tables. The keys carry the rules, so these states cannot be written at all:
+ *   - two cups for one week          (`cups.id` is derived from the ISO week);
+ *   - two entries of one account     (PK `cup_entries (cup_id, user_id)`);
+ *   - an account at two tables of one stage (`UNIQUE (cup_id, stage_idx, user_id)`);
+ *   - a table without a stage, a seat or a checkpoint without a table (composite FKs);
+ *   - a seat for an account that has no entry in that cup (FK to `cup_entries`);
+ *   - a bot outside stage 0, a bot with a place, a bot that advanced.
+ *
+ * State columns are closed sets with a CHECK: they are the states of the state
+ * machines in `packages/shared/src/cup`, not an open list like `coin_ledger.reason`.
+ * `cups.game` is an open list (a second game may get a cup), so it has no CHECK.
+ *
+ * `cup_entries.state` has `pending` in addition to the design: an attempt whose fee
+ * is being taken. The row is written before the fee, so every `cup_entry` ledger row
+ * can be found from a cup row and no scan of `coin_ledger` is ever needed.
+ *
+ * `cups.seed` is the MasterSeed (hex). No query of this slice selects it.
+ *
+ * `cup_seats.user_id` NULL is a bot. A NULL in a composite FK or in a UNIQUE is not
+ * checked in either dialect, which is what a bot needs. `advanced` is INTEGER 0/1
+ * like every other flag in this schema.
+ *
+ * Deleting an account removes its entries and seats (CASCADE), like its ledger rows.
+ * A cup with entries cannot be deleted. Only `CREATE ... IF NOT EXISTS`: identical in
+ * both dialects, safe to run again.
+ */
+function weeklyCupSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS cups (
+    id            TEXT PRIMARY KEY,
+    game          TEXT NOT NULL,
+    local_start   TEXT NOT NULL,
+    tz            TEXT NOT NULL,
+    starts_at     ${t.bigint} NOT NULL,
+    state         TEXT NOT NULL CHECK (state IN (
+                    'registration', 'check_in', 'running', 'finished', 'paid', 'cancelled', 'refunded')),
+    rev           INTEGER NOT NULL DEFAULT 0 CHECK (rev >= 0),
+    stage_idx     INTEGER CHECK (stage_idx >= 0),
+    entry_fee     INTEGER NOT NULL CHECK (entry_fee > 0),
+    guarantee     INTEGER NOT NULL CHECK (guarantee >= 0),
+    field_size    INTEGER CHECK (field_size >= 0),
+    seed_commit   TEXT,
+    seed          TEXT,
+    paused_ms     ${t.bigint} NOT NULL DEFAULT 0 CHECK (paused_ms >= 0),
+    cancel_reason TEXT,
+    CHECK ((stage_idx IS NOT NULL) = (state = 'running')),
+    CHECK ((seed IS NULL) = (seed_commit IS NULL)),
+    CHECK (state <> 'registration' OR seed IS NULL),
+    CHECK (state NOT IN ('check_in', 'running', 'finished', 'paid') OR seed IS NOT NULL),
+    CHECK ((cancel_reason IS NOT NULL) = (state IN ('cancelled', 'refunded')))
+  );
+
+  CREATE TABLE IF NOT EXISTS cup_entries (
+    cup_id       TEXT NOT NULL REFERENCES cups (id),
+    user_id      TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    attempt      INTEGER NOT NULL CHECK (attempt >= 1),
+    state        TEXT NOT NULL CHECK (state IN (
+                   'pending', 'registered', 'withdrawn', 'checked_in', 'no_show', 'playing',
+                   'eliminated', 'finalist')),
+    display_name TEXT,
+    out_stage    INTEGER CHECK (out_stage >= 0),
+    final_place  INTEGER CHECK (final_place BETWEEN 1 AND 4),
+    prize        INTEGER CHECK (prize >= 0),
+    PRIMARY KEY (cup_id, user_id),
+    CHECK ((out_stage IS NOT NULL) = (state = 'eliminated')),
+    CHECK (final_place IS NULL OR state = 'finalist'),
+    CHECK (prize IS NULL OR state = 'finalist')
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_cup_entries_user ON cup_entries (user_id);
+
+  CREATE TABLE IF NOT EXISTS cup_stages (
+    cup_id       TEXT NOT NULL REFERENCES cups (id),
+    idx          INTEGER NOT NULL CHECK (idx >= 0),
+    rule         TEXT NOT NULL CHECK (rule IN ('heats', 'top2', 'win', 'final')),
+    players      INTEGER NOT NULL CHECK (players > 0),
+    tables       INTEGER NOT NULL CHECK (tables > 0),
+    lucky        INTEGER NOT NULL DEFAULT 0 CHECK (lucky >= 0),
+    state        TEXT NOT NULL CHECK (state IN ('pending', 'running', 'complete')),
+    started_at   ${t.bigint},
+    completed_at ${t.bigint},
+    PRIMARY KEY (cup_id, idx),
+    CHECK (lucky = 0 OR rule = 'heats'),
+    CHECK ((completed_at IS NOT NULL) = (state = 'complete'))
+  );
+
+  CREATE TABLE IF NOT EXISTS cup_tables (
+    cup_id       TEXT NOT NULL,
+    stage_idx    INTEGER NOT NULL,
+    table_no     INTEGER NOT NULL CHECK (table_no >= 1),
+    state        TEXT NOT NULL CHECK (state IN ('seated', 'running', 'complete')),
+    round_no     INTEGER NOT NULL DEFAULT 0 CHECK (round_no >= 0),
+    deal_attempt INTEGER NOT NULL DEFAULT 0 CHECK (deal_attempt >= 0),
+    completed_at ${t.bigint},
+    PRIMARY KEY (cup_id, stage_idx, table_no),
+    FOREIGN KEY (cup_id, stage_idx) REFERENCES cup_stages (cup_id, idx),
+    CHECK ((completed_at IS NOT NULL) = (state = 'complete'))
+  );
+
+  CREATE TABLE IF NOT EXISTS cup_seats (
+    cup_id            TEXT NOT NULL,
+    stage_idx         INTEGER NOT NULL,
+    table_no          INTEGER NOT NULL,
+    seat              INTEGER NOT NULL CHECK (seat BETWEEN 0 AND 3),
+    user_id           TEXT,
+    points            INTEGER NOT NULL DEFAULT 0,
+    exact_bids        INTEGER NOT NULL DEFAULT 0 CHECK (exact_bids >= 0),
+    last_round_points INTEGER NOT NULL DEFAULT 0,
+    place             INTEGER CHECK (place BETWEEN 1 AND 4),
+    advanced          INTEGER CHECK (advanced IN (0, 1)),
+    PRIMARY KEY (cup_id, stage_idx, table_no, seat),
+    UNIQUE (cup_id, stage_idx, user_id),
+    FOREIGN KEY (cup_id, stage_idx, table_no) REFERENCES cup_tables (cup_id, stage_idx, table_no),
+    FOREIGN KEY (cup_id, user_id) REFERENCES cup_entries (cup_id, user_id) ON DELETE CASCADE,
+    CHECK (user_id IS NOT NULL OR stage_idx = 0),
+    CHECK (user_id IS NOT NULL OR place IS NULL),
+    CHECK (user_id IS NOT NULL OR advanced IS NULL OR advanced = 0)
+  );
+
+  CREATE TABLE IF NOT EXISTS cup_checkpoints (
+    cup_id     TEXT NOT NULL,
+    stage_idx  INTEGER NOT NULL,
+    table_no   INTEGER NOT NULL,
+    round_no   INTEGER NOT NULL CHECK (round_no >= 0),
+    state_json TEXT NOT NULL,
+    PRIMARY KEY (cup_id, stage_idx, table_no),
+    FOREIGN KEY (cup_id, stage_idx, table_no) REFERENCES cup_tables (cup_id, stage_idx, table_no)
+  );
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -745,6 +879,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     },
     { id: "0016_slot_spins", up: slotSpinsSchema(t) },
     { id: "0017_mp_entry_holds", up: mpEntryHoldsSchema(t) },
-    { id: "0018_sp_reward_tokens", up: spRewardTokensSchema(t) }
+    { id: "0018_sp_reward_tokens", up: spRewardTokensSchema(t) },
+    { id: "0019_weekly_cup", up: weeklyCupSchema(t) }
   ];
 }

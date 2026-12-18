@@ -285,12 +285,13 @@ describe("SqliteStorage schema version tracking", () => {
       "0015_player_game_results_variant",
       "0016_slot_spins",
       "0017_mp_entry_holds",
-      "0018_sp_reward_tokens"
+      "0018_sp_reward_tokens",
+      "0019_weekly_cup"
     ]);
 
     // Reopen: nepiemēro neko atkārtoti (joprojām tieši tās pašas rindas).
     const second = new SqliteStorage({ filename: tmpFile });
     await second.close();
-    expect(recordedMigrations()).toHaveLength(18);
+    expect(recordedMigrations()).toHaveLength(19);
   });
 });
