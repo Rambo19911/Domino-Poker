@@ -25,6 +25,7 @@
     "cup:up": "node scripts/cup/stack.mjs up",
     "cup:down": "node scripts/cup/stack.mjs down",
     "cup:reset": "node scripts/cup/stack.mjs reset",
+    "cup:smoke": "node scripts/cup/smoke.mjs",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "dev": "npm run dev --workspace apps/web",
