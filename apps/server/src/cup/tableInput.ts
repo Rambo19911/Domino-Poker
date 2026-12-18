@@ -21,6 +21,12 @@ export interface CupTableInput {
    * table is opened; here it only has to be a whole number.
    */
   readonly rounds: number;
+  /**
+   * The instant play starts, on the table's clock (ms). Until then the table can
+   * be looked at and nobody holds a tile; at that instant it starts itself. An
+   * instant already past means the table had started: it goes on at once.
+   */
+  readonly startsAt: number;
 }
 
 /**
@@ -52,6 +58,9 @@ export function tableInputProblem(input: CupTableInput): string | undefined {
   }
   if (!Number.isInteger(input.rounds)) {
     return `The table needs a whole number of rounds. Received ${String(input.rounds)}.`;
+  }
+  if (!Number.isFinite(input.startsAt)) {
+    return `The table needs the instant it starts at. Received ${String(input.startsAt)}.`;
   }
   return undefined;
 }

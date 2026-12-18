@@ -34,6 +34,8 @@ export interface TableOptions {
   readonly dealAttempt?: number;
   /** Rounds of the match. Default: 3, to keep the many whole matches of these tests short. */
   readonly rounds?: number;
+  /** How long after the table is opened it starts. Default: 0, it starts as it is opened. */
+  readonly startsIn?: number;
   /** Leave checkpoints unacknowledged, as while the database write is still under way. */
   readonly holdCheckpoints?: boolean;
   readonly clock?: FakeClock;
@@ -80,7 +82,8 @@ export function inputOf(options: TableOptions = {}): CupTableInput {
     displayNames: Object.fromEntries(names.map((userId) => [userId, `${userId.toUpperCase()}!`])),
     dealAttempt: options.dealAttempt ?? 0,
     // A test of a missing number must be able to pass `undefined` through.
-    rounds: "rounds" in options ? (options.rounds as number) : 3
+    rounds: "rounds" in options ? (options.rounds as number) : 3,
+    startsAt: (options.clock ?? new FakeClock()).now() + (options.startsIn ?? 0)
   };
 }
 

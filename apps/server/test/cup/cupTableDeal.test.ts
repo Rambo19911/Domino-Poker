@@ -171,6 +171,14 @@ describe("what a cup table refuses to be opened with", () => {
     expect(open((input) => ({ ...input, dealAttempt }))).toThrow("deal attempt");
   });
 
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, undefined, null, "1000000"])("a start that is no instant (%s)", (startsAt) => {
+    expect(open((input) => ({ ...input, startsAt }))).toThrow("instant it starts at");
+  });
+
+  it.each([0, 1, 999_999.5, 5_000_000])("any instant will do for the start, past or to come (%s)", (startsAt) => {
+    expect(open((input) => ({ ...input, startsAt }))).not.toThrow();
+  });
+
   it("keeps the names it was given for the people it seats", () => {
     const world = openTable({ people: [...FOUR.slice(0, 3), null] });
 
