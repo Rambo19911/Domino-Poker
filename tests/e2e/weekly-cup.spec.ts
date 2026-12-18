@@ -1,0 +1,596 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { CUP_RUN, CUP_RUN_NOTE, mockCup, OPENS, START, STATES, type CupSetup, type CupWorld, type StateName } from "./cup-mocks";
+
+// The Weekly Cup in the lobby: the branch on the wheel and the cup's own layer.
+// The cup's server is played by `cup-mocks.ts`; no request reaches a real one.
+
+test.use({ timezoneId: "Europe/Riga", locale: "en-GB", contextOptions: { reducedMotion: "reduce" } });
+test.skip(!CUP_RUN, CUP_RUN_NOTE);
+
+interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
+const DESKTOP: Size = { width: 1280, height: 720 };
+const PHONE: Size = { width: 390, height: 844 };
+/** The sizes every state is opened at. */
+const SIZES: readonly Size[] = [DESKTOP, { width: 1920, height: 1080 }, { width: 820, height: 1180 }, PHONE, { width: 320, height: 568 }];
+/** More sizes for the lobby itself: every layout the branch has, and the edges between them. */
+const LOBBY_SIZES: readonly Size[] = [
+  ...SIZES,
+  { width: 2560, height: 1440 },
+  { width: 1080, height: 800 },
+  { width: 1079, height: 800 },
+  { width: 1000, height: 756 },
+  { width: 900, height: 700 },
+  { width: 899, height: 700 },
+  { width: 875, height: 700 },
+  { width: 850, height: 700 },
+  { width: 821, height: 681 },
+  { width: 1280, height: 560 },
+  { width: 820, height: 560 },
+  { width: 320, height: 560 }
+];
+
+/** What the status bar says in each state, and the one thing it offers. */
+const BAR: Record<StateName, { readonly title: string; readonly action: string | null }> = {
+  guest: { title: "Join this week's cup", action: "Log in to register" },
+  notRegistered: { title: "You're not in this week's cup yet", action: "Register for 20,000" },
+  noCoins: { title: "Not enough coins. Missing: 15,000", action: "Open the store" },
+  registered: { title: "You're registered", action: "Withdraw" },
+  checkInOpen: { title: "Check-in is open: confirm you're here", action: "I'm here" },
+  checkedIn: { title: "You're checked in", action: null },
+  playing: { title: "Your match is on", action: null },
+  eliminated: { title: "You're out of this week's cup", action: null },
+  finalist: { title: "Your place in the final: 2", action: null },
+  noShow: { title: "You didn't check in", action: null },
+  watching: { title: "Registration is closed", action: null },
+  finished: { title: "This week's cup is over", action: null },
+  cancelled: { title: "This week's cup was cancelled", action: null }
+};
+
+const label = (size: Size): string => `${size.width}x${size.height}`;
+const branch = (page: Page) => page.locator("[data-cup-branch]:visible");
+const arena = (page: Page) => page.locator(".cupArena");
+const barTitle = (page: Page) => page.locator(".cupYouWords b");
+
+async function openLobby(page: Page, setup: CupSetup, size: Size = DESKTOP): Promise<CupWorld> {
+  await page.setViewportSize(size);
+  const world = await mockCup(page, setup);
+  await page.goto("/");
+  if (setup.view !== null) {
+    await expect(branch(page)).toBeVisible();
+  }
+  return world;
+}
+
+async function openArena(page: Page, setup: CupSetup, size: Size = DESKTOP): Promise<CupWorld> {
+  const world = await openLobby(page, setup, size);
+  await branch(page).click();
+  await expect(arena(page)).toBeVisible();
+  await expect(page.locator(".cupYou")).toBeVisible();
+  return world;
+}
+
+interface Box {
+  readonly name: string;
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+/** The boxes, in the window, of everything the selectors match that is drawn. */
+function boxesOf(page: Page, selectors: readonly string[]): Promise<Box[]> {
+  return page.evaluate((list) => {
+    const boxes: Box[] = [];
+    for (const selector of list) {
+      for (const element of document.querySelectorAll(selector)) {
+        const rect = element.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0 || getComputedStyle(element).visibility === "hidden") continue;
+        boxes.push({ name: selector, left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom });
+      }
+    }
+    return boxes;
+  }, selectors);
+}
+
+const overlap = (a: Box, b: Box): boolean => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+
+function expectApart(ours: readonly Box[], theirs: readonly Box[]): void {
+  for (const a of ours) {
+    for (const b of theirs) {
+      expect(overlap(a, b), `${a.name} ${JSON.stringify(a)} overlaps ${b.name} ${JSON.stringify(b)}`).toBe(false);
+    }
+  }
+}
+
+/** The lobby's own furniture the cup must keep clear of. */
+const LOBBY_FURNITURE = [
+  ".lobbyTopBar > *",
+  ".lobbyProfile",
+  ".lobbyAbout",
+  ".installBanner",
+  ".playButton",
+  ".roundArcStep",
+  ".compactRoundSelector",
+  ".compactPlayButton",
+  ".compactMultiplayerButton"
+];
+
+test.describe("a server without the cup, and a client told the cup is on", () => {
+  test("the lobby has nothing of the cup, and the cup's address opens nothing", async ({ page }) => {
+    await openLobby(page, { view: null, signedIn: true });
+    await expect(page.locator(".modeWheel")).toBeVisible();
+    await expect(page.locator("[data-cup-branch], .cupBranchArt, .cupCompactHub, .cupArena")).toHaveCount(0);
+    await expect(page.locator(".lobbyShell")).not.toHaveAttribute("data-cup-open", /.*/u);
+    // The compact panel is as it always was: the logo is its own child, not wrapped.
+    await expect(page.locator(".compactLobbyPanel > img.compactLobbyLogo")).toHaveCount(1);
+
+    await page.goto("/#cup");
+    await expect(page.locator(".modeWheel")).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe("");
+    await expect(arena(page)).toHaveCount(0);
+    await expect(page.locator(".lobbyContent")).not.toHaveAttribute("inert", /.*/u);
+  });
+});
+
+test.describe("the branch on the wheel", () => {
+  for (const size of LOBBY_SIZES) {
+    for (const who of ["guest", "registered"] as const) {
+      test(`stands clear of the lobby at ${label(size)} for ${who}`, async ({ page }) => {
+        await openLobby(page, STATES[who], size);
+        // The install banner, as a browser that offers installing shows it.
+        await page.evaluate(() => window.dispatchEvent(new Event("domino:installprompt")));
+        await expect(page.locator(".installBanner")).toBeVisible();
+
+        await expect(branch(page)).toHaveCount(1);
+        await branch(page).scrollIntoViewIfNeeded();
+        const ours = await boxesOf(page, ["[data-cup-branch]", "[data-cup-branch] .cupBranchText"]);
+        expect(ours.length).toBeGreaterThanOrEqual(2);
+        for (const box of ours) {
+          expect(box.left, `${box.name} is cut at the left`).toBeGreaterThanOrEqual(0);
+          expect(box.right, `${box.name} is cut at the right`).toBeLessThanOrEqual(size.width);
+        }
+        expectApart(ours, await boxesOf(page, LOBBY_FURNITURE));
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), "the page scrolls sideways").toBeLessThanOrEqual(size.width);
+
+        const target = await branch(page).boundingBox();
+        expect(Math.min(target?.width ?? 0, target?.height ?? 0)).toBeGreaterThanOrEqual(44);
+      });
+    }
+  }
+
+  test("says the next thing that matters, and counts by itself", async ({ page }) => {
+    await openLobby(page, STATES.guest);
+    await expect(branch(page)).toHaveAccessibleName("Weekly Cup. Starts Saturday 19 December at 20:00");
+    await expect(branch(page).locator(".cupBranchLabel")).toHaveText("Sat 20:00");
+    const value = branch(page).locator(".cupBranchValue");
+    await expect(value).toHaveText(/^3d 0\d:\d\d:\d\d$/u);
+    const before = await value.textContent();
+    await page.clock.runFor(2_000);
+    await expect(value).not.toHaveText(before ?? "");
+  });
+
+  test("pulses while check-in is open for the account", async ({ page }) => {
+    await openLobby(page, STATES.checkInOpen);
+    await expect(branch(page)).toHaveAccessibleName("Weekly Cup. Check-in is open");
+    await expect(branch(page).locator(".cupLiveDot")).toBeVisible();
+  });
+
+  test("asks for the cup again while the lobby is shown", async ({ page }) => {
+    const world = await openLobby(page, STATES.guest);
+    const asked = world.asked;
+    await page.clock.runFor(31_000);
+    await expect.poll(() => world.asked).toBeGreaterThan(asked);
+  });
+});
+
+test.describe("the cup's layer", () => {
+  for (const size of SIZES) {
+    for (const state of Object.keys(STATES) as StateName[]) {
+      test(`${state} at ${label(size)}`, async ({ page }) => {
+        await openArena(page, STATES[state], size);
+        const expected = BAR[state];
+        await expect(barTitle(page)).toHaveText(expected.title);
+        const actions = page.locator(".cupYou .cupAction");
+        if (expected.action === null) {
+          await expect(actions).toHaveCount(0);
+        } else {
+          await expect(actions).toHaveCount(1);
+          await expect(actions).toHaveText(expected.action);
+          const box = await actions.boundingBox();
+          expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+          expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+          expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(size.width);
+        }
+
+        // Nothing scrolls sideways: not the page, not the layer.
+        const sideways = await page.evaluate(() =>
+          [document.documentElement, ...document.querySelectorAll(".cupPanel, .cupHead, .cupBody, .cupPane, .cupYou, .cupCol")]
+            .filter((element) => element.scrollWidth > element.clientWidth + 1)
+            .map((element) => element.className || "html")
+        );
+        expect(sideways).toEqual([]);
+
+        // The header keeps clear of the lobby's top bar and of the dock.
+        const header = await boxesOf(page, [".cupHead h2", ".cupWeek", ".cupChip", ".cupTabs .uiTab", ".cupYou > *"]);
+        expectApart(header, await boxesOf(page, [".lobbyTopBar > *", ".cupDock"]));
+        const dock = await page.locator(".cupDock").boundingBox();
+        expect(Math.min(dock?.width ?? 0, dock?.height ?? 0)).toBeGreaterThanOrEqual(44);
+
+        // The page behind does not scroll; the layer does.
+        await page.mouse.move(size.width / 2, size.height - 80);
+        await page.mouse.wheel(0, 600);
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      });
+    }
+  }
+
+  test("a playing account sees its table and gets no button", async ({ page }) => {
+    await openArena(page, STATES.playing);
+    await expect(page.locator(".cupYouFact")).toHaveText("Table5");
+    await expect(page.locator(".cupYou button")).toHaveCount(0);
+    await expect(page.locator(".cupYouWords span")).toContainText("Heats, table 5.");
+  });
+
+  test("a cancelled cup says so, shows no prizes and no path, and tells the account its fee comes back", async ({ page }) => {
+    await openArena(page, STATES.cancelled);
+    await expect(page.locator(".cupChip")).toHaveText("Cancelled");
+    await expect(page.locator(".cupYouWords span")).toHaveText("Your entry fee of 20,000 comes back to your wallet within seconds.");
+    await expect(page.locator(".cupPool, .cupPath")).toHaveCount(0);
+  });
+
+  test("the outcome of the last cup draws nothing while the server sends none", async ({ page }) => {
+    await openArena(page, STATES.notRegistered);
+    await expect(page.locator(".cupKnow")).toBeVisible();
+    await expect(page.locator(".cupLast")).toHaveCount(0);
+  });
+
+  test("the overview shows the pool the server reports, the split and the path", async ({ page }) => {
+    await openArena(page, STATES.notRegistered);
+    await expect(page.locator(".cupPool")).toHaveText("640,000");
+    await expect(page.locator(".cupPay dd:last-child")).toHaveText(["320,000", "160,000", "96,000", "64,000"]);
+    await expect(page.locator(".cupPathName")).toHaveText(["Heats", "Semifinals", "Final"]);
+    await expect(page.locator(".cupWhen")).toContainText("Saturday 19 December at 20:00");
+  });
+
+  test("rules are a page of their own, reached by the keyboard", async ({ page }) => {
+    await openArena(page, STATES.registered);
+    const overview = page.getByRole("tab", { name: "Overview" });
+    const rules = page.getByRole("tab", { name: "Rules" });
+    await expect(overview).toBeFocused();
+    await expect(overview).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("ArrowRight");
+    await expect(rules).toBeFocused();
+    await expect(rules).toHaveAttribute("aria-selected", "true");
+    const panel = page.getByRole("tabpanel", { name: "Rules" });
+    await expect(panel).toContainText("Time for a move: 30 secs, with no reserve.");
+    await expect(panel).toContainText("Watching needs an account.");
+    await expect(panel).toContainText("The result stays on your screen for 15 secs with a countdown.");
+    await page.keyboard.press("Home");
+    await expect(overview).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tabpanel", { name: "Overview" })).toBeVisible();
+  });
+
+  test("a countdown redraws only itself", async ({ page }) => {
+    await openArena(page, STATES.registered);
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      (window as unknown as { cupSeen: string[] }).cupSeen = seen;
+      new MutationObserver((records) => {
+        for (const record of records) {
+          const element = record.target instanceof Element ? record.target : record.target.parentElement;
+          seen.push(element?.closest('[role="timer"]') ? "timer" : `${element?.tagName}.${element?.className}`);
+        }
+      }).observe(document.querySelector(".cupArena") as Element, { subtree: true, childList: true, characterData: true, attributes: true });
+    });
+    await page.clock.runFor(3_000);
+    const seen = await page.evaluate(() => (window as unknown as { cupSeen: string[] }).cupSeen);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.filter((where) => where !== "timer")).toEqual([]);
+  });
+});
+
+test.describe("opening and closing", () => {
+  test("the layer takes the focus and the lobby behind is out of reach", async ({ page }) => {
+    await openArena(page, STATES.registered);
+    await expect(page.getByRole("tab", { name: "Overview" })).toBeFocused();
+    await expect(page.locator(".lobbyContent")).toHaveAttribute("inert", "");
+    await expect(page.locator(".lobbyAbout")).toHaveAttribute("inert", "");
+    await expect(page.locator(".installBanner")).toHaveCount(0);
+    await expect(page).toHaveURL(/#cup$/u);
+
+    // Tab never leaves for the lobby's wheel.
+    for (let step = 0; step < 14; step += 1) {
+      await page.keyboard.press("Tab");
+      const where = await page.evaluate(() => {
+        const active = document.activeElement;
+        return active === null || active === document.body ? "page" : active.closest(".lobbyContent, .lobbyAbout") ? "lobby" : "ok";
+      });
+      expect(where).not.toBe("lobby");
+    }
+  });
+
+  test("a focus ring is drawn for the keyboard and not for the mouse", async ({ page }) => {
+    const ringed = (): boolean => document.activeElement?.matches(":focus-visible") ?? false;
+    await openLobby(page, STATES.registered);
+
+    await branch(page).click();
+    await expect(page.getByRole("tab", { name: "Overview" })).toBeFocused();
+    expect(await page.evaluate(ringed), "opened by the mouse").toBe(false);
+    await page.locator(".cupDock").click();
+    await expect(branch(page)).toBeFocused();
+    expect(await page.evaluate(ringed), "closed by the mouse").toBe(false);
+
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("tab", { name: "Overview" })).toBeFocused();
+    expect(await page.evaluate(ringed), "opened by the keyboard").toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(branch(page)).toBeFocused();
+    expect(await page.evaluate(ringed), "closed by the keyboard").toBe(true);
+  });
+
+  for (const [how, close] of [
+    ["Escape", (page: Page) => page.keyboard.press("Escape")],
+    ["the docked wheel", (page: Page) => page.getByRole("button", { name: "Back to the lobby" }).click()],
+    ["the browser's Back", (page: Page) => page.goBack()]
+  ] as const) {
+    test(`${how} closes it and the focus goes back to the branch`, async ({ page }) => {
+      await openArena(page, STATES.registered);
+      await close(page);
+      await expect(arena(page)).toHaveCount(0);
+      await expect(page).not.toHaveURL(/#cup/u);
+      await expect(page.locator(".lobbyContent")).not.toHaveAttribute("inert", /.*/u);
+      await expect(page.locator(".modeWheel")).toBeVisible();
+      await expect(branch(page)).toBeFocused();
+      // Back did not leave the game: the lobby is still the page.
+      await expect(page.locator(".lobbyShell")).toBeVisible();
+    });
+  }
+
+  test("closing by the wheel leaves nothing for Back to reopen", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await mockCup(page, STATES.registered);
+    await page.goto("/");
+    await branch(page).click();
+    await page.getByRole("button", { name: "Back to the lobby" }).click();
+    await expect(arena(page)).toHaveCount(0);
+    await page.goForward();
+    // Forward reopens it, as a browser's history should; Back closes it again.
+    await expect(arena(page)).toBeVisible();
+    await page.goBack();
+    await expect(arena(page)).toHaveCount(0);
+  });
+
+  test("on a phone the layer fills the window and the wheel docks top right", async ({ page }) => {
+    await openArena(page, STATES.registered, PHONE);
+    const panel = await page.locator(".cupPanel").boundingBox();
+    expect(panel).toEqual({ x: 0, y: 0, width: PHONE.width, height: PHONE.height });
+    await expect(page.locator(".lobbyTopBar")).toBeHidden();
+    const dock = await page.locator(".cupDock").boundingBox();
+    expect((dock?.x ?? 0) + (dock?.width ?? 0)).toBeGreaterThan(PHONE.width - 20);
+    await page.getByRole("button", { name: "Back to the lobby" }).click();
+    await expect(arena(page)).toHaveCount(0);
+    await expect(page.locator(".lobbyTopBar")).toBeVisible();
+    await expect(branch(page)).toBeFocused();
+  });
+
+  test("opened by its address, it waits for the cup and then shows it", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    const world = await mockCup(page, STATES.registered);
+    world.viewDelayMs = 1_200;
+    await page.goto("/#cup");
+    await expect(page.locator(".cupSkeleton")).toBeVisible();
+    await expect(page.locator(".cupSkeleton")).toHaveAttribute("aria-busy", "true");
+    await expect(barTitle(page)).toHaveText("You're registered");
+    await expect(page.locator(".cupSkeleton")).toHaveCount(0);
+    // There was no entry of its own to go back over: closing stays in the game.
+    await page.keyboard.press("Escape");
+    await expect(arena(page)).toHaveCount(0);
+    await expect(page.locator(".lobbyShell")).toBeVisible();
+    await expect(page).not.toHaveURL(/#cup/u);
+  });
+
+  test("a cup that cannot be loaded says so and can be asked for again", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    const world = await mockCup(page, STATES.registered);
+    world.down = "server";
+    await page.goto("/#cup");
+    const failed = page.locator(".cupLoadFailed");
+    await expect(failed).toContainText("The cup couldn't be loaded");
+    await expect(failed).toContainText("The server didn't answer. Try again in a moment.");
+    world.down = null;
+    await failed.getByRole("button", { name: "Retry" }).click();
+    await expect(barTitle(page)).toHaveText("You're registered");
+  });
+
+  test("when the server stops answering, the cup stays, marked as possibly out of date", async ({ page }) => {
+    const world = await openArena(page, STATES.registered);
+    world.down = "offline";
+    await page.clock.runFor(31_000);
+    const stale = page.locator(".cupStale");
+    await expect(stale).toContainText("No connection. What you see may be out of date.");
+    await expect(barTitle(page)).toHaveText("You're registered");
+    await expect(page.locator(".cupPool")).toHaveText("640,000");
+    world.down = null;
+    await stale.getByRole("button", { name: "Retry" }).click();
+    await expect(stale).toHaveCount(0);
+  });
+});
+
+test.describe("commands", () => {
+  test("registering asks first, and only the paying button sends it, once", async ({ page }) => {
+    const world = await openArena(page, STATES.notRegistered);
+    world.commandDelayMs = 700;
+    world.onCommand = () => ({ view: { entry: "registered", balance: 30_000, entries: 23 } });
+
+    await page.getByRole("button", { name: "Register for 20,000" }).click();
+    const dialog = page.getByRole("dialog", { name: "Register for the Weekly Cup" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("Entry fee");
+    await expect(dialog.locator(".cupConfirmSums dd")).toHaveText(["20,000", "30,000"]);
+    await expect(dialog).toContainText("Withdraw before check-in opens (Saturday 19:45) and the fee comes back in full.");
+    await expect(dialog).toContainText("Check-in is open from 19:45 to 20:00. If you don't confirm you're here in that time, you lose the fee");
+    expect(world.commands).toEqual([]);
+
+    // Escape and Cancel close the question, not the layer, and send nothing.
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(arena(page)).toBeVisible();
+    await page.getByRole("button", { name: "Register for 20,000" }).click();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(world.commands).toEqual([]);
+
+    await page.getByRole("button", { name: "Register for 20,000" }).click();
+    const pay = dialog.getByRole("button", { name: "Register and pay 20,000" });
+    await pay.click();
+    await expect(pay).toBeDisabled();
+    await expect(pay).toHaveAttribute("aria-busy", "true");
+    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await pay.click({ force: true }).catch(() => undefined);
+
+    await expect(barTitle(page)).toHaveText("You're registered");
+    await expect(dialog).toHaveCount(0);
+    expect(world.commands).toHaveLength(1);
+    expect(world.commands[0]?.command).toBe("register");
+    expect(String(world.commands[0]?.cupId)).toMatch(/^cup-\d{4}-W\d{2}$/u);
+    // The fee is gone from the balance the lobby shows.
+    await page.getByRole("button", { name: "Back to the lobby" }).click();
+    await expect(page.locator(".lobbyProfile")).toContainText("30,000");
+  });
+
+  for (const size of [PHONE, { width: 320, height: 568 }]) {
+    test(`on a ${size.width} px phone the question fits the window and its buttons are a full finger wide`, async ({ page }) => {
+      await openArena(page, STATES.notRegistered, size);
+      await page.getByRole("button", { name: "Register for 20,000" }).click();
+      const dialog = page.getByRole("dialog", { name: "Register for the Weekly Cup" });
+      await expect(dialog).toBeVisible();
+      // It uses the phone's width (once it has finished coming in): it is not a narrow column in the middle.
+      await expect.poll(async () => (await dialog.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(size.width - 40);
+      const box = await dialog.boundingBox();
+      expect(box?.x ?? -1).toBeGreaterThanOrEqual(8);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(size.width - 8);
+      expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
+      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(size.height);
+      const pay = dialog.getByRole("button", { name: "Register and pay 20,000" });
+      await pay.scrollIntoViewIfNeeded();
+      for (const button of [pay, dialog.getByRole("button", { name: "Cancel" })]) {
+        expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+    });
+  }
+
+  test("inside the check-in window the question says the fee cannot come back", async ({ page }) => {
+    await openArena(page, { view: { state: "check_in", now: OPENS + 60_000, checkedIn: 4 }, signedIn: true });
+    await expect(barTitle(page)).toHaveText("There's still time to join");
+    await page.getByRole("button", { name: "Register for 20,000" }).click();
+    const dialog = page.getByRole("dialog", { name: "Register for the Weekly Cup" });
+    await expect(dialog).toContainText("Check-in is already open, so you're checked in at once. The fee can no longer be returned.");
+    await expect(dialog).toContainText("The draw is at 20:00.");
+    await expect(dialog).not.toContainText("comes back in full");
+  });
+
+  test("a registration that does not get through stays in the question, to be tried again", async ({ page }) => {
+    const world = await openArena(page, STATES.notRegistered);
+    world.onCommand = () => ({ fail: "offline" });
+    await page.getByRole("button", { name: "Register for 20,000" }).click();
+    const dialog = page.getByRole("dialog", { name: "Register for the Weekly Cup" });
+    await dialog.getByRole("button", { name: "Register and pay 20,000" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText("No connection. Try again.");
+    await expect(barTitle(page)).toHaveText("You're not in this week's cup yet");
+
+    world.onCommand = () => ({ view: { entry: "registered", balance: 30_000 } });
+    await dialog.getByRole("button", { name: "Register and pay 20,000" }).click();
+    await expect(barTitle(page)).toHaveText("You're registered");
+    expect(world.commands.map((sent) => sent.command)).toEqual(["register", "register"]);
+  });
+
+  test("a refused registration closes the question and the bar says why", async ({ page }) => {
+    const world = await openArena(page, STATES.notRegistered);
+    world.onCommand = () => {
+      world.view = { balance: 5_000 };
+      return { refuse: "CUP_INSUFFICIENT_COINS" };
+    };
+    await page.getByRole("button", { name: "Register for 20,000" }).click();
+    const dialog = page.getByRole("dialog", { name: "Register for the Weekly Cup" });
+    await dialog.getByRole("button", { name: "Register and pay 20,000" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator(".cupYou").getByRole("alert")).toHaveText("Not enough coins for the entry fee of 20,000.");
+    // The cup was asked for again, and the bar now offers the store.
+    await expect(barTitle(page)).toHaveText("Not enough coins. Missing: 15,000");
+  });
+
+  test("withdrawing asks first", async ({ page }) => {
+    const world = await openArena(page, STATES.registered);
+    world.onCommand = () => ({ view: { balance: 50_000, entries: 21 } });
+    await page.getByRole("button", { name: "Withdraw" }).click();
+    const dialog = page.getByRole("dialog", { name: "Withdraw from the cup?" });
+    await expect(dialog).toContainText("20,000");
+    await dialog.getByRole("button", { name: "Stay in the cup" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(world.commands).toEqual([]);
+
+    await page.getByRole("button", { name: "Withdraw" }).click();
+    await dialog.getByRole("button", { name: "Withdraw" }).click();
+    await expect(barTitle(page)).toHaveText("You're not in this week's cup yet");
+    expect(world.commands.map((sent) => sent.command)).toEqual(["withdraw"]);
+  });
+
+  test("check-in is one tap, shows it is on its way, and cannot be sent twice", async ({ page }) => {
+    const world = await openArena(page, STATES.checkInOpen);
+    world.commandDelayMs = 700;
+    world.onCommand = () => ({ view: { ...STATES.checkedIn.view } });
+    const here = page.getByRole("button", { name: "I'm here" });
+    await here.click();
+    await expect(here).toBeDisabled();
+    await expect(here).toHaveAttribute("aria-busy", "true");
+    await here.click({ force: true }).catch(() => undefined);
+    await expect(barTitle(page)).toHaveText("You're checked in");
+    await expect(page.locator(".cupYou button")).toHaveCount(0);
+    expect(world.commands.map((sent) => sent.command)).toEqual(["check-in"]);
+  });
+
+  test("a check-in that came too late is told so in words", async ({ page }) => {
+    const world = await openArena(page, STATES.checkInOpen);
+    world.onCommand = () => {
+      world.view = { entry: "no_show", state: "running", now: START + 1_000, checkedIn: 21 };
+      return { refuse: "CUP_CHECK_IN_CLOSED" };
+    };
+    await page.getByRole("button", { name: "I'm here" }).click();
+    await expect(page.locator(".cupYou").getByRole("alert")).toHaveText("Check-in has closed: the cup has started.");
+    await expect(barTitle(page)).toHaveText("You didn't check in");
+  });
+
+  test("a check-in that does not get through can be tapped again", async ({ page }) => {
+    const world = await openArena(page, STATES.checkInOpen);
+    world.onCommand = () => ({ fail: "server" });
+    const here = page.getByRole("button", { name: "I'm here" });
+    await here.click();
+    await expect(page.locator(".cupYou").getByRole("alert")).toHaveText("Something went wrong on our side. Try again.");
+    await expect(here).toBeEnabled();
+    world.onCommand = () => ({ fail: "rate_limited" });
+    await here.click();
+    await expect(page.locator(".cupYou").getByRole("alert")).toHaveText("Too many attempts. Try again in a few minutes.");
+  });
+
+  test("a guest is led to the login the game already has", async ({ page }) => {
+    const world = await openArena(page, STATES.guest);
+    await page.getByRole("button", { name: "Log in to register" }).click();
+    await expect(page.locator(".authDialog")).toBeVisible();
+    expect(world.commands).toEqual([]);
+    // Escape closes the dialog first; the layer stays under it.
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".authDialog")).toHaveCount(0);
+    await expect(arena(page)).toBeVisible();
+  });
+
+  test("an account short of coins is led to the store", async ({ page }) => {
+    await openArena(page, STATES.noCoins);
+    await page.getByRole("button", { name: "Open the store" }).click();
+    await expect(page.locator(".storeDialog")).toBeVisible();
+  });
+});

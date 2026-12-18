@@ -92,3 +92,12 @@ jobs:
         env:
           CI: "true"
           THEME_PERF: "1"
+
+      # Weekly Cup: the client asks for the cup only when it is built with the cup on,
+      # and the e2e game server has none (the cup needs PostgreSQL). So the cup's specs
+      # are a run of their own: `CUP_E2E=1` starts the client with the cup on, and the
+      # specs play the server's `/cup/*` answers themselves. `test:web` above skips them.
+      - run: npx playwright test weekly-cup
+        env:
+          CI: "true"
+          CUP_E2E: "1"

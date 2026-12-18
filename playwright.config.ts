@@ -1,5 +1,23 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// A second checkout that runs beside another one moves the two servers and names
+// its own browser through the environment. Without these the values are the ones
+// CI uses: web 3000, game server 4000, Playwright's own Chromium.
+const webPort = Number(process.env.E2E_WEB_PORT ?? 3000);
+const serverPort = Number(process.env.E2E_SERVER_PORT ?? 4000);
+const chromiumPath = process.env.PW_CHROMIUM_PATH;
+
+// The client asks for the Weekly Cup only when it is built with the cup on, and
+// the game server started here has none (the cup needs PostgreSQL). So the cup's
+// specs run in a run of their own, CUP_E2E=1, against a client built with the cup
+// on and with the server's answers mocked; every other spec runs without it.
+const cupOn = process.env.CUP_E2E === "1";
+const webEnv = {
+  // The client finds the game server on port 4000 by itself; told only when it is elsewhere.
+  ...(serverPort === 4000 ? {} : { NEXT_PUBLIC_MP_WS_URL: `ws://127.0.0.1:${serverPort}/ws` }),
+  ...(cupOn ? { NEXT_PUBLIC_CUP_MODE: "on" } : {})
+};
+
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: false,
@@ -8,7 +26,7 @@ export default defineConfig({
   workers: 1,
   reporter: process.env.CI ? "github" : "list",
   use: {
-    baseURL: "http://127.0.0.1:3000",
+    baseURL: `http://127.0.0.1:${webPort}`,
     reducedMotion: "reduce",
     screenshot: "only-on-failure",
     trace: "on-first-retry"
@@ -18,7 +36,8 @@ export default defineConfig({
       name: "chromium",
       use: {
         ...devices["Desktop Chrome"],
-        viewport: { width: 1280, height: 720 }
+        viewport: { width: 1280, height: 720 },
+        ...(chromiumPath === undefined ? {} : { launchOptions: { executablePath: chromiumPath } })
       }
     }
   ],
@@ -29,25 +48,26 @@ export default defineConfig({
     {
       command: "node dist/index.js",
       cwd: "./apps/server",
-      url: "http://127.0.0.1:4000/health",
+      url: `http://127.0.0.1:${serverPort}/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 120 * 1000,
       stdout: "ignore",
       stderr: "pipe",
       env: {
-        HTTP_PORT: "4000",
+        HTTP_PORT: String(serverPort),
         DATABASE_URL: ":memory:",
         NODE_ENV: "development"
       }
     },
     {
-      command: "npm run dev -- --hostname=127.0.0.1 --port=3000",
+      command: `npm run dev -- --hostname=127.0.0.1 --port=${webPort}`,
       cwd: "./apps/web",
-      url: "http://127.0.0.1:3000",
+      url: `http://127.0.0.1:${webPort}`,
       reuseExistingServer: !process.env.CI,
       timeout: 120 * 1000,
       stdout: "ignore",
-      stderr: "pipe"
+      stderr: "pipe",
+      env: webEnv
     }
   ]
 });

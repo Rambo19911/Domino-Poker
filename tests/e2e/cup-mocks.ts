@@ -1,0 +1,176 @@
+import type { Page, Route } from "@playwright/test";
+
+import type { CupErrorCode } from "@domino-poker/shared";
+
+import { OPENS, START, viewOf, WEDNESDAY, type ViewInput } from "../../apps/web/test/cup/views";
+
+// The Weekly Cup's server, played by the test: `GET /cup/current` and the three
+// commands, answered from one object the test can change while the page is open.
+// No request of these specs reaches a real game server: every other address on
+// the server's port answers 404, as a server without that route would.
+//
+// Not a `*.spec.ts` file, so Playwright does not collect it as a test.
+
+export { OPENS, START, WEDNESDAY };
+
+/**
+ * The client asks for the cup only when it is built with the cup on, and the
+ * run of every other spec has it off (see `playwright.config.ts`). The cup's
+ * specs skip themselves unless the run is theirs: `CUP_E2E=1`.
+ */
+export const CUP_RUN = process.env.CUP_E2E === "1";
+export const CUP_RUN_NOTE = "the cup's specs need a client built with the cup on: run with CUP_E2E=1";
+
+const SERVER_PORT = String(process.env.E2E_SERVER_PORT ?? 4000);
+const AUTH_TOKEN_STORAGE_KEY = "domino-poker-auth-token";
+
+export const PLAYER = { id: "cup-e2e-player", username: "Marta", avatar: "avatar-01" } as const;
+
+export type CupCommandName = "register" | "withdraw" | "check-in";
+
+/** What a command is answered with: the cup after it, a refusal, or no answer at all. */
+export type CommandAnswer =
+  | { readonly view: ViewInput }
+  | { readonly refuse: CupErrorCode }
+  | { readonly fail: "offline" | "server" | "rate_limited" };
+
+export interface CupWorld {
+  /** The cup the server has; null for a server with the cup switched off. */
+  view: ViewInput | null;
+  /** The server cannot be reached, or answers with an error. */
+  down: "offline" | "server" | null;
+  /** How long the server takes to answer a command, in milliseconds. */
+  commandDelayMs: number;
+  /** How long the server takes to answer a question about the cup, in milliseconds. */
+  viewDelayMs: number;
+  onCommand: (command: CupCommandName) => CommandAnswer;
+  /** Every command the page sent, in order. */
+  readonly commands: { readonly command: CupCommandName; readonly cupId: unknown }[];
+  /** How many times the page asked for the cup. */
+  asked: number;
+}
+
+export interface CupSetup {
+  readonly view: ViewInput | null;
+  /** A signed-in account; a guest without it. */
+  readonly signedIn?: boolean;
+  /** The instant the page's clock starts at. The view's own `now` if left out. */
+  readonly at?: number;
+}
+
+/**
+ * Sets the page's clock, signs the account in, and answers the cup's routes.
+ * Call before `page.goto`.
+ */
+export async function mockCup(page: Page, setup: CupSetup): Promise<CupWorld> {
+  const world: CupWorld = {
+    view: setup.view,
+    down: null,
+    commandDelayMs: 0,
+    viewDelayMs: 0,
+    onCommand: () => ({ refuse: "CUP_NOT_CURRENT" }),
+    commands: [],
+    asked: 0
+  };
+  const signedIn = setup.signedIn ?? false;
+  const balance = setup.view?.balance ?? 50_000;
+
+  await page.clock.install({ time: new Date(setup.at ?? setup.view?.now ?? WEDNESDAY) });
+  if (signedIn) {
+    await page.addInitScript(
+      ([key, value]) => window.localStorage.setItem(key as string, value as string),
+      [AUTH_TOKEN_STORAGE_KEY, "cup-e2e-token"]
+    );
+  }
+
+  await page.route(
+    (url) => url.port === SERVER_PORT,
+    async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() === "OPTIONS") {
+        return route.fulfill({ status: 204, headers: CORS });
+      }
+      if (path === "/auth/me") {
+        return signedIn
+          ? json(route, 200, { user: PLAYER, stats: null, rankBadge: null, balance })
+          : json(route, 401, { error: "unauthorized" });
+      }
+      if (path === "/cup/current") {
+        world.asked += 1;
+        if (world.viewDelayMs > 0) {
+          await new Promise((resolve) => setTimeout(resolve, world.viewDelayMs));
+        }
+        return answerView(route, world);
+      }
+      const command = /^\/cup\/(register|withdraw|check-in)$/u.exec(path)?.[1] as CupCommandName | undefined;
+      if (command !== undefined) {
+        const body = request.postDataJSON() as { cupId?: unknown } | null;
+        world.commands.push({ command, cupId: body?.cupId });
+        if (world.commandDelayMs > 0) {
+          await new Promise((resolve) => setTimeout(resolve, world.commandDelayMs));
+        }
+        const answer = world.onCommand(command);
+        if ("view" in answer) {
+          world.view = answer.view;
+          return answerView(route, world);
+        }
+        if ("refuse" in answer) {
+          return json(route, answer.refuse === "CUP_INSUFFICIENT_COINS" ? 402 : 409, { error: answer.refuse });
+        }
+        if (answer.fail === "offline") return route.abort("connectionrefused");
+        return answer.fail === "rate_limited"
+          ? json(route, 429, { error: "rate_limited" })
+          : json(route, 500, { error: "internal_error" });
+      }
+      return json(route, 404, { error: "not_found" });
+    }
+  );
+  return world;
+}
+
+function answerView(route: Route, world: CupWorld): Promise<void> {
+  if (world.down === "offline") return route.abort("connectionrefused");
+  if (world.down === "server") return json(route, 500, { error: "internal_error" });
+  if (world.view === null) return json(route, 404, { error: "not_found" });
+  const guest = route.request().headers()["authorization"] === undefined;
+  return json(route, 200, viewOf({ ...world.view, guest: guest || world.view.guest === true }));
+}
+
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "authorization, content-type",
+  "access-control-allow-methods": "GET, POST, PATCH, OPTIONS"
+};
+
+function json(route: Route, status: number, body: unknown): Promise<void> {
+  return route.fulfill({ status, contentType: "application/json", headers: CORS, body: JSON.stringify(body) });
+}
+
+/** The cup's states a player can meet, each as the server would send it. */
+export const STATES = {
+  guest: { view: { guest: true } },
+  notRegistered: { view: {}, signedIn: true },
+  noCoins: { view: { balance: 5_000 }, signedIn: true },
+  registered: { view: { entry: "registered" }, signedIn: true },
+  checkInOpen: { view: { entry: "registered", state: "check_in", now: OPENS + 5 * 60_000 + 13_000, checkedIn: 9 }, signedIn: true },
+  checkedIn: { view: { entry: "checked_in", state: "check_in", now: OPENS + 8 * 60_000, checkedIn: 17 }, signedIn: true },
+  playing: {
+    view: { entry: "playing", state: "running", now: START + 9 * 60_000, checkedIn: 22, standing: { kind: "playing", stage: 0, tableNo: 5 } },
+    signedIn: true
+  },
+  eliminated: {
+    view: { entry: "eliminated", state: "running", now: START + 40 * 60_000, checkedIn: 22, standing: { kind: "eliminated", stage: 0 } },
+    signedIn: true
+  },
+  finalist: {
+    view: { entry: "finalist", state: "paid", now: START + 4 * 3_600_000, checkedIn: 22, standing: { kind: "finalist", place: 2 } },
+    signedIn: true
+  },
+  noShow: { view: { entry: "no_show", state: "running", now: START + 9 * 60_000, checkedIn: 21 }, signedIn: true },
+  watching: { view: { state: "running", now: START + 9 * 60_000, checkedIn: 22 }, signedIn: true },
+  finished: { view: { state: "paid", now: START + 4 * 3_600_000, checkedIn: 22 }, signedIn: true },
+  cancelled: { view: { entry: "checked_in", state: "refunded", now: START + 60_000, entries: 6, checkedIn: 5 }, signedIn: true }
+} as const satisfies Record<string, CupSetup>;
+
+export type StateName = keyof typeof STATES;
