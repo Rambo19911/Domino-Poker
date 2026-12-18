@@ -760,21 +760,16 @@ type ParseResult =
   | { readonly ok: true; readonly message: ClientMessage }
   | { readonly ok: false };
 
-/** What JSON never parses to, so it can stand for a frame that is not JSON. */
-const NOT_JSON = Symbol("not JSON");
-
+/** The frame as JSON. A frame that is not JSON is `undefined`, which JSON never parses to and no message is. */
 function parseJson(raw: string): unknown {
   try {
     return JSON.parse(raw);
   } catch {
-    return NOT_JSON;
+    return undefined;
   }
 }
 
 function safeParse(json: unknown): ParseResult {
-  if (json === NOT_JSON) {
-    return { ok: false };
-  }
   const result = parseClientMessage(json);
   return result.success ? { ok: true, message: result.message } : { ok: false };
 }
