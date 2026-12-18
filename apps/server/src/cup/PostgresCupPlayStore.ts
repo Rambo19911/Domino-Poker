@@ -77,7 +77,6 @@ const openRow = stageColumns.extend({
   started_at: integer,
   table_no: integer,
   deal_attempt: integer,
-  table_state: z.enum(["seated", "running", "complete"]),
   seat: seatNo,
   user_id: z.string().nullable(),
   display_name: z.string().nullable()
@@ -151,9 +150,9 @@ export class PostgresCupPlayStore implements CupPlayStore {
           stages.map((stage) => stage.rounds)
         ]
       );
-      await seat(write, draw);
+      const heats = await seat(write, draw);
       await write("the cup", 1, `UPDATE cups SET state = 'running', stage_idx = $2, field_size = $3 WHERE id = $1`, [draw.stage, players.length]);
-      await this.check(client, cupId, draw.stage);
+      await this.check(client, cupId, heats);
       return decision;
     });
   }
@@ -169,7 +168,7 @@ export class PostgresCupPlayStore implements CupPlayStore {
     return this.transaction(async (client) => {
       const guard = await client.query(
         `UPDATE cups SET rev = rev + 1
-          WHERE id = $1 AND state = 'running' AND rev = $2 AND stage_idx = $3
+          WHERE id = $1 AND rev = $2 AND stage_idx = $3
             AND NOT EXISTS (SELECT 1 FROM cup_tables t WHERE t.cup_id = $1 AND t.stage_idx = $3 AND t.state <> 'complete')
         RETURNING seed`,
         [cupId, input.rev, stage]
@@ -177,11 +176,15 @@ export class PostgresCupPlayStore implements CupPlayStore {
       if (guard.rowCount !== 1) {
         return undefined;
       }
-      const stages = await stagesOf(client, cupId, [stage, stage + 1]);
-      const ended = stages.find((row) => row.index === stage);
-      if (ended === undefined) {
-        throw new CupInvariantError(cupId, `stage ${stage} has no row`);
-      }
+      const write = writer(client, cupId);
+      const [endedRow] = await write(
+        "the stage that ended",
+        1,
+        `UPDATE cup_stages SET state = 'complete', completed_at = $3 WHERE cup_id = $1 AND idx = $2 AND state = 'running' RETURNING ${STAGE_COLUMNS}`,
+        [stage, input.at]
+      );
+      const ended = stageRow.parse(endedRow);
+      const next = await client.query(`SELECT ${STAGE_COLUMNS} FROM cup_stages WHERE cup_id = $1 AND idx = $2`, [cupId, stage + 1]);
       const seats = await client.query(
         `SELECT table_no, seat, user_id, points, exact_bids, last_round_points FROM cup_seats
           WHERE cup_id = $1 AND stage_idx = $2 ORDER BY table_no, seat`,
@@ -190,14 +193,9 @@ export class PostgresCupPlayStore implements CupPlayStore {
       const decision = input.decide({
         seed: seedRow.parse(guard.rows[0]),
         stage: ended,
-        next: stages.find((row) => row.index === stage + 1),
+        next: next.rows.map((row) => stageRow.parse(row))[0],
         seats: seats.rows.map((row) => seatRow.parse(row))
       });
-      const write = writer(client, cupId);
-      await write("the stage that ended", 1, `UPDATE cup_stages SET state = 'complete', completed_at = $3 WHERE cup_id = $1 AND idx = $2 AND state = 'running'`, [
-        stage,
-        input.at
-      ]);
       if (decision.kind === "finish") {
         await write(
           "finalists",
@@ -230,9 +228,9 @@ export class PostgresCupPlayStore implements CupPlayStore {
         `UPDATE cup_entries SET state = 'eliminated', out_stage = $2 WHERE cup_id = $1 AND state = 'playing' AND user_id = ANY($3)`,
         [stage, decision.eliminated.map((standing) => standing.userId)]
       );
-      await seat(write, decision.draw);
+      const drawn = await seat(write, decision.draw);
       await write("the cup", 1, `UPDATE cups SET stage_idx = $2 WHERE id = $1`, [decision.draw.stage]);
-      await this.check(client, cupId, decision.draw.stage);
+      await this.check(client, cupId, drawn);
       return decision;
     });
   }
@@ -240,13 +238,13 @@ export class PostgresCupPlayStore implements CupPlayStore {
   async stageToOpen(cupId: string): Promise<StageToOpen | undefined> {
     const result = await this.pool.query(
       `SELECT c.seed, st.idx, st.rule, st.players, st.tables, st.lucky, st.rounds, st.started_at,
-              t.table_no, t.deal_attempt, t.state AS table_state, s.seat, s.user_id, e.display_name
+              t.table_no, t.deal_attempt, s.seat, s.user_id, e.display_name
          FROM cups c
          JOIN cup_stages st ON st.cup_id = c.id AND st.idx = c.stage_idx
          JOIN cup_tables t ON t.cup_id = c.id AND t.stage_idx = st.idx
          JOIN cup_seats s ON s.cup_id = c.id AND s.stage_idx = st.idx AND s.table_no = t.table_no
          LEFT JOIN cup_entries e ON e.cup_id = c.id AND e.user_id = s.user_id
-        WHERE c.id = $1 AND c.state = 'running'
+        WHERE c.id = $1
         ORDER BY t.table_no, s.seat`,
       [cupId]
     );
@@ -272,10 +270,9 @@ export class PostgresCupPlayStore implements CupPlayStore {
     await this.pool.query(
       `WITH saved AS (
          INSERT INTO cup_checkpoints (cup_id, stage_idx, table_no, round_no, state_json) VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (cup_id, stage_idx, table_no) DO UPDATE SET round_no = EXCLUDED.round_no, state_json = EXCLUDED.state_json
-         RETURNING 1)
+         ON CONFLICT (cup_id, stage_idx, table_no) DO UPDATE SET round_no = EXCLUDED.round_no, state_json = EXCLUDED.state_json)
        UPDATE cup_tables SET round_no = $4, state = 'running'
-        WHERE cup_id = $1 AND stage_idx = $2 AND table_no = $3 AND state <> 'complete' AND EXISTS (SELECT 1 FROM saved)`,
+        WHERE cup_id = $1 AND stage_idx = $2 AND table_no = $3 AND state <> 'complete'`,
       [key.cupId, key.stage, key.tableNo, rounds, stateJson]
     );
   }
@@ -306,11 +303,7 @@ export class PostgresCupPlayStore implements CupPlayStore {
   }
 
   /** The rows of the stage the cup has just come to, counted, must fit that stage. */
-  private async check(client: PoolClient, cupId: string, stage: number): Promise<void> {
-    const [row] = await stagesOf(client, cupId, [stage]);
-    if (row === undefined) {
-      throw new CupInvariantError(cupId, `stage ${stage} has no row`);
-    }
+  private async check(client: PoolClient, cupId: string, stage: cup.StageRow): Promise<void> {
     const counted = await client.query(
       `SELECT (SELECT COUNT(*) FROM cup_tables WHERE cup_id = $1 AND stage_idx = $2) AS tables,
               (SELECT COUNT(*) FROM cup_seats WHERE cup_id = $1 AND stage_idx = $2 AND user_id IS NOT NULL) AS people,
@@ -320,10 +313,10 @@ export class PostgresCupPlayStore implements CupPlayStore {
                 WHERE e.cup_id = $1 AND e.state = 'playing'
                   AND EXISTS (SELECT 1 FROM cup_seats s WHERE s.cup_id = $1 AND s.stage_idx = $2 AND s.user_id = e.user_id)) AS playing_seated,
               (SELECT COUNT(*) FROM cup_seats WHERE cup_id = $1 AND stage_idx = $2 - 1 AND advanced = 1) AS advanced`,
-      [cupId, stage]
+      [cupId, stage.index]
     );
     const { playing_seated: playingSeated, advanced, ...counts } = stageCountsRow.parse(counted.rows[0]);
-    fits(cupId, row, { kind: "stage", ...counts, playingSeated, ...(stage > 0 ? { advanced } : {}) });
+    fits(cupId, stage, { kind: "stage", ...counts, playingSeated, ...(stage.index > 0 ? { advanced } : {}) });
   }
 
   private async transaction<T>(run: (client: PoolClient) => Promise<T>): Promise<T> {
@@ -342,12 +335,13 @@ export class PostgresCupPlayStore implements CupPlayStore {
   }
 }
 
-type Write = (what: string, rows: number, sql: string, values: readonly unknown[]) => Promise<void>;
+type Write = (what: string, rows: number, sql: string, values: readonly unknown[]) => Promise<readonly unknown[]>;
 
 /**
  * Writes for one cup inside a transaction: `$1` is always the cup's id, and
  * every statement must touch exactly as many rows as the decision named. One
- * that does not means the rows are not what the decision was made from.
+ * that does not means the rows are not what the decision was made from. What
+ * the statement returns is handed on.
  */
 function writer(client: PoolClient, cupId: string): Write {
   return async (what, rows, sql, values) => {
@@ -355,17 +349,20 @@ function writer(client: PoolClient, cupId: string): Write {
     if (result.rowCount !== rows) {
       throw new CupInvariantError(cupId, `${what}: ${String(result.rowCount)} rows written, ${rows} decided`);
     }
+    return result.rows;
   };
 }
 
-/** A drawn stage: it is the one that runs now, with its tables and their seats. */
-async function seat(write: Write, draw: cup.StageDraw): Promise<void> {
+/** A drawn stage: it is the one that runs now, with its tables and their seats. Returns the stage as it was planned. */
+async function seat(write: Write, draw: cup.StageDraw): Promise<cup.StageRow> {
   const { stage, tables } = draw;
   const seats = tables.flatMap((table) => table.seats.map((at) => ({ tableNo: table.tableNo, seat: at.seat, userId: at.kind === "user" ? at.userId : null })));
-  await write("the stage that starts", 1, `UPDATE cup_stages SET state = 'running', started_at = $3 WHERE cup_id = $1 AND idx = $2 AND state = 'pending'`, [
-    stage,
-    draw.startsAt
-  ]);
+  const [started] = await write(
+    "the stage that starts",
+    1,
+    `UPDATE cup_stages SET state = 'running', started_at = $3 WHERE cup_id = $1 AND idx = $2 AND state = 'pending' RETURNING ${STAGE_COLUMNS}`,
+    [stage, draw.startsAt]
+  );
   await write("tables", tables.length, `INSERT INTO cup_tables (cup_id, stage_idx, table_no, state) SELECT $1, $2, t, 'seated' FROM UNNEST($3::int[]) AS t`, [
     stage,
     tables.map((table) => table.tableNo)
@@ -377,11 +374,7 @@ async function seat(write: Write, draw: cup.StageDraw): Promise<void> {
      SELECT $1, $2, s.table_no, s.seat, s.user_id FROM UNNEST($3::int[], $4::int[], $5::text[]) AS s(table_no, seat, user_id)`,
     [stage, seats.map((at) => at.tableNo), seats.map((at) => at.seat), seats.map((at) => at.userId)]
   );
-}
-
-async function stagesOf(client: PoolClient, cupId: string, indices: readonly number[]): Promise<cup.StageRow[]> {
-  const result = await client.query(`SELECT ${STAGE_COLUMNS} FROM cup_stages WHERE cup_id = $1 AND idx = ANY($2) ORDER BY idx`, [cupId, indices]);
-  return result.rows.map((row) => stageRow.parse(row));
+  return stageRow.parse(started);
 }
 
 function fits(cupId: string, stage: cup.StageRow, counts: cup.CupCounts): void {
@@ -393,10 +386,10 @@ function fits(cupId: string, stage: cup.StageRow, counts: cup.CupCounts): void {
 
 /** The four seat rows of one table as the table it is opened as. */
 function tableToOpen(cupId: string, stage: number, rows: readonly OpenRow[]): TableToOpen {
-  const { table_no: tableNo, deal_attempt: dealAttempt, table_state: state } = rows[0]!;
+  const { table_no: tableNo, deal_attempt: dealAttempt } = rows[0]!;
   const seatAt = (seat: cup.SeatNo): cup.Seat => {
     const row = rows[seat];
-    if (rows.length !== 4 || row?.seat !== seat) {
+    if (row?.seat !== seat) {
       throw new CupInvariantError(cupId, `table ${tableNo} of stage ${stage} does not have its four seats`);
     }
     return row.user_id === null ? { kind: "filler", seat } : { kind: "user", seat, userId: row.user_id };
@@ -404,7 +397,6 @@ function tableToOpen(cupId: string, stage: number, rows: readonly OpenRow[]): Ta
   return {
     table: { stage, tableNo, seats: [seatAt(0), seatAt(1), seatAt(2), seatAt(3)] },
     dealAttempt,
-    displayNames: Object.fromEntries(rows.flatMap((row) => (row.user_id !== null && row.display_name !== null ? [[row.user_id, row.display_name]] : []))),
-    complete: state === "complete"
+    displayNames: Object.fromEntries(rows.flatMap((row) => (row.user_id !== null && row.display_name !== null ? [[row.user_id, row.display_name]] : [])))
   };
 }

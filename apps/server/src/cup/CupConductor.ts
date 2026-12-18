@@ -122,7 +122,6 @@ export class CupConductor {
       table.retry.cancel();
     }
     this.open.clear();
-    this.toOpen.clear();
   }
 
   private async attempt(cupId: string, work: () => Promise<void>, failures: unknown[]): Promise<void> {
@@ -164,7 +163,7 @@ export class CupConductor {
       if (decision === undefined) {
         return;
       }
-      this.closeStage(due.cupId, due.stage);
+      this.closeStage(due.cupId);
       if (decision.kind === "advance") {
         this.toOpen.add(due.cupId);
         this.log(`[cup] ${due.cupId}: stage ${due.stage} is over, ${decision.advancers.length} go on (${took()})`);
@@ -180,7 +179,7 @@ export class CupConductor {
     let unopened = 0;
     for (const table of stage?.tables ?? []) {
       const key: cup.TableKey = { cupId, stage: stage!.stage.index, tableNo: table.table.tableNo };
-      if (table.complete || this.open.has(nameOf(key))) {
+      if (this.open.has(nameOf(key))) {
         continue;
       }
       try {
@@ -224,37 +223,32 @@ export class CupConductor {
 
   /**
    * Writes for a table until the write succeeds, then calls `saved`. Each
-   * failure is logged by table and kind and tried again after a wait. A table
-   * that was closed meanwhile is left alone.
+   * failure is logged by table and kind and tried again after a wait.
    */
   private write(table: OpenTable, kind: "checkpoint" | "result", save: () => Promise<void>, saved: () => void, failures = 0): void {
-    const isOpen = (): boolean => this.open.get(table.name) === table;
     const writing: Promise<void> = save()
-      .then(
-        () => {
-          if (isOpen()) {
-            saved();
-          }
-        },
-        (error: unknown) => {
-          if (!isOpen()) {
-            return;
-          }
-          this.log(`[cup] table ${table.name}: ${kind} not saved (${failureKind(error)}), failure ${failures + 1}`);
-          const wait = TABLE_WRITE_RETRY_MS[Math.min(failures, TABLE_WRITE_RETRY_MS.length - 1)]!;
-          table.retry.schedule(this.clock() + wait, () => this.write(table, kind, save, saved, failures + 1));
+      .then(saved, (error: unknown) => {
+        // A table that was closed meanwhile, or a conductor that was stopped: nothing is tried again.
+        if (this.open.get(table.name) !== table) {
+          return;
         }
-      )
+        this.log(`[cup] table ${table.name}: ${kind} not saved (${failureKind(error)}), failure ${failures + 1}`);
+        const wait = TABLE_WRITE_RETRY_MS[Math.min(failures, TABLE_WRITE_RETRY_MS.length - 1)]!;
+        table.retry.schedule(this.clock() + wait, () => this.write(table, kind, save, saved, failures + 1));
+      })
       .catch((error: unknown) => this.log(`[cup] table ${table.name}: after its ${kind} was saved (${failureKind(error)})`))
       .finally(() => this.writes.delete(writing));
     this.writes.add(writing);
   }
 
-  /** Closes the tables of a stage that is over, here and in the registry: their accounts are free for the next stage. */
-  private closeStage(cupId: string, stage: number): void {
+  /**
+   * Closes the tables of a cup whose stage is over, here and in the registry:
+   * their accounts are free for the next stage. The tables a cup has open are
+   * those of the one stage it is in.
+   */
+  private closeStage(cupId: string): void {
     for (const table of [...this.open.values()]) {
-      if (table.key.cupId === cupId && table.key.stage === stage) {
-        table.retry.cancel();
+      if (table.key.cupId === cupId) {
         this.open.delete(table.name);
         this.tables.dispose(table.key);
       }

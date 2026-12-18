@@ -175,6 +175,7 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
         state = (await world.cup()).state;
       }
     });
+    world.fault = () => false;
     const first = world.net.sent.find((sent) => sent.payload.startsWith(TABLE_FRAME));
     const firstAt = first === undefined ? undefined : (JSON.parse(first.payload) as TableMessage).serverNow;
     return { present, absent, actors, watchers, firstFrameLateMs: firstAt === undefined ? undefined : firstAt - START, realMs: Math.round(performance.now() - began) };

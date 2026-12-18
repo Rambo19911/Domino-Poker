@@ -212,6 +212,109 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
     expect((await world.entries()).filter((row) => row.state === "no_show")).toEqual([]);
   });
 
+  it.each<[string, (decision: Extract<cup.StartDecision, { kind: "run" }>) => cup.StartDecision, string]>([
+    [
+      "calls someone who checked in a no-show",
+      (decision) => ({ ...decision, noShows: [...decision.noShows, decision.players[0]!.userId] }),
+      "no-shows: 1 rows written, 2 decided"
+    ],
+    [
+      "gives a seat to someone who did not check in",
+      (decision) => ({ ...decision, players: [...decision.players, { userId: "r001", displayName: "x" }] }),
+      "players: 9 rows written, 10 decided"
+    ]
+  ])("a decision that %s is rolled back", async (_what, spoil, problem) => {
+    await world.seedEntries(9, 1);
+
+    const failed = await play
+      .start({ cupId: CUP_ID, rev: 1, decide: (facts) => spoil(cup.decideStart({ ...facts, now: NOW }) as Extract<cup.StartDecision, { kind: "run" }>) })
+      .catch((error: unknown) => error);
+
+    expect((failed as CupInvariantError).problem).toBe(problem);
+    expect(await world.cup()).toMatchObject({ state: "check_in", rev: 1 });
+    expect((await world.entries()).map((row) => row.state)).toEqual([...Array.from({ length: 9 }, () => "checked_in"), "registered"]);
+  });
+
+  it.each<[string, string, string]>([
+    ["the stage that ends is not the one that runs", `UPDATE cup_stages SET state = 'pending', started_at = NULL WHERE idx = 0`, "the stage that ended: 0 rows written, 1 decided"],
+    ["the next stage has already begun", `UPDATE cup_stages SET state = 'running', started_at = 1 WHERE idx = 1`, "the stage that starts: 0 rows written, 1 decided"],
+    [
+      "someone who plays holds no seat of the next stage",
+      `UPDATE cup_entries SET state = CASE WHEN user_id = 'r001' THEN 'playing' ELSE 'no_show' END
+        WHERE user_id IN ('r001', (SELECT user_id FROM cup_seats WHERE stage_idx = 0 AND table_no = 1 AND seat = 0))`,
+      "3 of 4 playing entries hold a seat of the stage"
+    ]
+  ])("rows that do not fit when a stage ends (%s): nothing is written", async (_what, spoil, problem) => {
+    // Thirteen in four heats: three seats are bots', and seat 0 of every table wins and goes on.
+    await started(13, 1);
+    await finishTables(0, NOW + 1);
+    await world.rows(spoil);
+    const before = { cup: await world.cup(), stages: await world.stages(), seats: await world.seats(), entries: await world.entries() };
+
+    const failed = await play.endStage({ cupId: CUP_ID, rev: 2, stage: 0, at: NOW + 2, decide: endWith(NOW + 2) }).catch((error: unknown) => error);
+
+    expect(failed).toBeInstanceOf(CupInvariantError);
+    expect((failed as CupInvariantError).problem).toBe(problem);
+    expect({ cup: await world.cup(), stages: await world.stages(), seats: await world.seats(), entries: await world.entries() }).toEqual(before);
+  });
+
+  it.each<[string, (decision: Extract<cup.StageEndDecision, { kind: "advance" }>) => cup.StageEndDecision, string]>([
+    [
+      "puts out someone who does not play",
+      (decision) => ({ ...decision, eliminated: decision.eliminated.map((standing, index) => (index === 0 ? { ...standing, userId: "r001" } : standing)) }),
+      "eliminated: 8 rows written, 9 decided"
+    ],
+    [
+      "sends on someone who was not at the stage's tables",
+      (decision) => ({ ...decision, advancers: decision.advancers.map((standing, index) => (index === 0 ? { ...standing, userId: "r001" } : standing)) }),
+      "3 advanced, the stage has 4"
+    ]
+  ])("a stage's end whose decision %s is not written", async (_what, spoil, problem) => {
+    await started(13, 1);
+    await finishTables(0, NOW + 1);
+    const before = { cup: await world.cup(), stages: await world.stages(), seats: await world.seats(), entries: await world.entries() };
+    const spoiled = (facts: StageEndFacts): cup.StageEndDecision => spoil(endWith(NOW + 2)(facts) as Extract<cup.StageEndDecision, { kind: "advance" }>);
+
+    const failed = await play.endStage({ cupId: CUP_ID, rev: 2, stage: 0, at: NOW + 2, decide: spoiled }).catch((error: unknown) => error);
+
+    expect((failed as CupInvariantError).problem).toBe(problem);
+    expect({ cup: await world.cup(), stages: await world.stages(), seats: await world.seats(), entries: await world.entries() }).toEqual(before);
+  });
+
+  it("a final that would leave someone still playing in a finished cup is not written", async () => {
+    await started(9);
+    await finishTables(0, NOW + 1);
+    await play.endStage({ cupId: CUP_ID, rev: 2, stage: 0, at: NOW + 2, decide: endWith(NOW + 2) });
+    await finishTables(1, NOW + 3);
+    const out = (await world.entries()).find((row) => row.state === "eliminated")!.user_id;
+    await world.rows(`UPDATE cup_entries SET state = 'playing', out_stage = NULL WHERE user_id = $1`, [out]);
+
+    const failed = await play.endStage({ cupId: CUP_ID, rev: 3, stage: 1, at: NOW + 4, decide: endWith(NOW + 4) }).catch((error: unknown) => error);
+
+    expect((failed as CupInvariantError).problem).toBe("1 entries still play in a finished cup");
+    expect(await world.cup()).toMatchObject({ state: "running", rev: 3, stage_idx: 1 });
+    expect((await world.entries()).filter((row) => row.state === "finalist")).toEqual([]);
+  });
+
+  it("a final whose decision gives a place to someone who is out is not written", async () => {
+    await started(9);
+    await finishTables(0, NOW + 1);
+    await play.endStage({ cupId: CUP_ID, rev: 2, stage: 0, at: NOW + 2, decide: endWith(NOW + 2) });
+    await finishTables(1, NOW + 3);
+    const out = (await world.entries()).find((row) => row.state === "eliminated")!.user_id;
+    const spoiled = (facts: StageEndFacts): cup.StageEndDecision => {
+      const decision = cup.decideStageEnd({ ...facts, now: NOW + 4 });
+      if (decision.kind !== "finish") throw new Error("not the final");
+      return { ...decision, places: decision.places.map((entry) => (entry.place === 4 ? { userId: out, place: 4 } : entry)) };
+    };
+
+    const failed = await play.endStage({ cupId: CUP_ID, rev: 3, stage: 1, at: NOW + 4, decide: spoiled }).catch((error: unknown) => error);
+
+    expect((failed as CupInvariantError).problem).toBe("finalists: 3 rows written, 4 decided");
+    expect(await world.cup()).toMatchObject({ state: "running", rev: 3, stage_idx: 1 });
+    expect((await world.entries()).filter((row) => row.state === "finalist")).toEqual([]);
+  });
+
   it("the stage a running cup is in, as its tables are opened: the seed, the rounds, the start instant, seats and names as they were written", async () => {
     const decision = await started(9);
 
@@ -225,19 +328,17 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
       tables: decision.draw.tables.map((table) => ({
         table,
         dealAttempt: 0,
-        complete: false,
         displayNames: Object.fromEntries(table.seats.flatMap((seat) => (seat.kind === "user" ? [[seat.userId, `Name of ${seat.userId}`]] : [])))
       }))
     });
     expect(await play.stageToOpen("cup-2026-W50")).toBeUndefined();
 
     await world.rows(`UPDATE cup_tables SET deal_attempt = 2 WHERE table_no = 3`);
-    await play.saveResult(key(0, 1), { rounds: 7, seats: [], at: NOW });
     const later = await play.stageToOpen(CUP_ID);
-    expect(later?.tables.map((table) => [table.table.tableNo, table.dealAttempt, table.complete])).toEqual([
-      [1, 0, true],
-      [2, 0, false],
-      [3, 2, false]
+    expect(later?.tables.map((table) => [table.table.tableNo, table.dealAttempt])).toEqual([
+      [1, 0],
+      [2, 0],
+      [3, 2]
     ]);
   });
 

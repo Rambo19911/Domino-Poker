@@ -27,7 +27,7 @@ export { CUP_ID, FEE, OPENS, START };
 export const GAP = cup.CUP_CONFIG.gapMs;
 
 type Tables = CupConductorDeps["tables"];
-type PlayMethod = keyof CupPlayStore;
+type StoreMethod = keyof CupPlayStore | keyof CupStore;
 
 export interface PlayWorldOptions {
   /** How often the wake loop ticks on the world's clock. Default: as in the server. */
@@ -101,12 +101,18 @@ export class PlayWorld {
   readonly decisions: (cup.StartDecision | cup.StageEndDecision)[] = [];
   /** What a wake threw. */
   readonly wakeFailures: unknown[] = [];
-  /** Set by a test: asked before every call of the play store, and the call fails when it says so. */
-  fault: (method: PlayMethod, key?: cup.TableKey) => boolean = () => false;
-  /** How many calls of the play store were made to fail. */
+  /** Set by a test: asked before every call the cup makes of its two stores, and the call fails when it says so. */
+  fault: (method: StoreMethod, key?: cup.TableKey) => boolean = () => false;
+  /** How many calls of the stores were made to fail. */
   faults = 0;
+  /** Set by a test: what happens elsewhere right before a call of the play store, as when another process is faster. */
+  before: (method: keyof CupPlayStore) => Promise<void> = () => Promise.resolve();
+  /** Set by a test: whether the registry of tables fails when it is told a checkpoint is saved. */
+  tablesFault: (key: cup.TableKey) => boolean = () => false;
   service!: CupService;
   conductor!: CupConductor;
+  /** Ends the cup's loop and timers, as the server does when it stops. */
+  stopCup: () => Promise<void> = () => Promise.resolve();
   private loop!: WakeLoop;
   /** The wake loop's tick on the world's clock: asks for a wake, and for the next tick. */
   private tick: () => void = () => undefined;
@@ -152,7 +158,12 @@ export class PlayWorld {
         }
         this.opened.push({ input, opening, at: net.clock.now() });
       },
-      checkpointSaved: (key, rounds) => net.tables.checkpointSaved(key, rounds),
+      checkpointSaved: (key, rounds) => {
+        if (this.tablesFault(key)) {
+          throw new TypeError("SECRET-IN-MESSAGE");
+        }
+        net.tables.checkpointSaved(key, rounds);
+      },
       dispose: (key) => {
         this.closed.push(key);
         net.tables.dispose(key);
@@ -167,7 +178,8 @@ export class PlayWorld {
         }
         return async (...parts: unknown[]): Promise<unknown> => {
           const key = name === "saveCheckpoint" || name === "saveResult" ? (parts[0] as cup.TableKey) : undefined;
-          if (this.fault(name as PlayMethod, key)) {
+          await this.before(name as keyof CupPlayStore);
+          if (this.fault(name as keyof CupPlayStore, key)) {
             this.faults += 1;
             throw databaseFault();
           }
@@ -191,7 +203,16 @@ export class PlayWorld {
           return (input: Parameters<CupStore["openCheckIn"]>[0]) =>
             target.openCheckIn({ ...input, seed: Buffer.from(seed).toString("hex"), seedCommitment: cup.seedCommitment(seed) });
         }
-        return typeof value === "function" ? (value.bind(target) as unknown) : value;
+        if (typeof value !== "function") {
+          return value;
+        }
+        return (...parts: unknown[]): unknown => {
+          if (this.fault(name as keyof CupStore)) {
+            this.faults += 1;
+            return Promise.reject(databaseFault());
+          }
+          return Reflect.apply(value, target, parts) as unknown;
+        };
       }
     });
     const parts = assembleCup({
@@ -216,6 +237,7 @@ export class PlayWorld {
     this.service = parts.service;
     this.conductor = parts.conductor;
     this.loop = parts.loop;
+    this.stopCup = parts.stop;
     const every = options.wakeEveryMs ?? WAKE_INTERVAL_MS;
     this.ticker = net.clock.createScheduler();
     this.tick = (): void => {
@@ -240,10 +262,8 @@ export class PlayWorld {
 
   async close(): Promise<void> {
     await this.settle();
-    await this.loop.stop();
-    this.conductor.stop();
+    await this.stopCup();
     this.net.tables.stop();
-    await this.conductor.settled();
     await Promise.all([this.store, ...this.extraStores].map((store) => store.close()));
     await this.storage.close();
     await this.schema.drop();

@@ -371,6 +371,192 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
     expect((await world.service.current()).cup.state).toBe("running");
   });
 
+  it("a field of 256: the start, the first table message and the end of the heats each come well inside a second or two of real time", async () => {
+    world = await PlayWorld.open({ wakeEveryMs: 12 * HOUR });
+    const { present } = await world.seedEntries(256);
+    const clients = await world.net.connectAll(present);
+    // The real instant the first frame is handed to a connection after this point.
+    let firstFrameAt: number | undefined;
+    const { sent } = world.net;
+    const record = sent.push.bind(sent);
+    sent.push = (...frames) => {
+      firstFrameAt ??= performance.now();
+      return record(...frames);
+    };
+    const tookOf = (line: string | undefined): number => Number(/\((\d+) ms\)$/u.exec(line ?? "")?.[1]);
+
+    // The start instant comes: one wake starts the cup, reads its stage back and opens 64 tables.
+    const startInstant = performance.now();
+    await world.advanceTo(START);
+    const wholePass = performance.now() - startInstant;
+
+    expect(world.opened).toHaveLength(64);
+    expect(world.lines).toEqual([expect.stringContaining("started with a field of 256, 0 did not check in")]);
+    expect(clients.every((client) => client.table()?.view.moment.kind === "countdown")).toBe(true);
+    const start = tookOf(world.lines.find((line) => line.includes("started with a field of 256")));
+    const firstFrame = firstFrameAt! - startInstant;
+    expect(start).toBeLessThan(2_000);
+    expect(firstFrame).toBeLessThan(2_000);
+    expect(wholePass).toBeLessThan(3_000);
+
+    // Nobody stays to play: 64 tables of autopilots, and the heats end.
+    clients.forEach((client) => client.drop());
+    await world.run(stageOver(0));
+    const end = tookOf(world.lines.find((line) => line.includes("stage 0 is over, 64 go on")));
+    expect(end).toBeLessThan(2_000);
+    expect(await world.cup()).toMatchObject({ state: "running", stage_idx: 1, field_size: 256 });
+    expect(world.opened.slice(64).map((opened) => opened.input.table.seats.every((seat) => seat.kind === "user"))).toEqual(Array.from({ length: 16 }, () => true));
+    console.info(`[cup measure] field 256: ${JSON.stringify({ startMs: start, firstFrameMs: Math.round(firstFrame), wholePassMs: Math.round(wholePass), endOfHeatsMs: end })}`);
+  }, 120_000);
+
+  it("another process starts the cup first: this one writes nothing, says nothing and opens no table", async () => {
+    await beforeTheStart(9);
+    const other = world.anotherStore().play;
+    let raced = false;
+    world.before = async (method) => {
+      if (method === "start" && !raced) {
+        raced = true;
+        await other.start({ cupId: CUP_ID, rev: 1, decide: (facts) => cup.decideStart({ ...facts, now: START }) });
+      }
+    };
+
+    await world.advanceTo(START + 2 * WAKE_INTERVAL_MS);
+
+    expect(await world.cup()).toMatchObject({ state: "running", rev: 2, stage_idx: 0 });
+    expect(world.decisions).toEqual([]);
+    expect(world.lines).toEqual([]);
+    expect(world.opened).toEqual([]);
+  });
+
+  it("another process ends the stage first: this one writes nothing more, and closes and opens nothing", async () => {
+    await beforeTheStart(9);
+    await world.advanceTo(START);
+    const other = world.anotherStore().play;
+    let raced = false;
+    world.before = async (method) => {
+      if (method === "endStage" && !raced) {
+        raced = true;
+        const now = world.clock.now();
+        await other.endStage({ cupId: CUP_ID, rev: 2, stage: 0, at: now, decide: (facts) => cup.decideStageEnd({ ...facts, now }) });
+      }
+    };
+
+    await world.run(() => raced);
+    await world.advanceTo(world.clock.now() + 2 * WAKE_INTERVAL_MS);
+
+    expect(await world.cup()).toMatchObject({ state: "running", rev: 3, stage_idx: 1 });
+    expect(world.decisions).toHaveLength(1);
+    expect(world.lines).toHaveLength(1);
+    expect(world.closed).toEqual([]);
+    expect(world.opened).toHaveLength(3);
+  });
+
+  it("registration's part of a wake fails: the conductor's part is still done", async () => {
+    await beforeTheStart(9);
+    world.fault = (method) => method === "unsettled";
+
+    await world.advanceTo(START);
+
+    expect(await world.cup()).toMatchObject({ state: "running", stage_idx: 0 });
+    expect(world.opened).toHaveLength(3);
+    expect(world.wakeFailures.length).toBeGreaterThan(0);
+    world.wakeFailures.length = 0;
+  });
+
+  it("two cups that play at once: the end of a stage closes the tables of its own cup only", async () => {
+    await beforeTheStart(9);
+    await world.advanceTo(START);
+    // Next week's cup is there by now. It is brought to its own start a few seconds from here, with a field of its own.
+    const [later] = await world.rows<{ id: string }>(`SELECT id FROM cups WHERE id <> $1`, [CUP_ID]);
+    const others = Array.from({ length: 9 }, (_unused, index) => `d00${index + 1}`);
+    await world.rows(`INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at)
+                      SELECT id, 'Name of ' || id, id, 'scrypt$fake', 'avatar-01', 1, 1 FROM UNNEST($1::text[]) AS id`, [others]);
+    await world.rows(`INSERT INTO cup_entries (cup_id, user_id, attempt, state) SELECT $1, id, 1, 'checked_in' FROM UNNEST($2::text[]) AS id`, [later!.id, others]);
+    await world.rows(`UPDATE cups SET state = 'check_in', rev = 1, starts_at = $2, seed = $3, seed_commit = $3 WHERE id = $1`, [later!.id, START + 5_000, "ab".repeat(32)]);
+    await world.advanceTo(START + 5_000 + WAKE_INTERVAL_MS);
+    expect(world.opened.map((table) => table.input.cupId)).toEqual([CUP_ID, CUP_ID, CUP_ID, later!.id, later!.id, later!.id]);
+
+    await world.run(() => world.closed.length > 0);
+
+    expect(world.closed).toEqual([1, 2, 3].map((tableNo) => ({ cupId: CUP_ID, stage: 0, tableNo })));
+  }, 20_000);
+
+  it("the registry fails when it is told a checkpoint is saved: it is logged by its kind, and the other tables play on", async () => {
+    await beforeTheStart(9);
+    await world.advanceTo(START);
+    const other = await connectAt(0, 3);
+    let failed = 0;
+    world.tablesFault = (table) => table.tableNo === 1 && (failed += 1) === 1;
+
+    await world.run(() => other.table()?.view.game.currentRound === 2);
+
+    expect(failed).toBe(1);
+    expect(world.lines.filter((line) => line.includes("after its"))).toEqual(["[cup] table cup-2026-W51/0/1: after its checkpoint was saved (TypeError)"]);
+  });
+
+  it("a conductor that is stopped leaves no timer behind: not the hint at the start, and not a failed write's next try", async () => {
+    await beforeTheStart(9);
+    // The loop's tick and the hint at the start instant.
+    expect(world.clock.pendingTimers()).toBe(2);
+    await world.stopCup();
+    expect(world.clock.pendingTimers()).toBe(1);
+  });
+
+  it("a write that waits for its next try when the conductor is stopped is not tried again", async () => {
+    await beforeTheStart(9);
+    await world.advanceTo(START);
+    world.fault = (method) => method === "saveCheckpoint";
+    await world.run(() => world.faults >= 1);
+    const faults = world.faults;
+
+    await world.stopCup();
+    world.net.tables.stop();
+
+    expect(world.clock.pendingTimers()).toBe(1);
+    await world.advanceTo(world.clock.now() + 60_000);
+    expect(world.faults).toBe(faults);
+  });
+
+  it("a write that fails while the conductor is being stopped is not said and not tried again", async () => {
+    await beforeTheStart(9);
+    await world.advanceTo(START);
+    world.fault = (method) => {
+      if (method !== "saveCheckpoint") return false;
+      world.conductor.stop();
+      return true;
+    };
+    await world.run(() => world.faults >= 1);
+    const faults = world.faults;
+
+    await world.stopCup();
+    world.net.tables.stop();
+    await world.advanceTo(world.clock.now() + 60_000);
+
+    expect(failuresOf("checkpoint")).toEqual([]);
+    expect(world.faults).toBe(faults);
+    expect(world.clock.pendingTimers()).toBe(1);
+  });
+
+  it("stopping the cup waits for a write that is under way", async () => {
+    await beforeTheStart(9);
+    await world.advanceTo(START);
+    const order: string[] = [];
+    let stopping: Promise<void> | undefined;
+    world.before = async (method) => {
+      if (method !== "saveCheckpoint" || stopping !== undefined) return;
+      stopping = world.stopCup().then(() => {
+        order.push("stopped");
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      order.push("the write goes on");
+    };
+
+    await world.run(() => stopping !== undefined);
+    await stopping;
+
+    expect(order).toEqual(["the write goes on", "stopped"]);
+  });
+
   it("a table that cannot be opened is said so and opened by a later turn of the loop; the others start without it", async () => {
     const { present } = await beforeTheStart(9);
     // One account still sits at a live table of something else.
@@ -384,12 +570,16 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
     const client = await world.net.connect(present[4]);
     expect(client.table()?.view.cupId).toBe("another-cup");
 
+    // What the table is opened with is read again when it is: the deal attempt the database holds by then.
+    const blockedNo = Number(/\/0\/([123]):/u.exec(blocked[0]!)?.[1]);
+    await world.rows(`UPDATE cup_tables SET deal_attempt = 2 WHERE table_no = $1`, [blockedNo]);
     world.net.tables.dispose(elsewhere);
     const said = world.lines.length;
     await world.advanceTo(START + 3 * WAKE_INTERVAL_MS);
 
     // It is opened with the start the database holds, like the others.
     expect(world.opened).toHaveLength(3);
+    expect(world.opened[2]!.input).toMatchObject({ table: { tableNo: blockedNo }, dealAttempt: 2 });
     expect(client.table()?.view).toMatchObject({ cupId: CUP_ID, stage: 0, moment: { kind: "countdown", startsAt: START + GAP } });
     expect(world.lines).toHaveLength(said);
   });

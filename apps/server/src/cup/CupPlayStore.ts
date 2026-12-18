@@ -42,7 +42,6 @@ export interface TableToOpen {
   /** Names frozen at the start, by user id: one for every person at the table. */
   readonly displayNames: Readonly<Record<string, string>>;
   /** Its match is over and saved: there is nothing left to open. */
-  readonly complete: boolean;
 }
 
 /** The stage a running cup is in: all its tables are opened with. */

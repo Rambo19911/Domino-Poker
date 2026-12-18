@@ -260,6 +260,8 @@ describeIfPostgres("CUP_MODE on PostgreSQL", () => {
       ...options("on"),
       startLoop: (wake, intervalMs) => {
         expect(intervalMs).toBe(WAKE_INTERVAL_MS);
+        // The loop is the safety net of the cup's start: a start it has to make itself is at most this late.
+        expect(WAKE_INTERVAL_MS).toBeLessThanOrEqual(2_000);
         wakes.push(wake);
         return { kick: () => undefined, stop: stopLoop };
       }
@@ -331,8 +333,13 @@ describeIfPostgres("CUP_MODE on PostgreSQL", () => {
     try {
       const client = await net.connect(players[0]);
       expect(client.cupFrames()).toEqual([]);
+      const said = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
       await wakes[0]?.();
+
+      // The conductor's lines go to the server's log.
+      expect(said.mock.calls.map((call) => String(call[0]))).toEqual([expect.stringMatching(/^\[cup\] cup-2026-W51: started with a field of 9, 0 did not check in \(\d+ ms\)$/u)]);
+      said.mockRestore();
 
       const gap = cupRules.CUP_CONFIG.gapMs;
       const table = client.table()?.view;

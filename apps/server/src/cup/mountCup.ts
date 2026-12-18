@@ -75,7 +75,7 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
     pace: options.pace,
     ...(options.chatFilter !== undefined ? { chatFilter: options.chatFilter } : {})
   });
-  const { service, conductor, loop } = assembleCup({
+  const cup = assembleCup({
     store,
     money: wallet,
     tables,
@@ -87,18 +87,15 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
     tables,
     handler: createCupHandler({
       auth,
-      service,
+      service: cup.service,
       webOrigins: options.webOrigins,
       clock: options.clock,
       dev: options.dev,
       trustProxy: options.trustProxy
     }),
     stop: async () => {
-      await loop.stop();
-      conductor.stop();
+      await cup.stop();
       tables.stop();
-      // A table's write that was under way ends before the pool it uses does.
-      await conductor.settled();
       await store.close();
     }
   };
@@ -122,7 +119,13 @@ export interface CupParts {
  * One wake is one pass of each, registration first: an entry that was paid for
  * in the last instant before the start is settled before the field is fixed.
  */
-export function assembleCup(parts: CupParts): { readonly service: CupService; readonly conductor: CupConductor; readonly loop: WakeLoop } {
+export function assembleCup(parts: CupParts): {
+  readonly service: CupService;
+  readonly conductor: CupConductor;
+  readonly loop: WakeLoop;
+  /** Ends the loop and the conductor's timers, and resolves when nothing of theirs is under way: the store can be closed after it. */
+  stop(): Promise<void>;
+} {
   const service = new CupService({ store: parts.store, money: parts.money, clock: parts.clock });
   const held: { loop?: WakeLoop } = {};
   const conductor = new CupConductor({
@@ -140,6 +143,16 @@ export function assembleCup(parts: CupParts): { readonly service: CupService; re
       await conductor.conduct();
     }
   };
-  held.loop = parts.startLoop(wake, WAKE_INTERVAL_MS);
-  return { service, conductor, loop: held.loop };
+  const loop = parts.startLoop(wake, WAKE_INTERVAL_MS);
+  held.loop = loop;
+  return {
+    service,
+    conductor,
+    loop,
+    stop: async () => {
+      await loop.stop();
+      conductor.stop();
+      await conductor.settled();
+    }
+  };
 }
