@@ -68,7 +68,17 @@ export interface CupConfig {
   readonly checkInWindowMs: number;
   /** How long after the start the server may still begin the cup. */
   readonly startGraceMs: number;
-  /** Longest outage a running cup survives. */
+  /**
+   * How long the server may be unable to write before its tables say the cup
+   * is paused. From then on a move clock that runs out hands no seat to the
+   * autopilot.
+   */
+  readonly pauseAfterMs: number;
+  /**
+   * Longest outage a running cup survives: the time nobody could conduct it,
+   * the server down or the database out of reach. Past it the cup is cancelled
+   * and every fee goes back.
+   */
   readonly recoveryLimitMs: number;
   /** Prize shares of the final table, 1st place first. */
   readonly prizeWeights: readonly number[];
@@ -98,6 +108,7 @@ export const CUP_CONFIG: CupConfig = deepFreeze({
   gapMs: 60_000,
   checkInWindowMs: 15 * 60_000,
   startGraceMs: 10 * 60_000,
+  pauseAfterMs: 60_000,
   recoveryLimitMs: 10 * 60_000,
   prizeWeights: [50, 25, 15, 10],
   schedule: { weekday: 6, hour: 20, minute: 0, timeZone: "Europe/Riga" }

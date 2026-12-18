@@ -93,12 +93,29 @@ describe("dueTransition", () => {
     expect(dueTransition(cup, START + 60_000)).toEqual({ kind: "open_check_in", cupId: cup.id, rev: 0 });
   });
 
-  it("starts a cup in check-in at its start instant, not a millisecond earlier, and however late the wake comes", () => {
+  it("starts a cup in check-in at its start instant, not a millisecond earlier, and up to the end of its grace", () => {
     const cup = cupIn("check_in", { rev: 1 });
     expect(dueTransition(cup, OPENS)).toEqual({ kind: "none" });
     expect(dueTransition(cup, START - 1)).toEqual({ kind: "none" });
     expect(dueTransition(cup, START)).toEqual({ kind: "start", cupId: "cup-2026-W51", rev: 1 });
-    expect(dueTransition(cup, START + CUP_CONFIG.startGraceMs + 1)).toEqual({ kind: "start", cupId: "cup-2026-W51", rev: 1 });
+    expect(dueTransition(cup, START + CUP_CONFIG.startGraceMs)).toEqual({ kind: "start", cupId: "cup-2026-W51", rev: 1 });
+  });
+
+  it("cancels a cup whose start was missed by more than its grace (the server was down): every fee goes back", () => {
+    const cup = cupIn("check_in", { rev: 1 });
+    expect(dueTransition(cup, START + CUP_CONFIG.startGraceMs + 1)).toEqual({ kind: "cancel", cupId: "cup-2026-W51", rev: 1, reason: "start_missed" });
+  });
+
+  it("cancels a running cup that nobody could conduct for too long, and only a running one", () => {
+    const stage = { index: 1, tables: 2, complete: 2 };
+    expect(dueTransition(cupIn("running", { rev: 5 }), START + 1, stage, "too_long")).toEqual({ kind: "cancel", cupId: "cup-2026-W51", rev: 5, reason: "server_down" });
+    expect(dueTransition(cupIn("running", { rev: 5 }), START + 1, undefined, "too_long")).toEqual({ kind: "cancel", cupId: "cup-2026-W51", rev: 5, reason: "server_down" });
+    // A pause the cup lives through changes nothing.
+    expect(dueTransition(cupIn("running", { rev: 5 }), START + 1, stage, "paused").kind).toBe("end_stage");
+    expect(dueTransition(cupIn("running", { rev: 5 }), START + 1, stage, "none").kind).toBe("end_stage");
+    // A cup that is not running is not played: being down did nothing to it.
+    expect(dueTransition(cupIn("finished", { rev: 9 }), START + 1, undefined, "too_long").kind).toBe("pay");
+    expect(dueTransition(cupIn("check_in", { rev: 1 }), START, undefined, "too_long").kind).toBe("start");
   });
 
   it("does not start a cup whose check-in has not been opened yet: check-in is opened first", () => {
@@ -145,7 +162,7 @@ describe("isOver", () => {
 
 describe("the reasons a cup is cancelled for", () => {
   it("are the ones the database may hold", () => {
-    expect(CANCEL_REASONS).toEqual(["below_min_field"]);
+    expect(CANCEL_REASONS).toEqual(["below_min_field", "start_missed", "server_down"]);
   });
 });
 

@@ -101,8 +101,26 @@ export type SeatView =
  */
 export type PublicGame = Omit<PublicSnapshot, "gameId" | "players">;
 
+/**
+ * What a table tells beside its moment, each only while it holds. Codes and
+ * numbers only: the words are the client's.
+ */
+export interface TableNotices {
+  /**
+   * The server was restarted and the table rebuilt: round `round` was dealt
+   * anew (round 1 after a countdown that starts again), and the points of the
+   * rounds before it are kept. There for the rest of the match.
+   */
+  readonly recovered?: { readonly round: number };
+  /**
+   * The server cannot save the table: it will not deal another round until it
+   * can, and a move clock that runs out meanwhile hands no seat to the autopilot.
+   */
+  readonly paused?: true;
+}
+
 /** `PublicSnapshot` of the glossary: the table without anybody's tiles. */
-export interface PublicTableView extends TableKey {
+export interface PublicTableView extends TableKey, TableNotices {
   readonly moment: TableMoment;
   readonly seats: Four<SeatView>;
   readonly game: PublicGame;
@@ -156,7 +174,8 @@ export function publicTableView(
   key: TableKey,
   seats: Four<SeatAtTable>,
   snapshot: PublicSnapshot,
-  moment: TableMoment
+  moment: TableMoment,
+  notices: TableNotices = {}
 ): PublicTableView {
   const { gameId: _gameId, players, deadlineAt, ...game } = snapshot;
   const clockRuns = isWaitedFor(seats[snapshot.currentPlayerIndex]);
@@ -180,6 +199,8 @@ export function publicTableView(
     stage: key.stage,
     tableNo: key.tableNo,
     moment,
+    ...(notices.recovered !== undefined ? { recovered: notices.recovered } : {}),
+    ...(notices.paused === true ? { paused: true } : {}),
     seats: [seatView(seats[0]), seatView(seats[1]), seatView(seats[2]), seatView(seats[3])],
     game: clockRuns ? { ...game, deadlineAt } : game
   };
@@ -193,7 +214,8 @@ export function seatTableView(
   key: TableKey,
   seats: Four<SeatAtTable>,
   snapshot: PlayerSnapshot,
-  moment: TableMoment
+  moment: TableMoment,
+  notices: TableNotices = {}
 ): SeatTableView {
   const { viewerPlayerId, hand, ...publicSnapshot } = snapshot;
   const viewer = seats[snapshot.players.findIndex((player) => player.playerId === viewerPlayerId)];
@@ -201,7 +223,7 @@ export function seatTableView(
     throw new Error(`The viewer of the snapshot (${viewerPlayerId}) is not at the table.`);
   }
   return {
-    ...publicTableView(key, seats, publicSnapshot, moment),
+    ...publicTableView(key, seats, publicSnapshot, moment, notices),
     you: { seat: viewer.seat, hand: isDealt(moment) ? hand : [] }
   };
 }

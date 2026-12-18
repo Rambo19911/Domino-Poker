@@ -20,6 +20,7 @@ describe("CUP_CONFIG", () => {
       gapMs: 60_000,
       checkInWindowMs: 15 * 60_000,
       startGraceMs: 10 * 60_000,
+      pauseAfterMs: 60_000,
       recoveryLimitMs: 10 * 60_000,
       prizeWeights: [50, 25, 15, 10],
       schedule: { weekday: 6, hour: 20, minute: 0, timeZone: "Europe/Riga" }

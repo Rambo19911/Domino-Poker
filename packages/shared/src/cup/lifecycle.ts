@@ -12,6 +12,7 @@
  * the seed is shown, and the cup after it is the current one.
  */
 import { CUP_CONFIG } from "./config.js";
+import type { Outage } from "./recovery.js";
 import { cupId, deadlines, localTime, nextStart, type LocalDateTime } from "./schedule.js";
 
 export const CUP_STATES = [
@@ -25,8 +26,12 @@ export const CUP_STATES = [
 ] as const;
 export type CupState = (typeof CUP_STATES)[number];
 
-/** Why a cup was cancelled, as the database keeps it. */
-export const CANCEL_REASONS = ["below_min_field"] as const;
+/**
+ * Why a cup was cancelled, as the database keeps it: fewer than the smallest
+ * field checked in; its start was missed by more than its grace (the server
+ * was down); or nobody could conduct it for longer than a running cup survives.
+ */
+export const CANCEL_REASONS = ["below_min_field", "start_missed", "server_down"] as const;
 export type CancelReason = (typeof CANCEL_REASONS)[number];
 
 /**
@@ -74,6 +79,8 @@ export type Transition =
   | { readonly kind: "pay"; readonly cupId: string; readonly rev: number }
   /** The cup was cancelled: every fee it holds goes back, and the cup is `refunded`. */
   | { readonly kind: "refund"; readonly cupId: string; readonly rev: number }
+  /** A cup in check-in or running cannot go on: it is cancelled, and refunded after. */
+  | { readonly kind: "cancel"; readonly cupId: string; readonly rev: number; readonly reason: Exclude<CancelReason, "below_min_field"> }
   | { readonly kind: "none" };
 
 /** The cup of the first start after `now`, as it is created. */
@@ -152,13 +159,24 @@ export function doors(cup: Cup, now: number): Doors {
  * stage a running cup is in; without it nothing is due for a running cup. A
  * finished cup is paid and a cancelled one refunded as soon as anyone looks;
  * a cup that is over stays as it is.
+ *
+ * A start missed by more than `startGraceMs` cancels the cup: nobody waits that
+ * long for a start that was promised. `down` is how long nobody could conduct
+ * the cups, as `outage` judges it; a running cup that was down too long is
+ * cancelled.
  */
-export function dueTransition(cup: Cup, now: number, stage?: StageProgress): Transition {
+export function dueTransition(cup: Cup, now: number, stage?: StageProgress, down: Outage = "none"): Transition {
   if (cup.state === "registration" && checkInOpen(cup, now)) {
     return { kind: "open_check_in", cupId: cup.id, rev: cup.rev };
   }
+  if (cup.state === "check_in" && now > deadlines(cup.startsAt).startGraceEndsAt) {
+    return { kind: "cancel", cupId: cup.id, rev: cup.rev, reason: "start_missed" };
+  }
   if (cup.state === "check_in" && now >= cup.startsAt) {
     return { kind: "start", cupId: cup.id, rev: cup.rev };
+  }
+  if (cup.state === "running" && down === "too_long") {
+    return { kind: "cancel", cupId: cup.id, rev: cup.rev, reason: "server_down" };
   }
   if (cup.state === "running" && stage !== undefined && stage.complete >= stage.tables) {
     return { kind: "end_stage", cupId: cup.id, rev: cup.rev, stage: stage.index };

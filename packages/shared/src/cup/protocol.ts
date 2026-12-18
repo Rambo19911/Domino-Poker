@@ -133,7 +133,15 @@ const game = z.object({
 });
 
 /** `PublicTableView` of `table`: the table as anyone sees it. */
-const tableInPublic = { ...tableKey, moment, seats: z.tuple([seat, seat, seat, seat]).readonly(), game };
+const tableInPublic = {
+  ...tableKey,
+  moment,
+  /** `TableNotices` of `table`. */
+  recovered: z.object({ round: z.number().int().min(1) }).optional(),
+  paused: z.literal(true).optional(),
+  seats: z.tuple([seat, seat, seat, seat]).readonly(),
+  game
+};
 
 /** `SeatTableView` of `table`: the table as anyone sees it and the viewer's own hand. */
 const seatTableView = z.object({ ...tableInPublic, you: z.object({ seat: seatNo, hand: z.array(tile).readonly() }) });

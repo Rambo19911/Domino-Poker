@@ -7,6 +7,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import type { SeatControl } from "../../src/cup/control.js";
+import { tableServerMessageSchema } from "../../src/cup/protocol.js";
 import { rankTable } from "../../src/cup/rank.js";
 import { tieKey } from "../../src/cup/seed.js";
 import {
@@ -304,6 +305,33 @@ describe("the moment in the views", () => {
 
     expect(view.seats.map((seat) => seat.handCount)).toEqual([7, 7, 7, 7]);
     expect(view.you.hand).toEqual(state.coreState.players[1]!.hand);
+  });
+});
+
+describe("what a table tells beside its moment: rebuilt after a restart, paused while the server cannot save", () => {
+  const state = freshGame();
+
+  it("a table as it was drawn tells neither", () => {
+    const view = publicTableView(KEY, SEATS, createPublicSnapshot(state), PLAY);
+    expect(view).not.toHaveProperty("recovered");
+    expect(view).not.toHaveProperty("paused");
+  });
+
+  it("a rebuilt table names the round it dealt anew, to every seat and to anyone who watches", () => {
+    const notices = { recovered: { round: 4 } };
+    expect(publicTableView(KEY, SEATS, createPublicSnapshot(state), PLAY, notices).recovered).toEqual({ round: 4 });
+    expect(seatTableView(KEY, SEATS, createPlayerSnapshot(state, "2"), PLAY, notices).recovered).toEqual({ round: 4 });
+  });
+
+  it("a paused table says so, to every seat and to anyone who watches", () => {
+    expect(seatTableView(KEY, SEATS, createPlayerSnapshot(state, "2"), PLAY, { paused: true }).paused).toBe(true);
+    expect(publicTableView(KEY, SEATS, createPublicSnapshot(state), PLAY, { paused: true }).paused).toBe(true);
+  });
+
+  it("both go over the wire as they are", () => {
+    const view = seatTableView(KEY, SEATS, createPlayerSnapshot(state, "2"), PLAY, { recovered: { round: 2 }, paused: true });
+    const message = { type: "CUP_TABLE", v: 1, serverNow: 1, events: [], view };
+    expect(tableServerMessageSchema.parse(JSON.parse(JSON.stringify(message)))).toEqual(JSON.parse(JSON.stringify(message)));
   });
 });
 
