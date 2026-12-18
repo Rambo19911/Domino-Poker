@@ -1,0 +1,98 @@
+# Caddy for the Docker test environment (npm run cup:up, see deploy/DOCKER.md).
+#
+# The path split is the one in deploy/Caddyfile.example, which mirrors the live VPS.
+# KEEP THE ROUTES IN SYNC: `npm run cup:smoke` reads the server routes from
+# Caddyfile.example and fails if one of them does not reach the game server here.
+#
+# Differences from production, all on purpose:
+# - Upstreams are Compose service names (server, web, admin), not 127.0.0.1.
+# - Certificates come from Caddy's own local authority (`tls internal`), not Let's Encrypt.
+# - The admin portal has its own port instead of its own subdomain.
+# - HSTS is removed (see below). No crawler log, no www redirect.
+{
+	# A browser sends no server name (SNI) when the address is an IP, as on a phone
+	# using the LAN address. Caddy then needs to be told which certificate to present.
+	default_sni {$CUP_DEFAULT_SNI}
+
+	# Caddy would try to add its root certificate to the trust store of its own
+	# container. Nobody browses from there.
+	skip_install_trust
+}
+
+# Server API routes: the client address the server sees is the one Caddy saw
+# (same `header_up` as production; the server runs with TRUST_PROXY=true).
+(to_server) {
+	reverse_proxy {args[0]} server:4000 {
+		header_up X-Forwarded-For {http.request.remote.host}
+	}
+}
+
+# The Next apps send HSTS (apps/web/securityHeaders.ts). In production that is right.
+# Here it must not reach the browser: once the root certificate is trusted, Chrome
+# would remember "localhost is HTTPS only" for a year, on EVERY port, and local
+# development on http://localhost:3000 would stop working.
+(no_hsts) {
+	header -Strict-Transport-Security
+}
+
+# --- Game origin: https://localhost:8443 and, with a LAN address, https://<LAN>:8443 ---
+{$CUP_GAME_SITES} {
+	tls internal
+	encode zstd gzip
+	import no_hsts
+
+	@metrics path /metrics
+	respond @metrics 403
+
+	reverse_proxy /ws* server:4000
+
+	import to_server /auth/*
+	import to_server /chat/*
+	import to_server /sp/*
+	import to_server /stats*
+	import to_server /contact
+	import to_server /daily/*
+	import to_server /store*
+	import to_server /weekly/*
+	import to_server /slots/*
+
+	reverse_proxy web:3000
+}
+
+# --- Admin origin (production: admin.<domain>) ---
+https://localhost:8444 {
+	tls internal
+	encode zstd gzip
+	import no_hsts
+
+	header X-Robots-Tag "noindex, nofollow, noarchive"
+	respond /robots.txt <<ROBOTS
+		User-agent: *
+		Disallow: /
+		ROBOTS 200
+
+	import to_server /admin/*
+	import to_server /auth/avatar/*
+
+	reverse_proxy admin:3001
+}
+
+# --- Helper, plain HTTP. Not part of production. ---
+# /caddy-root.crt  the root certificate, so a phone (and cup:smoke) can trust the
+#                  HTTPS origins above.
+# /health          the game server's health endpoint. Production does not route it;
+#                  it lives here so the game origin keeps the production path split.
+http://:8480 {
+	handle /caddy-root.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		file_server
+	}
+	handle /health {
+		reverse_proxy server:4000
+	}
+	handle {
+		respond 404
+	}
+}

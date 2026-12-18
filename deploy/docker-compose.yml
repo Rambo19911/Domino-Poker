@@ -1,0 +1,132 @@
+# Docker test environment: the game as it runs on the VPS, on this PC.
+# Start it with `npm run cup:up` (see deploy/DOCKER.md), not with `docker compose up`:
+# the script detects the LAN address for the phone and seeds the test accounts.
+# Reading commands work directly: docker compose -f deploy/docker-compose.yml logs server
+#
+# VPS:  Caddy -> web :3000 | admin :3001 | server :4000 -> PostgreSQL, under systemd.
+# Here: the same five processes, one container each. Only Caddy publishes ports.
+
+name: domino-cup
+
+# While a container starts, its check runs every 2 seconds and failures do not count,
+# so `docker compose up --wait` returns as soon as the service really answers.
+# After that it runs every 10 seconds, to stay out of the way of a long rehearsal.
+x-health-timing: &health-timing
+  start_period: 120s
+  start_interval: 2s
+  interval: 10s
+  timeout: 5s
+  retries: 3
+
+services:
+  db:
+    image: postgres:17-alpine
+    env_file: docker.env.example
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    restart: on-failure
+    healthcheck:
+      <<: *health-timing
+      # Over TCP on purpose: while the image initialises a new database it runs a
+      # temporary server on the Unix socket only, and that one must not count as ready.
+      test: ["CMD-SHELL", "pg_isready --host 127.0.0.1 --username \"$$POSTGRES_USER\" --dbname \"$$POSTGRES_DB\""]
+
+  server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    env_file: docker.env.example
+    environment:
+      # Exact origins, like WEB_ORIGIN / ADMIN_WEB_ORIGIN on the VPS. CUP_LAN_IP comes
+      # from `npm run cup:up`; without it only localhost is allowed.
+      WEB_ORIGIN: https://localhost:8443${CUP_LAN_IP:+,https://${CUP_LAN_IP}:8443}
+      ADMIN_WEB_ORIGIN: https://localhost:8444
+    volumes:
+      # The seed is mounted, not baked into the image: the image stays the one that
+      # deploy/Dockerfile builds. `npm run cup:up` runs /cup/seed.mjs after the start.
+      - ../scripts/cup/seed.mjs:/cup/seed.mjs:ro
+      - ./docker.seed.json:/cup/seed.json:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    # systemd: Restart=on-failure
+    restart: on-failure
+    healthcheck:
+      <<: *health-timing
+      # /health answers 200 only when the database answers too.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+      args:
+        NEXT_APP: web
+        NEXT_PORT: "3000"
+        # Relative by default, so one build serves localhost and the LAN address.
+        # CUP_WS_URL=wss://localhost:8443/ws builds the absolute form the VPS uses.
+        NEXT_PUBLIC_MP_WS_URL: ${CUP_WS_URL:-/ws}
+    restart: on-failure
+    healthcheck:
+      <<: *health-timing
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/manifest.webmanifest').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+
+  admin:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+      args:
+        NEXT_APP: admin
+        NEXT_PORT: "3001"
+    restart: on-failure
+    healthcheck:
+      <<: *health-timing
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+
+  caddy:
+    image: caddy:2
+    environment:
+      # Site addresses for the game origin; Caddy signs a certificate for each.
+      CUP_GAME_SITES: https://localhost:8443${CUP_LAN_IP:+, https://${CUP_LAN_IP}:8443}
+      # Browsers send no server name when the address is an IP, so Caddy needs to be
+      # told which certificate to use then.
+      CUP_DEFAULT_SNI: ${CUP_LAN_IP:-localhost}
+    ports:
+      - "8443:8443" # game origin, reachable from the LAN (phone)
+      - "127.0.0.1:8444:8444" # admin origin, this PC only
+      - "8480:8480" # plain HTTP: Caddy's root certificate and /health
+    volumes:
+      - ./Caddyfile.docker:/etc/caddy/Caddyfile:ro
+      # Caddy's own certificate authority. Kept across cup:down and cup:reset, so a
+      # phone that trusts the root certificate keeps trusting it.
+      - caddy-data:/data
+    depends_on:
+      server:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+      admin:
+        condition: service_healthy
+    restart: on-failure
+    healthcheck:
+      <<: *health-timing
+      # A real HTTPS request through to the web client for each name the game origin
+      # has, verified against Caddy's own root certificate: ready only when every site
+      # certificate exists and is valid. A request to an IP address sends no server
+      # name, exactly like a phone, so it also proves default_sni.
+      test:
+        - CMD-SHELL
+        - >-
+          for host in localhost "$$CUP_DEFAULT_SNI"; do
+          curl --fail --silent --show-error --output /dev/null
+          --cacert /data/caddy/pki/authorities/local/root.crt
+          --connect-to "$$host:8443:127.0.0.1:8443"
+          "https://$$host:8443/manifest.webmanifest" || exit 1;
+          done
+
+volumes:
+  db-data:
+    # Fixed name: `npm run cup:reset` removes exactly this volume.
+    name: domino-cup-db
+  caddy-data:
+    name: domino-cup-caddy
