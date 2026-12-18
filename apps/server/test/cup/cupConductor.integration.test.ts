@@ -122,27 +122,38 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
     world.wakeFailures.length = 0;
   });
 
-  it("a field of 8 is cancelled at the start: no table is opened, the fees stay held, and the view says so to everyone", async () => {
+  it("a field of 8 is cancelled at the start and refunded in the same instant: no table is opened, every fee is back, and the view says so to everyone", async () => {
     const { present, absent } = await beforeTheStart(8, 2);
     const clients = await world.net.connectAll(present);
+    expect(await world.feesHeld()).toBe(10 * FEE);
 
-    await world.advanceTo(START + 10 * WAKE_INTERVAL_MS);
+    await world.advanceTo(START);
 
-    expect(await world.cup()).toMatchObject({ state: "cancelled", stage_idx: null, cancel_reason: "below_min_field" });
+    // The pass that cancelled the cup asked for the one that returned the fees: no turn of the loop was waited for.
+    expect(world.clock.now()).toBe(START);
+    expect(await world.cup()).toMatchObject({ state: "refunded", stage_idx: null, cancel_reason: "below_min_field" });
     expect(world.opened).toEqual([]);
     expect(clients.flatMap((client) => client.cupFrames())).toEqual([]);
-    expect(world.lines).toEqual([expect.stringMatching(/^\[cup\] cup-2026-W51: cancelled at its start, below_min_field \(\d+ ms\)$/u)]);
-    expect((await world.service.current()).cup).toMatchObject({ id: CUP_ID, state: "cancelled" });
+    expect(world.lines).toEqual([
+      expect.stringMatching(/^\[cup\] cup-2026-W51: cancelled at its start, below_min_field \(\d+ ms\)$/u),
+      expect.stringMatching(/^\[cup\] cup-2026-W51: refunded, every fee is returned \(\d+ ms\)$/u)
+    ]);
+    expect(await world.feesHeld()).toBe(0);
+    expect(await world.balances([...present, ...absent])).toEqual(Array.from({ length: 10 }, () => FEE));
+    // Next week's cup is everyone's current cup, and the cancelled one is told beside it.
+    const anyone = await world.service.current();
+    expect(anyone.cup).toMatchObject({ id: "cup-2026-W52", state: "registration", entries: 0 });
+    expect(anyone.last).toMatchObject({ id: CUP_ID, state: "refunded", cancelReason: "below_min_field", fieldSize: 8 });
     const mine = await world.service.current(present[0]);
-    expect(mine.me).toMatchObject({ entry: { state: "checked_in" }, balance: 0 });
+    expect(mine.me).toMatchObject({ entry: null, balance: FEE, last: { kind: "refunded", amount: FEE } });
     expect(mine.me?.standing).toBeUndefined();
-    expect((await world.service.current(absent[0])).me?.entry?.state).toBe("no_show");
-    // Refunds are the next slice's: until then the cup holds every fee it took.
-    expect(await world.feesHeld()).toBe(10 * FEE);
-    // Nothing a cancelled cup allows: every command is refused, and nothing is written.
-    expect((await world.service.checkIn(absent[1]!, CUP_ID)).ok).toBe(false);
-    expect((await world.service.withdraw(present[1]!, CUP_ID)).ok).toBe(false);
-    expect(await world.feesHeld()).toBe(10 * FEE);
+    expect((await world.service.current(absent[0])).me?.last).toEqual({ kind: "refunded", amount: FEE });
+    // Nothing a refunded cup allows: every command is refused, and nothing is written.
+    expect(await world.service.checkIn(absent[1]!, CUP_ID)).toEqual({ ok: false, code: "CUP_NOT_CURRENT" });
+    expect(await world.service.withdraw(present[1]!, CUP_ID)).toEqual({ ok: false, code: "CUP_NOT_CURRENT" });
+    await world.advanceTo(START + 10 * WAKE_INTERVAL_MS);
+    expect(await world.feesHeld()).toBe(0);
+    expect(world.lines).toHaveLength(2);
   });
 
   it("each round that ends is saved before the next is dealt: the checkpoint and the table's round, in the database", async () => {
@@ -293,7 +304,7 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
     expect(out.watch(key(1, 1))).toMatchObject({ ok: true });
   });
 
-  it("the final ends: the four finalists have their places, the cup is finished and stays so, and its last table is closed", async () => {
+  it("the final ends: the four finalists have their places and, in the same instant, their prizes; the cup is paid and stays so, and its last table is closed", async () => {
     const { present } = await beforeTheStart(9);
     await world.advanceTo(START);
     await world.run(stageOver(0));
@@ -302,30 +313,70 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
     await world.run(stageOver(1));
 
     const endedAt = world.clock.now();
-    expect(await world.cup()).toMatchObject({ state: "finished", stage_idx: null, field_size: 9 });
+    // The pass that ended the final asked for the one that paid: no turn of the loop was waited for.
+    await world.settle();
+    expect(world.clock.now()).toBe(endedAt);
+    expect(await world.cup()).toMatchObject({ state: "paid", stage_idx: null, field_size: 9 });
     expect(world.closed.at(-1)).toEqual(key(1, 1));
-    expect(world.lines.at(-1)).toMatch(/^\[cup\] cup-2026-W51: the final is over, the cup is finished \(\d+ ms\)$/u);
+    expect(world.lines.slice(-2)).toEqual([
+      expect.stringMatching(/^\[cup\] cup-2026-W51: the final is over, the cup is finished \(\d+ ms\)$/u),
+      expect.stringMatching(/^\[cup\] cup-2026-W51: paid, a pool of 380000 to its four finalists \(\d+ ms\)$/u)
+    ]);
     const places = new Map((await world.entries()).filter((row) => row.state === "finalist").map((row) => [row.user_id, row.final_place]));
     expect([...places.values()].sort()).toEqual([1, 2, 3, 4]);
+    // Nine fees and the guarantee, split 50, 25, 15 and 10 of a hundred.
+    const prizeOf = [0, 190_000, 95_000, 57_000, 38_000];
     for (const client of finalists) {
       const last = client.table()!.view;
       expect(last.moment.kind).toBe("over");
       expect(last.game.currentRound).toBe(40);
       expect(client.closedTables().map((closed) => closed.stage)).toEqual([1]);
-      expect((await world.service.current(client.userId)).me?.standing).toEqual({ kind: "finalist", place: places.get(client.userId!) });
+      const place = places.get(client.userId!)!;
+      expect((await world.service.current(client.userId)).me).toMatchObject({ entry: null, balance: prizeOf[place], last: { kind: "finalist", place, prize: prizeOf[place] } });
       // Who has more points in the final has the better place.
       const points = last.seats[last.you.seat].points;
       const better = finalists.filter((rival) => rival.table()!.view.seats[rival.table()!.view.you.seat].points > points).length;
       expect(places.get(client.userId!)).toBeGreaterThanOrEqual(better + 1);
     }
-    expect((await world.service.current(present[0])).cup).toMatchObject({ id: CUP_ID, state: "finished" });
+    // Next week's cup, there since this one started, is the current cup now; this one is told beside it.
+    const told = await world.service.current(present[0]);
+    expect(told.cup).toMatchObject({ id: "cup-2026-W52", state: "registration" });
+    expect(told.last).toMatchObject({ id: CUP_ID, state: "paid", fieldSize: 9, prizePool: 380_000 });
+    expect((told.last as cup.SettledCup & { state: "paid" }).places.map((place) => [place.place, place.prize])).toEqual([1, 2, 3, 4].map((place) => [place, prizeOf[place]]));
 
-    // Nothing more is due for a finished cup: the loop turns, and nothing is written or said.
-    const before = { cup: await world.cup(), lines: world.lines.length, opened: world.opened.length };
+    // Nothing more is due for a paid cup: the loop turns, and nothing is written or said.
+    const before = { cup: await world.cup(), lines: world.lines.length, opened: world.opened.length, ledger: await world.ledger() };
     await world.advanceTo(endedAt + 30 * WAKE_INTERVAL_MS);
-    expect({ cup: await world.cup(), lines: world.lines.length, opened: world.opened.length }).toEqual(before);
+    expect({ cup: await world.cup(), lines: world.lines.length, opened: world.opened.length, ledger: await world.ledger() }).toEqual(before);
+    // The cup holds the nine fees for good: they are in the prizes.
     expect(await world.feesHeld()).toBe(9 * FEE);
+    expect(before.ledger.filter((row) => row.reason === "cup_prize").reduce((sum, row) => sum + row.delta, 0)).toBe(380_000);
   }, 120_000);
+
+  it("a stage that is not drawn yet plays as many rounds as its row holds when it is drawn: a final of one round ends the cup", async () => {
+    await beforeTheStart(9);
+    await world.advanceTo(START);
+    // What `npm run cup:short` does in the test environment, and nothing in the server.
+    await world.rows(`UPDATE cup_stages SET rounds = 1 WHERE cup_id = $1 AND state = 'pending'`, [CUP_ID]);
+
+    await world.run(stageOver(1));
+    await world.settle();
+
+    expect(world.opened.map((table) => [table.input.table.stage, table.input.rounds])).toEqual([
+      [0, 7],
+      [0, 7],
+      [0, 7],
+      [1, 1]
+    ]);
+    expect((await world.tables()).map((row) => [row.stage_idx, row.state, row.round_no])).toEqual([
+      [0, "complete", 7],
+      [0, "complete", 7],
+      [0, "complete", 7],
+      [1, "complete", 1]
+    ]);
+    expect(await world.cup()).toMatchObject({ state: "paid", field_size: 9 });
+    expect((await world.entries()).filter((row) => row.state === "finalist").map((row) => row.final_place).sort()).toEqual([1, 2, 3, 4]);
+  }, 60_000);
 
   it("the end of a stage that fails is made by the wake loop's next turn", async () => {
     await beforeTheStart(9);

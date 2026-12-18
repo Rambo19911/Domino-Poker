@@ -5,9 +5,11 @@ import { CupInvariantError, type CupPlayStore, type StageToOpen, type TableToOpe
 import type { CupTableInput } from "./CupTableHost.js";
 import type { CupTables, CupTableSink } from "./CupTables.js";
 import { failureKind } from "./failureKind.js";
+import { settleCup, type SettlementDeps } from "./settleCup.js";
 
 /**
- * Plays a cup from its start instant to the end of its final.
+ * Plays a cup from its start instant to the end of its final, and has its
+ * money settled after it.
  *
  * It decides nothing. One pass (`conduct`) asks `cup.dueTransition` what is due
  * for every cup in play and has the store write what the pure decision says, in
@@ -21,6 +23,11 @@ import { failureKind } from "./failureKind.js";
  * checkpoints and its result are written as they come, each table's own rows,
  * and a write that fails is tried again until it succeeds: the table deals its
  * next round only when the round before is saved.
+ *
+ * Money. A cup that is finished or cancelled is settled by the pass that finds
+ * it so (`settleCup`): the pass that ended the final or cancelled the cup asks
+ * for that pass at once. A settlement that could not finish is taken up again
+ * by every pass until it has.
  *
  * What lives only here is what a restart must not carry over: which tables this
  * process has open, which drawn stage it still has to open, and which cup it
@@ -36,6 +43,8 @@ export const TABLE_WRITE_RETRY_MS: readonly number[] = [250, 500, 1_000, 2_000, 
 
 export interface CupConductorDeps {
   readonly store: CupPlayStore;
+  /** The wallet's two writes a settlement makes. */
+  readonly money: SettlementDeps["money"];
   readonly tables: Pick<CupTables, "open" | "checkpointSaved" | "dispose">;
   readonly clock: Clock;
   /** One timer for the hint at the start instant, and one for each open table's retries. */
@@ -58,6 +67,7 @@ const nameOf = (key: cup.TableKey): string => `${key.cupId}/${key.stage}/${key.t
 
 export class CupConductor {
   private readonly store: CupPlayStore;
+  private readonly money: SettlementDeps["money"];
   private readonly tables: CupConductorDeps["tables"];
   private readonly clock: Clock;
   private readonly createScheduler: () => TurnTimerScheduler;
@@ -75,6 +85,7 @@ export class CupConductor {
 
   constructor(deps: CupConductorDeps) {
     this.store = deps.store;
+    this.money = deps.money;
     this.tables = deps.tables;
     this.clock = deps.clock;
     this.createScheduler = deps.createScheduler;
@@ -98,10 +109,12 @@ export class CupConductor {
     }
     for (const { cup: row, stage } of inPlay) {
       const now = this.clock();
-      await this.attempt(row.id, () => this.apply(cup.dueTransition(row, now, stage), now), failures);
+      const due = cup.dueTransition(row, now, stage);
+      const unwritten = due.kind === "pay" || due.kind === "refund" ? "its money is not settled" : "nothing was written";
+      await this.attempt(row.id, unwritten, () => this.apply(due, now), failures);
     }
     for (const cupId of [...this.toOpen]) {
-      await this.attempt(cupId, () => this.openStage(cupId), failures);
+      await this.attempt(cupId, "nothing was written", () => this.openStage(cupId), failures);
     }
     if (failures.length > 0) {
       throw failures[0];
@@ -124,7 +137,8 @@ export class CupConductor {
     this.open.clear();
   }
 
-  private async attempt(cupId: string, work: () => Promise<void>, failures: unknown[]): Promise<void> {
+  /** `unwritten` is what a cup that stops here is left with, for the line that says so. */
+  private async attempt(cupId: string, unwritten: string, work: () => Promise<void>, failures: unknown[]): Promise<void> {
     if (this.halted.has(cupId)) {
       return;
     }
@@ -133,7 +147,7 @@ export class CupConductor {
     } catch (error) {
       if (error instanceof CupInvariantError) {
         this.halted.add(cupId);
-        this.log(`[cup] ${cupId}: STOPPED, nothing was written: ${error.problem}. The cup stays as it is until the server is restarted.`);
+        this.log(`[cup] ${cupId}: STOPPED, ${unwritten}: ${error.problem}. The cup stays as it is until the server is restarted.`);
         return;
       }
       failures.push(error);
@@ -150,6 +164,8 @@ export class CupConductor {
         this.log(`[cup] ${due.cupId}: started with a field of ${decision.players.length}, ${decision.noShows.length} did not check in (${took()})`);
       } else if (decision !== undefined) {
         this.log(`[cup] ${due.cupId}: cancelled at its start, ${decision.reason} (${took()})`);
+        // Its fees go back in the pass that follows.
+        this.wakeNow();
       }
     }
     if (due.kind === "end_stage") {
@@ -169,6 +185,22 @@ export class CupConductor {
         this.log(`[cup] ${due.cupId}: stage ${due.stage} is over, ${decision.advancers.length} go on (${took()})`);
       } else {
         this.log(`[cup] ${due.cupId}: the final is over, the cup is finished (${took()})`);
+        // Its prizes are paid in the pass that follows.
+        this.wakeNow();
+      }
+    }
+    if (due.kind === "pay" || due.kind === "refund") {
+      const settled = await settleCup({ store: this.store, money: this.money, log: this.log }, due);
+      if (settled?.kind === "paid") {
+        this.log(`[cup] ${due.cupId}: paid, a pool of ${settled.pool} to its four finalists (${took()})`);
+      } else if (settled?.kind === "refunded") {
+        this.log(`[cup] ${due.cupId}: refunded, every fee is returned (${took()})`);
+      } else if (settled?.kind === "wait") {
+        this.log(`[cup] ${due.cupId}: not paid yet, fees held by registrations that stopped half way: ${settled.unsettled}`);
+      }
+      if (settled?.kind === "paid" || settled?.kind === "refunded") {
+        // The cup is over: the pass that follows creates the next one, if it is not there yet.
+        this.wakeNow();
       }
     }
   }

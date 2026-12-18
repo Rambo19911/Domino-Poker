@@ -15,7 +15,8 @@ interface Body {
   readonly error?: string;
   readonly now?: number;
   readonly cup?: Record<string, unknown>;
-  readonly me?: { readonly entry: unknown; readonly balance: number; readonly actions: Record<string, unknown> };
+  readonly last?: Record<string, unknown>;
+  readonly me?: { readonly entry: unknown; readonly balance: number; readonly actions: Record<string, unknown>; readonly last?: unknown };
 }
 
 describeIfPostgres("Weekly Cup HTTP routes (real PostgreSQL)", () => {
@@ -227,6 +228,47 @@ describeIfPostgres("Weekly Cup HTTP routes (real PostgreSQL)", () => {
     expect(publicView.body.cup?.seedCommitment).toBe(row?.seed_commit);
     expect(response.text + publicView.text).not.toContain(row?.seed);
     expect(response.text + publicView.text).not.toMatch(/"seed"/u);
+  });
+
+  it("GET /cup/current tells the cup that is over beside the next one: its seed only now, and to the account that its fee came back", async () => {
+    const alice = await signedIn("alice", RICH);
+    await command("register", alice.token);
+    world.clock.now = OPENS;
+    await command("check-in", alice.token);
+    const [row] = await world.cups();
+    // The slices that start and settle a cup: it is cancelled, the fee goes back, and the cup is refunded.
+    await world.schema.sql.query(`UPDATE cups SET state = 'cancelled', cancel_reason = 'below_min_field', rev = rev + 1 WHERE id = $1`, [CUP_ID]);
+    const cancelled = [await call("GET", "/cup/current"), await call("GET", "/cup/current", { token: alice.token })];
+    await world.wallet.refundCupEntry(alice.id, `${CUP_ID}:1`, FEE);
+    await world.schema.sql.query(`UPDATE cups SET state = 'refunded', rev = rev + 1 WHERE id = $1`, [CUP_ID]);
+
+    const anyone = await call("GET", "/cup/current");
+    const mine = await call("GET", "/cup/current", { token: alice.token });
+
+    for (const answer of cancelled) {
+      expect(answer.body.cup).toMatchObject({ id: CUP_ID, state: "cancelled", cancelReason: "below_min_field", seedCommitment: row?.seed_commit });
+      expect(answer.text).not.toContain(row?.seed);
+      expect(answer.text).not.toMatch(/"seed"|"last"/u);
+    }
+    expect(anyone.status).toBe(200);
+    expect(anyone.body.cup).toMatchObject({ id: "cup-2026-W52", state: "registration", entries: 0, seedCommitment: null, cancelReason: null });
+    expect(anyone.body.last).toEqual({
+      id: CUP_ID,
+      localStart: "2026-12-19T20:00",
+      timeZone: "Europe/Riga",
+      startsAt: START,
+      fieldSize: 1,
+      state: "refunded",
+      cancelReason: "below_min_field",
+      seedCommitment: row?.seed_commit,
+      seed: row?.seed
+    });
+    expect(anyone.body.me).toBeUndefined();
+    expect(mine.body.last).toEqual(anyone.body.last);
+    expect(mine.body.me).toMatchObject({ entry: null, balance: RICH, last: { kind: "refunded", amount: FEE }, actions: { register: { allowed: true } } });
+    // The cup that is over takes no command; the next one does.
+    expect(await command("register", alice.token)).toMatchObject({ status: 409, body: { error: "CUP_NOT_CURRENT" } });
+    expect(await command("register", alice.token, { cupId: "cup-2026-W52" })).toMatchObject({ status: 200, body: { me: { entry: { state: "registered" }, balance: RICH - FEE } } });
   });
 
   it("a body that is not exactly { cupId } is refused before anything is read or written", async () => {

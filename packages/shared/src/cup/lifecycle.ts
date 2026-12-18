@@ -101,16 +101,27 @@ export function isOver(cup: Cup): boolean {
 }
 
 /**
- * T1: the cup to create at `now`. It is the cup of the first start after `now`,
- * unless the cup of that week is over already; then it is the cup of the first
- * week after it whose cup is not. `over` holds the ids of the cups that are over.
+ * The cup that must exist at `now`. It is the cup of the first start after
+ * `now`, unless the cup of that week is over already; then it is the cup of the
+ * first week after it whose cup is not. `over` holds the ids of the cups that
+ * are over.
  *
- * A cup is over before its week's start only if its start was brought forward
- * (the test environment does that); by the schedule alone `over` never matters.
+ * A cup is over before its week's start when it was cancelled before it, or
+ * when its start was brought forward (the test environment does that): then
+ * the next cup opens for registration at once, not on the old start instant.
  */
 export function upcomingCup(now: number, over: readonly string[]): Cup {
   const next = newCup(now);
   return over.includes(next.id) ? upcomingCup(next.startsAt, over) : next;
+}
+
+/**
+ * T1: creates the cup that must exist at `now`, unless it does. `known` is
+ * every cup from the week of the first start after `now` on.
+ */
+export function dueCreation(now: number, known: readonly Cup[]): Transition {
+  const upcoming = upcomingCup(now, known.filter(isOver).map((cup) => cup.id));
+  return known.some((cup) => cup.id === upcoming.id) ? { kind: "none" } : { kind: "create", cup: upcoming };
 }
 
 /** Whether the check-in window of `cup` has opened by `instant`. */
@@ -137,16 +148,12 @@ export function doors(cup: Cup, now: number): Doors {
 }
 
 /**
- * The transition that is due for `cup` at `now`. `cup` is the row of the next
- * start, or `undefined` when there is none yet. `stage` is the progress of the
+ * The transition that is due for `cup` at `now`. `stage` is the progress of the
  * stage a running cup is in; without it nothing is due for a running cup. A
  * finished cup is paid and a cancelled one refunded as soon as anyone looks;
  * a cup that is over stays as it is.
  */
-export function dueTransition(cup: Cup | undefined, now: number, stage?: StageProgress): Transition {
-  if (cup === undefined) {
-    return { kind: "create", cup: newCup(now) };
-  }
+export function dueTransition(cup: Cup, now: number, stage?: StageProgress): Transition {
   if (cup.state === "registration" && checkInOpen(cup, now)) {
     return { kind: "open_check_in", cupId: cup.id, rev: cup.rev };
   }

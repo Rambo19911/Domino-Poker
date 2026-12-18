@@ -3,7 +3,7 @@ import { Pool, type PoolClient } from "pg";
 import { z } from "zod";
 
 import { ENTRY_REF_SQL } from "./cupLedger.js";
-import type { CupAccount, CupStore, EntryKey, WriteResult } from "./CupStore.js";
+import type { CupStore, EntryKey, WriteResult } from "./CupStore.js";
 import { CUP_COLUMNS, cupRow, integer } from "./cupRows.js";
 import { PostgresCupPlayStore } from "./PostgresCupPlayStore.js";
 
@@ -25,6 +25,7 @@ const accountRow = z.object({
   refunded: z.boolean(),
   out_stage: integer.nullable(),
   final_place: integer.nullable(),
+  prize: integer.nullable(),
   seat_stage: integer.nullable(),
   seat_table: integer.nullable()
 });
@@ -44,6 +45,17 @@ function standingOf(row: z.infer<typeof accountRow>): cup.CupStanding | undefine
 }
 
 const fieldRow = z.object({ entries: integer, checked_in: integer });
+
+/** A cup that is over, as its row and the rows of its final hold it. Only here is a seed read. */
+const overRow = z
+  .object({ id: z.string(), local_start: z.string(), tz: z.string(), starts_at: integer, entry_fee: integer, guarantee: integer })
+  .and(
+    z.discriminatedUnion("state", [
+      z.object({ state: z.literal("paid"), seed: z.string(), seed_commit: z.string() }),
+      z.object({ state: z.literal("refunded"), seed: z.string().nullable(), seed_commit: z.string().nullable(), cancel_reason: z.enum(cup.CANCEL_REASONS) })
+    ])
+  );
+const placeRow = z.object({ final_place: integer, display_name: z.string(), prize: integer }).transform((row): cup.CupPlace => ({ place: row.final_place, name: row.display_name, prize: row.prize }));
 const keyRow = z.object({ cup_id: z.string(), user_id: z.string() });
 const entryStateRow = z.object({ attempt: integer, state: z.enum(cup.ENTRY_STATES) });
 
@@ -52,8 +64,8 @@ const POOL_SIZE = 4;
 
 /** States of an entry that came to the start: from the draw on it plays, is out, or is a finalist. */
 const PRESENT_STATES = "'checked_in', 'playing', 'eliminated', 'finalist'";
-/** States of an entry whose fee the cup holds: those that came, and those who did not check in. */
-const PAID_STATES = `'registered', 'no_show', ${PRESENT_STATES}`;
+/** States of an entry whose fee the cup holds: those that came, and those who did not check in. The rule's own list, as SQL. */
+const PAID_STATES = cup.FEE_HELD_STATES.map((state) => `'${state}'`).join(", ");
 
 export class PostgresCupStore implements CupStore {
   /** The rows of a cup that is played, on the same pool. */
@@ -89,6 +101,28 @@ export class PostgresCupStore implements CupStore {
     return result.rows[0] === undefined ? undefined : cupRow.parse(result.rows[0]);
   }
 
+  async cupsFrom(cupId: string): Promise<readonly cup.Cup[]> {
+    const result = await this.pool.query(`SELECT ${CUP_COLUMNS} FROM cups WHERE id >= $1 ORDER BY id`, [cupId]);
+    return result.rows.map((row) => cupRow.parse(row));
+  }
+
+  async lastSettled(): Promise<cup.OverCup | undefined> {
+    const result = await this.pool.query(
+      `SELECT id, local_start, tz, starts_at, entry_fee, guarantee, state, seed, seed_commit, cancel_reason
+         FROM cups WHERE state IN ('paid', 'refunded') ORDER BY starts_at DESC, id DESC LIMIT 1`
+    );
+    if (result.rows[0] === undefined) {
+      return undefined;
+    }
+    const row = overRow.parse(result.rows[0]);
+    const common = { id: row.id, localStart: row.local_start, timeZone: row.tz, startsAt: row.starts_at, entryFee: row.entry_fee, guarantee: row.guarantee, field: await this.field(row.id) };
+    if (row.state === "refunded") {
+      return { ...common, state: row.state, seedCommitment: row.seed_commit, seed: row.seed, cancelReason: row.cancel_reason };
+    }
+    const places = await this.pool.query(`SELECT final_place, display_name, prize FROM cup_entries WHERE cup_id = $1 AND state = 'finalist' ORDER BY final_place`, [row.id]);
+    return { ...common, state: row.state, seedCommitment: row.seed_commit, seed: row.seed, places: places.rows.map((place) => placeRow.parse(place)) };
+  }
+
   async currentCup(): Promise<cup.Cup | undefined> {
     const result = await this.pool.query(
       `SELECT ${CUP_COLUMNS} FROM cups WHERE state NOT IN ('paid', 'refunded') ORDER BY starts_at LIMIT 1`
@@ -117,10 +151,10 @@ export class PostgresCupStore implements CupStore {
     return result.rowCount === 1;
   }
 
-  async account(key: EntryKey): Promise<CupAccount> {
+  async account(key: EntryKey): Promise<cup.AccountInCup> {
     const result = await this.pool.query(
       `SELECT e.attempt, e.state, -paid.delta AS paid, paid.created_at AS paid_at, (refund.id IS NOT NULL) AS refunded,
-              e.out_stage, e.final_place, s.stage_idx AS seat_stage, s.table_no AS seat_table
+              e.out_stage, e.final_place, e.prize, s.stage_idx AS seat_stage, s.table_no AS seat_table
          FROM cup_entries e
          JOIN cups c ON c.id = e.cup_id
          LEFT JOIN cup_seats s ON s.cup_id = e.cup_id AND s.user_id = e.user_id AND s.stage_idx = c.stage_idx
@@ -132,7 +166,7 @@ export class PostgresCupStore implements CupStore {
       [key.cupId, key.userId]
     );
     if (result.rows[0] === undefined) {
-      return { entry: undefined, payment: undefined, standing: undefined };
+      return { entry: undefined, payment: undefined, standing: undefined, prize: undefined };
     }
     const row = accountRow.parse(result.rows[0]);
     return {
@@ -141,7 +175,8 @@ export class PostgresCupStore implements CupStore {
         row.paid === null || row.paid_at === null
           ? undefined
           : { at: row.paid_at, amount: row.paid, refunded: row.refunded },
-      standing: standingOf(row)
+      standing: standingOf(row),
+      prize: row.prize ?? undefined
     };
   }
 

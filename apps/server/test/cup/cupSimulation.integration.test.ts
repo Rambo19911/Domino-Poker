@@ -5,12 +5,12 @@ import { afterEach, expect, it } from "vitest";
 
 import { keyOf, type Client, type TableMessage } from "./netWorld.js";
 import { describeIfPostgres } from "./pgSchema.js";
-import { CUP_ID, FEE, nameOf, PlayWorld, START, type SeatDbRow } from "./playWorld.js";
+import { Crash, CUP_ID, FEE, nameOf, PlayWorld, START, type SeatDbRow } from "./playWorld.js";
 import { lookAtEverything } from "./secrecy.js";
 
 /**
- * Whole cups, from registration to the end of the final, as the server runs
- * them: the real service, conductor, wake loop and store on PostgreSQL, the
+ * Whole cups, from registration to the payout (or the refund), as the server
+ * runs them: the real service, conductor, wake loop and store on PostgreSQL, the
  * real tables behind the real gateway, a clock the test moves. Nobody here
  * calls a transition or helps a table: accounts register, check in, connect,
  * play, stall, leave and come back, each by what the seed gives it, and at the
@@ -99,6 +99,10 @@ interface Simulated {
   readonly watchers: Client[];
   /** How many fake milliseconds after the start instant the first table message was sent. */
   readonly firstFrameLateMs: number | undefined;
+  /** What everyone, and one account of the field, was told of the cup while it was not over yet: answers as they would be sent. */
+  readonly toldBeforeOver: string[];
+  /** How many server processes died on the way (`diesAfterEverySettlementWrite`). */
+  readonly deaths: number;
   readonly realMs: number;
 }
 
@@ -109,6 +113,10 @@ interface SimOptions {
   readonly watchEvery: number;
   /** How often a write of the cup fails, per call. */
   readonly faultRate?: number;
+  /** How many times the ledger refuses each account's prize before it takes it. */
+  readonly prizeRefusals?: number;
+  /** The server dies right after every single write of the settlement, and a new one starts. */
+  readonly diesAfterEverySettlementWrite?: boolean;
 }
 
 describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tables behind the real gateway, fake clock)", () => {
@@ -143,6 +151,15 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
     const rate = options.faultRate ?? 0;
     let calls = 0;
     world.fault = (method) => rate > 0 && chance(n, "fault", method, (calls += 1)) < rate;
+    const refused = new Map<string, number>();
+    world.moneyFault = (method, userId) => {
+      if (method !== "creditCupPrize" || (refused.get(userId) ?? 0) >= (options.prizeRefusals ?? 0)) return false;
+      refused.set(userId, (refused.get(userId) ?? 0) + 1);
+      return true;
+    };
+    if (options.diesAfterEverySettlementWrite === true) world.dieAfter(1);
+    let deaths = 0;
+    const toldBeforeOver: string[] = [];
 
     const watchers: Client[] = [];
     let seen = 0;
@@ -165,20 +182,88 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
       }
     };
     let state = "check_in";
-    const over = (): boolean => state === "finished" || state === "cancelled";
+    const over = (): boolean => state === "paid" || state === "refunded";
+    /** What the cup's route answers at this instant, to anyone and to one account of the field. */
+    const asked = async (): Promise<string[]> => [JSON.stringify(await world.service.current()), JSON.stringify(await world.service.current(present[0]))];
+    // A millisecond before the start: the seed is in the cup's row, and the cup is far from over.
+    toldBeforeOver.push(...(await asked()));
     let lastLook = 0;
     await world.run(over, async () => {
       await everyoneActs();
+      if (world.isDead) {
+        // The server died right after a write of the settlement. The one that starts in its place dies after its first, too.
+        deaths += 1;
+        // Whatever the dead one still tried failed because it was dead, and for no other reason.
+        expect(world.wakeFailures.every((error) => error instanceof Crash)).toBe(true);
+        world.wakeFailures.length = 0;
+        await world.restart(1);
+        lastLook = -1;
+      }
       // The cup's row is read when something was said about it, and now and then.
       if (world.lines.length !== lastLook || world.clock.now() % MINUTE < 2_000) {
         lastLook = world.lines.length;
+        // The answers are read before the row: if the row then says the cup is not over, neither was it when they were made.
+        // An answer that fails because the test made a read fail is no answer; any other failure is the test's.
+        const told = world.isDead
+          ? []
+          : await asked().catch((error: unknown) => {
+              if (rate === 0) throw error;
+              return [];
+            });
         state = (await world.cup()).state;
+        if (!over()) toldBeforeOver.push(...told);
       }
     });
     world.fault = () => false;
+    world.moneyFault = () => false;
+    if (world.isDead) {
+      // The last write, the one that closed the cup, was followed by a death as well.
+      deaths += 1;
+      world.wakeFailures.length = 0;
+      await world.restart();
+    }
     const first = world.net.sent.find((sent) => sent.payload.startsWith(TABLE_FRAME));
     const firstAt = first === undefined ? undefined : (JSON.parse(first.payload) as TableMessage).serverNow;
-    return { present, absent, actors, watchers, firstFrameLateMs: firstAt === undefined ? undefined : firstAt - START, realMs: Math.round(performance.now() - began) };
+    return { present, absent, actors, watchers, firstFrameLateMs: firstAt === undefined ? undefined : firstAt - START, toldBeforeOver, deaths, realMs: Math.round(performance.now() - began) };
+  }
+
+  /**
+   * What must hold of the money and the seed of any cup that is over, from the
+   * ledger and from what everyone is told. `prizes` are the finalists' by
+   * account; none for a refunded cup.
+   */
+  async function expectSettled(sim: Simulated, state: "paid" | "refunded", prizes: ReadonlyMap<string, number>): Promise<cup.SettledCup> {
+    const everyone = [...sim.present, ...sim.absent];
+    const seed = Buffer.from(await world.seed()).toString("hex");
+    const ledger = await world.ledger();
+    const sumOf = (...reasons: string[]): number => ledger.filter((row) => reasons.includes(row.reason)).reduce((total, row) => total + row.delta, 0);
+    const pool = state === "paid" ? cup.CUP_CONFIG.guarantee + FEE * everyone.length : 0;
+    // "Nauda": the prizes are the pool; the fees are one for every entry of a paid cup, and none of a refunded one.
+    expect(sumOf("cup_prize")).toBe(pool);
+    expect(sumOf("cup_entry", "cup_refund")).toBe(state === "paid" ? -FEE * everyone.length : 0);
+    expect(ledger.filter((row) => row.reason === "cup_entry").map((row) => row.user_id)).toEqual([...everyone].sort());
+    expect(ledger.filter((row) => row.reason === "cup_prize").map((row) => [row.user_id, row.delta])).toEqual([...prizes].sort(([a], [b]) => a.localeCompare(b, "en")));
+    expect(ledger.filter((row) => row.reason === "cup_refund").map((row) => row.user_id)).toEqual(state === "paid" ? [] : [...everyone].sort());
+    // Every account began with exactly one fee: it has its prize now, or nothing, or its fee again.
+    expect(await world.balances(everyone)).toEqual(everyone.map((userId) => (state === "paid" ? (prizes.get(userId) ?? 0) : FEE)));
+    expect(await world.prizes()).toEqual(Object.fromEntries(prizes));
+    expect(await world.feesHeld()).toBe(state === "paid" ? FEE * everyone.length : 0);
+
+    // Next week's cup is everyone's current cup and takes a registration; this one is told beside it, with its seed.
+    const view = await world.service.current();
+    expect(view.cup).toMatchObject({ id: "cup-2026-W52", state: "registration", entries: 0, seedCommitment: null });
+    const last = view.last!;
+    expect(last).toMatchObject({ id: CUP_ID, state, startsAt: START, fieldSize: sim.present.length, seed, seedCommitment: createHash("sha256").update(Buffer.from(seed, "hex")).digest("hex") });
+    const [newcomer] = await world.addAccounts(1, "next");
+    expect(await world.service.register(newcomer!, "cup-2026-W52")).toMatchObject({ ok: true, view: { cup: { entries: 1 }, me: { entry: { state: "registered" } } } });
+    // Until the cup was over, no answer held its seed; the commitment was in every one from check-in on.
+    expect(sim.toldBeforeOver.length).toBeGreaterThan(1);
+    for (const told of sim.toldBeforeOver) {
+      expect(told.includes(seed), "an answer held the seed of a cup that was not over").toBe(false);
+      expect(told).toContain(last.seedCommitment);
+    }
+    expect(world.lines.join("\n")).not.toContain(seed);
+    return last;
   }
 
   /** Everything that must hold of a cup that was played to its end, from what the database holds. */
@@ -186,7 +271,7 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
     const { present, absent } = sim;
     const n = present.length;
     const seed = await world.seed();
-    expect(await world.cup()).toMatchObject({ state: "finished", stage_idx: null, field_size: n, cancel_reason: null });
+    expect(await world.cup()).toMatchObject({ state: "paid", stage_idx: null, field_size: n, cancel_reason: null });
 
     // Every stage has the numbers the plan gave it, and is complete.
     const planned = cup.plan(n).map(cup.stageRow);
@@ -260,15 +345,30 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
     }
     expect(entries).toHaveLength(n + absent.length);
 
-    // What an account is told, and the money: every fee is still held (prizes and refunds are the next slice's).
-    for (const row of [entries[0]!, finalists[0]!, entries.find((entry) => entry.state === "eliminated")!, entries.find((entry) => entry.state === "no_show")!]) {
+    // The money. The pool is the guarantee and the fee of every entry, no-shows' included; the final's places share it 50, 25, 15, 10.
+    const pool = cup.CUP_CONFIG.guarantee + FEE * (n + absent.length);
+    const amounts = [pool / 2, pool / 4, (pool * 15) / 100, pool / 10];
+    expect(amounts.every(Number.isInteger)).toBe(true);
+    expect(amounts).toEqual(cup.prizes(n + absent.length));
+    const prizes = new Map(finalists.map((row) => [row.user_id, amounts[row.final_place! - 1]!]));
+    const last = await expectSettled(sim, "paid", prizes);
+    expect(last).toMatchObject({
+      prizePool: pool,
+      places: [...finalists].sort((a, b) => a.final_place! - b.final_place!).map((row) => ({ place: row.final_place, name: nameOf(row.user_id), prize: prizes.get(row.user_id) }))
+    });
+    // What the cup meant to an account, as it is told now.
+    for (const row of [entries[0]!, ...finalists, entries.find((entry) => entry.state === "eliminated")!, entries.find((entry) => entry.state === "no_show")!]) {
       const view = await world.service.current(row.user_id);
-      expect(view.cup).toMatchObject({ id: CUP_ID, state: "finished" });
-      expect(view.me?.standing).toEqual(
-        row.state === "finalist" ? { kind: "finalist", place: row.final_place } : row.state === "eliminated" ? { kind: "eliminated", stage: row.out_stage } : undefined
+      expect(view.last).toEqual(last);
+      expect(view.me?.standing).toBeUndefined();
+      expect(view.me?.last).toEqual(
+        row.state === "finalist"
+          ? { kind: "finalist", place: row.final_place, prize: prizes.get(row.user_id) }
+          : row.state === "eliminated"
+            ? { kind: "eliminated", stage: row.out_stage }
+            : { kind: "no_show" }
       );
     }
-    expect(await world.feesHeld()).toBe((n + absent.length) * FEE);
 
     // What a connection last saw of a finished table is what was written of it.
     let compared = 0;
@@ -295,6 +395,8 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
       finishedTablesCompared: compared,
       writesMadeToFail: world.faults,
       wakesThatFailed: world.wakeFailures.length,
+      serversThatDied: sim.deaths,
+      prizePool: pool,
       firstFrameLateMs: sim.firstFrameLateMs ?? -1,
       fakeMinutes: Math.round((world.clock.now() - START) / MINUTE),
       realMs: sim.realMs
@@ -306,9 +408,13 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
     [16, 1, { connected: 16, watchEvery: 1, faultRate: 0.03 }],
     [17, 3, { connected: 17, watchEvery: 1 }],
     [40, 2, { connected: 16, watchEvery: 3, faultRate: 0.02 }],
-    [65, 4, { connected: 16, watchEvery: 4 }]
+    [65, 4, { connected: 16, watchEvery: 4 }],
+    // The ledger refuses every finalist's prize twice before it takes it.
+    [12, 1, { connected: 12, watchEvery: 2, prizeRefusals: 2 }],
+    // The server dies right after every write of the payout, five times, and a new one goes on.
+    [10, 1, { connected: 10, watchEvery: 2, diesAfterEverySettlementWrite: true }]
   ])(
-    "a field of %i, and %i who did not check in, is played to the end of its final",
+    "a field of %i, and %i who did not check in, is played to the end of its final and paid",
     async (n, noShows, options) => {
       const sim = await simulate(n, noShows, options);
 
@@ -329,15 +435,27 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
       } else {
         expect(numbers.writesMadeToFail).toBeGreaterThan(0);
       }
+      const refusals = world.lines.filter((line) => line.includes("prizes not paid"));
+      expect(refusals).toEqual(
+        options.prizeRefusals === undefined ? [] : Array.from({ length: options.prizeRefusals }, () => `[cup] ${CUP_ID}: 4 of 4 prizes not paid (Error 57P01); the next turn tries again`)
+      );
+      // Four prizes and the cup's last step: a server died after each of them.
+      expect(numbers.serversThatDied).toBe(options.diesAfterEverySettlementWrite === true ? 5 : 0);
+      expect(world.lines.filter((line) => line.includes("STOPPED"))).toEqual([]);
       console.info(`[cup simulation] field ${n}: ${JSON.stringify(numbers)}`);
     },
     600_000
   );
 
-  it("a field of 8 is cancelled at its start: nobody is sent a table, and every fee is still held", async () => {
-    const sim = await simulate(8, 3, { connected: 8, watchEvery: 1 });
+  it.each<[string, SimOptions, number]>([
+    ["", { connected: 8, watchEvery: 1 }, 0],
+    // Eleven fees and the cup's last step: a server died after each of them.
+    [", by servers that die right after every write of the refund", { connected: 8, watchEvery: 1, diesAfterEverySettlementWrite: true }, 12]
+  ])("a field of 8 is cancelled at its start and refunded%s: nobody is sent a table, and every balance is what it was", async (_how, options, deaths) => {
+    const sim = await simulate(8, 3, options);
 
-    expect(await world.cup()).toMatchObject({ state: "cancelled", cancel_reason: "below_min_field", stage_idx: null, field_size: null });
+    expect(sim.deaths).toBe(deaths);
+    expect(await world.cup()).toMatchObject({ state: "refunded", cancel_reason: "below_min_field", stage_idx: null, field_size: null });
     expect(await world.stages()).toEqual([]);
     expect(await world.tables()).toEqual([]);
     expect(world.opened).toEqual([]);
@@ -345,8 +463,11 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
     const entries = await world.entries();
     expect(entries.filter((row) => row.state === "checked_in").map((row) => row.user_id)).toEqual(sim.present);
     expect(entries.filter((row) => row.state === "no_show").map((row) => row.user_id)).toEqual(sim.absent);
-    expect(await world.feesHeld()).toBe(11 * FEE);
-    expect((await world.service.current(sim.present[0])).cup.state).toBe("cancelled");
+    const last = await expectSettled(sim, "refunded", new Map());
+    expect(last).toMatchObject({ state: "refunded", cancelReason: "below_min_field" });
+    for (const userId of [sim.present[0]!, sim.absent[0]!]) {
+      expect((await world.service.current(userId)).me).toMatchObject({ entry: null, balance: FEE, last: { kind: "refunded", amount: FEE } });
+    }
     expect(world.wakeFailures).toEqual([]);
   }, 60_000);
 });

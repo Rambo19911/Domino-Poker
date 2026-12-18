@@ -104,7 +104,8 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
 export interface CupParts {
   /** The cup's rows: the entries, and under `play` the rows of a cup that is played. */
   readonly store: CupStore & { readonly play: CupPlayStore };
-  readonly money: CupMoney;
+  /** The wallet, as registration and the settlement use it. */
+  readonly money: CupMoney & CupConductorDeps["money"];
   readonly tables: CupConductorDeps["tables"];
   readonly clock: Clock;
   readonly createScheduler: () => TurnTimerScheduler;
@@ -130,6 +131,7 @@ export function assembleCup(parts: CupParts): {
   const held: { loop?: WakeLoop } = {};
   const conductor = new CupConductor({
     store: parts.store.play,
+    money: parts.money,
     tables: parts.tables,
     clock: parts.clock,
     createScheduler: parts.createScheduler,

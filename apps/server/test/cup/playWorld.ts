@@ -1,8 +1,9 @@
 import { cup } from "@domino-poker/shared";
 
 import type { CupConductor, CupConductorDeps } from "../../src/cup/CupConductor.js";
+import { entryRef } from "../../src/cup/cupLedger.js";
 import type { CupPlayStore } from "../../src/cup/CupPlayStore.js";
-import type { CupService } from "../../src/cup/CupService.js";
+import type { CupMoney, CupService } from "../../src/cup/CupService.js";
 import type { CupStore } from "../../src/cup/CupStore.js";
 import type { CupTableOpening } from "../../src/cup/CupTables.js";
 import type { CupTableInput } from "../../src/cup/CupTableHost.js";
@@ -28,6 +29,18 @@ export const GAP = cup.CUP_CONFIG.gapMs;
 
 type Tables = CupConductorDeps["tables"];
 type StoreMethod = keyof CupPlayStore | keyof CupStore;
+type Money = CupMoney & CupConductorDeps["money"];
+type MoneyMethod = keyof Money;
+
+/** The process died: nothing after this point runs. */
+export class Crash extends Error {}
+
+export interface LedgerDbRow {
+  readonly user_id: string;
+  readonly reason: string;
+  readonly ref: string;
+  readonly delta: number;
+}
 
 export interface PlayWorldOptions {
   /** How often the wake loop ticks on the world's clock. Default: as in the server. */
@@ -107,6 +120,13 @@ export class PlayWorld {
   faults = 0;
   /** Set by a test: what happens elsewhere right before a call of the play store, as when another process is faster. */
   before: (method: keyof CupPlayStore) => Promise<void> = () => Promise.resolve();
+  /** Set by a test: asked before every call the cup makes of the wallet for `userId`, and the call fails when it says so. */
+  moneyFault: (method: MoneyMethod, userId: string) => boolean = () => false;
+  /** The writes of a settlement that reached the database, in order: each prize, each returned fee, and the cup's last step. */
+  readonly settlementWrites: string[] = [];
+  /** Set by `dieAfter`: after this many settlement writes the process is dead. */
+  private fuse: number | undefined;
+  private dead = false;
   /** Set by a test: whether the registry of tables fails when it is told a checkpoint is saved. */
   tablesFault: (key: cup.TableKey) => boolean = () => false;
   service!: CupService;
@@ -125,7 +145,8 @@ export class PlayWorld {
     readonly storage: PostgresStorage,
     readonly wallet: WalletService,
     readonly store: PostgresCupStore,
-    readonly net: NetWorld
+    readonly net: NetWorld,
+    private readonly options: PlayWorldOptions
   ) {}
 
   get clock(): NetWorld["clock"] {
@@ -138,14 +159,61 @@ export class PlayWorld {
     const storage = await PostgresStorage.open(schema.url);
     const net = new NetWorld({ startAt: WEDNESDAY });
     const wallet = new WalletService({ coins: storage, clock: net.clock.now });
-    const world = new PlayWorld(schema, storage, wallet, PostgresCupStore.open(schema.url), net);
-    world.assemble(options);
+    const world = new PlayWorld(schema, storage, wallet, PostgresCupStore.open(schema.url), net, options);
+    world.assemble();
     await world.settle();
     return world;
   }
 
-  private assemble(options: PlayWorldOptions): void {
-    const { net } = this;
+  /**
+   * The process dies right after `writes` more settlement writes have reached
+   * the database: whoever made the last of them never hears that it was made,
+   * every call of the stores and the wallet after it fails, and nothing more
+   * is logged. With 0 it is dead already. `restart` brings a new process.
+   */
+  dieAfter(writes: number): void {
+    this.settlementWrites.length = 0;
+    this.fuse = writes;
+    this.dead = writes === 0;
+  }
+
+  /** Whether the process is dead by `dieAfter`. */
+  get isDead(): boolean {
+    return this.dead;
+  }
+
+  /**
+   * A new process on the same database: the old one's loop and timers end, and
+   * what it kept in memory is gone. It wakes at once, as a server does when it
+   * starts. With `dieAfter` it dies in its turn, after that many settlement writes.
+   */
+  async restart(dieAfter?: number): Promise<void> {
+    await this.settle();
+    await this.stopCup();
+    this.ticker.cancel();
+    this.settlementWrites.length = 0;
+    this.fuse = dieAfter;
+    this.dead = dieAfter === 0;
+    this.assemble();
+    await this.settle();
+  }
+
+  private alive(): void {
+    if (this.dead) {
+      throw new Crash("the process is dead");
+    }
+  }
+
+  private wrote(write: string): void {
+    this.settlementWrites.push(write);
+    if (this.fuse !== undefined && this.settlementWrites.length >= this.fuse) {
+      this.dead = true;
+      throw new Crash(`died right after ${write}`);
+    }
+  }
+
+  private assemble(): void {
+    const { net, options } = this;
     const tables: Tables = {
       open: (input, sink, opening) => {
         // Listed first, as `NetWorld.open` does: the frames sent while it opens are frames of a table that is open.
@@ -178,6 +246,7 @@ export class PlayWorld {
         }
         return async (...parts: unknown[]): Promise<unknown> => {
           const key = name === "saveCheckpoint" || name === "saveResult" ? (parts[0] as cup.TableKey) : undefined;
+          this.alive();
           await this.before(name as keyof CupPlayStore);
           if (this.fault(name as keyof CupPlayStore, key)) {
             this.faults += 1;
@@ -186,6 +255,10 @@ export class PlayWorld {
           const result = (await Reflect.apply(method, target, parts)) as unknown;
           if ((name === "start" || name === "endStage") && result !== undefined) {
             this.decisions.push(result as cup.StartDecision | cup.StageEndDecision);
+          }
+          const closed = name === "settle" ? (result as cup.Settlement | undefined)?.kind : undefined;
+          if (closed === "paid" || closed === "refunded") {
+            this.wrote(closed);
           }
           return result;
         };
@@ -207,6 +280,9 @@ export class PlayWorld {
           return value;
         }
         return (...parts: unknown[]): unknown => {
+          if (this.dead) {
+            return Promise.reject(new Crash("the process is dead"));
+          }
           if (this.fault(name as keyof CupStore)) {
             this.faults += 1;
             return Promise.reject(databaseFault());
@@ -215,13 +291,36 @@ export class PlayWorld {
         };
       }
     });
+    const money: Money = new Proxy(this.wallet, {
+      get: (target, name) => {
+        const value = Reflect.get(target, name) as unknown;
+        if (typeof value !== "function") {
+          return value;
+        }
+        return async (...parts: unknown[]): Promise<unknown> => {
+          this.alive();
+          if (this.moneyFault(name as MoneyMethod, parts[0] as string)) {
+            this.faults += 1;
+            throw databaseFault();
+          }
+          const result = (await Reflect.apply(value, target, parts)) as unknown;
+          if (name === "creditCupPrize" || name === "refundCupEntry") {
+            this.wrote(`${String(name)} ${String(parts[0])}`);
+          }
+          return result;
+        };
+      }
+    });
     const parts = assembleCup({
       store,
-      money: this.wallet,
+      money,
       tables,
       clock: net.clock.now,
       createScheduler: net.clock.createScheduler,
-      log: (line) => this.lines.push(line),
+      // A dead process says nothing.
+      log: (line) => {
+        if (!this.dead) this.lines.push(line);
+      },
       // The real loop, whose own timer never comes in a test: the world's clock ticks it instead.
       startLoop: (wake) =>
         startWakeLoop(() => {
@@ -378,6 +477,60 @@ export class PlayWorld {
     return { present, absent };
   }
 
+  /**
+   * The fee each of these entries would have paid, taken through the wallet:
+   * the account had exactly one fee, and has nothing now.
+   */
+  async payFees(userIds: readonly string[], attempt = 1): Promise<void> {
+    for (const userId of userIds) {
+      const bonus = await this.wallet.grantSignupBonus(userId);
+      await this.wallet.adminAdjust(userId, `test-top-up-${userId}`, FEE - bonus);
+      await this.wallet.debitCupEntry(userId, entryRef(CUP_ID, attempt), FEE);
+    }
+  }
+
+  /**
+   * A cup played to the end of its final by the store's own transitions, with
+   * made-up results and every fee paid: `checkedIn` played, `registered` did
+   * not check in. The cup is finished, and the clock still stands where
+   * check-in opened. Returns the finalists, champion first.
+   */
+  async finishedCup(checkedIn = 9, registered = 2): Promise<string[]> {
+    const { present, absent } = await this.seedEntries(checkedIn, registered);
+    await this.payFees([...present, ...absent]);
+    const play = this.store.play;
+    const at = START + 300;
+    await play.start({ cupId: CUP_ID, rev: 1, decide: (facts) => cup.decideStart({ ...facts, now: at }) });
+    for (let row = await this.cup(); row.stage_idx !== null; row = await this.cup()) {
+      await this.finishTables(row.stage_idx, at);
+      await play.endStage({ cupId: CUP_ID, rev: row.rev, stage: row.stage_idx, at, decide: (facts) => cup.decideStageEnd({ ...facts, now: at }) });
+    }
+    const finalists = (await this.entries()).filter((row) => row.state === "finalist").sort((a, b) => a.final_place! - b.final_place!);
+    return finalists.map((row) => row.user_id);
+  }
+
+  /** Every table of the stage gets a made-up result: seat 0 wins, each seat 10 points behind the one before, and the people of a table are placed in the order of their seats. */
+  async finishTables(stage: number, at: number): Promise<void> {
+    const seats = await this.seats(stage);
+    for (const table of await this.tables(stage)) {
+      const scores = [0, 1, 2, 3].map((seat) => ({ seat: seat as cup.SeatNo, points: 50 - 10 * seat, exactBids: 3 - seat, lastRoundPoints: 5, place: null as number | null }));
+      seats
+        .filter((seat) => seat.table_no === table.table_no && seat.user_id !== null)
+        .forEach((seat, index) => {
+          scores[seat.seat]!.place = index + 1;
+        });
+      await this.store.play.saveResult({ cupId: CUP_ID, stage, tableNo: table.table_no }, { rounds: 7, seats: scores, at });
+    }
+  }
+
+  /** A cup cancelled at its start by the store's own transition, with every fee paid: `checkedIn` (fewer than nine) were there, `registered` were not. */
+  async cancelledCup(checkedIn = 8, registered = 2): Promise<{ present: string[]; absent: string[] }> {
+    const seeded = await this.seedEntries(checkedIn, registered);
+    await this.payFees([...seeded.present, ...seeded.absent]);
+    await this.store.play.start({ cupId: CUP_ID, rev: 1, decide: (facts) => cup.decideStart({ ...facts, now: START + 300 }) });
+    return seeded;
+  }
+
   // ---- what the database holds ----
 
   async rows<T>(sql: string, values: readonly unknown[] = []): Promise<T[]> {
@@ -431,6 +584,26 @@ export class PlayWorld {
 
   entries(): Promise<EntryDbRow[]> {
     return this.rows(`SELECT user_id, state, display_name, out_stage, final_place FROM cup_entries WHERE cup_id = $1 ORDER BY user_id`, [CUP_ID]);
+  }
+
+  /** Every row the ledger holds for the cup, by account: its fees, its refunds, its prizes. */
+  ledger(): Promise<LedgerDbRow[]> {
+    return this.rows(
+      `SELECT user_id, reason, ref, delta FROM coin_ledger
+        WHERE (reason IN ('cup_entry', 'cup_refund') AND ref LIKE $1 || ':%') OR (reason = 'cup_prize' AND ref = $1)
+        ORDER BY user_id, ref, reason`,
+      [CUP_ID]
+    );
+  }
+
+  /** The prize written on each entry that has one, by account. */
+  async prizes(): Promise<Record<string, number>> {
+    const rows = await this.rows<{ user_id: string; prize: number }>(`SELECT user_id, prize FROM cup_entries WHERE cup_id = $1 AND prize IS NOT NULL`, [CUP_ID]);
+    return Object.fromEntries(rows.map((row) => [row.user_id, row.prize]));
+  }
+
+  async balances(userIds: readonly string[]): Promise<number[]> {
+    return Promise.all(userIds.map((userId) => this.storage.getBalance(userId)));
   }
 
   /** The tables of a stage as the draw made them, read back from the seats. */

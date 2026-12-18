@@ -178,7 +178,8 @@ export class World {
 
   /**
    * The books of every cup balance: what the ledger holds for the cup is the fee
-   * times the accounts that hold a place. Nothing is repaired first.
+   * times the accounts that hold a place, and nothing once the cup is refunded.
+   * Nothing is repaired first.
    */
   async expectBooksBalanced(): Promise<void> {
     const result = await this.schema.sql.query<{ id: string; held: string; owed: string }>(
@@ -186,8 +187,9 @@ export class World {
               COALESCE((SELECT SUM(l.delta) FROM coin_ledger l
                          WHERE l.reason IN ('cup_entry', 'cup_refund') AND l.ref LIKE c.id || ':%'), 0) AS held,
               -c.entry_fee * (SELECT COUNT(*) FROM cup_entries e
-                               WHERE e.cup_id = c.id AND e.state IN ('registered', 'checked_in')) AS owed
-         FROM cups c`
+                               WHERE e.cup_id = c.id AND c.state <> 'refunded' AND e.state = ANY($1)) AS owed
+         FROM cups c`,
+      [cupRules.FEE_HELD_STATES]
     );
     for (const row of result.rows) {
       expect(Number(row.held), `ledger of ${row.id}`).toBe(Number(row.owed));

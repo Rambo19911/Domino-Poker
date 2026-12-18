@@ -91,12 +91,16 @@ export class CupService {
   /** The current cup as everyone sees it; with `userId`, also that account's entry and actions. */
   async current(userId?: string): Promise<cup.CupView> {
     const now = this.clock();
+    // Read before the current cup: a cup that is settled between the two reads is then told as neither, never as both.
+    const last = await this.store.lastSettled();
     const current = await this.cupAt(now);
     const field = await this.store.field(current.id);
     if (userId === undefined) {
-      return cup.cupView({ cup: current, field, now });
+      return cup.cupView({ cup: current, field, now, last });
     }
-    return cup.cupView({ cup: current, field, now, account: await this.facts(current, userId, now) });
+    const facts = await this.facts(current, userId, now);
+    const mine = last === undefined ? undefined : await this.store.account({ cupId: last.id, userId });
+    return cup.cupView({ cup: current, field, now, last, account: { ...facts, last: mine } });
   }
 
   register(userId: string, cupId: string): Promise<CupCommandResult> {
@@ -205,7 +209,7 @@ export class CupService {
 
   /** T1 for the cup of the next start, T2 for every cup whose check-in should be open. */
   private async transitions(now: number): Promise<void> {
-    await this.apply(cup.dueTransition(await this.store.getCup(cup.newCup(now).id), now));
+    await this.apply(cup.dueCreation(now, await this.store.cupsFrom(cup.newCup(now).id)));
     for (const open of await this.store.cupsInRegistration()) {
       await this.apply(cup.dueTransition(open, now));
     }

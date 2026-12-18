@@ -6,17 +6,9 @@ import type { cup } from "@domino-poker/shared";
  * decides; this only writes what it is told, and says whether the row was still
  * as the decision saw it.
  *
- * Nothing here returns the `MasterSeed`: it goes in through `openCheckIn` and no
- * method reads it back.
+ * The `MasterSeed` goes in through `openCheckIn`, and one method reads it back:
+ * `lastSettled`, of a cup that is over, when anyone may see it.
  */
-
-/** One account's entry in a cup, and what the ledger says about the fee of its current attempt. */
-export interface CupAccount {
-  readonly entry: cup.Entry | undefined;
-  readonly payment: cup.EntryPayment | undefined;
-  /** Where the account stands in the cup, once it was drawn into it. */
-  readonly standing: cup.CupStanding | undefined;
-}
 
 /**
  * How a guarded write ended.
@@ -37,8 +29,17 @@ export interface CupStore {
 
   getCup(cupId: string): Promise<cup.Cup | undefined>;
 
+  /** Every cup of the week of `cupId` and of the weeks after it, by week: ids order as their weeks do. T1 is decided from them. */
+  cupsFrom(cupId: string): Promise<readonly cup.Cup[]>;
+
   /** The earliest cup that is not over (neither `paid` nor `refunded`). */
   currentCup(): Promise<cup.Cup | undefined>;
+
+  /**
+   * The cup that was settled last: of the cups that are over (`paid` or
+   * `refunded`), the one with the latest start. With its seed.
+   */
+  lastSettled(): Promise<cup.OverCup | undefined>;
 
   /** Every cup still in `registration`: the ones check-in may be due for. */
   cupsInRegistration(): Promise<readonly cup.Cup[]>;
@@ -55,7 +56,8 @@ export interface CupStore {
     readonly seedCommitment: string;
   }): Promise<boolean>;
 
-  account(key: EntryKey): Promise<CupAccount>;
+  /** One account's entry in a cup, what the ledger says about the fee of its current attempt, and where it came. */
+  account(key: EntryKey): Promise<cup.AccountInCup>;
 
   /**
    * Opens `attempt` for a fee to be taken: a new `pending` row for attempt 1, or

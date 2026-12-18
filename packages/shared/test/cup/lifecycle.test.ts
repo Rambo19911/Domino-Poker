@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CUP_CONFIG } from "../../src/cup/config.js";
-import { type Cup, type CupState, CANCEL_REASONS, CUP_STATES, doors, dueTransition, isOver, newCup, upcomingCup } from "../../src/cup/lifecycle.js";
+import { type Cup, type CupState, CANCEL_REASONS, CUP_STATES, doors, dueCreation, dueTransition, isOver, newCup, upcomingCup } from "../../src/cup/lifecycle.js";
 
 const at = (iso: string): number => {
   const instant = Date.parse(iso);
@@ -81,10 +81,6 @@ describe("doors: what a cup lets accounts do at an instant", () => {
 });
 
 describe("dueTransition", () => {
-  it("with no cup for the next start: create it", () => {
-    expect(dueTransition(undefined, WEDNESDAY)).toEqual({ kind: "create", cup: newCup(WEDNESDAY) });
-  });
-
   it("opens check-in 15 minutes before the start, not a millisecond earlier", () => {
     const cup = cupIn("registration", { rev: 4 });
     expect(dueTransition(cup, WEDNESDAY)).toEqual({ kind: "none" });
@@ -150,6 +146,26 @@ describe("isOver", () => {
 describe("the reasons a cup is cancelled for", () => {
   it("are the ones the database may hold", () => {
     expect(CANCEL_REASONS).toEqual(["below_min_field"]);
+  });
+});
+
+describe("dueCreation: T1", () => {
+  const week = (id: string, state: CupState): Cup => cupIn(state, { id });
+
+  it("with no cup for the next start: create it", () => {
+    expect(dueCreation(WEDNESDAY, [])).toEqual({ kind: "create", cup: newCup(WEDNESDAY) });
+    expect(dueCreation(START, [week("cup-2026-W51", "check_in")])).toEqual({ kind: "create", cup: newCup(START) });
+  });
+
+  it.each<CupState>(["registration", "check_in", "running", "finished", "cancelled"])("the cup of the next start is there and %s: nothing is due", (state) => {
+    expect(dueCreation(WEDNESDAY, [week("cup-2026-W51", state)])).toEqual({ kind: "none" });
+  });
+
+  it.each<CupState>(["paid", "refunded"])("the cup of the next start is %s already: the cup of the week after it is created, once", (state) => {
+    const over = week("cup-2026-W51", state);
+    expect(dueCreation(WEDNESDAY, [over])).toEqual({ kind: "create", cup: newCup(START) });
+    expect(dueCreation(WEDNESDAY, [over, week("cup-2026-W52", "registration")])).toEqual({ kind: "none" });
+    expect(dueCreation(WEDNESDAY, [over, week("cup-2026-W52", "paid")])).toMatchObject({ kind: "create", cup: { id: "cup-2026-W53" } });
   });
 });
 

@@ -41,17 +41,7 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
     return decision;
   }
 
-  /** Every table of the stage finishes: seat 0 wins, each seat 10 points behind the one before. */
-  async function finishTables(stage: number, at: number): Promise<void> {
-    for (const table of await world.tables(stage)) {
-      const seats = [0, 1, 2, 3].map((seat) => ({ seat: seat as cup.SeatNo, points: 50 - 10 * seat, exactBids: 3 - seat, lastRoundPoints: 5, place: null as number | null }));
-      const people = (await world.seats(stage)).filter((row) => row.table_no === table.table_no && row.user_id !== null);
-      people.forEach((row, index) => {
-        seats[row.seat]!.place = index + 1;
-      });
-      await play.saveResult(key(stage, table.table_no), { rounds: 7, seats, at });
-    }
-  }
+  const finishTables = (stage: number, at: number): Promise<void> => world.finishTables(stage, at);
 
   it("the cup the conductor is told of: none in registration, the one in check-in, then the running one with its stage's progress", async () => {
     expect(await play.cupsInPlay()).toEqual([]);

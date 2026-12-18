@@ -57,15 +57,17 @@ describeIfPostgres("Weekly Cup store guards (real PostgreSQL)", () => {
     expect((await world.cups())[0]).toMatchObject({ id: CUP_ID, state: "check_in", rev: 1, seed: seed.seed });
   });
 
+  /** A cup of another week, written as a played or cancelled cup leaves it. */
+  const past = (id: string, startsAt: number, state: string, more: string): Promise<unknown> =>
+    world.schema.sql.query(
+      `INSERT INTO cups (id, game, local_start, tz, starts_at, state, entry_fee, guarantee, seed, seed_commit, cancel_reason)
+       VALUES ($1, 'poker', 'local-' || $1, 'Europe/Riga', $2, $3, 100, 1000, ${more})`,
+      [id, startsAt, state]
+    );
+
   it("the current cup is the earliest one that is not over", async () => {
-    const past = (id: string, startsAt: number, state: string, more: string): Promise<unknown> =>
-      world.schema.sql.query(
-        `INSERT INTO cups (id, game, local_start, tz, starts_at, state, entry_fee, guarantee, seed, seed_commit, cancel_reason)
-         VALUES ($1, 'poker', 'x', 'Europe/Riga', $2, $3, 100, 0, ${more})`,
-        [id, startsAt, state]
-      );
     await past("cup-2026-W48", 100, "paid", `'aa', 'bb', NULL`);
-    await past("cup-2026-W49", 200, "refunded", `NULL, NULL, 'min_field'`);
+    await past("cup-2026-W49", 200, "refunded", `NULL, NULL, 'below_min_field'`);
     expect((await store.currentCup())?.id).toBe(CUP_ID);
 
     await past("cup-2026-W50", 300, "finished", `'aa', 'bb', NULL`);
@@ -205,6 +207,102 @@ describeIfPostgres("Weekly Cup store guards (real PostgreSQL)", () => {
     await service.wake();
     expect(await store.unsettled()).toEqual([]);
     await world.expectBooksBalanced();
+  });
+
+  const entered = async (cupId: string, userId: string, state: string, more: Record<string, unknown> = {}): Promise<void> => {
+    await world.schema.sql.query(
+      `INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) VALUES ($1, $1, $1, 'scrypt$fake', 'avatar-01', 1, 1) ON CONFLICT DO NOTHING`,
+      [userId]
+    );
+    await world.schema.sql.query(
+      `INSERT INTO cup_entries (cup_id, user_id, attempt, state, display_name, final_place, prize, out_stage) VALUES ($1, $2, 1, $3, $4, $5, $6, $7)`,
+      [cupId, userId, state, more.name ?? null, more.place ?? null, more.prize ?? null, more.out ?? null]
+    );
+  };
+
+  it("the cups from a week on, by week: what T1 is decided from", async () => {
+    await past("cup-2026-W50", 300, "paid", `'aa', 'bb', NULL`);
+    await past("cup-2026-W52", 100, "refunded", `NULL, NULL, 'below_min_field'`);
+    await past("cup-2027-W01", 200, "registration", `NULL, NULL, NULL`);
+
+    expect((await store.cupsFrom(CUP_ID)).map((row) => [row.id, row.state])).toEqual([
+      [CUP_ID, "registration"],
+      ["cup-2026-W52", "refunded"],
+      ["cup-2027-W01", "registration"]
+    ]);
+    expect((await store.cupsFrom("cup-2026-W52")).map((row) => row.id)).toEqual(["cup-2026-W52", "cup-2027-W01"]);
+    expect(await store.cupsFrom("cup-2027-W02")).toEqual([]);
+  });
+
+  it("no cup was settled last while none is over", async () => {
+    expect(await store.lastSettled()).toBeUndefined();
+    await past("cup-2026-W50", 300, "finished", `'aa', 'bb', NULL`);
+    await past("cup-2026-W49", 200, "cancelled", `'aa', 'bb', 'below_min_field'`);
+
+    expect(await store.lastSettled()).toBeUndefined();
+  });
+
+  it("the cup settled last is the over one with the latest start: a paid cup with its seed, its field and the four places of its final", async () => {
+    await past("cup-2026-W48", 100, "paid", `'11', '22', NULL`);
+    await past("cup-2026-W50", 300, "paid", `'aa', 'bb', NULL`);
+    await past("cup-2026-W49", 200, "refunded", `'cc', 'dd', 'below_min_field'`);
+    const places = [
+      ["w3", 3, 30],
+      ["w1", 1, 50],
+      ["w4", 4, 10],
+      ["w2", 2, 40]
+    ] as const;
+    for (const [userId, place, prize] of places) {
+      await entered("cup-2026-W50", userId, "finalist", { name: `Shown ${userId}`, place, prize });
+    }
+    await entered("cup-2026-W50", "out", "eliminated", { name: "Shown out", out: 0 });
+    await entered("cup-2026-W50", "absent", "no_show");
+    await entered("cup-2026-W50", "gone", "withdrawn");
+    // Another cup's finalist is not this cup's.
+    await entered("cup-2026-W48", "w1", "finalist", { name: "Older", place: 1, prize: 7 });
+
+    expect(await store.lastSettled()).toEqual({
+      id: "cup-2026-W50",
+      localStart: "local-cup-2026-W50",
+      timeZone: "Europe/Riga",
+      startsAt: 300,
+      entryFee: 100,
+      guarantee: 1000,
+      field: { entries: 6, checkedIn: 5 },
+      state: "paid",
+      seedCommitment: "bb",
+      seed: "aa",
+      places: [1, 2, 3, 4].map((place) => ({ place, name: `Shown w${place}`, prize: { 1: 50, 2: 40, 3: 30, 4: 10 }[place] }))
+    });
+  });
+
+  it("a refunded cup that was settled last: its reason, and its seed if it ever had one", async () => {
+    await past("cup-2026-W49", 200, "paid", `'aa', 'bb', NULL`);
+    await past("cup-2026-W50", 300, "refunded", `'cc', 'dd', 'below_min_field'`);
+    await entered("cup-2026-W50", "there", "checked_in");
+    await entered("cup-2026-W50", "absent", "no_show");
+    const common = { localStart: "local-cup-2026-W50", timeZone: "Europe/Riga", entryFee: 100, guarantee: 1000, state: "refunded", cancelReason: "below_min_field" };
+
+    expect(await store.lastSettled()).toEqual({ ...common, id: "cup-2026-W50", startsAt: 300, field: { entries: 2, checkedIn: 1 }, seedCommitment: "dd", seed: "cc" });
+
+    // Cancelled before its check-in opened: there was never a seed. Two cups with one start: the later week is the last.
+    await past("cup-2026-W51-early", 300, "refunded", `NULL, NULL, 'below_min_field'`);
+    expect(await store.lastSettled()).toEqual({ ...common, id: "cup-2026-W51-early", localStart: "local-cup-2026-W51-early", startsAt: 300, field: { entries: 0, checkedIn: 0 }, seedCommitment: null, seed: null });
+  });
+
+  it("the prize of an account's entry is read with it, once the cup has written one", async () => {
+    await past("cup-2026-W50", 300, "paid", `'aa', 'bb', NULL`);
+    await entered("cup-2026-W50", "champion", "finalist", { name: "Shown", place: 1, prize: 500 });
+    await entered("cup-2026-W50", "out", "eliminated", { name: "Shown out", out: 1 });
+
+    expect(await store.account({ cupId: "cup-2026-W50", userId: "champion" })).toEqual({
+      entry: { attempt: 1, state: "finalist" },
+      payment: undefined,
+      standing: { kind: "finalist", place: 1 },
+      prize: 500
+    });
+    expect(await store.account({ cupId: "cup-2026-W50", userId: "out" })).toEqual({ entry: { attempt: 1, state: "eliminated" }, payment: undefined, standing: { kind: "eliminated", stage: 1 }, prize: undefined });
+    expect(await store.account({ cupId: "cup-2026-W50", userId: "nobody" })).toEqual({ entry: undefined, payment: undefined, standing: undefined, prize: undefined });
   });
 
   it("counts who holds a place and who has checked in", async () => {
