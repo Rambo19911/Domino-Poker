@@ -30,8 +30,24 @@ export class SystemTurnTimerScheduler implements TurnTimerScheduler {
 
   schedule(fireAt: number, run: () => void): void {
     this.cancel();
-    const delayMs = Math.max(0, fireAt - this.clock());
-    this.handle = this.setTimeoutFn(run, delayMs);
+    this.arm(fireAt, run);
+  }
+
+  /**
+   * `run` is never called before the clock says `fireAt`. The system timer counts
+   * by a clock of its own and can go off a millisecond or two early; a turn
+   * timeout that comes before its deadline is refused by the engine and nobody
+   * asks again, so the rest is waited out here.
+   */
+  private arm(fireAt: number, run: () => void): void {
+    this.handle = this.setTimeoutFn(() => {
+      this.handle = undefined;
+      if (this.clock() < fireAt) {
+        this.arm(fireAt, run);
+        return;
+      }
+      run();
+    }, Math.max(0, fireAt - this.clock()));
   }
 
   cancel(): void {
