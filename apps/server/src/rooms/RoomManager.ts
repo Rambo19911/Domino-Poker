@@ -22,8 +22,9 @@ import {
   type Seat,
   type SeatEntry
 } from "./LobbyManager.js";
-import { GameDirector } from "./GameDirector.js";
+import { GameDirector, type StepResult } from "./GameDirector.js";
 import { LobbyError } from "./lobbyErrors.js";
+import { pacingDelayAfter } from "./pacing.js";
 import {
   RoomEngine,
   type HintOutcome,
@@ -767,10 +768,8 @@ export class RoomManager {
   }
 
   /** Aizture pirms NĀKAMĀ soļa pēc dotā soļa veida. */
-  private pacingDelayFor(result: { readonly status: string; readonly trickComplete: boolean }): number {
-    if (result.trickComplete) return this.trickPauseMs;
-    if (result.status === "bot-turn-started") return Math.max(0, Math.round(this.botPaceMs * 0.4));
-    return this.botPaceMs;
+  private pacingDelayFor(result: StepResult): number {
+    return pacingDelayAfter(result, { botPaceMs: this.botPaceMs, trickPauseMs: this.trickPauseMs });
   }
 
   private clearPacing(roomId: string): void {
