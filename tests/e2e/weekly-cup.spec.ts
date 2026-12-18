@@ -532,6 +532,29 @@ test.describe("commands", () => {
     });
   }
 
+  test("Escape answers the question with no, and never closes the layer under it", async ({ page }) => {
+    const world = await openArena(page, STATES.notRegistered);
+    world.commandDelayMs = 900;
+    world.onCommand = () => ({ view: { entry: "registered", balance: 30_000, entries: 23 } });
+    const dialog = page.getByRole("dialog", { name: "Register for the Weekly Cup" });
+
+    await page.getByRole("button", { name: "Register for 20,000" }).click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(arena(page)).toBeVisible();
+    expect(world.commands).toEqual([]);
+
+    // While the registration is on its way, Escape neither takes it back nor leaves.
+    await page.getByRole("button", { name: "Register for 20,000" }).click();
+    await dialog.getByRole("button", { name: "Register and pay 20,000" }).click();
+    await page.keyboard.press("Escape");
+    await expect(arena(page)).toBeVisible();
+    await expect(page).toHaveURL(/#cup$/u);
+    await expect(page.locator(".cupYouWords b")).toHaveText("You're registered");
+    await expect(arena(page)).toBeVisible();
+  });
+
   test("inside the check-in window the question says the fee cannot come back", async ({ page }) => {
     await openArena(page, { view: { state: "check_in", now: OPENS + 60_000, checkedIn: 4 }, signedIn: true });
     await expect(barTitle(page)).toHaveText("There's still time to join");
@@ -552,7 +575,12 @@ test.describe("commands", () => {
     await expect(barTitle(page)).toHaveText("You're not in this week's cup yet");
 
     world.onCommand = () => ({ view: { entry: "registered", balance: 30_000 } });
-    await dialog.getByRole("button", { name: "Register and pay 20,000" }).click();
+    world.commandDelayMs = 1_500;
+    const pay = dialog.getByRole("button", { name: "Register and pay 20,000" });
+    await pay.click();
+    // The new attempt takes the old complaint away at once, not when the answer comes.
+    await expect(pay).toBeDisabled();
+    expect(await dialog.getByRole("alert").count()).toBe(0);
     await expect(barTitle(page)).toHaveText("You're registered");
     expect(world.commands.map((sent) => sent.command)).toEqual(["register", "register"]);
   });
@@ -623,6 +651,12 @@ test.describe("commands", () => {
     world.onCommand = () => ({ fail: "rate_limited" });
     await here.click();
     await expect(page.locator(".cupYou").getByRole("alert")).toHaveText("Too many attempts. Try again in a few minutes.");
+
+    // The attempt that gets through takes the complaint away with it.
+    world.onCommand = () => ({ view: { ...STATES.checkedIn.view } });
+    await here.click();
+    await expect(barTitle(page)).toHaveText("You're checked in");
+    await expect(page.locator(".cupYou").getByRole("alert")).toHaveCount(0);
   });
 
   test("a guest is led to the login the game already has", async ({ page }) => {

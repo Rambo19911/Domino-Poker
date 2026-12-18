@@ -48,6 +48,9 @@ describe("countdownParts: what is left until an instant", () => {
   it("splits the time left into days, hours, minutes and seconds", () => {
     const left = ((3 * 24 + 4) * 60 + 12) * 60_000 + 9_000;
     expect(countdownParts(left)).toEqual({ days: 3, hours: 4, minutes: 12, seconds: 9 });
+    // A day has 24 hours, and the last of them is the 23rd.
+    expect(countdownParts((23 * 60 + 59) * 60_000 + 59_000)).toEqual({ days: 0, hours: 23, minutes: 59, seconds: 59 });
+    expect(countdownParts(24 * 60 * 60_000 + 13 * 60 * 60_000)).toEqual({ days: 1, hours: 13, minutes: 0, seconds: 0 });
   });
 
   it("shows a started second as a whole one, and zero only at the instant", () => {

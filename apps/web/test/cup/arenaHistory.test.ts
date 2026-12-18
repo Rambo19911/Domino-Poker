@@ -83,6 +83,38 @@ describe("the arena and the browser's Back", () => {
     expect(arenaIsOpen(b.location)).toBe(false);
   });
 
+  it("is closed on an address that only begins like the cup's", () => {
+    expect(arenaIsOpen({ hash: "#cupboard" })).toBe(false);
+    expect(arenaIsOpen({ hash: "#cup/rules" })).toBe(false);
+  });
+
+  it("closing a closed arena touches no entry, even one this module once marked", () => {
+    const page = browser("/?theme=rain");
+    enterArena(page.history, page.location);
+    // The address lost its #cup by another hand, and the entry kept its mark.
+    page.history.replaceState(page.history.state, "", "/?theme=rain");
+    const calls: string[] = [];
+    const watched = {
+      get state() {
+        return page.history.state;
+      },
+      pushState: () => calls.push("push"),
+      replaceState: () => calls.push("replace"),
+      back: () => calls.push("back")
+    };
+    leaveArena(watched, page.location);
+    expect(calls).toEqual([]);
+  });
+
+  it("goes back only over an entry that carries this module's own mark", () => {
+    const page = browser("/play");
+    page.history.pushState({ cupArena: "someone else's" }, "", "#cup");
+    leaveArena(page.history, page.location);
+    // Not Back: that would leave for /play's predecessor. Only the address is cleared.
+    expect(page.depth()).toBe(1);
+    expect(page.url()).toBe("/play");
+  });
+
   it("closing a closed arena does nothing", () => {
     const b = browser("/");
     leaveArena(b.history, b.location);

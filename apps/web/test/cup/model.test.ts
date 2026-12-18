@@ -74,6 +74,18 @@ describe("cupModel: everything the cup's screens draw, from one view", () => {
     ]);
   });
 
+  it("the field is the checked-in one from the start instant on: while it is drawn, played and over", () => {
+    const starting = cupModel(viewOf({ state: "check_in", now: START + 1_000, entries: 22, checkedIn: 17 }));
+    expect(starting).toMatchObject({ phase: "starting", field: 17 });
+    expect(cupModel(viewOf({ state: "finished", now: START + 4 * 3_600_000, entries: 22, checkedIn: 17 })).field).toBe(17);
+    expect(cupModel(viewOf({ state: "check_in", now: START - 1_000, entries: 22, checkedIn: 17 })).field).toBe(22);
+  });
+
+  it("no player is missing once enough have come", () => {
+    expect(cupModel(viewOf({ entries: 9 })).missingPlayers).toBe(0);
+    expect(cupModel(viewOf({ entries: 22 })).missingPlayers).toBe(0);
+  });
+
   it("draws the path of the smallest field that plays while fewer have come, and says how many are missing", () => {
     const model = cupModel(viewOf({ entries: 4 }));
     expect(model.field).toBe(4);

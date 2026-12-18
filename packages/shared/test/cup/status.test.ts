@@ -117,6 +117,15 @@ describe("cupStatus: what happens to the one who looks", () => {
     });
   });
 
+  it("whether a registered account may still withdraw is the view's word, not a guess", () => {
+    const told = view({ entry: "registered", now: OPENS - 1 });
+    const closed: CupView = {
+      ...told,
+      me: { ...told.me!, actions: { ...told.me!.actions, withdraw: { allowed: false, reason: "CUP_WITHDRAW_CLOSED" } } }
+    };
+    expect(cupStatus(closed).player).toMatchObject({ code: "registered", canWithdraw: false });
+  });
+
   it("check-in is open from its instant to the start, and the start is the deadline", () => {
     const open = { code: "check_in_open", deadline: START };
     expect(cupStatus(view({ entry: "registered", now: OPENS })).player).toEqual(open);
@@ -174,6 +183,11 @@ describe("cupStatus: what happens to the one who looks", () => {
     expect(cupStatus(view({ entry: "playing", state: "running", now: START + 1 })).player).toEqual({
       code: "awaiting_table"
     });
+  });
+
+  it("an entry that plays is at a table only while its standing says at which", () => {
+    const status = cupStatus(view({ entry: "playing", state: "running", now: START + 1, standing: { kind: "eliminated", stage: 0 } }));
+    expect(status.player).toEqual({ code: "awaiting_table" });
   });
 
   it("an account that went out knows the stage it went out in", () => {

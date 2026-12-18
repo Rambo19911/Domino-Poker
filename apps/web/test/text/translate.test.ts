@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pluralForm, translator } from "../../lib/text/translate";
+import { intlLocale, pluralForm, translator } from "../../lib/text/translate";
 
 const messages = {
   title: "Weekly Cup",
@@ -82,5 +82,14 @@ describe("pluralForm: the form a language needs for a count", () => {
   it("Norwegian is asked for as Bokmål and English as British", () => {
     expect(pluralForm("no", { one: "bord", other: "bord!" }, 1)).toBe("bord");
     expect(pluralForm("en", { one: "table", other: "tables" }, 1)).toBe("table");
+  });
+});
+
+describe("intlLocale: the tag Intl is asked with", () => {
+  it("reads the app's English as British and its Norwegian as Bokmål; every other code is its own tag", () => {
+    expect(intlLocale("en")).toBe("en-GB");
+    expect(intlLocale("no")).toBe("nb");
+    expect(intlLocale("lv")).toBe("lv");
+    expect(intlLocale("sv")).toBe("sv");
   });
 });

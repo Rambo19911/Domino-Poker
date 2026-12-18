@@ -88,6 +88,9 @@ describe("useCup: the cup as the client knows it", () => {
     const { rerender } = mount({ auth: authOf({ status: "loading", user: null, getToken: () => undefined }) });
     await settle();
     expect(api.fetchCup).not.toHaveBeenCalled();
+    // Not later either: the timed question waits for the same thing.
+    await pass(2 * MINUTE);
+    expect(api.fetchCup).not.toHaveBeenCalled();
     rerender({ enabled: true, auth: authOf({ status: "anonymous", user: null, getToken: () => undefined }), lobby: true, arenaOpen: false });
     await settle();
     expect(api.fetchCup).toHaveBeenCalledTimes(1);
@@ -241,6 +244,23 @@ describe("useCup: when it asks again", () => {
     expect(result.current.data).toMatchObject({ cup: { player: { code: "registered" } } });
   });
 
+  it("drops the answer for the one who looked before even when it comes first", async () => {
+    let answerGuest: (load: CupLoad) => void = () => undefined;
+    let answerAccount: (load: CupLoad) => void = () => undefined;
+    api.fetchCup.mockImplementationOnce(() => new Promise<CupLoad>((resolve) => (answerGuest = resolve)));
+    const { result, rerender } = mount({ auth: authOf({ status: "anonymous", user: null, getToken: () => undefined }) });
+    api.fetchCup.mockImplementationOnce(() => new Promise<CupLoad>((resolve) => (answerAccount = resolve)));
+    rerender({ enabled: true, auth: authOf(), lobby: true, arenaOpen: false });
+    await settle();
+    answerGuest(view({ guest: true }));
+    await settle();
+    // The guest's cup is not the account's: nothing is shown until the account's own answer.
+    expect(result.current.data).toEqual({ status: "loading" });
+    answerAccount(view({ entry: "registered" }));
+    await settle();
+    expect(result.current.data).toMatchObject({ cup: { player: { code: "registered" } } });
+  });
+
   it("stops asking once it is gone", async () => {
     const { unmount } = mount();
     await settle();
@@ -286,6 +306,16 @@ describe("useCup: commands", () => {
       await first;
     });
     expect(result.current.pending).toBeNull();
+    // Once the first is answered, the next command goes out.
+    let second: Promise<unknown> = Promise.resolve();
+    act(() => {
+      second = result.current.send("withdraw");
+    });
+    expect(api.sendCupCommand).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      answer(registered());
+      await expect(second).resolves.toEqual({ kind: "done" });
+    });
   });
 
   it("a refusal comes back as its code, the wallet is left alone, and the cup is asked for again", async () => {

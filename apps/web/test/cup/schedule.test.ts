@@ -39,6 +39,8 @@ describe("nextPollDelay: when the cup is asked for again", () => {
   it("an open arena asks every 5 seconds from 20 minutes before the start", () => {
     expect(nextPollDelay(input({ arenaOpen: true, now: START - 20 * MINUTE, cup: cupIn("check_in") }))).toBe(5_000);
     expect(nextPollDelay(input({ arenaOpen: true, now: START - 6_000, cup: cupIn("check_in") }))).toBe(5_000);
+    // The 20 minutes begin before check-in opens: the cup is still in registration then.
+    expect(nextPollDelay(input({ arenaOpen: true, now: START - 18 * MINUTE, cup: cupIn("registration") }))).toBe(5_000);
   });
 
   it("the closed arena keeps to 30 seconds however near the start is", () => {
