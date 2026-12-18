@@ -71,6 +71,11 @@ export class FakeClock {
     return this.pending.size;
   }
 
+  /** Every pending timer is lost and never fires, as when a callback was dropped: what waited for it is stuck. */
+  loseTimers(): void {
+    this.pending.clear();
+  }
+
   /** When the earliest pending timer is due, if any. */
   nextFireAt(): number | undefined {
     return this.nextDue(Number.POSITIVE_INFINITY)?.[1].fireAt;

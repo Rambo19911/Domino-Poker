@@ -168,15 +168,23 @@ export class CupTableHost {
   private rounds: readonly cup.RoundRecord[];
   private phase: Phase;
   private turns = 0;
+  /** What the pacing timer will do, and when: what the table waits for unless a person's move clock runs. */
+  private pending: { readonly kind: cup.TableWait["kind"]; readonly at: number; readonly run: () => void } | undefined;
+  /** The round this table dealt anew when it was rebuilt after a restart. */
+  private readonly recovered: { readonly round: number } | undefined;
+  /** The server cannot save: a timeout hands no seat to the autopilot. */
+  private paused = false;
 
   /**
    * A table as the draw made it. Until `input.startsAt` it counts down and shows
    * no tile; at that instant it starts itself. If the instant is past as the
    * table is opened, its countdown is behind it (the table is being opened again
    * after a crash): it starts at once, with round 1 on show for the deal pause.
+   * `openedBefore`: a server opened it before, so a round 1 dealt at once is
+   * dealt anew, and the table says so.
    */
-  static open(input: CupTableInput, deps: CupTableDeps): CupTableHost {
-    return new CupTableHost(valid(input), deps, undefined);
+  static open(input: CupTableInput, deps: CupTableDeps, openedBefore = false): CupTableHost {
+    return new CupTableHost(valid(input), deps, undefined, openedBefore);
   }
 
   /**
@@ -188,10 +196,10 @@ export class CupTableHost {
    * started, so it goes on as it is rebuilt, whatever `input.startsAt` says.
    */
   static restore(input: CupTableInput, checkpoint: unknown, deps: CupTableDeps): CupTableHost {
-    return new CupTableHost(valid(input), deps, checkpointFor(valid(input), checkpoint));
+    return new CupTableHost(valid(input), deps, checkpointFor(valid(input), checkpoint), true);
   }
 
-  private constructor(input: CupTableInput, deps: CupTableDeps, from: CupTableCheckpoint | undefined) {
+  private constructor(input: CupTableInput, deps: CupTableDeps, from: CupTableCheckpoint | undefined, openedBefore: boolean) {
     const { stage, tableNo } = input.table;
     this.key = { cupId: input.cupId, stage, tableNo };
     this.masterSeed = input.masterSeed;
@@ -229,10 +237,12 @@ export class CupTableHost {
       playsFor: (playerId) => this.onAutopilot(playerId)
     });
     if (from !== undefined) {
+      this.recovered = { round: from.rounds.length + 1 };
       this.dealRound(from.rounds.length + 1);
       this.phase = this.dealing();
       return;
     }
+    this.recovered = openedBefore && this.clock() >= input.startsAt ? { round: 1 } : undefined;
     this.must({
       type: "CREATE_GAME",
       gameId: this.gameId,
@@ -347,7 +357,7 @@ export class CupTableHost {
       return;
     }
     this.phase = { kind: "round_result", round, until: shownUntil };
-    this.pacing.schedule(shownUntil, () => this.dealAfter(round));
+    this.later("next_deal", shownUntil, () => this.dealAfter(round));
     this.viewsChanged();
   }
 
@@ -359,14 +369,85 @@ export class CupTableHost {
   dispose(): void {
     this.engine.dispose();
     this.pacing.cancel();
+    this.pending = undefined;
     if (this.phase.kind !== "over" && this.phase.kind !== "stopped") {
       this.phase = { kind: "stopped", was: this.phase };
     }
   }
 
+  /**
+   * The server can or cannot save. While it cannot, the table says so, and a
+   * move clock that runs out still makes the seat's move but never hands the
+   * seat to the autopilot. A table that is over or stopped is left as it is.
+   */
+  pause(paused: boolean): void {
+    if (this.paused === paused || this.phase.kind === "over" || this.phase.kind === "stopped") {
+      return;
+    }
+    this.paused = paused;
+    this.viewsChanged();
+  }
+
+  /**
+   * What the table waits for, and the instant it is due. Nothing for a table
+   * that is over or stopped, and nothing while a person is waited for whose
+   * turn has no clock.
+   */
+  waitingFor(): cup.TableWait | undefined {
+    const { phase, pending } = this;
+    if (phase.kind === "over" || phase.kind === "stopped") {
+      return undefined;
+    }
+    if (phase.kind === "saving") {
+      return { kind: "checkpoint", at: phase.shownUntil };
+    }
+    if (pending !== undefined) {
+      return { kind: pending.kind, at: pending.at };
+    }
+    const turn = this.engine.getGameState().currentTurn;
+    return turn === undefined ? undefined : { kind: "move_clock", at: turn.deadlineAt + 1 };
+  }
+
+  /**
+   * Does now what the table waits for, as if its timer had fired: for a table
+   * whose timer was lost. A turn whose clock is past is timed out, whoever's it
+   * is: the game takes no other move for it any more. A checkpoint is not the
+   * table's to save, so a table waiting for one is left as it is.
+   */
+  nudge(): void {
+    const { phase, pending } = this;
+    if (phase.kind === "over" || phase.kind === "stopped" || phase.kind === "saving") {
+      return;
+    }
+    const turn = this.engine.getGameState().currentTurn;
+    if (turn !== undefined && this.clock() > turn.deadlineAt) {
+      // The engine's own request id: if its timer fires after all, it finds the move made.
+      const result = this.engine.dispatch({
+        type: "TURN_TIMEOUT",
+        gameId: this.gameId,
+        requestId: `engine-timeout:${turn.turnId}`,
+        turnId: turn.turnId,
+        now: this.clock()
+      });
+      if (result.accepted && !result.idempotentReplay) {
+        this.afterTimeout(result.events);
+      }
+      return;
+    }
+    if (pending !== undefined) {
+      this.pacing.cancel();
+      this.pending = undefined;
+      pending.run();
+    }
+  }
+
   /** What anyone may see: no hand, nothing that tells a hidden tile. */
   publicView(): cup.PublicTableView {
-    return cup.publicTableView(this.key, this.seats, this.engine.getPublicSnapshot(), this.moment());
+    return cup.publicTableView(this.key, this.seats, this.engine.getPublicSnapshot(), this.moment(), this.notices());
+  }
+
+  private notices(): cup.TableNotices {
+    return { ...(this.recovered !== undefined ? { recovered: this.recovered } : {}), ...(this.paused ? { paused: true } : {}) };
   }
 
   /** What the account's seat may see: the public view and its own hand. Nothing for an account not at the table. */
@@ -376,7 +457,7 @@ export class CupTableHost {
       return undefined;
     }
     const mine = this.engine.getSnapshotForPlayer(this.playerIdOf(seat.seat));
-    return cup.seatTableView(this.key, this.seats, mine, this.moment());
+    return cup.seatTableView(this.key, this.seats, mine, this.moment(), this.notices());
   }
 
   /**
@@ -395,7 +476,7 @@ export class CupTableHost {
 
   /** Seated: at `startsAt` the tiles of round 1, dealt as the game was made, are shown. */
   private countdown(startsAt: number): Phase {
-    this.pacing.schedule(startsAt, () => {
+    this.later("start", startsAt, () => {
       this.phase = this.dealing();
       this.viewsChanged();
     });
@@ -408,11 +489,20 @@ export class CupTableHost {
    */
   private dealing(): Phase {
     const until = this.clock() + cup.CUP_CONFIG.dealPauseMs;
-    this.pacing.schedule(until, () => {
+    this.later("deal_pause", until, () => {
       this.phase = { kind: "play" };
       this.step();
     });
     return { kind: "dealing", until };
+  }
+
+  /** The pacing timer: `run` at `at`, remembered as what the table waits for until it has run. */
+  private later(kind: cup.TableWait["kind"], at: number, run: () => void): void {
+    this.pending = { kind, at, run };
+    this.pacing.schedule(at, () => {
+      this.pending = undefined;
+      run();
+    });
   }
 
   /** Deals the round after `round` and puts it on show. */
@@ -425,7 +515,7 @@ export class CupTableHost {
   // ---- the loop ----
 
   private stepAfter(delayMs: number): void {
-    this.pacing.schedule(this.clock() + delayMs, () => this.step());
+    this.later("server_move", this.clock() + delayMs, () => this.step());
   }
 
   /**
@@ -445,10 +535,10 @@ export class CupTableHost {
     }
   }
 
-  /** The engine's move clock ran out and the engine made the seat's move. */
+  /** The engine's move clock ran out and the engine made the seat's move. While paused, the seat's control is left as it was. */
   private afterTimeout(events: readonly SequencedRoomEvent[]): void {
     for (const { event } of events) {
-      const seat = event.type === "TURN_TIMEOUT" ? this.seatOfPlayer(event.playerId) : undefined;
+      const seat = event.type === "TURN_TIMEOUT" && !this.paused ? this.seatOfPlayer(event.playerId) : undefined;
       if (seat !== undefined) {
         this.seats = withSeat(this.seats, { ...seat, control: cup.controlAfter(seat.control, "timed_out") });
       }

@@ -145,9 +145,9 @@ function worldAround(
   return { clock, input, table, updates, checkpoints, results, listenerErrors };
 }
 
-export function openTable(options: TableOptions = {}): World {
+export function openTable(options: TableOptions = {}, openedBefore = false): World {
   const input = inputOf(options);
-  return worldAround(options, input, (deps) => CupTableHost.open(input, deps));
+  return worldAround(options, input, (deps) => CupTableHost.open(input, deps, openedBefore));
 }
 
 /** A table rebuilt from a checkpoint as it comes back from the database: parsed JSON. */

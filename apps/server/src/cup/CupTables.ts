@@ -76,6 +76,8 @@ export interface CupTableOpening {
    * says otherwise, or `unlimited`, as the final is.
    */
   readonly watchers?: "limited" | "unlimited";
+  /** A server opened the table before: a round 1 it deals at once is dealt anew, and it says so. */
+  readonly openedBefore?: boolean;
 }
 
 export interface CupTablesDeps {
@@ -202,7 +204,7 @@ export class CupTables implements GatewayExtension {
    * Connections of its accounts that watch another table stop watching it.
    */
   open(input: CupTableInput, sink: CupTableSink, opening: CupTableOpening = {}): void {
-    this.seat(input, sink, opening, (deps) => CupTableHost.open(input, deps));
+    this.seat(input, sink, opening, (deps) => CupTableHost.open(input, deps, opening.openedBefore === true));
   }
 
   /** The same for a table rebuilt from `checkpoint`, a value read back from storage. */
@@ -213,6 +215,23 @@ export class CupTables implements GatewayExtension {
   /** The checkpoint of `rounds` finished rounds of the table is saved. Nothing for a table that is not live. */
   checkpointSaved(key: cup.TableKey, rounds: number): void {
     this.tables.get(nameOf(key))?.host.checkpointSaved(rounds);
+  }
+
+  /** Every live table is told whether the server can save (`CupTableHost.pause`). */
+  pause(paused: boolean): void {
+    for (const table of this.tables.values()) {
+      table.host.pause(paused);
+    }
+  }
+
+  /** What the table waits for (`CupTableHost.waitingFor`); nothing for a table that is not live. */
+  waitingFor(key: cup.TableKey): cup.TableWait | undefined {
+    return this.tables.get(nameOf(key))?.host.waitingFor();
+  }
+
+  /** Moves on a table whose timer was lost (`CupTableHost.nudge`). Nothing for a table that is not live. */
+  nudge(key: cup.TableKey): void {
+    this.tables.get(nameOf(key))?.host.nudge();
   }
 
   /**
