@@ -1,0 +1,39 @@
+/* Tabs: a row of tabs with one tab stop (see components/ui/Tabs.tsx). The row
+   scrolls sideways rather than wrap when its tabs do not fit. */
+.uiTabs {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.uiTab {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
+}
+
+.uiTab:hover {
+  color: var(--text-primary);
+}
+
+.uiTab[aria-selected="true"] {
+  border-bottom-color: var(--primary);
+  color: var(--white);
+}
+
+.uiTab:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -4px;
+  border-radius: var(--radius-sm);
+}

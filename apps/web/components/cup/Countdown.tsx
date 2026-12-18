@@ -1,0 +1,45 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+
+import { countdownClock, countdownParts, type CountdownParts } from "../../lib/text/format";
+
+/**
+ * The time left until an instant, by the clock it is given. It ticks by itself,
+ * once a second and exactly when the shown second changes, and only this
+ * component is drawn again: nothing around it is.
+ */
+export function Countdown({
+  until,
+  now,
+  children
+}: {
+  readonly until: number;
+  /** The clock to count by: the server's. Must keep its identity between renders. */
+  readonly now: () => number;
+  readonly children: (parts: CountdownParts) => ReactNode;
+}) {
+  const [left, setLeft] = useState(() => until - now());
+
+  useEffect(() => {
+    let timer: number | undefined;
+    const tick = (): void => {
+      const msLeft = until - now();
+      setLeft(msLeft);
+      if (msLeft > 0) {
+        // A started second is shown whole, so the next change is at the next whole second left.
+        timer = window.setTimeout(tick, msLeft % 1000 || 1000);
+      }
+    };
+    tick();
+    return () => window.clearTimeout(timer);
+  }, [until, now]);
+
+  return <>{children(countdownParts(left))}</>;
+}
+
+/** The running digits, with the days before them when there are any: "3d 04:12:09", "14:32". */
+export function clockText(parts: CountdownParts, daysShort: (days: number) => string): string {
+  const clock = countdownClock(parts);
+  return parts.days > 0 ? `${daysShort(parts.days)} ${clock}` : clock;
+}
