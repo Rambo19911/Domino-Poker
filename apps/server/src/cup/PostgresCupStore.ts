@@ -62,6 +62,15 @@ const entryStateRow = z.object({ attempt: integer, state: z.enum(cup.ENTRY_STATE
 /** Registration is a few short statements per request; the pool can stay small. */
 const POOL_SIZE = 4;
 
+/**
+ * A database that does not answer fails a call, instead of holding it for
+ * ever: a renewal of the conductor's lease fails well inside the lease's
+ * 15 s, so the tables are paused and another server may take over, as when
+ * the database cannot be reached at all.
+ */
+export const CONNECT_TIMEOUT_MS = 5_000;
+export const QUERY_TIMEOUT_MS = 10_000;
+
 /** States of an entry that came to the start: from the draw on it plays, is out, or is a finalist. */
 const PRESENT_STATES = "'checked_in', 'playing', 'eliminated', 'finalist'";
 /** States of an entry whose fee the cup holds: those that came, and those who did not check in. The rule's own list, as SQL. */
@@ -77,7 +86,7 @@ export class PostgresCupStore implements CupStore {
 
   /** The tables must exist already: the storage layer runs the migrations at boot. */
   static open(connectionString: string): PostgresCupStore {
-    const pool = new Pool({ connectionString, max: POOL_SIZE });
+    const pool = new Pool({ connectionString, max: POOL_SIZE, connectionTimeoutMillis: CONNECT_TIMEOUT_MS, query_timeout: QUERY_TIMEOUT_MS });
     // An idle connection that breaks must not take the process down; the next query reconnects.
     pool.on("error", () => undefined);
     return new PostgresCupStore(pool);
