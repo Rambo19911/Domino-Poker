@@ -19,6 +19,7 @@ import { GoogleCloudTranslator } from "./chat/GoogleCloudTranslator.js";
 import { LobbyChat } from "./chat/LobbyChat.js";
 import { createChatTranslateHandler } from "./chat/chatTranslateRoutes.js";
 import { loadServerConfig } from "./config.js";
+import { mountCup } from "./cup/mountCup.js";
 import { createAuthHandler } from "./http/authRoutes.js";
 import { createClientErrorHandler, logClientError } from "./http/clientErrorRoutes.js";
 import { createContactHandler } from "./http/contactRoutes.js";
@@ -465,7 +466,21 @@ rooms.setMemberDepartedHandler((clientId) => {
 
 // `/metrics` ziņo aktīvo savienojumu skaitu (slodzes testam + VPS uzraudzībai);
 // PG režīmā pievieno DB veselību (SELECT 1 latency + pool piesātinājums).
+// Weekly Cup. With CUP_MODE=off (the default) this is `undefined`: no route, no
+// wake loop, no connection, no row.
+const cupModule = mountCup({
+  mode: config.cupMode,
+  databaseUrl: config.databaseUrl,
+  auth: authService,
+  wallet,
+  clock,
+  webOrigins: config.webOrigins,
+  dev: config.nodeEnv !== "production",
+  trustProxy: config.trustProxy
+});
+
 const server = createHealthHttpServer({
+  ...(cupModule ? { cupHandler: cupModule.handler } : {}),
   connectionCount: () => gateway.onlineCount(),
   ...(chatTranslation
     ? {
@@ -759,6 +774,11 @@ async function shutdown(signal: string): Promise<void> {
   if (authTokenCleanupTimer) clearInterval(authTokenCleanupTimer);
   clearInterval(entryHoldReconcileTimer);
   roomOwnership?.stopRenewing();
+  try {
+    await cupModule?.stop();
+  } catch {
+    console.error("[cup] stop failed.");
+  }
   try {
     await eventBus?.close();
   } catch (error) {

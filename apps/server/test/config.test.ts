@@ -49,6 +49,7 @@ describe("loadServerConfig", () => {
       pg: { max: 10, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 0 },
       webOrigins: ["http://localhost:3000"],
       trustProxy: false,
+      cupMode: "off",
       email: {
         resendApiKey: undefined,
         from: undefined,
@@ -81,6 +82,7 @@ describe("loadServerConfig", () => {
       pg: { max: 10, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 0 },
       webOrigins: ["http://localhost:3000"],
       trustProxy: false,
+      cupMode: "off",
       email: {
         resendApiKey: undefined,
         from: undefined,
@@ -276,6 +278,19 @@ describe("loadServerConfig", () => {
         missingEnvPath
       ).webOrigins
     ).toEqual(["https://domino-poker.com", "https://www.domino-poker.com"]);
+  });
+
+  it("keeps the Weekly Cup off unless CUP_MODE says on", () => {
+    expect(loadServerConfig({}, missingEnvPath).cupMode).toBe("off");
+    expect(loadServerConfig({ CUP_MODE: "off" }, missingEnvPath).cupMode).toBe("off");
+    expect(loadServerConfig({ CUP_MODE: "on" }, missingEnvPath).cupMode).toBe("on");
+    expect(loadServerConfig({ CUP_MODE: " ON " }, missingEnvPath).cupMode).toBe("on");
+    expect(loadServerConfig({ CUP_MODE: "" }, missingEnvPath).cupMode).toBe("off");
+  });
+
+  it("rejects a CUP_MODE that is neither off nor on, so a typo cannot pass for a choice", () => {
+    expect(() => loadServerConfig({ CUP_MODE: "true" }, missingEnvPath)).toThrow('CUP_MODE must be "off" or "on".');
+    expect(() => loadServerConfig({ CUP_MODE: "1" }, missingEnvPath)).toThrow('CUP_MODE must be "off" or "on".');
   });
 
   it("reads configurable PostgreSQL pool limits", () => {

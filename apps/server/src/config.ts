@@ -59,6 +59,8 @@ export interface PgPoolConfig {
   connectionTimeoutMillis: number;
 }
 
+export type CupMode = "off" | "on";
+
 export interface ServerConfig {
   /**
    * HTTP (un WebSocket — decision B) klausīšanās ports. No `SERVER_PORT` vai
@@ -108,6 +110,11 @@ export interface ServerConfig {
    * (prod = Caddy/Nginx). Atslēgts → IP nāk no `socket.remoteAddress` (nefalsificējams).
    */
   trustProxy: boolean;
+  /**
+   * Weekly Cup (`CUP_MODE`; default `off`). Off: no cup route is mounted, the wake
+   * loop does not run and no cup row is ever written. On needs PostgreSQL.
+   */
+  cupMode: CupMode;
   /** Paroles atjaunošanas e-pasta konfigurācija (Fāze 5). */
   email: EmailConfig;
   /** Admin paneļa konfigurācija (admin-panel-plan.md, Fāze 0). */
@@ -240,6 +247,7 @@ export function loadServerConfig(
     },
     webOrigins: readOrigins(env.WEB_ORIGIN ?? fileEnv.WEB_ORIGIN),
     trustProxy: readBool(env.TRUST_PROXY ?? fileEnv.TRUST_PROXY),
+    cupMode: readCupMode(env.CUP_MODE ?? fileEnv.CUP_MODE),
     email: {
       resendApiKey: readOptional(env.RESEND_API_KEY ?? fileEnv.RESEND_API_KEY),
       from: readOptional(env.EMAIL_FROM ?? fileEnv.EMAIL_FROM),
@@ -328,6 +336,18 @@ function readTranslationConfig(env: EnvValues, fileEnv: Record<string, string>):
       DEFAULT_TRANSLATE_RATE_LIMIT_PER_MINUTE
     )
   };
+}
+
+/** Missing or blank is `off`. Anything but `off` or `on` is an error, so a typo cannot pass for a choice. */
+function readCupMode(value: string | undefined): CupMode {
+  const normalized = value?.trim().toLowerCase() ?? "";
+  if (normalized === "" || normalized === "off") {
+    return "off";
+  }
+  if (normalized === "on") {
+    return "on";
+  }
+  throw new Error('CUP_MODE must be "off" or "on".');
 }
 
 function readBool(value: string | undefined): boolean {
