@@ -183,6 +183,62 @@ describe("publicTableView: what anyone may see of a table", () => {
   });
 });
 
+describe("the move clock in the views: shown only while a player is waited for", () => {
+  const state = freshGame();
+  const DEADLINE = 1_234_567;
+  /** The game with a turn open for `seat`. SEATS: 0 in control, 1 on autopilot, 2 in control after one timeout, 3 a bot. */
+  const withTurnOf = <S extends object>(snapshot: S, seat: number): S => ({
+    ...snapshot,
+    currentPlayerIndex: seat,
+    turnId: "turn-9",
+    deadlineAt: DEADLINE
+  });
+  const publicWithTurnOf = (seat: number) => publicTableView(KEY, SEATS, withTurnOf(createPublicSnapshot(state), seat));
+
+  it.each([
+    [0, "a seat under its player's control"],
+    [2, "a player's seat with one timeout behind it"]
+  ])("a turn of seat %i, %s, shows its deadline", (seat) => {
+    expect(publicWithTurnOf(seat).game).toMatchObject({ currentPlayerIndex: seat, turnId: "turn-9", deadlineAt: DEADLINE });
+  });
+
+  it.each([
+    [1, "a seat on autopilot"],
+    [3, "a bot's seat"]
+  ])("a turn of seat %i, %s, shows no deadline: nobody is waited for", (seat) => {
+    const { game } = publicWithTurnOf(seat);
+
+    expect(game).not.toHaveProperty("deadlineAt");
+    expect(JSON.stringify(game)).not.toContain("deadlineAt");
+    expect(game).toMatchObject({ currentPlayerIndex: seat, turnId: "turn-9" });
+  });
+
+  it("with no turn open there is no deadline", () => {
+    expect(publicTableView(KEY, SEATS, createPublicSnapshot(state)).game.deadlineAt).toBeUndefined();
+  });
+
+  it("a seat's own view follows the same rule, whoever is looking", () => {
+    const ann = (seat: number) => seatTableView(KEY, SEATS, withTurnOf(createPlayerSnapshot(state, "1"), seat)).game;
+    const ben = (seat: number) => seatTableView(KEY, SEATS, withTurnOf(createPlayerSnapshot(state, "2"), seat)).game;
+
+    expect(ann(0).deadlineAt).toBe(DEADLINE);
+    expect(ben(0).deadlineAt).toBe(DEADLINE);
+    expect(ann(2).deadlineAt).toBe(DEADLINE);
+    for (const game of [ann(1), ben(1), ann(3), ben(3)]) {
+      expect(game).not.toHaveProperty("deadlineAt");
+      expect(game.turnId).toBe("turn-9");
+    }
+  });
+
+  it("the same turn shows its deadline once its seat is back under its player's control", () => {
+    const back: typeof SEATS = [SEATS[0], { ...SEATS[1], control: IN_CONTROL } as SeatAtTable, SEATS[2], SEATS[3]];
+
+    const game = publicTableView(KEY, back, withTurnOf(createPublicSnapshot(state), 1)).game;
+
+    expect(game.deadlineAt).toBe(DEADLINE);
+  });
+});
+
 describe("seatTableView: what one seat may see", () => {
   const state = freshGame();
   const view = seatTableView(KEY, SEATS, createPlayerSnapshot(state, "2"));

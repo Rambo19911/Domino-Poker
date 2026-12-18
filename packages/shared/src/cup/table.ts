@@ -75,6 +75,9 @@ export type SeatView =
 /**
  * The game as anyone at the table sees it. Every index in it is a seat number.
  * The game's own per-player rows are left out: `seats` says who sits where.
+ * `deadlineAt` is there only while a player is waited for: a bot's seat and a
+ * seat on autopilot move at the server's tempo, and the game's clock for their
+ * turn is one nobody will see run out.
  */
 export type PublicGame = Omit<PublicSnapshot, "gameId" | "players">;
 
@@ -114,8 +117,14 @@ function scoreOf(rounds: readonly RoundRecord[], seat: SeatNo): Score {
   };
 }
 
+/** Whether the seat's moves are waited for from a person: the only seats the move clock runs for. */
+function isWaitedFor(seat: SeatAtTable | undefined): boolean {
+  return seat?.kind === "user" && seat.control.control === "player";
+}
+
 export function publicTableView(key: TableKey, seats: Four<SeatAtTable>, snapshot: PublicSnapshot): PublicTableView {
-  const { gameId: _gameId, players, ...game } = snapshot;
+  const { gameId: _gameId, players, deadlineAt, ...game } = snapshot;
+  const clockRuns = deadlineAt !== undefined && isWaitedFor(seats[snapshot.currentPlayerIndex]);
   const seatView = (seat: SeatAtTable): SeatView => {
     const { bid, tricksWon, totalScore: points, handCount } = players[seat.seat]!;
     const atPlay = { bid, tricksWon, points, handCount };
@@ -136,7 +145,7 @@ export function publicTableView(key: TableKey, seats: Four<SeatAtTable>, snapsho
     stage: key.stage,
     tableNo: key.tableNo,
     seats: [seatView(seats[0]), seatView(seats[1]), seatView(seats[2]), seatView(seats[3])],
-    game
+    game: clockRuns ? { ...game, deadlineAt } : game
   };
 }
 
