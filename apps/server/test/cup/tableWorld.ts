@@ -35,7 +35,17 @@ export interface TableOptions {
   /** Leave checkpoints unacknowledged, as while the database write is still under way. */
   readonly holdCheckpoints?: boolean;
   readonly clock?: FakeClock;
+  /**
+   * A listener with a fault: asked at every call it receives (the nth of its
+   * kind, from 1), it throws when this says so. It has taken the call in by then
+   * (the update is in `updates`), but a checkpoint it throws on is not acknowledged.
+   */
+  readonly listenerThrows?: (during: ListenerCall, nth: number) => boolean;
+  /** What stands in for the manager's error log: "none" leaves it out, "throws" is itself broken. */
+  readonly errorHandler?: "records" | "none" | "throws";
 }
+
+export type ListenerCall = "update" | "checkpoint" | "result";
 
 export interface World {
   readonly clock: FakeClock;
@@ -44,6 +54,8 @@ export interface World {
   readonly updates: CupTableUpdate[];
   readonly checkpoints: CupTableCheckpoint[];
   readonly results: cup.MatchResult[];
+  /** What the table reported about its listener's failures. */
+  readonly listenerErrors: { readonly error: unknown; readonly during: ListenerCall }[];
 }
 
 export const FOUR = ["ann", "ben", "cid", "dan"] as const;
@@ -77,22 +89,48 @@ function worldAround(
   const updates: CupTableUpdate[] = [];
   const checkpoints: CupTableCheckpoint[] = [];
   const results: cup.MatchResult[] = [];
+  const listenerErrors: World["listenerErrors"] = [];
+  const calls = { update: 0, checkpoint: 0, result: 0 };
+  const fail = (during: ListenerCall): void => {
+    calls[during] += 1;
+    if (options.listenerThrows?.(during, calls[during]) === true) {
+      throw new Error(`The listener failed during ${during} ${calls[during]}.`);
+    }
+  };
+  const errorHandler = options.errorHandler ?? "records";
   const table: CupTableHost = build({
     clock: clock.now,
     createScheduler: clock.createScheduler,
     pace: PACE,
     listener: {
-      onUpdate: (update) => updates.push(update),
+      onUpdate: (update) => {
+        updates.push(update);
+        fail("update");
+      },
       onCheckpoint: (checkpoint) => {
         checkpoints.push(checkpoint);
+        fail("checkpoint");
         if (options.holdCheckpoints !== true) {
           table.checkpointSaved(checkpoint.rounds.length);
         }
       },
-      onResult: (result) => results.push(result)
-    }
+      onResult: (result) => {
+        results.push(result);
+        fail("result");
+      }
+    },
+    ...(errorHandler === "none"
+      ? {}
+      : {
+          onListenerError: (error: unknown, during: ListenerCall) => {
+            listenerErrors.push({ error, during });
+            if (errorHandler === "throws") {
+              throw new Error("The error handler failed too.");
+            }
+          }
+        })
   });
-  return { clock, input, table, updates, checkpoints, results };
+  return { clock, input, table, updates, checkpoints, results, listenerErrors };
 }
 
 export function openTable(options: TableOptions = {}): World {

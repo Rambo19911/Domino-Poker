@@ -85,7 +85,15 @@ export interface CupTableDeps {
   /** The tempo of server-made moves: the multiplayer rooms' own two numbers. */
   readonly pace: Pace;
   readonly listener: CupTableListener;
+  /**
+   * Told what the listener threw and in which call. The table goes on as if the
+   * call had returned: no stage has a time limit, so a table that stopped moving
+   * would hang the whole cup. Left out, the error is dropped.
+   */
+  readonly onListenerError?: (error: unknown, during: ListenerCall) => void;
 }
+
+export type ListenerCall = "update" | "checkpoint" | "result";
 
 /** As in `cup_tables.state`. */
 export type CupTableState = "seated" | "running" | "complete";
@@ -124,6 +132,7 @@ export class CupTableHost {
   private readonly clock: Clock;
   private readonly pace: Pace;
   private readonly listener: CupTableListener;
+  private readonly onListenerError: (error: unknown, during: ListenerCall) => void;
   private readonly engine: RoomEngine;
   private readonly director: GameDirector;
   /** Paces the steps the server takes itself. The move clock is the engine's own timer. */
@@ -158,6 +167,7 @@ export class CupTableHost {
     this.clock = deps.clock;
     this.pace = deps.pace;
     this.listener = deps.listener;
+    this.onListenerError = deps.onListenerError ?? (() => undefined);
     this.pacing = deps.createScheduler();
     const seatAt = (seat: cup.Seat): cup.SeatAtTable => {
       const before = from?.seats[seat.seat];
@@ -261,7 +271,7 @@ export class CupTableHost {
     }
     this.seats = withSeat(this.seats, { ...seat, control: cup.controlAfter(seat.control, "resumed") });
     if (seat.control.control !== "player") {
-      this.listener.onUpdate({ events: [] });
+      this.tell("update", () => this.listener.onUpdate({ events: [] }));
     }
     return OK;
   }
@@ -274,7 +284,7 @@ export class CupTableHost {
     }
     if (seat.presence !== presence) {
       this.seats = withSeat(this.seats, { ...seat, presence });
-      this.listener.onUpdate({ events: [] });
+      this.tell("update", () => this.listener.onUpdate({ events: [] }));
     }
     return OK;
   }
@@ -355,9 +365,14 @@ export class CupTableHost {
     this.rounds = [...this.rounds, this.roundJustPlayed()];
     if (this.rounds.length < cup.CUP_CONFIG.roundsPerMatch) {
       this.phase = { kind: "saving", rounds: this.rounds.length };
-      this.listener.onCheckpoint(
-        takeCheckpoint({ key: this.key, rounds: this.rounds, seats: this.seats, game: this.engine.getGameState() })
-      );
+      const checkpoint = takeCheckpoint({
+        key: this.key,
+        rounds: this.rounds,
+        seats: this.seats,
+        game: this.engine.getGameState()
+      });
+      // If this throws, the checkpoint was not saved: the table goes on waiting for `checkpointSaved`.
+      this.tell("checkpoint", () => this.listener.onCheckpoint(checkpoint));
       return;
     }
     // After the last round this only closes the game: nothing is dealt.
@@ -365,7 +380,7 @@ export class CupTableHost {
     const result = cup.matchResult({ key: this.key, seats: this.seats, masterSeed: this.masterSeed, rounds: this.rounds });
     this.phase = { kind: "complete", result };
     this.publish(events);
-    this.listener.onResult(result);
+    this.tell("result", () => this.listener.onResult(result));
   }
 
   /** Read from the game at the end of a round, before the next deal resets bids and tricks. */
@@ -465,7 +480,24 @@ export class CupTableHost {
 
   private publish(events: readonly SequencedRoomEvent[]): void {
     if (events.length > 0) {
-      this.listener.onUpdate({ events });
+      this.tell("update", () => this.listener.onUpdate({ events }));
+    }
+  }
+
+  /**
+   * Every call to the listener goes through here. What it throws is handed to
+   * `onListenerError` and goes no further, so the step that told it always
+   * finishes; and what the error handler throws is dropped for the same reason.
+   */
+  private tell(during: ListenerCall, call: () => void): void {
+    try {
+      call();
+    } catch (error) {
+      try {
+        this.onListenerError(error, during);
+      } catch {
+        // The reporter of failures failed: there is nobody left to tell.
+      }
     }
   }
 }
