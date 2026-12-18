@@ -577,6 +577,12 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
     await ledger("c002", "mp_entry", `${CUP_ID}:1`, -15);
     await ledger("c003", "cup_prize", `${CUP_ID}:1`, 16);
     await ledger("c003", "cup_entry", CUP_ID, -17);
+    // Nor is an entry of another cup an entry of this one: not of an account that is in both, not of one that is only there.
+    await world.rows(
+      `INSERT INTO cups (id, game, local_start, tz, starts_at, state, entry_fee, guarantee, seed, seed_commit, cancel_reason)
+       VALUES ('cup-2026-W50', 'poker', '2026-12-12T20:00', 'Europe/Riga', 1, 'paid', 700, 5000, 'aa', 'bb', NULL)`
+    );
+    await world.rows(`INSERT INTO cup_entries (cup_id, user_id, attempt, state, out_stage) VALUES ('cup-2026-W50', 'c001', 7, 'eliminated', 0), ('cup-2026-W50', 'stranger', 1, 'no_show', NULL)`);
     const seen: cup.SettlementFacts[] = [];
 
     const decision = await play.settle({
@@ -723,13 +729,17 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
     expect(await world.cup()).toMatchObject({ state: "finished", rev: 4 });
   });
 
-  it.each<[string, (finalists: string[]) => cup.Settlement, string]>([
-    ["names someone who is not a finalist", (finalists) => ({ kind: "paid", pool: 4, prizes: [...finalists.slice(0, 3), "c999"].map((userId, index) => ({ userId, place: index + 1, amount: 1 })) }), "the finalists' prizes: 3 rows written, 4 decided"],
+  const paying = (userIds: readonly string[]): cup.Settlement => ({ kind: "paid", pool: 4, prizes: userIds.map((userId, index) => ({ userId, place: index + 1, amount: 1 })) });
+
+  it.each<[string, (finalists: string[], out: string) => cup.Settlement, string]>([
+    ["names someone who has no entry", (finalists) => paying([...finalists.slice(0, 3), "c999"]), "the finalists' prizes: 3 rows written, 4 decided"],
+    ["names someone who went out before the final", (finalists, out) => paying([...finalists.slice(0, 3), out]), "the finalists' prizes: 3 rows written, 4 decided"],
     ["says a finished cup is refunded", () => ({ kind: "refunded" }), "the cup: 0 rows written, 1 decided"]
   ])("a decision that %s is not written at all: the cup stays finished, with no prize on any entry", async (_what, decide, problem) => {
     const finalists = await finishedCup();
+    const out = (await world.entries()).find((row) => row.state === "eliminated")!.user_id;
 
-    const failed = await play.settle({ cupId: CUP_ID, rev: 4, decide: () => decide(finalists) }).catch((error: unknown) => error);
+    const failed = await play.settle({ cupId: CUP_ID, rev: 4, decide: () => decide(finalists, out) }).catch((error: unknown) => error);
 
     expect(failed).toBeInstanceOf(CupInvariantError);
     expect((failed as CupInvariantError).problem).toBe(problem);

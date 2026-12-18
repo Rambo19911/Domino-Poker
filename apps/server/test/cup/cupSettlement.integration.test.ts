@@ -4,6 +4,8 @@ import { cup } from "@domino-poker/shared";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { entryRef, prizeRef } from "../../src/cup/cupLedger.js";
+import { CupService } from "../../src/cup/CupService.js";
+import type { CupStore } from "../../src/cup/CupStore.js";
 import { WAKE_INTERVAL_MS } from "../../src/cup/mountCup.js";
 import { settleCup } from "../../src/cup/settleCup.js";
 import { describeIfPostgres } from "./pgSchema.js";
@@ -175,6 +177,23 @@ describeIfPostgres("Weekly Cup: a cup's money is settled once (real PostgreSQL)"
     await expectRefunded();
     expect(world.lines[1]).toMatch(/refunded, every fee is returned/u);
     expect(world.lines.join("\n")).not.toContain(present[0]);
+  });
+
+  it("a turn whose writes did not all succeed hands back what it set out to pay, and the cup is not closed by it", async () => {
+    const finalists = await world.finishedCup(9, 2);
+    const money = {
+      creditCupPrize: (userId: string, ref: string, amount: number): Promise<number> =>
+        userId === finalists[3] ? Promise.reject(new Error("the ledger is away")) : world.wallet.creditCupPrize(userId, ref, amount),
+      refundCupEntry: (userId: string, ref: string, amount: number): Promise<number> => world.wallet.refundCupEntry(userId, ref, amount)
+    };
+
+    const turn = await settleCup({ store: world.store.play, money, log: () => undefined }, { cupId: CUP_ID, rev: 4 });
+
+    expect(turn).toEqual({ kind: "pay", prizes: finalists.map((userId, index) => ({ userId, place: index + 1, amount: PRIZES[index] })) });
+    expect(await world.cup()).toMatchObject({ state: "finished", rev: 4 });
+    expect((await world.ledger()).filter((row) => row.reason === "cup_prize").map((row) => row.user_id).sort()).toEqual(finalists.slice(0, 3).sort());
+    await wake();
+    await expectPaid(finalists);
   });
 
   it("the last step fails after every prize is paid: the cup stays finished, and the next turn finds the prizes there and closes it", async () => {
@@ -473,6 +492,48 @@ describeIfPostgres("Weekly Cup: a cup's money is settled once (real PostgreSQL)"
     expect(view.last).toBeUndefined();
     expect(JSON.stringify([view, await world.service.current(), world.lines])).not.toContain(SEED_HEX);
   });
+
+  it("an answer never tells one cup as the current cup and as the last one, wherever between the service's reads the cup is paid", async () => {
+    // The cup is paid by another process right after the n-th read this answer makes, for every n there is.
+    for (let after = 1; ; after += 1) {
+      await world.finishedCup(9, 2);
+      let reads = 0;
+      const raced = new Proxy(world.store, {
+        get: (target, name) => {
+          const value = Reflect.get(target, name) as unknown;
+          if (typeof value !== "function") {
+            return value;
+          }
+          return async (...parts: unknown[]): Promise<unknown> => {
+            const result = (await Reflect.apply(value, target, parts)) as unknown;
+            reads += 1;
+            if (reads === after) {
+              await settleCup({ store: world.anotherStore().play, money: world.wallet, log: () => undefined }, { cupId: CUP_ID, rev: 4 });
+            }
+            return result;
+          };
+        }
+      }) as CupStore;
+      const service = new CupService({ store: raced, money: world.wallet, clock: world.clock.now });
+
+      const view = await service.current();
+
+      if (reads < after) {
+        // The answer was made before the cup was paid: every place between its reads has been tried.
+        expect(after).toBeGreaterThan(3);
+        expect(view).toMatchObject({ cup: { id: CUP_ID, state: "finished" } });
+        expect(view.last).toBeUndefined();
+        break;
+      }
+      expect((await world.cup()).state).toBe("paid");
+      // Either the answer is still of the cup before its payout, or of the next cup; the paid cup beside it or not yet.
+      expect([view.cup.id, view.cup.state, view.last?.id]).toSatisfy(
+        (told: unknown[]) => (told[0] === CUP_ID && told[1] === "finished" && told[2] === undefined) || (told[0] === NEXT_CUP && (told[2] === undefined || told[2] === CUP_ID))
+      );
+      await world.close();
+      world = await PlayWorld.open({ seed: SEED });
+    }
+  }, 60_000);
 
   it("once a cancelled cup is refunded, next week's cup is current and takes registrations, and the refunded cup is told beside it with its reason and its seed; every account that held a place is told its fee came back", async () => {
     const { present, absent } = await world.cancelledCup(8, 2);

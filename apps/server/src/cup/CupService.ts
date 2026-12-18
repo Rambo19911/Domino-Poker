@@ -236,12 +236,15 @@ export class CupService {
     if (current !== undefined && cup.dueTransition(current, now).kind === "none") {
       return current;
     }
-    await this.transitions(now);
-    const caughtUp = await this.store.currentCup();
-    if (caughtUp === undefined) {
-      throw new Error("There is no current cup right after one was created.");
+    // The conductor may settle the cup between any two reads here: then no cup is current until the next turn has created the one after it.
+    for (let tries = 0; tries < MAX_TRIES; tries += 1) {
+      await this.transitions(now);
+      const caughtUp = await this.store.currentCup();
+      if (caughtUp !== undefined) {
+        return caughtUp;
+      }
     }
-    return caughtUp;
+    throw new Error("There is no current cup right after one was created.");
   }
 
   /**

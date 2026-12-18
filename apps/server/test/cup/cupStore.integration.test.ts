@@ -246,6 +246,8 @@ describeIfPostgres("Weekly Cup store guards (real PostgreSQL)", () => {
     await past("cup-2026-W48", 100, "paid", `'11', '22', NULL`);
     await past("cup-2026-W50", 300, "paid", `'aa', 'bb', NULL`);
     await past("cup-2026-W49", 200, "refunded", `'cc', 'dd', 'below_min_field'`);
+    // It is the start that counts, as for the current cup, not the week the cup is named after.
+    await past("cup-2026-W51-moved", 250, "refunded", `'ee', 'ff', 'below_min_field'`);
     const places = [
       ["w3", 3, 30],
       ["w1", 1, 50],
