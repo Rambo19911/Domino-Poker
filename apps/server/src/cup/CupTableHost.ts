@@ -1,4 +1,4 @@
-import type { MultiplayerCommand, MultiplayerGameState, PlayerSnapshot } from "@domino-poker/core/multiplayer";
+import type { MultiplayerCommand, PlayerSnapshot } from "@domino-poker/core/multiplayer";
 import { cup } from "@domino-poker/shared";
 
 import { GameDirector } from "../rooms/GameDirector.js";
@@ -174,7 +174,9 @@ export class CupTableHost {
       clock: deps.clock,
       scheduler: deps.createScheduler(),
       onTurnTimeout: (events) => this.afterTimeout(events),
-      ...(from !== undefined ? { initialState: this.gameOf(from) } : {})
+      // The game reads its seed only to deal a round whose seed is not named, and the
+      // table names every one. So it only has to be a seed of this table.
+      ...(from !== undefined ? { initialState: { ...from.game, gameId: this.gameId, seed: this.dealSeedOf(1) } } : {})
     });
     this.director = new GameDirector({
       engine: this.engine,
@@ -362,7 +364,6 @@ export class CupTableHost {
     const events = this.must({ type: "START_NEXT_ROUND", gameId: this.gameId, requestId: "cup:close" });
     const result = cup.matchResult({ key: this.key, seats: this.seats, masterSeed: this.masterSeed, rounds: this.rounds });
     this.phase = { kind: "complete", result };
-    this.dispose();
     this.publish(events);
     this.listener.onResult(result);
   }
@@ -421,24 +422,16 @@ export class CupTableHost {
     });
   }
 
-  /**
-   * The game a checkpoint was taken from. Its seed is the one the game was
-   * created with: the deal seed of round 1 under the attempt round 1 was dealt with.
-   */
-  private gameOf(checkpoint: CupTableCheckpoint): MultiplayerGameState {
-    const { stage, tableNo } = this.key;
-    const seed = cup.dealSeed(this.masterSeed, stage, tableNo, 1, checkpoint.rounds[0]!.dealAttempt);
-    return { ...checkpoint.game, gameId: this.gameId, seed };
-  }
-
   private dealSeedOf(round: number): cup.DealSeed {
     return cup.dealSeed(this.masterSeed, this.key.stage, this.key.tableNo, round, this.dealAttempt);
   }
 
-  /** Round, deal attempt and a counter: a turn id of this deal can never match one of a deal before a recovery. */
+  /**
+   * The deal attempt and a counter. Every recovery raises the attempt, so a turn
+   * id a client still holds from before a recovery can never fit a turn after it.
+   */
   private nextTurnId(): string {
-    const round = this.engine.getGameState().coreState.currentRound;
-    return `${round}.${this.dealAttempt}.${(this.turns += 1)}`;
+    return `${this.dealAttempt}.${(this.turns += 1)}`;
   }
 
   private toGameCommand(seat: cup.UserSeat, command: CupTableCommand): MultiplayerCommand {

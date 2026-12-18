@@ -206,12 +206,25 @@ describe("a disposed table stays stopped", () => {
   it("it cannot be started, before or after", () => {
     const never = openTable();
     never.table.dispose();
+    never.table.dispose();
     never.table.start();
     never.clock.advance(MOVE_CLOCK);
 
     expect(never.table.state()).toBe("seated");
     expect(never.updates).toEqual([]);
     expect(never.clock.pendingTimers()).toBe(0);
+  });
+
+  it("disposed of between two moves of the server, the next move is never made", () => {
+    const world = openTable();
+    world.table.start();
+
+    world.table.dispose();
+    world.clock.advance(MOVE_CLOCK);
+
+    expect(world.clock.pendingTimers()).toBe(0);
+    expect(world.updates).toEqual([]);
+    expect(turnOf(world)).toBeUndefined();
   });
 
   it("says the state it was stopped in, and still shows the table", () => {
@@ -247,6 +260,13 @@ describe("the move clock", () => {
 
     expect(turnOf(world)).toEqual(turn);
     expect(typesOf(world)).toEqual(["TURN_STARTED"]);
+  });
+
+  it("while a person is waited for nothing else is scheduled: the move clock is the only timer", () => {
+    const world = started();
+
+    expect(world.clock.pendingTimers()).toBe(1);
+    expect(world.clock.nextFireAt()).toBe(world.table.publicView().game.deadlineAt! + 1);
   });
 
   it("when it runs out in the bidding the server bids 0 for the seat, as an MP turn timer does", () => {

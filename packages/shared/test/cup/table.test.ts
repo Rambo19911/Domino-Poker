@@ -137,6 +137,26 @@ describe("publicTableView: what anyone may see of a table", () => {
     expect(view.seats[2]).toMatchObject({ userId: "cid", control: "player", presence: "offline" });
   });
 
+  it("every seat shows its own bid, tricks, points and tile count, not another seat's", () => {
+    const snapshot = createPublicSnapshot(state);
+    const players = snapshot.players.map((player, seat) => ({
+      ...player,
+      bid: seat,
+      tricksWon: seat + 1,
+      totalScore: seat * 10,
+      handCount: 7 - seat
+    }));
+
+    const seats = publicTableView(KEY, SEATS, { ...snapshot, players }).seats;
+
+    expect(seats.map((seat) => [seat.bid, seat.tricksWon, seat.points, seat.handCount])).toEqual([
+      [0, 1, 0, 7],
+      [1, 2, 10, 6],
+      [2, 3, 20, 5],
+      [3, 4, 30, 4]
+    ]);
+  });
+
   it("a bot's seat has no account, no control and no presence", () => {
     expect(view.seats[3]).toEqual({ kind: "filler", seat: 3, bid: -1, tricksWon: 0, points: 0, handCount: 7 });
   });

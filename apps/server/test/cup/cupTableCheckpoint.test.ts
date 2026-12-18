@@ -316,6 +316,12 @@ describe("a table rebuilt from a checkpoint", () => {
 
     expect(fresh.seat).toBe(lost.seat);
     expect(fresh.turnId).not.toBe(lost.turnId);
+    // A second recovery opens the same seat's turn again: the turn id of the first must not fit it.
+    const again = restoreTable(json, { dealAttempt: 2 });
+    again.table.start();
+    again.clock.advance(PACE.botPaceMs);
+    expect(turnOf(again)!.seat).toBe(fresh.seat);
+    expect(turnOf(again)!.turnId).not.toBe(fresh.turnId);
     const stale = rebuilt.table.command(userAt(rebuilt, fresh.seat)!, { type: "bid", requestId: "old", turnId: lost.turnId, bid: 1 });
     expect(stale).toEqual({ ok: false, reason: "rejected", code: "turn_id_mismatch" });
   });
@@ -393,6 +399,7 @@ describe("what a table refuses to be rebuilt from", () => {
     ["whose rounds are misnumbered", (c) => { at(c, "rounds.0").round = 2; }],
     ["with more rounds than the game has played", (c) => { list(c, "rounds").push({ ...at(c, "rounds.0"), round: 2, seats: [noPoints, noPoints, noPoints, noPoints] }); }],
     ["with no finished round", (c) => { c.rounds = []; }],
+    ["with three player rows in the game", (c) => { list(c, "game.players").pop(); }],
     ["of a match that is over", (c) => {
       at(c, "game.coreState").currentRound = 3;
       for (const round of [2, 3]) {
@@ -407,6 +414,18 @@ describe("what a table refuses to be rebuilt from", () => {
     ["with a tile that does not exist", (c) => { at(c, "game.coreState.completedTricks.0.0.tile").side1 = 7; }]
   ])("a checkpoint %s", (_what, change) => {
     expect(rebuild(changed(change))).toThrow("not a valid checkpoint");
+  });
+
+  it("a checkpoint with a bot under somebody's control, at a table that has a bot", () => {
+    const people = ["ann", "ben", "cid", null];
+    const world = openTable({ people });
+    world.table.start();
+    const checkpoint = JSON.parse(checkpointAfter(world, 1, ACTIVE)) as Json;
+    expect(rebuild(checkpoint, { people })).not.toThrow();
+
+    list(checkpoint, "seats")[3] = { kind: "filler", seat: 3, control: { control: "autopilot" } };
+
+    expect(rebuild(checkpoint, { people })).toThrow("not a valid checkpoint");
   });
 
   it.each([[null], [7], ["text"], [[]], [{}]])("something that is no checkpoint at all: %j", (value) => {

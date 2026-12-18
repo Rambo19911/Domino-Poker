@@ -95,7 +95,8 @@ const coreState = z.strictObject({
   players: z.array(corePlayer).length(4),
   currentPlayerIndex: seatIndex,
   dealerIndex: seatIndex,
-  currentRound: z.number().int().min(1),
+  // Held to the number of finished rounds below.
+  currentRound: z.number(),
   totalRounds: z.literal(cup.CUP_CONFIG.roundsPerMatch),
   phase: z.literal("roundEnd"),
   lastRoundWinnerIndex: seatIndex.optional(),
@@ -131,7 +132,7 @@ const shape: z.ZodType<CupTableCheckpoint> = z.strictObject({
   cupId: z.string().min(1),
   stage: count,
   tableNo: count,
-  rounds: z.array(round).min(1),
+  rounds: z.array(round),
   seats: z.tuple([seatAt(0), seatAt(1), seatAt(2), seatAt(3)]),
   game: z.strictObject({
     turnDurationMs: z.literal(cup.CUP_CONFIG.moveClockMs),

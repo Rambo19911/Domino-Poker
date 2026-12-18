@@ -199,10 +199,13 @@ describe("getting control back", () => {
     const deadlineAt = world.table.publicView().game.deadlineAt!;
     world.clock.advance(100);
 
+    const resumedAt = world.updates.length;
     world.table.resumeControl("cid");
     world.clock.advance(PACE.botPaceMs);
 
     expect(turnOf(world)).toEqual(turn);
+    expect(world.updates.slice(resumedAt)).toEqual([{ events: [] }]);
+    expect(world.clock.pendingTimers()).toBe(1);
     expect(world.table.publicView().game.deadlineAt).toBe(deadlineAt);
     world.clock.advance(deadlineAt - world.clock.now());
     expect(turnOf(world)).toEqual(turn);
@@ -310,6 +313,31 @@ describe("commands that change nothing", () => {
     world.clock.advance(TIMED_OUT);
 
     expect(controlOf(world, "cid")).toBe("autopilot");
+  });
+
+  it("a request id that looks like one of the server's own is still the person's own request", () => {
+    const world = annToMoveCidAway();
+    const cidPlayer = String(seatOf(world, "cid").seat + 1);
+    const madeForCid = (): number =>
+      eventsOf(world).filter(
+        (event) => (event.type === "MOVE_ACCEPTED" || event.type === "BID_ACCEPTED") && event.playerId === cidPlayer
+      ).length;
+    // Two of cid's actions were made by the clock; let the autopilot make three more.
+    playWith(world, ["ann", "ben", "dan"], () => madeForCid() === 5);
+    world.table.resumeControl("cid");
+    toTurnOf(world, "cid");
+    const turnId = turnOf(world)!.turnId;
+    const notMine = world.table.seatView("ann")!.you.hand[0]!;
+
+    // The director numbers its own requests "dir-<n>:bot-bid" / "dir-<n>:bot-move", and it made some for cid's seat.
+    const answers = Array.from({ length: 300 }, (_, n) => n + 1).flatMap((n) =>
+      ["bot-bid", "bot-move"].map((label) =>
+        world.table.command("cid", { type: "move", requestId: `dir-${n}:${label}`, turnId, tile: notMine }).ok
+      )
+    );
+
+    expect(typesOf(world).filter((type) => type === "TURN_TIMEOUT")).toHaveLength(2);
+    expect(answers.filter((ok) => ok)).toEqual([]);
   });
 
   it("the same request sent twice is made once: the copy is accepted and changes nothing", () => {
