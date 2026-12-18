@@ -355,12 +355,22 @@ describe("entryRepair: finishing what a crash left half done", () => {
     expect(entryRepair({ cup: REGISTRATION, entry: entry("withdrawn"), payment: undefined })).toEqual({ kind: "none" });
   });
 
-  it("an opened attempt is not turned into an entry once the cup is past check-in", () => {
+  it("once the cup is past check-in a paid attempt is too late: it is withdrawn, so the fee goes back", () => {
     for (const state of LATER) {
-      expect(entryRepair({ cup: cupIn(state), entry: entry("pending"), payment: paid(WEDNESDAY) }), state).toEqual({
-        kind: "none"
+      expect(entryRepair({ cup: cupIn(state), entry: entry("pending", 2), payment: paid(WEDNESDAY) }), state).toEqual({
+        kind: "move",
+        attempt: 2,
+        from: "pending",
+        to: "withdrawn",
+        cupStates: LATER
       });
     }
+  });
+
+  it("an attempt nobody paid for is left alone in a cup that is past check-in too", () => {
+    expect(entryRepair({ cup: cupIn("running"), entry: entry("pending"), payment: undefined })).toEqual({
+      kind: "none"
+    });
   });
 
   it("entries in every other state need nothing, and no entry needs nothing", () => {

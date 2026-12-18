@@ -14,7 +14,7 @@
  */
 import type { CupErrorCode } from "../errors.js";
 
-import { checkInOpen, doors, type Cup, type CupState } from "./lifecycle.js";
+import { CUP_STATES, checkInOpen, doors, type Cup, type CupState } from "./lifecycle.js";
 
 export const ENTRY_STATES = [
   "pending",
@@ -90,6 +90,7 @@ export interface CupActions {
 
 /** Cup states in which entries still come and go. From the start on they are fixed. */
 const OPEN_FOR_ENTRIES: readonly CupState[] = ["registration", "check_in"];
+const CLOSED_FOR_ENTRIES: readonly CupState[] = CUP_STATES.filter((state) => !OPEN_FOR_ENTRIES.includes(state));
 
 const refuse = (reason: CupErrorCode): Refusal => ({ kind: "refuse", reason });
 
@@ -193,6 +194,8 @@ export function actionsFor(input: {
  * - `pending` and the fee was taken: the attempt becomes an entry. A fee taken
  *   inside the check-in window is checked in at once, as the rules promise.
  * - `withdrawn` and the fee is still held: it goes back, the amount that was taken.
+ * - `pending`, the fee was taken, but the cup has started meanwhile: too late for
+ *   a place, so the attempt is withdrawn, and the rule above returns the fee.
  *
  * Both finish what the account asked for, so a repair and the command it races
  * with write the same thing.
@@ -209,11 +212,14 @@ export function entryRepair(input: {
   if (entry.state === "withdrawn") {
     return { kind: "refund", attempt: entry.attempt, amount: payment.amount };
   }
-  if (entry.state === "pending" && OPEN_FOR_ENTRIES.includes(cup.state)) {
-    const to = checkInOpen(cup, payment.at) ? "checked_in" : "registered";
-    return { kind: "move", attempt: entry.attempt, from: "pending", to, cupStates: OPEN_FOR_ENTRIES };
+  if (entry.state !== "pending") {
+    return { kind: "none" };
   }
-  return { kind: "none" };
+  if (!OPEN_FOR_ENTRIES.includes(cup.state)) {
+    return { kind: "move", attempt: entry.attempt, from: "pending", to: "withdrawn", cupStates: CLOSED_FOR_ENTRIES };
+  }
+  const to = checkInOpen(cup, payment.at) ? "checked_in" : "registered";
+  return { kind: "move", attempt: entry.attempt, from: "pending", to, cupStates: OPEN_FOR_ENTRIES };
 }
 
 /** The attempt a registration would pay for, or `undefined` if the entry is past registering. */
