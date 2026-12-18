@@ -69,11 +69,25 @@ export interface MultiplayerClientOptions {
   readonly setTimeoutFn?: (run: () => void, delayMs: number) => TimerHandle;
   readonly clearTimeoutFn?: (handle: TimerHandle) => void;
   readonly reconnectDelaysMs?: readonly number[];
+  /** Nejaušības avots reconnect aizkaves izkliedei, vērtības [0, 1); noklusējums `Math.random`. */
+  readonly random?: () => number;
   readonly pingIntervalMs?: number;
 }
 
 const DEFAULT_RECONNECT_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000];
 const DEFAULT_PING_INTERVAL_MS = 15_000;
+
+/**
+ * Reconnect aizkaves izkliede (jitter) — formula dzīvo tikai šeit. Pēc servera restarta visi
+ * klienti zaudē savienojumu vienā mirklī; ar fiksētām aizkavēm tie arī atgrieztos vienā mirklī.
+ * Tāpēc katra aizkave ir vienmērīgi izkliedēta [RECONNECT_JITTER_FLOOR × bāze, bāze): nekad
+ * garāka par bāzi (līdzšinējo aizkavi) un nekad 0, ja bāze nav 0. `random` ir no [0, 1).
+ */
+const RECONNECT_JITTER_FLOOR = 0.5;
+
+function jitteredDelay(baseMs: number, random: number): number {
+  return baseMs * (RECONNECT_JITTER_FLOOR + (1 - RECONNECT_JITTER_FLOOR) * random);
+}
 
 /**
  * MP WebSocket klients (Fāze 8.1). Pārvalda savienojuma dzīves ciklu (HELLO
@@ -89,6 +103,7 @@ export class MultiplayerClient {
   private readonly setTimeoutFn: (run: () => void, delayMs: number) => TimerHandle;
   private readonly clearTimeoutFn: (handle: TimerHandle) => void;
   private readonly now: () => number;
+  private readonly random: () => number;
 
   private view: ClientView = initialClientView;
   private socket: ClientSocket | undefined;
@@ -112,6 +127,7 @@ export class MultiplayerClient {
     this.setTimeoutFn = options.setTimeoutFn ?? ((run, delayMs) => setTimeout(run, delayMs));
     this.clearTimeoutFn = options.clearTimeoutFn ?? ((handle) => clearTimeout(handle));
     this.now = options.now ?? (() => Date.now());
+    this.random = options.random ?? Math.random;
   }
 
   getView(): ClientView {
@@ -407,7 +423,7 @@ export class MultiplayerClient {
     this.reconnectTimer = this.setTimeoutFn(() => {
       this.reconnectTimer = undefined;
       this.openSocket();
-    }, delay);
+    }, jitteredDelay(delay, this.random()));
   }
 
   private startPing(): void {
