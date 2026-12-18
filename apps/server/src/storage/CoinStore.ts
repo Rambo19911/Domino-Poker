@@ -33,7 +33,14 @@ export type LedgerReason =
   // likmi bez izmaksas). Izmaksas rinda tiek izlaista, ja payout = 0
   // (`CHECK (delta <> 0)`); `slot_spins` rinda ir grieziena ieraksts abos gadījumos.
   | "slot_bet"
-  | "slot_payout";
+  | "slot_payout"
+  // Weekly Cup (docs/backend/weekly-cup/02-architecture.md, "Nauda"). The fee and its
+  // refund share one `ref`, `<cupId>:<attempt>`, so a registration after a withdrawal
+  // is its own fee; a prize has `ref` = `<cupId>`, one per account per cup. The refs
+  // are built in `cup/cupLedger.ts`, nowhere else.
+  | "cup_entry"
+  | "cup_refund"
+  | "cup_prize";
 
 /**
  * Iemesli, ko drīkst rakstīt caur `applyLedger` (VIENA kustība). Slotu iemesli ir

@@ -178,6 +178,44 @@ export class WalletService {
   }
 
   /**
+   * Weekly Cup entry fee for one attempt (`ref` = `<cupId>:<attempt>`, built by
+   * `cup/cupLedger.ts`). Taken only if the balance covers it; asking again for the
+   * same attempt takes nothing more.
+   */
+  async debitCupEntry(
+    userId: string,
+    ref: string,
+    fee: number
+  ): Promise<{ ok: true; balance: number } | { ok: false; reason: "insufficient" }> {
+    const result = await this.coins.applyLedger({
+      id: this.createId(),
+      userId,
+      delta: -fee,
+      reason: "cup_entry",
+      ref,
+      minBalance: 0,
+      now: this.clock()
+    });
+    return result.ok ? { ok: true, balance: result.balance } : result;
+  }
+
+  /**
+   * Returns the Weekly Cup entry fee of one attempt (same `ref` as its debit).
+   * Asking again returns nothing more. Returns the balance afterwards.
+   */
+  async refundCupEntry(userId: string, ref: string, amount: number): Promise<number> {
+    const result = await this.coins.applyLedger({
+      id: this.createId(),
+      userId,
+      delta: amount,
+      reason: "cup_refund",
+      ref,
+      now: this.clock()
+    });
+    return result.ok ? result.balance : this.coins.getBalance(userId);
+  }
+
+  /**
    * Reģistrē, ka `entryId` iemaksa tiek turēta istabai `roomId` (sauc PĒC veiksmīga
    * debeta un sēdvietas ieņemšanas). No šī brīža iemaksa ir aizsargāta: ja process
    * nomirst, pirms tā ir atmaksāta vai mačs noslēgts, `refundOrphanedEntries` to atdod.

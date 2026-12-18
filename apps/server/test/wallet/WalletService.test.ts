@@ -203,6 +203,37 @@ describe("WalletService", () => {
     });
   });
 
+  describe("Weekly Cup entry fee", () => {
+    it("takes the fee once per attempt, however often it is asked for", async () => {
+      await wallet.grantSignupBonus("u1"); // 5000
+      expect(await wallet.debitCupEntry("u1", "cup-2026-W51:1", 2000)).toEqual({ ok: true, balance: 3000 });
+      expect(await wallet.debitCupEntry("u1", "cup-2026-W51:1", 2000)).toEqual({ ok: true, balance: 3000 });
+      expect(await storage.listLedgerRefs("u1", "cup_entry")).toEqual(["cup-2026-W51:1"]);
+    });
+
+    it("takes nothing when the balance does not cover the fee", async () => {
+      await wallet.grantSignupBonus("u1");
+      expect(await wallet.debitCupEntry("u1", "cup-2026-W51:1", 5001)).toEqual({ ok: false, reason: "insufficient" });
+      expect(await storage.getBalance("u1")).toBe(5000);
+      expect(await storage.listLedgerRefs("u1", "cup_entry")).toEqual([]);
+    });
+
+    it("returns the fee of an attempt once", async () => {
+      await wallet.grantSignupBonus("u1");
+      await wallet.debitCupEntry("u1", "cup-2026-W51:1", 2000);
+      expect(await wallet.refundCupEntry("u1", "cup-2026-W51:1", 2000)).toBe(5000);
+      expect(await wallet.refundCupEntry("u1", "cup-2026-W51:1", 2000)).toBe(5000);
+      expect(await storage.listLedgerRefs("u1", "cup_refund")).toEqual(["cup-2026-W51:1"]);
+    });
+
+    it("a second attempt in the same cup is its own fee", async () => {
+      await wallet.grantSignupBonus("u1");
+      await wallet.debitCupEntry("u1", "cup-2026-W51:1", 2000);
+      await wallet.refundCupEntry("u1", "cup-2026-W51:1", 2000);
+      expect(await wallet.debitCupEntry("u1", "cup-2026-W51:2", 2000)).toEqual({ ok: true, balance: 3000 });
+    });
+  });
+
   describe("settleSlotSpin", () => {
     const input = {
       userId: "u1",
