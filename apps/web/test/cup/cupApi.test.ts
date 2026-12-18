@@ -1,0 +1,122 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { fetchCup, sendCupCommand } from "../../lib/cup/cupApi";
+import { viewOf } from "./views";
+
+const requestJson = vi.hoisted(() => vi.fn());
+vi.mock("../../lib/auth/authApi", () => ({
+  requestJson,
+  jsonInit: (method: string, body?: unknown, token?: string) => ({ method, body, token })
+}));
+
+const ok = (data: unknown) => ({ ok: true, data });
+const failed = (status: number, error: string) => ({ ok: false, status, error });
+
+afterEach(() => {
+  requestJson.mockReset();
+});
+
+describe("fetchCup", () => {
+  it("asks for the current cup with the account's token and gives the view", async () => {
+    const view = viewOf();
+    requestJson.mockResolvedValueOnce(ok(view));
+    await expect(fetchCup("token-1")).resolves.toEqual({ kind: "view", view });
+    expect(requestJson).toHaveBeenCalledWith("/cup/current", { method: "GET", body: undefined, token: "token-1" });
+  });
+
+  it("a guest asks without a token", async () => {
+    requestJson.mockResolvedValueOnce(ok(viewOf({ guest: true })));
+    await fetchCup(undefined);
+    expect(requestJson).toHaveBeenCalledWith("/cup/current", { method: "GET", body: undefined, token: undefined });
+  });
+
+  it("404 means the server has no cup, which is not a failure", async () => {
+    requestJson.mockResolvedValueOnce(failed(404, "not_found"));
+    await expect(fetchCup(undefined)).resolves.toEqual({ kind: "absent" });
+  });
+
+  it("names why nothing came", async () => {
+    requestJson.mockResolvedValueOnce(failed(0, "network_error"));
+    await expect(fetchCup(undefined)).resolves.toEqual({ kind: "failed", failure: "offline" });
+    requestJson.mockResolvedValueOnce(failed(429, "rate_limited"));
+    await expect(fetchCup(undefined)).resolves.toEqual({ kind: "failed", failure: "rate_limited" });
+    requestJson.mockResolvedValueOnce(failed(500, "internal_error"));
+    await expect(fetchCup(undefined)).resolves.toEqual({ kind: "failed", failure: "server" });
+    requestJson.mockResolvedValueOnce(failed(401, "unauthorized"));
+    await expect(fetchCup(undefined)).resolves.toEqual({ kind: "failed", failure: "signed_out" });
+  });
+
+  it("a token the server no longer accepts still gets the cup, as a guest sees it", async () => {
+    const guestView = viewOf({ guest: true });
+    requestJson.mockResolvedValueOnce(failed(401, "unauthorized")).mockResolvedValueOnce(ok(guestView));
+    await expect(fetchCup("old-token")).resolves.toEqual({ kind: "view", view: guestView });
+    expect(requestJson).toHaveBeenCalledTimes(2);
+    expect(requestJson).toHaveBeenLastCalledWith("/cup/current", { method: "GET", body: undefined, token: undefined });
+  });
+
+  it("lets through a view with fields this client does not know", async () => {
+    const view = { ...viewOf(), lastCup: { champion: "x" }, cup: { ...viewOf().cup, cancelReason: "too_few" } };
+    requestJson.mockResolvedValueOnce(ok(view));
+    await expect(fetchCup(undefined)).resolves.toEqual({ kind: "view", view });
+  });
+
+  it.each([
+    ["nothing", null],
+    ["a text", "ok"],
+    ["no clock", { cup: viewOf().cup }],
+    ["no cup", { now: 1 }],
+    ["a state it does not know", { ...viewOf(), cup: { ...viewOf().cup, state: "paused" } }],
+    ["no id", { ...viewOf(), cup: { ...viewOf().cup, id: undefined } }],
+    ["a pool that is not a number", { ...viewOf(), cup: { ...viewOf().cup, prizePool: "200000" } }],
+    ["no start", { ...viewOf(), cup: { ...viewOf().cup, startsAt: undefined } }],
+    ["an account part without a balance", { ...viewOf(), me: { ...viewOf().me, balance: null } }],
+    ["an account part without actions", { ...viewOf(), me: { ...viewOf().me, actions: undefined } }],
+    ["an action that is not a permission", { ...viewOf(), me: { ...viewOf().me, actions: { ...viewOf().me?.actions, checkIn: {} } } }],
+    ["a refusal without a reason", { ...viewOf(), me: { ...viewOf().me, actions: { ...viewOf().me?.actions, register: { allowed: false } } } }],
+    ["an entry that is not one", { ...viewOf(), me: { ...viewOf().me, entry: "registered" } }]
+  ])("an answer that is not a cup view (%s) is a server failure, never drawn", async (_name, data) => {
+    requestJson.mockResolvedValueOnce(ok(data));
+    await expect(fetchCup(undefined)).resolves.toEqual({ kind: "failed", failure: "server" });
+  });
+});
+
+describe("sendCupCommand", () => {
+  it("posts the cup's id to the command's route and gives the view that comes back", async () => {
+    const view = viewOf({ entry: "registered" });
+    requestJson.mockResolvedValueOnce(ok(view));
+    await expect(sendCupCommand("register", "cup-2026-W51", "token-1")).resolves.toEqual({ kind: "view", view });
+    expect(requestJson).toHaveBeenCalledWith("/cup/register", {
+      method: "POST",
+      body: { cupId: "cup-2026-W51" },
+      token: "token-1"
+    });
+  });
+
+  it("uses the route of each command", async () => {
+    requestJson.mockResolvedValue(ok(viewOf()));
+    await sendCupCommand("withdraw", "c", "t");
+    await sendCupCommand("check-in", "c", "t");
+    expect(requestJson.mock.calls.map((call) => call[0])).toEqual(["/cup/withdraw", "/cup/check-in"]);
+  });
+
+  it("a refusal of the cup comes back as its code", async () => {
+    requestJson.mockResolvedValueOnce(failed(402, "CUP_INSUFFICIENT_COINS"));
+    await expect(sendCupCommand("register", "c", "t")).resolves.toEqual({
+      kind: "refused",
+      code: "CUP_INSUFFICIENT_COINS"
+    });
+    requestJson.mockResolvedValueOnce(failed(409, "CUP_CHECK_IN_NOT_OPEN"));
+    await expect(sendCupCommand("check-in", "c", "t")).resolves.toEqual({ kind: "refused", code: "CUP_CHECK_IN_NOT_OPEN" });
+  });
+
+  it("anything else that is not a view is a failure with its kind", async () => {
+    requestJson.mockResolvedValueOnce(failed(401, "unauthorized"));
+    await expect(sendCupCommand("register", "c", "t")).resolves.toEqual({ kind: "failed", failure: "signed_out" });
+    requestJson.mockResolvedValueOnce(failed(409, "SOMETHING_ELSE"));
+    await expect(sendCupCommand("register", "c", "t")).resolves.toEqual({ kind: "failed", failure: "server" });
+    requestJson.mockResolvedValueOnce(failed(404, "not_found"));
+    await expect(sendCupCommand("register", "c", "t")).resolves.toEqual({ kind: "absent" });
+    requestJson.mockResolvedValueOnce(failed(0, "network_error"));
+    await expect(sendCupCommand("register", "c", "t")).resolves.toEqual({ kind: "failed", failure: "offline" });
+  });
+});
