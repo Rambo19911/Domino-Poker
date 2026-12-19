@@ -42,7 +42,7 @@ describe("the answer to deleting an account", () => {
   it("says plainly what player_in_cup means and when deletion becomes possible", () => {
     const text = deleteErrorText("player_in_cup");
 
-    expect(text).toContain("Weekly Cup");
+    expect(text).toContain("Weekly Challenge");
     expect(text).toContain("started");
     expect(text).toContain("paid or refunded");
     expect(text).not.toContain("player_in_cup");

@@ -139,7 +139,7 @@ const REFUSALS: Readonly<Record<string, string>> = {
   cup_halted: "The cup is stopped because its numbers did not fit. Resume it or cancel it first.",
   settlement_not_waiting: "The settlement is not waiting for anything: it goes on by itself.",
   cup_not_found: "There is no such cup.",
-  cup_off: "The Weekly Cup is off on this server (CUP_MODE=off)."
+  cup_off: "The Weekly Challenge is off on this server (CUP_MODE=off)."
 };
 
 /** A refusal code of the cup's actions, in a sentence. */
@@ -151,7 +151,7 @@ export function refusalText(code: string): string {
 export function deleteErrorText(error: string): string {
   if (error === "player_in_cup") {
     return (
-      "This account cannot be deleted yet: it has an entry in a Weekly Cup that has started and whose money is not settled. " +
+      "This account cannot be deleted yet: it has an entry in a Weekly Challenge that has started and whose money is not settled. " +
       "Its seat, its fee in the prize pool or its prize still need the account. " +
       "It can be deleted once that cup is paid or refunded, normally a few minutes after the final, or after the cup is cancelled."
     );
