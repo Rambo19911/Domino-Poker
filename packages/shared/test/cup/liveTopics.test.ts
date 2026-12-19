@@ -122,6 +122,16 @@ describe("summary", () => {
     });
   });
 
+  it("tells as current the stage that runs: the final once the heats are over, none before the first or after the last", () => {
+    const at = (heats: "pending" | "running" | "complete", final: "pending" | "running" | "complete"): number | null | undefined => {
+      const stages = [{ ...BASE.stages[0]!, state: heats }, { ...BASE.stages[1]!, state: final }];
+      return liveTopics(facts({ played: played({ ...BASE, stages }), live: [] })).summary.played?.current;
+    };
+    expect(at("complete", "running")).toBe(1);
+    expect(at("complete", "complete")).toBeNull();
+    expect(at("pending", "pending")).toBeNull();
+  });
+
   it("counts as still in only who has not been sent out", () => {
     const players = PLAYED.players.map((player) => (player.userId === "u3" || player.userId === "u4" ? { ...player, state: "eliminated" as const } : player));
     expect(liveTopics(facts({ played: { ...PLAYED, players } })).summary.played?.stillIn).toBe(8);
