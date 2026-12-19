@@ -241,7 +241,6 @@ export const es = {
   tabTables: "Mesas",
   tabPlayers: "Jugadores",
   tabChampions: "Campeones",
-  liveOn: "En vivo",
   liveOff: "Reconectando…",
   tbStages: "Fases",
   tbStageLive: "en juego",

@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 
 import type { cup } from "@domino-poker/shared";
 
@@ -118,8 +118,19 @@ function StageRail({
   readonly onPick: (index: number) => void;
 }) {
   const nextIndex = played.stages.findIndex((stage) => stage.state === "pending");
+  const rail = useRef<HTMLDivElement>(null);
+  // On a narrow screen the rail scrolls: the stage shown is brought into it, without moving the page.
+  useEffect(() => {
+    const box = rail.current;
+    const pressed = box?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (box == null || pressed == null) return;
+    const left = pressed.offsetLeft - box.offsetLeft;
+    if (left < box.scrollLeft || left + pressed.offsetWidth > box.scrollLeft + box.clientWidth) {
+      box.scrollLeft = left - (box.clientWidth - pressed.offsetWidth) / 2;
+    }
+  }, [shown]);
   return (
-    <div className="cupRail" role="group" aria-label={t("tbStages")}>
+    <div className="cupRail" ref={rail} role="group" aria-label={t("tbStages")}>
       {played.stages.map((stage) => {
         const live = stage.state === "running";
         const sub =

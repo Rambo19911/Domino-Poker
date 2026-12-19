@@ -241,7 +241,6 @@ export const sv = {
   tabTables: "Bord",
   tabPlayers: "Spelare",
   tabChampions: "Mästare",
-  liveOn: "Live",
   liveOff: "Ansluter igen…",
   tbStages: "Omgångar",
   tbStageLive: "pågår",

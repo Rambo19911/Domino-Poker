@@ -255,7 +255,6 @@ export const uk = {
   tabTables: "Столи",
   tabPlayers: "Гравці",
   tabChampions: "Чемпіони",
-  liveOn: "Наживо",
   liveOff: "Перепідключення…",
   tbStages: "Етапи",
   tbStageLive: "триває",

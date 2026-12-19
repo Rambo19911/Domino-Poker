@@ -241,7 +241,6 @@ export const fi = {
   tabTables: "Pöydät",
   tabPlayers: "Pelaajat",
   tabChampions: "Mestarit",
-  liveOn: "Live",
   liveOff: "Yhdistetään…",
   tbStages: "Vaiheet",
   tbStageLive: "käynnissä",

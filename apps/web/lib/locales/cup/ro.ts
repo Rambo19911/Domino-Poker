@@ -251,7 +251,6 @@ export const ro = {
   tabTables: "Mese",
   tabPlayers: "Jucători",
   tabChampions: "Campioni",
-  liveOn: "Live",
   liveOff: "Reconectare…",
   tbStages: "Faze",
   tbStageLive: "în joc",

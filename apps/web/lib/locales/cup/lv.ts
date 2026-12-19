@@ -251,7 +251,6 @@ export const lv = {
   tabTables: "Galdi",
   tabPlayers: "Spēlētāji",
   tabChampions: "Čempioni",
-  liveOn: "Tiešraide",
   liveOff: "Savienojas…",
   tbStages: "Posmi",
   tbStageLive: "notiek",

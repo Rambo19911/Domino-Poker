@@ -251,7 +251,6 @@ export const sk = {
   tabTables: "Stoly",
   tabPlayers: "Hráči",
   tabChampions: "Víťazi",
-  liveOn: "Naživo",
   liveOff: "Pripája sa…",
   tbStages: "Fázy",
   tbStageLive: "hrá sa",

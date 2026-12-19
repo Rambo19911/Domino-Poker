@@ -241,7 +241,6 @@ export const da = {
   tabTables: "Borde",
   tabPlayers: "Spillere",
   tabChampions: "Mestre",
-  liveOn: "Live",
   liveOff: "Forbinder igen…",
   tbStages: "Faser",
   tbStageLive: "i gang",

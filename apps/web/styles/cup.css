@@ -1519,6 +1519,8 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
   }
 
   .cupTabs {
+    /* The row runs the whole width, under the wheel's corner: a negative margin alone does not widen a 100% basis. */
+    flex-basis: calc(100% + 86px);
     margin: 12px -70px 0 -16px;
     padding: 0 6px;
   }
@@ -2372,5 +2374,16 @@ button.cupCard {
   .cupChampionTable th,
   .cupChampionTable td {
     padding: 7px 4px;
+  }
+}
+
+@media (max-width: 520px) {
+  /* A table's four names need the width: one card per row on a phone. */
+  .cupTableGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cupRailStage {
+    flex-basis: 132px;
   }
 }

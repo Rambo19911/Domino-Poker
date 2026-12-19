@@ -255,7 +255,6 @@ export const pl = {
   tabTables: "Stoły",
   tabPlayers: "Gracze",
   tabChampions: "Zwycięzcy",
-  liveOn: "Na żywo",
   liveOff: "Łączenie…",
   tbStages: "Etapy",
   tbStageLive: "trwa",

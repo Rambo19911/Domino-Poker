@@ -184,10 +184,10 @@ export function CupArena({
                   {chipText(model.phase, t)}
                 </span>
               ) : null}
-              {live !== null && live.link !== "idle" ? (
+              {/* While the link holds, the phase chip already says the cup is live: only its loss is told. */}
+              {live !== null && (live.link === "lost" || live.link === "connecting") ? (
                 <span className="cupLink" data-link={live.link} role="status">
-                  {live.link === "open" ? <i className="cupLiveDot" /> : null}
-                  {live.link === "open" ? t("liveOn") : t("liveOff")}
+                  {t("liveOff")}
                 </span>
               ) : null}
               <Tabs

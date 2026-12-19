@@ -241,7 +241,6 @@ export const et = {
   tabTables: "Lauad",
   tabPlayers: "Mängijad",
   tabChampions: "Karikavõitjad",
-  liveOn: "Otse",
   liveOff: "Ühendan uuesti…",
   tbStages: "Etapid",
   tbStageLive: "käimas",

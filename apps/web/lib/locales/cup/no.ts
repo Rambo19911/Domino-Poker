@@ -241,7 +241,6 @@ export const no = {
   tabTables: "Bord",
   tabPlayers: "Spillere",
   tabChampions: "Mestere",
-  liveOn: "Live",
   liveOff: "Kobler til igjen…",
   tbStages: "Omganger",
   tbStageLive: "pågår",

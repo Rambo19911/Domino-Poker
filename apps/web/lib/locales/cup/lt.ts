@@ -251,7 +251,6 @@ export const lt = {
   tabTables: "Stalai",
   tabPlayers: "Žaidėjai",
   tabChampions: "Čempionai",
-  liveOn: "Tiesiogiai",
   liveOff: "Jungiamasi iš naujo…",
   tbStages: "Etapai",
   tbStageLive: "vyksta",

@@ -241,7 +241,6 @@ export const nl = {
   tabTables: "Tafels",
   tabPlayers: "Spelers",
   tabChampions: "Kampioenen",
-  liveOn: "Live",
   liveOff: "Opnieuw verbinden…",
   tbStages: "Fases",
   tbStageLive: "bezig",

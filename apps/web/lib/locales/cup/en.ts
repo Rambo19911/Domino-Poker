@@ -254,7 +254,6 @@ export const en = {
   tabTables: "Tables",
   tabPlayers: "Players",
   tabChampions: "Champions",
-  liveOn: "Live",
   liveOff: "Reconnecting…",
   tbStages: "Stages",
   tbStageLive: "live",

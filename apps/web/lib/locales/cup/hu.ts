@@ -241,7 +241,6 @@ export const hu = {
   tabTables: "Asztalok",
   tabPlayers: "Játékosok",
   tabChampions: "Bajnokok",
-  liveOn: "Élő",
   liveOff: "Újracsatlakozás…",
   tbStages: "Szakaszok",
   tbStageLive: "zajlik",
