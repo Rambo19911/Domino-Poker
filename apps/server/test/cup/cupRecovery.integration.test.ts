@@ -272,6 +272,33 @@ describeIfPostgres("Weekly Cup: after the server stops (real PostgreSQL, real ta
     expect(await world.rows(`SELECT round_no FROM cup_checkpoints WHERE table_no = 1`)).toEqual([]);
   });
 
+  it("a flaky database: renewals fail long enough to pause while a claim still succeeds; a table opened then is paused too, and its timeouts hand no seat to the autopilot", async () => {
+    await beforeTheStart(9);
+    let flaked = false;
+    world.before = async (method) => {
+      // The pass renewed and is opening its tables; before the third claim the heartbeats fail for over a minute.
+      if (method === "claimTable" && world.opened.length === 2 && !flaked) {
+        flaked = true;
+        world.fault = (failing) => failing === "lease";
+        world.clock.advance(pauseAfterMs + HEARTBEAT_MS);
+      }
+    };
+    await world.advanceTo(START);
+    expect(world.opened.map((table) => table.input.table.tableNo)).toEqual([1, 2, 3]);
+    expect(world.lines).toContain("[cup] the database cannot be reached: the tables are paused");
+    const third = await connectAt(0, 3);
+    expect(third.table()?.view.paused).toBe(true);
+
+    // Its seat never moves; while paused, the move clocks that run out keep it with its player.
+    const seat = third.table()!.view.you.seat;
+    await world.advanceTo(world.clock.now() + 8 * 60_000);
+    const view = third.table()!.view;
+    expect(view.paused).toBe(true);
+    expect(view.seats[seat]).toMatchObject({ kind: "user", control: "player" });
+    world.wakeFailures.length = 0;
+    world.fault = () => false;
+  }, 30_000);
+
   it("a server whose wake loop is far apart still pauses its tables a minute after the database is gone: its heartbeat sees it", async () => {
     world = await PlayWorld.open({ wakeEveryMs: 60 * 60_000 });
     const ids = await world.addAccounts(9);
