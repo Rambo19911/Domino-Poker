@@ -13,6 +13,7 @@ import { CoinGif } from "./CoinGif";
 import { CompactLobbyPanel, LobbyWheel } from "./LobbyWheel";
 import type { CupArenaState } from "../lib/cup/useCupArena";
 import type { CupTableApi } from "../lib/cup/table/useCupTable";
+import { inPlay } from "../lib/cup/useCup";
 import { CupArena, type ArenaOrigin } from "./cup/CupArena";
 import { CupCompactBranch, CupWheelBranch } from "./cup/CupBranch";
 import { DailyTasksDialog, DailyTasksIcon } from "./DailyTasksDialog";
@@ -453,6 +454,7 @@ export function LobbyScreen({
           getToken={auth.getToken}
           balance={auth.balance}
           onBalanceChange={auth.applyBalance}
+          usernameLocked={inPlay(cup.data) ? cupTexts(locale)("ttNameFrozen") : null}
           playClick={() => audio.play("uiClick")}
           onClose={() => setAuthOpen(false)}
         />

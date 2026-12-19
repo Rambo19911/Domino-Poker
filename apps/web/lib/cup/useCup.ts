@@ -217,7 +217,7 @@ export function useCup(options: {
 }
 
 /** The account holds a seat, or is about to: its table must be able to reach it wherever it is in the app. */
-function inPlay(data: CupData): boolean {
+export function inPlay(data: CupData): boolean {
   if (data.status !== "ready") return false;
   const { player, phase } = data.cup;
   return (

@@ -59,6 +59,8 @@ export interface AuthDialogProps {
   readonly balance: number | null;
   /** Atjauno app bilanci pēc veikala pirkuma (serveris jau autoritatīvi debetēja). */
   readonly onBalanceChange: (next: number) => void;
+  /** Why the name cannot change now (the account plays in the cup); absent: it can. */
+  readonly usernameLocked?: string | null;
 }
 
 /** Maršrutē servera kļūdas kodu uz lokalizētu ziņu (nekādu hardcoded tekstu). */
@@ -252,6 +254,7 @@ export function AuthDialog(props: AuthDialogProps) {
           labels={t}
           user={user}
           busy={busy}
+          usernameLocked={props.usernameLocked ?? null}
           uploadAvatar={props.uploadAvatar}
           playClick={playClick}
           onSave={async (input) => {
@@ -510,6 +513,7 @@ function ProfileForm({
   labels: t,
   user,
   busy,
+  usernameLocked,
   uploadAvatar,
   playClick,
   onSave,
@@ -518,6 +522,7 @@ function ProfileForm({
   readonly labels: AppStrings;
   readonly user: AuthUser;
   readonly busy: boolean;
+  readonly usernameLocked: string | null;
   readonly uploadAvatar: (blob: Blob) => Promise<AuthResult<{ user: AuthUser; avatarVersion: number }>>;
   readonly playClick?: (() => void) | undefined;
   readonly onSave: (input: ProfileInput) => void;
@@ -566,7 +571,8 @@ function ProfileForm({
           maxLength={20}
           onChange={(event) => setUsername(event.currentTarget.value)}
           required
-          hint={t.usernameHint}
+          disabled={usernameLocked !== null}
+          hint={usernameLocked ?? t.usernameHint}
         />
         {/* Brīdinājums TIKAI tad, kad vārds reāli mainīts: lietotājvārds ir arī
             ielogošanās identifikators, tāpēc maiņa maina ielogošanās datus.
