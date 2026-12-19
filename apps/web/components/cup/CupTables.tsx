@@ -13,6 +13,7 @@ import { weekOf } from "../../lib/cup/model";
 import type { CupTexts } from "../../lib/cup/texts";
 import { formatNumber } from "../../lib/text/format";
 
+import { BotMark } from "./BotMark";
 import { CupPlayerAvatar } from "./CupPlayerAvatar";
 
 /**
@@ -324,14 +325,7 @@ const TableCard = memo(function TableCard({
         {seats.map((seat, index) => (
           <li key={index} className="cupSeat" data-fate={seat.fate ?? undefined} data-bot={seat.player === null || undefined}>
             {seat.player === null ? (
-              <span className="cupSeatBot" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="currentColor">
-                  <rect x="5" y="8" width="14" height="11" rx="3" />
-                  <rect x="11" y="3" width="2" height="5" />
-                  <circle cx="9.5" cy="13" r="1.6" fill="var(--cup-layer)" />
-                  <circle cx="14.5" cy="13" r="1.6" fill="var(--cup-layer)" />
-                </svg>
-              </span>
+              <BotMark />
             ) : (
               <CupPlayerAvatar player={seat.player} size={20} />
             )}

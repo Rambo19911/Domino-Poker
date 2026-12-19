@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { cupFormat, type CupFormat } from "../../../lib/cup/format";
 import { ownTable } from "../../../lib/cup/ownTable";
 import { stageName } from "../../../lib/cup/stageText";
-import { matchOutcome, rankingRows, type MatchOutcome } from "../../../lib/cup/table/matchOutcome";
+import { fateAt, matchOutcome, rankingRows, type MatchOutcome } from "../../../lib/cup/table/matchOutcome";
 import { minutesToNextStage, type TableScreen } from "../../../lib/cup/table/tableScreen";
 import { unreadLines, type HeldTable, type TableMessage } from "../../../lib/cup/table/tableState";
 import { cupTableView } from "../../../lib/cup/table/tableView";
@@ -346,7 +346,7 @@ function outcomeOf(
     result,
     viewerId,
     final: stageRow?.stage.rule === "final",
-    fate: own?.fate ?? null,
+    fate: "you" in view && view.you !== undefined ? fateAt(topic, view.cupId, view.tableNo, view.you.seat) : null,
     race: own?.race ?? null,
     next: model.stages[view.stage + 1]?.stage ?? null,
     minutes: topic === null ? 0 : minutesToNextStage(topic, stageRow?.stage.rounds ?? view.game.totalRounds),

@@ -1,7 +1,7 @@
 import { cup } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { matchOutcome, rankingRows, type OutcomeInput } from "../../../lib/cup/table/matchOutcome";
+import { fateAt, matchOutcome, rankingRows, type OutcomeInput } from "../../../lib/cup/table/matchOutcome";
 
 import { ME, RESULT, seatsOf } from "./messages";
 
@@ -56,5 +56,28 @@ describe("the ranking of a finished table", () => {
       { seat: 3, place: 2, name: "Cids", points: 90, mine: false },
       { seat: 2, place: 3, name: "Aleks77", points: 40, mine: false }
     ]);
+  });
+});
+
+describe("where the viewer goes from the table on the screen", () => {
+  const topic = (cupId: string, f?: cup.Fate) =>
+    ({
+      cupId,
+      stage: 0,
+      tables: [
+        { no: 1, st: "play", r: 3, w: 0, s: [{ p: 4, pts: 0 }] },
+        { no: 2, st: "done", r: 7, w: 0, s: [{ p: 0, pts: 130 }, { p: 1, pts: 105, pl: 1, ...(f === undefined ? {} : { f }) }] }
+      ]
+    }) as unknown as cup.StageTopic;
+
+  it("is the fate the stage gives that table's seat, also after the account was seated at the next stage", () => {
+    expect(fateAt(topic("cup-2026-W53", "through"), "cup-2026-W53", 2, 1)).toBe("through");
+  });
+
+  it("is not known before the stage says, for another cup, or for a table it does not list", () => {
+    expect(fateAt(topic("cup-2026-W53"), "cup-2026-W53", 2, 1)).toBeNull();
+    expect(fateAt(topic("cup-2026-W52", "through"), "cup-2026-W53", 2, 1)).toBeNull();
+    expect(fateAt(topic("cup-2026-W53", "through"), "cup-2026-W53", 3, 1)).toBeNull();
+    expect(fateAt(null, "cup-2026-W53", 2, 1)).toBeNull();
   });
 });

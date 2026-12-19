@@ -52,6 +52,17 @@ export function matchOutcome(input: OutcomeInput): MatchOutcome {
   }
 }
 
+/**
+ * Where the seat goes from a table, as its stage's live topic says: read for
+ * the table on the screen, not the account's current seat, which is already
+ * the next stage's when the last table of a stage draws it at once.
+ */
+export function fateAt(topic: cup.StageTopic | null, cupId: string, tableNo: number, seat: number): cup.Fate | null {
+  if (topic === null || topic.cupId !== cupId) return null;
+  const row = topic.tables.find((table) => table.no === tableNo)?.s[seat];
+  return row === undefined || row.p === null ? null : (row.f ?? null);
+}
+
 export interface RankingRow {
   readonly seat: number;
   /** Null for a bot: places count people only. */
