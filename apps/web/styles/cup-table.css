@@ -248,32 +248,120 @@
   font-weight: 400;
 }
 
+/* The phone's chat: a round glass button with the speech bubble (`ChatIcon`).
+   Calm while nothing is unread; with unread lines a badge counts them, a ring
+   breathes out from the button and the bubble's dots wave. The global
+   `prefers-reduced-motion` reset (animations.css) stills all of it but the badge. */
 .cupTableChatToggle {
   position: absolute;
   left: 13%;
   top: 90%;
-  display: inline-flex;
-  gap: 12px;
-  align-items: center;
-  padding: 18px 30px;
-  border: 1.5px solid rgb(var(--primary-rgb) / 0.55);
-  border-radius: 999px;
-  background: rgb(var(--overlay-rgb) / 0.86);
+  display: grid;
+  place-items: center;
+  width: 150px;
+  height: 150px;
+  padding: 0;
+  border-radius: 50%;
   color: var(--text-primary);
-  font-size: 40px;
-  font-weight: 600;
   transform: translate(-50%, -50%);
 }
 
+/* Keeps its accent edge over the glass, like the lobby's chat button. */
+.cupTableChatToggle.glass {
+  border: 3px solid rgb(var(--primary-rgb) / 0.55);
+}
+
+.cupTableChatToggle .iconSvg {
+  width: 78px;
+  height: 78px;
+  stroke-width: 1.8;
+}
+
+.chatIconDot {
+  fill: currentColor;
+  stroke: none;
+}
+
+.cupTableChatToggle::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 4px solid var(--primary);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cupTableChatToggle[data-unread] {
+  color: var(--primary);
+}
+
+.cupTableChatToggle[data-unread]::after {
+  animation: chatCall 2400ms var(--ease-standard) infinite;
+}
+
+.cupTableChatToggle[data-unread] .chatIconDot {
+  animation: chatDot 1400ms ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.cupTableChatToggle[data-unread] .chatIconDot:nth-of-type(2) {
+  animation-delay: 160ms;
+}
+
+.cupTableChatToggle[data-unread] .chatIconDot:nth-of-type(3) {
+  animation-delay: 320ms;
+}
+
 .cupTableChatCount {
-  min-width: 52px;
-  padding: 2px 12px;
-  border-radius: 999px;
+  position: absolute;
+  top: -10px;
+  right: -14px;
+  min-width: 62px;
+  height: 62px;
+  padding: 0 14px;
+  border-radius: 31px;
   background: var(--primary);
   color: var(--background);
-  font-size: 32px;
+  font-size: 36px;
   font-style: normal;
+  font-weight: 800;
+  line-height: 62px;
   text-align: center;
+  box-shadow: 0 4px 14px rgb(var(--shadow-rgb) / 0.5);
+  animation: chatCountIn 360ms var(--ease-standard) backwards;
+}
+
+@keyframes chatCall {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+@keyframes chatDot {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+
+  30% {
+    transform: translateY(-1.6px);
+  }
+}
+
+@keyframes chatCountIn {
+  from {
+    transform: scale(0.4);
+  }
 }
 
 .cupTableChatSheet {

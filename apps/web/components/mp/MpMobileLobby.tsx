@@ -8,6 +8,7 @@ import type { AppStrings } from "../../lib/i18n";
 import type { ConnectionStatus } from "../../lib/mp/clientView";
 import { VolumeIcon, VolumeOffIcon } from "../AudioControls";
 import { HelpIcon } from "../RulesDialog";
+import { ChatIcon } from "../ui/ChatIcon";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 import {
@@ -498,14 +499,6 @@ function ReturnIcon() {
     <svg className="iconSvg" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M9 7 4 12l5 5" />
       <path d="M4 12h11a5 5 0 0 1 5 5v1" />
-    </svg>
-  );
-}
-
-function ChatIcon() {
-  return (
-    <svg className="iconSvg" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 8.5-8.5 8.38 8.38 0 0 1 8.5 8.5Z" />
     </svg>
   );
 }

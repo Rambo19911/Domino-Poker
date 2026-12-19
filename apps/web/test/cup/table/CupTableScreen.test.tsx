@@ -15,7 +15,7 @@ import type { AudioSettings } from "../../../lib/useAudioSettings";
 
 import { viewOf } from "../views";
 
-import { KEY, ME, NEXT_KEY, RESULT, seatFrame, seatsOf } from "./messages";
+import { chatLine, KEY, ME, NEXT_KEY, RESULT, seatFrame, seatsOf } from "./messages";
 
 const phone = vi.hoisted(() => ({ portrait: false }));
 vi.mock("../../../lib/mobileStage", async (original) => ({
@@ -109,6 +109,23 @@ describe("the cup table screen", () => {
     expect(notice).not.toBeNull();
     expect(within(notice as HTMLElement).getByRole("button", { name: back })).toBeTruthy();
     expect(notice.textContent).toBe(`${line}${back}`);
+  });
+
+  it("opens the phone's chat with an icon named Chat, calm while nothing is unread", () => {
+    phone.portrait = true;
+    draw(run(frame(seatFrame())));
+    const button = screen.getByRole("button", { name: "Chat" });
+    expect(button.querySelector("svg")).not.toBeNull();
+    expect(button.textContent).toBe("");
+    expect(button.hasAttribute("data-unread")).toBe(false);
+  });
+
+  it("shows on the phone's chat icon how many lines are unread, and calls for a look", () => {
+    phone.portrait = true;
+    draw(run(frame(seatFrame()), frame(chatLine("c1", 990_000, "Good luck!")), frame(chatLine("c2", 995_000, "Have fun"))));
+    const button = screen.getByRole("button", { name: "Chat" });
+    expect(button.textContent).toBe("2");
+    expect(button.hasAttribute("data-unread")).toBe(true);
   });
 
   it("the result's button goes back to the cup while no table waits, and says it goes to the table once the next one has come", () => {

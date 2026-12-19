@@ -18,6 +18,7 @@ import type { AppStrings, Locale } from "../../../lib/i18n";
 import { useIsPhonePortrait } from "../../../lib/mobileStage";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { Dialog } from "../../Dialog";
+import { ChatIcon } from "../../ui/ChatIcon";
 import { RulesDialog } from "../../RulesDialog";
 import { Presence } from "../../usePresence";
 import { MpPlayStage } from "../../mp/MpPlayStage";
@@ -193,9 +194,21 @@ function ShownTable({
       ) : null}
 
       {phone ? (
-        <button className="cupTableChatToggle" type="button" aria-expanded={chatOpen} onClick={() => showChat(!chatOpen)}>
-          {t("ttChatOpen")}
-          {unread > 0 ? <i className="cupTableChatCount">{unread}</i> : null}
+        <button
+          className="cupTableChatToggle glass"
+          type="button"
+          aria-label={t("ttChatOpen")}
+          aria-expanded={chatOpen}
+          data-unread={unread > 0 || undefined}
+          onClick={() => showChat(!chatOpen)}
+        >
+          <ChatIcon dots />
+          {/* Keyed by the count: each new line brings the badge in again. */}
+          {unread > 0 ? (
+            <i className="cupTableChatCount" key={unread} aria-hidden="true">
+              {unread}
+            </i>
+          ) : null}
         </button>
       ) : null}
     </div>
