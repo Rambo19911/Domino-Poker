@@ -1,0 +1,118 @@
+import type { cup } from "@domino-poker/shared";
+import { describe, expect, it } from "vitest";
+
+import {
+  biggestPrizes,
+  isMine,
+  mostCups,
+  playingCount,
+  raceView,
+  seatsOf,
+  visibleTables
+} from "../../lib/cup/tablesView";
+
+import afterCup from "./live/frames-after-cup.json";
+import heats from "./live/frames-heats.json";
+
+type Json = Record<string, unknown>;
+
+function data<T>(frames: readonly unknown[], type: string, topic?: string): T {
+  const found = frames.find((frame) => (frame as Json).type === type && (topic === undefined || (frame as Json).topic === topic));
+  if (found === undefined) throw new Error(`no ${type} ${topic ?? ""} was recorded`);
+  return structuredClone(found as Json)[type === "CUP_SNAPSHOT" ? "data" : "rows"] as T;
+}
+
+// The heats of a field of 101 as they began (26 tables, all playing), and the
+// heats of a paid cup of nine (3 tables, done, every fate written).
+const playing = (): cup.StageTopic => data(heats, "CUP_SNAPSHOT", "stage:0");
+const done = (): cup.StageTopic => data(afterCup, "CUP_SNAPSHOT", "stage:0");
+
+describe("a table's seats", () => {
+  it("names each person from the stage's players and keeps the bot a bot", () => {
+    const stage = done();
+    const seats = seatsOf(stage.tables[0]!, stage.players);
+    expect(seats.map((seat) => [seat.player?.n ?? "bot", seat.points, seat.fate, seat.place])).toEqual([
+      ["fill-2026-w52-02", 35, "out", 3],
+      ["cup_owner", 110, "through", 1],
+      ["fill-2026-w52-03", 75, "out", 2],
+      ["bot", 70, null, null]
+    ]);
+  });
+
+  it("tells who is away and who the autopilot plays for", () => {
+    const stage = playing();
+    const base = stage.tables[0]!;
+    const table: cup.LiveTable = { ...base, s: [{ p: 0, pts: 5, ap: true }, { p: 1, pts: 0, off: true }, base.s[2], base.s[3]] };
+    const [first, second] = seatsOf(table, stage.players);
+    expect([first?.autopilot, first?.away, second?.autopilot, second?.away]).toEqual([true, false, false, true]);
+  });
+});
+
+describe("which tables the tab shows", () => {
+  it("all of them, or those playing, or those done", () => {
+    expect(visibleTables(playing(), "all", "", null)).toHaveLength(26);
+    expect(visibleTables(playing(), "live", "", null)).toHaveLength(26);
+    expect(visibleTables(playing(), "done", "", null)).toHaveLength(0);
+    expect(visibleTables(done(), "done", "", null)).toHaveLength(3);
+    expect(playingCount(playing())).toBe(26);
+    expect(playingCount(done())).toBe(0);
+  });
+
+  it("the viewer's own table, and only in its own stage", () => {
+    const stage = playing();
+    expect(visibleTables(stage, "mine", "", { stage: 0, tableNo: 9 }).map((table) => table.no)).toEqual([9]);
+    expect(visibleTables(stage, "mine", "", { stage: 1, tableNo: 9 })).toEqual([]);
+    expect(visibleTables(stage, "mine", "", null)).toEqual([]);
+    expect(isMine(0, stage.tables[8]!, { stage: 0, tableNo: 9 })).toBe(true);
+  });
+
+  it("finds a table by its number and a player by part of the name, whatever the case", () => {
+    const stage = playing();
+    expect(visibleTables(stage, "all", "12", null).map((table) => table.no)).toEqual([12]);
+    expect(visibleTables(stage, "all", " t7 ", null).map((table) => table.no)).toEqual([7]);
+    expect(visibleTables(stage, "all", "#26", null).map((table) => table.no)).toEqual([26]);
+    expect(visibleTables(stage, "all", "CUP_P1", null).map((table) => table.no)).toEqual([9]);
+    expect(visibleTables(stage, "all", "nobody-here", null)).toEqual([]);
+  });
+});
+
+describe("the runners-up race", () => {
+  const race = (): cup.RaceTopic => data(heats, "CUP_SNAPSHOT", "race");
+
+  it("numbers the rows, draws the cut under the last place that goes through, and counts the tables still playing", () => {
+    const view = raceView(race(), null, null);
+    expect(view.lines[0]).toMatchObject({ place: 1, cutBelow: false });
+    expect(view.lines.filter((line) => line.cutBelow).map((line) => line.place)).toEqual([6]);
+    expect(view).toMatchObject({ lucky: 6, live: 26, final: false, myPlaceBelow: null });
+  });
+
+  it("marks the viewer's own row, or tells the viewer's place when it is further down", () => {
+    const rows = race().rows;
+    expect(raceView(race(), rows[2]!.u, 3).lines.filter((line) => line.mine).map((line) => line.place)).toEqual([3]);
+    expect(raceView(race(), "someone-else", 37).myPlaceBelow).toBe(37);
+    expect(raceView(race(), "someone-else", null).myPlaceBelow).toBeNull();
+  });
+
+  it("has no cut line under the last row", () => {
+    const short = { ...race(), lucky: 3, rows: race().rows.slice(0, 3) };
+    expect(raceView(short, null, null).lines.some((line) => line.cutBelow)).toBe(false);
+  });
+});
+
+describe("the champions", () => {
+  const rows = (): cup.ChampionRow[] => data(afterCup, "CUP_CHAMPIONS_LIST");
+
+  it("counts the cups each champion won, most first", () => {
+    const extra: cup.ChampionRow = { ...rows()[0]!, u: "other", n: "Ilze", cupId: "cup-2026-W50", prize: 500_000 };
+    expect(mostCups([...rows(), extra], 5).map((each) => [each.player.n, each.cups])).toEqual([
+      ["cup_p4", 2],
+      ["Ilze", 1]
+    ]);
+    expect(mostCups([...rows(), extra], 1)).toHaveLength(1);
+  });
+
+  it("lists the biggest prizes first", () => {
+    const extra: cup.ChampionRow = { ...rows()[0]!, u: "other", n: "Ilze", cupId: "cup-2026-W50", prize: 500_000 };
+    expect(biggestPrizes([...rows(), extra], 2).map((row) => row.prize)).toEqual([500_000, 190_000]);
+  });
+});

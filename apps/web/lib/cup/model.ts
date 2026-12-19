@@ -162,7 +162,8 @@ export function cupModel(view: cup.CupView, played: cup.PlayedCup | null = null)
   };
 }
 
-function weekOf(id: string): number | null {
+/** ISO week of a cup, from its id. */
+export function weekOf(id: string): number | null {
   const week = WEEK_IN_ID.exec(id)?.[1];
   return week === undefined ? null : Number(week);
 }

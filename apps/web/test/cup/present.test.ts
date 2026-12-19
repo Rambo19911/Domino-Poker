@@ -156,10 +156,10 @@ describe("youBar: what the status bar says and offers", () => {
     expect(bar({ entry: "eliminated", ...RUNNING, checkedIn: 22, standing: { kind: "eliminated", stage: 1 } })).toMatchObject({
       tone: "out",
       title: "You're out of this week's cup",
-      line: "You went out in this stage: Semifinals. Nothing more is taken from you. See you next week.",
+      line: "You went out in this stage: Semifinals. Thanks for playing. You can follow the rest of the cup here.",
       action: null
     });
-    expect(bar({ entry: "eliminated", ...RUNNING }).line).toBe("Nothing more is taken from you. See you next week.");
+    expect(bar({ entry: "eliminated", ...RUNNING }).line).toBe("Thanks for playing. You can follow the rest of the cup here.");
   });
 
   it("a finalist sees the place and the prize the pool gives it", () => {

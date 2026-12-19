@@ -2,6 +2,7 @@ import { cup as shared } from "@domino-poker/shared";
 
 import type { CupFormat } from "./format";
 import type { CupModel } from "./model";
+import type { OwnTable } from "./ownTable";
 import { refusalText } from "./problemText";
 import { stageName, stageRule } from "./stageText";
 import type { CupTexts } from "./texts";
@@ -29,7 +30,8 @@ type Words = Pick<YouBar, "title" | "line"> & Partial<Omit<YouBar, "title" | "li
 
 const bar = (words: Words): YouBar => ({ tone: "plain", countdown: null, fact: null, action: null, ...words });
 
-export function youBar(cup: CupModel, t: CupTexts, f: CupFormat): YouBar {
+/** `table`: the viewer's own table as the live topics tell it, while the account plays. */
+export function youBar(cup: CupModel, t: CupTexts, f: CupFormat, table: OwnTable | null = null): YouBar {
   const player = cup.player;
   const toStart = { until: cup.startsAt, label: t("branchStartsIn") };
   const pause = f.seconds(shared.CUP_CONFIG.gapMs);
@@ -69,6 +71,7 @@ export function youBar(cup: CupModel, t: CupTexts, f: CupFormat): YouBar {
         countdown: toStart
       });
     case "playing":
+      if (table !== null) return atTable(player.stage, table, t);
       return bar({
         tone: "good",
         title: t("youPlayingTitle"),
@@ -96,6 +99,46 @@ export function youBar(cup: CupModel, t: CupTexts, f: CupFormat): YouBar {
         line: player.feeHeld ? t("youCancelledRefundLine", { fee: cup.entryFee }) : t("youCancelledLine")
       });
   }
+}
+
+/** At the viewer's own table: before play, during it, and once it is done, before the stage is. */
+function atTable(stage: shared.Stage, table: OwnTable, t: CupTexts): YouBar {
+  const where = { stage: stageName(stage, t), table: table.tableNo };
+  const fact = { label: t("youTable"), value: String(table.tableNo) };
+  if (table.state === "done" && table.fate !== null) {
+    switch (table.fate) {
+      case "through":
+        return bar({
+          tone: "good",
+          title: t("youThroughTitle"),
+          line: t("youThroughLine", { stage: table.next === null ? "" : stageName(table.next, t) })
+        });
+      case "race": {
+        const race = table.race;
+        const line = race === null ? "" : t("youRaceLine", { place: String(race.place), lucky: race.lucky });
+        const wait = race !== null && race.live > 0 ? ` ${t("youRaceWait")}` : "";
+        return bar({ tone: "good", title: t("youRaceTitle"), line: `${line}${wait}`.trim(), fact });
+      }
+      case "out":
+        return bar({ tone: "out", title: t("youOutTitle"), line: t("youOutLineNoStage") });
+    }
+  }
+  if (table.state === "wait") {
+    return bar({
+      tone: "good",
+      title: t("youPlayingTitle"),
+      line: t("youTableWaitLine", where),
+      countdown: table.startsAt === null ? null : { until: table.startsAt, label: t("youPlayStartsIn") },
+      fact
+    });
+  }
+  const after = table.autopilot ? t("youTableAutopilot") : stageRule(stage, t);
+  return bar({
+    tone: "good",
+    title: t("youPlayingTitle"),
+    line: `${t("youTablePlayLine", { ...where, round: table.round, rounds: table.rounds })} ${after}`,
+    fact
+  });
 }
 
 /** For one who holds no place, once no place can be had. */
