@@ -3,10 +3,7 @@
 import type { CupFormat } from "../../../lib/cup/format";
 import { cancelText } from "../../../lib/cup/problemText";
 import { stageName } from "../../../lib/cup/stageText";
-import type {
-  MatchOutcome,
-  RankingRow,
-} from "../../../lib/cup/table/matchOutcome";
+import type { MatchOutcome, RankingRow } from "../../../lib/cup/table/matchOutcome";
 import type { TableEnding } from "../../../lib/cup/table/tableScreen";
 import type { CupTexts } from "../../../lib/cup/texts";
 import type { CountdownParts } from "../../../lib/text/format";
@@ -18,8 +15,7 @@ import { Countdown } from "../Countdown";
 /** This device's clock, for counting to instants already moved onto it. */
 export const localNow = (): number => Date.now();
 
-export const secondsOf = (parts: CountdownParts): number =>
-  ((parts.days * 24 + parts.hours) * 60 + parts.minutes) * 60 + parts.seconds;
+export const secondsOf = (parts: CountdownParts): number => ((parts.days * 24 + parts.hours) * 60 + parts.minutes) * 60 + parts.seconds;
 
 /**
  * How a cup table ended: its result, or that the cup was cancelled, with the
@@ -35,7 +31,7 @@ export function CupTableEnd({
   backAt,
   t,
   f,
-  onBack,
+  onBack
 }: {
   readonly ending: TableEnding;
   readonly outcome: MatchOutcome | null;
@@ -49,45 +45,24 @@ export function CupTableEnd({
 }) {
   const cancelled = ending.kind === "cancelled";
   return (
-    <Dialog
-      ariaLabelledBy="cup-table-end-title"
-      className="alertDialog summaryDialog cupTableEnd"
-      onEscape={onBack}
-    >
+    <Dialog ariaLabelledBy="cup-table-end-title" className="alertDialog summaryDialog cupTableEnd" onEscape={onBack}>
       {cancelled ? (
         <>
           <h2 id="cup-table-end-title">{t("ttCancelledTitle")}</h2>
-          {cancelText(ending.reason, t) !== null ? (
-            <p className="cupTableEndLine">{cancelText(ending.reason, t)}</p>
-          ) : null}
-          <p className="cupTableEndLine">
-            {t("youCancelledRefundLine", { fee: entryFee })}
-          </p>
+          {cancelText(ending.reason, t) !== null ? <p className="cupTableEndLine">{cancelText(ending.reason, t)}</p> : null}
+          <p className="cupTableEndLine">{t("youCancelledRefundLine", { fee: entryFee })}</p>
         </>
       ) : (
         <>
           <h2 id="cup-table-end-title">{t("ttResultTitle")}</h2>
-          {outcome !== null ? (
-            <OutcomeWords outcome={outcome} winnerName={winnerName} t={t} />
-          ) : null}
+          {outcome !== null ? <OutcomeWords outcome={outcome} winnerName={winnerName} t={t} /> : null}
           <dl className="finalScores">
             {rows.map((row) => (
               <div className={row.mine ? "winnerRow" : ""} key={row.seat}>
-                {row.place !== null ? (
-                  <WinnerGif place={row.place} className="finalScorePlace" />
-                ) : (
-                  <span className="finalScorePlace cupTableEndBot">
-                    <BotMark />
-                  </span>
-                )}
+                {row.place !== null ? <WinnerGif place={row.place} className="finalScorePlace" /> : <span className="finalScorePlace cupTableEndBot"><BotMark /></span>}
                 <dt>
                   {row.name}
-                  {row.place === null ? (
-                    <span className="cupTableEndNoPlace">
-                      {" "}
-                      · {t("ttResultBot")}
-                    </span>
-                  ) : null}
+                  {row.place === null ? <span className="cupTableEndNoPlace"> · {t("ttResultBot")}</span> : null}
                 </dt>
                 <dd>{t("ttResultPoints", { count: row.points })}</dd>
               </div>
@@ -98,49 +73,24 @@ export function CupTableEnd({
       {backAt !== null ? (
         <p className="cupTableEndBack" role="timer">
           <Countdown until={backAt} now={localNow}>
-            {(parts) =>
-              t("ttResultBackIn", {
-                seconds: f.seconds(secondsOf(parts) * 1000),
-              })
-            }
+            {(parts) => t("ttResultBackIn", { seconds: f.seconds(secondsOf(parts) * 1000) })}
           </Countdown>
         </p>
       ) : null}
-      <button
-        className="primaryButton"
-        type="button"
-        onClick={onBack}
-        autoFocus
-      >
+      <button className="primaryButton" type="button" onClick={onBack} autoFocus>
         {t("ttResultBackNow")}
       </button>
     </Dialog>
   );
 }
 
-function OutcomeWords({
-  outcome,
-  winnerName,
-  t,
-}: {
-  readonly outcome: MatchOutcome;
-  readonly winnerName: string | null;
-  readonly t: CupTexts;
-}) {
+function OutcomeWords({ outcome, winnerName, t }: { readonly outcome: MatchOutcome; readonly winnerName: string | null; readonly t: CupTexts }) {
   switch (outcome.kind) {
     case "through":
       return (
         <div className="cupTableEndOutcome" data-tone="good">
-          <b>
-            {outcome.next === null
-              ? t("ttDoneTitle", { place: outcome.place })
-              : t("ttThroughTitle", { stage: stageName(outcome.next, t) })}
-          </b>
-          <span>
-            {outcome.minutes === 0
-              ? t("ttThroughSoon")
-              : t("ttThroughIn", { count: outcome.minutes })}
-          </span>
+          <b>{outcome.next === null ? t("ttDoneTitle", { place: outcome.place }) : t("ttThroughTitle", { stage: stageName(outcome.next, t) })}</b>
+          <span>{outcome.minutes === 0 ? t("ttThroughSoon") : t("ttThroughIn", { count: outcome.minutes })}</span>
         </div>
       );
     case "race":
@@ -149,9 +99,7 @@ function OutcomeWords({
           <b>{t("ttDoneTitle", { place: outcome.place })}</b>
           <span>
             {t("youRaceTitle")}
-            {outcome.race !== null
-              ? `. ${t("youRaceLine", { place: outcome.race.place, lucky: outcome.race.lucky })}`
-              : ""}
+            {outcome.race !== null ? `. ${t("youRaceLine", { place: outcome.race.place, lucky: outcome.race.lucky })}` : ""}
           </span>
         </div>
       );
@@ -164,18 +112,9 @@ function OutcomeWords({
       );
     case "final":
       return (
-        <div
-          className="cupTableEndOutcome"
-          data-tone={outcome.place === 1 ? "good" : "plain"}
-        >
-          <b>
-            {outcome.place === 1
-              ? t("ttChampionTitle")
-              : t("ttFinalTitle", { place: outcome.place })}
-          </b>
-          {outcome.prize !== null && outcome.prize > 0 ? (
-            <span>{t("ttFinalPrize", { prize: outcome.prize })}</span>
-          ) : null}
+        <div className="cupTableEndOutcome" data-tone={outcome.place === 1 ? "good" : "plain"}>
+          <b>{outcome.place === 1 ? t("ttChampionTitle") : t("ttFinalTitle", { place: outcome.place })}</b>
+          {outcome.prize !== null && outcome.prize > 0 ? <span>{t("ttFinalPrize", { prize: outcome.prize })}</span> : null}
         </div>
       );
     case "done":
@@ -188,12 +127,9 @@ function OutcomeWords({
     case "watched":
       return winnerName === null ? null : (
         <div className="cupTableEndOutcome">
-          <b>
-            {outcome.final
-              ? t("ttWatchedChampion", { name: winnerName })
-              : t("ttWatchedWinner", { name: winnerName })}
-          </b>
+          <b>{outcome.final ? t("ttWatchedChampion", { name: winnerName }) : t("ttWatchedWinner", { name: winnerName })}</b>
         </div>
       );
   }
 }
+
