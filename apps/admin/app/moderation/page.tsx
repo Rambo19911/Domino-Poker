@@ -57,6 +57,7 @@ export default function ModerationPage() {
           <Link href="/players">Players</Link>
           <Link href="/bans">Bans</Link>
           <Link href="/analytics">Analytics</Link>
+          <Link href="/cup">Cup</Link>
           <Link href="/dashboard">Audit</Link>
         </nav>
       </div>

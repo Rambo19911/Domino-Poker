@@ -46,6 +46,7 @@ export default function BansPage() {
           <Link href="/players">Players</Link>
           <Link href="/moderation">Moderation</Link>
           <Link href="/analytics">Analytics</Link>
+          <Link href="/cup">Cup</Link>
           <Link href="/dashboard">Audit</Link>
         </nav>
       </div>

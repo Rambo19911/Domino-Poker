@@ -1,3 +1,5 @@
+import type { ActionResult, AdminCupOverview, CupAction } from "./cup";
+
 /**
  * Admin paneļa API klients (sk. docs/TODO/admin-panel-plan.md, Fāze 0). Runā ar serveri
  * (`/admin/*`). Visi pieprasījumi sūta sīkdatnes (`credentials: "include"`); mutējošie
@@ -442,4 +444,22 @@ export async function apiExportPlayer(id: string): Promise<unknown | null> {
 export async function apiDeletePlayer(id: string): Promise<MutationResult> {
   const res = await request(`/admin/players/${encodeURIComponent(id)}`, "DELETE");
   return res.ok ? { ok: true } : { ok: false, error: await readError(res) };
+}
+
+// --- Weekly Cup (slice 6) ---
+
+/** The latest cups, the conductor and the cup log, or the code the server refused with (signed out, cup off). */
+export async function apiCup(): Promise<{ readonly ok: true; readonly overview: AdminCupOverview } | { readonly ok: false; readonly error: string }> {
+  const res = await request("/admin/cup", "GET");
+  return res.ok ? { ok: true, overview: (await res.json()) as AdminCupOverview } : { ok: false, error: await readError(res) };
+}
+
+/** One of the cup's three actions. The server decides whether it applies; a refusal comes back as its code. */
+export async function apiCupAction(
+  cupId: string,
+  action: CupAction,
+  note?: string
+): Promise<{ readonly ok: true; readonly result: ActionResult } | { readonly ok: false; readonly error: string }> {
+  const res = await request(`/admin/cup/${encodeURIComponent(cupId)}/${action}`, "POST", note === undefined ? {} : { note });
+  return res.ok ? { ok: true, result: (await res.json()) as ActionResult } : { ok: false, error: await readError(res) };
 }
