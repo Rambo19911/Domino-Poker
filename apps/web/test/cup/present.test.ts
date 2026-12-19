@@ -320,6 +320,15 @@ describe("why a cup was cancelled, in words", () => {
     expect(cancelText("below_min_field", t)).toBe("A cup is played only when enough players check in. Minimum: 9.");
   });
 
+  it("says the server was down, at the start or for too long during play, and that the fees came back", () => {
+    expect(cancelText("start_missed", t)).toBe(
+      "The server was down at the start, so the cup could not begin. Every entry fee was returned."
+    );
+    expect(cancelText("server_down", t)).toBe(
+      "The server was down for too long during play, so the cup was stopped. Every entry fee was returned."
+    );
+  });
+
   it("says nothing where it has no words for the reason", () => {
     expect(cancelText(null, t)).toBeNull();
   });

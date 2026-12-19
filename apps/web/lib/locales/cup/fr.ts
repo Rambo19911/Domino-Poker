@@ -121,6 +121,8 @@ export const fr = {
   ovCancelled: "La coupe a été annulée",
   ovCancelledSub: "Tous les frais d'entrée sont remboursés en quelques secondes.",
   ovCancelledWhy: "Une coupe n'a lieu que si assez de joueurs confirment leur présence. Minimum\u00a0: {min}.",
+  ovCancelledStartMissed: "Le serveur était hors service au départ, la coupe n'a donc pas pu commencer. Tous les frais d'entrée ont été remboursés.",
+  ovCancelledServerDown: "Le serveur a été hors service trop longtemps pendant le jeu, la coupe a donc été arrêtée. Tous les frais d'entrée ont été remboursés.",
   unitDays: { one: "jour", other: "jours" },
   unitHours: { one: "heure", other: "heures" },
   unitMinutes: "min",

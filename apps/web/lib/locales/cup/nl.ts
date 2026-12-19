@@ -121,6 +121,8 @@ export const nl = {
   ovCancelled: "De beker is afgelast",
   ovCancelledSub: "Iedereen krijgt de inleg binnen enkele seconden terug.",
   ovCancelledWhy: "Een beker wordt alleen gespeeld als genoeg spelers inchecken. Minimum: {min}.",
+  ovCancelledStartMissed: "De server lag plat bij de start, dus de beker kon niet beginnen. Iedereen heeft zijn inleg teruggekregen.",
+  ovCancelledServerDown: "De server lag tijdens het spel te lang plat, dus de beker is gestopt. Iedereen heeft zijn inleg teruggekregen.",
   unitDays: { one: "dag", other: "dagen" },
   unitHours: { one: "uur", other: "uur" },
   unitMinutes: "min",

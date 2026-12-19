@@ -121,6 +121,8 @@ export const ro = {
   ovCancelled: "Cupa a fost anulată",
   ovCancelledSub: "Toate taxele de intrare se returnează în câteva secunde.",
   ovCancelledWhy: "O cupă se joacă doar dacă fac check-in destui jucători. Minimum: {min}.",
+  ovCancelledStartMissed: "Serverul nu funcționa la start, așa că cupa nu a putut începe. Toate taxele de intrare au fost returnate.",
+  ovCancelledServerDown: "Serverul nu a funcționat prea mult timp în timpul jocului, așa că cupa a fost oprită. Toate taxele de intrare au fost returnate.",
   unitDays: { one: "zi", few: "zile", other: "zile" },
   unitHours: { one: "oră", few: "ore", other: "ore" },
   unitMinutes: "min",

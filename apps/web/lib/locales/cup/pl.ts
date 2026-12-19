@@ -121,6 +121,8 @@ export const pl = {
   ovCancelled: "Puchar został odwołany",
   ovCancelledSub: "Każde wpisowe wraca w kilka sekund.",
   ovCancelledWhy: "Puchar odbywa się tylko wtedy, gdy obecność potwierdzi wystarczająco wielu graczy. Minimum: {min}.",
+  ovCancelledStartMissed: "Serwer nie działał w chwili startu, więc puchar nie mógł się rozpocząć. Każde wpisowe zostało zwrócone.",
+  ovCancelledServerDown: "Serwer zbyt długo nie działał w trakcie gry, więc puchar został przerwany. Każde wpisowe zostało zwrócone.",
   unitDays: { one: "dzień", few: "dni", many: "dni", other: "dni" },
   unitHours: { one: "godzina", few: "godziny", many: "godzin", other: "godzin" },
   unitMinutes: "min",

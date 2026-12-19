@@ -121,6 +121,8 @@ export const fi = {
   ovCancelled: "Cup peruttiin",
   ovCancelledSub: "Kaikki osallistumismaksut palautetaan muutamassa sekunnissa.",
   ovCancelledWhy: "Cup pelataan vain, jos riittävän moni pelaaja vahvistaa läsnäolonsa. Vähimmäismäärä: {min}.",
+  ovCancelledStartMissed: "Palvelin oli alhaalla alkuhetkellä, joten cup ei voinut alkaa. Kaikki osallistumismaksut palautettiin.",
+  ovCancelledServerDown: "Palvelin oli pelin aikana liian kauan alhaalla, joten cup keskeytettiin. Kaikki osallistumismaksut palautettiin.",
   unitDays: { one: "päivä", other: "päivää" },
   unitHours: { one: "tunti", other: "tuntia" },
   unitMinutes: "min",

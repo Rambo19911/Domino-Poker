@@ -121,6 +121,8 @@ export const cs = {
   ovCancelled: "Pohár byl zrušen",
   ovCancelledSub: "Každé startovné se vrací během několika sekund.",
   ovCancelledWhy: "Pohár se hraje jen tehdy, když prezencí projde dost hráčů. Minimum: {min}.",
+  ovCancelledStartMissed: "Server byl při startu mimo provoz, takže pohár nemohl začít. Veškeré startovné bylo vráceno.",
+  ovCancelledServerDown: "Server byl během hry příliš dlouho mimo provoz, takže pohár byl zastaven. Veškeré startovné bylo vráceno.",
   unitDays: { one: "den", few: "dny", other: "dní" },
   unitHours: { one: "hodina", few: "hodiny", other: "hodin" },
   unitMinutes: "min",

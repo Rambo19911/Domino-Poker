@@ -38,6 +38,8 @@ describe("cupModel: everything the cup's screens draw, from one view", () => {
   it("says why a cancelled cup was cancelled, when it knows the reason", () => {
     expect(cupModel(viewOf()).cancelReason).toBeNull();
     expect(cupModel(viewOf({ state: "cancelled", cancelReason: "below_min_field" })).cancelReason).toBe("below_min_field");
+    expect(cupModel(viewOf({ state: "cancelled", cancelReason: "start_missed" })).cancelReason).toBe("start_missed");
+    expect(cupModel(viewOf({ state: "cancelled", cancelReason: "server_down" })).cancelReason).toBe("server_down");
     // A reason a later server may add is not one this client can put into words.
     const later = { ...viewOf({ state: "cancelled" }), cup: { ...viewOf({ state: "cancelled" }).cup, cancelReason: "meteor" } };
     expect(cupModel(later as never).cancelReason).toBeNull();

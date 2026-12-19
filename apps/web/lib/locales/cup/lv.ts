@@ -121,6 +121,8 @@ export const lv = {
   ovCancelled: "Kauss ir atcelts",
   ovCancelledSub: "Visas dalības maksas tiek atmaksātas dažu sekunžu laikā.",
   ovCancelledWhy: "Kauss notiek tikai tad, ja dalību apstiprina pietiekami daudz spēlētāju. Minimums: {min}.",
+  ovCancelledStartMissed: "Sākuma brīdī serveris nedarbojās, tāpēc kauss nevarēja sākties. Visas dalības maksas ir atmaksātas.",
+  ovCancelledServerDown: "Spēles laikā serveris pārāk ilgi nedarbojās, tāpēc kauss tika apturēts. Visas dalības maksas ir atmaksātas.",
   unitDays: { zero: "dienu", one: "diena", other: "dienas" },
   unitHours: { zero: "stundu", one: "stunda", other: "stundas" },
   unitMinutes: "min",

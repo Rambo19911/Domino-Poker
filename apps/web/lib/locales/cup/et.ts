@@ -121,6 +121,8 @@ export const et = {
   ovCancelled: "Karikas tühistati",
   ovCancelledSub: "Kõik osalustasud tagastatakse mõne sekundi jooksul.",
   ovCancelledWhy: "Karikas peetakse ainult siis, kui kohaloleku kinnitab piisavalt mängijaid. Miinimum: {min}.",
+  ovCancelledStartMissed: "Server ei töötanud alguse ajal, seega karikas ei saanud alata. Kõik osalustasud tagastati.",
+  ovCancelledServerDown: "Server ei töötanud mängu ajal liiga kaua, seega karikas peatati. Kõik osalustasud tagastati.",
   unitDays: { one: "päev", other: "päeva" },
   unitHours: { one: "tund", other: "tundi" },
   unitMinutes: "min",

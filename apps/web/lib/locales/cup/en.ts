@@ -134,6 +134,8 @@ export const en = {
   ovCancelled: "The cup was cancelled",
   ovCancelledSub: "Every entry fee is returned within seconds.",
   ovCancelledWhy: "A cup is played only when enough players check in. Minimum: {min}.",
+  ovCancelledStartMissed: "The server was down at the start, so the cup could not begin. Every entry fee was returned.",
+  ovCancelledServerDown: "The server was down for too long during play, so the cup was stopped. Every entry fee was returned.",
   unitDays: { one: "day", other: "days" },
   unitHours: { one: "hour", other: "hours" },
   unitMinutes: "min",

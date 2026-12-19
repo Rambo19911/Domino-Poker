@@ -55,5 +55,9 @@ export function cancelText(reason: shared.CancelReason | null, t: CupTexts): str
       return null;
     case "below_min_field":
       return t("ovCancelledWhy", { min: shared.CUP_CONFIG.minField });
+    case "start_missed":
+      return t("ovCancelledStartMissed");
+    case "server_down":
+      return t("ovCancelledServerDown");
   }
 }
