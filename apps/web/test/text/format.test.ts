@@ -6,7 +6,8 @@ import {
   formatDuration,
   formatInstant,
   formatList,
-  formatNumber
+  formatNumber,
+  formatSeconds
 } from "../../lib/text/format";
 
 /** Saturday 20:00 in Riga. */
@@ -102,5 +103,16 @@ describe("formatList", () => {
   it("joins with the language's own and, or its own or", () => {
     expect(formatList("en", ["50", "25", "15", "10"], "conjunction")).toBe("50, 25, 15 and 10");
     expect(formatList("lv", ["8", "32", "128"], "disjunction")).toBe("8, 32 vai 128");
+  });
+});
+
+describe("formatSeconds", () => {
+  it("keeps the number and its unit on one line in every language", () => {
+    for (const locale of ["en", "lv", "uk", "de", "hu"] as const) {
+      const text = formatSeconds(locale, 30);
+      expect(text, locale).toContain("30");
+      expect(text, locale).not.toMatch(/[ \t]/u);
+    }
+    expect(formatSeconds("lv", 30)).toBe("30\u00a0sek.");
   });
 });

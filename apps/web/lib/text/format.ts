@@ -78,7 +78,8 @@ export function formatDuration(locale: Locale, minutes: number): string {
 
 /** A length in whole seconds with the language's short unit: "60 secs", "60 sek." */
 export function formatSeconds(locale: Locale, seconds: number): string {
-  return new Intl.NumberFormat(intlLocale(locale), { style: "unit", unit: "second", unitDisplay: "short" }).format(seconds);
+  // One line: a narrow box must not break "30" from its unit.
+  return new Intl.NumberFormat(intlLocale(locale), { style: "unit", unit: "second", unitDisplay: "short" }).format(seconds).replace(/ /gu, "\u00a0");
 }
 
 export function formatList(locale: Locale, items: readonly string[], type: "conjunction" | "disjunction"): string {
