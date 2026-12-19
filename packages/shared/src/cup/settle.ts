@@ -58,21 +58,27 @@ export type Settlement =
   | { readonly kind: "paid"; readonly pool: number; readonly prizes: readonly Prize[] }
   /** Nothing is held any more: the cup is refunded. */
   | { readonly kind: "refunded" }
-  /** Registrations that stopped half way hold fees without a place; registration returns them, and then the cup is paid. */
-  | { readonly kind: "wait"; readonly unsettled: number }
+  /** Registrations that stopped half way hold these fees without a place; registration returns them, and then the cup is paid. */
+  | { readonly kind: "wait"; readonly fees: readonly HeldFee[] }
   /** The numbers do not fit. Nothing more is written, and the cup stays as it is until someone has looked. */
   | { readonly kind: "stop"; readonly problem: string };
 
 const stop = (problem: string): Settlement => ({ kind: "stop", problem });
 const sum = (numbers: readonly number[]): number => numbers.reduce((total, value) => total + value, 0);
 
+/** Every fee in the ledger rows that was taken for an attempt and not returned for that attempt. */
+export function heldFees(ledger: readonly CupLedgerRow[]): HeldFee[] {
+  const fees = ledger.filter((row) => row.reason !== "cup_prize");
+  return fees
+    .filter((row) => row.reason === "cup_entry" && !fees.some((other) => other.reason === "cup_refund" && other.userId === row.userId && other.attempt === row.attempt))
+    .map((row) => ({ userId: row.userId, attempt: row.attempt, amount: -row.delta }));
+}
+
 export function decideSettlement(facts: SettlementFacts): Settlement {
   const { cup, entries, ledger } = facts;
   const fees = ledger.filter((row) => row.reason !== "cup_prize");
   const paidOut = ledger.filter((row) => row.reason === "cup_prize");
-  const held: HeldFee[] = fees
-    .filter((row) => row.reason === "cup_entry" && !fees.some((other) => other.reason === "cup_refund" && other.userId === row.userId && other.attempt === row.attempt))
-    .map((row) => ({ userId: row.userId, attempt: row.attempt, amount: -row.delta }));
+  const held = heldFees(ledger);
   /** What the cup holds of fees: taken, less returned. */
   const holding = -sum(fees.map((row) => row.delta));
 
@@ -100,7 +106,7 @@ export function decideSettlement(facts: SettlementFacts): Settlement {
   // A fee held by an attempt that holds no place is registration's to return; until it has, the sums below cannot fit.
   const unsettled = held.filter((fee) => entries.some((entry) => entry.userId === fee.userId && entry.attempt === fee.attempt && !FEE_HELD_STATES.includes(entry.state)));
   if (unsettled.length > 0) {
-    return { kind: "wait", unsettled: unsettled.length };
+    return { kind: "wait", fees: unsettled };
   }
   // Nothing is paid from a pool whose fees the ledger does not confirm.
   if (holding !== cup.entryFee * paid) {

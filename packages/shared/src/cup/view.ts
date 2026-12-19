@@ -10,7 +10,7 @@
  * seed to leak, and only an `OverCup` can carry one into this file.
  */
 import { actionsFor, FEE_HELD_STATES, visibleEntry, type CupActions, type Entry, type EntryPayment } from "./entry.js";
-import type { CancelReason, Cup, CupState } from "./lifecycle.js";
+import type { Cup, CupCancelReason, CupState } from "./lifecycle.js";
 import { prizePool, prizes } from "./payout.js";
 import { deadlines } from "./schedule.js";
 
@@ -43,7 +43,7 @@ export interface CupSummary {
   readonly prizes: readonly number[];
   readonly seedCommitment: string | null;
   /** Why the cup was cancelled; `null` unless it was. */
-  readonly cancelReason: CancelReason | null;
+  readonly cancelReason: CupCancelReason | null;
 }
 
 /**
@@ -92,7 +92,7 @@ interface OverCupRow {
 export type OverCup = OverCupRow &
   (
     | { readonly state: "paid"; readonly seedCommitment: string; readonly seed: string; readonly places: readonly CupPlace[] }
-    | { readonly state: "refunded"; readonly seedCommitment: string | null; readonly seed: string | null; readonly cancelReason: CancelReason }
+    | { readonly state: "refunded"; readonly seedCommitment: string | null; readonly seed: string | null; readonly cancelReason: CupCancelReason }
   );
 
 /** The outcome of a cup that is over, as everyone is told it. SHA-256 of the bytes of `seed` is `seedCommitment`. */
@@ -108,7 +108,7 @@ export type SettledCup = Pick<OverCupRow, "id" | "localStart" | "timeZone" | "st
         readonly seedCommitment: string;
         readonly seed: string;
       }
-    | { readonly state: "refunded"; readonly cancelReason: CancelReason; readonly seedCommitment: string | null; readonly seed: string | null }
+    | { readonly state: "refunded"; readonly cancelReason: CupCancelReason; readonly seedCommitment: string | null; readonly seed: string | null }
   );
 
 /** What a cup that is over meant to an account that held a place in it. */

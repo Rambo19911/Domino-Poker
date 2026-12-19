@@ -594,11 +594,11 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
       rev: 4,
       decide: (facts) => {
         seen.push(facts);
-        return { kind: "wait", unsettled: 3 };
+        return { kind: "wait", fees: [{ userId: "a", attempt: 1, amount: 1 }, { userId: "b", attempt: 1, amount: 1 }, { userId: "c", attempt: 1, amount: 1 }] };
       }
     });
 
-    expect(decision).toEqual({ kind: "wait", unsettled: 3 });
+    expect(decision).toEqual({ kind: "wait", fees: [{ userId: "a", attempt: 1, amount: 1 }, { userId: "b", attempt: 1, amount: 1 }, { userId: "c", attempt: 1, amount: 1 }] });
     const rows = await world.rows<{ user_id: string; attempt: number; state: cup.EntryState; final_place: number | null }>(
       `SELECT user_id, attempt, state, final_place FROM cup_entries WHERE cup_id = $1 ORDER BY user_id`,
       [CUP_ID]
@@ -650,7 +650,7 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
       rev: 2,
       decide: (facts) => {
         seen.push([...facts.ledger]);
-        return { kind: "wait", unsettled: 0 };
+        return { kind: "wait", fees: [] };
       }
     });
 
@@ -667,7 +667,7 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
   it.each<[string, cup.Settlement]>([
     ["prizes are still to be paid", { kind: "pay", prizes: [{ userId: "c001", place: 1, amount: 5 }] }],
     ["fees are still to be returned", { kind: "refund", fees: [{ userId: "c001", attempt: 1, amount: 5 }] }],
-    ["it must wait", { kind: "wait", unsettled: 1 }],
+    ["it must wait", { kind: "wait", fees: [{ userId: "a", attempt: 1, amount: 1 }] }],
     ["it must stop", { kind: "stop", problem: "the numbers do not fit" }]
   ])("a decision that %s is handed back and nothing is written: the cup stays finished at its revision", async (_what, decided) => {
     await finishedCup();

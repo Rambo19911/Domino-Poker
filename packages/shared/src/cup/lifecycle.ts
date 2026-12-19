@@ -35,6 +35,14 @@ export const CANCEL_REASONS = ["below_min_field", "start_missed", "server_down"]
 export type CancelReason = (typeof CANCEL_REASONS)[number];
 
 /**
+ * Every reason the database keeps: the server's own above, and `admin`, the
+ * owner cancelled the cup by hand in an emergency. A client words the reasons
+ * it knows and shows a cancellation without a reason for one it does not.
+ */
+export const CUP_CANCEL_REASONS = [...CANCEL_REASONS, "admin"] as const;
+export type CupCancelReason = (typeof CUP_CANCEL_REASONS)[number];
+
+/**
  * A cup as anyone may see it. The `MasterSeed` is not part of it: only its
  * commitment, and only once check-in has opened.
  */
@@ -54,7 +62,7 @@ export interface Cup {
   readonly guarantee: number;
   readonly seedCommitment: string | null;
   /** Only a cup that was cancelled has one, and keeps it when it is refunded. */
-  readonly cancelReason: CancelReason | null;
+  readonly cancelReason: CupCancelReason | null;
 }
 
 /** What a cup lets accounts do at an instant. */

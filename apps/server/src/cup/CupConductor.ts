@@ -387,7 +387,7 @@ export class CupConductor {
     const passes = settled?.kind === "wait" ? (this.waiting.get(due.cupId) ?? 0) + 1 : 0;
     this.waiting.set(due.cupId, passes);
     if (settled?.kind === "wait" && worthSaying(passes)) {
-      this.log(`[cup] ${due.cupId}: not paid yet, fees held by registrations that stopped half way: ${settled.unsettled} (pass ${passes})`);
+      this.log(`[cup] ${due.cupId}: not paid yet, fees held by registrations that stopped half way: ${settled.fees.length} (pass ${passes})`);
     }
     if (settled?.kind === "paid" || settled?.kind === "refunded") {
       // The cup is over: the pass that follows creates the next one, if it is not there yet.

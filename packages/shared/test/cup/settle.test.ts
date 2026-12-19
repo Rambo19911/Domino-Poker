@@ -94,8 +94,8 @@ describe("decideSettlement, T7: a cup whose final is over", () => {
   ])("waits, and pays nothing, while a fee is held for an attempt that %s: registration returns it", (_what, state) => {
     const entries = [...ENTRIES, entry("late", state), entry("later", state, null, 2)];
     const ledger = [...FEES, fee("late"), fee("later", 1), back("later", 1), fee("later", 2)];
-    expect(decideSettlement(finished({ entries, ledger }))).toEqual({ kind: "wait", unsettled: 2 });
-    expect(decideSettlement(finished({ entries, ledger: [...ledger, ...PAID_OUT] }))).toEqual({ kind: "wait", unsettled: 2 });
+    expect(decideSettlement(finished({ entries, ledger }))).toEqual({ kind: "wait", fees: [{ userId: "late", attempt: 1, amount: FEE }, { userId: "later", attempt: 2, amount: FEE }] });
+    expect(decideSettlement(finished({ entries, ledger: [...ledger, ...PAID_OUT] }))).toEqual({ kind: "wait", fees: [{ userId: "late", attempt: 1, amount: FEE }, { userId: "later", attempt: 2, amount: FEE }] });
     // Once registration has returned them, the cup is settled as if they had never been.
     const returned = [...ledger, back("late"), back("later", 2)];
     expect(decideSettlement(finished({ entries, ledger: returned }))).toEqual({ kind: "pay", prizes: PRIZES });
@@ -104,7 +104,7 @@ describe("decideSettlement, T7: a cup whose final is over", () => {
 
   it("waits for a single such fee as for many", () => {
     const entries = [...ENTRIES, entry("late", "pending")];
-    expect(decideSettlement(finished({ entries, ledger: [...FEES, fee("late")] }))).toEqual({ kind: "wait", unsettled: 1 });
+    expect(decideSettlement(finished({ entries, ledger: [...FEES, fee("late")] }))).toEqual({ kind: "wait", fees: [{ userId: "late", attempt: 1, amount: FEE }] });
   });
 
   it("stops when the fee that is held is of an attempt the entry has left behind: registration returns only the entry's own", () => {
