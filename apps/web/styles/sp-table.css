@@ -55,30 +55,57 @@
   padding: 0;
 }
 
+/* Izspēlētie kauliņi: viena rinda, kur katra kolonna ir TIEŠI kauliņa platumā (80px kā
+   `.dominoTile`), tāpēc atstarpe starp kauliņiem ir vienāda neatkarīgi no vārdiem virs tiem
+   (garš vārds agrāk paplašināja savu kolonnu → blakus kauliņš stāvēja tālāk; 20 zīmju vārds
+   pat pārcēla kauliņu otrā rindā). Rindas: vārds / kauliņš / pieteiktais skaitlis; `subgrid`
+   tās dala visām kolonnām. Vārdu rinda vienmēr ir divu rindiņu augstumā, tāpēc garš vārds
+   triku vidū nepārbīda kauliņu rindu. */
 .playedWrap {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+  --played-gap: 12px;
+  --played-name-line: 18px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 80px;
+  grid-template-rows: calc(2 * var(--played-name-line) + 4px) auto auto;
   justify-content: center;
-  gap: 12px;
-  max-width: 450px;
+  column-gap: var(--played-gap);
+  row-gap: 4px;
 }
 
 .playedTileWithLabel {
   display: grid;
+  grid-row: span 3;
+  grid-template: subgrid / subgrid;
   justify-items: center;
-  gap: 4px;
   animation: playedTileEnter 300ms ease-out both;
 }
 
 .playedName,
 .declaredNumber {
-  padding: 4px 8px;
   border-radius: var(--radius-sm);
   background: rgb(var(--overlay-rgb) / 0.7);
   color: var(--text-primary);
   font-size: 11px;
   font-weight: 700;
+}
+
+/* Vārds drīkst būt platāks par kauliņu, bet ne platāks par kolonnu + atstarpi (mīnus 4px,
+   lai blakus vārdi nesaskaras). Garāks vārds pāriet otrā rindiņā; tikai pāri divām to
+   nogriež ar daudzpunkti. Augstums: 2 × rindiņa + 4px polsterējums = vārdu rinda. Polsterējums
+   tikai 2px: trešās rindiņas burti sākas zemāk, tāpēc apgrieztajā malā tie neparādās. */
+.playedName {
+  display: -webkit-box;
+  overflow: hidden;
+  align-self: end;
+  width: max-content;
+  max-width: calc(100% + var(--played-gap) - 4px);
+  padding: 2px 6px;
+  line-height: var(--played-name-line);
+  overflow-wrap: anywhere;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .declaredNumber {
@@ -91,10 +118,11 @@
 
 /* Lead-info etiķete IZŅEMTA no plūsmas (absolūta), lai tās parādīšanās/pazušana
    (piem. kad 4. kauliņš pabeidz triku → triks sasalst → etiķete pazūd) NEPĀRBĪDA
-   kauliņu rindu. `.playedWrap` tā vienmēr paliek centrēta galda vidū. */
+   kauliņu rindu. `.playedWrap` tā vienmēr paliek centrēta galda vidū. `top` atstāj vietu
+   divrindu vārdam virs kauliņa arī tad, kad zem tā stāv pieteiktais skaitlis. */
 .trickInfo {
   position: absolute;
-  top: 84px;
+  top: 72px;
   left: 50%;
   transform: translateX(-50%);
   display: inline-block;
