@@ -242,7 +242,7 @@ export function CupArena({
                 {tab === "rules" ? (
                   <CupRules sections={cupRules(t, f, model ?? undefined)} />
                 ) : tab === "players" && live !== null ? (
-                  <CupPlayers live={live} viewerId={viewer?.id ?? null} t={t} f={f} />
+                  <CupPlayers cupId={model?.id ?? ""} live={live} viewerId={viewer?.id ?? null} t={t} f={f} />
                 ) : tab === "champions" && live !== null ? (
                   <CupChampions live={live} viewerId={viewer?.id ?? null} t={t} f={f} />
                 ) : tab === "tables" && live !== null && model !== null ? (

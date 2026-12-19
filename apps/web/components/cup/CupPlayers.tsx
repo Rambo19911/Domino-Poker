@@ -12,6 +12,7 @@ import { formatNumber } from "../../lib/text/format";
 import { Button } from "../ui/Button";
 
 import { CupPlayerAvatar } from "./CupPlayerAvatar";
+import { PlayedCupLabel } from "./CupTables";
 
 type Filter = "all" | "in" | "out";
 
@@ -29,11 +30,14 @@ type ListState =
  * forgets the answers to the old one.
  */
 export function CupPlayers({
+  cupId,
   live,
   viewerId,
   t,
   f
 }: {
+  /** This week's cup: the players of another one are labelled as the last cup's. */
+  readonly cupId: string;
   readonly live: CupLiveApi;
   readonly viewerId: string | null;
   readonly t: CupTexts;
@@ -80,6 +84,7 @@ export function CupPlayers({
   const field = played?.stages[0]?.players;
   return (
     <div className="cupPlayers">
+      {played === null ? null : <PlayedCupLabel played={played} cupId={cupId} t={t} />}
       <div className="cupTools">
         <input
           className="cupSearch"
@@ -98,7 +103,11 @@ export function CupPlayers({
           ))}
         </div>
         {field !== undefined && played !== null ? (
-          <p className="cupCount">{t("plCount", { field: formatNumber(f.locale, field), stillIn: formatNumber(f.locale, played.stillIn) })}</p>
+          <p className="cupCount">
+            {played.state === "running"
+              ? t("plCount", { field: formatNumber(f.locale, field), stillIn: formatNumber(f.locale, played.stillIn) })
+              : t("stagePlayers", { players: field })}
+          </p>
         ) : null}
       </div>
       {played === null ? (

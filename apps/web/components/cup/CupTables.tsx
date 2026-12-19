@@ -48,19 +48,12 @@ export function CupTables({
   }
   const stageRow = played.stages[shown];
   const held = live.state.stages[shown];
-  const lastCup = played.cupId !== model.id;
   const race = live.state.race?.data ?? null;
-  const week = weekOf(played.cupId);
 
   return (
     <div className="cupTables" data-heats={stageRow?.rule === "heats" || undefined}>
       <div className="cupRailWrap">
-        {lastCup ? (
-          <p className="cupTablesLast">
-            {t("lastCupTitle")}
-            {week === null ? null : <span> · {t("week", { week: String(week) })}</span>}
-          </p>
-        ) : null}
+        <PlayedCupLabel played={played} cupId={model.id} t={t} />
         <StageRail played={played} shown={shown} t={t} f={f} onPick={(index) => live.showStage(index === played.current ? null : index)} />
       </div>
       <div className="cupTablesMain">
@@ -97,6 +90,18 @@ export function CupTables({
         ) : null}
       </aside>
     </div>
+  );
+}
+
+/** Over the tabs of a cup that is not this week's: whose tables and players they are. */
+export function PlayedCupLabel({ played, cupId, t }: { readonly played: cup.PlayedCup; readonly cupId: string; readonly t: CupTexts }) {
+  if (played.cupId === cupId) return null;
+  const week = weekOf(played.cupId);
+  return (
+    <p className="cupTablesLast">
+      {t("lastCupTitle")}
+      {week === null ? null : <span> · {t("week", { week: String(week) })}</span>}
+    </p>
   );
 }
 

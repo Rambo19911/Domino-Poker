@@ -173,7 +173,7 @@ describe("the Players tab", () => {
     const state = held(heats);
     const page = rowsOf(heats, "CUP_PLAYERS_PAGE") as cup.PlayerRow[];
     const players = vi.fn((): Promise<ListAnswer<PlayersPage>> => Promise.resolve({ ok: true, value: { rows: page, next: "c-50" } }));
-    render(<CupPlayers live={liveOf(state, { players })} viewerId={CUP_P1} t={t} f={f} />);
+    render(<CupPlayers cupId={modelOf(state).id} live={liveOf(state, { players })} viewerId={CUP_P1} t={t} f={f} />);
     await act(async () => undefined);
 
     expect(players).toHaveBeenCalledWith({ filter: "all" });
@@ -192,7 +192,7 @@ describe("the Players tab", () => {
         asked.push(query);
         return Promise.resolve({ ok: true, value: { rows: [], next: null } });
       };
-      render(<CupPlayers live={liveOf(state, { players })} viewerId={null} t={t} f={f} />);
+      render(<CupPlayers cupId={modelOf(state).id} live={liveOf(state, { players })} viewerId={null} t={t} f={f} />);
       fireEvent.change(screen.getByRole("searchbox", { name: "Find a player" }), { target: { value: "c" } });
       fireEvent.change(screen.getByRole("searchbox"), { target: { value: "cup" } });
       await act(async () => {
@@ -220,7 +220,7 @@ describe("the Players tab", () => {
           : { ok: true, value: { rows: page.slice(2, 3), next: null } }
       )
     );
-    render(<CupPlayers live={liveOf(state, { players })} viewerId={null} t={t} f={f} />);
+    render(<CupPlayers cupId={modelOf(state).id} live={liveOf(state, { players })} viewerId={null} t={t} f={f} />);
     await act(async () => undefined);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Show more" }));
@@ -231,9 +231,19 @@ describe("the Players tab", () => {
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
   });
 
+  it("says whose players they are once that cup is over, and counts no one still in", async () => {
+    const state = held(afterCup);
+    const page = rowsOf(afterCup, "CUP_PLAYERS_PAGE") as cup.PlayerRow[];
+    const players = (): Promise<ListAnswer<PlayersPage>> => Promise.resolve({ ok: true, value: { rows: page, next: null } });
+    render(<CupPlayers cupId={modelOf(state).id} live={liveOf(state, { players })} viewerId={null} t={t} f={f} />);
+    await act(async () => undefined);
+    expect(screen.getByText(/Last cup/u).textContent).toBe("Last cup · Week 52");
+    expect(screen.getByText("Players: 9.")).toBeTruthy();
+  });
+
   it("says the list needs a connection when the server cannot be asked", async () => {
     const state = held(heats);
-    render(<CupPlayers live={{ ...liveOf(state), link: "lost" }} viewerId={null} t={t} f={f} />);
+    render(<CupPlayers cupId={modelOf(state).id} live={{ ...liveOf(state), link: "lost" }} viewerId={null} t={t} f={f} />);
     expect(screen.getByText("The list needs a live connection.")).toBeTruthy();
   });
 });
