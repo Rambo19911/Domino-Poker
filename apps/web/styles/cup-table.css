@@ -57,7 +57,7 @@
   color: var(--primary);
 }
 
-/* ---- calm notices: pause, link, autopilot ---- */
+/* ---- calm notices: pause, link ---- */
 
 /* Stacked over the top of the table's circle: clear of the seats, their clocks and the score panel. */
 .cupTableBanners {
@@ -107,6 +107,43 @@
   flex: none;
   font-size: 20px;
   padding: 10px 22px;
+}
+
+/* ---- the autopilot: laid over the player's own hand ---- */
+
+/* Over the hand's tiles (seven from x 493, 90 apart, 80×144 at y 824), so the
+   player sees at once it is meant for them; on glass, so the tiles show
+   through. A tint of its own under the glass keeps the line readable over the
+   white tiles, whatever the glass's own tint. */
+.cupTableAutopilot {
+  position: absolute;
+  left: 803px;
+  top: 896px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+  justify-content: center;
+  width: 620px;
+  min-height: 164px;
+  padding: 18px 28px;
+  border-radius: 20px;
+  color: var(--text-primary);
+  font-size: 28px;
+  line-height: 1.25;
+  text-align: center;
+  text-shadow: 0 1px 3px rgb(var(--shadow-rgb) / 0.7);
+  transform: translate(-50%, -50%);
+}
+
+.cupTableLayer .cupTableAutopilot.glass {
+  background-color: rgb(var(--overlay-rgb) / 0.55);
+}
+
+.cupTableAutopilot .mpPrimaryButton {
+  font-size: 22px;
+  padding: 10px 26px;
+  text-shadow: none;
 }
 
 /* ---- the moments: countdown, deal, round result ---- */
@@ -309,6 +346,23 @@
 .cupTableLayer[data-phone] .cupTableBanner .mpPrimaryButton {
   font-size: 36px;
   padding: 16px 32px;
+}
+
+/* Over both rows of the hand (1441 to 1928 of the stage, centred at 50.5%, 72%), clear of the seat's own badges below. */
+.cupTableLayer[data-phone] .cupTableAutopilot {
+  left: 50.5%;
+  top: 72%;
+  gap: 22px;
+  width: 900px;
+  min-height: 540px;
+  padding: 30px 40px;
+  border-radius: 30px;
+  font-size: 46px;
+}
+
+.cupTableLayer[data-phone] .cupTableAutopilot .mpPrimaryButton {
+  font-size: 40px;
+  padding: 18px 40px;
 }
 
 .cupTableLayer[data-phone] .cupTableMoment.mpPreGameOverlay,

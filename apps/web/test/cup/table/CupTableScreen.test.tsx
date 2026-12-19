@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { cup } from "@domino-poker/shared";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -15,7 +15,7 @@ import type { AudioSettings } from "../../../lib/useAudioSettings";
 
 import { viewOf } from "../views";
 
-import { KEY, ME, NEXT_KEY, RESULT, seatFrame } from "./messages";
+import { KEY, ME, NEXT_KEY, RESULT, seatFrame, seatsOf } from "./messages";
 
 const phone = vi.hoisted(() => ({ portrait: false }));
 vi.mock("../../../lib/mobileStage", async (original) => ({
@@ -96,6 +96,19 @@ describe("the cup table screen", () => {
   ] as const)("shows %s on the app's glass surface", (_, moment, text) => {
     draw(run(frame(seatFrame({ moment }))));
     expect(screen.getByText(text).closest(".glass")).not.toBeNull();
+  });
+
+  it.each([
+    ["en", "Autopilot is playing for you.", "I'm back"],
+    ["lv", "Tavā vietā spēlē autopilots.", "Esmu atpakaļ"]
+  ] as const)("tells the player in %s, in one short line on glass, that the autopilot plays for them, with the way back", (locale, line, back) => {
+    const state = run(frame(seatFrame({ seats: seatsOf({ 0: { control: "autopilot" } }), game: { phase: "playing", currentPlayerIndex: 2 } })));
+    const cupApi = { data: { status: "loading" }, live: null } as unknown as UseCup;
+    render(<CupTableScreen api={apiOf(state)} cup={cupApi} locale={locale} audio={audio} labels={getAppStrings(locale)} viewerId={ME} />);
+    const notice = screen.getByText(line).closest(".glass")!;
+    expect(notice).not.toBeNull();
+    expect(within(notice as HTMLElement).getByRole("button", { name: back })).toBeTruthy();
+    expect(notice.textContent).toBe(`${line}${back}`);
   });
 
   it("the result's button goes back to the cup while no table waits, and says it goes to the table once the next one has come", () => {

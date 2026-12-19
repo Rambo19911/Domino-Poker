@@ -170,17 +170,16 @@ function ShownTable({
           </div>
         ) : null}
         <LinkBanner api={api} t={t} role={role} />
-        {screen.autopilot && played && api.link === "open" ? (
-          <div className="cupTableBanner" data-kind="autopilot" role="status">
-            <span>
-              <b>{t("ttAutopilotTitle")}</b> {t("ttAutopilotLine")}
-            </span>
-            <button className="mpPrimaryButton" type="button" onClick={api.resume}>
-              {t("ttImBack")}
-            </button>
-          </div>
-        ) : null}
       </div>
+
+      {screen.autopilot && played && api.link === "open" ? (
+        <div className="cupTableAutopilot glass" role="status">
+          <b>{t("ttAutopilotNotice")}</b>
+          <button className="mpPrimaryButton" type="button" onClick={api.resume}>
+            {t("ttImBack")}
+          </button>
+        </div>
+      ) : null}
 
       <MomentCard screen={screen} t={t} f={f} role={role} />
 
