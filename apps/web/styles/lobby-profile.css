@@ -137,7 +137,10 @@
 }
 
 /* Mobilā/compact (NEMAINĪTS izkārtojums — lietotājam patīk): avatars centrēts virs
-   logo, statistika simetriski sānos bez taisnstūra fona, vienādos līmeņos. */
+   logo, statistika simetriski sānos bez taisnstūra fona, vienādos līmeņos.
+   Abas puses ir viena režģa rindas (subgrid): skaitļi stāv vienā līmenī arī tad,
+   ja kāds nosaukums aizņem divas rindiņas; katra puse skaitli un nosaukumu
+   izlīdzina pie malas, kas vērsta pret avataru. */
 @media (max-width: 820px), (max-height: 680px) {
   .lobbyProfile {
     position: static;
@@ -149,7 +152,12 @@
   }
   .lobbyProfileAuthed {
     grid-template-columns: 1fr auto 1fr;
-    grid-template-areas: "left avatar right";
+    grid-template-rows: 1fr auto auto 1fr;
+    grid-template-areas:
+      ". avatar ."
+      "left avatar right"
+      "left avatar right"
+      ". avatar .";
     align-items: center;
     column-gap: 10px;
     row-gap: 0;
@@ -163,14 +171,29 @@
   .lobbyProfileName {
     font-size: 15px;
   }
+  /* Katra puse aizpilda savu kolonnu (nevis centrējas tajā pēc sava platuma), lai
+     abas stāvētu vienādā attālumā no avatara. */
   .lobbyProfileStats {
+    justify-self: stretch;
+    grid-template-rows: subgrid;
     background: none;
     border: none;
     border-radius: 0;
     padding: 0;
     min-width: 0;
   }
-  .lobbyProfileStatsLeft { justify-items: end; }
-  .lobbyProfileStatsRight { justify-items: start; }
+  .lobbyProfileStatsLeft { justify-items: end; text-align: end; }
+  .lobbyProfileStatsRight { justify-items: start; text-align: start; }
+  .lobbyProfileStat { align-self: start; }
+  .lobbyProfileStatValue {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  /* Garš viena vārda nosaukums (fi "Voittoprosentti") pārnesas pa zilbēm (pogai ir
+     `lang`), vai pēdējā gadījumā jebkur, nevis ielien avatara kolonnā. */
+  .lobbyProfileStatLabel {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
 }
 
