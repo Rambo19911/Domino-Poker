@@ -1,4 +1,5 @@
 import type { Locale } from "../i18n";
+import { ordinal } from "./ordinal";
 import { formatDuration, formatInstant, formatList, formatSeconds, type InstantStyle } from "../text/format";
 
 /**
@@ -13,6 +14,8 @@ export interface CupFormat {
   /** A length of milliseconds as minutes, or hours and minutes, with their short units. */
   minutes(ms: number): string;
   list(items: readonly string[]): string;
+  /** A place as the language writes it: "3rd", "3.", "3e". Every place the cup tells goes through this. */
+  place(n: number): string;
 }
 
 export function cupFormat(locale: Locale, timeZone?: string): CupFormat {
@@ -21,6 +24,7 @@ export function cupFormat(locale: Locale, timeZone?: string): CupFormat {
     instant: (instant, style) => formatInstant(locale, instant, style, timeZone),
     seconds: (ms) => formatSeconds(locale, Math.round(ms / 1000)),
     minutes: (ms) => formatDuration(locale, ms / 60_000),
-    list: (items) => formatList(locale, items, "conjunction")
+    list: (items) => formatList(locale, items, "conjunction"),
+    place: (n) => ordinal(locale, n)
   };
 }

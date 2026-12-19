@@ -62,7 +62,7 @@ export const uk = {
   youOutTitle: "Ви вибули з кубка цього тижня",
   youOutStage: "Ваш шлях завершився тут: {stage}.",
   youOutLineNoStage: "Дякуємо за гру. За рештою кубка можна стежити тут.",
-  youFinalTitle: "Ваше місце у фіналі: {place}",
+  youFinalTitle: "{place} місце у фіналі",
   youFinalLine: "Ваш приз: {prize}. Він надійде у ваш гаманець за лічені секунди після фіналу.",
   youFinalistTitle: "Ви у фіналі",
   youNoShowTitle: "Ви не підтвердили участь",
@@ -414,6 +414,7 @@ export const uk = {
   },
   ttResultBackIn: "Назад до кубка через {seconds}",
   ttResultBackNow: "Назад до кубка зараз",
+  ttResultTableIn: "Ваш стіл відкриється через {seconds}",
   ttThroughTitle: "Ви проходите далі: {stage}",
   ttThroughSoon: "Почнеться за мить, щойно завершаться всі столи цього етапу.",
   ttThroughIn: {
@@ -422,9 +423,9 @@ export const uk = {
     many: "Почнеться приблизно за {count} хв.",
     other: "Почнеться приблизно за {count} хв."
   },
-  ttDoneTitle: "Ваше місце за столом: {place}",
+  ttDoneTitle: "{place} місце за вашим столом",
   ttDoneLine: "Що на вас чекає далі, за мить буде видно в кубку.",
-  ttFinalTitle: "Ваше місце у фіналі: {place}",
+  ttFinalTitle: "{place} місце у фіналі",
   ttFinalPrize: "Ваш приз: {prize}. Він надійде у ваш гаманець за лічені секунди.",
   ttChampionTitle: "Ви виграли Кубок тижня!",
   ttWatchedWinner: "Переможець столу: {name}",

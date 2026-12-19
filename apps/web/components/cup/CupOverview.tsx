@@ -173,7 +173,7 @@ function Prizes({ cup, t, f }: Omit<OverviewProps, "now">) {
       <dl className="cupPay">
         {cup.prizes.map((prize) => (
           <div key={prize.place}>
-            <dt>{prize.place === 1 ? t("ovChampion") : t("ovPlace", { place: String(prize.place) })}</dt>
+            <dt>{prize.place === 1 ? t("ovChampion") : t("ovPlace", { place: f.place(prize.place) })}</dt>
             <dd className="cupPayShare">{t("percent", { value: prize.weight })}</dd>
             <dd>{formatNumber(f.locale, prize.amount)}</dd>
           </div>
@@ -273,8 +273,8 @@ function Why({ reason, t }: { readonly reason: shared.CupCancelReason | null; re
   return why === null ? null : <p className="cupFine">{why}</p>;
 }
 
-const placeName = (place: number, t: CupTexts): string =>
-  place === 1 ? t("ovChampion") : t("ovPlace", { place: String(place) });
+const placeName = (place: number, t: CupTexts, f: CupFormat): string =>
+  place === 1 ? t("ovChampion") : t("ovPlace", { place: f.place(place) });
 
 /**
  * The cup that was settled last, kept in sight all week: the final of a paid
@@ -319,7 +319,7 @@ function LastPaid({ last, t, f }: LastProps<"paid">) {
       <dl className="cupPlaces">
         {last.places.map((row) => (
           <div key={row.place} data-mine={mine?.kind === "finalist" && mine.place === row.place ? "" : undefined}>
-            <dt>{placeName(row.place, t)}</dt>
+            <dt>{placeName(row.place, t, f)}</dt>
             <dd className="cupPlaceName">{row.name}</dd>
             <dd className={row.place === 1 ? "cupGold" : undefined}>{number(row.prize)}</dd>
           </div>
@@ -338,7 +338,7 @@ function LastPaid({ last, t, f }: LastProps<"paid">) {
           <>
             <div>
               <dt>{t("lastCupYourPlace")}</dt>
-              <dd>{String(mine.place)}</dd>
+              <dd>{f.place(mine.place)}</dd>
             </div>
             <div>
               <dt>{t("lastCupYourPrize")}</dt>

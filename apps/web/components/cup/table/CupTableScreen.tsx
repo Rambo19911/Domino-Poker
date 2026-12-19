@@ -7,7 +7,7 @@ import { ownTable } from "../../../lib/cup/ownTable";
 import { stageName } from "../../../lib/cup/stageText";
 import { fateAt, matchOutcome, rankingRows, type MatchOutcome } from "../../../lib/cup/table/matchOutcome";
 import { minutesToNextStage, type TableScreen } from "../../../lib/cup/table/tableScreen";
-import { unreadLines, type HeldTable, type TableMessage } from "../../../lib/cup/table/tableState";
+import { nextTableWaits, unreadLines, type HeldTable, type TableMessage } from "../../../lib/cup/table/tableState";
 import { cupTableView } from "../../../lib/cup/table/tableView";
 import { chatProblemText, turnProblemText } from "../../../lib/cup/table/tableWords";
 import type { CupTableApi } from "../../../lib/cup/table/useCupTable";
@@ -230,6 +230,7 @@ function ShownTable({
             winnerName={winnerName}
             entryFee={model?.entryFee ?? 0}
             backAt={screen.backAt}
+            nextTable={nextTableWaits(api.state)}
             t={t}
             f={f}
             onBack={api.leave}

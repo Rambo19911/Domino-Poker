@@ -134,14 +134,14 @@ describe("the Tables tab", () => {
     expect(rows.length).toBe(16);
     expect(rows[5]?.querySelector(".cupRaceCut")?.textContent).toBe("through above this line");
     expect(rows.findIndex((row) => row.hasAttribute("data-mine"))).toBe(8);
-    expect(screen.queryByText(/^You: place/u)).toBeNull();
+    expect(screen.queryByText(/^You: \d/u)).toBeNull();
     expect(screen.getByText(/The 6 best second places go through with the table winners. 26 tables are still playing/u)).toBeTruthy();
   });
 
   it("tells the viewer's place in the race when its row is further down than the rows sent", () => {
     const state = held(heats);
     render(<CupTables cup={modelOf(state)} live={liveOf(state)} viewerId="not-in-the-rows" t={t} f={f} />);
-    expect(screen.getByText("You: place 17")).toBeTruthy();
+    expect(screen.getByText("You: 17th")).toBeTruthy();
   });
 
   it("asks to follow a stage the viewer picks, and the stage being played again when it is picked", () => {
@@ -177,10 +177,10 @@ describe("the Tables tab", () => {
     render(<CupTables cup={modelOf(state)} live={{ ...liveOf(asFinal), stage: 1 }} viewerId={null} t={t} f={f} />);
     const card = document.querySelector(".cupCard[data-final]");
     expect([...card!.querySelectorAll(".cupSeat")].map((seat) => seat.querySelector("[data-mark=place]")?.textContent ?? "-")).toEqual([
-      "1Final: place 1",
-      "2Final: place 2",
+      "1Final: 1st",
+      "2Final: 2nd",
       "-",
-      "3Final: place 3"
+      "3Final: 3rd"
     ]);
   });
 });

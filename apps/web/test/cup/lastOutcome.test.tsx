@@ -33,10 +33,10 @@ describe("CupLastOutcome: the cup that was settled last, shown all week", () => 
     expect(region.textContent).toContain("Week 50");
     expect(within(rowOf("Champion")).getByText("domino_wolf")).toBeTruthy();
     expect(rowOf("Champion").textContent).toContain("280,000");
-    expect(rowOf("Place 2").textContent).toContain("Ilze");
-    expect(rowOf("Place 2").textContent).toContain("140,000");
-    expect(rowOf("Place 4").textContent).toContain("kauls77");
-    expect(rowOf("Place 4").textContent).toContain("56,000");
+    expect(rowOf("2nd place").textContent).toContain("Ilze");
+    expect(rowOf("2nd place").textContent).toContain("140,000");
+    expect(rowOf("4th place").textContent).toContain("kauls77");
+    expect(rowOf("4th place").textContent).toContain("56,000");
     expect(rowOf("Players at the start").textContent).toContain("17");
     expect(rowOf("Prize pool").textContent).toContain("560,000");
     // A guest held no place: nothing is said about them.
@@ -48,7 +48,7 @@ describe("CupLastOutcome: the cup that was settled last, shown all week", () => 
     show({ last: LAST_PAID, myLast: lastAs.finalist(3, 84_000) });
     expect(rowOf("Your place").textContent).toContain("3");
     expect(rowOf("Your prize").textContent).toContain("84,000");
-    expect(rowOf("Place 3").hasAttribute("data-mine")).toBe(true);
+    expect(rowOf("3rd place").hasAttribute("data-mine")).toBe(true);
     expect(rowOf("Champion").hasAttribute("data-mine")).toBe(false);
   });
 

@@ -270,6 +270,7 @@ function StageTables({
                 final={final}
                 mine={isMine(stage.stage, table, mine)}
                 t={t}
+                f={f}
                 offer={onOpenTable === undefined ? null : offer}
                 onOpen={opener(stage.stage, table.no, onOpenTable, offer, canOpenOwn)}
               />
@@ -292,6 +293,7 @@ const TableCard = memo(function TableCard({
   final,
   mine,
   t,
+  f,
   offer,
   onOpen
 }: {
@@ -301,6 +303,7 @@ const TableCard = memo(function TableCard({
   readonly final: boolean;
   readonly mine: boolean;
   readonly t: CupTexts;
+  readonly f: CupFormat;
   /** What the card would do, while tables can be opened; null when they cannot. */
   readonly offer: WatchOffer | null;
   readonly onOpen: (() => void) | undefined;
@@ -334,7 +337,7 @@ const TableCard = memo(function TableCard({
             {final && seat.place !== null ? (
               <i className="cupMark" data-mark="place" data-place={seat.place}>
                 {seat.place}
-                <span className="srOnly">{t("plPlace", { place: String(seat.place) })}</span>
+                <span className="srOnly">{t("plPlace", { place: f.place(seat.place) })}</span>
               </i>
             ) : null}
             <b className="cupSeatPoints">{seat.points}</b>
@@ -452,7 +455,7 @@ function Race({
           ))}
         </ol>
       )}
-      {view.myPlaceBelow !== null ? <p className="cupRaceYou">{t("raceYou", { place: String(view.myPlaceBelow) })}</p> : null}
+      {view.myPlaceBelow !== null ? <p className="cupRaceYou">{t("raceYou", { place: f.place(view.myPlaceBelow) })}</p> : null}
       {!view.final && view.lines.some((line) => line.row.live) ? <p className="cupFine">{t("raceLiveNote")}</p> : null}
     </>
   );

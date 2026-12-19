@@ -129,7 +129,7 @@ describe("the bar at the viewer's own table", () => {
     const model = modelOf(state);
     expect(youBar(model, t, f, ownTable(model, state))).toMatchObject({
       title: "You're in the runners-up race",
-      line: "Place 17: the first 6 go through. Tables of the heats are still playing, so places can change."
+      line: "You're 17th: the first 6 go through. Tables of the heats are still playing, so places can change."
     });
   });
 
@@ -138,7 +138,7 @@ describe("the bar at the viewer's own table", () => {
     const race = state.race!;
     const over = { ...state, race: { ...race, data: { ...race.data!, tablesDone: race.data!.tables } } };
     const model = modelOf(over);
-    expect(youBar(model, t, f, ownTable(model, over)).line).toBe("Place 17: the first 6 go through.");
+    expect(youBar(model, t, f, ownTable(model, over)).line).toBe("You're 17th: the first 6 go through.");
   });
 
   it("says that only the first goes through when the race lets one through, and counts them when it lets more", () => {
@@ -146,8 +146,8 @@ describe("the bar at the viewer's own table", () => {
     const model = modelOf(state);
     const table = ownTable(model, state)!;
     const lineWith = (lucky: number) => youBar(model, t, f, { ...table, race: { place: 2, lucky, live: 0 } }).line;
-    expect(lineWith(1)).toBe("Place 2: only the first goes through.");
-    expect(lineWith(3)).toBe("Place 2: the first 3 go through.");
+    expect(lineWith(1)).toBe("You're 2nd: only the first goes through.");
+    expect(lineWith(3)).toBe("You're 2nd: the first 3 go through.");
   });
 
   it("tells where the viewer goes only once the table is done", () => {

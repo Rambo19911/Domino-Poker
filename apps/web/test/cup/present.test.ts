@@ -167,7 +167,7 @@ describe("youBar: what the status bar says and offers", () => {
       bar({ entry: "finalist", state: "finished", now: START + 1, entries: 22, checkedIn: 22, standing: { kind: "finalist", place: 2 } })
     ).toMatchObject({
       tone: "good",
-      title: "Your place in the final: 2",
+      title: "You finished 2nd in the final",
       line: "Your prize is 160,000. It is paid into your wallet within seconds of the final.",
       action: null
     });

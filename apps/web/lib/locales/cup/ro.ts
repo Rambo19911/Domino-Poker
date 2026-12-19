@@ -62,7 +62,7 @@ export const ro = {
   youOutTitle: "Cupa din această săptămână s-a încheiat pentru tine",
   youOutStage: "Ai ieșit din cupă în această fază: {stage}.",
   youOutLineNoStage: "Mulțumim că ai jucat. Poți urmări restul cupei aici.",
-  youFinalTitle: "Locul tău în finală: {place}",
+  youFinalTitle: "Locul {place} în finală",
   youFinalLine: "Premiul tău este de {prize}. Intră în portofelul tău la câteva secunde după finală.",
   youFinalistTitle: "Ești în finală",
   youNoShowTitle: "Nu ai făcut check-in",
@@ -402,6 +402,7 @@ export const ro = {
   },
   ttResultBackIn: "Înapoi la cupă în {seconds}",
   ttResultBackNow: "Înapoi la cupă acum",
+  ttResultTableIn: "Masa ta se deschide în {seconds}",
   ttThroughTitle: "Mergi mai departe: {stage}",
   ttThroughSoon: "Începe într-o clipă, după ce se încheie toate mesele acestei faze.",
   ttThroughIn: {
@@ -409,9 +410,9 @@ export const ro = {
     few: "Începe în aproximativ {count} min.",
     other: "Începe în aproximativ {count} min."
   },
-  ttDoneTitle: "Locul tău la masă: {place}",
+  ttDoneTitle: "Locul {place} la masa ta",
   ttDoneLine: "Ce urmează pentru tine apare în cupă într-o clipă.",
-  ttFinalTitle: "Locul tău în finală: {place}",
+  ttFinalTitle: "Locul {place} în finală",
   ttFinalPrize: "Premiul tău: {prize}. Intră în portofelul tău în câteva secunde.",
   ttChampionTitle: "Ai câștigat Cupa săptămânii!",
   ttWatchedWinner: "{name} a câștigat masa",

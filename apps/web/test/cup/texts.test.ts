@@ -68,6 +68,14 @@ describe.each(CODES)("cup texts: %s", (code) => {
     }
   });
 
+  it("never marks a place itself: the one ordinal rule does (decision 33)", () => {
+    for (const key of KEYS) {
+      for (const text of formsOf(messages[key])) {
+        expect(text, key).not.toMatch(/\{place\}(?:\.|°|º|-е|-є|e\b|:[ae]\b|st\b|nd\b|rd\b|th\b)/u);
+      }
+    }
+  });
+
   it("words the button that takes the fee differently from the button that only asks", () => {
     // Only the button inside the confirmation sends the registration: it must say that it pays.
     expect(messages.confirmRegisterButton).not.toBe(messages.youRegisterButton);

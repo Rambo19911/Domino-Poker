@@ -1,7 +1,7 @@
 import type { cup } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { EMPTY_TABLES, reduceTables, unreadLines, type TableAction, type TableState } from "../../../lib/cup/table/tableState";
+import { EMPTY_TABLES, nextTableWaits, reduceTables, unreadLines, type TableAction, type TableState } from "../../../lib/cup/table/tableState";
 
 import {
   KEY,
@@ -92,17 +92,21 @@ describe("the account's own table", () => {
     expect(next.shown).toBe("seat");
     expect(next.ended?.message.result).toEqual(RESULT);
     expect(next.seat?.message.view.stage).toBe(1);
+    expect(nextTableWaits(over)).toBe(false);
+    expect(nextTableWaits(next)).toBe(true);
     const chatted = reduceTables(next, frame(chatLine("g", 40, "gg")));
     expect(chatted.ended?.chat.map((line) => line.text)).toEqual(["gg"]);
     const after = reduceTables(chatted, { type: "leave" });
     expect(after.ended).toBeNull();
     expect(after.shown).toBe("seat");
     expect(after.seat?.message.view.stage).toBe(1);
+    expect(nextTableWaits(after)).toBe(false);
   });
 
   it("goes back to the arena after the result when the next table that came is already over", () => {
     const over = run(frame(seatFrame({ v: 10 }), 1_000), frame(seatFrame({ v: 11, result: RESULT, moment: { kind: "over" } }), 2_000));
     const next = reduceTables(over, frame(seatFrame({ key: NEXT_KEY, v: 2 ** 32, result: RESULT, moment: { kind: "over" } }), 2_010));
+    expect(nextTableWaits(next)).toBe(false);
     expect(reduceTables(next, { type: "leave" }).shown).toBeNull();
   });
 

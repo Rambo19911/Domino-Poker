@@ -71,7 +71,7 @@ export function youBar(cup: CupModel, t: CupTexts, f: CupFormat, table: OwnTable
         countdown: toStart
       });
     case "playing":
-      if (table !== null) return atTable(player.stage, table, t);
+      if (table !== null) return atTable(player.stage, table, t, f);
       return bar({
         tone: "good",
         title: t("youPlayingTitle"),
@@ -90,7 +90,7 @@ export function youBar(cup: CupModel, t: CupTexts, f: CupFormat, table: OwnTable
             : `${t("youOutStage", { stage: stageName(player.stage, t) })} ${t("youOutLineNoStage")}`
       });
     case "finalist":
-      return finalist(cup, player.place, t);
+      return finalist(cup, player.place, t, f);
     case "no_show":
       return bar({ tone: "out", title: t("youNoShowTitle"), line: t("youNoShowLine") });
     case "cancelled":
@@ -102,7 +102,7 @@ export function youBar(cup: CupModel, t: CupTexts, f: CupFormat, table: OwnTable
 }
 
 /** At the viewer's own table: before play, during it, and once it is done, before the stage is. */
-function atTable(stage: shared.Stage, table: OwnTable, t: CupTexts): YouBar {
+function atTable(stage: shared.Stage, table: OwnTable, t: CupTexts, f: CupFormat): YouBar {
   const where = { stage: stageName(stage, t), table: table.tableNo };
   const fact = { label: t("youTable"), value: String(table.tableNo) };
   if (table.state === "done" && table.fate !== null) {
@@ -115,7 +115,7 @@ function atTable(stage: shared.Stage, table: OwnTable, t: CupTexts): YouBar {
         });
       case "race": {
         const race = table.race;
-        const line = race === null ? "" : t("youRaceLine", { place: String(race.place), count: race.lucky });
+        const line = race === null ? "" : t("youRaceLine", { place: f.place(race.place), count: race.lucky });
         const wait = race !== null && race.live > 0 ? ` ${t("youRaceWait")}` : "";
         return bar({ tone: "good", title: t("youRaceTitle"), line: `${line}${wait}`.trim(), fact });
       }
@@ -176,14 +176,14 @@ function notRegistered(cup: CupModel, offer: shared.RegisterOffer, t: CupTexts, 
   return bar({ title: t("youRefusedTitle"), line: refusalText(offer.reason, cup, t) });
 }
 
-function finalist(cup: CupModel, place: number | null, t: CupTexts): YouBar {
+function finalist(cup: CupModel, place: number | null, t: CupTexts, f: CupFormat): YouBar {
   const prize = place === null ? undefined : cup.prizes.find((entry) => entry.place === place);
   if (place === null || prize === undefined) {
     return bar({ tone: "good", title: t("youFinalistTitle"), line: t("stageFinal4") });
   }
   return bar({
     tone: "good",
-    title: t("youFinalTitle", { place: String(place) }),
+    title: t("youFinalTitle", { place: f.place(place) }),
     line: t("youFinalLine", { prize: prize.amount })
   });
 }

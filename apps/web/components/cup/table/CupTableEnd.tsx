@@ -30,6 +30,7 @@ export function CupTableEnd({
   winnerName,
   entryFee,
   backAt,
+  nextTable,
   t,
   f,
   onBack
@@ -40,6 +41,8 @@ export function CupTableEnd({
   readonly winnerName: string | null;
   readonly entryFee: number;
   readonly backAt: number | null;
+  /** The account's next table has already come: the way on is to it, not back to the cup. */
+  readonly nextTable: boolean;
   readonly t: CupTexts;
   readonly f: CupFormat;
   readonly onBack: () => void;
@@ -56,7 +59,7 @@ export function CupTableEnd({
       ) : (
         <>
           <h2 id="cup-table-end-title">{t("ttResultTitle")}</h2>
-          {outcome !== null ? <OutcomeWords outcome={outcome} winnerName={winnerName} t={t} /> : null}
+          {outcome !== null ? <OutcomeWords outcome={outcome} winnerName={winnerName} t={t} f={f} /> : null}
           <dl className="finalScores">
             {rows.map((row) => (
               <div className={row.mine ? "winnerRow" : ""} key={row.seat}>
@@ -82,54 +85,55 @@ export function CupTableEnd({
       {backAt !== null ? (
         <p className="cupTableEndBack" role="timer">
           <Countdown until={backAt} now={localNow}>
-            {(parts) => t("ttResultBackIn", { seconds: f.seconds(secondsOf(parts) * 1000) })}
+            {(parts) => t(nextTable ? "ttResultTableIn" : "ttResultBackIn", { seconds: f.seconds(secondsOf(parts) * 1000) })}
           </Countdown>
         </p>
       ) : null}
       <button className="primaryButton" type="button" onClick={onBack} autoFocus>
-        {t("ttResultBackNow")}
+        {nextTable ? t("ttGoToTable") : t("ttResultBackNow")}
       </button>
     </Dialog>
   );
 }
 
-function OutcomeWords({ outcome, winnerName, t }: { readonly outcome: MatchOutcome; readonly winnerName: string | null; readonly t: CupTexts }) {
+function OutcomeWords({ outcome, winnerName, t, f }: { readonly outcome: MatchOutcome; readonly winnerName: string | null; readonly t: CupTexts; readonly f: CupFormat }) {
+  const place = "place" in outcome ? f.place(outcome.place) : "";
   switch (outcome.kind) {
     case "through":
       return (
         <div className="cupTableEndOutcome" data-tone="good">
-          <b>{outcome.next === null ? t("ttDoneTitle", { place: outcome.place }) : t("ttThroughTitle", { stage: stageName(outcome.next, t) })}</b>
+          <b>{outcome.next === null ? t("ttDoneTitle", { place }) : t("ttThroughTitle", { stage: stageName(outcome.next, t) })}</b>
           <span>{outcome.minutes === 0 ? t("ttThroughSoon") : t("ttThroughIn", { count: outcome.minutes })}</span>
         </div>
       );
     case "race":
       return (
         <div className="cupTableEndOutcome" data-tone="wait">
-          <b>{t("ttDoneTitle", { place: outcome.place })}</b>
+          <b>{t("ttDoneTitle", { place })}</b>
           <span>
             {t("youRaceTitle")}
-            {outcome.race !== null ? `. ${t("youRaceLine", { place: outcome.race.place, count: outcome.race.lucky })}` : ""}
+            {outcome.race !== null ? `. ${t("youRaceLine", { place: f.place(outcome.race.place), count: outcome.race.lucky })}` : ""}
           </span>
         </div>
       );
     case "out":
       return (
         <div className="cupTableEndOutcome" data-tone="out">
-          <b>{t("ttDoneTitle", { place: outcome.place })}</b>
+          <b>{t("ttDoneTitle", { place })}</b>
           <span>{t("youOutLineNoStage")}</span>
         </div>
       );
     case "final":
       return (
         <div className="cupTableEndOutcome" data-tone={outcome.place === 1 ? "good" : "plain"}>
-          <b>{outcome.place === 1 ? t("ttChampionTitle") : t("ttFinalTitle", { place: outcome.place })}</b>
+          <b>{outcome.place === 1 ? t("ttChampionTitle") : t("ttFinalTitle", { place })}</b>
           {outcome.prize !== null && outcome.prize > 0 ? <span>{t("ttFinalPrize", { prize: outcome.prize })}</span> : null}
         </div>
       );
     case "done":
       return (
         <div className="cupTableEndOutcome">
-          <b>{t("ttDoneTitle", { place: outcome.place })}</b>
+          <b>{t("ttDoneTitle", { place })}</b>
           <span>{t("ttDoneLine")}</span>
         </div>
       );

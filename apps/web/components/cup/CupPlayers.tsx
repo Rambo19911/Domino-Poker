@@ -127,7 +127,7 @@ export function CupPlayers({
               <li key={row.u} className="cupPerson" data-mine={row.u === viewerId || undefined} data-state={row.state}>
                 <CupPlayerAvatar player={row} size={34} own={row.u === viewerId} />
                 <span className="cupPersonName">{row.n}</span>
-                <span className="cupPersonState">{personState(row, played, t)}</span>
+                <span className="cupPersonState">{personState(row, played, t, f)}</span>
               </li>
             ))}
           </ul>
@@ -144,7 +144,7 @@ export function CupPlayers({
   );
 }
 
-function personState(row: cup.PlayerRow, played: cup.PlayedCup, t: CupTexts): string {
+function personState(row: cup.PlayerRow, played: cup.PlayedCup, t: CupTexts, f: CupFormat): string {
   const stage = played.stages[row.stage];
   switch (row.state) {
     case "playing":
@@ -152,6 +152,6 @@ function personState(row: cup.PlayerRow, played: cup.PlayedCup, t: CupTexts): st
     case "eliminated":
       return stage === undefined ? t("tbFateOut") : t("plOut", { stage: stageName(stage, t) });
     case "finalist":
-      return row.place === null ? t("plFinalist") : t("plPlace", { place: String(row.place) });
+      return row.place === null ? t("plFinalist") : t("plPlace", { place: f.place(row.place) });
   }
 }

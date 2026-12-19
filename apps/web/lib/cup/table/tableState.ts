@@ -159,9 +159,18 @@ export function reduceTables(state: TableState, action: TableAction): TableState
   }
 }
 
+/**
+ * A result is on the screen and the account's next table has already come and
+ * is not over: leaving the result goes to that table, not to the arena. The
+ * result's button says so (decision 32).
+ */
+export function nextTableWaits(state: TableState): boolean {
+  return state.shown === "seat" && state.ended !== null && state.seat !== null && state.seat.message.result === undefined;
+}
+
 function leave(state: TableState): TableState {
   if (state.shown === "seat" && state.ended !== null) {
-    return { ...state, ended: null, shown: state.seat?.message.result === undefined ? "seat" : null };
+    return { ...state, ended: null, shown: nextTableWaits(state) ? "seat" : null };
   }
   return { ...state, shown: null, watch: state.shown === "watch" ? null : state.watch };
 }

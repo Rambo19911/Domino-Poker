@@ -62,7 +62,7 @@ export const lt = {
   youOutTitle: "Šios savaitės taurė jums baigėsi",
   youOutStage: "Iškritote šiame etape: {stage}.",
   youOutLineNoStage: "Ačiū, kad žaidėte. Likusią taurės dalį galite stebėti čia.",
-  youFinalTitle: "Jūsų vieta finale: {place}",
+  youFinalTitle: "{place} vieta finale",
   youFinalLine: "Jūsų prizas – {prize}. Jis įskaitomas į jūsų balansą per kelias sekundes po finalo.",
   youFinalistTitle: "Jūs finale",
   youNoShowTitle: "Nepatvirtinote dalyvavimo",
@@ -402,6 +402,7 @@ export const lt = {
   },
   ttResultBackIn: "Atgal į taurę po {seconds}",
   ttResultBackNow: "Atgal į taurę dabar",
+  ttResultTableIn: "Jūsų stalas atsidarys po {seconds}",
   ttThroughTitle: "Žengiate toliau: {stage}",
   ttThroughSoon: "Prasidės netrukus, kai baigsis visi šio etapo stalai.",
   ttThroughIn: {
@@ -409,9 +410,9 @@ export const lt = {
     few: "Prasidės maždaug po {count} min.",
     other: "Prasidės maždaug po {count} min."
   },
-  ttDoneTitle: "Jūsų vieta prie stalo: {place}",
+  ttDoneTitle: "{place} vieta prie jūsų stalo",
   ttDoneLine: "Kur žaisite toliau, netrukus pamatysite taurės puslapyje.",
-  ttFinalTitle: "Jūsų vieta finale: {place}",
+  ttFinalTitle: "{place} vieta finale",
   ttFinalPrize: "Jūsų prizas – {prize}. Jis įskaitomas į jūsų balansą per kelias sekundes.",
   ttChampionTitle: "Laimėjote Savaitės taurę!",
   ttWatchedWinner: "{name} laimėjo prie stalo",
