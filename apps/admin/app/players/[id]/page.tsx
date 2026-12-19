@@ -21,6 +21,7 @@ import {
   type LoginHistoryPage,
   type PlayerOverview
 } from "@/lib/api";
+import { deleteErrorText } from "@/lib/cup";
 
 const LOGIN_PAGE_SIZE = 25;
 
@@ -101,6 +102,7 @@ export default function PlayerDetailPage() {
           <Link href="/bans">Bans</Link>
           <Link href="/moderation">Moderation</Link>
           <Link href="/analytics">Analytics</Link>
+          <Link href="/cup">Cup</Link>
           <Link href="/dashboard">Audit</Link>
         </nav>
       </div>
@@ -575,7 +577,7 @@ function DangerZonePanel({ id, username }: { id: string; username: string }) {
     if (res.ok) {
       router.replace("/players");
     } else {
-      setStatus({ kind: "err", msg: `Failed: ${res.error}` });
+      setStatus({ kind: "err", msg: deleteErrorText(res.error) });
     }
   }
 
