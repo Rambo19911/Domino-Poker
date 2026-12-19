@@ -124,7 +124,10 @@ export const ALL_OVERVIEWS: readonly AdminCupOverview[] = [
     journal: {
       since: NOW - 3_600_000,
       counts: { stop: 0, stall: 1, failure: 2, wait: 0, recovery: 1 },
-      recent: [{ at: NOW - 4_000, kind: "stall", line: "[cup] table cup-2026-W51/0/2: stuck 12 s past its move_clock, moved on" }]
+      recent: [
+        { at: NOW - 4_000, kind: "failure", line: "[cup] wake failed: error P0001", repeats: 40 },
+        { at: NOW - 90_000, kind: "stall", line: "[cup] table cup-2026-W51/0/2: stuck 12 s past its move_clock, moved on", repeats: 1 }
+      ]
     }
   }),
   overviewOf([HALTED], { conductor: { owner: "other-server", here: false, aliveAt: NOW - 90_000, expiresAt: NOW - 75_000, outage: "paused" } }),

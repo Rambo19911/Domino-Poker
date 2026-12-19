@@ -108,7 +108,7 @@ export interface AdminCupOverview {
   readonly journal: {
     readonly since: number;
     readonly counts: Readonly<Record<Exclude<EventKind, "info">, number>>;
-    readonly recent: readonly { readonly at: number; readonly kind: EventKind; readonly line: string }[];
+    readonly recent: readonly { readonly at: number; readonly kind: EventKind; readonly line: string; readonly repeats: number }[];
   };
   readonly cups: readonly AdminCup[];
 }
@@ -266,6 +266,11 @@ export function actionPlan(cup: AdminCup, action: CupAction): ActionPlan {
     needsNote: true,
     danger: true
   };
+}
+
+/** Whether the action got where it was meant to: a retry only when the cup is settled by it. */
+export function actionReachedItsEnd(result: ActionResult): boolean {
+  return !("settlement" in result) || result.settlement === "paid" || result.settlement === "refunded";
 }
 
 /** What the page says once an action was done. */

@@ -106,8 +106,8 @@ describe("the cup page", () => {
         since: NOW - 3_600_000,
         counts: { stop: 1, stall: 2, failure: 3, wait: 0, recovery: 1 },
         recent: [
-          { at: NOW - 4_000, kind: "stall", line: "[cup] table cup-2026-W51/0/2: stuck 12 s past its move_clock, moved on" },
-          { at: NOW - 9_000, kind: "failure", line: "[cup] wake failed: Error 57P01" }
+          { at: NOW - 4_000, kind: "stall", line: "[cup] table cup-2026-W51/0/2: stuck 12 s past its move_clock, moved on", repeats: 1 },
+          { at: NOW - 9_000, kind: "failure", line: "[cup] wake failed: Error 57P01", repeats: 37 }
         ]
       }
     });
@@ -116,6 +116,20 @@ describe("the cup page", () => {
     expect(text).toMatch(/Stops 1 Stuck tables 2 Failures 3 Waits 0 Recoveries 1/u);
     expect(text).toContain("since 2026-12-19 17:50:00 UTC");
     expect(text.indexOf("stuck 12 s past")).toBeLessThan(text.indexOf("wake failed"));
+    expect(text).toContain("[cup] wake failed: Error 57P01 ×37");
+    expect(text).not.toContain("moved on ×1");
+  });
+
+  it("says the outcome of an action inside the cup it was done to, beside its buttons, where the admin is looking", () => {
+    const html = renderToStaticMarkup(
+      <CupOverviewView overview={overviewOf([WAITING, REFUNDED])} notice={{ cupId: WAITING.id, ok: false, text: "Settlement tried again: it still waits." }} onAction={() => undefined} />
+    );
+    const text = textOf(html);
+
+    const notice = text.indexOf("Settlement tried again: it still waits.");
+    expect(notice).toBeGreaterThan(text.indexOf(WAITING.id));
+    expect(notice).toBeLessThan(text.indexOf("Retry settlement"));
+    expect(text.indexOf(REFUNDED.id)).toBeGreaterThan(notice);
   });
 
   it("says when there is no cup and no conductor at all", () => {

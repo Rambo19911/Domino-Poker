@@ -61,9 +61,9 @@ describe("the journal", () => {
       since: 1_000,
       counts: { stop: 0, stall: 1, failure: 1, wait: 0, recovery: 0 },
       recent: [
-        { at: 3_000, kind: "failure", line: `[cup] wake failed: Error 57P01` },
-        { at: 3_000, kind: "stall", line: `[cup] table ${T}: stuck 12 s past its move_clock, moved on` },
-        { at: 2_000, kind: "info", line: `[cup] ${C}: started with a field of 9, 2 did not check in (12 ms)` }
+        { at: 3_000, kind: "failure", line: `[cup] wake failed: Error 57P01`, repeats: 1 },
+        { at: 3_000, kind: "stall", line: `[cup] table ${T}: stuck 12 s past its move_clock, moved on`, repeats: 1 },
+        { at: 2_000, kind: "info", line: `[cup] ${C}: started with a field of 9, 2 did not check in (12 ms)`, repeats: 1 }
       ]
     });
   });
@@ -78,6 +78,25 @@ describe("the journal", () => {
     expect(view.recent[0]!.line).toBe(`[cup] wake failed: Error ${JOURNAL_SIZE}`);
     expect(view.recent.at(-1)!.line).toBe(`[cup] wake failed: Error 1`);
     expect(view.counts.failure).toBe(JOURNAL_SIZE + 1);
+  });
+
+  it("keeps a line said again and again once, with how often and when last, so it does not push the rest out; each is counted", () => {
+    let now = 0;
+    const journal = new CupJournal(() => now);
+    journal.add(`[cup] ${C}: not paid yet, fees held by registrations that stopped half way: 1 (pass 1)`);
+    for (now = 2_000; now <= 200_000; now += 2_000) journal.add(`[cup] wake failed: error P0001`);
+    journal.add(`[cup] ${C}: the admin tried the settlement again: wait`);
+    journal.add(`[cup] wake failed: error P0001`);
+
+    const view = journal.view();
+
+    expect(view.recent).toEqual([
+      { at: 202_000, kind: "failure", line: `[cup] wake failed: error P0001`, repeats: 1 },
+      { at: 202_000, kind: "info", line: `[cup] ${C}: the admin tried the settlement again: wait`, repeats: 1 },
+      { at: 200_000, kind: "failure", line: `[cup] wake failed: error P0001`, repeats: 100 },
+      { at: 0, kind: "wait", line: `[cup] ${C}: not paid yet, fees held by registrations that stopped half way: 1 (pass 1)`, repeats: 1 }
+    ]);
+    expect(view.counts.failure).toBe(101);
   });
 
   it("gives a copy: what a reader does with it does not change the journal", () => {

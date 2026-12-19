@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { apiCup, apiCupAction, apiSession } from "@/lib/api";
-import { actionDoneText, actionPlan, refusalText, type ActionPlan, type AdminCupOverview, type CupAction } from "@/lib/cup";
+import { actionDoneText, actionPlan, actionReachedItsEnd, refusalText, type ActionPlan, type AdminCupOverview, type CupAction } from "@/lib/cup";
 
-import { ConfirmDialog, CupOverviewView } from "./CupPanels";
+import { ConfirmDialog, CupOverviewView, type CupNotice } from "./CupPanels";
 
 /** How often the page reads the cup again while nobody is in a dialog: a cup night moves fast. */
 const REFRESH_MS = 5_000;
@@ -32,7 +32,7 @@ export default function CupPage() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<CupNotice | null>(null);
 
   const load = useCallback(async () => {
     const answer = await apiCup();
@@ -88,7 +88,7 @@ export default function CupPage() {
       return;
     }
     setPending(null);
-    setDone(`${cupId}: ${actionDoneText(plan.action, answer.result)}`);
+    setDone({ cupId, ok: actionReachedItsEnd(answer.result), text: actionDoneText(plan.action, answer.result) });
     await load();
   }
 
@@ -113,9 +113,8 @@ export default function CupPage() {
           <Link href="/analytics">Analytics</Link>
         </nav>
       </div>
-      {done === null ? null : <p className="ok notice">{done}</p>}
       {loadError === null ? null : <p className="error notice">{loadError}</p>}
-      {overview === null ? null : <CupOverviewView overview={overview} onAction={(cup, action) => ask(cup.id, action)} />}
+      {overview === null ? null : <CupOverviewView overview={overview} notice={done} onAction={(cup, action) => ask(cup.id, action)} />}
       {pending === null ? null : (
         <ConfirmDialog
           plan={pending.plan}

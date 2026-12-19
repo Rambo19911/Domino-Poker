@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { actionDoneText, actionPlan, coins, deleteErrorText, refusalText, settlementText, type AdminCup } from "../lib/cup";
+import { actionDoneText, actionPlan, actionReachedItsEnd, coins, deleteErrorText, refusalText, settlementText, type AdminCup } from "../lib/cup";
 import { cupOf } from "./cupFixtures";
 
 /**
@@ -131,6 +131,14 @@ describe("the line after an action", () => {
     expect(actionDoneText("retry-settlement", { ok: true, waited: [], repairFailures: ["Error 57P01"], settlement: "wait" })).toBe(
       "Settlement tried again: it still waits. The repair failed for 1 registration (Error 57P01); the server keeps trying."
     );
+  });
+
+  it("counts a retry as done only when the cup is settled by it", () => {
+    expect(actionReachedItsEnd({ ok: true, waited: [], repairFailures: [], settlement: "paid" })).toBe(true);
+    expect(actionReachedItsEnd({ ok: true, waited: [], repairFailures: [], settlement: "refunded" })).toBe(true);
+    expect(actionReachedItsEnd({ ok: true, waited: [], repairFailures: ["Error 57P01"], settlement: "wait" })).toBe(false);
+    expect(actionReachedItsEnd({ ok: true, problem: "x" })).toBe(true);
+    expect(actionReachedItsEnd({ ok: true, from: "running", fees: 1, amount: 1 })).toBe(true);
   });
 
   it("formats coins as the rest of the admin does", () => {

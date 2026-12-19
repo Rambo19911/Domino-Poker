@@ -10,9 +10,12 @@
 export type CupEventKind = "stop" | "stall" | "failure" | "wait" | "recovery" | "info";
 
 export interface CupEvent {
+  /** When it was said last. */
   readonly at: number;
   readonly kind: CupEventKind;
   readonly line: string;
+  /** How often it was said in a row: a failure every wake is one entry, not the whole journal. */
+  readonly repeats: number;
 }
 
 export interface CupJournalView {
@@ -53,7 +56,12 @@ export class CupJournal {
     if (kind !== "info") {
       this.counts[kind] += 1;
     }
-    this.events.unshift({ at: this.clock(), kind, line });
+    const last = this.events[0];
+    if (last?.line === line) {
+      this.events[0] = { ...last, at: this.clock(), repeats: last.repeats + 1 };
+      return;
+    }
+    this.events.unshift({ at: this.clock(), kind, line, repeats: 1 });
     this.events.length = Math.min(this.events.length, JOURNAL_SIZE);
   }
 

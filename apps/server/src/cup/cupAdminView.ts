@@ -110,7 +110,7 @@ export const adminCupOverviewSchema = z.strictObject({
   journal: z.strictObject({
     since: instant,
     counts: z.strictObject({ stop: count, stall: count, failure: count, wait: count, recovery: count }),
-    recent: z.array(z.strictObject({ at: instant, kind: eventKind, line: z.string() }))
+    recent: z.array(z.strictObject({ at: instant, kind: eventKind, line: z.string(), repeats: z.number().int().positive() }))
   }),
   /** The latest first: the current cup and the ones before it. */
   cups: z.array(adminCupSchema)

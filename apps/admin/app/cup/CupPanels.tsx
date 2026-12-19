@@ -40,11 +40,20 @@ const CANCEL_REASONS: Readonly<Record<string, string>> = {
   server_down: "Cancelled: no server could conduct it for too long"
 };
 
+/** What the last action said, shown in the cup it was done to. */
+export interface CupNotice {
+  readonly cupId: string;
+  readonly ok: boolean;
+  readonly text: string;
+}
+
 export function CupOverviewView({
   overview,
+  notice,
   onAction
 }: {
   readonly overview: AdminCupOverview;
+  readonly notice?: CupNotice | null;
   readonly onAction: (cup: AdminCup, action: CupAction) => void;
 }) {
   return (
@@ -55,7 +64,9 @@ export function CupOverviewView({
           <p className="muted">No cup yet.</p>
         </div>
       ) : (
-        overview.cups.map((cup, index) => <CupPanel key={cup.id} cup={cup} open={index === 0} onAction={onAction} />)
+        overview.cups.map((cup, index) => (
+          <CupPanel key={cup.id} cup={cup} open={index === 0 || notice?.cupId === cup.id} notice={notice?.cupId === cup.id ? notice : null} onAction={onAction} />
+        ))
       )}
     </>
   );
@@ -106,6 +117,7 @@ function ServerPanel({ overview }: { readonly overview: AdminCupOverview }) {
                   <td>{event.kind}</td>
                   <td>
                     <code>{event.line}</code>
+                    {event.repeats > 1 ? <span className="muted small"> ×{event.repeats}</span> : null}
                   </td>
                 </tr>
               ))}
@@ -134,7 +146,17 @@ const ACTION_BUTTONS: readonly { readonly action: CupAction; readonly key: keyof
 
 const OVER = new Set(["paid", "cancelled", "refunded"]);
 
-function CupPanel({ cup, open, onAction }: { readonly cup: AdminCup; readonly open: boolean; readonly onAction: (cup: AdminCup, action: CupAction) => void }) {
+function CupPanel({
+  cup,
+  open,
+  notice,
+  onAction
+}: {
+  readonly cup: AdminCup;
+  readonly open: boolean;
+  readonly notice: CupNotice | null;
+  readonly onAction: (cup: AdminCup, action: CupAction) => void;
+}) {
   const names = new Map(cup.entryList.map((entry) => [entry.userId, entry.name]));
   const allowed = ACTION_BUTTONS.filter((button) => cup.actions[button.key].allowed);
   const cancel = cup.actions.cancel;
@@ -154,6 +176,7 @@ function CupPanel({ cup, open, onAction }: { readonly cup: AdminCup; readonly op
       {cup.cancelReason === null ? null : <p>{CANCEL_REASONS[cup.cancelReason] ?? `Cancelled (${cup.cancelReason})`}</p>}
       {cup.settlement === null ? null : <div className={settlementAlarm ? "alert warn" : "alert"}>{settlementText(cup.settlement, names)}</div>}
 
+      {notice === null ? null : <p className={notice.ok ? "ok notice" : "error notice"}>{notice.text}</p>}
       {allowed.length === 0 ? null : (
         <div className="btnRow">
           {allowed.map((button) => (
