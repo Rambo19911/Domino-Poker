@@ -10,6 +10,8 @@ import { cupTexts } from "../../../lib/cup/texts";
 import { RESULT } from "./messages";
 
 const t = cupTexts("en");
+/** What the button shows: its words and the running seconds, not the hidden room for two digits. */
+const shown = (button: HTMLElement): string => (button.firstChild?.textContent ?? "") + " " + (button.querySelector(".cupTableEndSecsNow")?.textContent ?? "");
 const f = cupFormat("en", "Europe/Riga");
 
 afterEach(cleanup);
@@ -77,11 +79,11 @@ describe("a table's result", () => {
     try {
       resultWith({ kind: "out", place: 3 }, false, 1_015_000);
       const button = screen.getByRole("button", { name: "Challenge lobby" });
-      expect(button.textContent).toBe("Challenge lobby 15s");
+      expect(shown(button)).toBe("Challenge lobby 15s");
       act(() => void vi.advanceTimersByTime(1_000));
-      expect(button.textContent).toBe("Challenge lobby 14s");
+      expect(shown(button)).toBe("Challenge lobby 14s");
       act(() => void vi.advanceTimersByTime(13_000));
-      expect(button.textContent).toBe("Challenge lobby 1s");
+      expect(shown(button)).toBe("Challenge lobby 1s");
       expect(screen.queryByRole("timer")).toBeNull();
     } finally {
       vi.useRealTimers();
@@ -95,11 +97,12 @@ describe("a table's result", () => {
     expect(document.getElementById(button.getAttribute("aria-describedby")!)?.textContent).toBe(t("ttResultLobbyAuto"));
   });
 
-  it("keeps the button as wide while the seconds fall from two digits to one", () => {
-    resultWith({ kind: "out", place: 3 }, false, Date.now() + 10_000);
+  it("keeps the button as wide while the seconds fall from two digits to one: a hidden two-digit count holds the room", () => {
+    resultWith({ kind: "out", place: 3 }, false, Date.now() + 5_000);
     const seconds = screen.getByRole("button").querySelector<HTMLElement>(".cupTableEndSecs")!;
     expect(seconds.getAttribute("aria-hidden")).toBe("true");
-    expect(seconds.style.minWidth).toBe("3ch");
+    expect(seconds.querySelector(".cupTableEndSecsRoom")?.textContent).toBe("10s");
+    expect(seconds.querySelector(".cupTableEndSecsNow")?.textContent).toBe("5s");
   });
 
   it("offers the next table when it is already waiting, counting down on the same button, which opens it", () => {
@@ -121,7 +124,7 @@ describe("a table's result", () => {
         />
       );
       const button = screen.getByRole("button", { name: "My table" });
-      expect(button.textContent).toBe("My table 15s");
+      expect(shown(button)).toBe("My table 15s");
       expect(document.getElementById(button.getAttribute("aria-describedby")!)?.textContent).toBe(t("ttResultTableAuto"));
       expect(screen.queryByRole("timer")).toBeNull();
       fireEvent.click(button);

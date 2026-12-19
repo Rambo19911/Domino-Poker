@@ -438,12 +438,20 @@
   font-weight: 400;
 }
 
-/* The seconds on the result's button: digits of one width, in a box as wide
-   as two of them (set where it is drawn), so the button does not change width. */
+/* The seconds on the result's button: digits of one width, laid over a hidden
+   two-digit count that holds the box open, so the button does not change width. */
 .cupTableEndSecs {
-  display: inline-block;
+  display: inline-grid;
+  justify-items: end;
   font-variant-numeric: tabular-nums;
-  text-align: end;
+}
+
+.cupTableEndSecs > span {
+  grid-area: 1 / 1;
+}
+
+.cupTableEndSecsRoom {
+  visibility: hidden;
 }
 
 /* ---- the arena: watching and its notices ---- */

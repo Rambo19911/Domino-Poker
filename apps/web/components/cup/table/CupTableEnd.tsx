@@ -91,8 +91,8 @@ export function CupTableEnd({
  * The way on, with the seconds until the screen goes on by itself counting
  * down on it. Its name is only the words: the ticking digits are hidden from
  * screen readers, and that it goes on by itself is said once, as its
- * description. The digits sit in a box as wide as two of them, so the button
- * keeps its width when they fall to one.
+ * description. The digits share their box with a hidden two-digit count, so
+ * the button keeps its width when they fall to one, in any language's unit.
  */
 function BackButton({
   backAt,
@@ -112,10 +112,13 @@ function BackButton({
         {backAt !== null ? (
           <>
             {" "}
-            <span className="cupTableEndSecs" aria-hidden="true" style={{ minWidth: `${t("ttResultSeconds", { seconds: 10 }).length}ch` }}>
-              <Countdown until={backAt} now={localNow}>
-                {(parts) => (secondsOf(parts) > 0 ? t("ttResultSeconds", { seconds: secondsOf(parts) }) : "")}
-              </Countdown>
+            <span className="cupTableEndSecs" aria-hidden="true">
+              <span className="cupTableEndSecsRoom">{t("ttResultSeconds", { seconds: 10 })}</span>
+              <span className="cupTableEndSecsNow">
+                <Countdown until={backAt} now={localNow}>
+                  {(parts) => (secondsOf(parts) > 0 ? t("ttResultSeconds", { seconds: secondsOf(parts) }) : "")}
+                </Countdown>
+              </span>
             </span>
           </>
         ) : null}
