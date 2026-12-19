@@ -357,10 +357,10 @@ export const lv = {
   youShortNoShow: "Dalība nav apstiprināta",
   youThroughTitle: "Tu iekļuvi tālāk",
   youThroughLine: "Nākamais: {stage}. Tavs galds atvērsies pats, kad visi šī posma galdi būs noslēgušies.",
-  youRaceTitle: "Tu esi otro vietu sacensībā",
+  youRaceTitle: "Tu piedalies otro vietu sacensībā",
   youRaceLine: {
     zero: "{place} vieta: tālāk iekļūst vietas 1–{count}.",
-    one: "{place} vieta: tālāk iekļūst {count} labākā vieta.",
+    one: "{place} vieta: tālāk iekļūst {count} labākais otrās vietas ieguvējs.",
     other: "{place} vieta: tālāk iekļūst vietas 1–{count}."
   },
   youRaceWait: "Pie priekšsacīkšu galdiem vēl spēlē, tāpēc vietas var mainīties.",
