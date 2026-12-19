@@ -87,3 +87,6 @@ Thumbs.db
 .idea/
 .vscode/
 .superpowers/
+
+# Docker test accounts with local passwords; the shape is in deploy/docker.seed.example.json
+deploy/docker.seed.json

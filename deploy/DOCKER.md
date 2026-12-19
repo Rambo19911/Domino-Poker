@@ -49,7 +49,8 @@ not collide with local development on those ports.
 
 ## Test accounts
 
-`deploy/docker.seed.json` lists them, with their passwords: `cup_owner`, `cup_phone`
+`deploy/docker.seed.json` lists them, with their passwords. It is not in git: copy
+`deploy/docker.seed.example.json` to it and choose local passwords. The accounts: `cup_owner`, `cup_phone`
 and `cup_p1` to `cup_p4`. Use two different accounts to play from the PC and the phone
 at the same time. To add an account, add it to the file and run `npm run cup:up`.
 
@@ -253,7 +254,7 @@ route is missing in `deploy/Caddyfile.docker`), production builds of both Next a
 | `deploy/Dockerfile.web` | Web client and admin portal images (production builds) |
 | `deploy/Caddyfile.docker` | Caddy: the production path split, with local certificates |
 | `deploy/docker.env.example` | Test configuration, used as it is |
-| `deploy/docker.seed.json` | Test accounts |
+| `deploy/docker.seed.json` | Test accounts (local only; from `docker.seed.example.json`) |
 | `scripts/cup/stack.mjs` | `cup:up`, `cup:down`, `cup:reset`, `cup:near`, `cup:fill`, `cup:short` |
 | `scripts/cup/near.mjs` | Moves the start of the open cup; runs inside the `server` container |
 | `scripts/cup/fill.mjs` | Adds test accounts to the current cup's field; runs inside the `server` container |
