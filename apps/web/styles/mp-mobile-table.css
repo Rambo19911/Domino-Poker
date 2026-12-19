@@ -243,10 +243,15 @@
   top: 0%;
 }
 
-/* Tas pats (A) zīmei kreisajā stūrī. */
-.mpmSideSeat > .autoPlayMark {
-  left: 2%;
-  top: 0%;
+/* (A) uz telefona: apļa augšējā kreisajā malā, bet APĻA IEKŠPUSĒ, nevis pāri tai.
+   Telefona sēdvietai blakus stāv tās nozīmītes (solīts/paņemts, punkti, kauliņi),
+   augšējai sēdvietai virs galvas vēl kausa uzraksti; pārplūstot zīme tos skāra
+   (redzēts Docker kausā 390×844). Visām četrām sēdvietām vienādi. */
+.mpmProfileWrap > .autoPlayMark {
+  top: 4%;
+  left: 6%;
+  width: 32%;
+  height: 32%;
 }
 
 .mpmProfile {
