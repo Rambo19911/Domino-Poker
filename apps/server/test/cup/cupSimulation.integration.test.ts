@@ -103,6 +103,7 @@ interface Simulated {
   readonly toldBeforeOver: string[];
   /** How many server processes died on the way (`diesAfterEverySettlementWrite`). */
   readonly deaths: number;
+  readonly crashes: Crashes;
   readonly realMs: number;
 }
 
@@ -117,6 +118,30 @@ interface SimOptions {
   readonly prizeRefusals?: number;
   /** The server dies right after every single write of the settlement, and a new one starts. */
   readonly diesAfterEverySettlementWrite?: boolean;
+  /** The server crashes at each of these points, in this order, and a new one starts after a downtime the seed picks. */
+  readonly crashes?: readonly CrashPoint[];
+  /** How long the server stays down after each crash, in order; the seed picks up to 3 minutes for one not given. */
+  readonly downMs?: readonly number[];
+  /** A second server conducts on the same database at every step, and must never get to conduct while the first lives. */
+  readonly secondServer?: boolean;
+}
+
+/**
+ * Where a server crashes. countdown: in the heats' countdown. mid_round: in
+ * the middle of a round's play. checkpoint: a round has ended, its checkpoint
+ * not written. stage_end: the end of a stage is committed, the next stage's
+ * tables not opened. settlement: right after the first write of the payout.
+ */
+type CrashPoint = "countdown" | "mid_round" | "checkpoint" | "stage_end" | "settlement";
+
+/** What the crashes of one cup showed. */
+interface Crashes {
+  /** The points the server crashed at, in order. */
+  readonly at: CrashPoint[];
+  /** Each table's checkpoint as the database held it at a crash, by "stage/table", for every crash. */
+  readonly saved: Map<string, string>[];
+  /** How many tables were opened again from a checkpoint, each from exactly what was saved. */
+  restoredExactly: number;
 }
 
 describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tables behind the real gateway, fake clock)", () => {
@@ -161,6 +186,62 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
     let deaths = 0;
     const toldBeforeOver: string[] = [];
 
+    // ---- crashes, at the points the options name, in order ----
+    const crashes: Crashes = { at: [], saved: [], restoredExactly: 0 };
+    const plan = [...(options.crashes ?? [])];
+    /** The first table opened after each crash, and what the database held then. */
+    const restarts: { readonly from: number; readonly saved: Map<string, string> }[] = [];
+    let crashing = false;
+    let advancesSeen = 0;
+    let upSince = START;
+    const advances = (): number => world.decisions.filter((decision) => decision.kind === "advance").length;
+    const die = (point: CrashPoint): void => {
+      plan.shift();
+      crashes.at.push(point);
+      crashing = true;
+      // At the payout the server dies right after its first write; anywhere else, now.
+      world.dieAfter(point === "settlement" ? 1 : 0);
+    };
+    world.before = async (method) => {
+      if (crashing) return;
+      if (plan[0] === "checkpoint" && method === "saveCheckpoint") die("checkpoint");
+      else if (plan[0] === "stage_end" && method === "stageToOpen" && advances() > advancesSeen) {
+        advancesSeen = advances();
+        die("stage_end");
+      } else if (plan[0] === "settlement" && method === "settle") die("settlement");
+    };
+    const savedCheckpoints = async (): Promise<Map<string, string>> =>
+      new Map(
+        (await world.rows<{ stage_idx: number; table_no: number; state_json: string }>(`SELECT stage_idx, table_no, state_json FROM cup_checkpoints WHERE cup_id = $1`, [CUP_ID])).map(
+          (row) => [`${row.stage_idx}/${row.table_no}`, row.state_json] as const
+        )
+      );
+    /** Crashes by the clock, and the next process after any crash. */
+    const crashOrRestart = async (): Promise<void> => {
+      const now = world.clock.now();
+      if (!crashing && plan[0] === "countdown") {
+        if (now >= START + 20_000 && now < START + cup.CUP_CONFIG.gapMs) die("countdown");
+        else if (now >= START + cup.CUP_CONFIG.gapMs) plan.shift();
+      }
+      // After the last stage began, no stage ends any more.
+      if (!crashing && plan[0] === "stage_end" && advances() >= cup.plan(n).length - 1) plan.shift();
+      if (!crashing && plan[0] === "mid_round" && state === "running" && now > upSince + 30_000 && chance(n, "mid", now) < 0.02) die("mid_round");
+      if (!crashing || !world.isDead) return;
+      crashing = false;
+      // Whatever the dead one still tried failed because it was dead, and for no other reason.
+      expect(world.wakeFailures.every((error) => error instanceof Crash)).toBe(true);
+      world.wakeFailures.length = 0;
+      await world.crash();
+      const saved = await savedCheckpoints();
+      crashes.saved.push(saved);
+      restarts.push({ from: world.opened.length, saved });
+      world.clock.advance(options.downMs?.[crashes.at.length - 1] ?? Math.floor(1_000 + chance(n, "down", crashes.at.length) * 3 * MINUTE));
+      upSince = world.clock.now();
+      await world.startAgain();
+      lastLook = -1;
+    };
+    const second = options.secondServer === true ? world.anotherProcess("second") : undefined;
+
     const watchers: Client[] = [];
     let seen = 0;
     const everyoneActs = async (): Promise<void> => {
@@ -190,7 +271,13 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
     let lastLook = 0;
     await world.run(over, async () => {
       await everyoneActs();
-      if (world.isDead) {
+      await crashOrRestart();
+      if (second !== undefined) {
+        // The second server tries to conduct at every step: while the first lives, the lease keeps it out.
+        await second.conductor.conduct();
+        expect(second.opened).toEqual([]);
+      }
+      if (world.isDead && !crashing) {
         // The server died right after a write of the settlement. The one that starts in its place dies after its first, too.
         deaths += 1;
         // Whatever the dead one still tried failed because it was dead, and for no other reason.
@@ -222,9 +309,19 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
       world.wakeFailures.length = 0;
       await world.restart();
     }
+    world.before = () => Promise.resolve();
+    // A table opened again from a checkpoint was rebuilt from exactly what the database held at the crash before it:
+    // the points of every round finished before a crash are the points it went on with.
+    world.opened.forEach((opened, index) => {
+      if (opened.from === undefined) return;
+      const restart = restarts.filter((at) => at.from <= index).at(-1);
+      expect(restart, "a table was rebuilt from a checkpoint with no crash before it").toBeDefined();
+      expect(JSON.stringify(opened.from)).toBe(restart!.saved.get(`${opened.input.table.stage}/${opened.input.table.tableNo}`));
+      crashes.restoredExactly += 1;
+    });
     const first = world.net.sent.find((sent) => sent.payload.startsWith(TABLE_FRAME));
     const firstAt = first === undefined ? undefined : (JSON.parse(first.payload) as TableMessage).serverNow;
-    return { present, absent, actors, watchers, firstFrameLateMs: firstAt === undefined ? undefined : firstAt - START, toldBeforeOver, deaths, realMs: Math.round(performance.now() - began) };
+    return { present, absent, actors, watchers, firstFrameLateMs: firstAt === undefined ? undefined : firstAt - START, toldBeforeOver, deaths, crashes, realMs: Math.round(performance.now() - began) };
   }
 
   /**
@@ -264,6 +361,39 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
     }
     expect(world.lines.join("\n")).not.toContain(seed);
     return last;
+  }
+
+  /**
+   * No deal attempt of a table was opened twice, a table's attempts only rose,
+   * the database holds the last of them, and every round any frame shows in
+   * play was dealt by an attempt opened for its table. Returns how many
+   * (table, round, attempt) deals the frames showed.
+   */
+  async function expectEveryAttemptOnce(): Promise<number> {
+    const opened = world.opened.map(({ input }) => `${input.table.stage}/${input.table.tableNo}/${input.dealAttempt}`);
+    expect(new Set(opened).size, "a deal attempt was opened twice").toBe(opened.length);
+    const last = new Map<string, number>();
+    for (const { input } of world.opened) {
+      const table = `${input.table.stage}/${input.table.tableNo}`;
+      expect(input.dealAttempt).toBeGreaterThan(last.get(table) ?? 0);
+      last.set(table, input.dealAttempt);
+    }
+    for (const row of await world.tables()) {
+      // A claim may have raised it once more without a table being opened by it, when the opening failed.
+      expect(row.deal_attempt).toBeGreaterThanOrEqual(last.get(`${row.stage_idx}/${row.table_no}`) ?? 0);
+    }
+    const openedSet = new Set(opened);
+    const dealt = new Set<string>();
+    for (const sent of world.net.sent) {
+      if (!sent.payload.startsWith(TABLE_FRAME)) continue;
+      const { view } = JSON.parse(sent.payload) as TableMessage;
+      if (view.game.turnId === undefined) continue;
+      // A turn id is "<deal attempt>.<n>".
+      const attempt = view.game.turnId.split(".")[0];
+      expect(openedSet.has(`${view.stage}/${view.tableNo}/${attempt}`), "a round was dealt by an attempt nobody opened").toBe(true);
+      dealt.add(`${view.stage}/${view.tableNo}/${view.game.currentRound}/${attempt}`);
+    }
+    return dealt.size;
   }
 
   /** Everything that must hold of a cup that was played to its end, from what the database holds. */
@@ -385,7 +515,11 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
     // and every tile anyone was seen to hold or play is the one the seed deals to that seat.
     const looked = lookAtEverything(world.net);
     expect(world.net.logged).toEqual([]);
+    const deals = await expectEveryAttemptOnce();
     return {
+      deals,
+      crashes: sim.crashes.at.length,
+      tablesRestoredFromACheckpoint: sim.crashes.restoredExactly,
       stages: planned.length,
       tables: allTables.length,
       framesChecked: looked.frames,
@@ -412,7 +546,13 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
     // The ledger refuses every finalist's prize twice before it takes it.
     [12, 1, { connected: 12, watchEvery: 2, prizeRefusals: 2 }],
     // The server dies right after every write of the payout, five times, and a new one goes on.
-    [10, 1, { connected: 10, watchEvery: 2, diesAfterEverySettlementWrite: true }]
+    [10, 1, { connected: 10, watchEvery: 2, diesAfterEverySettlementWrite: true }],
+    // The server crashes at every kind of point, several times a cup, and a new one goes on from the database alone.
+    [9, 2, { connected: 9, watchEvery: 1, crashes: ["countdown", "mid_round", "checkpoint", "stage_end", "mid_round", "settlement"] }],
+    [17, 3, { connected: 17, watchEvery: 2, crashes: ["countdown", "checkpoint", "mid_round", "stage_end", "checkpoint", "mid_round", "settlement"] }],
+    [40, 2, { connected: 16, watchEvery: 3, crashes: ["mid_round", "checkpoint", "stage_end", "mid_round", "stage_end", "checkpoint", "settlement"] }],
+    // A second server conducts at every step of a whole cup and never gets to.
+    [9, 1, { connected: 9, watchEvery: 2, secondServer: true }]
   ])(
     "a field of %i, and %i who did not check in, is played to the end of its final and paid",
     async (n, noShows, options) => {
@@ -442,10 +582,30 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
       // Four prizes and the cup's last step: a server died after each of them.
       expect(numbers.serversThatDied).toBe(options.diesAfterEverySettlementWrite === true ? 5 : 0);
       expect(world.lines.filter((line) => line.includes("STOPPED"))).toEqual([]);
-      console.info(`[cup simulation] field ${n}: ${JSON.stringify(numbers)}`);
+      // Every kind of crash that was asked for happened at least once, and each was followed by a process that went on.
+      expect(new Set(sim.crashes.at)).toEqual(new Set(options.crashes ?? []));
+      // Tables are rebuilt from a checkpoint after a crash, and never without one.
+      expect((numbers.tablesRestoredFromACheckpoint ?? 0) > 0).toBe(options.crashes !== undefined);
+      console.info(`[cup simulation] field ${n}: ${JSON.stringify({ ...numbers, crashedAt: sim.crashes.at.join(",") })}`);
     },
     600_000
   );
+
+  it("a field of 17 whose server crashes mid-round and stays down longer than a running cup survives: cancelled as server_down, every fee back, the no-shows' too", async () => {
+    const sim = await simulate(17, 3, { connected: 17, watchEvery: 2, crashes: ["checkpoint", "mid_round"], downMs: [5_000, cup.CUP_CONFIG.recoveryLimitMs + MINUTE] });
+
+    // The first crash is short, the second too long.
+    expect(sim.crashes.at).toEqual(["checkpoint", "mid_round"]);
+    expect(await world.cup()).toMatchObject({ state: "refunded", cancel_reason: "server_down", stage_idx: null });
+    const last = await expectSettled(sim, "refunded", new Map());
+    expect(last).toMatchObject({ state: "refunded", cancelReason: "server_down" });
+    for (const userId of [sim.present[0]!, sim.absent[0]!]) {
+      expect((await world.service.current(userId)).me).toMatchObject({ entry: null, balance: FEE, last: { kind: "refunded", amount: FEE } });
+    }
+    expect(await expectEveryAttemptOnce()).toBeGreaterThan(0);
+    expect(world.lines).toContainEqual(expect.stringContaining(`[cup] ${CUP_ID}: cancelled, server_down`));
+    expect(world.wakeFailures).toEqual([]);
+  }, 600_000);
 
   it.each<[string, SimOptions, number]>([
     ["", { connected: 8, watchEvery: 1 }, 0],
