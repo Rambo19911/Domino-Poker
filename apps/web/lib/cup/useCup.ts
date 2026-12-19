@@ -1,11 +1,14 @@
 "use client";
 
-import type { CupErrorCode } from "@domino-poker/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { cup, CupErrorCode } from "@domino-poker/shared";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { UseAuthUser } from "../auth/useAuthUser";
 
 import { fetchCup, sendCupCommand, type CupCommand, type CupFailure, type CupLoad } from "./cupApi";
+import { useCupLive, type CupLiveApi } from "./live/useCupLive";
+import { liveCupView } from "./live/liveView";
+import { playedOf } from "./live/topics";
 import { cupModel, serverInstant, type CupModel } from "./model";
 import { nextPollDelay, type PollInput } from "./schedule";
 
@@ -48,6 +51,8 @@ export interface UseCup {
   serverNow(): number;
   refresh(): void;
   send(command: CupCommand): Promise<CupCommandResult>;
+  /** The cup's live data over the app's connection; null without one (a client without the cup, a test). */
+  readonly live: CupLiveApi | null;
 }
 
 export function useCup(options: {
@@ -72,6 +77,17 @@ export function useCup(options: {
   useEffect(() => {
     latest.current = { auth, identity, data };
   });
+  const signedIn = auth.status === "authenticated";
+  const live = useCupLive({ enabled, identity, signedIn, arenaOpen, inPlay: inPlay(data) });
+  const liveState = live?.state ?? null;
+  const liveView = useMemo(
+    () => (liveState === null ? null : liveCupView(liveState, signedIn, Date.now())),
+    [liveState, signedIn]
+  );
+  /** The socket tells the cup: nothing is asked over HTTP meanwhile. */
+  const serving = live?.link === "open" && liveView !== null;
+  const played = useRef<cup.PlayedCup | null>(null);
+  played.current = liveState === null ? null : playedOf(liveState);
   const clockOffset = useRef(0);
   const requests = useRef({ started: 0, shown: 0 });
   const sending = useRef(false);
@@ -91,7 +107,7 @@ export function useCup(options: {
       return null;
     }
     requests.current.shown = request.seq;
-    const model = answer.kind === "view" ? cupModel(answer.view) : null;
+    const model = answer.kind === "view" ? cupModel(answer.view, played.current) : null;
     if (answer.kind === "view") {
       clockOffset.current = serverInstant(answer.view) - Date.now();
     }
@@ -116,14 +132,21 @@ export function useCup(options: {
   // Asks at once: when it is known who looks, when that changes, when the page or
   // the lobby is seen again, and when the arena opens or closes.
   useEffect(() => {
-    if (identity !== null && visible && lobby) {
+    if (identity !== null && visible && lobby && !serving) {
       void load();
     }
-  }, [identity, visible, lobby, arenaOpen, load]);
+  }, [identity, visible, lobby, arenaOpen, serving, load]);
+
+  // What the socket tells is shown as it comes, as an answer would be.
+  useEffect(() => {
+    if (liveView !== null) {
+      show(begin(), { kind: "view", view: liveView });
+    }
+  }, [liveView, begin, show]);
 
   // Asks again later: see `nextPollDelay`.
   useEffect(() => {
-    if (identity === null) {
+    if (identity === null || serving) {
       return;
     }
     const delay = nextPollDelay({ visible, lobby, arenaOpen, now: serverNow(), ...pollFacts(data) });
@@ -132,7 +155,7 @@ export function useCup(options: {
     }
     const timer = setTimeout(() => void load(), delay);
     return () => clearTimeout(timer);
-  }, [identity, visible, lobby, arenaOpen, data, round, load, serverNow]);
+  }, [identity, visible, lobby, arenaOpen, serving, data, round, load, serverNow]);
 
   useEffect(() => {
     const onChange = (): void => setVisible(document.visibilityState !== "hidden");
@@ -190,7 +213,19 @@ export function useCup(options: {
     }
   }, [enabled, load]);
 
-  return { data, pending, serverNow, refresh, send };
+  return { data, pending, serverNow, refresh, send, live };
+}
+
+/** The account holds a seat, or is about to: its table must be able to reach it wherever it is in the app. */
+function inPlay(data: CupData): boolean {
+  if (data.status !== "ready") return false;
+  const { player, phase } = data.cup;
+  return (
+    player.code === "checked_in" ||
+    player.code === "playing" ||
+    player.code === "awaiting_table" ||
+    (player.code === "finalist" && phase === "running")
+  );
 }
 
 interface Request {
