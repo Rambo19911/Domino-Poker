@@ -12,8 +12,6 @@ export interface SeatView {
   readonly points: number;
   /** Where the person goes from the table, once it is done; null in the final and while it plays. */
   readonly fate: cup.Fate | null;
-  /** Place at the table, once it is done. */
-  readonly place: number | null;
   readonly autopilot: boolean;
   readonly away: boolean;
 }
@@ -27,12 +25,11 @@ export interface MyPlace {
 export function seatsOf(table: cup.LiveTable, players: readonly cup.LivePlayer[]): readonly SeatView[] {
   return table.s.map((seat) =>
     seat.p === null
-      ? { player: null, points: seat.pts, fate: null, place: null, autopilot: false, away: false }
+      ? { player: null, points: seat.pts, fate: null, autopilot: false, away: false }
       : {
           player: players[seat.p] ?? null,
           points: seat.pts,
           fate: seat.f ?? null,
-          place: seat.pl ?? null,
           autopilot: seat.ap === true,
           away: seat.off === true
         }

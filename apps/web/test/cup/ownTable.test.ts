@@ -68,6 +68,29 @@ describe("the viewer's own table, from the live topics", () => {
     expect(ownTable(modelOf(state), { ...state, stages: {} })).toBeNull();
     expect(ownTable(modelOf(state), { ...state, me: { ...state.me!, data: { ...state.me!.data, seat: null } } })).toBeNull();
   });
+
+  it("is none once the account's entry is no longer playing, though the seat is still told", () => {
+    const state = held();
+    const model = modelOf(state);
+    expect(ownTable({ ...model, player: { code: "eliminated", stage: model.stages[0]!.stage } }, state)).toBeNull();
+  });
+
+  it("is none for a stage or a seat that is not this cup's or not a person's", () => {
+    const state = held();
+    const model = modelOf(state);
+    const stage = state.stages[0]!;
+    expect(ownTable(model, { ...state, stages: { 0: { ...stage, data: { ...stage.data!, cupId: "cup-2026-W52" } } } })).toBeNull();
+    expect(ownTable(model, atTable(state, (table) => ({ ...table, s: [table.s[0], { p: null, pts: 0 }, table.s[2], table.s[3]] })))).toBeNull();
+  });
+
+  it("tells no place in the race from another cup's race, nor without a place of its own", () => {
+    const state = held();
+    const model = modelOf(state);
+    const race = state.race!;
+    expect(ownTable(model, { ...state, race: { ...race, data: { ...race.data!, cupId: "cup-2026-W52" } } })?.race).toBeNull();
+    const me = state.me!;
+    expect(ownTable(model, { ...state, me: { ...me, data: { ...me.data, seat: { ...me.data.seat!, race: null } } } })?.race).toBeNull();
+  });
 });
 
 describe("the bar at the viewer's own table", () => {
@@ -110,6 +133,19 @@ describe("the bar at the viewer's own table", () => {
     });
   });
 
+  it("once the heats' last table is done, the race's places are final: no word of change", () => {
+    const state = atTable(held(), doneWith("race"));
+    const race = state.race!;
+    const over = { ...state, race: { ...race, data: { ...race.data!, tablesDone: race.data!.tables } } };
+    const model = modelOf(over);
+    expect(youBar(model, t, f, ownTable(model, over)).line).toBe("Place 17: the first 6 go through.");
+  });
+
+  it("tells where the viewer goes only once the table is done", () => {
+    const state = atTable(held(), (table) => ({ ...doneWith("through")(table), st: "play" }));
+    const model = modelOf(state);
+    expect(youBar(model, t, f, ownTable(model, state)).title).toBe("Your match is on");
+  });
   it("once it is done and the viewer is out: out, without waiting for the stage's end", () => {
     const state = atTable(held(), doneWith("out"));
     const model = modelOf(state);

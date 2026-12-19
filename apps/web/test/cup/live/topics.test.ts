@@ -33,11 +33,16 @@ describe("which topics the cup follows", () => {
     expect(cupTopics({ signedIn: true, arenaOpen: true, stage: 2, myStage: 0 })).toEqual(["summary", "me", "race", "stage:2", "stage:0"]);
     expect(cupTopics({ signedIn: false, arenaOpen: true, stage: null, myStage: null })).toEqual(["summary", "race"]);
   });
+
+  it("no stage past the topics the server keeps", () => {
+    expect(cupTopics({ signedIn: false, arenaOpen: true, stage: 16, myStage: 16 })).toEqual(["summary", "race"]);
+  });
 });
 
 describe("which stage the tables show", () => {
   it("nothing before a cup is played", () => {
     expect(shownStage(null, 1)).toBeNull();
+    expect(shownStage({ ...played(), stages: [], current: null }, null)).toBeNull();
   });
 
   it("the stage being played, unless the viewer picked one the cup has", () => {

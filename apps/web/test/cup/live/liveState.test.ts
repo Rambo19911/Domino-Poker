@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 
 import { parseCupFrame, type CupFrame } from "../../../lib/cup/live/frames";
 import { EMPTY_LIVE, keepOnly, receive, versions, type LiveState } from "../../../lib/cup/live/liveState";
+import { liveCupView } from "../../../lib/cup/live/liveView";
 
 import afterCup from "./frames-after-cup.json";
 import guestFrames from "./frames-guest.json";
+import heats from "./frames-heats.json";
 
 // Frames recorded from the Docker game server (slice 5a) for a signed-in account
 // and a guest, the morning after a cup of nine was paid.
@@ -57,6 +59,34 @@ describe("reading the cup's live frames", () => {
 
     expect(parseCupFrame({ ...recorded(afterCup, "CUP_SNAPSHOT", "race"), topic: "stage:16" })).toBeNull();
     expect(parseCupFrame({ ...recorded(afterCup, "CUP_SNAPSHOT", "race"), topic: "races" })).toBeNull();
+  });
+
+  it("refuses what the screens could not draw: each field checked where the frame comes in", () => {
+    /** A recorded frame with the value at `path` changed. */
+    const corrupt = (frames: readonly unknown[], type: string, topic: string | undefined, path: readonly (string | number)[], change: (old: unknown) => unknown) => {
+      const frame = recorded(frames, type, topic);
+      let at: unknown = frame;
+      for (const key of path.slice(0, -1)) at = (at as Record<string | number, unknown>)[key];
+      const last = path.at(-1)!;
+      const parent = at as Record<string | number, unknown>;
+      parent[last] = change(parent[last]);
+      return frame;
+    };
+    const refused = [
+      { type: "CUP_DELTA", topic: "me", v: 2, from: 1, ops: [] },
+      { ...recorded(afterCup, "CUP_SNAPSHOT", "stage:0"), topic: "stage:16" },
+      corrupt(afterCup, "CUP_SNAPSHOT", "stage:0", ["data", "tables", 0, "s"], (seats) => (seats as unknown[]).slice(0, 3)),
+      corrupt(afterCup, "CUP_SNAPSHOT", "stage:0", ["data", "tables", 0, "s", 0, "f"], () => "maybe"),
+      corrupt(afterCup, "CUP_SNAPSHOT", "stage:0", ["data", "tables", 0, "st"], () => "sleeping"),
+      corrupt(afterCup, "CUP_SNAPSHOT", "summary", ["data", "played", "stages", 0, "state"], () => "paused"),
+      corrupt(afterCup, "CUP_SNAPSHOT", "summary", ["data", "played"], () => ({ cupId: 7 })),
+      corrupt(heats, "CUP_SNAPSHOT", "me", ["data", "seat", "race"], () => "17"),
+      corrupt(afterCup, "CUP_PLAYERS_PAGE", undefined, ["rows", 0, "state"], () => "lost"),
+      corrupt(afterCup, "CUP_CHAMPIONS_LIST", undefined, ["rows", 0, "prize"], () => "lots")
+    ];
+    for (const frame of refused) {
+      expect(parseCupFrame(frame), JSON.stringify(frame).slice(0, 90)).toBeNull();
+    }
   });
 
   it("reads a table's frame as the table's, for the table screen to come", () => {
@@ -146,5 +176,20 @@ describe("holding the cup's live topics", () => {
     expect(kept.race).toBeNull();
     expect(kept.summary).not.toBeNull();
     expect(kept.me).not.toBeNull();
+
+    const raceOnly = keepOnly(heldAll(), ["race"]);
+    expect(raceOnly.race).not.toBeNull();
+    expect(raceOnly.summary).toBeNull();
+    expect(raceOnly.me).toBeNull();
+  });
+});
+
+describe("the cup as GET /cup/current would tell it, from the topics", () => {
+  it("on the server's clock, with the last cup and the account's part", () => {
+    const state = heldAll();
+    const view = liveCupView(state, true, 5_000);
+    expect(view?.now).toBe(5_000 + state.offset!);
+    expect(view?.last).toEqual(state.summary!.data.last);
+    expect(view?.me).toEqual(state.me!.data.account);
   });
 });

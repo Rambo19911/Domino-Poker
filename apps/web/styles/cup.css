@@ -2395,3 +2395,22 @@ button.cupCard {
     flex-basis: 132px;
   }
 }
+
+/* The final is one table: drawn across the row, its names at full size. */
+.cupCard[data-final] {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: 460px;
+  padding: 14px 16px;
+  border-color: rgb(var(--cup-gold-rgb) / 0.7);
+  background: rgb(var(--cup-gold-rgb) / 0.06);
+}
+
+.cupCard[data-final] .cupCardHead b {
+  color: var(--cup-gold);
+}
+
+.cupCard[data-final] .cupSeat {
+  min-height: 28px;
+  font-size: 15px;
+}

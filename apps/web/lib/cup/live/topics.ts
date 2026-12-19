@@ -31,13 +31,12 @@ export function cupTopics(following: Following): cup.LiveTopic[] {
 
 /**
  * The stage the tables show. One the viewer picked, while the cup has it;
- * else the one being played; else, after the last, the last one begun; else
- * the first. Null while nothing is played.
+ * else the last one begun: the one being played, or between stages and after
+ * the last, the one before; else the first. Null while nothing is played.
  */
 export function shownStage(played: cup.PlayedCup | null, picked: number | null): number | null {
   if (played === null || played.stages.length === 0) return null;
   if (picked !== null && picked < played.stages.length) return picked;
-  if (played.current !== null) return played.current;
   const begun = played.stages.filter((stage) => stage.state !== "pending");
   return begun.at(-1)?.index ?? 0;
 }

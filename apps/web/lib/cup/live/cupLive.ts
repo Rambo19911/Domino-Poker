@@ -169,15 +169,15 @@ export class CupLive {
     }
     const { state, resync } = receive(this.snapshot.state, frame, this.now());
     if (state !== this.snapshot.state) this.update({ state });
-    if (resync !== null && this.topics.includes(resync)) {
+    // A topic is held only while followed (\ollow\ lets go of the rest), so a resync is always of a followed one.
+    if (resync !== null) {
       this.sendSubscription(this.topics.filter((topic) => topic !== resync));
       this.sendSubscription(this.topics, resync);
     }
   }
 
-  /** `without`: a topic held at a version that is no use; it is asked for whole. */
+  /** `without`: a topic held at a version that is no use; it is asked for whole. Not sent while the link is down: `sendCup` refuses. */
   private sendSubscription(topics: readonly cup.LiveTopic[], without?: cup.LiveTopic): void {
-    if (this.snapshot.link !== "open") return;
     const have = versions(this.snapshot.state);
     if (without !== undefined) delete have[without];
     const held = Object.fromEntries(Object.entries(have).filter(([topic]) => (topics as readonly string[]).includes(topic)));

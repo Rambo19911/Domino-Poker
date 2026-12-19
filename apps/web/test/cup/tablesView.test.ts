@@ -31,11 +31,11 @@ describe("a table's seats", () => {
   it("names each person from the stage's players and keeps the bot a bot", () => {
     const stage = done();
     const seats = seatsOf(stage.tables[0]!, stage.players);
-    expect(seats.map((seat) => [seat.player?.n ?? "bot", seat.points, seat.fate, seat.place])).toEqual([
-      ["fill-2026-w52-02", 35, "out", 3],
-      ["cup_owner", 110, "through", 1],
-      ["fill-2026-w52-03", 75, "out", 2],
-      ["bot", 70, null, null]
+    expect(seats.map((seat) => [seat.player?.n ?? "bot", seat.points, seat.fate])).toEqual([
+      ["fill-2026-w52-02", 35, "out"],
+      ["cup_owner", 110, "through"],
+      ["fill-2026-w52-03", 75, "out"],
+      ["bot", 70, null]
     ]);
   });
 
@@ -54,6 +54,7 @@ describe("which tables the tab shows", () => {
     expect(visibleTables(playing(), "live", "", null)).toHaveLength(26);
     expect(visibleTables(playing(), "done", "", null)).toHaveLength(0);
     expect(visibleTables(done(), "done", "", null)).toHaveLength(3);
+    expect(visibleTables(done(), "live", "", null)).toHaveLength(0);
     expect(playingCount(playing())).toBe(26);
     expect(playingCount(done())).toBe(0);
   });
@@ -84,6 +85,7 @@ describe("the runners-up race", () => {
     expect(view.lines[0]).toMatchObject({ place: 1, cutBelow: false });
     expect(view.lines.filter((line) => line.cutBelow).map((line) => line.place)).toEqual([6]);
     expect(view).toMatchObject({ lucky: 6, live: 26, final: false, myPlaceBelow: null });
+    expect(raceView({ ...race(), tablesDone: 20 }, null, null).live).toBe(6);
   });
 
   it("marks the viewer's own row, or tells the viewer's place when it is further down", () => {
@@ -104,7 +106,8 @@ describe("the champions", () => {
 
   it("counts the cups each champion won, most first", () => {
     const extra: cup.ChampionRow = { ...rows()[0]!, u: "other", n: "Ilze", cupId: "cup-2026-W50", prize: 500_000 };
-    expect(mostCups([...rows(), extra], 5).map((each) => [each.player.n, each.cups])).toEqual([
+    // Ilze's one cup comes first in the list: the count, not the order, puts cup_p4 on top.
+    expect(mostCups([extra, ...rows()], 5).map((each) => [each.player.n, each.cups])).toEqual([
       ["cup_p4", 2],
       ["Ilze", 1]
     ]);
