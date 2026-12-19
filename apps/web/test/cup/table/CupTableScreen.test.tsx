@@ -101,7 +101,7 @@ describe("the cup table screen", () => {
 
   it("the result's button goes back to the challenge lobby while no table waits, and says it goes to the table once the next one has come", () => {
     draw(over());
-    expect(screen.getByRole("button", { name: "Challenge lobby" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Challenge Lobby" })).toBeTruthy();
     cleanup();
     draw(reduceTables(over(), frame(seatFrame({ key: NEXT_KEY, v: 2 ** 32, moment: { kind: "countdown", startsAt: 1_060_000 } }), 2_010)));
     expect(screen.getByRole("button", { name: "My table" })).toBeTruthy();

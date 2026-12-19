@@ -78,12 +78,12 @@ describe("a table's result", () => {
     vi.useFakeTimers({ now: 1_000_000 });
     try {
       resultWith({ kind: "out", place: 3 }, false, 1_015_000);
-      const button = screen.getByRole("button", { name: "Challenge lobby" });
-      expect(shown(button)).toBe("Challenge lobby 15s");
+      const button = screen.getByRole("button", { name: "Challenge Lobby" });
+      expect(shown(button)).toBe("Challenge Lobby 15s");
       act(() => void vi.advanceTimersByTime(1_000));
-      expect(shown(button)).toBe("Challenge lobby 14s");
+      expect(shown(button)).toBe("Challenge Lobby 14s");
       act(() => void vi.advanceTimersByTime(13_000));
-      expect(shown(button)).toBe("Challenge lobby 1s");
+      expect(shown(button)).toBe("Challenge Lobby 1s");
       expect(screen.queryByRole("timer")).toBeNull();
     } finally {
       vi.useRealTimers();
@@ -92,7 +92,7 @@ describe("a table's result", () => {
 
   it("keeps the ticking seconds out of the button's name, and says once that the screen goes on by itself", () => {
     resultWith({ kind: "out", place: 3 }, false, Date.now() + 10_000);
-    const button = screen.getByRole("button", { name: "Challenge lobby" });
+    const button = screen.getByRole("button", { name: "Challenge Lobby" });
     expect(button.getAttribute("aria-describedby")).not.toBeNull();
     expect(document.getElementById(button.getAttribute("aria-describedby")!)?.textContent).toBe(t("ttResultLobbyAuto"));
   });

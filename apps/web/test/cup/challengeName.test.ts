@@ -54,4 +54,13 @@ describe("the tournament's name", () => {
     expect(cupMessagesOf("en").title).toBe("Weekly Challenge");
     expect(cupMessagesOf("lv").title).toBe("Nedēļas izaicinājums");
   });
+
+  it("calls its lobby the Challenge Lobby in English and Izaicinājumu istaba in Latvian, the same way wherever it is named", () => {
+    expect(cupMessagesOf("en").ttLeaveGo).toBe("Challenge Lobby");
+    expect(cupMessagesOf("en").ttResultLobby).toBe("Challenge Lobby");
+    expect(cupMessagesOf("en").ttLeaveTitle).toBe("Back to the Challenge Lobby?");
+    expect(cupMessagesOf("lv").ttLeaveGo).toBe("Izaicinājumu istaba");
+    expect(cupMessagesOf("lv").ttResultLobby).toBe("Izaicinājumu istaba");
+    expect(cupMessagesOf("lv").ttLeaveTitle).toBe("Atpakaļ uz Izaicinājumu istabu?");
+  });
 });

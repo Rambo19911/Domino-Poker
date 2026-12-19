@@ -3,7 +3,7 @@
  * must have the same keys, with the same placeholders.
  *
  * People read the tournament's name as "Weekly Challenge" (its lobby: the
- * "Challenge lobby"); the code, its keys and routes keep the name cup.
+ * "Challenge Lobby"); the code, its keys and routes keep the name cup.
  *
  * - `{name}` is filled by the code. A number is written in the app's language.
  * - A duration ({pause}, {clock}, {window}, {duration}, {limit}, {interval},
@@ -347,7 +347,7 @@ export const en = {
   ovStageDone: "done",
   ovStageProgress: "{done} of {tables} tables done",
   ttGoToTable: "Go to my table",
-  ttBackToCup: "Back to the Challenge lobby",
+  ttBackToCup: "Back to the Challenge Lobby",
   ttTableName: "{stage}, table {table}",
   ttRoundOf: "Round {round} of {rounds}",
   ttStartsIn: "Your table starts in",
@@ -365,10 +365,10 @@ export const en = {
   ttAutopilotTitle: "Autopilot is playing for you",
   ttAutopilotLine: "Your turns were played for you while you were away.",
   ttImBack: "I'm back",
-  ttLeaveTitle: "Back to the Challenge lobby?",
+  ttLeaveTitle: "Back to the Challenge Lobby?",
   ttLeaveLine: "Your table goes on without you. Autopilot plays your turns until you come back.",
   ttLeaveStay: "Stay at the table",
-  ttLeaveGo: "Challenge lobby",
+  ttLeaveGo: "Challenge Lobby",
   ttOtherTab: "Your table is open in another tab or on another device.",
   ttPlayHere: "Play here",
   ttReconnecting: "Reconnecting… Your table goes on, and your turns are played for you only if the timer runs out.",
@@ -383,16 +383,16 @@ export const en = {
   ttResultTitle: "Table result",
   ttResultBot: "no place",
   ttResultPoints: { one: "1 point", other: "{count} points" },
-  ttResultLobby: "Challenge lobby",
+  ttResultLobby: "Challenge Lobby",
   ttResultMyTable: "My table",
   ttResultSeconds: "{seconds}s",
-  ttResultLobbyAuto: "The Challenge lobby opens by itself when the count runs out.",
+  ttResultLobbyAuto: "The Challenge Lobby opens by itself when the count runs out.",
   ttResultTableAuto: "Your table opens by itself when the count runs out.",
   ttThroughTitle: "You go on to the {stage}",
   ttThroughSoon: "It starts in a moment, once every table of this stage is done.",
   ttThroughIn: { one: "It starts in about 1 min.", other: "It starts in about {count} min." },
   ttDoneTitle: "You finished {place} at your table",
-  ttDoneLine: "Where you go next shows in the Challenge lobby in a moment.",
+  ttDoneLine: "Where you go next shows in the Challenge Lobby in a moment.",
   ttFinalTitle: "You finished {place} in the final",
   ttFinalPrize: "Your prize: {prize}. It is paid into your wallet within seconds.",
   ttChampionTitle: "You won the Weekly Challenge!",
