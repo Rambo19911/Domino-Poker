@@ -126,6 +126,12 @@ for (const [width, height] of [[1920, 1080], [1000, 756], [850, 700], [820, 1180
     await page.locator(".cupYou").waitFor();
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${dir}/size-${size.name}-arena.png` });
+    if (width <= 1100) {
+      // Here the third column is under the other two: the picture of the layer's foot.
+      await page.locator(".cupKnow").scrollIntoViewIfNeeded();
+      await page.waitForTimeout(200);
+      await page.screenshot({ path: `${dir}/size-${size.name}-arena-foot.png` });
+    }
   });
 }
 

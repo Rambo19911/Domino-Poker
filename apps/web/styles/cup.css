@@ -1128,7 +1128,13 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
   line-height: 1.45;
 }
 
-.cupOverview[data-cancelled] .cupKnow {
+
+/* Where the column is as wide as the layer, what is read line by line keeps a
+   width a line can be read at, and a name stays near its prize. */
+.cupOverview[data-cancelled] .cupKnow,
+.cupPlaces,
+.cupLastFacts,
+.cupLastWord {
   max-width: 520px;
 }
 

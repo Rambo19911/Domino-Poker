@@ -291,6 +291,23 @@ test.describe("the cup's layer", () => {
     });
   }
 
+  for (const [name, state, size] of [
+    ["a column as wide as the window", "afterFinal", { width: 1000, height: 756 }],
+    ["the room the cancelled cup's path left", "cancelled", { width: 1280, height: 720 }]
+  ] as const) {
+    test(`in ${name} the last final keeps every name near its prize`, async ({ page }) => {
+      await openArena(page, STATES[state], size);
+      const places = page.locator(".cupPlaces");
+      await places.scrollIntoViewIfNeeded();
+      const box = await places.boundingBox();
+      expect(box?.width ?? 0).toBeGreaterThan(250);
+      expect(box?.width ?? Infinity).toBeLessThanOrEqual(520);
+      // The facts under the places end at the same edge as the prizes.
+      const facts = await page.locator(".cupLastFacts").boundingBox();
+      expect(facts?.width).toBe(box?.width);
+    });
+  }
+
   test("the last cup draws nothing until a cup has been settled", async ({ page }) => {
     await openArena(page, STATES.notRegistered);
     await expect(page.locator(".cupKnow")).toBeVisible();
