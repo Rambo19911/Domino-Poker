@@ -307,13 +307,21 @@ export class CupConductor {
 
   // ---- the cups ----
 
-  /** A cup that was stopped, by this process or by one before it: said once, and left alone. */
+  /**
+   * A cup that was stopped, by this process or by one before it: said once, and
+   * left alone. The row is the truth: a stop an admin lifted is lifted here at
+   * the next pass, which looks at the cup's numbers again.
+   */
   private stoppedEarlier(row: CupInPlay): boolean {
-    if (row.halted !== null && !this.halted.has(row.cup.id)) {
+    if (row.halted === null) {
+      this.halted.delete(row.cup.id);
+      return false;
+    }
+    if (!this.halted.has(row.cup.id)) {
       this.halted.add(row.cup.id);
       this.log(`[cup] ${row.cup.id}: STOPPED earlier, its numbers did not match. Nothing is done with it until someone has looked.`);
     }
-    return this.halted.has(row.cup.id);
+    return true;
   }
 
   /** `unwritten` is what a cup that stops here is left with, for the line that says so. */

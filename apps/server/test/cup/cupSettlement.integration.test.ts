@@ -382,6 +382,20 @@ describeIfPostgres("Weekly Cup: a cup's money is settled once (real PostgreSQL)"
     await expectPaid(finalists);
   });
 
+  it("a stop lifted while the server runs is seen by its next pass: the numbers are looked at again, without a restart", async () => {
+    const finalists = await world.finishedCup(9, 2);
+    await world.rows(`UPDATE cup_entries SET final_place = 1 WHERE cup_id = $1 AND final_place = 2`, [CUP_ID]);
+    await wake();
+    await world.rows(`UPDATE cup_entries SET final_place = 2 WHERE cup_id = $1 AND user_id = $2`, [CUP_ID, finalists[1]]);
+    await wake();
+    expect(await world.cup()).toMatchObject({ state: "finished" });
+
+    await world.rows(`UPDATE cups SET halted = NULL WHERE id = $1`, [CUP_ID]);
+    await wake();
+
+    await expectPaid(finalists);
+  });
+
   it("a registration that stopped half way holds a fee in a finished cup: registration returns it in the same turn, and the cup is paid from the fees of who was in it", async () => {
     const finalists = await world.finishedCup(9, 2);
     // The account's fee was taken as the cup began, and its registration never finished.
