@@ -22,7 +22,7 @@ export interface ViewInput {
   readonly guest?: boolean;
   readonly entries?: number;
   readonly checkedIn?: number;
-  readonly cancelReason?: cup.CancelReason;
+  readonly cancelReason?: cup.CupCancelReason;
   /** The cup that was settled last, as the database holds it. */
   readonly last?: cup.OverCup;
   /** What the rows of that cup say of the account. */

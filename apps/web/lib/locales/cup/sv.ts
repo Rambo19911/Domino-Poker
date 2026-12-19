@@ -123,6 +123,7 @@ export const sv = {
   ovCancelledWhy: "En cup spelas bara om tillräckligt många spelare checkar in. Minsta antal: {min}.",
   ovCancelledStartMissed: "Servern låg nere vid starten, så cupen kunde inte börja. Alla insatser har betalats tillbaka.",
   ovCancelledServerDown: "Servern låg nere för länge under spelet, så cupen stoppades. Alla insatser har betalats tillbaka.",
+  ovCancelledAdmin: "Inställd av arrangören. Alla anmälningsavgifter har betalats tillbaka.",
   unitDays: { one: "dag", other: "dagar" },
   unitHours: { one: "timme", other: "timmar" },
   unitMinutes: "min",

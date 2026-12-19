@@ -123,6 +123,7 @@ export const de = {
   ovCancelledWhy: "Ein Pokal wird nur gespielt, wenn genug Spieler einchecken. Mindestzahl: {min}.",
   ovCancelledStartMissed: "Der Server war beim Start ausgefallen, daher konnte der Pokal nicht beginnen. Jedes Startgeld wurde erstattet.",
   ovCancelledServerDown: "Der Server war während des Spiels zu lange ausgefallen, daher wurde der Pokal abgebrochen. Jedes Startgeld wurde erstattet.",
+  ovCancelledAdmin: "Vom Veranstalter abgesagt. Alle Startgebühren wurden zurückerstattet.",
   unitDays: { one: "Tag", other: "Tage" },
   unitHours: { one: "Stunde", other: "Stunden" },
   unitMinutes: "Min.",

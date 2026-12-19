@@ -123,6 +123,7 @@ export const hu = {
   ovCancelledWhy: "A kupát csak akkor rendezzük meg, ha elég játékos igazol vissza. Minimum: {min}.",
   ovCancelledStartMissed: "A szerver a kezdéskor nem működött, ezért a kupa nem indulhatott el. Minden nevezési díjat visszatérítettünk.",
   ovCancelledServerDown: "A szerver játék közben túl sokáig nem működött, ezért a kupát leállítottuk. Minden nevezési díjat visszatérítettünk.",
+  ovCancelledAdmin: "A szervező lemondta. Minden nevezési díjat visszafizettünk.",
   unitDays: { one: "nap", other: "nap" },
   unitHours: { one: "óra", other: "óra" },
   unitMinutes: "perc",

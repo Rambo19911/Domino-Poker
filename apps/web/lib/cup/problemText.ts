@@ -49,7 +49,7 @@ export function staleText(failure: CupFailure, t: CupTexts): string {
 }
 
 /** Why a cup was cancelled, in words; null where this client has none for the reason. */
-export function cancelText(reason: shared.CancelReason | null, t: CupTexts): string | null {
+export function cancelText(reason: shared.CupCancelReason | null, t: CupTexts): string | null {
   switch (reason) {
     case null:
       return null;
@@ -59,5 +59,7 @@ export function cancelText(reason: shared.CancelReason | null, t: CupTexts): str
       return t("ovCancelledStartMissed");
     case "server_down":
       return t("ovCancelledServerDown");
+    case "admin":
+      return t("ovCancelledAdmin");
   }
 }

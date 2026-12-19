@@ -123,6 +123,7 @@ export const pt = {
   ovCancelledWhy: "Uma taça só se joga quando há jogadores suficientes com presença confirmada. Mínimo: {min}.",
   ovCancelledStartMissed: "O servidor estava em baixo no início, por isso a taça não pôde começar. Todas as taxas de entrada foram devolvidas.",
   ovCancelledServerDown: "O servidor esteve em baixo demasiado tempo durante o jogo, por isso a taça foi interrompida. Todas as taxas de entrada foram devolvidas.",
+  ovCancelledAdmin: "Cancelada pelo organizador. Todas as inscrições foram devolvidas.",
   unitDays: { one: "dia", other: "dias" },
   unitHours: { one: "hora", other: "horas" },
   unitMinutes: "min",

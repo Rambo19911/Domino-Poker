@@ -268,7 +268,7 @@ function Path({ cup, t, f }: Omit<OverviewProps, "now">) {
  * The outcome of the last settled cup. Draws nothing while the server sends
  * none: see `lastCup` in the cup's model.
  */
-function Why({ reason, t }: { readonly reason: shared.CancelReason | null; readonly t: CupTexts }) {
+function Why({ reason, t }: { readonly reason: shared.CupCancelReason | null; readonly t: CupTexts }) {
   const why = cancelText(reason, t);
   return why === null ? null : <p className="cupFine">{why}</p>;
 }

@@ -123,6 +123,7 @@ export const it = {
   ovCancelledWhy: "Una coppa si gioca solo se abbastanza giocatori fanno il check-in. Minimo: {min}.",
   ovCancelledStartMissed: "Il server era fuori servizio all'inizio, quindi la coppa non è potuta partire. Tutte le quote d'ingresso sono state restituite.",
   ovCancelledServerDown: "Il server è rimasto fuori servizio troppo a lungo durante il gioco, quindi la coppa è stata fermata. Tutte le quote d'ingresso sono state restituite.",
+  ovCancelledAdmin: "Annullata dall'organizzatore. Tutte le quote d'iscrizione sono state restituite.",
   unitDays: { one: "giorno", other: "giorni" },
   unitHours: { one: "ora", other: "ore" },
   unitMinutes: "min",

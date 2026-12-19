@@ -123,6 +123,7 @@ export const da = {
   ovCancelledWhy: "En cup spilles kun, når nok spillere tjekker ind. Minimum: {min}.",
   ovCancelledStartMissed: "Serveren var nede ved starten, så cuppen kunne ikke begynde. Alle deltagergebyrer er refunderet.",
   ovCancelledServerDown: "Serveren var nede for længe under spillet, så cuppen blev stoppet. Alle deltagergebyrer er refunderet.",
+  ovCancelledAdmin: "Aflyst af arrangøren. Alle indskud er betalt tilbage.",
   unitDays: { one: "dag", other: "dage" },
   unitHours: { one: "time", other: "timer" },
   unitMinutes: "min.",

@@ -65,7 +65,7 @@ export type LastCup = {
   | {
       readonly outcome: "cancelled";
       /** Null for a reason this client has no words for. */
-      readonly reason: cup.CancelReason | null;
+      readonly reason: cup.CupCancelReason | null;
       /** The fee that came back to the one who looks; null if they held no place. */
       readonly refund: number | null;
     }
@@ -86,7 +86,7 @@ export interface CupModel {
   readonly prizePool: number;
   readonly prizes: readonly CupPrize[];
   /** Why the cup was cancelled; null if it was not, or for a reason this client has no words for. */
-  readonly cancelReason: cup.CancelReason | null;
+  readonly cancelReason: cup.CupCancelReason | null;
   /** Accounts that hold a place. */
   readonly entries: number;
   /** Null until check-in opens; from the start on, the field that was drawn. */
@@ -169,8 +169,8 @@ export function weekOf(id: string): number | null {
 }
 
 /** A reason a later server may add is not one this client can put into words. */
-function knownReason(reason: string | null): cup.CancelReason | null {
-  return cup.CANCEL_REASONS.find((known) => known === reason) ?? null;
+function knownReason(reason: string | null): cup.CupCancelReason | null {
+  return cup.CUP_CANCEL_REASONS.find((known) => known === reason) ?? null;
 }
 
 function lastCup(last: cup.SettledCup, mine: cup.SettledEntry | undefined): LastCup {

@@ -123,6 +123,7 @@ export const es = {
   ovCancelledWhy: "Una copa solo se juega si suficientes jugadores confirman su asistencia. Mínimo: {min}.",
   ovCancelledStartMissed: "El servidor estaba caído al inicio, así que la copa no pudo empezar. Se han devuelto todas las cuotas de entrada.",
   ovCancelledServerDown: "El servidor estuvo caído demasiado tiempo durante el juego, así que la copa se detuvo. Se han devuelto todas las cuotas de entrada.",
+  ovCancelledAdmin: "Cancelada por el organizador. Se han devuelto todas las inscripciones.",
   unitDays: { one: "día", other: "días" },
   unitHours: { one: "hora", other: "horas" },
   unitMinutes: "min",

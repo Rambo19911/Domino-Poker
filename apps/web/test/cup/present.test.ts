@@ -329,6 +329,10 @@ describe("why a cup was cancelled, in words", () => {
     );
   });
 
+  it("says the organiser cancelled it by hand, and that the fees came back", () => {
+    expect(cancelText("admin", t)).toBe("Cancelled by the organiser. Every entry fee has been returned.");
+  });
+
   it("says nothing where it has no words for the reason", () => {
     expect(cancelText(null, t)).toBeNull();
   });

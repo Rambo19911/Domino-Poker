@@ -123,6 +123,7 @@ export const lt = {
   ovCancelledWhy: "Taurė vyksta tik tada, kai dalyvavimą patvirtina pakankamai žaidėjų. Minimumas: {min}.",
   ovCancelledStartMissed: "Starto metu serveris neveikė, todėl taurė negalėjo prasidėti. Visi dalyvio mokesčiai grąžinti.",
   ovCancelledServerDown: "Žaidimo metu serveris per ilgai neveikė, todėl taurė sustabdyta. Visi dalyvio mokesčiai grąžinti.",
+  ovCancelledAdmin: "Organizatorius atšaukė taurę. Visi dalyvio mokesčiai grąžinti.",
   unitDays: { one: "diena", few: "dienos", other: "dienų" },
   unitHours: { one: "valanda", few: "valandos", other: "valandų" },
   unitMinutes: "min.",
