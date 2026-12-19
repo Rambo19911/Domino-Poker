@@ -689,6 +689,23 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
   text-decoration: underline;
 }
 
+/* A person's picture (components/cup/CupPlayerAvatar.tsx): drawn as the
+   leaderboard and the multiplayer seats draw it, round and covering, with the
+   size given on the element. The viewer's own is ringed in the accent. */
+.cupAvatar {
+  flex: 0 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid rgb(var(--primary-rgb) / 0.5);
+  background: rgb(var(--primary-rgb) / 0.12);
+  user-select: none;
+}
+
+.cupAvatar[data-own] {
+  border-color: transparent;
+  box-shadow: 0 0 0 2px rgb(var(--primary-rgb) / 0.9);
+}
+
 .cupYou {
   display: flex;
   flex-wrap: wrap;
@@ -736,7 +753,7 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
   color: var(--cup-out);
 }
 
-.cupYou[data-tone="out"] .uiAvatar {
+.cupYou[data-tone="out"] .cupAvatar {
   filter: grayscale(1);
   opacity: 0.7;
 }
@@ -2019,7 +2036,7 @@ button.cupCard {
   color: rgb(var(--text-primary-rgb) / 0.5);
 }
 
-.cupSeat[data-fate="out"] .uiAvatar {
+.cupSeat[data-fate="out"] .cupAvatar {
   filter: grayscale(1);
   opacity: 0.6;
 }

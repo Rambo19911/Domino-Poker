@@ -16,7 +16,6 @@ import type { CupTableApi } from "../../lib/cup/table/useCupTable";
 import { noticeText } from "../../lib/cup/table/tableWords";
 import type { Locale } from "../../lib/i18n";
 import { LOGO_SRC } from "../../lib/site";
-import { Avatar } from "../ui/Avatar";
 import { Button } from "../ui/Button";
 import { panelId, tabId, Tabs } from "../ui/Tabs";
 import { Presence, PresenceContext } from "../usePresence";
@@ -26,6 +25,7 @@ import { ownTable } from "../../lib/cup/ownTable";
 import { CupChampions } from "./CupChampions";
 import { CupRegisterConfirm, CupWithdrawConfirm } from "./CupConfirm";
 import { CupOverview } from "./CupOverview";
+import { CupAvatar } from "./CupPlayerAvatar";
 import { CupPlayers } from "./CupPlayers";
 import { CupRules } from "./CupRules";
 import { CupStatusBar } from "./CupStatusBar";
@@ -66,7 +66,7 @@ export function CupArena({
   /** The app's own word for "Cancel". */
   readonly cancelLabel: string;
   /** The signed-in account, or null for a guest. */
-  readonly viewer: { readonly id: string; readonly name: string; readonly avatarSrc: string | null } | null;
+  readonly viewer: { readonly id: string; readonly name: string; readonly avatarSrc: string } | null;
   readonly origin: ArenaOrigin;
   readonly tab: CupTab;
   readonly onTab: (tab: CupTab) => void;
@@ -234,7 +234,7 @@ export function CupArena({
                 />
               ) : data.status === "loading" ? (
                 <div className="cupYou cupYouWaiting" aria-hidden="true">
-                  <Avatar name={viewer?.name ?? null} src={viewer?.avatarSrc ?? null} size={38} own />
+                  {viewer !== null ? <CupAvatar src={viewer.avatarSrc} size={38} own /> : null}
                   <div className="cupYouWords">
                     <i />
                     <i />

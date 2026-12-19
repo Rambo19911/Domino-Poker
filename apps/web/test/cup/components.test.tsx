@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { clockText, Countdown } from "../../components/cup/Countdown";
-import { Avatar, hueOf, initialsOf } from "../../components/ui/Avatar";
+import { CupAvatar, CupPlayerAvatar } from "../../components/cup/CupPlayerAvatar";
 import { nextIndex, Tabs } from "../../components/ui/Tabs";
 import { countdownClock } from "../../lib/text/format";
 
@@ -64,37 +64,31 @@ describe("Countdown: the time left, drawn again only when the shown second chang
   });
 });
 
-describe("Avatar", () => {
-  it("takes initials from the letters and digits of a name", () => {
-    expect(initialsOf("Marta")).toBe("MA");
-    expect(initialsOf("domino_wolf")).toBe("DO");
-    expect(initialsOf("ž-Ēriks")).toBe("ŽĒ");
-    expect(initialsOf("7")).toBe("7");
-    expect(initialsOf("__")).toBe("");
+describe("a person's picture in the cup, as every other game draws it", () => {
+  const srcOf = (container: HTMLElement): string | null | undefined => container.querySelector("img")?.getAttribute("src");
+
+  it("draws the picture the account chose, the default one too: no initials, no empty circle", () => {
+    const preset = render(<CupPlayerAvatar player={{ u: "u1", n: "Marta", a: "avatar-07" }} size={22} />);
+    expect(srcOf(preset.container)).toBe("/assets/avatars/avatar-07.svg");
+    expect(preset.container.textContent).toBe("");
+    cleanup();
+    const first = render(<CupPlayerAvatar player={{ u: "u2", n: "Girts", a: "avatar-01" }} size={22} />);
+    expect(srcOf(first.container)).toBe("/assets/avatars/avatar-01.svg");
+    expect(first.container.textContent).toBe("");
   });
 
-  it("gives the same name the same hue, inside the circle of hues", () => {
-    expect(hueOf("Marta")).toBe(hueOf("Marta"));
-    expect(hueOf("Marta")).not.toBe(hueOf("Girts"));
-    for (const name of ["", "a", "Marta", "domino_wolf", "Ž".repeat(40)]) {
-      expect(hueOf(name)).toBeGreaterThanOrEqual(0);
-      expect(hueOf(name)).toBeLessThan(360);
-    }
+  it("draws an uploaded picture from the server, at its version", () => {
+    const { container } = render(<CupPlayerAvatar player={{ u: "u1", n: "Marta", a: "custom:u1:42" }} size={34} />);
+    expect(srcOf(container)).toMatch(/\/auth\/avatar\/u1\?v=42$/u);
   });
 
-  it("shows the picture, and the initials once the picture fails to load", () => {
-    const { container } = render(<Avatar name="Marta" src="/avatars/a.webp" />);
-    const picture = container.querySelector("img");
-    expect(picture?.getAttribute("src")).toBe("/avatars/a.webp");
-    fireEvent.error(picture as HTMLImageElement);
-    expect(container.querySelector("img")).toBeNull();
-    expect(container.textContent).toBe("MA");
-  });
-
-  it("shows a plain figure for a guest, and is hidden from assistive technology", () => {
-    const { container } = render(<Avatar name={null} />);
-    expect(container.querySelector("svg")).not.toBeNull();
-    expect(container.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
+  it("keeps its size, loads late in a long list, rings the viewer's own, and is hidden from assistive technology", () => {
+    const { container } = render(<CupAvatar src="/assets/avatars/avatar-03.svg" size={34} own />);
+    const picture = container.querySelector("img")!;
+    expect([picture.getAttribute("width"), picture.getAttribute("height"), picture.getAttribute("loading")]).toEqual(["34", "34", "lazy"]);
+    expect(picture.getAttribute("aria-hidden")).toBe("true");
+    expect(picture.getAttribute("alt")).toBe("");
+    expect(picture.hasAttribute("data-own")).toBe(true);
   });
 });
 

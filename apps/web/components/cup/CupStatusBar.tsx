@@ -3,10 +3,10 @@
 import type { CupCommand } from "../../lib/cup/cupApi";
 import type { CupTexts } from "../../lib/cup/texts";
 import type { YouAction, YouBar } from "../../lib/cup/youBar";
-import { Avatar } from "../ui/Avatar";
 import { Button } from "../ui/Button";
 
 import { clockText, Countdown } from "./Countdown";
+import { CupAvatar } from "./CupPlayerAvatar";
 
 /** The command a bar action sends by itself; the others open something first. */
 const SENDS: Partial<Record<YouAction, CupCommand>> = { "check-in": "check-in" };
@@ -27,7 +27,7 @@ export function CupStatusBar({
 }: {
   readonly bar: YouBar;
   /** The signed-in account, or null for a guest. */
-  readonly viewer: { readonly name: string; readonly avatarSrc: string | null } | null;
+  readonly viewer: { readonly name: string; readonly avatarSrc: string } | null;
   readonly t: CupTexts;
   readonly now: () => number;
   readonly pending: CupCommand | null;
@@ -38,7 +38,7 @@ export function CupStatusBar({
   const action = bar.action;
   return (
     <div className="cupYou" data-tone={bar.tone}>
-      <Avatar name={viewer?.name ?? null} src={viewer?.avatarSrc ?? null} size={38} own />
+      {viewer !== null ? <CupAvatar src={viewer.avatarSrc} size={38} own /> : null}
       <div className="cupYouWords" role="status">
         <b>{bar.title}</b>
         <span>{bar.line}</span>

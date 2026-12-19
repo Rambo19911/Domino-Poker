@@ -195,7 +195,10 @@ describe("the Players tab", () => {
 
     expect(players).toHaveBeenCalledWith({ filter: "all" });
     expect(document.querySelectorAll(".cupPerson")).toHaveLength(page.length);
-    expect(document.querySelector(".cupPerson[data-mine]")?.textContent).toBe("CUcup_p1Heats, table 9");
+    expect(document.querySelector(".cupPerson[data-mine]")?.textContent).toBe("cup_p1Heats, table 9");
+    // Every person is drawn with the picture of their avatar key, the viewer's own ringed.
+    expect(document.querySelectorAll(".cupPerson img.cupAvatar")).toHaveLength(document.querySelectorAll(".cupPerson").length);
+    expect(document.querySelector(".cupPerson[data-mine] img.cupAvatar")?.hasAttribute("data-own")).toBe(true);
     expect(screen.getByText("101 players, 101 still in")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Show more" })).toBeTruthy();
   });
@@ -273,8 +276,8 @@ describe("the Champions tab", () => {
     await act(async () => undefined);
 
     expect([...document.querySelectorAll(".cupChampionTable tbody tr")].map((row) => row.textContent)).toEqual([
-      "Week 52CUcup_p49190,000",
-      "Week 51CUcup_p49190,000"
+      "Week 52cup_p49190,000",
+      "Week 51cup_p49190,000"
     ]);
     expect(screen.getByText("2 cups")).toBeTruthy();
   });
