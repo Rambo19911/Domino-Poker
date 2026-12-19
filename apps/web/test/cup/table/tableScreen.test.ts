@@ -1,7 +1,7 @@
 import type { cup } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { arenaNotice, canGoToTable, cancelledCup, minutesToNextStage, tableScreen, type TableFacts } from "../../../lib/cup/table/tableScreen";
+import { arenaNotice, canGoToTable, cancelledCup, chatTable, minutesToNextStage, tableScreen, type TableFacts } from "../../../lib/cup/table/tableScreen";
 import { EMPTY_TABLES, reduceTables, type TableAction, type TableState } from "../../../lib/cup/table/tableState";
 
 import { KEY, NEXT_KEY, OTHER_KEY, RESULT, closedFrame, publicFrame, reply, seatFrame, seatsOf, watchEndedFrame } from "./messages";
@@ -141,6 +141,20 @@ describe("what the arena is told", () => {
     const seated = reduceTables(ended, frame(seatFrame({ key: NEXT_KEY, v: 2 ** 32 }), 9_050));
     expect(seated.shown).toBe("seat");
     expect(arenaNotice(seated, 9_100)).toBeNull();
+  });
+});
+
+describe("where a chat line goes", () => {
+  it("goes to the table on the screen: the result's table while it stays, then the next", () => {
+    const over = run(frame(seatFrame({ v: 10 })), frame(seatFrame({ v: 11, result: RESULT, moment: { kind: "over" } })));
+    const nextCame = reduceTables(over, frame(seatFrame({ key: NEXT_KEY, v: 1 })));
+    expect(chatTable(nextCame)).toEqual(KEY);
+    expect(chatTable(reduceTables(nextCame, { type: "leave" }))).toEqual(NEXT_KEY);
+  });
+
+  it("goes to the watched table while it is shown, and nowhere on the arena", () => {
+    expect(chatTable(run(frame(seatFrame()), { type: "watch", key: OTHER_KEY, requestId: "w1" }))).toEqual(OTHER_KEY);
+    expect(chatTable(EMPTY_TABLES)).toBeNull();
   });
 });
 

@@ -151,6 +151,13 @@ export function cancelledCup(cupId: string, model: CupModel | null): TableFacts[
   return last !== null && last.outcome === "cancelled" && last.week !== null && last.week === weekOf(cupId) ? { reason: last.reason } : null;
 }
 
+/** The table whose chat the screen shows, where a line written goes; null on the arena. */
+export function chatTable(state: TableState): cup.TableKey | null {
+  if (state.shown === "watch") return state.watch?.key ?? null;
+  const own = state.shown === "seat" ? (state.ended ?? state.seat) : null;
+  return own === null ? null : { cupId: own.message.view.cupId, stage: own.message.view.stage, tableNo: own.message.view.tableNo };
+}
+
 /** "Go to my table": the account's table is live here, not over, and not on the screen already. */
 export function canGoToTable(state: TableState): boolean {
   const seat = state.seat;

@@ -7,7 +7,7 @@ import type { LinkState } from "../../live/sharedConnection";
 import type { MoveIntent } from "../../mp/MultiplayerClient";
 import type { UseCup } from "../useCup";
 
-import { arenaNotice, canGoToTable, cancelledCup, tableScreen, type TableFacts, type TableScreen } from "./tableScreen";
+import { arenaNotice, canGoToTable, cancelledCup, chatTable, tableScreen, type TableFacts, type TableScreen } from "./tableScreen";
 import { EMPTY_TABLES, reduceTables, type TableNotice, type TableState } from "./tableState";
 
 /**
@@ -115,7 +115,7 @@ export function useCupTable(cupApi: UseCup, identity: string | null, playHere: (
   const seatKey = state.seat?.message.view;
   const turnId = state.seat?.message.view.game.turnId;
   const seatTable = seatKey === undefined ? null : { cupId: seatKey.cupId, stage: seatKey.stage, tableNo: seatKey.tableNo };
-  const shownTable = state.shown === "watch" ? (state.watch?.key ?? null) : seatTable;
+  const shownTable = chatTable(state);
 
   const turn = (make: (base: { requestId: string; table: cup.TableKey; turnId: string }) => cup.TableClientMessage): void => {
     if (seatTable === null || turnId === undefined) return;
