@@ -398,6 +398,15 @@
   line-height: 1.45;
 }
 
+.cupTableEndPrize {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: 14px;
+  color: var(--cup-gold);
+  font-weight: 700;
+}
+
 .cupTableEndBot {
   display: inline-grid;
   place-items: center;

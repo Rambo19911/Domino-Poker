@@ -112,7 +112,9 @@ function ShownTable({
   });
 
   const outcome = screen.ending?.kind === "result" && model !== null ? outcomeOf(screen.ending.result, held, model, live, viewerId) : null;
-  const rows = screen.ending?.kind === "result" ? rankingRows(screen.ending.result, view.seats, t("botLabel"), viewerId) : [];
+  const prizes = model === null ? null : prizesOf(model);
+  const rows =
+    screen.ending?.kind === "result" ? rankingRows(screen.ending.result, view.seats, t("botLabel"), viewerId, stageRow?.stage.rule === "final" ? prizes : null) : [];
   const winnerName = rows.find((row) => row.place === 1)?.name ?? null;
 
   const askLeave = (): void => {
@@ -350,6 +352,11 @@ function outcomeOf(
     race: own?.race ?? null,
     next: model.stages[view.stage + 1]?.stage ?? null,
     minutes: topic === null ? 0 : minutesToNextStage(topic, stageRow?.stage.rounds ?? view.game.totalRounds),
-    prizes: [...model.prizes].sort((a, b) => a.place - b.place).map((prize) => prize.amount)
+    prizes: prizesOf(model)
   });
+}
+
+/** The cup's prizes, first place first. */
+function prizesOf(model: NonNullable<Extract<UseCup["data"], { status: "ready" }>["cup"]>): readonly number[] {
+  return [...model.prizes].sort((a, b) => a.place - b.place).map((prize) => prize.amount);
 }

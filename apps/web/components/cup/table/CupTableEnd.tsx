@@ -6,7 +6,8 @@ import { stageName } from "../../../lib/cup/stageText";
 import type { MatchOutcome, RankingRow } from "../../../lib/cup/table/matchOutcome";
 import type { TableEnding } from "../../../lib/cup/table/tableScreen";
 import type { CupTexts } from "../../../lib/cup/texts";
-import type { CountdownParts } from "../../../lib/text/format";
+import { formatNumber, type CountdownParts } from "../../../lib/text/format";
+import { CoinGif } from "../../CoinGif";
 import { Dialog } from "../../Dialog";
 import { WinnerGif } from "../../WinnerGif";
 import { BotMark } from "../BotMark";
@@ -64,7 +65,15 @@ export function CupTableEnd({
                   {row.name}
                   {row.place === null ? <span className="cupTableEndNoPlace"> · {t("ttResultBot")}</span> : null}
                 </dt>
-                <dd>{t("ttResultPoints", { count: row.points })}</dd>
+                <dd>
+                  {t("ttResultPoints", { count: row.points })}
+                  {row.prize !== null ? (
+                    <span className="cupTableEndPrize">
+                      <CoinGif className="cupCoin" />
+                      {formatNumber(f.locale, row.prize)}
+                    </span>
+                  ) : null}
+                </dd>
               </div>
             ))}
           </dl>

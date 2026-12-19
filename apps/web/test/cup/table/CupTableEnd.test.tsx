@@ -17,9 +17,9 @@ afterEach(cleanup);
 describe("a table's result", () => {
   it("gives a bot that scored most no number: places count people only, and the first person is place 1", () => {
     const rows: RankingRow[] = [
-      { seat: 3, place: null, name: "Bot", points: 130, mine: false },
-      { seat: 0, place: 1, name: "cup_owner", points: 105, mine: true },
-      { seat: 2, place: 2, name: "cup_phone", points: 65, mine: false }
+      { seat: 3, place: null, name: "Bot", points: 130, mine: false, prize: null },
+      { seat: 0, place: 1, name: "cup_owner", points: 105, mine: true, prize: null },
+      { seat: 2, place: 2, name: "cup_phone", points: 65, mine: false, prize: null }
     ];
     render(
       <CupTableEnd

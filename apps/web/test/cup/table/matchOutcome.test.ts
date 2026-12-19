@@ -50,12 +50,17 @@ describe("what a finished match means to the one who looks", () => {
 
 describe("the ranking of a finished table", () => {
   it("lists the seats best first with the frozen names, the bot without a place", () => {
-    expect(rankingRows(RESULT, seatsOf(), "Bot", ME)).toEqual([
-      { seat: 0, place: 1, name: "Marta", points: 140, mine: true },
-      { seat: 1, place: null, name: "Bot", points: 120, mine: false },
-      { seat: 3, place: 2, name: "Cids", points: 90, mine: false },
-      { seat: 2, place: 3, name: "Aleks77", points: 40, mine: false }
+    expect(rankingRows(RESULT, seatsOf(), "Bot", ME, null)).toEqual([
+      { seat: 0, place: 1, name: "Marta", points: 140, mine: true, prize: null },
+      { seat: 1, place: null, name: "Bot", points: 120, mine: false, prize: null },
+      { seat: 3, place: 2, name: "Cids", points: 90, mine: false, prize: null },
+      { seat: 2, place: 3, name: "Aleks77", points: 40, mine: false, prize: null }
     ]);
+  });
+
+  it("gives each place its prize in the final, and a bot none", () => {
+    const rows = rankingRows(RESULT, seatsOf(), "Bot", ME, [190_000, 95_000, 57_000, 38_000]);
+    expect(rows.map((row) => row.prize)).toEqual([190_000, null, 95_000, 57_000]);
   });
 });
 

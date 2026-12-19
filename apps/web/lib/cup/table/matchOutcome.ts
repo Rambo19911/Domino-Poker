@@ -70,23 +70,28 @@ export interface RankingRow {
   readonly name: string;
   readonly points: number;
   readonly mine: boolean;
+  /** The place's prize, in the final; null elsewhere and for a bot. */
+  readonly prize: number | null;
 }
 
-/** The table's result best first, with the names frozen at the draw. */
+/** The table's result best first, with the names frozen at the draw; `prizes` (first place first) only for the final. */
 export function rankingRows(
   result: cup.TableResultView,
   seats: cup.SeatTableMessage["view"]["seats"],
   botLabel: string,
-  viewerId: string | null
+  viewerId: string | null,
+  prizes: readonly number[] | null
 ): readonly RankingRow[] {
   return result.ranking.map((row) => {
     const seat = seats[row.seat];
+    const place = row.kind === "user" ? row.place : null;
     return {
       seat: row.seat,
-      place: row.kind === "user" ? row.place : null,
+      place,
       name: seat?.kind === "user" ? seat.displayName : botLabel,
       points: row.points,
-      mine: row.kind === "user" && row.userId === viewerId
+      mine: row.kind === "user" && row.userId === viewerId,
+      prize: place === null || prizes === null ? null : (prizes[place - 1] ?? null)
     };
   });
 }
