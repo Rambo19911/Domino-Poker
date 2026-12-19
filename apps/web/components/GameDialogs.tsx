@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { calculateRoundScore, getStandings, getWinner } from "@domino-poker/core";
 import type { DominoTile, GameState } from "@domino-poker/core";
 import type { AppStrings } from "../lib/i18n";
+import type { TablePlace } from "../lib/mp/tablePlace";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { CoinGif } from "./CoinGif";
 import { Dialog } from "./Dialog";
@@ -11,9 +12,12 @@ import { WinnerGif } from "./WinnerGif";
 
 export function BidDialog({
   labels,
+  place,
   onBid
 }: {
   readonly labels: AppStrings;
+  /** Over the table's centre (`lib/mp/tablePlace.ts`); centred in the window without it. */
+  readonly place?: TablePlace | undefined;
   readonly onBid: (bid: number) => void;
 }) {
   return (
@@ -21,6 +25,7 @@ export function BidDialog({
       ariaLabelledBy="bid-dialog-title"
       className="bidDialog"
       transparent
+      place={place}
     >
       <h2 id="bid-dialog-title">{labels.bidPrompt}</h2>
       <div className="bidGrid">

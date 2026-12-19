@@ -10,7 +10,8 @@ export function Dialog({
   className,
   onEscape,
   resetScrollOnMount = false,
-  transparent = false
+  transparent = false,
+  place
 }: {
   readonly ariaLabelledBy: string;
   readonly children: ReactNode;
@@ -18,6 +19,8 @@ export function Dialog({
   readonly onEscape?: () => void;
   readonly resetScrollOnMount?: boolean;
   readonly transparent?: boolean;
+  /** Drawn with its centre on this point and at this scale, in window pixels; centred in the window without it. */
+  readonly place?: { readonly x: number; readonly y: number; readonly scale: number } | undefined;
 }) {
   const dialogRef = useDialogFocus<HTMLElement>(onEscape);
   // "open" pēc noklusējuma (bez `Presence` ietinēja); "closing" palaiž izejas CSS.
@@ -40,9 +43,13 @@ export function Dialog({
     <div
       className={`modalBackdrop ${transparent ? "transparentBackdrop" : ""}`}
       data-state={presenceStatus}
+      data-placed={place === undefined ? undefined : ""}
     >
       {/* Ietinējs proporcionālai mērogošanai mobilajā (desktopā display:contents — bez ietekmes). */}
-      <div className="modalScale">
+      <div
+        className="modalScale"
+        style={place === undefined ? undefined : { left: place.x, top: place.y, transform: `translate(-50%, -50%) scale(${place.scale})` }}
+      >
         {/* Glass tēma centralizēta ŠEIT — VISI dialogi to saņem konsekventi (Fāze 4);
             atsevišķi dialogi vairs neopt-in pa vienam. */}
         <section

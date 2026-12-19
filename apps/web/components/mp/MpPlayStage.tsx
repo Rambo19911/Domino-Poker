@@ -13,8 +13,9 @@ import { BidDialog, NumberDialog } from "../GameDialogs";
 import { Presence } from "../usePresence";
 import { MpMobileTable } from "./MpMobileTable";
 import { MpDesktopTable } from "./MpDesktopTable";
-import { useIsPhonePortrait } from "../../lib/mobileStage";
+import { useIsPhonePortrait, useMobileStageLayout } from "../../lib/mobileStage";
 import { useStageContainLayout } from "../../lib/mp/desktopStage";
+import { desktopTablePlace, phoneTablePlace } from "../../lib/mp/tablePlace";
 import { useTrickFreeze } from "../../lib/mp/useTrickFreeze";
 
 /**
@@ -57,6 +58,7 @@ export function MpPlayStage({
   // Desktop skatuves ģeometriju rēķina BEZNOSACĪJUMA (tāpat kā iepriekš), lai resize
   // klausītāju dzīves cikls nemainās, kad pārslēdzas mobile/desktop ceļš.
   const stageLayout = useStageContainLayout();
+  const phoneLayout = useMobileStageLayout();
   const isPhonePortrait = useIsPhonePortrait();
   const [pendingNumberTile, setPendingNumberTile] = useState<DominoTile | null>(null);
   const nowMs = useNowMs(table.deadlineAt !== undefined || table.preGameStartsAt !== undefined);
@@ -165,6 +167,7 @@ export function MpPlayStage({
       <Presence open={table.turnAction === "bid" && interactive}>
         <BidDialog
           labels={t}
+          place={isPhonePortrait ? phoneTablePlace(phoneLayout) : desktopTablePlace(stageLayout)}
           onBid={(bid) => {
             audio.play("bidClick");
             onSubmitBid(bid);

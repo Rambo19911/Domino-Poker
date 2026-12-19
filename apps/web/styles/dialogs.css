@@ -52,6 +52,15 @@
   pointer-events: auto;
 }
 
+/* Dialogs drawn over a point (`Dialog` `place`: the MP table's centre, see
+   `lib/mp/tablePlace.ts`): the wrapper is placed by its centre and scaled from
+   it with inline `left`/`top`/`transform`, which win over the phone's rules below. */
+.modalBackdrop[data-placed] > .modalScale {
+  display: block;
+  position: absolute;
+  transform-origin: center center;
+}
+
 .bidDialog {
   width: 420px;
   height: 260px;
