@@ -6,6 +6,7 @@ import { clockText, Countdown } from "../../components/cup/Countdown";
 import { CupAvatar, CupPlayerAvatar } from "../../components/cup/CupPlayerAvatar";
 import { CupStatusBar } from "../../components/cup/CupStatusBar";
 import { cupTexts } from "../../lib/cup/texts";
+import type { YouBar } from "../../lib/cup/youBar";
 import { nextIndex, Tabs } from "../../components/ui/Tabs";
 import { countdownClock } from "../../lib/text/format";
 
@@ -94,8 +95,41 @@ describe("a person's picture in the cup, as every other game draws it", () => {
   });
 });
 
+describe("the you-bar's short word, for a phone", () => {
+  const base = { tone: "good", title: "You're checked in", line: "The draw is at 20:00.", countdown: null, fact: null, action: null } as const;
+  const draw = (bar: YouBar, problem: string | null = null) =>
+    render(
+      <CupStatusBar
+        bar={bar}
+        viewer={{ name: "Marta", avatarSrc: "/assets/avatars/avatar-09.svg" }}
+        t={cupTexts("en")}
+        now={() => 0}
+        pending={null}
+        problem={problem}
+        onAction={vi.fn()}
+      />
+    ).container;
+
+  it("is drawn beside the picture, while the whole words stay for assistive technology", () => {
+    const container = draw({ ...base, short: "Checked in" });
+    const word = container.querySelector(".cupYouShort");
+    expect(word?.textContent).toBe("Checked in");
+    expect(word?.getAttribute("aria-hidden")).toBe("true");
+    expect(screen.getByRole("status").textContent).toBe("You're checked inThe draw is at 20:00.");
+  });
+
+  it("is not drawn where the bar has none", () => {
+    expect(draw({ ...base, short: null }).querySelector(".cupYouShort")).toBeNull();
+  });
+
+  it("leaves a problem in words, read out at once", () => {
+    draw({ ...base, short: "Checked in" }, "Check-in has closed: the cup has started.");
+    expect(screen.getByRole("alert").textContent).toBe("Check-in has closed: the cup has started.");
+  });
+});
+
 describe("the you-bar's picture", () => {
-  const bar = { tone: "good", title: "You're in", line: "Heats, table 3", countdown: null, fact: null, action: null } as const;
+  const bar = { tone: "good", title: "You're in", line: "Heats, table 3", short: null, countdown: null, fact: null, action: null } as const;
   const draw = (viewer: { name: string; avatarSrc: string } | null) =>
     render(<CupStatusBar bar={bar} viewer={viewer} t={cupTexts("en")} now={() => 0} pending={null} problem={null} onAction={vi.fn()} />).container;
 

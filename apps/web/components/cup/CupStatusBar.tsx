@@ -14,7 +14,8 @@ const SENDS: Partial<Record<YouAction, CupCommand>> = { "check-in": "check-in" }
 /**
  * The "what happens to me" bar: who looks, what their place in the cup is, the
  * time that matters, and the one thing they can do. The words are a live
- * region; the running clock is not.
+ * region; the running clock is not. A phone shows the short word in place of
+ * the words, which stay for assistive technology (styles/cup.css).
  */
 export function CupStatusBar({
   bar,
@@ -43,6 +44,11 @@ export function CupStatusBar({
         <b>{bar.title}</b>
         <span>{bar.line}</span>
       </div>
+      {bar.short !== null ? (
+        <b className="cupYouShort" aria-hidden="true">
+          {bar.short}
+        </b>
+      ) : null}
       {bar.fact !== null ? (
         <span className="cupYouFact">
           <small>{bar.fact.label}</small>
