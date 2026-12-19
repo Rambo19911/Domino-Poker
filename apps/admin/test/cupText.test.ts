@@ -73,7 +73,10 @@ describe("the cancel dialog", () => {
   });
 
   it("says what stops for a cup that has not started, and for a stopped finished cup", () => {
-    expect(actionPlan(cupOf({ state: "registration" }), "cancel").body.join(" ")).toContain("Registration closes and the cup does not start.");
+    const registration = actionPlan(cupOf({ state: "registration" }), "cancel").body.join(" ");
+    expect(registration).toContain("Registration closes and the cup does not start.");
+    // Nobody has missed a check-in yet: no-shows are not mentioned.
+    expect(registration).not.toContain("did not check in");
     expect(actionPlan(cupOf({ state: "finished", halted: "x" }), "cancel").body.join(" ")).toContain("The result of the final is set aside.");
   });
 

@@ -234,7 +234,7 @@ export class CupAdmin {
         state: stage.state,
         startsAt: stage.startsAt
       })),
-      live: row.state === "running" ? this.liveTables(row.id, now) : [],
+      live: this.liveTables(row.id, now),
       settlement: settlement === undefined ? null : toJson(settlement),
       entryList: facts.entries.map((entry) => ({ ...entry, sharedIp: copyFlag(flags.get(entry.userId)) })),
       actions: {

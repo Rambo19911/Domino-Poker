@@ -15,7 +15,9 @@ import { ChatModerationService } from "../../src/admin/ChatModerationService.js"
 import { AuthService } from "../../src/auth/AuthService.js";
 import type { EmailLocale, EmailSender } from "../../src/auth/EmailSender.js";
 import { hashPassword } from "../../src/auth/passwords.js";
+import { CupAdmin, type CupAdminStore } from "../../src/cup/CupAdmin.js";
 import type { AdminCupOverview, AdminCupView } from "../../src/cup/cupAdminView.js";
+import { CupJournal } from "../../src/cup/cupJournal.js";
 import { WAKE_INTERVAL_MS } from "../../src/cup/mountCup.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
 import { describeIfPostgres } from "./pgSchema.js";
@@ -188,7 +190,23 @@ describeIfPostgres("Weekly Cup: the admin's view and actions (real PostgreSQL, r
     expect(await act("cancel", { note: "test" }, "cup-1999-W01")).toEqual({ status: 404, body: { error: "cup_not_found" } });
   });
 
+  it("never sends a field its schema does not name: an answer with one more is refused whole", async () => {
+    const real = await world.admin.overview();
+    vi.spyOn(world.admin, "overview").mockResolvedValue({ ...real, cups: real.cups.map((row) => ({ ...row, email: "someone@example.com" })) });
+
+    const response = await fetch(`${base}/admin/cup`, { headers: { cookie: auth.cookie } });
+
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain("someone@example.com");
+  });
+
   // ---- the read ----
+
+  it("says when the conductor runs on another server", async () => {
+    await world.rows(`UPDATE cup_conductor SET owner = 'another-server' WHERE id = 1`);
+
+    expect((await overview()).conductor).toMatchObject({ owner: "another-server", here: false, outage: "none" });
+  });
 
   it("shows a cup in registration: its field, pool and prizes, no seed yet, and only cancel allowed", async () => {
     const ids = await world.addAccounts(3);
@@ -391,10 +409,94 @@ describeIfPostgres("Weekly Cup: the admin's view and actions (real PostgreSQL, r
     expect((await world.ledger()).filter((row) => row.reason === "cup_prize")).toEqual([]);
   });
 
+  it("cancel is refused for a stopped cup that already paid a prize: those coins are not taken back", async () => {
+    const [first] = await haltedCup();
+    await world.rows(`INSERT INTO coin_ledger (id, user_id, delta, reason, ref, created_at) VALUES ('prize-written', $1, 210000, 'cup_prize', $2, 1)`, [first, CUP_ID]);
+
+    expect(await act("cancel", { note: "x" })).toEqual({ status: 409, body: { error: "prizes_in_ledger" } });
+    expect(await world.cup()).toMatchObject({ state: "finished" });
+    expect(await audits()).toEqual([]);
+  });
+
   it("cancel is refused for a paid cup", async () => {
     await world.finishedCup(9, 2);
     await wake();
     expect(await act("cancel", { note: "x" })).toEqual({ status: 409, body: { error: "cup_paid" } });
+  });
+
+  // ---- the guarded writes ----
+
+  it("the admin store writes only on the row as the decision saw it: the same stop, the same revision, a cup not settled", async () => {
+    const admin = world.store.admin;
+    await world.finishedCup(9, 2);
+    await world.stopCup();
+    await world.rows(`UPDATE cups SET halted = 'seen' WHERE id = $1`, [CUP_ID]);
+    const { rev } = await world.cup();
+
+    expect(await admin.resume(CUP_ID, "another stop")).toBe(false);
+    expect(await admin.cancel(CUP_ID, { rev, halted: null })).toBe(false);
+    expect(await admin.cancel(CUP_ID, { rev: rev - 1, halted: "seen" })).toBe(false);
+    expect((await thisCup()).halted).toBe("seen");
+    expect(await world.cup()).toMatchObject({ state: "finished", rev });
+
+    expect(await admin.cancel(CUP_ID, { rev, halted: "seen" })).toBe(true);
+    expect(await world.cup()).toMatchObject({ state: "cancelled", rev: rev + 1, cancel_reason: "admin", stage_idx: null });
+    expect((await thisCup()).halted).toBeNull();
+    expect(await admin.cancel(CUP_ID, { rev: rev + 1, halted: null })).toBe(false);
+  });
+
+  it("a paid cup is never cancelled by the store, whatever it is asked", async () => {
+    await world.finishedCup(9, 2);
+    await wake();
+    const { rev } = await world.cup();
+
+    expect(await world.store.admin.cancel(CUP_ID, { rev, halted: null })).toBe(false);
+    expect(await world.cup()).toMatchObject({ state: "paid", rev });
+  });
+
+  it("a cancel that loses the race to the start decides again on the cup as it is now", async () => {
+    const ids = await world.addAccounts(9);
+    await world.toTheStart(ids);
+    let raced = false;
+    const store = world.store;
+    const admin = new CupAdmin({
+      store: {
+        field: (cupId) => store.field(cupId),
+        admin: {
+          ...bound(store.admin),
+          cancel: async (cupId, seen) => {
+            if (!raced) {
+              raced = true;
+              // The conductor starts the cup between the admin's read and write.
+              await world.advanceTo(START);
+            }
+            return store.admin.cancel(cupId, seen);
+          }
+        }
+      },
+      service: world.service,
+      conductor: world.conductor,
+      tables: { publicViews: () => [], waitingFor: () => undefined },
+      journal: new CupJournal(world.clock.now),
+      log: () => undefined,
+      clock: world.clock.now,
+      wakeNow: () => undefined
+    });
+
+    expect(await admin.cancel(CUP_ID)).toEqual({ ok: true, from: "running", fees: 9, amount: 9 * FEE });
+    expect(raced).toBe(true);
+    expect(await world.cup()).toMatchObject({ state: "cancelled", cancel_reason: "admin" });
+  });
+
+  it("the conductor's settlement turn for the admin does nothing on a stopped cup, even once its numbers fit again", async () => {
+    const finalists = await haltedCup();
+    // The numbers are put right, but nobody has lifted the stop.
+    await world.rows(`UPDATE cup_entries SET final_place = 2 WHERE cup_id = $1 AND user_id = $2`, [CUP_ID, finalists[1]]);
+    const before = await world.ledger();
+
+    expect(await world.conductor.settleNow(CUP_ID)).toBeUndefined();
+    expect(await world.ledger()).toEqual(before);
+    expect(await world.cup()).toMatchObject({ state: "finished" });
   });
 
   // ---- retry a settlement that waits ----
@@ -432,6 +534,24 @@ describeIfPostgres("Weekly Cup: the admin's view and actions (real PostgreSQL, r
     world.fault = () => false;
   });
 
+  it("retry repairs only this cup's registrations: one of another cup is left to the server's own pass", async () => {
+    await waitingCup();
+    await world.rows(
+      `INSERT INTO cups SELECT (jsonb_populate_record(NULL::cups, to_jsonb(c) || jsonb_build_object('id', 'cup-2026-W40', 'starts_at', c.starts_at - 7 * 86400000, 'state', 'cancelled', 'cancel_reason', 'admin', 'stage_idx', NULL, 'halted', NULL))).* FROM cups c WHERE id = $1`,
+      [CUP_ID]
+    );
+    await world.rows(`INSERT INTO cup_entries (cup_id, user_id, attempt, state) SELECT 'cup-2026-W40', user_id, 1, 'pending' FROM cup_entries WHERE cup_id = $1 AND user_id <> 'late' LIMIT 1`, [CUP_ID]);
+    const [other] = await world.rows<{ user_id: string }>(`SELECT user_id FROM cup_entries WHERE cup_id = 'cup-2026-W40'`);
+    await world.rows(`INSERT INTO coin_ledger (id, user_id, delta, reason, ref, created_at) VALUES ('other-fee', $1, -20000, 'cup_entry', 'cup-2026-W40:1', 1)`, [other!.user_id]);
+
+    const retried = await act("retry-settlement");
+
+    expect(retried).toMatchObject({ status: 200, body: { repairFailures: [], settlement: "paid" } });
+    expect(await world.rows(`SELECT state FROM cup_entries WHERE cup_id = 'cup-2026-W40'`)).toEqual([{ state: "pending" }]);
+    expect(await world.rows(`SELECT 1 FROM coin_ledger WHERE ref = 'cup-2026-W40:1' AND reason = 'cup_refund'`)).toEqual([]);
+    world.fault = () => false;
+  });
+
   it("a retry that dies half way ends, after a restart, with each fee and each prize written once", async () => {
     const finalists = await waitingCup();
     // The late fee is returned, the first prize is paid, and the process is dead: what the request answers is beside the point.
@@ -459,6 +579,17 @@ describeIfPostgres("Weekly Cup: the admin's view and actions (real PostgreSQL, r
     expect(await act("retry-settlement")).toEqual({ status: 409, body: { error: "settlement_not_waiting" } });
   });
 });
+
+/** The store's methods, bound, so a test can replace one of them. */
+function bound(store: CupAdminStore): CupAdminStore {
+  return {
+    recentCups: (limit) => store.recentCups(limit),
+    cupFacts: (cupId, window) => store.cupFacts(cupId, window),
+    lease: () => store.lease(),
+    resume: (cupId, halted) => store.resume(cupId, halted),
+    cancel: (cupId, seen) => store.cancel(cupId, seen)
+  };
+}
 
 function cookieOf(cookies: readonly string[], name: string): string | undefined {
   const found = cookies.find((cookie) => cookie.startsWith(`${name}=`));

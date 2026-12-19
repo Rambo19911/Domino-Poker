@@ -93,6 +93,8 @@ describe("the cup page", () => {
     expect(text).toContain("Fees returned 60,000");
     expect(text).toContain(`Seed ${REFUNDED.seed}`);
     expect(buttons(html)).toEqual([]);
+    // A cup that is over has nothing to cancel: no line says why not.
+    expect(text).not.toContain("Cancel does not apply");
   });
 
   it("names the server's own cancel reasons", () => {
@@ -130,6 +132,15 @@ describe("the cup page", () => {
     expect(notice).toBeGreaterThan(text.indexOf(WAITING.id));
     expect(notice).toBeLessThan(text.indexOf("Retry settlement"));
     expect(text.indexOf(REFUNDED.id)).toBeGreaterThan(notice);
+  });
+
+  it("opens the panel of an older cup an action was done to, so its outcome is seen", () => {
+    const html = renderToStaticMarkup(
+      <CupOverviewView overview={overviewOf([cupOf(), REFUNDED])} notice={{ cupId: REFUNDED.id, ok: true, text: "Cancelled." }} onAction={() => undefined} />
+    );
+
+    expect(html.match(/<details[^>]*open=""/gu)).toHaveLength(2);
+    expect(renderToStaticMarkup(<CupOverviewView overview={overviewOf([cupOf(), REFUNDED])} onAction={() => undefined} />).match(/<details[^>]*open=""/gu)).toHaveLength(1);
   });
 
   it("says when there is no cup and no conductor at all", () => {
