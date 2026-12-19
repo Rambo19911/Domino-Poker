@@ -54,10 +54,20 @@ describeIfPostgres("Weekly Cup: the rows the live topics are made of (real Postg
     const seated = played!.tables.flatMap((table) => table.seats.map((row) => row.userId)).filter((userId) => userId !== null);
     expect(seated.sort()).toEqual([...present].sort());
     expect(played!.tables.flatMap((table) => table.seats).filter((row) => row.userId === null)).toHaveLength(2);
+    // Nobody has gone on or out yet: neither "yes" nor "no".
+    expect(new Set(played!.tables.flatMap((table) => table.seats.map((row) => row.advanced)))).toEqual(new Set([null]));
     const players = new Map(played!.players.map((player) => [player.userId, player]));
     expect(players.get(present[0]!)).toEqual({ userId: present[0], name: nameOf(present[0]!), avatar: "avatar-01", state: "playing" });
     expect(players.get(present[2]!)?.avatar).toBe(`custom:${present[2]}:4242`);
     expect(JSON.stringify(played)).not.toContain(SEED_HEX);
+  });
+
+  it("refuses a table with a seat missing rather than show it", async () => {
+    const { present } = await world.seedEntries(10);
+    await world.payFees(present);
+    await world.store.play.start({ cupId: CUP_ID, rev: 1, decide: (facts) => cup.decideStart({ ...facts, now: START + 300 }) });
+    await world.rows(`DELETE FROM cup_seats WHERE cup_id = $1 AND user_id = $2`, [CUP_ID, present[0]]);
+    await expect(live().played()).rejects.toThrow("A cup table has a seat missing.");
   });
 
   it("reads the accounts of a cup in one go, as one account is read", async () => {
@@ -97,6 +107,8 @@ describeIfPostgres("Weekly Cup: the rows the live topics are made of (real Postg
       ["finalist", 4]
     ]);
     expect(finalists.rows.every((row) => row.stage === 1 && row.tableNo === 1)).toBe(true);
+    const heats = (await live().played())!.tables.filter((table) => table.stage === 0).flatMap((table) => table.seats);
+    expect(new Set(heats.filter((row) => row.userId !== null).map((row) => row.advanced))).toEqual(new Set([true, false]));
     const out = await page({ q: "", filter: "out", cursor: undefined, limit: 50 });
     expect(out.rows).toHaveLength(5);
     expect(out.rows.every((row) => row.state === "eliminated" && row.stage === 0 && row.place === null)).toBe(true);
@@ -110,6 +122,8 @@ describeIfPostgres("Weekly Cup: the rows the live topics are made of (real Postg
   it("lists the champion of every cup that was paid, the latest first", async () => {
     expect(await live().champions(10)).toEqual([]);
     const finalists = await world.finishedCup(9, 2);
+    expect((await world.cup()).state).toBe("finished");
+    expect(await live().champions(10)).toEqual([]);
     await world.advanceTo(world.clock.now() + WAKE_INTERVAL_MS);
     expect((await world.cup()).state).toBe("paid");
     const prize = (await world.prizes())[finalists[0]!];
@@ -117,6 +131,18 @@ describeIfPostgres("Weekly Cup: the rows the live topics are made of (real Postg
     expect(await live().champions(10)).toEqual([
       { cupId: CUP_ID, localStart: "2026-12-19T20:00", timeZone: "Europe/Riga", fieldSize: 9, u: finalists[0], n: nameOf(finalists[0]!), a: "avatar-01", prize }
     ]);
+    expect(await live().champions(0)).toEqual([]);
     expect((await live().played())?.state).toBe("paid");
+
+    // Next week's cup in its check-in, and an older cup that was paid: the one played is still this one.
+    const copy = async (id: string, state: string, weeks: number): Promise<void> => {
+      await world.rows(
+        `INSERT INTO cups SELECT (jsonb_populate_record(c, jsonb_build_object('id', $2::text, 'state', $3::text, 'starts_at', c.starts_at + $4::bigint))).* FROM cups c WHERE c.id = $1`,
+        [CUP_ID, id, state, weeks * 7 * 24 * 3_600_000]
+      );
+    };
+    await copy("cup-next", "check_in", 1);
+    await copy("cup-before", "paid", -1);
+    expect((await live().played())?.cupId).toBe(CUP_ID);
   });
 });

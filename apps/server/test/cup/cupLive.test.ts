@@ -1,4 +1,4 @@
-import { cup } from "@domino-poker/shared";
+import { cup, maxIdentifierLength } from "@domino-poker/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { cupGateway } from "../../src/cup/cupGateway.js";
@@ -30,7 +30,7 @@ function table(tableNo: number, people: readonly string[], state: cup.TableFact[
 
 /** The rows of a cup of eight in its heats, two tables, one runner-up goes through. */
 class Rows {
-  current: cup.Cup = RUNNING;
+  current: cup.Cup | undefined = RUNNING;
   played: cup.PlayedFacts = {
     cupId: CUP_ID,
     state: "running",
@@ -43,8 +43,11 @@ class Rows {
   };
   balances = new Map(PEOPLE.map((userId) => [userId, 1_000]));
   failing = false;
-  /** How many times the rows were read. */
+  /** The cup that was settled last, if any. */
+  last: cup.OverCup | undefined;
+  /** How many times the rows were read, and the champions. */
   reads = 0;
+  championReads = 0;
   readonly asked: PlayersQuery[] = [];
 
   deps(): Pick<CupLiveDeps, "store" | "rows" | "balance"> {
@@ -59,12 +62,14 @@ class Rows {
           return this.current;
         },
         field: async () => ({ entries: 8, checkedIn: 8 }),
-        lastSettled: async () => undefined,
-        accounts: async (_cupId, userIds) =>
+        lastSettled: async () => this.last,
+        accounts: async (cupId, userIds) =>
           new Map(
-            userIds.map((userId) => [
+            userIds.map((userId): [string, cup.AccountInCup] => [
               userId,
-              { entry: { attempt: 1, state: "playing" }, payment: undefined, standing: { kind: "playing", stage: 0, tableNo: PEOPLE.indexOf(userId) < 4 ? 1 : 2 }, prize: undefined }
+              cupId === CUP_ID
+                ? { entry: { attempt: 1, state: "playing" }, payment: undefined, standing: { kind: "playing", stage: 0, tableNo: PEOPLE.indexOf(userId) < 4 ? 1 : 2 }, prize: undefined }
+                : { entry: { attempt: 1, state: "finalist" }, payment: undefined, standing: { kind: "finalist", place: 2 }, prize: 110_000 }
             ])
           )
       },
@@ -78,6 +83,7 @@ class Rows {
         },
         champions: async () => {
           fail();
+          this.championReads += 1;
           return [{ cupId: "cup-2026-W50", localStart: "2026-12-12T20:00", timeZone: "Europe/Riga", fieldSize: 9, u: "zed", n: "Zed", a: "avatar-09", prize: 220_000 }];
         }
       },
@@ -329,18 +335,23 @@ describe("the cup's live topics over the socket", () => {
 
   it("shows a live table's points, marks and watchers over its rows", async () => {
     const key = world.open({ cupId: CUP_ID, stage: 0, tableNo: 2, people: PEOPLE.slice(4), startsIn: 5_000 });
+    // A table of another cup on this server is no table of this one.
+    world.open({ cupId: "cup-2026-W01", stage: 0, tableNo: 1, people: PEOPLE.slice(0, 4), startsIn: 5_000 });
     const ann = await subscribed("ann", ["stage:0"]);
     await second();
     expect(held(ann, "stage:0")?.data).toMatchObject({ tables: [{ no: 1, st: "play" }, { no: 2, st: "wait", w: 0, r: 0 }] });
-    const watcher = await world.connect("ann");
+    const watcher = await world.connect("zed");
     expect(watcher.watch(key).ok).toBe(true);
-    await world.connect("eve");
+    const eve = await world.connect("eve");
     world.clock.advance(5_000);
     await second();
     const shown = held(ann, "stage:0")?.data as cup.StageTopic;
     expect(shown.tables[1]).toMatchObject({ no: 2, st: "play", r: 1, w: 1 });
     expect(shown.tables[1]?.s.map((seat) => (seat.p === null ? null : seat.off))).toEqual([undefined, true, true, true]);
     expect(JSON.stringify(shown)).not.toContain("hand");
+    eve.drop();
+    await second();
+    expect((held(ann, "stage:0")?.data as cup.StageTopic).tables[1]?.s.map((seat) => (seat.p === null ? null : seat.off))).toEqual([true, true, true, true]);
   });
 
   it("answers a page of players and the champions, and says when they cannot be read without naming anyone", async () => {
@@ -377,9 +388,114 @@ describe("the cup's live topics over the socket", () => {
     const codes = (): (string | undefined)[] => messages(ann).flatMap((frame) => (frame.type === "CUP_LIVE_ERROR" ? [frame.code] : []));
     expect(codes()).toEqual(["CUP_LIVE_BAD_REQUEST", "CUP_LIVE_BAD_REQUEST", "CUP_LIVE_RATE_LIMITED"]);
     expect(messages(ann).find((frame) => frame.type === "CUP_LIVE_ERROR" && frame.code === "CUP_LIVE_BAD_REQUEST")).toEqual({ type: "CUP_LIVE_ERROR", code: "CUP_LIVE_BAD_REQUEST" });
+    const errors = messages(ann).filter((frame) => frame.type === "CUP_LIVE_ERROR");
+    expect(errors[1]).toEqual({ type: "CUP_LIVE_ERROR", requestId: "p1", code: "CUP_LIVE_BAD_REQUEST" });
     world.clock.advance(200);
     ann.say({ type: "CUP_SUBSCRIBE", topics: ["summary"] });
     expect(codes()).toHaveLength(3);
+    world.clock.advance(200);
+    ann.say({ type: "CUP_PLAYERS", requestId: "x".repeat(maxIdentifierLength + 1) });
+    expect(messages(ann).at(-1)).toEqual({ type: "CUP_LIVE_ERROR", code: "CUP_LIVE_BAD_REQUEST" });
+    world.clock.advance(200);
+    ann.say({ type: "CUP_PLAYERS", requestId: "" });
+    expect(messages(ann).at(-1)).toEqual({ type: "CUP_LIVE_ERROR", code: "CUP_LIVE_BAD_REQUEST" });
+  });
+
+  it("reads the rows once however often it is ticked while a tick runs, and sends nothing while no cup is current", async () => {
+    const ann = await subscribed("ann", ["summary"]);
+    await Promise.all([live.tick(), live.tick(), live.tick()]);
+    expect(rows.reads).toBe(1);
+    rows.current = undefined;
+    rows.played = { ...rows.played, tables: [] };
+    await second();
+    drain();
+    expect(snapshots(ann)).toHaveLength(1);
+    expect(deltas(ann)).toEqual([]);
+    expect(logged).toEqual([]);
+  });
+
+  it("tells an account where it came in the cup that was settled last", async () => {
+    rows.last = {
+      id: "cup-2026-W50",
+      localStart: "2026-12-12T20:00",
+      timeZone: "Europe/Riga",
+      startsAt: START - 7 * 24 * 3_600_000,
+      entryFee: 20_000,
+      guarantee: 200_000,
+      field: { entries: 9, checkedIn: 9 },
+      state: "paid",
+      seedCommitment: "aa",
+      seed: "bb",
+      places: [{ place: 2, name: "Name of ann", prize: 110_000 }]
+    };
+    const ann = await subscribed("ann", ["me", "summary"]);
+    await second();
+    expect(snapshots(ann, "me")[0]?.data).toMatchObject({ account: { last: { kind: "finalist", place: 2, prize: 110_000 } } });
+    expect(snapshots(ann, "summary")[0]?.data).toMatchObject({ last: { id: "cup-2026-W50", state: "paid" } });
+  });
+
+  it("sends nothing of a topic the connection gave up before it was sent, and a late snapshot tells the clock of its own second", async () => {
+    await subscribed("ben", ["stage:0"]);
+    await second();
+    const ann = await subscribed("ann", ["stage:0"]);
+    ann.say({ type: "CUP_SUBSCRIBE", topics: ["summary"] });
+    world.clock.advance(5_000);
+    await live.tick();
+    drain();
+    expect(snapshots(ann).map((frame) => frame.topic)).toEqual(["summary"]);
+    expect(snapshots(ann)[0]?.now).toBe(world.clock.now());
+  });
+
+  it("reads the champions once until the last cup that is over changes", async () => {
+    const ann = await subscribed("ann", ["summary"]);
+    await second();
+    ann.say({ type: "CUP_CHAMPIONS", requestId: "c1" });
+    await new Promise((resolve) => setImmediate(resolve));
+    ann.say({ type: "CUP_CHAMPIONS", requestId: "c2" });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(rows.championReads).toBe(1);
+    rows.last = { id: "cup-2026-W50", localStart: "x", timeZone: "Europe/Riga", startsAt: 1, entryFee: 1, guarantee: 0, field: { entries: 9, checkedIn: 9 }, state: "refunded", seedCommitment: null, seed: null, cancelReason: "below_min_field" };
+    await second();
+    ann.say({ type: "CUP_CHAMPIONS", requestId: "c3" });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(rows.championReads).toBe(2);
+    expect(messages(ann).filter((frame) => frame.type === "CUP_CHAMPIONS_LIST")).toHaveLength(3);
+  });
+
+  it("sends a connection that asked before the first tick each topic once it is built", async () => {
+    const ann = await subscribed("ann", ["summary", "me"]);
+    drain();
+    expect(snapshots(ann)).toEqual([]);
+    await second();
+    expect(snapshots(ann).map((frame) => frame.topic).sort()).toEqual(["me", "summary"]);
+  });
+
+  it("sends a stage that is not drawn, or no longer there, as nothing", async () => {
+    const guest = await subscribed(undefined, ["stage:5", "stage:0"]);
+    await second();
+    expect(snapshots(guest, "stage:5").map((frame) => frame.data)).toEqual([null]);
+    expect(snapshots(guest, "stage:0")[0]?.data).not.toBeNull();
+    guest.say({ type: "CUP_SUBSCRIBE", topics: ["summary"] });
+    rows.played = { ...rows.played, stages: [], tables: [] };
+    await second();
+    // Sent before the next tick: what the last tick made of a stage nobody follows any more.
+    const late = await subscribed(undefined, ["stage:0"]);
+    drain();
+    expect(snapshots(late, "stage:0").map((frame) => frame.data)).toEqual([null]);
+  });
+
+  it("sends `me` as it is now to an account that asks for it again", async () => {
+    const ann = await subscribed("ann", ["me"]);
+    await second();
+    ann.say({ type: "CUP_SUBSCRIBE", topics: ["summary"] });
+    rows.balances.set("ann", 2_000);
+    await second();
+    world.clock.advance(1_000);
+    ann.say({ type: "CUP_SUBSCRIBE", topics: ["summary", "me"] });
+    drain();
+    await second();
+    const balances = snapshots(ann, "me").map((frame) => (frame.data as cup.MeTopic).account.balance);
+    expect(balances).toEqual([1_000, 2_000]);
   });
 
   it("reads nothing while nobody is subscribed", async () => {
@@ -392,5 +508,14 @@ describe("the cup's live topics over the socket", () => {
     ann.say({ type: "CUP_SUBSCRIBE", topics: [] });
     await second();
     expect(rows.reads).toBe(1);
+    const ben = await subscribed("ben", ["summary"]);
+    ben.drop();
+    await second();
+    expect(rows.reads).toBe(1);
+    // `me` is not a guest's to follow: it asked for nothing.
+    const guest = await subscribed(undefined, ["me"]);
+    await second();
+    expect(rows.reads).toBe(1);
+    expect(messages(guest)).toEqual([{ type: "CUP_LIVE_ERROR", code: "CUP_LIVE_SIGN_IN_REQUIRED" }]);
   });
 });

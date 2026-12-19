@@ -17,9 +17,11 @@ export function cupGateway(tables: GatewayExtension, live: Pick<CupLive, "connec
     capability: cup.CUP_CAPABILITY,
     messagePrefix: cup.CUP_MESSAGE_PREFIX,
     maxBufferedBytes: CUP_SLOW_CLIENT_BYTES,
+    // The topics hear of it first: a send of the tables that closes a slow
+    // connection then tells both it is gone, and neither keeps it.
     connected: (link: ExtensionLink) => {
-      tables.connected(link);
       live.connected(link);
+      tables.connected(link);
     },
     message: (link: ExtensionLink, frame: unknown) => (isLive(frame) ? live.message(link, frame) : tables.message(link, frame)),
     disconnected: (link: ExtensionLink) => {

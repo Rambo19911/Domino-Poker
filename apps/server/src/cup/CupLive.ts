@@ -126,8 +126,8 @@ export class CupLive {
   }
 
   disconnected(link: ExtensionLink): void {
+    // Its place in the queue goes at the next step.
     this.subscribers.delete(link);
-    this.queue.delete(link);
   }
 
   message(link: ExtensionLink, frame: unknown): void {
