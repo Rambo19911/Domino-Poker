@@ -46,7 +46,7 @@ describe("CupLastOutcome: the cup that was settled last, shown all week", () => 
 
   it("a finalist sees the place and the prize, and their own row marked", () => {
     show({ last: LAST_PAID, myLast: lastAs.finalist(3, 84_000) });
-    expect(rowOf("Your place").textContent).toContain("3");
+    expect(rowOf("Your place").textContent).toBe("Your place3rd");
     expect(rowOf("Your prize").textContent).toContain("84,000");
     expect(rowOf("3rd place").hasAttribute("data-mine")).toBe(true);
     expect(rowOf("Champion").hasAttribute("data-mine")).toBe(false);

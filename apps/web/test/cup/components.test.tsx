@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { clockText, Countdown } from "../../components/cup/Countdown";
 import { CupAvatar, CupPlayerAvatar } from "../../components/cup/CupPlayerAvatar";
+import { CupStatusBar } from "../../components/cup/CupStatusBar";
+import { cupTexts } from "../../lib/cup/texts";
 import { nextIndex, Tabs } from "../../components/ui/Tabs";
 import { countdownClock } from "../../lib/text/format";
 
@@ -89,6 +91,22 @@ describe("a person's picture in the cup, as every other game draws it", () => {
     expect(picture.getAttribute("aria-hidden")).toBe("true");
     expect(picture.getAttribute("alt")).toBe("");
     expect(picture.hasAttribute("data-own")).toBe(true);
+  });
+});
+
+describe("the you-bar's picture", () => {
+  const bar = { tone: "good", title: "You're in", line: "Heats, table 3", countdown: null, fact: null, action: null } as const;
+  const draw = (viewer: { name: string; avatarSrc: string } | null) =>
+    render(<CupStatusBar bar={bar} viewer={viewer} t={cupTexts("en")} now={() => 0} pending={null} problem={null} onAction={vi.fn()} />).container;
+
+  it("draws the signed-in viewer's own picture, ringed", () => {
+    const picture = draw({ name: "Marta", avatarSrc: "/assets/avatars/avatar-09.svg" }).querySelector("img.cupAvatar");
+    expect(picture?.getAttribute("src")).toBe("/assets/avatars/avatar-09.svg");
+    expect(picture?.hasAttribute("data-own")).toBe(true);
+  });
+
+  it("draws no picture at all for a guest", () => {
+    expect(draw(null).querySelector("img, svg")).toBeNull();
   });
 });
 
