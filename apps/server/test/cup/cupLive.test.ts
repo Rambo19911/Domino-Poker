@@ -171,7 +171,7 @@ describe("the cup's live topics over the socket", () => {
     rows.finish(1, [50, 40, 30, 20]);
     await second();
     expect(deltas(ann).map((frame) => frame.topic).sort()).toEqual(["race", "stage:0", "summary"]);
-    expect(deltas(ann, "stage:0")[0]?.ops).toContainEqual({ p: ["tables", 0, "st"], v: "done" });
+    expect(deltas(ann, "stage:0")[0]?.ops).toEqual([{ p: ["tables", 0], v: expect.objectContaining({ no: 1, st: "done" }) }]);
 
     const late = await subscribed("ben", ["summary", "stage:0", "race"]);
     await second();
@@ -339,7 +339,7 @@ describe("the cup's live topics over the socket", () => {
     await second();
     const shown = held(ann, "stage:0")?.data as cup.StageTopic;
     expect(shown.tables[1]).toMatchObject({ no: 2, st: "play", r: 1, w: 1 });
-    expect(shown.tables[1]?.s.map((seat) => (seat.p === null ? null : seat.off))).toEqual([false, true, true, true]);
+    expect(shown.tables[1]?.s.map((seat) => (seat.p === null ? null : seat.off))).toEqual([undefined, true, true, true]);
     expect(JSON.stringify(shown)).not.toContain("hand");
   });
 

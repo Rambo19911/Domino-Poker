@@ -273,13 +273,15 @@ class Played {
       if (row.userId === null) {
         return { p: null, pts };
       }
+      const place = done ? row.place : null;
+      const goes = done ? fate(stage, row) : null;
       return {
         p: playerIndex(row.userId),
         pts,
-        pl: done ? row.place : null,
-        f: done ? fate(stage, row) : null,
-        ap: shown?.control === "autopilot",
-        off: shown?.presence === "offline"
+        ...(place !== null ? { pl: place } : {}),
+        ...(goes !== null ? { f: goes } : {}),
+        ...(shown?.control === "autopilot" ? { ap: true } : {}),
+        ...(shown?.presence === "offline" ? { off: true } : {})
       };
     });
     return { no: table.tableNo, st, r: now?.round ?? table.round, w: now?.watchers ?? 0, s };

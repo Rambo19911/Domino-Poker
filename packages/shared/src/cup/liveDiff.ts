@@ -5,7 +5,8 @@
  *
  * A list is changed item by item only while its length stays; an object only
  * while its keys stay. Otherwise it is sent whole. So there is no "remove" op,
- * and a client needs no rule but "set this here".
+ * and a client needs no rule but "set this here". A list or object whose
+ * changes would take more bytes than the thing itself is sent whole too.
  */
 
 /**
@@ -37,20 +38,27 @@ export function diff(before: LiveValue, after: LiveValue): LiveOp[] {
 }
 
 function walk(before: LiveValue, after: LiveValue, path: LiveKey[], ops: LiveOp[]): void {
+  const changes: LiveOp[] = [];
   if (isList(before) && isList(after) && before.length === after.length) {
-    before.forEach((item, index) => walk(item, after[index], [...path, index], ops));
-    return;
-  }
-  if (isObject(before) && isObject(after) && sameKeys(before, after)) {
+    before.forEach((item, index) => walk(item, after[index], [...path, index], changes));
+  } else if (isObject(before) && isObject(after) && sameKeys(before, after)) {
     for (const key of Object.keys(before)) {
-      walk(before[key], after[key], [...path, key], ops);
+      walk(before[key], after[key], [...path, key], changes);
     }
+  } else if (before !== after) {
+    // Two lists or objects that get here differ in length or keys: never equal.
+    ops.push({ p: path, v: after });
     return;
   }
-  // Two lists or objects that get here differ in length or keys: never equal.
-  if (before !== after) {
-    ops.push({ p: path, v: after });
+  ops.push(...shorter(changes, { p: path, v: after }));
+}
+
+/** The changes of a list or object, or the list or object whole where that is shorter on the wire. */
+function shorter(changes: LiveOp[], whole: LiveOp): LiveOp[] {
+  if (changes.length < 2 || JSON.stringify(whole).length >= JSON.stringify(changes).length) {
+    return changes;
   }
+  return [whole];
 }
 
 function sameKeys(a: LiveObject, b: LiveObject): boolean {

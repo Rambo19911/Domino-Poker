@@ -137,12 +137,13 @@ export type LiveSeat =
       readonly p: number;
       readonly pts: number;
       /** Place among the people of the table, once it is done. */
-      readonly pl: number | null;
-      readonly f: Fate | null;
+      readonly pl?: number;
+      /** Once the table is done, except in the final. */
+      readonly f?: Fate;
       /** The autopilot plays the seat. */
-      readonly ap: boolean;
+      readonly ap?: true;
       /** The account has no connection. */
-      readonly off: boolean;
+      readonly off?: true;
     }
   /** A bot. */
   | { readonly p: null; readonly pts: number };
@@ -150,6 +151,7 @@ export type LiveSeat =
 /** `wait`: seated, play has not started; `play`; `done`: the result is written. */
 export type TableState = "wait" | "play" | "done";
 
+/** A field that is not there is "no": a seat is a few bytes, a table about a hundred. */
 export interface LiveTable {
   readonly no: number;
   readonly st: TableState;

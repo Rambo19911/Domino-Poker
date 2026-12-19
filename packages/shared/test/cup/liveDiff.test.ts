@@ -67,6 +67,15 @@ describe("diff and applyOps", () => {
     expect(diff(before, after)).toEqual([{ p: ["tables", 1, "pts", 1], v: 9 }]);
   });
 
+  it("send a list or object whole where that is shorter than its changes one by one", () => {
+    const before = { tables: [{ no: 1, st: "play", s: [{ p: 0, pts: 0 }, { p: 1, pts: 0 }] }] };
+    const after = { tables: [{ no: 1, st: "done", s: [{ p: 0, pts: 50 }, { p: 1, pts: 40 }] }] };
+    expect(diff(before, after)).toEqual([{ p: ["tables", 0], v: after.tables[0] }]);
+    // One leaf of a large object stays one op.
+    const wide = { a: "x".repeat(50), b: 1 };
+    expect(diff(wide, { ...wide, b: 2 })).toEqual([{ p: ["b"], v: 2 }]);
+  });
+
   it("replace a list whose length changed, and an object whose keys changed, whole", () => {
     expect(diff({ rows: [1, 2] }, { rows: [1, 2, 3] })).toEqual([{ p: ["rows"], v: [1, 2, 3] }]);
     expect(diff({ seat: { p: 0, ap: true } }, { seat: { p: 0 } })).toEqual([{ p: ["seat"], v: { p: 0 } }]);

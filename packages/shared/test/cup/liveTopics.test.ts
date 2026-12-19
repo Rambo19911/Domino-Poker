@@ -152,10 +152,10 @@ describe("stage", () => {
         r: 1,
         w: 0,
         s: [
-          { p: 0, pts: 50, pl: 1, f: "through", ap: false, off: false },
-          { p: 1, pts: 40, pl: 2, f: "race", ap: false, off: false },
-          { p: 2, pts: 30, pl: 3, f: "out", ap: false, off: false },
-          { p: 3, pts: 20, pl: 4, f: "out", ap: false, off: false }
+          { p: 0, pts: 50, pl: 1, f: "through" },
+          { p: 1, pts: 40, pl: 2, f: "race" },
+          { p: 2, pts: 30, pl: 3, f: "out" },
+          { p: 3, pts: 20, pl: 4, f: "out" }
         ]
       },
       {
@@ -164,10 +164,10 @@ describe("stage", () => {
         r: 1,
         w: 5,
         s: [
-          { p: 4, pts: 10, pl: null, f: null, ap: false, off: false },
-          { p: 5, pts: 30, pl: null, f: null, ap: true, off: false },
-          { p: 6, pts: 20, pl: null, f: null, ap: false, off: true },
-          { p: 7, pts: 0, pl: null, f: null, ap: false, off: false }
+          { p: 4, pts: 10 },
+          { p: 5, pts: 30, ap: true },
+          { p: 6, pts: 20, off: true },
+          { p: 7, pts: 0 }
         ]
       },
       {
@@ -176,8 +176,8 @@ describe("stage", () => {
         r: 0,
         w: 0,
         s: [
-          { p: 8, pts: 0, pl: null, f: null, ap: false, off: false },
-          { p: 9, pts: 0, pl: null, f: null, ap: false, off: false },
+          { p: 8, pts: 0 },
+          { p: 9, pts: 0 },
           { p: null, pts: 0 },
           { p: null, pts: 0 }
         ]
@@ -198,17 +198,17 @@ describe("stage", () => {
 
   it("sends a runner-up of the heats out when no runner-up goes through, and gives the final its places alone", () => {
     const noLucky = played({ ...BASE, stages: [{ ...BASE.stages[0]!, lucky: 0 }, BASE.stages[1]!] });
-    expect(liveTopics(facts({ played: noLucky })).stages[0]?.tables[0]?.s[1]).toMatchObject({ pl: 2, f: "out" });
+    expect(liveTopics(facts({ played: noLucky })).stages[0]?.tables[0]?.s[1]).toEqual({ p: 1, pts: 40, pl: 2, f: "out" });
     const final = played({
       ...BASE,
       tables: [{ stage: 1, tableNo: 1, state: "complete" as const, round: 40 }],
       seats: ["u1", "u2", "u6", "u9"].map((userId, index) => seat(1, 1, index as SeatNo, userId, { points: 100 - index, place: index + 1 }))
     });
     expect(liveTopics(facts({ played: final, live: [] })).stages[1]?.tables[0]?.s.map((row) => (row.p === null ? null : [row.pl, row.f]))).toEqual([
-      [1, null],
-      [2, null],
-      [3, null],
-      [4, null]
+      [1, undefined],
+      [2, undefined],
+      [3, undefined],
+      [4, undefined]
     ]);
   });
 
