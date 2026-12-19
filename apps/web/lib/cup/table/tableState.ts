@@ -288,6 +288,11 @@ function merged(chat: readonly cup.TableChatMessage[], lines: readonly cup.Table
   return [...chat, ...fresh].sort((a, b) => a.at - b.at).slice(-CHAT_KEPT);
 }
 
+/** The lines written after `seenAt`, the time of the last line the player saw; every line before the first look. */
+export function unreadLines(chat: readonly cup.TableChatMessage[], seenAt: number | null): number {
+  return seenAt === null ? chat.length : chat.filter((line) => line.at > seenAt).length;
+}
+
 function first<M extends TableMessage>(message: M, now: number): HeldTable<M> {
   return {
     message,

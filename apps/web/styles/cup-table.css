@@ -59,15 +59,29 @@
 
 /* ---- calm notices: pause, link, autopilot ---- */
 
-.cupTableBanner {
+/* Stacked over the top of the table's circle: clear of the seats, their clocks and the score panel. */
+.cupTableBanners {
   position: absolute;
-  top: 96px;
-  left: 50%;
+  top: 286px;
+  left: 673px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  width: 860px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.cupTableBanners:empty {
+  display: none;
+}
+
+.cupTableBanner {
   display: flex;
   gap: 18px;
   align-items: center;
-  width: max-content;
-  max-width: 980px;
+  max-width: 100%;
   padding: 16px 24px;
   border: 1px solid rgb(var(--primary-rgb) / 0.55);
   border-radius: 16px;
@@ -76,7 +90,7 @@
   color: var(--text-primary);
   font-size: 20px;
   line-height: 1.35;
-  transform: translateX(-50%);
+  pointer-events: auto;
 }
 
 .cupTableBanner[data-kind="paused"] {
@@ -87,10 +101,6 @@
 
 .cupTableBanner b {
   color: var(--primary);
-}
-
-.cupTableBanner + .cupTableBanner {
-  top: 210px;
 }
 
 .cupTableBanner .mpPrimaryButton {
@@ -143,6 +153,11 @@
 
 .cupTableCenterCard b {
   font-size: 26px;
+}
+
+/* A round's result sits where the hand was, so the last trick stays in view. */
+.cupTableCenterCard[data-kind="roundResult"] {
+  top: 860px;
 }
 
 /* ---- the chat ---- */
@@ -279,18 +294,19 @@
   flex: 1 1 auto;
 }
 
-.cupTableLayer[data-phone] .cupTableBanner {
+.cupTableLayer[data-phone] .cupTableBanners {
   top: 29%;
-  max-width: 980px;
+  left: 50%;
+  gap: 20px;
+  width: 980px;
+}
+
+.cupTableLayer[data-phone] .cupTableBanner {
   padding: 26px 32px;
   border-radius: 26px;
   font-size: 36px;
   flex-wrap: wrap;
   justify-content: center;
-}
-
-.cupTableLayer[data-phone] .cupTableBanner + .cupTableBanner {
-  top: 34%;
 }
 
 .cupTableLayer[data-phone] .cupTableBanner .mpPrimaryButton {
@@ -313,6 +329,14 @@
 
 .cupTableLayer[data-phone] .cupTableCenterCard b {
   font-size: 44px;
+}
+
+.cupTableLayer[data-phone] .cupTableCenterCard[data-kind="roundResult"] {
+  top: 67%;
+}
+
+.cupTableLayer[data-phone] .cupTableMoment .mpPreGameCard {
+  max-width: 900px;
 }
 
 .cupTableLayer[data-phone] .mpPreGameCard {

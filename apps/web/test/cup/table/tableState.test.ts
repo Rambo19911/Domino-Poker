@@ -1,7 +1,7 @@
 import type { cup } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { EMPTY_TABLES, reduceTables, type TableAction, type TableState } from "../../../lib/cup/table/tableState";
+import { EMPTY_TABLES, reduceTables, unreadLines, type TableAction, type TableState } from "../../../lib/cup/table/tableState";
 
 import {
   KEY,
@@ -256,6 +256,13 @@ describe("the table's chat", () => {
     const kept = run(frame(seatFrame()), frame(chatHistory(many))).seat?.chat ?? [];
     expect(kept).toHaveLength(60);
     expect(kept[0]?.id).toBe("m1");
+  });
+
+  it("counts as unread the lines that came after the player last looked, all of them before the first look", () => {
+    const chat = run(frame(seatFrame()), frame(chatHistory([{ id: "a", at: 10, text: "hi" }, { id: "b", at: 20, text: "gl" }, { id: "c", at: 30, text: "go" }]))).seat?.chat ?? [];
+    expect(unreadLines(chat, null)).toBe(3);
+    expect(unreadLines(chat, 20)).toBe(1);
+    expect(unreadLines(chat, 30)).toBe(0);
   });
 
   it("ignores an answer to a request it does not wait for", () => {

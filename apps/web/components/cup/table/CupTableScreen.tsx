@@ -7,7 +7,7 @@ import { ownTable } from "../../../lib/cup/ownTable";
 import { stageName } from "../../../lib/cup/stageText";
 import { matchOutcome, rankingRows, type MatchOutcome } from "../../../lib/cup/table/matchOutcome";
 import { minutesToNextStage, type TableScreen } from "../../../lib/cup/table/tableScreen";
-import type { HeldTable, TableMessage } from "../../../lib/cup/table/tableState";
+import { unreadLines, type HeldTable, type TableMessage } from "../../../lib/cup/table/tableState";
 import { cupTableView } from "../../../lib/cup/table/tableView";
 import { chatProblemText, turnProblemText } from "../../../lib/cup/table/tableWords";
 import type { CupTableApi } from "../../../lib/cup/table/useCupTable";
@@ -89,9 +89,16 @@ function ShownTable({
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [rules, setRules] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  /** When the last line the player saw in the phone's chat sheet was written. */
+  const [chatSeenAt, setChatSeenAt] = useState<number | null>(null);
   const phone = useIsPhonePortrait();
   const { held, role } = screen;
   const { view } = held.message;
+  const showChat = (open: boolean): void => {
+    setChatOpen(open);
+    setChatSeenAt(held.chat.at(-1)?.at ?? null);
+  };
+  const unread = chatOpen ? 0 : unreadLines(held.chat, chatSeenAt);
   const model = cupApi.data.status === "ready" ? cupApi.data.cup : null;
   const live = cupApi.live;
   const stageRow = model?.stages[view.stage];
@@ -147,14 +154,25 @@ function ShownTable({
         ) : null}
       </div>
 
-      {screen.paused ? (
-        <div className="cupTableBanner" data-kind="paused" role="status">
-          <b>{t("ttPausedTitle")}</b>
-          <span>{t("ttPausedLine")}</span>
-        </div>
-      ) : null}
-
-      <LinkBanner api={api} t={t} role={role} />
+      <div className="cupTableBanners">
+        {screen.paused ? (
+          <div className="cupTableBanner" data-kind="paused" role="status">
+            <b>{t("ttPausedTitle")}</b>
+            <span>{t("ttPausedLine")}</span>
+          </div>
+        ) : null}
+        <LinkBanner api={api} t={t} role={role} />
+        {screen.autopilot && played && api.link === "open" ? (
+          <div className="cupTableBanner" data-kind="autopilot" role="status">
+            <span>
+              <b>{t("ttAutopilotTitle")}</b> {t("ttAutopilotLine")}
+            </span>
+            <button className="mpPrimaryButton" type="button" onClick={api.resume}>
+              {t("ttImBack")}
+            </button>
+          </div>
+        ) : null}
+      </div>
 
       <MomentCard screen={screen} t={t} f={f} role={role} />
 
@@ -167,21 +185,10 @@ function ShownTable({
         </div>
       ) : null}
 
-      {screen.autopilot && played && api.link === "open" ? (
-        <div className="cupTableBanner" data-kind="autopilot" role="status">
-          <span>
-            <b>{t("ttAutopilotTitle")}</b> {t("ttAutopilotLine")}
-          </span>
-          <button className="mpPrimaryButton" type="button" onClick={api.resume}>
-            {t("ttImBack")}
-          </button>
-        </div>
-      ) : null}
-
       {phone ? (
-        <button className="cupTableChatToggle" type="button" aria-expanded={chatOpen} onClick={() => setChatOpen((open) => !open)}>
+        <button className="cupTableChatToggle" type="button" aria-expanded={chatOpen} onClick={() => showChat(!chatOpen)}>
           {t("ttChatOpen")}
-          {held.chat.length > 0 ? <i className="cupTableChatCount">{held.chat.length}</i> : null}
+          {unread > 0 ? <i className="cupTableChatCount">{unread}</i> : null}
         </button>
       ) : (
         <div className="cupTableChatDock">{chat}</div>
@@ -205,7 +212,7 @@ function ShownTable({
 
       {phone && chatOpen ? (
         <div className="cupTableChatSheet" role="dialog" aria-label={t("ttChat")}>
-          <button className="cupTableChatClose" type="button" aria-label={labels.close} onClick={() => setChatOpen(false)}>
+          <button className="cupTableChatClose" type="button" aria-label={labels.close} onClick={() => showChat(false)}>
             ×
           </button>
           {chat}
@@ -284,7 +291,7 @@ function MomentCard({ screen, t, f, role }: { readonly screen: Shown; readonly t
       );
     case "roundResult":
       return (
-        <div className="cupTableCenterCard" role="status">
+        <div className="cupTableCenterCard" data-kind="roundResult" role="status">
           <b>{t("ttRoundOver", { round: moment.round, rounds: game.totalRounds })}</b>
           {moment.round >= game.totalRounds ? (
             <span>{t("ttLastRound")}</span>
