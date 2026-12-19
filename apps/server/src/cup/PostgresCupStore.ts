@@ -5,6 +5,7 @@ import { z } from "zod";
 import { ENTRY_REF_SQL } from "./cupLedger.js";
 import type { CupStore, EntryKey, WriteResult } from "./CupStore.js";
 import { CUP_COLUMNS, cupRow, integer } from "./cupRows.js";
+import { PostgresCupLiveStore } from "./PostgresCupLiveStore.js";
 import { PostgresCupPlayStore } from "./PostgresCupPlayStore.js";
 
 /**
@@ -18,6 +19,7 @@ import { PostgresCupPlayStore } from "./PostgresCupPlayStore.js";
  */
 
 const accountRow = z.object({
+  user_id: z.string(),
   attempt: integer,
   state: z.enum(cup.ENTRY_STATES),
   paid: integer.nullable(),
@@ -79,9 +81,12 @@ const PAID_STATES = cup.FEE_HELD_STATES.map((state) => `'${state}'`).join(", ");
 export class PostgresCupStore implements CupStore {
   /** The rows of a cup that is played, on the same pool. */
   readonly play: PostgresCupPlayStore;
+  /** What the cup's live topics read, on the same pool. */
+  readonly live: PostgresCupLiveStore;
 
   private constructor(private readonly pool: Pool) {
     this.play = new PostgresCupPlayStore(pool);
+    this.live = new PostgresCupLiveStore(pool);
   }
 
   /** The tables must exist already: the storage layer runs the migrations at boot. */
@@ -161,8 +166,13 @@ export class PostgresCupStore implements CupStore {
   }
 
   async account(key: EntryKey): Promise<cup.AccountInCup> {
+    return (await this.accounts(key.cupId, [key.userId])).get(key.userId) ?? { entry: undefined, payment: undefined, standing: undefined, prize: undefined };
+  }
+
+  /** `account` for many accounts of one cup in one statement. An account with no entry in the cup is not in the map. */
+  async accounts(cupId: string, userIds: readonly string[]): Promise<ReadonlyMap<string, cup.AccountInCup>> {
     const result = await this.pool.query(
-      `SELECT e.attempt, e.state, -paid.delta AS paid, paid.created_at AS paid_at, (refund.id IS NOT NULL) AS refunded,
+      `SELECT e.user_id, e.attempt, e.state, -paid.delta AS paid, paid.created_at AS paid_at, (refund.id IS NOT NULL) AS refunded,
               e.out_stage, e.final_place, e.prize, s.stage_idx AS seat_stage, s.table_no AS seat_table
          FROM cup_entries e
          JOIN cups c ON c.id = e.cup_id
@@ -171,22 +181,21 @@ export class PostgresCupStore implements CupStore {
            ON paid.user_id = e.user_id AND paid.reason = 'cup_entry' AND paid.ref = ${ENTRY_REF_SQL}
          LEFT JOIN coin_ledger refund
            ON refund.user_id = e.user_id AND refund.reason = 'cup_refund' AND refund.ref = ${ENTRY_REF_SQL}
-        WHERE e.cup_id = $1 AND e.user_id = $2`,
-      [key.cupId, key.userId]
+        WHERE e.cup_id = $1 AND e.user_id = ANY($2)`,
+      [cupId, userIds]
     );
-    if (result.rows[0] === undefined) {
-      return { entry: undefined, payment: undefined, standing: undefined, prize: undefined };
-    }
-    const row = accountRow.parse(result.rows[0]);
-    return {
-      entry: { attempt: row.attempt, state: row.state },
-      payment:
-        row.paid === null || row.paid_at === null
-          ? undefined
-          : { at: row.paid_at, amount: row.paid, refunded: row.refunded },
-      standing: standingOf(row),
-      prize: row.prize ?? undefined
-    };
+    return new Map(
+      result.rows.map((raw) => {
+        const row = accountRow.parse(raw);
+        const account: cup.AccountInCup = {
+          entry: { attempt: row.attempt, state: row.state },
+          payment: row.paid === null || row.paid_at === null ? undefined : { at: row.paid_at, amount: row.paid, refunded: row.refunded },
+          standing: standingOf(row),
+          prize: row.prize ?? undefined
+        };
+        return [row.user_id, account];
+      })
+    );
   }
 
   async openAttempt(

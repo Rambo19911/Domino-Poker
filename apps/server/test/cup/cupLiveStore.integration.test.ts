@@ -1,0 +1,122 @@
+import { cup } from "@domino-poker/shared";
+import { afterEach, beforeEach, expect, it } from "vitest";
+
+import { WAKE_INTERVAL_MS } from "../../src/cup/mountCup.js";
+import { describeIfPostgres } from "./pgSchema.js";
+import { CUP_ID, nameOf, PlayWorld, START } from "./playWorld.js";
+
+const SEED = Uint8Array.from({ length: 32 }, (_, i) => (i * 13 + 5) & 0xff);
+const SEED_HEX = Buffer.from(SEED).toString("hex");
+
+describeIfPostgres("Weekly Cup: the rows the live topics are made of (real PostgreSQL)", () => {
+  let world: PlayWorld;
+
+  beforeEach(async () => {
+    world = await PlayWorld.open({ seed: SEED });
+  });
+
+  afterEach(async () => {
+    expect(world.wakeFailures).toEqual([]);
+    await world.close();
+  });
+
+  const live = () => world.store.live;
+
+  it("has no played cup before the first draw", async () => {
+    expect(await live().played()).toBeUndefined();
+  });
+
+  it("reads the played cup: its stages as the rows have them, each table with its four seats, the field with frozen names and avatar keys, and no seed", async () => {
+    const { present } = await world.seedEntries(10);
+    await world.payFees(present);
+    await world.store.play.start({ cupId: CUP_ID, rev: 1, decide: (facts) => cup.decideStart({ ...facts, now: START + 300 }) });
+    // As `cup:short` does: the stages not drawn yet play one round.
+    await world.rows(`UPDATE cup_stages SET rounds = 1 WHERE cup_id = $1 AND state = 'pending'`, [CUP_ID]);
+    await world.rows(`UPDATE users SET avatar = 'custom', updated_at = 4242 WHERE id = $1`, [present[2]]);
+    // The name an account has now is not the one it was drawn with.
+    await world.rows(`UPDATE users SET username = 'Renamed' WHERE id = $1`, [present[0]]);
+
+    const played = await live().played();
+
+    expect(played?.cupId).toBe(CUP_ID);
+    expect(played?.state).toBe("running");
+    expect(played?.stages.map((stage) => [stage.index, stage.rule, stage.tables, stage.rounds, stage.state])).toEqual([
+      [0, "heats", 3, cup.CUP_CONFIG.roundsByStage.heats, "running"],
+      [1, "final", 1, 1, "pending"]
+    ]);
+    expect(played?.stages[0]?.startsAt).toBe(START + 300 + cup.CUP_CONFIG.gapMs);
+    expect(played?.stages[1]?.startsAt).toBeNull();
+    expect(played?.tables.map((table) => [table.stage, table.tableNo, table.state, table.round])).toEqual([
+      [0, 1, "seated", 0],
+      [0, 2, "seated", 0],
+      [0, 3, "seated", 0]
+    ]);
+    const seated = played!.tables.flatMap((table) => table.seats.map((row) => row.userId)).filter((userId) => userId !== null);
+    expect(seated.sort()).toEqual([...present].sort());
+    expect(played!.tables.flatMap((table) => table.seats).filter((row) => row.userId === null)).toHaveLength(2);
+    const players = new Map(played!.players.map((player) => [player.userId, player]));
+    expect(players.get(present[0]!)).toEqual({ userId: present[0], name: nameOf(present[0]!), avatar: "avatar-01", state: "playing" });
+    expect(players.get(present[2]!)?.avatar).toBe(`custom:${present[2]}:4242`);
+    expect(JSON.stringify(played)).not.toContain(SEED_HEX);
+  });
+
+  it("reads the accounts of a cup in one go, as one account is read", async () => {
+    const { present, absent } = await world.seedEntries(10, 1);
+    await world.payFees([...present, ...absent]);
+    await world.store.play.start({ cupId: CUP_ID, rev: 1, decide: (facts) => cup.decideStart({ ...facts, now: START + 300 }) });
+    const ids = [present[0]!, present[5]!, absent[0]!, "nobody"];
+
+    const accounts = await world.store.accounts(CUP_ID, ids);
+
+    for (const userId of ids) {
+      expect(accounts.get(userId) ?? { entry: undefined, payment: undefined, standing: undefined, prize: undefined }).toEqual(await world.store.account({ cupId: CUP_ID, userId }));
+    }
+    expect(accounts.get(present[0]!)?.standing).toMatchObject({ kind: "playing", stage: 0 });
+    expect(accounts.has("nobody")).toBe(false);
+    expect(await live().balances([present[0]!, "nobody"])).toEqual(new Map([[present[0]!, 0]]));
+  });
+
+  it("pages the players by name, finds them by a part of it, and keeps the in apart from the out", async () => {
+    await world.finishedCup(9, 0);
+    const all = await world.entries();
+    const page = (input: Parameters<ReturnType<typeof live>["players"]>[0]) => live().players(input);
+
+    const first = await page({ q: "", filter: "all", cursor: undefined, limit: 4 });
+    expect(first.rows.map((row) => row.u)).toEqual(all.map((row) => row.user_id).sort().slice(0, 4));
+    expect(first.rows[0]).toMatchObject({ n: nameOf(first.rows[0]!.u), a: "avatar-01" });
+    const second = await page({ q: "", filter: "all", cursor: first.next ?? undefined, limit: 4 });
+    const third = await page({ q: "", filter: "all", cursor: second.next ?? undefined, limit: 4 });
+    expect([...first.rows, ...second.rows, ...third.rows].map((row) => row.u)).toEqual(all.map((row) => row.user_id).sort());
+    expect(third.next).toBeNull();
+
+    const finalists = await page({ q: "", filter: "in", cursor: undefined, limit: 50 });
+    expect(finalists.rows.map((row) => [row.state, row.place]).sort()).toEqual([
+      ["finalist", 1],
+      ["finalist", 2],
+      ["finalist", 3],
+      ["finalist", 4]
+    ]);
+    expect(finalists.rows.every((row) => row.stage === 1 && row.tableNo === 1)).toBe(true);
+    const out = await page({ q: "", filter: "out", cursor: undefined, limit: 50 });
+    expect(out.rows).toHaveLength(5);
+    expect(out.rows.every((row) => row.state === "eliminated" && row.stage === 0 && row.place === null)).toBe(true);
+
+    const found = await page({ q: "OF C00", filter: "all", cursor: undefined, limit: 50 });
+    expect(found.rows.map((row) => row.u)).toEqual(["c001", "c002", "c003", "c004", "c005", "c006", "c007", "c008", "c009"]);
+    expect((await page({ q: "c007", filter: "all", cursor: undefined, limit: 50 })).rows.map((row) => row.u)).toEqual(["c007"]);
+    expect((await page({ q: "%", filter: "all", cursor: undefined, limit: 50 })).rows).toEqual([]);
+  });
+
+  it("lists the champion of every cup that was paid, the latest first", async () => {
+    expect(await live().champions(10)).toEqual([]);
+    const finalists = await world.finishedCup(9, 2);
+    await world.advanceTo(world.clock.now() + WAKE_INTERVAL_MS);
+    expect((await world.cup()).state).toBe("paid");
+    const prize = (await world.prizes())[finalists[0]!];
+
+    expect(await live().champions(10)).toEqual([
+      { cupId: CUP_ID, localStart: "2026-12-19T20:00", timeZone: "Europe/Riga", fieldSize: 9, u: finalists[0], n: nameOf(finalists[0]!), a: "avatar-01", prize }
+    ]);
+    expect((await live().played())?.state).toBe("paid");
+  });
+});
