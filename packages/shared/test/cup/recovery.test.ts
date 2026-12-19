@@ -45,9 +45,9 @@ describe("tableOpening: how a table of the stage a cup is in is opened by a serv
       kind: "start",
       startsAt: NOW + gapMs
     });
-    expect(cup.tableOpening({ openedBefore: false, checkpoint: false, stageStartsAt: NOW, downSince: undefined, now: NOW }).startsAt).toBe(NOW + gapMs);
+    expect(cup.tableOpening({ openedBefore: false, checkpoint: false, stageStartsAt: NOW, downSince: undefined, now: NOW })).toEqual({ kind: "start", startsAt: NOW + gapMs });
     // Not even a server that has hosted nothing yet deals at once a table nobody has seen.
-    expect(cup.tableOpening({ openedBefore: false, checkpoint: false, stageStartsAt: NOW - 60_000, downSince: NOW - 30_000, now: NOW }).startsAt).toBe(NOW + gapMs);
+    expect(cup.tableOpening({ openedBefore: false, checkpoint: false, stageStartsAt: NOW - 60_000, downSince: NOW - 30_000, now: NOW })).toEqual({ kind: "start", startsAt: NOW + gapMs });
   });
 
   it("again, while it was counting down when the server went down: the same countdown while it runs, a whole one from now once it is over", () => {
@@ -68,7 +68,7 @@ describe("tableOpening: how a table of the stage a cup is in is opened by a serv
       startsAt: NOW - 60_000
     });
     // Opened again by the server that hosted it: what was due is due.
-    expect(cup.tableOpening({ openedBefore: true, checkpoint: false, stageStartsAt: NOW - 1, downSince: undefined, now: NOW }).startsAt).toBe(NOW - 1);
+    expect(cup.tableOpening({ openedBefore: true, checkpoint: false, stageStartsAt: NOW - 1, downSince: undefined, now: NOW })).toEqual({ kind: "start", startsAt: NOW - 1 });
   });
 
   it("from its checkpoint: the round after the last one saved is dealt anew, whenever its stage started", () => {
