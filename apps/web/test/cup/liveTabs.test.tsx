@@ -190,7 +190,7 @@ describe("the Tables tab", () => {
   it("tells the last cup's tables, with every fate, until the next one is drawn", () => {
     const state = held(afterCup);
     const { rerender } = render(<CupTables cup={modelOf(state)} live={liveOf(state)} viewerId={null} t={t} f={f} />);
-    expect(screen.getByText(/Last cup/u).textContent).toBe("Last cup · Week 52");
+    expect(screen.getByText(/Last challenge/u).textContent).toBe("Last challenge · Week 52");
     // After the last stage the final is the stage shown; the recording holds only the heats, so it is on its way.
     expect(within(screen.getByRole("group", { name: "Stages" })).getAllByRole("button")[1]?.getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("Loading the tables…")).toBeTruthy();
@@ -289,7 +289,7 @@ describe("the Players tab", () => {
     const players = (): Promise<ListAnswer<PlayersPage>> => Promise.resolve({ ok: true, value: { rows: page, next: null } });
     render(<CupPlayers cupId={modelOf(state).id} live={liveOf(state, { players })} viewerId={null} t={t} f={f} />);
     await act(async () => undefined);
-    expect(screen.getByText(/Last cup/u).textContent).toBe("Last cup · Week 52");
+    expect(screen.getByText(/Last challenge/u).textContent).toBe("Last challenge · Week 52");
     expect(screen.getByText("Players: 9.")).toBeTruthy();
   });
 
@@ -311,14 +311,14 @@ describe("the Champions tab", () => {
       "Week 52cup_p49190,000",
       "Week 51cup_p49190,000"
     ]);
-    expect(screen.getByText("2 cups")).toBeTruthy();
+    expect(screen.getByText("2 challenges")).toBeTruthy();
   });
 
   it("says so when no cup has been won", async () => {
     const state = held(afterCup);
     render(<CupChampions live={liveOf(state, { champions: () => Promise.resolve({ ok: true, value: [] }) })} viewerId={null} t={t} f={f} />);
     await act(async () => undefined);
-    expect(screen.getByText("No cup has been won yet.")).toBeTruthy();
+    expect(screen.getByText("No challenge has been won yet.")).toBeTruthy();
   });
 });
 

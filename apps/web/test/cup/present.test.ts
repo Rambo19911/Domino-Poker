@@ -21,7 +21,7 @@ describe("youBar: what the status bar says and offers", () => {
   it("a guest is asked to log in while a place can be had", () => {
     expect(bar({ guest: true })).toEqual({
       tone: "plain",
-      title: "Join this week's cup",
+      title: "Join this week's challenge",
       line: "Log in to register. The entry fee is 20,000.",
       countdown: null,
       fact: null,
@@ -40,12 +40,12 @@ describe("youBar: what the status bar says and offers", () => {
     expect(bar({ guest: true, ...RUNNING })).toMatchObject({ title: "Registration is closed", action: null });
     expect(bar({ guest: true, state: "check_in", now: START })).toMatchObject({ title: "Registration is closed" });
     expect(bar({ guest: true, state: "finished", now: START + 1 })).toMatchObject({
-      title: "This week's cup is over",
+      title: "This week's challenge is over",
       action: null
     });
     expect(bar({ guest: true, state: "cancelled", now: START + 1 })).toMatchObject({
-      title: "This week's cup was cancelled",
-      line: "Every entry fee is returned within seconds. The next cup opens soon.",
+      title: "This week's challenge was cancelled",
+      line: "Every entry fee is returned within seconds. The next challenge opens soon.",
       action: null
     });
   });
@@ -53,7 +53,7 @@ describe("youBar: what the status bar says and offers", () => {
   it("an account without a place is offered to register for the fee", () => {
     expect(bar({})).toMatchObject({
       tone: "plain",
-      title: "You're not in this week's cup yet",
+      title: "You're not in this week's challenge yet",
       line: "The entry fee is 20,000. Withdraw any time before check-in opens and it comes back in full.",
       countdown: null,
       action: { kind: "register", label: "Register for 20,000", quiet: false }
@@ -80,10 +80,10 @@ describe("youBar: what the status bar says and offers", () => {
   it("an account that is not in a cup that started is told so, without a button", () => {
     expect(bar({ ...RUNNING })).toMatchObject({
       title: "Registration is closed",
-      line: "The cup has started. You can register for the next one as soon as this one ends.",
+      line: "The challenge has started. You can register for the next one as soon as this one ends.",
       action: null
     });
-    expect(bar({ state: "finished", now: START + 1 })).toMatchObject({ title: "This week's cup is over", action: null });
+    expect(bar({ state: "finished", now: START + 1 })).toMatchObject({ title: "This week's challenge is over", action: null });
   });
 
   it("a refusal it has no own words for is shown with the refusal's text", () => {
@@ -148,18 +148,18 @@ describe("youBar: what the status bar says and offers", () => {
 
   it("an account between tables is told the next one opens by itself", () => {
     const waiting = bar({ entry: "playing", ...RUNNING, checkedIn: 22 });
-    expect(waiting).toMatchObject({ tone: "good", title: "You're in the cup", action: null, fact: null });
+    expect(waiting).toMatchObject({ tone: "good", title: "You're in the challenge", action: null, fact: null });
     expect(plain(waiting.line)).toBe("Your next table opens by itself. Play starts 60 secs after the draw.");
   });
 
   it("an account that went out is told where, calmly", () => {
     expect(bar({ entry: "eliminated", ...RUNNING, checkedIn: 22, standing: { kind: "eliminated", stage: 1 } })).toMatchObject({
       tone: "out",
-      title: "You're out of this week's cup",
-      line: "You went out in this stage: Semifinals. Thanks for playing. You can follow the rest of the cup here.",
+      title: "You're out of this week's challenge",
+      line: "You went out in this stage: Semifinals. Thanks for playing. You can follow the rest of the challenge here.",
       action: null
     });
-    expect(bar({ entry: "eliminated", ...RUNNING }).line).toBe("Thanks for playing. You can follow the rest of the cup here.");
+    expect(bar({ entry: "eliminated", ...RUNNING }).line).toBe("Thanks for playing. You can follow the rest of the challenge here.");
   });
 
   it("a finalist sees the place and the prize the pool gives it", () => {
@@ -194,12 +194,12 @@ describe("youBar: what the status bar says and offers", () => {
   it("in a cancelled cup an account that paid is told its own fee comes back", () => {
     expect(bar({ entry: "checked_in", state: "cancelled", now: START + 1 })).toMatchObject({
       tone: "plain",
-      title: "This week's cup was cancelled",
+      title: "This week's challenge was cancelled",
       line: "Your entry fee of 20,000 comes back to your wallet within seconds.",
       action: null
     });
     expect(bar({ state: "cancelled", now: START + 1 }).line).toBe(
-      "Every entry fee is returned within seconds. The next cup opens soon."
+      "Every entry fee is returned within seconds. The next challenge opens soon."
     );
   });
 });
@@ -210,7 +210,7 @@ describe("branchView: the next thing that matters, on the wheel", () => {
       label: "Sat 20:00",
       value: { kind: "countdown", until: START },
       live: false,
-      spoken: "Weekly Cup. Starts Saturday 19 December at 20:00"
+      spoken: "Weekly Challenge. Starts Saturday 19 December at 20:00"
     });
     expect(branchView(cupModel(viewOf({})), t, cupFormat("en", "Asia/Tokyo")).label).toBe("Sun 03:00");
   });
@@ -228,7 +228,7 @@ describe("branchView: the next thing that matters, on the wheel", () => {
       label: "Check-in is open",
       value: { kind: "countdown", until: START },
       live: true,
-      spoken: "Weekly Cup. Check-in is open"
+      spoken: "Weekly Challenge. Check-in is open"
     });
   });
 
@@ -247,7 +247,7 @@ describe("branchView: the next thing that matters, on the wheel", () => {
       label: null,
       value: { kind: "text", text: "Starting" },
       live: true,
-      spoken: "Weekly Cup. Starting"
+      spoken: "Weekly Challenge. Starting"
     });
     expect(branch({ guest: true, ...RUNNING })).toMatchObject({ label: null, value: { kind: "text", text: "Live now" }, live: true });
     expect(branch({ entry: "eliminated", ...RUNNING })).toMatchObject({ value: { kind: "text", text: "Live now" } });
@@ -258,7 +258,7 @@ describe("branchView: the next thing that matters, on the wheel", () => {
       label: "Table 12",
       value: { kind: "text", text: "Your table is on" },
       live: true,
-      spoken: "Weekly Cup. Your table is on. Table 12"
+      spoken: "Weekly Challenge. Your table is on. Table 12"
     });
   });
 
@@ -304,7 +304,7 @@ describe("refusals and failures in words", () => {
     expect(texts).toContain("Not enough coins for the entry fee of 20,000.");
     expect(texts).toContain("Check-in isn't open yet.");
     expect(refusalText("CUP_WITHDRAW_CLOSED", model, t)).toBe("Withdrawing is no longer possible: check-in has opened.");
-    expect(refusalText("CUP_CHECK_IN_CLOSED", model, t)).toBe("Check-in has closed: the cup has started.");
+    expect(refusalText("CUP_CHECK_IN_CLOSED", model, t)).toBe("Check-in has closed: the challenge has started.");
   });
 
   it("every failure has its own text", () => {
@@ -317,15 +317,15 @@ describe("refusals and failures in words", () => {
 
 describe("why a cup was cancelled, in words", () => {
   it("names the smallest field a cup is played with", () => {
-    expect(cancelText("below_min_field", t)).toBe("A cup is played only when enough players check in. Minimum: 9.");
+    expect(cancelText("below_min_field", t)).toBe("A challenge is played only when enough players check in. Minimum: 9.");
   });
 
   it("says the server was down, at the start or for too long during play, and that the fees came back", () => {
     expect(cancelText("start_missed", t)).toBe(
-      "The server was down at the start, so the cup could not begin. Every entry fee was returned."
+      "The server was down at the start, so the challenge could not begin. Every entry fee was returned."
     );
     expect(cancelText("server_down", t)).toBe(
-      "The server was down for too long during play, so the cup was stopped. Every entry fee was returned."
+      "The server was down for too long during play, so the challenge was stopped. Every entry fee was returned."
     );
   });
 
