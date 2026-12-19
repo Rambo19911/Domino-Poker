@@ -1,18 +1,20 @@
 # Domino Poker
 
 **Play Domino Poker free in your browser — no download, no sign-up required.** Take on a
-strong trained AI offline, or jump into real-time tables with up to four players. Earn gold
-coins, climb a global leaderboard, unlock animated themes, and play in your own language —
-all in a fast, installable web app that works on desktop and mobile.
+strong trained AI offline, jump into real-time tables with up to four players, or enter the
+**Weekly Challenge**, a live knockout tournament every Saturday. Earn gold coins, climb a
+global leaderboard, unlock animated themes, and play in your own language — all in a fast,
+installable web app that works on desktop and mobile.
 
 **▶ Play it live: [domino-poker.com](https://domino-poker.com/)**
 &nbsp;·&nbsp; **▶ Watch the gameplay video: [youtu.be/QoCuoa6lhTo](https://youtu.be/QoCuoa6lhTo)**
 
 ![Domino Poker main menu](Screenshots/main-menu.png)
 
-> **Status.** This is the live `main` codebase behind
-> [domino-poker.com](https://domino-poker.com/) — a complete, playable game that is actively
-> maintained and refined. It is built and maintained by a **single developer, in their spare
+> **Status.** This is the codebase behind [domino-poker.com](https://domino-poker.com/) — a
+> complete, playable game that is actively maintained and refined. `main` holds the core
+> game; `feat/weekly-cup` adds the Weekly Challenge on top of it, and the live site runs that
+> branch. It is built and maintained by a **single developer, in their spare
 > time**. Contributions are welcome (see [Contributing](#contributing)).
 
 ## Watch it in action
@@ -38,6 +40,9 @@ all in a fast, installable web app that works on desktop and mobile.
   top finishers. Anonymous play always stays free and unaffected.
 - ✅ **Daily & weekly tasks.** Four daily single-player goals and four bigger weekly ones —
   including special "boss" rooms with tougher bots — pay out coins when you claim them.
+- 🏆 **The Weekly Challenge.** A live knockout tournament every Saturday: register for
+  coins, check in, and play your way from the heats to a four-player final for a guaranteed
+  prize pool. Watch any live table while you wait.
 - 💡 **Hints when you're stuck.** Up to three times per round, ask the trained bot what it
   would play. Works in both single-player and multiplayer.
 - 🎰 **Domino Slots.** A 5×3 slot machine with 11 paylines and domino symbols, played with
@@ -65,6 +70,33 @@ Both modes share **one rules engine**, so the game plays identically everywhere.
 - **Multiplayer** (Node server): 2–4 humans in a room (the host can fill empty seats with
   bots), playing in real time against an authoritative server. Optional **accounts** add a
   persistent profile, win/loss stats, the gold-coin wallet, and a global leaderboard.
+
+## The Weekly Challenge
+
+A live knockout tournament for registered players, held **every Saturday at 10:00 Riga time**
+(08:00 UTC in winter, 07:00 UTC in summer). It runs on the same server-authoritative rules
+engine as multiplayer, so every table plays exactly like a normal game.
+
+- **Register and check in.** The entry fee is 20,000 coins. Registration stays open until the
+  start, and you can withdraw for a full refund until check-in opens 15 minutes before it.
+  Only players who check in get a seat. With fewer than 9 checked in, the challenge is
+  cancelled and every fee is returned.
+- **A bracket that fits the field.** Everyone who checked in is drawn at random into tables of
+  four. In the heats every table winner advances, and the best runners-up from all tables fill
+  the next stage. Later stages keep the table winners (the top two at some sizes) until four
+  players meet in the final.
+  Heats and middle stages are 7 rounds, the semifinals 20 and the final 40.
+- **Prizes.** The pool is a guaranteed 200,000 coins plus every entry fee. The four finalists
+  share it **50 / 25 / 15 / 10%**, paid within seconds of the final.
+- **Your seat is safe.** If you lose connection or leave the table, the autopilot plays your
+  turns until you come back. Nobody is removed for dropping out.
+- **Bots only fill gaps.** In the heats, bots fill the empty seats. They are marked, can't
+  advance and can't win a prize.
+- **Watch and chat.** While your next table waits, open any live table as a spectator. Every
+  table has its own chat.
+- **Fair by design.** The draw, the deals and every tie-break come from one secret seed. Its
+  hash is published at check-in, so the results can be checked afterwards.
+- **Champions.** Every past challenge, its champion and its prize stay on the Champions tab.
 
 ## An original game
 
@@ -368,9 +400,12 @@ Domino Slots; deep per-player statistics; a 21-language UI; email-based
 password reset; an internal admin/moderation portal; an installable PWA with a responsive
 desktop/mobile UI.
 
-**Not done yet / intentionally deferred (post-MVP):** ranked matchmaking;
-tournaments; spectator mode; full horizontal scaling with active room failover; in-room (table)
-chat.
+**Weekly Challenge** (`feat/weekly-cup`): a weekly live knockout tournament with
+registration, check-in, an adaptive bracket, autopilot, spectators, table chat, a champions
+history and an admin page for emergency control.
+
+**Not done yet / intentionally deferred (post-MVP):** ranked matchmaking; full horizontal
+scaling with active room failover; table chat in normal multiplayer rooms.
 
 **By design:** multiplayer seats are filled with a lightweight heuristic bot, not the trained
 one. A bot that wins most games would take the point out of playing against other people.
