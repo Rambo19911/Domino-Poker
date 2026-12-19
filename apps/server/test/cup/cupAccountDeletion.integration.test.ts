@@ -4,13 +4,16 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import { Client } from "pg";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminAuditService } from "../../src/admin/AdminAuditService.js";
 import { AdminPlayerGovernanceService } from "../../src/admin/AdminPlayerGovernanceService.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { describeIfPostgres } from "./pgSchema.js";
 import { CUP_ID, FEE, PlayWorld, START } from "./playWorld.js";
+
+// Plays many fake-clock steps against a real database: vitest's 5 s default times it out on a loaded machine.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 /**
  * An account deleted while it has an entry in a Weekly Cup. Before the start

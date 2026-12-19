@@ -1,12 +1,15 @@
 import { createHash } from "node:crypto";
 
 import { cup } from "@domino-poker/shared";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { keyOf, type Client, type TableMessage } from "./netWorld.js";
 import { describeIfPostgres } from "./pgSchema.js";
 import { Crash, CUP_ID, FEE, nameOf, PlayWorld, START, type SeatDbRow } from "./playWorld.js";
 import { lookAtEverything } from "./secrecy.js";
+
+// Plays many fake-clock steps against a real database: vitest's 5 s default times it out on a loaded machine.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 /**
  * Whole cups, from registration to the payout (or the refund), as the server

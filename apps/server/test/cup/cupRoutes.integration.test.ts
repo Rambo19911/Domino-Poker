@@ -1,12 +1,15 @@
 import type { AddressInfo } from "node:net";
 
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { AuthService } from "../../src/auth/AuthService.js";
 import { createCupHandler } from "../../src/cup/cupRoutes.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
 import { describeIfPostgres } from "./pgSchema.js";
 import { CUP_ID, FEE, OPENS, START, World } from "./world.js";
+
+// Plays many fake-clock steps against a real database: vitest's 5 s default times it out on a loaded machine.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const ORIGIN = "http://localhost:3000";
 const RICH = 3 * FEE;

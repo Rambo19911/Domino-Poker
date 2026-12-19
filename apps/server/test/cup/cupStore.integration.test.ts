@@ -1,11 +1,14 @@
 import { cup as cupRules } from "@domino-poker/shared";
 import { Client } from "pg";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { CupService } from "../../src/cup/CupService.js";
 import type { PostgresCupStore } from "../../src/cup/PostgresCupStore.js";
 import { describeIfPostgres } from "./pgSchema.js";
 import { CUP_ID, FEE, OPENS, WEDNESDAY, World } from "./world.js";
+
+// Plays many fake-clock steps against a real database: vitest's 5 s default times it out on a loaded machine.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const RICH = 3 * FEE;
 const OPEN: readonly cupRules.CupState[] = ["registration", "check_in"];

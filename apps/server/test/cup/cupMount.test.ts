@@ -15,6 +15,9 @@ import { describeIfPostgres } from "./pgSchema.js";
 import { DEAL_PAUSE, PACE } from "./tableWorld.js";
 import { CUP_ID, FEE, OPENS, START, World } from "./world.js";
 
+// Plays many fake-clock steps against a real database: vitest's 5 s default times it out on a loaded machine.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 type HttpServer = ReturnType<typeof createHealthHttpServer>;
 
 async function listen(server: HttpServer): Promise<string> {

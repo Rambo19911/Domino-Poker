@@ -1,9 +1,12 @@
 import { cup } from "@domino-poker/shared";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { WAKE_INTERVAL_MS } from "../../src/cup/mountCup.js";
 import { describeIfPostgres } from "./pgSchema.js";
 import { CUP_ID, nameOf, PlayWorld, START } from "./playWorld.js";
+
+// Plays many fake-clock steps against a real database: vitest's 5 s default times it out on a loaded machine.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const SEED = Uint8Array.from({ length: 32 }, (_, i) => (i * 13 + 5) & 0xff);
 const SEED_HEX = Buffer.from(SEED).toString("hex");

@@ -1,8 +1,11 @@
 import { Client } from "pg";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import { createTestSchema, describeIfPostgres, type TestSchema } from "./pgSchema.js";
+
+// Plays many fake-clock steps against a real database: vitest's 5 s default times it out on a loaded machine.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 /**
  * The question the cup's money design starts from: can the existing

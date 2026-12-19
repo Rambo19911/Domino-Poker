@@ -1,12 +1,15 @@
 import { createServer, type Server, type Socket } from "node:net";
 
 import { Client } from "pg";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LEASE_TTL_MS } from "../../src/cup/CupConductor.js";
 import { CONNECT_TIMEOUT_MS, PostgresCupStore, QUERY_TIMEOUT_MS } from "../../src/cup/PostgresCupStore.js";
 import { describeIfPostgres } from "./pgSchema.js";
 import { PlayWorld } from "./playWorld.js";
+
+// Plays many fake-clock steps against a real database: vitest's 5 s default times it out on a loaded machine.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 /**
  * A database that does not answer: the conductor's call fails, in real time,

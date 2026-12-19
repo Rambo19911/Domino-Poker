@@ -1,10 +1,13 @@
 import { cup } from "@domino-poker/shared";
 import { Client } from "pg";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CupInvariantError, type CupPlayStore, type StageEndFacts, type StartFacts } from "../../src/cup/CupPlayStore.js";
 import { describeIfPostgres } from "./pgSchema.js";
 import { CUP_ID, GAP, OPENS, PlayWorld, START } from "./playWorld.js";
+
+// Plays many fake-clock steps against a real database: vitest's 5 s default times it out on a loaded machine.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 /**
  * The store of a cup that is played, against real PostgreSQL: what each

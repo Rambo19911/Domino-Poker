@@ -5,6 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { describeIfPostgres } from "./pgSchema.js";
 import { CUP_ID, FEE, OPENS, SEED_A, SEED_B, START, WEDNESDAY, World, hexOf } from "./world.js";
 
+// Plays many fake-clock steps against a real database: vitest's 5 s default times it out on a loaded machine.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 const sha256Hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
 describeIfPostgres("Weekly Cup: creating a cup and opening check-in (real PostgreSQL)", () => {

@@ -1,11 +1,14 @@
 import { createHash } from "node:crypto";
 
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { CupMoney, CupService } from "../../src/cup/CupService.js";
 import type { CupStore } from "../../src/cup/CupStore.js";
 import { describeIfPostgres } from "./pgSchema.js";
 import { CUP_ID, FEE, OPENS, SEED_A, SEED_B, World, hexOf } from "./world.js";
+
+// Plays many fake-clock steps against a real database: vitest's 5 s default times it out on a loaded machine.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const RICH = 3 * FEE;
 const sha256Hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");

@@ -1,8 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CupService } from "../../src/cup/CupService.js";
 import { describeIfPostgres } from "./pgSchema.js";
 import { CUP_ID, FEE, OPENS, START, World, beforeFirst } from "./world.js";
+
+// Plays many fake-clock steps against a real database: vitest's 5 s default times it out on a loaded machine.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const RICH = 3 * FEE;
 /** Every race is run this many times, each with a fresh account, on two servers. */

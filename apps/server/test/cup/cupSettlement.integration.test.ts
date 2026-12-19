@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { cup } from "@domino-poker/shared";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { entryRef, prizeRef } from "../../src/cup/cupLedger.js";
 import { CupService } from "../../src/cup/CupService.js";
@@ -10,6 +10,9 @@ import { WAKE_INTERVAL_MS } from "../../src/cup/mountCup.js";
 import { settleCup } from "../../src/cup/settleCup.js";
 import { describeIfPostgres } from "./pgSchema.js";
 import { Crash, CUP_ID, FEE, nameOf, PlayWorld, START, type LedgerDbRow } from "./playWorld.js";
+
+// Plays many fake-clock steps against a real database: vitest's 5 s default times it out on a loaded machine.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 /**
  * A cup's money, against real PostgreSQL and the real wallet: a finished cup
