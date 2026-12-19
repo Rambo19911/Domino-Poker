@@ -32,7 +32,7 @@ describe("the cup page", () => {
 
     expect(text).toContain("cup-2026-W51");
     expect(text).toContain("Registration");
-    expect(text).toContain("2026-12-19T20:00 Europe/Riga");
+    expect(text).toContain("2026-12-19T20:00 Europe/Riga · 3 entries · pool 260,000");
     expect(text).toMatch(/Entries 3 /u);
     expect(text).toContain("Prize pool 260,000");
     expect(text).toContain("130,000 · 65,000 · 39,000 · 26,000");

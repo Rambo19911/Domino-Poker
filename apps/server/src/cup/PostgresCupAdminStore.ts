@@ -72,7 +72,7 @@ export class PostgresCupAdminStore implements CupAdminStore {
       );
       const entries = await client.query(
         `SELECT e.user_id, COALESCE(e.display_name, u.username) AS name, e.state, e.attempt, e.out_stage, e.final_place, e.prize
-           FROM cup_entries e JOIN users u ON u.id = e.user_id WHERE e.cup_id = $1 ORDER BY e.user_id`,
+           FROM cup_entries e JOIN users u ON u.id = e.user_id WHERE e.cup_id = $1 ORDER BY e.final_place NULLS LAST, name, e.user_id`,
         [cupId]
       );
       const ledger = await client.query(`SELECT user_id, reason, ref, delta FROM coin_ledger WHERE ${CUP_LEDGER_SQL} ORDER BY user_id, ref, reason`, [cupId]);

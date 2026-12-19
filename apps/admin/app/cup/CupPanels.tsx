@@ -146,7 +146,7 @@ function CupPanel({ cup, open, onAction }: { readonly cup: AdminCup; readonly op
         <span className={`badge state-${cup.state}`}>{STATE_LABELS[cup.state]}</span>
         {cup.halted === null ? null : <span className="badge state-halted">Stopped</span>}
         <span className="muted small">
-          {cup.localStart} {cup.timeZone}
+          {cup.localStart} {cup.timeZone} · {cup.entries} entries · pool {coins(cup.prizePool)}
         </span>
       </summary>
 
@@ -189,9 +189,9 @@ function CupPanel({ cup, open, onAction }: { readonly cup: AdminCup; readonly op
         <dt>Prizes paid</dt>
         <dd>{coins(cup.money.prizesPaid)}</dd>
         <dt>Seed commitment</dt>
-        <dd className="hash">{cup.seedCommitment ?? "none yet (drawn when check-in opens)"}</dd>
+        <dd className={cup.seedCommitment === null ? "muted" : "hash"}>{cup.seedCommitment ?? "none yet (drawn when check-in opens)"}</dd>
         <dt>Seed</dt>
-        <dd className="hash">{cup.seed ?? "hidden until the cup is over"}</dd>
+        <dd className={cup.seed === null ? "muted" : "hash"}>{cup.seed ?? "hidden until the cup is over"}</dd>
       </dl>
 
       {cup.stages.length === 0 ? null : (
