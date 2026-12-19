@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 import {
+  avatarKey,
   DEFAULT_AVATAR_ID,
   isValidAvatarId,
   titleForWins,
@@ -265,7 +266,7 @@ export class AuthService {
       username: self.username,
       // Custom avataru iekodē ar userId+versiju, lai CITI MP spēlētāji to atrisina
       // uz `/auth/avatar/:id?v=` (klients nezina sveseta lietotāja id citādi).
-      avatar: self.avatar === "custom" ? `custom:${self.id}:${self.avatarVersion}` : self.avatar,
+      avatar: avatarKey(self.id, self.avatar, self.avatarVersion),
       title: titleForWins(stats?.wins ?? 0)
     };
   }

@@ -26,3 +26,12 @@ export function isValidAvatarId(id: string): boolean {
 export function avatarFilePath(id: string): string {
   return `/assets/avatars/${id}.svg`;
 }
+
+/**
+ * The avatar of an account as other players are told it: the preset id, or for
+ * an uploaded picture `custom:<userId>:<version>`, which `avatarUrl` on the
+ * client turns into the picture's address. `version` is when it last changed.
+ */
+export function avatarKey(userId: string, avatar: string, version: number): string {
+  return avatar === "custom" ? `custom:${userId}:${version}` : avatar;
+}
