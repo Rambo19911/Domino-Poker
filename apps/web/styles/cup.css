@@ -2437,3 +2437,25 @@ button.cupCard {
   min-width: 32px;
   margin-left: 0;
 }
+
+/* Past cups on a phone: the week on one line, a long name cut rather than broken at its hyphens. */
+.cupChampionTable td:first-child {
+  white-space: nowrap;
+}
+
+.cupChampionTable td:nth-child(2) {
+  width: 100%;
+  max-width: 0;
+}
+
+.cupChampion {
+  display: flex;
+  max-width: 100%;
+}
+
+.cupChampion > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
