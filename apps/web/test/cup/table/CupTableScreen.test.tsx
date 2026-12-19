@@ -89,6 +89,16 @@ describe("the cup table screen", () => {
     expect(onPhone.querySelector(".cupTableChatToggle")).not.toBeNull();
   });
 
+  it("shows the tournament's emblem in the table's centre, not the game's logo, on a desktop and on a phone", () => {
+    const emblem = "/assets/images/weekly-cup-emblem.webp";
+    const desktop = draw(run(frame(seatFrame())));
+    expect(desktop.querySelector(".tableLogo")?.getAttribute("src")).toBe(emblem);
+    cleanup();
+    phone.portrait = true;
+    const onPhone = draw(run(frame(seatFrame())));
+    expect(onPhone.querySelector(".mpmTableLogo")?.getAttribute("src")).toBe(emblem);
+  });
+
   it("the result's button goes back to the cup while no table waits, and says it goes to the table once the next one has come", () => {
     draw(over());
     expect(screen.getByRole("button", { name: "Back to the cup now" })).toBeTruthy();

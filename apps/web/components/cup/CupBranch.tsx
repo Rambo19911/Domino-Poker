@@ -3,11 +3,10 @@
 import type { CSSProperties } from "react";
 
 import type { BranchView } from "../../lib/cup/branchView";
+import { CUP_EMBLEM_SRC } from "../../lib/cup/emblem";
 import type { CupTexts } from "../../lib/cup/texts";
 
 import { clockText, Countdown } from "./Countdown";
-
-const EMBLEM_SRC = "/assets/images/weekly-cup-emblem.webp";
 
 /**
  * The plate of the cup's branch at each width of the desktop lobby, in the
@@ -106,7 +105,7 @@ function BranchButton({
       onClick={onOpen}
     >
       <span className="cupBranchBg">
-        <img src={EMBLEM_SRC} alt="" draggable={false} />
+        <img src={CUP_EMBLEM_SRC} alt="" draggable={false} />
       </span>
       <span className="cupBranchText" aria-hidden="true">
         <span className="cupBranchTitle">{t("title")}</span>
