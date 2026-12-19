@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type {
   ChatMessage,
@@ -18,11 +18,7 @@ import { AvatarRankBadge } from "../AvatarRankBadge";
 import { HelpIcon } from "../RulesDialog";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
-import {
-  type ChatTranslationState,
-  MpChatTranslationButton,
-  MpChatTranslationText
-} from "./MpChatTranslation";
+import { MpChatFeed } from "./MpChatFeed";
 import { ConnectionBanner } from "./ConnectionBanner";
 import { MpEmojiPicker } from "./MpEmojiPicker";
 
@@ -250,7 +246,11 @@ export function MpDesktopLobby({
                 </span>
               </header>
               <div className="mpColumnBody mpChatBody">
-                <ChatFeed labels={t} messages={chatMessages} />
+                <MpChatFeed
+                  labels={t}
+                  lines={chatMessages.map((message) => ({ id: message.id, author: message.authorDisplayId, text: message.text }))}
+                  empty={t.mpEmptyChat}
+                />
                 {chatError ? (
                   <p className="mpChatError" role="alert" key={chatError + String(lastErrorRequestId ?? "")}>
                     {chatError}
@@ -461,58 +461,6 @@ function ReturnIcon() {
       <path d="M9 7 4 12l5 5" />
       <path d="M4 12h11a5 5 0 0 1 5 5v1" />
     </svg>
-  );
-}
-
-function ChatFeed({
-  labels: t,
-  messages
-}: {
-  readonly labels: AppStrings;
-  readonly messages: readonly ChatMessage[];
-}) {
-  const feedRef = useRef<HTMLUListElement>(null);
-  const lastMessageId = messages.at(-1)?.id;
-  const [translations, setTranslations] = useState<Record<string, ChatTranslationState>>({});
-
-  useLayoutEffect(() => {
-    const feed = feedRef.current;
-    if (!feed) return;
-
-    const scrollToBottom = () => {
-      feed.scrollTop = feed.scrollHeight;
-    };
-
-    scrollToBottom();
-    const frameId = window.requestAnimationFrame(scrollToBottom);
-    return () => window.cancelAnimationFrame(frameId);
-  }, [messages.length, lastMessageId]);
-
-  if (messages.length === 0) {
-    return <p className="mpHint">{t.mpEmptyChat}</p>;
-  }
-
-  return (
-    <ul className="mpChatFeed" ref={feedRef}>
-      {messages.map((message) => (
-        <li key={message.id} className="mpChatMessage">
-          <span className="mpChip mpChatId">{message.authorDisplayId}</span>
-          {/* Renderē kā TEKSTU — React droši escapē; nekad dangerouslySetInnerHTML. */}
-          <span className="mpChatBodyText">
-            <span className="mpChatText">{message.text}</span>
-            <MpChatTranslationText labels={t} state={translations[message.id]} />
-          </span>
-          <MpChatTranslationButton
-            labels={t}
-            message={message}
-            state={translations[message.id]}
-            onStateChange={(nextState) =>
-              setTranslations((current) => ({ ...current, [message.id]: nextState }))
-            }
-          />
-        </li>
-      ))}
-    </ul>
   );
 }
 

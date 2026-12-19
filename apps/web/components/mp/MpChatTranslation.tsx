@@ -17,7 +17,7 @@ export function MpChatTranslationButton({
   onStateChange
 }: {
   readonly labels: AppStrings;
-  readonly message: ChatMessage;
+  readonly message: Pick<ChatMessage, "text">;
   readonly state: ChatTranslationState | undefined;
   readonly onStateChange: (state: ChatTranslationState) => void;
 }) {
