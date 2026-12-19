@@ -15,7 +15,7 @@ import {
   type TableNow
 } from "../../src/cup/liveTopics.js";
 import { plan } from "../../src/cup/plan.js";
-import { cupView } from "../../src/cup/view.js";
+import { cupView, type OverCup } from "../../src/cup/view.js";
 
 const WEDNESDAY = Date.parse("2026-12-16T12:00:00Z");
 const START = Date.parse("2026-12-19T18:00:00Z");
@@ -122,6 +122,30 @@ describe("summary", () => {
     });
   });
 
+  it("counts as still in only who has not been sent out", () => {
+    const players = PLAYED.players.map((player) => (player.userId === "u3" || player.userId === "u4" ? { ...player, state: "eliminated" as const } : player));
+    expect(liveTopics(facts({ played: { ...PLAYED, players } })).summary.played?.stillIn).toBe(8);
+  });
+
+  it("tells the last cup that is over as the lobby's view does", () => {
+    const last: OverCup = {
+      id: "cup-2026-W50",
+      localStart: "2026-12-12T20:00",
+      timeZone: "Europe/Riga",
+      startsAt: START - 7 * 24 * 3_600_000,
+      entryFee: 20_000,
+      guarantee: 200_000,
+      field: { entries: 9, checkedIn: 9 },
+      state: "paid",
+      seedCommitment: "aa",
+      seed: "bb",
+      places: [{ place: 1, name: "Zed", prize: 220_000 }]
+    };
+    const { summary } = liveTopics(facts({ last }));
+    expect(summary.last).toEqual(cupView({ cup: RUNNING, field: { entries: 12, checkedIn: 10 }, now: NOW, last }).last);
+    expect(summary.last).toMatchObject({ id: "cup-2026-W50", state: "paid" });
+  });
+
   it("tells the current cup as the lobby's view does, with no played cup before a draw", () => {
     const open = { ...RUNNING, state: "registration" as const };
     const { summary } = liveTopics(facts({ current: open, played: undefined, live: [] }));
@@ -183,6 +207,16 @@ describe("stage", () => {
         ]
       }
     ]);
+  });
+
+  it("shows a table the rows say is running as playing, though it is not live here", () => {
+    expect(liveTopics(facts({ live: [] })).stages[0]?.tables[1]?.st).toBe("play");
+  });
+
+  it("tells a table that is done as its rows say, whatever a live view still shows of it", () => {
+    const over: TableNow = { ...TABLE_2_NOW, tableNo: 1, moment: "over", watchers: 3 };
+    const stage = liveTopics(facts({ live: [over] })).stages[0];
+    expect(stage?.tables[0]).toMatchObject({ st: "done", r: 1, w: 0, s: [{ pts: 50, pl: 1 }, { pts: 40 }, { pts: 30 }, { pts: 20 }] });
   });
 
   it("shows a live table in its countdown as waiting", () => {
@@ -249,8 +283,16 @@ describe("race", () => {
     const tables = BASE.tables.map((row) => (row.tableNo === 2 ? { ...row, state: "complete" as const } : row));
     const rows = liveTopics(facts({ played: played({ ...BASE, seats, tables }), live: [] })).race?.rows.map((row) => row.u);
     expect(rows?.slice(0, 2)).toEqual(["u7", "u2"]);
-    const lastRound = seats.map((row) => (row.userId === "u7" ? { ...row, exactBids: 0, lastRoundPoints: 3 } : row));
-    expect(liveTopics(facts({ played: played({ ...BASE, seats: lastRound, tables }), live: [] })).race?.rows.slice(0, 2).map((row) => row.u)).toEqual(["u2", "u7"]);
+    // Table 1's u2 comes first by table: the last round puts u7 before it.
+    const lastRound = seats.map((row) => (row.userId === "u7" ? { ...row, exactBids: 0, lastRoundPoints: 12 } : row));
+    expect(liveTopics(facts({ played: played({ ...BASE, seats: lastRound, tables }), live: [] })).race?.rows.slice(0, 2).map((row) => row.u)).toEqual(["u7", "u2"]);
+  });
+
+  it("keeps runners-up the rows cannot tell apart in table order", () => {
+    const seats = BASE.seats.map((row) => (row.userId === "u2" ? { ...row, points: 20 } : row.userId === "u7" ? { ...row, points: 20, place: 2 } : row));
+    const tables = BASE.tables.map((row) => (row.tableNo === 2 ? { ...row, state: "complete" as const } : row));
+    const rows = liveTopics(facts({ played: played({ ...BASE, seats, tables }), live: [] })).race?.rows.map((row) => row.u);
+    expect(rows?.slice(0, 2)).toEqual(["u2", "u7"]);
   });
 
   it("puts who went through first once the heats are over", () => {

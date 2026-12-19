@@ -86,6 +86,12 @@ describe("diff and applyOps", () => {
     expect(applyOps(null, [{ p: [], v: { a: 1 } }])).toEqual({ a: 1 });
   });
 
+  it("refuses an op whose path the value does not have", () => {
+    expect(() => applyOps(3, [{ p: ["a"], v: 1 }])).toThrow();
+    expect(() => applyOps([1], [{ p: ["a"], v: 1 }])).toThrow();
+    expect(() => applyOps({ a: 1 }, [{ p: [0], v: 1 }])).toThrow();
+  });
+
   it("does not change the value it is given", () => {
     const before = { a: [1, 2] };
     applyOps(before, [{ p: ["a", 0], v: 7 }]);

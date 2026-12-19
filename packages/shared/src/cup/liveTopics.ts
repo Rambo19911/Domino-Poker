@@ -208,9 +208,9 @@ class Played {
     };
   }
 
+  /** By stage index: the stages are 0 to n - 1, in order. */
   stageTopics(): (StageTopic | null)[] {
-    const last = Math.max(-1, ...this.facts.stages.map((row) => row.index));
-    return Array.from({ length: last + 1 }, (_unused, index) => this.stageTopic(index));
+    return this.facts.stages.map((row) => this.stageTopic(row));
   }
 
   race(): { readonly topic: RaceTopic; readonly order: readonly RaceEntry[] } | undefined {
@@ -236,14 +236,13 @@ class Played {
     };
   }
 
-  /** Every person's seat in the latest stage they sat in. */
+  /** Every person's seat in the latest stage they sat in: the tables come by stage, so a later seat replaces an earlier one. */
   seats(racePlaces: ReadonlyMap<string, number>): Map<string, MySeat> {
     const seats = new Map<string, MySeat>();
     for (const table of this.facts.tables) {
       const now = this.nowOf(table);
       mapFour(table.seats, (row, seat) => {
-        const known = row.userId === null ? undefined : seats.get(row.userId);
-        if (row.userId !== null && (known === undefined || known.stage < table.stage)) {
+        if (row.userId !== null) {
           const control = now?.seats[seat].control ?? null;
           seats.set(row.userId, { stage: table.stage, tableNo: table.tableNo, seat, control, race: racePlaces.get(row.userId) ?? null });
         }
@@ -252,10 +251,10 @@ class Played {
     return seats;
   }
 
-  private stageTopic(index: number): StageTopic | null {
-    const row = this.facts.stages.find((stage) => stage.index === index);
+  private stageTopic(row: StageFact): StageTopic | null {
+    const index = row.index;
     const tables = this.tablesOf(index);
-    if (row === undefined || tables.length === 0) {
+    if (tables.length === 0) {
       return null;
     }
     const players: LivePlayer[] = [];
@@ -266,15 +265,15 @@ class Played {
   private table(stage: StageFact, table: TableFact, playerIndex: (userId: string) => number): LiveTable {
     const now = this.nowOf(table);
     const st: TableState = table.state === "complete" ? "done" : now !== undefined ? (now.moment === "countdown" ? "wait" : "play") : table.state === "seated" ? "wait" : "play";
-    const done = st === "done";
     const s = mapFour(table.seats, (row, seat): LiveSeat => {
       const shown = now?.seats[seat];
       const pts = shown?.points ?? row.points;
       if (row.userId === null) {
         return { p: null, pts };
       }
-      const place = done ? row.place : null;
-      const goes = done ? fate(stage, row) : null;
+      // The rows hold a place only once the table is done.
+      const place = row.place;
+      const goes = place === null ? null : fate(stage, row.advanced, place);
       return {
         p: playerIndex(row.userId),
         pts,
@@ -305,8 +304,9 @@ class Played {
         t: table.tableNo,
         pts,
         live,
-        exactBids: live ? 0 : row.exactBids,
-        lastRoundPoints: live ? 0 : row.lastRoundPoints,
+        // Both are written at the end of a match: 0 while the table plays.
+        exactBids: row.exactBids,
+        lastRoundPoints: row.lastRoundPoints,
         advanced: row.advanced
       }
     ];
@@ -328,11 +328,10 @@ class Played {
 }
 
 /** Where a person goes from a table that is done: as the rows say once the stage is over, else as its rule and the place say. */
-function fate(stage: StageFact, row: SeatFact): Fate | null {
-  if (row.advanced !== null) {
-    return row.advanced ? "through" : "out";
+function fate(stage: StageFact, advanced: boolean | null, place: number): Fate | null {
+  if (advanced !== null) {
+    return advanced ? "through" : "out";
   }
-  const place = row.place ?? SEATS;
   switch (stage.rule) {
     case "final":
       return null;
