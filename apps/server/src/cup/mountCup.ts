@@ -168,6 +168,10 @@ export function assembleCup(parts: CupParts): {
   const held: { loop?: WakeLoop } = {};
   const journal = parts.journal ?? new CupJournal(parts.clock);
   const say = parts.log ?? ((line: string) => console.error(line));
+  const log = (line: string): void => {
+    journal.add(line);
+    say(line);
+  };
   const conductor = new CupConductor({
     store: parts.store.play,
     money: parts.money,
@@ -175,10 +179,7 @@ export function assembleCup(parts: CupParts): {
     clock: parts.clock,
     createScheduler: parts.createScheduler,
     wakeNow: () => held.loop?.kick(),
-    log: (line) => {
-      journal.add(line);
-      say(line);
-    }
+    log
   });
   const wake = async (): Promise<void> => {
     try {
@@ -201,6 +202,7 @@ export function assembleCup(parts: CupParts): {
     conductor,
     tables: parts.tables,
     journal,
+    log,
     clock: parts.clock,
     wakeNow: () => loop.kick()
   });

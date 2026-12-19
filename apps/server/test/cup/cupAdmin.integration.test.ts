@@ -310,6 +310,7 @@ describeIfPostgres("Weekly Cup: the admin's view and actions (real PostgreSQL, r
     expect(resumed).toEqual({ status: 200, body: { ok: true, problem: halted.halted } });
     expect(await world.cup()).toMatchObject({ state: "paid" });
     expect(await audits()).toEqual([{ action: "cup.resume", target_type: "cup", target_id: CUP_ID, diff: { problem: halted.halted } }]);
+    expect(world.lines).toContain(`[cup] ${CUP_ID}: the stop was lifted by the admin`);
     expect(await act("resume")).toEqual({ status: 409, body: { error: "cup_not_halted" } });
     expect(await audits()).toHaveLength(1);
   });
@@ -343,6 +344,7 @@ describeIfPostgres("Weekly Cup: the admin's view and actions (real PostgreSQL, r
     await world.settle();
 
     expect(cancelled).toEqual({ status: 200, body: { ok: true, from: "running", fees: 11, amount: 11 * FEE } });
+    expect(world.lines).toContain(`[cup] ${CUP_ID}: cancelled by the admin, 11 fees of ${11 * FEE} go back`);
     expect(await world.cup()).toMatchObject({ state: "refunded", cancel_reason: "admin", stage_idx: null });
     expect(await world.balances([...ids, ...absent])).toEqual(Array(11).fill(FEE));
     expect(await world.feesHeld()).toBe(0);
@@ -421,6 +423,7 @@ describeIfPostgres("Weekly Cup: the admin's view and actions (real PostgreSQL, r
 
     expect(retried).toEqual({ status: 200, body: { ok: true, waited: [{ userId: "late", attempt: 1, amount: FEE }], repairFailures: [], settlement: "paid" } });
     expect(await world.cup()).toMatchObject({ state: "paid" });
+    expect(world.lines).toContain(`[cup] ${CUP_ID}: the admin tried the settlement again: paid`);
     expect(await world.balances(["late", ...finalists])).toEqual([FEE, 210_000, 105_000, 63_000, 42_000]);
     expect(await audits()).toEqual([
       { action: "cup.settlement.retry", target_type: "cup", target_id: CUP_ID, diff: { waited: 1, settlement: "paid", repairFailures: [] } }

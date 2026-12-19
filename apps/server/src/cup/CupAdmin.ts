@@ -78,6 +78,8 @@ export interface CupAdminDeps {
   readonly conductor: Pick<CupConductor, "owner" | "settleNow">;
   readonly tables: Pick<CupTables, "publicViews" | "waitingFor">;
   readonly journal: CupJournal;
+  /** One line for each action done, to the log and the journal, as the conductor's lines go. */
+  readonly log: (line: string) => void;
   readonly clock: Clock;
   /** Asks the conductor for a pass soon: a cancelled cup is refunded in it. */
   readonly wakeNow: () => void;
@@ -140,6 +142,7 @@ export class CupAdmin {
         return { ok: false, error: decision.reason };
       }
       if (await store.admin.resume(cupId, facts.halted!)) {
+        this.deps.log(`[cup] ${cupId}: the stop was lifted by the admin`);
         // The conductor looks at the numbers again on its next pass.
         this.deps.wakeNow();
         return { ok: true, problem: facts.halted! };
@@ -161,10 +164,12 @@ export class CupAdmin {
         return { ok: false, error: decision.reason };
       }
       if (await store.admin.cancel(cupId, { rev: facts.cup.rev, halted: facts.halted })) {
+        const held = cup.heldFees(facts.ledger);
+        const amount = sum(held.map((fee) => fee.amount));
+        this.deps.log(`[cup] ${cupId}: cancelled by the admin, ${held.length} fees of ${amount} go back`);
         // Its fees go back in the conductor's next pass.
         this.deps.wakeNow();
-        const held = cup.heldFees(facts.ledger);
-        return { ok: true, from: facts.cup.state, fees: held.length, amount: sum(held.map((fee) => fee.amount)) };
+        return { ok: true, from: facts.cup.state, fees: held.length, amount };
       }
     }
     throw new Error("A cup kept changing while it was cancelled.");
@@ -183,6 +188,7 @@ export class CupAdmin {
     }
     const repairFailures = await service.repair(cupId);
     const settled = await conductor.settleNow(cupId);
+    this.deps.log(`[cup] ${cupId}: the admin tried the settlement again: ${settled?.kind ?? "none"}`);
     return { ok: true, waited: settlement?.kind === "wait" ? settlement.fees : [], repairFailures, settlement: settled?.kind ?? "none" };
   }
 
