@@ -376,6 +376,12 @@
 
 /* ---- how it ended ---- */
 
+/* The result is read over the table's last trick: the card keeps its glass
+   highlight but hides what lies behind it, so no tile shows through a row. */
+.modalBackdrop .cupTableEnd.glass {
+  background-color: rgb(var(--overlay-rgb) / 0.95);
+}
+
 .cupTableEndOutcome {
   display: grid;
   gap: 4px;
