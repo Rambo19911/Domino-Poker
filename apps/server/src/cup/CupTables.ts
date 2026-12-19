@@ -195,6 +195,11 @@ export class CupTables implements GatewayExtension {
     return this.tables.get(nameOf(key))?.watchers.size ?? 0;
   }
 
+  /** Every live table of a cup as anyone may see it, with how many connections watch it: what the cup's live topics show. */
+  publicViews(cupId: string): { readonly view: cup.PublicTableView; readonly watchers: number }[] {
+    return [...this.tables.values()].filter((table) => table.key.cupId === cupId).map((table) => ({ view: table.host.publicView(), watchers: table.watchers.size }));
+  }
+
   // ---- for whoever runs the cup ----
 
   /**

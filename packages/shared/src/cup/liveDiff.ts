@@ -8,8 +8,12 @@
  * and a client needs no rule but "set this here".
  */
 
-/** What a topic is made of: what JSON can carry. */
-export type LiveValue = null | boolean | number | string | readonly LiveValue[] | { readonly [key: string]: LiveValue };
+/**
+ * What a topic is made of: what `JSON.parse` gives. Typed as `unknown` so a
+ * topic's own interface can be passed as it is; nothing here reads more of a
+ * value than whether it is a list, an object, or neither.
+ */
+export type LiveValue = unknown;
 
 /** One step of a key path: a key of an object or an index of a list. */
 export type LiveKey = string | number;
@@ -23,6 +27,7 @@ export interface LiveOp {
 type LiveObject = { readonly [key: string]: LiveValue };
 
 const isObject = (value: LiveValue): value is LiveObject => value !== null && typeof value === "object" && !Array.isArray(value);
+const isList = (value: LiveValue): value is readonly LiveValue[] => Array.isArray(value);
 
 /** The ops that turn `before` into `after`; none when they are equal. */
 export function diff(before: LiveValue, after: LiveValue): LiveOp[] {
@@ -32,13 +37,13 @@ export function diff(before: LiveValue, after: LiveValue): LiveOp[] {
 }
 
 function walk(before: LiveValue, after: LiveValue, path: LiveKey[], ops: LiveOp[]): void {
-  if (Array.isArray(before) && Array.isArray(after) && before.length === after.length) {
-    before.forEach((item: LiveValue, index) => walk(item, after[index] as LiveValue, [...path, index], ops));
+  if (isList(before) && isList(after) && before.length === after.length) {
+    before.forEach((item, index) => walk(item, after[index], [...path, index], ops));
     return;
   }
   if (isObject(before) && isObject(after) && sameKeys(before, after)) {
     for (const key of Object.keys(before)) {
-      walk(before[key]!, after[key]!, [...path, key], ops);
+      walk(before[key], after[key], [...path, key], ops);
     }
     return;
   }
@@ -63,8 +68,8 @@ function setAt(value: LiveValue, path: readonly LiveKey[], next: LiveValue): Liv
     return next;
   }
   const [key, ...rest] = path as [LiveKey, ...LiveKey[]];
-  if (Array.isArray(value) && typeof key === "number") {
-    const copy = [...(value as readonly LiveValue[])];
+  if (isList(value) && typeof key === "number") {
+    const copy = [...value];
     copy[key] = setAt(copy[key] ?? null, rest, next);
     return copy;
   }

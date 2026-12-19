@@ -19,7 +19,7 @@ import { z } from "zod";
 
 import { maxIdentifierLength } from "../clientMessages.js";
 import type { Control } from "./control.js";
-import type { LiveOp, LiveValue } from "./liveDiff.js";
+import type { LiveOp } from "./liveDiff.js";
 import type { CupState } from "./lifecycle.js";
 import type { Stage } from "./plan.js";
 import type { CupStatus } from "./status.js";
@@ -206,14 +206,16 @@ export interface MeTopic {
 
 // ---- what a connection is sent ----
 
+/** Each topic with what it carries. */
+export type TopicData =
+  | { readonly topic: "summary"; readonly data: SummaryTopic }
+  | { readonly topic: "race"; readonly data: RaceTopic | null }
+  /** `null` for a stage that is not drawn. */
+  | { readonly topic: `stage:${number}`; readonly data: StageTopic | null }
+  | { readonly topic: "me"; readonly data: MeTopic };
+
 /** A topic whole, at version `v`. `now` is the server's clock, to count down from. */
-export interface LiveSnapshotMessage {
-  readonly type: "CUP_SNAPSHOT";
-  readonly topic: LiveTopic;
-  readonly v: number;
-  readonly now: number;
-  readonly data: LiveValue;
-}
+export type LiveSnapshotMessage = { readonly type: "CUP_SNAPSHOT"; readonly v: number; readonly now: number } & TopicData;
 
 /** Apply `ops` to the topic at `from`; it is then at `v`. */
 export interface LiveDeltaMessage {

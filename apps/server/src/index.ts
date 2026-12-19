@@ -483,9 +483,9 @@ const cupModule = mountCup({
   pace: { botPaceMs: config.botPaceMs, trickPauseMs: config.trickPauseMs },
   ...(filterChatText ? { chatFilter: filterChatText } : {})
 });
-// The cup's tables reach their players through the gateway, which knows them only as an extension.
+// The cup's tables and live topics reach their players through the gateway, which knows them only as an extension.
 if (cupModule) {
-  gateway.attach(cupModule.tables);
+  gateway.attach(cupModule.extension);
 }
 
 const server = createHealthHttpServer({

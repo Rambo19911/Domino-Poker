@@ -1,10 +1,13 @@
 import type { AuthService } from "../auth/AuthService.js";
 import type { CupMode } from "../config.js";
+import type { GatewayExtension } from "../net/GatewayExtension.js";
 import { isPostgresDatabaseUrl } from "../storage/index.js";
 import type { Pace } from "../rooms/pacing.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import type { WalletService } from "../wallet/WalletService.js";
 import { CupConductor, type CupConductorDeps } from "./CupConductor.js";
+import { cupGateway } from "./cupGateway.js";
+import { CupLive, TICK_MS } from "./CupLive.js";
 import type { CupPlayStore } from "./CupPlayStore.js";
 import type { CupStore } from "./CupStore.js";
 import { createCupHandler, type CupHandler } from "./cupRoutes.js";
@@ -33,7 +36,9 @@ export interface CupModule {
    * the cup's conductor opens and disposes of tables in them.
    */
   readonly tables: CupTables;
-  /** Stops the wake loop and the tables, and closes the cup's database connections. */
+  /** What the gateway attaches: the tables and the cup's live topics behind the capability `cup1`. */
+  readonly extension: GatewayExtension;
+  /** Stops the wake loop, the live topics and the tables, and closes the cup's database connections. */
   stop(): Promise<void>;
 }
 
@@ -58,6 +63,14 @@ export interface MountCupOptions {
   readonly chatFilter?: (text: string) => string;
   /** The loop that calls `wake`; a test gives its own to call it by hand. */
   readonly startLoop?: typeof startWakeLoop;
+  /** What calls the live topics' `tick` every `TICK_MS`, and how it stops; a test gives its own to tick them by hand. */
+  readonly startLive?: (tick: () => Promise<void>) => () => void;
+}
+
+function startLiveTicks(tick: () => Promise<void>): () => void {
+  const timer = setInterval(() => void tick(), TICK_MS);
+  timer.unref();
+  return () => clearInterval(timer);
 }
 
 export function mountCup(options: MountCupOptions): CupModule | undefined {
@@ -83,8 +96,11 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
     createScheduler: options.createScheduler,
     startLoop: options.startLoop ?? startWakeLoop
   });
+  const live = new CupLive({ store, rows: store.live, balance: (userId) => wallet.getBalance(userId), tables, clock: options.clock });
+  const stopLive = (options.startLive ?? startLiveTicks)(() => live.tick());
   return {
     tables,
+    extension: cupGateway(tables, live),
     handler: createCupHandler({
       auth,
       service: cup.service,
@@ -94,6 +110,7 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
       trustProxy: options.trustProxy
     }),
     stop: async () => {
+      stopLive();
       await cup.stop();
       tables.stop();
       await store.close();

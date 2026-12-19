@@ -306,9 +306,10 @@ describeIfPostgres("CUP_MODE on PostgreSQL", () => {
       expect(await before.checkIn(userId, CUP_ID)).toMatchObject({ ok: true });
     }
 
-    // The server at the start instant: the gateway has the module's tables, as `index.ts` attaches them.
+    // The server at the start instant: the gateway has the module's extension, as `index.ts` attaches it.
     world.clock.now = START;
     const wakes: (() => Promise<void>)[] = [];
+    const ticks: (() => Promise<void>)[] = [];
     const modules: CupModule[] = [];
     const net = new NetWorld({
       startAt: START,
@@ -320,6 +321,10 @@ describeIfPostgres("CUP_MODE on PostgreSQL", () => {
           startLoop: (wake) => {
             wakes.push(wake);
             return { kick: () => undefined, stop: () => Promise.resolve() };
+          },
+          startLive: (tick) => {
+            ticks.push(tick);
+            return () => undefined;
           }
         });
         if (module === undefined) throw new Error("the module was not mounted");
@@ -328,6 +333,7 @@ describeIfPostgres("CUP_MODE on PostgreSQL", () => {
       }
     });
     const module = modules[0]!;
+    net.gateway.attach(module.extension);
     const server = serverWith(module);
     const base = await listen(server);
     try {
@@ -349,6 +355,16 @@ describeIfPostgres("CUP_MODE on PostgreSQL", () => {
         cup: { id: CUP_ID, state: "running" },
         me: { entry: { state: "playing" }, standing: { kind: "playing", stage: 0, tableNo: table?.tableNo } }
       });
+
+      // The same connection subscribes to the live topics and is sent them, its own `me` with its table.
+      client.say({ type: "CUP_SUBSCRIBE", topics: ["summary", "stage:0", "me"] });
+      await ticks[0]?.();
+      await new Promise((resolve) => setImmediate(resolve));
+      const live = client.frames.map((frame) => JSON.parse(frame) as { type: string; topic?: string; data?: unknown }).filter((frame) => frame.type === "CUP_SNAPSHOT");
+      expect(live.map((frame) => frame.topic).sort()).toEqual(["me", "stage:0", "summary"]);
+      expect(live.find((frame) => frame.topic === "summary")?.data).toMatchObject({ cup: { id: CUP_ID, state: "running" }, played: { cupId: CUP_ID, current: 0 } });
+      expect(live.find((frame) => frame.topic === "me")?.data).toMatchObject({ seat: { stage: 0, tableNo: table?.tableNo }, status: { player: { code: "playing" } } });
+      expect(live.find((frame) => frame.topic === "stage:0")?.data).toMatchObject({ tables: [{ st: "wait" }, { st: "wait" }, { st: "wait" }] });
     } finally {
       await close(server);
       await module.stop();

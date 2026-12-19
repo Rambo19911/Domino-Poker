@@ -152,7 +152,9 @@ export function tableNow(view: PublicTableView, watchers: number): TableNow {
   const seats = mapFour(view.seats, (seat): SeatNow =>
     seat.kind === "user" ? { points: seat.points, control: seat.control, presence: seat.presence } : { points: seat.points, control: null, presence: null }
   );
-  return { stage: view.stage, tableNo: view.tableNo, moment: view.moment.kind, round: view.game.currentRound, watchers, seats };
+  // No round is in play before the start: the game counts from its first all the same.
+  const round = view.moment.kind === "countdown" ? 0 : view.game.currentRound;
+  return { stage: view.stage, tableNo: view.tableNo, moment: view.moment.kind, round, watchers, seats };
 }
 
 /** The stage a row names, as the plan would have named it. */
