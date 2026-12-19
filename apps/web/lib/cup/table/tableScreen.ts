@@ -74,8 +74,9 @@ export function tableScreen(state: TableState, facts: TableFacts, now: number): 
     const table = state.watch.table;
     return table === null ? { kind: "opening", key: state.watch.key } : onTable("watch", table, state, facts, now);
   }
-  if (state.shown === "seat" && state.seat !== null) {
-    return onTable("seat", state.seat, state, facts, now);
+  const own = state.ended ?? state.seat;
+  if (state.shown === "seat" && own !== null) {
+    return onTable("seat", own, state, facts, now);
   }
   return { kind: "none" };
 }
@@ -106,7 +107,8 @@ function onTable(role: "seat" | "watch", held: HeldTable<TableMessage>, state: T
     restoring: ending === null && goneAt !== null && stillSeated,
     recovered,
     paused: view.paused === true,
-    autopilot: role === "seat" && own?.kind === "user" && own.control === "autopilot",
+    // A watcher's view has no seat of its own.
+    autopilot: own?.kind === "user" && own.control === "autopilot",
     turnProblem: recent(state.turnProblem, now, PROBLEM_MS),
     chatProblem: recent(state.chatProblem, now, PROBLEM_MS),
     notice: recent(state.notice === null ? null : { code: state.notice.notice, at: state.notice.at }, now, NOTICE_MS)
@@ -137,7 +139,6 @@ export function arenaNotice(state: TableState, now: number): TableNotice | null 
   return now - state.notice.at < NOTICE_MS ? state.notice.notice : null;
 }
 
-/** "Go to my table": the account's table is live here, not over, and not on the screen already. */
 /**
  * Whether the cup a table belongs to was cancelled: the cup's own word while
  * it is the one shown, and the last cup's once the next one is (the server
@@ -150,6 +151,7 @@ export function cancelledCup(cupId: string, model: CupModel | null): TableFacts[
   return last !== null && last.outcome === "cancelled" && last.week !== null && last.week === weekOf(cupId) ? { reason: last.reason } : null;
 }
 
+/** "Go to my table": the account's table is live here, not over, and not on the screen already. */
 export function canGoToTable(state: TableState): boolean {
   const seat = state.seat;
   return seat !== null && state.shown !== "seat" && seat.closedAt === null && seat.message.result === undefined;

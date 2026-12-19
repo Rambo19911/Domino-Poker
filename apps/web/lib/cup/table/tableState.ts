@@ -17,6 +17,9 @@ import type { LinkState } from "../../live/sharedConnection";
  *   result and its close within a few milliseconds, and the result must stay.
  * - The account's own table opens by itself when it comes and is not over;
  *   once the player has left it, it does not come back by itself.
+ * - A result on the screen keeps it: when the next table comes during it (the
+ *   last table of a stage draws the next stage at once), the result stays
+ *   until the player leaves it, and then the next table shows.
  */
 export type TableMessage = cup.SeatTableMessage | cup.PublicTableMessage;
 
@@ -52,11 +55,11 @@ export type TableNotice =
 
 export interface TableState {
   readonly seat: HeldTable<cup.SeatTableMessage> | null;
+  /** The account's table before `seat`, while its result is still on the screen. */
+  readonly ended: HeldTable<cup.SeatTableMessage> | null;
   readonly watch: Watch | null;
   /** The table the screen shows; null: the screen shows the lobby. */
   readonly shown: "seat" | "watch" | null;
-  /** Names of the account's own tables the player went away from. */
-  readonly left: readonly string[];
   /** What each request waiting for an answer was. */
   readonly requests: Readonly<Record<string, RequestKind>>;
   /** The turn a bid or move was sent for: no second one goes until the table moves on. */
@@ -91,9 +94,9 @@ export type TableAction =
 
 export const EMPTY_TABLES: TableState = {
   seat: null,
+  ended: null,
   watch: null,
   shown: null,
-  left: [],
   requests: {},
   moving: null,
   draft: "",
@@ -156,8 +159,10 @@ export function reduceTables(state: TableState, action: TableAction): TableState
 }
 
 function leave(state: TableState): TableState {
-  const left = state.shown === "seat" && state.seat !== null ? [...state.left, tableName(state.seat.message.view)] : state.left;
-  return { ...state, shown: null, left, watch: state.shown === "watch" ? null : state.watch };
+  if (state.shown === "seat" && state.ended !== null) {
+    return { ...state, ended: null, shown: state.seat?.message.result === undefined ? "seat" : null };
+  }
+  return { ...state, shown: null, watch: state.shown === "watch" ? null : state.watch };
 }
 
 function onLink(state: TableState, link: LinkState, now: number): TableState {
@@ -165,8 +170,8 @@ function onLink(state: TableState, link: LinkState, now: number): TableState {
     // An answer on a socket that is gone never comes.
     return { ...state, requests: {}, moving: null, sending: null };
   }
-  const relink = <M extends TableMessage>(held: HeldTable<M> | null): HeldTable<M> | null =>
-    held === null || held.closedAt !== null ? held : { ...held, relinkedAt: now };
+  // A closed table's own close says when it went; this mark is read only while it is open.
+  const relink = <M extends TableMessage>(held: HeldTable<M> | null): HeldTable<M> | null => (held === null ? held : { ...held, relinkedAt: now });
   return {
     ...state,
     seat: relink(state.seat),
@@ -205,12 +210,14 @@ function onSeatTable(state: TableState, message: cup.SeatTableMessage, now: numb
       moving: message.view.game.turnId === state.moving ? state.moving : null
     };
   }
-  const opens = message.result === undefined && !state.left.includes(name);
+  if (state.shown === "seat" && held !== null && held.message.result !== undefined) {
+    return { ...state, seat: first(message, now), ended: held, moving: null };
+  }
   return {
     ...state,
     seat: first(message, now),
     moving: null,
-    shown: opens ? "seat" : state.shown === "seat" ? null : state.shown
+    shown: message.result === undefined ? "seat" : state.shown
   };
 }
 
@@ -224,14 +231,14 @@ function onPublicTable(state: TableState, message: cup.PublicTableMessage, now: 
 function onClosed(state: TableState, message: Extract<cup.TableServerMessage, { type: "CUP_TABLE_CLOSED" }>, now: number): TableState {
   const seat = state.seat;
   if (seat !== null && sameTable(seat.message.view, message) && message.v > seat.message.v) {
-    return { ...state, seat: { ...seat, closedAt: now, relinkedAt: null }, moving: null };
+    return { ...state, seat: { ...seat, closedAt: now }, moving: null };
   }
   const watched = state.watch?.table;
   if (state.watch === null || !sameTable(state.watch.key, message) || (watched != null && message.v <= watched.message.v)) {
     return state;
   }
   if (watched != null && watched.message.result !== undefined) {
-    return { ...state, watch: { ...state.watch, table: { ...watched, closedAt: now, relinkedAt: null } } };
+    return { ...state, watch: { ...state.watch, table: { ...watched, closedAt: now } } };
   }
   return { ...state, watch: null, shown: state.shown === "watch" ? null : state.shown, notice: { notice: { kind: "watchClosed" }, at: now } };
 }
@@ -263,6 +270,9 @@ function onReply(state: TableState, message: cup.TableReplyMessage, now: number)
 function withChat(state: TableState, key: cup.TableKey, lines: readonly cup.TableChatMessage[]): TableState {
   if (state.seat !== null && sameTable(state.seat.message.view, key)) {
     return { ...state, seat: { ...state.seat, chat: merged(state.seat.chat, lines) } };
+  }
+  if (state.ended !== null && sameTable(state.ended.message.view, key)) {
+    return { ...state, ended: { ...state.ended, chat: merged(state.ended.chat, lines) } };
   }
   const watched = state.watch?.table;
   if (state.watch !== null && watched != null && sameTable(state.watch.key, key)) {

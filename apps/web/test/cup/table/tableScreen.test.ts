@@ -1,10 +1,10 @@
 import type { cup } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { canGoToTable, cancelledCup, minutesToNextStage, tableScreen, type TableFacts } from "../../../lib/cup/table/tableScreen";
+import { arenaNotice, canGoToTable, cancelledCup, minutesToNextStage, tableScreen, type TableFacts } from "../../../lib/cup/table/tableScreen";
 import { EMPTY_TABLES, reduceTables, type TableAction, type TableState } from "../../../lib/cup/table/tableState";
 
-import { KEY, OTHER_KEY, RESULT, closedFrame, publicFrame, reply, seatFrame, seatsOf } from "./messages";
+import { KEY, NEXT_KEY, OTHER_KEY, RESULT, closedFrame, publicFrame, reply, seatFrame, seatsOf, watchEndedFrame } from "./messages";
 
 function run(...actions: TableAction[]): TableState {
   return actions.reduce(reduceTables, EMPTY_TABLES);
@@ -28,6 +28,17 @@ describe("what the table screen shows", () => {
     const result = run(frame(seatFrame({ serverNow: 1_000_000, moment: { kind: "round_result", round: 2, until: 1_008_000 } }), 4_000));
     const shown = tableScreen(result, FACTS, 4_500);
     expect(shown.kind === "table" && shown.moment).toEqual({ kind: "roundResult", round: 2, until: 12_000 });
+    const dealing = run(frame(seatFrame({ serverNow: 1_000_000, moment: { kind: "dealing", until: 1_003_000 } }), 4_000));
+    const dealt = tableScreen(dealing, FACTS, 4_500);
+    expect(dealt.kind === "table" && dealt.moment).toEqual({ kind: "dealing", until: 7_000 });
+  });
+
+  it("keeps the result of a table when the next one comes during it, on the result's own time", () => {
+    const over = run(frame(seatFrame({ v: 10 }), 1_000), frame(seatFrame({ v: 11, result: RESULT, moment: { kind: "over" } }), 2_000));
+    const next = reduceTables(over, frame(seatFrame({ key: NEXT_KEY, v: 2 ** 32, moment: { kind: "countdown", startsAt: 1_060_000 } }), 2_010));
+    const screen = tableScreen(next, { ...FACTS, seatedAt: NEXT_KEY }, 3_000);
+    expect(screen.kind === "table" && screen.ending).toEqual({ kind: "result", result: RESULT });
+    expect(screen.kind === "table" && screen.backAt).toBe(17_000);
   });
 
   it("goes back to the arena by itself a set time after the result was first seen, also after the table closed", () => {
@@ -50,6 +61,14 @@ describe("what the table screen shows", () => {
     const screen = tableScreen(closed, { ...FACTS, seatedAt: null }, 6_100);
     expect(screen.kind === "table" && screen.backAt).toBe(9_000);
     expect(screen.kind === "table" && screen.ending).toBeNull();
+    expect(screen.kind === "table" && screen.restoring).toBe(false);
+  });
+
+  it("does not call a table that is still played cancelled before it closes", () => {
+    const playing = run(frame(seatFrame({ v: 10 })));
+    const screen = tableScreen(playing, { cancelled: { reason: "admin" }, seatedAt: null }, 6_100);
+    expect(screen.kind === "table" && screen.ending).toBeNull();
+    expect(screen.kind === "table" && screen.backAt).toBeNull();
   });
 
   it("says the cup was cancelled when that becomes known in the moment after the close", () => {
@@ -71,6 +90,8 @@ describe("what the table screen shows", () => {
     const back = run(frame(seatFrame({ v: 10 })), { type: "link", link: "lost", now: 9_000 }, { type: "link", link: "open", now: 10_000 });
     const soon = tableScreen(back, { ...FACTS, seatedAt: null }, 11_000);
     expect(soon.kind === "table" && soon.backAt).toBeNull();
+    const edge = tableScreen(back, { ...FACTS, seatedAt: null }, 12_000);
+    expect(edge.kind === "table" && edge.backAt).toBe(15_000);
     const later = tableScreen(back, { ...FACTS, seatedAt: null }, 12_500);
     expect(later.kind === "table" && later.backAt).toBe(15_000);
   });
@@ -91,7 +112,7 @@ describe("what the table screen shows", () => {
   it("shows a refused move for a few seconds", () => {
     const state = run(frame(seatFrame({ game: { turnId: "t-1" } })), { type: "sent", requestId: "r1", kind: "turn", turnId: "t-1" }, frame(reply("r1", "CUP_TABLE_TURN_PASSED"), 6_000));
     expect(tableScreen(state, FACTS, 9_000)).toMatchObject({ turnProblem: "CUP_TABLE_TURN_PASSED" });
-    expect(tableScreen(state, FACTS, 10_001)).toMatchObject({ turnProblem: null });
+    expect(tableScreen(state, FACTS, 10_000)).toMatchObject({ turnProblem: null });
   });
 
   it("shows a watched table as soon as asked for, before its first message", () => {
@@ -99,6 +120,27 @@ describe("what the table screen shows", () => {
     expect(tableScreen(asked, FACTS, 0)).toEqual({ kind: "opening", key: OTHER_KEY });
     const shown = reduceTables(asked, frame(publicFrame({ v: 3 })));
     expect(tableScreen(shown, FACTS, 0)).toMatchObject({ kind: "table", role: "watch", autopilot: false });
+  });
+
+  it("goes back from a watched table the server did not send again after the socket came back", () => {
+    const back = run({ type: "watch", key: OTHER_KEY, requestId: "w1" }, frame(publicFrame({ v: 3 })), { type: "link", link: "lost", now: 9_000 }, { type: "link", link: "open", now: 10_000 });
+    const screen = tableScreen(back, { ...FACTS, seatedAt: null }, 12_500);
+    expect(screen.kind === "table" && screen.backAt).toBe(15_000);
+  });
+});
+
+describe("what the arena is told", () => {
+  const ended = run({ type: "watch", key: OTHER_KEY, requestId: "w1" }, frame(publicFrame({ v: 3 })), frame(watchEndedFrame(), 9_000));
+
+  it("is why watching ended, for a few seconds once the screen is back", () => {
+    expect(arenaNotice(ended, 9_100)).toEqual({ kind: "watchEnded" });
+    expect(arenaNotice(ended, 15_000)).toBeNull();
+  });
+
+  it("is nothing while a table is on the screen", () => {
+    const seated = reduceTables(ended, frame(seatFrame({ key: NEXT_KEY, v: 2 ** 32 }), 9_050));
+    expect(seated.shown).toBe("seat");
+    expect(arenaNotice(seated, 9_100)).toBeNull();
   });
 });
 

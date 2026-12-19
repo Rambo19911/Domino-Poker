@@ -1,7 +1,7 @@
 import type { cup } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { EMPTY_TABLES, reduceTables, tableName, type TableAction, type TableState } from "../../../lib/cup/table/tableState";
+import { EMPTY_TABLES, reduceTables, type TableAction, type TableState } from "../../../lib/cup/table/tableState";
 
 import {
   KEY,
@@ -80,11 +80,43 @@ describe("the account's own table", () => {
   it("does not open again by itself once left, but the player can go back to it, and the next table opens by itself", () => {
     const left = run(frame(seatFrame({ v: 10 })), { type: "leave" }, frame(seatFrame({ v: 11 })));
     expect(left.shown).toBeNull();
-    expect(left.left).toEqual([tableName(KEY)]);
     expect(reduceTables(left, { type: "open" }).shown).toBe("seat");
     const next = reduceTables(left, frame(seatFrame({ key: NEXT_KEY, v: 2 ** 32 })));
     expect(next.shown).toBe("seat");
     expect(next.seat?.message.view.stage).toBe(1);
+  });
+
+  it("keeps the result on the screen when the next table comes during it, then shows the next table once the player leaves the result", () => {
+    const over = run(frame(seatFrame({ v: 10 }), 1_000), frame(seatFrame({ v: 11, result: RESULT, moment: { kind: "over" } }), 2_000));
+    const next = reduceTables(over, frame(seatFrame({ key: NEXT_KEY, v: 2 ** 32, moment: { kind: "countdown", startsAt: 1_060_000 } }), 2_010));
+    expect(next.shown).toBe("seat");
+    expect(next.ended?.message.result).toEqual(RESULT);
+    expect(next.seat?.message.view.stage).toBe(1);
+    const chatted = reduceTables(next, frame(chatLine("g", 40, "gg")));
+    expect(chatted.ended?.chat.map((line) => line.text)).toEqual(["gg"]);
+    const after = reduceTables(chatted, { type: "leave" });
+    expect(after.ended).toBeNull();
+    expect(after.shown).toBe("seat");
+    expect(after.seat?.message.view.stage).toBe(1);
+  });
+
+  it("goes back to the arena after the result when the next table that came is already over", () => {
+    const over = run(frame(seatFrame({ v: 10 }), 1_000), frame(seatFrame({ v: 11, result: RESULT, moment: { kind: "over" } }), 2_000));
+    const next = reduceTables(over, frame(seatFrame({ key: NEXT_KEY, v: 2 ** 32, result: RESULT, moment: { kind: "over" } }), 2_010));
+    expect(reduceTables(next, { type: "leave" }).shown).toBeNull();
+  });
+
+  it("takes the screen with a table that comes over while the player looked at the one before", () => {
+    const state = run(frame(seatFrame({ v: 10 })), frame(seatFrame({ key: NEXT_KEY, v: 2 ** 32, result: RESULT, moment: { kind: "over" } })));
+    expect(state.shown).toBe("seat");
+    expect(state.ended).toBeNull();
+    expect(state.seat?.message.view.stage).toBe(1);
+  });
+
+  it("ignores a close of the version it holds, and forgets a move in flight when the table closes", () => {
+    expect(run(frame(seatFrame({ v: 10 })), frame(closedFrame(KEY, 10))).seat?.closedAt).toBeNull();
+    const closed = run(frame(seatFrame({ v: 10, game: { turnId: "t-1" } })), { type: "sent", requestId: "r1", kind: "turn", turnId: "t-1" }, frame(closedFrame(KEY, 11)));
+    expect(closed.moving).toBeNull();
   });
 
   it("opens nothing for a player who has no table", () => {
@@ -108,8 +140,8 @@ describe("a turn", () => {
     expect(state.turnProblem).toEqual({ code: "CUP_TABLE_MOVE_REJECTED", at: 6_000 });
   });
 
-  it("says a move could not go when the socket is down", () => {
-    const state = run(frame(myTurn), { type: "unsent", kind: "turn", now: 6_500 });
+  it("says a move could not go when the socket is down, and gives the turn back", () => {
+    const state = run(frame(myTurn), { type: "sent", requestId: "r1", kind: "turn", turnId: "t-1" }, { type: "unsent", kind: "turn", now: 6_500 });
     expect(state.moving).toBeNull();
     expect(state.turnProblem).toEqual({ code: "offline", at: 6_500 });
   });
@@ -127,6 +159,20 @@ describe("watching", () => {
     const shown = reduceTables(asked, frame(publicFrame({ v: 4 })));
     expect(shown.watch?.table?.message.v).toBe(4);
     expect(reduceTables(shown, frame(publicFrame({ v: 3 }))).watch?.table?.message.v).toBe(4);
+    expect(reduceTables(shown, frame(publicFrame({ v: 4, game: { currentRound: 3 } }))).watch?.table?.message.view.game.currentRound).toBe(1);
+  });
+
+  it("moves to another table when asked to watch it", () => {
+    const first = run(ask, frame(publicFrame({ v: 4 })));
+    const other = reduceTables(first, { type: "watch", key: NEXT_KEY, requestId: "w2" });
+    expect(other.watch?.key).toEqual(NEXT_KEY);
+    expect(other.watch?.table).toBeNull();
+  });
+
+  it("does not end for the end of another table's watch, nor close for another table or an old version", () => {
+    const watching = run(ask, frame(publicFrame({ v: 4 })));
+    expect(reduceTables(watching, frame(watchEndedFrame(NEXT_KEY))).watch?.table?.message.v).toBe(4);
+    expect(reduceTables(watching, frame(closedFrame(OTHER_KEY, 4))).watch?.table?.closedAt).toBeNull();
   });
 
   it("goes back with the reason when watching is refused", () => {
@@ -158,7 +204,6 @@ describe("watching", () => {
     const state = run(ask, frame(publicFrame({ v: 4 })), { type: "leave" });
     expect(state.shown).toBeNull();
     expect(state.watch).toBeNull();
-    expect(state.left).toEqual([]);
   });
 
   it("is asked again after the socket comes back, keeping what it showed", () => {
@@ -193,6 +238,30 @@ describe("the table's chat", () => {
     expect(refused.draft).toBe("gg");
     expect(refused.chatProblem).toEqual({ code: "CUP_TABLE_CHAT_RATE_LIMITED", at: 7_000 });
     expect(refused.sending).toBeNull();
+    expect(refused.requests).toEqual({});
+    const again = reduceTables(refused, { type: "chatSent", requestId: "c2", text: "gg" });
+    expect(again.chatProblem).toBeNull();
+  });
+
+  it("says a line could not go when the socket is down", () => {
+    const state = run(frame(seatFrame()), { type: "chatSent", requestId: "c1", text: "gg" }, { type: "unsent", kind: "chat", now: 7_500 });
+    expect(state.sending).toBeNull();
+    expect(state.chatProblem).toEqual({ code: "offline", at: 7_500 });
+  });
+
+  it("puts older lines that come later in their place, and keeps the last 60", () => {
+    const late = run(frame(seatFrame()), frame(chatLine("c", 30, "nice")), frame(chatHistory([{ id: "a", at: 10, text: "hi" }, { id: "b", at: 20, text: "gl" }])));
+    expect(late.seat?.chat.map((line) => line.id)).toEqual(["a", "b", "c"]);
+    const many = Array.from({ length: 61 }, (_, i) => ({ id: `m${i}`, at: i, text: "x" }));
+    const kept = run(frame(seatFrame()), frame(chatHistory(many))).seat?.chat ?? [];
+    expect(kept).toHaveLength(60);
+    expect(kept[0]?.id).toBe("m1");
+  });
+
+  it("ignores an answer to a request it does not wait for", () => {
+    const state = run(frame(seatFrame()));
+    expect(reduceTables(state, frame(reply("nobody", "CUP_TABLE_CHAT_BUSY")))).toBe(state);
+    expect(reduceTables(state, frame(reply("nobody")))).toBe(state);
   });
 
   it("does not clear what the player typed after sending", () => {

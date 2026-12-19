@@ -138,6 +138,15 @@ describe("the seats of a finished table", () => {
     const base = stage.tables[0]!;
     const table: cup.LiveTable = { ...base, s: [{ p: 0, pts: 90, pl: 1 }, { p: 1, pts: 40, pl: 3 }, { p: 2, pts: 20, pl: 4 }, { p: 3, pts: 90, pl: 2 }] };
     expect(seatsShown(table, stage.players).map((seat) => seat.place)).toEqual([1, 2, 3, 4]);
+    const tie: cup.LiveTable = { ...base, s: [{ p: 0, pts: 90, pl: 2 }, { p: 1, pts: 40, pl: 3 }, { p: 2, pts: 20, pl: 4 }, { p: 3, pts: 90, pl: 1 }] };
+    expect(seatsShown(tie, stage.players).map((seat) => seat.place)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("put a bot after the people it ties with: it holds no place", () => {
+    const stage = done();
+    const base = stage.tables[0]!;
+    const table: cup.LiveTable = { ...base, s: [{ p: null, pts: 50 }, { p: 1, pts: 50, pl: 2 }, { p: 2, pts: 90, pl: 1 }, { p: 3, pts: 10, pl: 3 }] };
+    expect(seatsShown(table, stage.players).map((seat) => seat.place)).toEqual([1, 2, null, 3]);
   });
 
   it("keep their seat order while the table plays", () => {
