@@ -173,4 +173,13 @@ describe("whether a table can be watched", () => {
     expect(watchOffer(stage, { ...table, w: 199 }, free, false)).toEqual({ kind: "watch" });
     expect(watchOffer(stage, full, free, true)).toEqual({ kind: "watch" });
   });
+
+  it("opens nothing from a finished table, someone else's or the account's own, in the heats and in the final", () => {
+    const over: cup.LiveTable = { ...table, st: "done" };
+    const finished = { kind: "no", why: "finished" };
+    expect(watchOffer(stage, over, free, false)).toEqual(finished);
+    expect(watchOffer(stage, over, free, true)).toEqual(finished);
+    expect(watchOffer(stage, over, { ...free, mine: { stage: 0, tableNo: over.no } }, false)).toEqual(finished);
+    expect(watchOffer(stage, over, { ...free, signedIn: false }, false)).toEqual(finished);
+  });
 });

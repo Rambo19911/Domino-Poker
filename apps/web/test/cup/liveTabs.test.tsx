@@ -111,6 +111,38 @@ describe("the Tables tab", () => {
     expect(screen.getByText("Sign in to watch tables.")).toBeTruthy();
   });
 
+  it("offers nothing at a finished table: not a button, no Watch, only the word that it is finished", () => {
+    const state = held(afterCup);
+    const open = vi.fn();
+    render(<CupTables cup={modelOf(state)} live={{ ...liveOf(state), stage: 0 }} viewerId={CUP_P1} t={t} f={f} onOpenTable={open} canOpenOwn />);
+    const cards = [...document.querySelectorAll(".cupCard")];
+    expect(cards).toHaveLength(3);
+    for (const card of cards) {
+      expect(card.tagName).toBe("ARTICLE");
+      expect(card.getAttribute("role")).toBeNull();
+      expect(card.querySelector(".cupCardState")?.textContent).toBe("finished");
+      expect(card.querySelector(".cupCardWatch")).toBeNull();
+      fireEvent.click(card);
+    }
+    expect(screen.queryByText("Watch")).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("opens nothing from the viewer's own table once it is finished, and watches the others", () => {
+    const heatsHeld = held(heats);
+    const stage = heatsHeld.stages[0]!.data!;
+    const tables = stage.tables.map((table): cup.LiveTable => (table.no === 9 ? { ...table, st: "done" } : table));
+    const state: LiveState = { ...heatsHeld, stages: { ...heatsHeld.stages, 0: { ...heatsHeld.stages[0]!, data: { ...stage, tables } } } };
+    const open = vi.fn();
+    render(<CupTables cup={modelOf(state)} live={liveOf(state)} viewerId={CUP_P1} t={t} f={f} onOpenTable={open} canOpenOwn />);
+    const mine = document.querySelector(".cupCard[data-mine]")!;
+    expect(mine.tagName).toBe("ARTICLE");
+    expect(mine.querySelector(".cupCardState")?.textContent).toBe("finished");
+    fireEvent.click(mine);
+    expect(open).not.toHaveBeenCalled();
+    expect(document.querySelectorAll("button.cupCard")).toHaveLength(25);
+  });
+
   it("finds a table by number or player, and filters to the viewer's own", () => {
     const state = held(heats);
     render(<CupTables cup={modelOf(state)} live={liveOf(state)} viewerId={CUP_P1} t={t} f={f} />);

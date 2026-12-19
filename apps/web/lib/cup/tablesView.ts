@@ -143,11 +143,16 @@ export function seatsShown(table: cup.LiveTable, players: readonly cup.LivePlaye
 /**
  * What a table card does for the viewer: open the account's own table, watch
  * another, or nothing, and why, so the card can say so before anyone asks.
+ * A finished table opens nothing, the account's own included: its result
+ * reaches the account by itself, and nobody watches a table that is over.
  * Watching needs an account, waits until the account's own table is over
  * (decision 22), and is full at the cup's limit of watchers, except in the
- * final. That a table is no longer played is the server's to say.
+ * final.
  */
-export type WatchOffer = { readonly kind: "own" } | { readonly kind: "watch" } | { readonly kind: "no"; readonly why: "account" | "playing" | "full" };
+export type WatchOffer =
+  | { readonly kind: "own" }
+  | { readonly kind: "watch" }
+  | { readonly kind: "no"; readonly why: "finished" | "account" | "playing" | "full" };
 
 export function watchOffer(
   stage: cup.StageTopic,
@@ -155,6 +160,7 @@ export function watchOffer(
   viewer: { readonly signedIn: boolean; readonly mine: MyPlace | null; readonly playing: boolean },
   final: boolean
 ): WatchOffer {
+  if (table.st === "done") return { kind: "no", why: "finished" };
   if (isMine(stage.stage, table, viewer.mine)) return { kind: "own" };
   if (!viewer.signedIn) return { kind: "no", why: "account" };
   if (viewer.playing) return { kind: "no", why: "playing" };
