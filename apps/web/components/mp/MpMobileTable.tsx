@@ -22,7 +22,6 @@ import { DominoTileView } from "../DominoTileView";
 import { ExitIcon } from "../GameDialogs";
 import { MobilePot } from "../MobilePot";
 import { MobileRoundCount } from "../MobileRoundCount";
-import { LOGO_SRC } from "../../lib/site";
 import { AutoPlayMark } from "./AutoPlayMark";
 
 /**
@@ -45,6 +44,7 @@ export function MpMobileTable({
   onTileClick,
   onLeave,
   stageOverlay,
+  tableLogo,
   recommendedTileKey = null,
   recommendedDeclaredNumber,
   onUseHint,
@@ -67,6 +67,8 @@ export function MpMobileTable({
   readonly onLeave: () => void;
   /** Drawn on the stage over the table, scaled with it: a cup table's moments, chat and notices. */
   readonly stageOverlay?: ReactNode;
+  /** The picture in the table's centre. */
+  readonly tableLogo: string;
   /** B daļa: "supportHuman" padoma UI (visi undefined/false → poga slēpta, ja nav `onUseHint`). */
   readonly recommendedTileKey?: string | null;
   readonly recommendedDeclaredNumber?: number | undefined;
@@ -106,7 +108,7 @@ export function MpMobileTable({
         aria-label={t.currentTrickLabel}
         style={centerBox(MP_MOBILE_POS.table, MP_MOBILE_SIZE.tablePx, MP_MOBILE_SIZE.tableAspect)}
       >
-        <img className="mpmTableLogo" src={LOGO_SRC} alt="" aria-hidden="true" />
+        <img className="mpmTableLogo" src={tableLogo} alt="" aria-hidden="true" />
       </section>
 
       {showLeadInfo && (table.isTrumpLead || table.isAceLead) ? (

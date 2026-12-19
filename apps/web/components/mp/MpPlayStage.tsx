@@ -17,6 +17,7 @@ import { useIsPhonePortrait, useMobileStageLayout } from "../../lib/mobileStage"
 import { useStageContainLayout } from "../../lib/mp/desktopStage";
 import { desktopTablePlace, phoneTablePlace } from "../../lib/mp/tablePlace";
 import { useTrickFreeze } from "../../lib/mp/useTrickFreeze";
+import { LOGO_SRC } from "../../lib/site";
 
 /**
  * The multiplayer table in play: the stage for a phone or a desktop, the tile
@@ -33,6 +34,7 @@ export function MpPlayStage({
   ownsBot = false,
   stageOverlay,
   infoPanelBelow,
+  tableLogo = LOGO_SRC,
   onSubmitBid,
   onSubmitMove,
   onShowRules,
@@ -50,6 +52,8 @@ export function MpPlayStage({
   readonly stageOverlay?: ReactNode;
   /** Desktop only: drawn under the score panel, from where it ends to the stage's bottom margin. */
   readonly infoPanelBelow?: ReactNode;
+  /** The picture in the table's centre: the game's logo unless the table brings its own. */
+  readonly tableLogo?: string;
   readonly onSubmitBid: (bid: number) => void;
   readonly onSubmitMove: (move: MoveIntent) => void;
   readonly onShowRules: () => void;
@@ -139,6 +143,7 @@ export function MpPlayStage({
           onTileClick={handleTileClick}
           onLeave={onShowExit}
           stageOverlay={stageOverlay}
+          tableLogo={tableLogo}
           {...hintProps}
         />
       ) : (
@@ -160,6 +165,7 @@ export function MpPlayStage({
           onShowExit={onShowExit}
           stageOverlay={stageOverlay}
           infoPanelBelow={infoPanelBelow}
+          tableLogo={tableLogo}
           {...hintProps}
         />
       )}

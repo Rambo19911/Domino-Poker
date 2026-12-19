@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { CUP_EMBLEM_SRC } from "../../../lib/cup/emblem";
 import { cupFormat, type CupFormat } from "../../../lib/cup/format";
 import type { CupModel } from "../../../lib/cup/model";
 import { ownTable } from "../../../lib/cup/ownTable";
@@ -223,6 +224,7 @@ function ShownTable({
         errorToast={screen.turnProblem === null ? null : turnProblemText(screen.turnProblem, t)}
         stageOverlay={overlay}
         infoPanelBelow={phone ? undefined : <div className="cupTableChatDock">{chat}</div>}
+        tableLogo={CUP_EMBLEM_SRC}
         onSubmitBid={api.bid}
         onSubmitMove={api.move}
         onShowRules={() => setRules(true)}

@@ -128,12 +128,22 @@ describe("the cup table screen", () => {
     expect(button.hasAttribute("data-unread")).toBe(true);
   });
 
-  it("the result's button goes back to the cup while no table waits, and says it goes to the table once the next one has come", () => {
+  it("shows the tournament's emblem in the table's centre, not the game's logo, on a desktop and on a phone", () => {
+    const emblem = "/assets/images/weekly-cup-emblem.webp";
+    const desktop = draw(run(frame(seatFrame())));
+    expect(desktop.querySelector(".tableLogo")?.getAttribute("src")).toBe(emblem);
+    cleanup();
+    phone.portrait = true;
+    const onPhone = draw(run(frame(seatFrame())));
+    expect(onPhone.querySelector(".mpmTableLogo")?.getAttribute("src")).toBe(emblem);
+  });
+
+  it("the result's button goes back to the challenge lobby while no table waits, and says it goes to the table once the next one has come", () => {
     draw(over());
-    expect(screen.getByRole("button", { name: "Back to the cup now" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Challenge Lobby" })).toBeTruthy();
     cleanup();
     draw(reduceTables(over(), frame(seatFrame({ key: NEXT_KEY, v: 2 ** 32, moment: { kind: "countdown", startsAt: 1_060_000 } }), 2_010)));
-    expect(screen.getByRole("button", { name: "Go to my table" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "My table" })).toBeTruthy();
   });
 
   it("the final's result keeps the prizes its own cup paid after the server has moved on to next week's cup", () => {

@@ -46,7 +46,7 @@ describe("cupRules: the rules as the owner decided them, numbers from the config
 
   it("the smallest field is 9 and fewer cancels the cup with refunds", () => {
     expect(all).toContain("Minimum number of players: 9.");
-    expect(all).toContain("If fewer players than the minimum (9) check in, the cup is cancelled and everyone is refunded");
+    expect(all).toContain("If fewer players than the minimum (9) check in, the challenge is cancelled and everyone is refunded");
     expect(all).not.toMatch(/from 5 to/u);
   });
 
@@ -88,12 +88,12 @@ describe("cupRules: the rules as the owner decided them, numbers from the config
 
   it("after a server restart the interrupted round is dealt again and earlier points are kept", () => {
     expect(all).toContain("the round that was interrupted is dealt again and the points of the rounds already played are kept");
-    expect(all).toContain("If the cup can't continue within 10 mins");
+    expect(all).toContain("If the challenge can't continue within 10 mins");
     expect(all).not.toMatch(/All clocks stop/u);
   });
 
   it("bots fill seats in the heats only, at most three, and are marked", () => {
-    expect(all).toContain("Bots only fill empty seats in the heats. Bots in the whole cup: at most 3. They are marked \"Bot\"");
+    expect(all).toContain("Bots only fill empty seats in the heats. Bots in the whole challenge: at most 3. They are marked \"Bot\"");
   });
 
   it("the shuffle is the multiplayer one", () => {
@@ -111,7 +111,7 @@ describe("cupRules: the rules as the owner decided them, numbers from the config
   it("prizes and refunds are paid within seconds, and the last cup's result stays all week", () => {
     expect(all).toContain("Prizes are paid within seconds of the end of the final.");
     expect(all).toContain("every entry fee is returned within seconds");
-    expect(all).toContain("The result of the last cup stays on this page all week");
+    expect(all).toContain("The result of the last challenge stays on this page all week");
   });
 
   it("the table chat takes one line every 3 seconds from each person", () => {

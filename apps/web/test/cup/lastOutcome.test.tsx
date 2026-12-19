@@ -29,7 +29,7 @@ describe("CupLastOutcome: the cup that was settled last, shown all week", () => 
 
   it("a paid cup shows its week, its final with every name and prize, its field and its pool", () => {
     show({ guest: true, last: LAST_PAID });
-    const region = screen.getByRole("region", { name: /Last cup/u });
+    const region = screen.getByRole("region", { name: /Last challenge/u });
     expect(region.textContent).toContain("Week 50");
     expect(within(rowOf("Champion")).getByText("domino_wolf")).toBeTruthy();
     expect(rowOf("Champion").textContent).toContain("280,000");
@@ -63,10 +63,10 @@ describe("CupLastOutcome: the cup that was settled last, shown all week", () => 
 
   it("a cancelled cup says so, why, how many had checked in, and what came back", () => {
     show({ last: LAST_REFUNDED, myLast: lastAs.refunded });
-    const region = screen.getByRole("region", { name: /Last cup/u });
+    const region = screen.getByRole("region", { name: /Last challenge/u });
     expect(region.textContent).toContain("Week 50");
-    expect(screen.getByText("The cup was cancelled")).toBeTruthy();
-    expect(screen.getByText("A cup is played only when enough players check in. Minimum: 9.")).toBeTruthy();
+    expect(screen.getByText("The challenge was cancelled")).toBeTruthy();
+    expect(screen.getByText("A challenge is played only when enough players check in. Minimum: 9.")).toBeTruthy();
     expect(rowOf("Checked in").textContent).toContain("5");
     expect(screen.getByText("Your entry fee of 20,000 came back to your wallet.")).toBeTruthy();
     expect(screen.queryByText("Champion")).toBeNull();
@@ -75,7 +75,7 @@ describe("CupLastOutcome: the cup that was settled last, shown all week", () => 
   it("a cancelled cup the account held no place in says nothing of a fee, and an unknown reason is not guessed", () => {
     const last = lastOf({ last: LAST_REFUNDED });
     render(<CupLastOutcome last={last === null || last.outcome !== "cancelled" ? null : { ...last, reason: null }} t={t} f={f} />);
-    expect(screen.getByText("The cup was cancelled")).toBeTruthy();
+    expect(screen.getByText("The challenge was cancelled")).toBeTruthy();
     expect(screen.queryByText(/entry fee of/u)).toBeNull();
     expect(screen.queryByText(/Minimum/u)).toBeNull();
   });

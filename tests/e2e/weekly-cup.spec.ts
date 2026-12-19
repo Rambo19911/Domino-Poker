@@ -36,21 +36,21 @@ const LOBBY_SIZES: readonly Size[] = [
 
 /** What the status bar says in each state, and the one thing it offers. */
 const BAR: Record<StateName, { readonly title: string; readonly action: string | null }> = {
-  guest: { title: "Join this week's cup", action: "Log in to register" },
-  notRegistered: { title: "You're not in this week's cup yet", action: "Register for 20,000" },
+  guest: { title: "Join this week's challenge", action: "Log in to register" },
+  notRegistered: { title: "You're not in this week's challenge yet", action: "Register for 20,000" },
   noCoins: { title: "Not enough coins. Missing: 15,000", action: "Open the store" },
   registered: { title: "You're registered", action: "Withdraw" },
   checkInOpen: { title: "Check-in is open: confirm you're here", action: "I'm here" },
   checkedIn: { title: "You're checked in", action: null },
   playing: { title: "Your match is on", action: null },
-  eliminated: { title: "You're out of this week's cup", action: null },
+  eliminated: { title: "You're out of this week's challenge", action: null },
   finalist: { title: "Your place in the final: 2", action: null },
   noShow: { title: "You didn't check in", action: null },
   watching: { title: "Registration is closed", action: null },
-  finished: { title: "This week's cup is over", action: null },
-  cancelled: { title: "This week's cup was cancelled", action: null },
-  afterFinal: { title: "You're not in this week's cup yet", action: "Register for 20,000" },
-  afterCancelled: { title: "You're not in this week's cup yet", action: "Register for 20,000" }
+  finished: { title: "This week's challenge is over", action: null },
+  cancelled: { title: "This week's challenge was cancelled", action: null },
+  afterFinal: { title: "You're not in this week's challenge yet", action: "Register for 20,000" },
+  afterCancelled: { title: "You're not in this week's challenge yet", action: "Register for 20,000" }
 };
 
 /** What the bar keeps on a phone beside the picture, the clock, the table and the button: a short word, or none. */
@@ -186,7 +186,7 @@ test.describe("the branch on the wheel", () => {
 
   test("says the next thing that matters, and counts by itself", async ({ page }) => {
     await openLobby(page, STATES.guest);
-    await expect(branch(page)).toHaveAccessibleName("Weekly Cup. Starts Saturday 19 December at 20:00");
+    await expect(branch(page)).toHaveAccessibleName("Weekly Challenge. Starts Saturday 19 December at 20:00");
     await expect(branch(page).locator(".cupBranchLabel")).toHaveText("Sat 20:00");
     const value = branch(page).locator(".cupBranchValue");
     await expect(value).toHaveText(/^3d 0\d:\d\d:\d\d$/u);
@@ -197,7 +197,7 @@ test.describe("the branch on the wheel", () => {
 
   test("pulses while check-in is open for the account", async ({ page }) => {
     await openLobby(page, STATES.checkInOpen);
-    await expect(branch(page)).toHaveAccessibleName("Weekly Cup. Check-in is open");
+    await expect(branch(page)).toHaveAccessibleName("Weekly Challenge. Check-in is open");
     await expect(branch(page).locator(".cupLiveDot")).toBeVisible();
   });
 
@@ -304,12 +304,12 @@ test.describe("the cup's layer", () => {
     await expect(page.locator(".cupChip")).toHaveText("Cancelled");
     await expect(page.locator(".cupYouWords span")).toHaveText("Your entry fee of 20,000 comes back to your wallet within seconds.");
     await expect(page.locator(".cupPool, .cupPath")).toHaveCount(0);
-    await expect(page.locator(".cupPhase")).toContainText("A cup is played only when enough players check in. Minimum: 9.");
+    await expect(page.locator(".cupPhase")).toContainText("A challenge is played only when enough players check in. Minimum: 9.");
   });
 
   test("all week the last cup is told: its final with names and prizes, and the account's own place", async ({ page }) => {
     await openArena(page, STATES.afterFinal);
-    const last = page.getByRole("region", { name: /Last cup/u });
+    const last = page.getByRole("region", { name: /Last challenge/u });
     await expect(last).toContainText("Week 50");
     await expect(last.locator(".cupPlaces .cupPlaceName")).toHaveText(["domino_wolf", "Ilze", "Marta", "kauls77"]);
     await expect(last.locator(".cupPlaces dd:last-child")).toHaveText(["280,000", "140,000", "84,000", "56,000"]);
@@ -323,8 +323,8 @@ test.describe("the cup's layer", () => {
 
   test("a last cup that was cancelled says why and that the fee came back", async ({ page }) => {
     await openArena(page, STATES.afterCancelled);
-    const last = page.getByRole("region", { name: /Last cup/u });
-    await expect(last).toContainText("The cup was cancelled");
+    const last = page.getByRole("region", { name: /Last challenge/u });
+    await expect(last).toContainText("The challenge was cancelled");
     await expect(last).toContainText("Minimum: 9.");
     await expect(last).toContainText("Your entry fee of 20,000 came back to your wallet.");
     await expect(last.locator(".cupPlaces")).toHaveCount(0);
@@ -529,7 +529,7 @@ test.describe("opening and closing", () => {
     world.down = "server";
     await page.goto("/#cup");
     const failed = page.locator(".cupLoadFailed");
-    await expect(failed).toContainText("The cup couldn't be loaded");
+    await expect(failed).toContainText("The challenge couldn't be loaded");
     await expect(failed).toContainText("The server didn't answer. Try again in a moment.");
     world.down = null;
     await failed.getByRole("button", { name: "Retry" }).click();
@@ -557,7 +557,7 @@ test.describe("commands", () => {
     world.onCommand = () => ({ view: { entry: "registered", balance: 30_000, entries: 23 } });
 
     await page.getByRole("button", { name: "Register for 20,000" }).click();
-    const dialog = page.getByRole("dialog", { name: "Register for the Weekly Cup" });
+    const dialog = page.getByRole("dialog", { name: "Register for the Weekly Challenge" });
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("Entry fee");
     await expect(dialog.locator(".cupConfirmSums dd")).toHaveText(["20,000", "30,000"]);
@@ -596,7 +596,7 @@ test.describe("commands", () => {
     test(`on a ${size.width} px phone the question fits the window and its buttons are a full finger wide`, async ({ page }) => {
       await openArena(page, STATES.notRegistered, size);
       await page.getByRole("button", { name: "Register for 20,000" }).click();
-      const dialog = page.getByRole("dialog", { name: "Register for the Weekly Cup" });
+      const dialog = page.getByRole("dialog", { name: "Register for the Weekly Challenge" });
       await expect(dialog).toBeVisible();
       // It uses the phone's width (once it has finished coming in): it is not a narrow column in the middle.
       await expect.poll(async () => (await dialog.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(size.width - 40);
@@ -617,7 +617,7 @@ test.describe("commands", () => {
     const world = await openArena(page, STATES.notRegistered);
     world.commandDelayMs = 900;
     world.onCommand = () => ({ view: { entry: "registered", balance: 30_000, entries: 23 } });
-    const dialog = page.getByRole("dialog", { name: "Register for the Weekly Cup" });
+    const dialog = page.getByRole("dialog", { name: "Register for the Weekly Challenge" });
 
     await page.getByRole("button", { name: "Register for 20,000" }).click();
     await expect(dialog).toBeVisible();
@@ -640,7 +640,7 @@ test.describe("commands", () => {
     await openArena(page, { view: { state: "check_in", now: OPENS + 60_000, checkedIn: 4 }, signedIn: true });
     await expect(barTitle(page)).toHaveText("There's still time to join");
     await page.getByRole("button", { name: "Register for 20,000" }).click();
-    const dialog = page.getByRole("dialog", { name: "Register for the Weekly Cup" });
+    const dialog = page.getByRole("dialog", { name: "Register for the Weekly Challenge" });
     await expect(dialog).toContainText("Check-in is already open, so you're checked in at once. The fee can no longer be returned.");
     await expect(dialog).toContainText("The draw is at 20:00.");
     await expect(dialog).not.toContainText("comes back in full");
@@ -650,10 +650,10 @@ test.describe("commands", () => {
     const world = await openArena(page, STATES.notRegistered);
     world.onCommand = () => ({ fail: "offline" });
     await page.getByRole("button", { name: "Register for 20,000" }).click();
-    const dialog = page.getByRole("dialog", { name: "Register for the Weekly Cup" });
+    const dialog = page.getByRole("dialog", { name: "Register for the Weekly Challenge" });
     await dialog.getByRole("button", { name: "Register and pay 20,000" }).click();
     await expect(dialog.getByRole("alert")).toHaveText("No connection. Try again.");
-    await expect(barTitle(page)).toHaveText("You're not in this week's cup yet");
+    await expect(barTitle(page)).toHaveText("You're not in this week's challenge yet");
 
     world.onCommand = () => ({ view: { entry: "registered", balance: 30_000 } });
     world.commandDelayMs = 1_500;
@@ -673,7 +673,7 @@ test.describe("commands", () => {
       return { refuse: "CUP_INSUFFICIENT_COINS" };
     };
     await page.getByRole("button", { name: "Register for 20,000" }).click();
-    const dialog = page.getByRole("dialog", { name: "Register for the Weekly Cup" });
+    const dialog = page.getByRole("dialog", { name: "Register for the Weekly Challenge" });
     await dialog.getByRole("button", { name: "Register and pay 20,000" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.locator(".cupYou").getByRole("alert")).toHaveText("Not enough coins for the entry fee of 20,000.");
@@ -685,15 +685,15 @@ test.describe("commands", () => {
     const world = await openArena(page, STATES.registered);
     world.onCommand = () => ({ view: { balance: 50_000, entries: 21 } });
     await page.getByRole("button", { name: "Withdraw" }).click();
-    const dialog = page.getByRole("dialog", { name: "Withdraw from the cup?" });
+    const dialog = page.getByRole("dialog", { name: "Withdraw from the challenge?" });
     await expect(dialog).toContainText("20,000");
-    await dialog.getByRole("button", { name: "Stay in the cup" }).click();
+    await dialog.getByRole("button", { name: "Stay in the challenge" }).click();
     await expect(dialog).toHaveCount(0);
     expect(world.commands).toEqual([]);
 
     await page.getByRole("button", { name: "Withdraw" }).click();
     await dialog.getByRole("button", { name: "Withdraw" }).click();
-    await expect(barTitle(page)).toHaveText("You're not in this week's cup yet");
+    await expect(barTitle(page)).toHaveText("You're not in this week's challenge yet");
     expect(world.commands.map((sent) => sent.command)).toEqual(["withdraw"]);
   });
 
@@ -718,7 +718,7 @@ test.describe("commands", () => {
       return { refuse: "CUP_CHECK_IN_CLOSED" };
     };
     await page.getByRole("button", { name: "I'm here" }).click();
-    await expect(page.locator(".cupYou").getByRole("alert")).toHaveText("Check-in has closed: the cup has started.");
+    await expect(page.locator(".cupYou").getByRole("alert")).toHaveText("Check-in has closed: the challenge has started.");
     await expect(barTitle(page)).toHaveText("You didn't check in");
   });
 

@@ -28,10 +28,10 @@ function props(overrides: Partial<AuthDialogProps> = {}): AuthDialogProps {
 
 describe("the name while the account plays in the cup", () => {
   it("cannot be changed, and the field says why", () => {
-    render(<AuthDialog {...props({ usernameLocked: "Your name can't change while you're playing in the cup." })} />);
+    render(<AuthDialog {...props({ usernameLocked: "Your name can't change while you're playing in the challenge." })} />);
     const field = screen.getByRole("textbox", { name: /username/i }) as HTMLInputElement;
     expect(field.disabled).toBe(true);
-    expect(screen.getByText("Your name can't change while you're playing in the cup.")).toBeTruthy();
+    expect(screen.getByText("Your name can't change while you're playing in the challenge.")).toBeTruthy();
   });
 
   it("can be changed otherwise", () => {
@@ -45,6 +45,6 @@ describe("the name while the account plays in the cup", () => {
     fireEvent.change(screen.getByRole("textbox", { name: /username/i }), { target: { value: "Marta2" } });
     fireEvent.submit(screen.getByRole("textbox", { name: /username/i }).closest("form")!);
     expect(updateProfile).toHaveBeenCalledWith({ username: "Marta2", avatar: "avatar-01" });
-    expect(await screen.findByText("Your name can't change while you're playing in the cup.")).toBeTruthy();
+    expect(await screen.findByText("Your name can't change while you're playing in the challenge.")).toBeTruthy();
   });
 });

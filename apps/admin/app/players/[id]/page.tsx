@@ -102,7 +102,7 @@ export default function PlayerDetailPage() {
           <Link href="/bans">Bans</Link>
           <Link href="/moderation">Moderation</Link>
           <Link href="/analytics">Analytics</Link>
-          <Link href="/cup">Cup</Link>
+          <Link href="/cup">Challenge</Link>
           <Link href="/dashboard">Audit</Link>
         </nav>
       </div>

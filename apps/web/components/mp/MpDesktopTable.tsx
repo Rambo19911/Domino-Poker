@@ -20,7 +20,6 @@ import { ExitIcon } from "../GameDialogs";
 import { HelpIcon } from "../RulesDialog";
 import { IconButton } from "../ui/IconButton";
 import { formatTemplate, seatLabel } from "../../lib/mp/seatLabel";
-import { LOGO_SRC } from "../../lib/site";
 import { AutoPlayMark } from "./AutoPlayMark";
 
 const HAND_SIZE = 7;
@@ -86,6 +85,7 @@ export function MpDesktopTable({
   onShowExit,
   stageOverlay,
   infoPanelBelow,
+  tableLogo,
   recommendedTileKey = null,
   recommendedDeclaredNumber,
   onUseHint,
@@ -116,6 +116,8 @@ export function MpDesktopTable({
    * (a cup table's chat). Without it the panel stands alone, as it always has.
    */
   readonly infoPanelBelow?: ReactNode;
+  /** The picture in the table's centre. */
+  readonly tableLogo: string;
   /** B daļa: "supportHuman" padoma UI (poga slēpta, ja nav `onUseHint`). */
   readonly recommendedTileKey?: string | null;
   readonly recommendedDeclaredNumber?: number | undefined;
@@ -137,7 +139,7 @@ export function MpDesktopTable({
           }}
           aria-label={t.gameTableLabel}
         >
-          <MpTableCenter labels={t} table={table} trick={trick} frozen={frozen} />
+          <MpTableCenter labels={t} table={table} trick={trick} frozen={frozen} logo={tableLogo} />
 
           {table.seats.map((seat) => (
             <MpSeat
@@ -207,19 +209,21 @@ function MpTableCenter({
   labels: t,
   table,
   trick,
-  frozen
+  frozen,
+  logo
 }: {
   readonly labels: AppStrings;
   readonly table: MpGameTableView;
   readonly trick: readonly MpTrickPlay[];
   readonly frozen: boolean;
+  readonly logo: string;
 }) {
   const hasTrick = trick.length > 0;
   // Aiztures laikā rādām tikai pabeigtā trika kauliņus (lead-info attiecas uz jauno triku).
   const showLeadInfo = !frozen && table.leadTile !== undefined && table.phase === "playing";
   return (
     <section className="table" aria-label={t.currentTrickLabel}>
-      <img className="tableLogo" src={LOGO_SRC} alt="" aria-hidden="true" />
+      <img className="tableLogo" src={logo} alt="" aria-hidden="true" />
       <div className="tableContent">
         {showLeadInfo ? <MpTrickInfo labels={t} table={table} /> : null}
         {hasTrick ? (

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MpPlayStage } from "../../components/mp/MpPlayStage";
 import { getAppStrings } from "../../lib/i18n";
+import { LOGO_SRC } from "../../lib/site";
 import { cupTableView } from "../../lib/cup/table/tableView";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { seatFrame } from "../cup/table/messages";
@@ -77,5 +78,14 @@ describe("the wait before a multiplayer game", () => {
       expect(screen.getByText("Game starts in").closest(".glass")).not.toBeNull();
       cleanup();
     }
+  });
+});
+
+describe("the picture in the table's centre", () => {
+  it("is the game's logo at a multiplayer table, on a desktop and on a phone", () => {
+    expect(stage().querySelector(".tableLogo")?.getAttribute("src")).toBe(LOGO_SRC);
+    cleanup();
+    phone.portrait = true;
+    expect(stage().querySelector(".mpmTableLogo")?.getAttribute("src")).toBe(LOGO_SRC);
   });
 });

@@ -572,10 +572,20 @@
   font-weight: 400;
 }
 
-.cupTableEndBack {
-  margin: 8px 0 12px;
-  color: var(--text-secondary);
+/* The seconds on the result's button: digits of one width, laid over a hidden
+   two-digit count that holds the box open, so the button does not change width. */
+.cupTableEndSecs {
+  display: inline-grid;
+  justify-items: end;
   font-variant-numeric: tabular-nums;
+}
+
+.cupTableEndSecs > span {
+  grid-area: 1 / 1;
+}
+
+.cupTableEndSecsRoom {
+  visibility: hidden;
 }
 
 /* ---- the arena: watching and its notices ---- */

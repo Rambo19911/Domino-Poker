@@ -160,8 +160,8 @@ describe("the bar at the viewer's own table", () => {
     const model = modelOf(state);
     expect(youBar(model, t, f, ownTable(model, state))).toMatchObject({
       tone: "out",
-      title: "You're out of this week's cup",
-      line: "Thanks for playing. You can follow the rest of the cup here."
+      title: "You're out of this week's challenge",
+      line: "Thanks for playing. You can follow the rest of the challenge here."
     });
   });
 

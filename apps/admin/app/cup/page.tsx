@@ -104,7 +104,7 @@ export default function CupPage() {
     <div className="shell">
       <div className="row">
         <div>
-          <h1>Weekly Cup</h1>
+          <h1>Weekly Challenge</h1>
           <p className="muted">The latest cups as the server sees them. Refreshes every 5 s.</p>
         </div>
         <nav className="navlinks">
