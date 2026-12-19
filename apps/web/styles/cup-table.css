@@ -111,10 +111,12 @@
 
 /* ---- the moments: countdown, deal, round result ---- */
 
+/* Placed by its centre: a width of its own, so the half of the stage right of the centre does not cap it. */
 .cupTableMoment.mpPreGameOverlay {
   inset: auto;
   left: 673px;
   top: 545px;
+  width: max-content;
   background: none;
   transform: translate(-50%, -50%);
 }
@@ -134,6 +136,7 @@
   position: absolute;
   left: 673px;
   top: 545px;
+  width: max-content;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -337,6 +340,10 @@
 
 .cupTableLayer[data-phone] .cupTableMoment .mpPreGameCard {
   max-width: 900px;
+}
+
+.cupTableLayer[data-phone] .cupTableMoment.mpPreGameOverlay {
+  width: 900px;
 }
 
 .cupTableLayer[data-phone] .mpPreGameCard {
