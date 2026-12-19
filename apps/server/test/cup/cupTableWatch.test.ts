@@ -105,18 +105,22 @@ describe("a connection that asks to watch a table", () => {
     expect(typesOf(eve).filter((type) => type !== "CUP_TABLE_PUBLIC")).toEqual(["CUP_TABLE_REPLY"]);
   });
 
-  it("after the match is over is sent the table and its result at once", async () => {
+  it("after the match is over is refused, and sent no table; one who watched it to its end watches on", async () => {
     const world = new NetWorld();
     const clients = await world.connectAll(["ann", "ben"]);
+    const fay = await world.connect("fay");
     const key = world.open({ rounds: 1 });
+    fay.watch(key);
     world.play(clients, () => isOver(clients[0]!));
     const eve = await world.connect("eve");
 
-    expect(eve.watch(key)).toMatchObject({ ok: true });
+    expect(eve.watch(key, "w1")).toEqual({ type: "CUP_TABLE_REPLY", requestId: "w1", ok: false, code: "CUP_TABLE_WATCH_NOT_LIVE" });
 
-    expect(eve.publics()).toEqual([{ ...publicOf(clients[0]!.table()!), events: [] }]);
-    expect(eve.watched()!.result!.ranking).toHaveLength(4);
-    expect(eve.watched()!.view.moment).toEqual({ kind: "over" });
+    expect(typesOf(eve)).toEqual(["CUP_TABLE_REPLY"]);
+    expect(eve.publics()).toEqual([]);
+    expect(fay.watched()!.result!.ranking).toHaveLength(4);
+    expect(fay.watch(key)).toMatchObject({ ok: true });
+    expect(world.tables.watcherCount(key)).toBe(1);
   });
 
   it("changes nothing at the table: its seats are sent nothing when someone starts to watch, stops, or goes", async () => {

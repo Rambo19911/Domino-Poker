@@ -493,7 +493,7 @@ describe("the lines so far", () => {
 });
 
 describe("a table's chat lives as long as the table", () => {
-  it("is open after the match is over, for its seats and for those who watch, until the table is disposed of", async () => {
+  it("is open after the match is over, for its seats and for those who watched it, until the table is disposed of", async () => {
     const world = new NetWorld();
     const { clients, key } = await seated(world, { rounds: 1 });
     const [eve] = (await watching(world, key, ["eve"])) as [Client];
@@ -502,10 +502,11 @@ describe("a table's chat lives as long as the table", () => {
 
     expect(clients[1]!.chat(key, "gg")).toMatchObject({ ok: true });
     expect(eve.chat(key, "well played")).toMatchObject({ ok: true });
+    // Nobody new comes to watch a table that is over, so nobody new is sent its chat.
     const late = await world.connect("fay");
-    late.watch(key);
-
-    expect(late.histories()[0]!.messages.map((message) => message.text)).toEqual(["glhf", "gg", "well played"]);
+    expect(late.watch(key)).toMatchObject({ ok: false, code: "CUP_TABLE_WATCH_NOT_LIVE" });
+    expect(late.histories()).toEqual([]);
+    expect(late.chat(key, "hi")).toMatchObject({ ok: false, code: "CUP_TABLE_CHAT_NOT_AT_TABLE" });
 
     world.tables.dispose(key);
     expect(clients[2]!.chat(key, "anyone?")).toMatchObject({ ok: false, code: "CUP_TABLE_CHAT_NOT_AT_TABLE" });

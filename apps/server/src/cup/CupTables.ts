@@ -496,7 +496,8 @@ export class CupTables implements GatewayExtension {
 
   /**
    * The connection watches the table named, in place of the one it watched,
-   * and is sent it. Returns why not, if not; then nothing changed.
+   * and is sent it. Returns why not, if not; then nothing changed. A table
+   * whose match is over counts as not live.
    */
   private watch(link: ExtensionLink, userId: string, key: cup.TableKey): CupTableWatchErrorCode | undefined {
     const table = this.tables.get(nameOf(key));
@@ -512,6 +513,10 @@ export class CupTables implements GatewayExtension {
     }
     if (table.watchers.has(link)) {
       return undefined;
+    }
+    // A table that is over is played no more: nobody new watches it. One who watched it to its end watches on.
+    if (table.host.result() !== undefined) {
+      return "CUP_TABLE_WATCH_NOT_LIVE";
     }
     if (table.watchers.size >= table.maxWatchers) {
       return "CUP_TABLE_WATCH_FULL";
