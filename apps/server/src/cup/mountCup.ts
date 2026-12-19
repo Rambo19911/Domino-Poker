@@ -1,3 +1,5 @@
+import { cup as sharedCup } from "@domino-poker/shared";
+
 import type { AuthService } from "../auth/AuthService.js";
 import type { CupMode } from "../config.js";
 import type { GatewayExtension } from "../net/GatewayExtension.js";
@@ -43,6 +45,8 @@ export interface CupModule {
   readonly extension: GatewayExtension;
   /** The cup as the admin page shows it, and the admin's actions on it. */
   readonly admin: CupAdmin;
+  /** Whether the account's name may not change now: it is still in a cup that runs (decision 29). */
+  nameFrozen(userId: string): Promise<boolean>;
   /** Stops the wake loop, the live topics and the tables, and closes the cup's database connections. */
   stop(): Promise<void>;
 }
@@ -122,6 +126,7 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
       dev: options.dev,
       trustProxy: options.trustProxy
     }),
+    nameFrozen: async (userId) => (await store.entriesNotOver(userId)).some((entry) => sharedCup.nameFrozen(entry.cupState, entry.entryState)),
     stop: async () => {
       stopLive();
       await cup.stop();

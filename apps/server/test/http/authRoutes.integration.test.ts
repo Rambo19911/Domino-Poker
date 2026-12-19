@@ -18,6 +18,8 @@ describe("auth HTTP routes (integration)", () => {
   let base: string;
   /** `onUsernameChanged` signālu tvērējs (userId secībā) — rename blakusefektu testiem. */
   let usernameChanged: string[];
+  /** Accounts whose name the cup holds frozen (decision 29). */
+  let frozen: Set<string>;
 
   beforeEach(async () => {
     storage = new SqliteStorage({ filename: ":memory:" });
@@ -31,6 +33,7 @@ describe("auth HTTP routes (integration)", () => {
       refreshMs: 0
     });
     usernameChanged = [];
+    frozen = new Set();
     server = createHealthHttpServer({
       authHandler: createAuthHandler({
         auth,
@@ -39,7 +42,8 @@ describe("auth HTTP routes (integration)", () => {
         clock: () => Date.now(),
         dev: true,
         trustProxy: false,
-        onUsernameChanged: (userId) => usernameChanged.push(userId)
+        onUsernameChanged: (userId) => usernameChanged.push(userId),
+        nameFrozen: (userId) => Promise.resolve(frozen.has(userId))
       })
     });
     await new Promise<void>((resolve) => server.listen(0, resolve));
@@ -139,6 +143,36 @@ describe("auth HTTP routes (integration)", () => {
     // Atbrīvotais vārds tagad ir brīvs jaunam kontam (unikalitāte pēc normas saglabājas).
     const reclaim = await post("/auth/register", { username: "Alice", password: "secret123", email: "alice3@x.co" });
     expect(reclaim.status).toBe(200);
+  });
+
+  it("refuses a new username while the cup holds the name frozen, and keeps the old one", async () => {
+    const alice = await registerUser("Alice");
+    frozen.add(alice.id);
+    for (const username of ["Alice2", "alice"]) {
+      const res = await patch("/auth/me", { username, avatar: "avatar-01" }, alice.token);
+      expect(res.status).toBe(409);
+      await expect(res.json()).resolves.toEqual({ error: "username_frozen" });
+    }
+    const me = await fetch(`${base}/auth/me`, { headers: { authorization: `Bearer ${alice.token}` } });
+    expect(((await me.json()) as { user: { username: string } }).user.username).toBe("Alice");
+    expect(usernameChanged).toEqual([]);
+  });
+
+  it("keeps the avatar editable while the name is frozen", async () => {
+    const alice = await registerUser("Alice");
+    frozen.add(alice.id);
+    const res = await patch("/auth/me", { username: "Alice", avatar: "avatar-02" }, alice.token);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { user: { avatar: string } }).user.avatar).toBe("avatar-02");
+  });
+
+  it("lets another account rename while one account's name is frozen", async () => {
+    const alice = await registerUser("Alice");
+    const bob = await registerUser("Bob");
+    frozen.add(alice.id);
+    const res = await patch("/auth/me", { username: "Bobby", avatar: "avatar-01" }, bob.token);
+    expect(res.status).toBe(200);
+    expect(usernameChanged).toEqual([bob.id]);
   });
 
   it("avatar-only profile update does NOT signal onUsernameChanged", async () => {

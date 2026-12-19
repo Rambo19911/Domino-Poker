@@ -107,6 +107,8 @@ export interface CupModel {
   readonly balanceAfterFee: number | null;
   /** Null until a cup has been settled. */
   readonly lastCup: LastCup | null;
+  /** The account's name may not change now: the shared rule the server holds too (decision 29). */
+  readonly nameFrozen: boolean;
 }
 
 /** The server's clock at the instant it answered. */
@@ -158,7 +160,8 @@ export function cupModel(view: cup.CupView, played: cup.PlayedCup | null = null)
     finalistMinutes: stages.reduce((sum, row) => sum + row.minutes + gapMs / 60_000, 0),
     balance: view.me?.balance ?? null,
     balanceAfterFee: view.me === undefined ? null : view.me.balance - summary.entryFee,
-    lastCup: view.last === undefined ? null : lastCup(view.last, view.me?.last)
+    lastCup: view.last === undefined ? null : lastCup(view.last, view.me?.last),
+    nameFrozen: view.me?.entry != null && cup.nameFrozen(summary.state, view.me.entry.state)
   };
 }
 

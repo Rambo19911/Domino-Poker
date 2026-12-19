@@ -106,6 +106,16 @@ export function isIn(entry: Entry | undefined): boolean {
   return entry?.state === "registered" || entry?.state === "checked_in";
 }
 
+/**
+ * Whether the account's name may not change now (decision 29). The cup shows
+ * the name frozen at the draw while the account plays on, so a new name would
+ * leave the old one free for another account to take and show beside it. Out
+ * of the cup, or once it is over, the name is the account's to change.
+ */
+export function nameFrozen(cupState: CupState, entryState: EntryState): boolean {
+  return cupState === "running" && (entryState === "playing" || entryState === "finalist");
+}
+
 /** The entry as its owner sees it: an attempt that was only opened is no entry. */
 export function visibleEntry(entry: Entry | undefined): Entry | null {
   return entry === undefined || entry.state === "pending" ? null : { state: entry.state, attempt: entry.attempt };

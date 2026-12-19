@@ -518,6 +518,8 @@ const server = createHealthHttpServer({
           ...(ipBanInfo ? { isIpBanned: ipBanInfo } : {}),
           // Username maiņa → leaderboard invalidācija + dzīvo WS sesiju klusa pārstartēšana.
           onUsernameChanged,
+          // Weekly Cup: the name frozen at the draw stays the account's while it plays on (decision 29).
+          ...(cupModule ? { nameFrozen: (userId: string) => cupModule.nameFrozen(userId) } : {}),
           // Fāze 0.4: login mēģinājumu audits (admin panelis). Fire-and-forget; DB kļūda
           // nedrīkst lauzt login. Tikai ja glabātuve atbalsta admin (login_attempts tabula).
           ...(isAdminStore(storage)

@@ -76,4 +76,7 @@ export interface CupStore {
    * not returned, but the entry is `pending` or `withdrawn`.
    */
   unsettled(): Promise<readonly EntryKey[]>;
+
+  /** The account's entries in the cups that are not over, each with its cup's state: whether its name is frozen is decided from them. */
+  entriesNotOver(userId: string): Promise<readonly { readonly cupState: cup.CupState; readonly entryState: cup.EntryState }[]>;
 }

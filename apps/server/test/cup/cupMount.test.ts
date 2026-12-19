@@ -256,6 +256,38 @@ describeIfPostgres("CUP_MODE on PostgreSQL", () => {
     expect(await world.entries()).toEqual([]);
   });
 
+  it("on: the module tells whose name is frozen: an account still in a running cup, and nobody else", async () => {
+    const module = mountCup({ ...options("on"), startLoop: () => ({ kick: () => undefined, stop: () => Promise.resolve() }) });
+    if (module === undefined) throw new Error("the module was not mounted");
+    try {
+      const cupIn = (id: string, startsAt: number, state: string): Promise<unknown> =>
+        world.schema.sql.query(
+          `INSERT INTO cups (id, game, local_start, tz, starts_at, state, stage_idx, entry_fee, guarantee, seed, seed_commit)
+           VALUES ($1, 'poker', 'local-' || $1, 'Europe/Riga', $2, $3, CASE WHEN $3 = 'running' THEN 0 END, 100, 1000, 'aa', 'bb')`,
+          [id, startsAt, state]
+        );
+      const entered = async (cupId: string, userId: string, state: string): Promise<void> => {
+        await world.addUser(userId, 0);
+        await world.schema.sql.query(`INSERT INTO cup_entries (cup_id, user_id, attempt, state, display_name, out_stage) VALUES ($1, $2, 1, $3, $2, CASE WHEN $3 = 'eliminated' THEN 0 END)`, [cupId, userId, state]);
+      };
+      await cupIn("cup-2026-W50", 300, "running");
+      await cupIn("cup-2026-W49", 200, "paid");
+      await entered("cup-2026-W50", "playing", "playing");
+      await entered("cup-2026-W50", "finalist", "finalist");
+      await entered("cup-2026-W50", "out", "eliminated");
+      await entered("cup-2026-W49", "champion", "finalist");
+      await world.addUser("stranger", 0);
+
+      const frozen = [];
+      for (const userId of ["playing", "finalist", "out", "champion", "stranger"]) {
+        if (await module.nameFrozen(userId)) frozen.push(userId);
+      }
+      expect(frozen).toEqual(["playing", "finalist"]);
+    } finally {
+      await module.stop();
+    }
+  });
+
   it("on: the wake loop is given the service's wake, which creates the cup, and the route answers", async () => {
     const wakes: (() => Promise<void>)[] = [];
     const stopLoop = vi.fn(() => Promise.resolve());

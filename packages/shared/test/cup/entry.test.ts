@@ -12,9 +12,10 @@ import {
   decideWithdraw,
   entryRepair,
   isIn,
+  nameFrozen,
   visibleEntry
 } from "../../src/cup/entry.js";
-import { type Cup, type CupState, newCup } from "../../src/cup/lifecycle.js";
+import { CUP_STATES, type Cup, type CupState, newCup } from "../../src/cup/lifecycle.js";
 
 const START = Date.parse("2026-12-19T18:00:00Z");
 const OPENS = START - CUP_CONFIG.checkInWindowMs;
@@ -402,5 +403,12 @@ describe("isIn and visibleEntry", () => {
     expect(visibleEntry(entry("pending"))).toBeNull();
     expect(visibleEntry(entry("withdrawn", 2))).toEqual({ state: "withdrawn", attempt: 2 });
     expect(visibleEntry(entry("checked_in"))).toEqual({ state: "checked_in", attempt: 1 });
+  });
+});
+
+describe("nameFrozen", () => {
+  it("freezes the name only while the cup runs and the account is still in it", () => {
+    const frozen = CUP_STATES.flatMap((cupState) => ENTRY_STATES.filter((entryState) => nameFrozen(cupState, entryState)).map((entryState) => `${cupState}/${entryState}`));
+    expect(frozen).toEqual(["running/playing", "running/finalist"]);
   });
 });

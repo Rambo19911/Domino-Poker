@@ -61,6 +61,7 @@ const overRow = z
 const placeRow = z.object({ final_place: integer, display_name: z.string(), prize: integer }).transform((row): cup.CupPlace => ({ place: row.final_place, name: row.display_name, prize: row.prize }));
 const keyRow = z.object({ cup_id: z.string(), user_id: z.string() });
 const entryStateRow = z.object({ attempt: integer, state: z.enum(cup.ENTRY_STATES) });
+const entryOfCupRow = z.object({ cup_state: z.enum(cup.CUP_STATES), entry_state: z.enum(cup.ENTRY_STATES) });
 
 /** Registration is a few short statements per request; the pool can stay small. */
 const POOL_SIZE = 4;
@@ -146,6 +147,19 @@ export class PostgresCupStore implements CupStore {
       `SELECT ${CUP_COLUMNS} FROM cups WHERE state NOT IN ('paid', 'refunded') ORDER BY starts_at LIMIT 1`
     );
     return result.rows[0] === undefined ? undefined : cupRow.parse(result.rows[0]);
+  }
+
+  async entriesNotOver(userId: string): Promise<readonly { readonly cupState: cup.CupState; readonly entryState: cup.EntryState }[]> {
+    const result = await this.pool.query(
+      `SELECT c.state AS cup_state, e.state AS entry_state
+         FROM cup_entries e JOIN cups c ON c.id = e.cup_id
+        WHERE e.user_id = $1 AND c.state NOT IN ('paid', 'refunded')`,
+      [userId]
+    );
+    return result.rows.map((row) => {
+      const parsed = entryOfCupRow.parse(row);
+      return { cupState: parsed.cup_state, entryState: parsed.entry_state };
+    });
   }
 
   async cupsInRegistration(): Promise<readonly cup.Cup[]> {

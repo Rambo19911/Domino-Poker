@@ -97,6 +97,12 @@ export interface AuthRoutesOptions {
    * konts (divi vienādi redzami vārdi). Fire-and-forget; avatar-only maiņa NEizsauc.
    */
   readonly onUsernameChanged?: ((userId: string) => void) | undefined;
+  /**
+   * Whether the account's name may not change now: the Weekly Cup shows the name
+   * frozen at its draw while the account plays on (decision 29). Absent while the
+   * cup is off. Only the name is held: the avatar and the rest stay editable.
+   */
+  readonly nameFrozen?: ((userId: string) => Promise<boolean>) | undefined;
 }
 
 /** Viena login mēģinājuma fakts audita reģistrēšanai (`login_attempts`). */
@@ -187,7 +193,8 @@ export function createAuthHandler(options: AuthRoutesOptions): AuthHandler {
           response,
           options.auth,
           profileLimiter,
-          options.onUsernameChanged
+          options.onUsernameChanged,
+          options.nameFrozen
         );
       } else if (request.method === "GET" && path === "/auth/leaderboard") {
         await handleLeaderboard(
@@ -459,7 +466,8 @@ async function handleUpdateProfile(
   response: ServerResponse,
   auth: AuthService,
   limiter: RateLimiter,
-  onUsernameChanged: ((userId: string) => void) | undefined
+  onUsernameChanged: ((userId: string) => void) | undefined,
+  nameFrozen: ((userId: string) => Promise<boolean>) | undefined
 ): Promise<void> {
   const token = bearerToken(request);
   const user = token ? await auth.resolveToken(token) : undefined;
@@ -479,6 +487,10 @@ async function handleUpdateProfile(
   const parsed = profileSchema.safeParse(body.value);
   if (!parsed.success) {
     writeJson(response, 400, { error: "invalid_input" });
+    return;
+  }
+  if (parsed.data.username !== user.username && nameFrozen !== undefined && (await nameFrozen(user.id))) {
+    writeJson(response, 409, { error: "username_frozen" });
     return;
   }
   const result = await auth.updateProfile(user.id, parsed.data);

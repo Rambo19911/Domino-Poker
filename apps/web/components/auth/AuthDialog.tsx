@@ -15,6 +15,7 @@ import type {
 } from "../../lib/auth/authApi";
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 import { prepareAvatar } from "../../lib/auth/avatarUpload";
+import { cupTexts } from "../../lib/cup/texts";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 import { TextField } from "../ui/TextField";
@@ -64,8 +65,11 @@ export interface AuthDialogProps {
 }
 
 /** Maršrutē servera kļūdas kodu uz lokalizētu ziņu (nekādu hardcoded tekstu). */
-function errorMessage(t: AppStrings, code: string): string {
+function errorMessage(t: AppStrings, code: string, locale: Locale): string {
   switch (code) {
+    case "username_frozen":
+      // The words the field shows while the cup holds the name frozen: one sentence in every language.
+      return cupTexts(locale)("ttNameFrozen");
     case "username_taken":
       return t.authErrorUsernameTaken;
     case "email_taken":
@@ -200,7 +204,7 @@ export function AuthDialog(props: AuthDialogProps) {
               if (result.ok) {
                 onClose();
               } else {
-                setError(errorMessage(t, result.error));
+                setError(errorMessage(t, result.error, props.locale));
               }
             }}
           />
@@ -243,7 +247,7 @@ export function AuthDialog(props: AuthDialogProps) {
             if (result.ok) {
               onClose();
             } else {
-              setError(errorMessage(t, result.error));
+              setError(errorMessage(t, result.error, props.locale));
             }
           }}
         />
@@ -264,7 +268,7 @@ export function AuthDialog(props: AuthDialogProps) {
             const result = await props.updateProfile(input);
             setBusy(false);
             if (!result.ok) {
-              setError(errorMessage(t, result.error));
+              setError(errorMessage(t, result.error, props.locale));
             }
           }}
           onLogout={async () => {
@@ -719,7 +723,7 @@ function ForgotPasswordForm({
         } else if (result.status === 429) {
           setError(t.authErrorRateLimited);
         } else {
-          setError(errorMessage(t, result.error));
+          setError(errorMessage(t, result.error, locale));
         }
       }}
     >

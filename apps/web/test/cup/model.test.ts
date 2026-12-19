@@ -167,6 +167,15 @@ describe("cupModel: everything the cup's screens draw, from one view", () => {
     expect(guest.balanceAfterFee).toBeNull();
   });
 
+  it("holds the name frozen by the shared rule: still in a running cup, and not for a guest", () => {
+    expect(cupModel(viewOf({ state: "running", now: START, entry: "playing" })).nameFrozen).toBe(true);
+    expect(cupModel(viewOf({ state: "running", now: START, entry: "finalist" })).nameFrozen).toBe(true);
+    expect(cupModel(viewOf({ state: "running", now: START, entry: "eliminated" })).nameFrozen).toBe(false);
+    expect(cupModel(viewOf({ state: "check_in", now: OPENS, entry: "checked_in" })).nameFrozen).toBe(false);
+    expect(cupModel(viewOf({ state: "running", now: START })).nameFrozen).toBe(false);
+    expect(cupModel(viewOf({ state: "running", now: START, guest: true })).nameFrozen).toBe(false);
+  });
+
   it("has no last cup while the server tells of none", () => {
     expect(cupModel(viewOf()).lastCup).toBeNull();
   });
