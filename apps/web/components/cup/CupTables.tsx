@@ -309,6 +309,12 @@ const TableCard = memo(function TableCard({
             )}
             <span className="cupSeatName">{seat.player?.n ?? t("botLabel")}</span>
             <SeatMarks seat={seat} t={t} />
+            {final && seat.place !== null ? (
+              <i className="cupMark" data-mark="place" data-place={seat.place}>
+                {seat.place}
+                <span className="srOnly">{t("plPlace", { place: String(seat.place) })}</span>
+              </i>
+            ) : null}
             <b className="cupSeatPoints">{seat.points}</b>
           </li>
         ))}

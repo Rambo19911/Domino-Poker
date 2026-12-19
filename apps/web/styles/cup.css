@@ -2414,3 +2414,26 @@ button.cupCard {
   min-height: 28px;
   font-size: 15px;
 }
+
+/* A played final's places: the champion in gold. */
+.cupMark[data-mark="place"] {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  border: 1px solid rgb(var(--cup-gold-rgb) / 0.55);
+  border-radius: 50%;
+  color: var(--cup-gold);
+  font-size: 11px;
+}
+
+.cupMark[data-mark="place"][data-place="1"] {
+  background: var(--cup-gold);
+  color: rgb(var(--cup-layer-rgb));
+}
+
+.cupMark[data-mark="place"] + .cupSeatPoints {
+  min-width: 32px;
+  margin-left: 0;
+}

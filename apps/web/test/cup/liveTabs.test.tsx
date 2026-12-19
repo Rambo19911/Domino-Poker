@@ -151,6 +151,21 @@ describe("the Tables tab", () => {
     expect(document.querySelectorAll('.cupSeat[data-fate="out"]')).toHaveLength(5);
     expect(screen.getAllByText("finished")).not.toHaveLength(0);
   });
+
+  it("tells the final's places once it is played", () => {
+    const state = held(afterCup);
+    const final = state.stages[0]!;
+    // The recording's heats table, told as a final: the server marks a done final's seats with their places.
+    const asFinal: LiveState = { ...state, stages: { 1: final } };
+    render(<CupTables cup={modelOf(state)} live={{ ...liveOf(asFinal), stage: 1 }} viewerId={null} t={t} f={f} />);
+    const card = document.querySelector(".cupCard[data-final]");
+    expect([...card!.querySelectorAll(".cupSeat")].map((seat) => seat.querySelector("[data-mark=place]")?.textContent ?? "-")).toEqual([
+      "3Final: place 3",
+      "1Final: place 1",
+      "2Final: place 2",
+      "-"
+    ]);
+  });
 });
 
 describe("the Players tab", () => {
