@@ -65,7 +65,7 @@ times. An account that has spent its coins gets them back with `npm run cup:rese
 The cup is on here (`CUP_MODE=on` in `deploy/docker.env.example`) and off everywhere
 else. The web client has a switch of its own, set when it is built
 (`NEXT_PUBLIC_CUP_MODE: "on"` in `deploy/docker-compose.yml`): a client built without
-it shows nothing of the cup and never asks the server for it. The two go together. The server creates the cup of the next Saturday 20:00 (Riga time) when it starts.
+it shows nothing of the cup and never asks the server for it. The two go together. The server creates the cup of the next Saturday 10:00 (Riga time) when it starts.
 The cup can be seen, registered for, withdrawn from and checked in to:
 `GET /cup/current`, `POST /cup/register`, `/cup/withdraw`, `/cup/check-in`. At its
 start time the server plays it by itself: with nine or more accounts checked in it
