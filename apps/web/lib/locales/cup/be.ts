@@ -18,7 +18,6 @@ export const be = {
   chipCancelled: "Скасавана",
 
   branchStartsIn: "Да пачатку",
-  branchCheckInIn: "Да пацвярджэння",
   branchCheckInOpen: "Пацвердзіце ўдзел",
   branchStarting: "Пачынаецца",
   branchLive: "Ідзе гульня",

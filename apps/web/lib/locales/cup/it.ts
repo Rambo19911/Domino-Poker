@@ -18,7 +18,6 @@ export const it = {
   chipCancelled: "Annullata",
 
   branchStartsIn: "Inizia tra",
-  branchCheckInIn: "Check-in tra",
   branchCheckInOpen: "Check-in aperto",
   branchStarting: "Al via",
   branchLive: "In corso",

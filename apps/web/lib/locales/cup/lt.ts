@@ -18,7 +18,6 @@ export const lt = {
   chipCancelled: "Atšauktas",
 
   branchStartsIn: "Pradžia po",
-  branchCheckInIn: "Patvirtinimas po",
   branchCheckInOpen: "Laikas patvirtinti",
   branchStarting: "Prasideda",
   branchLive: "Vyksta dabar",

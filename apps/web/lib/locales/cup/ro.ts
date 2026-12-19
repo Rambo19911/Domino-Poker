@@ -18,7 +18,6 @@ export const ro = {
   chipCancelled: "Anulată",
 
   branchStartsIn: "Începe în",
-  branchCheckInIn: "Check-in în",
   branchCheckInOpen: "Check-in deschis",
   branchStarting: "Începe acum",
   branchLive: "În desfășurare",

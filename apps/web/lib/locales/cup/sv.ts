@@ -18,7 +18,6 @@ export const sv = {
   chipCancelled: "Inställd",
 
   branchStartsIn: "Startar om",
-  branchCheckInIn: "Incheckning om",
   branchCheckInOpen: "Incheckning öppen",
   branchStarting: "Startar",
   branchLive: "Pågår nu",

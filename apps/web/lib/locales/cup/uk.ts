@@ -18,7 +18,6 @@ export const uk = {
   chipCancelled: "Скасовано",
 
   branchStartsIn: "До початку",
-  branchCheckInIn: "До підтвердження",
   branchCheckInOpen: "Підтвердьте участь",
   branchStarting: "Починається",
   branchLive: "Гра триває",

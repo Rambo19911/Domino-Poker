@@ -18,7 +18,6 @@ export const et = {
   chipCancelled: "Tühistatud",
 
   branchStartsIn: "Alguseni",
-  branchCheckInIn: "Kinnitamiseni",
   branchCheckInOpen: "Kinnita kohalolek",
   branchStarting: "Algab",
   branchLive: "Käib praegu",

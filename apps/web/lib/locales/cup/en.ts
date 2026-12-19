@@ -34,7 +34,6 @@ export const en = {
   chipCancelled: "Cancelled",
 
   branchStartsIn: "Starts in",
-  branchCheckInIn: "Check-in in",
   branchCheckInOpen: "Check-in is open",
   branchStarting: "Starting",
   branchLive: "Live now",

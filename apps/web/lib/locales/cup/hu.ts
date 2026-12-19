@@ -18,7 +18,6 @@ export const hu = {
   chipCancelled: "Törölve",
 
   branchStartsIn: "Kezdésig",
-  branchCheckInIn: "Visszaigazolásig",
   branchCheckInOpen: "Igazolj vissza",
   branchStarting: "Kezdődik",
   branchLive: "Most zajlik",

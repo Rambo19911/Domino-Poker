@@ -18,7 +18,6 @@ export const sk = {
   chipCancelled: "Zrušené",
 
   branchStartsIn: "Do začiatku",
-  branchCheckInIn: "Do potvrdenia",
   branchCheckInOpen: "Potvrďte účasť",
   branchStarting: "Začína sa",
   branchLive: "Práve sa hrá",

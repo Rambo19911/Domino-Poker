@@ -18,7 +18,6 @@ export const nl = {
   chipCancelled: "Afgelast",
 
   branchStartsIn: "Begint over",
-  branchCheckInIn: "Check-in over",
   branchCheckInOpen: "Check-in open",
   branchStarting: "Begint nu",
   branchLive: "Nu live",

@@ -18,7 +18,6 @@ export const lv = {
   chipCancelled: "Atcelts",
 
   branchStartsIn: "Sākums pēc",
-  branchCheckInIn: "Apstiprināšana pēc",
   branchCheckInOpen: "Apstiprini dalību",
   branchStarting: "Sākas",
   branchLive: "Notiek tagad",

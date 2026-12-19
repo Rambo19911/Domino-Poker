@@ -18,7 +18,6 @@ export const pl = {
   chipCancelled: "Odwołane",
 
   branchStartsIn: "Do startu",
-  branchCheckInIn: "Do potwierdzenia",
   branchCheckInOpen: "Potwierdź obecność",
   branchStarting: "Startuje",
   branchLive: "Gra trwa",

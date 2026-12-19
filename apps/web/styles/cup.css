@@ -153,24 +153,24 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.62;
+  opacity: 0.85;
   transition: opacity var(--motion-base) var(--ease-standard);
 }
 
 .cupBranch:hover .cupBranchBg img {
-  opacity: 0.85;
+  opacity: 1;
 }
 
-/* A veil behind the words, so they read on the emblem. */
+/* A narrow veil behind the time only, so it reads on the emblem and the rest of
+   the emblem stays in view: the emblem says what the branch is. */
 .cupBranchWheel .cupBranchBg::after {
   content: "";
   position: absolute;
   inset: 0;
   background: radial-gradient(
-    circle at 50% 43%,
-    rgb(var(--cup-layer-rgb) / 0.82) 0 24%,
-    rgb(var(--cup-layer-rgb) / 0.52) 42%,
-    rgb(var(--cup-layer-rgb) / 0) 64%
+    ellipse 46% 15% at 50% 50%,
+    rgb(var(--cup-layer-rgb) / 0.86) 0 45%,
+    rgb(var(--cup-layer-rgb) / 0) 100%
   );
 }
 
@@ -178,34 +178,28 @@
   position: relative;
   display: grid;
   justify-items: center;
-  gap: 2px;
   max-width: 84%;
-  margin-bottom: 16%;
   line-height: 1.15;
   text-shadow:
     0 1px 2px rgb(var(--shadow-rgb) / 0.9),
     0 0 12px rgb(var(--shadow-rgb) / 0.8);
 }
 
-.cupBranchTitle {
-  font-size: 16px;
-  font-weight: var(--weight-semibold);
-  text-wrap: balance;
-}
-
-.cupBranchLabel {
-  color: rgb(var(--text-primary-rgb) / 0.78);
-  font-size: 12px;
-}
-
 .cupBranchValue {
   display: inline-flex;
   align-items: center;
   color: var(--primary);
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* A word ("Your table is on") may take two lines inside the plate; a countdown never breaks. */
+.cupBranchValue[data-word] {
+  display: block;
+  white-space: normal;
+  text-wrap: balance;
 }
 
 .cupBranchArt g[data-size="wide"] {
@@ -227,16 +221,8 @@
     width: var(--cup-narrow-d);
   }
 
-  .cupBranchTitle {
-    font-size: 13px;
-  }
-
-  .cupBranchLabel {
-    display: none;
-  }
-
   .cupBranchValue {
-    font-size: 13px;
+    font-size: 14px;
   }
 }
 
@@ -258,11 +244,6 @@
 
   .cupBranchText {
     max-width: 90%;
-    margin-bottom: 10%;
-  }
-
-  .cupBranchTitle {
-    font-size: 11px;
   }
 
   .cupBranchValue {
@@ -322,11 +303,11 @@
     background: rgb(var(--primary-rgb) / 0.6);
   }
 
-  /* A finger does not need to hit the plate itself: its words count too. */
+  /* A finger does not need to hit the plate itself: the time under it counts too. */
   .cupBranchCompact::before {
     content: "";
     position: absolute;
-    inset: -6px -14px -44px;
+    inset: -6px -14px -24px;
   }
 
   .cupBranchCompact .cupBranchBg {
@@ -348,32 +329,8 @@
     text-shadow: none;
   }
 
-  .cupBranchCompact .cupBranchTitle {
-    font-size: 11px;
-  }
-
-  .cupBranchCompact .cupBranchLabel {
-    display: block;
-    color: var(--text-secondary);
-    font-size: 10.5px;
-  }
-
   .cupBranchCompact .cupBranchValue {
     font-size: 11px;
-  }
-}
-
-/* Little room under the plate (a narrow phone, or a short window, where the
-   install banner may stand just below): the name ("Weekly Challenge") takes
-   two lines, so the label goes, as on the narrow desktop wheel, and the name
-   is a size smaller. The button's spoken name still says all of it. */
-@media (max-width: 380px), (max-height: 600px) {
-  .cupBranchCompact .cupBranchLabel {
-    display: none;
-  }
-
-  .cupBranchCompact .cupBranchTitle {
-    font-size: 10px;
   }
 }
 

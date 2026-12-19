@@ -108,9 +108,7 @@ function BranchButton({
         <img src={CUP_EMBLEM_SRC} alt="" draggable={false} />
       </span>
       <span className="cupBranchText" aria-hidden="true">
-        <span className="cupBranchTitle">{t("title")}</span>
-        {view.label !== null ? <span className="cupBranchLabel">{view.label}</span> : null}
-        <span className="cupBranchValue">
+        <span className="cupBranchValue" data-word={view.value.kind === "text" || undefined}>
           {view.live ? <i className="cupLiveDot" /> : null}
           {view.value.kind === "text" ? (
             view.value.text

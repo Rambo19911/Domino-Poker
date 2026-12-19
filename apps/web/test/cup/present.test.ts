@@ -261,19 +261,26 @@ describe("youBar on a phone: a short word only where the clock, the table and th
 });
 
 describe("branchView: the next thing that matters, on the wheel", () => {
+  it("carries no words for the plate besides its value: the emblem says what it is", () => {
+    const playing = { entry: "playing", ...RUNNING, checkedIn: 22, standing: { kind: "playing", stage: 0, tableNo: 12 } } as const;
+    for (const input of [{ guest: true }, { entry: "registered" }, playing] as const) {
+      expect(Object.keys(branch(input)).sort()).toEqual(["live", "spoken", "value"]);
+    }
+  });
+
   it("before check-in it shows the start in the user's own time and counts to it", () => {
     expect(branch({ guest: true })).toEqual({
-      label: "Sat 10:00",
       value: { kind: "countdown", until: START },
       live: false,
       spoken: "Weekly Challenge. Starts Saturday 19 December at 10:00"
     });
-    expect(branchView(cupModel(viewOf({})), t, cupFormat("en", "Pacific/Honolulu")).label).toBe("Fri 22:00");
+    expect(branchView(cupModel(viewOf({})), t, cupFormat("en", "Pacific/Honolulu")).spoken).toBe(
+      "Weekly Challenge. Starts Friday 18 December at 22:00"
+    );
   });
 
   it("a registered account counts to the opening of check-in", () => {
     expect(branch({ entry: "registered" })).toMatchObject({
-      label: "Check-in in",
       value: { kind: "countdown", until: OPENS },
       live: false
     });
@@ -281,7 +288,6 @@ describe("branchView: the next thing that matters, on the wheel", () => {
 
   it("with check-in open for the account it says so, pulsing, and counts to the deadline", () => {
     expect(branch({ entry: "registered", now: OPENS })).toEqual({
-      label: "Check-in is open",
       value: { kind: "countdown", until: START },
       live: true,
       spoken: "Weekly Challenge. Check-in is open"
@@ -291,7 +297,6 @@ describe("branchView: the next thing that matters, on the wheel", () => {
   it("in the check-in window everyone else counts to the start", () => {
     for (const input of [{ guest: true }, {}, { entry: "checked_in" }] as const) {
       expect(branch({ ...input, state: "check_in", now: OPENS + 1 })).toMatchObject({
-        label: "Starts in",
         value: { kind: "countdown", until: START },
         live: false
       });
@@ -300,18 +305,16 @@ describe("branchView: the next thing that matters, on the wheel", () => {
 
   it("at the start it says starting, and live while the cup runs", () => {
     expect(branch({ state: "check_in", now: START })).toMatchObject({
-      label: null,
       value: { kind: "text", text: "Starting" },
       live: true,
       spoken: "Weekly Challenge. Starting"
     });
-    expect(branch({ guest: true, ...RUNNING })).toMatchObject({ label: null, value: { kind: "text", text: "Live now" }, live: true });
+    expect(branch({ guest: true, ...RUNNING })).toMatchObject({ value: { kind: "text", text: "Live now" }, live: true });
     expect(branch({ entry: "eliminated", ...RUNNING })).toMatchObject({ value: { kind: "text", text: "Live now" } });
   });
 
   it("a playing account sees that its table is on, and which", () => {
     expect(branch({ entry: "playing", ...RUNNING, checkedIn: 22, standing: { kind: "playing", stage: 0, tableNo: 12 } })).toEqual({
-      label: "Table 12",
       value: { kind: "text", text: "Your table is on" },
       live: true,
       spoken: "Weekly Challenge. Your table is on. Table 12"
@@ -321,7 +324,6 @@ describe("branchView: the next thing that matters, on the wheel", () => {
   it("a finished or cancelled cup says so, without a pulse", () => {
     expect(branch({ state: "paid", now: START + 1 })).toMatchObject({ value: { kind: "text", text: "Finished" }, live: false });
     expect(branch({ state: "refunded", now: START + 1 })).toMatchObject({
-      label: null,
       value: { kind: "text", text: "Cancelled" },
       live: false
     });

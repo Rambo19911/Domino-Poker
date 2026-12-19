@@ -18,7 +18,6 @@ export const da = {
   chipCancelled: "Aflyst",
 
   branchStartsIn: "Starter om",
-  branchCheckInIn: "Indtjekning om",
   branchCheckInOpen: "Indtjekning åben",
   branchStarting: "Starter",
   branchLive: "I gang nu",

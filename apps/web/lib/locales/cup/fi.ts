@@ -18,7 +18,6 @@ export const fi = {
   chipCancelled: "Peruttu",
 
   branchStartsIn: "Alkuun",
-  branchCheckInIn: "Vahvistukseen",
   branchCheckInOpen: "Vahvista läsnäolo",
   branchStarting: "Alkamassa",
   branchLive: "Käynnissä nyt",

@@ -18,7 +18,6 @@ export const cs = {
   chipCancelled: "Zrušeno",
 
   branchStartsIn: "Do začátku",
-  branchCheckInIn: "Do prezence",
   branchCheckInOpen: "Prezence otevřena",
   branchStarting: "Začíná",
   branchLive: "Právě se hraje",

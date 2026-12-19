@@ -4,10 +4,10 @@ import type { CupTexts } from "./texts";
 
 /**
  * What the cup's branch on the wheel shows: the next thing that matters to the
- * one who looks. A label above, and under it a running countdown or a word.
+ * one who looks, as a running countdown or a word. Nothing else is written on
+ * the plate: its emblem says what it is, and the spoken name says the rest.
  */
 export interface BranchView {
-  readonly label: string | null;
   readonly value: { readonly kind: "countdown"; readonly until: number } | { readonly kind: "text"; readonly text: string };
   /** The pulsing dot: something is happening now. */
   readonly live: boolean;
@@ -17,11 +17,10 @@ export interface BranchView {
 
 export function branchView(cup: CupModel, t: CupTexts, f: CupFormat): BranchView {
   const title = t("title");
-  const word = (text: string, live: boolean, label: string | null = null): BranchView => ({
-    label,
+  const word = (text: string, live: boolean, detail: string | null = null): BranchView => ({
     value: { kind: "text", text },
     live,
-    spoken: label === null ? `${title}. ${text}` : `${title}. ${text}. ${label}`
+    spoken: detail === null ? `${title}. ${text}` : `${title}. ${text}. ${detail}`
   });
   switch (cup.phase) {
     case "cancelled":
@@ -44,21 +43,10 @@ function counting(cup: CupModel, t: CupTexts, f: CupFormat): BranchView {
   const title = t("title");
   const starts = `${title}. ${t("branchStarts", { when: f.instant(cup.startsAt, "full") })}`;
   if (cup.player.code === "check_in_open") {
-    const label = t("branchCheckInOpen");
-    return { label, value: { kind: "countdown", until: cup.player.deadline }, live: true, spoken: `${title}. ${label}` };
+    return { value: { kind: "countdown", until: cup.player.deadline }, live: true, spoken: `${title}. ${t("branchCheckInOpen")}` };
   }
   if (cup.player.code === "registered") {
-    return {
-      label: t("branchCheckInIn"),
-      value: { kind: "countdown", until: cup.player.checkInOpensAt },
-      live: false,
-      spoken: starts
-    };
+    return { value: { kind: "countdown", until: cup.player.checkInOpensAt }, live: false, spoken: starts };
   }
-  return {
-    label: cup.phase === "check_in" ? t("branchStartsIn") : f.instant(cup.startsAt, "short"),
-    value: { kind: "countdown", until: cup.startsAt },
-    live: false,
-    spoken: starts
-  };
+  return { value: { kind: "countdown", until: cup.startsAt }, live: false, spoken: starts };
 }

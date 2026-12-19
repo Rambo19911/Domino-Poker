@@ -184,10 +184,11 @@ test.describe("the branch on the wheel", () => {
     }
   }
 
-  test("says the next thing that matters, and counts by itself", async ({ page }) => {
+  test("shows only the time over its emblem, says the rest, and counts by itself", async ({ page }) => {
     await openLobby(page, STATES.guest);
     await expect(branch(page)).toHaveAccessibleName("Weekly Challenge. Starts Saturday 19 December at 10:00");
-    await expect(branch(page).locator(".cupBranchLabel")).toHaveText("Sat 10:00");
+    // The emblem says what the branch is; the plate carries the countdown and nothing else.
+    await expect(branch(page)).toHaveText(/^2d (1\d|20):\d\d:\d\d$/u);
     const value = branch(page).locator(".cupBranchValue");
     await expect(value).toHaveText(/^2d (1\d|20):\d\d:\d\d$/u);
     const before = await value.textContent();
