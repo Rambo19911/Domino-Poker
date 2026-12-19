@@ -229,6 +229,12 @@ describe("stage", () => {
     expect(stage?.tables[0]).toMatchObject({ st: "done", r: 1, w: 0, s: [{ pts: 50, pl: 1 }, { pts: 40 }, { pts: 30 }, { pts: 20 }] });
   });
 
+  it("marks a table that is paused while the server cannot save it, and says nothing of one rebuilt after a restart", () => {
+    const tables = liveTopics(facts({ live: [{ ...TABLE_2_NOW, paused: true }] })).stages[0]?.tables;
+    expect(tables?.map((table) => table.paused)).toEqual([undefined, true, undefined]);
+    expect(Object.keys(liveTopics(facts()).stages[0]!.tables[1]!)).toEqual(["no", "st", "r", "w", "s"]);
+  });
+
   it("shows a live table in its countdown as waiting", () => {
     const stage = liveTopics(facts({ live: [{ ...TABLE_2_NOW, moment: "countdown", round: 0 }] })).stages[0];
     expect(stage?.tables[1]?.st).toBe("wait");

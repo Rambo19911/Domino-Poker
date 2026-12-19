@@ -160,6 +160,8 @@ export interface LiveTable {
   /** Connections watching. */
   readonly w: number;
   readonly s: Four<LiveSeat>;
+  /** The server cannot save the table: it deals nothing until it can. */
+  readonly paused?: true;
 }
 
 export interface StageTopic {

@@ -498,6 +498,17 @@ describe("the cup's live topics over the socket", () => {
     expect(balances).toEqual([1_000, 2_000]);
   });
 
+  it("marks a live table paused while the server cannot save it, and unmarks it when it can", async () => {
+    world.open({ cupId: CUP_ID, stage: 0, tableNo: 2, people: PEOPLE.slice(4), startsIn: 5_000 });
+    const ann = await subscribed("ann", ["stage:0"]);
+    world.tables.pause(true);
+    await second();
+    expect((held(ann, "stage:0")?.data as cup.StageTopic).tables.map((table) => table.paused)).toEqual([undefined, true]);
+    world.tables.pause(false);
+    await second();
+    expect((held(ann, "stage:0")?.data as cup.StageTopic).tables.map((table) => table.paused)).toEqual([undefined, undefined]);
+  });
+
   it("reads nothing while nobody is subscribed", async () => {
     await world.connect("ann");
     await second();

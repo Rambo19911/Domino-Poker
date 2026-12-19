@@ -92,6 +92,8 @@ export interface TableNow {
   readonly round: number;
   readonly watchers: number;
   readonly seats: Four<SeatNow>;
+  /** The server cannot save the table: it deals nothing until it can. */
+  readonly paused?: true;
 }
 
 export interface LiveFacts {
@@ -154,7 +156,8 @@ export function tableNow(view: PublicTableView, watchers: number): TableNow {
   );
   // No round is in play before the start: the game counts from its first all the same.
   const round = view.moment.kind === "countdown" ? 0 : view.game.currentRound;
-  return { stage: view.stage, tableNo: view.tableNo, moment: view.moment.kind, round, watchers, seats };
+  // A table rebuilt after a restart says so for the rest of its match: a moment the stage does not show.
+  return { stage: view.stage, tableNo: view.tableNo, moment: view.moment.kind, round, watchers, seats, ...(view.paused === true ? { paused: true } : {}) };
 }
 
 /** The stage a row names, as the plan would have named it. */
@@ -283,7 +286,7 @@ class Played {
         ...(shown?.presence === "offline" ? { off: true } : {})
       };
     });
-    return { no: table.tableNo, st, r: now?.round ?? table.round, w: now?.watchers ?? 0, s };
+    return { no: table.tableNo, st, r: now?.round ?? table.round, w: now?.watchers ?? 0, s, ...(now?.paused === true ? { paused: true } : {}) };
   }
 
   /** The second person of a heats table: by its place once done, by its points so far while it plays. */
