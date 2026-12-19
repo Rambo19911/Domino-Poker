@@ -8,7 +8,7 @@ import { liveCupView } from "../../lib/cup/live/liveView";
 import { cupModel, type CupModel } from "../../lib/cup/model";
 import { ownTable } from "../../lib/cup/ownTable";
 import { cupTexts } from "../../lib/cup/texts";
-import { youBar } from "../../lib/cup/youBar";
+import { withTableAction, youBar } from "../../lib/cup/youBar";
 
 import heats from "./live/frames-heats.json";
 
@@ -161,5 +161,15 @@ describe("the bar at the viewer's own table", () => {
     const model = modelOf(state);
     expect(youBar(model, t, f, null)).toEqual(youBar(model, t, f));
     expect(youBar(model, t, f).line).toBe("Heats, table 9. Table winners advance, plus the 6 best runners-up. 3 bots fill the empty seats.");
+  });
+});
+
+describe("the way to the viewer's own table from the bar", () => {
+  it("is the bar's one action while the table is live here and not shown", () => {
+    const state = held();
+    const model = modelOf(state);
+    const bar = youBar(model, t, f, ownTable(model, state));
+    expect(withTableAction(bar, true, t)).toEqual({ ...bar, action: { kind: "table", label: "Go to my table", quiet: false } });
+    expect(withTableAction(bar, false, t)).toBe(bar);
   });
 });

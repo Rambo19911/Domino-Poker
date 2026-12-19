@@ -11,7 +11,7 @@ import type { CupTexts } from "./texts";
  * The "what happens to me" bar: the words, the countdown and the one action for
  * the status the shared package gives. Pure, so every state is a test.
  */
-export type YouAction = "login" | "register" | "store" | "withdraw" | "check-in";
+export type YouAction = "login" | "register" | "store" | "withdraw" | "check-in" | "table";
 
 export interface YouBar {
   /** `attention`: something to do now. `good`: in the cup. `out`: out of it. */
@@ -186,4 +186,12 @@ function finalist(cup: CupModel, place: number | null, t: CupTexts): YouBar {
     title: t("youFinalTitle", { place: String(place) }),
     line: t("youFinalLine", { prize: prize.amount })
   });
+}
+
+/**
+ * While the account's own table is live here and not on the screen, the bar's
+ * one action leads to it: in every stage, the final too, whatever the bar says.
+ */
+export function withTableAction(bar: YouBar, canGo: boolean, t: CupTexts): YouBar {
+  return canGo ? { ...bar, action: { kind: "table", label: t("ttGoToTable"), quiet: false } } : bar;
 }

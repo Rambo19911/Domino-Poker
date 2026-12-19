@@ -85,7 +85,9 @@ export type TableAction =
   | { readonly type: "unsent"; readonly kind: "turn" | "chat"; readonly now: number }
   | { readonly type: "chatSent"; readonly requestId: string; readonly text: string }
   | { readonly type: "draft"; readonly text: string }
-  | { readonly type: "link"; readonly link: LinkState; readonly now: number };
+  | { readonly type: "link"; readonly link: LinkState; readonly now: number }
+  /** Another account, or none: nothing held is theirs. */
+  | { readonly type: "reset" };
 
 export const EMPTY_TABLES: TableState = {
   seat: null,
@@ -148,6 +150,8 @@ export function reduceTables(state: TableState, action: TableAction): TableState
       return { ...state, draft: action.text };
     case "link":
       return onLink(state, action.link, action.now);
+    case "reset":
+      return EMPTY_TABLES;
   }
 }
 

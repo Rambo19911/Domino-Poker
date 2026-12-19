@@ -220,3 +220,10 @@ describe("the socket", () => {
     expect(reduceTables(back, frame(seatFrame({ v: 12 }), 9_520)).seat?.relinkedAt).toBeNull();
   });
 });
+
+describe("another account", () => {
+  it("holds nothing of the one before", () => {
+    const state = run(frame(seatFrame()), { type: "draft", text: "hi" }, { type: "reset" });
+    expect(state).toEqual(EMPTY_TABLES);
+  });
+});
