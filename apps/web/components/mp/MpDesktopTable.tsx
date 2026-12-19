@@ -85,6 +85,7 @@ export function MpDesktopTable({
   onShowRules,
   onShowExit,
   stageOverlay,
+  infoPanelBelow,
   recommendedTileKey = null,
   recommendedDeclaredNumber,
   onUseHint,
@@ -107,8 +108,14 @@ export function MpDesktopTable({
   readonly onTileClick: (tile: DominoTile) => void;
   readonly onShowRules: () => void;
   readonly onShowExit: () => void;
-  /** Drawn on the stage over the table, scaled with it: a cup table's moments, chat and notices. */
+  /** Drawn on the stage over the table, scaled with it: a cup table's moments and notices. */
   readonly stageOverlay?: ReactNode;
+  /**
+   * Drawn under the score panel, in one column with it down to the stage's
+   * bottom margin: it starts where the panel ends, whatever the panel's height
+   * (a cup table's chat). Without it the panel stands alone, as it always has.
+   */
+  readonly infoPanelBelow?: ReactNode;
   /** B daļa: "supportHuman" padoma UI (poga slēpta, ja nav `onUseHint`). */
   readonly recommendedTileKey?: string | null;
   readonly recommendedDeclaredNumber?: number | undefined;
@@ -152,7 +159,14 @@ export function MpDesktopTable({
             />
           ))}
 
-          <MpInfoPanel labels={t} table={table} activeSeatIndex={activeSeatIndex} />
+          {infoPanelBelow === undefined ? (
+            <MpInfoPanel labels={t} table={table} activeSeatIndex={activeSeatIndex} />
+          ) : (
+            <div className="mpInfoColumn">
+              <MpInfoPanel labels={t} table={table} activeSeatIndex={activeSeatIndex} />
+              {infoPanelBelow}
+            </div>
+          )}
 
           {preGameSeconds !== undefined ? (
             <div className="mpPreGameOverlay" role="status" aria-live="polite">

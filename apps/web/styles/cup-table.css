@@ -165,12 +165,10 @@
 
 /* ---- the chat ---- */
 
+/* Under the score panel, in its column (see .mpInfoColumn in info-panel.css). */
 .cupTableChatDock {
-  position: absolute;
-  left: 1360px;
-  top: 468px;
-  width: 500px;
-  height: 572px;
+  display: flex;
+  flex-direction: column;
 }
 
 .cupTableChat {

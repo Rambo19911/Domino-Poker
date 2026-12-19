@@ -192,9 +192,7 @@ function ShownTable({
           {t("ttChatOpen")}
           {unread > 0 ? <i className="cupTableChatCount">{unread}</i> : null}
         </button>
-      ) : (
-        <div className="cupTableChatDock">{chat}</div>
-      )}
+      ) : null}
     </div>
   );
 
@@ -206,6 +204,7 @@ function ShownTable({
         table={table}
         errorToast={screen.turnProblem === null ? null : turnProblemText(screen.turnProblem, t)}
         stageOverlay={overlay}
+        infoPanelBelow={phone ? undefined : <div className="cupTableChatDock">{chat}</div>}
         onSubmitBid={api.bid}
         onSubmitMove={api.move}
         onShowRules={() => setRules(true)}

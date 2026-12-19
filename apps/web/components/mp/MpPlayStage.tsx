@@ -31,6 +31,7 @@ export function MpPlayStage({
   hint,
   ownsBot = false,
   stageOverlay,
+  infoPanelBelow,
   onSubmitBid,
   onSubmitMove,
   onShowRules,
@@ -46,6 +47,8 @@ export function MpPlayStage({
   readonly ownsBot?: boolean;
   /** Drawn on the stage itself, over the table, scaled with it. */
   readonly stageOverlay?: ReactNode;
+  /** Desktop only: drawn under the score panel, from where it ends to the stage's bottom margin. */
+  readonly infoPanelBelow?: ReactNode;
   readonly onSubmitBid: (bid: number) => void;
   readonly onSubmitMove: (move: MoveIntent) => void;
   readonly onShowRules: () => void;
@@ -154,6 +157,7 @@ export function MpPlayStage({
           onShowRules={onShowRules}
           onShowExit={onShowExit}
           stageOverlay={stageOverlay}
+          infoPanelBelow={infoPanelBelow}
           {...hintProps}
         />
       )}

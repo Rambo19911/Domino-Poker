@@ -1,7 +1,12 @@
-.infoPanel {
+/* The panel's place on the 1920×1080 stage, alone or heading a column. */
+.infoPanel,
+.mpInfoColumn {
   left: 1360px;
   top: 128px;
   width: 500px;
+}
+
+.infoPanel {
   padding: 20px;
   /* Kanoniskais tēmu-paraugs (sk. tokens.css): caurspīdīgās zīmola krāsas lieto
      `rgb(var(--<token>-rgb) / <alfa>)`, lai tās sekotu tēmai. Identiska krāsa kā
@@ -96,3 +101,26 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The panel with something under it (a cup table's chat): one column from the
+   panel's place down to 40px above the stage's bottom edge. What is under the
+   panel starts where the panel ends, whatever its height, one panel padding
+   (--space-5, 20px) below it, and fills the rest. */
+.mpInfoColumn {
+  position: absolute;
+  bottom: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.mpInfoColumn > .infoPanel {
+  position: relative;
+  left: auto;
+  top: auto;
+  flex: none;
+}
+
+.mpInfoColumn > :not(.infoPanel) {
+  flex: 1 1 auto;
+  min-height: 0;
+}
