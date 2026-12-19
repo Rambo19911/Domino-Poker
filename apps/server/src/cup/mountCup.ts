@@ -5,14 +5,17 @@ import { isPostgresDatabaseUrl } from "../storage/index.js";
 import type { Pace } from "../rooms/pacing.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import type { WalletService } from "../wallet/WalletService.js";
+import { CupAdmin, type CupAdminStore } from "./CupAdmin.js";
 import { CupConductor, type CupConductorDeps } from "./CupConductor.js";
 import { cupGateway } from "./cupGateway.js";
 import { CupLive, TICK_MS } from "./CupLive.js";
 import type { CupPlayStore } from "./CupPlayStore.js";
 import type { CupStore } from "./CupStore.js";
+import { CupJournal } from "./cupJournal.js";
 import { createCupHandler, type CupHandler } from "./cupRoutes.js";
 import { CupService, type CupMoney } from "./CupService.js";
 import { CupTables } from "./CupTables.js";
+import { failureKind } from "./failureKind.js";
 import { PostgresCupStore } from "./PostgresCupStore.js";
 import { startWakeLoop, type WakeLoop } from "./wakeLoop.js";
 
@@ -38,6 +41,8 @@ export interface CupModule {
   readonly tables: CupTables;
   /** What the gateway attaches: the tables and the cup's live topics behind the capability `cup1`. */
   readonly extension: GatewayExtension;
+  /** The cup as the admin page shows it, and the admin's actions on it. */
+  readonly admin: CupAdmin;
   /** Stops the wake loop, the live topics and the tables, and closes the cup's database connections. */
   stop(): Promise<void>;
 }
@@ -82,10 +87,16 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
     throw new Error("CUP_MODE=on needs a PostgreSQL DATABASE_URL: the Weekly Cup has no SQLite store.");
   }
   const store = PostgresCupStore.open(options.databaseUrl);
+  // The tables' lines go to the log as before, and the last of them to the admin page, beside the conductor's.
+  const journal = new CupJournal(options.clock);
   const tables = new CupTables({
     clock: options.clock,
     createScheduler: options.createScheduler,
     pace: options.pace,
+    log: (line) => {
+      journal.add(line);
+      console.error(line);
+    },
     ...(options.chatFilter !== undefined ? { chatFilter: options.chatFilter } : {})
   });
   const cup = assembleCup({
@@ -94,13 +105,15 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
     tables,
     clock: options.clock,
     createScheduler: options.createScheduler,
-    startLoop: options.startLoop ?? startWakeLoop
+    startLoop: options.startLoop ?? startWakeLoop,
+    journal
   });
   const live = new CupLive({ store, rows: store.live, balance: (userId) => wallet.getBalance(userId), tables, clock: options.clock });
   const stopLive = (options.startLive ?? startLiveTicks)(() => live.tick());
   return {
     tables,
     extension: cupGateway(tables, live),
+    admin: cup.admin,
     handler: createCupHandler({
       auth,
       service: cup.service,
@@ -120,15 +133,17 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
 
 export interface CupParts {
   /** The cup's rows: the entries, and under `play` the rows of a cup that is played. */
-  readonly store: CupStore & { readonly play: CupPlayStore };
+  readonly store: CupStore & { readonly play: CupPlayStore; readonly admin: CupAdminStore };
   /** The wallet, as registration and the settlement use it. */
   readonly money: CupMoney & CupConductorDeps["money"];
-  readonly tables: CupConductorDeps["tables"];
+  readonly tables: CupConductorDeps["tables"] & Pick<CupTables, "publicViews">;
   readonly clock: Clock;
   readonly createScheduler: () => TurnTimerScheduler;
   readonly startLoop: typeof startWakeLoop;
   /** Where the conductor's lines go; the console unless a test keeps them. */
   readonly log?: (line: string) => void;
+  /** Keeps the last lines for the admin page: the conductor's, and whatever else the caller adds. A new one if left out. */
+  readonly journal?: CupJournal;
 }
 
 /**
@@ -140,6 +155,7 @@ export interface CupParts {
 export function assembleCup(parts: CupParts): {
   readonly service: CupService;
   readonly conductor: CupConductor;
+  readonly admin: CupAdmin;
   readonly loop: WakeLoop;
   /**
    * Ends the loop and the conductor's timers, waits until nothing of theirs is
@@ -150,6 +166,8 @@ export function assembleCup(parts: CupParts): {
 } {
   const service = new CupService({ store: parts.store, money: parts.money, clock: parts.clock });
   const held: { loop?: WakeLoop } = {};
+  const journal = parts.journal ?? new CupJournal(parts.clock);
+  const say = parts.log ?? ((line: string) => console.error(line));
   const conductor = new CupConductor({
     store: parts.store.play,
     money: parts.money,
@@ -157,20 +175,39 @@ export function assembleCup(parts: CupParts): {
     clock: parts.clock,
     createScheduler: parts.createScheduler,
     wakeNow: () => held.loop?.kick(),
-    ...(parts.log !== undefined ? { log: parts.log } : {})
+    log: (line) => {
+      journal.add(line);
+      say(line);
+    }
   });
   const wake = async (): Promise<void> => {
     try {
-      await service.wake();
-    } finally {
-      await conductor.conduct();
+      try {
+        await service.wake();
+      } finally {
+        await conductor.conduct();
+      }
+    } catch (error) {
+      // The loop logs it; the admin page counts it.
+      journal.add(`[cup] wake failed: ${failureKind(error)}`);
+      throw error;
     }
   };
   const loop = parts.startLoop(wake, WAKE_INTERVAL_MS);
   held.loop = loop;
+  const admin = new CupAdmin({
+    store: parts.store,
+    service,
+    conductor,
+    tables: parts.tables,
+    journal,
+    clock: parts.clock,
+    wakeNow: () => loop.kick()
+  });
   return {
     service,
     conductor,
+    admin,
     loop,
     stop: async () => {
       await loop.stop();

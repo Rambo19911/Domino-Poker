@@ -5,6 +5,7 @@ import { z } from "zod";
 import { ENTRY_REF_SQL } from "./cupLedger.js";
 import type { CupStore, EntryKey, WriteResult } from "./CupStore.js";
 import { CUP_COLUMNS, cupRow, integer } from "./cupRows.js";
+import { PostgresCupAdminStore } from "./PostgresCupAdminStore.js";
 import { PostgresCupLiveStore } from "./PostgresCupLiveStore.js";
 import { PostgresCupPlayStore } from "./PostgresCupPlayStore.js";
 
@@ -54,7 +55,7 @@ const overRow = z
   .and(
     z.discriminatedUnion("state", [
       z.object({ state: z.literal("paid"), seed: z.string(), seed_commit: z.string() }),
-      z.object({ state: z.literal("refunded"), seed: z.string().nullable(), seed_commit: z.string().nullable(), cancel_reason: z.enum(cup.CANCEL_REASONS) })
+      z.object({ state: z.literal("refunded"), seed: z.string().nullable(), seed_commit: z.string().nullable(), cancel_reason: z.enum(cup.CUP_CANCEL_REASONS) })
     ])
   );
 const placeRow = z.object({ final_place: integer, display_name: z.string(), prize: integer }).transform((row): cup.CupPlace => ({ place: row.final_place, name: row.display_name, prize: row.prize }));
@@ -83,10 +84,13 @@ export class PostgresCupStore implements CupStore {
   readonly play: PostgresCupPlayStore;
   /** What the cup's live topics read, on the same pool. */
   readonly live: PostgresCupLiveStore;
+  /** What the admin page reads, and the admin's two writes, on the same pool. */
+  readonly admin: PostgresCupAdminStore;
 
   private constructor(private readonly pool: Pool) {
     this.play = new PostgresCupPlayStore(pool);
     this.live = new PostgresCupLiveStore(pool);
+    this.admin = new PostgresCupAdminStore(pool);
   }
 
   /** The tables must exist already: the storage layer runs the migrations at boot. */

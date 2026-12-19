@@ -642,6 +642,7 @@ const server = createHealthHttpServer({
           governance: adminGovernance,
           ...(leaderboard ? { leaderboard } : {}),
           leaderboardConfig: { minGames: config.leaderboardMinGames, size: config.leaderboardSize },
+          ...(cupModule ? { cup: cupModule.admin } : {}),
           webOrigins: config.admin.webOrigins,
           clock,
           dev: config.nodeEnv !== "production",

@@ -5,6 +5,8 @@ import { isIP } from "node:net";
 import { z } from "zod";
 
 import { emailField, usernameField } from "../auth/authFields.js";
+import type { CupAdmin } from "../cup/CupAdmin.js";
+import { adminCupOverviewSchema } from "../cup/cupAdminView.js";
 import { clientIp, isAllowedOrigin, writeJson } from "../http/httpUtils.js";
 import { readJsonBody } from "../http/readJsonBody.js";
 import { RateLimiter } from "../http/rateLimiter.js";
@@ -135,6 +137,8 @@ export interface AdminRoutesOptions {
   readonly leaderboard?: LeaderboardService | undefined;
   /** Leaderboard konfigurācija (read-only skats). */
   readonly leaderboardConfig: { readonly minGames: number; readonly size: number };
+  /** The Weekly Cup's admin view and actions; `undefined` while the cup is off (`CUP_MODE=off`). */
+  readonly cup?: Pick<CupAdmin, "overview" | "resume" | "cancel" | "retrySettlement"> | undefined;
   readonly webOrigins: readonly string[];
   readonly clock: () => number;
   readonly dev: boolean;
@@ -245,6 +249,16 @@ export function createAdminHandler(options: AdminRoutesOptions): AdminHandler {
       }
       if (path === "/admin/analytics/leaderboard" && request.method === "GET") {
         await handleAnalyticsLeaderboard(request, response, options);
+        return true;
+      }
+      // The Weekly Cup (slice 6): one read, three actions on a cup.
+      if (path === "/admin/cup" && request.method === "GET") {
+        await handleCupOverview(request, response, options);
+        return true;
+      }
+      const cupMatch = /^\/admin\/cup\/([^/]+)\/(resume|cancel|retry-settlement)$/u.exec(path);
+      if (cupMatch && request.method === "POST") {
+        await handleCupAction(request, response, options, decodeURIComponent(cupMatch[1]!), cupMatch[2] as CupAction);
         return true;
       }
       const playerMatch =
@@ -990,6 +1004,106 @@ async function handleBanRevoke(
       writeJson(response, 409, { error: "not_active" });
       return;
   }
+}
+
+type CupAction = "resume" | "cancel" | "retry-settlement";
+
+/** Why the admin cancels a cup: it goes to the audit log beside the cancellation. */
+const cupCancelSchema = z.strictObject({ note: z.string().trim().min(1).max(500) });
+
+/** GET /admin/cup: the latest cups as the admin page shows them. The answer is parsed before it leaves. */
+async function handleCupOverview(request: IncomingMessage, response: ServerResponse, options: AdminRoutesOptions): Promise<void> {
+  const session = await requireAdmin(request, response, options, { requireCsrf: false });
+  if (!session) {
+    return;
+  }
+  if (options.cup === undefined) {
+    writeJson(response, 404, { error: "cup_off" });
+    return;
+  }
+  response.setHeader("Cache-Control", "no-store");
+  writeJson(response, 200, adminCupOverviewSchema.parse(await options.cup.overview()));
+}
+
+/**
+ * POST /admin/cup/:id/(resume|cancel|retry-settlement). CSRF; whether the
+ * action applies is the cup's rule, asked by the service with the rows as they
+ * are. A refusal is 409 with its code; only an action that was done is audited.
+ */
+async function handleCupAction(
+  request: IncomingMessage,
+  response: ServerResponse,
+  options: AdminRoutesOptions,
+  cupId: string,
+  action: CupAction
+): Promise<void> {
+  const session = await requireAdmin(request, response, options, { requireCsrf: true });
+  if (!session) {
+    return;
+  }
+  const admin = options.cup;
+  if (admin === undefined) {
+    writeJson(response, 404, { error: "cup_off" });
+    return;
+  }
+  if (action === "cancel") {
+    const body = await readJsonBody(request, MAX_ADMIN_BODY_BYTES);
+    const parsed = body.ok ? cupCancelSchema.safeParse(body.value) : undefined;
+    if (parsed === undefined || !parsed.success) {
+      writeJson(response, body.ok ? 400 : body.status, { error: "invalid_input" });
+      return;
+    }
+    const result = await admin.cancel(cupId);
+    if (!result.ok) {
+      writeCupRefusal(response, result.error);
+      return;
+    }
+    await options.audit.record({
+      action: "cup.cancel",
+      targetType: "cup",
+      targetId: cupId,
+      summary: `Cancelled the cup (it was ${result.from}); ${result.fees} fees of ${result.amount} go back`,
+      diff: { from: result.from, fees: result.fees, amount: result.amount, note: parsed.data.note },
+      ip: session.ip
+    });
+    writeJson(response, 200, result);
+    return;
+  }
+  if (action === "resume") {
+    const result = await admin.resume(cupId);
+    if (!result.ok) {
+      writeCupRefusal(response, result.error);
+      return;
+    }
+    await options.audit.record({
+      action: "cup.resume",
+      targetType: "cup",
+      targetId: cupId,
+      summary: "Lifted the stop of the cup: its numbers are looked at again",
+      diff: { problem: result.problem },
+      ip: session.ip
+    });
+    writeJson(response, 200, result);
+    return;
+  }
+  const result = await admin.retrySettlement(cupId);
+  if (!result.ok) {
+    writeCupRefusal(response, result.error);
+    return;
+  }
+  await options.audit.record({
+    action: "cup.settlement.retry",
+    targetType: "cup",
+    targetId: cupId,
+    summary: `Tried the cup's settlement again: ${result.settlement}`,
+    diff: { waited: result.waited.length, settlement: result.settlement, repairFailures: result.repairFailures },
+    ip: session.ip
+  });
+  writeJson(response, 200, result);
+}
+
+function writeCupRefusal(response: ServerResponse, error: string): void {
+  writeJson(response, error === "cup_not_found" ? 404 : 409, { error });
 }
 
 /** Resolved admin sesija guard izsaukumam (raw tokens + konteksts audit ierakstiem). */

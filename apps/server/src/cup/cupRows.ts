@@ -21,7 +21,7 @@ export const cupRow = z
     entry_fee: integer,
     guarantee: integer,
     seed_commit: z.string().nullable(),
-    cancel_reason: z.enum(cup.CANCEL_REASONS).nullable()
+    cancel_reason: z.enum(cup.CUP_CANCEL_REASONS).nullable()
   })
   .transform(
     (row): cup.Cup => ({

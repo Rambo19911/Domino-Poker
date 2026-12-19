@@ -111,7 +111,8 @@ export class CupConductor {
   private readonly createScheduler: () => TurnTimerScheduler;
   private readonly wakeNow: () => void;
   private readonly log: (line: string) => void;
-  private readonly owner: string;
+  /** Who this process is to the lease. */
+  readonly owner: string;
   private readonly startHint: TurnTimerScheduler;
   private readonly heartbeat: TurnTimerScheduler;
   /** The tables this process hosts, by name. */
@@ -188,6 +189,40 @@ export class CupConductor {
     if (failures.length > 0) {
       throw failures[0];
     }
+  }
+
+  /**
+   * One settlement turn of one cup now, as a pass makes it: an admin's retry of
+   * a settlement that waits. The same `settleCup`, so the same ledger keys and
+   * the same guarded move of the cup; safe beside a pass of any server. Numbers
+   * that do not fit stop the cup, as in a pass. Answers with the decision the
+   * turn ended on, or `undefined` if the cup has no settlement due (moved on,
+   * stopped, or not finished nor cancelled).
+   */
+  async settleNow(cupId: string): Promise<cup.Settlement | undefined> {
+    const row = (await this.store.cupsInPlay()).find((candidate) => candidate.cup.id === cupId);
+    if (row === undefined || row.halted !== null) {
+      return undefined;
+    }
+    const due = cup.dueTransition(row.cup, this.clock(), row.stage, "none");
+    if (due.kind !== "pay" && due.kind !== "refund") {
+      return undefined;
+    }
+    const began = performance.now();
+    let settled: cup.Settlement | undefined;
+    const failures: unknown[] = [];
+    await this.attempt(
+      cupId,
+      "its money is not settled",
+      async () => {
+        settled = await this.settle(due, () => `${Math.round(performance.now() - began)} ms`);
+      },
+      failures
+    );
+    if (failures.length > 0) {
+      throw failures[0];
+    }
+    return settled;
   }
 
   /** Resolves when no write of a table is under way: before the database is closed, and for a test to wait on. */
@@ -385,7 +420,7 @@ export class CupConductor {
     }
   }
 
-  private async settle(due: Extract<cup.Transition, { kind: "pay" | "refund" }>, took: () => string): Promise<void> {
+  private async settle(due: Extract<cup.Transition, { kind: "pay" | "refund" }>, took: () => string): Promise<cup.Settlement | undefined> {
     const settled = await settleCup({ store: this.store, money: this.money, log: this.log }, due);
     if (settled?.kind === "paid") {
       this.log(`[cup] ${due.cupId}: paid, a pool of ${settled.pool} to its four finalists (${took()})`);
@@ -401,6 +436,7 @@ export class CupConductor {
       // The cup is over: the pass that follows creates the next one, if it is not there yet.
       this.wakeNow();
     }
+    return settled;
   }
 
   // ---- the tables ----

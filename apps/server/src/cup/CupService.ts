@@ -6,6 +6,7 @@ import type { Clock } from "../timers/TurnTimerScheduler.js";
 import type { WalletService } from "../wallet/WalletService.js";
 import { entryRef } from "./cupLedger.js";
 import type { CupStore, EntryKey } from "./CupStore.js";
+import { failureKind } from "./failureKind.js";
 
 /**
  * Registration for the Weekly Cup: who is in, and whose fee the cup holds.
@@ -194,6 +195,22 @@ export class CupService {
         await this.store.moveEntry({ ...key, ...repair });
       }
     }
+  }
+
+  /**
+   * `settle` for every entry of one cup the database shows as half done, now:
+   * an admin's retry of a settlement that waits for them. The same repair the
+   * wake loop makes. Answers with the kind of each failure; the wake loop tries
+   * those again.
+   */
+  async repair(cupId: string): Promise<string[]> {
+    const failures: string[] = [];
+    for (const key of await this.store.unsettled()) {
+      if (key.cupId === cupId) {
+        await this.settle(key).catch((error: unknown) => failures.push(failureKind(error)));
+      }
+    }
+    return failures;
   }
 
   /** `settle` for every entry the database shows as half done. One that fails does not hold up the rest. */

@@ -1,5 +1,6 @@
 import { cup } from "@domino-poker/shared";
 
+import type { CupAdmin } from "../../src/cup/CupAdmin.js";
 import { CupConductor, LEASE_TTL_MS, type CupConductorDeps } from "../../src/cup/CupConductor.js";
 import { entryRef } from "../../src/cup/cupLedger.js";
 import type { CupPlayStore } from "../../src/cup/CupPlayStore.js";
@@ -7,7 +8,7 @@ import type { CupMoney, CupService } from "../../src/cup/CupService.js";
 import type { CupStore } from "../../src/cup/CupStore.js";
 import type { CupTableOpening } from "../../src/cup/CupTables.js";
 import type { CupTableInput } from "../../src/cup/CupTableHost.js";
-import { assembleCup, WAKE_INTERVAL_MS } from "../../src/cup/mountCup.js";
+import { assembleCup, WAKE_INTERVAL_MS, type CupParts } from "../../src/cup/mountCup.js";
 import { PostgresCupStore } from "../../src/cup/PostgresCupStore.js";
 import { startWakeLoop, type WakeLoop } from "../../src/cup/wakeLoop.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
@@ -27,7 +28,7 @@ import { CUP_ID, FEE, OPENS, START, WEDNESDAY } from "./world.js";
 export { CUP_ID, FEE, OPENS, START };
 export const GAP = cup.CUP_CONFIG.gapMs;
 
-type Tables = CupConductorDeps["tables"];
+type Tables = CupParts["tables"];
 type StoreMethod = keyof CupPlayStore | keyof CupStore;
 type Money = CupMoney & CupConductorDeps["money"];
 type MoneyMethod = keyof Money;
@@ -131,6 +132,8 @@ export class PlayWorld {
   tablesFault: (key: cup.TableKey) => boolean = () => false;
   service!: CupService;
   conductor!: CupConductor;
+  /** The admin's view and actions of the process now. */
+  admin!: CupAdmin;
   /** Ends the cup's loop and timers, as the server does when it stops. */
   stopCup: () => Promise<void> = () => Promise.resolve();
   private loop!: WakeLoop;
@@ -274,7 +277,8 @@ export class PlayWorld {
       },
       pause: (paused) => net.tables.pause(paused),
       waitingFor: (key) => net.tables.waitingFor(key),
-      nudge: (key) => net.tables.nudge(key)
+      nudge: (key) => net.tables.nudge(key),
+      publicViews: (cupId) => net.tables.publicViews(cupId)
     };
     const play = this.store.play;
     const faulty = new Proxy(play, {
@@ -306,7 +310,7 @@ export class PlayWorld {
       }
     });
     const seed = options.seed;
-    const store: CupStore & { readonly play: CupPlayStore } = new Proxy(this.store, {
+    const store: CupParts["store"] = new Proxy(this.store, {
       get: (target, name) => {
         if (name === "play") {
           return faulty;
@@ -376,6 +380,7 @@ export class PlayWorld {
     });
     this.service = parts.service;
     this.conductor = parts.conductor;
+    this.admin = parts.admin;
     this.loop = parts.loop;
     this.stopCup = parts.stop;
     const every = options.wakeEveryMs ?? WAKE_INTERVAL_MS;
