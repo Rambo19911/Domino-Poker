@@ -108,6 +108,16 @@ and special-tile rules here are their own thing.
 
 ## Screenshots
 
+**The Weekly Challenge**
+
+| Entered from the lobby wheel | The challenge's own lobby |
+| --- | --- |
+| <img src="Screenshots/weekly-challenge-lobby.png" alt="Main menu wheel with the Weekly Challenge branch and its countdown" width="100%"> | <img src="Screenshots/weekly-challenge-arena.png" alt="Weekly Challenge lobby: next start, prize pool, path to the final and rules" width="100%"> |
+
+| A challenge table, under the tournament emblem | The final's result and prizes |
+| --- | --- |
+| <img src="Screenshots/weekly-challenge-table.png" alt="Weekly Challenge table mid-trick, with the autopilot mark on absent players" width="100%"> | <img src="Screenshots/weekly-challenge-final.png" alt="Final table result with the four prizes and the countdown back to the Challenge Lobby" width="100%"> |
+
 **Single-player — you vs. the trained AI**
 
 | Bidding | A trick in play |
