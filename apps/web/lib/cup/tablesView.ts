@@ -1,4 +1,4 @@
-import type { cup } from "@domino-poker/shared";
+import { cup } from "@domino-poker/shared";
 
 /**
  * What the Tables tab draws of a stage: its tables, which of them the viewer
@@ -126,4 +126,38 @@ export function mostCups(rows: readonly cup.ChampionRow[], limit: number): reado
 
 export function biggestPrizes(rows: readonly cup.ChampionRow[], limit: number): readonly cup.ChampionRow[] {
   return [...rows].sort((a, b) => b.prize - a.prize).slice(0, limit);
+}
+
+/**
+ * The seats as the tab lists them: in seat order while the table plays, and
+ * once it is done best first, as it ended. Points first; a tie between people
+ * is broken by their place, which the server ranked with every tiebreak. A bot
+ * holds no place and sits where its points put it.
+ */
+export function seatsShown(table: cup.LiveTable, players: readonly cup.LivePlayer[]): readonly SeatView[] {
+  const seats = seatsOf(table, players);
+  if (table.st !== "done") return seats;
+  return [...seats].sort((a, b) => b.points - a.points || (a.place ?? Infinity) - (b.place ?? Infinity));
+}
+
+/**
+ * What a table card does for the viewer: open the account's own table, watch
+ * another, or nothing, and why, so the card can say so before anyone asks.
+ * Watching needs an account, waits until the account's own table is over
+ * (decision 22), and is full at the cup's limit of watchers, except in the
+ * final. That a table is no longer played is the server's to say.
+ */
+export type WatchOffer = { readonly kind: "own" } | { readonly kind: "watch" } | { readonly kind: "no"; readonly why: "account" | "playing" | "full" };
+
+export function watchOffer(
+  stage: cup.StageTopic,
+  table: cup.LiveTable,
+  viewer: { readonly signedIn: boolean; readonly mine: MyPlace | null; readonly playing: boolean },
+  final: boolean
+): WatchOffer {
+  if (isMine(stage.stage, table, viewer.mine)) return { kind: "own" };
+  if (!viewer.signedIn) return { kind: "no", why: "account" };
+  if (viewer.playing) return { kind: "no", why: "playing" };
+  if (!final && table.w >= cup.CUP_TABLE_AUDIENCE.maxWatchers) return { kind: "no", why: "full" };
+  return { kind: "watch" };
 }

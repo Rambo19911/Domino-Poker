@@ -8,7 +8,9 @@ import {
   playingCount,
   raceView,
   seatsOf,
-  visibleTables
+  seatsShown,
+  visibleTables,
+  watchOffer
 } from "../../lib/cup/tablesView";
 
 import afterCup from "./live/frames-after-cup.json";
@@ -117,5 +119,49 @@ describe("the champions", () => {
   it("lists the biggest prizes first", () => {
     const extra: cup.ChampionRow = { ...rows()[0]!, u: "other", n: "Ilze", cupId: "cup-2026-W50", prize: 500_000 };
     expect(biggestPrizes([...rows(), extra], 2).map((row) => row.prize)).toEqual([500_000, 190_000]);
+  });
+});
+
+describe("the seats of a finished table", () => {
+  it("are listed by how the table ended, best first, a bot where its points put it", () => {
+    const stage = done();
+    expect(seatsShown(stage.tables[0]!, stage.players).map((seat) => [seat.player?.n ?? "bot", seat.points])).toEqual([
+      ["cup_owner", 110],
+      ["fill-2026-w52-03", 75],
+      ["bot", 70],
+      ["fill-2026-w52-02", 35]
+    ]);
+  });
+
+  it("are listed by place in the final, where places are the prizes", () => {
+    const stage = done();
+    const base = stage.tables[0]!;
+    const table: cup.LiveTable = { ...base, s: [{ p: 0, pts: 90, pl: 1 }, { p: 1, pts: 40, pl: 3 }, { p: 2, pts: 20, pl: 4 }, { p: 3, pts: 90, pl: 2 }] };
+    expect(seatsShown(table, stage.players).map((seat) => seat.place)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("keep their seat order while the table plays", () => {
+    const stage = playing();
+    expect(seatsShown(stage.tables[0]!, stage.players)).toEqual(seatsOf(stage.tables[0]!, stage.players));
+  });
+});
+
+describe("whether a table can be watched", () => {
+  const stage = playing();
+  const table = stage.tables[1]!;
+  const free = { signedIn: true, mine: null, playing: false };
+
+  it("opens the account's own table, and watches another once the account's own is over", () => {
+    expect(watchOffer(stage, stage.tables[0]!, { ...free, mine: { stage: 0, tableNo: stage.tables[0]!.no }, playing: true }, false)).toEqual({ kind: "own" });
+    expect(watchOffer(stage, table, free, false)).toEqual({ kind: "watch" });
+  });
+
+  it("says no up front to a guest, to a player whose own table still plays, and to a full table but the final's", () => {
+    expect(watchOffer(stage, table, { ...free, signedIn: false }, false)).toEqual({ kind: "no", why: "account" });
+    expect(watchOffer(stage, table, { ...free, mine: { stage: 0, tableNo: stage.tables[0]!.no }, playing: true }, false)).toEqual({ kind: "no", why: "playing" });
+    const full = { ...table, w: 200 };
+    expect(watchOffer(stage, full, free, false)).toEqual({ kind: "no", why: "full" });
+    expect(watchOffer(stage, { ...table, w: 199 }, free, false)).toEqual({ kind: "watch" });
+    expect(watchOffer(stage, full, free, true)).toEqual({ kind: "watch" });
   });
 });
