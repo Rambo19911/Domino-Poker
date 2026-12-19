@@ -322,7 +322,10 @@ export const no = {
   youThroughTitle: "Du går videre",
   youThroughLine: "Neste: {stage}. Bordet ditt åpner seg av seg selv når alle bordene i denne omgangen er ferdige.",
   youRaceTitle: "Du er med i kappløpet mellom toerne",
-  youRaceLine: "{place}. plass: de {lucky} første går videre.",
+  youRaceLine: {
+    one: "{place}. plass: bare den første går videre.",
+    other: "{place}. plass: de {count} første går videre."
+  },
   youRaceWait: "Bord i innledende omgang spiller fortsatt, så plasseringene kan endre seg.",
   ovNow: "nå",
   ovStageDone: "ferdig",

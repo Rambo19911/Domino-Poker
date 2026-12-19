@@ -335,7 +335,10 @@ export const en = {
   youThroughTitle: "You're through",
   youThroughLine: "Next: {stage}. Your table opens by itself once every table of this stage is done.",
   youRaceTitle: "You're in the runners-up race",
-  youRaceLine: "Place {place}: the first {lucky} go through.",
+  youRaceLine: {
+    one: "Place {place}: only the first goes through.",
+    other: "Place {place}: the first {count} go through."
+  },
   youRaceWait: "Tables of the heats are still playing, so places can change.",
   ovNow: "now",
   ovStageDone: "done",

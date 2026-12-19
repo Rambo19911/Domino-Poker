@@ -322,7 +322,10 @@ export const da = {
   youThroughTitle: "Du går videre",
   youThroughLine: "Næste: {stage}. Dit bord åbner af sig selv, når alle borde i denne fase er færdige.",
   youRaceTitle: "Du er med i kapløbet mellem toerne",
-  youRaceLine: "{place}.-plads: de første {lucky} går videre.",
+  youRaceLine: {
+    one: "{place}.-plads: kun den første går videre.",
+    other: "{place}.-plads: de første {count} går videre."
+  },
   youRaceWait: "Borde i den indledende fase spiller stadig, så placeringerne kan ændre sig.",
   ovNow: "nu",
   ovStageDone: "færdig",

@@ -322,7 +322,10 @@ export const de = {
   youThroughTitle: "Du bist weiter",
   youThroughLine: "Als Nächstes: {stage}. Dein Tisch öffnet sich von selbst, sobald jeder Tisch dieser Phase fertig ist.",
   youRaceTitle: "Du bist im Rennen der Tischzweiten",
-  youRaceLine: "{place}. Platz: Die ersten {lucky} kommen weiter.",
+  youRaceLine: {
+    one: "{place}. Platz: Nur der Erste kommt weiter.",
+    other: "{place}. Platz: Die ersten {count} kommen weiter."
+  },
   youRaceWait: "Vorrundentische spielen noch, die Plätze können sich also ändern.",
   ovNow: "jetzt",
   ovStageDone: "fertig",

@@ -360,7 +360,12 @@ export const pl = {
   youThroughTitle: "Awansujesz",
   youThroughLine: "Dalej: {stage}. Twój stół otworzy się sam, gdy skończą grę wszystkie stoły tego etapu.",
   youRaceTitle: "Jesteś w wyścigu drugich miejsc",
-  youRaceLine: "{place}. miejsce: awansują miejsca 1–{lucky}.",
+  youRaceLine: {
+    one: "{place}. miejsce: awansuje tylko pierwsze miejsce.",
+    few: "{place}. miejsce: awansują miejsca 1–{count}.",
+    many: "{place}. miejsce: awansują miejsca 1–{count}.",
+    other: "{place}. miejsce: awansują miejsca 1–{count}."
+  },
   youRaceWait: "Stoły eliminacji jeszcze grają, więc kolejność może się zmienić.",
   ovNow: "teraz",
   ovStageDone: "zakończony",

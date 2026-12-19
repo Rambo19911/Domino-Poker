@@ -115,7 +115,7 @@ function atTable(stage: shared.Stage, table: OwnTable, t: CupTexts): YouBar {
         });
       case "race": {
         const race = table.race;
-        const line = race === null ? "" : t("youRaceLine", { place: String(race.place), lucky: race.lucky });
+        const line = race === null ? "" : t("youRaceLine", { place: String(race.place), count: race.lucky });
         const wait = race !== null && race.live > 0 ? ` ${t("youRaceWait")}` : "";
         return bar({ tone: "good", title: t("youRaceTitle"), line: `${line}${wait}`.trim(), fact });
       }

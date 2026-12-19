@@ -350,7 +350,11 @@ export const sk = {
   youThroughTitle: "Postupujete",
   youThroughLine: "Ďalej: {stage}. Váš stôl sa otvorí sám, keď dohrajú všetky stoly tejto fázy.",
   youRaceTitle: "Ste v súboji druhých miest",
-  youRaceLine: "{place}. miesto: postupujú miesta 1–{lucky}.",
+  youRaceLine: {
+    one: "{place}. miesto: postupuje len prvé miesto.",
+    few: "{place}. miesto: postupujú miesta 1–{count}.",
+    other: "{place}. miesto: postupujú miesta 1–{count}."
+  },
   youRaceWait: "Stoly predkola ešte hrajú, takže sa poradie môže zmeniť.",
   ovNow: "teraz",
   ovStageDone: "dohrané",

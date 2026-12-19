@@ -350,7 +350,11 @@ export const ro = {
   youThroughTitle: "Mergi mai departe",
   youThroughLine: "Urmează: {stage}. Masa ta se deschide singură după ce se încheie toate mesele acestei faze.",
   youRaceTitle: "Ești în cursa locurilor 2",
-  youRaceLine: "Locul {place}: merg mai departe locurile 1–{lucky}.",
+  youRaceLine: {
+    one: "Locul {place}: merge mai departe doar primul loc.",
+    few: "Locul {place}: merg mai departe locurile 1–{count}.",
+    other: "Locul {place}: merg mai departe locurile 1–{count}."
+  },
   youRaceWait: "Încă se joacă la mese din calificări, deci locurile se pot schimba.",
   ovNow: "acum",
   ovStageDone: "încheiată",

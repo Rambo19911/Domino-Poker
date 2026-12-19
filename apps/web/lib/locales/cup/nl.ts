@@ -322,7 +322,10 @@ export const nl = {
   youThroughTitle: "Je gaat door",
   youThroughLine: "Hierna: {stage}. Je tafel gaat vanzelf open zodra elke tafel van deze fase klaar is.",
   youRaceTitle: "Je zit in de strijd tussen de nummers twee",
-  youRaceLine: "{place}e plaats: de eerste {lucky} gaan door.",
+  youRaceLine: {
+    one: "{place}e plaats: alleen de eerste gaat door.",
+    other: "{place}e plaats: de eerste {count} gaan door."
+  },
   youRaceWait: "Er spelen nog tafels van de voorronde, dus de plaatsen kunnen nog veranderen.",
   ovNow: "nu",
   ovStageDone: "klaar",

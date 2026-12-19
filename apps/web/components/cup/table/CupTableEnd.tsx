@@ -108,7 +108,7 @@ function OutcomeWords({ outcome, winnerName, t }: { readonly outcome: MatchOutco
           <b>{t("ttDoneTitle", { place: outcome.place })}</b>
           <span>
             {t("youRaceTitle")}
-            {outcome.race !== null ? `. ${t("youRaceLine", { place: outcome.race.place, lucky: outcome.race.lucky })}` : ""}
+            {outcome.race !== null ? `. ${t("youRaceLine", { place: outcome.race.place, count: outcome.race.lucky })}` : ""}
           </span>
         </div>
       );

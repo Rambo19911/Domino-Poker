@@ -360,7 +360,12 @@ export const uk = {
   youThroughTitle: "Ви проходите далі",
   youThroughLine: "Далі: {stage}. Ваш стіл відкриється сам, коли завершаться всі столи цього етапу.",
   youRaceTitle: "Ви у змаганні других місць",
-  youRaceLine: "{place} місце: далі проходять місця 1–{lucky}.",
+  youRaceLine: {
+    one: "{place} місце: далі проходить {count} найкраще місце.",
+    few: "{place} місце: далі проходять місця 1–{count}.",
+    many: "{place} місце: далі проходять місця 1–{count}.",
+    other: "{place} місце: далі проходять місця 1–{count}."
+  },
   youRaceWait: "Столи відбору ще грають, тож місця можуть змінитися.",
   ovNow: "зараз",
   ovStageDone: "завершено",

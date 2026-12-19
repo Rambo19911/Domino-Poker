@@ -322,7 +322,10 @@ export const it = {
   youThroughTitle: "Hai passato il turno",
   youThroughLine: "Prossima fase: {stage}. Il tuo tavolo si apre da solo quando tutti i tavoli di questa fase hanno finito.",
   youRaceTitle: "Sei nella corsa dei secondi",
-  youRaceLine: "{place}° posto: passano il turno i primi {lucky}.",
+  youRaceLine: {
+    one: "{place}° posto: passa il turno solo il primo.",
+    other: "{place}° posto: passano il turno i primi {count}."
+  },
   youRaceWait: "Alcuni tavoli di qualificazione stanno ancora giocando, quindi le posizioni possono cambiare.",
   ovNow: "ora",
   ovStageDone: "conclusa",

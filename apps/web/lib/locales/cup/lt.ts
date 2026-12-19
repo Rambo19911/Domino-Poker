@@ -350,7 +350,11 @@ export const lt = {
   youThroughTitle: "Žengiate toliau",
   youThroughLine: "Toliau: {stage}. Jūsų stalas atsidarys pats, kai baigsis visi šio etapo stalai.",
   youRaceTitle: "Dalyvaujate antrųjų vietų lenktynėse",
-  youRaceLine: "{place} vieta: toliau žengia vietos 1–{lucky}.",
+  youRaceLine: {
+    one: "{place} vieta: toliau žengia {count} geriausia vieta.",
+    few: "{place} vieta: toliau žengia vietos 1–{count}.",
+    other: "{place} vieta: toliau žengia vietos 1–{count}."
+  },
   youRaceWait: "Prie atrankos stalų dar žaidžiama, todėl vietos gali keistis.",
   ovNow: "dabar",
   ovStageDone: "baigta",

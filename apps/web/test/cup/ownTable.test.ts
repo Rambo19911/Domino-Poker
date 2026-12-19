@@ -141,6 +141,15 @@ describe("the bar at the viewer's own table", () => {
     expect(youBar(model, t, f, ownTable(model, over)).line).toBe("Place 17: the first 6 go through.");
   });
 
+  it("says that only the first goes through when the race lets one through, and counts them when it lets more", () => {
+    const state = atTable(held(), doneWith("race"));
+    const model = modelOf(state);
+    const table = ownTable(model, state)!;
+    const lineWith = (lucky: number) => youBar(model, t, f, { ...table, race: { place: 2, lucky, live: 0 } }).line;
+    expect(lineWith(1)).toBe("Place 2: only the first goes through.");
+    expect(lineWith(3)).toBe("Place 2: the first 3 go through.");
+  });
+
   it("tells where the viewer goes only once the table is done", () => {
     const state = atTable(held(), (table) => ({ ...doneWith("through")(table), st: "play" }));
     const model = modelOf(state);

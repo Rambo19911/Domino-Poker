@@ -322,7 +322,10 @@ export const et = {
   youThroughTitle: "Pääsesid edasi",
   youThroughLine: "Järgmisena: {stage}. Sinu laud avaneb ise, kui kõik selle etapi lauad on lõpetanud.",
   youRaceTitle: "Oled teiste kohtade võidujooksus",
-  youRaceLine: "{place}. koht: edasi pääsevad kohad 1–{lucky}.",
+  youRaceLine: {
+    one: "{place}. koht: edasi pääseb ainult esimene.",
+    other: "{place}. koht: edasi pääsevad kohad 1–{count}."
+  },
   youRaceWait: "Eelvooru lauad alles mängivad, nii et kohad võivad muutuda.",
   ovNow: "praegu",
   ovStageDone: "valmis",

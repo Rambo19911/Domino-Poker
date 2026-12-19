@@ -322,7 +322,10 @@ export const fi = {
   youThroughTitle: "Pääsit jatkoon",
   youThroughLine: "Seuraavaksi: {stage}. Pöytäsi avautuu itsestään, kun kaikki tämän vaiheen pöydät ovat päättyneet.",
   youRaceTitle: "Olet mukana kakkosten kilvassa",
-  youRaceLine: "{place}. sija: jatkoon pääsevät sijat 1–{lucky}.",
+  youRaceLine: {
+    one: "{place}. sija: jatkoon pääsee vain ensimmäinen.",
+    other: "{place}. sija: jatkoon pääsevät sijat 1–{count}."
+  },
   youRaceWait: "Alkuerien pöytiä on vielä käynnissä, joten sijat voivat muuttua.",
   ovNow: "nyt",
   ovStageDone: "valmis",

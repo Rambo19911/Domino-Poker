@@ -322,7 +322,10 @@ export const fr = {
   youThroughTitle: "Vous êtes qualifié",
   youThroughLine: "Prochaine étape\u00a0: {stage}. Votre table s'ouvre toute seule dès que toutes les tables de cette phase sont terminées.",
   youRaceTitle: "Vous êtes dans la course des deuxièmes",
-  youRaceLine: "Place {place}\u00a0: les {lucky} premiers se qualifient.",
+  youRaceLine: {
+    one: "Place {place}\u00a0: seul le premier se qualifie.",
+    other: "Place {place}\u00a0: les {count} premiers se qualifient."
+  },
   youRaceWait: "Des tables de qualification jouent encore, le classement peut donc changer.",
   ovNow: "en cours",
   ovStageDone: "terminée",

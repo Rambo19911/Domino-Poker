@@ -322,7 +322,10 @@ export const es = {
   youThroughTitle: "Has pasado",
   youThroughLine: "Siguiente: {stage}. Tu mesa se abre sola cuando terminen todas las mesas de esta fase.",
   youRaceTitle: "Estás en la carrera de los segundos",
-  youRaceLine: "Puesto {place}: pasan los {lucky} primeros.",
+  youRaceLine: {
+    one: "Puesto {place}: solo pasa el primero.",
+    other: "Puesto {place}: pasan los {count} primeros."
+  },
   youRaceWait: "Aún juegan mesas de la fase previa, así que los puestos pueden cambiar.",
   ovNow: "ahora",
   ovStageDone: "terminada",

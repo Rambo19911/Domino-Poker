@@ -322,7 +322,10 @@ export const hu = {
   youThroughTitle: "Továbbjutottál",
   youThroughLine: "Következik: {stage}. Az asztalod magától megnyílik, amint ennek a szakasznak minden asztala befejezte a játékot.",
   youRaceTitle: "A második helyezettek versenyében vagy",
-  youRaceLine: "{place}. hely: az első {lucky} jut tovább.",
+  youRaceLine: {
+    one: "{place}. hely: csak az első jut tovább.",
+    other: "{place}. hely: az első {count} jut tovább."
+  },
   youRaceWait: "Selejtezőasztaloknál még folyik a játék, így a helyezések változhatnak.",
   ovNow: "most",
   ovStageDone: "kész",

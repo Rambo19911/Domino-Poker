@@ -322,7 +322,10 @@ export const sv = {
   youThroughTitle: "Du går vidare",
   youThroughLine: "Nästa: {stage}. Ditt bord öppnas av sig självt när alla bord i den här omgången är klara.",
   youRaceTitle: "Du är med i kampen mellan tvåorna",
-  youRaceLine: "Plats {place}: de {lucky} första går vidare.",
+  youRaceLine: {
+    one: "Plats {place}: bara den första går vidare.",
+    other: "Plats {place}: de {count} första går vidare."
+  },
   youRaceWait: "Bord i försöksomgången spelar fortfarande, så placeringarna kan ändras.",
   ovNow: "nu",
   ovStageDone: "klar",

@@ -322,7 +322,10 @@ export const pt = {
   youThroughTitle: "Segues em frente",
   youThroughLine: "A seguir: {stage}. A tua mesa abre-se sozinha quando todas as mesas desta fase terminarem.",
   youRaceTitle: "Estás na corrida dos segundos classificados",
-  youRaceLine: "{place}.º lugar: seguem em frente os {lucky} primeiros.",
+  youRaceLine: {
+    one: "{place}.º lugar: só o primeiro segue em frente.",
+    other: "{place}.º lugar: seguem em frente os {count} primeiros."
+  },
   youRaceWait: "Ainda há mesas da qualificação a jogar, por isso as posições podem mudar.",
   ovNow: "agora",
   ovStageDone: "terminada",
