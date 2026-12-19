@@ -1,0 +1,284 @@
+import { describe, expect, it } from "vitest";
+
+import { CUP_CONFIG } from "../../src/cup/config.js";
+import type { SeatNo } from "../../src/cup/draw.js";
+import { newCup, type Cup } from "../../src/cup/lifecycle.js";
+import { RACE_BELOW_CUT } from "../../src/cup/live.js";
+import {
+  liveTopics,
+  meTopic,
+  type AccountFacts,
+  type LiveFacts,
+  type PlayedFacts,
+  type SeatFact,
+  type TableNow
+} from "../../src/cup/liveTopics.js";
+import { plan } from "../../src/cup/plan.js";
+import { cupView } from "../../src/cup/view.js";
+
+const WEDNESDAY = Date.parse("2026-12-16T12:00:00Z");
+const START = Date.parse("2026-12-19T18:00:00Z");
+const NOW = START + 10 * 60_000;
+const RUNNING: Cup = { ...newCup(WEDNESDAY), state: "running", rev: 3, seedCommitment: "c0ffee" };
+const ids = Array.from({ length: 10 }, (_unused, index) => `u${index + 1}`);
+
+/** Ten people: three heats tables, one runner-up goes through. Table 1 is done, table 2 plays, table 3 waits with two bots. */
+function seat(stage: number, tableNo: number, seatNo: SeatNo, userId: string | null, rest: Partial<SeatFact> = {}): SeatFact {
+  return { stage, tableNo, seat: seatNo, userId, points: 0, exactBids: 0, lastRoundPoints: 0, place: null, advanced: null, ...rest };
+}
+
+const PLAYED: PlayedFacts = {
+  cupId: RUNNING.id,
+  state: "running",
+  stages: [
+    // `cup:short` made the heats one round long: the plan says seven.
+    { index: 0, rule: "heats", players: 10, tables: 3, lucky: 1, rounds: 1, state: "running", startsAt: START + 60_000 },
+    { index: 1, rule: "final", players: 4, tables: 1, lucky: 0, rounds: 40, state: "pending", startsAt: null }
+  ],
+  tables: [
+    { stage: 0, tableNo: 1, state: "complete", round: 1 },
+    { stage: 0, tableNo: 2, state: "running", round: 0 },
+    { stage: 0, tableNo: 3, state: "seated", round: 0 }
+  ],
+  seats: [
+    seat(0, 1, 0, "u1", { points: 50, place: 1, exactBids: 1 }),
+    seat(0, 1, 1, "u2", { points: 40, place: 2 }),
+    seat(0, 1, 2, "u3", { points: 30, place: 3 }),
+    seat(0, 1, 3, "u4", { points: 20, place: 4 }),
+    seat(0, 2, 0, "u5"),
+    seat(0, 2, 1, "u6"),
+    seat(0, 2, 2, "u7"),
+    seat(0, 2, 3, "u8"),
+    seat(0, 3, 0, "u9"),
+    seat(0, 3, 1, "u10"),
+    seat(0, 3, 2, null),
+    seat(0, 3, 3, null)
+  ],
+  players: ids.map((userId) => ({ userId, name: `Name of ${userId}`, avatar: userId === "u3" ? `custom:${userId}:77` : "avatar-02", state: "playing" as const }))
+};
+
+const TABLE_2_NOW: TableNow = {
+  stage: 0,
+  tableNo: 2,
+  moment: "play",
+  round: 1,
+  watchers: 5,
+  seats: [
+    { points: 10, control: "player", presence: "online" },
+    { points: 30, control: "autopilot", presence: "online" },
+    { points: 20, control: "player", presence: "offline" },
+    { points: 0, control: "player", presence: "online" }
+  ]
+};
+
+function facts(input: Partial<LiveFacts> = {}): LiveFacts {
+  return { now: NOW, current: RUNNING, field: { entries: 12, checkedIn: 10 }, last: undefined, played: PLAYED, live: [TABLE_2_NOW], ...input };
+}
+
+const IN_PLAY: AccountFacts = { entry: { attempt: 1, state: "playing" }, balance: 5_000, standing: { kind: "playing", stage: 0, tableNo: 2 }, last: undefined };
+
+describe("summary", () => {
+  it("tells the stages with the rounds and tables the cup has, not those of the plan", () => {
+    const { summary } = liveTopics(facts());
+    expect(plan(10)[0]!.rounds).toBe(CUP_CONFIG.roundsByStage.heats);
+    expect(summary.played).toEqual({
+      cupId: RUNNING.id,
+      state: "running",
+      current: 0,
+      stillIn: 10,
+      stages: [
+        { index: 0, rule: "heats", name: "heats", players: 10, tables: 3, rounds: 1, lucky: 1, bots: 2, state: "running", startsAt: START + 60_000, tablesDone: 1 },
+        { index: 1, rule: "final", name: "final", players: 4, tables: 1, rounds: 40, bots: 0, state: "pending", startsAt: null, tablesDone: 0 }
+      ]
+    });
+  });
+
+  it("tells the current cup as the lobby's view does, with no played cup before a draw", () => {
+    const open = { ...RUNNING, state: "registration" as const };
+    const { summary } = liveTopics(facts({ current: open, played: undefined, live: [] }));
+    expect(summary.cup).toEqual(cupView({ cup: open, field: { entries: 12, checkedIn: 10 }, now: NOW }).cup);
+    expect(summary.last).toBeNull();
+    expect(summary.played).toBeNull();
+  });
+
+  it("names a knockout stage as the plan does", () => {
+    const stages = [
+      { index: 0, rule: "heats" as const, players: 120, tables: 30, lucky: 2, rounds: 7, state: "complete" as const, startsAt: 1 },
+      { index: 1, rule: "top2" as const, players: 32, tables: 8, lucky: 0, rounds: 7, state: "running" as const, startsAt: 2 },
+      { index: 2, rule: "win" as const, players: 16, tables: 4, lucky: 0, rounds: 20, state: "pending" as const, startsAt: null }
+    ];
+    const names = liveTopics(facts({ played: { ...PLAYED, stages, tables: [], seats: [] }, live: [] })).summary.played?.stages.map((stage) => stage.name);
+    expect(names).toEqual(plan(120).slice(0, 3).map((stage) => stage.name));
+  });
+});
+
+describe("stage", () => {
+  it("lists every table with its seats, the live points over the written ones, and never more", () => {
+    const stage = liveTopics(facts()).stages[0];
+    expect(stage?.players[2]).toEqual({ u: "u3", n: "Name of u3", a: "custom:u3:77" });
+    expect(stage?.tables).toEqual([
+      {
+        no: 1,
+        st: "done",
+        r: 1,
+        w: 0,
+        s: [
+          { p: 0, pts: 50, pl: 1, f: "through", ap: false, off: false },
+          { p: 1, pts: 40, pl: 2, f: "race", ap: false, off: false },
+          { p: 2, pts: 30, pl: 3, f: "out", ap: false, off: false },
+          { p: 3, pts: 20, pl: 4, f: "out", ap: false, off: false }
+        ]
+      },
+      {
+        no: 2,
+        st: "play",
+        r: 1,
+        w: 5,
+        s: [
+          { p: 4, pts: 10, pl: null, f: null, ap: false, off: false },
+          { p: 5, pts: 30, pl: null, f: null, ap: true, off: false },
+          { p: 6, pts: 20, pl: null, f: null, ap: false, off: true },
+          { p: 7, pts: 0, pl: null, f: null, ap: false, off: false }
+        ]
+      },
+      {
+        no: 3,
+        st: "wait",
+        r: 0,
+        w: 0,
+        s: [
+          { p: 8, pts: 0, pl: null, f: null, ap: false, off: false },
+          { p: 9, pts: 0, pl: null, f: null, ap: false, off: false },
+          { p: null, pts: 0 },
+          { p: null, pts: 0 }
+        ]
+      }
+    ]);
+  });
+
+  it("shows a live table in its countdown as waiting", () => {
+    const stage = liveTopics(facts({ live: [{ ...TABLE_2_NOW, moment: "countdown", round: 0 }] })).stages[0];
+    expect(stage?.tables[1]?.st).toBe("wait");
+  });
+
+  it("takes who goes on from the rows once the stage is over", () => {
+    const seats = PLAYED.seats.map((row) => (row.userId === "u2" ? { ...row, advanced: false } : row.userId === "u1" ? { ...row, advanced: true } : row));
+    const stage = liveTopics(facts({ played: { ...PLAYED, seats } })).stages[0];
+    expect(stage?.tables[0]?.s.map((row) => (row.p === null ? null : row.f))).toEqual(["through", "out", "out", "out"]);
+  });
+
+  it("sends a runner-up of the heats out when no runner-up goes through, and gives the final its places alone", () => {
+    const noLucky = { ...PLAYED, stages: [{ ...PLAYED.stages[0]!, lucky: 0 }, PLAYED.stages[1]!] };
+    expect(liveTopics(facts({ played: noLucky })).stages[0]?.tables[0]?.s[1]).toMatchObject({ pl: 2, f: "out" });
+    const final = {
+      ...PLAYED,
+      tables: [{ stage: 1, tableNo: 1, state: "complete" as const, round: 40 }],
+      seats: ["u1", "u2", "u6", "u9"].map((userId, index) => seat(1, 1, index as SeatNo, userId, { points: 100 - index, place: index + 1 }))
+    };
+    expect(liveTopics(facts({ played: final, live: [] })).stages[1]?.tables[0]?.s.map((row) => (row.p === null ? null : [row.pl, row.f]))).toEqual([
+      [1, null],
+      [2, null],
+      [3, null],
+      [4, null]
+    ]);
+  });
+
+  it("knows the stages of the knockout by their rule", () => {
+    const top2 = { ...PLAYED, stages: [{ ...PLAYED.stages[0]!, rule: "top2" as const, lucky: 0 }] };
+    expect(liveTopics(facts({ played: top2 })).stages[0]?.tables[0]?.s.map((row) => (row.p === null ? null : row.f))).toEqual(["through", "through", "out", "out"]);
+    const win = { ...PLAYED, stages: [{ ...PLAYED.stages[0]!, rule: "win" as const, lucky: 0 }] };
+    expect(liveTopics(facts({ played: win })).stages[0]?.tables[0]?.s.map((row) => (row.p === null ? null : row.f))).toEqual(["through", "out", "out", "out"]);
+  });
+
+  it("has no topic for a stage that is not drawn, and none at all before a draw", () => {
+    expect(liveTopics(facts()).stages[1]).toBeNull();
+    expect(liveTopics(facts({ played: undefined })).stages).toEqual([]);
+  });
+});
+
+describe("race", () => {
+  it("ranks the second person of every heats table, a live table by its points so far", () => {
+    const { race } = liveTopics(facts());
+    expect(race).toEqual({
+      cupId: RUNNING.id,
+      lucky: 1,
+      tables: 3,
+      tablesDone: 1,
+      final: false,
+      rows: [
+        { u: "u2", n: "Name of u2", a: "avatar-02", t: 1, pts: 40, live: false },
+        { u: "u7", n: "Name of u7", a: "avatar-02", t: 2, pts: 20, live: true },
+        { u: "u10", n: "Name of u10", a: "avatar-02", t: 3, pts: 0, live: true }
+      ]
+    });
+  });
+
+  it("breaks a tie as the cup does, as far as the rows tell: exact bids, then the last round", () => {
+    const seats = PLAYED.seats.map((row) =>
+      row.userId === "u2" ? { ...row, points: 20, exactBids: 0, lastRoundPoints: 9 } : row.userId === "u7" ? { ...row, points: 20, place: 2, exactBids: 2 } : row
+    );
+    const tables = PLAYED.tables.map((row) => (row.tableNo === 2 ? { ...row, state: "complete" as const } : row));
+    const rows = liveTopics(facts({ played: { ...PLAYED, seats, tables }, live: [] })).race?.rows.map((row) => row.u);
+    expect(rows?.slice(0, 2)).toEqual(["u7", "u2"]);
+    const lastRound = seats.map((row) => (row.userId === "u7" ? { ...row, exactBids: 0, lastRoundPoints: 3 } : row));
+    expect(liveTopics(facts({ played: { ...PLAYED, seats: lastRound, tables }, live: [] })).race?.rows.slice(0, 2).map((row) => row.u)).toEqual(["u2", "u7"]);
+  });
+
+  it("puts who went through first once the heats are over", () => {
+    const stages = [{ ...PLAYED.stages[0]!, state: "complete" as const }, PLAYED.stages[1]!];
+    const seats = PLAYED.seats.map((row) => (row.userId === "u10" ? { ...row, advanced: true } : row.userId === "u2" ? { ...row, advanced: false } : row));
+    const race = liveTopics(facts({ played: { ...PLAYED, stages, seats } })).race;
+    expect(race?.final).toBe(true);
+    expect(race?.rows[0]?.u).toBe("u10");
+  });
+
+  it("shows the first `lucky + 10` runners-up", () => {
+    const tables = 30;
+    const seats = Array.from({ length: tables }, (_unused, table) =>
+      [0, 1, 2, 3].map((index) => seat(0, table + 1, index as SeatNo, `t${table + 1}s${index}`, { points: 100 - index * 10 - table }))
+    ).flat();
+    const players = seats.map((row) => ({ userId: row.userId!, name: row.userId!, avatar: "avatar-01", state: "playing" as const }));
+    const played = {
+      ...PLAYED,
+      stages: [{ ...PLAYED.stages[0]!, tables, players: tables * 4, lucky: 2 }],
+      tables: Array.from({ length: tables }, (_unused, table) => ({ stage: 0, tableNo: table + 1, state: "running" as const, round: 1 })),
+      seats,
+      players
+    };
+    const race = liveTopics(facts({ played, live: [] })).race;
+    expect(race?.rows).toHaveLength(2 + RACE_BELOW_CUT);
+    expect(race?.rows[0]).toMatchObject({ u: "t1s1", pts: 90 });
+  });
+
+  it("is not there without a race: the heats send no runner-up on", () => {
+    const stages = [{ ...PLAYED.stages[0]!, lucky: 0 }, PLAYED.stages[1]!];
+    expect(liveTopics(facts({ played: { ...PLAYED, stages } })).race).toBeNull();
+    expect(liveTopics(facts({ played: undefined })).race).toBeNull();
+  });
+});
+
+describe("me", () => {
+  it("tells the account its status, its entry and its seat, with who moves for it and its place in the race", () => {
+    const topics = liveTopics(facts());
+    const me = meTopic(facts(), topics, "u7", IN_PLAY);
+    expect(me.status).toEqual({ phase: "running", player: { code: "playing", stage: plan(10)[0], tableNo: 2 } });
+    expect(me.account.balance).toBe(5_000);
+    expect(me.account.entry).toEqual({ attempt: 1, state: "playing" });
+    expect(me.seat).toEqual({ stage: 0, tableNo: 2, seat: 2, control: "player", race: 2 });
+    expect(meTopic(facts(), topics, "u6", IN_PLAY).seat).toEqual({ stage: 0, tableNo: 2, seat: 1, control: "autopilot", race: null });
+  });
+
+  it("has no control where the table is not live here, and no seat outside the cup that is played", () => {
+    const topics = liveTopics(facts());
+    expect(meTopic(facts(), topics, "u9", IN_PLAY).seat?.control).toBeNull();
+    expect(meTopic(facts(), topics, "stranger", { entry: undefined, balance: 0, standing: undefined, last: undefined }).seat).toBeNull();
+    const nextWeek = facts({ current: { ...RUNNING, id: "cup-2026-W52", state: "registration" } });
+    expect(meTopic(nextWeek, liveTopics(nextWeek), "u7", IN_PLAY).seat).toBeNull();
+  });
+
+  it("takes the latest seat of an account that sat in more than one stage", () => {
+    const later = { ...PLAYED, seats: [...PLAYED.seats, seat(1, 1, 3, "u7")] };
+    const me = meTopic(facts({ played: later }), liveTopics(facts({ played: later })), "u7", IN_PLAY);
+    expect(me.seat).toMatchObject({ stage: 1, tableNo: 1, seat: 3 });
+  });
+});

@@ -16,3 +16,6 @@ export * from "./table.js";
 export * from "./audience.js";
 export * from "./protocol.js";
 export * from "./recovery.js";
+export * from "./liveDiff.js";
+export * from "./live.js";
+export * from "./liveTopics.js";

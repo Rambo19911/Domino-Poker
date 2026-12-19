@@ -93,11 +93,16 @@ function knockoutStages(players: number): KnockoutStage[] {
   const stages: KnockoutStage[] = [];
   for (let left = players; left > SEATS; ) {
     const rule = halvesToPowerOfFour(left) ? "top2" : "win";
-    const name = left <= SEMIFINAL_PLAYERS ? "semifinals" : "roundOf";
+    const name = knockoutName(left);
     stages.push({ index: stages.length + 1, rule, name, players: left, tables: left / SEATS, rounds: roundsOf(name) });
     left = rule === "top2" ? left / 2 : left / SEATS;
   }
   return stages;
+}
+
+/** What the client calls a knockout stage that `players` enter. */
+export function knockoutName(players: number): KnockoutStage["name"] {
+  return players <= SEMIFINAL_PLAYERS ? "semifinals" : "roundOf";
 }
 
 /**
