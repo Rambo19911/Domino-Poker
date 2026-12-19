@@ -131,7 +131,8 @@ interface SimOptions {
 
 /**
  * Where a server crashes. countdown: in the heats' countdown. mid_round: in
- * the middle of a round's play. checkpoint: a round has ended, its checkpoint
+ * the middle of a round's play, at a table that has a checkpoint saved, so a
+ * table is rebuilt from it. checkpoint: a round has ended, its checkpoint
  * not written. stage_end: the end of a stage is committed, the next stage's
  * tables not opened. settlement: right after the first write of the payout.
  */
@@ -219,6 +220,13 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
           (row) => [`${row.stage_idx}/${row.table_no}`, row.state_json] as const
         )
       );
+    /** Whether a table this process has open holds a checkpoint: a crash now leaves a round to rebuild from. */
+    const anOpenTableIsSaved = async (): Promise<boolean> => {
+      const closed = new Set(world.closed.map((key) => `${key.stage}/${key.tableNo}`));
+      const open = world.opened.slice(restarts.at(-1)?.from ?? 0).map((opened) => `${opened.input.table.stage}/${opened.input.table.tableNo}`);
+      const saved = await savedCheckpoints();
+      return open.some((key) => !closed.has(key) && saved.has(key));
+    };
     /** Crashes by the clock, and the next process after any crash. */
     const crashOrRestart = async (): Promise<void> => {
       const now = world.clock.now();
@@ -228,7 +236,11 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
       }
       // After the last stage began, no stage ends any more.
       if (!crashing && plan[0] === "stage_end" && advances() >= cup.plan(n).length - 1) plan.shift();
-      if (!crashing && plan[0] === "mid_round" && state === "running" && now > upSince + 30_000 && chance(n, "mid", now) < 0.02) die("mid_round");
+      // Mid-round is after a round of an open table was saved: what it crashes is a round in play with a checkpoint behind it.
+      // The seed picks the moment by the time since the start, so the hour the cup starts at does not move it.
+      if (!crashing && plan[0] === "mid_round" && state === "running" && now > upSince + 30_000 && chance(n, "mid", now - START) < 0.02 && (await anOpenTableIsSaved())) {
+        die("mid_round");
+      }
       if (!crashing || !world.isDead) return;
       crashing = false;
       // Whatever the dead one still tried failed because it was dead, and for no other reason.
