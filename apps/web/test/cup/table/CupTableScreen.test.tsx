@@ -1,15 +1,19 @@
 // @vitest-environment happy-dom
 import type { cup } from "@domino-poker/shared";
 import { cleanup, render, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CupTableScreen } from "../../../components/cup/table/CupTableScreen";
 import { getAppStrings } from "../../../lib/i18n";
+import { cupModel, type CupModel } from "../../../lib/cup/model";
 import type { UseCup } from "../../../lib/cup/useCup";
 import { tableScreen } from "../../../lib/cup/table/tableScreen";
 import { EMPTY_TABLES, reduceTables, type TableAction, type TableState } from "../../../lib/cup/table/tableState";
 import type { CupTableApi } from "../../../lib/cup/table/useCupTable";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
+
+import { viewOf } from "../views";
 
 import { KEY, ME, NEXT_KEY, RESULT, seatFrame } from "./messages";
 
@@ -42,11 +46,30 @@ function apiOf(state: TableState): CupTableApi {
   };
 }
 
-function draw(state: TableState): HTMLElement {
-  const cupApi = { data: { status: "loading" }, live: null } as unknown as UseCup;
-  const audio = { play: vi.fn() } as unknown as AudioSettings;
-  return render(<CupTableScreen api={apiOf(state)} cup={cupApi} locale="en" audio={audio} labels={getAppStrings("en")} viewerId={ME} />).container;
+const audio = { play: vi.fn() } as unknown as AudioSettings;
+
+function tableOf(state: TableState, model: CupModel | null): ReactElement {
+  const cupApi = { data: model === null ? { status: "loading" } : { status: "ready", cup: model, stale: null }, live: null } as unknown as UseCup;
+  return <CupTableScreen api={apiOf(state)} cup={cupApi} locale="en" audio={audio} labels={getAppStrings("en")} viewerId={ME} />;
 }
+
+function draw(state: TableState): HTMLElement {
+  return render(tableOf(state, null)).container;
+}
+
+const FINAL: cup.Stage = { index: 0, rule: "final", name: "final", players: 4, tables: 1, rounds: 7, bots: 0 };
+const prizesOf = (...amounts: number[]): CupModel["prizes"] => amounts.map((amount, index) => ({ place: index + 1, weight: 0, amount }));
+/** The cup the table belongs to, playing its final: four in the field, the pool paid as the database paid it. */
+const PLAYED: CupModel = {
+  ...cupModel(viewOf({ state: "running" })),
+  id: KEY.cupId,
+  stages: [{ stage: FINAL, minutes: 21, progress: null }],
+  prizes: prizesOf(190_000, 95_000, 57_000, 38_000)
+};
+/** What the server shows once that cup is paid: next week's, in registration, with the guarantee's split and the same small plan. */
+const NEXT_CUP: CupModel = { ...PLAYED, id: "cup-2026-W52", phase: "registration", prizes: prizesOf(100_000, 50_000, 30_000, 20_000) };
+
+const prizeRows = (): readonly string[] => [...document.querySelectorAll(".cupTableEndPrize")].map((node) => node.textContent ?? "");
 
 afterEach(() => {
   cleanup();
@@ -72,5 +95,21 @@ describe("the cup table screen", () => {
     cleanup();
     draw(reduceTables(over(), frame(seatFrame({ key: NEXT_KEY, v: 2 ** 32, moment: { kind: "countdown", startsAt: 1_060_000 } }), 2_010)));
     expect(screen.getByRole("button", { name: "Go to my table" })).toBeTruthy();
+  });
+
+  it("the final's result keeps the prizes its own cup paid after the server has moved on to next week's cup", () => {
+    const { rerender } = render(tableOf(over(), PLAYED));
+    expect(screen.getByText(/Your prize: 190,000\./u)).toBeTruthy();
+    expect(prizeRows()).toEqual(["190,000", "95,000", "57,000"]);
+
+    rerender(tableOf(over(), NEXT_CUP));
+    expect(screen.getByText(/Your prize: 190,000\./u)).toBeTruthy();
+    expect(prizeRows()).toEqual(["190,000", "95,000", "57,000"]);
+  });
+
+  it("shows no prize for a final whose own cup it never saw, rather than another cup's", () => {
+    render(tableOf(over(), NEXT_CUP));
+    expect(screen.queryByText(/Your prize/u)).toBeNull();
+    expect(prizeRows()).toEqual([]);
   });
 });

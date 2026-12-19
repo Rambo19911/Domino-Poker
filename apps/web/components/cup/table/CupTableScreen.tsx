@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { cupFormat, type CupFormat } from "../../../lib/cup/format";
+import type { CupModel } from "../../../lib/cup/model";
 import { ownTable } from "../../../lib/cup/ownTable";
 import { stageName } from "../../../lib/cup/stageText";
 import { fateAt, matchOutcome, rankingRows, type MatchOutcome } from "../../../lib/cup/table/matchOutcome";
-import { minutesToNextStage, type TableScreen } from "../../../lib/cup/table/tableScreen";
+import { minutesToNextStage, tableCup, type TableScreen } from "../../../lib/cup/table/tableScreen";
 import { nextTableWaits, unreadLines, type HeldTable, type TableMessage } from "../../../lib/cup/table/tableState";
 import { cupTableView } from "../../../lib/cup/table/tableView";
 import { chatProblemText, turnProblemText } from "../../../lib/cup/table/tableWords";
@@ -91,6 +92,8 @@ function ShownTable({
   const [chatOpen, setChatOpen] = useState(false);
   /** When the last line the player saw in the phone's chat sheet was written. */
   const [chatSeenAt, setChatSeenAt] = useState<number | null>(null);
+  /** The last model seen of the table's own cup, for once the server shows the next one. */
+  const seen = useRef<CupModel | null>(null);
   const phone = useIsPhonePortrait();
   const { held, role } = screen;
   const { view } = held.message;
@@ -99,7 +102,10 @@ function ShownTable({
     setChatSeenAt(held.chat.at(-1)?.at ?? null);
   };
   const unread = chatOpen ? 0 : unreadLines(held.chat, chatSeenAt);
-  const model = cupApi.data.status === "ready" ? cupApi.data.cup : null;
+  const model = tableCup(view.cupId, cupApi.data.status === "ready" ? cupApi.data.cup : null, seen.current);
+  useEffect(() => {
+    seen.current = model;
+  }, [model]);
   const live = cupApi.live;
   const stageRow = model?.stages[view.stage];
   const tableName = t("ttTableName", { stage: stageRow === undefined ? "" : stageName(stageRow.stage, t), table: view.tableNo });
