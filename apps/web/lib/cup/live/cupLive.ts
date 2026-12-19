@@ -169,7 +169,7 @@ export class CupLive {
     }
     const { state, resync } = receive(this.snapshot.state, frame, this.now());
     if (state !== this.snapshot.state) this.update({ state });
-    // A topic is held only while followed (\ollow\ lets go of the rest), so a resync is always of a followed one.
+    // A topic is held only while followed (`follow` lets go of the rest), so a resync is always of a followed one.
     if (resync !== null) {
       this.sendSubscription(this.topics.filter((topic) => topic !== resync));
       this.sendSubscription(this.topics, resync);
