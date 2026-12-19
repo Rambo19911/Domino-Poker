@@ -371,7 +371,7 @@ local play; the rest switches on optional features.
 | `SERVER_HOST` | no | `0.0.0.0` | Bind address; use `127.0.0.1` behind a reverse proxy |
 | `DATABASE_URL` | no | `./data/dev.sqlite` | SQLite file path, `:memory:`, or a `postgres://` URL |
 | `NODE_ENV` | no | `development` | `production` enables strict CORS and production email rules |
-| `WEB_ORIGIN` | no | `http://localhost:3000` | Allowed web origins (comma-separated) |
+| `WEB_ORIGIN` | no | `http://localhost:3000` | Allowed web origins (comma-separated), for the HTTP API and the game WebSocket; the socket always accepts `https://domino-poker.com` and its `www` address |
 | `TRUST_PROXY` | no | `false` | Trust `X-Forwarded-For`; turn on only behind a proxy |
 | `TURN_DURATION_MS` | no | `10000` | Multiplayer turn timer |
 | `PRE_GAME_DELAY_MS`, `BOT_PACE_MS`, `TRICK_PAUSE_MS`, `ABANDON_GRACE_MS` | no | `10000`, `800`, `1700`, `60000` | Table pacing |
@@ -810,4 +810,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: abb2e7d -->
+<!-- readme-sync: 247ebce -->

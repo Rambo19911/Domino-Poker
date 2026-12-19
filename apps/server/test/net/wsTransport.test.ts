@@ -8,6 +8,7 @@ import { createHealthHttpServer } from "../../src/httpServer.js";
 import { DisplayIdRegistry } from "../../src/identity/DisplayIdRegistry.js";
 import { CoreMessageRouter } from "../../src/net/messageRouter.js";
 import { WebSocketGateway } from "../../src/net/WebSocketGateway.js";
+import { buildOriginAllowList } from "../../src/net/wsOrigin.js";
 import { attachWebSocketGateway, type AttachOptions } from "../../src/net/wsTransport.js";
 import { RoomManager } from "../../src/rooms/RoomManager.js";
 
@@ -154,6 +155,91 @@ describe("attachWebSocketGateway (decision B — WS on the HTTP port)", () => {
     });
 
     expect(closeCode).toBe(1009);
+  });
+});
+
+describe("Origin check at upgrade (cross-site WebSocket hijacking)", () => {
+  const GAME = "https://play.example";
+
+  async function startGuarded(): Promise<{ port: number; refused: string[]; opened: () => number }> {
+    const refused: string[] = [];
+    let opened = 0;
+    const displayIds = new DisplayIdRegistry();
+    const rooms = new RoomManager({ clock: () => Date.now(), displayIds });
+    const gateway = new WebSocketGateway({
+      clock: () => Date.now(),
+      displayIds,
+      router: new CoreMessageRouter({ rooms, chat: new LobbyChat({ clock: () => Date.now() }) })
+    });
+    const open = gateway.open.bind(gateway);
+    gateway.open = (conn) => {
+      opened += 1;
+      open(conn);
+    };
+    const server = createHealthHttpServer();
+    attachWebSocketGateway(server, gateway, {
+      allowedOrigins: buildOriginAllowList([GAME], false),
+      logRefusedOrigin: (origin) => refused.push(origin)
+    });
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    cleanups.push(
+      () =>
+        new Promise<void>((resolve, reject) =>
+          server.close((error) => (error ? reject(error) : resolve()))
+        )
+    );
+    return { port: (server.address() as AddressInfo).port, refused, opened: () => opened };
+  }
+
+  async function helloFrom(port: number, origin?: string): Promise<unknown> {
+    const client = new WebSocket(`ws://127.0.0.1:${port}/ws`, origin === undefined ? {} : { origin });
+    cleanups.push(async () => client.close());
+    await new Promise<void>((resolve, reject) => {
+      client.once("open", resolve);
+      client.once("error", reject);
+    });
+    client.send(
+      JSON.stringify({ type: "HELLO", protocolVersion: "1", clientBuild: "x", clientId: "origin-itest" })
+    );
+    return nextMessage(client);
+  }
+
+  function upgradeStatus(port: number, origin: string): Promise<number> {
+    const client = new WebSocket(`ws://127.0.0.1:${port}/ws`, { origin });
+    // Dropping the refused handshake makes `ws` report "closed before established".
+    client.on("error", () => {});
+    return new Promise<number>((resolve, reject) => {
+      client.once("unexpected-response", (request, response) => {
+        resolve(response.statusCode ?? 0);
+        request.destroy();
+      });
+      client.once("open", () => {
+        client.close();
+        reject(new Error("upgrade was accepted"));
+      });
+    });
+  }
+
+  it("serves a socket from an allowed origin", async () => {
+    const { port, refused } = await startGuarded();
+    expect(await helloFrom(port, GAME)).toMatchObject({ type: "WELCOME" });
+    expect(refused).toEqual([]);
+  });
+
+  it("serves a socket without an Origin header (tools, bots)", async () => {
+    const { port } = await startGuarded();
+    expect(await helloFrom(port)).toMatchObject({ type: "WELCOME" });
+  });
+
+  it("answers a foreign origin with 403 before the gateway sees it, and logs the origin", async () => {
+    const { port, refused, opened } = await startGuarded();
+
+    expect(await upgradeStatus(port, "https://evil.example")).toBe(403);
+    expect(opened()).toBe(0);
+    expect(refused).toEqual(["https://evil.example"]);
+
+    // The server keeps serving honest players.
+    expect(await helloFrom(port, GAME)).toMatchObject({ type: "WELCOME" });
   });
 });
 

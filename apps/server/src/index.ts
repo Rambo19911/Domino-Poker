@@ -45,6 +45,7 @@ import { LeaderboardService } from "./leaderboard/LeaderboardService.js";
 import { CoreMessageRouter } from "./net/messageRouter.js";
 import { PostgresEventBus } from "./net/PostgresEventBus.js";
 import { WebSocketGateway } from "./net/WebSocketGateway.js";
+import { buildOriginAllowList } from "./net/wsOrigin.js";
 import { attachWebSocketGateway, drainWebSockets } from "./net/wsTransport.js";
 import { ProfileService } from "./profile/ProfileService.js";
 import { PyramidService } from "./pyramid/PyramidService.js";
@@ -929,7 +930,9 @@ const server = createHealthHttpServer({
 const sockets = attachWebSocketGateway(server, gateway, {
   // Fāze 3.1, D1(c/d): banots IP → noraidīts pie WS upgrade pirms socket pieņemšanas.
   ...(isIpBannedBool ? { isIpBanned: isIpBannedBool } : {}),
-  trustProxy: config.trustProxy
+  trustProxy: config.trustProxy,
+  // Cross-site WebSocket hijacking: public game origins + WEB_ORIGIN (+ loopback in dev).
+  allowedOrigins: buildOriginAllowList(config.webOrigins, config.nodeEnv !== "production")
 });
 
 // Klausīšanās kļūda (piem. aizņemts ports) IR fatāla: bez šī tā nonāktu zemāk esošajā

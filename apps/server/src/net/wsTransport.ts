@@ -7,6 +7,7 @@ import { clientIp } from "../http/httpUtils.js";
 import type { GatewayConnection } from "./GatewayConnection.js";
 import { errorEvent } from "./gatewayEvents.js";
 import type { WebSocketGateway } from "./WebSocketGateway.js";
+import { createRefusedOriginLog, isUpgradeOriginAllowed, type OriginAllowList } from "./wsOrigin.js";
 
 export interface AttachOptions {
   /** WebSocket ceļš uz HTTP servera (noklusējums `/ws`). */
@@ -26,6 +27,14 @@ export interface AttachOptions {
    * `trustProxy`), un limits citādi nogrieztu visus spēlētājus uzreiz.
    */
   readonly maxConnectionsPerIp?: number;
+  /**
+   * Cross-site WebSocket hijacking guard: if given, an upgrade whose `Origin` header is
+   * present but not on the list gets HTTP 403 before the gateway or any limit sees it.
+   * No `Origin` header (non-browser client) is allowed. See `wsOrigin.ts`.
+   */
+  readonly allowedOrigins?: OriginAllowList;
+  /** Where refusals are written (default: rate-limited `console.warn`). */
+  readonly logRefusedOrigin?: (origin: string) => void;
 }
 
 const DEFAULT_MAX_CONNECTIONS_PER_IP = 20;
@@ -60,6 +69,9 @@ export function attachWebSocketGateway(
   const trustProxy = options.trustProxy ?? false;
   const maxConnectionsPerIp = options.maxConnectionsPerIp ?? DEFAULT_MAX_CONNECTIONS_PER_IP;
   const connectionsByIp = new Map<string, number>();
+  const allowedOrigins = options.allowedOrigins;
+  const logRefusedOrigin =
+    options.logRefusedOrigin ?? createRefusedOriginLog((line) => console.warn(line), Date.now);
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_WS_PAYLOAD_BYTES });
 
   /**
@@ -97,6 +109,14 @@ export function attachWebSocketGateway(
     }
     if (pathname !== path) {
       socket.destroy();
+      return;
+    }
+    const origin = request.headers.origin;
+    if (allowedOrigins !== undefined && !isUpgradeOriginAllowed(origin, allowedOrigins)) {
+      logRefusedOrigin(origin ?? "");
+      // Same shape as `ws`'s own handshake refusal: answer, then destroy once written.
+      socket.once("finish", () => socket.destroy());
+      socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
       return;
     }
     const ip = clientIp(request, trustProxy);
