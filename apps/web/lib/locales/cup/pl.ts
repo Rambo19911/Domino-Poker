@@ -412,9 +412,11 @@ export const pl = {
     many: "{count} punktów",
     other: "{count} punktu"
   },
-  ttResultBackIn: "Powrót do pucharu za {seconds}",
-  ttResultBackNow: "Wróć do pucharu teraz",
-  ttResultTableIn: "Twój stół otworzy się za {seconds}",
+  ttResultLobby: "Lobby wyzwania",
+  ttResultMyTable: "Mój stół",
+  ttResultSeconds: "{seconds} s",
+  ttResultLobbyAuto: "Lobby wyzwania otworzy się samo, gdy skończy się odliczanie.",
+  ttResultTableAuto: "Twój stół otworzy się sam, gdy skończy się odliczanie.",
   ttThroughTitle: "Awansujesz! Dalej: {stage}",
   ttThroughSoon: "Start za chwilę, gdy skończą grę wszystkie stoły tego etapu.",
   ttThroughIn: {

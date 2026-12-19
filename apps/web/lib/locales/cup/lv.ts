@@ -400,9 +400,11 @@ export const lv = {
     one: "{count} punkts",
     other: "{count} punkti"
   },
-  ttResultBackIn: "Atpakaļ uz kausu pēc {seconds}",
-  ttResultBackNow: "Atpakaļ uz kausu tagad",
-  ttResultTableIn: "Tavs galds atvērsies pēc {seconds}",
+  ttResultLobby: "Izaicinājuma lobijs",
+  ttResultMyTable: "Mans galds",
+  ttResultSeconds: "{seconds} s",
+  ttResultLobbyAuto: "Izaicinājuma lobijs atvērsies pats, kad laiks būs beidzies.",
+  ttResultTableAuto: "Tavs galds atvērsies pats, kad laiks būs beidzies.",
   ttThroughTitle: "Tu iekļuvi tālāk: {stage}",
   ttThroughSoon: "Tas sāksies pēc mirkļa, kad visi šī posma galdi būs noslēgušies.",
   ttThroughIn: {

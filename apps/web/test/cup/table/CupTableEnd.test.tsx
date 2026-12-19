@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CupTableEnd } from "../../../components/cup/table/CupTableEnd";
@@ -72,31 +72,62 @@ describe("a table's result", () => {
     expect(screen.getByText(/You're 21st: the first 5 go through\./u)).toBeTruthy();
   });
 
-  it("offers the way back to the cup while no table waits", () => {
-    resultWith({ kind: "out", place: 3 }, false, Date.now() + 10_000);
-    expect(screen.getByRole("button").textContent).toBe("Back to the cup now");
-    expect(screen.getByRole("timer").textContent).toMatch(/^Back to the cup in /u);
+  it("counts down on its button to the challenge lobby while no table waits, and the line under the result is gone", () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    try {
+      resultWith({ kind: "out", place: 3 }, false, 1_015_000);
+      const button = screen.getByRole("button", { name: "Challenge lobby" });
+      expect(button.textContent).toBe("Challenge lobby 15s");
+      act(() => void vi.advanceTimersByTime(1_000));
+      expect(button.textContent).toBe("Challenge lobby 14s");
+      act(() => void vi.advanceTimersByTime(13_000));
+      expect(button.textContent).toBe("Challenge lobby 1s");
+      expect(screen.queryByRole("timer")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it("offers the next table when it is already waiting, and the same button opens it", () => {
+  it("keeps the ticking seconds out of the button's name, and says once that the screen goes on by itself", () => {
+    resultWith({ kind: "out", place: 3 }, false, Date.now() + 10_000);
+    const button = screen.getByRole("button", { name: "Challenge lobby" });
+    expect(button.getAttribute("aria-describedby")).not.toBeNull();
+    expect(document.getElementById(button.getAttribute("aria-describedby")!)?.textContent).toBe(t("ttResultLobbyAuto"));
+  });
+
+  it("keeps the button as wide while the seconds fall from two digits to one", () => {
+    resultWith({ kind: "out", place: 3 }, false, Date.now() + 10_000);
+    const seconds = screen.getByRole("button").querySelector<HTMLElement>(".cupTableEndSecs")!;
+    expect(seconds.getAttribute("aria-hidden")).toBe("true");
+    expect(seconds.style.minWidth).toBe("3ch");
+  });
+
+  it("offers the next table when it is already waiting, counting down on the same button, which opens it", () => {
     const onBack = vi.fn();
-    render(
-      <CupTableEnd
-        ending={{ kind: "result", result: RESULT }}
-        outcome={{ kind: "through", place: 1, next: null, minutes: 0 }}
-        rows={[]}
-        winnerName={null}
-        entryFee={20_000}
-        backAt={Date.now() + 10_000}
-        nextTable
-        t={t}
-        f={f}
-        onBack={onBack}
-      />
-    );
-    expect(screen.getByRole("button").textContent).toBe("Go to my table");
-    expect(screen.getByRole("timer").textContent).toMatch(/^Your table opens in /u);
-    fireEvent.click(screen.getByRole("button"));
-    expect(onBack).toHaveBeenCalledTimes(1);
+    vi.useFakeTimers({ now: 1_000_000 });
+    try {
+      render(
+        <CupTableEnd
+          ending={{ kind: "result", result: RESULT }}
+          outcome={{ kind: "through", place: 1, next: null, minutes: 0 }}
+          rows={[]}
+          winnerName={null}
+          entryFee={20_000}
+          backAt={1_015_000}
+          nextTable
+          t={t}
+          f={f}
+          onBack={onBack}
+        />
+      );
+      const button = screen.getByRole("button", { name: "My table" });
+      expect(button.textContent).toBe("My table 15s");
+      expect(document.getElementById(button.getAttribute("aria-describedby")!)?.textContent).toBe(t("ttResultTableAuto"));
+      expect(screen.queryByRole("timer")).toBeNull();
+      fireEvent.click(button);
+      expect(onBack).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

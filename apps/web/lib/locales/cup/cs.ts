@@ -400,9 +400,11 @@ export const cs = {
     few: "{count} body",
     other: "{count} bodů"
   },
-  ttResultBackIn: "Zpět na pohár za {seconds}",
-  ttResultBackNow: "Zpět na pohár hned",
-  ttResultTableIn: "Váš stůl se otevře za {seconds}",
+  ttResultLobby: "Předsíň výzvy",
+  ttResultMyTable: "Můj stůl",
+  ttResultSeconds: "{seconds} s",
+  ttResultLobbyAuto: "Předsíň výzvy se otevře sama, až odpočet skončí.",
+  ttResultTableAuto: "Váš stůl se otevře sám, až odpočet skončí.",
   ttThroughTitle: "Postupujete: {stage}",
   ttThroughSoon: "Začne za chvíli, až dohrají všechny stoly této fáze.",
   ttThroughIn: {

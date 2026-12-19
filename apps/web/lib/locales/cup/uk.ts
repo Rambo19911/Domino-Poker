@@ -412,9 +412,11 @@ export const uk = {
     many: "{count} очок",
     other: "{count} очка"
   },
-  ttResultBackIn: "Назад до кубка через {seconds}",
-  ttResultBackNow: "Назад до кубка зараз",
-  ttResultTableIn: "Ваш стіл відкриється через {seconds}",
+  ttResultLobby: "Лобі виклику",
+  ttResultMyTable: "Мій стіл",
+  ttResultSeconds: "{seconds} с",
+  ttResultLobbyAuto: "Лобі виклику відкриється саме, коли закінчиться відлік.",
+  ttResultTableAuto: "Ваш стіл відкриється сам, коли закінчиться відлік.",
   ttThroughTitle: "Ви проходите далі: {stage}",
   ttThroughSoon: "Почнеться за мить, щойно завершаться всі столи цього етапу.",
   ttThroughIn: {

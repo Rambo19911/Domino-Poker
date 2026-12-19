@@ -400,9 +400,11 @@ export const ro = {
     few: "{count} puncte",
     other: "{count} de puncte"
   },
-  ttResultBackIn: "Înapoi la cupă în {seconds}",
-  ttResultBackNow: "Înapoi la cupă acum",
-  ttResultTableIn: "Masa ta se deschide în {seconds}",
+  ttResultLobby: "Lobby-ul provocării",
+  ttResultMyTable: "Masa mea",
+  ttResultSeconds: "{seconds} s",
+  ttResultLobbyAuto: "Lobby-ul provocării se deschide singur când se termină numărătoarea.",
+  ttResultTableAuto: "Masa ta se deschide singură când se termină numărătoarea.",
   ttThroughTitle: "Mergi mai departe: {stage}",
   ttThroughSoon: "Începe într-o clipă, după ce se încheie toate mesele acestei faze.",
   ttThroughIn: {

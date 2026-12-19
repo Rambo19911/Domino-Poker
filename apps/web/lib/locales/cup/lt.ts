@@ -400,9 +400,11 @@ export const lt = {
     few: "{count} taškai",
     other: "{count} taškų"
   },
-  ttResultBackIn: "Atgal į taurę po {seconds}",
-  ttResultBackNow: "Atgal į taurę dabar",
-  ttResultTableIn: "Jūsų stalas atsidarys po {seconds}",
+  ttResultLobby: "Iššūkio vestibiulis",
+  ttResultMyTable: "Mano stalas",
+  ttResultSeconds: "{seconds} s",
+  ttResultLobbyAuto: "Iššūkio vestibiulis atsidarys savaime, kai baigsis laikas.",
+  ttResultTableAuto: "Jūsų stalas atsidarys savaime, kai baigsis laikas.",
   ttThroughTitle: "Žengiate toliau: {stage}",
   ttThroughSoon: "Prasidės netrukus, kai baigsis visi šio etapo stalai.",
   ttThroughIn: {

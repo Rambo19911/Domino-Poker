@@ -438,10 +438,12 @@
   font-weight: 400;
 }
 
-.cupTableEndBack {
-  margin: 8px 0 12px;
-  color: var(--text-secondary);
+/* The seconds on the result's button: digits of one width, in a box as wide
+   as two of them (set where it is drawn), so the button does not change width. */
+.cupTableEndSecs {
+  display: inline-block;
   font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 
 /* ---- the arena: watching and its notices ---- */

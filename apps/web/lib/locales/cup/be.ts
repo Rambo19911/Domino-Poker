@@ -412,9 +412,11 @@ export const be = {
     many: "{count} ачкоў",
     other: "{count} ачка"
   },
-  ttResultBackIn: "Назад да кубка праз {seconds}",
-  ttResultBackNow: "Назад да кубка зараз",
-  ttResultTableIn: "Ваш стол адкрыецца праз {seconds}",
+  ttResultLobby: "Лобі выкліку",
+  ttResultMyTable: "Мой стол",
+  ttResultSeconds: "{seconds} с",
+  ttResultLobbyAuto: "Лобі выкліку адкрыецца само, калі скончыцца адлік.",
+  ttResultTableAuto: "Ваш стол адкрыецца сам, калі скончыцца адлік.",
   ttThroughTitle: "Вы праходзіце далей: {stage}",
   ttThroughSoon: "Пачнецца праз імгненне, як толькі завершацца ўсе сталы гэтага этапу.",
   ttThroughIn: {

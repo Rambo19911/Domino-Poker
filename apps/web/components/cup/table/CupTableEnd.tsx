@@ -82,17 +82,50 @@ export function CupTableEnd({
           </dl>
         </>
       )}
-      {backAt !== null ? (
-        <p className="cupTableEndBack" role="timer">
-          <Countdown until={backAt} now={localNow}>
-            {(parts) => t(nextTable ? "ttResultTableIn" : "ttResultBackIn", { seconds: f.seconds(secondsOf(parts) * 1000) })}
-          </Countdown>
-        </p>
-      ) : null}
-      <button className="primaryButton" type="button" onClick={onBack} autoFocus>
-        {nextTable ? t("ttGoToTable") : t("ttResultBackNow")}
-      </button>
+      <BackButton backAt={backAt} nextTable={nextTable} t={t} onBack={onBack} />
     </Dialog>
+  );
+}
+
+/**
+ * The way on, with the seconds until the screen goes on by itself counting
+ * down on it. Its name is only the words: the ticking digits are hidden from
+ * screen readers, and that it goes on by itself is said once, as its
+ * description. The digits sit in a box as wide as two of them, so the button
+ * keeps its width when they fall to one.
+ */
+function BackButton({
+  backAt,
+  nextTable,
+  t,
+  onBack
+}: {
+  readonly backAt: number | null;
+  readonly nextTable: boolean;
+  readonly t: CupTexts;
+  readonly onBack: () => void;
+}) {
+  return (
+    <>
+      <button className="primaryButton" type="button" onClick={onBack} autoFocus aria-describedby={backAt === null ? undefined : "cup-table-end-auto"}>
+        {nextTable ? t("ttResultMyTable") : t("ttResultLobby")}
+        {backAt !== null ? (
+          <>
+            {" "}
+            <span className="cupTableEndSecs" aria-hidden="true" style={{ minWidth: `${t("ttResultSeconds", { seconds: 10 }).length}ch` }}>
+              <Countdown until={backAt} now={localNow}>
+                {(parts) => (secondsOf(parts) > 0 ? t("ttResultSeconds", { seconds: secondsOf(parts) }) : "")}
+              </Countdown>
+            </span>
+          </>
+        ) : null}
+      </button>
+      {backAt !== null ? (
+        <span className="srOnly" id="cup-table-end-auto">
+          {nextTable ? t("ttResultTableAuto") : t("ttResultLobbyAuto")}
+        </span>
+      ) : null}
+    </>
   );
 }
 
