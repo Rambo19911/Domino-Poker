@@ -24,6 +24,18 @@ describe("a cup table drawn by the multiplayer table", () => {
     expect(byGame(3)).toMatchObject({ displayId: "Cids", connectionState: "disconnected" });
   });
 
+  it("gives each person the avatar key the multiplayer seat draws, and a bot none", () => {
+    const view = cupTableView(seatFrame(), { words: WORDS, moving: null, offset: 0, here: "live" });
+    const byGame = (index: number) => view.seats.find((seat) => seat.gameSeatIndex === index)!;
+    expect([0, 1, 2, 3].map((index) => byGame(index).avatar)).toEqual(["custom:u-marta:1734567", undefined, "avatar-07", "avatar-12"]);
+  });
+
+  it("tells the multiplayer seat which seat the autopilot plays, as the multiplayer game says it, and a bot is a bot", () => {
+    const view = cupTableView(seatFrame({ seats: seatsOf({ 2: { control: "autopilot" } }) }), { words: WORDS, moving: null, offset: 0, here: "live" });
+    const byGame = (index: number) => view.seats.find((seat) => seat.gameSeatIndex === index)!;
+    expect([0, 1, 2, 3].map((index) => byGame(index).status)).toEqual(["active", "bot", "auto_play", "active"]);
+  });
+
   it("asks for a bid on the account's own open turn while the table plays, and not once the bid is on its way", () => {
     const turn = seatFrame({ game: { phase: "bidding", currentPlayerIndex: 0, turnId: "t-1", deadlineAt: 1_030_000 } });
     expect(cupTableView(turn, { words: WORDS, moving: null, offset: 0, here: "live" })).toMatchObject({ isViewerTurn: true, turnAction: "bid", turnId: "t-1" });

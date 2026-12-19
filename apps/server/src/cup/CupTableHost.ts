@@ -216,7 +216,7 @@ export class CupTableHost {
       const control = before?.kind === "user" ? before.control : cup.PLAYER_IN_CONTROL;
       // A restart drops every connection, so presence always starts offline.
       return seat.kind === "user"
-        ? { ...seat, displayName: input.displayNames[seat.userId]!, control, presence: "offline" }
+        ? { ...seat, displayName: input.displayNames[seat.userId]!, avatar: input.avatars[seat.userId]!, control, presence: "offline" }
         : seat;
     };
     const [a, b, c, d] = input.table.seats;

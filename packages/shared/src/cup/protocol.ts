@@ -95,6 +95,8 @@ const seat = z.discriminatedUnion("kind", [
     ...seatAtPlay,
     userId: z.string(),
     displayName: z.string(),
+    /** A preset avatar id, or `custom:<userId>:<version>` for an uploaded picture. */
+    avatar: z.string(),
     control: z.enum(["player", "autopilot"]),
     presence: z.enum(["online", "offline"])
   }),

@@ -16,10 +16,10 @@ type Moment = cup.SeatTableMessage["view"]["moment"];
 
 export function seatsOf(overrides: Partial<Record<0 | 1 | 2 | 3, Partial<Seat>>> = {}): readonly [Seat, Seat, Seat, Seat] {
   const base: [Seat, Seat, Seat, Seat] = [
-    { kind: "user", seat: 0, bid: -1, tricksWon: 0, points: 0, handCount: 7, userId: ME, displayName: "Marta", control: "player", presence: "online" },
+    { kind: "user", seat: 0, bid: -1, tricksWon: 0, points: 0, handCount: 7, userId: ME, displayName: "Marta", avatar: "custom:u-marta:1734567", control: "player", presence: "online" },
     { kind: "filler", seat: 1, bid: -1, tricksWon: 0, points: 0, handCount: 7 },
-    { kind: "user", seat: 2, bid: -1, tricksWon: 0, points: 0, handCount: 7, userId: "u-aleks", displayName: "Aleks77", control: "player", presence: "online" },
-    { kind: "user", seat: 3, bid: -1, tricksWon: 0, points: 0, handCount: 7, userId: "u-cids", displayName: "Cids", control: "player", presence: "offline" }
+    { kind: "user", seat: 2, bid: -1, tricksWon: 0, points: 0, handCount: 7, userId: "u-aleks", displayName: "Aleks77", avatar: "avatar-07", control: "player", presence: "online" },
+    { kind: "user", seat: 3, bid: -1, tricksWon: 0, points: 0, handCount: 7, userId: "u-cids", displayName: "Cids", avatar: "avatar-12", control: "player", presence: "offline" }
   ];
   return base.map((seat, index) => ({ ...seat, ...overrides[index as 0 | 1 | 2 | 3] }) as Seat) as unknown as readonly [Seat, Seat, Seat, Seat];
 }

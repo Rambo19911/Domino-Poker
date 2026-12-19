@@ -111,6 +111,19 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
     expect(stage?.tables.flatMap((table) => Object.entries(table.displayNames)).find(([userId]) => userId === "c001")).toEqual(["c001", "Name of c001"]);
   });
 
+  it("a seat is opened with the account's picture as it is now: a preset, or an uploaded one with its version", async () => {
+    await started(9);
+    await world.rows(`UPDATE users SET avatar = 'custom', updated_at = 4242 WHERE id = 'c001'`);
+    await world.rows(`UPDATE users SET avatar = 'avatar-07' WHERE id = 'c002'`);
+
+    const stage = await play.stageToOpen(CUP_ID);
+    const avatars = Object.fromEntries(stage?.tables.flatMap((table) => Object.entries(table.avatars)) ?? []);
+
+    expect(avatars.c001).toBe("custom:c001:4242");
+    expect(avatars.c002).toBe("avatar-07");
+    expect(Object.keys(avatars).sort()).toEqual(Object.keys(Object.fromEntries(stage?.tables.flatMap((table) => Object.entries(table.displayNames)) ?? [])).sort());
+  });
+
   it("the start run twice writes once: the second finds the cup started and is told nothing", async () => {
     await world.seedEntries(13, 1);
     const first = await play.start({ cupId: CUP_ID, rev: 1, decide: startWith() });
@@ -322,7 +335,8 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
       tables: decision.draw.tables.map((table) => ({
         table,
         dealAttempt: 0,
-        displayNames: Object.fromEntries(table.seats.flatMap((seat) => (seat.kind === "user" ? [[seat.userId, `Name of ${seat.userId}`]] : [])))
+        displayNames: Object.fromEntries(table.seats.flatMap((seat) => (seat.kind === "user" ? [[seat.userId, `Name of ${seat.userId}`]] : []))),
+        avatars: Object.fromEntries(table.seats.flatMap((seat) => (seat.kind === "user" ? [[seat.userId, "avatar-01"]] : [])))
       }))
     });
     expect(await play.stageToOpen("cup-2026-W50")).toBeUndefined();

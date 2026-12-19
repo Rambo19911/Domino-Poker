@@ -10,6 +10,12 @@ export interface CupTableInput {
   /** Names frozen at the draw, by user id: one for every person at the table. */
   readonly displayNames: Readonly<Record<string, string>>;
   /**
+   * Each person's avatar key as the table opened, by user id: a preset id or
+   * `custom:<userId>:<version>`, the key the multiplayer seats carry. Unlike the
+   * name it is not frozen: a table opened again shows the picture as it is then.
+   */
+  readonly avatars: Readonly<Record<string, string>>;
+  /**
    * Which deal attempt this table deals with: 0 at the draw, the table row's
    * counter after a recovery. Rounds finished before a recovery keep the attempt
    * they were played with.
@@ -52,6 +58,10 @@ export function tableInputProblem(input: CupTableInput): string | undefined {
   const unnamed = userIds.find((userId) => !input.displayNames[userId]);
   if (unnamed !== undefined) {
     return `Account ${unnamed} has no display name.`;
+  }
+  const faceless = userIds.find((userId) => !input.avatars[userId]);
+  if (faceless !== undefined) {
+    return `Account ${faceless} has no avatar.`;
   }
   if (!Number.isInteger(input.dealAttempt) || input.dealAttempt < 0) {
     return `The deal attempt must be a whole number from 0. Received ${input.dealAttempt}.`;

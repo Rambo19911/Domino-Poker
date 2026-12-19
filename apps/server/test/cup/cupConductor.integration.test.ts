@@ -75,6 +75,7 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
           table,
           masterSeed: seed,
           displayNames: Object.fromEntries(table.seats.flatMap((seat) => (seat.kind === "user" ? [[seat.userId, nameOf(seat.userId)]] : []))),
+          avatars: Object.fromEntries(table.seats.flatMap((seat) => (seat.kind === "user" ? [[seat.userId, "avatar-01"]] : []))),
           dealAttempt: 1,
           rounds: 7,
           startsAt: START + GAP
@@ -305,6 +306,7 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
           table: (await world.drawn(1))[0],
           masterSeed: await world.seed(),
           displayNames: Object.fromEntries([...finalists].sort().map((userId) => [userId, nameOf(userId)])),
+          avatars: Object.fromEntries([...finalists].sort().map((userId) => [userId, "avatar-01"])),
           dealAttempt: 1,
           rounds: 40,
           startsAt: endedAt + GAP

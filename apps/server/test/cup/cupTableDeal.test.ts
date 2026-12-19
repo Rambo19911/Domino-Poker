@@ -155,6 +155,11 @@ describe("what a cup table refuses to be opened with", () => {
     expect(open((input) => ({ ...input, displayNames: { ...input.displayNames, dan: "" } }))).toThrow("no display name");
   });
 
+  it("a person without an avatar key", () => {
+    expect(open((input) => ({ ...input, avatars: { ann: "avatar-01", ben: "avatar-02", cid: "avatar-03" } }))).toThrow("no avatar");
+    expect(open((input) => ({ ...input, avatars: { ...input.avatars, dan: "" } }))).toThrow("no avatar");
+  });
+
   it("a bot after the heats", () => {
     expect(open(() => inputOf({ people: ["ann", "ben", "cid", null], stage: 1 }))).toThrow("only in the heats");
     expect(open(() => inputOf({ people: ["ann", "ben", "cid", null], stage: 0 }))).not.toThrow();
@@ -186,5 +191,17 @@ describe("what a cup table refuses to be opened with", () => {
       "CID!",
       null
     ]);
+  });
+
+  it("shows each person with the avatar key it was opened with, and a bot with none", () => {
+    const world = openTable({ people: [...FOUR.slice(0, 3), null] });
+
+    expect(world.table.publicView().seats.map((seat) => (seat.kind === "user" ? seat.avatar : null))).toEqual([
+      "avatar-ann",
+      "custom:ben:7",
+      "avatar-cid",
+      null
+    ]);
+    expect(world.table.seatView("ben")!.seats[1]).toMatchObject({ userId: "ben", avatar: "custom:ben:7" });
   });
 });

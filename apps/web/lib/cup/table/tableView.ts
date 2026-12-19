@@ -12,7 +12,8 @@ import type { TableMessage } from "./tableState";
  * - The account's seat is at the bottom; a watcher sees seat 1 at the bottom
  *   and no hand.
  * - Names are the ones frozen at the draw; a filler is called by the cup's
- *   word for a bot.
+ *   word for a bot. A person's picture is the avatar key the server sends with
+ *   the seat, drawn exactly as a multiplayer seat draws its own.
  * - The move clock is moved onto this device's clock, and stops once the
  *   table is no longer played here.
  * - A turn is offered only while the table plays, is live here, and no bid
@@ -54,7 +55,7 @@ export function cupTableView(message: TableMessage, input: CupTableViewInput): M
       gameSeatIndex: seat.seat,
       visualSeat: toVisualSeat(seat.seat, bottom),
       displayId: nameOf(seat),
-      avatar: undefined,
+      avatar: seat.kind === "user" ? seat.avatar : undefined,
       title: undefined,
       rankBadge: undefined,
       isViewer: you !== undefined && seat.seat === you.seat,

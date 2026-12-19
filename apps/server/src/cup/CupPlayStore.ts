@@ -58,6 +58,8 @@ export interface TableToOpen {
   readonly dealAttempt: number;
   /** Names frozen at the start, by user id: one for every person at the table. */
   readonly displayNames: Readonly<Record<string, string>>;
+  /** Each person's avatar key as it is now, by user id: not frozen, unlike the name. */
+  readonly avatars: Readonly<Record<string, string>>;
 }
 
 /** The stage a running cup is in: all its tables are opened with. */

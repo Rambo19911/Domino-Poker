@@ -1,4 +1,4 @@
-import { cup } from "@domino-poker/shared";
+import { avatarKey, cup } from "@domino-poker/shared";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
@@ -93,7 +93,9 @@ const openRow = stageColumns.extend({
   deal_attempt: integer,
   seat: seatNo,
   user_id: z.string().nullable(),
-  display_name: z.string().nullable()
+  display_name: z.string().nullable(),
+  avatar: z.string().nullable(),
+  avatar_version: integer.nullable()
 });
 type OpenRow = z.infer<typeof openRow>;
 
@@ -361,12 +363,13 @@ export class PostgresCupPlayStore implements CupPlayStore {
   async stageToOpen(cupId: string): Promise<StageToOpen | undefined> {
     const result = await this.pool.query(
       `SELECT c.seed, st.idx, st.rule, st.players, st.tables, st.lucky, st.rounds, st.started_at,
-              t.table_no, t.deal_attempt, s.seat, s.user_id, e.display_name
+              t.table_no, t.deal_attempt, s.seat, s.user_id, e.display_name, u.avatar, u.updated_at AS avatar_version
          FROM cups c
          JOIN cup_stages st ON st.cup_id = c.id AND st.idx = c.stage_idx
          JOIN cup_tables t ON t.cup_id = c.id AND t.stage_idx = st.idx
          JOIN cup_seats s ON s.cup_id = c.id AND s.stage_idx = st.idx AND s.table_no = t.table_no
          LEFT JOIN cup_entries e ON e.cup_id = c.id AND e.user_id = s.user_id
+         LEFT JOIN users u ON u.id = s.user_id
         WHERE c.id = $1 AND t.state <> 'complete'
         ORDER BY t.table_no, s.seat`,
       [cupId]
@@ -552,6 +555,9 @@ function tableToOpen(cupId: string, stage: number, rows: readonly OpenRow[]): Ta
   return {
     table: { stage, tableNo, seats: [seatAt(0), seatAt(1), seatAt(2), seatAt(3)] },
     dealAttempt,
-    displayNames: Object.fromEntries(rows.flatMap((row) => (row.user_id !== null && row.display_name !== null ? [[row.user_id, row.display_name]] : [])))
+    displayNames: Object.fromEntries(rows.flatMap((row) => (row.user_id !== null && row.display_name !== null ? [[row.user_id, row.display_name]] : []))),
+    avatars: Object.fromEntries(
+      rows.flatMap((row) => (row.user_id !== null && row.avatar !== null && row.avatar_version !== null ? [[row.user_id, avatarKey(row.user_id, row.avatar, row.avatar_version)]] : []))
+    )
   };
 }

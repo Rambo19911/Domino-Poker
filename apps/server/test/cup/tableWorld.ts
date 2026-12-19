@@ -84,6 +84,8 @@ export function inputOf(options: TableOptions = {}): CupTableInput {
     table: { stage: options.stage ?? 0, tableNo: options.tableNo ?? 7, seats: seatsOf(people) },
     masterSeed: options.seed ?? SEED,
     displayNames: Object.fromEntries(names.map((userId) => [userId, `${userId.toUpperCase()}!`])),
+    // One uploaded picture among the presets: both kinds of key travel the same way.
+    avatars: Object.fromEntries(names.map((userId) => [userId, userId === "ben" ? "custom:ben:7" : `avatar-${userId}`])),
     dealAttempt: options.dealAttempt ?? 0,
     // A test of a missing number must be able to pass `undefined` through.
     rounds: "rounds" in options ? (options.rounds as number) : 3,

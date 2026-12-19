@@ -77,6 +77,7 @@ describe.skipIf(!(CLIENTS > 0 && DATABASE !== undefined))("load: the cup's live 
           table: { stage, tableNo: table.tableNo, seats: [seats[0]!, seats[1]!, seats[2]!, seats[3]!] },
           masterSeed: SEED,
           displayNames: Object.fromEntries(seats.flatMap((seat) => (seat.kind === "user" ? [[seat.userId, `Player ${seat.userId}`]] : []))),
+          avatars: Object.fromEntries(seats.flatMap((seat) => (seat.kind === "user" ? [[seat.userId, "avatar-01"]] : []))),
           dealAttempt: 0,
           rounds: 7,
           startsAt: clock() + 60 * 60_000

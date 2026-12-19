@@ -27,9 +27,9 @@ const IN_CONTROL: SeatControl = { control: "player", timeoutsInARow: 0 };
 const PLAY: TableMoment = { kind: "play" };
 
 const SEATS: readonly [SeatAtTable, SeatAtTable, SeatAtTable, SeatAtTable] = [
-  { kind: "user", seat: 0, userId: "ann", displayName: "Ann", control: IN_CONTROL, presence: "online" },
-  { kind: "user", seat: 1, userId: "ben", displayName: "Ben", control: { control: "autopilot" }, presence: "offline" },
-  { kind: "user", seat: 2, userId: "cid", displayName: "Cid", control: { control: "player", timeoutsInARow: 1 }, presence: "offline" },
+  { kind: "user", seat: 0, userId: "ann", displayName: "Ann", avatar: "avatar-03", control: IN_CONTROL, presence: "online" },
+  { kind: "user", seat: 1, userId: "ben", displayName: "Ben", avatar: "custom:ben:17", control: { control: "autopilot" }, presence: "offline" },
+  { kind: "user", seat: 2, userId: "cid", displayName: "Cid", avatar: "avatar-01", control: { control: "player", timeoutsInARow: 1 }, presence: "offline" },
   { kind: "filler", seat: 3 }
 ];
 
@@ -148,13 +148,13 @@ describe("publicTableView: what anyone may see of a table", () => {
   const state = freshGame();
   const view = publicTableView(KEY, SEATS, createPublicSnapshot(state), PLAY);
 
-  it("names the table and shows each person's name, control and presence", () => {
+  it("names the table and shows each person's name, picture, control and presence", () => {
     expect(view).toMatchObject(KEY);
     expect(view.seats[0]).toEqual({
-      kind: "user", seat: 0, userId: "ann", displayName: "Ann", control: "player", presence: "online",
+      kind: "user", seat: 0, userId: "ann", displayName: "Ann", avatar: "avatar-03", control: "player", presence: "online",
       bid: -1, tricksWon: 0, points: 0, handCount: 7
     });
-    expect(view.seats[1]).toMatchObject({ userId: "ben", control: "autopilot", presence: "offline" });
+    expect(view.seats[1]).toMatchObject({ userId: "ben", avatar: "custom:ben:17", control: "autopilot", presence: "offline" });
     expect(view.seats[2]).toMatchObject({ userId: "cid", control: "player", presence: "offline" });
   });
 

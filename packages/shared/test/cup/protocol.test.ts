@@ -29,9 +29,9 @@ const SEED = Uint8Array.from({ length: 32 }, (_, i) => (i * 29 + 3) & 0xff);
 const KEY: TableKey = { cupId: "cup-2026-W51", stage: 0, tableNo: 7 };
 
 const SEATS: readonly [SeatAtTable, SeatAtTable, SeatAtTable, SeatAtTable] = [
-  { kind: "user", seat: 0, userId: "ann", displayName: "Ann", control: { control: "player", timeoutsInARow: 0 }, presence: "online" },
-  { kind: "user", seat: 1, userId: "ben", displayName: "Ben", control: { control: "player", timeoutsInARow: 1 }, presence: "offline" },
-  { kind: "user", seat: 2, userId: "cid", displayName: "Cid", control: { control: "player", timeoutsInARow: 0 }, presence: "offline" },
+  { kind: "user", seat: 0, userId: "ann", displayName: "Ann", avatar: "avatar-03", control: { control: "player", timeoutsInARow: 0 }, presence: "online" },
+  { kind: "user", seat: 1, userId: "ben", displayName: "Ben", avatar: "custom:ben:17", control: { control: "player", timeoutsInARow: 1 }, presence: "offline" },
+  { kind: "user", seat: 2, userId: "cid", displayName: "Cid", avatar: "avatar-01", control: { control: "player", timeoutsInARow: 0 }, presence: "offline" },
   { kind: "filler", seat: 3 }
 ];
 
@@ -424,6 +424,14 @@ describe("what a connection that watches is sent", () => {
     // One tile is on the table: the counts of the four hands are public, the hands are not.
     expect(message.view.seats.map((at) => at.handCount).sort()).toEqual([6, 7, 7, 7]);
     expect(JSON.stringify(message)).not.toContain("hand\"");
+  });
+
+  it("carries each person's avatar key with the seat, and a seat without one is refused", () => {
+    const message = overTheWire(publicMessage()) as PublicTableMessage;
+    expect(message.view.seats.map((at) => (at.kind === "user" ? at.avatar : null))).toEqual(["avatar-03", "custom:ben:17", "avatar-01", null]);
+    const [first, ...rest] = message.view.seats;
+    const { avatar: _avatar, ...bare } = first as Extract<typeof first, { kind: "user" }>;
+    expect(tableServerMessageSchema.safeParse({ ...message, view: { ...message.view, seats: [bare, ...rest] } }).success).toBe(false);
   });
 
   it("has no place for a hand: one that carries a viewer's part is not a public message at all", () => {

@@ -513,6 +513,7 @@ export class CupConductor {
       table: table.table,
       masterSeed: stage.masterSeed,
       displayNames: table.displayNames,
+      avatars: table.avatars,
       dealAttempt: claimed.dealAttempt,
       rounds: stage.stage.rounds,
       startsAt: opening.kind === "start" ? opening.startsAt : stage.startsAt

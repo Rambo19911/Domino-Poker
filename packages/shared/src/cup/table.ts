@@ -26,10 +26,12 @@ export interface TableKey {
 
 /**
  * A seat while the match is played. A person's seat has a name frozen at the
- * draw, control and presence; a bot's seat has none of them.
+ * draw, the account's avatar key (a preset id, or `custom:<userId>:<version>`
+ * for an uploaded picture: the key the multiplayer seats carry), control and
+ * presence; a bot's seat has none of them.
  */
 export type SeatAtTable =
-  | (UserSeat & { readonly displayName: string; readonly control: SeatControl; readonly presence: Presence })
+  | (UserSeat & { readonly displayName: string; readonly avatar: string; readonly control: SeatControl; readonly presence: Presence })
   | FillerSeat;
 
 /** What one seat did in one round. */
@@ -89,7 +91,7 @@ interface SeatAtPlay {
 }
 
 export type SeatView =
-  | (UserSeat & { readonly displayName: string; readonly control: Control; readonly presence: Presence } & SeatAtPlay)
+  | (UserSeat & { readonly displayName: string; readonly avatar: string; readonly control: Control; readonly presence: Presence } & SeatAtPlay)
   | (FillerSeat & SeatAtPlay);
 
 /**
@@ -188,6 +190,7 @@ export function publicTableView(
           seat: seat.seat,
           userId: seat.userId,
           displayName: seat.displayName,
+          avatar: seat.avatar,
           control: seat.control.control,
           presence: seat.presence,
           ...atPlay
