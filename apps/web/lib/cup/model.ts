@@ -17,6 +17,15 @@ export interface CupStageRow {
   readonly stage: cup.Stage;
   /** An estimate of the stage's length in minutes. No stage has a time limit. */
   readonly minutes: number;
+  /** How far the stage has come, once the cup is drawn; null while the path is the plan's. */
+  readonly progress: StageProgress | null;
+}
+
+export interface StageProgress {
+  readonly state: cup.SummaryStage["state"];
+  readonly tablesDone: number;
+  /** When play starts at its tables; null until it is drawn. */
+  readonly startsAt: number | null;
 }
 
 export interface CupPrize {
@@ -87,6 +96,10 @@ export interface CupModel {
   /** How many players the cup still needs to be played at all. */
   readonly missingPlayers: number;
   readonly stages: readonly CupStageRow[];
+  /** The stage being played, once the cup is drawn; null before the first and after the last. */
+  readonly current: number | null;
+  /** People still in the cup; null until it is drawn. */
+  readonly stillIn: number | null;
   /** An estimate of the whole cup for one who plays every stage: the stages and the waits before them, in minutes. */
   readonly finalistMinutes: number;
   /** Null for a guest. */
@@ -103,15 +116,26 @@ export function serverInstant(view: cup.CupView): number {
 
 const WEEK_IN_ID = /-W(\d{1,2})$/u;
 
-export function cupModel(view: cup.CupView): CupModel {
+/**
+ * `played`: the cup whose stages are played, from the live summary. When it is
+ * this cup, the path is the one it plays: each stage's own rounds and tables
+ * (a stage may be shortened) and how far it has come. Else the plan's.
+ */
+export function cupModel(view: cup.CupView, played: cup.PlayedCup | null = null): CupModel {
   const summary = view.cup;
   const { phase, player } = cup.cupStatus(view);
   const drawn = phase === "starting" || phase === "running" || phase === "finished";
   const field = drawn ? summary.checkedIn : summary.entries;
   const { minField, prizeWeights, estimatedRoundMinutes, gapMs } = cup.CUP_CONFIG;
-  const stages = cup
-    .plan(Math.max(field, minField))
-    .map((stage) => ({ stage, minutes: stage.rounds * estimatedRoundMinutes }));
+  const ours = played !== null && played.cupId === summary.id ? played : null;
+  const stages: CupStageRow[] =
+    ours === null
+      ? cup.plan(Math.max(field, minField)).map((stage) => ({ stage, minutes: stage.rounds * estimatedRoundMinutes, progress: null }))
+      : ours.stages.map(({ state, tablesDone, startsAt, ...stage }) => ({
+          stage,
+          minutes: stage.rounds * estimatedRoundMinutes,
+          progress: { state, tablesDone, startsAt }
+        }));
   return {
     id: summary.id,
     week: weekOf(summary.id),
@@ -129,6 +153,8 @@ export function cupModel(view: cup.CupView): CupModel {
     field,
     missingPlayers: Math.max(0, minField - field),
     stages,
+    current: ours?.current ?? null,
+    stillIn: ours?.stillIn ?? null,
     finalistMinutes: stages.reduce((sum, row) => sum + row.minutes + gapMs / 60_000, 0),
     balance: view.me?.balance ?? null,
     balanceAfterFee: view.me === undefined ? null : view.me.balance - summary.entryFee,

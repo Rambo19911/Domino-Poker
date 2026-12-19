@@ -2,7 +2,18 @@ import { cup } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { cupModel } from "../../lib/cup/model";
+import STARTED_101 from "./live/frames-cup-start.json";
 import { FEE, LAST_PAID, LAST_REFUNDED, lastAs, OPENS, START, viewOf } from "./views";
+
+/** The `played` part of the summary the server sent when the cup started: the delta that put it there. */
+function playedOf(frames: readonly unknown[]): cup.PlayedCup {
+  for (const frame of frames) {
+    const delta = frame as { type: string; topic?: string; ops?: { p: unknown[]; v: unknown }[] };
+    const op = delta.type === "CUP_DELTA" && delta.topic === "summary" ? delta.ops?.find((each) => each.p[0] === "played") : undefined;
+    if (op !== undefined) return op.v as cup.PlayedCup;
+  }
+  throw new Error("no played cup was recorded");
+}
 
 describe("cupModel: everything the cup's screens draw, from one view", () => {
   it("names the cup, its week and its instants", () => {
@@ -74,6 +85,44 @@ describe("cupModel: everything the cup's screens draw, from one view", () => {
       ["semifinals", 16],
       ["final", 4]
     ]);
+  });
+
+  it("draws the path the cup plays once it is drawn: the stages' own rounds and tables, how far each is, and which one runs", () => {
+    // `played` as the server sent it for a field of 101, then a short cup's later stages.
+    const view = viewOf({ entries: 101, checkedIn: 101, state: "running", now: START + 60_000 });
+    const played = { ...playedOf(STARTED_101), cupId: view.cup.id };
+    const short = {
+      ...played,
+      current: 1,
+      stages: played.stages.map((stage, index) =>
+        index === 0 ? { ...stage, state: "complete" as const, tablesDone: stage.tables } : index === 1 ? { ...stage, state: "running" as const, rounds: 1, startsAt: START + 9_000 } : { ...stage, rounds: 1 }
+      )
+    };
+
+    const model = cupModel(view, short);
+
+    expect(model.stages.map((row) => [row.stage.name, row.stage.rounds, row.stage.tables, row.progress?.state])).toEqual([
+      ["heats", 7, 26, "complete"],
+      ["roundOf", 1, 8, "running"],
+      ["semifinals", 1, 4, "pending"],
+      ["final", 1, 1, "pending"]
+    ]);
+    expect(model.stages[1]?.minutes).toBeCloseTo(cup.CUP_CONFIG.estimatedRoundMinutes);
+    expect(model.stages[0]?.progress).toEqual({ state: "complete", tablesDone: 26, startsAt: played.stages[0]!.startsAt });
+    expect(model.current).toBe(1);
+    expect(model.stillIn).toBe(played.stillIn);
+  });
+
+  it("keeps the plan's path when what is played is another cup's", () => {
+    const played = playedOf(STARTED_101);
+    const model = cupModel(viewOf({ entries: 22 }), played);
+    expect(model.stages.map((row) => [row.stage.players, row.progress])).toEqual([
+      [22, null],
+      [8, null],
+      [4, null]
+    ]);
+    expect(model.current).toBeNull();
+    expect(model.stillIn).toBeNull();
   });
 
   it("the field is the checked-in one from the start instant on: while it is drawn, played and over", () => {

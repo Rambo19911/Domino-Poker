@@ -1,0 +1,404 @@
+[
+ {
+  "type": "CUP_LIVE_ERROR",
+  "code": "CUP_LIVE_SIGN_IN_REQUIRED"
+ },
+ {
+  "type": "CUP_SNAPSHOT",
+  "v": 1797653216869001,
+  "now": 1797653249499,
+  "topic": "summary",
+  "data": {
+   "cup": {
+    "id": "cup-2026-W53",
+    "game": "poker",
+    "localStart": "2027-01-02T20:00",
+    "timeZone": "Europe/Riga",
+    "startsAt": 1798912800000,
+    "checkInOpensAt": 1798911900000,
+    "state": "registration",
+    "entryFee": 20000,
+    "guarantee": 200000,
+    "entries": 0,
+    "checkedIn": 0,
+    "prizePool": 200000,
+    "prizes": [
+     100000,
+     50000,
+     30000,
+     20000
+    ],
+    "seedCommitment": null,
+    "cancelReason": null
+   },
+   "last": {
+    "id": "cup-2026-W52",
+    "localStart": "2026-12-19T05:08",
+    "timeZone": "Europe/Riga",
+    "startsAt": 1797649680000,
+    "fieldSize": 9,
+    "state": "paid",
+    "prizePool": 380000,
+    "places": [
+     {
+      "place": 1,
+      "name": "cup_p4",
+      "prize": 190000
+     },
+     {
+      "place": 2,
+      "name": "cup_p3",
+      "prize": 95000
+     },
+     {
+      "place": 3,
+      "name": "cup_owner",
+      "prize": 57000
+     },
+     {
+      "place": 4,
+      "name": "cup_phone",
+      "prize": 38000
+     }
+    ],
+    "seedCommitment": "76a1b07b65397c18692917ce8e13d96ae1857f5028a9ac09b593c31d7d89cc50",
+    "seed": "8ab44e0750926ab2e1714ff6ad7d3c833b1f1fa67ee0a730c7749904fdda92b6"
+   },
+   "played": {
+    "cupId": "cup-2026-W52",
+    "state": "paid",
+    "stages": [
+     {
+      "index": 0,
+      "players": 9,
+      "tables": 3,
+      "rounds": 7,
+      "rule": "heats",
+      "name": "heats",
+      "lucky": 1,
+      "bots": 3,
+      "state": "complete",
+      "startsAt": 1797649740006,
+      "tablesDone": 3
+     },
+     {
+      "index": 1,
+      "players": 4,
+      "tables": 1,
+      "rounds": 6,
+      "rule": "final",
+      "name": "final",
+      "bots": 0,
+      "state": "complete",
+      "startsAt": 1797650384236,
+      "tablesDone": 1
+     }
+    ],
+    "current": null,
+    "stillIn": 0
+   }
+  }
+ },
+ {
+  "type": "CUP_SNAPSHOT",
+  "v": 1797653216869002,
+  "now": 1797653249499,
+  "topic": "race",
+  "data": {
+   "cupId": "cup-2026-W52",
+   "lucky": 1,
+   "tables": 3,
+   "tablesDone": 3,
+   "final": true,
+   "rows": [
+    {
+     "u": "29a5e273-817b-4a0f-861e-fb9176836a59",
+     "n": "cup_phone",
+     "a": "avatar-01",
+     "t": 3,
+     "pts": 85,
+     "live": false
+    },
+    {
+     "u": "5346ce33-2d72-4c07-9f1e-d27d367cc8f0",
+     "n": "fill-2026-w52-03",
+     "a": "avatar-01",
+     "t": 1,
+     "pts": 75,
+     "live": false
+    },
+    {
+     "u": "4703e987-f54c-41e9-9625-d873da49bc69",
+     "n": "fill-2026-w52-01",
+     "a": "avatar-01",
+     "t": 2,
+     "pts": 70,
+     "live": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "CUP_SNAPSHOT",
+  "v": 1797653216869003,
+  "now": 1797653249499,
+  "topic": "stage:0",
+  "data": {
+   "cupId": "cup-2026-W52",
+   "stage": 0,
+   "players": [
+    {
+     "u": "64af7426-a824-42a2-928e-bf1f4bc10c07",
+     "n": "fill-2026-w52-02",
+     "a": "avatar-01"
+    },
+    {
+     "u": "3d50b6b1-cff5-43a1-b2a6-03ccdafc239d",
+     "n": "cup_owner",
+     "a": "custom:3d50b6b1-cff5-43a1-b2a6-03ccdafc239d:1797651933289"
+    },
+    {
+     "u": "5346ce33-2d72-4c07-9f1e-d27d367cc8f0",
+     "n": "fill-2026-w52-03",
+     "a": "avatar-01"
+    },
+    {
+     "u": "9c30c5cb-bcf6-4cf7-bca3-a8eda1b827e9",
+     "n": "cup_p2",
+     "a": "avatar-01"
+    },
+    {
+     "u": "4703e987-f54c-41e9-9625-d873da49bc69",
+     "n": "fill-2026-w52-01",
+     "a": "avatar-01"
+    },
+    {
+     "u": "97493d0b-8772-4894-ad7e-7dac41afe3e4",
+     "n": "cup_p3",
+     "a": "avatar-01"
+    },
+    {
+     "u": "29a5e273-817b-4a0f-861e-fb9176836a59",
+     "n": "cup_phone",
+     "a": "avatar-01"
+    },
+    {
+     "u": "cbe391ee-3915-434e-813b-7dfd00060659",
+     "n": "cup_p4",
+     "a": "avatar-01"
+    },
+    {
+     "u": "17870f53-8b83-43a8-8c59-9bb4030f9861",
+     "n": "cup_p1",
+     "a": "avatar-01"
+    }
+   ],
+   "tables": [
+    {
+     "no": 1,
+     "st": "done",
+     "r": 7,
+     "w": 0,
+     "s": [
+      {
+       "p": 0,
+       "pts": 35,
+       "pl": 3,
+       "f": "out"
+      },
+      {
+       "p": 1,
+       "pts": 110,
+       "pl": 1,
+       "f": "through"
+      },
+      {
+       "p": 2,
+       "pts": 75,
+       "pl": 2,
+       "f": "out"
+      },
+      {
+       "p": null,
+       "pts": 70
+      }
+     ]
+    },
+    {
+     "no": 2,
+     "st": "done",
+     "r": 7,
+     "w": 0,
+     "s": [
+      {
+       "p": 3,
+       "pts": 70,
+       "pl": 3,
+       "f": "out"
+      },
+      {
+       "p": 4,
+       "pts": 70,
+       "pl": 2,
+       "f": "out"
+      },
+      {
+       "p": 5,
+       "pts": 95,
+       "pl": 1,
+       "f": "through"
+      },
+      {
+       "p": null,
+       "pts": 120
+      }
+     ]
+    },
+    {
+     "no": 3,
+     "st": "done",
+     "r": 7,
+     "w": 0,
+     "s": [
+      {
+       "p": 6,
+       "pts": 85,
+       "pl": 2,
+       "f": "through"
+      },
+      {
+       "p": 7,
+       "pts": 110,
+       "pl": 1,
+       "f": "through"
+      },
+      {
+       "p": 8,
+       "pts": 80,
+       "pl": 3,
+       "f": "out"
+      },
+      {
+       "p": null,
+       "pts": 5
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "type": "CUP_CHAMPIONS_LIST",
+  "requestId": "champions-1",
+  "rows": [
+   {
+    "cupId": "cup-2026-W52",
+    "localStart": "2026-12-19T05:08",
+    "timeZone": "Europe/Riga",
+    "fieldSize": 9,
+    "u": "cbe391ee-3915-434e-813b-7dfd00060659",
+    "n": "cup_p4",
+    "a": "avatar-01",
+    "prize": 190000
+   },
+   {
+    "cupId": "cup-2026-W51",
+    "localStart": "2026-12-19T04:14",
+    "timeZone": "Europe/Riga",
+    "fieldSize": 9,
+    "u": "cbe391ee-3915-434e-813b-7dfd00060659",
+    "n": "cup_p4",
+    "a": "avatar-01",
+    "prize": 190000
+   }
+  ]
+ },
+ {
+  "type": "CUP_PLAYERS_PAGE",
+  "requestId": "players-1",
+  "rows": [
+   {
+    "u": "3d50b6b1-cff5-43a1-b2a6-03ccdafc239d",
+    "n": "cup_owner",
+    "a": "custom:3d50b6b1-cff5-43a1-b2a6-03ccdafc239d:1797651933289",
+    "state": "finalist",
+    "stage": 1,
+    "tableNo": 1,
+    "place": 3
+   },
+   {
+    "u": "17870f53-8b83-43a8-8c59-9bb4030f9861",
+    "n": "cup_p1",
+    "a": "avatar-01",
+    "state": "eliminated",
+    "stage": 0,
+    "tableNo": 3,
+    "place": null
+   },
+   {
+    "u": "9c30c5cb-bcf6-4cf7-bca3-a8eda1b827e9",
+    "n": "cup_p2",
+    "a": "avatar-01",
+    "state": "eliminated",
+    "stage": 0,
+    "tableNo": 2,
+    "place": null
+   },
+   {
+    "u": "97493d0b-8772-4894-ad7e-7dac41afe3e4",
+    "n": "cup_p3",
+    "a": "avatar-01",
+    "state": "finalist",
+    "stage": 1,
+    "tableNo": 1,
+    "place": 2
+   },
+   {
+    "u": "cbe391ee-3915-434e-813b-7dfd00060659",
+    "n": "cup_p4",
+    "a": "avatar-01",
+    "state": "finalist",
+    "stage": 1,
+    "tableNo": 1,
+    "place": 1
+   },
+   {
+    "u": "29a5e273-817b-4a0f-861e-fb9176836a59",
+    "n": "cup_phone",
+    "a": "avatar-01",
+    "state": "finalist",
+    "stage": 1,
+    "tableNo": 1,
+    "place": 4
+   },
+   {
+    "u": "4703e987-f54c-41e9-9625-d873da49bc69",
+    "n": "fill-2026-w52-01",
+    "a": "avatar-01",
+    "state": "eliminated",
+    "stage": 0,
+    "tableNo": 2,
+    "place": null
+   },
+   {
+    "u": "64af7426-a824-42a2-928e-bf1f4bc10c07",
+    "n": "fill-2026-w52-02",
+    "a": "avatar-01",
+    "state": "eliminated",
+    "stage": 0,
+    "tableNo": 1,
+    "place": null
+   },
+   {
+    "u": "5346ce33-2d72-4c07-9f1e-d27d367cc8f0",
+    "n": "fill-2026-w52-03",
+    "a": "avatar-01",
+    "state": "eliminated",
+    "stage": 0,
+    "tableNo": 1,
+    "place": null
+   }
+  ],
+  "next": null
+ }
+]

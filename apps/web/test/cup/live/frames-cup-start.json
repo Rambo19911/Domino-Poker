@@ -1,0 +1,2457 @@
+[
+ {
+  "type": "CUP_TABLE",
+  "v": 4294967299,
+  "serverNow": 1797653535224,
+  "events": [],
+  "view": {
+   "cupId": "cup-2026-W53",
+   "stage": 0,
+   "tableNo": 9,
+   "moment": {
+    "kind": "play"
+   },
+   "seats": [
+    {
+     "kind": "user",
+     "seat": 0,
+     "userId": "a614c2f1-d73c-4c10-ae88-a71614163034",
+     "displayName": "fill-2026-w53-74",
+     "control": "player",
+     "presence": "offline",
+     "bid": -1,
+     "tricksWon": 0,
+     "points": 0,
+     "handCount": 7
+    },
+    {
+     "kind": "user",
+     "seat": 1,
+     "userId": "17870f53-8b83-43a8-8c59-9bb4030f9861",
+     "displayName": "cup_p1",
+     "control": "player",
+     "presence": "online",
+     "bid": -1,
+     "tricksWon": 0,
+     "points": 0,
+     "handCount": 7
+    },
+    {
+     "kind": "user",
+     "seat": 2,
+     "userId": "d2645109-cc55-4207-b409-745cd535835e",
+     "displayName": "fill-2026-w53-80",
+     "control": "player",
+     "presence": "offline",
+     "bid": -1,
+     "tricksWon": 0,
+     "points": 0,
+     "handCount": 7
+    },
+    {
+     "kind": "user",
+     "seat": 3,
+     "userId": "7507f691-f878-4b5d-9fb2-fbc73f581ef4",
+     "displayName": "fill-2026-w53-77",
+     "control": "player",
+     "presence": "offline",
+     "bid": -1,
+     "tricksWon": 0,
+     "points": 0,
+     "handCount": 7
+    }
+   ],
+   "game": {
+    "phase": "bidding",
+    "currentRound": 1,
+    "totalRounds": 7,
+    "dealerIndex": 0,
+    "currentPlayerIndex": 1,
+    "trickLeaderIndex": 0,
+    "isTrumpLead": false,
+    "isAceLead": false,
+    "currentTrick": [],
+    "completedTricks": [],
+    "trickWinners": [],
+    "trickValidations": [],
+    "eventSeq": 1,
+    "turnId": "1.1",
+    "deadlineAt": 1797653553011
+   },
+   "you": {
+    "seat": 1,
+    "hand": [
+     {
+      "side1": 3,
+      "side2": 6
+     },
+     {
+      "side1": 4,
+      "side2": 4
+     },
+     {
+      "side1": 2,
+      "side2": 2
+     },
+     {
+      "side1": 2,
+      "side2": 3
+     },
+     {
+      "side1": 2,
+      "side2": 4
+     },
+     {
+      "side1": 2,
+      "side2": 5
+     },
+     {
+      "side1": 2,
+      "side2": 6
+     }
+    ]
+   }
+  }
+ },
+ {
+  "type": "CUP_SNAPSHOT",
+  "v": 1797653216869007,
+  "now": 1797653535225,
+  "topic": "summary",
+  "data": {
+   "cup": {
+    "id": "cup-2026-W53",
+    "game": "poker",
+    "localStart": "2026-12-19T06:11",
+    "timeZone": "Europe/Riga",
+    "startsAt": 1797653460000,
+    "checkInOpensAt": 1797652560000,
+    "state": "check_in",
+    "entryFee": 20000,
+    "guarantee": 200000,
+    "entries": 101,
+    "checkedIn": 101,
+    "prizePool": 2220000,
+    "prizes": [
+     1110000,
+     555000,
+     333000,
+     222000
+    ],
+    "seedCommitment": "c56d181ff18b812822ff471acd0b6d8de51a2efeb3bf126e768fdd5129519d48",
+    "cancelReason": null
+   },
+   "last": {
+    "id": "cup-2026-W52",
+    "localStart": "2026-12-19T05:08",
+    "timeZone": "Europe/Riga",
+    "startsAt": 1797649680000,
+    "fieldSize": 9,
+    "state": "paid",
+    "prizePool": 380000,
+    "places": [
+     {
+      "place": 1,
+      "name": "cup_p4",
+      "prize": 190000
+     },
+     {
+      "place": 2,
+      "name": "cup_p3",
+      "prize": 95000
+     },
+     {
+      "place": 3,
+      "name": "cup_owner",
+      "prize": 57000
+     },
+     {
+      "place": 4,
+      "name": "cup_phone",
+      "prize": 38000
+     }
+    ],
+    "seedCommitment": "76a1b07b65397c18692917ce8e13d96ae1857f5028a9ac09b593c31d7d89cc50",
+    "seed": "8ab44e0750926ab2e1714ff6ad7d3c833b1f1fa67ee0a730c7749904fdda92b6"
+   },
+   "played": {
+    "cupId": "cup-2026-W52",
+    "state": "paid",
+    "stages": [
+     {
+      "index": 0,
+      "players": 9,
+      "tables": 3,
+      "rounds": 7,
+      "rule": "heats",
+      "name": "heats",
+      "lucky": 1,
+      "bots": 3,
+      "state": "complete",
+      "startsAt": 1797649740006,
+      "tablesDone": 3
+     },
+     {
+      "index": 1,
+      "players": 4,
+      "tables": 1,
+      "rounds": 6,
+      "rule": "final",
+      "name": "final",
+      "bots": 0,
+      "state": "complete",
+      "startsAt": 1797650384236,
+      "tablesDone": 1
+     }
+    ],
+    "current": null,
+    "stillIn": 0
+   }
+  }
+ },
+ {
+  "type": "CUP_SNAPSHOT",
+  "v": 1797653216869002,
+  "now": 1797653535225,
+  "topic": "race",
+  "data": {
+   "cupId": "cup-2026-W52",
+   "lucky": 1,
+   "tables": 3,
+   "tablesDone": 3,
+   "final": true,
+   "rows": [
+    {
+     "u": "29a5e273-817b-4a0f-861e-fb9176836a59",
+     "n": "cup_phone",
+     "a": "avatar-01",
+     "t": 3,
+     "pts": 85,
+     "live": false
+    },
+    {
+     "u": "5346ce33-2d72-4c07-9f1e-d27d367cc8f0",
+     "n": "fill-2026-w52-03",
+     "a": "avatar-01",
+     "t": 1,
+     "pts": 75,
+     "live": false
+    },
+    {
+     "u": "4703e987-f54c-41e9-9625-d873da49bc69",
+     "n": "fill-2026-w52-01",
+     "a": "avatar-01",
+     "t": 2,
+     "pts": 70,
+     "live": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "CUP_SNAPSHOT",
+  "topic": "me",
+  "v": 1797653216869006,
+  "now": 1797653278899,
+  "data": {
+   "status": {
+    "phase": "check_in",
+    "player": {
+     "code": "checked_in",
+     "startsAt": 1797653460000
+    }
+   },
+   "account": {
+    "entry": {
+     "state": "checked_in",
+     "attempt": 1
+    },
+    "balance": 40000,
+    "actions": {
+     "register": {
+      "allowed": false,
+      "reason": "CUP_ALREADY_REGISTERED"
+     },
+     "withdraw": {
+      "allowed": false,
+      "reason": "CUP_WITHDRAW_CLOSED"
+     },
+     "checkIn": {
+      "allowed": false,
+      "reason": "CUP_ALREADY_CHECKED_IN"
+     }
+    },
+    "last": {
+     "kind": "eliminated",
+     "stage": 0
+    }
+   },
+   "seat": null
+  }
+ },
+ {
+  "type": "CUP_SNAPSHOT",
+  "v": 1797653216869003,
+  "now": 1797653535225,
+  "topic": "stage:0",
+  "data": {
+   "cupId": "cup-2026-W52",
+   "stage": 0,
+   "players": [
+    {
+     "u": "64af7426-a824-42a2-928e-bf1f4bc10c07",
+     "n": "fill-2026-w52-02",
+     "a": "avatar-01"
+    },
+    {
+     "u": "3d50b6b1-cff5-43a1-b2a6-03ccdafc239d",
+     "n": "cup_owner",
+     "a": "custom:3d50b6b1-cff5-43a1-b2a6-03ccdafc239d:1797651933289"
+    },
+    {
+     "u": "5346ce33-2d72-4c07-9f1e-d27d367cc8f0",
+     "n": "fill-2026-w52-03",
+     "a": "avatar-01"
+    },
+    {
+     "u": "9c30c5cb-bcf6-4cf7-bca3-a8eda1b827e9",
+     "n": "cup_p2",
+     "a": "avatar-01"
+    },
+    {
+     "u": "4703e987-f54c-41e9-9625-d873da49bc69",
+     "n": "fill-2026-w52-01",
+     "a": "avatar-01"
+    },
+    {
+     "u": "97493d0b-8772-4894-ad7e-7dac41afe3e4",
+     "n": "cup_p3",
+     "a": "avatar-01"
+    },
+    {
+     "u": "29a5e273-817b-4a0f-861e-fb9176836a59",
+     "n": "cup_phone",
+     "a": "avatar-01"
+    },
+    {
+     "u": "cbe391ee-3915-434e-813b-7dfd00060659",
+     "n": "cup_p4",
+     "a": "avatar-01"
+    },
+    {
+     "u": "17870f53-8b83-43a8-8c59-9bb4030f9861",
+     "n": "cup_p1",
+     "a": "avatar-01"
+    }
+   ],
+   "tables": [
+    {
+     "no": 1,
+     "st": "done",
+     "r": 7,
+     "w": 0,
+     "s": [
+      {
+       "p": 0,
+       "pts": 35,
+       "pl": 3,
+       "f": "out"
+      },
+      {
+       "p": 1,
+       "pts": 110,
+       "pl": 1,
+       "f": "through"
+      },
+      {
+       "p": 2,
+       "pts": 75,
+       "pl": 2,
+       "f": "out"
+      },
+      {
+       "p": null,
+       "pts": 70
+      }
+     ]
+    },
+    {
+     "no": 2,
+     "st": "done",
+     "r": 7,
+     "w": 0,
+     "s": [
+      {
+       "p": 3,
+       "pts": 70,
+       "pl": 3,
+       "f": "out"
+      },
+      {
+       "p": 4,
+       "pts": 70,
+       "pl": 2,
+       "f": "out"
+      },
+      {
+       "p": 5,
+       "pts": 95,
+       "pl": 1,
+       "f": "through"
+      },
+      {
+       "p": null,
+       "pts": 120
+      }
+     ]
+    },
+    {
+     "no": 3,
+     "st": "done",
+     "r": 7,
+     "w": 0,
+     "s": [
+      {
+       "p": 6,
+       "pts": 85,
+       "pl": 2,
+       "f": "through"
+      },
+      {
+       "p": 7,
+       "pts": 110,
+       "pl": 1,
+       "f": "through"
+      },
+      {
+       "p": 8,
+       "pts": 80,
+       "pl": 3,
+       "f": "out"
+      },
+      {
+       "p": null,
+       "pts": 5
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "type": "CUP_CHAMPIONS_LIST",
+  "requestId": "champions-1",
+  "rows": [
+   {
+    "cupId": "cup-2026-W52",
+    "localStart": "2026-12-19T05:08",
+    "timeZone": "Europe/Riga",
+    "fieldSize": 9,
+    "u": "cbe391ee-3915-434e-813b-7dfd00060659",
+    "n": "cup_p4",
+    "a": "avatar-01",
+    "prize": 190000
+   },
+   {
+    "cupId": "cup-2026-W51",
+    "localStart": "2026-12-19T04:14",
+    "timeZone": "Europe/Riga",
+    "fieldSize": 9,
+    "u": "cbe391ee-3915-434e-813b-7dfd00060659",
+    "n": "cup_p4",
+    "a": "avatar-01",
+    "prize": 190000
+   }
+  ]
+ },
+ {
+  "type": "CUP_PLAYERS_PAGE",
+  "requestId": "players-1",
+  "rows": [
+   {
+    "u": "17870f53-8b83-43a8-8c59-9bb4030f9861",
+    "n": "cup_p1",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 9,
+    "place": null
+   },
+   {
+    "u": "9c30c5cb-bcf6-4cf7-bca3-a8eda1b827e9",
+    "n": "cup_p2",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 21,
+    "place": null
+   },
+   {
+    "u": "d7907de3-9f61-4a3e-b003-14b6312efc28",
+    "n": "fill-2026-w53-01",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 20,
+    "place": null
+   },
+   {
+    "u": "4299cb7b-3bcc-4555-bc3f-ead79963820d",
+    "n": "fill-2026-w53-02",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 7,
+    "place": null
+   },
+   {
+    "u": "25a9bfb2-5729-4fe1-bbd7-f9b1f63b621a",
+    "n": "fill-2026-w53-03",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 14,
+    "place": null
+   },
+   {
+    "u": "55a92971-b129-41e1-91d0-b7db7040e93a",
+    "n": "fill-2026-w53-04",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 17,
+    "place": null
+   },
+   {
+    "u": "1741b857-bac1-4269-8dac-894a7b3ce8c0",
+    "n": "fill-2026-w53-05",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 7,
+    "place": null
+   },
+   {
+    "u": "6f8e1443-9b7f-4a1e-8511-0067eb678f40",
+    "n": "fill-2026-w53-06",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 16,
+    "place": null
+   },
+   {
+    "u": "89ff86a7-518f-4954-aac9-b1dd181c3cca",
+    "n": "fill-2026-w53-07",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 15,
+    "place": null
+   },
+   {
+    "u": "9b19f232-af94-452e-a4e8-d86b7b3c1163",
+    "n": "fill-2026-w53-08",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 26,
+    "place": null
+   },
+   {
+    "u": "258e5fc4-a7e2-48dc-a6ac-a4fc473cb1ba",
+    "n": "fill-2026-w53-09",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 8,
+    "place": null
+   },
+   {
+    "u": "53c6ba5d-8ac3-4ee2-bacc-3a79cb768def",
+    "n": "fill-2026-w53-10",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 23,
+    "place": null
+   },
+   {
+    "u": "7366c8e0-6a82-477a-96d3-c180127e42bb",
+    "n": "fill-2026-w53-11",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 20,
+    "place": null
+   },
+   {
+    "u": "9afbab0c-5c51-4796-ad3a-7599ad7313f1",
+    "n": "fill-2026-w53-12",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 1,
+    "place": null
+   },
+   {
+    "u": "96659971-f4bb-4acd-abf3-378ea780eadb",
+    "n": "fill-2026-w53-13",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 12,
+    "place": null
+   },
+   {
+    "u": "aa70a941-f841-4c89-ab3d-c94fc6e4f9bb",
+    "n": "fill-2026-w53-14",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 19,
+    "place": null
+   },
+   {
+    "u": "0d04ca5f-07e0-4bcb-9478-9834bdacfbea",
+    "n": "fill-2026-w53-15",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 23,
+    "place": null
+   },
+   {
+    "u": "ebebb0d5-3445-473b-b2dd-48bcdac3a100",
+    "n": "fill-2026-w53-16",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 1,
+    "place": null
+   },
+   {
+    "u": "b30855a2-6735-4022-b97d-a2852ba66a7a",
+    "n": "fill-2026-w53-17",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 7,
+    "place": null
+   },
+   {
+    "u": "430f8241-11d7-4a37-96d2-8baf771b0607",
+    "n": "fill-2026-w53-18",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 23,
+    "place": null
+   },
+   {
+    "u": "e7c0a9eb-4be5-4263-975d-e85379e8519d",
+    "n": "fill-2026-w53-19",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 24,
+    "place": null
+   },
+   {
+    "u": "63d2a89f-f56d-4bd0-9c4c-dd268b1894e6",
+    "n": "fill-2026-w53-20",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 3,
+    "place": null
+   },
+   {
+    "u": "79dfbde8-77ad-4449-ad55-cdba1cbf1d92",
+    "n": "fill-2026-w53-21",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 17,
+    "place": null
+   },
+   {
+    "u": "3053eaa4-cddb-432f-99ed-67b1d7b87dd1",
+    "n": "fill-2026-w53-22",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 13,
+    "place": null
+   },
+   {
+    "u": "b2d222d5-adda-4a51-9a76-639c613ae11f",
+    "n": "fill-2026-w53-23",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 25,
+    "place": null
+   },
+   {
+    "u": "25d66492-0df9-4062-aa45-56832e7f9d26",
+    "n": "fill-2026-w53-24",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 18,
+    "place": null
+   },
+   {
+    "u": "1b1f6c10-a675-4486-8b4e-6a4947d2c88c",
+    "n": "fill-2026-w53-25",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 17,
+    "place": null
+   },
+   {
+    "u": "3d54d4a3-23d3-4dcb-8610-eddb92001be4",
+    "n": "fill-2026-w53-26",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 11,
+    "place": null
+   },
+   {
+    "u": "40b8a021-0ada-41d5-a649-d36b51c155cd",
+    "n": "fill-2026-w53-27",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 5,
+    "place": null
+   },
+   {
+    "u": "81226e17-d04f-4f2e-95ae-a7201d0a0efd",
+    "n": "fill-2026-w53-28",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 8,
+    "place": null
+   },
+   {
+    "u": "87763ca3-6b29-478c-8478-353960830633",
+    "n": "fill-2026-w53-29",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 10,
+    "place": null
+   },
+   {
+    "u": "71aa9e87-85c2-406e-9e7d-9dbff8cfb168",
+    "n": "fill-2026-w53-30",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 11,
+    "place": null
+   },
+   {
+    "u": "8a19f008-e9bb-459e-b022-373eaf1e1469",
+    "n": "fill-2026-w53-31",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 20,
+    "place": null
+   },
+   {
+    "u": "6b5774ec-b1d5-49d9-8533-521e70be3e8a",
+    "n": "fill-2026-w53-32",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 20,
+    "place": null
+   },
+   {
+    "u": "bc632da9-4976-4c54-a817-48c865e7fa2c",
+    "n": "fill-2026-w53-33",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 5,
+    "place": null
+   },
+   {
+    "u": "f57fbed1-230c-4f21-a994-2f0b2e4556c7",
+    "n": "fill-2026-w53-34",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 12,
+    "place": null
+   },
+   {
+    "u": "3307a8ef-c68f-4735-b5d8-5d64b281c15d",
+    "n": "fill-2026-w53-35",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 21,
+    "place": null
+   },
+   {
+    "u": "5b2a9569-7736-488b-82e8-6f68ea9be92c",
+    "n": "fill-2026-w53-36",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 1,
+    "place": null
+   },
+   {
+    "u": "a00a26d4-fbdb-4f75-b3a6-0647564413ae",
+    "n": "fill-2026-w53-37",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 4,
+    "place": null
+   },
+   {
+    "u": "76dc3ccf-081c-419a-bf0e-0f484c802a62",
+    "n": "fill-2026-w53-38",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 4,
+    "place": null
+   },
+   {
+    "u": "8dfba7c2-d262-4a69-9908-96b6ee92d376",
+    "n": "fill-2026-w53-39",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 21,
+    "place": null
+   },
+   {
+    "u": "e3cc26f8-58fc-4a21-93cc-d401e0c17142",
+    "n": "fill-2026-w53-40",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 3,
+    "place": null
+   },
+   {
+    "u": "657c8405-e261-4606-bc6f-0c36b0624c93",
+    "n": "fill-2026-w53-41",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 7,
+    "place": null
+   },
+   {
+    "u": "8f9c16fb-3fe5-4cf2-a721-9fac61e4a289",
+    "n": "fill-2026-w53-42",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 19,
+    "place": null
+   },
+   {
+    "u": "6f4a6a0d-0647-4edd-b772-9ab0ee7d45c1",
+    "n": "fill-2026-w53-43",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 18,
+    "place": null
+   },
+   {
+    "u": "f917d4d1-5352-436c-8bae-6ae4ae25f067",
+    "n": "fill-2026-w53-44",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 24,
+    "place": null
+   },
+   {
+    "u": "f408f403-511a-4750-adf8-3b6c052b79c0",
+    "n": "fill-2026-w53-45",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 18,
+    "place": null
+   },
+   {
+    "u": "db092c3f-5902-4504-834c-a718056c8ea9",
+    "n": "fill-2026-w53-46",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 16,
+    "place": null
+   },
+   {
+    "u": "27d688ed-a942-4f13-bc10-92a6bc9dd4f1",
+    "n": "fill-2026-w53-47",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 6,
+    "place": null
+   },
+   {
+    "u": "bd247b84-5123-4a78-91aa-43d0c1ea6926",
+    "n": "fill-2026-w53-48",
+    "a": "avatar-01",
+    "state": "playing",
+    "stage": 0,
+    "tableNo": 25,
+    "place": null
+   }
+  ],
+  "next": "bd247b84-5123-4a78-91aa-43d0c1ea6926"
+ },
+ {
+  "type": "CUP_DELTA",
+  "topic": "summary",
+  "v": 1797653216869008,
+  "from": 1797653216869007,
+  "ops": [
+   {
+    "p": [
+     "cup",
+     "state"
+    ],
+    "v": "running"
+   },
+   {
+    "p": [
+     "played"
+    ],
+    "v": {
+     "cupId": "cup-2026-W53",
+     "state": "running",
+     "stages": [
+      {
+       "index": 0,
+       "players": 101,
+       "tables": 26,
+       "rounds": 7,
+       "rule": "heats",
+       "name": "heats",
+       "lucky": 6,
+       "bots": 3,
+       "state": "running",
+       "startsAt": 1797653520009,
+       "tablesDone": 0
+      },
+      {
+       "index": 1,
+       "players": 32,
+       "tables": 8,
+       "rounds": 7,
+       "rule": "top2",
+       "name": "roundOf",
+       "state": "pending",
+       "startsAt": null,
+       "tablesDone": 0
+      },
+      {
+       "index": 2,
+       "players": 16,
+       "tables": 4,
+       "rounds": 20,
+       "rule": "win",
+       "name": "semifinals",
+       "state": "pending",
+       "startsAt": null,
+       "tablesDone": 0
+      },
+      {
+       "index": 3,
+       "players": 4,
+       "tables": 1,
+       "rounds": 40,
+       "rule": "final",
+       "name": "final",
+       "bots": 0,
+       "state": "pending",
+       "startsAt": null,
+       "tablesDone": 0
+      }
+     ],
+     "current": 0,
+     "stillIn": 101
+    }
+   }
+  ]
+ },
+ {
+  "type": "CUP_DELTA",
+  "topic": "race",
+  "v": 1797653216869009,
+  "from": 1797653216869002,
+  "ops": [
+   {
+    "p": [],
+    "v": {
+     "cupId": "cup-2026-W53",
+     "lucky": 6,
+     "tables": 26,
+     "tablesDone": 0,
+     "final": false,
+     "rows": [
+      {
+       "u": "8ad13a74-3a7b-4491-842c-daaf7e6eadaf",
+       "n": "fill-2026-w53-59",
+       "a": "avatar-01",
+       "t": 1,
+       "pts": 0,
+       "live": true
+      },
+      {
+       "u": "a025a5b9-6410-4057-820d-80a3ff9c259a",
+       "n": "fill-2026-w53-75",
+       "a": "avatar-01",
+       "t": 2,
+       "pts": 0,
+       "live": true
+      },
+      {
+       "u": "a20b4d0d-daf8-4cee-a544-38f948c03a5b",
+       "n": "fill-2026-w53-92",
+       "a": "avatar-01",
+       "t": 3,
+       "pts": 0,
+       "live": true
+      },
+      {
+       "u": "76dc3ccf-081c-419a-bf0e-0f484c802a62",
+       "n": "fill-2026-w53-38",
+       "a": "avatar-01",
+       "t": 4,
+       "pts": 0,
+       "live": true
+      },
+      {
+       "u": "386ff5e1-d14c-4313-9ec9-0aa65a988855",
+       "n": "fill-2026-w53-94",
+       "a": "avatar-01",
+       "t": 5,
+       "pts": 0,
+       "live": true
+      },
+      {
+       "u": "27d688ed-a942-4f13-bc10-92a6bc9dd4f1",
+       "n": "fill-2026-w53-47",
+       "a": "avatar-01",
+       "t": 6,
+       "pts": 0,
+       "live": true
+      },
+      {
+       "u": "4299cb7b-3bcc-4555-bc3f-ead79963820d",
+       "n": "fill-2026-w53-02",
+       "a": "avatar-01",
+       "t": 7,
+       "pts": 0,
+       "live": true
+      },
+      {
+       "u": "bb34a937-33f8-4ab7-b450-fd33f21a314a",
+       "n": "fill-2026-w53-63",
+       "a": "avatar-01",
+       "t": 8,
+       "pts": 0,
+       "live": true
+      },
+      {
+       "u": "17870f53-8b83-43a8-8c59-9bb4030f9861",
+       "n": "cup_p1",
+       "a": "avatar-01",
+       "t": 9,
+       "pts": 0,
+       "live": true
+      },
+      {
+       "u": "7e61ecd9-5a42-4a2e-a8e0-21dbacde9c11",
+       "n": "fill-2026-w53-84",
+       "a": "avatar-01",
+       "t": 10,
+       "pts": 0,
+       "live": true
+      },
+      {
+       "u": "273766d4-b916-4627-a954-4e97c22ec0be",
+       "n": "fill-2026-w53-85",
+       "a": "avatar-01",
+       "t": 11,
+       "pts": 0,
+       "live": true
+      },
+      {
+       "u": "d6428358-e436-4e15-8733-2e9204013251",
+       "n": "fill-2026-w53-82",
+       "a": "avatar-01",
+       "t": 12,
+       "pts": 0,
+       "live": true
+      },
+      {
+       "u": "66de56c7-56cb-471f-9918-87921b2a6afe",
+       "n": "fill-2026-w53-51",
+       "a": "avatar-01",
+       "t": 13,
+       "pts": 0,
+       "live": true
+      },
+      {
+       "u": "25a9bfb2-5729-4fe1-bbd7-f9b1f63b621a",
+       "n": "fill-2026-w53-03",
+       "a": "avatar-01",
+       "t": 14,
+       "pts": 0,
+       "live": true
+      },
+      {
+       "u": "d83df466-9fe5-403e-bb13-ed40d517e823",
+       "n": "fill-2026-w53-50",
+       "a": "avatar-01",
+       "t": 15,
+       "pts": 0,
+       "live": true
+      },
+      {
+       "u": "d2869bdc-1303-42db-b176-fe799a7468d1",
+       "n": "fill-2026-w53-69",
+       "a": "avatar-01",
+       "t": 16,
+       "pts": 0,
+       "live": true
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "type": "CUP_DELTA",
+  "topic": "stage:0",
+  "v": 1797653216869010,
+  "from": 1797653216869003,
+  "ops": [
+   {
+    "p": [],
+    "v": {
+     "cupId": "cup-2026-W53",
+     "stage": 0,
+     "players": [
+      {
+       "u": "9afbab0c-5c51-4796-ad3a-7599ad7313f1",
+       "n": "fill-2026-w53-12",
+       "a": "avatar-01"
+      },
+      {
+       "u": "8ad13a74-3a7b-4491-842c-daaf7e6eadaf",
+       "n": "fill-2026-w53-59",
+       "a": "avatar-01"
+      },
+      {
+       "u": "ebebb0d5-3445-473b-b2dd-48bcdac3a100",
+       "n": "fill-2026-w53-16",
+       "a": "avatar-01"
+      },
+      {
+       "u": "5b2a9569-7736-488b-82e8-6f68ea9be92c",
+       "n": "fill-2026-w53-36",
+       "a": "avatar-01"
+      },
+      {
+       "u": "f11fa04a-b506-4773-98bd-0d87586982fd",
+       "n": "fill-2026-w53-99",
+       "a": "avatar-01"
+      },
+      {
+       "u": "a025a5b9-6410-4057-820d-80a3ff9c259a",
+       "n": "fill-2026-w53-75",
+       "a": "avatar-01"
+      },
+      {
+       "u": "db1c72d6-7f1f-4a94-ace4-48e5b08ced33",
+       "n": "fill-2026-w53-95",
+       "a": "avatar-01"
+      },
+      {
+       "u": "ba1fa623-a0f3-4638-b7bf-35e07a05eaee",
+       "n": "fill-2026-w53-72",
+       "a": "avatar-01"
+      },
+      {
+       "u": "e3cc26f8-58fc-4a21-93cc-d401e0c17142",
+       "n": "fill-2026-w53-40",
+       "a": "avatar-01"
+      },
+      {
+       "u": "a20b4d0d-daf8-4cee-a544-38f948c03a5b",
+       "n": "fill-2026-w53-92",
+       "a": "avatar-01"
+      },
+      {
+       "u": "815c5b1f-05ff-470e-bc75-db9bb65fe2f4",
+       "n": "fill-2026-w53-67",
+       "a": "avatar-01"
+      },
+      {
+       "u": "63d2a89f-f56d-4bd0-9c4c-dd268b1894e6",
+       "n": "fill-2026-w53-20",
+       "a": "avatar-01"
+      },
+      {
+       "u": "a00a26d4-fbdb-4f75-b3a6-0647564413ae",
+       "n": "fill-2026-w53-37",
+       "a": "avatar-01"
+      },
+      {
+       "u": "76dc3ccf-081c-419a-bf0e-0f484c802a62",
+       "n": "fill-2026-w53-38",
+       "a": "avatar-01"
+      },
+      {
+       "u": "c46513b0-7b7a-4601-afdd-c30b8c4d7f31",
+       "n": "fill-2026-w53-64",
+       "a": "avatar-01"
+      },
+      {
+       "u": "56235f0d-5161-4be5-bd36-d03ce8b22de6",
+       "n": "fill-2026-w53-52",
+       "a": "avatar-01"
+      },
+      {
+       "u": "40b8a021-0ada-41d5-a649-d36b51c155cd",
+       "n": "fill-2026-w53-27",
+       "a": "avatar-01"
+      },
+      {
+       "u": "386ff5e1-d14c-4313-9ec9-0aa65a988855",
+       "n": "fill-2026-w53-94",
+       "a": "avatar-01"
+      },
+      {
+       "u": "bc632da9-4976-4c54-a817-48c865e7fa2c",
+       "n": "fill-2026-w53-33",
+       "a": "avatar-01"
+      },
+      {
+       "u": "e100e35a-27fd-4652-85f3-bea3b7c5b87d",
+       "n": "fill-2026-w53-56",
+       "a": "avatar-01"
+      },
+      {
+       "u": "430dfa3d-4ed0-49e7-8fb3-fb70f8d8c5cc",
+       "n": "fill-2026-w53-60",
+       "a": "avatar-01"
+      },
+      {
+       "u": "27d688ed-a942-4f13-bc10-92a6bc9dd4f1",
+       "n": "fill-2026-w53-47",
+       "a": "avatar-01"
+      },
+      {
+       "u": "f0985a68-b56a-48ef-b084-7b6c2eb6a58f",
+       "n": "fill-2026-w53-86",
+       "a": "avatar-01"
+      },
+      {
+       "u": "fcd150a3-edce-407f-b68b-422ecb1bd4aa",
+       "n": "fill-2026-w53-57",
+       "a": "avatar-01"
+      },
+      {
+       "u": "1741b857-bac1-4269-8dac-894a7b3ce8c0",
+       "n": "fill-2026-w53-05",
+       "a": "avatar-01"
+      },
+      {
+       "u": "4299cb7b-3bcc-4555-bc3f-ead79963820d",
+       "n": "fill-2026-w53-02",
+       "a": "avatar-01"
+      },
+      {
+       "u": "b30855a2-6735-4022-b97d-a2852ba66a7a",
+       "n": "fill-2026-w53-17",
+       "a": "avatar-01"
+      },
+      {
+       "u": "657c8405-e261-4606-bc6f-0c36b0624c93",
+       "n": "fill-2026-w53-41",
+       "a": "avatar-01"
+      },
+      {
+       "u": "81226e17-d04f-4f2e-95ae-a7201d0a0efd",
+       "n": "fill-2026-w53-28",
+       "a": "avatar-01"
+      },
+      {
+       "u": "bb34a937-33f8-4ab7-b450-fd33f21a314a",
+       "n": "fill-2026-w53-63",
+       "a": "avatar-01"
+      },
+      {
+       "u": "b45ced0b-12b6-447b-b98f-403ad40adc03",
+       "n": "fill-2026-w53-87",
+       "a": "avatar-01"
+      },
+      {
+       "u": "258e5fc4-a7e2-48dc-a6ac-a4fc473cb1ba",
+       "n": "fill-2026-w53-09",
+       "a": "avatar-01"
+      },
+      {
+       "u": "a614c2f1-d73c-4c10-ae88-a71614163034",
+       "n": "fill-2026-w53-74",
+       "a": "avatar-01"
+      },
+      {
+       "u": "17870f53-8b83-43a8-8c59-9bb4030f9861",
+       "n": "cup_p1",
+       "a": "avatar-01"
+      },
+      {
+       "u": "d2645109-cc55-4207-b409-745cd535835e",
+       "n": "fill-2026-w53-80",
+       "a": "avatar-01"
+      },
+      {
+       "u": "7507f691-f878-4b5d-9fb2-fbc73f581ef4",
+       "n": "fill-2026-w53-77",
+       "a": "avatar-01"
+      },
+      {
+       "u": "87763ca3-6b29-478c-8478-353960830633",
+       "n": "fill-2026-w53-29",
+       "a": "avatar-01"
+      },
+      {
+       "u": "7e61ecd9-5a42-4a2e-a8e0-21dbacde9c11",
+       "n": "fill-2026-w53-84",
+       "a": "avatar-01"
+      },
+      {
+       "u": "f6eed116-ae86-4ce4-9f61-263cb789cb48",
+       "n": "fill-2026-w53-81",
+       "a": "avatar-01"
+      },
+      {
+       "u": "3c48cfd9-6347-4b53-b00e-44b60f4b2dda",
+       "n": "fill-2026-w53-90",
+       "a": "avatar-01"
+      },
+      {
+       "u": "71aa9e87-85c2-406e-9e7d-9dbff8cfb168",
+       "n": "fill-2026-w53-30",
+       "a": "avatar-01"
+      },
+      {
+       "u": "273766d4-b916-4627-a954-4e97c22ec0be",
+       "n": "fill-2026-w53-85",
+       "a": "avatar-01"
+      },
+      {
+       "u": "0aa7a92e-adb6-4485-b9a8-0791836080d0",
+       "n": "fill-2026-w53-61",
+       "a": "avatar-01"
+      },
+      {
+       "u": "3d54d4a3-23d3-4dcb-8610-eddb92001be4",
+       "n": "fill-2026-w53-26",
+       "a": "avatar-01"
+      },
+      {
+       "u": "f57fbed1-230c-4f21-a994-2f0b2e4556c7",
+       "n": "fill-2026-w53-34",
+       "a": "avatar-01"
+      },
+      {
+       "u": "d6428358-e436-4e15-8733-2e9204013251",
+       "n": "fill-2026-w53-82",
+       "a": "avatar-01"
+      },
+      {
+       "u": "96659971-f4bb-4acd-abf3-378ea780eadb",
+       "n": "fill-2026-w53-13",
+       "a": "avatar-01"
+      },
+      {
+       "u": "bb97f4f7-7fa3-45a0-8153-5b63505bf49e",
+       "n": "fill-2026-w53-97",
+       "a": "avatar-01"
+      },
+      {
+       "u": "f33ffa27-b4a8-4339-8034-c3145c11b7b1",
+       "n": "fill-2026-w53-71",
+       "a": "avatar-01"
+      },
+      {
+       "u": "66de56c7-56cb-471f-9918-87921b2a6afe",
+       "n": "fill-2026-w53-51",
+       "a": "avatar-01"
+      },
+      {
+       "u": "3053eaa4-cddb-432f-99ed-67b1d7b87dd1",
+       "n": "fill-2026-w53-22",
+       "a": "avatar-01"
+      },
+      {
+       "u": "8a20440d-996f-46ef-ad9c-b9cb9cb2c4b9",
+       "n": "fill-2026-w53-89",
+       "a": "avatar-01"
+      },
+      {
+       "u": "0faecad9-b989-496b-9651-d82eefc49794",
+       "n": "fill-2026-w53-53",
+       "a": "avatar-01"
+      },
+      {
+       "u": "25a9bfb2-5729-4fe1-bbd7-f9b1f63b621a",
+       "n": "fill-2026-w53-03",
+       "a": "avatar-01"
+      },
+      {
+       "u": "2d4af964-65f3-4dd9-a829-6d62e1801c9d",
+       "n": "fill-2026-w53-66",
+       "a": "avatar-01"
+      },
+      {
+       "u": "4348d7cd-a6ae-4b30-b0a4-478845e5955b",
+       "n": "fill-2026-w53-73",
+       "a": "avatar-01"
+      },
+      {
+       "u": "47073c09-6239-4008-84b1-af9312ac79a9",
+       "n": "fill-2026-w53-58",
+       "a": "avatar-01"
+      },
+      {
+       "u": "d83df466-9fe5-403e-bb13-ed40d517e823",
+       "n": "fill-2026-w53-50",
+       "a": "avatar-01"
+      },
+      {
+       "u": "f33ce9da-3550-4df2-a07e-86cd280089c6",
+       "n": "fill-2026-w53-78",
+       "a": "avatar-01"
+      },
+      {
+       "u": "89ff86a7-518f-4954-aac9-b1dd181c3cca",
+       "n": "fill-2026-w53-07",
+       "a": "avatar-01"
+      },
+      {
+       "u": "39674cc1-a147-44b4-b7b5-16e93369a814",
+       "n": "fill-2026-w53-83",
+       "a": "avatar-01"
+      },
+      {
+       "u": "d2869bdc-1303-42db-b176-fe799a7468d1",
+       "n": "fill-2026-w53-69",
+       "a": "avatar-01"
+      },
+      {
+       "u": "6f8e1443-9b7f-4a1e-8511-0067eb678f40",
+       "n": "fill-2026-w53-06",
+       "a": "avatar-01"
+      },
+      {
+       "u": "db092c3f-5902-4504-834c-a718056c8ea9",
+       "n": "fill-2026-w53-46",
+       "a": "avatar-01"
+      },
+      {
+       "u": "1b1f6c10-a675-4486-8b4e-6a4947d2c88c",
+       "n": "fill-2026-w53-25",
+       "a": "avatar-01"
+      },
+      {
+       "u": "55a92971-b129-41e1-91d0-b7db7040e93a",
+       "n": "fill-2026-w53-04",
+       "a": "avatar-01"
+      },
+      {
+       "u": "79dfbde8-77ad-4449-ad55-cdba1cbf1d92",
+       "n": "fill-2026-w53-21",
+       "a": "avatar-01"
+      },
+      {
+       "u": "f8f853c7-276a-4adf-b73a-baa7afd2916f",
+       "n": "fill-2026-w53-98",
+       "a": "avatar-01"
+      },
+      {
+       "u": "8d01eae6-fe5c-4539-883b-3b0022a88184",
+       "n": "fill-2026-w53-79",
+       "a": "avatar-01"
+      },
+      {
+       "u": "6f4a6a0d-0647-4edd-b772-9ab0ee7d45c1",
+       "n": "fill-2026-w53-43",
+       "a": "avatar-01"
+      },
+      {
+       "u": "25d66492-0df9-4062-aa45-56832e7f9d26",
+       "n": "fill-2026-w53-24",
+       "a": "avatar-01"
+      },
+      {
+       "u": "f408f403-511a-4750-adf8-3b6c052b79c0",
+       "n": "fill-2026-w53-45",
+       "a": "avatar-01"
+      },
+      {
+       "u": "5e30482f-6bd5-4ea2-9837-fea05a85d874",
+       "n": "fill-2026-w53-49",
+       "a": "avatar-01"
+      },
+      {
+       "u": "aa70a941-f841-4c89-ab3d-c94fc6e4f9bb",
+       "n": "fill-2026-w53-14",
+       "a": "avatar-01"
+      },
+      {
+       "u": "8f9c16fb-3fe5-4cf2-a721-9fac61e4a289",
+       "n": "fill-2026-w53-42",
+       "a": "avatar-01"
+      },
+      {
+       "u": "e8a3898f-734a-4b9a-86c9-49c1411bb836",
+       "n": "fill-2026-w53-55",
+       "a": "avatar-01"
+      },
+      {
+       "u": "6b5774ec-b1d5-49d9-8533-521e70be3e8a",
+       "n": "fill-2026-w53-32",
+       "a": "avatar-01"
+      },
+      {
+       "u": "d7907de3-9f61-4a3e-b003-14b6312efc28",
+       "n": "fill-2026-w53-01",
+       "a": "avatar-01"
+      },
+      {
+       "u": "7366c8e0-6a82-477a-96d3-c180127e42bb",
+       "n": "fill-2026-w53-11",
+       "a": "avatar-01"
+      },
+      {
+       "u": "8a19f008-e9bb-459e-b022-373eaf1e1469",
+       "n": "fill-2026-w53-31",
+       "a": "avatar-01"
+      },
+      {
+       "u": "add89412-fb63-4d25-a374-a0669a407e2c",
+       "n": "fill-2026-w53-88",
+       "a": "avatar-01"
+      },
+      {
+       "u": "3307a8ef-c68f-4735-b5d8-5d64b281c15d",
+       "n": "fill-2026-w53-35",
+       "a": "avatar-01"
+      },
+      {
+       "u": "8dfba7c2-d262-4a69-9908-96b6ee92d376",
+       "n": "fill-2026-w53-39",
+       "a": "avatar-01"
+      },
+      {
+       "u": "9c30c5cb-bcf6-4cf7-bca3-a8eda1b827e9",
+       "n": "cup_p2",
+       "a": "avatar-01"
+      },
+      {
+       "u": "7ba07049-492d-48d3-92c9-b71ed70acdc7",
+       "n": "fill-2026-w53-68",
+       "a": "avatar-01"
+      },
+      {
+       "u": "89e68734-9b2f-4a34-be1d-43779d555813",
+       "n": "fill-2026-w53-91",
+       "a": "avatar-01"
+      },
+      {
+       "u": "ad3cf224-8273-45a9-9149-fb38f9c493ff",
+       "n": "fill-2026-w53-70",
+       "a": "avatar-01"
+      },
+      {
+       "u": "f2f9a085-f689-4f76-b059-7737a858d425",
+       "n": "fill-2026-w53-93",
+       "a": "avatar-01"
+      },
+      {
+       "u": "53c6ba5d-8ac3-4ee2-bacc-3a79cb768def",
+       "n": "fill-2026-w53-10",
+       "a": "avatar-01"
+      },
+      {
+       "u": "940a04a6-7de5-4aad-ad46-d100617e2a68",
+       "n": "fill-2026-w53-54",
+       "a": "avatar-01"
+      },
+      {
+       "u": "430f8241-11d7-4a37-96d2-8baf771b0607",
+       "n": "fill-2026-w53-18",
+       "a": "avatar-01"
+      },
+      {
+       "u": "0d04ca5f-07e0-4bcb-9478-9834bdacfbea",
+       "n": "fill-2026-w53-15",
+       "a": "avatar-01"
+      },
+      {
+       "u": "e7c0a9eb-4be5-4263-975d-e85379e8519d",
+       "n": "fill-2026-w53-19",
+       "a": "avatar-01"
+      },
+      {
+       "u": "4bdc1cac-1029-4270-9737-be5243796839",
+       "n": "fill-2026-w53-65",
+       "a": "avatar-01"
+      },
+      {
+       "u": "f917d4d1-5352-436c-8bae-6ae4ae25f067",
+       "n": "fill-2026-w53-44",
+       "a": "avatar-01"
+      },
+      {
+       "u": "bd247b84-5123-4a78-91aa-43d0c1ea6926",
+       "n": "fill-2026-w53-48",
+       "a": "avatar-01"
+      },
+      {
+       "u": "b2d222d5-adda-4a51-9a76-639c613ae11f",
+       "n": "fill-2026-w53-23",
+       "a": "avatar-01"
+      },
+      {
+       "u": "de455dee-3cfc-4e60-86d9-ea9f67e78594",
+       "n": "fill-2026-w53-76",
+       "a": "avatar-01"
+      },
+      {
+       "u": "9b19f232-af94-452e-a4e8-d86b7b3c1163",
+       "n": "fill-2026-w53-08",
+       "a": "avatar-01"
+      },
+      {
+       "u": "8be059eb-caa5-4be0-a239-dee3daf833ef",
+       "n": "fill-2026-w53-96",
+       "a": "avatar-01"
+      },
+      {
+       "u": "a070bbf8-d635-47ee-8b8d-d0e7b296c768",
+       "n": "fill-2026-w53-62",
+       "a": "avatar-01"
+      }
+     ],
+     "tables": [
+      {
+       "no": 1,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 0,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 1,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 2,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 3,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 2,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 4,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 5,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 6,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 7,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 3,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 8,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 9,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 10,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 11,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 4,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 12,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 13,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 14,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 15,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 5,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 16,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 17,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 18,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 19,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 6,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 20,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 21,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 22,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 23,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 7,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 24,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 25,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 26,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 27,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 8,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 28,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 29,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 30,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 31,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 9,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 32,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 33,
+         "pts": 0
+        },
+        {
+         "p": 34,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 35,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 10,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 36,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 37,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 38,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 39,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 11,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 40,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 41,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 42,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 43,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 12,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 44,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 45,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 46,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 47,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 13,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 48,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 49,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 50,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 51,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 14,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 52,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 53,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 54,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 55,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 15,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 56,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 57,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 58,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 59,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 16,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 60,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 61,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 62,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 63,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 17,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 64,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 65,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 66,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 67,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 18,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 68,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 69,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 70,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 71,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 19,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 72,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 73,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 74,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 75,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 20,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 76,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 77,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 78,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 79,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 21,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 80,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 81,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 82,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 83,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 22,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 84,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 85,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 86,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 87,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 23,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 88,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 89,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 90,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 91,
+         "pts": 0,
+         "off": true
+        }
+       ]
+      },
+      {
+       "no": 24,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 92,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 93,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 94,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": null,
+         "pts": 0
+        }
+       ]
+      },
+      {
+       "no": 25,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 95,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 96,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 97,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": null,
+         "pts": 0
+        }
+       ]
+      },
+      {
+       "no": 26,
+       "st": "play",
+       "r": 1,
+       "w": 0,
+       "s": [
+        {
+         "p": 98,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 99,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": 100,
+         "pts": 0,
+         "off": true
+        },
+        {
+         "p": null,
+         "pts": 0
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "type": "CUP_SNAPSHOT",
+  "topic": "me",
+  "v": 1797653216869013,
+  "now": 1797653536033,
+  "data": {
+   "status": {
+    "phase": "running",
+    "player": {
+     "code": "playing",
+     "stage": {
+      "index": 0,
+      "rule": "heats",
+      "name": "heats",
+      "players": 101,
+      "tables": 26,
+      "rounds": 7,
+      "lucky": 6,
+      "bots": 3
+     },
+     "tableNo": 9
+    }
+   },
+   "account": {
+    "entry": {
+     "state": "playing",
+     "attempt": 1
+    },
+    "balance": 40000,
+    "actions": {
+     "register": {
+      "allowed": false,
+      "reason": "CUP_REGISTRATION_CLOSED"
+     },
+     "withdraw": {
+      "allowed": false,
+      "reason": "CUP_WITHDRAW_CLOSED"
+     },
+     "checkIn": {
+      "allowed": false,
+      "reason": "CUP_CHECK_IN_CLOSED"
+     }
+    },
+    "standing": {
+     "kind": "playing",
+     "stage": 0,
+     "tableNo": 9
+    },
+    "last": {
+     "kind": "eliminated",
+     "stage": 0
+    }
+   },
+   "seat": {
+    "stage": 0,
+    "tableNo": 9,
+    "seat": 1,
+    "control": "player",
+    "race": 9
+   }
+  }
+ }
+]

@@ -86,7 +86,7 @@ function isCupView(data: unknown): data is cup.CupView {
   return (data.last === undefined || isSettledCup(data.last)) && (data.me === undefined || isAccountPart(data.me));
 }
 
-function isSummary(summary: unknown): boolean {
+export function isSummary(summary: unknown): summary is cup.CupSummary {
   if (!isRecord(summary) || typeof summary.id !== "string") {
     return false;
   }
@@ -100,7 +100,7 @@ function isSummary(summary: unknown): boolean {
 }
 
 /** A cup that is over: paid with the places of its final, or refunded with the reason it was cancelled for. */
-function isSettledCup(last: unknown): boolean {
+export function isSettledCup(last: unknown): last is cup.SettledCup {
   if (!isRecord(last) || typeof last.id !== "string" || !isNumber(last.startsAt) || !isNumber(last.fieldSize)) {
     return false;
   }
@@ -114,7 +114,7 @@ function isPlace(place: unknown): boolean {
   return isRecord(place) && isNumber(place.place) && typeof place.name === "string" && isNumber(place.prize);
 }
 
-function isAccountPart(me: unknown): boolean {
+export function isAccountPart(me: unknown): me is cup.CupAccountView {
   if (!isRecord(me) || typeof me.balance !== "number" || !isRecord(me.actions)) {
     return false;
   }
@@ -145,14 +145,14 @@ function isPermission(value: unknown): boolean {
   return isRecord(value) && (value.allowed === true || (value.allowed === false && typeof value.reason === "string"));
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function isNumber(value: unknown): value is number {
+export function isNumber(value: unknown): value is number {
   return typeof value === "number";
 }
 
-function isListOf(value: unknown, isItem: (item: unknown) => boolean): boolean {
+export function isListOf(value: unknown, isItem: (item: unknown) => boolean): value is unknown[] {
   return Array.isArray(value) && value.every(isItem);
 }
