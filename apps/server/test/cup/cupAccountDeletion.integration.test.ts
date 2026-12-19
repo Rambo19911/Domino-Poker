@@ -130,7 +130,7 @@ describe("Weekly Cup: deleting an account that has an entry (SQLite, one writer)
         await storage.createUser({ id, username: id, usernameNorm: id, passwordHash: "x", avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
       }
       db.exec(`INSERT INTO cups (id, game, local_start, tz, starts_at, state, entry_fee, guarantee, seed, seed_commit)
-               VALUES ('c1', 'poker', '2026-12-19T20:00', 'Europe/Riga', 1, 'check_in', 20000, 0, 'aa', 'bb')`);
+               VALUES ('c1', 'poker', '2026-12-19T10:00', 'Europe/Riga', 1, 'check_in', 20000, 0, 'aa', 'bb')`);
       db.exec(`INSERT INTO cup_entries (cup_id, user_id, attempt, state) VALUES ('c1', 'u1', 1, 'checked_in'), ('c1', 'u2', 1, 'checked_in')`);
 
       expect(await storage.accountInCup("u1")).toBe(false);

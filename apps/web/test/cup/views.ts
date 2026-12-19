@@ -5,8 +5,8 @@ import { cup, type CupErrorCode } from "@domino-poker/shared";
  * test can never hold a view the server could not send.
  */
 
-/** Saturday 20:00 in Riga. */
-export const START = Date.parse("2026-12-19T18:00:00Z");
+/** Saturday 10:00 in Riga. */
+export const START = Date.parse("2026-12-19T08:00:00Z");
 export const OPENS = START - cup.CUP_CONFIG.checkInWindowMs;
 export const WEDNESDAY = Date.parse("2026-12-16T12:00:00Z");
 export const FEE = cup.CUP_CONFIG.entryFee;

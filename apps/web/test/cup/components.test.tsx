@@ -96,7 +96,7 @@ describe("a person's picture in the cup, as every other game draws it", () => {
 });
 
 describe("the you-bar's short word, for a phone", () => {
-  const base = { tone: "good", title: "You're checked in", line: "The draw is at 20:00.", countdown: null, fact: null, action: null } as const;
+  const base = { tone: "good", title: "You're checked in", line: "The draw is at 10:00.", countdown: null, fact: null, action: null } as const;
   const draw = (bar: YouBar, problem: string | null = null) =>
     render(
       <CupStatusBar
@@ -115,7 +115,7 @@ describe("the you-bar's short word, for a phone", () => {
     const word = container.querySelector(".cupYouShort");
     expect(word?.textContent).toBe("Checked in");
     expect(word?.getAttribute("aria-hidden")).toBe("true");
-    expect(screen.getByRole("status").textContent).toBe("You're checked inThe draw is at 20:00.");
+    expect(screen.getByRole("status").textContent).toBe("You're checked inThe draw is at 10:00.");
   });
 
   it("is not drawn where the bar has none", () => {

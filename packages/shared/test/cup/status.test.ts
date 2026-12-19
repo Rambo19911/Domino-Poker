@@ -6,7 +6,7 @@ import { newCup, type Cup, type CupState } from "../../src/cup/lifecycle.js";
 import { cupStatus, stageAt } from "../../src/cup/status.js";
 import { cupView, type CupStanding, type CupView } from "../../src/cup/view.js";
 
-const START = Date.parse("2026-12-19T18:00:00Z");
+const START = Date.parse("2026-12-19T08:00:00Z");
 const OPENS = START - CUP_CONFIG.checkInWindowMs;
 const WEDNESDAY = Date.parse("2026-12-16T12:00:00Z");
 const CUP = newCup(WEDNESDAY);

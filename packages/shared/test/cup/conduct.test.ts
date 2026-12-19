@@ -11,7 +11,7 @@ import { cup } from "../../src/index.js";
 
 const SEED: cup.MasterSeed = Uint8Array.from({ length: 32 }, (_unused, index) => (index * 29 + 3) & 0xff);
 const OTHER_SEED: cup.MasterSeed = Uint8Array.from({ length: 32 }, (_unused, index) => (index * 31 + 5) & 0xff);
-const NOW = Date.parse("2026-12-19T18:00:00.400Z");
+const NOW = Date.parse("2026-12-19T08:00:00.400Z");
 const GAP = cup.CUP_CONFIG.gapMs;
 const FIELDS = [9, 12, 13, 16, 17, 64, 65, 100, 256];
 

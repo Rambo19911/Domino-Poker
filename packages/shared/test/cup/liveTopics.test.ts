@@ -18,7 +18,7 @@ import { plan } from "../../src/cup/plan.js";
 import { cupView, type OverCup } from "../../src/cup/view.js";
 
 const WEDNESDAY = Date.parse("2026-12-16T12:00:00Z");
-const START = Date.parse("2026-12-19T18:00:00Z");
+const START = Date.parse("2026-12-19T08:00:00Z");
 const NOW = START + 10 * 60_000;
 const RUNNING: Cup = { ...newCup(WEDNESDAY), state: "running", rev: 3, seedCommitment: "c0ffee" };
 const ids = Array.from({ length: 10 }, (_unused, index) => `u${index + 1}`);
@@ -140,7 +140,7 @@ describe("summary", () => {
   it("tells the last cup that is over as the lobby's view does", () => {
     const last: OverCup = {
       id: "cup-2026-W50",
-      localStart: "2026-12-12T20:00",
+      localStart: "2026-12-12T10:00",
       timeZone: "Europe/Riga",
       startsAt: START - 7 * 24 * 3_600_000,
       entryFee: 20_000,

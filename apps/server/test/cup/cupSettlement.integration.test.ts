@@ -443,7 +443,7 @@ describeIfPostgres("Weekly Cup: a cup's money is settled once (real PostgreSQL)"
   // ---- what everyone is told ----
 
   /** The current cup once this week's is over: next week's, open for registration, with nobody in it yet. */
-  const nextCup = { id: NEXT_CUP, localStart: "2026-12-26T20:00", state: "registration", entries: 0, checkedIn: 0, prizePool: 200_000, prizes: [100_000, 50_000, 30_000, 20_000], seedCommitment: null, cancelReason: null };
+  const nextCup = { id: NEXT_CUP, localStart: "2026-12-26T10:00", state: "registration", entries: 0, checkedIn: 0, prizePool: 200_000, prizes: [100_000, 50_000, 30_000, 20_000], seedCommitment: null, cancelReason: null };
 
   it("once a cup is paid, next week's cup is everyone's current cup and takes registrations, and the paid cup is told beside it: field, pool, the final's four places, and its seed", async () => {
     const finalists = await world.finishedCup(9, 2);
@@ -463,7 +463,7 @@ describeIfPostgres("Weekly Cup: a cup's money is settled once (real PostgreSQL)"
     expect(view.cup).toMatchObject(nextCup);
     expect(view.last).toEqual({
       id: CUP_ID,
-      localStart: "2026-12-19T20:00",
+      localStart: "2026-12-19T10:00",
       timeZone: "Europe/Riga",
       startsAt: START,
       fieldSize: 9,
@@ -578,7 +578,7 @@ describeIfPostgres("Weekly Cup: a cup's money is settled once (real PostgreSQL)"
     expect(view.cup).toMatchObject(nextCup);
     expect(view.last).toEqual({
       id: CUP_ID,
-      localStart: "2026-12-19T20:00",
+      localStart: "2026-12-19T10:00",
       timeZone: "Europe/Riga",
       startsAt: START,
       fieldSize: 8,
@@ -604,7 +604,7 @@ describeIfPostgres("Weekly Cup: a cup's money is settled once (real PostgreSQL)"
     await wake();
 
     const view = await world.service.current();
-    expect(view.cup).toMatchObject({ id: "cup-2026-W53", state: "registration", localStart: "2027-01-02T20:00" });
+    expect(view.cup).toMatchObject({ id: "cup-2026-W53", state: "registration", localStart: "2027-01-02T10:00" });
     expect(view.last).toMatchObject({ id: NEXT_CUP, state: "refunded", fieldSize: 0, seed: null, seedCommitment: null });
   });
 

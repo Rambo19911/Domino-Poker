@@ -111,5 +111,5 @@ export const CUP_CONFIG: CupConfig = deepFreeze({
   pauseAfterMs: 60_000,
   recoveryLimitMs: 10 * 60_000,
   prizeWeights: [50, 25, 15, 10],
-  schedule: { weekday: 6, hour: 20, minute: 0, timeZone: "Europe/Riga" }
+  schedule: { weekday: 6, hour: 10, minute: 0, timeZone: "Europe/Riga" }
 });

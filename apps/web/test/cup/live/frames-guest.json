@@ -12,10 +12,10 @@
    "cup": {
     "id": "cup-2026-W53",
     "game": "poker",
-    "localStart": "2027-01-02T20:00",
+    "localStart": "2027-01-02T10:00",
     "timeZone": "Europe/Riga",
-    "startsAt": 1798912800000,
-    "checkInOpensAt": 1798911900000,
+    "startsAt": 1798876800000,
+    "checkInOpensAt": 1798875900000,
     "state": "registration",
     "entryFee": 20000,
     "guarantee": 200000,

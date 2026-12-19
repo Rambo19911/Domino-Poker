@@ -44,7 +44,7 @@ if (!Number.isSafeInteger(seconds) || seconds < 5 || seconds > 24 * 60 * 60) {
 const config = await import(`${SERVER_DIST}/config.js`);
 const { Client } = createRequire(`${SERVER_DIST}/index.js`)("pg");
 
-/** What a clock in `timeZone` shows at `instant`, as the cup's row writes it: 2026-12-19T20:00. */
+/** What a clock in `timeZone` shows at `instant`, as the cup's row writes it: 2026-12-19T10:00. */
 function wallClock(instant, timeZone) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-CA", {

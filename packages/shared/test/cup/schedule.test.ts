@@ -39,7 +39,8 @@ describe("nextStart: Saturday 20:00 in Riga", () => {
 
   it("reads the schedule of CUP_CONFIG", () => {
     const { timeZone, ...rule } = CUP_CONFIG.schedule;
-    expect(utc(nextStart(rule, timeZone, at("2026-12-17T12:00:00Z")))).toBe("2026-12-19T18:00:00.000Z");
+    expect(utc(nextStart(rule, timeZone, at("2026-12-17T12:00:00Z")))).toBe("2026-12-19T08:00:00.000Z");
+    expect(utc(nextStart(rule, timeZone, at("2026-07-01T00:00:00Z")))).toBe("2026-07-04T07:00:00.000Z");
   });
 
   it("is strictly after now: one millisecond before the start it is this start, at the start the next", () => {

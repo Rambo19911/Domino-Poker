@@ -8,8 +8,8 @@ import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 import { createTestSchema, type TestSchema } from "./pgSchema.js";
 
-/** Saturday 2026-12-19 20:00 in Riga: the start of `cup-2026-W51`. */
-export const START = Date.parse("2026-12-19T18:00:00Z");
+/** Saturday 2026-12-19 10:00 in Riga: the start of `cup-2026-W51`. */
+export const START = Date.parse("2026-12-19T08:00:00Z");
 export const OPENS = START - cupRules.CUP_CONFIG.checkInWindowMs;
 export const WEDNESDAY = Date.parse("2026-12-16T12:00:00Z");
 export const FEE = cupRules.CUP_CONFIG.entryFee;

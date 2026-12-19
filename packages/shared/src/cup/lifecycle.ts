@@ -50,7 +50,7 @@ export interface Cup {
   /** `cup-<ISO year>-W<ISO week>`. */
   readonly id: string;
   readonly game: "poker";
-  /** The start on the wall clock of `timeZone`: `2026-12-19T20:00`. */
+  /** The start on the wall clock of `timeZone`: `2026-12-19T10:00`. */
   readonly localStart: string;
   readonly timeZone: string;
   /** The start as an instant, derived from the two fields above. */

@@ -4,7 +4,7 @@ import { CUP_CONFIG } from "../../src/cup/config.js";
 import { newCup } from "../../src/cup/lifecycle.js";
 import { cupView, type AccountInCup, type OverCup } from "../../src/cup/view.js";
 
-const START = Date.parse("2026-12-19T18:00:00Z");
+const START = Date.parse("2026-12-19T08:00:00Z");
 const OPENS = START - CUP_CONFIG.checkInWindowMs;
 const WEDNESDAY = Date.parse("2026-12-16T12:00:00Z");
 const CUP = newCup(WEDNESDAY);
@@ -16,7 +16,7 @@ describe("cupView: what the lobby is told about the current cup", () => {
       cup: {
         id: "cup-2026-W51",
         game: "poker",
-        localStart: "2026-12-19T20:00",
+        localStart: "2026-12-19T10:00",
         timeZone: "Europe/Riga",
         startsAt: START,
         checkInOpensAt: OPENS,
@@ -130,7 +130,7 @@ describe("cupView: what the lobby is told about the current cup", () => {
 
 const SEED = "5e".repeat(32);
 const COMMITMENT = "c0".repeat(32);
-const OVER = { id: "cup-2026-W50", localStart: "2026-12-12T20:00", timeZone: "Europe/Riga", startsAt: START - 7 * 24 * 60 * 60 * 1000, entryFee: 20_000, guarantee: 200_000 };
+const OVER = { id: "cup-2026-W50", localStart: "2026-12-12T10:00", timeZone: "Europe/Riga", startsAt: START - 7 * 24 * 60 * 60 * 1000, entryFee: 20_000, guarantee: 200_000 };
 const PLACES = [
   { place: 1, name: "Anna", prize: 210_000 },
   { place: 2, name: "Bruno", prize: 105_000 },
@@ -147,7 +147,7 @@ describe("cupView: the cup that was settled last", () => {
     const view = cupView({ cup: CUP, ...NOW_FIELD, last: PAID });
     expect(view.last).toEqual({
       id: "cup-2026-W50",
-      localStart: "2026-12-12T20:00",
+      localStart: "2026-12-12T10:00",
       timeZone: "Europe/Riga",
       startsAt: OVER.startsAt,
       state: "paid",
@@ -171,7 +171,7 @@ describe("cupView: the cup that was settled last", () => {
     const view = cupView({ cup: CUP, ...NOW_FIELD, last: REFUNDED });
     expect(view.last).toEqual({
       id: "cup-2026-W50",
-      localStart: "2026-12-12T20:00",
+      localStart: "2026-12-12T10:00",
       timeZone: "Europe/Riga",
       startsAt: OVER.startsAt,
       state: "refunded",

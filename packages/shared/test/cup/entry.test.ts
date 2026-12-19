@@ -17,7 +17,7 @@ import {
 } from "../../src/cup/entry.js";
 import { CUP_STATES, type Cup, type CupState, newCup } from "../../src/cup/lifecycle.js";
 
-const START = Date.parse("2026-12-19T18:00:00Z");
+const START = Date.parse("2026-12-19T08:00:00Z");
 const OPENS = START - CUP_CONFIG.checkInWindowMs;
 const WEDNESDAY = Date.parse("2026-12-16T12:00:00Z");
 const FEE = CUP_CONFIG.entryFee;

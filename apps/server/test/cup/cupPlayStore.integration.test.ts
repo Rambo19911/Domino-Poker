@@ -598,7 +598,7 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
     // Nor is an entry of another cup an entry of this one: not of an account that is in both, not of one that is only there.
     await world.rows(
       `INSERT INTO cups (id, game, local_start, tz, starts_at, state, entry_fee, guarantee, seed, seed_commit, cancel_reason)
-       VALUES ('cup-2026-W50', 'poker', '2026-12-12T20:00', 'Europe/Riga', 1, 'paid', 700, 5000, 'aa', 'bb', NULL)`
+       VALUES ('cup-2026-W50', 'poker', '2026-12-12T10:00', 'Europe/Riga', 1, 'paid', 700, 5000, 'aa', 'bb', NULL)`
     );
     await world.rows(`INSERT INTO cup_entries (cup_id, user_id, attempt, state, out_stage) VALUES ('cup-2026-W50', 'c001', 7, 'eliminated', 0), ('cup-2026-W50', 'stranger', 1, 'no_show', NULL)`);
     const seen: cup.SettlementFacts[] = [];
