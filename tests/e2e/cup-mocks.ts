@@ -1,4 +1,6 @@
-import type { Page, Route } from "@playwright/test";
+import { readFileSync } from "node:fs";
+
+import type { Page, Route, WebSocketRoute } from "@playwright/test";
 
 import type { CupErrorCode } from "@domino-poker/shared";
 
@@ -221,3 +223,81 @@ export const STATES = {
 } as const satisfies Record<string, CupSetup>;
 
 export type StateName = keyof typeof STATES;
+
+/** A frame of a recording made against the Docker cup (`apps/web/test/cup/live/*.json`). */
+type RecordedFrame = { readonly type: string; readonly topic?: string; readonly [key: string]: unknown };
+
+export interface LiveWorld {
+  /** Every cup frame the page sent, in order. */
+  readonly sent: { readonly type: string; readonly [key: string]: unknown }[];
+  /** How many sockets the page opened. */
+  opened: number;
+  /** Closes the page's socket and refuses new ones until `restore`. */
+  drop: () => void;
+  restore: () => void;
+}
+
+/**
+ * The game server's socket, played by the test: it welcomes the page, answers
+ * PING, and answers the cup's live frames from recordings of a real cup (named
+ * files of `apps/web/test/cup/live`):
+ * a subscription with the snapshot of each topic, a list with the recorded page.
+ * Call before `page.goto`.
+ */
+export async function mockLive(page: Page, recordings: readonly string[]): Promise<LiveWorld> {
+  const frames = recordings.flatMap(
+    (name) => JSON.parse(readFileSync(new URL(`../../apps/web/test/cup/live/${name}`, import.meta.url), "utf8")) as RecordedFrame[]
+  );
+  const snapshot = (topic: string) => frames.find((frame) => frame.type === "CUP_SNAPSHOT" && frame.topic === topic);
+  const listOf = (type: string) => frames.find((frame) => frame.type === type);
+  let open: WebSocketRoute | null = null;
+  let refusing = false;
+  const world: LiveWorld = {
+    sent: [],
+    opened: 0,
+    drop: () => {
+      refusing = true;
+      void open?.close({ code: 1006 });
+    },
+    restore: () => {
+      refusing = false;
+    }
+  };
+  await page.routeWebSocket(
+    (url) => url.port === SERVER_PORT && url.pathname === "/ws",
+    (ws) => {
+      if (refusing) {
+        void ws.close({ code: 1006 });
+        return;
+      }
+      world.opened += 1;
+      open = ws;
+      const send = (frame: object) => ws.send(JSON.stringify(frame));
+      ws.onMessage((data) => {
+        const frame = JSON.parse(String(data)) as { type: string; [key: string]: unknown };
+        if (frame.type === "HELLO") {
+          send({ type: "WELCOME", sessionId: "e2e", playerId: "e2e", displayId: "#1", reconnectToken: "e2e", serverNow: Date.now() });
+          return;
+        }
+        if (frame.type === "PING") {
+          send({ type: "PONG", clientTime: frame.clientTime, serverNow: Date.now() });
+          return;
+        }
+        if (!frame.type.startsWith("CUP_")) return;
+        world.sent.push(frame);
+        if (frame.type === "CUP_SUBSCRIBE") {
+          for (const topic of frame.topics as string[]) {
+            const recorded = snapshot(topic);
+            // A stage nobody recorded is one not drawn yet: the server sends it as null.
+            send(recorded ?? { type: "CUP_SNAPSHOT", v: 1, now: Date.now(), topic, data: null });
+          }
+        } else if (frame.type === "CUP_PLAYERS") {
+          send({ ...listOf("CUP_PLAYERS_PAGE"), requestId: frame.requestId, next: null });
+        } else if (frame.type === "CUP_CHAMPIONS") {
+          send({ ...listOf("CUP_CHAMPIONS_LIST"), requestId: frame.requestId });
+        }
+      });
+    }
+  );
+  return world;
+}

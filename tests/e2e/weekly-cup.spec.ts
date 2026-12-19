@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { CUP_RUN, CUP_RUN_NOTE, mockCup, OPENS, START, STATES, type CupSetup, type CupWorld, type StateName } from "./cup-mocks";
+import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, OPENS, START, STATES, type CupSetup, type CupWorld, type StateName } from "./cup-mocks";
 
 // The Weekly Cup in the lobby: the branch on the wheel and the cup's own layer.
 // The cup's server is played by `cup-mocks.ts`; no request reaches a real one.
@@ -328,7 +328,10 @@ test.describe("the cup's layer", () => {
     const rules = page.getByRole("tab", { name: "Rules" });
     await expect(overview).toBeFocused();
     await expect(overview).toHaveAttribute("aria-selected", "true");
+    // The tabs of the cup that is played lie between; Rules is the last one.
     await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("tab", { name: "Tables" })).toBeFocused();
+    await page.keyboard.press("End");
     await expect(rules).toBeFocused();
     await expect(rules).toHaveAttribute("aria-selected", "true");
     const panel = page.getByRole("tabpanel", { name: "Rules" });
@@ -691,5 +694,84 @@ test.describe("commands", () => {
     await openArena(page, STATES.noCoins);
     await page.getByRole("button", { name: "Open the store" }).click();
     await expect(page.locator(".storeDialog")).toBeVisible();
+  });
+});
+
+test.describe("the cup as it is played, over the socket", () => {
+  /** The heats of cup-2026-W53, 101 players at 26 tables, as the Docker server sent them to the account at table 9. */
+  const HEATS_NOW = 1_797_653_902_431;
+
+  /** Moves the page's clock a second at a time, so the socket's answers (PONG) arrive between, as they would. */
+  async function wait(page: Page, ms: number): Promise<void> {
+    for (let passed = 0; passed < ms; passed += 1_000) {
+      await page.clock.runFor(1_000);
+    }
+  }
+
+  async function openPlayed(page: Page, size: Size = DESKTOP) {
+    const live = await mockLive(page, ["frames-heats.json", "frames-after-cup.json"]);
+    const world = await openArena(page, { ...STATES.playing, at: HEATS_NOW }, size);
+    return { live, world };
+  }
+
+  for (const size of [DESKTOP, { width: 1024, height: 768 }, PHONE]) {
+    test(`every tab at ${label(size)}: the tables, the race, the players, the champions`, async ({ page }) => {
+      const { live } = await openPlayed(page, size);
+      await expect(page.locator(".cupYouWords span")).toContainText("Heats, table 9: round 1 of 7.");
+      expect(live.sent[0]).toMatchObject({ type: "CUP_SUBSCRIBE" });
+
+      await page.getByRole("tab", { name: "Tables", exact: true }).click();
+      await expect(page.locator(".cupCard")).toHaveCount(26);
+      await expect(page.locator(".cupCard[data-mine]")).toContainText("Table 9");
+      await expect(page.locator("button.cupCard")).toHaveCount(0);
+      await expect(page.locator(".cupRaceCut")).toHaveText("through above this line");
+      await expect(page.getByText("You: place 17")).toBeVisible();
+      await page.getByRole("searchbox", { name: "Find a player or table" }).fill("12");
+      await expect(page.locator(".cupCard")).toHaveCount(1);
+
+      await page.getByRole("tab", { name: "Players", exact: true }).click();
+      await expect(page.locator(".cupPerson").first()).toBeVisible();
+      await expect(page.getByText("101 players, 101 still in")).toBeVisible();
+
+      await page.getByRole("tab", { name: "Champions", exact: true }).click();
+      await expect(page.locator(".cupChampionTable tbody tr")).toHaveCount(2);
+
+      for (const tab of ["Overview", "Tables", "Players", "Champions"]) {
+        await page.getByRole("tab", { name: tab, exact: true }).click();
+        const sideways = await page.evaluate(() =>
+          [document.documentElement, ...document.querySelectorAll(".cupPanel, .cupBody, .cupPane, .cupTables, .cupPlayers, .cupChampions")]
+            .filter((element) => element.scrollWidth > element.clientWidth + 1)
+            .map((element) => element.className || "html")
+        );
+        expect(sideways, tab).toEqual([]);
+      }
+    });
+  }
+
+  test("the overview's path marks the stage being played", async ({ page }) => {
+    await openPlayed(page);
+    const heatsStep = page.locator(".cupPath li").first();
+    await expect(heatsStep).toHaveAttribute("aria-current", "step");
+    await expect(heatsStep).toContainText("0 of 26 tables done");
+  });
+
+  test("while the socket serves the cup, nobody asks for it over HTTP; when it drops, HTTP takes over and the arena says so", async ({ page }) => {
+    const { live, world } = await openPlayed(page);
+    await expect(page.locator(".cupYouWords span")).toContainText("Heats, table 9");
+    // The ask made as the arena opened, before the socket told the cup, may still be on its way.
+    await page.waitForLoadState("networkidle");
+    const asked = world.asked;
+    await wait(page, 60_000);
+    expect(world.asked).toBe(asked);
+
+    live.drop();
+    await expect(page.locator(".cupLink")).toHaveText("Reconnecting…");
+    await wait(page, 30_000);
+    expect(world.asked).toBeGreaterThan(asked);
+
+    live.restore();
+    await wait(page, 30_000);
+    await expect(page.locator(".cupLink")).toHaveCount(0);
+    expect(live.sent.filter((frame) => frame.type === "CUP_SUBSCRIBE").at(-1)).toMatchObject({ have: expect.any(Object) as object });
   });
 });
