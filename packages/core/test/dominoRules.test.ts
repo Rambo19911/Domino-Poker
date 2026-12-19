@@ -226,6 +226,103 @@ describe("trick resolution", () => {
   });
 });
 
+describe("declared number: only the leader declares", () => {
+  const playTrick = (start: GameState, plays: readonly [DominoTile, number?][]): GameState =>
+    plays.reduce((state, [played, declared]) => {
+      const next = playTile(state, played, declared).state;
+      expect(next, `${tileKey(played)} must be accepted`).not.toBe(state);
+      return next;
+    }, start);
+
+  it("refuses a follower who declares 0 on 0-6 after a 6-lead, and the trick result stays as without it", () => {
+    const start = playableState([[tile(2, 6)], [tile(5, 6)], [tile(0, 6)], [tile(3, 4)]]);
+    const beforeFollow = playTrick(start, [[tile(2, 6), 6], [tile(5, 6)]]);
+
+    expect(playTile(beforeFollow, tile(0, 6), 0)).toEqual({ state: beforeFollow, trickComplete: false });
+    expect(playTile(beforeFollow, tile(0, 6), 6).state).toBe(beforeFollow);
+
+    const finished = playTrick(beforeFollow, [[tile(0, 6)], [tile(3, 4)]]);
+    expect(determineTrickWinner(finished)).toBe(1);
+  });
+
+  it("reads a follower's 0-6 from the lead: an ace after a 0-lead, a six after a 6-lead", () => {
+    const zeroLead = playableState([[tile(0, 2)], [tile(0, 5)], [tile(0, 6)], [tile(3, 4)]]);
+    const afterZero = playTrick(zeroLead, [[tile(0, 2), 0], [tile(0, 5)], [tile(0, 6)], [tile(3, 4)]]);
+    expect(determineTrickWinner(afterZero)).toBe(2);
+
+    const sixLead = playableState([[tile(2, 6)], [tile(0, 6)], [tile(3, 4)], [tile(4, 5)]]);
+    const afterSix = playTrick(sixLead, [[tile(2, 6), 6], [tile(0, 6)], [tile(3, 4)], [tile(4, 5)]]);
+    expect(determineTrickWinner(afterSix)).toBe(0);
+  });
+
+  // Owner: "izgājējs tikai nosaka vai '0' vai '6'. ja sekotājam rokās ir šāds kauliņš, viņš
+  // nenosaka neko." A follower's 0-6 is the asked number, and after a 0 it is the strongest 0.
+  it("owner rule: after 0-2 asking 0, a follower's undeclared 0-6 beats 0-5", () => {
+    const start = playableState([[tile(0, 2)], [tile(0, 5)], [tile(0, 6)], [tile(0, 4)]]);
+    const finished = playTrick(start, [[tile(0, 2), 0], [tile(0, 5)], [tile(0, 6)], [tile(0, 4)]]);
+    expect(determineTrickWinner(finished)).toBe(2);
+  });
+
+  it("owner rule: after 0-2 asking 0, a later trump beats the follower's 0-6", () => {
+    const start = playableState([[tile(0, 2)], [tile(0, 6)], [tile(0, 5)], [tile(1, 2)]]);
+    const finished = playTrick(start, [[tile(0, 2), 0], [tile(0, 6)], [tile(0, 5)], [tile(1, 2)]]);
+    expect(determineTrickWinner(finished)).toBe(3);
+  });
+
+  it("owner rule: after 3-6 asking 6, a follower's undeclared 0-6 is the lowest six", () => {
+    const start = playableState([[tile(3, 6)], [tile(0, 6)], [tile(2, 6)], [tile(4, 5)]]);
+    const finished = playTrick(start, [[tile(3, 6), 6], [tile(0, 6)], [tile(2, 6)], [tile(4, 5)]]);
+    expect(determineTrickWinner(finished)).toBe(0);
+    expect(isStrongerTile(finished, tile(2, 6), tile(0, 6))).toBe(true);
+  });
+
+  it("makes 0-6 led as 0 an ace lead that the others must follow with 0s", () => {
+    const start = playableState([[tile(0, 6)], [tile(5, 6), tile(0, 2)], [tile(0, 3)], [tile(0, 4)]]);
+    const afterLead = playTrick(start, [[tile(0, 6), 0]]);
+
+    expect(afterLead.isAceLead).toBe(true);
+    expect(afterLead.requiredNumber).toBe(0);
+    expect(playTile(afterLead, tile(5, 6)).state).toBe(afterLead);
+
+    const finished = playTrick(afterLead, [[tile(0, 2)], [tile(0, 3)], [tile(0, 4)]]);
+    expect(determineTrickWinner(finished)).toBe(0);
+  });
+
+  it("makes 0-6 led as 6 the lowest six", () => {
+    const start = playableState([[tile(0, 6)], [tile(2, 6), tile(0, 3)], [tile(3, 4)], [tile(4, 5)]]);
+    const afterLead = playTrick(start, [[tile(0, 6), 6]]);
+
+    expect(afterLead.requiredNumber).toBe(6);
+    expect(playTile(afterLead, tile(0, 3)).state).toBe(afterLead);
+
+    const finished = playTrick(afterLead, [[tile(2, 6)], [tile(3, 4)], [tile(4, 5)]]);
+    expect(determineTrickWinner(finished)).toBe(1);
+  });
+
+  it("refuses a lead of a plain tile that does not declare a number", () => {
+    const start = playableState([[tile(2, 6)], [tile(5, 6)], [tile(3, 4)], [tile(4, 5)]]);
+
+    expect(playTile(start, tile(2, 6)).state).toBe(start);
+  });
+
+  it("leads a trump without a number, and ignores one if declared, as before", () => {
+    const start = playableState([[tile(1, 6)], [tile(2, 3)], [tile(3, 4)], [tile(4, 5)]]);
+
+    for (const declared of [undefined, 6]) {
+      const afterLead = playTile(start, tile(1, 6), declared).state;
+      expect(afterLead.isTrumpLead).toBe(true);
+      expect(afterLead.requiredNumber).toBeUndefined();
+    }
+  });
+
+  it("still accepts a double lead with or without its own number, as the bots send it", () => {
+    const start = playableState([[tile(5, 5)], [tile(2, 5)], [tile(3, 4)], [tile(4, 6)]]);
+
+    expect(playTile(start, tile(5, 5), 5).state.requiredNumber).toBe(5);
+    expect(playTile(start, tile(5, 5)).state.requiredNumber).toBe(5);
+  });
+});
+
 describe("round flow", () => {
   it("creates the expected single-player defaults", () => {
     const state = createNewGame({ dealerIndex: 0, deck: getFullSet() });

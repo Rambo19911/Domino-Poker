@@ -1180,6 +1180,51 @@ describe("applyCommand", () => {
       }
     ]);
   });
+
+  it("rejects SUBMIT_MOVE when a follower declares a number, and changes nothing", () => {
+    const stateWithTurn = startTurnForCurrentPlayer(createPlayingGame(), "SUBMIT_MOVE", "follow-turn");
+    const core = stateWithTurn.coreState;
+    const followerIndex = core.currentPlayerIndex;
+    const leaderIndex = (followerIndex + 3) % 4;
+    const sixLead: DominoTile = { side1: 2, side2: 6 };
+    const following: MultiplayerGameState = {
+      ...stateWithTurn,
+      coreState: {
+        ...core,
+        players: core.players.map((player, index) =>
+          index === followerIndex
+            ? { ...player, hand: [{ side1: 0, side2: 6 }, { side1: 3, side2: 4 }] }
+            : player
+        ),
+        currentTrick: [{ tile: sixLead, playerIndex: leaderIndex, declaredNumber: 6 }],
+        trickLeaderIndex: leaderIndex,
+        leadTile: sixLead,
+        requiredNumber: 6
+      }
+    };
+    const follow = (declaredNumber?: number) =>
+      applyCommand(following, {
+        type: "SUBMIT_MOVE",
+        gameId: "game-1",
+        requestId: "request-follow",
+        playerId: core.players[followerIndex]!.id,
+        turnId: "follow-turn",
+        now: 1000,
+        tile: { side1: 0, side2: 6 },
+        ...(declaredNumber !== undefined ? { declaredNumber } : {})
+      });
+
+    const refused = follow(0);
+    expect(refused.nextState).toBe(following);
+    expect(refused.events).toEqual([]);
+    expect(refused.errors).toEqual([
+      { code: "move_rejected", message: "Move was rejected by core rules." }
+    ]);
+
+    const accepted = follow();
+    expect(accepted.errors).toEqual([]);
+    expect(accepted.events.map((event) => event.type)).toEqual(["MOVE_ACCEPTED"]);
+  });
 });
 
 describe("applyCommand CREATE_GAME turnDurationMs (Phase 12.1)", () => {
