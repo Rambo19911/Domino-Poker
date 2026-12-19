@@ -23,6 +23,7 @@ describe("youBar: what the status bar says and offers", () => {
       tone: "plain",
       title: "Join this week's cup",
       line: "Log in to register. The entry fee is 20,000.",
+      short: null,
       countdown: null,
       fact: null,
       action: { kind: "login", label: "Log in to register", quiet: false }
@@ -101,6 +102,7 @@ describe("youBar: what the status bar says and offers", () => {
       tone: "good",
       title: "You're registered",
       line: "Check-in opens Saturday 19:45. Come back then and confirm you're here, or you lose the entry fee.",
+      short: null,
       countdown: { until: OPENS, label: "Check-in opens in" },
       fact: null,
       action: { kind: "withdraw", label: "Withdraw", quiet: true }
@@ -115,6 +117,7 @@ describe("youBar: what the status bar says and offers", () => {
       tone: "attention",
       title: "Check-in is open: confirm you're here",
       line: "Not confirmed by 20:00 means no seat, and the entry fee is not returned: it stays in the prize pool.",
+      short: null,
       countdown: { until: START, label: "Starts in" },
       fact: null,
       action: { kind: "check-in", label: "I'm here", quiet: false }
@@ -137,6 +140,7 @@ describe("youBar: what the status bar says and offers", () => {
       tone: "good",
       title: "Your match is on",
       line: "Heats, table 5. Table winners advance, plus the 2 best runners-up. 2 bots fill the empty seats.",
+      short: null,
       countdown: null,
       fact: { label: "Table", value: "5" },
       action: null
@@ -201,6 +205,58 @@ describe("youBar: what the status bar says and offers", () => {
     expect(bar({ state: "cancelled", now: START + 1 }).line).toBe(
       "Every entry fee is returned within seconds. The next cup opens soon."
     );
+  });
+});
+
+describe("youBar on a phone: a short word only where the clock, the table and the button say nothing", () => {
+  const short = (input: ViewInput): string | null => bar(input).short;
+
+  it("an offer to act needs no word: the button says it", () => {
+    expect(short({ guest: true })).toBeNull();
+    expect(short({ guest: true, now: OPENS })).toBeNull();
+    expect(short({})).toBeNull();
+    expect(short({ now: OPENS + 1 })).toBeNull();
+    expect(short({ entry: "registered" })).toBeNull();
+    expect(short({ entry: "registered", now: OPENS })).toBeNull();
+  });
+
+  it("the store's button alone would not say why: the word says what is missing", () => {
+    expect(short({ balance: 5_000 })).toBe("Missing 15,000");
+  });
+
+  it("a place in the cup without a button is named", () => {
+    expect(short({ entry: "checked_in", state: "check_in", now: OPENS + 1 })).toBe("Checked in");
+    expect(short({ entry: "playing", ...RUNNING, checkedIn: 22 })).toBe("Still in");
+    expect(short({ entry: "eliminated", ...RUNNING, checkedIn: 22, standing: { kind: "eliminated", stage: 1 } })).toBe("Out");
+    expect(short({ entry: "no_show", ...RUNNING })).toBe("Not checked in");
+    expect(short({ entry: "finalist", ...RUNNING })).toBe("In the final");
+    expect(
+      short({ entry: "finalist", state: "finished", now: START + 1, entries: 22, checkedIn: 22, standing: { kind: "finalist", place: 2 } })
+    ).toBe("2nd place");
+  });
+
+  it("a table's number says it plays: no word beside it", () => {
+    expect(short({ entry: "playing", ...RUNNING, checkedIn: 22, standing: { kind: "playing", stage: 0, tableNo: 5 } })).toBeNull();
+  });
+
+  it("one without a place is told the cup's state in a word", () => {
+    expect(short({ guest: true, ...RUNNING })).toBe("Registration closed");
+    expect(short({ ...RUNNING })).toBe("Registration closed");
+    expect(short({ state: "finished", now: START + 1 })).toBe("Finished");
+    expect(short({ guest: true, state: "cancelled", now: START + 1 })).toBe("Cancelled");
+    expect(short({ entry: "checked_in", state: "cancelled", now: START + 1 })).toBe("Cancelled");
+  });
+
+  it("a refusal it has no own words for is a word too", () => {
+    const model = cupModel(viewOf({}));
+    const odd = { ...model, player: { code: "not_registered", register: { allowed: false, reason: "CUP_NOT_CURRENT" } } } as const;
+    expect(youBar(odd, t, f).short).toBe("Can't register now");
+  });
+
+  it("registered without the way back still says it is in", () => {
+    const model = cupModel(viewOf({ entry: "registered" }));
+    const locked = { ...model, player: { code: "registered", checkInOpensAt: OPENS, canWithdraw: false } } as const;
+    expect(youBar(locked, t, f)).toMatchObject({ short: "Registered", action: null });
   });
 });
 

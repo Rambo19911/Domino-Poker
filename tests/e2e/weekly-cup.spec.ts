@@ -53,6 +53,25 @@ const BAR: Record<StateName, { readonly title: string; readonly action: string |
   afterCancelled: { title: "You're not in this week's cup yet", action: "Register for 20,000" }
 };
 
+/** What the bar keeps on a phone beside the picture, the clock, the table and the button: a short word, or none. */
+const SHORT: Record<StateName, string | null> = {
+  guest: null,
+  notRegistered: null,
+  noCoins: "Missing 15,000",
+  registered: null,
+  checkInOpen: null,
+  checkedIn: "Checked in",
+  playing: null,
+  eliminated: "Out",
+  finalist: "2nd place",
+  noShow: "Not checked in",
+  watching: "Registration closed",
+  finished: "Finished",
+  cancelled: "Cancelled",
+  afterFinal: null,
+  afterCancelled: null
+};
+
 const label = (size: Size): string => `${size.width}x${size.height}`;
 const branch = (page: Page) => page.locator("[data-cup-branch]:visible");
 const arena = (page: Page) => page.locator(".cupArena");
@@ -230,6 +249,48 @@ test.describe("the cup's layer", () => {
       });
     }
   }
+
+  for (const size of [PHONE, { width: 360, height: 740 }]) {
+    for (const state of Object.keys(STATES) as StateName[]) {
+      test(`on a ${label(size)} phone the bar is one row without the words: ${state}`, async ({ page }) => {
+        await openArena(page, STATES[state], size);
+        // The words are still there to be read out, and drawn nowhere.
+        await expect(page.locator(".cupYou [role=status] b")).not.toBeEmpty();
+        const words = await page.locator(".cupYouWords").boundingBox();
+        expect(Math.max(words?.width ?? 0, words?.height ?? 0)).toBeLessThanOrEqual(1);
+
+        const short = page.locator(".cupYouShort");
+        const expected = SHORT[state];
+        if (expected === null) await expect(short).toHaveCount(0);
+        else await expect(short).toHaveText(expected);
+
+        // The picture, the word, the clock, the table and the button share one row.
+        const row = await boxesOf(page, [".cupYou > .cupAvatar", ".cupYouShort", ".cupYouTimer", ".cupYouFact", ".cupYou > .cupAction"]);
+        expect(row.length).toBeGreaterThan(0);
+        const top = Math.max(...row.map((box) => box.top));
+        const bottom = Math.min(...row.map((box) => box.bottom));
+        expect(top, JSON.stringify(row)).toBeLessThan(bottom);
+        const bar = await page.locator(".cupYou").boundingBox();
+        expect(bar?.height ?? 0).toBeLessThanOrEqual(72);
+      });
+    }
+  }
+
+  test("a desktop keeps the bar's words and draws no short word", async ({ page }) => {
+    await openArena(page, STATES.checkedIn, DESKTOP);
+    await expect(barTitle(page)).toBeVisible();
+    await expect(page.locator(".cupYouWords span")).toBeVisible();
+    await expect(page.locator(".cupYouShort")).toBeHidden();
+  });
+
+  test("on a phone a problem with a command still shows in full", async ({ page }) => {
+    const world = await openArena(page, STATES.checkInOpen, PHONE);
+    world.onCommand = () => ({ refuse: "CUP_CHECK_IN_CLOSED" });
+    await page.locator(".cupYou .cupAction").click();
+    const alert = page.locator(".cupYou").getByRole("alert");
+    await expect(alert).toHaveText("Check-in has closed: the cup has started.");
+    expect((await alert.boundingBox())?.width ?? 0).toBeGreaterThan(200);
+  });
 
   test("a playing account sees its table and gets no button", async ({ page }) => {
     await openArena(page, STATES.playing);

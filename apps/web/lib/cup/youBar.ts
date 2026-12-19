@@ -18,6 +18,12 @@ export interface YouBar {
   readonly tone: "plain" | "attention" | "good" | "out";
   readonly title: string;
   readonly line: string;
+  /**
+   * The bar on a phone has no room for the words: it keeps the picture, the
+   * clock, the table and the button, and this word only where those say
+   * nothing of where the account stands.
+   */
+  readonly short: string | null;
   /** A running countdown, with what it counts to. */
   readonly countdown: { readonly until: number; readonly label: string } | null;
   /** A big fact beside the words: the table's number. */
@@ -28,7 +34,7 @@ export interface YouBar {
 
 type Words = Pick<YouBar, "title" | "line"> & Partial<Omit<YouBar, "title" | "line">>;
 
-const bar = (words: Words): YouBar => ({ tone: "plain", countdown: null, fact: null, action: null, ...words });
+const bar = (words: Words): YouBar => ({ tone: "plain", short: null, countdown: null, fact: null, action: null, ...words });
 
 /** `table`: the viewer's own table as the live topics tell it, while the account plays. */
 export function youBar(cup: CupModel, t: CupTexts, f: CupFormat, table: OwnTable | null = null): YouBar {
@@ -52,6 +58,7 @@ export function youBar(cup: CupModel, t: CupTexts, f: CupFormat, table: OwnTable
         tone: "good",
         title: t("youRegisteredTitle"),
         line: t("youRegisteredLine", { when: f.instant(player.checkInOpensAt, "day") }),
+        short: player.canWithdraw ? null : t("youShortRegistered"),
         countdown: { until: player.checkInOpensAt, label: t("youCheckInOpensIn") },
         action: player.canWithdraw ? { kind: "withdraw", label: t("youWithdrawButton"), quiet: true } : null
       });
@@ -68,6 +75,7 @@ export function youBar(cup: CupModel, t: CupTexts, f: CupFormat, table: OwnTable
         tone: "good",
         title: t("youCheckedInTitle"),
         line: t("youCheckedInLine", { time: f.instant(player.startsAt, "time"), pause }),
+        short: t("youShortCheckedIn"),
         countdown: toStart
       });
     case "playing":
@@ -79,7 +87,7 @@ export function youBar(cup: CupModel, t: CupTexts, f: CupFormat, table: OwnTable
         fact: { label: t("youTable"), value: String(player.tableNo) }
       });
     case "awaiting_table":
-      return bar({ tone: "good", title: t("youAwaitingTitle"), line: t("youAwaitingLine", { pause }) });
+      return bar({ tone: "good", title: t("youAwaitingTitle"), line: t("youAwaitingLine", { pause }), short: t("youShortStillIn") });
     case "eliminated":
       return bar({
         tone: "out",
@@ -87,16 +95,18 @@ export function youBar(cup: CupModel, t: CupTexts, f: CupFormat, table: OwnTable
         line:
           player.stage === null
             ? t("youOutLineNoStage")
-            : `${t("youOutStage", { stage: stageName(player.stage, t) })} ${t("youOutLineNoStage")}`
+            : `${t("youOutStage", { stage: stageName(player.stage, t) })} ${t("youOutLineNoStage")}`,
+        short: t("youShortOut")
       });
     case "finalist":
       return finalist(cup, player.place, t, f);
     case "no_show":
-      return bar({ tone: "out", title: t("youNoShowTitle"), line: t("youNoShowLine") });
+      return bar({ tone: "out", title: t("youNoShowTitle"), line: t("youNoShowLine"), short: t("youShortNoShow") });
     case "cancelled":
       return bar({
         title: t("youCancelledTitle"),
-        line: player.feeHeld ? t("youCancelledRefundLine", { fee: cup.entryFee }) : t("youCancelledLine")
+        line: player.feeHeld ? t("youCancelledRefundLine", { fee: cup.entryFee }) : t("youCancelledLine"),
+        short: t("chipCancelled")
       });
   }
 }
@@ -111,16 +121,17 @@ function atTable(stage: shared.Stage, table: OwnTable, t: CupTexts, f: CupFormat
         return bar({
           tone: "good",
           title: t("youThroughTitle"),
-          line: t("youThroughLine", { stage: table.next === null ? "" : stageName(table.next, t) })
+          line: t("youThroughLine", { stage: table.next === null ? "" : stageName(table.next, t) }),
+          short: t("youShortThrough")
         });
       case "race": {
         const race = table.race;
         const line = race === null ? "" : t("youRaceLine", { place: f.place(race.place), count: race.lucky });
         const wait = race !== null && race.live > 0 ? ` ${t("youRaceWait")}` : "";
-        return bar({ tone: "good", title: t("youRaceTitle"), line: `${line}${wait}`.trim(), fact });
+        return bar({ tone: "good", title: t("youRaceTitle"), line: `${line}${wait}`.trim(), short: t("youShortRace"), fact });
       }
       case "out":
-        return bar({ tone: "out", title: t("youOutTitle"), line: t("youOutLineNoStage") });
+        return bar({ tone: "out", title: t("youOutTitle"), line: t("youOutLineNoStage"), short: t("youShortOut") });
     }
   }
   if (table.state === "wait") {
@@ -144,11 +155,11 @@ function atTable(stage: shared.Stage, table: OwnTable, t: CupTexts, f: CupFormat
 /** For one who holds no place, once no place can be had. */
 function afterEntries(cup: CupModel, t: CupTexts): Words {
   if (cup.phase === "cancelled") {
-    return { title: t("youCancelledTitle"), line: t("youCancelledLine") };
+    return { title: t("youCancelledTitle"), line: t("youCancelledLine"), short: t("chipCancelled") };
   }
   return cup.phase === "finished"
-    ? { title: t("youOverTitle"), line: t("youOverLine") }
-    : { title: t("youClosedTitle"), line: t("youClosedLine") };
+    ? { title: t("youOverTitle"), line: t("youOverLine"), short: t("chipFinished") }
+    : { title: t("youClosedTitle"), line: t("youClosedLine"), short: t("youShortClosed") };
 }
 
 function notRegistered(cup: CupModel, offer: shared.RegisterOffer, t: CupTexts, f: CupFormat): YouBar {
@@ -167,24 +178,26 @@ function notRegistered(cup: CupModel, offer: shared.RegisterOffer, t: CupTexts, 
     return bar({
       title: t("youCoinsTitle", { missing: offer.missingCoins }),
       line: t("youCoinsLine", { fee: cup.entryFee, balance: cup.balance ?? 0 }),
+      short: t("youShortCoins", { missing: offer.missingCoins }),
       action: { kind: "store", label: t("youStoreButton"), quiet: false }
     });
   }
   if (offer.reason === "CUP_REGISTRATION_CLOSED") {
     return bar(afterEntries(cup, t));
   }
-  return bar({ title: t("youRefusedTitle"), line: refusalText(offer.reason, cup, t) });
+  return bar({ title: t("youRefusedTitle"), line: refusalText(offer.reason, cup, t), short: t("youShortRefused") });
 }
 
 function finalist(cup: CupModel, place: number | null, t: CupTexts, f: CupFormat): YouBar {
   const prize = place === null ? undefined : cup.prizes.find((entry) => entry.place === place);
   if (place === null || prize === undefined) {
-    return bar({ tone: "good", title: t("youFinalistTitle"), line: t("stageFinal4") });
+    return bar({ tone: "good", title: t("youFinalistTitle"), line: t("stageFinal4"), short: t("youShortFinal") });
   }
   return bar({
     tone: "good",
     title: t("youFinalTitle", { place: f.place(place) }),
-    line: t("youFinalLine", { prize: prize.amount })
+    line: t("youFinalLine", { prize: prize.amount }),
+    short: t("youShortPlace", { place: f.place(place) })
   });
 }
 

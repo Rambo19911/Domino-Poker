@@ -740,16 +740,24 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
   line-height: 1.35;
 }
 
-.cupYou[data-tone="good"] .cupYouWords b {
+/* The words in one word, for a phone only (see the phone's rules below). */
+.cupYouShort {
+  display: none;
+}
+
+.cupYou[data-tone="good"] .cupYouWords b,
+.cupYou[data-tone="good"] .cupYouShort {
   color: var(--cup-through);
 }
 
 .cupYou[data-tone="attention"] .cupYouWords b,
+.cupYou[data-tone="attention"] .cupYouShort,
 .cupYou[data-tone="attention"] .cupYouTimer b {
   color: var(--cup-live);
 }
 
-.cupYou[data-tone="out"] .cupYouWords b {
+.cupYou[data-tone="out"] .cupYouWords b,
+.cupYou[data-tone="out"] .cupYouShort {
   color: var(--cup-out);
 }
 
@@ -1640,13 +1648,30 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
 }
 
 @media (max-width: 520px) {
-  /* The words keep the row beside the avatar; the clock and the button go under them. */
-  .cupYouWords {
-    flex-basis: calc(100% - 52px);
+  /* A phone has no room for the words: one row keeps the picture, the short word,
+     the clock, the table and the button. The words are still read out, as the
+     live region they are; a problem still shows in full under the row. */
+  .cupYou:not(.cupYouWaiting) > .cupYouWords {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .cupYouShort {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 15px;
+    font-weight: var(--weight-semibold);
+    line-height: 1.25;
   }
 
   .cupYou .cupAction {
-    flex: 1 1 100%;
+    flex: 1 1 auto;
   }
 
   .cupYou .cupAction[data-quiet] {

@@ -165,6 +165,18 @@ describe("the bar at the viewer's own table", () => {
     });
   });
 
+  it("on a phone the table's number says it plays; once the table is done a word says where the viewer stands", () => {
+    const shortOf = (state: LiveState): string | null => {
+      const model = modelOf(state);
+      return youBar(model, t, f, ownTable(model, state)).short;
+    };
+    expect(shortOf(held())).toBeNull();
+    expect(shortOf(atTable(held(), (table) => ({ ...table, st: "wait" })))).toBeNull();
+    expect(shortOf(atTable(held(), doneWith("through")))).toBe("Through");
+    expect(shortOf(atTable(held(), doneWith("race")))).toBe("Runners-up race");
+    expect(shortOf(atTable(held(), doneWith("out")))).toBe("Out");
+  });
+
   it("says what it said before when it knows no table", () => {
     const state = held();
     const model = modelOf(state);

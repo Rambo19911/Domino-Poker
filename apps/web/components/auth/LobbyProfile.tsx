@@ -58,6 +58,7 @@ export function LobbyProfile({
     <button
       type="button"
       className="lobbyProfile lobbyProfileAuthed"
+      lang={t.localeCode}
       onClick={onOpen}
       aria-label={t.profile}
     >
