@@ -252,12 +252,7 @@ export function playTile(
     return { state, trickComplete: false };
   }
 
-  if (
-    state.currentTrick.length === 0 &&
-    !isTrump(tile) &&
-    tile.side1 !== tile.side2 &&
-    declaredNumber === undefined
-  ) {
+  if (!declarationFits(state.currentTrick.length === 0, tile, declaredNumber)) {
     return { state, trickComplete: false };
   }
 
@@ -481,6 +476,19 @@ function isStrongerTileWithContext(
   const tile1OtherSide = getOtherSide(tile1, requiredNumber);
   const tile2OtherSide = getOtherSide(tile2, requiredNumber);
   return tile1OtherSide > tile2OtherSide;
+}
+
+// Tikai vadošais piesaka skaitli: sekotājs to pieteikt nedrīkst — sekotāja 0-6 nozīmi nosaka tikai
+// vadītāja pieteiktais skaitlis. Ne-trumpja ne-dubļa vadītājam tas jāpiesaka (0-6 → "0" = dūzis,
+// "6" = mazākais sešinieks); trumpja vai dubļa vadītājam tas ir neobligāts un neko nemaina.
+function declarationFits(
+  isLead: boolean,
+  tile: DominoTile,
+  declaredNumber: number | undefined
+): boolean {
+  if (!isLead) return declaredNumber === undefined;
+  if (isTrump(tile) || tile.side1 === tile.side2) return true;
+  return declaredNumber !== undefined;
 }
 
 function getLeadPatch(
