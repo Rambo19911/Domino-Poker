@@ -1,5 +1,7 @@
 import { cup, type CupTableChatErrorCode, type CupTableErrorCode } from "@domino-poker/shared";
 
+import { weekOf, type CupModel } from "../model";
+
 import { sameTable, type HeldTable, type TableMessage, type TableNotice, type TableState } from "./tableState";
 
 /**
@@ -12,9 +14,8 @@ import { sameTable, type HeldTable, type TableMessage, type TableNotice, type Ta
  * on the server's, and are moved by the offset held with the table.
  */
 export interface TableFacts {
-  readonly phase: cup.CupPhase | null;
-  /** Why the cup was cancelled, while it is. */
-  readonly cancelReason: cup.CupCancelReason | null;
+  /** The table's cup was cancelled, and why (null: a reason this client has no words for); null while it was not, or is not known to be. */
+  readonly cancelled: { readonly reason: cup.CupCancelReason | null } | null;
   /** The table the account sits at, as `me` tells it; null when it sits at none. */
   readonly seatedAt: cup.TableKey | null;
 }
@@ -57,6 +58,12 @@ export type TableScreen =
 
 /** How long the server has to send a table again after the socket came back before it counts as gone. */
 export const RESEND_GRACE_MS = 2_000;
+/**
+ * How long a table that is gone, and that the account no longer sits at, stays
+ * before the screen goes back: the cup's own data may say a moment later that
+ * the cup was cancelled, and then the screen says so first.
+ */
+export const GONE_GRACE_MS = 3_000;
 /** How long a refused move or chat line is told. */
 export const PROBLEM_MS = 4_000;
 /** How long a notice is told. */
@@ -77,7 +84,7 @@ function onTable(role: "seat" | "watch", held: HeldTable<TableMessage>, state: T
   const { view, result } = held.message;
   const goneAt = held.closedAt ?? (held.relinkedAt !== null && now - held.relinkedAt >= RESEND_GRACE_MS ? held.relinkedAt + RESEND_GRACE_MS : null);
   const ending: TableEnding | null =
-    result !== undefined ? { kind: "result", result } : goneAt !== null && facts.phase === "cancelled" ? { kind: "cancelled", reason: facts.cancelReason } : null;
+    result !== undefined ? { kind: "result", result } : goneAt !== null && facts.cancelled !== null ? { kind: "cancelled", reason: facts.cancelled.reason } : null;
   const stillSeated = facts.seatedAt !== null && sameTable(facts.seatedAt, view);
   const backAt =
     ending?.kind === "result" && held.resultAt !== null
@@ -85,7 +92,7 @@ function onTable(role: "seat" | "watch", held: HeldTable<TableMessage>, state: T
       : ending?.kind === "cancelled" && goneAt !== null
         ? goneAt + cup.CUP_CONFIG.matchResultMs
         : goneAt !== null && !stillSeated
-          ? goneAt
+          ? goneAt + GONE_GRACE_MS
           : null;
   const recovered = view.recovered !== undefined && view.moment.kind !== "over" && view.game.currentRound <= view.recovered.round ? view.recovered.round : null;
   const own = "you" in view && view.you !== undefined ? view.seats[view.you.seat] : undefined;
@@ -131,6 +138,18 @@ export function arenaNotice(state: TableState, now: number): TableNotice | null 
 }
 
 /** "Go to my table": the account's table is live here, not over, and not on the screen already. */
+/**
+ * Whether the cup a table belongs to was cancelled: the cup's own word while
+ * it is the one shown, and the last cup's once the next one is (the server
+ * opens the next cup at once after a cancel).
+ */
+export function cancelledCup(cupId: string, model: CupModel | null): TableFacts["cancelled"] {
+  if (model === null) return null;
+  if (model.id === cupId) return model.phase === "cancelled" ? { reason: model.cancelReason } : null;
+  const last = model.lastCup;
+  return last !== null && last.outcome === "cancelled" && last.week !== null && last.week === weekOf(cupId) ? { reason: last.reason } : null;
+}
+
 export function canGoToTable(state: TableState): boolean {
   const seat = state.seat;
   return seat !== null && state.shown !== "seat" && seat.closedAt === null && seat.message.result === undefined;

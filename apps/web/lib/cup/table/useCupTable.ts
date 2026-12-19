@@ -7,7 +7,7 @@ import type { LinkState } from "../../live/sharedConnection";
 import type { MoveIntent } from "../../mp/MultiplayerClient";
 import type { UseCup } from "../useCup";
 
-import { arenaNotice, canGoToTable, tableScreen, type TableFacts, type TableScreen } from "./tableScreen";
+import { arenaNotice, canGoToTable, cancelledCup, tableScreen, type TableFacts, type TableScreen } from "./tableScreen";
 import { EMPTY_TABLES, reduceTables, type TableNotice, type TableState } from "./tableState";
 
 /**
@@ -78,15 +78,15 @@ export function useCupTable(cupApi: UseCup, identity: string | null, playHere: (
     }
   }, [link, requestId, send]);
 
+  const tableCupId = (state.shown === "watch" ? state.watch?.key.cupId : state.seat?.message.view.cupId) ?? null;
   const facts = useMemo((): TableFacts => {
     const seat = live?.state.me?.data.seat ?? null;
     const played = live?.state.summary?.data.played ?? null;
     return {
-      phase: model?.phase ?? null,
-      cancelReason: model?.cancelReason ?? null,
+      cancelled: tableCupId === null ? null : cancelledCup(tableCupId, model),
       seatedAt: seat === null || played === null ? null : { cupId: played.cupId, stage: seat.stage, tableNo: seat.tableNo }
     };
-  }, [live?.state.me, live?.state.summary, model?.phase, model?.cancelReason]);
+  }, [live?.state.me, live?.state.summary, model, tableCupId]);
 
   const screen = tableScreen(state, facts, now);
   const notice = arenaNotice(state, now);

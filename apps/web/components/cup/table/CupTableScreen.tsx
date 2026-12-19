@@ -20,6 +20,7 @@ import { Dialog } from "../../Dialog";
 import { RulesDialog } from "../../RulesDialog";
 import { Presence } from "../../usePresence";
 import { MpPlayStage } from "../../mp/MpPlayStage";
+import { countdownClock } from "../../../lib/text/format";
 import { Countdown } from "../Countdown";
 
 import { CupTableChat } from "./CupTableChat";
@@ -232,7 +233,7 @@ function ShownTable({
           <h2 id="cup-table-leave-title">{t("ttLeaveTitle")}</h2>
           <p>{t("ttLeaveLine")}</p>
           <div className="dialogActions">
-            <button className="secondaryButton" type="button" onClick={() => setConfirmLeave(false)} autoFocus>
+            <button className="textButton" type="button" onClick={() => setConfirmLeave(false)} autoFocus>
               {t("ttLeaveStay")}
             </button>
             <button
@@ -268,7 +269,7 @@ function MomentCard({ screen, t, f, role }: { readonly screen: Shown; readonly t
             <span className="mpPreGameLabel">{role === "seat" ? t("ttStartsIn") : t("ttWatchStartsIn")}</span>
             <strong className="mpPreGameSeconds">
               <Countdown until={moment.until} now={localNow}>
-                {(parts) => f.seconds(secondsOf(parts) * 1000)}
+                {countdownClock}
               </Countdown>
             </strong>
             <span className="cupTableMomentLine">{t("ttRoundOf", { round: 1, rounds: game.totalRounds })}</span>

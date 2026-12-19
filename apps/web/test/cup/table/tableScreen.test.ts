@@ -1,7 +1,7 @@
 import type { cup } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { canGoToTable, minutesToNextStage, tableScreen, type TableFacts } from "../../../lib/cup/table/tableScreen";
+import { canGoToTable, cancelledCup, minutesToNextStage, tableScreen, type TableFacts } from "../../../lib/cup/table/tableScreen";
 import { EMPTY_TABLES, reduceTables, type TableAction, type TableState } from "../../../lib/cup/table/tableState";
 
 import { KEY, OTHER_KEY, RESULT, closedFrame, publicFrame, reply, seatFrame, seatsOf } from "./messages";
@@ -12,7 +12,7 @@ function run(...actions: TableAction[]): TableState {
 
 const frame = (message: cup.TableServerMessage, now = 5_000): TableAction => ({ type: "frame", message, now });
 
-const FACTS: TableFacts = { phase: "running", cancelReason: null, seatedAt: KEY };
+const FACTS: TableFacts = { cancelled: null, seatedAt: KEY };
 
 describe("what the table screen shows", () => {
   it("shows nothing while no table is shown", () => {
@@ -40,15 +40,23 @@ describe("what the table screen shows", () => {
 
   it("says the cup was cancelled when the table closes for that, and goes back after the same time", () => {
     const closed = run(frame(seatFrame({ v: 10 })), frame(closedFrame(KEY, 11), 6_000));
-    const screen = tableScreen(closed, { phase: "cancelled", cancelReason: "admin", seatedAt: null }, 6_100);
+    const screen = tableScreen(closed, { cancelled: { reason: "admin" }, seatedAt: null }, 6_100);
     expect(screen.kind === "table" && screen.ending).toEqual({ kind: "cancelled", reason: "admin" });
     expect(screen.kind === "table" && screen.backAt).toBe(21_000);
   });
 
-  it("goes back at once when the table closed and the account no longer sits at it", () => {
+  it("goes back a moment after the table closed when the account no longer sits at it and the cup was not cancelled", () => {
     const closed = run(frame(seatFrame({ v: 10 })), frame(closedFrame(KEY, 11), 6_000));
     const screen = tableScreen(closed, { ...FACTS, seatedAt: null }, 6_100);
-    expect(screen.kind === "table" && screen.backAt).toBe(6_000);
+    expect(screen.kind === "table" && screen.backAt).toBe(9_000);
+    expect(screen.kind === "table" && screen.ending).toBeNull();
+  });
+
+  it("says the cup was cancelled when that becomes known in the moment after the close", () => {
+    const closed = run(frame(seatFrame({ v: 10 })), frame(closedFrame(KEY, 11), 6_000));
+    const screen = tableScreen(closed, { cancelled: { reason: "server_down" }, seatedAt: null }, 8_500);
+    expect(screen.kind === "table" && screen.ending).toEqual({ kind: "cancelled", reason: "server_down" });
+    expect(screen.kind === "table" && screen.backAt).toBe(21_000);
   });
 
   it("waits calmly while a closed table it still sits at is being restored", () => {
@@ -64,7 +72,7 @@ describe("what the table screen shows", () => {
     const soon = tableScreen(back, { ...FACTS, seatedAt: null }, 11_000);
     expect(soon.kind === "table" && soon.backAt).toBeNull();
     const later = tableScreen(back, { ...FACTS, seatedAt: null }, 12_500);
-    expect(later.kind === "table" && later.backAt).toBe(12_000);
+    expect(later.kind === "table" && later.backAt).toBe(15_000);
   });
 
   it("says the table continues from a round after a restart while that round is on, and no longer after it", () => {
@@ -121,5 +129,23 @@ describe("the time to the next stage", () => {
 
   it("is nothing to count once every table is done: the next table opens in a moment", () => {
     expect(minutesToNextStage(stage([{ st: "done", r: 7 }]), 7)).toBe(0);
+  });
+});
+
+describe("whether the table's cup was cancelled", () => {
+  const model = (id: string, phase: string, cancelReason: string | null, lastCup: unknown = null) =>
+    ({ id, phase, cancelReason, lastCup }) as unknown as Parameters<typeof cancelledCup>[1];
+
+  it("is the cup's own word while the cup is the one shown", () => {
+    expect(cancelledCup("cup-2026-W51", model("cup-2026-W51", "cancelled", "admin"))).toEqual({ reason: "admin" });
+    expect(cancelledCup("cup-2026-W51", model("cup-2026-W51", "running", null))).toBeNull();
+  });
+
+  it("is the last cup's word once the next cup is shown", () => {
+    const last = { week: 51, outcome: "cancelled", reason: "start_missed" };
+    expect(cancelledCup("cup-2026-W51", model("cup-2026-W52", "registration", null, last))).toEqual({ reason: "start_missed" });
+    expect(cancelledCup("cup-2026-W51", model("cup-2026-W52", "registration", null, { ...last, week: 50 }))).toBeNull();
+    expect(cancelledCup("cup-2026-W51", model("cup-2026-W52", "registration", null, { week: 51, outcome: "paid" }))).toBeNull();
+    expect(cancelledCup("cup-2026-W51", null)).toBeNull();
   });
 });

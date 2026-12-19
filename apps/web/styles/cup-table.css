@@ -263,15 +263,15 @@
 /* ---- the phone stage ---- */
 
 .cupTableLayer[data-phone] .cupTableTop {
-  top: 14.5%;
+  top: 15.8%;
   max-width: 1000px;
   gap: 18px;
   transform: translate(-50%, -50%);
 }
 
 .cupTableLayer[data-phone] .cupTablePill {
-  padding: 12px 28px;
-  font-size: 36px;
+  padding: 8px 24px;
+  font-size: 32px;
 }
 
 .cupTableLayer[data-phone] .cupTablePill:first-child {
