@@ -13,7 +13,8 @@ import type { TableMessage } from "./tableState";
  *   and no hand.
  * - Names are the ones frozen at the draw; a filler is called by the cup's
  *   word for a bot.
- * - The move clock is moved onto this device's clock.
+ * - The move clock is moved onto this device's clock, and stops once the
+ *   table is no longer played here.
  * - A turn is offered only while the table plays, is live here, and no bid
  *   or move has been sent for it.
  */
@@ -29,8 +30,12 @@ export interface CupTableViewInput {
   readonly moving: string | null;
   /** The server's clock minus this device's. */
   readonly offset: number;
-  /** The table is played here now and the socket is open: only then can a turn be taken. */
-  readonly live: boolean;
+  /**
+   * Whether the table is played here now: "live" with the socket open (only
+   * then can a turn be taken), "offline" while the socket is down (the server's
+   * clock still runs), "gone" once it is closed, over or being restored.
+   */
+  readonly here: "live" | "offline" | "gone";
 }
 
 type Seat = cup.SeatTableMessage["view"]["seats"][number];
@@ -81,7 +86,7 @@ export function cupTableView(message: TableMessage, input: CupTableViewInput): M
     });
 
   const open =
-    input.live &&
+    input.here === "live" &&
     you !== undefined &&
     view.moment.kind === "play" &&
     (game.phase === "bidding" || game.phase === "playing") &&
@@ -109,7 +114,7 @@ export function cupTableView(message: TableMessage, input: CupTableViewInput): M
     isAceLead: game.isAceLead,
     isViewerTurn: open,
     turnAction,
-    deadlineAt: game.deadlineAt === undefined ? undefined : game.deadlineAt - input.offset,
+    deadlineAt: game.deadlineAt === undefined || input.here === "gone" ? undefined : game.deadlineAt - input.offset,
     turnId: game.turnId,
     // The cup's own moments say when play starts: the stage draws them.
     preGameStartsAt: undefined,

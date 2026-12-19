@@ -96,12 +96,12 @@ function ShownTable({
   const live = cupApi.live;
   const stageRow = model?.stages[view.stage];
   const tableName = t("ttTableName", { stage: stageRow === undefined ? "" : stageName(stageRow.stage, t), table: view.tableNo });
-  const playable = screen.ending === null && !screen.restoring && held.closedAt === null && api.link === "open";
+  const played = screen.ending === null && !screen.restoring && held.closedAt === null;
   const table = cupTableView(held.message, {
     words: { bot: t("botLabel"), autopilot: t("ttSeatAutopilot") },
     moving: api.state.moving,
     offset: held.offset,
-    live: playable
+    here: !played ? "gone" : api.link === "open" ? "live" : "offline"
   });
 
   const outcome = screen.ending?.kind === "result" && model !== null ? outcomeOf(screen.ending.result, held, model, live, viewerId) : null;
@@ -167,7 +167,7 @@ function ShownTable({
         </div>
       ) : null}
 
-      {screen.autopilot && playable ? (
+      {screen.autopilot && played && api.link === "open" ? (
         <div className="cupTableBanner" data-kind="autopilot" role="status">
           <span>
             <b>{t("ttAutopilotTitle")}</b> {t("ttAutopilotLine")}
