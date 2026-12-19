@@ -106,7 +106,7 @@ export function PlayedCupLabel({ played, cupId, t }: { readonly played: cup.Play
 }
 
 function loadingText(live: CupLiveApi, t: CupTexts): string {
-  return live.link === "lost" ? t("tbOffline") : t("tbLoading");
+  return live.link === "lost" || live.link === "stopped" ? t("tbOffline") : t("tbLoading");
 }
 
 function StageRail({

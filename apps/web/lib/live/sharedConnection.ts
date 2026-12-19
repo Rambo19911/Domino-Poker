@@ -25,9 +25,11 @@ export type ConnectionHolder = "game" | "cup";
  * - `idle`: nobody holds it.
  * - `connecting`: a new socket, not yet welcomed.
  * - `open`: welcomed by the server: frames can go out.
- * - `lost`: it was dropped, and it is being tried again (or was given up on).
+ * - `lost`: it was dropped, and it is being tried again.
+ * - `stopped`: it is not tried again until asked (`retry`): another tab or
+ *   device took the session over, or the server speaks another protocol.
  */
-export type LinkState = "idle" | "connecting" | "open" | "lost";
+export type LinkState = "idle" | "connecting" | "open" | "lost" | "stopped";
 
 export interface ConnectionHooks {
   readonly onView: (view: ClientView) => void;
@@ -47,8 +49,9 @@ function linkOf(view: ClientView): LinkState {
     case "connected":
       return "open";
     case "reconnecting":
-    case "error":
       return "lost";
+    case "error":
+      return "stopped";
   }
 }
 
@@ -91,9 +94,9 @@ export class SharedConnection {
     }
   }
 
-  /** While the socket is lost: try again now. */
+  /** While the socket is lost or stopped: try again now. */
   retry(): void {
-    if (this.client !== undefined && this.state === "lost") {
+    if (this.client !== undefined && (this.state === "lost" || this.state === "stopped")) {
       this.restart();
     }
   }

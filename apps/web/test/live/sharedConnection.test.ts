@@ -111,10 +111,24 @@ describe("one connection for the whole app", () => {
     connection.retry();
     expect(sockets).toHaveLength(1);
 
-    last().handlers.onClose(4003);
+    last().handlers.onClose(1006);
     expect(connection.link()).toBe("lost");
     connection.retry();
 
+    expect(sockets).toHaveLength(2);
+    expect(connection.link()).toBe("connecting");
+  });
+
+  it("stops when another tab or device takes the session over, and takes it back only when asked", () => {
+    const { connection, sockets, last } = harness();
+    connection.hold("cup");
+    last().up();
+
+    last().handlers.onClose(4003);
+    expect(connection.link()).toBe("stopped");
+    expect(sockets).toHaveLength(1);
+
+    connection.retry();
     expect(sockets).toHaveLength(2);
     expect(connection.link()).toBe("connecting");
   });

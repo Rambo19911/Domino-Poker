@@ -185,7 +185,7 @@ export function CupArena({
                 </span>
               ) : null}
               {/* While the link holds, the phase chip already says the cup is live: only its loss is told. */}
-              {live !== null && (live.link === "lost" || live.link === "connecting") ? (
+              {live !== null && (live.link === "lost" || live.link === "stopped" || live.link === "connecting") ? (
                 <span className="cupLink" data-link={live.link} role="status">
                   {t("liveOff")}
                 </span>
