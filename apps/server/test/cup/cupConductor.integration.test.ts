@@ -215,6 +215,23 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
     expect(await world.rows(`SELECT round_no FROM cup_checkpoints WHERE table_no = 3`)).toEqual([{ round_no: 1 }]);
   });
 
+  it("a later checkpoint that cannot be written for a while is the write's to finish: no pass takes the table for stuck", async () => {
+    await beforeTheStart(9);
+    await world.advanceTo(START);
+    const client = await connectAt(0, 1);
+    await world.run(() => client.table()?.view.game.currentRound === 2);
+    // Round 1 is saved; round 2's checkpoint fails for half a minute.
+    let failing = true;
+    world.fault = (method, table) => failing && method === "saveCheckpoint" && table?.tableNo === 1;
+    await world.run(() => world.faults === 1);
+    await world.advanceTo(world.clock.now() + 30_000);
+    failing = false;
+    await world.run(() => client.table()?.view.game.currentRound === 3);
+
+    expect(world.lines.filter((line) => line.includes("stuck"))).toEqual([]);
+    expect(await world.rows(`SELECT round_no FROM cup_checkpoints WHERE table_no = 1`)).toEqual([{ round_no: 2 }]);
+  });
+
   it("the waits between tries stop growing at the last one", async () => {
     await beforeTheStart(9);
     await world.advanceTo(START);

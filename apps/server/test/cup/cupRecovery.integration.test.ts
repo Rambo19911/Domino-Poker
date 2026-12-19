@@ -178,7 +178,14 @@ describeIfPostgres("Weekly Cup: after the server stops (real PostgreSQL, real ta
   it("two servers on one database: only the one holding the lease opens tables; the other takes over when the first cannot reach the database, and the first then closes its tables", async () => {
     await beforeTheStart(9);
     const other = world.anotherProcess("second");
+    // The first cannot write the start for a moment: the second, without the lease, does not write it either.
+    world.fault = (method) => method === "start";
     await world.advanceTo(START);
+    await other.conductor.conduct();
+    expect(await world.cup()).toMatchObject({ state: "check_in" });
+    world.fault = () => false;
+    world.wakeFailures.length = 0;
+    await world.advanceTo(START + WAKE_INTERVAL_MS);
     await other.conductor.conduct();
     expect(world.opened).toHaveLength(3);
     expect(other.opened).toEqual([]);
@@ -252,6 +259,31 @@ describeIfPostgres("Weekly Cup: after the server stops (real PostgreSQL, real ta
     world.wakeFailures.length = 0;
   }, 30_000);
 
+  it("a table opened again elsewhere: its next write here is refused, said, and the table is closed here", async () => {
+    await beforeTheStart(9);
+    await world.advanceTo(START);
+    // What another server's claim does: the table's deal attempt moves on in the database.
+    const [lease] = await world.rows<{ owner: string }>(`SELECT owner FROM cup_conductor`);
+    expect(await world.anotherStore().play.claimTable({ cupId: CUP_ID, stage: 0, tableNo: 1 }, { seen: 1, owner: lease!.owner })).toMatchObject({ dealAttempt: 2 });
+
+    await world.run(() => world.closed.length > 0);
+    expect(world.closed).toEqual([{ cupId: CUP_ID, stage: 0, tableNo: 1 }]);
+    expect(world.lines).toContain(`[cup] table ${CUP_ID}/0/1: its checkpoint was not written, the table was opened again elsewhere; closed here`);
+    expect(await world.rows(`SELECT round_no FROM cup_checkpoints WHERE table_no = 1`)).toEqual([]);
+  });
+
+  it("a server whose wake loop is far apart still pauses its tables a minute after the database is gone: its heartbeat sees it", async () => {
+    world = await PlayWorld.open({ wakeEveryMs: 60 * 60_000 });
+    const ids = await world.addAccounts(9);
+    await world.toTheStart(ids);
+    await world.advanceTo(START + GAP + 5_000);
+    const seated = await connectAt(0, 1);
+    world.fault = (method) => method === "lease";
+    await world.advanceTo(world.clock.now() + pauseAfterMs + HEARTBEAT_MS);
+    expect(seated.table()?.view.paused).toBe(true);
+    world.fault = () => false;
+  });
+
   it("a cup stopped because its numbers did not match stays stopped after a restart, and the new process says so once", async () => {
     const { absent } = await beforeTheStart(9, 1);
     await world.advanceTo(START);
@@ -262,7 +294,9 @@ describeIfPostgres("Weekly Cup: after the server stops (real PostgreSQL, real ta
 
     await world.restart();
     await world.advanceTo(world.clock.now() + 10 * WAKE_INTERVAL_MS);
-    expect(world.lines.filter((line) => line.includes("STOPPED earlier"))).toEqual([
+    // Said once, and not looked at again: no second "STOPPED," line of a pass that tried it.
+    expect(world.lines.filter((line) => line.includes("STOPPED"))).toEqual([
+      `[cup] ${CUP_ID}: STOPPED, nothing was written: 5 entries play, the stage has 4. The cup stays as it is until someone has looked.`,
       `[cup] ${CUP_ID}: STOPPED earlier, its numbers did not match. Nothing is done with it until someone has looked.`
     ]);
     expect(await world.cup()).toMatchObject({ state: "running", stage_idx: 0 });

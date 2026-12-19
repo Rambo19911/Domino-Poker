@@ -410,6 +410,10 @@ describeIfPostgres("Weekly Cup: a cup's money is settled once (real PostgreSQL)"
     expect(await world.balances(finalists)).toEqual([0, 0, 0, 0]);
     expect(world.lines).toEqual([`[cup] ${CUP_ID}: not paid yet, fees held by registrations that stopped half way: 1 (pass 1)`]);
     expect(world.wakeFailures).toHaveLength(1);
+
+    // It is said again at the 2nd, 4th, 8th... pass that finds it waiting: seen while it lasts, without a line every pass.
+    for (let pass = 2; pass <= 5; pass += 1) await wake();
+    expect(world.lines.map((line) => /\(pass (\d+)\)$/u.exec(line)?.[1])).toEqual(["1", "2", "4"]);
     world.wakeFailures.length = 0;
 
     down = false;
