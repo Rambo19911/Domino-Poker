@@ -1,5 +1,5 @@
 import { cup } from "@domino-poker/shared";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { OPEN_RETRY_MS, TABLE_WRITE_RETRY_MS } from "../../src/cup/CupConductor.js";
 import { CupInvariantError } from "../../src/cup/CupPlayStore.js";
@@ -18,6 +18,10 @@ import { CUP_ID, FEE, GAP, nameOf, PlayWorld, START, type PlayWorldOptions } fro
 
 const HOUR = 60 * 60 * 1000;
 const SECRETS = /SECRET|[0-9a-f]{64}/u;
+
+// Every test plays thousands of fake-clock steps against a real database: its real time grows with the
+// machine's load, not with what it checks. vitest's 5 s default timed them out under a parallel test run.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fake clock)", () => {
   let world: PlayWorld;
@@ -258,7 +262,11 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
     expect((await world.tables(0)).filter((row) => row.state === "complete")).toEqual([]);
     await world.run(stageOver(0));
 
-    expect(failuresOf("result")).toHaveLength(3);
+    // Three writes failed. Which tables they were depends on the seed (a table may end alone and fail all three);
+    // a table's failures are said at its 1st and 2nd, not its 3rd, so there are two or three lines.
+    expect(world.faults).toBe(3);
+    expect(failuresOf("result").length).toBeGreaterThanOrEqual(2);
+    expect(failuresOf("result").every((line) => /failure [12]$/u.test(line))).toBe(true);
     expect(failuresOf("result")[0]).toMatch(/^\[cup\] table cup-2026-W51\/0\/[123]: result not saved \(Error 57P01\), failure 1$/u);
     const tables = await world.tables(0);
     expect(tables.map((row) => [row.state, row.round_no])).toEqual([["complete", 7], ["complete", 7], ["complete", 7]]);

@@ -1,5 +1,5 @@
 import { cup } from "@domino-poker/shared";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { HEARTBEAT_MS, LEASE_TTL_MS } from "../../src/cup/CupConductor.js";
 import { WAKE_INTERVAL_MS } from "../../src/cup/mountCup.js";
@@ -15,6 +15,10 @@ import { CUP_ID, FEE, GAP, PlayWorld, START } from "./playWorld.js";
  */
 
 const { recoveryLimitMs, pauseAfterMs, startGraceMs } = cup.CUP_CONFIG;
+
+// Every test plays thousands of fake-clock steps against a real database: its real time grows with the
+// machine's load, not with what it checks. vitest's 5 s default timed them out under a parallel test run.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 describeIfPostgres("Weekly Cup: after the server stops (real PostgreSQL, real tables, fake clock)", () => {
   let world: PlayWorld;
