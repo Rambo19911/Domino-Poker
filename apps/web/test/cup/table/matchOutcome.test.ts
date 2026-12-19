@@ -45,6 +45,8 @@ describe("what a finished match means to the one who looks", () => {
   it("names the champion of a final for one who watched it", () => {
     expect(matchOutcome({ ...BASE, viewerId: null, final: true })).toEqual({ kind: "watched", winnerSeat: 0, final: true });
     expect(matchOutcome({ ...BASE, viewerId: "u-stranger" })).toEqual({ kind: "watched", winnerSeat: 0, final: false });
+    const botFirst: cup.TableResultView = { ranking: [RESULT.ranking[1]!, RESULT.ranking[0]!, RESULT.ranking[2]!, RESULT.ranking[3]!] };
+    expect(matchOutcome({ ...BASE, result: botFirst, viewerId: null, final: true })).toEqual({ kind: "watched", winnerSeat: 0, final: true });
   });
 });
 
