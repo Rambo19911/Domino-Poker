@@ -243,6 +243,12 @@
   top: 0%;
 }
 
+/* Tas pats (A) zīmei kreisajā stūrī. */
+.mpmSideSeat > .autoPlayMark {
+  left: 2%;
+  top: 0%;
+}
+
 .mpmProfile {
   position: absolute;
   display: grid;

@@ -23,3 +23,32 @@
   z-index: 3;
   filter: drop-shadow(0 1px 3px rgb(var(--overlay-rgb) / 0.7));
 }
+
+/* (A) uz sēdvietas apļa, kamēr to spēlē autopilots (components/mp/AutoPlayMark.tsx):
+   augšējā KREISAJĀ stūrī, pretī ranga badge, tāpat pārplūst pāri malai un neaizklāj
+   bildi. Balts burts uz gandrīz-melna apļa ar tēmas akcenta malu: lasāms visās tēmās,
+   jo burts un fons nemainās līdz ar tēmu. SVG mērogojas ar apli. Token-only. */
+.autoPlayMark {
+  position: absolute;
+  top: -6%;
+  left: -6%;
+  width: 36%;
+  height: 36%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(0 1px 3px rgb(var(--overlay-rgb) / 0.7));
+}
+
+.autoPlayMark circle {
+  fill: rgb(var(--overlay-rgb) / 0.92);
+  stroke: var(--primary);
+  stroke-width: 2;
+}
+
+.autoPlayMark text {
+  fill: var(--white);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+}

@@ -23,6 +23,7 @@ import { ExitIcon } from "../GameDialogs";
 import { MobilePot } from "../MobilePot";
 import { MobileRoundCount } from "../MobileRoundCount";
 import { LOGO_SRC } from "../../lib/site";
+import { AutoPlayMark } from "./AutoPlayMark";
 
 /**
  * Portrēta (telefonu) izkārtojums MP galdam. Atsevišķs renderēšanas ceļš no
@@ -230,12 +231,13 @@ function MpmSeat({
       >
         <div
           className={`mpmProfile ${avatarSrc ? "hasAvatar" : ""} ${isActive ? "active" : ""} ${seat.isDealer ? "dealer" : ""} ${isDisconnected ? "disconnected" : ""}`}
-          aria-label={label}
+          aria-label={seat.note ? `${label}, ${seat.note}` : label}
         >
           {avatarSrc ? <img className="mpmProfileAvatar" src={avatarSrc} alt="" aria-hidden="true" /> : null}
           {seat.title ? <span className="mpmProfileTitle">{titleLabel(t, seat.title)}</span> : null}
         </div>
         <AvatarRankBadge badge={seat.rankBadge} />
+        <AutoPlayMark status={seat.status} />
       </div>
 
       {/* Pieteiktie/paņemtie stiķi (bid/won). Aplis neitrāls; cipari maina krāsu. */}

@@ -21,6 +21,7 @@ import { HelpIcon } from "../RulesDialog";
 import { IconButton } from "../ui/IconButton";
 import { formatTemplate, seatLabel } from "../../lib/mp/seatLabel";
 import { LOGO_SRC } from "../../lib/site";
+import { AutoPlayMark } from "./AutoPlayMark";
 
 const HAND_SIZE = 7;
 
@@ -386,6 +387,7 @@ function MpPlayerProfile({
         </div>
       </div>
       <AvatarRankBadge badge={seat.rankBadge} />
+      <AutoPlayMark status={seat.status} />
     </div>
   );
 }
