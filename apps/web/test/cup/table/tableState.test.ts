@@ -295,6 +295,25 @@ describe("the socket", () => {
     expect(back.seat?.relinkedAt).toBe(9_500);
     expect(reduceTables(back, frame(seatFrame({ v: 12 }), 9_520)).seat?.relinkedAt).toBeNull();
   });
+
+  it("counts its own table as here when it comes again unchanged after the socket is back", () => {
+    // Nothing happened while the socket was down (the player's own turn, a countdown): the server sends the same version.
+    const back = run(frame(seatFrame({ v: 10, serverNow: 1_000_000 }), 4_000), { type: "link", link: "lost", now: 9_000 }, { type: "link", link: "open", now: 9_500 });
+    const again = reduceTables(back, frame(seatFrame({ v: 10, serverNow: 1_006_000 }), 9_520));
+    expect(again.seat?.relinkedAt).toBeNull();
+    expect(again.seat?.offset).toBe(1_006_000 - 9_520);
+  });
+
+  it("counts a watched table as here when it comes again unchanged after the socket is back", () => {
+    const back = run(
+      { type: "watch", key: OTHER_KEY, requestId: "w1" },
+      frame(publicFrame({ v: 7 })),
+      { type: "link", link: "lost", now: 9_000 },
+      { type: "link", link: "open", now: 9_500 }
+    );
+    expect(back.watch?.table?.relinkedAt).toBe(9_500);
+    expect(reduceTables(back, frame(publicFrame({ v: 7 }), 9_520)).watch?.table?.relinkedAt).toBeNull();
+  });
 });
 
 describe("another account", () => {

@@ -10,7 +10,8 @@ import type { LinkState } from "../../live/sharedConnection";
  * and the player's own actions; the screen and the timers only read it.
  *
  * - Every table message is the whole table under a version that only grows, so
- *   a message not above the one held is stale and dropped. A table opened
+ *   a message below the one held is stale and dropped, and one at the same
+ *   version only says the table is still here. A table opened
  *   again after a restart starts its versions above all it sent before, so a
  *   close of the old one never closes the new one.
  * - A closed table keeps what it showed: the last table of a stage is sent its
@@ -203,7 +204,8 @@ function onSeatTable(state: TableState, message: cup.SeatTableMessage, now: numb
   const held = state.seat;
   const name = tableName(message.view);
   if (held !== null && tableName(held.message.view) === name) {
-    if (message.v <= held.message.v) return state;
+    if (message.v === held.message.v) return { ...state, seat: sentAgain(held, message, now) };
+    if (message.v < held.message.v) return state;
     return {
       ...state,
       seat: next(held, message, now),
@@ -224,7 +226,8 @@ function onSeatTable(state: TableState, message: cup.SeatTableMessage, now: numb
 function onPublicTable(state: TableState, message: cup.PublicTableMessage, now: number): TableState {
   const watch = state.watch;
   if (watch === null || !sameTable(watch.key, message.view)) return state;
-  if (watch.table !== null && message.v <= watch.table.message.v) return state;
+  if (watch.table !== null && message.v === watch.table.message.v) return { ...state, watch: { ...watch, table: sentAgain(watch.table, message, now) } };
+  if (watch.table !== null && message.v < watch.table.message.v) return state;
   return { ...state, watch: { ...watch, table: watch.table === null ? first(message, now) : next(watch.table, message, now) } };
 }
 
@@ -313,6 +316,15 @@ function next<M extends TableMessage>(held: HeldTable<M>, message: M, now: numbe
     closedAt: null,
     relinkedAt: null
   };
+}
+
+/**
+ * The same version again: the server sends a table as it is whenever a socket
+ * comes back, and it is unchanged when nothing happened meanwhile. What it shows
+ * stays; it is here again, on the clock it came with.
+ */
+function sentAgain<M extends TableMessage>(held: HeldTable<M>, message: M, now: number): HeldTable<M> {
+  return held.relinkedAt === null ? held : { ...held, offset: message.serverNow - now, relinkedAt: null };
 }
 
 const isTurnCode = (code: string): code is CupTableErrorCode => (cupTableErrorCodes as readonly string[]).includes(code);
