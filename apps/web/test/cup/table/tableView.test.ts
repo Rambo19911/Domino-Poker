@@ -8,14 +8,14 @@ const WORDS: CupSeatWords = { bot: "Bot", autopilot: "Autopilot" };
 
 describe("a cup table drawn by the multiplayer table", () => {
   it("puts the account's seat at the bottom with its hand and the others around it", () => {
-    const view = cupTableView(seatFrame({ seat: 2, seats: seatsOf({ 0: { userId: "u-x" }, 2: { userId: "u-marta", displayName: "Marta" } }) }), { words: WORDS, moving: null, offset: 0 });
+    const view = cupTableView(seatFrame({ seat: 2, seats: seatsOf({ 0: { userId: "u-x" }, 2: { userId: "u-marta", displayName: "Marta" } }) }), { words: WORDS, moving: null, offset: 0, live: true });
     expect(view.seats.map((seat) => [seat.gameSeatIndex, seat.visualSeat])).toEqual([[2, 0], [3, 1], [0, 2], [1, 3]]);
     expect(view.viewerSeat?.gameSeatIndex).toBe(2);
     expect(view.viewerHand).toEqual(HAND);
   });
 
   it("names the frozen names, calls a bot Bot, and tells a seat that is away or on autopilot", () => {
-    const view = cupTableView(seatFrame({ seats: seatsOf({ 2: { control: "autopilot" } }) }), { words: WORDS, moving: null, offset: 0 });
+    const view = cupTableView(seatFrame({ seats: seatsOf({ 2: { control: "autopilot" } }) }), { words: WORDS, moving: null, offset: 0, live: true });
     const byGame = (index: number) => view.seats.find((seat) => seat.gameSeatIndex === index)!;
     expect(byGame(0)).toMatchObject({ displayId: "Marta", isAI: false, connectionState: "connected", note: undefined });
     expect(byGame(1)).toMatchObject({ displayId: "Bot", isAI: true, note: undefined });
@@ -25,12 +25,13 @@ describe("a cup table drawn by the multiplayer table", () => {
 
   it("asks for a bid on the account's own open turn while the table plays, and not once the bid is on its way", () => {
     const turn = seatFrame({ game: { phase: "bidding", currentPlayerIndex: 0, turnId: "t-1", deadlineAt: 1_030_000 } });
-    expect(cupTableView(turn, { words: WORDS, moving: null, offset: 0 })).toMatchObject({ isViewerTurn: true, turnAction: "bid", turnId: "t-1" });
-    expect(cupTableView(turn, { words: WORDS, moving: "t-1", offset: 0 })).toMatchObject({ isViewerTurn: false, turnAction: "none" });
+    expect(cupTableView(turn, { words: WORDS, moving: null, offset: 0, live: true })).toMatchObject({ isViewerTurn: true, turnAction: "bid", turnId: "t-1" });
+    expect(cupTableView(turn, { words: WORDS, moving: "t-1", offset: 0, live: true })).toMatchObject({ isViewerTurn: false, turnAction: "none" });
     const dealing = seatFrame({ moment: { kind: "dealing", until: 1_003_000 }, game: { phase: "bidding", turnId: "t-1" } });
-    expect(cupTableView(dealing, { words: WORDS, moving: null, offset: 0 }).turnAction).toBe("none");
+    expect(cupTableView(dealing, { words: WORDS, moving: null, offset: 0, live: true }).turnAction).toBe("none");
+    expect(cupTableView(turn, { words: WORDS, moving: null, offset: 0, live: false }).turnAction).toBe("none");
     const others = seatFrame({ game: { phase: "bidding", currentPlayerIndex: 1, turnId: "t-2" } });
-    expect(cupTableView(others, { words: WORDS, moving: null, offset: 0 }).turnAction).toBe("none");
+    expect(cupTableView(others, { words: WORDS, moving: null, offset: 0, live: true }).turnAction).toBe("none");
   });
 
   it("offers only the tiles the rules let the account play", () => {
@@ -44,16 +45,16 @@ describe("a cup table drawn by the multiplayer table", () => {
         requiredNumber: 5
       }
     });
-    expect(cupTableView(following, { words: WORDS, moving: null, offset: 0 })).toMatchObject({ turnAction: "move", viewerValidTileKeys: ["3-5"] });
+    expect(cupTableView(following, { words: WORDS, moving: null, offset: 0, live: true })).toMatchObject({ turnAction: "move", viewerValidTileKeys: ["3-5"] });
   });
 
   it("puts the move clock on this device's clock", () => {
-    const view = cupTableView(seatFrame({ game: { turnId: "t-1", deadlineAt: 1_030_000 } }), { words: WORDS, moving: null, offset: 996_000 });
+    const view = cupTableView(seatFrame({ game: { turnId: "t-1", deadlineAt: 1_030_000 } }), { words: WORDS, moving: null, offset: 996_000, live: true });
     expect(view.deadlineAt).toBe(34_000);
   });
 
   it("shows a watched table from seat 1 at the bottom, with no hand and no turn", () => {
-    const view = cupTableView(publicFrame({ game: { phase: "bidding", currentPlayerIndex: 0, turnId: "t-1" } }), { words: WORDS, moving: null, offset: 0 });
+    const view = cupTableView(publicFrame({ game: { phase: "bidding", currentPlayerIndex: 0, turnId: "t-1" } }), { words: WORDS, moving: null, offset: 0, live: true });
     expect(view.viewerSeat).toBeUndefined();
     expect(view.viewerHand).toEqual([]);
     expect(view.seats[0]).toMatchObject({ gameSeatIndex: 0, visualSeat: 0, isViewer: false });
@@ -68,7 +69,7 @@ describe("a cup table drawn by the multiplayer table", () => {
       { tile: { side1: 3, side2: 1 }, playerIndex: 2 },
       { tile: { side1: 4, side2: 1 }, playerIndex: 3 }
     ];
-    const view = cupTableView(seatFrame({ seat: 1, game: { phase: "playing", currentTrick: trick, completedTricks: [done], trickWinners: [3] } }), { words: WORDS, moving: null, offset: 0 });
+    const view = cupTableView(seatFrame({ seat: 1, game: { phase: "playing", currentTrick: trick, completedTricks: [done], trickWinners: [3] } }), { words: WORDS, moving: null, offset: 0, live: true });
     expect(view.trick).toEqual([{ gameSeatIndex: 1, visualSeat: 0, displayId: "Bot", isAI: true, tile: { side1: 6, side2: 6 }, declaredNumber: undefined }]);
     expect(view.completedTrickCount).toBe(1);
     expect(view.lastCompletedTrick?.map((play) => play.visualSeat)).toEqual([3, 0, 1, 2]);

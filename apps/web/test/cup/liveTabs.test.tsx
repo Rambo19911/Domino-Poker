@@ -86,12 +86,29 @@ describe("the Tables tab", () => {
     expect(document.querySelector("button.cupCard")).toBeNull();
   });
 
-  it("opens a table through the hook slice 5d fills", () => {
+  it("opens the viewer's own table, and says up front that watching waits until it is over", () => {
     const state = held(heats);
     const open = vi.fn();
-    render(<CupTables cup={modelOf(state)} live={liveOf(state)} viewerId={CUP_P1} t={t} f={f} onOpenTable={open} />);
+    render(<CupTables cup={modelOf(state)} live={liveOf(state)} viewerId={CUP_P1} t={t} f={f} onOpenTable={open} canOpenOwn />);
+    expect(screen.getByText("You can watch other tables once your own is over.")).toBeTruthy();
+    expect([...document.querySelectorAll("button.cupCard")].map((card) => card.querySelector("b")?.textContent)).toEqual(["Table 9"]);
+    fireEvent.click(document.querySelector("button.cupCard")!);
+    expect(open).toHaveBeenCalledWith(0, 9, true);
+  });
+
+  it("watches any table for an account that plays no table, and none for a guest", () => {
+    const model = modelOf(held(heats));
+    const state: LiveState = { ...held(heats), me: null };
+    const open = vi.fn();
+    render(<CupTables cup={model} live={liveOf(state)} viewerId={CUP_P1} t={t} f={f} onOpenTable={open} />);
+    expect(document.querySelectorAll("button.cupCard")).toHaveLength(26);
     fireEvent.click(document.querySelectorAll("button.cupCard")[3]!);
-    expect(open).toHaveBeenCalledWith(0, 4);
+    expect(open).toHaveBeenCalledWith(0, 4, false);
+    cleanup();
+
+    render(<CupTables cup={model} live={liveOf(state)} viewerId={null} t={t} f={f} onOpenTable={open} />);
+    expect(document.querySelectorAll("button.cupCard")).toHaveLength(0);
+    expect(screen.getByText("Sign in to watch tables.")).toBeTruthy();
   });
 
   it("finds a table by number or player, and filters to the viewer's own", () => {
@@ -152,7 +169,7 @@ describe("the Tables tab", () => {
     expect(screen.getAllByText("finished")).not.toHaveLength(0);
   });
 
-  it("tells the final's places once it is played", () => {
+  it("tells the final's places once it is played, best first", () => {
     const state = held(afterCup);
     const final = state.stages[0]!;
     // The recording's heats table, told as a final: the server marks a done final's seats with their places.
@@ -160,10 +177,10 @@ describe("the Tables tab", () => {
     render(<CupTables cup={modelOf(state)} live={{ ...liveOf(asFinal), stage: 1 }} viewerId={null} t={t} f={f} />);
     const card = document.querySelector(".cupCard[data-final]");
     expect([...card!.querySelectorAll(".cupSeat")].map((seat) => seat.querySelector("[data-mark=place]")?.textContent ?? "-")).toEqual([
-      "3Final: place 3",
       "1Final: place 1",
       "2Final: place 2",
-      "-"
+      "-",
+      "3Final: place 3"
     ]);
   });
 });

@@ -11,6 +11,8 @@ import { InstallPrompt } from "./InstallPrompt";
 import { LeaderboardDialog, TrophyIcon } from "./LeaderboardDialog";
 import { CoinGif } from "./CoinGif";
 import { CompactLobbyPanel, LobbyWheel } from "./LobbyWheel";
+import type { CupArenaState } from "../lib/cup/useCupArena";
+import type { CupTableApi } from "../lib/cup/table/useCupTable";
 import { CupArena, type ArenaOrigin } from "./cup/CupArena";
 import { CupCompactBranch, CupWheelBranch } from "./cup/CupBranch";
 import { DailyTasksDialog, DailyTasksIcon } from "./DailyTasksDialog";
@@ -80,6 +82,7 @@ export function LobbyScreen({
   auth,
   cup,
   cupArena,
+  cupTable,
   tasksRefreshSignal,
   selectedRoundCount,
   onRoundCountChange,
@@ -97,7 +100,8 @@ export function LobbyScreen({
   /** The Weekly Cup as the client knows it. Nothing of it is drawn while the server has none. */
   readonly cup: UseCup;
   /** Whether the cup's layer is open, and the two ways to change that. */
-  readonly cupArena: { readonly open: boolean; readonly enter: () => void; readonly leave: () => void };
+  readonly cupArena: CupArenaState;
+  readonly cupTable: CupTableApi | null;
   /** Palielinās pēc katras SP spēles pabeigšanas → dienas + nedēļas uzdevumu progress atsvaidzinās. */
   readonly tasksRefreshSignal: number;
   readonly selectedRoundCount: number;
@@ -423,6 +427,9 @@ export function LobbyScreen({
               : null
           }
           origin={cupOrigin}
+          tab={cupArena.tab}
+          onTab={cupArena.setTab}
+          table={cupTable}
           onClose={leaveCupArena}
           onLogin={openAuth}
           onOpenStore={() => {

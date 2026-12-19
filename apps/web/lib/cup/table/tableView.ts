@@ -14,8 +14,8 @@ import type { TableMessage } from "./tableState";
  * - Names are the ones frozen at the draw; a filler is called by the cup's
  *   word for a bot.
  * - The move clock is moved onto this device's clock.
- * - A turn is offered only while the table plays and no bid or move has been
- *   sent for it.
+ * - A turn is offered only while the table plays, is live here, and no bid
+ *   or move has been sent for it.
  */
 export interface CupSeatWords {
   readonly bot: string;
@@ -29,6 +29,8 @@ export interface CupTableViewInput {
   readonly moving: string | null;
   /** The server's clock minus this device's. */
   readonly offset: number;
+  /** The table is played here now and the socket is open: only then can a turn be taken. */
+  readonly live: boolean;
 }
 
 type Seat = cup.SeatTableMessage["view"]["seats"][number];
@@ -79,6 +81,7 @@ export function cupTableView(message: TableMessage, input: CupTableViewInput): M
     });
 
   const open =
+    input.live &&
     you !== undefined &&
     view.moment.kind === "play" &&
     (game.phase === "bidding" || game.phase === "playing") &&

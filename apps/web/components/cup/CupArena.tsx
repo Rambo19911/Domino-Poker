@@ -10,7 +10,10 @@ import { failureText, refusalText, staleText } from "../../lib/cup/problemText";
 import { cupRules } from "../../lib/cup/rulesDoc";
 import { cupTexts, type CupTexts } from "../../lib/cup/texts";
 import type { UseCup } from "../../lib/cup/useCup";
-import { youBar, type YouAction } from "../../lib/cup/youBar";
+import { withTableAction, youBar, type YouAction } from "../../lib/cup/youBar";
+import type { CupTab } from "../../lib/cup/useCupArena";
+import type { CupTableApi } from "../../lib/cup/table/useCupTable";
+import { noticeText } from "../../lib/cup/table/tableWords";
 import type { Locale } from "../../lib/i18n";
 import { LOGO_SRC } from "../../lib/site";
 import { Avatar } from "../ui/Avatar";
@@ -28,7 +31,6 @@ import { CupRules } from "./CupRules";
 import { CupStatusBar } from "./CupStatusBar";
 import { CupTables } from "./CupTables";
 
-type CupTab = "overview" | "tables" | "players" | "champions" | "rules";
 type Confirm = "register" | "withdraw";
 
 const TABS_BASE = "cup";
@@ -52,6 +54,9 @@ export function CupArena({
   cancelLabel,
   viewer,
   origin,
+  tab,
+  onTab: setTab,
+  table,
   onClose,
   onLogin,
   onOpenStore
@@ -63,6 +68,10 @@ export function CupArena({
   /** The signed-in account, or null for a guest. */
   readonly viewer: { readonly id: string; readonly name: string; readonly avatarSrc: string | null } | null;
   readonly origin: ArenaOrigin;
+  readonly tab: CupTab;
+  readonly onTab: (tab: CupTab) => void;
+  /** The cup's tables: the way to the player's own and to watching others; null in tests without one. */
+  readonly table: CupTableApi | null;
   readonly onClose: () => void;
   readonly onLogin: () => void;
   readonly onOpenStore: () => void;
@@ -71,7 +80,6 @@ export function CupArena({
   const presence = useContext(PresenceContext);
   const t = useMemo(() => cupTexts(locale), [locale]);
   const f = useMemo(() => cupFormat(locale), [locale]);
-  const [tab, setTab] = useState<CupTab>("overview");
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [problem, setProblem] = useState<{ readonly where: "bar" | "dialog"; readonly text: string } | null>(null);
   const [retrying, setRetrying] = useState(false);
@@ -137,6 +145,9 @@ export function CupArena({
         return setConfirm(action);
       case "check-in":
         void run("check-in", "bar");
+        return;
+      case "table":
+        table?.open();
     }
   };
 
@@ -213,7 +224,7 @@ export function CupArena({
             <div className="cupBody">
               {model !== null ? (
                 <CupStatusBar
-                  bar={youBar(model, t, f, live === null ? null : ownTable(model, live.state))}
+                  bar={withTableAction(youBar(model, t, f, live === null ? null : ownTable(model, live.state)), table?.canGo ?? false, t)}
                   viewer={viewer}
                   t={t}
                   now={serverNow}
@@ -231,6 +242,12 @@ export function CupArena({
                 </div>
               ) : null}
 
+              {table?.notice != null ? (
+                <p className="cupTableNotice" role="status">
+                  {noticeText(table.notice, t)}
+                </p>
+              ) : null}
+
               <div
                 className="cupPane"
                 id={panelId(TABS_BASE, tab)}
@@ -246,7 +263,19 @@ export function CupArena({
                 ) : tab === "champions" && live !== null ? (
                   <CupChampions live={live} viewerId={viewer?.id ?? null} t={t} f={f} />
                 ) : tab === "tables" && live !== null && model !== null ? (
-                  <CupTables cup={model} live={live} viewerId={viewer?.id ?? null} t={t} f={f} />
+                  <CupTables
+                    cup={model}
+                    live={live}
+                    viewerId={viewer?.id ?? null}
+                    t={t}
+                    f={f}
+                    {...(table === null
+                      ? {}
+                      : {
+                          onOpenTable: (stage: number, tableNo: number, own: boolean) => (own ? table.open() : table.watch(stage, tableNo)),
+                          canOpenOwn: table.state.seat !== null
+                        })}
+                  />
                 ) : model !== null ? (
                   <CupOverview cup={model} t={t} f={f} now={serverNow} />
                 ) : data.status === "failed" ? (

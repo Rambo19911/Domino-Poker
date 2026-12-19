@@ -1,0 +1,424 @@
+/* Weekly Cup: the cup's own layer over the multiplayer table.
+   Sizes are in stage pixels: the desktop stage is 1920×1080 and the phone
+   stage 1080×2340, both scaled to the window, so text here is drawn larger
+   than on a page and shrinks with the stage. */
+
+.cupTableLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: var(--z-overlay);
+}
+
+.cupTableLayer > *,
+.cupTableLayer button {
+  pointer-events: auto;
+}
+
+/* ---- what table, which round ---- */
+
+.cupTableTop {
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  max-width: 1180px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.cupTablePill {
+  padding: 8px 20px;
+  border: 1px solid rgb(var(--border-rgb) / 0.8);
+  border-radius: 999px;
+  background: rgb(var(--overlay-rgb) / 0.82);
+  color: var(--text-primary);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cupTablePill[data-kind="round"] {
+  color: var(--primary);
+}
+
+.cupTablePill[data-kind="watch"] {
+  border-color: rgb(var(--primary-rgb) / 0.6);
+}
+
+.cupTablePill[data-kind="recovered"] {
+  border-color: rgb(var(--primary-rgb) / 0.75);
+  background: rgb(var(--background-rgb) / 0.92);
+  color: var(--primary);
+}
+
+/* ---- calm notices: pause, link, autopilot ---- */
+
+.cupTableBanner {
+  position: absolute;
+  top: 96px;
+  left: 50%;
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  width: max-content;
+  max-width: 980px;
+  padding: 16px 24px;
+  border: 1px solid rgb(var(--primary-rgb) / 0.55);
+  border-radius: 16px;
+  background: rgb(var(--background-rgb) / 0.94);
+  box-shadow: 0 14px 36px rgb(var(--shadow-rgb) / 0.35);
+  color: var(--text-primary);
+  font-size: 20px;
+  line-height: 1.35;
+  transform: translateX(-50%);
+}
+
+.cupTableBanner[data-kind="paused"] {
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.cupTableBanner b {
+  color: var(--primary);
+}
+
+.cupTableBanner + .cupTableBanner {
+  top: 210px;
+}
+
+.cupTableBanner .mpPrimaryButton {
+  flex: none;
+  font-size: 20px;
+  padding: 10px 22px;
+}
+
+/* ---- the moments: countdown, deal, round result ---- */
+
+.cupTableMoment.mpPreGameOverlay {
+  inset: auto;
+  left: 673px;
+  top: 545px;
+  background: none;
+  transform: translate(-50%, -50%);
+}
+
+.cupTableMoment .mpPreGameCard {
+  max-width: 560px;
+  text-align: center;
+}
+
+.cupTableMomentLine {
+  color: var(--text-secondary);
+  font-size: 20px;
+  line-height: 1.35;
+}
+
+.cupTableCenterCard {
+  position: absolute;
+  left: 673px;
+  top: 545px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  max-width: 420px;
+  padding: 22px 30px;
+  border: 1px solid rgb(var(--primary-rgb) / 0.6);
+  border-radius: 18px;
+  background: rgb(var(--background-rgb) / 0.92);
+  box-shadow: 0 18px 48px rgb(var(--shadow-rgb) / 0.4);
+  color: var(--text-primary);
+  font-size: 20px;
+  text-align: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.cupTableCenterCard b {
+  font-size: 26px;
+}
+
+/* ---- the chat ---- */
+
+.cupTableChatDock {
+  position: absolute;
+  left: 1360px;
+  top: 468px;
+  width: 500px;
+  height: 572px;
+}
+
+.cupTableChat {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+  padding: 18px 20px;
+  border: 1px solid rgb(var(--border-rgb) / 0.8);
+  border-radius: var(--radius-xl);
+  background: rgb(var(--overlay-rgb) / 0.85);
+  color: var(--text-primary);
+}
+
+.cupTableChatTitle {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.cupTableChatDock .cupTableChat {
+  font-size: 18px;
+}
+
+.cupTableChatDock .mpChatMessage {
+  font-size: 18px;
+}
+
+.cupTableChatDock .mpChatInput,
+.cupTableChatDock .mpChatSend {
+  height: 48px;
+  font-size: 18px;
+}
+
+.cupTableChat .mpHint {
+  flex: 1 1 auto;
+  font-size: inherit;
+}
+
+.mpChatTag {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.cupTableChatToggle {
+  position: absolute;
+  left: 13%;
+  top: 90%;
+  display: inline-flex;
+  gap: 12px;
+  align-items: center;
+  padding: 18px 30px;
+  border: 1.5px solid rgb(var(--primary-rgb) / 0.55);
+  border-radius: 999px;
+  background: rgb(var(--overlay-rgb) / 0.86);
+  color: var(--text-primary);
+  font-size: 40px;
+  font-weight: 600;
+  transform: translate(-50%, -50%);
+}
+
+.cupTableChatCount {
+  min-width: 52px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--background);
+  font-size: 32px;
+  font-style: normal;
+  text-align: center;
+}
+
+.cupTableChatSheet {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: var(--z-sheet);
+  display: flex;
+  flex-direction: column;
+  height: min(70dvh, 560px);
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgb(var(--border-rgb) / 0.8);
+  border-radius: 18px 18px 0 0;
+  background: rgb(var(--background-rgb) / 0.97);
+  box-shadow: 0 -18px 48px rgb(var(--shadow-rgb) / 0.4);
+}
+
+.cupTableChatSheet .cupTableChat {
+  border: 0;
+  padding: 4px 4px 0;
+  background: none;
+}
+
+.cupTableChatClose {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 30px;
+  line-height: 1;
+}
+
+/* ---- the phone stage ---- */
+
+.cupTableLayer[data-phone] .cupTableTop {
+  top: 14.5%;
+  max-width: 1000px;
+  gap: 18px;
+  transform: translate(-50%, -50%);
+}
+
+.cupTableLayer[data-phone] .cupTablePill {
+  padding: 12px 28px;
+  font-size: 36px;
+}
+
+.cupTableLayer[data-phone] .cupTablePill:first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cupTableLayer[data-phone] .cupTableBanner {
+  top: 29%;
+  max-width: 980px;
+  padding: 26px 32px;
+  border-radius: 26px;
+  font-size: 36px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.cupTableLayer[data-phone] .cupTableBanner + .cupTableBanner {
+  top: 34%;
+}
+
+.cupTableLayer[data-phone] .cupTableBanner .mpPrimaryButton {
+  font-size: 36px;
+  padding: 16px 32px;
+}
+
+.cupTableLayer[data-phone] .cupTableMoment.mpPreGameOverlay,
+.cupTableLayer[data-phone] .cupTableCenterCard {
+  left: 50%;
+  top: 50%;
+}
+
+.cupTableLayer[data-phone] .cupTableCenterCard {
+  max-width: 760px;
+  padding: 32px 44px;
+  border-radius: 28px;
+  font-size: 36px;
+}
+
+.cupTableLayer[data-phone] .cupTableCenterCard b {
+  font-size: 44px;
+}
+
+.cupTableLayer[data-phone] .mpPreGameCard {
+  padding: 48px 64px;
+  border-radius: 28px;
+}
+
+.cupTableLayer[data-phone] .mpPreGameLabel,
+.cupTableLayer[data-phone] .cupTableMomentLine {
+  font-size: 40px;
+}
+
+.cupTableLayer[data-phone] .mpPreGameSeconds {
+  font-size: 110px;
+}
+
+/* ---- opening a watched table ---- */
+
+.cupTableOpening {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-primary);
+  font-size: 18px;
+}
+
+/* ---- how it ended ---- */
+
+.cupTableEndOutcome {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 12px;
+  padding: 12px 14px;
+  border: 1px solid rgb(var(--border-rgb) / 0.8);
+  border-radius: var(--radius-md, 12px);
+  background: rgb(var(--overlay-rgb) / 0.4);
+  text-align: left;
+}
+
+.cupTableEndOutcome[data-tone="good"] {
+  border-color: rgb(var(--primary-rgb) / 0.7);
+}
+
+.cupTableEndOutcome[data-tone="good"] b {
+  color: var(--primary);
+}
+
+.cupTableEndOutcome span {
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.cupTableEndLine {
+  margin: 0 0 10px;
+  line-height: 1.45;
+}
+
+.cupTableEndBot {
+  display: inline-grid;
+  place-items: center;
+  color: var(--text-secondary);
+  font-weight: 700;
+}
+
+.cupTableEndNoPlace {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.cupTableEndBack {
+  margin: 8px 0 12px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- the arena: watching and its notices ---- */
+
+.cupCardFoot {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cupCardWatch {
+  margin-left: auto;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.cupWatchWhy {
+  margin: 0 0 10px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.cupTableNotice {
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border: 1px solid rgb(var(--primary-rgb) / 0.5);
+  border-radius: var(--radius-md, 12px);
+  background: rgb(var(--overlay-rgb) / 0.5);
+  color: var(--text-primary);
+  font-size: 14px;
+}

@@ -4,12 +4,24 @@ import { useCallback, useEffect, useState } from "react";
 
 import { arenaIsOpen, enterArena, leaveArena } from "./arenaHistory";
 
+export type CupTab = "overview" | "tables" | "players" | "champions" | "rules";
+
+export interface CupArenaState {
+  readonly open: boolean;
+  readonly enter: () => void;
+  readonly leave: () => void;
+  /** The arena's page: kept here, so coming back from a table lands on the page left. */
+  readonly tab: CupTab;
+  readonly setTab: (tab: CupTab) => void;
+}
+
 /**
- * Whether the cup's arena is open. Lives above the lobby screen, and follows
- * the address: see `arenaHistory`.
+ * Whether the cup's arena is open, and on which page. Lives above the lobby
+ * screen, and follows the address: see `arenaHistory`.
  */
-export function useCupArena(): { readonly open: boolean; readonly enter: () => void; readonly leave: () => void } {
+export function useCupArena(): CupArenaState {
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<CupTab>("overview");
 
   useEffect(() => {
     const follow = (): void => setOpen(arenaIsOpen(window.location));
@@ -32,5 +44,5 @@ export function useCupArena(): { readonly open: boolean; readonly enter: () => v
     setOpen(false);
   }, []);
 
-  return { open, enter, leave };
+  return { open, enter, leave, tab, setTab };
 }

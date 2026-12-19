@@ -23,6 +23,9 @@ import { useAuthUser } from "../lib/auth/useAuthUser";
 import { CUP_ON } from "../lib/cup/cupSwitch";
 import { useCup } from "../lib/cup/useCup";
 import { useCupArena } from "../lib/cup/useCupArena";
+import { useCupTable } from "../lib/cup/table/useCupTable";
+import { useLiveConnection } from "../lib/live/LiveConnection";
+import { CupTableScreen } from "./cup/table/CupTableScreen";
 import { createBrowserConnection } from "../lib/live/browserConnection";
 import { LiveConnectionProvider } from "../lib/live/LiveConnection";
 import { reconcileStoredTheme, startMotionFpsProbe } from "../lib/theme";
@@ -125,6 +128,19 @@ function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> })
   // when a game starts), asked for only while the lobby is shown.
   const cupArena = useCupArena();
   const cup = useCup({ enabled: CUP_ON, auth, lobby: screen === "lobby", arenaOpen: cupArena.open });
+  // The cup's tables: the player's own and the one watched, shown over the lobby screen.
+  const connection = useLiveConnection();
+  const playHere = useCallback(() => connection?.retry(), [connection]);
+  const cupTable = useCupTable(cup, auth.status === "loading" ? null : `${auth.status}:${auth.user?.id ?? ""}`, playHere);
+  const atCupTable = screen === "lobby" && cupTable.screen.kind !== "none";
+  // Coming back from a table lands in the cup's arena.
+  const tableShown = cupTable.state.shown !== null;
+  const wasAtTable = useRef(tableShown);
+  const enterArena = cupArena.enter;
+  useEffect(() => {
+    if (wasAtTable.current && !tableShown && !cupArena.open) enterArena();
+    wasAtTable.current = tableShown;
+  }, [tableShown, cupArena.open, enterArena]);
   const refreshAuth = auth.refresh;
   const getAuthToken = auth.getToken;
   const t = getAppStrings(locale);
@@ -236,8 +252,8 @@ function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> })
   // lobby (SP/MP partijas + paroles atjaunošanas forma dzīvo atmiņā). Citur jaunais
   // SW tikai parāda soft-promptu (sk. PwaRegister / reloadGate).
   useEffect(() => {
-    setReloadSafe(resetToken === null && screen === "lobby");
-  }, [resetToken, screen]);
+    setReloadSafe(resetToken === null && screen === "lobby" && !atCupTable);
+  }, [resetToken, screen, atCupTable]);
 
   const changeLocale = (nextLocale: Locale) => {
     setLocale(nextLocale);
@@ -397,6 +413,19 @@ function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> })
     );
   }
 
+  if (atCupTable) {
+    return (
+      <CupTableScreen
+        api={cupTable}
+        cup={cup}
+        locale={locale}
+        audio={audio}
+        labels={t}
+        viewerId={auth.status === "authenticated" ? (auth.user?.id ?? null) : null}
+      />
+    );
+  }
+
   // Dekorē `register`, lai jauns konts saglabā pašreizējo valodu (skat. augstāk).
   const authForLobby = { ...auth, register: registerWithCurrentLocale };
   return (
@@ -407,6 +436,7 @@ function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> })
       auth={authForLobby}
       cup={cup}
       cupArena={cupArena}
+      cupTable={cupTable}
       tasksRefreshSignal={tasksRefreshSignal}
       selectedRoundCount={selectedRoundCount}
       onRoundCountChange={setSelectedRoundCount}
