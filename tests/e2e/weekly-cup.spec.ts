@@ -167,7 +167,7 @@ test.describe("the branch on the wheel", () => {
 
   test("says the next thing that matters, and counts by itself", async ({ page }) => {
     await openLobby(page, STATES.guest);
-    await expect(branch(page)).toHaveAccessibleName("Weekly Cup. Starts Saturday 19 December at 20:00");
+    await expect(branch(page)).toHaveAccessibleName("Weekly Challenge. Starts Saturday 19 December at 20:00");
     await expect(branch(page).locator(".cupBranchLabel")).toHaveText("Sat 20:00");
     const value = branch(page).locator(".cupBranchValue");
     await expect(value).toHaveText(/^3d 0\d:\d\d:\d\d$/u);
@@ -178,7 +178,7 @@ test.describe("the branch on the wheel", () => {
 
   test("pulses while check-in is open for the account", async ({ page }) => {
     await openLobby(page, STATES.checkInOpen);
-    await expect(branch(page)).toHaveAccessibleName("Weekly Cup. Check-in is open");
+    await expect(branch(page)).toHaveAccessibleName("Weekly Challenge. Check-in is open");
     await expect(branch(page).locator(".cupLiveDot")).toBeVisible();
   });
 

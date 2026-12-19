@@ -363,6 +363,20 @@
   }
 }
 
+/* Little room under the plate (a narrow phone, or a short window, where the
+   install banner may stand just below): the name ("Weekly Challenge") takes
+   two lines, so the label goes, as on the narrow desktop wheel, and the name
+   is a size smaller. The button's spoken name still says all of it. */
+@media (max-width: 380px), (max-height: 600px) {
+  .cupBranchCompact .cupBranchLabel {
+    display: none;
+  }
+
+  .cupBranchCompact .cupBranchTitle {
+    font-size: 10px;
+  }
+}
+
 @media (max-width: 380px) {
   .cupBranchCompact {
     --cup-plate: 54px;
