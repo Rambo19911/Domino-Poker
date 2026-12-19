@@ -44,7 +44,7 @@ const BAR: Record<StateName, { readonly title: string; readonly action: string |
   checkedIn: { title: "You're checked in", action: null },
   playing: { title: "Your match is on", action: null },
   eliminated: { title: "You're out of this week's challenge", action: null },
-  finalist: { title: "Your place in the final: 2", action: null },
+  finalist: { title: "You finished 2nd in the final", action: null },
   noShow: { title: "You didn't check in", action: null },
   watching: { title: "Registration is closed", action: null },
   finished: { title: "This week's challenge is over", action: null },
@@ -288,7 +288,7 @@ test.describe("the cup's layer", () => {
     world.onCommand = () => ({ refuse: "CUP_CHECK_IN_CLOSED" });
     await page.locator(".cupYou .cupAction").click();
     const alert = page.locator(".cupYou").getByRole("alert");
-    await expect(alert).toHaveText("Check-in has closed: the cup has started.");
+    await expect(alert).toHaveText("Check-in has closed: the challenge has started.");
     expect((await alert.boundingBox())?.width ?? 0).toBeGreaterThan(200);
   });
 
@@ -786,7 +786,7 @@ test.describe("the cup as it is played, over the socket", () => {
       await expect(page.locator(".cupCard[data-mine]")).toContainText("Table 9");
       await expect(page.locator("button.cupCard")).toHaveCount(0);
       await expect(page.locator(".cupRaceCut")).toHaveText("through above this line");
-      await expect(page.getByText("You: place 17")).toBeVisible();
+      await expect(page.getByText("You: 17th")).toBeVisible();
       await page.getByRole("searchbox", { name: "Find a player or table" }).fill("12");
       await expect(page.locator(".cupCard")).toHaveCount(1);
 
