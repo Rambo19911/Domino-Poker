@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MpPlayStage } from "../../components/mp/MpPlayStage";
@@ -54,5 +54,28 @@ describe("what a table puts under the desktop score panel", () => {
   it("is not drawn on the phone, which has no score panel column", () => {
     phone.portrait = true;
     expect(stage(<div data-below="chat" />).querySelector("[data-below]")).toBeNull();
+  });
+});
+
+describe("the wait before a multiplayer game", () => {
+  it("shows its countdown on the app's glass surface, on a desktop and on a phone", () => {
+    const waiting = { ...table, preGameStartsAt: Date.now() + 8_000 };
+    for (const portrait of [false, true]) {
+      phone.portrait = portrait;
+      render(
+        <MpPlayStage
+          audio={audio}
+          labels={getAppStrings("en")}
+          table={waiting}
+          errorToast={null}
+          onSubmitBid={vi.fn()}
+          onSubmitMove={vi.fn()}
+          onShowRules={vi.fn()}
+          onShowExit={vi.fn()}
+        />
+      );
+      expect(screen.getByText("Game starts in").closest(".glass")).not.toBeNull();
+      cleanup();
+    }
   });
 });

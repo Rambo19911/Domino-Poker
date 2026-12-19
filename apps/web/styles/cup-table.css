@@ -111,6 +111,9 @@
 
 /* ---- the moments: countdown, deal, round result ---- */
 
+/* Each is drawn on the app's glass (`glass` class, glass.css): see-through, and
+   blurred or not as the player's Glass setting says. All sit on the table's centre. */
+
 /* Placed by its centre: a width of its own, so the half of the stage right of the centre does not cap it. */
 .cupTableMoment.mpPreGameOverlay {
   inset: auto;
@@ -143,11 +146,9 @@
   align-items: center;
   max-width: 420px;
   padding: 22px 30px;
-  border: 1px solid rgb(var(--primary-rgb) / 0.6);
   border-radius: 18px;
-  background: rgb(var(--background-rgb) / 0.92);
-  box-shadow: 0 18px 48px rgb(var(--shadow-rgb) / 0.4);
   color: var(--text-primary);
+  text-shadow: 0 1px 3px rgb(var(--shadow-rgb) / 0.7);
   font-size: 20px;
   text-align: center;
   transform: translate(-50%, -50%);
@@ -156,11 +157,6 @@
 
 .cupTableCenterCard b {
   font-size: 26px;
-}
-
-/* A round's result sits where the hand was, so the last trick stays in view. */
-.cupTableCenterCard[data-kind="roundResult"] {
-  top: 860px;
 }
 
 /* ---- the chat ---- */
@@ -330,10 +326,6 @@
 
 .cupTableLayer[data-phone] .cupTableCenterCard b {
   font-size: 44px;
-}
-
-.cupTableLayer[data-phone] .cupTableCenterCard[data-kind="roundResult"] {
-  top: 67%;
 }
 
 .cupTableLayer[data-phone] .cupTableMoment .mpPreGameCard {

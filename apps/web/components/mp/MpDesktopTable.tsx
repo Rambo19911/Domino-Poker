@@ -170,7 +170,7 @@ export function MpDesktopTable({
 
           {preGameSeconds !== undefined ? (
             <div className="mpPreGameOverlay" role="status" aria-live="polite">
-              <div className="mpPreGameCard">
+              <div className="mpPreGameCard glass">
                 <span className="mpPreGameLabel">{t.mpGameStartsIn}</span>
                 <strong className="mpPreGameSeconds">{preGameSeconds}s</strong>
               </div>

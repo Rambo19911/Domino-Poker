@@ -186,7 +186,7 @@ function ShownTable({
 
       {screen.restoring ? (
         <div className="mpPreGameOverlay cupTableMoment" role="status">
-          <div className="mpPreGameCard">
+          <div className="mpPreGameCard glass">
             <span className="mpPreGameLabel">{t("ttRestoringTitle")}</span>
             <span className="cupTableMomentLine">{t("ttRestoringLine")}</span>
           </div>
@@ -280,7 +280,7 @@ function MomentCard({ screen, t, f, role }: { readonly screen: Shown; readonly t
     case "countdown":
       return (
         <div className="mpPreGameOverlay cupTableMoment" role="timer">
-          <div className="mpPreGameCard">
+          <div className="mpPreGameCard glass">
             <span className="mpPreGameLabel">{role === "seat" ? t("ttStartsIn") : t("ttWatchStartsIn")}</span>
             <strong className="mpPreGameSeconds">
               <Countdown until={moment.until} now={localNow}>
@@ -293,13 +293,13 @@ function MomentCard({ screen, t, f, role }: { readonly screen: Shown; readonly t
       );
     case "dealing":
       return (
-        <div className="cupTableCenterCard" role="status">
+        <div className="cupTableCenterCard glass" role="status">
           <b>{t("ttDealing", { round: game.currentRound, rounds: game.totalRounds })}</b>
         </div>
       );
     case "roundResult":
       return (
-        <div className="cupTableCenterCard" data-kind="roundResult" role="status">
+        <div className="cupTableCenterCard glass" data-kind="roundResult" role="status">
           <b>{t("ttRoundOver", { round: moment.round, rounds: game.totalRounds })}</b>
           {moment.round >= game.totalRounds ? (
             <span>{t("ttLastRound")}</span>

@@ -89,6 +89,15 @@ describe("the cup table screen", () => {
     expect(onPhone.querySelector(".cupTableChatToggle")).not.toBeNull();
   });
 
+  it.each([
+    ["the countdown", { kind: "countdown", startsAt: 1_057_000 }, "Your table starts in"],
+    ["the deal", { kind: "dealing", until: 1_030_000 }, "Dealing round 1 of 7"],
+    ["a round's end", { kind: "round_result", round: 1, until: 1_030_000 }, "Round 1 of 7 is over"]
+  ] as const)("shows %s on the app's glass surface", (_, moment, text) => {
+    draw(run(frame(seatFrame({ moment }))));
+    expect(screen.getByText(text).closest(".glass")).not.toBeNull();
+  });
+
   it("the result's button goes back to the cup while no table waits, and says it goes to the table once the next one has come", () => {
     draw(over());
     expect(screen.getByRole("button", { name: "Back to the cup now" })).toBeTruthy();
