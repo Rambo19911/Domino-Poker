@@ -51,6 +51,8 @@ export interface MpTableSeat {
   readonly totalScore: number;
   readonly connectionState: SnapshotPlayer["connectionState"];
   readonly status: SnapshotPlayer["status"];
+  /** A word under the name that says who plays the seat now, such as the cup's autopilot; drawn instead of "Disconnected". */
+  readonly note?: string | undefined;
 }
 
 export interface MpTrickPlay {
@@ -243,7 +245,12 @@ export function toGameTableView(
  * autoritatīva: serveris joprojām validē un noraida nelegālu gājienu. Vadot
  * (tukšs triks) jebkurš kauliņš ir derīgs (skaitļa izvēli rāda dialogs).
  */
-function viewerValidTileKeys(snapshot: GameSnapshot): readonly string[] {
+export type TrickRules = Pick<
+  GameSnapshot,
+  "phase" | "hand" | "currentTrick" | "leadTile" | "requiredNumber" | "isTrumpLead" | "isAceLead"
+>;
+
+export function viewerValidTileKeys(snapshot: TrickRules): readonly string[] {
   if (snapshot.phase !== "playing") return [];
   const hand = snapshot.hand;
   if (snapshot.currentTrick.length === 0) {
