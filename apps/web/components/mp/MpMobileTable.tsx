@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { calculateRoundScore, tileKey } from "@domino-poker/core";
 import type { DominoTile } from "@domino-poker/core";
 import type { AppStrings } from "../../lib/i18n";
@@ -42,6 +43,7 @@ export function MpMobileTable({
   errorToast,
   onTileClick,
   onLeave,
+  stageOverlay,
   recommendedTileKey = null,
   recommendedDeclaredNumber,
   onUseHint,
@@ -62,6 +64,8 @@ export function MpMobileTable({
   readonly errorToast: string | null;
   readonly onTileClick: (tile: DominoTile) => void;
   readonly onLeave: () => void;
+  /** Drawn on the stage over the table, scaled with it: a cup table's moments, chat and notices. */
+  readonly stageOverlay?: ReactNode;
   /** B daļa: "supportHuman" padoma UI (visi undefined/false → poga slēpta, ja nav `onUseHint`). */
   readonly recommendedTileKey?: string | null;
   readonly recommendedDeclaredNumber?: number | undefined;
@@ -186,6 +190,8 @@ export function MpMobileTable({
       ) : null}
 
       {errorToast ? <div className="toast" role="status">{errorToast}</div> : null}
+
+      {stageOverlay}
     </div>
     </div>
   );

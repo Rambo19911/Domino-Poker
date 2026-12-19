@@ -1,0 +1,198 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import { isTrump, tileKey } from "@domino-poker/core";
+import type { DominoTile } from "@domino-poker/core";
+import type { AppStrings } from "../../lib/i18n";
+import type { MpGameTableView } from "../../lib/mp/gameTableView";
+import type { MpHint } from "../../lib/mp/useMpHint";
+import type { MoveIntent } from "../../lib/mp/MultiplayerClient";
+import type { AudioSettings } from "../../lib/useAudioSettings";
+import { BidDialog, NumberDialog } from "../GameDialogs";
+import { Presence } from "../usePresence";
+import { MpMobileTable } from "./MpMobileTable";
+import { MpDesktopTable } from "./MpDesktopTable";
+import { useIsPhonePortrait } from "../../lib/mobileStage";
+import { useStageContainLayout } from "../../lib/mp/desktopStage";
+import { useTrickFreeze } from "../../lib/mp/useTrickFreeze";
+
+/**
+ * The multiplayer table in play: the stage for a phone or a desktop, the tile
+ * sound, the hold on a finished trick, the move clock, and the bid and number
+ * dialogs. Shared by a multiplayer room and a cup table, which add their own
+ * frame around it (connection, end of game, leaving).
+ */
+export function MpPlayStage({
+  audio,
+  labels: t,
+  table,
+  errorToast,
+  hint,
+  ownsBot = false,
+  stageOverlay,
+  onSubmitBid,
+  onSubmitMove,
+  onShowRules,
+  onShowExit
+}: {
+  readonly audio: AudioSettings;
+  readonly labels: AppStrings;
+  readonly table: MpGameTableView;
+  readonly errorToast: string | null;
+  /** The "supportHuman" hint. */
+  readonly hint?: MpHint | undefined;
+  /** The viewer owns the bot: only then is the hint button shown. */
+  readonly ownsBot?: boolean;
+  /** Drawn on the stage itself, over the table, scaled with it. */
+  readonly stageOverlay?: ReactNode;
+  readonly onSubmitBid: (bid: number) => void;
+  readonly onSubmitMove: (move: MoveIntent) => void;
+  readonly onShowRules: () => void;
+  readonly onShowExit: () => void;
+}) {
+  // Desktop skatuves ģeometriju rēķina BEZNOSACĪJUMA (tāpat kā iepriekš), lai resize
+  // klausītāju dzīves cikls nemainās, kad pārslēdzas mobile/desktop ceļš.
+  const stageLayout = useStageContainLayout();
+  const isPhonePortrait = useIsPhonePortrait();
+  const [pendingNumberTile, setPendingNumberTile] = useState<DominoTile | null>(null);
+  const nowMs = useNowMs(table.deadlineAt !== undefined || table.preGameStartsAt !== undefined);
+  const { frozen, displayTrick } = useTrickFreeze(table);
+
+  // Kauliņa skaņa VISIEM gājieniem (boti + attālie cilvēki), nevis tikai lokālajam.
+  // Skaita šajā raundā izspēlētos kauliņus: completedTrickCount*4 + trick garums —
+  // pieaug par 1 katram kauliņam, t.sk. triku-pabeidzošajam 4., kad serveris uzreiz
+  // notīra `trick`. Atskaņo, kad skaitlis pieaug; raunda maiņā tas krītas → klusums.
+  const tilesPlayedThisRound = table.completedTrickCount * 4 + table.trick.length;
+  const prevTilesPlayedRef = useRef(tilesPlayedThisRound);
+  useEffect(() => {
+    if (tilesPlayedThisRound > prevTilesPlayedRef.current) {
+      audio.play("tilePlaced");
+    }
+    prevTilesPlayedRef.current = tilesPlayedThisRound;
+  }, [tilesPlayedThisRound, audio]);
+
+  const interactive = !frozen;
+  // Izgaismojums = servera aktīvā sēdvieta (currentPlayerIndex). Pēc pabeigta trika
+  // tas ir uzvarētājs (viņš vada nākamo) — tāpēc aizturē izgaismojas uzvarētājs.
+  const activeSeatIndex = table.seats.find((seat) => seat.isActive)?.gameSeatIndex;
+  const validTileKeys = new Set(table.viewerValidTileKeys);
+
+  // Aizver kauliņa-skaitļa dialogu, tiklīdz vairs nav skatītāja gājiena kārta
+  // (`turnAction === "move"` ir tikai tad, kad skatītājs drīkst likt). Tas notiek,
+  // ja turns beidzās ar servera timeout auto-play, kamēr dialogs bija atvērts —
+  // citādi tas paliktu atvērts un vēla izvēle radītu "does not own the current turn".
+  useEffect(() => {
+    if (pendingNumberTile !== null && table.turnAction !== "move") {
+      setPendingNumberTile(null);
+    }
+  }, [table.turnAction, pendingNumberTile]);
+
+  const handleTileClick = (tile: DominoTile) => {
+    if (!interactive) return; // triku-aiztures laikā nepieņemam klikšķus
+    if (table.turnAction !== "move") return; // bloķēts, ja nav skatītāja gājiena kārta
+    if (!validTileKeys.has(tileKey(tile))) return; // nederīgs kauliņš (serveris arī validē)
+    // Vadošais ne-trumpis, ne-dublis → jādeklarē skaitlis (tāpat kā SP).
+    if (table.trick.length === 0 && !isTrump(tile) && tile.side1 !== tile.side2) {
+      setPendingNumberTile(tile);
+      return;
+    }
+    onSubmitMove({ tile });
+  };
+
+  const remainingSeconds =
+    table.deadlineAt === undefined ? undefined : Math.max(0, Math.ceil((table.deadlineAt - nowMs) / 1000));
+  const preGameSeconds =
+    table.preGameStartsAt === undefined
+      ? undefined
+      : Math.max(0, Math.ceil((table.preGameStartsAt - nowMs) / 1000));
+
+  const hintProps = {
+    recommendedTileKey: hint?.recommendedTileKey ?? null,
+    recommendedDeclaredNumber: hint?.recommendedDeclaredNumber,
+    onUseHint: ownsBot ? hint?.useHint : undefined,
+    hintsRemaining: hint?.hintsRemaining ?? 0,
+    hintEnabled: hint?.hintEnabled ?? false,
+    hintComputing: hint?.hintComputing ?? false
+  };
+
+  return (
+    <>
+      {isPhonePortrait ? (
+        <MpMobileTable
+          labels={t}
+          table={table}
+          trick={displayTrick}
+          frozen={frozen}
+          activeSeatIndex={activeSeatIndex}
+          viewerHand={table.viewerHand}
+          isViewerTurn={table.isViewerTurn && interactive}
+          validTileKeys={validTileKeys}
+          remainingSeconds={remainingSeconds}
+          preGameSeconds={preGameSeconds}
+          errorToast={errorToast}
+          onTileClick={handleTileClick}
+          onLeave={onShowExit}
+          stageOverlay={stageOverlay}
+          {...hintProps}
+        />
+      ) : (
+        <MpDesktopTable
+          audio={audio}
+          labels={t}
+          table={table}
+          stageLayout={stageLayout}
+          trick={displayTrick}
+          frozen={frozen}
+          activeSeatIndex={activeSeatIndex}
+          isViewerTurn={table.isViewerTurn && interactive}
+          validTileKeys={validTileKeys}
+          remainingSeconds={remainingSeconds}
+          preGameSeconds={preGameSeconds}
+          errorToast={errorToast}
+          onTileClick={handleTileClick}
+          onShowRules={onShowRules}
+          onShowExit={onShowExit}
+          stageOverlay={stageOverlay}
+          {...hintProps}
+        />
+      )}
+
+      <Presence open={table.turnAction === "bid" && interactive}>
+        <BidDialog
+          labels={t}
+          onBid={(bid) => {
+            audio.play("bidClick");
+            onSubmitBid(bid);
+          }}
+        />
+      </Presence>
+
+      <Presence open={!!pendingNumberTile}>
+        <NumberDialog
+          tile={pendingNumberTile!}
+          audio={audio}
+          labels={t}
+          onCancel={() => setPendingNumberTile(null)}
+          onChoose={(declaredNumber) => {
+            const tile = pendingNumberTile;
+            setPendingNumberTile(null);
+            if (tile) onSubmitMove({ tile, declaredNumber });
+          }}
+        />
+      </Presence>
+    </>
+  );
+}
+
+/** Countdown takts: tikšķ tikai kamēr ir aktīvs deadline (citādi nevajadzīgi renderi). */
+function useNowMs(active: boolean): number {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    setNowMs(Date.now());
+    const interval = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, [active]);
+  return nowMs;
+}

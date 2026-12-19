@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { tileKey } from "@domino-poker/core";
 import type { DominoTile } from "@domino-poker/core";
@@ -83,6 +83,7 @@ export function MpDesktopTable({
   onTileClick,
   onShowRules,
   onShowExit,
+  stageOverlay,
   recommendedTileKey = null,
   recommendedDeclaredNumber,
   onUseHint,
@@ -105,6 +106,8 @@ export function MpDesktopTable({
   readonly onTileClick: (tile: DominoTile) => void;
   readonly onShowRules: () => void;
   readonly onShowExit: () => void;
+  /** Drawn on the stage over the table, scaled with it: a cup table's moments, chat and notices. */
+  readonly stageOverlay?: ReactNode;
   /** B daļa: "supportHuman" padoma UI (poga slēpta, ja nav `onUseHint`). */
   readonly recommendedTileKey?: string | null;
   readonly recommendedDeclaredNumber?: number | undefined;
@@ -162,6 +165,8 @@ export function MpDesktopTable({
           {errorToast ? (
             <div className="toast" role="status">{errorToast}</div>
           ) : null}
+
+          {stageOverlay}
         </div>
       </div>
 
@@ -373,7 +378,11 @@ function MpPlayerProfile({
           </div>
           {seat.title ? <div className="profileTitle">{titleLabel(t, seat.title)}</div> : null}
           {seat.isDealer ? <div className="dealerBadge">{t.dealer}</div> : null}
-          {isDisconnected ? <div className="mpSeatStatus">{t.mpDisconnected}</div> : null}
+          {seat.note ? (
+            <div className="mpSeatStatus">{seat.note}</div>
+          ) : isDisconnected ? (
+            <div className="mpSeatStatus">{t.mpDisconnected}</div>
+          ) : null}
         </div>
       </div>
       <AvatarRankBadge badge={seat.rankBadge} />
@@ -488,6 +497,19 @@ function MpSoundMenu({ audio, labels: t }: { readonly audio: AudioSettings; read
 
 function renderHiddenHand(seat: MpTableSeat) {
   const count = Math.min(seat.handCount, HAND_SIZE);
+  // The bottom seat is someone else's only for a watcher: its tiles lie face down where a hand would be.
+  if (seat.visualSeat === 0) {
+    return Array.from({ length: count }).map((_, index) => (
+      <HiddenTile
+        key={index}
+        orientation="vertical"
+        style={{
+          left: seatLayout.player0TilesStartLeft + index * seatLayout.player0TileSpacing,
+          top: seatLayout.player0TilesTop
+        }}
+      />
+    ));
+  }
   if (seat.visualSeat === 1) {
     return Array.from({ length: count }).map((_, index) => (
       <HiddenTile
