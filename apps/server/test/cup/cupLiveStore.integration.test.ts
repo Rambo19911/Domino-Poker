@@ -132,7 +132,7 @@ describeIfPostgres("Weekly Cup: the rows the live topics are made of (real Postg
     const prize = (await world.prizes())[finalists[0]!];
 
     expect(await live().champions(10)).toEqual([
-      { cupId: CUP_ID, localStart: "2026-12-19T20:00", timeZone: "Europe/Riga", fieldSize: 9, u: finalists[0], n: nameOf(finalists[0]!), a: "avatar-01", prize }
+      { cupId: CUP_ID, localStart: "2026-12-19T10:00", timeZone: "Europe/Riga", fieldSize: 9, u: finalists[0], n: nameOf(finalists[0]!), a: "avatar-01", prize }
     ]);
     expect(await live().champions(0)).toEqual([]);
     expect((await live().played())?.state).toBe("paid");

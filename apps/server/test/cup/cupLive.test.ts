@@ -14,7 +14,7 @@ import { NetWorld, type Client } from "./netWorld.js";
  * here and changed by the test; the tables are the world's real live tables.
  */
 
-const START = Date.parse("2026-12-19T18:00:00Z");
+const START = Date.parse("2026-12-19T08:00:00Z");
 const CUP_ID = "cup-2026-W51";
 const RUNNING: cup.Cup = { ...cup.newCup(Date.parse("2026-12-16T12:00:00Z")), state: "running", rev: 3, seedCommitment: "c0ffee" };
 const PEOPLE = ["ann", "ben", "cid", "dan", "eve", "fay", "gus", "hal"];
@@ -84,7 +84,7 @@ class Rows {
         champions: async () => {
           fail();
           this.championReads += 1;
-          return [{ cupId: "cup-2026-W50", localStart: "2026-12-12T20:00", timeZone: "Europe/Riga", fieldSize: 9, u: "zed", n: "Zed", a: "avatar-09", prize: 220_000 }];
+          return [{ cupId: "cup-2026-W50", localStart: "2026-12-12T10:00", timeZone: "Europe/Riga", fieldSize: 9, u: "zed", n: "Zed", a: "avatar-09", prize: 220_000 }];
         }
       },
       balance: async () => 77
@@ -417,7 +417,7 @@ describe("the cup's live topics over the socket", () => {
   it("tells an account where it came in the cup that was settled last", async () => {
     rows.last = {
       id: "cup-2026-W50",
-      localStart: "2026-12-12T20:00",
+      localStart: "2026-12-12T10:00",
       timeZone: "Europe/Riga",
       startsAt: START - 7 * 24 * 3_600_000,
       entryFee: 20_000,

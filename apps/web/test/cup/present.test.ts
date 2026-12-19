@@ -64,7 +64,7 @@ describe("youBar: what the status bar says and offers", () => {
   it("inside the check-in window registering is still offered, with the closing time and no promise of a refund", () => {
     expect(bar({ now: OPENS + 1 })).toMatchObject({
       title: "There's still time to join",
-      line: "Registration closes at 20:00. Register now and you're checked in at once; the fee can no longer be returned.",
+      line: "Registration closes at 10:00. Register now and you're checked in at once; the fee can no longer be returned.",
       countdown: { until: START, label: "Starts in" },
       action: { kind: "register" }
     });
@@ -101,14 +101,14 @@ describe("youBar: what the status bar says and offers", () => {
     expect(bar({ entry: "registered" })).toEqual({
       tone: "good",
       title: "You're registered",
-      line: "Check-in opens Saturday 19:45. Come back then and confirm you're here, or you lose the entry fee.",
+      line: "Check-in opens Saturday 09:45. Come back then and confirm you're here, or you lose the entry fee.",
       short: null,
       countdown: { until: OPENS, label: "Check-in opens in" },
       fact: null,
       action: { kind: "withdraw", label: "Withdraw", quiet: true }
     });
-    expect(youBar(cupModel(viewOf({ entry: "registered" })), t, cupFormat("en", "Asia/Tokyo")).line).toContain(
-      "Check-in opens Sunday 02:45."
+    expect(youBar(cupModel(viewOf({ entry: "registered" })), t, cupFormat("en", "Pacific/Honolulu")).line).toContain(
+      "Check-in opens Friday 21:45."
     );
   });
 
@@ -116,7 +116,7 @@ describe("youBar: what the status bar says and offers", () => {
     expect(bar({ entry: "registered", now: OPENS })).toEqual({
       tone: "attention",
       title: "Check-in is open: confirm you're here",
-      line: "Not confirmed by 20:00 means no seat, and the entry fee is not returned: it stays in the prize pool.",
+      line: "Not confirmed by 10:00 means no seat, and the entry fee is not returned: it stays in the prize pool.",
       short: null,
       countdown: { until: START, label: "Starts in" },
       fact: null,
@@ -132,7 +132,7 @@ describe("youBar: what the status bar says and offers", () => {
       countdown: { until: START, label: "Starts in" },
       action: null
     });
-    expect(plain(checkedIn.line)).toBe("The draw is at 20:00. Your table opens by itself, and play starts 60 secs later.");
+    expect(plain(checkedIn.line)).toBe("The draw is at 10:00. Your table opens by itself, and play starts 60 secs later.");
   });
 
   it("a playing account sees its stage, its table and who advances from it, and no button", () => {
@@ -263,12 +263,12 @@ describe("youBar on a phone: a short word only where the clock, the table and th
 describe("branchView: the next thing that matters, on the wheel", () => {
   it("before check-in it shows the start in the user's own time and counts to it", () => {
     expect(branch({ guest: true })).toEqual({
-      label: "Sat 20:00",
+      label: "Sat 10:00",
       value: { kind: "countdown", until: START },
       live: false,
-      spoken: "Weekly Challenge. Starts Saturday 19 December at 20:00"
+      spoken: "Weekly Challenge. Starts Saturday 19 December at 10:00"
     });
-    expect(branchView(cupModel(viewOf({})), t, cupFormat("en", "Asia/Tokyo")).label).toBe("Sun 03:00");
+    expect(branchView(cupModel(viewOf({})), t, cupFormat("en", "Pacific/Honolulu")).label).toBe("Fri 22:00");
   });
 
   it("a registered account counts to the opening of check-in", () => {

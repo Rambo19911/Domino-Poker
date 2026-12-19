@@ -32,7 +32,7 @@ describe("the cup page", () => {
 
     expect(text).toContain("cup-2026-W51");
     expect(text).toContain("Registration");
-    expect(text).toContain("2026-12-19T20:00 Europe/Riga · 3 entries · pool 260,000");
+    expect(text).toContain("2026-12-19T10:00 Europe/Riga · 3 entries · pool 260,000");
     expect(text).toMatch(/Entries 3 /u);
     expect(text).toContain("Prize pool 260,000");
     expect(text).toContain("130,000 · 65,000 · 39,000 · 26,000");
@@ -116,7 +116,7 @@ describe("the cup page", () => {
 
     expect(text).toContain("Conductor Alive on this server");
     expect(text).toMatch(/Stops 1 Stuck tables 2 Failures 3 Waits 0 Recoveries 1/u);
-    expect(text).toContain("since 2026-12-19 17:50:00 UTC");
+    expect(text).toContain("since 2026-12-19 07:50:00 UTC");
     expect(text.indexOf("stuck 12 s past")).toBeLessThan(text.indexOf("wake failed"));
     expect(text).toContain("[cup] wake failed: Error 57P01 ×37");
     expect(text).not.toContain("moved on ×1");

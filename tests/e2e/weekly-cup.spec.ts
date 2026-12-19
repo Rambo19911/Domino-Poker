@@ -186,10 +186,10 @@ test.describe("the branch on the wheel", () => {
 
   test("says the next thing that matters, and counts by itself", async ({ page }) => {
     await openLobby(page, STATES.guest);
-    await expect(branch(page)).toHaveAccessibleName("Weekly Challenge. Starts Saturday 19 December at 20:00");
-    await expect(branch(page).locator(".cupBranchLabel")).toHaveText("Sat 20:00");
+    await expect(branch(page)).toHaveAccessibleName("Weekly Challenge. Starts Saturday 19 December at 10:00");
+    await expect(branch(page).locator(".cupBranchLabel")).toHaveText("Sat 10:00");
     const value = branch(page).locator(".cupBranchValue");
-    await expect(value).toHaveText(/^3d 0\d:\d\d:\d\d$/u);
+    await expect(value).toHaveText(/^2d (1\d|20):\d\d:\d\d$/u);
     const before = await value.textContent();
     await page.clock.runFor(2_000);
     await expect(value).not.toHaveText(before ?? "");
@@ -380,7 +380,7 @@ test.describe("the cup's layer", () => {
     await expect(page.locator(".cupPool")).toHaveText("640,000");
     await expect(page.locator(".cupPay dd:last-child")).toHaveText(["320,000", "160,000", "96,000", "64,000"]);
     await expect(page.locator(".cupPathName")).toHaveText(["Heats", "Semifinals", "Final"]);
-    await expect(page.locator(".cupWhen")).toContainText("Saturday 19 December at 20:00");
+    await expect(page.locator(".cupWhen")).toContainText("Saturday 19 December at 10:00");
   });
 
   test("rules are a page of their own, reached by the keyboard", async ({ page }) => {
@@ -561,8 +561,8 @@ test.describe("commands", () => {
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("Entry fee");
     await expect(dialog.locator(".cupConfirmSums dd")).toHaveText(["20,000", "30,000"]);
-    await expect(dialog).toContainText("Withdraw before check-in opens (Saturday 19:45) and the fee comes back in full.");
-    await expect(dialog).toContainText("Check-in is open from 19:45 to 20:00. If you don't confirm you're here in that time, you lose the fee");
+    await expect(dialog).toContainText("Withdraw before check-in opens (Saturday 09:45) and the fee comes back in full.");
+    await expect(dialog).toContainText("Check-in is open from 09:45 to 10:00. If you don't confirm you're here in that time, you lose the fee");
     expect(world.commands).toEqual([]);
 
     // Escape and Cancel close the question, not the layer, and send nothing.
@@ -642,7 +642,7 @@ test.describe("commands", () => {
     await page.getByRole("button", { name: "Register for 20,000" }).click();
     const dialog = page.getByRole("dialog", { name: "Register for the Weekly Challenge" });
     await expect(dialog).toContainText("Check-in is already open, so you're checked in at once. The fee can no longer be returned.");
-    await expect(dialog).toContainText("The draw is at 20:00.");
+    await expect(dialog).toContainText("The draw is at 10:00.");
     await expect(dialog).not.toContainText("comes back in full");
   });
 

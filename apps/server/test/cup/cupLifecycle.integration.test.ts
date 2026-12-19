@@ -176,7 +176,7 @@ describeIfPostgres("Weekly Cup: creating a cup and opening check-in (real Postgr
       ["cup-2026-W52", "registration"]
     ]);
     const view = await service.current("u1");
-    expect(view.cup).toMatchObject({ id: "cup-2026-W52", state: "registration", localStart: "2026-12-26T20:00", startsAt: START + 7 * 24 * 60 * 60 * 1000 });
+    expect(view.cup).toMatchObject({ id: "cup-2026-W52", state: "registration", localStart: "2026-12-26T10:00", startsAt: START + 7 * 24 * 60 * 60 * 1000 });
     expect(view.last).toMatchObject({ id: CUP_ID, state: "paid", startsAt: near, localStart: "2026-12-16T14:01" });
     expect(await service.register("u1", "cup-2026-W52")).toMatchObject({ ok: true, view: { me: { entry: { state: "registered" } } } });
 

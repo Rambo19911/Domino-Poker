@@ -7,14 +7,14 @@ import type { AdminCup, AdminCupOverview } from "../lib/cup";
  * never send cannot hide here.
  */
 
-export const NOW = Date.UTC(2026, 11, 19, 18, 50);
-const START = Date.UTC(2026, 11, 19, 18, 0);
+export const NOW = Date.UTC(2026, 11, 19, 8, 50);
+const START = Date.UTC(2026, 11, 19, 8, 0);
 
 export function cupOf(overrides: Partial<AdminCup> = {}): AdminCup {
   return {
     id: "cup-2026-W51",
     state: "registration",
-    localStart: "2026-12-19T20:00",
+    localStart: "2026-12-19T10:00",
     timeZone: "Europe/Riga",
     startsAt: START,
     rev: 1,
@@ -108,7 +108,7 @@ export const REFUNDED: AdminCup = cupOf({
   id: "cup-2026-W50",
   state: "refunded",
   rev: 4,
-  localStart: "2026-12-12T20:00",
+  localStart: "2026-12-12T10:00",
   startsAt: START - 7 * 24 * 3_600_000,
   cancelReason: "admin",
   seedCommitment: RUNNING.seedCommitment,

@@ -95,7 +95,7 @@ describeIfPostgres("Weekly Cup HTTP routes (real PostgreSQL)", () => {
       cup: {
         id: CUP_ID,
         game: "poker",
-        localStart: "2026-12-19T20:00",
+        localStart: "2026-12-19T10:00",
         timeZone: "Europe/Riga",
         startsAt: START,
         checkInOpensAt: OPENS,
@@ -257,7 +257,7 @@ describeIfPostgres("Weekly Cup HTTP routes (real PostgreSQL)", () => {
     expect(anyone.body.cup).toMatchObject({ id: "cup-2026-W52", state: "registration", entries: 0, seedCommitment: null, cancelReason: null });
     expect(anyone.body.last).toEqual({
       id: CUP_ID,
-      localStart: "2026-12-19T20:00",
+      localStart: "2026-12-19T10:00",
       timeZone: "Europe/Riga",
       startsAt: START,
       fieldSize: 1,

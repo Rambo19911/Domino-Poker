@@ -37,7 +37,7 @@ import { createTestSchema } from "../cup/pgSchema.js";
 const CLIENTS = Number(process.env.CUP_LIVE_LOAD_CLIENTS ?? 0);
 const DATABASE = process.env.TEST_POSTGRES_DATABASE_URL;
 const WEDNESDAY = Date.parse("2026-12-16T12:00:00Z");
-const START = Date.parse("2026-12-19T18:00:00Z");
+const START = Date.parse("2026-12-19T08:00:00Z");
 const SEED = Uint8Array.from({ length: 32 }, (_, i) => (i * 7 + 1) & 0xff);
 const RESULT_SECONDS = 10;
 const CLIENT_SCRIPT = fileURLToPath(new URL("../../../../tools/load-test/dist/runCupLiveLoad.js", import.meta.url));

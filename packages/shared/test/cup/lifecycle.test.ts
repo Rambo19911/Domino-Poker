@@ -9,8 +9,8 @@ const at = (iso: string): number => {
   return instant;
 };
 
-/** Saturday 2026-12-19 20:00 in Riga. */
-const START = at("2026-12-19T18:00:00Z");
+/** Saturday 2026-12-19 10:00 in Riga. */
+const START = at("2026-12-19T08:00:00Z");
 const OPENS = START - CUP_CONFIG.checkInWindowMs;
 const WEDNESDAY = at("2026-12-16T12:00:00Z");
 
@@ -23,7 +23,7 @@ describe("newCup", () => {
     expect(newCup(WEDNESDAY)).toEqual({
       id: "cup-2026-W51",
       game: "poker",
-      localStart: "2026-12-19T20:00",
+      localStart: "2026-12-19T10:00",
       timeZone: "Europe/Riga",
       startsAt: START,
       state: "registration",
@@ -38,13 +38,13 @@ describe("newCup", () => {
   it("is next week's cup from the instant this week's cup starts", () => {
     expect(newCup(START - 1).id).toBe("cup-2026-W51");
     expect(newCup(START).id).toBe("cup-2026-W52");
-    expect(newCup(START).localStart).toBe("2026-12-26T20:00");
+    expect(newCup(START).localStart).toBe("2026-12-26T10:00");
   });
 
   it("writes the wall clock with two digits for every part", () => {
     // Saturday 2027-01-02 belongs to ISO week 53 of 2026.
     const cup = newCup(at("2026-12-28T00:00:00Z"));
-    expect(cup.localStart).toBe("2027-01-02T20:00");
+    expect(cup.localStart).toBe("2027-01-02T10:00");
     expect(cup.id).toBe("cup-2026-W53");
   });
 });
@@ -197,12 +197,12 @@ describe("upcomingCup: the cup T1 creates", () => {
   it("is next week's cup when this week's was played early and is over already", () => {
     const next = upcomingCup(WEDNESDAY, ["cup-2026-W51"]);
     expect(next).toEqual(newCup(START));
-    expect(next).toMatchObject({ id: "cup-2026-W52", localStart: "2026-12-26T20:00", state: "registration", rev: 0 });
+    expect(next).toMatchObject({ id: "cup-2026-W52", localStart: "2026-12-26T10:00", state: "registration", rev: 0 });
   });
 
   it("passes over every week whose cup is over, into the next year if it must", () => {
     expect(upcomingCup(WEDNESDAY, ["cup-2026-W52", "cup-2026-W51"]).id).toBe("cup-2026-W53");
-    expect(upcomingCup(WEDNESDAY, ["cup-2026-W51", "cup-2026-W52", "cup-2026-W53"])).toMatchObject({ id: "cup-2027-W01", localStart: "2027-01-09T20:00" });
+    expect(upcomingCup(WEDNESDAY, ["cup-2026-W51", "cup-2026-W52", "cup-2026-W53"])).toMatchObject({ id: "cup-2027-W01", localStart: "2027-01-09T10:00" });
     // A gap is not passed over: the first week that is free is taken.
     expect(upcomingCup(WEDNESDAY, ["cup-2026-W51", "cup-2026-W53"]).id).toBe("cup-2026-W52");
   });

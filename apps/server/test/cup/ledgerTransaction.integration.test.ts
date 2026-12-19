@@ -40,7 +40,7 @@ describeIfPostgres("applyLedger and a caller's transaction (real PostgreSQL)", (
     await caller.query("BEGIN");
     await caller.query(
       `INSERT INTO cups (id, game, local_start, tz, starts_at, state, entry_fee, guarantee)
-       VALUES ('cup-x', 'poker', '2026-12-19T20:00', 'Europe/Riga', 1, 'registration', 100, 0)`
+       VALUES ('cup-x', 'poker', '2026-12-19T10:00', 'Europe/Riga', 1, 'registration', 100, 0)`
     );
 
     const result = await storage.applyLedger({

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { cup } from "../../src/index.js";
 
-const NOW = Date.parse("2026-12-19T19:30:00Z");
+const NOW = Date.parse("2026-12-19T09:30:00Z");
 const { pauseAfterMs, entryFee: FEE } = cup.CUP_CONFIG;
 const PROBLEM = "5 entries play, the stage has 4";
 

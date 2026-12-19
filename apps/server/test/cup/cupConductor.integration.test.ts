@@ -442,7 +442,7 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
     const field = (await world.entries()).filter((row) => row.state !== "no_show").map((row) => row.user_id);
     await world.rows(
       `INSERT INTO cups (id, game, local_start, tz, starts_at, state, rev, entry_fee, guarantee, seed, seed_commit, cancel_reason)
-       VALUES ($1, 'poker', '2026-12-26T20:00', 'Europe/Riga', $2, 'check_in', 1, $3, 0, $4, $5, NULL)`,
+       VALUES ($1, 'poker', '2026-12-26T10:00', 'Europe/Riga', $2, 'check_in', 1, $3, 0, $4, $5, NULL)`,
       [next, now, FEE, "ab".repeat(32), "cd".repeat(32)]
     );
     await world.rows(`INSERT INTO cup_entries (cup_id, user_id, attempt, state) SELECT $1, id, 1, 'checked_in' FROM UNNEST($2::text[]) AS id`, [next, field]);

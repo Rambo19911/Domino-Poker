@@ -58,7 +58,7 @@ const CUP = (id: string, more: Record<string, string> = {}): string => {
   const row: Record<string, string> = {
     id: `'${id}'`,
     game: "'poker'",
-    local_start: "'2026-12-19T20:00'",
+    local_start: "'2026-12-19T10:00'",
     tz: "'Europe/Riga'",
     starts_at: "1766167200000",
     state: "'registration'",

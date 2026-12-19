@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { cup } from "../../src/index.js";
 
-const NOW = Date.parse("2026-12-19T18:20:00Z");
+const NOW = Date.parse("2026-12-19T08:20:00Z");
 const { gapMs, pauseAfterMs, recoveryLimitMs } = cup.CUP_CONFIG;
 
 describe("outage: how long nobody conducted the cups, as a running cup lives through it", () => {
