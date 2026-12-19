@@ -419,7 +419,7 @@ export function LobbyScreen({
           cancelLabel={t.cancel}
           viewer={
             auth.status === "authenticated" && auth.user !== null
-              ? { name: auth.user.username, avatarSrc: avatarUrl(auth.user.avatar, auth.user.id, auth.user.avatarVersion) }
+              ? { id: auth.user.id, name: auth.user.username, avatarSrc: avatarUrl(auth.user.avatar, auth.user.id, auth.user.avatarVersion) }
               : null
           }
           origin={cupOrigin}

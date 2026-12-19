@@ -229,9 +229,18 @@ function Path({ cup, t, f }: Omit<OverviewProps, "now">) {
       <h3>{t("ovPath")}</h3>
       <p className="cupNote">{note}</p>
       <ol className="cupPath">
-        {cup.stages.map(({ stage, minutes }) => (
-          <li key={stage.index} data-final={stage.rule === "final" || undefined}>
-            <b className="cupPathName">{stageName(stage, t)}</b>
+        {cup.stages.map(({ stage, minutes, progress }) => (
+          <li
+            key={stage.index}
+            data-final={stage.rule === "final" || undefined}
+            data-state={progress?.state}
+            aria-current={cup.current === stage.index ? "step" : undefined}
+          >
+            <b className="cupPathName">
+              {stageName(stage, t)}
+              {progress?.state === "running" ? <i className="cupPathBadge" data-live="">{t("ovNow")}</i> : null}
+              {progress?.state === "complete" ? <i className="cupPathBadge">{t("ovStageDone")}</i> : null}
+            </b>
             <span className="cupPathMeta">
               {t("stageRounds", { rounds: stage.rounds })}
               <i aria-hidden="true"> · </i>
@@ -240,6 +249,9 @@ function Path({ cup, t, f }: Omit<OverviewProps, "now">) {
             <p>
               {t("stagePlayers", { players: stage.players })} {stageRule(stage, t)}
             </p>
+            {progress?.state === "running" ? (
+              <p className="cupPathProgress">{t("ovStageProgress", { done: progress.tablesDone, tables: stage.tables })}</p>
+            ) : null}
             <span className="cupPathCount">
               <b>{formatNumber(f.locale, stage.tables)}</b>
               {t("tables", { count: stage.tables })}

@@ -42,6 +42,7 @@ function cupLiveOf(connection: SharedConnection): CupLive {
   return live;
 }
 
+const OFFLINE = { ok: false, code: "offline" } as const;
 const IDLE: CupLiveSnapshot = { link: "idle", state: EMPTY_LIVE };
 const noStore = (): (() => void) => () => undefined;
 const idle = (): CupLiveSnapshot => IDLE;
@@ -81,6 +82,9 @@ export function useCupLive(options: {
   }, [live, identity]);
 
   const showStage = useCallback((index: number | null) => setPicked(index), []);
+  // Stable while the cup is: a list asked for again is asked because something changed, not because a frame came.
+  const players = useCallback((query: PlayersQuery) => live?.players(query) ?? Promise.resolve(OFFLINE), [live]);
+  const champions = useCallback(() => live?.champions() ?? Promise.resolve(OFFLINE), [live]);
 
   return useMemo(
     () =>
@@ -91,10 +95,10 @@ export function useCupLive(options: {
             state: snapshot.state,
             stage,
             showStage,
-            players: (query: PlayersQuery) => live.players(query),
-            champions: () => live.champions(),
+            players,
+            champions,
             table: live.table
           },
-    [live, snapshot, stage, showStage]
+    [live, snapshot, stage, showStage, players, champions]
   );
 }

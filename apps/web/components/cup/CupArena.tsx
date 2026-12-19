@@ -18,12 +18,17 @@ import { Button } from "../ui/Button";
 import { panelId, tabId, Tabs } from "../ui/Tabs";
 import { Presence, PresenceContext } from "../usePresence";
 
+import { ownTable } from "../../lib/cup/ownTable";
+
+import { CupChampions } from "./CupChampions";
 import { CupRegisterConfirm, CupWithdrawConfirm } from "./CupConfirm";
 import { CupOverview } from "./CupOverview";
+import { CupPlayers } from "./CupPlayers";
 import { CupRules } from "./CupRules";
 import { CupStatusBar } from "./CupStatusBar";
+import { CupTables } from "./CupTables";
 
-type CupTab = "overview" | "rules";
+type CupTab = "overview" | "tables" | "players" | "champions" | "rules";
 type Confirm = "register" | "withdraw";
 
 const TABS_BASE = "cup";
@@ -56,13 +61,13 @@ export function CupArena({
   /** The app's own word for "Cancel". */
   readonly cancelLabel: string;
   /** The signed-in account, or null for a guest. */
-  readonly viewer: { readonly name: string; readonly avatarSrc: string | null } | null;
+  readonly viewer: { readonly id: string; readonly name: string; readonly avatarSrc: string | null } | null;
   readonly origin: ArenaOrigin;
   readonly onClose: () => void;
   readonly onLogin: () => void;
   readonly onOpenStore: () => void;
 }) {
-  const { data, pending, serverNow, refresh, send } = cup;
+  const { data, pending, serverNow, refresh, send, live } = cup;
   const presence = useContext(PresenceContext);
   const t = useMemo(() => cupTexts(locale), [locale]);
   const f = useMemo(() => cupFormat(locale), [locale]);
@@ -179,12 +184,25 @@ export function CupArena({
                   {chipText(model.phase, t)}
                 </span>
               ) : null}
+              {live !== null && live.link !== "idle" ? (
+                <span className="cupLink" data-link={live.link} role="status">
+                  {live.link === "open" ? <i className="cupLiveDot" /> : null}
+                  {live.link === "open" ? t("liveOn") : t("liveOff")}
+                </span>
+              ) : null}
               <Tabs
                 base={TABS_BASE}
                 className="cupTabs"
                 label={t("tabsLabel")}
                 tabs={[
                   { id: "overview", label: t("tabOverview") },
+                  ...(live === null
+                    ? []
+                    : [
+                        { id: "tables" as const, label: t("tabTables") },
+                        { id: "players" as const, label: t("tabPlayers") },
+                        { id: "champions" as const, label: t("tabChampions") }
+                      ]),
                   { id: "rules", label: t("tabRules") }
                 ]}
                 selected={tab}
@@ -195,7 +213,7 @@ export function CupArena({
             <div className="cupBody">
               {model !== null ? (
                 <CupStatusBar
-                  bar={youBar(model, t, f)}
+                  bar={youBar(model, t, f, live === null ? null : ownTable(model, live.state))}
                   viewer={viewer}
                   t={t}
                   now={serverNow}
@@ -223,6 +241,12 @@ export function CupArena({
               >
                 {tab === "rules" ? (
                   <CupRules sections={cupRules(t, f, model ?? undefined)} />
+                ) : tab === "players" && live !== null ? (
+                  <CupPlayers live={live} viewerId={viewer?.id ?? null} t={t} f={f} />
+                ) : tab === "champions" && live !== null ? (
+                  <CupChampions live={live} viewerId={viewer?.id ?? null} t={t} f={f} />
+                ) : tab === "tables" && live !== null && model !== null ? (
+                  <CupTables cup={model} live={live} viewerId={viewer?.id ?? null} t={t} f={f} />
                 ) : model !== null ? (
                   <CupOverview cup={model} t={t} f={f} now={serverNow} />
                 ) : data.status === "failed" ? (
