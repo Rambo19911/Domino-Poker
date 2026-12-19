@@ -1,0 +1,132 @@
+import { describe, expect, it } from "vitest";
+
+import type { LinkState } from "../../lib/live/sharedConnection";
+
+import { fakeConnection as harness } from "./fakeServer";
+
+describe("one connection for the whole app", () => {
+  it("opens nothing until someone holds it, and one socket however many hold it", () => {
+    const { connection, sockets } = harness();
+    expect(sockets).toHaveLength(0);
+    expect(connection.link()).toBe("idle");
+
+    connection.hold("cup");
+    connection.hold("game");
+
+    expect(sockets).toHaveLength(1);
+    expect(connection.link()).toBe("connecting");
+  });
+
+  it("closes the socket when the last holder lets go, and a second release changes nothing", () => {
+    const { connection, sockets } = harness();
+    const releaseCup = connection.hold("cup");
+    const releaseGame = connection.hold("game");
+    sockets[0]!.up();
+
+    releaseCup();
+    expect(sockets[0]!.closed).toBe(false);
+    releaseGame();
+    releaseGame();
+    releaseCup();
+
+    expect(sockets[0]!.closed).toBe(true);
+    expect(sockets).toHaveLength(1);
+    expect(connection.link()).toBe("idle");
+  });
+
+  it("gives the game a session of its own: when the game leaves while the cup stays, the socket starts afresh", () => {
+    const { connection, sockets } = harness();
+    connection.hold("cup");
+    const releaseGame = connection.hold("game");
+    sockets[0]!.up();
+    sockets[0]!.emit({ type: "ERROR", code: "ROOM_FULL", message: "full" });
+    expect(connection.gameView().lastError?.code).toBe("ROOM_FULL");
+
+    releaseGame();
+
+    expect(sockets[0]!.closed).toBe(true);
+    expect(sockets).toHaveLength(2);
+    expect(connection.gameView().lastError).toBeUndefined();
+  });
+
+  it("starts again with the new token when the account changes, and not for the same token", () => {
+    const { connection, sockets, tokens } = harness();
+    connection.setAuthToken("token-1");
+    connection.hold("cup");
+    sockets[0]!.up();
+
+    connection.setAuthToken("token-1");
+    expect(sockets).toHaveLength(1);
+
+    connection.setAuthToken("token-2");
+    expect(sockets[0]!.closed).toBe(true);
+    expect(sockets).toHaveLength(2);
+    expect(tokens).toEqual(["token-1", "token-2"]);
+    sockets[1]!.open();
+    expect(sockets[1]!.sent[0]).toMatchObject({ type: "HELLO", authToken: "token-2", capabilities: ["cup1"] });
+  });
+
+  it("tells the cup each time the server welcomes a socket, and when it is lost", () => {
+    const { connection, last, runTimers } = harness();
+    const seen: LinkState[] = [];
+    connection.onLink((state) => seen.push(state));
+    connection.hold("cup");
+
+    last().up();
+    last().handlers.onClose(1006);
+    runTimers();
+    last().up();
+
+    expect(seen).toEqual(["connecting", "open", "lost", "open"]);
+  });
+
+  it("hands the cup its frames and never the game", () => {
+    const { connection, last } = harness();
+    const frames: unknown[] = [];
+    connection.onCupFrame((frame) => frames.push(frame));
+    connection.hold("cup");
+    last().up();
+    const before = connection.gameView();
+
+    last().emit({ type: "CUP_SNAPSHOT", topic: "me", v: 1, now: 2, data: {} });
+
+    expect(frames).toEqual([{ type: "CUP_SNAPSHOT", topic: "me", v: 1, now: 2, data: {} }]);
+    expect(connection.gameView()).toBe(before);
+  });
+
+  it("sends a cup frame on the socket of the moment, and says when it could not", () => {
+    const { connection, last } = harness();
+    expect(connection.sendCup({ type: "CUP_CHAMPIONS", requestId: "c1" })).toBe(false);
+    connection.hold("cup");
+    last().up();
+
+    expect(connection.sendCup({ type: "CUP_CHAMPIONS", requestId: "c2" })).toBe(true);
+    expect(last().sent.at(-1)).toEqual({ type: "CUP_CHAMPIONS", requestId: "c2" });
+  });
+
+  it("tries again at once when asked to, while the socket is lost", () => {
+    const { connection, sockets, last } = harness();
+    connection.hold("cup");
+    last().up();
+    connection.retry();
+    expect(sockets).toHaveLength(1);
+
+    last().handlers.onClose(4003);
+    expect(connection.link()).toBe("lost");
+    connection.retry();
+
+    expect(sockets).toHaveLength(2);
+    expect(connection.link()).toBe("connecting");
+  });
+
+  it("tells the game every view of its own session", () => {
+    const { connection, last } = harness();
+    const views: string[] = [];
+    connection.onGameView((view) => views.push(view.connection));
+    connection.hold("game");
+    last().up();
+
+    expect(views.at(-1)).toBe("connected");
+    expect(connection.game()).toBeDefined();
+  });
+});

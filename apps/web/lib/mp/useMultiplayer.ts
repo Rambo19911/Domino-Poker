@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { HintDeniedEvent, HintGrantedEvent } from "@domino-poker/shared";
 
+import { useLiveConnection } from "../live/LiveConnection";
 import { readLocalStorage, writeLocalStorage } from "../safeStorage";
 import { watchBrowserConnectivity } from "./browserConnectivity";
 import { getOrCreateClientId } from "./clientId";
@@ -65,15 +66,33 @@ export interface UseMultiplayerOptions {
 export function useMultiplayer(options: UseMultiplayerOptions = {}): MultiplayerApi {
   const { authToken = null, getAuthToken } = options;
   const [view, setView] = useState<ClientView>(initialClientView);
-  const clientRef = useRef<MultiplayerClient | undefined>(undefined);
+  const clientRef = useRef<{ readonly game: () => MultiplayerClient | undefined } | undefined>(undefined);
   // Ref, lai HELLO vienmēr lasa jaunāko tokenu bez efekta atkārtotas palaišanas.
   const getAuthTokenRef = useRef(getAuthToken);
   getAuthTokenRef.current = getAuthToken;
   // B daļa: padoma atbilžu apstrādātājs (ref → nepārveido savienojumu, kad padoma slānis mainās).
   const hintHandlerRef = useRef<HintResponseHandler>(undefined);
 
+  // Inside the app the lobby plays on the app's one connection; that connection
+  // follows the account itself, so the token is not this effect's business then.
+  const shared = useLiveConnection();
+  const sessionKey = shared ?? authToken;
+
   // `authToken` atkarībā: login/logout maiņa pārveido savienojumu ar svaigu HELLO.
   useEffect(() => {
+    if (shared !== null) {
+      const release = shared.hold("game");
+      const stopView = shared.onGameView(setView);
+      const stopHint = shared.onHint((event) => hintHandlerRef.current?.(event));
+      setView(shared.gameView());
+      clientRef.current = shared;
+      return () => {
+        stopView();
+        stopHint();
+        release();
+        clientRef.current = undefined;
+      };
+    }
     const client = new MultiplayerClient({
       url: resolveServerUrl({ envUrl: process.env.NEXT_PUBLIC_MP_WS_URL }),
       clientId: getOrCreateClientId(),
@@ -88,31 +107,31 @@ export function useMultiplayer(options: UseMultiplayerOptions = {}): Multiplayer
       getAuthToken: () => getAuthTokenRef.current?.(),
       onHintResponse: (event) => hintHandlerRef.current?.(event)
     });
-    clientRef.current = client;
+    clientRef.current = { game: () => client };
     client.connect();
     return () => {
       client.close();
       clientRef.current = undefined;
     };
-  }, [authToken]);
+  }, [sessionKey, shared]);
 
   // Stabilas darbības, kas vienmēr deleģē uz pašreizējo klientu.
   const actions = useMemo<MultiplayerActions>(
     () => ({
-      createRoom: (options) => clientRef.current?.createRoom(options),
-      viewRoom: (roomId, code) => clientRef.current?.viewRoom(roomId, code),
-      viewRoomByCode: (code) => clientRef.current?.viewRoom(undefined, code),
-      joinRoomSeat: (roomId, seatIndex, code) => clientRef.current?.joinRoom(roomId, code, seatIndex),
-      leaveRoom: () => clientRef.current?.leaveRoom(),
-      returnToLobby: () => clientRef.current?.returnToLobby(),
-      deleteRoom: () => clientRef.current?.deleteRoom(),
-      fillSeatsWithBots: () => clientRef.current?.fillSeatsWithBots(),
-      startGame: () => clientRef.current?.startGame(),
-      sendChat: (text) => clientRef.current?.sendChat(text),
-      submitBid: (bid) => clientRef.current?.submitBid(bid),
-      submitMove: (move) => clientRef.current?.submitMove(move),
-      listRooms: () => clientRef.current?.listRooms(),
-      requestHint: () => clientRef.current?.requestHint()
+      createRoom: (options) => clientRef.current?.game()?.createRoom(options),
+      viewRoom: (roomId, code) => clientRef.current?.game()?.viewRoom(roomId, code),
+      viewRoomByCode: (code) => clientRef.current?.game()?.viewRoom(undefined, code),
+      joinRoomSeat: (roomId, seatIndex, code) => clientRef.current?.game()?.joinRoom(roomId, code, seatIndex),
+      leaveRoom: () => clientRef.current?.game()?.leaveRoom(),
+      returnToLobby: () => clientRef.current?.game()?.returnToLobby(),
+      deleteRoom: () => clientRef.current?.game()?.deleteRoom(),
+      fillSeatsWithBots: () => clientRef.current?.game()?.fillSeatsWithBots(),
+      startGame: () => clientRef.current?.game()?.startGame(),
+      sendChat: (text) => clientRef.current?.game()?.sendChat(text),
+      submitBid: (bid) => clientRef.current?.game()?.submitBid(bid),
+      submitMove: (move) => clientRef.current?.game()?.submitMove(move),
+      listRooms: () => clientRef.current?.game()?.listRooms(),
+      requestHint: () => clientRef.current?.game()?.requestHint()
     }),
     []
   );

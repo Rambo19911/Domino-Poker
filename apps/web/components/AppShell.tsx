@@ -23,6 +23,8 @@ import { useAuthUser } from "../lib/auth/useAuthUser";
 import { CUP_ON } from "../lib/cup/cupSwitch";
 import { useCup } from "../lib/cup/useCup";
 import { useCupArena } from "../lib/cup/useCupArena";
+import { createBrowserConnection } from "../lib/live/browserConnection";
+import { LiveConnectionProvider } from "../lib/live/LiveConnection";
 import { reconcileStoredTheme, startMotionFpsProbe } from "../lib/theme";
 import { applyGlassCss, glassCss, readGlassSettings } from "../lib/glass/settings";
 import { startLiquidGlass } from "../lib/glass/liquidGlass";
@@ -89,6 +91,18 @@ const screenStorageKey = "domino-poker-screen";
  * čaulas līmeņa state un efekti.
  */
 export function AppShell() {
+  const auth = useAuthUser();
+  // The app's one connection to the game server lives above every screen, so the
+  // multiplayer lobby and the Weekly Cup share one socket.
+  const [connection] = useState(createBrowserConnection);
+  return (
+    <LiveConnectionProvider connection={connection} token={auth.token}>
+      <AppScreens auth={auth} />
+    </LiveConnectionProvider>
+  );
+}
+
+function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> }) {
   const [screen, setScreen] = useState<AppScreen>("lobby");
   const [locale, setLocale] = useState<Locale>(defaultLocale);
   const [selectedRoundCount, setSelectedRoundCount] = useState(defaultRoundCount);
@@ -107,7 +121,6 @@ export function AppShell() {
   // atsvaidzinās, atgriežoties lobijā → LobbyScreen remounts → hooki fetcho pie mount.)
   const [tasksRefreshSignal, setTasksRefreshSignal] = useState(0);
   const audio = useAudioSettings();
-  const auth = useAuthUser();
   // Weekly Cup: one copy of the cup above the screens (the lobby screen unmounts
   // when a game starts), asked for only while the lobby is shown.
   const cupArena = useCupArena();
