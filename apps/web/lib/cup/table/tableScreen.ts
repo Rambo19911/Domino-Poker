@@ -151,6 +151,17 @@ export function cancelledCup(cupId: string, model: CupModel | null): TableFacts[
   return last !== null && last.outcome === "cancelled" && last.week !== null && last.week === weekOf(cupId) ? { reason: last.reason } : null;
 }
 
+/**
+ * The cup a table belongs to: the cup shown while it is the table's, else the
+ * last one seen of the table's own (the server shows next week's cup as soon
+ * as this one is paid), else none. Never another cup: its stages and prizes
+ * are not the table's.
+ */
+export function tableCup(cupId: string, shown: CupModel | null, seen: CupModel | null): CupModel | null {
+  if (shown?.id === cupId) return shown;
+  return seen?.id === cupId ? seen : null;
+}
+
 /** The table whose chat the screen shows, where a line written goes; null on the arena. */
 export function chatTable(state: TableState): cup.TableKey | null {
   if (state.shown === "watch") return state.watch?.key ?? null;

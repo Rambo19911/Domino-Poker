@@ -1,7 +1,8 @@
 import type { cup } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { arenaNotice, canGoToTable, cancelledCup, chatTable, minutesToNextStage, tableScreen, type TableFacts } from "../../../lib/cup/table/tableScreen";
+import type { CupModel } from "../../../lib/cup/model";
+import { arenaNotice, canGoToTable, cancelledCup, chatTable, minutesToNextStage, tableCup, tableScreen, type TableFacts } from "../../../lib/cup/table/tableScreen";
 import { EMPTY_TABLES, reduceTables, type TableAction, type TableState } from "../../../lib/cup/table/tableState";
 
 import { KEY, NEXT_KEY, OTHER_KEY, RESULT, closedFrame, publicFrame, reply, seatFrame, seatsOf, watchEndedFrame } from "./messages";
@@ -203,5 +204,28 @@ describe("whether the table's cup was cancelled", () => {
     expect(cancelledCup("cup-2026-W51", model("cup-2026-W52", "registration", null, { ...last, week: 50 }))).toBeNull();
     expect(cancelledCup("cup-2026-W51", model("cup-2026-W52", "registration", null, { week: 51, outcome: "paid" }))).toBeNull();
     expect(cancelledCup("cup-2026-W51", null)).toBeNull();
+  });
+});
+
+describe("the cup a table belongs to", () => {
+  const model = (id: string, phase: string) => ({ id, phase }) as unknown as CupModel;
+  const playing = model("cup-2026-W51", "running");
+  const paid = model("cup-2026-W51", "finished");
+  const next = model("cup-2026-W52", "registration");
+
+  it("is the cup shown while it is the table's", () => {
+    expect(tableCup("cup-2026-W51", paid, playing)).toBe(paid);
+    expect(tableCup("cup-2026-W51", playing, null)).toBe(playing);
+  });
+
+  it("is the one last seen of the table's own once another cup is shown", () => {
+    expect(tableCup("cup-2026-W51", next, playing)).toBe(playing);
+    expect(tableCup("cup-2026-W51", null, playing)).toBe(playing);
+  });
+
+  it("is none rather than another cup", () => {
+    expect(tableCup("cup-2026-W51", next, null)).toBeNull();
+    expect(tableCup("cup-2026-W51", next, model("cup-2026-W50", "finished"))).toBeNull();
+    expect(tableCup("cup-2026-W51", null, null)).toBeNull();
   });
 });
