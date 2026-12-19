@@ -1,4 +1,5 @@
 import {
+  cup,
   parseServerEvent,
   PROTOCOL_VERSION,
   type ClientMessage,
@@ -88,7 +89,22 @@ export interface MultiplayerClientOptions {
   /** Pārlūka tīkla/redzamības notikumi; bez tā klients paļaujas tikai uz timeriem. */
   readonly watchConnectivity?: ConnectivityWatcher;
   readonly pingIntervalMs?: number;
+  /** Named in HELLO: `cup1` asks the server for the Weekly Cup's frames on this socket. */
+  readonly capabilities?: readonly string[];
+  /**
+   * Every frame whose type starts with `CUP_`, as JSON. They are not the game's
+   * events: the game's view never sees them. Unchecked: the reader checks them.
+   */
+  readonly onCupFrame?: (frame: unknown) => void;
 }
+
+/** A frame for the Weekly Cup: its live topics and lists, or a table's command. */
+export type CupClientFrame = cup.LiveClientMessage | cup.TableClientMessage;
+
+const isCupFrame = (json: unknown): boolean => {
+  const type = typeof json === "object" && json !== null ? (json as { readonly type?: unknown }).type : undefined;
+  return typeof type === "string" && type.startsWith(cup.CUP_MESSAGE_PREFIX);
+};
 
 const DEFAULT_RECONNECT_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000];
 const DEFAULT_PING_INTERVAL_MS = 15_000;
@@ -296,6 +312,13 @@ export class MultiplayerClient {
     return requestId;
   }
 
+  /** Sends a cup frame. False when it could not go: the socket is not open, or the server has not welcomed it yet. */
+  sendCup(frame: CupClientFrame): boolean {
+    if (!this.socket || !this.socketOpen || !this.welcomed) return false;
+    this.socket.send(JSON.stringify(frame));
+    return true;
+  }
+
   // ---- iekšējais ----
 
   private send(message: ClientMessage): void {
@@ -335,7 +358,8 @@ export class MultiplayerClient {
       clientBuild: this.options.clientBuild,
       clientId: this.options.clientId,
       ...(reconnectToken !== undefined ? { reconnectToken } : {}),
-      ...(authToken !== undefined ? { authToken } : {})
+      ...(authToken !== undefined ? { authToken } : {}),
+      ...(this.options.capabilities !== undefined ? { capabilities: [...this.options.capabilities] } : {})
     };
     this.send(hello);
     this.startPing();
@@ -348,6 +372,11 @@ export class MultiplayerClient {
     try {
       json = JSON.parse(data);
     } catch {
+      return;
+    }
+    // The cup's frames share the socket but are not the game's events: they go to their own reader.
+    if (isCupFrame(json)) {
+      this.options.onCupFrame?.(json);
       return;
     }
     // Runtime validācija servera boundary: vecs/bojāts/nesaderīgs events nedrīkst

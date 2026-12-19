@@ -6,6 +6,7 @@ import {
   MultiplayerClient,
   type ClientSocket,
   type ClientSocketHandlers,
+  type CupClientFrame,
   type MultiplayerClientOptions
 } from "../../lib/mp/MultiplayerClient";
 
@@ -451,6 +452,67 @@ function welcomeEmit(socket: FakeSocket): void {
     serverNow: 1
   });
 }
+
+describe("MultiplayerClient carries the Weekly Cup's frames on the same socket", () => {
+  it("names the cup's capability in HELLO only when asked to", () => {
+    const plain = buildHarness();
+    plain.client.connect();
+    plain.sockets[0]!.open();
+    expect(plain.sockets[0]!.sent[0]).not.toHaveProperty("capabilities");
+
+    const withCup = buildHarness({ capabilities: ["cup1"] });
+    withCup.client.connect();
+    withCup.sockets[0]!.open();
+    expect(withCup.sockets[0]!.sent[0]).toMatchObject({ type: "HELLO", capabilities: ["cup1"] });
+  });
+
+  it("hands a CUP_ frame to the cup and leaves the game's view as it was", () => {
+    const frames: unknown[] = [];
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { client, sockets, views } = buildHarness({ onCupFrame: (frame) => frames.push(frame) });
+    client.connect();
+    sockets[0]!.open();
+    welcomeEmit(sockets[0]!);
+    const viewsBefore = views.length;
+    const viewBefore = client.getView();
+
+    const snapshot = { type: "CUP_SNAPSHOT", topic: "me", v: 7, now: 5, data: { status: "x" } };
+    sockets[0]!.handlers.onMessage(JSON.stringify(snapshot));
+
+    expect(frames).toEqual([snapshot]);
+    expect(client.getView()).toBe(viewBefore);
+    expect(views).toHaveLength(viewsBefore);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("counts a CUP_ frame as a sign of life: the socket is not dropped after a PING", () => {
+    const { client, sockets, runTimers } = buildHarness({ onCupFrame: () => undefined });
+    client.connect();
+    sockets[0]!.open();
+    welcomeEmit(sockets[0]!);
+    runTimers(); // the PING goes out; the pong wait starts
+    sockets[0]!.handlers.onMessage(JSON.stringify({ type: "CUP_DELTA", topic: "summary", v: 2, from: 1, ops: [] }));
+    runTimers(); // the pong wait would drop the socket now, had nothing come
+
+    expect(sockets[0]!.closed).toBe(false);
+    expect(sockets).toHaveLength(1);
+  });
+
+  it("sends a cup frame only on a socket the server has welcomed", () => {
+    const { client, sockets } = buildHarness({ capabilities: ["cup1"] });
+    const subscribe: CupClientFrame = { type: "CUP_SUBSCRIBE", topics: ["summary"] };
+
+    expect(client.sendCup(subscribe)).toBe(false);
+    client.connect();
+    sockets[0]!.open();
+    expect(client.sendCup(subscribe)).toBe(false);
+    welcomeEmit(sockets[0]!);
+
+    expect(client.sendCup(subscribe)).toBe(true);
+    expect(sockets[0]!.sent.at(-1)).toEqual(subscribe);
+  });
+});
 
 function roomView(id: string) {
   return {
