@@ -1,7 +1,9 @@
-import type { AddressInfo } from "node:net";
+import type { Server } from "node:http";
+import { connect, type AddressInfo } from "node:net";
+import type { Duplex } from "node:stream";
 
 import { WebSocket } from "ws";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LobbyChat } from "../../src/chat/LobbyChat.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
@@ -161,9 +163,18 @@ describe("attachWebSocketGateway (decision B — WS on the HTTP port)", () => {
 describe("Origin check at upgrade (cross-site WebSocket hijacking)", () => {
   const GAME = "https://play.example";
 
-  async function startGuarded(): Promise<{ port: number; refused: string[]; opened: () => number }> {
+  interface Guarded {
+    readonly port: number;
+    readonly server: Server;
+    readonly refused: string[];
+    readonly opened: () => number;
+    readonly banChecks: () => number;
+  }
+
+  async function startGuarded(): Promise<Guarded> {
     const refused: string[] = [];
     let opened = 0;
+    let banChecks = 0;
     const displayIds = new DisplayIdRegistry();
     const rooms = new RoomManager({ clock: () => Date.now(), displayIds });
     const gateway = new WebSocketGateway({
@@ -179,7 +190,11 @@ describe("Origin check at upgrade (cross-site WebSocket hijacking)", () => {
     const server = createHealthHttpServer();
     attachWebSocketGateway(server, gateway, {
       allowedOrigins: buildOriginAllowList([GAME], false),
-      logRefusedOrigin: (origin) => refused.push(origin)
+      logRefusedOrigin: (origin) => refused.push(origin),
+      isIpBanned: async () => {
+        banChecks += 1;
+        return false;
+      }
     });
     await new Promise<void>((resolve) => server.listen(0, resolve));
     cleanups.push(
@@ -188,7 +203,13 @@ describe("Origin check at upgrade (cross-site WebSocket hijacking)", () => {
           server.close((error) => (error ? reject(error) : resolve()))
         )
     );
-    return { port: (server.address() as AddressInfo).port, refused, opened: () => opened };
+    return {
+      port: (server.address() as AddressInfo).port,
+      server,
+      refused,
+      opened: () => opened,
+      banChecks: () => banChecks
+    };
   }
 
   async function helloFrom(port: number, origin?: string): Promise<unknown> {
@@ -231,15 +252,42 @@ describe("Origin check at upgrade (cross-site WebSocket hijacking)", () => {
     expect(await helloFrom(port)).toMatchObject({ type: "WELCOME" });
   });
 
-  it("answers a foreign origin with 403 before the gateway sees it, and logs the origin", async () => {
-    const { port, refused, opened } = await startGuarded();
+  it("answers a foreign origin with 403 before the ban lookup or the gateway, and logs the origin", async () => {
+    const { port, refused, opened, banChecks } = await startGuarded();
 
     expect(await upgradeStatus(port, "https://evil.example")).toBe(403);
+    expect(banChecks()).toBe(0);
     expect(opened()).toBe(0);
     expect(refused).toEqual(["https://evil.example"]);
 
     // The server keeps serving honest players.
     expect(await helloFrom(port, GAME)).toMatchObject({ type: "WELCOME" });
+    expect(banChecks()).toBe(1);
+  });
+
+  it("destroys a refused socket even when the client keeps its own side open", async () => {
+    const { port, server } = await startGuarded();
+    const serverSockets: Duplex[] = [];
+    server.prependListener("upgrade", (_request, socket) => serverSockets.push(socket));
+
+    const raw = connect({ port, host: "127.0.0.1", allowHalfOpen: true });
+    cleanups.push(async () => {
+      raw.destroy();
+    });
+    let reply = "";
+    raw.on("data", (chunk: Buffer) => {
+      reply += chunk.toString("latin1");
+    });
+    const ended = new Promise<void>((resolve) => raw.once("end", resolve));
+    raw.write(
+      "GET /ws HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n" +
+        "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n" +
+        "Origin: https://evil.example\r\n\r\n"
+    );
+    await ended;
+
+    expect(reply.startsWith("HTTP/1.1 403 Forbidden\r\n")).toBe(true);
+    await vi.waitFor(() => expect(serverSockets[0]?.destroyed).toBe(true), { timeout: 1000 });
   });
 });
 

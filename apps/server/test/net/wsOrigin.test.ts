@@ -27,8 +27,9 @@ describe("isUpgradeOriginAllowed (cross-site WebSocket hijacking guard)", () => 
     expect(isUpgradeOriginAllowed("null", buildOriginAllowList(["null"], false))).toBe(false);
   });
 
-  it("refuses a present but empty Origin header", () => {
+  it("refuses a present but empty Origin header, even when a configured entry is blank", () => {
     expect(isUpgradeOriginAllowed("", production)).toBe(false);
+    expect(isUpgradeOriginAllowed("", buildOriginAllowList([" ", "/"], false))).toBe(false);
   });
 
   it("compares scheme, host and port exactly", () => {
@@ -93,7 +94,9 @@ describe("createRefusedOriginLog", () => {
     }
     expect(lines).toHaveLength(10);
 
-    now += 60_000;
+    // Exactly one more line per 6 seconds.
+    now += 6_000;
+    log("https://evil.example");
     log("https://evil.example");
 
     expect(lines).toHaveLength(11);
@@ -101,7 +104,14 @@ describe("createRefusedOriginLog", () => {
       '[gateway] refused WebSocket upgrade: origin "https://evil.example" is not allowed' +
         " (15 earlier refusals not logged)"
     );
+    now += 6_000;
     log("https://evil.example");
-    expect(lines[11]).not.toContain("not logged");
+    expect(lines[11]).toBe(
+      '[gateway] refused WebSocket upgrade: origin "https://evil.example" is not allowed' +
+        " (1 earlier refusals not logged)"
+    );
+    now += 6_000;
+    log("https://evil.example");
+    expect(lines[12]).not.toContain("not logged");
   });
 });

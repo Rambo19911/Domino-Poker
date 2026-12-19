@@ -33,7 +33,7 @@ export function buildOriginAllowList(configured: readonly string[], dev: boolean
   const origins = [...PUBLIC_GAME_ORIGINS, ...configured]
     .map(normalizeOrigin)
     .filter((origin) => origin !== "" && origin !== "null");
-  return { origins: [...new Set(origins)], dev };
+  return { origins, dev };
 }
 
 /**
