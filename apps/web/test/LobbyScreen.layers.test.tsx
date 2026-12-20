@@ -1,0 +1,328 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { LobbyScreen } from "../components/LobbyScreen";
+import { cupModel } from "../lib/cup/model";
+import { useCupArena } from "../lib/cup/useCupArena";
+import type { UseCup } from "../lib/cup/useCup";
+import { getAppStrings } from "../lib/i18n";
+import { useAudioSettings } from "../lib/useAudioSettings";
+import type { UseAuthUser } from "../lib/auth/useAuthUser";
+import { viewOf, type ViewInput } from "./cup/views";
+
+/**
+ * Pins the lobby's layers as a player meets them: each top-bar button opens its
+ * dialog and the dialog closes again; the cup's branch on the wheel and on the
+ * compact panel open the cup's layer; a dialog opened from the cup's layer lies
+ * over it and closes first.
+ */
+
+const t = getAppStrings("en");
+
+/** Every layer the lobby can show, by the element a player sees. */
+const LAYERS = {
+  settings: ".settingsDialog",
+  rules: ".rulesDialog",
+  leaderboard: ".leaderboardDialog",
+  tasks: ".dailyDialog",
+  store: ".storeDialog",
+  slots: ".slotsDialog",
+  auth: ".authDialog",
+  cup: ".cupArena"
+} as const;
+type Layer = keyof typeof LAYERS;
+
+function shownLayers(): Layer[] {
+  return (Object.keys(LAYERS) as Layer[]).filter((layer) => document.querySelector(LAYERS[layer]) !== null);
+}
+
+const WEEKLY_TASKS = {
+  serverWeek: "2026-W51",
+  secondsUntilReset: 100_000,
+  anyClaimable: false,
+  tasks: [
+    {
+      id: "sp_win_epic_30",
+      kind: "sp_win",
+      difficulty: "epic",
+      variant: "weekly_bosses",
+      exactRounds: 30,
+      threshold: 1,
+      rewardCoins: 1,
+      hasPlayButton: true,
+      progress: 0,
+      claimed: false,
+      claimable: false
+    }
+  ]
+};
+
+function authOf(status: "authenticated" | "anonymous"): UseAuthUser {
+  const user = status === "authenticated" ? { id: "u1", username: "Tester", avatar: "a1", avatarVersion: 0 } : null;
+  return {
+    status,
+    user,
+    stats: null,
+    rankBadge: null,
+    balance: status === "authenticated" ? 1000 : null,
+    language: null,
+    token: status === "authenticated" ? "token-1" : null,
+    register: vi.fn(),
+    login: vi.fn(),
+    logout: vi.fn(),
+    updateProfile: vi.fn(),
+    uploadAvatar: vi.fn(),
+    refresh: vi.fn(),
+    applyBalance: vi.fn(),
+    setLanguage: vi.fn(),
+    getToken: () => (status === "authenticated" ? "token-1" : undefined)
+  } as unknown as UseAuthUser;
+}
+
+const NOW = Date.parse("2026-12-16T12:00:00Z");
+
+function cupOf(input: ViewInput | null): UseCup {
+  return {
+    data: input !== null ? { status: "ready", cup: cupModel(viewOf(input)), stale: null } : { status: "absent" },
+    pending: null,
+    serverNow: () => NOW,
+    refresh: vi.fn(),
+    send: vi.fn(),
+    live: null
+  } as unknown as UseCup;
+}
+
+interface Setup {
+  readonly status?: "authenticated" | "anonymous";
+  /** The cup the server has; none without. */
+  readonly cup?: ViewInput | null;
+}
+
+const playWeeklyBoss = vi.fn();
+
+function Lobby({ status = "authenticated", cup = null }: Setup) {
+  const audio = useAudioSettings();
+  const cupArena = useCupArena();
+  return (
+    <LobbyScreen
+      audio={audio}
+      labels={t}
+      locale="en"
+      auth={authOf(status)}
+      cup={cupOf(cup)}
+      cupArena={cupArena}
+      cupTable={null}
+      tasksRefreshSignal={0}
+      selectedRoundCount={7}
+      onRoundCountChange={vi.fn()}
+      difficulty="medium"
+      onDifficultyChange={vi.fn()}
+      onStartSinglePlayer={vi.fn()}
+      onStartMultiplayer={vi.fn()}
+      onPlayWeeklyBoss={playWeeklyBoss}
+      onLocaleChange={vi.fn()}
+    />
+  );
+}
+
+function topBarButton(name: string): HTMLElement {
+  const bar = document.querySelector<HTMLElement>(".lobbyTopBar");
+  if (bar === null) throw new Error("no top bar");
+  const button = Array.from(bar.querySelectorAll<HTMLElement>("button")).find(
+    (candidate) => candidate.getAttribute("aria-label") === name
+  );
+  if (button === undefined) throw new Error(`no top-bar button ${name}`);
+  return button;
+}
+
+function click(element: Element): void {
+  act(() => {
+    fireEvent.click(element);
+  });
+}
+
+function escape(): void {
+  act(() => {
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  });
+}
+
+async function settle(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+  window.localStorage.clear();
+  window.__dominoInstallPromptEvent = {
+    prompt: vi.fn().mockResolvedValue(undefined),
+    userChoice: Promise.resolve({ outcome: "dismissed" })
+  } as unknown as NonNullable<Window["__dominoInstallPromptEvent"]>;
+  // A desktop window that asks for no motion: a closed dialog leaves at once.
+  vi.stubGlobal(
+    "matchMedia",
+    (query: string) =>
+      ({
+        matches: query.includes("prefers-reduced-motion"),
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        addListener: () => undefined,
+        removeListener: () => undefined
+      }) as unknown as MediaQueryList
+  );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string) =>
+      String(url).endsWith("/weekly/tasks")
+        ? Promise.resolve(new Response(JSON.stringify(WEEKLY_TASKS), { status: 200, headers: { "Content-Type": "application/json" } }))
+        : new Promise<Response>(() => undefined)
+    )
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  playWeeklyBoss.mockReset();
+  window.__dominoInstallPromptEvent = undefined;
+});
+
+describe("the lobby's layers", () => {
+  it("shows no layer, and the install offer, when it opens", () => {
+    render(<Lobby />);
+    expect(shownLayers()).toEqual([]);
+    expect(screen.queryByRole("region", { name: t.installPromptTitle })).not.toBeNull();
+  });
+
+  const buttons: ReadonlyArray<readonly [Layer, string]> = [
+    ["settings", t.settings],
+    ["rules", t.rules],
+    ["leaderboard", t.leaderboard],
+    ["tasks", t.tasks],
+    ["store", t.store],
+    ["slots", t.slots]
+  ];
+
+  it.each(buttons)("opens %s from its top-bar button, hides the install offer, and closes it on Escape", (layer, name) => {
+    render(<Lobby />);
+    click(topBarButton(name));
+    expect(shownLayers()).toEqual([layer]);
+    expect(screen.queryByRole("region", { name: t.installPromptTitle })).toBeNull();
+    escape();
+    expect(shownLayers()).toEqual([]);
+    expect(screen.queryByRole("region", { name: t.installPromptTitle })).not.toBeNull();
+  });
+
+  it("opens the login from its top-bar button for a guest, and closes it on Escape", () => {
+    render(<Lobby status="anonymous" />);
+    click(topBarButton(t.logIn));
+    expect(shownLayers()).toEqual(["auth"]);
+    expect(screen.queryByRole("region", { name: t.installPromptTitle })).toBeNull();
+    escape();
+    expect(shownLayers()).toEqual([]);
+  });
+
+  it("offers a guest neither tasks nor slots", () => {
+    render(<Lobby status="anonymous" />);
+    expect(() => topBarButton(t.tasks)).toThrow();
+    expect(() => topBarButton(t.slots)).toThrow();
+  });
+
+  it("closes the slots when the session ends while they are open", () => {
+    const view = render(<Lobby />);
+    click(topBarButton(t.slots));
+    expect(shownLayers()).toEqual(["slots"]);
+    view.rerender(<Lobby status="anonymous" />);
+    expect(shownLayers()).toEqual([]);
+  });
+
+  it("swaps the store for the login when a guest tries to buy", () => {
+    render(<Lobby status="anonymous" />);
+    click(topBarButton(t.store));
+    expect(shownLayers()).toEqual(["store"]);
+    const buy = document.querySelector<HTMLElement>(".storeDialog .storePriceButton");
+    if (buy === null) throw new Error("no buy button");
+    click(buy);
+    expect(shownLayers()).toEqual(["auth"]);
+  });
+
+  it("closes the tasks and starts the weekly boss room from its Play", async () => {
+    render(<Lobby />);
+    await settle();
+    click(topBarButton(t.tasks));
+    await settle();
+    const dialog = document.querySelector<HTMLElement>(LAYERS.tasks);
+    if (dialog === null) throw new Error("no tasks dialog");
+    click(within(dialog).getByRole("button", { name: t.weeklyTab }));
+    const play = within(dialog).getByRole("button", { name: t.weeklyPlay });
+    click(play);
+    expect(playWeeklyBoss).toHaveBeenCalledWith(30);
+    expect(shownLayers()).toEqual([]);
+  });
+});
+
+describe("the wheel's branches", () => {
+  it("draws no branch, and a bare compact logo, while there is no cup", () => {
+    render(<Lobby />);
+    expect(document.querySelectorAll("[data-cup-branch]")).toHaveLength(0);
+    expect(document.querySelector(".cupCompactHub")).toBeNull();
+    expect(document.querySelector(".compactLobbyPanel > .compactLobbyLogo")).not.toBeNull();
+  });
+
+  it("draws the same cup branch on the wheel and on the compact panel", () => {
+    render(<Lobby cup={{}} />);
+    const onWheel = document.querySelectorAll<HTMLElement>(".modeWheel [data-cup-branch]");
+    const onPanel = document.querySelectorAll<HTMLElement>(".compactLobbyPanel .cupCompactHub [data-cup-branch]");
+    expect(onWheel).toHaveLength(1);
+    expect(onPanel).toHaveLength(1);
+    expect(onWheel[0]?.className).toBe("cupBranch cupBranchWheel");
+    expect(onPanel[0]?.className).toBe("cupBranch cupBranchCompact");
+    expect(onWheel[0]?.getAttribute("aria-label")).toBe(onPanel[0]?.getAttribute("aria-label"));
+    expect(onWheel[0]?.getAttribute("aria-label")).toMatch(/\S/);
+    expect(document.querySelectorAll(".modeWheel .cupBranchArt")).toHaveLength(1);
+    expect(document.querySelector(".compactLobbyPanel .cupCompactHub > .compactLobbyLogo")).not.toBeNull();
+  });
+
+  it.each([".modeWheel", ".compactLobbyPanel"])("opens the cup's layer from the branch in %s and closes it from its dock", (where) => {
+    render(<Lobby cup={{}} />);
+    const branch = document.querySelector(`${where} [data-cup-branch]`);
+    if (branch === null) throw new Error("no branch");
+    click(branch);
+    expect(shownLayers()).toEqual(["cup"]);
+    expect(screen.queryByRole("region", { name: t.installPromptTitle })).toBeNull();
+    const dock = document.querySelector(".cupDock");
+    if (dock === null) throw new Error("no dock");
+    click(dock);
+    expect(shownLayers()).toEqual([]);
+  });
+});
+
+describe("a dialog over the cup's layer", () => {
+  function openCup(): void {
+    const branch = document.querySelector(".modeWheel [data-cup-branch]");
+    if (branch === null) throw new Error("no branch");
+    click(branch);
+  }
+
+  it("keeps the layer under the store it leads an account short of coins to, and Escape closes the store first", () => {
+    render(<Lobby cup={{ balance: 5_000 }} />);
+    openCup();
+    click(screen.getByRole("button", { name: "Open the store" }));
+    expect(shownLayers().sort()).toEqual(["cup", "store"]);
+    escape();
+    expect(shownLayers()).toEqual(["cup"]);
+  });
+
+  it("keeps the layer under the login it offers a guest, and Escape closes the login first", () => {
+    render(<Lobby cup={{ guest: true }} status="anonymous" />);
+    openCup();
+    click(screen.getByRole("button", { name: "Log in to register" }));
+    expect(shownLayers().sort()).toEqual(["auth", "cup"]);
+    escape();
+    expect(shownLayers()).toEqual(["cup"]);
+  });
+});
