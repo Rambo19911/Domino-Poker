@@ -568,3 +568,140 @@ describe("R4 next round", () => {
     expect(result.state).toBe(state);
   });
 });
+
+describe("R11 match end", () => {
+  // Vieta 0 liek pēdējo kauliņu 6-4. Pārējiem paliek 0-1, 0-2|0-3 un 0-0: ieguvums 3 vai 4.
+  function lastTileWorth(gain: 3 | 4, target: number, before: number): ClassicState {
+    return playing({
+      hands: ["6-4", "0-1", gain === 3 ? "0-2" : "0-3", "0-0"],
+      line: "5-6",
+      turn: 0,
+      target,
+      totals: [before, 0, 0, 0],
+      gains: [{ round: 1, seat: 0, gain: before }]
+    });
+  }
+
+  for (const target of [50, 100, 300]) {
+    it(`R11 the match ends at the target, not before (target ${target})`, () => {
+      const short = play(lastTileWorth(3, target, target - 4), 0, "6-4", "right");
+      expect(short.state.totals[0]).toBe(target - 1);
+      expect(short.state.phase.kind).toBe("roundOver");
+      expect(short.events.map((e) => e.type)).toEqual(["PLAYED", "ROUND_ENDED"]);
+
+      const reached = play(lastTileWorth(4, target, target - 4), 0, "6-4", "right");
+      expect(reached.state.totals[0]).toBe(target);
+      expect(reached.state.phase.kind).toBe("matchOver");
+      expect(reached.events.map((e) => e.type)).toEqual(["PLAYED", "ROUND_ENDED", "MATCH_ENDED"]);
+    });
+  }
+
+  it("R11 going past the target also ends the match", () => {
+    const past = play(lastTileWorth(4, 100, 99), 0, "6-4", "right");
+    expect(past.state.totals[0]).toBe(103);
+    expect(past.state.phase.kind).toBe("matchOver");
+  });
+
+  it("R11 after the match nobody plays and NEXT_ROUND is refused", () => {
+    const over = accepted(play(lastTileWorth(4, 100, 96), 0, "6-4", "right"));
+    expect(errorCodes(nextRound(over))).toEqual(["wrong_phase"]);
+    expect(nextRound(over).state).toBe(over);
+    const late = applyClassicCommand(over, { type: "PLAY", seat: 1, turnId: over.turnId, tile: tile("0-1"), end: "left" });
+    expect(errorCodes(late)).toEqual(["wrong_phase"]);
+  });
+
+  it("R11 the final screen keeps the last round's hands and line", () => {
+    const over = accepted(play(lastTileWorth(4, 100, 96), 0, "6-4", "right"));
+    expect(over.phase).toEqual({
+      kind: "matchOver",
+      standings: [0, 1, 2, 3],
+      result: {
+        kind: "out",
+        winner: 0,
+        gain: 4,
+        hands: [[], tiles("0-1"), tiles("0-3"), tiles("0-0")],
+        line: line("5-6 6-4")
+      }
+    });
+  });
+});
+
+describe("R12 standings", () => {
+  function finalRound(fixture: { totals: readonly [number, number, number, number]; gains: ClassicState["gains"]; lead: Seat; round: number }) {
+    // Vieta 0 iziet ar 6-4 un saņem 4 (0-1, 0-3, 0-0): no 96 līdz 100.
+    return play(
+      playing({
+        hands: ["6-4", "0-1", "0-3", "0-0"],
+        line: "5-6",
+        turn: 0,
+        lead: fixture.lead,
+        round: fixture.round,
+        totals: fixture.totals,
+        gains: fixture.gains
+      }),
+      0,
+      "6-4",
+      "right"
+    );
+  }
+
+  it("R12 first place reached the target; the rest are ordered by total", () => {
+    const result = finalRound({
+      totals: [96, 40, 10, 20],
+      gains: [
+        { round: 1, seat: 1, gain: 40 },
+        { round: 2, seat: 2, gain: 10 },
+        { round: 3, seat: 3, gain: 20 },
+        { round: 4, seat: 0, gain: 96 }
+      ],
+      lead: 0,
+      round: 5
+    });
+    expect(result.events[2]).toEqual({ type: "MATCH_ENDED", standings: [0, 1, 3, 2], totals: [100, 40, 10, 20] });
+    expect(result.state.phase).toMatchObject({ kind: "matchOver", standings: [0, 1, 3, 2] });
+  });
+
+  // Interpretācija: "kurš to sasniedza agrāk" = kura pēdējais uzvarētais raunds (tas, kurā
+  // kopsumma kļuva par šo skaitli) bija agrāk. Vieta 1 uzvarēja jau 1. raundā, bet savus 40
+  // sasniedza tikai 3. raundā; vieta 2 sasniedza 40 2. raundā, tāpēc ir augstāk.
+  it("R12 equal totals: the one who reached that total earlier (earlier won round) is higher", () => {
+    const result = finalRound({
+      totals: [96, 40, 40, 0],
+      gains: [
+        { round: 1, seat: 1, gain: 10 },
+        { round: 2, seat: 2, gain: 40 },
+        { round: 3, seat: 1, gain: 30 },
+        { round: 4, seat: null, gain: 0 },
+        { round: 5, seat: 0, gain: 96 }
+      ],
+      lead: 1,
+      round: 6
+    });
+    expect(result.state.phase).toMatchObject({ kind: "matchOver", standings: [0, 2, 1, 3] });
+  });
+
+  // Interpretācija: "kurš sēž agrāk pēc pēdējā raunda sācēja" = gājienu secība pēdējā raundā,
+  // sākot ar pašu sācēju (sācējs, sācējs+1, …). Šeit sācējs ir vieta 2, kurai arī ir 0.
+  it("R12 both 0: the one sitting earlier in the last round's order, starting from its lead, is higher", () => {
+    const result = finalRound({
+      totals: [96, 0, 0, 0],
+      gains: [{ round: 1, seat: 0, gain: 96 }],
+      lead: 2,
+      round: 2
+    });
+    expect(result.state.phase).toMatchObject({ kind: "matchOver", standings: [0, 2, 3, 1] });
+  });
+
+  it("R12 zero totals follow the last lead even when the lead is the winner", () => {
+    const result = finalRound({
+      totals: [96, 0, 0, 0],
+      gains: [{ round: 1, seat: 0, gain: 96 }],
+      lead: 0,
+      round: 2
+    });
+    expect(result.state.phase).toMatchObject({ kind: "matchOver", standings: [0, 1, 2, 3] });
+
+    const fromSeat3 = finalRound({ totals: [96, 0, 0, 0], gains: [{ round: 1, seat: 0, gain: 96 }], lead: 3, round: 2 });
+    expect(fromSeat3.state.phase).toMatchObject({ kind: "matchOver", standings: [0, 3, 1, 2] });
+  });
+});

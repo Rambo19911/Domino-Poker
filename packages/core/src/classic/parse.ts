@@ -1,4 +1,5 @@
 import { CLASSIC_CONFIG } from "./config";
+import { SEATS } from "./seats";
 import type { ClassicCommand, ClassicSetup, End, Pip, Seat, Tile } from "./types";
 
 /**
@@ -8,7 +9,6 @@ import type { ClassicCommand, ClassicSetup, End, Pip, Seat, Tile } from "./types
  */
 
 const PIPS: readonly Pip[] = [0, 1, 2, 3, 4, 5, 6];
-const SEATS: readonly Seat[] = [0, 1, 2, 3];
 const ENDS: readonly End[] = ["left", "right"];
 
 /** Lauks no nezināmas vērtības; `undefined`, ja tas nav objekts. */

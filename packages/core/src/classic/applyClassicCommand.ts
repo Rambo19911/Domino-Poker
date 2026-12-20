@@ -3,6 +3,8 @@ import { shuffleMultiplayerDominoSet } from "../multiplayer/determinism";
 import { CLASSIC_CONFIG } from "./config";
 import { isTile, parseClassicCommand, parseClassicSetup } from "./parse";
 import { handPips, legalPlays, placeTile, roundGain } from "./rules";
+import { SEATS, nextSeat } from "./seats";
+import { classicStandings } from "./standings";
 import type {
   ClassicCommand,
   ClassicError,
@@ -27,9 +29,6 @@ import type {
  * Izlaišanu (R7) un pirmā raunda 6-6 (R3) izdara pats kodols, tāpēc `PASS` komandas nav.
  */
 
-const SEATS: readonly Seat[] = [0, 1, 2, 3];
-/** Nākamā vieta pulksteņrādītāja virzienā (R5). */
-const NEXT_SEAT = [1, 2, 3, 0] as const;
 /** Nākamais `passesInRow`; `null` = ceturtā izlaišana pēc kārtas, raunds aizsprostots (R8b). */
 const NEXT_PASSES = [1, 2, 3, null] as const;
 
@@ -167,7 +166,7 @@ function commitPlay(
 
 /** Kārta pāriet nākamajam (R5); ja viņam nav ko likt, kodols izlaiž viņa vietā (R7). */
 function advance(state: ClassicState, phase: PlayingPhase, events: readonly ClassicEvent[]): Step {
-  const turn = NEXT_SEAT[phase.turn];
+  const turn = nextSeat(phase.turn);
   const next: PlayingPhase = { ...phase, turn };
   const moved: ClassicState = { ...state, turnId: state.turnId + 1, phase: next };
   return legalPlays(next.hands[turn], next.line).length > 0 ? { state: moved, events } : pass(moved, next, events);
@@ -182,7 +181,10 @@ function pass(state: ClassicState, phase: PlayingPhase, earlier: readonly Classi
   return advance(state, { ...phase, passesInRow: passes }, events);
 }
 
-/** Raunda beigas: punkti uzvarētājam (R10), ieguvums žurnālā (R12), nākamais sācējs (R4). */
+/**
+ * Raunda beigas: punkti uzvarētājam (R10), ieguvums žurnālā (R12). Ja kāda kopsumma sasniedz
+ * mērķi, spēle beidzas uzreiz (R11); citādi nākamo raundu sāks `nextLead` (R4).
+ */
 function finishRound(
   state: ClassicState,
   phase: PlayingPhase,
@@ -190,13 +192,19 @@ function finishRound(
   earlier: readonly ClassicEvent[]
 ): Step {
   const totals = addGain(state.totals, result);
-  const ended: ClassicState = {
-    ...state,
-    totals,
-    gains: [...state.gains, gainOf(state.round, result)],
-    phase: { kind: "roundOver", result, nextLead: nextLeadAfter(phase.lead, result) }
+  const gains = [...state.gains, gainOf(state.round, result)];
+  const events: readonly ClassicEvent[] = [...earlier, { type: "ROUND_ENDED", round: state.round, result, totals }];
+  if (totals.some((total) => total >= state.target)) {
+    const standings = classicStandings(totals, gains, phase.lead);
+    return {
+      state: { ...state, totals, gains, phase: { kind: "matchOver", result, standings } },
+      events: [...events, { type: "MATCH_ENDED", standings, totals }]
+    };
+  }
+  return {
+    state: { ...state, totals, gains, phase: { kind: "roundOver", result, nextLead: nextLeadAfter(phase.lead, result) } },
+    events
   };
-  return { state: ended, events: [...earlier, { type: "ROUND_ENDED", round: state.round, result, totals }] };
 }
 
 /** R9: aizsprostotā raundā uzvar vienīgā mazākā roka; ja mazākā ir vairākiem, neizšķirts. */
@@ -225,7 +233,7 @@ function gainOf(round: number, result: RoundResult): ClassicState["gains"][numbe
 
 /** R4: sāk uzvarētājs; pēc neizšķirta nākamais pēc iepriekšējā sācēja. */
 function nextLeadAfter(lead: Seat, result: RoundResult): Seat {
-  return result.kind === "blockedTie" ? NEXT_SEAT[lead] : result.winner;
+  return result.kind === "blockedTie" ? nextSeat(lead) : result.winner;
 }
 
 function accept(step: Step): ClassicResult {
