@@ -1,9 +1,26 @@
 "use client";
 
 import { GlassSlider } from "./GlassControls";
-import { useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { Fragment, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { AppStrings } from "../lib/i18n";
 import { LOGO_SRC } from "../lib/site";
+
+/** Where a branch is drawn: on the desktop wheel, or beside the compact panel's logo. */
+export type BranchPlace = "wheel" | "compact";
+
+/**
+ * A feature that grows out of the lobby's centre (the Weekly Cup). Both layouts
+ * draw every branch, each in its own way: one list, read by the wheel and the
+ * compact panel alike.
+ */
+export interface LobbyBranch {
+  readonly id: string;
+  readonly render: (place: BranchPlace) => ReactNode;
+}
+
+function drawBranches(branches: readonly LobbyBranch[], place: BranchPlace): ReactNode {
+  return branches.map((branch) => <Fragment key={branch.id}>{branch.render(place)}</Fragment>);
+}
 
 export function LobbyWheel({
   disabled,
@@ -14,7 +31,7 @@ export function LobbyWheel({
   onStartSinglePlayer,
   onStartMultiplayer,
   selectedRoundCount,
-  branch
+  branches
 }: {
   readonly disabled: boolean;
   readonly labels: AppStrings;
@@ -24,8 +41,7 @@ export function LobbyWheel({
   readonly onStartSinglePlayer: () => void;
   readonly onStartMultiplayer: () => void;
   readonly selectedRoundCount: number;
-  /** A branch that grows out of the wheel (the Weekly Cup). Nothing is drawn without one. */
-  readonly branch?: ReactNode;
+  readonly branches: readonly LobbyBranch[];
 }) {
   const playButtonPoint = getWheelPoint(348, 215);
   const multiplayerButtonPoint = getWheelPoint(12, 215);
@@ -109,7 +125,7 @@ export function LobbyWheel({
       <div className="modeWheelLogo">
         <img src={LOGO_SRC} alt="" />
       </div>
-      {branch}
+      {drawBranches(branches, "wheel")}
     </div>
   );
 }
@@ -123,7 +139,7 @@ export function CompactLobbyPanel({
   onStartSinglePlayer,
   onStartMultiplayer,
   selectedRoundCount,
-  branch
+  branches
 }: {
   readonly disabled: boolean;
   readonly labels: AppStrings;
@@ -133,18 +149,18 @@ export function CompactLobbyPanel({
   readonly onStartSinglePlayer: () => void;
   readonly onStartMultiplayer: () => void;
   readonly selectedRoundCount: number;
-  /** A branch that grows out of the logo (the Weekly Cup). Without one the panel is as it always was. */
-  readonly branch?: ReactNode;
+  /** Without one the panel is as it always was: the bare logo. */
+  readonly branches: readonly LobbyBranch[];
 }) {
   const logo = <img className="compactLobbyLogo" src={LOGO_SRC} alt="" />;
   return (
     <div className="compactLobbyPanel" aria-label={labels.gameModes}>
-      {branch === undefined || branch === null ? (
+      {branches.length === 0 ? (
         logo
       ) : (
         <div className="cupCompactHub">
           {logo}
-          {branch}
+          {drawBranches(branches, "compact")}
         </div>
       )}
       <CompactRoundSelector

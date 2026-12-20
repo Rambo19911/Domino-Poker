@@ -3,6 +3,7 @@
 import type { CSSProperties } from "react";
 
 import type { BranchView } from "../../lib/cup/branchView";
+import type { BranchPlace } from "../LobbyWheel";
 import { CUP_EMBLEM_SRC } from "../../lib/cup/emblem";
 import type { CupTexts } from "../../lib/cup/texts";
 
@@ -45,8 +46,13 @@ interface BranchProps {
   readonly onOpen: () => void;
 }
 
+/** The cup's branch where the lobby draws it. */
+export function CupBranch({ place, ...props }: BranchProps & { readonly place: BranchPlace }) {
+  return place === "wheel" ? <CupWheelBranch {...props} /> : <CupCompactBranch {...props} />;
+}
+
 /** The branch on the desktop wheel: a plate on the wheel's orbit, joined to its centre by a shaft. */
-export function CupWheelBranch(props: BranchProps) {
+function CupWheelBranch(props: BranchProps) {
   return (
     <>
       <svg className="cupBranchArt" viewBox="0 0 500 500" aria-hidden="true">
@@ -82,7 +88,7 @@ export function CupWheelBranch(props: BranchProps) {
 }
 
 /** The branch of the compact lobby: a small plate beside the logo, its words under it. */
-export function CupCompactBranch(props: BranchProps) {
+function CupCompactBranch(props: BranchProps) {
   return <BranchButton {...props} className="cupBranch cupBranchCompact" />;
 }
 

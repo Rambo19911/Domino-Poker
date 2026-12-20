@@ -10,11 +10,11 @@ import { Dialog } from "./Dialog";
 import { InstallPrompt } from "./InstallPrompt";
 import { LeaderboardDialog, TrophyIcon } from "./LeaderboardDialog";
 import { CoinGif } from "./CoinGif";
-import { CompactLobbyPanel, LobbyWheel } from "./LobbyWheel";
+import { CompactLobbyPanel, LobbyWheel, type LobbyBranch } from "./LobbyWheel";
 import type { CupArenaState } from "../lib/cup/useCupArena";
 import type { CupTableApi } from "../lib/cup/table/useCupTable";
 import { CupArena, type ArenaOrigin } from "./cup/CupArena";
-import { CupCompactBranch, CupWheelBranch } from "./cup/CupBranch";
+import { CupBranch } from "./cup/CupBranch";
 import { DailyTasksDialog, DailyTasksIcon } from "./DailyTasksDialog";
 import { StoreDialog, StoreIcon } from "./StoreDialog";
 import { SlotsDialog, SlotsIcon, useSlotsAvailable } from "./SlotsDialog";
@@ -171,6 +171,18 @@ export function LobbyScreen({
     setCupKeepsGutter(window.innerWidth > document.documentElement.clientWidth);
     cupArena.enter();
   };
+  // What grows out of the wheel, drawn alike by the desktop wheel and the compact panel.
+  const branches: readonly LobbyBranch[] =
+    cupBranch === null
+      ? []
+      : [
+          {
+            id: "cup",
+            render: (place) => (
+              <CupBranch place={place} view={cupBranch.view} t={cupBranch.t} now={cup.serverNow} onOpen={openCupArena} />
+            )
+          }
+        ];
   // Focus goes back to the branch the layer was opened from.
   const cupWasOpen = useRef(false);
   useEffect(() => {
@@ -267,11 +279,7 @@ export function LobbyScreen({
           onStartSinglePlayer={onStartSinglePlayer}
           onStartMultiplayer={onStartMultiplayer}
           selectedRoundCount={selectedRoundCount}
-          branch={
-            cupBranch === null ? null : (
-              <CupWheelBranch view={cupBranch.view} t={cupBranch.t} now={cup.serverNow} onOpen={openCupArena} />
-            )
-          }
+          branches={branches}
         />
 
         <CompactLobbyPanel
@@ -283,11 +291,7 @@ export function LobbyScreen({
           onStartSinglePlayer={onStartSinglePlayer}
           onStartMultiplayer={onStartMultiplayer}
           selectedRoundCount={selectedRoundCount}
-          branch={
-            cupBranch === null ? null : (
-              <CupCompactBranch view={cupBranch.view} t={cupBranch.t} now={cup.serverNow} onOpen={openCupArena} />
-            )
-          }
+          branches={branches}
         />
 
       </section>
