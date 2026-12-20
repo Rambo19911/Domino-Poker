@@ -1,0 +1,56 @@
+import type { End, Hand, Line, Pip, PlacedTile, Play, Tile } from "./types";
+
+/**
+ * Tīri noteikumu palīgi (R6, R7). Tos lieto kodols, un tos pašus klients lieto izcelšanai;
+ * servera atteikums vienmēr uzvar (02. daļa).
+ */
+
+/** Virknes vaļējo galu skaitļi; `null` uz tukšas virknes. */
+export function lineEnds(line: Line): { readonly left: Pip; readonly right: Pip } | null {
+  const first = line.tiles[0];
+  const last = line.tiles[line.tiles.length - 1];
+  return first === undefined || last === undefined ? null : { left: first.left, right: last.right };
+}
+
+/**
+ * Katrs atļautais `(tile, end)` pāris (R6). Uz tukšas virknes der katrs kauliņš un gals netiek
+ * ņemts vērā, tāpēc katrs kauliņš ir vienreiz ar `end: "left"`. Ja kauliņš der abos galos,
+ * tas ir divreiz, arī tad, ja abi gali rāda vienu skaitli (02. daļa: virkne izskatās citādi).
+ */
+export function legalPlays(hand: Hand, line: Line): readonly Play[] {
+  const ends = lineEnds(line);
+  if (ends === null) {
+    return hand.map((tile) => ({ tile, end: "left" }));
+  }
+  return hand.flatMap((tile) => [
+    ...playsAt(tile, "left", ends.left),
+    ...playsAt(tile, "right", ends.right)
+  ]);
+}
+
+function playsAt(tile: Tile, end: End, value: Pip): readonly Play[] {
+  return tile.side1 === value || tile.side2 === value ? [{ tile, end }] : [];
+}
+
+/**
+ * Noliek atļautu gājienu (izsaucējs to jau pārbaudīja ar `legalPlays`). Jaunais kauliņš
+ * pieskaras galam ar sakrītošo skaitli, otrs skaitlis kļūst par jauno galu. Dubultnieks
+ * gala skaitli nemaina: tas stāv šķērsām un jaunus galus neatver (R6). Pirmais kauliņš
+ * tukšā virknē stāv ar mazāko skaitli pa kreisi.
+ */
+export function placeTile(line: Line, play: Play): Line {
+  const ends = lineEnds(line);
+  const { side1, side2 } = play.tile;
+  if (ends === null) {
+    return { tiles: [side1 <= side2 ? { left: side1, right: side2 } : { left: side2, right: side1 }] };
+  }
+  if (play.end === "left") {
+    return { tiles: [facing(play.tile, ends.left, "left"), ...line.tiles] };
+  }
+  return { tiles: [...line.tiles, facing(play.tile, ends.right, "right")] };
+}
+
+function facing(tile: Tile, touching: Pip, end: End): PlacedTile {
+  const outward = tile.side1 === touching ? tile.side2 : tile.side1;
+  return end === "left" ? { left: outward, right: touching } : { left: touching, right: outward };
+}
