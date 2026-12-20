@@ -63,13 +63,14 @@ export function applyClassicCommand(state: ClassicState, input: unknown): Classi
   if (command.type === "NEXT_ROUND") {
     return applyNextRound(state);
   }
-  if (command.type !== "PLAY") {
-    return reject(state, "wrong_phase", "Not implemented yet.");
-  }
   if (state.phase.kind !== "playing") {
     return reject(state, "wrong_phase", "Nobody can play now: the round is over.");
   }
-  return applyPlay(state, state.phase, command);
+  const turnError = checkTurn(state, state.phase, command);
+  if (turnError !== undefined) {
+    return turnError;
+  }
+  return command.type === "PLAY" ? applyPlay(state, state.phase, command) : applyTimeout(state, state.phase);
 }
 
 /** `roundOver` → jauns raunds ar `nextLead` (R4). Spēles laikā un pēc spēles beigām atsaka. */
@@ -81,17 +82,22 @@ function applyNextRound(state: ClassicState): ClassicResult {
   return accept(beginRound(state, state.round + 1, () => lead));
 }
 
-function applyPlay(
+/** Gājienu drīkst tikai tas, kura kārta (R5), un tikai šim gājienam (`turnId`). */
+function checkTurn(
   state: ClassicState,
   phase: PlayingPhase,
-  command: Extract<ClassicCommand, { type: "PLAY" }>
-): ClassicResult {
+  command: { readonly seat: Seat; readonly turnId: number }
+): ClassicResult | undefined {
   if (command.seat !== phase.turn) {
     return reject(state, "not_your_turn", `It is seat ${phase.turn}'s turn.`);
   }
   if (command.turnId !== state.turnId) {
     return reject(state, "stale_turn", `This command is for turn ${command.turnId}; the current turn is ${state.turnId}.`);
   }
+  return undefined;
+}
+
+function applyPlay(state: ClassicState, phase: PlayingPhase, command: Extract<ClassicCommand, { type: "PLAY" }>): ClassicResult {
   const hand = phase.hands[phase.turn];
   if (!hand.some((t) => tileEquals(t, command.tile))) {
     return reject(state, "tile_not_in_hand", "That tile is not in your hand.");
@@ -103,6 +109,18 @@ function applyPlay(
     return reject(state, "illegal_play", `That tile does not match the ${command.end} end.`);
   }
   return accept(commitPlay(state, phase, legal, "player", []));
+}
+
+/**
+ * R13: pulkstenis beidzās, kodols liek spēlētāja vietā. Līdz `normal` botam (3. šķēle) tas ir
+ * pirmais atļautais gājiens rokas secībā; 3. šķēle aizstāj tieši šo izvēli.
+ */
+function applyTimeout(state: ClassicState, phase: PlayingPhase): ClassicResult {
+  const [first] = legalPlays(phase.hands[phase.turn], phase.line);
+  if (first === undefined) {
+    return reject(state, "no_legal_play", "The seat to move has no legal play.");
+  }
+  return accept(commitPlay(state, phase, first, "timeout", []));
 }
 
 /** Jauna izdale no `seed:round` (R1, R2): katram 7 kauliņi pēc kārtas. */

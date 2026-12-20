@@ -705,3 +705,96 @@ describe("R12 standings", () => {
     expect(fromSeat3.state.phase).toMatchObject({ kind: "matchOver", standings: [0, 3, 1, 2] });
   });
 });
+
+describe("R13 turn clock", () => {
+  const state = playing({ hands: ["2-2 4-1 1-3", "5-5", "1-6", "6-6"], line: "3-4", turn: 0, turnId: 10 });
+
+  it("R13 the turn clock is 20 s", () => {
+    expect(CLASSIC_CONFIG.turnMs).toBe(20_000);
+  });
+
+  // Interpretācija / šķēles robeža: R13 prasa `normal` botu, bet boti ir 3. šķēle. Līdz tam
+  // pulkstenis liek pirmo atļauto gājienu rokas secībā (kreisais gals pirms labā). 3. šķēle
+  // aizstāj tieši šo izvēli; komanda, pārbaudes un notikums paliek.
+  it("R13 when the clock runs out the core plays for that seat (first legal play until the bot exists)", () => {
+    const result = applyClassicCommand(state, { type: "TIMEOUT", seat: 0, turnId: 10 });
+    expect(result.errors).toEqual([]);
+    expect(result.events[0]).toEqual({ type: "PLAYED", seat: 0, tile: tile("4-1"), end: "right", source: "timeout" });
+    expect(lineText(playingPhase(result.state).line)).toBe("3-4 4-1");
+    expect(playingPhase(result.state).hands[0]).toEqual(tiles("2-2 1-3"));
+    expect(result.state.turnId).toBeGreaterThan(10);
+  });
+
+  it("R13 a timeout for an old turn, another seat, or between rounds is refused", () => {
+    expect(errorCodes(applyClassicCommand(state, { type: "TIMEOUT", seat: 0, turnId: 9 }))).toEqual(["stale_turn"]);
+    expect(errorCodes(applyClassicCommand(state, { type: "TIMEOUT", seat: 1, turnId: 10 }))).toEqual(["not_your_turn"]);
+    const over = accepted(play(playing({ hands: ["3-0", "6-6", "4-5", "1-1"], line: "2-3", turn: 0 }), 0, "3-0", "right"));
+    expect(errorCodes(applyClassicCommand(over, { type: "TIMEOUT", seat: 0, turnId: over.turnId }))).toEqual(["wrong_phase"]);
+  });
+
+  it("R13 a timeout on the last tile ends the round like a play", () => {
+    const last = playing({ hands: ["3-0", "6-6", "4-5", "1-1"], line: "2-3", turn: 0, turnId: 4 });
+    const result = applyClassicCommand(last, { type: "TIMEOUT", seat: 0, turnId: 4 });
+    expect(result.events.map((e) => e.type)).toEqual(["PLAYED", "ROUND_ENDED"]);
+    expect(result.state.phase).toMatchObject({ kind: "roundOver", result: { kind: "out", winner: 0, gain: 23 } });
+  });
+
+  it("R13 on a state no game can reach (the seat to move has no legal play) a timeout is refused, never thrown", () => {
+    const stuck = playing({ hands: ["2-2", "5-5", "1-6", "6-6"], line: "3-4", turn: 0, turnId: 10 });
+    const result = applyClassicCommand(stuck, { type: "TIMEOUT", seat: 0, turnId: 10 });
+    expect(errorCodes(result)).toEqual(["no_legal_play"]);
+    expect(result.state).toBe(stuck);
+  });
+});
+
+describe("command boundary", () => {
+  const state = playing({ hands: ["4-1 2-2", "5-5", "1-6", "6-6"], line: "3-4", turn: 0, turnId: 10 });
+  const good = { type: "PLAY", seat: 0, turnId: 10, tile: { side1: 4, side2: 1 }, end: "right" };
+
+  it("a well-formed PLAY with extra fields is accepted and the extras are ignored", () => {
+    expect(applyClassicCommand(state, { ...good, extra: "ignored", tile: { ...good.tile, colour: "red" } }).errors).toEqual([]);
+  });
+
+  it("anything that is not a valid PLAY, TIMEOUT or NEXT_ROUND is refused with invalid_command, never thrown", () => {
+    const bad: unknown[] = [
+      undefined,
+      null,
+      42,
+      "PLAY",
+      [],
+      {},
+      { type: "play" },
+      { ...good, type: "PASS" },
+      { ...good, seat: 4 },
+      { ...good, seat: -1 },
+      { ...good, seat: 1.5 },
+      { ...good, seat: "0" },
+      { ...good, turnId: -1 },
+      { ...good, turnId: 10.5 },
+      { ...good, turnId: "10" },
+      { ...good, turnId: Number.MAX_SAFE_INTEGER + 1 },
+      { ...good, tile: undefined },
+      { ...good, tile: null },
+      { ...good, tile: { side1: 7, side2: 1 } },
+      { ...good, tile: { side1: 4, side2: -1 } },
+      { ...good, tile: { side1: "4", side2: 1 } },
+      { ...good, tile: { side1: 4 } },
+      { ...good, end: "middle" },
+      { ...good, end: undefined },
+      { type: "TIMEOUT", turnId: 10 },
+      { type: "TIMEOUT", seat: 0 },
+      { type: "TIMEOUT", seat: 9, turnId: 10 }
+    ];
+    for (const input of bad) {
+      const result = applyClassicCommand(state, input);
+      expect(errorCodes(result), JSON.stringify(input)).toEqual(["invalid_command"]);
+      expect(result.state).toBe(state);
+      expect(result.events).toEqual([]);
+    }
+  });
+
+  it("turnId 0 is a valid turn number at the boundary", () => {
+    const first = playing({ hands: ["4-1 2-2", "5-5", "1-6", "6-6"], line: "3-4", turn: 0, turnId: 0 });
+    expect(applyClassicCommand(first, { ...good, turnId: 0 }).errors).toEqual([]);
+  });
+});
