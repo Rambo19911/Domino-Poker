@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { titleForWins } from "@domino-poker/shared";
 
@@ -9,33 +9,26 @@ import type { SeatTuple } from "@domino-poker/engine";
 import { ResetPasswordScreen } from "./auth/ResetPasswordScreen";
 import { LobbyScreen } from "./LobbyScreen";
 import { MultiplayerLobby } from "./MultiplayerLobby";
-import {
-  DEFAULT_DIFFICULTY,
-  isBotDifficulty,
-  type BotBehaviorChoice,
-  type BotDifficulty
-} from "../lib/bot/difficulty";
+import type { BotBehaviorChoice } from "../lib/bot/difficulty";
 import { avatarUrl } from "../lib/auth/avatarUrl";
 import { titleLabel } from "../lib/auth/titleLabel";
-import { useAuthUser } from "../lib/auth/useAuthUser";
+import { useAuthUser, type UseAuthUser } from "../lib/auth/useAuthUser";
 import { CupTableScreen } from "./cup/table/CupTableScreen";
 import { createBrowserConnection } from "../lib/live/browserConnection";
 import { LiveConnectionProvider } from "../lib/live/LiveConnection";
 import { applyGlassCss, glassCss, readGlassSettings } from "../lib/glass/settings";
 import { startLiquidGlass } from "../lib/glass/liquidGlass";
 import { apiSpStart } from "../lib/sp/spReward";
+import type { AppStrings } from "../lib/i18n";
 import { useAccountTheme } from "../lib/shell/useAccountTheme";
-import { useCupStack } from "../lib/shell/useCupStack";
-import { useLocale } from "../lib/shell/useLocale";
-import { useSpReward } from "../lib/shell/useSpReward";
+import { useBotDifficulty, type ShellDifficulty } from "../lib/shell/useBotDifficulty";
+import { useCupStack, type CupStack } from "../lib/shell/useCupStack";
+import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
+import { useResetLink } from "../lib/shell/useResetLink";
+import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
 import { setReloadSafe } from "../lib/pwa/reloadGate";
-import {
-  readLocalStorage,
-  readSessionStorage,
-  writeLocalStorage,
-  writeSessionStorage
-} from "../lib/safeStorage";
-import { useAudioSettings } from "../lib/useAudioSettings";
+import { readSessionStorage, writeSessionStorage } from "../lib/safeStorage";
+import { useAudioSettings, type AudioSettings } from "../lib/useAudioSettings";
 
 // SP spēles UI (DominoPokerGame + tā atkarības) code-split ar next/dynamic, lai tas nav
 // sākotnējā lobby bundle — lobby paliek viegls/ātri hidratējams. (Smagais ISMCTS bots pats
@@ -45,6 +38,7 @@ const DominoPokerGame = dynamic(
   { ssr: false }
 );
 
+/** The screens the player moves between. */
 type AppScreen = "lobby" | "game" | "mp-lobby";
 
 const defaultRoundCount = 7;
@@ -66,8 +60,6 @@ type SpSpecial = {
   readonly behaviors: SeatTuple<BotBehaviorChoice>;
 };
 
-/** SP botu grūtība saglabāta `localStorage` (kā locale), lai izvēle pārdzīvo lapas pārlādes. */
-const difficultyStorageKey = "domino-poker-difficulty";
 /** Saglabā, vai lietotājs bija MP lobby/spēlē, lai pēc refresh atgrieztos turp
  *  (tad MP klients pārsavienojas un serveris atjauno istabu/spēli — Fāze 9.2).
  *  Lieto `sessionStorage` (NE local): tas pārdzīvo tās pašas cilnes refresh, bet
@@ -93,20 +85,18 @@ export function AppShell() {
   );
 }
 
-function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> }) {
+function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const [screen, setScreen] = useState<AppScreen>("lobby");
   const [selectedRoundCount, setSelectedRoundCount] = useState(defaultRoundCount);
-  const [selectedDifficulty, setSelectedDifficulty] = useState<BotDifficulty>(DEFAULT_DIFFICULTY);
-  const [resetToken, setResetToken] = useState<string | null>(null);
+  const bots = useBotDifficulty();
+  const reset = useResetLink();
   // Speciālā SP istaba (nedēļas boss uzdevumi): `null` = parasta spēle. Nosaka botu uzvedības +
   // raundus + epic budžetu, NEpārrakstot lietotāja pastāvīgo grūtību/raundu izvēli.
   const [spSpecial, setSpSpecial] = useState<SpSpecial | null>(null);
   const sp = useSpReward(auth.getToken);
   const audio = useAudioSettings();
-  const { cupArena, cup, cupTable, atCupTable } = useCupStack(auth, screen === "lobby");
-  const refreshAuth = auth.refresh;
-  const { locale, labels: t, changeLocale, register: registerWithCurrentLocale } = useLocale(auth);
-
+  const cupStack = useCupStack(auth, screen === "lobby");
+  const shellLocale = useLocale(auth);
   useAccountTheme(auth);
 
   // Šķidrais stikls: pielieto iestatījumus (arī vecā "Dark glass" migrāciju) un palaiž
@@ -114,13 +104,6 @@ function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> })
   useEffect(() => {
     applyGlassCss(glassCss(readGlassSettings()));
     return startLiquidGlass();
-  }, []);
-
-  useEffect(() => {
-    const storedDifficulty = readLocalStorage(difficultyStorageKey);
-    if (storedDifficulty && isBotDifficulty(storedDifficulty)) {
-      setSelectedDifficulty(storedDifficulty);
-    }
   }, []);
 
   // Pēc refresh atgriežamies MP lobby, ja lietotājs tur bija — tad MultiplayerLobby
@@ -131,157 +114,195 @@ function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> })
     }
   }, []);
 
-  // Fāze 5: paroles atjaunošanas links (`#reset=<token>`) → reset ekrāns. Tokenu
-  // lasām no URL hash (nenonāk servera/proxy logos), turam tikai state, un uzreiz
-  // iztīram URL, lai tas nepaliek adreses joslā / pārlūka vēsturē.
-  useEffect(() => {
-    const marker = "#reset=";
-    if (window.location.hash.startsWith(marker)) {
-      const token = window.location.hash.slice(marker.length);
-      if (token) {
-        setResetToken(decodeURIComponent(token));
-        window.history.replaceState(null, "", window.location.pathname + window.location.search);
-      }
-    }
-  }, []);
-
   // Fāze 3: atgriežoties galvenajā lobby (piem. pēc MP spēles), pārlādē profila
   // statistiku no servera. Anonīmam `refresh` ir no-op.
+  const refreshAuth = auth.refresh;
   useEffect(() => {
     if (screen === "lobby") {
       refreshAuth();
     }
   }, [screen, refreshAuth]);
 
+  const shown = shownScreen(reset.token, screen, cupStack.atCupTable);
+
   // PWA atjaunināšana: klusa auto-pārlāde uz jaunu versiju ir droša TIKAI galvenajā
   // lobby (SP/MP partijas + paroles atjaunošanas forma dzīvo atmiņā). Citur jaunais
   // SW tikai parāda soft-promptu (sk. PwaRegister / reloadGate).
+  const shownKind = shown.kind;
   useEffect(() => {
-    setReloadSafe(resetToken === null && screen === "lobby" && !atCupTable);
-  }, [resetToken, screen, atCupTable]);
+    setReloadSafe(shownKind === "lobby");
+  }, [shownKind]);
 
-  const changeDifficulty = (nextDifficulty: BotDifficulty) => {
-    setSelectedDifficulty(nextDifficulty);
-    writeLocalStorage(difficultyStorageKey, nextDifficulty);
-  };
-
-  const startSinglePlayer = () => {
+  const startGame = (special: SpSpecial | null, ask: Parameters<SpReward["begin"]>[0]) => {
     audio.play("uiClick");
     // Fāze 2: ielogotam pieprasām vienreizēju balvas tokenu (grūtība momentuzņemta
     // serverī). Anonīmam izlaižam — spēlē, bet nesaņem neko.
-    sp.begin((token) => apiSpStart(token, selectedDifficulty, selectedRoundCount));
-    setSpSpecial(null); // parasta spēle → notīra jebkuru iepriekšēju boss konfigurāciju
+    sp.begin(ask);
+    setSpSpecial(special);
     setScreen("game");
   };
 
-  /**
-   * Palaiž nedēļas uzdevumu speciālo "weekly bosses" istabu (uzd. 3/4 `[Play]`): epic budžets,
-   * `weekly_bosses` variants (→ servera skaits) + jauktie boti. Cilvēkam vienmēr epic; NEpārraksta
-   * pastāvīgo grūtības/raundu izvēli (glabā `spSpecial`). Anonīmam — spēlē, bet bez balvas tokena.
-   */
-  const startWeeklyBossRoom = (rounds: number) => {
-    audio.play("uiClick");
-    sp.begin((token) => apiSpStart(token, "epic", rounds, "weekly_bosses"));
-    setSpSpecial({ rounds, behaviors: WEEKLY_BOSS_BEHAVIORS });
-    setScreen("game");
-  };
+  return renderScreen(shown, {
+    audio,
+    auth,
+    shellLocale,
+    bots,
+    rounds: selectedRoundCount,
+    spSpecial,
+    sp,
+    cupStack,
+    onResetDone: reset.done,
+    onRoundCountChange: setSelectedRoundCount,
+    // Parasta spēle → notīra jebkuru iepriekšēju boss konfigurāciju.
+    onStartSinglePlayer: () => startGame(null, (token) => apiSpStart(token, bots.difficulty, selectedRoundCount)),
+    /**
+     * Palaiž nedēļas uzdevumu speciālo "weekly bosses" istabu (uzd. 3/4 `[Play]`): epic budžets,
+     * `weekly_bosses` variants (→ servera skaits) + jauktie boti. Cilvēkam vienmēr epic; NEpārraksta
+     * pastāvīgo grūtības/raundu izvēli (glabā `spSpecial`). Anonīmam — spēlē, bet bez balvas tokena.
+     */
+    onPlayWeeklyBoss: (rounds) =>
+      startGame({ rounds, behaviors: WEEKLY_BOSS_BEHAVIORS }, (token) => apiSpStart(token, "epic", rounds, "weekly_bosses")),
+    onStartMultiplayer: () => {
+      audio.play("uiClick");
+      writeSessionStorage(screenStorageKey, "mp-lobby");
+      setScreen("mp-lobby");
+    },
+    onExitMultiplayer: () => {
+      writeSessionStorage(screenStorageKey, "lobby");
+      setScreen("lobby");
+    },
+    onExitGame: () => setScreen("lobby")
+  });
+}
 
-  const openMultiplayerLobby = () => {
-    audio.play("uiClick");
-    writeSessionStorage(screenStorageKey, "mp-lobby");
-    setScreen("mp-lobby");
-  };
+/** What the screens are drawn from: the shell's state, and its ways to change it. */
+interface ScreenProps {
+  readonly audio: AudioSettings;
+  readonly auth: UseAuthUser;
+  readonly shellLocale: ShellLocale;
+  readonly bots: ShellDifficulty;
+  readonly rounds: number;
+  readonly spSpecial: SpSpecial | null;
+  readonly sp: SpReward;
+  readonly cupStack: CupStack;
+  readonly onResetDone: () => void;
+  readonly onRoundCountChange: (count: number) => void;
+  readonly onStartSinglePlayer: () => void;
+  readonly onPlayWeeklyBoss: (rounds: number) => void;
+  readonly onStartMultiplayer: () => void;
+  readonly onExitMultiplayer: () => void;
+  readonly onExitGame: () => void;
+}
 
-  if (resetToken !== null) {
-    return (
-      <ResetPasswordScreen
-        labels={t}
-        token={resetToken}
-        playClick={() => audio.play("uiClick")}
-        onDone={() => setResetToken(null)}
-      />
-    );
-  }
+/** Each screen the shell shows, and what it carries beyond the shell's state. */
+interface ScreenParams {
+  /** A password-reset link: the form wins over every other screen. */
+  readonly reset: { readonly token: string };
+  readonly "mp-lobby": object;
+  readonly game: object;
+  /** A cup table, shown in place of the lobby. */
+  readonly "cup-table": object;
+  readonly lobby: object;
+}
+type ScreenKind = keyof ScreenParams;
+type Shown<K extends ScreenKind = ScreenKind> = { readonly [P in K]: { readonly kind: P } & ScreenParams[P] }[K];
 
-  if (screen === "mp-lobby") {
-    return (
-      <MultiplayerLobby
-        audio={audio}
-        labels={t}
-        authToken={auth.token}
-        getAuthToken={auth.getToken}
-        onExit={() => {
-          writeSessionStorage(screenStorageKey, "lobby");
-          setScreen("lobby");
-        }}
-      />
-    );
-  }
+/** Which screen the shell's state shows. */
+function shownScreen(resetToken: string | null, screen: AppScreen, atCupTable: boolean): Shown {
+  if (resetToken !== null) return { kind: "reset", token: resetToken };
+  if (screen === "lobby" && atCupTable) return { kind: "cup-table" };
+  return { kind: screen };
+}
 
-  if (screen === "game") {
-    // Ielogotam SP cilvēkam sēdvietā rāda viņa avataru + lietotājvārdu + titulu
-    // (atvasinātu no uzvaru skaita). Anonīmam — noklusējums (bez avatara, "Tu").
-    const humanProfile =
-      auth.status === "authenticated" && auth.user
-        ? {
-            avatarUrl: avatarUrl(auth.user.avatar, auth.user.id, auth.user.avatarVersion),
-            displayName: auth.user.username,
-            title: titleLabel(t, titleForWins(auth.stats?.wins ?? 0))
-          }
-        : { avatarUrl: null, displayName: t.you, title: null };
-    // Speciālā istaba: epic budžets + jauktie boti + fiksēti raundi (NEpārraksta lietotāja izvēli).
-    return (
-      <DominoPokerGame
-        audio={audio}
-        difficulty={spSpecial ? "epic" : selectedDifficulty}
-        {...(spSpecial ? { behaviors: spSpecial.behaviors } : {})}
-        humanProfile={humanProfile}
-        labels={t}
-        numberOfRounds={spSpecial ? spSpecial.rounds : selectedRoundCount}
-        spAward={sp.award}
-        isAuthed={auth.status === "authenticated"}
-        getToken={auth.getToken}
-        onGameEnd={sp.finish}
-        onExitToLobby={() => {
-          setScreen("lobby");
-        }}
-      />
-    );
-  }
-
-  if (atCupTable) {
-    return (
-      <CupTableScreen
-        api={cupTable}
-        cup={cup}
-        locale={locale}
-        audio={audio}
-        labels={t}
-        viewerId={auth.status === "authenticated" ? (auth.user?.id ?? null) : null}
-      />
-    );
-  }
-
-  // Dekorē `register`, lai jauns konts saglabā pašreizējo valodu (skat. augstāk).
-  const authForLobby = { ...auth, register: registerWithCurrentLocale };
-  return (
+/** The screens: one entry each. */
+const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps) => ReactNode } = {
+  reset: (screen, app) => (
+    <ResetPasswordScreen
+      labels={app.shellLocale.labels}
+      token={screen.token}
+      playClick={() => app.audio.play("uiClick")}
+      onDone={app.onResetDone}
+    />
+  ),
+  "mp-lobby": (_screen, app) => (
+    <MultiplayerLobby
+      audio={app.audio}
+      labels={app.shellLocale.labels}
+      authToken={app.auth.token}
+      getAuthToken={app.auth.getToken}
+      onExit={app.onExitMultiplayer}
+    />
+  ),
+  game: (_screen, app) => singlePlayerGame(app),
+  "cup-table": (_screen, app) => (
+    <CupTableScreen
+      api={app.cupStack.cupTable}
+      cup={app.cupStack.cup}
+      locale={app.shellLocale.locale}
+      audio={app.audio}
+      labels={app.shellLocale.labels}
+      viewerId={app.auth.status === "authenticated" ? (app.auth.user?.id ?? null) : null}
+    />
+  ),
+  lobby: (_screen, app) => (
     <LobbyScreen
-      audio={audio}
+      audio={app.audio}
+      labels={app.shellLocale.labels}
+      locale={app.shellLocale.locale}
+      // Dekorē `register`, lai jauns konts saglabā pašreizējo valodu (sk. `useLocale`).
+      auth={{ ...app.auth, register: app.shellLocale.register }}
+      cup={app.cupStack.cup}
+      cupArena={app.cupStack.cupArena}
+      cupTable={app.cupStack.cupTable}
+      tasksRefreshSignal={app.sp.tasksRefreshSignal}
+      selectedRoundCount={app.rounds}
+      onRoundCountChange={app.onRoundCountChange}
+      difficulty={app.bots.difficulty}
+      onDifficultyChange={app.bots.changeDifficulty}
+      onStartSinglePlayer={app.onStartSinglePlayer}
+      onStartMultiplayer={app.onStartMultiplayer}
+      onPlayWeeklyBoss={app.onPlayWeeklyBoss}
+      onLocaleChange={app.shellLocale.changeLocale}
+    />
+  )
+};
+
+function renderScreen<K extends ScreenKind>(screen: Shown<K>, app: ScreenProps): ReactNode {
+  const render: (screen: Shown<K>, app: ScreenProps) => ReactNode = SCREENS[screen.kind];
+  return render(screen, app);
+}
+
+function singlePlayerGame(app: ScreenProps): ReactNode {
+  const t = app.shellLocale.labels;
+  const special = app.spSpecial;
+  // Speciālā istaba: epic budžets + jauktie boti + fiksēti raundi (NEpārraksta lietotāja izvēli).
+  return (
+    <DominoPokerGame
+      audio={app.audio}
+      difficulty={special ? "epic" : app.bots.difficulty}
+      {...(special ? { behaviors: special.behaviors } : {})}
+      humanProfile={humanProfileOf(app.auth, t)}
       labels={t}
-      locale={locale}
-      auth={authForLobby}
-      cup={cup}
-      cupArena={cupArena}
-      cupTable={cupTable}
-      tasksRefreshSignal={sp.tasksRefreshSignal}
-      selectedRoundCount={selectedRoundCount}
-      onRoundCountChange={setSelectedRoundCount}
-      difficulty={selectedDifficulty}
-      onDifficultyChange={changeDifficulty}
-      onStartSinglePlayer={startSinglePlayer}
-      onStartMultiplayer={openMultiplayerLobby}
-      onPlayWeeklyBoss={startWeeklyBossRoom}
-      onLocaleChange={changeLocale}
+      numberOfRounds={special ? special.rounds : app.rounds}
+      spAward={app.sp.award}
+      isAuthed={app.auth.status === "authenticated"}
+      getToken={app.auth.getToken}
+      onGameEnd={app.sp.finish}
+      onExitToLobby={app.onExitGame}
     />
   );
+}
+
+/**
+ * Ielogotam SP cilvēkam sēdvietā rāda viņa avataru + lietotājvārdu + titulu
+ * (atvasinātu no uzvaru skaita). Anonīmam — noklusējums (bez avatara, "Tu").
+ */
+function humanProfileOf(auth: UseAuthUser, t: AppStrings) {
+  return auth.status === "authenticated" && auth.user
+    ? {
+        avatarUrl: avatarUrl(auth.user.avatar, auth.user.id, auth.user.avatarVersion),
+        displayName: auth.user.username,
+        title: titleLabel(t, titleForWins(auth.stats?.wins ?? 0))
+      }
+    : { avatarUrl: null, displayName: t.you, title: null };
 }
