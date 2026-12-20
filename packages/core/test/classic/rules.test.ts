@@ -5,12 +5,14 @@ import { shuffleMultiplayerDominoSet } from "../../src/multiplayer/determinism";
 import {
   CLASSIC_CONFIG,
   applyClassicCommand,
+  legalPlays,
   startClassicMatch,
+  type ClassicResult,
   type ClassicStartResult,
   type ClassicState,
   type Seat
 } from "../../src/classic";
-import { key, lineText, tile } from "./fixtures";
+import { ends, key, line, lineText, playing, tile, tiles } from "./fixtures";
 
 /**
  * 1. slānis: zelta gadījumi (04. daļa §1). Katrs tests sākas ar noteikuma numuru no
@@ -184,5 +186,243 @@ describe("R11 target at the start", () => {
     expect(state.totals).toEqual([0, 0, 0, 0]);
     expect(state.gains).toEqual([]);
     expect(state.target).toBe(150);
+  });
+});
+
+/** Spēlētāja gājiens tieši tā, kā to sūtītu serveris: vieta, gājiena id, kauliņš, gals. */
+function play(state: ClassicState, seat: Seat, text: string, end: "left" | "right"): ClassicResult {
+  return applyClassicCommand(state, { type: "PLAY", seat, turnId: state.turnId, tile: tile(text), end });
+}
+
+function accepted(result: ClassicResult): ClassicState {
+  if (result.errors.length > 0) {
+    throw new Error(`Expected the command to be accepted: ${JSON.stringify(result.errors)}`);
+  }
+  return result.state;
+}
+
+function errorCodes(result: ClassicResult): readonly string[] {
+  return result.errors.map((e) => e.code);
+}
+
+describe("R5 turn order", () => {
+  // Rokas: katram ir tieši tas, ko likt pa labi, un 0-x kauliņš, kas neder (vai nav izvēlēts).
+  const start = playing({
+    hands: ["6-3 0-1", "4-5 0-2", "5-6 0-3", "6-6 0-4"],
+    line: "2-4",
+    turn: 1,
+    turnId: 10
+  });
+
+  it("R5 turns go clockwise 1 → 2 → 3 → 0 and every turn gets the next turnId", () => {
+    const afterSeat1 = accepted(play(start, 1, "4-5", "right"));
+    expect(playingPhase(afterSeat1).turn).toBe(2);
+    expect(afterSeat1.turnId).toBe(11);
+
+    const afterSeat2 = accepted(play(afterSeat1, 2, "5-6", "right"));
+    expect(playingPhase(afterSeat2).turn).toBe(3);
+    expect(afterSeat2.turnId).toBe(12);
+
+    const afterSeat3 = accepted(play(afterSeat2, 3, "6-6", "right"));
+    expect(playingPhase(afterSeat3).turn).toBe(0);
+    expect(afterSeat3.turnId).toBe(13);
+    expect(lineText(playingPhase(afterSeat3).line)).toBe("2-4 4-5 5-6 6-6");
+  });
+
+  it("R5 a player's move is one PLAYED event with the seat, the tile and the end", () => {
+    const result = play(start, 1, "4-5", "right");
+    expect(result.events).toEqual([
+      { type: "PLAYED", seat: 1, tile: tile("4-5"), end: "right", source: "player" }
+    ]);
+    expect(playingPhase(result.state).hands[1]).toEqual(tiles("0-2"));
+  });
+
+  it("R5 only the seat whose turn it is may play", () => {
+    const result = play(start, 2, "5-6", "right");
+    expect(errorCodes(result)).toEqual(["not_your_turn"]);
+    expect(result.state).toBe(start);
+    expect(result.events).toEqual([]);
+  });
+
+  it("R5 a late or repeated command (old turnId) is refused with stale_turn", () => {
+    const stale = applyClassicCommand(start, { type: "PLAY", seat: 1, turnId: 9, tile: tile("4-5"), end: "right" });
+    expect(errorCodes(stale)).toEqual(["stale_turn"]);
+    expect(stale.state).toBe(start);
+
+    const afterSeat1 = accepted(play(start, 1, "4-5", "right"));
+    const repeated = applyClassicCommand(afterSeat1, { type: "PLAY", seat: 2, turnId: 10, tile: tile("5-6"), end: "right" });
+    expect(errorCodes(repeated)).toEqual(["stale_turn"]);
+  });
+});
+
+describe("R6 placing a tile", () => {
+  const state = playing({ hands: ["4-1 2-2 4-4 1-3", "5-5", "5-6", "6-6"], line: "3-4", turn: 0 });
+
+  it("R6 a tile goes on an end that shows one of its numbers; its other number becomes the new end", () => {
+    const right = accepted(play(state, 0, "4-1", "right"));
+    expect(lineText(playingPhase(right).line)).toBe("3-4 4-1");
+    expect(ends(playingPhase(right).line)).toBe("3/1");
+
+    const left = accepted(play(state, 0, "1-3", "left"));
+    expect(lineText(playingPhase(left).line)).toBe("1-3 3-4");
+    expect(ends(playingPhase(left).line)).toBe("1/4");
+  });
+
+  it("R6 the tile may be named either way round; the line and the event use the tile as held", () => {
+    const result = play(state, 0, "1-4", "right");
+    expect(lineText(playingPhase(accepted(result)).line)).toBe("3-4 4-1");
+    expect(result.events[0]).toEqual({ type: "PLAYED", seat: 0, tile: tile("4-1"), end: "right", source: "player" });
+  });
+
+  it("R6 a tile that does not match the chosen end is refused with illegal_play", () => {
+    expect(errorCodes(play(state, 0, "2-2", "left"))).toEqual(["illegal_play"]);
+    expect(errorCodes(play(state, 0, "2-2", "right"))).toEqual(["illegal_play"]);
+    expect(errorCodes(play(state, 0, "4-1", "left"))).toEqual(["illegal_play"]);
+    expect(play(state, 0, "4-1", "left").state).toBe(state);
+  });
+
+  it("R6 a tile that is not in the player's hand is refused with tile_not_in_hand", () => {
+    const result = play(state, 0, "5-5", "left");
+    expect(errorCodes(result)).toEqual(["tile_not_in_hand"]);
+    expect(result.state).toBe(state);
+  });
+
+  it("R6 a double stands crosswise and opens no new end", () => {
+    const afterDouble = accepted(play(state, 0, "4-4", "right"));
+    expect(lineText(playingPhase(afterDouble).line)).toBe("3-4 4-4");
+    expect(ends(playingPhase(afterDouble).line)).toBe("3/4");
+  });
+
+  // Interpretācija (02. daļa): ja abi gali rāda vienu skaitli, kauliņš der abos galos un tie ir
+  // divi atšķirīgi gājieni, jo virkne izskatās citādi. Abi ir atļauti.
+  it("R6 a tile that fits both ends is two different plays, even when both ends show the same number", () => {
+    const sameNumber = playing({ hands: ["3-5 0-0", "5-1", "2-2", "4-4"], line: "3-3", turn: 0 });
+    expect(legalPlays(tiles("3-5"), line("3-3"))).toEqual([
+      { tile: tile("3-5"), end: "left" },
+      { tile: tile("3-5"), end: "right" }
+    ]);
+    expect(lineText(playingPhase(accepted(play(sameNumber, 0, "3-5", "left"))).line)).toBe("5-3 3-3");
+    expect(lineText(playingPhase(accepted(play(sameNumber, 0, "3-5", "right"))).line)).toBe("3-3 3-5");
+
+    expect(legalPlays(tiles("3-5 0-0"), line("3-4 4-5"))).toEqual([
+      { tile: tile("3-5"), end: "left" },
+      { tile: tile("3-5"), end: "right" }
+    ]);
+  });
+
+  // Interpretācija (02. daļa): uz tukšas virknes gals netiek ņemts vērā; pirmais kauliņš ir
+  // `left` un stāv ar mazāko skaitli pa kreisi.
+  it("R6 on an empty line any end is accepted as left, and the lower number lies on the left", () => {
+    const empty = playing({ hands: ["1-1", "5-2 6-6", "2-3", "4-4"], line: "", turn: 1 });
+    const result = play(empty, 1, "5-2", "right");
+    expect(lineText(playingPhase(accepted(result)).line)).toBe("2-5");
+    expect(result.events).toEqual([
+      { type: "PLAYED", seat: 1, tile: tile("5-2"), end: "left", source: "player" }
+    ]);
+    expect(legalPlays(tiles("5-2 6-6"), line(""))).toEqual([
+      { tile: tile("5-2"), end: "left" },
+      { tile: tile("6-6"), end: "left" }
+    ]);
+  });
+});
+
+describe("R7 passing", () => {
+  it("R7 the core passes only when no tile fits: a fitting tile keeps the turn with the player", () => {
+    // Gals 3, nākamajam rokā 3-1 → kārta paliek viņam, PASSED nav.
+    const state = playing({ hands: ["5-3 6-6", "3-1 0-0", "2-2", "4-4"], line: "5-5", turn: 0 });
+    const result = play(state, 0, "5-3", "right");
+    expect(result.events.map((e) => e.type)).toEqual(["PLAYED"]);
+    expect(playingPhase(result.state).turn).toBe(1);
+    expect(playingPhase(result.state).passesInRow).toBe(0);
+  });
+
+  it("R7 with no fitting tile the core passes at once for that player and the turn moves on", () => {
+    // Pēc 5-3 gali ir 5/3. Vietai 1 rokā 0-0 un 2-2: neder → PASSED; vietai 2 ir 3-4.
+    const state = playing({ hands: ["5-3 6-6", "0-0 2-2", "3-4", "1-1"], line: "5-5", turn: 0, turnId: 10 });
+    const result = play(state, 0, "5-3", "right");
+    expect(result.events).toEqual([
+      { type: "PLAYED", seat: 0, tile: tile("5-3"), end: "right", source: "player" },
+      { type: "PASSED", seat: 1 }
+    ]);
+    const phase = playingPhase(result.state);
+    expect(phase.turn).toBe(2);
+    expect(phase.passesInRow).toBe(1);
+    expect(phase.hands[1]).toEqual(tiles("0-0 2-2"));
+    expect(result.state.turnId).toBe(12);
+  });
+
+  it("R7 several players in a row may pass; a play resets the count", () => {
+    const state = playing({ hands: ["5-3 6-6", "0-0", "2-2", "1-1 3-6"], line: "5-5", turn: 0 });
+    const afterPlay = play(state, 0, "5-3", "right");
+    expect(afterPlay.events.map((e) => e.type)).toEqual(["PLAYED", "PASSED", "PASSED"]);
+    expect(playingPhase(afterPlay.state).turn).toBe(3);
+    expect(playingPhase(afterPlay.state).passesInRow).toBe(2);
+
+    const afterReset = accepted(play(afterPlay.state, 3, "3-6", "right"));
+    expect(playingPhase(afterReset).turn).toBe(0);
+    expect(playingPhase(afterReset).passesInRow).toBe(0);
+  });
+
+  it("R7 there is no PASS command: passing by hand is refused", () => {
+    const state = playing({ hands: ["5-3", "0-0", "2-2", "1-1"], line: "5-5", turn: 0 });
+    const result = applyClassicCommand(state, { type: "PASS", seat: 0, turnId: state.turnId });
+    expect(errorCodes(result)).toEqual(["invalid_command"]);
+    expect(result.state).toBe(state);
+  });
+});
+
+describe("R8a R10 going out", () => {
+  // Vieta 0 liek pēdējo kauliņu 3-0. Pārējiem paliek 12 (6-6), 9 (4-5) un 13 (6-5 1-1).
+  const lastTile = playing({
+    hands: ["3-0", "6-6", "4-5", "6-5 1-1"],
+    line: "2-3",
+    turn: 0,
+    round: 2,
+    totals: [10, 0, 5, 0],
+    gains: [{ round: 1, seat: 0, gain: 10 }]
+  });
+
+  it("R8a the round ends when a player lays their last tile (went out)", () => {
+    const result = play(lastTile, 0, "3-0", "right");
+    expect(result.state.phase).toEqual({
+      kind: "roundOver",
+      nextLead: 0,
+      result: {
+        kind: "out",
+        winner: 0,
+        gain: 34,
+        hands: [[], tiles("6-6"), tiles("4-5"), tiles("6-5 1-1")],
+        line: line("2-3 3-0")
+      }
+    });
+    expect(result.events.map((e) => e.type)).toEqual(["PLAYED", "ROUND_ENDED"]);
+  });
+
+  it("R10 the winner gets the other three hands: 12 + 9 + 13 = 34", () => {
+    const result = play(lastTile, 0, "3-0", "right");
+    expect(result.state.totals).toEqual([44, 0, 5, 0]);
+    expect(result.state.gains).toEqual([
+      { round: 1, seat: 0, gain: 10 },
+      { round: 2, seat: 0, gain: 34 }
+    ]);
+    expect(result.events[1]).toEqual({
+      type: "ROUND_ENDED",
+      round: 2,
+      totals: [44, 0, 5, 0],
+      result: {
+        kind: "out",
+        winner: 0,
+        gain: 34,
+        hands: [[], tiles("6-6"), tiles("4-5"), tiles("6-5 1-1")],
+        line: line("2-3 3-0")
+      }
+    });
+  });
+
+  it("R8a after the round is over nobody can play until NEXT_ROUND", () => {
+    const over = accepted(play(lastTile, 0, "3-0", "right"));
+    const result = applyClassicCommand(over, { type: "PLAY", seat: 1, turnId: over.turnId, tile: tile("6-6"), end: "left" });
+    expect(errorCodes(result)).toEqual(["wrong_phase"]);
+    expect(result.state).toBe(over);
   });
 });

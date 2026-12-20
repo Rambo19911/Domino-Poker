@@ -1,4 +1,4 @@
-import type { End, Hand, Line, Pip, PlacedTile, Play, Tile } from "./types";
+import type { End, Hand, Hands, Line, Pip, PlacedTile, Play, Seat, Tile } from "./types";
 
 /**
  * Tīri noteikumu palīgi (R6, R7). Tos lieto kodols, un tos pašus klients lieto izcelšanai;
@@ -53,4 +53,14 @@ export function placeTile(line: Line, play: Play): Line {
 function facing(tile: Tile, touching: Pip, end: End): PlacedTile {
   const outward = tile.side1 === touching ? tile.side2 : tile.side1;
   return end === "left" ? { left: outward, right: touching } : { left: touching, right: outward };
+}
+
+/** Rokas acis: visu tās kauliņu abu pušu summa. */
+export function handPips(hand: Hand): number {
+  return hand.reduce((sum, tile) => sum + tile.side1 + tile.side2, 0);
+}
+
+/** R10: uzvarētājs saņem pārējo trīs roku acis; savas netiek atņemtas. */
+export function roundGain(hands: Hands, winner: Seat): number {
+  return hands.reduce((sum, hand, seat) => (seat === winner ? sum : sum + handPips(hand)), 0);
 }

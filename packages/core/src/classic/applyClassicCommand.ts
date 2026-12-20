@@ -2,8 +2,9 @@ import { tileEquals } from "../dominoTile";
 import { shuffleMultiplayerDominoSet } from "../multiplayer/determinism";
 import { CLASSIC_CONFIG } from "./config";
 import { isTile, parseClassicCommand, parseClassicSetup } from "./parse";
-import { legalPlays, placeTile } from "./rules";
+import { legalPlays, placeTile, roundGain } from "./rules";
 import type {
+  ClassicCommand,
   ClassicError,
   ClassicErrorCode,
   ClassicEvent,
@@ -15,7 +16,9 @@ import type {
   Play,
   PlaySource,
   PlayingPhase,
-  Seat
+  RoundResult,
+  Seat,
+  Totals
 } from "./types";
 
 /**
@@ -58,16 +61,37 @@ export function applyClassicCommand(state: ClassicState, input: unknown): Classi
   if (command === undefined) {
     return reject(state, "invalid_command", "The command is not a valid PLAY, TIMEOUT or NEXT_ROUND.");
   }
-  if (command.type !== "PLAY" && command.type !== "TIMEOUT") {
+  if (command.type !== "PLAY") {
     return reject(state, "wrong_phase", "Not implemented yet.");
   }
   if (state.phase.kind !== "playing") {
     return reject(state, "wrong_phase", "Nobody can play now: the round is over.");
   }
-  if (command.seat !== state.phase.turn) {
-    return reject(state, "not_your_turn", `It is seat ${state.phase.turn}'s turn.`);
+  return applyPlay(state, state.phase, command);
+}
+
+function applyPlay(
+  state: ClassicState,
+  phase: PlayingPhase,
+  command: Extract<ClassicCommand, { type: "PLAY" }>
+): ClassicResult {
+  if (command.seat !== phase.turn) {
+    return reject(state, "not_your_turn", `It is seat ${phase.turn}'s turn.`);
   }
-  return reject(state, "wrong_phase", "Not implemented yet.");
+  if (command.turnId !== state.turnId) {
+    return reject(state, "stale_turn", `This command is for turn ${command.turnId}; the current turn is ${state.turnId}.`);
+  }
+  const hand = phase.hands[phase.turn];
+  if (!hand.some((t) => tileEquals(t, command.tile))) {
+    return reject(state, "tile_not_in_hand", "That tile is not in your hand.");
+  }
+  // Uz tukšas virknes gals netiek ņemts vērā (02. daļa): `legalPlays` tur dod tikai `left`.
+  const end = phase.line.tiles.length === 0 ? "left" : command.end;
+  const legal = legalPlays(hand, phase.line).find((p) => p.end === end && tileEquals(p.tile, command.tile));
+  if (legal === undefined) {
+    return reject(state, "illegal_play", `That tile does not match the ${command.end} end.`);
+  }
+  return accept(commitPlay(state, phase, legal, "player", []));
 }
 
 /** Jauna izdale no `seed:round` (R1, R2): katram 7 kauliņi pēc kārtas. */
@@ -124,7 +148,7 @@ function commitPlay(
   ];
   const next: PlayingPhase = { ...phase, hands, line: placeTile(phase.line, play), passesInRow: 0 };
   if (hand.length === 0) {
-    throw new Error("round end: unit 3");
+    return finishRound(state, next, { kind: "out", winner: seat, gain: roundGain(hands, seat), hands, line: next.line }, events);
   }
   return advance(state, next, events);
 }
@@ -144,6 +168,45 @@ function pass(state: ClassicState, phase: PlayingPhase, earlier: readonly Classi
     throw new Error("blocked: unit 4");
   }
   return advance(state, { ...phase, passesInRow: passes }, events);
+}
+
+/** Raunda beigas: punkti uzvarētājam (R10), ieguvums žurnālā (R12), nākamais sācējs (R4). */
+function finishRound(
+  state: ClassicState,
+  phase: PlayingPhase,
+  result: RoundResult,
+  earlier: readonly ClassicEvent[]
+): Step {
+  const totals = addGain(state.totals, result);
+  const ended: ClassicState = {
+    ...state,
+    totals,
+    gains: [...state.gains, gainOf(state.round, result)],
+    phase: { kind: "roundOver", result, nextLead: nextLeadAfter(phase.lead, result) }
+  };
+  return { state: ended, events: [...earlier, { type: "ROUND_ENDED", round: state.round, result, totals }] };
+}
+
+function addGain(totals: Totals, result: RoundResult): Totals {
+  if (result.kind === "blockedTie") {
+    return totals;
+  }
+  const next: [number, number, number, number] = [...totals];
+  next[result.winner] += result.gain;
+  return next;
+}
+
+function gainOf(round: number, result: RoundResult): ClassicState["gains"][number] {
+  return result.kind === "blockedTie" ? { round, seat: null, gain: 0 } : { round, seat: result.winner, gain: result.gain };
+}
+
+/** R4: sāk uzvarētājs; pēc neizšķirta nākamais pēc iepriekšējā sācēja. */
+function nextLeadAfter(lead: Seat, result: RoundResult): Seat {
+  return result.kind === "blockedTie" ? NEXT_SEAT[lead] : result.winner;
+}
+
+function accept(step: Step): ClassicResult {
+  return { state: step.state, events: step.events, errors: [] };
 }
 
 function error(code: ClassicErrorCode, message: string): ClassicError {
