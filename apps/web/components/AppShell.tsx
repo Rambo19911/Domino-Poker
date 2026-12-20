@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { titleForWins } from "@domino-poker/shared";
 
@@ -18,11 +18,6 @@ import {
 import { avatarUrl } from "../lib/auth/avatarUrl";
 import { titleLabel } from "../lib/auth/titleLabel";
 import { useAuthUser } from "../lib/auth/useAuthUser";
-import { CUP_ON } from "../lib/cup/cupSwitch";
-import { useCup } from "../lib/cup/useCup";
-import { useCupArena } from "../lib/cup/useCupArena";
-import { useCupTable } from "../lib/cup/table/useCupTable";
-import { useLiveConnection } from "../lib/live/LiveConnection";
 import { CupTableScreen } from "./cup/table/CupTableScreen";
 import { createBrowserConnection } from "../lib/live/browserConnection";
 import { LiveConnectionProvider } from "../lib/live/LiveConnection";
@@ -30,6 +25,7 @@ import { applyGlassCss, glassCss, readGlassSettings } from "../lib/glass/setting
 import { startLiquidGlass } from "../lib/glass/liquidGlass";
 import { apiSpStart } from "../lib/sp/spReward";
 import { useAccountTheme } from "../lib/shell/useAccountTheme";
+import { useCupStack } from "../lib/shell/useCupStack";
 import { useLocale } from "../lib/shell/useLocale";
 import { useSpReward } from "../lib/shell/useSpReward";
 import { setReloadSafe } from "../lib/pwa/reloadGate";
@@ -107,23 +103,7 @@ function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> })
   const [spSpecial, setSpSpecial] = useState<SpSpecial | null>(null);
   const sp = useSpReward(auth.getToken);
   const audio = useAudioSettings();
-  // Weekly Cup: one copy of the cup above the screens (the lobby screen unmounts
-  // when a game starts), asked for only while the lobby is shown.
-  const cupArena = useCupArena();
-  const cup = useCup({ enabled: CUP_ON, auth, lobby: screen === "lobby", arenaOpen: cupArena.open });
-  // The cup's tables: the player's own and the one watched, shown over the lobby screen.
-  const connection = useLiveConnection();
-  const playHere = useCallback(() => connection?.retry(), [connection]);
-  const cupTable = useCupTable(cup, auth.status === "loading" ? null : `${auth.status}:${auth.user?.id ?? ""}`, playHere);
-  const atCupTable = screen === "lobby" && cupTable.screen.kind !== "none";
-  // Coming back from a table lands in the cup's arena.
-  const tableShown = cupTable.state.shown !== null;
-  const wasAtTable = useRef(tableShown);
-  const enterArena = cupArena.enter;
-  useEffect(() => {
-    if (wasAtTable.current && !tableShown && !cupArena.open) enterArena();
-    wasAtTable.current = tableShown;
-  }, [tableShown, cupArena.open, enterArena]);
+  const { cupArena, cup, cupTable, atCupTable } = useCupStack(auth, screen === "lobby");
   const refreshAuth = auth.refresh;
   const { locale, labels: t, changeLocale, register: registerWithCurrentLocale } = useLocale(auth);
 
