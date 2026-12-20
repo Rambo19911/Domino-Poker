@@ -380,6 +380,7 @@ packages/ai_bot  Single-player ISMCTS search bot; `engine` + `ai` consumed by ap
 tools/simulators Headless full-game simulator (determinism + invariant stress tests)
 tools/load-test  Local WebSocket load generator (npm run load:local)
 scripts          Helper scripts (Docker test stack, PostgreSQL tests, SEO check)
+tests/e2e        Playwright end-to-end tests (npm run test:web)
 deploy           Deployment examples (systemd units, Caddy or nginx, Dockerfiles, compose, backups)
 docs             Rules, scoring examples and strategy notes
 Screenshots      Public README screenshots and the architecture diagram
