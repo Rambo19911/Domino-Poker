@@ -1,0 +1,531 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Pins what the app shell does between its screens: which screen the same
+ * state opens, what each screen is handed (language, bot difficulty, rounds,
+ * the SP reward), where the shell keeps the player's choices, the account's
+ * theme, and that coming back from a cup table lands in the cup's arena.
+ *
+ * The screens themselves are stand-ins that draw what the shell handed them
+ * and offer the shell's callbacks as buttons: the shell is what is under test,
+ * and the screens have tests of their own. Every outside call (auth, the SP
+ * reward API, the store's owned items, the socket, the cup's tables) is faked
+ * at its module.
+ */
+
+interface FakeAuth {
+  status: "loading" | "anonymous" | "authenticated";
+  user: { id: string; username: string; avatar: string; avatarVersion: number } | null;
+  stats: { wins: number; losses: number } | null;
+  language: string | null;
+  token: string | null;
+}
+
+const fake = vi.hoisted(() => ({
+  auth: {} as FakeAuth,
+  refresh: vi.fn(),
+  setLanguage: vi.fn(),
+  register: vi.fn(),
+  table: { kind: "none", shown: null as "seat" | "watch" | null },
+  spStart: vi.fn(),
+  spComplete: vi.fn(),
+  fetchOwned: vi.fn()
+}));
+
+vi.mock("../lib/auth/useAuthUser", () => ({
+  useAuthUser: () => ({
+    ...fake.auth,
+    rankBadge: null,
+    balance: null,
+    refresh: fake.refresh,
+    setLanguage: fake.setLanguage,
+    register: fake.register,
+    login: vi.fn(),
+    logout: vi.fn(),
+    updateProfile: vi.fn(),
+    uploadAvatar: vi.fn(),
+    applyBalance: vi.fn(),
+    getToken: () => fake.auth.token ?? undefined
+  })
+}));
+vi.mock("../lib/live/browserConnection", () => ({
+  createBrowserConnection: () => ({ setAuthToken: () => undefined, retry: () => undefined })
+}));
+vi.mock("../lib/cup/table/useCupTable", () => ({
+  useCupTable: () => ({ screen: { kind: fake.table.kind }, state: { shown: fake.table.shown } })
+}));
+vi.mock("../lib/sp/spReward", () => ({ apiSpStart: fake.spStart, apiSpComplete: fake.spComplete }));
+vi.mock("../lib/store/storeApi", () => ({ apiFetchOwned: fake.fetchOwned }));
+
+type Props = Readonly<Record<string, unknown>>;
+const call = (props: Props, name: string, ...args: unknown[]) => (props[name] as (...rest: unknown[]) => unknown)(...args);
+
+vi.mock("../components/LobbyScreen", () => ({
+  LobbyScreen: (props: Props) => {
+    const cupArena = props.cupArena as { open: boolean };
+    const auth = props.auth as { register: (input: unknown) => Promise<unknown> };
+    return (
+      <div
+        data-testid="screen"
+        data-screen="lobby"
+        data-locale={String(props.locale)}
+        data-lang-label={(props.labels as { localeCode: string }).localeCode}
+        data-difficulty={String(props.difficulty)}
+        data-rounds={String(props.selectedRoundCount)}
+        data-tasks-signal={String(props.tasksRefreshSignal)}
+        data-arena={cupArena.open ? "open" : "closed"}
+      >
+        <button type="button" onClick={() => call(props, "onStartSinglePlayer")}>play</button>
+        <button type="button" onClick={() => call(props, "onStartMultiplayer")}>multiplayer</button>
+        <button type="button" onClick={() => call(props, "onPlayWeeklyBoss", 30)}>weekly boss</button>
+        <button type="button" onClick={() => call(props, "onLocaleChange", "de")}>pick de</button>
+        <button type="button" onClick={() => call(props, "onDifficultyChange", "epic")}>pick epic</button>
+        <button type="button" onClick={() => call(props, "onRoundCountChange", 12)}>pick 12 rounds</button>
+        <button type="button" onClick={() => void auth.register({ username: "new" })}>register</button>
+      </div>
+    );
+  }
+}));
+vi.mock("../components/MultiplayerLobby", () => ({
+  MultiplayerLobby: (props: Props) => (
+    <div data-testid="screen" data-screen="mp-lobby">
+      <button type="button" onClick={() => call(props, "onExit")}>leave multiplayer</button>
+    </div>
+  )
+}));
+vi.mock("../components/DominoPokerGame", () => ({
+  DominoPokerGame: (props: Props) => {
+    const profile = props.humanProfile as { displayName: string; avatarUrl: string | null };
+    return (
+      <div
+        data-testid="screen"
+        data-screen="game"
+        data-difficulty={String(props.difficulty)}
+        data-rounds={String(props.numberOfRounds)}
+        data-award={String(props.spAward)}
+        data-behaviors={props.behaviors === undefined ? "none" : JSON.stringify(props.behaviors)}
+        data-player={profile.displayName}
+        data-avatar={String(profile.avatarUrl !== null)}
+        data-authed={String(props.isAuthed)}
+      >
+        <button
+          type="button"
+          onClick={() => call(props, "onGameEnd", { placement: 1, bidMet: 2, bidExceeded: 1, bidMissed: 0 })}
+        >
+          finish first
+        </button>
+        <button
+          type="button"
+          onClick={() => call(props, "onGameEnd", { placement: 5, bidMet: 0, bidExceeded: 0, bidMissed: 0 })}
+        >
+          finish out of range
+        </button>
+        <button type="button" onClick={() => call(props, "onExitToLobby")}>back to lobby</button>
+      </div>
+    );
+  }
+}));
+vi.mock("../components/cup/table/CupTableScreen", () => ({
+  CupTableScreen: () => <div data-testid="screen" data-screen="cup-table" />
+}));
+vi.mock("../components/auth/ResetPasswordScreen", () => ({
+  ResetPasswordScreen: (props: Props) => (
+    <div data-testid="screen" data-screen="reset" data-token={String(props.token)}>
+      <button type="button" onClick={() => call(props, "onDone")}>done</button>
+    </div>
+  )
+}));
+
+import { AppShell } from "../components/AppShell";
+import { isReloadSafe } from "../lib/pwa/reloadGate";
+
+const SIGNED_IN: FakeAuth = {
+  status: "authenticated",
+  user: { id: "u1", username: "Marta", avatar: "avatar-01", avatarVersion: 0 },
+  stats: { wins: 3, losses: 1 },
+  language: null,
+  token: "token-1"
+};
+const GUEST: FakeAuth = { status: "anonymous", user: null, stats: null, language: null, token: null };
+
+function shown(): HTMLElement {
+  return screen.getByTestId("screen");
+}
+
+async function settle(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+async function press(name: string): Promise<void> {
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name }));
+  });
+  await settle();
+}
+
+async function mount(auth: FakeAuth = GUEST) {
+  fake.auth = { ...auth };
+  const view = render(<AppShell />);
+  await settle();
+  return {
+    ...view,
+    /** The session changes: the shell is drawn again with the new auth. */
+    async become(next: FakeAuth) {
+      fake.auth = { ...next };
+      view.rerender(<AppShell />);
+      await settle();
+    }
+  };
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  window.history.replaceState(null, "", "/");
+  delete document.documentElement.dataset.theme;
+  fake.table = { kind: "none", shown: null };
+  fake.spStart.mockResolvedValue({ ok: true, data: { gameToken: "game-1" } });
+  fake.spComplete.mockResolvedValue({ ok: true, data: { coinsAwarded: 50 } });
+  fake.fetchOwned.mockResolvedValue({ ok: true, data: { owned: [] } });
+  fake.register.mockResolvedValue({ ok: true, data: {} });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("which screen the shell shows", () => {
+  it("opens on the lobby, safe to reload, and refreshes the account there", async () => {
+    await mount(SIGNED_IN);
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(isReloadSafe()).toBe(true);
+    expect(fake.refresh).toHaveBeenCalled();
+  });
+
+  it("goes to the multiplayer lobby and back, and remembers it for a reload of the tab", async () => {
+    await mount();
+    await press("multiplayer");
+    expect(shown().dataset.screen).toBe("mp-lobby");
+    expect(window.sessionStorage.getItem("domino-poker-screen")).toBe("mp-lobby");
+    expect(isReloadSafe()).toBe(false);
+    await press("leave multiplayer");
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(window.sessionStorage.getItem("domino-poker-screen")).toBe("lobby");
+  });
+
+  it("comes back to the multiplayer lobby when the tab reloads there", async () => {
+    window.sessionStorage.setItem("domino-poker-screen", "mp-lobby");
+    await mount();
+    expect(shown().dataset.screen).toBe("mp-lobby");
+  });
+
+  it("starts a single-player game with the chosen difficulty and rounds, and returns to the lobby", async () => {
+    await mount();
+    await press("pick 12 rounds");
+    await press("play");
+    const game = await screen.findByTestId("screen");
+    expect(game.dataset.screen).toBe("game");
+    expect(game.dataset.difficulty).toBe("medium");
+    expect(game.dataset.rounds).toBe("12");
+    expect(game.dataset.behaviors).toBe("none");
+    expect(game.dataset.player).toBe("You");
+    expect(game.dataset.avatar).toBe("false");
+    expect(isReloadSafe()).toBe(false);
+    const refreshes = fake.refresh.mock.calls.length;
+    await press("back to lobby");
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(fake.refresh.mock.calls.length).toBeGreaterThan(refreshes);
+  });
+
+  it("seats a signed-in player under their own name and picture", async () => {
+    await mount(SIGNED_IN);
+    await press("play");
+    const game = await screen.findByTestId("screen");
+    expect(game.dataset.player).toBe("Marta");
+    expect(game.dataset.avatar).toBe("true");
+    expect(game.dataset.authed).toBe("true");
+  });
+
+  it("starts the weekly boss room as epic with its own rounds and bots, without changing the player's choice", async () => {
+    await mount();
+    await press("weekly boss");
+    const boss = await screen.findByTestId("screen");
+    expect(boss.dataset.difficulty).toBe("epic");
+    expect(boss.dataset.rounds).toBe("30");
+    expect(JSON.parse(boss.dataset.behaviors ?? "[]")).toHaveLength(4);
+    await press("back to lobby");
+    expect(shown().dataset.difficulty).toBe("medium");
+    expect(shown().dataset.rounds).toBe("7");
+    await press("play");
+    const plain = await screen.findByTestId("screen");
+    expect(plain.dataset.difficulty).toBe("medium");
+    expect(plain.dataset.rounds).toBe("7");
+    expect(plain.dataset.behaviors).toBe("none");
+  });
+
+  it("opens the password reset from its link, clears the link from the address, and goes to the lobby when done", async () => {
+    window.history.replaceState(null, "", "/?from=mail#reset=abc%2Bdef");
+    await mount();
+    expect(shown().dataset.screen).toBe("reset");
+    expect(shown().dataset.token).toBe("abc+def");
+    expect(window.location.hash).toBe("");
+    expect(window.location.search).toBe("?from=mail");
+    expect(isReloadSafe()).toBe(false);
+    await press("done");
+    expect(shown().dataset.screen).toBe("lobby");
+  });
+
+  it("ignores an empty reset link", async () => {
+    window.history.replaceState(null, "", "/#reset=");
+    await mount();
+    expect(shown().dataset.screen).toBe("lobby");
+  });
+});
+
+describe("the cup's tables", () => {
+  it("shows the player's cup table over the lobby, then lands back in the cup's arena", async () => {
+    fake.table = { kind: "table", shown: "seat" };
+    const view = await mount(SIGNED_IN);
+    expect(shown().dataset.screen).toBe("cup-table");
+    expect(isReloadSafe()).toBe(false);
+    fake.table = { kind: "none", shown: null };
+    await view.become(SIGNED_IN);
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(shown().dataset.arena).toBe("open");
+    expect(window.location.hash).toBe("#cup");
+    expect(isReloadSafe()).toBe(true);
+  });
+
+  it("does not open the arena when no table was shown", async () => {
+    await mount(SIGNED_IN);
+    expect(shown().dataset.arena).toBe("closed");
+  });
+});
+
+describe("the language", () => {
+  it("starts in English and sets the page's language", async () => {
+    await mount();
+    expect(shown().dataset.locale).toBe("en");
+    expect(document.documentElement.lang).toBe("en");
+  });
+
+  it("starts in the language kept on this device", async () => {
+    window.localStorage.setItem("domino-poker-locale", "lv");
+    await mount();
+    expect(shown().dataset.locale).toBe("lv");
+    expect(shown().dataset.langLabel).toBe("lv");
+    expect(document.documentElement.lang).toBe("lv");
+  });
+
+  it("ignores a kept value that is no language", async () => {
+    window.localStorage.setItem("domino-poker-locale", "klingon");
+    await mount();
+    expect(shown().dataset.locale).toBe("en");
+  });
+
+  it("keeps a picked language on the device, and on the account only when signed in", async () => {
+    await mount();
+    await press("pick de");
+    expect(shown().dataset.locale).toBe("de");
+    expect(document.documentElement.lang).toBe("de");
+    expect(window.localStorage.getItem("domino-poker-locale")).toBe("de");
+    expect(fake.setLanguage).not.toHaveBeenCalled();
+    cleanup();
+    await mount(SIGNED_IN);
+    await press("pick de");
+    expect(fake.setLanguage).toHaveBeenCalledWith("de");
+  });
+
+  it("takes the account's language when the session arrives, and keeps it on the device", async () => {
+    const view = await mount({ ...GUEST, status: "loading" });
+    expect(shown().dataset.locale).toBe("en");
+    await view.become({ ...SIGNED_IN, language: "es" });
+    expect(shown().dataset.locale).toBe("es");
+    expect(window.localStorage.getItem("domino-poker-locale")).toBe("es");
+  });
+
+  it("does not take a language from a session that is not signed in, nor one it does not know", async () => {
+    const view = await mount({ ...GUEST, language: "es" });
+    expect(shown().dataset.locale).toBe("en");
+    await view.become({ ...SIGNED_IN, language: "xx" });
+    expect(shown().dataset.locale).toBe("en");
+  });
+
+  it("gives a new account the language shown when it registers", async () => {
+    window.localStorage.setItem("domino-poker-locale", "lv");
+    await mount();
+    await press("register");
+    expect(fake.register).toHaveBeenCalledWith({ username: "new" });
+    expect(fake.setLanguage).toHaveBeenCalledWith("lv");
+  });
+
+  it("gives a failed registration no language", async () => {
+    fake.register.mockResolvedValue({ ok: false, status: 409, error: "taken" });
+    await mount();
+    await press("register");
+    expect(fake.setLanguage).not.toHaveBeenCalled();
+  });
+});
+
+describe("the bot difficulty", () => {
+  it("starts at the kept difficulty and keeps a new pick on the device", async () => {
+    window.localStorage.setItem("domino-poker-difficulty", "hard");
+    await mount();
+    expect(shown().dataset.difficulty).toBe("hard");
+    await press("pick epic");
+    expect(shown().dataset.difficulty).toBe("epic");
+    expect(window.localStorage.getItem("domino-poker-difficulty")).toBe("epic");
+  });
+
+  it("ignores a kept value that is no difficulty", async () => {
+    window.localStorage.setItem("domino-poker-difficulty", "godlike");
+    await mount();
+    expect(shown().dataset.difficulty).toBe("medium");
+  });
+});
+
+describe("the account's theme", () => {
+  function keepTheme(id: string): void {
+    window.localStorage.setItem("domino-poker-theme", id);
+    document.documentElement.dataset.theme = id;
+  }
+
+  it("drops a paid theme for a guest", async () => {
+    keepTheme("rain");
+    await mount(GUEST);
+    expect(window.localStorage.getItem("domino-poker-theme")).toBeNull();
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+  });
+
+  it("keeps a paid theme the account owns", async () => {
+    keepTheme("rain");
+    fake.fetchOwned.mockResolvedValue({ ok: true, data: { owned: ["theme.rain"] } });
+    await mount(SIGNED_IN);
+    expect(fake.fetchOwned).toHaveBeenCalledWith("token-1");
+    expect(window.localStorage.getItem("domino-poker-theme")).toBe("rain");
+    expect(document.documentElement.dataset.theme).toBe("rain");
+  });
+
+  it("drops a paid theme the account does not own", async () => {
+    keepTheme("rain");
+    await mount(SIGNED_IN);
+    expect(window.localStorage.getItem("domino-poker-theme")).toBeNull();
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+  });
+
+  it("leaves the theme alone while the session is unknown, or when the owned items cannot be read", async () => {
+    keepTheme("rain");
+    const view = await mount({ ...GUEST, status: "loading" });
+    expect(window.localStorage.getItem("domino-poker-theme")).toBe("rain");
+    fake.fetchOwned.mockResolvedValue({ ok: false, status: 500, error: "request_failed" });
+    await view.become(SIGNED_IN);
+    expect(window.localStorage.getItem("domino-poker-theme")).toBe("rain");
+  });
+
+  it("checks again when the account changes", async () => {
+    const view = await mount(SIGNED_IN);
+    expect(fake.fetchOwned).toHaveBeenCalledTimes(1);
+    await view.become({ ...SIGNED_IN, user: { id: "u2", username: "Juris", avatar: "avatar-02", avatarVersion: 0 } });
+    expect(fake.fetchOwned).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the single-player reward", () => {
+  it("asks for a reward token at the start and records a won game, showing the coins and refreshing the tasks", async () => {
+    await mount(SIGNED_IN);
+    await press("pick epic");
+    await press("play");
+    expect(fake.spStart).toHaveBeenCalledWith("token-1", "epic", 7);
+    await screen.findByTestId("screen");
+    expect(shown().dataset.award).toBe("null");
+    await press("finish first");
+    expect(fake.spComplete).toHaveBeenCalledWith("token-1", {
+      gameToken: "game-1",
+      placement: 1,
+      bidMet: 2,
+      bidExceeded: 1,
+      bidMissed: 0
+    });
+    expect(shown().dataset.award).toBe("50");
+    await press("back to lobby");
+    expect(shown().dataset.tasksSignal).toBe("1");
+  });
+
+  it("records a game only once", async () => {
+    await mount(SIGNED_IN);
+    await press("play");
+    await screen.findByTestId("screen");
+    await press("finish first");
+    await press("finish first");
+    expect(fake.spComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes the tasks without showing coins when the game earned none", async () => {
+    fake.spComplete.mockResolvedValue({ ok: true, data: { coinsAwarded: 0 } });
+    await mount(SIGNED_IN);
+    await press("play");
+    await screen.findByTestId("screen");
+    await press("finish first");
+    expect(shown().dataset.award).toBe("null");
+    await press("back to lobby");
+    expect(shown().dataset.tasksSignal).toBe("1");
+  });
+
+  it("records nothing when the start was refused or the record failed", async () => {
+    fake.spStart.mockResolvedValue({ ok: false, status: 500, error: "request_failed" });
+    await mount(SIGNED_IN);
+    await press("play");
+    await screen.findByTestId("screen");
+    await press("finish first");
+    expect(fake.spComplete).not.toHaveBeenCalled();
+    await press("back to lobby");
+    fake.spStart.mockResolvedValue({ ok: true, data: { gameToken: "game-2" } });
+    fake.spComplete.mockResolvedValue({ ok: false, status: 500, error: "request_failed" });
+    await press("play");
+    await screen.findByTestId("screen");
+    await press("finish first");
+    expect(shown().dataset.award).toBe("null");
+    await press("back to lobby");
+    expect(shown().dataset.tasksSignal).toBe("0");
+  });
+
+  it("asks for the weekly boss room's own token", async () => {
+    await mount(SIGNED_IN);
+    await press("weekly boss");
+    expect(fake.spStart).toHaveBeenCalledWith("token-1", "epic", 30, "weekly_bosses");
+  });
+
+  it("gives a guest no reward: no token, no record", async () => {
+    await mount(GUEST);
+    await press("play");
+    await screen.findByTestId("screen");
+    await press("finish first");
+    expect(fake.spStart).not.toHaveBeenCalled();
+    expect(fake.spComplete).not.toHaveBeenCalled();
+  });
+
+  it("records no placement outside 1 to 4", async () => {
+    await mount(SIGNED_IN);
+    await press("play");
+    await screen.findByTestId("screen");
+    await press("finish out of range");
+    expect(fake.spComplete).not.toHaveBeenCalled();
+  });
+
+  it("clears the last game's coins when a new game starts", async () => {
+    await mount(SIGNED_IN);
+    await press("play");
+    await screen.findByTestId("screen");
+    await press("finish first");
+    expect(shown().dataset.award).toBe("50");
+    await press("back to lobby");
+    await press("play");
+    await screen.findByTestId("screen");
+    expect(shown().dataset.award).toBe("null");
+  });
+});
