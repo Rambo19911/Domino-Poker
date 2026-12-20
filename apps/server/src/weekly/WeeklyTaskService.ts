@@ -28,7 +28,7 @@ import type { WalletService } from "../wallet/WalletService.js";
  * `variant` ir klienta-deklarēti (`/sp/start` + `/sp/complete`). Round-skalētais min-ilguma vārts
  * (`spMinDurationMs`) bloķē momentānus start→complete skriptus, BET ne fabricētu vietu/variantu.
  * Pilns labojums = servera puses spēles replay/verifikācija — ārpus apjoma. MP uzdevumam nav
- * min-vārtu (īpašnieka lēmums; maza balva). Sk. `project_context/ai_rules.md` → "Weekly Tasks".
+ * min-vārtu (īpašnieka lēmums; maza balva).
  */
 
 const DAY_MS = 86_400_000;

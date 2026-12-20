@@ -3,7 +3,7 @@
    tikai komponent-specifiskai ģeometrijai (piem., fiksētā 1080×2340 mobilā
    skatuve, 50% apļi, kauliņu proporcijas).
 
-   TĒMU PAPLAŠINĀŠANA (sk. project_context/ai_rules.md): `:root` ir noklusējuma
+   TĒMU PAPLAŠINĀŠANA: `:root` ir noklusējuma
    ("Default", `lib/theme.ts` DEFAULT_THEME) tēma. Jaunu tēmu pievieno kā
    token-pārrakstu bloku zem `[data-theme="<id>"]` (sk. veidni faila apakšā) un
    pārslēdz, uzstādot `<html data-theme="<id>">`. RGB-kanāla tokeni (`--*-rgb`)
