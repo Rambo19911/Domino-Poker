@@ -29,9 +29,9 @@ import { SP_REWARDS } from "@domino-poker/shared";
 import type { BotDifficulty } from "../lib/bot/difficulty";
 import { avatarUrl } from "../lib/auth/avatarUrl";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
-import { branchView } from "../lib/cup/branchView";
+import { branchView, type BranchView } from "../lib/cup/branchView";
 import { cupFormat } from "../lib/cup/format";
-import { cupTexts } from "../lib/cup/texts";
+import { cupTexts, type CupTexts } from "../lib/cup/texts";
 import type { UseCup } from "../lib/cup/useCup";
 import {
   getAppStrings,
@@ -132,14 +132,7 @@ export function LobbyScreen({
   // Publiskā satura valoda: 21 UI valoda sašaurināta uz divām indeksējamām (sk. 8.3).
   const publicLocale = publicLocaleFor(locale);
   const publicChrome = getPublicChrome(publicLocale);
-  // Slots ir darbvirsmas-tikai un tikai reģistrētiem. Ikonu jau paslēpj CSS/`isAuthed`,
-  // bet JAU ATVĒRTS dialogs jāaizver arī tad, ja logs sarūk vai sesija beidzas — spēle
-  // liek īstas monētas, tāpēc to nedrīkst atstāt lietojamu ārpus saviem vārtiem.
-  const slotsAvailable = useSlotsAvailable();
-  const slotsOpen = dialog === "slots";
-  useEffect(() => {
-    if (slotsOpen && (!slotsAvailable || !isAuthed)) setDialog(null);
-  }, [slotsOpen, slotsAvailable, isAuthed]);
+  useSlotsGate(dialog === "slots", isAuthed, setDialog);
   // Dienas uzdevumi tikai ielogotiem. Fetch pie mount (lobija atgriešanās pēc SP spēles
   // remontē šo ekrānu → progress atsvaidzinās); ikona pulsē, kad kāda balva savācama.
   const daily = useDailyTasks(auth.getToken, isAuthed, tasksRefreshSignal);
@@ -149,115 +142,14 @@ export function LobbyScreen({
 
   const openAuth = () => openDialog("auth");
 
-  // Weekly Cup: a branch on the wheel while there is a cup, and its layer over the lobby.
-  const cupNow = cup.data.status === "ready" ? cup.data.cup : null;
-  const cupBranch = useMemo(
-    () => (cupNow === null ? null : { view: branchView(cupNow, cupTexts(locale), cupFormat(locale)), t: cupTexts(locale) }),
-    [cupNow, locale]
-  );
-  // The layer is for a cup: a server without one has nothing to show in it.
-  const cupArenaOpen = cupArena.open && cup.data.status !== "absent";
-  const leaveCupArena = cupArena.leave;
-  useEffect(() => {
-    if (cupArena.open && cup.data.status === "absent") leaveCupArena();
-  }, [cupArena.open, cup.data.status, leaveCupArena]);
-  const [cupOrigin, setCupOrigin] = useState<ArenaOrigin>({ branch: null, wheel: null });
-  // The page stops scrolling under the layer. Where it had a scrollbar, the
-  // scrollbar's room is kept, so nothing jumps sideways as the layer opens.
-  const [cupKeepsGutter, setCupKeepsGutter] = useState(false);
-  const openCupArena = () => {
-    audio.play("uiClick");
-    setCupOrigin({ branch: rectOf("[data-cup-branch]"), wheel: rectOf(".modeWheel, .compactLobbyLogo") });
-    setCupKeepsGutter(window.innerWidth > document.documentElement.clientWidth);
-    cupArena.enter();
-  };
+  const cupLayer = useCupLayer(cup, cupArena, locale, audio);
+  const cupArenaOpen = cupLayer.open;
   // What grows out of the wheel, drawn alike by the desktop wheel and the compact panel.
-  const branches: readonly LobbyBranch[] =
-    cupBranch === null
-      ? []
-      : [
-          {
-            id: "cup",
-            render: (place) => (
-              <CupBranch place={place} view={cupBranch.view} t={cupBranch.t} now={cup.serverNow} onOpen={openCupArena} />
-            )
-          }
-        ];
-  // Focus goes back to the branch the layer was opened from.
-  const cupWasOpen = useRef(false);
-  useEffect(() => {
-    if (cupWasOpen.current && !cupArenaOpen) visibleElement("[data-cup-branch]")?.focus({ preventScroll: true });
-    cupWasOpen.current = cupArenaOpen;
-  }, [cupArenaOpen]);
+  const branches: readonly LobbyBranch[] = cupBranches(cupLayer, cup.serverNow);
 
   return (
-    <main className="lobbyShell" data-cup-open={cupArenaOpen ? (cupKeepsGutter ? "gutter" : "plain") : undefined}>
-      <header className="lobbyTopBar">
-        {auth.status !== "authenticated" ? (
-          <IconButton
-            className="lobbyLoginButton"
-            label={t.logIn}
-            title={t.logIn}
-            onClick={openAuth}
-          >
-            <LoginIcon />
-          </IconButton>
-        ) : null}
-        <IconButton
-          className="lobbyHelpButton"
-          label={t.rules}
-          title={t.rules}
-          onClick={() => openDialog("rules")}
-        >
-          <HelpIcon />
-        </IconButton>
-        <IconButton
-          className="lobbyLeaderboardButton"
-          label={t.leaderboard}
-          title={t.leaderboard}
-          onClick={() => openDialog("leaderboard")}
-        >
-          <TrophyIcon />
-        </IconButton>
-        {isAuthed ? (
-          <IconButton
-            className={
-              anyTaskClaimable ? "lobbyDailyButton dailyPulse" : "lobbyDailyButton"
-            }
-            label={t.tasks}
-            title={t.tasks}
-            data-claimable={anyTaskClaimable || undefined}
-            onClick={() => openDialog("tasks")}
-          >
-            <DailyTasksIcon />
-          </IconButton>
-        ) : null}
-        <IconButton
-          className="lobbyStoreButton"
-          label={t.store}
-          title={t.store}
-          onClick={() => openDialog("store")}
-        >
-          <StoreIcon />
-        </IconButton>
-        {isAuthed ? (
-          <IconButton
-            className="lobbySlotsButton"
-            label={t.slots}
-            title={t.slots}
-            onClick={() => openDialog("slots")}
-          >
-            <SlotsIcon />
-          </IconButton>
-        ) : null}
-        <IconButton
-          className="lobbySettingsButton"
-          label={t.settings}
-          onClick={() => openDialog("settings")}
-        >
-          <SettingsIcon />
-        </IconButton>
-      </header>
+    <main className="lobbyShell" data-cup-open={cupLayer.shellMark}>
+      <LobbyTopBar labels={t} isAuthed={isAuthed} tasksClaimable={anyTaskClaimable} onOpen={openDialog} />
 
       <section className="lobbyContent" aria-labelledby="lobby-title" inert={cupArenaOpen}>
         <h1 className="srOnly" id="lobby-title">{t.lobbyTitle}</h1>
@@ -408,16 +300,12 @@ export function LobbyScreen({
           cup={cup}
           locale={locale}
           cancelLabel={t.cancel}
-          viewer={
-            auth.status === "authenticated" && auth.user !== null
-              ? { id: auth.user.id, name: auth.user.username, avatarSrc: avatarUrl(auth.user.avatar, auth.user.id, auth.user.avatarVersion) }
-              : null
-          }
-          origin={cupOrigin}
+          viewer={cupViewer(auth)}
+          origin={cupLayer.origin}
           tab={cupArena.tab}
           onTab={cupArena.setTab}
           table={cupTable}
-          onClose={leaveCupArena}
+          onClose={cupLayer.leave}
           onLogin={openAuth}
           onOpenStore={() => openDialog("store")}
         />
@@ -437,13 +325,185 @@ export function LobbyScreen({
           getToken={auth.getToken}
           balance={auth.balance}
           onBalanceChange={auth.applyBalance}
-          usernameLocked={cup.data.status === "ready" && cup.data.cup.nameFrozen ? cupTexts(locale)("ttNameFrozen") : null}
+          usernameLocked={frozenName(cup, locale)}
           playClick={() => audio.play("uiClick")}
           onClose={closeDialog("auth")}
         />
       </Presence>
     </main>
   );
+}
+
+/** The lobby's top bar: a button for each dialog the player may open now. */
+function LobbyTopBar({
+  labels: t,
+  isAuthed,
+  tasksClaimable,
+  onOpen
+}: {
+  readonly labels: AppStrings;
+  readonly isAuthed: boolean;
+  /** Some daily or weekly reward waits to be claimed: the tasks button pulses. */
+  readonly tasksClaimable: boolean;
+  readonly onOpen: (dialog: LobbyDialog) => void;
+}) {
+  return (
+    <header className="lobbyTopBar">
+      {!isAuthed ? (
+        <IconButton
+          className="lobbyLoginButton"
+          label={t.logIn}
+          title={t.logIn}
+          onClick={() => onOpen("auth")}
+        >
+          <LoginIcon />
+        </IconButton>
+      ) : null}
+      <IconButton
+        className="lobbyHelpButton"
+        label={t.rules}
+        title={t.rules}
+        onClick={() => onOpen("rules")}
+      >
+        <HelpIcon />
+      </IconButton>
+      <IconButton
+        className="lobbyLeaderboardButton"
+        label={t.leaderboard}
+        title={t.leaderboard}
+        onClick={() => onOpen("leaderboard")}
+      >
+        <TrophyIcon />
+      </IconButton>
+      {isAuthed ? (
+        <IconButton
+          className={
+            tasksClaimable ? "lobbyDailyButton dailyPulse" : "lobbyDailyButton"
+          }
+          label={t.tasks}
+          title={t.tasks}
+          data-claimable={tasksClaimable || undefined}
+          onClick={() => onOpen("tasks")}
+        >
+          <DailyTasksIcon />
+        </IconButton>
+      ) : null}
+      <IconButton
+        className="lobbyStoreButton"
+        label={t.store}
+        title={t.store}
+        onClick={() => onOpen("store")}
+      >
+        <StoreIcon />
+      </IconButton>
+      {isAuthed ? (
+        <IconButton
+          className="lobbySlotsButton"
+          label={t.slots}
+          title={t.slots}
+          onClick={() => onOpen("slots")}
+        >
+          <SlotsIcon />
+        </IconButton>
+      ) : null}
+      <IconButton
+        className="lobbySettingsButton"
+        label={t.settings}
+        onClick={() => onOpen("settings")}
+      >
+        <SettingsIcon />
+      </IconButton>
+    </header>
+  );
+}
+
+/** The Weekly Cup in the lobby: its branch on the wheel while there is a cup, and its layer over the lobby. */
+interface CupLayer {
+  readonly branch: { readonly view: BranchView; readonly t: CupTexts } | null;
+  /** The layer is shown. It is for a cup: a server without one has nothing to show in it. */
+  readonly open: boolean;
+  /** Where the layer grows from: the branch and the wheel it was opened from. */
+  readonly origin: ArenaOrigin;
+  /** The lobby shell's mark while the layer is open: whether it keeps the scrollbar's room. */
+  readonly shellMark: "gutter" | "plain" | undefined;
+  readonly enter: () => void;
+  readonly leave: () => void;
+}
+
+function useCupLayer(cup: UseCup, cupArena: CupArenaState, locale: Locale, audio: AudioSettings): CupLayer {
+  const cupNow = cup.data.status === "ready" ? cup.data.cup : null;
+  const branch = useMemo(
+    () => (cupNow === null ? null : { view: branchView(cupNow, cupTexts(locale), cupFormat(locale)), t: cupTexts(locale) }),
+    [cupNow, locale]
+  );
+  const absent = cup.data.status === "absent";
+  const open = cupArena.open && !absent;
+  const leave = cupArena.leave;
+  useEffect(() => {
+    if (cupArena.open && absent) leave();
+  }, [cupArena.open, absent, leave]);
+  const [origin, setOrigin] = useState<ArenaOrigin>({ branch: null, wheel: null });
+  // The page stops scrolling under the layer. Where it had a scrollbar, the
+  // scrollbar's room is kept, so nothing jumps sideways as the layer opens.
+  const [keepsGutter, setKeepsGutter] = useState(false);
+  const enter = (): void => {
+    audio.play("uiClick");
+    setOrigin({ branch: rectOf("[data-cup-branch]"), wheel: rectOf(".modeWheel, .compactLobbyLogo") });
+    setKeepsGutter(window.innerWidth > document.documentElement.clientWidth);
+    cupArena.enter();
+  };
+  useFocusBranchOnClose(open);
+  return { branch, open, origin, shellMark: shellMark(open, keepsGutter), enter, leave };
+}
+
+function shellMark(open: boolean, keepsGutter: boolean): CupLayer["shellMark"] {
+  if (!open) return undefined;
+  return keepsGutter ? "gutter" : "plain";
+}
+
+/** Focus goes back to the branch the layer was opened from. */
+function useFocusBranchOnClose(open: boolean): void {
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) visibleElement("[data-cup-branch]")?.focus({ preventScroll: true });
+    wasOpen.current = open;
+  }, [open]);
+}
+
+/** The cup's entry in the wheel's branches: one while there is a cup, none without. */
+function cupBranches(layer: CupLayer, now: () => number): readonly LobbyBranch[] {
+  const branch = layer.branch;
+  if (branch === null) return [];
+  return [
+    {
+      id: "cup",
+      render: (place) => <CupBranch place={place} view={branch.view} t={branch.t} now={now} onOpen={layer.enter} />
+    }
+  ];
+}
+
+/**
+ * Slots ir darbvirsmas-tikai un tikai reģistrētiem. Ikonu jau paslēpj CSS/`isAuthed`,
+ * bet JAU ATVĒRTS dialogs jāaizver arī tad, ja logs sarūk vai sesija beidzas — spēle
+ * liek īstas monētas, tāpēc to nedrīkst atstāt lietojamu ārpus saviem vārtiem.
+ */
+function useSlotsGate(open: boolean, isAuthed: boolean, setDialog: (dialog: null) => void): void {
+  const available = useSlotsAvailable();
+  useEffect(() => {
+    if (open && (!available || !isAuthed)) setDialog(null);
+  }, [open, available, isAuthed, setDialog]);
+}
+
+/** Who looks at the cup's layer: the signed-in account, or nobody. */
+function cupViewer(auth: LobbyAuth): { readonly id: string; readonly name: string; readonly avatarSrc: string } | null {
+  return auth.status === "authenticated" && auth.user !== null
+    ? { id: auth.user.id, name: auth.user.username, avatarSrc: avatarUrl(auth.user.avatar, auth.user.id, auth.user.avatarVersion) }
+    : null;
+}
+
+/** Why the account's name cannot change now: the cup froze it. */
+function frozenName(cup: UseCup, locale: Locale): string | null {
+  return cup.data.status === "ready" && cup.data.cup.nameFrozen ? cupTexts(locale)("ttNameFrozen") : null;
 }
 
 /** The first element matching the selector that is drawn: the lobby has a desktop and a compact layout in the page at once. */

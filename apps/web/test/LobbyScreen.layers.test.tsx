@@ -100,6 +100,8 @@ interface Setup {
 }
 
 const playWeeklyBoss = vi.fn();
+const localeChange = vi.fn();
+const difficultyChange = vi.fn();
 
 function Lobby({ status = "authenticated", cup = null }: Setup) {
   const audio = useAudioSettings();
@@ -117,11 +119,11 @@ function Lobby({ status = "authenticated", cup = null }: Setup) {
       selectedRoundCount={7}
       onRoundCountChange={vi.fn()}
       difficulty="medium"
-      onDifficultyChange={vi.fn()}
+      onDifficultyChange={difficultyChange}
       onStartSinglePlayer={vi.fn()}
       onStartMultiplayer={vi.fn()}
       onPlayWeeklyBoss={playWeeklyBoss}
-      onLocaleChange={vi.fn()}
+      onLocaleChange={localeChange}
     />
   );
 }
@@ -188,6 +190,8 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   playWeeklyBoss.mockReset();
+  localeChange.mockReset();
+  difficultyChange.mockReset();
   window.__dominoInstallPromptEvent = undefined;
 });
 
@@ -262,6 +266,44 @@ describe("the lobby's layers", () => {
     click(play);
     expect(playWeeklyBoss).toHaveBeenCalledWith(30);
     expect(shownLayers()).toEqual([]);
+  });
+});
+
+describe("the settings dialog", () => {
+  function settings(): HTMLElement {
+    click(topBarButton(t.settings));
+    const dialog = document.querySelector<HTMLElement>(LAYERS.settings);
+    if (dialog === null) throw new Error("no settings dialog");
+    return dialog;
+  }
+
+  it("hands a newly picked language to the shell, and not the one already shown", () => {
+    render(<Lobby />);
+    const select = within(settings()).getByRole("combobox", { name: t.language });
+    act(() => {
+      fireEvent.change(select, { target: { value: "en" } });
+    });
+    expect(localeChange).not.toHaveBeenCalled();
+    act(() => {
+      fireEvent.change(select, { target: { value: "lv" } });
+    });
+    expect(localeChange).toHaveBeenCalledWith("lv");
+  });
+
+  it("hands a newly picked bot difficulty to the shell, and not the one already chosen", () => {
+    render(<Lobby />);
+    const dialog = settings();
+    click(within(dialog).getByRole("button", { name: new RegExp(t.difficultyMedium) }));
+    expect(difficultyChange).not.toHaveBeenCalled();
+    click(within(dialog).getByRole("button", { name: new RegExp(t.difficultyEpic) }));
+    expect(difficultyChange).toHaveBeenCalledWith("epic");
+  });
+
+  it("shows the About page from its tab", () => {
+    render(<Lobby />);
+    const dialog = settings();
+    click(within(dialog).getByRole("button", { name: t.about }));
+    expect(within(dialog).getByText(t.versionLabel)).toBeTruthy();
   });
 });
 
