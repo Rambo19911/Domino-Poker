@@ -229,6 +229,13 @@ describe("R5 turn order", () => {
     expect(lineText(playingPhase(afterSeat3).line)).toBe("2-4 4-5 5-6 6-6");
   });
 
+  it("R5 the opening 6-6 is turn 1 and every later turn, passes included, adds one", () => {
+    const result = startClassicMatch({ seed: seedWhere66IsAt(1), target: 100 });
+    if (!result.ok) throw new Error("expected start");
+    const passes = result.events.filter((e) => e.type === "PASSED").length;
+    expect(result.state.turnId).toBe(2 + passes);
+  });
+
   it("R5 a player's move is one PLAYED event with the seat, the tile and the end", () => {
     const result = play(start, 1, "4-5", "right");
     expect(result.events).toEqual([
@@ -311,16 +318,15 @@ describe("R6 placing a tile", () => {
   });
 
   // Interpretācija (02. daļa): uz tukšas virknes gals netiek ņemts vērā; pirmais kauliņš ir
-  // `left` un stāv ar mazāko skaitli pa kreisi.
-  it("R6 on an empty line any end is accepted as left, and the lower number lies on the left", () => {
-    const empty = playing({ hands: ["1-1", "5-2 6-6", "2-3", "4-4"], line: "", turn: 1 });
+  // `left` un stāv tā, kā spēlētājs to tur. Katrs izdalītais kauliņš ir "mazākais-lielākais"
+  // (`getFullSet`), tāpēc īstā spēlē mazākais skaitlis ir pa kreisi (pārbaudīts R4 testā).
+  it("R6 on an empty line any end is accepted as left, and the tile lies as held, whichever way it is named", () => {
+    const empty = playing({ hands: ["1-1", "2-5 6-6", "2-3", "4-4"], line: "", turn: 1 });
     const result = play(empty, 1, "5-2", "right");
     expect(lineText(playingPhase(accepted(result)).line)).toBe("2-5");
-    expect(result.events).toEqual([
-      { type: "PLAYED", seat: 1, tile: tile("5-2"), end: "left", source: "player" }
-    ]);
-    expect(legalPlays(tiles("5-2 6-6"), line(""))).toEqual([
-      { tile: tile("5-2"), end: "left" },
+    expect(result.events[0]).toEqual({ type: "PLAYED", seat: 1, tile: tile("2-5"), end: "left", source: "player" });
+    expect(legalPlays(tiles("2-5 6-6"), line(""))).toEqual([
+      { tile: tile("2-5"), end: "left" },
       { tile: tile("6-6"), end: "left" }
     ]);
   });
@@ -530,9 +536,11 @@ describe("R4 next round", () => {
     expect(phase).toMatchObject({ lead: 0, turn: 0, passesInRow: 0, line: { tiles: [] } });
     expect(legalPlays(phase.hands[0], phase.line)).toHaveLength(7);
 
-    const anyTile = phase.hands[0].find((t) => !(t.side1 === 6 && t.side2 === 6))!;
-    const opened = accepted(play(result.state, 0, `${anyTile.side1}-${anyTile.side2}`, "left"));
-    expect(playingPhase(opened).line.tiles).toHaveLength(1);
+    const anyTile = phase.hands[0].find((t) => t.side1 !== t.side2)!;
+    const opened = accepted(play(result.state, 0, `${anyTile.side2}-${anyTile.side1}`, "right"));
+    const low = Math.min(anyTile.side1, anyTile.side2);
+    const high = Math.max(anyTile.side1, anyTile.side2);
+    expect(lineText(playingPhase(opened).line)).toBe(`${low}-${high}`);
   });
 
   it("R4 every later round is a fresh deal of seed:round, 7 tiles each, and nobody plays for the lead", () => {

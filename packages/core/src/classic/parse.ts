@@ -45,10 +45,10 @@ function asTurnId(value: unknown): number | undefined {
   return Number.isSafeInteger(value) && Number(value) >= 0 ? Number(value) : undefined;
 }
 
-/** Mērķis 50..300 ar soli 50 (R11). */
+/** Mērķis 50..300 ar soli 50 (R11); robeža `min` pati ir soļa daudzkārtnis. */
 function isTarget(value: unknown): value is number {
   const { min, max, step } = CLASSIC_CONFIG.target;
-  return Number.isInteger(value) && Number(value) >= min && Number(value) <= max && (Number(value) - min) % step === 0;
+  return Number.isInteger(value) && Number(value) >= min && Number(value) <= max && Number(value) % step === 0;
 }
 
 export function parseClassicSetup(input: unknown): ClassicSetup | undefined {

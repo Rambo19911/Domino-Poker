@@ -36,13 +36,13 @@ function playsAt(tile: Tile, end: End, value: Pip): readonly Play[] {
  * Noliek atļautu gājienu (izsaucējs to jau pārbaudīja ar `legalPlays`). Jaunais kauliņš
  * pieskaras galam ar sakrītošo skaitli, otrs skaitlis kļūst par jauno galu. Dubultnieks
  * gala skaitli nemaina: tas stāv šķērsām un jaunus galus neatver (R6). Pirmais kauliņš
- * tukšā virknē stāv ar mazāko skaitli pa kreisi.
+ * tukšā virknē stāv tā, kā to tur roka (`side1` pa kreisi); izdalītie kauliņi visi ir
+ * "mazākais-lielākais", tāpēc spēlē mazākais skaitlis ir pa kreisi.
  */
 export function placeTile(line: Line, play: Play): Line {
   const ends = lineEnds(line);
-  const { side1, side2 } = play.tile;
   if (ends === null) {
-    return { tiles: [side1 <= side2 ? { left: side1, right: side2 } : { left: side2, right: side1 }] };
+    return { tiles: [{ left: play.tile.side1, right: play.tile.side2 }] };
   }
   if (play.end === "left") {
     return { tiles: [facing(play.tile, ends.left, "left"), ...line.tiles] };

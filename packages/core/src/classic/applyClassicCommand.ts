@@ -131,11 +131,9 @@ function dealHands(seed: string, round: number): Hands {
   return [hand(0), hand(1), hand(2), hand(3)];
 }
 
+/** R3: kam rokā 6-6. Visi 28 kauliņi ir izdalīti, tāpēc tieši vienam. */
 function holderOfOpening(hands: Hands): Seat {
-  return SEATS.reduce<Seat>(
-    (found, seat) => (hands[seat].some((t) => tileEquals(t, CLASSIC_CONFIG.openingTile)) ? seat : found),
-    0
-  );
+  return SEATS.reduce((found, seat) => (hands[seat].some((t) => tileEquals(t, CLASSIC_CONFIG.openingTile)) ? seat : found));
 }
 
 /** Raunda sākums: stāvoklis, tā `playing` fāze un notikums `ROUND_STARTED`. */
