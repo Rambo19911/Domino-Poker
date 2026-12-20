@@ -169,6 +169,13 @@ economy** on top, kept fully **server-authoritative** so it can't be cheated:
 Anonymous users have no wallet, can't join paid rooms, and earn nothing — the free game is
 never gated behind coins, and there is **no pay-to-win**: every cosmetic is just for looks.
 
+## Architecture
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="Screenshots/architecture-dark.svg">
+  <img src="Screenshots/architecture.svg" alt="Domino Poker architecture: players reach Caddy over HTTPS; Caddy serves the Next.js web app (with an offline Web Worker bot for single player) and the admin panel, and proxies /ws and the HTTP API to the Node server on :4000. Inside the server, the WebSocket gateway routes to multiplayer rooms and the Weekly Challenge, both using the shared game rules in packages/core; rooms and the HTTP API settle coins through the wallet; everything persists in PostgreSQL (SQLite in local dev). The HTTP API also calls Resend for account email and Google Translation for lobby chat." width="100%">
+</picture>
+
 ## How multiplayer works (architecture)
 
 ```
