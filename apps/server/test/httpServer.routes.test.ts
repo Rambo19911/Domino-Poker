@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AuthService } from "../src/auth/AuthService.js";
 import { DailyTaskService } from "../src/daily/DailyTaskService.js";
@@ -60,6 +60,7 @@ function optionsFor(handlers: Handlers, order: readonly Slot[]): HealthHttpServe
 const servers: ReturnType<typeof createHealthHttpServer>[] = [];
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await Promise.all(
     servers.splice(0).map(
       (server) =>
@@ -117,13 +118,15 @@ describe("API routing", () => {
     }
   });
 
-  it("asks no later module once one has answered", async () => {
+  it("asks no later module once one has answered, and logs no error", async () => {
+    const logged = vi.spyOn(console, "error");
     const calls: Slot[] = [];
     const base = await serve(allSlots((slot) => fake(slot, (path) => path === OWNED_PATH[slot], calls)));
 
     await answeredBy(base, OWNED_PATH.stats);
 
     expect(calls).toEqual(PRECEDENCE.slice(0, PRECEDENCE.indexOf("stats") + 1));
+    expect(logged).not.toHaveBeenCalled();
   });
 
   it("answers /health and /metrics itself, before any module", async () => {
@@ -133,6 +136,15 @@ describe("API routing", () => {
     expect((await fetch(`${base}/health`)).status).toBe(200);
     expect((await fetch(`${base}/metrics`)).status).toBe(200);
     expect(calls).toEqual([]);
+  });
+
+  it("leaves a /health or /metrics request that is not a GET to the modules", async () => {
+    const base = await serve(allSlots((slot) => fake(slot, () => true)));
+
+    for (const path of ["/health", "/metrics"]) {
+      const response = await fetch(`${base}${path}`, { method: "POST" });
+      expect(await response.json()).toEqual({ by: PRECEDENCE[0] });
+    }
   });
 
   it("answers 404 when no module claims the path", async () => {
@@ -153,7 +165,8 @@ describe("API routing", () => {
     await expect(response.json()).resolves.toEqual({ error: "Not found" });
   });
 
-  it.each(PRECEDENCE)("answers 500 and asks no later module when %s throws", async (thrower) => {
+  it.each(PRECEDENCE)("answers 500, logs it and asks no later module when %s throws", async (thrower) => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const calls: Slot[] = [];
     const base = await serve(
       allSlots((slot) =>
@@ -171,6 +184,7 @@ describe("API routing", () => {
     expect(response.status).toBe(500);
     await expect(response.json()).resolves.toEqual({ error: "internal_error" });
     expect(calls).toEqual(PRECEDENCE.slice(0, PRECEDENCE.indexOf(thrower) + 1));
+    expect(logged).toHaveBeenCalledWith("[http] api handler failed:", new Error("boom"));
   });
 
   it("keeps a module's own answer when it throws after answering", async () => {
