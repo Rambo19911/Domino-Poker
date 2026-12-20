@@ -56,12 +56,9 @@ export function line(text: string): Line {
   return { tiles: placed };
 }
 
-export function key(t: Tile): string {
+/** Kauliņa atslēga neatkarīgi no virziena; der arī kopīgajam `DominoTile` no izdales. */
+export function key(t: { readonly side1: number; readonly side2: number }): string {
   return t.side1 <= t.side2 ? `${t.side1}-${t.side2}` : `${t.side2}-${t.side1}`;
-}
-
-export function pips(hand: readonly Tile[]): number {
-  return hand.reduce((sum, t) => sum + t.side1 + t.side2, 0);
 }
 
 export interface PlayingFixture {
