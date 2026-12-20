@@ -17,7 +17,6 @@ import {
 } from "../lib/bot/difficulty";
 import { avatarUrl } from "../lib/auth/avatarUrl";
 import { titleLabel } from "../lib/auth/titleLabel";
-import type { AuthResult } from "../lib/auth/authApi";
 import { useAuthUser } from "../lib/auth/useAuthUser";
 import { CUP_ON } from "../lib/cup/cupSwitch";
 import { useCup } from "../lib/cup/useCup";
@@ -29,9 +28,10 @@ import { createBrowserConnection } from "../lib/live/browserConnection";
 import { LiveConnectionProvider } from "../lib/live/LiveConnection";
 import { applyGlassCss, glassCss, readGlassSettings } from "../lib/glass/settings";
 import { startLiquidGlass } from "../lib/glass/liquidGlass";
-import { apiSpComplete, apiSpStart, type SpGameResult, type SpStartResponse } from "../lib/sp/spReward";
+import { apiSpStart } from "../lib/sp/spReward";
 import { useAccountTheme } from "../lib/shell/useAccountTheme";
 import { useLocale } from "../lib/shell/useLocale";
+import { useSpReward } from "../lib/shell/useSpReward";
 import { setReloadSafe } from "../lib/pwa/reloadGate";
 import {
   readLocalStorage,
@@ -102,18 +102,10 @@ function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> })
   const [selectedRoundCount, setSelectedRoundCount] = useState(defaultRoundCount);
   const [selectedDifficulty, setSelectedDifficulty] = useState<BotDifficulty>(DEFAULT_DIFFICULTY);
   const [resetToken, setResetToken] = useState<string | null>(null);
-  // Fāze 2: SP balva. `spStartRef` tur /sp/start PIEPRASĪJUMU (promise), lai to var
-  // sagaidīt pie spēles beigām, pat ja tas vēl nav atrisinājies (īsa spēle). `spAward`
-  // ir piešķirtās monētas, ko GameEndDialog rāda kā "+N".
-  const spStartRef = useRef<Promise<AuthResult<SpStartResponse>> | null>(null);
-  const [spAward, setSpAward] = useState<number | null>(null);
   // Speciālā SP istaba (nedēļas boss uzdevumi): `null` = parasta spēle. Nosaka botu uzvedības +
   // raundus + epic budžetu, NEpārrakstot lietotāja pastāvīgo grūtību/raundu izvēli.
   const [spSpecial, setSpSpecial] = useState<SpSpecial | null>(null);
-  // Palielinās PĒC katras veiksmīgas /sp/complete → lobija dienas UN nedēļas uzdevumu progress
-  // atsvaidzinās, pat ja ekrāns atgriezās (remontējās) pirms ieraksta pabeigšanas. (MP progress
-  // atsvaidzinās, atgriežoties lobijā → LobbyScreen remounts → hooki fetcho pie mount.)
-  const [tasksRefreshSignal, setTasksRefreshSignal] = useState(0);
+  const sp = useSpReward(auth.getToken);
   const audio = useAudioSettings();
   // Weekly Cup: one copy of the cup above the screens (the lobby screen unmounts
   // when a game starts), asked for only while the lobby is shown.
@@ -133,7 +125,6 @@ function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> })
     wasAtTable.current = tableShown;
   }, [tableShown, cupArena.open, enterArena]);
   const refreshAuth = auth.refresh;
-  const getAuthToken = auth.getToken;
   const { locale, labels: t, changeLocale, register: registerWithCurrentLocale } = useLocale(auth);
 
   useAccountTheme(auth);
@@ -197,12 +188,9 @@ function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> })
   const startSinglePlayer = () => {
     audio.play("uiClick");
     // Fāze 2: ielogotam pieprasām vienreizēju balvas tokenu (grūtība momentuzņemta
-    // serverī). Glabājam PAŠU pieprasījumu, lai to var sagaidīt pie spēles beigām, pat
-    // ja īsa spēle beidzas pirms atbildes. Anonīmam izlaižam — spēlē, bet nesaņem neko.
-    setSpAward(null);
+    // serverī). Anonīmam izlaižam — spēlē, bet nesaņem neko.
+    sp.begin((token) => apiSpStart(token, selectedDifficulty, selectedRoundCount));
     setSpSpecial(null); // parasta spēle → notīra jebkuru iepriekšēju boss konfigurāciju
-    const token = getAuthToken();
-    spStartRef.current = token ? apiSpStart(token, selectedDifficulty, selectedRoundCount) : null;
     setScreen("game");
   };
 
@@ -213,50 +201,10 @@ function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> })
    */
   const startWeeklyBossRoom = (rounds: number) => {
     audio.play("uiClick");
-    setSpAward(null);
+    sp.begin((token) => apiSpStart(token, "epic", rounds, "weekly_bosses"));
     setSpSpecial({ rounds, behaviors: WEEKLY_BOSS_BEHAVIORS });
-    const token = getAuthToken();
-    spStartRef.current = token
-      ? apiSpStart(token, "epic", rounds, "weekly_bosses")
-      : null;
     setScreen("game");
   };
-
-  // Fāze 2 + statistika: SP spēle beigusies. VISIEM placement 1..4 sagaidām /sp/start
-  // atbildi un izsaucam `/sp/complete` (reģistrē statistiku + piešķir balvu 1./2. vietai;
-  // serveris piespiež grūtību+raundu skaitu+griestus). Bilance lobby atjaunojas pati.
-  const handleSpGameEnd = useCallback(
-    (result: SpGameResult): void => {
-      const startRequest = spStartRef.current;
-      const token = getAuthToken();
-      spStartRef.current = null; // viena izsaukuma sargs
-      if (!startRequest || !token || result.placement < 1 || result.placement > 4) {
-        return;
-      }
-      void startRequest
-        .then((startRes) =>
-          startRes.ok
-            ? apiSpComplete(token, {
-                gameToken: startRes.data.gameToken,
-                placement: result.placement,
-                bidMet: result.bidMet,
-                bidExceeded: result.bidExceeded,
-                bidMissed: result.bidMissed
-              })
-            : null
-        )
-        .then((completeRes) => {
-          if (completeRes && completeRes.ok) {
-            if (completeRes.data.coinsAwarded > 0) {
-              setSpAward(completeRes.data.coinsAwarded);
-            }
-            // Spēle ierakstīta → paziņo lobijam atsvaidzināt dienas + nedēļas uzdevumu progresu.
-            setTasksRefreshSignal((n) => n + 1);
-          }
-        });
-    },
-    [getAuthToken]
-  );
 
   const openMultiplayerLobby = () => {
     audio.play("uiClick");
@@ -310,10 +258,10 @@ function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> })
         humanProfile={humanProfile}
         labels={t}
         numberOfRounds={spSpecial ? spSpecial.rounds : selectedRoundCount}
-        spAward={spAward}
+        spAward={sp.award}
         isAuthed={auth.status === "authenticated"}
         getToken={auth.getToken}
-        onGameEnd={handleSpGameEnd}
+        onGameEnd={sp.finish}
         onExitToLobby={() => {
           setScreen("lobby");
         }}
@@ -345,7 +293,7 @@ function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> })
       cup={cup}
       cupArena={cupArena}
       cupTable={cupTable}
-      tasksRefreshSignal={tasksRefreshSignal}
+      tasksRefreshSignal={sp.tasksRefreshSignal}
       selectedRoundCount={selectedRoundCount}
       onRoundCountChange={setSelectedRoundCount}
       difficulty={selectedDifficulty}
