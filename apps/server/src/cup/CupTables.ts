@@ -19,7 +19,7 @@ import {
   type CupTableUpdate
 } from "./CupTableHost.js";
 import { failureKind } from "./failureKind.js";
-import { TableChat } from "./tableChat.js";
+import { TableChat } from "../chat/tableChat.js";
 
 /**
  * The cup's live tables and the connections of the accounts that sit at them.

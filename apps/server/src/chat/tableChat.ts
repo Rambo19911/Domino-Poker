@@ -1,6 +1,6 @@
 import { cup, type ChatMessage, type CupTableChatErrorCode } from "@domino-poker/shared";
 
-import { LobbyChat } from "../chat/LobbyChat.js";
+import { LobbyChat } from "./LobbyChat.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 
 /**
