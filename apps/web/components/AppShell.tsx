@@ -15,7 +15,6 @@ import {
   type BotBehaviorChoice,
   type BotDifficulty
 } from "../lib/bot/difficulty";
-import type { RegisterInput } from "../lib/auth/authApi";
 import { avatarUrl } from "../lib/auth/avatarUrl";
 import { titleLabel } from "../lib/auth/titleLabel";
 import type { AuthResult } from "../lib/auth/authApi";
@@ -33,12 +32,7 @@ import { applyGlassCss, glassCss, readGlassSettings } from "../lib/glass/setting
 import { startLiquidGlass } from "../lib/glass/liquidGlass";
 import { apiFetchOwned } from "../lib/store/storeApi";
 import { apiSpComplete, apiSpStart, type SpGameResult, type SpStartResponse } from "../lib/sp/spReward";
-import {
-  defaultLocale,
-  getAppStrings,
-  isLocale,
-  type Locale
-} from "../lib/i18n";
+import { useLocale } from "../lib/shell/useLocale";
 import { setReloadSafe } from "../lib/pwa/reloadGate";
 import {
   readLocalStorage,
@@ -77,7 +71,6 @@ type SpSpecial = {
   readonly behaviors: SeatTuple<BotBehaviorChoice>;
 };
 
-const localeStorageKey = "domino-poker-locale";
 /** SP botu grūtība saglabāta `localStorage` (kā locale), lai izvēle pārdzīvo lapas pārlādes. */
 const difficultyStorageKey = "domino-poker-difficulty";
 /** Saglabā, vai lietotājs bija MP lobby/spēlē, lai pēc refresh atgrieztos turp
@@ -107,7 +100,6 @@ export function AppShell() {
 
 function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> }) {
   const [screen, setScreen] = useState<AppScreen>("lobby");
-  const [locale, setLocale] = useState<Locale>(defaultLocale);
   const [selectedRoundCount, setSelectedRoundCount] = useState(defaultRoundCount);
   const [selectedDifficulty, setSelectedDifficulty] = useState<BotDifficulty>(DEFAULT_DIFFICULTY);
   const [resetToken, setResetToken] = useState<string | null>(null);
@@ -143,18 +135,7 @@ function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> })
   }, [tableShown, cupArena.open, enterArena]);
   const refreshAuth = auth.refresh;
   const getAuthToken = auth.getToken;
-  const t = getAppStrings(locale);
-  // localeRef vienmēr satur jaunāko locale (valodas-sync efekts to lasa bez `locale`
-  // deps, lai changeLocale nestartētu lieku cikla atkārtojumu).
-  const localeRef = useRef(locale);
-
-  useEffect(() => {
-    localeRef.current = locale;
-  }, [locale]);
-
-  useEffect(() => {
-    document.documentElement.lang = t.localeCode;
-  }, [t.localeCode]);
+  const { locale, labels: t, changeLocale, register: registerWithCurrentLocale } = useLocale(auth);
 
   // Fāze 5.5 — post-paint FPS zonde: ja aktīvā animētā tēma krīt zem sliekšņa, pārslēdz uz
   // statisku posteri (papildina bootstrap pre-paint heiristikas). Vienreiz uz mount.
@@ -192,31 +173,11 @@ function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> })
   }, [auth.status, auth.user?.id, getAuthToken]);
 
   useEffect(() => {
-    const storedLocale = readLocalStorage(localeStorageKey);
-    if (storedLocale && isLocale(storedLocale)) {
-      setLocale(storedLocale);
-    }
-  }, []);
-
-  useEffect(() => {
     const storedDifficulty = readLocalStorage(difficultyStorageKey);
     if (storedDifficulty && isBotDifficulty(storedDifficulty)) {
       setSelectedDifficulty(storedDifficulty);
     }
   }, []);
-
-  // Leaderboard fāze (F7): ielogota konta serverī saglabāto valodu pielieto UI
-  // locale-am sesijas iegūšanas brīžos (mount/login → `auth.language` ielādējas).
-  // NE pie `changeLocale` (tas pats raksta localStorage + PATCH) un NE pie `refresh`
-  // (applyLanguage:false), tāpēc bez cikla. `localeRef` lasa pašreizējo bez deps.
-  useEffect(() => {
-    if (auth.status !== "authenticated" || auth.language === null) return;
-    if (!isLocale(auth.language)) return;
-    if (localeRef.current !== auth.language) {
-      setLocale(auth.language);
-      writeLocalStorage(localeStorageKey, auth.language);
-    }
-  }, [auth.status, auth.language]);
 
   // Pēc refresh atgriežamies MP lobby, ja lietotājs tur bija — tad MultiplayerLobby
   // mountējas, MP klients pārsavienojas, un serveris atjauno istabu/spēli (9.2).
@@ -255,36 +216,10 @@ function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> })
     setReloadSafe(resetToken === null && screen === "lobby" && !atCupTable);
   }, [resetToken, screen, atCupTable]);
 
-  const changeLocale = (nextLocale: Locale) => {
-    setLocale(nextLocale);
-    writeLocalStorage(localeStorageKey, nextLocale);
-    // Ielogotam: persistē izvēli serverī (anonīmam `setLanguage` ir no-op).
-    if (auth.status === "authenticated") {
-      auth.setLanguage(nextLocale);
-    }
-  };
-
   const changeDifficulty = (nextDifficulty: BotDifficulty) => {
     setSelectedDifficulty(nextDifficulty);
     writeLocalStorage(difficultyStorageKey, nextDifficulty);
   };
-
-  // Jaunam kontam reģistrācijas brīdī persistē PAŠREIZĒJO locale serverī — citādi
-  // serveris noklusē "en", un vēlāka login/atgriešanās pārslēgtu lietotāja izvēlēto
-  // valodu (F7). `AuthDialog` paliek "dumjš" — politika dzīvo šeit.
-  // Stabili auth metožu refi (useAuthUser tos memoizē) — destrukturēti, lai
-  // exhaustive-deps ir apmierināts bez visa `auth` objekta deps.
-  const { register: registerAccount, setLanguage: persistLanguage } = auth;
-  const registerWithCurrentLocale = useCallback(
-    async (input: RegisterInput) => {
-      const result = await registerAccount(input);
-      if (result.ok) {
-        persistLanguage(localeRef.current);
-      }
-      return result;
-    },
-    [registerAccount, persistLanguage]
-  );
 
   const startSinglePlayer = () => {
     audio.play("uiClick");
