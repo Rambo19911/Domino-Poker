@@ -70,6 +70,12 @@ type LobbyAuth = Pick<
 >;
 
 /**
+ * The dialogs the lobby opens over itself, one at a time. The cup's layer is not
+ * one of them: it follows the address (`useCupArena`), and a dialog can lie over it.
+ */
+type LobbyDialog = "settings" | "rules" | "leaderboard" | "tasks" | "store" | "slots" | "auth";
+
+/**
  * SP galvenais lobby ekrāns: virsraksts + profila/riteņa saturs + iestatījumu/
  * noteikumu/auth dialogi. Dialogu atvērtības stāvoklis ir lokāls šim ekrānam
  * (`AppShell` paliek tikai router + sesijas persistence). Ekrāna pārslēgšana un
@@ -114,13 +120,13 @@ export function LobbyScreen({
   readonly onPlayWeeklyBoss: (rounds: number) => void;
   readonly onLocaleChange: (locale: Locale) => void;
 }) {
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [rulesOpen, setRulesOpen] = useState(false);
-  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
-  const [dailyOpen, setDailyOpen] = useState(false);
-  const [storeOpen, setStoreOpen] = useState(false);
-  const [slotsOpen, setSlotsOpen] = useState(false);
-  const [authOpen, setAuthOpen] = useState(false);
+  const [dialog, setDialog] = useState<LobbyDialog | null>(null);
+  const openDialog = (next: LobbyDialog): void => {
+    audio.play("uiClick");
+    setDialog(next);
+  };
+  // A dialog closes only itself: one still leaving must not close the one that replaced it.
+  const closeDialog = (which: LobbyDialog) => (): void => setDialog((shown) => (shown === which ? null : shown));
 
   const isAuthed = auth.status === "authenticated";
   // Publiskā satura valoda: 21 UI valoda sašaurināta uz divām indeksējamām (sk. 8.3).
@@ -130,8 +136,9 @@ export function LobbyScreen({
   // bet JAU ATVĒRTS dialogs jāaizver arī tad, ja logs sarūk vai sesija beidzas — spēle
   // liek īstas monētas, tāpēc to nedrīkst atstāt lietojamu ārpus saviem vārtiem.
   const slotsAvailable = useSlotsAvailable();
+  const slotsOpen = dialog === "slots";
   useEffect(() => {
-    if (slotsOpen && (!slotsAvailable || !isAuthed)) setSlotsOpen(false);
+    if (slotsOpen && (!slotsAvailable || !isAuthed)) setDialog(null);
   }, [slotsOpen, slotsAvailable, isAuthed]);
   // Dienas uzdevumi tikai ielogotiem. Fetch pie mount (lobija atgriešanās pēc SP spēles
   // remontē šo ekrānu → progress atsvaidzinās); ikona pulsē, kad kāda balva savācama.
@@ -140,10 +147,7 @@ export function LobbyScreen({
   // Ikona pulsē, ja KĀDA no dienas/nedēļas balvām ir savācama.
   const anyTaskClaimable = daily.anyClaimable || weekly.anyClaimable;
 
-  const openAuth = () => {
-    audio.play("uiClick");
-    setAuthOpen(true);
-  };
+  const openAuth = () => openDialog("auth");
 
   // Weekly Cup: a branch on the wheel while there is a cup, and its layer over the lobby.
   const cupNow = cup.data.status === "ready" ? cup.data.cup : null;
@@ -191,10 +195,7 @@ export function LobbyScreen({
           className="lobbyHelpButton"
           label={t.rules}
           title={t.rules}
-          onClick={() => {
-            audio.play("uiClick");
-            setRulesOpen(true);
-          }}
+          onClick={() => openDialog("rules")}
         >
           <HelpIcon />
         </IconButton>
@@ -202,10 +203,7 @@ export function LobbyScreen({
           className="lobbyLeaderboardButton"
           label={t.leaderboard}
           title={t.leaderboard}
-          onClick={() => {
-            audio.play("uiClick");
-            setLeaderboardOpen(true);
-          }}
+          onClick={() => openDialog("leaderboard")}
         >
           <TrophyIcon />
         </IconButton>
@@ -217,10 +215,7 @@ export function LobbyScreen({
             label={t.tasks}
             title={t.tasks}
             data-claimable={anyTaskClaimable || undefined}
-            onClick={() => {
-              audio.play("uiClick");
-              setDailyOpen(true);
-            }}
+            onClick={() => openDialog("tasks")}
           >
             <DailyTasksIcon />
           </IconButton>
@@ -229,10 +224,7 @@ export function LobbyScreen({
           className="lobbyStoreButton"
           label={t.store}
           title={t.store}
-          onClick={() => {
-            audio.play("uiClick");
-            setStoreOpen(true);
-          }}
+          onClick={() => openDialog("store")}
         >
           <StoreIcon />
         </IconButton>
@@ -241,10 +233,7 @@ export function LobbyScreen({
             className="lobbySlotsButton"
             label={t.slots}
             title={t.slots}
-            onClick={() => {
-              audio.play("uiClick");
-              setSlotsOpen(true);
-            }}
+            onClick={() => openDialog("slots")}
           >
             <SlotsIcon />
           </IconButton>
@@ -252,10 +241,7 @@ export function LobbyScreen({
         <IconButton
           className="lobbySettingsButton"
           label={t.settings}
-          onClick={() => {
-            audio.play("uiClick");
-            setSettingsOpen(true);
-          }}
+          onClick={() => openDialog("settings")}
         >
           <SettingsIcon />
         </IconButton>
@@ -336,36 +322,36 @@ export function LobbyScreen({
         </ul>
       </aside>
 
-      <Presence open={settingsOpen}>
+      <Presence open={dialog === "settings"}>
         <SettingsDialog
           audio={audio}
           labels={t}
           locale={locale}
           difficulty={difficulty}
           onDifficultyChange={onDifficultyChange}
-          onClose={() => setSettingsOpen(false)}
+          onClose={closeDialog("settings")}
           onLocaleChange={onLocaleChange}
         />
       </Presence>
 
-      <Presence open={rulesOpen}>
+      <Presence open={dialog === "rules"}>
         <RulesDialog
           audio={audio}
           labels={t}
-          onClose={() => setRulesOpen(false)}
+          onClose={closeDialog("rules")}
         />
       </Presence>
 
-      <Presence open={leaderboardOpen}>
+      <Presence open={dialog === "leaderboard"}>
         <LeaderboardDialog
           audio={audio}
           labels={t}
           getToken={auth.getToken}
-          onClose={() => setLeaderboardOpen(false)}
+          onClose={closeDialog("leaderboard")}
         />
       </Presence>
 
-      <Presence open={dailyOpen}>
+      <Presence open={dialog === "tasks"}>
         <DailyTasksDialog
           audio={audio}
           labels={t}
@@ -374,45 +360,42 @@ export function LobbyScreen({
           weeklyState={weekly.state}
           weeklyClaim={weekly.claim}
           onPlayWeekly={(rounds) => {
-            setDailyOpen(false);
+            closeDialog("tasks")();
             onPlayWeeklyBoss(rounds);
           }}
           onBalanceChange={auth.applyBalance}
-          onClose={() => setDailyOpen(false)}
+          onClose={closeDialog("tasks")}
         />
       </Presence>
 
-      <Presence open={storeOpen}>
+      <Presence open={dialog === "store"}>
         <StoreDialog
           audio={audio}
           labels={t}
-          onClose={() => setStoreOpen(false)}
+          onClose={closeDialog("store")}
           getToken={auth.getToken}
           balance={auth.balance}
           isAuthed={isAuthed}
           onBalanceChange={auth.applyBalance}
-          onRequireLogin={() => {
-            setStoreOpen(false);
-            openAuth();
-          }}
+          onRequireLogin={openAuth}
         />
       </Presence>
 
-      <Presence open={slotsOpen}>
+      <Presence open={dialog === "slots"}>
         <SlotsDialog
           audio={audio}
           labels={t}
           getToken={auth.getToken}
           balance={auth.balance}
           onBalanceChange={auth.applyBalance}
-          onClose={() => setSlotsOpen(false)}
+          onClose={closeDialog("slots")}
         />
       </Presence>
 
       {/* PWA instalēšanas piedāvājums — tikai galvenajā lobby, nekad spēles laikā.
           Paslēpts, kamēr atvērts kāds dialogs (banneris ir virs modālā fona slāņa
           un citādi paliktu klikšķināms ārpus modālā konteksta). */}
-      {!settingsOpen && !rulesOpen && !leaderboardOpen && !dailyOpen && !storeOpen && !slotsOpen && !authOpen && !cupArenaOpen ? (
+      {dialog === null && !cupArenaOpen ? (
         <InstallPrompt labels={t} />
       ) : null}
 
@@ -432,14 +415,11 @@ export function LobbyScreen({
           table={cupTable}
           onClose={leaveCupArena}
           onLogin={openAuth}
-          onOpenStore={() => {
-            audio.play("uiClick");
-            setStoreOpen(true);
-          }}
+          onOpenStore={() => openDialog("store")}
         />
       </Presence>
 
-      <Presence open={authOpen}>
+      <Presence open={dialog === "auth"}>
         <AuthDialog
           labels={t}
           locale={locale}
@@ -455,7 +435,7 @@ export function LobbyScreen({
           onBalanceChange={auth.applyBalance}
           usernameLocked={cup.data.status === "ready" && cup.data.cup.nameFrozen ? cupTexts(locale)("ttNameFrozen") : null}
           playClick={() => audio.play("uiClick")}
-          onClose={() => setAuthOpen(false)}
+          onClose={closeDialog("auth")}
         />
       </Presence>
     </main>
