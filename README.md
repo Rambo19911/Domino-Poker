@@ -9,7 +9,7 @@ installable web app that works on desktop and mobile.
 **▶ Play it live: [domino-poker.com](https://domino-poker.com/)**
 &nbsp;·&nbsp; **▶ Watch the gameplay video: [youtu.be/QoCuoa6lhTo](https://youtu.be/QoCuoa6lhTo)**
 
-![Domino Poker main menu](Screenshots/main-menu.png)
+<a href="https://domino-poker.com/"><img src="Screenshots/main-menu.png" alt="Domino Poker main menu — play it live at domino-poker.com" width="240"></a>
 
 > **Status.** This is the codebase behind [domino-poker.com](https://domino-poker.com/) — a
 > complete, playable game that is actively maintained and refined. `main` holds the core
@@ -19,7 +19,7 @@ installable web app that works on desktop and mobile.
 
 ## Watch it in action
 
-[![Watch the Domino Poker gameplay video on YouTube](https://img.youtube.com/vi/QoCuoa6lhTo/maxresdefault.jpg)](https://youtu.be/QoCuoa6lhTo)
+<a href="https://youtu.be/QoCuoa6lhTo"><img src="https://img.youtube.com/vi/QoCuoa6lhTo/mqdefault.jpg" alt="Watch the Domino Poker gameplay video on YouTube" width="240"></a>
 
 > ▶ A quick walkthrough of single-player, multiplayer, and the in-game store —
 > [watch it on YouTube](https://youtu.be/QoCuoa6lhTo).
