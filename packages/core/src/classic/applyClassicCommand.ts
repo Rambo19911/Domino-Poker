@@ -2,7 +2,7 @@ import { tileEquals } from "../dominoTile";
 import { shuffleMultiplayerDominoSet } from "../multiplayer/determinism";
 import { CLASSIC_CONFIG } from "./config";
 import { isTile, parseClassicCommand, parseClassicSetup } from "./parse";
-import { legalPlays, placeTile, roundGain } from "./rules";
+import { handPips, legalPlays, placeTile, roundGain } from "./rules";
 import type {
   ClassicCommand,
   ClassicError,
@@ -61,6 +61,9 @@ export function applyClassicCommand(state: ClassicState, input: unknown): Classi
   if (command === undefined) {
     return reject(state, "invalid_command", "The command is not a valid PLAY, TIMEOUT or NEXT_ROUND.");
   }
+  if (command.type === "NEXT_ROUND") {
+    return applyNextRound(state);
+  }
   if (command.type !== "PLAY") {
     return reject(state, "wrong_phase", "Not implemented yet.");
   }
@@ -68,6 +71,15 @@ export function applyClassicCommand(state: ClassicState, input: unknown): Classi
     return reject(state, "wrong_phase", "Nobody can play now: the round is over.");
   }
   return applyPlay(state, state.phase, command);
+}
+
+/** `roundOver` → jauns raunds ar `nextLead` (R4). Spēles laikā un pēc spēles beigām atsaka. */
+function applyNextRound(state: ClassicState): ClassicResult {
+  if (state.phase.kind !== "roundOver") {
+    return reject(state, "wrong_phase", "NEXT_ROUND is only allowed between rounds.");
+  }
+  const lead = state.phase.nextLead;
+  return accept(beginRound(state, state.round + 1, () => lead));
 }
 
 function applyPlay(
@@ -165,7 +177,7 @@ function pass(state: ClassicState, phase: PlayingPhase, earlier: readonly Classi
   const passes = NEXT_PASSES[phase.passesInRow];
   const events: readonly ClassicEvent[] = [...earlier, { type: "PASSED", seat: phase.turn }];
   if (passes === null) {
-    throw new Error("blocked: unit 4");
+    return finishRound(state, phase, blockedResult(phase), events);
   }
   return advance(state, { ...phase, passesInRow: passes }, events);
 }
@@ -185,6 +197,17 @@ function finishRound(
     phase: { kind: "roundOver", result, nextLead: nextLeadAfter(phase.lead, result) }
   };
   return { state: ended, events: [...earlier, { type: "ROUND_ENDED", round: state.round, result, totals }] };
+}
+
+/** R9: aizsprostotā raundā uzvar vienīgā mazākā roka; ja mazākā ir vairākiem, neizšķirts. */
+function blockedResult(phase: PlayingPhase): RoundResult {
+  const { hands, line } = phase;
+  const winner = SEATS.find((seat) =>
+    SEATS.every((other) => other === seat || handPips(hands[other]) > handPips(hands[seat]))
+  );
+  return winner === undefined
+    ? { kind: "blockedTie", hands, line }
+    : { kind: "blocked", winner, gain: roundGain(hands, winner), hands, line };
 }
 
 function addGain(totals: Totals, result: RoundResult): Totals {

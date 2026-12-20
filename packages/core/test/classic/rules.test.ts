@@ -426,3 +426,145 @@ describe("R8a R10 going out", () => {
     expect(result.state).toBe(over);
   });
 });
+
+/** NEXT_ROUND tā, kā to sūta serveris pēc `roundPauseMs` vai SP pārlūks. */
+function nextRound(state: ClassicState): ClassicResult {
+  return applyClassicCommand(state, { type: "NEXT_ROUND" });
+}
+
+describe("R8b R9 blocked round", () => {
+  // Vieta 0 liek 3-0 → gali 3/0. Nevienam citam nav ne 3, ne 0, un pašai vietai 0 arī ne.
+  it("R8b three passes in a row do not end the round", () => {
+    const state = playing({ hands: ["3-0 0-1", "2-4", "4-5", "6-6"], line: "3-3", turn: 0 });
+    const result = play(state, 0, "3-0", "right");
+    expect(result.events.map((e) => e.type)).toEqual(["PLAYED", "PASSED", "PASSED", "PASSED"]);
+    expect(playingPhase(result.state).turn).toBe(0);
+    expect(playingPhase(result.state).passesInRow).toBe(3);
+  });
+
+  it("R9 tie for lowest hand: nobody scores (hands 6, 6, 9, 14)", () => {
+    const state = playing({
+      hands: ["3-0 1-5", "2-4", "4-5", "6-6 1-1"],
+      line: "3-3",
+      turn: 0,
+      lead: 2,
+      round: 4,
+      totals: [20, 30, 0, 12]
+    });
+    const result = play(state, 0, "3-0", "right");
+
+    expect(result.events.map((e) => e.type)).toEqual([
+      "PLAYED",
+      "PASSED",
+      "PASSED",
+      "PASSED",
+      "PASSED",
+      "ROUND_ENDED"
+    ]);
+    expect(result.events.filter((e) => e.type === "PASSED")).toEqual([
+      { type: "PASSED", seat: 1 },
+      { type: "PASSED", seat: 2 },
+      { type: "PASSED", seat: 3 },
+      { type: "PASSED", seat: 0 }
+    ]);
+    expect(result.state.phase).toEqual({
+      kind: "roundOver",
+      nextLead: 3,
+      result: {
+        kind: "blockedTie",
+        hands: [tiles("1-5"), tiles("2-4"), tiles("4-5"), tiles("6-6 1-1")],
+        line: line("3-3 3-0")
+      }
+    });
+    expect(result.state.totals).toEqual([20, 30, 0, 12]);
+    expect(result.state.gains).toEqual([{ round: 4, seat: null, gain: 0 }]);
+  });
+
+  it("R9 R10 blocked: the lowest hand wins and gets the other three hands, its own pips are not taken off", () => {
+    // Beigās: vieta 0 = 9 (4-5), vieta 1 = 6 (2-4), vieta 2 = 2 (1-1), vieta 3 = 18 (6-6 1-5).
+    const state = playing({
+      hands: ["3-0 4-5", "2-4", "1-1", "6-6 1-5"],
+      line: "3-3",
+      turn: 0,
+      lead: 0,
+      totals: [0, 0, 40, 0]
+    });
+    const result = play(state, 0, "3-0", "right");
+
+    expect(result.state.phase).toEqual({
+      kind: "roundOver",
+      nextLead: 2,
+      result: {
+        kind: "blocked",
+        winner: 2,
+        gain: 33,
+        hands: [tiles("4-5"), tiles("2-4"), tiles("1-1"), tiles("6-6 1-5")],
+        line: line("3-3 3-0")
+      }
+    });
+    expect(result.state.totals).toEqual([0, 0, 73, 0]);
+    expect(result.state.gains).toEqual([{ round: 2, seat: 2, gain: 33 }]);
+  });
+});
+
+describe("R4 next round", () => {
+  const tie = accepted(
+    play(
+      playing({ hands: ["3-0 1-5", "2-4", "4-5", "6-6 1-1"], line: "3-3", turn: 0, lead: 2, round: 4 }),
+      0,
+      "3-0",
+      "right"
+    )
+  );
+
+  it("R4 the winner of the last round starts the next one and may start with any tile", () => {
+    const won = accepted(
+      play(playing({ hands: ["3-0", "6-6", "4-5", "6-5 1-1"], line: "2-3", turn: 0, lead: 3, round: 2 }), 0, "3-0", "right")
+    );
+    const result = nextRound(won);
+    const phase = playingPhase(result.state);
+
+    expect(result.events).toEqual([{ type: "ROUND_STARTED", round: 3, lead: 0 }]);
+    expect(result.state.round).toBe(3);
+    expect(result.state.turnId).toBe(won.turnId + 1);
+    expect(phase).toMatchObject({ lead: 0, turn: 0, passesInRow: 0, line: { tiles: [] } });
+    expect(legalPlays(phase.hands[0], phase.line)).toHaveLength(7);
+
+    const anyTile = phase.hands[0].find((t) => !(t.side1 === 6 && t.side2 === 6))!;
+    const opened = accepted(play(result.state, 0, `${anyTile.side1}-${anyTile.side2}`, "left"));
+    expect(playingPhase(opened).line.tiles).toHaveLength(1);
+  });
+
+  it("R4 every later round is a fresh deal of seed:round, 7 tiles each, and nobody plays for the lead", () => {
+    const result = nextRound(tie);
+    const deck = shuffleMultiplayerDominoSet("golden:5");
+    const dealt = [0, 1, 2, 3].map((seat) => deck.slice(seat * 7, seat * 7 + 7).map(key));
+
+    expect(playingPhase(result.state).hands.map((hand) => hand.map(key))).toEqual(dealt);
+    expect(result.events.map((e) => e.type)).toEqual(["ROUND_STARTED"]);
+  });
+
+  // Interpretācija: "nākamais spēlētājs pēc iepriekšējā sācēja" = iepriekšējā raunda sācējs + 1
+  // pulksteņrādītāja virzienā, arī ja arī iepriekšējais raunds beidzās neizšķirti.
+  it("R4 after a tie the player after the previous lead starts (lead 2 → 3, lead 3 → 0)", () => {
+    expect(playingPhase(accepted(nextRound(tie))).lead).toBe(3);
+
+    const tieAfterLead3 = accepted(
+      play(
+        playing({ hands: ["3-0 1-5", "2-4", "4-5", "6-6 1-1"], line: "3-3", turn: 0, lead: 3 }),
+        0,
+        "3-0",
+        "right"
+      )
+    );
+    expect(tieAfterLead3.phase).toMatchObject({ kind: "roundOver", nextLead: 0 });
+    expect(playingPhase(accepted(nextRound(tieAfterLead3))).lead).toBe(0);
+  });
+
+  it("R4 NEXT_ROUND during a round is refused with wrong_phase", () => {
+    const state = playing({ hands: ["3-0 1-5", "2-4", "4-5", "6-6 1-1"], line: "3-3", turn: 0 });
+    const result = nextRound(state);
+    expect(errorCodes(result)).toEqual(["wrong_phase"]);
+    expect(result.state).toBe(state);
+  });
+});
