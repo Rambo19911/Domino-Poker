@@ -90,3 +90,6 @@ Thumbs.db
 
 # Docker test accounts with local passwords; the shape is in deploy/docker.seed.example.json
 deploy/docker.seed.json
+
+# unclebob crapper/dryer/mutator output
+.metrics/
