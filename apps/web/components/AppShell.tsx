@@ -27,11 +27,10 @@ import { useLiveConnection } from "../lib/live/LiveConnection";
 import { CupTableScreen } from "./cup/table/CupTableScreen";
 import { createBrowserConnection } from "../lib/live/browserConnection";
 import { LiveConnectionProvider } from "../lib/live/LiveConnection";
-import { reconcileStoredTheme, startMotionFpsProbe } from "../lib/theme";
 import { applyGlassCss, glassCss, readGlassSettings } from "../lib/glass/settings";
 import { startLiquidGlass } from "../lib/glass/liquidGlass";
-import { apiFetchOwned } from "../lib/store/storeApi";
 import { apiSpComplete, apiSpStart, type SpGameResult, type SpStartResponse } from "../lib/sp/spReward";
+import { useAccountTheme } from "../lib/shell/useAccountTheme";
 import { useLocale } from "../lib/shell/useLocale";
 import { setReloadSafe } from "../lib/pwa/reloadGate";
 import {
@@ -137,11 +136,7 @@ function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> })
   const getAuthToken = auth.getToken;
   const { locale, labels: t, changeLocale, register: registerWithCurrentLocale } = useLocale(auth);
 
-  // Fāze 5.5 — post-paint FPS zonde: ja aktīvā animētā tēma krīt zem sliekšņa, pārslēdz uz
-  // statisku posteri (papildina bootstrap pre-paint heiristikas). Vienreiz uz mount.
-  useEffect(() => {
-    startMotionFpsProbe();
-  }, []);
+  useAccountTheme(auth);
 
   // Šķidrais stikls: pielieto iestatījumus (arī vecā "Dark glass" migrāciju) un palaiž
   // lēcas runtime, kas lauž fonu zem VISIEM stikla elementiem (sk. `lib/glass/`).
@@ -149,28 +144,6 @@ function AppScreens({ auth }: { readonly auth: ReturnType<typeof useAuthUser> })
     applyGlassCss(glassCss(readGlassSettings()));
     return startLiquidGlass();
   }, []);
-
-  // P2 (Codex) — account-bound tēmas saskaņošana app-shell līmenī, NEatkarīgi no tā, vai
-  // Personalization tabs ir atvērts. Uz katru auth identitātes maiņu (login/logout/konta
-  // maiņa) pārbauda īpašumtiesības un atstata nepiederošu maksas tēmu uz Default. Pre-paint
-  // bootstrap tēmu pielieto optimistiski; šis to koriģē, tiklīdz īpašumtiesības zināmas.
-  useEffect(() => {
-    if (auth.status === "loading") return; // identitāte vēl nezināma — negaidīti neatstatām
-    if (auth.status === "anonymous") {
-      reconcileStoredTheme([]); // anon neko nepieder → maksas tēma atkrīt uz Default
-      return;
-    }
-    const token = getAuthToken();
-    if (!token) return;
-    let cancelled = false;
-    void apiFetchOwned(token).then((result) => {
-      if (cancelled || !result.ok) return;
-      reconcileStoredTheme(result.data.owned);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [auth.status, auth.user?.id, getAuthToken]);
 
   useEffect(() => {
     const storedDifficulty = readLocalStorage(difficultyStorageKey);
