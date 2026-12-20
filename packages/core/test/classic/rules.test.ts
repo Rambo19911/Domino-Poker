@@ -172,6 +172,10 @@ describe("R11 target at the start", () => {
     }
   });
 
+  it("R11 any non-empty seed starts a match, even one character long", () => {
+    expect(startClassicMatch({ seed: "x", target: 100 }).ok).toBe(true);
+  });
+
   it("R11 a missing or empty seed and a malformed setup are refused", () => {
     expect(codes(startClassicMatch({ seed: "", target: 100 }))).toEqual(["invalid_setup"]);
     expect(codes(startClassicMatch({ seed: 7, target: 100 }))).toEqual(["invalid_setup"]);

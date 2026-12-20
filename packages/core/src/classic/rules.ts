@@ -8,8 +8,12 @@ import type { End, Hand, Hands, Line, Pip, PlacedTile, Play, Seat, Tile } from "
 /** Virknes vaļējo galu skaitļi; `null` uz tukšas virknes. */
 export function lineEnds(line: Line): { readonly left: Pip; readonly right: Pip } | null {
   const first = line.tiles[0];
+  if (first === undefined) {
+    return null;
+  }
+  // Virkne nav tukša, tāpēc pēdējais kauliņš ir; `first` aizstāj to tikai tipu dēļ.
   const last = line.tiles[line.tiles.length - 1];
-  return first === undefined || last === undefined ? null : { left: first.left, right: last.right };
+  return { left: first.left, right: (last === undefined ? first : last).right };
 }
 
 /**
