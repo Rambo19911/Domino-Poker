@@ -35,16 +35,18 @@ describe("auth HTTP routes (integration)", () => {
     usernameChanged = [];
     frozen = new Set();
     server = createHealthHttpServer({
-      authHandler: createAuthHandler({
-        auth,
-        leaderboard,
-        webOrigins: [ORIGIN],
-        clock: () => Date.now(),
-        dev: true,
-        trustProxy: false,
-        onUsernameChanged: (userId) => usernameChanged.push(userId),
-        nameFrozen: (userId) => Promise.resolve(frozen.has(userId))
-      })
+      apiHandlers: [
+        createAuthHandler({
+          auth,
+          leaderboard,
+          webOrigins: [ORIGIN],
+          clock: () => Date.now(),
+          dev: true,
+          trustProxy: false,
+          onUsernameChanged: (userId) => usernameChanged.push(userId),
+          nameFrozen: (userId) => Promise.resolve(frozen.has(userId))
+        })
+      ]
     });
     await new Promise<void>((resolve) => server.listen(0, resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -508,14 +510,16 @@ describe("auth HTTP routes (integration)", () => {
         refreshMs: 0
       });
       proxied = createHealthHttpServer({
-        authHandler: createAuthHandler({
-          auth,
-          leaderboard,
-          webOrigins: [ORIGIN],
-          clock: () => Date.now(),
-          dev: true,
-          trustProxy: true
-        })
+        apiHandlers: [
+          createAuthHandler({
+            auth,
+            leaderboard,
+            webOrigins: [ORIGIN],
+            clock: () => Date.now(),
+            dev: true,
+            trustProxy: true
+          })
+        ]
       });
       await new Promise<void>((resolve) => proxied.listen(0, resolve));
       proxiedBase = `http://127.0.0.1:${(proxied.address() as AddressInfo).port}`;

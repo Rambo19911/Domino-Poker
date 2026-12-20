@@ -29,8 +29,10 @@ describe("SP reward HTTP routes (integration)", () => {
     const tokens = new SpRewardTokens({ store: storage, clock, ttlMs: 30 * 60 * 1000, maxPerUser: 3, createId: idFactory() });
     const stats = new PlayerStatsService({ store: storage });
     server = createHealthHttpServer({
-      authHandler: createAuthHandler({ auth, wallet, webOrigins: [ORIGIN], clock, dev: true, trustProxy: false }),
-      spRewardHandler: createSpRewardHandler({ auth, wallet, tokens, stats, webOrigins: [ORIGIN], clock, dev: true })
+      apiHandlers: [
+        createSpRewardHandler({ auth, wallet, tokens, stats, webOrigins: [ORIGIN], clock, dev: true }),
+        createAuthHandler({ auth, wallet, webOrigins: [ORIGIN], clock, dev: true, trustProxy: false })
+      ]
     });
     await new Promise<void>((resolve) => server.listen(0, resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

@@ -35,15 +35,17 @@ describeIfPostgres("Weekly Cup HTTP routes (real PostgreSQL)", () => {
     const service = await world.instance();
     await service.wake();
     server = createHealthHttpServer({
-      cupHandler: createCupHandler({
-        auth,
-        service,
-        webOrigins: [ORIGIN],
-        clock,
-        dev: false,
-        trustProxy: false,
-        limits: { views: 50, commands: 12 }
-      })
+      apiHandlers: [
+        createCupHandler({
+          auth,
+          service,
+          webOrigins: [ORIGIN],
+          clock,
+          dev: false,
+          trustProxy: false,
+          limits: { views: 50, commands: 12 }
+        })
+      ]
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

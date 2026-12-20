@@ -41,8 +41,10 @@ describe("Daily task HTTP routes (integration)", () => {
     // launchEpochMs=0 → logs = šodienas UTC diena (bez launch clamp testā).
     const daily = new DailyTaskService({ stats: storage, wallet, clock, launchEpochMs: 0 });
     server = createHealthHttpServer({
-      authHandler: createAuthHandler({ auth, wallet, webOrigins: [ORIGIN], clock, dev: true, trustProxy: false }),
-      dailyHandler: createDailyTaskHandler({ auth, daily, webOrigins: [ORIGIN], clock, dev: true })
+      apiHandlers: [
+        createDailyTaskHandler({ auth, daily, webOrigins: [ORIGIN], clock, dev: true }),
+        createAuthHandler({ auth, wallet, webOrigins: [ORIGIN], clock, dev: true, trustProxy: false })
+      ]
     });
     await new Promise<void>((resolve) => server.listen(0, resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

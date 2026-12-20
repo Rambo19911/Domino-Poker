@@ -26,8 +26,10 @@ describe("Store HTTP routes (integration)", () => {
     wallet = new WalletService({ coins: storage, clock });
     const store = new StoreService(wallet);
     server = createHealthHttpServer({
-      authHandler: createAuthHandler({ auth, wallet, webOrigins: [ORIGIN], clock, dev: true, trustProxy: false }),
-      storeHandler: createStoreHandler({ auth, store, webOrigins: [ORIGIN], clock, dev: true })
+      apiHandlers: [
+        createStoreHandler({ auth, store, webOrigins: [ORIGIN], clock, dev: true }),
+        createAuthHandler({ auth, wallet, webOrigins: [ORIGIN], clock, dev: true, trustProxy: false })
+      ]
     });
     await new Promise<void>((resolve) => server.listen(0, resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

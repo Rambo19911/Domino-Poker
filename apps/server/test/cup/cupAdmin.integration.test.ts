@@ -72,34 +72,36 @@ describeIfPostgres("Weekly Cup: the admin's view and actions (real PostgreSQL, r
     const audit = new AdminAuditService(storage, clock);
     const authService = new AuthService({ store: storage, clock, emailSender: email, appBaseUrl: "https://example.com" });
     server = createHealthHttpServer({
-      adminHandler: createAdminHandler({
-        // The admin's session lives on its own clock: the cup's clock jumps days, and a session would lapse on the way.
-        adminAuth: new AdminAuthService({ store: storage, passwordHash: await hashPassword(PASSWORD), email: "admin@example.com", emailSender: email, clock: () => signedInAt }),
-        audit,
-        players: new AdminPlayerService(storage, wallet),
-        playerWrites: new AdminPlayerWriteService(storage, wallet, authService, audit, clock, () => undefined),
-        bans: new BanService({ store: storage, audit, clock, emailSender: email, onUserBanned: () => undefined }),
-        chatModeration: new ChatModerationService(storage, audit, clock),
-        onAnnounce: () => true,
-        analytics: new AdminAnalyticsService(storage, clock, { resolve: () => "LV" }),
-        governance: new AdminPlayerGovernanceService(storage, wallet, audit, clock),
-        leaderboardConfig: { minGames: 5, size: 10 },
-        // Through the world: after a restart the admin is the new process's.
-        ...(withCup
-          ? {
-              cup: {
-                overview: () => world.admin.overview(),
-                resume: (cupId: string) => world.admin.resume(cupId),
-                cancel: (cupId: string) => world.admin.cancel(cupId),
-                retrySettlement: (cupId: string) => world.admin.retrySettlement(cupId)
+      apiHandlers: [
+        createAdminHandler({
+          // The admin's session lives on its own clock: the cup's clock jumps days, and a session would lapse on the way.
+          adminAuth: new AdminAuthService({ store: storage, passwordHash: await hashPassword(PASSWORD), email: "admin@example.com", emailSender: email, clock: () => signedInAt }),
+          audit,
+          players: new AdminPlayerService(storage, wallet),
+          playerWrites: new AdminPlayerWriteService(storage, wallet, authService, audit, clock, () => undefined),
+          bans: new BanService({ store: storage, audit, clock, emailSender: email, onUserBanned: () => undefined }),
+          chatModeration: new ChatModerationService(storage, audit, clock),
+          onAnnounce: () => true,
+          analytics: new AdminAnalyticsService(storage, clock, { resolve: () => "LV" }),
+          governance: new AdminPlayerGovernanceService(storage, wallet, audit, clock),
+          leaderboardConfig: { minGames: 5, size: 10 },
+          // Through the world: after a restart the admin is the new process's.
+          ...(withCup
+            ? {
+                cup: {
+                  overview: () => world.admin.overview(),
+                  resume: (cupId: string) => world.admin.resume(cupId),
+                  cancel: (cupId: string) => world.admin.cancel(cupId),
+                  retrySettlement: (cupId: string) => world.admin.retrySettlement(cupId)
+                }
               }
-            }
-          : {}),
-        webOrigins: ["http://localhost:3001"],
-        clock,
-        dev: true,
-        trustProxy: true
-      })
+            : {}),
+          webOrigins: ["http://localhost:3001"],
+          clock,
+          dev: true,
+          trustProxy: true
+        })
+      ]
     });
     await new Promise<void>((resolve) => server.listen(0, resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

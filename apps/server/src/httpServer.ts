@@ -1,18 +1,11 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import process from "node:process";
 
-import type { AdminHandler } from "./admin/adminRoutes.js";
-import type { ChatTranslateHandler } from "./chat/chatTranslateRoutes.js";
-import type { CupHandler } from "./cup/cupRoutes.js";
-import type { AuthHandler } from "./http/authRoutes.js";
-import type { ClientErrorHandler } from "./http/clientErrorRoutes.js";
-import type { ContactHandler } from "./http/contactRoutes.js";
-import type { DailyTaskHandler } from "./http/dailyTaskRoutes.js";
-import type { WeeklyTaskHandler } from "./http/weeklyTaskRoutes.js";
-import type { SpRewardHandler } from "./http/spRewardRoutes.js";
-import type { StatsHandler } from "./http/statsRoutes.js";
-import type { SlotHandler } from "./http/slotRoutes.js";
-import type { StoreHandler } from "./http/storeRoutes.js";
+/**
+ * One HTTP module's routes. Answers the request and resolves `true` when the path is its own;
+ * resolves `false`, without touching the response, when it is not.
+ */
+export type ApiHandler = (request: IncomingMessage, response: ServerResponse) => Promise<boolean>;
 
 interface PoolCounts {
   readonly total: number;
@@ -45,60 +38,10 @@ export interface HealthHttpServerOptions {
   /** Cik ilgi `/health` gaida `dbHealth` (ms); noklusējums 2000. Testiem. */
   readonly healthTimeoutMs?: number;
   /**
-   * Opcionāls auth HTTP maršrutu apstrādātājs (`/auth/*`). Injicē `index.ts` no
-   * `createAuthHandler`. Atgriež `true`, ja apstrādāja ceļu, citādi `false` → 404.
+   * The API modules, tried in this order; the first that claims the request answers it, and
+   * a request none claims gets 404. `index.ts` builds the list. Without it every API path is 404.
    */
-  readonly authHandler?: AuthHandler;
-  /**
-   * Opcionāls SP balvas maršrutu apstrādātājs (`/sp/*`, Fāze 2). Injicē `index.ts` no
-   * `createSpRewardHandler`. Mēģināts PIRMS `authHandler`; atgriež `true`, ja apstrādāja.
-   */
-  readonly spRewardHandler?: SpRewardHandler;
-  /**
-   * Opcionāls padziļinātās statistikas maršruts (`GET /stats`, Fāze 5). Injicē
-   * `index.ts` no `createStatsHandler`. Mēģināts PIRMS `authHandler`.
-   */
-  readonly statsHandler?: StatsHandler;
-  /**
-   * Opcionāls dienas uzdevumu maršruts (`/daily/*`). Injicē `index.ts`, ja ir maks + stats
-   * + auth. Mēģināts PIRMS `authHandler`; atgriež `true`, ja apstrādāja ceļu.
-   */
-  readonly dailyHandler?: DailyTaskHandler;
-  /**
-   * Opcionāls nedēļas uzdevumu maršruts (`/weekly/*`). Injicē `index.ts`, ja ir maks + stats
-   * + auth. Mēģināts PIRMS `authHandler`; atgriež `true`, ja apstrādāja ceļu.
-   */
-  readonly weeklyHandler?: WeeklyTaskHandler;
-  /**
-   * Opcionāls veikala maršruts (`/store/*`, Fāze 4 — tēmu pirkšana par monētām). Injicē
-   * `index.ts` no `createStoreHandler`. Mēģināts API ķēdē; atgriež `true`, ja apstrādāja.
-   */
-  readonly storeHandler?: StoreHandler;
-  /**
-   * Opcionāls Domino Slots maršruts (`/slots/*`). Injicē `index.ts`, ja ir auth + maks ar
-   * slotu spēju. Mēģināts API ķēdē PIRMS `authHandler`; atgriež `true`, ja apstrādāja ceļu.
-   */
-  readonly slotsHandler?: SlotHandler;
-  /**
-   * Weekly Cup routes (`/cup/*`). Injected by `index.ts` only with `CUP_MODE=on`;
-   * without it the paths are unknown, like before the cup existed.
-   */
-  readonly cupHandler?: CupHandler;
-  /**
-   * Opcionāls kontaktformas maršruts (`POST /contact`). Injicē `index.ts`, ja serverim
-   * ir e-pasta senderis. Mēģināts API ķēdē; atgriež `true`, ja apstrādāja ceļu.
-   */
-  readonly contactHandler?: ContactHandler;
-  /** Klienta kļūdu ziņojumi (`POST /stats/client-error`); jāmēģina PIRMS `statsHandler`. */
-  readonly clientErrorHandler?: ClientErrorHandler;
-  /** Optional MP lobby chat translation HTTP route (`/chat/translate`). */
-  readonly chatTranslateHandler?: ChatTranslateHandler;
-  /**
-   * Opcionāls admin paneļa maršruts (`/admin/*`). Injicē `index.ts`, ja admin iespējots
-   * (parole + e-pasts + admin-store). Mēģināts API ķēdē PIRMS pārējiem; atgriež `true`,
-   * ja apstrādāja ceļu.
-   */
-  readonly adminHandler?: AdminHandler;
+  readonly apiHandlers?: readonly ApiHandler[];
 }
 
 /**
@@ -130,24 +73,7 @@ function handleRequest(
     return;
   }
 
-  if (options.chatTranslateHandler !== undefined) {
-    void options
-      .chatTranslateHandler(request, response)
-      .then((handled) => {
-        if (!handled) {
-          routeAuthOr404(request, response, options);
-        }
-      })
-      .catch((error: unknown) => {
-        console.error("[chat-translate] handler failed:", error);
-        if (!response.headersSent) {
-          writeJson(response, 500, { error: "internal_error" });
-        }
-      });
-    return;
-  }
-
-  routeAuthOr404(request, response, options);
+  void routeApiHandlers(request, response, options.apiHandlers ?? []);
 }
 
 /** Cik ilgi `/health` gaida datubāzi, pirms atbild 503 (zonde nedrīkst karāties). */
@@ -190,56 +116,17 @@ async function isDatabaseUp(
   }
 }
 
-function routeAuthOr404(
-  request: IncomingMessage,
-  response: ServerResponse,
-  options: HealthHttpServerOptions
-): void {
-  void routeApiHandlers(request, response, options);
-}
-
-/** Mēģina API apstrādātājus secīgi (admin → contact → sp → stats → daily → weekly → store → auth); pirmais, kas atgriež `true`, beidz. */
+/** Tries the API handlers in order; the first that returns `true` ends the search. */
 async function routeApiHandlers(
   request: IncomingMessage,
   response: ServerResponse,
-  options: HealthHttpServerOptions
+  handlers: readonly ApiHandler[]
 ): Promise<void> {
   try {
-    if (options.adminHandler !== undefined && (await options.adminHandler(request, response))) {
-      return;
-    }
-    if (options.contactHandler !== undefined && (await options.contactHandler(request, response))) {
-      return;
-    }
-    if (options.spRewardHandler !== undefined && (await options.spRewardHandler(request, response))) {
-      return;
-    }
-    if (
-      options.clientErrorHandler !== undefined &&
-      (await options.clientErrorHandler(request, response))
-    ) {
-      return;
-    }
-    if (options.statsHandler !== undefined && (await options.statsHandler(request, response))) {
-      return;
-    }
-    if (options.dailyHandler !== undefined && (await options.dailyHandler(request, response))) {
-      return;
-    }
-    if (options.weeklyHandler !== undefined && (await options.weeklyHandler(request, response))) {
-      return;
-    }
-    if (options.storeHandler !== undefined && (await options.storeHandler(request, response))) {
-      return;
-    }
-    if (options.slotsHandler !== undefined && (await options.slotsHandler(request, response))) {
-      return;
-    }
-    if (options.cupHandler !== undefined && (await options.cupHandler(request, response))) {
-      return;
-    }
-    if (options.authHandler !== undefined && (await options.authHandler(request, response))) {
-      return;
+    for (const handler of handlers) {
+      if (await handler(request, response)) {
+        return;
+      }
     }
     writeJson(response, 404, { error: "Not found" });
   } catch (error: unknown) {

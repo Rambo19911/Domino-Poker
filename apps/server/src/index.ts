@@ -489,191 +489,195 @@ if (cupModule) {
 }
 
 const server = createHealthHttpServer({
-  ...(cupModule ? { cupHandler: cupModule.handler } : {}),
   connectionCount: () => gateway.onlineCount(),
-  ...(chatTranslation
-    ? {
-        chatTranslateHandler: createChatTranslateHandler({
-          translation: chatTranslation,
-          webOrigins: config.webOrigins,
-          clock,
-          dev: config.nodeEnv !== "production",
-          trustProxy: config.trustProxy,
-          rateLimitPerMinute: config.translation.rateLimitPerMinute,
-          isChatText: (text) => chat.hasRecentText(text)
-        })
-      }
-    : {}),
-  ...(authService
-    ? {
-        authHandler: createAuthHandler({
-          auth: authService,
-          leaderboard,
-          ...(wallet ? { wallet } : {}),
-          webOrigins: config.webOrigins,
-          clock,
-          dev: config.nodeEnv !== "production",
-          trustProxy: config.trustProxy,
-          // Fāze 3.1, D1: IP-bans → login 403 (konta banu pārbauda AuthService pirms token).
-          ...(ipBanInfo ? { isIpBanned: ipBanInfo } : {}),
-          // Username maiņa → leaderboard invalidācija + dzīvo WS sesiju klusa pārstartēšana.
-          onUsernameChanged,
-          // Weekly Cup: the name frozen at the draw stays the account's while it plays on (decision 29).
-          ...(cupModule ? { nameFrozen: (userId: string) => cupModule.nameFrozen(userId) } : {}),
-          // Fāze 0.4: login mēģinājumu audits (admin panelis). Fire-and-forget; DB kļūda
-          // nedrīkst lauzt login. Tikai ja glabātuve atbalsta admin (login_attempts tabula).
-          ...(isAdminStore(storage)
-            ? {
-                onLoginAttempt: (attempt) => {
-                  const adminStore = storage;
-                  void adminStore
-                    .appendLoginAttempt({
-                      id: randomUUID(),
-                      userId: attempt.userId,
-                      usernameTried: attempt.usernameTried,
-                      ip: attempt.ip,
-                      userAgent: attempt.userAgent,
-                      source: "password",
-                      success: attempt.success,
-                      createdAt: clock()
-                    })
-                    .catch((error: unknown) => {
-                      console.error("[admin] login attempt record failed:", error);
-                    });
-                }
+  // The API modules in precedence order: the first that claims a request answers it. Each
+  // owns its own paths, so today the order decides nothing; a new module adds one entry here.
+  apiHandlers: [
+    ...(chatTranslation
+      ? [
+          createChatTranslateHandler({
+            translation: chatTranslation,
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production",
+            trustProxy: config.trustProxy,
+            rateLimitPerMinute: config.translation.rateLimitPerMinute,
+            isChatText: (text) => chat.hasRecentText(text)
+          })
+        ]
+      : []),
+    // Admin panelis (`/admin/*`) — tikai ja admin iespējots (parole + e-pasts + admin-store).
+    ...(adminAuth &&
+    adminAudit &&
+    adminPlayers &&
+    adminPlayerWrites &&
+    banService &&
+    chatModeration &&
+    adminAnalytics &&
+    adminGovernance
+      ? [
+          createAdminHandler({
+            adminAuth,
+            audit: adminAudit,
+            players: adminPlayers,
+            playerWrites: adminPlayerWrites,
+            bans: banService,
+            chatModeration,
+            // Fāze 3.2: admin paziņojums → LobbyChat.announce (vēsturē) + broadcast visiem.
+            onAnnounce: (text: string) => {
+              const message = chat.announce(text);
+              if (!message) {
+                return false;
               }
-            : {})
-        })
-      }
-    : {}),
-  ...(authService && wallet && spRewardTokens && playerStats
-    ? {
-        spRewardHandler: createSpRewardHandler({
-          auth: authService,
-          wallet,
-          tokens: spRewardTokens,
-          stats: playerStats,
-          webOrigins: config.webOrigins,
-          clock,
-          dev: config.nodeEnv !== "production"
-        })
-      }
-    : {}),
-  ...(authService && playerStats
-    ? {
-        statsHandler: createStatsHandler({
-          auth: authService,
-          stats: playerStats,
-          webOrigins: config.webOrigins,
-          clock,
-          dev: config.nodeEnv !== "production"
-        })
-      }
-    : {}),
-  ...(authService && dailyTasks
-    ? {
-        dailyHandler: createDailyTaskHandler({
-          auth: authService,
-          daily: dailyTasks,
-          webOrigins: config.webOrigins,
-          clock,
-          dev: config.nodeEnv !== "production"
-        })
-      }
-    : {}),
-  ...(authService && weeklyTasks
-    ? {
-        weeklyHandler: createWeeklyTaskHandler({
-          auth: authService,
-          weekly: weeklyTasks,
-          webOrigins: config.webOrigins,
-          clock,
-          dev: config.nodeEnv !== "production"
-        })
-      }
-    : {}),
-  ...(authService && store
-    ? {
-        storeHandler: createStoreHandler({
-          auth: authService,
-          store,
-          webOrigins: config.webOrigins,
-          clock,
-          dev: config.nodeEnv !== "production"
-        })
-      }
-    : {}),
-  ...(authService && slots
-    ? {
-        slotsHandler: createSlotHandler({
-          auth: authService,
-          slots,
-          webOrigins: config.webOrigins,
-          clock,
-          dev: config.nodeEnv !== "production"
-        })
-      }
-    : {}),
-  // Admin panelis (`/admin/*`) — tikai ja admin iespējots (parole + e-pasts + admin-store).
-  ...(adminAuth &&
-  adminAudit &&
-  adminPlayers &&
-  adminPlayerWrites &&
-  banService &&
-  chatModeration &&
-  adminAnalytics &&
-  adminGovernance
-    ? {
-        adminHandler: createAdminHandler({
-          adminAuth,
-          audit: adminAudit,
-          players: adminPlayers,
-          playerWrites: adminPlayerWrites,
-          bans: banService,
-          chatModeration,
-          // Fāze 3.2: admin paziņojums → LobbyChat.announce (vēsturē) + broadcast visiem.
-          onAnnounce: (text: string) => {
-            const message = chat.announce(text);
-            if (!message) {
-              return false;
-            }
-            gatewayHolder.current?.broadcast({ type: "CHAT_MESSAGE", ...message });
-            return true;
-          },
-          analytics: adminAnalytics,
-          governance: adminGovernance,
-          ...(leaderboard ? { leaderboard } : {}),
-          leaderboardConfig: { minGames: config.leaderboardMinGames, size: config.leaderboardSize },
-          ...(cupModule ? { cup: cupModule.admin } : {}),
-          webOrigins: config.admin.webOrigins,
-          clock,
-          dev: config.nodeEnv !== "production",
-          trustProxy: config.trustProxy
-        })
-      }
-    : {}),
-  // Klienta kļūdu ziņojumi (`POST /stats/client-error`) → viena JSON rinda žurnālā.
-  clientErrorHandler: createClientErrorHandler({
-    report: logClientError,
-    webOrigins: config.webOrigins,
-    clock,
-    dev: config.nodeEnv !== "production",
-    trustProxy: config.trustProxy
-  }),
-  // Kontaktforma (`POST /contact`) — pieejama tikai, ja ir e-pasta senderis (tāpat
-  // kā paroles atjaunošana); anonīmiem atļauta, ar IP rate-limit anti-spam.
-  ...(emailSender && config.email.contactTo !== undefined
-    ? {
-        contactHandler: createContactHandler({
-          email: emailSender,
-          to: config.email.contactTo,
-          webOrigins: config.webOrigins,
-          clock,
-          dev: config.nodeEnv !== "production",
-          trustProxy: config.trustProxy
-        })
-      }
-    : {}),
+              gatewayHolder.current?.broadcast({ type: "CHAT_MESSAGE", ...message });
+              return true;
+            },
+            analytics: adminAnalytics,
+            governance: adminGovernance,
+            ...(leaderboard ? { leaderboard } : {}),
+            leaderboardConfig: { minGames: config.leaderboardMinGames, size: config.leaderboardSize },
+            ...(cupModule ? { cup: cupModule.admin } : {}),
+            webOrigins: config.admin.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production",
+            trustProxy: config.trustProxy
+          })
+        ]
+      : []),
+    // Kontaktforma (`POST /contact`) — pieejama tikai, ja ir e-pasta senderis (tāpat
+    // kā paroles atjaunošana); anonīmiem atļauta, ar IP rate-limit anti-spam.
+    ...(emailSender && config.email.contactTo !== undefined
+      ? [
+          createContactHandler({
+            email: emailSender,
+            to: config.email.contactTo,
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production",
+            trustProxy: config.trustProxy
+          })
+        ]
+      : []),
+    ...(authService && wallet && spRewardTokens && playerStats
+      ? [
+          createSpRewardHandler({
+            auth: authService,
+            wallet,
+            tokens: spRewardTokens,
+            stats: playerStats,
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production"
+          })
+        ]
+      : []),
+    // Klienta kļūdu ziņojumi (`POST /stats/client-error`) → viena JSON rinda žurnālā.
+    createClientErrorHandler({
+      report: logClientError,
+      webOrigins: config.webOrigins,
+      clock,
+      dev: config.nodeEnv !== "production",
+      trustProxy: config.trustProxy
+    }),
+    ...(authService && playerStats
+      ? [
+          createStatsHandler({
+            auth: authService,
+            stats: playerStats,
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production"
+          })
+        ]
+      : []),
+    ...(authService && dailyTasks
+      ? [
+          createDailyTaskHandler({
+            auth: authService,
+            daily: dailyTasks,
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production"
+          })
+        ]
+      : []),
+    ...(authService && weeklyTasks
+      ? [
+          createWeeklyTaskHandler({
+            auth: authService,
+            weekly: weeklyTasks,
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production"
+          })
+        ]
+      : []),
+    ...(authService && store
+      ? [
+          createStoreHandler({
+            auth: authService,
+            store,
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production"
+          })
+        ]
+      : []),
+    ...(authService && slots
+      ? [
+          createSlotHandler({
+            auth: authService,
+            slots,
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production"
+          })
+        ]
+      : []),
+    ...(cupModule ? [cupModule.handler] : []),
+    ...(authService
+      ? [
+          createAuthHandler({
+            auth: authService,
+            leaderboard,
+            ...(wallet ? { wallet } : {}),
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production",
+            trustProxy: config.trustProxy,
+            // Fāze 3.1, D1: IP-bans → login 403 (konta banu pārbauda AuthService pirms token).
+            ...(ipBanInfo ? { isIpBanned: ipBanInfo } : {}),
+            // Username maiņa → leaderboard invalidācija + dzīvo WS sesiju klusa pārstartēšana.
+            onUsernameChanged,
+            // Weekly Cup: the name frozen at the draw stays the account's while it plays on (decision 29).
+            ...(cupModule ? { nameFrozen: (userId: string) => cupModule.nameFrozen(userId) } : {}),
+            // Fāze 0.4: login mēģinājumu audits (admin panelis). Fire-and-forget; DB kļūda
+            // nedrīkst lauzt login. Tikai ja glabātuve atbalsta admin (login_attempts tabula).
+            ...(isAdminStore(storage)
+              ? {
+                  onLoginAttempt: (attempt) => {
+                    const adminStore = storage;
+                    void adminStore
+                      .appendLoginAttempt({
+                        id: randomUUID(),
+                        userId: attempt.userId,
+                        usernameTried: attempt.usernameTried,
+                        ip: attempt.ip,
+                        userAgent: attempt.userAgent,
+                        source: "password",
+                        success: attempt.success,
+                        createdAt: clock()
+                      })
+                      .catch((error: unknown) => {
+                        console.error("[admin] login attempt record failed:", error);
+                      });
+                  }
+                }
+              : {})
+          })
+        ]
+      : [])
+  ],
   ...(storage instanceof PostgresStorage
     ? {
         dbHealth: async () => {

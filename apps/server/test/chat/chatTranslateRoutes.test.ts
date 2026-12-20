@@ -34,20 +34,22 @@ describe("chat translate route", () => {
       })
     };
     const server = createHealthHttpServer({
-      chatTranslateHandler: createChatTranslateHandler({
-        translation: new ChatTranslationService({
-          translator,
+      apiHandlers: [
+        createChatTranslateHandler({
+          translation: new ChatTranslationService({
+            translator,
+            clock: () => Date.UTC(2026, 0, 1),
+            dailyCharLimit: 100,
+            monthlyCharLimit: 100,
+            cacheMaxEntries: 10
+          }),
+          webOrigins: ["http://localhost:3000"],
+          dev: true,
+          trustProxy: false,
           clock: () => Date.UTC(2026, 0, 1),
-          dailyCharLimit: 100,
-          monthlyCharLimit: 100,
-          cacheMaxEntries: 10
-        }),
-        webOrigins: ["http://localhost:3000"],
-        dev: true,
-        trustProxy: false,
-        clock: () => Date.UTC(2026, 0, 1),
-        rateLimitPerMinute: 10
-      })
+          rateLimitPerMinute: 10
+        })
+      ]
     });
     servers.push(server);
     await new Promise<void>((resolve) => server.listen(0, resolve));
@@ -70,20 +72,22 @@ describe("chat translate route", () => {
 
   it("rejects unsupported language tags before calling the provider", async () => {
     const server = createHealthHttpServer({
-      chatTranslateHandler: createChatTranslateHandler({
-        translation: new ChatTranslationService({
-          translator: { translateText: async () => ({ translatedText: "bad" }) },
+      apiHandlers: [
+        createChatTranslateHandler({
+          translation: new ChatTranslationService({
+            translator: { translateText: async () => ({ translatedText: "bad" }) },
+            clock: () => Date.UTC(2026, 0, 1),
+            dailyCharLimit: 100,
+            monthlyCharLimit: 100,
+            cacheMaxEntries: 10
+          }),
+          webOrigins: [],
+          dev: true,
+          trustProxy: false,
           clock: () => Date.UTC(2026, 0, 1),
-          dailyCharLimit: 100,
-          monthlyCharLimit: 100,
-          cacheMaxEntries: 10
-        }),
-        webOrigins: [],
-        dev: true,
-        trustProxy: false,
-        clock: () => Date.UTC(2026, 0, 1),
-        rateLimitPerMinute: 10
-      })
+          rateLimitPerMinute: 10
+        })
+      ]
     });
     servers.push(server);
     await new Promise<void>((resolve) => server.listen(0, resolve));
@@ -110,24 +114,26 @@ describe("chat translate route", () => {
         }
       };
       const server = createHealthHttpServer({
-        chatTranslateHandler: createChatTranslateHandler({
-          translation: new ChatTranslationService({
-            translator,
+        apiHandlers: [
+          createChatTranslateHandler({
+            translation: new ChatTranslationService({
+              translator,
+              clock: () => Date.UTC(2026, 0, 1),
+              dailyCharLimit: 1000,
+              monthlyCharLimit: 1000,
+              cacheMaxEntries: 10,
+              ...(options.perClientDailyCharLimit !== undefined
+                ? { perClientDailyCharLimit: options.perClientDailyCharLimit }
+                : {})
+            }),
+            webOrigins: ["http://localhost:3000"],
+            dev: true,
+            trustProxy: true,
             clock: () => Date.UTC(2026, 0, 1),
-            dailyCharLimit: 1000,
-            monthlyCharLimit: 1000,
-            cacheMaxEntries: 10,
-            ...(options.perClientDailyCharLimit !== undefined
-              ? { perClientDailyCharLimit: options.perClientDailyCharLimit }
-              : {})
-          }),
-          webOrigins: ["http://localhost:3000"],
-          dev: true,
-          trustProxy: true,
-          clock: () => Date.UTC(2026, 0, 1),
-          rateLimitPerMinute: 100,
-          ...(options.isChatText ? { isChatText: options.isChatText } : {})
-        })
+            rateLimitPerMinute: 100,
+            ...(options.isChatText ? { isChatText: options.isChatText } : {})
+          })
+        ]
       });
       servers.push(server);
       await new Promise<void>((resolve) => server.listen(0, resolve));

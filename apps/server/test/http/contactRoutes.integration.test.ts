@@ -40,14 +40,16 @@ describe("contact HTTP route (integration)", () => {
     nowMs = 100_000;
     email = new FakeEmailSender();
     server = createHealthHttpServer({
-      contactHandler: createContactHandler({
-        email,
-        to: "owner@example.com",
-        webOrigins: [ORIGIN],
-        clock: () => nowMs,
-        dev: true,
-        trustProxy: false
-      })
+      apiHandlers: [
+        createContactHandler({
+          email,
+          to: "owner@example.com",
+          webOrigins: [ORIGIN],
+          clock: () => nowMs,
+          dev: true,
+          trustProxy: false
+        })
+      ]
     });
     await new Promise<void>((resolve) => server.listen(0, resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

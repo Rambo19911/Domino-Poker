@@ -20,13 +20,15 @@ describe("client error report route (integration)", () => {
     nowMs = 100_000;
     reports = [];
     server = createHealthHttpServer({
-      clientErrorHandler: createClientErrorHandler({
-        report: (entry) => reports.push(entry),
-        webOrigins: [ORIGIN],
-        clock: () => nowMs,
-        dev: true,
-        trustProxy: false
-      })
+      apiHandlers: [
+        createClientErrorHandler({
+          report: (entry) => reports.push(entry),
+          webOrigins: [ORIGIN],
+          clock: () => nowMs,
+          dev: true,
+          trustProxy: false
+        })
+      ]
     });
     await new Promise<void>((resolve) => server.listen(0, resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

@@ -30,7 +30,7 @@ const close = (server: HttpServer): Promise<void> =>
 
 /** The server as `index.ts` builds it: the cup handler is there only if the module is. */
 const serverWith = (module: CupModule | undefined): HttpServer =>
-  createHealthHttpServer(module ? { cupHandler: module.handler } : {});
+  createHealthHttpServer({ apiHandlers: [...(module ? [module.handler] : [])] });
 
 describe("CUP_MODE without PostgreSQL", () => {
   let storage: SqliteStorage;
@@ -100,11 +100,13 @@ describe("CUP_MODE without PostgreSQL", () => {
     const broken = (): Promise<never> =>
       Promise.reject(Object.assign(new Error("SECRET-IN-MESSAGE"), { code: "23514", detail: "SECRET-IN-DETAIL" }));
     const server = createHealthHttpServer({
-      cupHandler: createCupHandler({
-        ...common,
-        auth,
-        service: { current: broken, register: broken, withdraw: broken, checkIn: broken }
-      })
+      apiHandlers: [
+        createCupHandler({
+          ...common,
+          auth,
+          service: { current: broken, register: broken, withdraw: broken, checkIn: broken }
+        })
+      ]
     });
     const base = await listen(server);
     try {

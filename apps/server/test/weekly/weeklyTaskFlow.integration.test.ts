@@ -47,9 +47,11 @@ describe("Weekly tasks — end-to-end simulation (real handlers, controllable cl
     // ĪSTAIS noklusējuma epoch (NEinjicējam launchEpochMs) → sargā pret epoch-nākotnē bugu.
     const weekly = new WeeklyTaskService({ stats: storage, wallet, clock });
     server = createHealthHttpServer({
-      authHandler: createAuthHandler({ auth, wallet, webOrigins: [ORIGIN], clock, dev: true, trustProxy: false }),
-      spRewardHandler: createSpRewardHandler({ auth, wallet, tokens, stats, webOrigins: [ORIGIN], clock, dev: true }),
-      weeklyHandler: createWeeklyTaskHandler({ auth, weekly, webOrigins: [ORIGIN], clock, dev: true })
+      apiHandlers: [
+        createSpRewardHandler({ auth, wallet, tokens, stats, webOrigins: [ORIGIN], clock, dev: true }),
+        createWeeklyTaskHandler({ auth, weekly, webOrigins: [ORIGIN], clock, dev: true }),
+        createAuthHandler({ auth, wallet, webOrigins: [ORIGIN], clock, dev: true, trustProxy: false })
+      ]
     });
     await new Promise<void>((resolve) => server.listen(0, resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

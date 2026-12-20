@@ -52,21 +52,9 @@ const OWNED_PATH: Record<Slot, string> = {
   auth: "/auth/me"
 };
 
-function optionsFor(handlers: Handlers): HealthHttpServerOptions {
-  return {
-    ...(handlers.chatTranslate ? { chatTranslateHandler: handlers.chatTranslate } : {}),
-    ...(handlers.admin ? { adminHandler: handlers.admin } : {}),
-    ...(handlers.contact ? { contactHandler: handlers.contact } : {}),
-    ...(handlers.spReward ? { spRewardHandler: handlers.spReward } : {}),
-    ...(handlers.clientError ? { clientErrorHandler: handlers.clientError } : {}),
-    ...(handlers.stats ? { statsHandler: handlers.stats } : {}),
-    ...(handlers.daily ? { dailyHandler: handlers.daily } : {}),
-    ...(handlers.weekly ? { weeklyHandler: handlers.weekly } : {}),
-    ...(handlers.store ? { storeHandler: handlers.store } : {}),
-    ...(handlers.slots ? { slotsHandler: handlers.slots } : {}),
-    ...(handlers.cup ? { cupHandler: handlers.cup } : {}),
-    ...(handlers.auth ? { authHandler: handlers.auth } : {})
-  };
+/** The handlers in `order` (production's by default), the way `index.ts` lists them. */
+function optionsFor(handlers: Handlers, order: readonly Slot[]): HealthHttpServerOptions {
+  return { apiHandlers: order.flatMap((slot) => handlers[slot] ?? []) };
 }
 
 const servers: ReturnType<typeof createHealthHttpServer>[] = [];
@@ -82,8 +70,8 @@ afterEach(async () => {
   );
 });
 
-async function serve(handlers: Handlers): Promise<string> {
-  const server = createHealthHttpServer(optionsFor(handlers));
+async function serve(handlers: Handlers, order: readonly Slot[] = PRECEDENCE): Promise<string> {
+  const server = createHealthHttpServer(optionsFor(handlers, order));
   servers.push(server);
   await new Promise<void>((resolve) => server.listen(0, resolve));
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -249,9 +237,13 @@ describe("API routing with the real handlers whose order the comments named", ()
     };
   }
 
-  it("brings each request to the handler that owns its path", async () => {
+  // Each owns its own paths, so the order the comments asked for decides nothing today.
+  it.each([
+    ["production's order", PRECEDENCE],
+    ["the reverse order", [...PRECEDENCE].reverse()]
+  ])("brings each request to the handler that owns its path, in %s", async (_name, order) => {
     const { handlers, reports } = realHandlers();
-    const base = await serve(handlers);
+    const base = await serve(handlers, order);
 
     const registered = await fetch(`${base}/auth/register`, {
       method: "POST",

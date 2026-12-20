@@ -80,35 +80,37 @@ describe("admin HTTP routes (integration)", () => {
       appBaseUrl: "https://example.com"
     });
     server = createHealthHttpServer({
-      adminHandler: createAdminHandler({
-        adminAuth,
-        audit,
-        players: new AdminPlayerService(storage, wallet),
-        playerWrites: new AdminPlayerWriteService(storage, wallet, authService, audit, () => nowMs, (userId) =>
-          renameSignals.push(userId)
-        ),
-        bans: new BanService({
-          store: storage,
+      apiHandlers: [
+        createAdminHandler({
+          adminAuth,
           audit,
+          players: new AdminPlayerService(storage, wallet),
+          playerWrites: new AdminPlayerWriteService(storage, wallet, authService, audit, () => nowMs, (userId) =>
+            renameSignals.push(userId)
+          ),
+          bans: new BanService({
+            store: storage,
+            audit,
+            clock: () => nowMs,
+            emailSender: email,
+            onUserBanned: (userId) => bannedDisconnects.push(userId)
+          }),
+          chatModeration: (chatMod = new ChatModerationService(storage, audit, () => nowMs)),
+          onAnnounce: (text: string) => {
+            announcements.push(text);
+            return text.trim() !== "";
+          },
+          analytics: new AdminAnalyticsService(storage, () => nowMs, {
+            resolve: (ip) => (ip === undefined ? "Unknown" : "LV")
+          }),
+          governance: new AdminPlayerGovernanceService(storage, wallet, audit, () => nowMs),
+          leaderboardConfig: { minGames: 5, size: 10 },
+          webOrigins: [ORIGIN],
           clock: () => nowMs,
-          emailSender: email,
-          onUserBanned: (userId) => bannedDisconnects.push(userId)
-        }),
-        chatModeration: (chatMod = new ChatModerationService(storage, audit, () => nowMs)),
-        onAnnounce: (text: string) => {
-          announcements.push(text);
-          return text.trim() !== "";
-        },
-        analytics: new AdminAnalyticsService(storage, () => nowMs, {
-          resolve: (ip) => (ip === undefined ? "Unknown" : "LV")
-        }),
-        governance: new AdminPlayerGovernanceService(storage, wallet, audit, () => nowMs),
-        leaderboardConfig: { minGames: 5, size: 10 },
-        webOrigins: [ORIGIN],
-        clock: () => nowMs,
-        dev: true,
-        trustProxy: true
-      })
+          dev: true,
+          trustProxy: true
+        })
+      ]
     });
     await new Promise<void>((resolve) => server.listen(0, resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

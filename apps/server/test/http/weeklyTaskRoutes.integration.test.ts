@@ -41,8 +41,10 @@ describe("Weekly task HTTP routes (integration)", () => {
     // launchEpochMs=0 → logs = šīs nedēļas UTC pirmdiena (bez launch clamp testā).
     const weekly = new WeeklyTaskService({ stats: storage, wallet, clock, launchEpochMs: 0 });
     server = createHealthHttpServer({
-      authHandler: createAuthHandler({ auth, wallet, webOrigins: [ORIGIN], clock, dev: true, trustProxy: false }),
-      weeklyHandler: createWeeklyTaskHandler({ auth, weekly, webOrigins: [ORIGIN], clock, dev: true })
+      apiHandlers: [
+        createWeeklyTaskHandler({ auth, weekly, webOrigins: [ORIGIN], clock, dev: true }),
+        createAuthHandler({ auth, wallet, webOrigins: [ORIGIN], clock, dev: true, trustProxy: false })
+      ]
     });
     await new Promise<void>((resolve) => server.listen(0, resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

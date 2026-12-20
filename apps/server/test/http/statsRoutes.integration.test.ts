@@ -24,8 +24,10 @@ describe("Stats HTTP route (integration)", () => {
     const wallet = new WalletService({ coins: storage, clock });
     const stats = new PlayerStatsService({ store: storage });
     server = createHealthHttpServer({
-      authHandler: createAuthHandler({ auth, wallet, webOrigins: [ORIGIN], clock, dev: true, trustProxy: false }),
-      statsHandler: createStatsHandler({ auth, stats, webOrigins: [ORIGIN], clock, dev: true })
+      apiHandlers: [
+        createStatsHandler({ auth, stats, webOrigins: [ORIGIN], clock, dev: true }),
+        createAuthHandler({ auth, wallet, webOrigins: [ORIGIN], clock, dev: true, trustProxy: false })
+      ]
     });
     await new Promise<void>((resolve) => server.listen(0, resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

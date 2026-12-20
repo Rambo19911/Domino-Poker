@@ -47,15 +47,17 @@ describe("Slot HTTP routes (integration)", () => {
     const wallet = new WalletService({ coins: storage, slots: storage, clock });
     const slots = new SlotService({ wallet, random: allWildSource() });
     server = createHealthHttpServer({
-      authHandler: createAuthHandler({
-        auth,
-        wallet,
-        webOrigins: [ORIGIN],
-        clock,
-        dev: true,
-        trustProxy: false
-      }),
-      slotsHandler: createSlotHandler({ auth, slots, webOrigins: [ORIGIN], clock, dev: true })
+      apiHandlers: [
+        createSlotHandler({ auth, slots, webOrigins: [ORIGIN], clock, dev: true }),
+        createAuthHandler({
+          auth,
+          wallet,
+          webOrigins: [ORIGIN],
+          clock,
+          dev: true,
+          trustProxy: false
+        })
+      ]
     });
     await new Promise<void>((resolve) => server.listen(0, resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -252,21 +254,23 @@ describe("Slot HTTP routes (integration)", () => {
       spin: () => Promise.reject(new Error("db exploded: connection string secret"))
     } as unknown as SlotService;
     const brokenServer = createHealthHttpServer({
-      authHandler: createAuthHandler({
-        auth,
-        wallet: new WalletService({ coins: storage, slots: storage, clock }),
-        webOrigins: [ORIGIN],
-        clock,
-        dev: true,
-        trustProxy: false
-      }),
-      slotsHandler: createSlotHandler({
-        auth,
-        slots: broken,
-        webOrigins: [ORIGIN],
-        clock,
-        dev: true
-      })
+      apiHandlers: [
+        createSlotHandler({
+          auth,
+          slots: broken,
+          webOrigins: [ORIGIN],
+          clock,
+          dev: true
+        }),
+        createAuthHandler({
+          auth,
+          wallet: new WalletService({ coins: storage, slots: storage, clock }),
+          webOrigins: [ORIGIN],
+          clock,
+          dev: true,
+          trustProxy: false
+        })
+      ]
     });
     await new Promise<void>((resolve) => brokenServer.listen(0, resolve));
     const brokenBase = `http://127.0.0.1:${(brokenServer.address() as AddressInfo).port}`;
