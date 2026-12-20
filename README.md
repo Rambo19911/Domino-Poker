@@ -1,40 +1,40 @@
 # Domino Poker
 
-**Play Domino Poker free in your browser — no download, no sign-up required.** Take on a
-strong trained AI offline, jump into real-time tables with up to four players, or enter the
+**Play Domino Poker free in your browser — no download, no sign-up required.** A trick-taking
+domino game with a strong offline AI, real-time four-seat tables and a weekly live tournament.
+
+[![CI](https://github.com/Rambo19911/Domino-Poker/actions/workflows/ci.yml/badge.svg)](https://github.com/Rambo19911/Domino-Poker/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+
+## Overview
+
+Take on a strong AI offline, jump into real-time tables with up to four players, or enter the
 **Weekly Challenge**, a live knockout tournament every Saturday. Earn gold coins, climb a
 global leaderboard, unlock animated themes, and play in your own language — all in a fast,
 installable web app that works on desktop and mobile.
 
-**▶ Play it live: [domino-poker.com](https://domino-poker.com/)**
-&nbsp;·&nbsp; **▶ Watch the gameplay video: [youtu.be/QoCuoa6lhTo](https://youtu.be/QoCuoa6lhTo)**
+**Status.** This is the codebase behind [domino-poker.com](https://domino-poker.com/) — a
+complete, playable game that is actively maintained and refined. `main` holds the core
+game; `feat/weekly-cup` adds the Weekly Challenge on top of it, and the live site runs that
+branch. It is built and maintained by a **single developer, in their spare
+time**. Contributions are welcome (see [Contributing](#contributing)).
 
-![Domino Poker main menu](Screenshots/main-menu.png)
+**An original game.** Domino Poker's ruleset is **original** — designed from scratch by the
+project's author and not copied from any published game, so you won't find these exact rules
+anywhere online. If you have played **Texas 42**, you'll spot the family resemblance: the two
+games overlap by roughly **60%** (trick-taking on a double-six set with bidding and trumps),
+but the bidding, scoring, and special-tile rules here are their own thing.
 
-> **Status.** This is the codebase behind [domino-poker.com](https://domino-poker.com/) — a
-> complete, playable game that is actively maintained and refined. `main` holds the core
-> game; `feat/weekly-cup` adds the Weekly Challenge on top of it, and the live site runs that
-> branch. It is built and maintained by a **single developer, in their spare
-> time**. Contributions are welcome (see [Contributing](#contributing)).
-
-## Watch it in action
-
-[![Watch the Domino Poker gameplay video on YouTube](https://img.youtube.com/vi/QoCuoa6lhTo/maxresdefault.jpg)](https://youtu.be/QoCuoa6lhTo)
-
-> ▶ A quick walkthrough of single-player, multiplayer, and the in-game store —
-> [watch it on YouTube](https://youtu.be/QoCuoa6lhTo).
-
-## Why you'll like it
+## Features
 
 - 🀰 **A real card-game brain, in dominoes.** Domino Poker is a trick-taking game: bid how many
   of the seven tricks you'll win, then fight for them using trump, ace, and follow-number
   rules. Easy to learn, deep to master.
-- 🤖 **A genuinely strong opponent.** Single-player runs a *trained* ISMCTS bot with three
-  difficulty levels — **Medium / Hard / Epic**. Even Epic players get a real challenge. It
-  runs entirely in your browser, fully offline.
-- 🌐 **Real-time multiplayer.** Create or join a room for 2–4 humans, fill empty seats with
-  bots, and play live against an authoritative server with per-turn timers, auto-reconnect,
-  and lobby chat.
+- 🤖 **A genuinely strong opponent.** Single-player runs an ISMCTS search bot, tuned by
+  tournament play, with three difficulty levels — **Medium / Hard / Epic**. Even Epic players
+  get a real challenge. It runs entirely in your browser, fully offline.
+- 🌐 **Real-time multiplayer.** Create or join a room, fill empty seats with bots, and play live
+  against an authoritative server with per-turn timers, auto-reconnect, and lobby chat.
 - 🪙 **A gold-coin economy.** Register to claim a welcome bonus, earn coins by winning
   single-player games, and ante up in paid multiplayer rooms where the prize pot goes to the
   top finishers. Anonymous play always stays free and unaffected.
@@ -43,8 +43,8 @@ installable web app that works on desktop and mobile.
 - 🏆 **The Weekly Challenge.** A live knockout tournament every Saturday: register for
   coins, check in, and play your way from the heats to a four-player final for a guaranteed
   prize pool. Watch any live table while you wait.
-- 💡 **Hints when you're stuck.** Up to three times per round, ask the trained bot what it
-  would play. Works in both single-player and multiplayer.
+- 💡 **Hints when you're stuck.** Unlock the move advisor in the store, then ask it what it
+  would play up to three times per round, in single-player and multiplayer.
 - 🎰 **Domino Slots.** A 5×3 slot machine with 11 paylines and domino symbols, played with
   the same gold coins. Every spin is decided on the server.
 - 🎨 **Unlockable themes.** Spend your coins in the in-game store on six animated background
@@ -58,20 +58,21 @@ installable web app that works on desktop and mobile.
 - 📱 **Installable & responsive.** Add it to your home screen as a PWA; it adapts cleanly from
   phones to widescreen desktops.
 
-## Two ways to play
+### Two ways to play
 
 Both modes share **one rules engine**, so the game plays identically everywhere.
 
-- **Single-player** (offline, in the browser): one human vs. three CPU players driven by a
-  **trained ISMCTS bot** (`packages/ai_bot`, also published standalone as
+- **Single-player** (offline, in the browser): one human vs. three CPU players driven by an
+  **ISMCTS search bot** (`packages/ai_bot`, also published standalone as
   [Domino_Poker_MAX_BOT](https://github.com/Rambo19911/Domino_Poker_MAX_BOT)). Switch
   difficulty — **Medium / Hard / Epic** — in **Settings**. No server needed; the bot runs
   off-thread in a Web Worker so the UI stays smooth.
-- **Multiplayer** (Node server): 2–4 humans in a room (the host can fill empty seats with
-  bots), playing in real time against an authoritative server. Optional **accounts** add a
-  persistent profile, win/loss stats, the gold-coin wallet, and a global leaderboard.
+- **Multiplayer** (Node server): up to four humans in a room (the host fills any empty seats
+  with bots; a game needs at least one human), playing in real time against an authoritative
+  server. Optional **accounts** add a persistent profile, win/loss stats, the gold-coin wallet,
+  and a global leaderboard.
 
-## The Weekly Challenge
+### The Weekly Challenge
 
 A live knockout tournament for registered players, held **every Saturday at 10:00 Riga time**
 (08:00 UTC in winter, 07:00 UTC in summer). It runs on the same server-authoritative rules
@@ -98,15 +99,39 @@ engine as multiplayer, so every table plays exactly like a normal game.
   hash is published at check-in, so the results can be checked afterwards.
 - **Champions.** Every past challenge, its champion and its prize stay on the Champions tab.
 
-## An original game
+### Gold coins, paid rooms & the store
 
-Domino Poker's ruleset is **original** — designed from scratch by the project's author and not
-copied from any published game, so you won't find these exact rules anywhere online. If you
-have played **Texas 42**, you'll spot the family resemblance: the two games overlap by roughly
-**60%** (trick-taking on a double-six set with bidding and trumps), but the bidding, scoring,
-and special-tile rules here are their own thing.
+Play is anonymous and free by default. Registered accounts get an **optional gold-coin
+economy** on top, kept fully **server-authoritative** so it can't be cheated:
 
-## Screenshots
+- **Welcome bonus** on registration, plus coins awarded for winning **single-player** games
+  (more for higher difficulty).
+- **Paid multiplayer rooms**: a host can set an entry fee; each seated player pays it, and the
+  prize pot is split **70/30** between the top two registered human finishers (bots and
+  players who forfeit are excluded; a lone human takes the whole pot).
+- **Daily and weekly tasks**: win single-player games at a set difficulty and length, or
+  finish multiplayer games, then claim the reward. Daily tasks reset at 00:00 UTC, weekly
+  ones every Monday.
+- **Domino Slots**: bet coins per line on a 5×3 slot machine. Registered accounts only; the
+  server draws every result and settles the wallet.
+- **In-game store** (a coin *sink*, never real money): unlock six animated themes for a flat
+  price each, and the move advisor that gives three hints per round. Owned items are tied to
+  your account.
+
+Anonymous users have no wallet, can't join paid rooms, and earn nothing — the free game is
+never gated behind coins, and there is **no pay-to-win**: themes are just for looks, and the
+advisor only suggests the best move from what you can already see.
+
+## Demo
+
+**▶ Play it live: [domino-poker.com](https://domino-poker.com/)**
+&nbsp;·&nbsp; **▶ Watch the gameplay video: [youtu.be/QoCuoa6lhTo](https://youtu.be/QoCuoa6lhTo)**
+
+| Main menu | Gameplay video |
+| --- | --- |
+| <a href="https://domino-poker.com/"><img src="Screenshots/main-menu.png" alt="Domino Poker main menu — play it live at domino-poker.com" width="240"></a> | <a href="https://youtu.be/QoCuoa6lhTo"><img src="https://img.youtube.com/vi/QoCuoa6lhTo/mqdefault.jpg" alt="Watch the Domino Poker gameplay video on YouTube" width="240"></a> |
+
+The video is a quick walkthrough of single-player, multiplayer, and the in-game store.
 
 **The Weekly Challenge**
 
@@ -118,7 +143,7 @@ and special-tile rules here are their own thing.
 | --- | --- |
 | <img src="Screenshots/weekly-challenge-table.png" alt="Weekly Challenge table mid-trick, with the autopilot mark on absent players" width="100%"> | <img src="Screenshots/weekly-challenge-final.png" alt="Final table result with the four prizes and the countdown back to the Challenge Lobby" width="100%"> |
 
-**Single-player — you vs. the trained AI**
+**Single-player — you vs. the AI**
 
 | Bidding | A trick in play |
 | --- | --- |
@@ -148,28 +173,227 @@ and special-tile rules here are their own thing.
 | --- | --- |
 | <img src="Screenshots/rules-multiplayer.png" alt="Multiplayer game rules dialog" width="100%"> | <img src="Screenshots/rules-singleplayer.png" alt="Single-player quick rules reference" width="100%"> |
 
-## Gold coins, paid rooms & the store
+## Requirements
 
-Play is anonymous and free by default. Registered accounts get an **optional gold-coin
-economy** on top, kept fully **server-authoritative** so it can't be cheated:
+- **Node.js 24+** (pinned in `.nvmrc`/`.node-version`, `engines` in `package.json`; the
+  default SQLite storage uses the built-in `node:sqlite`)
+- **npm** (the repo is an npm-workspaces monorepo with `package-lock.json`)
+- Optional: **PostgreSQL** if `DATABASE_URL` is a `postgres://` or `postgresql://` URL. The
+  Weekly Challenge (`CUP_MODE=on`) needs PostgreSQL.
+- Optional: **Docker** for the disposable PostgreSQL tests and the full test stack.
 
-- **Welcome bonus** on registration, plus coins awarded for winning **single-player** games
-  (more for higher difficulty).
-- **Paid multiplayer rooms**: a host can set an entry fee; each seated player pays it, and the
-  prize pot is split **70/30** between the top two registered human finishers (bots and
-  players who forfeit are excluded).
-- **Daily and weekly tasks**: win single-player games at a set difficulty and length, or
-  finish multiplayer games, then claim the reward. Daily tasks reset at 00:00 UTC, weekly
-  ones every Monday.
-- **Domino Slots**: bet coins per line on a 5×3 slot machine. Registered accounts only; the
-  server draws every result and settles the wallet.
-- **In-game store** (a coin *sink*, never real money): unlock six animated themes for a flat
-  price each. Owned themes are tied to your account.
+## Installation
 
-Anonymous users have no wallet, can't join paid rooms, and earn nothing — the free game is
-never gated behind coins, and there is **no pay-to-win**: every cosmetic is just for looks.
+```bash
+git clone https://github.com/Rambo19911/Domino-Poker.git
+cd Domino-Poker
+npm install
+```
 
-## How multiplayer works (architecture)
+For the multiplayer server, copy the sample config and adjust it (see
+[Configuration](#configuration)):
+
+```bash
+cp .env.example .env
+```
+
+```powershell
+Copy-Item .env.example .env
+```
+
+## Configuration
+
+The server reads environment variables, or a `.env` file in the repo root
+([`.env.example`](.env.example) documents every key). Everything has a working default for
+local play; the rest switches on optional features.
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `SERVER_PORT` (alias `HTTP_PORT`) | no | `4000` | HTTP + WebSocket port |
+| `SERVER_HOST` | no | `0.0.0.0` | Bind address; use `127.0.0.1` behind a reverse proxy |
+| `DATABASE_URL` | no | `./data/dev.sqlite` | SQLite file path, `:memory:`, or a `postgres://` URL |
+| `NODE_ENV` | no | `development` | `production` enables strict CORS and production email rules |
+| `WEB_ORIGIN` | no | `http://localhost:3000` | Allowed web origins (comma-separated) |
+| `TRUST_PROXY` | no | `false` | Trust `X-Forwarded-For`; turn on only behind a proxy |
+| `TURN_DURATION_MS` | no | `10000` | Multiplayer turn timer |
+| `PRE_GAME_DELAY_MS`, `BOT_PACE_MS`, `TRICK_PAUSE_MS`, `ABANDON_GRACE_MS` | no | `10000`, `800`, `1700`, `60000` | Table pacing |
+| `LEADERBOARD_SIZE`, `LEADERBOARD_MIN_GAMES`, `LEADERBOARD_REFRESH_MS` | no | `100`, `10`, `30000` | Leaderboard size, entry threshold, refresh |
+| `PG_POOL_MAX`, `PG_POOL_IDLE_TIMEOUT_MS`, `PG_POOL_CONNECTION_TIMEOUT_MS`, `ROOM_LEASE_TTL_MS` | PostgreSQL only | `10`, `10000`, `0`, `30000` | Pool limits and room ownership leases |
+| `CUP_MODE` | no | `off` | Weekly Challenge on the server (`on` needs PostgreSQL) |
+| `RESEND_API_KEY`, `EMAIL_FROM` | for email | – | Password reset, contact form, admin sign-in codes |
+| `APP_BASE_URL` | no | `http://localhost:3000` | Base URL in password-reset links |
+| `CONTACT_EMAIL` | no | `ADMIN_EMAIL` | Contact form recipient |
+| `ADMIN_PASSWORD_HASH`, `ADMIN_EMAIL` | for admin | – | Enable the admin portal (together with email) |
+| `ADMIN_WEB_ORIGIN` | no | `http://localhost:3001` | Allowed admin origin |
+| `TRANSLATE_ENABLED`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS` | for translation | `off` | Live lobby-chat translation (Google Cloud Translation) |
+| `TRANSLATE_LOCATION`, `TRANSLATE_DAILY_CHAR_LIMIT`, `TRANSLATE_MONTHLY_CHAR_LIMIT`, `TRANSLATE_RATE_LIMIT_PER_MINUTE`, `TRANSLATE_CACHE_MAX_ENTRIES` | no | `global`, `16000`, `500000`, `30`, `1000` | Translation limits |
+| `MP_ACTION_LOG`, `MP_ACTION_LOG_DIR` | no | `off`, `logs` | Debug log of multiplayer actions |
+
+Web and admin build-time variables:
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `NEXT_PUBLIC_MP_WS_URL` | no | `ws(s)://<host>:4000/ws` | WebSocket URL override for the web app |
+| `NEXT_PUBLIC_CUP_MODE` | no | `off` | Show the Weekly Challenge in the web app (must match `CUP_MODE`) |
+| `NEXT_PUBLIC_ADMIN_API_BASE` | no | `localhost:4000` in dev, same origin in production | Admin portal API base |
+
+## Usage
+
+### Quick start on Windows (one click)
+
+On Windows you can launch the whole game with the bundled batch script instead of running npm
+commands by hand — just double-click it (or run it from the repo root):
+
+```bat
+start-domino-poker.bat
+```
+
+It will:
+
+- check that **Node.js** and **npm** are installed,
+- run `npm install` automatically on the first run,
+- free ports `3000` (web) and `4000` (server) if they are busy,
+- start the **multiplayer server** and the **web client** in separate windows (plus the
+  **admin portal** on port `3001` when the server has admin enabled), and
+- open the game at `http://127.0.0.1:3000` once both are ready (so single-player **and**
+  multiplayer work).
+
+Optional environment overrides: `DOMINO_PORT` (web, default `3000`), `DOMINO_SERVER_PORT`
+(server, default `4000`), `DOMINO_HOST`, `DOMINO_SERVER_HOST`, `DOMINO_ADMIN_PORT` (default
+`3001`), `DOMINO_ADMIN_HOST`, `DOMINO_WAIT_SECONDS` (startup timeout, default `90`), and
+`DOMINO_NO_OPEN=1` to skip auto-opening the browser. Close the spawned windows to stop the
+game.
+
+On macOS/Linux (or if you prefer running things manually), use the steps below.
+
+### Run single-player (browser only)
+
+```bash
+npm run dev
+```
+
+Open the local URL printed by Next.js. Choose **Single Player** for the offline table.
+
+### Run multiplayer locally (server + web)
+
+Open two terminals from the repo root:
+
+```bash
+# Terminal 1 — authoritative server (builds core → shared → server, then runs on port 4000)
+npm run dev:server
+
+# Terminal 2 — web client
+npm run dev
+```
+
+Then, to play with four humans on one machine, open **four separate browser sessions** (e.g.
+one normal window + one incognito per browser, so each gets its own identity), go to
+**Multiplayer → Lobby** in each, and:
+
+1. One player creates a room (optionally fill empty seats with bots).
+2. Others join the room from the list (or by code for private rooms).
+3. The host starts the game (from the room screen, or the **Start** button in the lobby list).
+4. Bid and play; the server runs the per-turn countdown and auto-plays on timeout.
+
+### Game rules
+
+The full Domino Poker rules are available in the [`docs`](docs) folder:
+
+- [`docs/Domino pokera Noteikumi.md`](docs/Domino%20pokera%20Noteikumi.md) — complete Latvian game rules.
+- [`docs/domino_poker_rules_summary.md`](docs/domino_poker_rules_summary.md) — compact rules summary.
+- [`docs/PUNKTU_SISTEMA_PIEMERI.md`](docs/PUNKTU_SISTEMA_PIEMERI.md) — scoring examples.
+- [`docs/game_strategy.md`](docs/game_strategy.md) — a few notes on influencing the game (Latvian).
+
+A deeper **tactical guide** — describing ways to influence the flow of a game — also exists,
+but it is kept private and is not published in this repository.
+
+## Development
+
+```bash
+npm run dev            # Web app (single-player + multiplayer UI) in dev mode
+npm run dev:server     # Build core → shared → server and run the authoritative MP server
+npm run build          # Build all workspaces
+npm run typecheck      # TypeScript checks for all workspaces
+npm run lint           # ESLint
+npm run test           # Vitest unit tests across workspaces (core, shared, server, web, admin, tools)
+npm run test:coverage  # The same with coverage
+npm run test:web       # Playwright web e2e tests
+npm run test:postgres:docker # Start disposable Docker PostgreSQL, run Postgres integration tests, clean up
+npm run check:seo-build      # Check the built web app's SEO output (run after building apps/web)
+npm run simulate       # Headless full-game simulations (determinism + invariants)
+npm run load:local     # Local load test against a running server (e.g. -- 100)
+npm run bench:bot      # Benchmark the single-player bot
+```
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs build, typecheck, lint, unit
+tests, the PostgreSQL tests, the web and admin builds, the SEO check and the Playwright suites
+on every push and pull request to `main`.
+
+Optional PostgreSQL storage integration check, against an already running database:
+
+```bash
+TEST_POSTGRES_DATABASE_URL=postgres://user:password@localhost:5432/domino_test \
+  npm run test:postgres --workspace apps/server
+```
+
+```powershell
+$env:TEST_POSTGRES_DATABASE_URL = "postgres://user:password@localhost:5432/domino_test"
+npm run test:postgres --workspace apps/server
+```
+
+The tests create and drop their own schemas inside that database and verify PostgreSQL storage
+round-trips, atomic coin/player-stat increments, durable reconnect sessions, room ownership
+leases, and the PostgreSQL LISTEN/NOTIFY-backed fanout bus used between server instances.
+Without `TEST_POSTGRES_DATABASE_URL`, the integration specs are skipped by the normal suite.
+
+### Troubleshooting workspace links
+
+This repo uses npm workspaces. On Windows, if a previous install was interrupted, the
+workspace entries under `node_modules/@domino-poker/*` can occasionally end up as empty
+regular folders instead of workspace junctions. Builds then fail with misleading errors such
+as `Cannot find module '@domino-poker/shared'` or `Cannot find module
+'@domino-poker/core/multiplayer'`.
+
+First repair the install from the repo root, then verify the workspace packages resolve again:
+
+```bash
+npm install
+npm ls --depth=0 --workspaces
+```
+
+CI or other clean environments should prefer `npm ci` so dependency installation starts from
+a fresh lockfile-based state.
+
+## Project Structure
+
+```text
+apps/web         Next.js web app: single-player game, multiplayer lobby/table UI, auth/profile,
+                 coins, store, Weekly Challenge, 21-language UI, PWA
+apps/server      Authoritative server (gateway, rooms, timers, storage, chat, auth, wallet,
+                 stats, daily/weekly tasks, slots, Weekly Challenge)
+apps/admin       Separate internal "Game Manager" portal (players, moderation, analytics)
+packages/core    Pure TypeScript rules, scoring, state, AI — incl. the `multiplayer/` zone
+                 and the `slots/` math
+packages/shared  Protocol contracts + single-source economy constants — one source of truth
+packages/ai_bot  Single-player ISMCTS search bot; `engine` + `ai` consumed by apps/web
+                 (standalone repo: github.com/Rambo19911/Domino_Poker_MAX_BOT)
+tools/simulators Headless full-game simulator (determinism + invariant stress tests)
+tools/load-test  Local WebSocket load generator (npm run load:local)
+scripts          Helper scripts (Docker test stack, PostgreSQL tests, SEO check)
+tests/e2e        Playwright end-to-end tests (npm run test:web)
+deploy           Deployment examples (systemd units, Caddy or nginx, Dockerfiles, compose, backups)
+docs             Rules, scoring examples and strategy notes
+Screenshots      Public README screenshots and the architecture diagram
+```
+
+### Architecture
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="Screenshots/architecture-dark.svg">
+  <img src="Screenshots/architecture.svg" alt="Domino Poker architecture: players reach Caddy over HTTPS; Caddy serves the Next.js web app (with an offline Web Worker bot for single player) and the admin panel, and proxies /ws and the HTTP API to the Node server on :4000. Inside the server, the WebSocket gateway routes to multiplayer rooms and the Weekly Challenge, both using the shared game rules in packages/core; rooms and the HTTP API settle coins through the wallet; everything persists in PostgreSQL (SQLite in local dev). The HTTP API also calls Resend for account email and Google Translation for lobby chat." width="100%">
+</picture>
+
+### How multiplayer works
 
 ```
    Browser (apps/web)                 Node server (apps/server)
@@ -207,6 +431,96 @@ single-player rules. Highlights:
   server is hardened against broadcast-fanout overload (debounce + backpressure + single-pass
   serialization).
 
+### Shuffle and deal method
+
+Domino Poker intentionally uses a human-style domino shuffle instead of a Fisher-Yates
+shuffle. For this game the current method is preferred because it better resembles how
+physical domino tiles are mixed and cut before play.
+
+The round deck is prepared as follows:
+
+1. A full double-six set of 28 unique tiles is created.
+2. The set is randomly cut.
+3. The tiles are mixed with an overhand-style shuffle using small packets of 2–6 tiles.
+4. The mixed set is randomly cut again.
+5. The final deck is dealt sequentially: 7 tiles to each of the 4 players.
+
+This is intentional game design and **must not be changed**. Multiplayer uses the **same
+algorithm** but driven by a **seeded** random generator (instead of `Math.random`) so the deal
+is deterministic and reproducible from the match seed — the shuffle "feel" is identical.
+
+### Tech stack
+
+- **Next.js App Router 16** + **React 19** for the web client, served as an installable **PWA**.
+- **Node.js** authoritative server using the **`ws`** library, built-in **`node:sqlite`**,
+  optional **PostgreSQL** via `pg`, and optional **Google Cloud Translation** for lobby chat.
+- **TypeScript** across the web app, server, rules engine, AI bot, and tools.
+- **Web Worker** to run the single-player ISMCTS bot off the main thread.
+- **npm workspaces** for the monorepo.
+- **Vitest** for unit tests in every workspace; **Playwright** for web e2e.
+- **Zod** for protocol message validation.
+
+## Deployment
+
+The [`deploy`](deploy) folder holds examples for a single server: systemd units for the server,
+web app and admin portal (`domino-*.service`), a Caddy or nginx reverse proxy
+(`Caddyfile.example`, `nginx.conf.example`), Dockerfiles and backups
+([`deploy/BACKUP.md`](deploy/BACKUP.md)). Production runs on PostgreSQL behind the proxy, with
+`SERVER_HOST=127.0.0.1` and `TRUST_PROXY` on.
+
+A full local test stack (PostgreSQL, server, web, admin, Caddy) runs in Docker; see
+[`deploy/DOCKER.md`](deploy/DOCKER.md):
+
+```bash
+npm run cup:up       # build and start the stack
+npm run cup:smoke    # end-to-end checks; the full run resets the test database (-- --quick keeps it)
+npm run cup:down     # stop it
+```
+
+`cup:reset`, `cup:near`, `cup:fill` and `cup:short` set the Weekly Challenge into specific
+states for testing. Database migrations run with `npm run migrate --workspace apps/server`.
+
+Several files that affect how the game runs on the server are intentionally gitignored (see
+[Contributing](#contributing)).
+
+## Roadmap
+
+**Working:** single-player vs. the ISMCTS bot (3 difficulties); multiplayer lobby, rooms,
+bot-fill, real-time play, server turn timers + timeout auto-play, reconnect; lobby chat with
+live translation; SQLite/PostgreSQL persistence; a local load test; optional accounts with
+profiles, avatars, stats, and a global leaderboard; the gold-coin economy (welcome bonus,
+single-player rewards, paid multiplayer rooms with 70/30 pot split); an in-game store with six
+animated themes and the move advisor; daily and weekly tasks; in-game hints; Domino Slots; deep
+per-player statistics; a 21-language UI; email-based password reset; an internal
+admin/moderation portal; an installable PWA with a responsive desktop/mobile UI.
+
+**Weekly Challenge** (`feat/weekly-cup`): a weekly live knockout tournament with
+registration, check-in, an adaptive bracket, autopilot, spectators, table chat, a champions
+history and an admin page for emergency control.
+
+**Not done yet / intentionally deferred (post-MVP):** ranked matchmaking; full horizontal
+scaling with active room failover; table chat in normal multiplayer rooms.
+
+**By design:** multiplayer seats are filled with a lightweight heuristic bot, not the
+single-player search bot. A bot that wins most games would take the point out of playing
+against other people.
+
+## Contributing
+
+Contributions are welcome. A few ground rules that keep the codebase healthy:
+
+- **Do not mix multiplayer and single-player logic.** Multiplayer code lives in `apps/server`
+  and `packages/core/multiplayer`; keep determinism and server logic there.
+- **Do not change the shuffle/deal algorithm** (it is intentional game design).
+- **Rules live only in `packages/core`** — don't reimplement them in the client or server.
+  Client-side rule helper use is allowed only for non-authoritative UI hints; the server still
+  validates and rejects illegal actions.
+- **The economy is server-authoritative.** All coin changes flow through the wallet's atomic,
+  idempotent ledger; `packages/shared/src/economy.ts` is the single source for amounts/splits.
+  The web only displays balances.
+- Add tests for changes (every workspace uses Vitest). Run
+  `npm run typecheck && npm run test` before opening a PR.
+
 Key design rules (please preserve these when contributing):
 
 - **One source of rules.** All game logic lives in `packages/core`. The server and clients
@@ -229,213 +543,6 @@ Key design rules (please preserve these when contributing):
   Active room state still lives in the owning Node process, so production multi-instance
   deploys need room-affinity/owner routing before claiming per-game crash failover.
 
-## Shuffle and deal method
-
-Domino Poker intentionally uses a human-style domino shuffle instead of a Fisher-Yates
-shuffle. For this game the current method is preferred because it better resembles how
-physical domino tiles are mixed and cut before play.
-
-The round deck is prepared as follows:
-
-1. A full double-six set of 28 unique tiles is created.
-2. The set is randomly cut.
-3. The tiles are mixed with an overhand-style shuffle using small packets of 2–6 tiles.
-4. The mixed set is randomly cut again.
-5. The final deck is dealt sequentially: 7 tiles to each of the 4 players.
-
-This is intentional game design and **must not be changed**. Multiplayer uses the **same
-algorithm** but driven by a **seeded** random generator (instead of `Math.random`) so the deal
-is deterministic and reproducible from the match seed — the shuffle "feel" is identical.
-
-## Tech stack
-
-- **Next.js App Router 16** + **React 19** for the web client, served as an installable **PWA**.
-- **Node.js** authoritative server using the **`ws`** library, built-in **`node:sqlite`**,
-  optional **PostgreSQL** via `pg`, and optional **Google Cloud Translation** for lobby chat.
-- **TypeScript** across the web app, server, rules engine, AI bot, and tools.
-- **Web Worker** to run the single-player ISMCTS bot off the main thread.
-- **npm workspaces** for the monorepo.
-- **Vitest** for core, server, shared, and tool tests; **Playwright** for web e2e.
-- **Zod** for protocol message validation.
-
-## Repository structure
-
-```text
-apps/web         Next.js web app: single-player game, multiplayer lobby/table UI, auth/profile,
-                 coins, store, 21-language UI, PWA
-apps/server      Authoritative multiplayer server (gateway, rooms, timers, storage, chat,
-                 auth, wallet, stats, daily/weekly tasks, slots)
-apps/admin       Separate internal "Game Manager" portal (players, moderation, analytics)
-packages/core    Pure TypeScript rules, scoring, state, AI — incl. the `multiplayer/` zone
-                 and the `slots/` math
-packages/shared  Protocol contracts + single-source economy constants — one source of truth
-packages/ai_bot  Trained single-player bot (ISMCTS); `engine` + `ai` consumed by apps/web
-                 (standalone repo: github.com/Rambo19911/Domino_Poker_MAX_BOT)
-tools/simulators Headless full-game simulator (determinism + invariant stress tests)
-tools/load-test  Local WebSocket load generator (npm run load:local)
-deploy           Deployment examples (three systemd units, Caddy or nginx, Dockerfile, backups)
-docs             Rules, scoring examples, and design notes
-Screenshots      Public README screenshots
-```
-
-## Getting started
-
-### Prerequisites
-
-- **Node.js 24+** (pinned in `.nvmrc`/`.node-version`; required by `geoip-lite`, and the
-  default SQLite storage uses the built-in `node:sqlite` which needs Node 22.5+)
-- **npm**
-- Optional: **PostgreSQL** if `DATABASE_URL` is a `postgres://` or `postgresql://` URL.
-
-### Installation
-
-```bash
-npm install
-```
-
-### Quick start on Windows (one click)
-
-On Windows you can launch the whole game with the bundled batch script instead of running npm
-commands by hand — just double-click it (or run it from the repo root):
-
-```bat
-start-domino-poker.bat
-```
-
-It will:
-
-- check that **Node.js** and **npm** are installed,
-- run `npm install` automatically on the first run,
-- free ports `3000` (web) and `4000` (server) if they are busy,
-- start the **multiplayer server** and the **web client** in separate windows, and
-- open the game at `http://127.0.0.1:3000` once both are ready (so single-player **and**
-  multiplayer work).
-
-Optional environment overrides: `DOMINO_PORT` (web, default `3000`), `DOMINO_SERVER_PORT`
-(server, default `4000`), `DOMINO_HOST`, `DOMINO_SERVER_HOST`, `DOMINO_WAIT_SECONDS` (startup
-timeout, default `90`), and `DOMINO_NO_OPEN=1` to skip auto-opening the browser. Close the two
-spawned windows to stop the game.
-
-On macOS/Linux (or if you prefer running things manually), use the steps below.
-
-### Run single-player (browser only)
-
-```bash
-npm run dev
-```
-
-Open the local URL printed by Next.js. Choose **Single Player** for the offline table.
-
-### Run multiplayer locally (server + web)
-
-Open two terminals from the repo root:
-
-```bash
-# Terminal 1 — authoritative server (builds core → shared → server, then runs on port 4000)
-npm run dev:server
-
-# Terminal 2 — web client
-npm run dev
-```
-
-Then, to play with four humans on one machine, open **four separate browser sessions** (e.g.
-one normal window + one incognito per browser, so each gets its own identity), go to
-**Multiplayer → Lobby** in each, and:
-
-1. One player creates a room (optionally fill empty seats with bots).
-2. Others join the room from the list (or by code for private rooms).
-3. The host starts the game (from the room screen, or the **Start** button in the lobby list).
-4. Bid and play; the server runs the per-turn countdown and auto-plays on timeout.
-
-## Available scripts
-
-```bash
-npm run dev          # Web app (single-player + multiplayer UI) in dev mode
-npm run dev:server   # Build core → shared → server and run the authoritative MP server
-npm run build        # Build all workspaces
-npm run test         # Run unit tests across workspaces (core, server, shared, tools)
-npm run typecheck    # TypeScript checks for all workspaces
-npm run simulate     # Headless full-game simulations (determinism + invariants)
-npm run load:local   # Local load test against a running server (e.g. -- 100)
-npm run test:web     # Playwright web e2e tests
-npm run test:postgres:docker # Start disposable Docker PostgreSQL, run Postgres integration tests, clean up
-```
-
-Optional PostgreSQL storage integration check, against an already running database:
-
-```bash
-TEST_POSTGRES_DATABASE_URL=postgres://user:password@localhost:5432/domino_test \
-  npm run test:postgres --workspace apps/server
-```
-
-PowerShell:
-
-```powershell
-$env:TEST_POSTGRES_DATABASE_URL = "postgres://user:password@localhost:5432/domino_test"
-npm run test:postgres --workspace apps/server
-```
-
-The tests create and drop their own schemas inside that database and verify PostgreSQL storage
-round-trips, atomic coin/player-stat increments, durable reconnect sessions, room ownership
-leases, and the PostgreSQL LISTEN/NOTIFY-backed fanout bus used between server instances.
-Without `TEST_POSTGRES_DATABASE_URL`, the integration specs are skipped by the normal suite.
-
-### Troubleshooting workspace links
-
-This repo uses npm workspaces. On Windows, if a previous install was interrupted, the
-workspace entries under `node_modules/@domino-poker/*` can occasionally end up as empty
-regular folders instead of workspace junctions. Builds then fail with misleading errors such
-as `Cannot find module '@domino-poker/shared'` or `Cannot find module
-'@domino-poker/core/multiplayer'`.
-
-First repair the install from the repo root, then verify the workspace packages resolve again:
-
-```bash
-npm install
-npm ls --depth=0 --workspaces
-```
-
-CI or other clean environments should prefer `npm ci` so dependency installation starts from
-a fresh lockfile-based state.
-
-## Project status
-
-**Working:** single-player vs. trained AI (3 difficulties); multiplayer lobby, rooms,
-bot-fill, real-time play, server turn timers + timeout auto-play, reconnect; lobby chat with
-live translation; SQLite/PostgreSQL persistence; a local load test; optional accounts with
-profiles, avatars, stats, and a global leaderboard; the gold-coin economy (welcome bonus,
-single-player rewards, paid multiplayer rooms with 70/30 pot split); an in-game cosmetics
-store with six animated themes; daily and weekly tasks; in-game hints from the trained bot;
-Domino Slots; deep per-player statistics; a 21-language UI; email-based
-password reset; an internal admin/moderation portal; an installable PWA with a responsive
-desktop/mobile UI.
-
-**Weekly Challenge** (`feat/weekly-cup`): a weekly live knockout tournament with
-registration, check-in, an adaptive bracket, autopilot, spectators, table chat, a champions
-history and an admin page for emergency control.
-
-**Not done yet / intentionally deferred (post-MVP):** ranked matchmaking; full horizontal
-scaling with active room failover; table chat in normal multiplayer rooms.
-
-**By design:** multiplayer seats are filled with a lightweight heuristic bot, not the trained
-one. A bot that wins most games would take the point out of playing against other people.
-
-## Contributing
-
-Contributions are welcome. A few ground rules that keep the codebase healthy:
-
-- **Do not mix multiplayer and single-player logic.** Multiplayer code lives in `apps/server`
-  and `packages/core/multiplayer`; keep determinism and server logic there.
-- **Do not change the shuffle/deal algorithm** (it is intentional game design).
-- **Rules live only in `packages/core`** — don't reimplement them in the client or server.
-  Client-side rule helper use is allowed only for non-authoritative UI hints; the server still
-  validates and rejects illegal actions.
-- **The economy is server-authoritative.** All coin changes flow through the wallet's atomic,
-  idempotent ledger; `packages/shared/src/economy.ts` is the single source for amounts/splits.
-  The web only displays balances.
-- Add tests for changes (core/server/shared/tools all use Vitest). Run
-  `npm run typecheck && npm run test` before opening a PR.
-
 > **Note for would-be contributors.** Several files that affect how the game runs on the
 > **server** are intentionally **gitignored** (deployment, scaling, environment, and internal
 > design notes), so a clean clone does not contain everything needed for a full production
@@ -443,17 +550,8 @@ Contributions are welcome. A few ground rules that keep the codebase healthy:
 > through the in-game **Settings → About** contact form — and the relevant pieces can be
 > shared.
 
-## Full game rules
-
-The full Domino Poker rules are available in the [`docs`](docs) folder:
-
-- [`docs/Domino pokera Noteikumi.md`](docs/Domino%20pokera%20Noteikumi.md) — complete Latvian game rules.
-- [`docs/domino_poker_rules_summary.md`](docs/domino_poker_rules_summary.md) — compact rules summary.
-- [`docs/PUNKTU_SISTEMA_PIEMERI.md`](docs/PUNKTU_SISTEMA_PIEMERI.md) — scoring examples.
-
-A deeper **tactical guide** — describing ways to influence the flow of a game — also exists,
-but it is kept private and is not published in this repository.
-
 ## License
 
 This project is licensed under the [Apache License 2.0](LICENSE).
+
+<!-- readme-sync: 6e347b0 -->
