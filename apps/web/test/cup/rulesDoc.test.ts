@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { cupFormat } from "../../lib/cup/format";
-import { cupRules, type CupRuleSection } from "../../lib/cup/rulesDoc";
+import { cupRules, cupRulesOutsideArena, type CupRuleSection } from "../../lib/cup/rulesDoc";
 import { cupTexts } from "../../lib/cup/texts";
 import { locales, type Locale } from "../../lib/i18n";
 
@@ -124,10 +124,60 @@ describe("cupRules: the rules as the owner decided them, numbers from the config
     expect(own).toContain("the guaranteed 70,000 plus");
   });
 
+  it("marks the sentences that point at the arena's own screens, and only those", () => {
+    const marked = en.flatMap((section) => section.blocks.map((block) => ({ section: section.id, block })))
+      .filter(({ block }) => block.kind === "text" && block.inArena === true)
+      .map(({ section, block }) => [section, block.kind === "text" ? plain(block.text) : ""]);
+    expect(marked).toEqual([
+      ["bracket", "The exact path is on the Overview and changes with every registration until the draw."],
+      ["after", "The result stays on your screen for 15 secs with a countdown. Then you are taken back to this page by the game itself. If you advanced, your next table opens by itself."],
+      ["results", "The result of the last challenge stays on this page all week, next to the registration for the next one: its champion, your place and your prize."]
+    ]);
+  });
+
   it.each(locales.map((entry) => entry.code as Locale))("leaves no placeholder unfilled in %s", (code) => {
     for (const line of everyText(cupRules(cupTexts(code), cupFormat(code)))) {
       expect(line).not.toMatch(/[{}]/u);
       expect(line.trim()).not.toBe("");
     }
+  });
+});
+
+describe("cupRulesOutsideArena: the rules for a reader who is not in the arena", () => {
+  const outside = cupRulesOutsideArena(en);
+
+  it("leaves out the sentences that point at the arena's screens, and a section that has nothing else", () => {
+    expect(outside.map((section) => section.id)).toEqual(["format", "bracket", "race", "ties", "clocks", "entry", "away", "bots", "watching", "fair", "prizes", "break"]);
+    const read = plain(everyText(outside).join("\n"));
+    expect(read).not.toContain("on the Overview");
+    expect(read).not.toContain("this page");
+    expect(outside.flatMap((section) => section.blocks).some((block) => block.kind === "text" && block.inArena === true)).toBe(false);
+  });
+
+  it("says every other sentence as the arena does, in the arena's order", () => {
+    const kept = en
+      .map((section) => ({ ...section, blocks: section.blocks.filter((block) => !(block.kind === "text" && block.inArena === true)) }))
+      .filter((section) => section.blocks.length > 0);
+    expect(outside).toEqual(kept);
+    expect(outside.find((section) => section.id === "bracket")?.blocks).toHaveLength(2);
+    expect(everyText(en).length - everyText(outside).length).toBe(3 + 2);
+  });
+
+  it("is the same in every language: the same sections, the same number of sentences", () => {
+    for (const { code } of locales) {
+      const there = cupRulesOutsideArena(cupRules(cupTexts(code), cupFormat(code)));
+      expect(there.map((section) => section.id), code).toEqual(outside.map((section) => section.id));
+      expect(everyText(there).length, code).toBe(everyText(outside).length);
+    }
+  });
+
+  it("keeps a section whole when none of its sentences is marked, and drops one made of marked sentences only", () => {
+    const sections: CupRuleSection[] = [
+      { id: "a", title: "A", blocks: [{ kind: "text", text: "kept" }, { kind: "list", items: ["one"] }] },
+      { id: "b", title: "B", blocks: [{ kind: "text", text: "here", inArena: true }] },
+      { id: "c", title: "C", blocks: [{ kind: "text", text: "here", inArena: true }, { kind: "terms", terms: [["t", "m"]] }] }
+    ];
+    expect(cupRulesOutsideArena(sections)).toEqual([sections[0], { id: "c", title: "C", blocks: [{ kind: "terms", terms: [["t", "m"]] }] }]);
+    expect(cupRulesOutsideArena([])).toEqual([]);
   });
 });

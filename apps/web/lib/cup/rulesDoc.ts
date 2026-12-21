@@ -7,9 +7,21 @@ import type { CupTexts } from "./texts";
  * The cup's rules as a document: sections of paragraphs, lists and term
  * pairs. Every number in it comes from the shared configuration or from the
  * cup itself, never from the text.
+ *
+ * The arena's Rules tab draws the whole document; the public page about the
+ * cup draws it without the sentences marked `inArena` (`cupRulesOutsideArena`).
  */
 export type CupRuleBlock =
-  | { readonly kind: "text"; readonly text: string }
+  | {
+      readonly kind: "text";
+      readonly text: string;
+      /**
+       * The sentence points at the arena's own screens ("this page", "the
+       * Overview"): true where the arena is what the reader looks at, and
+       * nowhere else.
+       */
+      readonly inArena?: true;
+    }
   | { readonly kind: "list"; readonly items: readonly string[] }
   | { readonly kind: "terms"; readonly terms: readonly (readonly [term: string, meaning: string])[] };
 
@@ -26,6 +38,7 @@ export interface CupTerms {
 }
 
 const text = (value: string): CupRuleBlock => ({ kind: "text", text: value });
+const here = (value: string): CupRuleBlock => ({ kind: "text", text: value, inArena: true });
 const list = (...items: string[]): CupRuleBlock => ({ kind: "list", items });
 
 export function cupRules(t: CupTexts, f: CupFormat, terms: CupTerms = cup.CUP_CONFIG): CupRuleSection[] {
@@ -46,7 +59,7 @@ export function cupRules(t: CupTexts, f: CupFormat, terms: CupTerms = cup.CUP_CO
       blocks: [
         text(t("rulesBracketP1", { min: config.minField })),
         list(t("rulesBracketHeats"), t("rulesBracketTop2"), t("rulesBracketWin"), t("rulesBracketFinal")),
-        text(t("rulesBracketP2"))
+        here(t("rulesBracketP2"))
       ]
     },
     { id: "race", title: t("rulesRaceTitle"), blocks: [text(t("rulesRaceP1"))] },
@@ -62,7 +75,7 @@ export function cupRules(t: CupTexts, f: CupFormat, terms: CupTerms = cup.CUP_CO
         text(t("rulesClocksNoLimit"))
       ]
     },
-    { id: "after", title: t("rulesAfterTitle"), blocks: [text(t("rulesAfterP1", { stay: f.seconds(config.matchResultMs) }))] },
+    { id: "after", title: t("rulesAfterTitle"), blocks: [here(t("rulesAfterP1", { stay: f.seconds(config.matchResultMs) }))] },
     {
       id: "entry",
       title: t("rulesEntryTitle"),
@@ -115,11 +128,21 @@ export function cupRules(t: CupTexts, f: CupFormat, terms: CupTerms = cup.CUP_CO
       title: t("rulesPrizesTitle"),
       blocks: [text(t("rulesPrizesP1", { guarantee: terms.guarantee, split })), text(t("rulesPrizesP2"))]
     },
-    { id: "results", title: t("rulesResultsTitle"), blocks: [text(t("rulesResultsP1"))] },
+    { id: "results", title: t("rulesResultsTitle"), blocks: [here(t("rulesResultsP1"))] },
     {
       id: "break",
       title: t("rulesBreakTitle"),
       blocks: [text(t("rulesBreakP1")), text(t("rulesBreakP2", { limit: f.minutes(config.recoveryLimitMs) }))]
     }
   ];
+}
+
+/**
+ * The rules for a reader who is not in the arena: without the sentences that
+ * point at its screens, and without a section that says nothing else.
+ */
+export function cupRulesOutsideArena(sections: readonly CupRuleSection[]): CupRuleSection[] {
+  return sections
+    .map((section) => ({ ...section, blocks: section.blocks.filter((block) => !(block.kind === "text" && block.inArena === true)) }))
+    .filter((section) => section.blocks.length > 0);
 }
