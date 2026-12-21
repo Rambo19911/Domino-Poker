@@ -31,7 +31,8 @@ describe("CLASSIC_CONFIG", () => {
       rematchCountdownMs: 20_000,
       passPauseMs: 1_500,
       roundPauseMs: 8_000,
-      idleMarkAfterTimeouts: 3
+      idleMarkAfterTimeouts: 3,
+      potSharePercent: { first: 70, second: 30 }
     });
   });
 
@@ -39,6 +40,11 @@ describe("CLASSIC_CONFIG", () => {
     expect(Object.isFrozen(CLASSIC_CONFIG)).toBe(true);
     expect(Object.isFrozen(CLASSIC_CONFIG.target)).toBe(true);
     expect(Object.isFrozen(CLASSIC_CONFIG.openingTile)).toBe(true);
+    expect(Object.isFrozen(CLASSIC_CONFIG.potSharePercent)).toBe(true);
+  });
+
+  it("shares out the whole pot", () => {
+    expect(CLASSIC_CONFIG.potSharePercent.first + CLASSIC_CONFIG.potSharePercent.second).toBe(100);
   });
 });
 

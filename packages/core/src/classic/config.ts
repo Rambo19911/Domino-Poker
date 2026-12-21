@@ -23,5 +23,7 @@ export const CLASSIC_CONFIG = Object.freeze({
   /** Pauze ar raunda rezultātu pirms `NEXT_ROUND`. */
   roundPauseMs: 8_000,
   /** K7: tik noilgumu pēc kārtas → atzīme (A). */
-  idleMarkAfterTimeouts: 3
+  idleMarkAfterTimeouts: 3,
+  /** J17: bankas daļas procentos divām labākajām tiesīgajām vietām (07. daļa, "Izmaksa"). */
+  potSharePercent: Object.freeze({ first: 70, second: 30 } as const)
 } as const);
