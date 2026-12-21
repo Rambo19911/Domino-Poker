@@ -323,6 +323,8 @@ npm run check:seo-build      # Check the built web app's SEO output (run after b
 npm run simulate       # Headless full-game simulations (determinism + invariants)
 npm run load:local     # Local load test against a running server (e.g. -- 100)
 npm run bench:bot      # Benchmark the single-player bot
+npm run classic:bots   # Classic Domino bot strength table (-- --games N --hard-games M, or -- --bench)
+npm run test:slow --workspace packages/core # Slow seeded samples kept out of `npm run test` (Classic hard bot)
 ```
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs build, typecheck, lint, unit
