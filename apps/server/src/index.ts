@@ -501,7 +501,10 @@ const classicModule = mountClassic({
   chatFilter: filterChatText,
   // J19 (07, "Vienlaicīgums"): Classic only asks; MP and the cup are not changed.
   busyElsewhere: (person) => rooms.roomOf(person.clientId) !== undefined || (person.userId !== undefined && cupModule?.tables.isSeated(person.userId) === true),
-  avatarOf: (link) => (link.userId === undefined ? null : (gateway.getSeatProfile(link.clientId)?.avatar ?? null))
+  avatarOf: (link) => (link.userId === undefined ? null : (gateway.getSeatProfile(link.clientId)?.avatar ?? null)),
+  webOrigins: config.webOrigins,
+  dev: config.nodeEnv !== "production",
+  trustProxy: config.trustProxy
 });
 if (classicModule) {
   gateway.attach(classicModule.extension);
@@ -654,6 +657,7 @@ const server = createHealthHttpServer({
         ]
       : []),
     ...(cupModule ? [cupModule.handler] : []),
+    ...(classicModule ? [classicModule.handler] : []),
     ...(authService
       ? [
           createAuthHandler({

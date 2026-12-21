@@ -13,6 +13,7 @@ import type { Person } from "./classicAudience.js";
 import { classicGateway } from "./classicGateway.js";
 import { LedgerMoney } from "./classicMoney.js";
 import { reconcileClassic } from "./classicReconcile.js";
+import { createClassicHandler, type ClassicHandler } from "./classicRoutes.js";
 import { ClassicRooms } from "./ClassicRooms.js";
 import { ClassicTables } from "./ClassicTables.js";
 import { PostgresClassicStore } from "./PostgresClassicStore.js";
@@ -20,7 +21,8 @@ import { PostgresClassicStore } from "./PostgresClassicStore.js";
 /**
  * The one place that decides whether Classic Domino exists in this process.
  * `CLASSIC_MODE=off` (the default): nothing is built, no connection is opened,
- * no loop runs, no row is written, and no client is sent a `CLASSIC_` frame.
+ * no loop runs, no row is written, no client is sent a `CLASSIC_` frame, and
+ * no `/classic/` route exists.
  *
  * One process runs Classic: the reconcile loop returns the fees of every room
  * this process does not hold, so a second process with Classic on would
@@ -33,6 +35,8 @@ export const RECONCILE_INTERVAL_MS = 60_000;
 export interface ClassicModule {
   readonly extension: GatewayExtension;
   readonly rooms: ClassicRooms;
+  /** `GET /classic/leaderboard` and `GET /classic/stats/:userId`. */
+  readonly handler: ClassicHandler;
   /** Closes every room for maintenance with a full refund, stops the loop and closes the database connections. */
   stop(): Promise<void>;
 }
@@ -51,6 +55,11 @@ export interface MountClassicOptions {
   readonly busyElsewhere: (person: Person) => boolean;
   /** The avatar shown for the connection's person; `null` for a guest. */
   readonly avatarOf: (link: ExtensionLink) => string | null;
+  /** The routes' CORS origins, as the other routes'. */
+  readonly webOrigins: readonly string[];
+  readonly dev: boolean;
+  /** Whether the routes' rate limit may key by `X-Forwarded-For`. */
+  readonly trustProxy: boolean;
   /** The loop that runs the reconcile pass; a test gives its own to run it by hand. */
   readonly startLoop?: typeof startWakeLoop;
   readonly log?: (line: string) => void;
@@ -98,6 +107,7 @@ export function mountClassic(options: MountClassicOptions): ClassicModule | unde
   return {
     rooms,
     extension: classicGateway(rooms, { clock, avatarOf: options.avatarOf }),
+    handler: createClassicHandler({ standings: store, webOrigins: options.webOrigins, clock, dev: options.dev, trustProxy: options.trustProxy }),
     stop: async () => {
       await rooms.stop();
       await loop.stop();

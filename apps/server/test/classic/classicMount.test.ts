@@ -1,8 +1,11 @@
+import type { AddressInfo } from "node:net";
+
 import { classic } from "@domino-poker/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { mountClassic, type ClassicModule, type MountClassicOptions } from "../../src/classic/mountClassic.js";
 import type { WakeLoop } from "../../src/cup/wakeLoop.js";
+import { createHealthHttpServer, type ApiHandler } from "../../src/httpServer.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { noopTurnTimerScheduler } from "../../src/timers/TurnTimerScheduler.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
@@ -28,8 +31,23 @@ const common = {
   createScheduler: () => noopTurnTimerScheduler,
   botPaceMs: 800,
   busyElsewhere: () => false,
-  avatarOf: () => null
+  avatarOf: () => null,
+  webOrigins: ["http://localhost:3000"],
+  dev: false,
+  trustProxy: false
 } satisfies Partial<MountClassicOptions>;
+
+/** GET `path` from a server answering with `handlers`, as index.ts builds it. */
+async function getFrom(handlers: readonly ApiHandler[], path: string): Promise<{ status: number; body: unknown; origin: string | null }> {
+  const server = createHealthHttpServer({ apiHandlers: handlers });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { headers: { origin: "http://localhost:3000" } });
+    return { status: response.status, body: (await response.json()) as unknown, origin: response.headers.get("access-control-allow-origin") };
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
 
 describe("CLASSIC_MODE", () => {
   it("off: nothing is built, no loop starts, no connection is opened", () => {
@@ -38,6 +56,14 @@ describe("CLASSIC_MODE", () => {
 
     expect(module).toBeUndefined();
     expect(loop.held.pass).toBeUndefined();
+  });
+
+  it("off: the Classic routes do not exist, so the leaderboard and stats are 404", async () => {
+    const module = mountClassic({ ...common, mode: "off", databaseUrl: "postgres://nowhere.invalid/none", wallet: undefined });
+    const handlers = module ? [module.handler] : [];
+
+    expect((await getFrom(handlers, "/classic/leaderboard")).status).toBe(404);
+    expect((await getFrom(handlers, "/classic/stats/ann")).status).toBe(404);
   });
 
   it("off: a client that asks for Classic is sent no CLASSIC_ frame, and nothing is charged", async () => {
@@ -101,5 +127,15 @@ describeIfPostgres("CLASSIC_MODE=on (PostgreSQL)", () => {
     // A pass that cannot reach the database is logged, and the loop goes on.
     await loop.held.pass!();
     expect(logged.at(-1)).toMatch(/^\[classic\] reconcile failed \(/);
+  });
+
+  it("on: the Classic routes answer from the database, for the web origin", async () => {
+    book = await openBook("classic_mount_routes", ["ann"]);
+    module = mountClassic({ ...common, mode: "on", databaseUrl: book.schema.url, wallet: book.wallet, startLoop: handLoop().start });
+    const handlers = [module!.handler];
+
+    expect(await getFrom(handlers, "/classic/leaderboard")).toEqual({ status: 200, body: [], origin: "http://localhost:3000" });
+    expect(await getFrom(handlers, "/classic/stats/ann")).toMatchObject({ status: 200, body: { games: 0, places: [0, 0, 0, 0] } });
+    expect((await getFrom(handlers, "/classic/stats/nobody")).status).toBe(404);
   });
 });
