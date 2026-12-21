@@ -78,16 +78,20 @@ export function createClassicHandler(options: ClassicRoutesOptions): ClassicHand
       writeJson(response, 429, { error: "rate_limited" });
       return true;
     }
-    try {
-      const answer = await read();
-      writeJson(response, answer.status, answer.body);
-    } catch (error) {
-      // Never the error itself: a database error quotes the row it failed on.
-      console.error(`[classic] route failed: ${failureKind(error)}`);
-      writeJson(response, 500, { error: "internal_error" });
-    }
+    await answer(response, read);
     return true;
   };
+}
+
+async function answer(response: ServerResponse, read: () => Promise<Answer>): Promise<void> {
+  try {
+    const { status, body } = await read();
+    writeJson(response, status, body);
+  } catch (error) {
+    // Never the error itself: a database error quotes the row it failed on.
+    console.error(`[classic] route failed: ${failureKind(error)}`);
+    writeJson(response, 500, { error: "internal_error" });
+  }
 }
 
 /** The read a path asks for, or `undefined` if it is not a route. */
