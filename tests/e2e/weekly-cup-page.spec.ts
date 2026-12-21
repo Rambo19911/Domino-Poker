@@ -64,7 +64,9 @@ test.describe("with the Weekly Cup on", () => {
     await menu.locator('a[hreflang="uk"]').click();
     await expect(page).toHaveURL(/\/uk\/weekly-cup$/u);
     expect(await page.locator("html").getAttribute("lang")).toBe("uk");
-    await expect(page.locator(".publicNav")).toHaveCount(0);
+    // Ukrainian has no page of the site's section: with Classic Domino's rules beside it
+    // the two lead to each other, and alone the page has no navigation.
+    await expect(page.locator(".publicNav a")).toHaveText(CLASSIC_RUN ? [/Classic Domino/u, "Виклик тижня"] : []);
   });
 
   test("the site's navigation names every page of this build, the tournament's last, and marks the page one is on", async ({ page }) => {

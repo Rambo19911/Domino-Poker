@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { CLASSIC_CONFIG } from "../../packages/core/src/classic/config";
 import { PUBLIC_DOCUMENTS } from "../../apps/web/lib/publicDocuments";
 import { CLASSIC_RUN } from "./classic-run";
+import { CUP_RUN } from "./cup-mocks";
 import { getLocal } from "./local-http";
 
 // Classic Domino's public rules page (J24), as a browser without JavaScript and a crawler
@@ -57,7 +58,9 @@ test.describe("with Classic Domino on", () => {
     await menu.locator('a[hreflang="uk"]').click();
     await expect(page).toHaveURL(/\/uk\/classic-domino-rules$/u);
     expect(await page.locator("html").getAttribute("lang")).toBe("uk");
-    await expect(page.locator(".publicNav")).toHaveCount(0);
+    // Ukrainian has no page of the site's section: with the Weekly Cup's page beside it
+    // the two lead to each other, and alone the page has no navigation.
+    await expect(page.locator(".publicNav a")).toHaveCount(CUP_RUN ? 2 : 0);
   });
 
   for (const viewport of [
