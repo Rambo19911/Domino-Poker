@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { EMPTY_ROOMS, reduceRooms, type HeldRoom, type RoomsAction } from "../../../lib/classic/rooms/roomsState";
 import { roomScreen } from "../../../lib/classic/rooms/roomScreen";
-import { bot, human, free, matchOverTable, playingTable, roomFrame, stateFrame } from "./frames";
+import { bot, human, free, leaverBot, matchOverTable, playingTable, roomFrame, stateFrame } from "./frames";
 
 type Frame = Extract<RoomsAction, { type: "frame" }>["message"];
 type View = Parameters<typeof roomFrame>[0];
@@ -69,10 +69,19 @@ describe("the room's clocks", () => {
   it("counts down to the start, the rematch and the owner's choice, and to the close of an empty wait or an absent owner", () => {
     expect(screen(held({ state: "COUNTDOWN", startsAt: 17_100, expiresAt: undefined }, 0)).countdown).toBe(8);
     expect(screen(held({ state: "REMATCH", startsAt: 30_000, expiresAt: undefined }, 0)).countdown).toBe(20);
-    expect(screen(held({ state: "RESULT", decideBy: 40_000, expiresAt: undefined }, 0)).decide).toBe(30);
+    expect(screen(held({ state: "RESULT", decideBy: 40_000, expiresAt: undefined }, 0)).after).toEqual({ kind: "choice", seconds: 30 });
     expect(screen(held({ expiresAt: 3_610_000 }, 0)).expires).toBe(3_600);
     expect(screen(held({ ownerAwayUntil: 19_000 }, 1)).ownerAway).toBe(9);
-    expect(screen(held({}, 0))).toMatchObject({ countdown: null, decide: null, ownerAway: null });
+    expect(screen(held({}, 0))).toMatchObject({ countdown: null, after: null, ownerAway: null });
+  });
+
+  it("after a match its owner left, counts down to the room's close: there is no owner to choose", () => {
+    const view = { state: "RESULT", ownerSeat: null, decideBy: 40_000, expiresAt: undefined, seats: [leaverBot, human("Ben"), human("Cleo"), free] } as const;
+    const player = screen(held(view, 1), 15_000);
+    expect(player.after).toEqual({ kind: "closing", seconds: 25 });
+    expect(player.owner).toBe(false);
+    expect(screen(held(view, null)).after).toEqual({ kind: "closing", seconds: 30 });
+    expect(screen(held({ ...view, ownerSeat: 0, seats: [human("Anna"), human("Ben"), human("Cleo"), free] }, 1)).after).toEqual({ kind: "choice", seconds: 30 });
   });
 
   it("never counts below zero", () => {
@@ -102,5 +111,12 @@ describe("leaving", () => {
     expect(screen(held({}, null)).leave).toBe("none");
     expect(screen(held({ state: "RESULT", decideBy: 40_000, seats: [human("Anna"), human("Ben"), bot, bot] }, 1)).leave).toBe("none");
     expect(screen(held({ state: "RESULT", decideBy: 40_000, seats: [human("Anna"), human("Ben"), bot, bot] }, 0)).leave).toBe("close");
+  });
+
+  it("asks nobody who leaves the result of a match its owner left: the fees are settled and nobody's leaving closes the room for the rest", () => {
+    const view = { state: "RESULT", ownerSeat: null, decideBy: 40_000, seats: [leaverBot, human("Ben"), human("Cleo"), bot] } as const;
+    expect(screen(held(view, 1)).leave).toBe("none");
+    expect(screen(held(view, 2)).leave).toBe("none");
+    expect(screen(held(view, null)).leave).toBe("none");
   });
 });

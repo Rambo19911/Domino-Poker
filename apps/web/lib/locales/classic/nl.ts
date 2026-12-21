@@ -129,6 +129,7 @@ export const nl = {
   ownerChoice: "Opnieuw spelen met dezelfde spelers?",
   ownerDecideIn: "Beslis binnen {seconds} sec., anders sluit de kamer.",
   waitingOwner: "Wachten op de eigenaar: {seconds} sec.",
+  ownerLeftClosing: "De eigenaar is vertrokken. De kamer sluit over {seconds} sec.",
   backToRooms: "Terug naar de kamers",
 
   chat: "Tafelchat",

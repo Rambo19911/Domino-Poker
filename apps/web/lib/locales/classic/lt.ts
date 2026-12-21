@@ -129,6 +129,7 @@ export const lt = {
   ownerChoice: "Žaisti dar kartą su tais pačiais žaidėjais?",
   ownerDecideIn: "Apsispręskite per {seconds} s, kitaip kambarys užsidarys.",
   waitingOwner: "Laukiama savininko: {seconds} s",
+  ownerLeftClosing: "Savininkas išėjo. Kambarys užsidarys po {seconds} s.",
   backToRooms: "Atgal į kambarius",
 
   chat: "Stalo pokalbis",

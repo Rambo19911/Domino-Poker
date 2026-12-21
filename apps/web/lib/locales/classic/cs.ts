@@ -133,6 +133,7 @@ export const cs = {
   ownerChoice: "Hrát znovu se stejnými hráči?",
   ownerDecideIn: "Rozhodněte se do {seconds} s, jinak se místnost zavře.",
   waitingOwner: "Čekáme na majitele: {seconds} s",
+  ownerLeftClosing: "Majitel odešel. Místnost se zavře za {seconds} s.",
   backToRooms: "Zpět k místnostem",
 
   chat: "Chat stolu",

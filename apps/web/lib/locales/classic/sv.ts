@@ -129,6 +129,7 @@ export const sv = {
   ownerChoice: "Spela igen med samma spelare?",
   ownerDecideIn: "Bestäm inom {seconds} sek., annars stänger rummet.",
   waitingOwner: "Väntar på ägaren: {seconds} sek.",
+  ownerLeftClosing: "Ägaren har lämnat rummet. Det stänger om {seconds} sek.",
   backToRooms: "Tillbaka till rummen",
 
   chat: "Bordets chatt",

@@ -27,6 +27,17 @@ export type SeatSlot =
   | { readonly kind: "free"; readonly seat: Seat; readonly action: FreeAction };
 
 /**
+ * What follows a match's result, and in how many seconds. `choice`: the owner
+ * chooses to play again or to close the room, or the room closes (J13).
+ * `closing`: the owner left the match, so there is nobody to choose, and the
+ * room closes once its result has been shown (J14).
+ */
+export interface AfterResult {
+  readonly kind: "choice" | "closing";
+  readonly seconds: number;
+}
+
+/**
  * What leaving the room means, and so what is asked first. `none`: nothing to
  * ask (a watcher, a player after the match); `refund`: the fee comes back;
  * `forfeit`: the fee is lost and a bot plays the seat (J9); `close`: the owner
@@ -42,8 +53,8 @@ export interface RoomScreen {
   readonly filled: number;
   /** Seconds to the start (`COUNTDOWN`) or the rematch (`REMATCH`). */
   readonly countdown: number | null;
-  /** Seconds left for the owner's choice after the match (`RESULT`, J13). */
-  readonly decide: number | null;
+  /** After the match (`RESULT`): what the room waits for; otherwise `null`. */
+  readonly after: AfterResult | null;
   /** Seconds until a waiting room that does not fill closes (K13). */
   readonly expires: number | null;
   /** Seconds until the room closes unless its absent owner comes back (J4). */
@@ -99,13 +110,18 @@ function stageOf(room: HeldRoom): RoomScreen["stage"] {
   return (state === "PLAYING" || state === "RESULT") && room.table !== null ? "match" : "seats";
 }
 
-/** The seconds left of the room's moment: the countdown, the owner's choice, or the wait before the room expires. */
-function timesOf(view: HeldRoom["view"], at: number): Pick<RoomScreen, "countdown" | "decide" | "expires"> {
+/** The seconds left of the room's moment: the countdown, what follows the result, or the wait before the room expires. */
+function timesOf(view: HeldRoom["view"], at: number): Pick<RoomScreen, "countdown" | "after" | "expires"> {
   return {
     countdown: view.state === "COUNTDOWN" || view.state === "REMATCH" ? seconds(view.startsAt, at) : null,
-    decide: view.state === "RESULT" ? seconds(view.decideBy, at) : null,
+    after: view.state === "RESULT" ? afterResult(view, at) : null,
     expires: view.state === "WAITING" ? seconds(view.expiresAt, at) : null
   };
+}
+
+/** A result with no owner's seat is the room's last (J14): its time is the time to the close. */
+function afterResult(view: HeldRoom["view"], at: number): AfterResult {
+  return { kind: view.ownerSeat === null ? "closing" : "choice", seconds: seconds(view.decideBy, at) ?? 0 };
 }
 
 function freeAction(room: HeldRoom, owner: boolean, guest: boolean): FreeAction {

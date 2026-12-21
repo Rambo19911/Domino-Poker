@@ -129,6 +129,7 @@ export const hu = {
   ownerChoice: "Játszotok újra ugyanezekkel a játékosokkal?",
   ownerDecideIn: "Döntsd el {seconds} mp-en belül, különben a szoba bezár.",
   waitingOwner: "Várunk a tulajdonosra: {seconds} mp",
+  ownerLeftClosing: "A tulajdonos kilépett. A szoba {seconds} mp múlva bezár.",
   backToRooms: "Vissza a szobákhoz",
 
   chat: "Asztali csevegés",

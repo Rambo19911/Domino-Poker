@@ -133,6 +133,7 @@ export const lv = {
   ownerChoice: "Spēlēt vēlreiz ar tiem pašiem spēlētājiem?",
   ownerDecideIn: "Izlemj {seconds} s laikā, citādi istaba aizvērsies.",
   waitingOwner: "Gaida īpašnieku: {seconds} s",
+  ownerLeftClosing: "Īpašnieks ir aizgājis. Istaba aizvērsies pēc {seconds} s.",
   backToRooms: "Atpakaļ uz istabām",
 
   chat: "Galda čats",

@@ -134,6 +134,7 @@ export const be = {
   ownerChoice: "Згуляць яшчэ раз тым жа складам?",
   ownerDecideIn: "Вырашыце на працягу {seconds} с, інакш пакой зачыніцца.",
   waitingOwner: "Чакаем уладальніка: {seconds} с",
+  ownerLeftClosing: "Уладальнік выйшаў. Пакой зачыніцца праз {seconds} с.",
   backToRooms: "Назад да пакояў",
 
   chat: "Чат стала",

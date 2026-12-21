@@ -7,7 +7,7 @@ import { getAppStrings } from "../../../lib/i18n";
 import { LiveConnectionProvider } from "../../../lib/live/LiveConnection";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { fakeConnection, type FakeSocket } from "../../live/fakeServer";
-import { bot, chatFrame, closedFrame, errorFrame, free, human, listFrame, matchOverTable, playingTable, roomFrame, stateFrame, summary } from "./frames";
+import { bot, chatFrame, closedFrame, errorFrame, free, human, leaverBot, listFrame, matchOverTable, playingTable, roomFrame, stateFrame, summary } from "./frames";
 
 /**
  * The open rooms as a player uses them: the list, a room's seats, the match, its
@@ -318,6 +318,69 @@ describe("the score panel beside the chat", () => {
     emit(stateFrame(playingTable({ round: 14, gains: rounds(13), turnId: 7 })));
     expect(listed().at(-1)).toBe("13");
     expect(list.scrollTop).toBe(0);
+  });
+});
+
+describe("the result of a match its owner left (J14)", () => {
+  /** Anna, the owner, left the match; her bot came 2nd behind Ben; Cleo and a bot played on. */
+  const lastResult = { state: "RESULT", ownerSeat: null, decideBy: 40_000, entryFee: 50, seats: [leaverBot, human("Ben"), bot, human("Cleo")], payout: { shares: [0, 140, 0, 0], burned: 60 } } as const;
+  const row = (name: string) => screen.getAllByRole("term").find((term) => term.textContent === name)!.parentElement!;
+  const result = () => within(screen.getByRole("dialog", { name: "Match over" }));
+
+  it("shows one who played to the end the places and the payout, and when the room closes, in place of the wait for an owner", () => {
+    const { emit } = mount();
+    emit(roomFrame({ state: "PLAYING", pot: 200, entryFee: 50, ownerSeat: null, seats: [...lastResult.seats] }, 1));
+    emit(stateFrame(matchOverTable(), 1));
+    emit(roomFrame(lastResult, 1));
+    pass(9_000);
+
+    expect(result().getByText("You win!")).toBeTruthy();
+    expect(result().getAllByRole("term").map((term) => term.textContent)).toEqual(["Ben", "AI 1", "Cleo", "AI 3"]);
+    expect(within(row("Ben")).getByText("140 coins")).toBeTruthy();
+    expect(within(row("AI 1")).queryByText(/coin/)).toBeNull();
+    expect(result().getByText("You won 140 coins.")).toBeTruthy();
+    expect(result().getByText(/^Paid to no one: 60 coins\./)).toBeTruthy();
+    expect(result().getByRole("timer").textContent).toBe("The owner has left. The room closes in 21 s.");
+    expect(result().queryByText(/^Waiting for the owner/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Play again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Close room" })).toBeNull();
+    pass(6_000);
+    expect(result().getByRole("timer").textContent).toBe("The owner has left. The room closes in 15 s.");
+  });
+
+  it("lets them leave at once, with nothing to confirm", () => {
+    const { emit, sent } = mount();
+    emit(roomFrame(lastResult, 3));
+    emit(stateFrame(matchOverTable(), 3));
+    pass(9_000);
+    act(() => fireEvent.click(result().getByRole("button", { name: "Leave room" })));
+    expect(sent()).toContainEqual({ type: "CLASSIC_LEAVE", roomId: "room-1" });
+    expect(screen.queryByText("Leave the room?")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Match over" })).toBeNull();
+  });
+
+  it("takes those still looking at it to the list when the room closes, saying why", () => {
+    const { emit } = mount();
+    emit(roomFrame(lastResult, 1));
+    emit(stateFrame(matchOverTable(), 1));
+    pass(9_000);
+    emit(closedFrame("owner_left"));
+    expect(screen.queryByRole("dialog", { name: "Match over" })).toBeNull();
+    expect(screen.getByText("The room was closed by its owner.")).toBeTruthy();
+  });
+
+  it("shows a watcher the same, with the way back to the rooms", () => {
+    const { emit, sent } = mount();
+    emit(listFrame([summary({ state: "RESULT", entryFee: 50, seats: [...lastResult.seats] })]));
+    click("Watch");
+    emit(roomFrame(lastResult, null));
+    emit(stateFrame(matchOverTable(), null));
+    pass(9_000);
+    expect(result().getByText("Ben wins")).toBeTruthy();
+    expect(result().getByRole("timer").textContent).toBe("The owner has left. The room closes in 21 s.");
+    expect(result().queryByText(/^You won/)).toBeNull();
+    act(() => fireEvent.click(result().getByRole("button", { name: "Back to rooms" })));
+    expect(sent()).toContainEqual({ type: "CLASSIC_UNVIEW" });
   });
 });
 

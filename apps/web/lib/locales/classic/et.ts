@@ -129,6 +129,7 @@ export const et = {
   ownerChoice: "Mängime samade mängijatega uuesti?",
   ownerDecideIn: "Otsusta {seconds} s jooksul, muidu tuba sulgub.",
   waitingOwner: "Ootan omanikku: {seconds} s",
+  ownerLeftClosing: "Omanik lahkus. Tuba sulgub {seconds} s pärast.",
   backToRooms: "Tagasi tubadesse",
 
   chat: "Laua vestlus",

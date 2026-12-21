@@ -7,7 +7,7 @@ import { tileEquals } from "@domino-poker/core";
 import type { ClassicLive } from "../../../lib/classic/rooms/classicLive";
 import { soundMarks, soundsBetween } from "../../../lib/classic/rooms/tableSounds";
 import { resultShown, roomPayout, roomPlaces, roomScene, type RoomPayout, type SeatWords } from "../../../lib/classic/rooms/roomScene";
-import { roomScreen, type LeaveKind, type RoomScreen, type SeatSlot } from "../../../lib/classic/rooms/roomScreen";
+import { roomScreen, type AfterResult, type LeaveKind, type RoomScreen, type SeatSlot } from "../../../lib/classic/rooms/roomScreen";
 import type { HeldRoom } from "../../../lib/classic/rooms/roomsState";
 import { namesOf, type TableScene } from "../../../lib/classic/scene";
 import { tapOutcome } from "../../../lib/classic/tap";
@@ -501,7 +501,13 @@ function LeaveDialog({
   );
 }
 
-/** The match's places, what was at stake, and what next: the owner's choice, or waiting for it. */
+/** While the result goes off the screen, the room is past it: nothing is left to wait for. */
+const RESULT_OVER: AfterResult = { kind: "choice", seconds: 0 };
+
+/** What those who do not choose are told they wait for. */
+const WAIT_WORDS: { readonly [K in AfterResult["kind"]]: "waitingOwner" | "ownerLeftClosing" } = { choice: "waitingOwner", closing: "ownerLeftClosing" };
+
+/** The match's places, what was at stake, and what next: the owner's choice, waiting for it, or the room's close when its owner left the match. */
 function ResultDialog({
   room,
   scene,
@@ -524,7 +530,7 @@ function ResultDialog({
   const standings = roomPlaces(room) ?? [];
   const payout = roomPayout(room);
   const who: SeatNames = { names: namesOf(scene), self: scene.self };
-  const seconds = screen.decide ?? 0;
+  const after = screen.after ?? RESULT_OVER;
   return (
     <Dialog ariaLabelledBy="classic-result-title" className="alertDialog summaryDialog classicResult">
       <h2 id="classic-result-title">{t("resultTitle")}</h2>
@@ -532,9 +538,9 @@ function ResultDialog({
       <Standings standings={standings} who={who} paid={(seat) => <PaidCoins coins={payout?.coins[seat] ?? 0} t={t} locale={locale} />} />
       <ResultMoney fee={room.view.entryFee} payout={payout} balance={balance} t={t} />
       {screen.owner ? (
-        <OwnerChoice seconds={seconds} t={t} onPlayAgain={onPlayAgain} onClose={onLeave} />
+        <OwnerChoice seconds={after.seconds} t={t} onPlayAgain={onPlayAgain} onClose={onLeave} />
       ) : (
-        <OwnersWait room={room} seconds={seconds} t={t} onLeave={onLeave} />
+        <OthersWait after={after} watching={room.you === null} t={t} onLeave={onLeave} />
       )}
     </Dialog>
   );
@@ -588,18 +594,26 @@ function OwnerChoice({ seconds, t, onPlayAgain, onClose }: { readonly seconds: n
   );
 }
 
-/** The others wait for the owner's choice, or go. */
-function OwnersWait({ room, seconds, t, onLeave }: { readonly room: HeldRoom; readonly seconds: number; readonly t: ClassicTexts; readonly onLeave: () => void }) {
+/** The others wait, for the owner's choice or, with the owner gone, for the room to close; or go. */
+function OthersWait({
+  after,
+  watching,
+  t,
+  onLeave
+}: {
+  readonly after: AfterResult;
+  readonly watching: boolean;
+  readonly t: ClassicTexts;
+  readonly onLeave: () => void;
+}) {
   return (
     <>
-      {room.view.ownerSeat === null ? null : (
-        <p className="classicResultHint" role="timer">
-          {t("waitingOwner", { seconds })}
-        </p>
-      )}
+      <p className="classicResultHint" role="timer">
+        {t(WAIT_WORDS[after.kind], { seconds: after.seconds })}
+      </p>
       <div className="dialogActions">
         <button className="primaryButton" type="button" onClick={onLeave}>
-          {room.you === null ? t("backToRooms") : t("leaveRoom")}
+          {watching ? t("backToRooms") : t("leaveRoom")}
         </button>
       </div>
     </>

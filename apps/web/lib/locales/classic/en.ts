@@ -142,6 +142,7 @@ export const en = {
   ownerChoice: "Play again with the same players?",
   ownerDecideIn: "Decide within {seconds} s, or the room closes.",
   waitingOwner: "Waiting for the owner: {seconds} s",
+  ownerLeftClosing: "The owner has left. The room closes in {seconds} s.",
   backToRooms: "Back to rooms",
 
   chat: "Table chat",

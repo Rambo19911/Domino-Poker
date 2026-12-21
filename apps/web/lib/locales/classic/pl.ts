@@ -134,6 +134,7 @@ export const pl = {
   ownerChoice: "Zagrać jeszcze raz w tym samym składzie?",
   ownerDecideIn: "Zdecyduj w ciągu {seconds} s, inaczej pokój się zamknie.",
   waitingOwner: "Czekamy na właściciela: {seconds} s",
+  ownerLeftClosing: "Właściciel wyszedł. Pokój zamknie się za {seconds} s.",
   backToRooms: "Powrót do pokoi",
 
   chat: "Czat stołu",

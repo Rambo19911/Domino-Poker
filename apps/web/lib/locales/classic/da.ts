@@ -129,6 +129,7 @@ export const da = {
   ownerChoice: "Spil igen med de samme spillere?",
   ownerDecideIn: "Beslut dig inden for {seconds} sek., ellers lukker rummet.",
   waitingOwner: "Venter på ejeren: {seconds} sek.",
+  ownerLeftClosing: "Ejeren har forladt rummet. Det lukker om {seconds} sek.",
   backToRooms: "Tilbage til rummene",
 
   chat: "Bordchat",

@@ -129,6 +129,7 @@ export const fi = {
   ownerChoice: "Pelataanko uudelleen samoilla pelaajilla?",
   ownerDecideIn: "Päätä {seconds} s sisällä, tai huone sulkeutuu.",
   waitingOwner: "Odotetaan omistajaa: {seconds} s",
+  ownerLeftClosing: "Omistaja lähti. Huone sulkeutuu {seconds} s kuluttua.",
   backToRooms: "Takaisin huoneisiin",
 
   chat: "Pöydän chat",

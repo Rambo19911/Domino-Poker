@@ -129,6 +129,7 @@ export const ro = {
   ownerChoice: "Joci din nou cu aceiași jucători?",
   ownerDecideIn: "Decide în {seconds} s, altfel camera se închide.",
   waitingOwner: "Se așteaptă proprietarul: {seconds} s",
+  ownerLeftClosing: "Proprietarul a plecat. Camera se închide în {seconds} s.",
   backToRooms: "Înapoi la camere",
 
   chat: "Chatul mesei",

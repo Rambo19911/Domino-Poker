@@ -129,6 +129,7 @@ export const pt = {
   ownerChoice: "Jogar outra vez com os mesmos jogadores?",
   ownerDecideIn: "Decide em {seconds} s, ou a sala fecha.",
   waitingOwner: "À espera do dono: {seconds} s",
+  ownerLeftClosing: "O dono saiu. A sala fecha em {seconds} s.",
   backToRooms: "Voltar às salas",
 
   chat: "Conversa da mesa",
