@@ -1,0 +1,123 @@
+import { classic } from "@domino-poker/shared";
+import { describe, expect, it } from "vitest";
+
+import { roomView, roomSummary, listOrder, seatOfPlayer, type LiveRoom, type Profiles } from "../../src/classic/classicView.js";
+import type { Room } from "../../src/classic/room.js";
+import { ANNA, BEN, CARL, FEE, GUEST, OWNER, ROOM_ID, Scene, T0 } from "./roomScene.js";
+
+/** What the seated, the viewers and the lobby are shown of a room: checked against the wire's own schema. */
+
+const PROFILES: Profiles = new Map([
+  [OWNER.id, { name: "Olga", avatar: "avatar-02" }],
+  [ANNA.id, { name: "Anna", avatar: "custom:anna:3" }],
+  [BEN.id, { name: "Ben", avatar: "avatar-05" }],
+  [CARL.id, { name: "Carl", avatar: "avatar-07" }],
+  [GUEST.id, { name: "#40213", avatar: null }]
+]);
+
+function live(room: Room): LiveRoom {
+  if (room.state === "CLOSED") throw new Error("a closed room has no view");
+  return room;
+}
+
+function view(room: Room) {
+  const shown = roomView(live(room), PROFILES);
+  expect(classic.classicServerMessageSchema.parse({ type: "CLASSIC_ROOM", serverNow: 0, room: shown, you: null })).toEqual({
+    type: "CLASSIC_ROOM",
+    serverNow: 0,
+    room: shown,
+    you: null
+  });
+  return shown;
+}
+
+const olga = { kind: "human", name: "Olga", avatar: "avatar-02", pending: false, away: false };
+const anna = { kind: "human", name: "Anna", avatar: "custom:anna:3", pending: false, away: false };
+
+describe("a room as its seated and viewers see it", () => {
+  it("WAITING: who sits where, whose fee is still being taken, and when the room expires", () => {
+    const scene = Scene.waiting().sit(ANNA, 1).addBot(2);
+
+    expect(view(scene.room)).toEqual({
+      id: ROOM_ID,
+      state: "WAITING",
+      target: 100,
+      entryFee: FEE,
+      ownerSeat: 0,
+      seats: [olga, { ...anna, pending: true }, { kind: "bot" }, { kind: "free" }],
+      expiresAt: T0 + 3_600_000
+    });
+  });
+
+  it("while the owner is away before a match, says until when the room waits for them", () => {
+    const scene = Scene.waiting().after(500).disconnect(OWNER);
+
+    expect(view(scene.room)).toMatchObject({ state: "WAITING", ownerAwayUntil: T0 + 500 + 10_000 });
+  });
+
+  it("COUNTDOWN and REMATCH: when the match starts", () => {
+    expect(view(Scene.countdown().room)).toMatchObject({ state: "COUNTDOWN", startsAt: T0 + 10_000 });
+    const rematch = Scene.rematch();
+    expect(view(rematch.room)).toMatchObject({ state: "REMATCH", startsAt: rematch.now + 20_000 });
+  });
+
+  it("PLAYING: the bank, who is away on autopilot, and the bot that plays for a leaver", () => {
+    const scene = Scene.playing().disconnect(ANNA).leave(BEN);
+
+    const shown = view(scene.room);
+
+    expect(shown).toMatchObject({ state: "PLAYING", pot: 4 * FEE, ownerSeat: 0 });
+    expect(shown.seats).toEqual([olga, { ...anna, away: true }, { kind: "leaverBot" }, { kind: "human", name: "Carl", avatar: "avatar-07", pending: false, away: false }]);
+    expect(shown).not.toHaveProperty("startsAt");
+  });
+
+  it("PLAYING after the owner left: no owner seat", () => {
+    expect(view(Scene.playing().leave(OWNER).room).ownerSeat).toBeNull();
+  });
+
+  it("RESULT: when the owner's time to choose runs out", () => {
+    const scene = Scene.result();
+    expect(view(scene.room)).toMatchObject({ state: "RESULT", decideBy: scene.now + 30_000 });
+  });
+
+  it("a guest is shown by their generated name and no avatar; a person never shown is nameless rather than missing", () => {
+    const scene = Scene.waiting(0).sit(GUEST, 3).sit({ id: "stranger", registered: true }, 2);
+    const shown = view(scene.room);
+    expect(shown.seats[3]).toEqual({ kind: "human", name: "#40213", avatar: null, pending: false, away: false });
+    expect(shown.seats[2]).toEqual({ kind: "human", name: "", avatar: null, pending: false, away: false });
+  });
+
+  it("tells each receiver their own seat, or none", () => {
+    const scene = Scene.waiting().sit(ANNA, 2);
+    expect(seatOfPlayer(live(scene.room), OWNER.id)).toBe(0);
+    expect(seatOfPlayer(live(scene.room), ANNA.id)).toBe(2);
+    expect(seatOfPlayer(live(scene.room), BEN.id)).toBeNull();
+    expect(seatOfPlayer(live(Scene.playing().leave(BEN).room), BEN.id)).toBeNull();
+  });
+});
+
+describe("the room list", () => {
+  it("shows each room by its owner, its stakes and its four seats", () => {
+    const scene = Scene.waiting().sit(ANNA, 1);
+
+    expect(roomSummary(live(scene.room), PROFILES)).toEqual({
+      id: ROOM_ID,
+      owner: { name: "Olga", avatar: "avatar-02" },
+      target: 100,
+      entryFee: FEE,
+      state: "WAITING",
+      seats: view(scene.room).seats
+    });
+  });
+
+  it("puts rooms with a free seat first, then the rest; newest first within each", () => {
+    const waiting = { room: live(Scene.waiting().room), createdAt: 1 };
+    const fullWaiting = { room: live(Scene.waiting().sit(ANNA, 1).sit(BEN, 2).sit(CARL, 3).room), createdAt: 5 };
+    const playing = { room: live(Scene.playing().room), createdAt: 3 };
+    const newerWaiting = { room: live(Scene.waiting().room), createdAt: 2 };
+
+    const order = [waiting, fullWaiting, playing, newerWaiting].sort(listOrder);
+
+    expect(order).toEqual([newerWaiting, waiting, fullWaiting, playing]);
+  });
+});

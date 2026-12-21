@@ -1,0 +1,98 @@
+import type { classic } from "@domino-poker/shared";
+
+import type { ClosedRoom, MatchSeat, OpenSeat, PlayerId, ResultSeat, Room, Seat } from "./room.js";
+import { seatOf } from "./roomParts.js";
+
+/**
+ * What a room shows (design 05, "Reāllaiks"): the view its seated and its
+ * viewers are sent, and the summary the lobby lists. Pure: a room and the
+ * names and avatars of the people in it in, a message's body out. A seat shows
+ * a person by name and avatar only, never an account or an entry id.
+ */
+
+/** A person as everyone sees them: the account's username or a guest's generated id, and an avatar. */
+export interface Profile {
+  readonly name: string;
+  readonly avatar: string | null;
+}
+
+export type Profiles = ReadonlyMap<PlayerId, Profile>;
+
+export type LiveRoom = Exclude<Room, ClosedRoom>;
+
+const NAMELESS: Profile = { name: "", avatar: null };
+
+type AnySeat = OpenSeat | MatchSeat | ResultSeat;
+
+function seatView(seat: AnySeat, profiles: Profiles): classic.ClassicRoomSeat {
+  switch (seat.kind) {
+    case "free":
+    case "bot":
+    case "leaverBot":
+      return { kind: seat.kind };
+    default: {
+      const { name, avatar } = profiles.get(seat.player.id) ?? NAMELESS;
+      return { kind: "human", name, avatar, pending: seat.kind === "reserved", away: seat.kind === "human" && !seat.connected };
+    }
+  }
+}
+
+function seatsView(room: LiveRoom, profiles: Profiles): classic.ClassicRoomView["seats"] {
+  const seats: readonly AnySeat[] = room.seats;
+  const [a, b, c, d] = seats.map((seat) => seatView(seat, profiles));
+  return [a!, b!, c!, d!];
+}
+
+/** The instants a client counts down to, as the room's state has them. */
+function moments(room: LiveRoom): Partial<classic.ClassicRoomView> {
+  const away = "ownerGoneAt" in room && room.ownerGoneAt !== null ? { ownerAwayUntil: room.ownerGoneAt } : {};
+  switch (room.state) {
+    case "WAITING":
+      return { expiresAt: room.expiresAt, ...away };
+    case "COUNTDOWN":
+    case "REMATCH":
+      return { startsAt: room.startsAt, ...away };
+    case "RESULT":
+      return { decideBy: room.decideBy, ...away };
+    case "PLAYING":
+      return { pot: room.pot };
+  }
+}
+
+export function roomView(room: LiveRoom, profiles: Profiles): classic.ClassicRoomView {
+  return {
+    id: room.id,
+    state: room.state,
+    target: room.target,
+    entryFee: room.fee,
+    ownerSeat: seatOf(room.seats, room.owner) ?? null,
+    seats: seatsView(room, profiles),
+    ...moments(room)
+  };
+}
+
+/** `you` of a room message: the receiver's seat, if they hold one. */
+export function seatOfPlayer(room: LiveRoom, playerId: PlayerId): Seat | null {
+  return seatOf(room.seats, playerId) ?? null;
+}
+
+export function roomSummary(room: LiveRoom, profiles: Profiles): classic.ClassicRoomSummary {
+  return {
+    id: room.id,
+    owner: profiles.get(room.owner) ?? NAMELESS,
+    target: room.target,
+    entryFee: room.fee,
+    state: room.state,
+    seats: seatsView(room, profiles)
+  };
+}
+
+function hasFreeSeat(room: LiveRoom): boolean {
+  const seats: readonly AnySeat[] = room.seats;
+  return seats.some((seat) => seat.kind === "free");
+}
+
+/** 05, "Saskarne": rooms with a free seat first, then the rest; newest first within each. */
+export function listOrder(a: { readonly room: LiveRoom; readonly createdAt: number }, b: { readonly room: LiveRoom; readonly createdAt: number }): number {
+  return Number(hasFreeSeat(b.room)) - Number(hasFreeSeat(a.room)) || b.createdAt - a.createdAt;
+}
