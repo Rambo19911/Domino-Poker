@@ -41,6 +41,9 @@ services:
       # from `npm run cup:up`; without it only localhost is allowed.
       WEB_ORIGIN: https://localhost:8443${CUP_LAN_IP:+,https://${CUP_LAN_IP}:8443}
       ADMIN_WEB_ORIGIN: https://localhost:8444
+      # Classic Domino rooms: off unless `CLASSIC_MODE=on npm run cup:up`, the same
+      # switch that builds the web client with Classic (NEXT_PUBLIC_CLASSIC_MODE below).
+      CLASSIC_MODE: ${CLASSIC_MODE:-off}
     volumes:
       # The seed is mounted, not baked into the image: the image stays the one that
       # deploy/Dockerfile builds. `npm run cup:up` runs /cup/seed.mjs after the start.
