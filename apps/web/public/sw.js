@@ -13,7 +13,7 @@
    WebSocket / cita-domēna pieprasījumi netiek skarti. `activate` izdzēš VISUS
    iepriekšējo versiju kešus, tāpēc CACHE versija jāpalielina laidienos, kas maina
    kešotos aktīvus (statisks SW nevar pats atvasināt build id). */
-const CACHE = "domino-poker-v8.2";
+const CACHE = "domino-poker-v8.3";
 // `icon-512.png` (435 KB) šeit apzināti NAV: to lieto tikai instalēšanas brīdī, un tad
 // pārlūks to paņem pats no manifesta. Iepriekš kešojot, to lejupielādēja katrs apmeklētājs.
 const PRECACHE = ["/", "/manifest.webmanifest", "/icons/icon-192.png"];
