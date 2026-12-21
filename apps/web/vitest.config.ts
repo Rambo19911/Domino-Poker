@@ -15,7 +15,7 @@ export default defineConfig({
     // līdz kāds pārbūvē pakotni (tieši tā `rulesParity.test.ts` sākumā neredzēja bojājumus).
     alias: [
       {
-        find: /^@domino-poker\/core(\/(?:multiplayer|slots))?$/,
+        find: /^@domino-poker\/core(\/(?:multiplayer|slots|classic))?$/,
         replacement: fileURLToPath(new URL("../../packages/core/src$1/index.ts", import.meta.url))
       }
     ]

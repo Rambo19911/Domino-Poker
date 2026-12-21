@@ -1,3 +1,5 @@
+import { buildSwitch } from "../buildSwitch";
+
 /**
  * Whether this build of the client has the Weekly Cup: the client's twin of
  * the server's `CUP_MODE`, set when the client is built
@@ -9,7 +11,7 @@
  * was not told the cup is on never asks for it.
  */
 export function cupSwitch(value: string | undefined): boolean {
-  return value?.trim().toLowerCase() === "on";
+  return buildSwitch(value);
 }
 
 export const CUP_ON = cupSwitch(process.env.NEXT_PUBLIC_CUP_MODE);
