@@ -33,7 +33,7 @@ export function expectLocalPath(path: string): void {
 export async function getLocal(
   request: APIRequestContext,
   path: string,
-  headers?: Record<string, string>
+  headers: Record<string, string> = {}
 ) {
   expectLocalPath(path);
 
