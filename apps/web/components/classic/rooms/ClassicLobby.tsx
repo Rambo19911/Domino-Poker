@@ -297,13 +297,14 @@ function FreeCircle({
       </button>
     );
   }
-  const signIn = seat.action === "signIn";
+  // A seat closed to a guest says why in its name and tooltip; its line stays as short as any seat's.
+  const why = seat.action === "signIn" ? t("signInToSit") : t("seatFree");
   return (
-    <span className="classicLobbySeat" data-kind="free" data-closed title={signIn ? t("signInToSit") : undefined}>
+    <span className="classicLobbySeat" data-kind="free" data-closed role="img" aria-label={why} title={why}>
       <span className="classicLobbySeatCircle" aria-hidden="true">
         +
       </span>
-      <span className="classicLobbySeatName">{signIn ? t("signInToSit") : t("seatFree")}</span>
+      <span className="classicLobbySeatName">{t("seatFree")}</span>
     </span>
   );
 }

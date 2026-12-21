@@ -162,12 +162,16 @@
   min-width: 0;
 }
 
+/* The room's name is its owner's: it wraps to a second line rather than lose the name. */
 .classicRoomOwnerText b {
+  display: -webkit-box;
   overflow: hidden;
   color: var(--text-primary);
   font-size: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .classicRoomFacts {
@@ -384,9 +388,19 @@ button.classicLobbySeat:disabled {
     width: 100%;
   }
 
+  /* The filters run under the avatar too: the head's whole width. */
   .classicRoomsTabs {
+    flex-basis: calc(100% + 86px);
     margin: 0 -70px 0 -16px;
     padding: 0 6px;
+  }
+
+  /* The three filters share the phone's width, so none is pushed out of sight. */
+  .classicRoomsTabs .uiTab {
+    flex: 1 1 auto;
+    padding: 0 8px;
+    font-size: 13.5px;
+    white-space: nowrap;
   }
 
   .classicRoomsBody {
@@ -434,6 +448,11 @@ button.classicLobbySeat:disabled {
 }
 
 @media (max-width: 380px) {
+  .classicRoomsTabs .uiTab {
+    padding: 0 5px;
+    font-size: 13px;
+  }
+
   .classicLobbySeatCircle {
     width: 50px;
     height: 50px;
@@ -725,8 +744,8 @@ button.classicLobbySeat:disabled {
   font-weight: 700;
 }
 
-.classicResult .classicResultMoney + .classicResultMoney {
-  margin-top: -6px;
+.classicResultMoney p {
+  margin: 0;
 }
 
 /* A watcher's table says so, above the table's middle. */
@@ -759,4 +778,11 @@ button.classicLobbySeat:disabled {
 .classicRoomsEmpty {
   flex: 1 1 auto;
   align-content: center;
+}
+
+/* A dialog over the table is solid, as the cup's table end is: its small lines stay readable over the tiles. */
+.modalBackdrop .classicResult.glass,
+.modalBackdrop .classicLeaveDialog.glass,
+.modalBackdrop .classicNotice.glass {
+  background-color: rgb(var(--overlay-rgb) / 0.95);
 }

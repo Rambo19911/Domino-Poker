@@ -61,7 +61,7 @@ export const sk = {
   guestCannotCreate: "Na vytvorenie miestnosti sa prihláste.",
   linkLost: "Pripájanie…",
   balance: { one: "{count} minca", few: "{count} mince", other: "{count} mincí" },
-  roomOf: "Miestnosť hráča {name}",
+  roomOf: "Miestnosť: {name}",
   toPoints: "Do {target} bodov",
   fee: { one: "{count} minca", few: "{count} mince", other: "{count} mincí" },
   free: "Zadarmo",

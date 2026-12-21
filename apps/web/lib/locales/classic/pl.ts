@@ -61,7 +61,7 @@ export const pl = {
   guestCannotCreate: "Zaloguj się, aby utworzyć pokój.",
   linkLost: "Łączenie…",
   balance: { one: "{count} moneta", few: "{count} monety", many: "{count} monet", other: "{count} monety" },
-  roomOf: "Pokój gracza {name}",
+  roomOf: "Pokój: {name}",
   toPoints: "Do {target} pkt",
   fee: { one: "{count} moneta", few: "{count} monety", many: "{count} monet", other: "{count} monety" },
   free: "Za darmo",

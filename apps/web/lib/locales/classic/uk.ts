@@ -61,7 +61,7 @@ export const uk = {
   guestCannotCreate: "Увійдіть, щоб створити кімнату.",
   linkLost: "Підключення…",
   balance: { one: "{count} монета", few: "{count} монети", many: "{count} монет", other: "{count} монети" },
-  roomOf: "Кімната гравця {name}",
+  roomOf: "Кімната: {name}",
   toPoints: "До {target} очок",
   fee: { one: "{count} монета", few: "{count} монети", many: "{count} монет", other: "{count} монети" },
   free: "Безкоштовно",

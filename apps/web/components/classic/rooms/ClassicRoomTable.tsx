@@ -535,10 +535,10 @@ function ResultMoney({ room, balance, t }: { readonly room: HeldRoom; readonly b
   const fee = room.view.entryFee;
   if (fee === 0) return <p className="classicResultMoney">{t("resultFree")}</p>;
   return (
-    <>
-      <p className="classicResultMoney">{t("resultPot", { coins: t("fee", { count: fee }) })}</p>
-      {balance !== null && room.you !== null ? <p className="classicResultMoney">{t("resultBalance", { coins: t("balance", { count: balance }) })}</p> : null}
-    </>
+    <div className="classicResultMoney">
+      <p>{t("resultPot", { coins: t("fee", { count: fee }) })}</p>
+      {balance !== null && room.you !== null ? <p>{t("resultBalance", { coins: balance })}</p> : null}
+    </div>
   );
 }
 

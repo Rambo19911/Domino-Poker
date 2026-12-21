@@ -87,7 +87,11 @@ describe("the lobby", () => {
     expect(screen.getByText(/Playing as a guest: free rooms only/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Create room" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("button", { name: /Sit at seat/ })).toBeNull();
-    expect(screen.getAllByText("Sign in to play for coins").length).toBeGreaterThan(0);
+    // The seat's own line is short enough for a phone; what it needs is its name and its tooltip.
+    const closed = screen.getAllByRole("img", { name: "Sign in to play for coins" });
+    expect(closed).toHaveLength(3);
+    expect(closed[0]!.textContent).toContain("Free seat");
+    expect(closed[0]!.getAttribute("title")).toBe("Sign in to play for coins");
   });
 
   it("creates a room with the points and fee chosen, never a fee above the coins the player has", () => {
@@ -252,7 +256,7 @@ describe("what was at stake", () => {
     emit(stateFrame(matchOverTable(), 1));
     pass(9_000);
     expect(screen.getByText(/^Entry fee: 50 coins each\./)).toBeTruthy();
-    expect(screen.getByText("Your coins now: 500 coins")).toBeTruthy();
+    expect(screen.getByText("Your coins now: 500")).toBeTruthy();
   });
 
   it("tells that a free room's match had no coins at stake", () => {

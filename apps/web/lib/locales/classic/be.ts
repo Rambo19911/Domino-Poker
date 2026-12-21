@@ -61,7 +61,7 @@ export const be = {
   guestCannotCreate: "Увайдзіце, каб стварыць пакой.",
   linkLost: "Падключэнне…",
   balance: { one: "{count} манета", few: "{count} манеты", many: "{count} манет", other: "{count} манеты" },
-  roomOf: "Пакой гульца {name}",
+  roomOf: "Пакой: {name}",
   toPoints: "Да {target} ачкоў",
   fee: { one: "{count} манета", few: "{count} манеты", many: "{count} манет", other: "{count} манеты" },
   free: "Бясплатна",

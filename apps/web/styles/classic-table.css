@@ -256,15 +256,19 @@
   flex: 0 1 auto;
 }
 
+/* A long name or language takes a second line rather than lose the end of the verdict. */
 .classicVerdict h2 {
+  display: -webkit-box;
   margin: 0;
+  padding-bottom: 0.12em;
   overflow: hidden;
   color: var(--primary);
   font-size: 34px;
   font-weight: 300;
   line-height: 1.15;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .classicVerdict p {
@@ -673,8 +677,9 @@
   padding: 0;
 }
 
+/* The name's column holds the longest bot name ("Tekoäly 3", "Počítač 3") whole. */
 .classicPhone .classicRow {
-  grid-template-columns: 4.6em 1fr 2.4em 2.4em;
+  grid-template-columns: 5.6em 1fr 2.4em 2.4em;
   height: calc(23px * var(--k));
 }
 
