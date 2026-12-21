@@ -68,9 +68,11 @@
 
 /* ---- the line ---- */
 
+/* The mark behind the line reads about as the cup table's does on its felt
+   (`.tableLogo`), and never as strongly as the tiles that lie on it. */
 .classicEmblem {
   position: absolute;
-  opacity: 0.16;
+  opacity: 0.25;
   pointer-events: none;
   user-select: none;
 }
