@@ -34,11 +34,13 @@ export function CreateRoomDialog({
 }) {
   const [target, setTarget] = useState<number>(CLASSIC_CONFIG.target.default);
   const [feeInput, setFeeInput] = useState("0");
+  const coins = balance ?? 0;
   const fee = feeOf(feeInput);
-  const tooHigh = fee > (balance ?? 0);
+  const tooHigh = fee > coins;
+  const ready = !tooHigh && !busy;
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    if (!tooHigh && !busy) onCreate(target, fee);
+    if (ready) onCreate(target, fee);
   };
 
   return (
@@ -53,39 +55,60 @@ export function CreateRoomDialog({
             </button>
           ))}
         </fieldset>
-        <div className="mpNumberField classicFeeField">
-          <label htmlFor="classic-create-fee">{t("createFee")}</label>
-          <input
-            id="classic-create-fee"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={balance ?? 0}
-            step={1}
-            value={feeInput}
-            aria-invalid={tooHigh || undefined}
-            onChange={(event) => setFeeInput(event.currentTarget.value)}
-            onBlur={() => setFeeInput(String(fee))}
-          />
-          <small>
-            {fee > 0 ? t("createFeeHint") : t("createFeeNone")} · {t("createBalance", { coins: t("balance", { count: balance ?? 0 }) })}
-          </small>
-          {tooHigh ? (
-            <small className="mpDialogWarning" role="alert">
-              {t("createFeeTooHigh")}
-            </small>
-          ) : null}
-        </div>
+        <FeeField input={feeInput} fee={fee} coins={coins} tooHigh={tooHigh} t={t} onInput={setFeeInput} />
         <p className="classicCreateNote">{t("createNote")}</p>
         <div className="dialogActions">
           <button className="textButton" type="button" onClick={onCancel}>
             {t("cancel")}
           </button>
-          <button className="primaryButton" type="submit" disabled={tooHigh || busy} aria-busy={busy || undefined}>
+          <button className="primaryButton" type="submit" disabled={!ready} aria-busy={busy || undefined}>
             {t("create")}
           </button>
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/** The entry fee as typed, tidied to whole coins when the field is left, with the player's coins and a warning past them. */
+function FeeField({
+  input,
+  fee,
+  coins,
+  tooHigh,
+  t,
+  onInput
+}: {
+  readonly input: string;
+  readonly fee: number;
+  readonly coins: number;
+  readonly tooHigh: boolean;
+  readonly t: ClassicTexts;
+  readonly onInput: (input: string) => void;
+}) {
+  return (
+    <div className="mpNumberField classicFeeField">
+      <label htmlFor="classic-create-fee">{t("createFee")}</label>
+      <input
+        id="classic-create-fee"
+        type="number"
+        inputMode="numeric"
+        min={0}
+        max={coins}
+        step={1}
+        value={input}
+        aria-invalid={tooHigh || undefined}
+        onChange={(event) => onInput(event.currentTarget.value)}
+        onBlur={() => onInput(String(fee))}
+      />
+      <small>
+        {fee > 0 ? t("createFeeHint") : t("createFeeNone")} · {t("createBalance", { coins: t("balance", { count: coins }) })}
+      </small>
+      {tooHigh ? (
+        <small className="mpDialogWarning" role="alert">
+          {t("createFeeTooHigh")}
+        </small>
+      ) : null}
+    </div>
   );
 }

@@ -123,6 +123,22 @@ describe("a room before its match", () => {
     ]));
   });
 
+  it("shows a seated player the free seats it cannot take, and a guest the seat it must sign in for", () => {
+    const player = mount();
+    player.emit(roomFrame({ seats: [human("Ben"), human("Anna"), free, free] }, 1));
+    const seatsFree = screen.getAllByRole("button", { name: "Free seat" });
+    expect(seatsFree).toHaveLength(2);
+    expect(seatsFree.every((seat) => (seat as HTMLButtonElement).disabled)).toBe(true);
+    cleanup();
+    const watcher = mount(guest);
+    watcher.emit(listFrame([summary({ entryFee: 50 })]));
+    click("Watch");
+    watcher.emit(roomFrame({ entryFee: 50 }, null));
+    const signIn = screen.getAllByRole("button", { name: "Sign in to play for coins" });
+    expect(signIn).toHaveLength(3);
+    expect((signIn[0] as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("counts down to the start on the server's clock", () => {
     const { emit } = mount();
     emit(roomFrame({ state: "COUNTDOWN", startsAt: 17_000, seats: [human("Anna"), bot, bot, bot] }, 0, 9_000));
@@ -225,6 +241,27 @@ describe("the match", () => {
     pass(9_000);
     expect(screen.getByText("Waiting for the owner: 21 s")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Play again" })).toBeNull();
+  });
+});
+
+describe("what was at stake", () => {
+  const seats = [human("Anna"), human("Ben"), bot, bot] as const;
+  it("tells a player the pot's rule and its coins as the server has them, after a match with a fee", () => {
+    const { emit } = mount();
+    emit(roomFrame({ state: "RESULT", decideBy: 40_000, entryFee: 50, seats: [...seats] }, 1));
+    emit(stateFrame(matchOverTable(), 1));
+    pass(9_000);
+    expect(screen.getByText(/^Entry fee: 50 coins each\./)).toBeTruthy();
+    expect(screen.getByText("Your coins now: 500 coins")).toBeTruthy();
+  });
+
+  it("tells that a free room's match had no coins at stake", () => {
+    const { emit } = mount();
+    emit(roomFrame({ state: "RESULT", decideBy: 40_000, seats: [...seats] }, 1));
+    emit(stateFrame(matchOverTable(), 1));
+    pass(9_000);
+    expect(screen.getByText("A free room: no coins were at stake.")).toBeTruthy();
+    expect(screen.queryByText(/^Your coins now/)).toBeNull();
   });
 });
 

@@ -5,6 +5,7 @@ import { legalPlays, type End, type Tile } from "@domino-poker/core/classic";
 import { tileEquals } from "@domino-poker/core";
 
 import type { ClassicLive } from "../../../lib/classic/rooms/classicLive";
+import { soundMarks, soundsBetween } from "../../../lib/classic/rooms/tableSounds";
 import { resultShown, roomPlaces, roomScene, type SeatWords } from "../../../lib/classic/rooms/roomScene";
 import { roomScreen, type LeaveKind, type RoomScreen, type SeatSlot } from "../../../lib/classic/rooms/roomScreen";
 import type { HeldRoom } from "../../../lib/classic/rooms/roomsState";
@@ -66,62 +67,21 @@ export function ClassicRoomTable({
   const [chatOpen, setChatOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const screen = roomScreen(room, now, { guest, words });
-  const scene = screen.stage === "match" && room.table !== null ? roomScene(room, room.table, now, words) : null;
-  const roomId = room.view.id;
+  const scene = sceneOf(room, screen, now, words);
   const phone = viewport.phone;
   useTableSounds(scene, screen, audio);
   useLeaveWarning(room.you !== null);
 
   const leaveNow = () => {
     setLeaving(false);
-    if (room.you === null) live.unview();
-    else live.leave(roomId);
+    leaveRoom(room, live);
   };
   const askToLeave = () => {
     audio.play("uiClick");
     if (screen.leave === "none") leaveNow();
     else setLeaving(true);
   };
-  const tap = (tile: Tile) => {
-    const phase = room.table?.view.phase;
-    if (phase?.kind !== "playing" || phase.hand === undefined) return;
-    const outcome = tapOutcome(
-      legalPlays(phase.hand, phase.line).filter((play) => tileEquals(play.tile, tile)),
-      phase.line
-    );
-    if (outcome.kind === "play") live.play(roomId, outcome.play.tile, outcome.play.end);
-    else if (outcome.kind === "choose") live.local({ type: "pick", tile });
-  };
-  const end = (side: End) => {
-    if (room.picked !== null) live.play(roomId, room.picked, side);
-  };
-  const send = (text: string) => {
-    live.chat(roomId, text.trim());
-    setDraft("");
-  };
-
-  const readOnly = guest ? t("chatGuest") : null;
-  const chat = (
-    <TableChat
-      labels={labels}
-      title={t("chat")}
-      lines={room.chat.map((line) => ({
-        id: line.id,
-        author: line.author.name,
-        tag: line.author.seat === null ? t("chatWatcher") : undefined,
-        text: line.text
-      }))}
-      empty={t("chatEmpty")}
-      draft={draft}
-      sending={link !== "open"}
-      problem={chatProblem}
-      readOnly={readOnly}
-      onDraft={setDraft}
-      onSend={send}
-    />
-  );
-  const showResult = scene !== null && resultShown(room, now);
-  const exitLabel = screen.owner ? t("closeRoom") : room.you === null ? t("backToRooms") : t("leaveRoom");
+  const chat = <RoomChat room={room} link={link} live={live} guest={guest} t={t} labels={labels} problem={chatProblem} draft={draft} onDraft={setDraft} />;
 
   return (
     <TableShell
@@ -129,73 +89,177 @@ export function ClassicRoomTable({
       at={at}
       label={t("tableLabel")}
       room="mp"
-      exitLabel={exitLabel}
+      exitLabel={exitWords(screen, room, t)}
       onExit={askToLeave}
       outside={
         <>
-          {phone && chatOpen ? (
-            <div className="cupTableChatSheet" role="dialog" aria-label={t("chat")}>
-              <button className="cupTableChatClose" type="button" aria-label={labels.close} onClick={() => setChatOpen(false)}>
-                ×
-              </button>
-              {chat}
-            </div>
-          ) : null}
+          {phone && chatOpen ? <ChatSheet t={t} labels={labels} onClose={() => setChatOpen(false)} chat={chat} /> : null}
           <Presence open={leaving}>
             <LeaveDialog kind={screen.leave} fee={room.view.entryFee} t={t} onStay={() => setLeaving(false)} onLeave={leaveNow} />
           </Presence>
-          <Presence open={showResult}>
+          <Presence open={scene !== null && resultShown(room, now)}>
             {scene === null ? null : (
-              <ResultDialog
-                room={room}
-                scene={scene}
-                screen={screen}
-                balance={guest ? null : balance}
-                t={t}
-                onPlayAgain={() => live.playAgain(roomId)}
-                onLeave={leaveNow}
-              />
+              <ResultDialog room={room} scene={scene} screen={screen} balance={guest ? null : balance} t={t} onPlayAgain={() => live.playAgain(room.view.id)} onLeave={leaveNow} />
             )}
           </Presence>
         </>
       }
     >
-      {scene !== null && room.you === null ? (
-        <p className="classicWatchPill" style={{ left: at.width / 2, top: phone ? at.height - 34 * at.k : 20 }}>
-          {t("watching")}
-        </p>
-      ) : null}
-      {scene !== null ? (
-        <TableContent
-          scene={scene}
-          at={at}
-          t={t}
-          locale={locale}
-          phone={phone}
-          onTap={tap}
-          onEnd={end}
-          onNext={() => live.local({ type: "seeResult" })}
-        />
-      ) : (
+      {scene === null ? (
         <SeatsStage room={room} screen={screen} at={at} phone={phone} t={t} live={live} />
+      ) : (
+        <MatchStage room={room} scene={scene} at={at} phone={phone} t={t} locale={locale} live={live} />
       )}
       {phone ? (
-        <button
-          className="classicChatToggle glass"
-          type="button"
-          style={box({ x: at.width - 52 * at.k, y: 52 * at.k, w: 44 * at.k, h: 40 * at.k })}
-          aria-label={t("chatOpen")}
-          aria-expanded={chatOpen}
-          onClick={() => setChatOpen(!chatOpen)}
-        >
-          <ChatIcon dots />
-        </button>
+        <ChatToggle at={at} open={chatOpen} t={t} onToggle={() => setChatOpen(!chatOpen)} />
       ) : (
         <div className="classicChatDock" style={box(chatDock(scene !== null))}>
           {chat}
         </div>
       )}
     </TableShell>
+  );
+}
+
+/** The match on the table, while it is the room's stage. */
+function sceneOf(room: HeldRoom, screen: RoomScreen, now: number, words: SeatWords): TableScene | null {
+  return screen.stage === "match" && room.table !== null ? roomScene(room, room.table, now, words) : null;
+}
+
+/** A watcher only stops watching; a seated player leaves the room. */
+function leaveRoom(room: HeldRoom, live: ClassicLive): void {
+  if (room.you === null) live.unview();
+  else live.leave(room.view.id);
+}
+
+function exitWords(screen: RoomScreen, room: HeldRoom, t: ClassicTexts): string {
+  if (screen.owner) return t("closeRoom");
+  return room.you === null ? t("backToRooms") : t("leaveRoom");
+}
+
+/** A tile tapped in the hand: it goes down when it fits one way only; it is picked when the player must choose its end. */
+function tapTile(room: HeldRoom, live: ClassicLive, tile: Tile): void {
+  const phase = room.table?.view.phase;
+  if (phase?.kind !== "playing" || phase.hand === undefined) return;
+  const outcome = tapOutcome(
+    legalPlays(phase.hand, phase.line).filter((play) => tileEquals(play.tile, tile)),
+    phase.line
+  );
+  if (outcome.kind === "play") live.play(room.view.id, outcome.play.tile, outcome.play.end);
+  else if (outcome.kind === "choose") live.local({ type: "pick", tile });
+}
+
+/** The end chosen for the tile picked. */
+function playAtEnd(room: HeldRoom, live: ClassicLive, side: End): void {
+  if (room.picked !== null) live.play(room.view.id, room.picked, side);
+}
+
+/** The match on the table, with a pill for one who watches it. */
+function MatchStage({
+  room,
+  scene,
+  at,
+  phone,
+  t,
+  locale,
+  live
+}: {
+  readonly room: HeldRoom;
+  readonly scene: TableScene;
+  readonly at: TablePlaces;
+  readonly phone: boolean;
+  readonly t: ClassicTexts;
+  readonly locale: Locale;
+  readonly live: ClassicLive;
+}) {
+  return (
+    <>
+      {room.you === null ? (
+        <p className="classicWatchPill" style={{ left: at.width / 2, top: phone ? at.height - 34 * at.k : 20 }}>
+          {t("watching")}
+        </p>
+      ) : null}
+      <TableContent
+        scene={scene}
+        at={at}
+        t={t}
+        locale={locale}
+        phone={phone}
+        onTap={(tile) => tapTile(room, live, tile)}
+        onEnd={(side) => playAtEnd(room, live, side)}
+        onNext={() => live.local({ type: "seeResult" })}
+      />
+    </>
+  );
+}
+
+/** The table's chat: the room's lines, a watcher's marked as such; a guest only reads it. */
+function RoomChat({
+  room,
+  link,
+  live,
+  guest,
+  t,
+  labels,
+  problem,
+  draft,
+  onDraft
+}: {
+  readonly room: HeldRoom;
+  readonly link: LinkState;
+  readonly live: ClassicLive;
+  readonly guest: boolean;
+  readonly t: ClassicTexts;
+  readonly labels: AppStrings;
+  readonly problem: string | null;
+  /** What the player is writing: kept while the phone's chat is closed. */
+  readonly draft: string;
+  readonly onDraft: (draft: string) => void;
+}) {
+  const send = (text: string) => {
+    live.chat(room.view.id, text.trim());
+    onDraft("");
+  };
+  return (
+    <TableChat
+      labels={labels}
+      title={t("chat")}
+      lines={room.chat.map((line) => ({ id: line.id, author: line.author.name, tag: line.author.seat === null ? t("chatWatcher") : undefined, text: line.text }))}
+      empty={t("chatEmpty")}
+      draft={draft}
+      sending={link !== "open"}
+      problem={problem}
+      readOnly={guest ? t("chatGuest") : null}
+      onDraft={onDraft}
+      onSend={send}
+    />
+  );
+}
+
+/** On a phone the chat opens over the table. */
+function ChatSheet({ t, labels, onClose, chat }: { readonly t: ClassicTexts; readonly labels: AppStrings; readonly onClose: () => void; readonly chat: ReactNode }) {
+  return (
+    <div className="cupTableChatSheet" role="dialog" aria-label={t("chat")}>
+      <button className="cupTableChatClose" type="button" aria-label={labels.close} onClick={onClose}>
+        ×
+      </button>
+      {chat}
+    </div>
+  );
+}
+
+function ChatToggle({ at, open, t, onToggle }: { readonly at: TablePlaces; readonly open: boolean; readonly t: ClassicTexts; readonly onToggle: () => void }) {
+  return (
+    <button
+      className="classicChatToggle glass"
+      type="button"
+      style={box({ x: at.width - 52 * at.k, y: 52 * at.k, w: 44 * at.k, h: 40 * at.k })}
+      aria-label={t("chatOpen")}
+      aria-expanded={open}
+      onClick={onToggle}
+    >
+      <ChatIcon dots />
+    </button>
   );
 }
 
@@ -232,59 +296,77 @@ function SeatsStage({
   );
 }
 
+type SeatPlace = TablePlaces["me"];
+
 /** A seat before a match: the person or bot on it, or the free seat with what it offers. */
-function SeatSpot({
-  slot,
-  at,
-  t,
-  roomId,
-  live
-}: {
-  readonly slot: SeatSlot;
-  readonly at: TablePlaces["me"];
-  readonly t: ClassicTexts;
-  readonly roomId: string;
-  readonly live: ClassicLive;
-}) {
-  if (slot.kind === "person") {
-    const chip = slot.pending ? <span className="classicChip">{t("joining")}</span> : null;
-    return <Profile person={slot.look.person} place={at} active={false} chip={chip} count={null} auto={slot.look.auto} />;
+function SeatSpot({ slot, at, t, roomId, live }: { readonly slot: SeatSlot; readonly at: SeatPlace; readonly t: ClassicTexts; readonly roomId: string; readonly live: ClassicLive }) {
+  switch (slot.kind) {
+    case "person":
+      return <PersonSeat slot={slot} at={at} t={t} />;
+    case "bot":
+      return <BotSeat slot={slot} at={at} t={t} onRemove={() => live.removeBot(roomId, slot.seat)} />;
+    default:
+      return <FreeSeat slot={slot} at={at} t={t} roomId={roomId} live={live} />;
   }
-  if (slot.kind === "bot") {
-    return (
-      <>
-        <Profile person={slot.look.person} place={at} active={false} chip={null} count={null} />
-        {slot.removable ? (
-          <button
-            className="classicSeatRemove"
-            type="button"
-            style={box({ x: at.x + at.w * 0.78, y: at.y - at.w * 0.02, w: at.w * 0.24, h: at.w * 0.24 })}
-            aria-label={t("removeBot", { name: slot.look.person.name })}
-            onClick={() => live.removeBot(roomId, slot.seat)}
-          >
-            ×
-          </button>
-        ) : null}
-      </>
-    );
+}
+
+function PersonSeat({ slot, at, t }: { readonly slot: Extract<SeatSlot, { kind: "person" }>; readonly at: SeatPlace; readonly t: ClassicTexts }) {
+  const chip = slot.pending ? <span className="classicChip">{t("joining")}</span> : null;
+  return <Profile person={slot.look.person} place={at} active={false} chip={chip} count={null} auto={slot.look.auto} />;
+}
+
+/** A bot's seat; the owner may take the bot away before the match. */
+function BotSeat({ slot, at, t, onRemove }: { readonly slot: Extract<SeatSlot, { kind: "bot" }>; readonly at: SeatPlace; readonly t: ClassicTexts; readonly onRemove: () => void }) {
+  return (
+    <>
+      <Profile person={slot.look.person} place={at} active={false} chip={null} count={null} />
+      {slot.removable ? (
+        <button
+          className="classicSeatRemove"
+          type="button"
+          style={box({ x: at.x + at.w * 0.78, y: at.y - at.w * 0.02, w: at.w * 0.24, h: at.w * 0.24 })}
+          aria-label={t("removeBot", { name: slot.look.person.name })}
+          onClick={onRemove}
+        >
+          ×
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+type FreeSlot = Extract<SeatSlot, { kind: "free" }>;
+
+/** What a free seat says, and says to a screen reader, for what it offers. */
+function freeSeatWords(action: FreeSlot["action"], seat: number, t: ClassicTexts): { readonly label: string; readonly text: string } {
+  switch (action) {
+    case "sit":
+      return { label: t("sitAt", { seat }), text: t("sitHere") };
+    case "addBot":
+      return { label: t("addBotAt", { seat }), text: t("addBot") };
+    case "signIn":
+      return { label: t("signInToSit"), text: t("signInToSit") };
+    default:
+      return { label: t("seatFree"), text: t("seatFree") };
   }
-  const seatNo = slot.seat + 1;
-  const action = slot.action;
-  const words =
-    action === "sit"
-      ? { label: t("sitAt", { seat: seatNo }), text: t("sitHere") }
-      : action === "addBot"
-        ? { label: t("addBotAt", { seat: seatNo }), text: t("addBot") }
-        : action === "signIn"
-          ? { label: t("signInToSit"), text: t("signInToSit") }
-          : { label: t("seatFree"), text: t("seatFree") };
-  const onClick = action === "sit" ? () => live.sit(roomId, slot.seat) : action === "addBot" ? () => live.addBot(roomId, slot.seat) : undefined;
+}
+
+/** What a free seat does when pressed: sit the player, or add a bot; nothing for the rest. */
+function freeSeatPress(slot: FreeSlot, roomId: string, live: ClassicLive): (() => void) | undefined {
+  if (slot.action === "sit") return () => live.sit(roomId, slot.seat);
+  if (slot.action === "addBot") return () => live.addBot(roomId, slot.seat);
+  return undefined;
+}
+
+function FreeSeat({ slot, at, t, roomId, live }: { readonly slot: FreeSlot; readonly at: SeatPlace; readonly t: ClassicTexts; readonly roomId: string; readonly live: ClassicLive }) {
+  const words = freeSeatWords(slot.action, slot.seat + 1, t);
+  const onClick = freeSeatPress(slot, roomId, live);
   return (
     <button
       className="classicFreeSeat"
       type="button"
       style={box(at)}
-      data-action={action ?? "none"}
+      data-action={slot.action ?? "none"}
       disabled={onClick === undefined}
       aria-label={words.label}
       onClick={onClick}
@@ -314,9 +396,8 @@ function RoomMoment({
   readonly t: ClassicTexts;
 }) {
   const { view } = room;
-  const owner = view.ownerSeat === null ? null : view.seats[view.ownerSeat];
-  const ownerName = owner?.kind === "human" ? owner.name : null;
-  const big = screen.countdown === null ? null : view.state === "REMATCH" ? t("rematchIn", { seconds: screen.countdown }) : t("startsIn", { seconds: screen.countdown });
+  const ownerName = ownerNameOf(view);
+  const big = countdownWords(view.state, screen.countdown, t);
   const line = at.line;
   return (
     <section
@@ -336,19 +417,36 @@ function RoomMoment({
           {big}
         </p>
       )}
-      {view.state === "WAITING" ? (
-        <>
-          <p className="classicMomentLine">{t("waitingPlayers", { count: 4 - screen.filled })}</p>
-          {screen.owner ? <p className="classicMomentHint">{t("ownerHint")}</p> : null}
-          {screen.expires === null ? null : <p className="classicMomentHint">{t("closesIn", { time: clock(screen.expires) })}</p>}
-        </>
-      ) : null}
+      {view.state === "WAITING" ? <WaitingLines screen={screen} t={t} /> : null}
       {screen.ownerAway === null ? null : (
         <p className="classicMomentWarn" role="status">
           {t("ownerAway", { seconds: screen.ownerAway })}
         </p>
       )}
     </section>
+  );
+}
+
+/** The owner's name, while the room has an owner seated. */
+function ownerNameOf(view: HeldRoom["view"]): string | null {
+  const owner = view.ownerSeat === null ? null : view.seats[view.ownerSeat];
+  return owner?.kind === "human" ? owner.name : null;
+}
+
+/** The countdown in words: to the first match, or to the next one. */
+function countdownWords(state: HeldRoom["view"]["state"], seconds: number | null, t: ClassicTexts): string | null {
+  if (seconds === null) return null;
+  return state === "REMATCH" ? t("rematchIn", { seconds }) : t("startsIn", { seconds });
+}
+
+/** What a room waiting for players says: how many more, the owner's hint, and when the room closes by itself. */
+function WaitingLines({ screen, t }: { readonly screen: RoomScreen; readonly t: ClassicTexts }) {
+  return (
+    <>
+      <p className="classicMomentLine">{t("waitingPlayers", { count: 4 - screen.filled })}</p>
+      {screen.owner ? <p className="classicMomentHint">{t("ownerHint")}</p> : null}
+      {screen.expires === null ? null : <p className="classicMomentHint">{t("closesIn", { time: clock(screen.expires) })}</p>}
+    </>
   );
 }
 
@@ -416,68 +514,80 @@ function ResultDialog({
 }) {
   const standings = roomPlaces(room) ?? [];
   const who: SeatNames = { names: namesOf(scene), self: scene.self };
-  const fee = room.view.entryFee;
   const seconds = screen.decide ?? 0;
-  let next: ReactNode;
-  if (screen.owner) {
-    next = (
-      <>
-        <p className="classicResultAsk">{t("ownerChoice")}</p>
-        <p className="classicResultHint" role="timer">
-          {t("ownerDecideIn", { seconds })}
-        </p>
-        <div className="dialogActions">
-          <button className="textButton" type="button" onClick={onLeave}>
-            {t("closeRoom")}
-          </button>
-          <button className="primaryButton" type="button" onClick={onPlayAgain}>
-            {t("playAgain")}
-          </button>
-        </div>
-      </>
-    );
-  } else {
-    next = (
-      <>
-        {room.view.ownerSeat === null ? null : (
-          <p className="classicResultHint" role="timer">
-            {t("waitingOwner", { seconds })}
-          </p>
-        )}
-        <div className="dialogActions">
-          <button className="primaryButton" type="button" onClick={onLeave}>
-            {room.you === null ? t("backToRooms") : t("leaveRoom")}
-          </button>
-        </div>
-      </>
-    );
-  }
   return (
     <Dialog ariaLabelledBy="classic-result-title" className="alertDialog summaryDialog classicResult">
       <h2 id="classic-result-title">{t("resultTitle")}</h2>
       <div className="winnerBanner">{winnerLine(standings, who, t)}</div>
       <Standings standings={standings} who={who} />
-      <p className="classicResultMoney">{fee > 0 ? t("resultPot", { coins: t("fee", { count: fee }) }) : t("resultFree")}</p>
-      {fee > 0 && balance !== null && room.you !== null ? (
-        <p className="classicResultMoney">{t("resultBalance", { coins: t("balance", { count: balance }) })}</p>
-      ) : null}
-      {next}
+      <ResultMoney room={room} balance={balance} t={t} />
+      {screen.owner ? (
+        <OwnerChoice seconds={seconds} t={t} onPlayAgain={onPlayAgain} onClose={onLeave} />
+      ) : (
+        <OwnersWait room={room} seconds={seconds} t={t} onLeave={onLeave} />
+      )}
     </Dialog>
+  );
+}
+
+/** What was at stake: the pot's rule, and the player's balance as the server has it now; or that the match was free. */
+function ResultMoney({ room, balance, t }: { readonly room: HeldRoom; readonly balance: number | null; readonly t: ClassicTexts }) {
+  const fee = room.view.entryFee;
+  if (fee === 0) return <p className="classicResultMoney">{t("resultFree")}</p>;
+  return (
+    <>
+      <p className="classicResultMoney">{t("resultPot", { coins: t("fee", { count: fee }) })}</p>
+      {balance !== null && room.you !== null ? <p className="classicResultMoney">{t("resultBalance", { coins: t("balance", { count: balance }) })}</p> : null}
+    </>
+  );
+}
+
+function OwnerChoice({ seconds, t, onPlayAgain, onClose }: { readonly seconds: number; readonly t: ClassicTexts; readonly onPlayAgain: () => void; readonly onClose: () => void }) {
+  return (
+    <>
+      <p className="classicResultAsk">{t("ownerChoice")}</p>
+      <p className="classicResultHint" role="timer">
+        {t("ownerDecideIn", { seconds })}
+      </p>
+      <div className="dialogActions">
+        <button className="textButton" type="button" onClick={onClose}>
+          {t("closeRoom")}
+        </button>
+        <button className="primaryButton" type="button" onClick={onPlayAgain}>
+          {t("playAgain")}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** The others wait for the owner's choice, or go. */
+function OwnersWait({ room, seconds, t, onLeave }: { readonly room: HeldRoom; readonly seconds: number; readonly t: ClassicTexts; readonly onLeave: () => void }) {
+  return (
+    <>
+      {room.view.ownerSeat === null ? null : (
+        <p className="classicResultHint" role="timer">
+          {t("waitingOwner", { seconds })}
+        </p>
+      )}
+      <div className="dialogActions">
+        <button className="primaryButton" type="button" onClick={onLeave}>
+          {room.you === null ? t("backToRooms") : t("leaveRoom")}
+        </button>
+      </div>
+    </>
   );
 }
 
 /** The table's sounds: a tile put down, a round's end, the last seconds before a start. */
 function useTableSounds(scene: TableScene | null, screen: RoomScreen, audio: AudioSettings): void {
-  const tiles = scene?.view.line.length ?? 0;
-  const over = scene?.verdict !== null && scene !== null;
-  const countdown = screen.countdown;
-  const seen = useRef({ tiles, over, countdown });
+  const marks = soundMarks(scene, screen.countdown);
+  const { tiles, over, countdown } = marks;
+  const seen = useRef(marks);
   useEffect(() => {
-    const before = seen.current;
-    if (tiles > before.tiles) audio.play("tilePlaced");
-    if (over && !before.over) audio.play("roundWin");
-    if (countdown !== null && countdown <= 3 && countdown > 0 && countdown !== before.countdown) audio.play("bidClick");
-    seen.current = { tiles, over, countdown };
+    const now = { tiles, over, countdown };
+    soundsBetween(seen.current, now).forEach((sound) => audio.play(sound));
+    seen.current = now;
   }, [tiles, over, countdown, audio]);
 }
 
@@ -490,4 +600,3 @@ function useLeaveWarning(seated: boolean): void {
     return () => window.removeEventListener("beforeunload", warn);
   }, [seated]);
 }
-

@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import type { classic } from "@domino-poker/shared";
 
 import { noticeWords } from "../../../lib/classic/rooms/roomWords";
-import type { Notice } from "../../../lib/classic/rooms/roomsState";
-import { useClassicRooms } from "../../../lib/classic/rooms/useClassicRooms";
+import type { HeldRoom, Notice } from "../../../lib/classic/rooms/roomsState";
+import { useClassicRooms, type ClassicRooms } from "../../../lib/classic/rooms/useClassicRooms";
 import { classicTexts, type ClassicTexts } from "../../../lib/classic/texts";
 import type { AppStrings, Locale } from "../../../lib/i18n";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
@@ -45,33 +45,44 @@ export function ClassicRoomsScreen({
   readonly audio: AudioSettings;
   readonly onExit: () => void;
 }) {
-  const t = classicTexts(locale);
   const rooms = useClassicRooms({ enabled: true, identity: account.identity });
+  if (rooms === null) return null;
+  return <RoomsScreen rooms={rooms} account={account} labels={labels} locale={locale} audio={audio} onExit={onExit} />;
+}
+
+function RoomsScreen({
+  rooms,
+  account,
+  labels,
+  locale,
+  audio,
+  onExit
+}: {
+  readonly rooms: ClassicRooms;
+  readonly account: ClassicAccount;
+  readonly labels: AppStrings;
+  readonly locale: Locale;
+  readonly audio: AudioSettings;
+  readonly onExit: () => void;
+}) {
+  const t = classicTexts(locale);
+  const { live, snapshot, now } = rooms;
+  const { room, notice, list } = snapshot.state;
   const [creating, setCreating] = useState(false);
-  const state = rooms?.snapshot.state ?? null;
-  const room = state?.room ?? null;
-  const notice = state?.notice ?? null;
   const words = { bot: labels.mpBot };
-  useBalanceRefresh(room === null ? null : `${room.view.id}:${room.view.state}:${room.you}`, (room?.view.entryFee ?? 0) > 0, account);
-  const { refresh } = account;
-  useEffect(() => {
-    if (notice?.kind === "closed") refresh();
-  }, [notice, refresh]);
+  useBalanceRefresh(room, account);
+  useRefreshOnClose(notice, account.refresh);
   const inRoom = room !== null;
   useEffect(() => {
     if (inRoom) setCreating(false);
   }, [inRoom]);
-
-  if (rooms === null || state === null) return null;
-  const { live, snapshot, now } = rooms;
-  const chatNotice = notice?.kind === "refused" && CHAT_CODES.has(notice.code) ? notice : null;
-  const shownNotice = chatNotice === null || room === null ? notice : null;
+  const told = noticesOf(notice, inRoom);
 
   return (
     <>
       {room === null ? (
         <ClassicLobby
-          rooms={state.list?.rooms ?? null}
+          rooms={list === null ? null : list.rooms}
           link={snapshot.link}
           guest={account.guest}
           balance={account.balance}
@@ -98,23 +109,29 @@ export function ClassicRoomsScreen({
           labels={labels}
           locale={locale}
           audio={audio}
-          chatProblem={chatNotice === null ? null : noticeWords(chatNotice, t)}
+          chatProblem={told.chat === null ? null : noticeWords(told.chat, t)}
         />
       )}
-      <Presence open={creating && room === null}>
+      <Presence open={creating && !inRoom}>
         <CreateRoomDialog
           balance={account.balance}
-          busy={state.asked?.kind === "create"}
+          busy={snapshot.state.asked?.kind === "create"}
           t={t}
           onCreate={(target, entryFee) => live.create(target, entryFee)}
           onCancel={() => setCreating(false)}
         />
       </Presence>
-      <Presence open={shownNotice !== null}>
-        {shownNotice === null ? null : <NoticeDialog notice={shownNotice} t={t} onClose={() => live.local({ type: "dismiss" })} />}
+      <Presence open={told.shown !== null}>
+        {told.shown === null ? null : <NoticeDialog notice={told.shown} t={t} onClose={() => live.local({ type: "dismiss" })} />}
       </Presence>
     </>
   );
+}
+
+/** A refusal of a chat line is told beside the chat while a room shows; every other notice over the screen. */
+function noticesOf(notice: Notice | null, inRoom: boolean): { readonly chat: Notice | null; readonly shown: Notice | null } {
+  const chat = notice !== null && notice.kind === "refused" && CHAT_CODES.has(notice.code) ? notice : null;
+  return { chat, shown: chat === null || !inRoom ? notice : null };
 }
 
 /** Why a room was closed, or why the server said no. */
@@ -137,9 +154,18 @@ function NoticeDialog({ notice, t, onClose }: { readonly notice: Notice; readonl
  * or the player's seat changes in a room with a fee (a fee taken, given back, a
  * pot paid), never counted here.
  */
-function useBalanceRefresh(key: string | null, paid: boolean, account: ClassicAccount): void {
+function useBalanceRefresh(room: HeldRoom | null, account: ClassicAccount): void {
   const { refresh, guest } = account;
+  const key = room === null || room.view.entryFee === 0 || guest ? null : `${room.view.id}:${room.view.state}:${room.you}`;
   useEffect(() => {
-    if (key !== null && paid && !guest) refresh();
-  }, [key, paid, guest, refresh]);
+    if (key !== null) refresh();
+  }, [key, refresh]);
+}
+
+/** A room closed may have given coins back: they are asked for again. */
+function useRefreshOnClose(notice: Notice | null, refresh: () => void): void {
+  const closed = notice !== null && notice.kind === "closed";
+  useEffect(() => {
+    if (closed) refresh();
+  }, [notice, closed, refresh]);
 }

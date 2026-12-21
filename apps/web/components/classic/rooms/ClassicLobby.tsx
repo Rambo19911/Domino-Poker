@@ -58,12 +58,7 @@ export function ClassicLobby({
       <div className="classicRoomsPanel">
         <header className="classicRoomsHead">
           <h1 id="classic-rooms-title">{CLASSIC_NAME}</h1>
-          {balance !== null && !guest ? <span className="classicRoomsChip">{t("balance", { count: balance })}</span> : null}
-          {offline ? (
-            <span className="classicRoomsChip" data-kind="link" role="status">
-              {t("linkLost")}
-            </span>
-          ) : null}
+          <HeadChips balance={guest ? null : balance} offline={offline} t={t} />
           <div className="classicRoomsCreate">
             <Button disabled={guest || offline} onClick={onCreate} aria-describedby={guest ? "classic-guest-note" : undefined}>
               {t("createRoom")}
@@ -86,20 +81,59 @@ export function ClassicLobby({
                 {t("guestNote")}
               </p>
             ) : null}
-            {rooms === null ? null : list.rows.length === 0 ? (
-              <Empty filtered={rooms.length > 0} guest={guest} offline={offline} t={t} onCreate={onCreate} />
-            ) : (
-              <ul className="classicRoomRows">
-                {list.rows.map((row) => (
-                  <RoomRow key={row.id} row={row} offline={offline} t={t} onSit={onSit} onWatch={onWatch} />
-                ))}
-              </ul>
+            {rooms === null ? null : (
+              <RoomList rows={list.rows} filtered={rooms.length > 0} guest={guest} offline={offline} t={t} onCreate={onCreate} onSit={onSit} onWatch={onWatch} />
             )}
           </section>
           <Rules t={t} />
         </div>
       </div>
     </main>
+  );
+}
+
+/** The player's coins as the server has them, and a lost link. */
+function HeadChips({ balance, offline, t }: { readonly balance: number | null; readonly offline: boolean; readonly t: ClassicTexts }) {
+  return (
+    <>
+      {balance === null ? null : <span className="classicRoomsChip">{t("balance", { count: balance })}</span>}
+      {offline ? (
+        <span className="classicRoomsChip" data-kind="link" role="status">
+          {t("linkLost")}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** The rooms of the tab, or why there are none. */
+function RoomList({
+  rows,
+  filtered,
+  guest,
+  offline,
+  t,
+  onCreate,
+  onSit,
+  onWatch
+}: {
+  readonly rows: readonly LobbyRow[];
+  /** There are rooms, only none in this tab. */
+  readonly filtered: boolean;
+  readonly guest: boolean;
+  readonly offline: boolean;
+  readonly t: ClassicTexts;
+  readonly onCreate: () => void;
+  readonly onSit: (roomId: string, seat: Seat) => void;
+  readonly onWatch: (roomId: string) => void;
+}) {
+  if (rows.length === 0) return <Empty filtered={filtered} guest={guest} offline={offline} t={t} onCreate={onCreate} />;
+  return (
+    <ul className="classicRoomRows">
+      {rows.map((row) => (
+        <RoomRow key={row.id} row={row} offline={offline} t={t} onSit={onSit} onWatch={onWatch} />
+      ))}
+    </ul>
   );
 }
 
@@ -126,11 +160,18 @@ function Empty({
   readonly t: ClassicTexts;
   readonly onCreate: () => void;
 }) {
+  if (filtered) {
+    return (
+      <div className="classicRoomsEmpty">
+        <b>{t("noRoomsFilter")}</b>
+      </div>
+    );
+  }
   return (
     <div className="classicRoomsEmpty">
-      <b>{filtered ? t("noRoomsFilter") : t("noRooms")}</b>
-      {filtered ? null : <span>{guest ? t("guestCannotCreate") : t("noRoomsHint")}</span>}
-      {filtered || guest ? null : (
+      <b>{t("noRooms")}</b>
+      <span>{guest ? t("guestCannotCreate") : t("noRoomsHint")}</span>
+      {guest ? null : (
         <Button disabled={offline} onClick={onCreate}>
           {t("createRoom")}
         </Button>
@@ -199,35 +240,56 @@ function SeatCircle({
   readonly t: ClassicTexts;
   readonly onSit: () => void;
 }) {
-  if (seat.kind === "person") {
-    return (
-      <span className="classicLobbySeat" data-kind="person" data-away={seat.away || undefined}>
-        <span className="classicLobbySeatCircle">
-          <img src={seat.person.avatarUrl ?? undefined} alt="" aria-hidden="true" />
-          {seat.away ? (
-            <span className="classicLobbySeatAway" aria-label={t("away", { name: seat.person.name })}>
-              A
-            </span>
-          ) : null}
+  switch (seat.kind) {
+    case "person":
+      return <PersonCircle seat={seat} t={t} />;
+    case "bot":
+      return (
+        <span className="classicLobbySeat" data-kind="bot">
+          <span className="classicLobbySeatCircle">
+            <BotMark />
+          </span>
+          <span className="classicLobbySeatName">{seat.name}</span>
         </span>
-        <span className="classicLobbySeatName">{seat.person.name}</span>
-      </span>
-    );
+      );
+    default:
+      return <FreeCircle seat={seat} index={index} offline={offline} t={t} onSit={onSit} />;
   }
-  if (seat.kind === "bot") {
-    return (
-      <span className="classicLobbySeat" data-kind="bot">
-        <span className="classicLobbySeatCircle">
-          <BotMark />
-        </span>
-        <span className="classicLobbySeatName">{seat.name}</span>
+}
+
+function PersonCircle({ seat, t }: { readonly seat: Extract<LobbySeat, { kind: "person" }>; readonly t: ClassicTexts }) {
+  return (
+    <span className="classicLobbySeat" data-kind="person" data-away={seat.away || undefined}>
+      <span className="classicLobbySeatCircle">
+        <img src={seat.person.avatarUrl ?? undefined} alt="" aria-hidden="true" />
+        {seat.away ? (
+          <span className="classicLobbySeatAway" aria-label={t("away", { name: seat.person.name })}>
+            A
+          </span>
+        ) : null}
       </span>
-    );
-  }
-  const seatNo = index + 1;
+      <span className="classicLobbySeatName">{seat.person.name}</span>
+    </span>
+  );
+}
+
+/** A free seat: one to sit at, or one the player may not take (a guest at a room with a fee, or a seat of a room in play). */
+function FreeCircle({
+  seat,
+  index,
+  offline,
+  t,
+  onSit
+}: {
+  readonly seat: Extract<LobbySeat, { kind: "free" }>;
+  readonly index: Seat;
+  readonly offline: boolean;
+  readonly t: ClassicTexts;
+  readonly onSit: () => void;
+}) {
   if (seat.action === "sit") {
     return (
-      <button className="classicLobbySeat" data-kind="free" type="button" disabled={offline} aria-label={t("sitAt", { seat: seatNo })} onClick={onSit}>
+      <button className="classicLobbySeat" data-kind="free" type="button" disabled={offline} aria-label={t("sitAt", { seat: index + 1 })} onClick={onSit}>
         <span className="classicLobbySeatCircle" aria-hidden="true">
           +
         </span>
@@ -235,12 +297,13 @@ function SeatCircle({
       </button>
     );
   }
+  const signIn = seat.action === "signIn";
   return (
-    <span className="classicLobbySeat" data-kind="free" data-closed title={seat.action === "signIn" ? t("signInToSit") : undefined}>
+    <span className="classicLobbySeat" data-kind="free" data-closed title={signIn ? t("signInToSit") : undefined}>
       <span className="classicLobbySeatCircle" aria-hidden="true">
         +
       </span>
-      <span className="classicLobbySeatName">{seat.action === "signIn" ? t("signInToSit") : t("seatFree")}</span>
+      <span className="classicLobbySeatName">{signIn ? t("signInToSit") : t("seatFree")}</span>
     </span>
   );
 }
