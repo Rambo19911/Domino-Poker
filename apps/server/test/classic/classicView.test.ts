@@ -88,7 +88,7 @@ describe("a room as its seated and viewers see it", () => {
     expect(view(Scene.playing().room)).not.toHaveProperty("payout");
   });
 
-  it("the last result of a match its owner left (J14): a result with no owner's seat and no owner to wait for, what it paid, and when the room closes", () => {
+  it("the last result of a match its owner left (J14): a result with no owner's seat and no owner to wait for, the bot still on the seat it played, what it paid, and when the room closes", () => {
     const scene = Scene.lastResult();
 
     expect(view(scene.room)).toEqual({
@@ -97,7 +97,7 @@ describe("a room as its seated and viewers see it", () => {
       target: 100,
       entryFee: FEE,
       ownerSeat: null,
-      seats: [{ kind: "free" }, anna, { kind: "human", name: "Ben", avatar: "avatar-05", pending: false, away: false }, { kind: "human", name: "Carl", avatar: "avatar-07", pending: false, away: false }],
+      seats: [{ kind: "leaverBot" }, anna, { kind: "human", name: "Ben", avatar: "avatar-05", pending: false, away: false }, { kind: "human", name: "Carl", avatar: "avatar-07", pending: false, away: false }],
       decideBy: scene.now + 30_000,
       payout: { shares: [0, 140, 60, 0], burned: 0 }
     });

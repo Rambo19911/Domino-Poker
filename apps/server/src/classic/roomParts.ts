@@ -1,4 +1,4 @@
-import type { Abandoned, ClosedRoom, CloseReason, LastResultRoom, MatchPayout, MatchSeat, OpenSeat, PlayerId, ResultSeat, Room, RoomBase, Seat, Seats } from "./room.js";
+import type { Abandoned, ClosedRoom, CloseReason, LastResultRoom, LastResultSeat, MatchPayout, MatchSeat, OpenSeat, PlayerId, ResultSeat, Room, RoomBase, Seat, Seats } from "./room.js";
 import { ROOM_TIMES } from "./roomConfig.js";
 import type { Effect, RejectCode, Step } from "./roomEvents.js";
 
@@ -56,7 +56,7 @@ export function closedRoom(room: Room, reason: CloseReason, abandoned: readonly 
 }
 
 /** J14: a last result is there for those still seated to see; with nobody seated, the room is closed. */
-export function lastResult(room: Room, seats: Seats<ResultSeat>, closesAt: number, payout: MatchPayout | null): LastResultRoom | ClosedRoom {
+export function lastResult(room: Room, seats: Seats<LastResultSeat>, closesAt: number, payout: MatchPayout | null): LastResultRoom | ClosedRoom {
   const seen = seats.some((seat) => seat.kind === "seated");
   return seen ? { ...base(room), state: "LAST_RESULT", seats, closesAt, payout } : closedRoom(room, "owner_left");
 }

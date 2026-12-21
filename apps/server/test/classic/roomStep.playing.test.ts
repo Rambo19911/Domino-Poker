@@ -103,7 +103,7 @@ describe("PLAYING × the owner leaves (J14)", () => {
     const all = entries(scene);
     scene.leave(OWNER).after(60_000).end([0, 3, 1, 2]);
     expect(scene.room).toMatchObject({ state: "LAST_RESULT", closesAt: START + 90_000, payout: { shares: [0, 60, 0, 140], burned: 0 } });
-    expect(scene.seatKinds()).toEqual(["free", "seated", "seated", "seated"]);
+    expect(scene.seatKinds()).toEqual(["leaverBot", "seated", "seated", "seated"]);
     expect(scene.effects).toEqual([
       { kind: "settleBank", matchId: MATCH, entryIds: all.slice(1) },
       payout(3, CARL.id, 140),

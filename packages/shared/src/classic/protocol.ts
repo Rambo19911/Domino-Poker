@@ -130,7 +130,7 @@ const person = { name: z.string(), avatar: z.string().nullable() };
 const roomSeat = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("free") }),
   z.object({ kind: z.literal("bot") }),
-  /** A bot that plays for someone who left the match (J9); the seat is freed when it ends (J11). */
+  /** A bot that plays for someone who left the match (J9); the seat is freed when it ends (J11), but stays the bot's in a room's last result (J14). */
   z.object({ kind: z.literal("leaverBot") }),
   z.object({
     kind: z.literal("human"),

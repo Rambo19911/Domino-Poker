@@ -65,7 +65,7 @@ export interface HumanSeat {
   readonly connected: boolean;
 }
 
-/** A bot that took over from a leaver (J9). Its seat is freed when the match ends (J11). */
+/** A bot that took over from a leaver (J9). Its seat is freed when the match ends (J11), unless nothing follows that match (`LastResultSeat`). */
 export interface LeaverBotSeat {
   readonly kind: "leaverBot";
 }
@@ -79,6 +79,13 @@ export interface SeatedSeat {
 }
 
 export type ResultSeat = FreeSeat | BotSeat | SeatedSeat;
+
+/**
+ * A seat in a room's last result. Nobody sits down after it, so a leaver's bot
+ * keeps the seat it played, and the result can name who came where. A seat is
+ * free when its person was away at the end (J15) or has gone since (J12).
+ */
+export type LastResultSeat = ResultSeat | LeaverBotSeat;
 
 /**
  * What became of a match's pot (07, "Izmaksa"), seat by seat: each seat's
@@ -164,7 +171,7 @@ export interface ResultRoom extends RoomBase, OwnerPresence {
 export interface LastResultRoom extends RoomBase {
   readonly state: "LAST_RESULT";
   /** At least one is `seated`: a result nobody is left to see is a closed room. */
-  readonly seats: Seats<ResultSeat>;
+  readonly seats: Seats<LastResultSeat>;
   /** When the room closes: a result is shown for as long as an owner has to choose (J13). */
   readonly closesAt: number;
   /** As in `RESULT`. */

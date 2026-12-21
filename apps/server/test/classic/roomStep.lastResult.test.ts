@@ -18,7 +18,7 @@ describe("LAST_RESULT: what it holds", () => {
   it("the seats of those still there, what the match paid, and when the room closes; no owner's time to choose, no owner to wait for", () => {
     const scene = Scene.lastResult();
     expect(scene.room).toMatchObject({ state: "LAST_RESULT", closesAt: CLOSES, payout: { shares: [0, 140, 60, 0], burned: 0 } });
-    expect(scene.seatKinds()).toEqual(["free", "seated", "seated", "seated"]);
+    expect(scene.seatKinds()).toEqual(["leaverBot", "seated", "seated", "seated"]);
     expect(scene.room).not.toHaveProperty("decideBy");
     expect(scene.room).not.toHaveProperty("ownerGoneAt");
   });
@@ -32,7 +32,12 @@ describe("LAST_RESULT: what it holds", () => {
   it("one person is enough to show it to; the owner's bots stay where they sat", () => {
     const scene = Scene.waiting().addBot(1).addBot(2).seat(CARL, 3).after(10_000).timer().leave(OWNER).end([3, 1, 2, 0]);
     expect(scene.room).toMatchObject({ state: "LAST_RESULT", payout: { shares: [0, 0, 0, 2 * FEE], burned: 0 } });
-    expect(scene.seatKinds()).toEqual(["free", "bot", "bot", "seated"]);
+    expect(scene.seatKinds()).toEqual(["leaverBot", "bot", "bot", "seated"]);
+  });
+
+  it("nobody will sit down again, so the bot of everyone who left keeps the seat it played (the result names it); one away at the end has none (J15)", () => {
+    const scene = Scene.playing().leave(OWNER).leave(BEN).disconnect(CARL).end([0, 1, 2, 3]);
+    expect(scene.seatKinds()).toEqual(["leaverBot", "seated", "leaverBot", "free"]);
   });
 });
 
@@ -86,13 +91,13 @@ describe("LAST_RESULT × a participant leaves or disconnects (J12, K6)", () => {
   it("leaving costs nothing: the seat is free, the others still see the result", () => {
     const scene = Scene.lastResult().leave(ANNA);
     expect(scene.room).toMatchObject({ state: "LAST_RESULT", closesAt: CLOSES, payout: { shares: [0, 140, 60, 0], burned: 0 } });
-    expect(scene.seatKinds()).toEqual(["free", "free", "seated", "seated"]);
+    expect(scene.seatKinds()).toEqual(["leaverBot", "free", "seated", "seated"]);
     expect(scene.effects).toEqual([{ kind: "changed" }]);
   });
 
   it("a disconnect is as leaving; coming back finds no seat", () => {
     const scene = Scene.lastResult().disconnect(BEN);
-    expect(scene.seatKinds()).toEqual(["free", "seated", "free", "seated"]);
+    expect(scene.seatKinds()).toEqual(["leaverBot", "seated", "free", "seated"]);
     expect(scene.effects).toEqual([{ kind: "changed" }]);
     const before = scene.room;
     scene.disconnect(BEN).reconnect(BEN);
@@ -177,6 +182,6 @@ describe("the money of a match its owner left is what it was before the room sho
       { kind: "burn", matchId: `${ROOM_ID}:m1`, amount: 140 }
     ]);
     expect(scene.room).toMatchObject({ state: "LAST_RESULT", payout: { shares: [0, 0, 0, 60], burned: 140 } });
-    expect(scene.seatKinds()).toEqual(["free", "free", "free", "seated"]);
+    expect(scene.seatKinds()).toEqual(["leaverBot", "free", "free", "seated"]);
   });
 });

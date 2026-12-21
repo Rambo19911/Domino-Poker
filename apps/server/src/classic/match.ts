@@ -1,6 +1,6 @@
 import { matchIdOf, payoutRef } from "./classicLedger.js";
 import { decidePayout } from "./payout.js";
-import type { CloseReason, CountdownRoom, HumanSeat, MatchPayout, MatchSeat, PlayerId, PlayingRoom, ReadySeat, RematchRoom, ResultSeat, Room, Seat, Seats } from "./room.js";
+import type { ClosedRoom, CloseReason, CountdownRoom, HumanSeat, LastResultRoom, LastResultSeat, MatchPayout, MatchSeat, PlayerId, PlayingRoom, ReadySeat, RematchRoom, ResultRoom, ResultSeat, Room, Seat, Seats } from "./room.js";
 import { ROOM_TIMES } from "./roomConfig.js";
 import type { Effect, MatchPlayer, Step } from "./roomEvents.js";
 import { base, closedRoom, findSeat, lastResult, mapSeats, refuse, same, SEATS, step, withSeat } from "./roomParts.js";
@@ -66,10 +66,10 @@ export function setConnected(room: PlayingRoom, playerId: PlayerId, connected: b
 
 /**
  * The match is over: every banked fee is settled first, then the payout,
- * then what burns (07, "Turēšana"). Then the result, where leavers' bots and
- * the absent lose their seats, and the room keeps what the pot came to, to
- * show it: `RESULT` with its owner's choice, or, when the owner left the
- * match (J14), the room's last result.
+ * then what burns (07, "Turēšana"). Then the room keeps what the pot came to,
+ * to show it: in `RESULT`, where the owner chooses and leavers' bots and the
+ * absent lose their seats; or, when the owner left the match (J14), in the
+ * room's last result.
  */
 export function endMatch(room: PlayingRoom, matchId: string, standings: readonly Seat[], now: number): Step<Room> {
   if (matchId !== currentMatch(room)) {
@@ -77,13 +77,7 @@ export function endMatch(room: PlayingRoom, matchId: string, standings: readonly
   }
   const money = settle(room, matchId, standings);
   const owner = humanOf(room, room.owner);
-  const seats = mapSeats(room.seats, (seat): ResultSeat => afterMatch(seat, room.owner));
-  const until = now + ROOM_TIMES.decisionMs;
-  if (owner === undefined) {
-    return step(lastResult(room, seats, until, money.payout), money.effects);
-  }
-  const ownerGoneAt = owner.seat.connected ? null : now + ROOM_TIMES.ownerGraceMs;
-  return step({ ...base(room), state: "RESULT", seats, ownerGoneAt, decideBy: until, payout: money.payout }, money.effects);
+  return step(owner === undefined ? lastResultOf(room, money.payout, now) : result(room, owner.seat, money.payout, now), money.effects);
 }
 
 /** Eligible: a registered human who did not leave and is connected at the end (07, J15). */
@@ -109,7 +103,19 @@ function settle(room: PlayingRoom, matchId: string, standings: readonly Seat[]):
   return { effects: [...banked, ...paid, ...burn], payout: { shares: bySeat, burned } };
 }
 
-/** J11: a leaver's bot frees its seat; J15: so does an absent player, except the owner, who has the RESULT row's 10 s. */
+function result(room: PlayingRoom, owner: HumanSeat, payout: MatchPayout | null, now: number): ResultRoom {
+  const seats = mapSeats(room.seats, (seat): ResultSeat => afterMatch(seat, room.owner));
+  const ownerGoneAt = owner.connected ? null : now + ROOM_TIMES.ownerGraceMs;
+  return { ...base(room), state: "RESULT", seats, ownerGoneAt, decideBy: now + ROOM_TIMES.decisionMs, payout };
+}
+
+/** J14: the result of a match its owner left. It is shown for as long as an owner would have had to choose; nobody sits down after it, so a leaver's bot keeps its seat. */
+function lastResultOf(room: PlayingRoom, payout: MatchPayout | null, now: number): LastResultRoom | ClosedRoom {
+  const seats = mapSeats(room.seats, (seat): LastResultSeat => (seat.kind === "leaverBot" ? seat : afterMatch(seat, room.owner)));
+  return lastResult(room, seats, now + ROOM_TIMES.decisionMs, payout);
+}
+
+/** J11: a leaver's bot frees its seat for the next match; J15: so does an absent player, except the owner, who has the RESULT row's 10 s. */
 function afterMatch(seat: MatchSeat, owner: PlayerId): ResultSeat {
   if (seat.kind === "human" && (seat.connected || seat.player.id === owner)) {
     return { kind: "seated", player: seat.player };

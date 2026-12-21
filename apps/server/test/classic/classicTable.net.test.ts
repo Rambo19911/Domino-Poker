@@ -284,7 +284,7 @@ describe("the owner leaves the match (J14)", () => {
           target: TARGET,
           entryFee: FEE,
           ownerSeat: null,
-          seats: [{ kind: "free" }, ...["ben", "cid", "dan"].map((name) => ({ kind: "human", name, avatar: `avatar-of-${name}`, pending: false, away: false }))],
+          seats: [{ kind: "leaverBot" }, ...["ben", "cid", "dan"].map((name) => ({ kind: "human", name, avatar: `avatar-of-${name}`, pending: false, away: false }))],
           decideBy: endedAt + 30_000,
           payout: { shares, burned: 0 }
         }
@@ -313,7 +313,7 @@ describe("the owner leaves the match (J14)", () => {
     cid.leave(roomId);
     await world.settle();
     expect(world.memory.balance("cid")).toBe(before);
-    expect(ben.room()!.room).toMatchObject({ state: "RESULT", seats: [{ kind: "free" }, { kind: "human" }, { kind: "free" }, { kind: "human" }], payout: { shares, burned: 0 } });
+    expect(ben.room()!.room).toMatchObject({ state: "RESULT", seats: [{ kind: "leaverBot" }, { kind: "human" }, { kind: "free" }, { kind: "human" }], payout: { shares, burned: 0 } });
 
     // 30 s after the match ended the room closes, for the seated and the watcher; the table goes with it.
     await world.advance(29_999);
