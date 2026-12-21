@@ -16,6 +16,12 @@ export function lineEnds(line: Line): { readonly left: Pip; readonly right: Pip 
   return { left: first.left, right: (last === undefined ? first : last).right };
 }
 
+/** Abu vaļējo galu skaitļi (var būt vienādi); tukšai virknei neviena. */
+export function openNumbers(line: Line): readonly Pip[] {
+  const ends = lineEnds(line);
+  return ends === null ? [] : [ends.left, ends.right];
+}
+
 /**
  * Katrs atļautais `(tile, end)` pāris (R6). Uz tukšas virknes der katrs kauliņš un gals netiek
  * ņemts vērā, tāpēc katrs kauliņš ir vienreiz ar `end: "left"`. Ja kauliņš der abos galos,
@@ -84,9 +90,9 @@ export const NO_PASSES: PassedOn = [
 
 /** R7: vieta izlaida, tātad tai nav neviena vaļējā gala skaitļa. Tos pievieno tās karogiem. */
 export function rememberPass(passedOn: PassedOn, seat: Seat, line: Line): PassedOn {
-  const ends = lineEnds(line);
+  const open = openNumbers(line);
   const flags = passedOn[seat];
   const next: [PipFlags, PipFlags, PipFlags, PipFlags] = [...passedOn];
-  next[seat] = pipFlagsWhere((pip) => flags[pip] || pip === ends?.left || pip === ends?.right);
+  next[seat] = pipFlagsWhere((pip) => flags[pip] || open.includes(pip));
   return next;
 }
