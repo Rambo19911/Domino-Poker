@@ -412,7 +412,8 @@
     position: absolute;
     top: calc(100% + 6px);
     left: 50%;
-    gap: 0;
+    /* Two short lines under the plate: apart enough that their letters never touch. */
+    gap: 3px;
     width: max-content;
     max-width: 96px;
     margin: 0;
@@ -495,15 +496,17 @@
   margin-top: 6px;
 }
 
-/* Numbers under their names, as many in a row as fit. */
+/* Numbers under their names, as many in a row as fit; a shorter last row
+   spreads to the same edges, so no row ends in a hole. */
 .classicFigures {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 0;
 }
 
 .classicFigures > div {
+  flex: 1 1 88px;
   display: flex;
   flex-direction: column-reverse;
   justify-content: flex-end;
@@ -519,7 +522,9 @@
   color: var(--text-secondary);
   font-size: 12px;
   line-height: 1.25;
+  /* A long word (fi "Voittoprosentti") breaks where its language breaks it, with a hyphen. */
   overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 .classicFigures dd {
@@ -528,6 +533,13 @@
   font-size: 20px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+
+/* A phone: three in a row, so five numbers stand as three and two. */
+@media (max-width: 560px) {
+  .classicFigures > div {
+    flex-basis: 28%;
+  }
 }
 
 .classicStatsNote {
