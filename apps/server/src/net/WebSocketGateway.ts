@@ -416,14 +416,21 @@ export class WebSocketGateway implements GatewayHub {
   }
 
   closeRemoteSupersededPlayer(playerId: string): void {
+    this.closeQuietly(
+      (identity) => identity.playerId === playerId,
+      GATEWAY_CLOSE.superseded,
+      "superseded by a newer connection on another server instance"
+    );
+  }
+
+  /**
+   * Closes every open connection whose identity matches, without the
+   * disconnect path (no PLAYER_DISCONNECT, no forfeit): the player is not gone.
+   */
+  private closeQuietly(matches: (identity: SessionIdentity) => boolean, code: number, reason: string): void {
     for (const ctx of [...this.contexts.values()]) {
-      if (ctx.identity?.playerId === playerId && ctx.state === "connected") {
-        this.teardown(ctx, {
-          closeSocket: true,
-          code: GATEWAY_CLOSE.superseded,
-          reason: "superseded by a newer connection on another server instance",
-          suppressDisconnectedIdentity: true
-        });
+      if (ctx.identity !== undefined && matches(ctx.identity)) {
+        this.teardown(ctx, { closeSocket: true, code, reason, suppressDisconnectedIdentity: true });
       }
     }
   }
@@ -586,16 +593,7 @@ export class WebSocketGateway implements GatewayHub {
    * viena-instances ierobežojums; sk. index.ts wiring).
    */
   refreshUserSessions(userId: string): void {
-    for (const ctx of [...this.contexts.values()]) {
-      if (ctx.state === "connected" && ctx.identity?.userId === userId) {
-        this.teardown(ctx, {
-          closeSocket: true,
-          code: GATEWAY_CLOSE.profileRefresh,
-          reason: "profile updated",
-          suppressDisconnectedIdentity: true
-        });
-      }
-    }
+    this.closeQuietly((identity) => identity.userId === userId, GATEWAY_CLOSE.profileRefresh, "profile updated");
   }
 
   private completeHello(
