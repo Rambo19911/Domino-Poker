@@ -35,7 +35,9 @@ const fake = vi.hoisted(() => ({
   spComplete: vi.fn(),
   fetchOwned: vi.fn(),
   /** The build's Classic Domino switch (NEXT_PUBLIC_CLASSIC_MODE). */
-  classic: false
+  classic: false,
+  /** How many times the rooms' screen was put on the page: once while it is held. */
+  roomsMounts: 0
 }));
 
 vi.mock("../lib/classic/classicSwitch", () => ({
@@ -61,13 +63,23 @@ vi.mock("../components/classic/ClassicScreen", () => ({
     );
   }
 }));
-vi.mock("../components/classic/rooms/ClassicRoomsScreen", () => ({
-  ClassicRoomsScreen: (props: Props) => (
-    <div data-testid="screen" data-screen="classic-rooms">
-      <button type="button" onClick={() => call(props, "onExit")}>leave rooms</button>
-    </div>
-  )
-}));
+vi.mock("../components/classic/rooms/ClassicRoomsScreen", async () => {
+  const { useEffect } = await import("react");
+  return {
+    ClassicRoomsScreen: (props: Props) => {
+      useEffect(() => {
+        fake.roomsMounts += 1;
+      }, []);
+      return (
+        <div data-testid="screen" data-screen="classic-rooms">
+          <button type="button" onClick={() => call(props, "onExit")}>leave rooms</button>
+          <button type="button" onClick={() => call(props, "onSeated", true)}>sit down</button>
+          <button type="button" onClick={() => call(props, "onSeated", false)}>stand up</button>
+        </div>
+      );
+    }
+  };
+});
 
 vi.mock("../lib/auth/useAuthUser", () => ({
   useAuthUser: () => ({
@@ -488,6 +500,101 @@ describe("Classic Domino in the lobby", () => {
     expect(shown().dataset.classic).toBe("classic:100");
     expect(window.location.hash).toBe("");
     expect(window.localStorage.getItem("domino-poker-game")).toBe("classic");
+  });
+});
+
+describe("a seat at a Classic table", () => {
+  const SEAT_KEY = "domino-poker-classic-seat";
+
+  /** The address changes under the app, as the browser's Back or a typed address does it. */
+  const address = async (hash: string) => {
+    await act(async () => {
+      window.history.replaceState(null, "", `/${hash}`);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+  };
+
+  beforeEach(() => {
+    fake.classic = true;
+    fake.roomsMounts = 0;
+    window.history.replaceState(null, "", "/#classic-rooms");
+  });
+
+  it("holds the player at their table whatever the address becomes", async () => {
+    await mount();
+    await press("sit down");
+    for (const elsewhere of ["", "#classic", "#classic=seed-1", "#cup"]) {
+      await address(elsewhere);
+      expect(shown().dataset.screen).toBe("classic-rooms");
+    }
+    // The same screen all along: the connection it holds was never let go.
+    expect(fake.roomsMounts).toBe(1);
+    expect(isReloadSafe()).toBe(false);
+  });
+
+  it("lets the player go once the server seats them no more: the address is followed again", async () => {
+    await mount();
+    await press("sit down");
+    await press("stand up");
+    expect(shown().dataset.screen).toBe("classic-rooms");
+    await address("");
+    expect(shown().dataset.screen).toBe("lobby");
+  });
+
+  it("holds nobody who never sat down: a watcher or a visitor of the rooms leaves by the address", async () => {
+    await mount();
+    await press("stand up");
+    await address("");
+    expect(shown().dataset.screen).toBe("lobby");
+    await address("#classic");
+    expect(shown().dataset.screen).toBe("classic");
+  });
+
+  it("brings the player back to their table on the next visit to this device, whatever its address", async () => {
+    const first = await mount();
+    await press("sit down");
+    first.unmount();
+    for (const visited of ["", "#classic", "#cup"]) {
+      window.history.replaceState(null, "", `/${visited}`);
+      const view = await mount();
+      expect(shown().dataset.screen).toBe("classic-rooms");
+      view.unmount();
+    }
+  });
+
+  it("forgets a seat the server no longer knows, and shows what the address asked for", async () => {
+    window.localStorage.setItem(SEAT_KEY, "1");
+    window.history.replaceState(null, "", "/");
+    const view = await mount();
+    expect(shown().dataset.screen).toBe("classic-rooms");
+    await press("stand up");
+    expect(shown().dataset.screen).toBe("lobby");
+    view.unmount();
+    await mount();
+    expect(shown().dataset.screen).toBe("lobby");
+  });
+
+  it("lets a player out of the rooms while the server has not answered, and tries again on the next visit", async () => {
+    window.localStorage.setItem(SEAT_KEY, "1");
+    window.history.replaceState(null, "", "/");
+    const view = await mount();
+    await press("leave rooms");
+    expect(shown().dataset.screen).toBe("lobby");
+    view.unmount();
+    await mount();
+    expect(shown().dataset.screen).toBe("classic-rooms");
+  });
+
+  it("remembers no seat without Classic's switch, and reads none", async () => {
+    fake.classic = false;
+    window.localStorage.setItem(SEAT_KEY, "1");
+    window.history.replaceState(null, "", "/");
+    const read = vi.spyOn(Storage.prototype, "getItem");
+    await mount();
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(read.mock.calls.map(([key]) => key)).not.toContain(SEAT_KEY);
+    read.mockRestore();
   });
 });
 

@@ -291,6 +291,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       locale={app.shellLocale.locale}
       audio={app.audio}
       onExit={app.classic.exit}
+      onSeated={app.classic.onSeated}
     />
   ),
   lobby: (_screen, app) => (

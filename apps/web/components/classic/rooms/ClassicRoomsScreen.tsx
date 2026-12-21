@@ -5,6 +5,7 @@ import type { classic } from "@domino-poker/shared";
 
 import { noticeWords } from "../../../lib/classic/rooms/roomWords";
 import type { HeldRoom, Notice } from "../../../lib/classic/rooms/roomsState";
+import { seatKnown } from "../../../lib/classic/rooms/seatHold";
 import { useClassicRooms, type ClassicRooms } from "../../../lib/classic/rooms/useClassicRooms";
 import { classicTexts, type ClassicTexts } from "../../../lib/classic/texts";
 import type { AppStrings, Locale } from "../../../lib/i18n";
@@ -38,15 +39,22 @@ export function ClassicRoomsScreen({
   labels,
   locale,
   audio,
-  onExit
+  onExit,
+  onSeated
 }: {
   readonly account: ClassicAccount;
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly audio: AudioSettings;
   readonly onExit: () => void;
+  /** Told whether the server seats the player, each time it says so (see `seatHold`). */
+  readonly onSeated?: (seated: boolean) => void;
 }) {
   const rooms = useClassicRooms({ enabled: true, identity: account.identity });
+  const seated = rooms === null ? null : seatKnown(rooms.snapshot.state);
+  useEffect(() => {
+    if (seated !== null) onSeated?.(seated);
+  }, [seated, onSeated]);
   if (rooms === null) return null;
   return <RoomsScreen rooms={rooms} account={account} labels={labels} locale={locale} audio={audio} onExit={onExit} />;
 }

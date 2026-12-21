@@ -24,9 +24,10 @@ const guest: ClassicAccount = { identity: "guest", guest: true, balance: null, r
 function mount(account: ClassicAccount = anna) {
   const world = fakeConnection();
   const onExit = vi.fn();
+  const onSeated = vi.fn();
   render(
     <LiveConnectionProvider connection={world.connection} token="token-1">
-      <ClassicRoomsScreen account={account} labels={labels} locale="en" audio={audio} onExit={onExit} />
+      <ClassicRoomsScreen account={account} labels={labels} locale="en" audio={audio} onExit={onExit} onSeated={onSeated} />
     </LiveConnectionProvider>
   );
   const socket = world.last();
@@ -34,7 +35,9 @@ function mount(account: ClassicAccount = anna) {
     socket.up();
   });
   const emit = (frame: object) => act(() => socket.emit(frame));
-  return { socket, emit, onExit, sent: () => classicSent(socket) };
+  /** Whether the shell was last told the player holds a seat. */
+  const seated = (): unknown => onSeated.mock.calls.at(-1)?.[0];
+  return { socket, emit, onExit, seated, sent: () => classicSent(socket) };
 }
 
 function classicSent(socket: FakeSocket) {
@@ -55,6 +58,32 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe("the player's seat, as the shell is told of it", () => {
+  it("is held from the server's word that they sit, until the room is closed", () => {
+    const { emit, seated } = mount();
+    // Nothing heard yet: nothing is told, so a seat the device remembers is not forgotten on a guess.
+    expect(seated()).toBeUndefined();
+    emit(listFrame([]));
+    expect(seated()).toBe(false);
+    emit(roomFrame({}, 0));
+    expect(seated()).toBe(true);
+    emit(stateFrame());
+    expect(seated()).toBe(true);
+    emit(closedFrame("owner_left"));
+    expect(seated()).toBe(false);
+  });
+
+  it("is not held by one who only watches", () => {
+    const { emit, seated } = mount(guest);
+    emit(listFrame([summary()]));
+    click("Watch");
+    emit(roomFrame({}, null));
+    // The room shows (its list does not), and still no seat is theirs.
+    expect(screen.queryByRole("button", { name: "Watch" })).toBeNull();
+    expect(seated()).toBe(false);
+  });
 });
 
 describe("the lobby", () => {
