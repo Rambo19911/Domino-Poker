@@ -58,8 +58,8 @@ const WEEKLY_TASKS = {
   ]
 };
 
-function authOf(status: "authenticated" | "anonymous"): UseAuthUser {
-  const user = status === "authenticated" ? { id: "u1", username: "Tester", avatar: "a1", avatarVersion: 0 } : null;
+function authOf(status: "authenticated" | "anonymous", withUser = true): UseAuthUser {
+  const user = status === "authenticated" && withUser ? { id: "u1", username: "Tester", avatar: "a1", avatarVersion: 0 } : null;
   return {
     status,
     user,
@@ -95,15 +95,19 @@ function cupOf(input: ViewInput | null): UseCup {
 
 interface Setup {
   readonly status?: "authenticated" | "anonymous";
+  /** False: a session whose account has not arrived yet. */
+  readonly withUser?: boolean;
   /** The cup the server has; none without. */
   readonly cup?: ViewInput | null;
 }
 
 const playWeeklyBoss = vi.fn();
+/** Whether the server says a weekly reward waits to be claimed. */
+let weeklyClaimable = false;
 const localeChange = vi.fn();
 const difficultyChange = vi.fn();
 
-function Lobby({ status = "authenticated", cup = null }: Setup) {
+function Lobby({ status = "authenticated", withUser = true, cup = null }: Setup) {
   const audio = useAudioSettings();
   const cupArena = useCupArena();
   return (
@@ -111,7 +115,7 @@ function Lobby({ status = "authenticated", cup = null }: Setup) {
       audio={audio}
       labels={t}
       locale="en"
-      auth={authOf(status)}
+      auth={authOf(status, withUser)}
       cup={cupOf(cup)}
       cupArena={cupArena}
       cupTable={null}
@@ -180,7 +184,7 @@ beforeEach(() => {
     "fetch",
     vi.fn((url: string) =>
       String(url).endsWith("/weekly/tasks")
-        ? Promise.resolve(new Response(JSON.stringify(WEEKLY_TASKS), { status: 200, headers: { "Content-Type": "application/json" } }))
+        ? Promise.resolve(new Response(JSON.stringify({ ...WEEKLY_TASKS, anyClaimable: weeklyClaimable }), { status: 200, headers: { "Content-Type": "application/json" } }))
         : new Promise<Response>(() => undefined)
     )
   );
@@ -190,6 +194,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   playWeeklyBoss.mockReset();
+  weeklyClaimable = false;
   localeChange.mockReset();
   difficultyChange.mockReset();
   window.__dominoInstallPromptEvent = undefined;
@@ -340,6 +345,102 @@ describe("the wheel's branches", () => {
     if (dock === null) throw new Error("no dock");
     click(dock);
     expect(shownLayers()).toEqual([]);
+  });
+});
+
+describe("the lobby around its layers", () => {
+  it("offers the wheel's and the compact panel's buttons enabled", () => {
+    render(<Lobby />);
+    const modes = Array.from(document.querySelectorAll<HTMLButtonElement>(".modeWheel button, .compactLobbyPanel button"));
+    expect(modes.length).toBeGreaterThan(4);
+    expect(modes.filter((button) => button.disabled)).toEqual([]);
+  });
+
+  it("makes the tasks button pulse when a weekly reward waits, and only then", async () => {
+    render(<Lobby />);
+    await settle();
+    expect(topBarButton(t.tasks).className).not.toContain("dailyPulse");
+    expect(topBarButton(t.tasks).hasAttribute("data-claimable")).toBe(false);
+    cleanup();
+    weeklyClaimable = true;
+    render(<Lobby />);
+    await settle();
+    expect(topBarButton(t.tasks).className).toContain("dailyPulse");
+    expect(topBarButton(t.tasks).getAttribute("data-claimable")).toBe("true");
+  });
+});
+
+describe("the cup's layer over the lobby", () => {
+  function openCup(): void {
+    const branch = document.querySelector(".modeWheel [data-cup-branch]");
+    if (branch === null) throw new Error("no branch");
+    click(branch);
+  }
+  const shell = (): HTMLElement | null => document.querySelector("main.lobbyShell");
+
+  it("marks the page while the layer is open, keeping no scrollbar room where the page had none", () => {
+    render(<Lobby cup={{}} />);
+    const width = vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(window.innerWidth);
+    expect(shell()?.hasAttribute("data-cup-open")).toBe(false);
+    openCup();
+    expect(shell()?.getAttribute("data-cup-open")).toBe("plain");
+    click(document.querySelector(".cupDock") as Element);
+    expect(shell()?.hasAttribute("data-cup-open")).toBe(false);
+    width.mockRestore();
+  });
+
+  it("keeps the scrollbar's room where the page had a scrollbar", () => {
+    render(<Lobby cup={{}} />);
+    const width = vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(window.innerWidth - 15);
+    openCup();
+    expect(shell()?.getAttribute("data-cup-open")).toBe("gutter");
+    width.mockRestore();
+  });
+
+  it("gives focus back to the branch it was opened from, without scrolling, and not before", () => {
+    const rects = vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    render(<Lobby cup={{}} />);
+    expect(focus).not.toHaveBeenCalled();
+    openCup();
+    click(document.querySelector(".cupDock") as Element);
+    const branch = document.querySelector(".modeWheel [data-cup-branch]");
+    expect(document.activeElement).toBe(branch);
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+    focus.mockRestore();
+    rects.mockRestore();
+  });
+
+  it("closes quietly when no branch is drawn to take the focus back", () => {
+    const rects = vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([] as unknown as DOMRectList);
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => errors.push(event.error);
+    window.addEventListener("error", onError);
+    render(<Lobby cup={{}} />);
+    openCup();
+    click(document.querySelector(".cupDock") as Element);
+    window.removeEventListener("error", onError);
+    rects.mockRestore();
+    expect(document.querySelector(".cupArena")).toBeNull();
+    expect(errors).toEqual([]);
+  });
+
+  it("shows a signed-in player's own picture in the layer, and none for a guest or an account not yet arrived", () => {
+    render(<Lobby cup={{}} />);
+    openCup();
+    expect(document.querySelector(".cupYou .cupAvatar[data-own]")).not.toBeNull();
+    cleanup();
+    window.history.replaceState(null, "", "/");
+    render(<Lobby cup={{ guest: true }} status="anonymous" />);
+    openCup();
+    expect(document.querySelector(".cupArena")).not.toBeNull();
+    expect(document.querySelector(".cupYou .cupAvatar[data-own]")).toBeNull();
+    cleanup();
+    window.history.replaceState(null, "", "/");
+    render(<Lobby cup={{}} withUser={false} />);
+    openCup();
+    expect(document.querySelector(".cupArena")).not.toBeNull();
+    expect(document.querySelector(".cupYou .cupAvatar[data-own]")).toBeNull();
   });
 });
 
