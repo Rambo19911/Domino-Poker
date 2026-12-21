@@ -1,0 +1,330 @@
+import { classic, type ServerEvent } from "@domino-poker/shared";
+import { expect } from "vitest";
+
+import { LobbyChat } from "../../src/chat/LobbyChat.js";
+import { classicGateway } from "../../src/classic/classicGateway.js";
+import type { ClassicMatches, MatchStart } from "../../src/classic/classicMatches.js";
+import type { ClassicMoney } from "../../src/classic/classicMoney.js";
+import { ClassicRooms } from "../../src/classic/ClassicRooms.js";
+import type { EntryFee, MatchBegin, MatchCancel, MatchSettlement } from "../../src/classic/ClassicStore.js";
+import type { Seat } from "../../src/classic/room.js";
+import { DisplayIdRegistry } from "../../src/identity/DisplayIdRegistry.js";
+import type { GatewayConnection } from "../../src/net/GatewayConnection.js";
+import { CoreMessageRouter } from "../../src/net/messageRouter.js";
+import { WebSocketGateway, type MessageBudget } from "../../src/net/WebSocketGateway.js";
+import { RoomManager } from "../../src/rooms/RoomManager.js";
+import { FakeClock } from "../cup/fakeClock.js";
+
+/**
+ * Classic rooms behind the real gateway, on a fake clock. A test is a client:
+ * it connects, says HELLO, sends frames and reads the frames it is sent, each
+ * checked against the wire's schema. The money is a ledger in memory (or the
+ * real one, for the PostgreSQL suite) and the tables are a script the test
+ * ends by hand: slice 6b has no table.
+ */
+
+export const START_COINS = 5000;
+
+type Message = classic.ClassicServerMessage;
+type RoomMessage = Extract<Message, { readonly type: "CLASSIC_ROOM" }>;
+type ListMessage = Extract<Message, { readonly type: "CLASSIC_ROOMS" }>;
+type ErrorMessage = Extract<Message, { readonly type: "CLASSIC_ERROR" }>;
+type ClosedMessage = Extract<Message, { readonly type: "CLASSIC_ROOM_CLOSED" }>;
+
+/** A ledger in memory with the real one's rule: one movement per key. Debits can be held, as while the database is slow. */
+export class MemoryMoney implements ClassicMoney {
+  readonly balances = new Map<string, number>();
+  /** `<reason>|<userId>|<ref>` → delta. */
+  readonly ledger = new Map<string, number>();
+  readonly begun: MatchBegin[] = [];
+  readonly settled: MatchSettlement[] = [];
+  readonly cancelled: MatchCancel[] = [];
+  readonly forfeited: string[] = [];
+  holdDebits = false;
+  private readonly held: (() => void)[] = [];
+
+  balance(userId: string): number {
+    return this.balances.get(userId) ?? START_COINS;
+  }
+
+  /** How many fees, refunds and prizes the ledger holds. */
+  count(reason: "classic_entry" | "classic_refund" | "classic_payout"): number {
+    return [...this.ledger.keys()].filter((key) => key.startsWith(`${reason}|`)).length;
+  }
+
+  sum(reason: "classic_entry" | "classic_refund" | "classic_payout"): number {
+    return [...this.ledger.entries()].filter(([key]) => key.startsWith(`${reason}|`)).reduce((total, [, delta]) => total + Math.abs(delta), 0);
+  }
+
+  /** Lets every held debit go on. */
+  release(): void {
+    this.holdDebits = false;
+    for (const go of this.held.splice(0)) go();
+  }
+
+  async debit(fee: EntryFee): Promise<boolean> {
+    if (this.holdDebits) {
+      await new Promise<void>((resolve) => this.held.push(resolve));
+    }
+    const key = `classic_entry|${fee.userId}|${fee.entryId}`;
+    if (this.ledger.has(key)) return true;
+    if (this.balance(fee.userId) < fee.fee) return false;
+    this.move(key, fee.userId, -fee.fee);
+    return true;
+  }
+
+  async refund(refund: { readonly entryId: string; readonly userId: string; readonly fee: number }): Promise<void> {
+    this.move(`classic_refund|${refund.userId}|${refund.entryId}`, refund.userId, refund.fee);
+  }
+
+  async begin(match: MatchBegin): Promise<void> {
+    this.begun.push(match);
+  }
+
+  async forfeit(_matchId: string, entryId: string): Promise<void> {
+    this.forfeited.push(entryId);
+  }
+
+  async settle(settlement: MatchSettlement): Promise<void> {
+    this.settled.push(settlement);
+    for (const payout of settlement.payouts) {
+      this.move(`classic_payout|${payout.userId}|${payout.ref}`, payout.userId, payout.amount);
+    }
+  }
+
+  async cancel(cancel: MatchCancel): Promise<void> {
+    this.cancelled.push(cancel);
+  }
+
+  /** Fees in = prizes + burned + refunds, over everything this ledger saw. */
+  balanced(): { readonly fees: number; readonly out: number } {
+    const burned = [...this.settled, ...this.cancelled].reduce((total, one) => total + one.burned, 0);
+    return { fees: this.sum("classic_entry"), out: this.sum("classic_payout") + this.sum("classic_refund") + burned };
+  }
+
+  private move(key: string, userId: string, delta: number): void {
+    if (this.ledger.has(key)) return;
+    this.ledger.set(key, delta);
+    this.balances.set(userId, this.balance(userId) + delta);
+  }
+}
+
+/** The tables, as a script: the test ends a match by hand. */
+export class ScriptedMatches implements ClassicMatches {
+  readonly started: MatchStart[] = [];
+  readonly calls: string[] = [];
+
+  start(match: MatchStart): void {
+    this.started.push(match);
+  }
+
+  botTakesOver(matchId: string, seat: Seat): void {
+    this.calls.push(`bot ${matchId} ${seat}`);
+  }
+
+  autopilot(matchId: string, seat: Seat, on: boolean): void {
+    this.calls.push(`autopilot ${matchId} ${seat} ${on ? "on" : "off"}`);
+  }
+
+  cancel(matchId: string): void {
+    this.calls.push(`cancel ${matchId}`);
+  }
+}
+
+export class Client implements GatewayConnection {
+  readonly frames: string[] = [];
+  closedWith: { readonly code: number | undefined; readonly reason: string | undefined } | undefined;
+
+  constructor(
+    readonly id: string,
+    readonly clientId: string,
+    readonly userId: string | undefined,
+    private readonly gateway: WebSocketGateway
+  ) {}
+
+  send(event: ServerEvent): void {
+    this.frames.push(JSON.stringify(event));
+  }
+
+  sendSerialized(payload: string): void {
+    this.frames.push(payload);
+  }
+
+  close(code?: number, reason?: string): void {
+    this.closedWith = { code, reason };
+  }
+
+  bufferedAmount(): number {
+    return 0;
+  }
+
+  say(message: unknown): void {
+    this.gateway.message(this, typeof message === "string" ? message : JSON.stringify(message));
+  }
+
+  /** The socket closes at the client's end. */
+  drop(): void {
+    this.gateway.close(this);
+  }
+
+  create(target = 100, entryFee = 100): void {
+    this.say({ type: "CLASSIC_CREATE", target, entryFee });
+  }
+
+  sit(roomId: string, seat: Seat): void {
+    this.say({ type: "CLASSIC_SIT", roomId, seat });
+  }
+
+  leave(roomId: string): void {
+    this.say({ type: "CLASSIC_LEAVE", roomId });
+  }
+
+  view(roomId: string): void {
+    this.say({ type: "CLASSIC_VIEW", roomId });
+  }
+
+  session(): { readonly clientId: string; readonly reconnectToken: string } {
+    const welcome = this.frames.map((frame) => JSON.parse(frame) as { type: string; reconnectToken?: string }).find((frame) => frame.type === "WELCOME");
+    if (welcome?.reconnectToken === undefined) throw new Error(`${this.id} was not welcomed.`);
+    return { clientId: this.clientId, reconnectToken: welcome.reconnectToken };
+  }
+
+  types(): string[] {
+    return this.frames.map((frame) => (JSON.parse(frame) as { type: string }).type);
+  }
+
+  /** Every Classic frame, each read by the wire's schema, which names all a frame may carry. */
+  classic(): Message[] {
+    return this.frames.flatMap((payload) => {
+      const raw = JSON.parse(payload) as { type: string };
+      if (!raw.type.startsWith(classic.CLASSIC_MESSAGE_PREFIX)) return [];
+      const parsed = classic.classicServerMessageSchema.parse(raw);
+      expect(parsed, "a Classic frame carries a field its schema does not name").toEqual(raw);
+      return [parsed];
+    });
+  }
+
+  rooms(): RoomMessage[] {
+    return this.classic().filter((frame): frame is RoomMessage => frame.type === "CLASSIC_ROOM");
+  }
+
+  /** The last room view: all this client knows of the room it is at or views. */
+  room(): RoomMessage | undefined {
+    return this.rooms().at(-1);
+  }
+
+  lists(): ListMessage[] {
+    return this.classic().filter((frame): frame is ListMessage => frame.type === "CLASSIC_ROOMS");
+  }
+
+  errors(): ErrorMessage["code"][] {
+    return this.classic()
+      .filter((frame): frame is ErrorMessage => frame.type === "CLASSIC_ERROR")
+      .map((frame) => frame.code);
+  }
+
+  closures(): ClosedMessage[] {
+    return this.classic().filter((frame): frame is ClosedMessage => frame.type === "CLASSIC_ROOM_CLOSED");
+  }
+
+  /** The id of the room this client was last shown. */
+  roomId(): string {
+    const id = this.room()?.room.id;
+    if (id === undefined) throw new Error(`${this.id} was shown no room.`);
+    return id;
+  }
+}
+
+export interface WorldOptions {
+  readonly money?: ClassicMoney;
+  readonly messageBudget?: MessageBudget;
+  /** The usernames of accounts whose name is not their id. */
+  readonly usernames?: ReadonlyMap<string, string>;
+}
+
+export class ClassicWorld {
+  readonly clock = new FakeClock();
+  readonly memory = new MemoryMoney();
+  readonly money: ClassicMoney;
+  readonly matches = new ScriptedMatches();
+  /** Accounts or clients that play in MP or the cup now (J19). */
+  readonly busy = new Set<string>();
+  readonly logged: string[] = [];
+  readonly rooms: ClassicRooms;
+  readonly gateway: WebSocketGateway;
+  private connections = 0;
+  private roomIds = 0;
+
+  constructor(options: WorldOptions = {}) {
+    this.money = options.money ?? this.memory;
+    const clock = this.clock.now;
+    const displayIds = new DisplayIdRegistry();
+    this.rooms = new ClassicRooms({
+      clock,
+      createScheduler: this.clock.createScheduler,
+      money: this.money,
+      matches: this.matches,
+      busyElsewhere: (person) => this.busy.has(person.userId ?? person.clientId),
+      newRoomId: () => `00000000-0000-4000-8000-${String((this.roomIds += 1)).padStart(12, "0")}`,
+      newSeed: () => "seed",
+      log: (line) => this.logged.push(line)
+    });
+    this.gateway = new WebSocketGateway({
+      clock,
+      displayIds,
+      ...(options.messageBudget !== undefined ? { messageBudget: options.messageBudget } : {}),
+      router: new CoreMessageRouter({ rooms: new RoomManager({ clock, displayIds }), chat: new LobbyChat({ clock }) }),
+      resolveAuth: async (token) => {
+        const userId = token.slice("token-of-".length);
+        return token.startsWith("token-of-") ? { userId, username: options.usernames?.get(userId) ?? userId, avatar: `avatar-of-${userId}`, title: "student" } : undefined;
+      }
+    });
+    this.gateway.attach(classicGateway(this.rooms, { clock, avatarOf: (link) => (link.userId === undefined ? null : `avatar-of-${link.userId}`) }));
+  }
+
+  /** Opens a connection and finishes its handshake: signed in as `userId`, or a guest. */
+  async connect(userId: string | undefined, options: { readonly inPlaceOf?: Client; readonly classic?: boolean } = {}): Promise<Client> {
+    const id = `conn-${(this.connections += 1)}`;
+    const session = options.inPlaceOf?.session();
+    const client = new Client(id, session?.clientId ?? `device-${id}`, userId, this.gateway);
+    this.gateway.open(client);
+    client.say({
+      type: "HELLO",
+      protocolVersion: "1",
+      clientBuild: "test",
+      clientId: client.clientId,
+      ...(session !== undefined ? { reconnectToken: session.reconnectToken } : {}),
+      ...(userId !== undefined ? { authToken: `token-of-${userId}` } : {}),
+      ...(options.classic === false ? {} : { capabilities: [classic.CLASSIC_CAPABILITY] })
+    });
+    for (let turns = 0; turns < 100 && !client.types().includes("WELCOME"); turns += 1) {
+      await Promise.resolve();
+    }
+    expect(client.types()).toContain("WELCOME");
+    return client;
+  }
+
+  async connectAll(userIds: readonly string[]): Promise<Client[]> {
+    const clients: Client[] = [];
+    for (const userId of userIds) clients.push(await this.connect(userId));
+    return clients;
+  }
+
+  /** Every queued change and every debit under way is done. */
+  async settle(): Promise<void> {
+    await this.rooms.idle();
+  }
+
+  /** Moves the clock, firing every timer on the way, and lets what they queued run. */
+  async advance(ms: number): Promise<void> {
+    this.clock.advance(ms);
+    await this.settle();
+  }
+
+  /** A paid room with its owner seated and paid. */
+  async roomOf(owner: Client, entryFee = 100, target = 100): Promise<string> {
+    owner.create(target, entryFee);
+    await this.settle();
+    return owner.roomId();
+  }
+}

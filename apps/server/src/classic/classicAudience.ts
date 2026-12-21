@@ -1,0 +1,113 @@
+import type { ExtensionLink } from "../net/GatewayExtension.js";
+import type { Profile } from "./classicView.js";
+import type { Player, PlayerId } from "./room.js";
+
+/**
+ * Who hears what (design 05, "Reāllaiks"; 07, "Atgriešanās pie galda"): the
+ * connections of each person, the room each connection views, and the
+ * connections that listen to the room list. A person is present while they
+ * have a connection at all, so a second tab takes over from the first and a
+ * person is gone only when their last connection is.
+ */
+
+/** Whoever a connection is, as Classic knows them. */
+export interface Person {
+  readonly player: Player;
+  readonly profile: Profile;
+  /** For J19: MP rooms know a client by it. */
+  readonly clientId: string;
+  readonly userId: string | undefined;
+}
+
+/**
+ * An account is its id; a guest is known by its client, never as an account:
+ * a client picks its own id, so a guest that names an account's id as its
+ * client is still `guest:<that id>`.
+ */
+export function personOf(link: ExtensionLink, avatar: string | null): Person {
+  const player: Player = link.userId === undefined ? { id: `guest:${link.clientId}`, registered: false } : { id: link.userId, registered: true };
+  return { player, profile: { name: link.displayId, avatar }, clientId: link.clientId, userId: link.userId };
+}
+
+export class ClassicAudience {
+  private readonly persons = new Map<ExtensionLink, Person>();
+  private readonly byPlayer = new Map<PlayerId, Set<ExtensionLink>>();
+  private readonly viewing = new Map<ExtensionLink, string>();
+  private readonly viewers = new Map<string, Set<ExtensionLink>>();
+  private readonly listening = new Set<ExtensionLink>();
+
+  join(link: ExtensionLink, person: Person): void {
+    this.persons.set(link, person);
+    const links = this.byPlayer.get(person.player.id) ?? new Set();
+    links.add(link);
+    this.byPlayer.set(person.player.id, links);
+  }
+
+  /** The connection is gone. `true` if it was its person's last. */
+  leave(link: ExtensionLink): boolean {
+    const person = this.persons.get(link);
+    this.unview(link);
+    this.listening.delete(link);
+    this.persons.delete(link);
+    if (person === undefined) {
+      return false;
+    }
+    const links = this.byPlayer.get(person.player.id);
+    links?.delete(link);
+    if (links?.size !== 0) {
+      return false;
+    }
+    this.byPlayer.delete(person.player.id);
+    return true;
+  }
+
+  personOf(link: ExtensionLink): Person | undefined {
+    return this.persons.get(link);
+  }
+
+  isPresent(playerId: PlayerId): boolean {
+    return this.byPlayer.has(playerId);
+  }
+
+  linksOf(playerId: PlayerId): readonly ExtensionLink[] {
+    return [...(this.byPlayer.get(playerId) ?? [])];
+  }
+
+  /** The connection views this room, and no longer the one it viewed. */
+  view(link: ExtensionLink, roomId: string): void {
+    this.unview(link);
+    this.viewing.set(link, roomId);
+    const links = this.viewers.get(roomId) ?? new Set();
+    links.add(link);
+    this.viewers.set(roomId, links);
+  }
+
+  unview(link: ExtensionLink): void {
+    const roomId = this.viewing.get(link);
+    if (roomId === undefined) {
+      return;
+    }
+    this.viewing.delete(link);
+    const links = this.viewers.get(roomId);
+    links?.delete(link);
+    if (links?.size === 0) {
+      this.viewers.delete(roomId);
+    }
+  }
+
+  viewersOf(roomId: string): readonly ExtensionLink[] {
+    return [...(this.viewers.get(roomId) ?? [])];
+  }
+
+  listen(link: ExtensionLink): void {
+    this.listening.add(link);
+  }
+
+  unlisten(link: ExtensionLink): void {
+    this.listening.delete(link);
+  }
+
+  listeners(): readonly ExtensionLink[] {
+    return [...this.listening];
+  }
+}
