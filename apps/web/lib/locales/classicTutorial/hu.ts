@@ -9,5 +9,5 @@ export const hu = {
   roundWon: "Aki leteszi az utolsó kövét, megnyeri a kört, és megkapja a többiek kezében maradt pontokat.",
   blocked: "Ha senki sem tud lépni, a legkevesebb pontú kéz nyer. Döntetlennél nincs pont.",
   target: "A pontok körről körre összeadódnak. Az nyer, aki először éri el a(z) {target} pontot.",
-  skip: "Oktató kihagyása"
+  skip: "Útmutató kihagyása"
 } as const satisfies TutorialMessages;

@@ -256,7 +256,7 @@ export const fr = {
   roundSummary: "Résumé de la manche",
   roundSummaryTricks: "Plis",
   roundSummaryWon: "Remportés",
-  selectSuit: "Choisir la couleur",
+  selectSuit: "Choisir le numéro",
   soundSettings: "Paramètres sonores",
   totalScore: "Score total",
   tricksBid: "Plis annoncés",

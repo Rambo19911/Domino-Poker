@@ -256,7 +256,7 @@ export const pt = {
   roundSummary: "Resumo da mão",
   roundSummaryTricks: "Vazas",
   roundSummaryWon: "Ganhas",
-  selectSuit: "Selecionar naipe",
+  selectSuit: "Selecionar número",
   soundSettings: "Definições de som",
   totalScore: "Pontuação total",
   tricksBid: "Vazas apostadas",

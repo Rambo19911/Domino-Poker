@@ -83,7 +83,7 @@ export const lt = {
   ruleSeats: "Keturi žaidėjai, kiekvienas už save. Tuščias vietas kambario savininkas gali užleisti botams.",
   ruleStart: "Žaidimas prasideda pats po 10 sekundžių, kai užimtos visos keturios vietos.",
   ruleTarget: "Raundai žaidžiami, kol kas nors pasieks kambario taškų ribą. Atsikratęs kauliukų gauni kitų rankose likusius taškus.",
-  ruleClock: "Ėjimui skiriama 20 sekundžių. Pasibaigus laikui už jus ženka botas; po trijų kartų iš eilės būsite pažymėti (A), kol vėl pažaisite.",
+  ruleClock: "Ėjimui skiriama 20 sekundžių. Pasibaigus laikui už jus eina botas; po trijų kartų iš eilės būsite pažymėti (A), kol vėl pažaisite.",
   ruleFee: "Kambaryje su mokesčiu jis nuskaitomas atsisėdus ir grąžinamas, jei išeinate prieš pradžią. Du geriausi žaidėjai, kurie pabaigoje dar sėdi prie stalo, pasidalija banką: 70 % ir 30 %.",
   ruleLeave: "Išėjus žaidimo metu mokestis prarandamas; jūsų vietą iki galo žaidžia botas.",
 
@@ -183,7 +183,7 @@ export const lt = {
   guideDeal: "Kauliukų rinkinyje: {tiles}. Kiekvienas iš keturių žaidėjų gauna po {hand}. Visi kauliukai yra kieno nors rankoje, todėl traukti nėra iš ko.",
   guideStartTitle: "Kas pradeda",
   guideStartFirst: "Pirmą raundą pradeda žaidėjas, turintis {tile}, ir šis kauliukas padedamas už jį.",
-  guideStartNext: "Kiekvieną kitą raundą pradeda ankstesnio raundo laimėtojas bet kuriuo kauliuku. Jei raundo niekas nelaimėjo, pradeda žaidėjas, einantis po to raundo pradėjusiojo.",
+  guideStartNext: "Kiekvieną kitą raundą pradeda ankstesnio raundo laimėtojas bet kuriuo kauliuku. Jei raundo niekas nelaimėjo, pradeda žaidėjas, einantis po to, kuris pradėjo tą raundą.",
   guideTurnTitle: "Ėjimas",
   guideTurnPlay: "Ėjimai vyksta pagal laikrodžio rodyklę. Padėkite vieną kauliuką, kurio skaičius sutampa su atviru eilės galu. Dublis dedamas skersai ir naujo galo neatveria.",
   guideTurnPass: "Jei galite eiti, privalote. Jei netinka nė vienas kauliukas, ėjimą praleidžiate, ir žaidimas tai padaro už jus.",

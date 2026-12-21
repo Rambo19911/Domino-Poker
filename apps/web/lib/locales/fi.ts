@@ -256,7 +256,7 @@ export const fi = {
   roundSummary: "Kierroksen yhteenveto",
   roundSummaryTricks: "Tikit",
   roundSummaryWon: "Voitettu",
-  selectSuit: "Valitse maa",
+  selectSuit: "Valitse numero",
   soundSettings: "Ääniasetukset",
   totalScore: "Kokonaispisteet",
   tricksBid: "Huudetut tikit",

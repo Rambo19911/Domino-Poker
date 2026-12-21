@@ -7,7 +7,7 @@ export const ro = {
   normal: "Normal",
   hard: "Greu",
   target: "Puncte",
-  targetHint: "Câștigă primul care ajunge la {target} puncte.",
+  targetHint: "Câștigă primul care ajunge la {target} de puncte.",
   play: "Joacă",
   backToLobby: "Înapoi la lobby",
   tableLabel: "Masa Classic Domino",
@@ -84,7 +84,7 @@ export const ro = {
   ruleStart: "Jocul începe singur la 10 secunde după ce toate cele patru locuri sunt ocupate.",
   ruleTarget: "Se joacă runde până când cineva ajunge la punctele camerei. Cine rămâne primul fără piese ia punctele rămase în celelalte mâini.",
   ruleClock: "Ai 20 de secunde pe rând. Dacă timpul se scurge, un bot mută în locul tău; după trei ori la rând ești marcat (A) până joci din nou.",
-  ruleFee: "Într-o cameră cu taxă, aceasta se ia când te așezi și se returnează dacă pleci înainte de start. Cei doi mai buni jucători rămași la masă la final împart potul, 70% și 30%.",
+  ruleFee: "Într-o cameră cu taxă, aceasta se ia când te așezi și se returnează dacă pleci înainte de start. Cei mai buni doi jucători rămași la masă la final împart potul, 70% și 30%.",
   ruleLeave: "Dacă pleci în timpul jocului, pierzi taxa; un bot îți joacă locul până la capăt.",
 
   createTitle: "Cameră nouă",
@@ -120,7 +120,7 @@ export const ro = {
   leave: "Plec",
 
   resultTitle: "Joc terminat",
-  resultPot: "Taxa de intrare: {coins} fiecare. Cei doi mai buni jucători rămași la masă la final împart potul, 70% și 30%.",
+  resultPot: "Taxa de intrare: {coins} fiecare. Cei mai buni doi jucători rămași la masă la final împart potul, 70% și 30%.",
   resultFree: "Cameră gratuită: nicio monedă în joc.",
   resultBalance: "Monedele tale acum: {coins}",
   resultWon: "Ai câștigat {coins}.",
@@ -204,7 +204,7 @@ export const ro = {
   },
   guideCoinsTitle: "Taxa de intrare și potul",
   guideCoinsFee: "Într-o cameră cu taxă de intrare, aceasta se ia când te așezi și se returnează dacă pleci înainte de începerea jocului.",
-  guideCoinsPot: "Cei doi mai buni jucători rămași la masă la final împart potul: {first} și {second}. Boții nu primesc monede.",
+  guideCoinsPot: "Cei mai buni doi jucători rămași la masă la final împart potul: {first} și {second}. Boții nu primesc monede.",
   guideCoinsAlone: "Dacă o singură persoană poate fi plătită, ea ia tot potul pentru locul întâi și {second} pentru locul al doilea. Locurile trei și patru nu primesc nimic.",
   guideCoinsAway: "Dacă pierzi conexiunea, un bot joacă în locul tău, iar locul rămâne al tău. Întoarce-te înainte de sfârșitul jocului, altfel nu primești premiu.",
 

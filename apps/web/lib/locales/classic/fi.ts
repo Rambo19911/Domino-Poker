@@ -82,7 +82,7 @@ export const fi = {
   rulesTitle: "Näin se toimii",
   ruleSeats: "Neljä pelaajaa, jokainen itselleen. Huoneen omistaja voi antaa tyhjät paikat boteille.",
   ruleStart: "Peli alkaa itsestään 10 sekuntia sen jälkeen, kun kaikki neljä paikkaa on täytetty.",
-  ruleTarget: "Kierroksia pelataan, kunnes joku saavuttaa huoneen pisteet. Laatat loppuessa saat muiden käteen jääneet pisteet.",
+  ruleTarget: "Kierroksia pelataan, kunnes joku saavuttaa huoneen pisteet. Laattojen loppuessa saat muiden käteen jääneet pisteet.",
   ruleClock: "Vuorolla on 20 sekuntia. Jos aika loppuu, botti pelaa puolestasi; kolmen peräkkäisen kerran jälkeen sinut merkitään (A), kunnes pelaat taas.",
   ruleFee: "Maksullisessa huoneessa maksu veloitetaan istuessasi ja palautetaan, jos lähdet ennen alkua. Kaksi parasta pelaajaa, jotka ovat lopussa vielä pöydässä, jakavat potin: 70 % ja 30 %.",
   ruleLeave: "Lähtö kesken pelin maksaa osallistumismaksun; botti pelaa paikkasi loppuun.",

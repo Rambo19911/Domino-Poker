@@ -257,7 +257,7 @@ export const en = {
   roundSummary: "Round Summary",
   roundSummaryTricks: "Tricks",
   roundSummaryWon: "Won",
-  selectSuit: "Select Suit",
+  selectSuit: "Select Number",
   soundSettings: "Sound settings",
   totalScore: "Total Score",
   tricksBid: "Tricks Bid",

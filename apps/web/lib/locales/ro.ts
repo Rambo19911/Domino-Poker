@@ -256,7 +256,7 @@ export const ro = {
   roundSummary: "Rezumatul rundei",
   roundSummaryTricks: "Levate",
   roundSummaryWon: "Câștigate",
-  selectSuit: "Selectează culoarea",
+  selectSuit: "Selectează numărul",
   soundSettings: "Setări sunet",
   totalScore: "Punctaj total",
   tricksBid: "Levate anunțate",

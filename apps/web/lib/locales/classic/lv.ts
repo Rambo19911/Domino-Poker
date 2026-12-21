@@ -131,7 +131,7 @@ export const lv = {
   resultWonNothing: "Šoreiz monētas nelaimēji.",
   resultBurned: "Nevienam neizmaksāts: {coins}. Boti un spēlētāji, kas vairs nesēž pie galda, daļu nesaņem.",
   ownerChoice: "Spēlēt vēlreiz ar tiem pašiem spēlētājiem?",
-  ownerDecideIn: "Izlemj {seconds} s laikā, citādi istaba aizvērsies.",
+  ownerDecideIn: "Izlem {seconds} s laikā, citādi istaba aizvērsies.",
   waitingOwner: "Gaida īpašnieku: {seconds} s",
   ownerLeftClosing: "Īpašnieks ir aizgājis. Istaba aizvērsies pēc {seconds} s.",
   backToRooms: "Atpakaļ uz istabām",

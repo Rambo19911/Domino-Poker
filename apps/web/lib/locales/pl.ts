@@ -256,7 +256,7 @@ export const pl = {
   roundSummary: "Podsumowanie rundy",
   roundSummaryTricks: "Lewy",
   roundSummaryWon: "Wygrane",
-  selectSuit: "Wybierz kolor",
+  selectSuit: "Wybierz liczbę",
   soundSettings: "Ustawienia dźwięku",
   totalScore: "Wynik łączny",
   tricksBid: "Zadeklarowane lewy",

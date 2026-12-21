@@ -183,7 +183,7 @@ export const pl = {
 
   guideTitle: "Zasady Classic Domino",
   guideGameTitle: "Gra",
-  guideGame: "Czterech graczy, każdy sam za siebie. Kto pierwszy wyłoży swoją ostatnią kostkę, wygrywa rundę i dostaje punkty za kostki, które zostały na rękach pozostałych. Rundy gra się, aż ktoś osiągnie punkty ustalone dla gry.",
+  guideGame: "Czterech graczy, każdy sam za siebie. Kto pierwszy wyłoży swoją ostatnią kostkę, wygrywa rundę i dostaje punkty za kostki, które zostały na ręce pozostałych. Rundy gra się, aż ktoś osiągnie punkty ustalone dla gry.",
   guideDealTitle: "Rozdanie",
   guideDeal: "Liczba kostek w komplecie: {tiles}. Każdy z czterech graczy dostaje {hand}. Wszystkie kostki są u kogoś na ręce, więc nie ma z czego dobierać.",
   guideStartTitle: "Kto zaczyna",
@@ -196,7 +196,7 @@ export const pl = {
   guideEndOut: "Ktoś wykłada swoją ostatnią kostkę: wygrywa rundę.",
   guideEndBlocked: "Wszyscy czterej pasują po kolei: runda jest zablokowana i wygrywa najniższa ręka. Jeśli najniższą rękę ma kilku graczy, nikt nie wygrywa i nikt nie dostaje punktów.",
   guideScoreTitle: "Punkty i miejsca",
-  guideScoreRound: "Zwycięzca rundy dostaje oczka, które zostały na rękach trzech pozostałych graczy.",
+  guideScoreRound: "Zwycięzca rundy dostaje oczka, które zostały na ręce trzech pozostałych graczy.",
   guideScoreTarget: "Gra kończy się, gdy ktoś osiągnie wybrane punkty: od {min} do {max}, co {step}.",
   guideScorePlaces: "Pierwsze miejsce zajmuje gracz, który osiągnął punkty; pozostali są ustawiani według sumy punktów. Przy równych sumach wyżej jest ten, kto swoją osiągnął wcześniej.",
   guideRoomsTitle: "Otwarte pokoje",

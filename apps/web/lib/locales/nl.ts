@@ -256,7 +256,7 @@ export const nl = {
   roundSummary: "Rondeoverzicht",
   roundSummaryTricks: "Slagen",
   roundSummaryWon: "Gewonnen",
-  selectSuit: "Kies kleur",
+  selectSuit: "Kies getal",
   soundSettings: "Geluidsinstellingen",
   totalScore: "Totaalscore",
   tricksBid: "Geboden slagen",

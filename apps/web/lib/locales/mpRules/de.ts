@@ -104,7 +104,7 @@ export const mpRulesDe: MpRulesDoc = {
         "0-0, 1-1, 1-6, 1-5, 1-4, 1-3, 1-2, 1-0.",
         "Asse sind:",
         "6-6, 5-5, 4-4, 3-3, 2-2, 0-6.",
-        "Der Stein 0-6 hat eine besondere Doppelrolle. Wird er als 0 gespielt oder verlangt, verhält er sich wie ein As. Wird er als 6 angesagt, verhält er sich wie ein normaler 6er-Stein.",
+        "Der Stein 0-6 hat eine besondere Doppelrolle. Wird er als 0 gespielt oder verlangt, verhält er sich wie ein Ass. Wird er als 6 angesagt, verhält er sich wie ein normaler 6er-Stein.",
         "Beim Eröffnen eines Stichs darf ein Spieler mit einem beliebigen Stein eröffnen. Ist der eröffnete Stein kein Trumpf und kein Doppelstein und hat er zwei verschiedene Zahlen, muss der Spieler ansagen, welche Zahl verlangt wird.",
         "Beim Bedienen eines Stichs:",
         {

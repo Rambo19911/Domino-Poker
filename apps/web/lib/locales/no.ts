@@ -256,7 +256,7 @@ export const no = {
   roundSummary: "Rundesammendrag",
   roundSummaryTricks: "Stikk",
   roundSummaryWon: "Vunnet",
-  selectSuit: "Velg farge",
+  selectSuit: "Velg tall",
   soundSettings: "Lydinnstillinger",
   totalScore: "Totalpoeng",
   tricksBid: "Meldte stikk",

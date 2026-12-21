@@ -256,7 +256,7 @@ export const hu = {
   roundSummary: "Kör összegzése",
   roundSummaryTricks: "Ütések",
   roundSummaryWon: "Megnyert",
-  selectSuit: "Válassz színt",
+  selectSuit: "Válassz számot",
   soundSettings: "Hangbeállítások",
   totalScore: "Összpontszám",
   tricksBid: "Bemondott ütések",

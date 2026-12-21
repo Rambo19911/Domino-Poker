@@ -93,7 +93,7 @@ export const mpRulesEt: MpRulesDoc = {
       title: "Pakkumine ja mängu kulg",
       blocks: [
         "Iga ring algab pakkumisega. Iga mängija pakub ühe korra, valides, mitut 7 tihist ta loodab võita. Kehtivad pakkumised on 0 kuni 7.",
-        "Pärast kõigi pakkumiste tegemist algab mängufaas. Mängijad mängivad ühe domino tihi kohta. Iga tihi võitja alustab järgmist tihti.",
+        "Pärast kõigi pakkumiste tegemist algab mängufaas. Mängijad mängivad ühe doomino tihi kohta. Iga tihi võitja alustab järgmist tihi.",
         "Server valideerib iga käigu. Klient võib mugavuse huvides võimalikke käike esile tõsta, kuid klient ei otsusta, mis on lubatud. Server lükkab tagasi lubamatud käigud, vale mängija käigud, aegunud käigu ID-d ja hilinenud toimingud."
       ]
     },
@@ -105,8 +105,8 @@ export const mpRulesEt: MpRulesDoc = {
         "Ässad on:",
         "6-6, 5-5, 4-4, 3-3, 2-2, 0-6.",
         "Kivil 0-6 on eriline kahetine roll. Kui see mängitakse või nõutakse 0-na, käitub see ässana. Kui see deklareeritakse 6-na, käitub see tavalise 6-kivina.",
-        "Tihti alustades võib mängija alustada mis tahes kiviga. Kui alustav kivi ei ole trump ega kaksik ja sellel on kaks erinevat numbrit, peab mängija deklareerima, millist numbrit nõutakse.",
-        "Tihti järgides:",
+        "Tihi alustades võib mängija alustada mis tahes kiviga. Kui alustav kivi ei ole trump ega kaksik ja sellel on kaks erinevat numbrit, peab mängija deklareerima, millist numbrit nõutakse.",
+        "Tihi järgides:",
         {
           list: [
             "Kui alustati trumbiga, peavad mängijad mängima trumbi, kui neil selline on. Kui neil on tugevam trump kui tihis juba olev tugevaim trump, peavad nad mängima tugevama trumbi.",
@@ -120,7 +120,7 @@ export const mpRulesEt: MpRulesDoc = {
     {
       title: "Punktiarvestus",
       blocks: [
-        "Pärast 7 tihti hinnatakse ring, võrreldes iga mängija pakkumist tegelikult võidetud tihide arvuga.",
+        "Pärast 7 tihi hinnatakse ring, võrreldes iga mängija pakkumist tegelikult võidetud tihide arvuga.",
         {
           list: [
             "Täpne pakkumine: 15 punkti pakutud tihi kohta.",
@@ -137,7 +137,7 @@ export const mpRulesEt: MpRulesDoc = {
       title: "Privaatsus ja õiglus",
       blocks: [
         "Mitmikmängu server on autoriteetne. Talle kuuluvad segatud kividepakk, mänguolek, taimeri tähtajad, lubatud käikude valideerimine, punktiarvestus ja ringide edenemine.",
-        "Iga mängija saab ainult oma käe. Teiste mängijate peidetud kive nende hetkeülesvõtetesse ei kaasata. Avalik teave hõlmab pakkumisi, võidetud tihisid, kogusummasid, praegust tihti, lõpetatud tihisid, mängijate staatusi ja iga mängija allesjäänud kivide arvu.",
+        "Iga mängija saab ainult oma käe. Teiste mängijate peidetud kive nende hetkeülesvõtetesse ei kaasata. Avalik teave hõlmab pakkumisi, võidetud tihisid, kogusummasid, praegust tihi, lõpetatud tihisid, mängijate staatusi ja iga mängija allesjäänud kivide arvu.",
         "Mitmikmängu jagamine genereeritakse serveripoolsest seemnest. See teeb partiid seemnest ja sündmuste ajaloost taasloodavaks, mis aitab õiglusekontrollide, kordusvaatamise, silumise ja taastamise puhul."
       ]
     },

@@ -256,7 +256,7 @@ export const sv = {
   roundSummary: "Rondsammanfattning",
   roundSummaryTricks: "Stick",
   roundSummaryWon: "Vunna",
-  selectSuit: "Välj färg",
+  selectSuit: "Välj siffra",
   soundSettings: "Ljudinställningar",
   totalScore: "Totalpoäng",
   tricksBid: "Budade stick",

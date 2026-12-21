@@ -8,6 +8,6 @@ export const et = {
   pass: "Ükski sinu kivi ei sobi, seega jätab mäng käigu sinu eest vahele. Juurde võtta pole midagi.",
   roundWon: "Kes käib oma viimase kivi, võidab vooru ja saab punktideks teiste kätte jäänud silmad.",
   blocked: "Kui keegi ei saa käia, võidab vooru käsi, kus on kõige vähem silmi. Viigi korral punkte ei saa.",
-  target: "Punktid liituvad voorust vooru. Mängu võidab see, kes saab esimesena {target} punkti.",
+  target: "Punktid kogunevad voorust vooru. Mängu võidab see, kes saab esimesena {target} punkti.",
   skip: "Jäta õpetus vahele"
 } as const satisfies TutorialMessages;

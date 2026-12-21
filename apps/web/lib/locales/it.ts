@@ -256,7 +256,7 @@ export const it = {
   roundSummary: "Riepilogo della mano",
   roundSummaryTricks: "Prese",
   roundSummaryWon: "Vinte",
-  selectSuit: "Seleziona seme",
+  selectSuit: "Seleziona numero",
   soundSettings: "Impostazioni audio",
   totalScore: "Punteggio totale",
   tricksBid: "Prese dichiarate",

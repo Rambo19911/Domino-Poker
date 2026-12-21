@@ -256,7 +256,7 @@ export const sk = {
   roundSummary: "Súhrn kola",
   roundSummaryTricks: "Zdvihy",
   roundSummaryWon: "Vyhraté",
-  selectSuit: "Vyberte farbu",
+  selectSuit: "Vyberte číslo",
   soundSettings: "Nastavenia zvuku",
   totalScore: "Celkové skóre",
   tricksBid: "Vyhlásené zdvihy",

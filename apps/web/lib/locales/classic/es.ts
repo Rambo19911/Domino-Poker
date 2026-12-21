@@ -192,7 +192,7 @@ export const es = {
   guideEndBlocked: "Los cuatro pasan seguidos: la ronda queda bloqueada y gana la mano más baja. Si varios jugadores empatan con la mano más baja, nadie gana y nadie suma puntos.",
   guideScoreTitle: "Puntos y puestos",
   guideScoreRound: "El ganador de la ronda suma los puntos que quedan en las manos de los otros tres jugadores.",
-  guideScoreTarget: "La partida termina cuando alguien llega a los puntos elegidos: de {min} a {max}, en pasos de {step}.",
+  guideScoreTarget: "La partida termina cuando alguien llega a los puntos elegidos: de {min} a {max}, de {step} en {step}.",
   guideScorePlaces: "El primer puesto es para quien llegó a los puntos; los demás se ordenan por su total. Con el mismo total, queda por delante quien lo alcanzó antes.",
   guideRoomsTitle: "Salas abiertas",
   guideRoomsStart: "Cuando los cuatro asientos están ocupados, la partida empieza sola tras una cuenta atrás: {countdown}.",

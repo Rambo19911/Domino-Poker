@@ -1,7 +1,7 @@
 import type { ClassicMessages } from "./types";
 
 export const et = {
-  subtitle: "Neli mängijat, igaüks enda eest. Harjutus robotite vastu: ilma müntide ja statistikata.",
+  subtitle: "Neli mängijat, igaüks enda eest. Harjutus botide vastu: ilma müntide ja statistikata.",
   difficulty: "Raskus",
   easy: "Lihtne",
   normal: "Tavaline",
@@ -13,7 +13,7 @@ export const et = {
   tableLabel: "Classic Domino laud",
   yourTurn: "Sinu käik",
   chooseEnd: "Vali ots",
-  pass: "Passa",
+  pass: "Passi",
   playTile: "Käi {tile}",
   placeLeft: "Pane vasakusse otsa",
   placeRight: "Pane paremasse otsa",
@@ -25,8 +25,8 @@ export const et = {
   bothEnds: "Mõlemas otsas on {end}",
   anyTile: "Rea võib alustada iga kiviga",
   roundsSoFar: "Seniste voorude tulemused",
-  youWentOut: "Sa said kivid otsa",
-  wentOut: "{name} sai kivid otsa",
+  youWentOut: "Sinu kivid said otsa",
+  wentOut: "{name} kivid said otsa",
   youLowest: "Lukus: sinu käsi oli väikseim",
   lowest: "Lukus: {name} käsi oli väikseim",
   noWinner: "Lukus: võitjat pole",
@@ -151,7 +151,7 @@ export const et = {
   errAlreadySeated: "Sul on selles toas juba koht.",
   errNotSeated: "Sul pole selles toas kohta.",
   errNotOwner: "Seda saab teha ainult toa omanik.",
-  errNotABot: "Sellel kohal pole bot.",
+  errNotABot: "Sellel kohal pole botti.",
   errGuestsFreeOnly: "Külalised saavad istuda ainult tasuta tubades. Müntide eest mängimiseks logi sisse.",
   errInsufficientCoins: "Sul ei ole osalustasuks piisavalt münte.",
   errInvalid: "Midagi oli valesti. Proovi uuesti.",

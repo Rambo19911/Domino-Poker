@@ -256,7 +256,7 @@ export const da = {
   roundSummary: "Rundeoversigt",
   roundSummaryTricks: "Stik",
   roundSummaryWon: "Vundet",
-  selectSuit: "Vælg farve",
+  selectSuit: "Vælg tal",
   soundSettings: "Lydindstillinger",
   totalScore: "Samlet score",
   tricksBid: "Stik meldt",

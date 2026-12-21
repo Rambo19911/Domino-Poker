@@ -256,7 +256,7 @@ export const lt = {
   roundSummary: "Raundo santrauka",
   roundSummaryTricks: "Kirčiai",
   roundSummaryWon: "Laimėta",
-  selectSuit: "Pasirinkite mastį",
+  selectSuit: "Pasirinkite skaičių",
   soundSettings: "Garso nustatymai",
   totalScore: "Bendras rezultatas",
   tricksBid: "Deklaruoti kirčiai",

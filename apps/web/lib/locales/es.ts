@@ -256,7 +256,7 @@ export const es = {
   roundSummary: "Resumen de la ronda",
   roundSummaryTricks: "Bazas",
   roundSummaryWon: "Ganadas",
-  selectSuit: "Elegir palo",
+  selectSuit: "Elegir número",
   soundSettings: "Ajustes de sonido",
   totalScore: "Puntuación total",
   tricksBid: "Bazas anunciadas",

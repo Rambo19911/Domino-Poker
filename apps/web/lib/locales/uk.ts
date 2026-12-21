@@ -256,7 +256,7 @@ export const uk = {
   roundSummary: "Підсумок раунду",
   roundSummaryTricks: "Взятки",
   roundSummaryWon: "Виграно",
-  selectSuit: "Виберіть масть",
+  selectSuit: "Виберіть число",
   soundSettings: "Налаштування звуку",
   totalScore: "Загальний рахунок",
   tricksBid: "Заявлено взяток",
