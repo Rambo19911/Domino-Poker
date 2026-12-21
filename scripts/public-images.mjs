@@ -64,7 +64,7 @@ await mkdir(out, { recursive: true });
 for (const { from, slug } of SCREENSHOTS) {
   for (const width of WIDTHS) {
     const file = `${slug}-${width}.webp`;
-    await sharp(join(shots, from)).resize({ width }).webp({ quality: 70, effort: 6 }).toFile(join(out, file));
+    await sharp(join(shots, from)).resize({ width }).webp({ quality: 68, effort: 6 }).toFile(join(out, file));
     await report(file);
   }
 }
