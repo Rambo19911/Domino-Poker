@@ -733,6 +733,21 @@ button.classicLobbySeat:disabled {
   color: var(--text-secondary);
 }
 
+/* On a phone the new room keeps its full size (cup.css, with the cup's confirmations):
+   the six points stand three in a row, and the fee's field is as wide as the dialog
+   and as high as a finger needs. */
+@media (max-width: 480px) {
+  .classicCreateDialog .classicChoice.targets {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .classicFeeField input {
+    width: 100%;
+    height: 44px;
+  }
+}
+
 .classicCreateNote,
 .classicResultMoney,
 .classicResultHint,
@@ -821,7 +836,9 @@ button.classicLobbySeat:disabled {
   align-content: center;
 }
 
-/* A dialog over the table is solid, as the cup's table end is: its small lines stay readable over the tiles. */
+/* A dialog over the table is solid, as the cup's table end is: its small lines stay readable over the tiles.
+   So is the new room's, which opens over the lobby's own "Create room" button. */
+.modalBackdrop .classicCreateDialog.glass,
 .modalBackdrop .classicResult.glass,
 .modalBackdrop .classicLeaveDialog.glass,
 .modalBackdrop .classicNotice.glass {

@@ -1661,15 +1661,17 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
   }
 }
 
-/* The game shrinks its dialogs on a phone. These two decide about coins: they
-   keep their full size, with words that can be read and buttons a finger hits. */
+/* The game shrinks its dialogs on a phone. These decide about coins (the cup's
+   two confirmations and Classic Domino's new room): they keep their full size,
+   with words that can be read and buttons a finger hits. */
 @media (max-width: 480px) {
-  .modalScale:has(.cupConfirm) {
+  .modalScale:has(.cupConfirm, .classicCreateDialog) {
     width: calc(100vw - 32px);
     transform: translate(-50%, -50%);
   }
 
-  .alertDialog.cupConfirm {
+  .alertDialog.cupConfirm,
+  .alertDialog.classicCreateDialog {
     width: 100%;
     max-height: calc(100dvh - 32px);
     padding: 18px;
