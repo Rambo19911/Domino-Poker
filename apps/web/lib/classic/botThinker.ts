@@ -40,67 +40,89 @@ interface Waiting {
   readonly timer: ReturnType<typeof setTimeout>;
 }
 
-export function createBotThinker(spawn: (() => BotWorkerPort) | null = browserBotWorker()): BotThinker {
-  let worker: BotWorkerPort | null = null;
-  let broken = spawn === null;
-  let nextId = 1;
-  const waiting = new Map<number, Waiting>();
+const noWorker = (): BotWorkerPort => {
+  throw new Error("no Worker here");
+};
 
-  const onPage = (ask: BotAsk): Promise<Play> => Promise.resolve().then(() => botMove(ask));
+export function createBotThinker(spawn: (() => BotWorkerPort) | null = browserBotWorker()): BotThinker {
+  return new WorkerThinker(spawn);
+}
+
+class WorkerThinker implements BotThinker {
+  private readonly spawn: () => BotWorkerPort;
+  private worker: BotWorkerPort | null = null;
+  /** The Worker could not start or broke: the moves are worked out on the page from now on. */
+  private broken: boolean;
+  private nextId = 1;
+  private readonly waiting = new Map<number, Waiting>();
+
+  constructor(spawn: (() => BotWorkerPort) | null) {
+    this.broken = spawn === null;
+    this.spawn = spawn ?? noWorker;
+  }
+
+  think(ask: BotAsk): Promise<Play> {
+    const port = this.started();
+    if (port === null) return Promise.resolve().then(() => botMove(ask));
+    const id = this.nextId++;
+    return new Promise<Play>((resolve) => {
+      this.waiting.set(id, { ask, resolve, timer: setTimeout(() => this.fail(), WORKER_TIMEOUT_MS) });
+      port.postMessage({ id, ...ask });
+    });
+  }
+
+  where(): "worker" | "page" {
+    return this.broken ? "page" : "worker";
+  }
+
+  /**
+   * Stops the Worker and drops the moves it owed (their table is gone). A later move
+   * starts a new Worker: React may run a table's clean-up and then use it again.
+   */
+  dispose(): void {
+    for (const entry of this.waiting.values()) clearTimeout(entry.timer);
+    this.waiting.clear();
+    this.worker?.terminate();
+    this.worker = null;
+  }
+
+  /** The Worker, started on the first move; `null` once the moves are the page's. */
+  private started(): BotWorkerPort | null {
+    if (this.worker !== null || this.broken) return this.worker;
+    try {
+      const worker = this.spawn();
+      worker.onmessage = (event) => this.answer(event.data);
+      worker.onerror = () => this.fail();
+      this.worker = worker;
+    } catch {
+      this.broken = true;
+    }
+    return this.worker;
+  }
+
+  private answer(data: BotAnswer): void {
+    const entry = this.settle(data.id);
+    entry?.resolve("play" in data ? data.play : botMove(entry.ask));
+  }
 
   /** The Worker failed: it is dropped, and every move it owed is worked out on the page. */
-  const fail = () => {
-    broken = true;
-    worker?.terminate();
-    worker = null;
-    for (const [id, entry] of waiting) {
-      clearTimeout(entry.timer);
-      waiting.delete(id);
+  private fail(): void {
+    this.broken = true;
+    this.worker?.terminate();
+    this.worker = null;
+    for (const id of [...this.waiting.keys()]) {
+      const entry = this.settle(id)!;
       entry.resolve(botMove(entry.ask));
     }
-  };
+  }
 
-  const answer = (data: BotAnswer) => {
-    const entry = waiting.get(data.id);
-    if (entry === undefined) return;
-    clearTimeout(entry.timer);
-    waiting.delete(data.id);
-    entry.resolve("play" in data ? data.play : botMove(entry.ask));
-  };
-
-  const started = (): BotWorkerPort | null => {
-    if (worker !== null || broken) return worker;
-    try {
-      worker = spawn!();
-    } catch {
-      broken = true;
-      return null;
+  /** Takes a move off the list of those owed; `undefined` for one not (or no longer) owed. */
+  private settle(id: number): Waiting | undefined {
+    const entry = this.waiting.get(id);
+    if (entry !== undefined) {
+      clearTimeout(entry.timer);
+      this.waiting.delete(id);
     }
-    worker.onmessage = (event) => answer(event.data);
-    worker.onerror = fail;
-    return worker;
-  };
-
-  return {
-    think(ask) {
-      const port = started();
-      if (port === null) return onPage(ask);
-      const id = nextId++;
-      return new Promise<Play>((resolve) => {
-        waiting.set(id, { ask, resolve, timer: setTimeout(fail, WORKER_TIMEOUT_MS) });
-        port.postMessage({ id, ...ask });
-      });
-    },
-    where: () => (broken ? "page" : "worker"),
-    /**
-     * Stops the Worker and drops the moves it owed (their table is gone). A later move
-     * starts a new Worker: React may run a table's clean-up and then use it again.
-     */
-    dispose() {
-      for (const entry of waiting.values()) clearTimeout(entry.timer);
-      waiting.clear();
-      worker?.terminate();
-      worker = null;
-    }
-  };
+    return entry;
+  }
 }

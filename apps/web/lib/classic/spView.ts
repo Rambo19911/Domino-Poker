@@ -1,4 +1,16 @@
-import { handPips, legalPlays, lineEnds, type Hands, type Pip, type PlacedTile, type Seat, type Tile } from "@domino-poker/core/classic";
+import {
+  handPips,
+  legalPlays,
+  lineEnds,
+  type ClassicPhase,
+  type End,
+  type Hands,
+  type Line,
+  type Pip,
+  type PlacedTile,
+  type Seat,
+  type Tile
+} from "@domino-poker/core/classic";
 
 import { tileEquals } from "@domino-poker/core";
 
@@ -29,21 +41,32 @@ export interface TableView {
 export function tableView(match: SpMatch): TableView {
   const { game, beat, roundPlays } = match;
   const passing = beat.kind === "pass" ? beat.seats[0] : null;
-  const phase = game.phase;
-  const playing = phase.kind === "playing";
-  const line = playing ? phase.line : phase.result.line;
-  const shownAsPlayed = playing || passing !== null;
-  const lastEnd = roundPlays[roundPlays.length - 1];
+  const { line, hands, turn } = onTable(game.phase);
+  const shownAsPlayed = game.phase.kind === "playing" || passing !== null;
   return {
     line: line.tiles,
     first: Math.max(0, roundPlays.filter((end) => end === "left").length - 1),
-    last: shownAsPlayed && lastEnd !== undefined ? (lastEnd === "left" ? 0 : line.tiles.length - 1) : null,
-    hands: playing ? phase.hands : phase.result.hands,
+    last: shownAsPlayed ? lastIndex(roundPlays, line.tiles.length) : null,
+    hands,
     open: !shownAsPlayed,
-    turn: passing ?? (playing ? phase.turn : null),
+    turn: passing ?? turn,
     passing,
     ends: shownAsPlayed ? lineEnds(line) : null
   };
+}
+
+/** The line and the hands on the table, and whose turn it is: nobody's once the round is over. */
+function onTable(phase: ClassicPhase): { readonly line: Line; readonly hands: Hands; readonly turn: Seat | null } {
+  return phase.kind === "playing"
+    ? { line: phase.line, hands: phase.hands, turn: phase.turn }
+    : { line: phase.result.line, hands: phase.result.hands, turn: null };
+}
+
+/** Where the round's last tile lies: at the line's left end or at its right end. */
+function lastIndex(roundPlays: readonly End[], count: number): number | null {
+  const end = roundPlays[roundPlays.length - 1];
+  if (end === undefined) return null;
+  return end === "left" ? 0 : count - 1;
 }
 
 /** The player's tiles that can be played now: none unless it is the player's turn. */

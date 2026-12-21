@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { useReducer } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { Person } from "../../components/classic/ClassicSeats";
 import { ClassicTable } from "../../components/classic/ClassicTable";
 import { spStep, type SpAction, type SpMatch } from "../../lib/classic/spMatch";
 import { classicTexts } from "../../lib/classic/texts";
@@ -19,13 +20,23 @@ import { blocking, goingOut, humanToPlay, tile } from "./fixtures";
 const audio = { play: () => undefined } as unknown as AudioSettings;
 const labels = getAppStrings("en");
 
-function Table({ initial, onLeave, onPlayAgain }: { initial: SpMatch; onLeave?: () => void; onPlayAgain?: () => void }) {
+function Table({
+  initial,
+  onLeave,
+  onPlayAgain,
+  me = { name: "You", avatarUrl: null, title: null }
+}: {
+  initial: SpMatch;
+  onLeave?: () => void;
+  onPlayAgain?: () => void;
+  me?: Person;
+}) {
   const [match, act] = useReducer(spStep, initial);
   return (
     <ClassicTable
       match={match}
       act={act}
-      me={{ name: "You", avatarUrl: null, title: null }}
+      me={me}
       t={classicTexts("en")}
       labels={labels}
       locale="en"
@@ -44,6 +55,21 @@ const click = (name: string) => fireEvent.click(screen.getByRole("button", { nam
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+describe("ClassicTable: the seats", () => {
+  it("seats a signed-in player under their own name, picture and title, and the bots as AI 1-3", () => {
+    render(<Table initial={humanToPlay()} me={{ name: "Marta", avatarUrl: "/avatars/marta.webp", title: "Rookie" }} />);
+    const mine = [...document.querySelectorAll<HTMLElement>(".classicProfile")].find((profile) => profile.closest(".classicSeat") === null)!;
+    expect(within(mine).getByText("Marta")).toBeTruthy();
+    expect(within(mine).getByText("Rookie")).toBeTruthy();
+    expect(mine.querySelector("img")!.getAttribute("src")).toBe("/avatars/marta.webp");
+    expect([1, 2, 3].map((n) => seat(n).querySelector(".profileName")!.textContent)).toEqual(["AI 1", "AI 2", "AI 3"]);
+    expect(seat(1).querySelector("img")).toBeNull();
+    // On a computer the bots' tiles lie face down as Domino Poker's do.
+    expect(seat(2).querySelectorAll(".hiddenTile")).toHaveLength(2);
+    expect(document.querySelector('.classicRow[data-seat="0"] .classicRowName')!.textContent).toBe("Marta");
+  });
 });
 
 describe("ClassicTable: the player's turn", () => {
