@@ -125,7 +125,7 @@ async function readRow(page: Page): Promise<Row> {
 }
 
 async function playIfMyTurn(page: Page): Promise<void> {
-  const numberDialog = page.getByRole("dialog", { name: /Select suit/i });
+  const numberDialog = page.getByRole("dialog", { name: /Select number/i });
   if (await numberDialog.isVisible().catch(() => false)) {
     await numberDialog.getByRole("button").first().click();
     return;

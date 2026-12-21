@@ -91,7 +91,7 @@ test.describe("dialog accessibility", () => {
     const playableNumberTile = await findPlayableNumberTile(page);
     await playableNumberTile.click();
 
-    const numberDialog = page.getByRole("dialog", { name: /Select Suit/i });
+    const numberDialog = page.getByRole("dialog", { name: /Select number/i });
     await expectModalDialog(numberDialog);
     await expect(numberDialog.getByRole("button").first()).toBeFocused();
 

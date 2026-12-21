@@ -30,7 +30,7 @@ test("single-player smoke flow reaches the first completed trick", async ({ page
 
   // The tile either goes down at once or first asks which of its numbers leads. The dialog
   // comes in after the click, so wait for whichever of the two happens instead of looking once.
-  const numberDialog = page.getByRole("dialog", { name: /Select suit/i });
+  const numberDialog = page.getByRole("dialog", { name: /Select number/i });
   const firstTrick = page.getByText("1 tricks / 7");
   await expect(numberDialog.or(firstTrick).first()).toBeVisible({ timeout: 20_000 });
   if (await numberDialog.isVisible()) {

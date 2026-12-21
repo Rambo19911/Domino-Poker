@@ -66,7 +66,7 @@ test("Domino Poker: bidding, then a trick under way", async ({ page }) => {
   // to (the pictures' descriptions say "three played tiles"): the turn is the player's when
   // a tile of the hand can be played.
   const played = page.locator(".table .playedTileWithLabel");
-  const number = page.getByRole("dialog", { name: /Select suit/iu });
+  const number = page.getByRole("dialog", { name: /Select number/iu });
   const mine = page.locator('button[aria-label^="Play "]:not([disabled])').first();
   for (let step = 0; ; step += 1) {
     if (step > 2_000) throw new Error("no trick with three tiles down came to the player's turn");
