@@ -82,7 +82,10 @@ for (const size of SIZES) {
       if (await next.isVisible()) {
         rounds += 1;
         seenOverlaps = seenOverlaps.concat(overlaps(await boxes(table)));
+        const last = (await next.textContent()) === "See the result";
         await next.click();
+        // The last round's button stays on the table under the result, which opens a moment after the click.
+        if (last) await expect(result).toBeVisible();
       } else if (await slot.isVisible()) {
         await slot.click();
       } else if ((await mine.count()) > 0) {
