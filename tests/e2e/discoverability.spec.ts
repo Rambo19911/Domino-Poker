@@ -134,11 +134,10 @@ test.describe("publiskās lapas bez JavaScript", () => {
       // Katra tās pašas valodas publiskā lapa ir sasniedzama ar parastu `<a href>`. A page
       // in a language the site's section is not written in has no page beside it.
       const beside = PUBLIC_DOCUMENTS.filter((other) => other.locale === doc.locale);
-      expect((shellNav(doc)?.items ?? []).map((item) => item.href), `${doc.path} navigācija`).toEqual(
-        beside.length > 1 ? beside.map((other) => other.path) : []
-      );
-      for (const target of beside) {
-        expect(links, `${doc.path} trūkst saites uz ${target.page}`).toContain(target.path);
+      const nav = (shellNav(doc)?.items ?? []).map((item) => item.href);
+      expect(nav, `${doc.path} navigācija`).toEqual(beside.length > 1 ? beside.map((other) => other.path) : []);
+      for (const href of nav) {
+        expect(links, `${doc.path} trūkst saites uz ${href}`).toContain(href);
       }
       // Saite uz katru citu lapas valodu un uz spēli.
       const languages = shellLanguages(doc);

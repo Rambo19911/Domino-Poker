@@ -299,6 +299,14 @@ describe("the validator falls on a broken registry of a build with Classic Domin
     expect(validatePublicDocuments(documents, ALL_PAGES)).toEqual([]);
   });
 
+  it("a description that is not there is named once, as missing; one of a single letter, as too short", () => {
+    const documents = broken();
+    rulesIn(documents, "hu").description = "";
+    expect(validatePublicDocuments(documents, ALL_PAGES)).toEqual(["tukšs description: hu:classicRules"]);
+    rulesIn(documents, "hu").description = "x";
+    expect(validatePublicDocuments(documents, ALL_PAGES)).toEqual(["apraksta garums 1 ārpus 50–160: hu:classicRules"]);
+  });
+
   it("a document is there twice", () => {
     const documents = broken();
     documents.push({ ...rulesIn(documents, "sv") });
