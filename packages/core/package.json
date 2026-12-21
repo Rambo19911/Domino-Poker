@@ -28,6 +28,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage.enabled --coverage.provider=v8 --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.include=\"src/**/*.ts\"",
     "test:math": "vitest run --config vitest.math.config.ts",
+    "test:slow": "vitest run --config vitest.slow.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
