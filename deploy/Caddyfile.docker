@@ -58,6 +58,9 @@
 	# Weekly Cup (CUP_MODE=on in deploy/docker.env.example). Not a production route
 	# yet: it joins deploy/Caddyfile.example when the cup is turned on there.
 	import to_server /cup/*
+	# Classic Domino read routes (CLASSIC_MODE=on npm run cup:up): leaderboard and stats.
+	# Not a production route yet: it joins deploy/Caddyfile.example when Classic is turned on there.
+	import to_server /classic/*
 
 	reverse_proxy web:3000
 }
