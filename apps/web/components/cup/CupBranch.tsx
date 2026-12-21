@@ -4,39 +4,17 @@ import type { CSSProperties } from "react";
 
 import type { BranchView } from "../../lib/cup/branchView";
 import type { BranchPlace } from "../LobbyWheel";
+import { branchDrawings, plateBox, WHEEL_CENTRE } from "../wheelBranch";
 import { CUP_EMBLEM_SRC } from "../../lib/cup/emblem";
 import type { CupTexts } from "../../lib/cup/texts";
 
 import { clockText, Countdown } from "./Countdown";
 
-/**
- * The plate of the cup's branch at each width of the desktop lobby, in the
- * wheel's own units (its box is 500 by 500, its centre 250, 250): where the
- * plate's centre is and how big it is. One table: the drawing and the button's
- * box both come from it, and `cup.css` only says which size a width uses.
- */
-const PLATES = [
-  { size: "wide", cx: -98, r: 80 },
-  { size: "narrow", cx: -78, r: 62 },
-  { size: "tight", cx: -51, r: 45 }
-] as const;
-
-const CENTRE = 250;
-/** Half of the arc the dotted orbit is drawn over, in degrees. */
-const ORBIT_HALF_ARC = (32 * Math.PI) / 180;
-/** Where the shaft starts: under the edge of the central logo. */
-const SHAFT_START = 140;
-
-const percent = (units: number): string => `${(units / 5).toFixed(2)}%`;
+/** The cup's branch grows out of the wheel's left side. */
+const DRAWINGS = branchDrawings("left");
 
 /** The button's box for every size, as custom properties the style sheet picks from. */
-const BOXES = Object.fromEntries(
-  PLATES.flatMap((plate) => [
-    [`--cup-${plate.size}-x`, percent(plate.cx - plate.r)],
-    [`--cup-${plate.size}-y`, percent(CENTRE - plate.r)],
-    [`--cup-${plate.size}-d`, percent(plate.r * 2)]
-  ])
-) as CSSProperties;
+const BOXES: CSSProperties = Object.assign({}, ...DRAWINGS.map((plate) => plateBox(`cup-${plate.size}`, plate.cx, WHEEL_CENTRE, plate.r)));
 
 interface BranchProps {
   readonly view: BranchView;
@@ -63,24 +41,15 @@ function CupWheelBranch(props: BranchProps) {
             <stop className="cupOrbitEnd" offset="1" />
           </linearGradient>
         </defs>
-        {PLATES.map((plate) => {
-          const orbit = CENTRE - plate.cx;
-          const x = (CENTRE - orbit * Math.cos(ORBIT_HALF_ARC)).toFixed(1);
-          const rise = orbit * Math.sin(ORBIT_HALF_ARC);
-          const shaftEnd = Math.min(-2, plate.cx + plate.r + 9);
-          return (
-            <g key={plate.size} data-size={plate.size} style={{ "--cup-run": `${shaftEnd - SHAFT_START}px` } as CSSProperties}>
-              <path
-                className="cupOrbit"
-                d={`M ${x} ${(CENTRE + rise).toFixed(1)} A ${orbit} ${orbit} 0 0 1 ${x} ${(CENTRE - rise).toFixed(1)}`}
-              />
-              <line className="cupShaft" x1={SHAFT_START} y1={CENTRE} x2={shaftEnd} y2={CENTRE} />
-              <circle className="cupSpark" cx={SHAFT_START} cy={CENTRE} r="2.6" />
-              <circle className="cupPlate" cx={plate.cx} cy={CENTRE} r={plate.r} />
-              <circle className="cupPlateRing" cx={plate.cx} cy={CENTRE} r={plate.r - 9} />
-            </g>
-          );
-        })}
+        {DRAWINGS.map((plate) => (
+          <g key={plate.size} data-size={plate.size} style={{ "--cup-run": `${plate.shaftEnd - plate.shaftStart}px` } as CSSProperties}>
+            <path className="cupOrbit" d={plate.orbit} />
+            <line className="cupShaft" x1={plate.shaftStart} y1={WHEEL_CENTRE} x2={plate.shaftEnd} y2={WHEEL_CENTRE} />
+            <circle className="cupSpark" cx={plate.shaftStart} cy={WHEEL_CENTRE} r="2.6" />
+            <circle className="cupPlate" cx={plate.cx} cy={WHEEL_CENTRE} r={plate.r} />
+            <circle className="cupPlateRing" cx={plate.cx} cy={WHEEL_CENTRE} r={plate.ringR} />
+          </g>
+        ))}
       </svg>
       <BranchButton {...props} className="cupBranch cupBranchWheel" style={BOXES} />
     </>
