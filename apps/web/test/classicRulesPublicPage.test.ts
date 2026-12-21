@@ -1,9 +1,9 @@
 import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
 import { classic } from "@domino-poker/shared";
 import type { Metadata } from "next";
-import type { ReactElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { LANGUAGES, NOT_FOUND, SITE_URLS, html, linksIn, mainOf, numbersIn, params, tags, textsIn, unescape } from "./publicPageKit";
 
 /**
  * Classic Domino's public rules page (J24) as a visitor and a crawler get it:
@@ -14,16 +14,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  * the site's modules anew under the switch it is about.
  */
 
-/** The game's 21 languages, written out: the anchor the registry is held against. */
-const LANGUAGES = ["en", "lv", "et", "lt", "pl", "de", "fr", "es", "sv", "no", "fi", "da", "it", "nl", "cs", "uk", "ro", "pt", "sk", "hu", "be"] as const;
-
 const RULES_URLS = LANGUAGES.map((code) => `https://domino-poker.com/${code}/classic-domino-rules`);
-
-/** The addresses the site had before the page: they stay as they were, with Classic on or off. */
-const SITE_URLS = [
-  "https://domino-poker.com/",
-  ...["en", "lv"].flatMap((code) => ["", "/rules", "/how-to-play", "/strategy", "/about"].map((slug) => `https://domino-poker.com/${code}${slug}`))
-];
 
 async function site(classicMode: "on" | "") {
   vi.resetModules();
@@ -48,31 +39,6 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.resetModules();
 });
-
-const params = (locale: string) => ({ params: Promise.resolve({ locale }) });
-
-async function html(page: (props: { params: Promise<{ locale: string }> }) => Promise<ReactElement>, locale: string): Promise<string> {
-  return renderToStaticMarkup(await page(params(locale)));
-}
-
-/** Next.js marks a 404 this way: the page asked for `notFound()`. */
-const NOT_FOUND = expect.objectContaining({ digest: expect.stringContaining("404") });
-
-const tags = (markup: string, tag: string): string[] =>
-  [...markup.matchAll(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, "gu"))].map((match) => unescape(match[1] ?? ""));
-const unescape = (text: string): string =>
-  text.replace(/&#x27;/gu, "'").replace(/&quot;/gu, '"').replace(/&lt;/gu, "<").replace(/&gt;/gu, ">").replace(/&amp;/gu, "&");
-/** The text a reader sees: what stands between the tags, scripts aside. */
-const textsIn = (markup: string): string[] =>
-  [...markup.replace(/<script[\s\S]*?<\/script>/gu, "").matchAll(/>([^<]+)</gu)].map((match) => unescape(match[1] ?? "").trim()).filter((text) => text !== "");
-const numbersIn = (text: string): number[] => [...new Set((text.match(/\d+/gu) ?? []).map(Number))].sort((a, b) => a - b);
-const mainOf = (markup: string): string => /<main[^>]*>([\s\S]*)<\/main>/u.exec(markup)?.[1] ?? "";
-const linksIn = (markup: string): { href: string; hreflang: string | null; text: string }[] =>
-  [...markup.matchAll(/<a\s([^>]*)>([\s\S]*?)<\/a>/gu)].map((match) => ({
-    href: /href="([^"]*)"/u.exec(match[1] ?? "")?.[1] ?? "",
-    hreflang: /hrefLang="([^"]*)"/u.exec(match[1] ?? "")?.[1] ?? null,
-    text: unescape(match[2] ?? "")
-  }));
 
 describe("Classic Domino's public rules page, in a build with Classic on", () => {
   it("is in the sitemap in each of the game's 21 languages, beside the addresses the site had", async () => {
