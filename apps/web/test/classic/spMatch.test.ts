@@ -73,6 +73,17 @@ describe("spStep: the player's own turn", () => {
     expect(play(picked, { type: "tap", tile: tile(3, 5) }).beat).toEqual({ kind: "turn", picked: null });
   });
 
+  it("plays a tile that fits both ends at once when both ends show the same number: the two are the same play", () => {
+    const start = midRound({
+      hands: [[tile(2, 6), tile(0, 1)], [tile(1, 1)], [tile(3, 3)], [tile(6, 6)]],
+      line: [placed(2, 5), placed(5, 2)],
+      plays: ["left", "right"]
+    });
+    const match = play(start, { type: "tap", tile: tile(2, 6) });
+    expect(lineOf(match)).toEqual([placed(2, 5), placed(5, 2), placed(2, 6)]);
+    expect(match.roundPlays).toEqual(["left", "right", "right"]);
+  });
+
   it("plays the picked tile at the end the player chooses", () => {
     const left = play(humanToPlay(), { type: "tap", tile: tile(3, 5) }, { type: "end", end: "left" });
     expect(lineOf(left)).toEqual([placed(5, 3), placed(3, 1), placed(1, 5)]);

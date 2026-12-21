@@ -20,6 +20,7 @@ import {
 import { tileEquals } from "@domino-poker/core";
 
 import type { RoundRecord } from "./scene";
+import { tapOutcome } from "./tap";
 
 /**
  * A Classic Domino match against three bots in the browser (slice 4): no server,
@@ -150,21 +151,18 @@ export function playersTurn(match: SpMatch): PlayingPhase | null {
   return beat.kind === "turn" && game.phase.kind === "playing" && game.phase.turn === HUMAN ? game.phase : null;
 }
 
-/** The player's plays of this tile now: none, one, or one at each end. */
-function playsOf(match: SpMatch, tile: Tile): readonly Play[] {
-  const phase = playersTurn(match);
-  if (phase === null) return [];
-  return legalPlays(phase.hands[HUMAN], phase.line).filter((p) => tileEquals(p.tile, tile));
-}
-
 function tap(match: SpMatch, tile: Tile): SpMatch {
-  const plays = playsOf(match, tile);
-  const [only, other] = plays;
-  if (only === undefined) {
+  const phase = playersTurn(match);
+  if (phase === null) {
     return match;
   }
-  if (other === undefined) {
-    return command(match, { type: "PLAY", seat: HUMAN, turnId: match.game.turnId, ...only });
+  const plays = legalPlays(phase.hands[HUMAN], phase.line).filter((play) => tileEquals(play.tile, tile));
+  const outcome = tapOutcome(plays, phase.line);
+  if (outcome.kind === "none") {
+    return match;
+  }
+  if (outcome.kind === "play") {
+    return command(match, { type: "PLAY", seat: HUMAN, turnId: match.game.turnId, ...outcome.play });
   }
   const picked = match.beat.kind === "turn" ? match.beat.picked : null;
   const again = picked !== null && tileEquals(picked, tile);
