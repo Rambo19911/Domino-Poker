@@ -11,3 +11,5 @@ export * from "./store-catalog.js";
 // Weekly Cup rules. Kept under one name because its domain words (Stage, Seat,
 // Table, plan, draw) are too general for the package's flat namespace.
 export * as cup from "./cup/index.js";
+// Classic Domino's messages, under one name for the same reason as the cup's.
+export * as classic from "./classic/index.js";
