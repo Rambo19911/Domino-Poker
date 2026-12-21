@@ -26,8 +26,8 @@ import { Presence } from "../../usePresence";
 import { box, Profile } from "../ClassicSeats";
 import { CLASSIC_EMBLEM_SRC, Standings, TableContent, TableShell, useTablePlaces, winnerLine } from "../ClassicTable";
 
-/** Where the chat sits on the computer's stage: in the side panel's column, under the panel during a match, the whole column before one. */
-const CHAT_DOCK = { x: 1360, w: 500, bottom: 1040, underPanel: 640, alone: 128 };
+/** Where the chat sits on the computer's stage: in the side panel's column, under the panel during a match and `gap` below it, the whole column before one. */
+const CHAT_DOCK = { x: 1360, w: 500, bottom: 1040, underPanel: 640, gap: 20, alone: 128 };
 
 /**
  * A room's table in every state (design 05, "Saskarne"): the seats before a
@@ -183,7 +183,7 @@ function MatchStage({
       ) : null}
       <TableContent
         scene={scene}
-        at={at}
+        at={aboveChat(at, phone)}
         t={t}
         locale={locale}
         phone={phone}
@@ -268,6 +268,11 @@ function ChatToggle({ at, open, t, onToggle }: { readonly at: TablePlaces; reado
 function chatDock(match: boolean) {
   const y = match ? CHAT_DOCK.underPanel : CHAT_DOCK.alone;
   return { x: CHAT_DOCK.x, y, w: CHAT_DOCK.w, h: CHAT_DOCK.bottom - y };
+}
+
+/** A match's places in a room: on a computer the side panel ends above the chat under it, however many rounds it lists. */
+function aboveChat(at: TablePlaces, phone: boolean): TablePlaces {
+  return phone ? at : { ...at, panel: { ...at.panel, bottom: CHAT_DOCK.underPanel - CHAT_DOCK.gap } };
 }
 
 /** The table before a match: each seat with what it offers, and the room's moment in the middle. */

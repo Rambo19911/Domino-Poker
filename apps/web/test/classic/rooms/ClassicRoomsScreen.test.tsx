@@ -290,6 +290,37 @@ describe("the match", () => {
   });
 });
 
+describe("the score panel beside the chat", () => {
+  const seats = [human("Anna"), human("Ben"), bot, bot] as const;
+  const rounds = (count: number) => Array.from({ length: count }, (_, i) => ({ round: i + 1, kind: "out", seat: 1, gain: 9 }) as const);
+  const px = (value: string) => Number.parseFloat(value);
+  const listed = () => within(screen.getByRole("group", { name: "Rounds so far" })).getAllByRole("listitem").map((row) => row.firstElementChild!.textContent);
+
+  it("ends above the chat on a computer and lists every round, the oldest first", () => {
+    const { emit } = mount();
+    emit(roomFrame({ state: "PLAYING", seats: [...seats] }, 0));
+    emit(stateFrame(playingTable({ round: 31, gains: rounds(30) })));
+    const panel = screen.getByRole("complementary", { name: "Points so far" });
+    const chat = document.querySelector<HTMLElement>(".classicChatDock")!;
+    expect(px(panel.style.top) + px(panel.style.maxHeight)).toBeLessThan(px(chat.style.top));
+    expect(listed()).toEqual(Array.from({ length: 30 }, (_, i) => String(i + 1)));
+  });
+
+  it("comes back to the newest round when a round ends, wherever the list was scrolled to", () => {
+    const { emit } = mount();
+    emit(roomFrame({ state: "PLAYING", seats: [...seats] }, 0));
+    emit(stateFrame(playingTable({ round: 13, gains: rounds(12) })));
+    // The list scrolls from its newest end: the player has gone back to older rounds.
+    const list = screen.getByRole("group", { name: "Rounds so far" });
+    list.scrollTop = -140;
+    emit(stateFrame(playingTable({ round: 13, gains: rounds(12), turnId: 6 })));
+    expect(list.scrollTop).toBe(-140);
+    emit(stateFrame(playingTable({ round: 14, gains: rounds(13), turnId: 7 })));
+    expect(listed().at(-1)).toBe("13");
+    expect(list.scrollTop).toBe(0);
+  });
+});
+
 describe("what was at stake", () => {
   const seats = [human("Anna"), human("Ben"), bot, bot] as const;
   /** The result's row of the seat named so. */

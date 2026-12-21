@@ -319,8 +319,12 @@
 
 /* ---- the side panel ---- */
 
+/* The panel's lowest edge is its place's (`ClassicPanel`). What it always shows keeps
+   its height; the rounds so far take the room that is left and scroll in it. */
 .classicPanel {
   position: absolute;
+  display: flex;
+  flex-direction: column;
   padding: 19px 21px;
   border: 1px solid rgb(var(--border-rgb) / 0.8);
   border-radius: var(--radius-xl);
@@ -443,7 +447,26 @@
   opacity: 0.85;
 }
 
+/* The rounds scroll from their newest end: a reversed column starts there and stays
+   there while the list grows or the room for it shrinks. Its sides reach as far as
+   the marked round's row does. No scrollbar is drawn, as in the dialogs: the wheel,
+   a finger and the keyboard scroll it. */
+.classicHistoryView {
+  display: flex;
+  flex-direction: column-reverse;
+  margin: 0 -0.5em;
+  padding: 0 0.5em;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.classicHistoryView::-webkit-scrollbar {
+  display: none;
+}
+
 .classicHistory {
+  flex: none;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -671,7 +694,7 @@
 .classicPhone .classicPanel header,
 .classicPhone .classicPanel h3,
 .classicPhone .classicEnds,
-.classicPhone .classicHistory {
+.classicPhone .classicHistoryView {
   display: none;
 }
 

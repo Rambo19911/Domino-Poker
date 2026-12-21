@@ -52,7 +52,8 @@ function moment(places: TablePlaces, roundOver: boolean): [string, Rect][] {
     named.push([`profile ${seat}`, place.profile]);
     stackRects(roundOver ? place.open : place.backs, 7).forEach((r, i) => named.push([`stack ${seat}.${i}`, r]));
   }
-  if (places.leave !== null) named.push(["panel", { ...places.panel, h: 100 * places.k }]);
+  // The side panel at its tallest: down to the lowest edge the layout lets it reach.
+  named.push(["panel", { x: places.panel.x, y: places.panel.y, w: places.panel.w, h: places.panel.bottom - places.panel.y }]);
   if (roundOver) {
     named.push(["verdict", places.verdict]);
     stackRects(places.myOpen, 7).forEach((r, i) => named.push([`my open ${i}`, r]));
@@ -92,6 +93,12 @@ describe("the table's places", () => {
         expect(offScreen(places, named)).toEqual([]);
       });
     }
+
+    it(`${name}: the side panel has a lowest edge, with room for what it always shows`, () => {
+      // A phone's panel is its four rows of points (100 at the prototype's size) inside its border.
+      const least = places.leave === null ? 0 : 100 * places.k + 2;
+      expect(places.panel.bottom - places.panel.y).toBeGreaterThan(least);
+    });
 
     it(`${name}: the emblem sits inside the line's box`, () => {
       const { emblem, line } = places;
@@ -273,6 +280,7 @@ describe("the table's places", () => {
           },
         ],
         "panel": {
+          "bottom": 86.14,
           "w": 231.84,
           "x": 45.09,
           "y": 12.79,
@@ -526,6 +534,7 @@ describe("the table's places", () => {
           },
         ],
         "panel": {
+          "bottom": 118.15,
           "w": 239.08,
           "x": 61.85,
           "y": 17.54,

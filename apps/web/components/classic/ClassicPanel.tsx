@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { Seat } from "@domino-poker/core/classic";
 
 import { namesOf, SEATS, type RoundRecord, type TableScene, type TableView, type Verdict } from "../../lib/classic/scene";
@@ -6,19 +7,23 @@ import type { TablePlaces } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
 import { TileHalf } from "./ClassicTile";
 
-/** The rounds the panel lists: the latest ones. */
-const LISTED_ROUNDS = 6;
-
 /**
  * The side panel, where the Domino Poker table has its info panel: the round and the
  * target, every seat's points with a bar to the target, the open ends ("Play a 3 or
  * a 5") and the rounds so far. On a phone it is the points and the open ends only.
+ * The panel never reaches below the edge its place gives it (a room's chat stands
+ * under it): what it always shows keeps its height, and the rounds scroll in the
+ * room that is left.
  */
 export function ClassicPanel({ scene, places, t }: { readonly scene: TableScene; readonly places: TablePlaces; readonly t: ClassicTexts }) {
   const { view, verdict } = scene;
   const who: SeatNames = { names: namesOf(scene), self: scene.self };
   return (
-    <aside className="classicPanel" style={{ left: places.panel.x, top: places.panel.y, width: places.panel.w }} aria-label={t("scoreLabel")}>
+    <aside
+      className="classicPanel"
+      style={{ left: places.panel.x, top: places.panel.y, width: places.panel.w, maxHeight: places.panel.bottom - places.panel.y }}
+      aria-label={t("scoreLabel")}
+    >
       <header>
         <b>{t("round", { round: scene.round })}</b>
         <span>{t("firstTo", { target: scene.target })}</span>
@@ -100,7 +105,11 @@ function OpenEnds({ view, t }: { readonly view: TableView; readonly t: ClassicTe
   );
 }
 
-/** The latest rounds: who won each and what. The round whose result is shown is marked. */
+/**
+ * Every round so far: who won each and what. The round whose result is shown is
+ * marked. The list scrolls from its newest end (`classic-table.css`), and a round
+ * that ends brings it back there, wherever the player had scrolled to.
+ */
 function RoundsSoFar({
   history,
   now,
@@ -112,22 +121,28 @@ function RoundsSoFar({
   readonly who: SeatNames;
   readonly t: ClassicTexts;
 }) {
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (list.current !== null) list.current.scrollTop = 0;
+  }, [history.length]);
   if (history.length === 0) return null;
   return (
     <>
-      <h3>{t("roundsSoFar")}</h3>
-      <ol className="classicHistory">
-        {history.slice(-LISTED_ROUNDS).map((record) => {
-          const mine = who.self && record.kind !== "blockedTie" && record.winner === 0;
-          return (
-            <li key={record.round} className={`${mine ? "me" : ""}${record.round === now ? " now" : ""}`}>
-              <span>{record.round}</span>
-              <span>{roundWords(record, t, who)}</span>
-              <span>{record.kind === "blockedTie" ? "0" : `+${record.gain}`}</span>
-            </li>
-          );
-        })}
-      </ol>
+      <h3 id="classic-rounds-title">{t("roundsSoFar")}</h3>
+      <div className="classicHistoryView" ref={list} role="group" aria-labelledby="classic-rounds-title" tabIndex={0}>
+        <ol className="classicHistory">
+          {history.map((record) => {
+            const mine = who.self && record.kind !== "blockedTie" && record.winner === 0;
+            return (
+              <li key={record.round} className={`${mine ? "me" : ""}${record.round === now ? " now" : ""}`}>
+                <span>{record.round}</span>
+                <span>{roundWords(record, t, who)}</span>
+                <span>{record.kind === "blockedTie" ? "0" : `+${record.gain}`}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </>
   );
 }

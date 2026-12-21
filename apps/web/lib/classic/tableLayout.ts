@@ -52,8 +52,8 @@ export interface TablePlaces {
   readonly pill: { readonly x: number; readonly y: number; readonly h: number; readonly fromRight: boolean };
   /** The round's result, in the hand's place. */
   readonly verdict: Rect;
-  /** The side panel: its top-left and width (its height follows its rows). */
-  readonly panel: { readonly x: number; readonly y: number; readonly w: number };
+  /** The side panel: its top-left and width. Its height follows its rows down to `bottom`, the lowest its edge may reach: there its list of rounds scrolls. */
+  readonly panel: { readonly x: number; readonly y: number; readonly w: number; readonly bottom: number };
   readonly line: LineBox;
   /** The emblem behind the line. */
   readonly emblem: Rect;
@@ -120,7 +120,7 @@ export const DESKTOP: TablePlaces = {
   myOpen: stack(rect(rowStart(HAND_CX, 72, 8), 776, 72, 36), 80, 0, "centre", true),
   pill: { x: 493, y: 773, h: 43, fromRight: false },
   verdict: rect(493, 824, 619, 144),
-  panel: { x: 1360, y: 128, w: 500 },
+  panel: { x: 1360, y: 128, w: 500, bottom: STAGE_H - 40 },
   line: { x0: 194 * P, y0: 220 * P, x1: 814 * P, y1: 572 * P, maxTile: 40 * P, minTile: 16 * P },
   emblem: rect(504 * P - 165 * P, 396 * P - 165 * P, 330 * P, 330 * P),
   roundNo: null,
@@ -155,7 +155,7 @@ export function phonePlaces(width: number, height: number): TablePlaces {
     myOpen: stack(rect(cx + 52 * k, height - 99 * k, 15 * k, 30 * k), 17 * k, 0, "start", false),
     pill: { x: cx - 54 * k, y: height - 98 * k, h: 28 * k, fromRight: true },
     verdict: rect(12 * k, height - 226 * k, width - 24 * k, 92 * k),
-    panel: { x: 67 * k, y: 19 * k, w: width - 131 * k },
+    panel: { x: 67 * k, y: 19 * k, w: width - 131 * k, bottom: 128 * k },
     line: { x0: 12 * k, y0: lineTop, x1: width - 12 * k, y1: lineBottom, maxTile: 32 * k, minTile: PHONE_MIN_TILE },
     emblem: rect(cx - emblem / 2, (lineTop + lineBottom - emblem) / 2, emblem, emblem),
     roundNo: rect(12 * k, 34 * k, 50 * k, 50 * k),
