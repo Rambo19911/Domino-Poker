@@ -1,4 +1,4 @@
-import type { classic, CupTableChatErrorCode } from "@domino-poker/shared";
+import type { classic, cup, CupTableChatErrorCode } from "@domino-poker/shared";
 
 import { TableChat } from "../chat/tableChat.js";
 import { failureKind } from "../cup/failureKind.js";
@@ -54,7 +54,7 @@ export interface ClassicRoomsDeps {
   /** The tables, given the rooms' side of them. */
   readonly matches: (host: TableHost) => ClassicMatches;
   /** Masks blocked words in every chat line: the lobby's filter, or none. */
-  readonly chatFilter?: (text: string) => string;
+  readonly chatFilter?: ((text: string) => string) | undefined;
   /** J19: the person plays in an MP room or a cup match now. */
   readonly busyElsewhere: (person: Person) => boolean;
   readonly newRoomId: () => string;
@@ -448,7 +448,12 @@ export class ClassicRooms {
     if (!posted.ok) {
       return this.tell(playerId, CHAT_REFUSALS[posted.code], cell.id);
     }
-    const said = frame({ type: "CLASSIC_CHAT", roomId: cell.id, messages: [chatLine(posted.message)] });
+    this.spoken(cell, room, posted.message, at);
+  }
+
+  /** A line went into the room's chat: everyone in the room hears it, and a seated person at the table has acted (K7). */
+  private spoken(cell: RoomCell, room: Room, line: cup.TableChatMessage, at: Seat | null): void {
+    const said = frame({ type: "CLASSIC_CHAT", roomId: cell.id, messages: [chatLine(line)] });
     for (const hearer of this.hearers(cell, room)) {
       hearer.send(said);
     }

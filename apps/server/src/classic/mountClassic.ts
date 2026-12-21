@@ -46,7 +46,7 @@ export interface MountClassicOptions {
   /** The pause before a move the server makes for a seat: the server's bot tempo (`BOT_PACE_MS`). */
   readonly botPaceMs: number;
   /** Masks blocked words in the rooms' chat lines: the lobby's filter, or none. */
-  readonly chatFilter?: (text: string) => string;
+  readonly chatFilter?: ((text: string) => string) | undefined;
   /** J19: the person plays in an MP room or a cup match now. */
   readonly busyElsewhere: (person: Person) => boolean;
   /** The avatar shown for the connection's person; `null` for a guest. */
@@ -78,7 +78,7 @@ export function mountClassic(options: MountClassicOptions): ClassicModule | unde
         createScheduler: options.createScheduler,
         times: { turnMs: CLASSIC_CONFIG.turnMs, passPauseMs: CLASSIC_CONFIG.passPauseMs, roundPauseMs: CLASSIC_CONFIG.roundPauseMs, botMs: options.botPaceMs }
       }),
-    ...(options.chatFilter !== undefined ? { chatFilter: options.chatFilter } : {}),
+    chatFilter: options.chatFilter,
     busyElsewhere: options.busyElsewhere,
     newRoomId: randomUUID,
     newSeed: () => randomBytes(16).toString("hex"),

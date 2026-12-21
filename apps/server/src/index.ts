@@ -498,7 +498,7 @@ const classicModule = mountClassic({
   clock,
   createScheduler: () => new SystemTurnTimerScheduler({ clock }),
   botPaceMs: config.botPaceMs,
-  ...(filterChatText ? { chatFilter: filterChatText } : {}),
+  chatFilter: filterChatText,
   // J19 (07, "Vienlaicīgums"): Classic only asks; MP and the cup are not changed.
   busyElsewhere: (person) => rooms.roomOf(person.clientId) !== undefined || (person.userId !== undefined && cupModule?.tables.isSeated(person.userId) === true),
   avatarOf: (link) => (link.userId === undefined ? null : (gateway.getSeatProfile(link.clientId)?.avatar ?? null))
