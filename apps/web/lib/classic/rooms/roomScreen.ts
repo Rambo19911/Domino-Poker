@@ -67,23 +67,44 @@ export function roomScreen(room: HeldRoom, now: number, context: ScreenContext):
   const at = now + room.offset;
   const owner = you !== null && you === view.ownerSeat;
   const looks = seatLooks(view, null, context.words);
-  const slot = (shown: Seat): SeatSlot => {
-    const seat = ((shown + (you ?? 0)) % 4) as Seat;
-    const one = view.seats[seat];
-    if (one.kind === "human") return { kind: "person", seat, look: looks[seat], pending: one.pending };
-    if (one.kind !== "free") return { kind: "bot", seat, look: looks[seat], removable: owner && BEFORE_MATCH.has(view.state) };
-    return { kind: "free", seat, action: freeAction(room, owner, context.guest) };
-  };
+  const slot = (shown: Seat): SeatSlot => slotOf(room, seatAt(shown, you), looks, owner, context.guest);
   return {
-    stage: (view.state === "PLAYING" || view.state === "RESULT") && room.table !== null ? "match" : "seats",
+    stage: stageOf(room),
     owner,
     seats: [slot(0), slot(1), slot(2), slot(3)],
     filled: view.seats.filter((one) => one.kind !== "free").length,
-    countdown: view.state === "COUNTDOWN" || view.state === "REMATCH" ? seconds(view.startsAt, at) : null,
-    decide: view.state === "RESULT" ? seconds(view.decideBy, at) : null,
-    expires: view.state === "WAITING" ? seconds(view.expiresAt, at) : null,
+    ...timesOf(view, at),
     ownerAway: seconds(view.ownerAwayUntil, at),
     leave: leaveKind(room, owner)
+  };
+}
+
+/** The room's seat shown at a place of the table, the client's own at the bottom. */
+function seatAt(shown: Seat, you: Seat | null): Seat {
+  return ((shown + (you ?? 0)) % 4) as Seat;
+}
+
+/** What a seat shows: its person, its bot (the owner may take it away before the match), or a free place. */
+function slotOf(room: HeldRoom, seat: Seat, looks: Four<SeatLook>, owner: boolean, guest: boolean): SeatSlot {
+  const one = room.view.seats[seat];
+  const look = looks[seat];
+  if (one.kind === "human") return { kind: "person", seat, look, pending: one.pending };
+  if (one.kind !== "free") return { kind: "bot", seat, look, removable: owner && BEFORE_MATCH.has(room.view.state) };
+  return { kind: "free", seat, action: freeAction(room, owner, guest) };
+}
+
+/** The table's match is shown while it is played and while its result is; before, the seats. */
+function stageOf(room: HeldRoom): RoomScreen["stage"] {
+  const state = room.view.state;
+  return (state === "PLAYING" || state === "RESULT") && room.table !== null ? "match" : "seats";
+}
+
+/** The seconds left of the room's moment: the countdown, the owner's choice, or the wait before the room expires. */
+function timesOf(view: HeldRoom["view"], at: number): Pick<RoomScreen, "countdown" | "decide" | "expires"> {
+  return {
+    countdown: view.state === "COUNTDOWN" || view.state === "REMATCH" ? seconds(view.startsAt, at) : null,
+    decide: view.state === "RESULT" ? seconds(view.decideBy, at) : null,
+    expires: view.state === "WAITING" ? seconds(view.expiresAt, at) : null
   };
 }
 

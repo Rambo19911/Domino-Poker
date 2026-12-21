@@ -112,19 +112,35 @@ export function reduceRooms(state: RoomsState, action: RoomsAction): RoomsState 
     case "frame":
       return onFrame(state, action.message, action.now);
     case "link":
-      return action.open ? state : { ...state, asked: null, room: state.room === null ? null : { ...state.room, moving: null } };
-    case "view":
-      return { ...state, opening: action.roomId };
-    case "sit":
-      return { ...state, opening: action.roomId, asked: { kind: "sit", roomId: action.roomId, seat: action.seat } };
-    case "create":
-      return { ...state, asked: { kind: "create" } };
+      return action.open ? state : linkLost(state);
     case "leave":
       return { ...state, room: null, opening: null, left: seatedIn(state.room) };
     case "dismiss":
       return { ...state, notice: null };
     case "reset":
       return EMPTY_ROOMS;
+    default:
+      return onRequest(state, action);
+  }
+}
+
+/** A lost link answers nothing asked, and the move sent may go again. */
+function linkLost(state: RoomsState): RoomsState {
+  return { ...state, asked: null, room: withoutMove(state.room) };
+}
+
+function withoutMove(room: HeldRoom | null): HeldRoom | null {
+  return room === null ? null : { ...room, moving: null };
+}
+
+function onRequest(state: RoomsState, action: Extract<RoomsAction, { type: "view" | "sit" | "create" | "pick" | "moved" | "seeResult" }>): RoomsState {
+  switch (action.type) {
+    case "view":
+      return { ...state, opening: action.roomId };
+    case "sit":
+      return { ...state, opening: action.roomId, asked: { kind: "sit", roomId: action.roomId, seat: action.seat } };
+    case "create":
+      return { ...state, asked: { kind: "create" } };
     default:
       return withRoom(state, (room) => onPlayer(room, action));
   }
@@ -161,19 +177,33 @@ function onFrame(state: RoomsState, message: classic.ClassicServerMessage, now: 
     case "CLASSIC_ERROR":
       return onError(state, message.code, message.roomId, now);
     case "CLASSIC_CHAT":
-      return message.roomId === state.room?.view.id ? withRoom(state, (room) => ({ ...room, chat: merged(room.chat, message.messages) })) : state;
+      return inRoom(state, message.roomId, (room) => ({ ...room, chat: merged(room.chat, message.messages) }));
     default:
-      return message.roomId === state.room?.view.id ? withRoom(state, (room) => onTable(room, message, now)) : state;
+      return inRoom(state, message.roomId, (room) => onTable(room, message, now));
   }
+}
+
+/** A change to the room on the screen, when the frame is of that room. */
+function inRoom(state: RoomsState, roomId: string, change: (room: HeldRoom) => HeldRoom): RoomsState {
+  return roomId === state.room?.view.id ? withRoom(state, change) : state;
+}
+
+/** The room on the screen, when it is this one. */
+function shownRoom(state: RoomsState, roomId: string): HeldRoom | null {
+  return state.room?.view.id === roomId ? state.room : null;
+}
+
+/** The room asked to be seen, once this room's answer has come. */
+function openingAfter(opening: string | null, roomId: string): string | null {
+  return opening === roomId ? null : opening;
 }
 
 function onRoom(state: RoomsState, message: Extract<classic.ClassicServerMessage, { type: "CLASSIC_ROOM" }>, now: number): RoomsState {
   const { room: view, you } = message;
   if (view.id === state.left) {
-    // The room left: a view that still seats the client is late; one without the client is the leave done.
-    return you === null ? { ...state, left: null } : state;
+    return leftRoomShown(state, you);
   }
-  const shown = state.room?.view.id === view.id ? state.room : null;
+  const shown = shownRoom(state, view.id);
   if (you === null && shown === null && state.opening !== view.id) {
     return state;
   }
@@ -181,9 +211,14 @@ function onRoom(state: RoomsState, message: Extract<classic.ClassicServerMessage
   return {
     ...state,
     room: view.state === "WAITING" ? { ...held, table: null } : held,
-    opening: state.opening === view.id ? null : state.opening,
+    opening: openingAfter(state.opening, view.id),
     asked: you === null ? state.asked : null
   };
+}
+
+/** The room left: a view that still seats the client is late; one without the client is the leave done. */
+function leftRoomShown(state: RoomsState, you: Seat | null): RoomsState {
+  return you === null ? { ...state, left: null } : state;
 }
 
 function freshRoom(view: RoomView, you: Seat | null, offset: number): HeldRoom {
@@ -197,8 +232,8 @@ function onClosed(state: RoomsState, roomId: string, reason: classic.ClassicClos
   if (roomId !== state.room?.view.id && roomId !== state.opening) {
     return state;
   }
-  const room = state.room?.view.id === roomId ? null : state.room;
-  return { ...state, room, opening: state.opening === roomId ? null : state.opening, asked: null, notice: { kind: "closed", reason, at: now } };
+  const room = shownRoom(state, roomId) === null ? state.room : null;
+  return { ...state, room, opening: openingAfter(state.opening, roomId), asked: null, notice: { kind: "closed", reason, at: now } };
 }
 
 function onError(state: RoomsState, code: classic.ClassicErrorCode, roomId: string | undefined, now: number): RoomsState {
@@ -212,26 +247,44 @@ function onError(state: RoomsState, code: classic.ClassicErrorCode, roomId: stri
 type TableFrame = Extract<classic.ClassicServerMessage, { type: "CLASSIC_STATE" | "CLASSIC_EVENT" }>;
 
 function onTable(room: HeldRoom, message: TableFrame, now: number): HeldRoom {
-  const { table: view, you, serverNow } = message;
-  const before = room.table?.view.matchId === view.matchId ? room.table : null;
-  const events = message.type === "CLASSIC_EVENT" ? message.events : [];
-  const table: HeldTable = {
-    view,
-    you,
-    offset: serverNow - now,
-    passes: events.length === 0 && before !== null ? before.passes : { seats: passesOf(events), from: serverNow },
-    line: lineAfter(before?.line ?? null, events, view),
-    endings: endingsAfter(before?.endings ?? {}, view),
-    endedAt: view.phase.kind !== "matchOver" ? null : (before?.endedAt ?? serverNow)
-  };
-  const sameTurn = before !== null && before.view.turnId === view.turnId;
+  const before = sameMatch(room.table, message.table.matchId);
+  const table = tableAfter(before, message, now);
+  const sameTurn = before !== null && before.view.turnId === table.view.turnId;
   return {
     ...room,
     table,
     picked: sameTurn ? room.picked : null,
     moving: sameTurn ? room.moving : null,
-    seenResult: before === null ? false : room.seenResult
+    seenResult: before !== null && room.seenResult
   };
+}
+
+/** The table held, when it is of this match. */
+function sameMatch(table: HeldTable | null, matchId: string): HeldTable | null {
+  return table?.view.matchId === matchId ? table : null;
+}
+
+function tableAfter(before: HeldTable | null, message: TableFrame, now: number): HeldTable {
+  const { table: view, you, serverNow } = message;
+  const events = message.type === "CLASSIC_EVENT" ? message.events : [];
+  return {
+    view,
+    you,
+    offset: serverNow - now,
+    passes: passesAfter(before, events, serverNow),
+    line: lineAfter(before?.line ?? null, events, view),
+    endings: endingsAfter(before?.endings ?? {}, view),
+    endedAt: endedAtAfter(before, view, serverNow)
+  };
+}
+
+/** A frame with no events keeps the passes being shown; a move starts them anew. */
+function passesAfter(before: HeldTable | null, events: readonly classic.ClassicTableEvent[], serverNow: number): HeldTable["passes"] {
+  return events.length === 0 && before !== null ? before.passes : { seats: passesOf(events), from: serverNow };
+}
+
+function endedAtAfter(before: HeldTable | null, view: TableView, serverNow: number): number | null {
+  return view.phase.kind !== "matchOver" ? null : (before?.endedAt ?? serverNow);
 }
 
 function passesOf(events: readonly classic.ClassicTableEvent[]): Seat[] {
@@ -244,21 +297,30 @@ function lineOf(view: TableView): readonly unknown[] {
 }
 
 function lineAfter(before: LineTrack | null, events: readonly classic.ClassicTableEvent[], view: TableView): LineTrack {
-  let line = before;
-  for (const event of events) {
-    if (event.type === "ROUND_STARTED") line = { round: event.round, first: 0, count: 0, lastEnd: null };
-    if (event.type === "PLAYED" && line !== null) {
-      const left = event.end === "left" && line.count > 0 ? 1 : 0;
-      line = { ...line, first: line.first + left, count: line.count + 1, lastEnd: event.end };
-    }
-  }
+  const line = events.reduce(stepLine, before);
   const count = lineOf(view).length;
   if (line !== null && line.round === view.round && line.count === count) {
     return line;
   }
-  // A line not seen from its start: its first tile is put in the middle; the tile just played, if any, is still lit.
+  return unseenLine(view.round, count, events);
+}
+
+/** The line after one event: a round starts it anew; a tile played to the left moves its first tile along. */
+function stepLine(line: LineTrack | null, event: classic.ClassicTableEvent): LineTrack | null {
+  if (event.type === "ROUND_STARTED") {
+    return { round: event.round, first: 0, count: 0, lastEnd: null };
+  }
+  if (event.type !== "PLAYED" || line === null) {
+    return line;
+  }
+  const left = event.end === "left" && line.count > 0 ? 1 : 0;
+  return { ...line, first: line.first + left, count: line.count + 1, lastEnd: event.end };
+}
+
+/** A line not seen from its start: its first tile is put in the middle; the tile just played, if any, is still lit. */
+function unseenLine(round: number, count: number, events: readonly classic.ClassicTableEvent[]): LineTrack {
   const played = events.flatMap((event) => (event.type === "PLAYED" ? [event.end] : [])).at(-1);
-  return { round: view.round, first: Math.floor(Math.max(0, count - 1) / 2), count, lastEnd: played ?? null };
+  return { round, first: Math.floor(Math.max(0, count - 1) / 2), count, lastEnd: played ?? null };
 }
 
 function endingsAfter(before: Readonly<Record<number, RoundKind>>, view: TableView): Readonly<Record<number, RoundKind>> {

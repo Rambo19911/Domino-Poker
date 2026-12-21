@@ -68,26 +68,10 @@ export function roomScene(room: HeldRoom, table: HeldTable, now: number, words: 
   const { view: game, you } = table;
   const at = now + table.offset;
   const passing = passingAt(table, at);
-  const phase = game.phase;
   const looks = seatLooks(room.view, game.autopilot, words);
-  const result: RoundResult | null = phase.kind === "playing" ? null : (phase.result as RoundResult);
-  const shownAsPlayed = result === null || passing !== null;
-  const line = result === null ? (phase as Playing).line : result.line;
-  const turnSeat = passing ?? (phase.kind === "playing" ? phase.turn : null);
-  const clockSeat = clockOf(table, room.view, looks, passing, at);
-  const hand = handPlay(room, table, passing, at);
-  const view: TableView = {
-    line: line.tiles,
-    first: table.line.first,
-    last: shownAsPlayed && table.line.lastEnd !== null ? (table.line.lastEnd === "left" ? 0 : line.tiles.length - 1) : null,
-    hands: turned(handsOf(table), you),
-    open: !shownAsPlayed,
-    turn: turnSeat === null ? null : tableSeat(turnSeat, you),
-    passing: passing === null ? null : tableSeat(passing, you),
-    ends: shownAsPlayed ? lineEnds(line) : null
-  };
+  const result = resultOf(game.phase);
   return {
-    view,
+    view: lineView(table, result, passing),
     seats: turned(looks, you),
     self: you !== null,
     round: game.round,
@@ -95,11 +79,44 @@ export function roomScene(room: HeldRoom, table: HeldTable, now: number, words: 
     totals: turned(game.totals, you),
     verdict: result === null || passing !== null ? null : verdictOf(turnedResult(result, you)),
     history: historyOf(table, you),
-    hand,
-    lastRound: phase.kind === "matchOver",
+    hand: handPlay(room, table, passing, at),
+    lastRound: game.phase.kind === "matchOver",
     onward: { kind: "auto", seconds: secondsUntil(game.nextRoundAt ?? at, at) },
-    clock: clockSeat === null ? null : { seat: tableSeat(clockSeat.seat, you), seconds: clockSeat.seconds }
+    clock: clockOf(table, room.view, looks, passing, at)
   };
+}
+
+/** The round's result, once it is over. */
+function resultOf(phase: HeldTable["view"]["phase"]): RoundResult | null {
+  return phase.kind === "playing" ? null : (phase.result as RoundResult);
+}
+
+/** The line as the player sees it: played on while the round or its last passes go on, then open with every hand. */
+function lineView(table: HeldTable, result: RoundResult | null, passing: Seat | null): TableView {
+  const { view: game, you } = table;
+  const shownAsPlayed = result === null || passing !== null;
+  const line = result === null ? (game.phase as Playing).line : result.line;
+  const turnSeat = passing ?? (game.phase.kind === "playing" ? game.phase.turn : null);
+  return {
+    line: line.tiles,
+    first: table.line.first,
+    last: shownAsPlayed ? lastLit(table.line.lastEnd, line.tiles.length) : null,
+    hands: turned(handsOf(table), you),
+    open: !shownAsPlayed,
+    turn: shownSeat(turnSeat, you),
+    passing: shownSeat(passing, you),
+    ends: shownAsPlayed ? lineEnds(line) : null
+  };
+}
+
+/** The tile lit as just played: at the end it went to, when the client saw it go. */
+function lastLit(lastEnd: HeldTable["line"]["lastEnd"], count: number): number | null {
+  if (lastEnd === null) return null;
+  return lastEnd === "left" ? 0 : count - 1;
+}
+
+function shownSeat(seat: Seat | null, you: Seat | null): Seat | null {
+  return seat === null ? null : tableSeat(seat, you);
 }
 
 /** Each seat's tiles in the room's seats: the player's own face up, the others' as counts; every hand once the round is over. */
@@ -117,12 +134,12 @@ function openTurn(table: HeldTable, passing: Seat | null, at: number): Playing |
   return phase.kind === "playing" && passing === null && clock !== undefined && at >= clock.opensAt ? phase : null;
 }
 
-/** The turn's clock on a seat whose person moves it; a bot's or an autopiloted seat is moved by the server. */
+/** The turn's clock, in the table's seats, on a seat whose person moves it; a bot's or an autopiloted seat is moved by the server. */
 function clockOf(table: HeldTable, room: RoomView, looks: Four<SeatLook>, passing: Seat | null, at: number): { readonly seat: Seat; readonly seconds: number } | null {
   const phase = openTurn(table, passing, at);
   const clock = table.view.turnClock;
   if (phase === null || clock === undefined || room.seats[phase.turn].kind !== "human" || looks[phase.turn].auto) return null;
-  return { seat: phase.turn, seconds: secondsUntil(clock.endsAt, at) };
+  return { seat: tableSeat(phase.turn, table.you), seconds: secondsUntil(clock.endsAt, at) };
 }
 
 function handPlay(room: HeldRoom, table: HeldTable, passing: Seat | null, at: number): HandPlay {
