@@ -1,9 +1,11 @@
+import { classic } from "@domino-poker/shared";
 import { Pool, type PoolClient } from "pg";
 import { z } from "zod";
 
 import { integer } from "../cup/cupRows.js";
 import { CONNECT_TIMEOUT_MS, QUERY_TIMEOUT_MS } from "../cup/PostgresCupStore.js";
 import { statsOf } from "./classicRecord.js";
+import { leaderboardOf, statsOfRow, type ClassicStandings } from "./classicStandings.js";
 import {
   OPEN_HOLD_STATES,
   type ClassicStore,
@@ -36,7 +38,42 @@ const holdRow = z.object({
 
 const payoutsJson = z.array(z.object({ ref: z.string(), userId: z.string(), amount: z.number().int() }));
 
-export class PostgresClassicStore implements ClassicStore {
+/**
+ * The leaderboard (J21): rated games only, from the 10th on; by win rate, then
+ * more games, then the earlier last win, then the account id so two people who
+ * tie on all three are always shown in the same order. Win rates are compared as
+ * doubles: IEEE division rounds the same fraction the same way, so 1/3 and 4/12
+ * tie. $1 = the games needed, $2 = rows.
+ */
+export const LEADERBOARD_SQL = `SELECT u.id AS user_id, u.username, u.avatar, u.updated_at AS avatar_version, s.rated_games, s.rated_wins
+  FROM classic_user_stats s JOIN users u ON u.id = s.user_id
+  WHERE s.rated_games >= $1
+  ORDER BY s.rated_wins::double precision / s.rated_games DESC, s.rated_games DESC, s.last_rated_win_at ASC, s.user_id ASC
+  LIMIT $2`;
+
+const leaderRow = z
+  .object({ user_id: z.string(), username: z.string(), avatar: z.string(), avatar_version: integer, rated_games: integer, rated_wins: integer })
+  .transform((row) => ({ userId: row.user_id, displayName: row.username, avatar: row.avatar, avatarVersion: row.avatar_version, games: row.rated_games, wins: row.rated_wins }));
+
+/** An account and its Classic row; the row's numbers are zeros if it never played. */
+const STATS_SQL = `SELECT COALESCE(s.games, 0) AS games, COALESCE(s.place1, 0) AS place1, COALESCE(s.place2, 0) AS place2,
+    COALESCE(s.place3, 0) AS place3, COALESCE(s.place4, 0) AS place4, COALESCE(s.points, 0) AS points,
+    COALESCE(s.rounds_won, 0) AS rounds_won, COALESCE(s.rated_games, 0) AS rated_games, COALESCE(s.rated_wins, 0) AS rated_wins
+  FROM users u LEFT JOIN classic_user_stats s ON s.user_id = u.id
+  WHERE u.id = $1`;
+
+const statsRow = z
+  .object({ games: integer, place1: integer, place2: integer, place3: integer, place4: integer, points: integer, rounds_won: integer, rated_games: integer, rated_wins: integer })
+  .transform((row) => ({
+    games: row.games,
+    places: [row.place1, row.place2, row.place3, row.place4] as const,
+    points: row.points,
+    roundsWon: row.rounds_won,
+    ratedGames: row.rated_games,
+    ratedWins: row.rated_wins
+  }));
+
+export class PostgresClassicStore implements ClassicStore, ClassicStandings {
   private constructor(private readonly pool: Pool) {}
 
   static open(connectionString: string): PostgresClassicStore {
@@ -140,6 +177,17 @@ export class PostgresClassicStore implements ClassicStore {
        WHERE id = $1 AND ended_at IS NULL`,
       [matchId, now]
     );
+  }
+
+  async leaderboard(limit: number): Promise<readonly classic.ClassicLeaderboardEntry[]> {
+    const result = await this.pool.query(LEADERBOARD_SQL, [classic.CLASSIC_LEADERBOARD_MIN_GAMES, limit]);
+    return leaderboardOf(result.rows.map((raw) => leaderRow.parse(raw)));
+  }
+
+  async stats(userId: string): Promise<classic.ClassicStats | undefined> {
+    const result = await this.pool.query(STATS_SQL, [userId]);
+    const [raw] = result.rows;
+    return raw === undefined ? undefined : statsOfRow(statsRow.parse(raw));
   }
 
   private async inTransaction(work: (client: PoolClient) => Promise<void>): Promise<void> {
