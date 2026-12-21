@@ -5,17 +5,20 @@ import { serverOrigin, serverPort, webPort } from "./tests/e2e/ports";
 // and names its own browser through the environment. Without it CI's Playwright Chromium runs.
 const chromiumPath = process.env.PW_CHROMIUM_PATH;
 
-// The client asks for the Weekly Cup only when it is built with the cup on, and
-// the game server started here has none (the cup needs PostgreSQL). So the cup's
-// specs run in a run of their own, CUP_E2E=1, against a client built with the cup
-// on and with the server's answers mocked; every other spec runs without it.
+// The client asks for the Weekly Cup only when it is built with the cup on. So the
+// cup's specs run in a run of their own, CUP_E2E=1, against a client built with the
+// cup on and with the server's answers mocked; every other spec runs without it.
 const cupOn = process.env.CUP_E2E === "1";
 // Classic Domino likewise: its specs run in a run of their own, CLASSIC_E2E=1, against
 // a client built with it on; every other run checks that it is not there.
 const classicOn = process.env.CLASSIC_E2E === "1";
-// Classic Domino's open rooms need the server's Classic on, and that needs PostgreSQL:
-// a run that gives one (E2E_DATABASE_URL, e.g. a throwaway container) turns it on.
-const roomsDatabase = classicOn ? process.env.E2E_DATABASE_URL : undefined;
+// The server's side of either (Classic Domino's open rooms, the cup) needs PostgreSQL:
+// a run that gives one (E2E_DATABASE_URL, e.g. a throwaway container) turns on there
+// what the client has on, as a deployment does. Both together, CUP_E2E=1 CLASSIC_E2E=1,
+// is the site with both games, and needs it: Classic's specs let the client ask the
+// server for the cup, and a server without one leaves an error in the browser's console.
+const database = classicOn || cupOn ? process.env.E2E_DATABASE_URL : undefined;
+if (classicOn && cupOn && database === undefined) throw new Error("CUP_E2E=1 with CLASSIC_E2E=1 needs E2E_DATABASE_URL: the server's cup and rooms are in PostgreSQL");
 // The specs read the site's registry of public pages (`apps/web/lib/publicDocuments.ts`),
 // and that registry reads the same switches the client is built with (Classic Domino's
 // rules page with the one, the Weekly Cup's page with the other): the specs must expect
@@ -68,8 +71,9 @@ export default defineConfig({
       stderr: "pipe",
       env: {
         HTTP_PORT: String(serverPort),
-        DATABASE_URL: roomsDatabase ?? ":memory:",
-        ...(roomsDatabase === undefined ? {} : { CLASSIC_MODE: "on" }),
+        DATABASE_URL: database ?? ":memory:",
+        ...(classicOn && database !== undefined ? { CLASSIC_MODE: "on" } : {}),
+        ...(cupOn && database !== undefined ? { CUP_MODE: "on" } : {}),
         NODE_ENV: "development"
       }
     },

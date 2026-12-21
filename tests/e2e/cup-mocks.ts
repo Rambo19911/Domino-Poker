@@ -10,7 +10,9 @@ import { serverPort } from "./ports";
 // The Weekly Cup's server, played by the test: `GET /cup/current` and the three
 // commands, answered from one object the test can change while the page is open.
 // No request of these specs reaches a real game server: every other address on
-// the server's port answers 404, as a server without that route would.
+// the server's port answers 404, as a server without that route would. The socket
+// does reach it, without the cup's frames: a server that has a cup of its own would
+// tell the page about that one.
 //
 // Not a `*.spec.ts` file, so Playwright does not collect it as a test.
 
@@ -128,7 +130,28 @@ export async function mockCup(page: Page, setup: CupSetup): Promise<CupWorld> {
       return json(route, 404, { error: "not_found" });
     }
   );
+  await withoutCupFrames(page);
   return world;
+}
+
+/**
+ * The page's socket to the real server, with nothing of the cup passing either way. On the
+ * context, so that a spec which plays the socket itself (`mockLive`, on the page) comes first.
+ */
+async function withoutCupFrames(page: Page): Promise<void> {
+  const ofCup = (data: string | Buffer): boolean => (JSON.parse(String(data)) as { type: string }).type.startsWith("CUP_");
+  await page.context().routeWebSocket(
+    (url) => Number(url.port) === serverPort && url.pathname === "/ws",
+    (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((data) => {
+        if (!ofCup(data)) server.send(data);
+      });
+      server.onMessage((data) => {
+        if (!ofCup(data)) ws.send(data);
+      });
+    }
+  );
 }
 
 function answerView(route: Route, world: CupWorld): Promise<void> {

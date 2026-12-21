@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { CLASSIC_RUN } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, OPENS, START, STATES, type CupSetup, type CupWorld, type StateName } from "./cup-mocks";
 
 // The Weekly Cup in the lobby: the branch on the wheel and the cup's own layer.
@@ -95,6 +96,12 @@ async function openArena(page: Page, setup: CupSetup, size: Size = DESKTOP): Pro
   return world;
 }
 
+/** Escape for an open dialog, once it listens: it takes the focus as it starts to, a moment after it is drawn. */
+async function escape(page: Page, dialog: Locator): Promise<void> {
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+}
+
 interface Box {
   readonly name: string;
   readonly left: number;
@@ -145,10 +152,12 @@ test.describe("a server without the cup, and a client told the cup is on", () =>
   test("the lobby has nothing of the cup, and the cup's address opens nothing", async ({ page }) => {
     await openLobby(page, { view: null, signedIn: true });
     await expect(page.locator(".modeWheel")).toBeVisible();
-    await expect(page.locator("[data-cup-branch], .cupBranchArt, .cupCompactHub, .cupArena")).toHaveCount(0);
+    await expect(page.locator("[data-cup-branch], .cupBranchArt, .cupArena")).toHaveCount(0);
     await expect(page.locator(".lobbyShell")).not.toHaveAttribute("data-cup-open", /.*/u);
-    // The compact panel is as it always was: the logo is its own child, not wrapped.
-    await expect(page.locator(".compactLobbyPanel > img.compactLobbyLogo")).toHaveCount(1);
+    // Without a branch the compact panel is as it always was: the logo is its own child, not wrapped.
+    // Classic Domino, when the client has it, has a branch of its own there.
+    await expect(page.locator(".cupCompactHub")).toHaveCount(CLASSIC_RUN ? 1 : 0);
+    await expect(page.locator(".compactLobbyPanel > img.compactLobbyLogo")).toHaveCount(CLASSIC_RUN ? 0 : 1);
 
     await page.goto("/#cup");
     await expect(page.locator(".modeWheel")).toBeVisible();
@@ -407,6 +416,8 @@ test.describe("the cup's layer", () => {
 
   test("a countdown redraws only itself", async ({ page }) => {
     await openArena(page, STATES.registered);
+    // The header says the link is being made until it is: that is not the countdown's.
+    await expect(page.locator(".cupLink")).toHaveCount(0);
     await page.evaluate(() => {
       const seen: string[] = [];
       (window as unknown as { cupSeen: string[] }).cupSeen = seen;
@@ -567,7 +578,7 @@ test.describe("commands", () => {
     expect(world.commands).toEqual([]);
 
     // Escape and Cancel close the question, not the layer, and send nothing.
-    await page.keyboard.press("Escape");
+    await escape(page, dialog);
     await expect(dialog).toHaveCount(0);
     await expect(arena(page)).toBeVisible();
     await page.getByRole("button", { name: "Register for 20,000" }).click();
@@ -622,7 +633,7 @@ test.describe("commands", () => {
 
     await page.getByRole("button", { name: "Register for 20,000" }).click();
     await expect(dialog).toBeVisible();
-    await page.keyboard.press("Escape");
+    await escape(page, dialog);
     await expect(dialog).toHaveCount(0);
     await expect(arena(page)).toBeVisible();
     expect(world.commands).toEqual([]);
@@ -747,7 +758,7 @@ test.describe("commands", () => {
     await expect(page.locator(".authDialog")).toBeVisible();
     expect(world.commands).toEqual([]);
     // Escape closes the dialog first; the layer stays under it.
-    await page.keyboard.press("Escape");
+    await escape(page, page.locator(".authDialog"));
     await expect(page.locator(".authDialog")).toHaveCount(0);
     await expect(arena(page)).toBeVisible();
   });
