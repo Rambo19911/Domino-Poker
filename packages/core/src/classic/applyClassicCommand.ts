@@ -1,9 +1,12 @@
 import { tileEquals } from "../dominoTile";
 import { shuffleMultiplayerDominoSet } from "../multiplayer/determinism";
+import { normalMove } from "./bot/normal";
+import { classicBotView } from "./bot/view";
 import { CLASSIC_CONFIG } from "./config";
 import { isTile, parseClassicCommand, parseClassicSetup } from "./parse";
 import { NO_PASSES, handPips, legalPlays, placeTile, rememberPass, roundGain } from "./rules";
 import { SEATS, nextSeat } from "./seats";
+import { classicPlayerSnapshot } from "./snapshots";
 import { classicStandings } from "./standings";
 import type {
   ClassicCommand,
@@ -112,15 +115,15 @@ function applyPlay(state: ClassicState, phase: PlayingPhase, command: Extract<Cl
 }
 
 /**
- * R13: pulkstenis beidzās, kodols liek spēlētāja vietā. Līdz `normal` botam (3. šķēle) tas ir
- * pirmais atļautais gājiens rokas secībā; 3. šķēle aizstāj tieši šo izvēli.
+ * R13: pulkstenis beidzās, kodols liek spēlētāja vietā ar `normal` botu (03. daļa). Bots redz
+ * tikai to, ko šī vieta, un nemet kauliņu, tāpēc kodols paliek deterministisks.
  */
 function applyTimeout(state: ClassicState, phase: PlayingPhase): ClassicResult {
-  const [first] = legalPlays(phase.hands[phase.turn], phase.line);
-  if (first === undefined) {
+  const view = classicBotView(classicPlayerSnapshot(state, phase.turn));
+  if (view === undefined) {
     return reject(state, "no_legal_play", "The seat to move has no legal play.");
   }
-  return accept(commitPlay(state, phase, first, "timeout", []));
+  return accept(commitPlay(state, phase, normalMove(view), "timeout", []));
 }
 
 /** Jauna izdale no `seed:round` (R1, R2): katram 7 kauliņi pēc kārtas. */

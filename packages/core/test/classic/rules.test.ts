@@ -755,15 +755,14 @@ describe("R13 turn clock", () => {
     expect(CLASSIC_CONFIG.turnMs).toBe(20_000);
   });
 
-  // Interpretācija / šķēles robeža: R13 prasa `normal` botu, bet boti ir 3. šķēle. Līdz tam
-  // pulkstenis liek pirmo atļauto gājienu rokas secībā (kreisais gals pirms labā). 3. šķēle
-  // aizstāj tieši šo izvēli; komanda, pārbaudes un notikums paliek.
-  it("R13 when the clock runs out the core plays for that seat (first legal play until the bot exists)", () => {
-    const result = applyClassicCommand(state, { type: "TIMEOUT", seat: 0, turnId: 10 });
+  it("R13 when the clock runs out the core plays for that seat with the normal bot", () => {
+    // Gali 5/0. Pirmais atļautais būtu 0-1; `normal` liek smago 5-6 (03. daļa, 1. noteikums).
+    const clock = playing({ hands: ["0-1 3-4 5-6", "6-6", "1-1", "2-2"], line: "5-2 2-0", turn: 0, turnId: 10 });
+    const result = applyClassicCommand(clock, { type: "TIMEOUT", seat: 0, turnId: 10 });
     expect(result.errors).toEqual([]);
-    expect(result.events[0]).toEqual({ type: "PLAYED", seat: 0, tile: tile("4-1"), end: "right", source: "timeout" });
-    expect(lineText(playingPhase(result.state).line)).toBe("3-4 4-1");
-    expect(playingPhase(result.state).hands[0]).toEqual(tiles("2-2 1-3"));
+    expect(result.events[0]).toEqual({ type: "PLAYED", seat: 0, tile: tile("5-6"), end: "left", source: "timeout" });
+    expect(lineText(playingPhase(result.state).line)).toBe("6-5 5-2 2-0");
+    expect(playingPhase(result.state).hands[0]).toEqual(tiles("0-1 3-4"));
     expect(result.state.turnId).toBeGreaterThan(10);
   });
 
