@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
-
 import { PublicPageShell } from "../../../../components/public/PublicPageShell";
 import { PublicFacts, PublicSections, PublicToc } from "../../../../components/public/PublicSections";
 import { cupPageTexts } from "../../../../lib/cup/pageTexts";
 import { cupRulesPage } from "../../../../lib/cup/rulesPage";
-import { publicPageMetadata, publicStaticParams, resolvePublicDocument } from "../../../../lib/publicPage";
+import { publicMetadataOf, publicStaticParams, resolvePublicDocument } from "../../../../lib/publicPage";
 
 // The public page about the Weekly Cup, in every language of the game. Its rules are
 // NOT written here: `cupRulesPage` gives the arena's own rules (without the sentences
@@ -24,13 +22,7 @@ export function generateStaticParams() {
   return publicStaticParams("weeklyCup");
 }
 
-export async function generateMetadata({
-  params
-}: {
-  readonly params: Promise<{ locale: string }>;
-}): Promise<Metadata> {
-  return publicPageMetadata(await resolvePublicDocument(params, "weeklyCup"));
-}
+export const generateMetadata = publicMetadataOf("weeklyCup");
 
 export default async function WeeklyCupPage({
   params

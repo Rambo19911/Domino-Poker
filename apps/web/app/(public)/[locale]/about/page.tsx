@@ -1,22 +1,13 @@
-import type { Metadata } from "next";
-
 import { PublicPageShell } from "../../../../components/public/PublicPageShell";
 import { getAbout } from "../../../../lib/publicContent";
-import { publicPageMetadata, publicStaticParams, resolvePublicPage } from "../../../../lib/publicPage";
+import { publicMetadataOf, publicStaticParams, resolvePublicPage } from "../../../../lib/publicPage";
 import { GITHUB_REPO_URL } from "../../../../lib/site";
 
 export function generateStaticParams() {
   return publicStaticParams("about");
 }
 
-export async function generateMetadata({
-  params
-}: {
-  readonly params: Promise<{ locale: string }>;
-}): Promise<Metadata> {
-  const { doc } = await resolvePublicPage(params, "about");
-  return publicPageMetadata(doc);
-}
+export const generateMetadata = publicMetadataOf("about");
 
 export default async function AboutPage({
   params

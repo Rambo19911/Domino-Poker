@@ -1,11 +1,9 @@
-import type { Metadata } from "next";
-
 import { PublicFigure } from "../../../../components/public/PublicFigure";
 import { PublicPageShell } from "../../../../components/public/PublicPageShell";
 import { PublicSections, PublicToc } from "../../../../components/public/PublicSections";
 import { classicPageTexts } from "../../../../lib/classic/pageTexts";
 import { classicRulesPage } from "../../../../lib/classic/rulesPage";
-import { publicPageMetadata, publicStaticParams, resolvePublicDocument } from "../../../../lib/publicPage";
+import { publicMetadataOf, publicStaticParams, resolvePublicDocument } from "../../../../lib/publicPage";
 
 // Classic Domino's public rules page (J24), in every language of the game. The rules
 // are NOT written here: `classicRulesPage` gives the rules dialog's own sections, with
@@ -18,13 +16,7 @@ export function generateStaticParams() {
   return publicStaticParams("classicRules");
 }
 
-export async function generateMetadata({
-  params
-}: {
-  readonly params: Promise<{ locale: string }>;
-}): Promise<Metadata> {
-  return publicPageMetadata(await resolvePublicDocument(params, "classicRules"));
-}
+export const generateMetadata = publicMetadataOf("classicRules");
 
 export default async function ClassicRulesPage({
   params

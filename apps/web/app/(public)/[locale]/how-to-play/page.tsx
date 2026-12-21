@@ -1,23 +1,14 @@
-import type { Metadata } from "next";
-
 import { PublicPageShell } from "../../../../components/public/PublicPageShell";
 import { getHowToPlay } from "../../../../lib/publicContent";
 import { getPublicChrome } from "../../../../lib/publicNav";
-import { publicPageMetadata, publicStaticParams, resolvePublicPage } from "../../../../lib/publicPage";
+import { publicMetadataOf, publicStaticParams, resolvePublicPage } from "../../../../lib/publicPage";
 import { PUBLIC_ROUTES } from "../../../../lib/site";
 
 export function generateStaticParams() {
   return publicStaticParams("howToPlay");
 }
 
-export async function generateMetadata({
-  params
-}: {
-  readonly params: Promise<{ locale: string }>;
-}): Promise<Metadata> {
-  const { doc } = await resolvePublicPage(params, "howToPlay");
-  return publicPageMetadata(doc);
-}
+export const generateMetadata = publicMetadataOf("howToPlay");
 
 export default async function HowToPlayPage({
   params

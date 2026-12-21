@@ -8,7 +8,7 @@ import { generateMetadata as rulesMetadata } from "../app/(public)/[locale]/rule
 import { generateMetadata as strategyMetadata } from "../app/(public)/[locale]/strategy/page";
 import { generateMetadata as weeklyCupMetadata } from "../app/(public)/[locale]/weekly-cup/page";
 import { PUBLIC_DOCUMENTS, findPublicDocument } from "../lib/publicDocuments";
-import { publicPageMetadata } from "../lib/publicPage";
+import { publicMetadataOf, publicPageMetadata } from "../lib/publicPage";
 import { PUBLIC_PAGES } from "../lib/publicPages";
 import {
   GAME_PATH,
@@ -178,5 +178,19 @@ describe("maršrutu generateMetadata pievads", () => {
         expect(actual).toEqual(publicPageMetadata(doc!));
       }
     }
+  });
+
+  it("a route's metadata is its page's document in the address's language, and a 404 where there is none", async () => {
+    const rules = publicMetadataOf("rules");
+    for (const locale of INDEXED_LOCALES) {
+      const doc = findPublicDocument(locale, "rules");
+      expect(doc, locale).toBeDefined();
+      if (doc !== undefined) expect(await rules({ params: Promise.resolve({ locale }) }), locale).toEqual(publicPageMetadata(doc));
+    }
+    const notFound = expect.objectContaining({ digest: expect.stringContaining("404") });
+    // A language the page is not written in, a language there is not, a page this build does not have.
+    await expect(rules({ params: Promise.resolve({ locale: "de" }) })).rejects.toEqual(notFound);
+    await expect(rules({ params: Promise.resolve({ locale: "xx" }) })).rejects.toEqual(notFound);
+    await expect(publicMetadataOf("weeklyCup")({ params: Promise.resolve({ locale: "en" }) })).rejects.toEqual(notFound);
   });
 });

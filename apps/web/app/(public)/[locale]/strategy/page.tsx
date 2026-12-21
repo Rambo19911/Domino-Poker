@@ -1,21 +1,12 @@
-import type { Metadata } from "next";
-
 import { PublicPageShell } from "../../../../components/public/PublicPageShell";
 import { getStrategy } from "../../../../lib/publicContent";
-import { publicPageMetadata, publicStaticParams, resolvePublicPage } from "../../../../lib/publicPage";
+import { publicMetadataOf, publicStaticParams, resolvePublicPage } from "../../../../lib/publicPage";
 
 export function generateStaticParams() {
   return publicStaticParams("strategy");
 }
 
-export async function generateMetadata({
-  params
-}: {
-  readonly params: Promise<{ locale: string }>;
-}): Promise<Metadata> {
-  const { doc } = await resolvePublicPage(params, "strategy");
-  return publicPageMetadata(doc);
-}
+export const generateMetadata = publicMetadataOf("strategy");
 
 export default async function StrategyPage({
   params

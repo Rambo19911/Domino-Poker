@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
-
 import { PublicPageShell } from "../../../../components/public/PublicPageShell";
 import { getAppStrings } from "../../../../lib/i18n";
 import { getMpRulesDoc } from "../../../../lib/mpRulesContent";
 import { getPublicChrome } from "../../../../lib/publicNav";
-import { publicPageMetadata, publicStaticParams, resolvePublicPage } from "../../../../lib/publicPage";
+import { publicMetadataOf, publicStaticParams, resolvePublicPage } from "../../../../lib/publicPage";
 import { getSpRulesSections } from "../../../../lib/rulesContent";
 
 // Noteikumu teksts NETIEK dublēts: SP nāk no `rulesContent.ts` (to pašu renderē arī
@@ -14,14 +12,7 @@ export function generateStaticParams() {
   return publicStaticParams("rules");
 }
 
-export async function generateMetadata({
-  params
-}: {
-  readonly params: Promise<{ locale: string }>;
-}): Promise<Metadata> {
-  const { doc } = await resolvePublicPage(params, "rules");
-  return publicPageMetadata(doc);
-}
+export const generateMetadata = publicMetadataOf("rules");
 
 export default async function RulesPage({
   params

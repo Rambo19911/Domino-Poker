@@ -111,6 +111,15 @@ export function publicPageMetadata(doc: PublicDocument): Metadata {
   };
 }
 
+/**
+ * A route's `generateMetadata`: each route file gives it to Next.js as its own export,
+ * for the one page the file is. An address the registry has no document for is a 404
+ * in the head as it is in the body.
+ */
+export function publicMetadataOf(page: PublicPage): (props: { readonly params: Promise<{ locale: string }> }) => Promise<Metadata> {
+  return async ({ params }) => publicPageMetadata(await resolvePublicDocument(params, page));
+}
+
 export type PublicPageStructuredData = {
   readonly "@context": "https://schema.org";
   readonly "@type": "WebPage";

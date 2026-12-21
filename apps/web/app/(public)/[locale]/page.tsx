@@ -1,11 +1,9 @@
-import type { Metadata } from "next";
-
 import { JsonLd } from "../../../components/JsonLd";
 import { PublicFigure } from "../../../components/public/PublicFigure";
 import { PublicPageShell } from "../../../components/public/PublicPageShell";
 import { gameStructuredData } from "../../../lib/gameStructuredData";
 import { getHome, getScreenshots } from "../../../lib/publicContent";
-import { publicPageMetadata, publicStaticParams, resolvePublicPage } from "../../../lib/publicPage";
+import { publicMetadataOf, publicStaticParams, resolvePublicPage } from "../../../lib/publicPage";
 
 // Metadati ir Server Component robežā un lasa to pašu kontrakta dokumentu, ko lapa,
 // tāpēc redzamais saturs un `<title>`/apraksts nevar aiziet viens no otra.
@@ -13,14 +11,7 @@ export function generateStaticParams() {
   return publicStaticParams("home");
 }
 
-export async function generateMetadata({
-  params
-}: {
-  readonly params: Promise<{ locale: string }>;
-}): Promise<Metadata> {
-  const { doc } = await resolvePublicPage(params, "home");
-  return publicPageMetadata(doc);
-}
+export const generateMetadata = publicMetadataOf("home");
 
 export default async function PublicHomePage({
   params
