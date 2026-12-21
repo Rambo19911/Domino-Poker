@@ -230,17 +230,7 @@ function RoundArcSelector({ dial, disabled, id }: { readonly dial: WheelDial; re
   };
 
   const setValueFromPointer = (event: PointerEvent<SVGSVGElement>) => {
-    if (disabled) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const localX = ((event.clientX - rect.left) / rect.width) * 500;
-    const localY = ((event.clientY - rect.top) / rect.height) * 500;
-    const angle = normalizeDegrees(
-      (Math.atan2(localY - wheelCenter, localX - wheelCenter) * 180) / Math.PI
-    );
-    const clampedAngle = Math.min(roundArcEndAngle, Math.max(roundArcStartAngle, angle));
-    const nextProgress =
-      (clampedAngle - roundArcStartAngle) / (roundArcEndAngle - roundArcStartAngle);
-    setClampedValue(min + nextProgress * (max - min));
+    if (!disabled) setClampedValue(min + arcProgressAt(event) * (max - min));
   };
 
   return (
@@ -298,15 +288,10 @@ function RoundArcSelector({ dial, disabled, id }: { readonly dial: WheelDial; re
         onPointerUp={() => setIsDragging(false)}
         onPointerCancel={() => setIsDragging(false)}
         onKeyDown={(event) => {
-          if (disabled) return;
-          if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
-            event.preventDefault();
-            setClampedValue(value - step);
-          }
-          if (event.key === "ArrowRight" || event.key === "ArrowUp") {
-            event.preventDefault();
-            setClampedValue(value + step);
-          }
+          const turn = KEY_TURNS[event.key];
+          if (disabled || turn === undefined) return;
+          event.preventDefault();
+          setClampedValue(value + turn * step);
         }}
       >
         <path className="roundArcTrack" d={roundArcPath} pathLength={100} />
@@ -346,6 +331,19 @@ function RoundArcSelector({ dial, disabled, id }: { readonly dial: WheelDial; re
       </button>
     </div>
   );
+}
+
+/** The arrow keys that turn the dial, and which way: a step down or a step up. */
+const KEY_TURNS: Readonly<Record<string, -1 | 1>> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
+
+/** How far along the arc a pointer is, from its start (0) to its end (1); beyond either end it is that end. */
+function arcProgressAt(event: PointerEvent<SVGSVGElement>): number {
+  const rect = event.currentTarget.getBoundingClientRect();
+  const localX = ((event.clientX - rect.left) / rect.width) * 500;
+  const localY = ((event.clientY - rect.top) / rect.height) * 500;
+  const angle = normalizeDegrees((Math.atan2(localY - wheelCenter, localX - wheelCenter) * 180) / Math.PI);
+  const clampedAngle = Math.min(roundArcEndAngle, Math.max(roundArcStartAngle, angle));
+  return (clampedAngle - roundArcStartAngle) / (roundArcEndAngle - roundArcStartAngle);
 }
 
 /** The value of the dial nearest to a number: one of its steps, inside its range. */

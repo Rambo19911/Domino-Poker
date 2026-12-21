@@ -40,14 +40,26 @@ const within = (selector: string, name: string): HTMLButtonElement => {
   return found;
 };
 
-/** A press on the arc at an angle of the wheel (270 is straight up), as a pointer would make it. */
-function pressArcAt(degrees: number): void {
+/** The arc, measured as a 500 px wheel, and the pointer's place on it at an angle (270 is straight up). */
+function arcAt(degrees: number): { readonly svg: SVGSVGElement; readonly at: { clientX: number; clientY: number; pointerId: number } } {
   const svg = document.querySelector<SVGSVGElement>(".roundArcSvg");
   if (!svg) throw new Error("no arc");
   svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 500, height: 500 }) as DOMRect;
   svg.setPointerCapture = () => undefined;
   const radians = (degrees * Math.PI) / 180;
-  fireEvent.pointerDown(svg, { clientX: 250 + 214 * Math.cos(radians), clientY: 250 + 214 * Math.sin(radians), pointerId: 1 });
+  return { svg, at: { clientX: 250 + 214 * Math.cos(radians), clientY: 250 + 214 * Math.sin(radians), pointerId: 1 } };
+}
+
+/** A press on the arc at an angle of the wheel, as a pointer would make it. */
+function pressArcAt(degrees: number): void {
+  const { svg, at } = arcAt(degrees);
+  fireEvent.pointerDown(svg, at);
+}
+
+/** The pointer moves over the arc to an angle, pressed or not. */
+function moveArcTo(degrees: number): void {
+  const { svg, at } = arcAt(degrees);
+  fireEvent.pointerMove(svg, at);
 }
 
 afterEach(cleanup);
@@ -103,6 +115,51 @@ describe("the wheel's dial of rounds", () => {
     expect(onChange).toHaveBeenLastCalledWith(50);
     pressArcAt(180);
     expect(onChange).toHaveBeenLastCalledWith(1);
+  });
+
+  it("follows the pointer along the arc while it is pressed, and not before or after", () => {
+    const onChange = draw({ min: 1, max: 50, value: 7 });
+    moveArcTo(326);
+    expect(onChange).not.toHaveBeenCalled();
+    pressArcAt(214);
+    moveArcTo(270);
+    expect(onChange).toHaveBeenLastCalledWith(26);
+    moveArcTo(326);
+    expect(onChange).toHaveBeenLastCalledWith(50);
+    for (const letGo of [fireEvent.pointerUp, fireEvent.pointerCancel]) {
+      onChange.mockClear();
+      pressArcAt(214);
+      letGo(document.querySelector(".roundArcSvg") as Element);
+      onChange.mockClear();
+      moveArcTo(270);
+      expect(onChange).not.toHaveBeenCalled();
+    }
+  });
+
+  it("fills the arc up to its value, and leaves it bare at the lowest", () => {
+    draw({ min: 1, max: 50, value: 1 });
+    expect(document.querySelector(".roundArcActive")).toBeNull();
+    cleanup();
+    draw({ min: 0, max: 100, value: 25 });
+    expect(document.querySelector(".roundArcActive")?.getAttribute("stroke-dasharray")).toBe("25.0000 100");
+  });
+
+  it("is still while the lobby is disabled: no press, no key", () => {
+    const onChange = vi.fn();
+    render(
+      <LobbyWheel
+        disabled
+        labels={t}
+        dial={{ label: t.roundCount, decreaseLabel: t.decreaseRounds, increaseLabel: t.increaseRounds, step: 1, min: 1, max: 50, value: 7, onChange }}
+        onStartSinglePlayer={() => undefined}
+        onStartMultiplayer={() => undefined}
+        branches={[]}
+      />
+    );
+    pressArcAt(270);
+    fireEvent.keyDown(document.querySelector(".roundArcSvg") as Element, { key: "ArrowRight" });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(document.querySelector(".roundArcSvg")?.getAttribute("tabindex")).toBe("-1");
   });
 
   it("takes the compact slider's value", () => {

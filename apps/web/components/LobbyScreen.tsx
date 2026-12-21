@@ -8,7 +8,7 @@ import { AuthDialog } from "./auth/AuthDialog";
 import { LobbyProfile } from "./auth/LobbyProfile";
 import { Dialog } from "./Dialog";
 import { InstallPrompt } from "./InstallPrompt";
-import { LeaderboardDialog, TrophyIcon } from "./LeaderboardDialog";
+import { TrophyIcon } from "./LeaderboardDialog";
 import { CoinGif } from "./CoinGif";
 import { CompactLobbyPanel, LobbyWheel, type LobbyBranch, type WheelDial } from "./LobbyWheel";
 import type { CupArenaState } from "../lib/cup/useCupArena";
@@ -18,7 +18,7 @@ import { CupBranch } from "./cup/CupBranch";
 import { DailyTasksDialog, DailyTasksIcon } from "./DailyTasksDialog";
 import { StoreDialog, StoreIcon } from "./StoreDialog";
 import { SlotsDialog, SlotsIcon, useSlotsAvailable } from "./SlotsDialog";
-import { HelpIcon, RulesDialog } from "./RulesDialog";
+import { HelpIcon } from "./RulesDialog";
 import { useDailyTasks } from "../lib/daily/useDailyTasks";
 import { useWeeklyTasks } from "../lib/weekly/useWeeklyTasks";
 import { Presence } from "./usePresence";
@@ -35,11 +35,9 @@ import { cupTexts, type CupTexts } from "../lib/cup/texts";
 import type { LobbyGame } from "../lib/classic/lobbyGame";
 import { classicTexts, type ClassicTexts } from "../lib/classic/texts";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
-import { ClassicLeaderboardDialog } from "./classic/ClassicLeaderboardDialog";
-import { ClassicRulesDialog } from "./classic/ClassicRulesDialog";
-import { ClassicStatsSection } from "./classic/ClassicStatsSection";
 import { GameBranch } from "./classic/hub/GameBranch";
 import { GameCoin } from "./classic/hub/GameCoin";
+import { classicStatistics, GameLeaderboardDialog, GameRulesDialog } from "./classic/hub/GameDialogs";
 import { lobbyFace } from "./classic/hub/lobbyFace";
 import { useCoinTurn } from "./classic/hub/useCoinTurn";
 import type { UseCup } from "../lib/cup/useCup";
@@ -254,25 +252,19 @@ export function LobbyScreen({
       </Presence>
 
       <Presence open={dialog === "rules"}>
-        {shownGame === "classic" ? (
-          <ClassicRulesDialog audio={audio} labels={t} locale={locale} onClose={closeDialog("rules")} />
-        ) : (
-          <RulesDialog audio={audio} labels={t} onClose={closeDialog("rules")} />
-        )}
+        <GameRulesDialog game={shownGame} audio={audio} labels={t} locale={locale} onClose={closeDialog("rules")} />
       </Presence>
 
       <Presence open={dialog === "leaderboard"}>
-        {shownGame === "classic" ? (
-          <ClassicLeaderboardDialog
-            audio={audio}
-            labels={t}
-            locale={locale}
-            viewer={auth.user === null ? null : { id: auth.user.id, name: auth.user.username }}
-            onClose={closeDialog("leaderboard")}
-          />
-        ) : (
-          <LeaderboardDialog audio={audio} labels={t} getToken={auth.getToken} onClose={closeDialog("leaderboard")} />
-        )}
+        <GameLeaderboardDialog
+          game={shownGame}
+          audio={audio}
+          labels={t}
+          locale={locale}
+          user={auth.user}
+          getToken={auth.getToken}
+          onClose={closeDialog("leaderboard")}
+        />
       </Presence>
 
       <Presence open={dialog === "tasks"}>
@@ -354,7 +346,7 @@ export function LobbyScreen({
           balance={auth.balance}
           onBalanceChange={auth.applyBalance}
           usernameLocked={frozenName(cup, locale)}
-          moreStatistics={classic === null || auth.user === null ? undefined : <ClassicStatsSection userId={auth.user.id} labels={t} locale={locale} />}
+          moreStatistics={classicStatistics(classic, auth.user, t, locale)}
           playClick={() => audio.play("uiClick")}
           onClose={closeDialog("auth")}
         />

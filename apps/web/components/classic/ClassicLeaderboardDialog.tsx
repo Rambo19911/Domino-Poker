@@ -4,7 +4,7 @@ import type { classic } from "@domino-poker/shared";
 import { useEffect, useState } from "react";
 
 import { avatarUrl } from "../../lib/auth/avatarUrl";
-import { fetchClassicLeaderboard, fetchClassicStats } from "../../lib/classic/standingsApi";
+import { fetchClassicLeaderboard, fetchClassicStats, type StandingsRead } from "../../lib/classic/standingsApi";
 import { leaderboardView, type LeaderboardRowView, type LeaderboardView } from "../../lib/classic/standingsView";
 import { classicTexts } from "../../lib/classic/texts";
 import type { AppStrings, Locale } from "../../lib/i18n";
@@ -22,6 +22,29 @@ type Board =
   | { readonly status: "loading" }
   | { readonly status: "error" }
   | { readonly status: "ready"; readonly entries: readonly classic.ClassicLeaderboardEntry[]; readonly stats: classic.ClassicStats | null };
+
+/** The table and the viewer's own numbers, read anew for each viewer and each retry. */
+function useBoard(viewerId: string | undefined): { readonly board: Board; readonly retry: () => void } {
+  const [board, setBoard] = useState<Board>({ status: "loading" });
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    setBoard({ status: "loading" });
+    void Promise.all([fetchClassicLeaderboard(), viewerId === undefined ? null : fetchClassicStats(viewerId)]).then(([table, own]) => {
+      if (!cancelled) setBoard(boardOf(table, own));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewerId, tries]);
+  return { board, retry: () => setTries((count) => count + 1) };
+}
+
+/** Without the table there is nothing to show; without the viewer's own numbers the table still shows. */
+function boardOf(table: StandingsRead<readonly classic.ClassicLeaderboardEntry[]>, own: StandingsRead<classic.ClassicStats> | null): Board {
+  if (table.kind !== "ready") return { status: "error" };
+  return { status: "ready", entries: table.data, stats: own?.kind === "ready" ? own.data : null };
+}
 
 /**
  * Classic Domino's leaderboard: its own table, apart from Domino Poker's. How
@@ -43,27 +66,9 @@ export function ClassicLeaderboardDialog({
   readonly onClose: () => void;
 }) {
   const ct = classicTexts(locale);
-  const [board, setBoard] = useState<Board>({ status: "loading" });
-  const [tries, setTries] = useState(0);
-  const viewerId = viewer?.id;
-
-  useEffect(() => {
-    let cancelled = false;
-    setBoard({ status: "loading" });
-    void Promise.all([fetchClassicLeaderboard(), viewerId === undefined ? null : fetchClassicStats(viewerId)]).then(([table, own]) => {
-      if (cancelled) return;
-      setBoard(table.kind === "ready" ? { status: "ready", entries: table.data, stats: own?.kind === "ready" ? own.data : null } : { status: "error" });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [viewerId, tries]);
-
-  const view = leaderboardView(
-    board.status === "ready" ? board.entries : [],
-    viewer === null || board.status !== "ready" ? null : { name: viewer.name, stats: board.stats },
-    ct
-  );
+  const { board, retry } = useBoard(viewer?.id);
+  const ready = board.status === "ready" ? board : null;
+  const view = leaderboardView(ready?.entries ?? [], viewer === null || ready === null ? null : { name: viewer.name, stats: ready.stats }, ct);
 
   return (
     <TitledDialog
@@ -76,26 +81,32 @@ export function ClassicLeaderboardDialog({
       className="leaderboardDialog classicDialog classicLeaderboard"
       onClose={onClose}
     >
-      {board.status === "loading" ? (
-        <p className="leaderboardStatus">{t.leaderboardLoading}</p>
-      ) : board.status === "error" ? (
-        <div className="leaderboardStatus">
-          <p>{t.leaderboardError}</p>
-          <button
-            className="leaderboardRetry"
-            type="button"
-            onClick={() => {
-              audio.play("uiClick");
-              setTries((count) => count + 1);
-            }}
-          >
-            {t.leaderboardRetry}
-          </button>
-        </div>
+      {ready === null ? (
+        <BoardWait
+          failed={board.status === "error"}
+          labels={t}
+          onRetry={() => {
+            audio.play("uiClick");
+            retry();
+          }}
+        />
       ) : (
         <BoardTable view={view} labels={t} title={ct("lbTitle")} />
       )}
     </TitledDialog>
+  );
+}
+
+/** While the table is on its way, or did not come: then it can be asked for again. */
+function BoardWait({ failed, labels: t, onRetry }: { readonly failed: boolean; readonly labels: AppStrings; readonly onRetry: () => void }) {
+  if (!failed) return <p className="leaderboardStatus">{t.leaderboardLoading}</p>;
+  return (
+    <div className="leaderboardStatus">
+      <p>{t.leaderboardError}</p>
+      <button className="leaderboardRetry" type="button" onClick={onRetry}>
+        {t.leaderboardRetry}
+      </button>
+    </div>
   );
 }
 

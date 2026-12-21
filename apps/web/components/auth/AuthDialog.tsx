@@ -66,6 +66,18 @@ export interface AuthDialogProps {
   readonly moreStatistics?: ReactNode;
 }
 
+/** The Statistics tab: Domino Poker's numbers and, under them in one scrolling column, what another game adds. Without that the tab is as it always was. */
+function StatisticsTab({ labels, getToken, more }: { readonly labels: AppStrings; readonly getToken: () => string | undefined; readonly more: ReactNode | undefined }) {
+  const own = <StatisticsPanel labels={labels} getToken={getToken} />;
+  if (more === undefined) return own;
+  return (
+    <div className="statsStack">
+      {own}
+      {more}
+    </div>
+  );
+}
+
 /** Maršrutē servera kļūdas kodu uz lokalizētu ziņu (nekādu hardcoded tekstu). */
 function errorMessage(t: AppStrings, code: string, locale: Locale): string {
   switch (code) {
@@ -292,15 +304,7 @@ export function AuthDialog(props: AuthDialogProps) {
       ) : null}
 
       {tab === "statistics" && authenticated ? (
-        props.moreStatistics === undefined ? (
-          <StatisticsPanel labels={t} getToken={props.getToken} />
-        ) : (
-          // One scrolling column for both games' numbers; without the second the tab is as it was.
-          <div className="statsStack">
-            <StatisticsPanel labels={t} getToken={props.getToken} />
-            {props.moreStatistics}
-          </div>
-        )
+        <StatisticsTab labels={t} getToken={props.getToken} more={props.moreStatistics} />
       ) : null}
       </div>
     </Dialog>
