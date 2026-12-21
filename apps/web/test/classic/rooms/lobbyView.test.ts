@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+
+import { lobbyRows } from "../../../lib/classic/rooms/lobbyView";
+import { bot, free, human, summary } from "./frames";
+
+const WORDS = { bot: "AI" };
+
+describe("the lobby's rows", () => {
+  const rooms = [
+    summary({ id: "a", entryFee: 0, owner: { name: "Anna", avatar: "avatar-02" }, seats: [human("Anna", { avatar: "avatar-02" }), bot, free, free] }),
+    summary({ id: "b", entryFee: 100, state: "PLAYING", seats: [human("Ben"), human("Cleo", { away: true }), { kind: "leaverBot" }, bot] }),
+    summary({ id: "c", entryFee: 50, seats: [human("Dan"), free, free, free] })
+  ];
+
+  it("lists every room in the server's order, with its owner, target, fee and state, and each seat as the room shows it", () => {
+    const { rows } = lobbyRows(rooms, "all", { guest: false, words: WORDS });
+    expect(rows.map((row) => row.id)).toEqual(["a", "b", "c"]);
+    expect(rows[0]).toMatchObject({ owner: { name: "Anna", avatarUrl: "/assets/avatars/avatar-02.svg" }, target: 100, fee: 0, state: "WAITING", open: 2 });
+    expect(rows[0]!.seats).toEqual([
+      { kind: "person", person: { name: "Anna", avatarUrl: "/assets/avatars/avatar-02.svg", title: null }, away: false },
+      { kind: "bot", name: "AI 2" },
+      { kind: "free", action: "sit" },
+      { kind: "free", action: "sit" }
+    ]);
+    expect(rows[1]!.seats.map((seat) => seat.kind)).toEqual(["person", "person", "bot", "bot"]);
+    expect(rows[1]!.seats[1]).toMatchObject({ away: true });
+  });
+
+  it("keeps the free rooms or the rooms with a fee, and counts each", () => {
+    expect(lobbyRows(rooms, "free", { guest: false, words: WORDS }).rows.map((row) => row.id)).toEqual(["a"]);
+    expect(lobbyRows(rooms, "paid", { guest: false, words: WORDS }).rows.map((row) => row.id)).toEqual(["b", "c"]);
+    expect(lobbyRows(rooms, "all", { guest: false, words: WORDS }).counts).toEqual({ all: 3, free: 1, paid: 2 });
+  });
+
+  it("offers a guest the seats of free rooms only", () => {
+    const { rows } = lobbyRows(rooms, "all", { guest: true, words: WORDS });
+    expect(rows[0]!.seats[2]).toEqual({ kind: "free", action: "sit" });
+    expect(rows[2]!.seats[1]).toEqual({ kind: "free", action: "signIn" });
+  });
+
+  it("offers no seat of a room past waiting", () => {
+    const { rows } = lobbyRows([summary({ state: "RESULT", seats: [human("Anna"), free, bot, bot] })], "all", { guest: false, words: WORDS });
+    expect(rows[0]!.seats[1]).toEqual({ kind: "free", action: null });
+  });
+});

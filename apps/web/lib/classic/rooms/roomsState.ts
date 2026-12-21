@@ -256,7 +256,9 @@ function lineAfter(before: LineTrack | null, events: readonly classic.ClassicTab
   if (line !== null && line.round === view.round && line.count === count) {
     return line;
   }
-  return { round: view.round, first: Math.floor(Math.max(0, count - 1) / 2), count, lastEnd: null };
+  // A line not seen from its start: its first tile is put in the middle; the tile just played, if any, is still lit.
+  const played = events.flatMap((event) => (event.type === "PLAYED" ? [event.end] : [])).at(-1);
+  return { round: view.round, first: Math.floor(Math.max(0, count - 1) / 2), count, lastEnd: played ?? null };
 }
 
 function endingsAfter(before: Readonly<Record<number, RoundKind>>, view: TableView): Readonly<Record<number, RoundKind>> {

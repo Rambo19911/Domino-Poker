@@ -1,0 +1,165 @@
+import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
+import { describe, expect, it } from "vitest";
+
+import { EMPTY_ROOMS, reduceRooms, type HeldRoom, type RoomsAction } from "../../../lib/classic/rooms/roomsState";
+import { resultShown, roomPlaces, roomScene as sceneOf, seatLooks } from "../../../lib/classic/rooms/roomScene";
+import { bot, eventFrame, human, matchOverTable, playingTable, roomFrame, roundOverTable, stateFrame } from "./frames";
+
+type Frame = Extract<RoomsAction, { type: "frame" }>["message"];
+const WORDS = { bot: "AI" };
+const PASS = CLASSIC_CONFIG.passPauseMs;
+
+const roomScene = (room: HeldRoom, now: number, words: { bot: string }) => sceneOf(room, room.table!, now, words);
+
+const seats = [human("Anna", { avatar: "avatar-03" }), human("Ben"), bot, { kind: "leaverBot" } as const] as const;
+
+/** The room as the client holds it after these frames, each come at its own server time: this device's clock is the server's. */
+function held(you: 0 | 1 | 2 | 3 | null, ...frames: Frame[]): HeldRoom {
+  const actions: RoomsAction[] = [
+    ...(you === null ? [{ type: "view", roomId: "room-1" } as const] : []),
+    { type: "frame", message: roomFrame({ state: "PLAYING", seats: [...seats] }, you), now: 10_000 },
+    ...frames.map((message): RoomsAction => ({ type: "frame", message, now: "serverNow" in message ? message.serverNow : 0 }))
+  ];
+  const room = actions.reduce(reduceRooms, EMPTY_ROOMS).room;
+  if (room === null) throw new Error("no room");
+  return room;
+}
+
+describe("who sits where", () => {
+  it("names each seat as the room shows it: a person by name and picture, a bot and a leaver's bot as AI and its seat", () => {
+    const looks = seatLooks(held(0).view, null, WORDS);
+    expect(looks.map((look) => look.person.name)).toEqual(["Anna", "Ben", "AI 3", "AI 4"]);
+    expect(looks[0].person.avatarUrl).toBe("/assets/avatars/avatar-03.svg");
+    expect(looks[1].person.avatarUrl).toBeNull();
+    expect(looks.map((look) => look.person.title)).toEqual([null, null, null, null]);
+  });
+
+  it("marks (A) on a person who is away, and on a seat the table plays for its person", () => {
+    const view = { ...held(0).view, seats: [human("Anna", { away: true }), human("Ben"), bot, bot] as const };
+    const looks = seatLooks(view, [false, true, false, false], WORDS);
+    expect(looks.map((look) => look.auto)).toEqual([true, true, false, false]);
+  });
+});
+
+describe("the table turned to the player", () => {
+  it("puts the player's seat at the bottom, and the others after it clockwise", () => {
+    const scene = roomScene(held(2, stateFrame(playingTable({ totals: [1, 2, 3, 4] }, { turn: 2 }), 2)), 0, WORDS);
+    expect(scene.seats.map((look) => look.person.name)).toEqual(["AI 3", "AI 4", "Anna", "Ben"]);
+    expect(scene.totals).toEqual([3, 4, 1, 2]);
+    expect(scene.view.turn).toBe(0);
+    expect(scene.self).toBe(true);
+  });
+
+  it("shows the player's own tiles and the others' as counts", () => {
+    const scene = roomScene(held(1, stateFrame(playingTable({}, { handCounts: [5, 2, 7, 6], turn: 0 }), 1)), 0, WORDS);
+    expect(scene.view.hands).toEqual([
+      [
+        { side1: 6, side2: 3 },
+        { side1: 1, side2: 2 }
+      ],
+      7,
+      6,
+      5
+    ]);
+    expect(scene.view.open).toBe(false);
+  });
+
+  it("shows a spectator seat 0 at the bottom, every hand face down, and never says you", () => {
+    const { hand: _hand, ...noHand } = playingTable().phase as Extract<ReturnType<typeof playingTable>["phase"], { kind: "playing" }>;
+    const scene = roomScene(held(null, stateFrame(playingTable({}, { ...noHand, handCounts: [3, 4, 5, 6] }), null)), 0, WORDS);
+    expect(scene.view.hands).toEqual([3, 4, 5, 6]);
+    expect(scene.self).toBe(false);
+    expect(scene.hand.myTurn).toBe(false);
+    expect(scene.seats[0].person.name).toBe("Anna");
+  });
+});
+
+describe("the player's turn", () => {
+  it("is the player's when the table says so and the clock is open: the tiles that fit are playable", () => {
+    const scene = roomScene(held(0, stateFrame(playingTable())), 10_000, WORDS);
+    expect(scene.hand.myTurn).toBe(true);
+    expect(scene.hand.playable).toEqual([{ side1: 6, side2: 3 }]);
+    expect(scene.clock).toEqual({ seat: 0, seconds: 20 });
+    expect(roomScene(held(0, stateFrame(playingTable())), 21_500, WORDS).clock).toEqual({ seat: 0, seconds: 9 });
+    expect(roomScene(held(0, stateFrame(playingTable())), 40_000, WORDS).clock).toEqual({ seat: 0, seconds: 0 });
+  });
+
+  it("is not the player's while a move is on its way, or on another seat's turn", () => {
+    const sent = reduceRooms({ ...EMPTY_ROOMS, room: held(0, stateFrame(playingTable())) }, { type: "moved", turnId: 5 }).room!;
+    expect(roomScene(sent, 10_000, WORDS).hand).toEqual({ playable: [], myTurn: false, picked: null });
+    const theirs = roomScene(held(0, stateFrame(playingTable({}, { turn: 1 }))), 10_000, WORDS);
+    expect(theirs.hand.myTurn).toBe(false);
+    expect(theirs.clock).toEqual({ seat: 1, seconds: 20 });
+  });
+
+  it("shows no clock on a seat the server moves: a bot's, or one on autopilot", () => {
+    expect(roomScene(held(0, stateFrame(playingTable({}, { turn: 2 }))), 10_000, WORDS).clock).toBeNull();
+    expect(roomScene(held(0, stateFrame(playingTable({ autopilot: [false, true, false, false] }, { turn: 1 }))), 10_000, WORDS).clock).toBeNull();
+  });
+
+  it("does not open the clock before the passes before it are shown", () => {
+    const frame = eventFrame([{ type: "PASSED", seat: 1 }], playingTable({ turnClock: { opensAt: 10_000 + PASS, endsAt: 30_000 + PASS } }), 0, 10_000);
+    expect(roomScene(held(0, frame), 10_000, WORDS).clock).toBeNull();
+    expect(roomScene(held(0, frame), 10_000, WORDS).hand.myTurn).toBe(false);
+    expect(roomScene(held(0, frame), 10_000 + PASS, WORDS).hand.myTurn).toBe(true);
+  });
+});
+
+describe("passes and the round's result", () => {
+  const events = [
+    { type: "PLAYED", seat: 3, tile: { side1: 6, side2: 1 }, end: "right", source: "player" },
+    { type: "PASSED", seat: 0 },
+    { type: "PASSED", seat: 1 }
+  ] as const;
+
+  it("shows each pass in turn for its pause, over the seat that passed, with the line as played", () => {
+    const room = held(0, eventFrame(events, playingTable({}, { turn: 2 }), 0, 50_000));
+    expect(roomScene(room, 50_000, WORDS).view).toMatchObject({ passing: 0, turn: 0, open: false, last: 0 });
+    expect(roomScene(room, 50_000 + PASS, WORDS).view).toMatchObject({ passing: 1, turn: 1 });
+    expect(roomScene(room, 50_000 + 2 * PASS, WORDS).view).toMatchObject({ passing: null, turn: 2 });
+  });
+
+  it("opens every hand once a round is over, and writes its result for the seats as turned", () => {
+    const scene = roomScene(held(1, stateFrame(roundOverTable(), 1, 10_000)), 10_000, WORDS);
+    expect(scene.view.open).toBe(true);
+    expect(scene.view.ends).toBeNull();
+    expect(scene.verdict).toMatchObject({ kind: "out", winner: 0, gain: 19 });
+    expect(scene.onward).toEqual({ kind: "auto", seconds: 10 });
+    expect(scene.lastRound).toBe(false);
+    expect(scene.history).toEqual([{ round: 1, kind: "out", winner: 0, gain: 19 }]);
+  });
+
+  it("names a round it saw no ending of as won", () => {
+    const scene = roomScene(held(0, stateFrame(playingTable({ round: 2, gains: [{ round: 1, seat: 3, gain: 8 }] }))), 10_000, WORDS);
+    expect(scene.history).toEqual([{ round: 1, kind: "won", winner: 3, gain: 8 }]);
+    const tie = roomScene(held(0, stateFrame(playingTable({ round: 2, gains: [{ round: 1, seat: null, gain: 0 }] }))), 10_000, WORDS);
+    expect(tie.history).toEqual([{ round: 1, kind: "blockedTie" }]);
+  });
+
+  it("shows the match's last round with the way on to its result", () => {
+    const scene = roomScene(held(0, stateFrame(matchOverTable())), 10_000, WORDS);
+    expect(scene.lastRound).toBe(true);
+    expect(scene.verdict).toMatchObject({ winner: 1 });
+  });
+});
+
+describe("the match's result", () => {
+  it("lists the places with the seats turned to the player", () => {
+    expect(roomPlaces(held(1, stateFrame(matchOverTable(), 1)))).toEqual([
+      { place: 1, seat: 0, total: 119 },
+      { place: 2, seat: 3, total: 40 },
+      { place: 3, seat: 2, total: 30 },
+      { place: 4, seat: 1, total: 10 }
+    ]);
+    expect(roomPlaces(held(1, stateFrame(playingTable(), 1)))).toBeNull();
+  });
+
+  it("is shown once the last round's result has had its pause, or sooner when the player asks", () => {
+    const room = held(0, eventFrame([{ type: "MATCH_ENDED", standings: [1, 0, 3, 2], totals: [40, 119, 10, 30] }], matchOverTable(), 0, 60_000));
+    const result = { ...room, view: { ...room.view, state: "RESULT" as const } };
+    expect(resultShown(result, 60_000)).toBe(false);
+    expect(resultShown(result, 60_000 + CLASSIC_CONFIG.roundPauseMs)).toBe(true);
+    expect(resultShown({ ...result, seenResult: true }, 60_000)).toBe(true);
+    expect(resultShown({ ...room, seenResult: true }, 90_000)).toBe(false);
+  });
+});

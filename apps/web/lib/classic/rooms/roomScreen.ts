@@ -1,0 +1,103 @@
+import type { Seat } from "@domino-poker/core/classic";
+
+import type { Four, SeatLook } from "../scene";
+import type { HeldRoom } from "./roomsState";
+import { seatLooks, type SeatWords } from "./roomScene";
+
+/**
+ * What a room's table shows around its match (design 05, "Saskarne"): the seats
+ * before a match with what the player may do at each, the room's clocks, and
+ * what leaving costs. Pure: the room held and the time in. Seats are turned as
+ * the match's are, the player's own at the bottom.
+ */
+
+/** What a free seat offers the player looking at it. */
+export type FreeAction =
+  /** Sit down here (a watcher, while the room waits). */
+  | "sit"
+  /** The owner puts a bot here (J3). */
+  | "addBot"
+  /** A guest at a room with a fee: sitting needs an account (J20). */
+  | "signIn"
+  | null;
+
+export type SeatSlot =
+  | { readonly kind: "person"; readonly seat: Seat; readonly look: SeatLook; readonly pending: boolean }
+  | { readonly kind: "bot"; readonly seat: Seat; readonly look: SeatLook; readonly removable: boolean }
+  | { readonly kind: "free"; readonly seat: Seat; readonly action: FreeAction };
+
+/**
+ * What leaving the room means, and so what is asked first. `none`: nothing to
+ * ask (a watcher, a player after the match); `refund`: the fee comes back;
+ * `forfeit`: the fee is lost and a bot plays the seat (J9); `close`: the owner
+ * closes the room for everyone (05, "Gaita" 6); `forfeitClose`: both (J14).
+ */
+export type LeaveKind = "none" | "refund" | "forfeit" | "close" | "forfeitClose";
+
+export interface RoomScreen {
+  /** `seats`: the seats and the room's moments; `match`: the match's table. */
+  readonly stage: "seats" | "match";
+  readonly owner: boolean;
+  readonly seats: Four<SeatSlot>;
+  readonly filled: number;
+  /** Seconds to the start (`COUNTDOWN`) or the rematch (`REMATCH`). */
+  readonly countdown: number | null;
+  /** Seconds left for the owner's choice after the match (`RESULT`, J13). */
+  readonly decide: number | null;
+  /** Seconds until a waiting room that does not fill closes (K13). */
+  readonly expires: number | null;
+  /** Seconds until the room closes unless its absent owner comes back (J4). */
+  readonly ownerAway: number | null;
+  readonly leave: LeaveKind;
+}
+
+export interface ScreenContext {
+  readonly guest: boolean;
+  readonly words: SeatWords;
+}
+
+const BEFORE_MATCH: ReadonlySet<string> = new Set(["WAITING", "COUNTDOWN", "REMATCH"]);
+
+function seconds(time: number | undefined, at: number): number | null {
+  return time === undefined ? null : Math.max(0, Math.ceil((time - at) / 1000));
+}
+
+export function roomScreen(room: HeldRoom, now: number, context: ScreenContext): RoomScreen {
+  const { view, you } = room;
+  const at = now + room.offset;
+  const owner = you !== null && you === view.ownerSeat;
+  const looks = seatLooks(view, null, context.words);
+  const slot = (shown: Seat): SeatSlot => {
+    const seat = ((shown + (you ?? 0)) % 4) as Seat;
+    const one = view.seats[seat];
+    if (one.kind === "human") return { kind: "person", seat, look: looks[seat], pending: one.pending };
+    if (one.kind !== "free") return { kind: "bot", seat, look: looks[seat], removable: owner && BEFORE_MATCH.has(view.state) };
+    return { kind: "free", seat, action: freeAction(room, owner, context.guest) };
+  };
+  return {
+    stage: (view.state === "PLAYING" || view.state === "RESULT") && room.table !== null ? "match" : "seats",
+    owner,
+    seats: [slot(0), slot(1), slot(2), slot(3)],
+    filled: view.seats.filter((one) => one.kind !== "free").length,
+    countdown: view.state === "COUNTDOWN" || view.state === "REMATCH" ? seconds(view.startsAt, at) : null,
+    decide: view.state === "RESULT" ? seconds(view.decideBy, at) : null,
+    expires: view.state === "WAITING" ? seconds(view.expiresAt, at) : null,
+    ownerAway: seconds(view.ownerAwayUntil, at),
+    leave: leaveKind(room, owner)
+  };
+}
+
+function freeAction(room: HeldRoom, owner: boolean, guest: boolean): FreeAction {
+  if (room.view.state !== "WAITING") return null;
+  if (owner) return "addBot";
+  if (room.you !== null) return null;
+  return guest && room.view.entryFee > 0 ? "signIn" : "sit";
+}
+
+function leaveKind(room: HeldRoom, owner: boolean): LeaveKind {
+  const state = room.view.state;
+  if (room.you === null) return "none";
+  if (state === "PLAYING") return owner ? "forfeitClose" : "forfeit";
+  if (owner) return "close";
+  return state === "RESULT" ? "none" : "refund";
+}

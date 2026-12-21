@@ -1,0 +1,164 @@
+import { CLASSIC_CONFIG, legalPlays, lineEnds, type Hand, type RoundResult, type Seat, type Tile } from "@domino-poker/core/classic";
+import { tileEquals } from "@domino-poker/core";
+
+import { avatarUrl } from "../../auth/avatarUrl";
+import { placesOf, verdictOf, type Four, type HandPlay, type Person, type Place, type RoundRecord, type SeatLook, type ShownHand, type TableScene, type TableView } from "../scene";
+import type { HeldRoom, HeldTable, RoomView } from "./roomsState";
+
+/**
+ * A room's match as the Classic table draws it (`TableScene`): the server's
+ * table turned so the player's own seat is at the bottom (a spectator sees seat
+ * 0 there), with what this moment shows: the pass on screen, the turn's clock,
+ * the seconds to the next round. Pure: the room held and the time in, the scene
+ * out.
+ */
+
+/** The words a seat's name is made of: a bot is "AI" and its seat's number, as Domino Poker's multiplayer table names it. */
+export interface SeatWords {
+  readonly bot: string;
+}
+
+type Playing = Extract<HeldTable["view"]["phase"], { kind: "playing" }>;
+
+/** A person as the server names them, as the table draws them: their picture if they have one (a guest has none), no title. */
+export function personOf(one: { readonly name: string; readonly avatar: string | null }): Person {
+  return { name: one.name, avatarUrl: one.avatar === null ? null : avatarUrl(one.avatar), title: null };
+}
+
+/** Each seat of the room as the table shows it, in the room's seats; `autopilot` is the table's (A) marks while a match is on. */
+export function seatLooks(room: RoomView, autopilot: Four<boolean> | null, words: SeatWords): Four<SeatLook> {
+  const look = (seat: Seat): SeatLook => {
+    const one = room.seats[seat];
+    const auto = autopilot?.[seat] === true;
+    if (one.kind === "human") {
+      return { person: personOf(one), auto: auto || one.away };
+    }
+    const name = one.kind === "free" ? "" : `${words.bot} ${seat + 1}`;
+    return { person: { name, avatarUrl: null, title: null }, auto };
+  };
+  return [look(0), look(1), look(2), look(3)];
+}
+
+/** The room's seat shown at the table's seat `at`. */
+function roomSeat(at: Seat, you: Seat | null): Seat {
+  return ((at + (you ?? 0)) % 4) as Seat;
+}
+
+/** The table's seat of the room's seat `seat`. */
+function tableSeat(seat: Seat, you: Seat | null): Seat {
+  return ((seat - (you ?? 0) + 4) % 4) as Seat;
+}
+
+function turned<T>(four: Four<T>, you: Seat | null): Four<T> {
+  return [four[roomSeat(0, you)], four[roomSeat(1, you)], four[roomSeat(2, you)], four[roomSeat(3, you)]];
+}
+
+/** The seat shown passing now, server time `at`: each pass for its pause, one after another. */
+function passingAt(table: HeldTable, at: number): Seat | null {
+  const index = Math.floor((at - table.passes.from) / CLASSIC_CONFIG.passPauseMs);
+  return index < 0 ? null : (table.passes.seats[index] ?? null);
+}
+
+function secondsUntil(time: number, at: number): number {
+  return Math.max(0, Math.ceil((time - at) / 1000));
+}
+
+export function roomScene(room: HeldRoom, table: HeldTable, now: number, words: SeatWords): TableScene {
+  const { view: game, you } = table;
+  const at = now + table.offset;
+  const passing = passingAt(table, at);
+  const phase = game.phase;
+  const looks = seatLooks(room.view, game.autopilot, words);
+  const result: RoundResult | null = phase.kind === "playing" ? null : (phase.result as RoundResult);
+  const shownAsPlayed = result === null || passing !== null;
+  const line = result === null ? (phase as Playing).line : result.line;
+  const turnSeat = passing ?? (phase.kind === "playing" ? phase.turn : null);
+  const clockSeat = clockOf(table, room.view, looks, passing, at);
+  const hand = handPlay(room, table, passing, at);
+  const view: TableView = {
+    line: line.tiles,
+    first: table.line.first,
+    last: shownAsPlayed && table.line.lastEnd !== null ? (table.line.lastEnd === "left" ? 0 : line.tiles.length - 1) : null,
+    hands: turned(handsOf(table), you),
+    open: !shownAsPlayed,
+    turn: turnSeat === null ? null : tableSeat(turnSeat, you),
+    passing: passing === null ? null : tableSeat(passing, you),
+    ends: shownAsPlayed ? lineEnds(line) : null
+  };
+  return {
+    view,
+    seats: turned(looks, you),
+    self: you !== null,
+    round: game.round,
+    target: game.target,
+    totals: turned(game.totals, you),
+    verdict: result === null || passing !== null ? null : verdictOf(turnedResult(result, you)),
+    history: historyOf(table, you),
+    hand,
+    lastRound: phase.kind === "matchOver",
+    onward: { kind: "auto", seconds: secondsUntil(game.nextRoundAt ?? at, at) },
+    clock: clockSeat === null ? null : { seat: tableSeat(clockSeat.seat, you), seconds: clockSeat.seconds }
+  };
+}
+
+/** Each seat's tiles in the room's seats: the player's own face up, the others' as counts; every hand once the round is over. */
+function handsOf(table: HeldTable): Four<ShownHand> {
+  const phase = table.view.phase;
+  if (phase.kind !== "playing") return phase.result.hands;
+  const count = (seat: Seat): ShownHand => (seat === table.you && phase.hand !== undefined ? phase.hand : phase.handCounts[seat]);
+  return [count(0), count(1), count(2), count(3)];
+}
+
+/** Whether the turn is open for its seat at `at`: a round in play, no pass on the screen, the clock opened. */
+function openTurn(table: HeldTable, passing: Seat | null, at: number): Playing | null {
+  const phase = table.view.phase;
+  const clock = table.view.turnClock;
+  return phase.kind === "playing" && passing === null && clock !== undefined && at >= clock.opensAt ? phase : null;
+}
+
+/** The turn's clock on a seat whose person moves it; a bot's or an autopiloted seat is moved by the server. */
+function clockOf(table: HeldTable, room: RoomView, looks: Four<SeatLook>, passing: Seat | null, at: number): { readonly seat: Seat; readonly seconds: number } | null {
+  const phase = openTurn(table, passing, at);
+  const clock = table.view.turnClock;
+  if (phase === null || clock === undefined || room.seats[phase.turn].kind !== "human" || looks[phase.turn].auto) return null;
+  return { seat: phase.turn, seconds: secondsUntil(clock.endsAt, at) };
+}
+
+function handPlay(room: HeldRoom, table: HeldTable, passing: Seat | null, at: number): HandPlay {
+  const phase = openTurn(table, passing, at);
+  const own: Hand | undefined = phase?.hand;
+  if (phase === null || own === undefined || phase.turn !== table.you || room.moving !== null) {
+    return { playable: [], myTurn: false, picked: null };
+  }
+  const plays = legalPlays(own, phase.line);
+  return { playable: own.filter((tile: Tile) => plays.some((play) => tileEquals(play.tile, tile))), myTurn: true, picked: room.picked };
+}
+
+function turnedResult(result: RoundResult, you: Seat | null): RoundResult {
+  const hands = turned(result.hands, you);
+  return result.kind === "blockedTie" ? { ...result, hands } : { ...result, hands, winner: tableSeat(result.winner, you) };
+}
+
+function historyOf(table: HeldTable, you: Seat | null): readonly RoundRecord[] {
+  return table.view.gains.map((gain): RoundRecord => {
+    if (gain.seat === null) return { round: gain.round, kind: "blockedTie" };
+    const kind = table.endings[gain.round];
+    return { round: gain.round, kind: kind === "out" || kind === "blocked" ? kind : "won", winner: tableSeat(gain.seat, you), gain: gain.gain };
+  });
+}
+
+/** The match's places in the table's seats, once it is over; otherwise `null`. */
+export function roomPlaces(room: HeldRoom): readonly Place[] | null {
+  const table = room.table;
+  if (table === null || table.view.phase.kind !== "matchOver") return null;
+  const standings = table.view.phase.standings.map((seat) => tableSeat(seat, table.you));
+  return placesOf(standings, turned(table.view.totals, table.you));
+}
+
+/** The match's result is on the screen: the room shows it, and the last round's result has had its pause or the player asked for it. */
+export function resultShown(room: HeldRoom, now: number): boolean {
+  const table = room.table;
+  if (room.view.state !== "RESULT" || table === null || table.endedAt === null) return false;
+  const until = table.endedAt + table.passes.seats.length * CLASSIC_CONFIG.passPauseMs + CLASSIC_CONFIG.roundPauseMs;
+  return room.seenResult || now + table.offset >= until;
+}
