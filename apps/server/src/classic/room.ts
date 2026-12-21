@@ -87,7 +87,7 @@ export interface Abandoned {
 
 export type CloseReason = "owner_left" | "owner_gone" | "expired" | "maintenance" | "admin";
 
-interface RoomBase {
+export interface RoomBase {
   readonly id: string;
   /** The creator. Always registered (J20); always seated until the room closes or they leave a match. */
   readonly owner: PlayerId;
@@ -102,7 +102,7 @@ interface RoomBase {
 }
 
 /** When the owner's 10 s grace ends, if they are disconnected (J4); otherwise `null`. */
-interface OwnerPresence {
+export interface OwnerPresence {
   readonly ownerGoneAt: number | null;
 }
 

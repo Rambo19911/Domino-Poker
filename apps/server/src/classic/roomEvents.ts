@@ -1,16 +1,21 @@
 import type { CloseReason, Player, PlayerId, Seat } from "./room.js";
 
 /**
- * What can happen to a room, already parsed (`roomInput.ts`). Commands come
- * from a player; the rest come from the shell: a connection count that fell to
- * or rose from zero, a debit that settled, a timer, the table, an admin.
+ * What can happen to a room, already parsed (`roomInput.ts`). A command comes
+ * from a player and may be refused, with the refusal sent to that player. A
+ * signal comes from the shell and is never refused: a player's connection
+ * count fell to or rose from zero, a debit settled, a timer woke, the table
+ * finished, an admin or a deploy closed the room.
  */
+export type Command =
+  | { readonly type: "SIT"; readonly seat: Seat }
+  | { readonly type: "ADD_BOT"; readonly seat: Seat }
+  | { readonly type: "REMOVE_BOT"; readonly seat: Seat }
+  | { readonly type: "LEAVE" }
+  | { readonly type: "PLAY_AGAIN" };
+
 export type RoomEvent =
-  | { readonly type: "SIT"; readonly player: Player; readonly seat: Seat }
-  | { readonly type: "ADD_BOT"; readonly by: PlayerId; readonly seat: Seat }
-  | { readonly type: "REMOVE_BOT"; readonly by: PlayerId; readonly seat: Seat }
-  | { readonly type: "LEAVE"; readonly playerId: PlayerId }
-  | { readonly type: "PLAY_AGAIN"; readonly by: PlayerId }
+  | { readonly type: "COMMAND"; readonly player: Player; readonly command: Command }
   | { readonly type: "DISCONNECT"; readonly playerId: PlayerId }
   | { readonly type: "RECONNECT"; readonly playerId: PlayerId }
   /** The debit of `entryId` finished: `ok` = the fee was taken (07, `ENTRY_SETTLED`). */

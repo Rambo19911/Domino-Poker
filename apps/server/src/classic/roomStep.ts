@@ -1,0 +1,175 @@
+import { addBot, allReady, closeBeforeMatch, disconnect, entrySeat, isPreMatch, leave, rematchOrStart, removeBot, settleSeat, sit, type PreMatchRoom } from "./preMatch.js";
+import type { CloseReason, OpenSeat, Player, Room, ResultRoom, WaitingRoom } from "./room.js";
+import { ROOM_TIMES } from "./roomConfig.js";
+import type { Command, Effect, RoomEvent, Step } from "./roomEvents.js";
+import { closedRoom, refuse, same, step } from "./roomParts.js";
+
+/**
+ * The life of a Classic room (design 05, "Istabas dzīves cikls"): one pure
+ * function from a room, an event and the time to the next room and the
+ * effects the shell must carry out. No I/O, no timers, no randomness: the
+ * shell runs one room's events one at a time (07, "vienīgais rakstītājs").
+ *
+ * Each event goes to its handler, which looks at the room's state: that is
+ * the state × event table of design 05, a row per handler. `finish` then adds
+ * what follows from the change itself: the room's one timer, the broadcast,
+ * the close notice, and leave to forget a closed room that owes nothing.
+ */
+
+export type RegisteredPlayer = Player & { readonly registered: true };
+
+export interface NewRoom {
+  readonly id: string;
+  /** Guests cannot create rooms (J20). */
+  readonly owner: RegisteredPlayer;
+  readonly target: number;
+  readonly fee: number;
+}
+
+const FREE: OpenSeat = { kind: "free" };
+
+/** The creator sits at seat 0 at once (05, "Gaita" 3). */
+export function createRoom(input: NewRoom, now: number): Step<WaitingRoom> {
+  const draft = { id: input.id, owner: input.owner.id, target: input.target, fee: input.fee, entries: 0, matches: 0, abandoned: [] };
+  const taking = entrySeat(draft, input.owner, 0);
+  const room: WaitingRoom = {
+    ...draft,
+    entries: 1,
+    state: "WAITING",
+    seats: [taking.seat, FREE, FREE, FREE],
+    ownerGoneAt: null,
+    expiresAt: now + ROOM_TIMES.waitingMs
+  };
+  return { room, effects: [...taking.effects, { kind: "timer", at: room.expiresAt }, { kind: "changed" }] };
+}
+
+export function roomStep(room: Room, event: RoomEvent, now: number): Step<Room> {
+  return finish(room, onEvent(room, event, now));
+}
+
+function onEvent(room: Room, event: RoomEvent, now: number): Step<Room> {
+  switch (event.type) {
+    case "COMMAND":
+      return onCommand(room, event.player, event.command, now);
+    case "DISCONNECT":
+      return isPreMatch(room) ? disconnect(room, event.playerId, now) : same(room);
+    case "RECONNECT":
+      return onReconnect(room, event.playerId);
+    case "ENTRY_SETTLED":
+      return onSettled(room, event.entryId, event.ok, now);
+    case "TIMER":
+      return onTimer(room, now);
+    case "MATCH_ENDED":
+      return same(room);
+    case "CLOSE":
+      return close(room, event.reason);
+  }
+}
+
+function onCommand(room: Room, player: Player, command: Command, now: number): Step<Room> {
+  switch (command.type) {
+    case "SIT":
+      return room.state === "WAITING" ? sit(room, player, command.seat, now) : refuse(room, player.id, "wrong_state");
+    case "ADD_BOT":
+      return room.state === "WAITING" ? addBot(room, player, command.seat, now) : refuse(room, player.id, "wrong_state");
+    case "REMOVE_BOT":
+      return isPreMatch(room) ? removeBot(room, player, command.seat, now) : refuse(room, player.id, "wrong_state");
+    case "LEAVE":
+      return isPreMatch(room) ? leave(room, player.id, now) : refuse(room, player.id, "wrong_state");
+    case "PLAY_AGAIN":
+      return refuse(room, player.id, "wrong_state");
+  }
+}
+
+/** The owner back within the grace: the room goes on. Anyone else who reconnects has no seat to return to. */
+function onReconnect(room: Room, playerId: string): Step<Room> {
+  if ((isPreMatch(room) || room.state === "RESULT") && playerId === room.owner && room.ownerGoneAt !== null) {
+    return step({ ...room, ownerGoneAt: null });
+  }
+  return same(room);
+}
+
+/** A debit whose seat is gone is refunded if it went through (K9); otherwise it settles a reserved seat. */
+function onSettled(room: Room, entryId: string, ok: boolean, now: number): Step<Room> {
+  const owed = room.abandoned.find((one) => one.entryId === entryId);
+  if (owed !== undefined) {
+    const effects: readonly Effect[] = ok ? [{ kind: "refund", entryId, userId: owed.userId, amount: room.fee }] : [];
+    return step({ ...room, abandoned: room.abandoned.filter((one) => one !== owed) }, effects);
+  }
+  return room.state === "WAITING" || room.state === "REMATCH" ? settleSeat(room, entryId, ok, now) : same(room);
+}
+
+/** Closing beats leaving, leaving beats removing a bot, and all of them beat the countdown's end (07, "Sacensības"). */
+function onTimer(room: Room, now: number): Step<Room> {
+  if (!isPreMatch(room) && room.state !== "RESULT") {
+    return same(room);
+  }
+  return room.ownerGoneAt !== null && room.ownerGoneAt <= now ? close(room, "owner_gone") : whenDue(room, now);
+}
+
+function whenDue(room: PreMatchRoom | ResultRoom, now: number): Step<Room> {
+  switch (room.state) {
+    case "WAITING":
+      return room.expiresAt <= now ? close(room, "expired") : same(room);
+    case "COUNTDOWN":
+      return same(room);
+    case "REMATCH":
+      return rematchOrStart(room, [], now);
+    case "RESULT":
+      return same(room);
+  }
+}
+
+function close(room: Room, reason: CloseReason): Step<Room> {
+  if (isPreMatch(room)) {
+    return closeBeforeMatch(room, reason);
+  }
+  return room.state === "CLOSED" ? same(room) : step(closedRoom(room, reason));
+}
+
+/** When the room next needs a `TIMER`, if ever. */
+export function nextDeadline(room: Room): number | null {
+  switch (room.state) {
+    case "WAITING":
+      return earliest(room.expiresAt, room.ownerGoneAt);
+    case "COUNTDOWN":
+      return earliest(room.startsAt, room.ownerGoneAt);
+    case "REMATCH":
+      return earliest(allReady(room.seats) ? room.startsAt : null, room.ownerGoneAt);
+    case "RESULT":
+      return earliest(room.decideBy, room.ownerGoneAt);
+    default:
+      return null;
+  }
+}
+
+function earliest(a: number | null, b: number | null): number | null {
+  if (a === null || b === null) {
+    return a ?? b;
+  }
+  return Math.min(a, b);
+}
+
+function finish(prev: Room, done: Step<Room>): Step<Room> {
+  const next = done.room;
+  return { room: next, effects: [...done.effects, ...timerChange(prev, next), ...announce(prev, next)] };
+}
+
+function timerChange(prev: Room, next: Room): readonly Effect[] {
+  const at = nextDeadline(next);
+  return nextDeadline(prev) === at ? [] : [{ kind: "timer", at }];
+}
+
+/** `abandoned` is the room's own book-keeping; the seated and the viewers do not see it. */
+function viewChanged(prev: Room, next: Room): boolean {
+  return Object.entries(next).some(([key, value]) => key !== "abandoned" && Reflect.get(prev, key) !== value);
+}
+
+function announce(prev: Room, next: Room): readonly Effect[] {
+  if (next.state !== "CLOSED") {
+    return viewChanged(prev, next) ? [{ kind: "changed" }] : [];
+  }
+  const notice: readonly Effect[] = prev.state === "CLOSED" ? [] : [{ kind: "closed", reason: next.reason }];
+  const owesNothing = next.abandoned.length === 0 && (prev.state !== "CLOSED" || prev.abandoned.length > 0);
+  return owesNothing ? [...notice, { kind: "forget" }] : notice;
+}
