@@ -49,14 +49,20 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
       await mockCup(page, STATES.playing);
       await mockTable(page, frame);
       await page.goto("/");
-      const note = page.locator(".cupTableCenterCard");
+      // The table draws its desktop layout first and, a frame later, once it knows it is on
+      // a phone (useIsPhonePortrait starts false), throws it away and draws the phone's. The
+      // note measured is the phone's: the desktop one may be gone before it is measured.
+      const note = page.locator(".cupTableLayer[data-phone] .cupTableCenterCard");
       await expect(note).toBeVisible({ timeout: 60_000 });
-      const box = (await note.boundingBox())!;
+      const box = await note.boundingBox();
+      expect(box, "the note has a box").not.toBeNull();
+      if (box === null) return;
       const seats = page.locator(".mpmSideSeat .mpmProfile");
       await expect(seats).toHaveCount(2);
       for (const seat of await seats.all()) {
         const s = await seat.boundingBox();
-        if (s === null) continue;
+        expect(s, "the seat has a box").not.toBeNull();
+        if (s === null) return;
         const apart = box.x + box.width <= s.x || s.x + s.width <= box.x || box.y + box.height <= s.y || s.y + s.height <= box.y;
         expect(apart, `note ${JSON.stringify(box)} overlaps seat ${JSON.stringify(s)}`).toBe(true);
       }
