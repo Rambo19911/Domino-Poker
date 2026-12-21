@@ -120,6 +120,8 @@ async function soak(seed: number): Promise<void> {
   // The match ended and was settled once; the money balances.
   expect(world.memory.settled, `seed ${seed}`).toHaveLength(1);
   expect(world.memory.cancelled).toHaveLength(0);
+  // Nothing anyone did made a change of the room fail.
+  expect(world.logged.filter((line) => line.includes("failed")), `seed ${seed}`).toEqual([]);
   const fees = humans * FEE;
   expect(world.memory.balanced(), `seed ${seed}`).toEqual({ fees, out: fees });
   const record = world.memory.settled[0]!.record!;

@@ -285,6 +285,7 @@ describe("the room's chat (J6, J20)", () => {
     for (const client of [ann!, ben!, eve!, fay!, guest]) expect(client.lines().at(-1), client.id).toMatchObject({ text: "nice", author: { name: "eve", seat: null } });
     expect(world.live!.view(`${roomId}:m1`, null)!.autopilot).toEqual([false, false, false, false]);
     expect(eve!.errors()).toEqual([]);
+    expect(world.logged.filter((line) => line.includes("failed"))).toEqual([]);
   });
 });
 
