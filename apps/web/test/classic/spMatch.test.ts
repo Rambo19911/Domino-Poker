@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { chooseMove, legalPlays, type ClassicState, type Seat } from "@domino-poker/core/classic";
+import { chooseMove, CLASSIC_CONFIG, legalPlays, type ClassicState, type Seat } from "@domino-poker/core/classic";
 import { createSeededRng } from "@domino-poker/core/multiplayer";
 
-import { botTurn, HUMAN, spStep, startSpMatch, type SpAction, type SpMatch } from "../../lib/classic/spMatch";
+import { botTurn, HUMAN, pauseOf, playersTurn, spStep, startSpMatch, type SpAction, type SpMatch } from "../../lib/classic/spMatch";
 import { blocking, goingOut, humanToPlay, midRound, placed, tile } from "./fixtures";
 
 /**
@@ -159,6 +159,23 @@ describe("spStep: passes, the round's end and the match's end", () => {
     expect(play(turn, { type: "passShown" })).toBe(turn);
   });
 
+  it("ignores the player's taps while the others' passes are shown, though the turn is already back", () => {
+    // After the player's 5-6 the ends are 3 and 6: no bot can play, and the player can, with 3-4.
+    const start = midRound({
+      hands: [[tile(5, 6), tile(3, 4)], [tile(2, 2)], [tile(4, 4)], [tile(0, 0)]],
+      line: [placed(3, 1), placed(1, 5)],
+      plays: ["left", "right"]
+    });
+    const passing = play(start, { type: "tap", tile: tile(5, 6) });
+    expect(passing.beat).toEqual({ kind: "pass", seats: [1, 2, 3] });
+    expect(passing.game.phase).toMatchObject({ kind: "playing", turn: HUMAN });
+    expect(playersTurn(passing)).toBeNull();
+    expect(play(passing, { type: "tap", tile: tile(3, 4) })).toBe(passing);
+    const mine = play(passing, ...Array<SpAction>(3).fill({ type: "passShown" }));
+    expect(playersTurn(mine)).toBe(mine.game.phase);
+    expect(lineOf(play(mine, { type: "tap", tile: tile(3, 4) }))).toEqual([placed(4, 3), placed(3, 1), placed(1, 5), placed(5, 6)]);
+  });
+
   it("blocks the round after four passes: the passes first, then the result, and the history keeps it", () => {
     const passing = play(blocking([tile(2, 2)]), { type: "tap", tile: tile(0, 3) });
     expect(passing.beat).toEqual({ kind: "pass", seats: [1, 2, 3, 0] });
@@ -240,3 +257,24 @@ function nextAction(match: SpMatch, rng: () => number): SpAction {
   const plays = legalPlays(game.phase.hands[HUMAN], game.phase.line);
   return { type: "tap", tile: plays[Math.floor(rng() * plays.length)]!.tile };
 }
+
+describe("pauseOf: what the table waits for before it goes on by itself", () => {
+  it("shows each Pass for its pause, then the next seat", () => {
+    expect(pauseOf(play(humanToPlay(), { type: "tap", tile: tile(0, 3) }))).toEqual({ ms: CLASSIC_CONFIG.passPauseMs, action: { type: "passShown" } });
+  });
+
+  it("shows a round's result for its pause, then the next round", () => {
+    expect(pauseOf(play(goingOut([10, 0, 0, 0]), { type: "tap", tile: tile(5, 6) }))).toEqual({ ms: CLASSIC_CONFIG.roundPauseMs, action: { type: "next" } });
+  });
+
+  it("shows the last round's result for its pause, then the places, and waits on them", () => {
+    const last = play(goingOut([95, 0, 0, 0]), { type: "tap", tile: tile(5, 6) });
+    expect(pauseOf(last)).toEqual({ ms: CLASSIC_CONFIG.roundPauseMs, action: { type: "next" } });
+    expect(pauseOf(play(last, { type: "next" }))).toBeNull();
+  });
+
+  it("waits for nobody while someone is to play", () => {
+    expect(pauseOf(humanToPlay())).toBeNull();
+    expect(pauseOf(play(humanToPlay(), { type: "tap", tile: tile(5, 6) }))).toBeNull();
+  });
+});

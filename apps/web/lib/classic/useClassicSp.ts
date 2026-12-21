@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useReducer, useState } from "react";
-import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
 
 import { createBotThinker, type BotThinker } from "./botThinker";
-import { botTurn, spStep, startSpMatch, type SpAction, type SpMatch, type SpSettings } from "./spMatch";
+import { botTurn, pauseOf, spStep, startSpMatch, type SpAction, type SpMatch, type SpSettings } from "./spMatch";
 
 /** How long a bot seems to think before its tile goes down, so the player sees who played what. */
 export const BOT_PAUSE_MS = 800;
@@ -26,25 +25,18 @@ export function useClassicSp(
 
   useEffect(() => {
     const timers: ReturnType<typeof setTimeout>[] = [];
-    const after = (ms: number, action: SpAction) => timers.push(setTimeout(() => act(action), ms));
-    let live = true;
     const request = botTurn(match);
-    const { beat } = match;
+    const pause = pauseOf(match);
     if (request !== null) {
+      // The move goes down when both the pause and the thinking are done; leaving clears
+      // the pause, so a move worked out after that is never played.
       const paused = new Promise<void>((resolve) => timers.push(setTimeout(resolve, BOT_PAUSE_MS)));
       const thought = thinker.think({ view: request.view, level: request.level, seed: request.seed });
-      void Promise.all([thought, paused]).then(([play]) => {
-        if (live) act({ type: "bot", turnId: request.turnId, play });
-      });
-    } else if (beat.kind === "pass") {
-      after(CLASSIC_CONFIG.passPauseMs, { type: "passShown" });
-    } else if (beat.kind === "roundEnd" || (beat.kind === "matchEnd" && !beat.places)) {
-      after(CLASSIC_CONFIG.roundPauseMs, { type: "next" });
+      void Promise.all([thought, paused]).then(([play]) => act({ type: "bot", turnId: request.turnId, play }));
+    } else if (pause !== null) {
+      timers.push(setTimeout(() => act(pause.action), pause.ms));
     }
-    return () => {
-      live = false;
-      timers.forEach(clearTimeout);
-    };
+    return () => timers.forEach(clearTimeout);
   }, [match, thinker]);
 
   return { match, act };

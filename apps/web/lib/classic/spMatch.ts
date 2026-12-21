@@ -1,5 +1,6 @@
 import {
   applyClassicCommand,
+  CLASSIC_CONFIG,
   classicBotView,
   classicPlayerSnapshot,
   legalPlays,
@@ -10,6 +11,7 @@ import {
   type ClassicEvent,
   type ClassicState,
   type End,
+  type PlayingPhase,
   type Play,
   type RoundResult,
   type Seat,
@@ -127,13 +129,34 @@ export function botTurn(match: SpMatch): BotRequest | null {
   };
 }
 
+/**
+ * What the table waits for before it goes on by itself: each "Pass" is shown for
+ * `passPauseMs`, a round's result (the last one too, before the places) for
+ * `roundPauseMs`. Nothing while someone is to play or once the places are shown.
+ */
+export function pauseOf(match: SpMatch): { readonly ms: number; readonly action: SpAction } | null {
+  const { beat } = match;
+  if (beat.kind === "pass") return { ms: CLASSIC_CONFIG.passPauseMs, action: { type: "passShown" } };
+  if (beat.kind === "roundEnd" || (beat.kind === "matchEnd" && !beat.places)) {
+    return { ms: CLASSIC_CONFIG.roundPauseMs, action: { type: "next" } };
+  }
+  return null;
+}
+
+/**
+ * The round, when the player is to move: the turn is the player's and it is shown as
+ * such (not while the seats before are still shown passing). Otherwise `null`.
+ */
+export function playersTurn(match: SpMatch): PlayingPhase | null {
+  const { game, beat } = match;
+  return beat.kind === "turn" && game.phase.kind === "playing" && game.phase.turn === HUMAN ? game.phase : null;
+}
+
 /** The player's plays of this tile now: none, one, or one at each end. */
 function playsOf(match: SpMatch, tile: Tile): readonly Play[] {
-  const { game } = match;
-  if (match.beat.kind !== "turn" || game.phase.kind !== "playing" || game.phase.turn !== HUMAN) {
-    return [];
-  }
-  return legalPlays(game.phase.hands[HUMAN], game.phase.line).filter((p) => tileEquals(p.tile, tile));
+  const phase = playersTurn(match);
+  if (phase === null) return [];
+  return legalPlays(phase.hands[HUMAN], phase.line).filter((p) => tileEquals(p.tile, tile));
 }
 
 function tap(match: SpMatch, tile: Tile): SpMatch {

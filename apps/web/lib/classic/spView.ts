@@ -14,7 +14,7 @@ import {
 
 import { tileEquals } from "@domino-poker/core";
 
-import { HUMAN, type SpMatch } from "./spMatch";
+import { HUMAN, playersTurn, type SpMatch } from "./spMatch";
 
 /**
  * What the table shows of a match, derived and nothing else: the screen draws
@@ -71,12 +71,10 @@ function lastIndex(roundPlays: readonly End[], count: number): number | null {
 
 /** The player's tiles that can be played now: none unless it is the player's turn. */
 export function playableTiles(match: SpMatch): readonly Tile[] {
-  const { game, beat } = match;
-  if (beat.kind !== "turn" || game.phase.kind !== "playing" || game.phase.turn !== HUMAN) {
-    return [];
-  }
-  const plays = legalPlays(game.phase.hands[HUMAN], game.phase.line);
-  return game.phase.hands[HUMAN].filter((tile) => plays.some((play) => tileEquals(play.tile, tile)));
+  const phase = playersTurn(match);
+  if (phase === null) return [];
+  const plays = legalPlays(phase.hands[HUMAN], phase.line);
+  return phase.hands[HUMAN].filter((tile) => plays.some((play) => tileEquals(play.tile, tile)));
 }
 
 export type HandPips = readonly [number, number, number, number];
@@ -130,7 +128,7 @@ export interface Place {
 /** The places once the match is over and they are shown; otherwise `null`. */
 export function places(match: SpMatch): readonly Place[] | null {
   const { game, beat } = match;
-  if (game.phase.kind !== "matchOver" || beat.kind !== "matchEnd" || !beat.places) {
+  if (beat.kind !== "matchEnd" || !beat.places || game.phase.kind !== "matchOver") {
     return null;
   }
   return game.phase.standings.map((seat, index) => ({ place: index + 1, seat, total: game.totals[seat] }));
