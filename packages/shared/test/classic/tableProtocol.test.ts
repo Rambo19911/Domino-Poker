@@ -1,0 +1,95 @@
+import { applyClassicCommand, classicPlayerSnapshot, startClassicMatch, type ClassicEvent, type ClassicState } from "@domino-poker/core/classic";
+import { describe, expect, it } from "vitest";
+
+import { classicErrorCodes, classicServerMessageSchema } from "../../src/classic/protocol.js";
+
+/**
+ * The match at the table on the wire (slice 6c): `CLASSIC_STATE` (the table as
+ * it is), `CLASSIC_EVENT` (what happened, and the table after it) and
+ * `CLASSIC_CHAT` (lines of the room's chat). Built here from a real match of
+ * the core, so the schema is checked against what the engine produces.
+ */
+
+function started(): { readonly state: ClassicState; readonly events: readonly ClassicEvent[] } {
+  const start = startClassicMatch({ seed: "wire", target: 100 });
+  if (!start.ok) throw new Error("the match did not start");
+  return start;
+}
+
+/** A finished round: every seat moved by the clock until the first round is over. */
+function roundOver(): { readonly state: ClassicState; readonly events: readonly ClassicEvent[] } {
+  let { state } = started();
+  const events: ClassicEvent[] = [];
+  while (state.phase.kind === "playing") {
+    const result = applyClassicCommand(state, { type: "TIMEOUT", seat: state.phase.turn, turnId: state.turnId });
+    state = result.state;
+    events.push(...result.events);
+  }
+  return { state, events };
+}
+
+const AUTOPILOT = [false, true, false, false] as const;
+
+/** The table as the seat sees it: its own hand, the others' counts. */
+function seatView(state: ClassicState, seat: 0 | 1 | 2 | 3) {
+  const { target, round, turnId, totals, gains, phase } = classicPlayerSnapshot(state, seat);
+  return { matchId: "room:m1", target, round, turnId, totals, gains, phase, autopilot: AUTOPILOT, turnClock: { opensAt: 10, endsAt: 20_010 } };
+}
+
+const parse = (message: unknown) => classicServerMessageSchema.parse(message);
+
+describe("the Classic protocol: the match at the table", () => {
+  it("adds the table's three messages after the room's", () => {
+    const serverTypes = classicServerMessageSchema.options.map((option) => option.shape.type.value);
+    expect(serverTypes).toEqual(["CLASSIC_ROOMS", "CLASSIC_ROOM", "CLASSIC_ROOM_CLOSED", "CLASSIC_ERROR", "CLASSIC_STATE", "CLASSIC_EVENT", "CLASSIC_CHAT"]);
+  });
+
+  it("a seat is sent the table with its own hand; the schema keeps every field the engine gave", () => {
+    const { state } = started();
+    const message = { type: "CLASSIC_STATE", roomId: "room", serverNow: 5, you: 1, table: seatView(state, 1) };
+    expect(parse(message)).toEqual(message);
+  });
+
+  it("a spectator is sent the same table without a hand (J23)", () => {
+    const { state } = started();
+    const { hand: _hand, ...open } = seatView(state, 1).phase as Extract<ReturnType<typeof seatView>["phase"], { kind: "playing" }>;
+    const message = { type: "CLASSIC_STATE", roomId: "room", serverNow: 5, you: null, table: { ...seatView(state, 1), phase: open } };
+    const parsed = parse(message);
+    expect(parsed).toEqual(message);
+    expect(parsed.type === "CLASSIC_STATE" && parsed.table.phase.kind === "playing" && "hand" in parsed.table.phase).toBe(false);
+  });
+
+  it("an event message carries what happened, as the engine said it, and the table after it", () => {
+    const opening = started();
+    const message = { type: "CLASSIC_EVENT", roomId: "room", serverNow: 6, you: 0, events: opening.events, table: seatView(opening.state, 0) };
+    expect(parse(message)).toEqual(message);
+
+    const over = roundOver();
+    const { turnClock: _clock, ...between } = seatView(over.state, 2);
+    const after = { type: "CLASSIC_EVENT", roomId: "room", serverNow: 7, you: 2, events: over.events, table: { ...between, nextRoundAt: 99 } };
+    expect(parse(after)).toEqual(after);
+    expect(over.events.map((event) => event.type)).toContain("ROUND_ENDED");
+  });
+
+  it("refuses an event the engine never sends", () => {
+    const { state } = started();
+    const table = seatView(state, 0);
+    const played = { type: "PLAYED", seat: 0, tile: { side1: 6, side2: 6 }, end: "left", source: "cheat" };
+    expect(classicServerMessageSchema.safeParse({ type: "CLASSIC_EVENT", roomId: "r", serverNow: 1, you: 0, events: [played], table }).success).toBe(false);
+  });
+
+  it("a chat line names its author by name and seat, never by account", () => {
+    const line = { id: "c1", at: 3, text: "gl hf", author: { name: "Ann", seat: 0 } };
+    const spectator = { id: "c2", at: 4, text: "nice", author: { name: "Eve", seat: null } };
+    const message = { type: "CLASSIC_CHAT", roomId: "room", messages: [line, spectator] };
+    expect(parse(message)).toEqual(message);
+    const leaky = parse({ ...message, messages: [{ ...line, author: { ...line.author, userId: "u-1" } }] });
+    expect(leaky.type === "CLASSIC_CHAT" && leaky.messages[0]!.author).toEqual(line.author);
+  });
+
+  it("refuses a move or a line with a code a client can translate", () => {
+    for (const code of ["not_your_turn", "stale_turn", "illegal_play", "guests_cannot_chat", "chat_rate_limited", "chat_busy", "chat_bad_text"]) {
+      expect(classicErrorCodes, code).toContain(code);
+    }
+  });
+});

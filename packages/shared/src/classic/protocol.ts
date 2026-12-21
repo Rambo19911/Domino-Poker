@@ -11,8 +11,12 @@
  * second click on "Leave" that arrives after the account sat down elsewhere
  * would then leave the new room. With the room named it is refused instead.
  *
- * `CLASSIC_STATE`, `CLASSIC_EVENT` and the chat lines a client is sent belong to
- * the match at the table and are declared with it (slice 6c).
+ * The table (slice 6c) is sent as `CLASSIC_STATE` (the table as it is: on
+ * joining, viewing, reconnecting, or a change nothing happened in, such as an
+ * (A) mark) and `CLASSIC_EVENT` (what happened, and the table after it). Each
+ * carries the whole table, so a client never rebuilds it from events and a
+ * lost frame costs nothing but an animation. The design's `CLASSIC_CHAT`
+ * carries one line as it is said, or the lines so far to one who joins.
  */
 import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
 import { z } from "zod";
@@ -97,7 +101,21 @@ export const classicErrorCodes = [
   "has_open_room",
   "rate_limited",
   /** A move or a chat line for a room with no match the connection can play or talk at. */
-  "not_playing"
+  "not_playing",
+  /** A move when another seat is to move, or between rounds. */
+  "not_your_turn",
+  /** A move for a turn that is over (K12): a copy of a move, or one the clock beat. */
+  "stale_turn",
+  /** A tile the seat does not hold, or one that fits no open end (R6). */
+  "illegal_play",
+  /** J20. */
+  "guests_cannot_chat",
+  /** One line per author per interval, as at a cup table. */
+  "chat_rate_limited",
+  /** The whole table has said all it may in this second. */
+  "chat_busy",
+  /** Empty, or nothing left once cut. */
+  "chat_bad_text"
 ] as const;
 export type ClassicErrorCode = (typeof classicErrorCodes)[number];
 
@@ -157,13 +175,106 @@ const roomSummary = z.object({
 
 export type ClassicRoomSummary = z.infer<typeof roomSummary>;
 
+// ---- the match at the table (slice 6c) ----
+
+const tile = z.object({ side1: pip, side2: pip });
+const placedTile = z.object({ left: pip, right: pip });
+const line = z.object({ tiles: z.array(placedTile).readonly() });
+const four = <T extends z.ZodType>(item: T) => z.tuple([item, item, item, item]).readonly();
+const hand = z.array(tile).readonly();
+const hands = four(hand);
+const totals = four(z.number().int());
+const pipFlags = z.tuple([z.boolean(), z.boolean(), z.boolean(), z.boolean(), z.boolean(), z.boolean(), z.boolean()]).readonly();
+/** 1st place first, each seat once (R12). */
+const standings = z.array(seat).length(4).readonly();
+
+const roundResult = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("out"), winner: seat, gain: z.number().int(), hands, line }),
+  z.object({ kind: z.literal("blocked"), winner: seat, gain: z.number().int(), hands, line }),
+  z.object({ kind: z.literal("blockedTie"), hands, line })
+]);
+
+const roundGain = z.object({ round: z.number().int(), seat: seat.nullable(), gain: z.number().int() });
+
+/**
+ * A round in play. `hand` is the receiver's own and is sent to its seat only:
+ * a spectator's table has no `hand` at all (J23). Everyone sees the line, how
+ * many tiles each holds and on which numbers each passed (R7, public).
+ */
+const playingPhase = z.object({
+  kind: z.literal("playing"),
+  hand: hand.optional(),
+  handCounts: four(z.number().int()),
+  line,
+  turn: seat,
+  passesInRow: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+  lead: seat,
+  passedOn: four(pipFlags)
+});
+
+/** A round or the match is over: every hand is open (01, "Ko spēlētājs redz"). */
+const tablePhase = z.discriminatedUnion("kind", [
+  playingPhase,
+  z.object({ kind: z.literal("roundOver"), result: roundResult, nextLead: seat }),
+  z.object({ kind: z.literal("matchOver"), result: roundResult, standings })
+]);
+
+const tableView = z.object({
+  matchId: z.string(),
+  target: z.number().int(),
+  round: z.number().int(),
+  /** The turn a move is for (`CLASSIC_PLAY.turnId`). */
+  turnId: z.number().int(),
+  totals,
+  gains: z.array(roundGain).readonly(),
+  phase: tablePhase,
+  /** (A): the server plays this seat for its person now, who is away (J15) or let the clock run out three times in a row (K7). */
+  autopilot: four(z.boolean()),
+  /** `playing`: the turn's clock (J18) opens once the passes are shown and runs out at `endsAt`; then the server moves for the seat. */
+  turnClock: z.object({ opensAt: z.number(), endsAt: z.number() }).optional(),
+  /** `roundOver`: when the next round is dealt. */
+  nextRoundAt: z.number().optional()
+});
+
+export type ClassicTableView = z.infer<typeof tableView>;
+
+/** The engine's events, as it says them: none of them holds a hand still in play. */
+const classicEvent = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("ROUND_STARTED"), round: z.number().int(), lead: seat }),
+  z.object({ type: z.literal("PLAYED"), seat, tile, end: z.enum(["left", "right"]), source: z.enum(["player", "timeout", "opening"]) }),
+  z.object({ type: z.literal("PASSED"), seat }),
+  z.object({ type: z.literal("ROUND_ENDED"), round: z.number().int(), result: roundResult, totals }),
+  z.object({ type: z.literal("MATCH_ENDED"), standings, totals })
+]);
+
+export type ClassicTableEvent = z.infer<typeof classicEvent>;
+
+/** A line of the room's chat. The author is named as the room shows them, with their seat or `null` for one who only views. */
+const chatLine = z.object({
+  id: z.string(),
+  at: z.number(),
+  text: z.string(),
+  author: z.object({ name: z.string(), seat: seat.nullable() })
+});
+
+export type ClassicChatLine = z.infer<typeof chatLine>;
+
+/** `you`: the receiver's seat, whose hand the table shows; `null` for a spectator. */
+const atTable = { roomId, serverNow: z.number(), you: seat.nullable(), table: tableView };
+
 export const classicServerMessageSchema = z.discriminatedUnion("type", [
   /** The whole list, to a connection that subscribed: rooms with a free seat first, newest first. */
   z.object({ type: z.literal("CLASSIC_ROOMS"), serverNow: z.number(), rooms: z.array(roomSummary).readonly() }),
   /** A room as it is now, to its seated and its viewers. `you`: the receiver's seat, if they hold one. */
   z.object({ type: z.literal("CLASSIC_ROOM"), serverNow: z.number(), room: roomView, you: seat.nullable() }),
   z.object({ type: z.literal("CLASSIC_ROOM_CLOSED"), roomId, reason: z.enum(classicCloseReasons) }),
-  z.object({ type: z.literal("CLASSIC_ERROR"), code: z.enum(classicErrorCodes), roomId: roomId.optional() })
+  z.object({ type: z.literal("CLASSIC_ERROR"), code: z.enum(classicErrorCodes), roomId: roomId.optional() }),
+  /** The table as it is now, to its seated and its viewers. */
+  z.object({ type: z.literal("CLASSIC_STATE"), ...atTable }),
+  /** What just happened at the table, in order, and the table after it. */
+  z.object({ type: z.literal("CLASSIC_EVENT"), ...atTable, events: z.array(classicEvent).readonly() }),
+  /** One new line, or the lines so far to a connection that joins the room. */
+  z.object({ type: z.literal("CLASSIC_CHAT"), roomId, messages: z.array(chatLine).readonly() })
 ]);
 
 export type ClassicServerMessage = z.infer<typeof classicServerMessageSchema>;
