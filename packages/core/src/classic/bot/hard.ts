@@ -37,13 +37,12 @@ interface Unseen {
  * nevar dot.
  */
 export function sampleHands(view: ClassicBotView, rng: MultiplayerRng): Hands | undefined {
-  const fits = (tile: Tile, seat: Seat): boolean =>
-    seat !== view.seat && !view.passedOn[seat][tile.side1] && !view.passedOn[seat][tile.side2];
+  const fits = (tile: Tile, seat: Seat): boolean => !view.passedOn[seat][tile.side1] && !view.passedOn[seat][tile.side2];
   const unseen: Unseen[] = shuffled(FULL_SET.filter((tile) => !seen(view, tile)), rng)
     .map((tile) => ({ tile, seats: SEATS.filter((seat) => fits(tile, seat)) }))
     .sort((a, b) => a.seats.length - b.seats.length);
   const room: Room = [...view.handCounts];
-  room[view.seat] = 0;
+  room[view.seat] = 0; // mana roka ir zināma: man neiedala neko
   const held: Held = [[], [], [], []];
   held[view.seat] = [...view.hand];
   return deal(unseen, 0, room, held, rng) ? held : undefined;

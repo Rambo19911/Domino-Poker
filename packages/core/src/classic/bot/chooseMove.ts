@@ -13,7 +13,8 @@ export type BotLevel = "easy" | "normal" | "hard";
  */
 export function chooseMove(view: ClassicBotView, level: BotLevel, rng: MultiplayerRng): Play {
   if (level === "easy") {
-    return view.plays[Math.floor(rng() * view.plays.length)] ?? view.plays[0];
+    const pick = Math.floor(rng() * view.plays.length);
+    return view.plays.reduce((chosen, play, index) => (index === pick ? play : chosen));
   }
   return level === "normal" ? normalMove(view) : hardMove(view, rng);
 }
