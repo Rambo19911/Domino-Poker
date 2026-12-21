@@ -148,7 +148,6 @@ export const en = {
   chatEmpty: "No messages yet.",
   chatWatcher: "watching",
   chatGuest: "Guests can read the chat. Sign in to write.",
-  chatWatchers: "Only players at the table can write.",
 
   closedOwnerLeft: "The room was closed by its owner.",
   closedOwnerGone: "The room was closed: its owner did not come back.",

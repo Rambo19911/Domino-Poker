@@ -31,6 +31,10 @@ const classicMessages = { en, lv, et, lt, pl, de, fr, es, sv, no, fi, da, it, nl
 
 export type ClassicTexts = Translate<ClassicMessages>;
 
+export function classicMessagesOf(locale: Locale): ClassicMessages {
+  return classicMessages[locale];
+}
+
 export function classicTexts(locale: Locale): ClassicTexts {
   return translator<ClassicMessages>(locale, classicMessages[locale]);
 }
