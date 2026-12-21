@@ -15,6 +15,8 @@ import { serverPort } from "./ports";
 // server is played by the test: `/auth/me` and the account's Classic statistics.
 
 test.skip(!CLASSIC_RUN, CLASSIC_RUN_NOTE);
+// Rounds are played whole here, beside the other Classic specs' open pages: like theirs, the time allowed is for a busy computer.
+test.setTimeout(120_000);
 
 const SIZES = [
   { name: "computer", width: 1280, height: 720 },
