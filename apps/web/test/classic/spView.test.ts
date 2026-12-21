@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { spStep, startSpMatch, type SpAction, type SpMatch } from "../../lib/classic/spMatch";
-import { places, playableTiles, tableView, verdict } from "../../lib/classic/spView";
+import { places, playableTiles, spScene, tableView, verdict } from "../../lib/classic/spView";
 import { humanToPlay, midRound, placed, tile } from "./fixtures";
 
 /** What the table shows of a match: the line, the hands, whose turn, the passes and the round's result. */
@@ -138,5 +138,38 @@ describe("places", () => {
   it("is nothing before the match is over", () => {
     expect(places(humanToPlay())).toBeNull();
     expect(places(startSpMatch({ level: "easy", target: 50, seed: "p" }))).toBeNull();
+  });
+});
+
+describe("spScene", () => {
+  const me = { name: "Marta", avatarUrl: "/a.webp", title: "Rookie" };
+
+  it("seats the player at the bottom as themselves, and the bots as AI 1–3, nobody on autopilot", () => {
+    const scene = spScene(humanToPlay(), me);
+    expect(scene.seats.map((look) => look.person.name)).toEqual(["Marta", "AI 1", "AI 2", "AI 3"]);
+    expect(scene.seats[0].person).toBe(me);
+    expect(scene.seats.some((look) => look.auto)).toBe(false);
+    expect(scene.self).toBe(true);
+  });
+
+  it("is the player's turn with the tiles that fit, moved on by the player's word and with no clock", () => {
+    const scene = spScene(humanToPlay(), me);
+    expect(scene.hand.myTurn).toBe(true);
+    expect(scene.hand.playable).toEqual(playableTiles(humanToPlay()));
+    expect(scene.hand.picked).toBeNull();
+    expect(scene.onward).toEqual({ kind: "button" });
+    expect(scene.clock).toBeNull();
+    expect(scene.lastRound).toBe(false);
+    expect(spScene(play(humanToPlay(), { type: "tap", tile: tile(3, 5) }), me).hand.picked).toEqual(tile(3, 5));
+  });
+
+  it("is not the player's turn while a bot is to move", () => {
+    expect(spScene(play(humanToPlay(), { type: "tap", tile: tile(5, 6) }), me).hand.myTurn).toBe(false);
+  });
+
+  it("knows the last round's result leads to the match's places", () => {
+    const scene = spScene(goingOut([96, 0, 0, 0]), me);
+    expect(scene.lastRound).toBe(true);
+    expect(spScene(goingOut([0, 0, 0, 0]), me).lastRound).toBe(false);
   });
 });

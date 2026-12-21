@@ -1,7 +1,7 @@
 import type { Hand, Tile } from "@domino-poker/core/classic";
 import { tileEquals } from "@domino-poker/core";
 
-import type { Verdict } from "../../lib/classic/spView";
+import type { Onward, Verdict } from "../../lib/classic/scene";
 import type { VerdictWords } from "../../lib/classic/tableWords";
 import type { TablePlaces } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
@@ -62,6 +62,19 @@ export function ClassicHand({
   );
 }
 
+/** A hand only its owner sees: as many backs as it holds, where the hand's tiles go (a spectator's view of the bottom seat). */
+export function HandBacks({ count, places }: { readonly count: number; readonly places: TablePlaces }) {
+  const { cx, y, tile, gap } = places.hand;
+  const left = cx - (count * tile + (count - 1) * gap) / 2;
+  return (
+    <div className="classicHand" aria-hidden="true">
+      {Array.from({ length: count }, (_, i) => (
+        <span key={i} className="classicBack classicHandBack" style={{ left: left + i * (tile + gap), top: y, width: tile, height: 2 * tile }} />
+      ))}
+    </div>
+  );
+}
+
 /** "Your turn", or "Choose an end" while a picked tile waits for its end. */
 export function TurnPill({ places, choosing, t }: { readonly places: TablePlaces; readonly choosing: boolean; readonly t: ClassicTexts }) {
   const { x, y, h, fromRight } = places.pill;
@@ -72,12 +85,17 @@ export function TurnPill({ places, choosing, t }: { readonly places: TablePlaces
   );
 }
 
-/** The round's result in the hand's place: who won and why, the gain as an addition, and on to the next. */
+/**
+ * The round's result in the hand's place: who won and why, the gain as an addition,
+ * and what comes next: a button on to the next round (or to the match's result), or
+ * the seconds until the next round is dealt by itself.
+ */
 export function ClassicVerdict({
   verdict,
   words,
   places,
   last,
+  onward,
   onNext,
   t
 }: {
@@ -85,6 +103,7 @@ export function ClassicVerdict({
   readonly words: VerdictWords;
   readonly places: TablePlaces;
   readonly last: boolean;
+  readonly onward: Onward;
   readonly onNext: () => void;
   readonly t: ClassicTexts;
 }) {
@@ -96,9 +115,15 @@ export function ClassicVerdict({
         {words.sum === null ? null : <p className="classicSum">{words.sum}</p>}
       </div>
       {verdict.kind === "blockedTie" ? null : <div className="classicGain">+{verdict.gain}</div>}
-      <button type="button" className="classicNext" onClick={onNext}>
-        {last ? t("seeResult") : t("nextRound")}
-      </button>
+      {last || onward.kind === "button" ? (
+        <button type="button" className="classicNext" onClick={onNext}>
+          {last ? t("seeResult") : t("nextRound")}
+        </button>
+      ) : (
+        <span className="classicNext classicNextIn" role="timer">
+          {t("nextRoundIn", { seconds: onward.seconds })}
+        </span>
+      )}
     </section>
   );
 }

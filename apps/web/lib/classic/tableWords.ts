@@ -1,17 +1,22 @@
-import type { Locale } from "../i18n";
-import type { RoundRecord } from "./spMatch";
-import type { TableView, Verdict } from "./spView";
-import { joinNames, type ClassicTexts } from "./texts";
 import type { Seat } from "@domino-poker/core/classic";
+
+import type { Locale } from "../i18n";
+import type { Four, RoundRecord, TableView, Verdict } from "./scene";
+import { joinNames, type ClassicTexts } from "./texts";
 
 /**
  * The words the table writes: the round's result, the open ends, the rounds so far.
- * The player is "you" (or their own name on a seat); a bot is "AI 1"–"AI 3".
+ * A seat is named as the table names it; seat 0 is "you" when it is the player's own.
  */
 
-/** A seat's name: the player's own, or the bot's. */
-export function seatName(seat: Seat, me: string): string {
-  return seat === 0 ? me : `AI ${seat}`;
+export interface SeatNames {
+  readonly names: Four<string>;
+  /** Seat 0 is the player's own. */
+  readonly self: boolean;
+}
+
+function isYou(who: SeatNames, seat: Seat): boolean {
+  return who.self && seat === 0;
 }
 
 export interface VerdictWords {
@@ -22,18 +27,19 @@ export interface VerdictWords {
   readonly sum: string | null;
 }
 
-export function verdictWords(verdict: Verdict, t: ClassicTexts, locale: Locale, me: string): VerdictWords {
+export function verdictWords(verdict: Verdict, t: ClassicTexts, locale: Locale, who: SeatNames): VerdictWords {
   if (verdict.kind === "blockedTie") {
-    const names = joinNames(locale, verdict.tied.map((seat) => seatName(seat, me)));
+    const names = joinNames(locale, verdict.tied.map((seat) => who.names[seat]));
     return { title: t("blocked"), reason: t("tieReason", { names, pips: verdict.lowest }), sum: null };
   }
   const sum = t("addition", { sum: verdict.addends.map(String).join(" + "), gain: verdict.gain });
-  const mine = verdict.winner === 0;
+  const mine = isYou(who, verdict.winner);
+  const name = who.names[verdict.winner];
   if (verdict.kind === "out") {
-    return { title: mine ? t("youWentOut") : t("wentOut", { name: seatName(verdict.winner, me) }), reason: null, sum };
+    return { title: mine ? t("youWentOut") : t("wentOut", { name }), reason: null, sum };
   }
   const pips = verdict.pips[verdict.winner];
-  const reason = mine ? t("blockedReasonYou", { pips }) : t("blockedReason", { name: seatName(verdict.winner, me), pips });
+  const reason = mine ? t("blockedReasonYou", { pips }) : t("blockedReason", { name, pips });
   return { title: t("blocked"), reason, sum };
 }
 
@@ -47,9 +53,16 @@ export function endsWords(view: TableView, t: ClassicTexts): string | null {
 }
 
 /** A finished round in the side panel's list. */
-export function roundWords(record: RoundRecord, t: ClassicTexts, me: string): string {
+export function roundWords(record: RoundRecord, t: ClassicTexts, who: SeatNames): string {
   if (record.kind === "blockedTie") return t("noWinner");
-  const mine = record.winner === 0;
-  if (record.kind === "out") return mine ? t("youWentOut") : t("wentOut", { name: seatName(record.winner, me) });
-  return mine ? t("youLowest") : t("lowest", { name: seatName(record.winner, me) });
+  const mine = isYou(who, record.winner);
+  const name = who.names[record.winner];
+  switch (record.kind) {
+    case "out":
+      return mine ? t("youWentOut") : t("wentOut", { name });
+    case "blocked":
+      return mine ? t("youLowest") : t("lowest", { name });
+    case "won":
+      return mine ? t("youWonRound") : t("wonRound", { name });
+  }
 }

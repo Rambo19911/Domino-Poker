@@ -1,0 +1,139 @@
+import { handPips, type Hand, type Hands, type Pip, type PlacedTile, type RoundResult, type Seat, type Tile } from "@domino-poker/core/classic";
+
+/**
+ * What the Classic table draws, whoever runs the match: the single-player
+ * match in the browser (`spView`) or a room's match on the server
+ * (`rooms/roomScene`). Plain data; the table's components draw it and send
+ * back what the player does.
+ *
+ * Seats here are the table's own: seat 0 is the one at the bottom, the
+ * player's own in a match they play; then clockwise, as the room's seats run.
+ */
+
+export type Four<T> = readonly [T, T, T, T];
+
+/** A seat's tiles as the table shows them: face up, or only how many, face down. */
+export type ShownHand = Hand | number;
+
+export interface TableView {
+  readonly line: readonly PlacedTile[];
+  /** Index in `line` of the round's first tile (0 for an empty line). */
+  readonly first: number;
+  /** Index in `line` of the tile played last, lit while the round goes on; otherwise `null`. */
+  readonly last: number | null;
+  readonly hands: Four<ShownHand>;
+  /** Every hand face up: the round is over and its result is shown. */
+  readonly open: boolean;
+  /** Whose ring is lit: the seat to play, or the seat passing. */
+  readonly turn: Seat | null;
+  /** The seat that "Pass" is shown over. */
+  readonly passing: Seat | null;
+  /** The numbers at the two open ends while the round is played; `null` before its first tile and after it. */
+  readonly ends: { readonly left: Pip; readonly right: Pip } | null;
+}
+
+export type HandPips = Four<number>;
+
+/** How the round ended, with every hand's pips: what the round's result writes out. */
+export type Verdict =
+  | {
+      readonly kind: "out" | "blocked";
+      readonly winner: Seat;
+      readonly gain: number;
+      readonly pips: HandPips;
+      /** The other three hands' pips, in seat order: the gain written as an addition (R10). */
+      readonly addends: readonly number[];
+    }
+  | {
+      readonly kind: "blockedTie";
+      readonly pips: HandPips;
+      /** The seats that share the lowest hand (R9). */
+      readonly tied: readonly Seat[];
+      readonly lowest: number;
+    };
+
+export const SEATS: Four<Seat> = [0, 1, 2, 3];
+
+/** A round's result as the table tells it. */
+export function verdictOf(result: RoundResult): Verdict {
+  const pips = handsPips(result.hands);
+  if (result.kind === "blockedTie") {
+    const lowest = Math.min(...pips);
+    return { kind: "blockedTie", pips, lowest, tied: SEATS.filter((seat) => pips[seat] === lowest) };
+  }
+  const addends = SEATS.filter((seat) => seat !== result.winner).map((seat) => pips[seat]);
+  return { kind: result.kind, winner: result.winner, gain: result.gain, pips, addends };
+}
+
+function handsPips(hands: Hands): HandPips {
+  return [handPips(hands[0]), handPips(hands[1]), handPips(hands[2]), handPips(hands[3])];
+}
+
+/**
+ * One finished round, for the side panel's list. `won`: someone won it, and the
+ * client did not see how (it joined the match later).
+ */
+export type RoundRecord =
+  | { readonly round: number; readonly kind: "out" | "blocked" | "won"; readonly winner: Seat; readonly gain: number }
+  | { readonly round: number; readonly kind: "blockedTie" };
+
+/** One line of the match's result: the place (R12), the seat and its points. */
+export interface Place {
+  readonly place: number;
+  readonly seat: Seat;
+  readonly total: number;
+}
+
+/** The places of a match that is over: its standings (1st first) with each seat's points. */
+export function placesOf(standings: readonly Seat[], totals: Four<number>): readonly Place[] {
+  return standings.map((seat, index) => ({ place: index + 1, seat, total: totals[seat] }));
+}
+
+/** The player's look on a seat: as Domino Poker draws it (`PlayerSeat`, `humanProfileOf`). */
+export interface Person {
+  readonly name: string;
+  readonly avatarUrl: string | null;
+  readonly title: string | null;
+}
+
+/** Who sits at each seat, and whether the server plays it for its person now: (A). */
+export interface SeatLook {
+  readonly person: Person;
+  readonly auto: boolean;
+}
+
+/** What the player can do with their hand now. */
+export interface HandPlay {
+  /** The tiles that can be played now: none unless it is the player's turn. */
+  readonly playable: readonly Tile[];
+  readonly myTurn: boolean;
+  /** A tile picked to choose its end. */
+  readonly picked: Tile | null;
+}
+
+/** How the table moves on from a round's result: on the player's word, or by itself in `seconds`. */
+export type Onward = { readonly kind: "button" } | { readonly kind: "auto"; readonly seconds: number };
+
+export interface TableScene {
+  readonly view: TableView;
+  readonly seats: Four<SeatLook>;
+  /** Seat 0 is the player's own: the table says "you" for it. */
+  readonly self: boolean;
+  readonly round: number;
+  readonly target: number;
+  readonly totals: Four<number>;
+  readonly verdict: Verdict | null;
+  readonly history: readonly RoundRecord[];
+  readonly hand: HandPlay;
+  /** The verdict is the match's last round's: what comes next is the result. */
+  readonly lastRound: boolean;
+  readonly onward: Onward;
+  /** The turn's clock: whose it is and the seconds left; none while it does not run. */
+  readonly clock: { readonly seat: Seat; readonly seconds: number } | null;
+}
+
+/** The seats' names, in the table's seats. */
+export function namesOf(scene: Pick<TableScene, "seats">): Four<string> {
+  const [a, b, c, d] = scene.seats;
+  return [a.person.name, b.person.name, c.person.name, d.person.name];
+}

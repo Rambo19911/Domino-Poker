@@ -1,44 +1,44 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { Hand, Seat } from "@domino-poker/core/classic";
 
-import type { Verdict } from "../../lib/classic/spView";
+import type { Person, SeatLook, ShownHand, Verdict } from "../../lib/classic/scene";
 import { stackRects, type BotSeatPlace, type Rect, type Stack } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
 import { HiddenTile } from "../DominoTileView";
+import { AutoPlayMark } from "../mp/AutoPlayMark";
 import { ClassicTile } from "./ClassicTile";
+
+export type { Person };
 
 /** A rectangle of the table as a style. */
 export function box(r: Rect): CSSProperties {
   return { left: r.x, top: r.y, width: r.w, height: r.h };
 }
 
-/** The player's look on a seat: as Domino Poker draws it (`PlayerSeat`, `humanProfileOf`). */
-export interface Person {
-  readonly name: string;
-  readonly avatarUrl: string | null;
-  readonly title: string | null;
-}
-
 /**
  * A profile circle as the Domino Poker table draws it (`PlayerProfile`): the avatar if
  * the account has one, the name at the bottom, the title under it; the ring lit on the
- * seat's turn. Under the name: "Pass", or the hand's pips at the round's end.
+ * seat's turn; (A) on its edge while the server plays the seat for its person.
+ * Under the name: "Pass", the turn's seconds, or the hand's pips at the round's end.
  */
 export function Profile({
   person,
   place,
   active,
   chip,
-  count
+  count,
+  auto = false
 }: {
   readonly person: Person;
   readonly place: Rect;
   readonly active: boolean;
   readonly chip: ReactNode;
   readonly count: number | null;
+  readonly auto?: boolean;
 }) {
   return (
     <div className="playerProfileWrap classicProfile" style={box(place)}>
+      <AutoPlayMark status={auto ? "auto_play" : "active"} />
       <div className={`playerProfile${person.avatarUrl ? " hasAvatar" : ""}${active ? " active" : ""}`}>
         {person.avatarUrl ? <img className="profileAvatarImage" src={person.avatarUrl} alt="" aria-hidden="true" /> : null}
         <div className="profileBottom">
@@ -56,20 +56,30 @@ export function Profile({
   );
 }
 
-/** "Pass" over a seat that cannot play, or what its hand gave at the round's end. */
+/** "Pass" over a seat that cannot play, the seconds left on its turn, or what its hand gave at the round's end. */
 export function SeatChip({
   seat,
   passing,
   verdict,
+  seconds = null,
   t
 }: {
   readonly seat: Seat;
   readonly passing: boolean;
   readonly verdict: Verdict | null;
+  /** The turn's clock, on the seat whose turn it is. */
+  readonly seconds?: number | null;
   readonly t: ClassicTexts;
 }) {
   if (passing) {
     return <span className="classicChip pass">{t("pass")}</span>;
+  }
+  if (seconds !== null) {
+    return (
+      <span className="classicChip clock" role="timer" aria-label={t("secondsLeft", { seconds })}>
+        {seconds}s
+      </span>
+    );
   }
   if (verdict === null) return null;
   if (verdict.kind !== "blockedTie" && verdict.winner === seat) {
@@ -100,7 +110,7 @@ export function OpenTiles({ hand, stack }: { readonly hand: Hand; readonly stack
   });
 }
 
-/** A bot's tiles face down: the Domino Poker stack on a computer, small backs on a phone. */
+/** Tiles face down: the Domino Poker stack on a computer, small backs on a phone. */
 function Backs({ count, place, phone }: { readonly count: number; readonly place: BotSeatPlace; readonly phone: boolean }) {
   return stackRects(place.backs, count).map((r, i) =>
     phone ? (
@@ -111,9 +121,18 @@ function Backs({ count, place, phone }: { readonly count: number; readonly place
   );
 }
 
-/** A bot's seat: its profile and its tiles, face down while the round is played and open after it. */
-export function BotSeat({
+/** How many tiles a hand shown on the table holds. */
+export function countOf(hand: ShownHand): number {
+  return typeof hand === "number" ? hand : hand.length;
+}
+
+/**
+ * Another seat: its profile and its tiles, face down while the round is played and
+ * open after it.
+ */
+export function OtherSeat({
   seat,
+  look,
   place,
   hand,
   open,
@@ -122,23 +141,19 @@ export function BotSeat({
   chip
 }: {
   readonly seat: 1 | 2 | 3;
+  readonly look: SeatLook;
   readonly place: BotSeatPlace;
-  readonly hand: Hand;
+  readonly hand: ShownHand;
   readonly open: boolean;
   readonly active: boolean;
   readonly phone: boolean;
   readonly chip: ReactNode;
 }) {
+  const faceUp = open && typeof hand !== "number";
   return (
     <div className="classicSeat" data-seat={seat}>
-      <Profile
-        person={{ name: `AI ${seat}`, avatarUrl: null, title: null }}
-        place={place.profile}
-        active={active}
-        chip={chip}
-        count={phone && !open ? hand.length : null}
-      />
-      {open ? <OpenTiles hand={hand} stack={place.open} /> : <Backs count={hand.length} place={place} phone={phone} />}
+      <Profile person={look.person} place={place.profile} active={active} chip={chip} count={phone && !faceUp ? countOf(hand) : null} auto={look.auto} />
+      {faceUp ? <OpenTiles hand={hand} stack={place.open} /> : <Backs count={countOf(hand)} place={place} phone={phone} />}
     </div>
   );
 }

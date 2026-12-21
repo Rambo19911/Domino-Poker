@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { TableView } from "../../lib/classic/spView";
-import { endsWords, roundWords, seatName, verdictWords } from "../../lib/classic/tableWords";
+import type { TableView } from "../../lib/classic/scene";
+import { endsWords, roundWords, verdictWords, type SeatNames } from "../../lib/classic/tableWords";
 import { classicTexts } from "../../lib/classic/texts";
 
 /** The table's words, in English and Latvian, as the player reads them. */
@@ -11,15 +11,14 @@ const lv = classicTexts("lv");
 const view = (part: Partial<TableView>): TableView =>
   ({ line: [], first: 0, last: null, hands: [[], [], [], []], open: false, turn: 0, passing: null, ends: null, ...part }) as TableView;
 
-describe("seatName", () => {
-  it("is the player's name for seat 0 and AI 1–3 for the bots", () => {
-    expect([0, 1, 2, 3].map((seat) => seatName(seat as 0, "You"))).toEqual(["You", "AI 1", "AI 2", "AI 3"]);
-  });
-});
+const you: SeatNames = { names: ["You", "AI 1", "AI 2", "AI 3"], self: true };
+const tu: SeatNames = { names: ["Tu", "AI 1", "AI 2", "AI 3"], self: true };
+/** A spectator's table: nobody is "you". */
+const watched: SeatNames = { names: ["Anna", "Ben", "AI 3", "Cleo"], self: false };
 
 describe("verdictWords", () => {
   it("writes a bot going out, with the gain as an addition", () => {
-    expect(verdictWords({ kind: "out", winner: 2, gain: 34, pips: [12, 9, 0, 13], addends: [12, 9, 13] }, en, "en", "You")).toEqual({
+    expect(verdictWords({ kind: "out", winner: 2, gain: 34, pips: [12, 9, 0, 13], addends: [12, 9, 13] }, en, "en", you)).toEqual({
       title: "AI 2 went out",
       reason: null,
       sum: "12 + 9 + 13 = 34"
@@ -27,27 +26,27 @@ describe("verdictWords", () => {
   });
 
   it("writes the player going out", () => {
-    expect(verdictWords({ kind: "out", winner: 0, gain: 5, pips: [0, 1, 2, 2], addends: [1, 2, 2] }, lv, "lv", "Tu").title).toBe("Tu izgāji");
+    expect(verdictWords({ kind: "out", winner: 0, gain: 5, pips: [0, 1, 2, 2], addends: [1, 2, 2] }, lv, "lv", tu).title).toBe("Tu izgāji");
   });
 
   it("writes why a blocked round went to the lowest hand", () => {
-    expect(verdictWords({ kind: "blocked", winner: 2, gain: 30, pips: [10, 8, 6, 12], addends: [10, 8, 12] }, en, "en", "You")).toEqual({
+    expect(verdictWords({ kind: "blocked", winner: 2, gain: 30, pips: [10, 8, 6, 12], addends: [10, 8, 12] }, en, "en", you)).toEqual({
       title: "Blocked",
       reason: "Nobody can play. Lowest hand wins: AI 2 with 6.",
       sum: "10 + 8 + 12 = 30"
     });
-    expect(verdictWords({ kind: "blocked", winner: 0, gain: 30, pips: [6, 8, 10, 12], addends: [8, 10, 12] }, en, "en", "You").reason).toBe(
+    expect(verdictWords({ kind: "blocked", winner: 0, gain: 30, pips: [6, 8, 10, 12], addends: [8, 10, 12] }, en, "en", you).reason).toBe(
       "Nobody can play. Lowest hand wins: you, with 6."
     );
   });
 
   it("names who shared the lowest hand when nobody won", () => {
-    expect(verdictWords({ kind: "blockedTie", pips: [12, 9, 15, 9], tied: [1, 3], lowest: 9 }, en, "en", "You")).toEqual({
+    expect(verdictWords({ kind: "blockedTie", pips: [12, 9, 15, 9], tied: [1, 3], lowest: 9 }, en, "en", you)).toEqual({
       title: "Blocked",
       reason: "Nobody can play. Lowest hand is shared: AI 1 and AI 3 with 9. No points this round.",
       sum: null
     });
-    expect(verdictWords({ kind: "blockedTie", pips: [9, 9, 15, 9], tied: [0, 1, 3], lowest: 9 }, lv, "lv", "Tu").reason).toBe(
+    expect(verdictWords({ kind: "blockedTie", pips: [9, 9, 15, 9], tied: [0, 1, 3], lowest: 9 }, lv, "lv", tu).reason).toBe(
       "Neviens nevar likt. Mazākā roka ir vairākiem: Tu, AI 1 un AI 3 ar 9. Šajā raundā punktu nav."
     );
   });
@@ -67,10 +66,22 @@ describe("endsWords", () => {
 
 describe("roundWords", () => {
   it("writes each kind of finished round", () => {
-    expect(roundWords({ round: 1, kind: "out", winner: 2, gain: 28 }, en, "You")).toBe("AI 2 went out");
-    expect(roundWords({ round: 1, kind: "out", winner: 0, gain: 28 }, en, "You")).toBe("You went out");
-    expect(roundWords({ round: 2, kind: "blocked", winner: 1, gain: 20 }, en, "You")).toBe("Blocked: AI 1's hand was lowest");
-    expect(roundWords({ round: 2, kind: "blocked", winner: 0, gain: 20 }, en, "You")).toBe("Blocked: your hand was lowest");
-    expect(roundWords({ round: 3, kind: "blockedTie" }, en, "You")).toBe("Blocked: no winner");
+    expect(roundWords({ round: 1, kind: "out", winner: 2, gain: 28 }, en, you)).toBe("AI 2 went out");
+    expect(roundWords({ round: 1, kind: "out", winner: 0, gain: 28 }, en, you)).toBe("You went out");
+    expect(roundWords({ round: 2, kind: "blocked", winner: 1, gain: 20 }, en, you)).toBe("Blocked: AI 1's hand was lowest");
+    expect(roundWords({ round: 2, kind: "blocked", winner: 0, gain: 20 }, en, you)).toBe("Blocked: your hand was lowest");
+    expect(roundWords({ round: 3, kind: "blockedTie" }, en, you)).toBe("Blocked: no winner");
+  });
+
+  it("names a round won in a way the client did not see, as won", () => {
+    expect(roundWords({ round: 1, kind: "won", winner: 0, gain: 10 }, en, you)).toBe("You won the round");
+    expect(roundWords({ round: 1, kind: "won", winner: 3, gain: 10 }, en, watched)).toBe("Cleo won the round");
+  });
+
+  it("never says you to a spectator, whose bottom seat is someone else's", () => {
+    expect(roundWords({ round: 1, kind: "out", winner: 0, gain: 10 }, en, watched)).toBe("Anna went out");
+    expect(verdictWords({ kind: "blocked", winner: 0, gain: 30, pips: [6, 8, 10, 12], addends: [8, 10, 12] }, en, "en", watched).reason).toBe(
+      "Nobody can play. Lowest hand wins: Anna with 6."
+    );
   });
 });

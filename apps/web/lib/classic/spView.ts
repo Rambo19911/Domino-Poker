@@ -1,42 +1,14 @@
-import {
-  handPips,
-  legalPlays,
-  lineEnds,
-  type ClassicPhase,
-  type End,
-  type Hands,
-  type Line,
-  type Pip,
-  type PlacedTile,
-  type Seat,
-  type Tile
-} from "@domino-poker/core/classic";
+import { legalPlays, lineEnds, type ClassicPhase, type End, type Hands, type Line, type Seat, type Tile } from "@domino-poker/core/classic";
 
 import { tileEquals } from "@domino-poker/core";
 
+import { placesOf, verdictOf, type Four, type Person, type Place, type SeatLook, type TableScene, type TableView, type Verdict } from "./scene";
 import { HUMAN, playersTurn, type SpMatch } from "./spMatch";
 
 /**
- * What the table shows of a match, derived and nothing else: the screen draws
- * this, the step function (`spMatch`) decides it.
+ * What the table shows of a single-player match, derived and nothing else: the
+ * screen draws this, the step function (`spMatch`) decides it.
  */
-
-export interface TableView {
-  readonly line: readonly PlacedTile[];
-  /** Index in `line` of the round's first tile (0 for an empty line). */
-  readonly first: number;
-  /** Index in `line` of the tile played last, lit while the round goes on; otherwise `null`. */
-  readonly last: number | null;
-  readonly hands: Hands;
-  /** Every hand face up: the round is over and its result is shown. */
-  readonly open: boolean;
-  /** Whose ring is lit: the seat to play, or the seat passing. */
-  readonly turn: Seat | null;
-  /** The seat that "Pass" is shown over. */
-  readonly passing: Seat | null;
-  /** The numbers at the two open ends while the round is played; `null` before its first tile and after it. */
-  readonly ends: { readonly left: Pip; readonly right: Pip } | null;
-}
 
 export function tableView(match: SpMatch): TableView {
   const { game, beat, roundPlays } = match;
@@ -77,52 +49,12 @@ export function playableTiles(match: SpMatch): readonly Tile[] {
   return phase.hands[HUMAN].filter((tile) => plays.some((play) => tileEquals(play.tile, tile)));
 }
 
-export type HandPips = readonly [number, number, number, number];
-
-/** How the round ended, with every hand's pips: what the round's result writes out. */
-export type Verdict =
-  | {
-      readonly kind: "out" | "blocked";
-      readonly winner: Seat;
-      readonly gain: number;
-      readonly pips: HandPips;
-      /** The other three hands' pips, in seat order: the gain written as an addition (R10). */
-      readonly addends: readonly number[];
-    }
-  | {
-      readonly kind: "blockedTie";
-      readonly pips: HandPips;
-      /** The seats that share the lowest hand (R9). */
-      readonly tied: readonly Seat[];
-      readonly lowest: number;
-    };
-
 export function verdict(match: SpMatch): Verdict | null {
   const { game, beat } = match;
   if (game.phase.kind === "playing" || beat.kind === "pass") {
     return null;
   }
-  const { result } = game.phase;
-  const pips = handsPips(result.hands);
-  if (result.kind === "blockedTie") {
-    const lowest = Math.min(...pips);
-    return { kind: "blockedTie", pips, lowest, tied: SEATS.filter((seat) => pips[seat] === lowest) };
-  }
-  const addends = SEATS.filter((seat) => seat !== result.winner).map((seat) => pips[seat]);
-  return { kind: result.kind, winner: result.winner, gain: result.gain, pips, addends };
-}
-
-const SEATS: readonly Seat[] = [0, 1, 2, 3];
-
-function handsPips(hands: Hands): HandPips {
-  return [handPips(hands[0]), handPips(hands[1]), handPips(hands[2]), handPips(hands[3])];
-}
-
-/** One line of the match's result: the place (R12), the seat and its points. */
-export interface Place {
-  readonly place: number;
-  readonly seat: Seat;
-  readonly total: number;
+  return verdictOf(game.phase.result);
 }
 
 /** The places once the match is over and they are shown; otherwise `null`. */
@@ -131,5 +63,35 @@ export function places(match: SpMatch): readonly Place[] | null {
   if (beat.kind !== "matchEnd" || !beat.places || game.phase.kind !== "matchOver") {
     return null;
   }
-  return game.phase.standings.map((seat, index) => ({ place: index + 1, seat, total: game.totals[seat] }));
+  return placesOf(game.phase.standings, game.totals);
+}
+
+/** The single-player seats: the player at the bottom, the bots AI 1–3 as Domino Poker names them. */
+export function spSeats(me: Person): Four<SeatLook> {
+  const bot = (seat: Seat): SeatLook => ({ person: { name: `AI ${seat}`, avatarUrl: null, title: null }, auto: false });
+  return [{ person: me, auto: false }, bot(1), bot(2), bot(3)];
+}
+
+/** The whole table of a single-player match, for the table's components. */
+export function spScene(match: SpMatch, me: Person): TableScene {
+  const { game, beat } = match;
+  const view = tableView(match);
+  return {
+    view,
+    seats: spSeats(me),
+    self: true,
+    round: game.round,
+    target: game.target,
+    totals: game.totals,
+    verdict: verdict(match),
+    history: match.history,
+    hand: {
+      playable: playableTiles(match),
+      myTurn: beat.kind === "turn" && view.turn === HUMAN && game.phase.kind === "playing",
+      picked: beat.kind === "turn" ? beat.picked : null
+    },
+    lastRound: beat.kind === "matchEnd",
+    onward: { kind: "button" },
+    clock: null
+  };
 }

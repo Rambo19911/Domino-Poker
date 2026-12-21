@@ -19,6 +19,8 @@ import {
 } from "@domino-poker/core/classic";
 import { tileEquals } from "@domino-poker/core";
 
+import type { RoundRecord } from "./scene";
+
 /**
  * A Classic Domino match against three bots in the browser (slice 4): no server,
  * no rewards. A pure step function over the engine (`C/classic`): the screen
@@ -40,10 +42,6 @@ export interface SpSettings {
   readonly seed: string;
 }
 
-/** One finished round, for the side panel's list. */
-export type RoundRecord =
-  | { readonly round: number; readonly kind: "out" | "blocked"; readonly winner: Seat; readonly gain: number }
-  | { readonly round: number; readonly kind: "blockedTie" };
 
 /** What the table is showing now, and so what comes next. */
 export type Beat =

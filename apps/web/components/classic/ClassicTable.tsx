@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import type { End, Tile } from "@domino-poker/core/classic";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { layoutLine } from "../../lib/classic/layoutLine";
-import { HUMAN, type SpAction, type SpMatch } from "../../lib/classic/spMatch";
-import { places as standingsOf, playableTiles, tableView, verdict as verdictOf, type Place } from "../../lib/classic/spView";
-import { seatName, verdictWords } from "../../lib/classic/tableWords";
+import { namesOf, type Place, type TableScene } from "../../lib/classic/scene";
+import { type SpAction, type SpMatch } from "../../lib/classic/spMatch";
+import { places as standingsOf, spScene } from "../../lib/classic/spView";
+import { verdictWords, type SeatNames } from "../../lib/classic/tableWords";
 import { DESKTOP, phonePlaces, type TablePlaces } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
 import type { AudioSettings } from "../../lib/useAudioSettings";
@@ -15,21 +17,32 @@ import { ExitDialog, ExitIcon } from "../GameDialogs";
 import { IconButton } from "../ui/IconButton";
 import { Presence } from "../usePresence";
 import { WinnerGif } from "../WinnerGif";
-import { ClassicHand, ClassicVerdict, TurnPill } from "./ClassicMySeat";
+import { ClassicHand, ClassicVerdict, HandBacks, TurnPill } from "./ClassicMySeat";
 import { ClassicLine } from "./ClassicLine";
 import { ClassicPanel } from "./ClassicPanel";
-import { BotSeat, box, OpenTiles, Profile, SeatChip, type Person } from "./ClassicSeats";
-import { useTableViewport } from "./useTableViewport";
+import { box, OpenTiles, OtherSeat, Profile, SeatChip, type Person } from "./ClassicSeats";
+import { useTableViewport, type TableViewport } from "./useTableViewport";
 
 export const CLASSIC_EMBLEM_SRC = "/assets/images/classic-domino.webp";
 
 const STAGE = { width: DESKTOP.width, height: DESKTOP.height };
 
+/** The window, and where everything sits at the table in it: the stage on a computer, the phone table on a phone. */
+export function useTablePlaces(): { readonly viewport: TableViewport; readonly at: TablePlaces } {
+  const viewport = useTableViewport();
+  const at: TablePlaces = useMemo(
+    () => (viewport.phone ? phonePlaces(viewport.width, viewport.height) : DESKTOP),
+    [viewport.phone, viewport.width, viewport.height]
+  );
+  return { viewport, at };
+}
+
 /**
  * The Classic Domino table (prototype `classic-table.html`): on a computer the Domino
  * Poker stage with the line snaking across its centre and the score where its info
- * panel is; on an upright phone the prototype's phone table. It draws the match and
- * sends what the player does; the match itself is `useClassicSp`'s.
+ * panel is; on an upright phone the prototype's phone table. This is the
+ * single-player table: it draws the match and sends what the player does; the
+ * match itself is `useClassicSp`'s.
  */
 export function ClassicTable({
   match,
@@ -52,44 +65,98 @@ export function ClassicTable({
   readonly onPlayAgain: () => void;
   readonly onLeave: () => void;
 }) {
-  const viewport = useTableViewport();
-  const at: TablePlaces = useMemo(
-    () => (viewport.phone ? phonePlaces(viewport.width, viewport.height) : DESKTOP),
-    [viewport.phone, viewport.width, viewport.height]
-  );
+  const { viewport, at } = useTablePlaces();
   const [leaving, setLeaving] = useState(false);
   const standings = standingsOf(match);
+  const scene = spScene(match, me);
   const askToLeave = () => {
     audio.play("uiClick");
     if (standings === null) setLeaving(true);
     else onLeave();
   };
 
-  const table = <TableContent match={match} act={act} at={at} me={me} t={t} locale={locale} phone={viewport.phone} onLeave={askToLeave} labels={labels} />;
   return (
-    <main className="gameShell spRoomBg classicScreen" data-phone={viewport.phone || undefined} aria-label={t("tableLabel")}>
+    <TableShell
+      viewport={viewport}
+      at={at}
+      label={t("tableLabel")}
+      room="sp"
+      exitLabel={labels.exit}
+      onExit={askToLeave}
+      outside={
+        <>
+          <Presence open={leaving}>
+            <ExitDialog audio={audio} labels={labels} onCancel={() => setLeaving(false)} onExit={onLeave} />
+          </Presence>
+          <Presence open={standings !== null}>
+            <MatchResult standings={standings ?? []} who={{ names: namesOf(scene), self: true }} t={t} onPlayAgain={onPlayAgain} onLeave={onLeave} />
+          </Presence>
+        </>
+      }
+    >
+      <TableContent
+        scene={scene}
+        at={at}
+        t={t}
+        locale={locale}
+        phone={viewport.phone}
+        onTap={(tile) => act({ type: "tap", tile })}
+        onEnd={(end) => act({ type: "end", end })}
+        onNext={() => act({ type: "next" })}
+      />
+    </TableShell>
+  );
+}
+
+/**
+ * The page a Classic table stands on: the stage scaled to the window on a computer
+ * with the exit in the corner, the phone table with its own leave button on a
+ * phone. `room`: the single-player room's background, or the multiplayer one's.
+ * `outside`: what is drawn over the page, not scaled with the table (dialogs).
+ */
+export function TableShell({
+  viewport,
+  at,
+  label,
+  room,
+  exitLabel,
+  onExit,
+  outside,
+  children
+}: {
+  readonly viewport: TableViewport;
+  readonly at: TablePlaces;
+  readonly label: string;
+  readonly room: "sp" | "mp";
+  readonly exitLabel: string;
+  readonly onExit: () => void;
+  readonly outside?: ReactNode;
+  readonly children: ReactNode;
+}) {
+  return (
+    <main className={`gameShell ${room === "sp" ? "spRoomBg" : "mpRoomBg"} classicScreen`} data-phone={viewport.phone || undefined} aria-label={label}>
       {viewport.phone ? (
         <div className="classicPhone" style={{ "--k": at.k } as CSSProperties}>
-          {table}
+          {children}
+          {at.leave === null ? null : (
+            <button type="button" className="mpmLeaveButton classicLeave" style={box(at.leave)} aria-label={exitLabel} onClick={onExit}>
+              <ExitIcon />
+            </button>
+          )}
         </div>
       ) : (
-        <Stage width={viewport.width} height={viewport.height}>
-          {table}
-        </Stage>
+        <>
+          <Stage width={viewport.width} height={viewport.height}>
+            {children}
+          </Stage>
+          <div className="safeControls">
+            <IconButton className="exitButton" label={exitLabel} onClick={onExit}>
+              <ExitIcon />
+            </IconButton>
+          </div>
+        </>
       )}
-      {viewport.phone ? null : (
-        <div className="safeControls">
-          <IconButton className="exitButton" label={labels.exit} onClick={askToLeave}>
-            <ExitIcon />
-          </IconButton>
-        </div>
-      )}
-      <Presence open={leaving}>
-        <ExitDialog audio={audio} labels={labels} onCancel={() => setLeaving(false)} onExit={onLeave} />
-      </Presence>
-      <Presence open={standings !== null}>
-        <MatchResult standings={standings ?? []} me={me.name} t={t} onPlayAgain={onPlayAgain} onLeave={onLeave} />
-      </Presence>
+      {outside}
     </main>
   );
 }
@@ -114,109 +181,127 @@ function Stage({ width, height, children }: { readonly width: number; readonly h
   );
 }
 
-function TableContent({
-  match,
-  act,
+/**
+ * Everything on the table during a match: the emblem and the line, the seats, the
+ * player's hand (or a seat's backs for a spectator), the round's result, the side
+ * panel. It draws a scene and sends back what the player does.
+ */
+export function TableContent({
+  scene,
   at,
-  me,
   t,
   locale,
   phone,
-  onLeave,
-  labels
+  onTap,
+  onEnd,
+  onNext
 }: {
-  readonly match: SpMatch;
-  readonly act: (action: SpAction) => void;
+  readonly scene: TableScene;
   readonly at: TablePlaces;
-  readonly me: Person;
   readonly t: ClassicTexts;
   readonly locale: Locale;
   readonly phone: boolean;
-  readonly onLeave: () => void;
-  readonly labels: AppStrings;
+  readonly onTap: (tile: Tile) => void;
+  readonly onEnd: (end: End) => void;
+  readonly onNext: () => void;
 }) {
-  const view = tableView(match);
+  const { view, verdict, hand, seats } = scene;
   const layout = useMemo(() => layoutLine(view.line, view.first, at.line), [view.line, view.first, at.line]);
-  const verdict = verdictOf(match);
-  const { beat } = match;
-  const myTurn = beat.kind === "turn" && view.turn === HUMAN && match.game.phase.kind === "playing";
-  const picked = beat.kind === "turn" ? beat.picked : null;
-  const chip = (seat: 0 | 1 | 2 | 3) => <SeatChip seat={seat} passing={view.passing === seat} verdict={verdict} t={t} />;
+  const who: SeatNames = { names: namesOf(scene), self: scene.self };
+  const chip = (seat: 0 | 1 | 2 | 3) => (
+    <SeatChip seat={seat} passing={view.passing === seat} verdict={verdict} seconds={scene.clock?.seat === seat ? scene.clock.seconds : null} t={t} />
+  );
+  const bottom = view.hands[0];
   return (
     <>
       <img className="classicEmblem" src={CLASSIC_EMBLEM_SRC} alt="" aria-hidden="true" style={box(at.emblem)} />
-      <ClassicLine layout={layout} last={view.last} choosing={picked !== null} onEnd={(end) => act({ type: "end", end })} t={t} />
+      <ClassicLine layout={layout} last={view.last} choosing={hand.picked !== null} onEnd={onEnd} t={t} />
       {([1, 2, 3] as const).map((seat) => (
-        <BotSeat key={seat} seat={seat} place={at.seats[seat]} hand={view.hands[seat]} open={view.open} active={view.turn === seat} phone={phone} chip={chip(seat)} />
-      ))}
-      <Profile person={me} place={at.me} active={view.turn === HUMAN} chip={chip(HUMAN)} count={null} />
-      {verdict === null ? (
-        <ClassicHand
-          hand={view.hands[HUMAN]}
-          places={at}
-          playable={playableTiles(match)}
-          myTurn={myTurn}
-          picked={picked}
-          onTap={(tile) => act({ type: "tap", tile })}
-          t={t}
+        <OtherSeat
+          key={seat}
+          seat={seat}
+          look={seats[seat]}
+          place={at.seats[seat]}
+          hand={view.hands[seat]}
+          open={view.open}
+          active={view.turn === seat}
+          phone={phone}
+          chip={chip(seat)}
         />
+      ))}
+      <Profile person={seats[0].person} place={at.me} active={view.turn === 0} chip={chip(0)} count={null} auto={seats[0].auto} />
+      {verdict === null ? (
+        typeof bottom === "number" ? (
+          <HandBacks count={bottom} places={at} />
+        ) : (
+          <ClassicHand hand={bottom} places={at} playable={hand.playable} myTurn={hand.myTurn} picked={hand.picked} onTap={onTap} t={t} />
+        )
       ) : (
         <>
-          <OpenTiles hand={view.hands[HUMAN]} stack={at.myOpen} />
+          {typeof bottom === "number" ? null : <OpenTiles hand={bottom} stack={at.myOpen} />}
           <ClassicVerdict
             verdict={verdict}
-            words={verdictWords(verdict, t, locale, me.name)}
+            words={verdictWords(verdict, t, locale, who)}
             places={at}
-            last={beat.kind === "matchEnd"}
-            onNext={() => act({ type: "next" })}
+            last={scene.lastRound}
+            onward={scene.onward}
+            onNext={onNext}
             t={t}
           />
         </>
       )}
-      {myTurn ? <TurnPill places={at} choosing={picked !== null} t={t} /> : null}
-      <ClassicPanel match={match} view={view} verdict={verdict} places={at} me={me.name} t={t} />
+      {hand.myTurn ? <TurnPill places={at} choosing={hand.picked !== null} t={t} /> : null}
+      <ClassicPanel scene={scene} places={at} t={t} />
       {at.roundNo === null ? null : (
         <div className="classicRoundNo" style={box(at.roundNo)} aria-hidden="true">
-          {match.game.round}
+          {scene.round}
         </div>
-      )}
-      {at.leave === null ? null : (
-        <button type="button" className="mpmLeaveButton classicLeave" style={box(at.leave)} aria-label={labels.exit} onClick={onLeave}>
-          <ExitIcon />
-        </button>
       )}
     </>
   );
 }
 
-/** The match's places (R12), as the Domino Poker game's end lists them, and what next. */
+/** A match's places (R12) as the Domino Poker game's end lists them. */
+export function Standings({ standings, who }: { readonly standings: readonly Place[]; readonly who: SeatNames }) {
+  return (
+    <dl className="finalScores">
+      {standings.map((line) => (
+        <div className={line.place === 1 ? "winnerRow" : ""} key={line.seat} data-seat={line.seat}>
+          <WinnerGif place={line.place} className="finalScorePlace" />
+          <dt>{who.names[line.seat]}</dt>
+          <dd>{line.total}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Who won the match, as its result's banner says it. */
+export function winnerLine(standings: readonly Place[], who: SeatNames, t: ClassicTexts): string {
+  const winner = standings[0];
+  if (winner === undefined) return t("gameOver");
+  return who.self && winner.seat === 0 ? t("youWin") : t("wins", { name: who.names[winner.seat] });
+}
+
+/** The single-player match's places, and what next. */
 function MatchResult({
   standings,
-  me,
+  who,
   t,
   onPlayAgain,
   onLeave
 }: {
   readonly standings: readonly Place[];
-  readonly me: string;
+  readonly who: SeatNames;
   readonly t: ClassicTexts;
   readonly onPlayAgain: () => void;
   readonly onLeave: () => void;
 }) {
-  const winner = standings[0];
   return (
     <Dialog ariaLabelledBy="classic-result-title" className="alertDialog summaryDialog classicResult" onEscape={onLeave}>
       <h2 id="classic-result-title">{t("gameOver")}</h2>
-      <div className="winnerBanner">{winner === undefined || winner.seat === HUMAN ? t("youWin") : t("wins", { name: seatName(winner.seat, me) })}</div>
-      <dl className="finalScores">
-        {standings.map((line) => (
-          <div className={line.place === 1 ? "winnerRow" : ""} key={line.seat} data-seat={line.seat}>
-            <WinnerGif place={line.place} className="finalScorePlace" />
-            <dt>{seatName(line.seat, me)}</dt>
-            <dd>{line.total}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="winnerBanner">{winnerLine(standings, who, t)}</div>
+      <Standings standings={standings} who={who} />
       <div className="dialogActions">
         <button className="textButton" type="button" onClick={onLeave}>
           {t("backToLobby")}
