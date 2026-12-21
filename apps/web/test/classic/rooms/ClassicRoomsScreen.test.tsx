@@ -241,7 +241,7 @@ describe("the match", () => {
     expect(screen.getByText("20s")).toBeTruthy();
     click("Play 6-3");
     expect(sent().filter((frame) => frame.type === "CLASSIC_PLAY")).toEqual([
-      { type: "CLASSIC_PLAY", roomId: "room-1", turnId: 5, tile: { side1: 6, side2: 3 }, end: "right" }
+      { type: "CLASSIC_PLAY", roomId: "room-1", turnId: 5, tile: { side1: 6, side2: 3 }, end: "left" }
     ]);
     expect(screen.queryByText("Your turn")).toBeNull();
   });

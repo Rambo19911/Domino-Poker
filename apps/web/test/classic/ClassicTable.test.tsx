@@ -9,7 +9,7 @@ import { spStep, type SpAction, type SpMatch } from "../../lib/classic/spMatch";
 import { classicTexts } from "../../lib/classic/texts";
 import { getAppStrings } from "../../lib/i18n";
 import type { AudioSettings } from "../../lib/useAudioSettings";
-import { blocking, goingOut, humanToPlay, tile } from "./fixtures";
+import { blocking, goingOut, humanToPlay, midRound, placed, tile } from "./fixtures";
 
 /**
  * The Classic table as the player uses it: tapping tiles, choosing an end, reading a
@@ -95,6 +95,19 @@ describe("ClassicTable: the player's turn", () => {
     expect(seat(1).querySelector(".playerProfile")!.className).toContain("active");
     // The panel says what the next player must match.
     expect(screen.getByText("Play a 3 or a 6")).toBeTruthy();
+  });
+
+  it("asks nothing when both ends show the same number, as after the opening 6-6: the tile goes down at once", () => {
+    const afterOpening = midRound({
+      hands: [[tile(3, 6), tile(0, 1)], [tile(1, 1)], [tile(2, 2)], [tile(4, 4)]],
+      line: [placed(6, 6)],
+      plays: ["left"]
+    });
+    render(<Table initial={afterOpening} />);
+    click("Play 3-6");
+    expect(lineTiles()).toEqual(["3-6", "6-6"]);
+    expect(screen.queryByText("Choose an end")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Place at the/ })).toBeNull();
   });
 
   it("asks for the end when the tile fits both, and plays it at the end the player taps", () => {

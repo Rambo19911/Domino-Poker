@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chooseMove, CLASSIC_CONFIG, legalPlays, type ClassicState, type Seat } from "@domino-poker/core/classic";
+import { applyClassicCommand, chooseMove, CLASSIC_CONFIG, legalPlays, type ClassicState, type Seat } from "@domino-poker/core/classic";
 import { createSeededRng } from "@domino-poker/core/multiplayer";
 
 import { botTurn, HUMAN, pauseOf, playersTurn, spStep, startSpMatch, type SpAction, type SpMatch } from "../../lib/classic/spMatch";
@@ -77,15 +77,18 @@ describe("spStep: the player's own turn", () => {
     expect(play(picked, { type: "tap", tile: tile(3, 5) }).beat).toEqual({ kind: "turn", picked: null });
   });
 
-  it("plays a tile that fits both ends at once when both ends show the same number: the two are the same play", () => {
+  it("plays a tile that fits both ends at once when both ends show the same number, where the clock's bot would put it", () => {
     const start = midRound({
       hands: [[tile(2, 6), tile(0, 1)], [tile(1, 1)], [tile(3, 3)], [tile(6, 6)]],
       line: [placed(2, 5), placed(5, 2)],
       plays: ["left", "right"]
     });
     const match = play(start, { type: "tap", tile: tile(2, 6) });
-    expect(lineOf(match)).toEqual([placed(2, 5), placed(5, 2), placed(2, 6)]);
-    expect(match.lastEnd).toBe("right");
+    expect(lineOf(match)).toEqual([placed(6, 2), placed(2, 5), placed(5, 2)]);
+    expect(match.lastEnd).toBe("left");
+    // One rule for the seat: the engine's own move for it (R13) lays the same line.
+    const byClock = applyClassicCommand(start.game, { type: "TIMEOUT", seat: HUMAN, turnId: start.game.turnId });
+    expect(lineOf(match)).toEqual(lineOf({ ...start, game: byClock.state }));
   });
 
   it("plays the picked tile at the end the player chooses", () => {
