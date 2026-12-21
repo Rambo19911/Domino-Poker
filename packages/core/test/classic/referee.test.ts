@@ -361,13 +361,13 @@ describe("classic domino referee", () => {
     expect(v.standings).toEqual([3, 0, 1, 2]);
   });
 
-  it("R12 players on 0 rank by seat order after the last round's starter", () => {
+  it("R12 players on 0 rank by the last round's turn order, its starter first", () => {
     let s = round(refNewMatch(50), BLOCK_TIE, 0, BLOCK_SCRIPT); // tie, next 1
     s = round(s, BLOCK_A2, 1, BLOCK_SCRIPT); // seat 1 starts, seat 2 +83
     const v = refView(s);
     expect(v).toMatchObject({ phase: "matchOver", totals: [0, 0, 83, 0] });
-    // after starter 1 come 2 (winner), 3, 0, and the starter itself last
-    expect(v.standings).toEqual([2, 3, 0, 1]);
+    // the winner 2 first; then the zeros in the last round's turn order: starter 1, then 3, then 0
+    expect(v.standings).toEqual([2, 1, 3, 0]);
   });
 
   it("state is plain JSON and every call leaves its input unchanged", () => {

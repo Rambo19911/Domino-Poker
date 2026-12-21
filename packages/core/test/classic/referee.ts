@@ -345,20 +345,21 @@ function endRound(s: { -readonly [K in keyof RefState]: RefState[K] }, how: "out
  * INTERPRETATION (R12 "kurš to sasniedza agrāk (agrāk uzvarēts raunds)"): compare the round in which each
  * player's total last grew, i.e. the round in which they arrived at the tied total. Rejected: comparing the
  * round of their first win.
- * INTERPRETATION (R12 "sēž agrāk pēc pēdējā raunda sācēja"): seats are ordered starter + 1, starter + 2,
- * starter + 3 and the starter itself last (the starter sits "after" itself only once round the table).
- * Rejected: putting the starter first.
+ * DECIDED (R12 equal totals of 0, supervisor 2026-12-21, 01-rules clarified): the last round's turn order,
+ * its starter first: starter, starter + 1, starter + 2, starter + 3. The referee first read "after the
+ * starter" as starter + 1 first and the starter last; the parity check found the engine read it the other
+ * way, and the rule was settled on turn order because it is the one a player can see on screen.
  * INTERPRETATION (R12 says "diviem" / "abiem", two players): the same comparisons are applied to three tied players.
  */
 function standings(s: RefState): RefSeat[] {
   const starter = known(s.starter);
-  const seatOrderAfterStarter = (seat: RefSeat): number => (seat - starter + 3) % 4; // starter+1 -> 0, starter -> 3
+  const turnOrderFromStarter = (seat: RefSeat): number => (seat - starter + 4) % 4; // starter -> 0, starter+3 -> 3
   const reachedTarget = SEATS.filter((seat) => s.totals[seat] >= s.target);
   const others = SEATS.filter((seat) => s.totals[seat] < s.target);
   others.sort((x, y) => {
     if (s.totals[x] !== s.totals[y]) return s.totals[y] - s.totals[x];
     if (s.totals[x] > 0) return s.reachedInRound[x] - s.reachedInRound[y];
-    return seatOrderAfterStarter(x) - seatOrderAfterStarter(y);
+    return turnOrderFromStarter(x) - turnOrderFromStarter(y);
   });
   // R11 says only one player can reach the target in a round, so reachedTarget has exactly one seat.
   return [...reachedTarget, ...others];
