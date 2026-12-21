@@ -1,6 +1,6 @@
 import { matchIdOf, payoutRef } from "./classicLedger.js";
 import { decidePayout } from "./payout.js";
-import type { CloseReason, CountdownRoom, HumanSeat, MatchSeat, PlayerId, PlayingRoom, ReadySeat, RematchRoom, ResultRoom, ResultSeat, Room, Seat, Seats } from "./room.js";
+import type { CloseReason, CountdownRoom, HumanSeat, MatchPayout, MatchSeat, PlayerId, PlayingRoom, ReadySeat, RematchRoom, ResultRoom, ResultSeat, Room, Seat, Seats } from "./room.js";
 import { ROOM_TIMES } from "./roomConfig.js";
 import type { Effect, MatchPlayer, Step } from "./roomEvents.js";
 import { base, closedRoom, findSeat, mapSeats, refuse, same, SEATS, step, withSeat } from "./roomParts.js";
@@ -67,7 +67,8 @@ export function setConnected(room: PlayingRoom, playerId: PlayerId, connected: b
 /**
  * The match is over: every banked fee is settled first, then the payout,
  * then what burns (07, "Turēšana"). A room whose owner left closes (J14);
- * otherwise `RESULT`, where leavers' bots and the absent lose their seats.
+ * otherwise `RESULT`, where leavers' bots and the absent lose their seats,
+ * and the room keeps what the pot came to, to show it.
  */
 export function endMatch(room: PlayingRoom, matchId: string, standings: readonly Seat[], now: number): Step<Room> {
   if (matchId !== currentMatch(room)) {
@@ -75,7 +76,7 @@ export function endMatch(room: PlayingRoom, matchId: string, standings: readonly
   }
   const money = settle(room, matchId, standings);
   const owner = humanOf(room, room.owner);
-  return owner === undefined ? step(closedRoom(room, "owner_left"), money) : step(result(room, owner.seat, now), money);
+  return owner === undefined ? step(closedRoom(room, "owner_left"), money.effects) : step(result(room, owner.seat, money.payout, now), money.effects);
 }
 
 /** Eligible: a registered human who did not leave and is connected at the end (07, J15). */
@@ -83,9 +84,10 @@ function isEligible(seat: MatchSeat): seat is HumanSeat {
   return seat.kind === "human" && seat.connected && seat.player.registered;
 }
 
-function settle(room: PlayingRoom, matchId: string, standings: readonly Seat[]): readonly Effect[] {
+/** The pot's end, decided once: the effects that pay it, and the same shares seat by seat for the room to show. */
+function settle(room: PlayingRoom, matchId: string, standings: readonly Seat[]): { readonly effects: readonly Effect[]; readonly payout: MatchPayout | null } {
   if (room.pot === 0) {
-    return [];
+    return { effects: [], payout: null };
   }
   const entryIds = humanEntries(room.seats);
   const banked: readonly Effect[] = entryIds.length > 0 ? [{ kind: "settleBank", matchId, entryIds }] : [];
@@ -96,13 +98,14 @@ function settle(room: PlayingRoom, matchId: string, standings: readonly Seat[]):
   const { shares, burned } = decidePayout(room.pot, eligible);
   const paid = shares.map(({ who, amount }): Effect => ({ kind: "payout", matchId, ref: payoutRef(matchId, who.at), userId: who.userId, amount }));
   const burn: readonly Effect[] = burned > 0 ? [{ kind: "burn", matchId, amount: burned }] : [];
-  return [...banked, ...paid, ...burn];
+  const bySeat = mapSeats(room.seats, (_seat, at) => shares.find((share) => share.who.at === at)?.amount ?? 0);
+  return { effects: [...banked, ...paid, ...burn], payout: { shares: bySeat, burned } };
 }
 
-function result(room: PlayingRoom, owner: HumanSeat, now: number): ResultRoom {
+function result(room: PlayingRoom, owner: HumanSeat, payout: MatchPayout | null, now: number): ResultRoom {
   const seats = mapSeats(room.seats, (seat): ResultSeat => afterMatch(seat, room.owner));
   const ownerGoneAt = owner.connected ? null : now + ROOM_TIMES.ownerGraceMs;
-  return { ...base(room), state: "RESULT", seats, ownerGoneAt, decideBy: now + ROOM_TIMES.decisionMs };
+  return { ...base(room), state: "RESULT", seats, ownerGoneAt, decideBy: now + ROOM_TIMES.decisionMs, payout };
 }
 
 /** J11: a leaver's bot frees its seat; J15: so does an absent player, except the owner, who has the RESULT row's 10 s. */

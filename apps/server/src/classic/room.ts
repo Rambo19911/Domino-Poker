@@ -79,6 +79,16 @@ export interface SeatedSeat {
 
 export type ResultSeat = FreeSeat | BotSeat | SeatedSeat;
 
+/**
+ * What became of a match's pot (07, "Izmaksa"), seat by seat: each seat's
+ * share, 0 for a seat that was paid nothing, and the coins nobody was paid
+ * (J16, J17). The shares and `burned` add up to the pot.
+ */
+export interface MatchPayout {
+  readonly shares: Seats<number>;
+  readonly burned: number;
+}
+
 /** A debit still in flight whose seat is gone: refunded if it settles (K9). */
 export interface Abandoned {
   readonly entryId: string;
@@ -137,6 +147,8 @@ export interface ResultRoom extends RoomBase, OwnerPresence {
   readonly seats: Seats<ResultSeat>;
   /** The owner's 30 s to choose "Play again" or "Leave" (J13). */
   readonly decideBy: number;
+  /** What the match just played paid, for the room to show; `null` after a free match. */
+  readonly payout: MatchPayout | null;
 }
 
 export interface ClosedRoom extends RoomBase {

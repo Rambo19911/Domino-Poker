@@ -16,6 +16,8 @@ import { createRoom, roomStep } from "../../src/classic/roomStep.js";
  * - a fee is refunded at most once, never before it was taken, never after
  *   it was forfeited or paid;
  * - entry ids are unique per (room, seat, taking); payout refs unique;
+ * - the result a room shows of a match is exactly what the match paid: each
+ *   seat's share is its payout, the rest of the pot is what burned;
  * - after every step the seats and the book agree: a reserved seat is a debit
  *   in flight, a taken seat a held fee, a human in a match a banked fee, and
  *   no debit in flight or held fee is anywhere else.
@@ -220,6 +222,21 @@ function randomEvent(rng: () => number, room: Room, book: Book): RoomEvent {
   return { type: "TIMER" };
 }
 
+/** The payout a room shows after its match is the payouts and the burn of the step that ended it, seat by seat, and adds up to the pot. */
+function resultShowsWhatWasPaid(before: Room, room: Room, effects: readonly Effect[]): void {
+  if (before.state !== "PLAYING" || room.state !== "RESULT") {
+    return;
+  }
+  const paid = ([0, 1, 2, 3] as const).map((seat) => effects.flatMap((effect) => (effect.kind === "payout" && effect.ref.endsWith(`:${seat}`) ? [effect.amount] : [])).reduce((sum, amount) => sum + amount, 0));
+  const burned = effects.flatMap((effect) => (effect.kind === "burn" ? [effect.amount] : [])).reduce((sum, amount) => sum + amount, 0);
+  if (before.pot === 0) {
+    expect(room.payout).toBeNull();
+    return;
+  }
+  expect(room.payout).toEqual({ shares: paid, burned });
+  expect(paid.reduce((sum, amount) => sum + amount, 0) + burned).toBe(before.pot);
+}
+
 /** No player holds two seats; a guest never sits in a paid room; before a match the owner is seated. */
 function seatsAreLegal(room: Room): void {
   if (room.state === "CLOSED") {
@@ -259,6 +276,7 @@ function live(seed: number, seen = new Set<string>()): void {
       book.end(book.current, "ended");
     }
     seatsAreLegal(room);
+    resultShowsWhatWasPaid(before, room, step.effects);
     book.agrees(room);
   };
 

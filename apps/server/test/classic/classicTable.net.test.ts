@@ -104,6 +104,15 @@ describe("a whole match at the table (04, row 6c)", () => {
     expect(world.memory.balance(name(people[1]!))).toBe(START_COINS - FEE + 60);
     expect(world.memory.balanced()).toEqual({ fees: 2 * FEE, out: 2 * FEE });
 
+    // The result tells everyone, the spectator too, what each seat was paid: exactly what the ledger paid.
+    const [paidOut] = world.memory.settled;
+    const shares = [0, 1, 2, 3].map((seat) => paidOut!.payouts.find((one) => one.ref === `${roomId}:m1:${seat}`)?.amount ?? 0);
+    expect(shares.filter((share) => share > 0).sort()).toEqual([140, 60]);
+    for (const client of [ann!, ben!, eve!]) {
+      expect(client.room()!.room.payout).toEqual({ shares, burned: paidOut!.burned });
+    }
+    expect(ann!.rooms().filter((frame) => frame.room.state !== "RESULT").some((frame) => "payout" in frame.room)).toBe(false);
+
     // The record: every seat's place, the people finished, the moves replay the match to the same end.
     const [settled] = world.memory.settled;
     const record = settled!.record!;

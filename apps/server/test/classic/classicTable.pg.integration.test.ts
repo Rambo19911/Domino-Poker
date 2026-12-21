@@ -62,6 +62,8 @@ describeIfPostgres("whole matches at the table on the real ledger (PostgreSQL)",
 
     expect(results.map((row) => [row.player, row.outcome])).toEqual(people.map(() => ["human", "finished"]));
     expect(results.find((row) => row.place === 1)).toMatchObject({ payout: 280 });
+    // What the room shows each seat was paid is what the books say it was paid.
+    expect(clients[0]!.room()!.room).toMatchObject({ state: "RESULT", payout: { shares: results.map((row) => row.payout), burned: 0 } });
     expect(await statsRow(book, byPlace[0]!)).toMatchObject({ games: 1, place1: 1, rated_games: 1, rated_wins: 1 });
     expect(await statsRow(book, byPlace[3]!)).toMatchObject({ games: 1, place4: 1, rated_games: 1, rated_wins: 0 });
 
@@ -95,6 +97,7 @@ describeIfPostgres("whole matches at the table on the real ledger (PostgreSQL)",
     expect(await balanceOf(book, "ann")).toBe(START_COINS - FEE + prize);
     expect(await balanceOf(book, "ben")).toBe(START_COINS - FEE);
     expect(await matchRow(book, matchId)).toMatchObject({ burned, ended_normally: 1 });
+    expect(ann!.room()!.room).toMatchObject({ state: "RESULT", payout: { shares: [prize, 0, 0, 0], burned } });
     expect(await balancedBooks(book, roomId)).toEqual({ fees: 2 * FEE, out: 2 * FEE });
     expect(await statsRow(book, "ben")).toMatchObject({ games: 1, left_games: 1, rated_games: 0 });
   });

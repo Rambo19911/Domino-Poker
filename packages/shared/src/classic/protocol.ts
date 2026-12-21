@@ -142,7 +142,9 @@ const roomSeat = z.discriminatedUnion("kind", [
   })
 ]);
 
-const seats = z.tuple([roomSeat, roomSeat, roomSeat, roomSeat]).readonly();
+const four = <T extends z.ZodType>(item: T) => z.tuple([item, item, item, item]).readonly();
+const seats = four(roomSeat);
+const coins = z.number().int().min(0);
 
 const roomView = z.object({
   id: roomId,
@@ -161,7 +163,13 @@ const roomView = z.object({
   /** While the owner is disconnected: when the room closes unless they come back (J4). */
   ownerAwayUntil: z.number().optional(),
   /** `PLAYING`: the coins in the bank. */
-  pot: z.number().int().optional()
+  pot: z.number().int().optional(),
+  /**
+   * `RESULT` of a match played for coins: what became of its pot. Each seat's
+   * share (0: paid nothing) and the coins nobody was paid (J16, J17) add up to
+   * the pot, and are what the ledger paid. A free room's result has none.
+   */
+  payout: z.object({ shares: four(coins), burned: coins }).optional()
 });
 
 export type ClassicRoomView = z.infer<typeof roomView>;
@@ -186,7 +194,6 @@ const placedTile = z.object({ left: pip, right: pip });
 const line = z
   .object({ tiles: z.array(placedTile).readonly(), first: z.number().int().min(0) })
   .refine((one) => one.first < Math.max(1, one.tiles.length));
-const four = <T extends z.ZodType>(item: T) => z.tuple([item, item, item, item]).readonly();
 const hand = z.array(tile).readonly();
 const hands = four(hand);
 const totals = four(z.number().int());

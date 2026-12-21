@@ -156,6 +156,22 @@ describe("PLAYING × the match ends", () => {
     ]);
   });
 
+  it("the result keeps what each seat was paid and what nobody was: exactly the payouts made, seat by seat", () => {
+    expect(Scene.playing().end([2, 0, 3, 1]).room).toMatchObject({ state: "RESULT", payout: { shares: [60, 0, 140, 0], burned: 0 } });
+    // Ben, who won, is away at the end: the two best still there are paid (J15).
+    expect(Scene.playing().disconnect(BEN).end([2, 3, 1, 0]).room).toMatchObject({ payout: { shares: [0, 60, 0, 140], burned: 0 } });
+    // J17: a bot is ahead of the only human, who gets the 2nd share; the bot's burns.
+    const alone = Scene.waiting().addBot(1).addBot(2).addBot(3).after(10_000).timer().end([1, 0, 2, 3]);
+    expect(alone.room).toMatchObject({ state: "RESULT", payout: { shares: [15, 0, 0, 0], burned: 35 } });
+    // J16, K4: nobody is there to be paid.
+    const nobody = Scene.playing().disconnect(OWNER).disconnect(ANNA).disconnect(BEN).disconnect(CARL).end([3, 2, 1, 0]);
+    expect(nobody.room).toMatchObject({ state: "RESULT", payout: { shares: [0, 0, 0, 0], burned: POT } });
+  });
+
+  it("a free match pays nothing, and its result says so by having no payout", () => {
+    expect(Scene.playing(0).end([0, 1, 2, 3]).room).toMatchObject({ state: "RESULT", payout: null });
+  });
+
   it("J17: the only eligible human, behind a bot, gets the 2nd share; the rest burns", () => {
     const scene = Scene.waiting().addBot(1).addBot(2).addBot(3).after(10_000).timer().end([1, 0, 2, 3]);
     expect(scene.effects.slice(0, 3)).toEqual([

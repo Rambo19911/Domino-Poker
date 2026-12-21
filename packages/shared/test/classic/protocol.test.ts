@@ -31,6 +31,31 @@ const ROOM: ClassicRoomView = {
   expiresAt: 3_600_000
 };
 
+describe("the Classic protocol: a match's result in the room", () => {
+  const result = (payout: unknown) => ({ type: "CLASSIC_ROOM", serverNow: 1, you: 0, room: { ...ROOM, state: "RESULT", expiresAt: undefined, decideBy: 30_000, payout } });
+  const accepted = (payout: unknown): boolean => classicServerMessageSchema.safeParse(result(payout)).success;
+
+  it("says what each seat was paid of the pot, and what nobody was", () => {
+    const payout = { shares: [140, 0, 60, 0], burned: 0 };
+    const parsed = classicServerMessageSchema.parse(result(payout));
+    expect(parsed.type === "CLASSIC_ROOM" && parsed.room.payout).toEqual(payout);
+    expect(accepted({ shares: [0, 15, 0, 0], burned: 35 })).toBe(true);
+    // A free room's result has no payout at all.
+    expect(accepted(undefined)).toBe(true);
+  });
+
+  it("refuses a payout that is not four whole shares and a whole burn, none below zero", () => {
+    expect(accepted({ shares: [140, 60, 0], burned: 0 })).toBe(false);
+    expect(accepted({ shares: [140, 60, 0, 0, 0], burned: 0 })).toBe(false);
+    expect(accepted({ shares: [140, 60, 0, 0] })).toBe(false);
+    expect(accepted({ burned: 0 })).toBe(false);
+    expect(accepted({ shares: [140, -1, 0, 0], burned: 0 })).toBe(false);
+    expect(accepted({ shares: [140.5, 0, 0, 0], burned: 0 })).toBe(false);
+    expect(accepted({ shares: [140, 60, 0, 0], burned: -1 })).toBe(false);
+    expect(accepted({ shares: [140, 60, 0, 0], burned: 0.5 })).toBe(false);
+  });
+});
+
 describe("the Classic protocol: what a client may send", () => {
   it("is named by its own capability and prefix, and every message type carries the prefix", () => {
     expect(CLASSIC_CAPABILITY).toBe("classic1");

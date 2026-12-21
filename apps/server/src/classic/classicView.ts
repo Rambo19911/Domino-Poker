@@ -43,7 +43,7 @@ function seatsView(room: LiveRoom, profiles: Profiles): classic.ClassicRoomView[
   return [a!, b!, c!, d!];
 }
 
-/** The instants a client counts down to, as the room's state has them. */
+/** What a client is shown of the room's state: the instants it counts down to, a match's bank, a finished match's payout. */
 function moments(room: LiveRoom): Partial<classic.ClassicRoomView> {
   const away = "ownerGoneAt" in room && room.ownerGoneAt !== null ? { ownerAwayUntil: room.ownerGoneAt } : {};
   switch (room.state) {
@@ -53,7 +53,7 @@ function moments(room: LiveRoom): Partial<classic.ClassicRoomView> {
     case "REMATCH":
       return { startsAt: room.startsAt, ...away };
     case "RESULT":
-      return { decideBy: room.decideBy, ...away };
+      return { decideBy: room.decideBy, ...(room.payout === null ? {} : { payout: room.payout }), ...away };
     case "PLAYING":
       return { pot: room.pot };
   }

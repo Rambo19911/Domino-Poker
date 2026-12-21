@@ -80,6 +80,14 @@ describe("a room as its seated and viewers see it", () => {
     expect(view(scene.room)).toMatchObject({ state: "RESULT", decideBy: scene.now + 30_000 });
   });
 
+  it("RESULT of a match for coins: what each seat was paid and what nobody was; before it, and in a free room, no payout", () => {
+    expect(view(Scene.result().room).payout).toEqual({ shares: [140, 60, 0, 0], burned: 0 });
+    const alone = Scene.waiting().addBot(1).addBot(2).addBot(3).after(10_000).timer().end([1, 0, 2, 3]);
+    expect(view(alone.room).payout).toEqual({ shares: [15, 0, 0, 0], burned: 35 });
+    expect(view(Scene.result(0).room)).not.toHaveProperty("payout");
+    expect(view(Scene.playing().room)).not.toHaveProperty("payout");
+  });
+
   it("a guest is shown by their generated name and no avatar; a person never shown is nameless rather than missing", () => {
     const scene = Scene.waiting(0).sit(GUEST, 3).sit({ id: "stranger", registered: true }, 2);
     const shown = view(scene.room);

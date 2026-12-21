@@ -26,6 +26,16 @@ describe("RESULT × a participant leaves (J12)", () => {
     expect(scene.effects).toEqual([{ kind: "changed" }]);
   });
 
+  it("the result still shows what the match paid, also to a seat now free", () => {
+    const paid = Scene.result();
+    expect(paid.room).toMatchObject({ payout: { shares: [140, 60, 0, 0], burned: 0 } });
+    expect(paid.leave(ANNA).room).toMatchObject({ state: "RESULT", payout: { shares: [140, 60, 0, 0], burned: 0 } });
+  });
+
+  it("the next match starts with no payout of the last one", () => {
+    expect(Scene.result().playAgain().room).not.toHaveProperty("payout");
+  });
+
   it("someone not seated cannot leave", () => {
     const scene = Scene.result().leave(DORA);
     expect(scene.effects).toEqual([{ kind: "reject", playerId: DORA.id, code: "not_seated" }]);
