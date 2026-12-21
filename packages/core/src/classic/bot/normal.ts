@@ -5,21 +5,26 @@ import type { Hand, Line, Pip, Play } from "../types";
 import type { ClassicBotView } from "./view";
 
 /**
- * Noteikumu svari (03. daļa): viena vieta, lai tos pieskaņo ar mērījumu (`classic:bots`).
+ * Noteikumu svari (03. daļa): viena vieta, lai tos pieskaņo ar mērījumu, nevis ar sajūtu.
  * 6. noteikumam ("iziet, ja var") svara nav: ar vienu kauliņu rokā katrs atļautais gājiens
  * jau ir iziešana, un bazāra nav (R2), tāpēc citas izvēles nav.
+ *
+ * Kā izvēlēti (2026-12-21): `normal` pret 3 × `easy`, koordinātu nolaišanās pa režģi uz 4000
+ * sēklotām spēlēm (divas kārtas), pārbaudīts uz 10 000 citām sēklām: sākuma minējums
+ * (1, 2, 2, 3, 3) uzvar 61,6 %, šie 63,8 %, bez noteikumiem (pirmais atļautais) 28,9 %. Punkti
+ * ir lineāri, tāpēc nozīme ir tikai attiecībām; vērtības ir veseli skaitļi.
  */
 export const BOT_WEIGHTS = Object.freeze({
   /** 1. Smagie vispirms: par katru nolikto aci. */
   pips: 1,
   /** 2. Dubultnieki agri: dubultnieku var likt tikai uz viena skaitļa. */
-  double: 2,
+  double: 8,
   /** 3. Paturēt dažādību: par katru dažādo skaitli, kas pēc gājiena paliek rokā. */
-  variety: 2,
-  /** 4. Bloķēt: par katru galu ar skaitli, uz kura kāds pretinieks jau izlaida. */
-  block: 3,
+  variety: 4,
+  /** 4. Bloķēt: par katru galu un pretinieku, kurš uz gala skaitļa jau izlaida. */
+  block: 2,
   /** 5. Skaitīt: par katru galu, kura skaitlis nevienam citam neder. */
-  count: 3
+  count: 16
 } as const);
 
 /** Katrs skaitlis ir uz 7 kauliņiem (R1). */

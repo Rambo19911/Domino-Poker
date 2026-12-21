@@ -116,11 +116,12 @@ describe("hard bot", () => {
     expect(chooseMove(view, "hard", createSeededRng("hard-repeat"))).toEqual(first);
   });
 
-  it("sees past a block that loses: it keeps the round going when blocking would leave it with more pips", () => {
+  it("sees past a block that loses: it keeps the round going when blocking would likely leave it with the most pips", () => {
     // Pozīcija no īstas `normal` spēles (sēkla find-1). Gali 2/6, rokā 0-5 2-6 3-4.
-    // 2-6 kreisajā galā abus galus padara par 6; vietas 1 un 2 uz 6 jau izlaida, tāpēc `normal`
-    // (4. noteikums) to izvēlas. Bet tad raunds visticamāk aizsprostojas, kamēr man rokā vēl
-    // 12 acis. Izspēle to redz un liek 2-6 labajā galā (abi gali 2).
+    // 2-6 kreisajā galā abus galus padara par 6, un tad visi septiņi sešinieki ir virknē: neviens
+    // vairs nevar likt, raunds aizsprostojas. `normal` to vērtē augstu (4. un 5. noteikums), bet
+    // aizsprostotā raundā uzvar mazākā roka, un man vēl ir 12 acis. Izspēle redz, ka tas parasti
+    // zaudē, un liek 2-6 labajā galā (abi gali 2), lai raunds turpinās.
     const view = viewAt({
       hands: ["4-4 4-5 5-5 0-0", "0-1 0-2 0-4 1-2", "2-2 2-3 2-4", "0-5 2-6 3-4"],
       line: "2-5 5-6 6-4 4-1 1-3 3-5 5-1 1-1 1-6 6-6 6-3 3-3 3-0 0-6",
