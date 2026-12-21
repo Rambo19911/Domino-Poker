@@ -6,6 +6,7 @@ import type { BotLevel } from "@domino-poker/core/classic";
 import type { AppStrings, Locale } from "../../lib/i18n";
 import type { SpSettings } from "../../lib/classic/spMatch";
 import { classicTexts, type ClassicTexts } from "../../lib/classic/texts";
+import type { TutorialPlayer } from "../../lib/classic/tutorial/experience";
 import { useClassicSp } from "../../lib/classic/useClassicSp";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { ClassicTable } from "./ClassicTable";
@@ -23,6 +24,7 @@ function freshSeed(): string {
  */
 export function ClassicScreen({
   me,
+  player,
   labels,
   locale,
   audio,
@@ -32,6 +34,8 @@ export function ClassicScreen({
   onExit
 }: {
   readonly me: Person;
+  /** Who plays: an account, a guest, or not known yet. The first game's tutorial asks. */
+  readonly player: TutorialPlayer;
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly audio: AudioSettings;
@@ -49,6 +53,7 @@ export function ClassicScreen({
       key={settings.seed}
       settings={settings}
       me={me}
+      player={player}
       t={t}
       labels={labels}
       locale={locale}
@@ -62,6 +67,7 @@ export function ClassicScreen({
 function ClassicGame({
   settings,
   me,
+  player,
   t,
   labels,
   locale,
@@ -71,6 +77,7 @@ function ClassicGame({
 }: {
   readonly settings: SpSettings;
   readonly me: Person;
+  readonly player: TutorialPlayer;
   readonly t: ClassicTexts;
   readonly labels: AppStrings;
   readonly locale: Locale;
@@ -84,6 +91,7 @@ function ClassicGame({
       match={match}
       act={act}
       me={me}
+      player={player}
       t={t}
       labels={labels}
       locale={locale}

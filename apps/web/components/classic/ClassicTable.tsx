@@ -11,6 +11,8 @@ import { places as standingsOf, spScene } from "../../lib/classic/spView";
 import { verdictWords, type SeatNames } from "../../lib/classic/tableWords";
 import { DESKTOP, phonePlaces, type TablePlaces } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
+import type { TutorialPlayer } from "../../lib/classic/tutorial/experience";
+import { useTutorial, type TableTutorial } from "../../lib/classic/tutorial/useTutorial";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { Dialog } from "../Dialog";
 import { ExitDialog, ExitIcon } from "../GameDialogs";
@@ -22,6 +24,7 @@ import { ClassicLine } from "./ClassicLine";
 import { ClassicPanel } from "./ClassicPanel";
 import { CLASSIC_EMBLEM_SRC } from "../../lib/classic/brand";
 import { box, OpenTiles, OtherSeat, Profile, SeatChip, type Person } from "./ClassicSeats";
+import { LazyClassicTutorial } from "./tutorial/LazyClassicTutorial";
 import { useTableViewport, type TableViewport } from "./useTableViewport";
 
 export { CLASSIC_EMBLEM_SRC };
@@ -49,6 +52,7 @@ export function ClassicTable({
   match,
   act,
   me,
+  player,
   t,
   labels,
   locale,
@@ -59,6 +63,8 @@ export function ClassicTable({
   readonly match: SpMatch;
   readonly act: (action: SpAction) => void;
   readonly me: Person;
+  /** Who plays, for the first game's tutorial. */
+  readonly player: TutorialPlayer;
   readonly t: ClassicTexts;
   readonly labels: AppStrings;
   readonly locale: Locale;
@@ -70,6 +76,8 @@ export function ClassicTable({
   const [leaving, setLeaving] = useState(false);
   const standings = standingsOf(match);
   const scene = spScene(match, me);
+  // The first game's hints: for the match until its places are shown.
+  const tutorial = useTutorial(standings === null ? scene : null, player);
   const askToLeave = () => {
     audio.play("uiClick");
     if (standings === null) setLeaving(true);
@@ -101,6 +109,7 @@ export function ClassicTable({
         t={t}
         locale={locale}
         phone={viewport.phone}
+        tutorial={tutorial}
         onTap={(tile) => act({ type: "tap", tile })}
         onEnd={(end) => act({ type: "end", end })}
         onNext={() => act({ type: "next" })}
@@ -185,7 +194,9 @@ function Stage({ width, height, children }: { readonly width: number; readonly h
 /**
  * Everything on the table during a match: the emblem and the line, the seats, the
  * player's hand (or a seat's backs for a spectator), the round's result, the side
- * panel. It draws a scene and sends back what the player does.
+ * panel. It draws a scene and sends back what the player does. In a player's first
+ * match it also draws the tutorial's hint of the moment (`useTutorial`), whose own
+ * code is asked for only then.
  */
 export function TableContent({
   scene,
@@ -193,6 +204,7 @@ export function TableContent({
   t,
   locale,
   phone,
+  tutorial = null,
   onTap,
   onEnd,
   onNext
@@ -202,6 +214,8 @@ export function TableContent({
   readonly t: ClassicTexts;
   readonly locale: Locale;
   readonly phone: boolean;
+  /** The first game's tutorial while it runs at this table; `null` at every other table. */
+  readonly tutorial?: TableTutorial | null;
   readonly onTap: (tile: Tile) => void;
   readonly onEnd: (end: End) => void;
   readonly onNext: () => void;
@@ -256,6 +270,12 @@ export function TableContent({
       {at.roundNo === null ? null : (
         <div className="classicRoundNo" style={box(at.roundNo)} aria-hidden="true">
           {scene.round}
+        </div>
+      )}
+      {tutorial === null ? null : (
+        // Announced politely. The region is on the table before the hints' own code has come, so the first hint is new to it.
+        <div className="classicTutorial" aria-live="polite">
+          <LazyClassicTutorial tutorial={tutorial} scene={scene} at={at} locale={locale} />
         </div>
       )}
     </>

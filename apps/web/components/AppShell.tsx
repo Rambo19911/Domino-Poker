@@ -24,6 +24,7 @@ import { useAccountTheme } from "../lib/shell/useAccountTheme";
 import { useBotDifficulty, type ShellDifficulty } from "../lib/shell/useBotDifficulty";
 import { useCupStack, type CupStack } from "../lib/shell/useCupStack";
 import { useClassicStack, type ClassicShown, type ClassicStack } from "../lib/shell/useClassicStack";
+import { tutorialPlayerOf } from "../lib/classic/tutorial/experience";
 import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
@@ -269,6 +270,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
     return (
       <Table
         me={{ name: profile.displayName, avatarUrl: profile.avatarUrl, title: profile.title }}
+        player={tutorialPlayerOf(app.auth)}
         labels={app.shellLocale.labels}
         locale={app.shellLocale.locale}
         audio={app.audio}
@@ -284,6 +286,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       account={{
         identity: app.auth.token ?? "guest",
         guest: app.auth.status !== "authenticated",
+        player: tutorialPlayerOf(app.auth),
         balance: app.auth.balance,
         refresh: app.auth.refresh
       }}

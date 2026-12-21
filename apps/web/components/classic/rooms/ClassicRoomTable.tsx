@@ -14,6 +14,8 @@ import { tapOutcome } from "../../../lib/classic/tap";
 import type { TablePlaces } from "../../../lib/classic/tableLayout";
 import type { SeatNames } from "../../../lib/classic/tableWords";
 import type { ClassicTexts } from "../../../lib/classic/texts";
+import type { TutorialPlayer } from "../../../lib/classic/tutorial/experience";
+import { useTutorial, type TableTutorial } from "../../../lib/classic/tutorial/useTutorial";
 import type { AppStrings, Locale } from "../../../lib/i18n";
 import type { LinkState } from "../../../lib/live/sharedConnection";
 import { formatNumber } from "../../../lib/text/format";
@@ -42,6 +44,7 @@ export function ClassicRoomTable({
   link,
   live,
   guest,
+  player,
   balance,
   words,
   t,
@@ -55,6 +58,8 @@ export function ClassicRoomTable({
   readonly link: LinkState;
   readonly live: ClassicLive;
   readonly guest: boolean;
+  /** Who plays, for the first game's tutorial. */
+  readonly player: TutorialPlayer;
   readonly balance: number | null;
   readonly words: SeatWords;
   readonly t: ClassicTexts;
@@ -71,6 +76,8 @@ export function ClassicRoomTable({
   const screen = roomScreen(room, now, { guest, words });
   const scene = sceneOf(room, screen, now, words);
   const phone = viewport.phone;
+  // The first game's hints: for the match while it is the room's stage, until its result is shown.
+  const tutorial = useTutorial(matchInPlay(scene, room, now), player);
   useTableSounds(scene, screen, audio);
   useLeaveWarning(room.you !== null);
 
@@ -110,7 +117,7 @@ export function ClassicRoomTable({
       {scene === null ? (
         <SeatsStage room={room} screen={screen} at={at} phone={phone} t={t} live={live} />
       ) : (
-        <MatchStage room={room} scene={scene} at={at} phone={phone} t={t} locale={locale} live={live} />
+        <MatchStage room={room} scene={scene} at={at} phone={phone} t={t} locale={locale} live={live} tutorial={tutorial} />
       )}
       {phone ? (
         <ChatToggle at={at} open={chatOpen} t={t} onToggle={() => setChatOpen(!chatOpen)} />
@@ -156,6 +163,11 @@ function playAtEnd(room: HeldRoom, live: ClassicLive, side: End): void {
   if (room.picked !== null) live.play(room.view.id, room.picked, side);
 }
 
+/** The match while it is played: none before it, and none once its result is on the screen. */
+function matchInPlay(scene: TableScene | null, room: HeldRoom, now: number): TableScene | null {
+  return resultShown(room, now) ? null : scene;
+}
+
 /** The match on the table, with a pill for one who watches it. */
 function MatchStage({
   room,
@@ -164,7 +176,8 @@ function MatchStage({
   phone,
   t,
   locale,
-  live
+  live,
+  tutorial
 }: {
   readonly room: HeldRoom;
   readonly scene: TableScene;
@@ -173,6 +186,7 @@ function MatchStage({
   readonly t: ClassicTexts;
   readonly locale: Locale;
   readonly live: ClassicLive;
+  readonly tutorial: TableTutorial | null;
 }) {
   return (
     <>
@@ -187,6 +201,7 @@ function MatchStage({
         t={t}
         locale={locale}
         phone={phone}
+        tutorial={tutorial}
         onTap={(tile) => tapTile(room, live, tile)}
         onEnd={(side) => playAtEnd(room, live, side)}
         onNext={() => live.local({ type: "seeResult" })}

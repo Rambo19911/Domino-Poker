@@ -1,0 +1,83 @@
+"use client";
+
+import { useContext, useEffect } from "react";
+
+import type { TableScene } from "../../../lib/classic/scene";
+import type { Rect, TablePlaces } from "../../../lib/classic/tableLayout";
+import { HINT_MS, hintPlace, type HintId } from "../../../lib/classic/tutorial/hints";
+import { hintWords, tutorialTexts } from "../../../lib/classic/tutorial/texts";
+import type { TableTutorial } from "../../../lib/classic/tutorial/useTutorial";
+import type { Locale } from "../../../lib/i18n";
+import { intlLocale } from "../../../lib/text/translate";
+import { Presence, PresenceContext } from "../../usePresence";
+
+import "../../../styles/classic-tutorial.css";
+
+/**
+ * The first game's hints on the table: the hint of the moment in the place the
+ * table's layout keeps for one (`TablePlaces.hint`), with the one way to end the
+ * tutorial. Which hint is `useTutorial`'s; this draws it, gives it its time, and
+ * takes it away again.
+ *
+ * It is never in the way: nothing of it takes a click but "Skip tutorial", and it
+ * takes no focus; the table announces it politely (`TableContent`'s live region).
+ * This file, the hints' texts and their styles are a chunk of their own, loaded
+ * for a first match only.
+ */
+export function ClassicTutorial({
+  tutorial,
+  scene,
+  at,
+  locale
+}: {
+  readonly tutorial: TableTutorial;
+  readonly scene: TableScene;
+  readonly at: TablePlaces;
+  readonly locale: Locale;
+}) {
+  const { hint, onShown, onExpire, onSkip } = tutorial;
+  const t = tutorialTexts(locale);
+
+  // A hint counts as shown from here, where it is drawn; and here its time starts.
+  useEffect(() => {
+    if (hint === null) return undefined;
+    onShown(hint);
+    const time = setTimeout(() => onExpire(hint), HINT_MS);
+    return () => clearTimeout(time);
+  }, [hint, onShown, onExpire]);
+
+  return (
+    <Presence open={hint !== null}>
+      {hint === null ? null : (
+        <Hint key={hint} hint={hint} place={at.hint[hintPlace(scene)]} lang={intlLocale(locale)} words={hintWords(hint, t, scene)} skip={t("skip")} onSkip={onSkip} />
+      )}
+    </Presence>
+  );
+}
+
+/** One hint: its words, and under them the way out of the tutorial. It keeps the place it came to while it goes. */
+function Hint({
+  hint,
+  place,
+  lang,
+  words,
+  skip,
+  onSkip
+}: {
+  readonly hint: HintId;
+  readonly place: Rect;
+  readonly lang: string;
+  readonly words: string;
+  readonly skip: string;
+  readonly onSkip: () => void;
+}) {
+  const status = useContext(PresenceContext);
+  return (
+    <div className="classicHint" data-hint={hint} data-status={status} lang={lang} style={{ left: place.x, top: place.y, width: place.w, maxHeight: place.h }}>
+      <p className="classicHintText">{words}</p>
+      <button type="button" className="classicHintSkip" onClick={onSkip}>
+        {skip}
+      </button>
+    </div>
+  );
+}

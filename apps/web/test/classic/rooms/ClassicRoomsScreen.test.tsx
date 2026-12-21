@@ -17,8 +17,8 @@ import { bot, chatFrame, closedFrame, errorFrame, free, human, leaverBot, listFr
 
 const audio = { play: () => undefined } as unknown as AudioSettings;
 const labels = getAppStrings("en");
-const anna: ClassicAccount = { identity: "u-anna", guest: false, balance: 500, refresh: () => undefined };
-const guest: ClassicAccount = { identity: "guest", guest: true, balance: null, refresh: () => undefined };
+const anna: ClassicAccount = { identity: "u-anna", guest: false, player: { kind: "guest" }, balance: 500, refresh: () => undefined };
+const guest: ClassicAccount = { identity: "guest", guest: true, player: { kind: "guest" }, balance: null, refresh: () => undefined };
 
 /** The screen on a fake server whose clock is this device's: frames come at 10 s. */
 function mount(account: ClassicAccount = anna) {

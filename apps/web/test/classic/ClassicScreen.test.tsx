@@ -27,6 +27,7 @@ function open(
   return render(
     <ClassicScreen
       me={{ name: "Marta", avatarUrl: null, title: null }}
+      player={{ kind: "guest" }}
       labels={getAppStrings("en")}
       locale="en"
       audio={audio}

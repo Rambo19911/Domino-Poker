@@ -37,6 +37,7 @@ function Table({
       match={match}
       act={act}
       me={me}
+      player={{ kind: "guest" }}
       t={classicTexts("en")}
       labels={labels}
       locale="en"

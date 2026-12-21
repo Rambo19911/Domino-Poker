@@ -8,6 +8,7 @@ import type { HeldRoom, Notice } from "../../../lib/classic/rooms/roomsState";
 import { seatKnown } from "../../../lib/classic/rooms/seatHold";
 import { useClassicRooms, type ClassicRooms } from "../../../lib/classic/rooms/useClassicRooms";
 import { classicTexts, type ClassicTexts } from "../../../lib/classic/texts";
+import type { TutorialPlayer } from "../../../lib/classic/tutorial/experience";
 import type { AppStrings, Locale } from "../../../lib/i18n";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { Dialog } from "../../Dialog";
@@ -24,6 +25,8 @@ export interface ClassicAccount {
   /** Who the connection speaks for: the account, or the guest's own token. */
   readonly identity: string | null;
   readonly guest: boolean;
+  /** Who plays, as the first game's tutorial asks: an account by its id, a guest, or not known yet. */
+  readonly player: TutorialPlayer;
   readonly balance: number | null;
   /** Asks the server for the account's coins again. */
   readonly refresh: () => void;
@@ -117,6 +120,7 @@ function RoomsScreen({
           link={snapshot.link}
           live={live}
           guest={account.guest}
+          player={account.player}
           balance={account.balance}
           words={words}
           t={t}
