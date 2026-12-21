@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { spStep, startSpMatch, type SpAction, type SpMatch } from "../../lib/classic/spMatch";
 import { places, playableTiles, spScene, tableView, verdict } from "../../lib/classic/spView";
-import { humanToPlay, midRound, placed, tile } from "./fixtures";
+import { goingOut as aboutToGoOut, humanToPlay, midRound, placed, tile } from "./fixtures";
 
 /** What the table shows of a match: the line, the hands, whose turn, the passes and the round's result. */
 
@@ -48,6 +48,13 @@ describe("tableView", () => {
     expect(view.line[0]).toEqual(placed(0, 3));
     expect(view.first).toBe(1);
     expect(view.last).toBe(0);
+  });
+
+  it("draws the round's first tile where the engine's line says it lies", () => {
+    const match = humanToPlay();
+    const phase = match.game.phase as Extract<SpMatch["game"]["phase"], { kind: "playing" }>;
+    const moved: SpMatch = { ...match, game: { ...match.game, phase: { ...phase, line: { ...phase.line, first: 1 } } } };
+    expect(tableView(moved).first).toBe(1);
   });
 
   it("draws an empty line before a round's first tile, with no ends and nothing lit", () => {
@@ -165,6 +172,20 @@ describe("spScene", () => {
 
   it("is not the player's turn while a bot is to move", () => {
     expect(spScene(play(humanToPlay(), { type: "tap", tile: tile(5, 6) }), me).hand.myTurn).toBe(false);
+  });
+
+  it("lists the finished rounds as the engine keeps them: how each ended, who won it and what they gained", () => {
+    const start = aboutToGoOut([0, 0, 0, 0]);
+    const earlier = [
+      { round: 1, kind: "blocked", seat: 2, gain: 17 },
+      { round: 2, kind: "blockedTie", seat: null, gain: 0 }
+    ] as const;
+    const over = play({ ...start, game: { ...start.game, gains: earlier } }, { type: "tap", tile: tile(5, 6) });
+    expect(spScene(over, me).history).toEqual([
+      { round: 1, kind: "blocked", winner: 2, gain: 17 },
+      { round: 2, kind: "blockedTie" },
+      { round: 3, kind: "out", winner: 0, gain: 13 }
+    ]);
   });
 
   it("knows the last round's result leads to the match's places", () => {

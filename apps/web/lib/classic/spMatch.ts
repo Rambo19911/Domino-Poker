@@ -13,13 +13,11 @@ import {
   type End,
   type PlayingPhase,
   type Play,
-  type RoundResult,
   type Seat,
   type Tile
 } from "@domino-poker/core/classic";
 import { tileEquals } from "@domino-poker/core";
 
-import type { RoundRecord } from "./scene";
 import { tapOutcome } from "./tap";
 
 /**
@@ -58,13 +56,8 @@ export type Beat =
 export interface SpMatch {
   readonly settings: SpSettings;
   readonly game: ClassicState;
-  /**
-   * The end each tile of this round went to, in the order they were played (the first
-   * tile's is "left"). So the round's first tile is at index (lefts − 1) of the line,
-   * and the last one played is at its left or its right end.
-   */
-  readonly roundPlays: readonly End[];
-  readonly history: readonly RoundRecord[];
+  /** The end this round's latest tile went to (the first tile's is "left"); `null` before the round's first tile. */
+  readonly lastEnd: End | null;
   readonly beat: Beat;
 }
 
@@ -85,7 +78,7 @@ export function startSpMatch(settings: SpSettings): SpMatch {
   if (!started.ok) {
     throw new Error(`A Classic match needs a seed and a target from 50 to 300 in steps of 50, not ${settings.target}.`);
   }
-  return absorb({ settings, game: started.state, roundPlays: [], history: [], beat: { kind: "turn", picked: null } }, started.state, started.events);
+  return absorb({ settings, game: started.state, lastEnd: null, beat: { kind: "turn", picked: null } }, started.state, started.events);
 }
 
 export function spStep(match: SpMatch, action: SpAction): SpMatch {
@@ -202,7 +195,7 @@ function passShown(match: SpMatch): SpMatch {
 function next(match: SpMatch): SpMatch {
   const { beat } = match;
   if (beat.kind === "roundEnd") {
-    return command({ ...match, roundPlays: [] }, { type: "NEXT_ROUND" });
+    return command({ ...match, lastEnd: null }, { type: "NEXT_ROUND" });
   }
   if (beat.kind === "matchEnd" && !beat.places) {
     return { ...match, beat: { kind: "matchEnd", places: true } };
@@ -216,24 +209,17 @@ function command(match: SpMatch, input: ClassicCommand): SpMatch {
   return absorb(match, result.state, result.events);
 }
 
-/** The match after the engine's events: this round's plays, finished rounds, and what to show first. */
+/** The match after the engine's events: where the latest tile went, and what to show first. */
 function absorb(match: SpMatch, game: ClassicState, events: readonly ClassicEvent[]): SpMatch {
-  let { roundPlays, history } = match;
+  let { lastEnd } = match;
   const passes: Seat[] = [];
   for (const event of events) {
-    if (event.type === "PLAYED") roundPlays = [...roundPlays, event.end];
+    if (event.type === "PLAYED") lastEnd = event.end;
     if (event.type === "PASSED") passes.push(event.seat);
-    if (event.type === "ROUND_ENDED") history = [...history, record(event.round, event.result)];
   }
   const [seat, ...more] = passes;
   const beat: Beat = seat === undefined ? phaseBeat(game) : { kind: "pass", seats: [seat, ...more] };
-  return { ...match, game, roundPlays, history, beat };
-}
-
-function record(round: number, result: RoundResult): RoundRecord {
-  return result.kind === "blockedTie"
-    ? { round, kind: "blockedTie" }
-    : { round, kind: result.kind, winner: result.winner, gain: result.gain };
+  return { ...match, game, lastEnd, beat };
 }
 
 /** What the engine's phase shows once no pass is left to show. */

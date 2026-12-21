@@ -4,6 +4,7 @@ import { chooseMove, CLASSIC_CONFIG, legalPlays, type ClassicState, type Seat } 
 import { createSeededRng } from "@domino-poker/core/multiplayer";
 
 import { botTurn, HUMAN, pauseOf, playersTurn, spStep, startSpMatch, type SpAction, type SpMatch } from "../../lib/classic/spMatch";
+import { spScene } from "../../lib/classic/spView";
 import { blocking, goingOut, humanToPlay, midRound, placed, tile } from "./fixtures";
 
 /**
@@ -17,6 +18,8 @@ const lineOf = (match: SpMatch) => {
   return (phase.kind === "playing" ? phase.line : phase.result.line).tiles;
 };
 const play = (match: SpMatch, ...actions: SpAction[]) => actions.reduce(spStep, match);
+/** The finished rounds as the table's side panel lists them. */
+const historyOf = (match: SpMatch) => spScene(match, { name: "Marta", avatarUrl: null, title: null }).history;
 
 describe("startSpMatch", () => {
   it("starts round 1 with the 6-6 on the table, played by the engine for whoever holds it", () => {
@@ -25,8 +28,9 @@ describe("startSpMatch", () => {
     expect(match.game.target).toBe(50);
     expect(match.game.round).toBe(1);
     expect(lineOf(match)).toEqual([placed(6, 6)]);
-    expect(match.roundPlays).toEqual(["left"]);
-    expect(match.history).toEqual([]);
+    expect(match.game.phase).toMatchObject({ line: { first: 0 } });
+    expect(match.lastEnd).toBe("left");
+    expect(historyOf(match)).toEqual([]);
   });
 
   it("shows the seats after the 6-6 that cannot play passing, one at a time, before the turn", () => {
@@ -54,7 +58,7 @@ describe("spStep: the player's own turn", () => {
   it("plays a tile that fits one end there at once, and the turn moves on", () => {
     const match = play(humanToPlay(), { type: "tap", tile: tile(5, 6) });
     expect(lineOf(match)).toEqual([placed(3, 1), placed(1, 5), placed(5, 6)]);
-    expect(match.roundPlays).toEqual(["left", "right", "right"]);
+    expect(match.lastEnd).toBe("right");
     // AI 1 has 2-6 for the 6 end.
     expect(match.game.phase).toMatchObject({ kind: "playing", turn: 1 });
     expect(match.beat).toEqual({ kind: "turn", picked: null });
@@ -63,7 +67,7 @@ describe("spStep: the player's own turn", () => {
   it("plays a tile that fits only the left end at the left", () => {
     const match = play(humanToPlay(), { type: "tap", tile: tile(0, 3) });
     expect(lineOf(match)[0]).toEqual(placed(0, 3));
-    expect(match.roundPlays).toEqual(["left", "right", "left"]);
+    expect(match.lastEnd).toBe("left");
   });
 
   it("asks for an end when the tile fits both, and a second tap puts it back", () => {
@@ -81,13 +85,13 @@ describe("spStep: the player's own turn", () => {
     });
     const match = play(start, { type: "tap", tile: tile(2, 6) });
     expect(lineOf(match)).toEqual([placed(2, 5), placed(5, 2), placed(2, 6)]);
-    expect(match.roundPlays).toEqual(["left", "right", "right"]);
+    expect(match.lastEnd).toBe("right");
   });
 
   it("plays the picked tile at the end the player chooses", () => {
     const left = play(humanToPlay(), { type: "tap", tile: tile(3, 5) }, { type: "end", end: "left" });
     expect(lineOf(left)).toEqual([placed(5, 3), placed(3, 1), placed(1, 5)]);
-    expect(left.roundPlays).toEqual(["left", "right", "left"]);
+    expect(left.lastEnd).toBe("left");
     const right = play(humanToPlay(), { type: "tap", tile: tile(3, 5) }, { type: "end", end: "right" });
     expect(lineOf(right)).toEqual([placed(3, 1), placed(1, 5), placed(5, 3)]);
   });
@@ -112,7 +116,7 @@ describe("spStep: the player's own turn", () => {
     });
     const match = play(start, { type: "tap", tile: tile(0, 4) });
     expect(lineOf(match)).toEqual([placed(0, 4)]);
-    expect(match.roundPlays).toEqual(["left"]);
+    expect(match.lastEnd).toBe("left");
   });
 });
 
@@ -193,7 +197,7 @@ describe("spStep: passes, the round's end and the match's end", () => {
     const over = play(passing, ...Array<SpAction>(4).fill({ type: "passShown" }));
     expect(over.beat).toEqual({ kind: "roundEnd" });
     // AI 1 holds 4 pips, the lowest: it takes 12 + 18 + 13.
-    expect(over.history).toEqual([{ round: 3, kind: "blocked", winner: 1, gain: 43 }]);
+    expect(historyOf(over)).toEqual([{ round: 3, kind: "blocked", winner: 1, gain: 43 }]);
     expect(over.game.totals).toEqual([0, 43, 0, 0]);
   });
 
@@ -203,23 +207,23 @@ describe("spStep: passes, the round's end and the match's end", () => {
       { type: "tap", tile: tile(0, 3) },
       ...Array<SpAction>(4).fill({ type: "passShown" })
     );
-    expect(over.history).toEqual([{ round: 3, kind: "blockedTie" }]);
+    expect(historyOf(over)).toEqual([{ round: 3, kind: "blockedTie" }]);
     expect(over.game.totals).toEqual([0, 0, 0, 0]);
   });
 
   it("shows the round's result when a player goes out, and starts the next round on 'next'", () => {
     const over = play(goingOut([10, 0, 0, 0]), { type: "tap", tile: tile(5, 6) });
     expect(over.beat).toEqual({ kind: "roundEnd" });
-    expect(over.history).toEqual([{ round: 3, kind: "out", winner: 0, gain: 13 }]);
+    expect(historyOf(over)).toEqual([{ round: 3, kind: "out", winner: 0, gain: 13 }]);
     expect(play(over, { type: "passShown" })).toBe(over);
     const next = play(over, { type: "next" });
     expect(next.game.round).toBe(4);
-    expect(next.roundPlays).toEqual([]);
+    expect(next.lastEnd).toBeNull();
     expect(lineOf(next)).toEqual([]);
     // The winner starts the next round, with any tile.
     expect(next.game.phase).toMatchObject({ kind: "playing", turn: HUMAN });
     expect(next.beat).toEqual({ kind: "turn", picked: null });
-    expect(next.history).toEqual(over.history);
+    expect(historyOf(next)).toEqual(historyOf(over));
   });
 
   it("ends the match at the target: the last round first, then the places, and nothing after", () => {
@@ -248,8 +252,8 @@ describe("a whole match driven as the screen drives it", () => {
       const game: ClassicState = match.game;
       expect(match.beat).toEqual({ kind: "matchEnd", places: true });
       expect(Math.max(...game.totals)).toBeGreaterThanOrEqual(50);
-      expect(match.history).toHaveLength(game.round);
-      const gained = match.history.reduce((sum, round) => sum + (round.kind === "blockedTie" ? 0 : round.gain), 0);
+      expect(historyOf(match)).toHaveLength(game.round);
+      const gained = historyOf(match).reduce((sum, round) => sum + (round.kind === "blockedTie" ? 0 : round.gain), 0);
       expect(gained).toBe(game.totals.reduce((a, b) => a + b, 0));
     });
   }

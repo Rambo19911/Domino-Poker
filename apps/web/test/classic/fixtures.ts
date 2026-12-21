@@ -10,7 +10,7 @@ export const placed = (left: number, right: number) => ({ left, right }) as Plac
 export interface PlayingSetup {
   readonly hands: readonly [Hand, Hand, Hand, Hand];
   readonly line: readonly PlacedTile[];
-  /** The ends the line's tiles were played at, in order: the first is always "left". */
+  /** The ends the line's tiles were played at, in order: the first is always "left". Each later "left" moved the round's first tile one along. */
   readonly plays: readonly End[];
   readonly turn?: Seat;
   readonly totals?: readonly [number, number, number, number];
@@ -30,7 +30,7 @@ export function midRound(setup: PlayingSetup): SpMatch {
     phase: {
       kind: "playing",
       hands: setup.hands,
-      line: { tiles: setup.line, first: 0 },
+      line: { tiles: setup.line, first: Math.max(0, setup.plays.filter((end) => end === "left").length - 1) },
       turn,
       passesInRow: 0,
       lead: 1,
@@ -40,8 +40,7 @@ export function midRound(setup: PlayingSetup): SpMatch {
   return {
     settings: { level: "normal", target: game.target, seed: "fixture" },
     game,
-    roundPlays: setup.plays,
-    history: [],
+    lastEnd: setup.plays.at(-1) ?? null,
     beat: { kind: "turn", picked: null }
   };
 }
