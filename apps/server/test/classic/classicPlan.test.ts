@@ -32,7 +32,7 @@ describe("the shell's plan of a room's effects", () => {
         target: 100,
         pot: 4 * FEE,
         entryIds: entries,
-        players: [OWNER, ANNA, BEN, CARL].map((player) => ({ kind: "human", playerId: player.id }))
+        players: [OWNER, ANNA, BEN, CARL].map((player) => ({ kind: "human", playerId: player.id, registered: true }))
       }
     ]);
     expect(plan.map((action) => action.kind)).not.toContain("bank");

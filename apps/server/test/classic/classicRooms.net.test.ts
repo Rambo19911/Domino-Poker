@@ -306,7 +306,7 @@ describe("a match, its money and its end", () => {
       { matchId: `${roomId}:m1`, roomId, seed: "seed", target: 100, fee: FEE, pot: 4 * FEE, entryIds: [0, 1, 2, 3].map((seat) => `${roomId}:e${seat}:s${seat}`) }
     ]);
     expect(world.matches.started).toEqual([
-      { roomId, matchId: `${roomId}:m1`, seed: "seed", target: 100, players: ["ann", "ben", "cid", "dan"].map((playerId) => ({ kind: "human", playerId })) }
+      { roomId, matchId: `${roomId}:m1`, seed: "seed", target: 100, players: ["ann", "ben", "cid", "dan"].map((playerId) => ({ kind: "human", playerId, registered: true })) }
     ]);
     expect(people[3]!.room()!.room).toMatchObject({ state: "PLAYING", pot: 4 * FEE });
   });

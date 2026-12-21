@@ -39,8 +39,8 @@ export type RejectCode =
   | "guests_free_only"
   | "insufficient_coins";
 
-/** A human or a bot at the start of a match, for the table. */
-export type MatchPlayer = { readonly kind: "human"; readonly playerId: PlayerId } | { readonly kind: "bot" };
+/** A human or a bot at the start of a match, for the table. Whether a human is registered decides their results (J21). */
+export type MatchPlayer = { readonly kind: "human"; readonly playerId: PlayerId; readonly registered: boolean } | { readonly kind: "bot" };
 
 /**
  * What the shell must do, as data. The order in the list is the order to do it in.

@@ -103,7 +103,7 @@ describe("REMATCH × its 20 s end", () => {
         kind: "startMatch",
         matchId: SECOND,
         target: 100,
-        players: [OWNER, ANNA, BEN, CARL].map((player) => ({ kind: "human", playerId: player.id }))
+        players: [OWNER, ANNA, BEN, CARL].map((player) => ({ kind: "human", playerId: player.id, registered: true }))
       }
     ]);
   });

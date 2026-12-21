@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ANNA, BEN, CARL, DORA, FEE, OWNER, ROOM_ID, Scene, T0 } from "./roomScene.js";
+import { ANNA, BEN, CARL, DORA, FEE, GUEST, OWNER, ROOM_ID, Scene, T0 } from "./roomScene.js";
 
 /** Design 05, the `COUNTDOWN` column of the state × event table; 07 "Sacensības" for timers that meet. */
 
@@ -8,7 +8,7 @@ const HOUR = 60 * 60_000;
 const STARTS = T0 + 10_000;
 const MATCH = `${ROOM_ID}:m1`;
 
-const humans = (...ids: string[]) => ids.map((playerId) => ({ kind: "human", playerId }));
+const humans = (...ids: string[]) => ids.map((playerId) => ({ kind: "human", playerId, registered: true }));
 
 describe("COUNTDOWN × a human sits / the owner adds a bot (—)", () => {
   it("there is no free seat to sit on or to put a bot on", () => {
@@ -155,7 +155,15 @@ describe("COUNTDOWN × the countdown ends", () => {
       kind: "startMatch",
       matchId: MATCH,
       target: 100,
-      players: [{ kind: "human", playerId: OWNER.id }, { kind: "bot" }, { kind: "human", playerId: BEN.id }, { kind: "bot" }]
+      players: [{ kind: "human", playerId: OWNER.id, registered: true }, { kind: "bot" }, { kind: "human", playerId: BEN.id, registered: true }, { kind: "bot" }]
+    });
+  });
+
+  it("a guest at a free table starts the match as a guest: the table knows whose results count (J21)", () => {
+    const scene = Scene.waiting(0).seat(GUEST, 1).addBot(2).addBot(3).after(10_000).timer();
+    expect(scene.effects[0]).toMatchObject({
+      kind: "startMatch",
+      players: [{ kind: "human", playerId: OWNER.id, registered: true }, { kind: "human", playerId: GUEST.id, registered: false }, { kind: "bot" }, { kind: "bot" }]
     });
   });
 

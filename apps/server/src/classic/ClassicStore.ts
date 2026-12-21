@@ -1,3 +1,5 @@
+import type { ClassicCommand } from "@domino-poker/core/classic";
+
 import type { Seat } from "./room.js";
 
 /**
@@ -42,6 +44,34 @@ export interface MatchBegin {
   readonly entryIds: readonly string[];
 }
 
+/** How a person's seat ended its match (02, `classic_results`): sat to the end, pressed "Leave" (J9), or away at the end (J15). */
+export type SeatOutcome = "finished" | "left" | "absent";
+
+interface SeatPlace {
+  readonly seat: Seat;
+  /** 1..4 (R12). A leaver's seat has the place its bot reached. */
+  readonly place: number;
+  /** The seat's total at the end. */
+  readonly points: number;
+  readonly roundsWon: number;
+}
+
+/** One seat of a finished match. Only a registered human has an account and a prize; a bot sat to the end. */
+export type SeatResult =
+  | (SeatPlace & { readonly player: "bot" })
+  | (SeatPlace & { readonly player: "guest"; readonly outcome: SeatOutcome })
+  | (SeatPlace & { readonly player: "human"; readonly userId: string; readonly outcome: SeatOutcome; readonly payout: number });
+
+/** A match that ended at its table, as its results are kept (02, "Datubāze"; decisions 6 and 7). */
+export interface MatchRecord {
+  /** Every command the table applied: `replayClassic({ seed, target }, moves)` is the match (07, "Strīdi"). */
+  readonly moves: readonly ClassicCommand[];
+  /** In seat order. */
+  readonly seats: readonly SeatResult[];
+  /** Decision 6, J21: four registered accounts sat down, so the match counts for the leaderboard. */
+  readonly rated: boolean;
+}
+
 export interface MatchSettlement {
   readonly matchId: string;
   /** The fees of those who sat to the end: paid out of the bank. */
@@ -50,6 +80,8 @@ export interface MatchSettlement {
   readonly forfeited: readonly string[];
   readonly payouts: readonly PlannedPayout[];
   readonly burned: number;
+  /** The match's results, written with its end: in the same transaction, once. None when its table is not here. */
+  readonly record?: MatchRecord;
 }
 
 export interface MatchCancel {
@@ -71,7 +103,10 @@ export interface ClassicStore {
   beginMatch(match: MatchBegin, now: number): Promise<void>;
   /** open → forfeited: the seat left the match. */
   holdForfeited(matchId: string, entryId: string, now: number): Promise<void>;
-  /** The fees open → paid / forfeited, and the match ended with its prizes and burned coins, in one transaction. */
+  /**
+   * The fees open → paid / forfeited, and the match ended normally with its prizes and burned coins, in one
+   * transaction; with its record, also its moves, its results and its players' statistics. Once: a second call changes nothing.
+   */
   settleMatch(settlement: MatchSettlement, now: number): Promise<void>;
   /** Every planned prize of the match is in the ledger. */
   payoutsDone(matchId: string): Promise<void>;
