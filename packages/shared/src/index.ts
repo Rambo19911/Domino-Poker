@@ -13,3 +13,5 @@ export * from "./store-catalog.js";
 export * as cup from "./cup/index.js";
 // Classic Domino's messages, under one name for the same reason as the cup's.
 export * as classic from "./classic/index.js";
+// The central update service, under one name for the same reason as the cup's.
+export * as update from "./update/index.js";
