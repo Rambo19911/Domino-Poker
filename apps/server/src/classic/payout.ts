@@ -2,10 +2,12 @@
  * Who of the eligible gets what of the pot (design 07, "Izmaksa"; J16, J17,
  * J17a). Classic's own rule, though its numbers match MP's `splitPot`.
  *
- * The 2nd share is 30 % rounded down; the 1st share is the rest of the pot. A
+ * The 2nd share is its percent of the pot (`CLASSIC_CONFIG.potSharePercent`,
+ * the number the rules dialog shows) rounded down; the 1st share is the rest. A
  * lone eligible human is paid by absolute place, so behind a bot they get the
  * 2nd share and the 1st share burns. Shares and `burned` always add up to `pot`.
  */
+import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
 
 /** One eligible human and their place in the standings, 0 = 1st (R12). */
 export interface Ranked<T> {
@@ -18,12 +20,10 @@ export interface Payout<T> {
   readonly burned: number;
 }
 
-/** In tenths, so the split is exact integer arithmetic. */
-const SECOND_TENTHS = 3;
 
 /** `eligible` in the order of the standings. */
 export function decidePayout<T>(pot: number, eligible: readonly Ranked<T>[]): Payout<T> {
-  const second = Math.floor((pot * SECOND_TENTHS) / 10);
+  const second = Math.floor((pot * CLASSIC_CONFIG.potSharePercent.second) / 100);
   const shares = owed(pot, second, eligible).filter((share) => share.amount > 0);
   return { shares, burned: pot - shares.reduce((sum, share) => sum + share.amount, 0) };
 }
