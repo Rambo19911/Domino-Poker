@@ -15,10 +15,10 @@ import type { CupTab } from "../../lib/cup/useCupArena";
 import type { CupTableApi } from "../../lib/cup/table/useCupTable";
 import { noticeText } from "../../lib/cup/table/tableWords";
 import type { Locale } from "../../lib/i18n";
-import { LOGO_SRC } from "../../lib/site";
 import { Button } from "../ui/Button";
 import { panelId, tabId, Tabs } from "../ui/Tabs";
 import { Presence, PresenceContext } from "../usePresence";
+import { WheelDock } from "../WheelDock";
 
 import { ownTable } from "../../lib/cup/ownTable";
 
@@ -171,18 +171,7 @@ export function CupArena({
         aria-labelledby="cup-arena-title"
         inert={closing}
       >
-        <button className="cupDock" type="button" aria-label={t("backToLobby")} onClick={onClose}>
-          <span className="cupDockWheel" aria-hidden="true">
-            <svg viewBox="0 0 500 500">
-              <path className="modeWheelArc top" d="M 6 235 A 245 245 0 0 1 494 235 L 394 235 A 145 145 0 0 0 106 235 Z" />
-              <path className="modeWheelArc bottom" d="M 494 265 A 245 245 0 0 1 6 265 L 106 265 A 145 145 0 0 0 394 265 Z" />
-            </svg>
-            <img src={LOGO_SRC} alt="" draggable={false} />
-          </span>
-          <span className="cupDockCaption" aria-hidden="true">
-            {t("lobby")}
-          </span>
-        </button>
+        <WheelDock label={t("backToLobby")} caption={t("lobby")} onClick={onClose} />
 
         <div className="cupStage">
           <div className="cupPanel">
