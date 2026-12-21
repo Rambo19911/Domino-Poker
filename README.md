@@ -17,9 +17,8 @@ whole lobby to **Classic Domino**, against bots or in open rooms.
 
 **Status.** This is the codebase behind [domino-poker.com](https://domino-poker.com/) — a
 complete, playable game that is actively maintained and refined. `main` holds the core
-game; `feat/weekly-cup` adds the Weekly Challenge on top of it, and the live site runs that
-branch; `feat/classic-domino` adds Classic Domino on top of both and is not on the live site
-yet. It is built and maintained by a **single developer, in their spare
+game; `feat/weekly-cup` adds the Weekly Challenge on top of it, and `feat/classic-domino` adds
+Classic Domino on top of both. The live site runs `feat/classic-domino`. It is built and maintained by a **single developer, in their spare
 time**. Contributions are welcome (see [Contributing](#contributing)).
 
 **An original game.** Domino Poker's ruleset is **original** — designed from scratch by the
@@ -164,55 +163,14 @@ advisor only suggests the best move from what you can already see.
 
 The video is a quick walkthrough of single-player, multiplayer, and the in-game store.
 
-**The Weekly Challenge**
+Click a picture to see it in full size.
 
-| Entered from the lobby wheel | The challenge's own lobby |
+| | Screenshots |
 | --- | --- |
-| <img src="Screenshots/weekly-challenge-lobby.png" alt="Main menu wheel with the Weekly Challenge branch and its countdown" width="100%"> | <img src="Screenshots/weekly-challenge-arena.png" alt="Weekly Challenge lobby: next start, prize pool, path to the final and rules" width="100%"> |
-
-| A challenge table, under the tournament emblem | The final's result and prizes |
-| --- | --- |
-| <img src="Screenshots/weekly-challenge-table.png" alt="Weekly Challenge table mid-trick, with the autopilot mark on absent players" width="100%"> | <img src="Screenshots/weekly-challenge-final.png" alt="Final table result with the four prizes and the countdown back to the Challenge Lobby" width="100%"> |
-
-**Classic Domino**
-
-| The lobby wheel, switched to Classic Domino | A table in an open room |
-| --- | --- |
-| <img src="Screenshots/classic-lobby.png" alt="Main menu wheel showing Classic Domino, with the Weekly Challenge branch on the left and the branch back to Domino Poker on the right" width="100%"> | <img src="Screenshots/classic-table.png" alt="Classic Domino table: the line of tiles, the player's hand with the playable tile lit, the score panel with the open ends, and the table chat" width="100%"> |
-
-| Open rooms |
-| --- |
-| <img src="Screenshots/classic-rooms.png" alt="Classic Domino's open rooms: free rooms and rooms for coins, with people, bots and free seats" width="100%"> |
-
-**Single-player — you vs. the AI**
-
-| Bidding | A trick in play |
-| --- | --- |
-| <img src="Screenshots/gameplay-bidding.png" alt="Single-player table: choosing how many tricks to bid" width="100%"> | <img src="Screenshots/gameplay-trick.png" alt="Single-player table mid-trick with the trump shown" width="100%"> |
-
-**Multiplayer lobby & rooms**
-
-| Lobby, rooms & live chat |
-| --- |
-| <img src="Screenshots/multiplayer-lobby.png" alt="Multiplayer lobby with public/private rooms and online chat" width="100%"> |
-
-**Accounts, profile & competition**
-
-| Profile & avatars | Leaderboard | Your statistics |
-| --- | --- | --- |
-| <img src="Screenshots/profile-avatars.png" alt="Player profile with avatar picker" width="100%"> | <img src="Screenshots/leaderboard.png" alt="Global leaderboard ranked by win rate" width="100%"> | <img src="Screenshots/statistics.png" alt="Personal statistics: bid accuracy and placement" width="100%"> |
-
-**Coins, store & settings**
-
-| Theme store | Settings, difficulty & language |
-| --- | --- |
-| <img src="Screenshots/store-themes.png" alt="In-game store with six animated themes to unlock for coins" width="100%"> | <img src="Screenshots/settings.png" alt="Settings: difficulty, audio, and language selection" width="100%"> |
-
-**Learn the game**
-
-| Multiplayer rules | Single-player quick rules |
-| --- | --- |
-| <img src="Screenshots/rules-multiplayer.png" alt="Multiplayer game rules dialog" width="100%"> | <img src="Screenshots/rules-singleplayer.png" alt="Single-player quick rules reference" width="100%"> |
+| **Domino Poker** | <a href="Screenshots/gameplay-bidding.png"><img src="Screenshots/gameplay-bidding.png" alt="Single-player table: choosing how many tricks to bid" title="Single-player table: choosing how many tricks to bid" width="150"></a> <a href="Screenshots/gameplay-trick.png"><img src="Screenshots/gameplay-trick.png" alt="Single-player table mid-trick with the trump shown" title="Single-player table mid-trick with the trump shown" width="150"></a> <a href="Screenshots/multiplayer-lobby.png"><img src="Screenshots/multiplayer-lobby.png" alt="Multiplayer lobby with public/private rooms and online chat" title="Multiplayer lobby with public/private rooms and online chat" width="150"></a> |
+| **Weekly Challenge** | <a href="Screenshots/weekly-challenge-lobby.png"><img src="Screenshots/weekly-challenge-lobby.png" alt="Main menu wheel with the Weekly Challenge branch and its countdown" title="Main menu wheel with the Weekly Challenge branch and its countdown" width="150"></a> <a href="Screenshots/weekly-challenge-arena.png"><img src="Screenshots/weekly-challenge-arena.png" alt="Weekly Challenge lobby: next start, prize pool, path to the final and rules" title="Weekly Challenge lobby: next start, prize pool, path to the final and rules" width="150"></a> <a href="Screenshots/weekly-challenge-table.png"><img src="Screenshots/weekly-challenge-table.png" alt="Weekly Challenge table mid-trick, with the autopilot mark on absent players" title="Weekly Challenge table mid-trick, with the autopilot mark on absent players" width="150"></a> <a href="Screenshots/weekly-challenge-final.png"><img src="Screenshots/weekly-challenge-final.png" alt="Final table result with the four prizes and the countdown back to the Challenge Lobby" title="Final table result with the four prizes and the countdown back to the Challenge Lobby" width="150"></a> |
+| **Classic Domino** | <a href="Screenshots/classic-lobby.png"><img src="Screenshots/classic-lobby.png" alt="Main menu wheel showing Classic Domino, with the Weekly Challenge branch on the left and the branch back to Domino Poker on the right" title="Main menu wheel showing Classic Domino, with the Weekly Challenge branch on the left and the branch back to Domino Poker on the right" width="150"></a> <a href="Screenshots/classic-table.png"><img src="Screenshots/classic-table.png" alt="Classic Domino table: the line of tiles, the player's hand with the playable tile lit, the score panel with the open ends, and the table chat" title="Classic Domino table: the line of tiles, the player's hand with the playable tile lit, the score panel with the open ends, and the table chat" width="150"></a> <a href="Screenshots/classic-rooms.png"><img src="Screenshots/classic-rooms.png" alt="Classic Domino's open rooms: free rooms and rooms for coins, with people, bots and free seats" title="Classic Domino's open rooms: free rooms and rooms for coins, with people, bots and free seats" width="150"></a> |
+| **Profile, store and rules** | <a href="Screenshots/profile-avatars.png"><img src="Screenshots/profile-avatars.png" alt="Player profile with avatar picker" title="Player profile with avatar picker" width="84"></a> <a href="Screenshots/leaderboard.png"><img src="Screenshots/leaderboard.png" alt="Global leaderboard ranked by win rate" title="Global leaderboard ranked by win rate" width="84"></a> <a href="Screenshots/statistics.png"><img src="Screenshots/statistics.png" alt="Personal statistics: bid accuracy and placement" title="Personal statistics: bid accuracy and placement" width="84"></a> <a href="Screenshots/store-themes.png"><img src="Screenshots/store-themes.png" alt="In-game store with six animated themes to unlock for coins" title="In-game store with six animated themes to unlock for coins" width="84"></a> <a href="Screenshots/settings.png"><img src="Screenshots/settings.png" alt="Settings: difficulty, audio, and language selection" title="Settings: difficulty, audio, and language selection" width="84"></a> <a href="Screenshots/rules-multiplayer.png"><img src="Screenshots/rules-multiplayer.png" alt="Multiplayer game rules dialog" title="Multiplayer game rules dialog" width="84"></a> <a href="Screenshots/rules-singleplayer.png"><img src="Screenshots/rules-singleplayer.png" alt="Single-player quick rules reference" title="Single-player quick rules reference" width="84"></a> |
 
 ## Requirements
 
@@ -639,4 +597,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: c930eeb -->
+<!-- readme-sync: 5a34585 -->
