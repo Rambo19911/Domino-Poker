@@ -10,7 +10,7 @@ import { Dialog } from "./Dialog";
 import { InstallPrompt } from "./InstallPrompt";
 import { LeaderboardDialog, TrophyIcon } from "./LeaderboardDialog";
 import { CoinGif } from "./CoinGif";
-import { CompactLobbyPanel, LobbyWheel, type LobbyBranch } from "./LobbyWheel";
+import { CompactLobbyPanel, LobbyWheel, type LobbyBranch, type WheelDial } from "./LobbyWheel";
 import type { CupArenaState } from "../lib/cup/useCupArena";
 import type { CupTableApi } from "../lib/cup/table/useCupTable";
 import { CupArena, type ArenaOrigin } from "./cup/CupArena";
@@ -146,6 +146,7 @@ export function LobbyScreen({
   const cupArenaOpen = cupLayer.open;
   // What grows out of the wheel, drawn alike by the desktop wheel and the compact panel.
   const branches: readonly LobbyBranch[] = cupBranches(cupLayer, cup.serverNow);
+  const dial = roundsDial(t, selectedRoundCount, onRoundCountChange);
 
   return (
     <main className="lobbyShell" data-cup-open={cupLayer.shellMark}>
@@ -165,24 +166,18 @@ export function LobbyScreen({
         <LobbyWheel
           disabled={false}
           labels={t}
-          maxRoundCount={maxRoundCount}
-          minRoundCount={minRoundCount}
-          onRoundCountChange={onRoundCountChange}
+          dial={dial}
           onStartSinglePlayer={onStartSinglePlayer}
           onStartMultiplayer={onStartMultiplayer}
-          selectedRoundCount={selectedRoundCount}
           branches={branches}
         />
 
         <CompactLobbyPanel
           disabled={false}
           labels={t}
-          maxRoundCount={maxRoundCount}
-          minRoundCount={minRoundCount}
-          onRoundCountChange={onRoundCountChange}
+          dial={dial}
           onStartSinglePlayer={onStartSinglePlayer}
           onStartMultiplayer={onStartMultiplayer}
-          selectedRoundCount={selectedRoundCount}
           branches={branches}
         />
 
@@ -332,6 +327,20 @@ export function LobbyScreen({
       </Presence>
     </main>
   );
+}
+
+/** The dial of a Domino Poker game: its rounds. */
+function roundsDial(t: AppStrings, value: number, onChange: (count: number) => void): WheelDial {
+  return {
+    label: t.roundCount,
+    decreaseLabel: t.decreaseRounds,
+    increaseLabel: t.increaseRounds,
+    min: minRoundCount,
+    max: maxRoundCount,
+    step: 1,
+    value,
+    onChange
+  };
 }
 
 /** The lobby's top bar: a button for each dialog the player may open now. */

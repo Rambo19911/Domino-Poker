@@ -1,0 +1,149 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { CompactLobbyPanel, LobbyWheel } from "../components/LobbyWheel";
+import { getAppStrings } from "../lib/i18n";
+
+const t = getAppStrings("en");
+
+interface Dial {
+  readonly min: number;
+  readonly max: number;
+  readonly value: number;
+  readonly step?: number;
+}
+
+/** The wheel and the compact panel as the lobby draws them, around one dial. */
+function draw(dial: Dial) {
+  const onChange = vi.fn();
+  const shared = {
+    disabled: false,
+    labels: t,
+    dial: { label: t.roundCount, decreaseLabel: t.decreaseRounds, increaseLabel: t.increaseRounds, step: 1, ...dial, onChange },
+    onStartSinglePlayer: () => undefined,
+    onStartMultiplayer: () => undefined,
+    branches: []
+  };
+  render(
+    <>
+      <LobbyWheel {...shared} />
+      <CompactLobbyPanel {...shared} />
+    </>
+  );
+  return onChange;
+}
+
+const within = (selector: string, name: string): HTMLButtonElement => {
+  const found = [...document.querySelectorAll<HTMLButtonElement>(`${selector} button`)].find((button) => button.getAttribute("aria-label") === name);
+  if (!found) throw new Error(`no "${name}" in ${selector}`);
+  return found;
+};
+
+/** A press on the arc at an angle of the wheel (270 is straight up), as a pointer would make it. */
+function pressArcAt(degrees: number): void {
+  const svg = document.querySelector<SVGSVGElement>(".roundArcSvg");
+  if (!svg) throw new Error("no arc");
+  svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 500, height: 500 }) as DOMRect;
+  svg.setPointerCapture = () => undefined;
+  const radians = (degrees * Math.PI) / 180;
+  fireEvent.pointerDown(svg, { clientX: 250 + 214 * Math.cos(radians), clientY: 250 + 214 * Math.sin(radians), pointerId: 1 });
+}
+
+afterEach(cleanup);
+
+describe("the wheel's dial of rounds", () => {
+  it("says its range and value on the arc and on the compact slider", () => {
+    draw({ min: 1, max: 50, value: 7 });
+    const svg = document.querySelector(".roundArcSvg");
+    expect(svg?.getAttribute("role")).toBe("slider");
+    expect(svg?.getAttribute("aria-label")).toBe(t.roundCount);
+    expect([svg?.getAttribute("aria-valuemin"), svg?.getAttribute("aria-valuemax"), svg?.getAttribute("aria-valuenow")]).toEqual(["1", "50", "7"]);
+    expect(document.querySelector(".roundArcValue")?.textContent).toBe("7");
+    expect(document.querySelector(".roundArcLabel")?.textContent).toBe(t.roundCount);
+    const range = document.querySelector<HTMLInputElement>("#compact-single-player-round-count");
+    expect([range?.min, range?.max, range?.value]).toEqual(["1", "50", "7"]);
+    expect(document.querySelector(".compactRoundHeader output")?.textContent).toBe("7");
+  });
+
+  it("steps by one from the arc's buttons, the compact buttons and the arrow keys", () => {
+    const onChange = draw({ min: 1, max: 50, value: 7 });
+    fireEvent.click(within(".roundArcSelector", t.increaseRounds));
+    fireEvent.click(within(".roundArcSelector", t.decreaseRounds));
+    fireEvent.click(within(".compactRoundSelector", t.increaseRounds));
+    fireEvent.click(within(".compactRoundSelector", t.decreaseRounds));
+    const svg = document.querySelector(".roundArcSvg") as Element;
+    fireEvent.keyDown(svg, { key: "ArrowRight" });
+    fireEvent.keyDown(svg, { key: "ArrowUp" });
+    fireEvent.keyDown(svg, { key: "ArrowLeft" });
+    fireEvent.keyDown(svg, { key: "ArrowDown" });
+    expect(onChange.mock.calls.map(([value]) => value)).toEqual([8, 6, 8, 6, 8, 8, 6, 6]);
+  });
+
+  it("stops at its ends", () => {
+    draw({ min: 1, max: 50, value: 1 });
+    expect(within(".roundArcSelector", t.decreaseRounds).disabled).toBe(true);
+    expect(within(".compactRoundSelector", t.decreaseRounds).disabled).toBe(true);
+    expect(within(".roundArcSelector", t.increaseRounds).disabled).toBe(false);
+    cleanup();
+    const onChange = draw({ min: 1, max: 50, value: 50 });
+    expect(within(".roundArcSelector", t.increaseRounds).disabled).toBe(true);
+    expect(within(".compactRoundSelector", t.increaseRounds).disabled).toBe(true);
+    fireEvent.keyDown(document.querySelector(".roundArcSvg") as Element, { key: "ArrowRight" });
+    expect(onChange).toHaveBeenLastCalledWith(50);
+  });
+
+  it("takes the value under a press on the arc, rounded to a whole round", () => {
+    const onChange = draw({ min: 1, max: 50, value: 7 });
+    pressArcAt(270);
+    expect(onChange).toHaveBeenLastCalledWith(26);
+    pressArcAt(214);
+    expect(onChange).toHaveBeenLastCalledWith(1);
+    pressArcAt(326);
+    expect(onChange).toHaveBeenLastCalledWith(50);
+    pressArcAt(180);
+    expect(onChange).toHaveBeenLastCalledWith(1);
+  });
+
+  it("takes the compact slider's value", () => {
+    const onChange = draw({ min: 1, max: 50, value: 7 });
+    fireEvent.change(document.querySelector("#compact-single-player-round-count") as Element, { target: { value: "31" } });
+    expect(onChange).toHaveBeenLastCalledWith(31);
+  });
+});
+
+describe("the wheel's dial with a step: Classic's points", () => {
+  const POINTS = { min: 50, max: 300, step: 50 };
+
+  it("steps by its step from the buttons and the arrow keys", () => {
+    const onChange = draw({ ...POINTS, value: 100 });
+    fireEvent.click(within(".roundArcSelector", t.increaseRounds));
+    fireEvent.click(within(".roundArcSelector", t.decreaseRounds));
+    fireEvent.click(within(".compactRoundSelector", t.increaseRounds));
+    fireEvent.click(within(".compactRoundSelector", t.decreaseRounds));
+    fireEvent.keyDown(document.querySelector(".roundArcSvg") as Element, { key: "ArrowRight" });
+    fireEvent.keyDown(document.querySelector(".roundArcSvg") as Element, { key: "ArrowLeft" });
+    expect(onChange.mock.calls.map(([value]) => value)).toEqual([150, 50, 150, 50, 150, 50]);
+  });
+
+  it("snaps a press on the arc to the nearest step, and never leaves the range", () => {
+    const onChange = draw({ ...POINTS, value: 100 });
+    pressArcAt(270);
+    expect(onChange).toHaveBeenLastCalledWith(200);
+    pressArcAt(230);
+    expect(onChange).toHaveBeenLastCalledWith(100);
+    pressArcAt(326);
+    expect(onChange).toHaveBeenLastCalledWith(300);
+    pressArcAt(350);
+    expect(onChange).toHaveBeenLastCalledWith(300);
+    pressArcAt(10);
+    expect(onChange).toHaveBeenLastCalledWith(50);
+  });
+
+  it("gives the compact slider its step, and stops at the ends", () => {
+    draw({ ...POINTS, value: 300 });
+    expect(document.querySelector<HTMLInputElement>("#compact-single-player-round-count")?.step).toBe("50");
+    expect(within(".roundArcSelector", t.increaseRounds).disabled).toBe(true);
+    expect(within(".compactRoundSelector", t.increaseRounds).disabled).toBe(true);
+  });
+});

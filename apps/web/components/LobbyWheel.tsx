@@ -18,31 +18,36 @@ export interface LobbyBranch {
   readonly render: (place: BranchPlace) => ReactNode;
 }
 
+/** The one number the wheel's arc and the compact slider choose: the rounds of a game, or the points of another. */
+export interface WheelDial {
+  readonly label: string;
+  readonly decreaseLabel: string;
+  readonly increaseLabel: string;
+  readonly min: number;
+  readonly max: number;
+  /** The values the dial stops at are `min`, `min + step`, … */
+  readonly step: number;
+  readonly value: number;
+  readonly onChange: (value: number) => void;
+}
+
+/** What both layouts of the lobby's centre are drawn from. */
+interface HubProps {
+  readonly disabled: boolean;
+  readonly labels: AppStrings;
+  readonly dial: WheelDial;
+  readonly onStartSinglePlayer: () => void;
+  readonly onStartMultiplayer: () => void;
+  readonly branches: readonly LobbyBranch[];
+  /** What stands in the centre in place of the bare logo (the coin of two games). Without it the centre is as it always was. */
+  readonly coin?: ReactNode;
+}
+
 function drawBranches(branches: readonly LobbyBranch[], place: BranchPlace): ReactNode {
   return branches.map((branch) => <Fragment key={branch.id}>{branch.render(place)}</Fragment>);
 }
 
-export function LobbyWheel({
-  disabled,
-  labels,
-  maxRoundCount,
-  minRoundCount,
-  onRoundCountChange,
-  onStartSinglePlayer,
-  onStartMultiplayer,
-  selectedRoundCount,
-  branches
-}: {
-  readonly disabled: boolean;
-  readonly labels: AppStrings;
-  readonly maxRoundCount: number;
-  readonly minRoundCount: number;
-  readonly onRoundCountChange: (roundCount: number) => void;
-  readonly onStartSinglePlayer: () => void;
-  readonly onStartMultiplayer: () => void;
-  readonly selectedRoundCount: number;
-  readonly branches: readonly LobbyBranch[];
-}) {
+export function LobbyWheel({ disabled, labels, dial, onStartSinglePlayer, onStartMultiplayer, branches, coin }: HubProps) {
   const playButtonPoint = getWheelPoint(348, 215);
   const multiplayerButtonPoint = getWheelPoint(12, 215);
 
@@ -80,17 +85,7 @@ export function LobbyWheel({
       </svg>
 
       <div className="singleModeControls">
-        <RoundArcSelector
-          decreaseLabel={labels.decreaseRounds}
-          disabled={disabled}
-          id="single-player-round-count"
-          increaseLabel={labels.increaseRounds}
-          label={labels.roundCount}
-          max={maxRoundCount}
-          min={minRoundCount}
-          onChange={onRoundCountChange}
-          value={selectedRoundCount}
-        />
+        <RoundArcSelector dial={dial} disabled={disabled} id="single-player-round-count" />
 
         <button
           className="playButton"
@@ -122,37 +117,15 @@ export function LobbyWheel({
         </button>
       </div>
 
-      <div className="modeWheelLogo">
-        <img src={LOGO_SRC} alt="" />
-      </div>
+      <div className="modeWheelLogo">{coin ?? <img src={LOGO_SRC} alt="" />}</div>
       {drawBranches(branches, "wheel")}
     </div>
   );
 }
 
-export function CompactLobbyPanel({
-  disabled,
-  labels,
-  maxRoundCount,
-  minRoundCount,
-  onRoundCountChange,
-  onStartSinglePlayer,
-  onStartMultiplayer,
-  selectedRoundCount,
-  branches
-}: {
-  readonly disabled: boolean;
-  readonly labels: AppStrings;
-  readonly maxRoundCount: number;
-  readonly minRoundCount: number;
-  readonly onRoundCountChange: (roundCount: number) => void;
-  readonly onStartSinglePlayer: () => void;
-  readonly onStartMultiplayer: () => void;
-  readonly selectedRoundCount: number;
-  /** Without one the panel is as it always was: the bare logo. */
-  readonly branches: readonly LobbyBranch[];
-}) {
-  const logo = <img className="compactLobbyLogo" src={LOGO_SRC} alt="" />;
+/** The compact lobby. Without a branch the panel is as it always was: the bare logo. */
+export function CompactLobbyPanel({ disabled, labels, dial, onStartSinglePlayer, onStartMultiplayer, branches, coin }: HubProps) {
+  const logo = coin ? <div className="compactLobbyLogo">{coin}</div> : <img className="compactLobbyLogo" src={LOGO_SRC} alt="" />;
   return (
     <div className="compactLobbyPanel" aria-label={labels.gameModes}>
       {branches.length === 0 ? (
@@ -163,17 +136,7 @@ export function CompactLobbyPanel({
           {drawBranches(branches, "compact")}
         </div>
       )}
-      <CompactRoundSelector
-        decreaseLabel={labels.decreaseRounds}
-        disabled={disabled}
-        id="compact-single-player-round-count"
-        increaseLabel={labels.increaseRounds}
-        label={labels.roundCount}
-        max={maxRoundCount}
-        min={minRoundCount}
-        onChange={onRoundCountChange}
-        value={selectedRoundCount}
-      />
+      <CompactRoundSelector dial={dial} disabled={disabled} id="compact-single-player-round-count" />
       <button
         className="compactPlayButton"
         type="button"
@@ -194,29 +157,10 @@ export function CompactLobbyPanel({
   );
 }
 
-function CompactRoundSelector({
-  decreaseLabel,
-  disabled,
-  id,
-  increaseLabel,
-  label,
-  max,
-  min,
-  onChange,
-  value
-}: {
-  readonly decreaseLabel: string;
-  readonly disabled: boolean;
-  readonly id: string;
-  readonly increaseLabel: string;
-  readonly label: string;
-  readonly max: number;
-  readonly min: number;
-  readonly onChange: (roundCount: number) => void;
-  readonly value: number;
-}) {
+function CompactRoundSelector({ dial, disabled, id }: { readonly dial: WheelDial; readonly disabled: boolean; readonly id: string }) {
+  const { decreaseLabel, increaseLabel, label, max, min, step, value } = dial;
   const setClampedValue = (nextValue: number) => {
-    onChange(clampRoundCount(nextValue, min, max));
+    dial.onChange(snapToDial(nextValue, dial));
   };
 
   return (
@@ -231,7 +175,7 @@ function CompactRoundSelector({
           type="button"
           disabled={disabled || value <= min}
           aria-label={decreaseLabel}
-          onClick={() => setClampedValue(value - 1)}
+          onClick={() => setClampedValue(value - step)}
         >
           -
         </button>
@@ -239,6 +183,7 @@ function CompactRoundSelector({
           id={id}
           min={min}
           max={max}
+          step={step}
           value={value}
           disabled={disabled}
           aria-label={label}
@@ -249,7 +194,7 @@ function CompactRoundSelector({
           type="button"
           disabled={disabled || value >= max}
           aria-label={increaseLabel}
-          onClick={() => setClampedValue(value + 1)}
+          onClick={() => setClampedValue(value + step)}
         >
           +
         </button>
@@ -270,27 +215,8 @@ const roundArcPath = describeArc(
   roundArcEndAngle
 );
 
-function RoundArcSelector({
-  decreaseLabel,
-  disabled,
-  id,
-  increaseLabel,
-  label,
-  max,
-  min,
-  onChange,
-  value
-}: {
-  readonly decreaseLabel: string;
-  readonly disabled: boolean;
-  readonly id: string;
-  readonly increaseLabel: string;
-  readonly label: string;
-  readonly max: number;
-  readonly min: number;
-  readonly onChange: (roundCount: number) => void;
-  readonly value: number;
-}) {
+function RoundArcSelector({ dial, disabled, id }: { readonly dial: WheelDial; readonly disabled: boolean; readonly id: string }) {
+  const { decreaseLabel, increaseLabel, label, max, min, step, value } = dial;
   const [isDragging, setIsDragging] = useState(false);
   const progress = (value - min) / (max - min);
   const thumb = getRoundArcPoint(progress);
@@ -300,7 +226,7 @@ function RoundArcSelector({
   const valuePoint = getWheelPoint(270, 188);
 
   const setClampedValue = (nextValue: number) => {
-    onChange(clampRoundCount(nextValue, min, max));
+    dial.onChange(snapToDial(nextValue, dial));
   };
 
   const setValueFromPointer = (event: PointerEvent<SVGSVGElement>) => {
@@ -347,7 +273,7 @@ function RoundArcSelector({
         type="button"
         disabled={disabled || value <= min}
         aria-label={decreaseLabel}
-        onClick={() => setClampedValue(value - 1)}
+        onClick={() => setClampedValue(value - step)}
       >
         -
       </button>
@@ -375,11 +301,11 @@ function RoundArcSelector({
           if (disabled) return;
           if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
             event.preventDefault();
-            setClampedValue(value - 1);
+            setClampedValue(value - step);
           }
           if (event.key === "ArrowRight" || event.key === "ArrowUp") {
             event.preventDefault();
-            setClampedValue(value + 1);
+            setClampedValue(value + step);
           }
         }}
       >
@@ -414,7 +340,7 @@ function RoundArcSelector({
         type="button"
         disabled={disabled || value >= max}
         aria-label={increaseLabel}
-        onClick={() => setClampedValue(value + 1)}
+        onClick={() => setClampedValue(value + step)}
       >
         +
       </button>
@@ -422,9 +348,11 @@ function RoundArcSelector({
   );
 }
 
-function clampRoundCount(value: number, min: number, max: number): number {
+/** The value of the dial nearest to a number: one of its steps, inside its range. */
+function snapToDial(value: number, { min, max, step }: WheelDial): number {
   if (!Number.isFinite(value)) return min;
-  return Math.min(max, Math.max(min, Math.round(value)));
+  const stepped = min + Math.round((value - min) / step) * step;
+  return Math.min(max, Math.max(min, stepped));
 }
 
 function getRoundArcPoint(progress: number): { x: number; y: number } {
