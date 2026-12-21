@@ -8,6 +8,7 @@
 // Modulis ir tīrs un serverim drošs: bez `window`, `localStorage` un React hookiem.
 
 import { classicRulesContent } from "./classic/rulesPage";
+import { cupRulesContent } from "./cup/rulesPage";
 import { GAME_ENTITY_ID } from "./gameStructuredData";
 import { locales, type Locale } from "./i18n";
 import { getPublicChrome } from "./publicNav";
@@ -177,7 +178,8 @@ const WRITTEN: Record<PublicPage, (locale: Locale) => PageContent | undefined> =
   howToPlay: sectionContent("howToPlay"),
   strategy: sectionContent("strategy"),
   about: sectionContent("about"),
-  classicRules: classicRulesContent
+  classicRules: classicRulesContent,
+  weeklyCup: cupRulesContent
 };
 
 const LANGUAGES: readonly Locale[] = locales.map((entry) => entry.code);

@@ -8,7 +8,7 @@ import { publicPages } from "../lib/site";
 // What the shell shows around a public document: the pages beside it and its other
 // languages. In a build without Classic it is what the two-language section always had.
 
-const WITH_CLASSIC = buildPublicDocuments(publicPages(true));
+const WITH_CLASSIC = buildPublicDocuments(publicPages({ classic: true, cup: false }));
 
 const doc = (locale: Parameters<typeof findPublicDocument>[0], page: Parameters<typeof findPublicDocument>[1], documents = PUBLIC_DOCUMENTS): PublicDocument => {
   const found = findPublicDocument(locale, page, documents);

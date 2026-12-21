@@ -6,6 +6,7 @@ import { generateMetadata as howToPlayMetadata } from "../app/(public)/[locale]/
 import { generateMetadata as homeMetadata } from "../app/(public)/[locale]/page";
 import { generateMetadata as rulesMetadata } from "../app/(public)/[locale]/rules/page";
 import { generateMetadata as strategyMetadata } from "../app/(public)/[locale]/strategy/page";
+import { generateMetadata as weeklyCupMetadata } from "../app/(public)/[locale]/weekly-cup/page";
 import { PUBLIC_DOCUMENTS, findPublicDocument } from "../lib/publicDocuments";
 import { publicPageMetadata } from "../lib/publicPage";
 import { PUBLIC_PAGES } from "../lib/publicPages";
@@ -156,7 +157,9 @@ const ROUTE_METADATA: Readonly<
   strategy: strategyMetadata,
   about: aboutMetadata,
   // Classic Domino's rules page: in a build with Classic on (`classicRulesPublicPage.test.ts`).
-  classicRules: classicRulesMetadata
+  classicRules: classicRulesMetadata,
+  // The Weekly Cup's page: in a build with the cup on (`weeklyCupPublicPage.test.ts`).
+  weeklyCup: weeklyCupMetadata
 };
 
 describe("maršrutu generateMetadata pievads", () => {

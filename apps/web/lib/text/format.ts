@@ -38,6 +38,19 @@ export function formatInstant(locale: Locale, instant: number, style: InstantSty
   }).format(instant);
 }
 
+/**
+ * A time zone as the language calls it, by the name that holds in winter and
+ * in summer alike ("Eastern European Time"): for a wall-clock time that is said
+ * once and read all year.
+ */
+export function formatTimeZoneName(locale: Locale, timeZone: string, instant: number): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), { timeZone, timeZoneName: "longGeneric" })
+    .formatToParts(instant)
+    .filter((part) => part.type === "timeZoneName")
+    .map((part) => part.value)
+    .join("");
+}
+
 export interface CountdownParts {
   readonly days: number;
   readonly hours: number;

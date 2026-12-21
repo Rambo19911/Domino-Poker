@@ -7,7 +7,8 @@ import {
   formatInstant,
   formatList,
   formatNumber,
-  formatSeconds
+  formatSeconds,
+  formatTimeZoneName
 } from "../../lib/text/format";
 
 /** Saturday 20:00 in Riga. */
@@ -114,5 +115,29 @@ describe("formatSeconds", () => {
       expect(text, locale).not.toMatch(/[ \t]/u);
     }
     expect(formatSeconds("lv", 30)).toBe("30\u00a0sek.");
+  });
+});
+
+describe("formatTimeZoneName: a zone as the language calls it, the same in winter and in summer", () => {
+  const WINTER = Date.UTC(2026, 0, 10, 8, 0);
+  const SUMMER = Date.UTC(2026, 6, 11, 7, 0);
+
+  it("names the zone in the app's language", () => {
+    expect(formatTimeZoneName("en", "Europe/Riga", WINTER)).toBe("Eastern European Time");
+    expect(formatTimeZoneName("lv", "Europe/Riga", WINTER)).toBe("Austrumeiropas laiks");
+    expect(formatTimeZoneName("de", "Europe/Riga", WINTER)).toBe("Osteuropäische Zeit");
+  });
+
+  it("names the zone it is given", () => {
+    expect(formatTimeZoneName("en", "Europe/Paris", WINTER)).toBe("Central European Time");
+  });
+
+  it("does not turn to summer time: the name holds all year", () => {
+    expect(formatTimeZoneName("en", "Europe/Riga", SUMMER)).toBe("Eastern European Time");
+    expect(formatTimeZoneName("lv", "Europe/Riga", SUMMER)).toBe(formatTimeZoneName("lv", "Europe/Riga", WINTER));
+  });
+
+  it("is the name alone, with nothing of the date", () => {
+    for (const code of ["en", "lv", "fi", "uk", "hu"] as const) expect(formatTimeZoneName(code, "Europe/Riga", WINTER), code).not.toMatch(/\d/u);
   });
 });

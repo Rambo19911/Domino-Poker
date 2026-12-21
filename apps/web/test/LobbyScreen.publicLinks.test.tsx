@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { lobbyPublicLinks } from "./lobbyPublicLinks";
 
-describe("the lobby's links to the public pages, in a build without Classic Domino", () => {
-  it("are the five pages about Domino Poker, and none of Classic Domino", () => {
+describe("the lobby's links to the public pages, in a build without Classic Domino and without the Weekly Cup", () => {
+  it("are the five pages about Domino Poker, and none of Classic Domino or of the tournament", () => {
     expect(lobbyPublicLinks("en")).toEqual([
       { href: "/en", text: "Overview", lang: "en" },
       { href: "/en/rules", text: "Rules", lang: "en" },

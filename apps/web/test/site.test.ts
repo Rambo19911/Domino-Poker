@@ -73,22 +73,31 @@ describe("site konfigurācija", () => {
     // same shape in any build.
     for (const locale of INDEXED_LOCALES) {
       expect(Object.keys(PUBLIC_ROUTES[locale]).sort()).toEqual(Object.keys(PAGE_SLUGS).sort());
-      for (const page of publicPages(true)) {
+      for (const page of publicPages({ classic: true, cup: true })) {
         expect(PUBLIC_ROUTES[locale][page]).toBe(publicPath(locale, page));
       }
     }
   });
 
-  it("Classic Domino's rules page is a page of the build only with Classic on, after the site's own", () => {
-    expect(publicPages(false)).toEqual(["home", "rules", "howToPlay", "strategy", "about"]);
-    expect(publicPages(true)).toEqual(["home", "rules", "howToPlay", "strategy", "about", "classicRules"]);
-    // The tests run as a build without Classic does.
-    expect(PUBLIC_PAGES).toEqual(publicPages(false));
+  it("a page about a part of the game is a page of the build only with that part on, after the site's own", () => {
+    const site = ["home", "rules", "howToPlay", "strategy", "about"];
+    expect(publicPages({ classic: false, cup: false })).toEqual(site);
+    expect(publicPages({ classic: true, cup: false })).toEqual([...site, "classicRules"]);
+    expect(publicPages({ classic: false, cup: true })).toEqual([...site, "weeklyCup"]);
+    expect(publicPages({ classic: true, cup: true })).toEqual([...site, "classicRules", "weeklyCup"]);
+    // Every page there is, is a page of the build that has every part.
+    expect(publicPages({ classic: true, cup: true })).toEqual(Object.keys(PAGE_SLUGS));
+    // The tests run as a build without Classic and without the cup does.
+    expect(PUBLIC_PAGES).toEqual(site);
   });
 
   it("a page's address is its slug under the language, and the language alone for the home page", () => {
     expect(publicPath("de", "classicRules")).toBe("/de/classic-domino-rules");
     expect(publicPath("lv", "classicRules")).toBe("/lv/classic-domino-rules");
+    // The cup's page has one address in every language: the slug is not translated.
+    expect(publicPath("en", "weeklyCup")).toBe("/en/weekly-cup");
+    expect(publicPath("lv", "weeklyCup")).toBe("/lv/weekly-cup");
+    expect(publicPath("uk", "weeklyCup")).toBe("/uk/weekly-cup");
     expect(publicPath("uk", "home")).toBe("/uk");
     expect(publicPath("en", "howToPlay")).toBe("/en/how-to-play");
   });

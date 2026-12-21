@@ -12,11 +12,13 @@
 // (`apps/web/lib/site.ts`) — Node 24 importē TypeScript tieši. Citādi skriptam būtu sava,
 // patstāvīgi novecojoša adrešu kopija.
 //
-// Classic Domino's rules page is a page of the build only with `NEXT_PUBLIC_CLASSIC_MODE=on`.
-// Run the script with the SAME value the build had: it then asks for that page's
-// addresses too. Which of the game's languages a page is written in the script does not
-// know (that list cannot be imported by plain Node); the built sitemap says it, and
-// every address of the sitemap must be prerendered, and no other public address may be.
+// Classic Domino's rules page is a page of the build only with `NEXT_PUBLIC_CLASSIC_MODE=on`,
+// and the Weekly Cup's page only with `NEXT_PUBLIC_CUP_MODE=on`: four builds in all.
+// Run the script with the SAME values the build had: it then asks for those pages'
+// addresses too, and refuses a page of a part the build was not told it has. Which of the
+// game's languages a page is written in the script does not know (that list cannot be
+// imported by plain Node); the built sitemap says it, and every address of the sitemap
+// must be prerendered, and no other public address may be.
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -32,8 +34,17 @@ import {
   publicPages
 } from "../apps/web/lib/site.ts";
 
-/** The pages of the build: the same switch, read the same way, as `lib/publicPages.ts`. */
-const PUBLIC_PAGES = publicPages(buildSwitch(process.env.NEXT_PUBLIC_CLASSIC_MODE));
+/** The pages of the build: the same switches, read the same way, as `lib/publicPages.ts`. */
+const PUBLIC_PAGES = publicPages({
+  classic: buildSwitch(process.env.NEXT_PUBLIC_CLASSIC_MODE),
+  cup: buildSwitch(process.env.NEXT_PUBLIC_CUP_MODE)
+});
+
+/** The pages about a part of the game, by the name the report gives each. */
+const PART_PAGES = [
+  { page: "classicRules", name: "Classic Domino noteikumi" },
+  { page: "weeklyCup", name: "Weekly Cup lapa" }
+];
 
 /** Every public page has a route file, whether the build has the page or not. */
 const ROUTE_FILES = Object.keys(PAGE_SLUGS).length;
@@ -119,10 +130,14 @@ const builtPublicRoutes = Object.entries(prerender.routes)
 for (const route of builtPublicRoutes) {
   if (!sitemapRoutes.includes(route)) fail(`priekšrenderēta publiska lapa nav sitemap: ${route}`);
 }
-const classicRoutes = builtPublicRoutes.filter((route) => route.endsWith(`/${PAGE_SLUGS.classicRules}`));
-if (!PUBLIC_PAGES.includes("classicRules") && classicRoutes.length > 0) {
-  fail(`būvē bez Classic ir Classic Domino noteikumu lapa: ${classicRoutes.join(", ")}`);
-}
+// A page about a part of the game is built with that part, and at no address without it.
+const partCounts = PART_PAGES.map(({ page, name }) => {
+  const routes = builtPublicRoutes.filter((route) => route.endsWith(`/${PAGE_SLUGS[page]}`));
+  const expected = PUBLIC_PAGES.includes(page);
+  if (!expected && routes.length > 0) fail(`būvē, kurai šīs daļas nav, ir lapa "${name}": ${routes.join(", ")}`);
+  if (expected && routes.length === 0) fail(`būvē, kurai šī daļa ir, nav lapas "${name}"`);
+  return `${name}: ${routes.length}`;
+});
 
 // `dynamicParams = false` nozīmē, ka nezināms locale ir statisks 404, nevis SSR ceļš.
 // Manifestā tas izpaužas kā `fallback: false` katrai `[locale]` veidnei.
@@ -204,6 +219,6 @@ if (problems.length > 0) {
 
 console.log(
   `SEO būves pārbaude OK: ${sitemapRoutes.length} statiskas indeksējamas adreses ` +
-    `(Classic Domino noteikumi: ${classicRoutes.length}), ` +
+    `(${partCounts.join(", ")}), ` +
     `${publicManifests.length} publiskie klienta manifesti bez spēles čaulas.`
 );

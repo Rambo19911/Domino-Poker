@@ -7,6 +7,7 @@ import * as publicLayout from "../app/(public)/[locale]/layout";
 import * as home from "../app/(public)/[locale]/page";
 import * as rules from "../app/(public)/[locale]/rules/page";
 import * as strategy from "../app/(public)/[locale]/strategy/page";
+import * as weeklyCup from "../app/(public)/[locale]/weekly-cup/page";
 import { PUBLIC_DOCUMENTS } from "../lib/publicDocuments";
 import { publicStaticParams } from "../lib/publicPage";
 import { PUBLIC_PAGES } from "../lib/publicPages";
@@ -18,7 +19,7 @@ import { publicPages, type PublicPage } from "../lib/site";
 
 type RouteModule = { readonly generateStaticParams?: () => readonly { readonly locale: string }[] };
 
-const ROUTES: Readonly<Record<PublicPage, RouteModule>> = { home, rules, howToPlay, strategy, about, classicRules };
+const ROUTES: Readonly<Record<PublicPage, RouteModule>> = { home, rules, howToPlay, strategy, about, classicRules, weeklyCup };
 
 const localesOf = (page: PublicPage): string[] =>
   PUBLIC_DOCUMENTS.filter((doc) => doc.page === page).map((doc) => doc.locale);
@@ -37,11 +38,13 @@ describe("the addresses a public page is prerendered at", () => {
   });
 
   it("are what each route file itself gives to the build, a page the build does not have giving none", () => {
-    for (const page of publicPages(true)) {
+    for (const page of publicPages({ classic: true, cup: true })) {
       expect(ROUTES[page].generateStaticParams?.(), page).toEqual(publicStaticParams(page));
     }
     expect(PUBLIC_PAGES).not.toContain("classicRules");
     expect(ROUTES.classicRules.generateStaticParams?.()).toEqual([]);
+    expect(PUBLIC_PAGES).not.toContain("weeklyCup");
+    expect(ROUTES.weeklyCup.generateStaticParams?.()).toEqual([]);
   });
 
   it("are not widened by the layout, which only refuses every other address", () => {

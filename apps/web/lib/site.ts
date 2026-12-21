@@ -44,35 +44,51 @@ export function publicLocaleFor(uiLocale: string): IndexedLocale {
 
 // Publiskās lapas un to slug. Tukšs slug = valodas sākumlapa.
 //
-// `classicRules` is Classic Domino's rules page (J24). Unlike the five pages before it,
-// which are the site's two-language section about Domino Poker, it is written in every
-// language of the game and is live only in a build that has Classic (`publicPages`).
+// `classicRules` is Classic Domino's rules page (J24) and `weeklyCup` the page about
+// the Weekly Cup. Unlike the five pages before them, which are the site's two-language
+// section about Domino Poker, each is written in every language of the game and is live
+// only in a build that has the part of the game it is about (`publicPages`).
 // Which languages a page is written in is said where its content is
-// (`publicDocuments.ts`), not here: an address has the same shape in any language.
+// (`publicDocuments.ts`), not here: an address has the same shape in any language, and
+// no slug is translated.
 export const PAGE_SLUGS = {
   home: "",
   rules: "rules",
   howToPlay: "how-to-play",
   strategy: "strategy",
   about: "about",
-  classicRules: "classic-domino-rules"
+  classicRules: "classic-domino-rules",
+  weeklyCup: "weekly-cup"
 } as const;
 
 export type PublicPage = keyof typeof PAGE_SLUGS;
 
+/** The parts of the game a build is made with or without: each has a switch of its own. */
+export interface BuildParts {
+  readonly classic: boolean;
+  readonly cup: boolean;
+}
+
+/** The pages that are about one such part, each with the part it is about. */
+const PART_OF_PAGE = { classicRules: "classic", weeklyCup: "cup" } as const satisfies Partial<Record<PublicPage, keyof BuildParts>>;
+
 /** A page of the two-language section about Domino Poker: written in exactly the indexed languages. */
-export type SectionPage = Exclude<PublicPage, "classicRules">;
+export type SectionPage = Exclude<PublicPage, keyof typeof PART_OF_PAGE>;
 
 const ALL_PAGES = Object.keys(PAGE_SLUGS) as readonly PublicPage[];
 
 /**
- * The public pages a build has. Classic Domino's rules page is there only with Classic
- * on: a page that promises a game the build does not have is not built, not listed in
- * the sitemap and not linked. The build's own list is `PUBLIC_PAGES` in
+ * The public pages a build has. A page about a part of the game is there only with
+ * that part on: a page that promises what the build does not have is not built, not
+ * listed in the sitemap and not linked. The build's own list is `PUBLIC_PAGES` in
  * `publicPages.ts`; this module reads no switch, so a plain Node script can import it.
  */
-export function publicPages(classicOn: boolean): readonly PublicPage[] {
-  return ALL_PAGES.filter((page) => page !== "classicRules" || classicOn);
+export function publicPages(parts: BuildParts): readonly PublicPage[] {
+  const partOf: Partial<Record<PublicPage, keyof BuildParts>> = PART_OF_PAGE;
+  return ALL_PAGES.filter((page) => {
+    const part = partOf[page];
+    return part === undefined || parts[part];
+  });
 }
 
 /** The address of a page in a language: `/<language>` for the home page, `/<language>/<slug>` for the others. */
@@ -108,10 +124,11 @@ export interface SharingImage {
 }
 
 /**
- * Kopīgošanas attēli (Open Graph / Twitter): statiski faili, pa vienam katrai spēlei.
+ * Kopīgošanas attēli (Open Graph / Twitter): statiski faili, pa vienam katrai spēlei
+ * un viens turnīram.
  *
- * Katrs salikts no REĀLIEM projekta failiem — spēles galda ekrānattēla un spēles
- * emblēmas —, nevis zīmēts no jauna (`scripts/public-images.mjs`). Ikona kā vienīgais
+ * Katrs salikts no REĀLIEM projekta failiem — spēles galda (turnīram: tā pārskata)
+ * ekrānattēla un emblēmas —, nevis zīmēts no jauna (`scripts/public-images.mjs`). Ikona kā vienīgais
  * lielais attēls netiek lietota: kopīgošanas kartītē tā izskatītos pēc tukša kvadrāta.
  *
  * `width`/`height` ir ĪSTIE faila izmēri, nevis vēlamie; tests to salīdzina ar failu uz
@@ -122,7 +139,8 @@ export interface SharingImage {
  */
 export const SHARING_IMAGES = {
   poker: { path: "/images/domino-poker-open-graph.jpg", width: 1200, height: 630 },
-  classic: { path: "/images/classic-domino-open-graph.jpg", width: 1200, height: 630 }
+  classic: { path: "/images/classic-domino-open-graph.jpg", width: 1200, height: 630 },
+  cup: { path: "/images/weekly-cup-open-graph.jpg", width: 1200, height: 630 }
 } as const satisfies Record<string, SharingImage>;
 
 /** One of the declared sharing images, as a page's language describes it to those who do not see it. */

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import robots from "../app/robots";
-import { PUBLIC_PAGES } from "../lib/publicPages";
-import { GAME_PATH, INDEXED_LOCALES, PUBLIC_ROUTES, SITE_URL } from "../lib/site";
+import { buildPublicDocuments } from "../lib/publicDocuments";
+import { GAME_PATH, SHARING_IMAGES, SITE_URL, publicPages } from "../lib/site";
 
 type Rule = {
   userAgent?: string | string[];
@@ -13,11 +13,14 @@ type Rule = {
 const FILE = robots();
 const RULES = FILE.rules as Rule[];
 
-/** Visi indeksējamie publiskie ceļi + spēles sakne. Rāpotājam jātiek pie visiem. */
-const PUBLIC_PATHS = [
-  GAME_PATH,
-  ...INDEXED_LOCALES.flatMap((locale) => PUBLIC_PAGES.map((page) => PUBLIC_ROUTES[locale][page]))
-];
+/**
+ * Visi indeksējamie publiskie ceļi + spēles sakne. Rāpotājam jātiek pie visiem.
+ *
+ * Every address any build can have: robots.txt is the same file whatever parts of the
+ * game a build has, so the pages about Classic Domino and the Weekly Cup, in each of
+ * their languages, are held to it here too.
+ */
+const PUBLIC_PATHS = [GAME_PATH, ...buildPublicDocuments(publicPages({ classic: true, cup: true })).map((doc) => doc.path)];
 
 /**
  * Servera maršrutu audits, pierakstīts VERBĀLI (11.1). Avots: `apps/server/src/httpServer.ts`
@@ -46,7 +49,7 @@ const EXPECTED_TECHNICAL_PATHS = [
 const RENDERING_PATHS = [
   "/_next/static/chunks/main.js",
   "/_next/static/css/app.css",
-  "/images/domino-poker-open-graph.jpg",
+  ...Object.values(SHARING_IMAGES).map((image) => image.path),
   "/icon.svg",
   "/manifest.webmanifest"
 ];
@@ -116,6 +119,17 @@ describe("robots.txt", () => {
     for (const path of PUBLIC_PATHS) {
       expect(isAllowed("*", path), `bloķēts publisks ceļš: ${path}`).toBe(true);
     }
+  });
+
+  it("the Weekly Cup's page is a public page in every language, though the server's weekly tasks are a technical route", () => {
+    expect(PUBLIC_PATHS).toHaveLength(1 + 10 + 21 + 21);
+    expect(PUBLIC_PATHS).toContain("/lv/weekly-cup");
+    expect(RENDERING_PATHS).toContain("/images/weekly-cup-open-graph.jpg");
+    for (const path of PUBLIC_PATHS.filter((address) => address.endsWith("/weekly-cup"))) {
+      expect(isAllowed("*", path), path).toBe(true);
+      expect(isAllowed("OAI-SearchBot", path), path).toBe(true);
+    }
+    expect(isAllowed("*", "/weekly/tasks")).toBe(false);
   });
 
   it("tehniskie servera maršruti ir liegti — arī to apakšceļi", () => {

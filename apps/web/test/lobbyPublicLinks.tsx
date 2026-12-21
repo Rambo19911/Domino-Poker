@@ -12,9 +12,9 @@ import { useAudioSettings } from "../lib/useAudioSettings";
  * The lobby's links to the site's public pages, as a player of the given language is
  * shown them: each link's address, words and language.
  *
- * Not a `*.test.tsx` file: the two tests that use it differ in the switch the lobby's
- * modules are loaded under (a build with Classic Domino, and one without), and a switch
- * is read once, when a module loads.
+ * Not a `*.test.tsx` file: the tests that use it differ in the switches the lobby's
+ * modules are loaded under (a build with Classic Domino, with the Weekly Cup, with
+ * both, with neither), and a switch is read once, when a module loads.
  */
 
 const NO_AUTH = {

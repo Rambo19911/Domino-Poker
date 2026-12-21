@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { cupTexts } from "../lib/cup/texts";
 import { buildPublicDocuments } from "../lib/publicDocuments";
 import { publicPageMetadata } from "../lib/publicPage";
 import { INDEXED_LOCALES, OG_IMAGE, SHARING_IMAGES, SITE_URL, isIndexedLocale, publicPages, type SharingImage } from "../lib/site";
@@ -18,8 +19,8 @@ import { INDEXED_LOCALES, OG_IMAGE, SHARING_IMAGES, SITE_URL, isIndexedLocale, p
 const IMAGES = Object.entries(SHARING_IMAGES) as [string, SharingImage][];
 const fileOf = (image: SharingImage): string => fileURLToPath(new URL(`../public${image.path}`, import.meta.url));
 
-/** The registry of a build with Classic Domino on: every document the site can have. */
-const EVERY_DOCUMENT = buildPublicDocuments(publicPages(true));
+/** The registry of a build with Classic Domino and the Weekly Cup on: every document the site can have. */
+const EVERY_DOCUMENT = buildPublicDocuments(publicPages({ classic: true, cup: true }));
 
 /**
  * JPEG izmēri no SOF marķiera. Apzināti bez attēlu bibliotēkas: `sharp` nav apps/web
@@ -44,7 +45,7 @@ function jpegSize(bytes: Buffer): { width: number; height: number } {
 
 describe("kopīgošanas attēli", () => {
   it("the site declares the game's own image, and one for each game beside it", () => {
-    expect(Object.keys(SHARING_IMAGES)).toEqual(["poker", "classic"]);
+    expect(Object.keys(SHARING_IMAGES)).toEqual(["poker", "classic", "cup"]);
     expect(new Set(IMAGES.map(([, image]) => image.path)).size).toBe(IMAGES.length);
   });
 
@@ -103,7 +104,7 @@ describe("publisko lapu og:image", () => {
   });
 
   it("a page about Domino Poker shares the game's image, described in the page's language", () => {
-    const section = EVERY_DOCUMENT.filter((doc) => doc.page !== "classicRules");
+    const section = EVERY_DOCUMENT.filter((doc) => doc.page !== "classicRules" && doc.page !== "weeklyCup");
     expect(section).toHaveLength(10);
     for (const doc of section) {
       expect(doc.image.path).toBe(SHARING_IMAGES.poker.path);
@@ -121,5 +122,19 @@ describe("publisko lapu og:image", () => {
       expect(doc.image.alt, doc.locale).not.toContain("Domino Poker");
     }
     expect(new Set(rules.map((doc) => doc.image.alt)).size).toBe(rules.length);
+  });
+
+  it("the Weekly Cup's page shares the tournament's overview and emblem, described in each of its languages in that language's own words", () => {
+    const pages = EVERY_DOCUMENT.filter((doc) => doc.page === "weeklyCup");
+    expect(pages).toHaveLength(21);
+    for (const doc of pages) {
+      expect(doc.image.path, doc.locale).toBe("/images/weekly-cup-open-graph.jpg");
+      // The tournament by the name people read, and the emblem by the words on it.
+      expect(doc.image.alt, doc.locale).toContain(cupTexts(doc.locale)("title"));
+      expect(doc.image.alt, doc.locale).toContain("Weekly Cup");
+      // The picture has no table in it and no other game's emblem.
+      expect(doc.image.alt, doc.locale).not.toContain("Classic Domino");
+    }
+    expect(new Set(pages.map((doc) => doc.image.alt)).size).toBe(pages.length);
   });
 });

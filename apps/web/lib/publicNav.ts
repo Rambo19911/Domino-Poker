@@ -13,7 +13,9 @@ export interface PublicChrome {
   /**
    * `classicRules` is the heading of Classic Domino's rules page (`guideTitle` of the
    * game's texts). Written here once more because the lobby reads this module and must
-   * not load Classic's texts; a test holds the two equal.
+   * not load Classic's texts; a test holds the two equal. `weeklyCup` is the cup's
+   * name as people read it (the cup's `title`), written here once more for the same
+   * reason and held equal by a test.
    */
   readonly nav: Readonly<Record<PublicPage, string>>;
   readonly playCta: string;
@@ -35,7 +37,8 @@ const CHROME: Record<IndexedLocale, PublicChrome> = {
       howToPlay: "How to play",
       strategy: "Strategy",
       about: "About",
-      classicRules: "Classic Domino rules"
+      classicRules: "Classic Domino rules",
+      weeklyCup: "Weekly Challenge"
     },
     playCta: "Play Domino Poker",
     otherLanguageName: "Latviski",
@@ -53,7 +56,8 @@ const CHROME: Record<IndexedLocale, PublicChrome> = {
       howToPlay: "Kā spēlēt",
       strategy: "Stratēģija",
       about: "Par spēli",
-      classicRules: "Classic Domino noteikumi"
+      classicRules: "Classic Domino noteikumi",
+      weeklyCup: "Nedēļas izaicinājums"
     },
     playCta: "Spēlēt Domino Poker",
     otherLanguageName: "English",
