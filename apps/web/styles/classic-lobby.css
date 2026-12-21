@@ -450,3 +450,89 @@
     padding-right: 44px;
   }
 }
+
+/* The leaderboard: Classic Domino's table has its own columns (place, picture,
+   name, rated wins, rated games, rating), in the frame of the app's leaderboard. */
+.classicLeaderboard .leaderboardTable {
+  --lb-cols: 1.9rem 2rem minmax(0, 1fr) 3ch 3.4ch 4ch;
+}
+
+@media (max-width: 480px) {
+  .classicLeaderboard .leaderboardTable {
+    --lb-cols: 1.7rem 1.7rem minmax(0, 1fr) 2.8ch 3.2ch 3.8ch;
+  }
+}
+
+/* The profile's Statistics tab with a second game's numbers: both in one
+   scrolling column, Classic Domino's under a line of its own. */
+.authDialogAuthenticated .statsStack {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.authDialogAuthenticated .statsStack .statsPanel {
+  flex: none;
+  overflow: visible;
+}
+
+.classicStats {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid rgb(var(--border-rgb) / 0.4);
+}
+
+.classicStats h3.statsHeading {
+  color: var(--primary);
+}
+
+.classicStats h4.statsHeading {
+  margin-top: 6px;
+}
+
+/* Numbers under their names, as many in a row as fit. */
+.classicFigures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.classicFigures > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid rgb(var(--primary-rgb) / 0.18);
+  border-radius: var(--radius-md);
+  background: rgb(var(--overlay-rgb) / 0.35);
+}
+
+.classicFigures dt {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.classicFigures dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.classicStatsNote {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.4;
+}

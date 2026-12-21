@@ -2,9 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import { Dialog } from "./Dialog";
-import { CloseIcon } from "./ui/CloseIcon";
-import { IconButton } from "./ui/IconButton";
+import { TitledDialog } from "./TitledDialog";
 import type { AppStrings } from "../lib/i18n";
 import { getSpRulesSections } from "../lib/rulesContent";
 import type { AudioSettings } from "../lib/useAudioSettings";
@@ -28,34 +26,19 @@ export function RulesFrame({
   readonly onClose: () => void;
   readonly children: ReactNode;
 }) {
-  const handleClose = () => {
-    audio.play("uiClick");
-    onClose();
-  };
-
   return (
-    <Dialog
-      ariaLabelledBy="rules-title"
-      className={className === undefined ? "alertDialog rulesDialog" : `alertDialog rulesDialog ${className}`}
-      onEscape={handleClose}
-      resetScrollOnMount
+    <TitledDialog
+      audio={audio}
+      labels={labels}
+      titleId="rules-title"
+      icon={<HelpIcon />}
+      title={title}
+      description={description}
+      className={className === undefined ? "rulesDialog" : `rulesDialog ${className}`}
+      onClose={onClose}
     >
-        <div className="settingsHeader">
-          <div>
-            <h2 id="rules-title"><HelpIcon /> {title}</h2>
-            {description === undefined ? null : <p>{description}</p>}
-          </div>
-          <IconButton
-            className="settingsCloseButton"
-            label={labels.close}
-            onClick={handleClose}
-          >
-            <CloseIcon />
-          </IconButton>
-        </div>
-
-        <div className="rulesContent">{children}</div>
-    </Dialog>
+      <div className="rulesContent">{children}</div>
+    </TitledDialog>
   );
 }
 

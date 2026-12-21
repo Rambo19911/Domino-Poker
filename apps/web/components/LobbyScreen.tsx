@@ -35,7 +35,9 @@ import { cupTexts, type CupTexts } from "../lib/cup/texts";
 import type { LobbyGame } from "../lib/classic/lobbyGame";
 import { classicTexts, type ClassicTexts } from "../lib/classic/texts";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
+import { ClassicLeaderboardDialog } from "./classic/ClassicLeaderboardDialog";
 import { ClassicRulesDialog } from "./classic/ClassicRulesDialog";
+import { ClassicStatsSection } from "./classic/ClassicStatsSection";
 import { GameBranch } from "./classic/hub/GameBranch";
 import { GameCoin } from "./classic/hub/GameCoin";
 import { lobbyFace } from "./classic/hub/lobbyFace";
@@ -260,12 +262,17 @@ export function LobbyScreen({
       </Presence>
 
       <Presence open={dialog === "leaderboard"}>
-        <LeaderboardDialog
-          audio={audio}
-          labels={t}
-          getToken={auth.getToken}
-          onClose={closeDialog("leaderboard")}
-        />
+        {shownGame === "classic" ? (
+          <ClassicLeaderboardDialog
+            audio={audio}
+            labels={t}
+            locale={locale}
+            viewer={auth.user === null ? null : { id: auth.user.id, name: auth.user.username }}
+            onClose={closeDialog("leaderboard")}
+          />
+        ) : (
+          <LeaderboardDialog audio={audio} labels={t} getToken={auth.getToken} onClose={closeDialog("leaderboard")} />
+        )}
       </Presence>
 
       <Presence open={dialog === "tasks"}>
@@ -347,6 +354,7 @@ export function LobbyScreen({
           balance={auth.balance}
           onBalanceChange={auth.applyBalance}
           usernameLocked={frozenName(cup, locale)}
+          moreStatistics={classic === null || auth.user === null ? undefined : <ClassicStatsSection userId={auth.user.id} labels={t} locale={locale} />}
           playClick={() => audio.play("uiClick")}
           onClose={closeDialog("auth")}
         />

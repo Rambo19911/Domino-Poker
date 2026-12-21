@@ -1,0 +1,35 @@
+import { classic } from "@domino-poker/shared";
+
+import { jsonInit, requestJson } from "../auth/authApi";
+
+/**
+ * Classic Domino's public reads, and the place their answers are checked:
+ *
+ *   GET /classic/leaderboard      the rated table (J21)
+ *   GET /classic/stats/:userId    an account's Classic statistics
+ *
+ * Both are parsed with the schemas the server builds them by. Whatever is not
+ * such a body (no connection, an error, a server without Classic Domino, a
+ * malformed answer) is one thing to the screen: the numbers did not come.
+ */
+export type StandingsRead<T> = { readonly kind: "ready"; readonly data: T } | { readonly kind: "failed" };
+
+/** What a schema makes of a body: `safeParse`, as zod has it. */
+interface Parser<T> {
+  safeParse(body: unknown): { readonly success: true; readonly data: T } | { readonly success: false };
+}
+
+async function read<T>(path: string, schema: Parser<T>): Promise<StandingsRead<T>> {
+  const result = await requestJson<unknown>(path, jsonInit("GET"));
+  if (!result.ok) return { kind: "failed" };
+  const parsed = schema.safeParse(result.data);
+  return parsed.success ? { kind: "ready", data: parsed.data } : { kind: "failed" };
+}
+
+export function fetchClassicLeaderboard(): Promise<StandingsRead<classic.ClassicLeaderboardEntry[]>> {
+  return read("/classic/leaderboard", classic.classicLeaderboardSchema);
+}
+
+export function fetchClassicStats(userId: string): Promise<StandingsRead<classic.ClassicStats>> {
+  return read(`/classic/stats/${encodeURIComponent(userId)}`, classic.classicStatsSchema);
+}

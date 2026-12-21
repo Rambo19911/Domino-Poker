@@ -1,0 +1,198 @@
+// @vitest-environment happy-dom
+import { classic } from "@domino-poker/shared";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ClassicLeaderboardDialog } from "../../components/classic/ClassicLeaderboardDialog";
+import { ClassicStatsSection } from "../../components/classic/ClassicStatsSection";
+import { classicTexts } from "../../lib/classic/texts";
+import { getAppStrings } from "../../lib/i18n";
+import type { AudioSettings } from "../../lib/useAudioSettings";
+
+/**
+ * Classic Domino's leaderboard and a person's Classic statistics, as a player
+ * opens and reads them. The server is played by the test over `fetch`.
+ */
+
+const t = getAppStrings("en");
+const ct = classicTexts("en");
+const MIN = classic.CLASSIC_LEADERBOARD_MIN_GAMES;
+const audio = { play: vi.fn() } as unknown as AudioSettings;
+
+const anna = { rank: 1, displayName: "Anna", avatar: "avatar-03", games: 12, wins: 9, winRate: 0.75 };
+const ben = { rank: 2, displayName: "Ben", avatar: "custom:u-ben:7", games: 11, wins: 2, winRate: 2 / 11 };
+const benStats = { games: 14, wins: 5, winRate: 5 / 14, points: 2310, roundsWon: 41, places: [5, 4, 2, 1], rated: { games: 6, wins: 3 } };
+
+type Answer = { readonly status: number; readonly body: unknown };
+
+/** A server that answers each path as told; a path it was not told is a 404. */
+function server(routes: Record<string, Answer>) {
+  const asked: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      const path = new URL(String(url)).pathname;
+      asked.push(path);
+      const answer = routes[path] ?? { status: 404, body: { error: "not_found" } };
+      return new Response(JSON.stringify(answer.body), { status: answer.status, headers: { "content-type": "application/json" } });
+    })
+  );
+  return { asked, routes };
+}
+
+const ok = (body: unknown): Answer => ({ status: 200, body });
+
+async function settle(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+async function openBoard(viewer: { readonly id: string; readonly name: string } | null = null) {
+  const onClose = vi.fn();
+  render(<ClassicLeaderboardDialog audio={audio} labels={t} locale="en" viewer={viewer} onClose={onClose} />);
+  await settle();
+  return { onClose, dialog: screen.getByRole("dialog", { name: ct("lbTitle") }) };
+}
+
+const rows = (dialog: HTMLElement): string[][] =>
+  within(dialog)
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent ?? ""));
+
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("Classic Domino's leaderboard", () => {
+  it("says why an empty table is empty, and how to get onto it", async () => {
+    server({ "/classic/leaderboard": ok([]) });
+    const { dialog } = await openBoard();
+    expect(within(dialog).getByText(ct("lbRule", { min: MIN }))).toBeTruthy();
+    expect(within(dialog).getByText(ct("lbEmpty"))).toBeTruthy();
+    expect(within(dialog).queryByRole("table")).toBeNull();
+  });
+
+  it("lists the players best first: place, name, rated wins, rated games, rating", async () => {
+    server({ "/classic/leaderboard": ok([anna, ben]) });
+    const { dialog } = await openBoard();
+    expect(within(dialog).getByText(ct("lbRule", { min: MIN }))).toBeTruthy();
+    expect(rows(dialog)).toEqual([
+      ["1", "", "Anna", "9", "12", "75%"],
+      ["2", "", "Ben", "2", "11", "18%"]
+    ]);
+    expect(within(dialog).getAllByRole("columnheader").map((head) => head.getAttribute("aria-label") ?? head.textContent)).toEqual([
+      "#",
+      "",
+      t.leaderboardColPlayer,
+      t.leaderboardColWins,
+      t.leaderboardColGames,
+      t.leaderboardColWinRate
+    ]);
+    expect(within(dialog).queryByText(ct("lbEmpty"))).toBeNull();
+  });
+
+  it("shows each player's own picture: a preset's file, an uploaded one from the server", async () => {
+    server({ "/classic/leaderboard": ok([anna, ben]) });
+    const { dialog } = await openBoard();
+    const pictures = [...dialog.querySelectorAll("img.lbAvatarImg")].map((img) => img.getAttribute("src") ?? "");
+    expect(pictures[0]).toContain("avatar-03");
+    expect(pictures[1]).toMatch(/\/auth\/avatar\/u-ben\?v=7$/u);
+  });
+
+  it("marks the signed-in player's own row", async () => {
+    const { asked } = server({ "/classic/leaderboard": ok([anna, ben]), "/classic/stats/u-ben": ok({ ...benStats, rated: { games: 11, wins: 2 } }) });
+    const { dialog } = await openBoard({ id: "u-ben", name: "Ben" });
+    expect(within(dialog).getAllByRole("row").map((row) => row.getAttribute("aria-current"))).toEqual([null, null, "true"]);
+    expect(asked.sort()).toEqual(["/classic/leaderboard", "/classic/stats/u-ben"]);
+    expect(within(dialog).queryByRole("note")).toBeNull();
+  });
+
+  it("tells a signed-in player who is not on it how many rated games they have and need", async () => {
+    server({ "/classic/leaderboard": ok([anna]), "/classic/stats/u-ben": ok(benStats) });
+    const { dialog } = await openBoard({ id: "u-ben", name: "Ben" });
+    expect(within(dialog).getByRole("note").textContent).toBe(ct("lbYours", { count: 6, min: MIN }));
+  });
+
+  it("asks nothing about a guest and still shows the table", async () => {
+    const { asked } = server({ "/classic/leaderboard": ok([anna]) });
+    const { dialog } = await openBoard(null);
+    expect(asked).toEqual(["/classic/leaderboard"]);
+    expect(rows(dialog)).toHaveLength(1);
+    expect(within(dialog).queryByRole("note")).toBeNull();
+  });
+
+  it("shows the table even when the player's own numbers did not come", async () => {
+    server({ "/classic/leaderboard": ok([anna]), "/classic/stats/u-ben": { status: 500, body: {} } });
+    const { dialog } = await openBoard({ id: "u-ben", name: "Ben" });
+    expect(rows(dialog)).toHaveLength(1);
+    expect(within(dialog).queryByRole("note")).toBeNull();
+  });
+
+  it("says the table could not be loaded, and loads it on a second try", async () => {
+    const world = server({ "/classic/leaderboard": { status: 500, body: {} } });
+    const { dialog } = await openBoard();
+    expect(within(dialog).getByText(t.leaderboardError)).toBeTruthy();
+    expect(within(dialog).queryByText(ct("lbEmpty"))).toBeNull();
+    world.routes["/classic/leaderboard"] = ok([anna]);
+    act(() => {
+      fireEvent.click(within(dialog).getByRole("button", { name: t.leaderboardRetry }));
+    });
+    await settle();
+    expect(rows(dialog)).toHaveLength(1);
+  });
+
+  it("takes a malformed answer for no answer", async () => {
+    server({ "/classic/leaderboard": ok([{ ...anna, wins: 99 }]) });
+    const { dialog } = await openBoard();
+    expect(within(dialog).getByText(t.leaderboardError)).toBeTruthy();
+  });
+
+  it("closes from its button and on Escape", async () => {
+    server({ "/classic/leaderboard": ok([]) });
+    const { dialog, onClose } = await openBoard();
+    act(() => {
+      fireEvent.click(within(dialog).getByRole("button", { name: t.close }));
+    });
+    act(() => {
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    });
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a person's Classic Domino statistics", () => {
+  const figures = (): string[][] =>
+    [...document.querySelectorAll(".classicFigures")].map((list) => [...list.querySelectorAll("div")].map((figure) => `${figure.querySelector("dt")?.textContent}: ${figure.querySelector("dd")?.textContent}`));
+
+  it("show the games, the places and the rated games, each under its name", async () => {
+    const { asked } = server({ "/classic/stats/u-ben": ok(benStats) });
+    render(<ClassicStatsSection userId="u-ben" labels={t} locale="en" />);
+    await settle();
+    const section = screen.getByRole("region", { name: "Classic Domino" });
+    expect(asked).toEqual(["/classic/stats/u-ben"]);
+    expect(within(section).getByText(ct("statsLead"))).toBeTruthy();
+    expect(figures()).toEqual([
+      [`${t.statsGames}: 14`, `${t.statsWins}: 5`, `${t.statsWinRate}: 36%`, `${ct("statPoints")}: 2310`, `${ct("statRounds")}: 41`],
+      [`${t.statsPlace1}: 5`, `${t.statsPlace2}: 4`, `${t.statsPlace3}: 2`, `${t.statsPlace4}: 1`, `${ct("statLeft")}: 2`],
+      [`${t.statsGames}: 6`, `${t.statsWins}: 3`, `${t.statsWinRate}: 50%`]
+    ]);
+    expect(within(section).getByRole("heading", { name: ct("statRatedTitle") })).toBeTruthy();
+    expect(within(section).getByText(ct("statRatedLead"))).toBeTruthy();
+    expect(within(section).getByText(ct("statRatedNeed", { count: MIN - 6 }))).toBeTruthy();
+  });
+
+  it("say so when the numbers could not be loaded, and show none", async () => {
+    server({});
+    render(<ClassicStatsSection userId="u-ben" labels={t} locale="en" />);
+    await settle();
+    expect(within(screen.getByRole("region", { name: "Classic Domino" })).getByRole("alert").textContent).toBe(t.statsLoadError);
+    expect(figures()).toEqual([]);
+  });
+});

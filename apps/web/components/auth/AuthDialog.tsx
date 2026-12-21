@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { AVATAR_IDS, avatarFilePath, THEME_PRICE } from "@domino-poker/shared";
 
@@ -62,6 +62,8 @@ export interface AuthDialogProps {
   readonly onBalanceChange: (next: number) => void;
   /** Why the name cannot change now (the account plays in the cup); absent: it can. */
   readonly usernameLocked?: string | null;
+  /** What stands under Domino Poker's statistics in the Statistics tab: another game's numbers, kept apart from them. */
+  readonly moreStatistics?: ReactNode;
 }
 
 /** Maršrutē servera kļūdas kodu uz lokalizētu ziņu (nekādu hardcoded tekstu). */
@@ -290,7 +292,15 @@ export function AuthDialog(props: AuthDialogProps) {
       ) : null}
 
       {tab === "statistics" && authenticated ? (
-        <StatisticsPanel labels={t} getToken={props.getToken} />
+        props.moreStatistics === undefined ? (
+          <StatisticsPanel labels={t} getToken={props.getToken} />
+        ) : (
+          // One scrolling column for both games' numbers; without the second the tab is as it was.
+          <div className="statsStack">
+            <StatisticsPanel labels={t} getToken={props.getToken} />
+            {props.moreStatistics}
+          </div>
+        )
       ) : null}
       </div>
     </Dialog>

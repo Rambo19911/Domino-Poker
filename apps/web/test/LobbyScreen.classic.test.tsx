@@ -116,6 +116,10 @@ function arc() {
   };
 }
 
+/** Every path the lobby asked the server for. */
+const asked: string[] = [];
+const askedOfClassic = (): string[] => asked.filter((path) => path.startsWith("/classic"));
+
 function topBarButton(name: string): HTMLElement {
   return labelled(".lobbyTopBar button", name);
 }
@@ -155,7 +159,14 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/");
   window.localStorage.clear();
   motion(true);
-  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
+  asked.length = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string) => {
+      asked.push(new URL(String(url)).pathname);
+      return new Promise<Response>(() => undefined);
+    })
+  );
 });
 
 afterEach(() => {
@@ -360,5 +371,54 @@ describe("the top bar's rules follow the coin", () => {
     const dialog = screen.getByRole("dialog", { name: t.rules });
     expect(within(dialog).getByText(t.rulesDescription)).toBeTruthy();
     expect(within(dialog).queryByText(ct("guideGameTitle"))).toBeNull();
+  });
+});
+
+describe("the top bar's leaderboard follows the coin", () => {
+  it("is Classic Domino's while the coin shows Classic Domino", () => {
+    render(<Lobby classic={classicOf("classic")} status="authenticated" />);
+    click(topBarButton(t.leaderboard));
+    const dialog = screen.getByRole("dialog", { name: ct("lbTitle") });
+    expect(within(dialog).getByText(ct("lbRule", { min: 10 }))).toBeTruthy();
+    expect(askedOfClassic().sort()).toEqual(["/classic/leaderboard", "/classic/stats/u1"]);
+    escape();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it.each([
+    ["the coin shows Domino Poker", classicOf("poker")],
+    ["there is no Classic Domino", null]
+  ])("is Domino Poker's while %s, and asks nothing of Classic Domino", (_, classic) => {
+    render(<Lobby classic={classic} status="authenticated" />);
+    click(topBarButton(t.leaderboard));
+    expect(screen.getByRole("dialog", { name: new RegExp(t.leaderboard, "u") })).toBeTruthy();
+    expect(screen.queryByText(ct("lbRule", { min: 10 }))).toBeNull();
+    expect(asked).toContain("/auth/leaderboard");
+    expect(askedOfClassic()).toEqual([]);
+  });
+});
+
+describe("the profile's statistics", () => {
+  const openStatistics = () => {
+    click(one(".lobbyProfile"));
+    click(screen.getByRole("tab", { name: t.statistics }));
+  };
+
+  it("have a Classic Domino part of their own, whichever game the coin shows", () => {
+    for (const game of ["poker", "classic"] as const) {
+      const view = render(<Lobby classic={classicOf(game)} status="authenticated" />);
+      openStatistics();
+      expect(screen.getByRole("region", { name: "Classic Domino" })).toBeTruthy();
+      expect(askedOfClassic()).toEqual(["/classic/stats/u1"]);
+      view.unmount();
+      asked.length = 0;
+    }
+  });
+
+  it("have none without Classic Domino, and ask nothing of it", () => {
+    render(<Lobby classic={null} status="authenticated" />);
+    openStatistics();
+    expect(screen.queryByRole("region", { name: "Classic Domino" })).toBeNull();
+    expect(askedOfClassic()).toEqual([]);
   });
 });
