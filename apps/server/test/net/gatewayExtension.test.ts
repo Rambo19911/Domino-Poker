@@ -323,6 +323,25 @@ describe("a connection that falls behind what the extension sends", () => {
     expect(net.gateway.onlineCount()).toBe(0);
   });
 
+  it("already behind when it is handed over, it is closed by the extension's first send and taken back at once", async () => {
+    const conn = new FakeConnection("c1");
+    const extension = new RecordingExtension();
+    const greet = extension.connected.bind(extension);
+    extension.connected = (link) => {
+      greet(link);
+      link.send('{"type":"NOTE_HELLO"}');
+    };
+    const net = makeNet(extension);
+    conn.buffered = 1001;
+    net.gateway.open(conn);
+    net.gateway.message(conn, hello("client-1", { authToken: "token-of-ann", capabilities: ["notes1"] }));
+
+    await vi.waitFor(() => expect(conn.closedWith).toEqual({ code: 4007, reason: "resync" }));
+    expect(extension.calls).toEqual(["connected c1", "disconnected c1"]);
+    expect(conn.types()).not.toContain("NOTE_HELLO");
+    expect(net.gateway.onlineCount()).toBe(0);
+  });
+
   it("room messages to the same connection are skipped only at the rooms' own limit, as before", async () => {
     const extension = new RecordingExtension();
     const net = makeNet(extension);
