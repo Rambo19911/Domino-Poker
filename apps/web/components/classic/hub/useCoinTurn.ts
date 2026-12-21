@@ -24,9 +24,9 @@ export function useCoinTurn(classic: LobbyClassic | null): LobbyGame {
   const turns = !lessMotion();
   useEffect(() => {
     if (turned === flips) return;
-    const timer = window.setTimeout(() => setTurned(flips), turns ? COIN_EDGE_MS : 0);
+    const timer = window.setTimeout(() => setTurned(flips), COIN_EDGE_MS);
     return () => window.clearTimeout(timer);
-  }, [turned, flips, turns]);
+  }, [turned, flips]);
   // Each flip not yet shown turns the game once: an even number of them is the coin's own game.
   return turns && (flips - turned) % 2 !== 0 ? otherGame(game) : game;
 }

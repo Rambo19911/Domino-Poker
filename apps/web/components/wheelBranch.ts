@@ -43,11 +43,12 @@ export interface BranchDrawing {
   readonly orbit: string;
 }
 
-const outward = (side: BranchSide): 1 | -1 => (side === "left" ? -1 : 1);
+/** Which way a side grows from the wheel's centre along its axis. */
+const OUTWARD = { left: -1, right: 1 } as const satisfies Record<BranchSide, number>;
 
 /** A branch's drawing at every size, for one side of the wheel. */
 export function branchDrawings(side: BranchSide): readonly BranchDrawing[] {
-  const out = outward(side);
+  const out = OUTWARD[side];
   return SIZES.map(({ size, reach, r }) => {
     const x = (WHEEL_CENTRE + out * reach * Math.cos(ORBIT_HALF_ARC)).toFixed(1);
     // Both orbits are drawn clockwise: the left one from its lower end, the right one from its upper end.

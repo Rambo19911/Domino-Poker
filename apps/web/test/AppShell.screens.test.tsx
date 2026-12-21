@@ -128,6 +128,7 @@ vi.mock("../components/LobbyScreen", () => ({
         data-tasks-signal={String(props.tasksRefreshSignal)}
         data-arena={cupArena.open ? "open" : "closed"}
         data-classic={classic === null ? "none" : `${classic.game}:${classic.target}`}
+        data-flips={classic === null ? "none" : String(classic.flips)}
       >
         {classic === null ? null : (
           <>
@@ -452,6 +453,18 @@ describe("Classic Domino in the lobby", () => {
     view.unmount();
     await mount();
     expect(shown().dataset.classic).toBe("classic:100");
+  });
+
+  it("counts the player's own flips: a kept game is none, each press of the branch is one", async () => {
+    fake.classic = true;
+    window.localStorage.setItem("domino-poker-game", "classic");
+    await mount();
+    expect(shown().dataset.classic).toBe("classic:100");
+    expect(shown().dataset.flips).toBe("0");
+    await press("switch game");
+    expect(shown().dataset.flips).toBe("1");
+    await press("switch game");
+    expect(shown().dataset.flips).toBe("2");
   });
 
   it("ignores a kept game it does not know", async () => {
