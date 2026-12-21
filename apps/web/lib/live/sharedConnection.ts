@@ -161,26 +161,28 @@ export class SharedConnection {
   }
 
   private start(): void {
+    const session: { client?: MultiplayerClient } = {};
+    const own = <T>(act: (value: T) => void): ((value: T) => void) => this.whileCurrent(session, act);
     const client = this.createClient(
       {
-        onView: (view) => {
-          if (this.client === client) this.setView(view);
-        },
-        onCupFrame: (frame) => {
-          if (this.client === client) this.frameListeners.forEach((listener) => listener(frame));
-        },
-        onClassicFrame: (frame) => {
-          if (this.client === client) this.classicListeners.forEach((listener) => listener(frame));
-        },
-        onHintResponse: (event) => {
-          if (this.client === client) this.hintListeners.forEach((listener) => listener(event));
-        }
+        onView: own((view: ClientView) => this.setView(view)),
+        onCupFrame: own((frame: unknown) => this.frameListeners.forEach((listener) => listener(frame))),
+        onClassicFrame: own((frame: unknown) => this.classicListeners.forEach((listener) => listener(frame))),
+        onHintResponse: own((event: HintGrantedEvent | HintDeniedEvent) => this.hintListeners.forEach((listener) => listener(event)))
       },
       this.token
     );
+    session.client = client;
     this.client = client;
     this.setView(initialClientView);
     client.connect();
+  }
+
+  /** A hook of one socket's client: what it tells reaches no one once another client, or none, is the session's. */
+  private whileCurrent<T>(session: { readonly client?: MultiplayerClient }, act: (value: T) => void): (value: T) => void {
+    return (value) => {
+      if (this.client === session.client) act(value);
+    };
   }
 
   private stop(): void {

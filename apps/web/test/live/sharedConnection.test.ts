@@ -118,6 +118,26 @@ describe("one connection for the whole app", () => {
     expect(last().sent.at(-1)).toEqual({ type: "CLASSIC_LIST_SUBSCRIBE" });
   });
 
+  it("hands on nothing more from a socket it let go of when the account changed", () => {
+    const { connection, sockets } = harness();
+    const cupFrames: unknown[] = [];
+    const classicFrames: unknown[] = [];
+    connection.onCupFrame((frame) => cupFrames.push(frame));
+    connection.onClassicFrame((frame) => classicFrames.push(frame));
+    connection.hold("cup");
+    sockets[0]!.up();
+    connection.setAuthToken("token-2");
+    const view = connection.gameView();
+
+    sockets[0]!.emit({ type: "CUP_SNAPSHOT", topic: "me", v: 1, now: 2, data: {} });
+    sockets[0]!.emit({ type: "CLASSIC_ROOMS", serverNow: 1, rooms: [] });
+    sockets[0]!.emit({ type: "ERROR", code: "ROOM_FULL", message: "full" });
+
+    expect(cupFrames).toEqual([]);
+    expect(classicFrames).toEqual([]);
+    expect(connection.gameView()).toBe(view);
+  });
+
   it("keeps the socket when the game leaves while Classic holds it, as for the cup", () => {
     const { connection, sockets } = harness();
     connection.hold("classic");
