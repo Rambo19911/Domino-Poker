@@ -46,7 +46,7 @@ export function allReady(seats: Seats<OpenSeat>): seats is Seats<ReadySeat> {
   return seats.every(isReady);
 }
 
-function noneFree(seats: Seats<OpenSeat>): seats is Seats<RematchSeat> {
+export function noneFree(seats: Seats<OpenSeat>): seats is Seats<RematchSeat> {
   return seats.every((seat) => seat.kind !== "free");
 }
 

@@ -1,4 +1,5 @@
 import { cancelMatch, endMatch, leaveMatch, setConnected, startMatch } from "./match.js";
+import { disconnectResult, leaveResult, playAgain } from "./result.js";
 import { addBot, allReady, closeBeforeMatch, disconnect, entrySeat, isPreMatch, leave, rematchOrStart, removeBot, settleSeat, sit, type PreMatchRoom } from "./preMatch.js";
 import type { CloseReason, OpenSeat, Player, Room, ResultRoom, WaitingRoom } from "./room.js";
 import { ROOM_TIMES } from "./roomConfig.js";
@@ -78,7 +79,7 @@ function onCommand(room: Room, player: Player, command: Command, now: number): S
     case "LEAVE":
       return onLeave(room, player.id, now);
     case "PLAY_AGAIN":
-      return refuse(room, player.id, "wrong_state");
+      return room.state === "RESULT" ? playAgain(room, player, now) : refuse(room, player.id, "wrong_state");
   }
 }
 
@@ -86,14 +87,28 @@ function onLeave(room: Room, playerId: string, now: number): Step<Room> {
   if (isPreMatch(room)) {
     return leave(room, playerId, now);
   }
-  return room.state === "PLAYING" ? leaveMatch(room, playerId) : refuse(room, playerId, "wrong_state");
+  switch (room.state) {
+    case "PLAYING":
+      return leaveMatch(room, playerId);
+    case "RESULT":
+      return leaveResult(room, playerId);
+    default:
+      return refuse(room, playerId, "wrong_state");
+  }
 }
 
 function onDisconnect(room: Room, playerId: string, now: number): Step<Room> {
   if (isPreMatch(room)) {
     return disconnect(room, playerId, now);
   }
-  return room.state === "PLAYING" ? setConnected(room, playerId, false) : same(room);
+  switch (room.state) {
+    case "PLAYING":
+      return setConnected(room, playerId, false);
+    case "RESULT":
+      return disconnectResult(room, playerId, now);
+    default:
+      return same(room);
+  }
 }
 
 /** The owner back within the grace: the room goes on. Anyone else who reconnects has no seat to return to. */
@@ -134,7 +149,7 @@ function whenDue(room: PreMatchRoom | ResultRoom, now: number): Step<Room> {
     case "REMATCH":
       return rematchOrStart(room, [], now);
     case "RESULT":
-      return same(room);
+      return room.decideBy <= now ? close(room, "expired") : same(room);
   }
 }
 
