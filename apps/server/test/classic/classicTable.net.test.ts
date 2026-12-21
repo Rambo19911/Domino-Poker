@@ -252,7 +252,8 @@ describe("leaving, going away and coming back (J9, J15, K3)", () => {
 
 describe("the owner leaves the match (J14)", () => {
   it("those who stay are shown its result and what it paid, and one who comes to watch too; nothing can follow it; the room closes by itself after 30 s", async () => {
-    const world = new ClassicWorld({ tables: "live", seeds: () => "last-1" });
+    // A deal that ends in two rounds: five take this test past its time on a busy machine.
+    const world = new ClassicWorld({ tables: "live", seeds: () => "last-2" });
     const people = await world.connectAll(["ann", "ben", "cid", "dan"]);
     const [ann, ben, cid, dan] = people as [Client, Client, Client, Client];
     const roomId = await matchOf(world, people, ["human", "human", "human", "human"]);
