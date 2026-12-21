@@ -137,6 +137,13 @@ describe("the table's places", () => {
     expect(places.hint.play.y).toBeGreaterThan(places.hand.y + 2 * places.hand.tile);
   });
 
+  it("keeps a phone's hint a column on a wide upright window too: no wider than about half the table drawn in it", () => {
+    // A window wider than the table's shape: the table is drawn to its height, with room at its sides.
+    const places = phonePlaces(600, 800);
+    expect(places.hint.play.w).toBeCloseTo(200 * places.k, 6);
+    expect(places.hint.play.x + places.hint.play.w).toBeLessThan(600);
+  });
+
   it("puts a computer's hint under the hand, in the middle of it", () => {
     const { play, result } = DESKTOP.hint;
     expect(result).toEqual(play);

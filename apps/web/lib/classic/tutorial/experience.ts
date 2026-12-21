@@ -12,6 +12,12 @@ import type { Experience } from "./hints";
 /** Who is at the table: an account, a guest, or not known yet (the app is still signing the player in). */
 export type TutorialPlayer = { readonly kind: "unknown" } | { readonly kind: "guest" } | { readonly kind: "account"; readonly id: string };
 
+/** Who is at the table, from the app's sign-in: not known while it is still signing the player in. */
+export function tutorialPlayerOf(auth: { readonly status: "loading" | "anonymous" | "authenticated"; readonly user: { readonly id: string } | null }): TutorialPlayer {
+  if (auth.status === "loading") return { kind: "unknown" };
+  return auth.status === "authenticated" && auth.user !== null ? { kind: "account", id: auth.user.id } : { kind: "guest" };
+}
+
 /** What an account's statistics said. */
 export interface AccountAnswer {
   readonly of: string;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { experienceOf, playedBefore, type TutorialPlayer } from "../../../lib/classic/tutorial/experience";
+import { experienceOf, playedBefore, tutorialPlayerOf, type TutorialPlayer } from "../../../lib/classic/tutorial/experience";
 
 const stats = (games: number) => ({ games, wins: 0, winRate: 0, points: 0, roundsWon: 0, places: [0, 0, 0, 0] as [number, number, number, number], rated: { games: 0, wins: 0 } });
 const anna: TutorialPlayer = { kind: "account", id: "u-anna" };
@@ -43,5 +43,20 @@ describe("what is known of the player", () => {
     expect(experienceOf(anna, null, true)).toBe("new");
     expect(experienceOf({ kind: "unknown" }, null, true)).toBe("new");
     expect(experienceOf(anna, { of: "u-anna", played: true }, true)).toBe("played");
+  });
+});
+
+describe("who is at the table, as the app's sign-in has them", () => {
+  it("is not known while the app is still signing the player in", () => {
+    expect(tutorialPlayerOf({ status: "loading", user: null })).toEqual({ kind: "unknown" });
+  });
+
+  it("is the account once it is signed in", () => {
+    expect(tutorialPlayerOf({ status: "authenticated", user: { id: "u-anna" } })).toEqual(anna);
+  });
+
+  it("is a guest without an account, and while a sign-in has no account to show yet", () => {
+    expect(tutorialPlayerOf({ status: "anonymous", user: null })).toEqual({ kind: "guest" });
+    expect(tutorialPlayerOf({ status: "authenticated", user: null })).toEqual({ kind: "guest" });
   });
 });

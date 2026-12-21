@@ -179,6 +179,19 @@ describe("an account at a browser that has no note", () => {
     await waitFor(() => expect(first.result.current?.hint).toBe("play"));
   });
 
+  it("takes an answer for the account it is of: one that comes after the account has changed tells nothing of the new one", async () => {
+    const server = statsServer();
+    const first = table(myTurn, ANNA);
+    first.rerender({ shown: myTurn, who: { kind: "account", id: "u-ben" } });
+    expect(server.fetched).toHaveBeenCalledTimes(2);
+    // Anna's games, late: Ben is still being asked about, and is not taken for one who has played.
+    await server.answer(5);
+    expect(first.result.current).toBeNull();
+    expect(used()).toBe(false);
+    await server.answer(0);
+    expect(first.result.current?.hint).toBe("play");
+  });
+
   it("asks nothing of the server for a guest, or in a browser that has the note", () => {
     const server = statsServer();
     table(myTurn, GUEST).unmount();
