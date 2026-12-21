@@ -66,7 +66,7 @@ class WorkerThinker implements BotThinker {
     if (port === null) return Promise.resolve().then(() => botMove(ask));
     const id = this.nextId++;
     return new Promise<Play>((resolve) => {
-      this.waiting.set(id, { ask, resolve, timer: setTimeout(() => this.fail(), WORKER_TIMEOUT_MS) });
+      this.waiting.set(id, { ask, resolve, timer: setTimeout(() => this.fail(port), WORKER_TIMEOUT_MS) });
       port.postMessage({ id, ...ask });
     });
   }
@@ -92,7 +92,7 @@ class WorkerThinker implements BotThinker {
     try {
       const worker = this.spawn();
       worker.onmessage = (event) => this.answer(event.data);
-      worker.onerror = () => this.fail();
+      worker.onerror = () => this.fail(worker);
       this.worker = worker;
     } catch {
       this.broken = true;
@@ -106,9 +106,9 @@ class WorkerThinker implements BotThinker {
   }
 
   /** The Worker failed: it is dropped, and every move it owed is worked out on the page. */
-  private fail(): void {
+  private fail(worker: BotWorkerPort): void {
     this.broken = true;
-    this.worker?.terminate();
+    worker.terminate();
     this.worker = null;
     for (const id of [...this.waiting.keys()]) {
       const entry = this.settle(id)!;

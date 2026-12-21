@@ -128,7 +128,11 @@ export const DESKTOP: TablePlaces = {
   k: 1
 };
 
-/** Phones: the prototype's phone table at 390×844 times `k`; the hand never wider than the phone. */
+/**
+ * Phones: the prototype's phone table at 390×844 times `k`. As `k` is never more than
+ * width / 390, the hand (7 × 46 + 6 × 6 = 358) and the emblem (250, under the line's
+ * 348 rows) fit as they do on the prototype's phone.
+ */
 export function phonePlaces(width: number, height: number): TablePlaces {
   const k = Math.min(width / 390, height / 844, 1.25);
   const cx = width / 2;
@@ -138,10 +142,10 @@ export function phonePlaces(width: number, height: number): TablePlaces {
     backs: stack(rect(rowStart(cx + dx, 9 * k, 2 * k), 215 * k, 9 * k, 17 * k), 11 * k, 0, "centre", false),
     open: stack(rect(rowStart(cx + dx, 15 * k, 2 * k), 215 * k, 15 * k, 30 * k), 17 * k, 0, "centre", false)
   });
-  const tile = Math.min(46 * k, (width - 24 * k - 36 * k) / 7);
+  const tile = 46 * k;
   const lineTop = 256 * k;
   const lineBottom = height - 240 * k;
-  const emblem = Math.min((lineBottom - lineTop) * 0.94, 250 * k);
+  const emblem = 250 * k;
   return {
     width,
     height,

@@ -135,6 +135,528 @@ describe("the table's places", () => {
     expect((a!.x + b!.x + b!.w) / 2).toBeCloseTo(195);
   });
 
+  // Pins every place at a phone whose height sets the scale and one whose width does,
+  // with the bots' tiles, both open hands and the stacks as they are drawn.
+  const drawn = (width: number, height: number) => {
+    const places = phonePlaces(width, height);
+    const r = (n: number) => Math.round(n * 100) / 100;
+    const all = (value: unknown): unknown =>
+      typeof value === "number" ? r(value) : Array.isArray(value) ? value.map(all) : value !== null && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, v]) => [key, all(v)])) : value;
+    return all({ ...places, backs3: stackRects(places.seats[3].backs, 7), open1: stackRects(places.seats[1].open, 2), mine: stackRects(places.myOpen, 3) });
+  };
+
+  it("scales the prototype's phone table by its height on a short phone (320×568)", () => {
+    expect(drawn(320, 568)).toMatchInlineSnapshot(`
+      {
+        "backs3": [
+          {
+            "h": 11.44,
+            "w": 6.06,
+            "x": 240.15,
+            "y": 144.69,
+          },
+          {
+            "h": 11.44,
+            "w": 6.06,
+            "x": 247.55,
+            "y": 144.69,
+          },
+          {
+            "h": 11.44,
+            "w": 6.06,
+            "x": 254.96,
+            "y": 144.69,
+          },
+          {
+            "h": 11.44,
+            "w": 6.06,
+            "x": 262.36,
+            "y": 144.69,
+          },
+          {
+            "h": 11.44,
+            "w": 6.06,
+            "x": 269.76,
+            "y": 144.69,
+          },
+          {
+            "h": 11.44,
+            "w": 6.06,
+            "x": 277.16,
+            "y": 144.69,
+          },
+          {
+            "h": 11.44,
+            "w": 6.06,
+            "x": 284.57,
+            "y": 144.69,
+          },
+        ],
+        "emblem": {
+          "h": 168.25,
+          "w": 168.25,
+          "x": 75.88,
+          "y": 205.26,
+        },
+        "hand": {
+          "cx": 160,
+          "gap": 4.04,
+          "tile": 30.96,
+          "y": 415.91,
+        },
+        "height": 568,
+        "k": 0.67,
+        "leave": {
+          "h": 18.84,
+          "w": 29.61,
+          "x": 285,
+          "y": 10.77,
+        },
+        "line": {
+          "maxTile": 21.54,
+          "minTile": 12,
+          "x0": 8.08,
+          "x1": 311.92,
+          "y0": 172.28,
+          "y1": 406.48,
+        },
+        "me": {
+          "h": 56.53,
+          "w": 56.53,
+          "x": 131.73,
+          "y": 483.2,
+        },
+        "mine": [
+          {
+            "h": 20.19,
+            "w": 10.09,
+            "x": 195,
+            "y": 501.37,
+          },
+          {
+            "h": 20.19,
+            "w": 10.09,
+            "x": 206.44,
+            "y": 501.37,
+          },
+          {
+            "h": 20.19,
+            "w": 10.09,
+            "x": 217.88,
+            "y": 501.37,
+          },
+        ],
+        "myOpen": {
+          "align": "start",
+          "dx": 11.44,
+          "dy": 0,
+          "first": {
+            "h": 20.19,
+            "w": 10.09,
+            "x": 195,
+            "y": 501.37,
+          },
+          "lying": false,
+        },
+        "open1": [
+          {
+            "h": 20.19,
+            "w": 10.09,
+            "x": 43.84,
+            "y": 144.69,
+          },
+          {
+            "h": 20.19,
+            "w": 10.09,
+            "x": 55.29,
+            "y": 144.69,
+          },
+        ],
+        "panel": {
+          "w": 231.84,
+          "x": 45.09,
+          "y": 12.79,
+        },
+        "pill": {
+          "fromRight": true,
+          "h": 18.84,
+          "x": 123.66,
+          "y": 502.05,
+        },
+        "roundNo": {
+          "h": 33.65,
+          "w": 33.65,
+          "x": 8.08,
+          "y": 22.88,
+        },
+        "seats": {
+          "1": {
+            "backs": {
+              "align": "centre",
+              "dx": 7.4,
+              "dy": 0,
+              "first": {
+                "h": 11.44,
+                "w": 6.06,
+                "x": 29.38,
+                "y": 144.69,
+              },
+              "lying": false,
+            },
+            "open": {
+              "align": "centre",
+              "dx": 11.44,
+              "dy": 0,
+              "first": {
+                "h": 20.19,
+                "w": 10.09,
+                "x": 15.24,
+                "y": 144.69,
+              },
+              "lying": false,
+            },
+            "profile": {
+              "h": 48.45,
+              "w": 48.45,
+              "x": 30.38,
+              "y": 91.53,
+            },
+          },
+          "2": {
+            "backs": {
+              "align": "centre",
+              "dx": 7.4,
+              "dy": 0,
+              "first": {
+                "h": 11.44,
+                "w": 6.06,
+                "x": 134.76,
+                "y": 144.69,
+              },
+              "lying": false,
+            },
+            "open": {
+              "align": "centre",
+              "dx": 11.44,
+              "dy": 0,
+              "first": {
+                "h": 20.19,
+                "w": 10.09,
+                "x": 120.63,
+                "y": 144.69,
+              },
+              "lying": false,
+            },
+            "profile": {
+              "h": 48.45,
+              "w": 48.45,
+              "x": 135.77,
+              "y": 91.53,
+            },
+          },
+          "3": {
+            "backs": {
+              "align": "centre",
+              "dx": 7.4,
+              "dy": 0,
+              "first": {
+                "h": 11.44,
+                "w": 6.06,
+                "x": 240.15,
+                "y": 144.69,
+              },
+              "lying": false,
+            },
+            "open": {
+              "align": "centre",
+              "dx": 11.44,
+              "dy": 0,
+              "first": {
+                "h": 20.19,
+                "w": 10.09,
+                "x": 226.02,
+                "y": 144.69,
+              },
+              "lying": false,
+            },
+            "profile": {
+              "h": 48.45,
+              "w": 48.45,
+              "x": 241.16,
+              "y": 91.53,
+            },
+          },
+        },
+        "verdict": {
+          "h": 61.91,
+          "w": 303.85,
+          "x": 8.08,
+          "y": 415.91,
+        },
+        "width": 320,
+      }
+    `);
+  });
+
+  it("scales the prototype's phone table by its width on a narrow phone (360×800)", () => {
+    expect(drawn(360, 800)).toMatchInlineSnapshot(`
+      {
+        "backs3": [
+          {
+            "h": 15.69,
+            "w": 8.31,
+            "x": 258.37,
+            "y": 198.46,
+          },
+          {
+            "h": 15.69,
+            "w": 8.31,
+            "x": 268.52,
+            "y": 198.46,
+          },
+          {
+            "h": 15.69,
+            "w": 8.31,
+            "x": 278.68,
+            "y": 198.46,
+          },
+          {
+            "h": 15.69,
+            "w": 8.31,
+            "x": 288.83,
+            "y": 198.46,
+          },
+          {
+            "h": 15.69,
+            "w": 8.31,
+            "x": 298.98,
+            "y": 198.46,
+          },
+          {
+            "h": 15.69,
+            "w": 8.31,
+            "x": 309.14,
+            "y": 198.46,
+          },
+          {
+            "h": 15.69,
+            "w": 8.31,
+            "x": 319.29,
+            "y": 198.46,
+          },
+        ],
+        "emblem": {
+          "h": 230.77,
+          "w": 230.77,
+          "x": 64.62,
+          "y": 292,
+        },
+        "hand": {
+          "cx": 180,
+          "gap": 5.54,
+          "tile": 42.46,
+          "y": 591.38,
+        },
+        "height": 800,
+        "k": 0.92,
+        "leave": {
+          "h": 25.85,
+          "w": 40.62,
+          "x": 312,
+          "y": 14.77,
+        },
+        "line": {
+          "maxTile": 29.54,
+          "minTile": 12,
+          "x0": 11.08,
+          "x1": 348.92,
+          "y0": 236.31,
+          "y1": 578.46,
+        },
+        "me": {
+          "h": 77.54,
+          "w": 77.54,
+          "x": 141.23,
+          "y": 683.69,
+        },
+        "mine": [
+          {
+            "h": 27.69,
+            "w": 13.85,
+            "x": 228,
+            "y": 708.62,
+          },
+          {
+            "h": 27.69,
+            "w": 13.85,
+            "x": 243.69,
+            "y": 708.62,
+          },
+          {
+            "h": 27.69,
+            "w": 13.85,
+            "x": 259.38,
+            "y": 708.62,
+          },
+        ],
+        "myOpen": {
+          "align": "start",
+          "dx": 15.69,
+          "dy": 0,
+          "first": {
+            "h": 27.69,
+            "w": 13.85,
+            "x": 228,
+            "y": 708.62,
+          },
+          "lying": false,
+        },
+        "open1": [
+          {
+            "h": 27.69,
+            "w": 13.85,
+            "x": 52.25,
+            "y": 198.46,
+          },
+          {
+            "h": 27.69,
+            "w": 13.85,
+            "x": 67.94,
+            "y": 198.46,
+          },
+        ],
+        "panel": {
+          "w": 239.08,
+          "x": 61.85,
+          "y": 17.54,
+        },
+        "pill": {
+          "fromRight": true,
+          "h": 25.85,
+          "x": 130.15,
+          "y": 709.54,
+        },
+        "roundNo": {
+          "h": 46.15,
+          "w": 46.15,
+          "x": 11.08,
+          "y": 31.38,
+        },
+        "seats": {
+          "1": {
+            "backs": {
+              "align": "centre",
+              "dx": 10.15,
+              "dy": 0,
+              "first": {
+                "h": 15.69,
+                "w": 8.31,
+                "x": 32.4,
+                "y": 198.46,
+              },
+              "lying": false,
+            },
+            "open": {
+              "align": "centre",
+              "dx": 15.69,
+              "dy": 0,
+              "first": {
+                "h": 27.69,
+                "w": 13.85,
+                "x": 13.02,
+                "y": 198.46,
+              },
+              "lying": false,
+            },
+            "profile": {
+              "h": 66.46,
+              "w": 66.46,
+              "x": 33.78,
+              "y": 125.54,
+            },
+          },
+          "2": {
+            "backs": {
+              "align": "centre",
+              "dx": 10.15,
+              "dy": 0,
+              "first": {
+                "h": 15.69,
+                "w": 8.31,
+                "x": 145.38,
+                "y": 198.46,
+              },
+              "lying": false,
+            },
+            "open": {
+              "align": "centre",
+              "dx": 15.69,
+              "dy": 0,
+              "first": {
+                "h": 27.69,
+                "w": 13.85,
+                "x": 126,
+                "y": 198.46,
+              },
+              "lying": false,
+            },
+            "profile": {
+              "h": 66.46,
+              "w": 66.46,
+              "x": 146.77,
+              "y": 125.54,
+            },
+          },
+          "3": {
+            "backs": {
+              "align": "centre",
+              "dx": 10.15,
+              "dy": 0,
+              "first": {
+                "h": 15.69,
+                "w": 8.31,
+                "x": 258.37,
+                "y": 198.46,
+              },
+              "lying": false,
+            },
+            "open": {
+              "align": "centre",
+              "dx": 15.69,
+              "dy": 0,
+              "first": {
+                "h": 27.69,
+                "w": 13.85,
+                "x": 238.98,
+                "y": 198.46,
+              },
+              "lying": false,
+            },
+            "profile": {
+              "h": 66.46,
+              "w": 66.46,
+              "x": 259.75,
+              "y": 125.54,
+            },
+          },
+        },
+        "verdict": {
+          "h": 84.92,
+          "w": 337.85,
+          "x": 11.08,
+          "y": 591.38,
+        },
+        "width": 360,
+      }
+    `);
+  });
+
+  it("keeps the bots' seats the prototype's distance apart on a tablet held upright (768×1024)", () => {
+    const places = phonePlaces(768, 1024);
+    expect(places.seats[3].profile.x - places.seats[2].profile.x).toBeCloseTo(190 * places.k);
+    expect(places.seats[2].profile.x - places.seats[1].profile.x).toBeCloseTo(190 * places.k);
+  });
+
   it("never draws a phone larger than 1.25 of the prototype", () => {
     expect(phonePlaces(768, 1200).k).toBe(1.25);
   });

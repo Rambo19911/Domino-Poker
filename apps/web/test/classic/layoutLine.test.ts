@@ -185,6 +185,30 @@ describe("layoutLine: the line snakes across the centre of the table", () => {
     expect(inside(layout, tiny)).toBe(true);
   });
 
+  it("tries no tile smaller than 1: a box with no room keeps a tile of that size", () => {
+    const flat: LineBox = { x0: 0, y0: 0, x1: 100, y1: 0, maxTile: 1, minTile: 1 };
+    expect(layoutLine([t(1, 2)], 0, flat).tile).toBe(1);
+  });
+
+  it("stands each corner tile right under (over) the last half of the row's last tile, and lays the next row's first tile beside it", () => {
+    for (const box of Object.values(BOXES)) {
+      for (const first of [0, 13, 27]) {
+        const { tile, spots } = layoutLine(fullLine(), first, box);
+        const corners = spots
+          .map((spot, i) => ({ spot, i }))
+          .filter(({ spot, i }) => !spot.lying && spot.first !== spot.second && i !== first);
+        expect(corners.length).toBeGreaterThan(0);
+        for (const { spot, i } of corners) {
+          // The row's last tile is on the side toward the first tile; the next row's first on the other.
+          const before = spots[i < first ? i + 1 : i - 1]!;
+          const after = spots[i < first ? i - 1 : i + 1];
+          expect(Math.abs(spot.cx - before.cx)).toBeCloseTo(tile / 2);
+          if (after !== undefined) expect(Math.abs(after.cx - spot.cx)).toBeCloseTo(tile / 2);
+        }
+      }
+    }
+  });
+
   it("gives up shrinking in a box with no room at all, rather than looping", () => {
     const flat: LineBox = { x0: 0, y0: 0, x1: 100, y1: 0, maxTile: 20, minTile: 10 };
     const layout = layoutLine([t(1, 2)], 0, flat);

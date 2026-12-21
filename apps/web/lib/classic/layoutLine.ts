@@ -157,20 +157,20 @@ function place(link: Link, walk: Walk, table: Table): { spot: TileSpot; walk: Wa
   const rowY = mid + walk.row * (3 * tile + 2 * gap);
   const { dir } = walk;
   if (walk.corner !== null) {
-    const spot = halves(link, dir > 0, { cx: walk.corner + (dir * tile) / 2, cy: rowY, lying: true });
+    const spot = halves(link, dir === 1, { cx: walk.corner + (dir * tile) / 2, cy: rowY, lying: true });
     return { spot, walk: { ...walk, x: walk.corner + dir * 1.5 * tile, corner: null } };
   }
   const double = link.near === link.far;
   const along = double ? tile : 2 * tile;
   const far = walk.x + dir * (gap + along);
   const room = double ? far + dir * (gap + 2 * tile) : far;
-  if (dir > 0 ? room <= box.x1 : room >= box.x0) {
-    const spot = halves(link, dir > 0, { cx: walk.x + dir * (gap + along / 2), cy: rowY, lying: !double });
+  if (dir === 1 ? room <= box.x1 : room >= box.x0) {
+    const spot = halves(link, dir === 1, { cx: walk.x + dir * (gap + along / 2), cy: rowY, lying: !double });
     return { spot, walk: { ...walk, x: far } };
   }
   const corner = walk.x - (dir * tile) / 2;
-  const spot = halves(link, turn > 0, { cx: corner, cy: rowY + turn * (1.5 * tile + gap), lying: false });
-  return { spot, walk: { x: walk.x, row: walk.row + turn, dir: dir > 0 ? -1 : 1, corner } };
+  const spot = halves(link, turn === 1, { cx: corner, cy: rowY + turn * (1.5 * tile + gap), lying: false });
+  return { spot, walk: { x: walk.x, row: walk.row + turn, dir: dir === 1 ? -1 : 1, corner } };
 }
 
 /** The tile's numbers on its halves: the near number first when the tile points right (down). */
