@@ -25,7 +25,9 @@ export default defineConfig({
   reporter: process.env.CI ? "github" : "list",
   use: {
     baseURL: `http://127.0.0.1:${webPort}`,
-    reducedMotion: "reduce",
+    // A browser-context option, so it goes under `contextOptions`: a bare `use.reducedMotion`
+    // is no Playwright option, and the runner quietly dropped it.
+    contextOptions: { reducedMotion: "reduce" },
     screenshot: "only-on-failure",
     trace: "on-first-retry"
   },

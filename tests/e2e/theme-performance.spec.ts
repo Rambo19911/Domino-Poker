@@ -21,7 +21,7 @@ import { expect, type Page, test } from "@playwright/test";
  *   THEME_PERF=1 npx playwright test theme-performance
  */
 
-test.use({ reducedMotion: "no-preference" });
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
 // 6 pērkamās tēmas. Filtru/CSS-animācijas riska tēmas (§2.1) ir iekļautas pirmās.
 const PAID_THEME_SLUGS = ["pop-out", "luminous", "confetti", "twilight", "rain", "bubbles"] as const;
