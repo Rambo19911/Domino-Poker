@@ -33,7 +33,25 @@ const fake = vi.hoisted(() => ({
   tableIdentity: undefined as string | null | undefined,
   spStart: vi.fn(),
   spComplete: vi.fn(),
-  fetchOwned: vi.fn()
+  fetchOwned: vi.fn(),
+  /** The build's Classic Domino switch (NEXT_PUBLIC_CLASSIC_MODE). */
+  classic: false
+}));
+
+vi.mock("../lib/classic/classicSwitch", () => ({
+  get CLASSIC_ON() {
+    return fake.classic;
+  }
+}));
+vi.mock("../components/classic/ClassicScreen", () => ({
+  ClassicScreen: (props: Props) => {
+    const me = props.me as { name: string; avatarUrl: string | null };
+    return (
+      <div data-testid="screen" data-screen="classic" data-seed={String(props.seed)} data-player={me.name} data-avatar={String(me.avatarUrl !== null)}>
+        <button type="button" onClick={() => call(props, "onExit")}>leave classic</button>
+      </div>
+    );
+  }
 }));
 
 vi.mock("../lib/auth/useAuthUser", () => ({
@@ -193,6 +211,7 @@ async function mount(auth: FakeAuth = GUEST) {
 }
 
 beforeEach(() => {
+  fake.classic = false;
   window.localStorage.clear();
   window.sessionStorage.clear();
   window.history.replaceState(null, "", "/");
@@ -310,6 +329,60 @@ describe("which screen the shell shows", () => {
     window.history.replaceState(null, "", "/#reset=");
     await mount();
     expect(shown().dataset.screen).toBe("lobby");
+  });
+});
+
+describe("Classic Domino", () => {
+  it("is not there without its switch: its address shows the lobby", async () => {
+    window.history.replaceState(null, "", "/#classic");
+    await mount();
+    expect(shown().dataset.screen).toBe("lobby");
+    window.history.replaceState(null, "", "/#classic=seed-1");
+    await act(async () => {
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    await settle();
+    expect(shown().dataset.screen).toBe("lobby");
+  });
+
+  it("opens from its address in place of the lobby, with the player's look, and leaving clears the address", async () => {
+    fake.classic = true;
+    window.history.replaceState(null, "", "/?from=x#classic");
+    await mount(SIGNED_IN);
+    await settle();
+    expect(shown().dataset.screen).toBe("classic");
+    expect(shown().dataset.seed).toBe("null");
+    expect(shown().dataset.player).toBe("Marta");
+    expect(shown().dataset.avatar).toBe("true");
+    expect(isReloadSafe()).toBe(false);
+    await press("leave classic");
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(window.location.hash).toBe("");
+    expect(window.location.search).toBe("?from=x");
+  });
+
+  it("deals the match an address names, and opens when the address changes to it", async () => {
+    fake.classic = true;
+    await mount();
+    expect(shown().dataset.screen).toBe("lobby");
+    window.history.replaceState(null, "", "/#classic=e2e%201");
+    await act(async () => {
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    await settle();
+    expect(shown().dataset.screen).toBe("classic");
+    expect(shown().dataset.seed).toBe("e2e 1");
+    expect(shown().dataset.player).toBe("You");
+  });
+
+  it("ignores an address that only starts like Classic's", async () => {
+    fake.classic = true;
+    for (const hash of ["#classic=", "#classics", "#cup"]) {
+      window.history.replaceState(null, "", `/${hash}`);
+      const view = await mount();
+      expect(shown().dataset.screen).toBe("lobby");
+      view.unmount();
+    }
   });
 });
 

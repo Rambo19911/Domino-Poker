@@ -14,7 +14,7 @@ export const MOBILE_CANVAS_WIDTH = 1080;
 export const MOBILE_CANVAS_HEIGHT = 2340;
 
 /** Telefona portrēts → mobilais izkārtojums; citur (ainava/desktop) → fiksētā skatuve. */
-const PHONE_PORTRAIT_QUERY = "(orientation: portrait) and (max-width: 768px)";
+export const PHONE_PORTRAIT_QUERY = "(orientation: portrait) and (max-width: 768px)";
 
 export function useIsPhonePortrait(): boolean {
   const [isPhonePortrait, setIsPhonePortrait] = useState(false);

@@ -33,6 +33,8 @@
    responsive.css: it has its own answers for the compact lobby. */
 @import "../styles/cup.css";
 @import "../styles/cup-table.css";
+/* Classic Domino's table (only reachable with NEXT_PUBLIC_CLASSIC_MODE=on). */
+@import "../styles/classic-table.css";
 /* Publiskās satura lapas — atsevišķs, no spēles UI neatkarīgs slānis. */
 @import "../styles/public-pages.css";
 /* Glass slānis pēdējais — `.glass`/`.glass-strong` jāpārraksta chrome elementu foni. */

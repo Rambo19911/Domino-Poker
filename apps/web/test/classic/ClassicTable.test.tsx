@@ -1,0 +1,201 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useReducer } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { ClassicTable } from "../../components/classic/ClassicTable";
+import { spStep, type SpAction, type SpMatch } from "../../lib/classic/spMatch";
+import { classicTexts } from "../../lib/classic/texts";
+import { getAppStrings } from "../../lib/i18n";
+import type { AudioSettings } from "../../lib/useAudioSettings";
+import { blocking, goingOut, humanToPlay, tile } from "./fixtures";
+
+/**
+ * The Classic table as the player uses it: tapping tiles, choosing an end, reading a
+ * round's result and the match's places. The match is the step function's; time is
+ * `useClassicSp`'s and is tested with the screen.
+ */
+
+const audio = { play: () => undefined } as unknown as AudioSettings;
+const labels = getAppStrings("en");
+
+function Table({ initial, onLeave, onPlayAgain }: { initial: SpMatch; onLeave?: () => void; onPlayAgain?: () => void }) {
+  const [match, act] = useReducer(spStep, initial);
+  return (
+    <ClassicTable
+      match={match}
+      act={act}
+      me={{ name: "You", avatarUrl: null, title: null }}
+      t={classicTexts("en")}
+      labels={labels}
+      locale="en"
+      audio={audio}
+      onPlayAgain={onPlayAgain ?? (() => undefined)}
+      onLeave={onLeave ?? (() => undefined)}
+    />
+  );
+}
+
+const play = (match: SpMatch, ...actions: SpAction[]) => actions.reduce(spStep, match);
+const lineTiles = () => [...document.querySelectorAll(".classicLine .classicTile")].map((n) => n.getAttribute("data-tile"));
+const seat = (n: number) => document.querySelector<HTMLElement>(`.classicSeat[data-seat="${n}"]`)!;
+const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("ClassicTable: the player's turn", () => {
+  it("lights the tiles that fit an end and leaves the others unplayable", () => {
+    render(<Table initial={humanToPlay()} />);
+    expect(screen.getByRole("status").textContent).toBe("Your turn");
+    for (const name of ["Play 3-5", "Play 0-3", "Play 5-6"]) {
+      expect(screen.getByRole("button", { name }).className).toContain("can");
+    }
+    const none = screen.getByRole<HTMLButtonElement>("button", { name: "Play 0-0" });
+    expect(none.disabled).toBe(true);
+    expect(none.className).toContain("cant");
+    expect(lineTiles()).toEqual(["3-1", "1-5"]);
+  });
+
+  it("puts a tile that fits one end there at once, and the turn goes to AI 1", () => {
+    render(<Table initial={humanToPlay()} />);
+    click("Play 5-6");
+    expect(lineTiles()).toEqual(["3-1", "1-5", "5-6"]);
+    expect(document.querySelector(".classicLine .last")?.getAttribute("data-tile")).toBe("5-6");
+    expect(screen.queryByRole("button", { name: "Play 5-6" })).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(seat(1).querySelector(".playerProfile")!.className).toContain("active");
+    // The panel says what the next player must match.
+    expect(screen.getByText("Play a 3 or a 6")).toBeTruthy();
+  });
+
+  it("asks for the end when the tile fits both, and plays it at the end the player taps", () => {
+    render(<Table initial={humanToPlay()} />);
+    click("Play 3-5");
+    expect(screen.getByRole("status").textContent).toBe("Choose an end");
+    expect(screen.getByRole("button", { name: "Play 3-5" }).getAttribute("aria-pressed")).toBe("true");
+    expect(lineTiles()).toEqual(["3-1", "1-5"]);
+    click("Place at the right end");
+    expect(lineTiles()).toEqual(["3-1", "1-5", "5-3"]);
+    expect(screen.queryByRole("button", { name: "Place at the left end" })).toBeNull();
+  });
+
+  it("puts a picked tile back on a second tap, and plays it at the left end when chosen", () => {
+    render(<Table initial={humanToPlay()} />);
+    click("Play 3-5");
+    click("Play 3-5");
+    expect(screen.getByRole("status").textContent).toBe("Your turn");
+    expect(screen.queryByRole("button", { name: "Place at the right end" })).toBeNull();
+    click("Play 3-5");
+    click("Place at the left end");
+    expect(lineTiles()).toEqual(["5-3", "3-1", "1-5"]);
+  });
+
+  it("shows 'Pass' over each seat that cannot play", () => {
+    render(<Table initial={humanToPlay()} />);
+    click("Play 0-3");
+    expect(within(seat(1)).getByText("Pass")).toBeTruthy();
+    expect(within(seat(2)).queryByText("Pass")).toBeNull();
+  });
+});
+
+describe("ClassicTable: the round's end", () => {
+  it("opens every hand when the player goes out, and writes the gain as an addition", () => {
+    render(<Table initial={goingOut([10, 0, 0, 0])} />);
+    click("Play 5-6");
+    expect(screen.getByRole("heading", { name: "You went out" })).toBeTruthy();
+    expect(screen.getByText("4 + 8 + 1 = 13")).toBeTruthy();
+    expect([...document.querySelectorAll(".classicOpen")].map((n) => n.getAttribute("data-tile"))).toEqual(["2-2", "4-4", "0-1"]);
+    expect(within(seat(1)).getByLabelText("4 in hand").textContent).toBe("4");
+    expect(within(seat(3)).getByLabelText("1 in hand").textContent).toBe("1");
+    // The winner's points go up in the panel, with the gain beside them.
+    const mine = document.querySelector('.classicRow[data-seat="0"]')!;
+    expect(mine.querySelector(".classicTotal")!.textContent).toBe("23");
+    expect(mine.querySelector("em")!.textContent).toBe("+13");
+    expect(screen.getByText("Rounds so far")).toBeTruthy();
+  });
+
+  it("starts the next round when the player goes on", () => {
+    render(<Table initial={goingOut([10, 0, 0, 0])} />);
+    click("Play 5-6");
+    click("Next round");
+    expect(screen.queryByRole("heading", { name: "You went out" })).toBeNull();
+    expect(screen.getByText("Round 4")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Your turn");
+    expect(lineTiles()).toEqual([]);
+    expect(screen.getByText("Any tile starts the line")).toBeTruthy();
+  });
+
+  it("says why a blocked round went to the lowest hand", () => {
+    const over = play(blocking([tile(2, 2)]), { type: "tap", tile: tile(0, 3) }, ...Array<SpAction>(4).fill({ type: "passShown" }));
+    render(<Table initial={over} />);
+    expect(screen.getByRole("heading", { name: "Blocked" })).toBeTruthy();
+    expect(screen.getByText("Nobody can play. Lowest hand wins: AI 1 with 4.")).toBeTruthy();
+    expect(screen.getByText("12 + 18 + 13 = 43")).toBeTruthy();
+  });
+
+  it("says who shared the lowest hand when a blocked round has no winner", () => {
+    const over = play(blocking([tile(2, 2), tile(2, 6)]), { type: "tap", tile: tile(0, 3) }, ...Array<SpAction>(4).fill({ type: "passShown" }));
+    render(<Table initial={over} />);
+    expect(screen.getByText("Nobody can play. Lowest hand is shared: You and AI 1 with 12. No points this round.")).toBeTruthy();
+    expect(document.querySelector(".classicGain")).toBeNull();
+  });
+});
+
+describe("ClassicTable: the match's end and leaving", () => {
+  it("shows the last round, then the places, and plays again or goes back to the lobby", () => {
+    const onLeave = vi.fn();
+    const onPlayAgain = vi.fn();
+    render(<Table initial={goingOut([95, 30, 0, 30])} onLeave={onLeave} onPlayAgain={onPlayAgain} />);
+    click("Play 5-6");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    click("See the result");
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("You win!")).toBeTruthy();
+    const rows = [...dialog.querySelectorAll(".finalScores > div")].map((row) => [row.querySelector("dt")!.textContent, row.querySelector("dd")!.textContent]);
+    expect(rows).toEqual([
+      ["You", "108"],
+      ["AI 1", "30"],
+      ["AI 3", "30"],
+      ["AI 2", "0"]
+    ]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Play again" }));
+    expect(onPlayAgain).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Back to lobby" }));
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks before leaving a match that is not over", async () => {
+    const onLeave = vi.fn();
+    render(<Table initial={humanToPlay()} onLeave={onLeave} />);
+    click("Exit");
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText(labels.exitGameConfirm)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: labels.cancel }));
+    expect(onLeave).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    click("Exit");
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: labels.exit }));
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ClassicTable: an upright phone", () => {
+  it("draws the phone table: the round's number, the leave button and the tiles counted", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    vi.stubGlobal("innerWidth", 390);
+    vi.stubGlobal("innerHeight", 844);
+    render(<Table initial={humanToPlay()} />);
+    expect(document.querySelector("main")!.hasAttribute("data-phone")).toBe(true);
+    expect(document.querySelector(".classicRoundNo")!.textContent).toBe("3");
+    expect(document.querySelector(".classicPhone")!.getAttribute("style")).toContain("--k: 1");
+    expect(within(seat(2)).getByText("2", { selector: ".classicCount" })).toBeTruthy();
+    expect(seat(2).querySelectorAll(".classicBack")).toHaveLength(2);
+    act(() => {
+      click("Exit");
+    });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+});

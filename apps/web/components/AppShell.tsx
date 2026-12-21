@@ -23,6 +23,7 @@ import type { AppStrings } from "../lib/i18n";
 import { useAccountTheme } from "../lib/shell/useAccountTheme";
 import { useBotDifficulty, type ShellDifficulty } from "../lib/shell/useBotDifficulty";
 import { useCupStack, type CupStack } from "../lib/shell/useCupStack";
+import { useClassicLink, type ClassicLink } from "../lib/classic/classicLink";
 import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
@@ -35,6 +36,11 @@ import { useAudioSettings, type AudioSettings } from "../lib/useAudioSettings";
 // jau dzīvo atsevišķā Web Worker bundle-ā, sk. apps/web/lib/bot/botWorker.ts.)
 const DominoPokerGame = dynamic(
   () => import("./DominoPokerGame").then((module) => module.DominoPokerGame),
+  { ssr: false }
+);
+// Classic Domino: its own chunk, loaded only when its screen opens (never without its switch).
+const ClassicScreen = dynamic(
+  () => import("./classic/ClassicScreen").then((module) => module.ClassicScreen),
   { ssr: false }
 );
 
@@ -97,6 +103,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const audio = useAudioSettings();
   const cupStack = useCupStack(auth, screen === "lobby");
   const shellLocale = useLocale(auth);
+  const classic = useClassicLink();
   useAccountTheme(auth);
 
   // Šķidrais stikls: pielieto iestatījumus (arī vecā "Dark glass" migrāciju) un palaiž
@@ -123,7 +130,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     }
   }, [screen, refreshAuth]);
 
-  const shown = shownScreen(reset.token, screen, cupStack.atCupTable);
+  const shown = shownScreen(reset.token, screen, cupStack.atCupTable, classic.link);
 
   // PWA atjaunināšana: klusa auto-pārlāde uz jaunu versiju ir droša TIKAI galvenajā
   // lobby (SP/MP partijas + paroles atjaunošanas forma dzīvo atmiņā). Citur jaunais
@@ -171,7 +178,8 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
       writeSessionStorage(screenStorageKey, "lobby");
       setScreen("lobby");
     },
-    onExitGame: () => setScreen("lobby")
+    onExitGame: () => setScreen("lobby"),
+    onExitClassic: classic.close
   });
 }
 
@@ -192,6 +200,7 @@ interface ScreenProps {
   readonly onStartMultiplayer: () => void;
   readonly onExitMultiplayer: () => void;
   readonly onExitGame: () => void;
+  readonly onExitClassic: () => void;
 }
 
 /** Each screen the shell shows, and what it carries beyond the shell's state. */
@@ -202,15 +211,18 @@ interface ScreenParams {
   readonly game: object;
   /** A cup table, shown in place of the lobby. */
   readonly "cup-table": object;
+  /** Classic Domino against bots, in place of the lobby (for now opened by its address, see `classicLink`). */
+  readonly classic: ClassicLink;
   readonly lobby: object;
 }
 type ScreenKind = keyof ScreenParams;
 type Shown<K extends ScreenKind = ScreenKind> = { readonly [P in K]: { readonly kind: P } & ScreenParams[P] }[K];
 
 /** Which screen the shell's state shows. */
-function shownScreen(resetToken: string | null, screen: AppScreen, atCupTable: boolean): Shown {
+function shownScreen(resetToken: string | null, screen: AppScreen, atCupTable: boolean, classic: ClassicLink | null): Shown {
   if (resetToken !== null) return { kind: "reset", token: resetToken };
   if (screen === "lobby" && atCupTable) return { kind: "cup-table" };
+  if (screen === "lobby" && classic !== null) return { kind: "classic", ...classic };
   return { kind: screen };
 }
 
@@ -244,6 +256,19 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       viewerId={app.auth.status === "authenticated" ? (app.auth.user?.id ?? null) : null}
     />
   ),
+  classic: (screen, app) => {
+    const profile = humanProfileOf(app.auth, app.shellLocale.labels);
+    return (
+      <ClassicScreen
+        me={{ name: profile.displayName, avatarUrl: profile.avatarUrl, title: profile.title }}
+        labels={app.shellLocale.labels}
+        locale={app.shellLocale.locale}
+        audio={app.audio}
+        seed={screen.seed}
+        onExit={app.onExitClassic}
+      />
+    );
+  },
   lobby: (_screen, app) => (
     <LobbyScreen
       audio={app.audio}

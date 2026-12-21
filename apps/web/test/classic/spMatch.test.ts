@@ -4,7 +4,7 @@ import { chooseMove, legalPlays, type ClassicState, type Seat } from "@domino-po
 import { createSeededRng } from "@domino-poker/core/multiplayer";
 
 import { botTurn, HUMAN, spStep, startSpMatch, type SpAction, type SpMatch } from "../../lib/classic/spMatch";
-import { humanToPlay, midRound, placed, tile } from "./fixtures";
+import { blocking, goingOut, humanToPlay, midRound, placed, tile } from "./fixtures";
 
 /**
  * A single-player match in the browser: the player and three bots, the engine's
@@ -159,13 +159,6 @@ describe("spStep: passes, the round's end and the match's end", () => {
     expect(play(turn, { type: "passShown" })).toBe(turn);
   });
 
-  const blocking = (ai1: readonly ReturnType<typeof tile>[]) =>
-    midRound({
-      hands: [[tile(0, 3), tile(6, 6)], ai1, [tile(4, 4), tile(4, 6)], [tile(1, 6), tile(2, 4)]],
-      line: [placed(3, 1), placed(1, 5)],
-      plays: ["left", "right"]
-    });
-
   it("blocks the round after four passes: the passes first, then the result, and the history keeps it", () => {
     const passing = play(blocking([tile(2, 2)]), { type: "tap", tile: tile(0, 3) });
     expect(passing.beat).toEqual({ kind: "pass", seats: [1, 2, 3, 0] });
@@ -185,14 +178,6 @@ describe("spStep: passes, the round's end and the match's end", () => {
     expect(over.history).toEqual([{ round: 3, kind: "blockedTie" }]);
     expect(over.game.totals).toEqual([0, 0, 0, 0]);
   });
-
-  const goingOut = (totals: readonly [number, number, number, number]) =>
-    midRound({
-      hands: [[tile(5, 6)], [tile(2, 2)], [tile(4, 4)], [tile(0, 1)]],
-      line: [placed(3, 1), placed(1, 5)],
-      plays: ["left", "right"],
-      totals
-    });
 
   it("shows the round's result when a player goes out, and starts the next round on 'next'", () => {
     const over = play(goingOut([10, 0, 0, 0]), { type: "tap", tile: tile(5, 6) });

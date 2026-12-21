@@ -63,3 +63,23 @@ export function humanToPlay(): SpMatch {
     plays: ["left", "right"]
   });
 }
+
+/**
+ * The player's 0-3 blocks the line 0-…-5: nobody holds a 0 or a 5 after it. The player
+ * keeps 6-6 (12), AI 2 4-4 4-6 (18), AI 3 1-6 2-4 (13); AI 1's hand is given.
+ */
+export const blocking = (ai1: readonly Tile[]) =>
+  midRound({
+    hands: [[tile(0, 3), tile(6, 6)], ai1, [tile(4, 4), tile(4, 6)], [tile(1, 6), tile(2, 4)]],
+    line: [placed(3, 1), placed(1, 5)],
+    plays: ["left", "right"]
+  });
+
+/** The player goes out with 5-6, the last tile, from these totals: AI 1 keeps 4, AI 2 8, AI 3 1. */
+export const goingOut = (totals: readonly [number, number, number, number]) =>
+  midRound({
+    hands: [[tile(5, 6)], [tile(2, 2)], [tile(4, 4)], [tile(0, 1)]],
+    line: [placed(3, 1), placed(1, 5)],
+    plays: ["left", "right"],
+    totals
+  });
