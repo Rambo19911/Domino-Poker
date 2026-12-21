@@ -119,6 +119,7 @@ function Lobby({ status = "authenticated", withUser = true, cup = null }: Setup)
       cup={cupOf(cup)}
       cupArena={cupArena}
       cupTable={null}
+      classic={null}
       tasksRefreshSignal={0}
       selectedRoundCount={7}
       onRoundCountChange={vi.fn()}

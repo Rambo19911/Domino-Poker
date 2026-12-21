@@ -47,11 +47,26 @@ vi.mock("../components/classic/ClassicScreen", () => ({
   ClassicScreen: (props: Props) => {
     const me = props.me as { name: string; avatarUrl: string | null };
     return (
-      <div data-testid="screen" data-screen="classic" data-seed={String(props.seed)} data-player={me.name} data-avatar={String(me.avatarUrl !== null)}>
+      <div
+        data-testid="screen"
+        data-screen="classic"
+        data-seed={String(props.seed)}
+        data-target={String(props.target)}
+        data-player={me.name}
+        data-avatar={String(me.avatarUrl !== null)}
+      >
+        <button type="button" onClick={() => call(props, "onTargetChange", 250)}>pick 250 at setup</button>
         <button type="button" onClick={() => call(props, "onExit")}>leave classic</button>
       </div>
     );
   }
+}));
+vi.mock("../components/classic/rooms/ClassicRoomsScreen", () => ({
+  ClassicRoomsScreen: (props: Props) => (
+    <div data-testid="screen" data-screen="classic-rooms">
+      <button type="button" onClick={() => call(props, "onExit")}>leave rooms</button>
+    </div>
+  )
 }));
 
 vi.mock("../lib/auth/useAuthUser", () => ({
@@ -89,6 +104,7 @@ vi.mock("../components/LobbyScreen", () => ({
   LobbyScreen: (props: Props) => {
     const cupArena = props.cupArena as { open: boolean };
     const auth = props.auth as { register: (input: unknown) => Promise<unknown> };
+    const classic = props.classic as LobbyClassic | null;
     return (
       <div
         data-testid="screen"
@@ -99,7 +115,16 @@ vi.mock("../components/LobbyScreen", () => ({
         data-rounds={String(props.selectedRoundCount)}
         data-tasks-signal={String(props.tasksRefreshSignal)}
         data-arena={cupArena.open ? "open" : "closed"}
+        data-classic={classic === null ? "none" : `${classic.game}:${classic.target}`}
       >
+        {classic === null ? null : (
+          <>
+            <button type="button" onClick={classic.onSwitch}>switch game</button>
+            <button type="button" onClick={() => classic.onTargetChange(150)}>pick 150 points</button>
+            <button type="button" onClick={classic.onStartBots}>classic bots</button>
+            <button type="button" onClick={classic.onOpenRooms}>classic rooms</button>
+          </>
+        )}
         <button type="button" onClick={() => call(props, "onStartSinglePlayer")}>play</button>
         <button type="button" onClick={() => call(props, "onStartMultiplayer")}>multiplayer</button>
         <button type="button" onClick={() => call(props, "onPlayWeeklyBoss", 30)}>weekly boss</button>
@@ -166,6 +191,7 @@ import { AppShell } from "../components/AppShell";
 import { isReloadSafe } from "../lib/pwa/reloadGate";
 import { titleLabel } from "../lib/auth/titleLabel";
 import { getAppStrings } from "../lib/i18n";
+import type { LobbyClassic } from "../lib/shell/useClassicStack";
 
 const en = getAppStrings("en");
 
@@ -383,6 +409,85 @@ describe("Classic Domino", () => {
       expect(shown().dataset.screen).toBe("lobby");
       view.unmount();
     }
+  });
+});
+
+describe("Classic Domino in the lobby", () => {
+  it("hands the lobby nothing of Classic without its switch, and reads no kept game", async () => {
+    window.localStorage.setItem("domino-poker-game", "classic");
+    const read = vi.spyOn(Storage.prototype, "getItem");
+    await mount();
+    expect(shown().dataset.classic).toBe("none");
+    expect(read.mock.calls.map(([key]) => key)).not.toContain("domino-poker-game");
+    read.mockRestore();
+  });
+
+  it("opens the lobby on Domino Poker with Classic's default points, and flips the game there and back", async () => {
+    fake.classic = true;
+    await mount();
+    expect(shown().dataset.classic).toBe("poker:100");
+    await press("switch game");
+    expect(shown().dataset.classic).toBe("classic:100");
+    await press("switch game");
+    expect(shown().dataset.classic).toBe("poker:100");
+  });
+
+  it("keeps the chosen game on the device for the next visit", async () => {
+    fake.classic = true;
+    const view = await mount();
+    await press("switch game");
+    expect(window.localStorage.getItem("domino-poker-game")).toBe("classic");
+    view.unmount();
+    await mount();
+    expect(shown().dataset.classic).toBe("classic:100");
+  });
+
+  it("ignores a kept game it does not know", async () => {
+    fake.classic = true;
+    window.localStorage.setItem("domino-poker-game", "chess");
+    await mount();
+    expect(shown().dataset.classic).toBe("poker:100");
+  });
+
+  it("starts a match against bots at its address with the points chosen on the wheel, and one choice serves the wheel and the setup", async () => {
+    fake.classic = true;
+    await mount(SIGNED_IN);
+    await press("switch game");
+    await press("pick 150 points");
+    await press("classic bots");
+    expect(shown().dataset.screen).toBe("classic");
+    expect(shown().dataset.target).toBe("150");
+    expect(shown().dataset.seed).toBe("null");
+    expect(window.location.hash).toBe("#classic");
+    await press("pick 250 at setup");
+    expect(shown().dataset.target).toBe("250");
+    await press("leave classic");
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(shown().dataset.classic).toBe("classic:250");
+  });
+
+  it("opens the open rooms at their address, and leaving returns to the lobby with the coin on Classic", async () => {
+    fake.classic = true;
+    await mount();
+    await press("switch game");
+    await press("classic rooms");
+    expect(shown().dataset.screen).toBe("classic-rooms");
+    expect(window.location.hash).toBe("#classic-rooms");
+    await press("leave rooms");
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(shown().dataset.classic).toBe("classic:100");
+  });
+
+  it("leaves the coin on Classic after a Classic screen opened by its address, too", async () => {
+    fake.classic = true;
+    window.history.replaceState(null, "", "/#classic-rooms");
+    await mount();
+    expect(shown().dataset.screen).toBe("classic-rooms");
+    await press("leave rooms");
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(shown().dataset.classic).toBe("classic:100");
+    expect(window.location.hash).toBe("");
+    expect(window.localStorage.getItem("domino-poker-game")).toBe("classic");
   });
 });
 

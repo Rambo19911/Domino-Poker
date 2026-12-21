@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CLASSIC_CONFIG, type BotLevel } from "@domino-poker/core/classic";
+import type { BotLevel } from "@domino-poker/core/classic";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
 import type { SpSettings } from "../../lib/classic/spMatch";
@@ -29,6 +29,8 @@ export function ClassicScreen({
   locale,
   audio,
   seed,
+  target,
+  onTargetChange,
   onExit
 }: {
   readonly me: Person;
@@ -37,12 +39,24 @@ export function ClassicScreen({
   readonly audio: AudioSettings;
   /** The first match's seed, from the address; a random one without it. */
   readonly seed: string | null;
+  /** The points to play to: chosen on the lobby's wheel, and here again before the match. */
+  readonly target: number;
+  readonly onTargetChange: (target: number) => void;
   readonly onExit: () => void;
 }) {
   const t = classicTexts(locale);
   const [settings, setSettings] = useState<SpSettings | null>(null);
   if (settings === null) {
-    return <ClassicSetup t={t} audio={audio} onStart={(level, target) => setSettings({ level, target, seed: seed ?? freshSeed() })} onExit={onExit} />;
+    return (
+      <ClassicSetup
+        t={t}
+        audio={audio}
+        target={target}
+        onTargetChange={onTargetChange}
+        onStart={(level) => setSettings({ level, target, seed: seed ?? freshSeed() })}
+        onExit={onExit}
+      />
+    );
   }
   return (
     <ClassicGame
@@ -101,16 +115,19 @@ function ClassicGame({
 function ClassicSetup({
   t,
   audio,
+  target,
+  onTargetChange,
   onStart,
   onExit
 }: {
   readonly t: ClassicTexts;
   readonly audio: AudioSettings;
-  readonly onStart: (level: BotLevel, target: number) => void;
+  readonly target: number;
+  readonly onTargetChange: (target: number) => void;
+  readonly onStart: (level: BotLevel) => void;
   readonly onExit: () => void;
 }) {
   const [level, setLevel] = useState<BotLevel>("normal");
-  const [target, setTarget] = useState<number>(CLASSIC_CONFIG.target.default);
   const click = () => audio.play("uiClick");
   return (
     <main className="gameShell spRoomBg classicScreen classicSetupScreen">
@@ -143,7 +160,7 @@ function ClassicSetup({
               aria-pressed={target === one}
               onClick={() => {
                 click();
-                setTarget(one);
+                onTargetChange(one);
               }}
             >
               {one}
@@ -167,7 +184,7 @@ function ClassicSetup({
             className="primaryButton"
             onClick={() => {
               click();
-              onStart(level, target);
+              onStart(level);
             }}
           >
             {t("play")}

@@ -23,7 +23,8 @@ import type { AppStrings } from "../lib/i18n";
 import { useAccountTheme } from "../lib/shell/useAccountTheme";
 import { useBotDifficulty, type ShellDifficulty } from "../lib/shell/useBotDifficulty";
 import { useCupStack, type CupStack } from "../lib/shell/useCupStack";
-import { useClassicLink, type ClassicLink } from "../lib/classic/classicLink";
+import type { ClassicLink } from "../lib/classic/classicLink";
+import { useClassicStack, type ClassicStack } from "../lib/shell/useClassicStack";
 import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
@@ -107,7 +108,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const audio = useAudioSettings();
   const cupStack = useCupStack(auth, screen === "lobby");
   const shellLocale = useLocale(auth);
-  const classic = useClassicLink();
+  const classic = useClassicStack();
   useAccountTheme(auth);
 
   // Šķidrais stikls: pielieto iestatījumus (arī vecā "Dark glass" migrāciju) un palaiž
@@ -162,6 +163,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     spSpecial,
     sp,
     cupStack,
+    classic,
     onResetDone: reset.done,
     onRoundCountChange: setSelectedRoundCount,
     // Parasta spēle → notīra jebkuru iepriekšēju boss konfigurāciju.
@@ -182,8 +184,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
       writeSessionStorage(screenStorageKey, "lobby");
       setScreen("lobby");
     },
-    onExitGame: () => setScreen("lobby"),
-    onExitClassic: classic.close
+    onExitGame: () => setScreen("lobby")
   });
 }
 
@@ -197,6 +198,7 @@ interface ScreenProps {
   readonly spSpecial: SpSpecial | null;
   readonly sp: SpReward;
   readonly cupStack: CupStack;
+  readonly classic: ClassicStack;
   readonly onResetDone: () => void;
   readonly onRoundCountChange: (count: number) => void;
   readonly onStartSinglePlayer: () => void;
@@ -204,7 +206,6 @@ interface ScreenProps {
   readonly onStartMultiplayer: () => void;
   readonly onExitMultiplayer: () => void;
   readonly onExitGame: () => void;
-  readonly onExitClassic: () => void;
 }
 
 /** Each screen the shell shows, and what it carries beyond the shell's state. */
@@ -215,9 +216,9 @@ interface ScreenParams {
   readonly game: object;
   /** A cup table, shown in place of the lobby. */
   readonly "cup-table": object;
-  /** Classic Domino against bots, in place of the lobby (for now opened by its address, see `classicLink`). */
+  /** Classic Domino against bots, in place of the lobby (see `classicLink`). */
   readonly classic: { readonly seed: string | null };
-  /** Classic Domino's open rooms, in place of the lobby (for now opened by its address). */
+  /** Classic Domino's open rooms, in place of the lobby. */
   readonly "classic-rooms": object;
   readonly lobby: object;
 }
@@ -272,7 +273,9 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
         locale={app.shellLocale.locale}
         audio={app.audio}
         seed={screen.seed}
-        onExit={app.onExitClassic}
+        target={app.classic.target}
+        onTargetChange={app.classic.setTarget}
+        onExit={app.classic.exit}
       />
     );
   },
@@ -287,7 +290,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       labels={app.shellLocale.labels}
       locale={app.shellLocale.locale}
       audio={app.audio}
-      onExit={app.onExitClassic}
+      onExit={app.classic.exit}
     />
   ),
   lobby: (_screen, app) => (
@@ -300,6 +303,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       cup={app.cupStack.cup}
       cupArena={app.cupStack.cupArena}
       cupTable={app.cupStack.cupTable}
+      classic={app.classic.lobby}
       tasksRefreshSignal={app.sp.tasksRefreshSignal}
       selectedRoundCount={app.rounds}
       onRoundCountChange={app.onRoundCountChange}

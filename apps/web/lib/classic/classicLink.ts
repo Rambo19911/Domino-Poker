@@ -5,11 +5,12 @@ import { useEffect, useState } from "react";
 import { CLASSIC_ON } from "./classicSwitch";
 
 /**
- * The temporary ways in to Classic Domino until the lobby's wheel has them (slice 7):
- * the address `#classic`, or `#classic=<seed>` to deal a known match against bots
- * (the end-to-end test plays one), and `#classic-rooms` for the open rooms' lobby.
- * Only when the build has `NEXT_PUBLIC_CLASSIC_MODE=on`; without it the addresses
- * mean nothing and the lobby shows as always.
+ * Classic Domino's screens follow the address: `#classic` is a match against
+ * bots (`#classic=<seed>` deals a known one; the end-to-end test plays it) and
+ * `#classic-rooms` the open rooms. The lobby's wheel opens them by these
+ * addresses, a reload keeps the screen, and the system's Back leaves it.
+ * Only when the build has `NEXT_PUBLIC_CLASSIC_MODE=on`; without it the
+ * addresses mean nothing and the lobby shows as always.
  */
 export const CLASSIC_HASH = "#classic";
 export const CLASSIC_ROOMS_HASH = "#classic-rooms";
@@ -40,19 +41,65 @@ function decoded(text: string): string | null {
   }
 }
 
-/** The Classic link the page is on, and a way to leave it (the address goes back to the lobby's). */
-export function useClassicLink(on: boolean = CLASSIC_ON): { readonly link: ClassicLink | null; readonly close: () => void } {
+/** Marks the history entry this module added, so leaving knows it may go back over it. */
+const OWN_ENTRY = "classicScreen";
+
+type HistoryPort = Pick<History, "state" | "pushState" | "replaceState" | "back">;
+type LocationPort = Pick<Location, "pathname" | "search">;
+
+/** Opens a Classic screen from the lobby: one new entry, so the system's Back returns to the lobby. */
+export function enterClassic(history: HistoryPort, hash: string): void {
+  history.pushState({ [OWN_ENTRY]: true }, "", hash);
+}
+
+/**
+ * Leaves a Classic screen by its own control. An entry this module added is
+ * taken away as Back would; a screen opened by its address has no entry of ours
+ * to go back over, so only the address is cleared.
+ */
+export function leaveClassic(history: HistoryPort, location: LocationPort): void {
+  if (isOwnEntry(history.state)) {
+    history.back();
+  } else {
+    history.replaceState(history.state, "", location.pathname + location.search);
+  }
+}
+
+function isOwnEntry(state: unknown): boolean {
+  return typeof state === "object" && state !== null && (state as Record<string, unknown>)[OWN_ENTRY] === true;
+}
+
+const HASHES = { bots: CLASSIC_HASH, rooms: CLASSIC_ROOMS_HASH } as const satisfies Record<ClassicLink["kind"], string>;
+
+export interface ClassicLinkState {
+  readonly link: ClassicLink | null;
+  /** Opens a Classic screen from the lobby. */
+  readonly open: (kind: ClassicLink["kind"]) => void;
+  /** Leaves the screen: the address goes back to the lobby's. */
+  readonly close: () => void;
+}
+
+/** The Classic link the page is on, and the ways to open one and to leave it. */
+export function useClassicLink(on: boolean = CLASSIC_ON): ClassicLinkState {
   const [link, setLink] = useState<ClassicLink | null>(null);
   useEffect(() => {
     if (!on) return undefined;
     const read = () => setLink(readClassicLink(window.location.hash, on));
     read();
     window.addEventListener("hashchange", read);
-    return () => window.removeEventListener("hashchange", read);
+    window.addEventListener("popstate", read);
+    return () => {
+      window.removeEventListener("hashchange", read);
+      window.removeEventListener("popstate", read);
+    };
   }, [on]);
+  const open = (kind: ClassicLink["kind"]) => {
+    enterClassic(window.history, HASHES[kind]);
+    setLink(readClassicLink(HASHES[kind], on));
+  };
   const close = () => {
-    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    leaveClassic(window.history, window.location);
     setLink(null);
   };
-  return { link, close };
+  return { link, open, close };
 }

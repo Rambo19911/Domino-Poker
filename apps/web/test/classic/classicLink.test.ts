@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readClassicLink } from "../../lib/classic/classicLink";
+import { CLASSIC_HASH, CLASSIC_ROOMS_HASH, enterClassic, leaveClassic, readClassicLink } from "../../lib/classic/classicLink";
 
 describe("the address of Classic Domino", () => {
   it("opens a match against bots, with a seed when the address gives one", () => {
@@ -19,5 +19,68 @@ describe("the address of Classic Domino", () => {
     expect(readClassicLink("#classic=%E0%A4%A", true)).toBeNull();
     expect(readClassicLink("#classic-roomsx", true)).toBeNull();
     expect(readClassicLink("#cup", true)).toBeNull();
+  });
+});
+
+/** A browser's history, as far as Classic's screens use it. */
+function browser(start = "/") {
+  const entries: { url: string; state: unknown }[] = [{ url: start, state: null }];
+  let at = 0;
+  const location = {
+    get hash() {
+      const url = entries[at]!.url;
+      return url.includes("#") ? url.slice(url.indexOf("#")) : "";
+    },
+    get pathname() {
+      return entries[at]!.url.split(/[?#]/u)[0]!;
+    },
+    get search() {
+      const query = entries[at]!.url.split("#")[0]!.split("?")[1];
+      return query === undefined ? "" : `?${query}`;
+    }
+  };
+  const history = {
+    get state() {
+      return entries[at]!.state;
+    },
+    pushState(state: unknown, _unused: string, url: string) {
+      entries.splice(at + 1);
+      entries.push({ url: url.startsWith("#") ? location.pathname + location.search + url : url, state });
+      at += 1;
+    },
+    replaceState(state: unknown, _unused: string, url: string) {
+      entries[at] = { url, state };
+    },
+    back() {
+      at = Math.max(0, at - 1);
+    }
+  };
+  return { history, location, url: () => entries[at]!.url, depth: () => at, entries: () => entries.length };
+}
+
+describe("Classic's screens and the browser's Back", () => {
+  it("opening from the lobby adds one entry with the screen's address, so Back returns to the lobby", () => {
+    const b = browser("/?lang=lv");
+    enterClassic(b.history, CLASSIC_ROOMS_HASH);
+    expect(b.url()).toBe("/?lang=lv#classic-rooms");
+    expect(b.depth()).toBe(1);
+    b.history.back();
+    expect(b.url()).toBe("/?lang=lv");
+  });
+
+  it("leaving a screen the lobby opened goes back over its entry and leaves none behind", () => {
+    const b = browser("/?lang=lv");
+    enterClassic(b.history, CLASSIC_HASH);
+    leaveClassic(b.history, b.location);
+    expect(b.url()).toBe("/?lang=lv");
+    expect(b.depth()).toBe(0);
+  });
+
+  it("leaving a screen opened by its address only clears the address: there is no entry of ours to go back over", () => {
+    const b = browser("/?from=x#classic=seed");
+    leaveClassic(b.history, b.location);
+    expect(b.url()).toBe("/?from=x");
+    expect(b.depth()).toBe(0);
+    expect(b.entries()).toBe(1);
   });
 });

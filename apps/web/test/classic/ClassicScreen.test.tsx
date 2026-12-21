@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
 
@@ -18,10 +19,25 @@ import type { AudioSettings } from "../../lib/useAudioSettings";
 
 const audio = { play: () => undefined } as unknown as AudioSettings;
 
-function open(seed: string | null = "screen-1", onExit = () => undefined) {
-  return render(
-    <ClassicScreen me={{ name: "Marta", avatarUrl: null, title: null }} labels={getAppStrings("en")} locale="en" audio={audio} seed={seed} onExit={onExit} />
+/** The screen as the shell holds it: the points to play to are the shell's, chosen on the wheel and here. */
+function Held({ seed, onExit, firstTarget }: { readonly seed: string | null; readonly onExit: () => void; readonly firstTarget: number }) {
+  const [target, setTarget] = useState(firstTarget);
+  return (
+    <ClassicScreen
+      me={{ name: "Marta", avatarUrl: null, title: null }}
+      labels={getAppStrings("en")}
+      locale="en"
+      audio={audio}
+      seed={seed}
+      target={target}
+      onTargetChange={setTarget}
+      onExit={onExit}
+    />
   );
+}
+
+function open(seed: string | null = "screen-1", onExit = () => undefined, firstTarget: number = CLASSIC_CONFIG.target.default) {
+  return render(<Held seed={seed} onExit={onExit} firstTarget={firstTarget} />);
 }
 
 const click = (name: string) =>
@@ -54,6 +70,13 @@ describe("ClassicScreen: before the match", () => {
     expect(["Easy", "Normal", "Hard"].map(pressed)).toEqual(["false", "true", "false"]);
     expect(["50", "100", "150", "200", "250", "300"].map(pressed)).toEqual(["false", "true", "false", "false", "false", "false"]);
     expect(screen.getByText("The first to 100 points wins.")).toBeTruthy();
+  });
+
+  it("opens on the points chosen on the lobby's wheel", () => {
+    open("screen-1", () => undefined, 250);
+    expect(screen.getByRole("button", { name: "250" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "100" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByText("The first to 250 points wins.")).toBeTruthy();
   });
 
   it("starts the match the player chose", () => {

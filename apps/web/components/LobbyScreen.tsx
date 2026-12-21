@@ -32,6 +32,9 @@ import type { UseAuthUser } from "../lib/auth/useAuthUser";
 import { branchView, type BranchView } from "../lib/cup/branchView";
 import { cupFormat } from "../lib/cup/format";
 import { cupTexts, type CupTexts } from "../lib/cup/texts";
+import { classicTexts } from "../lib/classic/texts";
+import type { LobbyClassic } from "../lib/shell/useClassicStack";
+import { lobbyFace } from "./classic/hub/lobbyFace";
 import type { UseCup } from "../lib/cup/useCup";
 import {
   getAppStrings,
@@ -89,6 +92,7 @@ export function LobbyScreen({
   cup,
   cupArena,
   cupTable,
+  classic,
   tasksRefreshSignal,
   selectedRoundCount,
   onRoundCountChange,
@@ -108,6 +112,8 @@ export function LobbyScreen({
   /** Whether the cup's layer is open, and the two ways to change that. */
   readonly cupArena: CupArenaState;
   readonly cupTable: CupTableApi | null;
+  /** Classic Domino in the lobby. `null` without its switch: nothing of it is drawn or asked for. */
+  readonly classic: LobbyClassic | null;
   /** Palielinās pēc katras SP spēles pabeigšanas → dienas + nedēļas uzdevumu progress atsvaidzinās. */
   readonly tasksRefreshSignal: number;
   readonly selectedRoundCount: number;
@@ -146,7 +152,13 @@ export function LobbyScreen({
   const cupArenaOpen = cupLayer.open;
   // What grows out of the wheel, drawn alike by the desktop wheel and the compact panel.
   const branches: readonly LobbyBranch[] = cupBranches(cupLayer, cup.serverNow);
-  const dial = roundsDial(t, selectedRoundCount, onRoundCountChange);
+  // The wheel and the words under it follow the game the centre shows.
+  const face = lobbyFace(classic, classicTexts(locale), () => audio.play("uiClick"), {
+    dial: roundsDial(t, selectedRoundCount, onRoundCountChange),
+    onStartSinglePlayer,
+    onStartMultiplayer,
+    about: t.aboutDescription
+  });
 
   return (
     <main className="lobbyShell" data-cup-open={cupLayer.shellMark}>
@@ -166,18 +178,18 @@ export function LobbyScreen({
         <LobbyWheel
           disabled={false}
           labels={t}
-          dial={dial}
-          onStartSinglePlayer={onStartSinglePlayer}
-          onStartMultiplayer={onStartMultiplayer}
+          dial={face.dial}
+          onStartSinglePlayer={face.onStartSinglePlayer}
+          onStartMultiplayer={face.onStartMultiplayer}
           branches={branches}
         />
 
         <CompactLobbyPanel
           disabled={false}
           labels={t}
-          dial={dial}
-          onStartSinglePlayer={onStartSinglePlayer}
-          onStartMultiplayer={onStartMultiplayer}
+          dial={face.dial}
+          onStartSinglePlayer={face.onStartSinglePlayer}
+          onStartMultiplayer={face.onStartMultiplayer}
           branches={branches}
         />
 
@@ -201,7 +213,7 @@ export function LobbyScreen({
         <h2 className="lobbyAboutTitle" id="lobby-about-title" lang={publicLocale}>
           {publicChrome.lobbyLinksLabel}
         </h2>
-        <p className="lobbyAboutText">{t.aboutDescription}</p>
+        <p className="lobbyAboutText">{face.about}</p>
         <ul className="lobbyAboutLinks">
           {PUBLIC_PAGES.map((page) => (
             <li key={page}>
