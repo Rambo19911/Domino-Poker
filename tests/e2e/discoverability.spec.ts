@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { PUBLIC_DOCUMENTS } from "../../apps/web/lib/publicDocuments";
-import { PUBLIC_PAGES, PUBLIC_ROUTES, SITE_URL } from "../../apps/web/lib/site";
+import { PUBLIC_PAGES } from "../../apps/web/lib/publicPages";
+import { shellLanguages, shellNav } from "../../apps/web/lib/publicShell";
+import { PUBLIC_ROUTES, SITE_URL } from "../../apps/web/lib/site";
 import { expectLocalPath, getLocal } from "./local-http";
 
 // Atrodamības svīta ar IZSLĒGTU JavaScript (plāna 12.1).
@@ -114,8 +116,9 @@ test.describe("publiskās lapas bez JavaScript", () => {
     await expect(about).toBeVisible();
     expect((await about.innerText()).trim().length, "tilta bloks ir tukšs").toBeGreaterThan(20);
 
-    // Tieši piecas saites uz tās pašas valodas publiskajām lapām — kopu vienādība, nevis
-    // skaits: piecas dublētas derīgi izskatošās adreses citādi izietu cauri.
+    // Tieši šīs būves publisko lapu saites tajā pašā valodā (piecas; sešas ar Classic
+    // Domino) — kopu vienādība, nevis skaits: dublētas derīgi izskatošās adreses citādi
+    // izietu cauri.
     const hrefs = await about.locator("a[href]").evaluateAll((nodes) =>
       nodes.map((node) => node.getAttribute("href") ?? "")
     );
@@ -128,14 +131,23 @@ test.describe("publiskās lapas bez JavaScript", () => {
       await page.goto(doc.path);
       const { links } = await collect(page);
 
-      // Katra tās pašas valodas publiskā lapa ir sasniedzama ar parastu `<a href>`.
-      for (const target of PUBLIC_PAGES) {
-        expect(links, `${doc.path} trūkst saites uz ${target}`).toContain(
-          PUBLIC_ROUTES[doc.locale][target]
-        );
+      // Katra tās pašas valodas publiskā lapa ir sasniedzama ar parastu `<a href>`. A page
+      // in a language the site's section is not written in has no page beside it.
+      const beside = PUBLIC_DOCUMENTS.filter((other) => other.locale === doc.locale);
+      expect((shellNav(doc)?.items ?? []).map((item) => item.href), `${doc.path} navigācija`).toEqual(
+        beside.length > 1 ? beside.map((other) => other.path) : []
+      );
+      for (const target of beside) {
+        expect(links, `${doc.path} trūkst saites uz ${target.page}`).toContain(target.path);
       }
-      // Saite uz otru valodu un uz spēli.
+      // Saite uz katru citu lapas valodu un uz spēli.
+      const languages = shellLanguages(doc);
+      expect(languages.length, `${doc.path} citu valodu skaits`).toBe(Object.keys(doc.alternates).length - 1);
+      for (const language of languages) {
+        expect(links, `${doc.path} trūkst saites uz ${language.locale}`).toContain(language.href);
+      }
       expect(links, `${doc.path} trūkst saites uz spēli`).toContain("/");
+      expect(links, `${doc.path} trūkst lapas pašas saites uz spēli`).toContain(doc.play.href);
 
       for (const href of links) expectLocalPath(href);
     }

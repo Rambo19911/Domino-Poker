@@ -127,15 +127,18 @@ test.describe("publisko lapu metadati piegādātajā HTML", () => {
       // Tieši viens canonical, un tas kanonizējas pats uz sevi, nevis uz angļu versiju.
       expect(head.canonicals).toEqual([doc.url]);
 
-      // Tieši trīs alternatīvas, katra valoda tikai vienreiz. Dublēts `hreflang` ar citu
-      // adresi citādi paslēptos aiz pareizā ieraksta.
-      expect(head.alternates).toHaveLength(INDEXED_LOCALES.length + 1);
+      // Tieši lapas valodas un `x-default` (sadaļas lapām trīs alternatīvas, Classic Domino
+      // noteikumiem 22), katra valoda tikai vienreiz. Dublēts `hreflang` ar citu adresi
+      // citādi paslēptos aiz pareizā ieraksta.
+      const written = Object.entries(doc.alternates);
+      expect(written.length).toBeGreaterThanOrEqual(INDEXED_LOCALES.length);
+      expect(head.alternates).toHaveLength(written.length + 1);
       const byLang = new Map(head.alternates.map((alt) => [alt.hreflang, alt.href]));
       expect(byLang.size).toBe(head.alternates.length);
-      expect([...byLang.keys()].sort()).toEqual([...INDEXED_LOCALES, "x-default"].sort());
+      expect([...byLang.keys()].sort()).toEqual([...written.map(([locale]) => locale), "x-default"].sort());
 
-      for (const locale of INDEXED_LOCALES) {
-        expect(byLang.get(locale)).toBe(doc.alternates[locale]);
+      for (const [locale, url] of written) {
+        expect(byLang.get(locale), `${doc.path} hreflang ${locale}`).toBe(url);
       }
       // Paš-atsauce: lapa ir arī pati savā `hreflang` kopā.
       expect(byLang.get(doc.locale)).toBe(doc.url);
@@ -144,21 +147,24 @@ test.describe("publisko lapu metadati piegādātajā HTML", () => {
     });
   }
 
-  test("EN un LV versijas norāda viena uz otru", async ({ request, page }) => {
-    // Google ignorē `hreflang`, ja abas lapas nenorāda viena uz otru.
+  test("lapas valodu versijas norāda viena uz otru", async ({ request, page }) => {
+    // Google ignorē `hreflang`, ja abas lapas nenorāda viena uz otru. Katrs pāris: EN un LV
+    // sadaļas lapām, visas spēles valodas Classic Domino noteikumiem.
+    const hrefFor = (head: HeadTags, lang: string) =>
+      head.alternates.find((alt) => alt.hreflang === lang)?.href;
+
     for (const doc of PUBLIC_DOCUMENTS) {
-      const counterpart = PUBLIC_DOCUMENTS.find(
+      const counterparts = PUBLIC_DOCUMENTS.filter(
         (candidate) => candidate.page === doc.page && candidate.locale !== doc.locale
       );
-      expect(counterpart, `${doc.path} pārinieks`).toBeDefined();
+      expect(counterparts.length, `${doc.path} pārinieki`).toBeGreaterThan(0);
 
       const here = await headTags(request, page, doc.path);
-      const there = await headTags(request, page, counterpart!.path);
-      const hrefFor = (head: HeadTags, lang: string) =>
-        head.alternates.find((alt) => alt.hreflang === lang)?.href;
-
-      expect(hrefFor(here, counterpart!.locale)).toBe(counterpart!.url);
-      expect(hrefFor(there, doc.locale)).toBe(doc.url);
+      for (const counterpart of counterparts) {
+        const there = await headTags(request, page, counterpart.path);
+        expect(hrefFor(here, counterpart.locale), `${doc.path} -> ${counterpart.locale}`).toBe(counterpart.url);
+        expect(hrefFor(there, doc.locale), `${counterpart.path} -> ${doc.locale}`).toBe(doc.url);
+      }
     }
   });
 

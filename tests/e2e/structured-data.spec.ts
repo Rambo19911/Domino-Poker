@@ -138,13 +138,17 @@ test.describe("strukturētie dati piegādātajā HTML", () => {
       expect(node["name"]).toBe(doc.title);
       expect(node["description"]).toBe(doc.description);
       expect(node["inLanguage"]).toBe(doc.locale);
-      expect(node["about"]).toEqual({ "@id": GAME_ENTITY_ID });
+      // A page of the section is about the game entity the home page describes. Classic
+      // Domino's rules page names no entity: the site describes none for it.
+      const aboutGame = doc.page !== "classicRules";
+      expect(doc.subject, `${doc.path} subject`).toBe(aboutGame ? GAME_ENTITY_ID : undefined);
+      expect(node["about"]).toEqual(aboutGame ? { "@id": GAME_ENTITY_ID } : undefined);
 
       // Precīza atslēgu kopa PIEGĀDĀTAJĀ mezglā. Bez tās jauns lauks (piem. `logo` vai
       // `contentUrl`) parādītos klusi, un adrešu tests to nepārbaudītu, jo tā nosaukuma
       // tā sarakstā nav. Tagad jebkurš jauns lauks liek testam krist un prasa lēmumu.
       expect(Object.keys(node).sort()).toEqual(
-        ["@context", "@id", "@type", "about", "description", "inLanguage", "name", "url"].sort()
+        ["@context", "@id", "@type", ...(aboutGame ? ["about"] : []), "description", "inLanguage", "name", "url"].sort()
       );
     }
   });

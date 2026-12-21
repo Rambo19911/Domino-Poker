@@ -11,12 +11,32 @@
 // Maršruti tiek lasīti no TĀ PAŠA reģistra, ko lieto lapas, sitemap un canonical
 // (`apps/web/lib/site.ts`) — Node 24 importē TypeScript tieši. Citādi skriptam būtu sava,
 // patstāvīgi novecojoša adrešu kopija.
+//
+// Classic Domino's rules page is a page of the build only with `NEXT_PUBLIC_CLASSIC_MODE=on`.
+// Run the script with the SAME value the build had: it then asks for that page's
+// addresses too. Which of the game's languages a page is written in the script does not
+// know (that list cannot be imported by plain Node); the built sitemap says it, and
+// every address of the sitemap must be prerendered, and no other public address may be.
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { GAME_PATH, INDEXED_LOCALES, PUBLIC_PAGES, PUBLIC_ROUTES } from "../apps/web/lib/site.ts";
+import { buildSwitch } from "../apps/web/lib/buildSwitch.ts";
+import {
+  GAME_PATH,
+  INDEXED_LOCALES,
+  PAGE_SLUGS,
+  PUBLIC_ROUTES,
+  SITE_URL,
+  publicPages
+} from "../apps/web/lib/site.ts";
+
+/** The pages of the build: the same switch, read the same way, as `lib/publicPages.ts`. */
+const PUBLIC_PAGES = publicPages(buildSwitch(process.env.NEXT_PUBLIC_CLASSIC_MODE));
+
+/** Every public page has a route file, whether the build has the page or not. */
+const ROUTE_FILES = Object.keys(PAGE_SLUGS).length;
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const nextDir = join(repoRoot, "apps/web/.next");
@@ -73,6 +93,37 @@ for (const file of ["/robots.txt", "/sitemap.xml"]) {
   if (!prerender.routes[file]) fail(`rāpotāju fails nav statisks: ${file}`);
 }
 
+// The sitemap and the prerendered public pages are the same set: an address the sitemap
+// offers a crawler is a built page, and a built public page is in the sitemap. This is
+// what holds a page written in more languages than the indexed ones (Classic Domino's
+// rules), and what shows a page built in a build that should not have it.
+const sitemapFile = join(nextDir, "server/app/sitemap.xml.body");
+const sitemapRoutes = existsSync(sitemapFile)
+  ? [...readFileSync(sitemapFile, "utf8").matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, loc]) => {
+      const { origin, pathname } = new URL(loc);
+      if (origin !== SITE_URL.origin) fail(`sitemap adrese nav vietnes adrese: ${loc}`);
+      return pathname;
+    })
+  : [];
+if (sitemapRoutes.length === 0) fail("būvētajā sitemap nav nevienas adreses");
+
+for (const route of sitemapRoutes) {
+  if (!prerender.routes[route]) fail(`sitemap adrese nav priekšrenderēta: ${route}`);
+}
+for (const route of indexableRoutes) {
+  if (!sitemapRoutes.includes(route)) fail(`indeksējama adrese nav sitemap: ${route}`);
+}
+const builtPublicRoutes = Object.entries(prerender.routes)
+  .filter(([, entry]) => entry.srcRoute?.startsWith("/[locale]"))
+  .map(([route]) => route);
+for (const route of builtPublicRoutes) {
+  if (!sitemapRoutes.includes(route)) fail(`priekšrenderēta publiska lapa nav sitemap: ${route}`);
+}
+const classicRoutes = builtPublicRoutes.filter((route) => route.endsWith(`/${PAGE_SLUGS.classicRules}`));
+if (!PUBLIC_PAGES.includes("classicRules") && classicRoutes.length > 0) {
+  fail(`būvē bez Classic ir Classic Domino noteikumu lapa: ${classicRoutes.join(", ")}`);
+}
+
 // `dynamicParams = false` nozīmē, ka nezināms locale ir statisks 404, nevis SSR ceļš.
 // Manifestā tas izpaužas kā `fallback: false` katrai `[locale]` veidnei.
 //
@@ -81,9 +132,9 @@ for (const file of ["/robots.txt", "/sitemap.xml"]) {
 const localeTemplates = Object.entries(prerender.dynamicRoutes ?? {}).filter(([route]) =>
   route.startsWith("/[locale]")
 );
-if (localeTemplates.length !== PUBLIC_PAGES.length) {
+if (localeTemplates.length !== ROUTE_FILES) {
   fail(
-    `gaidītas ${PUBLIC_PAGES.length} [locale] veidnes, atrastas ${localeTemplates.length} ` +
+    `gaidītas ${ROUTE_FILES} [locale] veidnes, atrastas ${localeTemplates.length} ` +
       `(${localeTemplates.map(([route]) => route).join(", ") || "nevienas"})`
   );
 }
@@ -115,10 +166,8 @@ function manifestsUnder(relativeDir) {
 }
 
 const publicManifests = manifestsUnder("(public)");
-if (publicManifests.length !== PUBLIC_PAGES.length) {
-  fail(
-    `gaidīti ${PUBLIC_PAGES.length} publisko lapu klienta manifesti, atrasti ${publicManifests.length}`
-  );
+if (publicManifests.length !== ROUTE_FILES) {
+  fail(`gaidīti ${ROUTE_FILES} publisko lapu klienta manifesti, atrasti ${publicManifests.length}`);
 }
 
 for (const file of publicManifests) {
@@ -154,6 +203,7 @@ if (problems.length > 0) {
 }
 
 console.log(
-  `SEO būves pārbaude OK: ${indexableRoutes.length} statiskas indeksējamas adreses, ` +
+  `SEO būves pārbaude OK: ${sitemapRoutes.length} statiskas indeksējamas adreses ` +
+    `(Classic Domino noteikumi: ${classicRoutes.length}), ` +
     `${publicManifests.length} publiskie klienta manifesti bez spēles čaulas.`
 );

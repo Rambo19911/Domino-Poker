@@ -16,6 +16,10 @@ const classicOn = process.env.CLASSIC_E2E === "1";
 // Classic Domino's open rooms need the server's Classic on, and that needs PostgreSQL:
 // a run that gives one (E2E_DATABASE_URL, e.g. a throwaway container) turns it on.
 const roomsDatabase = classicOn ? process.env.E2E_DATABASE_URL : undefined;
+// The specs read the site's registry of public pages (`apps/web/lib/publicDocuments.ts`),
+// and that registry reads the same switch the client is built with: the specs must expect
+// the pages the client under test has. The workers inherit this process's environment.
+if (classicOn) process.env.NEXT_PUBLIC_CLASSIC_MODE = "on";
 const webEnv = {
   // The client finds the game server on port 4000 by itself; told only when it is elsewhere.
   ...(serverPort === 4000 ? {} : { NEXT_PUBLIC_MP_WS_URL: `ws://127.0.0.1:${serverPort}/ws` }),

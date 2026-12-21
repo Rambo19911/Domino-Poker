@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-import { PUBLIC_PAGES, PUBLIC_ROUTES } from "../../apps/web/lib/site";
+import { PUBLIC_PAGES } from "../../apps/web/lib/publicPages";
+import { PUBLIC_ROUTES } from "../../apps/web/lib/site";
 
 type ViewportCase = {
   readonly name: string;
@@ -99,8 +100,8 @@ test.describe("public navigation in lobby", () => {
       await about.scrollIntoViewIfNeeded();
       await expect(about).toBeVisible();
 
-      // Tieši piecas saites uz publiskajām lapām — KOPU vienādība, nevis skaits un forma:
-      // piecas dublētas derīgi izskatošās adreses citādi izietu cauri.
+      // Tieši šīs būves publisko lapu saites (piecas; sešas ar Classic Domino) — KOPU
+      // vienādība, nevis skaits un forma: dublētas derīgi izskatošās adreses citādi izietu cauri.
       const hrefs = await about.locator("a[href]").evaluateAll((nodes) =>
         nodes.map((node) => node.getAttribute("href") ?? "")
       );
