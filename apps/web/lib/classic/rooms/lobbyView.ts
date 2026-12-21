@@ -25,8 +25,6 @@ export interface LobbyRow {
   readonly fee: number;
   readonly state: classic.ClassicRoomSummary["state"];
   readonly seats: Four<LobbySeat>;
-  /** How many seats are free. */
-  readonly open: number;
 }
 
 export interface LobbyList {
@@ -63,7 +61,6 @@ function rowOf(room: classic.ClassicRoomSummary, context: { readonly guest: bool
     target: room.target,
     fee: room.entryFee,
     state: room.state,
-    seats,
-    open: seats.filter((one) => one.kind === "free").length
+    seats
   };
 }

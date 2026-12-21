@@ -15,7 +15,7 @@ describe("the lobby's rows", () => {
   it("lists every room in the server's order, with its owner, target, fee and state, and each seat as the room shows it", () => {
     const { rows } = lobbyRows(rooms, "all", { guest: false, words: WORDS });
     expect(rows.map((row) => row.id)).toEqual(["a", "b", "c"]);
-    expect(rows[0]).toMatchObject({ owner: { name: "Anna", avatarUrl: "/assets/avatars/avatar-02.svg" }, target: 100, fee: 0, state: "WAITING", open: 2 });
+    expect(rows[0]).toMatchObject({ owner: { name: "Anna", avatarUrl: "/assets/avatars/avatar-02.svg" }, target: 100, fee: 0, state: "WAITING" });
     expect(rows[0]!.seats).toEqual([
       { kind: "person", person: { name: "Anna", avatarUrl: "/assets/avatars/avatar-02.svg", title: null }, away: false },
       { kind: "bot", name: "AI 2" },
@@ -36,6 +36,8 @@ describe("the lobby's rows", () => {
     const { rows } = lobbyRows(rooms, "all", { guest: true, words: WORDS });
     expect(rows[0]!.seats[2]).toEqual({ kind: "free", action: "sit" });
     expect(rows[2]!.seats[1]).toEqual({ kind: "free", action: "signIn" });
+    const oneCoin = lobbyRows([summary({ entryFee: 1, seats: [human("Anna"), free, free, free] })], "all", { guest: true, words: WORDS });
+    expect(oneCoin.rows[0]!.seats[1]).toEqual({ kind: "free", action: "signIn" });
   });
 
   it("offers no seat of a room past waiting", () => {
