@@ -1,3 +1,4 @@
+import { startMatch } from "./match.js";
 import { addBot, allReady, closeBeforeMatch, disconnect, entrySeat, isPreMatch, leave, rematchOrStart, removeBot, settleSeat, sit, type PreMatchRoom } from "./preMatch.js";
 import type { CloseReason, OpenSeat, Player, Room, ResultRoom, WaitingRoom } from "./room.js";
 import { ROOM_TIMES } from "./roomConfig.js";
@@ -112,7 +113,7 @@ function whenDue(room: PreMatchRoom | ResultRoom, now: number): Step<Room> {
     case "WAITING":
       return room.expiresAt <= now ? close(room, "expired") : same(room);
     case "COUNTDOWN":
-      return same(room);
+      return room.startsAt <= now ? startMatch(room, room.seats, []) : same(room);
     case "REMATCH":
       return rematchOrStart(room, [], now);
     case "RESULT":

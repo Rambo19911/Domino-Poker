@@ -28,9 +28,12 @@ export function seatOf(seats: Seats<AnySeat>, playerId: PlayerId): Seat | undefi
   });
 }
 
+export function mapSeats<A, B>(seats: Seats<A>, map: (seat: A, at: Seat) => B): Seats<B> {
+  return [map(seats[0], 0), map(seats[1], 1), map(seats[2], 2), map(seats[3], 3)];
+}
+
 export function withSeat<S>(seats: Seats<S>, at: Seat, value: S): Seats<S> {
-  const pick = (index: Seat): S => (index === at ? value : seats[index]);
-  return [pick(0), pick(1), pick(2), pick(3)];
+  return mapSeats(seats, (seat, index) => (index === at ? value : seat));
 }
 
 export function closedRoom(room: Room, reason: CloseReason, abandoned: readonly Abandoned[] = room.abandoned): ClosedRoom {

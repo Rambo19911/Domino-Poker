@@ -73,7 +73,7 @@ export function arrange(room: PreMatchRoom, next: RoomBase, seats: Seats<OpenSea
 
 /** A rematch starts when its 20 s are over and every fee is held; until then it goes on. */
 export function rematchOrStart(room: RematchRoom, effects: readonly Effect[], now: number): Step<Room> {
-  return allReady(room.seats) && room.startsAt <= now ? startMatch(room, room.seats, now, effects) : step(room, effects);
+  return allReady(room.seats) && room.startsAt <= now ? startMatch(room, room.seats, effects) : step(room, effects);
 }
 
 export function sit(room: WaitingRoom, player: Player, at: Seat, now: number): Step<Room> {
