@@ -147,5 +147,5 @@ describe("referee parity", () => {
   it(`engine and independent referee agree on every step of ${GAMES} seeded games`, () => {
     const rng = createSeededRng("classic-referee-parity");
     for (let game = 0; game < GAMES; game += 1) playOne(game, rng);
-  }, 600_000);
+  }, Math.max(60_000, GAMES * 60));
 });
