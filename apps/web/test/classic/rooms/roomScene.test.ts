@@ -73,6 +73,13 @@ describe("the table turned to the player", () => {
     expect(scene.hand.myTurn).toBe(false);
     expect(scene.seats[0].person.name).toBe("Anna");
   });
+
+  it("shows a spectator each seat where the room has it: the turn and the clock on the room's own seat", () => {
+    const { hand: _hand, ...noHand } = playingTable().phase as Extract<ReturnType<typeof playingTable>["phase"], { kind: "playing" }>;
+    const scene = roomScene(held(null, stateFrame(playingTable({}, { ...noHand, turn: 1 }), null)), 10_000, WORDS);
+    expect(scene.view.turn).toBe(1);
+    expect(scene.clock).toEqual({ seat: 1, seconds: 20 });
+  });
 });
 
 describe("the player's turn", () => {
@@ -98,6 +105,19 @@ describe("the player's turn", () => {
     expect(roomScene(held(0, stateFrame(playingTable({ autopilot: [false, true, false, false] }, { turn: 1 }))), 10_000, WORDS).clock).toBeNull();
   });
 
+  it("counts the clock on the server's time when this device's clock is behind", () => {
+    const room = held(0, stateFrame(playingTable()));
+    const behind = { ...room, table: { ...room.table!, offset: 5_000 } };
+    expect(roomScene(behind, 10_000, WORDS).clock).toEqual({ seat: 0, seconds: 15 });
+  });
+
+  it("holds the turn while a pass is on the screen, even with the server's clock already open", () => {
+    const frame = eventFrame([{ type: "PASSED", seat: 1 }], playingTable({ turnClock: { opensAt: 10_000, endsAt: 30_000 } }), 0, 10_000);
+    expect(roomScene(held(0, frame), 10_000, WORDS).hand.myTurn).toBe(false);
+    expect(roomScene(held(0, frame), 10_000, WORDS).clock).toBeNull();
+    expect(roomScene(held(0, frame), 10_000 + PASS, WORDS).hand.myTurn).toBe(true);
+  });
+
   it("does not open the clock before the passes before it are shown", () => {
     const frame = eventFrame([{ type: "PASSED", seat: 1 }], playingTable({ turnClock: { opensAt: 10_000 + PASS, endsAt: 30_000 + PASS } }), 0, 10_000);
     expect(roomScene(held(0, frame), 10_000, WORDS).clock).toBeNull();
@@ -118,6 +138,14 @@ describe("passes and the round's result", () => {
     expect(roomScene(room, 50_000, WORDS).view).toMatchObject({ passing: 0, turn: 0, open: false, last: 0 });
     expect(roomScene(room, 50_000 + PASS, WORDS).view).toMatchObject({ passing: 1, turn: 1 });
     expect(roomScene(room, 50_000 + 2 * PASS, WORDS).view).toMatchObject({ passing: null, turn: 2 });
+  });
+
+  it("lights the tile just played at the end it went to", () => {
+    const tiles = [{ left: 3, right: 6 }, { left: 6, right: 6 }, { left: 6, right: 1 }] as const;
+    const played = (end: "left" | "right") =>
+      roomScene(held(0, eventFrame([{ type: "PLAYED", seat: 3, tile: { side1: 6, side2: 1 }, end, source: "player" }], playingTable({}, { line: { tiles } }))), 10_000, WORDS);
+    expect(played("left").view.last).toBe(0);
+    expect(played("right").view.last).toBe(2);
   });
 
   it("opens every hand once a round is over, and writes its result for the seats as turned", () => {
@@ -162,5 +190,24 @@ describe("the match's result", () => {
     expect(resultShown(result, 60_000 + CLASSIC_CONFIG.roundPauseMs)).toBe(true);
     expect(resultShown({ ...result, seenResult: true }, 60_000)).toBe(true);
     expect(resultShown({ ...room, seenResult: true }, 90_000)).toBe(false);
+  });
+
+  it("waits for the last passes before the result's pause, counted on the server's clock", () => {
+    const events = [{ type: "PASSED", seat: 2 }, { type: "PASSED", seat: 3 }, { type: "MATCH_ENDED", standings: [1, 0, 3, 2], totals: [40, 119, 10, 30] }] as const;
+    const room = held(0, eventFrame(events, matchOverTable(), 0, 60_000));
+    const result = { ...room, view: { ...room.view, state: "RESULT" as const } };
+    const shownAt = 60_000 + 2 * PASS + CLASSIC_CONFIG.roundPauseMs;
+    expect(resultShown(result, shownAt - 1)).toBe(false);
+    expect(resultShown(result, shownAt)).toBe(true);
+    const behind = { ...result, table: { ...result.table!, offset: 5_000 } };
+    expect(resultShown(behind, shownAt - 5_000)).toBe(true);
+    expect(resultShown(behind, shownAt - 5_001)).toBe(false);
+  });
+
+  it("is not shown before the room has the match's last table", () => {
+    const room = held(0, stateFrame(playingTable()));
+    const result = { ...room, view: { ...room.view, state: "RESULT" as const } };
+    expect(resultShown({ ...result, table: null }, 90_000)).toBe(false);
+    expect(resultShown(result, 90_000)).toBe(false);
   });
 });

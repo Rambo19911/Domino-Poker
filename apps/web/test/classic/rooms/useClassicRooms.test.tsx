@@ -28,6 +28,16 @@ describe("the open rooms for the screens", () => {
     expect(world.sockets[0]!.closed).toBe(true);
   });
 
+  it("stops following the list when its screen closes while the connection stays open for another part of the app", () => {
+    const world = fakeConnection();
+    world.connection.hold("game");
+    const { unmount } = renderHook(() => useClassicRooms({ enabled: true, identity: "guest" }), { wrapper: within(world) });
+    const socket = world.last().up();
+    expect(socket.sent.filter((frame) => frame.type.startsWith("CLASSIC_LIST"))).toEqual([{ type: "CLASSIC_LIST_SUBSCRIBE" }]);
+    unmount();
+    expect(socket.sent.filter((frame) => frame.type.startsWith("CLASSIC_LIST"))).toEqual([{ type: "CLASSIC_LIST_SUBSCRIBE" }, { type: "CLASSIC_LIST_UNSUBSCRIBE" }]);
+  });
+
   it("is nothing, and opens nothing, while Classic is off", () => {
     const world = fakeConnection();
     const { result } = renderHook(() => useClassicRooms({ enabled: false, identity: "guest" }), { wrapper: within(world) });

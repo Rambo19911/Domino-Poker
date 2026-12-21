@@ -112,6 +112,36 @@ describe("the Classic side of the app's connection", () => {
     expect(live.getSnapshot().link).toBe("lost");
   });
 
+  it("sends no play while there is no table to play on: no room shown, or a room still waiting", () => {
+    const { fake, live, sent } = world();
+    const socket = fake.last().up();
+    live.play("room-1", { side1: 6, side2: 3 }, "right");
+    socket.emit(roomFrame({}, 0));
+    live.play("room-1", { side1: 6, side2: 3 }, "right");
+    expect(sent(socket)).toEqual([]);
+  });
+
+  it("forgets a move on its way when the socket drops, so the turn can be played again", () => {
+    const { fake, live } = world();
+    const socket = fake.last().up();
+    socket.emit(roomFrame({ state: "PLAYING" }, 0));
+    socket.emit(stateFrame(playingTable()));
+    live.play("room-1", { side1: 6, side2: 3 }, "right");
+    expect(live.getSnapshot().state.room?.moving).toBe(5);
+    socket.handlers.onClose();
+    expect(live.getSnapshot().state.room?.moving).toBeNull();
+  });
+
+  it("asks again for a room it asked to see but was not shown before the socket dropped", () => {
+    const { fake, live, sent } = world();
+    const first = fake.last().up();
+    live.view("room-1");
+    first.handlers.onClose();
+    fake.runTimers();
+    const second = fake.last().up();
+    expect(sent(second)).toEqual([{ type: "CLASSIC_VIEW", roomId: "room-1" }]);
+  });
+
   it("forgets everything when the account changes, and nothing when it is the same", () => {
     const { fake, live } = world();
     live.identify("u1");

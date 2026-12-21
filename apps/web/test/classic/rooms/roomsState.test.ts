@@ -165,6 +165,24 @@ describe("requests and refusals", () => {
     expect(state.left).toBeNull();
   });
 
+  it("keeps what it waits for when a refusal is about another room", () => {
+    const leaving = run(frame(roomFrame({}, 1)), { type: "leave" }, frame(errorFrame("room_not_found", OTHER)));
+    expect(from(leaving, frame(roomFrame({}, 1))).room).toBeNull();
+    const opening = run({ type: "view", roomId: ROOM }, frame(errorFrame("room_not_found", OTHER)));
+    expect(from(opening, frame(roomFrame({}, null))).room?.view.id).toBe(ROOM);
+  });
+
+  it("keeps the room it is about to see when a refusal names no room, even while it shows another", () => {
+    const watching = run({ type: "view", roomId: OTHER }, frame(roomFrame({ id: OTHER }, null)), { type: "view", roomId: ROOM }, frame(errorFrame("rate_limited")));
+    expect(from(watching, frame(roomFrame({}, null))).room?.view.id).toBe(ROOM);
+  });
+
+  it("shows no room for a refusal in the lobby, and keeps a picked tile through a refusal that is not about a move", () => {
+    expect(run(frame(errorFrame("insufficient_coins"))).room).toBeNull();
+    const picked = run(frame(roomFrame({ state: "PLAYING" }, 0)), frame(stateFrame(playingTable())), { type: "pick", tile: { side1: 6, side2: 3 } });
+    expect(from(picked, frame(errorFrame("chat_bad_text", ROOM))).room?.picked).toEqual({ side1: 6, side2: 3 });
+  });
+
   it("starts afresh for another account", () => {
     expect(run(frame(roomFrame({}, 1)), frame(listFrame([summary()])), { type: "reset" })).toEqual(EMPTY_ROOMS);
   });
@@ -229,6 +247,42 @@ describe("the table of the room", () => {
       frame(eventFrame([{ type: "PLAYED", seat: 0, tile: { side1: 1, side2: 4 }, end: "left", source: "player" }], playingTable({ round: 2 }, { line: { tiles: [{ left: 4, right: 1 }, ...tiles] } })))
     );
     expect(grown.room?.table?.line).toEqual({ round: 2, first: 3, count: 6, lastEnd: "left" });
+  });
+
+  it("follows the first tile through a frame that starts the round and plays several tiles to the left", () => {
+    const tiles = [{ left: 1, right: 3 }, { left: 3, right: 6 }, { left: 6, right: 6 }] as const;
+    const state = from(
+      seated(),
+      frame(
+        eventFrame(
+          [
+            { type: "ROUND_STARTED", round: 1, lead: 1 },
+            { type: "PLAYED", seat: 1, tile: { side1: 6, side2: 6 }, end: "left", source: "opening" },
+            { type: "PLAYED", seat: 2, tile: { side1: 6, side2: 3 }, end: "left", source: "player" },
+            { type: "PLAYED", seat: 3, tile: { side1: 3, side2: 1 }, end: "left", source: "player" }
+          ],
+          playingTable({}, { line: { tiles } })
+        )
+      )
+    );
+    expect(state.room?.table?.line).toEqual({ round: 1, first: 2, count: 3, lastEnd: "left" });
+  });
+
+  it("joined halfway, puts the first tile left of the middle of an even line, and lights the last tile played", () => {
+    const tiles = [{ left: 1, right: 3 }, { left: 3, right: 6 }, { left: 6, right: 6 }, { left: 6, right: 2 }] as const;
+    const joined = from(
+      seated(),
+      frame(
+        eventFrame(
+          [
+            { type: "PLAYED", seat: 2, tile: { side1: 6, side2: 2 }, end: "right", source: "player" },
+            { type: "PLAYED", seat: 3, tile: { side1: 3, side2: 1 }, end: "left", source: "player" }
+          ],
+          playingTable({ round: 2 }, { line: { tiles } })
+        )
+      )
+    );
+    expect(joined.room?.table?.line).toEqual({ round: 2, first: 1, count: 4, lastEnd: "left" });
   });
 
   it("keeps the line of a finished round as it lay", () => {

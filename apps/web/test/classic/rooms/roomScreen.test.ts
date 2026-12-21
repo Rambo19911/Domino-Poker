@@ -49,6 +49,7 @@ describe("the seats before a match", () => {
 
   it("tells a guest that a room with a fee is not for them, and offers the seat in a free room", () => {
     expect(screen(held({ entryFee: 50 }, null), 10_000, true).seats[1]).toMatchObject({ kind: "free", action: "signIn" });
+    expect(screen(held({ entryFee: 1 }, null), 10_000, true).seats[1]).toMatchObject({ kind: "free", action: "signIn" });
     expect(screen(held({ entryFee: 0 }, null), 10_000, true).seats[1]).toMatchObject({ kind: "free", action: "sit" });
   });
 
