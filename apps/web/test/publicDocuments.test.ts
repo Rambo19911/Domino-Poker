@@ -12,7 +12,7 @@ import {
 } from "../lib/publicDocuments";
 import type { Locale } from "../lib/i18n";
 import { PUBLIC_PAGES } from "../lib/publicPages";
-import { INDEXED_LOCALES, OG_IMAGE, publicPages, type IndexedLocale, type PublicPage } from "../lib/site";
+import { INDEXED_LOCALES, OG_IMAGE, SHARING_IMAGES, publicPages, type IndexedLocale, type PageImage, type PublicPage } from "../lib/site";
 
 // Maināma dokumenta forma negatīvajiem scenārijiem. `lastModified` te nav vispār:
 // projektā ir ieslēgts `exactOptionalPropertyTypes`, tāpēc neobligāta lauka izplešana
@@ -27,7 +27,7 @@ type MutableDocument = {
   title: string;
   description: string;
   heading: string;
-  imageAlt: string;
+  image: { -readonly [Key in keyof PageImage]: PageImage[Key] };
   play: { label: string; href: string };
   footerNote: string;
   alternates: Record<IndexedLocale, string> & Partial<Record<Locale, string>>;
@@ -43,7 +43,7 @@ function clone(documents: readonly PublicDocument[] = PUBLIC_DOCUMENTS): Mutable
     title: doc.title,
     description: doc.description,
     heading: doc.heading,
-    imageAlt: doc.imageAlt,
+    image: { ...doc.image },
     play: { ...doc.play },
     footerNote: doc.footerNote,
     alternates: { ...doc.alternates }
@@ -224,7 +224,7 @@ describe("what a document says beyond its head", () => {
       expect(doc.play.label).toBe(doc.locale === "lv" ? "Spēlēt Domino Poker" : "Play Domino Poker");
       expect(doc.footerNote).toContain("Domino Poker");
       expect(doc.subject).toBe(GAME_ENTITY_ID);
-      expect(doc.imageAlt).toBe(OG_IMAGE.alt[doc.locale as IndexedLocale]);
+      expect(doc.image).toEqual({ ...SHARING_IMAGES.poker, alt: OG_IMAGE.alt[doc.locale as IndexedLocale] });
     }
   });
 
@@ -237,8 +237,8 @@ describe("what a document says beyond its head", () => {
       expect("subject" in doc, doc.locale).toBe(false);
     }
     // In the indexed languages the image is described by the site's own words for it.
-    expect(findPublicDocument("en", "classicRules", WITH_CLASSIC)?.imageAlt).toBe(OG_IMAGE.alt.en);
-    expect(findPublicDocument("lv", "classicRules", WITH_CLASSIC)?.imageAlt).toBe(OG_IMAGE.alt.lv);
+    expect(findPublicDocument("en", "classicRules", WITH_CLASSIC)?.image.alt).toBe(OG_IMAGE.alt.en);
+    expect(findPublicDocument("lv", "classicRules", WITH_CLASSIC)?.image.alt).toBe(OG_IMAGE.alt.lv);
   });
 });
 
@@ -278,9 +278,9 @@ describe("the validator falls on a broken registry of a build with Classic Domin
     const doc = rulesIn(documents, "pl");
     doc.play = { label: " ", href: "" };
     doc.footerNote = "";
-    doc.imageAlt = "  ";
+    doc.image.alt = "  ";
     expect(validatePublicDocuments(documents, ALL_PAGES)).toEqual([
-      "tukšs imageAlt: pl:classicRules",
+      "tukšs image.alt: pl:classicRules",
       "tukšs play.label: pl:classicRules",
       "tukšs play.href: pl:classicRules",
       "tukšs footerNote: pl:classicRules"

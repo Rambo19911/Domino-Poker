@@ -3,15 +3,23 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { buildPublicDocuments } from "../lib/publicDocuments";
 import { publicPageMetadata } from "../lib/publicPage";
-import { PUBLIC_DOCUMENTS } from "../lib/publicDocuments";
-import { INDEXED_LOCALES, OG_IMAGE, SITE_URL, isIndexedLocale } from "../lib/site";
+import { INDEXED_LOCALES, OG_IMAGE, SHARING_IMAGES, SITE_URL, isIndexedLocale, publicPages, type SharingImage } from "../lib/site";
 
-// Kopīgošanas attēls (10.3). Deklarētie izmēri tiek salīdzināti ar ĪSTO failu uz diska:
+// Kopīgošanas attēli (10.3). Deklarētie izmēri tiek salīdzināti ar ĪSTO failu uz diska:
 // `width`/`height` metadatos ir apgalvojums, un nepareizs izmērs liek kopīgošanas kartītei
 // izskatīties salauztai, nevis vienkārši citādi.
+//
+// Every sharing image the site declares is held to its file here, and every document of
+// every build is held to one of the declared images: a page can not name a picture whose
+// size nobody measured.
 
-const FILE = fileURLToPath(new URL(`../public${OG_IMAGE.path}`, import.meta.url));
+const IMAGES = Object.entries(SHARING_IMAGES) as [string, SharingImage][];
+const fileOf = (image: SharingImage): string => fileURLToPath(new URL(`../public${image.path}`, import.meta.url));
+
+/** The registry of a build with Classic Domino on: every document the site can have. */
+const EVERY_DOCUMENT = buildPublicDocuments(publicPages(true));
 
 /**
  * JPEG izmēri no SOF marķiera. Apzināti bez attēlu bibliotēkas: `sharp` nav apps/web
@@ -34,30 +42,38 @@ function jpegSize(bytes: Buffer): { width: number; height: number } {
   throw new Error("JPEG SOF marķieris nav atrasts");
 }
 
-describe("kopīgošanas attēls", () => {
-  it("fails eksistē un ir tieši 1200×630", () => {
-    const bytes = readFileSync(FILE);
-    expect(jpegSize(bytes)).toEqual({ width: OG_IMAGE.width, height: OG_IMAGE.height });
+describe("kopīgošanas attēli", () => {
+  it("the site declares the game's own image, and one for each game beside it", () => {
+    expect(Object.keys(SHARING_IMAGES)).toEqual(["poker"]);
+    expect(new Set(IMAGES.map(([, image]) => image.path)).size).toBe(IMAGES.length);
+  });
+
+  it.each(IMAGES)("%s: fails eksistē un ir tieši 1200×630", (_name, image) => {
+    const bytes = readFileSync(fileOf(image));
+    expect(jpegSize(bytes)).toEqual({ width: image.width, height: image.height });
     // Open Graph prasa 1200×630 lielajai kartītei.
-    expect(OG_IMAGE.width).toBe(1200);
-    expect(OG_IMAGE.height).toBe(630);
+    expect(image.width).toBe(1200);
+    expect(image.height).toBe(630);
   });
 
-  it("nav ne tukšs, ne absurdi liels", () => {
+  it.each(IMAGES)("%s: nav ne tukšs, ne absurdi liels", (_name, image) => {
     // Facebook ierobežojums ir 8 MB; par mazu fails nozīmētu, ka ģenerēšana neizdevās.
-    const { size } = statSync(FILE);
+    // A sharing card is fetched once by a robot, yet the file is the site's: 200 KB is
+    // twice what the first one weighed.
+    const { size } = statSync(fileOf(image));
     expect(size).toBeGreaterThan(20_000);
-    expect(size).toBeLessThan(2_000_000);
+    expect(size).toBeLessThan(200_000);
   });
 
-  it("norāda uz atsevišķu failu, nevis atkārto ikonu", () => {
+  it.each(IMAGES)("%s: norāda uz atsevišķu failu, nevis atkārto ikonu", (_name, image) => {
     // Šis pārbauda TIKAI ceļu — pārsauktu ikonu tas nenoķertu. Ka attēls patiešām nav
     // ikona, pierāda 1200×630 izmērs (augstāk) un vizuāla apskate, nevis šis tests.
-    expect(OG_IMAGE.path).not.toContain("icon");
-    expect(OG_IMAGE.path).not.toContain("favicon");
+    expect(image.path).toMatch(/^\/images\/[a-z-]+\.jpg$/u);
+    expect(image.path).not.toContain("icon");
   });
 
-  it("katrai indeksējamai valodai ir savs, jēgpilns alt", () => {
+  it("the game's image is the site's, and is described in each indexed language", () => {
+    expect(OG_IMAGE).toMatchObject(SHARING_IMAGES.poker);
     const alts = INDEXED_LOCALES.map((locale) => OG_IMAGE.alt[locale]);
     for (const alt of alts) {
       expect(alt.trim().length).toBeGreaterThan(40);
@@ -69,28 +85,29 @@ describe("kopīgošanas attēls", () => {
 });
 
 describe("publisko lapu og:image", () => {
-  it("visām lapām ir tieši viens absolūts attēls ar lokalizētu alt", () => {
-    for (const doc of PUBLIC_DOCUMENTS) {
-      const images = publicPageMetadata(doc).openGraph?.images;
-      expect(Array.isArray(images)).toBe(true);
-      const list = images as ReadonlyArray<{
-        url: string;
-        width: number;
-        height: number;
-        alt: string;
-      }>;
+  it("every page of every build shares one of the declared images: its own, absolute, with its real size and its own words", () => {
+    expect(EVERY_DOCUMENT.length).toBeGreaterThan(10);
+    for (const doc of EVERY_DOCUMENT) {
+      const key = `${doc.locale}:${doc.page}`;
+      const declared = IMAGES.find(([, image]) => image.path === doc.image.path)?.[1];
+      expect(declared, key).toBeDefined();
+      expect({ width: doc.image.width, height: doc.image.height }, key).toEqual({ width: declared?.width, height: declared?.height });
+      expect(doc.image.alt.trim().length, key).toBeGreaterThan(40);
 
-      expect(list).toHaveLength(1);
-      const image = list[0]!;
       // Relatīvs ceļš kopīgošanas robotam nav atrisināms.
-      expect(image.url).toBe(new URL(OG_IMAGE.path, SITE_URL).href);
-      expect(new URL(image.url).origin).toBe(SITE_URL.origin);
-      expect(image.width).toBe(OG_IMAGE.width);
-      expect(image.height).toBe(OG_IMAGE.height);
-      // The document's own description of the image; for an indexed language that is
-      // the site's one description of it.
-      expect(image.alt).toBe(doc.imageAlt);
-      if (isIndexedLocale(doc.locale)) expect(image.alt).toBe(OG_IMAGE.alt[doc.locale]);
+      expect(publicPageMetadata(doc).openGraph?.images, key).toEqual([
+        { url: new URL(doc.image.path, SITE_URL).href, width: doc.image.width, height: doc.image.height, alt: doc.image.alt }
+      ]);
+      expect(new URL(doc.image.path, SITE_URL).origin).toBe(SITE_URL.origin);
+    }
+  });
+
+  it("a page about Domino Poker shares the game's image, described in the page's language", () => {
+    const section = EVERY_DOCUMENT.filter((doc) => doc.page !== "classicRules");
+    expect(section).toHaveLength(10);
+    for (const doc of section) {
+      expect(doc.image.path).toBe(SHARING_IMAGES.poker.path);
+      if (isIndexedLocale(doc.locale)) expect(doc.image.alt).toBe(OG_IMAGE.alt[doc.locale]);
     }
   });
 });

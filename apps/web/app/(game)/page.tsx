@@ -4,7 +4,7 @@ import { AppShell } from "../../components/AppShell";
 import { appStrings, defaultLocale } from "../../lib/i18n";
 import { GAME_PATH, OG_IMAGE, SITE_NAME, SITE_URL } from "../../lib/site";
 
-// Kopīgošanas attēls ir viens visai vietnei; `alt` šeit ir angļu, jo šīs saknes metadati
+// The game's own sharing image; `alt` šeit ir angļu, jo šīs saknes metadati
 // nāk no `appStrings[defaultLocale]`.
 const OG_IMAGE_DESCRIPTOR = {
   url: new URL(OG_IMAGE.path, SITE_URL).href,

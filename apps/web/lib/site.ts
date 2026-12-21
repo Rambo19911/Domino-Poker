@@ -100,31 +100,45 @@ function buildRoutes(locale: IndexedLocale): Record<PublicPage, string> {
 // Spēles adrese. Nav publiskā satura slāņa daļa un nesaņem valodu alternatīvas.
 export const GAME_PATH = "/";
 
+/** A sharing image (Open Graph / Twitter): a static file and its REAL size, which a test holds against the file. */
+export interface SharingImage {
+  readonly path: string;
+  readonly width: number;
+  readonly height: number;
+}
+
 /**
- * Kopīgošanas attēls (Open Graph / Twitter). VIENS statisks fails visai vietnei.
+ * Kopīgošanas attēli (Open Graph / Twitter): statiski faili, pa vienam katrai spēlei.
  *
- * Salikts no REĀLIEM projekta failiem — `domino-poker-trick-play-1440.webp` spēles skata
- * un `domino_poker_logo.png` emblēmas —, nevis zīmēts no jauna. Ikona kā vienīgais lielais
- * attēls netiek lietota: kopīgošanas kartītē tā izskatītos pēc tukša kvadrāta.
+ * Katrs salikts no REĀLIEM projekta failiem — spēles galda ekrānattēla un spēles
+ * emblēmas —, nevis zīmēts no jauna (`scripts/public-images.mjs`). Ikona kā vienīgais
+ * lielais attēls netiek lietota: kopīgošanas kartītē tā izskatītos pēc tukša kvadrāta.
  *
  * `width`/`height` ir ĪSTIE faila izmēri, nevis vēlamie; tests to salīdzina ar failu uz
  * diska, lai deklarācija nevarētu klusi atšķirties no attēla.
+ *
+ * Which of them a page shares, and how the page's language describes it, the page's
+ * document says (`PageContent.image`): a page about another game shows that game.
+ */
+export const SHARING_IMAGES = {
+  poker: { path: "/images/domino-poker-open-graph.jpg", width: 1200, height: 630 }
+} as const satisfies Record<string, SharingImage>;
+
+/** One of the declared sharing images, as a page's language describes it to those who do not see it. */
+export type PageImage = (typeof SHARING_IMAGES)[keyof typeof SHARING_IMAGES] & { readonly alt: string };
+
+/**
+ * The game's own sharing image, with its description in the indexed languages: what
+ * the game's address (`/`) and the pages about Domino Poker share.
  */
 export const OG_IMAGE = {
-  path: "/images/domino-poker-open-graph.jpg",
-  width: 1200,
-  height: 630,
+  ...SHARING_IMAGES.poker,
   // Apraksta to, kas attēlā REDZAMS, tiem, kas to neredz.
   alt: {
     en: "The Domino Poker table mid-round: four hands of dominoes around a green table, the trick in the centre, the round scoreboard and the Domino Poker emblem.",
     lv: "Domino Poker galds partijas vidū: četras domino rokas ap zaļo galdu, stiķis centrā, raunda rezultātu tabula un Domino Poker emblēma."
   }
-} as const satisfies {
-  path: string;
-  width: number;
-  height: number;
-  alt: Record<IndexedLocale, string>;
-};
+} as const satisfies SharingImage & { alt: Record<IndexedLocale, string> };
 
 // Oficiālās ārējās adreses. GitHub ir spēles repozitorijs (`git remote origin`);
 // atsevišķā bota repozitorija (`Domino_Poker_MAX_BOT`) šeit neietilpst, jo tā nav

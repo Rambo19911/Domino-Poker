@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { isLocale, type Locale } from "./i18n";
 import { PUBLIC_DOCUMENTS, findPublicDocument, type PublicDocument } from "./publicDocuments";
 import {
-  OG_IMAGE,
   SITE_NAME,
   SITE_URL,
   X_DEFAULT_LOCALE,
@@ -99,13 +98,13 @@ export function publicPageMetadata(doc: PublicDocument): Metadata {
       title: doc.title,
       description: doc.description,
       // Absolūta adrese ar nolūku: kopīgošanas robotam relatīvs ceļš nav atrisināms.
-      // `alt` ir lokalizēts, jo lapa ir lokalizēta; pats attēls ir viens un tas pats.
+      // The image and its words are the document's own: a page shows the game it is about.
       images: [
         {
-          url: new URL(OG_IMAGE.path, SITE_URL).href,
-          width: OG_IMAGE.width,
-          height: OG_IMAGE.height,
-          alt: doc.imageAlt
+          url: new URL(doc.image.path, SITE_URL).href,
+          width: doc.image.width,
+          height: doc.image.height,
+          alt: doc.image.alt
         }
       ]
     }

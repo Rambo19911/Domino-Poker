@@ -16,10 +16,12 @@ import {
   GAME_PATH,
   OG_IMAGE,
   PAGE_SLUGS,
+  SHARING_IMAGES,
   SITE_URL,
   isIndexedLocale,
   publicPath,
   type IndexedLocale,
+  type PageImage,
   type PublicPage,
   type SectionPage
 } from "./site";
@@ -35,8 +37,8 @@ export type PageContent = {
   readonly title: string;
   readonly description: string;
   readonly heading: string;
-  /** What the sharing image shows, in the page's language. */
-  readonly imageAlt: string;
+  /** The sharing image the page shows of itself, and what it shows, in the page's language. */
+  readonly image: PageImage;
   readonly play: PlayLink;
   readonly footerNote: string;
   /**
@@ -156,7 +158,7 @@ function sectionContent(page: SectionPage): (locale: Locale) => PageContent | un
     const chrome = getPublicChrome(locale);
     return {
       ...CONTENT[locale][page],
-      imageAlt: OG_IMAGE.alt[locale],
+      image: { ...SHARING_IMAGES.poker, alt: OG_IMAGE.alt[locale] },
       play: { label: chrome.playCta, href: GAME_PATH },
       footerNote: chrome.footerNote,
       // Katra sadaļas lapa redzami stāsta par spēli, kuras entītiju apraksta sākumlapa.
@@ -233,7 +235,7 @@ function textProblems(doc: PublicDocument): string[] {
     title: doc.title,
     description: doc.description,
     heading: doc.heading,
-    imageAlt: doc.imageAlt,
+    "image.alt": doc.image.alt,
     "play.label": doc.play.label,
     "play.href": doc.play.href,
     footerNote: doc.footerNote
