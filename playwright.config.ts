@@ -1,10 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
+import { serverOrigin, serverPort, webPort } from "./tests/e2e/ports";
 
-// A second checkout that runs beside another one moves the two servers and names
-// its own browser through the environment. Without these the values are the ones
-// CI uses: web 3000, game server 4000, Playwright's own Chromium.
-const webPort = Number(process.env.E2E_WEB_PORT ?? 3000);
-const serverPort = Number(process.env.E2E_SERVER_PORT ?? 4000);
+// A second checkout that runs beside another one moves the two servers (tests/e2e/ports.ts)
+// and names its own browser through the environment. Without it CI's Playwright Chromium runs.
 const chromiumPath = process.env.PW_CHROMIUM_PATH;
 
 // The client asks for the Weekly Cup only when it is built with the cup on, and
@@ -48,7 +46,7 @@ export default defineConfig({
     {
       command: "node dist/index.js",
       cwd: "./apps/server",
-      url: `http://127.0.0.1:${serverPort}/health`,
+      url: `${serverOrigin}/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 120 * 1000,
       stdout: "ignore",

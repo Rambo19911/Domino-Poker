@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { serverOrigin } from "./ports";
 
 /**
  * T7.3 — Domino Slots pilnais pārlūka ceļš.
@@ -11,7 +12,6 @@ import { expect, test, type Page } from "@playwright/test";
  * Tokens tiek ielikts `localStorage` pirms lapas skripta, jo tieši tā app hidratē sesiju.
  */
 
-const SERVER = "http://127.0.0.1:4000";
 const AUTH_TOKEN_STORAGE_KEY = "domino-poker-auth-token";
 /** Katram laidienam savs konts; `/auth/register` ir 5/h uz IP, tāpēc reģistrē VIENREIZ. */
 const suffix = `${Date.now()}`.slice(-6);
@@ -24,7 +24,7 @@ const account = {
 let token = "";
 
 test.beforeAll(async ({ request }) => {
-  const response = await request.post(`${SERVER}/auth/register`, { data: account });
+  const response = await request.post(`${serverOrigin}/auth/register`, { data: account });
   expect(response.ok(), `register failed: ${response.status()} ${await response.text()}`).toBe(true);
   token = ((await response.json()) as { token: string }).token;
   expect(token).toBeTruthy();
