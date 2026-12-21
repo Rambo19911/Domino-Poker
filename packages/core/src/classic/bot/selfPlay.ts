@@ -22,24 +22,44 @@ export interface BotMatchResult {
  */
 export function playBotMatch(
   setup: ClassicSetup,
-  levels: readonly [BotLevel, BotLevel, BotLevel, BotLevel],
+  levels: BotLevels,
   rng: MultiplayerRng,
   choose: BotChooser = chooseMove
 ): BotMatchResult {
   const started = startClassicMatch(setup);
-  let state: ClassicState | undefined = started.ok ? started.state : undefined;
+  return started.ok ? playToEnd(started.state, levels, rng, choose) : { standings: [], illegal: 0 };
+}
+
+/** Katras vietas bota līmenis. */
+export type BotLevels = readonly [BotLevel, BotLevel, BotLevel, BotLevel];
+
+/** Viens solis: stāvoklis pēc tā un vai bota gājiens tika atteikts. */
+interface Step {
+  readonly state: ClassicState;
+  readonly illegal: number;
+}
+
+function playToEnd(start: ClassicState, levels: BotLevels, rng: MultiplayerRng, choose: BotChooser): BotMatchResult {
+  let state = start;
   let illegal = 0;
-  while (state !== undefined && state.phase.kind !== "matchOver") {
-    if (state.phase.kind === "roundOver") {
-      state = applyClassicCommand(state, { type: "NEXT_ROUND" }).state;
-      continue;
+  while (state.phase.kind !== "matchOver") {
+    const step = nextStep(state, levels, rng, choose);
+    if (step === undefined) {
+      return { standings: [], illegal };
     }
-    const view = classicBotView(classicPlayerSnapshot(state, state.phase.turn));
-    const turn = view === undefined ? undefined : botTurn(state, view, levels[view.seat], rng, choose);
-    illegal += turn?.illegal ?? 0;
-    state = turn?.state;
+    state = step.state;
+    illegal += step.illegal;
   }
-  return { standings: state?.phase.kind === "matchOver" ? state.phase.standings : [], illegal };
+  return { standings: state.phase.standings, illegal };
+}
+
+/** Starp raundiem `NEXT_ROUND`; raundā kārtas vietas bota gājiens. */
+function nextStep(state: ClassicState, levels: BotLevels, rng: MultiplayerRng, choose: BotChooser): Step | undefined {
+  if (state.phase.kind !== "playing") {
+    return { state: applyClassicCommand(state, { type: "NEXT_ROUND" }).state, illegal: 0 };
+  }
+  const view = classicBotView(classicPlayerSnapshot(state, state.phase.turn));
+  return view === undefined ? undefined : botTurn(state, view, levels[view.seat], rng, choose);
 }
 
 /** Viens bota gājiens caur kodolu; atteiktu gājienu aizstāj pulkstenis (R13). */
@@ -49,7 +69,7 @@ function botTurn(
   level: BotLevel,
   rng: MultiplayerRng,
   choose: BotChooser
-): { readonly state: ClassicState; readonly illegal: number } {
+): Step {
   const seat = view.seat;
   const played = applyClassicCommand(state, { type: "PLAY", seat, turnId: state.turnId, ...choose(view, level, rng) });
   if (played.errors.length === 0) {
