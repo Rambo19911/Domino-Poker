@@ -15,7 +15,7 @@ import { closedRoom, refuse, same, step } from "./roomParts.js";
  * Each event goes to its handler, which looks at the room's state: that is
  * the state × event table of design 05, a row per handler. `finish` then adds
  * what follows from the change itself: the room's one timer, the broadcast,
- * the close notice, and leave to forget a closed room that owes nothing.
+ * the close notice, and `forget` once a closed room owes nothing.
  */
 
 export type RegisteredPlayer = Player & { readonly registered: true };
@@ -148,7 +148,11 @@ function onSettled(room: Room, entryId: string, ok: boolean, now: number): Step<
   return room.state === "WAITING" || room.state === "REMATCH" ? settleSeat(room, entryId, ok, now) : same(room);
 }
 
-/** Closing beats leaving, leaving beats removing a bot, and all of them beat the countdown's end (07, "Sacensības"). */
+/**
+ * 07, "Sacensības": closing beats the countdown's end, so the owner's grace is
+ * looked at first. Leaving and removing a bot beat it too: they are applied to
+ * the room as it is, so one that the shell runs before the `TIMER` wins.
+ */
 function onTimer(room: Room, now: number): Step<Room> {
   if (!isPreMatch(room) && room.state !== "RESULT") {
     return same(room);
@@ -195,11 +199,9 @@ export function nextDeadline(room: Room): number | null {
   }
 }
 
-function earliest(a: number | null, b: number | null): number | null {
-  if (a === null || b === null) {
-    return a ?? b;
-  }
-  return Math.min(a, b);
+function earliest(...deadlines: readonly (number | null)[]): number | null {
+  const set = deadlines.filter((deadline): deadline is number => deadline !== null);
+  return set.length === 0 ? null : Math.min(...set);
 }
 
 function finish(prev: Room, done: Step<Room>): Step<Room> {

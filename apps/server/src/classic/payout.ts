@@ -34,10 +34,18 @@ function owed<T>(pot: number, second: number, eligible: readonly Ranked<T>[]): P
     return [];
   }
   if (next === undefined) {
-    return [{ who: first.who, amount: [pot, second][first.place] ?? 0 }];
+    return [{ who: first.who, amount: alone(first.place, pot, second) }];
   }
   return [
     { who: first.who, amount: pot - second },
     { who: next.who, amount: second }
   ];
+}
+
+/** A lone eligible human by absolute place: 1st takes all (J17), 2nd the 2nd share, 3rd and 4th nothing (J17a). */
+function alone(place: number, pot: number, second: number): number {
+  if (place === 0) {
+    return pot;
+  }
+  return place === 1 ? second : 0;
 }

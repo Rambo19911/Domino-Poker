@@ -240,6 +240,21 @@ describe("CLOSE while PLAYING (J22 deploy / J25 admin; K10, K11)", () => {
     ]);
   });
 
+  it("a room of one coin: each banked coin refunded, the leaver's one coin burned", () => {
+    const scene = Scene.playing(1);
+    const all = entries(scene);
+    scene.leave(CARL).close("admin");
+    expect(scene.effects).toEqual([
+      { kind: "cancelMatch", matchId: MATCH },
+      { kind: "refund", entryId: all[0], userId: OWNER.id, amount: 1 },
+      { kind: "refund", entryId: all[1], userId: ANNA.id, amount: 1 },
+      { kind: "refund", entryId: all[2], userId: BEN.id, amount: 1 },
+      { kind: "burn", matchId: MATCH, amount: 1 },
+      { kind: "closed", reason: "admin" },
+      { kind: "forget" }
+    ]);
+  });
+
   it("free room: cancelled, no money", () => {
     const scene = Scene.playing(0).leave(ANNA).close("admin");
     expect(scene.effects).toEqual([{ kind: "cancelMatch", matchId: MATCH }, { kind: "closed", reason: "admin" }, { kind: "forget" }]);

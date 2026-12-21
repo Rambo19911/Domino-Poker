@@ -37,6 +37,11 @@ describe("decidePayout", () => {
     expect(decidePayout(0, eligible())).toEqual({ shares: [], burned: 0 });
   });
 
+  it("a share of exactly one coin is a share", () => {
+    expect(decidePayout(1, eligible(2, 0))).toEqual({ shares: [{ who: 2, amount: 1 }], burned: 0 });
+    expect(decidePayout(4, eligible(0))).toEqual({ shares: [{ who: 0, amount: 1 }], burned: 3 });
+  });
+
   it("a share too small to be a coin is not a share", () => {
     expect(decidePayout(3, eligible(2, 0))).toEqual({ shares: [{ who: 2, amount: 3 }], burned: 0 });
     expect(decidePayout(3, eligible(0))).toEqual({ shares: [], burned: 3 });
