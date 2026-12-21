@@ -71,6 +71,27 @@ describe("a whole match at the table (04, row 6c)", () => {
     }
     expect(JSON.stringify(eve!.frames)).not.toContain('"hand"');
 
+    // The server keeps the pauses: a pass is shown for 1.5 s before the next turn opens, a round's end for 8 s before the next starts.
+    const frames = eve!.tables();
+    let breaks = 0;
+    let passes = 0;
+    frames.forEach((frame, at) => {
+      const next = frames[at + 1];
+      if (frame.type !== "CLASSIC_EVENT" || next === undefined) return;
+      const passed = frame.events.filter((event) => event.type === "PASSED").length;
+      if (frame.table.nextRoundAt !== undefined && frame.table.phase.kind === "roundOver") {
+        breaks += 1;
+        expect(frame.table.nextRoundAt).toBe(frame.serverNow + passed * CLASSIC_CONFIG.passPauseMs + CLASSIC_CONFIG.roundPauseMs);
+        expect(next).toMatchObject({ serverNow: frame.table.nextRoundAt, events: [{ type: "ROUND_STARTED" }] });
+      } else if (passed > 0 && frame.table.turnClock !== undefined) {
+        passes += 1;
+        expect(frame.table.turnClock.opensAt).toBe(frame.serverNow + passed * CLASSIC_CONFIG.passPauseMs);
+        expect(frame.table.turnClock.endsAt).toBe(frame.table.turnClock.opensAt + CLASSIC_CONFIG.turnMs);
+      }
+    });
+    expect(breaks).toBeGreaterThan(0);
+    expect(passes).toBeGreaterThan(0);
+
     // The match ended at its target; the room shows the result; the best two people share the bank 70/30.
     const end = ended(eve!);
     expect(end).toMatchObject({ type: "MATCH_ENDED" });
