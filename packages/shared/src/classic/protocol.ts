@@ -32,7 +32,8 @@ export const CLASSIC_MESSAGE_PREFIX = "CLASSIC_";
 
 const roomId = z.string().min(1).max(maxIdentifierLength);
 const seat = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
-const pip = z.number().int().min(0).max(6);
+/** R1: the pips of a tile's side, typed as the core types them. */
+const pip = z.literal([0, 1, 2, 3, 4, 5, 6]);
 const { min, max, step } = CLASSIC_CONFIG.target;
 
 /** R11: the score a match is played to. */

@@ -1,11 +1,14 @@
+import { CLASSIC_CONFIG, legalPlays, type End, type Tile } from "@domino-poker/core/classic";
 import { classic, type ServerEvent } from "@domino-poker/shared";
 import { expect } from "vitest";
 
 import { LobbyChat } from "../../src/chat/LobbyChat.js";
 import { classicGateway } from "../../src/classic/classicGateway.js";
-import type { ClassicMatches, MatchStart } from "../../src/classic/classicMatches.js";
+import type { ClassicMatches, MatchStart, TableHost } from "../../src/classic/classicMatches.js";
 import type { ClassicMoney } from "../../src/classic/classicMoney.js";
 import { ClassicRooms } from "../../src/classic/ClassicRooms.js";
+import { ClassicTables } from "../../src/classic/ClassicTables.js";
+import type { TableTimes } from "../../src/classic/classicTable.js";
 import type { EntryFee, MatchBegin, MatchCancel, MatchSettlement } from "../../src/classic/ClassicStore.js";
 import type { Seat } from "../../src/classic/room.js";
 import { DisplayIdRegistry } from "../../src/identity/DisplayIdRegistry.js";
@@ -19,9 +22,17 @@ import { FakeClock } from "../cup/fakeClock.js";
  * Classic rooms behind the real gateway, on a fake clock. A test is a client:
  * it connects, says HELLO, sends frames and reads the frames it is sent, each
  * checked against the wire's schema. The money is a ledger in memory (or the
- * real one, for the PostgreSQL suite) and the tables are a script the test
- * ends by hand: slice 6b has no table.
+ * real one, for the PostgreSQL suite). The tables are a script the test ends
+ * by hand (the rooms' own tests), or the real tables (`tables: "live"`).
  */
+
+/** The live tables' times: the core's clock and pauses, and the server's default bot tempo. */
+export const TABLE_TIMES: TableTimes = {
+  turnMs: CLASSIC_CONFIG.turnMs,
+  passPauseMs: CLASSIC_CONFIG.passPauseMs,
+  roundPauseMs: CLASSIC_CONFIG.roundPauseMs,
+  botMs: 800
+};
 
 export const START_COINS = 5000;
 
@@ -30,6 +41,8 @@ type RoomMessage = Extract<Message, { readonly type: "CLASSIC_ROOM" }>;
 type ListMessage = Extract<Message, { readonly type: "CLASSIC_ROOMS" }>;
 type ErrorMessage = Extract<Message, { readonly type: "CLASSIC_ERROR" }>;
 type ClosedMessage = Extract<Message, { readonly type: "CLASSIC_ROOM_CLOSED" }>;
+type TableMessage = Extract<Message, { readonly type: "CLASSIC_STATE" | "CLASSIC_EVENT" }>;
+type ChatMessage = Extract<Message, { readonly type: "CLASSIC_CHAT" }>;
 
 /** A ledger in memory with the real one's rule: one movement per key. Debits can be held, as while the database is slow. */
 export class MemoryMoney implements ClassicMoney {
@@ -129,6 +142,39 @@ export class ScriptedMatches implements ClassicMatches {
   cancel(matchId: string): void {
     this.calls.push(`cancel ${matchId}`);
   }
+
+  play(): "not_playing" {
+    return "not_playing";
+  }
+
+  active(): void {}
+
+  view(): undefined {
+    return undefined;
+  }
+
+  record(): undefined {
+    return undefined;
+  }
+
+  forget(): void {}
+}
+
+/** A move a client sends: on the turn it saw. */
+export interface ClientMove {
+  readonly turnId: number;
+  readonly tile: Tile;
+  readonly end: End;
+}
+
+/** What a client that plays does: on its own turn, the first tile that fits, as its own table shows it. */
+export function firstLegal(client: Client): ClientMove | undefined {
+  const frame = client.table();
+  if (frame === undefined || frame.you === null) return undefined;
+  const { phase, turnId } = frame.table;
+  if (phase.kind !== "playing" || phase.turn !== frame.you || phase.hand === undefined) return undefined;
+  const [play] = legalPlays(phase.hand, phase.line);
+  return play === undefined ? undefined : { turnId, tile: play.tile, end: play.end };
 }
 
 export class Client implements GatewayConnection {
@@ -183,6 +229,14 @@ export class Client implements GatewayConnection {
     this.say({ type: "CLASSIC_VIEW", roomId });
   }
 
+  play(roomId: string, turnId: number, tile: Tile, end: End): void {
+    this.say({ type: "CLASSIC_PLAY", roomId, turnId, tile, end });
+  }
+
+  chat(roomId: string, text: string): void {
+    this.say({ type: "CLASSIC_CHAT", roomId, text });
+  }
+
   session(): { readonly clientId: string; readonly reconnectToken: string } {
     const welcome = this.frames.map((frame) => JSON.parse(frame) as { type: string; reconnectToken?: string }).find((frame) => frame.type === "WELCOME");
     if (welcome?.reconnectToken === undefined) throw new Error(`${this.id} was not welcomed.`);
@@ -223,6 +277,21 @@ export class Client implements GatewayConnection {
       .map((frame) => frame.code);
   }
 
+  /** Every table frame, in order. */
+  tables(): TableMessage[] {
+    return this.classic().filter((frame): frame is TableMessage => frame.type === "CLASSIC_STATE" || frame.type === "CLASSIC_EVENT");
+  }
+
+  /** The last table frame: all this client knows of the table. */
+  table(): TableMessage | undefined {
+    return this.tables().at(-1);
+  }
+
+  /** Every chat line this client was sent, in order. */
+  lines(): ChatMessage["messages"][number][] {
+    return this.classic().flatMap((frame) => (frame.type === "CLASSIC_CHAT" ? frame.messages : []));
+  }
+
   closures(): ClosedMessage[] {
     return this.classic().filter((frame): frame is ClosedMessage => frame.type === "CLASSIC_ROOM_CLOSED");
   }
@@ -242,6 +311,10 @@ export interface WorldOptions {
   readonly usernames?: ReadonlyMap<string, string>;
   /** `false`: the gateway as `index.ts` builds it with CLASSIC_MODE=off, with no Classic extension. */
   readonly attach?: boolean;
+  /** `live`: the real tables; otherwise a script the test ends by hand. */
+  readonly tables?: "scripted" | "live";
+  /** The seed of each match, in order; `seed` for every one if not given. */
+  readonly seeds?: () => string;
 }
 
 export class ClassicWorld {
@@ -249,6 +322,8 @@ export class ClassicWorld {
   readonly memory = new MemoryMoney();
   readonly money: ClassicMoney;
   readonly matches = new ScriptedMatches();
+  /** The real tables, in a world built with `tables: "live"`. */
+  live: ClassicTables | undefined;
   /** Accounts or clients that play in MP or the cup now (J19). */
   readonly busy = new Set<string>();
   readonly logged: string[] = [];
@@ -265,10 +340,14 @@ export class ClassicWorld {
       clock,
       createScheduler: this.clock.createScheduler,
       money: this.money,
-      matches: this.matches,
+      matches: (host: TableHost): ClassicMatches => {
+        if (options.tables !== "live") return this.matches;
+        this.live = new ClassicTables({ host, clock, createScheduler: this.clock.createScheduler, times: TABLE_TIMES });
+        return this.live;
+      },
       busyElsewhere: (person) => this.busy.has(person.userId ?? person.clientId),
       newRoomId: () => `00000000-0000-4000-8000-${String((this.roomIds += 1)).padStart(12, "0")}`,
-      newSeed: () => "seed",
+      newSeed: options.seeds ?? (() => "seed"),
       log: (line) => this.logged.push(line)
     });
     this.gateway = new WebSocketGateway({
@@ -322,6 +401,60 @@ export class ClassicWorld {
   async advance(ms: number): Promise<void> {
     this.clock.advance(ms);
     await this.settle();
+  }
+
+  /**
+   * Moves the clock by `ms` one due timer at a time, letting what each queued
+   * run before the next fires: a table's timer is set by the task its last one
+   * queued, so a match plays on as it would with real timers.
+   */
+  async run(ms: number): Promise<void> {
+    const until = this.clock.now() + ms;
+    for (let next = this.clock.nextFireAt(); next !== undefined && next <= until; next = this.clock.nextFireAt()) {
+      this.clock.advance(Math.max(0, next - this.clock.now()));
+      await this.settle();
+    }
+    await this.advance(until - this.clock.now());
+  }
+
+  /** Runs the clock until `done`, failing rather than hanging if it never is. */
+  async runUntil(done: () => boolean, limitMs = 4 * 60 * 60_000): Promise<void> {
+    const until = this.clock.now() + limitMs;
+    while (!done()) {
+      const next = this.clock.nextFireAt();
+      if (next === undefined || next > until) throw new Error("the clock ran out before it was done");
+      this.clock.advance(Math.max(0, next - this.clock.now()));
+      await this.settle();
+    }
+  }
+
+  /**
+   * Plays the clock on until `done`. Before each timer, every one of `players`
+   * whose `choose` gives a move sends it (once per turn), and the room takes it
+   * before the clock moves on: people who play at once, and a clock for those
+   * who do not.
+   */
+  async playOut(roomId: string, players: readonly Client[], done: () => boolean, choose: (client: Client) => ClientMove | undefined = firstLegal): Promise<void> {
+    const sent = new Set<string>();
+    for (let guard = 0; !done(); guard += 1) {
+      if (guard > 200_000) throw new Error("the match did not end");
+      const moves = players.flatMap((client) => {
+        const move = choose(client);
+        const key = `${client.id}:${move?.turnId}`;
+        if (move === undefined || sent.has(key)) return [];
+        sent.add(key);
+        return [() => client.play(roomId, move.turnId, move.tile, move.end)];
+      });
+      moves.forEach((send) => send());
+      if (moves.length > 0) {
+        await this.settle();
+        continue;
+      }
+      const next = this.clock.nextFireAt();
+      if (next === undefined) throw new Error("nothing is left to happen and it is not done");
+      this.clock.advance(Math.max(0, next - this.clock.now()));
+      await this.settle();
+    }
   }
 
   /** A paid room with its owner seated and paid. */

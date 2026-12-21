@@ -1,13 +1,15 @@
-import type { classic } from "@domino-poker/shared";
+import type { classic, CupTableChatErrorCode } from "@domino-poker/shared";
 
+import { TableChat } from "../chat/tableChat.js";
 import { failureKind } from "../cup/failureKind.js";
 import type { ExtensionLink } from "../net/GatewayExtension.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import { ClassicAudience, type Person } from "./classicAudience.js";
-import type { ClassicMatches } from "./classicMatches.js";
+import { matchIdOf } from "./classicLedger.js";
+import type { ClassicMatches, SeatMove, TableHost } from "./classicMatches.js";
 import type { ClassicMoney } from "./classicMoney.js";
 import { planEffects, type Action } from "./classicPlan.js";
-import { listOrder, roomSummary, roomView, seatOfPlayer } from "./classicView.js";
+import { chatLine, listOrder, roomSummary, roomView, seatOfPlayer, type LiveRoom } from "./classicView.js";
 import type { MatchCancel, MatchSettlement } from "./ClassicStore.js";
 import type { CloseReason, PlayerId, Room, Seat } from "./room.js";
 import { holders, RoomCell, RoomIndex, type Turn } from "./roomCell.js";
@@ -34,6 +36,12 @@ import { createRoom, roomStep } from "./roomStep.js";
  * A reconnect is queued as the connection is handed over, before the gateway
  * can pass on any frame of it, so the room sees its seated person back before
  * any command from that connection (6a: the owner's 10 s).
+ *
+ * The table of a room's match (`ClassicMatches`) changes in the same queue: a
+ * move, a chat line that counts as acting, and the table's own wake-ups are
+ * tasks of the room, so a room and its table have one writer. Each room has
+ * one chat (J6) for the seated and the viewers, the cup's `TableChat`; a guest
+ * cannot write in it (J20).
  */
 
 /** 05, "Reāllaiks": the list is sent at most once per this, after the change that made it stale. */
@@ -43,7 +51,10 @@ export interface ClassicRoomsDeps {
   readonly clock: Clock;
   readonly createScheduler: () => TurnTimerScheduler;
   readonly money: ClassicMoney;
-  readonly matches: ClassicMatches;
+  /** The tables, given the rooms' side of them. */
+  readonly matches: (host: TableHost) => ClassicMatches;
+  /** Masks blocked words in every chat line: the lobby's filter, or none. */
+  readonly chatFilter?: (text: string) => string;
   /** J19: the person plays in an MP room or a cup match now. */
   readonly busyElsewhere: (person: Person) => boolean;
   readonly newRoomId: () => string;
@@ -55,6 +66,14 @@ type Handlers = { readonly [K in Action["kind"]]: (cell: RoomCell, prev: Room, a
 
 const frame = (message: classic.ClassicServerMessage): string => JSON.stringify(message);
 
+/** The cup chat's refusals as Classic says them. */
+const CHAT_REFUSALS: Readonly<Record<CupTableChatErrorCode, classic.ClassicErrorCode>> = {
+  CUP_TABLE_CHAT_BUSY: "chat_busy",
+  CUP_TABLE_CHAT_RATE_LIMITED: "chat_rate_limited",
+  CUP_TABLE_CHAT_BAD_TEXT: "chat_bad_text",
+  CUP_TABLE_CHAT_NOT_AT_TABLE: "not_playing"
+};
+
 export class ClassicRooms {
   private readonly cells = new Map<string, RoomCell>();
   private readonly index = new RoomIndex();
@@ -64,9 +83,15 @@ export class ClassicRooms {
   /** Debits under way: each ends as an `ENTRY_SETTLED` task of its room. */
   private readonly debits = new Set<Promise<void>>();
   private readonly handlers: Handlers;
+  private readonly matches: ClassicMatches;
 
   constructor(private readonly deps: ClassicRoomsDeps) {
     this.listTimer = deps.createScheduler();
+    this.matches = deps.matches({
+      queue: (roomId, task) => this.cells.get(roomId)?.enqueue(() => (task(), undefined)),
+      ended: (roomId, matchId, standings) => this.matchEnded(roomId, matchId, standings),
+      tell: (roomId, frameFor) => this.tellTable(roomId, frameFor)
+    });
     this.handlers = {
       debit: (cell, _prev, action) => this.debit(cell, action),
       refund: (_cell, _prev, action) => deps.money.refund({ entryId: action.entryId, userId: action.userId, fee: action.amount }),
@@ -74,8 +99,8 @@ export class ClassicRooms {
       forfeit: (_cell, _prev, action) => deps.money.forfeit(action.matchId, action.entryId),
       settle: (cell, _prev, action) => this.settle(cell, action.settlement),
       cancel: (cell, _prev, action) => this.cancel(cell, action.cancel),
-      botTakesOver: (_cell, _prev, action) => deps.matches.botTakesOver(action.matchId, action.seat),
-      autopilot: (_cell, _prev, action) => deps.matches.autopilot(action.matchId, action.seat, action.on),
+      botTakesOver: (_cell, _prev, action) => this.matches.botTakesOver(action.matchId, action.seat),
+      autopilot: (_cell, _prev, action) => this.matches.autopilot(action.matchId, action.seat, action.on),
       timer: (cell, _prev, action) => this.setTimer(cell, action.at),
       changed: (cell, prev) => this.announce(cell, prev),
       closed: (cell, prev, action) => this.announceClosed(cell, prev, action.reason),
@@ -91,7 +116,7 @@ export class ClassicRooms {
     this.audience.join(link, person);
     const cell = this.seatedCell(person.player.id);
     if (cell !== undefined) {
-      this.sendRoom(link, cell);
+      this.show(link, cell);
       cell.enqueue((room) => this.decide(cell, room, { type: "RECONNECT", playerId: person.player.id }));
     }
   }
@@ -117,7 +142,7 @@ export class ClassicRooms {
       return;
     }
     this.audience.view(link, roomId);
-    this.sendRoom(link, cell);
+    this.show(link, cell);
   }
 
   unview(link: ExtensionLink): void {
@@ -148,7 +173,8 @@ export class ClassicRooms {
       return this.tell(person.player.id, refusal);
     }
     const created = createRoom(parsed.value, this.deps.clock());
-    const cell = new RoomCell(this.deps.clock(), created.room, this.deps.createScheduler(), (at, prev, actions) => this.carryOut(at, prev, actions), this.deps.log);
+    const chat = new TableChat(this.deps.clock, this.deps.chatFilter);
+    const cell = new RoomCell(this.deps.clock(), created.room, this.deps.createScheduler(), chat, (at, prev, actions) => this.carryOut(at, prev, actions), this.deps.log);
     cell.profiles.set(person.player.id, person.profile);
     this.cells.set(cell.id, cell);
     this.index.sync(undefined, created.room);
@@ -165,6 +191,38 @@ export class ClassicRooms {
       return;
     }
     cell.enqueue((room) => this.decideCommand(cell, room, person, command));
+  }
+
+  /** A seated person's move. Its answer is the table it changed, or a refusal. */
+  play(link: ExtensionLink, roomId: string, move: SeatMove): void {
+    const person = this.audience.personAt(link);
+    const cell = this.liveCell(roomId);
+    if (cell === undefined) {
+      link.send(frame({ type: "CLASSIC_ERROR", code: "room_not_found", roomId }));
+      return;
+    }
+    cell.enqueue((room) => {
+      const at = room.state === "PLAYING" ? seatOfPlayer(room, person.player.id) : null;
+      const refusal = at === null ? "not_playing" : this.matches.play(matchIdOf(room.id, room.matches), at, move);
+      if (refusal !== undefined) {
+        this.tell(person.player.id, refusal, cell.id);
+      }
+      return undefined;
+    });
+  }
+
+  /** A line for the room's chat from someone at the room: seated, or viewing it from this connection (J6). Never a guest's (J20). */
+  chat(link: ExtensionLink, roomId: string, text: string): void {
+    const person = this.audience.personAt(link);
+    const cell = this.liveCell(roomId);
+    if (!person.player.registered || cell === undefined) {
+      link.send(frame({ type: "CLASSIC_ERROR", code: person.player.registered ? "room_not_found" : "guests_cannot_chat", roomId }));
+      return;
+    }
+    cell.enqueue((room) => {
+      this.say(cell, room, link, person, text);
+      return undefined;
+    });
   }
 
   // ---- what the server says ----
@@ -282,19 +340,21 @@ export class ClassicRooms {
     const seed = this.deps.newSeed();
     cell.matchEntries.set(action.matchId, action.entryIds);
     await this.deps.money.begin({ matchId: action.matchId, roomId: cell.id, seed, target: action.target, fee: cell.room.fee, pot: action.pot, entryIds: action.entryIds });
-    this.deps.matches.start({ roomId: cell.id, matchId: action.matchId, seed, target: action.target, players: action.players });
+    this.matches.start({ roomId: cell.id, matchId: action.matchId, seed, target: action.target, players: action.players });
     this.deps.log(`[classic] match ${action.matchId} started (pot ${action.pot})`);
   }
 
+  /** The match's end in the books: its money, and with it its record if its table is here (J21: a match that ended normally). */
   private async settle(cell: RoomCell, settlement: MatchSettlement): Promise<void> {
-    await this.deps.money.settle(settlement);
+    const record = this.matches.record(settlement.matchId, settlement.payouts);
+    await this.deps.money.settle(record === undefined ? settlement : { ...settlement, record });
     cell.matchEntries.delete(settlement.matchId);
     const paid = settlement.payouts.reduce((sum, payout) => sum + payout.amount, 0);
     this.deps.log(`[classic] match ${settlement.matchId} ended (paid ${paid}, burned ${settlement.burned})`);
   }
 
   private async cancel(cell: RoomCell, cancel: MatchCancel): Promise<void> {
-    this.deps.matches.cancel(cancel.matchId);
+    this.matches.cancel(cancel.matchId);
     await this.deps.money.cancel(cancel);
     cell.matchEntries.delete(cancel.matchId);
     this.deps.log(`[classic] match ${cancel.matchId} cancelled (burned ${cancel.burned})`);
@@ -327,12 +387,74 @@ export class ClassicRooms {
 
   private forget(cell: RoomCell): void {
     cell.timer.cancel();
+    this.matches.forget(cell.id);
     this.cells.delete(cell.id);
   }
 
   private hearers(cell: RoomCell, prev: Room): ReadonlySet<ExtensionLink> {
     const people = new Set([...holders(prev), ...holders(cell.room)]);
     return new Set([...[...people].flatMap((playerId) => this.audience.linksOf(playerId)), ...this.audience.viewersOf(cell.id)]);
+  }
+
+  /** All a connection joining the room is sent: the room, its table if a match is on or just over, and the chat so far. */
+  private show(link: ExtensionLink, cell: RoomCell): void {
+    this.sendRoom(link, cell);
+    const room = cell.room;
+    if (room.state !== "PLAYING" && room.state !== "RESULT") {
+      return this.sendChat(link, cell);
+    }
+    const you = seatOfPlayer(room, this.audience.personAt(link).player.id);
+    const table = this.matches.view(matchIdOf(room.id, room.matches), you);
+    if (table !== undefined) {
+      link.send(frame({ type: "CLASSIC_STATE", roomId: cell.id, serverNow: this.deps.clock(), you, table }));
+    }
+    this.sendChat(link, cell);
+  }
+
+  private sendChat(link: ExtensionLink, cell: RoomCell): void {
+    const messages = cell.chat.history().map(chatLine);
+    if (messages.length > 0) {
+      link.send(frame({ type: "CLASSIC_CHAT", roomId: cell.id, messages }));
+    }
+  }
+
+  /** The table's frame to everyone in the room: each connection the one for its person's seat, made once per seat. */
+  private tellTable(roomId: string, frameFor: (seat: Seat | null) => string): void {
+    const cell = this.liveCell(roomId);
+    if (cell === undefined) {
+      return;
+    }
+    const room = cell.room as LiveRoom;
+    const frames = new Map<Seat | null, string>();
+    for (const link of this.hearers(cell, room)) {
+      const seat = seatOfPlayer(room, this.audience.personAt(link).player.id);
+      const made = frames.get(seat) ?? frameFor(seat);
+      frames.set(seat, made);
+      link.send(made);
+    }
+  }
+
+  private say(cell: RoomCell, room: Room, link: ExtensionLink, person: Person, text: string): void {
+    if (room.state === "CLOSED") {
+      return;
+    }
+    const playerId = person.player.id;
+    const at = seatOfPlayer(room, playerId);
+    if (at === null && this.audience.viewingAt(link) !== cell.id) {
+      return this.tell(playerId, "not_playing", cell.id);
+    }
+    const base = { userId: playerId, name: person.profile.name };
+    const posted = cell.chat.post(at === null ? { role: "spectator", ...base } : { role: "seat", ...base, seat: at }, text);
+    if (!posted.ok) {
+      return this.tell(playerId, CHAT_REFUSALS[posted.code], cell.id);
+    }
+    const said = frame({ type: "CLASSIC_CHAT", roomId: cell.id, messages: [chatLine(posted.message)] });
+    for (const hearer of this.hearers(cell, room)) {
+      hearer.send(said);
+    }
+    if (at !== null && room.state === "PLAYING") {
+      this.matches.active(matchIdOf(room.id, room.matches), at);
+    }
   }
 
   private sendRoom(link: ExtensionLink, cell: RoomCell): void {

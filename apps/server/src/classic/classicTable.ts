@@ -192,7 +192,8 @@ function play(table: Table, input: Extract<TableInput, { readonly type: "PLAY" }
   const result = applyClassicCommand(table.game, command);
   const [error] = result.errors;
   if (error !== undefined) {
-    return { table, events: [], refusal: REFUSALS[error.code] };
+    // A move for a turn that is over is stale, whoever's turn it is now: a copy of a move, or one the clock beat (K12).
+    return { table, events: [], refusal: input.turnId === table.game.turnId ? REFUSALS[error.code] : "stale_turn" };
   }
   return { table: applied(table, command, result.state, result.events, now, times), events: result.events };
 }

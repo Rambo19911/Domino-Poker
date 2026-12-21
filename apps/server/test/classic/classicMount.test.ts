@@ -26,6 +26,7 @@ function handLoop() {
 const common = {
   clock: () => 1_000_000,
   createScheduler: () => noopTurnTimerScheduler,
+  botPaceMs: 800,
   busyElsewhere: () => false,
   avatarOf: () => null
 } satisfies Partial<MountClassicOptions>;

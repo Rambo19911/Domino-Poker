@@ -536,7 +536,7 @@ describe("the room list", () => {
 });
 
 describe("the boundary", () => {
-  it("refuses what is not a Classic request, a room that is not there, and a move before 6c's tables", async () => {
+  it("refuses what is not a Classic request, and a room that is not there to sit, view or move in", async () => {
     const world = new ClassicWorld();
     const ann = await world.connect("ann");
 
@@ -547,7 +547,7 @@ describe("the boundary", () => {
     ann.say({ type: "CLASSIC_PLAY", roomId: "r", turnId: 1, tile: { side1: 1, side2: 2 }, end: "left" });
     await world.settle();
 
-    expect(ann.errors()).toEqual(["invalid", "invalid", "room_not_found", "room_not_found", "not_playing"]);
+    expect(ann.errors()).toEqual(["invalid", "invalid", "room_not_found", "room_not_found", "room_not_found"]);
   });
 
   it("limits how fast one person creates rooms and takes or leaves seats", async () => {

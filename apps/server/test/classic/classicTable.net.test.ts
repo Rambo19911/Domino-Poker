@@ -1,0 +1,273 @@
+import { CLASSIC_CONFIG, replayClassic, type Seat } from "@domino-poker/core/classic";
+import { describe, expect, it } from "vitest";
+
+import { type Client, ClassicWorld, firstLegal, START_COINS } from "./classicWorld.js";
+
+/**
+ * The match at the table as its players meet it (design 04, row 6c): over
+ * sockets, through the real gateway, with the real tables on a fake clock.
+ * Each client plays as a client does, from its own table frames: its hand,
+ * the line, the turn id it was shown.
+ */
+
+const FEE = 100;
+const TARGET = 50;
+
+type Frame = ReturnType<Client["tables"]>[number];
+
+/** What everyone sees of a table frame: the frame without its receiver and their hand. */
+function inPublic(frame: Frame): unknown {
+  const { phase } = frame.table;
+  const open = phase.kind === "playing" ? (({ hand: _hand, ...rest }) => rest)(phase) : phase;
+  return { type: frame.type, events: frame.type === "CLASSIC_EVENT" ? frame.events : [], table: { ...frame.table, phase: open } };
+}
+
+const lastEvents = (client: Client): string[] => client.tables().flatMap((frame) => (frame.type === "CLASSIC_EVENT" ? frame.events.map((event) => event.type) : []));
+const isOver = (client: Client) => (): boolean => client.room()?.room.state !== "PLAYING";
+const ended = (client: Client) => client.tables().flatMap((frame) => (frame.type === "CLASSIC_EVENT" ? frame.events : [])).find((event) => event.type === "MATCH_ENDED");
+
+/** A paid room filled as `seats` says ("bot" seats are the owner's bots) and its countdown run: the match is on. */
+async function matchOf(world: ClassicWorld, people: readonly Client[], seats: readonly ("human" | "bot")[], fee = FEE): Promise<string> {
+  const roomId = await world.roomOf(people[0]!, fee, TARGET);
+  let next = 1;
+  for (const at of [1, 2, 3] as const) {
+    if (seats[at] === "bot") people[0]!.say({ type: "CLASSIC_ADD_BOT", roomId, seat: at });
+    else people[(next += 1) - 1]!.sit(roomId, at);
+  }
+  await world.settle();
+  await world.advance(CLASSIC_CONFIG.countdownMs);
+  expect(people[0]!.room()!.room.state).toBe("PLAYING");
+  return roomId;
+}
+
+describe("a whole match at the table (04, row 6c)", () => {
+  it("two people, two bots and a spectator: every change reaches everyone, only a seat sees its hand, the best two are paid, the moves replay it", async () => {
+    const world = new ClassicWorld({ tables: "live", seeds: () => "full-1" });
+    const [ann, ben, eve] = await world.connectAll(["ann", "ben", "eve"]);
+    const roomId = await world.roomOf(ann!, FEE, TARGET);
+    eve!.view(roomId);
+    ben!.sit(roomId, 1);
+    ann!.say({ type: "CLASSIC_ADD_BOT", roomId, seat: 2 });
+    ann!.say({ type: "CLASSIC_ADD_BOT", roomId, seat: 3 });
+    await world.settle();
+    await world.advance(CLASSIC_CONFIG.countdownMs);
+
+    await world.playOut(roomId, [ann!, ben!], isOver(ann!));
+
+    // Everyone was told every change, in the same order; the seated saw their own hand and nobody else's.
+    const seen = (client: Client) => client.tables().map(inPublic);
+    expect(seen(eve!)).toEqual(seen(ann!));
+    expect(seen(ben!)).toEqual(seen(ann!));
+    expect(ann!.tables().length).toBeGreaterThan(40);
+    for (const frame of eve!.tables()) {
+      expect(frame.you).toBeNull();
+      expect(frame.table.phase).not.toHaveProperty("hand");
+    }
+    for (const [client, seat] of [[ann!, 0], [ben!, 1]] as const) {
+      for (const frame of client.tables()) {
+        expect(frame.you).toBe(seat);
+        if (frame.table.phase.kind === "playing") expect(frame.table.phase.hand!.length).toBe(frame.table.phase.handCounts[seat]);
+      }
+    }
+    expect(JSON.stringify(eve!.frames)).not.toContain('"hand"');
+
+    // The match ended at its target; the room shows the result; the best two people share the bank 70/30.
+    const end = ended(eve!);
+    expect(end).toMatchObject({ type: "MATCH_ENDED" });
+    if (end?.type !== "MATCH_ENDED") return;
+    expect(Math.max(...end.totals)).toBeGreaterThanOrEqual(TARGET);
+    expect(ann!.room()!.room.state).toBe("RESULT");
+    const people = end.standings.filter((seat) => seat === 0 || seat === 1);
+    const name = (seat: Seat) => (seat === 0 ? "ann" : "ben");
+    expect(world.memory.balance(name(people[0]!))).toBe(START_COINS - FEE + 140);
+    expect(world.memory.balance(name(people[1]!))).toBe(START_COINS - FEE + 60);
+    expect(world.memory.balanced()).toEqual({ fees: 2 * FEE, out: 2 * FEE });
+
+    // The record: every seat's place, the people finished, the moves replay the match to the same end.
+    const [settled] = world.memory.settled;
+    const record = settled!.record!;
+    expect(record.rated).toBe(false);
+    expect(record.seats.map((seat) => seat.place)).toEqual([0, 1, 2, 3].map((seat) => end.standings.indexOf(seat as Seat) + 1));
+    expect(record.seats.map((seat) => seat.player)).toEqual(["human", "human", "bot", "bot"]);
+    const replayed = replayClassic({ seed: "full-1", target: TARGET }, record.moves);
+    expect(replayed.ok && replayed.state.phase).toMatchObject({ kind: "matchOver", standings: end.standings });
+    expect(replayed.ok && replayed.state.totals).toEqual(end.totals);
+    expect(world.live!.view(`${roomId}:m1`, null)?.phase.kind).toBe("matchOver");
+  });
+
+  it("four people, one who never plays: the clock plays for them after 20 s, then (A) at the bots' tempo, until they act", async () => {
+    const world = new ClassicWorld({ tables: "live", seeds: () => "idle-1" });
+    const people = await world.connectAll(["ann", "ben", "cid", "dan"]);
+    const roomId = await matchOf(world, people, ["human", "human", "human", "human"]);
+    const dan = people[3]!;
+    const players = people.slice(0, 3);
+
+    // dan's first turn: nobody plays for him until his clock runs out.
+    await world.playOut(roomId, players, () => dan.table()!.table.phase.kind === "playing" && (dan.table()!.table.phase as { turn: Seat }).turn === 3);
+    const opened = dan.table()!.table;
+    const clock = opened.turnClock!;
+    await world.playOut(roomId, players, () => dan.table()!.table.turnId !== opened.turnId);
+    const timedOut = dan.tables().find((frame) => frame.type === "CLASSIC_EVENT" && frame.table.turnId > opened.turnId && frame.events.some((event) => event.type === "PLAYED" && event.seat === 3));
+    expect(timedOut?.serverNow).toBe(clock.endsAt);
+    expect(timedOut?.type === "CLASSIC_EVENT" && timedOut.events[0]).toMatchObject({ type: "PLAYED", seat: 3, source: "timeout" });
+
+    // Three in a row: (A) shows at dan's seat for everyone, the room's people and dan.
+    await world.playOut(roomId, players, () => dan.table()!.table.autopilot[3] || isOver(dan)());
+    expect(people[0]!.table()!.table.autopilot).toEqual([false, false, false, true]);
+    const playedFor = dan.tables().flatMap((frame) => (frame.type === "CLASSIC_EVENT" ? frame.events : [])).filter((event) => event.type === "PLAYED" && event.seat === 3);
+    expect(playedFor.length).toBeGreaterThanOrEqual(CLASSIC_CONFIG.idleMarkAfterTimeouts);
+
+    // He writes in the chat: he is back, the mark goes, and his clock is his again.
+    dan.chat(roomId, "sorry, back");
+    await world.settle();
+    expect(people[0]!.table()).toMatchObject({ type: "CLASSIC_STATE", table: { autopilot: [false, false, false, false] } });
+
+    await world.playOut(roomId, people, isOver(dan));
+    expect(lastEvents(dan)).toContain("MATCH_ENDED");
+    // Idle is not away: dan is still eligible, sat to the end.
+    expect(world.memory.settled[0]!.record!.seats[3]).toMatchObject({ outcome: "finished" });
+  });
+});
+
+describe("leaving, going away and coming back (J9, J15, K3)", () => {
+  it("one leaves: a bot plays the seat and they are told nothing more of the table; one goes away and comes back to their own hand; one goes and stays away", async () => {
+    const world = new ClassicWorld({ tables: "live", seeds: () => "away-1" });
+    const people = await world.connectAll(["ann", "ben", "cid", "dan"]);
+    const [ann, ben, cid, dan] = people as [Client, Client, Client, Client];
+    const roomId = await matchOf(world, people, ["human", "human", "human", "human"]);
+    await world.playOut(roomId, people, () => ann.table()!.table.turnId >= 6);
+
+    // ben leaves: his fee is forfeit, a bot has his seat, and the table is no longer his to see.
+    ben.leave(roomId);
+    await world.settle();
+    expect(ann.room()!.room.seats[1]).toEqual({ kind: "leaverBot" });
+    const benSaw = ben.tables().length;
+
+    // cid's socket drops: the others see (A) on his seat and the autopilot plays it.
+    cid.drop();
+    await world.settle();
+    expect(ann.room()!.room.seats[2]).toMatchObject({ kind: "human", away: true });
+    expect(ann.table()!.table.autopilot).toEqual([false, false, true, false]);
+    const stayers = [ann, dan];
+    await world.playOut(roomId, stayers, () => ann.table()!.table.turnId >= 20);
+
+    // He comes back: he is shown the room, his seat, and his own hand as the table has it, and plays on himself.
+    const back = await world.connect("cid", { inPlaceOf: cid });
+    await world.settle();
+    expect(back.room()).toMatchObject({ you: 2, room: { state: "PLAYING" } });
+    const shown = back.tables()[0]!;
+    expect(shown).toMatchObject({ type: "CLASSIC_STATE", you: 2 });
+    const truth = world.live!.view(`${roomId}:m1`, 2)!;
+    expect(shown.table.phase).toEqual(truth.phase);
+    expect(back.table()!.table.autopilot[2]).toBe(false);
+
+    // dan goes and does not come back.
+    dan.drop();
+    await world.settle();
+    await world.playOut(roomId, [ann, back], isOver(ann));
+
+    expect(ben.tables()).toHaveLength(benSaw);
+    const record = world.memory.settled[0]!.record!;
+    expect(record.seats.map((seat) => ("outcome" in seat ? seat.outcome : "bot"))).toEqual(["finished", "left", "finished", "absent"]);
+    // Eligible: ann and cid only (07, "Izmaksa"); the bank is theirs, 70/30 by place.
+    const paid = world.memory.settled[0]!.payouts.map((payout) => payout.userId).sort();
+    expect(paid).toEqual(["ann", "cid"]);
+    expect(world.memory.balance("ben")).toBe(START_COINS - FEE);
+    expect(world.memory.balance("dan")).toBe(START_COINS - FEE);
+    expect(world.memory.balanced()).toEqual({ fees: 4 * FEE, out: 4 * FEE });
+    // The absent's seat is free after the match; the leaver's bot's too (J11, J15).
+    expect(ann.room()!.room.seats.map((seat) => seat.kind)).toEqual(["human", "free", "human", "free"]);
+
+    // A person who comes back after the end is shown the result and the table as it ended.
+    const late = await world.connect("cid", { inPlaceOf: back });
+    expect(late.table()).toMatchObject({ type: "CLASSIC_STATE", you: 2, table: { phase: { kind: "matchOver" } } });
+  });
+});
+
+describe("a move once, and only on its turn (K12)", () => {
+  it("the same move twice is applied once; an old turn is stale; one without a seat is not playing", async () => {
+    const world = new ClassicWorld({ tables: "live", seeds: () => "k12-1" });
+    const people = await world.connectAll(["ann", "ben", "cid", "dan", "eve"]);
+    const eve = people[4]!;
+    const roomId = await matchOf(world, people, ["human", "human", "human", "human"]);
+    eve.view(roomId);
+    await world.playOut(roomId, people.slice(0, 4), () => people.some((client) => firstLegal(client) !== undefined), () => undefined);
+    const mover = people.find((client) => firstLegal(client) !== undefined)!;
+    const move = firstLegal(mover)!;
+    const before = lastEvents(eve).length;
+
+    mover.play(roomId, move.turnId, move.tile, move.end);
+    mover.play(roomId, move.turnId, move.tile, move.end);
+    eve.play(roomId, move.turnId, move.tile, move.end);
+    await world.settle();
+
+    expect(lastEvents(eve).slice(before)[0]).toBe("PLAYED");
+    expect(lastEvents(eve).slice(before).filter((type) => type === "PLAYED")).toHaveLength(1);
+    expect(mover.errors()).toEqual(["stale_turn"]);
+    expect(eve.errors()).toEqual(["not_playing"]);
+  });
+});
+
+describe("the room's chat (J6, J20)", () => {
+  it("the seated and the viewers write and read it from the wait on; a guest cannot write; nobody writes twice in 3 s; one who joins is sent the lines so far", async () => {
+    const world = new ClassicWorld({ tables: "live" });
+    const [ann, ben, eve, fay, lou] = await world.connectAll(["ann", "ben", "eve", "fay", "lou"]);
+    const guest = await world.connect(undefined);
+    const roomId = await world.roomOf(ann!, 0, TARGET);
+    guest.sit(roomId, 2);
+    ben!.sit(roomId, 1);
+    eve!.view(roomId);
+    await world.settle();
+
+    ann!.chat(roomId, "  gl hf  ");
+    eve!.chat(roomId, "go ben");
+    guest.chat(roomId, "hi");
+    lou!.chat(roomId, "let me in");
+    await world.settle();
+    ann!.chat(roomId, "again");
+    await world.settle();
+
+    const lines = [
+      { text: "gl hf", author: { name: "ann", seat: 0 } },
+      { text: "go ben", author: { name: "eve", seat: null } }
+    ];
+    for (const client of [ann!, ben!, eve!, guest]) expect(client.lines(), client.id).toMatchObject(lines);
+    expect(lou!.lines()).toEqual([]);
+    expect(guest.errors()).toEqual(["guests_cannot_chat"]);
+    expect(lou!.errors()).toEqual(["not_playing"]);
+    expect(ann!.errors()).toEqual(["chat_rate_limited"]);
+    expect(JSON.stringify(ann!.lines())).not.toContain("userId");
+
+    fay!.view(roomId);
+    expect(fay!.lines()).toMatchObject(lines);
+
+    // At the table too, the lines reach everyone; three seconds on ann writes again.
+    ann!.say({ type: "CLASSIC_ADD_BOT", roomId, seat: 3 });
+    await world.settle();
+    await world.advance(CLASSIC_CONFIG.countdownMs);
+    ann!.chat(roomId, "good luck");
+    await world.settle();
+    for (const client of [ann!, ben!, eve!, fay!, guest]) expect(client.lines().at(-1), client.id).toMatchObject({ text: "good luck", author: { seat: 0 } });
+  });
+});
+
+describe("a match cut short", () => {
+  it("an admin closes the room mid-match: the table stops and is forgotten, and nobody hears of it again", async () => {
+    const world = new ClassicWorld({ tables: "live" });
+    const people = await world.connectAll(["ann", "ben"]);
+    const roomId = await matchOf(world, [...people], ["human", "human", "bot", "bot"]);
+    await world.playOut(roomId, people, () => people[0]!.table()!.table.turnId >= 5);
+    expect(world.live!.size).toBe(1);
+
+    world.rooms.close(roomId, "admin");
+    await world.settle();
+    const heard = people[0]!.frames.length;
+    await world.run(5 * 60_000);
+
+    expect(world.live!.size).toBe(0);
+    expect(people[0]!.frames).toHaveLength(heard);
+    expect(world.memory.cancelled).toHaveLength(1);
+    expect(world.memory.balanced()).toEqual({ fees: 2 * FEE, out: 2 * FEE });
+    expect(world.clock.pendingTimers()).toBe(0);
+  });
+});

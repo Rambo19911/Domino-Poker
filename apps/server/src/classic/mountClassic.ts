@@ -1,5 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
+import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
+
 import type { ClassicMode } from "../config.js";
 import { failureKind } from "../cup/failureKind.js";
 import { startWakeLoop } from "../cup/wakeLoop.js";
@@ -9,10 +11,10 @@ import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js"
 import type { WalletService } from "../wallet/WalletService.js";
 import type { Person } from "./classicAudience.js";
 import { classicGateway } from "./classicGateway.js";
-import { NO_TABLES } from "./classicMatches.js";
 import { LedgerMoney } from "./classicMoney.js";
 import { reconcileClassic } from "./classicReconcile.js";
 import { ClassicRooms } from "./ClassicRooms.js";
+import { ClassicTables } from "./ClassicTables.js";
 import { PostgresClassicStore } from "./PostgresClassicStore.js";
 
 /**
@@ -41,6 +43,10 @@ export interface MountClassicOptions {
   readonly wallet: WalletService | undefined;
   readonly clock: Clock;
   readonly createScheduler: () => TurnTimerScheduler;
+  /** The pause before a move the server makes for a seat: the server's bot tempo (`BOT_PACE_MS`). */
+  readonly botPaceMs: number;
+  /** Masks blocked words in the rooms' chat lines: the lobby's filter, or none. */
+  readonly chatFilter?: (text: string) => string;
   /** J19: the person plays in an MP room or a cup match now. */
   readonly busyElsewhere: (person: Person) => boolean;
   /** The avatar shown for the connection's person; `null` for a guest. */
@@ -65,7 +71,14 @@ export function mountClassic(options: MountClassicOptions): ClassicModule | unde
     clock,
     createScheduler: options.createScheduler,
     money: new LedgerMoney({ store, wallet, clock, log }),
-    matches: NO_TABLES,
+    matches: (host) =>
+      new ClassicTables({
+        host,
+        clock,
+        createScheduler: options.createScheduler,
+        times: { turnMs: CLASSIC_CONFIG.turnMs, passPauseMs: CLASSIC_CONFIG.passPauseMs, roundPauseMs: CLASSIC_CONFIG.roundPauseMs, botMs: options.botPaceMs }
+      }),
+    ...(options.chatFilter !== undefined ? { chatFilter: options.chatFilter } : {}),
     busyElsewhere: options.busyElsewhere,
     newRoomId: randomUUID,
     newSeed: () => randomBytes(16).toString("hex"),

@@ -97,6 +97,11 @@ export class ClassicAudience {
     }
   }
 
+  /** The room the connection views, if any. */
+  viewingAt(link: ExtensionLink): string | undefined {
+    return this.viewing.get(link);
+  }
+
   viewersOf(roomId: string): readonly ExtensionLink[] {
     return [...(this.viewers.get(roomId) ?? [])];
   }

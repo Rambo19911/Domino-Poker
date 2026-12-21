@@ -71,8 +71,6 @@ export interface ClassicGatewayDeps {
 export function classicGateway(rooms: ClassicRooms, deps: ClassicGatewayDeps): GatewayExtension {
   const limits = new ClassicLimits(deps.clock);
   const refuse = (link: ExtensionLink, code: classic.ClassicErrorCode): void => link.send(JSON.stringify({ type: "CLASSIC_ERROR", code }));
-  const notPlaying = (link: ExtensionLink, message: { readonly roomId: string }): void =>
-    link.send(JSON.stringify({ type: "CLASSIC_ERROR", code: "not_playing", roomId: message.roomId }));
 
   const handlers: Handlers = {
     CLASSIC_LIST_SUBSCRIBE: (link) => rooms.subscribe(link),
@@ -85,9 +83,8 @@ export function classicGateway(rooms: ClassicRooms, deps: ClassicGatewayDeps): G
     CLASSIC_ADD_BOT: (link, message) => rooms.command(link, message.roomId, { type: "ADD_BOT", seat: message.seat }),
     CLASSIC_REMOVE_BOT: (link, message) => rooms.command(link, message.roomId, { type: "REMOVE_BOT", seat: message.seat }),
     CLASSIC_PLAY_AGAIN: (link, message) => rooms.command(link, message.roomId, { type: "PLAY_AGAIN" }),
-    // The match at the table and its chat are slice 6c's.
-    CLASSIC_PLAY: notPlaying,
-    CLASSIC_CHAT: notPlaying
+    CLASSIC_PLAY: (link, message) => rooms.play(link, message.roomId, { turnId: message.turnId, tile: message.tile, end: message.end }),
+    CLASSIC_CHAT: (link, message) => rooms.chat(link, message.roomId, message.text)
   };
 
   return {

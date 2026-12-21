@@ -1,4 +1,4 @@
-import type { classic } from "@domino-poker/shared";
+import type { classic, cup } from "@domino-poker/shared";
 
 import type { ClosedRoom, MatchSeat, OpenSeat, PlayerId, ResultSeat, Room, Seat } from "./room.js";
 import { seatOf } from "./roomParts.js";
@@ -95,4 +95,10 @@ function hasFreeSeat(room: LiveRoom): boolean {
 /** 05, "Saskarne": rooms with a free seat first, then the rest; newest first within each. */
 export function listOrder(a: { readonly room: LiveRoom; readonly createdAt: number }, b: { readonly room: LiveRoom; readonly createdAt: number }): number {
   return Number(hasFreeSeat(b.room)) - Number(hasFreeSeat(a.room)) || b.createdAt - a.createdAt;
+}
+
+/** A line of the room's chat as Classic shows it: its author by name and seat, never by account. */
+export function chatLine(line: cup.TableChatMessage): classic.ClassicChatLine {
+  const { author } = line;
+  return { id: line.id, at: line.at, text: line.text, author: { name: author.name, seat: author.role === "seat" ? author.seat : null } };
 }

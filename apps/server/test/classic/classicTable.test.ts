@@ -202,7 +202,7 @@ describe("a move from a person (K12: a turn is applied once)", () => {
     expect(played.table.moves).toEqual([{ type: "PLAY", seat: move.type === "PLAY" ? move.seat : 0, turnId: opened.table.game.turnId, tile: expect.anything(), end: expect.any(String) }]);
 
     const copy = step(played.table, move, T0 + 20);
-    expect(copy.refusal).toBe(copy.table.game.phase.kind === "playing" && turnOf(copy.table) === (move.type === "PLAY" ? move.seat : -1) ? "stale_turn" : "not_your_turn");
+    expect(copy.refusal).toBe("stale_turn");
     expect(copy.table).toBe(played.table);
     expect(copy.events).toEqual([]);
   });
@@ -215,6 +215,9 @@ describe("a move from a person (K12: a turn is applied once)", () => {
     const other = ((move.seat + 1) % 4) as Seat;
     expect(step(table, { ...move, seat: other }, T0).refusal).toBe("not_your_turn");
     expect(step(table, { ...move, turnId: move.turnId - 1 }, T0).refusal).toBe("stale_turn");
+    // An old turn is stale whoever sends it: the clock beat them, or it is a copy.
+    expect(step(table, { ...move, seat: other, turnId: move.turnId - 1 }, T0).refusal).toBe("stale_turn");
+    expect(step(table, { ...move, turnId: move.turnId + 1 }, T0).refusal).toBe("stale_turn");
     const notHeld = playing(table).hands[other][0]!;
     expect(step(table, { ...move, tile: notHeld }, T0).refusal).toBe("illegal_play");
     const phase = playing(table);
