@@ -1,0 +1,244 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ClassicRoomsScreen, type ClassicAccount } from "../../../components/classic/rooms/ClassicRoomsScreen";
+import { getAppStrings } from "../../../lib/i18n";
+import { LiveConnectionProvider } from "../../../lib/live/LiveConnection";
+import type { AudioSettings } from "../../../lib/useAudioSettings";
+import { fakeConnection, type FakeSocket } from "../../live/fakeServer";
+import { bot, chatFrame, closedFrame, errorFrame, free, human, listFrame, matchOverTable, playingTable, roomFrame, stateFrame, summary } from "./frames";
+
+/**
+ * The open rooms as a player uses them: the list, a room's seats, the match, its
+ * result, the chat, and what the server refuses or closes. The server is played
+ * by the test over the app's one connection.
+ */
+
+const audio = { play: () => undefined } as unknown as AudioSettings;
+const labels = getAppStrings("en");
+const anna: ClassicAccount = { identity: "u-anna", guest: false, balance: 500, refresh: () => undefined };
+const guest: ClassicAccount = { identity: "guest", guest: true, balance: null, refresh: () => undefined };
+
+/** The screen on a fake server whose clock is this device's: frames come at 10 s. */
+function mount(account: ClassicAccount = anna) {
+  const world = fakeConnection();
+  const onExit = vi.fn();
+  render(
+    <LiveConnectionProvider connection={world.connection} token="token-1">
+      <ClassicRoomsScreen account={account} labels={labels} locale="en" audio={audio} onExit={onExit} />
+    </LiveConnectionProvider>
+  );
+  const socket = world.last();
+  act(() => {
+    socket.up();
+  });
+  const emit = (frame: object) => act(() => socket.emit(frame));
+  return { socket, emit, onExit, sent: () => classicSent(socket) };
+}
+
+function classicSent(socket: FakeSocket) {
+  return socket.sent.filter((frame) => frame.type.startsWith("CLASSIC_"));
+}
+
+const click = (name: string | RegExp) => act(() => fireEvent.click(screen.getByRole("button", { name })));
+const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+  vi.setSystemTime(10_000);
+  // A computer's window that asks for less motion: dialogs come and go at once.
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("the lobby", () => {
+  it("follows the rooms and shows each with its owner, points, fee and seats", () => {
+    const { emit, sent } = mount();
+    expect(sent()).toContainEqual({ type: "CLASSIC_LIST_SUBSCRIBE" });
+    emit(listFrame([]));
+    expect(screen.getByText("No rooms yet")).toBeTruthy();
+    emit(listFrame([summary(), summary({ id: "room-2", owner: { name: "Ben", avatar: null }, entryFee: 50, seats: [human("Ben"), bot, free, free] })]));
+    const row = screen.getByRole("listitem", { name: "Ben's room" });
+    expect(within(row).getByText("50 coins")).toBeTruthy();
+    expect(within(row).getByText("AI 2")).toBeTruthy();
+    expect(within(row).getAllByRole("button", { name: /Sit at seat/ })).toHaveLength(2);
+    act(() => fireEvent.click(screen.getByRole("tab", { name: "Free · 1" })));
+    expect(screen.queryByRole("listitem", { name: "Ben's room" })).toBeNull();
+  });
+
+  it("sits at the seat tapped, and watches a room", () => {
+    const { emit, sent } = mount();
+    emit(listFrame([summary()]));
+    click("Sit at seat 3");
+    expect(sent()).toContainEqual({ type: "CLASSIC_SIT", roomId: "room-1", seat: 2 });
+    click("Watch");
+    expect(sent()).toContainEqual({ type: "CLASSIC_VIEW", roomId: "room-1" });
+  });
+
+  it("tells a guest why it cannot create a room or sit for coins", () => {
+    const { emit } = mount(guest);
+    emit(listFrame([summary({ entryFee: 50 })]));
+    expect(screen.getByText(/Playing as a guest: free rooms only/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Create room" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: /Sit at seat/ })).toBeNull();
+    expect(screen.getAllByText("Sign in to play for coins").length).toBeGreaterThan(0);
+  });
+
+  it("creates a room with the points and fee chosen, never a fee above the coins the player has", () => {
+    const { sent } = mount();
+    click("Create room");
+    click("150");
+    const fee = screen.getByLabelText("Entry fee");
+    act(() => fireEvent.change(fee, { target: { value: "900" } }));
+    expect(screen.getByRole("alert").textContent).toBe("You do not have that many coins.");
+    expect((screen.getByRole("button", { name: "Create" }) as HTMLButtonElement).disabled).toBe(true);
+    act(() => fireEvent.change(fee, { target: { value: "40" } }));
+    click("Create");
+    expect(sent()).toContainEqual({ type: "CLASSIC_CREATE", target: 150, entryFee: 40 });
+  });
+
+  it("goes back to the main lobby from the wheel", () => {
+    const { onExit } = mount();
+    click("Back to lobby");
+    expect(onExit).toHaveBeenCalled();
+  });
+});
+
+describe("a room before its match", () => {
+  it("lets the owner add a bot to a free seat and take one away", () => {
+    const { emit, sent } = mount();
+    emit(roomFrame({ seats: [human("Anna"), bot, free, free] }, 0));
+    expect(screen.getByText("Waiting for 2 more players")).toBeTruthy();
+    click("Add a bot at seat 3");
+    click("Remove AI 2");
+    expect(sent()).toEqual(expect.arrayContaining([
+      { type: "CLASSIC_ADD_BOT", roomId: "room-1", seat: 2 },
+      { type: "CLASSIC_REMOVE_BOT", roomId: "room-1", seat: 1 }
+    ]));
+  });
+
+  it("counts down to the start on the server's clock", () => {
+    const { emit } = mount();
+    emit(roomFrame({ state: "COUNTDOWN", startsAt: 17_000, seats: [human("Anna"), bot, bot, bot] }, 0, 9_000));
+    expect(screen.getByText("Starts in 8")).toBeTruthy();
+    pass(3_000);
+    expect(screen.getByText("Starts in 5")).toBeTruthy();
+  });
+
+  it("asks the owner before closing the room, and goes back to the list", () => {
+    const { emit, sent } = mount();
+    emit(roomFrame({}, 0));
+    click("Close room");
+    expect(screen.getByText("The room closes for everyone.")).toBeTruthy();
+    click("Stay");
+    expect(sent().some((frame) => frame.type === "CLASSIC_LEAVE")).toBe(false);
+    click("Close room");
+    act(() => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close room" })));
+    expect(sent()).toContainEqual({ type: "CLASSIC_LEAVE", roomId: "room-1" });
+    expect(screen.getByRole("button", { name: "Create room" })).toBeTruthy();
+  });
+
+  it("tells a player leaving a room with a fee that the fee comes back", () => {
+    const { emit } = mount();
+    emit(roomFrame({ entryFee: 50, seats: [human("Ben"), human("Anna"), free, free] }, 1));
+    click("Leave room");
+    expect(screen.getByText("Your seat becomes free and your entry fee is returned.")).toBeTruthy();
+  });
+
+  it("says in plain words why the room was closed", () => {
+    const { emit } = mount();
+    emit(roomFrame({ seats: [human("Ben"), human("Anna"), free, free] }, 1));
+    emit(closedFrame("owner_left"));
+    expect(screen.getByText("The room was closed by its owner.")).toBeTruthy();
+    click("OK");
+    expect(screen.queryByText("The room was closed by its owner.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Create room" })).toBeTruthy();
+  });
+
+  it("says in plain words why the server said no", () => {
+    const { emit } = mount();
+    emit(errorFrame("seat_taken", "room-1"));
+    expect(screen.getByText("Someone took that seat first.")).toBeTruthy();
+  });
+});
+
+describe("the match", () => {
+  const seats = [human("Anna"), human("Ben"), bot, bot] as const;
+
+  it("plays the tile tapped on the turn shown, and only once", () => {
+    const { emit, sent } = mount();
+    emit(roomFrame({ state: "PLAYING", seats: [...seats] }, 0));
+    emit(stateFrame(playingTable()));
+    expect(screen.getByText("Your turn")).toBeTruthy();
+    expect(screen.getByText("20s")).toBeTruthy();
+    click("Play 6-3");
+    expect(sent().filter((frame) => frame.type === "CLASSIC_PLAY")).toEqual([
+      { type: "CLASSIC_PLAY", roomId: "room-1", turnId: 5, tile: { side1: 6, side2: 3 }, end: "right" }
+    ]);
+    expect(screen.queryByText("Your turn")).toBeNull();
+  });
+
+  it("asks for the end when a tile fits two different ends", () => {
+    const { emit, sent } = mount();
+    emit(roomFrame({ state: "PLAYING", seats: [...seats] }, 0));
+    emit(stateFrame(playingTable({}, { line: { tiles: [{ left: 6, right: 3 }] }, hand: [{ side1: 6, side2: 3 }, { side1: 0, side2: 0 }] })));
+    click("Play 6-3");
+    expect(screen.getByText("Choose an end")).toBeTruthy();
+    click("Place at the left end");
+    expect(sent()).toContainEqual({ type: "CLASSIC_PLAY", roomId: "room-1", turnId: 5, tile: { side1: 6, side2: 3 }, end: "left" });
+  });
+
+  it("shows a watcher the table without any hand of its own", () => {
+    const { emit, sent } = mount(guest);
+    emit(listFrame([summary({ state: "PLAYING", seats: [...seats] })]));
+    click("Watch");
+    expect(sent()).toContainEqual({ type: "CLASSIC_VIEW", roomId: "room-1" });
+    const { hand: _hand, ...noHand } = playingTable().phase as Extract<ReturnType<typeof playingTable>["phase"], { kind: "playing" }>;
+    emit(roomFrame({ state: "PLAYING", seats: [...seats] }, null));
+    emit(stateFrame(playingTable({}, { ...noHand }), null));
+    expect(screen.getByText("You are watching")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Play / })).toBeNull();
+    expect(screen.getByText("Guests can read the chat. Sign in to write.")).toBeTruthy();
+    click("Back to rooms");
+    expect(sent()).toContainEqual({ type: "CLASSIC_UNVIEW" });
+  });
+
+  it("lets the owner play again after the result, and tells the others they wait for the owner", () => {
+    const owner = mount();
+    owner.emit(roomFrame({ state: "RESULT", decideBy: 40_000, seats: [...seats] }, 0));
+    owner.emit(stateFrame(matchOverTable()));
+    click("See the result");
+    expect(screen.getByText("Ben wins")).toBeTruthy();
+    expect(screen.getByText("Decide within 30 s, or the room closes.")).toBeTruthy();
+    click("Play again");
+    expect(owner.sent()).toContainEqual({ type: "CLASSIC_PLAY_AGAIN", roomId: "room-1" });
+    cleanup();
+    const player = mount();
+    player.emit(roomFrame({ state: "RESULT", decideBy: 40_000, seats: [...seats] }, 1));
+    player.emit(stateFrame(matchOverTable(), 1));
+    pass(9_000);
+    expect(screen.getByText("Waiting for the owner: 21 s")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Play again" })).toBeNull();
+  });
+});
+
+describe("the table's chat", () => {
+  it("sends a line and shows the room's lines with who wrote them", () => {
+    const { emit, sent } = mount();
+    emit(roomFrame({}, 0));
+    emit(chatFrame([{ id: "c1", at: 1, text: "hello", name: "Ben", seat: null }]));
+    expect(screen.getByText("hello")).toBeTruthy();
+    expect(screen.getByText("· watching")).toBeTruthy();
+    act(() => fireEvent.change(screen.getByRole("textbox", { name: "Table chat" }), { target: { value: " hi all " } }));
+    click("Send");
+    expect(sent()).toContainEqual({ type: "CLASSIC_CHAT", roomId: "room-1", text: "hi all" });
+    emit(errorFrame("chat_rate_limited", "room-1"));
+    expect(screen.getByRole("alert").textContent).toBe("Too many messages. Wait a moment.");
+  });
+});

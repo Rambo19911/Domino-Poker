@@ -43,6 +43,10 @@ const ClassicScreen = dynamic(
   () => import("./classic/ClassicScreen").then((module) => module.ClassicScreen),
   { ssr: false }
 );
+const ClassicRoomsScreen = dynamic(
+  () => import("./classic/rooms/ClassicRoomsScreen").then((module) => module.ClassicRoomsScreen),
+  { ssr: false }
+);
 
 /** The screens the player moves between. */
 type AppScreen = "lobby" | "game" | "mp-lobby";
@@ -212,7 +216,9 @@ interface ScreenParams {
   /** A cup table, shown in place of the lobby. */
   readonly "cup-table": object;
   /** Classic Domino against bots, in place of the lobby (for now opened by its address, see `classicLink`). */
-  readonly classic: ClassicLink;
+  readonly classic: { readonly seed: string | null };
+  /** Classic Domino's open rooms, in place of the lobby (for now opened by its address). */
+  readonly "classic-rooms": object;
   readonly lobby: object;
 }
 type ScreenKind = keyof ScreenParams;
@@ -222,7 +228,8 @@ type Shown<K extends ScreenKind = ScreenKind> = { readonly [P in K]: { readonly 
 function shownScreen(resetToken: string | null, screen: AppScreen, atCupTable: boolean, classic: ClassicLink | null): Shown {
   if (resetToken !== null) return { kind: "reset", token: resetToken };
   if (screen === "lobby" && atCupTable) return { kind: "cup-table" };
-  if (screen === "lobby" && classic !== null) return { kind: "classic", ...classic };
+  if (screen === "lobby" && classic?.kind === "rooms") return { kind: "classic-rooms" };
+  if (screen === "lobby" && classic?.kind === "bots") return { kind: "classic", seed: classic.seed };
   return { kind: screen };
 }
 
@@ -269,6 +276,20 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       />
     );
   },
+  "classic-rooms": (_screen, app) => (
+    <ClassicRoomsScreen
+      account={{
+        identity: app.auth.token ?? "guest",
+        guest: app.auth.status !== "authenticated",
+        balance: app.auth.balance,
+        refresh: app.auth.refresh
+      }}
+      labels={app.shellLocale.labels}
+      locale={app.shellLocale.locale}
+      audio={app.audio}
+      onExit={app.onExitClassic}
+    />
+  ),
   lobby: (_screen, app) => (
     <LobbyScreen
       audio={app.audio}

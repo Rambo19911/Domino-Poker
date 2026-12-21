@@ -5,6 +5,7 @@ import { CLASSIC_CONFIG, type BotLevel } from "@domino-poker/core/classic";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
 import type { SpSettings } from "../../lib/classic/spMatch";
+import { TARGETS } from "../../lib/classic/targets";
 import { classicTexts, type ClassicTexts } from "../../lib/classic/texts";
 import { useClassicSp } from "../../lib/classic/useClassicSp";
 import type { AudioSettings } from "../../lib/useAudioSettings";
@@ -12,8 +13,6 @@ import { CLASSIC_EMBLEM_SRC, ClassicTable } from "./ClassicTable";
 import type { Person } from "./ClassicSeats";
 
 const LEVELS: readonly BotLevel[] = ["easy", "normal", "hard"];
-const { min, max, step } = CLASSIC_CONFIG.target;
-const TARGETS: readonly number[] = Array.from({ length: (max - min) / step + 1 }, (_, i) => min + i * step);
 
 /** A new match's seed: random, unless the address gave one (to play a match again exactly). */
 function freshSeed(): string {

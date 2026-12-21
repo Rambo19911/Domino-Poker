@@ -1,6 +1,8 @@
+import { en } from "./en";
 import type { ClassicMessages } from "./types";
 
 export const lv = {
+  ...en, // WIP-TRANSLATE: the open rooms' texts are English until translated.
   subtitle: "Četri spēlētāji, katrs par sevi. Treniņš pret botiem: bez monētām, bez statistikas.",
   difficulty: "Grūtība",
   easy: "Viegla",

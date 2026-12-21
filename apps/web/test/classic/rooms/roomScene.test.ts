@@ -26,11 +26,12 @@ function held(you: 0 | 1 | 2 | 3 | null, ...frames: Frame[]): HeldRoom {
 }
 
 describe("who sits where", () => {
-  it("names each seat as the room shows it: a person by name and picture, a bot and a leaver's bot as AI and its seat", () => {
+  it("names each seat as the room shows it: a person by name and picture (a guest by the default one, never an empty circle), a bot and a leaver's bot as AI and its seat", () => {
     const looks = seatLooks(held(0).view, null, WORDS);
     expect(looks.map((look) => look.person.name)).toEqual(["Anna", "Ben", "AI 3", "AI 4"]);
     expect(looks[0].person.avatarUrl).toBe("/assets/avatars/avatar-03.svg");
-    expect(looks[1].person.avatarUrl).toBeNull();
+    expect(looks[1].person.avatarUrl).toBe("/assets/avatars/avatar-01.svg");
+    expect(looks[2].person.avatarUrl).toBeNull();
     expect(looks.map((look) => look.person.title)).toEqual([null, null, null, null]);
   });
 

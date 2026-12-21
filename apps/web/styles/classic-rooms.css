@@ -1,0 +1,762 @@
+/* Classic Domino's open rooms: their lobby (a glass layer over the whole window,
+   the lobby's wheel docked in its corner, as the cup's layer) and what a room's
+   table adds to the Classic table (free seats, the room's moment, the chat).
+   Colours are the theme's tokens only, so every theme dresses it. */
+
+/* ── The lobby's layer ─────────────────────────────────────────────────── */
+.classicRooms.mpLobby {
+  /* Where the dock's button sits, and the wheel in it (see .cupDock). */
+  --cup-dock-left: 22px;
+  --cup-dock-top: 14px;
+  --cup-dock-wheel: 54px;
+  --cup-dock-wheel-x: 32px;
+  --cup-dock-wheel-y: 32px;
+  position: fixed;
+  inset: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+}
+
+.classicRoomsPanel {
+  position: absolute;
+  inset: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  border: 1.5px solid rgb(var(--primary-rgb) / 0.5);
+  border-radius: 18px;
+  background: rgb(var(--cup-layer-rgb) / 0.9);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.classicRoomsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 14px 24px 0 96px;
+  border-bottom: 1px solid rgb(var(--primary-rgb) / 0.18);
+}
+
+.classicRoomsHead h1 {
+  margin: 0;
+  color: rgb(var(--primary-rgb) / 0.95);
+  font-size: 32px;
+  font-weight: 300;
+  line-height: 1.25;
+}
+
+.classicRoomsChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: rgb(var(--coin-rgb, var(--primary-rgb)) / 0.14);
+  color: var(--coin, var(--primary));
+  font-size: 13px;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.classicRoomsChip[data-kind="link"] {
+  background: rgb(var(--overlay-rgb) / 0.7);
+  color: var(--text-secondary);
+}
+
+.classicRoomsCreate {
+  margin-left: auto;
+}
+
+.classicRoomsTabs {
+  flex: 0 0 100%;
+  margin: 2px 0 0 -14px;
+}
+
+.classicRoomsBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  min-height: 0;
+}
+
+.classicRoomsList {
+  min-height: 0;
+  padding: 16px 24px 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.classicRoomsIntro,
+.classicRoomsGuest {
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.classicRoomsGuest {
+  padding: 8px 12px;
+  border-left: 3px solid var(--primary);
+  border-radius: 6px;
+  background: rgb(var(--primary-rgb) / 0.08);
+  color: var(--text-primary);
+}
+
+.classicRoomsEmpty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 48px 16px;
+  border: 1px dashed rgb(var(--border-rgb) / 0.9);
+  border-radius: 14px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.classicRoomsEmpty b {
+  color: var(--text-primary);
+  font-size: 20px;
+}
+
+.classicRoomRows {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.classicRoomRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 12px 18px;
+  border: 1px solid rgb(var(--border-rgb) / 0.8);
+  border-radius: 14px;
+  background: rgb(var(--overlay-rgb) / 0.55);
+}
+
+.classicRoomOwner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.classicRoomOwnerPic {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 2px solid rgb(var(--border-rgb) / 0.7);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.classicRoomOwnerText {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.classicRoomOwnerText b {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.classicRoomFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  font-size: 12.5px;
+}
+
+.classicRoomFacts > span {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: rgb(var(--overlay-rgb) / 0.8);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.classicRoomFee[data-paid] {
+  color: var(--coin, var(--primary));
+}
+
+.classicRoomState[data-state="WAITING"] {
+  color: var(--primary);
+}
+
+.classicRoomState[data-state="COUNTDOWN"],
+.classicRoomState[data-state="REMATCH"] {
+  background: rgb(var(--primary-rgb) / 0.18);
+  color: var(--primary);
+}
+
+.classicRoomSeats {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.classicLobbySeat {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 72px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.classicLobbySeatCircle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border: 2px solid rgb(var(--border-rgb) / 0.7);
+  border-radius: 50%;
+  background: rgb(var(--overlay-rgb) / 0.7);
+}
+
+.classicLobbySeatCircle img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.classicLobbySeat[data-kind="bot"] .classicLobbySeatCircle {
+  color: var(--text-secondary);
+}
+
+.classicLobbySeat[data-kind="bot"] .cupSeatBot svg {
+  width: 30px;
+  height: 30px;
+}
+
+.classicLobbySeat[data-kind="free"] .classicLobbySeatCircle {
+  border-style: dashed;
+  border-color: rgb(var(--primary-rgb) / 0.7);
+  background: rgb(var(--primary-rgb) / 0.06);
+  color: var(--primary);
+  font-size: 28px;
+  font-weight: 300;
+  line-height: 1;
+}
+
+button.classicLobbySeat[data-kind="free"] {
+  cursor: pointer;
+}
+
+button.classicLobbySeat[data-kind="free"]:hover .classicLobbySeatCircle,
+button.classicLobbySeat[data-kind="free"]:focus-visible .classicLobbySeatCircle {
+  background: rgb(var(--primary-rgb) / 0.2);
+  box-shadow: 0 0 0 3px rgb(var(--primary-rgb) / 0.35);
+}
+
+button.classicLobbySeat:focus-visible {
+  outline: none;
+}
+
+button.classicLobbySeat:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.classicLobbySeat[data-closed] {
+  opacity: 0.45;
+}
+
+.classicLobbySeatAway {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--overlay);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.classicLobbySeatName {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.classicLobbySeat[data-kind="person"] .classicLobbySeatName {
+  color: var(--text-primary);
+}
+
+.classicLobbySeat[data-kind="free"] .classicLobbySeatName {
+  color: var(--primary);
+}
+
+.classicRoomsRules {
+  min-height: 0;
+  padding: 16px 24px 24px;
+  overflow: auto;
+  border-left: 1px solid rgb(var(--primary-rgb) / 0.18);
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.classicRoomsRules h2 {
+  margin: 0 0 10px;
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.classicRoomsRules ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* The phone and short windows: the panel is the whole window, the wheel in the top-right corner, one column. */
+@media (max-width: 820px), (max-height: 600px) {
+  .classicRooms.mpLobby {
+    --cup-dock-left: calc(100vw - 58px - env(safe-area-inset-right));
+    --cup-dock-top: calc(12px + env(safe-area-inset-top));
+    --cup-dock-wheel: 44px;
+    --cup-dock-wheel-x: 22px;
+    --cup-dock-wheel-y: 22px;
+  }
+
+  .classicRooms .cupDock {
+    width: 44px;
+    height: 44px;
+  }
+
+  .classicRooms .cupDockCaption {
+    display: none;
+  }
+
+  .classicRoomsPanel {
+    inset: 0;
+    display: block;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border: 0;
+    border-radius: 0;
+    background: rgb(var(--cup-layer-rgb) / 0.95);
+  }
+
+  .classicRoomsHead {
+    padding: 12px 70px 0 16px;
+  }
+
+  .classicRoomsHead h1 {
+    font-size: 26px;
+  }
+
+  .classicRoomsCreate {
+    flex: 0 0 100%;
+    margin-left: 0;
+  }
+
+  .classicRoomsCreate .uiButton {
+    width: 100%;
+  }
+
+  .classicRoomsTabs {
+    margin: 0 -70px 0 -16px;
+    padding: 0 6px;
+  }
+
+  .classicRoomsBody {
+    display: block;
+  }
+
+  .classicRoomsList,
+  .classicRoomsRules {
+    overflow: visible;
+    padding: 14px 16px;
+  }
+
+  .classicRoomsRules {
+    border-top: 1px solid rgb(var(--primary-rgb) / 0.18);
+    border-left: 0;
+  }
+
+  .classicRoomRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "owner watch"
+      "seats seats";
+    padding: 12px;
+  }
+
+  .classicRoomOwner {
+    grid-area: owner;
+  }
+
+  .classicRoomWatch {
+    grid-area: watch;
+  }
+
+  .classicRoomSeats {
+    grid-area: seats;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .classicLobbySeat {
+    width: auto;
+    min-width: 0;
+    flex: 1 1 0;
+  }
+}
+
+@media (max-width: 380px) {
+  .classicLobbySeatCircle {
+    width: 50px;
+    height: 50px;
+  }
+
+  .classicRoomOwnerPic {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* ── A room's table ────────────────────────────────────────────────────── */
+.classicEmblemDim {
+  opacity: 0.1;
+}
+
+/* A free seat at the table: the seat's own circle, dashed, with what it offers. */
+.classicFreeSeat {
+  position: absolute;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 2px dashed rgb(var(--primary-rgb) / 0.75);
+  border-radius: 50%;
+  background: rgb(var(--overlay-rgb) / 0.55);
+  color: var(--primary);
+  cursor: pointer;
+}
+
+.classicFreeSeat:disabled {
+  border-color: rgb(var(--border-rgb) / 0.7);
+  color: var(--text-secondary);
+  cursor: default;
+}
+
+.classicFreeSeat:not(:disabled):hover,
+.classicFreeSeat:not(:disabled):focus-visible {
+  outline: none;
+  background: rgb(var(--primary-rgb) / 0.2);
+  box-shadow: 0 0 0 4px rgb(var(--primary-rgb) / 0.35);
+}
+
+.classicFreeSeatPlus {
+  font-size: 44px;
+  font-weight: 300;
+  line-height: 0.8;
+}
+
+.classicFreeSeatText {
+  max-width: 120px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.classicPhone .classicFreeSeat {
+  gap: calc(2px * var(--k));
+}
+
+.classicPhone .classicFreeSeatPlus {
+  font-size: calc(26px * var(--k));
+}
+
+.classicPhone .classicFreeSeatText {
+  max-width: calc(66px * var(--k));
+  font-size: calc(10px * var(--k));
+}
+
+.classicSeatRemove {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid rgb(var(--border-rgb) / 0.9);
+  border-radius: 50%;
+  background: rgb(var(--overlay-rgb) / 0.95);
+  color: var(--text-primary);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.classicPhone .classicSeatRemove {
+  font-size: calc(14px * var(--k));
+}
+
+.classicSeatRemove:hover,
+.classicSeatRemove:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* The room's moment, in the middle of the table before a match. */
+.classicMoment {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: 620px;
+  max-width: 92%;
+  padding: 26px 32px;
+  border-radius: var(--radius-xl);
+  color: var(--text-primary);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.classicMoment h2 {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 28px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.classicMomentFacts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 8px;
+  margin: 0;
+  font-size: 16px;
+}
+
+.classicMomentFacts > span {
+  padding: 2px 12px;
+  border-radius: var(--radius-pill);
+  background: rgb(var(--overlay-rgb) / 0.8);
+  color: var(--text-secondary);
+}
+
+.classicMomentBig {
+  margin: 4px 0;
+  color: var(--primary);
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.classicMomentLine {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.classicMomentHint,
+.classicMomentWarn {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.classicMomentWarn {
+  color: rgb(var(--classic-live-rgb));
+  font-weight: 700;
+}
+
+.classicMoment[data-phone] {
+  gap: calc(6px * var(--k));
+  width: calc(100% - 24px * var(--k));
+  max-width: none;
+  padding: calc(14px * var(--k)) calc(14px * var(--k));
+}
+
+.classicMoment[data-phone] h2 {
+  font-size: calc(18px * var(--k));
+}
+
+.classicMoment[data-phone] .classicMomentFacts {
+  font-size: calc(12px * var(--k));
+}
+
+.classicMoment[data-phone] .classicMomentBig {
+  font-size: calc(30px * var(--k));
+}
+
+.classicMoment[data-phone] .classicMomentLine {
+  font-size: calc(14px * var(--k));
+}
+
+.classicMoment[data-phone] .classicMomentHint,
+.classicMoment[data-phone] .classicMomentWarn {
+  font-size: calc(12px * var(--k));
+}
+
+/* The turn's clock on a seat. */
+.classicChip.clock {
+  background: rgb(var(--overlay-rgb) / 0.9);
+  box-shadow: inset 0 0 0 1px rgb(var(--primary-rgb) / 0.7);
+  color: var(--primary);
+}
+
+/* "Next round in 8": the round's result moves on by itself. */
+.classicNext.classicNextIn {
+  display: inline-flex;
+  align-items: center;
+  border-color: rgb(var(--border-rgb) / 0.6);
+  background: none;
+  color: var(--text-secondary);
+  cursor: default;
+}
+
+/* The chat: under the side panel on a computer, a sheet on a phone. */
+.classicChatDock {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+}
+
+.classicChatDock .cupTableChat {
+  font-size: 18px;
+}
+
+.classicChatDock .mpChatMessage {
+  font-size: 18px;
+}
+
+.classicChatDock .mpChatInput,
+.classicChatDock .mpChatSend {
+  height: 48px;
+  font-size: 18px;
+}
+
+.classicChatToggle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1.5px solid rgb(var(--primary-rgb) / 0.55);
+  border-radius: 12px;
+  color: var(--text-primary);
+}
+
+.classicChatToggle .iconSvg {
+  width: 62%;
+  height: 62%;
+}
+
+.tableChatReadOnly {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgb(var(--overlay-rgb) / 0.7);
+  color: var(--text-secondary);
+  font-size: 0.85em;
+  line-height: 1.4;
+}
+
+/* ── Dialogs ───────────────────────────────────────────────────────────── */
+.classicCreateDialog form {
+  display: grid;
+  gap: 18px;
+}
+
+.classicCreateDialog h2 {
+  margin: 0;
+}
+
+.classicFeeField {
+  display: grid;
+  gap: 6px;
+}
+
+.classicFeeField small {
+  color: var(--text-secondary);
+}
+
+.classicCreateNote,
+.classicResultMoney,
+.classicResultHint,
+.classicResultAsk {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.classicResultAsk {
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.classicResult .classicResultMoney + .classicResultMoney {
+  margin-top: -6px;
+}
+
+/* A watcher's table says so, above the table's middle. */
+.classicWatchPill {
+  position: absolute;
+  z-index: 3;
+  margin: 0;
+  padding: 6px 18px;
+  border: 1px solid rgb(var(--primary-rgb) / 0.55);
+  border-radius: var(--radius-pill);
+  background: rgb(var(--overlay-rgb) / 0.85);
+  color: var(--primary);
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.classicPhone .classicWatchPill {
+  padding: calc(3px * var(--k)) calc(10px * var(--k));
+  font-size: calc(11px * var(--k));
+}
+
+/* Without rooms, the empty card fills the column. */
+.classicRoomsList:has(.classicRoomsEmpty) {
+  display: flex;
+  flex-direction: column;
+}
+
+.classicRoomsEmpty {
+  flex: 1 1 auto;
+  align-content: center;
+}

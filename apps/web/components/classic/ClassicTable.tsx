@@ -232,7 +232,7 @@ export function TableContent({
       <Profile person={seats[0].person} place={at.me} active={view.turn === 0} chip={chip(0)} count={null} auto={seats[0].auto} />
       {verdict === null ? (
         typeof bottom === "number" ? (
-          <HandBacks count={bottom} places={at} />
+          <HandBacks count={bottom} places={at} phone={phone} />
         ) : (
           <ClassicHand hand={bottom} places={at} playable={hand.playable} myTurn={hand.myTurn} picked={hand.picked} onTap={onTap} t={t} />
         )

@@ -1,5 +1,6 @@
 import { CLASSIC_CONFIG, legalPlays, lineEnds, type Hand, type RoundResult, type Seat, type Tile } from "@domino-poker/core/classic";
 import { tileEquals } from "@domino-poker/core";
+import { DEFAULT_AVATAR_ID } from "@domino-poker/shared";
 
 import { avatarUrl } from "../../auth/avatarUrl";
 import { placesOf, verdictOf, type Four, type HandPlay, type Person, type Place, type RoundRecord, type SeatLook, type ShownHand, type TableScene, type TableView } from "../scene";
@@ -20,9 +21,9 @@ export interface SeatWords {
 
 type Playing = Extract<HeldTable["view"]["phase"], { kind: "playing" }>;
 
-/** A person as the server names them, as the table draws them: their picture if they have one (a guest has none), no title. */
+/** A person as the server names them, as the table draws them: their picture, or for a guest (who has none) the default one; no title. */
 export function personOf(one: { readonly name: string; readonly avatar: string | null }): Person {
-  return { name: one.name, avatarUrl: one.avatar === null ? null : avatarUrl(one.avatar), title: null };
+  return { name: one.name, avatarUrl: avatarUrl(one.avatar ?? DEFAULT_AVATAR_ID), title: null };
 }
 
 /** Each seat of the room as the table shows it, in the room's seats; `autopilot` is the table's (A) marks while a match is on. */
