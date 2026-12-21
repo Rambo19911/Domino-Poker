@@ -8,8 +8,10 @@
  * the room protocol, untouched. A connection that did not name the capability
  * is never handed over, so it is never sent anything of the extension's.
  *
- * The Weekly Cup is the one extension there is. It is kept behind this so the
- * gateway holds no cup rule and the cup holds no socket.
+ * The gateway holds a list of them, each with its own capability and a prefix
+ * that is not a start of another's, so a frame belongs to one extension at
+ * most. The Weekly Cup is one; it is kept behind this so the gateway holds no
+ * cup rule and the cup holds no socket.
  */
 export interface GatewayExtension {
   readonly capability: string;

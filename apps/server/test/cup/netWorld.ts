@@ -6,6 +6,7 @@ import { CupTables, type CupTableOpening, type CupTableSink } from "../../src/cu
 import type { CupTableCheckpoint, CupTableInput } from "../../src/cup/CupTableHost.js";
 import { DisplayIdRegistry } from "../../src/identity/DisplayIdRegistry.js";
 import type { GatewayConnection } from "../../src/net/GatewayConnection.js";
+import type { GatewayExtension } from "../../src/net/GatewayExtension.js";
 import { CoreMessageRouter } from "../../src/net/messageRouter.js";
 import { WebSocketGateway, type MessageBudget } from "../../src/net/WebSocketGateway.js";
 import { RoomManager } from "../../src/rooms/RoomManager.js";
@@ -277,11 +278,14 @@ export class NetWorld {
    * `messageBudget`: how fast one connection may send; the gateway's own default
    * unless a test is about more requests than that. `tables`: the registry to
    * attach, for a test of whoever builds it; it must run on the clock it is given.
+   * `extension`: what the gateway is given instead of the bare tables, built
+   * around them, for a test of the cup's whole extension.
    */
   constructor(
     options: {
       readonly messageBudget?: MessageBudget;
       readonly tables?: (clock: FakeClock) => CupTables;
+      readonly extension?: (tables: CupTables, clock: FakeClock) => GatewayExtension;
       /** What the tables' chats mask words with, as the lobby's chat does. Default: nothing is masked. */
       readonly chatFilter?: (text: string) => string;
       /** The instant the world's clock starts at, for a test that is about a date. */
@@ -311,7 +315,7 @@ export class NetWorld {
           ? { userId: token.slice(9), username: this.usernames.get(token.slice(9)) ?? token.slice(9), avatar: "avatar-01", title: "student" }
           : undefined
     });
-    this.gateway.attach(this.tables);
+    this.gateway.attach(options.extension?.(this.tables, this.clock) ?? this.tables);
   }
 
   /** Opens a connection and finishes its handshake: signed in as `userId`, or as a guest. */

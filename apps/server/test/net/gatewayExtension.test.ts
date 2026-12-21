@@ -48,17 +48,33 @@ class FakeConnection implements GatewayConnection {
   }
 }
 
+interface ExtensionSpec {
+  readonly capability: string;
+  readonly messagePrefix: string;
+  readonly maxBufferedBytes: number;
+}
+
+const NOTES: ExtensionSpec = { capability: "notes1", messagePrefix: "NOTE_", maxBufferedBytes: 1000 };
+const TASKS: ExtensionSpec = { capability: "tasks1", messagePrefix: "TASK_", maxBufferedBytes: 3000 };
+
 class RecordingExtension implements GatewayExtension {
-  readonly capability = "notes1";
-  readonly messagePrefix = "NOTE_";
-  readonly maxBufferedBytes = 1000;
+  readonly capability: string;
+  readonly messagePrefix: string;
+  readonly maxBufferedBytes: number;
   readonly calls: string[] = [];
   readonly links: ExtensionLink[] = [];
   readonly frames: { readonly link: ExtensionLink; readonly frame: unknown }[] = [];
   /** What the connection had been sent by the time the extension was told of it. */
   seenAtConnect: string[] = [];
 
-  constructor(private readonly peek: () => string[] = () => []) {}
+  constructor(
+    private readonly peek: () => string[] = () => [],
+    spec: ExtensionSpec = NOTES
+  ) {
+    this.capability = spec.capability;
+    this.messagePrefix = spec.messagePrefix;
+    this.maxBufferedBytes = spec.maxBufferedBytes;
+  }
 
   connected(link: ExtensionLink): void {
     this.calls.push(`connected ${link.connectionId}`);
@@ -395,5 +411,147 @@ describe("a connection of the extension that ends", () => {
 
     expect(extension.calls).toEqual(["connected c1", "connected c2", "disconnected c1"]);
     expect(old.closedWith?.code).toBe(4003);
+  });
+});
+
+describe("two extensions side by side", () => {
+  function twoExtensions(): { readonly net: Net; readonly notes: RecordingExtension; readonly tasks: RecordingExtension } {
+    const notes = new RecordingExtension();
+    const tasks = new RecordingExtension(() => [], TASKS);
+    const net = makeNet(notes);
+    net.gateway.attach(tasks);
+    return { net, notes, tasks };
+  }
+
+  it("each is handed only the connections that named it and reads only its own frames", async () => {
+    const { net, notes, tasks } = twoExtensions();
+    const both = await connect(net, "c1", { userId: "ann", capabilities: ["notes1", "tasks1"] });
+    const onlyNotes = await connect(net, "c2", { userId: "ben", capabilities: ["notes1"] });
+    const onlyTasks = await connect(net, "c3", { userId: "cid", capabilities: ["tasks1"] });
+    const sentBefore = new Map([both, onlyNotes, onlyTasks].map((conn) => [conn, conn.frames.length]));
+    const answers = (conn: FakeConnection): string[] => conn.types().slice(sentBefore.get(conn));
+
+    for (const conn of [both, onlyNotes, onlyTasks]) {
+      net.gateway.message(conn, JSON.stringify({ type: "NOTE_ADD", from: conn.id }));
+      net.gateway.message(conn, JSON.stringify({ type: "TASK_ADD", from: conn.id }));
+      net.gateway.message(conn, JSON.stringify({ type: "PING", clientTime: 5 }));
+    }
+
+    expect(notes.calls).toEqual(["connected c1", "connected c2"]);
+    expect(tasks.calls).toEqual(["connected c1", "connected c3"]);
+    expect(notes.frames).toEqual([
+      { link: notes.linkOf(both), frame: { type: "NOTE_ADD", from: "c1" } },
+      { link: notes.linkOf(onlyNotes), frame: { type: "NOTE_ADD", from: "c2" } }
+    ]);
+    expect(tasks.frames).toEqual([
+      { link: tasks.linkOf(both), frame: { type: "TASK_ADD", from: "c1" } },
+      { link: tasks.linkOf(onlyTasks), frame: { type: "TASK_ADD", from: "c3" } }
+    ]);
+    expect(answers(both)).toEqual(["PONG"]);
+    expect(answers(onlyNotes)).toEqual(["ERROR", "PONG"]);
+    expect(answers(onlyTasks)).toEqual(["ERROR", "PONG"]);
+  });
+
+  it("each holds the connection by its own link, sends under its own limit, and both hear it go once", async () => {
+    const { net, notes, tasks } = twoExtensions();
+    const conn = await connect(net, "c1", { userId: "ann", capabilities: ["notes1", "tasks1"] });
+    const sentBefore = conn.frames.length;
+    expect(notes.linkOf(conn)).not.toBe(tasks.linkOf(conn));
+
+    conn.buffered = 2000;
+    tasks.linkOf(conn).send('{"type":"TASK_SAVED"}');
+    expect(conn.frames.slice(sentBefore)).toEqual(['{"type":"TASK_SAVED"}']);
+    expect(conn.closedWith).toBeUndefined();
+
+    notes.linkOf(conn).send('{"type":"NOTE_SAVED"}');
+    expect(conn.closedWith).toEqual({ code: 4007, reason: "resync" });
+    expect(notes.calls).toEqual(["connected c1", "disconnected c1"]);
+    expect(tasks.calls).toEqual(["connected c1", "disconnected c1"]);
+
+    tasks.linkOf(conn).send('{"type":"TASK_SAVED"}');
+    net.gateway.close(conn);
+    expect(conn.frames.slice(sentBefore)).toEqual(['{"type":"TASK_SAVED"}']);
+    expect(tasks.calls).toEqual(["connected c1", "disconnected c1"]);
+  });
+
+  it("are told of a connection in the order they were attached, and of its end in the same order", async () => {
+    const { net } = twoExtensions();
+    const heard: string[] = [];
+    const listen = (name: string, spec: ExtensionSpec): GatewayExtension => ({
+      ...spec,
+      connected: () => void heard.push(`${name} connected`),
+      message: () => undefined,
+      disconnected: () => void heard.push(`${name} disconnected`)
+    });
+    net.gateway.attach(listen("first", { capability: "a1", messagePrefix: "A_", maxBufferedBytes: 1 }));
+    net.gateway.attach(listen("second", { capability: "b1", messagePrefix: "B_", maxBufferedBytes: 1 }));
+
+    const conn = await connect(net, "c1", { userId: "ann", capabilities: ["b1", "a1"] });
+    net.gateway.close(conn);
+
+    expect(heard).toEqual(["first connected", "second connected", "first disconnected", "second disconnected"]);
+  });
+
+  it("a connection the first closes as it greets it is never handed to the second", async () => {
+    const { net, notes, tasks } = twoExtensions();
+    const greet = notes.connected.bind(notes);
+    notes.connected = (link) => {
+      greet(link);
+      link.send('{"type":"NOTE_HELLO"}');
+    };
+    const conn = new FakeConnection("c1");
+    conn.buffered = 1001;
+    net.gateway.open(conn);
+    net.gateway.message(conn, hello("client-1", { authToken: "token-of-ann", capabilities: ["notes1", "tasks1"] }));
+
+    await vi.waitFor(() => expect(conn.closedWith).toEqual({ code: 4007, reason: "resync" }));
+    expect(notes.calls).toEqual(["connected c1", "disconnected c1"]);
+    expect(tasks.calls).toEqual([]);
+  });
+
+  it("a prefix that is not a start of the other is a different family", async () => {
+    const { net, notes } = twoExtensions();
+    const near = new RecordingExtension(() => [], { capability: "noted1", messagePrefix: "NOTES", maxBufferedBytes: 1 });
+    net.gateway.attach(near);
+    const conn = await connect(net, "c1", { userId: "ann", capabilities: ["notes1", "noted1"] });
+
+    net.gateway.message(conn, JSON.stringify({ type: "NOTES_ADD" }));
+    net.gateway.message(conn, JSON.stringify({ type: "NOTE_ADD" }));
+
+    expect(near.frames.map(({ frame }) => frame)).toEqual([{ type: "NOTES_ADD" }]);
+    expect(notes.frames.map(({ frame }) => frame)).toEqual([{ type: "NOTE_ADD" }]);
+  });
+});
+
+describe("an extension that would be ambiguous", () => {
+  const cases: readonly { readonly name: string; readonly spec: ExtensionSpec; readonly error: RegExp }[] = [
+    { name: "the same prefix", spec: { ...TASKS, messagePrefix: "NOTE_" }, error: /"NOTE_" overlaps "NOTE_" of notes1/ },
+    { name: "a longer prefix that starts with one there is", spec: { ...TASKS, messagePrefix: "NOTE_X" }, error: /"NOTE_X" overlaps "NOTE_" of notes1/ },
+    { name: "a shorter prefix that one there is starts with", spec: { ...TASKS, messagePrefix: "NOTE" }, error: /"NOTE" overlaps "NOTE_" of notes1/ },
+    { name: "the same capability", spec: { ...TASKS, capability: "notes1" }, error: /capability notes1 is already attached/ },
+    { name: "an empty prefix", spec: { ...TASKS, messagePrefix: "" }, error: /tasks1 has no message prefix/ }
+  ];
+
+  for (const { name, spec, error } of cases) {
+    it(`is refused when it is attached: ${name}`, async () => {
+      const notes = new RecordingExtension();
+      const refused = new RecordingExtension(() => [], spec);
+      const net = makeNet(notes);
+
+      expect(() => net.gateway.attach(refused)).toThrow(error);
+
+      const conn = await connect(net, "c1", { userId: "ann", capabilities: ["notes1", "tasks1"] });
+      net.gateway.message(conn, JSON.stringify({ type: "NOTE_ADD" }));
+      net.gateway.message(conn, JSON.stringify({ type: "TASK_ADD" }));
+      expect(refused.calls).toEqual([]);
+      expect(refused.frames).toEqual([]);
+      expect(notes.frames.map(({ frame }) => frame)).toEqual([{ type: "NOTE_ADD" }]);
+    });
+  }
+
+  it("an empty prefix is refused even as the only one", () => {
+    const net = makeNet(undefined);
+
+    expect(() => net.gateway.attach(new RecordingExtension(() => [], { ...NOTES, messagePrefix: "" }))).toThrow(/notes1 has no message prefix/);
   });
 });

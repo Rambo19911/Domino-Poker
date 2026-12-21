@@ -367,10 +367,10 @@ describeIfPostgres("CUP_MODE on PostgreSQL", () => {
         if (module === undefined) throw new Error("the module was not mounted");
         modules.push(module);
         return module.tables;
-      }
+      },
+      extension: () => modules[0]!.extension
     });
     const module = modules[0]!;
-    net.gateway.attach(module.extension);
     const server = serverWith(module);
     const base = await listen(server);
     try {

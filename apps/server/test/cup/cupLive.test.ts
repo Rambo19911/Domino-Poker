@@ -118,12 +118,16 @@ describe("the cup's live topics over the socket", () => {
   let steps: (() => void)[];
 
   beforeEach(() => {
-    world = new NetWorld({ startAt: START + 60_000 });
     rows = new Rows();
     logged = [];
     steps = [];
-    live = new CupLive({ ...rows.deps(), tables: world.tables, clock: world.clock.now, log: (line) => logged.push(line), defer: (step) => steps.push(step) });
-    world.gateway.attach(cupGateway(world.tables, live));
+    world = new NetWorld({
+      startAt: START + 60_000,
+      extension: (tables, clock) => {
+        live = new CupLive({ ...rows.deps(), tables, clock: clock.now, log: (line) => logged.push(line), defer: (step) => steps.push(step) });
+        return cupGateway(tables, live);
+      }
+    });
   });
 
   const messages = (client: Client): Message[] =>

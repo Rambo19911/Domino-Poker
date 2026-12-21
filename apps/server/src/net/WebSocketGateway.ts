@@ -39,8 +39,14 @@ interface ConnectionContext {
   rejectedInARow: number;
   /** What the client named in HELLO `capabilities`. */
   capabilities: readonly string[];
-  /** There while the connection is handed over to the extension. */
-  link: ExtensionLink | undefined;
+  /** Each extension the connection is handed over to, in the order they were attached. */
+  readonly handovers: Handover[];
+}
+
+/** A connection as one extension holds it. */
+interface Handover {
+  readonly extension: GatewayExtension;
+  readonly link: ExtensionLink;
 }
 
 /**
@@ -130,7 +136,7 @@ export class WebSocketGateway implements GatewayHub {
   private readonly resolveAuth: AuthResolver | undefined;
   private readonly isUserBanned: ((userId: string) => Promise<boolean>) | undefined;
   private readonly messageBudget: MessageBudget;
-  private extension: GatewayExtension | undefined;
+  private readonly extensions: GatewayExtension[] = [];
 
   constructor(options: WebSocketGatewayOptions) {
     this.clock = options.clock;
@@ -154,12 +160,18 @@ export class WebSocketGateway implements GatewayHub {
   }
 
   /**
-   * Gives the gateway its extension: from here on, connections that name its
-   * capability in HELLO are handed to it. Called once as the server is built,
-   * before any connection is open.
+   * Adds an extension: from here on, connections that name its capability in
+   * HELLO are handed to it. Called once per extension as the server is built,
+   * before any connection is open. An extension whose capability is taken, or
+   * whose prefix would claim another's frames, is refused with an error, so a
+   * server that mounts two such never starts.
    */
   attach(extension: GatewayExtension): void {
-    this.extension = extension;
+    const refusal = whyRefused(this.extensions, extension);
+    if (refusal !== undefined) {
+      throw new Error(`[gateway] cannot attach the extension: ${refusal}`);
+    }
+    this.extensions.push(extension);
   }
 
   /** Jauns savienojums (vēl bez identitātes — gaida HELLO). */
@@ -173,7 +185,7 @@ export class WebSocketGateway implements GatewayHub {
       budget: createTokenBucket(this.messageBudget.burst, this.clock()),
       rejectedInARow: 0,
       capabilities: [],
-      link: undefined
+      handovers: []
     });
   }
 
@@ -189,8 +201,9 @@ export class WebSocketGateway implements GatewayHub {
     }
 
     const json = parseJson(raw);
-    if (ctx.link !== undefined && this.extension !== undefined && isFrameOf(this.extension, json)) {
-      this.extension.message(ctx.link, json);
+    const handover = ctx.handovers.find(({ extension }) => isFrameOf(extension, json));
+    if (handover !== undefined) {
+      handover.extension.message(handover.link, json);
       return;
     }
 
@@ -350,8 +363,8 @@ export class WebSocketGateway implements GatewayHub {
     if (options.closeSocket) {
       ctx.conn.close(options.code, options.reason);
     }
-    if (ctx.link !== undefined) {
-      this.extension?.disconnected(ctx.link);
+    for (const { extension, link } of ctx.handovers) {
+      extension.disconnected(link);
     }
     // Tikai handshake pabeigušie ietekmē onlineCount → tikai tad izsūtām.
     // Ja spēlētājam vēl ir aktīvs socket (šis tika AIZSTĀTS ar jaunāku), tad viņš
@@ -672,16 +685,34 @@ export class WebSocketGateway implements GatewayHub {
   }
 
   /**
-   * Hands a connection that named the extension's capability to the extension.
-   * Its link sends raw frames, so a transport that cannot is left out.
+   * Hands a connection to each extension whose capability it named, in the
+   * order they were attached. A link sends raw frames, so a transport that
+   * cannot is left out. An extension that closes the connection as it is
+   * handed over (a send over its limit) ends the hand over: the extensions
+   * after it are never told of a connection already gone.
    */
   private handOver(ctx: ConnectionContext, identity: SessionIdentity): void {
-    const extension = this.extension;
     const sendSerialized = ctx.conn.sendSerialized?.bind(ctx.conn);
-    if (extension === undefined || sendSerialized === undefined || !ctx.capabilities.includes(extension.capability)) {
+    if (sendSerialized === undefined) {
       return;
     }
-    ctx.link = {
+    for (const extension of this.extensions) {
+      if (ctx.state !== "connected") {
+        return;
+      }
+      if (ctx.capabilities.includes(extension.capability)) {
+        this.handOverTo(ctx, identity, extension, sendSerialized);
+      }
+    }
+  }
+
+  private handOverTo(
+    ctx: ConnectionContext,
+    identity: SessionIdentity,
+    extension: GatewayExtension,
+    sendSerialized: (payload: string) => void
+  ): void {
+    const link: ExtensionLink = {
       connectionId: ctx.conn.id,
       userId: identity.userId,
       displayId: identity.displayId,
@@ -696,7 +727,8 @@ export class WebSocketGateway implements GatewayHub {
         sendSerialized(payload);
       }
     };
-    extension.connected(ctx.link);
+    ctx.handovers.push({ extension, link });
+    extension.connected(link);
   }
 
   /**
@@ -773,6 +805,26 @@ function parseJson(raw: string): unknown {
 function safeParse(json: unknown): ParseResult {
   const result = parseClientMessage(json);
   return result.success ? { ok: true, message: result.message } : { ok: false };
+}
+
+/**
+ * Why the extension cannot join those attached, or `undefined` if it can. A
+ * frame goes to the one extension whose prefix its `type` starts with, so no
+ * prefix may be empty or a start of another; a capability names one extension.
+ */
+function whyRefused(attached: readonly GatewayExtension[], candidate: GatewayExtension): string | undefined {
+  if (candidate.messagePrefix === "") {
+    return `${candidate.capability} has no message prefix`;
+  }
+  for (const other of attached) {
+    if (other.capability === candidate.capability) {
+      return `the capability ${candidate.capability} is already attached`;
+    }
+    if (other.messagePrefix.startsWith(candidate.messagePrefix) || candidate.messagePrefix.startsWith(other.messagePrefix)) {
+      return `the prefix "${candidate.messagePrefix}" overlaps "${other.messagePrefix}" of ${other.capability}`;
+    }
+  }
+  return undefined;
 }
 
 /** Whether a parsed frame is the extension's to read: an object whose `type` starts with its prefix. */

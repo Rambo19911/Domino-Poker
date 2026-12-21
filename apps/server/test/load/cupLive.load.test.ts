@@ -50,7 +50,17 @@ describe.skipIf(!(CLIENTS > 0 && DATABASE !== undefined))("load: the cup's live 
     const schema = await createTestSchema("cup_load");
     const storage = await PostgresStorage.open(schema.url);
     const store = PostgresCupStore.open(schema.url);
-    const net = new NetWorld({ startAt: WEDNESDAY });
+    const built: { live?: CupLive } = {};
+    const net: NetWorld = new NetWorld({
+      startAt: WEDNESDAY,
+      // The gateway gets the cup's whole extension, as `index.ts` attaches it.
+      extension: (tables, worldClock) => {
+        built.live = new CupLive({ store, rows: store.live, balance: (userId) => wallet.getBalance(userId), tables, clock: worldClock.now, log: (line) => console.log(line) });
+        return cupGateway(tables, built.live);
+      }
+    });
+    const live = built.live;
+    if (live === undefined) throw new Error("the cup's extension was not built");
     const clock = net.clock.now;
     const wallet = new WalletService({ coins: storage, clock });
     const fresh = cup.newCup(WEDNESDAY);
@@ -88,8 +98,6 @@ describe.skipIf(!(CLIENTS > 0 && DATABASE !== undefined))("load: the cup's live 
     };
     const stage0 = await openStage(0);
 
-    const live = new CupLive({ store, rows: store.live, balance: (userId) => wallet.getBalance(userId), tables: net.tables, clock, log: (line) => console.log(line) });
-    net.gateway.attach(cupGateway(net.tables, live));
     const server = createServer();
     attachWebSocketGateway(server, net.gateway);
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
