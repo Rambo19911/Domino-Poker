@@ -1,0 +1,115 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
+
+// A whole Classic Domino match against three Easy bots to 50, played by clicking as a
+// player does, on a computer and on an upright phone. The match is dealt from a seed
+// in the address, so it is the same match every run. The page's clock is the test's,
+// so the bots' pauses pass at once; the bots' moves still come from their Worker,
+// which counts the moves it answered.
+
+test.skip(!CLASSIC_RUN, CLASSIC_RUN_NOTE);
+
+const SIZES = [
+  { name: "computer", width: 1280, height: 720, phone: false },
+  { name: "phone", width: 390, height: 844, phone: true }
+] as const;
+
+/** The moves the bots' Worker answered, read from inside the Worker. */
+async function workerMoves(page: Page): Promise<number> {
+  const counts = await Promise.all(
+    page.workers().map((worker) =>
+      worker.evaluate(() => (self as unknown as { classicMovesAnswered?: number }).classicMovesAnswered ?? 0)
+    )
+  );
+  return counts.reduce((sum, count) => sum + count, 0);
+}
+
+/** Every box on the table that must not cover another, as [name, box]. */
+async function boxes(table: Locator): Promise<[string, { x: number; y: number; width: number; height: number }][]> {
+  const found: [string, { x: number; y: number; width: number; height: number }][] = [];
+  for (const selector of [".classicProfile", ".classicHandTile", ".classicPanel", ".classicPill", ".classicVerdict", ".classicLeave", ".classicRoundNo"]) {
+    for (const one of await table.locator(selector).all()) {
+      const box = await one.boundingBox();
+      if (box !== null) found.push([selector, box]);
+    }
+  }
+  return found;
+}
+
+function overlaps(list: [string, { x: number; y: number; width: number; height: number }][]): string[] {
+  const out: string[] = [];
+  list.forEach(([a, p], i) =>
+    list.slice(i + 1).forEach(([b, q]) => {
+      const x = Math.min(p.x + p.width, q.x + q.width) - Math.max(p.x, q.x);
+      const y = Math.min(p.y + p.height, q.y + q.height) - Math.max(p.y, q.y);
+      if (x > 0.5 && y > 0.5) out.push(`${a} × ${b}`);
+    })
+  );
+  return out;
+}
+
+for (const size of SIZES) {
+  test(`a whole Easy match to 50 on a ${size.name}, the bots thinking in their Worker`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const errors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.clock.install();
+    await page.goto("/#classic=e2e-match-1");
+
+    await expect(page.getByRole("heading", { name: "Classic Domino" })).toBeVisible();
+    await page.getByRole("button", { name: "Easy" }).click();
+    await page.getByRole("button", { name: "50", exact: true }).click();
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+
+    // The table for this window, never the first frame of another.
+    const table = page.locator(size.phone ? "main.classicScreen[data-phone]" : "main.classicScreen:not([data-phone])");
+    await expect(table).toBeVisible();
+    await expect(table.getByText("first to 50", { exact: true })).toHaveCount(1);
+
+    const result = page.getByRole("dialog");
+    let rounds = 0;
+    let myTiles = 0;
+    let seenOverlaps: string[] = [];
+    for (let step = 0; step < 3000 && !(await result.isVisible()); step++) {
+      const next = table.getByRole("button", { name: /^(Next round|See the result)$/u });
+      const slot = table.getByRole("button", { name: "Place at the left end" });
+      const mine = table.locator(".classicHandTile.can");
+      if (await next.isVisible()) {
+        rounds += 1;
+        seenOverlaps = seenOverlaps.concat(overlaps(await boxes(table)));
+        await next.click();
+      } else if (await slot.isVisible()) {
+        await slot.click();
+      } else if ((await mine.count()) > 0) {
+        if (myTiles % 5 === 0) seenOverlaps = seenOverlaps.concat(overlaps(await boxes(table)));
+        myTiles += 1;
+        await mine.first().click();
+      } else {
+        await page.clock.runFor(400);
+      }
+    }
+
+    await expect(result.getByRole("heading", { name: "Game over" })).toBeVisible();
+    const totals = await result.locator(".finalScores dd").allTextContents();
+    expect(totals).toHaveLength(4);
+    const numbers = totals.map(Number);
+    expect(numbers[0]).toBeGreaterThanOrEqual(50);
+    expect([...numbers].sort((a, b) => b - a)).toEqual(numbers);
+    expect(rounds).toBeGreaterThan(0);
+    expect(myTiles).toBeGreaterThan(0);
+    expect(seenOverlaps).toEqual([]);
+    expect(await workerMoves(page)).toBeGreaterThan(5);
+
+    // Back to the lobby: the address is the lobby's again.
+    await result.getByRole("button", { name: "Back to lobby" }).click();
+    await expect(page.locator(".lobbyContent")).toBeVisible();
+    await expect(page.locator(".classicScreen")).toHaveCount(0);
+    expect(await page.evaluate(() => window.location.hash)).toBe("");
+    expect(errors).toEqual([]);
+  });
+}

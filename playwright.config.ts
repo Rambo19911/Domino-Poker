@@ -10,10 +10,14 @@ const chromiumPath = process.env.PW_CHROMIUM_PATH;
 // specs run in a run of their own, CUP_E2E=1, against a client built with the cup
 // on and with the server's answers mocked; every other spec runs without it.
 const cupOn = process.env.CUP_E2E === "1";
+// Classic Domino likewise: its specs run in a run of their own, CLASSIC_E2E=1, against
+// a client built with it on; every other run checks that it is not there.
+const classicOn = process.env.CLASSIC_E2E === "1";
 const webEnv = {
   // The client finds the game server on port 4000 by itself; told only when it is elsewhere.
   ...(serverPort === 4000 ? {} : { NEXT_PUBLIC_MP_WS_URL: `ws://127.0.0.1:${serverPort}/ws` }),
-  ...(cupOn ? { NEXT_PUBLIC_CUP_MODE: "on" } : {})
+  ...(cupOn ? { NEXT_PUBLIC_CUP_MODE: "on" } : {}),
+  ...(classicOn ? { NEXT_PUBLIC_CLASSIC_MODE: "on" } : {})
 };
 
 export default defineConfig({
