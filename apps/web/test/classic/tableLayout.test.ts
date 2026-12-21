@@ -61,6 +61,8 @@ function moment(places: TablePlaces, roundOver: boolean): [string, Rect][] {
     named.push(["pill", pill(places)]);
     handRects(places).forEach((r, i) => named.push([`hand ${i}`, r]));
   }
+  // A first-game hint at the most it may take: beside the hand while a round is played, beside its result after.
+  named.push(["hint", roundOver ? places.hint.result : places.hint.play]);
   return named;
 }
 
@@ -116,6 +118,31 @@ describe("the table's places", () => {
       }
     });
   }
+
+  for (const [name, places] of tables) {
+    it(`${name}: a first-game hint has room for its words in both its places`, () => {
+      // A computer's hint is two lines beside its button; a phone's is a narrow column beside the player's seat.
+      const least = places.leave === null ? { w: 600, h: 60 } : { w: 120, h: 80 };
+      for (const place of [places.hint.play, places.hint.result]) {
+        expect(place.w).toBeGreaterThanOrEqual(least.w);
+        expect(place.h).toBeGreaterThanOrEqual(least.h);
+      }
+    });
+  }
+
+  it("puts a phone's hint beside the player's seat: right of it while the round is played, left of it beside the result, where the opened tiles are not", () => {
+    const places = phonePlaces(390, 844);
+    expect(places.hint.play.x).toBeGreaterThan(places.me.x + places.me.w);
+    expect(places.hint.result.x + places.hint.result.w).toBeLessThan(places.me.x);
+    expect(places.hint.play.y).toBeGreaterThan(places.hand.y + 2 * places.hand.tile);
+  });
+
+  it("puts a computer's hint under the hand, in the middle of it", () => {
+    const { play, result } = DESKTOP.hint;
+    expect(result).toEqual(play);
+    expect(play.x + play.w / 2).toBeCloseTo(DESKTOP.hand.cx, 5);
+    expect(play.y).toBeGreaterThan(DESKTOP.hand.y + 2 * DESKTOP.hand.tile);
+  });
 
   it("is the prototype's phone table at 390×844", () => {
     const places = phonePlaces(390, 844);
@@ -212,6 +239,20 @@ describe("the table's places", () => {
           "y": 415.91,
         },
         "height": 568,
+        "hint": {
+          "play": {
+            "h": 84.8,
+            "w": 123.66,
+            "x": 192.3,
+            "y": 480.51,
+          },
+          "result": {
+            "h": 84.8,
+            "w": 123.66,
+            "x": 4.04,
+            "y": 480.51,
+          },
+        },
         "k": 0.67,
         "leave": {
           "h": 18.84,
@@ -466,6 +507,20 @@ describe("the table's places", () => {
           "y": 591.38,
         },
         "height": 800,
+        "hint": {
+          "play": {
+            "h": 116.31,
+            "w": 130.15,
+            "x": 224.31,
+            "y": 680,
+          },
+          "result": {
+            "h": 116.31,
+            "w": 130.15,
+            "x": 5.54,
+            "y": 680,
+          },
+        },
         "k": 0.92,
         "leave": {
           "h": 25.85,

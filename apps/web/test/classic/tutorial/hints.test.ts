@@ -1,0 +1,214 @@
+import { describe, expect, it } from "vitest";
+
+import type { TableScene } from "../../../lib/classic/scene";
+import { spStep, type SpAction, type SpMatch } from "../../../lib/classic/spMatch";
+import { spScene } from "../../../lib/classic/spView";
+import { HINTS, hintPlace, openTutorial, tutorialStep, type Experience, type HintId, type Tutorial, type TutorialEvent } from "../../../lib/classic/tutorial/hints";
+import { blocking, goingOut, humanToPlay, tile } from "../fixtures";
+
+/**
+ * The first game's hints, told by the scenes a real match gives: the fixtures'
+ * matches stepped by the match's own step function and drawn by `spScene`.
+ */
+
+const ME = { name: "You", avatarUrl: null, title: null };
+const play = (match: SpMatch, ...actions: SpAction[]) => actions.reduce(spStep, match);
+/** The fixtures' matches are in round 3; `inRound` puts one in another round. */
+const inRound = (match: SpMatch, round: number): SpMatch => ({ ...match, game: { ...match.game, round } });
+const scene = (match: SpMatch, round = 1): TableScene => spScene(inRound(match, round), ME);
+
+const table = (shown: TableScene | null, experience: Experience = "new"): TutorialEvent => ({ type: "table", scene: shown, experience });
+const run = (...events: TutorialEvent[]): Tutorial => events.reduce(tutorialStep, openTutorial(false));
+const current = (tutorial: Tutorial): HintId | null => (tutorial.status === "running" ? tutorial.current : null);
+
+/** The player to play on the line 3-…-5, holding a tile that fits both ends. */
+const myTurn = scene(humanToPlay());
+/** The same turn with the tile that fits both ends picked: the table asks for its end. */
+const choosing = scene(play(humanToPlay(), { type: "tap", tile: tile(3, 5) }));
+/** The player has played 5-6, and AI 1 is to play. */
+const afterMyTile = scene(play(humanToPlay(), { type: "tap", tile: tile(5, 6) }));
+/** "Pass" is shown over the player. */
+const passing = scene({ ...humanToPlay(), beat: { kind: "pass", seats: [0] } });
+/** The player went out: the round's result is on the table. */
+const wentOut = scene(play(goingOut([0, 0, 0, 0]), { type: "tap", tile: tile(5, 6) }));
+/** The round was blocked and AI 1's hand was lowest. */
+const blockedRound = scene(play(blocking([tile(2, 2)]), { type: "tap", tile: tile(0, 3) }, ...Array<SpAction>(4).fill({ type: "passShown" })));
+/** The round was blocked and the lowest hand is shared: nobody won it. */
+const blockedTie = scene(play(blocking([tile(2, 2), tile(2, 6)]), { type: "tap", tile: tile(0, 3) }, ...Array<SpAction>(4).fill({ type: "passShown" })));
+/** The player to start a round: nothing lies on the table. */
+const leading: TableScene = { ...myTurn, view: { ...myTurn.view, line: [], ends: null } };
+/** A room's turn: the clock runs on the player's seat. */
+const onTheClock: TableScene = { ...myTurn, clock: { seat: 0, seconds: 17 } };
+
+describe("the fixtures are the moments they are named for", () => {
+  it("draws each moment as the table would", () => {
+    expect(myTurn.hand).toMatchObject({ myTurn: true, picked: null });
+    expect(choosing.hand.picked).toEqual(tile(3, 5));
+    expect(afterMyTile.hand.myTurn).toBe(false);
+    expect(passing.view.passing).toBe(0);
+    expect(wentOut.verdict?.kind).toBe("out");
+    expect(blockedRound.verdict?.kind).toBe("blocked");
+    expect(blockedTie.verdict?.kind).toBe("blockedTie");
+  });
+});
+
+describe("the hint of the moment", () => {
+  it("says which tiles can be played on the player's first turn with a line on the table", () => {
+    expect(run(table(myTurn))).toEqual({ status: "running", seen: [], current: "play" });
+  });
+
+  it("does not say a tile must match an end when the player starts a round on an empty table", () => {
+    expect(current(run(table(leading)))).toBeNull();
+  });
+
+  it("explains the choice of an end the first time a picked tile fits both", () => {
+    expect(current(run(table(choosing)))).toBe("chooseEnd");
+  });
+
+  it("explains a pass the first time the player's turn is passed", () => {
+    expect(current(run(table(passing)))).toBe("pass");
+  });
+
+  it("explains where the round's points come from when someone has gone out", () => {
+    expect(current(run(table(wentOut)))).toBe("roundWon");
+  });
+
+  it("explains a blocked round, with a winner or without one", () => {
+    expect(current(run(table(blockedRound)))).toBe("blocked");
+    expect(current(run(table(blockedTie)))).toBe("blocked");
+  });
+
+  it("says what the match is played to once a second round is on, while the player waits", () => {
+    expect(current(run(table(scene(play(humanToPlay(), { type: "tap", tile: tile(5, 6) }), 2))))).toBe("target");
+    expect(current(run(table(afterMyTile)))).toBeNull();
+  });
+
+  it("explains the turn's clock where one runs on the player's seat: in a room, never against the computer", () => {
+    const seenPlay = run(table(onTheClock), { type: "expire", hint: "play" });
+    expect(current(seenPlay)).toBeNull();
+    expect(current(tutorialStep(seenPlay, table(onTheClock)))).toBe("clock");
+    const noClock = run(table(myTurn), { type: "expire", hint: "play" }, table(myTurn));
+    expect(current(noClock)).toBeNull();
+  });
+
+  it("offers the hints of one moment in their order: how to play before the clock", () => {
+    expect(current(run(table(onTheClock)))).toBe("play");
+    expect(HINTS.indexOf("play")).toBeLessThan(HINTS.indexOf("clock"));
+  });
+});
+
+describe("a hint goes when its moment is over", () => {
+  it("closes the hint on playing when the player has played, and never shows it again", () => {
+    const played = run(table(myTurn), table(afterMyTile));
+    expect(played).toEqual({ status: "running", seen: ["play"], current: null });
+    expect(current(tutorialStep(played, table(myTurn)))).toBeNull();
+  });
+
+  it("gives way to the choice of an end when the player picks a tile that fits both, and does not come back", () => {
+    const picked = run(table(myTurn), table(choosing));
+    expect(picked).toEqual({ status: "running", seen: ["play"], current: "chooseEnd" });
+    expect(tutorialStep(picked, table(myTurn))).toEqual({ status: "running", seen: ["play", "chooseEnd"], current: null });
+  });
+
+  it("keeps the hint on a pass while the others play, until the player's next turn", () => {
+    const others = run(table(passing), table(afterMyTile));
+    expect(current(others)).toBe("pass");
+    expect(tutorialStep(others, table(afterMyTile))).toBe(others);
+    // The next turn's own hint takes its place.
+    expect(tutorialStep(others, table(myTurn))).toEqual({ status: "running", seen: ["pass"], current: "play" });
+  });
+
+  it("closes the hint on a pass when the round ends, for the result's own", () => {
+    expect(run(table(passing), table(wentOut))).toEqual({ status: "running", seen: ["pass"], current: "roundWon" });
+  });
+
+  it("closes the result's hint when the next round is dealt", () => {
+    const next = run(table(wentOut), table(scene(humanToPlay(), 2)));
+    expect(next).toMatchObject({ seen: ["roundWon"] });
+    expect(current(next)).not.toBe("roundWon");
+  });
+
+  it("keeps the hint on the match's points through the player's turn, until the round ends", () => {
+    const waiting = scene(play(humanToPlay(), { type: "tap", tile: tile(5, 6) }), 2);
+    const shown = run(table(myTurn), table(waiting));
+    expect(current(shown)).toBe("target");
+    expect(current(tutorialStep(shown, table(scene(humanToPlay(), 2))))).toBe("target");
+    expect(current(tutorialStep(shown, table(wentOut)))).toBe("roundWon");
+  });
+
+  it("closes a hint whose time is up, and only that one", () => {
+    const shown = run(table(myTurn));
+    expect(tutorialStep(shown, { type: "expire", hint: "pass" })).toBe(shown);
+    expect(tutorialStep(shown, { type: "expire", hint: "play" })).toEqual({ status: "running", seen: ["play"], current: null });
+  });
+
+  it("shows one hint at a time: the next one waits for the table to be free", () => {
+    const busy = run(table(passing), table(scene(play(humanToPlay(), { type: "tap", tile: tile(5, 6) }), 2)));
+    expect(current(busy)).toBe("pass");
+    const free = tutorialStep(busy, { type: "expire", hint: "pass" });
+    expect(current(free)).toBeNull();
+    expect(current(tutorialStep(free, table(scene(play(humanToPlay(), { type: "tap", tile: tile(5, 6) }), 2))))).toBe("target");
+  });
+
+  it("changes nothing while the table shows the same moment", () => {
+    const shown = run(table(myTurn));
+    expect(tutorialStep(shown, table(myTurn))).toBe(shown);
+  });
+});
+
+describe("the first match, and only it", () => {
+  it("is over from the start in a browser that has been through a first match", () => {
+    const used = openTutorial(true);
+    expect(used).toEqual({ status: "over" });
+    expect(tutorialStep(used, table(myTurn))).toBe(used);
+  });
+
+  it("waits, unused, while no match of the player's is on the table", () => {
+    expect(run(table(null))).toEqual({ status: "idle" });
+  });
+
+  it("is not for one who watches a table, and is not used up by watching", () => {
+    expect(run(table({ ...myTurn, self: false }))).toEqual({ status: "idle" });
+  });
+
+  it("is on from the match's first moment, hint or none", () => {
+    expect(run(table(afterMyTile))).toEqual({ status: "running", seen: [], current: null });
+  });
+
+  it("ends for good when the match's result is shown", () => {
+    const over = run(table(myTurn), table(null));
+    expect(over).toEqual({ status: "over" });
+    expect(tutorialStep(over, table(myTurn))).toBe(over);
+  });
+
+  it("ends for good when the player skips it", () => {
+    const skipped = run(table(myTurn), { type: "skip" });
+    expect(skipped).toEqual({ status: "over" });
+    expect(tutorialStep(skipped, table(wentOut))).toBe(skipped);
+    expect(tutorialStep(skipped, { type: "expire", hint: "play" })).toBe(skipped);
+  });
+});
+
+describe("an account that has played before", () => {
+  it("shows nothing and starts nothing while the account's games are being asked for", () => {
+    expect(run(table(myTurn, "asking"))).toEqual({ status: "idle" });
+  });
+
+  it("starts with the hint of the moment once the account turns out to be new", () => {
+    expect(current(run(table(myTurn, "asking"), table(myTurn, "new")))).toBe("play");
+  });
+
+  it("never runs for an account with Classic games, and stops at once if the answer came late", () => {
+    expect(run(table(myTurn, "asking"), table(myTurn, "played"))).toEqual({ status: "over" });
+    expect(run(table(myTurn, "new"), table(myTurn, "played"))).toEqual({ status: "over" });
+    expect(run(table(null, "played"))).toEqual({ status: "over" });
+  });
+});
+
+describe("where a hint stands", () => {
+  it("is beside the hand while the round is played and beside the result while that is shown", () => {
+    expect(hintPlace(myTurn)).toBe("play");
+    expect(hintPlace(wentOut)).toBe("result");
+    expect(hintPlace(blockedTie)).toBe("result");
+  });
+});

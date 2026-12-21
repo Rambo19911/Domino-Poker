@@ -57,6 +57,11 @@ export interface TablePlaces {
   readonly line: LineBox;
   /** The emblem behind the line. */
   readonly emblem: Rect;
+  /**
+   * Where a first-game hint stands, covering nothing: its top-left corner, its width, and the most it may be
+   * high. `play`: while a round is played; `result`: while its result is shown, in the hand's place.
+   */
+  readonly hint: { readonly play: Rect; readonly result: Rect };
   /** The phone's big round number, left of the panel; none on a computer (the panel's header says it). */
   readonly roundNo: Rect | null;
   /** The phone's leave button; on a computer it is with the other controls in the corner. */
@@ -88,6 +93,9 @@ function stack(first: Rect, dx: number, dy: number, align: Stack["align"], lying
 function rowStart(cx: number, w: number, gap: number): number {
   return cx - (7 * w + 6 * gap) / 2;
 }
+
+/** A computer's hint: under the hand (and the result that takes its place), in the middle of it, down to the stage's edge. */
+const DESKTOP_HINT = rect(HAND_CX - 380, 1000, 760, 72);
 
 /**
  * The computer table on the Domino Poker stage: the seats of `PlayerSeat` (profiles
@@ -123,6 +131,7 @@ export const DESKTOP: TablePlaces = {
   panel: { x: 1360, y: 128, w: 500, bottom: STAGE_H - 40 },
   line: { x0: 194 * P, y0: 220 * P, x1: 814 * P, y1: 572 * P, maxTile: 40 * P, minTile: 16 * P },
   emblem: rect(504 * P - 165 * P, 396 * P - 165 * P, 330 * P, 330 * P),
+  hint: { play: DESKTOP_HINT, result: DESKTOP_HINT },
   roundNo: null,
   leave: null,
   k: 1
@@ -146,6 +155,10 @@ export function phonePlaces(width: number, height: number): TablePlaces {
   const lineTop = 256 * k;
   const lineBottom = height - 240 * k;
   const emblem = 250 * k;
+  // A hint stands beside the player's seat, from under the hand to the screen's edge: right of the seat while
+  // the round is played ("Your turn" is on its left), left of it beside the result (the opened tiles are on its right).
+  const hintW = Math.min(cx - 54 * k, 200 * k);
+  const hint = (x: number): Rect => rect(x, height - 130 * k, hintW, 126 * k);
   return {
     width,
     height,
@@ -158,6 +171,7 @@ export function phonePlaces(width: number, height: number): TablePlaces {
     panel: { x: 67 * k, y: 19 * k, w: width - 131 * k, bottom: 128 * k },
     line: { x0: 12 * k, y0: lineTop, x1: width - 12 * k, y1: lineBottom, maxTile: 32 * k, minTile: PHONE_MIN_TILE },
     emblem: rect(cx - emblem / 2, (lineTop + lineBottom - emblem) / 2, emblem, emblem),
+    hint: { play: hint(cx + 48 * k), result: hint(cx - 48 * k - hintW) },
     roundNo: rect(12 * k, 34 * k, 50 * k, 50 * k),
     leave: rect(width - 52 * k, 16 * k, 44 * k, 28 * k),
     k
