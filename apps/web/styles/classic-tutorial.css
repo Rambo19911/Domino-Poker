@@ -45,6 +45,7 @@
 }
 
 .classicHintSkip {
+  position: relative;
   flex: none;
   min-height: 30px;
   padding: 0 14px;
@@ -57,6 +58,13 @@
   white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
+}
+
+/* What a finger has for it, more than is drawn: mostly under it, for the hand is over it. */
+.classicHintSkip::after {
+  content: "";
+  position: absolute;
+  inset: -8px -8px -28px;
 }
 
 .classicHintSkip:hover,
@@ -124,6 +132,10 @@
   line-height: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+.classicPhone .classicHintSkip::after {
+  inset: -15px calc(-6px * var(--k));
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -80,8 +80,8 @@ async function untilRoundOver(page: Page): Promise<void> {
   await expect(next).toBeVisible();
 }
 
-/** What of the table the hint's bubble or its button lies over, and what takes a click in the bubble's middle. */
-async function inTheWay(page: Page): Promise<{ covered: string[]; offScreen: boolean; clickTaker: boolean; focusTaken: boolean }> {
+/** What of the table the hint's bubble or its button lies over or takes a tap from, and what takes a click in the bubble's middle. */
+async function inTheWay(page: Page): Promise<{ covered: string[]; tapsTaken: string[]; offScreen: boolean; clickTaker: boolean; focusTaken: boolean }> {
   return page.evaluate((table) => {
     const box = (element: Element) => element.getBoundingClientRect();
     const hint = document.querySelector(".classicHint")!;
@@ -93,11 +93,34 @@ async function inTheWay(page: Page): Promise<{ covered: string[]; offScreen: boo
         parts.some((part) => Math.min(part.right, other.right) - Math.max(part.left, other.left) > 0.5 && Math.min(part.bottom, other.bottom) - Math.max(part.top, other.top) > 0.5)
       )
     );
+    // The button answers a finger beyond what is drawn of it: not where something of the table would.
+    const skip = hint.querySelector(".classicHintSkip");
+    const tapsTaken = table.filter((selector) =>
+      [...document.querySelectorAll(selector)].map(box).some((other) =>
+        [other.left + 1, (other.left + other.right) / 2, other.right - 1].some((x) =>
+          [other.top + 1, (other.top + other.bottom) / 2, other.bottom - 1].some((y) => document.elementFromPoint(x, y) === skip)
+        )
+      )
+    );
     const offScreen = parts.some((part) => part.left < 0 || part.top < 0 || part.right > window.innerWidth + 0.5 || part.bottom > window.innerHeight + 0.5);
     const words = box(hint.querySelector(".classicHintText")!);
     const under = document.elementFromPoint(words.left + words.width / 2, words.top + Math.min(words.height / 2, 6));
-    return { covered, offScreen, clickTaker: under !== null && hint.contains(under), focusTaken: hint.contains(document.activeElement) };
+    return { covered, tapsTaken, offScreen, clickTaker: under !== null && hint.contains(under), focusTaken: hint.contains(document.activeElement) };
   }, TABLE);
+}
+
+/** The room a finger has for "Skip tutorial", in window pixels: how far up, down, left and right of its middle a tap still reaches it. */
+async function fingerRoom(page: Page): Promise<{ width: number; height: number }> {
+  return page.getByRole("button", { name: "Skip tutorial" }).evaluate((button) => {
+    const box = button.getBoundingClientRect();
+    const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+    const reach = (dx: number, dy: number): number => {
+      let step = 0;
+      while (step < 200 && document.elementFromPoint(x + dx * (step + 1), y + dy * (step + 1)) === button) step += 1;
+      return step;
+    };
+    return { width: reach(-1, 0) + reach(1, 0) + 1, height: reach(0, -1) + reach(0, 1) + 1 };
+  });
 }
 
 for (const size of SIZES) {
@@ -115,14 +138,17 @@ for (const size of SIZES) {
     await expect(hint(page)).toContainText("Tap a lit tile to play it: one of its numbers matches an end of the line.");
     await expect(page.locator("[aria-live='polite'] .classicHint")).toHaveCount(1);
     await expect(page.getByRole("button", { name: "Skip tutorial" })).toHaveCount(1);
-    expect(await inTheWay(page)).toEqual({ covered: [], offScreen: false, clickTaker: false, focusTaken: false });
+    expect(await inTheWay(page)).toEqual({ covered: [], tapsTaken: [], offScreen: false, clickTaker: false, focusTaken: false });
+    const room = await fingerRoom(page);
+    expect(room.height, "a finger's height for the way out").toBeGreaterThanOrEqual(32);
+    expect(room.width, "a finger's width for the way out").toBeGreaterThanOrEqual(44);
     expect(await page.evaluate((key) => window.localStorage.getItem(key), USED_KEY)).not.toBeNull();
     expect(await hintsLoaded(page)).toBe(true);
 
     // The player plays under it as ever, and it goes; the round's result has its own, clear of the result and its button.
     await untilRoundOver(page);
     await expect(hint(page)).toHaveAttribute("data-hint", /^(roundWon|blocked)$/u);
-    expect(await inTheWay(page)).toEqual({ covered: [], offScreen: false, clickTaker: false, focusTaken: false });
+    expect(await inTheWay(page)).toEqual({ covered: [], tapsTaken: [], offScreen: false, clickTaker: false, focusTaken: false });
     await page.locator(".classicNext").click();
     await expect(page.locator(".classicHint[data-hint='roundWon'], .classicHint[data-hint='blocked']")).toHaveCount(0);
 
