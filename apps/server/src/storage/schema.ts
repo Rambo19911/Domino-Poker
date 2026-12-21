@@ -858,6 +858,71 @@ function weeklyCupSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0020: Classic Domino (design: docs/backend/classic-domino/02-architecture.md,
+ * "Datubāze"; 07-money-failures-security.md, "Turēšana").
+ *
+ * `classic_entry_holds`: one row per seat taking of a paid room, keyed by its
+ * `entryId`. The ledger is the truth about coins; this row is the room's book of
+ * where a fee is. `pending` is not in the design: the row is written before the
+ * fee is taken, as the cup's entries are, so a fee the ledger took can always be
+ * found from a row of a room and no scan of `coin_ledger` is ever needed.
+ *   pending → held (taken) or deleted (not taken) → banked (the match started)
+ *   → paid / forfeited (the match ended or the seat left it); held, banked and a
+ *   pending whose fee was taken → refunded.
+ * A fee that went into a match names it, so these cannot be written: a banked,
+ * forfeited or paid fee without a match, or with a match that does not exist.
+ *
+ * `classic_matches`: one row per match. `burned`: the coins nobody got, so that
+ * for every room fees = payouts + burned + refunds. `payouts`: the prizes as
+ * decided when the match ended, written with the fees' new states in one
+ * transaction before any coin moves; `paid_out` once every one is in the ledger.
+ * A server that stops in between pays the rest when it starts again.
+ * `ended_normally` is 1 only for a match that ended at its table (not cancelled,
+ * not cut by a restart). `moves` is the match's moves for disputes (slice 6c).
+ *
+ * The match's results, statistics and rating are slice 6c's tables.
+ * Only `CREATE ... IF NOT EXISTS`: identical in both dialects, safe to run again.
+ */
+function classicDominoSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS classic_matches (
+    id             TEXT PRIMARY KEY,
+    room_id        TEXT NOT NULL,
+    seed           TEXT NOT NULL,
+    target         INTEGER NOT NULL CHECK (target > 0),
+    fee            INTEGER NOT NULL CHECK (fee >= 0),
+    pot            INTEGER NOT NULL CHECK (pot >= 0),
+    started_at     ${t.bigint} NOT NULL,
+    ended_at       ${t.bigint},
+    ended_normally INTEGER NOT NULL DEFAULT 0 CHECK (ended_normally IN (0, 1)),
+    moves          ${t.json} NOT NULL DEFAULT '[]',
+    burned         INTEGER NOT NULL DEFAULT 0 CHECK (burned >= 0 AND burned <= pot),
+    payouts        ${t.json},
+    paid_out       INTEGER NOT NULL DEFAULT 0 CHECK (paid_out IN (0, 1)),
+    CHECK (ended_normally = 0 OR ended_at IS NOT NULL)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_classic_matches_room ON classic_matches (room_id);
+
+  CREATE TABLE IF NOT EXISTS classic_entry_holds (
+    entry_id   TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    room_id    TEXT NOT NULL,
+    seat       INTEGER NOT NULL CHECK (seat BETWEEN 0 AND 3),
+    fee        INTEGER NOT NULL CHECK (fee > 0),
+    state      TEXT NOT NULL CHECK (state IN ('pending', 'held', 'banked', 'refunded', 'forfeited', 'paid')),
+    match_id   TEXT REFERENCES classic_matches (id),
+    created_at ${t.bigint} NOT NULL,
+    updated_at ${t.bigint} NOT NULL,
+    CHECK (state IN ('pending', 'held', 'refunded') OR match_id IS NOT NULL)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_classic_entry_holds_state ON classic_entry_holds (state);
+  CREATE INDEX IF NOT EXISTS idx_classic_entry_holds_room ON classic_entry_holds (room_id);
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -901,6 +966,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0016_slot_spins", up: slotSpinsSchema(t) },
     { id: "0017_mp_entry_holds", up: mpEntryHoldsSchema(t) },
     { id: "0018_sp_reward_tokens", up: spRewardTokensSchema(t) },
-    { id: "0019_weekly_cup", up: weeklyCupSchema(t) }
+    { id: "0019_weekly_cup", up: weeklyCupSchema(t) },
+    { id: "0020_classic_domino", up: classicDominoSchema(t) }
   ];
 }

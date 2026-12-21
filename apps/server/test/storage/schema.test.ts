@@ -21,7 +21,8 @@ const EXPECTED_IDS = [
   "0016_slot_spins",
   "0017_mp_entry_holds",
   "0018_sp_reward_tokens",
-  "0019_weekly_cup"
+  "0019_weekly_cup",
+  "0020_classic_domino"
 ];
 
 const SHARED_TABLES = [

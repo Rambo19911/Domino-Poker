@@ -286,12 +286,13 @@ describe("SqliteStorage schema version tracking", () => {
       "0016_slot_spins",
       "0017_mp_entry_holds",
       "0018_sp_reward_tokens",
-      "0019_weekly_cup"
+      "0019_weekly_cup",
+      "0020_classic_domino"
     ]);
 
     // Reopen: nepiemēro neko atkārtoti (joprojām tieši tās pašas rindas).
     const second = new SqliteStorage({ filename: tmpFile });
     await second.close();
-    expect(recordedMigrations()).toHaveLength(19);
+    expect(recordedMigrations()).toHaveLength(20);
   });
 });
