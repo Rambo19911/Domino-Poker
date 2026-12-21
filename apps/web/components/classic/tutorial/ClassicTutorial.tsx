@@ -1,10 +1,10 @@
 "use client";
 
-import { useContext, useEffect } from "react";
+import { useContext, useEffect, useState } from "react";
 
 import type { TableScene } from "../../../lib/classic/scene";
 import type { Rect, TablePlaces } from "../../../lib/classic/tableLayout";
-import { HINT_MS, hintPlace, type HintId } from "../../../lib/classic/tutorial/hints";
+import { HINT_MS, HINT_SETTLE_MS, hintPlace, type HintId } from "../../../lib/classic/tutorial/hints";
 import { hintWords, tutorialTexts } from "../../../lib/classic/tutorial/texts";
 import type { TableTutorial } from "../../../lib/classic/tutorial/useTutorial";
 import type { Locale } from "../../../lib/i18n";
@@ -16,8 +16,8 @@ import "../../../styles/classic-tutorial.css";
 /**
  * The first game's hints on the table: the hint of the moment in the place the
  * table's layout keeps for one (`TablePlaces.hint`), with the one way to end the
- * tutorial. Which hint is `useTutorial`'s; this draws it, gives it its time, and
- * takes it away again.
+ * tutorial. Which hint is `useTutorial`'s; this draws it once its moment has
+ * stood, gives it its time, and takes it away again.
  *
  * It is never in the way: nothing of it takes a click but "Skip tutorial", and it
  * takes no focus; the table announces it politely (`TableContent`'s live region).
@@ -35,7 +35,8 @@ export function ClassicTutorial({
   readonly at: TablePlaces;
   readonly locale: Locale;
 }) {
-  const { hint, onShown, onExpire, onSkip } = tutorial;
+  const { onShown, onExpire, onSkip } = tutorial;
+  const hint = useSettled(tutorial.hint);
   const t = tutorialTexts(locale);
 
   // A hint counts as shown from here, where it is drawn; and here its time starts.
@@ -53,6 +54,18 @@ export function ClassicTutorial({
       )}
     </Presence>
   );
+}
+
+/** The hint of the moment once the moment has stood `HINT_SETTLE_MS`; `null` until then, and when the moment has passed. */
+function useSettled(hint: HintId | null): HintId | null {
+  const [settled, setSettled] = useState<HintId | null>(null);
+  useEffect(() => {
+    if (hint === null) return undefined;
+    const time = setTimeout(() => setSettled(hint), HINT_SETTLE_MS);
+    return () => clearTimeout(time);
+  }, [hint]);
+  // The last hint to have stood is this moment's or it is none: a hint is drawn once, so none stands twice.
+  return settled === hint ? settled : null;
 }
 
 /** One hint: its words, and under them the way out of the tutorial. It keeps the place it came to while it goes. */

@@ -8,9 +8,10 @@ import type { TableScene } from "../scene";
  * A hint belongs to a moment of the match. It is shown once, when its moment
  * comes and no other hint is on the table, and it goes when the moment is over
  * (the player played, the round's result closed) or its time is up, whichever
- * comes first. Shown means drawn: the table says when it has drawn a hint (its
- * own code comes a moment after the first one is due), and a hint whose moment
- * passed before that is offered again at its next moment.
+ * comes first. Shown means drawn: the table says when it has drawn a hint, and
+ * a hint whose moment passed before that is offered again at its next moment.
+ * The table draws a hint a moment after it is due: its own code comes after the
+ * first one, and a moment has to stand (`HINT_SETTLE_MS`) to be a moment at all.
  */
 
 /** Every hint, in the order they are offered when the moments of several have come at once. */
@@ -20,6 +21,15 @@ export type HintId = (typeof HINTS)[number];
 
 /** How long a hint stays when its moment does not end sooner. */
 export const HINT_MS = 8_000;
+
+/**
+ * How long a hint's moment has to stand before the hint is drawn. A moment that
+ * only flickers by draws nothing and uses no hint up: a tile tapped and put back
+ * at once, or a room's table, which between two ticks of its clock shows a
+ * round's result for an instant before the round's last passes. Longer than
+ * such a tick (`TICK_MS`).
+ */
+export const HINT_SETTLE_MS = 400;
 
 /**
  * What is known of the player's past games: `asking` while the account's

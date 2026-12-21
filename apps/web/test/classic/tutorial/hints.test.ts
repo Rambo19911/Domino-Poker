@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { TableScene } from "../../../lib/classic/scene";
 import { spStep, type SpAction, type SpMatch } from "../../../lib/classic/spMatch";
 import { spScene } from "../../../lib/classic/spView";
-import { HINTS, hintPlace, openTutorial, tutorialStep, type Experience, type HintId, type Tutorial, type TutorialEvent } from "../../../lib/classic/tutorial/hints";
+import { TICK_MS } from "../../../lib/classic/rooms/useClassicRooms";
+import { HINT_MS, HINT_SETTLE_MS, HINTS, hintPlace, openTutorial, tutorialStep, type Experience, type HintId, type Tutorial, type TutorialEvent } from "../../../lib/classic/tutorial/hints";
 import { blocking, goingOut, humanToPlay, tile } from "../fixtures";
 
 /**
@@ -235,5 +236,13 @@ describe("where a hint stands", () => {
     expect(hintPlace(myTurn)).toBe("play");
     expect(hintPlace(wentOut)).toBe("result");
     expect(hintPlace(blockedTie)).toBe("result");
+  });
+});
+
+describe("a hint's times", () => {
+  it("lets a moment stand longer than a tick of a room table's clock before the hint is drawn, and far shorter than the hint stays", () => {
+    // Between two such ticks a room's table shows a round's result before the round's last passes: no moment of a hint.
+    expect(HINT_SETTLE_MS).toBeGreaterThan(TICK_MS);
+    expect(HINT_SETTLE_MS).toBeLessThanOrEqual(HINT_MS / 10);
   });
 });

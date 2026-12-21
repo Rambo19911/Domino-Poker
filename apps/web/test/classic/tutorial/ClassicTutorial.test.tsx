@@ -9,13 +9,15 @@ import { spStep, type SpAction, type SpMatch } from "../../../lib/classic/spMatc
 import { DESKTOP, phonePlaces } from "../../../lib/classic/tableLayout";
 import { classicTexts } from "../../../lib/classic/texts";
 import { TUTORIAL_USED_KEY } from "../../../lib/classic/tutorial/firstMatch";
-import { HINT_MS } from "../../../lib/classic/tutorial/hints";
+import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
+
+import { HINT_MS, HINT_SETTLE_MS } from "../../../lib/classic/tutorial/hints";
 import { getAppStrings, type Locale } from "../../../lib/i18n";
 import { LiveConnectionProvider } from "../../../lib/live/LiveConnection";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { fakeConnection } from "../../live/fakeServer";
 import { blocking, goingOut, humanToPlay, tile } from "../fixtures";
-import { bot, human, listFrame, playingTable, roomFrame, roundOverTable, stateFrame, summary } from "../rooms/frames";
+import { bot, eventFrame, human, listFrame, outResult, playingTable, roomFrame, roundOverTable, stateFrame, summary } from "../rooms/frames";
 
 /**
  * The first game's hints as the player meets them at the two tables: against
@@ -119,9 +121,28 @@ describe("the first match against the computer", () => {
     render(<Table initial={first(humanToPlay())} />);
     await shown();
     click("Play 3-5");
-    expect(hintText()).toBe(CHOOSE);
+    expect(await shown()).toBe(CHOOSE);
     click("Place at the left end");
     expect(hint()).toBeNull();
+  });
+
+  it("draws nothing for a moment that only flickers by, and keeps its hint for the next such moment", async () => {
+    render(<Table initial={first(humanToPlay())} />);
+    await shown();
+    // A tile that fits both ends is tapped, and put back before the choice could be read about.
+    click("Play 3-5");
+    expect(hint()).toBeNull();
+    await wait(HINT_SETTLE_MS / 4);
+    expect(hint()).toBeNull();
+    click("Play 3-5");
+    await wait(2 * HINT_SETTLE_MS);
+    expect(hint()).toBeNull();
+    // Tapped again and held: now the hint comes, a moment after the choice is asked.
+    click("Play 3-5");
+    await wait(HINT_SETTLE_MS / 2);
+    expect(hint()).toBeNull();
+    await wait(HINT_SETTLE_MS);
+    expect(hintText()).toBe(CHOOSE);
   });
 
   it("goes by itself when its time is up, with the turn still the player's", async () => {
@@ -249,7 +270,8 @@ describe("the first match at a room's table", () => {
     emit(stateFrame(playingTable()));
     await shown();
     await wait(HINT_MS);
-    expect(hintText()).toBe(CLOCK);
+    expect(hint()).toBeNull();
+    expect(await shown()).toBe(CLOCK);
     expect(screen.getByRole("timer", { name: /^Seconds left: \d+$/u })).toBeTruthy();
   });
 
@@ -268,6 +290,37 @@ describe("the first match at a room's table", () => {
     emit(roomFrame({ state: "PLAYING", seats: [...seats] }, 0));
     emit(stateFrame(roundOverTable()));
     expect(await shown()).toBe(WON);
+  });
+
+  it("explains a blocked round once its last passes have been shown, though its result is on the table for an instant before them", async () => {
+    const { emit } = room();
+    emit(roomFrame({ state: "PLAYING", seats: [...seats] }, 0));
+    emit(stateFrame(playingTable()));
+    await shown();
+    // The round's last frame comes between two ticks of the table's clock, with two passes still to be shown:
+    // until the next tick the table shows the result already, then the passes one after another, then the result.
+    vi.setSystemTime(Date.now() + 100);
+    const result = { ...outResult, kind: "blocked" as const, hands: [outResult.hands[0], [{ side1: 0, side2: 0 }], outResult.hands[2], outResult.hands[3]] as const };
+    const table = roundOverTable({ phase: { kind: "roundOver", result, nextLead: 1 }, gains: [{ round: 1, kind: "blocked", seat: 1, gain: 19 }], nextRoundAt: 30_000 });
+    emit(
+      eventFrame(
+        [
+          { type: "PASSED", seat: 2 },
+          { type: "PASSED", seat: 3 }
+        ],
+        table,
+        0,
+        Date.now()
+      )
+    );
+    expect(screen.getByText("Blocked")).toBeTruthy();
+    expect(hint()).toBeNull();
+    await wait(CLASSIC_CONFIG.passPauseMs);
+    expect(screen.queryByText("Blocked")).toBeNull();
+    expect(hint()).toBeNull();
+    await wait(CLASSIC_CONFIG.passPauseMs);
+    expect(await shown()).toBe(BLOCKED);
+    expect(screen.getByText("Blocked")).toBeTruthy();
   });
 
   it("shows one who watches no hint, and leaves the tutorial for their own first match", async () => {
