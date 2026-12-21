@@ -1,5 +1,6 @@
 import type { MultiplayerRng } from "../../multiplayer/determinism";
 import type { Play } from "../types";
+import { hardMove } from "./hard";
 import { normalMove } from "./normal";
 import type { ClassicBotView } from "./view";
 
@@ -14,5 +15,5 @@ export function chooseMove(view: ClassicBotView, level: BotLevel, rng: Multiplay
   if (level === "easy") {
     return view.plays[Math.floor(rng() * view.plays.length)] ?? view.plays[0];
   }
-  return normalMove(view);
+  return level === "normal" ? normalMove(view) : hardMove(view, rng);
 }
