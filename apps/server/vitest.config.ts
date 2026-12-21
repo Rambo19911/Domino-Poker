@@ -9,6 +9,9 @@ export default defineConfig({
       "@domino-poker/core/multiplayer": fileURLToPath(
         new URL("../../packages/core/src/multiplayer/index.ts", import.meta.url)
       ),
+      "@domino-poker/core/classic": fileURLToPath(
+        new URL("../../packages/core/src/classic/index.ts", import.meta.url)
+      ),
       "@domino-poker/core/slots": fileURLToPath(
         new URL("../../packages/core/src/slots/index.ts", import.meta.url)
       )

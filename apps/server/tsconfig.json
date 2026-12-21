@@ -7,6 +7,9 @@
       "@domino-poker/core/multiplayer": [
         "../../packages/core/src/multiplayer/index.ts"
       ],
+      "@domino-poker/core/classic": [
+        "../../packages/core/src/classic/index.ts"
+      ],
       "@domino-poker/core/slots": [
         "../../packages/core/src/slots/index.ts"
       ],
