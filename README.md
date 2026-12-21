@@ -1,7 +1,8 @@
 # Domino Poker
 
 **Play Domino Poker free in your browser — no download, no sign-up required.** A trick-taking
-domino game with a strong offline AI, real-time four-seat tables and a weekly live tournament.
+domino game with a strong offline AI, real-time four-seat tables and a weekly live tournament,
+and **Classic Domino**, the traditional block game, in the same lobby.
 
 [![CI](https://github.com/Rambo19911/Domino-Poker/actions/workflows/ci.yml/badge.svg)](https://github.com/Rambo19911/Domino-Poker/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
@@ -11,12 +12,14 @@ domino game with a strong offline AI, real-time four-seat tables and a weekly li
 Take on a strong AI offline, jump into real-time tables with up to four players, or enter the
 **Weekly Challenge**, a live knockout tournament every Saturday. Earn gold coins, climb a
 global leaderboard, unlock animated themes, and play in your own language — all in a fast,
-installable web app that works on desktop and mobile.
+installable web app that works on desktop and mobile. One tap on the lobby wheel switches the
+whole lobby to **Classic Domino**, against bots or in open rooms.
 
 **Status.** This is the codebase behind [domino-poker.com](https://domino-poker.com/) — a
 complete, playable game that is actively maintained and refined. `main` holds the core
 game; `feat/weekly-cup` adds the Weekly Challenge on top of it, and the live site runs that
-branch. It is built and maintained by a **single developer, in their spare
+branch; `feat/classic-domino` adds Classic Domino on top of both and is not on the live site
+yet. It is built and maintained by a **single developer, in their spare
 time**. Contributions are welcome (see [Contributing](#contributing)).
 
 **An original game.** Domino Poker's ruleset is **original** — designed from scratch by the
@@ -43,6 +46,10 @@ but the bidding, scoring, and special-tile rules here are their own thing.
 - 🏆 **The Weekly Challenge.** A live knockout tournament every Saturday: register for
   coins, check in, and play your way from the heats to a four-player final for a guaranteed
   prize pool. Watch any live table while you wait.
+- 🁣 **Classic Domino.** The traditional four-player block game, each player for themselves:
+  match the open ends, go out first, play to 50–300 points. Practise against three bots
+  (**Easy / Normal / Hard**) in your browser, or sit down in an open room with other people.
+  A few short hints guide you through your first match, and only that one.
 - 💡 **Hints when you're stuck.** Unlock the move advisor in the store, then ask it what it
   would play up to three times per round, in single-player and multiplayer.
 - 🎰 **Domino Slots.** A 5×3 slot machine with 11 paylines and domino symbols, played with
@@ -60,7 +67,7 @@ but the bidding, scoring, and special-tile rules here are their own thing.
 
 ### Two ways to play
 
-Both modes share **one rules engine**, so the game plays identically everywhere.
+Both Domino Poker modes share **one rules engine**, so the game plays identically everywhere.
 
 - **Single-player** (offline, in the browser): one human vs. three CPU players driven by an
   **ISMCTS search bot** (`packages/ai_bot`, also published standalone as
@@ -98,6 +105,30 @@ engine as multiplayer, so every table plays exactly like a normal game.
 - **Fair by design.** The draw, the deals and every tie-break come from one secret seed. Its
   hash is published at check-in, so the results can be checked afterwards.
 - **Champions.** Every past challenge, its champion and its prize stay on the Champions tab.
+
+### Classic Domino
+
+A second game with its own rules, tables, rooms and leaderboard. The branch on the right of the
+lobby wheel flips the coin in the centre: the wheel, the rules and the leaderboard are then
+Classic Domino's, and the choice is remembered on your device.
+
+- **The rules in short.** Each of the four players is dealt seven tiles, so there is nothing to
+  draw. Whoever holds the double six starts the first round. Play a tile that matches an open
+  end of the line; if none fits, the game passes for you. Whoever goes out first scores the
+  pips left in the other three hands. If nobody can play, the lowest hand wins the round, and
+  a tie for the lowest scores nothing.
+- **Length.** You choose the points to play to: from 50 to 300, in steps of 50.
+- **Against bots.** Three levels, no server and no coins; the bots run in a Web Worker.
+- **Open rooms.** Any registered player can open a room; anyone can take a free seat or watch.
+  The owner can give empty seats to bots, and the match starts by itself 10 seconds after the
+  fourth seat is taken. Guests play in free rooms.
+- **20 seconds a turn.** If the time runs out or your connection drops, a bot plays for you and the seat
+  stays yours. Every table has its own chat, and the owner can start a rematch.
+- **Entry fee.** A room can cost coins. The fee is returned if you leave before the start, and
+  the two best people still at the table at the end share the pot **70 / 30**. Bots win no
+  coins: a share no person earned is paid to no one.
+- **Its own leaderboard.** Ranked by the share of rated games won, from 10 rated games up. A
+  game is rated when all four players are registered people.
 
 ### Gold coins, paid rooms & the store
 
@@ -143,6 +174,16 @@ The video is a quick walkthrough of single-player, multiplayer, and the in-game 
 | --- | --- |
 | <img src="Screenshots/weekly-challenge-table.png" alt="Weekly Challenge table mid-trick, with the autopilot mark on absent players" width="100%"> | <img src="Screenshots/weekly-challenge-final.png" alt="Final table result with the four prizes and the countdown back to the Challenge Lobby" width="100%"> |
 
+**Classic Domino**
+
+| The lobby wheel, switched to Classic Domino | A table in an open room |
+| --- | --- |
+| <img src="Screenshots/classic-lobby.png" alt="Main menu wheel showing Classic Domino, with the Weekly Challenge branch on the left and the branch back to Domino Poker on the right" width="100%"> | <img src="Screenshots/classic-table.png" alt="Classic Domino table: the line of tiles, the player's hand with the playable tile lit, the score panel with the open ends, and the table chat" width="100%"> |
+
+| Open rooms |
+| --- |
+| <img src="Screenshots/classic-rooms.png" alt="Classic Domino's open rooms: free rooms and rooms for coins, with people, bots and free seats" width="100%"> |
+
 **Single-player — you vs. the AI**
 
 | Bidding | A trick in play |
@@ -179,7 +220,8 @@ The video is a quick walkthrough of single-player, multiplayer, and the in-game 
   default SQLite storage uses the built-in `node:sqlite`)
 - **npm** (the repo is an npm-workspaces monorepo with `package-lock.json`)
 - Optional: **PostgreSQL** if `DATABASE_URL` is a `postgres://` or `postgresql://` URL. The
-  Weekly Challenge (`CUP_MODE=on`) needs PostgreSQL.
+  Weekly Challenge (`CUP_MODE=on`) and Classic Domino's rooms (`CLASSIC_MODE=on`) need
+  PostgreSQL.
 - Optional: **Docker** for the disposable PostgreSQL tests and the full test stack.
 
 ## Installation
@@ -220,6 +262,7 @@ local play; the rest switches on optional features.
 | `LEADERBOARD_SIZE`, `LEADERBOARD_MIN_GAMES`, `LEADERBOARD_REFRESH_MS` | no | `100`, `10`, `30000` | Leaderboard size, entry threshold, refresh |
 | `PG_POOL_MAX`, `PG_POOL_IDLE_TIMEOUT_MS`, `PG_POOL_CONNECTION_TIMEOUT_MS`, `ROOM_LEASE_TTL_MS` | PostgreSQL only | `10`, `10000`, `0`, `30000` | Pool limits and room ownership leases |
 | `CUP_MODE` | no | `off` | Weekly Challenge on the server (`on` needs PostgreSQL) |
+| `CLASSIC_MODE` | no | `off` | Classic Domino's rooms and leaderboard on the server (`on` needs PostgreSQL) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | for email | – | Password reset, contact form, admin sign-in codes |
 | `APP_BASE_URL` | no | `http://localhost:3000` | Base URL in password-reset links |
 | `CONTACT_EMAIL` | no | `ADMIN_EMAIL` | Contact form recipient |
@@ -235,6 +278,7 @@ Web and admin build-time variables:
 | --- | --- | --- | --- |
 | `NEXT_PUBLIC_MP_WS_URL` | no | `ws(s)://<host>:4000/ws` | WebSocket URL override for the web app |
 | `NEXT_PUBLIC_CUP_MODE` | no | `off` | Show the Weekly Challenge in the web app (must match `CUP_MODE`) |
+| `NEXT_PUBLIC_CLASSIC_MODE` | no | `off` | Show Classic Domino in the web app (must match `CLASSIC_MODE`) |
 | `NEXT_PUBLIC_ADMIN_API_BASE` | no | `localhost:4000` in dev, same origin in production | Admin portal API base |
 
 ## Usage
@@ -274,6 +318,16 @@ npm run dev
 
 Open the local URL printed by Next.js. Choose **Single Player** for the offline table.
 
+Classic Domino is behind a switch. Its matches against bots need nothing else:
+
+```bash
+NEXT_PUBLIC_CLASSIC_MODE=on npm run dev
+```
+
+```powershell
+$env:NEXT_PUBLIC_CLASSIC_MODE = "on"; npm run dev
+```
+
 ### Run multiplayer locally (server + web)
 
 Open two terminals from the repo root:
@@ -304,6 +358,10 @@ The full Domino Poker rules are available in the [`docs`](docs) folder:
 - [`docs/PUNKTU_SISTEMA_PIEMERI.md`](docs/PUNKTU_SISTEMA_PIEMERI.md) — scoring examples.
 - [`docs/game_strategy.md`](docs/game_strategy.md) — a few notes on influencing the game (Latvian).
 
+The game shows Classic Domino's rules in its lobby (**Game rules**). Builds with the game's
+switch on also have public pages in 21 languages: `/en/classic-domino-rules`, and
+`/en/weekly-cup` for the Weekly Challenge.
+
 A deeper **tactical guide** — describing ways to influence the flow of a game — also exists,
 but it is kept private and is not published in this repository.
 
@@ -326,6 +384,24 @@ npm run bench:bot      # Benchmark the single-player bot
 npm run classic:bots   # Classic Domino bot strength table (-- --games N --hard-games M, or -- --bench)
 npm run test:slow --workspace packages/core # Slow seeded samples kept out of `npm run test` (Classic hard bot)
 ```
+
+The browser tests of the Weekly Challenge and Classic Domino run only when asked for, against
+a client built with that game on. Both together need a throwaway PostgreSQL:
+
+```bash
+CUP_E2E=1 npx playwright test tests/e2e/weekly-cup    # Weekly Challenge; the specs play the server's answers
+CLASSIC_E2E=1 npx playwright test tests/e2e/classic-   # Classic Domino; add E2E_DATABASE_URL for its rooms
+CUP_E2E=1 CLASSIC_E2E=1 E2E_DATABASE_URL=postgres://user:password@localhost:5432/domino_e2e \
+  npm run test:web                                    # the whole suite, with both games on
+```
+
+```powershell
+$env:CUP_E2E = "1"; $env:CLASSIC_E2E = "1"
+$env:E2E_DATABASE_URL = "postgres://user:password@localhost:5432/domino_e2e"
+npm run test:web
+```
+
+`E2E_WEB_PORT` and `E2E_SERVER_PORT` move the two servers off ports 3000 and 4000.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs build, typecheck, lint, unit
 tests, the PostgreSQL tests, the web and admin builds, the SEO check and the Playwright suites
@@ -370,18 +446,18 @@ a fresh lockfile-based state.
 
 ```text
 apps/web         Next.js web app: single-player game, multiplayer lobby/table UI, auth/profile,
-                 coins, store, Weekly Challenge, 21-language UI, PWA
+                 coins, store, Weekly Challenge, Classic Domino, 21-language UI, PWA
 apps/server      Authoritative server (gateway, rooms, timers, storage, chat, auth, wallet,
-                 stats, daily/weekly tasks, slots, Weekly Challenge)
+                 stats, daily/weekly tasks, slots, Weekly Challenge, Classic Domino)
 apps/admin       Separate internal "Game Manager" portal (players, moderation, analytics)
-packages/core    Pure TypeScript rules, scoring, state, AI — incl. the `multiplayer/` zone
-                 and the `slots/` math
+packages/core    Pure TypeScript rules, scoring, state, AI — incl. the `multiplayer/` zone,
+                 the `slots/` math and Classic Domino's rules and bots (`classic/`)
 packages/shared  Protocol contracts + single-source economy constants — one source of truth
 packages/ai_bot  Single-player ISMCTS search bot; `engine` + `ai` consumed by apps/web
                  (standalone repo: github.com/Rambo19911/Domino_Poker_MAX_BOT)
 tools/simulators Headless full-game simulator (determinism + invariant stress tests)
 tools/load-test  Local WebSocket load generator (npm run load:local)
-scripts          Helper scripts (Docker test stack, PostgreSQL tests, SEO check)
+scripts          Helper scripts (Docker test stack, PostgreSQL tests, SEO check, public images)
 tests/e2e        Playwright end-to-end tests (npm run test:web)
 deploy           Deployment examples (systemd units, Caddy or nginx, Dockerfiles, compose, backups)
 docs             Rules, scoring examples and strategy notes
@@ -479,6 +555,9 @@ npm run cup:smoke    # end-to-end checks; the full run resets the test database 
 npm run cup:down     # stop it
 ```
 
+The Weekly Challenge is always on there; `CLASSIC_MODE=on npm run cup:up` turns Classic Domino
+on as well.
+
 `cup:reset`, `cup:near`, `cup:fill` and `cup:short` set the Weekly Challenge into specific
 states for testing. Database migrations run with `npm run migrate --workspace apps/server`.
 
@@ -500,8 +579,12 @@ admin/moderation portal; an installable PWA with a responsive desktop/mobile UI.
 registration, check-in, an adaptive bracket, autopilot, spectators, table chat, a champions
 history and an admin page for emergency control.
 
+**Classic Domino** (`feat/classic-domino`): matches against three bots at three levels, open
+rooms with entry fees, spectators, table chat and rematches, its own leaderboard and
+statistics, first-match hints and a public rules page in 21 languages.
+
 **Not done yet / intentionally deferred (post-MVP):** ranked matchmaking; full horizontal
-scaling with active room failover; table chat in normal multiplayer rooms.
+scaling with active room failover; table chat in Domino Poker's multiplayer rooms.
 
 **By design:** multiplayer seats are filled with a lightweight heuristic bot, not the
 single-player search bot. A bot that wins most games would take the point out of playing
@@ -556,4 +639,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: 6e347b0 -->
+<!-- readme-sync: c930eeb -->
