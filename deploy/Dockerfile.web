@@ -50,10 +50,14 @@ ARG NEXT_PUBLIC_ADMIN_API_BASE=""
 # only then: a server without the cup answers 404, which a browser writes to its
 # console as an error. Empty (the default) is a client without the cup.
 ARG NEXT_PUBLIC_CUP_MODE=""
+# Web: `on` shows Classic Domino (single player against bots, no server). Empty (the
+# default) is a client without it.
+ARG NEXT_PUBLIC_CLASSIC_MODE=""
 
 ENV NEXT_PUBLIC_MP_WS_URL=${NEXT_PUBLIC_MP_WS_URL} \
     NEXT_PUBLIC_ADMIN_API_BASE=${NEXT_PUBLIC_ADMIN_API_BASE} \
     NEXT_PUBLIC_CUP_MODE=${NEXT_PUBLIC_CUP_MODE} \
+    NEXT_PUBLIC_CLASSIC_MODE=${NEXT_PUBLIC_CLASSIC_MODE} \
     NEXT_TELEMETRY_DISABLED=1
 
 # The web `prebuild` script builds its own workspace dependencies (engine, ai, core, shared).

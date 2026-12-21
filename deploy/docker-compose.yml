@@ -73,6 +73,8 @@ services:
         NEXT_PUBLIC_MP_WS_URL: ${CUP_WS_URL:-/ws}
         # The client's twin of CUP_MODE=on in docker.env.example: keep the two together.
         NEXT_PUBLIC_CUP_MODE: "on"
+        # Classic Domino stays off unless CLASSIC_MODE=on is set for the build.
+        NEXT_PUBLIC_CLASSIC_MODE: ${CLASSIC_MODE:-}
     restart: on-failure
     healthcheck:
       <<: *health-timing
