@@ -11,7 +11,13 @@ import { serverOrigin } from "./ports";
 // rematch's countdown; the owner closes the room, and the others are told why. No
 // page is reloaded. And a room for coins: two people and two bots play it out, and
 // what the result tells each of them they won is what the server's books then hold.
+// And an owner who leaves the match: a bot plays their seat, the one who stays sees
+// the match's result with no owner to wait for, and the room closes by itself (J14).
+// A bot's circle at the table holds the robot of the rooms' list, clear of its name.
 // Run with CLASSIC_E2E=1 and E2E_DATABASE_URL (see playwright.config.ts).
+//
+// The server lets one address register five accounts an hour, and these tests make
+// five: the owner who leaves plays with a guest for that reason.
 
 test.skip(!CLASSIC_RUN || process.env.E2E_DATABASE_URL === undefined, `${CLASSIC_RUN_NOTE}, and E2E_DATABASE_URL for the server's rooms`);
 test.setTimeout(12 * 60_000);
@@ -204,4 +210,103 @@ test("four browsers fill a room, play it to the end, play again, leave and close
     await expect(page.getByRole("button", { name: "Create room" }).first()).toBeVisible();
   }
   for (const page of [owner, phone, guest, watcher]) await expect(page.getByRole("listitem", { name: roomName })).toHaveCount(0);
+});
+
+/**
+ * Each bot's circle on the page's table: the name under it, and how far, in pixels,
+ * the robot as drawn (its shapes and the disc behind them) is from the circle's
+ * middle line, from the top of the name's line, and from the circle's edge.
+ */
+async function robots(page: Page): Promise<{ name: string; offCentre: number; aboveName: number; inside: number }[]> {
+  return page.locator(".classicProfile:has(.cupSeatBot)").evaluateAll((seats) =>
+    seats.map((seat) => {
+      const circle = seat.querySelector(".playerProfile")!.getBoundingClientRect();
+      const disc = seat.querySelector(".cupSeatBot")!;
+      const drawn = [disc, ...disc.querySelectorAll("svg > *")].map((part) => part.getBoundingClientRect());
+      const [left, right] = [Math.min(...drawn.map((part) => part.left)), Math.max(...drawn.map((part) => part.right))];
+      const [top, bottom] = [Math.min(...drawn.map((part) => part.top)), Math.max(...drawn.map((part) => part.bottom))];
+      const name = seat.querySelector(".profileName")!;
+      const text = document.createRange();
+      text.selectNodeContents(name);
+      const middle = { x: circle.x + circle.width / 2, y: circle.y + circle.height / 2 };
+      const corners = [left, right].flatMap((x) => [top, bottom].map((y) => Math.hypot(x - middle.x, y - middle.y)));
+      return {
+        name: name.textContent ?? "",
+        offCentre: Math.abs((left + right) / 2 - middle.x),
+        aboveName: text.getBoundingClientRect().top - bottom,
+        inside: circle.width / 2 - Math.max(...corners)
+      };
+    })
+  );
+}
+
+/** The robots stand in the named circles: in the middle of each one's width, inside it, and above its name. */
+async function expectRobots(page: Page, names: readonly string[]): Promise<void> {
+  await expect(page.locator(".classicProfile .cupSeatBot svg")).toHaveCount(names.length);
+  for (const mark of await page.locator(".classicProfile .cupSeatBot svg").all()) await expect(mark).toBeVisible();
+  const seen = await robots(page);
+  expect(seen.map((one) => one.name).sort()).toEqual([...names].sort());
+  for (const one of seen) {
+    expect(one.offCentre, `${one.name}: in the middle of the circle's width`).toBeLessThan(1);
+    expect(one.aboveName, `${one.name}: above the name`).toBeGreaterThan(0);
+    expect(one.inside, `${one.name}: inside the circle`).toBeGreaterThan(0);
+  }
+}
+
+test("the owner leaves the match: a bot plays their seat, the one who stays sees the result, and the room closes by itself", async ({ browser, request }) => {
+  const anna = await account(request, "erin");
+  const owner = await player(browser, COMPUTER, anna.token);
+  const phone = await player(browser, PHONE, null);
+  const roomName = `${anna.name}'s room`;
+
+  // A free room to 50: a guest sits, bots take the two seats left. Each bot's circle holds the robot; no person's does.
+  await owner.getByRole("button", { name: "Create room" }).first().click();
+  await owner.getByRole("button", { name: "50", exact: true }).click();
+  await owner.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(owner.getByText("Waiting for 3 more players")).toBeVisible();
+  await owner.getByRole("button", { name: "Add a bot at seat 3" }).click();
+  await owner.getByRole("button", { name: "Add a bot at seat 4" }).click();
+  await expectRobots(owner, ["AI 3", "AI 4"]);
+  await phone.getByRole("listitem", { name: roomName }).getByRole("button", { name: "Watch" }).click();
+  await expect(phone.getByText("You are watching")).toBeVisible();
+  await expectRobots(phone, ["AI 3", "AI 4"]);
+  await phone.getByRole("button", { name: "Sit at seat 2" }).click();
+  for (const page of [owner, phone]) await expect(page.getByText(/Starts in \d+/)).toBeVisible();
+
+  // The match begins; the owner leaves it. Their seat is a bot's now, with the robot, on the table of the one who stays.
+  for (const page of [owner, phone]) await expect(page.locator(".classicLine .classicTile").first()).toBeVisible({ timeout: 30_000 });
+  await expectRobots(phone, ["AI 3", "AI 4"]);
+  await owner.getByRole("button", { name: "Close room" }).first().click();
+  await owner.getByRole("dialog").getByRole("button", { name: "Close room" }).click();
+  await expect(owner.getByRole("button", { name: "Create room" }).first()).toBeVisible();
+  await expect(phone.locator(".classicProfile .cupSeatBot svg")).toHaveCount(3);
+  await expectRobots(phone, ["AI 1", "AI 3", "AI 4"]);
+
+  // The guest plays on to the result: every place has a name, nobody is waited for, nothing can be played again.
+  const deadline = Date.now() + 8 * 60_000;
+  const result = phone.locator(".classicResult");
+  while ((await result.count()) === 0) {
+    expect(Date.now(), "the match ended in time").toBeLessThan(deadline);
+    await playIfMyTurn(phone);
+    const see = phone.getByRole("button", { name: "See the result" });
+    if ((await see.count()) > 0) await see.click({ timeout: 2_000 }).catch(() => undefined);
+    await phone.waitForTimeout(300);
+  }
+  await expect(phone.getByRole("heading", { name: "Match over" })).toBeVisible();
+  await expect(result.getByText(/^The owner has left\. The room closes in \d+ s\.$/)).toBeVisible();
+  const places = await result.getByRole("term").allTextContents();
+  expect(places).toHaveLength(4);
+  expect(places.filter((name) => name.trim() === "")).toEqual([]);
+  expect(places.filter((name) => name.startsWith("AI ")).sort()).toEqual(["AI 1", "AI 3", "AI 4"]);
+  await expect(result.getByText(/^Waiting for the owner/)).toHaveCount(0);
+  await expect(phone.getByRole("button", { name: "Play again" })).toHaveCount(0);
+  await expect(result.getByRole("button", { name: "Leave room" })).toBeVisible();
+
+  // The room closes by itself within the time an owner would have had to choose; its owner can open another.
+  await expect(phone.getByText("The room was closed by its owner.")).toBeVisible({ timeout: 40_000 });
+  await phone.getByRole("button", { name: "OK" }).click();
+  await expect(phone.getByRole("listitem", { name: roomName })).toHaveCount(0);
+  await owner.getByRole("button", { name: "Create room" }).first().click();
+  await owner.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(owner.getByText("Waiting for 3 more players")).toBeVisible();
 });

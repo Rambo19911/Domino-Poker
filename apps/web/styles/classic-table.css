@@ -136,9 +136,9 @@
 }
 
 /* A room's bot (`SeatLook.botMark`): the robot of the rooms' list, in the middle of
-   the circle's width and of the part the name never reaches, a chip under the name
-   or not. Each size is a share of the circle, so the mark follows the table's size;
-   the disc behind the robot is 2/3 of it, as in the list. */
+   the circle's width and of the height above the name, and clear of the name when
+   a chip lifts it. Each size is a share of the circle, so the mark follows the
+   table's size; the disc behind the robot is 2/3 of it, as in the list. */
 .classicProfile .cupSeatBot {
   position: absolute;
   left: 50%;
