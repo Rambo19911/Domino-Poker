@@ -163,10 +163,11 @@ export function LobbyScreen({
     branches: [],
     rules: (onClose) => <RulesDialog audio={audio} labels={t} onClose={onClose} />,
     leaderboard: (onClose) => <LeaderboardDialog audio={audio} labels={t} getToken={auth.getToken} onClose={onClose} />,
+    setup: undefined,
     moreStatistics: undefined
   };
 
-  const draw = ({ face, coin, branches: gameBranches, rules, leaderboard, moreStatistics }: LobbyParts) => {
+  const draw = ({ face, coin, branches: gameBranches, rules, leaderboard, setup, moreStatistics }: LobbyParts) => {
     // What grows out of the wheel, drawn alike by the desktop wheel and the compact panel.
     const branches: readonly LobbyBranch[] = [...cupBranches(cupLayer, cup.serverNow), ...gameBranches];
     return (
@@ -256,6 +257,10 @@ export function LobbyScreen({
           {leaderboard(closeDialog("leaderboard"))}
         </Presence>
 
+        <Presence open={setup !== undefined}>
+          {setup}
+        </Presence>
+
         <Presence open={dialog === "tasks"}>
           <DailyTasksDialog
             audio={audio}
@@ -300,7 +305,7 @@ export function LobbyScreen({
         {/* PWA instalēšanas piedāvājums — tikai galvenajā lobby, nekad spēles laikā.
             Paslēpts, kamēr atvērts kāds dialogs (banneris ir virs modālā fona slāņa
             un citādi paliktu klikšķināms ārpus modālā konteksta). */}
-        {dialog === null && !cupArenaOpen ? (
+        {dialog === null && setup === undefined && !cupArenaOpen ? (
           <InstallPrompt labels={t} />
         ) : null}
 

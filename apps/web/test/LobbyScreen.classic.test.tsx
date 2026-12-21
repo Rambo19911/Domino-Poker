@@ -61,11 +61,18 @@ const calls = {
   flip: vi.fn(),
   target: vi.fn(),
   bots: vi.fn(),
-  rooms: vi.fn()
+  rooms: vi.fn(),
+  play: vi.fn(),
+  cancel: vi.fn()
 };
 
 function classicOf(game: LobbyClassic["game"], target: number = CLASSIC_CONFIG.target.default, flips = 0): LobbyClassic {
-  return { game, flips, onSwitch: calls.flip, target, onTargetChange: calls.target, onStartBots: calls.bots, onOpenRooms: calls.rooms };
+  return { game, flips, onSwitch: calls.flip, target, onTargetChange: calls.target, onStartBots: calls.bots, setup: null, onOpenRooms: calls.rooms };
+}
+
+/** The lobby with the setup of a match against bots open over it. */
+function settingUp(target: number = CLASSIC_CONFIG.target.default, busy = false, game: LobbyClassic["game"] = "classic"): LobbyClassic {
+  return { ...classicOf(game, target), setup: { busy, onPlay: calls.play, onCancel: calls.cancel } };
 }
 
 function Lobby({ classic, status = "anonymous" }: { readonly classic: LobbyClassic | null; readonly status?: "authenticated" | "anonymous" }) {
@@ -270,6 +277,109 @@ describe("the lobby with the coin on Classic Domino", () => {
     render(<Lobby classic={classicOf("classic", 200)} />);
     expect(one(".lobbyAboutText").textContent).toBe(ct("aboutClassic", { target: 200 }));
     expect(one(".lobbyAboutText").textContent).toContain("200");
+  });
+});
+
+describe("the setup of a match against bots", () => {
+  const setup = () => screen.getByRole("dialog", { name: "Classic Domino" });
+  const pressed = (name: string) => within(setup()).getByRole("button", { name }).getAttribute("aria-pressed");
+  const press = (name: string) => click(within(setup()).getByRole("button", { name }));
+
+  it("is not there until the single-player half asks for it", () => {
+    render(<Lobby classic={classicOf("classic")} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("lies over the lobby, which stays behind it, and says what the match is", () => {
+    render(<Lobby classic={settingUp()} />);
+    expect(within(setup()).getByText(ct("subtitle"))).toBeTruthy();
+    for (const place of PLACES) expect(coin(place).dataset.game).toBe("classic");
+    expect(one(".lobbyAboutText").textContent).toBe(ct("aboutClassic", { target: 100 }));
+  });
+
+  it("offers the three bot levels, Normal at first, and the points from 50 to 300, the wheel's chosen", () => {
+    render(<Lobby classic={settingUp(250)} />);
+    expect(["Easy", "Normal", "Hard"].map(pressed)).toEqual(["false", "true", "false"]);
+    expect(["50", "100", "150", "200", "250", "300"].map(pressed)).toEqual(["false", "false", "false", "false", "true", "false"]);
+    expect(within(setup()).getByText("The first to 250 points wins.")).toBeTruthy();
+    expect(arc().shown).toEqual([ct("target"), "250"]);
+  });
+
+  it("changes the points where the wheel keeps them: one choice for both", () => {
+    render(<Lobby classic={settingUp(100)} />);
+    press("300");
+    expect(calls.target.mock.calls).toEqual([[300]]);
+  });
+
+  it("starts the match with the level chosen, only when Play is pressed", () => {
+    render(<Lobby classic={settingUp()} />);
+    press("Hard");
+    expect(pressed("Hard")).toBe("true");
+    expect(calls.play).not.toHaveBeenCalled();
+    press("Play");
+    expect(calls.play.mock.calls).toEqual([["hard"]]);
+    expect(calls.cancel).not.toHaveBeenCalled();
+  });
+
+  it("starts against Normal bots when the level is left as it is", () => {
+    render(<Lobby classic={settingUp()} />);
+    press("Play");
+    expect(calls.play.mock.calls).toEqual([["normal"]]);
+  });
+
+  it("closes by Cancel, by the button in its corner and by Escape, starting nothing", () => {
+    render(<Lobby classic={settingUp()} />);
+    press(ct("cancel"));
+    press(t.close);
+    escape();
+    expect(calls.cancel).toHaveBeenCalledTimes(3);
+    expect(calls.play).not.toHaveBeenCalled();
+  });
+
+  it("waits once it is confirmed: nothing can be chosen or confirmed again while the table is on its way", () => {
+    render(<Lobby classic={settingUp(100, true)} />);
+    const play = within(setup()).getByRole<HTMLButtonElement>("button", { name: "Play" });
+    expect(play.disabled).toBe(true);
+    expect(play.getAttribute("aria-busy")).toBe("true");
+    expect(within(setup()).getAllByRole<HTMLFieldSetElement>("group").map((group) => group.disabled)).toEqual([true, true]);
+    // The way out stays open.
+    press(ct("cancel"));
+    expect(calls.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("is busy only while it waits", () => {
+    render(<Lobby classic={settingUp()} />);
+    const play = within(setup()).getByRole<HTMLButtonElement>("button", { name: "Play" });
+    expect(play.disabled).toBe(false);
+    expect(play.hasAttribute("aria-busy")).toBe(false);
+    expect(within(setup()).getAllByRole<HTMLFieldSetElement>("group").map((group) => group.disabled)).toEqual([false, false]);
+  });
+
+  it("takes the focus while it is open and gives it back to the half that opened it", () => {
+    const view = render(<Lobby classic={classicOf("classic")} />);
+    const half = one(".singleModeControls .playButton");
+    half.focus();
+    view.rerender(<Lobby classic={settingUp()} />);
+    expect(setup().contains(document.activeElement)).toBe(true);
+    view.rerender(<Lobby classic={classicOf("classic")} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(half);
+  });
+
+  it("opens over Domino Poker's face too, when its address asked for it", () => {
+    render(<Lobby classic={settingUp(100, false, "poker")} />);
+    expect(setup()).toBeTruthy();
+    expect(arc().label).toBe(t.roundCount);
+  });
+
+  it("keeps the install offer away while it is open", () => {
+    const offer = { prompt: vi.fn(), userChoice: new Promise(() => undefined) } as unknown as NonNullable<Window["__dominoInstallPromptEvent"]>;
+    window.__dominoInstallPromptEvent = offer;
+    const view = render(<Lobby classic={classicOf("classic")} />);
+    expect(screen.getByText(t.installPromptText)).toBeTruthy();
+    view.rerender(<Lobby classic={settingUp()} />);
+    expect(screen.queryByText(t.installPromptText)).toBeNull();
+    window.__dominoInstallPromptEvent = undefined;
   });
 });
 

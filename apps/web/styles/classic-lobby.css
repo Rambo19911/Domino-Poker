@@ -420,6 +420,52 @@
   }
 }
 
+/* The setup of a match against bots: the game's emblem by its name, the two
+   choices one under the other, then the way back and the way on. */
+.classicSetupDialog {
+  width: min(480px, 100%);
+}
+
+.classicSetupEmblem {
+  width: 40px;
+  height: 40px;
+}
+
+.classicSetupDialog .classicChoice {
+  flex-wrap: nowrap;
+  margin-top: 16px;
+}
+
+.classicSetupDialog .classicChoice legend {
+  padding: 0;
+}
+
+/* A row's options share its width, so the two rows end on one line. */
+.classicSetupDialog .classicChoice button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+.classicSetupDialog .classicChoice:disabled {
+  opacity: 0.6;
+}
+
+.classicSetupHint {
+  margin: 12px 0 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+/* A phone scales the app's dialogs in a wrapper without a width of its own
+   (`mp-mobile-table.css`): the setup takes the screen's, as the others do. */
+@media (max-width: 480px) {
+  .modalScale .classicSetupDialog {
+    width: min(480px, 110vw);
+    max-width: none;
+  }
+}
+
 /* The leaderboard: Classic Domino's table has its own columns (place, picture,
    name, rated wins, rated games, rating), in the frame of the app's leaderboard. */
 .classicLeaderboard .leaderboardTable {

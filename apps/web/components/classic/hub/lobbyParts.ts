@@ -29,6 +29,8 @@ export interface LobbyParts {
   readonly rules: (onClose: () => void) => ReactNode;
   /** The leaderboard the top bar opens. */
   readonly leaderboard: (onClose: () => void) => ReactNode;
+  /** The dialog a game opens over the lobby to set its match up; none while it is closed. */
+  readonly setup: ReactNode | undefined;
   /** What stands under Domino Poker's numbers in the profile's Statistics tab. */
   readonly moreStatistics: ReactNode | undefined;
 }

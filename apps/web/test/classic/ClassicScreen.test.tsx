@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
+import { chooseMove, CLASSIC_CONFIG, type BotLevel } from "@domino-poker/core/classic";
+import { createSeededRng } from "@domino-poker/core/multiplayer";
 
 import { ClassicScreen } from "../../components/classic/ClassicScreen";
 import { botTurn, startSpMatch } from "../../lib/classic/spMatch";
@@ -11,33 +11,31 @@ import { getAppStrings } from "../../lib/i18n";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 
 /**
- * Classic Domino from its first screen: choosing the bots and the target, then a
- * match in time: a bot's tile after its pause, each "Pass" for its pause, a round's
- * result for its pause, the places at the end. This test environment has no Worker,
- * so the bots think on the page (see botThinker.test.ts).
+ * Classic Domino's table against bots: the match the player set up over the lobby is
+ * on it at once, then goes on in time: a bot's tile after its pause, each "Pass" for
+ * its pause, a round's result for its pause, the places at the end. This test
+ * environment has no Worker, so the bots think on the page (see botThinker.test.ts).
  */
 
 const audio = { play: () => undefined } as unknown as AudioSettings;
 
-/** The screen as the shell holds it: the points to play to are the shell's, chosen on the wheel and here. */
-function Held({ seed, onExit, firstTarget }: { readonly seed: string | null; readonly onExit: () => void; readonly firstTarget: number }) {
-  const [target, setTarget] = useState(firstTarget);
-  return (
+/** The table as the shell opens it once the setup is confirmed: the bots' level and the points are the setup's. */
+function open(
+  seed: string | null = "screen-1",
+  { level = "easy", target = CLASSIC_CONFIG.target.default, onExit = () => undefined }: { level?: BotLevel; target?: number; onExit?: () => void } = {}
+) {
+  return render(
     <ClassicScreen
       me={{ name: "Marta", avatarUrl: null, title: null }}
       labels={getAppStrings("en")}
       locale="en"
       audio={audio}
-      seed={seed}
+      level={level}
       target={target}
-      onTargetChange={setTarget}
+      seed={seed}
       onExit={onExit}
     />
   );
-}
-
-function open(seed: string | null = "screen-1", onExit = () => undefined, firstTarget: number = CLASSIC_CONFIG.target.default) {
-  return render(<Held seed={seed} onExit={onExit} firstTarget={firstTarget} />);
 }
 
 const click = (name: string) =>
@@ -50,8 +48,16 @@ const wait = (ms: number) =>
   });
 const lineCount = () => document.querySelectorAll(".classicLine .classicTile").length;
 
+const SEEDS = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n"];
 /** A seed whose first round opens with a bot to play, nobody passing. */
-const botFirst = ["a", "b", "c", "d", "e", "f", "g"].find((seed) => botTurn(startSpMatch({ level: "easy", target: 50, seed })) !== null)!;
+const botFirst = SEEDS.find((seed) => botTurn(startSpMatch({ level: "easy", target: 50, seed })) !== null)!;
+/** A seed whose first bot plays another tile as an Easy bot than as a Normal one. */
+const differing = SEEDS.find((seed) => {
+  const asked = botTurn(startSpMatch({ level: "easy", target: 100, seed }));
+  if (asked === null) return false;
+  const tileOf = (level: BotLevel) => JSON.stringify(chooseMove(asked.view, level, createSeededRng(asked.seed)).tile);
+  return tileOf("easy") !== tileOf("normal");
+})!;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -62,49 +68,54 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("ClassicScreen: before the match", () => {
-  it("offers the three bot levels and the targets from 50 to 300, Normal and 100 at first", () => {
-    open();
-    expect(screen.getByRole("heading", { name: "Classic Domino" })).toBeTruthy();
-    const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
-    expect(["Easy", "Normal", "Hard"].map(pressed)).toEqual(["false", "true", "false"]);
-    expect(["50", "100", "150", "200", "250", "300"].map(pressed)).toEqual(["false", "true", "false", "false", "false", "false"]);
-    expect(screen.getByText("The first to 100 points wins.")).toBeTruthy();
-  });
-
-  it("opens on the points chosen on the lobby's wheel", () => {
-    open("screen-1", () => undefined, 250);
-    expect(screen.getByRole("button", { name: "250" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: "100" }).getAttribute("aria-pressed")).toBe("false");
-    expect(screen.getByText("The first to 250 points wins.")).toBeTruthy();
-  });
-
-  it("starts the match the player chose", () => {
-    open();
-    click("Easy");
-    click("50");
-    expect(screen.getByText("The first to 50 points wins.")).toBeTruthy();
-    click("Play");
+describe("ClassicScreen: the match the player set up", () => {
+  it("is on the table at once: nothing more is asked", () => {
+    open("screen-1", { target: 50 });
+    expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
     expect(screen.getByText("first to 50")).toBeTruthy();
     expect(screen.getByText("Round 1")).toBeTruthy();
     // Round 1 opens with the 6-6, put down for whoever holds it.
     expect(document.querySelector(".classicLine .classicTile")!.getAttribute("data-tile")).toBe("6-6");
   });
 
-  it("goes back to the lobby from the choice", () => {
+  it("is dealt from the address's seed: the same seed, the same hand", () => {
+    const hand = () => [...document.querySelectorAll(".classicHandTile")].map((one) => one.getAttribute("aria-label"));
+    const first = open("screen-1");
+    const dealt = hand();
+    expect(dealt.length).toBeGreaterThanOrEqual(6);
+    first.unmount();
+    open("screen-1");
+    expect(hand()).toEqual(dealt);
+  });
+
+  it("plays against bots of the level chosen", async () => {
+    // Bots that play the same move at every level would show nothing: this seed's first bot move differs between Easy and Normal.
+    const firstMove = async (level: BotLevel) => {
+      const view = open(differing, { level });
+      await wait(BOT_PAUSE_MS);
+      const line = [...document.querySelectorAll(".classicLine .classicTile")].map((one) => one.getAttribute("data-tile"));
+      view.unmount();
+      return line;
+    };
+    expect(await firstMove("easy")).not.toEqual(await firstMove("normal"));
+  });
+
+  it("leaves for the lobby from the table's own way out", () => {
     const onExit = vi.fn();
-    open(null, onExit);
-    click("Back to lobby");
+    open(null, { onExit });
+    act(() => {
+      fireEvent.click(document.querySelector(".exitButton")!);
+    });
+    act(() => {
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Exit" }));
+    });
     expect(onExit).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("ClassicScreen: the match in time", () => {
   it("puts a bot's tile down only after its pause", async () => {
-    open(botFirst);
-    click("Easy");
-    click("50");
-    click("Play");
+    open(botFirst, { target: 50 });
     expect(lineCount()).toBe(1);
     await wait(BOT_PAUSE_MS - 1);
     expect(lineCount()).toBe(1);
@@ -117,8 +128,7 @@ describe("ClassicScreen: the match in time", () => {
     const start = startSpMatch({ level: "normal", target: 100, seed: "pass-at-start-1" });
     if (start.beat.kind !== "pass") throw new Error("a pass first");
     const passing = () => [...document.querySelectorAll(".classicChip.pass")].map((chip) => chip.closest("[data-seat]")?.getAttribute("data-seat") ?? "0");
-    open("pass-at-start-1");
-    click("Play");
+    open("pass-at-start-1", { level: "normal" });
     for (const seat of start.beat.seats) {
       expect(passing()).toEqual([String(seat)]);
       await wait(CLASSIC_CONFIG.passPauseMs - 1);
@@ -130,8 +140,6 @@ describe("ClassicScreen: the match in time", () => {
 
   it("plays a whole match: the first round's result goes on by itself, the last waits for the player", async () => {
     open("screen-1");
-    click("Easy");
-    click("Play");
     let rounds = 0;
     for (let step = 0; step < 2000 && screen.queryByRole("dialog") === null; step++) {
       const next = screen.queryByRole("button", { name: /Next round|See the result/ });
@@ -176,7 +184,6 @@ describe("ClassicScreen: the match in time", () => {
 
   it("leaves nothing running when the player leaves", async () => {
     const view = open(botFirst);
-    click("Play");
     view.unmount();
     await wait(0);
     expect(vi.getTimerCount()).toBe(0);

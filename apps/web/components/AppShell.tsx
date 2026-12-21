@@ -23,8 +23,7 @@ import type { AppStrings } from "../lib/i18n";
 import { useAccountTheme } from "../lib/shell/useAccountTheme";
 import { useBotDifficulty, type ShellDifficulty } from "../lib/shell/useBotDifficulty";
 import { useCupStack, type CupStack } from "../lib/shell/useCupStack";
-import type { ClassicLink } from "../lib/classic/classicLink";
-import { useClassicStack, type ClassicStack } from "../lib/shell/useClassicStack";
+import { useClassicStack, type ClassicShown, type ClassicStack } from "../lib/shell/useClassicStack";
 import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
@@ -39,11 +38,11 @@ const DominoPokerGame = dynamic(
   () => import("./DominoPokerGame").then((module) => module.DominoPokerGame),
   { ssr: false }
 );
-// Classic Domino: its own chunk, loaded only when its screen opens (never without its switch).
-const ClassicScreen = dynamic(
-  () => import("./classic/ClassicScreen").then((module) => module.ClassicScreen),
-  { ssr: false }
-);
+// Classic Domino: its own chunks, loaded only when its screens open (never without its switch).
+// The bots' table is asked for when its setup is confirmed, and the lobby stays until it has
+// come (`useClassicStack`), so no empty page stands between the two.
+const loadClassicScreen = () => import("./classic/ClassicScreen").then((module) => module.ClassicScreen);
+type ClassicTable = Awaited<ReturnType<typeof loadClassicScreen>>;
 const ClassicRoomsScreen = dynamic(
   () => import("./classic/rooms/ClassicRoomsScreen").then((module) => module.ClassicRoomsScreen),
   { ssr: false }
@@ -108,7 +107,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const audio = useAudioSettings();
   const cupStack = useCupStack(auth, screen === "lobby");
   const shellLocale = useLocale(auth);
-  const classic = useClassicStack();
+  const classic = useClassicStack(loadClassicScreen);
   useAccountTheme(auth);
 
   // Šķidrais stikls: pielieto iestatījumus (arī vecā "Dark glass" migrāciju) un palaiž
@@ -135,7 +134,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     }
   }, [screen, refreshAuth]);
 
-  const shown = shownScreen(reset.token, screen, cupStack.atCupTable, classic.link);
+  const shown = shownScreen(reset.token, screen, cupStack.atCupTable, classic.shown);
 
   // PWA atjaunināšana: klusa auto-pārlāde uz jaunu versiju ir droša TIKAI galvenajā
   // lobby (SP/MP partijas + paroles atjaunošanas forma dzīvo atmiņā). Citur jaunais
@@ -198,7 +197,7 @@ interface ScreenProps {
   readonly spSpecial: SpSpecial | null;
   readonly sp: SpReward;
   readonly cupStack: CupStack;
-  readonly classic: ClassicStack;
+  readonly classic: ClassicStack<ClassicTable>;
   readonly onResetDone: () => void;
   readonly onRoundCountChange: (count: number) => void;
   readonly onStartSinglePlayer: () => void;
@@ -216,8 +215,8 @@ interface ScreenParams {
   readonly game: object;
   /** A cup table, shown in place of the lobby. */
   readonly "cup-table": object;
-  /** Classic Domino against bots, in place of the lobby (see `classicLink`). */
-  readonly classic: { readonly seed: string | null };
+  /** A confirmed Classic Domino match against bots at its table, in place of the lobby (see `useClassicStack`). */
+  readonly classic: Omit<Extract<ClassicShown<ClassicTable>, { readonly kind: "bots" }>, "kind">;
   /** Classic Domino's open rooms, in place of the lobby. */
   readonly "classic-rooms": object;
   readonly lobby: object;
@@ -226,11 +225,11 @@ type ScreenKind = keyof ScreenParams;
 type Shown<K extends ScreenKind = ScreenKind> = { readonly [P in K]: { readonly kind: P } & ScreenParams[P] }[K];
 
 /** Which screen the shell's state shows. */
-function shownScreen(resetToken: string | null, screen: AppScreen, atCupTable: boolean, classic: ClassicLink | null): Shown {
+function shownScreen(resetToken: string | null, screen: AppScreen, atCupTable: boolean, classic: ClassicShown<ClassicTable>): Shown {
   if (resetToken !== null) return { kind: "reset", token: resetToken };
   if (screen === "lobby" && atCupTable) return { kind: "cup-table" };
-  if (screen === "lobby" && classic?.kind === "rooms") return { kind: "classic-rooms" };
-  if (screen === "lobby" && classic?.kind === "bots") return { kind: "classic", seed: classic.seed };
+  if (screen === "lobby" && classic.kind === "rooms") return { kind: "classic-rooms" };
+  if (screen === "lobby" && classic.kind === "bots") return { ...classic, kind: "classic" };
   return { kind: screen };
 }
 
@@ -266,15 +265,16 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
   ),
   classic: (screen, app) => {
     const profile = humanProfileOf(app.auth, app.shellLocale.labels);
+    const Table = screen.table;
     return (
-      <ClassicScreen
+      <Table
         me={{ name: profile.displayName, avatarUrl: profile.avatarUrl, title: profile.title }}
         labels={app.shellLocale.labels}
         locale={app.shellLocale.locale}
         audio={app.audio}
-        seed={screen.seed}
+        level={screen.level}
         target={app.classic.target}
-        onTargetChange={app.classic.setTarget}
+        seed={screen.seed}
         onExit={app.classic.exit}
       />
     );

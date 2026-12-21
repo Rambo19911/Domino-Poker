@@ -53,11 +53,11 @@ vi.mock("../components/classic/ClassicScreen", () => ({
         data-testid="screen"
         data-screen="classic"
         data-seed={String(props.seed)}
+        data-level={String(props.level)}
         data-target={String(props.target)}
         data-player={me.name}
         data-avatar={String(me.avatarUrl !== null)}
       >
-        <button type="button" onClick={() => call(props, "onTargetChange", 250)}>pick 250 at setup</button>
         <button type="button" onClick={() => call(props, "onExit")}>leave classic</button>
       </div>
     );
@@ -110,6 +110,11 @@ vi.mock("../lib/sp/spReward", () => ({ apiSpStart: fake.spStart, apiSpComplete: 
 vi.mock("../lib/store/storeApi", () => ({ apiFetchOwned: fake.fetchOwned }));
 
 type Props = Readonly<Record<string, unknown>>;
+/** The setup of a match against bots, as the lobby was handed it. */
+const setupOf = (classic: LobbyClassic | null): string => {
+  if (classic === null || classic.setup === null) return "closed";
+  return classic.setup.busy ? "busy" : "open";
+};
 const call = (props: Props, name: string, ...args: unknown[]) => (props[name] as (...rest: unknown[]) => unknown)(...args);
 
 vi.mock("../components/LobbyScreen", () => ({
@@ -129,13 +134,17 @@ vi.mock("../components/LobbyScreen", () => ({
         data-arena={cupArena.open ? "open" : "closed"}
         data-classic={classic === null ? "none" : `${classic.game}:${classic.target}`}
         data-flips={classic === null ? "none" : String(classic.flips)}
+        data-setup={setupOf(classic)}
       >
         {classic === null ? null : (
           <>
             <button type="button" onClick={classic.onSwitch}>switch game</button>
             <button type="button" onClick={() => classic.onTargetChange(150)}>pick 150 points</button>
+            <button type="button" onClick={() => classic.onTargetChange(250)}>pick 250 points</button>
             <button type="button" onClick={classic.onStartBots}>classic bots</button>
             <button type="button" onClick={classic.onOpenRooms}>classic rooms</button>
+            <button type="button" onClick={() => classic.setup?.onPlay("hard")}>play hard</button>
+            <button type="button" onClick={() => classic.setup?.onCancel()}>close setup</button>
           </>
         )}
         <button type="button" onClick={() => call(props, "onStartSinglePlayer")}>play</button>
@@ -232,6 +241,15 @@ async function press(name: string): Promise<void> {
     fireEvent.click(screen.getByRole("button", { name }));
   });
   await settle();
+}
+
+/** The address changes under the app, as the browser's Back or a typed address does it. */
+async function address(hash: string): Promise<void> {
+  await act(async () => {
+    window.history.replaceState(null, "", `/${hash}`);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
 }
 
 async function mount(auth: FakeAuth = GUEST) {
@@ -384,31 +402,49 @@ describe("Classic Domino", () => {
     expect(shown().dataset.screen).toBe("lobby");
   });
 
-  it("opens from its address in place of the lobby, with the player's look, and leaving clears the address", async () => {
+  it("opens its setup over the lobby from its address; the table comes only once the setup is confirmed, with the player's look, and leaving clears the address", async () => {
     fake.classic = true;
     window.history.replaceState(null, "", "/?from=x#classic");
     await mount(SIGNED_IN);
-    await settle();
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(shown().dataset.setup).toBe("open");
+    expect(isReloadSafe()).toBe(true);
+    await press("play hard");
     expect(shown().dataset.screen).toBe("classic");
+    expect(shown().dataset.level).toBe("hard");
+    expect(shown().dataset.target).toBe("100");
     expect(shown().dataset.seed).toBe("null");
     expect(shown().dataset.player).toBe("Marta");
     expect(shown().dataset.avatar).toBe("true");
     expect(isReloadSafe()).toBe(false);
     await press("leave classic");
     expect(shown().dataset.screen).toBe("lobby");
+    expect(shown().dataset.setup).toBe("closed");
     expect(window.location.hash).toBe("");
     expect(window.location.search).toBe("?from=x");
   });
 
-  it("deals the match an address names, and opens when the address changes to it", async () => {
+  it("closes a setup its address opened into the lobby, the coin on Classic and the address cleared", async () => {
+    fake.classic = true;
+    window.history.replaceState(null, "", "/?from=x#classic");
+    await mount();
+    expect(shown().dataset.setup).toBe("open");
+    await press("close setup");
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(shown().dataset.setup).toBe("closed");
+    expect(shown().dataset.classic).toBe("classic:100");
+    expect(window.location.hash).toBe("");
+    expect(window.location.search).toBe("?from=x");
+  });
+
+  it("deals the match an address names, once its setup is confirmed", async () => {
     fake.classic = true;
     await mount();
+    expect(shown().dataset.setup).toBe("closed");
+    await address("#classic=e2e%201");
     expect(shown().dataset.screen).toBe("lobby");
-    window.history.replaceState(null, "", "/#classic=e2e%201");
-    await act(async () => {
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-    });
-    await settle();
+    expect(shown().dataset.setup).toBe("open");
+    await press("play hard");
     expect(shown().dataset.screen).toBe("classic");
     expect(shown().dataset.seed).toBe("e2e 1");
     expect(shown().dataset.player).toBe("You");
@@ -474,21 +510,64 @@ describe("Classic Domino in the lobby", () => {
     expect(shown().dataset.classic).toBe("poker:100");
   });
 
-  it("starts a match against bots at its address with the points chosen on the wheel, and one choice serves the wheel and the setup", async () => {
+  it("opens the setup of a match against bots over the lobby, and starts the match only when it is confirmed, with the points the wheel and the setup share", async () => {
     fake.classic = true;
     await mount(SIGNED_IN);
     await press("switch game");
     await press("pick 150 points");
+    const entries = window.history.length;
     await press("classic bots");
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(shown().dataset.setup).toBe("open");
+    expect(shown().dataset.classic).toBe("classic:150");
+    expect(window.location.hash).toBe("#classic");
+    expect(window.history.length).toBe(entries + 1);
+    await press("pick 250 points");
+    expect(shown().dataset.classic).toBe("classic:250");
+    await press("play hard");
     expect(shown().dataset.screen).toBe("classic");
-    expect(shown().dataset.target).toBe("150");
+    expect(shown().dataset.target).toBe("250");
+    expect(shown().dataset.level).toBe("hard");
     expect(shown().dataset.seed).toBe("null");
     expect(window.location.hash).toBe("#classic");
-    await press("pick 250 at setup");
-    expect(shown().dataset.target).toBe("250");
+    expect(window.history.length).toBe(entries + 1);
     await press("leave classic");
     expect(shown().dataset.screen).toBe("lobby");
+    expect(shown().dataset.setup).toBe("closed");
     expect(shown().dataset.classic).toBe("classic:250");
+  });
+
+  it("closes the setup into the lobby as it was: the coin on Classic, the points kept", async () => {
+    fake.classic = true;
+    await mount();
+    await press("switch game");
+    await press("pick 150 points");
+    await press("classic bots");
+    await press("close setup");
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(shown().dataset.setup).toBe("closed");
+    expect(shown().dataset.classic).toBe("classic:150");
+    expect(shown().dataset.flips).toBe("1");
+  });
+
+  it("follows the system's Back: it closes the setup, and from the table it returns to the lobby, where the next match is set up anew", async () => {
+    fake.classic = true;
+    await mount();
+    await press("switch game");
+    await press("classic bots");
+    await address("");
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(shown().dataset.setup).toBe("closed");
+    await press("classic bots");
+    await press("play hard");
+    expect(shown().dataset.screen).toBe("classic");
+    await address("");
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(shown().dataset.setup).toBe("closed");
+    expect(shown().dataset.classic).toBe("classic:100");
+    await press("classic bots");
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(shown().dataset.setup).toBe("open");
   });
 
   it("opens the open rooms at their address, and leaving returns to the lobby with the coin on Classic", async () => {
@@ -518,15 +597,6 @@ describe("Classic Domino in the lobby", () => {
 
 describe("a seat at a Classic table", () => {
   const SEAT_KEY = "domino-poker-classic-seat";
-
-  /** The address changes under the app, as the browser's Back or a typed address does it. */
-  const address = async (hash: string) => {
-    await act(async () => {
-      window.history.replaceState(null, "", `/${hash}`);
-      window.dispatchEvent(new PopStateEvent("popstate"));
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-    });
-  };
 
   beforeEach(() => {
     fake.classic = true;
@@ -561,7 +631,8 @@ describe("a seat at a Classic table", () => {
     await address("");
     expect(shown().dataset.screen).toBe("lobby");
     await address("#classic");
-    expect(shown().dataset.screen).toBe("classic");
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(shown().dataset.setup).toBe("open");
   });
 
   it("brings the player back to their table on the next visit to this device, whatever its address", async () => {

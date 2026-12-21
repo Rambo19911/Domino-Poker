@@ -5,12 +5,14 @@ import { useEffect, useState } from "react";
 import { CLASSIC_ON } from "./classicSwitch";
 
 /**
- * Classic Domino's screens follow the address: `#classic` is a match against
- * bots (`#classic=<seed>` deals a known one; the end-to-end test plays it) and
- * `#classic-rooms` the open rooms. The lobby's wheel opens them by these
- * addresses, a reload keeps the screen, and the system's Back leaves it.
- * Only when the build has `NEXT_PUBLIC_CLASSIC_MODE=on`; without it the
- * addresses mean nothing and the lobby shows as always.
+ * Classic Domino follows the address: `#classic` is a match against bots, from
+ * its setup over the lobby to its table (`#classic=<seed>` deals a known one;
+ * the end-to-end test plays it), and `#classic-rooms` the open rooms. The
+ * lobby's wheel opens them by these addresses, and the system's Back leaves
+ * them. A reload keeps the rooms; a match against bots lives in the page only,
+ * so a reload, like the bare address, finds its setup over the lobby
+ * (`useClassicStack`). Only when the build has `NEXT_PUBLIC_CLASSIC_MODE=on`;
+ * without it the addresses mean nothing and the lobby shows as always.
  */
 export const CLASSIC_HASH = "#classic";
 export const CLASSIC_ROOMS_HASH = "#classic-rooms";
@@ -47,7 +49,7 @@ const OWN_ENTRY = "classicScreen";
 type HistoryPort = Pick<History, "state" | "pushState" | "replaceState" | "back">;
 type LocationPort = Pick<Location, "pathname" | "search">;
 
-/** Opens a Classic screen from the lobby: one new entry, so the system's Back returns to the lobby. */
+/** Opens a Classic address from the lobby: one new entry, so the system's Back returns to the lobby. */
 export function enterClassic(history: HistoryPort, hash: string): void {
   history.pushState({ [OWN_ENTRY]: true }, "", hash);
 }

@@ -8,6 +8,7 @@ import type { LobbyClassic } from "../../../lib/shell/useClassicStack";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { ClassicLeaderboardDialog } from "../ClassicLeaderboardDialog";
 import { ClassicRulesDialog } from "../ClassicRulesDialog";
+import { ClassicSetupDialog } from "../ClassicSetupDialog";
 import { ClassicStatsSection } from "../ClassicStatsSection";
 import { GameBranch } from "./GameBranch";
 import { GameCoin } from "./GameCoin";
@@ -20,7 +21,8 @@ import { useCoinTurn } from "./useCoinTurn";
  * parts of the game the coin shows: the coin and the branch that flips it
  * always; and, while the coin shows Classic Domino, the arc of points, the two
  * ways into Classic's games, its rules and its own leaderboard. Classic's
- * statistics stand in the profile whichever game shows.
+ * statistics stand in the profile, and the setup of a match against bots opens
+ * over the lobby, whichever game shows.
  */
 export function ClassicLobbyFace({
   classic,
@@ -68,6 +70,10 @@ export function ClassicLobbyFace({
           />
         )
       : poker.leaderboard,
+    setup:
+      classic.setup === null ? undefined : (
+        <ClassicSetupDialog audio={audio} labels={labels} t={t} target={classic.target} onTargetChange={classic.onTargetChange} setup={classic.setup} />
+      ),
     moreStatistics: user === null ? undefined : <ClassicStatsSection userId={user.id} labels={labels} locale={locale} />
   });
 }
