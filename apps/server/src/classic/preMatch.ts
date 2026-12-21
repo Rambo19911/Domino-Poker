@@ -20,7 +20,7 @@ import type {
 } from "./room.js";
 import { ROOM_TIMES } from "./roomConfig.js";
 import type { Effect, Step } from "./roomEvents.js";
-import { base, closedRoom, refuse, same, seatOf, SEATS, step, withSeat } from "./roomParts.js";
+import { base, closedRoom, findSeat, refuse, same, seatOf, step, withSeat } from "./roomParts.js";
 
 /**
  * The rooms before a match: `WAITING`, `COUNTDOWN`, `REMATCH`. Each change
@@ -145,19 +145,9 @@ export function disconnect(room: PreMatchRoom, playerId: PlayerId, now: number):
   return at === undefined ? same(room) : vacate(room, at, now);
 }
 
-function reservedAt(seats: Seats<OpenSeat>, entryId: string): { readonly at: Seat; readonly seat: ReservedSeat } | undefined {
-  for (const at of SEATS) {
-    const seat = seats[at];
-    if (seat.kind === "reserved" && seat.entryId === entryId) {
-      return { at, seat };
-    }
-  }
-  return undefined;
-}
-
 /** `ENTRY_SETTLED` for a reserved seat: taken, or free again with `insufficient_coins` (K8). An owner who cannot pay has no seat, so the room closes. */
 export function settleSeat(room: WaitingRoom | RematchRoom, entryId: string, ok: boolean, now: number): Step<Room> {
-  const found = reservedAt(room.seats, entryId);
+  const found = findSeat(room.seats, (seat: OpenSeat): seat is ReservedSeat => seat.kind === "reserved" && seat.entryId === entryId);
   if (found === undefined) {
     return same(room);
   }

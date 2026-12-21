@@ -20,6 +20,17 @@ export const SEATS: readonly Seat[] = [0, 1, 2, 3];
 
 type AnySeat = OpenSeat | MatchSeat | ResultSeat;
 
+/** The first seat that `matches`, with the seat narrowed to what it matched. */
+export function findSeat<S, T extends S>(seats: Seats<S>, matches: (seat: S) => seat is T): { readonly at: Seat; readonly seat: T } | undefined {
+  for (const at of SEATS) {
+    const seat = seats[at];
+    if (matches(seat)) {
+      return { at, seat };
+    }
+  }
+  return undefined;
+}
+
 /** The seat of `playerId`, if they hold one. */
 export function seatOf(seats: Seats<AnySeat>, playerId: PlayerId): Seat | undefined {
   return SEATS.find((at) => {

@@ -1,4 +1,4 @@
-import { startMatch } from "./match.js";
+import { cancelMatch, endMatch, leaveMatch, setConnected, startMatch } from "./match.js";
 import { addBot, allReady, closeBeforeMatch, disconnect, entrySeat, isPreMatch, leave, rematchOrStart, removeBot, settleSeat, sit, type PreMatchRoom } from "./preMatch.js";
 import type { CloseReason, OpenSeat, Player, Room, ResultRoom, WaitingRoom } from "./room.js";
 import { ROOM_TIMES } from "./roomConfig.js";
@@ -53,7 +53,7 @@ function onEvent(room: Room, event: RoomEvent, now: number): Step<Room> {
     case "COMMAND":
       return onCommand(room, event.player, event.command, now);
     case "DISCONNECT":
-      return isPreMatch(room) ? disconnect(room, event.playerId, now) : same(room);
+      return onDisconnect(room, event.playerId, now);
     case "RECONNECT":
       return onReconnect(room, event.playerId);
     case "ENTRY_SETTLED":
@@ -61,7 +61,7 @@ function onEvent(room: Room, event: RoomEvent, now: number): Step<Room> {
     case "TIMER":
       return onTimer(room, now);
     case "MATCH_ENDED":
-      return same(room);
+      return room.state === "PLAYING" ? endMatch(room, event.matchId, event.standings, now) : same(room);
     case "CLOSE":
       return close(room, event.reason);
   }
@@ -76,14 +76,31 @@ function onCommand(room: Room, player: Player, command: Command, now: number): S
     case "REMOVE_BOT":
       return isPreMatch(room) ? removeBot(room, player, command.seat, now) : refuse(room, player.id, "wrong_state");
     case "LEAVE":
-      return isPreMatch(room) ? leave(room, player.id, now) : refuse(room, player.id, "wrong_state");
+      return onLeave(room, player.id, now);
     case "PLAY_AGAIN":
       return refuse(room, player.id, "wrong_state");
   }
 }
 
+function onLeave(room: Room, playerId: string, now: number): Step<Room> {
+  if (isPreMatch(room)) {
+    return leave(room, playerId, now);
+  }
+  return room.state === "PLAYING" ? leaveMatch(room, playerId) : refuse(room, playerId, "wrong_state");
+}
+
+function onDisconnect(room: Room, playerId: string, now: number): Step<Room> {
+  if (isPreMatch(room)) {
+    return disconnect(room, playerId, now);
+  }
+  return room.state === "PLAYING" ? setConnected(room, playerId, false) : same(room);
+}
+
 /** The owner back within the grace: the room goes on. Anyone else who reconnects has no seat to return to. */
 function onReconnect(room: Room, playerId: string): Step<Room> {
+  if (room.state === "PLAYING") {
+    return setConnected(room, playerId, true);
+  }
   if ((isPreMatch(room) || room.state === "RESULT") && playerId === room.owner && room.ownerGoneAt !== null) {
     return step({ ...room, ownerGoneAt: null });
   }
@@ -124,6 +141,9 @@ function whenDue(room: PreMatchRoom | ResultRoom, now: number): Step<Room> {
 function close(room: Room, reason: CloseReason): Step<Room> {
   if (isPreMatch(room)) {
     return closeBeforeMatch(room, reason);
+  }
+  if (room.state === "PLAYING") {
+    return cancelMatch(room, reason);
   }
   return room.state === "CLOSED" ? same(room) : step(closedRoom(room, reason));
 }
