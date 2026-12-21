@@ -5,6 +5,7 @@ import type { Page, Route, WebSocketRoute } from "@playwright/test";
 import type { CupErrorCode } from "@domino-poker/shared";
 
 import { LAST_PAID, LAST_REFUNDED, lastAs, OPENS, START, viewOf, WEDNESDAY, type ViewInput } from "../../apps/web/test/cup/views";
+import { serverPort } from "./ports";
 
 // The Weekly Cup's server, played by the test: `GET /cup/current` and the three
 // commands, answered from one object the test can change while the page is open.
@@ -23,7 +24,6 @@ export { OPENS, START, WEDNESDAY };
 export const CUP_RUN = process.env.CUP_E2E === "1";
 export const CUP_RUN_NOTE = "the cup's specs need a client built with the cup on: run with CUP_E2E=1";
 
-const SERVER_PORT = String(process.env.E2E_SERVER_PORT ?? 4000);
 const AUTH_TOKEN_STORAGE_KEY = "domino-poker-auth-token";
 
 export const PLAYER = { id: "cup-e2e-player", username: "Marta", avatar: "avatar-01" } as const;
@@ -86,7 +86,7 @@ export async function mockCup(page: Page, setup: CupSetup): Promise<CupWorld> {
   }
 
   await page.route(
-    (url) => url.port === SERVER_PORT,
+    (url) => Number(url.port) === serverPort,
     async (route) => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
@@ -264,7 +264,7 @@ export async function mockLive(page: Page, recordings: readonly string[]): Promi
     }
   };
   await page.routeWebSocket(
-    (url) => url.port === SERVER_PORT && url.pathname === "/ws",
+    (url) => Number(url.port) === serverPort && url.pathname === "/ws",
     (ws) => {
       if (refusing) {
         void ws.close({ code: 1006 });

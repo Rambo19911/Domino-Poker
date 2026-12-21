@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
+import { serverPort } from "./ports";
 
 // The lobby's profile on a phone: the account's numbers to the left and the right
 // of its picture. Each side lines its numbers and their names up on the edge that
 // faces the picture, the two sides keep their rows level, and big numbers and long
 // names still fit. The server is played by the test: only `/auth/me` answers.
 
-const SERVER_PORT = String(process.env.E2E_SERVER_PORT ?? 4000);
 const SIZES = [
   { width: 390, height: 844 },
   { width: 360, height: 740 }
@@ -32,7 +32,7 @@ async function openLobby(page: Page, size: (typeof SIZES)[number], theme: string
     [theme]
   );
   await page.route(
-    (url) => url.port === SERVER_PORT,
+    (url) => Number(url.port) === serverPort,
     (route) => {
       const request = route.request();
       if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { seatFrame, seatsOf } from "../../apps/web/test/cup/table/messages";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, STATES } from "./cup-mocks";
+import { serverPort } from "./ports";
 
 // A challenge table on a phone: the note in the table's centre ("Round 1 of 7 is over",
 // "Dealing round 2 of 7") sits between the two side seats and covers neither of them.
@@ -10,7 +11,6 @@ test.use({ locale: "lv-LV", contextOptions: { reducedMotion: "reduce" } });
 test.skip(!CUP_RUN, CUP_RUN_NOTE);
 
 const SERVER_NOW = 1_000_000;
-const serverPort = process.env.E2E_SERVER_PORT ?? "4000";
 const playing = { phase: "playing" as const, currentPlayerIndex: 2, trickLeaderIndex: 2 };
 const bids = seatsOf({ 0: { bid: 2 }, 1: { bid: 1 }, 2: { bid: 3 }, 3: { bid: 0 } });
 
@@ -22,7 +22,7 @@ const MOMENTS = {
 /** The game server's socket for a cup table: welcomes, then sends the table's frame. */
 async function mockTable(page: Page, frame: object): Promise<void> {
   await page.routeWebSocket(
-    (url) => url.port === serverPort && url.pathname === "/ws",
+    (url) => Number(url.port) === serverPort && url.pathname === "/ws",
     (ws) => {
       const send = (message: object) => ws.send(JSON.stringify(message));
       ws.onMessage((data) => {

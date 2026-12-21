@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { serverPort } from "./ports";
 
 // The tiles played to the centre of the desktop table stand in one row, each
 // under the name of the player who played it. The gaps between the tiles must be
@@ -13,7 +14,6 @@ import { expect, type Page, test } from "@playwright/test";
 // played until a trick with that name in it has all four tiles. Every step of
 // every trick seen on the way, 1 to 4 tiles, is measured.
 
-const SERVER_PORT = String(process.env.E2E_SERVER_PORT ?? 4000);
 const AUTH_TOKEN_STORAGE_KEY = "domino-poker-auth-token";
 const NAMES = ["fill-2027-w12-01", "WWWWWWWWWWWWWWWWWWWW"] as const;
 const SHOTS = process.env.TRICK_SHOTS_DIR;
@@ -88,7 +88,7 @@ function overlaps(a: Box, b: Box): boolean {
 async function signInAs(page: Page, username: string): Promise<void> {
   await page.addInitScript(([key, value]) => window.localStorage.setItem(key as string, value as string), [AUTH_TOKEN_STORAGE_KEY, "trick-e2e-token"]);
   await page.route(
-    (url) => url.port === SERVER_PORT && url.pathname === "/auth/me",
+    (url) => Number(url.port) === serverPort && url.pathname === "/auth/me",
     (route) =>
       route.fulfill({
         status: route.request().method() === "OPTIONS" ? 204 : 200,
