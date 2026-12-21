@@ -4,7 +4,10 @@ import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 
 // A whole Classic Domino match against three Easy bots to 50, played by clicking as a
 // player does, on a computer and on an upright phone. The match is dealt from a seed
-// in the address, so it is the same match every run. The page's clock is the test's,
+// in the address, so it is the same match every run: the address opens the match's
+// setup over the lobby, and the table comes when it is confirmed. A reload in the
+// middle of a match finds the setup again, never an empty page. After the result the
+// player plays again with the same choice, or goes back to the lobby. The page's clock is the test's,
 // so the bots' pauses pass at once; the bots' moves still come from their Worker,
 // which counts the moves it answered.
 
@@ -61,15 +64,29 @@ for (const size of SIZES) {
     await page.clock.install();
     await page.goto("/#classic=e2e-match-1");
 
-    await expect(page.getByRole("heading", { name: "Classic Domino" })).toBeVisible();
-    await page.getByRole("button", { name: "Easy" }).click();
-    await page.getByRole("button", { name: "50", exact: true }).click();
-    await page.getByRole("button", { name: "Play", exact: true }).click();
+    // The address of a match that is not on the table yet: its setup, over the lobby.
+    const setup = page.getByRole("dialog", { name: "Classic Domino" });
+    const start = async (): Promise<void> => {
+      await expect(setup).toBeVisible();
+      await expect(page.locator(".lobbyContent")).toBeVisible();
+      await expect(page.locator(".classicScreen")).toHaveCount(0);
+      await setup.getByRole("button", { name: "Easy" }).click();
+      await setup.getByRole("button", { name: "50", exact: true }).click();
+      await setup.getByRole("button", { name: "Play", exact: true }).click();
+    };
+    await start();
 
     // The table for this window, never the first frame of another.
     const table = page.locator(size.phone ? "main.classicScreen[data-phone]" : "main.classicScreen:not([data-phone])");
     await expect(table).toBeVisible();
+    await expect(setup).toHaveCount(0);
     await expect(table.getByText("first to 50", { exact: true })).toHaveCount(1);
+
+    // A reload in the middle of the match: the match lived in the page, so its setup is asked again.
+    await page.reload();
+    await start();
+    await expect(table).toBeVisible();
+    await expect(setup).toHaveCount(0);
 
     const result = page.getByRole("dialog");
     let rounds = 0;
@@ -108,10 +125,22 @@ for (const size of SIZES) {
     expect(seenOverlaps).toEqual([]);
     expect(await workerMoves(page)).toBeGreaterThan(5);
 
-    // Back to the lobby: the address is the lobby's again.
-    await result.getByRole("button", { name: "Back to lobby" }).click();
+    if (!size.phone) {
+      // Play again: a new match with the same choice, on the table at once. Then out by the table's own way.
+      await result.getByRole("button", { name: "Play again" }).click();
+      await expect(result).toHaveCount(0);
+      await expect(table.getByText("Round 1", { exact: true })).toHaveCount(1);
+      await expect(table.getByText("first to 50", { exact: true })).toHaveCount(1);
+      await expect(table.locator(".classicHandTile").nth(5)).toBeVisible();
+      await table.getByRole("button", { name: "Exit" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Exit" }).click();
+    } else {
+      await result.getByRole("button", { name: "Back to lobby" }).click();
+    }
+    // Back to the lobby, with nothing over it: the address is the lobby's again.
     await expect(page.locator(".lobbyContent")).toBeVisible();
     await expect(page.locator(".classicScreen")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(await page.evaluate(() => window.location.hash)).toBe("");
     expect(errors).toEqual([]);
   });

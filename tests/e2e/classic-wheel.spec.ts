@@ -4,8 +4,9 @@ import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 
 // Classic Domino as a visitor meets it: through the lobby's wheel, on a computer and
 // on an upright phone. The branch on the wheel's right flips the centre's coin; with
-// Classic Domino on it the arc chooses points, the single-player half opens a match
-// against bots with those points, and the multiplayer half opens the open rooms. The
+// Classic Domino on it the arc chooses points, the single-player half opens the setup
+// of a match against bots over the lobby with those points (the table comes only when
+// it is confirmed, with no empty page between), and the multiplayer half opens the open rooms. The
 // top bar's rules and leaderboard are Classic's own while the coin shows it, and the
 // coin is where it was left after a reload. Run with CLASSIC_E2E=1 and
 // E2E_DATABASE_URL: the rooms and the leaderboard need the server's Classic on.
@@ -81,23 +82,74 @@ for (const size of SIZES) {
     await expect(page.locator(".lobbyAbout")).toContainText("play to 50 points");
     expect(await misplaced(page, drawn())).toEqual([]);
 
-    // The single-player half: a match against bots, with the points the arc chose.
+    // The single-player half: the setup of a match against bots, a dialog over the lobby, with the points the arc chose.
     await single.click();
     await expect(page).toHaveURL(/#classic$/u);
-    await expect(page.getByRole("heading", { name: "Classic Domino" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "50", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await page.getByRole("button", { name: "Easy" }).click();
-    await page.getByRole("button", { name: "Play", exact: true }).click();
+    const setup = page.getByRole("dialog", { name: "Classic Domino" });
+    await expect(setup).toBeVisible();
+    await expect(hub).toBeVisible();
+    await expect(setup.getByRole("button", { name: "50", exact: true })).toHaveAttribute("aria-pressed", "true");
+    // Once it has come in: centred in the window and wholly on it, and the keyboard stays inside it.
+    await setup.evaluate((panel) => Promise.all(panel.getAnimations().map((animation) => animation.finished)));
+    const frame = (await setup.boundingBox())!;
+    expect(Math.abs(frame.x + frame.width / 2 - size.width / 2)).toBeLessThan(1);
+    expect(Math.abs(frame.y + frame.height / 2 - size.height / 2)).toBeLessThan(1);
+    expect(frame.x >= 0 && frame.y >= 0 && frame.x + frame.width <= size.width && frame.y + frame.height <= size.height).toBe(true);
+    for (let presses = 0; presses < 14; presses++) {
+      await page.keyboard.press("Tab");
+      expect(await page.evaluate(() => document.activeElement?.closest("[role=dialog]") !== null)).toBe(true);
+    }
+    // Closing it starts nothing: the lobby as it was, and the focus back on the half that opened it.
+    await page.keyboard.press("Escape");
+    await expect(setup).toHaveCount(0);
+    await expect(page).not.toHaveURL(/#/u);
+    await expect(page.locator(".classicScreen")).toHaveCount(0);
+    await expect(coin).toHaveAttribute("data-game", "classic");
+    await expect(page.locator(".lobbyAbout")).toContainText("play to 50 points");
+    await expect(single).toBeFocused();
+    // The system's Back closes it too.
+    await single.click();
+    await expect(setup).toBeVisible();
+    await page.goBack();
+    await expect(setup).toHaveCount(0);
+    await expect(hub).toBeVisible();
+    // The points chosen in the setup are the wheel's own: the lobby behind it follows.
+    await single.click();
+    await setup.getByRole("button", { name: "150", exact: true }).click();
+    await expect(page.locator(".lobbyAbout")).toContainText("play to 150 points");
+    await setup.getByRole("button", { name: "Easy" }).click();
+    // Only "Play" goes to the table, and the lobby stays until the table is there: never an empty page.
+    await page.evaluate(() => {
+      const seen = new Set<string>();
+      const look = (): void => {
+        const lobby = document.querySelector(".lobbyShell") !== null;
+        seen.add(lobby ? "lobby" : document.querySelector("main.classicScreen") !== null ? "table" : "empty");
+      };
+      new MutationObserver(look).observe(document.body, { childList: true, subtree: true });
+      const everyFrame = (): void => {
+        look();
+        requestAnimationFrame(everyFrame);
+      };
+      everyFrame();
+      (window as unknown as { classicSeen: Set<string> }).classicSeen = seen;
+    });
+    await setup.getByRole("button", { name: "Play", exact: true }).click();
     const table = page.locator(size.phone ? "main.classicScreen[data-phone]" : "main.classicScreen:not([data-phone])");
     // The match is dealt: seven tiles in hand, or six when the player held 6-6 and it was played for them.
     await expect(table.locator(".classicHandTile").nth(5)).toBeVisible();
     expect(await table.locator(".classicHandTile").count()).toBeLessThanOrEqual(7);
-    // The system's Back leaves the match for the lobby, and the coin still shows Classic Domino.
+    await expect(table.getByText("first to 150", { exact: true })).toHaveCount(1);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(await page.evaluate(() => [...(window as unknown as { classicSeen: Set<string> }).classicSeen])).toEqual(["lobby", "table"]);
+    // The system's Back leaves the match for the lobby, not for its setup, and the coin still shows Classic Domino.
     await page.goBack();
     await expect(hub).toBeVisible();
     await expect(page.locator(".classicScreen")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).not.toHaveURL(/#/u);
     await expect(coin).toHaveAttribute("data-game", "classic");
     await expect(points).toBeVisible();
+    await expect(page.locator(".lobbyAbout")).toContainText("play to 150 points");
 
     // The multiplayer half: the open rooms, with the game's rules one press away.
     await multi.click();
