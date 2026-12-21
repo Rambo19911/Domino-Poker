@@ -243,7 +243,11 @@ test("while the account's games are on their way no hint is shown; a slow answer
   await untilAsked(page);
   await expect(page.getByText("Your turn")).toBeVisible();
   await expect.poll(() => server.asked()).toBeGreaterThan(0);
-  // Asked, and not answered: nothing flashes at the player.
+  // Asked, and not answered: nothing of the tutorial is on the table, a hint or the place for one. The page
+  // is given a moment of its own to draw what the clock's step set off.
+  await page.clock.runFor(500);
+  await page.waitForTimeout(300);
+  await expect(page.locator(".classicTutorial")).toHaveCount(0);
   await expect(hint(page)).toHaveCount(0);
   // The answer is too slow: the hints go on by the browser alone.
   await page.clock.runFor(2_000);
