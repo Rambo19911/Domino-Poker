@@ -12,7 +12,8 @@ import {
   getStrategy
 } from "../lib/publicContent";
 import { getPublicChrome } from "../lib/publicNav";
-import { GITHUB_REPO_URL, INDEXED_LOCALES, PUBLIC_PAGES } from "../lib/site";
+import { PUBLIC_PAGES } from "../lib/publicPages";
+import { GITHUB_REPO_URL, INDEXED_LOCALES } from "../lib/site";
 
 /** Visas satura virknes vienā plūsmā — ērti kopīgām pārbaudēm. */
 function allStrings(locale: (typeof INDEXED_LOCALES)[number]): string[] {

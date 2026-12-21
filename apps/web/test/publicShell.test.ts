@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+
+import { locales } from "../lib/i18n";
+import { PUBLIC_DOCUMENTS, buildPublicDocuments, findPublicDocument, type PublicDocument } from "../lib/publicDocuments";
+import { shellLanguages, shellLanguagesLabel, shellNav } from "../lib/publicShell";
+import { publicPages } from "../lib/site";
+
+// What the shell shows around a public document: the pages beside it and its other
+// languages. In a build without Classic it is what the two-language section always had.
+
+const WITH_CLASSIC = buildPublicDocuments(publicPages(true));
+
+const doc = (locale: Parameters<typeof findPublicDocument>[0], page: Parameters<typeof findPublicDocument>[1], documents = PUBLIC_DOCUMENTS): PublicDocument => {
+  const found = findPublicDocument(locale, page, documents);
+  if (!found) throw new Error(`test fixture: no document ${locale}:${page}`);
+  return found;
+};
+
+describe("a public page's navigation", () => {
+  it("lists the pages written in its language, in the registry's order, with the page itself marked", () => {
+    expect(shellNav(doc("en", "strategy"))).toEqual({
+      label: "Domino Poker information",
+      items: [
+        { href: "/en", label: "Overview", current: false },
+        { href: "/en/rules", label: "Rules", current: false },
+        { href: "/en/how-to-play", label: "How to play", current: false },
+        { href: "/en/strategy", label: "Strategy", current: true },
+        { href: "/en/about", label: "About", current: false }
+      ]
+    });
+    expect(shellNav(doc("lv", "home"))?.items.map((item) => item.href)).toEqual(["/lv", "/lv/rules", "/lv/how-to-play", "/lv/strategy", "/lv/about"]);
+    expect(shellNav(doc("lv", "home"))?.label).toBe("Domino Poker informācija");
+  });
+
+  it("gains Classic Domino's rules page in a build that has it", () => {
+    const nav = shellNav(doc("lv", "about", WITH_CLASSIC), WITH_CLASSIC);
+    expect(nav?.items.at(-1)).toEqual({ href: "/lv/classic-domino-rules", label: "Classic Domino noteikumi", current: false });
+    expect(nav?.items).toHaveLength(6);
+    expect(nav?.items.filter((item) => item.current).map((item) => item.href)).toEqual(["/lv/about"]);
+  });
+
+  it("is not there in a language the site's section is not written in", () => {
+    for (const { code } of locales.filter((entry) => entry.code !== "en" && entry.code !== "lv")) {
+      expect(shellNav(doc(code, "classicRules", WITH_CLASSIC), WITH_CLASSIC), code).toBeNull();
+    }
+  });
+});
+
+describe("a public page's other languages", () => {
+  it("are the one other language for a page of the two-language section, named the section's way", () => {
+    expect(shellLanguages(doc("en", "rules"))).toEqual([{ locale: "lv", href: "/lv/rules", label: "Latviski" }]);
+    expect(shellLanguages(doc("lv", "home"))).toEqual([{ locale: "en", href: "/en", label: "English" }]);
+  });
+
+  it("are the game's 20 other languages for Classic Domino's rules page, each as it names itself", () => {
+    const languages = shellLanguages(doc("lv", "classicRules", WITH_CLASSIC));
+    expect(languages).toHaveLength(20);
+    expect(languages.map((language) => language.locale)).toEqual(locales.map((entry) => entry.code).filter((code) => code !== "lv"));
+    expect(languages.slice(0, 2)).toEqual([
+      { locale: "en", href: "/en/classic-domino-rules", label: "English" },
+      { locale: "et", href: "/et/classic-domino-rules", label: "Eesti" }
+    ]);
+    expect(languages.at(-1)).toEqual({ locale: "be", href: "/be/classic-domino-rules", label: "Беларуская" });
+    // Latvian as the game's own menu names it, not as the two-language section does.
+    expect(shellLanguages(doc("en", "classicRules", WITH_CLASSIC))[0]).toEqual({ locale: "lv", href: "/lv/classic-domino-rules", label: "Latviešu" });
+  });
+
+  it("are called by the page's own word for a language", () => {
+    expect(shellLanguagesLabel(doc("en", "classicRules", WITH_CLASSIC))).toBe("Language");
+    expect(shellLanguagesLabel(doc("lv", "classicRules", WITH_CLASSIC))).toBe("Valoda");
+    expect(shellLanguagesLabel(doc("de", "classicRules", WITH_CLASSIC))).toBe("Sprache");
+  });
+});

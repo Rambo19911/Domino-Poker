@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { publicPageMetadata } from "../lib/publicPage";
 import { PUBLIC_DOCUMENTS } from "../lib/publicDocuments";
-import { INDEXED_LOCALES, OG_IMAGE, SITE_URL } from "../lib/site";
+import { INDEXED_LOCALES, OG_IMAGE, SITE_URL, isIndexedLocale } from "../lib/site";
 
 // Kopīgošanas attēls (10.3). Deklarētie izmēri tiek salīdzināti ar ĪSTO failu uz diska:
 // `width`/`height` metadatos ir apgalvojums, un nepareizs izmērs liek kopīgošanas kartītei
@@ -87,7 +87,10 @@ describe("publisko lapu og:image", () => {
       expect(new URL(image.url).origin).toBe(SITE_URL.origin);
       expect(image.width).toBe(OG_IMAGE.width);
       expect(image.height).toBe(OG_IMAGE.height);
-      expect(image.alt).toBe(OG_IMAGE.alt[doc.locale]);
+      // The document's own description of the image; for an indexed language that is
+      // the site's one description of it.
+      expect(image.alt).toBe(doc.imageAlt);
+      if (isIndexedLocale(doc.locale)) expect(image.alt).toBe(OG_IMAGE.alt[doc.locale]);
     }
   });
 });

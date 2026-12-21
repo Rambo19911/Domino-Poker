@@ -40,6 +40,7 @@
    pieejamības regresiju brīdī, kad kāds pievieno pirmo animāciju. 2,7 KB par to garantiju. */
 @import "../styles/animations.css";
 
-/* Pašas publisko lapu kārtulas — definē 17 no 20 klasēm un pašas satur savas media
+/* Pašas publisko lapu kārtulas — definē 18 no 21 klases (ar `.publicLangMenu`, valodu
+   izvēlni lapai ar vairāk nekā divām valodām) un pašas satur savas media
    vaicājumus, tāpēc `responsive.css` (kas skar tikai `.lobby*`/`.settings*`) nav vajadzīgs. */
 @import "../styles/public-pages.css";

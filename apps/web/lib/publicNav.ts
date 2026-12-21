@@ -10,6 +10,11 @@ import type { IndexedLocale, PublicPage } from "./site";
 
 export interface PublicChrome {
   readonly navLabel: string;
+  /**
+   * `classicRules` is the heading of Classic Domino's rules page (`guideTitle` of the
+   * game's texts). Written here once more because the lobby reads this module and must
+   * not load Classic's texts; a test holds the two equal.
+   */
   readonly nav: Readonly<Record<PublicPage, string>>;
   readonly playCta: string;
   readonly otherLanguageName: string;
@@ -29,7 +34,8 @@ const CHROME: Record<IndexedLocale, PublicChrome> = {
       rules: "Rules",
       howToPlay: "How to play",
       strategy: "Strategy",
-      about: "About"
+      about: "About",
+      classicRules: "Classic Domino rules"
     },
     playCta: "Play Domino Poker",
     otherLanguageName: "Latviski",
@@ -46,7 +52,8 @@ const CHROME: Record<IndexedLocale, PublicChrome> = {
       rules: "Noteikumi",
       howToPlay: "Kā spēlēt",
       strategy: "Stratēģija",
-      about: "Par spēli"
+      about: "Par spēli",
+      classicRules: "Classic Domino noteikumi"
     },
     playCta: "Spēlēt Domino Poker",
     otherLanguageName: "English",

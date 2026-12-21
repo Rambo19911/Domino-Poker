@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { CLASSIC_HASH, CLASSIC_ROOMS_HASH } from "./classicAddress";
 import { CLASSIC_ON } from "./classicSwitch";
 
 /**
@@ -14,8 +15,7 @@ import { CLASSIC_ON } from "./classicSwitch";
  * (`useClassicStack`). Only when the build has `NEXT_PUBLIC_CLASSIC_MODE=on`;
  * without it the addresses mean nothing and the lobby shows as always.
  */
-export const CLASSIC_HASH = "#classic";
-export const CLASSIC_ROOMS_HASH = "#classic-rooms";
+export { CLASSIC_HASH, CLASSIC_ROOMS_HASH };
 
 export type ClassicLink =
   /** A match against bots; `seed` from the address, `null` for a random one. */

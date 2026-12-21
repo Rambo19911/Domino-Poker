@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import robots from "../app/robots";
-import { GAME_PATH, INDEXED_LOCALES, PUBLIC_PAGES, PUBLIC_ROUTES, SITE_URL } from "../lib/site";
+import { PUBLIC_PAGES } from "../lib/publicPages";
+import { GAME_PATH, INDEXED_LOCALES, PUBLIC_ROUTES, SITE_URL } from "../lib/site";
 
 type Rule = {
   userAgent?: string | string[];

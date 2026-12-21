@@ -1,0 +1,79 @@
+import { cleanup, render } from "@testing-library/react";
+import { vi } from "vitest";
+
+import { LobbyScreen } from "../components/LobbyScreen";
+import type { UseAuthUser } from "../lib/auth/useAuthUser";
+import type { UseCup } from "../lib/cup/useCup";
+import { useCupArena } from "../lib/cup/useCupArena";
+import { getAppStrings, type Locale } from "../lib/i18n";
+import { useAudioSettings } from "../lib/useAudioSettings";
+
+/**
+ * The lobby's links to the site's public pages, as a player of the given language is
+ * shown them: each link's address, words and language.
+ *
+ * Not a `*.test.tsx` file: the two tests that use it differ in the switch the lobby's
+ * modules are loaded under (a build with Classic Domino, and one without), and a switch
+ * is read once, when a module loads.
+ */
+
+const NO_AUTH = {
+  status: "anonymous",
+  user: null,
+  stats: null,
+  rankBadge: null,
+  balance: null,
+  language: null,
+  token: null,
+  getToken: () => undefined
+} as unknown as UseAuthUser;
+
+const NO_CUP = { data: { status: "absent" }, pending: null, serverNow: () => 0, refresh: vi.fn(), send: vi.fn(), live: null } as unknown as UseCup;
+
+function Lobby({ locale }: { readonly locale: Locale }) {
+  const audio = useAudioSettings();
+  const cupArena = useCupArena();
+  return (
+    <LobbyScreen
+      audio={audio}
+      labels={getAppStrings(locale)}
+      locale={locale}
+      auth={NO_AUTH}
+      cup={NO_CUP}
+      cupArena={cupArena}
+      cupTable={null}
+      classic={null}
+      tasksRefreshSignal={0}
+      selectedRoundCount={7}
+      onRoundCountChange={vi.fn()}
+      difficulty="medium"
+      onDifficultyChange={vi.fn()}
+      onStartSinglePlayer={vi.fn()}
+      onStartMultiplayer={vi.fn()}
+      onPlayWeeklyBoss={vi.fn()}
+      onLocaleChange={vi.fn()}
+    />
+  );
+}
+
+export interface LobbyLink {
+  readonly href: string | null;
+  readonly text: string | null;
+  readonly lang: string | null;
+}
+
+export function lobbyPublicLinks(locale: Locale): LobbyLink[] {
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+  try {
+    render(<Lobby locale={locale} />);
+    return [...document.querySelectorAll(".lobbyAbout .lobbyAboutLinks a")].map((link) => ({
+      href: link.getAttribute("href"),
+      text: link.textContent,
+      lang: link.getAttribute("lang")
+    }));
+  } finally {
+    cleanup();
+    vi.unstubAllGlobals();
+  }
+}

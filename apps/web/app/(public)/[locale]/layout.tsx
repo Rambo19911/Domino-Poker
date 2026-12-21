@@ -6,7 +6,8 @@ import "../../public.css";
 import { BootstrapScripts } from "../../../components/BootstrapScripts";
 import { ClientErrorReporter } from "../../../components/ClientErrorReporter";
 import { PwaRegister } from "../../../components/PwaRegister";
-import { SITE_URL, isIndexedLocale } from "../../../lib/site";
+import { isPublicLocale } from "../../../lib/publicPage";
+import { SITE_URL } from "../../../lib/site";
 
 // Otrā root sakne (D5). Publiskajām lapām dokumenta valoda jābūt pareizai jau serverī,
 // tāpēc tām ir savs `<html lang>`; spēles sakne `(game)` paliek neskarta.
@@ -49,7 +50,8 @@ export default async function PublicRootLayout({
   const { locale } = await params;
 
   // Nederīgu locale NEKAD nerādām ar angļu saturu — tā būtu klusa datu maiņa.
-  if (!isIndexedLocale(locale)) notFound();
+  // A language is valid here when some public page of this build is written in it.
+  if (!isPublicLocale(locale)) notFound();
 
   return (
     // suppressHydrationWarning: tēmas bootstrap drīkst mainīt `<html data-theme>`

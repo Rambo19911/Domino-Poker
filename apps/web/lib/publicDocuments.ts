@@ -7,28 +7,61 @@
 //
 // Modulis ir tīrs un serverim drošs: bez `window`, `localStorage` un React hookiem.
 
+import { classicRulesContent } from "./classic/rulesPage";
+import { GAME_ENTITY_ID } from "./gameStructuredData";
+import { locales, type Locale } from "./i18n";
+import { getPublicChrome } from "./publicNav";
+import { PUBLIC_PAGES } from "./publicPages";
 import {
-  INDEXED_LOCALES,
+  GAME_PATH,
+  OG_IMAGE,
   PAGE_SLUGS,
-  PUBLIC_PAGES,
-  PUBLIC_ROUTES,
   SITE_URL,
+  isIndexedLocale,
+  publicPath,
   type IndexedLocale,
-  type PublicPage
+  type PublicPage,
+  type SectionPage
 } from "./site";
 
-export type PublicDocument = {
+/** Where a page sends its reader to play: the link's words and its address. */
+export type PlayLink = { readonly label: string; readonly href: string };
+
+/**
+ * What a page says in one language beyond its body: what `<head>` and the page's shell
+ * read. A page is a document in every language it has this for.
+ */
+export type PageContent = {
+  readonly title: string;
+  readonly description: string;
+  readonly heading: string;
+  /** What the sharing image shows, in the page's language. */
+  readonly imageAlt: string;
+  readonly play: PlayLink;
+  readonly footerNote: string;
+  /**
+   * The entity (JSON-LD `@id`) the page is about, when this site describes that entity.
+   * Left out where it does not: a link to an entity nobody describes would be a claim
+   * without a ground.
+   */
+  readonly subject?: string;
+};
+
+/**
+ * The addresses of a page's language versions, ITS OWN included (Google asks for the
+ * self-reference). Every public page is written at least in the indexed languages; a
+ * page of the game's every language has the others too.
+ */
+export type PublicAlternates = Readonly<Record<IndexedLocale, string>> & Readonly<Partial<Record<Locale, string>>>;
+
+export type PublicDocument = PageContent & {
   readonly page: PublicPage;
-  readonly locale: IndexedLocale;
+  readonly locale: Locale;
   readonly slug: string;
   readonly path: string;
   /** Absolūtā kanoniskā adrese. Lapa kanonizējas pati uz sevi. */
   readonly url: string;
-  readonly title: string;
-  readonly description: string;
-  readonly heading: string;
-  /** Valodas versiju adreses, IESKAITOT pašu (Google prasa paš-atsauci). */
-  readonly alternates: Readonly<Record<IndexedLocale, string>>;
+  readonly alternates: PublicAlternates;
   /**
    * Tikai tad, ja to iespējams uzturēt patiesu. Šobrīd APZINĀTI nav nevienam
    * dokumentam: bez uzticama satura izmaiņas datuma sitemap `lastmod` jāizlaiž,
@@ -37,7 +70,7 @@ export type PublicDocument = {
   readonly lastModified?: string;
 };
 
-type PageContent = {
+type SectionContent = {
   readonly title: string;
   readonly description: string;
   readonly heading: string;
@@ -45,7 +78,7 @@ type PageContent = {
 
 // `title` ir PILNS, gala lapas nosaukums, nevis veidnes fragments. Tāpēc metadatos
 // to lieto kā `title.absolute`, lai `%s | Domino Poker` veidne nedublētu zīmolu.
-const CONTENT: Record<IndexedLocale, Record<PublicPage, PageContent>> = {
+const CONTENT: Record<IndexedLocale, Record<SectionPage, SectionContent>> = {
   en: {
     home: {
       title: "Domino Poker — Free Online Trick-Taking Domino Game",
@@ -116,41 +149,148 @@ function absoluteUrl(path: string): string {
   return new URL(path, SITE_URL).href;
 }
 
-function buildDocuments(): readonly PublicDocument[] {
+/** A page of the two-language section: its words above, the rest the section's own. */
+function sectionContent(page: SectionPage): (locale: Locale) => PageContent | undefined {
+  return (locale) => {
+    if (!isIndexedLocale(locale)) return undefined;
+    const chrome = getPublicChrome(locale);
+    return {
+      ...CONTENT[locale][page],
+      imageAlt: OG_IMAGE.alt[locale],
+      play: { label: chrome.playCta, href: GAME_PATH },
+      footerNote: chrome.footerNote,
+      // Katra sadaļas lapa redzami stāsta par spēli, kuras entītiju apraksta sākumlapa.
+      subject: GAME_ENTITY_ID
+    };
+  };
+}
+
+/**
+ * Each page's content by language; `undefined` where the page is not written. This is
+ * where a page says which languages it has: a document exists where its content does.
+ */
+const WRITTEN: Record<PublicPage, (locale: Locale) => PageContent | undefined> = {
+  home: sectionContent("home"),
+  rules: sectionContent("rules"),
+  howToPlay: sectionContent("howToPlay"),
+  strategy: sectionContent("strategy"),
+  about: sectionContent("about"),
+  classicRules: classicRulesContent
+};
+
+const LANGUAGES: readonly Locale[] = locales.map((entry) => entry.code);
+
+/** The languages a page is written in, in the game's order of languages. */
+export function writtenIn(page: PublicPage): readonly Locale[] {
+  return LANGUAGES.filter((locale) => WRITTEN[page](locale) !== undefined);
+}
+
+function alternatesOf(page: PublicPage): PublicAlternates {
+  const url = (locale: Locale): string => absoluteUrl(publicPath(locale, page));
+  const written: Partial<Record<Locale, string>> = {};
+  for (const locale of writtenIn(page)) written[locale] = url(locale);
+  // Named one by one: a third indexed language does not compile until it is named here.
+  return { ...written, en: url("en"), lv: url("lv") };
+}
+
+/**
+ * The registry of the given pages: one document for each language a page is written
+ * in. Language by language, so the indexed languages' documents come first and in the
+ * navigation's order.
+ */
+export function buildPublicDocuments(pages: readonly PublicPage[]): readonly PublicDocument[] {
   const documents: PublicDocument[] = [];
-  for (const locale of INDEXED_LOCALES) {
-    for (const page of PUBLIC_PAGES) {
-      const path = PUBLIC_ROUTES[locale][page];
-      const alternates = {} as Record<IndexedLocale, string>;
-      for (const alternate of INDEXED_LOCALES) {
-        alternates[alternate] = absoluteUrl(PUBLIC_ROUTES[alternate][page]);
-      }
-      documents.push({
-        page,
-        locale,
-        slug: PAGE_SLUGS[page],
-        path,
-        url: absoluteUrl(path),
-        ...CONTENT[locale][page],
-        alternates
-      });
+  for (const locale of LANGUAGES) {
+    for (const page of pages) {
+      const content = WRITTEN[page](locale);
+      if (content === undefined) continue;
+      const path = publicPath(locale, page);
+      documents.push({ page, locale, slug: PAGE_SLUGS[page], path, url: absoluteUrl(path), ...content, alternates: alternatesOf(page) });
     }
   }
   return documents;
 }
 
-export const PUBLIC_DOCUMENTS: readonly PublicDocument[] = buildDocuments();
+export const PUBLIC_DOCUMENTS: readonly PublicDocument[] = buildPublicDocuments(PUBLIC_PAGES);
 
 export function findPublicDocument(
-  locale: IndexedLocale,
-  page: PublicPage
+  locale: Locale,
+  page: PublicPage,
+  documents: readonly PublicDocument[] = PUBLIC_DOCUMENTS
 ): PublicDocument | undefined {
-  return PUBLIC_DOCUMENTS.find((doc) => doc.locale === locale && doc.page === page);
+  return documents.find((doc) => doc.locale === locale && doc.page === page);
 }
 
 const MIN_DESCRIPTION = 50;
 const MAX_DESCRIPTION = 160;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+const keyOf = (doc: Pick<PublicDocument, "locale" | "page">): string => `${doc.locale}:${doc.page}`;
+
+/** Every text a reader or a crawler is shown must be there. */
+function textProblems(doc: PublicDocument): string[] {
+  const texts = {
+    title: doc.title,
+    description: doc.description,
+    heading: doc.heading,
+    imageAlt: doc.imageAlt,
+    "play.label": doc.play.label,
+    "play.href": doc.play.href,
+    footerNote: doc.footerNote
+  };
+  const problems = Object.entries(texts)
+    .filter(([, text]) => text.trim().length === 0)
+    .map(([field]) => `tukšs ${field}: ${keyOf(doc)}`);
+
+  const length = doc.description.trim().length;
+  if (length > 0 && (length < MIN_DESCRIPTION || length > MAX_DESCRIPTION)) {
+    problems.push(`apraksta garums ${length} ārpus ${MIN_DESCRIPTION}–${MAX_DESCRIPTION}: ${keyOf(doc)}`);
+  }
+  if (doc.lastModified !== undefined && !ISO_DATE.test(doc.lastModified)) {
+    problems.push(`nederīgs lastModified (gaidīts YYYY-MM-DD): ${keyOf(doc)}`);
+  }
+  return problems;
+}
+
+/** A document's address is the one the route registry gives its page and language. */
+function addressProblems(doc: PublicDocument): string[] {
+  const key = keyOf(doc);
+  const expectedPath = publicPath(doc.locale, doc.page);
+  const expectedUrl = absoluteUrl(expectedPath);
+  const problems: string[] = [];
+  if (doc.path !== expectedPath) {
+    problems.push(`ceļš neatbilst maršrutu reģistram: ${key} (${doc.path} != ${expectedPath})`);
+  }
+  if (doc.url !== expectedUrl) {
+    problems.push(`URL neatbilst maršrutu reģistram: ${key} (${doc.url} != ${expectedUrl})`);
+  }
+  if (doc.slug !== PAGE_SLUGS[doc.page]) {
+    problems.push(`slug neatbilst lapai: ${key} (${doc.slug} != ${PAGE_SLUGS[doc.page]})`);
+  }
+  return problems;
+}
+
+/** A document names every language its page is written in, each at its address, itself among them. */
+function alternateProblems(doc: PublicDocument): string[] {
+  const key = keyOf(doc);
+  const written = writtenIn(doc.page);
+  if (Object.keys(doc.alternates).sort().join(",") !== [...written].sort().join(",")) {
+    return [`nepilns valodu alternatīvu komplekts: ${key}`];
+  }
+  const problems = written
+    .filter((locale) => doc.alternates[locale] !== absoluteUrl(publicPath(locale, doc.page)))
+    .map((locale) => `nepareiza ${locale} alternatīva: ${key}`);
+  if (doc.alternates[doc.locale] !== doc.url) {
+    problems.push(`trūkst paš-atsauces: ${key}`);
+  }
+  return problems;
+}
+
+/** A page the build does not have, or a language the page is not written in: no document of the registry. */
+function strangerProblem(doc: PublicDocument, pages: readonly PublicPage[]): string | undefined {
+  if (!pages.includes(doc.page)) return `neatbalstīta lapa: ${doc.page}`;
+  return writtenIn(doc.page).includes(doc.locale) ? undefined : `neatbalstīta valoda: ${doc.locale}`;
+}
 
 /**
  * Satura kontrakta izpildes pārbaude. Atgriež problēmu sarakstu; tukšs saraksts
@@ -159,86 +299,35 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
  * Tas ir IZPILDLAIKA validators ar nolūku: TypeScript `Record` gan padara nepilnu
  * valodu pāri neizsakāmu, bet plāna pieņemšanas kritērijs prasa TESTU, kas reāli
  * krīt pie nepilna pāra. Tipa garantiju nevar palaist un parādīt.
+ *
+ * `pages` are the pages the registry is meant to hold: the build's own by default.
  */
-export function validatePublicDocuments(documents: readonly PublicDocument[]): string[] {
+export function validatePublicDocuments(
+  documents: readonly PublicDocument[],
+  pages: readonly PublicPage[] = PUBLIC_PAGES
+): string[] {
   const problems: string[] = [];
   const seenKeys = new Set<string>();
   const seenUrls = new Set<string>();
 
   for (const doc of documents) {
-    const key = `${doc.locale}:${doc.page}`;
-
-    if (!(INDEXED_LOCALES as readonly string[]).includes(doc.locale)) {
-      problems.push(`neatbalstīta valoda: ${doc.locale}`);
+    const stranger = strangerProblem(doc, pages);
+    if (stranger !== undefined) {
+      problems.push(stranger);
       continue;
     }
-    if (!(PUBLIC_PAGES as readonly string[]).includes(doc.page)) {
-      problems.push(`neatbalstīta lapa: ${doc.page}`);
-      continue;
-    }
-    if (seenKeys.has(key)) {
-      problems.push(`dublēts dokuments: ${key}`);
-    }
-    seenKeys.add(key);
-
-    if (seenUrls.has(doc.url)) {
-      problems.push(`dublēts URL: ${doc.url}`);
-    }
+    if (seenKeys.has(keyOf(doc))) problems.push(`dublēts dokuments: ${keyOf(doc)}`);
+    seenKeys.add(keyOf(doc));
+    if (seenUrls.has(doc.url)) problems.push(`dublēts URL: ${doc.url}`);
     seenUrls.add(doc.url);
 
-    for (const field of ["title", "description", "heading"] as const) {
-      if (doc[field].trim().length === 0) {
-        problems.push(`tukšs ${field}: ${key}`);
-      }
-    }
-
-    const length = doc.description.trim().length;
-    if (length > 0 && (length < MIN_DESCRIPTION || length > MAX_DESCRIPTION)) {
-      problems.push(
-        `apraksta garums ${length} ārpus ${MIN_DESCRIPTION}–${MAX_DESCRIPTION}: ${key}`
-      );
-    }
-
-    const expectedPath = PUBLIC_ROUTES[doc.locale][doc.page];
-    if (doc.path !== expectedPath) {
-      problems.push(`ceļš neatbilst maršrutu reģistram: ${key} (${doc.path} != ${expectedPath})`);
-    }
-
-    const expectedUrl = absoluteUrl(expectedPath);
-    if (doc.url !== expectedUrl) {
-      problems.push(`URL neatbilst maršrutu reģistram: ${key} (${doc.url} != ${expectedUrl})`);
-    }
-
-    if (doc.slug !== PAGE_SLUGS[doc.page]) {
-      problems.push(`slug neatbilst lapai: ${key} (${doc.slug} != ${PAGE_SLUGS[doc.page]})`);
-    }
-
-    const alternateLocales = Object.keys(doc.alternates).sort();
-    if (alternateLocales.join(",") !== [...INDEXED_LOCALES].sort().join(",")) {
-      problems.push(`nepilns valodu alternatīvu komplekts: ${key}`);
-    } else {
-      for (const alternate of INDEXED_LOCALES) {
-        const expected = absoluteUrl(PUBLIC_ROUTES[alternate][doc.page]);
-        if (doc.alternates[alternate] !== expected) {
-          problems.push(`nepareiza ${alternate} alternatīva: ${key}`);
-        }
-      }
-      if (doc.alternates[doc.locale] !== doc.url) {
-        problems.push(`trūkst paš-atsauces: ${key}`);
-      }
-    }
-
-    if (doc.lastModified !== undefined && !ISO_DATE.test(doc.lastModified)) {
-      problems.push(`nederīgs lastModified (gaidīts YYYY-MM-DD): ${key}`);
-    }
+    problems.push(...textProblems(doc), ...addressProblems(doc), ...alternateProblems(doc));
   }
 
-  // Nepilns valodu pāris: katrai lapai jābūt visās indeksējamās valodās.
-  for (const page of PUBLIC_PAGES) {
-    for (const locale of INDEXED_LOCALES) {
-      if (!seenKeys.has(`${locale}:${page}`)) {
-        problems.push(`trūkst dokumenta: ${locale}:${page}`);
-      }
+  // Nepilns valodu komplekts: katrai lapai jābūt visās valodās, kurās tā ir uzrakstīta.
+  for (const page of pages) {
+    for (const locale of writtenIn(page)) {
+      if (!seenKeys.has(keyOf({ locale, page }))) problems.push(`trūkst dokumenta: ${keyOf({ locale, page })}`);
     }
   }
 

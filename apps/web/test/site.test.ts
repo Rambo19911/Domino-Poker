@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
 
+import { PUBLIC_PAGES } from "../lib/publicPages";
 import {
   GAME_PATH,
   GITHUB_REPO_URL,
   INDEXED_LOCALES,
-  PUBLIC_PAGES,
+  PAGE_SLUGS,
   PUBLIC_ROUTES,
   SITE_NAME,
   SITE_URL,
   X_DEFAULT_LOCALE,
   YOUTUBE_VIDEO_URL,
-  publicLocaleFor
+  publicLocaleFor,
+  publicPages,
+  publicPath
 } from "../lib/site";
 import { locales } from "../lib/i18n";
 
@@ -66,9 +69,28 @@ describe("site konfigurācija", () => {
   });
 
   it("katrai valodai ir pilns lapu komplekts", () => {
+    // Every page that has a route, whether this build has it or not: an address has the
+    // same shape in any build.
     for (const locale of INDEXED_LOCALES) {
-      expect(Object.keys(PUBLIC_ROUTES[locale]).sort()).toEqual([...PUBLIC_PAGES].sort());
+      expect(Object.keys(PUBLIC_ROUTES[locale]).sort()).toEqual(Object.keys(PAGE_SLUGS).sort());
+      for (const page of publicPages(true)) {
+        expect(PUBLIC_ROUTES[locale][page]).toBe(publicPath(locale, page));
+      }
     }
+  });
+
+  it("Classic Domino's rules page is a page of the build only with Classic on, after the site's own", () => {
+    expect(publicPages(false)).toEqual(["home", "rules", "howToPlay", "strategy", "about"]);
+    expect(publicPages(true)).toEqual(["home", "rules", "howToPlay", "strategy", "about", "classicRules"]);
+    // The tests run as a build without Classic does.
+    expect(PUBLIC_PAGES).toEqual(publicPages(false));
+  });
+
+  it("a page's address is its slug under the language, and the language alone for the home page", () => {
+    expect(publicPath("de", "classicRules")).toBe("/de/classic-domino-rules");
+    expect(publicPath("lv", "classicRules")).toBe("/lv/classic-domino-rules");
+    expect(publicPath("uk", "home")).toBe("/uk");
+    expect(publicPath("en", "howToPlay")).toBe("/en/how-to-play");
   });
 
   it("ceļi ir unikāli, absolūti un bez beigu slīpsvītras", () => {

@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { PUBLIC_DOCUMENTS, findPublicDocument, validatePublicDocuments } from "../lib/publicDocuments";
-import { INDEXED_LOCALES, PUBLIC_PAGES, type IndexedLocale, type PublicPage } from "../lib/site";
+import { GAME_ENTITY_ID } from "../lib/gameStructuredData";
+import { locales } from "../lib/i18n";
+import {
+  PUBLIC_DOCUMENTS,
+  buildPublicDocuments,
+  findPublicDocument,
+  validatePublicDocuments,
+  writtenIn,
+  type PublicDocument
+} from "../lib/publicDocuments";
+import type { Locale } from "../lib/i18n";
+import { PUBLIC_PAGES } from "../lib/publicPages";
+import { INDEXED_LOCALES, OG_IMAGE, publicPages, type IndexedLocale, type PublicPage } from "../lib/site";
 
 // Maināma dokumenta forma negatīvajiem scenārijiem. `lastModified` te nav vispār:
 // projektā ir ieslēgts `exactOptionalPropertyTypes`, tāpēc neobligāta lauka izplešana
@@ -9,18 +20,21 @@ import { INDEXED_LOCALES, PUBLIC_PAGES, type IndexedLocale, type PublicPage } fr
 // Trūkstošs neobligāts lauks savukārt ir pilnīgi derīgs `PublicDocument`.
 type MutableDocument = {
   page: PublicPage;
-  locale: IndexedLocale;
+  locale: Locale;
   slug: string;
   path: string;
   url: string;
   title: string;
   description: string;
   heading: string;
-  alternates: Record<IndexedLocale, string>;
+  imageAlt: string;
+  play: { label: string; href: string };
+  footerNote: string;
+  alternates: Record<IndexedLocale, string> & Partial<Record<Locale, string>>;
 };
 
-function clone(): MutableDocument[] {
-  return PUBLIC_DOCUMENTS.map((doc) => ({
+function clone(documents: readonly PublicDocument[] = PUBLIC_DOCUMENTS): MutableDocument[] {
+  return documents.map((doc) => ({
     page: doc.page,
     locale: doc.locale,
     slug: doc.slug,
@@ -29,6 +43,9 @@ function clone(): MutableDocument[] {
     title: doc.title,
     description: doc.description,
     heading: doc.heading,
+    imageAlt: doc.imageAlt,
+    play: { ...doc.play },
+    footerNote: doc.footerNote,
     alternates: { ...doc.alternates }
   }));
 }
@@ -109,7 +126,8 @@ describe("kontrakta validators krīt pie bojāta reģistra", () => {
 
   it("neatbalstīta valoda", () => {
     const broken = clone();
-    broken.push({ ...at(broken, 0), locale: "de" as IndexedLocale });
+    // The site's section is not written in German, though the game is.
+    broken.push({ ...at(broken, 0), locale: "de" });
     expect(validatePublicDocuments(broken)).toContain("neatbalstīta valoda: de");
   });
 
@@ -145,5 +163,156 @@ describe("kontrakta validators krīt pie bojāta reģistra", () => {
     const broken = clone();
     at(broken, 0).slug = "wrong-slug";
     expect(validatePublicDocuments(broken).join(" ")).toContain("slug neatbilst lapai");
+  });
+});
+
+// The registry of a build WITH Classic Domino: the site's two-language section and the
+// rules page in every language of the game. Built here by the same function the build
+// uses, so these cases do not depend on the switch the tests run under.
+const ALL_PAGES = publicPages(true);
+const WITH_CLASSIC = buildPublicDocuments(ALL_PAGES);
+const GAME_LANGUAGES = locales.map((entry) => entry.code);
+
+describe("the registry of a build with Classic Domino", () => {
+  it("is valid, and holds the build without Classic's documents unchanged and first in each language", () => {
+    expect(validatePublicDocuments(WITH_CLASSIC, ALL_PAGES)).toEqual([]);
+    expect(WITH_CLASSIC.filter((doc) => doc.page !== "classicRules")).toEqual(buildPublicDocuments(publicPages(false)));
+    expect(buildPublicDocuments(publicPages(false))).toEqual(PUBLIC_DOCUMENTS);
+    expect(WITH_CLASSIC.slice(0, 6).map((doc) => `${doc.locale}:${doc.page}`)).toEqual([
+      "en:home",
+      "en:rules",
+      "en:howToPlay",
+      "en:strategy",
+      "en:about",
+      "en:classicRules"
+    ]);
+  });
+
+  it("writes each page in its own languages: the section in the indexed two, the rules page in all of the game's", () => {
+    for (const page of publicPages(false)) expect(writtenIn(page), page).toEqual([...INDEXED_LOCALES]);
+    expect(writtenIn("classicRules")).toEqual(GAME_LANGUAGES);
+    expect(GAME_LANGUAGES).toHaveLength(21);
+    expect(WITH_CLASSIC.filter((doc) => doc.page === "classicRules").map((doc) => doc.locale)).toEqual(GAME_LANGUAGES);
+  });
+
+  it("gives every language version the same alternates: all the page's languages, each at its own address", () => {
+    for (const doc of WITH_CLASSIC) {
+      expect(Object.keys(doc.alternates).sort(), `${doc.locale}:${doc.page}`).toEqual([...writtenIn(doc.page)].sort());
+      for (const locale of writtenIn(doc.page)) {
+        expect(doc.alternates[locale]).toBe(findPublicDocument(locale, doc.page, WITH_CLASSIC)?.url);
+      }
+    }
+    expect(findPublicDocument("uk", "classicRules", WITH_CLASSIC)?.alternates.be).toBe("https://domino-poker.com/be/classic-domino-rules");
+  });
+
+  it("has every title and every description once", () => {
+    expect(new Set(WITH_CLASSIC.map((doc) => doc.title)).size).toBe(WITH_CLASSIC.length);
+    expect(new Set(WITH_CLASSIC.map((doc) => doc.description)).size).toBe(WITH_CLASSIC.length);
+  });
+
+  it("finds a document only where the page is written", () => {
+    expect(findPublicDocument("fi", "classicRules", WITH_CLASSIC)?.path).toBe("/fi/classic-domino-rules");
+    expect(findPublicDocument("fi", "rules", WITH_CLASSIC)).toBeUndefined();
+    expect(findPublicDocument("fi", "classicRules")).toBeUndefined();
+  });
+});
+
+describe("what a document says beyond its head", () => {
+  it("a page of the section plays Domino Poker, is about its entity and describes the site's sharing image", () => {
+    for (const doc of PUBLIC_DOCUMENTS) {
+      expect(doc.play.href).toBe("/");
+      expect(doc.play.label).toBe(doc.locale === "lv" ? "Spēlēt Domino Poker" : "Play Domino Poker");
+      expect(doc.footerNote).toContain("Domino Poker");
+      expect(doc.subject).toBe(GAME_ENTITY_ID);
+      expect(doc.imageAlt).toBe(OG_IMAGE.alt[doc.locale as IndexedLocale]);
+    }
+  });
+
+  it("Classic Domino's rules page plays Classic Domino and is about no entity the site describes", () => {
+    for (const doc of WITH_CLASSIC.filter((candidate) => candidate.page === "classicRules")) {
+      expect(doc.play.href, doc.locale).toBe("/#classic");
+      expect(doc.play.label, doc.locale).toContain("Classic Domino");
+      expect(doc.footerNote, doc.locale).toContain("Classic Domino");
+      expect(doc.footerNote, doc.locale).toContain("Domino Poker");
+      expect("subject" in doc, doc.locale).toBe(false);
+    }
+    // In the indexed languages the image is described by the site's own words for it.
+    expect(findPublicDocument("en", "classicRules", WITH_CLASSIC)?.imageAlt).toBe(OG_IMAGE.alt.en);
+    expect(findPublicDocument("lv", "classicRules", WITH_CLASSIC)?.imageAlt).toBe(OG_IMAGE.alt.lv);
+  });
+});
+
+describe("the validator falls on a broken registry of a build with Classic Domino", () => {
+  const broken = (): MutableDocument[] => clone(WITH_CLASSIC);
+  const rulesIn = (documents: MutableDocument[], locale: string): MutableDocument => {
+    const doc = documents.find((candidate) => candidate.page === "classicRules" && candidate.locale === locale);
+    if (!doc) throw new Error(`test fixture: no rules page in ${locale}`);
+    return doc;
+  };
+
+  it("a language of the rules page is missing", () => {
+    const documents = broken().filter((doc) => !(doc.page === "classicRules" && doc.locale === "fi"));
+    expect(validatePublicDocuments(documents, ALL_PAGES)).toEqual(["trūkst dokumenta: fi:classicRules"]);
+  });
+
+  it("the rules page is in the registry of a build without Classic", () => {
+    const problems = validatePublicDocuments(broken(), publicPages(false));
+    expect(problems).toHaveLength(GAME_LANGUAGES.length);
+    expect(new Set(problems)).toEqual(new Set(["neatbalstīta lapa: classicRules"]));
+  });
+
+  it("a language version does not name one of the page's languages", () => {
+    const documents = broken();
+    delete rulesIn(documents, "de").alternates.uk;
+    expect(validatePublicDocuments(documents, ALL_PAGES)).toEqual(["nepilns valodu alternatīvu komplekts: de:classicRules"]);
+  });
+
+  it("a language version names a language at another page's address", () => {
+    const documents = broken();
+    rulesIn(documents, "de").alternates.uk = "https://domino-poker.com/uk";
+    expect(validatePublicDocuments(documents, ALL_PAGES)).toEqual(["nepareiza uk alternatīva: de:classicRules"]);
+  });
+
+  it("the link into the game has no words or no address, the footer or the image no words", () => {
+    const documents = broken();
+    const doc = rulesIn(documents, "pl");
+    doc.play = { label: " ", href: "" };
+    doc.footerNote = "";
+    doc.imageAlt = "  ";
+    expect(validatePublicDocuments(documents, ALL_PAGES)).toEqual([
+      "tukšs imageAlt: pl:classicRules",
+      "tukšs play.label: pl:classicRules",
+      "tukšs play.href: pl:classicRules",
+      "tukšs footerNote: pl:classicRules"
+    ]);
+  });
+
+  it("a description of the rules page is too long for a search result", () => {
+    const documents = broken();
+    rulesIn(documents, "hu").description = "x".repeat(161);
+    expect(validatePublicDocuments(documents, ALL_PAGES)).toEqual(["apraksta garums 161 ārpus 50–160: hu:classicRules"]);
+    rulesIn(documents, "hu").description = "x".repeat(160);
+    expect(validatePublicDocuments(documents, ALL_PAGES)).toEqual([]);
+    rulesIn(documents, "hu").description = "x".repeat(49);
+    expect(validatePublicDocuments(documents, ALL_PAGES)).toEqual(["apraksta garums 49 ārpus 50–160: hu:classicRules"]);
+    rulesIn(documents, "hu").description = "x".repeat(50);
+    expect(validatePublicDocuments(documents, ALL_PAGES)).toEqual([]);
+  });
+
+  it("a document is there twice", () => {
+    const documents = broken();
+    documents.push({ ...rulesIn(documents, "sv") });
+    expect(validatePublicDocuments(documents, ALL_PAGES)).toEqual([
+      "dublēts dokuments: sv:classicRules",
+      "dublēts URL: https://domino-poker.com/sv/classic-domino-rules"
+    ]);
+  });
+
+  it("a date of change is not a date", () => {
+    const documents: PublicDocument[] = [...WITH_CLASSIC];
+    documents[0] = { ...WITH_CLASSIC[0]!, lastModified: "yesterday" };
+    expect(validatePublicDocuments(documents, ALL_PAGES)).toEqual(["nederīgs lastModified (gaidīts YYYY-MM-DD): en:home"]);
+    documents[0] = { ...WITH_CLASSIC[0]!, lastModified: "2026-12-21" };
+    expect(validatePublicDocuments(documents, ALL_PAGES)).toEqual([]);
   });
 });

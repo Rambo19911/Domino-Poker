@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { GAME_ENTITY_ID } from "./gameStructuredData";
+import { isLocale, type Locale } from "./i18n";
 import { PUBLIC_DOCUMENTS, findPublicDocument, type PublicDocument } from "./publicDocuments";
 import {
   OG_IMAGE,
@@ -10,26 +10,44 @@ import {
   X_DEFAULT_LOCALE,
   isIndexedLocale,
   type IndexedLocale,
-  type PublicPage
+  type PublicPage,
+  type SectionPage
 } from "./site";
 
 /**
- * Kopīgs publisko lapu ievads: atrisina Next.js 16 `params` promise, validē locale un
- * paņem attiecīgo satura kontrakta dokumentu.
+ * Kopīgs publisko lapu ievads: atrisina Next.js 16 `params` promise un paņem attiecīgo
+ * satura kontrakta dokumentu. An address the registry has no document for is a 404:
+ * a language the page is not written in, or a page this build does not have.
+ */
+export async function resolvePublicDocument(
+  params: Promise<{ locale: string }>,
+  page: PublicPage
+): Promise<PublicDocument> {
+  const { locale } = await params;
+  const doc = isLocale(locale) ? findPublicDocument(locale, page) : undefined;
+  if (!doc) notFound();
+  return doc;
+}
+
+/**
+ * The same for a page of the two-language section, with its language narrowed: the
+ * section's own content (`publicContent.ts`) is written in the indexed languages only.
  *
  * Piecas lapas citādi atkārtotu vienu un to pašu sešu rindu bloku.
  */
 export async function resolvePublicPage(
   params: Promise<{ locale: string }>,
-  page: PublicPage
+  page: SectionPage
 ): Promise<{ locale: IndexedLocale; doc: PublicDocument }> {
-  const { locale } = await params;
+  const doc = await resolvePublicDocument(params, page);
+  const { locale } = doc;
   if (!isIndexedLocale(locale)) notFound();
-
-  const doc = findPublicDocument(locale, page);
-  if (!doc) notFound();
-
   return { locale, doc };
+}
+
+/** Whether any public page is written in the language: the public layout's `<html lang>` is refused every other. */
+export function isPublicLocale(locale: string, documents: readonly PublicDocument[] = PUBLIC_DOCUMENTS): boolean {
+  return documents.some((doc) => doc.locale === locale);
 }
 
 /**
@@ -87,7 +105,7 @@ export function publicPageMetadata(doc: PublicDocument): Metadata {
           url: new URL(OG_IMAGE.path, SITE_URL).href,
           width: OG_IMAGE.width,
           height: OG_IMAGE.height,
-          alt: OG_IMAGE.alt[doc.locale]
+          alt: doc.imageAlt
         }
       ]
     }
@@ -101,8 +119,9 @@ export type PublicPageStructuredData = {
   readonly url: string;
   readonly name: string;
   readonly description: string;
-  readonly inLanguage: IndexedLocale;
-  readonly about: { readonly "@id": string };
+  readonly inLanguage: Locale;
+  /** Only on a page whose subject this site describes as an entity (`PublicDocument.subject`). */
+  readonly about?: { readonly "@id": string };
 };
 
 /**
@@ -125,8 +144,9 @@ export function publicPageStructuredData(doc: PublicDocument): PublicPageStructu
     description: doc.description,
     // Lapas valoda ir redzama un deklarēta `<html lang>`.
     inLanguage: doc.locale,
-    // Katra publiskā lapa redzami stāsta par spēli. Bez šīs saites `WebPage` tikai
-    // atkārtotu to, kas HTML jau ir (`<title>`, meta apraksts, canonical).
-    about: { "@id": GAME_ENTITY_ID }
+    // Katra sadaļas lapa redzami stāsta par spēli. Bez šīs saites `WebPage` tikai
+    // atkārtotu to, kas HTML jau ir (`<title>`, meta apraksts, canonical). A page whose
+    // subject the site does not describe as an entity links to none.
+    ...(doc.subject === undefined ? {} : { about: { "@id": doc.subject } })
   };
 }

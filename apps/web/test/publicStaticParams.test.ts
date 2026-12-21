@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import * as about from "../app/(public)/[locale]/about/page";
+import * as classicRules from "../app/(public)/[locale]/classic-domino-rules/page";
 import * as howToPlay from "../app/(public)/[locale]/how-to-play/page";
 import * as publicLayout from "../app/(public)/[locale]/layout";
 import * as home from "../app/(public)/[locale]/page";
@@ -8,7 +9,8 @@ import * as rules from "../app/(public)/[locale]/rules/page";
 import * as strategy from "../app/(public)/[locale]/strategy/page";
 import { PUBLIC_DOCUMENTS } from "../lib/publicDocuments";
 import { publicStaticParams } from "../lib/publicPage";
-import { PUBLIC_PAGES, type PublicPage } from "../lib/site";
+import { PUBLIC_PAGES } from "../lib/publicPages";
+import { publicPages, type PublicPage } from "../lib/site";
 
 // Which addresses exist is decided by each page, from the registry: a page is
 // prerendered in the languages its documents are written in, and — with the
@@ -16,7 +18,7 @@ import { PUBLIC_PAGES, type PublicPage } from "../lib/site";
 
 type RouteModule = { readonly generateStaticParams?: () => readonly { readonly locale: string }[] };
 
-const ROUTES: Readonly<Record<PublicPage, RouteModule>> = { home, rules, howToPlay, strategy, about };
+const ROUTES: Readonly<Record<PublicPage, RouteModule>> = { home, rules, howToPlay, strategy, about, classicRules };
 
 const localesOf = (page: PublicPage): string[] =>
   PUBLIC_DOCUMENTS.filter((doc) => doc.page === page).map((doc) => doc.locale);
@@ -34,10 +36,12 @@ describe("the addresses a public page is prerendered at", () => {
     expect(publicStaticParams("rules", PUBLIC_DOCUMENTS.filter((doc) => doc.page !== "rules"))).toEqual([]);
   });
 
-  it("are what each route file itself gives to the build", () => {
-    for (const page of PUBLIC_PAGES) {
+  it("are what each route file itself gives to the build, a page the build does not have giving none", () => {
+    for (const page of publicPages(true)) {
       expect(ROUTES[page].generateStaticParams?.(), page).toEqual(publicStaticParams(page));
     }
+    expect(PUBLIC_PAGES).not.toContain("classicRules");
+    expect(ROUTES.classicRules.generateStaticParams?.()).toEqual([]);
   });
 
   it("are not widened by the layout, which only refuses every other address", () => {

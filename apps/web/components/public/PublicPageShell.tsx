@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 
 import { JsonLd } from "../JsonLd";
 import type { PublicDocument } from "../../lib/publicDocuments";
-import { getPublicChrome } from "../../lib/publicNav";
 import { publicPageStructuredData } from "../../lib/publicPage";
-import { GAME_PATH, INDEXED_LOCALES, PUBLIC_PAGES, PUBLIC_ROUTES, SITE_NAME } from "../../lib/site";
+import { shellLanguages, shellLanguagesLabel, shellNav, type ShellLanguage } from "../../lib/publicShell";
+import { GAME_PATH, SITE_NAME } from "../../lib/site";
 
 /**
  * Publisko lapu kopīgā čaula: `header` + navigācija, `main` ar vienīgo `h1`, `footer`.
@@ -15,7 +15,8 @@ import { GAME_PATH, INDEXED_LOCALES, PUBLIC_PAGES, PUBLIC_ROUTES, SITE_NAME } fr
  * teksta lapas, kur apmaiņā pret papildu klienta JS ieguvums ir mazs. Pāreja uz `/`
  * tāpat ir pilna pārlāde (cita root sakne). Apzināts minimāla-JS kompromiss.
  *
- * Tā ir VIENA neliela čaula piecām lapām, nevis vispārīga komponentu sistēma (plāna 8.2).
+ * Tā ir VIENA neliela čaula visām publiskajām lapām, nevis vispārīga komponentu sistēma
+ * (plāna 8.2).
  */
 export function PublicPageShell({
   doc,
@@ -24,12 +25,11 @@ export function PublicPageShell({
   readonly doc: PublicDocument;
   readonly children: ReactNode;
 }) {
-  // Valoda, lapa un virsraksts nāk no VIENA dokumenta, nevis no trim atsevišķām
-  // propertijām: tā navigācija, virsraksts un JSON-LD nevar aprakstīt dažādas lapas.
-  const { locale, page, heading } = doc;
-  const chrome = getPublicChrome(locale);
-  // Indeksējamās valodas ir tieši divas (D2), tāpēc "otra" ir viennozīmīga.
-  const otherLocale = INDEXED_LOCALES.find((code) => code !== locale) ?? locale;
+  // Viss ap lapas saturu nāk no VIENA dokumenta: navigācija, valodu saites, virsraksts,
+  // saite uz spēli, kājene un JSON-LD nevar aprakstīt dažādas lapas.
+  const nav = shellNav(doc);
+  const languages = shellLanguages(doc);
+  const [onlyLanguage] = languages;
 
   return (
     <div className="publicPage">
@@ -40,41 +40,57 @@ export function PublicPageShell({
         <a className="publicBrand" href={GAME_PATH}>
           {SITE_NAME}
         </a>
-        <nav className="publicNav" aria-label={chrome.navLabel}>
-          <ul>
-            {PUBLIC_PAGES.map((item) => (
-              <li key={item}>
-                <a
-                  href={PUBLIC_ROUTES[locale][item]}
-                  aria-current={item === page ? "page" : undefined}
-                >
-                  {chrome.nav[item]}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <a
-          className="publicLangLink"
-          href={PUBLIC_ROUTES[otherLocale][page]}
-          hrefLang={otherLocale}
-          lang={otherLocale}
-        >
-          {chrome.otherLanguageName}
-        </a>
+        {nav && (
+          <nav className="publicNav" aria-label={nav.label}>
+            <ul>
+              {nav.items.map((item) => (
+                <li key={item.href}>
+                  <a href={item.href} aria-current={item.current ? "page" : undefined}>
+                    {item.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+        {/* One other language is a link, as the two-language section always had it. More
+            are a menu that opens without JavaScript; its links are in the HTML either way. */}
+        {languages.length === 1 && onlyLanguage ? (
+          <LanguageLink language={onlyLanguage} />
+        ) : (
+          <details className="publicLangMenu">
+            <summary>{shellLanguagesLabel(doc)}</summary>
+            <ul>
+              {languages.map((language) => (
+                <li key={language.locale}>
+                  <LanguageLink language={language} />
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </header>
 
       <main className="publicMain">
-        <h1>{heading}</h1>
+        <h1>{doc.heading}</h1>
         {children}
         <p className="publicPlayCta">
-          <a href={GAME_PATH}>{chrome.playCta}</a>
+          <a href={doc.play.href}>{doc.play.label}</a>
         </p>
       </main>
 
       <footer className="publicFooter">
-        <p>{chrome.footerNote}</p>
+        <p>{doc.footerNote}</p>
       </footer>
     </div>
+  );
+}
+
+/** The same page in another language: marked as that language for the reader and the crawler. */
+function LanguageLink({ language }: { readonly language: ShellLanguage }) {
+  return (
+    <a className="publicLangLink" href={language.href} hrefLang={language.locale} lang={language.locale}>
+      {language.label}
+    </a>
   );
 }

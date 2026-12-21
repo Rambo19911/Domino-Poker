@@ -43,19 +43,47 @@ export function publicLocaleFor(uiLocale: string): IndexedLocale {
 }
 
 // Publiskās lapas un to slug. Tukšs slug = valodas sākumlapa.
+//
+// `classicRules` is Classic Domino's rules page (J24). Unlike the five pages before it,
+// which are the site's two-language section about Domino Poker, it is written in every
+// language of the game and is live only in a build that has Classic (`publicPages`).
+// Which languages a page is written in is said where its content is
+// (`publicDocuments.ts`), not here: an address has the same shape in any language.
 export const PAGE_SLUGS = {
   home: "",
   rules: "rules",
   howToPlay: "how-to-play",
   strategy: "strategy",
-  about: "about"
+  about: "about",
+  classicRules: "classic-domino-rules"
 } as const;
 
 export type PublicPage = keyof typeof PAGE_SLUGS;
-export const PUBLIC_PAGES = Object.keys(PAGE_SLUGS) as readonly PublicPage[];
+
+/** A page of the two-language section about Domino Poker: written in exactly the indexed languages. */
+export type SectionPage = Exclude<PublicPage, "classicRules">;
+
+const ALL_PAGES = Object.keys(PAGE_SLUGS) as readonly PublicPage[];
+
+/**
+ * The public pages a build has. Classic Domino's rules page is there only with Classic
+ * on: a page that promises a game the build does not have is not built, not listed in
+ * the sitemap and not linked. The build's own list is `PUBLIC_PAGES` in
+ * `publicPages.ts`; this module reads no switch, so a plain Node script can import it.
+ */
+export function publicPages(classicOn: boolean): readonly PublicPage[] {
+  return ALL_PAGES.filter((page) => page !== "classicRules" || classicOn);
+}
+
+/** The address of a page in a language: `/<language>` for the home page, `/<language>/<slug>` for the others. */
+export function publicPath(locale: string, page: PublicPage): string {
+  const slug = PAGE_SLUGS[page];
+  return slug ? `/${locale}/${slug}` : `/${locale}`;
+}
 
 // Valodu pāru maršrutu kartējums. `Record` tips garantē, ka katrai indeksējamai
-// valodai ir visas lapas — nepilns pāris nav izsakāms.
+// valodai ir visas lapas — nepilns pāris nav izsakāms. Every public page is written
+// at least in the indexed languages, so the game's lobby can link to any of them here.
 export const PUBLIC_ROUTES: Record<IndexedLocale, Record<PublicPage, string>> = {
   en: buildRoutes("en"),
   lv: buildRoutes("lv")
@@ -63,9 +91,8 @@ export const PUBLIC_ROUTES: Record<IndexedLocale, Record<PublicPage, string>> = 
 
 function buildRoutes(locale: IndexedLocale): Record<PublicPage, string> {
   const routes = {} as Record<PublicPage, string>;
-  for (const page of PUBLIC_PAGES) {
-    const slug = PAGE_SLUGS[page];
-    routes[page] = slug ? `/${locale}/${slug}` : `/${locale}`;
+  for (const page of ALL_PAGES) {
+    routes[page] = publicPath(locale, page);
   }
   return routes;
 }

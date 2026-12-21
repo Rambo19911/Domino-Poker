@@ -59,6 +59,37 @@
   font-weight: 600;
 }
 
+/* The menu of a page's other languages, where there is more than one (Classic Domino's
+   rules page has 20). A `<details>`: it opens without JavaScript, and its links are in
+   the HTML whether it is open or not. Closed it is one word at the header's end; open it
+   takes a row of its own under the header's first, so no width can push it off screen. */
+.publicLangMenu {
+  margin-inline-start: auto;
+  color: var(--text-secondary);
+}
+
+.publicLangMenu summary {
+  cursor: pointer;
+}
+
+.publicLangMenu summary:hover,
+.publicLangMenu summary:focus-visible {
+  color: var(--text-primary);
+}
+
+.publicLangMenu[open] {
+  flex-basis: 100%;
+}
+
+.publicLangMenu ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1.25rem;
+  margin: 0.625rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
 .publicMain {
   flex: 1 1 auto;
   width: min(70ch, 100%);

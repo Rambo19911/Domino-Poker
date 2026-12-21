@@ -1,20 +1,22 @@
 import { describe, expect, it } from "vitest";
 
 import { generateMetadata as aboutMetadata } from "../app/(public)/[locale]/about/page";
+import { generateMetadata as classicRulesMetadata } from "../app/(public)/[locale]/classic-domino-rules/page";
 import { generateMetadata as howToPlayMetadata } from "../app/(public)/[locale]/how-to-play/page";
 import { generateMetadata as homeMetadata } from "../app/(public)/[locale]/page";
 import { generateMetadata as rulesMetadata } from "../app/(public)/[locale]/rules/page";
 import { generateMetadata as strategyMetadata } from "../app/(public)/[locale]/strategy/page";
 import { PUBLIC_DOCUMENTS, findPublicDocument } from "../lib/publicDocuments";
 import { publicPageMetadata } from "../lib/publicPage";
+import { PUBLIC_PAGES } from "../lib/publicPages";
 import {
   GAME_PATH,
   INDEXED_LOCALES,
-  PUBLIC_PAGES,
   PUBLIC_ROUTES,
   SITE_NAME,
   SITE_URL,
   X_DEFAULT_LOCALE,
+  publicPath,
   type PublicPage
 } from "../lib/site";
 
@@ -56,7 +58,7 @@ describe("publisko lapu metadati", () => {
       const meta = publicPageMetadata(doc);
       expect(meta.alternates?.canonical).toBe(doc.url);
       // Nevis visas uz angļu versiju: LV lapas canonical satur `/lv`.
-      expect(new URL(doc.url).pathname).toBe(PUBLIC_ROUTES[doc.locale][doc.page]);
+      expect(new URL(doc.url).pathname).toBe(publicPath(doc.locale, doc.page));
     }
   });
 
@@ -152,7 +154,9 @@ const ROUTE_METADATA: Readonly<
   rules: rulesMetadata,
   howToPlay: howToPlayMetadata,
   strategy: strategyMetadata,
-  about: aboutMetadata
+  about: aboutMetadata,
+  // Classic Domino's rules page: in a build with Classic on (`classicRulesPublicPage.test.ts`).
+  classicRules: classicRulesMetadata
 };
 
 describe("maršrutu generateMetadata pievads", () => {

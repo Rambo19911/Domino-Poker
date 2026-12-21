@@ -45,7 +45,8 @@ import {
 } from "../lib/i18n";
 import { getPublicChrome } from "../lib/publicNav";
 import { GlassSettingsPanel } from "./GlassSettingsPanel";
-import { PUBLIC_PAGES, PUBLIC_ROUTES, publicLocaleFor } from "../lib/site";
+import { PUBLIC_PAGES } from "../lib/publicPages";
+import { PUBLIC_ROUTES, publicLocaleFor } from "../lib/site";
 import type { AudioSettings } from "../lib/useAudioSettings";
 
 const minRoundCount = 1;
