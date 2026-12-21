@@ -9,7 +9,9 @@ import { serverOrigin } from "./ports";
 // any hand; a bot fills the last seat; the room counts down and the match is played
 // to its end by clicking; the owner plays again; the guest leaves during the
 // rematch's countdown; the owner closes the room, and the others are told why. No
-// page is reloaded. Run with CLASSIC_E2E=1 and E2E_DATABASE_URL (see playwright.config.ts).
+// page is reloaded. And a room for coins: two people and two bots play it out, and
+// what the result tells each of them they won is what the server's books then hold.
+// Run with CLASSIC_E2E=1 and E2E_DATABASE_URL (see playwright.config.ts).
 
 test.skip(!CLASSIC_RUN || process.env.E2E_DATABASE_URL === undefined, `${CLASSIC_RUN_NOTE}, and E2E_DATABASE_URL for the server's rooms`);
 test.setTimeout(12 * 60_000);
@@ -50,6 +52,87 @@ async function playIfMyTurn(page: Page): Promise<void> {
   const end = page.getByRole("button", { name: /Place at the (left|right) end/ }).first();
   if ((await end.count()) > 0) await end.click({ timeout: 2_000 }).catch(() => undefined);
 }
+
+/** An account's coins as the server's books have them. */
+async function coinsOf(request: import("@playwright/test").APIRequestContext, token: string): Promise<number> {
+  const response = await request.get(`${serverOrigin}/auth/me`, { headers: { authorization: `Bearer ${token}` } });
+  expect(response.ok(), `me failed: ${response.status()}`).toBe(true);
+  return ((await response.json()) as { balance: number }).balance;
+}
+
+const amount = (text: string | null | undefined): number => Number((text ?? "").replace(/\D/gu, ""));
+
+/** What a page's result says of the coins: each named row's payout, what nobody was paid, and what it tells the player they won. */
+async function moneyShown(page: Page): Promise<{ rows: Record<string, number>; burned: number; won: number }> {
+  const result = page.locator(".classicResult");
+  const rows = await result.locator(".finalScores > div").evaluateAll((all) => all.map((row) => [row.querySelector("dt")?.textContent ?? "", row.querySelector(".classicPaid .srOnly")?.textContent ?? ""] as const));
+  const burned = result.getByText(/^Paid to no one: /);
+  const won = result.getByText(/^You won [\d,]+ coins?\.$/);
+  if ((await won.count()) === 0) await expect(result.getByText("You won no coins this time.")).toBeVisible();
+  return {
+    rows: Object.fromEntries(rows.map(([name, coins]) => [name, amount(coins)])),
+    burned: (await burned.count()) === 0 ? 0 : amount((await burned.textContent())!.split(".")[0]),
+    won: (await won.count()) === 0 ? 0 : amount(await won.textContent())
+  };
+}
+
+test("two people play a room for coins: the result tells each what they were paid, and the books hold exactly that", async ({ browser, request }) => {
+  const FEE = 100;
+  const anna = await account(request, "cora");
+  const ben = await account(request, "dave");
+  const before = { anna: await coinsOf(request, anna.token), ben: await coinsOf(request, ben.token) };
+  expect(Math.min(before.anna, before.ben), "both can pay the fee").toBeGreaterThanOrEqual(FEE);
+
+  const owner = await player(browser, COMPUTER, anna.token);
+  const phone = await player(browser, PHONE, ben.token);
+
+  // The owner creates a room to 50 with a fee; the other sits; bots take the two seats left.
+  await owner.getByRole("button", { name: "Create room" }).first().click();
+  await owner.getByRole("button", { name: "50", exact: true }).click();
+  await owner.getByLabel("Entry fee").fill(String(FEE));
+  await owner.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(owner.getByText("Waiting for 3 more players")).toBeVisible();
+  await phone.getByRole("listitem", { name: `${anna.name}'s room` }).getByRole("button", { name: "Sit at seat 2" }).click();
+  await expect(phone.getByRole("button", { name: "Leave room" })).toBeVisible();
+  await owner.getByRole("button", { name: "Add a bot at seat 3" }).click();
+  await owner.getByRole("button", { name: "Add a bot at seat 4" }).click();
+  for (const page of [owner, phone]) await expect(page.getByText(/Starts in \d+/)).toBeVisible();
+
+  // The match, played by clicking, to its result on both screens.
+  const deadline = Date.now() + 8 * 60_000;
+  while ((await owner.locator(".classicResult").count()) === 0 || (await phone.locator(".classicResult").count()) === 0) {
+    expect(Date.now(), "the match ended in time").toBeLessThan(deadline);
+    for (const page of [owner, phone]) await playIfMyTurn(page);
+    for (const page of [owner, phone]) {
+      const see = page.getByRole("button", { name: "See the result" });
+      if ((await see.count()) > 0) await see.click({ timeout: 2_000 }).catch(() => undefined);
+    }
+    await owner.waitForTimeout(300);
+  }
+
+  // Both are shown the same payouts, seat by seat; with what nobody was paid they are the pot of the two fees.
+  const [annaSees, benSees] = [await moneyShown(owner), await moneyShown(phone)];
+  expect(benSees.rows).toEqual(annaSees.rows);
+  expect(benSees.burned).toBe(annaSees.burned);
+  const paid = Object.values(annaSees.rows).reduce((sum, coins) => sum + coins, 0);
+  expect(paid + annaSees.burned).toBe(2 * FEE);
+  // Only the two people can have been paid, and each is told their own row's coins.
+  expect(annaSees.rows[anna.name]! + annaSees.rows[ben.name]!).toBe(paid);
+  expect(annaSees.won).toBe(annaSees.rows[anna.name]);
+  expect(benSees.won).toBe(benSees.rows[ben.name]);
+  // The pot's rule is told only when the whole pot was paid by it.
+  await expect(owner.getByText(/^Entry fee: 100 coins each\./)).toHaveCount(annaSees.burned === 0 ? 1 : 0);
+
+  // The books hold what the result said, and the result's balance line says what the books hold.
+  const after = { anna: before.anna - FEE + annaSees.won, ben: before.ben - FEE + benSees.won };
+  await expect.poll(() => coinsOf(request, anna.token)).toBe(after.anna);
+  await expect.poll(() => coinsOf(request, ben.token)).toBe(after.ben);
+  await expect(owner.locator(".classicResult").getByText(`Your coins now: ${after.anna.toLocaleString("en-GB")}`)).toBeVisible();
+  await expect(phone.locator(".classicResult").getByText(`Your coins now: ${after.ben.toLocaleString("en-GB")}`)).toBeVisible();
+
+  await owner.locator(".classicResult").getByRole("button", { name: "Close room" }).click();
+  await expect(phone.getByText("The room was closed by its owner.")).toBeVisible();
+});
 
 test("four browsers fill a room, play it to the end, play again, leave and close it", async ({ browser, request }) => {
   const anna = await account(request, "anna");
