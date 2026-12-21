@@ -8,7 +8,7 @@ import { AuthDialog } from "./auth/AuthDialog";
 import { LobbyProfile } from "./auth/LobbyProfile";
 import { Dialog } from "./Dialog";
 import { InstallPrompt } from "./InstallPrompt";
-import { TrophyIcon } from "./LeaderboardDialog";
+import { LeaderboardDialog, TrophyIcon } from "./LeaderboardDialog";
 import { CoinGif } from "./CoinGif";
 import { CompactLobbyPanel, LobbyWheel, type LobbyBranch, type WheelDial } from "./LobbyWheel";
 import type { CupArenaState } from "../lib/cup/useCupArena";
@@ -18,7 +18,7 @@ import { CupBranch } from "./cup/CupBranch";
 import { DailyTasksDialog, DailyTasksIcon } from "./DailyTasksDialog";
 import { StoreDialog, StoreIcon } from "./StoreDialog";
 import { SlotsDialog, SlotsIcon, useSlotsAvailable } from "./SlotsDialog";
-import { HelpIcon } from "./RulesDialog";
+import { HelpIcon, RulesDialog } from "./RulesDialog";
 import { useDailyTasks } from "../lib/daily/useDailyTasks";
 import { useWeeklyTasks } from "../lib/weekly/useWeeklyTasks";
 import { Presence } from "./usePresence";
@@ -32,14 +32,9 @@ import type { UseAuthUser } from "../lib/auth/useAuthUser";
 import { branchView, type BranchView } from "../lib/cup/branchView";
 import { cupFormat } from "../lib/cup/format";
 import { cupTexts, type CupTexts } from "../lib/cup/texts";
-import type { LobbyGame } from "../lib/classic/lobbyGame";
-import { classicTexts, type ClassicTexts } from "../lib/classic/texts";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
-import { GameBranch } from "./classic/hub/GameBranch";
-import { GameCoin } from "./classic/hub/GameCoin";
-import { classicStatistics, GameLeaderboardDialog, GameRulesDialog } from "./classic/hub/GameDialogs";
-import { lobbyFace } from "./classic/hub/lobbyFace";
-import { useCoinTurn } from "./classic/hub/useCoinTurn";
+import { LazyClassicLobbyFace } from "./classic/hub/LazyClassicLobbyFace";
+import type { LobbyParts } from "./classic/hub/lobbyParts";
 import type { UseCup } from "../lib/cup/useCup";
 import {
   getAppStrings,
@@ -155,203 +150,205 @@ export function LobbyScreen({
 
   const cupLayer = useCupLayer(cup, cupArena, locale, audio);
   const cupArenaOpen = cupLayer.open;
-  // What grows out of the wheel, drawn alike by the desktop wheel and the compact panel.
-  const ct = classicTexts(locale);
-  // The game the lobby's words and controls are for: the coin's, once it has turned.
-  const shownGame = useCoinTurn(classic);
-  const branches: readonly LobbyBranch[] = [
-    ...cupBranches(cupLayer, cup.serverNow),
-    ...gameBranches(classic, shownGame, ct, isAuthed)
-  ];
-  const coin = classic === null ? undefined : <GameCoin game={classic.game} flips={classic.flips} />;
-  // The wheel and the words under it follow the game shown.
-  const face = lobbyFace(classic, shownGame, ct, () => audio.play("uiClick"), {
-    dial: roundsDial(t, selectedRoundCount, onRoundCountChange),
-    onStartSinglePlayer,
-    onStartMultiplayer,
-    about: t.aboutDescription
-  });
+  // Domino Poker's parts: the whole lobby without Classic's switch. With it, Classic's side
+  // (a chunk of its own) makes the parts of the game the coin shows out of these.
+  const poker: LobbyParts = {
+    face: {
+      dial: roundsDial(t, selectedRoundCount, onRoundCountChange),
+      onStartSinglePlayer,
+      onStartMultiplayer,
+      about: t.aboutDescription
+    },
+    coin: undefined,
+    branches: [],
+    rules: (onClose) => <RulesDialog audio={audio} labels={t} onClose={onClose} />,
+    leaderboard: (onClose) => <LeaderboardDialog audio={audio} labels={t} getToken={auth.getToken} onClose={onClose} />,
+    moreStatistics: undefined
+  };
 
+  const draw = ({ face, coin, branches: gameBranches, rules, leaderboard, moreStatistics }: LobbyParts) => {
+    // What grows out of the wheel, drawn alike by the desktop wheel and the compact panel.
+    const branches: readonly LobbyBranch[] = [...cupBranches(cupLayer, cup.serverNow), ...gameBranches];
+    return (
+      <main className="lobbyShell" data-cup-open={cupLayer.shellMark}>
+        <LobbyTopBar labels={t} isAuthed={isAuthed} tasksClaimable={anyTaskClaimable} onOpen={openDialog} />
+
+        <section className="lobbyContent" aria-labelledby="lobby-title" inert={cupArenaOpen}>
+          <h1 className="srOnly" id="lobby-title">{t.lobbyTitle}</h1>
+          <LobbyProfile
+            labels={t}
+            status={auth.status}
+            user={auth.user}
+            {...(auth.stats ? { stats: { wins: auth.stats.wins, losses: auth.stats.losses } } : {})}
+            rankBadge={auth.rankBadge}
+            balance={auth.balance}
+            onOpen={openAuth}
+          />
+          <LobbyWheel
+            disabled={false}
+            labels={t}
+            dial={face.dial}
+            onStartSinglePlayer={face.onStartSinglePlayer}
+            onStartMultiplayer={face.onStartMultiplayer}
+            branches={branches}
+            coin={coin}
+          />
+
+          <CompactLobbyPanel
+            disabled={false}
+            labels={t}
+            dial={face.dial}
+            onStartSinglePlayer={face.onStartSinglePlayer}
+            onStartMultiplayer={face.onStartMultiplayer}
+            branches={branches}
+            coin={coin}
+          />
+
+        </section>
+
+        {/* Redzams apraksts + rāpojamas saites uz publisko sadaļu (plāna 8.3).
+            Renderēts VIENU reizi — gan `LobbyWheel` (desktop), gan `CompactLobbyPanel`
+            (mobilais) ir virs tā, un CSS izšķir, kurš no tiem ir redzams.
+
+            Novietots ĀRPUS `.lobbyContent` un piestiprināts čaulas apakšā: `.lobbyShell`
+            ir `overflow: hidden`, tāpēc bloks parastā plūsmā izstumtu centrēto saturu
+            ārpus skata un tiktu nogriezts. Nogriezts teksts būtu slēpšana, ko plāna 8.3
+            tieši aizliedz, un tas lauztu `layout-regression` testus.
+
+            Publiskās lapas ir tikai EN/LV, tāpēc UI valoda tiek sašaurināta ar
+            `publicLocaleFor`: `lv` → `/lv`, pārējās 19 → `/en`. Saišu etiķetes ir
+            galamērķa valodā, jo tur arī saturs būs tajā valodā. */}
+        <aside className="lobbyAbout" aria-labelledby="lobby-about-title" inert={cupArenaOpen}>
+          {/* Virsraksts un saites ir galamērķa valodā, apraksts — lietotāja UI valodā,
+              tāpēc `lang` ir tikai uz tiem, kas patiešām maina valodu. */}
+          <h2 className="lobbyAboutTitle" id="lobby-about-title" lang={publicLocale}>
+            {publicChrome.lobbyLinksLabel}
+          </h2>
+          <p className="lobbyAboutText">{face.about}</p>
+          <ul className="lobbyAboutLinks">
+            {PUBLIC_PAGES.map((page) => (
+              <li key={page}>
+                <a href={PUBLIC_ROUTES[publicLocale][page]} lang={publicLocale}>
+                  {publicChrome.nav[page]}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </aside>
+
+        <Presence open={dialog === "settings"}>
+          <SettingsDialog
+            audio={audio}
+            labels={t}
+            locale={locale}
+            difficulty={difficulty}
+            onDifficultyChange={onDifficultyChange}
+            onClose={closeDialog("settings")}
+            onLocaleChange={onLocaleChange}
+          />
+        </Presence>
+
+        <Presence open={dialog === "rules"}>
+          {rules(closeDialog("rules"))}
+        </Presence>
+
+        <Presence open={dialog === "leaderboard"}>
+          {leaderboard(closeDialog("leaderboard"))}
+        </Presence>
+
+        <Presence open={dialog === "tasks"}>
+          <DailyTasksDialog
+            audio={audio}
+            labels={t}
+            state={daily.state}
+            claim={daily.claim}
+            weeklyState={weekly.state}
+            weeklyClaim={weekly.claim}
+            onPlayWeekly={(rounds) => {
+              closeDialog("tasks")();
+              onPlayWeeklyBoss(rounds);
+            }}
+            onBalanceChange={auth.applyBalance}
+            onClose={closeDialog("tasks")}
+          />
+        </Presence>
+
+        <Presence open={dialog === "store"}>
+          <StoreDialog
+            audio={audio}
+            labels={t}
+            onClose={closeDialog("store")}
+            getToken={auth.getToken}
+            balance={auth.balance}
+            isAuthed={isAuthed}
+            onBalanceChange={auth.applyBalance}
+            onRequireLogin={openAuth}
+          />
+        </Presence>
+
+        <Presence open={dialog === "slots"}>
+          <SlotsDialog
+            audio={audio}
+            labels={t}
+            getToken={auth.getToken}
+            balance={auth.balance}
+            onBalanceChange={auth.applyBalance}
+            onClose={closeDialog("slots")}
+          />
+        </Presence>
+
+        {/* PWA instalēšanas piedāvājums — tikai galvenajā lobby, nekad spēles laikā.
+            Paslēpts, kamēr atvērts kāds dialogs (banneris ir virs modālā fona slāņa
+            un citādi paliktu klikšķināms ārpus modālā konteksta). */}
+        {dialog === null && !cupArenaOpen ? (
+          <InstallPrompt labels={t} />
+        ) : null}
+
+        <Presence open={cupArenaOpen}>
+          <CupArena
+            cup={cup}
+            locale={locale}
+            cancelLabel={t.cancel}
+            viewer={cupViewer(auth)}
+            origin={cupLayer.origin}
+            tab={cupArena.tab}
+            onTab={cupArena.setTab}
+            table={cupTable}
+            onClose={cupLayer.leave}
+            onLogin={openAuth}
+            onOpenStore={() => openDialog("store")}
+          />
+        </Presence>
+
+        <Presence open={dialog === "auth"}>
+          <AuthDialog
+            labels={t}
+            locale={locale}
+            status={auth.status}
+            user={auth.user}
+            register={auth.register}
+            login={auth.login}
+            logout={auth.logout}
+            updateProfile={auth.updateProfile}
+            uploadAvatar={auth.uploadAvatar}
+            getToken={auth.getToken}
+            balance={auth.balance}
+            onBalanceChange={auth.applyBalance}
+            usernameLocked={frozenName(cup, locale)}
+            moreStatistics={moreStatistics}
+            playClick={() => audio.play("uiClick")}
+            onClose={closeDialog("auth")}
+          />
+        </Presence>
+      </main>
+    );
+  };
+
+  if (classic === null) return draw(poker);
   return (
-    <main className="lobbyShell" data-cup-open={cupLayer.shellMark}>
-      <LobbyTopBar labels={t} isAuthed={isAuthed} tasksClaimable={anyTaskClaimable} onOpen={openDialog} />
-
-      <section className="lobbyContent" aria-labelledby="lobby-title" inert={cupArenaOpen}>
-        <h1 className="srOnly" id="lobby-title">{t.lobbyTitle}</h1>
-        <LobbyProfile
-          labels={t}
-          status={auth.status}
-          user={auth.user}
-          {...(auth.stats ? { stats: { wins: auth.stats.wins, losses: auth.stats.losses } } : {})}
-          rankBadge={auth.rankBadge}
-          balance={auth.balance}
-          onOpen={openAuth}
-        />
-        <LobbyWheel
-          disabled={false}
-          labels={t}
-          dial={face.dial}
-          onStartSinglePlayer={face.onStartSinglePlayer}
-          onStartMultiplayer={face.onStartMultiplayer}
-          branches={branches}
-          coin={coin}
-        />
-
-        <CompactLobbyPanel
-          disabled={false}
-          labels={t}
-          dial={face.dial}
-          onStartSinglePlayer={face.onStartSinglePlayer}
-          onStartMultiplayer={face.onStartMultiplayer}
-          branches={branches}
-          coin={coin}
-        />
-
-      </section>
-
-      {/* Redzams apraksts + rāpojamas saites uz publisko sadaļu (plāna 8.3).
-          Renderēts VIENU reizi — gan `LobbyWheel` (desktop), gan `CompactLobbyPanel`
-          (mobilais) ir virs tā, un CSS izšķir, kurš no tiem ir redzams.
-
-          Novietots ĀRPUS `.lobbyContent` un piestiprināts čaulas apakšā: `.lobbyShell`
-          ir `overflow: hidden`, tāpēc bloks parastā plūsmā izstumtu centrēto saturu
-          ārpus skata un tiktu nogriezts. Nogriezts teksts būtu slēpšana, ko plāna 8.3
-          tieši aizliedz, un tas lauztu `layout-regression` testus.
-
-          Publiskās lapas ir tikai EN/LV, tāpēc UI valoda tiek sašaurināta ar
-          `publicLocaleFor`: `lv` → `/lv`, pārējās 19 → `/en`. Saišu etiķetes ir
-          galamērķa valodā, jo tur arī saturs būs tajā valodā. */}
-      <aside className="lobbyAbout" aria-labelledby="lobby-about-title" inert={cupArenaOpen}>
-        {/* Virsraksts un saites ir galamērķa valodā, apraksts — lietotāja UI valodā,
-            tāpēc `lang` ir tikai uz tiem, kas patiešām maina valodu. */}
-        <h2 className="lobbyAboutTitle" id="lobby-about-title" lang={publicLocale}>
-          {publicChrome.lobbyLinksLabel}
-        </h2>
-        <p className="lobbyAboutText">{face.about}</p>
-        <ul className="lobbyAboutLinks">
-          {PUBLIC_PAGES.map((page) => (
-            <li key={page}>
-              <a href={PUBLIC_ROUTES[publicLocale][page]} lang={publicLocale}>
-                {publicChrome.nav[page]}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </aside>
-
-      <Presence open={dialog === "settings"}>
-        <SettingsDialog
-          audio={audio}
-          labels={t}
-          locale={locale}
-          difficulty={difficulty}
-          onDifficultyChange={onDifficultyChange}
-          onClose={closeDialog("settings")}
-          onLocaleChange={onLocaleChange}
-        />
-      </Presence>
-
-      <Presence open={dialog === "rules"}>
-        <GameRulesDialog game={shownGame} audio={audio} labels={t} locale={locale} onClose={closeDialog("rules")} />
-      </Presence>
-
-      <Presence open={dialog === "leaderboard"}>
-        <GameLeaderboardDialog
-          game={shownGame}
-          audio={audio}
-          labels={t}
-          locale={locale}
-          user={auth.user}
-          getToken={auth.getToken}
-          onClose={closeDialog("leaderboard")}
-        />
-      </Presence>
-
-      <Presence open={dialog === "tasks"}>
-        <DailyTasksDialog
-          audio={audio}
-          labels={t}
-          state={daily.state}
-          claim={daily.claim}
-          weeklyState={weekly.state}
-          weeklyClaim={weekly.claim}
-          onPlayWeekly={(rounds) => {
-            closeDialog("tasks")();
-            onPlayWeeklyBoss(rounds);
-          }}
-          onBalanceChange={auth.applyBalance}
-          onClose={closeDialog("tasks")}
-        />
-      </Presence>
-
-      <Presence open={dialog === "store"}>
-        <StoreDialog
-          audio={audio}
-          labels={t}
-          onClose={closeDialog("store")}
-          getToken={auth.getToken}
-          balance={auth.balance}
-          isAuthed={isAuthed}
-          onBalanceChange={auth.applyBalance}
-          onRequireLogin={openAuth}
-        />
-      </Presence>
-
-      <Presence open={dialog === "slots"}>
-        <SlotsDialog
-          audio={audio}
-          labels={t}
-          getToken={auth.getToken}
-          balance={auth.balance}
-          onBalanceChange={auth.applyBalance}
-          onClose={closeDialog("slots")}
-        />
-      </Presence>
-
-      {/* PWA instalēšanas piedāvājums — tikai galvenajā lobby, nekad spēles laikā.
-          Paslēpts, kamēr atvērts kāds dialogs (banneris ir virs modālā fona slāņa
-          un citādi paliktu klikšķināms ārpus modālā konteksta). */}
-      {dialog === null && !cupArenaOpen ? (
-        <InstallPrompt labels={t} />
-      ) : null}
-
-      <Presence open={cupArenaOpen}>
-        <CupArena
-          cup={cup}
-          locale={locale}
-          cancelLabel={t.cancel}
-          viewer={cupViewer(auth)}
-          origin={cupLayer.origin}
-          tab={cupArena.tab}
-          onTab={cupArena.setTab}
-          table={cupTable}
-          onClose={cupLayer.leave}
-          onLogin={openAuth}
-          onOpenStore={() => openDialog("store")}
-        />
-      </Presence>
-
-      <Presence open={dialog === "auth"}>
-        <AuthDialog
-          labels={t}
-          locale={locale}
-          status={auth.status}
-          user={auth.user}
-          register={auth.register}
-          login={auth.login}
-          logout={auth.logout}
-          updateProfile={auth.updateProfile}
-          uploadAvatar={auth.uploadAvatar}
-          getToken={auth.getToken}
-          balance={auth.balance}
-          onBalanceChange={auth.applyBalance}
-          usernameLocked={frozenName(cup, locale)}
-          moreStatistics={classicStatistics(classic, auth.user, t, locale)}
-          playClick={() => audio.play("uiClick")}
-          onClose={closeDialog("auth")}
-        />
-      </Presence>
-    </main>
+    <LazyClassicLobbyFace classic={classic} audio={audio} labels={t} locale={locale} user={auth.user} poker={poker}>
+      {draw}
+    </LazyClassicLobbyFace>
   );
 }
 
@@ -513,19 +510,6 @@ function cupBranches(layer: CupLayer, now: () => number): readonly LobbyBranch[]
     {
       id: "cup",
       render: (place) => <CupBranch place={place} view={branch.view} t={branch.t} now={now} onOpen={layer.enter} />
-    }
-  ];
-}
-
-/** The branch that switches the game: one with Classic Domino's switch, none without. */
-function gameBranches(classic: LobbyClassic | null, shown: LobbyGame, t: ClassicTexts, besideProfile: boolean): readonly LobbyBranch[] {
-  if (classic === null) return [];
-  return [
-    {
-      id: "game",
-      render: (place) => (
-        <GameBranch place={place} shown={shown} target={classic.target} t={t} besideProfile={besideProfile} onSwitch={classic.onSwitch} />
-      )
     }
   ];
 }

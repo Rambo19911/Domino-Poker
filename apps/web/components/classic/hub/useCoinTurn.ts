@@ -17,9 +17,7 @@ const lessMotion = (): boolean => typeof window !== "undefined" && window.matchM
  * device is no flip and shows at once; so does a flip for a player who asked
  * for less motion, whose coin does not turn.
  */
-export function useCoinTurn(classic: LobbyClassic | null): LobbyGame {
-  const game = classic?.game ?? "poker";
-  const flips = classic?.flips ?? 0;
+export function useCoinTurn({ game, flips }: Pick<LobbyClassic, "game" | "flips">): LobbyGame {
   const [turned, setTurned] = useState(flips);
   const turns = !lessMotion();
   useEffect(() => {

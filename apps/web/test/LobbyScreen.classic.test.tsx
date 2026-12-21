@@ -21,6 +21,12 @@ import type { UseAuthUser } from "../lib/auth/useAuthUser";
  * wheel follow the game shown. Without Classic the lobby is the one it was.
  */
 
+// The lobby reaches Classic's side through one lazy door, so that a lobby without Classic loads none of it
+// (the end-to-end runs check both sides of that). Here the door is open already: these tests are of what it shows.
+vi.mock("../components/classic/hub/LazyClassicLobbyFace", async () => ({
+  LazyClassicLobbyFace: (await import("../components/classic/hub/ClassicLobbyFace")).ClassicLobbyFace
+}));
+
 const t = getAppStrings("en");
 const ct = classicTexts("en");
 
