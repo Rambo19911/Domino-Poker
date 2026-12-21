@@ -62,6 +62,7 @@ export function fakeConnection() {
       },
       onView: hooks.onView,
       onCupFrame: hooks.onCupFrame,
+      onClassicFrame: hooks.onClassicFrame,
       onHintResponse: hooks.onHintResponse,
       getAuthToken: () => token ?? undefined,
       setTimeoutFn: (run) => {

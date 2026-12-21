@@ -104,6 +104,29 @@ describe("one connection for the whole app", () => {
     expect(last().sent.at(-1)).toEqual({ type: "CUP_CHAMPIONS", requestId: "c2" });
   });
 
+  it("hands Classic its frames, and sends Classic's on the socket of the moment", () => {
+    const { connection, last } = harness();
+    const frames: unknown[] = [];
+    connection.onClassicFrame((frame) => frames.push(frame));
+    expect(connection.sendClassic({ type: "CLASSIC_LIST_SUBSCRIBE" })).toBe(false);
+    connection.hold("classic");
+    last().up();
+
+    last().emit({ type: "CLASSIC_ROOMS", serverNow: 1, rooms: [] });
+    expect(frames).toEqual([{ type: "CLASSIC_ROOMS", serverNow: 1, rooms: [] }]);
+    expect(connection.sendClassic({ type: "CLASSIC_LIST_SUBSCRIBE" })).toBe(true);
+    expect(last().sent.at(-1)).toEqual({ type: "CLASSIC_LIST_SUBSCRIBE" });
+  });
+
+  it("keeps the socket when the game leaves while Classic holds it, as for the cup", () => {
+    const { connection, sockets } = harness();
+    connection.hold("classic");
+    const releaseGame = connection.hold("game");
+    sockets[0]!.up();
+    releaseGame();
+    expect(sockets).toHaveLength(2);
+  });
+
   it("tries again at once when asked to, while the socket is lost", () => {
     const { connection, sockets, last } = harness();
     connection.hold("cup");

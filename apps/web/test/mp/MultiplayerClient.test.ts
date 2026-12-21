@@ -514,6 +514,38 @@ describe("MultiplayerClient carries the Weekly Cup's frames on the same socket",
   });
 });
 
+describe("MultiplayerClient carries Classic Domino's frames on the same socket", () => {
+  it("hands a CLASSIC_ frame to Classic, never to the cup or the game", () => {
+    const classicFrames: unknown[] = [];
+    const cupFrames: unknown[] = [];
+    const { client, sockets } = buildHarness({ onClassicFrame: (frame) => classicFrames.push(frame), onCupFrame: (frame) => cupFrames.push(frame) });
+    client.connect();
+    sockets[0]!.open();
+    welcomeEmit(sockets[0]!);
+    const viewBefore = client.getView();
+
+    const rooms = { type: "CLASSIC_ROOMS", serverNow: 5, rooms: [] };
+    sockets[0]!.handlers.onMessage(JSON.stringify(rooms));
+
+    expect(classicFrames).toEqual([rooms]);
+    expect(cupFrames).toEqual([]);
+    expect(client.getView()).toBe(viewBefore);
+  });
+
+  it("sends a Classic frame only on a socket the server has welcomed", () => {
+    const { client, sockets } = buildHarness({ capabilities: ["classic1"] });
+    expect(client.sendClassic({ type: "CLASSIC_LIST_SUBSCRIBE" })).toBe(false);
+    client.connect();
+    sockets[0]!.open();
+    expect(sockets[0]!.sent[0]).toMatchObject({ type: "HELLO", capabilities: ["classic1"] });
+    expect(client.sendClassic({ type: "CLASSIC_LIST_SUBSCRIBE" })).toBe(false);
+    welcomeEmit(sockets[0]!);
+
+    expect(client.sendClassic({ type: "CLASSIC_LIST_SUBSCRIBE" })).toBe(true);
+    expect(sockets[0]!.sent.at(-1)).toEqual({ type: "CLASSIC_LIST_SUBSCRIBE" });
+  });
+});
+
 function roomView(id: string) {
   return {
     id,

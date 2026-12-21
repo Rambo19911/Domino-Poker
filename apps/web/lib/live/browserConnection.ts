@@ -1,5 +1,6 @@
-import { cup } from "@domino-poker/shared";
+import { classic, cup } from "@domino-poker/shared";
 
+import { CLASSIC_ON } from "../classic/classicSwitch";
 import { CUP_ON } from "../cup/cupSwitch";
 import { watchBrowserConnectivity } from "../mp/browserConnectivity";
 import { getOrCreateClientId } from "../mp/clientId";
@@ -14,8 +15,9 @@ const RECONNECT_TOKEN_KEY = "domino-poker-reconnect-token";
 
 /**
  * The game client of one session in this browser: the browser's socket, this
- * browser's client id and reconnect token, and the cup's capability when the
- * client was built with the cup on.
+ * browser's client id and reconnect token, and the capabilities of the cup and
+ * of Classic Domino when the client was built with them on. Both are named from
+ * the socket's start, so going between their screens never restarts it.
  */
 export const browserClient: ClientFactory = (hooks, token) =>
   new MultiplayerClient({
@@ -27,13 +29,20 @@ export const browserClient: ClientFactory = (hooks, token) =>
     onView: hooks.onView,
     onHintResponse: hooks.onHintResponse,
     onCupFrame: hooks.onCupFrame,
-    ...(CUP_ON ? { capabilities: [cup.CUP_CAPABILITY] } : {}),
+    onClassicFrame: hooks.onClassicFrame,
+    ...capabilitiesOf(CUP_ON, CLASSIC_ON),
     getReconnectToken: () => readLocalStorage(RECONNECT_TOKEN_KEY) ?? undefined,
     onReconnectToken: (next) => {
       writeLocalStorage(RECONNECT_TOKEN_KEY, next);
     },
     getAuthToken: () => token ?? undefined
   });
+
+/** What HELLO names: the cup's and Classic's capabilities, each only when the build has it on; nothing when neither is. */
+export function capabilitiesOf(cupOn: boolean, classicOn: boolean): { readonly capabilities?: readonly string[] } {
+  const named = [...(cupOn ? [cup.CUP_CAPABILITY] : []), ...(classicOn ? [classic.CLASSIC_CAPABILITY] : [])];
+  return named.length === 0 ? {} : { capabilities: named };
+}
 
 export function createBrowserConnection(): SharedConnection {
   return new SharedConnection(browserClient);

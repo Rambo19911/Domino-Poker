@@ -1,4 +1,4 @@
-import type { HintDeniedEvent, HintGrantedEvent } from "@domino-poker/shared";
+import type { classic, HintDeniedEvent, HintGrantedEvent } from "@domino-poker/shared";
 
 import { initialClientView, type ClientView } from "../mp/clientView";
 import type { CupClientFrame, MultiplayerClient } from "../mp/MultiplayerClient";
@@ -9,6 +9,7 @@ import type { CupClientFrame, MultiplayerClient } from "../mp/MultiplayerClient"
  *
  * - `game`: the multiplayer lobby and its tables, while that screen is shown.
  * - `cup`: the Weekly Cup, while its layer is open or its account is in play.
+ * - `classic`: Classic Domino's rooms, while its lobby or a table of it is shown.
  *
  * The socket opens when the first holder takes it and closes when the last one
  * lets go. The game keeps the life it always had: when the game lets go while
@@ -16,9 +17,10 @@ import type { CupClientFrame, MultiplayerClient } from "../mp/MultiplayerClient"
  * the game's session end and the next visit begins with a fresh view, as when
  * the game had a socket of its own. A new account starts it afresh as well.
  *
- * Every frame of the cup goes to the cup's listeners; the game never sees one.
+ * Every frame of the cup goes to the cup's listeners, and every frame of
+ * Classic to Classic's; the game never sees one.
  */
-export type ConnectionHolder = "game" | "cup";
+export type ConnectionHolder = "game" | "cup" | "classic";
 
 /**
  * What the cup needs to know of the socket.
@@ -34,6 +36,7 @@ export type LinkState = "idle" | "connecting" | "open" | "lost" | "stopped";
 export interface ConnectionHooks {
   readonly onView: (view: ClientView) => void;
   readonly onCupFrame: (frame: unknown) => void;
+  readonly onClassicFrame: (frame: unknown) => void;
   readonly onHintResponse: (event: HintGrantedEvent | HintDeniedEvent) => void;
 }
 
@@ -65,6 +68,7 @@ export class SharedConnection {
   private readonly viewListeners = new Set<Listener<ClientView>>();
   private readonly linkListeners = new Set<Listener<LinkState>>();
   private readonly frameListeners = new Set<Listener<unknown>>();
+  private readonly classicListeners = new Set<Listener<unknown>>();
   private readonly hintListeners = new Set<Listener<HintGrantedEvent | HintDeniedEvent>>();
 
   constructor(createClient: ClientFactory) {
@@ -130,6 +134,14 @@ export class SharedConnection {
     return subscribe(this.frameListeners, listener);
   }
 
+  sendClassic(frame: classic.ClassicClientMessage): boolean {
+    return this.client?.sendClassic(frame) ?? false;
+  }
+
+  onClassicFrame(listener: Listener<unknown>): () => void {
+    return subscribe(this.classicListeners, listener);
+  }
+
   onHint(listener: Listener<HintGrantedEvent | HintDeniedEvent>): () => void {
     return subscribe(this.hintListeners, listener);
   }
@@ -156,6 +168,9 @@ export class SharedConnection {
         },
         onCupFrame: (frame) => {
           if (this.client === client) this.frameListeners.forEach((listener) => listener(frame));
+        },
+        onClassicFrame: (frame) => {
+          if (this.client === client) this.classicListeners.forEach((listener) => listener(frame));
         },
         onHintResponse: (event) => {
           if (this.client === client) this.hintListeners.forEach((listener) => listener(event));

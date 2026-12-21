@@ -1,4 +1,5 @@
 import {
+  classic,
   cup,
   parseServerEvent,
   PROTOCOL_VERSION,
@@ -96,15 +97,22 @@ export interface MultiplayerClientOptions {
    * events: the game's view never sees them. Unchecked: the reader checks them.
    */
   readonly onCupFrame?: (frame: unknown) => void;
+  /** Every frame whose type starts with `CLASSIC_`, as JSON, the same way: Classic Domino's reader checks them. */
+  readonly onClassicFrame?: (frame: unknown) => void;
 }
 
 /** A frame for the Weekly Cup: its live topics and lists, or a table's command. */
 export type CupClientFrame = cup.LiveClientMessage | cup.TableClientMessage;
 
-const isCupFrame = (json: unknown): boolean => {
+/** The reader of a frame that is not the game's: the cup's or Classic Domino's, by the frame type's prefix. */
+function extensionOf(json: unknown, options: MultiplayerClientOptions): ((frame: unknown) => void) | null {
   const type = typeof json === "object" && json !== null ? (json as { readonly type?: unknown }).type : undefined;
-  return typeof type === "string" && type.startsWith(cup.CUP_MESSAGE_PREFIX);
-};
+  if (typeof type !== "string") return null;
+  if (type.startsWith(cup.CUP_MESSAGE_PREFIX)) return options.onCupFrame ?? ignore;
+  return type.startsWith(classic.CLASSIC_MESSAGE_PREFIX) ? (options.onClassicFrame ?? ignore) : null;
+}
+
+const ignore = (): void => undefined;
 
 const DEFAULT_RECONNECT_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000];
 const DEFAULT_PING_INTERVAL_MS = 15_000;
@@ -314,6 +322,15 @@ export class MultiplayerClient {
 
   /** Sends a cup frame. False when it could not go: the socket is not open, or the server has not welcomed it yet. */
   sendCup(frame: CupClientFrame): boolean {
+    return this.sendWelcomed(frame);
+  }
+
+  /** Sends a Classic Domino frame, as `sendCup` does. */
+  sendClassic(frame: classic.ClassicClientMessage): boolean {
+    return this.sendWelcomed(frame);
+  }
+
+  private sendWelcomed(frame: CupClientFrame | classic.ClassicClientMessage): boolean {
     if (!this.socket || !this.socketOpen || !this.welcomed) return false;
     this.socket.send(JSON.stringify(frame));
     return true;
@@ -374,9 +391,10 @@ export class MultiplayerClient {
     } catch {
       return;
     }
-    // The cup's frames share the socket but are not the game's events: they go to their own reader.
-    if (isCupFrame(json)) {
-      this.options.onCupFrame?.(json);
+    // The cup's and Classic's frames share the socket but are not the game's events: they go to their own reader.
+    const extension = extensionOf(json, this.options);
+    if (extension !== null) {
+      extension(json);
       return;
     }
     // Runtime validācija servera boundary: vecs/bojāts/nesaderīgs events nedrīkst
