@@ -24,7 +24,6 @@ export const en = {
   yourTurn: "Your turn",
   chooseEnd: "Choose an end",
   pass: "Pass",
-  tilesLeft: "{count} tiles",
   playTile: "Play {tile}",
   placeLeft: "Place at the left end",
   placeRight: "Place at the right end",
@@ -46,15 +45,11 @@ export const en = {
   blockedReasonYou: "Nobody can play. Lowest hand wins: you, with {pips}.",
   tieReason: "Nobody can play. Lowest hand is shared: {names} with {pips}. No points this round.",
   addition: "{sum} = {gain}",
-  becomes: "{before} becomes {after} of {target}",
   handPips: "{pips} in hand",
   nextRound: "Next round",
   seeResult: "See the result",
   youWin: "You win!",
   wins: "{name} wins",
   gameOver: "Game over",
-  place: "Place",
-  player: "Player",
-  points: "Points",
   playAgain: "Play again"
 } as const;

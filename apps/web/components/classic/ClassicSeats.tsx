@@ -76,7 +76,7 @@ export function SeatChip({
     return <span className="classicChip gain">+{verdict.gain}</span>;
   }
   return (
-    <span className="classicChip pips" aria-label={t("handPips", { pips: verdict.pips[seat] })}>
+    <span className="classicChip held" aria-label={t("handPips", { pips: verdict.pips[seat] })}>
       {verdict.pips[seat]}
     </span>
   );

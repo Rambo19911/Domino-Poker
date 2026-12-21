@@ -14,7 +14,6 @@ export const lv = {
   yourTurn: "Tavs gājiens",
   chooseEnd: "Izvēlies galu",
   pass: "Izlaiž",
-  tilesLeft: "{count} kauliņi",
   playTile: "Likt {tile}",
   placeLeft: "Likt kreisajā galā",
   placeRight: "Likt labajā galā",
@@ -36,15 +35,11 @@ export const lv = {
   blockedReasonYou: "Neviens nevar likt. Uzvar mazākā roka: tu ar {pips}.",
   tieReason: "Neviens nevar likt. Mazākā roka ir vairākiem: {names} ar {pips}. Šajā raundā punktu nav.",
   addition: "{sum} = {gain}",
-  becomes: "{before} kļūst par {after} no {target}",
   handPips: "Rokā {pips}",
   nextRound: "Nākamais raunds",
   seeResult: "Rezultāts",
   youWin: "Tu uzvarēji!",
   wins: "Uzvar {name}",
   gameOver: "Spēle beigusies",
-  place: "Vieta",
-  player: "Spēlētājs",
-  points: "Punkti",
   playAgain: "Spēlēt vēlreiz"
 } as const satisfies ClassicMessages;
