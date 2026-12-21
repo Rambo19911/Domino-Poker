@@ -1,8 +1,9 @@
 import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
 import { describe, expect, it } from "vitest";
 
-import { matchRecord } from "../../src/classic/classicRecord.js";
+import { matchRecord, statsOf } from "../../src/classic/classicRecord.js";
 import { openTable, tableStep, wakeAt, type Control, type Table } from "../../src/classic/classicTable.js";
+import type { MatchRecord } from "../../src/classic/ClassicStore.js";
 import type { MatchPlayer } from "../../src/classic/roomEvents.js";
 
 /**
@@ -65,5 +66,38 @@ describe("a finished match's record", () => {
   it("is only made of a match that is over", () => {
     const { table } = openTable({ matchId: MATCH, setup: { seed: "record", target: 50 }, controls: ["bot", "bot", "bot", "bot"] }, 0, TIMES);
     expect(() => matchRecord(table, [BOT, BOT, BOT, BOT], [])).toThrow(/not over/);
+  });
+});
+
+describe("what a finished match adds to its people's statistics (decisions 6, 7; J21)", () => {
+  const record = (rated: boolean): MatchRecord => ({
+    moves: [],
+    rated,
+    seats: [
+      { seat: 0, player: "human", userId: "ann", place: 1, points: 57, roundsWon: 3, outcome: "finished", payout: 280 },
+      { seat: 1, player: "human", userId: "ben", place: 3, points: 12, roundsWon: 1, outcome: "absent", payout: 0 },
+      { seat: 2, player: "human", userId: "cid", place: 2, points: 30, roundsWon: 2, outcome: "left", payout: 0 },
+      { seat: 3, player: "guest", place: 4, points: 0, roundsWon: 0, outcome: "finished" }
+    ]
+  });
+
+  it("an account's game, its place, its points and rounds; a leaver's game is a game left, with no place and nothing won", () => {
+    expect(statsOf(record(false), 77)).toEqual([
+      { userId: "ann", places: [1, 0, 0, 0], left: 0, points: 57, roundsWon: 3, ratedGames: 0, ratedWins: 0, ratedWinAt: null },
+      { userId: "ben", places: [0, 0, 1, 0], left: 0, points: 12, roundsWon: 1, ratedGames: 0, ratedWins: 0, ratedWinAt: null },
+      { userId: "cid", places: [0, 0, 0, 0], left: 1, points: 0, roundsWon: 0, ratedGames: 0, ratedWins: 0, ratedWinAt: null }
+    ]);
+  });
+
+  it("a rated match counts for the leaderboard: a game for each, a win and its time for the one in 1st place", () => {
+    const [ann, ben, cid] = statsOf(record(true), 77);
+    expect(ann).toMatchObject({ ratedGames: 1, ratedWins: 1, ratedWinAt: 77 });
+    expect(ben).toMatchObject({ ratedGames: 1, ratedWins: 0, ratedWinAt: null });
+    expect(cid).toMatchObject({ ratedGames: 1, ratedWins: 0, ratedWinAt: null });
+  });
+
+  it("a leaver whose bot came 1st did not win", () => {
+    const left = { ...record(true), seats: [{ seat: 0, player: "human", userId: "ann", place: 1, points: 57, roundsWon: 3, outcome: "left", payout: 0 }] } as MatchRecord;
+    expect(statsOf(left, 77)).toEqual([{ userId: "ann", places: [0, 0, 0, 0], left: 1, points: 0, roundsWon: 0, ratedGames: 1, ratedWins: 0, ratedWinAt: null }]);
   });
 });

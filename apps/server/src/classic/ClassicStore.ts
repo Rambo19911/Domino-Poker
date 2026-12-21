@@ -72,6 +72,23 @@ export interface MatchRecord {
   readonly rated: boolean;
 }
 
+/**
+ * What one finished match adds to an account's Classic statistics (decision 7)
+ * and leaderboard (decision 6, J21). `places[n]` is 1 for the (n+1)-th place
+ * reached; a leaver's game is a game left and has no place (02: it is a loss).
+ */
+export interface StatsDelta {
+  readonly userId: string;
+  readonly places: readonly [number, number, number, number];
+  readonly left: number;
+  readonly points: number;
+  readonly roundsWon: number;
+  readonly ratedGames: number;
+  readonly ratedWins: number;
+  /** When the rated win was, for the leaderboard's tie-break; `null` without one. */
+  readonly ratedWinAt: number | null;
+}
+
 export interface MatchSettlement {
   readonly matchId: string;
   /** The fees of those who sat to the end: paid out of the bank. */

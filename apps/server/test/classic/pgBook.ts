@@ -88,3 +88,27 @@ export async function matchRow(book: Book, matchId: string): Promise<Record<stri
 }
 
 export const balanceOf = (book: Book, userId: string): Promise<number> => book.storage.getBalance(userId);
+
+/** A match's rows in `classic_results`, in seat order, as a person reading them would. */
+export async function resultsOf(book: Book, matchId: string): Promise<Record<string, unknown>[]> {
+  const result = await book.schema.sql.query(
+    `SELECT seat, player, user_id, place, points, rounds_won, outcome, payout FROM classic_results WHERE match_id = $1 ORDER BY seat`,
+    [matchId]
+  );
+  return result.rows as Record<string, unknown>[];
+}
+
+/** An account's Classic statistics, or `undefined` if it has none. */
+export async function statsRow(book: Book, userId: string): Promise<Record<string, unknown> | undefined> {
+  const result = await book.schema.sql.query(
+    `SELECT games, place1, place2, place3, place4, left_games, points, rounds_won, rated_games, rated_wins, last_rated_win_at::int AS last_rated_win_at
+       FROM classic_user_stats WHERE user_id = $1`,
+    [userId]
+  );
+  return result.rows[0] as Record<string, unknown> | undefined;
+}
+
+export async function movesOf(book: Book, matchId: string): Promise<unknown> {
+  const result = await book.schema.sql.query<{ moves: unknown }>(`SELECT moves FROM classic_matches WHERE id = $1`, [matchId]);
+  return result.rows[0]?.moves;
+}

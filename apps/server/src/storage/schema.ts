@@ -880,7 +880,7 @@ function weeklyCupSchema(t: DialectTypes): string {
  * `ended_normally` is 1 only for a match that ended at its table (not cancelled,
  * not cut by a restart). `moves` is the match's moves for disputes (slice 6c).
  *
- * The match's results, statistics and rating are slice 6c's tables.
+ * The match's results, statistics and rating are 0021's tables.
  * Only `CREATE ... IF NOT EXISTS`: identical in both dialects, safe to run again.
  */
 function classicDominoSchema(t: DialectTypes): string {
@@ -919,6 +919,67 @@ function classicDominoSchema(t: DialectTypes): string {
 
   CREATE INDEX IF NOT EXISTS idx_classic_entry_holds_state ON classic_entry_holds (state);
   CREATE INDEX IF NOT EXISTS idx_classic_entry_holds_room ON classic_entry_holds (room_id);
+`;
+}
+
+/**
+ * 0021: Classic Domino's results and statistics (design 02, "Datubāze" and
+ * "reitings"; owner decisions 6 and 7; J21). Written once per match that ended
+ * at its table, in the transaction that settles its money and sets
+ * `ended_normally`, so a match cut short or cancelled never counts.
+ *
+ * `classic_results`: one row per seat. Only a person's seat has an account
+ * (`user_id`, NULL once the account is deleted) and a prize; a guest has
+ * neither; a bot sat to the end. A leaver's seat has the place its bot reached
+ * and `outcome = 'left'`; one away at the end is `absent` (J15).
+ *
+ * `classic_user_stats`: one row per account that played, never mixed with MP's
+ * `user_stats`. Every game has a place or was left (a leaver's game is a loss
+ * with no place: 02); wins are `place1`. The rated columns count only matches
+ * of four registered accounts (decision 6) for the leaderboard: win rate,
+ * shown after 10 games (J21), ties by more games, then the earlier last win.
+ * Only `CREATE ... IF NOT EXISTS`: identical in both dialects, safe to run again.
+ */
+function classicResultsSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS classic_results (
+    match_id   TEXT NOT NULL REFERENCES classic_matches (id),
+    seat       INTEGER NOT NULL CHECK (seat BETWEEN 0 AND 3),
+    player     TEXT NOT NULL CHECK (player IN ('human', 'guest', 'bot')),
+    user_id    TEXT REFERENCES users (id) ON DELETE SET NULL,
+    place      INTEGER NOT NULL CHECK (place BETWEEN 1 AND 4),
+    points     INTEGER NOT NULL CHECK (points >= 0),
+    rounds_won INTEGER NOT NULL CHECK (rounds_won >= 0),
+    outcome    TEXT NOT NULL CHECK (outcome IN ('finished', 'left', 'absent')),
+    payout     INTEGER NOT NULL DEFAULT 0 CHECK (payout >= 0),
+    PRIMARY KEY (match_id, seat),
+    UNIQUE (match_id, place),
+    CHECK (player = 'human' OR (user_id IS NULL AND payout = 0)),
+    CHECK (player <> 'bot' OR outcome = 'finished')
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_classic_results_user ON classic_results (user_id);
+
+  CREATE TABLE IF NOT EXISTS classic_user_stats (
+    user_id           TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    games             INTEGER NOT NULL DEFAULT 0 CHECK (games >= 0),
+    place1            INTEGER NOT NULL DEFAULT 0 CHECK (place1 >= 0),
+    place2            INTEGER NOT NULL DEFAULT 0 CHECK (place2 >= 0),
+    place3            INTEGER NOT NULL DEFAULT 0 CHECK (place3 >= 0),
+    place4            INTEGER NOT NULL DEFAULT 0 CHECK (place4 >= 0),
+    left_games        INTEGER NOT NULL DEFAULT 0 CHECK (left_games >= 0),
+    points            INTEGER NOT NULL DEFAULT 0 CHECK (points >= 0),
+    rounds_won        INTEGER NOT NULL DEFAULT 0 CHECK (rounds_won >= 0),
+    rated_games       INTEGER NOT NULL DEFAULT 0 CHECK (rated_games >= 0),
+    rated_wins        INTEGER NOT NULL DEFAULT 0 CHECK (rated_wins >= 0),
+    last_rated_win_at ${t.bigint},
+    updated_at        ${t.bigint} NOT NULL,
+    CHECK (place1 + place2 + place3 + place4 + left_games = games),
+    CHECK (rated_games <= games AND rated_wins <= rated_games AND rated_wins <= place1),
+    CHECK ((rated_wins = 0 AND last_rated_win_at IS NULL) OR (rated_wins > 0 AND last_rated_win_at IS NOT NULL))
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_classic_user_stats_rated ON classic_user_stats (rated_games);
 `;
 }
 
@@ -967,6 +1028,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0017_mp_entry_holds", up: mpEntryHoldsSchema(t) },
     { id: "0018_sp_reward_tokens", up: spRewardTokensSchema(t) },
     { id: "0019_weekly_cup", up: weeklyCupSchema(t) },
-    { id: "0020_classic_domino", up: classicDominoSchema(t) }
+    { id: "0020_classic_domino", up: classicDominoSchema(t) },
+    { id: "0021_classic_results", up: classicResultsSchema(t) }
   ];
 }

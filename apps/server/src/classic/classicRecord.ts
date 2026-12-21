@@ -2,7 +2,7 @@ import type { Seat } from "@domino-poker/core/classic";
 
 import { payoutRef } from "./classicLedger.js";
 import type { Control, Table } from "./classicTable.js";
-import type { MatchRecord, PlannedPayout, SeatOutcome, SeatResult } from "./ClassicStore.js";
+import type { MatchRecord, PlannedPayout, SeatOutcome, SeatResult, StatsDelta } from "./ClassicStore.js";
 import type { MatchPlayer } from "./roomEvents.js";
 import { SEATS } from "./roomParts.js";
 
@@ -43,4 +43,30 @@ function seatResult(place: Omit<SeatResult, "player">, player: MatchPlayer, outc
     return { ...place, player: "bot" };
   }
   return player.registered ? { ...place, player: "human", userId: player.playerId, outcome, payout } : { ...place, player: "guest", outcome };
+}
+
+type HumanResult = Extract<SeatResult, { readonly player: "human" }>;
+
+/**
+ * What the match adds to each account's statistics: every registered human
+ * who sat down, a leaver too. A game counts once in the leaderboard if the
+ * match was rated, and is won there by the one in 1st place who did not leave.
+ */
+export function statsOf(record: MatchRecord, now: number): readonly StatsDelta[] {
+  const humans = record.seats.filter((seat): seat is HumanResult => seat.player === "human");
+  return humans.map((seat) => {
+    const played = seat.outcome !== "left";
+    const won = played && seat.place === 1 && record.rated;
+    const reached = (place: number): number => Number(played && seat.place === place);
+    return {
+      userId: seat.userId,
+      places: [reached(1), reached(2), reached(3), reached(4)],
+      left: Number(!played),
+      points: played ? seat.points : 0,
+      roundsWon: played ? seat.roundsWon : 0,
+      ratedGames: Number(record.rated),
+      ratedWins: Number(won),
+      ratedWinAt: won ? now : null
+    };
+  });
 }

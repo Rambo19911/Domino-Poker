@@ -22,7 +22,8 @@ const EXPECTED_IDS = [
   "0017_mp_entry_holds",
   "0018_sp_reward_tokens",
   "0019_weekly_cup",
-  "0020_classic_domino"
+  "0020_classic_domino",
+  "0021_classic_results"
 ];
 
 const SHARED_TABLES = [

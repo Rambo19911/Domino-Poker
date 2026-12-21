@@ -10,7 +10,7 @@ import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { createTestSchema, postgresUrl } from "../cup/pgSchema.js";
 
 /**
- * Migration 0020 in both dialects, through the real migration runners. Each
+ * Migrations 0020 and 0021 in both dialects, through the real migration runners. Each
  * test writes a legal row first and then its illegal twin, so a typo in the
  * test's SQL cannot make the illegal row fail for the wrong reason.
  */
@@ -117,5 +117,71 @@ describe.each(dialects)("migration 0020 Classic Domino (%s)", (_name, open) => {
     await expect(db.run(match("r:m5", { ended_normally: "1" }))).rejects.toThrow();
     await expect(db.run(match("r:m6", { ended_normally: "2", ended_at: "5" }))).rejects.toThrow();
     await expect(db.run(match("r:m7", { fee: "-1" }))).rejects.toThrow();
+  });
+});
+
+function result(matchId: string, seat: number, more: Record<string, string> = {}): string {
+  const row: Record<string, string> = {
+    match_id: `'${matchId}'`,
+    seat: String(seat),
+    player: "'human'",
+    user_id: "'u1'",
+    place: String(seat + 1),
+    points: "10",
+    rounds_won: "1",
+    outcome: "'finished'",
+    payout: "0",
+    ...more
+  };
+  return `INSERT INTO classic_results (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).join(", ")})`;
+}
+
+function stats(more: Record<string, string> = {}): string {
+  const row: Record<string, string> = { user_id: "'u1'", games: "3", place1: "1", place2: "1", place3: "0", place4: "0", left_games: "1", updated_at: "1", ...more };
+  return `INSERT INTO classic_user_stats (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).join(", ")})`;
+}
+
+describe.each(dialects)("migration 0021 Classic results and statistics (%s)", (_name, open) => {
+  let db: Db;
+
+  beforeEach(async () => {
+    db = await open();
+    await db.run(USER);
+    await db.run(match("r:m1", { ended_at: "5", ended_normally: "1" }));
+  });
+
+  afterEach(async () => {
+    await db.close();
+  });
+
+  it("a seat of a match that exists, once, at one place; only a person's seat has an account and a prize, and a bot sat to the end", async () => {
+    await db.run(result("r:m1", 0, { payout: "140" }));
+    await db.run(result("r:m1", 1, { player: "'guest'", user_id: "NULL", outcome: "'left'" }));
+    await db.run(result("r:m1", 2, { player: "'bot'", user_id: "NULL" }));
+    await db.run(result("r:m1", 3, { outcome: "'absent'" }));
+    await expect(db.run(result("r:m1", 0, { place: "2" }))).rejects.toThrow();
+    await expect(db.run(result("r:m2", 0))).rejects.toThrow();
+    await db.run(match("r:m3", { ended_at: "5", ended_normally: "1" }));
+    await db.run(result("r:m3", 0));
+    await expect(db.run(result("r:m3", 1, { place: "1" }))).rejects.toThrow();
+    await expect(db.run(result("r:m3", 1, { seat: "4" }))).rejects.toThrow();
+    await expect(db.run(result("r:m3", 1, { place: "5" }))).rejects.toThrow();
+    await expect(db.run(result("r:m3", 1, { player: "'alien'" }))).rejects.toThrow();
+    await expect(db.run(result("r:m3", 1, { outcome: "'won'" }))).rejects.toThrow();
+    await expect(db.run(result("r:m3", 1, { player: "'bot'" }))).rejects.toThrow();
+    await expect(db.run(result("r:m3", 1, { player: "'guest'", user_id: "NULL", payout: "5" }))).rejects.toThrow();
+    await expect(db.run(result("r:m3", 1, { player: "'bot'", user_id: "NULL", outcome: "'left'" }))).rejects.toThrow();
+    await expect(db.run(result("r:m3", 1, { points: "-1" }))).rejects.toThrow();
+  });
+
+  it("an account's statistics add up: every game has a place or was left, and the rated ones are a part of them", async () => {
+    await db.run(stats({ rated_games: "2", rated_wins: "1", last_rated_win_at: "9" }));
+    await db.run(`DELETE FROM classic_user_stats`);
+    await expect(db.run(stats({ games: "4" }))).rejects.toThrow();
+    await expect(db.run(stats({ rated_games: "4" }))).rejects.toThrow();
+    await expect(db.run(stats({ rated_games: "2", rated_wins: "2", last_rated_win_at: "9" }))).rejects.toThrow();
+    await expect(db.run(stats({ rated_games: "1", rated_wins: "1" }))).rejects.toThrow();
+    await expect(db.run(stats({ last_rated_win_at: "9" }))).rejects.toThrow();
+    await expect(db.run(stats({ user_id: "'nobody'" }))).rejects.toThrow();
   });
 });

@@ -3,7 +3,18 @@ import { z } from "zod";
 
 import { integer } from "../cup/cupRows.js";
 import { CONNECT_TIMEOUT_MS, QUERY_TIMEOUT_MS } from "../cup/PostgresCupStore.js";
-import { OPEN_HOLD_STATES, type ClassicStore, type EntryFee, type MatchBegin, type MatchCancel, type MatchSettlement, type OpenHold, type PlannedPayout } from "./ClassicStore.js";
+import { statsOf } from "./classicRecord.js";
+import {
+  OPEN_HOLD_STATES,
+  type ClassicStore,
+  type EntryFee,
+  type MatchBegin,
+  type MatchCancel,
+  type MatchRecord,
+  type MatchSettlement,
+  type OpenHold,
+  type PlannedPayout
+} from "./ClassicStore.js";
 
 /**
  * Classic Domino's rows in PostgreSQL, on a small pool of its own like the
@@ -77,10 +88,14 @@ export class PostgresClassicStore implements ClassicStore {
     await this.inTransaction(async (client) => {
       await moveHolds(client, settlement.paid, "paid", settlement.matchId, now);
       await moveHolds(client, settlement.forfeited, "forfeited", settlement.matchId, now);
-      await client.query(
+      const ended = await client.query(
         `UPDATE classic_matches SET ended_at = $2, ended_normally = 1, burned = $3, payouts = $4 WHERE id = $1 AND ended_at IS NULL`,
         [settlement.matchId, now, settlement.burned, JSON.stringify(settlement.payouts)]
       );
+      // Only the settle that ended the match writes its results: once, and never for one cancelled or cut short (J21).
+      if (ended.rowCount === 1 && settlement.record !== undefined) {
+        await writeRecord(client, settlement.matchId, settlement.record, now);
+      }
     });
   }
 
@@ -148,4 +163,44 @@ async function moveHolds(db: Pick<Pool, "query">, entryIds: readonly string[], s
     return;
   }
   await db.query(`UPDATE classic_entry_holds SET state = $2, match_id = $3, updated_at = $4 WHERE entry_id = ANY($1) AND state IN (${OPEN})`, [entryIds, state, matchId, now]);
+}
+
+/**
+ * A finished match's moves, its seats' results and what it adds to its
+ * people's statistics (0021). An account deleted since it sat down keeps no
+ * row and no statistics, but never stops the match's money settling.
+ */
+async function writeRecord(client: PoolClient, matchId: string, record: MatchRecord, now: number): Promise<void> {
+  await client.query(`UPDATE classic_matches SET moves = $2 WHERE id = $1`, [matchId, JSON.stringify(record.moves)]);
+  for (const seat of record.seats) {
+    await client.query(
+      `INSERT INTO classic_results (match_id, seat, player, user_id, place, points, rounds_won, outcome, payout)
+       VALUES ($1, $2, $3, (SELECT id FROM users WHERE id = $4), $5, $6, $7, $8, $9)`,
+      [
+        matchId,
+        seat.seat,
+        seat.player,
+        seat.player === "human" ? seat.userId : null,
+        seat.place,
+        seat.points,
+        seat.roundsWon,
+        seat.player === "bot" ? "finished" : seat.outcome,
+        seat.player === "human" ? seat.payout : 0
+      ]
+    );
+  }
+  for (const stats of statsOf(record, now)) {
+    const [p1, p2, p3, p4] = stats.places;
+    await client.query(
+      `INSERT INTO classic_user_stats AS s
+         (user_id, games, place1, place2, place3, place4, left_games, points, rounds_won, rated_games, rated_wins, last_rated_win_at, updated_at)
+       SELECT $1, 1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12 WHERE EXISTS (SELECT 1 FROM users WHERE id = $1)
+       ON CONFLICT (user_id) DO UPDATE SET
+         games = s.games + 1, place1 = s.place1 + $2, place2 = s.place2 + $3, place3 = s.place3 + $4, place4 = s.place4 + $5,
+         left_games = s.left_games + $6, points = s.points + $7, rounds_won = s.rounds_won + $8,
+         rated_games = s.rated_games + $9, rated_wins = s.rated_wins + $10,
+         last_rated_win_at = COALESCE($11, s.last_rated_win_at), updated_at = $12`,
+      [stats.userId, p1, p2, p3, p4, stats.left, stats.points, stats.roundsWon, stats.ratedGames, stats.ratedWins, stats.ratedWinAt, now]
+    );
+  }
 }
