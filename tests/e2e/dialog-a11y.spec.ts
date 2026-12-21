@@ -103,19 +103,25 @@ test.describe("dialog accessibility", () => {
 
 async function openHumanLeadGameAtBidDialog(page: Page): Promise<Locator> {
   await page.goto("/");
+  // Keep the production shuffle path intact, but make this UI scenario repeatable:
+  // Math.random answers 0 from Play until the bid dialog, so every deal in that window
+  // is the same one (the human deals). Pinning a fixed number of calls instead breaks
+  // whenever other code draws from Math.random first, or the dev build deals again.
   await page.evaluate(() => {
-    const browserRandom = Math.random.bind(Math);
-    let randomCalls = 0;
-    // Keep the production shuffle path intact, but make this UI scenario repeatable.
-    Math.random = () => {
-      randomCalls += 1;
-      return randomCalls <= 64 ? 0 : browserRandom();
-    };
+    const pinned = window as Window & { __browserRandom?: () => number };
+    pinned.__browserRandom = Math.random;
+    Math.random = () => 0;
   });
   await page.getByRole("button", { name: "Play", exact: true }).click();
 
   const bidDialog = page.getByRole("dialog", { name: /How many tricks/i });
   await expect(bidDialog).toBeVisible({ timeout: 10_000 });
+  await page.evaluate(() => {
+    const pinned = window as Window & { __browserRandom?: () => number };
+    if (pinned.__browserRandom) Math.random = pinned.__browserRandom;
+  });
+  // The dealer leads the first trick, so the human leads only when the human deals.
+  await expect(page.locator(".playerProfile.dealer")).toContainText("You");
   return bidDialog;
 }
 
