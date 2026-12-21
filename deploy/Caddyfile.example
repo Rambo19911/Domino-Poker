@@ -150,6 +150,16 @@ tavs-domens.lv {
         header_up X-Forwarded-For {http.request.remote.host}
     }
 
+    # Weekly Challenge (GET /cup/current, POST /cup/register|withdraw|check-in) → MP serveris.
+    reverse_proxy /cup/* 127.0.0.1:4000 {
+        header_up X-Forwarded-For {http.request.remote.host}
+    }
+
+    # Classic Domino (GET /classic/leaderboard, /classic/stats/:id) → MP serveris.
+    reverse_proxy /classic/* 127.0.0.1:4000 {
+        header_up X-Forwarded-For {http.request.remote.host}
+    }
+
     # Viss pārējais -> web klients (Next.js).
     # SEO: šis catch-all ir tas, kas /en/*, /lv/*, /robots.txt un /sitemap.xml aizved līdz
     # web servisam. NEDZĒST un NEPĀRVĒRST par eksplicītu prefiksu sarakstu — tad visas
