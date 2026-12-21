@@ -16,8 +16,8 @@ import { serverOrigin } from "./ports";
 // A bot's circle at the table holds the robot of the rooms' list, clear of its name.
 // Run with CLASSIC_E2E=1 and E2E_DATABASE_URL (see playwright.config.ts).
 //
-// The server lets one address register five accounts an hour, and these tests make
-// five: the owner who leaves plays with a guest for that reason.
+// The server lets one address register five accounts an hour, for the whole run: these
+// tests share three, and the owner who leaves plays with a guest for that reason.
 
 test.skip(!CLASSIC_RUN || process.env.E2E_DATABASE_URL === undefined, `${CLASSIC_RUN_NOTE}, and E2E_DATABASE_URL for the server's rooms`);
 test.setTimeout(12 * 60_000);
@@ -27,13 +27,25 @@ const COMPUTER = { width: 1280, height: 720 };
 const PHONE = { width: 390, height: 844 };
 const suffix = `${Date.now()}`.slice(-6);
 
-async function account(request: import("@playwright/test").APIRequestContext, name: string): Promise<{ name: string; token: string }> {
+interface Account {
+  readonly name: string;
+  readonly token: string;
+}
+
+/** The accounts made so far: a test that names one again plays with the same. */
+const accounts = new Map<string, Account>();
+
+async function account(request: import("@playwright/test").APIRequestContext, name: string): Promise<Account> {
+  const known = accounts.get(name);
+  if (known !== undefined) return known;
   const username = `${name}${suffix}`;
   const response = await request.post(`${serverOrigin}/auth/register`, {
     data: { username, password: "Classic-e2e-1234", email: `${username}@example.com` }
   });
   expect(response.ok(), `register failed: ${response.status()} ${await response.text()}`).toBe(true);
-  return { name: username, token: ((await response.json()) as { token: string }).token };
+  const made: Account = { name: username, token: ((await response.json()) as { token: string }).token };
+  accounts.set(name, made);
+  return made;
 }
 
 /** A browser of its own at a size, signed in or a guest, on the rooms' lobby; page errors fail the test. */
@@ -84,8 +96,8 @@ async function moneyShown(page: Page): Promise<{ rows: Record<string, number>; b
 
 test("two people play a room for coins: the result tells each what they were paid, and the books hold exactly that", async ({ browser, request }) => {
   const FEE = 100;
-  const anna = await account(request, "cora");
-  const ben = await account(request, "dave");
+  const anna = await account(request, "anna");
+  const ben = await account(request, "ben");
   const before = { anna: await coinsOf(request, anna.token), ben: await coinsOf(request, ben.token) };
   expect(Math.min(before.anna, before.ben), "both can pay the fee").toBeGreaterThanOrEqual(FEE);
 
