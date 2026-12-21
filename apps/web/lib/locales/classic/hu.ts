@@ -171,8 +171,6 @@ export const hu = {
   // Slice 7: the lobby's wheel, the rules dialog, the leaderboard, the profile.
   switchGame: "Játékváltás",
   switchTo: "Váltás erre: {game}",
-  taglineClassic: "Blokkdominó, {target} pontig",
-  taglinePoker: "Ütések és bemondások",
   fewerPoints: "Kevesebb pont",
   morePoints: "Több pont",
   aboutClassic: "Classic Domino: illeszd a köveket a sor nyitott végeihez, fogyjon el elsőként az összes köved, és játssz {target} pontig gépek vagy valódi játékosok ellen.",

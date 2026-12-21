@@ -175,8 +175,6 @@ export const lv = {
   // Slice 7: the lobby's wheel, the rules dialog, the leaderboard, the profile.
   switchGame: "Mainīt spēli",
   switchTo: "Mainīt spēli uz {game}",
-  taglineClassic: "Gals pie gala, līdz {target} punktiem",
-  taglinePoker: "Stiķi un solījumi",
   fewerPoints: "Mazāk punktu",
   morePoints: "Vairāk punktu",
   aboutClassic: "Classic Domino: pieliec kauliņu pie virknes vaļējā gala, pirmais noliec visus savus kauliņus un spēlē līdz {target} punktiem pret botiem vai īstiem spēlētājiem.",

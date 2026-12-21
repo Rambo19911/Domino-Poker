@@ -176,8 +176,6 @@ export const be = {
   // Slice 7: the lobby's wheel, the rules dialog, the leaderboard, the profile.
   switchGame: "Змяніць гульню",
   switchTo: "Перайсці да {game}",
-  taglineClassic: "Блочнае даміно, да {target} ачкоў",
-  taglinePoker: "Узяткі і заяўкі",
   fewerPoints: "Менш ачкоў",
   morePoints: "Больш ачкоў",
   aboutClassic: "Classic Domino: прыстаўляйце косткі да вольных бакоў рада, першымі пазбаўцеся ўсіх касцей і гуляйце да {target} ачкоў супраць ботаў або сапраўдных гульцоў.",

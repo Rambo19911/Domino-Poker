@@ -171,8 +171,6 @@ export const nl = {
   // Slice 7: the lobby's wheel, the rules dialog, the leaderboard, the profile.
   switchGame: "Wissel van spel",
   switchTo: "Wissel naar {game}",
-  taglineClassic: "Blokdomino, eerste tot {target}",
-  taglinePoker: "Slagen en biedingen",
   fewerPoints: "Minder punten",
   morePoints: "Meer punten",
   aboutClassic: "Classic Domino: leg stenen aan de open uiteinden van de rij, raak als eerste al je stenen kwijt en speel tot {target} punten tegen bots of echte spelers.",

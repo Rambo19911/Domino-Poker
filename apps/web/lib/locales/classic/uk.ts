@@ -176,8 +176,6 @@ export const uk = {
   // Slice 7: the lobby's wheel, the rules dialog, the leaderboard, the profile.
   switchGame: "Змінити гру",
   switchTo: "Перейти до {game}",
-  taglineClassic: "Блочне доміно, до {target} очок",
-  taglinePoker: "Взятки і заявки",
   fewerPoints: "Менше очок",
   morePoints: "Більше очок",
   aboutClassic: "Classic Domino: приставляйте кістки до вільних країв ряду, першими позбудьтеся всіх кісток і грайте до {target} очок проти ботів або справжніх гравців.",

@@ -171,8 +171,6 @@ export const da = {
   // Slice 7: the lobby's wheel, the rules dialog, the leaderboard, the profile.
   switchGame: "Skift spil",
   switchTo: "Skift spil til {game}",
-  taglineClassic: "Blokdomino, først til {target}",
-  taglinePoker: "Stik og meldinger",
   fewerPoints: "Færre point",
   morePoints: "Flere point",
   aboutClassic: "Classic Domino: læg brikker til rækkens åbne ender, kom først af med alle dine brikker, og spil til {target} point mod bots eller rigtige spillere.",

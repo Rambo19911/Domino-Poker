@@ -52,7 +52,7 @@ export function ClassicLobbyFace({
       {
         id: "game",
         render: (place) => (
-          <GameBranch place={place} shown={shown} target={classic.target} t={t} besideProfile={user !== null} onSwitch={classic.onSwitch} />
+          <GameBranch place={place} shown={shown} t={t} besideProfile={user !== null} onSwitch={classic.onSwitch} />
         )
       }
     ],

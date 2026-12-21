@@ -205,14 +205,14 @@ describe("the lobby without Classic Domino", () => {
 });
 
 describe("the lobby with the coin on Domino Poker", () => {
-  it("offers Classic Domino on the right branch, with the points a match would be played to", () => {
+  it("offers Classic Domino on the right branch: the game's name and what the branch does, nothing else", () => {
     render(<Lobby classic={classicOf("poker", 150)} />);
     for (const place of PLACES) {
       expect(coin(place).dataset.game).toBe("poker");
       const { spoken, emblem, words } = branch(place);
       expect(spoken).toBe("Switch game to Classic Domino");
       expect(emblem).toBe(CLASSIC_EMBLEM_SRC);
-      expect(words).toEqual(["Classic Domino", ct("taglineClassic", { target: 150 }), ct("switchGame")]);
+      expect(words).toEqual(["Classic Domino", ct("switchGame")]);
     }
   });
 
@@ -240,7 +240,7 @@ describe("the lobby with the coin on Classic Domino", () => {
       const { spoken, emblem, words } = branch(place);
       expect(spoken).toBe("Switch game to Domino Poker");
       expect(emblem).toBe(LOGO_SRC);
-      expect(words).toEqual(["Domino Poker", ct("taglinePoker"), ct("switchGame")]);
+      expect(words).toEqual(["Domino Poker", ct("switchGame")]);
     }
   });
 

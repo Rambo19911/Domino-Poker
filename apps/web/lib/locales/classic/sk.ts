@@ -175,8 +175,6 @@ export const sk = {
   // Slice 7: the lobby's wheel, the rules dialog, the leaderboard, the profile.
   switchGame: "Zmeniť hru",
   switchTo: "Prepnúť na {game}",
-  taglineClassic: "Blokové domino, do {target} bodov",
-  taglinePoker: "Zdvihy a hlásenia",
   fewerPoints: "Menej bodov",
   morePoints: "Viac bodov",
   aboutClassic: "Classic Domino: prikladajte kamene k voľným koncom radu, zbavte sa ako prví všetkých kameňov a hrajte do {target} bodov proti počítačom alebo skutočným hráčom.",

@@ -171,8 +171,6 @@ export const lt = {
   // Slice 7: the lobby's wheel, the rules dialog, the leaderboard, the profile.
   switchGame: "Keisti žaidimą",
   switchTo: "Keisti žaidimą į {game}",
-  taglineClassic: "Galas prie galo, iki {target} taškų",
-  taglinePoker: "Kirčiai ir deklaracijos",
   fewerPoints: "Mažiau taškų",
   morePoints: "Daugiau taškų",
   aboutClassic: "Classic Domino: dėkite kauliuką prie atviro eilės galo, pirmieji atsikratykite visų kauliukų ir žaiskite iki {target} taškų prieš botus arba tikrus žaidėjus.",

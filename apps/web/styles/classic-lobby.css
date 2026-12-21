@@ -188,7 +188,8 @@
 .gameBranchWheel {
   --game-name-size: 16px;
   --game-action-size: 15px;
-  --game-tagline: block;
+  /* Two lines of words stand on the emblem: the veil behind them is that high. */
+  --branch-veil-height: 24%;
   position: absolute;
   left: var(--game-wide-x);
   top: var(--game-wide-y);
@@ -198,7 +199,8 @@
   aspect-ratio: 1;
 }
 
-/* The other game's emblem fills the plate: it says where the branch leads. */
+/* The other game's emblem fills the plate: it says where the branch leads. How
+   bright it is, and the veil behind the words, are the cup's branch's (cup.css). */
 .gameBranchBg {
   position: absolute;
   inset: 2.5%;
@@ -209,29 +211,10 @@
 
 .gameBranchBg img {
   display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.62;
-  transition: opacity var(--motion-base) var(--ease-standard);
 }
 
-.gameBranch:hover .gameBranchBg img,
 .gameBranch:focus-visible .gameBranchBg img {
-  opacity: 0.85;
-}
-
-/* A veil behind the words only, so they read on the emblem. */
-.gameBranchWheel .gameBranchBg::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    circle at 50% 43%,
-    rgb(var(--cup-layer-rgb) / 0.8) 0 24%,
-    rgb(var(--cup-layer-rgb) / 0.5) 42%,
-    rgb(var(--cup-layer-rgb) / 0) 64%
-  );
+  opacity: 1;
 }
 
 .gameBranchText {
@@ -241,8 +224,6 @@
   gap: 1px;
   min-width: 0;
   max-width: 86%;
-  /* The words stand a little above the middle: the emblem's own lettering is below it. */
-  margin-bottom: 16%;
   line-height: 1.15;
   text-shadow:
     0 1px 2px rgb(var(--shadow-rgb) / 0.9),
@@ -258,12 +239,6 @@
 .gameBranchName {
   font-size: var(--game-name-size);
   font-weight: 700;
-}
-
-.gameBranchTagline {
-  display: var(--game-tagline);
-  color: var(--text-secondary);
-  font-size: 12px;
 }
 
 .gameBranchAction {
@@ -288,7 +263,6 @@
   .gameBranchWheel {
     --game-name-size: 13px;
     --game-action-size: 13px;
-    --game-tagline: none;
     left: var(--game-narrow-x);
     top: var(--game-narrow-y);
     width: var(--game-narrow-d);
@@ -322,7 +296,6 @@
   .gameBranchWheel[data-lifts] {
     --game-name-size: 13px;
     --game-action-size: 13px;
-    --game-tagline: none;
     left: var(--game-narrow-lift-x);
     top: var(--game-narrow-lift-y);
     width: var(--game-narrow-d);
@@ -416,7 +389,6 @@
     gap: 3px;
     width: max-content;
     max-width: 96px;
-    margin: 0;
     transform: translateX(-50%);
     text-shadow: none;
   }
@@ -424,10 +396,6 @@
   .gameBranchCompact .gameBranchName,
   .gameBranchCompact .gameBranchAction {
     font-size: 11px;
-  }
-
-  .gameBranchCompact .gameBranchTagline {
-    display: none;
   }
 }
 

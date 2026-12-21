@@ -35,8 +35,6 @@ const BOXES: CSSProperties = Object.assign(
 interface BranchProps {
   /** The game the lobby shows now: the branch offers the other one. */
   readonly shown: LobbyGame;
-  /** The points a Classic match would be played to. */
-  readonly target: number;
   readonly t: ClassicTexts;
   /** Whether a signed-in player's profile stands beside the wheel. */
   readonly besideProfile: boolean;
@@ -78,7 +76,6 @@ function GameWheelBranch(props: BranchProps) {
 
 function SwitchButton({
   shown,
-  target,
   t,
   onSwitch,
   className,
@@ -102,7 +99,6 @@ function SwitchButton({
       </span>
       <span className="gameBranchText" aria-hidden="true">
         <span className="gameBranchName">{name}</span>
-        <span className="gameBranchTagline">{offered === "classic" ? t("taglineClassic", { target }) : t("taglinePoker")}</span>
         <span className="gameBranchAction">{t("switchGame")}</span>
       </span>
     </button>

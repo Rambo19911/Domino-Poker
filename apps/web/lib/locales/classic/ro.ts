@@ -171,8 +171,6 @@ export const ro = {
   // Slice 7: the lobby's wheel, the rules dialog, the leaderboard, the profile.
   switchGame: "Schimbă jocul",
   switchTo: "Treci la {game}",
-  taglineClassic: "Domino cu blocaj, până la {target} de puncte",
-  taglinePoker: "Levate și anunțuri",
   fewerPoints: "Mai puține puncte",
   morePoints: "Mai multe puncte",
   aboutClassic: "Classic Domino: potrivește piesele la capetele deschise ale șirului, rămâi primul fără piese și joacă până la {target} de puncte împotriva boților sau a jucătorilor reali.",

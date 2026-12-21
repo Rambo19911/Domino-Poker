@@ -171,8 +171,6 @@ export const et = {
   // Slice 7: the lobby's wheel, the rules dialog, the leaderboard, the profile.
   switchGame: "Vaheta mängu",
   switchTo: "Vaheta mäng: {game}",
-  taglineClassic: "Ots otsa vastu, {target} punktini",
-  taglinePoker: "Tihid ja pakkumised",
   fewerPoints: "Vähem punkte",
   morePoints: "Rohkem punkte",
   aboutClassic: "Classic Domino: sobita kivi rea avatud otsaga, saa esimesena kõigist kividest lahti ja mängi {target} punktini botide või päris mängijate vastu.",

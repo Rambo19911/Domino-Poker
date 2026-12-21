@@ -171,8 +171,6 @@ export const es = {
   // Slice 7: the lobby's wheel, the rules dialog, the leaderboard, the profile.
   switchGame: "Cambiar de juego",
   switchTo: "Cambiar a {game}",
-  taglineClassic: "Dominó de bloqueo, hasta {target} puntos",
-  taglinePoker: "Juego de bazas con anuncios",
   fewerPoints: "Menos puntos",
   morePoints: "Más puntos",
   aboutClassic: "Classic Domino: coloca tus fichas en los extremos abiertos de la línea, quédate sin fichas antes que nadie y juega hasta {target} puntos contra bots o jugadores reales.",

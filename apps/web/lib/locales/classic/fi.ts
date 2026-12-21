@@ -171,8 +171,6 @@ export const fi = {
   // Slice 7: the lobby's wheel, the rules dialog, the leaderboard, the profile.
   switchGame: "Vaihda peliä",
   switchTo: "Vaihda peliin {game}",
-  taglineClassic: "Blokkidomino, {target} pisteeseen",
-  taglinePoker: "Tikit ja huudot",
   fewerPoints: "Vähemmän pisteitä",
   morePoints: "Enemmän pisteitä",
   aboutClassic: "Classic Domino: sovita laatat rivin avoimiin päihin, pääse ensimmäisenä eroon kaikista laatoistasi ja pelaa {target} pisteeseen botteja tai oikeita pelaajia vastaan.",

@@ -149,7 +149,10 @@
   pointer-events: none;
 }
 
-.cupBranchBg img {
+/* Every branch of the wheel shows its emblem this bright: the branch that
+   switches the game (classic-lobby.css) takes its emblem and its veil from here. */
+.cupBranchBg img,
+.gameBranchBg img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -157,18 +160,21 @@
   transition: opacity var(--motion-base) var(--ease-standard);
 }
 
-.cupBranch:hover .cupBranchBg img {
+.cupBranch:hover .cupBranchBg img,
+.gameBranch:hover .gameBranchBg img {
   opacity: 1;
 }
 
 /* A narrow veil behind the time only, so it reads on the emblem and the rest of
-   the emblem stays in view: the emblem says what the branch is. */
-.cupBranchWheel .cupBranchBg::after {
+   the emblem stays in view: the emblem says what the branch is. It is one line
+   of words high unless the branch says how high its words are. */
+.cupBranchWheel .cupBranchBg::after,
+.gameBranchWheel .gameBranchBg::after {
   content: "";
   position: absolute;
   inset: 0;
   background: radial-gradient(
-    ellipse 46% 15% at 50% 50%,
+    ellipse 46% var(--branch-veil-height, 15%) at 50% 50%,
     rgb(var(--cup-layer-rgb) / 0.86) 0 45%,
     rgb(var(--cup-layer-rgb) / 0) 100%
   );

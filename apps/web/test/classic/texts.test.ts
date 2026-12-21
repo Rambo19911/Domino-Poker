@@ -68,7 +68,7 @@ describe.each(CODES)("Classic texts: %s", (code) => {
   });
 
   it("types no number into the texts of the wheel, the rules dialog, the leaderboard and the profile: they come from the configuration", () => {
-    const given = KEYS.filter((key) => /^(switch|tagline|fewer|more|about|guide|lb|stat)/u.test(key));
+    const given = KEYS.filter((key) => /^(switch|fewer|more|about|guide|lb|stat)/u.test(key));
     expect(given).toEqual(expect.arrayContaining(["switchGame", "guideDeal", "guideRoomsIdle", "guideCoinsPot", "lbRule", "statRatedNeed"]));
     for (const key of given) {
       for (const text of formsOf(messages[key])) expect(text.replace(/\{\w+\}/gu, ""), key).not.toMatch(/\d/u);
