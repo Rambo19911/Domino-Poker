@@ -257,6 +257,8 @@ describe("WalletService", () => {
       expect(await wallet.debitClassicEntry("u1", "room-1:e1:s0", 4701)).toEqual({ ok: false, reason: "insufficient" });
       expect(await storage.listLedgerRefs("u1", "classic_entry")).toEqual([ENTRY]);
       expect(await storage.getBalance("u1")).toBe(4700);
+      // A balance that is exactly the fee covers it, down to nothing.
+      expect(await wallet.debitClassicEntry("u1", "room-1:e2:s0", 4700)).toEqual({ ok: true, balance: 0 });
     });
 
     it("returns a seat's fee once under the same key, and pays a prize once per match and seat", async () => {

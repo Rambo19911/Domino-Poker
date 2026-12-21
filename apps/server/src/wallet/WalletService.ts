@@ -44,6 +44,8 @@ export interface WalletServiceOptions {
  * Tas vienlaikus sedz: jaunu lietotāju, esošo lietotāju retroaktīvu backfill (A5) un
  * noturību, ja reģistrācijas bonusa raksts kādreiz neizdotos.
  */
+type DebitResult = { ok: true; balance: number } | { ok: false; reason: "insufficient" };
+
 export class WalletService {
   private readonly coins: CoinStore;
   private readonly slots: SlotStore | undefined;
@@ -143,17 +145,8 @@ export class WalletService {
     userId: string,
     entryId: string,
     fee: number
-  ): Promise<{ ok: true; balance: number } | { ok: false; reason: "insufficient" }> {
-    const result = await this.coins.applyLedger({
-      id: this.createId(),
-      userId,
-      delta: -fee,
-      reason: "mp_entry",
-      ref: entryId,
-      minBalance: 0,
-      now: this.clock()
-    });
-    return result.ok ? { ok: true, balance: result.balance } : result;
+  ): Promise<DebitResult> {
+    return this.debitOnce(userId, "mp_entry", entryId, fee);
   }
 
   /**
@@ -186,17 +179,8 @@ export class WalletService {
     userId: string,
     ref: string,
     fee: number
-  ): Promise<{ ok: true; balance: number } | { ok: false; reason: "insufficient" }> {
-    const result = await this.coins.applyLedger({
-      id: this.createId(),
-      userId,
-      delta: -fee,
-      reason: "cup_entry",
-      ref,
-      minBalance: 0,
-      now: this.clock()
-    });
-    return result.ok ? { ok: true, balance: result.balance } : result;
+  ): Promise<DebitResult> {
+    return this.debitOnce(userId, "cup_entry", ref, fee);
   }
 
   /**
@@ -241,17 +225,8 @@ export class WalletService {
     userId: string,
     entryId: string,
     fee: number
-  ): Promise<{ ok: true; balance: number } | { ok: false; reason: "insufficient" }> {
-    const result = await this.coins.applyLedger({
-      id: this.createId(),
-      userId,
-      delta: -fee,
-      reason: "classic_entry",
-      ref: entryId,
-      minBalance: 0,
-      now: this.clock()
-    });
-    return result.ok ? { ok: true, balance: result.balance } : result;
+  ): Promise<DebitResult> {
+    return this.debitOnce(userId, "classic_entry", entryId, fee);
   }
 
   /** Returns a Classic seat taking's fee (same `ref` as its debit), once. Returns the balance afterwards. */
@@ -262,6 +237,12 @@ export class WalletService {
   /** Pays a Classic prize (`ref` = `<matchId>:<seat>`), once. Returns the balance afterwards. */
   async payClassicPrize(userId: string, ref: string, amount: number): Promise<number> {
     return this.creditOnce(userId, "classic_payout", ref, amount);
+  }
+
+  /** Takes `fee` once per `(userId, reason, ref)`, and only if the balance covers it. */
+  private async debitOnce(userId: string, reason: "mp_entry" | "cup_entry" | "classic_entry", ref: string, fee: number): Promise<DebitResult> {
+    const result = await this.coins.applyLedger({ id: this.createId(), userId, delta: -fee, reason, ref, minBalance: 0, now: this.clock() });
+    return result.ok ? { ok: true, balance: result.balance } : result;
   }
 
   private async creditOnce(userId: string, reason: "classic_refund" | "classic_payout", ref: string, amount: number): Promise<number> {
