@@ -372,3 +372,17 @@ async function expectInsideViewport(locator: Locator, viewport: ViewportCase, la
   expect(box.x + box.width, `${label} right edge should be inside viewport`).toBeLessThanOrEqual(viewport.width + tolerance);
   expect(box.y + box.height, `${label} bottom edge should be inside viewport`).toBeLessThanOrEqual(viewport.height + tolerance);
 }
+
+test("a dialog uses a phone's width: the new multiplayer room's, as the settings'", async ({ page }) => {
+  const width = 390;
+  await page.setViewportSize({ width, height: 844 });
+  await page.goto("/");
+  await page.locator(".compactMultiplayerButton").click();
+  await page.getByRole("button", { name: /Create room/ }).first().click();
+  const dialog = page.getByRole("dialog");
+  // Once it has finished coming in: near the screen's edges, over neither of them.
+  await expect.poll(async () => (await dialog.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(width * 0.88);
+  const box = (await dialog.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(8);
+  expect(box.x + box.width).toBeLessThanOrEqual(width - 8);
+});

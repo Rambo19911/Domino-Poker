@@ -104,6 +104,16 @@ test("two people play a room for coins: the result tells each what they were pai
   await owner.getByRole("button", { name: "Add a bot at seat 4" }).click();
   for (const page of [owner, phone]) await expect(page.getByText(/Starts in \d+/)).toBeVisible();
 
+  // The question before leaving uses the phone's width, as every dialog of the game: it is no narrow column in the middle.
+  await phone.getByRole("button", { name: "Leave room" }).click();
+  const question = phone.getByRole("dialog", { name: "Leave the room?" });
+  await expect.poll(async () => (await question.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(PHONE.width * 0.88);
+  const box = (await question.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(8);
+  expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width - 8);
+  await question.getByRole("button", { name: "Stay" }).click();
+  await expect(question).toHaveCount(0);
+
   // The match, played by clicking, to its result on both screens.
   const deadline = Date.now() + 8 * 60_000;
   while ((await owner.locator(".classicResult").count()) === 0 || (await phone.locator(".classicResult").count()) === 0) {

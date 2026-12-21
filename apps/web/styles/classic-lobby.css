@@ -457,15 +457,6 @@
   font-size: 14px;
 }
 
-/* A phone scales the app's dialogs in a wrapper without a width of its own
-   (`mp-mobile-table.css`): the setup takes the screen's, as the others do. */
-@media (max-width: 480px) {
-  .modalScale .classicSetupDialog {
-    width: min(480px, 110vw);
-    max-width: none;
-  }
-}
-
 /* The leaderboard: Classic Domino's table has its own columns (place, picture,
    name, rated wins, rated games, rating), in the frame of the app's leaderboard. */
 .classicLeaderboard .leaderboardTable {
