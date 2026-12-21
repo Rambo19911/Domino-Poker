@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createSeededRng } from "../../src/multiplayer/determinism";
 import { chooseMove, classicBotView, classicPlayerSnapshot, type ClassicBotView, type ClassicState, type Play } from "../../src/classic";
-import { sampleHands } from "../../src/classic/bot/hard";
+import { roundSwing, sampleHands } from "../../src/classic/bot/hard";
 import { key, pipFlags, playing, type PlayingFixture } from "./fixtures";
 
 /**
@@ -132,6 +132,26 @@ describe("hard bot", () => {
     expect(said(chooseMove(view, "hard", createSeededRng("hard-sees")))).toBe("2-6 right");
   });
 
+  it("plays the round on in its head: here the better move only shows several turns later", () => {
+    // Pozīcija no īstas `normal` spēles (sēkla find-10). Neviens no trim gājieniem raundu uzreiz
+    // nebeidz. `normal` liek smago dubultnieku 5-5; izspēle redz, ka 0-2 labajā galā beigās
+    // iznāk labāk.
+    const view = viewAt({
+      hands: ["0-4 1-2 1-3", "1-4 0-1", "0-2 4-5 5-5", "3-3 2-2 2-3 2-4"],
+      line: "5-1 1-1 1-6 6-3 3-0 0-5 5-3 3-4 4-4 4-6 6-6 6-2 2-5 5-6 6-0 0-0",
+      turn: 2,
+      passedOn: ["", "", "", "0 5"]
+    });
+    expect(said(chooseMove(view, "normal", noDice))).toBe("5-5 left");
+    expect(said(chooseMove(view, "hard", createSeededRng("hard-plays-on")))).toBe("0-2 right");
+  });
+
+  it("when the playouts cannot tell the plays apart, plays like normal: the first on a tie", () => {
+    // Gali 4/4: 4-4 kreisajā vai labajā galā dod to pašu galdu katrā izlozē.
+    const view = viewAt({ hands: ["4-4 6-6", "1-1", "2-2", "5-5"], line: "4-0 0-3 3-4", turn: 0 });
+    expect(said(chooseMove(view, "hard", createSeededRng("hard-tie")))).toBe("4-4 left");
+  });
+
   it("on a view no game can give (no possible deal), falls back to the normal move", () => {
     // Vieta 1 "izlaida" uz visiem skaitļiem, bet tai ir kauliņi: neviena izdale neder.
     const impossible = viewAt({
@@ -142,5 +162,18 @@ describe("hard bot", () => {
     const lying = { ...impossible, handCounts: [3, 2, 2, 1] as const, passedOn: [impossible.passedOn[0], ALL, impossible.passedOn[2], impossible.passedOn[3]] as const };
     expect(sampleHands(lying, createSeededRng("lying"))).toBeUndefined();
     expect(chooseMove(lying, "hard", createSeededRng("lying"))).toEqual(chooseMove(lying, "normal", noDice));
+  });
+});
+
+describe("hard bot: how a played-out round is scored", () => {
+  // 03. daļa: "mans ieguvums mīnus pretinieku ieguvums".
+  const table = { hands: [[], [], [], []], line: { tiles: [] } } as const;
+
+  it("my win counts as my gain, another seat's win as minus its gain, a tie as nothing", () => {
+    expect(roundSwing({ kind: "out", winner: 2, gain: 20, ...table }, 2)).toBe(20);
+    expect(roundSwing({ kind: "out", winner: 1, gain: 20, ...table }, 2)).toBe(-20);
+    expect(roundSwing({ kind: "blocked", winner: 2, gain: 7, ...table }, 2)).toBe(7);
+    expect(roundSwing({ kind: "blocked", winner: 3, gain: 7, ...table }, 2)).toBe(-7);
+    expect(roundSwing({ kind: "blockedTie", ...table }, 2)).toBe(0);
   });
 });

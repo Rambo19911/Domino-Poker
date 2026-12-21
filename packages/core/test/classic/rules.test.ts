@@ -381,6 +381,12 @@ describe("R7 passing", () => {
     expect(passedText(phase.passedOn)).toEqual(["", "3 5", "", ""]);
   });
 
+  it("R7 a pass on the lowest and highest numbers (0 and 6) is remembered as such", () => {
+    // Pēc 5-6 gali ir 0/6. Vietai 1 rokā 1-1 3-4 → izlaiž.
+    const state = playing({ hands: ["5-6 3-3", "1-1 3-4", "4-6", "1-2"], line: "0-2 2-5", turn: 0 });
+    expect(passedText(playingPhase(play(state, 0, "5-6", "right").state).passedOn)).toEqual(["", "0 6", "", ""]);
+  });
+
   it("R7 passes add up during a round; when both ends show one number, that one number is remembered", () => {
     // Vieta 1 jau izlaida uz 4. Pēc 2-3 kreisajā galā abi gali ir 3, tāpēc klāt nāk tikai 3.
     const state = playing({

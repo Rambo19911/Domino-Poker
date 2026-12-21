@@ -19,9 +19,6 @@ export const HARD_PLAYOUTS = 64;
 
 const FULL_SET: readonly Tile[] = getFullSet().filter(isTile);
 
-/** Raundā ir 28 kauliņi, tāpēc vairāk par 28 gājieniem tas nevar ilgt. */
-const MAX_PLAYS = FULL_SET.length;
-
 /** Kauliņš, kas vēl jāiedala, un vietas, kurām tas var būt. */
 interface Unseen {
   readonly tile: Tile;
@@ -86,8 +83,8 @@ function shuffled<T>(items: readonly T[], rng: MultiplayerRng): T[] {
   return out;
 }
 
-/** Raunda iznākums manām acīm: mans ieguvums mīnus pretinieka ieguvums. */
-function outcome(result: RoundResult, me: Seat): number {
+/** Izspēlēta raunda vērtējums manām acīm (03. daļa): mans ieguvums mīnus pretinieka ieguvums. */
+export function roundSwing(result: RoundResult, me: Seat): number {
   if (result.kind === "blockedTie") {
     return 0;
   }
@@ -96,10 +93,11 @@ function outcome(result: RoundResult, me: Seat): number {
 
 /**
  * Izspēlē raundu vienā izlozē: es lieku `play`, tālāk visi liek ar `normal`. To dara pats kodols
- * (pulksteņa gājiens R13 ir tieši `normal`), tāpēc noteikumi šeit netiek atkārtoti.
+ * (pulksteņa gājiens R13 ir tieši `normal`), tāpēc noteikumi šeit netiek atkārtoti. Kopsummas,
+ * raunda numurs un mērķis raunda iznākumu neietekmē; tie ir tikai, lai stāvoklis būtu pilns.
  */
 function playout(view: ClassicBotView, hands: Hands, play: Play): number {
-  let state: ClassicState = {
+  const start: ClassicState = {
     seed: "playout",
     target: CLASSIC_CONFIG.target.max,
     totals: [0, 0, 0, 0],
@@ -108,11 +106,13 @@ function playout(view: ClassicBotView, hands: Hands, play: Play): number {
     gains: [],
     phase: { kind: "playing", hands, line: view.line, turn: view.seat, passesInRow: 0, lead: view.seat, passedOn: view.passedOn }
   };
-  state = applyClassicCommand(state, { type: "PLAY", seat: view.seat, turnId: 0, ...play }).state;
-  for (let plays = 1; plays < MAX_PLAYS && state.phase.kind === "playing"; plays += 1) {
-    state = applyClassicCommand(state, { type: "TIMEOUT", seat: state.phase.turn, turnId: state.turnId }).state;
+  let step = applyClassicCommand(start, { type: "PLAY", seat: view.seat, turnId: 0, ...play });
+  while (step.errors.length === 0 && step.state.phase.kind === "playing") {
+    step = applyClassicCommand(step.state, { type: "TIMEOUT", seat: step.state.phase.turn, turnId: step.state.turnId });
   }
-  return state.phase.kind === "playing" ? 0 : outcome(state.phase.result, view.seat);
+  // Ar atteiktu komandu (to neviena īsta pozīcija nedod) izloze neko nesaka: 0.
+  const { phase } = step.state;
+  return phase.kind === "playing" ? 0 : roundSwing(phase.result, view.seat);
 }
 
 /** Labākais gājiens pēc izspēļu summas; vienādiem pēc `normal` punktiem, tad pirmais. */

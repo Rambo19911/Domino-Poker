@@ -78,6 +78,13 @@ describe("normal bot", () => {
     expect(result.state.phase).toMatchObject({ kind: "roundOver", result: { kind: "out", winner: 0 } });
   });
 
+  it("on a tie plays the first legal play, so the clock's move (R13) is always the same", () => {
+    // Gali 4/4: dubultnieks 4-4 der abos galos, un abi gājieni ir vienlīdz labi.
+    const view = viewAt({ hands: ["4-4 6-6", "1-1", "2-2", "5-5"], line: "4-0 0-3 3-4", turn: 0 });
+    expect(view.plays.map(said)).toEqual(["4-4 left", "4-4 right"]);
+    expect(said(chooseMove(view, "normal", noDice))).toBe("4-4 left");
+  });
+
   it("never sees the opponents' tiles: the same view gives the same move whoever holds what", () => {
     const one = viewAt({ hands: ["0-1 3-4 5-6", "6-6 1-1", "2-2", "4-4"], line: "5-2 2-0", turn: 0 });
     const other = viewAt({ hands: ["0-1 3-4 5-6", "2-2 4-4", "6-6", "1-1"], line: "5-2 2-0", turn: 0 });

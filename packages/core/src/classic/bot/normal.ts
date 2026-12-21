@@ -1,7 +1,7 @@
 import { tileEquals } from "../../dominoTile";
 import { openNumbers, placeTile } from "../rules";
 import { SEATS } from "../seats";
-import type { Hand, Line, Pip, Play } from "../types";
+import type { Hand, Line, Pip, Play, Seat } from "../types";
 import type { ClassicBotView } from "./view";
 
 /**
@@ -40,13 +40,9 @@ function nobodyElseHas(pip: Pip, line: Line, rest: Hand): boolean {
   return onLine + mine === TILES_PER_NUMBER;
 }
 
-/** Cik pretinieku uz šī skaitļa jau izlaida, tātad atkal izlaidīs. */
-function opponentsWithout(view: ClassicBotView, pip: Pip): number {
-  return SEATS.filter((seat) => seat !== view.seat && view.passedOn[seat][pip]).length;
-}
-
-function sum(values: readonly number[]): number {
-  return values.reduce((total, value) => total + value, 0);
+/** Pretinieki, kuri uz šī skaitļa jau izlaida, tātad atkal izlaidīs. */
+function opponentsWithout(view: ClassicBotView, pip: Pip): readonly Seat[] {
+  return SEATS.filter((seat) => seat !== view.seat && view.passedOn[seat][pip]);
 }
 
 /** Cik dažādu skaitļu ir rokā. */
@@ -62,9 +58,9 @@ export function normalScore(view: ClassicBotView, play: Play): number {
   const ends = openNumbers(after);
   return (
     BOT_WEIGHTS.pips * (side1 + side2) +
-    (side1 === side2 ? BOT_WEIGHTS.double : 0) +
+    BOT_WEIGHTS.double * Number(side1 === side2) +
     BOT_WEIGHTS.variety * distinctNumbers(rest) +
-    BOT_WEIGHTS.block * sum(ends.map((pip) => opponentsWithout(view, pip))) +
+    BOT_WEIGHTS.block * ends.flatMap((pip) => opponentsWithout(view, pip)).length +
     BOT_WEIGHTS.count * ends.filter((pip) => nobodyElseHas(pip, after, rest)).length
   );
 }
