@@ -45,6 +45,19 @@ export type Hand = readonly Tile[];
 export type Hands = readonly [Hand, Hand, Hand, Hand];
 export type Totals = readonly [number, number, number, number];
 
+/**
+ * Septiņi karogi, indekss = skaitlis 0–6. Katra vērtība ir derīga skaitļu kopa: dublikātu,
+ * secības vai skaitļa ārpus 0–6 nav (tāpēc nevis `Pip[]` un nevis bitu maska).
+ */
+export type PipFlags = readonly [boolean, boolean, boolean, boolean, boolean, boolean, boolean];
+
+/**
+ * Katrai vietai skaitļi, uz kuriem tā šajā raundā izlaida (R7): tad tai nebija neviena kauliņa
+ * ar šiem skaitļiem, un rokas tikai sarūk, tāpēc to nav arī tagad. Publiska ziņa: izlaišanu un
+ * galus redz visi. Bots no tās zina, kuru skaitļu kam nav (03. daļa).
+ */
+export type PassedOn = readonly [PipFlags, PipFlags, PipFlags, PipFlags];
+
 /** Izlaišanas pēc kārtas. Ceturtā uzreiz dod aizsprostotu raundu (R8b), tāpēc 4 nav. */
 export type PassesInRow = 0 | 1 | 2 | 3;
 
@@ -79,6 +92,8 @@ export interface PlayingPhase {
   readonly turn: Seat;
   readonly passesInRow: PassesInRow;
   readonly lead: Seat;
+  /** Uz kuriem skaitļiem kura vieta šajā raundā izlaida; jauns raunds sāk bez neviena. */
+  readonly passedOn: PassedOn;
 }
 
 export interface RoundOverPhase {

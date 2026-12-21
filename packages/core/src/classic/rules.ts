@@ -1,4 +1,4 @@
-import type { End, Hand, Hands, Line, Pip, PlacedTile, Play, Seat, Tile } from "./types";
+import type { End, Hand, Hands, Line, PassedOn, Pip, PipFlags, PlacedTile, Play, Seat, Tile } from "./types";
 
 /**
  * Tīri noteikumu palīgi (R6, R7). Tos lieto kodols, un tos pašus klients lieto izcelšanai;
@@ -67,4 +67,26 @@ export function handPips(hand: Hand): number {
 /** R10: uzvarētājs saņem pārējo trīs roku acis; savas netiek atņemtas. */
 export function roundGain(hands: Hands, winner: Seat): number {
   return hands.reduce((sum, hand, seat) => (seat === winner ? sum : sum + handPips(hand)), 0);
+}
+
+/** Karogi tiem skaitļiem, kuriem `has` ir patiess. */
+export function pipFlagsWhere(has: (pip: Pip) => boolean): PipFlags {
+  return [has(0), has(1), has(2), has(3), has(4), has(5), has(6)];
+}
+
+/** Raunda sākums: neviens vēl nav izlaidis. */
+export const NO_PASSES: PassedOn = [
+  pipFlagsWhere(() => false),
+  pipFlagsWhere(() => false),
+  pipFlagsWhere(() => false),
+  pipFlagsWhere(() => false)
+];
+
+/** R7: vieta izlaida, tātad tai nav neviena vaļējā gala skaitļa. Tos pievieno tās karogiem. */
+export function rememberPass(passedOn: PassedOn, seat: Seat, line: Line): PassedOn {
+  const ends = lineEnds(line);
+  const flags = passedOn[seat];
+  const next: [PipFlags, PipFlags, PipFlags, PipFlags] = [...passedOn];
+  next[seat] = pipFlagsWhere((pip) => flags[pip] || pip === ends?.left || pip === ends?.right);
+  return next;
 }

@@ -3,6 +3,7 @@ import type {
   Hand,
   Line,
   MatchOverPhase,
+  PassedOn,
   PassesInRow,
   RoundGain,
   RoundOverPhase,
@@ -10,7 +11,10 @@ import type {
   Totals
 } from "./types";
 
-/** Raunda vidus viena spēlētāja acīm: sava roka, pārējiem tikai kauliņu skaits. */
+/**
+ * Raunda vidus viena spēlētāja acīm: sava roka, pārējiem tikai kauliņu skaits, un kurš uz
+ * kuriem skaitļiem izlaida (to redzēja visi). No šī paša skata strādā bots (`bot/`).
+ */
 export interface ClassicPlayingView {
   readonly kind: "playing";
   readonly hand: Hand;
@@ -19,6 +23,7 @@ export interface ClassicPlayingView {
   readonly turn: Seat;
   readonly passesInRow: PassesInRow;
   readonly lead: Seat;
+  readonly passedOn: PassedOn;
 }
 
 /**
@@ -40,7 +45,7 @@ export function classicPlayerSnapshot(state: ClassicState, seat: Seat): ClassicP
   if (phase.kind !== "playing") {
     return { seat, target, round, turnId, totals, gains, phase };
   }
-  const { hands, line, turn, passesInRow, lead } = phase;
+  const { hands, line, turn, passesInRow, lead, passedOn } = phase;
   return {
     seat,
     target,
@@ -55,7 +60,8 @@ export function classicPlayerSnapshot(state: ClassicState, seat: Seat): ClassicP
       line,
       turn,
       passesInRow,
-      lead
+      lead,
+      passedOn
     }
   };
 }

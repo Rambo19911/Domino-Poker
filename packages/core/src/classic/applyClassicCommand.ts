@@ -2,7 +2,7 @@ import { tileEquals } from "../dominoTile";
 import { shuffleMultiplayerDominoSet } from "../multiplayer/determinism";
 import { CLASSIC_CONFIG } from "./config";
 import { isTile, parseClassicCommand, parseClassicSetup } from "./parse";
-import { handPips, legalPlays, placeTile, roundGain } from "./rules";
+import { NO_PASSES, handPips, legalPlays, placeTile, rememberPass, roundGain } from "./rules";
 import { SEATS, nextSeat } from "./seats";
 import { classicStandings } from "./standings";
 import type {
@@ -144,7 +144,15 @@ interface RoundStart extends Step {
 function beginRound(scores: Scores, round: number, chooseLead: (hands: Hands) => Seat): RoundStart {
   const hands = dealHands(scores.seed, round);
   const lead = chooseLead(hands);
-  const phase: PlayingPhase = { kind: "playing", hands, line: { tiles: [] }, turn: lead, passesInRow: 0, lead };
+  const phase: PlayingPhase = {
+    kind: "playing",
+    hands,
+    line: { tiles: [] },
+    turn: lead,
+    passesInRow: 0,
+    lead,
+    passedOn: NO_PASSES
+  };
   return {
     state: { ...scores, round, turnId: scores.turnId + 1, phase },
     phase,
@@ -194,7 +202,8 @@ function pass(state: ClassicState, phase: PlayingPhase, earlier: readonly Classi
   if (passes === null) {
     return finishRound(state, phase, blockedResult(phase), events);
   }
-  return advance(state, { ...phase, passesInRow: passes }, events);
+  const passedOn = rememberPass(phase.passedOn, phase.turn, phase.line);
+  return advance(state, { ...phase, passesInRow: passes, passedOn }, events);
 }
 
 /**

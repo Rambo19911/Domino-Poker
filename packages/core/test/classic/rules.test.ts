@@ -12,7 +12,7 @@ import {
   type ClassicState,
   type Seat
 } from "../../src/classic";
-import { ends, key, line, lineText, playing, tile, tiles } from "./fixtures";
+import { ends, key, line, lineText, passedText, playing, tile, tiles } from "./fixtures";
 
 /**
  * 1. slānis: zelta gadījumi (04. daļa §1). Katrs tests sākas ar noteikuma numuru no
@@ -371,6 +371,36 @@ describe("R7 passing", () => {
     const afterReset = accepted(play(afterPlay.state, 3, "3-6", "right"));
     expect(playingPhase(afterReset).turn).toBe(0);
     expect(playingPhase(afterReset).passesInRow).toBe(0);
+  });
+
+  it("R7 a pass is remembered with the numbers on the open ends: everyone now knows that seat holds none of them", () => {
+    // Pēc 5-3 gali ir 5/3. Vieta 1 izlaiž → tai nav ne 5, ne 3.
+    const state = playing({ hands: ["5-3 6-6", "0-0 2-2", "3-4", "1-1"], line: "5-5", turn: 0 });
+    expect(passedText(playingPhase(state).passedOn)).toEqual(["", "", "", ""]);
+    const phase = playingPhase(play(state, 0, "5-3", "right").state);
+    expect(passedText(phase.passedOn)).toEqual(["", "3 5", "", ""]);
+  });
+
+  it("R7 passes add up during a round; when both ends show one number, that one number is remembered", () => {
+    // Vieta 1 jau izlaida uz 4. Pēc 2-3 kreisajā galā abi gali ir 3, tāpēc klāt nāk tikai 3.
+    const state = playing({
+      hands: ["2-3 6-6", "0-0 1-1", "3-4", "6-5"],
+      line: "2-5 5-3",
+      turn: 0,
+      passedOn: ["", "4", "", ""]
+    });
+    const phase = playingPhase(play(state, 0, "2-3", "left").state);
+    expect(lineText(phase.line)).toBe("3-2 2-5 5-3");
+    expect(passedText(phase.passedOn)).toEqual(["", "3 4", "", ""]);
+  });
+
+  it("R7 a new round, and the first round of a match, start with no passes remembered", () => {
+    const first = playingPhase(started("passes-first"));
+    expect(passedText(first.passedOn)).toEqual(["", "", "", ""]);
+    const won = accepted(
+      play(playing({ hands: ["3-0", "6-6", "4-5", "6-5 1-1"], line: "2-3", turn: 0, passedOn: ["", "3", "3", ""] }), 0, "3-0", "right")
+    );
+    expect(passedText(playingPhase(nextRound(won).state).passedOn)).toEqual(["", "", "", ""]);
   });
 
   it("R7 there is no PASS command: passing by hand is refused", () => {

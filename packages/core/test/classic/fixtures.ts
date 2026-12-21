@@ -2,8 +2,10 @@ import type {
   ClassicState,
   Hands,
   Line,
+  PassedOn,
   PassesInRow,
   Pip,
+  PipFlags,
   RoundGain,
   Seat,
   Tile,
@@ -72,6 +74,8 @@ export interface PlayingFixture {
   readonly round?: number;
   readonly turnId?: number;
   readonly gains?: readonly RoundGain[];
+  /** Skaitļi, uz kuriem katra vieta šajā raundā jau izlaida, piem. `["", "3 5", "", ""]`. */
+  readonly passedOn?: readonly [string, string, string, string];
 }
 
 /** Raunda vidus ar dotajām rokām un virkni. Kauliņš nedrīkst būt divās vietās. */
@@ -84,6 +88,9 @@ export function playing(fixture: PlayingFixture): ClassicState {
   ];
   const tableLine = line(fixture.line ?? "");
   assertNoDuplicates(hands, tableLine);
+  const texts = fixture.passedOn ?? ["", "", "", ""];
+  const passedOn: PassedOn = [pipFlags(texts[0]), pipFlags(texts[1]), pipFlags(texts[2]), pipFlags(texts[3])];
+  assertPassesHonest(hands, passedOn);
   return {
     seed: "golden",
     target: fixture.target ?? 100,
@@ -97,7 +104,8 @@ export function playing(fixture: PlayingFixture): ClassicState {
       line: tableLine,
       turn: fixture.turn,
       passesInRow: fixture.passesInRow ?? 0,
-      lead: fixture.lead ?? fixture.turn
+      lead: fixture.lead ?? fixture.turn,
+      passedOn
     }
   };
 }
@@ -114,6 +122,28 @@ function assertNoDuplicates(hands: Hands, tableLine: Line): void {
     }
     seen.add(k);
   }
+}
+
+/** "3 5" → karogi, kur 3. un 5. ir `true`. */
+export function pipFlags(text: string): PipFlags {
+  const listed = text.trim() === "" ? [] : text.trim().split(/\s+/).map(pip);
+  const has = (p: Pip): boolean => listed.includes(p);
+  return [has(0), has(1), has(2), has(3), has(4), has(5), has(6)];
+}
+
+/** Karogi atpakaļ tekstā katrai vietai: `["", "3 5", "", ""]`. */
+export function passedText(passedOn: PassedOn): string[] {
+  return passedOn.map((flags) => PIPS.filter((p) => flags[p]).join(" "));
+}
+
+/** Vieta, kas izlaida uz skaitļa, to nevar turēt rokā (R7): kļūdaini uzrakstīts gadījums neiztur. */
+function assertPassesHonest(hands: Hands, passedOn: PassedOn): void {
+  hands.forEach((hand, seat) => {
+    const liar = hand.find((t) => passedOn[seat]?.[t.side1] === true || passedOn[seat]?.[t.side2] === true);
+    if (liar !== undefined) {
+      throw new Error(`Fixture seat ${seat} passed on a number but holds ${key(liar)}.`);
+    }
+  });
 }
 
 /** Virknes gali kā "kreisais/labais", lai tests salīdzina vienu rindu. */

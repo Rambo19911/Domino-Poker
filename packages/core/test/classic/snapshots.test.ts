@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { applyClassicCommand, classicPlayerSnapshot, startClassicMatch } from "../../src/classic";
-import { line, playing, tile, tiles } from "./fixtures";
+import { line, pipFlags, playing, tile, tiles } from "./fixtures";
 
 /**
  * Ko redz viens spēlētājs (`CLASSIC_STATE`): sava roka, pārējiem tikai kauliņu skaits, un
@@ -15,6 +15,7 @@ describe("classicPlayerSnapshot", () => {
     turn: 0,
     lead: 3,
     passesInRow: 1,
+    passedOn: ["", "", "2 3", ""],
     round: 3,
     turnId: 17,
     target: 150,
@@ -25,7 +26,7 @@ describe("classicPlayerSnapshot", () => {
     ]
   });
 
-  it("during a round shows the seat its own hand and only the number of tiles of the others", () => {
+  it("during a round shows the seat its own hand, only the number of tiles of the others, and who passed on which numbers", () => {
     expect(classicPlayerSnapshot(state, 1)).toEqual({
       seat: 1,
       target: 150,
@@ -43,7 +44,8 @@ describe("classicPlayerSnapshot", () => {
         line: line("3-4"),
         turn: 0,
         passesInRow: 1,
-        lead: 3
+        lead: 3,
+        passedOn: [pipFlags(""), pipFlags(""), pipFlags("2 3"), pipFlags("")]
       }
     });
   });

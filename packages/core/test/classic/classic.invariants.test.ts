@@ -138,6 +138,18 @@ function checkStep(before: ClassicState | null, after: ClassicState, events: rea
   }
 
   if (after.phase.kind === "playing") {
+    const { passedOn, hands: held, line: now } = after.phase;
+    // Izlaišanas atmiņa (R7): kas izlaida uz skaitļa, to netur; un tikko izlaidušajam ir atzīmēti
+    // abi vaļējie gali (pēc izlaišanas tajā pašā solī neviens neliek, tāpēc gali ir tie paši).
+    held.forEach((hand, seat) => {
+      if (hand.some((t) => passedOn[seat]![t.side1] || passedOn[seat]![t.side2])) fail(`seat ${seat} holds a number it passed on`);
+    });
+    for (const event of events) {
+      if (event.type !== "PASSED") continue;
+      const first = now.tiles[0]!;
+      const last = now.tiles[now.tiles.length - 1]!;
+      if (!passedOn[event.seat][first.left] || !passedOn[event.seat][last.right]) fail(`seat ${event.seat} passed but the ends are not remembered`);
+    }
     if (after.phase.turn !== tracker.expected) fail(`turn is ${after.phase.turn}, expected ${tracker.expected}`);
     // Tam, kura kārta, vienmēr ir ko likt (citādi kodols būtu izlaidis).
     if (!after.phase.hands[after.phase.turn].some((t) => fitsAnEnd(t, after.phase.kind === "playing" ? after.phase.line : line))) {
