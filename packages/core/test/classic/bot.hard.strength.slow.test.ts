@@ -9,8 +9,9 @@ import { SEATS, playBotMatch, type BotLevel, type Seat } from "../../src/classic
  * `npm run test:slow -w packages/core`. Spēļu skaits `CLASSIC_HARD_GAMES` (noklusējums 200).
  *
  * Robeža: 03. daļas minimums 30 %. Pirmais mērījums (`classic:bots`, 2000 spēles, 2026-12-21):
- * `hard` uzvarēja 39,5 %. 200 spēlēm standartkļūda ir ~3,5 punkti, tāpēc šaurāka robeža no
- * mērījuma (~2,5 standartkļūdas zem tā) arī ir ~30 %: minimums un mērījuma robeža sakrīt.
+ * `hard` uzvarēja 39,5 %, pēc pēdējām refaktorēšanām (cita izložu secība) 39,8 %. 200 spēlēm
+ * standartkļūda ir ~3,5 punkti, tāpēc šaurāka robeža no mērījuma (~2,5 standartkļūdas zem tā)
+ * arī ir ~30 %: minimums un mērījuma robeža sakrīt.
  */
 
 // The core is browser-safe and has no Node types; the test runs under Node, where `process` exists.
