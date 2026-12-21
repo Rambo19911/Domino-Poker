@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createClassicHandler } from "../../src/classic/classicRoutes.js";
 import type { ClassicStandings } from "../../src/classic/classicStandings.js";
-import { createHealthHttpServer } from "../../src/httpServer.js";
+import { createHealthHttpServer, type ApiHandler } from "../../src/httpServer.js";
 
 /**
  * GET /classic/leaderboard and GET /classic/stats/:userId through the real
@@ -42,9 +42,9 @@ describe("Classic HTTP routes", () => {
   let server: ReturnType<typeof createHealthHttpServer>;
   let base: string;
 
-  async function listen(reads = 50, trustProxy = false): Promise<void> {
+  async function listen(reads = 50, trustProxy = false, after: readonly ApiHandler[] = []): Promise<void> {
     server = createHealthHttpServer({
-      apiHandlers: [createClassicHandler({ standings, webOrigins: [ORIGIN], clock: () => 1_000, dev: false, trustProxy, limits: { reads } })]
+      apiHandlers: [createClassicHandler({ standings, webOrigins: [ORIGIN], clock: () => 1_000, dev: false, trustProxy, limits: { reads } }), ...after]
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -126,20 +126,46 @@ describe("Classic HTTP routes", () => {
     });
   });
 
-  it.each(["/classic/stats/", "/classic/stats/a/b", "/classic/rooms", "/classic/", "/classic/leaderboard/x"])("%s is not a route: 404", async (path) => {
+  it.each(["/classic/stats/", "/classic/stats/a/b", "/classic/rooms", "/classic/", "/classic/leaderboard/x"])("%s is not a route: 404, and nothing is read", async (path) => {
     await listen();
     expect(await get(path)).toMatchObject({ status: 404, body: { error: "not_found" } });
+    expect(standings.asked).toEqual([]);
+    expect(standings.limits).toEqual([]);
   });
 
   it("only GET reads: another method is 404; a preflight from the web origin is allowed", async () => {
     await listen();
-    const post = await fetch(`${base}/classic/leaderboard`, { method: "POST" });
     const preflight = await fetch(`${base}/classic/leaderboard`, { method: "OPTIONS", headers: { origin: ORIGIN } });
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+      expect((await fetch(`${base}/classic/leaderboard`, { method })).status, method).toBe(404);
+      expect((await fetch(`${base}/classic/stats/u-ann`, { method })).status, method).toBe(404);
+    }
 
-    expect(post.status).toBe(404);
     expect(preflight.status).toBe(204);
     expect(preflight.headers.get("access-control-allow-origin")).toBe(ORIGIN);
     expect(standings.limits).toEqual([]);
+    expect(standings.asked).toEqual([]);
+  });
+
+  it("answers every /classic/ request itself, so no later handler sees one, and claims nothing else", async () => {
+    const seen: string[] = [];
+    const later: ApiHandler = async (request, response) => {
+      seen.push(`${request.method} ${request.url}`);
+      response.writeHead(418);
+      response.end();
+      return true;
+    };
+    await listen(2, false, [later]);
+    await fetch(`${base}/classic/leaderboard`, { method: "OPTIONS" });
+    await fetch(`${base}/classic/leaderboard`, { method: "POST" });
+    await get("/classic/leaderboard");
+    await get("/classic/stats/u-ann");
+    expect((await get("/classic/leaderboard")).status).toBe(429);
+
+    expect(seen).toEqual([]);
+    expect((await get("/classicx/leaderboard")).status).toBe(418);
+    expect((await get("/classic")).status).toBe(418);
+    expect(seen).toEqual(["GET /classicx/leaderboard", "GET /classic"]);
   });
 
   it("another site is not given CORS access", async () => {

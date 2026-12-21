@@ -47,7 +47,8 @@ describe("GET /classic/leaderboard body (J21)", () => {
     ["a win rate above 1", { winRate: 1.01 }],
     ["a negative win rate", { winRate: -0.1 }],
     ["no avatar", { avatar: null }],
-    ["a missing name", { displayName: undefined }]
+    ["a missing name", { displayName: undefined }],
+    ["an empty name", { displayName: "" }]
   ])("refuses %s", (_name, change) => {
     expect(board([{ ...ANN, ...change }]).success).toBe(false);
   });

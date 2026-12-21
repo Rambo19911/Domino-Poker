@@ -39,11 +39,22 @@ const common = {
 
 /** GET `path` from a server answering with `handlers`, as index.ts builds it. */
 async function getFrom(handlers: readonly ApiHandler[], path: string): Promise<{ status: number; body: unknown; origin: string | null }> {
+  return (await getAllFrom(handlers, [path]))[0]!;
+}
+
+/** GET each path in turn from one server, each as if from another address behind a proxy. */
+async function getAllFrom(handlers: readonly ApiHandler[], paths: readonly string[]): Promise<{ status: number; body: unknown; origin: string | null }[]> {
   const server = createHealthHttpServer({ apiHandlers: handlers });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   try {
-    const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { headers: { origin: "http://localhost:3000" } });
-    return { status: response.status, body: (await response.json()) as unknown, origin: response.headers.get("access-control-allow-origin") };
+    const answers = [];
+    for (const [at, path] of paths.entries()) {
+      const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, {
+        headers: { origin: "http://localhost:3000", "x-forwarded-for": `10.0.0.${at}` }
+      });
+      answers.push({ status: response.status, body: (await response.json()) as unknown, origin: response.headers.get("access-control-allow-origin") });
+    }
+    return answers;
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
@@ -137,5 +148,15 @@ describeIfPostgres("CLASSIC_MODE=on (PostgreSQL)", () => {
     expect(await getFrom(handlers, "/classic/leaderboard")).toEqual({ status: 200, body: [], origin: "http://localhost:3000" });
     expect(await getFrom(handlers, "/classic/stats/ann")).toMatchObject({ status: 200, body: { games: 0, places: [0, 0, 0, 0] } });
     expect((await getFrom(handlers, "/classic/stats/nobody")).status).toBe(404);
+  });
+
+  it("on, not behind a trusted proxy: X-Forwarded-For does not open a new allowance; 100 reads, then 429", async () => {
+    book = await openBook("classic_mount_limit", []);
+    module = mountClassic({ ...common, mode: "on", databaseUrl: book.schema.url, wallet: book.wallet, startLoop: handLoop().start });
+
+    const answers = await getAllFrom([module!.handler], Array.from({ length: 101 }, () => "/classic/leaderboard"));
+
+    expect(answers.slice(0, 100).every((answer) => answer.status === 200)).toBe(true);
+    expect(answers[100]).toMatchObject({ status: 429, body: { error: "rate_limited" } });
   });
 });
