@@ -47,17 +47,18 @@ function playsAt(tile: Tile, end: End, value: Pip): readonly Play[] {
  * pieskaras galam ar sakrītošo skaitli, otrs skaitlis kļūst par jauno galu. Dubultnieks
  * gala skaitli nemaina: tas stāv šķērsām un jaunus galus neatver (R6). Pirmais kauliņš
  * tukšā virknē stāv tā, kā to tur roka (`side1` pa kreisi); izdalītie kauliņi visi ir
- * "mazākais-lielākais", tāpēc spēlē mazākais skaitlis ir pa kreisi.
+ * "mazākais-lielākais", tāpēc spēlē mazākais skaitlis ir pa kreisi. Kauliņš kreisajā galā
+ * pabīda raunda pirmo kauliņu par vienu vietu (`first`).
  */
 export function placeTile(line: Line, play: Play): Line {
   const ends = lineEnds(line);
   if (ends === null) {
-    return { tiles: [{ left: play.tile.side1, right: play.tile.side2 }] };
+    return { tiles: [{ left: play.tile.side1, right: play.tile.side2 }], first: 0 };
   }
   if (play.end === "left") {
-    return { tiles: [facing(play.tile, ends.left, "left"), ...line.tiles] };
+    return { tiles: [facing(play.tile, ends.left, "left"), ...line.tiles], first: line.first + 1 };
   }
-  return { tiles: [...line.tiles, facing(play.tile, ends.right, "right")] };
+  return { tiles: [...line.tiles, facing(play.tile, ends.right, "right")], first: line.first };
 }
 
 function facing(tile: Tile, touching: Pip, end: End): PlacedTile {

@@ -39,6 +39,11 @@ export interface PlacedTile {
 /** Virkne no kreisā gala uz labo; tukša tikai pirms raunda pirmā gājiena. */
 export interface Line {
   readonly tiles: readonly PlacedTile[];
+  /**
+   * Raunda pirmā kauliņa indekss `tiles` (0 tukšai virknei): tik kauliņu ir nolikts pa kreisi
+   * no tā. No tā virkni zīmē, tāpēc visi, arī raunda vidū pienākušie, to redz vienādi.
+   */
+  readonly first: number;
 }
 
 export type Hand = readonly Tile[];
@@ -79,10 +84,13 @@ export type RoundResult =
     }
   | { readonly kind: "blockedTie"; readonly hands: Hands; readonly line: Line };
 
-/** Viena raunda ieguvums. `seat: null` = neizšķirts (R9), un tad ieguvums ir tieši 0. */
+/**
+ * Viena raunda ieguvums un kā raunds beidzās (`kind` kā `RoundResult`). Neizšķirtā raundā
+ * (R9) uzvarētāja nav (`seat: null`), un ieguvums ir tieši 0.
+ */
 export type RoundGain =
-  | { readonly round: number; readonly seat: Seat; readonly gain: number }
-  | { readonly round: number; readonly seat: null; readonly gain: 0 };
+  | { readonly round: number; readonly kind: "out" | "blocked"; readonly seat: Seat; readonly gain: number }
+  | { readonly round: number; readonly kind: "blockedTie"; readonly seat: null; readonly gain: 0 };
 
 export interface PlayingPhase {
   readonly kind: "playing";

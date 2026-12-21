@@ -1,4 +1,4 @@
-import { handPips, type Hand, type Hands, type Pip, type PlacedTile, type RoundResult, type Seat, type Tile } from "@domino-poker/core/classic";
+import { handPips, type Hand, type Hands, type Pip, type PlacedTile, type RoundGain, type RoundResult, type Seat, type Tile } from "@domino-poker/core/classic";
 
 /**
  * What the Classic table draws, whoever runs the match: the single-player
@@ -69,13 +69,15 @@ function handsPips(hands: Hands): HandPips {
   return [handPips(hands[0]), handPips(hands[1]), handPips(hands[2]), handPips(hands[3])];
 }
 
-/**
- * One finished round, for the side panel's list. `won`: someone won it, and the
- * client did not see how (it joined the match later).
- */
+/** One finished round, for the side panel's list. */
 export type RoundRecord =
-  | { readonly round: number; readonly kind: "out" | "blocked" | "won"; readonly winner: Seat; readonly gain: number }
+  | { readonly round: number; readonly kind: "out" | "blocked"; readonly winner: Seat; readonly gain: number }
   | { readonly round: number; readonly kind: "blockedTie" };
+
+/** The match's finished rounds as the engine keeps them (`gains`), each winner at the table's seat `shown` gives. */
+export function roundRecords(gains: readonly RoundGain[], shown: (seat: Seat) => Seat): readonly RoundRecord[] {
+  return gains.map((gain) => (gain.kind === "blockedTie" ? { round: gain.round, kind: gain.kind } : { round: gain.round, kind: gain.kind, winner: shown(gain.seat), gain: gain.gain }));
+}
 
 /** One line of the match's result: the place (R12), the seat and its points. */
 export interface Place {

@@ -62,7 +62,5 @@ export function roundWords(record: RoundRecord, t: ClassicTexts, who: SeatNames)
       return mine ? t("youWentOut") : t("wentOut", { name });
     case "blocked":
       return mine ? t("youLowest") : t("lowest", { name });
-    case "won":
-      return mine ? t("youWonRound") : t("wonRound", { name });
   }
 }

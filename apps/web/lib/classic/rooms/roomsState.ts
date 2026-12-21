@@ -16,9 +16,8 @@ import type { classic } from "@domino-poker/shared";
  *   late, and is dropped, so a room left never comes back by itself.
  * - Every table frame is the whole table, so nothing is rebuilt from events.
  *   The events only tell what to show of the moment: the passes, one after
- *   another from when the server sent them, and where the round's first tile
- *   lies in the line (the view does not say: a client that joins halfway
- *   puts it in the middle and keeps it there).
+ *   another from when the server sent them, and the tile just played, lit
+ *   for one who saw it go down.
  * - Times are the server's; each held thing keeps the server's clock minus
  *   this device's (`offset`) as of its latest frame.
  */
@@ -26,16 +25,6 @@ import type { classic } from "@domino-poker/shared";
 export type RoomView = classic.ClassicRoomView;
 export type TableView = classic.ClassicTableView;
 export type ChatLine = classic.ClassicChatLine;
-export type RoundKind = Extract<TableView["phase"], { kind: "roundOver" }>["result"]["kind"];
-
-/** Where the round's line lies: its first tile's index, the tiles seen in it, and the end the last one went to. */
-export interface LineTrack {
-  readonly round: number;
-  readonly first: number;
-  readonly count: number;
-  /** `null` when the client did not see the last tile go down. */
-  readonly lastEnd: End | null;
-}
 
 export interface HeldTable {
   readonly view: TableView;
@@ -43,9 +32,8 @@ export interface HeldTable {
   readonly offset: number;
   /** The seats that passed after the latest move, shown one after another from `from` (server clock). */
   readonly passes: { readonly seats: readonly Seat[]; readonly from: number };
-  readonly line: LineTrack;
-  /** How each round the client saw end ended: the gains do not say. */
-  readonly endings: Readonly<Record<number, RoundKind>>;
+  /** The end the line's latest tile went to; `null` when the client did not see it go down. */
+  readonly lastEnd: End | null;
   /** When the match was seen to end (server clock); `null` while it is played. */
   readonly endedAt: number | null;
 }
@@ -272,8 +260,7 @@ function tableAfter(before: HeldTable | null, message: TableFrame, now: number):
     you,
     offset: serverNow - now,
     passes: passesAfter(before, events, serverNow),
-    line: lineAfter(before?.line ?? null, events, view),
-    endings: endingsAfter(before?.endings ?? {}, view),
+    lastEnd: lastEndAfter(before, events, view),
     endedAt: endedAtAfter(before, view, serverNow)
   };
 }
@@ -291,43 +278,19 @@ function passesOf(events: readonly classic.ClassicTableEvent[]): Seat[] {
   return events.flatMap((event) => (event.type === "PASSED" ? [event.seat] : []));
 }
 
-/** The line on the table: the round's while it is played, and as it was left once it is over. */
-function lineOf(view: TableView): readonly unknown[] {
-  return view.phase.kind === "playing" ? view.phase.line.tiles : view.phase.result.line.tiles;
+/** How many tiles lie on the table: the round's line while it is played, and as it was left once it is over. */
+function tilesOn(view: TableView): number {
+  return (view.phase.kind === "playing" ? view.phase.line : view.phase.result.line).tiles.length;
 }
 
-function lineAfter(before: LineTrack | null, events: readonly classic.ClassicTableEvent[], view: TableView): LineTrack {
-  const line = events.reduce(stepLine, before);
-  const count = lineOf(view).length;
-  if (line !== null && line.round === view.round && line.count === count) {
-    return line;
-  }
-  return unseenLine(view.round, count, events);
-}
-
-/** The line after one event: a round starts it anew; a tile played to the left moves its first tile along. */
-function stepLine(line: LineTrack | null, event: classic.ClassicTableEvent): LineTrack | null {
-  if (event.type === "ROUND_STARTED") {
-    return { round: event.round, first: 0, count: 0, lastEnd: null };
-  }
-  if (event.type !== "PLAYED" || line === null) {
-    return line;
-  }
-  const left = event.end === "left" && line.count > 0 ? 1 : 0;
-  return { ...line, first: line.first + left, count: line.count + 1, lastEnd: event.end };
-}
-
-/** A line not seen from its start: its first tile is put in the middle; the tile just played, if any, is still lit. */
-function unseenLine(round: number, count: number, events: readonly classic.ClassicTableEvent[]): LineTrack {
+/** The end of the tile just played; with none played, the one held while the same line lies there. */
+function lastEndAfter(before: HeldTable | null, events: readonly classic.ClassicTableEvent[], view: TableView): End | null {
   const played = events.flatMap((event) => (event.type === "PLAYED" ? [event.end] : [])).at(-1);
-  return { round, first: Math.floor(Math.max(0, count - 1) / 2), count, lastEnd: played ?? null };
-}
-
-function endingsAfter(before: Readonly<Record<number, RoundKind>>, view: TableView): Readonly<Record<number, RoundKind>> {
-  if (view.phase.kind === "playing" || before[view.round] === view.phase.result.kind) {
-    return before;
+  if (played !== undefined) {
+    return played;
   }
-  return { ...before, [view.round]: view.phase.result.kind };
+  const sameLine = before !== null && before.view.round === view.round && tilesOn(before.view) === tilesOn(view);
+  return sameLine ? before.lastEnd : null;
 }
 
 function merged(held: readonly ChatLine[], lines: readonly ChatLine[]): readonly ChatLine[] {

@@ -207,7 +207,7 @@ describe("the match", () => {
   it("asks for the end when a tile fits two different ends", () => {
     const { emit, sent } = mount();
     emit(roomFrame({ state: "PLAYING", seats: [...seats] }, 0));
-    emit(stateFrame(playingTable({}, { line: { tiles: [{ left: 6, right: 3 }] }, hand: [{ side1: 6, side2: 3 }, { side1: 0, side2: 0 }] })));
+    emit(stateFrame(playingTable({}, { line: { tiles: [{ left: 6, right: 3 }], first: 0 }, hand: [{ side1: 6, side2: 3 }, { side1: 0, side2: 0 }] })));
     click("Play 6-3");
     expect(screen.getByText("Choose an end")).toBeTruthy();
     click("Place at the left end");

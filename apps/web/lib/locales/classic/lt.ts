@@ -36,8 +36,6 @@ export const lt = {
   tieReason: "Niekas negali eiti. Mažiausia ranka keliems žaidėjams: {names}, {pips}. Šį raundą taškų nėra.",
   addition: "{sum} = {gain}",
   handPips: "Rankoje {pips}",
-  wonRound: "{name} laimėjo raundą",
-  youWonRound: "Jūs laimėjote raundą",
   secondsLeft: "Liko sekundžių: {seconds}",
   nextRoundIn: "Kitas raundas: {seconds}",
   nextRound: "Kitas raundas",

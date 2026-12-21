@@ -69,7 +69,7 @@ export function playingTable(more: Partial<TableView> = {}, phase: Partial<Extra
         { side1: 1, side2: 2 }
       ],
       handCounts: [2, 6, 6, 6],
-      line: { tiles: [{ left: 6, right: 6 }] },
+      line: { tiles: [{ left: 6, right: 6 }], first: 0 },
       turn: 0,
       passesInRow: 0,
       lead: 1,
@@ -87,12 +87,12 @@ export const outResult = {
   winner: 1,
   gain: 19,
   hands: [[{ side1: 1, side2: 2 }], [], [{ side1: 4, side2: 5 }], [{ side1: 0, side2: 1 }, { side1: 3, side2: 3 }]],
-  line: { tiles: [{ left: 6, right: 6 }, { left: 6, right: 3 }] }
+  line: { tiles: [{ left: 6, right: 6 }, { left: 6, right: 3 }], first: 0 }
 } as const satisfies Extract<TableView["phase"], { kind: "roundOver" }>["result"];
 
 export function roundOverTable(more: Partial<TableView> = {}): TableView {
   const { turnClock: _clock, ...rest } = playingTable();
-  return { ...rest, phase: { kind: "roundOver", result: outResult, nextLead: 1 }, totals: [0, 19, 0, 0], gains: [{ round: 1, seat: 1, gain: 19 }], nextRoundAt: 20_000, ...more };
+  return { ...rest, phase: { kind: "roundOver", result: outResult, nextLead: 1 }, totals: [0, 19, 0, 0], gains: [{ round: 1, kind: "out", seat: 1, gain: 19 }], nextRoundAt: 20_000, ...more };
 }
 
 export function matchOverTable(more: Partial<TableView> = {}): TableView {
@@ -101,7 +101,7 @@ export function matchOverTable(more: Partial<TableView> = {}): TableView {
     ...rest,
     phase: { kind: "matchOver", result: outResult, standings: [1, 0, 3, 2] },
     totals: [40, 119, 10, 30],
-    gains: [{ round: 1, seat: 1, gain: 119 }],
+    gains: [{ round: 1, kind: "out", seat: 1, gain: 119 }],
     ...more
   };
 }

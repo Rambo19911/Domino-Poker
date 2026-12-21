@@ -36,8 +36,6 @@ export const uk = {
   tieReason: "Ніхто не може піти. Найменша рука спільна: {names}, {pips}. Цього раунду без очок.",
   addition: "{sum} = {gain}",
   handPips: "{pips} у руці",
-  wonRound: "{name} виграє раунд",
-  youWonRound: "Ви виграли раунд",
   secondsLeft: "Лишилось секунд: {seconds}",
   nextRoundIn: "Наступний раунд через {seconds}",
   nextRound: "Наступний раунд",

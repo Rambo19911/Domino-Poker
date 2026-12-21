@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { EMPTY_ROOMS, reduceRooms, type HeldRoom, type RoomsAction } from "../../../lib/classic/rooms/roomsState";
 import { resultShown, roomPlaces, roomScene as sceneOf, seatLooks } from "../../../lib/classic/rooms/roomScene";
-import { bot, eventFrame, human, matchOverTable, playingTable, roomFrame, roundOverTable, stateFrame } from "./frames";
+import { bot, eventFrame, human, matchOverTable, outResult, playingTable, roomFrame, roundOverTable, stateFrame } from "./frames";
 
 type Frame = Extract<RoomsAction, { type: "frame" }>["message"];
 const WORDS = { bot: "AI" };
@@ -140,12 +140,46 @@ describe("passes and the round's result", () => {
     expect(roomScene(room, 50_000 + 2 * PASS, WORDS).view).toMatchObject({ passing: null, turn: 2 });
   });
 
+  const tiles = [{ left: 3, right: 6 }, { left: 6, right: 6 }, { left: 6, right: 1 }] as const;
+  /** The three tiles, and any after them, on the table with the round's first tile at `first`. */
+  const onLine = (first: number, more: readonly { left: 0 | 1 | 2 | 3 | 4 | 5 | 6; right: 0 | 1 | 2 | 3 | 4 | 5 | 6 }[] = []) => ({ line: { tiles: [...tiles, ...more], first } });
+  const lineOf = (first: number, more: Parameters<typeof onLine>[1] = []) => playingTable({}, onLine(first, more));
+  const put = (end: "left" | "right") => ({ type: "PLAYED", seat: 3, tile: { side1: 6, side2: 1 }, end, source: "player" }) as const;
+
   it("lights the tile just played at the end it went to", () => {
-    const tiles = [{ left: 3, right: 6 }, { left: 6, right: 6 }, { left: 6, right: 1 }] as const;
-    const played = (end: "left" | "right") =>
-      roomScene(held(0, eventFrame([{ type: "PLAYED", seat: 3, tile: { side1: 6, side2: 1 }, end, source: "player" }], playingTable({}, { line: { tiles } }))), 10_000, WORDS);
+    const played = (end: "left" | "right") => roomScene(held(0, eventFrame([put(end)], lineOf(1))), 10_000, WORDS);
     expect(played("left").view.last).toBe(0);
     expect(played("right").view.last).toBe(2);
+  });
+
+  it("draws the round's first tile where the server says it lies: the same for one who saw every tile go down and one who joined halfway", () => {
+    const sawItAll = held(0, eventFrame([{ type: "ROUND_STARTED", round: 1, lead: 1 }, put("left")], lineOf(0)), eventFrame([put("left")], lineOf(2)));
+    const joinedHalfway = held(null, stateFrame(lineOf(2), null));
+    expect(roomScene(sawItAll, 10_000, WORDS).view.first).toBe(2);
+    expect(roomScene(joinedHalfway, 10_000, WORDS).view.first).toBe(2);
+    expect(roomScene(held(0, stateFrame(lineOf(0))), 10_000, WORDS).view.first).toBe(0);
+  });
+
+  it("draws a finished round's line from the first tile the server names", () => {
+    const over = roundOverTable({ phase: { kind: "roundOver", result: { ...outResult, line: { tiles, first: 2 } }, nextLead: 1 } });
+    expect(roomScene(held(0, stateFrame(over)), 10_000, WORDS).view).toMatchObject({ first: 2, line: tiles });
+  });
+
+  it("lights no tile for one who did not see it go down, and keeps a tile lit through a frame nothing was played in", () => {
+    expect(roomScene(held(0, stateFrame(lineOf(1))), 10_000, WORDS).view.last).toBeNull();
+    const seen = [eventFrame([put("right")], lineOf(1))];
+    expect(roomScene(held(0, ...seen, stateFrame(lineOf(1)), stateFrame(playingTable({ autopilot: [false, true, false, false] }, onLine(1)))), 10_000, WORDS).view.last).toBe(2);
+    // A frame was lost: the line has grown by a tile nobody here saw go down.
+    expect(roomScene(held(0, ...seen, stateFrame(lineOf(1, [{ left: 1, right: 4 }]))), 10_000, WORDS).view.last).toBeNull();
+  });
+
+  it("lights no tile on a new round's line until one is played on it", () => {
+    const next = playingTable({ round: 2 }, { line: { tiles: [], first: 0 } });
+    const started = held(0, eventFrame([put("right")], lineOf(1)), eventFrame([{ type: "ROUND_STARTED", round: 2, lead: 0 }], next));
+    expect(roomScene(started, 10_000, WORDS).view).toMatchObject({ last: null, first: 0, line: [] });
+    // The same number of tiles lies in another round's line: the tile lit there is not lit here.
+    const sameLength = held(0, eventFrame([put("right")], lineOf(1)), stateFrame(playingTable({ round: 2 }, onLine(1))));
+    expect(roomScene(sameLength, 10_000, WORDS).view.last).toBeNull();
   });
 
   it("opens every hand once a round is over, and writes its result for the seats as turned", () => {
@@ -158,11 +192,18 @@ describe("passes and the round's result", () => {
     expect(scene.history).toEqual([{ round: 1, kind: "out", winner: 0, gain: 19 }]);
   });
 
-  it("names a round it saw no ending of as won", () => {
-    const scene = roomScene(held(0, stateFrame(playingTable({ round: 2, gains: [{ round: 1, seat: 3, gain: 8 }] }))), 10_000, WORDS);
-    expect(scene.history).toEqual([{ round: 1, kind: "won", winner: 3, gain: 8 }]);
-    const tie = roomScene(held(0, stateFrame(playingTable({ round: 2, gains: [{ round: 1, seat: null, gain: 0 }] }))), 10_000, WORDS);
-    expect(tie.history).toEqual([{ round: 1, kind: "blockedTie" }]);
+  it("lists every finished round as the server says it ended, also the rounds played before the client came, the winners turned to the player", () => {
+    const gains = [
+      { round: 1, kind: "out", seat: 3, gain: 8 },
+      { round: 2, kind: "blocked", seat: 1, gain: 21 },
+      { round: 3, kind: "blockedTie", seat: null, gain: 0 }
+    ] as const;
+    const scene = roomScene(held(1, stateFrame(playingTable({ round: 4, gains }), 1)), 10_000, WORDS);
+    expect(scene.history).toEqual([
+      { round: 1, kind: "out", winner: 2, gain: 8 },
+      { round: 2, kind: "blocked", winner: 0, gain: 21 },
+      { round: 3, kind: "blockedTie" }
+    ]);
   });
 
   it("shows the match's last round with the way on to its result", () => {

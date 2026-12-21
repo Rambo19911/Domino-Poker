@@ -21,8 +21,8 @@ describe("classicPlayerSnapshot", () => {
     target: 150,
     totals: [10, 20, 0, 5],
     gains: [
-      { round: 1, seat: 1, gain: 20 },
-      { round: 2, seat: 0, gain: 10 }
+      { round: 1, kind: "out", seat: 1, gain: 20 },
+      { round: 2, kind: "out", seat: 0, gain: 10 }
     ]
   });
 
@@ -34,8 +34,8 @@ describe("classicPlayerSnapshot", () => {
       turnId: 17,
       totals: [10, 20, 0, 5],
       gains: [
-        { round: 1, seat: 1, gain: 20 },
-        { round: 2, seat: 0, gain: 10 }
+        { round: 1, kind: "out", seat: 1, gain: 20 },
+        { round: 2, kind: "out", seat: 0, gain: 10 }
       ],
       phase: {
         kind: "playing",

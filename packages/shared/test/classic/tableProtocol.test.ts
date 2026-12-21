@@ -71,6 +71,52 @@ describe("the Classic protocol: the match at the table", () => {
     expect(over.events.map((event) => event.type)).toContain("ROUND_ENDED");
   });
 
+  it("the line says where the round's first tile lies, so every client draws the line the same", () => {
+    const { state } = started();
+    const table = seatView(state, 0);
+    const stateOf = (line: unknown) => ({ type: "CLASSIC_STATE", roomId: "r", serverNow: 1, you: 0, table: { ...table, phase: { ...table.phase, line } } });
+    const tiles = [
+      { left: 2, right: 6 },
+      { left: 6, right: 6 },
+      { left: 6, right: 3 }
+    ];
+    const parsed = parse(stateOf({ tiles, first: 1 }));
+    expect(parsed.type === "CLASSIC_STATE" && parsed.table.phase.kind === "playing" && parsed.table.phase.line).toEqual({ tiles, first: 1 });
+
+    const refused = (line: unknown): boolean => !classicServerMessageSchema.safeParse(stateOf(line)).success;
+    expect(refused({ tiles })).toBe(true);
+    expect(refused({ tiles, first: 3 })).toBe(true);
+    expect(refused({ tiles, first: -1 })).toBe(true);
+    expect(refused({ tiles, first: 0.5 })).toBe(true);
+    expect(refused({ tiles, first: 2 })).toBe(false);
+    // An empty line has no first tile: its index is 0.
+    expect(refused({ tiles: [], first: 0 })).toBe(false);
+    expect(refused({ tiles: [], first: 1 })).toBe(true);
+  });
+
+  it("each finished round's gain says how the round ended", () => {
+    const { state } = roundOver();
+    const { turnClock: _clock, ...table } = seatView(state, 0);
+    const stateOf = (gains: unknown) => ({ type: "CLASSIC_STATE", roomId: "r", serverNow: 1, you: 0, table: { ...table, gains } });
+    const gains = [
+      { round: 1, kind: "out", seat: 2, gain: 31 },
+      { round: 2, kind: "blocked", seat: 0, gain: 12 },
+      { round: 3, kind: "blockedTie", seat: null, gain: 0 }
+    ];
+    const parsed = parse(stateOf(gains));
+    expect(parsed.type === "CLASSIC_STATE" && parsed.table.gains).toEqual(gains);
+    expect(state.gains.map((gain) => gain.kind)).toEqual([state.phase.kind === "playing" ? "" : state.phase.result.kind]);
+
+    const refused = (gain: unknown): boolean => !classicServerMessageSchema.safeParse(stateOf([gain])).success;
+    expect(refused({ round: 1, seat: 2, gain: 31 })).toBe(true);
+    expect(refused({ round: 1, kind: "won", seat: 2, gain: 31 })).toBe(true);
+    // A round nobody won names no seat and gives nothing; a round someone won names them.
+    expect(refused({ round: 1, kind: "blockedTie", seat: 2, gain: 0 })).toBe(true);
+    expect(refused({ round: 1, kind: "blockedTie", seat: null, gain: 5 })).toBe(true);
+    expect(refused({ round: 1, kind: "out", seat: null, gain: 0 })).toBe(true);
+    expect(refused({ round: 1, kind: "blocked", seat: null, gain: 0 })).toBe(true);
+  });
+
   it("refuses an event the engine never sends", () => {
     const { state } = started();
     const table = seatView(state, 0);

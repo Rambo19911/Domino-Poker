@@ -36,8 +36,6 @@ export const be = {
   tieReason: "Ніхто не можа схадзіць. Найменшая рука агульная: {names}, {pips}. У гэтым раўндзе без ачкоў.",
   addition: "{sum} = {gain}",
   handPips: "{pips} у руцэ",
-  wonRound: "{name} выйграе раўнд",
-  youWonRound: "Вы выйгралі раўнд",
   secondsLeft: "Засталося секунд: {seconds}",
   nextRoundIn: "Наступны раўнд праз {seconds}",
   nextRound: "Наступны раўнд",

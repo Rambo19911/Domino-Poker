@@ -189,7 +189,7 @@ describe("hard bot", () => {
 
 describe("hard bot: how a played-out round is scored", () => {
   // 03. daļa: "mans ieguvums mīnus pretinieku ieguvums".
-  const table = { hands: [[], [], [], []], line: { tiles: [] } } as const;
+  const table = { hands: [[], [], [], []], line: { tiles: [], first: 0 } } as const;
 
   it("my win counts as my gain, another seat's win as minus its gain, a tie as nothing", () => {
     expect(roundSwing({ kind: "out", winner: 2, gain: 20, ...table }, 2)).toBe(20);

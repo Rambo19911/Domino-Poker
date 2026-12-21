@@ -36,8 +36,6 @@ export const da = {
   tieReason: "Ingen kan lægge. Laveste hånd deles af {names} med {pips}. Ingen point i denne runde.",
   addition: "{sum} = {gain}",
   handPips: "{pips} på hånden",
-  wonRound: "{name} vandt runden",
-  youWonRound: "Du vandt runden",
   secondsLeft: "{seconds} sek. tilbage",
   nextRoundIn: "Næste runde om {seconds}",
   nextRound: "Næste runde",

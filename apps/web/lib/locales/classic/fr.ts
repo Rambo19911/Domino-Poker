@@ -36,8 +36,6 @@ export const fr = {
   tieReason: "Personne ne peut jouer. La main la plus faible est partagée\u00a0: {names} avec {pips}. Aucun point cette manche.",
   addition: "{sum} = {gain}",
   handPips: "{pips} en main",
-  wonRound: "{name} a gagné la manche",
-  youWonRound: "Vous avez gagné la manche",
   secondsLeft: "Secondes restantes\u00a0: {seconds}",
   nextRoundIn: "Manche suivante dans {seconds}",
   nextRound: "Manche suivante",

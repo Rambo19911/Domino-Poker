@@ -49,8 +49,6 @@ export const en = {
   tieReason: "Nobody can play. Lowest hand is shared: {names} with {pips}. No points this round.",
   addition: "{sum} = {gain}",
   handPips: "{pips} in hand",
-  wonRound: "{name} won the round",
-  youWonRound: "You won the round",
   secondsLeft: "Seconds left: {seconds}",
   nextRoundIn: "Next round in {seconds}",
   nextRound: "Next round",

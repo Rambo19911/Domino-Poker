@@ -36,8 +36,6 @@ export const ro = {
   tieReason: "Nimeni nu mai poate juca. Mâna cea mai mică e la egalitate: {names} cu {pips}. Niciun punct în această rundă.",
   addition: "{sum} = {gain}",
   handPips: "{pips} în mână",
-  wonRound: "{name} a câștigat runda",
-  youWonRound: "Ai câștigat runda",
   secondsLeft: "Secunde rămase: {seconds}",
   nextRoundIn: "Runda următoare în {seconds}",
   nextRound: "Runda următoare",

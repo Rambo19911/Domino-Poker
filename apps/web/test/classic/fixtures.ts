@@ -30,7 +30,7 @@ export function midRound(setup: PlayingSetup): SpMatch {
     phase: {
       kind: "playing",
       hands: setup.hands,
-      line: { tiles: setup.line },
+      line: { tiles: setup.line, first: 0 },
       turn,
       passesInRow: 0,
       lead: 1,

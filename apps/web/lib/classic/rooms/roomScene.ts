@@ -3,7 +3,7 @@ import { tileEquals } from "@domino-poker/core";
 import { DEFAULT_AVATAR_ID } from "@domino-poker/shared";
 
 import { avatarUrl } from "../../auth/avatarUrl";
-import { placesOf, verdictOf, type Four, type HandPlay, type Person, type Place, type RoundRecord, type SeatLook, type ShownHand, type TableScene, type TableView } from "../scene";
+import { placesOf, roundRecords, verdictOf, type Four, type HandPlay, type Person, type Place, type SeatLook, type ShownHand, type TableScene, type TableView } from "../scene";
 import type { HeldRoom, HeldTable, RoomView } from "./roomsState";
 
 /**
@@ -78,7 +78,7 @@ export function roomScene(room: HeldRoom, table: HeldTable, now: number, words: 
     target: game.target,
     totals: turned(game.totals, you),
     verdict: result === null || passing !== null ? null : verdictOf(turnedResult(result, you)),
-    history: historyOf(table, you),
+    history: roundRecords(game.gains, (seat) => tableSeat(seat, you)),
     hand: handPlay(room, table, passing, at),
     lastRound: game.phase.kind === "matchOver",
     onward: { kind: "auto", seconds: secondsUntil(game.nextRoundAt ?? at, at) },
@@ -99,8 +99,8 @@ function lineView(table: HeldTable, result: RoundResult | null, passing: Seat | 
   const turnSeat = passing ?? (game.phase.kind === "playing" ? game.phase.turn : null);
   return {
     line: line.tiles,
-    first: table.line.first,
-    last: shownAsPlayed ? lastLit(table.line.lastEnd, line.tiles.length) : null,
+    first: line.first,
+    last: shownAsPlayed ? lastLit(table.lastEnd, line.tiles.length) : null,
     hands: turned(handsOf(table), you),
     open: !shownAsPlayed,
     turn: shownSeat(turnSeat, you),
@@ -110,7 +110,7 @@ function lineView(table: HeldTable, result: RoundResult | null, passing: Seat | 
 }
 
 /** The tile lit as just played: at the end it went to, when the client saw it go. */
-function lastLit(lastEnd: HeldTable["line"]["lastEnd"], count: number): number | null {
+function lastLit(lastEnd: HeldTable["lastEnd"], count: number): number | null {
   if (lastEnd === null) return null;
   return lastEnd === "left" ? 0 : count - 1;
 }
@@ -155,14 +155,6 @@ function handPlay(room: HeldRoom, table: HeldTable, passing: Seat | null, at: nu
 function turnedResult(result: RoundResult, you: Seat | null): RoundResult {
   const hands = turned(result.hands, you);
   return result.kind === "blockedTie" ? { ...result, hands } : { ...result, hands, winner: tableSeat(result.winner, you) };
-}
-
-function historyOf(table: HeldTable, you: Seat | null): readonly RoundRecord[] {
-  return table.view.gains.map((gain): RoundRecord => {
-    if (gain.seat === null) return { round: gain.round, kind: "blockedTie" };
-    const kind = table.endings[gain.round];
-    return { round: gain.round, kind: kind === "out" || kind === "blocked" ? kind : "won", winner: tableSeat(gain.seat, you), gain: gain.gain };
-  });
 }
 
 /** The match's places in the table's seats, once it is over; otherwise `null`. */

@@ -150,6 +150,42 @@ describe("a whole match at the table (04, row 6c)", () => {
   });
 });
 
+describe("one who comes to the table halfway (6e)", () => {
+  it("is told what those who saw it all know: where the round's first tile lies in the line, and how each earlier round ended", async () => {
+    const world = new ClassicWorld({ tables: "live", seeds: () => "halfway-1" });
+    const [ann] = await world.connectAll(["ann"]);
+    const roomId = await world.roomOf(ann!, 0, 300);
+    for (const seat of [1, 2, 3] as const) ann!.say({ type: "CLASSIC_ADD_BOT", roomId, seat });
+    await world.settle();
+    await world.advance(CLASSIC_CONFIG.countdownMs);
+    const lineNow = () => {
+      const phase = ann!.table()!.table.phase;
+      return phase.kind === "playing" ? phase.line : undefined;
+    };
+    // On into a later round, until a tile has gone to the left of the round's first one.
+    await world.playOut(roomId, [ann!], () => ann!.table()!.table.round >= 2 && (lineNow()?.first ?? 0) >= 2);
+
+    // What Ann saw: the tile each round began with, and how each round ended.
+    const events = ann!.tables().flatMap((frame) => (frame.type === "CLASSIC_EVENT" ? frame.events : []));
+    const sinceRound = events.slice(events.map((event) => event.type).lastIndexOf("ROUND_STARTED"));
+    const opened = sinceRound.find((event) => event.type === "PLAYED");
+    const endings = events.flatMap((event) => (event.type === "ROUND_ENDED" ? [{ round: event.round, kind: event.result.kind }] : []));
+    expect(endings.length).toBeGreaterThan(0);
+
+    const eve = await world.connect("eve");
+    eve.view(roomId);
+    await world.settle();
+    const seen = eve.table()!;
+    expect(seen.type).toBe("CLASSIC_STATE");
+    const line = seen.table.phase.kind === "playing" ? seen.table.phase.line : undefined;
+    expect(line).toEqual(lineNow());
+    const first = line!.tiles[line!.first]!;
+    expect(opened).toMatchObject({ type: "PLAYED" });
+    expect([first.left, first.right].sort()).toEqual(opened?.type === "PLAYED" ? [opened.tile.side1, opened.tile.side2].sort() : []);
+    expect(seen.table.gains.map(({ round, kind }) => ({ round, kind }))).toEqual(endings);
+  });
+});
+
 describe("leaving, going away and coming back (J9, J15, K3)", () => {
   it("one leaves: a bot plays the seat and they are told nothing more of the table; one goes away and comes back to their own hand; one goes and stays away", async () => {
     const world = new ClassicWorld({ tables: "live", seeds: () => "away-1" });

@@ -36,8 +36,6 @@ export const hu = {
   tieReason: "Senki sem tud lépni. A legkisebb kéz többeké: {names}, {pips}. Ebben a körben nincs pont.",
   addition: "{sum} = {gain}",
   handPips: "Kézben: {pips}",
-  wonRound: "{name} nyerte a kört",
-  youWonRound: "Te nyerted a kört",
   secondsLeft: "Hátralévő másodperc: {seconds}",
   nextRoundIn: "Következő kör: {seconds}",
   nextRound: "Következő kör",

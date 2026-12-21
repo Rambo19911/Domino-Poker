@@ -73,11 +73,6 @@ describe("roundWords", () => {
     expect(roundWords({ round: 3, kind: "blockedTie" }, en, you)).toBe("Blocked: no winner");
   });
 
-  it("names a round won in a way the client did not see, as won", () => {
-    expect(roundWords({ round: 1, kind: "won", winner: 0, gain: 10 }, en, you)).toBe("You won the round");
-    expect(roundWords({ round: 1, kind: "won", winner: 3, gain: 10 }, en, watched)).toBe("Cleo won the round");
-  });
-
   it("never says you to a spectator, whose bottom seat is someone else's", () => {
     expect(roundWords({ round: 1, kind: "out", winner: 0, gain: 10 }, en, watched)).toBe("Anna went out");
     expect(verdictWords({ kind: "blocked", winner: 0, gain: 30, pips: [6, 8, 10, 12], addends: [8, 10, 12] }, en, "en", watched).reason).toBe(

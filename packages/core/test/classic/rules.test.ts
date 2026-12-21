@@ -304,6 +304,27 @@ describe("R6 placing a tile", () => {
     expect(ends(playingPhase(afterDouble).line)).toBe("3/4");
   });
 
+  // 6e: virkne pati zina, kur tajā ir raunda pirmais kauliņš, lai visi to zīmē vienādi
+  // (arī tas, kurš pievienojas raunda vidū). Kauliņš kreisajā galā pirmo pabīda par vienu.
+  it("R6 the line knows where the round's first tile lies: a tile on the left moves it one along, a tile on the right does not", () => {
+    const table = playing({ hands: ["4-1 2-1 1-3", "5-5", "5-6", "6-6"], line: "3-4", turn: 0 });
+    expect(playingPhase(table).line.first).toBe(0);
+
+    expect(playingPhase(accepted(play(table, 0, "4-1", "right"))).line).toEqual(line("3-4 4-1", 0));
+
+    // Nobody else can play on 1/4, so the turn comes back to seat 0.
+    const oneLeft = accepted(play(table, 0, "1-3", "left"));
+    expect(playingPhase(oneLeft).line).toEqual(line("1-3 3-4", 1));
+    expect(playingPhase(accepted(play(oneLeft, 0, "2-1", "left"))).line).toEqual(line("2-1 1-3 3-4", 2));
+    expect(playingPhase(accepted(play(oneLeft, 0, "4-1", "right"))).line).toEqual(line("1-3 3-4 4-1", 1));
+  });
+
+  it("R6 the round's first tile is where it was when the round is over", () => {
+    const lastTile = playing({ hands: ["1-3", "5-5 5-0", "5-6", "6-6"], line: "3-4", turn: 0 });
+    const over = accepted(play(lastTile, 0, "1-3", "left"));
+    expect(over.phase).toMatchObject({ kind: "roundOver", result: { kind: "out", line: line("1-3 3-4", 1) } });
+  });
+
   // Interpretācija (02. daļa): ja abi gali rāda vienu skaitli, kauliņš der abos galos un tie ir
   // divi atšķirīgi gājieni, jo virkne izskatās citādi. Abi ir atļauti.
   it("R6 a tile that fits both ends is two different plays, even when both ends show the same number", () => {
@@ -327,7 +348,7 @@ describe("R6 placing a tile", () => {
   it("R6 on an empty line any end is accepted as left, and the tile lies as held, whichever way it is named", () => {
     const empty = playing({ hands: ["1-1", "2-5 6-6", "2-3", "4-4"], line: "", turn: 1 });
     const result = play(empty, 1, "5-2", "right");
-    expect(lineText(playingPhase(accepted(result)).line)).toBe("2-5");
+    expect(playingPhase(accepted(result)).line).toEqual(line("2-5", 0));
     expect(result.events[0]).toEqual({ type: "PLAYED", seat: 1, tile: tile("2-5"), end: "left", source: "player" });
     expect(legalPlays(tiles("2-5 6-6"), line(""))).toEqual([
       { tile: tile("2-5"), end: "left" },
@@ -425,7 +446,7 @@ describe("R8a R10 going out", () => {
     turn: 0,
     round: 2,
     totals: [10, 0, 5, 0],
-    gains: [{ round: 1, seat: 0, gain: 10 }]
+    gains: [{ round: 1, kind: "out", seat: 0, gain: 10 }]
   });
 
   it("R8a the round ends when a player lays their last tile (went out)", () => {
@@ -448,8 +469,8 @@ describe("R8a R10 going out", () => {
     const result = play(lastTile, 0, "3-0", "right");
     expect(result.state.totals).toEqual([44, 0, 5, 0]);
     expect(result.state.gains).toEqual([
-      { round: 1, seat: 0, gain: 10 },
-      { round: 2, seat: 0, gain: 34 }
+      { round: 1, kind: "out", seat: 0, gain: 10 },
+      { round: 2, kind: "out", seat: 0, gain: 34 }
     ]);
     expect(result.events[1]).toEqual({
       type: "ROUND_ENDED",
@@ -523,7 +544,7 @@ describe("R8b R9 blocked round", () => {
       }
     });
     expect(result.state.totals).toEqual([20, 30, 0, 12]);
-    expect(result.state.gains).toEqual([{ round: 4, seat: null, gain: 0 }]);
+    expect(result.state.gains).toEqual([{ round: 4, kind: "blockedTie", seat: null, gain: 0 }]);
   });
 
   it("R9 R10 blocked: the lowest hand wins and gets the other three hands, its own pips are not taken off", () => {
@@ -549,7 +570,7 @@ describe("R8b R9 blocked round", () => {
       }
     });
     expect(result.state.totals).toEqual([0, 0, 73, 0]);
-    expect(result.state.gains).toEqual([{ round: 2, seat: 2, gain: 33 }]);
+    expect(result.state.gains).toEqual([{ round: 2, kind: "blocked", seat: 2, gain: 33 }]);
   });
 });
 
@@ -573,7 +594,7 @@ describe("R4 next round", () => {
     expect(result.events).toEqual([{ type: "ROUND_STARTED", round: 3, lead: 0 }]);
     expect(result.state.round).toBe(3);
     expect(result.state.turnId).toBe(won.turnId + 1);
-    expect(phase).toMatchObject({ lead: 0, turn: 0, passesInRow: 0, line: { tiles: [] } });
+    expect(phase).toMatchObject({ lead: 0, turn: 0, passesInRow: 0, line: { tiles: [], first: 0 } });
     expect(legalPlays(phase.hands[0], phase.line)).toHaveLength(7);
 
     const anyTile = phase.hands[0].find((t) => t.side1 !== t.side2)!;
@@ -626,7 +647,7 @@ describe("R11 match end", () => {
       turn: 0,
       target,
       totals: [before, 0, 0, 0],
-      gains: [{ round: 1, seat: 0, gain: before }]
+      gains: [{ round: 1, kind: "out", seat: 0, gain: before }]
     });
   }
 
@@ -697,10 +718,10 @@ describe("R12 standings", () => {
     const result = finalRound({
       totals: [96, 40, 10, 20],
       gains: [
-        { round: 1, seat: 1, gain: 40 },
-        { round: 2, seat: 2, gain: 10 },
-        { round: 3, seat: 3, gain: 20 },
-        { round: 4, seat: 0, gain: 96 }
+        { round: 1, kind: "out", seat: 1, gain: 40 },
+        { round: 2, kind: "out", seat: 2, gain: 10 },
+        { round: 3, kind: "out", seat: 3, gain: 20 },
+        { round: 4, kind: "out", seat: 0, gain: 96 }
       ],
       lead: 0,
       round: 5
@@ -716,11 +737,11 @@ describe("R12 standings", () => {
     const result = finalRound({
       totals: [96, 40, 40, 0],
       gains: [
-        { round: 1, seat: 1, gain: 10 },
-        { round: 2, seat: 2, gain: 40 },
-        { round: 3, seat: 1, gain: 30 },
-        { round: 4, seat: null, gain: 0 },
-        { round: 5, seat: 0, gain: 96 }
+        { round: 1, kind: "out", seat: 1, gain: 10 },
+        { round: 2, kind: "out", seat: 2, gain: 40 },
+        { round: 3, kind: "out", seat: 1, gain: 30 },
+        { round: 4, kind: "blockedTie", seat: null, gain: 0 },
+        { round: 5, kind: "out", seat: 0, gain: 96 }
       ],
       lead: 1,
       round: 6
@@ -733,7 +754,7 @@ describe("R12 standings", () => {
   it("R12 both 0: the one sitting earlier in the last round's order, starting from its lead, is higher", () => {
     const result = finalRound({
       totals: [96, 0, 0, 0],
-      gains: [{ round: 1, seat: 0, gain: 96 }],
+      gains: [{ round: 1, kind: "out", seat: 0, gain: 96 }],
       lead: 2,
       round: 2
     });
@@ -743,13 +764,13 @@ describe("R12 standings", () => {
   it("R12 zero totals follow the last lead even when the lead is the winner", () => {
     const result = finalRound({
       totals: [96, 0, 0, 0],
-      gains: [{ round: 1, seat: 0, gain: 96 }],
+      gains: [{ round: 1, kind: "out", seat: 0, gain: 96 }],
       lead: 0,
       round: 2
     });
     expect(result.state.phase).toMatchObject({ kind: "matchOver", standings: [0, 1, 2, 3] });
 
-    const fromSeat3 = finalRound({ totals: [96, 0, 0, 0], gains: [{ round: 1, seat: 0, gain: 96 }], lead: 3, round: 2 });
+    const fromSeat3 = finalRound({ totals: [96, 0, 0, 0], gains: [{ round: 1, kind: "out", seat: 0, gain: 96 }], lead: 3, round: 2 });
     expect(fromSeat3.state.phase).toMatchObject({ kind: "matchOver", standings: [0, 3, 1, 2] });
   });
 });

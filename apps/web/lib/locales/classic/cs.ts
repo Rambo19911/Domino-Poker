@@ -36,8 +36,6 @@ export const cs = {
   tieReason: "Nikdo nemůže hrát. Nejnižší ruka je společná: {names}, {pips}. V tomto kole bez bodů.",
   addition: "{sum} = {gain}",
   handPips: "{pips} v ruce",
-  wonRound: "{name} vyhrává kolo",
-  youWonRound: "Vyhráváte kolo",
   secondsLeft: "Zbývá sekund: {seconds}",
   nextRoundIn: "Další kolo za {seconds}",
   nextRound: "Další kolo",

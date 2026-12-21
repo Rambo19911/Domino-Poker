@@ -150,7 +150,7 @@ function beginRound(scores: Scores, round: number, chooseLead: (hands: Hands) =>
   const phase: PlayingPhase = {
     kind: "playing",
     hands,
-    line: { tiles: [] },
+    line: { tiles: [], first: 0 },
     turn: lead,
     passesInRow: 0,
     lead,
@@ -256,7 +256,9 @@ function addGain(totals: Totals, result: RoundResult): Totals {
 }
 
 function gainOf(round: number, result: RoundResult): ClassicState["gains"][number] {
-  return result.kind === "blockedTie" ? { round, seat: null, gain: 0 } : { round, seat: result.winner, gain: result.gain };
+  return result.kind === "blockedTie"
+    ? { round, kind: result.kind, seat: null, gain: 0 }
+    : { round, kind: result.kind, seat: result.winner, gain: result.gain };
 }
 
 /** R4: sāk uzvarētājs; pēc neizšķirta nākamais pēc iepriekšējā sācēja. */

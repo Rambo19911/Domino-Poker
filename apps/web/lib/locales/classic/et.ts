@@ -36,8 +36,6 @@ export const et = {
   tieReason: "Keegi ei saa käia. Väikseim käsi on mitmel: {names}, {pips}. Selles voorus punkte ei anta.",
   addition: "{sum} = {gain}",
   handPips: "Käes {pips}",
-  wonRound: "{name} võitis vooru",
-  youWonRound: "Sa võitsid vooru",
   secondsLeft: "Sekundeid jäänud: {seconds}",
   nextRoundIn: "Järgmine voor: {seconds}",
   nextRound: "Järgmine voor",

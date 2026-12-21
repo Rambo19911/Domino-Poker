@@ -46,8 +46,11 @@ export function tiles(text: string): Tile[] {
   return text.trim() === "" ? [] : text.trim().split(/\s+/).map(tile);
 }
 
-/** Virkne no kreisā uz labo; katrs "a-b" ir nolikts ar `a` pa kreisi un `b` pa labi. */
-export function line(text: string): Line {
+/**
+ * Virkne no kreisā uz labo; katrs "a-b" ir nolikts ar `a` pa kreisi un `b` pa labi.
+ * `first`: kur virknē ir raunda pirmais kauliņš (noklusējums: kreisajā galā).
+ */
+export function line(text: string, first = 0): Line {
   const placed = tiles(text).map((t) => ({ left: t.side1, right: t.side2 }));
   placed.forEach((current, index) => {
     const next = placed[index + 1];
@@ -55,7 +58,7 @@ export function line(text: string): Line {
       throw new Error(`Fixture line does not chain at position ${index}: ${text}`);
     }
   });
-  return { tiles: placed };
+  return { tiles: placed, first };
 }
 
 /** Kauliņa atslēga neatkarīgi no virziena; der arī kopīgajam `DominoTile` no izdales. */

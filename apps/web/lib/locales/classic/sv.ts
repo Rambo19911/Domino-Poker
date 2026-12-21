@@ -36,8 +36,6 @@ export const sv = {
   tieReason: "Ingen kan lägga. Lägsta handen delas av {names} med {pips}. Inga poäng i den här ronden.",
   addition: "{sum} = {gain}",
   handPips: "{pips} på handen",
-  wonRound: "{name} vann ronden",
-  youWonRound: "Du vann ronden",
   secondsLeft: "{seconds} sek. kvar",
   nextRoundIn: "Nästa rond om {seconds}",
   nextRound: "Nästa rond",

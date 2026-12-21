@@ -65,6 +65,8 @@ interface Tracker {
   rounds: number;
   /** Izlaišanas pēc kārtas kopš pēdējā gājiena (R8b). */
   passes: number;
+  /** Raunda pirmais noliktais kauliņš; `null`, kamēr virkne tukša. */
+  opened: string | null;
 }
 
 interface Stats {
@@ -99,6 +101,7 @@ function checkStep(before: ClassicState | null, after: ClassicState, events: rea
       case "ROUND_STARTED":
         tracker.expected = event.lead;
         tracker.passes = 0;
+        tracker.opened = null;
         tracker.rounds += 1;
         if (event.round !== after.round) fail("ROUND_STARTED round differs from state round");
         break;
@@ -109,6 +112,7 @@ function checkStep(before: ClassicState | null, after: ClassicState, events: rea
         tracker.expected = next(event.seat);
         tracker.passes = event.type === "PASSED" ? tracker.passes + 1 : 0;
         if (event.type === "PLAYED" && event.source === "timeout") stats.timeouts += 1;
+        if (event.type === "PLAYED") tracker.opened ??= key(event.tile);
         if (event.type === "PASSED") {
           stats.passes += 1;
           // Pass notiek tikai tad, ja rokā nav neviena kauliņa, kas der kādā galā.
@@ -124,6 +128,8 @@ function checkStep(before: ClassicState | null, after: ClassicState, events: rea
           if (hands.some((h) => h.some((t) => fitsAnEnd(t, line)))) fail("round blocked while a tile still fits");
         }
         checkRoundEnd(before, after, event, stats);
+        // Raunda ieguvums pasaka, kā raunds beidzās.
+        if (after.gains.at(-1)?.round !== event.round || after.gains.at(-1)?.kind !== event.result.kind) fail("the round's gain does not say how the round ended");
         tracker.expected = null;
         break;
       case "MATCH_ENDED":
@@ -131,6 +137,11 @@ function checkStep(before: ClassicState | null, after: ClassicState, events: rea
         break;
     }
   }
+
+  // Virkne zina, kur ir raunda pirmais kauliņš (tukšā virknē 0).
+  const opening = line.tiles[line.first];
+  const marked = opening === undefined ? null : key({ side1: opening.left, side2: opening.right });
+  if (marked !== tracker.opened || (line.tiles.length === 0 && line.first !== 0)) fail(`line.first ${line.first} is not the round's first tile ${tracker.opened}`);
 
   // Spēle beidzas tieši tad, kad kāda kopsumma ≥ mērķis.
   if ((after.phase.kind === "matchOver") !== after.totals.some((t) => t >= after.target)) {
@@ -234,7 +245,7 @@ function runGame(index: number, stats: Stats): void {
   try {
     const start = startClassicMatch({ seed, target });
     if (!start.ok) fail("the match did not start");
-    const tracker: Tracker = { expected: null, rounds: 0, passes: 0 };
+    const tracker: Tracker = { expected: null, rounds: 0, passes: 0, opened: null };
     checkStep(null, start.state, start.events, tracker, stats);
     let state = start.state;
     const accepted: unknown[] = [];

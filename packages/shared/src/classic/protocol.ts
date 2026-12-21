@@ -15,7 +15,9 @@
  * joining, viewing, reconnecting, or a change nothing happened in, such as an
  * (A) mark) and `CLASSIC_EVENT` (what happened, and the table after it). Each
  * carries the whole table, so a client never rebuilds it from events and a
- * lost frame costs nothing but an animation. The design's `CLASSIC_CHAT`
+ * lost frame costs nothing but an animation: the line says where its first
+ * tile lies and each finished round how it ended, so a client that joins
+ * halfway draws what the others do. The design's `CLASSIC_CHAT`
  * carries one line as it is said, or the lines so far to one who joins.
  */
 import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
@@ -180,7 +182,10 @@ export type ClassicRoomSummary = z.infer<typeof roomSummary>;
 
 const tile = z.object({ side1: pip, side2: pip });
 const placedTile = z.object({ left: pip, right: pip });
-const line = z.object({ tiles: z.array(placedTile).readonly() });
+/** `first`: where in `tiles` the round's first tile lies (0 for an empty line), so every client draws the line the same. */
+const line = z
+  .object({ tiles: z.array(placedTile).readonly(), first: z.number().int().min(0) })
+  .refine((one) => one.first < Math.max(1, one.tiles.length));
 const four = <T extends z.ZodType>(item: T) => z.tuple([item, item, item, item]).readonly();
 const hand = z.array(tile).readonly();
 const hands = four(hand);
@@ -195,7 +200,11 @@ const roundResult = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("blockedTie"), hands, line })
 ]);
 
-const roundGain = z.object({ round: z.number().int(), seat: seat.nullable(), gain: z.number().int() });
+/** A finished round: how it ended, and who gained what. A round nobody won (R9) names no seat and gives nothing. */
+const roundGain = z.discriminatedUnion("kind", [
+  z.object({ round: z.number().int(), kind: z.enum(["out", "blocked"]), seat, gain: z.number().int() }),
+  z.object({ round: z.number().int(), kind: z.literal("blockedTie"), seat: z.null(), gain: z.literal(0) })
+]);
 
 /**
  * A round in play. `hand` is the receiver's own and is sent to its seat only:

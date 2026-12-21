@@ -13,10 +13,8 @@ import {
   human,
   listFrame,
   matchOverTable,
-  outResult,
   playingTable,
   roomFrame,
-  roundOverTable,
   stateFrame,
   summary
 } from "./frames";
@@ -209,105 +207,6 @@ describe("the table of the room", () => {
     const next = from(state, frame(stateFrame(playingTable({}, { turn: 2 }))));
     expect(next.room?.table?.passes).toEqual({ seats: [0, 1], from: 30_000 });
     expect(from(next, frame(eventFrame([{ type: "PLAYED", seat: 2, tile: { side1: 1, side2: 1 }, end: "right", source: "player" }]))).room?.table?.passes.seats).toEqual([]);
-  });
-
-  it("follows where the round's first tile lies as tiles go to the left end", () => {
-    const opening = from(
-      seated(),
-      frame(
-        eventFrame(
-          [
-            { type: "ROUND_STARTED", round: 1, lead: 1 },
-            { type: "PLAYED", seat: 1, tile: { side1: 6, side2: 6 }, end: "left", source: "opening" }
-          ],
-          playingTable()
-        )
-      )
-    );
-    expect(opening.room?.table?.line).toEqual({ round: 1, first: 0, count: 1, lastEnd: "left" });
-    const twoLeft = from(
-      opening,
-      frame(eventFrame([{ type: "PLAYED", seat: 2, tile: { side1: 6, side2: 3 }, end: "left", source: "player" }], playingTable({}, { line: { tiles: [{ left: 3, right: 6 }, { left: 6, right: 6 }] } }))),
-      frame(
-        eventFrame(
-          [{ type: "PLAYED", seat: 3, tile: { side1: 6, side2: 2 }, end: "right", source: "player" }],
-          playingTable({}, { line: { tiles: [{ left: 3, right: 6 }, { left: 6, right: 6 }, { left: 6, right: 2 }] } })
-        )
-      )
-    );
-    expect(twoLeft.room?.table?.line).toEqual({ round: 1, first: 1, count: 3, lastEnd: "right" });
-  });
-
-  it("puts the first tile in the middle of a line it joined halfway, and keeps it there", () => {
-    const tiles = [{ left: 1, right: 3 }, { left: 3, right: 6 }, { left: 6, right: 6 }, { left: 6, right: 2 }, { left: 2, right: 2 }] as const;
-    const joined = from(seated(), frame(stateFrame(playingTable({ round: 2 }, { line: { tiles } }))));
-    expect(joined.room?.table?.line).toEqual({ round: 2, first: 2, count: 5, lastEnd: null });
-    const grown = from(
-      joined,
-      frame(eventFrame([{ type: "PLAYED", seat: 0, tile: { side1: 1, side2: 4 }, end: "left", source: "player" }], playingTable({ round: 2 }, { line: { tiles: [{ left: 4, right: 1 }, ...tiles] } })))
-    );
-    expect(grown.room?.table?.line).toEqual({ round: 2, first: 3, count: 6, lastEnd: "left" });
-  });
-
-  it("follows the first tile through a frame that starts the round and plays several tiles to the left", () => {
-    const tiles = [{ left: 1, right: 3 }, { left: 3, right: 6 }, { left: 6, right: 6 }] as const;
-    const state = from(
-      seated(),
-      frame(
-        eventFrame(
-          [
-            { type: "ROUND_STARTED", round: 1, lead: 1 },
-            { type: "PLAYED", seat: 1, tile: { side1: 6, side2: 6 }, end: "left", source: "opening" },
-            { type: "PLAYED", seat: 2, tile: { side1: 6, side2: 3 }, end: "left", source: "player" },
-            { type: "PLAYED", seat: 3, tile: { side1: 3, side2: 1 }, end: "left", source: "player" }
-          ],
-          playingTable({}, { line: { tiles } })
-        )
-      )
-    );
-    expect(state.room?.table?.line).toEqual({ round: 1, first: 2, count: 3, lastEnd: "left" });
-  });
-
-  it("joined halfway, puts the first tile left of the middle of an even line, and lights the last tile played", () => {
-    const tiles = [{ left: 1, right: 3 }, { left: 3, right: 6 }, { left: 6, right: 6 }, { left: 6, right: 2 }] as const;
-    const joined = from(
-      seated(),
-      frame(
-        eventFrame(
-          [
-            { type: "PLAYED", seat: 2, tile: { side1: 6, side2: 2 }, end: "right", source: "player" },
-            { type: "PLAYED", seat: 3, tile: { side1: 3, side2: 1 }, end: "left", source: "player" }
-          ],
-          playingTable({ round: 2 }, { line: { tiles } })
-        )
-      )
-    );
-    expect(joined.room?.table?.line).toEqual({ round: 2, first: 1, count: 4, lastEnd: "left" });
-  });
-
-  it("keeps the line of a finished round as it lay", () => {
-    const played = from(
-      seated(),
-      frame(eventFrame([{ type: "ROUND_STARTED", round: 1, lead: 1 }, { type: "PLAYED", seat: 1, tile: { side1: 6, side2: 6 }, end: "left", source: "opening" }]))
-    );
-    const over = from(
-      played,
-      frame(
-        eventFrame(
-          [
-            { type: "PLAYED", seat: 1, tile: { side1: 6, side2: 3 }, end: "right", source: "player" },
-            { type: "ROUND_ENDED", round: 1, result: outResult, totals: [0, 19, 0, 0] }
-          ],
-          roundOverTable()
-        )
-      )
-    );
-    expect(over.room?.table?.line).toEqual({ round: 1, first: 0, count: 2, lastEnd: "right" });
-  });
-
-  it("remembers how each round it saw ended", () => {
-    const state = from(seated(), frame(stateFrame(roundOverTable())));
-    expect(state.room?.table?.endings).toEqual({ 1: "out" });
   });
 
   it("knows when the match ended, on the server's clock", () => {

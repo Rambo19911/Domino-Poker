@@ -36,8 +36,6 @@ export const nl = {
   tieReason: "Niemand kan leggen. De laagste hand is gedeeld: {names} met {pips}. Geen punten deze ronde.",
   addition: "{sum} = {gain}",
   handPips: "{pips} in de hand",
-  wonRound: "{name} won de ronde",
-  youWonRound: "Jij won de ronde",
   secondsLeft: "Nog {seconds} sec.",
   nextRoundIn: "Volgende ronde over {seconds}",
   nextRound: "Volgende ronde",

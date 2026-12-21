@@ -36,8 +36,6 @@ export const lv = {
   tieReason: "Neviens nevar likt. Mazākā roka ir vairākiem: {names} ar {pips}. Šajā raundā punktu nav.",
   addition: "{sum} = {gain}",
   handPips: "Rokā {pips}",
-  wonRound: "Raundu uzvarēja {name}",
-  youWonRound: "Tu uzvarēji raundu",
   secondsLeft: "Atlikušas sekundes: {seconds}",
   nextRoundIn: "Nākamais raunds: {seconds}",
   nextRound: "Nākamais raunds",

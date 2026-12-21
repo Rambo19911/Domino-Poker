@@ -36,8 +36,6 @@ export const fi = {
   tieReason: "Kukaan ei voi pelata. Pienin käsi on usealla: {names}, {pips}. Tältä kierrokselta ei pisteitä.",
   addition: "{sum} = {gain}",
   handPips: "Kädessä {pips}",
-  wonRound: "{name} voitti kierroksen",
-  youWonRound: "Voitit kierroksen",
   secondsLeft: "Sekunteja jäljellä: {seconds}",
   nextRoundIn: "Seuraava kierros: {seconds}",
   nextRound: "Seuraava kierros",
