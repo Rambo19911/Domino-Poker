@@ -11,6 +11,7 @@ export interface BotThinker {
   think(ask: BotAsk): Promise<Play>;
   /** Where the next move will be worked out. */
   where(): "worker" | "page";
+  /** Stops the Worker; see `createBotThinker`. */
   dispose(): void;
 }
 
@@ -91,12 +92,15 @@ export function createBotThinker(spawn: (() => BotWorkerPort) | null = browserBo
       });
     },
     where: () => (broken ? "page" : "worker"),
+    /**
+     * Stops the Worker and drops the moves it owed (their table is gone). A later move
+     * starts a new Worker: React may run a table's clean-up and then use it again.
+     */
     dispose() {
       for (const entry of waiting.values()) clearTimeout(entry.timer);
       waiting.clear();
       worker?.terminate();
       worker = null;
-      broken = true;
     }
   };
 }

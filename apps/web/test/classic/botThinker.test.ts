@@ -145,14 +145,22 @@ describe("createBotThinker", () => {
     expect(worker.terminated).toBe(false);
   });
 
-  it("stops the Worker when the table goes away", () => {
+  it("stops the Worker when the table goes away, and starts a new one if the table is used again", async () => {
     vi.useFakeTimers();
-    const worker = new FakeWorker();
-    const thinker = createBotThinker(() => worker);
+    const workers: FakeWorker[] = [];
+    const thinker = createBotThinker(() => {
+      workers.push(new FakeWorker());
+      return workers[workers.length - 1]!;
+    });
     void thinker.think(ask());
     thinker.dispose();
-    expect(worker.terminated).toBe(true);
+    expect(workers[0]!.terminated).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
-    expect(thinker.where()).toBe("page");
+    // React runs a clean-up and then the same table again (Strict Mode does, on purpose).
+    expect(thinker.where()).toBe("worker");
+    const move = thinker.think(ask("easy"));
+    expect(workers).toHaveLength(2);
+    workers[1]!.answer();
+    await expect(move).resolves.toEqual(botMove(ask("easy")));
   });
 });
