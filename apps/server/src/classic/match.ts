@@ -79,7 +79,7 @@ export function endMatch(room: PlayingRoom, matchId: string, standings: readonly
 }
 
 /** Eligible: a registered human who did not leave and is connected at the end (07, J15). */
-function isEligible(seat: MatchSeat): boolean {
+function isEligible(seat: MatchSeat): seat is HumanSeat {
   return seat.kind === "human" && seat.connected && seat.player.registered;
 }
 
@@ -89,11 +89,12 @@ function settle(room: PlayingRoom, matchId: string, standings: readonly Seat[]):
   }
   const entryIds = humanEntries(room.seats);
   const banked: readonly Effect[] = entryIds.length > 0 ? [{ kind: "settleBank", matchId, entryIds }] : [];
-  const { shares, burned } = decidePayout(room.pot, standings, (at) => isEligible(room.seats[at]));
-  const paid = shares.flatMap(({ seat, amount }): Effect[] => {
-    const winner = room.seats[seat];
-    return winner.kind === "human" ? [{ kind: "payout", matchId, ref: payoutRef(matchId, seat), userId: winner.player.id, amount }] : [];
+  const eligible = standings.flatMap((at, place) => {
+    const seat = room.seats[at];
+    return isEligible(seat) ? [{ place, who: { at, userId: seat.player.id } }] : [];
   });
+  const { shares, burned } = decidePayout(room.pot, eligible);
+  const paid = shares.map(({ who, amount }): Effect => ({ kind: "payout", matchId, ref: payoutRef(matchId, who.at), userId: who.userId, amount }));
   const burn: readonly Effect[] = burned > 0 ? [{ kind: "burn", matchId, amount: burned }] : [];
   return [...banked, ...paid, ...burn];
 }
