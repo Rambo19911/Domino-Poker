@@ -1,0 +1,65 @@
+import { NO_PASSES, type ClassicState, type End, type Hand, type PlacedTile, type Seat, type Tile } from "@domino-poker/core/classic";
+
+import type { SpMatch } from "../../lib/classic/spMatch";
+
+/** A tile as the engine holds it in a hand. */
+export const tile = (side1: number, side2: number) => ({ side1, side2 }) as Tile;
+/** A tile as it lies in the line. */
+export const placed = (left: number, right: number) => ({ left, right }) as PlacedTile;
+
+export interface PlayingSetup {
+  readonly hands: readonly [Hand, Hand, Hand, Hand];
+  readonly line: readonly PlacedTile[];
+  /** The ends the line's tiles were played at, in order: the first is always "left". */
+  readonly plays: readonly End[];
+  readonly turn?: Seat;
+  readonly totals?: readonly [number, number, number, number];
+  readonly target?: number;
+}
+
+/** A match in the middle of a round, made by hand: the engine takes any state it could have made. */
+export function midRound(setup: PlayingSetup): SpMatch {
+  const turn = setup.turn ?? 0;
+  const game: ClassicState = {
+    seed: "fixture",
+    target: setup.target ?? 100,
+    totals: setup.totals ?? [0, 0, 0, 0],
+    round: 3,
+    turnId: 40,
+    gains: [],
+    phase: {
+      kind: "playing",
+      hands: setup.hands,
+      line: { tiles: setup.line },
+      turn,
+      passesInRow: 0,
+      lead: 1,
+      passedOn: NO_PASSES
+    }
+  };
+  return {
+    settings: { level: "normal", target: game.target, seed: "fixture" },
+    game,
+    roundPlays: setup.plays,
+    history: [],
+    beat: { kind: "turn", picked: null }
+  };
+}
+
+/**
+ * The line 3-1 1-5 (its ends 3 and 5), played first 3-1 then 1-5 at the right, and the
+ * human (seat 0) to play with: 3-5 (fits both ends), 0-3 (left only), 5-6 (right only),
+ * 0-0 (neither). AI 1 holds 2-2 2-6, AI 2 holds 4-4 4-6, AI 3 holds 0-1 6-6.
+ */
+export function humanToPlay(): SpMatch {
+  return midRound({
+    hands: [
+      [tile(3, 5), tile(0, 3), tile(5, 6), tile(0, 0)],
+      [tile(2, 2), tile(2, 6)],
+      [tile(4, 4), tile(4, 6)],
+      [tile(0, 1), tile(6, 6)]
+    ],
+    line: [placed(3, 1), placed(1, 5)],
+    plays: ["left", "right"]
+  });
+}
