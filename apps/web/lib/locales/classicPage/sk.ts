@@ -8,5 +8,7 @@ export const sk = {
   contents: "Obsah",
   play: "Hrať {game}",
   footer: "{game} je súčasťou {site}, bezplatnej prehliadačovej hry s otvoreným zdrojovým kódom.",
-  shareImageAlt: "Stôl Domino Poker uprostred kola: štyri ruky s dominovými kameňmi okolo zeleného stola, zdvih v strede, tabuľka výsledkov kola a emblém Domino Poker."
+  shareImageAlt: "Stôl hry Classic Domino uprostred kola: rad kameňov v strede, ruka hráča pri spodnom okraji, tabuľka bodov s voľnými koncami a emblém Classic Domino.",
+  tableImageAlt: "Stôl hry Classic Domino proti trom počítačom: šesť kameňov v rade v strede, ruka hráča pri spodnom okraji so zvýraznenými hrateľnými kameňmi a tabuľka bodov, ktorá ukazuje voľné konce.",
+  tableImageCaption: "Stôl: rad rastie z oboch koncov a tabuľka bodov ukazuje, ktoré čísla možno zahrať ďalej."
 } as const satisfies ClassicPageMessages;

@@ -8,5 +8,7 @@ export const de = {
   contents: "Inhalt",
   play: "{game} spielen",
   footer: "{game} gehört zu {site}, einem kostenlosen Open-Source-Browserspiel.",
-  shareImageAlt: "Der Tisch von Domino Poker mitten in einer Runde: vier Dominohände um einen grünen Tisch, der Stich in der Mitte, die Punktetabelle der Runde und das Emblem von Domino Poker."
+  shareImageAlt: "Ein Tisch von Classic Domino mitten in einer Runde: die Reihe der Steine in der Mitte, die Hand des Spielers am unteren Rand, die Punktetabelle mit den offenen Enden und das Emblem von Classic Domino.",
+  tableImageAlt: "Ein Tisch von Classic Domino gegen drei Bots: sechs Steine in einer Reihe in der Mitte, die Hand des Spielers am unteren Rand mit hervorgehobenen spielbaren Steinen und die Punktetabelle mit den offenen Enden.",
+  tableImageCaption: "Der Tisch: Die Reihe wächst an beiden Enden, und die Punktetabelle zeigt, welche Zahlen als Nächstes angelegt werden können."
 } as const satisfies ClassicPageMessages;

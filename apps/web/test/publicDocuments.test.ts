@@ -236,9 +236,9 @@ describe("what a document says beyond its head", () => {
       expect(doc.footerNote, doc.locale).toContain("Domino Poker");
       expect("subject" in doc, doc.locale).toBe(false);
     }
-    // In the indexed languages the image is described by the site's own words for it.
-    expect(findPublicDocument("en", "classicRules", WITH_CLASSIC)?.image.alt).toBe(OG_IMAGE.alt.en);
-    expect(findPublicDocument("lv", "classicRules", WITH_CLASSIC)?.image.alt).toBe(OG_IMAGE.alt.lv);
+    // Its sharing image is the game's own, not the site's.
+    expect(findPublicDocument("en", "classicRules", WITH_CLASSIC)?.image).toMatchObject(SHARING_IMAGES.classic);
+    expect(findPublicDocument("lv", "classicRules", WITH_CLASSIC)?.image.alt).not.toBe(OG_IMAGE.alt.lv);
   });
 });
 

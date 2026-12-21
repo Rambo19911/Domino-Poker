@@ -3,6 +3,7 @@ import { classic } from "@domino-poker/shared";
 
 import type { Locale } from "../i18n";
 import type { PageContent } from "../publicDocuments";
+import { SCREENSHOT_FILES, type PublicImage } from "../publicScreenshots";
 import { GAME_PATH, SHARING_IMAGES, SITE_NAME } from "../site";
 
 import { CLASSIC_NAME } from "./brand";
@@ -24,6 +25,8 @@ export interface ClassicRulesPage {
    * is the lobby's setting and no rule. The page names the points one chooses from.
    */
   readonly lead: string;
+  /** What a table of the game looks like: the page's one picture. */
+  readonly table: PublicImage;
   readonly sections: readonly ClassicRuleSection[];
 }
 
@@ -36,8 +39,10 @@ const PAGE_NUMBERS: ClassicPageNumbers = { ...CLASSIC_CONFIG, leaderboardMinGame
 
 export function classicRulesPage(locale: Locale, numbers: ClassicPageNumbers = PAGE_NUMBERS): ClassicRulesPage {
   const t = classicTexts(locale);
+  const page = classicPageTexts(locale);
   return {
-    lead: classicPageTexts(locale)("lead", { min: numbers.target.min, max: numbers.target.max }),
+    lead: page("lead", { min: numbers.target.min, max: numbers.target.max }),
+    table: { ...SCREENSHOT_FILES.classicTable, alt: page("tableImageAlt"), caption: page("tableImageCaption") },
     sections: [
       ...classicRules(t, locale, numbers),
       {
@@ -64,7 +69,7 @@ export function classicRulesContent(locale: Locale): PageContent {
     description: page("description"),
     // The dialog's own title: the page and the dialog are the same rules.
     heading: classicTexts(locale)("guideTitle"),
-    image: { ...SHARING_IMAGES.poker, alt: page("shareImageAlt") },
+    image: { ...SHARING_IMAGES.classic, alt: page("shareImageAlt") },
     // Straight to a match against bots: a first game needs no account and no room.
     play: { label: page("play", { game: CLASSIC_NAME }), href: `${GAME_PATH}${CLASSIC_HASH}` },
     footerNote: page("footer", { game: CLASSIC_NAME, site: SITE_NAME })

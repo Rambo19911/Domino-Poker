@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { JsonLd } from "../../../components/JsonLd";
+import { PublicFigure } from "../../../components/public/PublicFigure";
 import { PublicPageShell } from "../../../components/public/PublicPageShell";
 import { gameStructuredData } from "../../../lib/gameStructuredData";
 import { getHome, getScreenshots } from "../../../lib/publicContent";
@@ -45,28 +46,11 @@ export default async function PublicHomePage({
         </section>
       ))}
 
-      {/* Ekrānattēli. Parasts `<img>` ar `srcSet`, nevis `next/image`: WebP faili jau ir
-          sagatavoti divos izmēros, tāpēc izpildlaika optimizators un tā slodze uz VPS
-          nedod neko klāt. (`next/image` arī renderētu HTML serverī — tā nav atšķirība.)
-          `width`/`height` novērš izkārtojuma lēkāšanu (CLS). `alt` apraksta attēlu tiem,
-          kas to neredz, un APZINĀTI nedublē redzamo parakstu. */}
       <section className="publicSection" id="screenshots">
         <h2>{home.galleryHeading}</h2>
         <div className="publicGallery">
           {screenshots.map((image) => (
-            <figure className="publicFigure" key={image.slug}>
-              <img
-                src={`/images/${image.slug}-1440.webp`}
-                srcSet={`/images/${image.slug}-800.webp 800w, /images/${image.slug}-1440.webp 1440w`}
-                sizes="(max-width: 720px) 100vw, 640px"
-                width={image.width}
-                height={image.height}
-                alt={image.alt}
-                loading="lazy"
-                decoding="async"
-              />
-              <figcaption>{image.caption}</figcaption>
-            </figure>
+            <PublicFigure image={image} key={image.slug} />
           ))}
         </div>
       </section>

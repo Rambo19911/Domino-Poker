@@ -8,6 +8,7 @@
 // (`publicContent.ts`); attēli — tie paši ekrānattēli, kas lapā.
 
 import { getHome, getScreenshots } from "./publicContent";
+import { screenshotSrc } from "./publicScreenshots";
 import { GAME_PATH, GITHUB_REPO_URL, SITE_NAME, SITE_URL, type IndexedLocale } from "./site";
 
 export type GameStructuredData = {
@@ -61,7 +62,7 @@ export function gameStructuredData(locale: IndexedLocale): GameStructuredData {
     url: absolute(GAME_PATH),
     // Lokalizēts un lapā redzams teksts, nevis meta apraksts.
     description: getHome(locale).intro,
-    image: getScreenshots(locale).map((image) => absolute(`/images/${image.slug}-1440.webp`)),
+    image: getScreenshots(locale).map((image) => absolute(screenshotSrc(image.slug, image.width))),
     applicationCategory: "GameApplication",
     // “web browser” NAV operētājsistēma — spēle darbojas jebkurā modernā pārlūkā.
     operatingSystem: "Any",

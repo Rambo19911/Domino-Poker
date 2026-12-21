@@ -1,5 +1,3 @@
-import { OG_IMAGE } from "../../site";
-
 import type { ClassicPageMessages } from "./types";
 
 /** The public Classic Domino rules page's own texts, Latvian; the keys are English's (`en.ts`). */
@@ -11,5 +9,7 @@ export const lv = {
   contents: "Saturs",
   play: "Spēlēt {game}",
   footer: "{game} ir daļa no {site}, bezmaksas atvērtā pirmkoda pārlūka spēles.",
-  shareImageAlt: OG_IMAGE.alt.lv
+  shareImageAlt: "Classic Domino galds raunda vidū: kauliņu virkne centrā, spēlētāja kauliņi gar apakšmalu, rezultātu tabula ar virknes vaļējiem galiem un Classic Domino emblēma.",
+  tableImageAlt: "Classic Domino galds pret trim botiem: centrā virknē nolikti seši kauliņi, gar apakšmalu spēlētāja kauliņi ar izceltiem liekamajiem, bet rezultātu tabulā redzami virknes vaļējie gali.",
+  tableImageCaption: "Galds: virkne aug no abiem galiem, un rezultātu tabula rāda, kurus skaitļus var likt nākamos."
 } as const satisfies ClassicPageMessages;

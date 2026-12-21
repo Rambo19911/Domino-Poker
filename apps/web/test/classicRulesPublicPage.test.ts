@@ -116,7 +116,7 @@ describe("Classic Domino's public rules page, in a build with Classic on", () =>
       });
       expect(head.openGraph, locale).toMatchObject({ url: RULES_URLS[index], title: own.title, description: own.description, siteName: "Domino Poker" });
       expect(head.openGraph?.images, locale).toEqual([
-        { url: "https://domino-poker.com/images/domino-poker-open-graph.jpg", width: 1200, height: 630, alt: own.shareImageAlt }
+        { url: "https://domino-poker.com/images/classic-domino-open-graph.jpg", width: 1200, height: 630, alt: own.shareImageAlt }
       ]);
       expect(head.robots, locale).toBeUndefined();
     }
@@ -172,6 +172,29 @@ describe("Classic Domino's public rules page, in a build with Classic on", () =>
       expect(main.join("\n"), locale).not.toMatch(/[{}]/u);
       expect(numbersIn(main.join("\n")), locale).toEqual(numbersIn(textsIn(mainOf(await html(route.default, "en"))).join("\n")));
     }
+  });
+
+  it("shows one picture of the Classic Domino table, in two sizes with its real shape, described and captioned in the page's language", async () => {
+    const { route, pageTexts } = await site("on");
+    const pictures: string[] = [];
+    for (const locale of LANGUAGES) {
+      const main = mainOf(await html(route.default, locale));
+      const own = pageTexts.classicPageMessagesOf(locale);
+      const images = [...main.matchAll(/<img\s[^>]*>/gu)].map((match) => match[0]);
+      expect(images, locale).toHaveLength(1);
+      const attribute = (name: string): string | undefined => new RegExp(` ${name}="([^"]*)"`, "u").exec(images[0] ?? "")?.[1];
+      expect(attribute("src"), locale).toBe("/images/classic-domino-table-1440.webp");
+      expect(attribute("srcSet"), locale).toBe("/images/classic-domino-table-800.webp 800w, /images/classic-domino-table-1440.webp 1440w");
+      expect(attribute("sizes"), locale).toBe("(max-width: 720px) 100vw, 640px");
+      expect([attribute("width"), attribute("height")], locale).toEqual(["1440", "757"]);
+      expect(attribute("loading"), locale).toBe("lazy");
+      expect(unescape(attribute("alt") ?? ""), locale).toBe(own.tableImageAlt);
+      expect(tags(main, "figcaption"), locale).toEqual([own.tableImageCaption]);
+      expect(own.tableImageAlt, locale).not.toBe(own.tableImageCaption);
+      expect(own.tableImageAlt, locale).not.toBe(own.shareImageAlt);
+      pictures.push(own.tableImageAlt);
+    }
+    expect(new Set(pictures).size).toBe(LANGUAGES.length);
   });
 
   it("links every section from its table of contents", async () => {
@@ -316,7 +339,11 @@ describe("Classic Domino's public rules page, in a build without Classic", () =>
   it("is linked from none of the site's pages", async () => {
     const { home } = await site("");
     for (const locale of ["en", "lv"]) {
-      const markup = await html(home.default, locale);
+      const whole = await html(home.default, locale);
+      // The lobby's picture is production's lobby, which has Classic Domino's plate, and
+      // its description says what the picture shows. Nothing else of the page names the game.
+      expect(whole.match(/ alt="[^"]*Classic Domino[^"]*"/gu), locale).toHaveLength(1);
+      const markup = whole.replace(/ alt="[^"]*"/gu, "");
       expect(markup, locale).not.toContain("classic");
       expect(markup, locale).not.toContain("Classic");
       expect(markup, locale).toContain('class="publicLangLink"');

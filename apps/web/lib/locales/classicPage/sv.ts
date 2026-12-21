@@ -8,5 +8,7 @@ export const sv = {
   contents: "Innehåll",
   play: "Spela {game}",
   footer: "{game} är en del av {site}, ett gratis webbläsarspel med öppen källkod.",
-  shareImageAlt: "Bordet i Domino Poker mitt i en rond: fyra dominohänder runt ett grönt bord, sticket i mitten, rondens poängtavla och emblemet för Domino Poker."
+  shareImageAlt: "Ett bord i Classic Domino mitt i en runda: raden av brickor i mitten, spelarens hand längst ned, poängtavlan med de öppna ändarna och emblemet för Classic Domino.",
+  tableImageAlt: "Ett bord i Classic Domino mot tre bottar: sex brickor i en rad i mitten, spelarens hand längst ned med de spelbara brickorna markerade och poängtavlan som visar de öppna ändarna.",
+  tableImageCaption: "Bordet: raden växer åt båda håll, och poängtavlan visar vilka tal som kan spelas härnäst."
 } as const satisfies ClassicPageMessages;

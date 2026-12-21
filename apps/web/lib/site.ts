@@ -121,7 +121,8 @@ export interface SharingImage {
  * document says (`PageContent.image`): a page about another game shows that game.
  */
 export const SHARING_IMAGES = {
-  poker: { path: "/images/domino-poker-open-graph.jpg", width: 1200, height: 630 }
+  poker: { path: "/images/domino-poker-open-graph.jpg", width: 1200, height: 630 },
+  classic: { path: "/images/classic-domino-open-graph.jpg", width: 1200, height: 630 }
 } as const satisfies Record<string, SharingImage>;
 
 /** One of the declared sharing images, as a page's language describes it to those who do not see it. */
@@ -135,8 +136,8 @@ export const OG_IMAGE = {
   ...SHARING_IMAGES.poker,
   // Apraksta to, kas attēlā REDZAMS, tiem, kas to neredz.
   alt: {
-    en: "The Domino Poker table mid-round: four hands of dominoes around a green table, the trick in the centre, the round scoreboard and the Domino Poker emblem.",
-    lv: "Domino Poker galds partijas vidū: četras domino rokas ap zaļo galdu, stiķis centrā, raunda rezultātu tabula un Domino Poker emblēma."
+    en: "The Domino Poker table mid-trick: three played tiles in the centre, the player's hand along the bottom, the round scoreboard and the Domino Poker emblem.",
+    lv: "Domino Poker galds stiķa vidū: centrā trīs izspēlēti kauliņi, gar apakšmalu spēlētāja kauliņi, raunda rezultātu tabula un Domino Poker emblēma."
   }
 } as const satisfies SharingImage & { alt: Record<IndexedLocale, string> };
 

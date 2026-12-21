@@ -8,5 +8,7 @@ export const fi = {
   contents: "Sisällys",
   play: "Pelaa {game} -peliä",
   footer: "{game} on osa {site} -peliä, joka on ilmainen avoimen lähdekoodin selainpeli.",
-  shareImageAlt: "Domino Poker -pöytä kesken kierroksen: neljä dominokättä vihreän pöydän ympärillä, tikki keskellä, kierroksen tulostaulu ja Domino Poker -tunnus."
+  shareImageAlt: "Classic Domino -pöytä kesken kierroksen: laattarivi keskellä, pelaajan käsi alareunassa, pistetaulu avoimine päineen ja Classic Domino -tunnus.",
+  tableImageAlt: "Classic Domino -pöytä kolmea bottia vastaan: kuusi laattaa rivissä keskellä, pelaajan käsi alareunassa pelattavat laatat korostettuina ja pistetaulu, joka näyttää avoimet päät.",
+  tableImageCaption: "Pöytä: rivi kasvaa molemmista päistään, ja pistetaulu näyttää, mitä numeroita voi pelata seuraavaksi."
 } as const satisfies ClassicPageMessages;

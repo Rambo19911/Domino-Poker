@@ -8,5 +8,7 @@ export const hu = {
   contents: "Tartalom",
   play: "Játssz a {game} játékkal",
   footer: "A {game} a {site} része, amely ingyenes, nyílt forráskódú böngészős játék.",
-  shareImageAlt: "A Domino Poker asztala egy kör közepén: négy dominókéz egy zöld asztal körül, az ütés középen, a kör eredménytáblája és a Domino Poker emblémája."
+  shareImageAlt: "Egy Classic Domino asztal a kör közepén: a kövek sora középen, a játékos keze alul, a ponttábla a nyitott végekkel és a Classic Domino emblémája.",
+  tableImageAlt: "Egy Classic Domino asztal három gép ellen: hat kő egy sorban középen, alul a játékos keze a kijátszható kövek kiemelésével, és a ponttábla, amely a nyitott végeket mutatja.",
+  tableImageCaption: "Az asztal: a sor mindkét végén nő, a ponttábla pedig megmutatja, mely számokat lehet legközelebb letenni."
 } as const satisfies ClassicPageMessages;

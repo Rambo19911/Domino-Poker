@@ -8,5 +8,7 @@ export const it = {
   contents: "Indice",
   play: "Gioca a {game}",
   footer: "{game} fa parte di {site}, un gioco per browser gratuito e open source.",
-  shareImageAlt: "Il tavolo di Domino Poker a metà mano: quattro mani di domino attorno a un tavolo verde, la presa al centro, il tabellone della mano e l'emblema di Domino Poker."
+  shareImageAlt: "Un tavolo di Classic Domino a metà round: la fila di tessere al centro, la mano del giocatore in basso, il tabellone con le estremità aperte e l'emblema di Classic Domino.",
+  tableImageAlt: "Un tavolo di Classic Domino contro tre bot: sei tessere in fila al centro, la mano del giocatore in basso con le tessere giocabili evidenziate e il tabellone che mostra le estremità aperte.",
+  tableImageCaption: "Il tavolo: la fila cresce da entrambe le estremità e il tabellone mostra quali numeri si possono giocare dopo."
 } as const satisfies ClassicPageMessages;

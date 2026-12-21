@@ -32,6 +32,7 @@
 // vairāki apgalvojumi ir kļūdaini vai pārspīlēti (piem. “četri viena skaita kauliņi
 // nozīmē, ka diviem pretiniekiem tā nav” — patiesībā garantē tikai vienu).
 
+import { SCREENSHOT_FILES, type PublicImage } from "./publicScreenshots";
 import { GITHUB_REPO_URL, type IndexedLocale } from "./site";
 
 export interface HowToPlayStep {
@@ -62,26 +63,10 @@ export interface HomeContent {
   readonly galleryHeading: string;
 }
 
-/** Ekrānattēls ar lokalizētu `alt` un redzamu parakstu. */
-export interface PublicImage {
-  readonly slug: string;
-  readonly width: number;
-  readonly height: number;
-  /** Apraksts tiem, kas attēlu neredz. Nedublē redzamo parakstu. */
-  readonly alt: string;
-  /** Redzams paskaidrojošs teksts zem attēla. */
-  readonly caption: string;
-}
+/** The home page's screenshots, in the order it shows them. */
+const HOME_SCREENSHOTS = [SCREENSHOT_FILES.lobby, SCREENSHOT_FILES.bidding, SCREENSHOT_FILES.trick] as const;
 
-// Ģeometrija ir valodneatkarīga, tāpēc glabāta VIENU reizi: ja izmēri būtu pa valodām,
-// tie laika gaitā atšķirtos. Faili: `public/images/<slug>-800.webp` un `-1440.webp`.
-const SCREENSHOT_FILES = [
-  { slug: "domino-poker-single-player-lobby", width: 1440, height: 971 },
-  { slug: "domino-poker-bidding-phase", width: 1440, height: 791 },
-  { slug: "domino-poker-trick-play", width: 1440, height: 757 }
-] as const;
-
-type ScreenshotSlug = (typeof SCREENSHOT_FILES)[number]["slug"];
+type ScreenshotSlug = (typeof HOME_SCREENSHOTS)[number]["slug"];
 type ScreenshotText = { readonly alt: string; readonly caption: string };
 
 // Atslēgots pēc `slug`, nevis pēc secības: ja masīvu pārkārtotu, indeksu sapārošana
@@ -89,7 +74,7 @@ type ScreenshotText = { readonly alt: string; readonly caption: string };
 const SCREENSHOT_TEXT: Record<IndexedLocale, Readonly<Record<ScreenshotSlug, ScreenshotText>>> = {
   en: {
     "domino-poker-single-player-lobby": {
-      alt: "The Domino Poker lobby with the single-player and multiplayer dial, a round counter set to seven, and the player profile panel.",
+      alt: "The Domino Poker lobby: the single-player and multiplayer wheel around the game's coin with the round counter at seven, the Weekly Cup plate with its countdown on the left, and the Classic Domino plate above the player's profile on the right.",
       caption:
         "The lobby: pick single player or multiplayer, and choose how many rounds the match lasts."
     },
@@ -99,14 +84,14 @@ const SCREENSHOT_TEXT: Record<IndexedLocale, Readonly<Record<ScreenshotSlug, Scr
         "Bidding: every player commits to a number of tricks, from 0 to 7, before the first tile is played."
     },
     "domino-poker-trick-play": {
-      alt: "A single-player table mid-trick, showing the trump marker, two played tiles in the centre and the player's own tiles along the bottom.",
+      alt: "A single-player table mid-trick: three played tiles in the centre under the number that has to be followed, and the player's own tiles along the bottom with the playable ones lit.",
       caption:
-        "Trick play: the trump is marked in the centre, and your own tiles stay visible along the bottom edge."
+        "Trick play: the number to follow stands above the played tiles, and the tiles you may play light up in your hand."
     }
   },
   lv: {
     "domino-poker-single-player-lobby": {
-      alt: "Domino Poker lobijs ar viena spēlētāja un daudzspēlētāju izvēles ripu, raundu skaitītāju uz septiņiem un spēlētāja profila paneli.",
+      alt: "Domino Poker lobijs: viena spēlētāja un daudzspēlētāju ripa ap spēles monētu ar raundu skaitītāju uz septiņiem, kreisajā pusē Weekly Cup plāksne ar laika atskaiti, labajā — Classic Domino plāksne virs spēlētāja profila.",
       caption:
         "Lobijs: izvēlies viena spēlētāja vai daudzspēlētāju režīmu un to, cik raundu ilgs partija."
     },
@@ -116,16 +101,16 @@ const SCREENSHOT_TEXT: Record<IndexedLocale, Readonly<Record<ScreenshotSlug, Scr
         "Solīšana: katrs spēlētājs pirms pirmā kauliņa piesaka stiķu skaitu no 0 līdz 7."
     },
     "domino-poker-trick-play": {
-      alt: "Viena spēlētāja galds stiķa vidū: centrā redzama trumpja atzīme un divi izspēlēti kauliņi, bet gar apakšmalu — spēlētāja paša kauliņi.",
+      alt: "Viena spēlētāja galds stiķa vidū: centrā trīs izspēlēti kauliņi zem skaitļa, kas jāliek, bet gar apakšmalu — spēlētāja paša kauliņi ar izceltiem liekamajiem.",
       caption:
-        "Stiķu izspēle: trumpis ir atzīmēts centrā, un tavi kauliņi paliek redzami gar apakšmalu."
+        "Stiķu izspēle: virs izspēlētajiem kauliņiem redzams skaitlis, kas jāliek, un tavā rokā izceļas kauliņi, kurus drīksti likt."
     }
   }
 };
 
 export function getScreenshots(locale: IndexedLocale): readonly PublicImage[] {
   const texts = SCREENSHOT_TEXT[locale];
-  return SCREENSHOT_FILES.map((file) => ({ ...file, ...texts[file.slug] }));
+  return HOME_SCREENSHOTS.map((file) => ({ ...file, ...texts[file.slug] }));
 }
 
 

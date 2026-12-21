@@ -12,6 +12,7 @@ import {
   getStrategy
 } from "../lib/publicContent";
 import { getPublicChrome } from "../lib/publicNav";
+import { SCREENSHOT_FILES, SCREENSHOT_WIDTHS } from "../lib/publicScreenshots";
 import { PUBLIC_PAGES } from "../lib/publicPages";
 import { GITHUB_REPO_URL, INDEXED_LOCALES } from "../lib/site";
 
@@ -229,10 +230,20 @@ describe("Ekrānattēli", () => {
     }
   });
 
+  it("the site declares the screenshots of the home page, and one of the Classic Domino table", () => {
+    expect(Object.keys(SCREENSHOT_FILES)).toEqual(["lobby", "bidding", "trick", "classicTable"]);
+    expect(getScreenshots("en").map((image) => image.slug)).toEqual([
+      SCREENSHOT_FILES.lobby.slug,
+      SCREENSHOT_FILES.bidding.slug,
+      SCREENSHOT_FILES.trick.slug
+    ]);
+    expect([...SCREENSHOT_WIDTHS]).toEqual([800, 1440]);
+  });
+
   it("visi atsauktie faili tiešām eksistē public/images mapē", () => {
     // Bez šī trūkstošs attēls parādītos tikai produkcijā kā salauzta bilde.
-    for (const image of getScreenshots("en")) {
-      for (const width of [800, 1440]) {
+    for (const image of Object.values(SCREENSHOT_FILES)) {
+      for (const width of SCREENSHOT_WIDTHS) {
         const path = new URL(
           `../public/images/${image.slug}-${width}.webp`,
           import.meta.url
@@ -246,10 +257,11 @@ describe("Ekrānattēli", () => {
     // `width`/`height` novērš izkārtojuma lēkāšanu (CLS) tikai tad, ja tie ir patiesi.
     // Tāpēc izmēri tiek nolasīti no pašu WebP failu galvenēm: ja kāds pārģenerē attēlus
     // citā izmērā un aizmirst atjaunot konstantes, šis tests krīt.
-    for (const image of getScreenshots("en")) {
+    // Every declared screenshot, whichever page shows it.
+    for (const image of Object.values(SCREENSHOT_FILES)) {
       const declaredRatio = image.width / image.height;
 
-      for (const variant of [800, 1440]) {
+      for (const variant of SCREENSHOT_WIDTHS) {
         const path = new URL(`../public/images/${image.slug}-${variant}.webp`, import.meta.url);
         const bytes = readFileSync(path);
         const label = `${image.slug}-${variant}`;

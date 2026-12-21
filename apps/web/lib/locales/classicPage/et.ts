@@ -8,5 +8,7 @@ export const et = {
   contents: "Sisukord",
   play: "Mängi mängu {game}",
   footer: "{game} on osa mängust {site} — tasuta avatud lähtekoodiga brauserimängust.",
-  shareImageAlt: "Mängu Domino Poker laud keset ringi: neli doominokätt rohelise laua ümber, tihi keskel, ringi tulemustabel ja mängu Domino Poker embleem."
+  shareImageAlt: "Classic Domino laud keset vooru: kivide rida keskel, mängija käsi all servas, punktitabel rea avatud otstega ja Classic Domino embleem.",
+  tableImageAlt: "Classic Domino laud kolme boti vastu: kuus kivi reas laua keskel, mängija käsi all servas, käidavad kivid esile tõstetud, ja punktitabel, mis näitab rea avatud otsi.",
+  tableImageCaption: "Laud: rida kasvab mõlemast otsast ja punktitabel näitab, milliseid numbreid saab järgmisena käia."
 } as const satisfies ClassicPageMessages;

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { PublicFigure } from "../../../../components/public/PublicFigure";
 import { PublicPageShell } from "../../../../components/public/PublicPageShell";
 import { classicPageTexts } from "../../../../lib/classic/pageTexts";
 import type { ClassicRuleBlock } from "../../../../lib/classic/rulesDoc";
@@ -48,6 +49,8 @@ export default async function ClassicRulesPage({
           ))}
         </ol>
       </nav>
+
+      <PublicFigure image={page.table} />
 
       {page.sections.map((section) => (
         <section className="publicSection publicSubSection" id={section.id} key={section.id}>

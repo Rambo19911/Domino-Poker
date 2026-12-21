@@ -1,5 +1,3 @@
-import { OG_IMAGE } from "../../site";
-
 /**
  * The public Classic Domino rules page's own texts, English. This file defines
  * the keys: every other language has the same keys, with the same placeholders.
@@ -16,7 +14,10 @@ import { OG_IMAGE } from "../../site";
  *   at and the page the points one chooses from, `{min}` to `{max}`.
  * - `{game}` is "Classic Domino" and `{site}` "Domino Poker": neither name is translated.
  * - No text has a number in it. The page's numbers come from the configuration.
- * - `shareImageAlt` says what the site's one sharing image shows (`OG_IMAGE`).
+ * - `shareImageAlt` says what the page's sharing image shows (`SHARING_IMAGES.classic`),
+ *   `tableImageAlt` what the screenshot in the page shows (`SCREENSHOT_FILES.classicTable`),
+ *   and `tableImageCaption` is the visible line under that screenshot. They describe
+ *   the pictures as they are: change them when the pictures are taken anew.
  */
 export const en = {
   title: "Classic Domino Rules — How to Play Block Dominoes Online",
@@ -26,5 +27,7 @@ export const en = {
   contents: "Contents",
   play: "Play {game}",
   footer: "{game} is part of {site}, a free, open-source browser game.",
-  shareImageAlt: OG_IMAGE.alt.en
+  shareImageAlt: "A Classic Domino table mid-round: the line of tiles in the centre, the player's hand along the bottom, the scoreboard with the open ends, and the Classic Domino emblem.",
+  tableImageAlt: "A Classic Domino table against three bots: six tiles laid in a line across the centre, the player's hand along the bottom with the playable tiles lit, and the scoreboard showing the open ends.",
+  tableImageCaption: "The table: the line grows from both ends, and the scoreboard shows which numbers can be played next."
 } as const;

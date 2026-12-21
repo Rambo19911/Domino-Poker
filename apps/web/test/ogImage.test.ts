@@ -44,7 +44,7 @@ function jpegSize(bytes: Buffer): { width: number; height: number } {
 
 describe("kopīgošanas attēli", () => {
   it("the site declares the game's own image, and one for each game beside it", () => {
-    expect(Object.keys(SHARING_IMAGES)).toEqual(["poker"]);
+    expect(Object.keys(SHARING_IMAGES)).toEqual(["poker", "classic"]);
     expect(new Set(IMAGES.map(([, image]) => image.path)).size).toBe(IMAGES.length);
   });
 
@@ -109,5 +109,17 @@ describe("publisko lapu og:image", () => {
       expect(doc.image.path).toBe(SHARING_IMAGES.poker.path);
       if (isIndexedLocale(doc.locale)) expect(doc.image.alt).toBe(OG_IMAGE.alt[doc.locale]);
     }
+  });
+
+  it("Classic Domino's rules page shares the Classic Domino table, described in each of its languages in that language's own words", () => {
+    const rules = EVERY_DOCUMENT.filter((doc) => doc.page === "classicRules");
+    expect(rules).toHaveLength(21);
+    for (const doc of rules) {
+      expect(doc.image.path, doc.locale).toBe("/images/classic-domino-open-graph.jpg");
+      expect(doc.image.alt, doc.locale).toContain("Classic Domino");
+      // The picture has no Domino Poker in it: neither the table nor the emblem.
+      expect(doc.image.alt, doc.locale).not.toContain("Domino Poker");
+    }
+    expect(new Set(rules.map((doc) => doc.image.alt)).size).toBe(rules.length);
   });
 });

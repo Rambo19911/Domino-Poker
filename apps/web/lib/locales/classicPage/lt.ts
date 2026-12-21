@@ -8,5 +8,7 @@ export const lt = {
   contents: "Turinys",
   play: "Žaisti {game}",
   footer: "{game} yra {site} dalis — nemokamo atvirojo kodo naršyklės žaidimo.",
-  shareImageAlt: "Domino Poker stalas raundo viduryje: keturios domino rankos aplink žalią stalą, kirtis centre, raundo rezultatų lentelė ir Domino Poker emblema."
+  shareImageAlt: "Classic Domino stalas raundo viduryje: kauliukų eilė centre, žaidėjo kauliukai apačioje, taškų lentelė su atvirais eilės galais ir Classic Domino emblema.",
+  tableImageAlt: "Classic Domino stalas prieš tris botus: šeši kauliukai eilėje stalo centre, žaidėjo kauliukai apačioje su paryškintais tinkamais kauliukais ir taškų lentelė, rodanti atvirus eilės galus.",
+  tableImageCaption: "Stalas: eilė auga iš abiejų galų, o taškų lentelė rodo, kuriuos skaičius galima dėti toliau."
 } as const satisfies ClassicPageMessages;

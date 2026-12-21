@@ -8,5 +8,7 @@ export const pl = {
   contents: "Spis treści",
   play: "Zagraj w {game}",
   footer: "{game} jest częścią {site} — darmowej gry przeglądarkowej o otwartym kodzie źródłowym.",
-  shareImageAlt: "Stół Domino Poker w trakcie rundy: cztery ręce domina wokół zielonego stołu, lewa pośrodku, tabela wyników rundy i emblemat Domino Poker."
+  shareImageAlt: "Stół Classic Domino w trakcie rundy: rząd kostek na środku, ręka gracza na dole, tablica wyników z wolnymi końcami i emblemat Classic Domino.",
+  tableImageAlt: "Stół Classic Domino przeciwko trzem botom: sześć kostek w rzędzie na środku, ręka gracza na dole z podświetlonymi kostkami, które można zagrać, oraz tablica wyników pokazująca wolne końce.",
+  tableImageCaption: "Stół: rząd rośnie z obu końców, a tablica wyników pokazuje, które liczby można zagrać w następnej kolejności."
 } as const satisfies ClassicPageMessages;
