@@ -40,7 +40,13 @@ export type LedgerReason =
   // are built in `cup/cupLedger.ts`, nowhere else.
   | "cup_entry"
   | "cup_refund"
-  | "cup_prize";
+  | "cup_prize"
+  // Classic Domino (docs/backend/classic-domino/07-money-failures-security.md, "Atslēgas").
+  // A seat's fee and its refund share one `ref`, the seat taking's `entryId`, never reused;
+  // a prize has `ref` = `<matchId>:<seat>`. The refs are built in `classic/classicLedger.ts`.
+  | "classic_entry"
+  | "classic_refund"
+  | "classic_payout";
 
 /**
  * Iemesli, ko drīkst rakstīt caur `applyLedger` (VIENA kustība). Slotu iemesli ir

@@ -882,3 +882,18 @@ describe("the conductor's side", () => {
     expect(clients[0]!.table()!.view.game.currentRound).toBe(2);
   });
 });
+
+describe("whether an account plays at a cup table (J19: Classic asks before it seats anyone)", () => {
+  it("is yes from the moment its table opens until the table is gone, and no for anyone else", () => {
+    const world = new NetWorld();
+    expect(world.tables.isSeated("ann")).toBe(false);
+
+    const key = world.open({ people: ["ann", "ben", null, null] });
+
+    expect(world.tables.isSeated("ann")).toBe(true);
+    expect(world.tables.isSeated("ben")).toBe(true);
+    expect(world.tables.isSeated("cid")).toBe(false);
+    world.tables.dispose(key);
+    expect(world.tables.isSeated("ann")).toBe(false);
+  });
+});

@@ -186,6 +186,21 @@ describe("a capability named in HELLO", () => {
     expect(extension.linkOf(guest).displayId).toBe(welcomed.displayId);
   });
 
+  it("says which client the connection is: the same id when that client comes back, so a guest can be known again", async () => {
+    const extension = new RecordingExtension();
+    const net = makeNet(extension);
+
+    const first = await connect(net, "c1", { clientId: "device-7", capabilities: ["notes1"] });
+    first.close();
+    net.gateway.close(first);
+    const again = await connect(net, "c2", { clientId: "device-7", reconnectToken: "token", capabilities: ["notes1"] });
+    const other = await connect(net, "c3", { clientId: "device-8", capabilities: ["notes1"] });
+
+    expect(extension.linkOf(first).clientId).toBe("device-7");
+    expect(extension.linkOf(again).clientId).toBe("device-7");
+    expect(extension.linkOf(other).clientId).toBe("device-8");
+  });
+
   it("a guest is handed over too, as nobody", async () => {
     const extension = new RecordingExtension();
     const net = makeNet(extension);

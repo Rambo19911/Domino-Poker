@@ -709,6 +709,7 @@ export class WebSocketGateway implements GatewayHub {
   ): void {
     const link: ExtensionLink = {
       connectionId: ctx.conn.id,
+      clientId: identity.playerId,
       userId: identity.userId,
       displayId: identity.displayId,
       send: (payload) => {

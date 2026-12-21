@@ -233,6 +233,43 @@ export class WalletService {
   }
 
   /**
+   * Classic Domino: the fee of one seat taking (`ref` = its `entryId`, built by
+   * `classic/classicLedger.ts`). Taken only if the balance covers it; asking
+   * again for the same taking takes nothing more.
+   */
+  async debitClassicEntry(
+    userId: string,
+    entryId: string,
+    fee: number
+  ): Promise<{ ok: true; balance: number } | { ok: false; reason: "insufficient" }> {
+    const result = await this.coins.applyLedger({
+      id: this.createId(),
+      userId,
+      delta: -fee,
+      reason: "classic_entry",
+      ref: entryId,
+      minBalance: 0,
+      now: this.clock()
+    });
+    return result.ok ? { ok: true, balance: result.balance } : result;
+  }
+
+  /** Returns a Classic seat taking's fee (same `ref` as its debit), once. Returns the balance afterwards. */
+  async refundClassicEntry(userId: string, entryId: string, fee: number): Promise<number> {
+    return this.creditOnce(userId, "classic_refund", entryId, fee);
+  }
+
+  /** Pays a Classic prize (`ref` = `<matchId>:<seat>`), once. Returns the balance afterwards. */
+  async payClassicPrize(userId: string, ref: string, amount: number): Promise<number> {
+    return this.creditOnce(userId, "classic_payout", ref, amount);
+  }
+
+  private async creditOnce(userId: string, reason: "classic_refund" | "classic_payout", ref: string, amount: number): Promise<number> {
+    const result = await this.coins.applyLedger({ id: this.createId(), userId, delta: amount, reason, ref, now: this.clock() });
+    return result.ok ? result.balance : this.coins.getBalance(userId);
+  }
+
+  /**
    * Reģistrē, ka `entryId` iemaksa tiek turēta istabai `roomId` (sauc PĒC veiksmīga
    * debeta un sēdvietas ieņemšanas). No šī brīža iemaksa ir aizsargāta: ja process
    * nomirst, pirms tā ir atmaksāta vai mačs noslēgts, `refundOrphanedEntries` to atdod.

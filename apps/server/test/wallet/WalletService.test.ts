@@ -247,6 +247,30 @@ describe("WalletService", () => {
     });
   });
 
+  describe("Classic Domino fees and prizes", () => {
+    const ENTRY = "room-1:e0:s0";
+
+    it("takes a seat's fee once, however often it is asked for, and nothing it cannot cover", async () => {
+      await wallet.grantSignupBonus("u1"); // 5000
+      expect(await wallet.debitClassicEntry("u1", ENTRY, 300)).toEqual({ ok: true, balance: 4700 });
+      expect(await wallet.debitClassicEntry("u1", ENTRY, 300)).toEqual({ ok: true, balance: 4700 });
+      expect(await wallet.debitClassicEntry("u1", "room-1:e1:s0", 4701)).toEqual({ ok: false, reason: "insufficient" });
+      expect(await storage.listLedgerRefs("u1", "classic_entry")).toEqual([ENTRY]);
+      expect(await storage.getBalance("u1")).toBe(4700);
+    });
+
+    it("returns a seat's fee once under the same key, and pays a prize once per match and seat", async () => {
+      await wallet.grantSignupBonus("u1");
+      await wallet.debitClassicEntry("u1", ENTRY, 300);
+      expect(await wallet.refundClassicEntry("u1", ENTRY, 300)).toBe(5000);
+      expect(await wallet.refundClassicEntry("u1", ENTRY, 300)).toBe(5000);
+      expect(await wallet.payClassicPrize("u1", "room-1:m1:0", 840)).toBe(5840);
+      expect(await wallet.payClassicPrize("u1", "room-1:m1:0", 840)).toBe(5840);
+      expect(await storage.listLedgerRefs("u1", "classic_refund")).toEqual([ENTRY]);
+      expect(await storage.listLedgerRefs("u1", "classic_payout")).toEqual(["room-1:m1:0"]);
+    });
+  });
+
   describe("settleSlotSpin", () => {
     const input = {
       userId: "u1",

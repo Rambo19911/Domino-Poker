@@ -34,6 +34,13 @@ export interface GatewayExtension {
 /** One connection, as an extension holds it. The same object from `connected` to `disconnected`. */
 export interface ExtensionLink {
   readonly connectionId: string;
+  /**
+   * The client the connection is: HELLO `clientId`, held by its reconnect token,
+   * so it is the same each time that client comes back. It is how a guest is
+   * known again. A client picks its own id, so it is never an account's: who
+   * the connection signed in as is `userId`.
+   */
+  readonly clientId: string;
   /** The account the connection signed in as; a guest has none. */
   readonly userId: string | undefined;
   /**
