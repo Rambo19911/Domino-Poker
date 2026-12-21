@@ -43,8 +43,12 @@
     var(--overlay);
 }
 
+/* The bar is a part of the page, at the top of the shell: where the lobby is taller than
+   the window (on every phone; by 44 px at 1280x720) it scrolls away with the page. Held
+   to the window instead, it stood over the coin, the plates and the profile that
+   scrolled under it. */
 .lobbyTopBar {
-  position: fixed;
+  position: absolute;
   top: 20px;
   left: 20px;
   right: 20px;
@@ -54,6 +58,13 @@
   justify-content: flex-end;
   gap: 16px;
   pointer-events: none;
+}
+
+/* A layer open over the lobby (the cup's arena) holds to the window, the page under it
+   does not scroll, and the bar stays usable above the layer: there it holds to the
+   window too, wherever the page was scrolled to when the layer opened. */
+.lobbyShell[data-cup-open] .lobbyTopBar {
+  position: fixed;
 }
 
 .lobbySettingsButton {

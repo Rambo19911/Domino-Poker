@@ -42,13 +42,16 @@
 
 @media (max-width: 820px), (max-height: 680px) {
   .lobbyShell {
+    /* The one column of the mobile version: its buttons, and the links under them
+       (`.lobbyAbout`, public-pages.css), are this wide. */
+    --lobby-column: min(430px, 100%);
     place-items: center;
     overflow: auto;
     padding: 88px 20px 40px;
   }
 
   .lobbyContent {
-    width: min(430px, 100%);
+    width: var(--lobby-column);
   }
 
   .modeWheel {

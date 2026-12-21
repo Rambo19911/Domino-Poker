@@ -219,7 +219,8 @@
 
 /* Lobija informācijas bloks: redzams apraksts + saites uz publisko sadaļu (plāna 8.3).
    Dzīvo šeit, nevis `lobby.css`, jo tas ir publiskā slāņa daļa, ne spēles vadīklas.
-   Apzināti NEIZMANTO slēpšanu — teksts un saites ir redzamas visos izmēros. */
+   Saites ir redzamas visos izmēros; apraksts — darbvirsmas lobijā (mobilajā versijā
+   tas netiek zīmēts, sk. zemāk). */
 /* Piestiprināts `.lobbyShell` apakšā (tā ir `position: relative`), lai centrēto
    `.lobbyContent` neizstumtu ārpus skata — sk. komentāru `LobbyScreen.tsx`.
    `.lobbyShell` apakšējais padding ir attiecīgi palielināts, lai bloks nepārklātu
@@ -276,10 +277,22 @@
    tulkojumiem un teksta tālummaiņu nekā absolūti pozicionēta josla virs
    samazinātas rezerves. */
 @media (max-width: 820px), (max-height: 680px) {
+  /* As wide as the buttons above it, with their side margins: the links wrap in the
+     whole column, not in one 32 px narrower. */
   .lobbyAbout {
     position: static;
+    width: var(--lobby-column);
     margin-top: 1.25rem;
-    padding-bottom: 1.25rem;
+    padding: 0 0 1.25rem;
+  }
+
+  /* The mobile version has the links alone (the owner's decision): four lines of
+     description in a phone's column made the lobby a screen taller. The paragraph is
+     simply not drawn here, `display: none`: no reader of this layout gets it, a screen
+     reader and a crawler that renders a phone included. It stays in the HTML, and the
+     desktop lobby shows it. */
+  .lobbyAboutText {
+    display: none;
   }
 }
 
