@@ -3,7 +3,7 @@ import type { classic } from "@domino-poker/shared";
 
 import type { TableRefusal } from "./classicTable.js";
 import type { MatchRecord, PlannedPayout } from "./ClassicStore.js";
-import type { Seat } from "./room.js";
+import type { Seat, Seats } from "./room.js";
 import type { MatchPlayer } from "./roomEvents.js";
 
 /**
@@ -22,7 +22,7 @@ export interface MatchStart {
   readonly matchId: string;
   readonly seed: string;
   readonly target: number;
-  readonly players: readonly MatchPlayer[];
+  readonly players: Seats<MatchPlayer>;
 }
 
 /** A person's move as their client sent it, on the turn it saw. */

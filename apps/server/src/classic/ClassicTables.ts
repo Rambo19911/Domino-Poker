@@ -8,6 +8,7 @@ import { openTable, tableStep, wakeAt, type Control, type Table, type TableInput
 import { tableView } from "./classicTableView.js";
 import type { MatchRecord, PlannedPayout } from "./ClassicStore.js";
 import type { Seat, Seats } from "./room.js";
+import { mapSeats } from "./roomParts.js";
 import type { MatchPlayer } from "./roomEvents.js";
 
 /**
@@ -31,7 +32,7 @@ export interface ClassicTablesDeps {
 
 interface LiveTable {
   readonly roomId: string;
-  readonly players: readonly MatchPlayer[];
+  readonly players: Seats<MatchPlayer>;
   readonly timer: TurnTimerScheduler;
   table: Table;
 }
@@ -45,13 +46,12 @@ export class ClassicTables implements ClassicMatches {
 
   start(match: MatchStart): void {
     this.forget(match.roomId);
-    const control = (at: Seat): Control => (match.players[at]?.kind === "human" ? "player" : "bot");
-    const controls: Seats<Control> = [control(0), control(1), control(2), control(3)];
+    const controls = mapSeats(match.players, (player): Control => (player.kind === "human" ? "player" : "bot"));
     const opened = openTable({ matchId: match.matchId, setup: { seed: match.seed, target: match.target }, controls }, this.deps.clock(), this.deps.times);
     const live: LiveTable = { roomId: match.roomId, players: match.players, timer: this.deps.createScheduler(), table: opened.table };
     this.tables.set(match.matchId, live);
     this.lastOf.set(match.roomId, match.matchId);
-    this.after(live, opened);
+    this.after(live, opened, true);
   }
 
   botTakesOver(matchId: string, seat: Seat): void {
@@ -113,15 +113,15 @@ export class ClassicTables implements ClassicMatches {
       return undefined;
     }
     const step = tableStep(live.table, input, this.deps.clock(), this.deps.times);
-    this.after(live, step);
+    // Nothing happened (a refused move, a wake-up too early) unless the table is a new one.
+    this.after(live, step, step.table !== live.table);
     return step;
   }
 
-  /** The table is now `step.table`: everyone is told what changed, the timer is set, and the room hears of the end. */
-  private after(live: LiveTable, step: TableStep): void {
-    const before = live.table;
+  /** The table is now `step.table`: everyone is told if it `changed`, the timer is set, and the room hears of the end. */
+  private after(live: LiveTable, step: TableStep, changed: boolean): void {
     live.table = step.table;
-    if (step.events.length > 0 || step.table !== before) {
+    if (changed) {
       this.tell(live, step.events);
     }
     const matchId = step.table.matchId;

@@ -1,4 +1,5 @@
 import type { MatchCancel, MatchSettlement } from "./ClassicStore.js";
+import type { Seats } from "./room.js";
 import type { Effect, MatchPlayer } from "./roomEvents.js";
 
 /**
@@ -25,7 +26,7 @@ export type Action =
       readonly target: number;
       readonly pot: number;
       readonly entryIds: readonly string[];
-      readonly players: readonly MatchPlayer[];
+      readonly players: Seats<MatchPlayer>;
     }
   | { readonly kind: "settle"; readonly settlement: MatchSettlement }
   | { readonly kind: "cancel"; readonly cancel: MatchCancel };

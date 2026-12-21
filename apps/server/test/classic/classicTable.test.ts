@@ -134,6 +134,18 @@ describe("the turn clock runs out (R13, K7)", () => {
     expect(moved.events[0]).toMatchObject({ type: "PLAYED", seat, source: "player" });
     expect(moved.table.seats[seat].timeouts).toBe(0);
   });
+
+  it("one who went away and came back starts the count afresh: the timeouts before do not add to the ones after", () => {
+    const opened = open();
+    const seat = turnOf(opened.table);
+    const counted = runWhile(opened, T0, (table) => table.seats[seat].timeouts < MARK - 1);
+    const away = step(counted.table, { type: "CONTROL", seat, control: "away" }, counted.now);
+    const back = step(away.table, { type: "CONTROL", seat, control: "player" }, counted.now);
+    expect(back.table.seats[seat]).toEqual({ control: "player", timeouts: 0 });
+    // MARK - 1 more of their own clocks run out: still not marked.
+    const again = runWhile(back, counted.now, (table) => table.seats[seat].timeouts < MARK - 1);
+    expect(tableView(again.table, null).autopilot[seat]).toBe(false);
+  });
 });
 
 describe("bots, leavers' bots and the autopilot (J3, J9, J15)", () => {

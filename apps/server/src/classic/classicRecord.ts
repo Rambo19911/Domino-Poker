@@ -3,6 +3,7 @@ import type { Seat } from "@domino-poker/core/classic";
 import { payoutRef } from "./classicLedger.js";
 import type { Control, Table } from "./classicTable.js";
 import type { MatchRecord, PlannedPayout, SeatOutcome, SeatResult, StatsDelta } from "./ClassicStore.js";
+import type { Seats } from "./room.js";
 import type { MatchPlayer } from "./roomEvents.js";
 import { SEATS } from "./roomParts.js";
 
@@ -18,14 +19,14 @@ import { SEATS } from "./roomParts.js";
 
 const OUTCOMES: Readonly<Record<Control, SeatOutcome>> = { player: "finished", bot: "left", away: "absent" };
 
-export function matchRecord(table: Table, players: readonly MatchPlayer[], payouts: readonly PlannedPayout[]): MatchRecord {
+export function matchRecord(table: Table, players: Seats<MatchPlayer>, payouts: readonly PlannedPayout[]): MatchRecord {
   const phase = table.game.phase;
   if (phase.kind !== "matchOver") {
     throw new Error(`[classic] match ${table.matchId} is not over: it has no record yet`);
   }
   const seats = SEATS.map((at) => {
     const place = { seat: at, place: phase.standings.indexOf(at) + 1, points: table.game.totals[at], roundsWon: roundsWon(table, at) };
-    return seatResult(place, players[at]!, OUTCOMES[table.seats[at].control], prizeOf(table.matchId, at, payouts));
+    return seatResult(place, players[at], OUTCOMES[table.seats[at].control], prizeOf(table.matchId, at, payouts));
   });
   return { moves: table.moves, seats, rated: players.every((player) => player.kind === "human" && player.registered) };
 }

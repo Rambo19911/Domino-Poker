@@ -212,10 +212,14 @@ describe("a move once, and only on its turn (K12)", () => {
     const eve = people[4]!;
     const roomId = await matchOf(world, people, ["human", "human", "human", "human"]);
     eve.view(roomId);
+    await world.settle();
+    // One who starts watching mid-match is shown the table at once, as a spectator sees it.
+    expect(eve.tables()).toEqual([expect.objectContaining({ type: "CLASSIC_STATE", you: null, table: world.live!.view(`${roomId}:m1`, null) })]);
     await world.playOut(roomId, people.slice(0, 4), () => people.some((client) => firstLegal(client) !== undefined), () => undefined);
     const mover = people.find((client) => firstLegal(client) !== undefined)!;
     const move = firstLegal(mover)!;
     const before = lastEvents(eve).length;
+    const frames = eve.tables().length;
 
     mover.play(roomId, move.turnId, move.tile, move.end);
     mover.play(roomId, move.turnId, move.tile, move.end);
@@ -224,6 +228,8 @@ describe("a move once, and only on its turn (K12)", () => {
 
     expect(lastEvents(eve).slice(before)[0]).toBe("PLAYED");
     expect(lastEvents(eve).slice(before).filter((type) => type === "PLAYED")).toHaveLength(1);
+    // A refused move changes nothing, so nobody is told anything of it.
+    expect(eve.tables()).toHaveLength(frames + 1);
     expect(mover.errors()).toEqual(["stale_turn"]);
     expect(eve.errors()).toEqual(["not_playing"]);
   });
@@ -239,8 +245,14 @@ describe("the room's chat (J6, J20)", () => {
     ben!.sit(roomId, 1);
     eve!.view(roomId);
     await world.settle();
+    // No lines yet: one who comes in is sent no chat at all.
+    expect(eve!.types()).not.toContain("CLASSIC_CHAT");
 
     ann!.chat(roomId, "  gl hf  ");
+    await world.settle();
+    // One who comes in now is sent the line so far.
+    fay!.view(roomId);
+    expect(fay!.classic().filter((frame) => frame.type === "CLASSIC_CHAT")).toMatchObject([{ messages: [{ text: "gl hf", author: { name: "ann", seat: 0 } }] }]);
     eve!.chat(roomId, "go ben");
     guest.chat(roomId, "hi");
     lou!.chat(roomId, "let me in");
@@ -252,15 +264,13 @@ describe("the room's chat (J6, J20)", () => {
       { text: "gl hf", author: { name: "ann", seat: 0 } },
       { text: "go ben", author: { name: "eve", seat: null } }
     ];
-    for (const client of [ann!, ben!, eve!, guest]) expect(client.lines(), client.id).toMatchObject(lines);
+    for (const client of [ann!, ben!, eve!, fay!, guest]) expect(client.lines(), client.id).toMatchObject(lines);
     expect(lou!.lines()).toEqual([]);
     expect(guest.errors()).toEqual(["guests_cannot_chat"]);
     expect(lou!.errors()).toEqual(["not_playing"]);
     expect(ann!.errors()).toEqual(["chat_rate_limited"]);
     expect(JSON.stringify(ann!.lines())).not.toContain("userId");
 
-    fay!.view(roomId);
-    expect(fay!.lines()).toMatchObject(lines);
 
     // At the table too, the lines reach everyone; three seconds on ann writes again.
     ann!.say({ type: "CLASSIC_ADD_BOT", roomId, seat: 3 });
@@ -269,10 +279,56 @@ describe("the room's chat (J6, J20)", () => {
     ann!.chat(roomId, "good luck");
     await world.settle();
     for (const client of [ann!, ben!, eve!, fay!, guest]) expect(client.lines().at(-1), client.id).toMatchObject({ text: "good luck", author: { seat: 0 } });
+    // A spectator's line at the table is heard by all and does not touch any seat.
+    eve!.chat(roomId, "nice");
+    await world.settle();
+    for (const client of [ann!, ben!, eve!, fay!, guest]) expect(client.lines().at(-1), client.id).toMatchObject({ text: "nice", author: { name: "eve", seat: null } });
+    expect(world.live!.view(`${roomId}:m1`, null)!.autopilot).toEqual([false, false, false, false]);
+    expect(eve!.errors()).toEqual([]);
+  });
+});
+
+describe("who moves a seat, and when (J3, R13)", () => {
+  it("a bot moves a bot's pause after its turn opens; a person next to it has the whole 20 s", async () => {
+    const world = new ClassicWorld({ tables: "live", seeds: () => "tempo-1" });
+    const [ann, ben, eve] = await world.connectAll(["ann", "ben", "eve"]);
+    const roomId = await world.roomOf(ann!, FEE, TARGET);
+    ann!.say({ type: "CLASSIC_ADD_BOT", roomId, seat: 1 });
+    ben!.sit(roomId, 2);
+    ann!.say({ type: "CLASSIC_ADD_BOT", roomId, seat: 3 });
+    eve!.view(roomId);
+    await world.settle();
+    await world.advance(CLASSIC_CONFIG.countdownMs);
+
+    // Nobody plays: each seat's first move comes when its clock says, a bot's after 0.8 s, a person's after 20 s.
+    await world.playOut(roomId, [], isOver(eve!), () => undefined);
+    const waited = new Map<number, number>();
+    const frames = eve!.tables();
+    frames.forEach((frame, at) => {
+      const opened = frames[at - 1]?.table.turnClock?.opensAt;
+      const [moved] = frame.type === "CLASSIC_EVENT" ? frame.events : [];
+      if (opened === undefined || moved?.type !== "PLAYED" || waited.has(moved.seat)) return;
+      waited.set(moved.seat, frame.serverNow - opened);
+    });
+    expect(Object.fromEntries(waited)).toEqual({ 0: CLASSIC_CONFIG.turnMs, 1: 800, 2: CLASSIC_CONFIG.turnMs, 3: 800 });
   });
 });
 
 describe("a match cut short", () => {
+  it("the owner goes after the match: the room closes and forgets its table", async () => {
+    const world = new ClassicWorld({ tables: "live", seeds: () => "forget-1" });
+    const [ann] = await world.connectAll(["ann"]);
+    const roomId = await matchOf(world, [ann!], ["human", "bot", "bot", "bot"], 0);
+    await world.playOut(roomId, [ann!], () => ann!.room()!.room.state === "RESULT");
+    expect(world.live!.size).toBe(1);
+
+    ann!.leave(roomId);
+    await world.settle();
+
+    expect(ann!.types()).toContain("CLASSIC_ROOM_CLOSED");
+    expect(world.live!.size).toBe(0);
+  });
+
   it("an admin closes the room mid-match: the table stops and is forgotten, and nobody hears of it again", async () => {
     const world = new ClassicWorld({ tables: "live" });
     const people = await world.connectAll(["ann", "ben"]);
