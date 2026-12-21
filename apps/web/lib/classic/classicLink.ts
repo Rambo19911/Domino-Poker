@@ -23,7 +23,17 @@ export function readClassicLink(hash: string, on: boolean): ClassicLink | null {
   if (hash === CLASSIC_HASH) return { seed: null };
   const marker = `${CLASSIC_HASH}=`;
   if (!hash.startsWith(marker) || hash.length === marker.length) return null;
-  return { seed: decodeURIComponent(hash.slice(marker.length)) };
+  const seed = decoded(hash.slice(marker.length));
+  return seed === null ? null : { seed };
+}
+
+/** A typed or pasted address can be malformed (`%E0%A4%A`): it then names no match. */
+function decoded(text: string): string | null {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return null;
+  }
 }
 
 /** The Classic link the page is on, and a way to leave it (the address goes back to the lobby's). */

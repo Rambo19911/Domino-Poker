@@ -377,7 +377,7 @@ describe("Classic Domino", () => {
 
   it("ignores an address that only starts like Classic's", async () => {
     fake.classic = true;
-    for (const hash of ["#classic=", "#classics", "#cup"]) {
+    for (const hash of ["#classic=", "#classics", "#cup", "#classic=%E0%A4%A"]) {
       window.history.replaceState(null, "", `/${hash}`);
       const view = await mount();
       expect(shown().dataset.screen).toBe("lobby");
