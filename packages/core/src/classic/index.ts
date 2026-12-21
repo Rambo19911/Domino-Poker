@@ -1,4 +1,5 @@
 export * from "./applyClassicCommand";
+export * from "./bot";
 export * from "./config";
 export * from "./replay";
 export * from "./rules";
