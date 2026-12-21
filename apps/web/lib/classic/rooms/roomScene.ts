@@ -3,7 +3,7 @@ import { tileEquals } from "@domino-poker/core";
 import { DEFAULT_AVATAR_ID } from "@domino-poker/shared";
 
 import { avatarUrl } from "../../auth/avatarUrl";
-import { placesOf, roundRecords, verdictOf, type Four, type HandPlay, type Person, type Place, type SeatLook, type ShownHand, type TableScene, type TableView } from "../scene";
+import { lastPlayedAt, placesOf, roundRecords, verdictOf, type Four, type HandPlay, type Person, type Place, type SeatLook, type ShownHand, type TableScene, type TableView } from "../scene";
 import type { HeldRoom, HeldTable, RoomView } from "./roomsState";
 
 /**
@@ -100,19 +100,13 @@ function lineView(table: HeldTable, result: RoundResult | null, passing: Seat | 
   return {
     line: line.tiles,
     first: line.first,
-    last: shownAsPlayed ? lastLit(table.lastEnd, line.tiles.length) : null,
+    last: shownAsPlayed ? lastPlayedAt(table.lastEnd, line.tiles.length) : null,
     hands: turned(handsOf(table), you),
     open: !shownAsPlayed,
     turn: shownSeat(turnSeat, you),
     passing: shownSeat(passing, you),
     ends: shownAsPlayed ? lineEnds(line) : null
   };
-}
-
-/** The tile lit as just played: at the end it went to, when the client saw it go. */
-function lastLit(lastEnd: HeldTable["lastEnd"], count: number): number | null {
-  if (lastEnd === null) return null;
-  return lastEnd === "left" ? 0 : count - 1;
 }
 
 function shownSeat(seat: Seat | null, you: Seat | null): Seat | null {

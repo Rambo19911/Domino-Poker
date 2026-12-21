@@ -1,4 +1,4 @@
-import { handPips, type Hand, type Hands, type Pip, type PlacedTile, type RoundGain, type RoundResult, type Seat, type Tile } from "@domino-poker/core/classic";
+import { handPips, type End, type Hand, type Hands, type Pip, type PlacedTile, type RoundGain, type RoundResult, type Seat, type Tile } from "@domino-poker/core/classic";
 
 /**
  * What the Classic table draws, whoever runs the match: the single-player
@@ -77,6 +77,12 @@ export type RoundRecord =
 /** The match's finished rounds as the engine keeps them (`gains`), each winner at the table's seat `shown` gives. */
 export function roundRecords(gains: readonly RoundGain[], shown: (seat: Seat) => Seat): readonly RoundRecord[] {
   return gains.map((gain) => (gain.kind === "blockedTie" ? { round: gain.round, kind: gain.kind } : { round: gain.round, kind: gain.kind, winner: shown(gain.seat), gain: gain.gain }));
+}
+
+/** Where in a line of `count` tiles the tile just played lies: at the end it went to; `null` when this client did not see it go. */
+export function lastPlayedAt(lastEnd: End | null, count: number): number | null {
+  if (lastEnd === null) return null;
+  return lastEnd === "left" ? 0 : count - 1;
 }
 
 /** One line of the match's result: the place (R12), the seat and its points. */

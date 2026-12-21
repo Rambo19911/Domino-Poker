@@ -2,7 +2,7 @@ import { legalPlays, lineEnds, type ClassicPhase, type Hands, type Line, type Se
 
 import { tileEquals } from "@domino-poker/core";
 
-import { placesOf, roundRecords, verdictOf, type Four, type Person, type Place, type SeatLook, type TableScene, type TableView, type Verdict } from "./scene";
+import { lastPlayedAt, placesOf, roundRecords, verdictOf, type Four, type Person, type Place, type SeatLook, type TableScene, type TableView, type Verdict } from "./scene";
 import { HUMAN, playersTurn, type SpMatch } from "./spMatch";
 
 /**
@@ -18,7 +18,7 @@ export function tableView(match: SpMatch): TableView {
   return {
     line: line.tiles,
     first: line.first,
-    last: shownAsPlayed ? lastIndex(match.lastEnd, line.tiles.length) : null,
+    last: shownAsPlayed ? lastPlayedAt(match.lastEnd, line.tiles.length) : null,
     hands,
     open: !shownAsPlayed,
     turn: passing ?? turn,
@@ -32,12 +32,6 @@ function onTable(phase: ClassicPhase): { readonly line: Line; readonly hands: Ha
   return phase.kind === "playing"
     ? { line: phase.line, hands: phase.hands, turn: phase.turn }
     : { line: phase.result.line, hands: phase.result.hands, turn: null };
-}
-
-/** Where the round's last tile lies: at the line's left end or at its right end. */
-function lastIndex(end: SpMatch["lastEnd"], count: number): number | null {
-  if (end === null) return null;
-  return end === "left" ? 0 : count - 1;
 }
 
 /** The player's tiles that can be played now: none unless it is the player's turn. */
