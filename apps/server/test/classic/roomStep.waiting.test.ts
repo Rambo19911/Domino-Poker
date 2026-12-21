@@ -15,7 +15,7 @@ describe("creating a room", () => {
     expect(scene.room.state).toBe("WAITING");
     expect(scene.seatKinds()).toEqual(["reserved", "free", "free", "free"]);
     expect(scene.effects).toEqual([
-      { kind: "debit", entryId: `${ROOM_ID}:e0:s0`, userId: OWNER.id, amount: FEE },
+      { kind: "debit", entryId: `${ROOM_ID}:e0:s0`, seat: 0, userId: OWNER.id, amount: FEE },
       { kind: "timer", at: T0 + HOUR },
       { kind: "changed" }
     ]);
@@ -58,7 +58,7 @@ describe("WAITING × a human sits on a free seat", () => {
   it("paid room: the seat is reserved and the fee debited under a new entry id", () => {
     const scene = Scene.waiting().sit(ANNA, 2);
     expect(scene.seatKinds()).toEqual(["taken", "free", "reserved", "free"]);
-    expect(scene.effects).toEqual([{ kind: "debit", entryId: `${ROOM_ID}:e1:s2`, userId: ANNA.id, amount: FEE }, { kind: "changed" }]);
+    expect(scene.effects).toEqual([{ kind: "debit", entryId: `${ROOM_ID}:e1:s2`, seat: 2, userId: ANNA.id, amount: FEE }, { kind: "changed" }]);
   });
 
   it("paid room: ENTRY_SETTLED ok takes the reserved seat", () => {
@@ -132,7 +132,7 @@ describe("WAITING × a human sits on a free seat", () => {
     scene.leave(ANNA);
     expect(scene.effects[0]).toEqual({ kind: "refund", entryId: first, userId: ANNA.id, amount: FEE });
     scene.sit(ANNA, 1);
-    expect(scene.effects[0]).toEqual({ kind: "debit", entryId: `${ROOM_ID}:e2:s1`, userId: ANNA.id, amount: FEE });
+    expect(scene.effects[0]).toEqual({ kind: "debit", entryId: `${ROOM_ID}:e2:s1`, seat: 1, userId: ANNA.id, amount: FEE });
   });
 });
 

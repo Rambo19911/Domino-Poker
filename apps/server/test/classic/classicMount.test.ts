@@ -90,9 +90,15 @@ describeIfPostgres("CLASSIC_MODE=on (PostgreSQL)", () => {
     expect(await balanceOf(book, "ann")).toBe(START_COINS);
     expect(await holdStates(book)).toEqual({ "gone:e0:s0": "refunded" });
     expect(logged).toContain("[classic] reconcile: refunded 1, dropped 0, abandoned 0, paid 0");
+    const lines = logged.length;
+    await loop.held.pass!();
+    expect(logged, "a pass with nothing to do says nothing").toHaveLength(lines);
 
     await module!.stop();
     expect(loop.held.stopped).toBe(true);
     module = undefined;
+    // A pass that cannot reach the database is logged, and the loop goes on.
+    await loop.held.pass!();
+    expect(logged.at(-1)).toMatch(/^\[classic\] reconcile failed \(/);
   });
 });

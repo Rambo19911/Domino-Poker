@@ -45,6 +45,7 @@ describe("five sockets at one paid room (design 04, row 6b)", () => {
     await new Promise((resolve) => setImmediate(resolve));
     expect(eve!.room()!.room.seats[1]).toMatchObject({ kind: "human", name: "ben", pending: true });
     expect(cid!.errors()).toEqual(["seat_taken"]);
+    expect(cid!.classic().at(-1)).toEqual({ type: "CLASSIC_ERROR", code: "seat_taken", roomId });
     expect(ben!.errors()).toEqual(["already_seated"]);
     expect(cid!.room()!.you).toBeNull();
     world.memory.release();
@@ -93,6 +94,11 @@ describe("five sockets at one paid room (design 04, row 6b)", () => {
     // The spectator was shown every change the owner was, from the moment it started watching.
     expect(bodies(eve!)).toEqual(bodies(ann!).slice(annSawBefore));
     expect(bodies(eve!).length).toBeGreaterThanOrEqual(10);
+    // The room is gone: its owner may open another.
+    ann!.create(100, 0);
+    await world.settle();
+    expect(ann!.room()).toMatchObject({ you: 0, room: { state: "WAITING" } });
+    expect(ann!.roomId()).not.toBe(roomId);
   });
 });
 
@@ -167,6 +173,41 @@ describe("one seat per person, one room per owner, one game at a time", () => {
 });
 
 describe("coming and going", () => {
+  it("a SIT from someone whose last connection goes before the room gets to it takes no seat and no fee", async () => {
+    const world = new ClassicWorld();
+    const [ann, ben] = await world.connectAll(["ann", "ben"]);
+    const roomId = await world.roomOf(ann!, FEE);
+
+    ben!.sit(roomId, 1);
+    ben!.drop();
+    await world.settle();
+
+    expect(ann!.room()!.room.seats[1]).toEqual({ kind: "free" });
+    expect(world.memory.count("classic_entry")).toBe(1);
+  });
+
+  it("a viewer who stops viewing, views another room or goes is sent no more of the room", async () => {
+    const world = new ClassicWorld();
+    const [ann, ben, eve, fay, gus, hal] = await world.connectAll(["ann", "ben", "eve", "fay", "gus", "hal"]);
+    const roomId = await world.roomOf(ann!, 0);
+    const other = await world.roomOf(ben!, 0);
+    for (const viewer of [eve!, fay!, gus!, hal!]) viewer.view(roomId);
+    await world.settle();
+    eve!.say({ type: "CLASSIC_UNVIEW" });
+    fay!.view(other);
+    gus!.drop();
+    await world.settle();
+    const seen = [eve!, fay!, gus!].map((viewer) => viewer.rooms().length);
+
+    ann!.say({ type: "CLASSIC_ADD_BOT", roomId, seat: 1 });
+    await world.settle();
+
+    expect([eve!, fay!, gus!].map((viewer) => viewer.rooms().length)).toEqual(seen);
+    expect(fay!.room()!.room.id).toBe(other);
+    // The one who still views is still sent every change.
+    expect(hal!.room()!.room.seats[1]).toEqual({ kind: "bot" });
+  });
+
   it("K1: a person who disconnects before a match frees their seat and gets the fee back; the others see it", async () => {
     const world = new ClassicWorld();
     const [ann, ben] = await world.connectAll(["ann", "ben"]);
@@ -289,6 +330,7 @@ describe("a match, its money and its end", () => {
     expect(world.memory.count("classic_payout")).toBe(2);
     expect(world.memory.settled).toHaveLength(1);
     expect(world.memory.balanced()).toEqual({ fees: 4 * FEE, out: 4 * FEE });
+    expect(world.logged).toContain(`[classic] match ${roomId}:m1 ended (paid 400, burned 0)`);
     expect(people[0]!.room()!.room).toMatchObject({ state: "RESULT", seats: [{ kind: "human" }, { kind: "human" }, { kind: "free" }, { kind: "free" }] });
   });
 
@@ -345,6 +387,63 @@ describe("a match, its money and its end", () => {
     expect(late.closures()).toEqual([{ type: "CLASSIC_ROOM_CLOSED", roomId: second, reason: "maintenance" }]);
     for (const userId of ["ann", "ben", "cid", "dan", "eve", "fay"]) expect(world.memory.balance(userId), userId).toBe(START_COINS);
     expect(world.rooms.isLive(roomId) || world.rooms.isLive(second)).toBe(false);
+  });
+});
+
+describe("what the server says to a room", () => {
+  it("a match end for a room that is not there, or with standings that are not a ranking, changes nothing", async () => {
+    const world = new ClassicWorld();
+    const people = await world.connectAll(["ann", "ben", "cid", "dan"]);
+    const roomId = await world.roomOf(people[0]!, FEE);
+    people.slice(1).forEach((client, at) => client.sit(roomId, (at + 1) as 1 | 2 | 3));
+    await world.settle();
+    await world.advance(10_000);
+
+    world.rooms.matchEnded("no-such-room", `${roomId}:m1`, [0, 1, 2, 3]);
+    world.rooms.matchEnded(roomId, `${roomId}:m1`, [0, 0, 1, 2]);
+    world.rooms.close("no-such-room", "admin");
+    await world.settle();
+
+    expect(people[0]!.room()!.room.state).toBe("PLAYING");
+    expect(world.memory.count("classic_payout")).toBe(0);
+  });
+
+  it("a table that fails to start is logged, and the rest of the change still reaches everyone", async () => {
+    const world = new ClassicWorld();
+    world.matches.start = () => {
+      throw new TypeError("no table");
+    };
+    const people = await world.connectAll(["ann", "ben", "cid", "dan"]);
+    const roomId = await world.roomOf(people[0]!, 0);
+    people.slice(1).forEach((client, at) => client.sit(roomId, (at + 1) as 1 | 2 | 3));
+    await world.settle();
+
+    await world.advance(10_000);
+
+    expect(world.logged).toContain(`[classic] room ${roomId}: begin failed (TypeError)`);
+    expect(people.map((client) => client.room()!.room.state)).toEqual(["PLAYING", "PLAYING", "PLAYING", "PLAYING"]);
+  });
+
+  it("a closed room still waiting for a fee to settle is neither shown nor listed, and the fee comes back", async () => {
+    const world = new ClassicWorld();
+    const [ann, ben, eve] = await world.connectAll(["ann", "ben", "eve"]);
+    const roomId = await world.roomOf(ann!, FEE);
+    world.memory.holdDebits = true;
+    ben!.sit(roomId, 1);
+    await Promise.resolve();
+    ann!.leave(roomId);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(world.rooms.isLive(roomId)).toBe(true);
+
+    eve!.view(roomId);
+    eve!.say({ type: "CLASSIC_LIST_SUBSCRIBE" });
+    expect(eve!.errors()).toEqual(["room_not_found"]);
+    expect(eve!.lists().at(-1)!.rooms).toEqual([]);
+
+    world.memory.release();
+    await world.settle();
+    expect(world.rooms.isLive(roomId)).toBe(false);
+    expect(world.memory.balance("ben")).toBe(START_COINS);
   });
 });
 
@@ -415,10 +514,24 @@ describe("the room list", () => {
       }
     ]);
 
-    lobby!.say({ type: "CLASSIC_LIST_UNSUBSCRIBE" });
+    // A change after a send is sent too, 200 ms after it; changes that keep coming are still sent at that pace.
     ann!.say({ type: "CLASSIC_REMOVE_BOT", roomId, seat: 2 });
-    await world.advance(LIST_COALESCE_MS);
+    await world.settle();
+    await world.advance(LIST_COALESCE_MS - 1);
     expect(lobby!.lists()).toHaveLength(2);
+    await world.advance(1);
+    expect(lobby!.lists()).toHaveLength(3);
+    for (let n = 0; n < 4; n += 1) {
+      ann!.say({ type: n % 2 === 0 ? "CLASSIC_ADD_BOT" : "CLASSIC_REMOVE_BOT", roomId, seat: 2 });
+      await world.settle();
+      await world.advance(LIST_COALESCE_MS / 2);
+    }
+    expect(lobby!.lists()).toHaveLength(5);
+
+    lobby!.say({ type: "CLASSIC_LIST_UNSUBSCRIBE" });
+    ann!.say({ type: "CLASSIC_ADD_BOT", roomId, seat: 2 });
+    await world.advance(LIST_COALESCE_MS);
+    expect(lobby!.lists()).toHaveLength(5);
   });
 });
 
@@ -448,6 +561,20 @@ describe("the boundary", () => {
     await world.settle();
 
     expect(ben!.errors().filter((code) => code === "rate_limited")).toHaveLength(2);
+  });
+
+  it("a person's limits are theirs across connections: a reconnect does not refill them", async () => {
+    const world = new ClassicWorld({ messageBudget: { burst: 1000, refillPerSecond: 1000, closeAfterRejected: 1000 } });
+    const ann = await world.connect("ann");
+    for (let n = 0; n < 3; n += 1) ann.create(100, 7);
+    await world.advance(1_000);
+    ann.drop();
+    const again = await world.connect("ann");
+
+    again.create();
+    await world.settle();
+
+    expect(again.errors()).toEqual(["rate_limited"]);
   });
 
   it("a client that did not name classic1 is sent nothing of Classic's", async () => {

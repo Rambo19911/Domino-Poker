@@ -1,3 +1,4 @@
+import { failureKind } from "../cup/failureKind.js";
 import type { TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import type { Action } from "./classicPlan.js";
 import type { Profile } from "./classicView.js";
@@ -62,7 +63,7 @@ export class RoomCell {
       }
       this.#room = turn.next;
       await this.carryOut(this, prev, turn.actions);
-    }).catch((error: unknown) => this.log(`[classic] room ${this.id}: a change failed (${error instanceof Error ? error.name : "unknown"})`));
+    }).catch((error: unknown) => this.log(`[classic] room ${this.id}: a change failed (${failureKind(error)})`));
   }
 }
 

@@ -1,5 +1,6 @@
 import type { classic } from "@domino-poker/shared";
 
+import { failureKind } from "../cup/failureKind.js";
 import type { ExtensionLink } from "../net/GatewayExtension.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import { ClassicAudience, type Person } from "./classicAudience.js";
@@ -8,11 +9,10 @@ import type { ClassicMoney } from "./classicMoney.js";
 import { planEffects, type Action } from "./classicPlan.js";
 import { listOrder, roomSummary, roomView, seatOfPlayer } from "./classicView.js";
 import type { MatchCancel, MatchSettlement } from "./ClassicStore.js";
-import type { CloseReason, MatchSeat, OpenSeat, PlayerId, ResultSeat, Room, Seat } from "./room.js";
+import type { CloseReason, PlayerId, Room, Seat } from "./room.js";
 import { holders, RoomCell, RoomIndex, type Turn } from "./roomCell.js";
 import type { Command, RoomEvent } from "./roomEvents.js";
 import { parseNewRoom, parseRoomEvent } from "./roomInput.js";
-import { SEATS } from "./roomParts.js";
 import { createRoom, roomStep } from "./roomStep.js";
 
 /**
@@ -96,14 +96,16 @@ export class ClassicRooms {
     }
   }
 
-  /** The connection is gone. Its person is gone from their room only with their last connection. */
-  disconnected(link: ExtensionLink): void {
-    const person = this.audience.personOf(link);
-    if (person === undefined || !this.audience.leave(link)) {
-      return;
+  /** The connection is gone. Its person is gone from their room only with their last connection; then they are returned. */
+  disconnected(link: ExtensionLink): Person | undefined {
+    const gone = this.audience.leave(link);
+    if (gone === undefined) {
+      return undefined;
     }
-    const cell = this.seatedCell(person.player.id);
-    cell?.enqueue((room) => this.decide(cell, room, { type: "DISCONNECT", playerId: person.player.id }));
+    const playerId = gone.player.id;
+    const cell = this.seatedCell(playerId);
+    cell?.enqueue((room) => this.decide(cell, room, { type: "DISCONNECT", playerId }));
+    return gone;
   }
 
   /** The connection views the room: sent it now and after every change, until it views another or none. */
@@ -135,15 +137,15 @@ export class ClassicRooms {
 
   /** A new room with its creator at seat 0. Refused to a guest, to anyone seated, to an owner of an open room, to anyone playing elsewhere. */
   create(link: ExtensionLink, target: number, fee: number): void {
-    const person = this.audience.personOf(link);
-    if (person === undefined) {
-      return;
+    const person = this.audience.personAt(link);
+    // The rules refuse a guest (J20); the gateway's schema has already refused a target or a fee out of range.
+    const parsed = parseNewRoom({ id: this.deps.newRoomId(), owner: person.player, target, fee });
+    if (!parsed.ok) {
+      return this.tell(person.player.id, parsed.error);
     }
     const refusal = this.whyNotCreate(person);
-    const parsed = parseNewRoom({ id: this.deps.newRoomId(), owner: person.player, target, fee });
-    if (refusal !== undefined || !parsed.ok) {
-      this.tell(person.player.id, refusal ?? (parsed.ok ? "invalid" : parsed.error));
-      return;
+    if (refusal !== undefined) {
+      return this.tell(person.player.id, refusal);
     }
     const created = createRoom(parsed.value, this.deps.clock());
     const cell = new RoomCell(this.deps.clock(), created.room, this.deps.createScheduler(), (at, prev, actions) => this.carryOut(at, prev, actions), this.deps.log);
@@ -156,9 +158,9 @@ export class ClassicRooms {
 
   /** A command about a room. Its answer is the room view it changed, or a refusal. */
   command(link: ExtensionLink, roomId: string, command: Command): void {
-    const person = this.audience.personOf(link);
+    const person = this.audience.personAt(link);
     const cell = this.liveCell(roomId);
-    if (person === undefined || cell === undefined) {
+    if (cell === undefined) {
       link.send(frame({ type: "CLASSIC_ERROR", code: "room_not_found", roomId }));
       return;
     }
@@ -204,11 +206,9 @@ export class ClassicRooms {
     for (const roomId of [...this.cells.keys()]) {
       this.close(roomId, "maintenance");
     }
+    // Every room owes nothing once its refunds are done, and is forgotten with its timer.
     await this.idle();
     this.listTimer.cancel();
-    for (const cell of this.cells.values()) {
-      cell.timer.cancel();
-    }
   }
 
   // ---- deciding ----
@@ -238,9 +238,6 @@ export class ClassicRooms {
   }
 
   private whyNotCreate(person: Person): classic.ClassicErrorCode | undefined {
-    if (!person.player.registered) {
-      return "guests_cannot_create";
-    }
     if (this.index.seatOf(person.player.id) !== undefined) {
       return "already_seated";
     }
@@ -266,16 +263,16 @@ export class ClassicRooms {
       try {
         await (this.handlers[action.kind] as (cell: RoomCell, prev: Room, action: Action) => Promise<void> | void)(cell, prev, action);
       } catch (error) {
-        this.deps.log(`[classic] room ${cell.id}: ${action.kind} failed (${error instanceof Error ? error.name : "unknown"})`);
+        // The rest of the change is still carried out: a table that failed to start does not keep a refund from being paid.
+        this.deps.log(`[classic] room ${cell.id}: ${action.kind} failed (${failureKind(error)})`);
       }
     }
   }
 
   /** The fee is taken beside the queue, so the room shows the seat reserved meanwhile; its outcome is the room's next task. */
   private debit(cell: RoomCell, action: Extract<Action, { readonly kind: "debit" }>): void {
-    const seat = seatOfEntry(cell.room, action.entryId);
     const settled = this.deps.money
-      .debit({ entryId: action.entryId, userId: action.userId, roomId: cell.id, seat, fee: action.amount })
+      .debit({ entryId: action.entryId, userId: action.userId, roomId: cell.id, seat: action.seat, fee: action.amount })
       .then((ok) => cell.enqueue((room) => this.decide(cell, room, { type: "ENTRY_SETTLED", entryId: action.entryId, ok })));
     this.debits.add(settled);
     void settled.finally(() => this.debits.delete(settled));
@@ -313,10 +310,6 @@ export class ClassicRooms {
 
   /** The room as it is now, to everyone seated before or after the change and to its viewers: a seat is never lost unheard. */
   private announce(cell: RoomCell, prev: Room): void {
-    const room = cell.room;
-    if (room.state === "CLOSED") {
-      return;
-    }
     for (const link of this.hearers(cell, prev)) {
       this.sendRoom(link, cell);
     }
@@ -347,8 +340,7 @@ export class ClassicRooms {
     if (room.state === "CLOSED") {
       return;
     }
-    const playerId = this.audience.personOf(link)?.player.id;
-    const you = playerId === undefined ? null : seatOfPlayer(room, playerId);
+    const you = seatOfPlayer(room, this.audience.personAt(link).player.id);
     link.send(frame({ type: "CLASSIC_ROOM", serverNow: this.deps.clock(), room: roomView(room, cell.profiles), you }));
   }
 
@@ -393,16 +385,4 @@ export class ClassicRooms {
     const roomId = this.index.seatOf(playerId);
     return roomId === undefined ? undefined : this.cells.get(roomId);
   }
-}
-
-/** The seat whose fee this is: the reserved seat that carries it. */
-function seatOfEntry(room: Room, entryId: string): Seat {
-  if (room.state === "CLOSED") {
-    return 0;
-  }
-  const seats: readonly (OpenSeat | MatchSeat | ResultSeat)[] = room.seats;
-  return SEATS.find((at) => {
-    const seat = seats[at];
-    return seat !== undefined && "entryId" in seat && seat.entryId === entryId;
-  }) ?? 0;
 }

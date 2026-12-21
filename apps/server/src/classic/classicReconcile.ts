@@ -36,26 +36,46 @@ export interface ReconcileReport {
 }
 
 export async function reconcileClassic(deps: ReconcileDeps): Promise<ReconcileReport> {
-  let refunded = 0;
-  let dropped = 0;
+  const outcomes = await settleHolds(deps);
+  return {
+    refunded: outcomes.filter((outcome) => outcome === "refunded").length,
+    dropped: outcomes.filter((outcome) => outcome === "dropped").length,
+    abandoned: await abandonMatches(deps),
+    paid: await payMatches(deps)
+  };
+}
+
+/** The fees still open in rooms this process does not hold. */
+async function settleHolds(deps: ReconcileDeps): Promise<("refunded" | "dropped" | "failed")[]> {
+  const outcomes: ("refunded" | "dropped" | "failed")[] = [];
   for (const hold of await deps.store.openHolds()) {
     if (!deps.isLive(hold.roomId)) {
-      const outcome = await settleHold(deps, hold);
-      refunded += outcome === "refunded" ? 1 : 0;
-      dropped += outcome === "dropped" ? 1 : 0;
+      outcomes.push(await settleHold(deps, hold));
     }
   }
+  return outcomes;
+}
+
+/** Matches that never ended, in rooms this process does not hold. */
+async function abandonMatches(deps: ReconcileDeps): Promise<number> {
   let abandoned = 0;
   for (const match of await deps.store.unendedMatches()) {
-    if (!deps.isLive(match.roomId)) {
-      abandoned += (await attempt(deps, `abandon ${match.matchId}`, () => deps.store.abandonMatch(match.matchId, deps.clock()))) ? 1 : 0;
+    if (!deps.isLive(match.roomId) && (await attempt(deps, `abandon ${match.matchId}`, () => deps.store.abandonMatch(match.matchId, deps.clock())))) {
+      abandoned += 1;
     }
   }
+  return abandoned;
+}
+
+/** Matches whose prizes were decided but not all paid. */
+async function payMatches(deps: ReconcileDeps): Promise<number> {
   let paid = 0;
   for (const match of await deps.store.unpaidMatches()) {
-    paid += (await payAll(deps, match.matchId, match.payouts)) ? 1 : 0;
+    if (await payAll(deps, match.matchId, match.payouts)) {
+      paid += 1;
+    }
   }
-  return { refunded, dropped, abandoned, paid };
+  return paid;
 }
 
 async function settleHold(deps: ReconcileDeps, hold: OpenHold): Promise<"refunded" | "dropped" | "failed"> {

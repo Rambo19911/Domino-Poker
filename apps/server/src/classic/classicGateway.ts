@@ -30,11 +30,36 @@ type Handlers = { readonly [K in Message["type"]]: (link: ExtensionLink, message
 
 const LIMITED: Partial<Record<Message["type"], Limit>> = { CLASSIC_CREATE: "create", CLASSIC_SIT: "seat", CLASSIC_LEAVE: "seat" };
 
-function isFull(own: Record<Limit, TokenBucket>, now: number): boolean {
-  return (Object.keys(CLASSIC_LIMITS) as Limit[]).every((limit) => {
-    const { burst, refillMs } = CLASSIC_LIMITS[limit];
-    return own[limit].tokens + (now - own[limit].updatedAt) / refillMs >= burst;
-  });
+/** Each person's tokens, by the person, not the connection: a second tab does not double them. */
+export class ClassicLimits {
+  private readonly buckets = new Map<PlayerId, Record<Limit, TokenBucket>>();
+
+  constructor(private readonly clock: Clock) {}
+
+  /** Whether the person may send this now; a request that writes the ledger takes a token. */
+  allows(playerId: PlayerId, type: Message["type"]): boolean {
+    const limit = LIMITED[type];
+    if (limit === undefined) {
+      return true;
+    }
+    const now = this.clock();
+    const own = this.buckets.get(playerId) ?? { create: createTokenBucket(CLASSIC_LIMITS.create.burst, now), seat: createTokenBucket(CLASSIC_LIMITS.seat.burst, now) };
+    this.buckets.set(playerId, own);
+    return takeToken(own[limit], now, CLASSIC_LIMITS[limit].burst, CLASSIC_LIMITS[limit].refillMs);
+  }
+
+  /** The person's last connection went. Their tokens are forgotten once they are full again, so a reconnect does not refill them. */
+  forget(playerId: PlayerId): void {
+    const own = this.buckets.get(playerId);
+    if (own === undefined) {
+      return;
+    }
+    const now = this.clock();
+    const full = (limit: Limit): boolean => own[limit].tokens + (now - own[limit].updatedAt) / CLASSIC_LIMITS[limit].refillMs >= CLASSIC_LIMITS[limit].burst;
+    if (full("create") && full("seat")) {
+      this.buckets.delete(playerId);
+    }
+  }
 }
 
 export interface ClassicGatewayDeps {
@@ -44,8 +69,7 @@ export interface ClassicGatewayDeps {
 }
 
 export function classicGateway(rooms: ClassicRooms, deps: ClassicGatewayDeps): GatewayExtension {
-  const buckets = new Map<PlayerId, Record<Limit, TokenBucket>>();
-  const playerOf = new Map<ExtensionLink, PlayerId>();
+  const limits = new ClassicLimits(deps.clock);
   const refuse = (link: ExtensionLink, code: classic.ClassicErrorCode): void => link.send(JSON.stringify({ type: "CLASSIC_ERROR", code }));
   const notPlaying = (link: ExtensionLink, message: { readonly roomId: string }): void =>
     link.send(JSON.stringify({ type: "CLASSIC_ERROR", code: "not_playing", roomId: message.roomId }));
@@ -66,53 +90,26 @@ export function classicGateway(rooms: ClassicRooms, deps: ClassicGatewayDeps): G
     CLASSIC_CHAT: notPlaying
   };
 
-  /** Whether the person may do this now; every request that writes the ledger takes a token. */
-  const allowed = (link: ExtensionLink, type: Message["type"]): boolean => {
-    const limit = LIMITED[type];
-    const playerId = playerOf.get(link);
-    if (limit === undefined || playerId === undefined) {
-      return true;
-    }
-    const now = deps.clock();
-    const own = buckets.get(playerId) ?? { create: createTokenBucket(CLASSIC_LIMITS.create.burst, now), seat: createTokenBucket(CLASSIC_LIMITS.seat.burst, now) };
-    buckets.set(playerId, own);
-    return takeToken(own[limit], now, CLASSIC_LIMITS[limit].burst, CLASSIC_LIMITS[limit].refillMs);
-  };
-
-  /** With their last connection a person's limits go, once they are full again: a reconnect does not refill them. */
-  const forget = (playerId: PlayerId): void => {
-    const own = buckets.get(playerId);
-    if (own !== undefined && ![...playerOf.values()].includes(playerId) && isFull(own, deps.clock())) {
-      buckets.delete(playerId);
-    }
-  };
-
   return {
     capability: classic.CLASSIC_CAPABILITY,
     messagePrefix: classic.CLASSIC_MESSAGE_PREFIX,
     maxBufferedBytes: CLASSIC_SLOW_CLIENT_BYTES,
-    connected: (link) => {
-      const person = personOf(link, deps.avatarOf(link));
-      playerOf.set(link, person.player.id);
-      rooms.connected(link, person);
-    },
+    connected: (link) => rooms.connected(link, personOf(link, deps.avatarOf(link))),
     message: (link, raw) => {
       const parsed = classic.classicClientMessageSchema.safeParse(raw);
       if (!parsed.success) {
         return refuse(link, "invalid");
       }
       const message = parsed.data;
-      if (!allowed(link, message.type)) {
+      if (!limits.allows(personOf(link, null).player.id, message.type)) {
         return refuse(link, "rate_limited");
       }
       (handlers[message.type] as (link: ExtensionLink, message: Message) => void)(link, message);
     },
     disconnected: (link) => {
-      const playerId = playerOf.get(link);
-      playerOf.delete(link);
-      rooms.disconnected(link);
-      if (playerId !== undefined) {
-        forget(playerId);
+      const gone = rooms.disconnected(link);
+      if (gone !== undefined) {
+        limits.forget(gone.player.id);
       }
     }
   };

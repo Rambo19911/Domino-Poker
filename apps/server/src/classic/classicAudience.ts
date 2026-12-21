@@ -43,26 +43,28 @@ export class ClassicAudience {
     this.byPlayer.set(person.player.id, links);
   }
 
-  /** The connection is gone. `true` if it was its person's last. */
-  leave(link: ExtensionLink): boolean {
-    const person = this.persons.get(link);
+  /** The connection is gone. Its person, if it was their last connection; else `undefined`. */
+  leave(link: ExtensionLink): Person | undefined {
+    const person = this.personAt(link);
     this.unview(link);
     this.listening.delete(link);
     this.persons.delete(link);
-    if (person === undefined) {
-      return false;
-    }
-    const links = this.byPlayer.get(person.player.id);
-    links?.delete(link);
-    if (links?.size !== 0) {
-      return false;
+    const links = this.byPlayer.get(person.player.id) ?? new Set();
+    links.delete(link);
+    if (links.size > 0) {
+      return undefined;
     }
     this.byPlayer.delete(person.player.id);
-    return true;
+    return person;
   }
 
-  personOf(link: ExtensionLink): Person | undefined {
-    return this.persons.get(link);
+  /** The gateway hands a connection over before it passes on any frame of it, so every connection asked about here has joined. */
+  personAt(link: ExtensionLink): Person {
+    const person = this.persons.get(link);
+    if (person === undefined) {
+      throw new Error("[classic] a connection the gateway never handed over");
+    }
+    return person;
   }
 
   isPresent(playerId: PlayerId): boolean {

@@ -56,7 +56,7 @@ export function entrySeat(room: RoomBase, player: Player, at: Seat): { readonly 
   if (room.fee === 0) {
     return { seat: { kind: "taken", player, entryId }, effects: [] };
   }
-  return { seat: { kind: "reserved", player, entryId }, effects: [{ kind: "debit", entryId, userId: player.id, amount: room.fee }] };
+  return { seat: { kind: "reserved", player, entryId }, effects: [{ kind: "debit", entryId, seat: at, userId: player.id, amount: room.fee }] };
 }
 
 export function arrange(room: PreMatchRoom, next: RoomBase, seats: Seats<OpenSeat>, effects: readonly Effect[], now: number): Step<Room> {

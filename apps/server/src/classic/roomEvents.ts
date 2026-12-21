@@ -50,7 +50,7 @@ export type MatchPlayer = { readonly kind: "human"; readonly playerId: PlayerId 
  * (`classic_payout`, ref `<matchId>:<seat>`); `burn` records what nobody gets.
  */
 export type Effect =
-  | { readonly kind: "debit"; readonly entryId: string; readonly userId: PlayerId; readonly amount: number }
+  | { readonly kind: "debit"; readonly entryId: string; readonly seat: Seat; readonly userId: PlayerId; readonly amount: number }
   | { readonly kind: "refund"; readonly entryId: string; readonly userId: PlayerId; readonly amount: number }
   | { readonly kind: "bank"; readonly matchId: string; readonly entryIds: readonly string[]; readonly pot: number }
   | { readonly kind: "forfeit"; readonly matchId: string; readonly entryId: string }

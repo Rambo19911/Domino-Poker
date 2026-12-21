@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 
+import { LedgerMoney } from "../../src/classic/classicMoney.js";
+import { reconcileClassic } from "../../src/classic/classicReconcile.js";
 import type { ClassicStore, EntryFee } from "../../src/classic/ClassicStore.js";
 import { describeIfPostgres } from "../cup/pgSchema.js";
 import { balanceOf, balancedBooks, holdStates, matchRow, openBook, START_COINS, type Book } from "./pgBook.js";
@@ -77,6 +79,46 @@ describeIfPostgres("Classic money on the real ledger (PostgreSQL)", () => {
     expect(await balanceOf(book, "ben")).toBe(START_COINS - FEE + 630);
     expect(await matchRow(book, matchId)).toEqual({ ended_normally: 1, burned: 270, paid_out: 1, ended: true });
     expect(await balancedBooks(book, ROOM)).toEqual({ fees: 900, out: 900 });
+  });
+
+  it("a prize that fails to be paid leaves the match unpaid, and the reconcile loop pays it once", async () => {
+    book = await openBook("classic_money_prize_lost", ["ann", "ben"]);
+    const entries = [fee("ann", 0, 0), fee("ben", 1, 1)];
+    for (const one of entries) await book.money.debit(one);
+    const matchId = `${ROOM}:m1`;
+    await book.money.begin({ matchId, roomId: ROOM, seed: "s", target: 100, fee: FEE, pot: 600, entryIds: entries.map((one) => one.entryId) });
+    const wallet = book.wallet;
+    const flaky = new LedgerMoney({
+      store: book.store,
+      wallet: {
+        debitClassicEntry: (...args) => wallet.debitClassicEntry(...args),
+        refundClassicEntry: (...args) => wallet.refundClassicEntry(...args),
+        payClassicPrize: (userId, ref, amount) => (userId === "ann" ? Promise.reject(new Error("connection lost")) : wallet.payClassicPrize(userId, ref, amount))
+      },
+      clock: () => book.now,
+      log: (line) => book.logged.push(line)
+    });
+
+    await flaky.settle({
+      matchId,
+      paid: entries.map((one) => one.entryId),
+      forfeited: [],
+      payouts: [
+        { ref: `${matchId}:0`, userId: "ann", amount: 420 },
+        { ref: `${matchId}:1`, userId: "ben", amount: 180 }
+      ],
+      burned: 0
+    });
+    expect(await matchRow(book, matchId)).toMatchObject({ paid_out: 0 });
+    expect(await balanceOf(book, "ann")).toBe(START_COINS - FEE);
+
+    const report = await reconcileClassic({ store: book.store, wallet, clock: () => book.now, isLive: () => false, log: (line) => book.logged.push(line) });
+
+    expect(report.paid).toBe(1);
+    expect(await balanceOf(book, "ann")).toBe(START_COINS - FEE + 420);
+    expect(await balanceOf(book, "ben")).toBe(START_COINS - FEE + 180);
+    expect(await matchRow(book, matchId)).toMatchObject({ paid_out: 1 });
+    expect(await balancedBooks(book, ROOM)).toEqual({ fees: 600, out: 600 });
   });
 
   it("a settlement that cannot be written pays nobody: the bank stays open for the reconcile loop to return", async () => {

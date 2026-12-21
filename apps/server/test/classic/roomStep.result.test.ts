@@ -79,7 +79,7 @@ describe("RESULT × 'Play again' (J9, J10)", () => {
     expect(scene.room).toMatchObject({ state: "REMATCH", startsAt: ENDED + 23_000, entries: 8 });
     expect(scene.seatKinds()).toEqual(["reserved", "reserved", "reserved", "reserved"]);
     expect(scene.effects).toEqual([
-      ...[OWNER, ANNA, BEN, CARL].map((player, seat) => ({ kind: "debit", entryId: `${ROOM_ID}:e${4 + seat}:s${seat}`, userId: player.id, amount: FEE })),
+      ...[OWNER, ANNA, BEN, CARL].map((player, seat) => ({ kind: "debit", entryId: `${ROOM_ID}:e${4 + seat}:s${seat}`, seat, userId: player.id, amount: FEE })),
       { kind: "timer", at: null },
       { kind: "changed" }
     ]);
@@ -104,9 +104,9 @@ describe("RESULT × 'Play again' (J9, J10)", () => {
     expect(scene.room).toMatchObject({ state: "WAITING", expiresAt: ENDED + 2_000 + HOUR });
     expect(scene.seatKinds()).toEqual(["reserved", "free", "reserved", "reserved"]);
     expect(scene.effects).toEqual([
-      { kind: "debit", entryId: `${ROOM_ID}:e4:s0`, userId: OWNER.id, amount: FEE },
-      { kind: "debit", entryId: `${ROOM_ID}:e5:s2`, userId: BEN.id, amount: FEE },
-      { kind: "debit", entryId: `${ROOM_ID}:e6:s3`, userId: CARL.id, amount: FEE },
+      { kind: "debit", entryId: `${ROOM_ID}:e4:s0`, seat: 0, userId: OWNER.id, amount: FEE },
+      { kind: "debit", entryId: `${ROOM_ID}:e5:s2`, seat: 2, userId: BEN.id, amount: FEE },
+      { kind: "debit", entryId: `${ROOM_ID}:e6:s3`, seat: 3, userId: CARL.id, amount: FEE },
       { kind: "timer", at: ENDED + 2_000 + HOUR },
       { kind: "changed" }
     ]);
