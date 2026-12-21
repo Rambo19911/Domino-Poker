@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+
+import * as about from "../app/(public)/[locale]/about/page";
+import * as howToPlay from "../app/(public)/[locale]/how-to-play/page";
+import * as publicLayout from "../app/(public)/[locale]/layout";
+import * as home from "../app/(public)/[locale]/page";
+import * as rules from "../app/(public)/[locale]/rules/page";
+import * as strategy from "../app/(public)/[locale]/strategy/page";
+import { PUBLIC_DOCUMENTS } from "../lib/publicDocuments";
+import { publicStaticParams } from "../lib/publicPage";
+import { PUBLIC_PAGES, type PublicPage } from "../lib/site";
+
+// Which addresses exist is decided by each page, from the registry: a page is
+// prerendered in the languages its documents are written in, and — with the
+// layout's `dynamicParams = false` — is a 404 in every other.
+
+type RouteModule = { readonly generateStaticParams?: () => readonly { readonly locale: string }[] };
+
+const ROUTES: Readonly<Record<PublicPage, RouteModule>> = { home, rules, howToPlay, strategy, about };
+
+const localesOf = (page: PublicPage): string[] =>
+  PUBLIC_DOCUMENTS.filter((doc) => doc.page === page).map((doc) => doc.locale);
+
+describe("the addresses a public page is prerendered at", () => {
+  it("are the languages of the page's own documents", () => {
+    for (const page of PUBLIC_PAGES) {
+      expect(publicStaticParams(page), page).toEqual(localesOf(page).map((locale) => ({ locale })));
+      expect(publicStaticParams(page).length, page).toBeGreaterThan(0);
+    }
+  });
+
+  it("are none for a page that has no documents", () => {
+    expect(publicStaticParams("rules", [])).toEqual([]);
+    expect(publicStaticParams("rules", PUBLIC_DOCUMENTS.filter((doc) => doc.page !== "rules"))).toEqual([]);
+  });
+
+  it("are what each route file itself gives to the build", () => {
+    for (const page of PUBLIC_PAGES) {
+      expect(ROUTES[page].generateStaticParams?.(), page).toEqual(publicStaticParams(page));
+    }
+  });
+
+  it("are not widened by the layout, which only refuses every other address", () => {
+    // A layout's list would be handed down to a page that gives none of its own:
+    // a page switched off would then still be built in those languages.
+    expect("generateStaticParams" in publicLayout).toBe(false);
+    expect(publicLayout.dynamicParams).toBe(false);
+  });
+});

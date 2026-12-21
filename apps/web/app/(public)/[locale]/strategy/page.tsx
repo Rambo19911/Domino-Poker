@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 
 import { PublicPageShell } from "../../../../components/public/PublicPageShell";
 import { getStrategy } from "../../../../lib/publicContent";
-import { publicPageMetadata, resolvePublicPage } from "../../../../lib/publicPage";
+import { publicPageMetadata, publicStaticParams, resolvePublicPage } from "../../../../lib/publicPage";
+
+export function generateStaticParams() {
+  return publicStaticParams("strategy");
+}
 
 export async function generateMetadata({
   params

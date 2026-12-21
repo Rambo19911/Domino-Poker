@@ -2,8 +2,12 @@ import type { Metadata } from "next";
 
 import { PublicPageShell } from "../../../../components/public/PublicPageShell";
 import { getAbout } from "../../../../lib/publicContent";
-import { publicPageMetadata, resolvePublicPage } from "../../../../lib/publicPage";
+import { publicPageMetadata, publicStaticParams, resolvePublicPage } from "../../../../lib/publicPage";
 import { GITHUB_REPO_URL } from "../../../../lib/site";
+
+export function generateStaticParams() {
+  return publicStaticParams("about");
+}
 
 export async function generateMetadata({
   params

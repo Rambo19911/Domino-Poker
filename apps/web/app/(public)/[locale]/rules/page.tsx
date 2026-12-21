@@ -4,11 +4,15 @@ import { PublicPageShell } from "../../../../components/public/PublicPageShell";
 import { getAppStrings } from "../../../../lib/i18n";
 import { getMpRulesDoc } from "../../../../lib/mpRulesContent";
 import { getPublicChrome } from "../../../../lib/publicNav";
-import { publicPageMetadata, resolvePublicPage } from "../../../../lib/publicPage";
+import { publicPageMetadata, publicStaticParams, resolvePublicPage } from "../../../../lib/publicPage";
 import { getSpRulesSections } from "../../../../lib/rulesContent";
 
 // Noteikumu teksts NETIEK dublēts: SP nāk no `rulesContent.ts` (to pašu renderē arī
 // spēles dialogs), MP — no `mpRulesContent.ts`. Šeit ir tikai izkārtojums un enkuri.
+
+export function generateStaticParams() {
+  return publicStaticParams("rules");
+}
 
 export async function generateMetadata({
   params

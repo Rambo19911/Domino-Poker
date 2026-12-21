@@ -3,8 +3,12 @@ import type { Metadata } from "next";
 import { PublicPageShell } from "../../../../components/public/PublicPageShell";
 import { getHowToPlay } from "../../../../lib/publicContent";
 import { getPublicChrome } from "../../../../lib/publicNav";
-import { publicPageMetadata, resolvePublicPage } from "../../../../lib/publicPage";
+import { publicPageMetadata, publicStaticParams, resolvePublicPage } from "../../../../lib/publicPage";
 import { PUBLIC_ROUTES } from "../../../../lib/site";
+
+export function generateStaticParams() {
+  return publicStaticParams("howToPlay");
+}
 
 export async function generateMetadata({
   params

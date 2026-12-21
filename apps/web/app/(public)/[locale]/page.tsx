@@ -4,10 +4,14 @@ import { JsonLd } from "../../../components/JsonLd";
 import { PublicPageShell } from "../../../components/public/PublicPageShell";
 import { gameStructuredData } from "../../../lib/gameStructuredData";
 import { getHome, getScreenshots } from "../../../lib/publicContent";
-import { publicPageMetadata, resolvePublicPage } from "../../../lib/publicPage";
+import { publicPageMetadata, publicStaticParams, resolvePublicPage } from "../../../lib/publicPage";
 
 // Metadati ir Server Component robežā un lasa to pašu kontrakta dokumentu, ko lapa,
 // tāpēc redzamais saturs un `<title>`/apraksts nevar aiziet viens no otra.
+export function generateStaticParams() {
+  return publicStaticParams("home");
+}
+
 export async function generateMetadata({
   params
 }: {

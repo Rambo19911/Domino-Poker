@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { GAME_ENTITY_ID } from "./gameStructuredData";
-import { findPublicDocument, type PublicDocument } from "./publicDocuments";
+import { PUBLIC_DOCUMENTS, findPublicDocument, type PublicDocument } from "./publicDocuments";
 import {
   OG_IMAGE,
   SITE_NAME,
@@ -30,6 +30,22 @@ export async function resolvePublicPage(
   if (!doc) notFound();
 
   return { locale, doc };
+}
+
+/**
+ * The addresses a page is prerendered at: the languages its documents are written in.
+ * Each route file gives this to the build as its own `generateStaticParams`; with the
+ * layout's `dynamicParams = false` every other address under the page is a 404.
+ *
+ * The layout gives no list of its own on purpose: Next.js hands a layout's list down to
+ * a page that gives none, so a page without documents would still be built in the
+ * layout's languages.
+ */
+export function publicStaticParams(
+  page: PublicPage,
+  documents: readonly PublicDocument[] = PUBLIC_DOCUMENTS
+): { locale: string }[] {
+  return documents.filter((doc) => doc.page === page).map((doc) => ({ locale: doc.locale }));
 }
 
 /**

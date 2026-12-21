@@ -6,12 +6,7 @@ import "../../public.css";
 import { BootstrapScripts } from "../../../components/BootstrapScripts";
 import { ClientErrorReporter } from "../../../components/ClientErrorReporter";
 import { PwaRegister } from "../../../components/PwaRegister";
-import {
-  INDEXED_LOCALES,
-  SITE_URL,
-  isIndexedLocale,
-  type IndexedLocale
-} from "../../../lib/site";
+import { SITE_URL, isIndexedLocale } from "../../../lib/site";
 
 // Otrā root sakne (D5). Publiskajām lapām dokumenta valoda jābūt pareizai jau serverī,
 // tāpēc tām ir savs `<html lang>`; spēles sakne `(game)` paliek neskarta.
@@ -36,12 +31,11 @@ export const viewport: Viewport = {
   viewportFit: "cover"
 };
 
-// Tikai `en` un `lv` tiek ģenerētas; kopā ar `dynamicParams = false` jebkurš cits
-// segments ir statisks 404, nevis SSR ceļš.
-export function generateStaticParams(): { locale: IndexedLocale }[] {
-  return INDEXED_LOCALES.map((locale) => ({ locale }));
-}
-
+// Which addresses exist is said by each page (`publicStaticParams` in its own
+// `generateStaticParams`), not here: Next.js hands a layout's list down to a page that
+// gives none, so a page without documents would still be built in these languages.
+// With `dynamicParams = false` every address no page has named is a static 404, not an
+// SSR path.
 export const dynamicParams = false;
 
 export default async function PublicRootLayout({
