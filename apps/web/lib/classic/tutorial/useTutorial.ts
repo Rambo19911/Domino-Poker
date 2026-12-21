@@ -13,6 +13,8 @@ export interface TableTutorial {
   /** The hint on the table now; none between hints. */
   readonly hint: HintId | null;
   readonly onSkip: () => void;
+  /** The table has drawn the hint. */
+  readonly onShown: (hint: HintId) => void;
   /** The hint's time is up. */
   readonly onExpire: (hint: HintId) => void;
 }
@@ -49,9 +51,10 @@ export function useTutorial(scene: TableScene | null, player: TutorialPlayer): T
   }, [spent]);
 
   const onSkip = useCallback(() => setTutorial((now) => tutorialStep(now, { type: "skip" })), []);
+  const onShown = useCallback((hint: HintId) => setTutorial((now) => tutorialStep(now, { type: "drawn", hint })), []);
   const onExpire = useCallback((hint: HintId) => setTutorial((now) => tutorialStep(now, { type: "expire", hint })), []);
   const hint = tutorial.status === "running" ? tutorial.current : undefined;
-  return useMemo(() => (hint === undefined ? null : { hint, onSkip, onExpire }), [hint, onSkip, onExpire]);
+  return useMemo(() => (hint === undefined ? null : { hint, onSkip, onShown, onExpire }), [hint, onSkip, onShown, onExpire]);
 }
 
 /** What is known of the player's past games; nothing is asked for `null` (the tutorial is over). */

@@ -8,7 +8,9 @@ import type { TableScene } from "../scene";
  * A hint belongs to a moment of the match. It is shown once, when its moment
  * comes and no other hint is on the table, and it goes when the moment is over
  * (the player played, the round's result closed) or its time is up, whichever
- * comes first.
+ * comes first. Shown means drawn: the table says when it has drawn a hint (its
+ * own code comes a moment after the first one is due), and a hint whose moment
+ * passed before that is offered again at its next moment.
  */
 
 /** Every hint, in the order they are offered when the moments of several have come at once. */
@@ -29,8 +31,9 @@ export type Experience = "asking" | "new" | "played";
 /**
  * The tutorial of one table. `idle`: it may run, and no match of the player's
  * has been on the table yet. `running`: the player's first match is on; `seen`
- * are the hints shown and gone, `current` the one on the table. `over`: it has
- * run, was skipped, or was never due; it holds no hint and never runs again.
+ * are the hints the table has drawn, `current` the one of this moment (among
+ * `seen` once it is drawn). `over`: it has run, was skipped, or was never due;
+ * it holds no hint and never runs again.
  */
 export type Tutorial =
   | { readonly status: "idle" }
@@ -40,6 +43,8 @@ export type Tutorial =
 export type TutorialEvent =
   /** What the table shows now: the match (`null` before one and once its result is shown), and what is known of the player. */
   | { readonly type: "table"; readonly scene: TableScene | null; readonly experience: Experience }
+  /** The table has drawn a hint: the player has it before their eyes. */
+  | { readonly type: "drawn"; readonly hint: HintId }
   /** A hint's time is up. */
   | { readonly type: "expire"; readonly hint: HintId }
   /** The player pressed "Skip tutorial". */
@@ -88,8 +93,10 @@ export function tutorialStep(tutorial: Tutorial, event: TutorialEvent): Tutorial
   switch (event.type) {
     case "skip":
       return OVER;
+    case "drawn":
+      return isCurrent(tutorial, event.hint) && !tutorial.seen.includes(event.hint) ? { ...tutorial, seen: [...tutorial.seen, event.hint] } : tutorial;
     case "expire":
-      return tutorial.status === "running" && tutorial.current === event.hint ? closed(tutorial) : tutorial;
+      return isCurrent(tutorial, event.hint) ? closed(tutorial) : tutorial;
     case "table":
       return onTable(tutorial, event.scene, event.experience);
   }
@@ -103,9 +110,13 @@ function onTable(tutorial: Exclude<Tutorial, { status: "over" }>, scene: TableSc
   return advanced(tutorial.status === "idle" ? { status: "running", seen: [], current: null } : tutorial, scene);
 }
 
-/** The tutorial with its hint gone, among those seen. */
+function isCurrent(tutorial: Tutorial, hint: HintId): tutorial is Running {
+  return tutorial.status === "running" && tutorial.current === hint;
+}
+
+/** The tutorial with its hint gone from the table. */
 function closed(tutorial: Running): Running {
-  return tutorial.current === null ? tutorial : { status: "running", seen: [...tutorial.seen, tutorial.current], current: null };
+  return tutorial.current === null ? tutorial : { ...tutorial, current: null };
 }
 
 /** The tutorial at this moment of the match: its hint kept while its moment lasts, and the table, once free, given the first hint due. */

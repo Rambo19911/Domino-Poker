@@ -67,9 +67,21 @@ describe("a browser's first Classic match", () => {
     expect(first.result.current).toMatchObject({ hint: null });
   });
 
-  it("closes a hint whose time is up", () => {
+  it("closes a hint whose time is up, once the table has drawn it", () => {
     const first = table(myTurn);
+    act(() => first.result.current!.onShown("play"));
     act(() => first.result.current!.onExpire("play"));
+    expect(first.result.current).toMatchObject({ hint: null });
+  });
+
+  it("offers a hint again at its next moment when the table had not drawn it before the first one passed", () => {
+    const first = table(myTurn);
+    first.rerender({ shown: afterMyTile, who: GUEST });
+    first.rerender({ shown: myTurn, who: GUEST });
+    expect(first.result.current).toMatchObject({ hint: "play" });
+    act(() => first.result.current!.onShown("play"));
+    first.rerender({ shown: afterMyTile, who: GUEST });
+    first.rerender({ shown: myTurn, who: GUEST });
     expect(first.result.current).toMatchObject({ hint: null });
   });
 

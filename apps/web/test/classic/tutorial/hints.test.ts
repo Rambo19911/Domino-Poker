@@ -18,8 +18,16 @@ const inRound = (match: SpMatch, round: number): SpMatch => ({ ...match, game: {
 const scene = (match: SpMatch, round = 1): TableScene => spScene(inRound(match, round), ME);
 
 const table = (shown: TableScene | null, experience: Experience = "new"): TutorialEvent => ({ type: "table", scene: shown, experience });
-const run = (...events: TutorialEvent[]): Tutorial => events.reduce(tutorialStep, openTutorial(false));
 const current = (tutorial: Tutorial): HintId | null => (tutorial.status === "running" ? tutorial.current : null);
+/** The table has drawn the tutorial's hint, as it does a moment after the hint is due. */
+const drawn = (tutorial: Tutorial): Tutorial => {
+  const hint = current(tutorial);
+  return hint === null ? tutorial : tutorialStep(tutorial, { type: "drawn", hint });
+};
+/** A table's tutorial through these events, each hint drawn as it comes. */
+const run = (...events: TutorialEvent[]): Tutorial => events.reduce((tutorial, event) => drawn(tutorialStep(tutorial, event)), openTutorial(false));
+/** The same on a table that has not drawn anything yet: the hints' own code is still on its way. */
+const runUndrawn = (...events: TutorialEvent[]): Tutorial => events.reduce(tutorialStep, openTutorial(false));
 
 /** The player to play on the line 3-…-5, holding a tile that fits both ends. */
 const myTurn = scene(humanToPlay());
@@ -54,7 +62,8 @@ describe("the fixtures are the moments they are named for", () => {
 
 describe("the hint of the moment", () => {
   it("says which tiles can be played on the player's first turn with a line on the table", () => {
-    expect(run(table(myTurn))).toEqual({ status: "running", seen: [], current: "play" });
+    expect(runUndrawn(table(myTurn))).toEqual({ status: "running", seen: [], current: "play" });
+    expect(run(table(myTurn))).toEqual({ status: "running", seen: ["play"], current: "play" });
   });
 
   it("does not say a tile must match an end when the player starts a round on an empty table", () => {
@@ -106,7 +115,7 @@ describe("a hint goes when its moment is over", () => {
 
   it("gives way to the choice of an end when the player picks a tile that fits both, and does not come back", () => {
     const picked = run(table(myTurn), table(choosing));
-    expect(picked).toEqual({ status: "running", seen: ["play"], current: "chooseEnd" });
+    expect(picked).toEqual({ status: "running", seen: ["play", "chooseEnd"], current: "chooseEnd" });
     expect(tutorialStep(picked, table(myTurn))).toEqual({ status: "running", seen: ["play", "chooseEnd"], current: null });
   });
 
@@ -119,13 +128,13 @@ describe("a hint goes when its moment is over", () => {
   });
 
   it("closes the hint on a pass when the round ends, for the result's own", () => {
-    expect(run(table(passing), table(wentOut))).toEqual({ status: "running", seen: ["pass"], current: "roundWon" });
+    expect(runUndrawn(table(passing), { type: "drawn", hint: "pass" }, table(wentOut))).toEqual({ status: "running", seen: ["pass"], current: "roundWon" });
   });
 
   it("closes the result's hint when the next round is dealt", () => {
     const next = run(table(wentOut), table(scene(humanToPlay(), 2)));
-    expect(next).toMatchObject({ seen: ["roundWon"] });
-    expect(current(next)).not.toBe("roundWon");
+    expect(current(next)).toBe("play");
+    expect(current(tutorialStep(tutorialStep(next, table(afterMyTile)), table(wentOut)))).toBeNull();
   });
 
   it("keeps the hint on the match's points through the player's turn, until the round ends", () => {
@@ -148,6 +157,22 @@ describe("a hint goes when its moment is over", () => {
     const free = tutorialStep(busy, { type: "expire", hint: "pass" });
     expect(current(free)).toBeNull();
     expect(current(tutorialStep(free, table(scene(play(humanToPlay(), { type: "tap", tile: tile(5, 6) }), 2))))).toBe("target");
+  });
+
+  it("counts a hint as shown once the table has drawn it: one whose moment passed before that comes at its next moment", () => {
+    // The hints' own code was still on its way when the player played.
+    const missed = runUndrawn(table(myTurn), table(afterMyTile));
+    expect(missed).toEqual({ status: "running", seen: [], current: null });
+    expect(current(tutorialStep(missed, table(myTurn)))).toBe("play");
+    // Drawn, it is shown for good, whenever its moment ends.
+    expect(current(run(table(myTurn), table(afterMyTile), table(myTurn)))).toBeNull();
+  });
+
+  it("is told of a drawn hint once: the same word again, or of a hint that is not on the table, changes nothing", () => {
+    const shown = run(table(myTurn));
+    expect(tutorialStep(shown, { type: "drawn", hint: "play" })).toBe(shown);
+    expect(tutorialStep(shown, { type: "drawn", hint: "pass" })).toBe(shown);
+    expect(tutorialStep(openTutorial(false), { type: "drawn", hint: "play" })).toEqual({ status: "idle" });
   });
 
   it("changes nothing while the table shows the same moment", () => {
