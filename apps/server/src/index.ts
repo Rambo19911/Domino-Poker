@@ -19,6 +19,7 @@ import { GoogleCloudTranslator } from "./chat/GoogleCloudTranslator.js";
 import { LobbyChat } from "./chat/LobbyChat.js";
 import { createChatTranslateHandler } from "./chat/chatTranslateRoutes.js";
 import { loadServerConfig } from "./config.js";
+import { mountClassic } from "./classic/mountClassic.js";
 import { mountCup } from "./cup/mountCup.js";
 import { createAuthHandler } from "./http/authRoutes.js";
 import { createClientErrorHandler, logClientError } from "./http/clientErrorRoutes.js";
@@ -488,6 +489,22 @@ if (cupModule) {
   gateway.attach(cupModule.extension);
 }
 
+// Classic Domino. With CLASSIC_MODE=off (the default) this is `undefined`: no
+// extension, no reconcile loop, no connection, no row, no CLASSIC_ frame.
+const classicModule = mountClassic({
+  mode: config.classicMode,
+  databaseUrl: config.databaseUrl,
+  wallet,
+  clock,
+  createScheduler: () => new SystemTurnTimerScheduler({ clock }),
+  // J19 (07, "Vienlaicīgums"): Classic only asks; MP and the cup are not changed.
+  busyElsewhere: (person) => rooms.roomOf(person.clientId) !== undefined || (person.userId !== undefined && cupModule?.tables.isSeated(person.userId) === true),
+  avatarOf: (link) => (link.userId === undefined ? null : (gateway.getSeatProfile(link.clientId)?.avatar ?? null))
+});
+if (classicModule) {
+  gateway.attach(classicModule.extension);
+}
+
 const server = createHealthHttpServer({
   connectionCount: () => gateway.onlineCount(),
   // The API modules in precedence order: the first that claims a request answers it. Each
@@ -790,6 +807,12 @@ async function shutdown(signal: string): Promise<void> {
   if (authTokenCleanupTimer) clearInterval(authTokenCleanupTimer);
   clearInterval(entryHoldReconcileTimer);
   roomOwnership?.stopRenewing();
+  try {
+    // J22, K10: every Classic room closes for maintenance and every fee comes back before the database closes.
+    await classicModule?.stop();
+  } catch {
+    console.error("[classic] stop failed.");
+  }
   try {
     await cupModule?.stop();
   } catch {

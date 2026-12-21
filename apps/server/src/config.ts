@@ -60,6 +60,7 @@ export interface PgPoolConfig {
 }
 
 export type CupMode = "off" | "on";
+export type ClassicMode = "off" | "on";
 
 export interface ServerConfig {
   /**
@@ -115,6 +116,11 @@ export interface ServerConfig {
    * loop does not run and no cup row is ever written. On needs PostgreSQL.
    */
   cupMode: CupMode;
+  /**
+   * Classic Domino (`CLASSIC_MODE`; default `off`). Off: no Classic extension is
+   * attached, no reconcile loop runs and no Classic row is ever written. On needs PostgreSQL.
+   */
+  classicMode: ClassicMode;
   /** Paroles atjaunošanas e-pasta konfigurācija (Fāze 5). */
   email: EmailConfig;
   /** Admin paneļa konfigurācija (admin-panel-plan.md, Fāze 0). */
@@ -247,7 +253,8 @@ export function loadServerConfig(
     },
     webOrigins: readOrigins(env.WEB_ORIGIN ?? fileEnv.WEB_ORIGIN),
     trustProxy: readBool(env.TRUST_PROXY ?? fileEnv.TRUST_PROXY),
-    cupMode: readCupMode(env.CUP_MODE ?? fileEnv.CUP_MODE),
+    cupMode: readMode("CUP_MODE", env.CUP_MODE ?? fileEnv.CUP_MODE),
+    classicMode: readMode("CLASSIC_MODE", env.CLASSIC_MODE ?? fileEnv.CLASSIC_MODE),
     email: {
       resendApiKey: readOptional(env.RESEND_API_KEY ?? fileEnv.RESEND_API_KEY),
       from: readOptional(env.EMAIL_FROM ?? fileEnv.EMAIL_FROM),
@@ -339,7 +346,7 @@ function readTranslationConfig(env: EnvValues, fileEnv: Record<string, string>):
 }
 
 /** Missing or blank is `off`. Anything but `off` or `on` is an error, so a typo cannot pass for a choice. */
-function readCupMode(value: string | undefined): CupMode {
+function readMode(name: string, value: string | undefined): "off" | "on" {
   const normalized = value?.trim().toLowerCase() ?? "";
   if (normalized === "" || normalized === "off") {
     return "off";
@@ -347,7 +354,7 @@ function readCupMode(value: string | undefined): CupMode {
   if (normalized === "on") {
     return "on";
   }
-  throw new Error('CUP_MODE must be "off" or "on".');
+  throw new Error(`${name} must be "off" or "on".`);
 }
 
 function readBool(value: string | undefined): boolean {

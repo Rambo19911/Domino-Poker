@@ -240,6 +240,8 @@ export interface WorldOptions {
   readonly messageBudget?: MessageBudget;
   /** The usernames of accounts whose name is not their id. */
   readonly usernames?: ReadonlyMap<string, string>;
+  /** `false`: the gateway as `index.ts` builds it with CLASSIC_MODE=off, with no Classic extension. */
+  readonly attach?: boolean;
 }
 
 export class ClassicWorld {
@@ -279,6 +281,7 @@ export class ClassicWorld {
         return token.startsWith("token-of-") ? { userId, username: options.usernames?.get(userId) ?? userId, avatar: `avatar-of-${userId}`, title: "student" } : undefined;
       }
     });
+    if (options.attach === false) return;
     this.gateway.attach(classicGateway(this.rooms, { clock, avatarOf: (link) => (link.userId === undefined ? null : `avatar-of-${link.userId}`) }));
   }
 

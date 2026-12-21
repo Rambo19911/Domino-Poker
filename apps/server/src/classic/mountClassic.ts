@@ -1,0 +1,94 @@
+import { randomBytes, randomUUID } from "node:crypto";
+
+import type { ClassicMode } from "../config.js";
+import { failureKind } from "../cup/failureKind.js";
+import { startWakeLoop } from "../cup/wakeLoop.js";
+import type { ExtensionLink, GatewayExtension } from "../net/GatewayExtension.js";
+import { isPostgresDatabaseUrl } from "../storage/index.js";
+import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
+import type { WalletService } from "../wallet/WalletService.js";
+import type { Person } from "./classicAudience.js";
+import { classicGateway } from "./classicGateway.js";
+import { NO_TABLES } from "./classicMatches.js";
+import { LedgerMoney } from "./classicMoney.js";
+import { reconcileClassic } from "./classicReconcile.js";
+import { ClassicRooms } from "./ClassicRooms.js";
+import { PostgresClassicStore } from "./PostgresClassicStore.js";
+
+/**
+ * The one place that decides whether Classic Domino exists in this process.
+ * `CLASSIC_MODE=off` (the default): nothing is built, no connection is opened,
+ * no loop runs, no row is written, and no client is sent a `CLASSIC_` frame.
+ *
+ * One process runs Classic: the reconcile loop returns the fees of every room
+ * this process does not hold, so a second process with Classic on would
+ * refund the first one's open rooms.
+ */
+
+/** How often fees left behind by a crash or a failed write are looked for (and once at the start). */
+export const RECONCILE_INTERVAL_MS = 60_000;
+
+export interface ClassicModule {
+  readonly extension: GatewayExtension;
+  readonly rooms: ClassicRooms;
+  /** Closes every room for maintenance with a full refund, stops the loop and closes the database connections. */
+  stop(): Promise<void>;
+}
+
+export interface MountClassicOptions {
+  readonly mode: ClassicMode;
+  readonly databaseUrl: string;
+  readonly wallet: WalletService | undefined;
+  readonly clock: Clock;
+  readonly createScheduler: () => TurnTimerScheduler;
+  /** J19: the person plays in an MP room or a cup match now. */
+  readonly busyElsewhere: (person: Person) => boolean;
+  /** The avatar shown for the connection's person; `null` for a guest. */
+  readonly avatarOf: (link: ExtensionLink) => string | null;
+  /** The loop that runs the reconcile pass; a test gives its own to run it by hand. */
+  readonly startLoop?: typeof startWakeLoop;
+  readonly log?: (line: string) => void;
+}
+
+export function mountClassic(options: MountClassicOptions): ClassicModule | undefined {
+  if (options.mode === "off") {
+    return undefined;
+  }
+  const { wallet } = options;
+  if (!isPostgresDatabaseUrl(options.databaseUrl) || wallet === undefined) {
+    throw new Error("CLASSIC_MODE=on needs a PostgreSQL DATABASE_URL: Classic Domino has no SQLite store.");
+  }
+  const log = options.log ?? ((line: string) => console.error(line));
+  const { clock } = options;
+  const store = PostgresClassicStore.open(options.databaseUrl);
+  const rooms = new ClassicRooms({
+    clock,
+    createScheduler: options.createScheduler,
+    money: new LedgerMoney({ store, wallet, clock, log }),
+    matches: NO_TABLES,
+    busyElsewhere: options.busyElsewhere,
+    newRoomId: randomUUID,
+    newSeed: () => randomBytes(16).toString("hex"),
+    log
+  });
+  const reconcile = async (): Promise<void> => {
+    try {
+      const report = await reconcileClassic({ store, wallet, clock, isLive: (roomId) => rooms.isLive(roomId), log });
+      if (Object.values(report).some((count) => count > 0)) {
+        log(`[classic] reconcile: refunded ${report.refunded}, dropped ${report.dropped}, abandoned ${report.abandoned}, paid ${report.paid}`);
+      }
+    } catch (error) {
+      log(`[classic] reconcile failed (${failureKind(error)})`);
+    }
+  };
+  const loop = (options.startLoop ?? startWakeLoop)(reconcile, RECONCILE_INTERVAL_MS);
+  return {
+    rooms,
+    extension: classicGateway(rooms, { clock, avatarOf: options.avatarOf }),
+    stop: async () => {
+      await rooms.stop();
+      await loop.stop();
+      await store.close();
+    }
+  };
+}

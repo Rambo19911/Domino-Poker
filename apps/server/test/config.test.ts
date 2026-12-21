@@ -50,6 +50,7 @@ describe("loadServerConfig", () => {
       webOrigins: ["http://localhost:3000"],
       trustProxy: false,
       cupMode: "off",
+      classicMode: "off",
       email: {
         resendApiKey: undefined,
         from: undefined,
@@ -83,6 +84,7 @@ describe("loadServerConfig", () => {
       webOrigins: ["http://localhost:3000"],
       trustProxy: false,
       cupMode: "off",
+      classicMode: "off",
       email: {
         resendApiKey: undefined,
         from: undefined,
@@ -291,6 +293,15 @@ describe("loadServerConfig", () => {
   it("rejects a CUP_MODE that is neither off nor on, so a typo cannot pass for a choice", () => {
     expect(() => loadServerConfig({ CUP_MODE: "true" }, missingEnvPath)).toThrow('CUP_MODE must be "off" or "on".');
     expect(() => loadServerConfig({ CUP_MODE: "1" }, missingEnvPath)).toThrow('CUP_MODE must be "off" or "on".');
+  });
+
+  it("keeps Classic Domino off unless CLASSIC_MODE says on, and refuses a typo", () => {
+    expect(loadServerConfig({}, missingEnvPath).classicMode).toBe("off");
+    expect(loadServerConfig({ CLASSIC_MODE: "off" }, missingEnvPath).classicMode).toBe("off");
+    expect(loadServerConfig({ CLASSIC_MODE: " On " }, missingEnvPath).classicMode).toBe("on");
+    expect(loadServerConfig({ CLASSIC_MODE: "" }, missingEnvPath).classicMode).toBe("off");
+    expect(loadServerConfig({ CUP_MODE: "on" }, missingEnvPath).classicMode).toBe("off");
+    expect(() => loadServerConfig({ CLASSIC_MODE: "yes" }, missingEnvPath)).toThrow('CLASSIC_MODE must be "off" or "on".');
   });
 
   it("reads configurable PostgreSQL pool limits", () => {
