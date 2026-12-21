@@ -58,6 +58,19 @@ afterEach(() => {
 });
 
 describe("the lobby", () => {
+  it("shows the game's rules from their button and puts them away again", () => {
+    const { emit } = mount();
+    emit(listFrame([]));
+    click("Classic Domino rules");
+    const dialog = screen.getByRole("dialog", { name: "Classic Domino rules" });
+    expect(within(dialog).getByText(/Tiles in the set: 28\. Each of the four players is dealt 7\./)).toBeTruthy();
+    act(() => fireEvent.click(within(dialog).getByRole("button", { name: labels.close })));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // One thing at a time over the lobby: the form of a new room comes alone.
+    act(() => fireEvent.click(screen.getAllByRole("button", { name: "Create room" })[0]!));
+    expect(screen.getAllByRole("dialog").map((open) => within(open).getByRole("heading", { level: 2 }).textContent)).toEqual(["New room"]);
+  });
+
   it("follows the rooms and shows each with its owner, points, fee and seats", () => {
     const { emit, sent } = mount();
     expect(sent()).toContainEqual({ type: "CLASSIC_LIST_SUBSCRIBE" });

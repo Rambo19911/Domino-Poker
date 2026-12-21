@@ -34,6 +34,7 @@ export function ClassicLobby({
   onCreate,
   onSit,
   onWatch,
+  onRules,
   onBack
 }: {
   /** The rooms as the server lists them; `null` until the list first comes. */
@@ -46,6 +47,8 @@ export function ClassicLobby({
   readonly onCreate: () => void;
   readonly onSit: (roomId: string, seat: Seat) => void;
   readonly onWatch: (roomId: string) => void;
+  /** Opens the game's rules: the list beside the rooms only says how a room works. */
+  readonly onRules: () => void;
   readonly onBack: () => void;
 }) {
   const [filter, setFilter] = useState<LobbyFilter>("all");
@@ -85,7 +88,7 @@ export function ClassicLobby({
               <RoomList rows={list.rows} filtered={rooms.length > 0} guest={guest} offline={offline} t={t} onCreate={onCreate} onSit={onSit} onWatch={onWatch} />
             )}
           </section>
-          <Rules t={t} />
+          <Rules t={t} onRules={onRules} />
         </div>
       </div>
     </main>
@@ -309,7 +312,7 @@ function FreeCircle({
   );
 }
 
-function Rules({ t }: { readonly t: ClassicTexts }) {
+function Rules({ t, onRules }: { readonly t: ClassicTexts; readonly onRules: () => void }) {
   return (
     <aside className="classicRoomsRules" aria-labelledby="classic-rules-title">
       <h2 id="classic-rules-title">{t("rulesTitle")}</h2>
@@ -318,6 +321,9 @@ function Rules({ t }: { readonly t: ClassicTexts }) {
           <li key={key}>{t(key)}</li>
         ))}
       </ul>
+      <Button className="classicRoomsGuide" variant="secondary" onClick={onRules}>
+        {t("guideTitle")}
+      </Button>
     </aside>
   );
 }

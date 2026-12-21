@@ -11,6 +11,7 @@ import type { AppStrings, Locale } from "../../../lib/i18n";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { Dialog } from "../../Dialog";
 import { Presence } from "../../usePresence";
+import { ClassicRulesDialog } from "../ClassicRulesDialog";
 import { CLASSIC_NAME, ClassicLobby } from "./ClassicLobby";
 import { ClassicRoomTable } from "./ClassicRoomTable";
 import { CreateRoomDialog } from "./CreateRoomDialog";
@@ -68,13 +69,14 @@ function RoomsScreen({
   const t = classicTexts(locale);
   const { live, snapshot, now } = rooms;
   const { room, notice, list } = snapshot.state;
-  const [creating, setCreating] = useState(false);
+  // One thing at a time over the lobby: the form of a new room, or the game's rules.
+  const [dialog, setDialog] = useState<"create" | "rules" | null>(null);
   const words = { bot: labels.mpBot };
   useBalanceRefresh(room, account);
   useRefreshOnClose(notice, account.refresh);
   const inRoom = room !== null;
   useEffect(() => {
-    if (inRoom) setCreating(false);
+    if (inRoom) setDialog(null);
   }, [inRoom]);
   const told = noticesOf(notice, inRoom);
 
@@ -90,7 +92,11 @@ function RoomsScreen({
           t={t}
           onCreate={() => {
             audio.play("uiClick");
-            setCreating(true);
+            setDialog("create");
+          }}
+          onRules={() => {
+            audio.play("uiClick");
+            setDialog("rules");
           }}
           onSit={(roomId, seat) => live.sit(roomId, seat)}
           onWatch={(roomId) => live.view(roomId)}
@@ -112,14 +118,17 @@ function RoomsScreen({
           chatProblem={told.chat === null ? null : noticeWords(told.chat, t)}
         />
       )}
-      <Presence open={creating && !inRoom}>
+      <Presence open={dialog === "create" && !inRoom}>
         <CreateRoomDialog
           balance={account.balance}
           busy={snapshot.state.asked?.kind === "create"}
           t={t}
           onCreate={(target, entryFee) => live.create(target, entryFee)}
-          onCancel={() => setCreating(false)}
+          onCancel={() => setDialog(null)}
         />
+      </Presence>
+      <Presence open={dialog === "rules" && !inRoom}>
+        <ClassicRulesDialog audio={audio} labels={labels} locale={locale} onClose={() => setDialog(null)} />
       </Presence>
       <Presence open={told.shown !== null}>
         {told.shown === null ? null : <NoticeDialog notice={told.shown} t={t} onClose={() => live.local({ type: "dismiss" })} />}

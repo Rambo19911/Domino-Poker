@@ -35,6 +35,7 @@ import { cupTexts, type CupTexts } from "../lib/cup/texts";
 import type { LobbyGame } from "../lib/classic/lobbyGame";
 import { classicTexts, type ClassicTexts } from "../lib/classic/texts";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
+import { ClassicRulesDialog } from "./classic/ClassicRulesDialog";
 import { GameBranch } from "./classic/hub/GameBranch";
 import { GameCoin } from "./classic/hub/GameCoin";
 import { lobbyFace } from "./classic/hub/lobbyFace";
@@ -251,11 +252,11 @@ export function LobbyScreen({
       </Presence>
 
       <Presence open={dialog === "rules"}>
-        <RulesDialog
-          audio={audio}
-          labels={t}
-          onClose={closeDialog("rules")}
-        />
+        {shownGame === "classic" ? (
+          <ClassicRulesDialog audio={audio} labels={t} locale={locale} onClose={closeDialog("rules")} />
+        ) : (
+          <RulesDialog audio={audio} labels={t} onClose={closeDialog("rules")} />
+        )}
       </Presence>
 
       <Presence open={dialog === "leaderboard"}>

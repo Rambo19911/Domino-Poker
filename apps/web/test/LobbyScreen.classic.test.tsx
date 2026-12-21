@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
 
@@ -114,6 +114,16 @@ function arc() {
     range: [svg.getAttribute("aria-valuemin"), svg.getAttribute("aria-valuemax"), svg.getAttribute("aria-valuenow")].map(Number),
     shown: [one(".roundArcLabel").textContent, one(".roundArcValue").textContent]
   };
+}
+
+function topBarButton(name: string): HTMLElement {
+  return labelled(".lobbyTopBar button", name);
+}
+
+function escape(): void {
+  act(() => {
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  });
 }
 
 /** The two places the lobby draws its hub: the wheel of a computer and the compact panel of a phone. */
@@ -315,5 +325,40 @@ describe("the coin's turn", () => {
     view.rerender(<Lobby classic={classicOf("classic")} />);
     expect(arc().label).toBe(ct("target"));
     expect(coin(".modeWheel").hasAttribute("data-moved")).toBe(false);
+  });
+});
+
+describe("the top bar's rules follow the coin", () => {
+  it("are Classic Domino's while the coin shows Classic Domino, with the game's own numbers", () => {
+    render(<Lobby classic={classicOf("classic")} />);
+    click(topBarButton(t.rules));
+    const dialog = screen.getByRole("dialog", { name: ct("guideTitle") });
+    expect(within(dialog).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual(
+      ["guideGameTitle", "guideDealTitle", "guideStartTitle", "guideTurnTitle", "guideEndTitle", "guideScoreTitle", "guideRoomsTitle", "guideCoinsTitle"].map((key) => ct(key as "guideGameTitle"))
+    );
+    const { handSize, target } = CLASSIC_CONFIG;
+    expect(within(dialog).getByText(ct("guideDeal", { tiles: handSize * 4, hand: handSize }))).toBeTruthy();
+    expect(within(dialog).getByText(ct("guideScoreTarget", target))).toBeTruthy();
+    expect(within(dialog).getAllByRole("listitem").map((item) => item.textContent)).toEqual([ct("guideEndOut"), ct("guideEndBlocked")]);
+    escape();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("close from their own button", () => {
+    render(<Lobby classic={classicOf("classic")} />);
+    click(topBarButton(t.rules));
+    click(within(screen.getByRole("dialog")).getByRole("button", { name: t.close }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it.each([
+    ["the coin shows Domino Poker", classicOf("poker")],
+    ["there is no Classic Domino", null]
+  ])("are Domino Poker's while %s", (_, classic) => {
+    render(<Lobby classic={classic} />);
+    click(topBarButton(t.rules));
+    const dialog = screen.getByRole("dialog", { name: t.rules });
+    expect(within(dialog).getByText(t.rulesDescription)).toBeTruthy();
+    expect(within(dialog).queryByText(ct("guideGameTitle"))).toBeNull();
   });
 });

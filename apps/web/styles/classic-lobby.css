@@ -441,3 +441,12 @@
     max-width: 72px;
   }
 }
+
+/* ── Classic Domino's dialogs in the lobby ───────────────────────────────── */
+/* On a phone the way out stands in the dialog's corner, over the title's row:
+   a title as long as "Classic Domino rules" keeps clear of it and breaks instead. */
+@media (max-width: 560px) {
+  .classicDialog .settingsHeader h2 {
+    padding-right: 44px;
+  }
+}
