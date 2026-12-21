@@ -100,6 +100,28 @@ describe("hard bot: possible hands of the others", () => {
   });
 });
 
+describe("hard bot: sampling stays cheap", () => {
+  it("in a tightly constrained real position (seed st-1283) 64 samples need under 10 000 random draws", () => {
+    // Vieta 2 izlaida uz 0, 1, 2 un tai ir 7 kauliņi. Ja ierobežotākos kauliņus nedala pirmos,
+    // meklēšana atkāpjas simtiem reižu (mērīts: ~560 000 izvilkumu pret ~2 700), un `hard`
+    // telefonā nesaņemtos 50 ms.
+    const view = viewAt({
+      hands: ["0-2 0-3 0-4 0-5 1-1", "1-4 1-6 2-2 2-3 2-4", "3-3 3-4 3-5 3-6 4-4 4-5 4-6", "5-5 5-6 0-1 1-2 1-3"],
+      line: "0-0 0-6 6-6 6-2 2-5 5-1",
+      turn: 3,
+      passedOn: ["", "", "0 1 2", ""]
+    });
+    const seeded = createSeededRng("cheap");
+    let draws = 0;
+    const counted = (): number => {
+      draws += 1;
+      return seeded();
+    };
+    for (let i = 0; i < 64; i += 1) expect(sampleHands(view, counted)).toBeDefined();
+    expect(draws).toBeLessThan(10_000);
+  });
+});
+
 describe("hard bot", () => {
   it("plays its only legal play at once, without rolling dice", () => {
     const view = viewAt({ hands: ["0-1 3-3", "6-6", "1-1", "2-2"], line: "5-2 2-0", turn: 0 });
