@@ -63,6 +63,12 @@ export class Scene {
     return scene.end([0, 1, 2, 3]);
   }
 
+  /** The owner left the match, which then ended with seat 0 (their bot's) first, then 1, 2, 3 (J14). */
+  static lastResult(fee = FEE): Scene {
+    const scene = Scene.playing(fee);
+    return scene.leave(OWNER).end([0, 1, 2, 3]);
+  }
+
   /** "Play again" pressed with everyone staying, and every new fee paid. */
   static rematch(fee = FEE): Scene {
     const scene = Scene.result(fee);

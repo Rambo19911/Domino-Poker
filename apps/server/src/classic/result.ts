@@ -1,33 +1,47 @@
 import { entrySeat, noneFree } from "./preMatch.js";
-import type { OpenSeat, Player, PlayerId, ResultRoom, ResultSeat, Room } from "./room.js";
+import type { LastResultRoom, OpenSeat, Player, PlayerId, ResultRoom, ResultSeat, Room, Seat } from "./room.js";
 import { ROOM_TIMES } from "./roomConfig.js";
 import type { Effect, Step } from "./roomEvents.js";
-import { base, closedRoom, mapSeats, ownerAway, refuse, same, seatOf, step, withSeat } from "./roomParts.js";
+import { base, closedRoom, lastResult, mapSeats, ownerAway, refuse, same, seatOf, step, withSeat } from "./roomParts.js";
 
 /**
- * A room after its match (`RESULT`). Every fee of the match is settled, so no
- * seat holds money. The owner chooses "Play again" or "Leave" within 30 s
- * (J9, J13); anyone else may go at any time (J12).
+ * A room after its match. Every fee of the match is settled, so no seat holds
+ * money. In `RESULT` the owner chooses "Play again" or "Leave" within 30 s
+ * (J9, J13). The last result of a match its owner left (J14) has no owner and
+ * so no choice: it is only shown. In both, anyone seated may go at any time
+ * (J12).
  */
+
+type AfterMatchRoom = ResultRoom | LastResultRoom;
 
 const FREE: ResultSeat = { kind: "free" };
 
 /** The owner's "Leave" closes the room; anyone else's frees their seat. */
 export function leaveResult(room: ResultRoom, playerId: PlayerId): Step<Room> {
-  if (playerId === room.owner) {
-    return step(closedRoom(room, "owner_left"));
-  }
-  const at = seatOf(room.seats, playerId);
-  return at === undefined ? refuse(room, playerId, "not_seated") : step({ ...room, seats: withSeat(room.seats, at, FREE) });
+  return playerId === room.owner ? step(closedRoom(room, "owner_left")) : leaveSeat(room, playerId);
 }
 
 /** K6: anyone but the owner as leaving; the owner gets 10 s (the RESULT row of "Īpašnieks atslēdzas"). */
 export function disconnectResult(room: ResultRoom, playerId: PlayerId, now: number): Step<Room> {
-  if (playerId === room.owner) {
-    return ownerAway(room, now);
-  }
+  return playerId === room.owner ? ownerAway(room, now) : dropSeat(room, playerId);
+}
+
+/** J12: whoever is seated after a match may go; their seat is free. */
+export function leaveSeat(room: AfterMatchRoom, playerId: PlayerId): Step<Room> {
   const at = seatOf(room.seats, playerId);
-  return at === undefined ? same(room) : step({ ...room, seats: withSeat(room.seats, at, FREE) });
+  return at === undefined ? refuse(room, playerId, "not_seated") : step(withoutSeat(room, at));
+}
+
+/** K6: a disconnect after a match is as leaving. */
+export function dropSeat(room: AfterMatchRoom, playerId: PlayerId): Step<Room> {
+  const at = seatOf(room.seats, playerId);
+  return at === undefined ? same(room) : step(withoutSeat(room, at));
+}
+
+/** The room with the seat free. A last result is over with its last person (J14). */
+function withoutSeat(room: AfterMatchRoom, at: Seat): Room {
+  const seats = withSeat(room.seats, at, FREE);
+  return room.state === "RESULT" ? { ...room, seats } : lastResult(room, seats, room.closesAt, room.payout);
 }
 
 /**

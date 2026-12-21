@@ -250,6 +250,121 @@ describe("leaving, going away and coming back (J9, J15, K3)", () => {
   });
 });
 
+describe("the owner leaves the match (J14)", () => {
+  it("those who stay are shown its result and what it paid, and one who comes to watch too; nothing can follow it; the room closes by itself after 30 s", async () => {
+    const world = new ClassicWorld({ tables: "live", seeds: () => "last-1" });
+    const people = await world.connectAll(["ann", "ben", "cid", "dan"]);
+    const [ann, ben, cid, dan] = people as [Client, Client, Client, Client];
+    const roomId = await matchOf(world, people, ["human", "human", "human", "human"]);
+    await world.playOut(roomId, people, () => ann.table()!.table.turnId >= 6);
+    ann.leave(roomId);
+    await world.settle();
+    const annHeard = ann.classic().length;
+
+    await world.playOut(roomId, [ben, cid, dan], isOver(ben));
+
+    // The pot is paid as ever: the best two who stayed share it, the owner's fee stays in it.
+    const [paidOut] = world.memory.settled;
+    const shares = [0, 1, 2, 3].map((seat) => paidOut!.payouts.find((one) => one.ref === `${roomId}:m1:${seat}`)?.amount ?? 0);
+    expect(shares[0]).toBe(0);
+    expect(shares.filter((share) => share > 0).sort()).toEqual([120, 280]);
+    expect(world.memory.balance("ann")).toBe(START_COINS - FEE);
+    expect(world.memory.balanced()).toEqual({ fees: 4 * FEE, out: 4 * FEE });
+
+    // Each of the three sees the result: the places on the table, the payout in the room, no owner's seat, and when the room closes.
+    const endedAt = world.clock.now();
+    for (const [client, seat] of [[ben, 1], [cid, 2], [dan, 3]] as const) {
+      expect(client.room()).toEqual({
+        type: "CLASSIC_ROOM",
+        serverNow: endedAt,
+        you: seat,
+        room: {
+          id: roomId,
+          state: "RESULT",
+          target: TARGET,
+          entryFee: FEE,
+          ownerSeat: null,
+          seats: [{ kind: "free" }, ...["ben", "cid", "dan"].map((name) => ({ kind: "human", name, avatar: `avatar-of-${name}`, pending: false, away: false }))],
+          decideBy: endedAt + 30_000,
+          payout: { shares, burned: 0 }
+        }
+      });
+      expect(client.table()).toMatchObject({ you: seat, table: { phase: { kind: "matchOver" } } });
+      expect(client.closures()).toEqual([]);
+    }
+
+    // One who opens the room now is shown the same result, table and all.
+    const eve = await world.connect("eve");
+    eve.view(roomId);
+    await world.settle();
+    expect(eve.room()).toMatchObject({ you: null, room: { state: "RESULT", ownerSeat: null, payout: { shares, burned: 0 } } });
+    expect(eve.table()).toMatchObject({ type: "CLASSIC_STATE", you: null, table: { phase: { kind: "matchOver" } } });
+
+    // Nothing can follow it: no rematch for anyone, the owner who left included, and no new seat.
+    ben.say({ type: "CLASSIC_PLAY_AGAIN", roomId });
+    ann.say({ type: "CLASSIC_PLAY_AGAIN", roomId });
+    eve.sit(roomId, 0);
+    await world.settle();
+    expect([ben.errors(), ann.errors(), eve.errors()]).toEqual([["wrong_state"], ["wrong_state"], ["wrong_state"]]);
+    expect(dan.room()!.room.state).toBe("RESULT");
+
+    // Leaving it costs nothing; the others go on seeing it.
+    const before = world.memory.balance("cid");
+    cid.leave(roomId);
+    await world.settle();
+    expect(world.memory.balance("cid")).toBe(before);
+    expect(ben.room()!.room).toMatchObject({ state: "RESULT", seats: [{ kind: "free" }, { kind: "human" }, { kind: "free" }, { kind: "human" }], payout: { shares, burned: 0 } });
+
+    // 30 s after the match ended the room closes, for the seated and the watcher; the table goes with it.
+    await world.advance(29_999);
+    expect(ben.closures()).toEqual([]);
+    expect(world.live!.size).toBe(1);
+    await world.advance(1);
+    const closed = [{ type: "CLASSIC_ROOM_CLOSED", roomId, reason: "owner_left" }];
+    expect([ben.closures(), dan.closures(), eve.closures()]).toEqual([closed, closed, closed]);
+    expect(world.live!.size).toBe(0);
+    expect(world.rooms.isLive(roomId)).toBe(false);
+    expect(world.memory.balanced()).toEqual({ fees: 4 * FEE, out: 4 * FEE });
+    expect(world.memory.count("classic_refund")).toBe(0);
+
+    // The owner who left heard none of it but their own refusal, and may open a room again now.
+    expect(ann.classic().length).toBe(annHeard + 1);
+    ann.create(TARGET, 0);
+    await world.settle();
+    expect(ann.room()).toMatchObject({ you: 0, room: { state: "WAITING" } });
+  });
+
+  it("the last one to stay leaves: the room closes at once; a match that ends with nobody there closes without a result", async () => {
+    const world = new ClassicWorld({ tables: "live", seeds: () => "last-2" });
+    const people = await world.connectAll(["ann", "ben"]);
+    const [ann, ben] = people as [Client, Client];
+    const roomId = await matchOf(world, people, ["human", "human", "bot", "bot"]);
+    ann.leave(roomId);
+    await world.settle();
+    await world.playOut(roomId, [ben], isOver(ben));
+    expect(ben.room()!.room).toMatchObject({ state: "RESULT", ownerSeat: null });
+
+    ben.leave(roomId);
+    await world.settle();
+
+    expect(ben.closures()).toEqual([{ type: "CLASSIC_ROOM_CLOSED", roomId, reason: "owner_left" }]);
+    expect(world.rooms.isLive(roomId)).toBe(false);
+    expect(world.live!.size).toBe(0);
+    expect(world.clock.pendingTimers()).toBeLessThanOrEqual(1);
+
+    // Both gone before the end: the bots finish, the pot burns, and the room closes with no result to show.
+    const [cid, dan] = (await world.connectAll(["cid", "dan"])) as [Client, Client];
+    const second = await matchOf(world, [cid, dan], ["human", "human", "bot", "bot"]);
+    cid.leave(second);
+    dan.drop();
+    await world.settle();
+    await world.runUntil(() => !world.rooms.isLive(second));
+    expect(cid.rooms().concat(dan.rooms()).filter((frame) => frame.room.id === second && frame.room.state === "RESULT")).toEqual([]);
+    expect(world.memory.settled.at(-1)).toMatchObject({ matchId: `${second}:m1`, payouts: [], burned: 2 * FEE });
+    expect(world.live!.size).toBe(0);
+  });
+});
+
 describe("a move once, and only on its turn (K12)", () => {
   it("the same move twice is applied once; an old turn is stale; one without a seat is not playing", async () => {
     const world = new ClassicWorld({ tables: "live", seeds: () => "k12-1" });

@@ -151,14 +151,14 @@ const roomViewFields = z.object({
   state: z.enum(roomStates),
   target: z.number().int(),
   entryFee: z.number().int(),
-  /** `null` once the owner has left a match: the room closes when it ends (J14). */
+  /** `null` once the owner has left a match: its result is the room's last, and nobody chooses what follows it (J14). */
   ownerSeat: seat.nullable(),
   seats,
   /** `COUNTDOWN`, `REMATCH`: when the match starts, on the server's clock. */
   startsAt: z.number().optional(),
   /** `WAITING`: when the room closes unless it fills (K13). */
   expiresAt: z.number().optional(),
-  /** `RESULT`: when the room closes unless its owner chooses (J13). */
+  /** `RESULT`: when the room closes unless its owner chooses (J13); with no owner (`ownerSeat: null`), when it closes (J14). */
   decideBy: z.number().optional(),
   /** While the owner is disconnected: when the room closes unless they come back (J4). */
   ownerAwayUntil: z.number().optional(),

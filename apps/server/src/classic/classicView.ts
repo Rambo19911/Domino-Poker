@@ -1,6 +1,6 @@
 import type { classic, cup } from "@domino-poker/shared";
 
-import type { ClosedRoom, MatchSeat, OpenSeat, PlayerId, ResultSeat, Room, Seat } from "./room.js";
+import type { ClosedRoom, LastResultRoom, MatchSeat, OpenSeat, PlayerId, ResultRoom, ResultSeat, Room, Seat } from "./room.js";
 import { seatOf } from "./roomParts.js";
 
 /**
@@ -53,16 +53,30 @@ function moments(room: LiveRoom): Partial<classic.ClassicRoomView> {
     case "REMATCH":
       return { startsAt: room.startsAt, ...away };
     case "RESULT":
-      return { decideBy: room.decideBy, ...(room.payout === null ? {} : { payout: room.payout }), ...away };
+      return { decideBy: room.decideBy, ...paid(room), ...away };
+    case "LAST_RESULT":
+      return { decideBy: room.closesAt, ...paid(room) };
     case "PLAYING":
       return { pot: room.pot };
   }
 }
 
+function paid(room: ResultRoom | LastResultRoom): Pick<classic.ClassicRoomView, "payout"> {
+  return room.payout === null ? {} : { payout: room.payout };
+}
+
+/**
+ * The state a client is told. A room's last result (J14) is a result to it,
+ * one with no owner's seat: `decideBy` is then when the room closes.
+ */
+function shownState(room: LiveRoom): classic.ClassicRoomView["state"] {
+  return room.state === "LAST_RESULT" ? "RESULT" : room.state;
+}
+
 export function roomView(room: LiveRoom, profiles: Profiles): classic.ClassicRoomView {
   return {
     id: room.id,
-    state: room.state,
+    state: shownState(room),
     target: room.target,
     entryFee: room.fee,
     ownerSeat: seatOf(room.seats, room.owner) ?? null,
@@ -82,7 +96,7 @@ export function roomSummary(room: LiveRoom, profiles: Profiles): classic.Classic
     owner: profiles.get(room.owner) ?? NAMELESS,
     target: room.target,
     entryFee: room.fee,
-    state: room.state,
+    state: shownState(room),
     seats: seatsView(room, profiles)
   };
 }

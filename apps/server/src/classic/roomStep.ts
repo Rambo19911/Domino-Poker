@@ -1,5 +1,5 @@
 import { cancelMatch, endMatch, leaveMatch, setConnected, startMatch } from "./match.js";
-import { disconnectResult, leaveResult, playAgain } from "./result.js";
+import { disconnectResult, dropSeat, leaveResult, leaveSeat, playAgain } from "./result.js";
 import { addBot, allReady, closeBeforeMatch, disconnect, entrySeat, isPreMatch, leave, rematchOrStart, removeBot, settleSeat, sit, type PreMatchRoom } from "./preMatch.js";
 import type { CloseReason, OpenSeat, Player, Room, ResultRoom, Seat, WaitingRoom } from "./room.js";
 import { ROOM_TIMES } from "./roomConfig.js";
@@ -108,7 +108,9 @@ function onLeave(room: Room, playerId: string, now: number): Step<Room> {
       return leaveMatch(room, playerId);
     case "RESULT":
       return leaveResult(room, playerId);
-    default:
+    case "LAST_RESULT":
+      return leaveSeat(room, playerId);
+    case "CLOSED":
       return refuse(room, playerId, "wrong_state");
   }
 }
@@ -122,7 +124,9 @@ function onDisconnect(room: Room, playerId: string, now: number): Step<Room> {
       return setConnected(room, playerId, false);
     case "RESULT":
       return disconnectResult(room, playerId, now);
-    default:
+    case "LAST_RESULT":
+      return dropSeat(room, playerId);
+    case "CLOSED":
       return same(room);
   }
 }
@@ -151,13 +155,19 @@ function onSettled(room: Room, entryId: string, ok: boolean, now: number): Step<
 /**
  * 07, "Sacensības": closing beats the countdown's end, so the owner's grace is
  * looked at first. Leaving and removing a bot beat it too: they are applied to
- * the room as it is, so one that the shell runs before the `TIMER` wins.
+ * the room as it is, so one that the shell runs before the `TIMER` wins. A last
+ * result has no owner to wait for: its one deadline closes it (J14).
  */
 function onTimer(room: Room, now: number): Step<Room> {
-  if (!isPreMatch(room) && room.state !== "RESULT") {
-    return same(room);
+  switch (room.state) {
+    case "PLAYING":
+    case "CLOSED":
+      return same(room);
+    case "LAST_RESULT":
+      return room.closesAt <= now ? close(room, "owner_left") : same(room);
+    default:
+      return room.ownerGoneAt !== null && room.ownerGoneAt <= now ? close(room, "owner_gone") : whenDue(room, now);
   }
-  return room.ownerGoneAt !== null && room.ownerGoneAt <= now ? close(room, "owner_gone") : whenDue(room, now);
 }
 
 function whenDue(room: PreMatchRoom | ResultRoom, now: number): Step<Room> {
@@ -194,7 +204,10 @@ export function nextDeadline(room: Room): number | null {
       return earliest(allReady(room.seats) ? room.startsAt : null, room.ownerGoneAt);
     case "RESULT":
       return earliest(room.decideBy, room.ownerGoneAt);
-    default:
+    case "LAST_RESULT":
+      return room.closesAt;
+    case "PLAYING":
+    case "CLOSED":
       return null;
   }
 }

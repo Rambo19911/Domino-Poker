@@ -400,7 +400,7 @@ export class ClassicRooms {
   private show(link: ExtensionLink, cell: RoomCell): void {
     this.sendRoom(link, cell);
     const room = cell.room;
-    if (room.state !== "PLAYING" && room.state !== "RESULT") {
+    if (room.state !== "PLAYING" && room.state !== "RESULT" && room.state !== "LAST_RESULT") {
       return this.sendChat(link, cell);
     }
     const you = seatOfPlayer(room, this.audience.personAt(link).player.id);

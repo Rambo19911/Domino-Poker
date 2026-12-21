@@ -224,7 +224,7 @@ function randomEvent(rng: () => number, room: Room, book: Book): RoomEvent {
 
 /** The payout a room shows after its match is the payouts and the burn of the step that ended it, seat by seat, and adds up to the pot. */
 function resultShowsWhatWasPaid(before: Room, room: Room, effects: readonly Effect[]): void {
-  if (before.state !== "PLAYING" || room.state !== "RESULT") {
+  if (before.state !== "PLAYING" || (room.state !== "RESULT" && room.state !== "LAST_RESULT")) {
     return;
   }
   const paid = ([0, 1, 2, 3] as const).map((seat) => effects.flatMap((effect) => (effect.kind === "payout" && effect.ref.endsWith(`:${seat}`) ? [effect.amount] : [])).reduce((sum, amount) => sum + amount, 0));
@@ -239,7 +239,7 @@ function resultShowsWhatWasPaid(before: Room, room: Room, effects: readonly Effe
   expect(paid.reduce((sum, amount) => sum + amount, 0) + burned).toBe(before.pot);
 }
 
-/** No player holds two seats; a guest never sits in a paid room; before a match the owner is seated. */
+/** No player holds two seats; a guest never sits in a paid room; the owner is seated outside a match; a last result has no owner and someone to see it. */
 function seatsAreLegal(room: Room): void {
   if (room.state === "CLOSED") {
     return;
@@ -247,7 +247,10 @@ function seatsAreLegal(room: Room): void {
   const ids = room.seats.flatMap((seat) => ("player" in seat ? [seat.player] : []));
   expect(new Set(ids.map((player) => player.id)).size).toBe(ids.length);
   expect(room.fee === 0 || ids.every((player) => player.registered)).toBe(true);
-  if (room.state !== "PLAYING") {
+  if (room.state === "LAST_RESULT") {
+    expect(ids.map((player) => player.id)).not.toContain(room.owner);
+    expect(room.seats.map((seat) => seat.kind)).toContain("seated");
+  } else if (room.state !== "PLAYING") {
     expect(ids.map((player) => player.id)).toContain(room.owner);
   }
 }
@@ -318,7 +321,7 @@ describe("room money over seeded random lives", () => {
       live(seed, seen);
     }
     expect([...seen]).toEqual(
-      expect.arrayContaining(["WAITING", "COUNTDOWN", "PLAYING", "RESULT", "REMATCH", "CLOSED", "debit", "refund", "bank", "forfeit", "settleBank", "payout", "burn", "cancelMatch", "botTakesOver", "autopilot"])
+      expect.arrayContaining(["WAITING", "COUNTDOWN", "PLAYING", "RESULT", "LAST_RESULT", "REMATCH", "CLOSED", "debit", "refund", "bank", "forfeit", "settleBank", "payout", "burn", "cancelMatch", "botTakesOver", "autopilot"])
     );
   });
 });

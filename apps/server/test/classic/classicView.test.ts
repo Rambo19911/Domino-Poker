@@ -88,6 +88,22 @@ describe("a room as its seated and viewers see it", () => {
     expect(view(Scene.playing().room)).not.toHaveProperty("payout");
   });
 
+  it("the last result of a match its owner left (J14): a result with no owner's seat and no owner to wait for, what it paid, and when the room closes", () => {
+    const scene = Scene.lastResult();
+
+    expect(view(scene.room)).toEqual({
+      id: ROOM_ID,
+      state: "RESULT",
+      target: 100,
+      entryFee: FEE,
+      ownerSeat: null,
+      seats: [{ kind: "free" }, anna, { kind: "human", name: "Ben", avatar: "avatar-05", pending: false, away: false }, { kind: "human", name: "Carl", avatar: "avatar-07", pending: false, away: false }],
+      decideBy: scene.now + 30_000,
+      payout: { shares: [0, 140, 60, 0], burned: 0 }
+    });
+    expect(view(Scene.lastResult(0).room)).not.toHaveProperty("payout");
+  });
+
   it("a guest is shown by their generated name and no avatar; a person never shown is nameless rather than missing", () => {
     const scene = Scene.waiting(0).sit(GUEST, 3).sit({ id: "stranger", registered: true }, 2);
     const shown = view(scene.room);
@@ -116,6 +132,15 @@ describe("the room list", () => {
       state: "WAITING",
       seats: view(scene.room).seats
     });
+  });
+
+  it("lists a room showing its last result as a result, still by the owner who made it", () => {
+    const scene = Scene.lastResult();
+
+    const listed = roomSummary(live(scene.room), PROFILES);
+
+    expect(listed).toMatchObject({ owner: { name: "Olga", avatar: "avatar-02" }, state: "RESULT", seats: view(scene.room).seats });
+    expect(classic.classicServerMessageSchema.safeParse({ type: "CLASSIC_ROOMS", serverNow: 0, rooms: [listed] }).success).toBe(true);
   });
 
   it("puts rooms with a free seat first, then the rest; newest first within each", () => {

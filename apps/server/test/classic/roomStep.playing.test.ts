@@ -98,15 +98,29 @@ describe("PLAYING × the owner leaves (J14)", () => {
     ]);
   });
 
-  it("after the match, the payout is made and the room is CLOSED", () => {
+  it("after the match the payout is made as ever, and the room shows its last result to those still seated", () => {
     const scene = Scene.playing();
     const all = entries(scene);
     scene.leave(OWNER).after(60_000).end([0, 3, 1, 2]);
-    expect(scene.room).toMatchObject({ state: "CLOSED", reason: "owner_left" });
+    expect(scene.room).toMatchObject({ state: "LAST_RESULT", closesAt: START + 90_000, payout: { shares: [0, 60, 0, 140], burned: 0 } });
+    expect(scene.seatKinds()).toEqual(["free", "seated", "seated", "seated"]);
     expect(scene.effects).toEqual([
       { kind: "settleBank", matchId: MATCH, entryIds: all.slice(1) },
       payout(3, CARL.id, 140),
       payout(1, ANNA.id, 60),
+      { kind: "timer", at: START + 90_000 },
+      { kind: "changed" }
+    ]);
+  });
+
+  it("with nobody left to see it (the rest are away at the end), the room is CLOSED at once; the pot burns as ever", () => {
+    const scene = Scene.playing();
+    const all = entries(scene);
+    scene.leave(OWNER).disconnect(ANNA).disconnect(BEN).disconnect(CARL).end([0, 3, 1, 2]);
+    expect(scene.room).toMatchObject({ state: "CLOSED", reason: "owner_left" });
+    expect(scene.effects).toEqual([
+      { kind: "settleBank", matchId: MATCH, entryIds: all.slice(1) },
+      { kind: "burn", matchId: MATCH, amount: POT },
       { kind: "closed", reason: "owner_left" },
       { kind: "forget" }
     ]);

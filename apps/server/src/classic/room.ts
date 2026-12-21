@@ -5,7 +5,8 @@ import type { Seat } from "@domino-poker/core/classic";
  * Each room state has its own seat type, so a state that the rules forbid
  * cannot be written down: a countdown has four ready seats and no free or
  * reserved one, a rematch has no free seat, a match has four seats each held
- * by a human or a bot, and only a closed room has no seats at all.
+ * by a human or a bot, a last result has no owner's choice and nothing to
+ * follow it, and only a closed room has no seats at all.
  *
  * Money lives in the seats. A `reserved` seat is a fee being debited, a
  * `taken` seat before a match is a held fee, a `human` seat in a match is a
@@ -99,7 +100,11 @@ export type CloseReason = "owner_left" | "owner_gone" | "expired" | "maintenance
 
 export interface RoomBase {
   readonly id: string;
-  /** The creator. Always registered (J20); always seated until the room closes or they leave a match. */
+  /**
+   * The creator. Always registered (J20); always seated until the room closes
+   * or they leave a match (J14). From then on nobody has the owner's role: the
+   * match goes on, and its result is the room's last (`LastResultRoom`).
+   */
   readonly owner: PlayerId;
   readonly target: number;
   /** 0 = a free room (J2). */
@@ -151,10 +156,25 @@ export interface ResultRoom extends RoomBase, OwnerPresence {
   readonly payout: MatchPayout | null;
 }
 
+/**
+ * The result of a match its owner left (J14), shown to whoever is still
+ * seated. Nobody has the owner's role, so the room has no choice to wait for
+ * and nothing after it: no rematch, no new seat, no bot. It closes by itself.
+ */
+export interface LastResultRoom extends RoomBase {
+  readonly state: "LAST_RESULT";
+  /** At least one is `seated`: a result nobody is left to see is a closed room. */
+  readonly seats: Seats<ResultSeat>;
+  /** When the room closes: a result is shown for as long as an owner has to choose (J13). */
+  readonly closesAt: number;
+  /** As in `RESULT`. */
+  readonly payout: MatchPayout | null;
+}
+
 export interface ClosedRoom extends RoomBase {
   readonly state: "CLOSED";
   readonly reason: CloseReason;
 }
 
-export type Room = WaitingRoom | CountdownRoom | RematchRoom | PlayingRoom | ResultRoom | ClosedRoom;
+export type Room = WaitingRoom | CountdownRoom | RematchRoom | PlayingRoom | ResultRoom | LastResultRoom | ClosedRoom;
 export type RoomState = Room["state"];
