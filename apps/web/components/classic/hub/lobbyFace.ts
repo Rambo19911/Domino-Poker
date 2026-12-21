@@ -1,5 +1,6 @@
 import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
 
+import type { LobbyGame } from "../../../lib/classic/lobbyGame";
 import type { ClassicTexts } from "../../../lib/classic/texts";
 import type { LobbyClassic } from "../../../lib/shell/useClassicStack";
 import type { WheelDial } from "../../LobbyWheel";
@@ -14,19 +15,14 @@ export interface LobbyFace {
   readonly about: string;
 }
 
-/** Whether the lobby's centre shows Classic Domino. Never without Classic's switch. */
-export function showsClassic(classic: LobbyClassic | null): classic is LobbyClassic {
-  return classic?.game === "classic";
-}
-
 /**
- * The lobby's face: Domino Poker's own, unless the coin shows Classic Domino.
+ * The lobby's face: Domino Poker's own, unless the lobby shows Classic Domino.
  * Then the arc chooses the match's points (R11, from the configuration), the
  * single-player half starts a match against bots and the multiplayer half
  * opens the open rooms.
  */
-export function lobbyFace(classic: LobbyClassic | null, t: ClassicTexts, click: () => void, poker: LobbyFace): LobbyFace {
-  if (!showsClassic(classic)) return poker;
+export function lobbyFace(classic: LobbyClassic | null, shown: LobbyGame, t: ClassicTexts, click: () => void, poker: LobbyFace): LobbyFace {
+  if (classic === null || shown === "poker") return poker;
   const { min, max, step } = CLASSIC_CONFIG.target;
   const afterClick = (open: () => void) => () => {
     click();

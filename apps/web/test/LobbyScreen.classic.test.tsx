@@ -4,10 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
 
 import { LobbyScreen } from "../components/LobbyScreen";
+import { CLASSIC_EMBLEM_SRC } from "../components/classic/ClassicTable";
+import { COIN_EDGE_MS } from "../components/classic/hub/useCoinTurn";
 import { classicTexts } from "../lib/classic/texts";
 import { useCupArena } from "../lib/cup/useCupArena";
 import type { UseCup } from "../lib/cup/useCup";
 import { getAppStrings } from "../lib/i18n";
+import { LOGO_SRC } from "../lib/site";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
 import { useAudioSettings } from "../lib/useAudioSettings";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
@@ -55,8 +58,8 @@ const calls = {
   rooms: vi.fn()
 };
 
-function classicOf(game: LobbyClassic["game"], target: number = CLASSIC_CONFIG.target.default): LobbyClassic {
-  return { game, onSwitch: calls.flip, target, onTargetChange: calls.target, onStartBots: calls.bots, onOpenRooms: calls.rooms };
+function classicOf(game: LobbyClassic["game"], target: number = CLASSIC_CONFIG.target.default, flips = 0): LobbyClassic {
+  return { game, flips, onSwitch: calls.flip, target, onTargetChange: calls.target, onStartBots: calls.bots, onOpenRooms: calls.rooms };
 }
 
 function Lobby({ classic, status = "anonymous" }: { readonly classic: LobbyClassic | null; readonly status?: "authenticated" | "anonymous" }) {
@@ -113,19 +116,41 @@ function arc() {
   };
 }
 
-beforeEach(() => {
-  window.history.replaceState(null, "", "/");
-  window.localStorage.clear();
+/** The two places the lobby draws its hub: the wheel of a computer and the compact panel of a phone. */
+const PLACES = [".modeWheel", ".compactLobbyPanel"] as const;
+
+/** What the right branch offers, as it is drawn in one place. */
+function branch(place: (typeof PLACES)[number]) {
+  const button = one(`${place} [data-game-branch]`);
+  return {
+    button,
+    spoken: button.getAttribute("aria-label"),
+    emblem: button.querySelector("img")?.getAttribute("src"),
+    words: [...button.querySelectorAll(".gameBranchText > span")].map((line) => line.textContent)
+  };
+}
+
+const coin = (place: (typeof PLACES)[number]): HTMLElement => one(`${place} .gameCoin`);
+
+/** The player's wish for less motion, as the browser reports it. */
+function motion(reduced: boolean): void {
   vi.stubGlobal(
     "matchMedia",
     (query: string) =>
-      ({ matches: query.includes("prefers-reduced-motion"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList
+      ({ matches: reduced && query.includes("prefers-reduced-motion"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList
   );
+}
+
+beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+  window.localStorage.clear();
+  motion(true);
   vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
 });
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   for (const call of Object.values(calls)) call.mockReset();
 });
@@ -141,9 +166,35 @@ describe("the lobby without Classic Domino", () => {
     expect([calls.single.mock.calls.length, calls.multi.mock.calls.length]).toEqual([2, 2]);
     expect(one(".lobbyAboutText").textContent).toBe(t.aboutDescription);
   });
+
+  it("has no coin and no branch: its centre is the bare logo it always was", () => {
+    render(<Lobby classic={null} />);
+    expect(document.querySelector("[data-game-branch], .gameCoin, .gameBranchArt")).toBeNull();
+    const drawn = (element: Element | null | undefined) => [element?.tagName, element?.className, element?.getAttribute("src"), element?.childElementCount];
+    expect(drawn(one(".modeWheelLogo"))).toEqual(["DIV", "modeWheelLogo", null, 1]);
+    expect(drawn(one(".modeWheelLogo").firstElementChild)).toEqual(["IMG", "", LOGO_SRC, 0]);
+    expect(drawn(one(".compactLobbyPanel").firstElementChild)).toEqual(["IMG", "compactLobbyLogo", LOGO_SRC, 0]);
+  });
 });
 
 describe("the lobby with the coin on Domino Poker", () => {
+  it("offers Classic Domino on the right branch, with the points a match would be played to", () => {
+    render(<Lobby classic={classicOf("poker", 150)} />);
+    for (const place of PLACES) {
+      expect(coin(place).dataset.game).toBe("poker");
+      const { spoken, emblem, words } = branch(place);
+      expect(spoken).toBe("Switch game to Classic Domino");
+      expect(emblem).toBe(CLASSIC_EMBLEM_SRC);
+      expect(words).toEqual(["Classic Domino", ct("taglineClassic", { target: 150 }), ct("switchGame")]);
+    }
+  });
+
+  it("flips the coin from the branch, on the wheel and on the compact panel", () => {
+    render(<Lobby classic={classicOf("poker")} />);
+    for (const place of PLACES) click(branch(place).button);
+    expect(calls.flip).toHaveBeenCalledTimes(2);
+  });
+
   it("is Domino Poker's lobby: rounds, its two halves, its words", () => {
     render(<Lobby classic={classicOf("poker")} />);
     expect(arc()).toEqual({ label: t.roundCount, range: [1, 50, 7], shown: [t.roundCount, "7"] });
@@ -155,6 +206,17 @@ describe("the lobby with the coin on Domino Poker", () => {
 });
 
 describe("the lobby with the coin on Classic Domino", () => {
+  it("shows Classic Domino on the coin and offers Domino Poker on the branch", () => {
+    render(<Lobby classic={classicOf("classic")} />);
+    for (const place of PLACES) {
+      expect(coin(place).dataset.game).toBe("classic");
+      const { spoken, emblem, words } = branch(place);
+      expect(spoken).toBe("Switch game to Domino Poker");
+      expect(emblem).toBe(LOGO_SRC);
+      expect(words).toEqual(["Domino Poker", ct("taglinePoker"), ct("switchGame")]);
+    }
+  });
+
   it("chooses points on the arc, from the configuration's range, by its step", () => {
     render(<Lobby classic={classicOf("classic", 150)} />);
     const { min, max, step } = CLASSIC_CONFIG.target;
@@ -181,5 +243,77 @@ describe("the lobby with the coin on Classic Domino", () => {
     render(<Lobby classic={classicOf("classic", 200)} />);
     expect(one(".lobbyAboutText").textContent).toBe(ct("aboutClassic", { target: 200 }));
     expect(one(".lobbyAboutText").textContent).toContain("200");
+  });
+});
+
+describe("the coin's turn", () => {
+  it("is not played on arrival: a coin that was left on Classic Domino is simply there", () => {
+    render(<Lobby classic={classicOf("classic", 100, 3)} />);
+    for (const place of PLACES) {
+      expect(coin(place).hasAttribute("data-moved")).toBe(false);
+      expect(document.querySelector(`${place} .gameCoinRing`)).toBeNull();
+    }
+  });
+
+  it("is played when the player flips it, with a ring around the coin", () => {
+    const view = render(<Lobby classic={classicOf("poker")} />);
+    view.rerender(<Lobby classic={classicOf("classic", 100, 1)} />);
+    for (const place of PLACES) {
+      expect(coin(place).dataset.game).toBe("classic");
+      expect(coin(place).hasAttribute("data-moved")).toBe(true);
+      expect(document.querySelectorAll(`${place} .gameCoinRing`).length).toBe(1);
+    }
+  });
+
+  it("changes the wheel's words when the coin is edge-on, not before", () => {
+    motion(false);
+    vi.useFakeTimers();
+    const view = render(<Lobby classic={classicOf("poker")} />);
+    view.rerender(<Lobby classic={classicOf("classic", 100, 1)} />);
+    expect(coin(".modeWheel").dataset.game).toBe("classic");
+    expect(arc().label).toBe(t.roundCount);
+    expect(branch(".modeWheel").words[0]).toBe("Classic Domino");
+    act(() => {
+      vi.advanceTimersByTime(COIN_EDGE_MS - 1);
+    });
+    expect(arc().label).toBe(t.roundCount);
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(arc().label).toBe(ct("target"));
+    expect(branch(".modeWheel").words[0]).toBe("Domino Poker");
+    expect(one(".lobbyAboutText").textContent).toBe(ct("aboutClassic", { target: 100 }));
+  });
+
+  it("ends on the game the coin shows when it is flipped twice in a hurry", () => {
+    motion(false);
+    vi.useFakeTimers();
+    const view = render(<Lobby classic={classicOf("poker")} />);
+    view.rerender(<Lobby classic={classicOf("classic", 100, 1)} />);
+    act(() => {
+      vi.advanceTimersByTime(COIN_EDGE_MS - 1);
+    });
+    view.rerender(<Lobby classic={classicOf("poker", 100, 2)} />);
+    expect(arc().label).toBe(t.roundCount);
+    act(() => {
+      vi.advanceTimersByTime(COIN_EDGE_MS * 3);
+    });
+    expect(arc().label).toBe(t.roundCount);
+    expect(branch(".modeWheel").words[0]).toBe("Classic Domino");
+  });
+
+  it("changes the words at once for a player who asked for less motion", () => {
+    const view = render(<Lobby classic={classicOf("poker")} />);
+    view.rerender(<Lobby classic={classicOf("classic", 100, 1)} />);
+    expect(arc().label).toBe(ct("target"));
+    expect(branch(".modeWheel").words[0]).toBe("Domino Poker");
+  });
+
+  it("shows a kept game at once: the device's choice is no flip", () => {
+    motion(false);
+    const view = render(<Lobby classic={classicOf("poker")} />);
+    view.rerender(<Lobby classic={classicOf("classic")} />);
+    expect(arc().label).toBe(ct("target"));
+    expect(coin(".modeWheel").hasAttribute("data-moved")).toBe(false);
   });
 });

@@ -11,6 +11,8 @@ import { otherGame, useLobbyGame, type LobbyGame } from "../classic/lobbyGame";
 export interface LobbyClassic {
   /** The game the centre's coin shows. */
   readonly game: LobbyGame;
+  /** How many times the player has flipped the coin since the page opened: a flip is played, a kept choice is not. */
+  readonly flips: number;
   /** Flips the coin to the other game. */
   readonly onSwitch: () => void;
   /** The points a Classic match is played to: the wheel's arc chooses them. */
@@ -41,11 +43,16 @@ export interface ClassicStack {
 export function useClassicStack(on: boolean = CLASSIC_ON): ClassicStack {
   const link = useClassicLink(on);
   const { game, choose } = useLobbyGame(on);
+  const [flips, setFlips] = useState(0);
   const [target, setTarget] = useState<number>(CLASSIC_CONFIG.target.default);
   const lobby: LobbyClassic | null = on
     ? {
         game,
-        onSwitch: () => choose(otherGame(game)),
+        flips,
+        onSwitch: () => {
+          choose(otherGame(game));
+          setFlips((count) => count + 1);
+        },
         target,
         onTargetChange: setTarget,
         onStartBots: () => link.open("bots"),

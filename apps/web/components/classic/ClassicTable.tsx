@@ -20,10 +20,11 @@ import { WinnerGif } from "../WinnerGif";
 import { ClassicHand, ClassicVerdict, HandBacks, TurnPill } from "./ClassicMySeat";
 import { ClassicLine } from "./ClassicLine";
 import { ClassicPanel } from "./ClassicPanel";
+import { CLASSIC_EMBLEM_SRC } from "../../lib/classic/brand";
 import { box, OpenTiles, OtherSeat, Profile, SeatChip, type Person } from "./ClassicSeats";
 import { useTableViewport, type TableViewport } from "./useTableViewport";
 
-export const CLASSIC_EMBLEM_SRC = "/assets/images/classic-domino.webp";
+export { CLASSIC_EMBLEM_SRC };
 
 const STAGE = { width: DESKTOP.width, height: DESKTOP.height };
 

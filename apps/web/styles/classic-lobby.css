@@ -1,0 +1,443 @@
+/* Classic Domino in the lobby: the coin of two games in the wheel's centre and
+   the branch that flips it, on the wheel's right side. Nothing here is drawn
+   without NEXT_PUBLIC_CLASSIC_MODE=on. Colours come from tokens only.
+
+   Where the branch's plate stands on the desktop wheel:
+     no profile beside the wheel     on the wheel's axis, the cup's branch mirrored
+     a signed-in player's profile    on the axis from 1600px; under that the plate
+                                     climbs its orbit, clear of the profile, and its
+                                     spoke passes behind the wheel's upper arc */
+
+/* ── The coin ────────────────────────────────────────────────────────────── */
+/* Each face carries its own rim and shadow, so they turn with the coin. */
+.modeWheelCoin,
+.compactLobbyCoin {
+  position: relative;
+  overflow: visible;
+  box-shadow: none;
+  perspective: 900px;
+}
+
+.modeWheelCoin {
+  position: absolute;
+}
+
+.gameCoin {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+/* The turn is played for a flip only: a coin that arrives on Classic Domino is there. */
+.gameCoin[data-moved] {
+  transition: transform 0.85s cubic-bezier(0.3, 0.1, 0.2, 1);
+}
+
+.gameCoin[data-game="classic"] {
+  transform: rotateY(180deg);
+}
+
+.gameCoinFace {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  box-shadow:
+    0 0 0 5px rgb(var(--overlay-rgb) / 0.82),
+    0 16px 36px rgb(var(--shadow-rgb) / 0.5);
+}
+
+.gameCoinFace img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.gameCoinBack {
+  transform: rotateY(180deg);
+}
+
+.gameCoinRing {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--primary);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: gameCoinRing 0.8s ease-out;
+}
+
+@keyframes gameCoinRing {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.38);
+  }
+}
+
+/* ── The branch on the wheel ─────────────────────────────────────────────── */
+.gameBranchArt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* One drawing per size; a width shows exactly one (see the end of this block). */
+.gameBranchArt g {
+  display: none;
+  transform-origin: 250px 250px;
+}
+
+.gameOrbitEnd {
+  stop-color: var(--primary);
+  stop-opacity: 0;
+}
+
+.gameOrbitMiddle {
+  stop-color: var(--primary);
+  stop-opacity: 0.6;
+}
+
+.gameOrbit {
+  fill: none;
+  stroke: url("#game-orbit-fade");
+  stroke-width: 1.5;
+  stroke-dasharray: 1 8;
+  stroke-linecap: round;
+}
+
+.gameShaft {
+  stroke: rgb(var(--primary-rgb) / 0.6);
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 4px rgb(var(--primary-rgb) / 0.5));
+}
+
+.gameSpark {
+  fill: var(--primary);
+  opacity: 0;
+}
+
+.gamePlate {
+  fill: rgb(var(--wheel-arc-bottom-rgb) / 0.94);
+  stroke: rgb(var(--primary-rgb) / 0.8);
+  stroke-width: 3;
+  transition:
+    fill var(--motion-base) var(--ease-standard),
+    filter var(--motion-base) var(--ease-standard);
+}
+
+.gamePlateRing {
+  fill: none;
+  stroke: rgb(var(--primary-rgb) / 0.2);
+  stroke-width: 1;
+}
+
+.modeWheel:has(.gameBranch:hover) .gamePlate,
+.modeWheel:has(.gameBranch:focus-visible) .gamePlate {
+  fill: rgb(var(--wheel-arc-top-rgb) / 0.98);
+  filter: drop-shadow(0 0 14px rgb(var(--primary-rgb) / 0.45));
+}
+
+.modeWheel:has(.gameBranch:hover) .gameSpark {
+  animation: gameSparkRun 0.9s var(--ease-standard) infinite;
+}
+
+@keyframes gameSparkRun {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(var(--game-run));
+  }
+}
+
+.gameBranch {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gameBranch:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 4px;
+}
+
+.gameBranchWheel {
+  --game-name-size: 16px;
+  --game-action-size: 15px;
+  --game-tagline: block;
+  position: absolute;
+  left: var(--game-wide-x);
+  top: var(--game-wide-y);
+  /* Above the wheel's controls: the plate sits outside the wheel, nothing is covered. */
+  z-index: 7;
+  width: var(--game-wide-d);
+  aspect-ratio: 1;
+}
+
+/* The other game's emblem fills the plate: it says where the branch leads. */
+.gameBranchBg {
+  position: absolute;
+  inset: 2.5%;
+  overflow: hidden;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.gameBranchBg img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.62;
+  transition: opacity var(--motion-base) var(--ease-standard);
+}
+
+.gameBranch:hover .gameBranchBg img,
+.gameBranch:focus-visible .gameBranchBg img {
+  opacity: 0.85;
+}
+
+/* A veil behind the words only, so they read on the emblem. */
+.gameBranchWheel .gameBranchBg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 43%,
+    rgb(var(--cup-layer-rgb) / 0.8) 0 24%,
+    rgb(var(--cup-layer-rgb) / 0.5) 42%,
+    rgb(var(--cup-layer-rgb) / 0) 64%
+  );
+}
+
+.gameBranchText {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 0;
+  max-width: 86%;
+  /* The words stand a little above the middle: the emblem's own lettering is below it. */
+  margin-bottom: 16%;
+  line-height: 1.15;
+  text-shadow:
+    0 1px 2px rgb(var(--shadow-rgb) / 0.9),
+    0 1px 6px rgb(var(--shadow-rgb) / 0.75);
+}
+
+.gameBranchText > span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.gameBranchName {
+  font-size: var(--game-name-size);
+  font-weight: 700;
+}
+
+.gameBranchTagline {
+  display: var(--game-tagline);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.gameBranchAction {
+  color: var(--primary);
+  font-size: var(--game-action-size);
+  font-weight: 900;
+}
+
+.gameBranchArt g[data-size="wide"] {
+  display: inline;
+}
+
+@media (max-width: 1079px) {
+  .gameBranchArt g[data-size="wide"] {
+    display: none;
+  }
+
+  .gameBranchArt g[data-size="narrow"] {
+    display: inline;
+  }
+
+  .gameBranchWheel {
+    --game-name-size: 13px;
+    --game-action-size: 13px;
+    --game-tagline: none;
+    left: var(--game-narrow-x);
+    top: var(--game-narrow-y);
+    width: var(--game-narrow-d);
+  }
+}
+
+/* Beside the profile the axis is taken until the window is wide: the plate
+   climbs its orbit, and of its spoke only what the wheel's arc does not cover
+   is drawn (the arc is 100 units deep, 35 units out from the spoke's start). */
+@media (max-width: 1599px) {
+  .gameBranchArt[data-lifts] g {
+    transform: rotate(var(--game-lift));
+  }
+
+  .gameBranchArt[data-lifts] g[data-size="wide"] {
+    display: none;
+  }
+
+  .gameBranchArt[data-lifts] g[data-size="narrow"] {
+    display: inline;
+  }
+
+  .gameBranchArt[data-lifts] .gameShaft {
+    stroke-dasharray: 35 100 200;
+  }
+
+  .gameBranchArt[data-lifts] .gameSpark {
+    display: none;
+  }
+
+  .gameBranchWheel[data-lifts] {
+    --game-name-size: 13px;
+    --game-action-size: 13px;
+    --game-tagline: none;
+    left: var(--game-narrow-lift-x);
+    top: var(--game-narrow-lift-y);
+    width: var(--game-narrow-d);
+  }
+}
+
+/* The narrowest desktop lobby: the plate comes closer, so it stays on screen. */
+@media (max-width: 899px) {
+  .gameBranchArt g[data-size="narrow"],
+  .gameBranchArt[data-lifts] g[data-size="narrow"] {
+    display: none;
+  }
+
+  .gameBranchArt g[data-size="tight"] {
+    display: inline;
+  }
+
+  .gameBranchWheel,
+  .gameBranchWheel[data-lifts] {
+    --game-name-size: 11px;
+    --game-action-size: 11px;
+    left: var(--game-tight-x);
+    top: var(--game-tight-y);
+    width: var(--game-tight-d);
+  }
+
+  .gameBranchWheel[data-lifts] {
+    left: var(--game-tight-lift-x);
+    top: var(--game-tight-lift-y);
+  }
+
+  .gameBranchText {
+    max-width: 92%;
+    gap: 0;
+  }
+}
+
+/* ── The branch of the compact lobby ─────────────────────────────────────── */
+.gameBranchCompact {
+  display: none;
+}
+
+@media (max-width: 820px), (max-height: 680px) {
+  .gameBranchCompact {
+    --game-plate: 64px;
+    --game-stem: 22px;
+    position: absolute;
+    top: 50%;
+    left: calc(100% + var(--game-stem));
+    display: block;
+    width: var(--game-plate);
+    height: var(--game-plate);
+    margin-top: -42px;
+    background: rgb(var(--wheel-arc-bottom-rgb) / 0.94);
+    box-shadow:
+      inset 0 0 0 2px rgb(var(--primary-rgb) / 0.8),
+      0 8px 18px rgb(var(--shadow-rgb) / 0.45);
+  }
+
+  /* The stem to the coin. */
+  .gameBranchCompact::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 100%;
+    width: var(--game-stem);
+    height: 1.5px;
+    background: rgb(var(--primary-rgb) / 0.6);
+  }
+
+  /* A finger does not need to hit the plate itself: the words under it count too. */
+  .gameBranchCompact::before {
+    content: "";
+    position: absolute;
+    inset: -6px -14px -36px;
+  }
+
+  .gameBranchCompact .gameBranchBg {
+    inset: 3px;
+  }
+
+  .gameBranchCompact .gameBranchBg img {
+    opacity: 0.95;
+  }
+
+  .gameBranchCompact .gameBranchText {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    gap: 0;
+    width: max-content;
+    max-width: 96px;
+    margin: 0;
+    transform: translateX(-50%);
+    text-shadow: none;
+  }
+
+  .gameBranchCompact .gameBranchName,
+  .gameBranchCompact .gameBranchAction {
+    font-size: 11px;
+  }
+
+  .gameBranchCompact .gameBranchTagline {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .gameBranchCompact {
+    --game-plate: 54px;
+    --game-stem: 12px;
+    margin-top: -38px;
+  }
+
+  .gameBranchCompact .gameBranchText {
+    max-width: 72px;
+  }
+}

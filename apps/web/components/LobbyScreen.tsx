@@ -32,9 +32,13 @@ import type { UseAuthUser } from "../lib/auth/useAuthUser";
 import { branchView, type BranchView } from "../lib/cup/branchView";
 import { cupFormat } from "../lib/cup/format";
 import { cupTexts, type CupTexts } from "../lib/cup/texts";
-import { classicTexts } from "../lib/classic/texts";
+import type { LobbyGame } from "../lib/classic/lobbyGame";
+import { classicTexts, type ClassicTexts } from "../lib/classic/texts";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
+import { GameBranch } from "./classic/hub/GameBranch";
+import { GameCoin } from "./classic/hub/GameCoin";
 import { lobbyFace } from "./classic/hub/lobbyFace";
+import { useCoinTurn } from "./classic/hub/useCoinTurn";
 import type { UseCup } from "../lib/cup/useCup";
 import {
   getAppStrings,
@@ -151,9 +155,16 @@ export function LobbyScreen({
   const cupLayer = useCupLayer(cup, cupArena, locale, audio);
   const cupArenaOpen = cupLayer.open;
   // What grows out of the wheel, drawn alike by the desktop wheel and the compact panel.
-  const branches: readonly LobbyBranch[] = cupBranches(cupLayer, cup.serverNow);
-  // The wheel and the words under it follow the game the centre shows.
-  const face = lobbyFace(classic, classicTexts(locale), () => audio.play("uiClick"), {
+  const ct = classicTexts(locale);
+  // The game the lobby's words and controls are for: the coin's, once it has turned.
+  const shownGame = useCoinTurn(classic);
+  const branches: readonly LobbyBranch[] = [
+    ...cupBranches(cupLayer, cup.serverNow),
+    ...gameBranches(classic, shownGame, ct, isAuthed)
+  ];
+  const coin = classic === null ? undefined : <GameCoin game={classic.game} flips={classic.flips} />;
+  // The wheel and the words under it follow the game shown.
+  const face = lobbyFace(classic, shownGame, ct, () => audio.play("uiClick"), {
     dial: roundsDial(t, selectedRoundCount, onRoundCountChange),
     onStartSinglePlayer,
     onStartMultiplayer,
@@ -182,6 +193,7 @@ export function LobbyScreen({
           onStartSinglePlayer={face.onStartSinglePlayer}
           onStartMultiplayer={face.onStartMultiplayer}
           branches={branches}
+          coin={coin}
         />
 
         <CompactLobbyPanel
@@ -191,6 +203,7 @@ export function LobbyScreen({
           onStartSinglePlayer={face.onStartSinglePlayer}
           onStartMultiplayer={face.onStartMultiplayer}
           branches={branches}
+          coin={coin}
         />
 
       </section>
@@ -499,6 +512,19 @@ function cupBranches(layer: CupLayer, now: () => number): readonly LobbyBranch[]
     {
       id: "cup",
       render: (place) => <CupBranch place={place} view={branch.view} t={branch.t} now={now} onOpen={layer.enter} />
+    }
+  ];
+}
+
+/** The branch that switches the game: one with Classic Domino's switch, none without. */
+function gameBranches(classic: LobbyClassic | null, shown: LobbyGame, t: ClassicTexts, besideProfile: boolean): readonly LobbyBranch[] {
+  if (classic === null) return [];
+  return [
+    {
+      id: "game",
+      render: (place) => (
+        <GameBranch place={place} shown={shown} target={classic.target} t={t} besideProfile={besideProfile} onSwitch={classic.onSwitch} />
+      )
     }
   ];
 }

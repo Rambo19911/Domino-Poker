@@ -117,7 +117,7 @@ export function LobbyWheel({ disabled, labels, dial, onStartSinglePlayer, onStar
         </button>
       </div>
 
-      <div className="modeWheelLogo">{coin ?? <img src={LOGO_SRC} alt="" />}</div>
+      {coin ? <div className="modeWheelLogo modeWheelCoin">{coin}</div> : <div className="modeWheelLogo"><img src={LOGO_SRC} alt="" /></div>}
       {drawBranches(branches, "wheel")}
     </div>
   );
@@ -125,7 +125,7 @@ export function LobbyWheel({ disabled, labels, dial, onStartSinglePlayer, onStar
 
 /** The compact lobby. Without a branch the panel is as it always was: the bare logo. */
 export function CompactLobbyPanel({ disabled, labels, dial, onStartSinglePlayer, onStartMultiplayer, branches, coin }: HubProps) {
-  const logo = coin ? <div className="compactLobbyLogo">{coin}</div> : <img className="compactLobbyLogo" src={LOGO_SRC} alt="" />;
+  const logo = coin ? <div className="compactLobbyLogo compactLobbyCoin">{coin}</div> : <img className="compactLobbyLogo" src={LOGO_SRC} alt="" />;
   return (
     <div className="compactLobbyPanel" aria-label={labels.gameModes}>
       {branches.length === 0 ? (

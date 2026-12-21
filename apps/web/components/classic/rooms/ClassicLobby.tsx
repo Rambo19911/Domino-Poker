@@ -12,9 +12,9 @@ import { BotMark } from "../../cup/BotMark";
 import { Button } from "../../ui/Button";
 import { panelId, Tabs } from "../../ui/Tabs";
 import { WheelDock } from "../../WheelDock";
+import { CLASSIC_NAME } from "../../../lib/classic/brand";
 
-/** Classic Domino's name: the same in every language. */
-export const CLASSIC_NAME = "Classic Domino";
+export { CLASSIC_NAME };
 
 const TABS_BASE = "classic-rooms";
 
