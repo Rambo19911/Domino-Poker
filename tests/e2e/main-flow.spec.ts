@@ -28,11 +28,15 @@ test("single-player smoke flow reaches the first completed trick", async ({ page
   await expect(playableTile).toBeVisible();
   await playableTile.click();
 
+  // The tile either goes down at once or first asks which of its numbers leads. The dialog
+  // comes in after the click, so wait for whichever of the two happens instead of looking once.
   const numberDialog = page.getByRole("dialog", { name: /Select suit/i });
-  if (await numberDialog.isVisible().catch(() => false)) {
+  const firstTrick = page.getByText("1 tricks / 7");
+  await expect(numberDialog.or(firstTrick).first()).toBeVisible({ timeout: 20_000 });
+  if (await numberDialog.isVisible()) {
     await numberDialog.getByRole("button").first().click();
   }
 
-  await expect(page.getByText("1 tricks / 7")).toBeVisible({ timeout: 20_000 });
+  await expect(firstTrick).toBeVisible({ timeout: 20_000 });
   expect(runtimeErrors).toEqual([]);
 });
