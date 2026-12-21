@@ -697,10 +697,7 @@ export class WebSocketGateway implements GatewayHub {
       return;
     }
     for (const extension of this.extensions) {
-      if (ctx.state !== "connected") {
-        return;
-      }
-      if (ctx.capabilities.includes(extension.capability)) {
+      if (ctx.state === "connected" && ctx.capabilities.includes(extension.capability)) {
         this.handOverTo(ctx, identity, extension, sendSerialized);
       }
     }

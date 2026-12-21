@@ -358,6 +358,23 @@ describe("a connection that falls behind what the extension sends", () => {
     expect(net.gateway.onlineCount()).toBe(0);
   });
 
+  it("a transport that cannot say how much it has unsent is never taken as behind", async () => {
+    const extension = new RecordingExtension(() => [], { ...NOTES, maxBufferedBytes: 0 });
+    const net = makeNet(extension);
+    const sent: string[] = [];
+    const conn: GatewayConnection = { id: "c1", send: () => undefined, sendSerialized: (payload) => void sent.push(payload), close: () => undefined };
+    net.gateway.open(conn);
+    net.gateway.message(conn, hello("client-1", { capabilities: ["notes1"] }));
+    await vi.waitFor(() => expect(extension.calls).toEqual(["connected c1"]));
+
+    const sentBefore = sent.length;
+
+    extension.links[0]!.send('{"type":"NOTE_SAVED"}');
+
+    expect(sent.slice(sentBefore)).toEqual(['{"type":"NOTE_SAVED"}']);
+    expect(extension.calls).toEqual(["connected c1"]);
+  });
+
   it("room messages to the same connection are skipped only at the rooms' own limit, as before", async () => {
     const extension = new RecordingExtension();
     const net = makeNet(extension);
