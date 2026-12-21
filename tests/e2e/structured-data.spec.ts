@@ -139,8 +139,9 @@ test.describe("strukturētie dati piegādātajā HTML", () => {
       expect(node["description"]).toBe(doc.description);
       expect(node["inLanguage"]).toBe(doc.locale);
       // A page of the section is about the game entity the home page describes. Classic
-      // Domino's rules page names no entity: the site describes none for it.
-      const aboutGame = doc.page !== "classicRules";
+      // Domino's rules page and the Weekly Cup's page name no entity: the site describes
+      // none for them.
+      const aboutGame = doc.page !== "classicRules" && doc.page !== "weeklyCup";
       expect(doc.subject, `${doc.path} subject`).toBe(aboutGame ? GAME_ENTITY_ID : undefined);
       expect(node["about"]).toEqual(aboutGame ? { "@id": GAME_ENTITY_ID } : undefined);
 

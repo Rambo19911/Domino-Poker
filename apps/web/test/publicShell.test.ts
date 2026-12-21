@@ -9,6 +9,7 @@ import { publicPages } from "../lib/site";
 // languages. In a build without Classic it is what the two-language section always had.
 
 const WITH_CLASSIC = buildPublicDocuments(publicPages({ classic: true, cup: false }));
+const WITH_BOTH = buildPublicDocuments(publicPages({ classic: true, cup: true }));
 
 const doc = (locale: Parameters<typeof findPublicDocument>[0], page: Parameters<typeof findPublicDocument>[1], documents = PUBLIC_DOCUMENTS): PublicDocument => {
   const found = findPublicDocument(locale, page, documents);
@@ -39,9 +40,34 @@ describe("a public page's navigation", () => {
     expect(nav?.items.filter((item) => item.current).map((item) => item.href)).toEqual(["/lv/about"]);
   });
 
-  it("is not there in a language the site's section is not written in", () => {
+  it("is not there for a page that is the only one written in its language", () => {
     for (const { code } of locales.filter((entry) => entry.code !== "en" && entry.code !== "lv")) {
       expect(shellNav(doc(code, "classicRules", WITH_CLASSIC), WITH_CLASSIC), code).toBeNull();
+    }
+  });
+
+  it("leads, in a language the site's section is not written in, from each page of that language to the other, each named as it is headed", () => {
+    for (const { code } of locales.filter((entry) => entry.code !== "en" && entry.code !== "lv")) {
+      const rules = doc(code, "classicRules", WITH_BOTH);
+      const cup = doc(code, "weeklyCup", WITH_BOTH);
+      expect(shellNav(cup, WITH_BOTH), code).toEqual({
+        label: "Domino Poker",
+        items: [
+          { href: `/${code}/classic-domino-rules`, label: rules.heading, current: false },
+          { href: `/${code}/weekly-cup`, label: cup.heading, current: true }
+        ]
+      });
+      expect(shellNav(rules, WITH_BOTH)?.items.map((item) => item.current), code).toEqual([true, false]);
+    }
+    expect(shellNav(doc("de", "weeklyCup", WITH_BOTH), WITH_BOTH)?.items.map((item) => item.label)).toEqual(["Regeln von Classic Domino", "Wochen-Challenge"]);
+  });
+
+  it("names, in the site's two languages, all seven pages of a build with both, the two about the games as they are headed", () => {
+    for (const code of ["en", "lv"] as const) {
+      const nav = shellNav(doc(code, "home", WITH_BOTH), WITH_BOTH);
+      expect(nav?.items.map((item) => item.href), code).toEqual(WITH_BOTH.filter((other) => other.locale === code).map((other) => other.path));
+      expect(nav?.items).toHaveLength(7);
+      expect(nav?.items.slice(-2).map((item) => item.label), code).toEqual([doc(code, "classicRules", WITH_BOTH).heading, doc(code, "weeklyCup", WITH_BOTH).heading]);
     }
   });
 });

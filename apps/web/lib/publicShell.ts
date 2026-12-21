@@ -5,7 +5,7 @@
 import { getAppStrings, locales, type Locale } from "./i18n";
 import { PUBLIC_DOCUMENTS, type PublicDocument } from "./publicDocuments";
 import { getPublicChrome } from "./publicNav";
-import { isIndexedLocale, publicPath } from "./site";
+import { SITE_NAME, isIndexedLocale, publicPath } from "./site";
 
 export interface ShellNavItem {
   readonly href: string;
@@ -28,18 +28,21 @@ export interface ShellLanguage {
 }
 
 /**
- * The navigation of a document: the public pages written in its language. Only the
- * indexed languages have one: the site's section is written in those, and so are its
- * labels. A page in another of the game's languages has no page beside it to go to.
+ * The navigation of a document: the public pages written in its language, or none when
+ * the document is the only one.
+ *
+ * In the indexed languages the site's section is written, and so are its labels
+ * (`publicNav`). In another of the game's languages only the pages about a part of the
+ * game are written: there each is named as it is headed, and the navigation by the
+ * site's name.
  */
 export function shellNav(doc: PublicDocument, documents: readonly PublicDocument[] = PUBLIC_DOCUMENTS): ShellNav | null {
-  if (!isIndexedLocale(doc.locale)) return null;
-  const chrome = getPublicChrome(doc.locale);
+  const beside = documents.filter((other) => other.locale === doc.locale);
+  if (beside.length < 2) return null;
+  const chrome = isIndexedLocale(doc.locale) ? getPublicChrome(doc.locale) : undefined;
   return {
-    label: chrome.navLabel,
-    items: documents
-      .filter((other) => other.locale === doc.locale)
-      .map((other) => ({ href: other.path, label: chrome.nav[other.page], current: other.page === doc.page }))
+    label: chrome?.navLabel ?? SITE_NAME,
+    items: beside.map((other) => ({ href: other.path, label: chrome?.nav[other.page] ?? other.heading, current: other.page === doc.page }))
   };
 }
 

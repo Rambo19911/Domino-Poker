@@ -235,7 +235,7 @@ describe("the Weekly Cup's public page, in a build with the cup on", () => {
     expect(navOf(await html(route.default, "en"))).toContain('href="/en/weekly-cup" aria-current="page"');
     // The site's own pages lead to it, too.
     expect(linksIn(navOf(await html(home.default, "lv")) ?? "").at(-1)).toEqual({ href: "/lv/weekly-cup", hreflang: null, text: "Nedēļas izaicinājums" });
-    // A language the site's other pages are not written in has no navigation to them.
+    // In a language the site's other pages are not written in, the page is the only one: no navigation.
     expect(navOf(await html(route.default, "de"))).toBeUndefined();
   });
 
@@ -353,5 +353,20 @@ describe("the four builds there are: with neither Classic Domino nor the cup, wi
     ];
     for (const page of [route.default, classicRoute.default, home.default]) expect(linksIn(navOf(await html(page, "en")) ?? "")).toEqual(expected);
     expect(linksIn(navOf(await html(home.default, "lv")) ?? "").slice(-2).map((link) => link.text)).toEqual(["Classic Domino noteikumi", "Nedēļas izaicinājums"]);
+  });
+
+  it("with both, the two pages lead to each other in every other language too, each named as it is headed", async () => {
+    const { route, classicRoute } = await site("on", "on");
+    for (const locale of LANGUAGES.filter((code) => code !== "en" && code !== "lv")) {
+      const cupPage = await html(route.default, locale);
+      const rulesPage = await html(classicRoute.default, locale);
+      const expected = [
+        { href: `/${locale}/classic-domino-rules`, hreflang: null, text: tags(rulesPage, "h1")[0] },
+        { href: `/${locale}/weekly-cup`, hreflang: null, text: tags(cupPage, "h1")[0] }
+      ];
+      expect(linksIn(navOf(cupPage) ?? ""), locale).toEqual(expected);
+      expect(linksIn(navOf(rulesPage) ?? ""), locale).toEqual(expected);
+      expect(navOf(cupPage), locale).toContain(`href="/${locale}/weekly-cup" aria-current="page"`);
+    }
   });
 });
