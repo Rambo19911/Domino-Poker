@@ -51,9 +51,23 @@ describe("Classic Domino's public rules page", () => {
         }
       ]
     });
-    expect(page.lead).toBe(
-      "Classic Domino: match the open ends of the line, be the first to play your last tile, and play to 100 points against bots or real players."
+  });
+
+  it("names in its lead the points a game is played to as what they are: chosen, from the least to the most", () => {
+    const { min, max } = CLASSIC_CONFIG.target;
+    expect(classicRulesPage("en").lead).toBe(
+      `Classic Domino: match the open ends of the line, be the first to play your last tile, and play to the points you choose, from ${min} to ${max}, against bots or real players.`
     );
+    expect(classicRulesPage("lv").lead).toBe(
+      `Classic Domino: pieliec kauliņu pie virknes vaļējā gala, pirmais noliec visus savus kauliņus un spēlē līdz paša izvēlētam punktu skaitam, no ${min} līdz ${max}, pret botiem vai īstiem spēlētājiem.`
+    );
+    // The lobby's sentence names the one target a game has before another is chosen: not the page's to say.
+    for (const { code } of locales) {
+      const { lead } = classicRulesPage(code);
+      expect(numbersIn(lead), code).toEqual([min, max]);
+      expect(lead, code).not.toBe(classicTexts(code)("aboutClassic", { target: CLASSIC_CONFIG.target.default }));
+      expect(lead.startsWith("Classic Domino"), code).toBe(true);
+    }
   });
 
   it("gives every section an id of its own, to link to", () => {
@@ -74,27 +88,28 @@ describe("Classic Domino's public rules page", () => {
         CLASSIC_CONFIG.potSharePercent.second,
         CLASSIC_CONFIG.target.min,
         CLASSIC_CONFIG.potSharePercent.first,
-        CLASSIC_CONFIG.target.default,
         CLASSIC_CONFIG.target.max
       ].sort((a, b) => a - b)
     );
     // The countdown's seconds and the leaderboard's games are the same number today.
     expect(classic.CLASSIC_LEADERBOARD_MIN_GAMES).toBe(CLASSIC_CONFIG.countdownMs / 1000);
+    // The target a game has unless another is chosen is the lobby's to name, not a rule: the page does not say it.
+    expect(numbersIn(read("en"))).not.toContain(CLASSIC_CONFIG.target.default);
   });
 
   it("takes every number from the configuration: other rules, other words, and no number of its own", () => {
     const other: ClassicPageNumbers = {
       handSize: 9,
       openingTile: { side1: 5, side2: 4 },
-      target: { min: 110, max: 330, step: 55, default: 220 },
+      target: { min: 110, max: 330, step: 55 },
       turnMs: 47_000,
       countdownMs: 13_000,
       idleMarkAfterTimeouts: 2,
       potSharePercent: { first: 61, second: 39 },
       leaderboardMinGames: 17
     };
-    expect(numbersIn(read("en", other))).toEqual([2, 4, 5, 9, 13, 17, 36, 39, 47, 55, 61, 110, 220, 330]);
-    expect(classicRulesPage("en", other).lead).toContain("play to 220 points");
+    expect(numbersIn(read("en", other))).toEqual([2, 4, 5, 9, 13, 17, 36, 39, 47, 55, 61, 110, 330]);
+    expect(classicRulesPage("en", other).lead).toContain("play to the points you choose, from 110 to 330,");
     expect(read("en", other)).toContain("Rated games needed to appear here: 17.");
   });
 

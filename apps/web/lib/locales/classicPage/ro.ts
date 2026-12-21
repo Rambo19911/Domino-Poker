@@ -4,6 +4,7 @@ import type { ClassicPageMessages } from "./types";
 export const ro = {
   title: "Regulile Classic Domino — cum se joacă domino clasic online",
   description: "Cum se joacă Classic Domino, domino clasic în patru: împărțirea pieselor, cine începe, mutări și pas, runda blocată, puncte, camere deschise și potul.",
+  lead: "Classic Domino: potrivește piesele la capetele deschise ale șirului, rămâi primul fără piese și joacă până la numărul de puncte ales de tine, de la {min} la {max}, împotriva boților sau a jucătorilor reali.",
   contents: "Cuprins",
   play: "Joacă {game}",
   footer: "{game} face parte din {site}, un joc de browser gratuit și open source.",

@@ -144,7 +144,9 @@ describe("Classic Domino's public rules page, in a build with Classic on", () =>
     expect(main).toContain(`Tiles in the set: ${CLASSIC_CONFIG.handSize * 4}. Each of the four players is dealt ${CLASSIC_CONFIG.handSize}.`);
     expect(main).toContain(`the player holding ${CLASSIC_CONFIG.openingTile.side1}-${CLASSIC_CONFIG.openingTile.side2} starts`);
     expect(main).toContain(`from ${CLASSIC_CONFIG.target.min} to ${CLASSIC_CONFIG.target.max}, in steps of ${CLASSIC_CONFIG.target.step}`);
-    expect(main).toContain(`play to ${CLASSIC_CONFIG.target.default} points`);
+    // The lead names the points one chooses from, as the rules below it do; not the one target the lobby starts at.
+    expect(tags(mainOf(markup), "p")[0]).toContain(`play to the points you choose, from ${CLASSIC_CONFIG.target.min} to ${CLASSIC_CONFIG.target.max},`);
+    expect(main).not.toMatch(/play to \d+ points/u);
     expect(main).toContain(`after a countdown: ${CLASSIC_CONFIG.countdownMs / 1000} seconds.`);
     expect(main).toContain(`Time for a turn: ${CLASSIC_CONFIG.turnMs / 1000} seconds.`);
     expect(main).toContain(`After ${CLASSIC_CONFIG.idleMarkAfterTimeouts} missed turns in a row you are marked (A)`);

@@ -37,11 +37,12 @@ describe.each(CODES)("the public rules page's texts: %s", (code) => {
 
   it("fills every placeholder of every text", () => {
     const t = classicPageTexts(code);
+    const values: Record<string, string | number> = { game: "Classic Domino", site: "Domino Poker", min: 41, max: 83 };
     for (const key of KEYS) {
-      const text = t(key, { game: "Classic Domino", site: "Domino Poker" });
+      const text = t(key, values);
       expect(text, key).not.toMatch(/[{}]/u);
       for (const name of placeholders(en[key])) {
-        expect(text, key).toContain(name === "{game}" ? "Classic Domino" : "Domino Poker");
+        expect(text, key).toContain(String(values[name.slice(1, -1)]));
       }
     }
   });
@@ -64,6 +65,11 @@ describe.each(CODES)("the public rules page's texts: %s", (code) => {
 });
 
 describe("the public rules page's texts across the languages", () => {
+  it("leave the points a game is played to to the configuration: the lead has a blank for the least and the most", () => {
+    for (const code of CODES) expect(placeholders(classicPageMessagesOf(code).lead), code).toEqual(["{max}", "{min}"]);
+  });
+
+
   it("give every language its own title and its own description", () => {
     for (const key of ["title", "description"] as const) {
       const texts = CODES.map((code) => classicPageMessagesOf(code)[key]);

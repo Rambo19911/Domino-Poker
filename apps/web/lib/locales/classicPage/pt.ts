@@ -4,6 +4,7 @@ import type { ClassicPageMessages } from "./types";
 export const pt = {
   title: "Regras do Classic Domino — como jogar dominó clássico online",
   description: "Como jogar Classic Domino, o dominó clássico para quatro: a distribuição, quem começa, jogadas e passes, ronda bloqueada, pontos, salas abertas e o pote.",
+  lead: "Classic Domino: encosta as peças às pontas abertas da linha, fica primeiro sem peças e joga até aos pontos que escolheres, de {min} a {max}, contra bots ou jogadores reais.",
   contents: "Índice",
   play: "Jogar {game}",
   footer: "{game} faz parte do {site}, um jogo de browser gratuito e de código aberto.",
