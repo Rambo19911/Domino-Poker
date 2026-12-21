@@ -1,7 +1,7 @@
 import { cancelMatch, endMatch, leaveMatch, setConnected, startMatch } from "./match.js";
 import { disconnectResult, leaveResult, playAgain } from "./result.js";
 import { addBot, allReady, closeBeforeMatch, disconnect, entrySeat, isPreMatch, leave, rematchOrStart, removeBot, settleSeat, sit, type PreMatchRoom } from "./preMatch.js";
-import type { CloseReason, OpenSeat, Player, Room, ResultRoom, WaitingRoom } from "./room.js";
+import type { CloseReason, OpenSeat, Player, Room, ResultRoom, Seat, WaitingRoom } from "./room.js";
 import { ROOM_TIMES } from "./roomConfig.js";
 import type { Command, Effect, RoomEvent, Step } from "./roomEvents.js";
 import { closedRoom, refuse, same, step } from "./roomParts.js";
@@ -71,16 +71,32 @@ function onEvent(room: Room, event: RoomEvent, now: number): Step<Room> {
 function onCommand(room: Room, player: Player, command: Command, now: number): Step<Room> {
   switch (command.type) {
     case "SIT":
-      return room.state === "WAITING" ? sit(room, player, command.seat, now) : refuse(room, player.id, "wrong_state");
+      return onSit(room, player, command.seat, now);
     case "ADD_BOT":
-      return room.state === "WAITING" ? addBot(room, player, command.seat, now) : refuse(room, player.id, "wrong_state");
+      return onAddBot(room, player, command.seat, now);
     case "REMOVE_BOT":
-      return isPreMatch(room) ? removeBot(room, player, command.seat, now) : refuse(room, player.id, "wrong_state");
+      return onRemoveBot(room, player, command.seat, now);
     case "LEAVE":
       return onLeave(room, player.id, now);
     case "PLAY_AGAIN":
-      return room.state === "RESULT" ? playAgain(room, player, now) : refuse(room, player.id, "wrong_state");
+      return onPlayAgain(room, player, now);
   }
+}
+
+function onSit(room: Room, player: Player, seat: Seat, now: number): Step<Room> {
+  return room.state === "WAITING" ? sit(room, player, seat, now) : refuse(room, player.id, "wrong_state");
+}
+
+function onAddBot(room: Room, player: Player, seat: Seat, now: number): Step<Room> {
+  return room.state === "WAITING" ? addBot(room, player, seat, now) : refuse(room, player.id, "wrong_state");
+}
+
+function onRemoveBot(room: Room, player: Player, seat: Seat, now: number): Step<Room> {
+  return isPreMatch(room) ? removeBot(room, player, seat, now) : refuse(room, player.id, "wrong_state");
+}
+
+function onPlayAgain(room: Room, player: Player, now: number): Step<Room> {
+  return room.state === "RESULT" ? playAgain(room, player, now) : refuse(room, player.id, "wrong_state");
 }
 
 function onLeave(room: Room, playerId: string, now: number): Step<Room> {

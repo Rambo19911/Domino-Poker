@@ -362,6 +362,8 @@ describe("K9: a debit that settles after the room closed", () => {
     const closed = scene.room;
     scene.sit(DORA, 3);
     expect(scene.effects).toEqual([{ kind: "reject", playerId: DORA.id, code: "wrong_state" }]);
+    scene.leave(ANNA);
+    expect(scene.effects).toEqual([{ kind: "reject", playerId: ANNA.id, code: "wrong_state" }]);
     scene.timer().disconnect(ANNA).reconnect(ANNA).close("maintenance").end([0, 1, 2, 3]);
     expect(scene.effects).toEqual([]);
     expect(scene.room).toBe(closed);

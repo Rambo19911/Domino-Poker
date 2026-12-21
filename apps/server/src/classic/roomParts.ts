@@ -1,5 +1,9 @@
 import type { Abandoned, ClosedRoom, CloseReason, MatchSeat, OpenSeat, PlayerId, ResultSeat, Room, RoomBase, Seat, Seats } from "./room.js";
+import { ROOM_TIMES } from "./roomConfig.js";
 import type { Effect, RejectCode, Step } from "./roomEvents.js";
+
+type PreMatchRoom = Extract<Room, { readonly state: "WAITING" | "COUNTDOWN" | "REMATCH" }>;
+type ResultRoom = Extract<Room, { readonly state: "RESULT" }>;
 
 /** Small pieces every room state uses. */
 
@@ -49,6 +53,11 @@ export function withSeat<S>(seats: Seats<S>, at: Seat, value: S): Seats<S> {
 
 export function closedRoom(room: Room, reason: CloseReason, abandoned: readonly Abandoned[] = room.abandoned): ClosedRoom {
   return { ...base(room), abandoned, state: "CLOSED", reason };
+}
+
+/** J4 and the RESULT row: the room waits 10 s for its disconnected owner; a second disconnect does not move them. */
+export function ownerAway(room: PreMatchRoom | ResultRoom, now: number): Step<Room> {
+  return room.ownerGoneAt === null ? step({ ...room, ownerGoneAt: now + ROOM_TIMES.ownerGraceMs }) : same(room);
 }
 
 export function step(room: Room, effects: readonly Effect[] = []): Step<Room> {

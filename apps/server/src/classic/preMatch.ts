@@ -19,8 +19,8 @@ import type {
   WaitingRoom
 } from "./room.js";
 import { ROOM_TIMES } from "./roomConfig.js";
-import type { Effect, Step } from "./roomEvents.js";
-import { base, closedRoom, findSeat, refuse, same, seatOf, step, withSeat } from "./roomParts.js";
+import type { Effect, RejectCode, Step } from "./roomEvents.js";
+import { base, closedRoom, findSeat, ownerAway, refuse, same, seatOf, step, withSeat } from "./roomParts.js";
 
 /**
  * The rooms before a match: `WAITING`, `COUNTDOWN`, `REMATCH`. Each change
@@ -63,9 +63,8 @@ export function arrange(room: PreMatchRoom, next: RoomBase, seats: Seats<OpenSea
   if (room.state === "REMATCH" && noneFree(seats)) {
     return rematchOrStart({ ...next, state: "REMATCH", seats, ownerGoneAt: room.ownerGoneAt, startsAt: room.startsAt }, effects, now);
   }
-  if (room.state !== "REMATCH" && allReady(seats)) {
-    const startsAt = room.state === "COUNTDOWN" ? room.startsAt : now + ROOM_TIMES.countdownMs;
-    return step({ ...next, state: "COUNTDOWN", seats, ownerGoneAt: room.ownerGoneAt, startsAt }, effects);
+  if (room.state === "WAITING" && allReady(seats)) {
+    return step({ ...next, state: "COUNTDOWN", seats, ownerGoneAt: room.ownerGoneAt, startsAt: now + ROOM_TIMES.countdownMs }, effects);
   }
   const expiresAt = room.state === "WAITING" ? room.expiresAt : now + ROOM_TIMES.waitingMs;
   return step({ ...next, state: "WAITING", seats, ownerGoneAt: room.ownerGoneAt, expiresAt }, effects);
@@ -90,24 +89,30 @@ export function sit(room: WaitingRoom, player: Player, at: Seat, now: number): S
   return arrange(room, { ...base(room), entries: room.entries + 1 }, withSeat(room.seats, at, taking.seat), taking.effects, now);
 }
 
+/** J3: only the owner puts a bot on a free seat. */
 export function addBot(room: WaitingRoom, player: Player, at: Seat, now: number): Step<Room> {
-  if (player.id !== room.owner) {
-    return refuse(room, player.id, "not_owner");
-  }
-  if (room.seats[at].kind !== "free") {
-    return refuse(room, player.id, "seat_taken");
-  }
-  return arrange(room, base(room), withSeat(room.seats, at, BOT), [], now);
+  return ownerTurns(room, player, at, { from: "free", refused: "seat_taken", to: BOT }, now);
 }
 
+/** J3, J8: only the owner takes a bot off, and only a bot. */
 export function removeBot(room: PreMatchRoom, player: Player, at: Seat, now: number): Step<Room> {
+  return ownerTurns(room, player, at, { from: "bot", refused: "not_a_bot", to: FREE }, now);
+}
+
+interface Turn {
+  readonly from: "free" | "bot";
+  readonly refused: RejectCode;
+  readonly to: OpenSeat;
+}
+
+function ownerTurns(room: PreMatchRoom, player: Player, at: Seat, turn: Turn, now: number): Step<Room> {
   if (player.id !== room.owner) {
     return refuse(room, player.id, "not_owner");
   }
-  if (room.seats[at].kind !== "bot") {
-    return refuse(room, player.id, "not_a_bot");
+  if (room.seats[at].kind !== turn.from) {
+    return refuse(room, player.id, turn.refused);
   }
-  return arrange(room, base(room), withSeat(room.seats, at, FREE), [], now);
+  return arrange(room, base(room), withSeat(room.seats, at, turn.to), [], now);
 }
 
 /** What freeing a seat does to its money: a held fee is refunded now, a debit in flight when it settles. */
@@ -139,7 +144,7 @@ export function leave(room: PreMatchRoom, playerId: PlayerId, now: number): Step
 /** J4, K1, K2: anyone but the owner as leaving; the owner gets 10 s. */
 export function disconnect(room: PreMatchRoom, playerId: PlayerId, now: number): Step<Room> {
   if (playerId === room.owner) {
-    return room.ownerGoneAt === null ? step({ ...room, ownerGoneAt: now + ROOM_TIMES.ownerGraceMs }) : same(room);
+    return ownerAway(room, now);
   }
   const at = seatOf(room.seats, playerId);
   return at === undefined ? same(room) : vacate(room, at, now);

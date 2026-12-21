@@ -2,7 +2,7 @@ import { entrySeat, noneFree } from "./preMatch.js";
 import type { OpenSeat, Player, PlayerId, ResultRoom, ResultSeat, Room } from "./room.js";
 import { ROOM_TIMES } from "./roomConfig.js";
 import type { Effect, Step } from "./roomEvents.js";
-import { base, closedRoom, mapSeats, refuse, same, seatOf, step, withSeat } from "./roomParts.js";
+import { base, closedRoom, mapSeats, ownerAway, refuse, same, seatOf, step, withSeat } from "./roomParts.js";
 
 /**
  * A room after its match (`RESULT`). Every fee of the match is settled, so no
@@ -24,7 +24,7 @@ export function leaveResult(room: ResultRoom, playerId: PlayerId): Step<Room> {
 /** K6: anyone but the owner as leaving; the owner gets 10 s (the RESULT row of "Īpašnieks atslēdzas"). */
 export function disconnectResult(room: ResultRoom, playerId: PlayerId, now: number): Step<Room> {
   if (playerId === room.owner) {
-    return room.ownerGoneAt === null ? step({ ...room, ownerGoneAt: now + ROOM_TIMES.ownerGraceMs }) : same(room);
+    return ownerAway(room, now);
   }
   const at = seatOf(room.seats, playerId);
   return at === undefined ? same(room) : step({ ...room, seats: withSeat(room.seats, at, FREE) });

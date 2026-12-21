@@ -59,6 +59,12 @@ describe("RESULT × the owner disconnects", () => {
     expect(scene.room).toMatchObject({ state: "CLOSED", reason: "owner_gone" });
   });
 
+  it("a second disconnect does not move the 10 s", () => {
+    const scene = Scene.result().disconnect(OWNER).after(4_000).disconnect(OWNER);
+    expect(scene.effects).toEqual([]);
+    expect(scene.room).toMatchObject({ ownerGoneAt: ENDED + 10_000 });
+  });
+
   it("back in time: the 30 s go on", () => {
     const scene = Scene.result().after(5_000).disconnect(OWNER).after(5_000).reconnect(OWNER);
     expect(scene.effects).toEqual([{ kind: "timer", at: ENDED + 30_000 }, { kind: "changed" }]);
