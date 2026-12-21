@@ -47,6 +47,9 @@ describe("the Classic protocol: a match's result in the room", () => {
     expect(accepted(undefined)).toBe(false);
     expect(accepted(undefined, { entryFee: 0 })).toBe(true);
     expect(accepted(payout, { entryFee: 0 })).toBe(false);
+    // The smallest fee is a fee.
+    expect(accepted(payout, { entryFee: 1 })).toBe(true);
+    expect(accepted(undefined, { entryFee: 1 })).toBe(false);
     for (const state of ["WAITING", "COUNTDOWN", "PLAYING", "REMATCH"] as const) {
       expect(accepted(payout, { state }), state).toBe(false);
       expect(accepted(undefined, { state }), state).toBe(true);

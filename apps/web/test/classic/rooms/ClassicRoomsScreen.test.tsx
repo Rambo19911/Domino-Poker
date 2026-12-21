@@ -301,6 +301,13 @@ describe("what was at stake", () => {
     expect(screen.queryByText(/^Entry fee/)).toBeNull();
   });
 
+  it("counts a single coin as coins won, and as coins nobody was paid", () => {
+    result({ entryFee: 1, seats: [human("Anna"), human("Ben"), bot, bot], payout: { shares: [1, 0, 0, 0], burned: 1 } }, 0);
+    expect(screen.getByText("You won 1 coin.")).toBeTruthy();
+    expect(screen.getByText(/^Paid to no one: 1 coin\./)).toBeTruthy();
+    expect(within(row("Anna")).getByText("+1")).toBeTruthy();
+  });
+
   it("shows a watcher what each seat was paid, and nothing about coins of their own", () => {
     result({ entryFee: 50, payout: { shares: [60, 140, 0, 0], burned: 0 } }, null);
     expect(within(row("Ben")).getByText("140 coins")).toBeTruthy();
