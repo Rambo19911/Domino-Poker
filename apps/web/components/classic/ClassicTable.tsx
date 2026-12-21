@@ -230,7 +230,7 @@ export function TableContent({
           chip={chip(seat)}
         />
       ))}
-      <Profile person={seats[0].person} place={at.me} active={view.turn === 0} chip={chip(0)} count={null} auto={seats[0].auto} />
+      <Profile look={seats[0]} place={at.me} active={view.turn === 0} chip={chip(0)} count={null} />
       {verdict === null ? (
         typeof bottom === "number" ? (
           <HandBacks count={bottom} places={at} phone={phone} />

@@ -384,6 +384,46 @@ describe("the result of a match its owner left (J14)", () => {
   });
 });
 
+describe("a bot's circle at the room's table", () => {
+  /** Each circle on the table by the name under it: whether it holds the robot the rooms' list draws for a bot, whether it holds a picture, and whether (A) is on its edge. */
+  const circles = () =>
+    Object.fromEntries(
+      [...document.querySelectorAll(".classicProfile")].map((seat) => [
+        seat.querySelector(".profileName")!.textContent,
+        {
+          robot: seat.querySelector(".playerProfile .cupSeatBot svg") !== null,
+          picture: seat.querySelector(".playerProfile img") !== null,
+          auto: seat.querySelector(".autoPlayMark") !== null
+        }
+      ])
+    );
+  const robot = { robot: true, picture: false, auto: false };
+  const person = { robot: false, picture: true, auto: false };
+
+  it("holds the robot before the match; a person's and a guest's circles stay as they were", () => {
+    const { emit } = mount();
+    emit(roomFrame({ seats: [human("Anna", { avatar: "avatar-03" }), bot, human("Guest 7"), free] }, 0));
+    expect(circles()).toEqual({ Anna: person, "AI 2": robot, "Guest 7": person });
+  });
+
+  it("holds the robot during the match, for a room's bot and for the bot of one who left; never for a person the server plays for, who keeps their picture and gets (A)", () => {
+    const { emit } = mount();
+    emit(roomFrame({ state: "PLAYING", seats: [human("Anna"), human("Ben", { away: true }), bot, leaverBot] }, 0));
+    emit(stateFrame(playingTable({ autopilot: [false, true, false, false] })));
+    expect(circles()).toEqual({ Anna: person, Ben: { ...person, auto: true }, "AI 3": robot, "AI 4": robot });
+  });
+
+  it("holds the robot at the bottom of a watcher's table too, where a bot's seat is shown in place of their own", () => {
+    const { emit } = mount(guest);
+    emit(listFrame([summary({ state: "PLAYING" })]));
+    click("Watch");
+    const { hand: _hand, ...noHand } = playingTable().phase as Extract<ReturnType<typeof playingTable>["phase"], { kind: "playing" }>;
+    emit(roomFrame({ state: "PLAYING", ownerSeat: null, seats: [leaverBot, human("Ben"), bot, human("Cleo")] }, null));
+    emit(stateFrame(playingTable({}, { ...noHand }), null));
+    expect(circles()).toEqual({ "AI 1": robot, Ben: person, "AI 3": robot, Cleo: person });
+  });
+});
+
 describe("what was at stake", () => {
   const seats = [human("Anna"), human("Ben"), bot, bot] as const;
   /** The result's row of the seat named so. */

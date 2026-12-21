@@ -32,10 +32,11 @@ export function seatLooks(room: RoomView, autopilot: Four<boolean> | null, words
     const one = room.seats[seat];
     const auto = autopilot?.[seat] === true;
     if (one.kind === "human") {
-      return { person: personOf(one), auto: auto || one.away };
+      return { person: personOf(one), auto: auto || one.away, botMark: false };
     }
-    const name = one.kind === "free" ? "" : `${words.bot} ${seat + 1}`;
-    return { person: { name, avatarUrl: null, title: null }, auto };
+    // A room's bot, or the bot that plays on for one who left (J9): to the table they are one thing.
+    const bot = one.kind !== "free";
+    return { person: { name: bot ? `${words.bot} ${seat + 1}` : "", avatarUrl: null, title: null }, auto, botMark: bot };
   };
   return [look(0), look(1), look(2), look(3)];
 }

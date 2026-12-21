@@ -61,8 +61,8 @@ export function places(match: SpMatch): readonly Place[] | null {
 
 /** The single-player seats: the player at the bottom, the bots AI 1–3 as Domino Poker names them. */
 export function spSeats(me: Person): Four<SeatLook> {
-  const bot = (seat: Seat): SeatLook => ({ person: { name: `AI ${seat}`, avatarUrl: null, title: null }, auto: false });
-  return [{ person: me, auto: false }, bot(1), bot(2), bot(3)];
+  const bot = (seat: Seat): SeatLook => ({ person: { name: `AI ${seat}`, avatarUrl: null, title: null }, auto: false, botMark: false });
+  return [{ person: me, auto: false, botMark: false }, bot(1), bot(2), bot(3)];
 }
 
 /** The whole table of a single-player match, for the table's components. */

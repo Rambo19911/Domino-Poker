@@ -4,6 +4,7 @@ import type { Hand, Seat } from "@domino-poker/core/classic";
 import type { Person, SeatLook, ShownHand, Verdict } from "../../lib/classic/scene";
 import { stackRects, type BotSeatPlace, type Rect, type Stack } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
+import { BotMark } from "../cup/BotMark";
 import { HiddenTile } from "../DominoTileView";
 import { AutoPlayMark } from "../mp/AutoPlayMark";
 import { ClassicTile } from "./ClassicTile";
@@ -18,29 +19,30 @@ export function box(r: Rect): CSSProperties {
 /**
  * A profile circle as the Domino Poker table draws it (`PlayerProfile`): the avatar if
  * the account has one, the name at the bottom, the title under it; the ring lit on the
- * seat's turn; (A) on its edge while the server plays the seat for its person.
+ * seat's turn; (A) on its edge while the server plays the seat for its person. A
+ * room's bot has the robot of the rooms' list in its circle (`SeatLook.botMark`).
  * Under the name: "Pass", the turn's seconds, or the hand's pips at the round's end.
  */
 export function Profile({
-  person,
+  look,
   place,
   active,
   chip,
-  count,
-  auto = false
+  count
 }: {
-  readonly person: Person;
+  readonly look: SeatLook;
   readonly place: Rect;
   readonly active: boolean;
   readonly chip: ReactNode;
   readonly count: number | null;
-  readonly auto?: boolean;
 }) {
+  const { person } = look;
   return (
     <div className="playerProfileWrap classicProfile" style={box(place)}>
-      <AutoPlayMark status={auto ? "auto_play" : "active"} />
+      <AutoPlayMark status={look.auto ? "auto_play" : "active"} />
       <div className={`playerProfile${person.avatarUrl ? " hasAvatar" : ""}${active ? " active" : ""}`}>
         {person.avatarUrl ? <img className="profileAvatarImage" src={person.avatarUrl} alt="" aria-hidden="true" /> : null}
+        {look.botMark ? <BotMark /> : null}
         <div className="profileBottom">
           <div className={`profileName${active ? " activeName" : ""}`}>{person.name}</div>
           {person.title ? <div className="profileTitle">{person.title}</div> : null}
@@ -152,7 +154,7 @@ export function OtherSeat({
   const faceUp = open && typeof hand !== "number";
   return (
     <div className="classicSeat" data-seat={seat}>
-      <Profile person={look.person} place={place.profile} active={active} chip={chip} count={phone && !faceUp ? countOf(hand) : null} auto={look.auto} />
+      <Profile look={look} place={place.profile} active={active} chip={chip} count={phone && !faceUp ? countOf(hand) : null} />
       {faceUp ? <OpenTiles hand={hand} stack={place.open} /> : <Backs count={countOf(hand)} place={place} phone={phone} />}
     </div>
   );

@@ -319,14 +319,14 @@ function SeatSpot({ slot, at, t, roomId, live }: { readonly slot: SeatSlot; read
 
 function PersonSeat({ slot, at, t }: { readonly slot: Extract<SeatSlot, { kind: "person" }>; readonly at: SeatPlace; readonly t: ClassicTexts }) {
   const chip = slot.pending ? <span className="classicChip">{t("joining")}</span> : null;
-  return <Profile person={slot.look.person} place={at} active={false} chip={chip} count={null} auto={slot.look.auto} />;
+  return <Profile look={slot.look} place={at} active={false} chip={chip} count={null} />;
 }
 
 /** A bot's seat; the owner may take the bot away before the match. */
 function BotSeat({ slot, at, t, onRemove }: { readonly slot: Extract<SeatSlot, { kind: "bot" }>; readonly at: SeatPlace; readonly t: ClassicTexts; readonly onRemove: () => void }) {
   return (
     <>
-      <Profile person={slot.look.person} place={at} active={false} chip={null} count={null} />
+      <Profile look={slot.look} place={at} active={false} chip={null} count={null} />
       {slot.removable ? (
         <button
           className="classicSeatRemove"
