@@ -86,7 +86,7 @@ export const lv = {
   ruleStart: "Spēle sākas pati 10 sekundes pēc tam, kad ir aizņemtas visas četras vietas.",
   ruleTarget: "Raundus spēlē, līdz kāds sasniedz istabas punktus. Izejot tiek ieskaitīti kauliņu punkti, kas palikuši pārējo rokās.",
   ruleClock: "Gājienam ir 20 sekundes. Ja laiks beidzas, tavā vietā iet bots; pēc trim reizēm pēc kārtas tu tiec atzīmēts ar (A), līdz atkal nospēlē.",
-  ruleFee: "Istabā ar maksu tā tiek ieturēta, kad sēdies, un atdota, ja aiziet pirms sākuma. Divi labākie spēlētāji, kas beigās vēl sēž pie galda, sadala banku: 70% un 30%.",
+  ruleFee: "Istabā ar maksu tā tiek ieturēta, kad sēdies, un atdota, ja aizej pirms sākuma. Divi labākie spēlētāji, kas beigās vēl sēž pie galda, sadala banku: 70% un 30%.",
   ruleLeave: "Aiziešana spēles laikā maksā dalības maksu; tavu vietu līdz galam spēlē bots.",
 
   createTitle: "Jauna istaba",
@@ -127,7 +127,7 @@ export const lv = {
 
   resultTitle: "Spēle beigusies",
   resultPot: "Dalības maksa: {coins} katram. Divi labākie spēlētāji, kas beigās vēl sēž pie galda, sadala banku: 70% un 30%.",
-  resultFree: "Bezmaksas istaba: monētas netika likmē.",
+  resultFree: "Bezmaksas istaba: uz monētām netika spēlēts.",
   resultBalance: "Tavas monētas tagad: {coins}",
   ownerChoice: "Spēlēt vēlreiz ar tiem pašiem spēlētājiem?",
   ownerDecideIn: "Izlemj {seconds} s laikā, citādi istaba aizvērsies.",
