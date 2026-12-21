@@ -2,7 +2,7 @@ import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
 import { describe, expect, it } from "vitest";
 
 import { EMPTY_ROOMS, reduceRooms, type HeldRoom, type RoomsAction } from "../../../lib/classic/rooms/roomsState";
-import { resultShown, roomPlaces, roomScene as sceneOf, seatLooks } from "../../../lib/classic/rooms/roomScene";
+import { resultShown, roomPayout, roomPlaces, roomScene as sceneOf, seatLooks } from "../../../lib/classic/rooms/roomScene";
 import { bot, eventFrame, human, matchOverTable, outResult, playingTable, roomFrame, roundOverTable, stateFrame } from "./frames";
 
 type Frame = Extract<RoomsAction, { type: "frame" }>["message"];
@@ -222,6 +222,20 @@ describe("the match's result", () => {
       { place: 4, seat: 1, total: 10 }
     ]);
     expect(roomPlaces(held(1, stateFrame(playingTable(), 1)))).toBeNull();
+  });
+
+  it("tells what the server says each seat was paid, turned to the player as the places are, and the player's own coins", () => {
+    const result = (you: 0 | 1 | 2 | 3 | null, payout: { shares: [number, number, number, number]; burned: number }) =>
+      roomPayout(held(you, stateFrame(matchOverTable(), you), roomFrame({ state: "RESULT", decideBy: 40_000, entryFee: 50, seats: [...seats], payout }, you)));
+    expect(result(1, { shares: [60, 140, 0, 0], burned: 0 })).toEqual({ coins: [140, 0, 0, 60], yours: 140, burned: 0 });
+    expect(result(0, { shares: [60, 140, 0, 0], burned: 0 })).toEqual({ coins: [60, 140, 0, 0], yours: 60, burned: 0 });
+    expect(result(3, { shares: [15, 0, 0, 0], burned: 35 })).toEqual({ coins: [0, 15, 0, 0], yours: 0, burned: 35 });
+    expect(result(null, { shares: [15, 0, 0, 0], burned: 35 })).toEqual({ coins: [15, 0, 0, 0], yours: null, burned: 35 });
+  });
+
+  it("has no payout to tell of in a free room, or before the result", () => {
+    expect(roomPayout(held(1, stateFrame(matchOverTable(), 1), roomFrame({ state: "RESULT", decideBy: 40_000, seats: [...seats] }, 1)))).toBeNull();
+    expect(roomPayout(held(1, stateFrame(playingTable(), 1)))).toBeNull();
   });
 
   it("is shown once the last round's result has had its pause, or sooner when the player asks", () => {

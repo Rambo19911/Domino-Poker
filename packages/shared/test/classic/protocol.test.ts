@@ -32,16 +32,25 @@ const ROOM: ClassicRoomView = {
 };
 
 describe("the Classic protocol: a match's result in the room", () => {
-  const result = (payout: unknown) => ({ type: "CLASSIC_ROOM", serverNow: 1, you: 0, room: { ...ROOM, state: "RESULT", expiresAt: undefined, decideBy: 30_000, payout } });
-  const accepted = (payout: unknown): boolean => classicServerMessageSchema.safeParse(result(payout)).success;
+  const result = (payout: unknown, more: Partial<ClassicRoomView> = {}) => ({ type: "CLASSIC_ROOM", serverNow: 1, you: 0, room: { ...ROOM, state: "RESULT", expiresAt: undefined, decideBy: 30_000, payout, ...more } });
+  const accepted = (payout: unknown, more: Partial<ClassicRoomView> = {}): boolean => classicServerMessageSchema.safeParse(result(payout, more)).success;
 
   it("says what each seat was paid of the pot, and what nobody was", () => {
     const payout = { shares: [140, 0, 60, 0], burned: 0 };
     const parsed = classicServerMessageSchema.parse(result(payout));
     expect(parsed.type === "CLASSIC_ROOM" && parsed.room.payout).toEqual(payout);
     expect(accepted({ shares: [0, 15, 0, 0], burned: 35 })).toBe(true);
-    // A free room's result has no payout at all.
-    expect(accepted(undefined)).toBe(true);
+  });
+
+  it("has a payout in the result of a match for coins, and nowhere else: a client need not guess whether coins were at stake", () => {
+    const payout = { shares: [140, 0, 60, 0], burned: 0 };
+    expect(accepted(undefined)).toBe(false);
+    expect(accepted(undefined, { entryFee: 0 })).toBe(true);
+    expect(accepted(payout, { entryFee: 0 })).toBe(false);
+    for (const state of ["WAITING", "COUNTDOWN", "PLAYING", "REMATCH"] as const) {
+      expect(accepted(payout, { state }), state).toBe(false);
+      expect(accepted(undefined, { state }), state).toBe(true);
+    }
   });
 
   it("refuses a payout that is not four whole shares and a whole burn, none below zero", () => {

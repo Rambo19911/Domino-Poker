@@ -229,6 +229,8 @@ function resultShowsWhatWasPaid(before: Room, room: Room, effects: readonly Effe
   }
   const paid = ([0, 1, 2, 3] as const).map((seat) => effects.flatMap((effect) => (effect.kind === "payout" && effect.ref.endsWith(`:${seat}`) ? [effect.amount] : [])).reduce((sum, amount) => sum + amount, 0));
   const burned = effects.flatMap((effect) => (effect.kind === "burn" ? [effect.amount] : [])).reduce((sum, amount) => sum + amount, 0);
+  // Coins are at stake exactly in a room with a fee: its result always has a payout, a free room's never.
+  expect(before.pot === 0).toBe(before.fee === 0);
   if (before.pot === 0) {
     expect(room.payout).toBeNull();
     return;

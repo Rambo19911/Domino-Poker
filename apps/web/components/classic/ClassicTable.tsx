@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import type { End, Tile } from "@domino-poker/core/classic";
+import type { End, Seat, Tile } from "@domino-poker/core/classic";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { layoutLine } from "../../lib/classic/layoutLine";
@@ -261,14 +261,15 @@ export function TableContent({
   );
 }
 
-/** A match's places (R12) as the Domino Poker game's end lists them. */
-export function Standings({ standings, who }: { readonly standings: readonly Place[]; readonly who: SeatNames }) {
+/** A match's places (R12) as the Domino Poker game's end lists them; `paid` adds to a seat's row what the match paid it. */
+export function Standings({ standings, who, paid }: { readonly standings: readonly Place[]; readonly who: SeatNames; readonly paid?: (seat: Seat) => ReactNode }) {
   return (
     <dl className="finalScores">
       {standings.map((line) => (
         <div className={line.place === 1 ? "winnerRow" : ""} key={line.seat} data-seat={line.seat}>
           <WinnerGif place={line.place} className="finalScorePlace" />
           <dt>{who.names[line.seat]}</dt>
+          {paid?.(line.seat)}
           <dd>{line.total}</dd>
         </div>
       ))}

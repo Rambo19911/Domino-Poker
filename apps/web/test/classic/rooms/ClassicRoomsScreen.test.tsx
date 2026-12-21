@@ -250,13 +250,69 @@ describe("the match", () => {
 
 describe("what was at stake", () => {
   const seats = [human("Anna"), human("Ben"), bot, bot] as const;
-  it("tells a player the pot's rule and its coins as the server has them, after a match with a fee", () => {
+  /** The result's row of the seat named so. */
+  const row = (name: string) => screen.getAllByRole("term").find((term) => term.textContent === name)!.parentElement!;
+  /** The match's result on the screen (Ben 1st with 119, Anna 2nd with 40, AI 4 3rd, AI 3 4th), as the room's seat `you` or a watcher sees it. */
+  function result(room: Parameters<typeof roomFrame>[0], you: 0 | 1 | 2 | 3 | null) {
     const { emit } = mount();
-    emit(roomFrame({ state: "RESULT", decideBy: 40_000, entryFee: 50, seats: [...seats] }, 1));
-    emit(stateFrame(matchOverTable(), 1));
+    if (you === null) {
+      emit(listFrame([summary({ state: "PLAYING", seats: [...seats] })]));
+      click("Watch");
+    }
+    emit(roomFrame({ state: "RESULT", decideBy: 40_000, seats: [...seats], ...room }, you));
+    emit(stateFrame(matchOverTable(), you));
     pass(9_000);
+  }
+
+  it("tells a player the pot's rule and its coins as the server has them, after a match with a fee", () => {
+    result({ entryFee: 50, payout: { shares: [60, 140, 0, 0], burned: 0 } }, 1);
     expect(screen.getByText(/^Entry fee: 50 coins each\./)).toBeTruthy();
     expect(screen.getByText("Your coins now: 500")).toBeTruthy();
+  });
+
+  it("shows in each paid seat's row the coins the server says it was paid, and tells the player their own", () => {
+    result({ entryFee: 50, payout: { shares: [60, 140, 0, 0], burned: 0 } }, 1);
+    expect(within(row("Ben")).getByText("140 coins")).toBeTruthy();
+    expect(within(row("Ben")).getByText("+140")).toBeTruthy();
+    expect(within(row("Anna")).getByText("60 coins")).toBeTruthy();
+    expect(within(row("AI 3")).queryByText(/coin/)).toBeNull();
+    expect(within(row("AI 4")).queryByText(/\+/)).toBeNull();
+    expect(screen.getByText("You won 140 coins.")).toBeTruthy();
+    expect(screen.queryByText(/^Paid to no one/)).toBeNull();
+    cleanup();
+    result({ entryFee: 50, payout: { shares: [60, 140, 0, 0], burned: 0 } }, 0);
+    expect(screen.getByText("You won 60 coins.")).toBeTruthy();
+  });
+
+  it("tells a player who was paid nothing so, in plain words", () => {
+    result({ entryFee: 50, seats: [human("Anna"), human("Ben"), human("Cleo"), human("Dan")], payout: { shares: [60, 140, 0, 0], burned: 0 } }, 3);
+    expect(screen.getByText("You won no coins this time.")).toBeTruthy();
+    expect(screen.queryByText(/^You won \d/)).toBeNull();
+    expect(within(row("Dan")).queryByText(/coin/)).toBeNull();
+  });
+
+  it("says what nobody was paid when a share burned, in place of the 70/30 rule that did not hold", () => {
+    // A bot is ahead of the only person at the table: they get the 2nd share, the bot's is paid to nobody (J17).
+    result({ entryFee: 50, seats: [human("Anna"), bot, bot, bot], payout: { shares: [15, 0, 0, 0], burned: 35 } }, 0);
+    expect(within(row("Anna")).getByText("15 coins")).toBeTruthy();
+    expect(within(row("AI 2")).queryByText(/coin/)).toBeNull();
+    expect(screen.getByText("Paid to no one: 35 coins. Bots and players no longer at the table get no share.")).toBeTruthy();
+    expect(screen.getByText("You won 15 coins.")).toBeTruthy();
+    expect(screen.queryByText(/^Entry fee/)).toBeNull();
+  });
+
+  it("shows a watcher what each seat was paid, and nothing about coins of their own", () => {
+    result({ entryFee: 50, payout: { shares: [60, 140, 0, 0], burned: 0 } }, null);
+    expect(within(row("Ben")).getByText("140 coins")).toBeTruthy();
+    expect(within(row("Anna")).getByText("60 coins")).toBeTruthy();
+    expect(screen.queryByText(/^You won/)).toBeNull();
+    expect(screen.queryByText(/^Your coins now/)).toBeNull();
+  });
+
+  it("writes large payouts the way the app's language writes numbers", () => {
+    result({ entryFee: 5_000, payout: { shares: [3_000, 7_000, 0, 0], burned: 0 } }, 1);
+    expect(within(row("Ben")).getByText("+7,000")).toBeTruthy();
+    expect(screen.getByText("You won 7,000 coins.")).toBeTruthy();
   });
 
   it("tells that a free room's match had no coins at stake", () => {
@@ -266,6 +322,8 @@ describe("what was at stake", () => {
     pass(9_000);
     expect(screen.getByText("A free room: no coins were at stake.")).toBeTruthy();
     expect(screen.queryByText(/^Your coins now/)).toBeNull();
+    expect(screen.queryByText(/^You won/)).toBeNull();
+    expect(row("Ben").textContent).toBe("Ben119");
   });
 });
 

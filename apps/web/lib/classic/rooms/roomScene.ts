@@ -165,6 +165,24 @@ export function roomPlaces(room: HeldRoom): readonly Place[] | null {
   return placesOf(standings, turned(table.view.totals, table.you));
 }
 
+/** What a match played for coins came to, as its result tells it. */
+export interface RoomPayout {
+  /** The coins each of the table's seats was paid; 0: nothing. */
+  readonly coins: Four<number>;
+  /** The player's own; `null` for one who watches. */
+  readonly yours: number | null;
+  /** The coins nobody was paid. */
+  readonly burned: number;
+}
+
+/** What the server says the room's last match paid, the seats turned as its places are; `null` when no coins were at stake, or there is no result. */
+export function roomPayout(room: HeldRoom): RoomPayout | null {
+  const { table, you } = room;
+  const payout = room.view.payout;
+  if (payout === undefined || table === null) return null;
+  return { coins: turned(payout.shares, table.you), yours: you === null ? null : payout.shares[you], burned: payout.burned };
+}
+
 /** The match's result is on the screen: the room shows it, and the last round's result has had its pause or the player asked for it. */
 export function resultShown(room: HeldRoom, now: number): boolean {
   const table = room.table;

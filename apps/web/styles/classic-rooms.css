@@ -748,6 +748,42 @@ button.classicLobbySeat:disabled {
   margin: 0;
 }
 
+/* What the player won reads first among the result's small lines. */
+.classicResultMoney .classicResultYours {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+/* A long name gives way to the coins and the points of its row. */
+.classicResult .finalScores dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* What the match paid a seat: a coin chip before the seat's points. */
+.classicResult .finalScores .classicPaid {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: rgb(var(--coin-rgb, var(--primary-rgb)) / 0.14);
+  color: var(--coin, var(--primary));
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.classicResult .finalScores .classicPaid + dd {
+  margin-left: 0;
+}
+
+.classicPaidCoin {
+  width: 1em;
+  height: 1em;
+  flex: 0 0 auto;
+}
+
 /* A watcher's table says so, above the table's middle. */
 .classicWatchPill {
   position: absolute;

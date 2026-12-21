@@ -146,7 +146,7 @@ const four = <T extends z.ZodType>(item: T) => z.tuple([item, item, item, item])
 const seats = four(roomSeat);
 const coins = z.number().int().min(0);
 
-const roomView = z.object({
+const roomViewFields = z.object({
   id: roomId,
   state: z.enum(roomStates),
   target: z.number().int(),
@@ -171,6 +171,9 @@ const roomView = z.object({
    */
   payout: z.object({ shares: four(coins), burned: coins }).optional()
 });
+
+/** A payout is there exactly in the result of a room with a fee: a client tells a match for coins by it. */
+const roomView = roomViewFields.refine((room) => (room.payout !== undefined) === (room.state === "RESULT" && room.entryFee > 0));
 
 export type ClassicRoomView = z.infer<typeof roomView>;
 export type ClassicRoomSeat = z.infer<typeof roomSeat>;

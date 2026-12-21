@@ -6,7 +6,7 @@ import { tileEquals } from "@domino-poker/core";
 
 import type { ClassicLive } from "../../../lib/classic/rooms/classicLive";
 import { soundMarks, soundsBetween } from "../../../lib/classic/rooms/tableSounds";
-import { resultShown, roomPlaces, roomScene, type SeatWords } from "../../../lib/classic/rooms/roomScene";
+import { resultShown, roomPayout, roomPlaces, roomScene, type RoomPayout, type SeatWords } from "../../../lib/classic/rooms/roomScene";
 import { roomScreen, type LeaveKind, type RoomScreen, type SeatSlot } from "../../../lib/classic/rooms/roomScreen";
 import type { HeldRoom } from "../../../lib/classic/rooms/roomsState";
 import { namesOf, type TableScene } from "../../../lib/classic/scene";
@@ -16,7 +16,9 @@ import type { SeatNames } from "../../../lib/classic/tableWords";
 import type { ClassicTexts } from "../../../lib/classic/texts";
 import type { AppStrings, Locale } from "../../../lib/i18n";
 import type { LinkState } from "../../../lib/live/sharedConnection";
+import { formatNumber } from "../../../lib/text/format";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
+import { CoinIcon } from "../../CoinIcon";
 import { Dialog } from "../../Dialog";
 import { TableChat } from "../../TableChat";
 import { ChatIcon } from "../../ui/ChatIcon";
@@ -99,7 +101,7 @@ export function ClassicRoomTable({
           </Presence>
           <Presence open={scene !== null && resultShown(room, now)}>
             {scene === null ? null : (
-              <ResultDialog room={room} scene={scene} screen={screen} balance={guest ? null : balance} t={t} onPlayAgain={() => live.playAgain(room.view.id)} onLeave={leaveNow} />
+              <ResultDialog room={room} scene={scene} screen={screen} balance={guest ? null : balance} t={t} locale={locale} onPlayAgain={() => live.playAgain(room.view.id)} onLeave={leaveNow} />
             )}
           </Presence>
         </>
@@ -501,6 +503,7 @@ function ResultDialog({
   screen,
   balance,
   t,
+  locale,
   onPlayAgain,
   onLeave
 }: {
@@ -509,18 +512,20 @@ function ResultDialog({
   readonly screen: RoomScreen;
   readonly balance: number | null;
   readonly t: ClassicTexts;
+  readonly locale: Locale;
   readonly onPlayAgain: () => void;
   readonly onLeave: () => void;
 }) {
   const standings = roomPlaces(room) ?? [];
+  const payout = roomPayout(room);
   const who: SeatNames = { names: namesOf(scene), self: scene.self };
   const seconds = screen.decide ?? 0;
   return (
     <Dialog ariaLabelledBy="classic-result-title" className="alertDialog summaryDialog classicResult">
       <h2 id="classic-result-title">{t("resultTitle")}</h2>
       <div className="winnerBanner">{winnerLine(standings, who, t)}</div>
-      <Standings standings={standings} who={who} />
-      <ResultMoney room={room} balance={balance} t={t} />
+      <Standings standings={standings} who={who} paid={(seat) => <PaidCoins coins={payout?.coins[seat] ?? 0} t={t} locale={locale} />} />
+      <ResultMoney fee={room.view.entryFee} payout={payout} balance={balance} t={t} />
       {screen.owner ? (
         <OwnerChoice seconds={seconds} t={t} onPlayAgain={onPlayAgain} onClose={onLeave} />
       ) : (
@@ -530,14 +535,31 @@ function ResultDialog({
   );
 }
 
-/** What was at stake: the pot's rule, and the player's balance as the server has it now; or that the match was free. */
-function ResultMoney({ room, balance, t }: { readonly room: HeldRoom; readonly balance: number | null; readonly t: ClassicTexts }) {
-  const fee = room.view.entryFee;
-  if (fee === 0) return <p className="classicResultMoney">{t("resultFree")}</p>;
+/** The coins the match paid a seat, in its row of the result; nothing in the row of a seat paid nothing. */
+function PaidCoins({ coins, t, locale }: { readonly coins: number; readonly t: ClassicTexts; readonly locale: Locale }) {
+  if (coins === 0) return null;
+  return (
+    <dd className="classicPaid">
+      <CoinIcon className="classicPaidCoin" />
+      <span aria-hidden="true">+{formatNumber(locale, coins)}</span>
+      <span className="srOnly">{t("fee", { count: coins })}</span>
+    </dd>
+  );
+}
+
+/**
+ * What the match's coins came to, as the server says it: the pot's rule, or
+ * what nobody was paid when the rule's two shares did not both find a player;
+ * to the player, what they won and their balance now. Or that the match was free.
+ */
+function ResultMoney({ fee, payout, balance, t }: { readonly fee: number; readonly payout: RoomPayout | null; readonly balance: number | null; readonly t: ClassicTexts }) {
+  if (payout === null) return <p className="classicResultMoney">{t("resultFree")}</p>;
+  const { yours, burned } = payout;
   return (
     <div className="classicResultMoney">
-      <p>{t("resultPot", { coins: t("fee", { count: fee }) })}</p>
-      {balance !== null && room.you !== null ? <p>{t("resultBalance", { coins: balance })}</p> : null}
+      <p>{burned > 0 ? t("resultBurned", { coins: t("fee", { count: burned }) }) : t("resultPot", { coins: t("fee", { count: fee }) })}</p>
+      {yours === null ? null : <p className="classicResultYours">{yours > 0 ? t("resultWon", { coins: t("fee", { count: yours }) }) : t("resultWonNothing")}</p>}
+      {balance !== null && yours !== null ? <p>{t("resultBalance", { coins: balance })}</p> : null}
     </div>
   );
 }
