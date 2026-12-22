@@ -213,6 +213,8 @@ describe("GET /admin/update", () => {
 
   it("is for a signed-in admin only", async () => {
     await serve();
+    // Reading changes nothing, so it needs no CSRF token.
+    expect((await get({ cookie: auth.cookie })).status).toBe(200);
     expect(await answerOf(await get({}))).toEqual([401, { error: "unauthorized" }]);
     expect(await answerOf(await get({ cookie: "admin_session=made-up" }))).toEqual([401, { error: "unauthorized" }]);
   });
