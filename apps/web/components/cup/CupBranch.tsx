@@ -8,7 +8,7 @@ import { branchDrawings, plateBox, WHEEL_CENTRE } from "../wheelBranch";
 import { CUP_EMBLEM_SRC } from "../../lib/cup/emblem";
 import type { CupTexts } from "../../lib/cup/texts";
 
-import { clockText, Countdown } from "./Countdown";
+import { clockText, Countdown } from "../Countdown";
 
 /** The cup's branch grows out of the wheel's left side. */
 const DRAWINGS = branchDrawings("left");

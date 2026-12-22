@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { clockText, Countdown } from "../../components/cup/Countdown";
+import { clockText, Countdown } from "../../components/Countdown";
 import { CupAvatar, CupPlayerAvatar } from "../../components/cup/CupPlayerAvatar";
 import { CupStatusBar } from "../../components/cup/CupStatusBar";
 import { cupTexts } from "../../lib/cup/texts";

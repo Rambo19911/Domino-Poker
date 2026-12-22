@@ -238,6 +238,14 @@
   text-shadow: 0 1px 3px rgb(var(--shadow-rgb) / 0.7);
 }
 
+/* The whole stage is dimmed, the score panel too; the card is on the table's centre. */
+.fixedStage > .mpPreGameOverlay:not(.cupTableMoment) .mpPreGameCard {
+  position: absolute;
+  left: 673px;
+  top: 545px;
+  transform: translate(-50%, -50%);
+}
+
 .mpPreGameLabel {
   font-size: 22px;
   font-weight: 600;

@@ -23,6 +23,7 @@ import { useHeldNote } from "../../../lib/update/useHeldStart";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { CoinIcon } from "../../CoinIcon";
 import { Dialog } from "../../Dialog";
+import { FlockText } from "../../FlockText";
 import { TableChat } from "../../TableChat";
 import { ChatIcon } from "../../ui/ChatIcon";
 import { Presence } from "../../usePresence";
@@ -420,7 +421,6 @@ function RoomMoment({
 }) {
   const { view } = room;
   const ownerName = ownerNameOf(view);
-  const big = countdownWords(view.state, screen.countdown, t);
   const line = at.line;
   return (
     <section
@@ -435,11 +435,7 @@ function RoomMoment({
         <span>{view.entryFee > 0 ? t("fee", { count: view.entryFee }) : t("free")}</span>
         {room.you === null ? <span>{t("watching")}</span> : null}
       </p>
-      {big === null ? null : (
-        <p className="classicMomentBig" role="timer">
-          {big}
-        </p>
-      )}
+      {screen.countdown === null ? null : <CountdownWords state={view.state} seconds={screen.countdown} t={t} />}
       {view.state === "WAITING" ? <WaitingLines screen={screen} t={t} /> : null}
       <HeldLine />
       {screen.ownerAway === null ? null : (
@@ -457,10 +453,19 @@ function ownerNameOf(view: HeldRoom["view"]): string | null {
   return owner?.kind === "human" ? owner.name : null;
 }
 
-/** The countdown in words: to the first match, or to the next one. */
-function countdownWords(state: HeldRoom["view"]["state"], seconds: number | null, t: ClassicTexts): string | null {
-  if (seconds === null) return null;
-  return state === "REMATCH" ? t("rematchIn", { seconds }) : t("startsIn", { seconds });
+/** Stands for the seconds in the words around them. */
+const SECONDS = "\u0000";
+
+/** The countdown in words: to the first match, or to the next one. Its seconds are a flock of birds. */
+function CountdownWords({ state, seconds, t }: { readonly state: HeldRoom["view"]["state"]; readonly seconds: number; readonly t: ClassicTexts }) {
+  const [before, after] = t(state === "REMATCH" ? "rematchIn" : "startsIn", { seconds: SECONDS }).split(SECONDS);
+  return (
+    <p className="classicMomentBig" role="timer">
+      {before}
+      <FlockText text={String(seconds)} />
+      {after}
+    </p>
+  );
 }
 
 /** What a room waiting for players says: how many more, the owner's hint, and when the room closes by itself. */

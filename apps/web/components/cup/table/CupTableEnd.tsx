@@ -11,7 +11,7 @@ import { CoinGif } from "../../CoinGif";
 import { Dialog } from "../../Dialog";
 import { WinnerGif } from "../../WinnerGif";
 import { BotMark } from "../BotMark";
-import { Countdown } from "../Countdown";
+import { Countdown } from "../../Countdown";
 
 /** This device's clock, for counting to instants already moved onto it. */
 export const localNow = (): number => Date.now();

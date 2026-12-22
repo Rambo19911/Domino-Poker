@@ -537,3 +537,17 @@
   }
 }
 
+
+/* The start's countdown, at sizes a phone shows: the stage is drawn at about a third. */
+.mpmStage .mpPreGameCard {
+  padding: 48px 64px;
+  border-radius: 28px;
+}
+
+.mpmStage .mpPreGameLabel {
+  font-size: 40px;
+}
+
+.mpmStage .mpPreGameSeconds {
+  font-size: 110px;
+}

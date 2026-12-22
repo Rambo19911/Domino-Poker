@@ -24,7 +24,7 @@ import { RulesDialog } from "../../RulesDialog";
 import { Presence } from "../../usePresence";
 import { MpPlayStage } from "../../mp/MpPlayStage";
 import { countdownClock } from "../../../lib/text/format";
-import { Countdown } from "../Countdown";
+import { Countdown } from "../../Countdown";
 
 import { CupTableChat } from "./CupTableChat";
 import { CupTableEnd, localNow, secondsOf } from "./CupTableEnd";

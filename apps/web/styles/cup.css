@@ -846,7 +846,7 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
   margin: 16px 0 22px;
 }
 
-.cupClock span {
+.cupClock > span {
   display: grid;
   justify-items: start;
 }

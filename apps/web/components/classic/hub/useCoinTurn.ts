@@ -2,13 +2,12 @@
 
 import { useEffect, useState } from "react";
 
+import { lessMotion } from "../../../lib/effects/motion";
 import { otherGame, type LobbyGame } from "../../../lib/classic/lobbyGame";
 import type { LobbyClassic } from "../../../lib/shell/useClassicStack";
 
 /** How long after a flip the coin is edge-on: the lobby's words change behind it then. */
 export const COIN_EDGE_MS = 380;
-
-const lessMotion = (): boolean => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
 /**
  * The game the lobby's words and controls are for. It follows the coin: after a

@@ -48,3 +48,24 @@
   cursor: pointer;
 }
 
+
+/* A countdown made of birds (components/FlockText.tsx). The text keeps its place and
+   stays readable for assistive technology; the birds are drawn over it. */
+.flockText {
+  position: relative;
+  display: inline-block;
+}
+
+.flockText > canvas {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+}
+
+.flockText[data-birds] > canvas {
+  display: block;
+}
+
+.flockText[data-birds] > span {
+  opacity: 0;
+}

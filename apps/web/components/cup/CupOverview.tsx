@@ -9,8 +9,9 @@ import { stageName, stageRule } from "../../lib/cup/stageText";
 import type { CupTexts } from "../../lib/cup/texts";
 import { formatNumber } from "../../lib/text/format";
 import { CoinGif } from "../CoinGif";
+import { FlockText } from "../FlockText";
 
-import { Countdown } from "./Countdown";
+import { Countdown } from "../Countdown";
 
 const TROPHY_SRC = "/assets/images/cup-trophy.webp";
 const two = (value: number): string => String(value).padStart(2, "0");
@@ -147,7 +148,9 @@ function BigClock({
               ];
           return cells.map(([digits, unit], index) => (
             <span key={index}>
-              <b>{digits}</b>
+              <b>
+                <FlockText text={digits} />
+              </b>
               <i>{unit}</i>
             </span>
           ));

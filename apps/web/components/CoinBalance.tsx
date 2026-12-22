@@ -2,17 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { lessMotion } from "../lib/effects/motion";
 import { CoinGif } from "./CoinGif";
 
 /** Count-up ilgums (saskan ar `--motion-slow` tonalitāti; nedaudz garāks skaitlim). */
 const COUNT_UP_MS = 600;
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
-  );
-}
 
 /**
  * Animēts skaitļa count-up no IEPRIEKŠĒJĀS uz jauno vērtību (RAF, bez bibliotēkas).
@@ -29,7 +23,7 @@ function useCountUp(target: number): number {
 
   useEffect(() => {
     const from = displayRef.current;
-    if (from === target || prefersReducedMotion()) {
+    if (from === target || lessMotion()) {
       displayRef.current = target;
       setDisplay(target);
       return;

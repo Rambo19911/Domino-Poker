@@ -19,6 +19,7 @@ import { formatTemplate, seatLabel } from "../../lib/mp/seatLabel";
 import { useMobileStageLayout } from "../../lib/mobileStage";
 import { AvatarRankBadge } from "../AvatarRankBadge";
 import { DominoTileView } from "../DominoTileView";
+import { FlockText } from "../FlockText";
 import { ExitIcon } from "../GameDialogs";
 import { MobilePot } from "../MobilePot";
 import { MobileRoundCount } from "../MobileRoundCount";
@@ -187,7 +188,9 @@ export function MpMobileTable({
         <div className="mpPreGameOverlay" role="status" aria-live="polite">
           <div className="mpPreGameCard glass">
             <span className="mpPreGameLabel">{t.mpGameStartsIn}</span>
-            <strong className="mpPreGameSeconds">{preGameSeconds}s</strong>
+            <strong className="mpPreGameSeconds">
+              <FlockText text={`${preGameSeconds}s`} />
+            </strong>
           </div>
         </div>
       ) : null}

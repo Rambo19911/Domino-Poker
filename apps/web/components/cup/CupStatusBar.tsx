@@ -5,7 +5,7 @@ import type { CupTexts } from "../../lib/cup/texts";
 import type { YouAction, YouBar } from "../../lib/cup/youBar";
 import { Button } from "../ui/Button";
 
-import { clockText, Countdown } from "./Countdown";
+import { clockText, Countdown } from "../Countdown";
 import { CupAvatar } from "./CupPlayerAvatar";
 
 /** The command a bar action sends by itself; the others open something first. */

@@ -481,18 +481,8 @@
   width: 900px;
 }
 
-.cupTableLayer[data-phone] .mpPreGameCard {
-  padding: 48px 64px;
-  border-radius: 28px;
-}
-
-.cupTableLayer[data-phone] .mpPreGameLabel,
 .cupTableLayer[data-phone] .cupTableMomentLine {
   font-size: 40px;
-}
-
-.cupTableLayer[data-phone] .mpPreGameSeconds {
-  font-size: 110px;
 }
 
 /* ---- opening a watched table ---- */

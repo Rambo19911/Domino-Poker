@@ -7,7 +7,7 @@ import type { Locale } from "../lib/i18n";
 import { countdownClock, type CountdownParts } from "../lib/text/format";
 import { updateTexts, type UpdateTexts } from "../lib/update/texts";
 import { announcedMinutes, type Stage } from "../lib/update/watch";
-import { Countdown } from "./cup/Countdown";
+import { Countdown } from "./Countdown";
 
 type Shown = Exclude<Stage, { readonly kind: "none" }>;
 

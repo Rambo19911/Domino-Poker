@@ -188,9 +188,9 @@ describe("a room before its match", () => {
   it("counts down to the start on the server's clock", () => {
     const { emit } = mount();
     emit(roomFrame({ state: "COUNTDOWN", startsAt: 17_000, seats: [human("Anna"), bot, bot, bot] }, 0, 9_000));
-    expect(screen.getByText("Starts in 8")).toBeTruthy();
+    expect(screen.getByRole("timer").textContent).toBe("Starts in 8");
     pass(3_000);
-    expect(screen.getByText("Starts in 5")).toBeTruthy();
+    expect(screen.getByRole("timer").textContent).toBe("Starts in 5");
   });
 
   it("asks the owner before closing the room, and goes back to the list", () => {

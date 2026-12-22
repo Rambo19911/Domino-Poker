@@ -2,12 +2,14 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
-import { countdownClock, countdownParts, type CountdownParts } from "../../lib/text/format";
+import { countdownClock, countdownParts, type CountdownParts } from "../lib/text/format";
+import { FlockText } from "./FlockText";
 
 /**
  * The time left until an instant, by the clock it is given. It ticks by itself,
  * once a second and exactly when the shown second changes, and only this
- * component is drawn again: nothing around it is.
+ * component is drawn again: nothing around it is. A text it is given is drawn
+ * with the countdown's effect (`FlockText`): every countdown has it by itself.
  */
 export function Countdown({
   until,
@@ -35,7 +37,8 @@ export function Countdown({
     return () => window.clearTimeout(timer);
   }, [until, now]);
 
-  return <>{children(countdownParts(left))}</>;
+  const shown = children(countdownParts(left));
+  return typeof shown === "string" ? <FlockText text={shown} /> : shown;
 }
 
 /** The running digits, with the days before them when there are any: "3d 04:12:09", "14:32". */

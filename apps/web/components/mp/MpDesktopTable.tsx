@@ -16,6 +16,7 @@ import { AudioControls, VolumeIcon, VolumeOffIcon } from "../AudioControls";
 import { AvatarRankBadge } from "../AvatarRankBadge";
 import { CoinGif } from "../CoinGif";
 import { DominoTileView, HiddenTile } from "../DominoTileView";
+import { FlockText } from "../FlockText";
 import { ExitIcon } from "../GameDialogs";
 import { HelpIcon } from "../RulesDialog";
 import { IconButton } from "../ui/IconButton";
@@ -174,7 +175,9 @@ export function MpDesktopTable({
             <div className="mpPreGameOverlay" role="status" aria-live="polite">
               <div className="mpPreGameCard glass">
                 <span className="mpPreGameLabel">{t.mpGameStartsIn}</span>
-                <strong className="mpPreGameSeconds">{preGameSeconds}s</strong>
+                <strong className="mpPreGameSeconds">
+                  <FlockText text={`${preGameSeconds}s`} />
+                </strong>
               </div>
             </div>
           ) : null}
