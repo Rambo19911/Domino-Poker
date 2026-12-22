@@ -1038,6 +1038,24 @@ function userLoadoutSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0024: how often each account bid each number, and how often it then took exactly that
+ * many tricks. Counted up with the game's row in `player_game_results`, so it starts
+ * empty: the games before it kept no bids.
+ */
+function playerBidStatsSchema(): string {
+  return `
+  CREATE TABLE IF NOT EXISTS player_bid_stats (
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    mode    TEXT NOT NULL CHECK (mode IN ('sp', 'mp')),
+    bid     INTEGER NOT NULL CHECK (bid BETWEEN 0 AND 7),
+    played  INTEGER NOT NULL CHECK (played > 0),
+    made    INTEGER NOT NULL CHECK (made BETWEEN 0 AND played),
+    PRIMARY KEY (user_id, mode, bid)
+  );
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1085,6 +1103,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0020_classic_domino", up: classicDominoSchema(t) },
     { id: "0021_classic_results", up: classicResultsSchema(t) },
     { id: "0022_release_notes", up: releaseNotesSchema(t, dialect) },
-    { id: "0023_user_loadout", up: userLoadoutSchema(t) }
+    { id: "0023_user_loadout", up: userLoadoutSchema(t) },
+    { id: "0024_player_bid_stats", up: playerBidStatsSchema() }
   ];
 }

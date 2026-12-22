@@ -121,6 +121,8 @@ describe("DominoPokerGame single-player loop", () => {
     expect(results).toHaveLength(1);
     const result = results[0]!;
     expect(result.bidMet + result.bidExceeded + result.bidMissed).toBe(2);
+    expect(result.rounds.map((round) => round.bid)).toEqual([HUMAN_BID, HUMAN_BID]);
+    expect(result.rounds.filter((round) => round.made)).toHaveLength(result.bidMet);
 
     // Paziņotā vieta ir tā pati, ko spēlētājs redz beigu tabulā.
     const ranking = [...document.querySelectorAll(".finalScores dt")].map((row) => row.textContent);

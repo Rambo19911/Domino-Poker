@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { SequencedRoomEvent } from "../../src/rooms/RoomEngine.js";
+import { querySqlite } from "../storage/querySqlite.js";
+import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import type { GameResultRecord } from "../../src/storage/PlayerStatsStore.js";
 import type { MatchStartedRecord } from "../../src/storage/StoragePort.js";
 import { MpStatsRecorder } from "../../src/stats/MpStatsRecorder.js";
@@ -75,12 +77,46 @@ describe("MpStatsRecorder", () => {
     expect(store.records).toHaveLength(2); // anonīmais (core3) + bots (core4) izslēgti
     expect(store.records).toContainEqual({
       id: "mp:g1:uA", userId: "uA", mode: "mp", placement: 2, roundCount: 2,
-      bidMet: 1, bidExceeded: 0, bidMissed: 1, completedAt: 5000
+      bidMet: 1, bidExceeded: 0, bidMissed: 1, completedAt: 5000,
+      rounds: [{ bid: 3, made: true }, { bid: 4, made: false }]
     });
     expect(store.records).toContainEqual({
       id: "mp:g1:uB", userId: "uB", mode: "mp", placement: 1, roundCount: 2,
-      bidMet: 1, bidExceeded: 1, bidMissed: 0, completedAt: 5000
+      bidMet: 1, bidExceeded: 1, bidMissed: 0, completedAt: 5000,
+      rounds: [{ bid: 2, made: false }, { bid: 1, made: true }]
     });
+  });
+
+  it("leaves a match's bids in the database once, even when the match is reported twice", async () => {
+    const storage = new SqliteStorage({ filename: ":memory:" });
+    for (const id of ["uA", "uB"]) {
+      await storage.createUser({ id, username: id, usernameNorm: id, passwordHash: "x", avatar: "default", createdAt: 1, updatedAt: 1 });
+    }
+    const errors: unknown[] = [];
+    for (let report = 0; report < 2; report += 1) {
+      const rec = new MpStatsRecorder({ store: storage, clock: () => 5000, onError: (_context, error) => errors.push(error) });
+      rec.matchStarted(match("g1"));
+      rec.recordEvents([
+        roundResult("g1", 1, 10, [
+          { playerId: "1", bid: 3, tricksWon: 3 },
+          { playerId: "2", bid: 2, tricksWon: 4 }
+        ]),
+        roundResult("g1", 2, 20, [
+          { playerId: "1", bid: 3, tricksWon: 2 },
+          { playerId: "2", bid: -1, tricksWon: 0 } // no bid: the round is not counted
+        ]),
+        gameOver("g1", 21)
+      ]);
+      rec.gameOver("g1", ["1", "2", "3", "4"]);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+
+    expect(errors).toEqual([]);
+    expect(querySqlite(storage, `SELECT * FROM player_bid_stats ORDER BY user_id, bid`)).toEqual([
+      { user_id: "uA", mode: "mp", bid: 3, played: 2, made: 1 },
+      { user_id: "uB", mode: "mp", bid: 2, played: 1, made: 0 }
+    ]);
+    await storage.close();
   });
 
   it("dedupes a re-delivered ROUND_RESULT (counts each round once)", async () => {

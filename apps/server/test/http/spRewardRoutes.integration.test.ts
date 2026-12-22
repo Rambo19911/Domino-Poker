@@ -10,6 +10,7 @@ import { SpRewardTokens } from "../../src/sp/SpRewardTokens.js";
 import { PlayerStatsService } from "../../src/stats/PlayerStatsService.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
+import { querySqlite } from "../storage/querySqlite.js";
 
 const ORIGIN = "http://localhost:3000";
 
@@ -89,7 +90,13 @@ describe("SP reward HTTP routes (integration)", () => {
   function complete(
     token: string,
     gameToken: string,
-    body: { placement: number; bidMet: number; bidExceeded: number; bidMissed: number }
+    body: {
+      placement: number;
+      bidMet: number;
+      bidExceeded: number;
+      bidMissed: number;
+      rounds?: ReadonlyArray<{ bid: number; made: boolean }>;
+    }
   ): Promise<Response> {
     return post("/sp/complete", { gameToken, ...body }, token);
   }
@@ -244,6 +251,53 @@ describe("SP reward HTTP routes (integration)", () => {
       nowMs += 6000;
       // summa 1+1+1=3 != 7
       expect((await complete(token, gameToken, { placement: 1, bidMet: 1, bidExceeded: 1, bidMissed: 1 })).status).toBe(400);
+    });
+
+    describe("the bids of the rounds", () => {
+      const rounds = [
+        { bid: 2, made: true },
+        { bid: 2, made: false },
+        { bid: 0, made: true }
+      ];
+      const result = { placement: 1, bidMet: 2, bidExceeded: 0, bidMissed: 1 };
+      const bidStats = () => querySqlite(storage, `SELECT mode, bid, played, made FROM player_bid_stats ORDER BY bid`);
+
+      it("are counted once, even when the result arrives twice", async () => {
+        const { token } = await registerUser("Rupert");
+        const gameToken = await startGame(token, "hard", 3);
+        nowMs += 6000;
+        const first = await complete(token, gameToken, { ...result, rounds });
+        expect(await first.json()).toEqual({ recorded: true, coinsAwarded: 100, balance: 5100 });
+        const second = await complete(token, gameToken, { ...result, rounds });
+        expect(await second.json()).toEqual({ recorded: false, coinsAwarded: 0, balance: 5100 });
+        expect(bidStats()).toEqual([
+          { mode: "sp", bid: 0, played: 1, made: 1 },
+          { mode: "sp", bid: 2, played: 2, made: 1 }
+        ]);
+      });
+
+      it("may be missing: an older page still gets its reward", async () => {
+        const { token } = await registerUser("Sybil");
+        const gameToken = await startGame(token, "hard", 3);
+        nowMs += 6000;
+        const res = await complete(token, gameToken, result);
+        expect(await res.json()).toEqual({ recorded: true, coinsAwarded: 100, balance: 5100 });
+        expect(bidStats()).toEqual([]);
+      });
+
+      it.each([
+        ["a round is missing", rounds.slice(1)],
+        ["more bids are made than reported", rounds.map(({ bid }) => ({ bid, made: true }))],
+        ["a bid is above 7", [{ bid: 8, made: true }, ...rounds.slice(1)]]
+      ])("refuse the result when %s (400), and the game can still be reported", async (_why, wrong) => {
+        const { token, id } = await registerUser("Trent");
+        const gameToken = await startGame(token, "hard", 3);
+        nowMs += 6000;
+        expect((await complete(token, gameToken, { ...result, rounds: wrong })).status).toBe(400);
+        expect(await storage.getPlayerGameStats(id)).toEqual([]);
+        expect(bidStats()).toEqual([]);
+        expect((await complete(token, gameToken, { ...result, rounds })).status).toBe(200);
+      });
     });
 
     it("is replayable: a second completion of the same token is a stable success (recorded:false, no re-award)", async () => {

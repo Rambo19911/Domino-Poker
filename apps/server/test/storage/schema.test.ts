@@ -25,7 +25,8 @@ const EXPECTED_IDS = [
   "0020_classic_domino",
   "0021_classic_results",
   "0022_release_notes",
-  "0023_user_loadout"
+  "0023_user_loadout",
+  "0024_player_bid_stats"
 ];
 
 const SHARED_TABLES = [
@@ -61,7 +62,8 @@ const SHARED_TABLES = [
   "cup_conductor",
   "applied_releases",
   "release_note_translations",
-  "user_loadout"
+  "user_loadout",
+  "player_bid_stats"
 ];
 
 const PG_ONLY_TABLES = ["player_sessions", "room_leases", "server_event_fanout"];

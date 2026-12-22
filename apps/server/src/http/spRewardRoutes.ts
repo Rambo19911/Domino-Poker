@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { AuthService } from "../auth/AuthService.js";
 import type { SpRewardTokens } from "../sp/SpRewardTokens.js";
 import type { PlayerStatsService } from "../stats/PlayerStatsService.js";
+import { roundsMatchCounters } from "../storage/PlayerStatsStore.js";
 import type { WalletService } from "../wallet/WalletService.js";
 import { applyCors, bearerToken, writeJson } from "./httpUtils.js";
 import { readJsonBody } from "./readJsonBody.js";
@@ -54,7 +55,12 @@ const completeSchema = z.object({
   placement: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   bidMet: z.number().int().min(0).max(SP_MAX_ROUNDS),
   bidExceeded: z.number().int().min(0).max(SP_MAX_ROUNDS),
-  bidMissed: z.number().int().min(0).max(SP_MAX_ROUNDS)
+  bidMissed: z.number().int().min(0).max(SP_MAX_ROUNDS),
+  // A page loaded before this field existed still reports its game without it.
+  rounds: z
+    .array(z.object({ bid: z.number().int().min(0).max(7), made: z.boolean() }))
+    .max(SP_MAX_ROUNDS)
+    .optional()
 });
 
 export type SpRewardHandler = (
@@ -259,8 +265,11 @@ async function handleComplete(
 
   // Solījumu skaitītāju summai JĀATBILST tokena raundu skaitam (serverī uzticams) →
   // klients nevar uzpūst raundu skaitu vai sadali.
-  const { bidMet, bidExceeded, bidMissed, placement } = parsed.data;
-  if (bidMet + bidExceeded + bidMissed !== claimed.roundCount) {
+  const { bidMet, bidExceeded, bidMissed, placement, rounds } = parsed.data;
+  if (
+    bidMet + bidExceeded + bidMissed !== claimed.roundCount ||
+    (rounds !== undefined && !roundsMatchCounters(rounds, claimed.roundCount, bidMet))
+  ) {
     writeJson(response, 400, { error: "invalid_input" });
     return;
   }
@@ -285,7 +294,8 @@ async function handleComplete(
     now,
     durationMs,
     // Variants no TOKENA (serverī uzticams) → nedēļas uzdevumu 3/4 speciālās istabas skaits.
-    variant: claimed.variant
+    variant: claimed.variant,
+    rounds
   });
 
   // 2) Monētas (idempotents pēc gameToken ledger ref). Tikai 1./2. vieta UN min ilgums

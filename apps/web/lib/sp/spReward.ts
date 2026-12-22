@@ -14,6 +14,12 @@ export interface SpStartResponse {
   readonly gameToken: string;
 }
 
+/** One round of the player's: the bid, and whether exactly that many tricks were taken. */
+export interface SpPlayedRound {
+  readonly bid: number;
+  readonly made: boolean;
+}
+
 /** Pabeigtas SP spēles rezultāts no spēles komponentes (bid-accuracy uzkrāts pa raundiem). */
 export interface SpGameResult {
   /** Cilvēka gala vieta 1..4. */
@@ -24,6 +30,7 @@ export interface SpGameResult {
   readonly bidExceeded: number;
   /** Raundi, kuros neizpildīts (won < bid). */
   readonly bidMissed: number;
+  readonly rounds: readonly SpPlayedRound[];
 }
 
 export interface SpCompleteResponse {
@@ -62,6 +69,7 @@ export function apiSpComplete(
     readonly bidMet: number;
     readonly bidExceeded: number;
     readonly bidMissed: number;
+    readonly rounds: readonly SpPlayedRound[];
   }
 ): Promise<AuthResult<SpCompleteResponse>> {
   return requestJson<SpCompleteResponse>("/sp/complete", jsonInit("POST", body, token));

@@ -83,6 +83,7 @@ function completion(gameToken: string, result: SpGameResult) {
     placement: result.placement,
     bidMet: result.bidMet,
     bidExceeded: result.bidExceeded,
-    bidMissed: result.bidMissed
+    bidMissed: result.bidMissed,
+    rounds: result.rounds
   };
 }

@@ -70,6 +70,7 @@ import {
 import { scrubSeats } from "./matchAnonymize.js";
 import {
   assertValidGameResult,
+  countBids,
   type GameDifficulty,
   type GameResultRecord,
   type GameStatsAggregateRow,
@@ -1112,6 +1113,27 @@ export class SqliteStorage
 
   async recordGameResult(record: GameResultRecord): Promise<boolean> {
     assertValidGameResult(record);
+    return this.inTransaction(() => {
+      const isNew = this.insertGameResult(record);
+      if (isNew) this.addBids(record);
+      return isNew;
+    });
+  }
+
+  private addBids(record: GameResultRecord): void {
+    const add = this.db.prepare(
+      `INSERT INTO player_bid_stats (user_id, mode, bid, played, made) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (user_id, mode, bid) DO UPDATE SET
+         played = player_bid_stats.played + excluded.played,
+         made   = player_bid_stats.made + excluded.made`
+    );
+    for (const { bid, played, made } of countBids(record.rounds ?? [])) {
+      add.run(record.userId, record.mode, bid, played, made);
+    }
+  }
+
+  /** `false`: the game is already recorded. */
+  private insertGameResult(record: GameResultRecord): boolean {
     const inserted = this.db
       .prepare(
         `INSERT OR IGNORE INTO player_game_results

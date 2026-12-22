@@ -374,7 +374,8 @@ export function DominoPokerGame({
           else if (tricksWon > bid) bidExceeded += 1;
           else bidMissed += 1;
         }
-        onGameEnd?.({ placement, bidMet, bidExceeded, bidMissed });
+        const rounds = [...roundResultsRef.current.values()].map(({ bid, tricksWon }) => ({ bid, made: tricksWon === bid }));
+        onGameEnd?.({ placement, bidMet, bidExceeded, bidMissed, rounds });
       }
       phaseDialogTimerRef.current = window.setTimeout(() => setShowGameEnd(true), 1000);
     }

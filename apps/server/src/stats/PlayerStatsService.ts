@@ -3,6 +3,7 @@ import type { SpVariant } from "@domino-poker/shared";
 import type {
   GameDifficulty,
   GameStatsAggregateRow,
+  PlayedRound,
   PlayerStatsStore
 } from "../storage/PlayerStatsStore.js";
 
@@ -52,6 +53,8 @@ export interface RecordSpGameInput {
   readonly durationMs: number;
   /** No tokena (NE klienta) — SP variants (`weekly_bosses` = nedēļas speciālā istaba); nav = parasta. */
   readonly variant?: SpVariant | undefined;
+  /** The bid of each round; missing when an older page reports the game. */
+  readonly rounds?: readonly PlayedRound[] | undefined;
 }
 
 export class PlayerStatsService {
@@ -88,7 +91,8 @@ export class PlayerStatsService {
       bidMissed: input.bidMissed,
       completedAt: input.now,
       durationMs: input.durationMs,
-      variant: input.variant
+      variant: input.variant,
+      rounds: input.rounds
     });
   }
 

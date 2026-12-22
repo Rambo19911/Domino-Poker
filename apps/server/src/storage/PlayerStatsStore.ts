@@ -20,6 +20,12 @@ export type GameMode = "sp" | "mp";
 /** SP botu grūtība (tikai SP; MP rindām `difficulty` ir `undefined`/NULL). */
 export type GameDifficulty = "medium" | "hard" | "epic";
 
+/** One round of a finished game: the bid, 0 to 7, and whether exactly that many tricks were taken. */
+export interface PlayedRound {
+  readonly bid: number;
+  readonly made: boolean;
+}
+
 /** Viena pabeigta spēle, attiecināta uz reģistrētu lietotāju. */
 export interface GameResultRecord {
   /** Idempotences atslēga: `sp:{gameToken}` vai `mp:{matchId}:{userId}`. */
@@ -53,6 +59,8 @@ export interface GameResultRecord {
    * migrācijas `0015`) NULL. Idempotentā INSERT dublikātā NEatjaunina.
    */
   readonly variant?: SpVariant | undefined;
+  /** Each counted round, added to `player_bid_stats`. Missing when an older page reports the game. */
+  readonly rounds?: readonly PlayedRound[] | undefined;
 }
 
 /**
@@ -77,6 +85,8 @@ export interface PlayerStatsStore {
    * (dublikāts/replay). Met kļūdu, ja ieraksts pārkāpj invariantus
    * (sk. `assertValidGameResult`) — tas ir DB-agnostisks sargs PIRMS DDL `CHECK`,
    * lai abi backendi noraida vienādi.
+   *
+   * The bids of `rounds` are added in the same transaction, only when the game's row is new.
    */
   recordGameResult(record: GameResultRecord): Promise<boolean>;
 
@@ -164,6 +174,23 @@ function assertNonNegativeInt(label: string, value: number): void {
   }
 }
 
+/** Whether the rounds tell the same game as its counters. */
+export function roundsMatchCounters(rounds: readonly PlayedRound[], roundCount: number, bidMet: number): boolean {
+  return rounds.length === roundCount && rounds.filter((round) => round.made).length === bidMet;
+}
+
+/** The rounds added up per bid, lowest bid first: games of one account that end together lock its rows in one order. */
+export function countBids(
+  rounds: readonly PlayedRound[]
+): ReadonlyArray<{ readonly bid: number; readonly played: number; readonly made: number }> {
+  return [...new Set(rounds.map((round) => round.bid))]
+    .sort((a, b) => a - b)
+    .map((bid) => {
+      const same = rounds.filter((round) => round.bid === bid);
+      return { bid, played: same.length, made: same.filter((round) => round.made).length };
+    });
+}
+
 /**
  * DB-agnostiska ieraksta validācija. Met kļūdu pirms jebkura DB ieraksta, lai SQLite
  * un PostgreSQL noraida nederīgus ierakstus IDENTISKI (DDL `CHECK` paliek kā otrā
@@ -208,5 +235,13 @@ export function assertValidGameResult(record: GameResultRecord): void {
   // skaitlis (aizsargā pret NaN/frakcionālu/negatīvu ilgumu; SQLite/PG noraida identiski).
   if (record.durationMs !== undefined) {
     assertNonNegativeInt("durationMs", record.durationMs);
+  }
+  if (record.rounds !== undefined) {
+    if (!record.rounds.every(({ bid }) => Number.isInteger(bid) && bid >= 0 && bid <= 7)) {
+      throw new Error("player_game_results: rounds must have bids 0..7");
+    }
+    if (!roundsMatchCounters(record.rounds, record.roundCount, record.bidMet)) {
+      throw new Error("player_game_results: rounds must match roundCount and bidMet");
+    }
   }
 }

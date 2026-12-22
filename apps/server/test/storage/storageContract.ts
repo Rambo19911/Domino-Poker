@@ -44,6 +44,8 @@ function hex(seed: string): string {
 /** Izveido svaigu, izolētu glabātuvi un atgriež arī tās teardown (SQLite: close; PG: close + drop schema). */
 export type ContractSetup = () => Promise<{
   readonly storage: ContractStorage;
+  /** Runs SQL on the same database, for a table no store method reads. */
+  readonly query: (sql: string) => Promise<readonly unknown[]>;
   readonly teardown: () => Promise<void>;
 }>;
 
@@ -98,10 +100,11 @@ function makeUser(overrides: Partial<UserRecord> = {}): UserRecord {
 export function runStoragePortContract(label: string, setup: ContractSetup): void {
   describe(`StoragePort contract: ${label}`, () => {
     let storage: ContractStorage;
+    let query: (sql: string) => Promise<readonly unknown[]>;
     let teardown: () => Promise<void>;
 
     beforeEach(async () => {
-      ({ storage, teardown } = await setup());
+      ({ storage, query, teardown } = await setup());
     });
 
     afterEach(async () => {
@@ -336,6 +339,98 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await expect(storage.recordGameResult({ ...base, id: "sp:bad6", durationMs: 1.5 })).rejects.toThrow();
         // Neviens nederīgais ieraksts nedrīkst būt ierakstīts.
         expect(await storage.getPlayerGameStats("user-1")).toEqual([]);
+      });
+
+      describe("the bids of a game", () => {
+        const bidStats = () => query(`SELECT user_id, mode, bid, played, made FROM player_bid_stats ORDER BY mode, bid`);
+        const game = {
+          id: "sp:bids-1", userId: "user-1", mode: "sp" as const, difficulty: "medium" as const,
+          placement: 1, roundCount: 4, bidMet: 2, bidExceeded: 1, bidMissed: 1, completedAt: 1,
+          rounds: [
+            { bid: 7, made: false },
+            { bid: 2, made: true },
+            { bid: 0, made: true },
+            { bid: 2, made: false }
+          ]
+        };
+
+        it("adds each round to its bid, and a game recorded twice only once", async () => {
+          expect(await storage.recordGameResult(game)).toBe(true);
+          expect(await storage.recordGameResult(game)).toBe(false);
+          expect(await bidStats()).toEqual([
+            { user_id: "user-1", mode: "sp", bid: 0, played: 1, made: 1 },
+            { user_id: "user-1", mode: "sp", bid: 2, played: 2, made: 1 },
+            { user_id: "user-1", mode: "sp", bid: 7, played: 1, made: 0 }
+          ]);
+        });
+
+        it("adds the next game to the same rows and keeps multiplayer apart", async () => {
+          await storage.recordGameResult(game);
+          await storage.recordGameResult({ ...game, id: "sp:bids-2" });
+          await storage.recordGameResult({
+            id: "mp:match-1:user-1", userId: "user-1", mode: "mp",
+            placement: 2, roundCount: 1, bidMet: 1, bidExceeded: 0, bidMissed: 0, completedAt: 2,
+            rounds: [{ bid: 2, made: true }]
+          });
+          expect(await bidStats()).toEqual([
+            { user_id: "user-1", mode: "mp", bid: 2, played: 1, made: 1 },
+            { user_id: "user-1", mode: "sp", bid: 0, played: 2, made: 2 },
+            { user_id: "user-1", mode: "sp", bid: 2, played: 4, made: 2 },
+            { user_id: "user-1", mode: "sp", bid: 7, played: 2, made: 0 }
+          ]);
+        });
+
+        it("records a game without them as before", async () => {
+          const { rounds: _rounds, ...withoutRounds } = game;
+          expect(await storage.recordGameResult(withoutRounds)).toBe(true);
+          expect(await storage.getPlayerGameStats("user-1")).toHaveLength(1);
+          expect(await bidStats()).toEqual([]);
+        });
+
+        it("counts every one of many games that end at the same moment", async () => {
+          const backwards = [...game.rounds].reverse();
+          await Promise.all(
+            Array.from({ length: 12 }, (_, i) =>
+              storage.recordGameResult({ ...game, id: `sp:same-${i}`, rounds: i % 2 === 0 ? game.rounds : backwards })
+            )
+          );
+          expect(await bidStats()).toEqual([
+            { user_id: "user-1", mode: "sp", bid: 0, played: 12, made: 12 },
+            { user_id: "user-1", mode: "sp", bid: 2, played: 24, made: 12 },
+            { user_id: "user-1", mode: "sp", bid: 7, played: 12, made: 0 }
+          ]);
+        });
+
+        it("does not keep the game when its bids cannot be written, so a retry can add both", async () => {
+          await query(`ALTER TABLE player_bid_stats RENAME TO away`);
+          await expect(storage.recordGameResult(game)).rejects.toThrow();
+          expect(await storage.getPlayerGameStats("user-1")).toEqual([]);
+
+          await query(`ALTER TABLE away RENAME TO player_bid_stats`);
+          expect(await storage.recordGameResult(game)).toBe(true);
+          expect(await bidStats()).toHaveLength(3);
+        });
+
+        it("refuses bids that do not fit the game, without writing", async () => {
+          const [first, ...rest] = game.rounds;
+          for (const rounds of [
+            rest,
+            [{ ...first!, made: true }, ...rest],
+            [{ ...first!, bid: 8 }, ...rest],
+            [{ ...first!, bid: -1 }, ...rest],
+            [{ ...first!, bid: 1.5 }, ...rest]
+          ]) {
+            await expect(storage.recordGameResult({ ...game, rounds })).rejects.toThrow("rounds");
+          }
+          expect(await storage.getPlayerGameStats("user-1")).toEqual([]);
+          expect(await bidStats()).toEqual([]);
+        });
+
+        it("go with the account", async () => {
+          await storage.recordGameResult(game);
+          expect(await storage.hardDeleteUser("user-1")).toBe("deleted");
+          expect(await bidStats()).toEqual([]);
+        });
       });
 
       it("countSpWinsSince: filters by difficulty, placement<=2, [since,until) window, min duration, and min rounds", async () => {

@@ -5,7 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reloadGate } from "../../lib/pwa/reloadGate";
 import { useSpReward } from "../../lib/shell/useSpReward";
 
-const RESULT = { placement: 1, bidMet: 5, bidExceeded: 1, bidMissed: 1 };
+const RESULT = {
+  placement: 1,
+  bidMet: 1,
+  bidExceeded: 1,
+  bidMissed: 0,
+  rounds: [
+    { bid: 3, made: true },
+    { bid: 1, made: false }
+  ]
+};
 const started = async () => ({ ok: true, data: { gameToken: "game-1" } }) as const;
 
 describe("the single-player reward through a server's restart", () => {

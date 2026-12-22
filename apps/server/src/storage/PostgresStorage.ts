@@ -53,6 +53,7 @@ import {
 import { scrubSeats } from "./matchAnonymize.js";
 import {
   assertValidGameResult,
+  countBids,
   type GameDifficulty,
   type GameResultRecord,
   type GameStatsAggregateRow,
@@ -1236,7 +1237,28 @@ export class PostgresStorage
 
   async recordGameResult(record: GameResultRecord): Promise<boolean> {
     assertValidGameResult(record);
-    const result = await this.pool.query(
+    return this.inTransaction(async (client) => {
+      const isNew = await this.insertGameResult(client, record);
+      if (isNew) await this.addBids(client, record);
+      return isNew;
+    });
+  }
+
+  private async addBids(client: PgPoolClient, record: GameResultRecord): Promise<void> {
+    for (const { bid, played, made } of countBids(record.rounds ?? [])) {
+      await client.query(
+        `INSERT INTO player_bid_stats (user_id, mode, bid, played, made) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (user_id, mode, bid) DO UPDATE SET
+           played = player_bid_stats.played + excluded.played,
+           made   = player_bid_stats.made + excluded.made`,
+        [record.userId, record.mode, bid, played, made]
+      );
+    }
+  }
+
+  /** `false`: the game is already recorded. */
+  private async insertGameResult(client: PgPoolClient, record: GameResultRecord): Promise<boolean> {
+    const result = await client.query(
       `INSERT INTO player_game_results
          (id, user_id, mode, difficulty, placement, round_count,
           bid_met, bid_exceeded, bid_missed, completed_at, duration_ms, variant)

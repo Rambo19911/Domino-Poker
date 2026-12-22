@@ -1,7 +1,7 @@
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
 
 import type { SequencedRoomEvent } from "../rooms/RoomEngine.js";
-import type { GameResultRecord, PlayerStatsStore } from "../storage/PlayerStatsStore.js";
+import type { GameResultRecord, PlayedRound, PlayerStatsStore } from "../storage/PlayerStatsStore.js";
 import type { MatchStartedRecord } from "../storage/StoragePort.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 
@@ -28,8 +28,8 @@ import type { Clock } from "../timers/TurnTimerScheduler.js";
 interface MpMatchState {
   /** Reģistrēto cilvēku `userId → core player id` (no START roster). */
   readonly humans: ReadonlyMap<string, string>;
-  /** `userId →` uzkrātie solījumu-precizitātes skaitītāji. */
-  readonly tallies: Map<string, { met: number; exceeded: number; missed: number }>;
+  /** `userId →` uzkrātie solījumu-precizitātes skaitītāji un paši raundi. */
+  readonly tallies: Map<string, { met: number; exceeded: number; missed: number; rounds: PlayedRound[] }>;
   /** Jau ieskaitīto raundu numuri (dedupē atkārtotu event piegādi). */
   readonly countedRounds: Set<number>;
 }
@@ -91,10 +91,11 @@ export class MpStatsRecorder {
       // `bid < 0` = nepieteica (piem. forfeitēja pirms šī raunda solīšanas) → izlaiž šo
       // raundu šim spēlētājam (mazāk ieskaitītu raundu, bet summa joprojām = round_count).
       if (result === undefined || result.bid < 0) continue;
-      const tally = state.tallies.get(userId) ?? { met: 0, exceeded: 0, missed: 0 };
+      const tally = state.tallies.get(userId) ?? { met: 0, exceeded: 0, missed: 0, rounds: [] };
       if (result.tricksWon === result.bid) tally.met += 1;
       else if (result.tricksWon > result.bid) tally.exceeded += 1;
       else tally.missed += 1;
+      tally.rounds.push({ bid: result.bid, made: result.tricksWon === result.bid });
       state.tallies.set(userId, tally);
     }
   }
@@ -130,7 +131,8 @@ export class MpStatsRecorder {
         bidMet: tally.met,
         bidExceeded: tally.exceeded,
         bidMissed: tally.missed,
-        completedAt: now
+        completedAt: now,
+        rounds: tally.rounds
       };
       try {
         this.store

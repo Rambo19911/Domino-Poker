@@ -3,6 +3,7 @@ import { describe, it } from "vitest";
 
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
+import { querySqlite } from "./querySqlite.js";
 import { runStoragePortContract } from "./storageContract.js";
 
 /**
@@ -15,7 +16,7 @@ import { runStoragePortContract } from "./storageContract.js";
 // SQLite arm — always runs.
 runStoragePortContract("SqliteStorage (:memory:)", async () => {
   const storage = new SqliteStorage({ filename: ":memory:" });
-  return { storage, teardown: () => storage.close() };
+  return { storage, query: async (sql) => querySqlite(storage, sql), teardown: () => storage.close() };
 });
 
 // PostgreSQL arm — only with a real DB URL (skipped placeholder otherwise).
@@ -39,9 +40,11 @@ if (postgresUrl) {
     const admin = new Client({ connectionString: postgresUrl });
     await admin.connect();
     await admin.query(`CREATE SCHEMA ${quoteIdentifier(schemaName)}`);
+    await admin.query(`SET search_path TO ${quoteIdentifier(schemaName)}`);
     const storage = await PostgresStorage.open(withSearchPath(postgresUrl, schemaName));
     return {
       storage,
+      query: async (sql) => (await admin.query(sql)).rows,
       teardown: async () => {
         await storage.close();
         await admin.query(`DROP SCHEMA IF EXISTS ${quoteIdentifier(schemaName)} CASCADE`);
