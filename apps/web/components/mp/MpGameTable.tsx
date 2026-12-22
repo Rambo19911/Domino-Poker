@@ -69,6 +69,7 @@ export function MpGameTable({
         audio={audio}
         labels={t}
         table={table}
+        live={view.connection === "connected"}
         errorToast={errorToast}
         hint={hint}
         ownsBot={ownsBot}

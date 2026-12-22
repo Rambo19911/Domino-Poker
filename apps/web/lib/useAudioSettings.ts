@@ -1,32 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { EffectName } from "./audio/effectFiles";
+import { soundEffects } from "./audio/soundEffects";
 import { readLocalStorage, writeLocalStorage } from "./safeStorage";
 
-const audioPaths = {
-  tilePlaced: "/assets/sounds/tile_placed.mp3",
-  bidClick: "/assets/sounds/bid_click.mp3",
-  trickComplete: "/assets/sounds/trick_complete.mp3",
-  roundWin: "/assets/sounds/round_win.mp3",
-  uiClick: "/assets/sounds/mixkit-typewriter-soft-click.wav",
-  coinClaim: "/assets/sounds/Coin_claim.mp3",
-  backgroundMusic: "/assets/sounds/background_music.mp3"
-} as const;
+const BACKGROUND_MUSIC = "/assets/sounds/background_music.mp3";
 
-type EffectName = keyof Omit<typeof audioPaths, "backgroundMusic">;
-type EffectPools = Partial<Record<EffectName, HTMLAudioElement[]>>;
+const play = (name: EffectName): void => soundEffects.play(name);
 
-const effectNames = [
-  "tilePlaced",
-  "bidClick",
-  "trickComplete",
-  "roundWin",
-  "uiClick",
-  "coinClaim"
-] as const satisfies readonly EffectName[];
-const effectPoolSize = 3;
-
-export function useAudioSettings() {
+/** `pack`: the sound pack the player wears, by its item in the store; none for a guest. */
+export function useAudioSettings(pack?: string) {
   const [isMuted, setIsMuted] = useStoredBoolean("domino-poker-muted", false);
   const [isMusicEnabled, setIsMusicEnabled] = useStoredBoolean(
     "domino-poker-music-enabled",
@@ -38,8 +22,6 @@ export function useAudioSettings() {
   );
   const [musicVolume, setMusicVolume] = useStoredNumber("domino-poker-music-volume", 0.5);
   const musicRef = useRef<HTMLAudioElement | null>(null);
-  const effectPoolsRef = useRef<EffectPools>({});
-  const effectPoolCursorRef = useRef<Partial<Record<EffectName, number>>>({});
 
   useEffect(() => {
     // `preload = "none"` PIRMS `src`: citādi pārlūks lejupielādē visu 2,2 MB failu jau pie
@@ -47,7 +29,7 @@ export function useAudioSettings() {
     // Fails tiek ielādēts tikai tad, kad mūzika tiešām sāk skanēt.
     const audio = new Audio();
     audio.preload = "none";
-    audio.src = audioPaths.backgroundMusic;
+    audio.src = BACKGROUND_MUSIC;
     audio.loop = true;
     musicRef.current = audio;
     return () => {
@@ -56,18 +38,11 @@ export function useAudioSettings() {
     };
   }, []);
 
+  useEffect(() => soundEffects.configure({ muted: isMuted, volume: effectsVolume, pack }), [isMuted, effectsVolume, pack]);
+
   useEffect(() => {
-    effectPoolsRef.current = createEffectPools();
-    return () => {
-      for (const pool of Object.values(effectPoolsRef.current)) {
-        for (const audio of pool ?? []) {
-          audio.pause();
-          audio.currentTime = 0;
-        }
-      }
-      effectPoolsRef.current = {};
-      effectPoolCursorRef.current = {};
-    };
+    soundEffects.loadCommon();
+    return soundEffects.unlockOnTouch(window);
   }, []);
 
   useEffect(() => {
@@ -80,24 +55,6 @@ export function useAudioSettings() {
       audio.pause();
     }
   }, [isMuted, isMusicEnabled, musicVolume]);
-
-  const play = useCallback(
-    (name: EffectName) => {
-      if (isMuted) return;
-      const pool =
-        effectPoolsRef.current[name] ??
-        (effectPoolsRef.current[name] = createEffectPool(name));
-      const cursor = effectPoolCursorRef.current[name] ?? 0;
-      const audio = pool[cursor % pool.length];
-      if (!audio) return;
-      effectPoolCursorRef.current[name] = cursor + 1;
-      audio.pause();
-      audio.currentTime = 0;
-      audio.volume = effectsVolume;
-      void audio.play().catch(() => undefined);
-    },
-    [effectsVolume, isMuted]
-  );
 
   return useMemo(
     () => ({
@@ -116,7 +73,6 @@ export function useAudioSettings() {
       isMuted,
       isMusicEnabled,
       musicVolume,
-      play,
       setEffectsVolume,
       setIsMuted,
       setIsMusicEnabled,
@@ -126,20 +82,6 @@ export function useAudioSettings() {
 }
 
 export type AudioSettings = ReturnType<typeof useAudioSettings>;
-
-function createEffectPools(): EffectPools {
-  return Object.fromEntries(
-    effectNames.map((name) => [name, createEffectPool(name)])
-  ) as EffectPools;
-}
-
-function createEffectPool(name: EffectName): HTMLAudioElement[] {
-  return Array.from({ length: effectPoolSize }, () => {
-    const audio = new Audio(audioPaths[name]);
-    audio.preload = "auto";
-    return audio;
-  });
-}
 
 function useStoredBoolean(key: string, defaultValue: boolean) {
   const [value, setValue] = useState(defaultValue);

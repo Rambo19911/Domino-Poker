@@ -15,6 +15,8 @@ import type { ClassicTexts } from "../../lib/classic/texts";
 import type { TutorialPlayer } from "../../lib/classic/tutorial/experience";
 import { tutorialUsed } from "../../lib/classic/tutorial/firstMatch";
 import { useTutorial, type TableTutorial } from "../../lib/classic/tutorial/useTutorial";
+import { classicMoment } from "../../lib/audio/tableMoment";
+import { useTableSounds } from "../../lib/audio/useTableSounds";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { Dialog } from "../Dialog";
 import { ExitDialog, ExitIcon } from "../GameDialogs";
@@ -82,6 +84,7 @@ export function ClassicTable({
   const scene = spScene(match, me, bots);
   // The first game's hints: for the match until its places are shown.
   const tutorial = useTutorial(standings === null ? scene : null, player);
+  useTableSounds(classicMoment(scene, { result: standings !== null, countdown: null, fromStart: true }), audio, true);
   const askToLeave = () => {
     audio.play("uiClick");
     if (standings === null) setLeaving(true);

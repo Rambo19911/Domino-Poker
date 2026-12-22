@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { isTrump, tileKey } from "@domino-poker/core";
 import type { DominoTile } from "@domino-poker/core";
@@ -8,6 +8,8 @@ import type { AppStrings } from "../../lib/i18n";
 import type { MpGameTableView } from "../../lib/mp/gameTableView";
 import type { MpHint } from "../../lib/mp/useMpHint";
 import type { MoveIntent } from "../../lib/mp/MultiplayerClient";
+import { roomMoment } from "../../lib/audio/tableMoment";
+import { useTableSounds } from "../../lib/audio/useTableSounds";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { BidDialog, NumberDialog } from "../GameDialogs";
 import { Presence } from "../usePresence";
@@ -20,8 +22,8 @@ import { useTrickFreeze } from "../../lib/mp/useTrickFreeze";
 import { LOGO_SRC } from "../../lib/site";
 
 /**
- * The multiplayer table in play: the stage for a phone or a desktop, the tile
- * sound, the hold on a finished trick, the move clock, and the bid and number
+ * The multiplayer table in play: the stage for a phone or a desktop, the table's
+ * sounds, the hold on a finished trick, the move clock, and the bid and number
  * dialogs. Shared by a multiplayer room and a cup table, which add their own
  * frame around it (connection, end of game, leaving).
  */
@@ -29,6 +31,7 @@ export function MpPlayStage({
   audio,
   labels: t,
   table,
+  live = true,
   errorToast,
   hint,
   ownsBot = false,
@@ -43,6 +46,8 @@ export function MpPlayStage({
   readonly audio: AudioSettings;
   readonly labels: AppStrings;
   readonly table: MpGameTableView;
+  /** The link that brings the table's moves is up; what is missed while it is not makes no sound. */
+  readonly live?: boolean;
   readonly errorToast: string | null;
   /** The "supportHuman" hint. */
   readonly hint?: MpHint | undefined;
@@ -68,18 +73,8 @@ export function MpPlayStage({
   const nowMs = useNowMs(table.deadlineAt !== undefined || table.preGameStartsAt !== undefined);
   const { frozen, displayTrick } = useTrickFreeze(table);
 
-  // Kauliņa skaņa VISIEM gājieniem (boti + attālie cilvēki), nevis tikai lokālajam.
-  // Skaita šajā raundā izspēlētos kauliņus: completedTrickCount*4 + trick garums —
-  // pieaug par 1 katram kauliņam, t.sk. triku-pabeidzošajam 4., kad serveris uzreiz
-  // notīra `trick`. Atskaņo, kad skaitlis pieaug; raunda maiņā tas krītas → klusums.
-  const tilesPlayedThisRound = table.completedTrickCount * 4 + table.trick.length;
-  const prevTilesPlayedRef = useRef(tilesPlayedThisRound);
-  useEffect(() => {
-    if (tilesPlayedThisRound > prevTilesPlayedRef.current) {
-      audio.play("tilePlaced");
-    }
-    prevTilesPlayedRef.current = tilesPlayedThisRound;
-  }, [tilesPlayedThisRound, audio]);
+  // A finished trick sounds as the table starts to hold it, its winner lit, not once it is let go.
+  useTableSounds(roomMoment(table), audio, live);
 
   const interactive = !frozen;
   // Izgaismojums = servera aktīvā sēdvieta (currentPlayerIndex). Pēc pabeigta trika

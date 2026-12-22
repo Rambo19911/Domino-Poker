@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { legalPlays, type End, type Tile } from "@domino-poker/core/classic";
 import { tileEquals } from "@domino-poker/core";
 
 import type { ClassicLive } from "../../../lib/classic/rooms/classicLive";
-import { soundMarks, soundsBetween } from "../../../lib/classic/rooms/tableSounds";
 import { resultShown, roomPayout, roomPlaces, roomScene, type RoomPayout, type SeatWords } from "../../../lib/classic/rooms/roomScene";
 import { roomScreen, type AfterResult, type LeaveKind, type RoomScreen, type SeatSlot } from "../../../lib/classic/rooms/roomScreen";
 import type { HeldRoom } from "../../../lib/classic/rooms/roomsState";
@@ -20,6 +19,8 @@ import type { AppStrings, Locale } from "../../../lib/i18n";
 import type { LinkState } from "../../../lib/live/sharedConnection";
 import { formatNumber } from "../../../lib/text/format";
 import { useHeldNote } from "../../../lib/update/useHeldStart";
+import { classicMoment, type TableMoment } from "../../../lib/audio/tableMoment";
+import { useTableSounds } from "../../../lib/audio/useTableSounds";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { CoinIcon } from "../../CoinIcon";
 import { Dialog } from "../../Dialog";
@@ -83,7 +84,7 @@ export function ClassicRoomTable({
   const phone = viewport.phone;
   // The first game's hints: for the match while it is the room's stage, until its result is shown.
   const tutorial = useTutorial(matchInPlay(scene, room, now), player);
-  useTableSounds(scene, screen, audio);
+  useTableSounds(momentOf(room, scene, screen, now), audio, link === "open");
   useLeaveWarning(room.you !== null);
 
   const leaveNow = () => {
@@ -167,6 +168,13 @@ function tapTile(room: HeldRoom, live: ClassicLive, tile: Tile): void {
 /** The end chosen for the tile picked. */
 function playAtEnd(room: HeldRoom, live: ClassicLive, side: End): void {
   if (room.picked !== null) live.play(room.view.id, room.picked, side);
+}
+
+/** What the table's sounds follow; `null` while the room's match is on but has not come yet. A player is at the table before the match starts, so who finds one there joins it half-way. */
+function momentOf(room: HeldRoom, scene: TableScene | null, screen: RoomScreen, now: number): TableMoment | null {
+  const { state } = room.view;
+  if (scene === null && (state === "PLAYING" || state === "RESULT")) return null;
+  return classicMoment(scene, { result: resultShown(room, now), countdown: screen.countdown, fromStart: false });
 }
 
 /** The match while it is played: none before it, and none once its result is on the screen. */
@@ -658,18 +666,6 @@ function OthersWait({
       </div>
     </>
   );
-}
-
-/** The table's sounds: a tile put down, a round's end, the last seconds before a start. */
-function useTableSounds(scene: TableScene | null, screen: RoomScreen, audio: AudioSettings): void {
-  const marks = soundMarks(scene, screen.countdown);
-  const { tiles, over, countdown } = marks;
-  const seen = useRef(marks);
-  useEffect(() => {
-    const now = { tiles, over, countdown };
-    soundsBetween(seen.current, now).forEach((sound) => audio.play(sound));
-    seen.current = now;
-  }, [tiles, over, countdown, audio]);
 }
 
 /** While the player has a seat, closing or reloading the page asks first: the seat would be lost. */

@@ -110,12 +110,12 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   // raundus + epic budžetu, NEpārrakstot lietotāja pastāvīgo grūtību/raundu izvēli.
   const [spSpecial, setSpSpecial] = useState<SpSpecial | null>(null);
   const sp = useSpReward(auth.getToken);
-  const audio = useAudioSettings();
   const cupStack = useCupStack(auth, screen === "lobby");
   const shellLocale = useLocale(auth);
   const classic = useClassicStack(loadClassicScreen);
   const store = usePlayerStore(auth);
   useAccountTheme(auth.status, store);
+  const audio = useAudioSettings(store.worn?.loadout.sound);
   const connection = useLiveConnection();
   const update = useUpdate(connection);
   const mismatch = useProtocolMismatch(connection, update.checkNow);

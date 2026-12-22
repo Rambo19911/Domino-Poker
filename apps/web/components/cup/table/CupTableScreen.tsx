@@ -9,7 +9,7 @@ import { ownTable } from "../../../lib/cup/ownTable";
 import { stageName } from "../../../lib/cup/stageText";
 import { fateAt, matchOutcome, rankingRows, type MatchOutcome } from "../../../lib/cup/table/matchOutcome";
 import { minutesToNextStage, tableCup, type TableScreen } from "../../../lib/cup/table/tableScreen";
-import { nextTableWaits, unreadLines, type HeldTable, type TableMessage } from "../../../lib/cup/table/tableState";
+import { nextTableWaits, tableName, unreadLines, type HeldTable, type TableMessage } from "../../../lib/cup/table/tableState";
 import { cupTableView } from "../../../lib/cup/table/tableView";
 import { chatProblemText, turnProblemText } from "../../../lib/cup/table/tableWords";
 import type { CupTableApi } from "../../../lib/cup/table/useCupTable";
@@ -110,7 +110,7 @@ function ShownTable({
   }, [model]);
   const live = cupApi.live;
   const stageRow = model?.stages[view.stage];
-  const tableName = t("ttTableName", { stage: stageRow === undefined ? "" : stageName(stageRow.stage, t), table: view.tableNo });
+  const shownName = t("ttTableName", { stage: stageRow === undefined ? "" : stageName(stageRow.stage, t), table: view.tableNo });
   const played = screen.ending === null && !screen.restoring && held.closedAt === null;
   const table = cupTableView(held.message, {
     words: { bot: t("botLabel"), autopilot: t("ttSeatAutopilot") },
@@ -149,10 +149,10 @@ function ShownTable({
       <div className="cupTableTop">
         {role === "watch" ? (
           <span className="cupTablePill" data-kind="watch">
-            {t("ttWatchingLabel", { table: tableName })}
+            {t("ttWatchingLabel", { table: shownName })}
           </span>
         ) : (
-          <span className="cupTablePill">{tableName}</span>
+          <span className="cupTablePill">{shownName}</span>
         )}
         <span className="cupTablePill" data-kind="round">
           {t("ttRoundOf", { round: view.game.currentRound, rounds: view.game.totalRounds })}
@@ -218,9 +218,12 @@ function ShownTable({
   return (
     <main className="gameShell mpRoomBg cupTableShell" data-role={role}>
       <MpPlayStage
+        // Another table is not the next moment of this one.
+        key={tableName(view)}
         audio={audio}
         labels={labels}
         table={table}
+        live={api.link === "open"}
         errorToast={screen.turnProblem === null ? null : turnProblemText(screen.turnProblem, t)}
         stageOverlay={overlay}
         infoPanelBelow={phone ? undefined : <div className="cupTableChatDock">{chat}</div>}

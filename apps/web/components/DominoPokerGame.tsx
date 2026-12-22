@@ -43,6 +43,8 @@ import { IconButton } from "./ui/IconButton";
 import type { AppStrings } from "../lib/i18n";
 import { frameTop } from "../lib/appFrame";
 import { useIsPhonePortrait } from "../lib/mobileStage";
+import { spMoment } from "../lib/audio/tableMoment";
+import { useTableSounds } from "../lib/audio/useTableSounds";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { LOGO_SRC } from "../lib/site";
 
@@ -138,7 +140,6 @@ export function DominoPokerGame({
   const roundResultsRef = useRef(new Map<number, { bid: number; tricksWon: number }>());
   const gameStateRef = useRef(gameState);
   const didInitializeGameRef = useRef(false);
-  const lastTileSoundSignatureRef = useRef("");
   // Grūtību lasām async AI efektā caur ref, lai (a) tā nav efekta atkarība un (b) iespējama
   // izmaiņa nesatricina jau-darbā esošu bota lēmumu. UI to maina tikai lobby, ne spēles laikā.
   const difficultyRef = useRef(difficulty);
@@ -275,21 +276,7 @@ export function DominoPokerGame({
   const clearGlowTimer = useCallback(() => clearTimer(glowTimerRef), []);
   const clearBurstTimer = useCallback(() => clearTimer(burstTimerRef), []);
 
-  useEffect(() => {
-    const signature = gameState.currentTrick
-      .map((play) => `${play.playerIndex}:${tileKey(play.tile)}:${play.declaredNumber ?? ""}`)
-      .join("|");
-
-    if (!signature) {
-      lastTileSoundSignatureRef.current = "";
-      return;
-    }
-
-    if (lastTileSoundSignatureRef.current === signature) return;
-
-    lastTileSoundSignatureRef.current = signature;
-    audio.play("tilePlaced");
-  }, [audio, gameState.currentTrick]);
+  useTableSounds(spMoment(gameState, { summary: showRoundSummary, winner: showGameEnd }), audio, true);
 
   const scheduleCompleteTrick = useCallback(() => {
     if (completionTimerRef.current !== null) return;
@@ -304,7 +291,6 @@ export function DominoPokerGame({
         setLastTrickWinner(completed.currentPlayerIndex);
         setShowWinnerGlow(true);
         setShowParticleBurst(true);
-        audio.play("trickComplete");
 
         clearGlowTimer();
         clearBurstTimer();
@@ -314,7 +300,7 @@ export function DominoPokerGame({
       setIsProcessingTrick(false);
       completionTimerRef.current = null;
     }, 2000);
-  }, [audio, clearBurstTimer, clearGlowTimer]);
+  }, [clearBurstTimer, clearGlowTimer]);
 
   const commitTile = useCallback(
     (tile: DominoTile, declaredNumber?: number) => {
@@ -363,10 +349,7 @@ export function DominoPokerGame({
           tricksWon: human.tricksWon
         });
       }
-      phaseDialogTimerRef.current = window.setTimeout(() => {
-        setShowRoundSummary(true);
-        audio.play("roundWin");
-      }, 1500);
+      phaseDialogTimerRef.current = window.setTimeout(() => setShowRoundSummary(true), 1500);
     }
 
     if (gameState.phase === "gameEnd") {
@@ -391,7 +374,7 @@ export function DominoPokerGame({
       }
       phaseDialogTimerRef.current = window.setTimeout(() => setShowGameEnd(true), 1000);
     }
-  }, [audio, gameState.phase, gameState.currentRound, onGameEnd]);
+  }, [gameState.phase, gameState.currentRound, onGameEnd]);
 
   useEffect(() => {
     if (!currentPlayer?.isAI || isProcessingTrick) return;
