@@ -7,7 +7,8 @@
 //   two accounts    in a multiplayer match for coins: waits while they play, then the bar,
 //                   the restart, the reason, and every coin back
 //   an account      in a Classic match for coins with bots: the same
-//   a guest         in the lobby on a phone: the bar, then one reload into the new version
+//   a guest         in the lobby on a phone: the bar, then one reload into the new version,
+//                   and "What's new" with the release's own notes
 //   a guest         in a single player game: goes on undisturbed, no reload
 //
 // Pictures go to .cache/vps-shots. PW_CHROMIUM_PATH names another browser than Playwright's.
@@ -34,7 +35,7 @@ export async function players() {
     vps.writeEnv();
     const old = await installFlat(vps, say);
     await turnIntoReleases(vps, say, old);
-    const next = await deploySecond(vps, say, makeClone(vps), old);
+    const next = await deploySecond(vps, say, makeClone(vps), old, []);
     vps.updater("rollback");
     await until(`${old} runs again`, () => vps.served() === old && vps.file("pending") === null, 120_000);
     mkdirSync(SHOTS, { recursive: true });
@@ -107,6 +108,13 @@ export async function theUpdate({ vps, say, browser, old, next }) {
   await expect.poll(() => guest.loads, { timeout: 60_000 }).toBe(1);
   await expect(bar(guest.page)).toContainText(`Updated to ${next}`, { timeout: 15_000 });
   await shots([guest], "4-updated");
+  await guest.page.getByRole("button", { name: "What's new" }).first().click();
+  const news = guest.page.getByRole("dialog", { name: "What's new" });
+  await expect(news.getByRole("heading", { name: next, exact: true })).toBeVisible();
+  await expect(news.getByRole("listitem").first()).toBeVisible();
+  await shots([guest], "4-whats-new");
+  say(`"What's new" tells ${await news.getByRole("listitem").count()} things of ${next}`);
+  await guest.page.keyboard.press("Escape");
   await anna.page.getByRole("dialog").getByRole("button", { name: "OK" }).click();
   await anna.page.locator(".mpLobbyHeaderActions button").last().click();
   await expect.poll(() => anna.loads, { timeout: 60_000 }).toBe(1);

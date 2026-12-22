@@ -87,7 +87,7 @@ const chunkStatus = (vps, chunk) => vps.sh(`curl -s -o /dev/null -w '%{http_code
 const ownFiles = (vps, version) => vps.sh(`cat ${ROOT}/releases/${version}/apps/web/.next/own-static-files.txt`).stdout.split("\n");
 
 /** With a changed package-lock.json, so the packages are installed anew. */
-export async function deploySecond(vps, say, clone, before) {
+export async function deploySecond(vps, say, clone, before, options = ["--no-notes"]) {
   writeFileSync(`${clone.directory}/package-lock.json`, `${readFileSync(`${clone.directory}/package-lock.json`, "utf8")}\n`);
   clone.git("commit", "--quiet", "--all", "--message", "another package-lock.json");
   clone.git("push", "--quiet", "origin", "HEAD:release-test");
@@ -96,7 +96,7 @@ export async function deploySecond(vps, say, clone, before) {
   const packagesBefore = packages();
   const site = vps.watchSite(["/", "/update/status", "/daily/tasks"]);
   const gap = watchPorts(vps);
-  const { status, output } = await vps.releaseBeside("deploy.sh", ["--no-notes"], { cwd: clone.directory });
+  const { status, output } = await vps.releaseBeside("deploy.sh", options, { cwd: clone.directory });
   assert.equal(status, 0, output.slice(-4000));
   assert.match(output, /package-lock\.json changed: npm ci/);
   const downtime = await gap.stop();
