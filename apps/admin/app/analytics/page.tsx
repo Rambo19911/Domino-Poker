@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import {
   apiActivityCsv,
   apiAnalyticsActivity,
+  apiAnalyticsCoins,
   apiAnalyticsLeaderboard,
   apiAnalyticsOverview,
   apiAnalyticsSegments,
@@ -14,8 +15,11 @@ import {
   type ActivityDay,
   type AnalyticsOverview,
   type AnalyticsSegments,
+  type CoinFlow,
+  type CoinFlowDays,
   type LeaderboardView
 } from "@/lib/api";
+import { CoinsPanel } from "./CoinsPanel";
 
 /** Lejupielādē tekstu kā failu (klienta blob; nes credentials caur fetch). */
 function downloadText(filename: string, text: string, type: string): void {
@@ -29,13 +33,16 @@ function downloadText(filename: string, text: string, type: string): void {
 
 /**
  * Analytics (Phase 4A, read-only). Session-guarded. Overview metrics, daily activity (with a CSV
- * download), player segments (new/inactive/suspicious), and a read-only leaderboard view + config.
+ * download), coins in and out per reason, player segments (new/inactive/suspicious), and a read-only leaderboard view + config.
  */
 export default function AnalyticsPage() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [overview, setOverview] = useState<AnalyticsOverview | null>(null);
   const [activity, setActivity] = useState<readonly ActivityDay[]>([]);
+  const [coinDays, setCoinDays] = useState<CoinFlowDays>(7);
+  /** The last answer and the days it is for: another choice of days shows as loading, never as old numbers. */
+  const [coins, setCoins] = useState<{ days: CoinFlowDays; rows: readonly CoinFlow[] | null } | null>(null);
   const [segments, setSegments] = useState<AnalyticsSegments | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardView | null>(null);
 
@@ -58,6 +65,21 @@ export default function AnalyticsPage() {
       setLeaderboard(l);
     });
   }, [router]);
+
+  useEffect(() => {
+    if (!ready) {
+      return;
+    }
+    let current = true;
+    void apiAnalyticsCoins(coinDays).then((rows) => {
+      if (current) {
+        setCoins({ days: coinDays, rows });
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [ready, coinDays]);
 
   if (!ready) {
     return (
@@ -137,6 +159,8 @@ export default function AnalyticsPage() {
           </table>
         )}
       </div>
+
+      <CoinsPanel days={coinDays} rows={coins?.days === coinDays ? coins.rows : undefined} onDays={setCoinDays} />
 
       {segments ? (
         <div className="panel">

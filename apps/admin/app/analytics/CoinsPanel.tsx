@@ -1,0 +1,88 @@
+import type { CoinFlow, CoinFlowDays } from "@/lib/api";
+
+const DAY_CHOICES: readonly CoinFlowDays[] = [7, 30];
+
+const amount = (value: number): string => value.toLocaleString("en-US");
+
+/**
+ * Coins in and out per ledger reason, with a total. It holds no state and
+ * fetches nothing. `rows` is `undefined` while the answer is on its way and
+ * `null` when the server gave none.
+ */
+export function CoinsPanel({
+  days,
+  rows,
+  onDays
+}: {
+  readonly days: CoinFlowDays;
+  readonly rows: readonly CoinFlow[] | null | undefined;
+  readonly onDays: (days: CoinFlowDays) => void;
+}) {
+  return (
+    <div className="panel">
+      <div className="row">
+        <h2>Coins by reason</h2>
+        <div className="toggle">
+          {DAY_CHOICES.map((choice) => (
+            <button
+              key={choice}
+              type="button"
+              className="secondary"
+              aria-pressed={choice === days}
+              onClick={() => onDays(choice)}
+            >
+              {`${choice} days`}
+            </button>
+          ))}
+        </div>
+      </div>
+      <CoinsTable rows={rows} />
+    </div>
+  );
+}
+
+function CoinsTable({ rows }: { readonly rows: readonly CoinFlow[] | null | undefined }) {
+  if (rows === undefined) {
+    return <p className="muted">Loading…</p>;
+  }
+  if (rows === null) {
+    return <p className="muted">Unavailable.</p>;
+  }
+  if (rows.length === 0) {
+    return <p className="muted">No coin movements.</p>;
+  }
+  const inflow = rows.reduce((sum, row) => sum + row.inflow, 0);
+  const outflow = rows.reduce((sum, row) => sum + row.outflow, 0);
+  return (
+    <div className="tableWrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Reason</th>
+            <th>In</th>
+            <th>Out</th>
+            <th>Players</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.reason}>
+              <td>{row.reason}</td>
+              <td>{amount(row.inflow)}</td>
+              <td>{amount(row.outflow)}</td>
+              <td>{amount(row.players)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th>Total</th>
+            <th>{amount(inflow)}</th>
+            <th>{amount(outflow)}</th>
+            <th>{`Difference ${amount(inflow - outflow)}`}</th>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}

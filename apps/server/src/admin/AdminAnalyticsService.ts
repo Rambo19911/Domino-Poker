@@ -1,4 +1,4 @@
-import type { AdminStore, SegmentPlayer, SuspiciousPlayer } from "./AdminStore.js";
+import type { AdminStore, CoinFlow, SegmentPlayer, SuspiciousPlayer } from "./AdminStore.js";
 import type { CountryResolver } from "./CountryResolver.js";
 import { classifyPlatform } from "./platform.js";
 
@@ -56,6 +56,9 @@ export interface AnalyticsSegments {
   /** `true`, ja distinct-pāru skaits sasniedza drošības griestus → valsts/platformas skaiti daļēji. */
   readonly geoTruncated: boolean;
 }
+
+/** The windows the coin table can be asked for. */
+export type CoinFlowDays = 7 | 30;
 
 export interface AnalyticsSegmentParams {
   /** Cik dienas atpakaļ skaitās "jauns" (noklusējums 7). */
@@ -161,6 +164,11 @@ export class AdminAnalyticsService {
       });
     }
     return out;
+  }
+
+  /** Where coins came from and went to in the last `days` days, per ledger reason. */
+  async coins(days: CoinFlowDays): Promise<readonly CoinFlow[]> {
+    return this.store.coinFlows(this.clock() - days * DAY_MS);
   }
 
   /**

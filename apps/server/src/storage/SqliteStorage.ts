@@ -43,6 +43,7 @@ import {
   type AdminPlayerRow,
   type AdminSessionRecord,
   type AdminStore,
+  type CoinFlow,
   type BanRecord,
   type DailyCount,
   type LedgerEntryView,
@@ -1692,6 +1693,20 @@ export class SqliteStorage
     );
   }
 
+  async coinFlows(sinceMs: number): Promise<readonly CoinFlow[]> {
+    const rows = this.db
+      .prepare(
+        `SELECT reason,
+                SUM(CASE WHEN delta > 0 THEN delta ELSE 0 END) AS inflow,
+                SUM(CASE WHEN delta < 0 THEN -delta ELSE 0 END) AS outflow,
+                COUNT(DISTINCT user_id) AS players
+           FROM coin_ledger WHERE created_at >= ?
+          GROUP BY reason ORDER BY SUM(ABS(delta)) DESC, reason ASC`
+      )
+      .all(sinceMs) as unknown as CoinFlowRow[];
+    return rows.map(rowToCoinFlow);
+  }
+
   // --- Segmenti (Fāze 4A.2) ---
 
   async listNewPlayers(sinceMs: number, limit: number): Promise<readonly SegmentPlayer[]> {
@@ -2098,6 +2113,22 @@ function rowToLoginAttempt(row: LoginAttemptRow): LoginAttemptView {
     source: row.source,
     success: Number(row.success) !== 0,
     createdAt: Number(row.created_at)
+  };
+}
+
+interface CoinFlowRow {
+  readonly reason: string;
+  readonly inflow: number | bigint;
+  readonly outflow: number | bigint;
+  readonly players: number | bigint;
+}
+
+function rowToCoinFlow(row: CoinFlowRow): CoinFlow {
+  return {
+    reason: row.reason,
+    inflow: Number(row.inflow),
+    outflow: Number(row.outflow),
+    players: Number(row.players)
   };
 }
 

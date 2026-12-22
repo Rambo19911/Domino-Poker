@@ -134,6 +134,15 @@ export interface LoginUserAgent {
   readonly userAgent: string | undefined;
 }
 
+/** The coins one ledger reason brought in and took out. Both sums are zero or more. */
+export interface CoinFlow {
+  readonly reason: string;
+  readonly inflow: number;
+  readonly outflow: number;
+  /** Different accounts with at least one row for this reason. */
+  readonly players: number;
+}
+
 /** Viena ledger rinda eksportam (Fāze 4B.2). */
 export interface LedgerEntryView {
   readonly id: string;
@@ -233,6 +242,8 @@ export interface AdminStore {
   dailyRegistrations(sinceMs: number): Promise<readonly DailyCount[]>;
   /** Veiksmīgi login pa dienām kopš `sinceMs`. */
   dailyLogins(sinceMs: number): Promise<readonly DailyCount[]>;
+  /** Coins in and out per ledger reason since `sinceMs`, the largest movement (in + out) first. */
+  coinFlows(sinceMs: number): Promise<readonly CoinFlow[]>;
   // --- Segmenti (Fāze 4A.2) ---
   /** Jaunie konti (izveidoti kopš `sinceMs`), jaunākie pirmie. */
   listNewPlayers(sinceMs: number, limit: number): Promise<readonly SegmentPlayer[]>;

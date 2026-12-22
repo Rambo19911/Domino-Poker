@@ -322,6 +322,16 @@ button.danger {
   margin-top: 4px;
 }
 
+.toggle {
+  display: flex;
+  gap: 8px;
+}
+
+.toggle button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 h3 {
   font-size: 14px;
   margin: 16px 0 6px;

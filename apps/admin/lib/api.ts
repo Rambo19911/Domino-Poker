@@ -420,6 +420,21 @@ export async function apiActivityCsv(days = 30): Promise<string | null> {
   return res.ok ? await res.text() : null;
 }
 
+/** The coins one ledger reason brought in and took out, and how many accounts it touched. */
+export interface CoinFlow {
+  readonly reason: string;
+  readonly inflow: number;
+  readonly outflow: number;
+  readonly players: number;
+}
+
+export type CoinFlowDays = 7 | 30;
+
+export async function apiAnalyticsCoins(days: CoinFlowDays): Promise<readonly CoinFlow[] | null> {
+  const res = await request(`/admin/analytics/coins?days=${days}`, "GET");
+  return res.ok ? ((await res.json()) as { rows: readonly CoinFlow[] }).rows : null;
+}
+
 export async function apiAnalyticsSegments(): Promise<AnalyticsSegments | null> {
   const res = await request("/admin/analytics/segments", "GET");
   return res.ok ? ((await res.json()) as AnalyticsSegments) : null;

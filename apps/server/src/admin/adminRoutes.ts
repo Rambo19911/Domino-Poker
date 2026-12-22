@@ -254,6 +254,10 @@ export function createAdminHandler(options: AdminRoutesOptions): AdminHandler {
         await handleAnalyticsActivity(request, response, options, "csv");
         return true;
       }
+      if (path === "/admin/analytics/coins" && request.method === "GET") {
+        await handleAnalyticsCoins(request, response, options);
+        return true;
+      }
       if (path === "/admin/analytics/segments" && request.method === "GET") {
         await handleAnalyticsSegments(request, response, options);
         return true;
@@ -823,6 +827,24 @@ async function handleAnalyticsActivity(
     return;
   }
   writeJson(response, 200, { days: rows });
+}
+
+/** GET /admin/analytics/coins?days=7|30 — coins in and out per ledger reason. */
+async function handleAnalyticsCoins(
+  request: IncomingMessage,
+  response: ServerResponse,
+  options: AdminRoutesOptions
+): Promise<void> {
+  const session = await requireAdmin(request, response, options, { requireCsrf: false });
+  if (!session) {
+    return;
+  }
+  const days = new URL(request.url ?? "/", "http://localhost").searchParams.get("days");
+  if (days !== "7" && days !== "30") {
+    writeJson(response, 400, { error: "invalid_input" });
+    return;
+  }
+  writeJson(response, 200, { rows: await options.analytics.coins(days === "7" ? 7 : 30) });
 }
 
 /** GET /admin/analytics/segments — jaunie/neaktīvie/aizdomīgie (Fāze 4A.2). */

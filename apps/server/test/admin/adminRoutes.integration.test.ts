@@ -682,6 +682,27 @@ describe("admin HTTP routes (integration)", () => {
     expect(((await lb.json()) as { config: { minGames: number } }).config.minGames).toBe(5);
   });
 
+  it("4A returns coins in and out per reason for 7 or 30 days; any other days is a 400", async () => {
+    await seedPlayer(storage, { id: "p-1", username: "Alice", email: "a@x.co" });
+    expect((await fetch(`${base}/admin/analytics/coins?days=7`)).status).toBe(401);
+    const auth = await signIn();
+    const coins = (query: string) =>
+      fetch(`${base}/admin/analytics/coins${query}`, { headers: { cookie: auth.cookieHeader } });
+    await storage.applyLedger({ id: "c1", userId: "p-1", delta: 500, reason: "admin_adjust", ref: "a1", now: nowMs });
+    await storage.applyLedger({ id: "c2", userId: "p-1", delta: -200, reason: "admin_adjust", ref: "a2", now: nowMs });
+
+    for (const days of [7, 30]) {
+      const res = await coins(`?days=${days}`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ rows: [{ reason: "admin_adjust", inflow: 500, outflow: 200, players: 1 }] });
+    }
+    for (const query of ["", "?days=", "?days=14", "?days=7.5", "?days=abc"]) {
+      const res = await coins(query);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_input" });
+    }
+  });
+
   // --- Phase 4B: export + delete ---
 
   it("4B.2 exports full player data (no-store + audit) and 404s for an unknown id", async () => {
