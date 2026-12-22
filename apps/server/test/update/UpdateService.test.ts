@@ -223,7 +223,7 @@ describe("UpdateService without UPDATE_DIR", () => {
 
     expect(world.kicks).toBe(0);
     expect(world.service.status()).toEqual({ version: "8.3", serverNow: START, notice: null });
-    expect(world.service.view()).toMatchObject({ enabled: false, phase: "idle", pending: null, lastResult: null });
+    expect(world.service.view()).toMatchObject({ enabled: false, phase: "idle", pending: null, nightAt: null, lastResult: null });
     expect(await world.service.force()).toBe(false);
     expect([world.service.cancel(), world.service.rollback()]).toEqual([false, false]);
     expect(readdirSync(world.dir)).toEqual(["pending.json"]);
@@ -250,7 +250,12 @@ describe("the admin", () => {
       activeHumans: 3,
       previousVersion: "8.2",
       lastResult: result,
-      command: null
+      command: null,
+      // 04:00 in Riga, the first after 18:00 UTC on the 21st.
+      nightAt: Date.UTC(2026, 11, 22, 2),
+      countdownMs: 10 * MIN,
+      forceCountdownMs: 2 * MIN,
+      timeZone: "Europe/Riga"
     });
   });
 

@@ -11,6 +11,9 @@ import { clientIp, isAllowedOrigin, writeJson } from "../http/httpUtils.js";
 import { readJsonBody } from "../http/readJsonBody.js";
 import { RateLimiter } from "../http/rateLimiter.js";
 import type { LeaderboardService } from "../leaderboard/LeaderboardService.js";
+import type { ReleaseHistoryEntry } from "../releaseNotes/ReleaseNotes.js";
+import { adminUpdateSchema, type UpdateAdminView } from "../update/updateAdminView.js";
+import type { UpdateService } from "../update/UpdateService.js";
 import type { AdminAnalyticsService } from "./AdminAnalyticsService.js";
 import type { AdminAuthService } from "./AdminAuthService.js";
 import type { AdminAuditService } from "./AdminAuditService.js";
@@ -139,10 +142,18 @@ export interface AdminRoutesOptions {
   readonly leaderboardConfig: { readonly minGames: number; readonly size: number };
   /** The Weekly Cup's admin view and actions; `undefined` while the cup is off (`CUP_MODE=off`). */
   readonly cup?: Pick<CupAdmin, "overview" | "resume" | "cancel" | "retrySettlement"> | undefined;
+  readonly updates: AdminUpdates;
   readonly webOrigins: readonly string[];
   readonly clock: () => number;
   readonly dev: boolean;
   readonly trustProxy: boolean;
+}
+
+/** The update service as the admin sees and steers it. */
+export interface AdminUpdates {
+  readonly service: Pick<UpdateService, "view" | UpdateAction>;
+  /** Every release with its internal notes. */
+  readonly history: () => Promise<readonly ReleaseHistoryEntry[]>;
 }
 
 /** Spēlētāju saraksta/login lapas drošie izmēri. */
@@ -259,6 +270,16 @@ export function createAdminHandler(options: AdminRoutesOptions): AdminHandler {
       const cupMatch = /^\/admin\/cup\/([^/]+)\/(resume|cancel|retry-settlement)$/u.exec(path);
       if (cupMatch && request.method === "POST") {
         await handleCupAction(request, response, options, decodeURIComponent(cupMatch[1]!), cupMatch[2] as CupAction);
+        return true;
+      }
+      // The update service (slice U6): one read, three buttons.
+      if (path === "/admin/update" && request.method === "GET") {
+        await handleUpdateView(request, response, options);
+        return true;
+      }
+      const updateMatch = /^\/admin\/update\/(force|cancel|rollback)$/u.exec(path);
+      if (updateMatch && request.method === "POST") {
+        await handleUpdateAction(request, response, options, updateMatch[1] as UpdateAction);
         return true;
       }
       const playerMatch =
@@ -1004,6 +1025,59 @@ async function handleBanRevoke(
       writeJson(response, 409, { error: "not_active" });
       return;
   }
+}
+
+type UpdateAction = "force" | "cancel" | "rollback";
+
+/** Each button: the release it is about, what the audit log says of it, and the refusal when there is no such release. */
+const UPDATE_ACTIONS: Readonly<
+  Record<UpdateAction, { target: (view: UpdateAdminView) => string | undefined; summary: (target: string, running: string) => string; refusal: string }>
+> = {
+  force: { target: (view) => view.pending?.version, summary: (target) => `Asked for ${target} to be installed now`, refusal: "nothing_waiting" },
+  cancel: { target: (view) => view.pending?.version, summary: (target) => `Asked the updater to drop the waiting release ${target}`, refusal: "nothing_waiting" },
+  rollback: {
+    target: (view) => view.previousVersion ?? undefined,
+    summary: (target, running) => `Asked the updater to go back from ${running} to ${target}`,
+    refusal: "no_previous_release"
+  }
+};
+
+/** GET /admin/update: the state of the update service and the releases so far. Without `UPDATE_DIR` it says that it is off. */
+async function handleUpdateView(request: IncomingMessage, response: ServerResponse, options: AdminRoutesOptions): Promise<void> {
+  if (await requireAdmin(request, response, options, { requireCsrf: false })) {
+    await writeUpdate(response, options.updates);
+  }
+}
+
+async function writeUpdate(response: ServerResponse, { service, history }: AdminUpdates): Promise<void> {
+  const releases = await history();
+  writeJson(response, 200, adminUpdateSchema.parse({ ...service.view(), history: releases }));
+}
+
+/** A button of the update page. The answer is the page's new state; with nothing to act on it is a conflict. */
+async function handleUpdateAction(request: IncomingMessage, response: ServerResponse, options: AdminRoutesOptions, action: UpdateAction): Promise<void> {
+  const session = await requireAdmin(request, response, options, { requireCsrf: true });
+  if (!session) {
+    return;
+  }
+  const { service } = options.updates;
+  const { target, summary, refusal } = UPDATE_ACTIONS[action];
+  // Read in the same turn as the action, so the audit log names the very release it was about.
+  const before = service.view();
+  const version = target(before);
+  if (version === undefined || !(await service[action]())) {
+    writeJson(response, 409, { error: before.enabled ? refusal : "update_off" });
+    return;
+  }
+  await options.audit.record({
+    action: `update.${action}`,
+    targetType: "release",
+    targetId: version,
+    summary: summary(version, before.version),
+    diff: { running: before.version, phase: before.phase, activeHumans: before.activeHumans },
+    ip: session.ip
+  });
+  await writeUpdate(response, options.updates);
 }
 
 type CupAction = "resume" | "cancel" | "retry-settlement";

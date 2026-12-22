@@ -19,6 +19,7 @@ import { hashPassword } from "../../src/auth/passwords.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
+import { sleepingUpdates } from "../update/sleepingUpdates.js";
 
 const ORIGIN = "http://localhost:3001";
 const PASSWORD = "correct-horse-battery";
@@ -105,6 +106,7 @@ describe("admin HTTP routes (integration)", () => {
           }),
           governance: new AdminPlayerGovernanceService(storage, wallet, audit, () => nowMs),
           leaderboardConfig: { minGames: 5, size: 10 },
+          updates: sleepingUpdates,
           webOrigins: [ORIGIN],
           clock: () => nowMs,
           dev: true,

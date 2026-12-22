@@ -20,6 +20,7 @@ import type { AdminCupOverview, AdminCupView } from "../../src/cup/cupAdminView.
 import { CupJournal } from "../../src/cup/cupJournal.js";
 import { WAKE_INTERVAL_MS } from "../../src/cup/mountCup.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
+import { sleepingUpdates } from "../update/sleepingUpdates.js";
 import { describeIfPostgres } from "./pgSchema.js";
 import { CUP_ID, FEE, PlayWorld, START } from "./playWorld.js";
 
@@ -85,6 +86,7 @@ describeIfPostgres("Weekly Cup: the admin's view and actions (real PostgreSQL, r
           analytics: new AdminAnalyticsService(storage, clock, { resolve: () => "LV" }),
           governance: new AdminPlayerGovernanceService(storage, wallet, audit, clock),
           leaderboardConfig: { minGames: 5, size: 10 },
+          updates: sleepingUpdates,
           // Through the world: after a restart the admin is the new process's.
           ...(withCup
             ? {

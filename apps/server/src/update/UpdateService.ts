@@ -5,7 +5,8 @@ import type { update } from "@domino-poker/shared";
 import { startWakeLoop, type WakeLoop } from "../cup/wakeLoop.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 import type { Mailed, UpdateFiles } from "./UpdateFiles.js";
-import { decideUpdatePhase, type UpdateTimes } from "./updatePolicy.js";
+import type { UpdateAdminView } from "./updateAdminView.js";
+import { decideUpdatePhase, nightAfter, type UpdateTimes } from "./updatePolicy.js";
 
 /**
  * The server's part of an update (07-contract.md): every few seconds, and when a
@@ -36,26 +37,6 @@ export interface UpdateServiceDeps {
   readonly log: (line: string) => void;
   /** A test gives its own to run the rounds by hand. */
   readonly startLoop?: typeof startWakeLoop;
-}
-
-/** All an admin's page shows. */
-export interface UpdateAdminView {
-  /** `false`: `UPDATE_DIR` is not set; nothing here will ever change. */
-  readonly enabled: boolean;
-  readonly version: string;
-  readonly serverNow: number;
-  readonly phase: update.UpdatePhase;
-  /** When the phase began; `null` when idle. */
-  readonly since: number | null;
-  readonly deadline: number | null;
-  readonly forced: boolean;
-  readonly pending: update.PendingRelease | null;
-  readonly activeHumans: number;
-  /** Where a rollback would go; `null` when nowhere. */
-  readonly previousVersion: string | null;
-  readonly lastResult: update.UpdateResult | null;
-  /** A pressed "cancel" or "rollback" the updater has not carried out yet. */
-  readonly command: update.UpdateCommand | null;
 }
 
 /** What there is to show while nothing waits. */
@@ -110,8 +91,9 @@ export class UpdateService {
   // ---- the admin ----
 
   view(): UpdateAdminView {
-    const { files, version, clock, activeHumans } = this.deps;
+    const { files, version, clock, activeHumans, times } = this.deps;
     const result = files?.result() ?? null;
+    const pending = this.waiting();
     const { phase, since, deadline, forced } = this.decision ?? IDLE;
     return {
       enabled: files !== undefined,
@@ -121,11 +103,15 @@ export class UpdateService {
       since,
       deadline,
       forced,
-      pending: this.waiting(),
+      pending,
       activeHumans: activeHumans(),
       previousVersion: result?.previousVersion ?? null,
       lastResult: result,
-      command: this.unansweredCommand()
+      command: this.unansweredCommand(),
+      nightAt: pending && nightAfter(pending.firstPendingAt, times.nightHour, times.timeZone),
+      countdownMs: times.countdownMs,
+      forceCountdownMs: times.emergencyMs,
+      timeZone: times.timeZone
     };
   }
 
