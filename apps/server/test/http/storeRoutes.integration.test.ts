@@ -14,6 +14,11 @@ import { WalletService } from "../../src/wallet/WalletService.js";
 
 const ORIGIN = "http://localhost:3000";
 
+/** The catalogue once the engravings are on sale: they are hidden for now. */
+const CATALOG: readonly StoreItem[] = STORE_CATALOG.map(({ hidden, ...item }) =>
+  item.kind === "vault_tier" || hidden === undefined ? item : { ...item, hidden }
+);
+
 /** No item on sale has these rules yet, so the tests add their own. */
 const RULED_ITEMS: readonly StoreItem[] = [
   { id: "vault.1", kind: "vault_tier", name: "Vault 1", price: 100 },
@@ -33,7 +38,7 @@ describe("Store HTTP routes (integration)", () => {
     storage = new SqliteStorage({ filename: ":memory:" });
     const auth = new AuthService({ store: storage, clock });
     wallet = new WalletService({ coins: storage, clock });
-    const store = new StoreService(wallet, { catalog: [...STORE_CATALOG, ...RULED_ITEMS] });
+    const store = new StoreService(wallet, { catalog: [...CATALOG, ...RULED_ITEMS], onPurchase: (userId) => loadouts.forget(userId) });
     const loadouts = new LoadoutService({ store: storage, wallet, clock });
     server = createHealthHttpServer({
       apiHandlers: [
@@ -145,6 +150,25 @@ describe("Store HTTP routes (integration)", () => {
     expect(res.status).toBe(409);
     expect((await res.json()) as unknown).toEqual(answer);
     expect(await wallet.getBalance(id)).toBe(5000);
+  });
+
+  it("shows a bought engraving in the player's look at once, and the next level in its place", async () => {
+    const { token, id } = await registerUser("Ivy");
+    await wallet.adminAdjust(id, "topup", 1_000_000);
+    const vault = async (): Promise<string | undefined> =>
+      ((await (await get("/store/loadout", token)).json()) as { public: { vault?: string } }).public.vault;
+    expect(await vault()).toBeUndefined();
+
+    expect((await post("/store/buy", { itemId: "vault.0-0.1" }, token)).status).toBe(200);
+    expect(await vault()).toBe("1" + "0".repeat(27));
+
+    const early = await post("/store/buy", { itemId: "vault.0-0.3" }, token);
+    expect(early.status).toBe(409);
+    expect(await early.json()).toEqual({ error: "locked", requires: "vault.0-0.2" });
+    expect(await vault()).toBe("1" + "0".repeat(27));
+
+    expect((await post("/store/buy", { itemId: "vault.0-0.2" }, token)).status).toBe(200);
+    expect(await vault()).toBe("2" + "0".repeat(27));
   });
 
   it("lets a player send 200 purchases an hour and refuses the next one", async () => {

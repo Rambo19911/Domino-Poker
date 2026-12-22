@@ -8,6 +8,7 @@
  */
 
 import { MAX_HINTS_PER_ROUND, THEME_PRICE } from "./economy.js";
+import { VAULT_ITEMS } from "./vault.js";
 
 export type StoreItemKind =
   | "theme"
@@ -194,7 +195,9 @@ export const STORE_CATALOG: readonly StoreItem[] = [
   { id: "stickers.moods", kind: "sticker_pack", name: "Moods", price: 40_000, hidden: true },
   { id: "stickers.respect", kind: "sticker_pack", name: "Respect", price: 80_000, hidden: true },
   { id: "stickers.attitude", kind: "sticker_pack", name: "Attitude", price: 120_000, hidden: true },
-  { id: "stickers.big-moments", kind: "sticker_pack", name: "Big Moments", price: 200_000, hidden: true }
+  { id: "stickers.big-moments", kind: "sticker_pack", name: "Big Moments", price: 200_000, hidden: true },
+
+  ...VAULT_ITEMS
 ];
 
 /** Kataloga prece pēc id, vai `undefined`, ja nezināma (serveris noraida pirkumu ar 400). */

@@ -69,6 +69,9 @@ function Store({ items, balance = coins, locale = "en", initialTab }: Setup) {
   );
 }
 
+/** The whole catalogue but the engravings: the vault is to have a screen of its own, not 84 cards. */
+const EVERY_CARD = STORE_CATALOG.filter((each) => each.kind !== "vault_tier");
+
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
 
 async function store(setup: Setup = {}): Promise<HTMLElement> {
@@ -79,7 +82,7 @@ async function store(setup: Setup = {}): Promise<HTMLElement> {
 
 /** The store of the whole catalogue with one item of it picked. */
 async function item(tab: string, section: string, name: string, setup: Setup = {}): Promise<HTMLElement> {
-  await store({ items: STORE_CATALOG, ...setup });
+  await store({ items: EVERY_CARD, ...setup });
   await click(screen.getByRole("tab", { name: tab }));
   await click(screen.getByRole("tab", { name: section }));
   await click(card(name));
@@ -260,7 +263,7 @@ describe("the store today", () => {
 
 describe("the store with every item of the catalogue", () => {
   it("opens on the first section of the first tab that has items, with its first item in the panel", async () => {
-    await store({ items: STORE_CATALOG });
+    await store({ items: EVERY_CARD });
     expect(names(tabs("Store"))).toEqual(["Tiles", "Identity", "Table", "Advisor"]);
     expect(names(tabs("Tiles"))).toEqual(["Materials", "Backs"]);
     expect(cards().slice(0, 2)).toEqual(["DefaultEquippedYours", "Walnut50,000"]);
@@ -269,7 +272,7 @@ describe("the store with every item of the catalogue", () => {
   });
 
   it("opens on the tab asked for", async () => {
-    await store({ items: STORE_CATALOG, initialTab: "table" });
+    await store({ items: EVERY_CARD, initialTab: "table" });
     expect(screen.getByRole("tab", { name: "Table" }).getAttribute("aria-selected")).toBe("true");
   });
 
@@ -279,7 +282,7 @@ describe("the store with every item of the catalogue", () => {
   });
 
   it("shows the items of the section picked, and a tab's first section each time the tab is picked", async () => {
-    await store({ items: STORE_CATALOG });
+    await store({ items: EVERY_CARD });
     await click(screen.getByRole("tab", { name: "Backs" }));
     expect(cards()[1]).toBe("Emerald Geometry8,000");
     await click(screen.getByRole("tab", { name: "Table" }));
@@ -289,7 +292,7 @@ describe("the store with every item of the catalogue", () => {
   });
 
   it("begins every section with the standard look, but not the stickers, which are not worn", async () => {
-    await store({ items: STORE_CATALOG });
+    await store({ items: EVERY_CARD });
     await click(screen.getByRole("tab", { name: "Identity" }));
     await click(screen.getByRole("tab", { name: "Titles" }));
     expect(cards()[0]).toContain("Earned title");
@@ -300,7 +303,7 @@ describe("the store with every item of the catalogue", () => {
   });
 
   it("draws an item's picture where it has one", async () => {
-    await store({ items: STORE_CATALOG });
+    await store({ items: EVERY_CARD });
     await click(screen.getByRole("tab", { name: "Backs" }));
     expect(card("Emerald Geometry").querySelector("img")?.getAttribute("src")).toBe("/assets/shop/back/emerald-geometry.svg");
   });
@@ -311,7 +314,7 @@ describe("the store with every item of the catalogue", () => {
   });
 
   it("gives the advisor no row of sections and no standard look", async () => {
-    await store({ items: STORE_CATALOG });
+    await store({ items: EVERY_CARD });
     await click(screen.getByRole("tab", { name: "Advisor" }));
     expect(screen.getAllByRole("tablist")).toHaveLength(1);
     expect(cards().some((each) => each?.includes("Default"))).toBe(false);
@@ -500,7 +503,7 @@ describe("an item in the panel", () => {
   });
 
   it("is locked behind another item, and leads to it wherever it is", async () => {
-    const items = STORE_CATALOG.map((each) => (each.id === "back.obsidian-hex" ? { ...each, requires: "frame.clockwork" } : each));
+    const items = EVERY_CARD.map((each) => (each.id === "back.obsidian-hex" ? { ...each, requires: "frame.clockwork" } : each));
     await item("Tiles", "Backs", "Obsidian Hex", { items });
     expect(offer()).toEqual({ lines: ["Buy Clockwork first"], buttons: ["Locked (off)"] });
     await click(button("Clockwork"));
@@ -615,14 +618,14 @@ describe("a theme", () => {
 describe("before the server has answered", () => {
   it("shows eight empty cards and a button that is off", async () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => undefined)));
-    const dialog = await store({ items: STORE_CATALOG });
+    const dialog = await store({ items: EVERY_CARD });
     expect(dialog.querySelectorAll(".shopCardWaiting")).toHaveLength(8);
     expect(offer().buttons).toEqual(["Buy · 50,000  (off)"]);
   });
 
   it("says when it did not load, and tries again", async () => {
     broken = "loadout";
-    await store({ items: STORE_CATALOG });
+    await store({ items: EVERY_CARD });
     expect(screen.getByRole("alert").textContent).toContain("The store didn't load.");
     broken = "nothing";
     await click(screen.getByRole("button", { name: "Try again" }));
@@ -636,7 +639,7 @@ describe("on a phone", () => {
   });
 
   it("shows the panel only while an item is picked, and picking it again puts it away", async () => {
-    await store({ items: STORE_CATALOG });
+    await store({ items: EVERY_CARD });
     expect(screen.queryByRole("complementary")).toBeNull();
     await click(card("Walnut"));
     expect(within(panel()).getByRole("heading").textContent).toBe("Walnut");
@@ -645,7 +648,7 @@ describe("on a phone", () => {
   });
 
   it("puts the panel away with its button and with Escape, back to the card, and the store with the next Escape", async () => {
-    await store({ items: STORE_CATALOG });
+    await store({ items: EVERY_CARD });
     await click(card("Walnut"));
     await click(button("Close: Walnut"));
     expect(screen.queryByRole("complementary")).toBeNull();

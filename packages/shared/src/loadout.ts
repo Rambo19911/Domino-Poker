@@ -7,6 +7,7 @@ import { getFullSet, tileKey, type DominoTile } from "@domino-poker/core";
 import { z } from "zod";
 
 import { getStoreItem, type StoreItemKind } from "./store-catalog.js";
+import { vaultLevels, type VaultLevel } from "./vault.js";
 
 /** The kind of item each place takes. Everyone at the table sees these. */
 const PUBLIC_PLACES = {
@@ -127,23 +128,19 @@ export function checkLoadout(raw: unknown, owned: readonly string[]): LoadoutChe
 
 // ---- the vault ----
 
-/** 0 standard, 1 silver, 2 gold, 3 relic. */
-export type VaultLevel = 0 | 1 | 2 | 3;
-
-const VAULT_LEVELS = [3, 2, 1] as const;
+const ENGRAVED_LEVELS = [1, 2, 3] as const satisfies readonly VaultLevel[];
 const VAULT_TILES = getFullSet().map(tileKey);
 
-/** The engravings owned, `vault.<a>-<b>.<level>` with a ≤ b; undefined when there are none. */
+/** The engravings owned; undefined when there are none. */
 export function vaultString(owned: readonly string[]): string | undefined {
-  const items = new Set(owned);
-  const levels = VAULT_TILES.map((tile) => VAULT_LEVELS.find((level) => items.has(`vault.${tile}.${level}`)) ?? 0);
+  const levels = vaultLevels(owned);
   return levels.some((level) => level > 0) ? levels.join("") : undefined;
 }
 
 export function vaultLevel(vault: string | undefined, tile: DominoTile): VaultLevel {
   if (vault === undefined || !VAULT_PATTERN.test(vault)) return 0;
   const digit = vault[VAULT_TILES.indexOf(tileKey(tile))];
-  return VAULT_LEVELS.find((level) => String(level) === digit) ?? 0;
+  return ENGRAVED_LEVELS.find((level) => String(level) === digit) ?? 0;
 }
 
 // ---- in a list ----

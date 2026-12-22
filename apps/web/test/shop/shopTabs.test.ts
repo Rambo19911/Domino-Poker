@@ -35,7 +35,7 @@ describe("the store's tabs", () => {
 
   it("keep their order and leave out a tab or a section without items", () => {
     expect(outline(STORE_CATALOG)).toEqual([
-      "tiles: tile_material, tile_back",
+      "tiles: vault_tier, tile_material, tile_back",
       "identity: avatar_frame, title, nameplate, banner",
       "table: theme, medallion, slam_fx, victory_fx, sound_pack, sticker_pack",
       "advisor: bot_assistant"
