@@ -95,6 +95,8 @@ export interface MessageRouter {
    * jauno LOBBY_STATE (lai klienti noņem istabu no saraksta).
    */
   sweepExpiredRooms(hub: GatewayHub, now: number): MaybePromise<void>;
+  /** The public profiles of these players changed: whoever sits with them gets the room again. */
+  onProfilesChanged(hub: GatewayHub, playerIds: readonly string[]): void;
 }
 
 /**
@@ -1330,6 +1332,13 @@ export class CoreMessageRouter implements MessageRouter {
       rooms: this.rooms.listRooms(),
       onlineCount: hub.onlineCount()
     });
+  }
+
+  onProfilesChanged(hub: GatewayHub, playerIds: readonly string[]): void {
+    const roomIds = new Set(playerIds.map((playerId) => this.rooms.roomOf(playerId)));
+    for (const roomId of roomIds) {
+      if (roomId !== undefined) this.pushRoomView(hub, roomId);
+    }
   }
 
   /**

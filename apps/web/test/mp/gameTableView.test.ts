@@ -143,6 +143,21 @@ describe("toGameTableView", () => {
     expect(view?.seats.map((s) => s.visualSeat)).toEqual([0, 1, 2, 3]);
   });
 
+  it("hands on what a person wears, and never for a bot or a guest", () => {
+    const view = toGameTableView(
+      snapshot({ players: [player(0), player(1), player(2, { isAI: true }), player(3, { isAI: true })] }),
+      room([
+        seat(0, { loadout: { frame: "frame.gold-casino" } }),
+        seat(1, { kind: "human", isAI: false, displayId: "#00002" }),
+        // The seat of someone who left: a bot plays it now.
+        seat(2, { loadout: { frame: "frame.gold-casino" } }),
+        seat(3)
+      ]),
+      "t1"
+    );
+    expect(view?.seats.map((s) => s.loadout)).toEqual([{ frame: "frame.gold-casino" }, undefined, undefined, undefined]);
+  });
+
   it("threads the seat rankBadge from RoomView to human seats; bots get undefined", () => {
     const view = toGameTableView(
       snapshot({

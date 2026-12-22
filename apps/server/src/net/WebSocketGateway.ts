@@ -3,6 +3,7 @@ import {
   parseClientMessage,
   PROTOCOL_VERSION,
   type ClientMessage,
+  type PublicLoadout,
   type ServerEvent,
   type TitleId
 } from "@domino-poker/shared";
@@ -108,6 +109,8 @@ export interface WebSocketGatewayOptions {
    * (NE uz ziņu). `undefined` = banu nav (vai atspējots).
    */
   readonly isUserBanned?: (userId: string) => Promise<boolean>;
+  /** What an account wears, as the others see it. Without it nobody has a look. */
+  readonly resolveLoadout?: (userId: string) => Promise<PublicLoadout>;
   /** Ienākošo kadru budžets uz savienojumu (noklusējums: 60 uzreiz, tad 20/s). */
   readonly messageBudget?: MessageBudget;
 }
@@ -135,6 +138,9 @@ export class WebSocketGateway implements GatewayHub {
   private readonly eventBus: ServerEventBus | undefined;
   private readonly resolveAuth: AuthResolver | undefined;
   private readonly isUserBanned: ((userId: string) => Promise<boolean>) | undefined;
+  private readonly resolveLoadout: ((userId: string) => Promise<PublicLoadout>) | undefined;
+  /** The newest read of each account's look that has not ended yet. */
+  private readonly loadoutReads = new Map<string, symbol>();
   private readonly messageBudget: MessageBudget;
   private readonly extensions: GatewayExtension[] = [];
   /** The server stops: no connection is served any more. */
@@ -149,6 +155,7 @@ export class WebSocketGateway implements GatewayHub {
     this.eventBus = options.eventBus;
     this.resolveAuth = options.resolveAuth;
     this.isUserBanned = options.isUserBanned;
+    this.resolveLoadout = options.resolveLoadout;
     this.messageBudget = options.messageBudget ?? DEFAULT_MESSAGE_BUDGET;
     this.sessions = new SessionManager({
       displayIds: options.displayIds,
@@ -616,6 +623,32 @@ export class WebSocketGateway implements GatewayHub {
     this.closeQuietly((identity) => identity.userId === userId, GATEWAY_CLOSE.profileRefresh, "profile updated");
   }
 
+  /**
+   * Reads what the account wears and shows it wherever the account has a seat, without
+   * closing a connection. Called at sign-in, which does not wait for it, and after every
+   * change. Only the read that started last counts, so an older one that ends later
+   * cannot bring an old look back. Never rejects.
+   */
+  async refreshLoadout(userId: string): Promise<void> {
+    if (this.resolveLoadout === undefined) {
+      return;
+    }
+    const read = Symbol();
+    this.loadoutReads.set(userId, read);
+    try {
+      const loadout = await this.resolveLoadout(userId);
+      if (this.loadoutReads.get(userId) === read) {
+        this.router.onProfilesChanged(this, this.sessions.updateLoadoutForUser(userId, loadout));
+      }
+    } catch (error) {
+      console.error("[gateway] failed to refresh a player's look:", error);
+    } finally {
+      if (this.loadoutReads.get(userId) === read) {
+        this.loadoutReads.delete(userId);
+      }
+    }
+  }
+
   private completeHello(
     ctx: ConnectionContext,
     result: RegisterResult,
@@ -654,11 +687,12 @@ export class WebSocketGateway implements GatewayHub {
       // to lasa statistikas attiecināšana (match-start) UN seat ranga badge (Leaderboard).
       // Citādi userId paliktu tikai uz `ctx.identity`, un `getUserId` atgrieztu undefined.
       this.sessions.attachUserId(identity.connectionId, auth.userId);
-      this.sessions.setPublicProfile(identity.playerId, {
+      this.sessions.setPublicProfile(identity.playerId, auth.userId, {
         username: auth.username,
         avatar: auth.avatar,
         title: auth.title
       });
+      void this.refreshLoadout(auth.userId);
     }
     ctx.conn.send({
       type: "WELCOME",

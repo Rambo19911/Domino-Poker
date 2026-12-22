@@ -31,6 +31,8 @@ export interface LoadoutServiceOptions {
   readonly store: LoadoutStore;
   readonly wallet: Pick<WalletService, "listOwnedItems">;
   readonly clock: () => number;
+  /** Told whenever a player's look may have changed; `resolvePublicLoadout` then reads the new one. */
+  readonly onChange?: (userId: string) => void;
 }
 
 function viewOf(stored: unknown, owned: readonly string[]): LoadoutView {
@@ -80,18 +82,19 @@ export class LoadoutService {
 
     const look = this.view(userId).then((view) => view.public);
     const entry = { look, until: now + REMEMBER_MS };
-    this.forget(userId);
+    this.remembered.delete(userId);
     this.remembered.set(userId, entry);
     const [oldest] = this.remembered.keys();
-    if (oldest !== undefined && this.remembered.size > REMEMBER_PLAYERS) this.forget(oldest);
+    if (oldest !== undefined && this.remembered.size > REMEMBER_PLAYERS) this.remembered.delete(oldest);
     look.catch(() => {
-      if (this.remembered.get(userId) === entry) this.forget(userId);
+      if (this.remembered.get(userId) === entry) this.remembered.delete(userId);
     });
     return look;
   }
 
-  /** The player's look may have changed: the next `resolvePublicLoadout` reads it again. */
+  /** The player's look may have changed: the next `resolvePublicLoadout` reads it again, and `onChange` is told. */
   forget(userId: string): void {
     this.remembered.delete(userId);
+    this.options.onChange?.(userId);
   }
 }

@@ -180,7 +180,16 @@ const wallet = isCoinStore(storage)
     })
   : undefined;
 // What players wear. One for the whole server: whoever shows a player asks this one, and a purchase clears what it remembers.
-const loadouts = wallet && isLoadoutStore(storage) ? new LoadoutService({ store: storage, wallet, clock }) : undefined;
+// Every change of a look shows at the tables where the player sits, without a new connection.
+const loadouts =
+  wallet && isLoadoutStore(storage)
+    ? new LoadoutService({
+        store: storage,
+        wallet,
+        clock,
+        onChange: (userId) => void gatewayHolder.current?.refreshLoadout(userId)
+      })
+    : undefined;
 // Fāze 4: veikals (tēmu pirkšana par monētām) virs maka. Īpašumtiesības atvasinātas no ledger.
 const store = wallet ? new StoreService(wallet, { onPurchase: (userId) => loadouts?.forget(userId) }) : undefined;
 // Domino Slots: servera puses RNG + norēķins vienā transakcijā (sk. domino-slots-integration-plan.md).
@@ -435,7 +444,8 @@ const gateway = new WebSocketGateway({
       }
     : {}),
   // Fāze 3.1, D1(c): banots autentificēts handshake → HARD reject (viena DB pārbaude uz handshake).
-  ...(isUserBannedBool ? { isUserBanned: isUserBannedBool } : {})
+  ...(isUserBannedBool ? { isUserBanned: isUserBannedBool } : {}),
+  ...(loadouts ? { resolveLoadout: (userId: string) => loadouts.resolvePublicLoadout(userId) } : {})
 });
 // Vēlu-saistīts: bana izpilde (disconnectUser) tagad var atrast dzīvās sesijas.
 gatewayHolder.current = gateway;

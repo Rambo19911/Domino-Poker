@@ -1,4 +1,4 @@
-import type { TitleId } from "@domino-poker/shared";
+import type { PublicLoadout, TitleId } from "@domino-poker/shared";
 
 import { deriveDisplayIdCandidate, type DisplayIdRegistry } from "../identity/DisplayIdRegistry.js";
 import type { DurableSessionStore } from "./DurableSessionStore.js";
@@ -12,6 +12,14 @@ export interface SeatProfile {
   readonly username: string;
   readonly avatar: string;
   readonly title: TitleId;
+  /** What the player wears; missing until it has been read. */
+  readonly loadout?: PublicLoadout | undefined;
+}
+
+/** A profile with the account it belongs to: after a disconnect no identity says whose it is. */
+interface OwnedProfile {
+  readonly userId: string;
+  readonly profile: SeatProfile;
 }
 
 /**
@@ -76,7 +84,7 @@ export class SessionManager {
   /** Durable: `playerId → reconnectToken` (saglabājas pāri atvienojumiem). */
   private readonly tokens = new Map<string, string>();
   /** Publiskie profili (`playerId → SeatProfile`); pārdzīvo atvienojumu līdz `release`. */
-  private readonly publicProfiles = new Map<string, SeatProfile>();
+  private readonly publicProfiles = new Map<string, OwnedProfile>();
   /** Aktīvais savienojums katram spēlētājam (viens socket). */
   private readonly activeByPlayer = new Map<string, string>();
   /** Aktīvo savienojumu identitātes. */
@@ -273,14 +281,35 @@ export class SessionManager {
     }
   }
 
-  /** Saglabā publisko profilu (HELLO laikā); pārdzīvo atvienojumu līdz `release`. */
-  setPublicProfile(playerId: string, profile: SeatProfile): void {
-    this.publicProfiles.set(playerId.trim(), profile);
+  /**
+   * Saglabā publisko profilu (HELLO laikā); pārdzīvo atvienojumu līdz `release`.
+   * The look is not part of it: the same account keeps the one it had until `updateLoadoutForUser`.
+   */
+  setPublicProfile(playerId: string, userId: string, profile: Omit<SeatProfile, "loadout">): void {
+    const key = playerId.trim();
+    const previous = this.publicProfiles.get(key);
+    const loadout = previous?.userId === userId ? previous.profile.loadout : undefined;
+    this.publicProfiles.set(key, { userId, profile: { ...profile, loadout } });
+  }
+
+  /**
+   * Puts a new look on every session of the account, disconnected ones too.
+   * Returns the `playerId` of each whose look is now another one.
+   */
+  updateLoadoutForUser(userId: string, loadout: PublicLoadout): readonly string[] {
+    const changed: string[] = [];
+    for (const [playerId, owned] of this.publicProfiles) {
+      if (owned.userId === userId && !isSameLook(owned.profile.loadout, loadout)) {
+        this.publicProfiles.set(playerId, { userId, profile: { ...owned.profile, loadout } });
+        changed.push(playerId);
+      }
+    }
+    return changed;
   }
 
   /** Publiskais profils seat attēlošanai (vai `undefined`, ja anonīms/atbrīvots). */
   getPublicProfile(playerId: string): SeatProfile | undefined {
-    return this.publicProfiles.get(playerId.trim());
+    return this.publicProfiles.get(playerId.trim())?.profile;
   }
 
   /**
@@ -316,6 +345,11 @@ export class SessionManager {
   onlineCount(): number {
     return this.activeByPlayer.size;
   }
+}
+
+/** No look is the standard look. Every look comes out of one schema, so its fields are always in the same order. */
+function isSameLook(a: PublicLoadout | undefined, b: PublicLoadout): boolean {
+  return JSON.stringify(a ?? {}) === JSON.stringify(b);
 }
 
 function defaultToken(): string {

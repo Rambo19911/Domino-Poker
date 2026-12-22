@@ -5,6 +5,7 @@
  */
 
 import type { RankBadgeId } from "./leaderboard.js";
+import type { PublicLoadout } from "./loadout.js";
 import type { TitleId } from "./titles.js";
 
 export type RoomStatus =
@@ -43,6 +44,8 @@ export interface RoomSeatView {
    * rāda kā badge pārklājumu uz sēdvietas avatara (waiting-room + spēles galds).
    */
   readonly rankBadge?: RankBadgeId | undefined;
+  /** What a registered player wears; missing for bots, guests and until the server has read it. */
+  readonly loadout?: PublicLoadout | undefined;
 }
 
 export interface RoomSummary {

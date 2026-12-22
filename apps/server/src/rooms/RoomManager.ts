@@ -578,7 +578,8 @@ export class RoomManager {
           displayId: profile.username,
           avatar: profile.avatar,
           title: profile.title,
-          ...(rankBadge !== undefined ? { rankBadge } : {})
+          ...(rankBadge !== undefined ? { rankBadge } : {}),
+          ...(profile.loadout !== undefined ? { loadout: profile.loadout } : {})
         };
       })
     };
