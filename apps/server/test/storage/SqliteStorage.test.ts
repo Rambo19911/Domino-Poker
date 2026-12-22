@@ -289,12 +289,28 @@ describe("SqliteStorage schema version tracking", () => {
       "0019_weekly_cup",
       "0020_classic_domino",
       "0021_classic_results",
-      "0022_release_notes"
+      "0022_release_notes",
+      "0023_user_loadout"
     ]);
 
     // Reopen: nepiemēro neko atkārtoti (joprojām tieši tās pašas rindas).
     const second = new SqliteStorage({ filename: tmpFile });
     await second.close();
-    expect(recordedMigrations()).toHaveLength(22);
+    expect(recordedMigrations()).toHaveLength(23);
+  });
+
+  it("keeps the stored looks when their migration runs a second time", async () => {
+    const first = new SqliteStorage({ filename: tmpFile });
+    await first.createUser({ id: "u1", username: "u1", usernameNorm: "u1", passwordHash: "x", avatar: "default", createdAt: 1, updatedAt: 1 });
+    await first.putLoadout("u1", { frame: "frame.gold-casino" }, 1);
+    await first.close();
+    const db = new DatabaseSync(tmpFile);
+    db.exec(`DELETE FROM schema_migrations WHERE id = '0023_user_loadout'`);
+    db.close();
+
+    const second = new SqliteStorage({ filename: tmpFile });
+    expect(await second.getLoadout("u1")).toEqual({ frame: "frame.gold-casino" });
+    await second.close();
+    expect(recordedMigrations()).toHaveLength(23);
   });
 });

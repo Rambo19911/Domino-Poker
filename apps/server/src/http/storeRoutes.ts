@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
 
 import type { AuthService } from "../auth/AuthService.js";
+import type { LoadoutService } from "../store/LoadoutService.js";
 import type { PurchaseResult, StoreService } from "../store/StoreService.js";
 import { applyCors, bearerToken, writeJson } from "./httpUtils.js";
 import { readJsonBody } from "./readJsonBody.js";
@@ -10,11 +11,13 @@ import { RateLimiter } from "./rateLimiter.js";
 
 /**
  * Veikala HTTP maršruti (Fāze 4): `POST /store/buy` (nopērk preci par monētām) un
- * `GET /store/owned` (piederošo preču saraksts). Auth obligāts (anonīmie nepērk).
+ * `GET /store/owned` (piederošo preču saraksts), `GET`/`PUT /store/loadout` (ko spēlētājs valkā). Auth obligāts (anonīmie nepērk).
  * Serveris ir autoritatīvs: cena no kataloga, debets+īpašums atomiski (`StoreService`).
  * (Prod: vajag Caddy `reverse_proxy /store`, citādi 404.)
  */
 const buySchema = z.object({ itemId: z.string().min(1).max(64) });
+/** Only the envelope: `LoadoutService` judges what is in it. */
+const loadoutSchema = z.object({ loadout: z.unknown() });
 
 export type StoreHandler = (
   request: IncomingMessage,
@@ -24,6 +27,7 @@ export type StoreHandler = (
 export interface StoreRoutesOptions {
   readonly auth: AuthService;
   readonly store: StoreService;
+  readonly loadouts: LoadoutService;
   readonly webOrigins: readonly string[];
   readonly clock: () => number;
   readonly dev: boolean;
@@ -33,6 +37,8 @@ export function createStoreHandler(options: StoreRoutesOptions): StoreHandler {
   // Limits uz lietotāju (anti-spam). Pirkumu limits ir augsts, jo daudzlīmeņu preci pērk pa vienam līmenim.
   const buyLimiter = new RateLimiter(200, 60 * 60 * 1000, options.clock);
   const ownedLimiter = new RateLimiter(120, 60 * 60 * 1000, options.clock);
+  const loadoutLimiter = new RateLimiter(120, 60 * 60 * 1000, options.clock);
+  const saveLoadoutLimiter = new RateLimiter(120, 60 * 60 * 1000, options.clock);
 
   return async (request, response) => {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
@@ -52,6 +58,10 @@ export function createStoreHandler(options: StoreRoutesOptions): StoreHandler {
         await handleOwned(request, response, options, ownedLimiter);
       } else if (request.method === "POST" && path === "/store/buy") {
         await handleBuy(request, response, options, buyLimiter);
+      } else if (request.method === "GET" && path === "/store/loadout") {
+        await handleLoadout(request, response, options, loadoutLimiter);
+      } else if (request.method === "PUT" && path === "/store/loadout") {
+        await handleSaveLoadout(request, response, options, saveLoadoutLimiter);
       } else {
         writeJson(response, 404, { error: "not_found" });
       }
@@ -65,23 +75,67 @@ export function createStoreHandler(options: StoreRoutesOptions): StoreHandler {
   };
 }
 
+/** The signed-in player's id, or `undefined` once the request has been refused. */
+async function admit(
+  request: IncomingMessage,
+  response: ServerResponse,
+  options: StoreRoutesOptions,
+  limiter: RateLimiter
+): Promise<string | undefined> {
+  const token = bearerToken(request);
+  const user = token ? await options.auth.resolveToken(token) : undefined;
+  if (!user) {
+    writeJson(response, 401, { error: "unauthorized" });
+    return undefined;
+  }
+  if (!limiter.check(user.id)) {
+    writeJson(response, 429, { error: "rate_limited" });
+    return undefined;
+  }
+  return user.id;
+}
+
+async function handleLoadout(
+  request: IncomingMessage,
+  response: ServerResponse,
+  options: StoreRoutesOptions,
+  limiter: RateLimiter
+): Promise<void> {
+  const userId = await admit(request, response, options, limiter);
+  if (userId === undefined) return;
+  writeJson(response, 200, await options.loadouts.view(userId));
+}
+
+async function handleSaveLoadout(
+  request: IncomingMessage,
+  response: ServerResponse,
+  options: StoreRoutesOptions,
+  limiter: RateLimiter
+): Promise<void> {
+  const userId = await admit(request, response, options, limiter);
+  if (userId === undefined) return;
+  const body = await readJsonBody(request);
+  if (!body.ok) {
+    writeJson(response, body.status, { error: body.status === 413 ? "too_large" : "invalid_input" });
+    return;
+  }
+  const result = await options.loadouts.save(userId, loadoutSchema.safeParse(body.value).data?.loadout);
+  if (!result.ok) {
+    writeJson(response, 400, { error: result.error });
+    return;
+  }
+  writeJson(response, 200, result.view);
+}
+
 async function handleOwned(
   request: IncomingMessage,
   response: ServerResponse,
   options: StoreRoutesOptions,
   limiter: RateLimiter
 ): Promise<void> {
-  const token = bearerToken(request);
-  const user = token ? await options.auth.resolveToken(token) : undefined;
-  if (!user) {
-    writeJson(response, 401, { error: "unauthorized" });
-    return;
-  }
-  if (!limiter.check(user.id)) {
-    writeJson(response, 429, { error: "rate_limited" });
-    return;
-  }
-  const owned = await options.store.listOwned(user.id);
+  const userId = await admit(request, response, options, limiter);
+  if (userId === undefined) return;
+  const owned = await options.store.listOwned(userId);
   writeJson(response, 200, { owned });
 }
 
@@ -91,16 +145,8 @@ async function handleBuy(
   options: StoreRoutesOptions,
   limiter: RateLimiter
 ): Promise<void> {
-  const token = bearerToken(request);
-  const user = token ? await options.auth.resolveToken(token) : undefined;
-  if (!user) {
-    writeJson(response, 401, { error: "unauthorized" });
-    return;
-  }
-  if (!limiter.check(user.id)) {
-    writeJson(response, 429, { error: "rate_limited" });
-    return;
-  }
+  const userId = await admit(request, response, options, limiter);
+  if (userId === undefined) return;
   const body = await readJsonBody(request);
   if (!body.ok) {
     writeJson(response, body.status, { error: body.status === 413 ? "too_large" : "invalid_input" });
@@ -112,7 +158,7 @@ async function handleBuy(
     return;
   }
 
-  const result = await options.store.purchase(user.id, parsed.data.itemId, options.clock());
+  const result = await options.store.purchase(userId, parsed.data.itemId, options.clock());
   if (!result.ok) {
     writeRefusal(response, result);
     return;

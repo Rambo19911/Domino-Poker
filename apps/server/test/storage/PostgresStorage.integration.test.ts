@@ -167,6 +167,20 @@ describeIfPostgres("PostgresStorage integration", () => {
     expect(Number(after.rows[0]?.count)).toBe(MIGRATIONS.length);
   });
 
+  it("keeps the stored looks when their migration runs a second time", async () => {
+    await storage.createUser({ id: "u1", username: "u1", usernameNorm: "u1", passwordHash: "x", avatar: "default", createdAt: 1, updatedAt: 1 });
+    await storage.putLoadout("u1", { frame: "frame.gold-casino" }, 1);
+    await client.query(`DELETE FROM ${quoteIdentifier(schemaName)}.schema_migrations WHERE id = '0023_user_loadout'`);
+
+    const pool = new Pool({ connectionString: withSearchPath(postgresUrl!, schemaName) });
+    try {
+      await expect(runMigrations(pool)).resolves.toEqual(["0023_user_loadout"]);
+    } finally {
+      await pool.end();
+    }
+    expect(await storage.getLoadout("u1")).toEqual({ frame: "frame.gold-casino" });
+  });
+
   it("reports DB health, pool stats, fanout backlog, and table sizes", async () => {
     const empty = await storage.healthCheck();
     expect(empty.ok).toBe(true);

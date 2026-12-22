@@ -47,6 +47,7 @@ import { isCoinStore } from "./storage/CoinStore.js";
 import { SlotService } from "./slots/SlotService.js";
 import { isSlotStore } from "./storage/SlotStore.js";
 import { isSpTokenStore } from "./storage/SpTokenStore.js";
+import { isLoadoutStore } from "./storage/LoadoutStore.js";
 import { isPlayerStatsStore } from "./storage/PlayerStatsStore.js";
 import { MpStatsRecorder } from "./stats/MpStatsRecorder.js";
 import { DailyTaskService } from "./daily/DailyTaskService.js";
@@ -55,6 +56,7 @@ import { PlayerStatsService } from "./stats/PlayerStatsService.js";
 import { PostgresStorage } from "./storage/PostgresStorage.js";
 import { openStorage } from "./storage/index.js";
 import { SystemTurnTimerScheduler } from "./timers/SystemTurnTimerScheduler.js";
+import { LoadoutService } from "./store/LoadoutService.js";
 import { StoreService } from "./store/StoreService.js";
 import { runningVersion } from "./update/runningVersion.js";
 import { stopServer } from "./update/shutdown.js";
@@ -177,8 +179,10 @@ const wallet = isCoinStore(storage)
       clock
     })
   : undefined;
+// What players wear. One for the whole server: whoever shows a player asks this one, and a purchase clears what it remembers.
+const loadouts = wallet && isLoadoutStore(storage) ? new LoadoutService({ store: storage, wallet, clock }) : undefined;
 // Fāze 4: veikals (tēmu pirkšana par monētām) virs maka. Īpašumtiesības atvasinātas no ledger.
-const store = wallet ? new StoreService(wallet) : undefined;
+const store = wallet ? new StoreService(wallet, { onPurchase: (userId) => loadouts?.forget(userId) }) : undefined;
 // Domino Slots: servera puses RNG + norēķins vienā transakcijā (sk. domino-slots-integration-plan.md).
 const slots = wallet && isSlotStore(storage) ? new SlotService({ wallet }) : undefined;
 // Admin panelis (sk. docs/TODO/admin-panel-plan.md, Fāze 0). Iespējots TIKAI ja ir admin
@@ -685,11 +689,12 @@ const server = createHealthHttpServer({
           })
         ]
       : []),
-    ...(authService && store
+    ...(authService && store && loadouts
       ? [
           createStoreHandler({
             auth: authService,
             store,
+            loadouts,
             webOrigins: config.webOrigins,
             clock,
             dev: config.nodeEnv !== "production"

@@ -22,17 +22,21 @@ export interface StoreServiceOptions {
   readonly catalog?: readonly StoreItem[];
   /** Whether seasonal goods of `season` are on sale at `now` (ms). Every season is closed by default. */
   readonly isSeasonOpen?: (season: SeasonId, now: number) => boolean;
+  /** Told after every paid purchase, before the buyer gets the answer. */
+  readonly onPurchase?: (userId: string) => void;
 }
 
 export class StoreService {
   private readonly wallet: WalletService;
   private readonly catalog: readonly StoreItem[];
   private readonly isSeasonOpen: (season: SeasonId, now: number) => boolean;
+  private readonly onPurchase: (userId: string) => void;
 
   constructor(wallet: WalletService, options: StoreServiceOptions = {}) {
     this.wallet = wallet;
     this.catalog = options.catalog ?? STORE_CATALOG;
     this.isSeasonOpen = options.isSeasonOpen ?? (() => false);
+    this.onPurchase = options.onPurchase ?? (() => undefined);
   }
 
   /**
@@ -64,6 +68,7 @@ export class StoreService {
     if (!result.ok) {
       return { ok: false, reason: "insufficient", balance: await this.wallet.getBalance(userId) };
     }
+    this.onPurchase(userId);
     return { ok: true, alreadyOwned: !result.applied, balance: result.balance };
   }
 

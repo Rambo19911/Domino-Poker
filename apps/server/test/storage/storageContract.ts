@@ -7,6 +7,7 @@ import type { AdminStore } from "../../src/admin/AdminStore.js";
 import type { AuthStore, UserRecord } from "../../src/auth/AuthStore.js";
 import type { CoinStore } from "../../src/storage/CoinStore.js";
 import type { EntryHoldStore } from "../../src/storage/EntryHoldStore.js";
+import type { LoadoutStore } from "../../src/storage/LoadoutStore.js";
 import type { PlayerStatsStore } from "../../src/storage/PlayerStatsStore.js";
 import type { ReleaseNotesStore } from "../../src/storage/ReleaseNotesStore.js";
 import type { SlotStore } from "../../src/storage/SlotStore.js";
@@ -31,6 +32,7 @@ export type ContractStorage = StoragePort &
   SlotStore &
   SpTokenStore &
   ReleaseNotesStore &
+  LoadoutStore &
   PlayerStatsStore &
   AdminStore;
 
@@ -682,6 +684,31 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await storage.createUser(makeUser())).toBe("created");
         await Promise.all(["8.4", "8.10", "8.9", "8.2"].map((version) => storage.raiseLastSeenRelease("user-1", version)));
         expect(await storage.getLastSeenRelease("user-1")).toBe("8.10");
+      });
+    });
+
+    describe("what a player wears", () => {
+      beforeEach(async () => {
+        expect(await storage.createUser(makeUser())).toBe("created");
+        expect(await storage.createUser(makeUser({ id: "user-2", username: "Otrs", usernameNorm: "otrs" }))).toBe("created");
+      });
+
+      it("keeps one choice for each account, the last, an empty one too", async () => {
+        expect(await storage.getLoadout("user-1")).toBeUndefined();
+        await storage.putLoadout("user-1", { frame: "frame.gold-casino", theme: "theme.bubbles" }, 1_766_300_000_000);
+        await storage.putLoadout("user-2", { title: "title.night-owl" }, 1_766_300_000_000);
+        expect(await storage.getLoadout("user-1")).toEqual({ frame: "frame.gold-casino", theme: "theme.bubbles" });
+        await storage.putLoadout("user-1", {}, 1_766_300_000_001);
+        expect(await storage.getLoadout("user-1")).toEqual({});
+        expect(await storage.getLoadout("user-2")).toEqual({ title: "title.night-owl" });
+      });
+
+      it("goes with the account when it is deleted", async () => {
+        await storage.putLoadout("user-1", { frame: "frame.gold-casino" }, 1);
+        await storage.putLoadout("user-2", { title: "title.night-owl" }, 1);
+        expect(await storage.hardDeleteUser("user-1")).toBe("deleted");
+        expect(await storage.getLoadout("user-1")).toBeUndefined();
+        expect(await storage.getLoadout("user-2")).toEqual({ title: "title.night-owl" });
       });
     });
 

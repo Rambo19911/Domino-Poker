@@ -1,0 +1,150 @@
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
+import type { LoadoutStore } from "../../src/storage/LoadoutStore.js";
+import { LoadoutService } from "../../src/store/LoadoutService.js";
+import { StoreService } from "../../src/store/StoreService.js";
+import { WalletService } from "../../src/wallet/WalletService.js";
+
+const STEEL = "frame.brushed-steel";
+const GOLD = "frame.gold-casino";
+const BUBBLES = "theme.bubbles";
+
+describe("LoadoutService", () => {
+  /** What the database holds. A test that writes here goes behind the service's back, like another server would. */
+  let rows: Map<string, unknown>;
+  let owned: string[];
+  let now: number;
+  /** Runs before each read answers with what it has already found. */
+  let beforeAnswer: () => Promise<void>;
+  let loadouts: LoadoutService;
+
+  beforeEach(() => {
+    rows = new Map();
+    owned = [STEEL, GOLD, BUBBLES];
+    now = 1_000;
+    beforeAnswer = async () => undefined;
+    const store: LoadoutStore = {
+      getLoadout: async (userId) => {
+        const found = rows.get(userId);
+        await beforeAnswer();
+        return found;
+      },
+      putLoadout: async (userId, loadout) => void rows.set(userId, loadout)
+    };
+    loadouts = new LoadoutService({ store, wallet: { listOwnedItems: async () => owned }, clock: () => now });
+  });
+
+  it("tells a player who never chose from one who chose the standard look", async () => {
+    expect(await loadouts.view("u1")).toEqual({ loadout: {}, public: {}, saved: false });
+    expect(await loadouts.save("u1", {})).toEqual({ ok: true, view: { loadout: {}, public: {}, saved: true } });
+    expect(await loadouts.view("u1")).toEqual({ loadout: {}, public: {}, saved: true });
+  });
+
+  it("replaces the whole choice, and shows the others only the public part and the vault", async () => {
+    owned.push("vault.0-0.1");
+    await loadouts.save("u1", { frame: STEEL });
+    await loadouts.save("u1", { theme: BUBBLES });
+    const vault = expect.stringMatching(/^[01]{28}$/);
+    expect(await loadouts.view("u1")).toEqual({ loadout: { theme: BUBBLES }, public: { vault }, saved: true });
+    await loadouts.save("u1", { frame: GOLD, theme: BUBBLES });
+    expect(await loadouts.view("u1")).toEqual({
+      loadout: { frame: GOLD, theme: BUBBLES },
+      public: { frame: GOLD, vault },
+      saved: true
+    });
+    expect(await loadouts.resolvePublicLoadout("u1")).toEqual({ frame: GOLD, vault });
+  });
+
+  it("leaves out a stored item the player no longer owns", async () => {
+    await loadouts.save("u1", { frame: STEEL, theme: BUBBLES });
+    owned = [BUBBLES];
+    expect(await loadouts.view("u1")).toEqual({ loadout: { theme: BUBBLES }, public: {}, saved: true });
+  });
+
+  it("stores nothing of a choice with one bad field", async () => {
+    await loadouts.save("u1", { frame: STEEL });
+    expect(await loadouts.save("u1", { frame: GOLD, back: "back.obsidian-hex" })).toEqual({ ok: false, error: "not_owned" });
+    expect(await loadouts.view("u1")).toMatchObject({ loadout: { frame: STEEL } });
+  });
+
+  describe("the remembered public look", () => {
+    beforeEach(async () => {
+      rows.set("u1", { frame: STEEL });
+      expect(await loadouts.resolvePublicLoadout("u1")).toEqual({ frame: STEEL });
+      rows.set("u1", { frame: GOLD });
+    });
+
+    it("is kept for 60 seconds and then read again", async () => {
+      now += 59_999;
+      expect(await loadouts.resolvePublicLoadout("u1")).toEqual({ frame: STEEL });
+      now += 1;
+      expect(await loadouts.resolvePublicLoadout("u1")).toEqual({ frame: GOLD });
+    });
+
+    it("is dropped by a new choice, for that player only", async () => {
+      await loadouts.resolvePublicLoadout("u2");
+      rows.set("u2", { frame: GOLD });
+      await loadouts.save("u1", {});
+      expect(await loadouts.resolvePublicLoadout("u1")).toEqual({});
+      expect(await loadouts.resolvePublicLoadout("u2")).toEqual({});
+    });
+
+    it("is not dropped by a refused choice", async () => {
+      await loadouts.save("u1", { frame: "nope" });
+      expect(await loadouts.resolvePublicLoadout("u1")).toEqual({ frame: STEEL });
+    });
+
+    it("is kept for 5000 players, the oldest going first", async () => {
+      for (let i = 2; i <= 5_000; i++) await loadouts.resolvePublicLoadout(`u${i}`);
+      expect(await loadouts.resolvePublicLoadout("u1")).toEqual({ frame: STEEL });
+      rows.set("u2", { frame: GOLD });
+      await loadouts.resolvePublicLoadout("u5001");
+      expect(await loadouts.resolvePublicLoadout("u2")).toEqual({});
+      expect(await loadouts.resolvePublicLoadout("u1")).toEqual({ frame: GOLD });
+    });
+  });
+
+  it("does not remember the old look when a read that began before a new choice ends after it", async () => {
+    rows.set("u1", { frame: STEEL });
+    let answer = (): void => undefined;
+    beforeAnswer = () => new Promise<void>((resolve) => (answer = resolve));
+    const early = loadouts.resolvePublicLoadout("u1");
+    beforeAnswer = async () => undefined;
+
+    await loadouts.save("u1", { frame: GOLD });
+    answer();
+    expect(await early).toEqual({ frame: STEEL });
+
+    expect(await loadouts.resolvePublicLoadout("u1")).toEqual({ frame: GOLD });
+  });
+
+  it("does not remember a read that failed", async () => {
+    rows.set("u1", { frame: STEEL });
+    beforeAnswer = async () => Promise.reject(new Error("database is away"));
+    await expect(loadouts.resolvePublicLoadout("u1")).rejects.toThrow("database is away");
+    beforeAnswer = async () => undefined;
+    expect(await loadouts.resolvePublicLoadout("u1")).toEqual({ frame: STEEL });
+  });
+});
+
+describe("a purchase and the remembered look", () => {
+  it("shows a new engraving at once", async () => {
+    const storage = new SqliteStorage({ filename: ":memory:" });
+    try {
+      await storage.createUser({ id: "u1", username: "u1", usernameNorm: "u1", passwordHash: "x", avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
+      const wallet = new WalletService({ coins: storage, clock: () => 1 });
+      await wallet.grantSignupBonus("u1");
+      const loadouts = new LoadoutService({ store: storage, wallet, clock: () => 1 });
+      const store = new StoreService(wallet, {
+        catalog: [{ id: "vault.0-0.1", kind: "vault_tier", name: "Silver 0-0", price: 100 }],
+        onPurchase: (userId) => loadouts.forget(userId)
+      });
+      expect(await loadouts.resolvePublicLoadout("u1")).toEqual({});
+      expect(await store.purchase("u1", "vault.0-0.1", 1)).toMatchObject({ ok: true });
+      expect(await loadouts.resolvePublicLoadout("u1")).toEqual({ vault: expect.stringMatching(/^[01]{28}$/) });
+    } finally {
+      await storage.close();
+    }
+  });
+});

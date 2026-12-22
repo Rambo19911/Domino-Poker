@@ -8,6 +8,7 @@ import { createAuthHandler } from "../../src/http/authRoutes.js";
 import { createStoreHandler } from "../../src/http/storeRoutes.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
+import { LoadoutService } from "../../src/store/LoadoutService.js";
 import { StoreService } from "../../src/store/StoreService.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 
@@ -33,9 +34,10 @@ describe("Store HTTP routes (integration)", () => {
     const auth = new AuthService({ store: storage, clock });
     wallet = new WalletService({ coins: storage, clock });
     const store = new StoreService(wallet, { catalog: [...STORE_CATALOG, ...RULED_ITEMS] });
+    const loadouts = new LoadoutService({ store: storage, wallet, clock });
     server = createHealthHttpServer({
       apiHandlers: [
-        createStoreHandler({ auth, store, webOrigins: [ORIGIN], clock, dev: true }),
+        createStoreHandler({ auth, store, loadouts, webOrigins: [ORIGIN], clock, dev: true }),
         createAuthHandler({ auth, wallet, webOrigins: [ORIGIN], clock, dev: true, trustProxy: false })
       ]
     });
@@ -51,8 +53,16 @@ describe("Store HTTP routes (integration)", () => {
   });
 
   function post(path: string, body: unknown, token?: string): Promise<Response> {
+    return send("POST", path, body, token);
+  }
+
+  function put(path: string, body: unknown, token?: string): Promise<Response> {
+    return send("PUT", path, body, token);
+  }
+
+  function send(method: string, path: string, body: unknown, token?: string): Promise<Response> {
     return fetch(`${base}${path}`, {
-      method: "POST",
+      method,
       headers: {
         "content-type": "application/json",
         ...(token ? { authorization: `Bearer ${token}` } : {})
@@ -143,5 +153,68 @@ describe("Store HTTP routes (integration)", () => {
       expect((await post("/store/buy", { itemId: "vault.1" }, token)).status, `purchase ${sent}`).toBe(200);
     }
     expect((await post("/store/buy", { itemId: "vault.1" }, token)).status).toBe(429);
+  });
+
+  describe("/store/loadout", () => {
+    const FRAME = "frame.gold-casino";
+    const THEME = "theme.bubbles";
+
+    async function registerOwner(username: string, ...items: string[]): Promise<string> {
+      const { token, id } = await registerUser(username);
+      for (const item of items) await wallet.purchaseItem(id, item, 1, "store_purchase");
+      return token;
+    }
+
+    it("is only for a signed-in player (401)", async () => {
+      expect((await get("/store/loadout")).status).toBe(401);
+      expect((await put("/store/loadout", { loadout: {} })).status).toBe(401);
+    });
+
+    it("gives two devices of one account the same choice", async () => {
+      const phone = await registerOwner("Fred", FRAME, THEME);
+      const login = await post("/auth/login", { username: "Fred", password: "secret123" });
+      const { token: laptop } = (await login.json()) as { token: string };
+      expect(laptop).not.toBe(phone);
+      const before = await get("/store/loadout", laptop);
+      expect(before.status).toBe(200);
+      expect(await before.json()).toEqual({ loadout: {}, public: {}, saved: false });
+
+      const answer = { loadout: { frame: FRAME, theme: THEME }, public: { frame: FRAME }, saved: true };
+      const saved = await put("/store/loadout", { loadout: { frame: FRAME, theme: THEME } }, phone);
+      expect(saved.status).toBe(200);
+      expect(await saved.json()).toEqual(answer);
+      expect(await (await get("/store/loadout", laptop)).json()).toEqual(answer);
+    });
+
+    it.each([
+      ["an item not owned", { loadout: { title: "title.night-owl" } }, "not_owned"],
+      ["an item of another place", { loadout: { back: FRAME } }, "wrong_item"],
+      ["an unknown item", { loadout: { frame: "frame.nope" } }, "wrong_item"],
+      ["the vault", { loadout: { vault: "3".repeat(28) } }, "unknown_field"],
+      ["no choice", {}, "not_an_object"],
+      ["a body that is not an object", null, "not_an_object"]
+    ])("refuses %s with 400 and changes nothing", async (_case, body, error) => {
+      const token = await registerOwner("Gina", FRAME);
+      await put("/store/loadout", { loadout: { frame: FRAME } }, token);
+      const res = await put("/store/loadout", body, token);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error });
+      expect(await (await get("/store/loadout", token)).json()).toMatchObject({ loadout: { frame: FRAME } });
+    });
+
+    it("takes 120 choices an hour and refuses the next one", async () => {
+      const token = await registerOwner("Hugo");
+      for (let sent = 1; sent <= 120; sent++) {
+        expect((await put("/store/loadout", { loadout: {} }, token)).status, `choice ${sent}`).toBe(200);
+      }
+      expect((await put("/store/loadout", { loadout: {} }, token)).status).toBe(429);
+      expect((await get("/store/loadout", token)).status).toBe(200);
+    });
+
+    it("lets a browser on another origin send PUT", async () => {
+      const res = await fetch(`${base}/store/loadout`, { method: "OPTIONS", headers: { origin: ORIGIN } });
+      expect(res.status).toBe(204);
+      expect(res.headers.get("access-control-allow-methods")).toContain("PUT");
+    });
   });
 });

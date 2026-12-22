@@ -1,0 +1,97 @@
+import {
+  checkLoadout,
+  cleanLoadout,
+  publicLoadoutSchema,
+  vaultString,
+  type LoadoutChoice,
+  type LoadoutError,
+  type PublicLoadout
+} from "@domino-poker/shared";
+
+import type { LoadoutStore } from "../storage/LoadoutStore.js";
+import type { WalletService } from "../wallet/WalletService.js";
+
+const REMEMBER_MS = 60_000;
+const REMEMBER_PLAYERS = 5_000;
+
+/** A player's own view of what they wear. */
+export interface LoadoutView {
+  readonly loadout: LoadoutChoice;
+  /** What the others see of it, with the vault. */
+  readonly public: PublicLoadout;
+  /** Whether the player has ever chosen: an empty choice is the standard look on purpose. */
+  readonly saved: boolean;
+}
+
+export type SaveLoadoutResult =
+  | { readonly ok: true; readonly view: LoadoutView }
+  | { readonly ok: false; readonly error: LoadoutError };
+
+export interface LoadoutServiceOptions {
+  readonly store: LoadoutStore;
+  readonly wallet: Pick<WalletService, "listOwnedItems">;
+  readonly clock: () => number;
+}
+
+function viewOf(stored: unknown, owned: readonly string[]): LoadoutView {
+  const loadout = cleanLoadout(stored, owned);
+  return {
+    loadout,
+    public: { ...publicLoadoutSchema.parse(loadout), vault: vaultString(owned) },
+    saved: stored !== undefined
+  };
+}
+
+/** What players wear: their stored choice, held against what they own. */
+export class LoadoutService {
+  /**
+   * The reads themselves, not their answers, oldest first. `forget` drops a read that is still
+   * going on, and nothing is written here when it ends, so it cannot bring an old look back.
+   */
+  private readonly remembered = new Map<string, { readonly look: Promise<PublicLoadout>; readonly until: number }>();
+
+  constructor(private readonly options: LoadoutServiceOptions) {}
+
+  async view(userId: string): Promise<LoadoutView> {
+    const { store, wallet } = this.options;
+    const [stored, owned] = await Promise.all([store.getLoadout(userId), wallet.listOwnedItems(userId)]);
+    return viewOf(stored, owned);
+  }
+
+  /** Replaces the whole choice, or changes nothing. */
+  async save(userId: string, raw: unknown): Promise<SaveLoadoutResult> {
+    const { store, wallet, clock } = this.options;
+    const owned = await wallet.listOwnedItems(userId);
+    const check = checkLoadout(raw, owned);
+    if (!check.ok) return check;
+    await store.putLoadout(userId, check.loadout, clock());
+    this.forget(userId);
+    return { ok: true, view: viewOf(check.loadout, owned) };
+  }
+
+  /**
+   * What the others at a table see. Up to a minute old when another server changed it;
+   * a choice or a purchase made through this one shows at once.
+   */
+  resolvePublicLoadout(userId: string): Promise<PublicLoadout> {
+    const now = this.options.clock();
+    const known = this.remembered.get(userId);
+    if (known && now < known.until) return known.look;
+
+    const look = this.view(userId).then((view) => view.public);
+    const entry = { look, until: now + REMEMBER_MS };
+    this.forget(userId);
+    this.remembered.set(userId, entry);
+    const [oldest] = this.remembered.keys();
+    if (oldest !== undefined && this.remembered.size > REMEMBER_PLAYERS) this.forget(oldest);
+    look.catch(() => {
+      if (this.remembered.get(userId) === entry) this.forget(userId);
+    });
+    return look;
+  }
+
+  /** The player's look may have changed: the next `resolvePublicLoadout` reads it again. */
+  forget(userId: string): void {
+    this.remembered.delete(userId);
+  }
+}

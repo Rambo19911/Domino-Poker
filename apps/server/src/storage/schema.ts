@@ -1021,6 +1021,23 @@ function releaseNotesSchema(t: DialectTypes, dialect: SchemaDialect): string {
 }
 
 /**
+ * 0023: what each account chose to wear, as JSON. A row means the player has chosen, even
+ * when the choice is empty. The vault's engravings are not in it: they follow from what is owned.
+ *
+ * Not a column of `user_preferences`: a new row there would also set the language of an
+ * account that never chose one.
+ */
+function userLoadoutSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS user_loadout (
+    user_id    TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    loadout    TEXT NOT NULL,
+    updated_at ${t.bigint} NOT NULL
+  );
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1067,6 +1084,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0019_weekly_cup", up: weeklyCupSchema(t) },
     { id: "0020_classic_domino", up: classicDominoSchema(t) },
     { id: "0021_classic_results", up: classicResultsSchema(t) },
-    { id: "0022_release_notes", up: releaseNotesSchema(t, dialect) }
+    { id: "0022_release_notes", up: releaseNotesSchema(t, dialect) },
+    { id: "0023_user_loadout", up: userLoadoutSchema(t) }
   ];
 }

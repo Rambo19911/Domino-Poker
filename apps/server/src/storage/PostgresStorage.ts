@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { Pool, type QueryResult, type QueryResultRow } from "pg";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import type { ChatMessage, SpVariant } from "@domino-poker/shared";
+import type { ChatMessage, LoadoutChoice, SpVariant } from "@domino-poker/shared";
 
 import {
   ADMIN_LOGIN_CODE_ID,
@@ -39,6 +39,7 @@ import type {
 } from "./StoragePort.js";
 import type { ApplyLedgerResult, CoinStore, LedgerEntryInput } from "./CoinStore.js";
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
+import type { LoadoutStore } from "./LoadoutStore.js";
 import type { AppliedRelease, ReleaseNotesStore, ReleaseNoteTranslation } from "./ReleaseNotesStore.js";
 import type { SpTokenRecord, SpTokenStore } from "./SpTokenStore.js";
 import {
@@ -148,6 +149,7 @@ export class PostgresStorage
     EntryHoldStore,
     SpTokenStore,
     ReleaseNotesStore,
+    LoadoutStore,
     SlotStore,
     PlayerStatsStore,
     AdminStore
@@ -1161,6 +1163,23 @@ export class PostgresStorage
           AND (last_seen_release IS NULL
                OR string_to_array(last_seen_release, '.')::int[] < string_to_array($2, '.')::int[])`,
       [userId, version]
+    );
+  }
+
+  async getLoadout(userId: string): Promise<unknown> {
+    const result = await this.pool.query<{ readonly loadout: string }>(
+      `SELECT loadout FROM user_loadout WHERE user_id = $1`,
+      [userId]
+    );
+    const row = result.rows[0];
+    return row && JSON.parse(row.loadout);
+  }
+
+  async putLoadout(userId: string, loadout: LoadoutChoice, now: number): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO user_loadout (user_id, loadout, updated_at) VALUES ($1, $2, $3)
+       ON CONFLICT (user_id) DO UPDATE SET loadout = EXCLUDED.loadout, updated_at = EXCLUDED.updated_at`,
+      [userId, JSON.stringify(loadout), now]
     );
   }
 

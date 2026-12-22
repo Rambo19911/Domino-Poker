@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { update, type ChatMessage, type SpVariant } from "@domino-poker/shared";
+import { update, type ChatMessage, type LoadoutChoice, type SpVariant } from "@domino-poker/shared";
 
 import type {
   MatchEventRecord,
@@ -56,6 +56,7 @@ import {
 } from "../admin/AdminStore.js";
 import type { ApplyLedgerResult, CoinStore, LedgerEntryInput } from "./CoinStore.js";
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
+import type { LoadoutStore } from "./LoadoutStore.js";
 import type { AppliedRelease, ReleaseNotesStore, ReleaseNoteTranslation } from "./ReleaseNotesStore.js";
 import type { SpTokenRecord, SpTokenStore } from "./SpTokenStore.js";
 import {
@@ -102,6 +103,7 @@ export class SqliteStorage
     EntryHoldStore,
     SpTokenStore,
     ReleaseNotesStore,
+    LoadoutStore,
     SlotStore,
     PlayerStatsStore,
     AdminStore
@@ -1044,6 +1046,22 @@ export class SqliteStorage
       | { readonly last_seen_release: string | null }
       | undefined;
     return row?.last_seen_release ?? null;
+  }
+
+  async getLoadout(userId: string): Promise<unknown> {
+    const row = this.db.prepare(`SELECT loadout FROM user_loadout WHERE user_id = ?`).get(userId) as
+      | { readonly loadout: string }
+      | undefined;
+    return row && JSON.parse(row.loadout);
+  }
+
+  async putLoadout(userId: string, loadout: LoadoutChoice, now: number): Promise<void> {
+    this.db
+      .prepare(
+        `INSERT INTO user_loadout (user_id, loadout, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT (user_id) DO UPDATE SET loadout = excluded.loadout, updated_at = excluded.updated_at`
+      )
+      .run(userId, JSON.stringify(loadout), now);
   }
 
   async holdEntry(hold: EntryHoldInput): Promise<void> {

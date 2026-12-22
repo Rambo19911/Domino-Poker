@@ -24,7 +24,8 @@ const EXPECTED_IDS = [
   "0019_weekly_cup",
   "0020_classic_domino",
   "0021_classic_results",
-  "0022_release_notes"
+  "0022_release_notes",
+  "0023_user_loadout"
 ];
 
 const SHARED_TABLES = [
@@ -59,7 +60,8 @@ const SHARED_TABLES = [
   "cup_checkpoints",
   "cup_conductor",
   "applied_releases",
-  "release_note_translations"
+  "release_note_translations",
+  "user_loadout"
 ];
 
 const PG_ONLY_TABLES = ["player_sessions", "room_leases", "server_event_fanout"];
