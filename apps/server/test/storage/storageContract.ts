@@ -8,6 +8,7 @@ import type { AuthStore, UserRecord } from "../../src/auth/AuthStore.js";
 import type { CoinStore } from "../../src/storage/CoinStore.js";
 import type { EntryHoldStore } from "../../src/storage/EntryHoldStore.js";
 import type { PlayerStatsStore } from "../../src/storage/PlayerStatsStore.js";
+import type { ReleaseNotesStore } from "../../src/storage/ReleaseNotesStore.js";
 import type { SlotStore } from "../../src/storage/SlotStore.js";
 import type { SpTokenRecord, SpTokenStore } from "../../src/storage/SpTokenStore.js";
 import type { MatchStartedRecord, StoragePort } from "../../src/storage/StoragePort.js";
@@ -29,6 +30,7 @@ export type ContractStorage = StoragePort &
   EntryHoldStore &
   SlotStore &
   SpTokenStore &
+  ReleaseNotesStore &
   PlayerStatsStore &
   AdminStore;
 
@@ -636,6 +638,50 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         });
         expect(overdraw).toEqual({ ok: false, reason: "insufficient" });
         expect(await storage.getBalance("user-1")).toBe(250);
+      });
+    });
+
+    describe("release notes", () => {
+      it("keeps the first record of every release, whoever writes again", async () => {
+        const first = { version: "8.4", appliedAt: 1_766_300_000_000, appliedWith: null };
+        const second = { version: "8.5", appliedAt: 1_766_400_000_000, appliedWith: "8.6" };
+        expect(await storage.listAppliedReleases()).toEqual([]);
+        await storage.recordAppliedReleases([]);
+        await storage.recordAppliedReleases([first]);
+        await storage.recordAppliedReleases([{ ...first, appliedAt: 5, appliedWith: "9.0" }, second]);
+        expect([...(await storage.listAppliedReleases())].sort((a, b) => a.appliedAt - b.appliedAt)).toEqual([first, second]);
+      });
+
+      it("keeps one translation of a version in a language, the newest", async () => {
+        const lv = { version: "8.4", lang: "lv", sourceHash: "h1", sections: { new: ["Čats — **jauns** \"x\""], fixes: [], changes: [] } };
+        await storage.putReleaseNoteTranslation(lv);
+        await storage.putReleaseNoteTranslation({ ...lv, lang: "de" });
+        await storage.putReleaseNoteTranslation({ ...lv, version: "8.5" });
+        expect(await storage.getReleaseNoteTranslations("lv", ["8.4", "8.3"])).toEqual([lv]);
+        const newer = { ...lv, sourceHash: "h2", sections: { new: [], fixes: ["b"], changes: [] } };
+        await storage.putReleaseNoteTranslation(newer);
+        expect(await storage.getReleaseNoteTranslations("lv", ["8.4"])).toEqual([newer]);
+        expect(await storage.getReleaseNoteTranslations("lv", [])).toEqual([]);
+        expect(await storage.getReleaseNoteTranslations("fr", ["8.4"])).toEqual([]);
+      });
+
+      it("raises an account's last seen release and never lowers it, 8.10 being after 8.9", async () => {
+        expect(await storage.createUser(makeUser())).toBe("created");
+        expect(await storage.createUser(makeUser({ id: "user-2", username: "Otrs", usernameNorm: "otrs" }))).toBe("created");
+        expect(await storage.getLastSeenRelease("user-1")).toBeNull();
+        for (const [version, seen] of [["8.9", "8.9"], ["8.10", "8.10"], ["8.9", "8.10"], ["8.10", "8.10"], ["9.0", "9.0"], ["8.99", "9.0"]] as const) {
+          await storage.raiseLastSeenRelease("user-1", version);
+          expect(await storage.getLastSeenRelease("user-1")).toBe(seen);
+        }
+        expect(await storage.getLastSeenRelease("user-2")).toBeNull();
+        await storage.raiseLastSeenRelease("nobody", "8.4");
+        expect(await storage.getLastSeenRelease("nobody")).toBeNull();
+      });
+
+      it("ends at the newest when two devices say what they saw at once", async () => {
+        expect(await storage.createUser(makeUser())).toBe("created");
+        await Promise.all(["8.4", "8.10", "8.9", "8.2"].map((version) => storage.raiseLastSeenRelease("user-1", version)));
+        expect(await storage.getLastSeenRelease("user-1")).toBe("8.10");
       });
     });
 

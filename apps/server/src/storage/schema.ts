@@ -984,6 +984,43 @@ function classicResultsSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0022: the release notes of the update service (design: docs/backend/update-service,
+ * 03-patch-notes.md). The English notes are files of the release; here is only what a
+ * release's files cannot know.
+ *
+ * `applied_releases`: when players got a version. `applied_with` names the version it
+ * came with when it never ran by itself. Written once, by the server when it starts.
+ *
+ * `release_note_translations`: a version's sections in one language, made when it is
+ * first asked for. `source_hash` is of the English text it was made from.
+ *
+ * `users.last_seen_release`: the newest version whose notes the account has opened.
+ *
+ * Only adds, so the release before this one still runs after a rollback.
+ */
+function releaseNotesSchema(t: DialectTypes, dialect: SchemaDialect): string {
+  // SQLite has no `ADD COLUMN IF NOT EXISTS`; its runner makes the migration atomic instead (0014).
+  const addColumn = dialect === "pg" ? "ADD COLUMN IF NOT EXISTS" : "ADD COLUMN";
+  return `
+  CREATE TABLE IF NOT EXISTS applied_releases (
+    version      TEXT PRIMARY KEY,
+    applied_at   ${t.bigint} NOT NULL,
+    applied_with TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS release_note_translations (
+    version     TEXT NOT NULL,
+    lang        TEXT NOT NULL,
+    source_hash TEXT NOT NULL,
+    sections    ${t.json} NOT NULL,
+    PRIMARY KEY (version, lang)
+  );
+
+  ALTER TABLE users ${addColumn} last_seen_release TEXT;
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1029,6 +1066,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0018_sp_reward_tokens", up: spRewardTokensSchema(t) },
     { id: "0019_weekly_cup", up: weeklyCupSchema(t) },
     { id: "0020_classic_domino", up: classicDominoSchema(t) },
-    { id: "0021_classic_results", up: classicResultsSchema(t) }
+    { id: "0021_classic_results", up: classicResultsSchema(t) },
+    { id: "0022_release_notes", up: releaseNotesSchema(t, dialect) }
   ];
 }

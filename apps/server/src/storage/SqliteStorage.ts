@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import type { ChatMessage, SpVariant } from "@domino-poker/shared";
+import { update, type ChatMessage, type SpVariant } from "@domino-poker/shared";
 
 import type {
   MatchEventRecord,
@@ -56,6 +56,7 @@ import {
 } from "../admin/AdminStore.js";
 import type { ApplyLedgerResult, CoinStore, LedgerEntryInput } from "./CoinStore.js";
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
+import type { AppliedRelease, ReleaseNotesStore, ReleaseNoteTranslation } from "./ReleaseNotesStore.js";
 import type { SpTokenRecord, SpTokenStore } from "./SpTokenStore.js";
 import {
   slotSpinRowToRecord,
@@ -100,6 +101,7 @@ export class SqliteStorage
     CoinStore,
     EntryHoldStore,
     SpTokenStore,
+    ReleaseNotesStore,
     SlotStore,
     PlayerStatsStore,
     AdminStore
@@ -954,6 +956,70 @@ export class SqliteStorage
 
   async deleteSpTokensIssuedUpTo(cutoff: number): Promise<void> {
     this.db.prepare(`DELETE FROM sp_reward_tokens WHERE issued_at <= ?`).run(cutoff);
+  }
+
+  async listAppliedReleases(): Promise<readonly AppliedRelease[]> {
+    const rows = this.db.prepare(`SELECT version, applied_at, applied_with FROM applied_releases`).all() as unknown as {
+      readonly version: string;
+      readonly applied_at: number;
+      readonly applied_with: string | null;
+    }[];
+    return rows.map((row) => ({ version: row.version, appliedAt: row.applied_at, appliedWith: row.applied_with }));
+  }
+
+  async recordAppliedReleases(releases: readonly AppliedRelease[]): Promise<void> {
+    // One statement for all, so all or none.
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO applied_releases (version, applied_at, applied_with)
+         SELECT value ->> 'version', value ->> 'appliedAt', value ->> 'appliedWith' FROM json_each(?)`
+      )
+      .run(JSON.stringify(releases));
+  }
+
+  async getReleaseNoteTranslations(lang: string, versions: readonly string[]): Promise<readonly ReleaseNoteTranslation[]> {
+    const rows = this.db
+      .prepare(
+        `SELECT version, lang, source_hash, sections FROM release_note_translations
+          WHERE lang = ? AND version IN (SELECT value FROM json_each(?))`
+      )
+      .all(lang, JSON.stringify(versions)) as unknown as {
+      readonly version: string;
+      readonly lang: string;
+      readonly source_hash: string;
+      readonly sections: string;
+    }[];
+    return rows.map((row) => ({
+      version: row.version,
+      lang: row.lang,
+      sourceHash: row.source_hash,
+      sections: JSON.parse(row.sections) as ReleaseNoteTranslation["sections"]
+    }));
+  }
+
+  async putReleaseNoteTranslation(translation: ReleaseNoteTranslation): Promise<void> {
+    this.db
+      .prepare(`INSERT OR REPLACE INTO release_note_translations (version, lang, source_hash, sections) VALUES (?, ?, ?, ?)`)
+      .run(translation.version, translation.lang, translation.sourceHash, JSON.stringify(translation.sections));
+  }
+
+  async getLastSeenRelease(userId: string): Promise<string | null> {
+    return this.readLastSeenRelease(userId);
+  }
+
+  async raiseLastSeenRelease(userId: string, version: string): Promise<void> {
+    // SQLite has nothing to split a version with. No `await` in between, so nobody else writes in between.
+    const seen = this.readLastSeenRelease(userId);
+    if (seen === null || update.compareVersions(seen, version) < 0) {
+      this.db.prepare(`UPDATE users SET last_seen_release = ? WHERE id = ?`).run(version, userId);
+    }
+  }
+
+  private readLastSeenRelease(userId: string): string | null {
+    const row = this.db.prepare(`SELECT last_seen_release FROM users WHERE id = ?`).get(userId) as
+      | { readonly last_seen_release: string | null }
+      | undefined;
+    return row?.last_seen_release ?? null;
   }
 
   async holdEntry(hold: EntryHoldInput): Promise<void> {

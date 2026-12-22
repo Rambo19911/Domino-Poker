@@ -39,6 +39,7 @@ import type {
 } from "./StoragePort.js";
 import type { ApplyLedgerResult, CoinStore, LedgerEntryInput } from "./CoinStore.js";
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
+import type { AppliedRelease, ReleaseNotesStore, ReleaseNoteTranslation } from "./ReleaseNotesStore.js";
 import type { SpTokenRecord, SpTokenStore } from "./SpTokenStore.js";
 import {
   slotSpinRowToRecord,
@@ -146,6 +147,7 @@ export class PostgresStorage
     CoinStore,
     EntryHoldStore,
     SpTokenStore,
+    ReleaseNotesStore,
     SlotStore,
     PlayerStatsStore,
     AdminStore
@@ -1101,6 +1103,78 @@ export class PostgresStorage
 
   async deleteSpTokensIssuedUpTo(cutoff: number): Promise<void> {
     await this.pool.query(`DELETE FROM sp_reward_tokens WHERE issued_at <= $1`, [cutoff]);
+  }
+
+  async listAppliedReleases(): Promise<readonly AppliedRelease[]> {
+    const result = await this.pool.query<{
+      readonly version: string;
+      readonly applied_at: number | string;
+      readonly applied_with: string | null;
+    }>(`SELECT version, applied_at, applied_with FROM applied_releases`);
+    return result.rows.map((row) => ({ version: row.version, appliedAt: Number(row.applied_at), appliedWith: row.applied_with }));
+  }
+
+  async recordAppliedReleases(releases: readonly AppliedRelease[]): Promise<void> {
+    // One statement for all, so all or none.
+    await this.pool.query(
+      `INSERT INTO applied_releases (version, applied_at, applied_with)
+       SELECT * FROM unnest($1::text[], $2::bigint[], $3::text[])
+       ON CONFLICT (version) DO NOTHING`,
+      [
+        releases.map((release) => release.version),
+        releases.map((release) => release.appliedAt),
+        releases.map((release) => release.appliedWith)
+      ]
+    );
+  }
+
+  async getReleaseNoteTranslations(lang: string, versions: readonly string[]): Promise<readonly ReleaseNoteTranslation[]> {
+    const result = await this.pool.query<{
+      readonly version: string;
+      readonly lang: string;
+      readonly source_hash: string;
+      readonly sections: ReleaseNoteTranslation["sections"];
+    }>(
+      `SELECT version, lang, source_hash, sections FROM release_note_translations
+        WHERE lang = $1 AND version = ANY($2::text[])`,
+      [lang, versions]
+    );
+    return result.rows.map((row) => ({
+      version: row.version,
+      lang: row.lang,
+      sourceHash: row.source_hash,
+      sections: row.sections
+    }));
+  }
+
+  async putReleaseNoteTranslation(translation: ReleaseNoteTranslation): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO release_note_translations (version, lang, source_hash, sections)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (version, lang) DO UPDATE SET
+         source_hash = EXCLUDED.source_hash,
+         sections    = EXCLUDED.sections`,
+      [translation.version, translation.lang, translation.sourceHash, JSON.stringify(translation.sections)]
+    );
+  }
+
+  async getLastSeenRelease(userId: string): Promise<string | null> {
+    const result = await this.pool.query<{ readonly last_seen_release: string | null }>(
+      `SELECT last_seen_release FROM users WHERE id = $1`,
+      [userId]
+    );
+    return result.rows[0]?.last_seen_release ?? null;
+  }
+
+  async raiseLastSeenRelease(userId: string, version: string): Promise<void> {
+    // The order of `update.compareVersions`, in the statement itself: two devices at once cannot lower it.
+    await this.pool.query(
+      `UPDATE users SET last_seen_release = $2
+        WHERE id = $1
+          AND (last_seen_release IS NULL
+               OR string_to_array(last_seen_release, '.')::int[] < string_to_array($2, '.')::int[])`,
+      [userId, version]
+    );
   }
 
   async holdEntry(hold: EntryHoldInput): Promise<void> {
