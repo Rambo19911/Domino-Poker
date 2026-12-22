@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { TitledDialog } from "./TitledDialog";
+import { MovingIcon } from "./ui/MovingIcon";
 import type { AppStrings } from "../lib/i18n";
 import { getSpRulesSections } from "../lib/rulesContent";
 import type { AudioSettings } from "../lib/useAudioSettings";
@@ -66,18 +67,5 @@ export function RulesDialog({
 }
 
 export function HelpIcon() {
-  return (
-    <span className="helpAssetIcon" aria-hidden="true">
-      <img
-        className="helpAssetIconFrame static"
-        src="/assets/icons/circle-question_solid.svg"
-        alt=""
-      />
-      <img
-        className="helpAssetIconFrame animated"
-        src="/assets/icons/circle-question_solid_flip.svg"
-        alt=""
-      />
-    </span>
-  );
+  return <MovingIcon name="helpAssetIcon" still="/assets/icons/circle-question_solid.svg" moving="/assets/icons/circle-question_solid_flip.svg" />;
 }

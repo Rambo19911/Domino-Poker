@@ -180,6 +180,7 @@ export function LobbyScreen({
   const draw = ({ face, coin, branches: gameBranches, rules, leaderboard, setup, moreStatistics }: LobbyParts) => {
     // What grows out of the wheel, drawn alike by the desktop wheel and the compact panel.
     const branches: readonly LobbyBranch[] = [...cupBranches(cupLayer, cup.serverNow), ...gameBranches];
+    const noDialog = dialog === null && setup === undefined;
     return (
       <main className="lobbyShell" data-cup-open={cupLayer.shellMark}>
         <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} tasksClaimable={anyTaskClaimable} newsUnread={news.unread} onOpen={openDialog} />
@@ -264,7 +265,7 @@ export function LobbyScreen({
           <WhatsNewDialog audio={audio} labels={t} locale={locale} version={APP_VERSION} onShown={news.shown} onClose={closeDialog("news")} />
         </Presence>
         {/* The update's bar lies over everything: it leads here only where no dialog would be lost. */}
-        {dialog === null && setup === undefined ? <WhatsNewOffer onOpen={openNews} /> : null}
+        {noDialog ? <WhatsNewOffer onOpen={openNews} /> : null}
 
         <Presence open={dialog === "rules"}>
           {rules(closeDialog("rules"))}
@@ -322,7 +323,7 @@ export function LobbyScreen({
         {/* PWA instalēšanas piedāvājums — tikai galvenajā lobby, nekad spēles laikā.
             Paslēpts, kamēr atvērts kāds dialogs (banneris ir virs modālā fona slāņa
             un citādi paliktu klikšķināms ārpus modālā konteksta). */}
-        {dialog === null && setup === undefined && !cupArenaOpen ? (
+        {noDialog && !cupArenaOpen ? (
           <InstallPrompt labels={t} />
         ) : null}
 

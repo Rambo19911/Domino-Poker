@@ -147,6 +147,22 @@ describe("an account", () => {
     expect(view.result.current.unread).toBe(false);
   });
 
+  it("is not given the dot of the reader before it, whose answer comes late", async () => {
+    window.localStorage.setItem(NEWS_SEEN_KEY, "8.4");
+    server.seen.set("marta", "8.5");
+    const late: (() => void)[] = [];
+    vi.mocked(fetch).mockImplementationOnce(async (url) => {
+      await new Promise<void>((resolve) => late.push(resolve));
+      return answer(String(url));
+    });
+    const view = renderHook((props: Reader) => useUnreadNews(props), { initialProps: guest });
+    view.rerender(account("marta"));
+    await settle();
+    late.forEach((send) => send());
+    await settle();
+    expect(view.result.current.unread).toBe(false);
+  });
+
   it("that comes after a guest who opened the list has its own dot", async () => {
     window.localStorage.setItem(NEWS_SEEN_KEY, "8.5");
     server.seen.set("marta", "8.4");

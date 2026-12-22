@@ -17,7 +17,7 @@
   height: 32px;
 }
 
-.whatsNewIcon img {
+.whatsNewIconFrame {
   position: absolute;
   inset: 0;
   display: block;
@@ -28,16 +28,16 @@
     transform 160ms ease;
 }
 
-.whatsNewIcon .animated,
-.lobbyNewsButton:is(:hover, :focus-visible) .static {
+.whatsNewIconFrame.animated,
+.lobbyNewsButton:is(:hover, :focus-visible) .whatsNewIconFrame.static {
   opacity: 0;
 }
 
-.lobbyNewsButton:is(:hover, :focus-visible) .animated {
+.lobbyNewsButton:is(:hover, :focus-visible) .whatsNewIconFrame.animated {
   opacity: 1;
 }
 
-.lobbyNewsButton:is(:hover, :focus-visible) img {
+.lobbyNewsButton:is(:hover, :focus-visible) .whatsNewIconFrame {
   transform: scale(1.08);
 }
 

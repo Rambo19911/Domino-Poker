@@ -10,6 +10,7 @@ import { useNewsList } from "../lib/update/useNewsList";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { TitledDialog } from "./TitledDialog";
 import { Button } from "./ui/Button";
+import { MovingIcon } from "./ui/MovingIcon";
 
 /** What each version brought, newest first, in the player's language. */
 export function WhatsNewDialog({
@@ -97,8 +98,8 @@ function More({ list, t, onAsk }: { readonly list: NewsList; readonly t: UpdateT
   return (
     <div className="whatsNewMore">
       {failed && list.notes.length > 0 ? <p aria-hidden="true">{t("newsFailed")}</p> : null}
-      {/* Never disabled: a disabled button would lose the keyboard's focus. */}
-      <Button variant="secondary" size="sm" aria-busy={list.status === "loading" || undefined} onClick={onAsk}>
+      {/* Never disabled: a disabled button would lose the focus. What it says tells that it works. */}
+      <Button variant="secondary" size="sm" onClick={onAsk}>
         {moreLabel(list, t)}
       </Button>
     </div>
@@ -144,12 +145,7 @@ function NoteText({ text }: { readonly text: string }) {
   return boldParts(text).map((part, index) => (part.bold ? <strong key={index}>{part.text}</strong> : part.text));
 }
 
-/** The still picture, and the moving one its button shows under the pointer. Another icon is another pair of files. */
+/** Another icon is another pair of files. */
 export function WhatsNewIcon() {
-  return (
-    <span className="whatsNewIcon" aria-hidden="true">
-      <img className="static" src="/assets/icons/whats-new.svg" alt="" />
-      <img className="animated" src="/assets/icons/whats-new_animated.svg" alt="" />
-    </span>
-  );
+  return <MovingIcon name="whatsNewIcon" still="/assets/icons/whats-new.svg" moving="/assets/icons/whats-new_animated.svg" />;
 }

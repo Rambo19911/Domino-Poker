@@ -18,11 +18,16 @@ export const NEWS_SEEN_KEY = "domino-poker-news-seen";
  */
 export async function lookForNews(token: string | undefined): Promise<boolean> {
   const [page, kept] = await Promise.all([fetchNews("en"), token === undefined ? { version: null } : fetchSeen(token)]);
-  const newest = page?.notes[0]?.version;
-  if (page === null || newest === undefined || kept === null) return false;
-  const seen = kept.version ?? seenHere();
-  if (kept.version === null) keepSeen(seen ?? newest, token);
-  return isUnread(page.notes, seen);
+  if (page === null || kept === null) return false;
+  return isUnread(page.notes, kept.version ?? begin(page.notes[0]?.version, token));
+}
+
+/** Where a reader begins of whom nothing is kept: at what this browser has seen, else at the newest version. What was seen before is the answer. */
+function begin(newest: string | undefined, token: string | undefined): string | null {
+  const here = seenHere();
+  const from = here ?? newest;
+  if (from !== undefined) keepSeen(from, token);
+  return here;
 }
 
 /** Keeps the version as seen: in this browser, and on the account. Neither is ever lowered. */

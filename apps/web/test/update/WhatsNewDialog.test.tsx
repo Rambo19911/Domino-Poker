@@ -53,6 +53,8 @@ async function open(locale: Locale = "en") {
   return view;
 }
 const dialog = () => screen.getByRole("dialog");
+/** How often the failure is on the screen; the region for screen readers alone is not. */
+const failuresSeen = () => within(dialog()).queryAllByText(/^Could not load/u).filter((one) => !one.classList.contains("srOnly")).length;
 const entries = () => within(dialog()).getAllByRole("article");
 async function press(name: string) {
   const button = within(dialog()).getByRole("button", { name });
@@ -149,7 +151,7 @@ describe("What's new", () => {
   it("offers another try when nothing came, and shows the list after it", async () => {
     answers = ["down", { lang: "en", hasMore: false, notes: [note("8.5", { new: ["a"] })] }];
     await open();
-    expect(dialog().textContent).toContain("Could not load the list.");
+    expect(failuresSeen()).toBe(1);
     expect(shown).not.toHaveBeenCalled();
     await press("Try again");
     expect(entries()).toHaveLength(1);
@@ -162,6 +164,7 @@ describe("What's new", () => {
     await open();
     await press("Show older");
     expect(entries()).toHaveLength(1);
+    expect(failuresSeen()).toBe(1);
     await press("Try again");
     expect(asked[2]!.get("before")).toBe("8.5");
     expect(entries()).toHaveLength(2);
