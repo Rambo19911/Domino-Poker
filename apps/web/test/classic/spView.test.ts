@@ -33,7 +33,7 @@ const goingOut = (totals: readonly [number, number, number, number]) =>
 describe("tableView", () => {
   it("shows the line, the round's first tile, the last one played, whose turn, and the open ends", () => {
     const view = tableView(play(humanToPlay(), { type: "tap", tile: tile(5, 6) }));
-    expect(view.line).toEqual([placed(3, 1), placed(1, 5), placed(5, 6)]);
+    expect(view.line).toEqual([placed(3, 1), placed(1, 5), placed(5, 6, 0)]);
     expect(view.first).toBe(0);
     expect(view.last).toBe(2);
     expect(view.turn).toBe(1);
@@ -45,7 +45,7 @@ describe("tableView", () => {
 
   it("knows the first tile moved right when tiles went to the left, and lights a tile played at the left", () => {
     const view = tableView(play(humanToPlay(), { type: "tap", tile: tile(0, 3) }, { type: "passShown" }, { type: "passShown" }));
-    expect(view.line[0]).toEqual(placed(0, 3));
+    expect(view.line[0]).toEqual(placed(0, 3, 0));
     expect(view.first).toBe(1);
     expect(view.last).toBe(0);
   });
@@ -72,7 +72,7 @@ describe("tableView", () => {
   it("opens every hand when the round's result is shown, with nothing lit and no ends", () => {
     const view = tableView(shown(blocked([tile(2, 2)]), 4));
     expect(view).toMatchObject({ open: true, turn: null, passing: null, last: null, ends: null });
-    expect(view.line).toEqual([placed(0, 3), placed(3, 1), placed(1, 5)]);
+    expect(view.line).toEqual([placed(0, 3, 0), placed(3, 1), placed(1, 5)]);
     expect(view.hands).toEqual([[tile(6, 6)], [tile(2, 2)], [tile(4, 4), tile(4, 6)], [tile(1, 6), tile(2, 4)]]);
   });
 });

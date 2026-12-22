@@ -5,6 +5,7 @@ import type { Onward, Verdict } from "../../lib/classic/scene";
 import type { VerdictWords } from "../../lib/classic/tableWords";
 import type { TablePlaces } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
+import type { TileChoice } from "../../lib/tileLook";
 import { box, ClassicBack } from "./ClassicSeats";
 import { ClassicTile } from "./ClassicTile";
 
@@ -15,7 +16,8 @@ export function sortedHand(hand: Hand): Tile[] {
 
 /**
  * The player's tiles. On the player's turn the tiles that fit an end are lit and the
- * others dimmed; a tile picked to choose its end is lifted.
+ * others dimmed; a tile picked to choose its end is lifted. `look`: what the player
+ * chose their tiles to be made of.
  */
 export function ClassicHand({
   hand,
@@ -23,6 +25,7 @@ export function ClassicHand({
   playable,
   myTurn,
   picked,
+  look,
   onTap,
   t
 }: {
@@ -31,6 +34,7 @@ export function ClassicHand({
   readonly playable: readonly Tile[];
   readonly myTurn: boolean;
   readonly picked: Tile | null;
+  readonly look: TileChoice | undefined;
   readonly onTap: (tile: Tile) => void;
   readonly t: ClassicTexts;
 }) {
@@ -54,7 +58,7 @@ export function ClassicHand({
             disabled={!can}
             onClick={() => onTap(one)}
           >
-            <ClassicTile first={one.side1} second={one.side2} />
+            <ClassicTile first={one.side1} second={one.side2} look={look} state={!myTurn ? "wait" : !can ? "off" : lifted ? "pick" : "open"} />
           </button>
         );
       })}

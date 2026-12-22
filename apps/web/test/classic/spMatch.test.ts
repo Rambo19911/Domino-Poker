@@ -27,7 +27,7 @@ describe("startSpMatch", () => {
     expect(match.settings).toEqual({ level: "easy", target: 50, seed: "start" });
     expect(match.game.target).toBe(50);
     expect(match.game.round).toBe(1);
-    expect(lineOf(match)).toEqual([placed(6, 6)]);
+    expect(lineOf(match)).toEqual([placed(6, 6, 2)]);
     expect(match.game.phase).toMatchObject({ line: { first: 0 } });
     expect(match.lastEnd).toBe("left");
     expect(historyOf(match)).toEqual([]);
@@ -57,7 +57,7 @@ describe("startSpMatch", () => {
 describe("spStep: the player's own turn", () => {
   it("plays a tile that fits one end there at once, and the turn moves on", () => {
     const match = play(humanToPlay(), { type: "tap", tile: tile(5, 6) });
-    expect(lineOf(match)).toEqual([placed(3, 1), placed(1, 5), placed(5, 6)]);
+    expect(lineOf(match)).toEqual([placed(3, 1), placed(1, 5), placed(5, 6, HUMAN)]);
     expect(match.lastEnd).toBe("right");
     // AI 1 has 2-6 for the 6 end.
     expect(match.game.phase).toMatchObject({ kind: "playing", turn: 1 });
@@ -66,7 +66,7 @@ describe("spStep: the player's own turn", () => {
 
   it("plays a tile that fits only the left end at the left", () => {
     const match = play(humanToPlay(), { type: "tap", tile: tile(0, 3) });
-    expect(lineOf(match)[0]).toEqual(placed(0, 3));
+    expect(lineOf(match)[0]).toEqual(placed(0, 3, HUMAN));
     expect(match.lastEnd).toBe("left");
   });
 
@@ -84,7 +84,7 @@ describe("spStep: the player's own turn", () => {
       plays: ["left", "right"]
     });
     const match = play(start, { type: "tap", tile: tile(2, 6) });
-    expect(lineOf(match)).toEqual([placed(6, 2), placed(2, 5), placed(5, 2)]);
+    expect(lineOf(match)).toEqual([placed(6, 2, HUMAN), placed(2, 5), placed(5, 2)]);
     expect(match.lastEnd).toBe("left");
     // One rule for the seat: the engine's own move for it (R13) lays the same line.
     const byClock = applyClassicCommand(start.game, { type: "TIMEOUT", seat: HUMAN, turnId: start.game.turnId });
@@ -93,15 +93,15 @@ describe("spStep: the player's own turn", () => {
 
   it("plays the picked tile at the end the player chooses", () => {
     const left = play(humanToPlay(), { type: "tap", tile: tile(3, 5) }, { type: "end", end: "left" });
-    expect(lineOf(left)).toEqual([placed(5, 3), placed(3, 1), placed(1, 5)]);
+    expect(lineOf(left)).toEqual([placed(5, 3, HUMAN), placed(3, 1), placed(1, 5)]);
     expect(left.lastEnd).toBe("left");
     const right = play(humanToPlay(), { type: "tap", tile: tile(3, 5) }, { type: "end", end: "right" });
-    expect(lineOf(right)).toEqual([placed(3, 1), placed(1, 5), placed(5, 3)]);
+    expect(lineOf(right)).toEqual([placed(3, 1), placed(1, 5), placed(5, 3, HUMAN)]);
   });
 
   it("plays another tile that fits one end even while one is picked", () => {
     const match = play(humanToPlay(), { type: "tap", tile: tile(3, 5) }, { type: "tap", tile: tile(5, 6) });
-    expect(lineOf(match)).toEqual([placed(3, 1), placed(1, 5), placed(5, 6)]);
+    expect(lineOf(match)).toEqual([placed(3, 1), placed(1, 5), placed(5, 6, HUMAN)]);
   });
 
   it("ignores a tile that fits no end, an end with nothing picked, and a tile not in the hand", () => {
@@ -118,7 +118,7 @@ describe("spStep: the player's own turn", () => {
       plays: []
     });
     const match = play(start, { type: "tap", tile: tile(0, 4) });
-    expect(lineOf(match)).toEqual([placed(0, 4)]);
+    expect(lineOf(match)).toEqual([placed(0, 4, HUMAN)]);
     expect(match.lastEnd).toBe("left");
   });
 });
@@ -138,7 +138,7 @@ describe("spStep: the bots' turns", () => {
   it("plays the bot's move for the turn it was asked for", () => {
     const match = botsTurn();
     const moved = play(match, { type: "bot", turnId: match.game.turnId, play: { tile: tile(2, 6), end: "right" } });
-    expect(lineOf(moved)).toEqual([placed(3, 1), placed(1, 5), placed(5, 6), placed(6, 2)]);
+    expect(lineOf(moved)).toEqual([placed(3, 1), placed(1, 5), placed(5, 6, HUMAN), placed(6, 2, 1)]);
   });
 
   it("drops a move for a turn that is over", () => {
@@ -154,7 +154,7 @@ describe("spStep: the bots' turns", () => {
   it("lets the clock's bot play when a bot's move is refused, so the game goes on", () => {
     const match = botsTurn();
     const moved = play(match, { type: "bot", turnId: match.game.turnId, play: { tile: tile(2, 2), end: "left" } });
-    expect(lineOf(moved)).toEqual([placed(3, 1), placed(1, 5), placed(5, 6), placed(6, 2)]);
+    expect(lineOf(moved)).toEqual([placed(3, 1), placed(1, 5), placed(5, 6, HUMAN), placed(6, 2, 1)]);
   });
 
   it("ignores the player's taps on a bot's turn", () => {
@@ -191,7 +191,7 @@ describe("spStep: passes, the round's end and the match's end", () => {
     expect(play(passing, { type: "tap", tile: tile(3, 4) })).toBe(passing);
     const mine = play(passing, ...Array<SpAction>(3).fill({ type: "passShown" }));
     expect(playersTurn(mine)).toBe(mine.game.phase);
-    expect(lineOf(play(mine, { type: "tap", tile: tile(3, 4) }))).toEqual([placed(4, 3), placed(3, 1), placed(1, 5), placed(5, 6)]);
+    expect(lineOf(play(mine, { type: "tap", tile: tile(3, 4) }))).toEqual([placed(4, 3, HUMAN), placed(3, 1), placed(1, 5), placed(5, 6, HUMAN)]);
   });
 
   it("blocks the round after four passes: the passes first, then the result, and the history keeps it", () => {

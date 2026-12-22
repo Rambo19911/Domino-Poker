@@ -1,6 +1,7 @@
 import type { End } from "@domino-poker/core/classic";
 
 import type { LineLayout, Spot } from "../../lib/classic/layoutLine";
+import type { Four, SeatLook } from "../../lib/classic/scene";
 import type { ClassicTexts } from "../../lib/classic/texts";
 import { ClassicTile } from "./ClassicTile";
 
@@ -12,17 +13,19 @@ function corner(spot: Spot, tile: number) {
 /**
  * The line on the table. A tile keeps its element as the line grows, so when the
  * tiles get smaller they move to their new places instead of being drawn anew; the
- * tile played last is lit. When the player has picked a tile that fits both ends,
- * both ends offer a slot to put it.
+ * tile played last is lit. Each is made of what the player who played it chose. When
+ * the player has picked a tile that fits both ends, both ends offer a slot to put it.
  */
 export function ClassicLine({
   layout,
+  seats,
   last,
   choosing,
   onEnd,
   t
 }: {
   readonly layout: LineLayout;
+  readonly seats: Four<SeatLook>;
   readonly last: number | null;
   readonly choosing: boolean;
   readonly onEnd: (end: End) => void;
@@ -38,6 +41,7 @@ export function ClassicLine({
           first={spot.first}
           second={spot.second}
           lying={spot.lying}
+          look={spot.seat === undefined ? undefined : seats[spot.seat].person.loadout}
           style={corner(spot, tile)}
         />
       ))}

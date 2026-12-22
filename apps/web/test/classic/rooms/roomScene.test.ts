@@ -71,6 +71,23 @@ describe("the table turned to the player", () => {
     expect(scene.view.open).toBe(false);
   });
 
+  it.each([
+    [null, [3, 0, undefined, 1]],
+    [0, [3, 0, undefined, 1]],
+    [2, [1, 2, undefined, 3]]
+  ] as const)("says whose each tile of the line is as the table's seats run, seen from the room's seat %s; one the server says nothing of stays so", (you, owners) => {
+    const line = {
+      tiles: [{ left: 3, right: 6, seat: 3 }, { left: 6, right: 6, seat: 0 }, { left: 6, right: 1 }, { left: 1, right: 1, seat: 1 }],
+      first: 1
+    } as const;
+    const played = roomScene(held(you, stateFrame(playingTable({}, { line }), you)), 0, WORDS).view;
+    expect(played.line.map((tile) => tile.seat)).toEqual(owners);
+    expect(played.line.map(({ left, right }) => `${left}-${right}`)).toEqual(["3-6", "6-6", "6-1", "1-1"]);
+    // The same once the round is over and the hands are open.
+    const over = roundOverTable({ phase: { kind: "roundOver", result: { ...outResult, line }, nextLead: 1 } });
+    expect(roomScene(held(you, stateFrame(over, you)), 0, WORDS).view.line.map((tile) => tile.seat)).toEqual(owners);
+  });
+
   it("shows a spectator seat 0 at the bottom, every hand face down, and never says you", () => {
     const { hand: _hand, ...noHand } = playingTable().phase as Extract<ReturnType<typeof playingTable>["phase"], { kind: "playing" }>;
     const scene = roomScene(held(null, stateFrame(playingTable({}, { ...noHand, handCounts: [3, 4, 5, 6] }), null)), 0, WORDS);

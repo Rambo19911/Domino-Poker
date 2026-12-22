@@ -229,7 +229,7 @@ export function TableContent({
   return (
     <>
       <img className="classicEmblem" src={CLASSIC_EMBLEM_SRC} alt="" aria-hidden="true" style={box(at.emblem)} />
-      <ClassicLine layout={layout} last={view.last} choosing={hand.picked !== null} onEnd={onEnd} t={t} />
+      <ClassicLine layout={layout} seats={seats} last={view.last} choosing={hand.picked !== null} onEnd={onEnd} t={t} />
       {([1, 2, 3] as const).map((seat) => (
         <OtherSeat
           key={seat}
@@ -248,11 +248,11 @@ export function TableContent({
         typeof bottom === "number" ? (
           <HandBacks count={bottom} back={seats[0].person.loadout?.back} places={at} phone={phone} />
         ) : (
-          <ClassicHand hand={bottom} places={at} playable={hand.playable} myTurn={hand.myTurn} picked={hand.picked} onTap={onTap} t={t} />
+          <ClassicHand hand={bottom} places={at} playable={hand.playable} myTurn={hand.myTurn} picked={hand.picked} look={seats[0].person.loadout} onTap={onTap} t={t} />
         )
       ) : (
         <>
-          {typeof bottom === "number" ? null : <OpenTiles hand={bottom} stack={at.myOpen} />}
+          {typeof bottom === "number" ? null : <OpenTiles hand={bottom} stack={at.myOpen} look={seats[0].person.loadout} />}
           <ClassicVerdict
             verdict={verdict}
             words={verdictWords(verdict, t, locale, who)}

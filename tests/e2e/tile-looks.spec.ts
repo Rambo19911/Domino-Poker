@@ -23,8 +23,8 @@ const leastContrast = (name: string): number => (name.endsWith("off") ? 3 : name
 // The page comes whole from the server; without its scripts nothing is drawn over it and nothing puts back what a test changes.
 test.use({ deviceScaleFactor: 3, javaScriptEnabled: false });
 
-async function open(page: Page, theme: string = "default", room: string = "sp"): Promise<void> {
-  await page.goto(`/dev/tile-looks?theme=${theme}&room=${room}`);
+async function open(page: Page, theme: string = "default", room: string = "sp", game: string = "poker"): Promise<void> {
+  await page.goto(`/dev/tile-looks?theme=${theme}&room=${room}&game=${game}`);
   await page.evaluate(async () => {
     const pictures = [...document.querySelectorAll("[data-mat]")].flatMap((tile) => [...getComputedStyle(tile).backgroundImage.matchAll(/url\("([^"]+)"\)/g)].map(([, src]) => src!));
     await Promise.all([...new Set(pictures)].map((src) => Object.assign(new Image(), { src }).decode()));
@@ -47,10 +47,10 @@ type Lab = readonly [number, number, number];
 
 const difference = (a: Lab, b: Lab): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-/** Measures the tiles of the looks chosen, in one screenshot of the page. */
-async function measure(page: Page, looks: string): Promise<Measured[]> {
+/** Measures the tiles of the looks chosen, Domino Poker's or Classic's, in one screenshot of the page. */
+async function measure(page: Page, looks: string, kind: ".dominoTile" | ".classicTile" = ".dominoTile"): Promise<Measured[]> {
   const picture = (await page.screenshot({ animations: "disabled", fullPage: true })).toString("base64");
-  return page.locator(`${looks} [data-state] .dominoTile`).evaluateAll(async (tiles, data) => {
+  return page.locator(`${looks} [data-state] ${kind}`).evaluateAll(async (tiles, data) => {
     const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
     const context = canvas.getContext("2d", { willReadFrequently: true })!;
@@ -71,7 +71,7 @@ async function measure(page: Page, looks: string): Promise<Measured[]> {
       const [width, height] = [Math.ceil(box.width * devicePixelRatio), Math.ceil(box.height * devicePixelRatio)];
       const { data: bytes } = context.getImageData(left, top, width, height);
       const pixel = (x: number, y: number) => [0, 1, 2].map((channel) => linear(bytes[(y * width + x) * 4 + channel]! / 255)) as unknown as Pixel;
-      const pips = [...tile.querySelectorAll(".pip")].map((pip) => {
+      const pips = [...tile.querySelectorAll(".pip, .classicHalf i.on")].map((pip) => {
         const at = pip.getBoundingClientRect();
         const r = (at.width / 2) * devicePixelRatio;
         return { x: (at.left + scrollX) * devicePixelRatio - left + r, y: (at.top + scrollY) * devicePixelRatio - top + r, r };
@@ -121,6 +121,15 @@ for (const look of MATERIALS) {
     }
   });
 
+  // On a phone a full line is of tiles 12 px wide: their pips are 2 px.
+  test(`${look}: the pips are read on Classic's tiles, in the hand and at every size of the line`, async ({ page }) => {
+    await open(page, "default", "sp", "classic");
+    const measured = await measure(page, `[data-look="${look}"]`, ".classicTile");
+    expect(measured).toHaveLength(2 * 4 + 4 * 3);
+    if (shots !== undefined) for (const { name, contrast } of measured) console.log(name, contrast.toFixed(2));
+    for (const { name, contrast } of measured) expect.soft(contrast, name).toBeGreaterThanOrEqual(leastContrast(name));
+  });
+
   // Each tile shows another part of the picture, with other veins and lights in it.
   test(`${look}: the pips are read on each of the 28 tiles`, async ({ page }) => {
     await open(page);
@@ -168,10 +177,11 @@ test("pictures of the page", async ({ browser }) => {
   for (const [width, height] of [[1920, 1080], [1366, 768], [390, 844]] as const) {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: width === 390 ? 3 : 1, reducedMotion: "reduce", javaScriptEnabled: false });
     for (const theme of width === 1366 ? ["default"] : THEMES)
-      for (const room of ROOMS) {
-        await open(page, theme, room);
-        await page.screenshot({ path: `${shots}/${width}-${theme}-${room}.png`, fullPage: true });
-      }
+      for (const room of ROOMS)
+        for (const game of ["poker", "classic"]) {
+          await open(page, theme, room, game);
+          await page.screenshot({ path: `${shots}/${width}-${theme}-${room}-${game}.png`, fullPage: true });
+        }
     await page.close();
   }
 });

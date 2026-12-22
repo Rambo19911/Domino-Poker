@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import TileLooksPage from "../app/dev/tile-looks/page";
+import { ClassicTile } from "../components/classic/ClassicTile";
 import { DominoTileView } from "../components/DominoTileView";
 import { artPath } from "../lib/store/shopArt";
 import { tileLook } from "../lib/tileLook";
@@ -66,6 +67,46 @@ describe("the look of a tile", () => {
   it("is the same whichever way round the tile is held, and in every state", () => {
     const { shift } = tileLook({ side1: 2, side2: 5 }, "open", JADE).material!;
     expect(tileLook({ side1: 5, side2: 2 }, "off", JADE).material!.shift).toEqual(shift);
+  });
+});
+
+describe("a Classic tile", () => {
+  const drawn = (view: React.ReactElement) => render(view).container.innerHTML;
+  const only = (view: React.ReactElement) => render(view).container.querySelector<HTMLElement>(".classicTile")!;
+
+  it.each([TRUMP, ACE, { side1: 1, side2: 1 }])("is never said to be a trump or an ace, which Classic does not have: %o", ({ side1, side2 }) => {
+    expect(only(<ClassicTile first={side1} second={side2} look={JADE} />).dataset).toMatchObject({ mat: "jade", st: "open" });
+    expect(only(<ClassicTile first={side1} second={side2} look={JADE} state="off" />).dataset.st).toBe("off");
+  });
+
+  it("without a material is what it always was, in every state", () => {
+    const before = drawn(<ClassicTile first={1} second={6} />);
+    expect(before).toMatch(/^<span class="classicTile" data-tile="1-6"><span class="classicHalf"/);
+    for (const state of ["open", "off", "wait", "pick"] as const) expect(drawn(<ClassicTile first={1} second={6} state={state} look={{ material: "mat.of-tomorrow" }} />)).toBe(before);
+  });
+
+  it("shows the same part of the picture whichever way round it lies, and keeps its place and size", () => {
+    const part = (tile: HTMLElement) => ["--m-x", "--m-y"].map((name) => tile.style.getPropertyValue(name));
+    const standing = only(<ClassicTile first={2} second={5} look={JADE} size={40} style={{ left: 7 }} />);
+    const lying = only(<ClassicTile first={5} second={2} lying look={JADE} />);
+    expect(part(lying)).toEqual(part(standing));
+    for (const place of part(standing)) expect(place).toMatch(/^\d+(\.\d+)?%$/);
+    expect([standing.style.fontSize, standing.style.left]).toEqual(["40px", "7px"]);
+  });
+});
+
+describe("the stylesheet of a Classic tile", () => {
+  const read = (name: string) => readFileSync(join(import.meta.dirname, `../styles/${name}.css`), "utf8");
+  /** The layers of a value: its commas outside brackets. */
+  const layers = (value: string) => value.replace(/\([^()]*(\([^()]*\)[^()]*)*\)/g, "").split(",").length;
+
+  it.each(MATERIALS)("gives the picture, the face's last layer, the size of the tile: %s", (id) => {
+    const name = id.replace("mat.", "");
+    const face = read("tokens").match(new RegExp(`\\[data-mat="${name}"\\] \\{[^}]*--m-face:([^;]*);`))![1]!;
+    const sizes = [...read("classic-table").matchAll(/^\.classicTile:where\(([^)]*)\) \{\s*background-size: ([^;]*);/gm)];
+    const size = (sizes.find(([, which]) => which!.includes(`"${name}"`)) ?? sizes.find(([, which]) => which === "[data-mat]"))![2]!;
+    if (artPath(id) === undefined) expect(size).toBe("auto");
+    else expect(size).toBe([...Array.from({ length: layers(face) - 1 }, () => "auto"), "2.375em"].join(", "));
   });
 });
 

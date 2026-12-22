@@ -6,6 +6,7 @@ import type {
   PassesInRow,
   Pip,
   PipFlags,
+  PlacedTile,
   RoundGain,
   Seat,
   Tile,
@@ -49,9 +50,14 @@ export function tiles(text: string): Tile[] {
 /**
  * Virkne no kreisā uz labo; katrs "a-b" ir nolikts ar `a` pa kreisi un `b` pa labi.
  * `first`: kur virknē ir raunda pirmais kauliņš (noklusējums: kreisajā galā).
+ * "a-b@s": seat `s` played it; without it the tile does not say, as in a match from before tiles did.
  */
 export function line(text: string, first = 0): Line {
-  const placed = tiles(text).map((t) => ({ left: t.side1, right: t.side2 }));
+  const placed = (text.trim() === "" ? [] : text.trim().split(/\s+/)).map((one): PlacedTile => {
+    const [faces, seat] = one.split("@");
+    const [left, right] = halves(faces!);
+    return seat === undefined ? { left, right } : { left, right, seat: Number(seat) as Seat };
+  });
   placed.forEach((current, index) => {
     const next = placed[index + 1];
     if (next !== undefined && current.right !== next.left) {

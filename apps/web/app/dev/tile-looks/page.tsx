@@ -3,6 +3,7 @@ import { STORE_CATALOG } from "@domino-poker/shared";
 import { notFound } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 
+import { ClassicTile } from "../../../components/classic/ClassicTile";
 import { DominoTileView } from "../../../components/DominoTileView";
 import { isThemeId } from "../../../lib/theme";
 import type { TileChoice } from "../../../lib/tileLook";
@@ -12,6 +13,7 @@ import styles from "./tile-looks.module.css";
 // a hand of each as it lies on the table: to judge them by eye, and for
 // tests/e2e/tile-looks.spec.ts to measure. `?theme=rain` puts the page in a theme and
 // `?room=mp` in the room with other players: each of them has an accent of its own.
+// `?game=classic` shows Classic Domino's hand and line instead, at the sizes they have there.
 
 /** One of the store's, and first the tile nobody has chosen anything for. */
 const LOOKS: readonly { readonly name: string; readonly look: TileChoice }[] = [
@@ -67,6 +69,49 @@ function Stage({ phone, tiles, children }: { readonly phone: boolean; readonly t
   );
 }
 
+/** Classic Domino's hand, the computer's and the phone's, as `ClassicHand` puts its tiles in it. */
+const CLASSIC_HAND = [
+  { name: "open", place: "can", state: "open" },
+  { name: "off", place: "cant", state: "off" },
+  { name: "wait", place: "", state: "wait" },
+  { name: "pick", place: "can picked", state: "pick" }
+] as const;
+
+/** A tile of its line, down to the smallest a full line has on a small phone. */
+const CLASSIC_LINE = [
+  { name: "lying", tile: { side1: 6, side2: 5 }, lying: true, place: "classicLineTile" },
+  { name: "standing", tile: { side1: 6, side2: 4 }, lying: false, place: "classicLineTile" },
+  { name: "last", tile: { side1: 3, side2: 6 }, lying: true, place: "classicLineTile last" }
+] as const;
+
+function ClassicMaterial({ name, look }: { readonly name: string; readonly look: TileChoice }) {
+  return (
+    <section className={`classicScreen ${styles.classic}`} data-look={name}>
+      <h2>{name}</h2>
+      {[80, 46].map((size) => (
+        <div key={size} className={styles.states} data-size={`hand ${size}`}>
+          {CLASSIC_HAND.map(({ name: shown, place, state }) => (
+            <span key={shown} className={styles.place} data-state={shown} style={{ width: size, height: 2 * size }}>
+              <span className={`classicHandTile ${place}`} style={{ fontSize: size }}>
+                <ClassicTile first={5} second={3} look={look} state={state} />
+              </span>
+            </span>
+          ))}
+        </div>
+      ))}
+      {[53, 32, 20, 12].map((size) => (
+        <div key={size} className={styles.states} data-size={`line ${size}`}>
+          {CLASSIC_LINE.map(({ name: shown, tile, lying, place }) => (
+            <span key={shown} className={styles.place} data-state={shown} style={{ width: lying ? 2 * size : size, height: 2 * size }}>
+              <ClassicTile className={place} first={tile.side1} second={tile.side2} lying={lying} size={size} look={look} />
+            </span>
+          ))}
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function Material({ name, look }: { readonly name: string; readonly look: TileChoice }) {
   return (
     <section className={styles.material} data-look={name}>
@@ -103,15 +148,16 @@ function Material({ name, look }: { readonly name: string; readonly look: TileCh
   );
 }
 
-export default async function TileLooksPage({ searchParams }: { readonly searchParams: Promise<{ readonly theme?: string; readonly room?: string }> }) {
+export default async function TileLooksPage({ searchParams }: { readonly searchParams: Promise<{ readonly theme?: string; readonly room?: string; readonly game?: string }> }) {
   // Before the address is read: the build then makes one plain 404 of it.
   if (process.env.NODE_ENV === "production") notFound();
-  const { theme, room } = await searchParams;
+  const { theme, room, game } = await searchParams;
+  const Shown = game === "classic" ? ClassicMaterial : Material;
   return (
     <div data-theme={isThemeId(theme) ? theme : undefined} data-theme-motion="static">
       <main className={`gameShell ${room === "mp" ? "mpRoomBg" : "spRoomBg"} ${styles.page}`}>
         {LOOKS.map(({ name, look }) => (
-          <Material key={name} name={name} look={look} />
+          <Shown key={name} name={name} look={look} />
         ))}
       </main>
     </div>

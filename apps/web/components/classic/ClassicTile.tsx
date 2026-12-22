@@ -1,4 +1,8 @@
+"use client";
+
 import type { CSSProperties } from "react";
+
+import { useTileMaterial, type TileChoice, type TileMaterial, type TileState } from "../../lib/tileLook";
 
 /** Which of a half's nine places hold a pip, for 0–6: the same faces as Domino Poker's tiles. */
 const FACES: readonly (readonly number[])[] = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
@@ -19,16 +23,25 @@ export function TileHalf({ pips, lying = false }: { readonly pips: number; reado
   );
 }
 
+/** A share, not a length: it covers a tile of any size, standing or lying. */
+function partStyle({ x, y }: TileMaterial["part"]): CSSProperties {
+  return { "--m-x": `${Math.round(x * 100)}%`, "--m-y": `${Math.round(y * 100)}%` } as CSSProperties;
+}
+
 /**
  * A Classic tile: `size` is its short side, the long side twice that. Standing, `first`
  * is the top half; lying, the left half. It is the line's tile, the hand's and the
- * opened hands' (no trump or ace colours: Classic has none).
+ * opened hands' (no trump or ace colours: Classic has none). `look`: what the player
+ * whose tile it is chose for it; `state` is drawn by the tile itself only on a
+ * material: the standard one leaves it to what it lies in.
  */
 export function ClassicTile({
   first,
   second,
   lying = false,
   size,
+  look,
+  state = "open",
   className,
   style
 }: {
@@ -36,14 +49,18 @@ export function ClassicTile({
   readonly second: number;
   readonly lying?: boolean;
   readonly size?: number;
+  readonly look?: TileChoice | undefined;
+  readonly state?: TileState;
   readonly className?: string;
   readonly style?: CSSProperties;
 }) {
+  const material = useTileMaterial({ side1: first, side2: second }, look);
   return (
     <span
       className={`classicTile${lying ? " lying" : ""}${className ? ` ${className}` : ""}`}
-      style={size === undefined ? style : { ...style, fontSize: size }}
+      style={{ ...style, ...(size === undefined ? {} : { fontSize: size }), ...(material === undefined ? {} : partStyle(material.part)) }}
       data-tile={`${first}-${second}`}
+      {...(material === undefined ? {} : { "data-mat": material.name, "data-st": state })}
     >
       <TileHalf pips={first} lying={lying} />
       <span className="classicDivider" />

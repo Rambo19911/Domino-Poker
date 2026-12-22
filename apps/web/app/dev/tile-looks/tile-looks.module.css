@@ -69,6 +69,26 @@
   transform-origin: 0 0;
 }
 
+.classic {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 20px 40px;
+}
+
+.classic h2 {
+  width: 100%;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.place {
+  position: relative;
+  display: block;
+}
+
 /* A phone shows the phone's size alone. */
 @media (max-width: 768px) {
   .onComputer {

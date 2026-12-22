@@ -49,16 +49,17 @@ function playsAt(tile: Tile, end: End, value: Pip): readonly Play[] {
  * tukšā virknē stāv tā, kā to tur roka (`side1` pa kreisi); izdalītie kauliņi visi ir
  * "mazākais-lielākais", tāpēc spēlē mazākais skaitlis ir pa kreisi. Kauliņš kreisajā galā
  * pabīda raunda pirmo kauliņu par vienu vietu (`first`).
+ * `seat`: who plays it.
  */
-export function placeTile(line: Line, play: Play): Line {
+export function placeTile(line: Line, play: Play, seat?: Seat): Line {
   const ends = lineEnds(line);
   if (ends === null) {
-    return { tiles: [{ left: play.tile.side1, right: play.tile.side2 }], first: 0 };
+    return { tiles: [{ left: play.tile.side1, right: play.tile.side2, seat }], first: 0 };
   }
   if (play.end === "left") {
-    return { tiles: [facing(play.tile, ends.left, "left"), ...line.tiles], first: line.first + 1 };
+    return { tiles: [{ ...facing(play.tile, ends.left, "left"), seat }, ...line.tiles], first: line.first + 1 };
   }
-  return { tiles: [...line.tiles, facing(play.tile, ends.right, "right")], first: line.first };
+  return { tiles: [...line.tiles, { ...facing(play.tile, ends.right, "right"), seat }], first: line.first };
 }
 
 function facing(tile: Tile, touching: Pip, end: End): PlacedTile {

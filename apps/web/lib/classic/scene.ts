@@ -17,6 +17,7 @@ export type Four<T> = readonly [T, T, T, T];
 export type ShownHand = Hand | number;
 
 export interface TableView {
+  /** Each tile's `seat` is the table's own, as every seat here. */
   readonly line: readonly PlacedTile[];
   /** Index in `line` of the round's first tile (0 for an empty line). */
   readonly first: number;

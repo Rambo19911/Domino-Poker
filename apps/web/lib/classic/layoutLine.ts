@@ -1,4 +1,4 @@
-import type { Pip, PlacedTile } from "@domino-poker/core/classic";
+import type { Pip, PlacedTile, Seat } from "@domino-poker/core/classic";
 
 /**
  * Where each tile of the line lies on the table: the prototype's snake
@@ -33,10 +33,15 @@ export interface Spot {
   readonly lying: boolean;
 }
 
-/** A tile of the line: `first` is the left half of a lying tile or the top half of a standing one. */
-export interface TileSpot extends Spot {
+/** A tile's numbers where it lies: `first` is the left half of a lying tile or the top half of a standing one. */
+interface FaceSpot extends Spot {
   readonly first: Pip;
   readonly second: Pip;
+}
+
+/** A tile of the line, and the seat that played it if the line says so. */
+export interface TileSpot extends FaceSpot {
+  readonly seat?: Seat | undefined;
 }
 
 /** The two places the next tile can go: beside the left end and beside the right end. */
@@ -111,7 +116,7 @@ function snake(tiles: readonly PlacedTile[], first: number, box: LineBox, tile: 
   const start = tiles[first]!;
   const double = start.left === start.right;
   const half = double ? tile / 2 : tile;
-  const anchor: TileSpot = { cx, cy: mid, lying: !double, first: start.left, second: start.right };
+  const anchor: FaceSpot = { cx, cy: mid, lying: !double, first: start.left, second: start.right };
   const right = arm(
     tiles.slice(first + 1).map((t) => ({ near: t.left, far: t.right })),
     { x: cx + half, row: 0, dir: 1, corner: null },
@@ -127,14 +132,14 @@ function snake(tiles: readonly PlacedTile[], first: number, box: LineBox, tile: 
   );
   return {
     tile,
-    spots: [...left.spots.reverse(), anchor, ...right.spots],
+    spots: [...left.spots.reverse(), anchor, ...right.spots].map((spot, i) => ({ ...spot, seat: tiles[i]!.seat })),
     ends: { left: left.slot, right: right.slot }
   };
 }
 
 /** One arm of the line, from the first tile outwards, and the slot after its last tile. */
-function arm(links: readonly Link[], from: Walk, table: Table): { spots: TileSpot[]; slot: Spot } {
-  const spots: TileSpot[] = [];
+function arm(links: readonly Link[], from: Walk, table: Table): { spots: FaceSpot[]; slot: Spot } {
+  const spots: FaceSpot[] = [];
   let walk = from;
   for (const link of links) {
     const placed = place(link, walk, table);
@@ -152,7 +157,7 @@ function arm(links: readonly Link[], from: Walk, table: Table): { spots: TileSpo
  * would hit it); if not, it is the corner: it stands under the last half of the row's
  * last tile, and the arm moves to the next row.
  */
-function place(link: Link, walk: Walk, table: Table): { spot: TileSpot; walk: Walk } {
+function place(link: Link, walk: Walk, table: Table): { spot: FaceSpot; walk: Walk } {
   const { tile, gap, mid, box, turn } = table;
   const rowY = mid + walk.row * (3 * tile + 2 * gap);
   const { dir } = walk;
@@ -174,7 +179,7 @@ function place(link: Link, walk: Walk, table: Table): { spot: TileSpot; walk: Wa
 }
 
 /** The tile's numbers on its halves: the near number first when the tile points right (down). */
-function halves(link: Link, nearFirst: boolean, spot: Spot): TileSpot {
+function halves(link: Link, nearFirst: boolean, spot: Spot): FaceSpot {
   return nearFirst ? { ...spot, first: link.near, second: link.far } : { ...spot, first: link.far, second: link.near };
 }
 

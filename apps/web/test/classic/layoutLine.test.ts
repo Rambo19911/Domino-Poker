@@ -110,6 +110,11 @@ describe("layoutLine: the line snakes across the centre of the table", () => {
     expect(after!.cx).toBeGreaterThan(672.5);
   });
 
+  it("says of each spot whose tile lies there, and nothing where the line does not", () => {
+    const line = [t(1, 2), { ...t(2, 5), seat: 3 as const }, { ...t(5, 5), seat: 0 as const }, t(5, 6), { ...t(6, 3), seat: 1 as const }];
+    expect(layoutLine(line, 2, WIDE).spots.map((spot) => spot.seat)).toEqual([undefined, 3, 0, undefined, 1]);
+  });
+
   it("reads correctly: where two tiles meet, they show the same number, and each end slot touches its end", () => {
     for (const line of LINES) {
       for (const step of line.steps) {

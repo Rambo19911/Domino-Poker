@@ -19,25 +19,43 @@ export interface TileChoice {
 export interface TileLook {
   readonly marks: readonly TileMark[];
   /** `undefined`: the standard tile. */
-  readonly material: { readonly name: string; readonly shift: Shift } | undefined;
+  readonly material: TileMaterial | undefined;
 }
 
-/** Where the material's picture lies under the tile, in pixels. */
-interface Shift {
+export interface TileMaterial {
+  readonly name: string;
+  /** Which part of the material's picture the tile shows: how far along the room the picture has to move, from 0 to 1. */
+  readonly part: Place;
+  /** The same for a tile of Domino Poker's size: where the picture lies under it, in pixels. */
+  readonly shift: Place;
+}
+
+interface Place {
   readonly x: number;
   readonly y: number;
 }
 
 /** `tileLook` for the reader at this screen, who may have chosen to see all tiles the same: then every one is the standard tile. */
 export function useTileLook(tile: DominoTile, state: TileState, choice: TileChoice | undefined): TileLook {
+  return { marks: marksOf(tile, state), material: useTileMaterial(tile, choice) };
+}
+
+/** Only what the tile is made of, for the reader at this screen: for Classic Domino, whose tiles have no rank to show. */
+export function useTileMaterial(tile: DominoTile, choice: TileChoice | undefined): TileMaterial | undefined {
   const uniform = useUniformTiles();
-  return tileLook(tile, state, uniform && choice?.onShow !== true ? undefined : choice);
+  return tileMaterial(tile, uniform && choice?.onShow !== true ? undefined : choice);
 }
 
 /** How a face-up tile is drawn, layer by layer: the same for everyone who sees it. */
 export function tileLook(tile: DominoTile, state: TileState, choice: TileChoice | undefined): TileLook {
+  return { marks: marksOf(tile, state), material: tileMaterial(tile, choice) };
+}
+
+function tileMaterial(tile: DominoTile, choice: TileChoice | undefined): TileMaterial | undefined {
   const name = materialName(choice?.material);
-  return { marks: marksOf(tile, state), material: name === undefined ? undefined : { name, shift: shiftOf(tile) } };
+  if (name === undefined) return undefined;
+  const part = partOf(tile);
+  return { name, part, shift: { x: -Math.round(part.x * ROOM.x), y: -Math.round(part.y * ROOM.y) } };
 }
 
 function marksOf(tile: DominoTile, state: TileState): readonly TileMark[] {
@@ -60,8 +78,8 @@ const ROOM = { x: 110, y: 46 } as const;
  * printed seven times. The two steps are those of the plane's golden ratio: they spread any
  * number of points evenly.
  */
-function shiftOf(tile: DominoTile): Shift {
+function partOf(tile: DominoTile): Place {
   const { side1: low, side2: high } = normalizeTile(tile);
   const place = (high * (high + 1)) / 2 + low;
-  return { x: -Math.round(((place * 0.7549) % 1) * ROOM.x), y: -Math.round(((place * 0.5698) % 1) * ROOM.y) };
+  return { x: (place * 0.7549) % 1, y: (place * 0.5698) % 1 };
 }

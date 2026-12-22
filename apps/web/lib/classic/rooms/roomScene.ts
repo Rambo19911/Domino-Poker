@@ -99,7 +99,7 @@ function lineView(table: HeldTable, result: RoundResult | null, passing: Seat | 
   const line = result === null ? (game.phase as Playing).line : result.line;
   const turnSeat = passing ?? (game.phase.kind === "playing" ? game.phase.turn : null);
   return {
-    line: line.tiles,
+    line: line.tiles.map((tile) => (tile.seat === undefined ? tile : { ...tile, seat: tableSeat(tile.seat, you) })),
     first: line.first,
     last: shownAsPlayed ? lastPlayedAt(table.lastEnd, line.tiles.length) : null,
     hands: turned(handsOf(table), you),

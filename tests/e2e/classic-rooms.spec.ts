@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { Client } from "pg";
 
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { serverOrigin } from "./ports";
@@ -14,6 +15,8 @@ import { serverOrigin } from "./ports";
 // And an owner who leaves the match: a bot plays their seat, the one who stays sees
 // the match's result with no owner to wait for, and the room closes by itself (J14).
 // A bot's circle at the table holds the robot of the rooms' list, clear of its name.
+// And two people whose tiles are of different materials: the line shows each tile in what
+// the one who played it chose, on both screens, to one who comes halfway and after a reload.
 // Run with CLASSIC_E2E=1 and E2E_DATABASE_URL (see playwright.config.ts).
 //
 // The server lets one address register five accounts an hour, for the whole run: these
@@ -331,4 +334,84 @@ test("the owner leaves the match: a bot plays their seat, the one who stays sees
   await owner.getByRole("button", { name: "Create room" }).first().click();
   await owner.getByRole("button", { name: "Create", exact: true }).click();
   await expect(owner.getByText("Waiting for 3 more players")).toBeVisible();
+});
+
+/** The account buys a material with coins it is given here, and chooses it. */
+async function wearMaterial(request: import("@playwright/test").APIRequestContext, one: Account, material: string): Promise<void> {
+  const database = new Client({ connectionString: process.env.E2E_DATABASE_URL! });
+  await database.connect();
+  const { rowCount } = await database.query("UPDATE coin_balances SET balance = balance + 2000000 WHERE user_id = (SELECT id FROM users WHERE username = $1)", [one.name]);
+  await database.end();
+  expect(rowCount).toBe(1);
+  const headers = { authorization: `Bearer ${one.token}` };
+  const bought = await request.post(`${serverOrigin}/store/buy`, { headers, data: { itemId: material } });
+  expect(bought.ok(), `buy failed: ${bought.status()} ${await bought.text()}`).toBe(true);
+  const worn = await request.put(`${serverOrigin}/store/loadout`, { headers, data: { loadout: { material } } });
+  expect(worn.ok(), `wear failed: ${worn.status()} ${await worn.text()}`).toBe(true);
+}
+
+/** The tiles of a part of the page, smaller number first, each with what it is made of. */
+const madeOf = (page: Page, selector: string): Promise<Record<string, string>> =>
+  page.locator(`${selector} .classicTile`).evaluateAll((tiles) =>
+    Object.fromEntries(tiles.map((tile) => [(tile as HTMLElement).dataset.tile!.split("-").sort().join("-"), (tile as HTMLElement).dataset.mat ?? "standard"]))
+  );
+
+test("two people with tiles of different materials see each tile of the line in what its player chose, and so does one who comes halfway", async ({ browser, request }) => {
+  const anna = await account(request, "anna");
+  const ben = await account(request, "ben");
+  await wearMaterial(request, anna, "mat.jade");
+  await wearMaterial(request, ben, "mat.marble");
+  const owner = await player(browser, COMPUTER, anna.token);
+  const phone = await player(browser, PHONE, ben.token);
+  const roomName = `${anna.name}'s room`;
+
+  await owner.getByRole("button", { name: "Create room" }).first().click();
+  await owner.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(owner.getByText("Waiting for 3 more players")).toBeVisible();
+  // The second person is at the room's third seat: the table is turned for them.
+  await phone.getByRole("listitem", { name: roomName }).getByRole("button", { name: "Sit at seat 3" }).click();
+  await expect(phone.getByRole("button", { name: "Leave room" })).toBeVisible();
+  await owner.getByRole("button", { name: "Add a bot at seat 2" }).click();
+  await owner.getByRole("button", { name: "Add a bot at seat 4" }).click();
+  await expect(owner.locator(".classicLine .classicTile").first()).toBeVisible({ timeout: 30_000 });
+
+  // The hands as they are dealt, each in its owner's material. 6-6 is laid by itself: by the one who then holds six.
+  const hands = { jade: await madeOf(owner, ".classicHand"), marble: await madeOf(phone, ".classicHand") };
+  for (const [material, hand] of Object.entries(hands)) {
+    expect(Object.keys(hand).length).toBeGreaterThanOrEqual(6);
+    expect(new Set(Object.values(hand))).toEqual(new Set([material]));
+  }
+  const opener = Object.entries(hands).find(([, hand]) => Object.keys(hand).length === 6)?.[0] ?? "standard";
+  const chosenFor = (tile: string) => (tile === "6-6" ? opener : tile in hands.jade ? "jade" : tile in hands.marble ? "marble" : "standard");
+
+  // On until the line has tiles of both and of the bots, or the first round is over.
+  const deadline = Date.now() + 3 * 60_000;
+  const lineOf = (page: Page) => madeOf(page, ".classicLine");
+  let line: Record<string, string> = {};
+  while (Object.keys(line).length < 9 && (await owner.locator(".classicVerdict").count()) === 0) {
+    expect(Date.now(), "the line grew in time").toBeLessThan(deadline);
+    for (const page of [owner, phone]) await playIfMyTurn(page);
+    await owner.waitForTimeout(300);
+    line = await lineOf(owner);
+  }
+  const right = (seen: Record<string, string>) => expect(seen).toEqual(Object.fromEntries(Object.keys(seen).map((tile) => [tile, chosenFor(tile)])));
+  expect(new Set(Object.values(line))).toEqual(new Set(["jade", "marble", "standard"]));
+  right(line);
+  right(await lineOf(phone));
+
+  // One who comes only now, and one who loads the page anew, are told the same.
+  const watcher = await player(browser, PHONE, null);
+  await watcher.getByRole("listitem", { name: roomName }).getByRole("button", { name: "Watch" }).click();
+  await phone.reload();
+  for (const page of [watcher, phone]) {
+    await expect.poll(async () => Object.keys(await lineOf(page)).length).toBeGreaterThanOrEqual(9);
+    const seen = await lineOf(page);
+    right(seen);
+    expect(Object.keys(seen)).toEqual(expect.arrayContaining(Object.keys(line)));
+  }
+  const shots = process.env.CLASSIC_TILE_SHOTS_DIR;
+  if (shots !== undefined) for (const [name, page] of Object.entries({ owner, phone, watcher })) await page.screenshot({ path: `${shots}/real-${name}.png` });
+
+  await owner.getByRole("button", { name: "Close room" }).first().click();
+  await owner.getByRole("dialog").getByRole("button", { name: "Close room" }).click();
 });

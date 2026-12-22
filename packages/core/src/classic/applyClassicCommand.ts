@@ -184,7 +184,7 @@ function commitPlay(
     ...earlier,
     { type: "PLAYED", seat, tile: play.tile, end: play.end, source }
   ];
-  const next: PlayingPhase = { ...phase, hands, line: placeTile(phase.line, play), passesInRow: 0 };
+  const next: PlayingPhase = { ...phase, hands, line: placeTile(phase.line, play, seat), passesInRow: 0 };
   if (hand.length === 0) {
     return finishRound(state, next, { kind: "out", winner: seat, gain: roundGain(hands, seat), hands, line: next.line }, events);
   }

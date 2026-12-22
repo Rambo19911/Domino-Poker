@@ -4,8 +4,8 @@ import type { SpMatch } from "../../lib/classic/spMatch";
 
 /** A tile as the engine holds it in a hand. */
 export const tile = (side1: number, side2: number) => ({ side1, side2 }) as Tile;
-/** A tile as it lies in the line. */
-export const placed = (left: number, right: number) => ({ left, right }) as PlacedTile;
+/** A tile as it lies in the line; `seat`: who played it, unless the line does not say. */
+export const placed = (left: number, right: number, seat?: Seat) => ({ left, right, ...(seat === undefined ? {} : { seat }) }) as PlacedTile;
 
 export interface PlayingSetup {
   readonly hands: readonly [Hand, Hand, Hand, Hand];

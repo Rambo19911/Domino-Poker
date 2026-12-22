@@ -8,6 +8,7 @@ import { ClassicTable } from "../../components/classic/ClassicTable";
 import { spStep, type SpAction, type SpMatch } from "../../lib/classic/spMatch";
 import { classicTexts } from "../../lib/classic/texts";
 import { getAppStrings } from "../../lib/i18n";
+import { setUniformTiles } from "../../lib/uniformTiles";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { blocking, goingOut, humanToPlay, midRound, placed, tile } from "./fixtures";
 
@@ -102,6 +103,52 @@ describe("ClassicTable: the frame the player wears", () => {
     cleanup();
     render(<Table initial={over} me={{ ...GOLD, loadout: undefined }} />);
     expect(written()).toEqual(["Marta", "Rookie", expect.stringMatching(/^\+\d+$/u)]);
+  });
+});
+
+describe("ClassicTable: what the player's tiles are made of", () => {
+  const ME = { name: "Marta", avatarUrl: null, title: null, loadout: { material: "mat.jade" } };
+  /** Each tile of a part of the table, with what it is made of and its state. */
+  const made = (selector: string) => [...document.querySelectorAll<HTMLElement>(`${selector} .classicTile`)].map((one) => `${one.dataset.tile} ${one.dataset.mat ?? "standard"} ${one.dataset.st ?? ""}`.trim());
+  const HAND = ".classicHand";
+
+  it("is seen in the hand on the player's turn: the tiles that fit as they are, one that does not greyed, the one picked still marked", () => {
+    render(<Table initial={humanToPlay()} me={ME} />);
+    expect(made(HAND)).toEqual(["0-0 jade off", "0-3 jade open", "3-5 jade open", "5-6 jade open"]);
+    click("Play 3-5");
+    expect(made(HAND)).toEqual(["0-0 jade off", "0-3 jade open", "3-5 jade pick", "5-6 jade open"]);
+  });
+
+  it("stays in the line on the tile the player lays, and the hand then waits in it; a tile that says nothing of who played it is a standard one", () => {
+    render(<Table initial={humanToPlay()} me={ME} />);
+    click("Play 5-6");
+    expect(made(".classicLine")).toEqual(["3-1 standard", "1-5 standard", "5-6 jade open"]);
+    expect(made(HAND)).toEqual(["0-0 jade wait", "0-3 jade wait", "3-5 jade wait"]);
+  });
+
+  it("is on the player's open hand at the round's end, and not on the bots' hands or tiles", () => {
+    const line = [placed(3, 1, 1), placed(1, 5, 0)];
+    const round = blocking([tile(2, 2)]);
+    const { phase } = round.game;
+    if (phase.kind !== "playing") throw new Error("expected a round in play");
+    const over = play({ ...round, game: { ...round.game, phase: { ...phase, line: { tiles: line, first: 0 } } } }, { type: "tap", tile: tile(0, 3) }, ...Array.from({ length: 4 }, () => ({ type: "passShown" }) as SpAction));
+    render(<Table initial={over} me={ME} />);
+    expect(made(".classicLine")).toEqual(["0-3 jade open", "3-1 standard", "1-5 jade open"]);
+    expect([...document.querySelectorAll<HTMLElement>(".classicOpen")].map((one) => `${one.dataset.tile} ${one.dataset.mat ?? "standard"}`).sort()).toEqual(["1-6 standard", "2-2 standard", "2-4 standard", "4-4 standard", "4-6 standard", "6-6 jade"]);
+  });
+
+  it("is not on the two ends in the side panel, which are no one's tiles", () => {
+    render(<Table initial={humanToPlay()} me={ME} />);
+    expect(document.querySelector(".classicEnds")!.querySelectorAll("[data-mat]")).toHaveLength(0);
+  });
+
+  it("is on no tile for a player who chose to see all tiles the same", () => {
+    const { container } = render(<Table initial={humanToPlay()} me={ME} />);
+    const plain = render(<Table initial={humanToPlay()} me={{ ...ME, loadout: undefined }} />).container.innerHTML;
+    expect(container.innerHTML).not.toBe(plain);
+    act(() => setUniformTiles(true));
+    expect(container.innerHTML).toBe(plain);
+    act(() => setUniformTiles(false));
   });
 });
 

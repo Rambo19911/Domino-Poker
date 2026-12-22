@@ -196,7 +196,8 @@ export type ClassicRoomSummary = z.infer<typeof roomSummary>;
 // ---- the match at the table (slice 6c) ----
 
 const tile = z.object({ side1: pip, side2: pip });
-const placedTile = z.object({ left: pip, right: pip });
+/** `seat`: who played it, as the room's seats run; a server from before it was told does not send it. */
+const placedTile = z.object({ left: pip, right: pip, seat: seat.optional() });
 /** `first`: where in `tiles` the round's first tile lies (0 for an empty line), so every client draws the line the same. */
 const line = z
   .object({ tiles: z.array(placedTile).readonly(), first: z.number().int().min(0) })

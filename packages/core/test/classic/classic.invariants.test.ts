@@ -67,6 +67,8 @@ interface Tracker {
   passes: number;
   /** Raunda pirmais noliktais kauliņš; `null`, kamēr virkne tukša. */
   opened: string | null;
+  /** Who played which tile in this round, as the events tell it. */
+  readonly players: Map<string, Seat>;
 }
 
 interface Stats {
@@ -102,6 +104,7 @@ function checkStep(before: ClassicState | null, after: ClassicState, events: rea
         tracker.expected = event.lead;
         tracker.passes = 0;
         tracker.opened = null;
+        tracker.players.clear();
         tracker.rounds += 1;
         if (event.round !== after.round) fail("ROUND_STARTED round differs from state round");
         break;
@@ -112,7 +115,10 @@ function checkStep(before: ClassicState | null, after: ClassicState, events: rea
         tracker.expected = next(event.seat);
         tracker.passes = event.type === "PASSED" ? tracker.passes + 1 : 0;
         if (event.type === "PLAYED" && event.source === "timeout") stats.timeouts += 1;
-        if (event.type === "PLAYED") tracker.opened ??= key(event.tile);
+        if (event.type === "PLAYED") {
+          tracker.opened ??= key(event.tile);
+          tracker.players.set(key(event.tile), event.seat);
+        }
         if (event.type === "PASSED") {
           stats.passes += 1;
           // Pass notiek tikai tad, ja rokā nav neviena kauliņa, kas der kādā galā.
@@ -142,6 +148,12 @@ function checkStep(before: ClassicState | null, after: ClassicState, events: rea
   const opening = line.tiles[line.first];
   const marked = opening === undefined ? null : key({ side1: opening.left, side2: opening.right });
   if (marked !== tracker.opened || (line.tiles.length === 0 && line.first !== 0)) fail(`line.first ${line.first} is not the round's first tile ${tracker.opened}`);
+
+  // Every tile of the line says who played it.
+  for (const p of line.tiles) {
+    const player = tracker.players.get(key({ side1: p.left, side2: p.right }));
+    if (p.seat === undefined || p.seat !== player) fail(`tile ${p.left}-${p.right} says seat ${p.seat}, played by ${player}`);
+  }
 
   // Spēle beidzas tieši tad, kad kāda kopsumma ≥ mērķis.
   if ((after.phase.kind === "matchOver") !== after.totals.some((t) => t >= after.target)) {
@@ -245,7 +257,7 @@ function runGame(index: number, stats: Stats): void {
   try {
     const start = startClassicMatch({ seed, target });
     if (!start.ok) fail("the match did not start");
-    const tracker: Tracker = { expected: null, rounds: 0, passes: 0, opened: null };
+    const tracker: Tracker = { expected: null, rounds: 0, passes: 0, opened: null, players: new Map() };
     checkStep(null, start.state, start.events, tracker, stats);
     let state = start.state;
     const accepted: unknown[] = [];

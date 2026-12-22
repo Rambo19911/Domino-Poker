@@ -34,6 +34,25 @@
   height: 1em;
 }
 
+/* Of a material (tiles.css): Domino Poker's tile at this tile's size, so its picture, the
+   last layer of the face, is as many times smaller as the tile is. The light is not: it
+   falls on a lying tile from the same side. */
+.classicTile:where([data-mat]) {
+  background-size: auto, auto, 2.375em;
+  box-shadow:
+    inset 0 max(0.5px, 0.0125em) 0 var(--m-hi),
+    inset 0 -0.025em 0.04em rgb(var(--shadow-rgb) / 0.33),
+    0 0.05em 0.13em rgb(var(--shadow-rgb) / 0.45);
+}
+
+.classicTile:where([data-mat="jade"], [data-mat="crystal"]) {
+  background-size: auto, auto, auto, 2.375em;
+}
+
+.classicTile:where([data-mat="gold"]) {
+  background-size: auto;
+}
+
 .classicDivider {
   width: 100%;
   height: max(1px, 0.035em);
@@ -241,7 +260,7 @@
   cursor: default;
 }
 
-.classicHandTile.cant .classicTile {
+.classicHandTile.cant .classicTile:where(:not([data-mat])) {
   border-color: rgb(var(--border-rgb) / 0.9);
   background: linear-gradient(135deg, #b9bcba, #6f7572);
   box-shadow: none;

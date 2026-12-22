@@ -160,7 +160,7 @@ describe("a whole match at the table (04, row 6c)", () => {
 });
 
 describe("one who comes to the table halfway (6e)", () => {
-  it("is told what those who saw it all know: where the round's first tile lies in the line, and how each earlier round ended", async () => {
+  it("is told what those who saw it all know: where the round's first tile lies in the line, who played each tile, and how each earlier round ended", async () => {
     const world = new ClassicWorld({ tables: "live", seeds: () => "halfway-1" });
     const [ann] = await world.connectAll(["ann"]);
     const roomId = await world.roomOf(ann!, 0, 300);
@@ -191,6 +191,11 @@ describe("one who comes to the table halfway (6e)", () => {
     const first = line!.tiles[line!.first]!;
     expect(opened).toMatchObject({ type: "PLAYED" });
     expect([first.left, first.right].sort()).toEqual(opened?.type === "PLAYED" ? [opened.tile.side1, opened.tile.side2].sort() : []);
+    // Each tile is the one's who was seen to play it, counted in the room's seats for whoever looks.
+    const tileKey = (a: number, b: number) => [a, b].sort().join("-");
+    const played = new Map(sinceRound.flatMap((event) => (event.type === "PLAYED" ? [[tileKey(event.tile.side1, event.tile.side2), event.seat] as const] : [])));
+    expect(line!.tiles.map((tile) => tile.seat)).toEqual(line!.tiles.map((tile) => played.get(tileKey(tile.left, tile.right))));
+    expect(new Set(line!.tiles.map((tile) => tile.seat)).size).toBeGreaterThan(2);
     expect(seen.table.gains.map(({ round, kind }) => ({ round, kind }))).toEqual(endings);
   });
 });

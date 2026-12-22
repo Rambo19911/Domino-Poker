@@ -125,14 +125,17 @@
   );
 }
 
-/* A tile of a material (`lib/tileLook.ts`; what each is made of: tokens.css). The game's
-   state lies over it, as the edge and a line inside it: never the face or the pips, which
-   would no longer be read against each other. */
-.dominoTile[data-mat] {
+/* A tile of a material (`lib/tileLook.ts`; what each is made of: tokens.css), in either
+   game. The game's state lies over it, as the edge and a line inside it: never the face
+   or the pips, which would no longer be read against each other. */
+:is(.dominoTile, .classicTile)[data-mat] {
   --domino-border: var(--m-edge);
   --domino-surface: var(--m-face);
   --domino-pips: var(--m-pip);
   background-blend-mode: var(--m-blend, normal);
+}
+
+.dominoTile[data-mat] {
   box-shadow:
     inset 0 1px 0 var(--m-hi),
     inset 0 -2px 3px rgb(var(--shadow-rgb) / 0.33),
@@ -155,12 +158,12 @@
 
 /* Without any colour: that tells it from the dark materials, which are as dark when they may
    be played. No darker than this, or its pips could not be counted. */
-.dominoTile:where([data-mat])[data-st~="off"] {
+:is(.dominoTile, .classicTile):where([data-mat])[data-st~="off"] {
   filter: grayscale(1) brightness(0.7);
 }
 
 /* The hand waits: still what its player chose, only quieter, so that the turn is seen to come. */
-.dominoTile:where([data-mat])[data-st~="wait"] {
+:is(.dominoTile, .classicTile):where([data-mat])[data-st~="wait"] {
   filter: brightness(0.85);
 }
 

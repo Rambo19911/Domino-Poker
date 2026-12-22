@@ -34,6 +34,8 @@ export interface Play {
 export interface PlacedTile {
   readonly left: Pip;
   readonly right: Pip;
+  /** The seat that played it. Missing in a line from before tiles said it, and in one a bot only thinks of. */
+  readonly seat?: Seat | undefined;
 }
 
 /** Virkne no kreisā gala uz labo; tukša tikai pirms raunda pirmā gājiena. */

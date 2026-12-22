@@ -94,6 +94,24 @@ describe("the Classic protocol: the match at the table", () => {
     expect(refused({ tiles: [], first: 1 })).toBe(true);
   });
 
+  it("the line says who played each tile, and a tile that does not say is taken as before", () => {
+    const { state } = started();
+    const table = seatView(state, 0);
+    const stateOf = (tiles: unknown) => ({ type: "CLASSIC_STATE", roomId: "r", serverNow: 1, you: 0, table: { ...table, phase: { ...table.phase, line: { tiles, first: 0 } } } });
+    const linePlayed = (message: unknown) => {
+      const parsed = parse(message);
+      return parsed.type === "CLASSIC_STATE" && parsed.table.phase.kind === "playing" && parsed.table.phase.line.tiles;
+    };
+    const mixed = [{ left: 6, right: 6, seat: 3 }, { left: 6, right: 2 }];
+    expect(linePlayed(stateOf(mixed))).toEqual(mixed);
+    expect(linePlayed(stateOf([{ left: 6, right: 2 }]))).toEqual([{ left: 6, right: 2 }]);
+    // Of the real match: the opening tile is the one of the seat that led.
+    const { phase } = state;
+    expect(phase.kind === "playing" && linePlayed(stateOf(phase.line.tiles))).toEqual([{ left: 6, right: 6, seat: phase.kind === "playing" && phase.lead }]);
+    // A field a client does not know, as `seat` is to one that is still open from before, is dropped and the table is drawn.
+    expect(linePlayed(stateOf([{ left: 6, right: 6, seat: 3, ofTomorrow: true }]))).toEqual([{ left: 6, right: 6, seat: 3 }]);
+  });
+
   it("each finished round's gain says how the round ended", () => {
     const { state } = roundOver();
     const { turnClock: _clock, ...table } = seatView(state, 0);

@@ -5,6 +5,7 @@ import type { Person, SeatLook, ShownHand, Verdict } from "../../lib/classic/sce
 import { stackRects, type BotSeatPlace, type Rect, type Stack } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
 import { backArt } from "../../lib/store/shopArt";
+import type { TileChoice } from "../../lib/tileLook";
 import { BotMark } from "../cup/BotMark";
 import { HiddenTile } from "../DominoTileView";
 import { AutoPlayMark } from "../mp/AutoPlayMark";
@@ -102,8 +103,8 @@ export function seatChip({
   );
 }
 
-/** A hand's tiles face up, in a stack's places. */
-export function OpenTiles({ hand, stack }: { readonly hand: Hand; readonly stack: Stack }) {
+/** A hand's tiles face up, in a stack's places, made of what its owner chose (`look`). */
+export function OpenTiles({ hand, stack, look }: { readonly hand: Hand; readonly stack: Stack; readonly look: TileChoice | undefined }) {
   return stackRects(stack, hand.length).map((r, i) => {
     const tile = hand[i]!;
     return (
@@ -113,6 +114,7 @@ export function OpenTiles({ hand, stack }: { readonly hand: Hand; readonly stack
         first={tile.side1}
         second={tile.side2}
         lying={stack.lying}
+        look={look}
         size={stack.lying ? r.h : r.w}
         style={{ left: r.x, top: r.y }}
       />
@@ -166,7 +168,7 @@ export function OtherSeat({
   return (
     <div className="classicSeat" data-seat={seat}>
       <Profile look={look} place={place.profile} phone={phone} active={active} chip={chip} count={phone && !faceUp ? countOf(hand) : null} />
-      {faceUp ? <OpenTiles hand={hand} stack={place.open} /> : stackRects(place.backs, countOf(hand)).map((r, i) => <ClassicBack key={i} back={look.person.loadout?.back} place={r} phone={phone} />)}
+      {faceUp ? <OpenTiles hand={hand} stack={place.open} look={look.person.loadout} /> : stackRects(place.backs, countOf(hand)).map((r, i) => <ClassicBack key={i} back={look.person.loadout?.back} place={r} phone={phone} />)}
     </div>
   );
 }
