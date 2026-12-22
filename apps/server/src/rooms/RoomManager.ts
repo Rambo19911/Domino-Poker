@@ -556,9 +556,7 @@ export class RoomManager {
 
   getRoomView(roomId: string): RoomView {
     const view = this.lobby.getRoomView(roomId);
-    if (this.resolveSeatProfile === undefined) {
-      return view;
-    }
+    const engine = this.engines.get(roomId);
     // Fāze 4: bagātinām cilvēku sēdvietas ar reģistrētā spēlētāja profilu (avatars/
     // tituls) un pārrakstām publisko displayId ar username (atrisinot Fāzes 2 robu).
     // clientId nāk no iekšējā Room (publiskais skats to neatklāj). Anonīmiem/botiem nekas.
@@ -567,14 +565,16 @@ export class RoomManager {
       ...view,
       seats: view.seats.map((seat) => {
         if (seat.kind !== "human") return seat;
+        const hintsUsed = engine?.hintsUsedThisRound(corePlayerIdForSeat(seat.index)) ?? 0;
+        const played = hintsUsed > 0 ? { ...seat, hintsUsed } : seat;
         const clientId = internal.seats[seat.index]?.playerId;
         const profile = clientId !== undefined ? this.resolveSeatProfile?.(clientId) : undefined;
-        if (profile === undefined) return seat;
+        if (profile === undefined) return played;
         // Rangu badge aprēķina svaigi (mainīgs); iekļauj TIKAI ja definēts, lai
         // nepievienotu `rankBadge: undefined` (drošs pret strict-equality testiem).
         const rankBadge = clientId !== undefined ? this.resolveRankBadge?.(clientId) : undefined;
         return {
-          ...seat,
+          ...played,
           displayId: profile.username,
           avatar: profile.avatar,
           title: profile.title,
@@ -897,6 +897,16 @@ export class RoomManager {
     }
     const corePlayerId = this.corePlayerIdForClient(roomId, clientId);
     return engine.requestHint(corePlayerId, turnId, requestId, perRound);
+  }
+
+  /** How many hints the player has used in the round being played. */
+  hintsUsedBy(roomId: string, clientId: string): number {
+    return this.engines.get(roomId)?.hintsUsedThisRound(this.corePlayerIdForClient(roomId, clientId)) ?? 0;
+  }
+
+  /** Drops the hint counts of a round that is over; true if there were any, which the table was shown. */
+  dropPastHints(roomId: string): boolean {
+    return this.engines.get(roomId)?.dropPastHints() ?? false;
   }
 
   /** Reconnect: personalizēts snapshot tikai istabas dalībniekam. */

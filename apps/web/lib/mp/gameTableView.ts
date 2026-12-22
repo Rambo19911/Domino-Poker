@@ -41,6 +41,8 @@ export interface MpTableSeat {
   readonly rankBadge: RankBadgeId | undefined;
   /** What the player wears; missing for bots, guests and at tables that do not send it. */
   readonly loadout?: PublicLoadout | undefined;
+  /** The Sage's hints the player has used this round; missing for none and at tables that do not send it. */
+  readonly hintsUsed?: number | undefined;
   readonly isViewer: boolean;
   readonly isAI: boolean;
   readonly isHost: boolean;
@@ -152,6 +154,7 @@ export function toGameTableView(
   const titleBySeat = new Map<number, TitleId | undefined>();
   const rankBadgeBySeat = new Map<number, RankBadgeId | undefined>();
   const loadoutBySeat = new Map<number, PublicLoadout | undefined>();
+  const hintsUsedBySeat = new Map<number, number | undefined>();
   const hostSeats = new Set<number>();
   for (const seat of room?.seats ?? []) {
     displayIdBySeat.set(seat.index, seat.displayId);
@@ -159,6 +162,7 @@ export function toGameTableView(
     titleBySeat.set(seat.index, seat.title);
     rankBadgeBySeat.set(seat.index, seat.rankBadge);
     loadoutBySeat.set(seat.index, seatLoadout(seat));
+    hintsUsedBySeat.set(seat.index, seat.hintsUsed);
     if (seat.isHost) hostSeats.add(seat.index);
   }
 
@@ -171,6 +175,7 @@ export function toGameTableView(
       title: player.isAI ? undefined : titleBySeat.get(player.seatIndex),
       rankBadge: player.isAI ? undefined : rankBadgeBySeat.get(player.seatIndex),
       loadout: player.isAI ? undefined : loadoutBySeat.get(player.seatIndex),
+      hintsUsed: player.isAI ? undefined : hintsUsedBySeat.get(player.seatIndex),
       isViewer: player.playerId === snapshot.viewerPlayerId,
       isAI: player.isAI,
       isHost: hostSeats.has(player.seatIndex),

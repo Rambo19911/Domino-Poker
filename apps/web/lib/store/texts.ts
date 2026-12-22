@@ -1,6 +1,6 @@
 import type { SeasonId } from "@domino-poker/shared";
 
-import type { Locale } from "../i18n";
+import { defaultLocale, isLocale, type Locale } from "../i18n";
 import { en } from "../locales/shop/en";
 import { lv } from "../locales/shop/lv";
 import { et } from "../locales/shop/et";
@@ -36,6 +36,12 @@ export function shopMessagesOf(locale: Locale): ShopMessages {
 
 export function shopTexts(locale: Locale): ShopTexts {
   return translator<ShopMessages>(locale, shopMessages[locale]);
+}
+
+/** What a screen reader says for the eye of The Sage at a player's seat. `localeCode` is the one the app's labels carry. */
+export function sageUsedText(localeCode: string, count: number): string {
+  const text = shopTexts(isLocale(localeCode) ? localeCode : defaultLocale);
+  return count === 1 ? text("sageUsedOne") : text("sageUsedOther", { count });
 }
 
 /** The month each season begins in, from 0. */

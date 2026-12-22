@@ -65,5 +65,8 @@ export const sk = {
   aboutSage2: "Dve nápovedy v každom kole. Len v hre Domino Poker. Ostatní pri stole vidia, keď nápovedu použijete.",
   aboutSage3: "Tri nápovedy v každom kole. Len v hre Domino Poker. Ostatní pri stole vidia, keď nápovedu použijete.",
   aboutSage4: "Po hre uvidíte svoje tri najväčšie chyby.",
-  aboutSage5: "Vaše hlášky, úspešnosť týždeň po týždni a výsledky proti každému botovi."
+  aboutSage5: "Vaše hlášky, úspešnosť týždeň po týždni a výsledky proti každému botovi.",
+
+  sageUsedOne: "The Sage použitý 1 raz v tomto kole",
+  sageUsedOther: "The Sage použitý {count} razy v tomto kole"
 } as const satisfies ShopMessages;

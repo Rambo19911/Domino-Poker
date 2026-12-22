@@ -65,5 +65,8 @@ export const no = {
   aboutSage2: "To hint hver runde. Bare i Domino Poker. De andre ved bordet ser når du bruker ett.",
   aboutSage3: "Tre hint hver runde. Bare i Domino Poker. De andre ved bordet ser når du bruker ett.",
   aboutSage4: "Etter et parti får du se dine tre største feil.",
-  aboutSage5: "Meldingene dine, seiersprosenten din uke for uke og resultatene dine mot hver bot."
+  aboutSage5: "Meldingene dine, seiersprosenten din uke for uke og resultatene dine mot hver bot.",
+
+  sageUsedOne: "Har brukt The Sage 1 gang denne runden",
+  sageUsedOther: "Har brukt The Sage {count} ganger denne runden"
 } as const satisfies ShopMessages;

@@ -65,5 +65,8 @@ export const es = {
   aboutSage2: "Dos pistas por ronda. Solo en Domino Poker. La mesa ve cuándo usas una.",
   aboutSage3: "Tres pistas por ronda. Solo en Domino Poker. La mesa ve cuándo usas una.",
   aboutSage4: "Tras una partida, verás tus tres mayores errores.",
-  aboutSage5: "Tus anuncios, tu porcentaje de victorias semana a semana y tus resultados contra cada bot."
+  aboutSage5: "Tus anuncios, tu porcentaje de victorias semana a semana y tus resultados contra cada bot.",
+
+  sageUsedOne: "Usó The Sage 1 vez en esta ronda",
+  sageUsedOther: "Usó The Sage {count} veces en esta ronda"
 } as const satisfies ShopMessages;

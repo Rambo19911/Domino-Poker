@@ -65,5 +65,8 @@ export const lv = {
   aboutSage2: "Divi padomi katrā raundā. Tikai spēlē Domino Poker. Pārējie pie galda redz, kad tu izmanto padomu.",
   aboutSage3: "Trīs padomi katrā raundā. Tikai spēlē Domino Poker. Pārējie pie galda redz, kad tu izmanto padomu.",
   aboutSage4: "Pēc spēles redzēsi savas trīs lielākās kļūdas.",
-  aboutSage5: "Tavi solījumi, uzvaru īpatsvars pa nedēļām un rezultāti pret katru botu."
+  aboutSage5: "Tavi solījumi, uzvaru īpatsvars pa nedēļām un rezultāti pret katru botu.",
+
+  sageUsedOne: "The Sage izmantots 1 reizi šajā raundā",
+  sageUsedOther: "The Sage izmantots {count} reizes šajā raundā"
 } as const satisfies ShopMessages;

@@ -291,11 +291,27 @@ export class RoomEngine {
    * novērojami ekvivalents "reset applyStartNextRound", nesasaistot kvotu ar komandu ceļu.
    */
   private syncHintRound(): void {
-    const round = this.state?.coreState.currentRound ?? -1;
+    const round = this.currentRound();
     if (round === this.hintRound) return;
     this.hintRound = round;
     this.hintsUsed.clear();
     this.hintRequests.clear();
+  }
+
+  private currentRound(): number {
+    return this.state?.coreState.currentRound ?? -1;
+  }
+
+  /** How many hints the player has used in the round being played. The counts kept may still be a past round's. */
+  hintsUsedThisRound(playerId: string): number {
+    return this.hintRound === this.currentRound() ? this.hintsUsed.get(playerId) ?? 0 : 0;
+  }
+
+  /** Drops the counts of a round that is over; true if there were any, which the table was shown. */
+  dropPastHints(): boolean {
+    const had = this.hintsUsed.size > 0;
+    this.syncHintRound();
+    return had && this.hintsUsed.size === 0;
   }
 
   /** Apstrādā komandu un logo rezultātu (MP atkļūdošanai; no-op, ja izslēgts). */

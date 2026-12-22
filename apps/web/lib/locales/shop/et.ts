@@ -65,5 +65,8 @@ export const et = {
   aboutSage2: "Kaks vihjet igas voorus. Ainult Domino Pokeris. Teised lauas näevad, kui vihjet kasutad.",
   aboutSage3: "Kolm vihjet igas voorus. Ainult Domino Pokeris. Teised lauas näevad, kui vihjet kasutad.",
   aboutSage4: "Pärast mängu näed oma kolme suurimat viga.",
-  aboutSage5: "Sinu pakkumised, võiduprotsent nädalate kaupa ja tulemused iga boti vastu."
+  aboutSage5: "Sinu pakkumised, võiduprotsent nädalate kaupa ja tulemused iga boti vastu.",
+
+  sageUsedOne: "The Sage'i kasutati selles ringis 1 kord",
+  sageUsedOther: "The Sage'i kasutati selles ringis {count} korda"
 } as const satisfies ShopMessages;

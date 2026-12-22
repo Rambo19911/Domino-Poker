@@ -65,5 +65,8 @@ export const lt = {
   aboutSage2: "Du patarimai kiekviename raunde. Tik Domino Poker žaidime. Kiti prie stalo mato, kai pasinaudoji patarimu.",
   aboutSage3: "Trys patarimai kiekviename raunde. Tik Domino Poker žaidime. Kiti prie stalo mato, kai pasinaudoji patarimu.",
   aboutSage4: "Po partijos pamatysi tris didžiausias savo klaidas.",
-  aboutSage5: "Tavo deklaracijos, pergalių procentas savaitė po savaitės ir rezultatai prieš kiekvieną botą."
+  aboutSage5: "Tavo deklaracijos, pergalių procentas savaitė po savaitės ir rezultatai prieš kiekvieną botą.",
+
+  sageUsedOne: "The Sage panaudotas 1 kartą šiame raunde",
+  sageUsedOther: "The Sage panaudotas {count} kartus šiame raunde"
 } as const satisfies ShopMessages;

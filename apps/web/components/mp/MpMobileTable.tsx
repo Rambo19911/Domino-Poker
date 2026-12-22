@@ -24,6 +24,7 @@ import { MobilePot } from "../MobilePot";
 import { MobileRoundCount } from "../MobileRoundCount";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { AutoPlayMark } from "./AutoPlayMark";
+import { SageMark } from "./SageMark";
 
 /**
  * Portrēta (telefonu) izkārtojums MP galdam. Atsevišķs renderēšanas ceļš no
@@ -241,6 +242,7 @@ function MpmSeat({
         style={centerBox(pos.profile, MP_MOBILE_SIZE.profilePx, 1)}
       >
         <AutoPlayMark status={seat.status} />
+        <SageMark labels={t} seat={seat} />
       </PlayerAvatar>
 
       {/* Pieteiktie/paņemtie stiķi (bid/won). Aplis neitrāls; cipari maina krāsu. */}

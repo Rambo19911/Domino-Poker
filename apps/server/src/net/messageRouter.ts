@@ -20,7 +20,7 @@ import type { RoomDispatchResult, SequencedRoomEvent } from "../rooms/RoomEngine
 import type { RoomManager, SeatRefund } from "../rooms/RoomManager.js";
 import { PendingWork } from "../update/PendingWork.js";
 import type { WalletService } from "../wallet/WalletService.js";
-import { publishGameUpdate } from "./gameUpdateDelivery.js";
+import { publishGameUpdate, publishRoomView } from "./gameUpdateDelivery.js";
 import { errorEvent } from "./gatewayEvents.js";
 import type { GatewayConnection } from "./GatewayConnection.js";
 import type { GatewayHub } from "./GatewayHub.js";
@@ -707,6 +707,7 @@ export class CoreMessageRouter implements MessageRouter {
           ctx.conn.send(hintDeniedEvent(message, "not_owned", 0));
           return;
         }
+        const usedBefore = this.rooms.hintsUsedBy(message.roomId, ctx.identity.playerId);
         const outcome = this.rooms.requestHint(
           message.roomId,
           ctx.identity.playerId,
@@ -725,6 +726,10 @@ export class CoreMessageRouter implements MessageRouter {
               }
             : hintDeniedEvent(message, outcome.reason, outcome.hintsRemaining)
         );
+        // A hint is no secret: the table sees the count, not the tile. A refused or repeated request changes nothing.
+        if (this.rooms.hintsUsedBy(message.roomId, ctx.identity.playerId) > usedBefore) {
+          this.pushRoomView(ctx.hub, message.roomId);
+        }
       },
       message.requestId
     );
@@ -1342,16 +1347,8 @@ export class CoreMessageRouter implements MessageRouter {
     }
   }
 
-  /**
-   * Izsūta aktuālo publisko istabas skatu visiem cilvēkiem, kas sēž istabā.
-   * `ROOM_JOINED` šeit tiek lietots kā istabas view atsvaidze arī esošajiem
-   * dalībniekiem; klienta reduktors to jau uztver kā `view.room = room`.
-   */
   private pushRoomView(hub: GatewayHub, roomId: string): void {
-    const room = this.rooms.getRoomView(roomId);
-    for (const human of this.rooms.getSeatedHumans(roomId)) {
-      hub.sendToPlayer(human.clientId, { type: "ROOM_JOINED", room });
-    }
+    publishRoomView(hub, this.rooms, roomId);
   }
 }
 

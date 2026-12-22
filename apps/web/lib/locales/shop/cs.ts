@@ -65,5 +65,8 @@ export const cs = {
   aboutSage2: "Dvě nápovědy na kolo. Jen pro Domino Poker. Ostatní u stolu vidí, když nápovědu použiješ.",
   aboutSage3: "Tři nápovědy na kolo. Jen pro Domino Poker. Ostatní u stolu vidí, když nápovědu použiješ.",
   aboutSage4: "Po hře uvidíš své tři největší chyby.",
-  aboutSage5: "Tvoje sázky, úspěšnost týden po týdnu a výsledky proti každému botovi."
+  aboutSage5: "Tvoje sázky, úspěšnost týden po týdnu a výsledky proti každému botovi.",
+
+  sageUsedOne: "The Sage byl v tomto kole použit 1krát",
+  sageUsedOther: "The Sage byl v tomto kole použit {count}krát"
 } as const satisfies ShopMessages;

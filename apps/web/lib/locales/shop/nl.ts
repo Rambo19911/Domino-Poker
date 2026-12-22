@@ -65,5 +65,8 @@ export const nl = {
   aboutSage2: "Twee hints per ronde. Alleen in Domino Poker. De tafel ziet wanneer je er een gebruikt.",
   aboutSage3: "Drie hints per ronde. Alleen in Domino Poker. De tafel ziet wanneer je er een gebruikt.",
   aboutSage4: "Bekijk na een potje je drie grootste fouten.",
-  aboutSage5: "Je biedingen, je winpercentage per week en je resultaten tegen elke bot."
+  aboutSage5: "Je biedingen, je winpercentage per week en je resultaten tegen elke bot.",
+
+  sageUsedOne: "The Sage deze ronde 1 keer gebruikt",
+  sageUsedOther: "The Sage deze ronde {count} keer gebruikt"
 } as const satisfies ShopMessages;

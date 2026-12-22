@@ -65,5 +65,8 @@ export const fr = {
   aboutSage2: "Deux indices par manche. Domino Poker uniquement. Toute la table voit quand vous en utilisez un.",
   aboutSage3: "Trois indices par manche. Domino Poker uniquement. Toute la table voit quand vous en utilisez un.",
   aboutSage4: "Après une partie, découvrez vos trois plus grosses erreurs.",
-  aboutSage5: "Vos annonces, votre taux de victoire semaine par semaine et vos résultats contre chaque bot."
+  aboutSage5: "Vos annonces, votre taux de victoire semaine par semaine et vos résultats contre chaque bot.",
+
+  sageUsedOne: "The Sage utilisé 1 fois pendant cette manche",
+  sageUsedOther: "The Sage utilisé {count} fois pendant cette manche"
 } as const satisfies ShopMessages;

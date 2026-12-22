@@ -64,5 +64,8 @@ export const en = {
   aboutSage2: "Two tips each round. Domino Poker only. The table sees when you use one.",
   aboutSage3: "Three tips each round. Domino Poker only. The table sees when you use one.",
   aboutSage4: "After a game, see your three biggest mistakes.",
-  aboutSage5: "Your bids, your win rate week by week, and your results against every bot."
+  aboutSage5: "Your bids, your win rate week by week, and your results against every bot.",
+
+  sageUsedOne: "Used The Sage 1 time this round",
+  sageUsedOther: "Used The Sage {count} times this round"
 } as const;

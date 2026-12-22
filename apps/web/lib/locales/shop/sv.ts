@@ -65,5 +65,8 @@ export const sv = {
   aboutSage2: "Två tips per runda. Endast i Domino Poker. De andra vid bordet ser när du använder ett.",
   aboutSage3: "Tre tips per runda. Endast i Domino Poker. De andra vid bordet ser när du använder ett.",
   aboutSage4: "Se dina tre största misstag efter ett parti.",
-  aboutSage5: "Dina bud, din vinstandel vecka för vecka och dina resultat mot varje bot."
+  aboutSage5: "Dina bud, din vinstandel vecka för vecka och dina resultat mot varje bot.",
+
+  sageUsedOne: "Har använt The Sage 1 gång den här ronden",
+  sageUsedOther: "Har använt The Sage {count} gånger den här ronden"
 } as const satisfies ShopMessages;

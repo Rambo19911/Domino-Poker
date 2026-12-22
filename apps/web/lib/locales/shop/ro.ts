@@ -65,5 +65,8 @@ export const ro = {
   aboutSage2: "Două indicii pe rundă. Doar în Domino Poker. Ceilalți de la masă văd când folosești unul.",
   aboutSage3: "Trei indicii pe rundă. Doar în Domino Poker. Ceilalți de la masă văd când folosești unul.",
   aboutSage4: "După o partidă, îți vezi cele mai mari trei greșeli.",
-  aboutSage5: "Anunțurile tale, rata de victorii săptămână de săptămână și rezultatele împotriva fiecărui bot."
+  aboutSage5: "Anunțurile tale, rata de victorii săptămână de săptămână și rezultatele împotriva fiecărui bot.",
+
+  sageUsedOne: "The Sage a fost folosit 1 dată în această rundă",
+  sageUsedOther: "The Sage a fost folosit de {count} ori în această rundă"
 } as const satisfies ShopMessages;

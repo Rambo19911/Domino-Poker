@@ -167,6 +167,15 @@ describe("toGameTableView", () => {
     expect(view?.seats[0]?.loadout).toEqual(read);
   });
 
+  it("carries the hints used this round, and never for a seat a bot plays now", () => {
+    const view = toGameTableView(
+      snapshot({ players: [player(0), player(1), player(2, { isAI: true }), player(3)] }),
+      room([seat(0, { hintsUsed: 1 }), seat(1, { kind: "human", isAI: false, hintsUsed: 3 }), seat(2, { hintsUsed: 2 }), seat(3)]),
+      "t1"
+    );
+    expect(view?.seats.map((s) => s.hintsUsed)).toEqual([1, 3, undefined, undefined]);
+  });
+
   it("threads the seat rankBadge from RoomView to human seats; bots get undefined", () => {
     const view = toGameTableView(
       snapshot({

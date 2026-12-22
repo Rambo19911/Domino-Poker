@@ -46,6 +46,11 @@ export interface RoomSeatView {
   readonly rankBadge?: RankBadgeId | undefined;
   /** What a registered player wears; missing for bots, guests and until the server has read it. */
   readonly loadout?: PublicLoadout | undefined;
+  /**
+   * How many of The Sage's hints the player has used in the round being played;
+   * missing for none. Which tile was advised is nobody else's to know.
+   */
+  readonly hintsUsed?: number | undefined;
 }
 
 export interface RoomSummary {

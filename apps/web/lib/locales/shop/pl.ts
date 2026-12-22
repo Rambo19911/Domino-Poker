@@ -65,5 +65,8 @@ export const pl = {
   aboutSage2: "Dwie podpowiedzi na rundę. Tylko w Domino Poker. Gracze przy stole widzą, gdy korzystasz z podpowiedzi.",
   aboutSage3: "Trzy podpowiedzi na rundę. Tylko w Domino Poker. Gracze przy stole widzą, gdy korzystasz z podpowiedzi.",
   aboutSage4: "Po grze zobaczysz swoje trzy największe błędy.",
-  aboutSage5: "Twoje deklaracje, odsetek wygranych tydzień po tygodniu i wyniki przeciwko każdemu botowi."
+  aboutSage5: "Twoje deklaracje, odsetek wygranych tydzień po tygodniu i wyniki przeciwko każdemu botowi.",
+
+  sageUsedOne: "Użyto The Sage 1 raz w tej rundzie",
+  sageUsedOther: "Użyto The Sage {count} razy w tej rundzie"
 } as const satisfies ShopMessages;

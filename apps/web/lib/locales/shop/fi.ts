@@ -65,5 +65,8 @@ export const fi = {
   aboutSage2: "Kaksi vihjettä joka kierroksella. Vain Domino Pokerissa. Muut pelaajat näkevät, kun käytät vihjeen.",
   aboutSage3: "Kolme vihjettä joka kierroksella. Vain Domino Pokerissa. Muut pelaajat näkevät, kun käytät vihjeen.",
   aboutSage4: "Pelin jälkeen näet kolme suurinta virhettäsi.",
-  aboutSage5: "Huutosi, voittoprosenttisi viikko viikolta ja tuloksesi jokaista bottia vastaan."
+  aboutSage5: "Huutosi, voittoprosenttisi viikko viikolta ja tuloksesi jokaista bottia vastaan.",
+
+  sageUsedOne: "The Sagea käytetty 1 kerran tällä kierroksella",
+  sageUsedOther: "The Sagea käytetty {count} kertaa tällä kierroksella"
 } as const satisfies ShopMessages;

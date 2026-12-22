@@ -23,6 +23,7 @@ import { SeatStats } from "../SeatStats";
 import { IconButton } from "../ui/IconButton";
 import { formatTemplate, seatLabel } from "../../lib/mp/seatLabel";
 import { AutoPlayMark } from "./AutoPlayMark";
+import { SageMark } from "./SageMark";
 
 const HAND_SIZE = 7;
 
@@ -407,6 +408,7 @@ function MpPlayerProfile({
       style={{ ...getProfileStyle(seat.visualSeat), width: TABLE_AVATAR_SIZE, height: TABLE_AVATAR_SIZE }}
     >
       <AutoPlayMark status={seat.status} />
+      <SageMark labels={t} seat={seat} />
     </PlayerAvatar>
   );
 }

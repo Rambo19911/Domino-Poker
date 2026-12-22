@@ -65,5 +65,8 @@ export const hu = {
   aboutSage2: "Körönként két tipp. Csak Domino Pokerben. A többi játékos látja, ha használsz egyet.",
   aboutSage3: "Körönként három tipp. Csak Domino Pokerben. A többi játékos látja, ha használsz egyet.",
   aboutSage4: "Játszma után megnézheted a három legnagyobb hibádat.",
-  aboutSage5: "A bemondásaid, a nyerési arányod hétről hétre és az eredményeid minden bot ellen."
+  aboutSage5: "A bemondásaid, a nyerési arányod hétről hétre és az eredményeid minden bot ellen.",
+
+  sageUsedOne: "The Sage használata ebben a körben: 1 alkalom",
+  sageUsedOther: "The Sage használata ebben a körben: {count} alkalom"
 } as const satisfies ShopMessages;
