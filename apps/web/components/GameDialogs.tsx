@@ -9,6 +9,7 @@ import type { AudioSettings } from "../lib/useAudioSettings";
 import { CoinGif } from "./CoinGif";
 import { Dialog } from "./Dialog";
 import { WinnerGif } from "./WinnerGif";
+import { numberFor } from "../lib/text/numberFor";
 
 export function BidDialog({
   labels,
@@ -192,7 +193,7 @@ export function GameEndDialog({
       {typeof spAward === "number" && spAward > 0 ? (
         <div className="gameEndReward" aria-label={`${labels.coinsEarned}: ${spAward}`}>
           <CoinGif className="gameEndRewardIcon" />
-          <span className="gameEndRewardValue">+{spAward.toLocaleString()}</span>
+          <span className="gameEndRewardValue">+{numberFor(labels, spAward)}</span>
         </div>
       ) : null}
       <dl className="finalScores">

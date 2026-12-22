@@ -1,6 +1,7 @@
 import type { AppStrings } from "../lib/i18n";
 import { chestForPot } from "../lib/mp/potChest";
 import { MP_MOBILE_POS, centerPoint } from "../lib/mp/mobileLayout";
+import { numberFor } from "../lib/text/numberFor";
 
 /**
  * Zelta monētu pods mobilajā MP galdā — labajā ailē, simetriski pretī raundu
@@ -26,7 +27,7 @@ export function MobilePot({
     >
       <img className="mpmPotChest" src={chestForPot(pot)} alt="" aria-hidden="true" draggable={false} />
       <span className="mpmPotValue" key={pot}>
-        {pot.toLocaleString()}
+        {numberFor(t, pot)}
       </span>
     </div>
   );

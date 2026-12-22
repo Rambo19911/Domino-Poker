@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { lessMotion } from "../lib/effects/motion";
 import { CoinGif } from "./CoinGif";
+import { numberFor } from "../lib/text/numberFor";
 
 /** Count-up ilgums (saskan ar `--motion-slow` tonalitāti; nedaudz garāks skaitlim). */
 const COUNT_UP_MS = 600;
@@ -57,10 +58,13 @@ function useCountUp(target: number): number {
 export function CoinBalance({
   value,
   label,
+  localeCode,
   className
 }: {
   readonly value: number;
   readonly label: string;
+  /** The game's language: it says how the number is written. */
+  readonly localeCode: string;
   readonly className?: string;
 }) {
   const display = useCountUp(value);
@@ -70,7 +74,7 @@ export function CoinBalance({
       aria-label={`${label}: ${value}`}
     >
       <CoinGif className="coinBalanceIcon" />
-      <span className="coinBalanceValue">{display.toLocaleString()}</span>
+      <span className="coinBalanceValue">{numberFor({ localeCode }, display)}</span>
     </span>
   );
 }

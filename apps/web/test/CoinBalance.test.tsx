@@ -14,8 +14,8 @@ const user: AuthUser = { id: "u1", username: "Rihards", avatar: "avatar-01", ava
 
 describe("CoinBalance", () => {
   it("renders the value (formatted) with a coin icon and an accessible label", () => {
-    const { container } = render(<CoinBalance value={5000} label="Gold balance" />);
-    expect(container.querySelector(".coinBalanceValue")?.textContent).toBe((5000).toLocaleString());
+    const { container } = render(<CoinBalance value={5000} label="Gold balance" localeCode="en" />);
+    expect(container.querySelector(".coinBalanceValue")?.textContent).toBe("5,000");
     expect(container.querySelector("img.coinBalanceIcon")).not.toBeNull();
     expect(container.querySelector(".coinBalance")?.getAttribute("aria-label")).toBe(
       "Gold balance: 5000"
@@ -30,7 +30,15 @@ describe("LobbyProfile gold balance", () => {
     );
     const balance = container.querySelector(".lobbyProfileBalance");
     expect(balance).not.toBeNull();
-    expect(balance?.querySelector(".coinBalanceValue")?.textContent).toBe((5000).toLocaleString());
+    expect(balance?.querySelector(".coinBalanceValue")?.textContent).toBe("5,000");
+  });
+
+  it("writes it in the game's language, whatever the browser's", () => {
+    const written = (["en", "lv", "de"] as const).map((locale) => {
+      const { container } = render(<LobbyProfile labels={getAppStrings(locale)} status="authenticated" user={user} balance={1_234_567} onOpen={() => {}} />);
+      return container.querySelector(".coinBalanceValue")?.textContent?.replace(/\s/gu, " ");
+    });
+    expect(written).toEqual(["1,234,567", "1 234 567", "1.234.567"]);
   });
 
   it("omits the balance when it is not yet loaded (null)", () => {

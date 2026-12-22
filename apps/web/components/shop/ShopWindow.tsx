@@ -99,7 +99,7 @@ export function ShopWindow({
     <Dialog ariaLabelledBy="store-title" className="storeDialog" onEscape={phone && pickedId !== undefined ? putAway : onClose}>
       <header className="shopHeader">
         <h2 id="store-title">{t.store}</h2>
-        {shopper.balance === null ? null : <CoinBalance className="shopBalance" value={shopper.balance} label={t.balanceLabel} />}
+        {shopper.balance === null ? null : <CoinBalance className="shopBalance" value={shopper.balance} label={t.balanceLabel} localeCode={t.localeCode} />}
         <IconButton className="shopClose" size="sm" label={t.close} onClick={onClose}>
           <CloseIcon />
         </IconButton>

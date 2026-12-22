@@ -15,6 +15,7 @@ import type {
 import type { WeeklyClaimView, WeeklyTasksView, WeeklyTaskView } from "../lib/weekly/weeklyApi";
 import type { AppStrings } from "../lib/i18n";
 import type { AudioSettings } from "../lib/useAudioSettings";
+import { numberFor } from "../lib/text/numberFor";
 
 /** Uzdevuma id → PNG attēls (assets/daily). Katalogs ir servera puses; attēli ir web puses. */
 const DAILY_TASK_ART: Record<string, string> = {
@@ -58,6 +59,7 @@ function formatCountdown(totalSeconds: number): string {
  * daily binārais (threshold=1) izskatās identiski kā agrāk, bet weekly rāda īsto skaitītāju.
  */
 function TaskCard({
+  labels,
   artSrc,
   title,
   progress,
@@ -66,6 +68,7 @@ function TaskCard({
   status,
   action
 }: {
+  readonly labels: AppStrings;
   readonly artSrc: string;
   readonly title: string;
   readonly progress: number;
@@ -95,7 +98,7 @@ function TaskCard({
             alt=""
             aria-hidden="true"
           />
-          <span>{rewardCoins.toLocaleString()}</span>
+          <span>{numberFor(labels, rewardCoins)}</span>
         </div>
       </div>
       <div className="dailyCardAction">{action}</div>
@@ -344,6 +347,7 @@ export function DailyTasksDialog({
                   title={goal}
                   progress={task.progress}
                   threshold={1}
+                  labels={t}
                   rewardCoins={task.rewardCoins}
                   status={status}
                   action={dailyAction(task)}
@@ -363,6 +367,7 @@ export function DailyTasksDialog({
                   title={weeklyGoal(task)}
                   progress={task.progress}
                   threshold={task.threshold}
+                  labels={t}
                   rewardCoins={task.rewardCoins}
                   status={status}
                   action={weeklyAction(task)}

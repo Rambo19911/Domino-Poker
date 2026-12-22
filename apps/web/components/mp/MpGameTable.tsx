@@ -18,6 +18,7 @@ import { ConnectionBanner } from "./ConnectionBanner";
 import { MpPlayStage } from "./MpPlayStage";
 import { seatLabel } from "../../lib/mp/seatLabel";
 import { useTurnErrorToast } from "../../lib/mp/useTurnErrorToast";
+import { numberFor } from "../../lib/text/numberFor";
 
 export function MpGameTable({
   audio,
@@ -140,7 +141,7 @@ function MpGameEndDialog({
       {typeof coinsWon === "number" && coinsWon > 0 ? (
         <div className="gameEndReward" aria-label={`${t.coinsEarned}: ${coinsWon}`}>
           <CoinGif className="gameEndRewardIcon" />
-          <span className="gameEndRewardValue">+{coinsWon.toLocaleString()}</span>
+          <span className="gameEndRewardValue">+{numberFor(t, coinsWon)}</span>
         </div>
       ) : null}
       <dl className="finalScores">

@@ -73,7 +73,7 @@ export function LobbyProfile({
         <span className="lobbyProfileName">{user.username}</span>
         <span className="lobbyProfileTitle">{title}</span>
         {typeof balance === "number" ? (
-          <CoinBalance className="lobbyProfileBalance" value={balance} label={t.balanceLabel} />
+          <CoinBalance className="lobbyProfileBalance" value={balance} label={t.balanceLabel} localeCode={t.localeCode} />
         ) : null}
         {loser ? <span className="lobbyProfileLoser">{t.titleLoser}</span> : null}
       </span>

@@ -24,6 +24,7 @@ import { IconButton } from "../ui/IconButton";
 import { formatTemplate, seatLabel } from "../../lib/mp/seatLabel";
 import { AutoPlayMark } from "./AutoPlayMark";
 import { SageMark } from "./SageMark";
+import { numberFor } from "../../lib/text/numberFor";
 
 const HAND_SIZE = 7;
 
@@ -464,7 +465,7 @@ function MpInfoPanel({
             <img className="potChest" src={chestForPot(table.pot)} alt="" aria-hidden="true" draggable={false} />
             <span className="potValue" key={table.pot}>
               <CoinGif className="potIcon" />
-              {table.pot.toLocaleString()}
+              {numberFor(t, table.pot)}
             </span>
           </div>
         </>
