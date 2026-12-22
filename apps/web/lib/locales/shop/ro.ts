@@ -70,6 +70,10 @@ export const ro = {
   sageUsedOne: "The Sage a fost folosit 1 dată în această rundă",
   sageUsedOther: "The Sage a fost folosit de {count} ori în această rundă",
 
+  playSample: "Ascultă o mostră",
+  soundOff: "Sunetul este oprit",
+  turnOn: "Pornește",
+
   uniformTiles: "Afișează toate piesele la fel",
 
   forge: "Forjează · {price}",

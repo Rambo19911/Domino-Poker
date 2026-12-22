@@ -70,6 +70,10 @@ export const de = {
   sageUsedOne: "The Sage in dieser Runde 1 Mal genutzt",
   sageUsedOther: "The Sage in dieser Runde {count} Mal genutzt",
 
+  playSample: "Probehören",
+  soundOff: "Ton ist aus",
+  turnOn: "Einschalten",
+
   uniformTiles: "Alle Steine einheitlich anzeigen",
 
   forge: "Schmieden · {price}",

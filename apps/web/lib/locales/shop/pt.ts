@@ -70,6 +70,10 @@ export const pt = {
   sageUsedOne: "The Sage usado 1 vez nesta mão",
   sageUsedOther: "The Sage usado {count} vezes nesta mão",
 
+  playSample: "Ouvir amostra",
+  soundOff: "Som desativado",
+  turnOn: "Ativar",
+
   uniformTiles: "Mesmo aspeto em todas as peças",
 
   forge: "Forjar · {price}",

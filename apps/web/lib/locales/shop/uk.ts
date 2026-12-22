@@ -70,6 +70,10 @@ export const uk = {
   sageUsedOne: "The Sage використано 1 раз у цьому раунді",
   sageUsedOther: "The Sage використано {count} рази в цьому раунді",
 
+  playSample: "Прослухати зразок",
+  soundOff: "Звук вимкнено",
+  turnOn: "Увімкнути",
+
   uniformTiles: "Однаковий вигляд усіх кісток",
 
   forge: "Викувати · {price}",

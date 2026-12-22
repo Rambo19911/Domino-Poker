@@ -177,10 +177,10 @@ export const STORE_CATALOG: readonly StoreItem[] = [
   { id: "banner.eclipse", kind: "banner", name: "Imperial Eclipse", price: 150_000, season: "summer", hidden: true },
   { id: "banner.amber-oak", kind: "banner", name: "Amber Oak", price: 150_000, season: "autumn", hidden: true },
 
-  { id: "sound.wood", kind: "sound_pack", name: "Oak Table", price: 75_000, hidden: true },
-  { id: "sound.marble", kind: "sound_pack", name: "Marble Hall", price: 150_000, hidden: true },
-  { id: "sound.chips", kind: "sound_pack", name: "Casino Chips", price: 250_000, hidden: true },
-  { id: "sound.crystal", kind: "sound_pack", name: "Crystal Chime", price: 400_000, hidden: true },
+  { id: "sound.wood", kind: "sound_pack", name: "Oak Table", price: 75_000 },
+  { id: "sound.marble", kind: "sound_pack", name: "Marble Hall", price: 150_000 },
+  { id: "sound.chips", kind: "sound_pack", name: "Casino Chips", price: 250_000 },
+  { id: "sound.crystal", kind: "sound_pack", name: "Crystal Chime", price: 400_000 },
 
   { id: "slam.emerald-wave", kind: "slam_fx", name: "Emerald Wave", price: 150_000, hidden: true },
   { id: "slam.gold-sparks", kind: "slam_fx", name: "Golden Sparks", price: 200_000, hidden: true },

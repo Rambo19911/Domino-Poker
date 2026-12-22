@@ -181,7 +181,7 @@ describe("the store today", () => {
 
   it("has the six themes on the table's tab, after the standard look", async () => {
     await store({ initialTab: "table", balance: 5_000 });
-    expect(names(tabs("Table"))).toEqual(["Themes"]);
+    expect(names(tabs("Table"))).toEqual(["Themes", "Sounds"]);
     expect(cards()).toEqual(["DefaultEquippedYours", ...["Twilight", "Rain Drops", "Pop Out", "Confetti", "Bubbles", "Luminous"].map((name) => `${name}200,000`)]);
   });
 

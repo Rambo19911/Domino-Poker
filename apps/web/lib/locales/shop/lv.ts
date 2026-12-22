@@ -70,6 +70,10 @@ export const lv = {
   sageUsedOne: "The Sage izmantots 1 reizi šajā raundā",
   sageUsedOther: "The Sage izmantots {count} reizes šajā raundā",
 
+  playSample: "Atskaņot paraugu",
+  soundOff: "Skaņa izslēgta",
+  turnOn: "Ieslēgt",
+
   uniformTiles: "Rādīt visus kauliņus vienādus",
 
   forge: "Kalt · {price}",

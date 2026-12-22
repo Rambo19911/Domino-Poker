@@ -70,6 +70,10 @@ export const be = {
   sageUsedOne: "The Sage выкарыстаны 1 раз у гэтым раўндзе",
   sageUsedOther: "The Sage выкарыстаны {count} разы ў гэтым раўндзе",
 
+  playSample: "Праслухаць прыклад",
+  soundOff: "Гук выключаны",
+  turnOn: "Уключыць",
+
   uniformTiles: "Аднолькавы выгляд усіх костак",
 
   forge: "Выкаваць · {price}",

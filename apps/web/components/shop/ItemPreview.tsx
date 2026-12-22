@@ -5,6 +5,7 @@ import { useEarnedTitle, useLoadout } from "../../lib/store/LoadoutContext";
 import { artPath, scrimStyle, themeArt } from "../../lib/store/shopArt";
 import { DominoTileView, HiddenTile } from "../DominoTileView";
 import { PlayerAvatar } from "../PlayerAvatar";
+import { SoundArt } from "./SoundArt";
 
 /** The player who looks at the store, as the others see them. */
 export interface ShopPlayer {
@@ -27,6 +28,7 @@ const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {
   tile_back: BackPreview,
   tile_material: MaterialPreview,
   theme: ThemePreview,
+  sound_pack: SoundArt,
   bot_assistant: PictureAlone
 };
 

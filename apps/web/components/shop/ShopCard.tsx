@@ -10,6 +10,7 @@ import { formatNumber } from "../../lib/text/format";
 import { DominoTileView, HiddenTile } from "../DominoTileView";
 import { PlayerName } from "../PlayerName";
 import type { ShopPlayer } from "./ItemPreview";
+import { SoundArt } from "./SoundArt";
 
 /**
  * One item in the store's grid, a button that picks it: its picture, name and price.
@@ -34,7 +35,7 @@ export function ShopCard({ labels: t, locale, kind, item, state, player, picked,
     <li>
       <button type="button" className="shopCard" data-kind={kind} data-state={state.kind} aria-pressed={picked} onClick={onPick}>
         <span className="shopCardArt" style={scrimStyle(picture)}>
-          {cardTile(kind, item) ?? (picture === undefined ? <CardWord kind={kind} item={item} name={name} player={player} /> : <img src={picture.src} alt="" loading="lazy" draggable={false} />)}
+          {cardDrawing(kind, item) ?? (picture === undefined ? <CardWord kind={kind} item={item} name={name} player={player} /> : <img src={picture.src} alt="" loading="lazy" draggable={false} />)}
           {state.kind === "worn" ? <Mark path={CHECK} /> : null}
           {state.kind === "locked" ? <Mark path={LOCK} /> : null}
         </span>
@@ -58,9 +59,10 @@ export function ShopCard({ labels: t, locale, kind, item, state, player, picked,
   );
 }
 
-/** A tile as the game draws it: of each material, and with the standard back, which has no picture. */
-function cardTile(kind: StoreItemKind, item: StoreItem | null): ReactNode {
+/** What is drawn by the game and not from a picture: a tile of each material, one with the standard back, and what a sound pack sounds like. */
+function cardDrawing(kind: StoreItemKind, item: StoreItem | null): ReactNode {
   if (kind === "tile_material") return <DominoTileView tile={{ side1: 6, side2: 3 }} look={{ material: item?.id, onShow: true }} />;
+  if (kind === "sound_pack") return <SoundArt item={item} />;
   return kind === "tile_back" && item === null ? <HiddenTile orientation="vertical" /> : undefined;
 }
 

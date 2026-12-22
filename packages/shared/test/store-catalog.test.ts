@@ -59,7 +59,7 @@ describe("store-catalog", () => {
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 
-  it("sells only the themes, the backs and frames of no season, the materials, the titles, the nameplates, three levels of the Sage and the engravings; the other 49 items are hidden", () => {
+  it("sells only the themes, the backs and frames of no season, the materials, the titles, the nameplates, the sound packs, three levels of the Sage and the engravings; the other 45 items are hidden", () => {
     const sold = STORE_CATALOG.filter((item) => !item.hidden && !item.retired);
     expect(sold.filter((item) => item.kind === "vault_tier")).toHaveLength(84);
     const visible = sold.filter((item) => item.kind !== "vault_tier").map((item) => item.name);
@@ -118,9 +118,13 @@ describe("store-catalog", () => {
       "Emerald",
       "Amethyst",
       "Gold",
-      "Aurora"
+      "Aurora",
+      "Oak Table",
+      "Marble Hall",
+      "Casino Chips",
+      "Crystal Chime"
     ]);
-    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(49);
+    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(45);
   });
 
   it("gives every item a name and a price in whole coins", () => {

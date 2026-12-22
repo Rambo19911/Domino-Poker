@@ -170,6 +170,7 @@ const FILES: readonly ShopFile[] = [
   { file: "victory/leaf4.webp", maxKB: 180, size: [200, 75], alpha: true },
   { file: "victory/coin.webp", maxKB: 180, size: [256, 256], alpha: true },
   { file: "victory/coinback.webp", maxKB: 180, size: [256, 256], alpha: true },
+  { file: "sound/chips-art.webp", maxKB: 24, size: [328, 328], alpha: true },
   { file: "sound/wood/domino_deal.mp3", maxKB: 40 },
   { file: "sound/wood/match_win.mp3", maxKB: 40 },
   { file: "sound/wood/round_win.mp3", maxKB: 40 },

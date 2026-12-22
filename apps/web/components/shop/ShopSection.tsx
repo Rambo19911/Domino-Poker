@@ -10,6 +10,7 @@ import { cardPicture } from "../../lib/store/shopArt";
 import type { ItemActions } from "./ItemOffer";
 import { ItemPanel } from "./ItemPanel";
 import type { ShopPlayer } from "./ItemPreview";
+import type { SampleSound } from "./PackSample";
 import { ShopBody } from "./ShopBody";
 import { ShopCard, standardName } from "./ShopCard";
 
@@ -25,6 +26,7 @@ export interface SectionProps {
   readonly locale: Locale;
   readonly shopper: Shopper;
   readonly player: ShopPlayer;
+  readonly sound: SampleSound;
   readonly status: PlayerStoreState["status"];
   /** Id of the item being paid for. */
   readonly buying: string | null;
@@ -50,7 +52,7 @@ export interface SectionPlace {
  * The items of one kind, and the one picked: beside them, where there is always
  * one, or on a phone in a strip under them, only while one is picked.
  */
-export function ShopSection({ ref, labels: t, locale, shopper, player, status, buying, problem, notice, actions, kind, items, phone, pickedId, onPick, onPutAway, onPickItem }: SectionProps & SectionPlace & {
+export function ShopSection({ ref, labels: t, locale, shopper, player, sound, status, buying, problem, notice, actions, kind, items, phone, pickedId, onPick, onPutAway, onPickItem }: SectionProps & SectionPlace & {
   readonly kind: StoreItemKind;
   readonly items: readonly StoreItem[];
 }) {
@@ -67,6 +69,7 @@ export function ShopSection({ ref, labels: t, locale, shopper, player, status, b
         item={shown.item}
         state={shown.state}
         player={player}
+        sound={sound}
         buying={buying}
         problem={problem}
         first={firstOf(shown.state, onPickItem)}
@@ -79,7 +82,7 @@ export function ShopSection({ ref, labels: t, locale, shopper, player, status, b
       <ul
         className="shopGrid"
         data-kind={kind}
-        data-pictures={items.some((item) => cardPicture(kind, item) !== undefined) || undefined}
+        data-pictures={kind === "sound_pack" || items.some((item) => cardPicture(kind, item) !== undefined) || undefined}
         data-millions={items.some((item) => item.price >= 1_000_000) || undefined}
         aria-busy={status === "loading"}
       >

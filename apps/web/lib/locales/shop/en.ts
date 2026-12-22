@@ -69,6 +69,10 @@ export const en = {
   sageUsedOne: "Used The Sage 1 time this round",
   sageUsedOther: "Used The Sage {count} times this round",
 
+  playSample: "Play sample",
+  soundOff: "Sound is off",
+  turnOn: "Turn on",
+
   uniformTiles: "Show all tiles the same",
 
   forge: "Forge · {price}",

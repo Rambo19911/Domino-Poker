@@ -70,6 +70,10 @@ export const it = {
   sageUsedOne: "The Sage usato 1 volta in questa mano",
   sageUsedOther: "The Sage usato {count} volte in questa mano",
 
+  playSample: "Ascolta anteprima",
+  soundOff: "Audio disattivato",
+  turnOn: "Attiva",
+
   uniformTiles: "Stesso aspetto per le tessere",
 
   forge: "Forgia · {price}",

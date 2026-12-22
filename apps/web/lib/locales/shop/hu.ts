@@ -70,6 +70,10 @@ export const hu = {
   sageUsedOne: "The Sage használata ebben a körben: 1 alkalom",
   sageUsedOther: "The Sage használata ebben a körben: {count} alkalom",
 
+  playSample: "Minta lejátszása",
+  soundOff: "Hang kikapcsolva",
+  turnOn: "Bekapcsolás",
+
   uniformTiles: "Minden kő egységes megjelenítése",
 
   forge: "Kovácsolás · {price}",

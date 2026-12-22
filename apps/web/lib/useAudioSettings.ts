@@ -7,6 +7,9 @@ import { readLocalStorage, writeLocalStorage } from "./safeStorage";
 
 const BACKGROUND_MUSIC = "/assets/sounds/background_music.mp3";
 
+/** The volume of the effects until the player chooses one. */
+const EFFECTS_VOLUME = 0.7;
+
 const play = (name: EffectName): void => soundEffects.play(name);
 
 /** `pack`: the sound pack the player wears, by its item in the store; none for a guest. */
@@ -18,7 +21,7 @@ export function useAudioSettings(pack?: string) {
   );
   const [effectsVolume, setEffectsVolume] = useStoredNumber(
     "domino-poker-effects-volume",
-    0.7
+    EFFECTS_VOLUME
   );
   const [musicVolume, setMusicVolume] = useStoredNumber("domino-poker-music-volume", 0.5);
   const musicRef = useRef<HTMLAudioElement | null>(null);
@@ -62,6 +65,16 @@ export function useAudioSettings(pack?: string) {
       isMusicEnabled,
       effectsVolume,
       musicVolume,
+      /** The effects can be heard. */
+      effectsOn: !isMuted && effectsVolume > 0,
+      /** Makes them heard again, whichever way they were turned off. */
+      turnEffectsOn: () => {
+        const volume = effectsVolume > 0 ? effectsVolume : EFFECTS_VOLUME;
+        setIsMuted(false);
+        setEffectsVolume(volume);
+        // Now, not after the next draw: a sound asked for by the same touch is to be heard.
+        soundEffects.configure({ muted: false, volume, pack });
+      },
       setEffectsVolume,
       setMusicVolume,
       toggleMute: () => setIsMuted((value) => !value),
@@ -73,6 +86,7 @@ export function useAudioSettings(pack?: string) {
       isMuted,
       isMusicEnabled,
       musicVolume,
+      pack,
       setEffectsVolume,
       setIsMuted,
       setIsMusicEnabled,

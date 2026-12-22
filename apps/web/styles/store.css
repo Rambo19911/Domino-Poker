@@ -261,6 +261,34 @@
   zoom: 0.82;
 }
 
+/* What a sound pack sounds like. The loudspeaker lies on the corner of it. */
+.shopCard[data-kind="sound_pack"] .shopCardArt {
+  position: relative;
+}
+
+.shopCardArt .shopChips {
+  width: 116px;
+  height: 116px;
+}
+
+.shopSoundMark {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--overlay);
+  color: var(--text-primary);
+}
+
+.shopSoundMark .iconSvg {
+  width: 64%;
+  height: 64%;
+}
+
 /* A banner is wide: it fills the card from side to side. */
 .shopCard[data-kind="banner"] .shopCardArt img {
   width: 100%;
@@ -505,6 +533,27 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   zoom: 1.1;
 }
 
+/* Lower than the others: the button that plays it needs the room. */
+.shopPreview[data-kind="sound_pack"] {
+  min-height: 184px;
+}
+
+.shopPreview[data-kind="sound_pack"] > .dominoTile {
+  zoom: 1.1;
+}
+
+.shopPreview .shopChips {
+  width: 164px;
+  height: 164px;
+}
+
+.shopPreview .shopSoundMark {
+  right: 12px;
+  bottom: 12px;
+  width: 36px;
+  height: 36px;
+}
+
 .shopPreviewPlayer {
   display: flex;
   align-items: center;
@@ -562,7 +611,29 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   font-weight: var(--weight-semibold);
 }
 
-.shopItemAbout + * {
+/* A pack is heard before it is bought: its button stands by the words, not at the foot. */
+.shopSample {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  color: #f0b45a;
+  font-size: 14px;
+}
+
+.shopSample .uiButton {
+  flex: 1 1 auto;
+  font-size: 15px;
+}
+
+.shopPlayIcon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+.shopItemAbout + :not(.shopSample),
+.shopSample + * {
   margin-top: auto;
 }
 
@@ -844,6 +915,28 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     zoom: 0.5556;
   }
 
+  .shopCardArt .shopChips {
+    width: 66px;
+    height: 80px;
+  }
+
+  .shopCardArt .shopSoundMark {
+    right: -7px;
+    bottom: -4px;
+    width: 20px;
+    height: 20px;
+  }
+
+  /* Chips are as wide as their cell. */
+  .shopCardArt .shopChips + .shopSoundMark {
+    right: 0;
+  }
+
+  .shopCard[data-kind="sound_pack"] .shopCardArt {
+    width: auto;
+    height: 80px;
+  }
+
   .shopCard[data-kind="bot_assistant"] .shopCardArt {
     height: auto;
   }
@@ -1038,8 +1131,45 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   }
 
   /* One tile, for its picture alone. */
-  .shopPreview[data-kind="tile_back"] {
+  .shopPreview:is([data-kind="tile_back"], [data-kind="sound_pack"]) {
     background: none;
+  }
+
+  .shopPreview[data-kind="sound_pack"] {
+    min-height: 72px;
+  }
+
+  .shopPreview[data-kind="sound_pack"] > .dominoTile {
+    zoom: 0.5;
+  }
+
+  .shopPreview .shopChips {
+    width: 72px;
+    height: 72px;
+  }
+
+  .shopPreview .shopSoundMark {
+    right: 8px;
+    bottom: 0;
+    width: 22px;
+    height: 22px;
+  }
+
+  .shopPreview .shopChips + .shopSoundMark {
+    right: 2px;
+  }
+
+  .shopSample {
+    grid-column: 2;
+    margin: 4px 0;
+    font-size: 13px;
+  }
+
+  .shopSample .uiButton {
+    flex: 0 1 auto;
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 14px;
   }
 
   .shopSeat {

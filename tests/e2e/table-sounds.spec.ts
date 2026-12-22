@@ -64,7 +64,7 @@ async function playOneTrick(page: Page): Promise<void> {
   }).toPass({ timeout: 60_000 });
 }
 
-/** The account's answers, wearing a sound pack; packs are not on sale yet, so the server is played by the test. */
+/** The account's answers, wearing a sound pack: the server is played by the test. */
 async function signIn(page: Page, sound: string): Promise<void> {
   const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", "content-type": "application/json" };
   const answers: Readonly<Record<string, unknown>> = {
@@ -104,6 +104,33 @@ for (const [who, pack, files, size] of [
     if (pack !== null) expect(loaded).toHaveLength(7);
   });
 }
+
+test("the store plays a sample of the pack looked at, and cuts it off for the next one", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => void asked.push(new URL(request.url()).pathname));
+  await listen(page);
+  await signIn(page, "sound.wood");
+  await page.goto("/");
+  await expect(page.locator(".lobbyProfile").first()).toContainText("Marta");
+  await page.locator(".lobbyStoreButton").click();
+  const store = page.locator(".storeDialog");
+  await store.getByRole("tab", { name: "Table", exact: true }).click();
+  expect(asked.filter((path) => path.includes("/shop/sound/")), "no pack is loaded before one is looked at").toEqual([]);
+  await store.getByRole("tab", { name: "Sounds" }).click();
+  const pack = (name: string) => store.locator(".shopCard").filter({ hasText: name });
+  const play = store.getByRole("button", { name: "Play sample" });
+  const sample = (folder: string) => ["domino_deal", "tile_placed-1", "tile_placed-2", "trick_complete"].map((file) => `/assets/shop/sound/${folder}/${file}.mp3`);
+
+  await pack("Crystal Chime").click();
+  await play.click();
+  await expect.poll(() => heard(page)).toEqual(sample("crystal"));
+  await play.click();
+  await expect.poll(() => heard(page)).toEqual([...sample("crystal"), sample("crystal")[0]]);
+  await pack("Casino Chips").click();
+  await play.click();
+  await expect.poll(() => heard(page)).toEqual([...sample("crystal"), sample("crystal")[0], ...sample("chips")]);
+  expect(asked.filter((path) => path.includes("/shop/sound/marble/"))).toEqual([]);
+});
 
 test("a muted game stays silent, and what it kept silent about is not heard later", async ({ page }) => {
   test.setTimeout(90_000);

@@ -2,15 +2,18 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { STORE_CATALOG } from "@domino-poker/shared";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { effectFiles, type EffectName } from "../../lib/audio/effectFiles";
 import { LATE_MS, SoundEffects } from "../../lib/audio/soundEffects";
+import { playSample } from "../../lib/audio/packSample";
 import { SoundQueue } from "../../lib/audio/soundQueue";
+import { browserAudio } from "./browserAudio";
 
 const TABLE: readonly EffectName[] = ["deal", "tilePlaced", "trickComplete", "roundWin", "matchWin"];
 const OTHERS: readonly EffectName[] = ["bidClick", "uiClick", "coinClaim"];
 const wood = "sound.wood";
+const PACKS = STORE_CATALOG.filter((item) => item.kind === "sound_pack").map((item) => item.id);
 
 describe("the file of each sound", () => {
   it("is the standard one without a pack, with an unknown one, and with an item that is not a pack", () => {
@@ -33,38 +36,19 @@ describe("the file of each sound", () => {
   });
 
   it("is there for every pack in the store", () => {
-    const packs = STORE_CATALOG.filter((item) => item.kind === "sound_pack").map((item) => item.id);
-    expect(packs).toHaveLength(4);
-    const paths = [undefined, ...packs].flatMap((pack) => Object.values(effectFiles(pack)).flat());
+    expect(PACKS).toHaveLength(4);
+    const paths = [undefined, ...PACKS].flatMap((pack) => Object.values(effectFiles(pack)).flat());
     expect(paths.filter((path) => !existsSync(fileURLToPath(new URL(`../../public${path}`, import.meta.url))))).toEqual([]);
   });
 });
 
-/** A browser's audio that notes what was started; a sound's buffer is the path it came from. */
+/** The page's sounds in a browser whose files are only their paths. */
 function browser() {
-  const started: string[] = [];
+  const { context, ...audio } = browserAudio();
   const asked: string[] = [];
   const missing = new Set<string>();
-  const state = { now: 0, audio: "running" as AudioContextState, allowed: true };
-  const gain = { gain: { value: -1 }, connect: (to: unknown) => to };
-  const resume = vi.fn(async () => {
-    if (state.allowed) state.audio = "running";
-    else await new Promise(() => undefined);
-  });
-  const context = {
-    get state() {
-      return state.audio;
-    },
-    destination: {},
-    resume,
-    createGain: () => gain,
-    decodeAudioData: async (data: unknown) => data,
-    createBufferSource: () => {
-      const source = { buffer: null as unknown, connect: () => gain, start: () => void started.push(String(source.buffer)) };
-      return source;
-    }
-  };
-  const openContext = vi.fn(() => context as unknown as AudioContext);
+  const clock = { now: 0 };
+  const openContext = vi.fn(() => context);
   const effects = new SoundEffects({
     openContext,
     fetchFile: async (path) => {
@@ -72,10 +56,10 @@ function browser() {
       if (missing.has(path)) throw new Error(`no ${path}`);
       return path as unknown as ArrayBuffer;
     },
-    now: () => state.now
+    now: () => clock.now
   });
   effects.configure({ muted: false, volume: 0.7, pack: undefined });
-  return { effects, started, asked, missing, state, gain, openContext, resume };
+  return { ...audio, effects, asked, missing, clock, openContext };
 }
 
 /** Everything already on its way has come. */
@@ -98,6 +82,16 @@ describe("the page's sound effects", () => {
     page.effects.openTable();
     await settled();
     expect(page.asked.sort()).toEqual(TABLE.flatMap((name) => effectFiles(wood)[name]).sort());
+  });
+
+  it.each(PACKS)("sounds with %s on a table alone: what is heard elsewhere stays", async (pack) => {
+    wear(pack);
+    for (const name of [...TABLE, ...OTHERS]) page.effects.play(name);
+    await settled();
+    const [table, others] = [page.started.slice(0, TABLE.length), page.started.slice(TABLE.length)];
+    const folder = `/assets/shop/sound/${pack.slice("sound.".length)}/`;
+    expect(table).toEqual(["domino_deal", "tile_placed-1", "trick_complete", "round_win", "match_win"].map((file) => `${folder}${file}.mp3`));
+    expect(others).toEqual(OTHERS.map((name) => effectFiles(undefined)[name][0]));
   });
 
   it("plays the three tiles of a pack by turns", async () => {
@@ -215,7 +209,7 @@ describe("the page's sound effects", () => {
     page.state.audio = "suspended";
     page.effects.play("tilePlaced");
     await settled();
-    page.state.now = LATE_MS + 1;
+    page.clock.now = LATE_MS + 1;
     letGo();
     await settled();
     expect(page.started).toEqual([]);
@@ -230,5 +224,100 @@ describe("the page's sound effects", () => {
     effects.play("deal");
     await settled();
     expect(fetchFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("the sample of a pack", () => {
+  let page = browser();
+  let sample = new AbortController();
+  beforeEach(() => {
+    page = browser();
+    sample = new AbortController();
+    vi.useFakeTimers();
+  });
+  afterEach(() => void vi.useRealTimers());
+
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  const begin = (pack: string | undefined) => {
+    sample = new AbortController();
+    void playSample(page.effects, pack, sample.signal);
+  };
+  const marble = (...files: readonly string[]) => files.map((file) => `/assets/shop/sound/marble/${file}.mp3`);
+  const WHOLE = marble("domino_deal", "tile_placed-1", "tile_placed-2", "trick_complete");
+
+  it("is a deal, two different tiles and a trick in about two seconds, and the pack worn stays", async () => {
+    page.effects.configure({ muted: false, volume: 0.7, pack: wood });
+    begin("sound.marble");
+    await wait(0);
+    expect(page.started).toEqual(WHOLE.slice(0, 1));
+    await wait(1_300);
+    expect(page.started).toEqual(WHOLE.slice(0, 2));
+    await wait(700);
+    expect(page.started).toEqual(WHOLE);
+    await wait(5_000);
+    expect(page.started).toEqual(WHOLE);
+    page.effects.play("tilePlaced");
+    await wait(0);
+    expect(page.started.at(-1)).toBe("/assets/shop/sound/wood/tile_placed-1.mp3");
+  });
+
+  it("keeps the table's distance from a tile to the trick it ends", async () => {
+    const heard: [string, number][] = [];
+    const push = page.started.push.bind(page.started);
+    page.started.push = (path) => (heard.push([path, performance.now()]), push(path));
+    begin("sound.marble");
+    await wait(3_000);
+    const [, , tile, trick] = heard.map(([, at]) => at);
+    expect(trick! - tile!).toBe(350);
+  });
+
+  it("asks for no files but its own, and only once", async () => {
+    begin("sound.marble");
+    await wait(3_000);
+    begin("sound.marble");
+    await wait(3_000);
+    expect(page.asked.sort()).toEqual((["deal", "tilePlaced", "trickComplete"] as const).flatMap((name) => effectFiles("sound.marble")[name]).sort());
+  });
+
+  it("has the standard sounds without a pack", async () => {
+    begin(undefined);
+    await wait(3_000);
+    expect(names(page.started)).toEqual(["domino_deal.mp3", "tile_placed.mp3", "tile_placed.mp3", "trick_complete.mp3"]);
+  });
+
+  it("is over at once when it is ended: what sounds is cut off, and the rest is not heard", async () => {
+    begin("sound.marble");
+    await wait(1_300);
+    sample.abort();
+    await wait(5_000);
+    expect(page.started).toEqual(WHOLE.slice(0, 2));
+    expect(page.stopped).toEqual(WHOLE.slice(0, 2));
+  });
+
+  it("does not begin when it is ended before its files have come", async () => {
+    begin("sound.marble");
+    sample.abort();
+    await wait(5_000);
+    expect(page.started).toEqual([]);
+  });
+
+  it("is silent while the sound is off", async () => {
+    page.effects.configure({ muted: true, volume: 0.7, pack: undefined });
+    begin("sound.marble");
+    await wait(5_000);
+    expect(page.started).toEqual([]);
+  });
+
+  it("never passes another pack's sound off as this one's, and asks again for a file that did not come", async () => {
+    const [deal] = WHOLE;
+    page.missing.add(deal!);
+    begin("sound.marble");
+    await wait(3_000);
+    expect(page.started).toEqual(WHOLE.slice(1));
+    page.started.length = 0;
+    page.missing.clear();
+    begin("sound.marble");
+    await wait(3_000);
+    expect(page.started).toEqual(WHOLE);
   });
 });

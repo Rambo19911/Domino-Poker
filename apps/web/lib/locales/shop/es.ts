@@ -70,6 +70,10 @@ export const es = {
   sageUsedOne: "Usó The Sage 1 vez en esta ronda",
   sageUsedOther: "Usó The Sage {count} veces en esta ronda",
 
+  playSample: "Escuchar muestra",
+  soundOff: "Sonido desactivado",
+  turnOn: "Activar",
+
   uniformTiles: "Fichas con el mismo aspecto",
 
   forge: "Forjar · {price}",

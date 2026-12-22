@@ -70,6 +70,10 @@ export const fi = {
   sageUsedOne: "The Sagea käytetty 1 kerran tällä kierroksella",
   sageUsedOther: "The Sagea käytetty {count} kertaa tällä kierroksella",
 
+  playSample: "Toista näyte",
+  soundOff: "Äänet pois päältä",
+  turnOn: "Laita päälle",
+
   uniformTiles: "Näytä kaikki laatat samanlaisina",
 
   forge: "Tao · {price}",

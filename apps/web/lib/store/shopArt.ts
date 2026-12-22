@@ -59,6 +59,21 @@ const BACK_COLORS: ReadonlyMap<string, string> = new Map([
   ["back.master-vault", "#2ee6b6"]
 ]);
 
+/** What a sound pack is made to sound like: tiles of a material (its item in the store), or chips. */
+const SOUND_ARTS: ReadonlyMap<string, SoundArt> = new Map([
+  ["sound.wood", { material: "mat.walnut" }],
+  ["sound.marble", { material: "mat.marble" }],
+  ["sound.chips", { picture: `${ROOT}/sound/chips-art.webp` }],
+  ["sound.crystal", { material: "mat.crystal" }]
+]);
+
+export interface SoundArt {
+  /** Missing: the standard tile. */
+  readonly material?: string;
+  /** Shown in place of a tile. */
+  readonly picture?: string;
+}
+
 const STICKER_PACKS: ReadonlyMap<string, readonly string[]> = new Map([
   ["stickers.moods", ["blank-shock", "sweating", "sleepy", "crying-laughing"]],
   ["stickers.respect", ["bravo", "champagne-toast", "heart-eyes", "respect"]],
@@ -144,6 +159,11 @@ export function cardPicture(kind: StoreItemKind, item: StoreItem | null): Pictur
   if (kind === "theme") return themeArt(item?.id).lobby;
   const src = item === null ? undefined : artPath(item.id);
   return src === undefined ? undefined : { src };
+}
+
+/** What stands for a sound pack, which has no picture of its own; the standard tile for the standard sounds. */
+export function soundArt(id: string | undefined): SoundArt {
+  return SOUND_ARTS.get(id ?? "") ?? {};
 }
 
 /** The four stickers of a pack; empty for an id that is not a pack. */

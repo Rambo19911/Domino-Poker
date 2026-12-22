@@ -1,4 +1,4 @@
-import { COMMON_SOUNDS, effectFiles, TABLE_SOUNDS, type EffectFiles, type EffectName } from "./effectFiles";
+import { COMMON_SOUNDS, effectFiles, TABLE_SOUNDS, type EffectFiles, type EffectName, type TableSound } from "./effectFiles";
 
 export interface EffectSettings {
   readonly muted: boolean;
@@ -15,6 +15,14 @@ export interface SoundPorts {
   readonly fetchFile: (path: string) => Promise<ArrayBuffer>;
   /** A clock that only runs forward, in milliseconds. */
   readonly now: () => number;
+}
+
+/** The sounds of one pack, and whose turn it is among the files of each. */
+interface Voice {
+  readonly files: EffectFiles;
+  readonly turns: Map<EffectName, number>;
+  /** A pack only tried out: its sounds are cut off when this ends. Missing: the pack worn. */
+  readonly signal?: AbortSignal;
 }
 
 /** A sound that could not start this soon belongs to a moment already gone, and is dropped. */
@@ -35,13 +43,12 @@ const TOUCHES = ["pointerup", "touchend", "keydown"] as const;
  */
 export class SoundEffects {
   private settings: EffectSettings = { muted: false, volume: 1, pack: undefined };
-  private files: EffectFiles = effectFiles(undefined);
+  private worn: Voice = { files: effectFiles(undefined), turns: new Map() };
   private output: { readonly context: AudioContext; readonly gain: GainNode } | null = null;
   /** Each file asked for; `null` once it did not come. */
   private readonly loaded = new Map<string, Promise<ArrayBuffer | null>>();
   private readonly decoded = new Map<string, Promise<AudioBuffer | null>>();
   private readonly missing = new Set<string>();
-  private readonly turns = new Map<EffectName, number>();
   private tables = 0;
 
   constructor(private readonly ports: SoundPorts) {}
@@ -49,25 +56,38 @@ export class SoundEffects {
   configure(settings: EffectSettings): void {
     const before = this.settings;
     this.settings = settings;
-    this.files = effectFiles(settings.pack);
+    this.worn = { files: effectFiles(settings.pack), turns: this.worn.turns };
     if (this.output !== null) this.output.gain.gain.value = volumeOf(settings);
     if (settings.pack !== before.pack && this.tables > 0) this.loadTable();
   }
 
   /** Loads the sounds that are heard everywhere. */
   loadCommon(): void {
-    for (const name of COMMON_SOUNDS) this.files[name].forEach((path) => void this.load(path));
+    for (const name of COMMON_SOUNDS) this.worn.files[name].forEach((path) => void this.load(path));
+  }
+
+  /** Has sounds of a pack at hand before they are asked for. */
+  loadPack(pack: string | undefined, sounds: readonly TableSound[]): void {
+    void this.ready(effectFiles(pack), sounds);
+  }
+
+  /** The sounds of a pack that is tried out and not worn, its tiles by turns from the first. All of it is cut off when `signal` ends. */
+  voice(pack: string | undefined, signal: AbortSignal): { readonly load: (sounds: readonly TableSound[]) => Promise<void>; readonly play: (sound: EffectName) => void } {
+    const voice: Voice = { files: effectFiles(pack), turns: new Map(), signal };
+    return {
+      load: (sounds) => {
+        this.wake();
+        this.askAgain();
+        return this.ready(voice.files, sounds);
+      },
+      play: (sound) => this.sound(sound, voice)
+    };
   }
 
   /** A table is on the screen until the returned function is called: its sounds are loaded, and a pack put on meanwhile too. */
   openTable(): () => void {
     this.tables += 1;
-    // A file that did not come may come now.
-    for (const path of this.missing) {
-      this.loaded.delete(path);
-      this.decoded.delete(path);
-    }
-    this.missing.clear();
+    this.askAgain();
     this.loadTable();
     return () => {
       this.tables -= 1;
@@ -75,13 +95,19 @@ export class SoundEffects {
   }
 
   play(name: EffectName): void {
+    this.sound(name, this.worn);
+  }
+
+  private sound(name: EffectName, voice: Voice): void {
     if (this.settings.muted) return;
     // Now, not once the file has come: the browser only listens during the touch itself.
     this.wake();
-    const files = this.files[name];
-    const turn = this.turns.get(name) ?? 0;
-    this.turns.set(name, turn + 1);
-    void this.start(files[turn % files.length]!, effectFiles(undefined)[name][0]!, this.ports.now());
+    const files = voice.files[name];
+    const turn = voice.turns.get(name) ?? 0;
+    voice.turns.set(name, turn + 1);
+    const file = files[turn % files.length]!;
+    // At a table some sound is better than none; a pack tried out must not be judged by another's.
+    void this.start(voice.signal === undefined ? [file, effectFiles(undefined)[name][0]!] : [file], this.ports.now(), voice.signal);
   }
 
   /** Lets the browser's audio start at the player's next touch, whatever they touch; again if the browser stops it later. */
@@ -94,20 +120,36 @@ export class SoundEffects {
   }
 
   private loadTable(): void {
-    // Ready to sound when it can be: only loaded before the first touch.
-    for (const name of TABLE_SOUNDS) this.files[name].forEach((path) => void (this.output === null ? this.load(path) : this.decode(path)));
+    void this.ready(this.worn.files, TABLE_SOUNDS);
   }
 
-  private async start(path: string, standard: string, asked: number): Promise<void> {
-    const buffer = (await this.decode(path)) ?? (await this.decode(standard));
+  /** Ready to sound when it can be: only loaded before the first touch. */
+  private async ready(files: EffectFiles, sounds: readonly TableSound[]): Promise<void> {
+    await Promise.all(sounds.flatMap((name) => files[name]).map((path) => (this.output === null ? this.load(path) : this.decode(path))));
+  }
+
+  /** A file that did not come may come now. */
+  private askAgain(): void {
+    for (const path of this.missing) {
+      this.loaded.delete(path);
+      this.decoded.delete(path);
+    }
+    this.missing.clear();
+  }
+
+  /** Starts the first of the files that comes. */
+  private async start(files: readonly string[], asked: number, signal: AbortSignal | undefined): Promise<void> {
+    let buffer: AudioBuffer | null = null;
+    for (const path of files) buffer ??= await this.decode(path);
     const { output } = this;
     if (buffer === null || output === null) return;
     if (output.context.state !== "running") await output.context.resume().catch(() => undefined);
-    if (this.settings.muted || output.context.state !== "running" || this.ports.now() - asked > LATE_MS) return;
+    if (signal?.aborted === true || this.settings.muted || output.context.state !== "running" || this.ports.now() - asked > LATE_MS) return;
     const source = output.context.createBufferSource();
     source.buffer = buffer;
     source.connect(output.gain);
     source.start();
+    signal?.addEventListener("abort", () => source.stop());
   }
 
   private load(path: string): Promise<ArrayBuffer | null> {

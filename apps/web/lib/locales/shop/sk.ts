@@ -70,6 +70,10 @@ export const sk = {
   sageUsedOne: "The Sage použitý 1 raz v tomto kole",
   sageUsedOther: "The Sage použitý {count} razy v tomto kole",
 
+  playSample: "Prehrať ukážku",
+  soundOff: "Zvuk je vypnutý",
+  turnOn: "Zapnúť",
+
   uniformTiles: "Rovnaký vzhľad všetkých kameňov",
 
   forge: "Vykuť · {price}",

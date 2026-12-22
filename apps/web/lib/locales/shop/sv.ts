@@ -70,6 +70,10 @@ export const sv = {
   sageUsedOne: "Har använt The Sage 1 gång den här ronden",
   sageUsedOther: "Har använt The Sage {count} gånger den här ronden",
 
+  playSample: "Provlyssna",
+  soundOff: "Ljudet är avstängt",
+  turnOn: "Slå på",
+
   uniformTiles: "Samma utseende på alla brickor",
 
   forge: "Smid · {price}",

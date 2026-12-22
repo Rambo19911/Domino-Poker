@@ -58,8 +58,9 @@ const ITEM_ABOUTS: ReadonlyMap<string, keyof ShopMessages> = new Map([
 
 /** The words for what an item is for, or the standard look of its kind (null). */
 export function aboutOf(kind: StoreItemKind, item: StoreItem | null): keyof ShopMessages | undefined {
-  if (item === null) return "aboutDefault";
-  return ITEM_ABOUTS.get(item.id) ?? sectionOf(kind)?.about ?? undefined;
+  // Every other standard is a look.
+  if (item === null && kind !== "sound_pack") return "aboutDefault";
+  return ITEM_ABOUTS.get(item?.id ?? "") ?? sectionOf(kind)?.about ?? undefined;
 }
 
 function sectionOf(kind: StoreItemKind): ShopSection | undefined {

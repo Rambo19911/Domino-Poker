@@ -70,6 +70,10 @@ export const nl = {
   sageUsedOne: "The Sage deze ronde 1 keer gebruikt",
   sageUsedOther: "The Sage deze ronde {count} keer gebruikt",
 
+  playSample: "Voorbeeld afspelen",
+  soundOff: "Geluid staat uit",
+  turnOn: "Aanzetten",
+
   uniformTiles: "Alle stenen in dezelfde stijl",
 
   forge: "Smeden · {price}",

@@ -70,6 +70,10 @@ export const no = {
   sageUsedOne: "Har brukt The Sage 1 gang denne runden",
   sageUsedOther: "Har brukt The Sage {count} ganger denne runden",
 
+  playSample: "Spill av lydprøve",
+  soundOff: "Lyden er av",
+  turnOn: "Slå på",
+
   uniformTiles: "Vis alle brikker likt",
 
   forge: "Smi · {price}",

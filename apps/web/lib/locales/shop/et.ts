@@ -70,6 +70,10 @@ export const et = {
   sageUsedOne: "The Sage'i kasutati selles ringis 1 kord",
   sageUsedOther: "The Sage'i kasutati selles ringis {count} korda",
 
+  playSample: "Kuula näidist",
+  soundOff: "Heli on väljas",
+  turnOn: "Lülita sisse",
+
   uniformTiles: "Näita kõiki kive ühtemoodi",
 
   forge: "Sepista · {price}",

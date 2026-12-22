@@ -70,6 +70,10 @@ export const lt = {
   sageUsedOne: "The Sage panaudotas 1 kartą šiame raunde",
   sageUsedOther: "The Sage panaudotas {count} kartus šiame raunde",
 
+  playSample: "Paleisti pavyzdį",
+  soundOff: "Garsas išjungtas",
+  turnOn: "Įjungti",
+
   uniformTiles: "Vienoda visų kauliukų išvaizda",
 
   forge: "Nukalti · {price}",

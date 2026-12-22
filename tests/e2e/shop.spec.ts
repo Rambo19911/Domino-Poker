@@ -453,6 +453,76 @@ test.describe("a material", () => {
   }
 });
 
+test.describe("a sound pack", () => {
+  const WORDS = {
+    en: { tab: "Table", section: "Sounds", play: "Play sample", off: "Sound is off", on: "Turn on", equip: "Equip" },
+    lv: { tab: "Galds", section: "Skaņas", play: "Atskaņot paraugu", off: "Skaņa izslēgta", on: "Ieslēgt", equip: "Lietot" }
+  };
+  const scrolled = (dialog: Locator) => panel(dialog).evaluate((element) => element.scrollHeight - element.clientHeight);
+
+  for (const size of [...SIZES, { width: 320, height: 640 }]) {
+    for (const language of ["en", "lv"] as const) {
+      test(`is told by its picture, and heard and bought without scrolling its panel (${size.width}x${size.height}, ${language})`, async ({ page }) => {
+        const words = WORDS[language];
+        const account = { ...newAccount(), owned: ["sound.wood"] };
+        const dialog = await openStore(page, size, { language, account });
+        const goThere = async () => {
+          await pickTab(dialog, words.tab);
+          await pickTab(dialog, words.section);
+        };
+        await goThere();
+        await expect(dialog.locator(".shopCard")).toHaveCount(5);
+        await expect(dialog.locator(".shopCardArt > .dominoTile")).toHaveCount(4);
+        await expect(dialog.locator(".shopCardWord")).toHaveCount(0);
+        // Every loudspeaker lies on its own card, clear of the price.
+        const marks = await dialog.locator(".shopCard").evaluateAll((cards) =>
+          cards.map((each) => {
+            const [mark, price, cell] = [".shopSoundMark", ".shopCardPrice", null].map((part) => (part === null ? each : each.querySelector(part)!).getBoundingClientRect());
+            return mark!.right <= cell!.right + 1 && mark!.left >= cell!.left && mark!.bottom <= price!.top + 4;
+          })
+        );
+        expect(marks).toEqual([true, true, true, true, true]);
+        await shoot(page, `sounds-${language}`, size);
+
+        for (const name of ["Marble Hall", "Casino Chips", "Crystal Chime"]) {
+          await card(dialog, name).click();
+          await expect(panel(dialog).getByRole("button", { name: words.play })).toBeInViewport({ ratio: 1 });
+          await expect(panel(dialog).locator(".shopBuy")).toBeInViewport({ ratio: 1 });
+          expect(await cutOff(dialog)).toEqual([]);
+          expect(await scrolled(dialog)).toBeLessThanOrEqual(0);
+          await shoot(page, `sound-${name.split(" ")[1]!.toLowerCase()}-${language}`, size);
+        }
+        await panel(dialog).locator(".shopBuy").click();
+        await expect(panel(dialog).locator(".shopItemButtons .uiButton")).toHaveCount(2);
+        for (const button of await panel(dialog).locator(".uiButton").all()) await expect(button).toBeInViewport({ ratio: 1 });
+        expect(await cutOff(dialog)).toEqual([]);
+        expect(await scrolled(dialog)).toBeLessThanOrEqual(0);
+        await shoot(page, `sound-confirm-${language}`, size);
+
+        await card(dialog, "Oak Table").click();
+        await panel(dialog).getByRole("button", { name: words.equip, exact: true }).click();
+        await expect(dialog.locator('.shopCard[data-state="worn"]')).toContainText("Oak Table");
+        expect(account.loadout).toEqual({ sound: "sound.wood" });
+        await shoot(page, `sound-worn-${language}`, size);
+
+        await page.evaluate(() => window.localStorage.setItem("domino-poker-muted", "true"));
+        await page.reload();
+        await enterStore(page);
+        await goThere();
+        await card(dialog, "Marble Hall").click();
+        await expect(panel(dialog)).toContainText(words.off);
+        await expect(panel(dialog).getByRole("button", { name: words.on })).toBeInViewport({ ratio: 1 });
+        await expect(panel(dialog).getByRole("button", { name: words.play })).toHaveCount(0);
+        expect(await cutOff(dialog)).toEqual([]);
+        expect(await scrolled(dialog)).toBeLessThanOrEqual(0);
+        await shoot(page, `sound-off-${language}`, size);
+        await panel(dialog).getByRole("button", { name: words.on }).click();
+        await expect(panel(dialog).getByRole("button", { name: words.play })).toBeFocused();
+      });
+    }
+  }
+});
+
 test.describe("the vault", () => {
   const TILES = getFullSet();
   const engraved = (level: (index: number) => number): string[] => TILES.flatMap((tile, index) => Array.from({ length: level(index) }, (_, at) => `vault.${tileKey(tile)}.${at + 1}`));
