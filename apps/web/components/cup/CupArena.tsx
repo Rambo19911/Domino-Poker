@@ -30,7 +30,7 @@ import { CupAvatar } from "./CupPlayerAvatar";
 import { CupPlayers } from "./CupPlayers";
 import { CupRules } from "./CupRules";
 import { CupStatusBar } from "./CupStatusBar";
-import { CupTables } from "./CupTables";
+import { CupTablesTab } from "./CupTablesTab";
 
 type Confirm = "register" | "withdraw";
 
@@ -253,7 +253,7 @@ export function CupArena({
                 ) : tab === "champions" && live !== null ? (
                   <CupChampions live={live} viewerId={viewer?.id ?? null} t={t} f={f} />
                 ) : tab === "tables" && live !== null && model !== null ? (
-                  <CupTables
+                  <CupTablesTab
                     cup={model}
                     live={live}
                     viewerId={viewer?.id ?? null}

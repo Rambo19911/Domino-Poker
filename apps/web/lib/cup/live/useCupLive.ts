@@ -65,6 +65,7 @@ export function useCupLive(options: {
   const holding = live !== null && identity !== null && (arenaOpen || inPlay);
   const played = playedOf(snapshot.state);
   const stage = shownStage(played, picked);
+  const stages = played?.stages.length ?? 0;
   const myStage = snapshot.state.me?.data.seat?.stage ?? null;
 
   useEffect(() => {
@@ -74,8 +75,8 @@ export function useCupLive(options: {
 
   // The same list again sends nothing: see `CupLive.follow`.
   useEffect(() => {
-    live?.follow(holding ? cupTopics({ signedIn, arenaOpen, stage, myStage }) : []);
-  }, [live, holding, signedIn, arenaOpen, stage, myStage]);
+    live?.follow(holding ? cupTopics({ signedIn, arenaOpen, stages, myStage }) : []);
+  }, [live, holding, signedIn, arenaOpen, stages, myStage]);
 
   useEffect(() => {
     live?.forgetMe();

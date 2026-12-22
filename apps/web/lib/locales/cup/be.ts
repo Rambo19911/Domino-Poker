@@ -256,6 +256,7 @@ export const be = {
   tabPlayers: "Гульцы",
   tabChampions: "Чэмпіёны",
   liveOff: "Перападключэнне…",
+  tbGrid: "Уся сетка",
   tbStages: "Этапы",
   tbStageLive: "ідзе",
   tbStageNext: "далей",

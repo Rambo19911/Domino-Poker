@@ -242,6 +242,7 @@ export const fi = {
   tabPlayers: "Pelaajat",
   tabChampions: "Mestarit",
   liveOff: "Yhdistetään…",
+  tbGrid: "Koko kaavio",
   tbStages: "Vaiheet",
   tbStageLive: "käynnissä",
   tbStageNext: "seuraava",

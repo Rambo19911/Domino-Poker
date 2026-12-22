@@ -242,6 +242,7 @@ export const sv = {
   tabPlayers: "Spelare",
   tabChampions: "Mästare",
   liveOff: "Ansluter igen…",
+  tbGrid: "Hela översikten",
   tbStages: "Omgångar",
   tbStageLive: "pågår",
   tbStageNext: "nästa",

@@ -242,6 +242,7 @@ export const de = {
   tabPlayers: "Spieler",
   tabChampions: "Sieger",
   liveOff: "Verbinde neu…",
+  tbGrid: "Turnierbaum",
   tbStages: "Phasen",
   tbStageLive: "läuft",
   tbStageNext: "als Nächstes",

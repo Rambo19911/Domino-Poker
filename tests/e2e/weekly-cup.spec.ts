@@ -1,7 +1,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { playedFrames } from "../../apps/web/test/cup/played";
+import { viewOf, type ViewInput } from "../../apps/web/test/cup/views";
 import { CLASSIC_RUN } from "./classic-run";
-import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, OPENS, START, STATES, type CupSetup, type CupWorld, type StateName } from "./cup-mocks";
+import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, OPENS, START, STATES, WEDNESDAY, type CupSetup, type CupWorld, type StateName } from "./cup-mocks";
 
 // The Weekly Cup in the lobby: the branch on the wheel and the cup's own layer.
 // The cup's server is played by `cup-mocks.ts`; no request reaches a real one.
@@ -794,6 +796,9 @@ test.describe("the cup as it is played, over the socket", () => {
       expect(live.sent[0]).toMatchObject({ type: "CUP_SUBSCRIBE" });
 
       await page.getByRole("tab", { name: "Tables", exact: true }).click();
+      await expect(page.locator(".cupGridCard")).toHaveCount(39);
+      await expect(page.locator(".cupGridCard[data-mine]")).toHaveAttribute("aria-label", /^Table 9\. Your table/u);
+      await page.getByRole("button", { name: /^Heats/u }).click();
       await expect(page.locator(".cupCard")).toHaveCount(26);
       await expect(page.locator(".cupCard[data-mine]")).toContainText("Table 9");
       await expect(page.locator("button.cupCard")).toHaveCount(0);
@@ -812,13 +817,46 @@ test.describe("the cup as it is played, over the socket", () => {
       for (const tab of ["Overview", "Tables", "Players", "Champions"]) {
         await page.getByRole("tab", { name: tab, exact: true }).click();
         const sideways = await page.evaluate(() =>
-          [document.documentElement, ...document.querySelectorAll(".cupPanel, .cupBody, .cupPane, .cupTables, .cupPlayers, .cupChampions")]
+          [document.documentElement, ...document.querySelectorAll(".cupPanel, .cupBody, .cupPane, .cupGridField, .cupPlayers, .cupChampions")]
             .filter((element) => element.scrollWidth > element.clientWidth + 1)
             .map((element) => element.className || "html")
         );
         expect(sideways, tab).toEqual([]);
       }
     });
+  }
+
+  /** A cup that is still open, half played, and over, small and as large as they come. */
+  const GRIDS = [
+    { field: 22, drawn: 0, tables: 9, faces: 0 },
+    { field: 200, drawn: 2, done: 3, tables: 71, faces: 200 + 64 },
+    { field: 64, drawn: 3, done: 1, tables: 21, faces: 64 + 16 + 4 }
+  ] as const;
+  for (const size of [DESKTOP, { width: 1024, height: 768 }, PHONE]) {
+    for (const { tables, faces, ...upTo } of GRIDS) {
+      test(`the grid at ${label(size)} for ${upTo.field} players, ${upTo.drawn} stages drawn: a card for every table, none over another`, async ({ page }) => {
+        const open = upTo.drawn === 0;
+        const view: ViewInput = { guest: true, entries: upTo.field, ...(open ? {} : { state: "running", now: START + 9 * 60_000, checkedIn: upTo.field }) };
+        const now = view.now ?? WEDNESDAY;
+        await mockLive(page, [playedFrames(upTo, viewOf(view).cup).filter((frame) => !open || frame.topic === "race").map((frame) => ({ ...frame, now }))]);
+        await openArena(page, { view }, size);
+        await page.getByRole("tab", { name: "Tables", exact: true }).click();
+        await expect(page.locator(".cupGridCard")).toHaveCount(tables);
+        await expect(page.locator(".cupGridCard .cupAvatar")).toHaveCount(faces);
+        const wrong = await page.evaluate(() => {
+          const field = document.querySelector(".cupGridField")!.getBoundingClientRect();
+          // The place a card is given, not how large it is while it comes in.
+          const boxes = [...document.querySelectorAll<HTMLElement>(".cupGridCard, .cupGridChampion")].map((card) => {
+            const at = card.offsetParent!.getBoundingClientRect();
+            return { x: at.left + card.offsetLeft, y: at.top + card.offsetTop, w: card.offsetWidth, h: card.offsetHeight };
+          });
+          const outside = boxes.filter((box) => box.x < field.left - 1 || box.x + box.w > field.right + 1);
+          const over = boxes.filter((a, i) => boxes.some((b, j) => j > i && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h));
+          return { outside: outside.length, over: over.length };
+        });
+        expect(wrong).toEqual({ outside: 0, over: 0 });
+      });
+    }
   }
 
   test("the overview's path marks the stage being played", async ({ page }) => {

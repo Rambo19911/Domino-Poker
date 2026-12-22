@@ -2,16 +2,13 @@ import { cup } from "@domino-poker/shared";
 
 import type { LiveState } from "./liveState";
 
-/**
- * Which topics the client follows, and which stage its tables show: one place
- * for both, so the subscription and the screen never disagree.
- */
+/** Which topics the client follows, and which stage its list of tables shows. */
 export interface Following {
   readonly signedIn: boolean;
-  /** The arena is open: its tabs show the stages and the race. */
+  /** The arena is open: its grid shows every stage, and its lists the race. */
   readonly arenaOpen: boolean;
-  /** The stage the tables show; null before any is drawn. */
-  readonly stage: number | null;
+  /** How many stages the cup that is played has. One not drawn yet is followed too: its draw is what everyone waits for. */
+  readonly stages: number;
   /** The stage of the account's own seat: the bar tells of its table. */
   readonly myStage: number | null;
 }
@@ -20,8 +17,7 @@ export function cupTopics(following: Following): cup.LiveTopic[] {
   const topics: cup.LiveTopic[] = ["summary"];
   if (following.signedIn) topics.push("me");
   if (following.arenaOpen) topics.push("race");
-  const stages = new Set<number>();
-  if (following.arenaOpen && following.stage !== null) stages.add(following.stage);
+  const stages = new Set(Array.from({ length: following.arenaOpen ? following.stages : 0 }, (_, index) => index));
   if (following.myStage !== null) stages.add(following.myStage);
   for (const stage of stages) {
     if (stage < cup.MAX_STAGE_TOPICS) topics.push(`stage:${stage}`);

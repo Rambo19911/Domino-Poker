@@ -1,5 +1,8 @@
 import { cup } from "@domino-poker/shared";
 
+import type { LiveState } from "./live/liveState";
+import { playedOf } from "./live/topics";
+
 /**
  * What the Tables tab draws of a stage: its tables, which of them the viewer
  * sits at, and which a search and a filter leave. Pure: the tab draws it.
@@ -24,6 +27,23 @@ export interface MyPlace {
   readonly tableNo: number;
 }
 
+/** Who looks at the tables. */
+export interface TableViewer {
+  readonly signedIn: boolean;
+  /** The viewer's seat in this week's cup, while it is the one played. */
+  readonly mine: MyPlace | null;
+  /** The viewer's own table still plays: watching waits until it is over (decision 22). */
+  readonly playing: boolean;
+}
+
+export function viewerAt(state: LiveState, cupId: string, viewerId: string | null): TableViewer {
+  const seat = state.me?.data.seat ?? null;
+  const mine = seat === null || playedOf(state)?.cupId !== cupId ? null : seat;
+  // Its state is not known yet: it plays.
+  const playing = mine !== null && state.stages[mine.stage]?.data?.tables.find((table) => table.no === mine.tableNo)?.st !== "done";
+  return { signedIn: viewerId !== null, mine, playing };
+}
+
 export function seatsOf(table: cup.LiveTable, players: readonly cup.LivePlayer[]): readonly SeatView[] {
   return table.s.map((seat) =>
     seat.p === null
@@ -46,6 +66,12 @@ export function isMine(stage: number, table: cup.LiveTable, mine: MyPlace | null
 /** "12", "T12", "#12": a table's number. Anything else: part of a name. */
 const TABLE_QUERY = /^\s*(?:t|#)?\s*(\d{1,4})\s*$/iu;
 
+/** The table a search names by its number; null when it is part of a name. */
+export function tableNumber(query: string): number | null {
+  const number = TABLE_QUERY.exec(query)?.[1];
+  return number === undefined ? null : Number(number);
+}
+
 export function visibleTables(
   stage: cup.StageTopic,
   filter: TableFilter,
@@ -53,13 +79,13 @@ export function visibleTables(
   mine: MyPlace | null
 ): readonly cup.LiveTable[] {
   const wanted = query.trim().toLocaleLowerCase();
-  const number = TABLE_QUERY.exec(wanted)?.[1];
+  const number = tableNumber(wanted);
   return stage.tables.filter((table) => {
     if (filter === "live" && table.st === "done") return false;
     if (filter === "done" && table.st !== "done") return false;
     if (filter === "mine" && !isMine(stage.stage, table, mine)) return false;
     if (wanted === "") return true;
-    if (number !== undefined) return table.no === Number(number);
+    if (number !== null) return table.no === number;
     return table.s.some((seat) => seat.p !== null && (stage.players[seat.p]?.n.toLocaleLowerCase().includes(wanted) ?? false));
   });
 }
@@ -157,7 +183,7 @@ export type WatchOffer =
 export function watchOffer(
   stage: cup.StageTopic,
   table: cup.LiveTable,
-  viewer: { readonly signedIn: boolean; readonly mine: MyPlace | null; readonly playing: boolean },
+  viewer: TableViewer,
   final: boolean
 ): WatchOffer {
   if (table.st === "done") return { kind: "no", why: "finished" };

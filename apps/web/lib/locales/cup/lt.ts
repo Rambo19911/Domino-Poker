@@ -252,6 +252,7 @@ export const lt = {
   tabPlayers: "Žaidėjai",
   tabChampions: "Čempionai",
   liveOff: "Jungiamasi iš naujo…",
+  tbGrid: "Visa schema",
   tbStages: "Etapai",
   tbStageLive: "vyksta",
   tbStageNext: "kitas",

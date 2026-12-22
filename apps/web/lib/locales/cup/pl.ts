@@ -256,6 +256,7 @@ export const pl = {
   tabPlayers: "Gracze",
   tabChampions: "Zwycięzcy",
   liveOff: "Łączenie…",
+  tbGrid: "Cała drabinka",
   tbStages: "Etapy",
   tbStageLive: "trwa",
   tbStageNext: "następny",

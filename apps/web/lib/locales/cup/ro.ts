@@ -252,6 +252,7 @@ export const ro = {
   tabPlayers: "Jucători",
   tabChampions: "Campioni",
   liveOff: "Reconectare…",
+  tbGrid: "Tabloul complet",
   tbStages: "Faze",
   tbStageLive: "în joc",
   tbStageNext: "urmează",

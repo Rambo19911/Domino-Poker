@@ -242,6 +242,7 @@ export const et = {
   tabPlayers: "Mängijad",
   tabChampions: "Võitjad",
   liveOff: "Ühendan uuesti…",
+  tbGrid: "Kogu tabel",
   tbStages: "Etapid",
   tbStageLive: "käimas",
   tbStageNext: "järgmine",

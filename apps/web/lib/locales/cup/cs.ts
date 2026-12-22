@@ -252,6 +252,7 @@ export const cs = {
   tabPlayers: "Hráči",
   tabChampions: "Vítězové",
   liveOff: "Připojování…",
+  tbGrid: "Celý pavouk",
   tbStages: "Fáze",
   tbStageLive: "hraje se",
   tbStageNext: "další",

@@ -258,6 +258,7 @@ export const en = {
   tabPlayers: "Players",
   tabChampions: "Champions",
   liveOff: "Reconnecting…",
+  tbGrid: "Full bracket",
   tbStages: "Stages",
   tbStageLive: "live",
   tbStageNext: "next",

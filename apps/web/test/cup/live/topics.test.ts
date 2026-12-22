@@ -1,4 +1,4 @@
-import type { cup } from "@domino-poker/shared";
+import { cup } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { cupTopics, shownStage } from "../../../lib/cup/live/topics";
@@ -21,21 +21,21 @@ const withStates = (base: cup.PlayedCup, states: cup.SummaryStage["state"][], cu
 
 describe("which topics the cup follows", () => {
   it("a guest with the arena closed follows the summary alone", () => {
-    expect(cupTopics({ signedIn: false, arenaOpen: false, stage: 0, myStage: null })).toEqual(["summary"]);
+    expect(cupTopics({ signedIn: false, arenaOpen: false, stages: 4, myStage: null })).toEqual(["summary"]);
   });
 
   it("an account in play follows its own topic and the stage of its table, also with the arena closed", () => {
-    expect(cupTopics({ signedIn: true, arenaOpen: false, stage: 2, myStage: 1 })).toEqual(["summary", "me", "stage:1"]);
+    expect(cupTopics({ signedIn: true, arenaOpen: false, stages: 4, myStage: 1 })).toEqual(["summary", "me", "stage:1"]);
   });
 
-  it("the open arena follows the race and the stage it shows, and the account's stage once", () => {
-    expect(cupTopics({ signedIn: true, arenaOpen: true, stage: 0, myStage: 0 })).toEqual(["summary", "me", "race", "stage:0"]);
-    expect(cupTopics({ signedIn: true, arenaOpen: true, stage: 2, myStage: 0 })).toEqual(["summary", "me", "race", "stage:2", "stage:0"]);
-    expect(cupTopics({ signedIn: false, arenaOpen: true, stage: null, myStage: null })).toEqual(["summary", "race"]);
+  it("the open arena follows the race and every stage, the account's own once", () => {
+    expect(cupTopics({ signedIn: true, arenaOpen: true, stages: 3, myStage: 1 })).toEqual(["summary", "me", "race", "stage:0", "stage:1", "stage:2"]);
+    expect(cupTopics({ signedIn: false, arenaOpen: true, stages: 0, myStage: null })).toEqual(["summary", "race"]);
   });
 
   it("no stage past the topics the server keeps", () => {
-    expect(cupTopics({ signedIn: false, arenaOpen: true, stage: 16, myStage: 16 })).toEqual(["summary", "race"]);
+    expect(cupTopics({ signedIn: false, arenaOpen: true, stages: 0, myStage: 16 })).toEqual(["summary", "race"]);
+    expect(cupTopics({ signedIn: false, arenaOpen: true, stages: 20, myStage: null })).toHaveLength(cup.MAX_STAGE_TOPICS + 2);
   });
 });
 

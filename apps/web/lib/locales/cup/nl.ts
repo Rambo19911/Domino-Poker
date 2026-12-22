@@ -242,6 +242,7 @@ export const nl = {
   tabPlayers: "Spelers",
   tabChampions: "Kampioenen",
   liveOff: "Opnieuw verbinden…",
+  tbGrid: "Volledig schema",
   tbStages: "Fases",
   tbStageLive: "bezig",
   tbStageNext: "hierna",

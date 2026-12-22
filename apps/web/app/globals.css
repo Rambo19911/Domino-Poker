@@ -32,6 +32,7 @@
 /* Weekly Cup: the branch on the lobby wheel and the cup's own layer. After
    responsive.css: it has its own answers for the compact lobby. */
 @import "../styles/cup.css";
+@import "../styles/cup-grid.css";
 @import "../styles/cup-table.css";
 /* Classic Domino's table (only reachable with NEXT_PUBLIC_CLASSIC_MODE=on). */
 @import "../styles/classic-table.css";

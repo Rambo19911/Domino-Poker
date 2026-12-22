@@ -256,6 +256,7 @@ export const uk = {
   tabPlayers: "Гравці",
   tabChampions: "Чемпіони",
   liveOff: "Перепідключення…",
+  tbGrid: "Уся сітка",
   tbStages: "Етапи",
   tbStageLive: "триває",
   tbStageNext: "далі",

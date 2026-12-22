@@ -242,6 +242,7 @@ export const hu = {
   tabPlayers: "Játékosok",
   tabChampions: "Bajnokok",
   liveOff: "Újracsatlakozás…",
+  tbGrid: "Teljes ágrajz",
   tbStages: "Szakaszok",
   tbStageLive: "zajlik",
   tbStageNext: "következik",

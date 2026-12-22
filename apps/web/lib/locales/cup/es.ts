@@ -242,6 +242,7 @@ export const es = {
   tabPlayers: "Jugadores",
   tabChampions: "Campeones",
   liveOff: "Reconectando…",
+  tbGrid: "Cuadro completo",
   tbStages: "Fases",
   tbStageLive: "en juego",
   tbStageNext: "siguiente",

@@ -248,7 +248,7 @@ export const STATES = {
 export type StateName = keyof typeof STATES;
 
 /** A frame of a recording made against the Docker cup (`apps/web/test/cup/live/*.json`). */
-type RecordedFrame = { readonly type: string; readonly topic?: string; readonly [key: string]: unknown };
+export type RecordedFrame = { readonly type: string; readonly topic?: string; readonly [key: string]: unknown };
 
 export interface LiveWorld {
   /** Every cup frame the page sent, in order. */
@@ -263,13 +263,15 @@ export interface LiveWorld {
 /**
  * The game server's socket, played by the test: it welcomes the page, answers
  * PING, and answers the cup's live frames from recordings of a real cup (named
- * files of `apps/web/test/cup/live`):
+ * files of `apps/web/test/cup/live`, or frames the test made itself):
  * a subscription with the snapshot of each topic, a list with the recorded page.
  * Call before `page.goto`.
  */
-export async function mockLive(page: Page, recordings: readonly string[]): Promise<LiveWorld> {
-  const frames = recordings.flatMap(
-    (name) => JSON.parse(readFileSync(new URL(`../../apps/web/test/cup/live/${name}`, import.meta.url), "utf8")) as RecordedFrame[]
+export async function mockLive(page: Page, recordings: readonly (string | readonly RecordedFrame[])[]): Promise<LiveWorld> {
+  const frames = recordings.flatMap((each) =>
+    typeof each === "string"
+      ? (JSON.parse(readFileSync(new URL(`../../apps/web/test/cup/live/${each}`, import.meta.url), "utf8")) as RecordedFrame[])
+      : each
   );
   const snapshot = (topic: string) => frames.find((frame) => frame.type === "CUP_SNAPSHOT" && frame.topic === topic);
   const listOf = (type: string) => frames.find((frame) => frame.type === type);

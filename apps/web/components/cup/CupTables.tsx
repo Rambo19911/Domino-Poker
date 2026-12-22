@@ -1,24 +1,36 @@
 "use client";
 
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { cup } from "@domino-poker/shared";
 
 import type { CupFormat } from "../../lib/cup/format";
 import type { CupLiveApi } from "../../lib/cup/live/useCupLive";
 import type { CupModel } from "../../lib/cup/model";
-import { stageName, stageRule } from "../../lib/cup/stageText";
-import { isMine, playingCount, raceView, seatsOf, seatsShown, visibleTables, watchOffer, type MyPlace, type TableFilter, type WatchOffer } from "../../lib/cup/tablesView";
+import { stageName, stageProgress, stageRule } from "../../lib/cup/stageText";
+import { isMine, playingCount, raceView, viewerAt, visibleTables, watchOffer, type MyPlace, type TableFilter, type TableViewer } from "../../lib/cup/tablesView";
 import { weekOf } from "../../lib/cup/model";
 import type { CupTexts } from "../../lib/cup/texts";
 import { formatNumber } from "../../lib/text/format";
 
-import { BotMark } from "./BotMark";
 import { CupPlayerAvatar } from "./CupPlayerAvatar";
+import { opener, TableCard, watchReason } from "./CupTableCard";
+
+export interface CupTablesProps {
+  readonly cup: CupModel;
+  readonly live: CupLiveApi;
+  readonly viewerId: string | null;
+  readonly t: CupTexts;
+  readonly f: CupFormat;
+  /** `own`: the table is the viewer's own: it opens rather than being watched. */
+  readonly onOpenTable?: (stage: number, tableNo: number, own: boolean) => void;
+  /** The viewer's own table is held here and can be opened. */
+  readonly canOpenOwn?: boolean;
+}
 
 /**
- * The Tables tab: the stages of the cup that is played, every table of the
- * one shown, and beside them the runners-up race of the heats or how the stage
+ * One stage of the cup that is played: the row of its stages, every table of
+ * the one shown, and beside them the runners-up race of the heats or how the stage
  * goes on. With `onOpenTable` a table card opens the viewer's own table or
  * watches another, and says up front why it cannot; without it a table is
  * not a control at all.
@@ -30,27 +42,19 @@ export function CupTables({
   t,
   f,
   onOpenTable,
-  canOpenOwn = false
-}: {
-  readonly cup: CupModel;
-  readonly live: CupLiveApi;
-  readonly viewerId: string | null;
-  readonly t: CupTexts;
-  readonly f: CupFormat;
-  /** `own`: the table is the viewer's own: it opens rather than being watched. */
-  readonly onOpenTable?: (stage: number, tableNo: number, own: boolean) => void;
-  /** The viewer's own table is held here and can be opened. */
-  readonly canOpenOwn?: boolean;
+  canOpenOwn = false,
+  onGrid
+}: CupTablesProps & {
+  /** Back to the grid of the whole cup. */
+  readonly onGrid?: () => void;
 }) {
   const [filter, setFilter] = useState<TableFilter>("all");
   const [query, setQuery] = useState("");
   const played = live.state.summary?.data.played ?? null;
   const shown = live.stage;
   const seat = live.state.me?.data.seat ?? null;
-  const mine: MyPlace | null = seat === null || played === null || played.cupId !== model.id ? null : seat;
-  // The viewer's own table still plays: watching waits until it is over (decision 22). Not known yet: it does.
-  const playing = mine !== null && live.state.stages[mine.stage]?.data?.tables.find((table) => table.no === mine.tableNo)?.st !== "done";
-  const viewer = { signedIn: viewerId !== null, mine, playing };
+  const viewer = viewerAt(live.state, model.id, viewerId);
+  const { mine } = viewer;
 
   if (played === null || shown === null) {
     return <p className="cupTablesEmpty">{live.state.summary === null ? loadingText(live, t) : t("tbNoCup")}</p>;
@@ -63,7 +67,14 @@ export function CupTables({
     <div className="cupTables" data-heats={stageRow?.rule === "heats" || undefined}>
       <div className="cupRailWrap">
         <PlayedCupLabel played={played} cupId={model.id} t={t} />
-        <StageRail played={played} shown={shown} t={t} f={f} onPick={(index) => live.showStage(index === played.current ? null : index)} />
+        <StageRail
+          played={played}
+          shown={shown}
+          t={t}
+          f={f}
+          onPick={(index) => live.showStage(index === played.current ? null : index)}
+          {...(onGrid === undefined ? {} : { onGrid })}
+        />
       </div>
       <div className="cupTablesMain">
         {held === undefined ? (
@@ -125,13 +136,15 @@ function StageRail({
   shown,
   t,
   f,
-  onPick
+  onPick,
+  onGrid
 }: {
   readonly played: cup.PlayedCup;
   readonly shown: number;
   readonly t: CupTexts;
   readonly f: CupFormat;
   readonly onPick: (index: number) => void;
+  readonly onGrid?: () => void;
 }) {
   const nextIndex = played.stages.findIndex((stage) => stage.state === "pending");
   const rail = useRef<HTMLDivElement>(null);
@@ -147,14 +160,16 @@ function StageRail({
   }, [shown]);
   return (
     <div className="cupRail" ref={rail} role="group" aria-label={t("tbStages")}>
+      {onGrid === undefined ? null : (
+        <button type="button" className="cupRailStage cupRailGrid" onClick={onGrid}>
+          <span className="cupRailName">
+            <span aria-hidden="true">‹ </span>
+            {t("tbGrid")}
+          </span>
+        </button>
+      )}
       {played.stages.map((stage) => {
         const live = stage.state === "running";
-        const sub =
-          stage.state === "complete"
-            ? t("tbStageDone")
-            : live
-              ? t("tbStagePlaying", { playing: stage.tables - stage.tablesDone, tables: stage.tables })
-              : t("tbStagePlan", { count: stage.tables, players: formatNumber(f.locale, stage.players) });
         return (
           <button
             key={stage.index}
@@ -172,7 +187,7 @@ function StageRail({
                 <i className="cupRailBadge">{t("tbStageNext")}</i>
               ) : null}
             </span>
-            <span className="cupRailSub">{sub}</span>
+            <span className="cupRailSub">{stageProgress(stage, t, f)}</span>
           </button>
         );
       })}
@@ -220,11 +235,11 @@ function StageTables({
   readonly onQuery: (query: string) => void;
   readonly t: CupTexts;
   readonly f: CupFormat;
-  readonly viewer: { readonly signedIn: boolean; readonly mine: MyPlace | null; readonly playing: boolean };
+  readonly viewer: TableViewer;
   readonly canOpenOwn: boolean;
   readonly onOpenTable: ((stage: number, tableNo: number, own: boolean) => void) | undefined;
 }) {
-  const why = onOpenTable === undefined ? null : !viewer.signedIn ? t("ttWatchNeedsAccount") : viewer.playing ? t("ttWatchAfterYours") : null;
+  const why = onOpenTable === undefined ? null : watchReason(viewer, t);
   const sitsHere = mine !== null && mine.stage === stage.stage;
   const active = !sitsHere && filter === "mine" ? "all" : filter;
   const visible = useMemo(() => visibleTables(stage, active, query, mine), [stage, active, query, mine]);
@@ -278,137 +293,6 @@ function StageTables({
           })}
         </div>
       )}
-    </>
-  );
-}
-
-/**
- * One table. Drawn again only when its own data changes: a delta keeps every
- * table it does not touch the same object (`applyOps`).
- */
-const TableCard = memo(function TableCard({
-  table,
-  players,
-  rounds,
-  final,
-  mine,
-  t,
-  f,
-  offer,
-  onOpen
-}: {
-  readonly table: cup.LiveTable;
-  readonly players: readonly cup.LivePlayer[];
-  readonly rounds: number;
-  readonly final: boolean;
-  readonly mine: boolean;
-  readonly t: CupTexts;
-  readonly f: CupFormat;
-  /** What the card would do, while tables can be opened; null when they cannot. */
-  readonly offer: WatchOffer | null;
-  readonly onOpen: (() => void) | undefined;
-}) {
-  const seats = seatsShown(table, players);
-  const state =
-    table.paused === true
-      ? t("tbPaused")
-      : table.st === "play"
-        ? t("tbRound", { round: table.r, rounds })
-        : table.st === "wait"
-          ? t("tbWaiting")
-          : t("tbDone");
-  const body = (
-    <>
-      <header className="cupCardHead">
-        <b>{t("tbTable", { table: table.no })}</b>
-        {mine ? <span className="cupCardMine">{t("tbYourTable")}</span> : null}
-        <span className="cupCardState">{state}</span>
-      </header>
-      <ol className="cupSeats">
-        {seats.map((seat, index) => (
-          <li key={index} className="cupSeat" data-fate={seat.fate ?? undefined} data-bot={seat.player === null || undefined}>
-            {seat.player === null ? (
-              <BotMark />
-            ) : (
-              <CupPlayerAvatar player={seat.player} size={20} />
-            )}
-            <span className="cupSeatName">{seat.player?.n ?? t("botLabel")}</span>
-            <SeatMarks seat={seat} t={t} />
-            {final && seat.place !== null ? (
-              <i className="cupMark" data-mark="place" data-place={seat.place}>
-                {seat.place}
-                <span className="srOnly">{t("plPlace", { place: f.place(seat.place) })}</span>
-              </i>
-            ) : null}
-            <b className="cupSeatPoints">{seat.points}</b>
-          </li>
-        ))}
-      </ol>
-      {table.w > 0 || offer?.kind === "watch" ? (
-        <footer className="cupCardFoot">
-          {table.w > 0 ? <span>{t("tbWatching", { count: table.w })}</span> : null}
-          {offer?.kind === "watch" ? <span className="cupCardWatch">{t("ttWatch")}</span> : null}
-        </footer>
-      ) : offer?.kind === "no" && offer.why === "full" ? (
-        <footer className="cupCardFoot">{t("ttWatchFull")}</footer>
-      ) : null}
-    </>
-  );
-  const data = {
-    "data-state": table.st,
-    "data-mine": mine || undefined,
-    "data-final": final || undefined,
-    "data-paused": table.paused === true || undefined
-  };
-  return onOpen === undefined ? (
-    <article className="cupCard" {...data}>
-      {body}
-    </article>
-  ) : (
-    <button type="button" className="cupCard" {...data} onClick={onOpen}>
-      {body}
-    </button>
-  );
-});
-
-/** What pressing a card does: open the viewer's own table, watch another, or nothing. */
-function opener(
-  stage: number,
-  tableNo: number,
-  onOpenTable: ((stage: number, tableNo: number, own: boolean) => void) | undefined,
-  offer: WatchOffer,
-  canOpenOwn: boolean
-): (() => void) | undefined {
-  if (onOpenTable === undefined) return undefined;
-  if (offer.kind === "own") return canOpenOwn ? () => onOpenTable(stage, tableNo, true) : undefined;
-  return offer.kind === "watch" ? () => onOpenTable(stage, tableNo, false) : undefined;
-}
-
-function SeatMarks({ seat, t }: { readonly seat: ReturnType<typeof seatsOf>[number]; readonly t: CupTexts }) {
-  const fate =
-    seat.fate === "through" ? (
-      <i className="cupMark" data-mark="through" title={t("tbFateThrough")}>
-        ✓<span className="srOnly">{t("tbFateThrough")}</span>
-      </i>
-    ) : seat.fate === "race" ? (
-      <i className="cupMark" data-mark="race" title={t("tbFateRace")}>
-        ?<span className="srOnly">{t("tbFateRace")}</span>
-      </i>
-    ) : seat.fate === "out" ? (
-      <span className="srOnly">{t("tbFateOut")}</span>
-    ) : null;
-  return (
-    <>
-      {fate}
-      {seat.autopilot ? (
-        <i className="cupMark" data-mark="autopilot" title={t("tbAutopilot")}>
-          A<span className="srOnly">{t("tbAutopilot")}</span>
-        </i>
-      ) : seat.away ? (
-        <i className="cupMark" data-mark="away" title={t("tbAway")}>
-          <span className="srOnly">{t("tbAway")}</span>
-        </i>
-      ) : null}
     </>
   );
 }

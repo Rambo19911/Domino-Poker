@@ -94,7 +94,7 @@ describe("useCup over the app's one connection", () => {
     expect(result.current.live?.stage).toBe(0);
     expect(world.last().cupSent().at(-1)).toEqual({
       type: "CUP_SUBSCRIBE",
-      topics: ["summary", "me", "race", "stage:0"],
+      topics: ["summary", "me", "race", "stage:0", "stage:1", "stage:2", "stage:3"],
       have: { summary: (recorded(started, "CUP_DELTA", "summary").v as number) }
     });
 

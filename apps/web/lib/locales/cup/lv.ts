@@ -252,6 +252,7 @@ export const lv = {
   tabPlayers: "Spēlētāji",
   tabChampions: "Čempioni",
   liveOff: "Savienojas…",
+  tbGrid: "Viss režģis",
   tbStages: "Posmi",
   tbStageLive: "notiek",
   tbStageNext: "nākamais",

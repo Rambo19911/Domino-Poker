@@ -242,6 +242,7 @@ export const da = {
   tabPlayers: "Spillere",
   tabChampions: "Mestre",
   liveOff: "Forbinder igen…",
+  tbGrid: "Hele oversigten",
   tbStages: "Faser",
   tbStageLive: "i gang",
   tbStageNext: "næste",
