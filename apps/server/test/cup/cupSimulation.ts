@@ -148,7 +148,38 @@ interface Crashes {
   restoredExactly: number;
 }
 
-describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tables behind the real gateway, fake clock)", () => {
+/** Each part is a test file of its own (`cupSimulation.<part>.integration.test.ts`): the files run side by side, the cups of one file after one another. */
+type Part = "fields" | "largeFields" | "payouts" | "crashes";
+
+/** How many play, how many do not check in, and what happens to them. */
+const FIELDS: Record<Part, readonly [number, number, SimOptions][]> = {
+  fields: [
+    [9, 2, { connected: 9, watchEvery: 1 }],
+    [16, 1, { connected: 16, watchEvery: 1, faultRate: 0.03 }],
+    [17, 3, { connected: 17, watchEvery: 1 }]
+  ],
+  largeFields: [
+    [40, 2, { connected: 16, watchEvery: 3, faultRate: 0.02 }],
+    [65, 4, { connected: 16, watchEvery: 4 }]
+  ],
+  payouts: [
+    // The ledger refuses every finalist's prize twice before it takes it.
+    [12, 1, { connected: 12, watchEvery: 2, prizeRefusals: 2 }],
+    // The server dies right after every write of the payout, five times, and a new one goes on.
+    [10, 1, { connected: 10, watchEvery: 2, diesAfterEverySettlementWrite: true }],
+    // A second server conducts at every step of a whole cup and never gets to.
+    [9, 1, { connected: 9, watchEvery: 2, secondServer: true }],
+    // The smallest cup that crashes at every kind of point; `crashes` has the larger ones.
+    [9, 2, { connected: 9, watchEvery: 1, crashes: ["countdown", "mid_round", "checkpoint", "stage_end", "mid_round", "settlement"] }]
+  ],
+  // The server crashes at every kind of point, several times a cup, and a new one goes on from the database alone.
+  crashes: [
+    [17, 3, { connected: 17, watchEvery: 2, crashes: ["countdown", "checkpoint", "mid_round", "stage_end", "checkpoint", "mid_round", "settlement"] }],
+    [40, 2, { connected: 16, watchEvery: 3, crashes: ["mid_round", "checkpoint", "stage_end", "mid_round", "stage_end", "checkpoint", "settlement"] }]
+  ]
+};
+
+export const wholeCups = (part: Part) => describeIfPostgres(`Weekly Cup: whole cups, simulated (real PostgreSQL, real tables behind the real gateway, fake clock): ${part}`, () => {
   let world: PlayWorld;
 
   afterEach(async () => {
@@ -552,23 +583,7 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
     };
   }
 
-  it.each<[number, number, SimOptions]>([
-    [9, 2, { connected: 9, watchEvery: 1 }],
-    [16, 1, { connected: 16, watchEvery: 1, faultRate: 0.03 }],
-    [17, 3, { connected: 17, watchEvery: 1 }],
-    [40, 2, { connected: 16, watchEvery: 3, faultRate: 0.02 }],
-    [65, 4, { connected: 16, watchEvery: 4 }],
-    // The ledger refuses every finalist's prize twice before it takes it.
-    [12, 1, { connected: 12, watchEvery: 2, prizeRefusals: 2 }],
-    // The server dies right after every write of the payout, five times, and a new one goes on.
-    [10, 1, { connected: 10, watchEvery: 2, diesAfterEverySettlementWrite: true }],
-    // The server crashes at every kind of point, several times a cup, and a new one goes on from the database alone.
-    [9, 2, { connected: 9, watchEvery: 1, crashes: ["countdown", "mid_round", "checkpoint", "stage_end", "mid_round", "settlement"] }],
-    [17, 3, { connected: 17, watchEvery: 2, crashes: ["countdown", "checkpoint", "mid_round", "stage_end", "checkpoint", "mid_round", "settlement"] }],
-    [40, 2, { connected: 16, watchEvery: 3, crashes: ["mid_round", "checkpoint", "stage_end", "mid_round", "stage_end", "checkpoint", "settlement"] }],
-    // A second server conducts at every step of a whole cup and never gets to.
-    [9, 1, { connected: 9, watchEvery: 2, secondServer: true }]
-  ])(
+  it.each<[number, number, SimOptions]>([...FIELDS[part]])(
     "a field of %i, and %i who did not check in, is played to the end of its final and paid",
     async (n, noShows, options) => {
       const sim = await simulate(n, noShows, options);
@@ -606,7 +621,7 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
     600_000
   );
 
-  it("a field of 17 whose server crashes mid-round and stays down longer than a running cup survives: cancelled as server_down, every fee back, the no-shows' too", async () => {
+  if (part === "crashes") it("a field of 17 whose server crashes mid-round and stays down longer than a running cup survives: cancelled as server_down, every fee back, the no-shows' too", async () => {
     const sim = await simulate(17, 3, { connected: 17, watchEvery: 2, crashes: ["checkpoint", "mid_round"], downMs: [5_000, cup.CUP_CONFIG.recoveryLimitMs + MINUTE] });
 
     // The first crash is short, the second too long.
@@ -622,7 +637,7 @@ describeIfPostgres("Weekly Cup: whole cups, simulated (real PostgreSQL, real tab
     expect(world.wakeFailures).toEqual([]);
   }, 600_000);
 
-  it.each<[string, SimOptions, number]>([
+  if (part === "payouts") it.each<[string, SimOptions, number]>([
     ["", { connected: 8, watchEvery: 1 }, 0],
     // Eleven fees and the cup's last step: a server died after each of them.
     [", by servers that die right after every write of the refund", { connected: 8, watchEvery: 1, diesAfterEverySettlementWrite: true }, 12]
