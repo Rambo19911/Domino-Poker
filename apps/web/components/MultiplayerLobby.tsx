@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-import { type RoomView } from "@domino-poker/shared";
-
 import type { AppStrings } from "../lib/i18n";
+import { isSeated } from "../lib/mp/clientView";
 import { toGameTableView } from "../lib/mp/gameTableView";
 import { useLobbyTransientErrors } from "../lib/mp/useLobbyTransientErrors";
 import { useMpHint } from "../lib/mp/useMpHint";
@@ -54,7 +53,7 @@ export function MultiplayerLobby({
   const publicRooms = view.lobby.rooms.filter((room) => !room.isPrivate);
   const privateRooms = view.lobby.rooms.filter((room) => room.isPrivate);
   const activeRoom = view.room;
-  const isSeatedInActiveRoom = Boolean(activeRoom && isDisplayIdSeated(activeRoom, view.identity?.displayId));
+  const isSeatedInActiveRoom = isSeated(view);
   const currentRoom = activeRoom && !isRoomScreenHidden ? activeRoom : undefined;
   const hasHiddenRoom = isSeatedInActiveRoom && isRoomScreenHidden;
 
@@ -274,8 +273,4 @@ export function MultiplayerLobby({
       />
     </main>
   );
-}
-
-function isDisplayIdSeated(room: RoomView, displayId: string | undefined): boolean {
-  return displayId !== undefined && room.seats.some((seat) => seat.kind === "human" && seat.displayId === displayId);
 }

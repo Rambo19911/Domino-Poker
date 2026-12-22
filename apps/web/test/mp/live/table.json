@@ -1,0 +1,237 @@
+[
+  {
+    "type": "ROOM_JOINED",
+    "room": {
+      "id": "bf64f1be-7604-477a-b9da-408f38535bb3",
+      "code": "X9K96ZTN",
+      "visibility": "public",
+      "isPrivate": false,
+      "status": "WAITING",
+      "seatsFilled": 4,
+      "seatsTotal": 4,
+      "hostDisplayId": "#83892",
+      "createdAt": 1797897506453,
+      "expiresAt": 1797901106453,
+      "numberOfRounds": 7,
+      "entryFee": 0,
+      "pot": 0,
+      "seats": [
+        {
+          "index": 0,
+          "kind": "human",
+          "displayId": "#83892",
+          "isHost": true,
+          "isAI": false
+        },
+        {
+          "index": 1,
+          "kind": "bot",
+          "displayId": "#77115",
+          "isHost": false,
+          "isAI": true
+        },
+        {
+          "index": 2,
+          "kind": "bot",
+          "displayId": "#44872",
+          "isHost": false,
+          "isAI": true
+        },
+        {
+          "index": 3,
+          "kind": "bot",
+          "displayId": "#39667",
+          "isHost": false,
+          "isAI": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "ROOM_JOINED",
+    "room": {
+      "id": "bf64f1be-7604-477a-b9da-408f38535bb3",
+      "code": "X9K96ZTN",
+      "visibility": "public",
+      "isPrivate": false,
+      "status": "IN_GAME",
+      "seatsFilled": 4,
+      "seatsTotal": 4,
+      "hostDisplayId": "#83892",
+      "createdAt": 1797897506453,
+      "expiresAt": 1797901106453,
+      "numberOfRounds": 7,
+      "entryFee": 0,
+      "pot": 0,
+      "seats": [
+        {
+          "index": 0,
+          "kind": "human",
+          "displayId": "#83892",
+          "isHost": true,
+          "isAI": false
+        },
+        {
+          "index": 1,
+          "kind": "bot",
+          "displayId": "#77115",
+          "isHost": false,
+          "isAI": true
+        },
+        {
+          "index": 2,
+          "kind": "bot",
+          "displayId": "#44872",
+          "isHost": false,
+          "isAI": true
+        },
+        {
+          "index": 3,
+          "kind": "bot",
+          "displayId": "#39667",
+          "isHost": false,
+          "isAI": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "STATE_SNAPSHOT",
+    "roomId": "bf64f1be-7604-477a-b9da-408f38535bb3",
+    "seq": 15,
+    "snapshot": {
+      "gameId": "bf64f1be-7604-477a-b9da-408f38535bb3",
+      "phase": "playing",
+      "currentRound": 1,
+      "totalRounds": 7,
+      "dealerIndex": 1,
+      "currentPlayerIndex": 0,
+      "trickLeaderIndex": 1,
+      "leadTile": {
+        "side1": 1,
+        "side2": 3
+      },
+      "isTrumpLead": true,
+      "isAceLead": false,
+      "currentTrick": [
+        {
+          "tile": {
+            "side1": 1,
+            "side2": 3
+          },
+          "playerIndex": 1
+        },
+        {
+          "tile": {
+            "side1": 0,
+            "side2": 3
+          },
+          "playerIndex": 2
+        },
+        {
+          "tile": {
+            "side1": 1,
+            "side2": 1
+          },
+          "playerIndex": 3
+        }
+      ],
+      "completedTricks": [],
+      "trickWinners": [],
+      "trickValidations": [],
+      "players": [
+        {
+          "playerId": "1",
+          "name": "You",
+          "seatIndex": 0,
+          "isAI": false,
+          "status": "active",
+          "connectionState": "connected",
+          "inactiveScore": 0,
+          "autoPlayEnabled": false,
+          "bid": 2,
+          "tricksWon": 0,
+          "totalScore": 0,
+          "handCount": 7
+        },
+        {
+          "playerId": "2",
+          "name": "AI 1",
+          "seatIndex": 1,
+          "isAI": true,
+          "status": "bot",
+          "connectionState": "disconnected",
+          "inactiveScore": 0,
+          "autoPlayEnabled": false,
+          "bid": 2,
+          "tricksWon": 0,
+          "totalScore": 0,
+          "handCount": 6
+        },
+        {
+          "playerId": "3",
+          "name": "AI 2",
+          "seatIndex": 2,
+          "isAI": true,
+          "status": "bot",
+          "connectionState": "disconnected",
+          "inactiveScore": 0,
+          "autoPlayEnabled": false,
+          "bid": 0,
+          "tricksWon": 0,
+          "totalScore": 0,
+          "handCount": 6
+        },
+        {
+          "playerId": "4",
+          "name": "AI 3",
+          "seatIndex": 3,
+          "isAI": true,
+          "status": "bot",
+          "connectionState": "disconnected",
+          "inactiveScore": 0,
+          "autoPlayEnabled": false,
+          "bid": 2,
+          "tricksWon": 0,
+          "totalScore": 0,
+          "handCount": 6
+        }
+      ],
+      "eventSeq": 15,
+      "deadlineAt": 1797897535564,
+      "turnId": "turn-8",
+      "viewerPlayerId": "1",
+      "hand": [
+        {
+          "side1": 4,
+          "side2": 4
+        },
+        {
+          "side1": 4,
+          "side2": 5
+        },
+        {
+          "side1": 4,
+          "side2": 6
+        },
+        {
+          "side1": 5,
+          "side2": 5
+        },
+        {
+          "side1": 5,
+          "side2": 6
+        },
+        {
+          "side1": 6,
+          "side2": 6
+        },
+        {
+          "side1": 1,
+          "side2": 2
+        }
+      ]
+    },
+    "serverNow": 1797897525564
+  }
+]

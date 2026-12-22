@@ -3,6 +3,7 @@ import {
   cup,
   parseServerEvent,
   PROTOCOL_VERSION,
+  update,
   type ClientMessage,
   type HintDeniedEvent,
   type HintGrantedEvent,
@@ -12,7 +13,9 @@ import {
 
 import {
   initialClientView,
+  isSeated,
   reduceServerEvent,
+  withoutRoom,
   type ClientView,
   type GameSnapshot
 } from "./clientView";
@@ -81,6 +84,8 @@ export interface MultiplayerClientOptions {
    * Tiek sūtīts HELLO; serveris atrisina lietotāju un pārraksta publisko displayId.
    */
   readonly getAuthToken?: () => string | undefined;
+  /** The server closed the socket because it restarts for an update. */
+  readonly onServerRestart?: () => void;
   readonly now?: () => number;
   readonly setTimeoutFn?: (run: () => void, delayMs: number) => TimerHandle;
   readonly clearTimeoutFn?: (handle: TimerHandle) => void;
@@ -136,6 +141,35 @@ const HANDSHAKE_TIMEOUT_MS = 10_000;
  */
 const RECONNECT_JITTER_FLOOR = 0.5;
 
+/** After a restart everybody comes back within these: at once they would all stand at the new server's door. */
+const RESTART_DELAY_MS = { min: 1_000, max: 10_000 };
+
+function restartDelay(random: number): number {
+  return RESTART_DELAY_MS.min + (RESTART_DELAY_MS.max - RESTART_DELAY_MS.min) * random;
+}
+
+/** A snapshot asked for: of a gap in the events, or, right after a new WELCOME, of the room the client was in. */
+interface SnapshotRequest {
+  readonly roomId: string;
+  readonly lastSeq: number;
+  /** Set right after a WELCOME: whether the player held a seat before it. */
+  readonly resync?: { readonly seated: boolean };
+}
+
+/**
+ * The server's answer that the room the client came back to is not there (any
+ * more, for this player). The one place that knows how the server says it.
+ */
+function isRoomGone(event: ServerEvent, request: SnapshotRequest | undefined): request is SnapshotRequest & Required<Pick<SnapshotRequest, "resync">> {
+  return request?.resync !== undefined && event.type === "ERROR" && event.code === "FORBIDDEN";
+}
+
+/** ROOM_LEFT with the server's reason, which the shared schema may not know yet and would drop. */
+function withReason(event: ServerEvent, json: unknown): ServerEvent {
+  if (event.type !== "ROOM_LEFT") return event;
+  return { ...event, reason: (json as { readonly reason?: unknown }).reason } as ServerEvent;
+}
+
 function jitteredDelay(baseMs: number, random: number): number {
   return baseMs * (RECONNECT_JITTER_FLOOR + (1 - RECONNECT_JITTER_FLOOR) * random);
 }
@@ -169,12 +203,9 @@ export class MultiplayerClient {
   private stopWatchingConnectivity: (() => void) | undefined;
   private requestSeq = 0;
   private socketGeneration = 0;
-  private snapshotRequest:
-    | {
-        readonly roomId: string;
-        readonly lastSeq: number;
-      }
-    | undefined;
+  private snapshotRequest: SnapshotRequest | undefined;
+  /** The socket was closed for a restart, and the room has not been heard of since. */
+  private restarted = false;
 
   constructor(options: MultiplayerClientOptions) {
     this.options = options;
@@ -270,6 +301,12 @@ export class MultiplayerClient {
       // beigām neemitē ROOM_LEFT), lai "+N nopelnīts" nepaliek nākamajai sesijai.
       coinsWon: undefined
     };
+    this.options.onView(this.view);
+  }
+
+  /** The player has read why their room is gone. */
+  dismissRoomLost(): void {
+    this.view = { ...this.view, roomLost: undefined };
     this.options.onView(this.view);
   }
 
@@ -412,7 +449,7 @@ export class MultiplayerClient {
       }
       return;
     }
-    this.applyEvent(parsed.event);
+    this.applyEvent(withReason(parsed.event, json));
   }
 
   private applyEvent(event: ServerEvent): void {
@@ -420,6 +457,11 @@ export class MultiplayerClient {
     const lastGoodSeq = this.view.game.seq;
     const hasGap =
       event.type === "GAME_EVENT" && lastGoodSeq > 0 && event.seq > lastGoodSeq + 1;
+    const seated = isSeated(this.view);
+    if (isRoomGone(event, this.snapshotRequest)) {
+      this.leaveGoneRoom(this.snapshotRequest.resync.seated);
+      return;
+    }
     this.trackSnapshotRecovery(event);
 
     if (event.type === "ERROR" && event.code === "PROTOCOL_VERSION_MISMATCH") {
@@ -440,7 +482,7 @@ export class MultiplayerClient {
       this.options.onReconnectToken?.(event.reconnectToken);
       if (!this.welcomed) {
         this.welcomed = true;
-        this.resyncAfterWelcome();
+        this.resyncAfterWelcome(seated);
       }
     } else if (event.type === "ERROR" && event.code === "PROTOCOL_VERSION_MISMATCH") {
       this.view = { ...this.view, connection: "error" };
@@ -452,18 +494,26 @@ export class MultiplayerClient {
   }
 
   /** Pēc (atkārtota) WELCOME: ja bijām istabā, pieprasām trūkstošo state. */
-  private resyncAfterWelcome(): void {
-    const roomId = this.view.room?.id;
-    if (roomId !== undefined) {
-      this.requestSnapshot(this.view.game.seq);
-    }
+  private resyncAfterWelcome(seated: boolean): void {
+    // A finished game's room is already gone on the server; its result stays until the player closes it.
+    if (this.view.game.snapshot?.phase === "gameEnd") return;
+    this.requestSnapshot(this.view.game.seq, { seated });
   }
 
-  private requestSnapshot(lastSeq: number): void {
+  /** The room did not live through the lost connection: back to the lobby, and its player is told why. */
+  private leaveGoneRoom(seated: boolean): void {
+    const view = withoutRoom(this.view, this.restarted ? "update" : "gone");
+    this.view = seated ? view : { ...view, roomLost: undefined };
+    this.snapshotRequest = undefined;
+    this.restarted = false;
+    this.options.onView(this.view);
+  }
+
+  private requestSnapshot(lastSeq: number, resync?: SnapshotRequest["resync"]): void {
     const roomId = this.view.room?.id;
     if (roomId === undefined) return;
     if (this.snapshotRequest !== undefined) return;
-    this.snapshotRequest = { roomId, lastSeq };
+    this.snapshotRequest = { roomId, lastSeq, ...(resync === undefined ? {} : { resync }) };
     this.send({ type: "REQUEST_SNAPSHOT", roomId, lastSeq });
   }
 
@@ -480,6 +530,7 @@ export class MultiplayerClient {
       event.type === "ERROR"
     ) {
       this.snapshotRequest = undefined;
+      this.restarted = false;
     }
   }
 
@@ -501,7 +552,13 @@ export class MultiplayerClient {
     }
     this.view = { ...this.view, connection: "reconnecting" };
     this.options.onView(this.view);
-    this.scheduleReconnect();
+    if (code === update.SERVICE_RESTART_CLOSE_CODE) {
+      this.restarted = true;
+      this.options.onServerRestart?.();
+      this.reconnectIn(restartDelay(this.random()));
+    } else {
+      this.scheduleReconnect();
+    }
   }
 
   /** Galīga apstāšanās: bez reconnect, bez timeriem un bez pārlūka notikumu klausītājiem. */
@@ -530,10 +587,14 @@ export class MultiplayerClient {
     const delays = this.options.reconnectDelaysMs ?? DEFAULT_RECONNECT_DELAYS_MS;
     const delay = delays[Math.min(this.reconnectAttempt, delays.length - 1)] ?? 1_000;
     this.reconnectAttempt += 1;
+    this.reconnectIn(jitteredDelay(delay, this.random()));
+  }
+
+  private reconnectIn(delayMs: number): void {
     this.reconnectTimer = this.setTimeoutFn(() => {
       this.reconnectTimer = undefined;
       this.openSocket();
-    }, jitteredDelay(delay, this.random()));
+    }, delayMs);
   }
 
   private startPing(): void {

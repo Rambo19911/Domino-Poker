@@ -51,6 +51,15 @@ export interface WalletView {
   readonly balance: number;
 }
 
+/**
+ * A room the player held a seat in and the server no longer has: closed for an
+ * update, or simply gone. `paid`: its entry fee came back with it.
+ */
+export interface RoomLost {
+  readonly cause: "update" | "gone";
+  readonly paid: boolean;
+}
+
 export interface ClientView {
   readonly connection: ConnectionStatus;
   readonly identity: ClientIdentity | undefined;
@@ -70,6 +79,8 @@ export interface ClientView {
    * iziešanas (`ROOM_LEFT`), lai nepaliek "iestrēdzis" no iepriekšējās spēles.
    */
   readonly coinsWon: number | undefined;
+  /** Why the player is back in the lobby without having left; until they have read it, or are in another room. */
+  readonly roomLost: RoomLost | undefined;
 }
 
 /** Cik čata ziņas paturēt klienta atmiņā (serveris sūta ~50 vēsturē). */
@@ -83,8 +94,25 @@ export const initialClientView: ClientView = {
   game: { snapshot: undefined, seq: 0, turnId: undefined, startsAt: undefined },
   lastError: undefined,
   wallet: undefined,
-  coinsWon: undefined
+  coinsWon: undefined,
+  roomLost: undefined
 };
+
+/** The view's player holds a seat in the room shown. */
+export function isSeated(view: Pick<ClientView, "room" | "identity">): boolean {
+  const own = view.identity?.displayId;
+  return own !== undefined && (view.room?.seats.some((seat) => seat.kind === "human" && seat.displayId === own) ?? false);
+}
+
+/** The view back in the lobby, its room lost to its player. */
+export function withoutRoom(view: ClientView, cause: RoomLost["cause"]): ClientView {
+  return { ...view, room: undefined, game: initialClientView.game, lastError: undefined, coinsWon: undefined, roomLost: { cause, paid: (view.room?.entryFee ?? 0) > 0 } };
+}
+
+/** The server closed the room for an update. The reason is newer than some servers: without it the player left. */
+function leftForUpdate(event: Extract<ServerEvent, { type: "ROOM_LEFT" }>): boolean {
+  return (event as { readonly reason?: unknown }).reason === "update";
+}
 
 /**
  * Tīra reducēšana: servera `ServerEvent` → jauns `ClientView`. Bez blakusefektiem,
@@ -112,8 +140,9 @@ export function reduceServerEvent(view: ClientView, event: ServerEvent): ClientV
     case "ROOM_CREATED":
     case "ROOM_JOINED":
     case "ROOM_VIEW":
-      return { ...view, room: event.room };
+      return { ...view, room: event.room, roomLost: undefined };
     case "ROOM_LEFT": {
+      if (leftForUpdate(event) && view.room?.id === event.roomId) return withoutRoom(view, "update");
       // Atgriežoties lobby, notīrām jebkuru gaistošu spēles kļūdu (citādi tā paliktu
       // "iestrēgusi" lobby — piem. "does not own current turn" pēc spēles beigām).
       const room = view.room?.id === event.roomId ? undefined : view.room;
