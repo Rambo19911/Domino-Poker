@@ -339,6 +339,7 @@ npm run build          # Build all workspaces
 npm run typecheck      # TypeScript checks for all workspaces
 npm run lint           # ESLint
 npm run test           # Vitest unit tests across workspaces (core, shared, server, web, admin, tools)
+npm run test:all       # Every test, those the other commands skip included (needs Docker)
 npm run test:coverage  # The same with coverage
 npm run test:web       # Playwright web e2e tests
 npm run test:postgres:docker # Start disposable Docker PostgreSQL, run Postgres integration tests, clean up
@@ -352,8 +353,12 @@ npm run update:vps     # Prove releases and the updater on a fake VPS in Docker 
 node scripts/release-notes.ts check # Every waiting release note is readable, and none is missing
 ```
 
-The browser tests of the Weekly Challenge and Classic Domino run only when asked for, against
-a client built with that game on. Both together need a throwaway PostgreSQL:
+`npm run test` skips the tests that need PostgreSQL, and `npm run test:web` those of the Weekly
+Challenge and Classic Domino. `npm run test:all` skips neither: it starts a throwaway PostgreSQL,
+runs the browser tests on the site with both games, and names every test that no run has executed.
+It takes about 40 minutes; the output of each step is in `.cache/test-all`.
+
+One of the two games alone, or both against a PostgreSQL of your own:
 
 ```bash
 CUP_E2E=1 npx playwright test tests/e2e/weekly-cup    # Weekly Challenge; the specs play the server's answers
@@ -625,4 +630,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: 7a8a5d9 -->
+<!-- readme-sync: 9eb7b94 -->

@@ -46,7 +46,7 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 const noSink = { onCheckpoint: () => undefined, onResult: () => undefined };
 
 describe.skipIf(!(CLIENTS > 0 && DATABASE !== undefined))("load: the cup's live topics", () => {
-  it(`${CLIENTS} cup1 clients follow a cup from its heats into the next stage, and none is left with stale data`, async () => {
+  it("cup1 clients follow a cup from its heats into the next stage, and none is left with stale data", async () => {
     const schema = await createTestSchema("cup_load");
     const storage = await PostgresStorage.open(schema.url);
     const store = PostgresCupStore.open(schema.url);

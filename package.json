@@ -19,6 +19,7 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "test:all": "node scripts/test-all.mjs",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
     "test:postgres:docker": "node scripts/test-postgres-docker.mjs",
     "test:web": "playwright test",

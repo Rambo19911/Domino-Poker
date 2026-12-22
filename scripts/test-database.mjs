@@ -1,0 +1,39 @@
+// A throwaway PostgreSQL in Docker for the tests that need a real one.
+import { spawnSync } from "node:child_process";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const image = process.env.POSTGRES_DOCKER_IMAGE ?? "postgres:17-alpine";
+
+/** Runs docker to its end and returns what it printed; throws with its own words when it fails. */
+function docker(...args) {
+  const result = spawnSync("docker", args, { encoding: "utf8" });
+  if (result.error) throw new Error(`Docker is needed for the PostgreSQL tests: ${result.error.message}`);
+  if (result.status !== 0) throw new Error(`docker ${args[0]} failed: ${result.stderr.trim()}`);
+  return result.stdout.trim();
+}
+
+/** Calls `work` with a function that gives a database's address by its name; the server is gone afterwards. */
+export async function withDatabases(names, work) {
+  const container = `domino-poker-postgres-test-${process.pid}`;
+  docker(
+    ...["run", "-d", "--rm", "--name", container, "--tmpfs", "/var/lib/postgresql/data:rw", "-p", "127.0.0.1::5432"],
+    ...["-e", "POSTGRES_USER=postgres", "-e", "POSTGRES_PASSWORD=postgres", image, "-c", "fsync=off", "-c", "max_connections=300"]
+  );
+  try {
+    await untilReady(container);
+    for (const name of names) docker("exec", container, "psql", "-U", "postgres", "-qc", `create database ${name}`);
+    const port = docker("port", container, "5432/tcp").split(":").at(-1);
+    return await work((name) => `postgres://postgres:postgres@127.0.0.1:${port}/${name}`);
+  } finally {
+    docker("rm", "-f", "-v", container);
+  }
+}
+
+// Over TCP: while the image prepares its data, a first server answers on the socket only and then stops.
+async function untilReady(container) {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    if (spawnSync("docker", ["exec", container, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]).status === 0) return;
+    await sleep(1000);
+  }
+  throw new Error("The PostgreSQL container did not become ready.");
+}
