@@ -62,11 +62,11 @@ test("the lobby is loaded again for the new version once, though the web server 
   await expect.poll(() => world.asked).toBeGreaterThan(0);
   const seen = loads(page);
   world.status = { version: NEXT_VERSION, notice: null };
-  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await page.reload();
+  // The page asks as it comes, and then loads itself again: this reload must not wait for its end.
+  await page.reload({ waitUntil: "commit" });
   await expect.poll(() => seen.count).toBe(2);
   const asked = world.asked;
-  await page.reload();
+  await page.reload({ waitUntil: "commit" });
   await expect.poll(() => world.asked).toBeGreaterThan(asked);
   await page.waitForTimeout(1_500);
   expect(seen.count).toBe(3);
