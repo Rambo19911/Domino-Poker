@@ -19,6 +19,7 @@ import { DailyTasksDialog, DailyTasksIcon } from "./DailyTasksDialog";
 import { StoreDialog, StoreIcon } from "./StoreDialog";
 import { SlotsDialog, SlotsIcon, useSlotsAvailable } from "./SlotsDialog";
 import { HelpIcon, RulesDialog } from "./RulesDialog";
+import { WhatsNewDialog, WhatsNewIcon } from "./WhatsNewDialog";
 import { useDailyTasks } from "../lib/daily/useDailyTasks";
 import { useWeeklyTasks } from "../lib/weekly/useWeeklyTasks";
 import { Presence } from "./usePresence";
@@ -36,6 +37,9 @@ import type { LobbyClassic } from "../lib/shell/useClassicStack";
 import { LazyClassicLobbyFace } from "./classic/hub/LazyClassicLobbyFace";
 import type { LobbyParts } from "./classic/hub/lobbyParts";
 import type { UseCup } from "../lib/cup/useCup";
+import { updateTexts } from "../lib/update/texts";
+import { WhatsNewOffer } from "../lib/update/UpdateContext";
+import { useUnreadNews } from "../lib/update/useUnreadNews";
 import {
   getAppStrings,
   isLocale,
@@ -51,6 +55,8 @@ import type { AudioSettings } from "../lib/useAudioSettings";
 
 const minRoundCount = 1;
 const maxRoundCount = 50;
+/** The version this page was built as. */
+const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "dev";
 
 /**
  * Lobby ekrānam vajadzīgā auth daļa. `getToken` ir iekļauts (Leaderboard dialogam
@@ -77,7 +83,7 @@ type LobbyAuth = Pick<
  * The dialogs the lobby opens over itself, one at a time. The cup's layer is not
  * one of them: it follows the address (`useCupArena`), and a dialog can lie over it.
  */
-type LobbyDialog = "settings" | "rules" | "leaderboard" | "tasks" | "store" | "slots" | "auth";
+type LobbyDialog = "settings" | "rules" | "leaderboard" | "tasks" | "store" | "slots" | "auth" | "news";
 
 /**
  * SP galvenais lobby ekrāns: virsraksts + profila/riteņa saturs + iestatījumu/
@@ -128,8 +134,10 @@ export function LobbyScreen({
   readonly onLocaleChange: (locale: Locale) => void;
 }) {
   const [dialog, setDialog] = useState<LobbyDialog | null>(null);
+  const news = useUnreadNews(auth);
   const openDialog = (next: LobbyDialog): void => {
     audio.play("uiClick");
+    if (next === "news") news.open();
     setDialog(next);
   };
   // A dialog closes only itself: one still leaving must not close the one that replaced it.
@@ -148,6 +156,7 @@ export function LobbyScreen({
   const anyTaskClaimable = daily.anyClaimable || weekly.anyClaimable;
 
   const openAuth = () => openDialog("auth");
+  const openNews = () => openDialog("news");
 
   const cupLayer = useCupLayer(cup, cupArena, locale, audio);
   const cupArenaOpen = cupLayer.open;
@@ -173,7 +182,7 @@ export function LobbyScreen({
     const branches: readonly LobbyBranch[] = [...cupBranches(cupLayer, cup.serverNow), ...gameBranches];
     return (
       <main className="lobbyShell" data-cup-open={cupLayer.shellMark}>
-        <LobbyTopBar labels={t} isAuthed={isAuthed} tasksClaimable={anyTaskClaimable} onOpen={openDialog} />
+        <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} tasksClaimable={anyTaskClaimable} newsUnread={news.unread} onOpen={openDialog} />
 
         <section className="lobbyContent" aria-labelledby="lobby-title" inert={cupArenaOpen}>
           <h1 className="srOnly" id="lobby-title">{t.lobbyTitle}</h1>
@@ -247,8 +256,15 @@ export function LobbyScreen({
             onDifficultyChange={onDifficultyChange}
             onClose={closeDialog("settings")}
             onLocaleChange={onLocaleChange}
+            onWhatsNew={openNews}
           />
         </Presence>
+
+        <Presence open={dialog === "news"}>
+          <WhatsNewDialog audio={audio} labels={t} locale={locale} version={APP_VERSION} onShown={news.shown} onClose={closeDialog("news")} />
+        </Presence>
+        {/* The update's bar lies over everything: it leads here only where no dialog would be lost. */}
+        {dialog === null && setup === undefined ? <WhatsNewOffer onOpen={openNews} /> : null}
 
         <Presence open={dialog === "rules"}>
           {rules(closeDialog("rules"))}
@@ -375,16 +391,22 @@ function roundsDial(t: AppStrings, value: number, onChange: (count: number) => v
 /** The lobby's top bar: a button for each dialog the player may open now. */
 function LobbyTopBar({
   labels: t,
+  locale,
   isAuthed,
   tasksClaimable,
+  newsUnread,
   onOpen
 }: {
   readonly labels: AppStrings;
+  readonly locale: Locale;
   readonly isAuthed: boolean;
   /** Some daily or weekly reward waits to be claimed: the tasks button pulses. */
   readonly tasksClaimable: boolean;
+  /** Some version brought something the player has not read of: the button has a dot. */
+  readonly newsUnread: boolean;
   readonly onOpen: (dialog: LobbyDialog) => void;
 }) {
+  const updates = updateTexts(locale);
   return (
     <header className="lobbyTopBar">
       {!isAuthed ? (
@@ -444,6 +466,15 @@ function LobbyTopBar({
           <SlotsIcon />
         </IconButton>
       ) : null}
+      <IconButton
+        className="lobbyNewsButton"
+        label={updates(newsUnread ? "whatsNewUnread" : "whatsNew")}
+        title={updates("whatsNew")}
+        data-unread={newsUnread || undefined}
+        onClick={() => onOpen("news")}
+      >
+        <WhatsNewIcon />
+      </IconButton>
       <IconButton
         className="lobbySettingsButton"
         label={t.settings}
@@ -563,7 +594,8 @@ function SettingsDialog({
   difficulty,
   onDifficultyChange,
   onClose,
-  onLocaleChange
+  onLocaleChange,
+  onWhatsNew
 }: {
   readonly audio: AudioSettings;
   readonly labels: AppStrings;
@@ -572,6 +604,7 @@ function SettingsDialog({
   readonly onDifficultyChange: (difficulty: BotDifficulty) => void;
   readonly onClose: () => void;
   readonly onLocaleChange: (locale: Locale) => void;
+  readonly onWhatsNew: () => void;
 }) {
   const t = getAppStrings(locale);
   const [tab, setTab] = useState<"settings" | "about">("settings");
@@ -663,7 +696,7 @@ function SettingsDialog({
             />
           </>
         ) : (
-          <AboutPanel labels={t} locale={locale} />
+          <AboutPanel labels={t} locale={locale} onWhatsNew={onWhatsNew} />
         )}
         </div>
     </Dialog>
@@ -672,13 +705,13 @@ function SettingsDialog({
 
 function AboutPanel({
   labels: t,
-  locale
+  locale,
+  onWhatsNew
 }: {
   readonly labels: AppStrings;
   readonly locale: Locale;
+  readonly onWhatsNew: () => void;
 }) {
-  const version = process.env.NEXT_PUBLIC_APP_VERSION ?? "dev";
-
   return (
     <div className="aboutPanel">
       <p className="settingsTabDescription">{t.aboutDescription}</p>
@@ -686,7 +719,11 @@ function AboutPanel({
       <dl className="aboutMeta">
         <div className="aboutMetaRow">
           <dt>{t.versionLabel}</dt>
-          <dd>{version}</dd>
+          <dd>
+            <button className="aboutVersion" type="button" onClick={onWhatsNew}>
+              {APP_VERSION} <span>{updateTexts(locale)("whatsNew")}</span>
+            </button>
+          </dd>
         </div>
         <div className="aboutMetaRow">
           <dt>{t.authorLabel}</dt>

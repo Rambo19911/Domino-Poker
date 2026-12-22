@@ -14,13 +14,14 @@ type Shown = Exclude<Stage, { readonly kind: "none" }>;
 /**
  * The server's update, told over every screen: the time left, the update
  * itself, and the version after it. The bar takes its own room at the top of
- * the window (`appFrame`), so it lies on no hand, button or dialog.
+ * the window (`appFrame`), so it lies on no hand, button or dialog. After an
+ * update it leads to "What's new", where that can be shown (`onWhatsNew`).
  */
-export function UpdateBar({ stage, locale }: { readonly stage: Stage; readonly locale: Locale }) {
+export function UpdateBar({ stage, locale, onWhatsNew }: { readonly stage: Stage; readonly locale: Locale; readonly onWhatsNew: (() => void) | null }) {
   const t = updateTexts(locale);
   return (
     <>
-      {stage.kind === "none" ? null : <Bar stage={stage} t={t} />}
+      {stage.kind === "none" ? null : <Bar stage={stage} t={t} onWhatsNew={onWhatsNew} />}
       {/* Always on the page: a screen reader tells only what changes in a region it already knows. */}
       <p className="srOnly" role="status" aria-live="polite">
         {stage.kind === "countdown" ? <SpokenCountdown key={stage.version} deadline={stage.deadline} t={t} /> : spoken(stage, t)}
@@ -29,12 +30,18 @@ export function UpdateBar({ stage, locale }: { readonly stage: Stage; readonly l
   );
 }
 
-function Bar({ stage, t }: { readonly stage: Shown; readonly t: UpdateTexts }) {
+function Bar({ stage, t, onWhatsNew }: { readonly stage: Shown; readonly t: UpdateTexts; readonly onWhatsNew: (() => void) | null }) {
   const bar = useRef<HTMLDivElement | null>(null);
   useRoomAtTop(bar);
   return (
-    <div ref={bar} className="updateBar" data-stage={stage.kind} aria-hidden="true">
-      {stage.kind === "countdown" ? <CountdownLine deadline={stage.deadline} t={t} /> : <Line>{spoken(stage, t)}</Line>}
+    <div ref={bar} className="updateBar" data-stage={stage.kind}>
+      {/* What it says is told by the region under it; only its button is for everybody. */}
+      <div aria-hidden="true">{stage.kind === "countdown" ? <CountdownLine deadline={stage.deadline} t={t} /> : <Line>{spoken(stage, t)}</Line>}</div>
+      {stage.kind === "updated" && onWhatsNew !== null ? (
+        <button className="updateBarNews" type="button" onClick={onWhatsNew}>
+          {t("whatsNew")}
+        </button>
+      ) : null}
     </div>
   );
 }

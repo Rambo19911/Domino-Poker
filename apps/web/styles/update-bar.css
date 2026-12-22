@@ -6,8 +6,11 @@
   position: fixed;
   inset: 0 0 auto;
   z-index: var(--z-notice);
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  place-content: center;
+  align-items: center;
+  column-gap: 14px;
   min-height: 36px;
   padding: calc(env(safe-area-inset-top, 0px) + 7px) 14px 8px;
   border-bottom: 1px solid rgb(var(--glass-highlight-rgb) / 0.12);
@@ -26,6 +29,36 @@
 .updateBarText {
   margin: 0;
   text-wrap: balance;
+}
+
+/* The way to what the update brought. It fills the bar's height, to be hit with a thumb. */
+.updateBarNews {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.updateBarNews::after {
+  position: absolute;
+  inset: -8px -12px;
+  content: "";
+}
+
+.updateBarNews:hover {
+  color: var(--text-primary);
+}
+
+.updateBarNews:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
 .updateBarTime {

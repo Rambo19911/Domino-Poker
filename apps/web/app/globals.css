@@ -40,6 +40,8 @@
 @import "../styles/classic-lobby.css";
 /* The server's update: a bar over every screen. */
 @import "../styles/update-bar.css";
+/* What each update brought: the lobby's button with its dot, and the dialog. */
+@import "../styles/whats-new.css";
 /* Publiskās satura lapas — atsevišķs, no spēles UI neatkarīgs slānis. */
 @import "../styles/public-pages.css";
 /* Glass slānis pēdējais — `.glass`/`.glass-strong` jāpārraksta chrome elementu foni. */

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><style>
+    .line { stroke-dasharray: 1 2; animation: write 1.6s ease-out infinite; }
+    .two { animation-name: write-two; }
+    .roll { animation: roll 1.6s ease-in-out infinite; }
+    @keyframes write { 0% { stroke-dashoffset: 1; } 30%, 100% { stroke-dashoffset: 0; } }
+    @keyframes write-two { 0%, 30% { stroke-dashoffset: 1; } 60%, 100% { stroke-dashoffset: 0; } }
+    @keyframes roll { 50% { transform: translateY(14px); } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+  <mask id="cut">
+    <path fill="#fff" d="M0 0h640v640H0z"/>
+    <path class="line" pathLength="1" fill="none" stroke="#000" stroke-width="42" stroke-linecap="round" d="M276 214h154"/>
+    <path class="line two" pathLength="1" fill="none" stroke="#000" stroke-width="42" stroke-linecap="round" d="M276 314h154"/>
+  </mask>
+  <path fill="#fff" d="M128 96a72 72 0 0 0-72 72v36a28 28 0 0 0 28 28h72V124a28 28 0 0 0-28-28z"/>
+  <path fill="#fff" mask="url(#cut)" d="M184 96h256a80 80 0 0 1 80 80v224H288a56 56 0 0 0-56 56v24a24 24 0 0 1-48 0z"/>
+  <path class="roll" fill="#fff" d="M300 436h264a28 28 0 0 1 28 28a80 80 0 0 1-80 80H208a64 64 0 0 0 64-64v-16a28 28 0 0 1 28-28z"/>
+</svg>

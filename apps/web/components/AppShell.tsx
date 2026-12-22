@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { titleForWins } from "@domino-poker/shared";
 
@@ -30,7 +30,7 @@ import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
 import { reloadGate, type Place } from "../lib/pwa/reloadGate";
 import { readSessionStorage, writeSessionStorage } from "../lib/safeStorage";
-import { UpdateContext } from "../lib/update/UpdateContext";
+import { UpdateContext, WhatsNewContext, type OfferWhatsNew } from "../lib/update/UpdateContext";
 import { useProtocolMismatch, useUpdate } from "../lib/update/useUpdate";
 import { useAudioSettings, type AudioSettings } from "../lib/useAudioSettings";
 import { UpdateBar } from "./UpdateBar";
@@ -117,6 +117,9 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const update = useUpdate(connection);
   const mismatch = useProtocolMismatch(connection, update.checkNow);
   const updateView = useMemo(() => ({ ...update, locale: shellLocale.locale }), [update, shellLocale.locale]);
+  // The lobby's way to open "What's new", while it can: the update's bar offers it.
+  const [openWhatsNew, setOpenWhatsNew] = useState<(() => void) | null>(null);
+  const offerWhatsNew = useCallback<OfferWhatsNew>((open) => setOpenWhatsNew(() => open), []);
 
   // Šķidrais stikls: pielieto iestatījumus (arī vecā "Dark glass" migrāciju) un palaiž
   // lēcas runtime, kas lauž fonu zem VISIEM stikla elementiem (sk. `lib/glass/`).
@@ -195,8 +198,8 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   });
   return (
     <UpdateContext.Provider value={updateView}>
-      <UpdateBar stage={update.stage} locale={shellLocale.locale} />
-      {drawn}
+      <UpdateBar stage={update.stage} locale={shellLocale.locale} onWhatsNew={openWhatsNew} />
+      <WhatsNewContext.Provider value={offerWhatsNew}>{drawn}</WhatsNewContext.Provider>
     </UpdateContext.Provider>
   );
 }

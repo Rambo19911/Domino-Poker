@@ -9,6 +9,7 @@ import type { UseCup } from "../lib/cup/useCup";
 import { getAppStrings } from "../lib/i18n";
 import { useAudioSettings } from "../lib/useAudioSettings";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
+import { WhatsNewContext } from "../lib/update/UpdateContext";
 import { viewOf, type ViewInput } from "./cup/views";
 
 /**
@@ -29,6 +30,7 @@ const LAYERS = {
   store: ".storeDialog",
   slots: ".slotsDialog",
   auth: ".authDialog",
+  news: ".whatsNewDialog",
   cup: ".cupArena"
 } as const;
 type Layer = keyof typeof LAYERS;
@@ -104,6 +106,8 @@ interface Setup {
 const playWeeklyBoss = vi.fn();
 /** Whether the server says a weekly reward waits to be claimed. */
 let weeklyClaimable = false;
+/** The newest version with release notes, on a server where the account has seen 8.4; none: no answer. */
+let newestNotes: string | null = null;
 const localeChange = vi.fn();
 const difficultyChange = vi.fn();
 
@@ -183,11 +187,16 @@ beforeEach(() => {
   );
   vi.stubGlobal(
     "fetch",
-    vi.fn((url: string) =>
-      String(url).endsWith("/weekly/tasks")
+    vi.fn((url: string) => {
+      if (newestNotes !== null && url.includes("/update/notes")) {
+        const sections = { new: ["Something new."], fixes: [], changes: [] };
+        return Promise.resolve(Response.json({ lang: "en", hasMore: false, notes: [{ version: newestNotes, appliedAt: 1, appliedWith: null, sections }] }));
+      }
+      if (newestNotes !== null && url.includes("/update/seen")) return Promise.resolve(Response.json({ version: "8.4" }));
+      return String(url).endsWith("/weekly/tasks")
         ? Promise.resolve(new Response(JSON.stringify({ ...WEEKLY_TASKS, anyClaimable: weeklyClaimable }), { status: 200, headers: { "Content-Type": "application/json" } }))
-        : new Promise<Response>(() => undefined)
-    )
+        : new Promise<Response>(() => undefined);
+    })
   );
 });
 
@@ -196,6 +205,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   playWeeklyBoss.mockReset();
   weeklyClaimable = false;
+  newestNotes = null;
   localeChange.mockReset();
   difficultyChange.mockReset();
   window.__dominoInstallPromptEvent = undefined;
@@ -214,7 +224,8 @@ describe("the lobby's layers", () => {
     ["leaderboard", t.leaderboard],
     ["tasks", t.tasks],
     ["store", t.store],
-    ["slots", t.slots]
+    ["slots", t.slots],
+    ["news", "What's new"]
   ];
 
   it.each(buttons)("opens %s from its top-bar button, hides the install offer, and closes it on Escape", (layer, name) => {
@@ -310,6 +321,71 @@ describe("the settings dialog", () => {
     const dialog = settings();
     click(within(dialog).getByRole("button", { name: t.about }));
     expect(within(dialog).getByText(t.versionLabel)).toBeTruthy();
+  });
+});
+
+describe("what's new", () => {
+  /** The lobby in a shell that keeps the way to "What's new" the lobby offers. */
+  function offering() {
+    const offered: { open: (() => void) | null } = { open: null };
+    render(
+      <WhatsNewContext.Provider value={(open) => (offered.open = open)}>
+        <Lobby />
+      </WhatsNewContext.Provider>
+    );
+    return offered;
+  }
+
+  it("is the button before the settings, for a guest too", () => {
+    for (const status of ["authenticated", "anonymous"] as const) {
+      render(<Lobby status={status} />);
+      const names = Array.from(document.querySelectorAll(".lobbyTopBar button"), (button) => button.getAttribute("aria-label"));
+      expect(names.slice(-2)).toEqual(["What's new", t.settings]);
+      cleanup();
+    }
+  });
+
+  it("has a dot that is said aloud too, until the dialog opens", async () => {
+    newestNotes = "8.5";
+    render(<Lobby />);
+    await settle();
+    const button = topBarButton("What's new: you have not read the latest yet");
+    expect(button.dataset.unread).toBe("true");
+    click(button);
+    expect(topBarButton("What's new").dataset.unread).toBeUndefined();
+    await settle();
+    expect(document.querySelector(LAYERS.news)?.textContent).toContain("Something new.");
+  });
+
+  it("has no dot when the newest was seen", async () => {
+    newestNotes = "8.4";
+    render(<Lobby />);
+    await settle();
+    expect(topBarButton("What's new").dataset.unread).toBeUndefined();
+  });
+
+  it("opens from the version in Settings -> About, in the settings' place, and gives the focus to its button after", () => {
+    render(<Lobby />);
+    click(topBarButton(t.settings));
+    click(screen.getByRole("button", { name: t.about }));
+    const row = screen.getByText(t.versionLabel).parentElement as HTMLElement;
+    click(within(row).getByRole("button", { name: /What's new/u }));
+    expect(shownLayers()).toEqual(["news"]);
+    escape();
+    expect(shownLayers()).toEqual([]);
+    expect(document.activeElement).toBe(topBarButton("What's new"));
+  });
+
+  it("is offered to the update's bar only while no dialog is open", () => {
+    const offered = offering();
+    click(topBarButton(t.settings));
+    expect(offered.open).toBeNull();
+    escape();
+    act(() => offered.open?.());
+    expect(shownLayers()).toEqual(["news"]);
+    expect(offered.open).toBeNull();
+    cleanup();
+    expect(offered.open).toBeNull();
   });
 });
 

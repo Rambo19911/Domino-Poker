@@ -31,7 +31,7 @@ function Shell() {
   const { stage, startsHeld } = useUpdate(fake.current.connection);
   return (
     <div data-testid="shell" data-held={startsHeld}>
-      <UpdateBar stage={stage} locale="en" />
+      <UpdateBar stage={stage} locale="en" onWhatsNew={null} />
     </div>
   );
 }
