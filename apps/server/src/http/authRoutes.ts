@@ -627,21 +627,22 @@ async function handleAvatarUpload(
 async function handleAvatarFetch(
   response: ServerResponse,
   auth: AuthService,
-  rawUserId: string
+  rawAddress: string
 ): Promise<void> {
-  let userId: string;
+  // The account's public key, or its id: which of them it was must not show in the answer.
+  let address: string;
   try {
-    userId = decodeURIComponent(rawUserId);
+    address = decodeURIComponent(rawAddress);
   } catch {
     // Bojāta procentu-kodēšana (`%`) — 404, nevis 500 (decodeURIComponent met).
     writeJson(response, 404, { error: "not_found" });
     return;
   }
-  if (userId.length === 0 || userId.length > 64) {
+  if (address.length === 0 || address.length > 64) {
     writeJson(response, 404, { error: "not_found" });
     return;
   }
-  const avatar = await auth.getAvatarUpload(userId);
+  const avatar = await auth.getAvatarUpload(address);
   if (!avatar) {
     writeJson(response, 404, { error: "not_found" });
     return;

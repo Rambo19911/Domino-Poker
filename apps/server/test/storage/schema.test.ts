@@ -27,7 +27,8 @@ const EXPECTED_IDS = [
   "0022_release_notes",
   "0023_user_loadout",
   "0024_player_bid_stats",
-  "0025_lightning_seats"
+  "0025_lightning_seats",
+  "0026_public_key"
 ];
 
 const SHARED_TABLES = [

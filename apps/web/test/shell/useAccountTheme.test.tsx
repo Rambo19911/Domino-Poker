@@ -7,6 +7,7 @@ import type { AuthStatus } from "../../lib/auth/useAuthUser";
 import { useAccountTheme } from "../../lib/shell/useAccountTheme";
 import { usePlayerStore } from "../../lib/store/usePlayerStore";
 import { THEME_STORAGE_KEY } from "../../lib/theme";
+import { PUBLIC_KEY } from "../publicKey";
 
 /** The server's side of an account. */
 interface Account {
@@ -57,7 +58,7 @@ async function page(session: Session = signedIn()) {
     ({ status, id }: Session) => {
       const store = usePlayerStore({
         status,
-        user: id === undefined ? null : { id, username: id, avatar: "avatar-01" },
+        user: id === undefined ? null : { id, publicKey: PUBLIC_KEY, username: id, avatar: "avatar-01" },
         getToken: (id === undefined ? undefined : tokenOf[id]) ?? noToken,
         applyBalance
       });

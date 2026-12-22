@@ -3,12 +3,13 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePlayerStore, useStoreDot } from "../../lib/store/usePlayerStore";
+import { PUBLIC_KEY } from "../publicKey";
 
 const CHEAPEST = 8_000;
 let owned: string[];
 const getToken = () => "token-1";
 const applyBalance = vi.fn();
-const user = { id: "u1", username: "Tester", avatar: "avatar-01" };
+const user = { id: "u1", publicKey: PUBLIC_KEY, username: "Tester", avatar: "avatar-01" };
 
 async function dot(balance: number | null) {
   const view = renderHook(() => {

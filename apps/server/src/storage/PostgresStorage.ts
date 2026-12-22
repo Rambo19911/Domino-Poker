@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { Pool, type QueryResult, type QueryResultRow } from "pg";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { avatarKey, type ChatMessage, type LoadoutChoice, type SpVariant } from "@domino-poker/shared";
+import { publicAvatarKey, type ChatMessage, type LoadoutChoice, type PublicKey, type SpVariant } from "@domino-poker/shared";
 
 import {
   ADMIN_LOGIN_CODE_ID,
@@ -52,6 +52,7 @@ import {
   type SlotStore
 } from "./SlotStore.js";
 import { scrubSeats } from "./matchAnonymize.js";
+import { newPublicKey, storedPublicKey } from "./publicKey.js";
 import {
   assertValidGameResult,
   countBids,
@@ -74,6 +75,7 @@ import type {
   AdminUpdateAccountResult,
   AuthStore,
   AuthTokenRecord,
+  AvatarPicture,
   CreateUserResult,
   CustomAvatarRecord,
   LeaderboardEntryRecord,
@@ -82,6 +84,7 @@ import type {
   RankSnapshotRecord,
   HardDeleteOutcome,
   UpdateProfileResult,
+  StoredUser,
   UserRecord
 } from "../auth/AuthStore.js";
 import { accountCupsSql, holdsAccount } from "../auth/AuthStore.js";
@@ -529,8 +532,8 @@ export class PostgresStorage
     try {
       await this.pool.query(
         `INSERT INTO users
-           (id, username, username_norm, email, email_norm, password_hash, avatar, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+           (id, username, username_norm, email, email_norm, password_hash, avatar, created_at, updated_at, public_key)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
           record.id,
           record.username,
@@ -540,7 +543,8 @@ export class PostgresStorage
           record.passwordHash,
           record.avatar,
           record.createdAt,
-          record.updatedAt
+          record.updatedAt,
+          newPublicKey()
         ]
       );
       return "created";
@@ -552,23 +556,47 @@ export class PostgresStorage
     }
   }
 
-  async getUserById(id: string): Promise<UserRecord | undefined> {
+  async getUserById(id: string): Promise<StoredUser | undefined> {
     const result = await this.pool.query<UserRow>(`${USER_SELECT} WHERE id = $1`, [id]);
-    return result.rows[0] ? rowToUser(result.rows[0]) : undefined;
+    return this.toUser(result.rows[0]);
   }
 
-  async getUserByUsernameNorm(usernameNorm: string): Promise<UserRecord | undefined> {
+  async getUserByUsernameNorm(usernameNorm: string): Promise<StoredUser | undefined> {
     const result = await this.pool.query<UserRow>(`${USER_SELECT} WHERE username_norm = $1`, [
       usernameNorm
     ]);
-    return result.rows[0] ? rowToUser(result.rows[0]) : undefined;
+    return this.toUser(result.rows[0]);
   }
 
-  async getUserByEmailNorm(emailNorm: string): Promise<UserRecord | undefined> {
+  async getUserByEmailNorm(emailNorm: string): Promise<StoredUser | undefined> {
     const result = await this.pool.query<UserRow>(`${USER_SELECT} WHERE email_norm = $1`, [
       emailNorm
     ]);
-    return result.rows[0] ? rowToUser(result.rows[0]) : undefined;
+    return this.toUser(result.rows[0]);
+  }
+
+  private async toUser(row: UserRow | undefined): Promise<StoredUser | undefined> {
+    const publicKey = row && (await this.publicKeyOf(row.id, row.public_key));
+    return row && publicKey && rowToUser(row, publicKey);
+  }
+
+  private async toLeaderboardEntry(row: LeaderboardRow | undefined): Promise<LeaderboardEntryRecord | undefined> {
+    const publicKey = row && (await this.publicKeyOf(row.user_id, row.public_key));
+    return row && publicKey && rowToLeaderboardEntry(row, publicKey);
+  }
+
+  /**
+   * The account's public key, made now where the release before this one left none.
+   * `undefined`: the account was deleted meanwhile. One statement, so of two reads at once
+   * the second is told the key of the first.
+   */
+  private async publicKeyOf(userId: string, stored: string | null): Promise<PublicKey | undefined> {
+    if (stored !== null) return storedPublicKey(stored);
+    const given = await this.pool.query<{ readonly public_key: string }>(
+      `UPDATE users SET public_key = COALESCE(public_key, $2) WHERE id = $1 RETURNING public_key`,
+      [userId, newPublicKey()]
+    );
+    return given.rows[0] && storedPublicKey(given.rows[0].public_key);
   }
 
   async updateUserProfile(id: string, update: ProfileUpdate): Promise<UpdateProfileResult> {
@@ -821,6 +849,12 @@ export class PostgresStorage
          updated_at   = EXCLUDED.updated_at`,
       [record.userId, record.contentType, Buffer.from(record.bytes), record.updatedAt]
     );
+  }
+
+  async findAvatarPicture(address: string): Promise<AvatarPicture | undefined> {
+    const result = await this.pool.query<{ content_type: string; bytes: Buffer }>(AVATAR_PICTURE_SQL, [address]);
+    const row = result.rows[0];
+    return row && { contentType: row.content_type, bytes: new Uint8Array(row.bytes) };
   }
 
   async getUserAvatar(userId: string): Promise<CustomAvatarRecord | undefined> {
@@ -1392,7 +1426,8 @@ export class PostgresStorage
        LIMIT $2`,
       [minGames, limit]
     );
-    return result.rows.map(rowToLeaderboardEntry);
+    const entries = await Promise.all(result.rows.map((row) => this.toLeaderboardEntry(row)));
+    return entries.filter((entry) => entry !== undefined);
   }
 
   async getUserRank(userId: string, minGames: number): Promise<LeaderboardEntryRecord | null> {
@@ -1406,8 +1441,7 @@ export class PostgresStorage
        SELECT * FROM ranked WHERE user_id = $2`,
       [minGames, userId]
     );
-    const row = result.rows[0];
-    return row ? rowToLeaderboardEntry(row) : null;
+    return (await this.toLeaderboardEntry(result.rows[0])) ?? null;
   }
 
   async getRankedSnapshot(minGames: number): Promise<readonly RankSnapshotRecord[]> {
@@ -2059,7 +2093,9 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
-const USER_SELECT = `SELECT id, username, username_norm, email, email_norm, password_hash, avatar, created_at, updated_at FROM users`;
+const USER_SELECT = `SELECT id, username, username_norm, email, email_norm, password_hash, avatar, created_at, updated_at, public_key FROM users`;
+/** One statement for both kinds of address: see `AuthStore.findAvatarPicture`. */
+const AVATAR_PICTURE_SQL = `SELECT a.content_type, a.bytes FROM users u JOIN user_avatars a ON a.user_id = u.id WHERE u.id = $1 OR u.public_key = $1`;
 
 interface UserRow {
   readonly id: string;
@@ -2071,6 +2107,7 @@ interface UserRow {
   readonly avatar: string;
   readonly created_at: number | string;
   readonly updated_at: number | string;
+  readonly public_key: string | null;
 }
 
 interface AuthTokenRow {
@@ -2108,10 +2145,10 @@ const LEADERBOARD_ORDER =
   "win_rate DESC, wins DESC, games_played DESC, username ASC, user_id ASC";
 const LEADERBOARD_RANK_EXPR = `ROW_NUMBER() OVER (ORDER BY ${LEADERBOARD_ORDER})`;
 const LEADERBOARD_COLUMNS =
-  "user_id, username, avatar, avatar_version, wins, losses, games_played, win_rate, language, updated_at";
+  "user_id, public_key, username, avatar, avatar_version, wins, losses, games_played, win_rate, language, updated_at";
 /** `eligible` CTE (PG): win_rate kā double precision; games_played >= $1. */
 const PG_LEADERBOARD_CTE = `WITH eligible AS (
-  SELECT u.id AS user_id, u.username, u.avatar, u.updated_at AS avatar_version,
+  SELECT u.id AS user_id, u.public_key, u.username, u.avatar, u.updated_at AS avatar_version,
          us.wins, us.losses, us.games_played,
          (us.wins::double precision / us.games_played) AS win_rate,
          COALESCE(p.language, 'en') AS language,
@@ -2125,6 +2162,7 @@ const PG_LEADERBOARD_CTE = `WITH eligible AS (
 interface LeaderboardRow {
   readonly leaderboard_rank: number | string;
   readonly user_id: string;
+  readonly public_key: string | null;
   readonly username: string;
   readonly avatar: string;
   readonly avatar_version: number | string;
@@ -2136,12 +2174,12 @@ interface LeaderboardRow {
   readonly updated_at: number | string;
 }
 
-function rowToLeaderboardEntry(row: LeaderboardRow): LeaderboardEntryRecord {
+function rowToLeaderboardEntry(row: LeaderboardRow, publicKey: PublicKey): LeaderboardEntryRecord {
   return {
     rank: Number(row.leaderboard_rank),
     userId: row.user_id,
     username: row.username,
-    avatar: avatarKey(row.user_id, row.avatar, Number(row.avatar_version)),
+    avatar: publicAvatarKey(publicKey, row.avatar, Number(row.avatar_version)),
     wins: Number(row.wins),
     losses: Number(row.losses),
     gamesPlayed: Number(row.games_played),
@@ -2151,9 +2189,10 @@ function rowToLeaderboardEntry(row: LeaderboardRow): LeaderboardEntryRecord {
   };
 }
 
-function rowToUser(row: UserRow): UserRecord {
+function rowToUser(row: UserRow, publicKey: PublicKey): StoredUser {
   return {
     id: row.id,
+    publicKey,
     username: row.username,
     usernameNorm: row.username_norm,
     email: row.email ?? undefined,

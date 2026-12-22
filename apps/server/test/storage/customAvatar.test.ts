@@ -148,11 +148,11 @@ describe("custom avatar via AuthService", () => {
     }
   });
 
-  it("resolvePublic encodes a custom avatar with userId + version", async () => {
+  it("resolvePublic names a custom avatar by the public key + version", async () => {
     const reg = await auth.register({ username: "Dan", password: "secret123", email: "d@b.co" });
     if (!reg.ok) return;
     await auth.setAvatarUpload(reg.user.id, "image/webp", new Uint8Array([1]));
     const pub = await auth.resolvePublic(reg.token);
-    expect(pub?.avatar).toBe(`custom:${reg.user.id}:7000`);
+    expect(pub?.avatar).toBe(`custom:${reg.user.publicKey}:7000`);
   });
 });

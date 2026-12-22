@@ -70,7 +70,7 @@ export function LobbyProfile({
         <ProfileStat label={t.statsWinRate} value={`${winRate}%`} />
       </span>
       <span className="lobbyProfileAvatarBlock">
-        <PlayerAvatar place="lobby" src={avatarUrl(user.avatar, user.id, user.avatarVersion)} loadout={loadout} rankBadge={rankBadge} />
+        <PlayerAvatar place="lobby" src={avatarUrl(user.avatar, user.publicKey, user.avatarVersion)} loadout={loadout} rankBadge={rankBadge} />
         <PlayerName variant="full" loadout={loadout} className="lobbyProfileName">{user.username}</PlayerName>
         <span className="lobbyProfileTitle">{title}</span>
         {typeof balance === "number" ? (

@@ -341,10 +341,11 @@ describeIfPostgres("PostgresStorage integration", () => {
       { userId: "bob", rank: 3 }
     ]);
 
-    // An uploaded picture is given by its account and version, in the list and in the player's own row.
+    // An uploaded picture is given by its public key and version, in the list and in the player's own row.
     await storage.setUserAvatar({ userId: "carol", contentType: "image/webp", bytes: new Uint8Array([1]), updatedAt: 4242 });
-    expect((await storage.getLeaderboard(100, 10)).map((e) => e.avatar)).toEqual(["custom:carol:4242", "avatar-01", "avatar-01"]);
-    expect(await storage.getUserRank("carol", 10)).toMatchObject({ avatar: "custom:carol:4242" });
+    const picture = `custom:${(await storage.getUserById("carol"))!.publicKey}:4242`;
+    expect((await storage.getLeaderboard(100, 10)).map((e) => e.avatar)).toEqual([picture, "avatar-01", "avatar-01"]);
+    expect(await storage.getUserRank("carol", 10)).toMatchObject({ avatar: picture });
 
     await storage.setUserLanguage("carol", "lv", 9000);
     expect(await storage.getUserLanguage("carol")).toBe("lv");

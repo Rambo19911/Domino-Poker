@@ -15,6 +15,7 @@ import type { ShopTabId } from "../../lib/store/shopTabs";
 import { usePlayerStore } from "../../lib/store/usePlayerStore";
 import { setUniformTiles } from "../../lib/uniformTiles";
 import type { AudioSettings } from "../../lib/useAudioSettings";
+import { PUBLIC_KEY } from "../publicKey";
 
 interface Setup {
   readonly items?: readonly StoreItem[];
@@ -30,7 +31,7 @@ const login = vi.fn();
 const earn = vi.fn();
 const audio = { play } as unknown as AudioSettings;
 const getToken = (): string => "token-1";
-const user = { id: "u1", username: "cup_p2", avatar: "avatar-03" };
+const user = { id: "u1", publicKey: PUBLIC_KEY, username: "cup_p2", avatar: "avatar-03" };
 
 /** The server's side of the account. */
 let owned: string[];

@@ -1,5 +1,6 @@
 import type { AddressInfo } from "node:net";
 
+import { parsePublicKey } from "@domino-poker/shared";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -367,6 +368,72 @@ describe("auth HTTP routes (integration)", () => {
     expect((await fetch(`${base}/auth/avatar/no-such-user`)).status).toBe(404);
     // Bojāta procentu-kodēšana: decode met -> handleAvatarFetch atgriež 404, ne 500.
     expect((await fetch(`${base}/auth/avatar/%E0%A4`)).status).toBe(404);
+  });
+
+  describe("the public key instead of the account id", () => {
+    type Self = { id: string; publicKey: string; avatarVersion: number };
+    const signUp = async (username: string): Promise<{ token: string; user: Self }> =>
+      (await post("/auth/register", { username, password: "secret123", email: `${username}@x.co` })).json() as Promise<{ token: string; user: Self }>;
+    const upload = async (token: string): Promise<Self> => {
+      const answer = await fetch(`${base}/auth/avatar`, { method: "POST", headers: { "content-type": "image/webp", authorization: `Bearer ${token}` }, body: webpLossy512 });
+      return ((await answer.json()) as { user: Self }).user;
+    };
+    /** Everything the picture's address answers with, but the time of day. */
+    const answerAt = async (address: string) => {
+      const answer = await fetch(`${base}/auth/avatar/${address}`, { redirect: "manual" });
+      const headers = [...answer.headers].filter(([name]) => name !== "date");
+      return { status: answer.status, headers, body: Buffer.from(await answer.arrayBuffer()).toString("base64") };
+    };
+
+    it("is told to the account itself, the same in every answer", async () => {
+      const { token, user } = await signUp("Alice");
+      expect(parsePublicKey(user.publicKey)).toBe(user.publicKey);
+
+      const me = (await (await fetch(`${base}/auth/me`, { headers: { authorization: `Bearer ${token}` } })).json()) as { user: Self };
+      const login = (await (await post("/auth/login", { username: "Alice", password: "secret123" })).json()) as { user: Self };
+      const renamed = (await (await patch("/auth/me", { username: "Alicia", avatar: "avatar-07" }, token)).json()) as { user: Self };
+      for (const told of [me.user, login.user, renamed.user, await upload(token)]) expect(told.publicKey).toBe(user.publicKey);
+    });
+
+    it("names the pictures on the leaderboard: no answer about others has an account id", async () => {
+      const [alice, bob] = [await signUp("Alice"), await signUp("Bob")];
+      const { avatarVersion } = await upload(alice.token);
+      await upload(bob.token);
+      await storage.recordUserMatchOutcome("m1", alice.user.id, "win", 1);
+      await storage.recordUserMatchOutcome("m1", bob.user.id, "lose", 1);
+
+      for (const headers of [{}, { authorization: `Bearer ${bob.token}` }]) {
+        const text = await (await fetch(`${base}/auth/leaderboard`, { headers })).text();
+        expect(text).toContain(`"custom:${alice.user.publicKey}:${avatarVersion}"`);
+        expect(text).not.toContain(alice.user.id);
+        expect(text).not.toContain(bob.user.id);
+      }
+      const mine = await (await fetch(`${base}/auth/me`, { headers: { authorization: `Bearer ${bob.token}` } })).text();
+      expect(mine).not.toContain(alice.user.id);
+    });
+
+    it("the picture has the same answer at the old and the new address, and neither tells the other", async () => {
+      const { token, user } = await signUp("Alice");
+      await upload(token);
+
+      const [old, now] = [await answerAt(user.id), await answerAt(user.publicKey)];
+      expect(old.status).toBe(200);
+      expect(old).toEqual(now);
+      const told = JSON.stringify(now.headers) + Buffer.from(now.body, "base64").toString("latin1");
+      expect(told).not.toContain(user.id);
+      expect(told).not.toContain(user.publicKey);
+    });
+
+    it("an address with no picture answers as one that never was: an id, a key, a deleted account's", async () => {
+      const { user } = await signUp("Plain");
+      const gone = await signUp("Gone");
+      await upload(gone.token);
+      await storage.hardDeleteUser(gone.user.id);
+
+      const never = await answerAt("0123456789abcdef0123456789abcdef");
+      expect(never.status).toBe(404);
+      for (const address of [user.id, user.publicKey, gone.user.id, gone.user.publicKey]) expect(await answerAt(address)).toEqual(never);
+    });
   });
 
   it("answers CORS preflight for an allowed origin", async () => {

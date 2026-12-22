@@ -7,8 +7,9 @@ import { AuthDialog } from "../components/auth/AuthDialog";
 import type { AuthUser } from "../lib/auth/authApi";
 import { getAppStrings, type Locale } from "../lib/i18n";
 import { usePlayerStore } from "../lib/store/usePlayerStore";
+import { PUBLIC_KEY } from "./publicKey";
 
-const user: AuthUser = { id: "u1", username: "Rihards", avatar: "avatar-01" };
+const user: AuthUser = { id: "u1", publicKey: PUBLIC_KEY, username: "Rihards", avatar: "avatar-01" };
 const getToken = (): string => "test-token";
 const applyBalance = vi.fn();
 const openStore = vi.fn();

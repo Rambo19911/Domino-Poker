@@ -8,6 +8,7 @@ import { getAppStrings } from "../../lib/i18n";
 import type { UsePlayerStore } from "../../lib/store/usePlayerStore";
 import { useAudioSettings } from "../../lib/useAudioSettings";
 import { browserAudio } from "../audio/browserAudio";
+import { PUBLIC_KEY } from "../publicKey";
 
 /** The sound packs in the store, heard through the page's own sounds: only the browser's audio and its files are played by the test. */
 
@@ -44,7 +45,7 @@ function Store() {
       locale="en"
       initialTab="table"
       store={store}
-      user={{ id: "u1", username: "cup_p2", avatar: "avatar-03" }}
+      user={{ id: "u1", publicKey: PUBLIC_KEY, username: "cup_p2", avatar: "avatar-03" }}
       balance={1_000_000}
       isAuthed
       onClose={close}

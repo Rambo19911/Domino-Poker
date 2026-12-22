@@ -8,7 +8,7 @@
  * Laiks visur ir servera ms (BIGINT/INTEGER), kā pārējā shēmā.
  */
 
-import type { GameLanguage } from "@domino-poker/shared";
+import type { GameLanguage, PublicKey } from "@domino-poker/shared";
 
 import type { UserStatsRecord } from "../storage/StoragePort.js";
 
@@ -66,6 +66,11 @@ export interface UserRecord {
   readonly avatar: string;
   readonly createdAt: number;
   readonly updatedAt: number;
+}
+
+/** An account as it is read: the storage makes its public key, so no caller can put something else there. */
+export interface StoredUser extends UserRecord {
+  readonly publicKey: PublicKey;
 }
 
 /** "created" — ievietots; "conflict" — username vai email aizņemts (sacensība). */
@@ -142,11 +147,14 @@ export interface CustomAvatarRecord {
   readonly updatedAt: number;
 }
 
+/** An uploaded picture as anyone may see it: whose it is stays out. */
+export type AvatarPicture = Pick<CustomAvatarRecord, "contentType" | "bytes">;
+
 export interface AuthStore {
   createUser(record: UserRecord): Promise<CreateUserResult>;
-  getUserById(id: string): Promise<UserRecord | undefined>;
-  getUserByUsernameNorm(usernameNorm: string): Promise<UserRecord | undefined>;
-  getUserByEmailNorm(emailNorm: string): Promise<UserRecord | undefined>;
+  getUserById(id: string): Promise<StoredUser | undefined>;
+  getUserByUsernameNorm(usernameNorm: string): Promise<StoredUser | undefined>;
+  getUserByEmailNorm(emailNorm: string): Promise<StoredUser | undefined>;
   updateUserProfile(id: string, update: ProfileUpdate): Promise<UpdateProfileResult>;
   /**
    * Admin konta rediģēšana (Fāze 2.1): atomiski iestata username/email/avatar VIENĀ
@@ -243,7 +251,13 @@ export interface AuthStore {
    * `users.avatar = 'custom'` + `updated_at`. `updatedAt` kalpo kā cache versija.
    */
   setUserAvatar(record: CustomAvatarRecord): Promise<void>;
-  /** Augšupielādētā avatara baiti + content-type serve maršrutam; `undefined`, ja nav. */
+  /**
+   * The picture at an address: the account's public key, or its id, which the pages of the
+   * release before and the Classic and cup lists still ask by. One query for both, so an
+   * answer does not tell which of the two it was asked by.
+   */
+  findAvatarPicture(address: string): Promise<AvatarPicture | undefined>;
+  /** The account's uploaded picture; `undefined` when it has none. */
   getUserAvatar(userId: string): Promise<CustomAvatarRecord | undefined>;
   /** Dzēš augšupielādēto avataru (pārslēdzoties atpakaļ uz preset). */
   deleteUserAvatar(userId: string): Promise<void>;

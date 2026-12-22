@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as authApi from "../lib/auth/authApi";
 import { RETRY_DELAYS_MS } from "../lib/auth/retryUnanswered";
 import { AUTH_TOKEN_STORAGE_KEY, useAuthUser } from "../lib/auth/useAuthUser";
+import { PUBLIC_KEY } from "./publicKey";
 
 // A page that comes while nobody can say who the player is (the server restarts for an
 // update, the network is lost, the page is loaded again under the request) must not sign
@@ -15,7 +16,7 @@ const mockedMe = vi.mocked(authApi.apiMe);
 
 const known = {
   ok: true as const,
-  data: { user: { id: "u1", username: "Rihards", avatar: "avatar-01" }, stats: null, language: "en" as const, rankBadge: null, balance: 5_000 }
+  data: { user: { id: "u1", publicKey: PUBLIC_KEY, username: "Rihards", avatar: "avatar-01" }, stats: null, language: "en" as const, rankBadge: null, balance: 5_000 }
 };
 const failed = (status: number) => ({ ok: false as const, status, error: "failed" });
 const stored = () => window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);

@@ -588,7 +588,7 @@ function useSlotsGate(open: boolean, isAuthed: boolean, setDialog: (dialog: null
 /** Who looks at the cup's layer: the signed-in account, or nobody. */
 function cupViewer(auth: LobbyAuth): { readonly id: string; readonly name: string; readonly avatarSrc: string } | null {
   return auth.status === "authenticated" && auth.user !== null
-    ? { id: auth.user.id, name: auth.user.username, avatarSrc: avatarUrl(auth.user.avatar, auth.user.id, auth.user.avatarVersion) }
+    ? { id: auth.user.id, name: auth.user.username, avatarSrc: avatarUrl(auth.user.avatar, auth.user.publicKey, auth.user.avatarVersion) }
     : null;
 }
 

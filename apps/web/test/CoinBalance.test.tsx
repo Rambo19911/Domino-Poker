@@ -6,11 +6,12 @@ import { CoinBalance } from "../components/CoinBalance";
 import { LobbyProfile } from "../components/auth/LobbyProfile";
 import type { AuthUser } from "../lib/auth/authApi";
 import { getAppStrings } from "../lib/i18n";
+import { PUBLIC_KEY } from "./publicKey";
 
 afterEach(cleanup);
 
 const t = getAppStrings("en");
-const user: AuthUser = { id: "u1", username: "Rihards", avatar: "avatar-01", avatarVersion: 1 };
+const user: AuthUser = { id: "u1", publicKey: PUBLIC_KEY, username: "Rihards", avatar: "avatar-01", avatarVersion: 1 };
 
 describe("CoinBalance", () => {
   it("renders the value (formatted) with a coin icon and an accessible label", () => {

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as authApi from "../lib/auth/authApi";
 import { AUTH_TOKEN_STORAGE_KEY, useAuthUser } from "../lib/auth/useAuthUser";
+import { PUBLIC_KEY } from "./publicKey";
 
 /**
  * T7.7 — bilances rakstīšanas SECĪBA.
@@ -28,7 +29,7 @@ vi.mock("../lib/auth/authApi", () => ({
 
 const mockedMe = vi.mocked(authApi.apiMe);
 
-const user = { id: "u1", username: "Rihards", avatar: "avatar-01" };
+const user = { id: "u1", publicKey: PUBLIC_KEY, username: "Rihards", avatar: "avatar-01" };
 
 function meResult(balance: number) {
   // `language` ir `GameLanguage` savienojums, ne `string` — bez `as const` tas paplašinātos.

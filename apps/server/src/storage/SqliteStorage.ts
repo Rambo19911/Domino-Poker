@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { avatarKey, update, type ChatMessage, type LoadoutChoice, type SpVariant } from "@domino-poker/shared";
+import { publicAvatarKey, update, type ChatMessage, type LoadoutChoice, type PublicKey, type SpVariant } from "@domino-poker/shared";
 
 import type {
   MatchEventRecord,
@@ -24,6 +24,7 @@ import type {
   AdminUpdateAccountResult,
   AuthStore,
   AuthTokenRecord,
+  AvatarPicture,
   CreateUserResult,
   CustomAvatarRecord,
   LeaderboardEntryRecord,
@@ -32,6 +33,7 @@ import type {
   RankSnapshotRecord,
   HardDeleteOutcome,
   UpdateProfileResult,
+  StoredUser,
   UserRecord
 } from "../auth/AuthStore.js";
 import { accountCupsSql, holdsAccount } from "../auth/AuthStore.js";
@@ -69,6 +71,7 @@ import {
   type SlotStore
 } from "./SlotStore.js";
 import { scrubSeats } from "./matchAnonymize.js";
+import { newPublicKey, storedPublicKey } from "./publicKey.js";
 import {
   assertValidGameResult,
   countBids,
@@ -374,8 +377,8 @@ export class SqliteStorage
       this.db
         .prepare(
           `INSERT INTO users
-             (id, username, username_norm, email, email_norm, password_hash, avatar, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             (id, username, username_norm, email, email_norm, password_hash, avatar, created_at, updated_at, public_key)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           record.id,
@@ -386,7 +389,8 @@ export class SqliteStorage
           record.passwordHash,
           record.avatar,
           record.createdAt,
-          record.updatedAt
+          record.updatedAt,
+          newPublicKey()
         );
       return "created";
     } catch (error) {
@@ -397,23 +401,46 @@ export class SqliteStorage
     }
   }
 
-  async getUserById(id: string): Promise<UserRecord | undefined> {
+  async getUserById(id: string): Promise<StoredUser | undefined> {
     const row = this.db.prepare(`${USER_SELECT} WHERE id = ?`).get(id) as UserRow | undefined;
-    return row ? rowToUser(row) : undefined;
+    return this.toUser(row);
   }
 
-  async getUserByUsernameNorm(usernameNorm: string): Promise<UserRecord | undefined> {
+  async getUserByUsernameNorm(usernameNorm: string): Promise<StoredUser | undefined> {
     const row = this.db
       .prepare(`${USER_SELECT} WHERE username_norm = ?`)
       .get(usernameNorm) as UserRow | undefined;
-    return row ? rowToUser(row) : undefined;
+    return this.toUser(row);
   }
 
-  async getUserByEmailNorm(emailNorm: string): Promise<UserRecord | undefined> {
+  async getUserByEmailNorm(emailNorm: string): Promise<StoredUser | undefined> {
     const row = this.db
       .prepare(`${USER_SELECT} WHERE email_norm = ?`)
       .get(emailNorm) as UserRow | undefined;
-    return row ? rowToUser(row) : undefined;
+    return this.toUser(row);
+  }
+
+  private toUser(row: UserRow | undefined): StoredUser | undefined {
+    const publicKey = row && this.publicKeyOf(row.id, row.public_key);
+    return row && publicKey && rowToUser(row, publicKey);
+  }
+
+  private toLeaderboardEntry(row: LeaderboardRow | undefined): LeaderboardEntryRecord | undefined {
+    const publicKey = row && this.publicKeyOf(row.user_id, row.public_key);
+    return row && publicKey && rowToLeaderboardEntry(row, publicKey);
+  }
+
+  /**
+   * The account's public key, made now where the release before this one left none.
+   * `undefined`: the account was deleted meanwhile. One statement, so of two reads at once
+   * the second is told the key of the first.
+   */
+  private publicKeyOf(userId: string, stored: string | null): PublicKey | undefined {
+    if (stored !== null) return storedPublicKey(stored);
+    const given = this.db
+      .prepare(`UPDATE users SET public_key = COALESCE(public_key, ?) WHERE id = ? RETURNING public_key`)
+      .get(newPublicKey(), userId) as { readonly public_key: string } | undefined;
+    return given && storedPublicKey(given.public_key);
   }
 
   async updateUserProfile(id: string, update: ProfileUpdate): Promise<UpdateProfileResult> {
@@ -689,6 +716,11 @@ export class SqliteStorage
       this.db.exec("ROLLBACK");
       throw error;
     }
+  }
+
+  async findAvatarPicture(address: string): Promise<AvatarPicture | undefined> {
+    const row = this.db.prepare(AVATAR_PICTURE_SQL).get(address, address) as { content_type: string; bytes: Uint8Array } | undefined;
+    return row && { contentType: row.content_type, bytes: new Uint8Array(row.bytes) };
   }
 
   async getUserAvatar(userId: string): Promise<CustomAvatarRecord | undefined> {
@@ -1269,7 +1301,7 @@ export class SqliteStorage
          LIMIT ?`
       )
       .all(minGames, limit) as unknown as LeaderboardRow[];
-    return rows.map(rowToLeaderboardEntry);
+    return rows.map((row) => this.toLeaderboardEntry(row)).filter((entry) => entry !== undefined);
   }
 
   async getUserRank(userId: string, minGames: number): Promise<LeaderboardEntryRecord | null> {
@@ -1284,7 +1316,7 @@ export class SqliteStorage
          SELECT * FROM ranked WHERE user_id = ?`
       )
       .get(minGames, userId) as LeaderboardRow | undefined;
-    return row ? rowToLeaderboardEntry(row) : null;
+    return this.toLeaderboardEntry(row) ?? null;
   }
 
   async getRankedSnapshot(minGames: number): Promise<readonly RankSnapshotRecord[]> {
@@ -1887,7 +1919,9 @@ function clampGeoLimit(limit: number): number {
   return Math.max(1, Math.min(200_000, Math.floor(limit)));
 }
 
-const USER_SELECT = `SELECT id, username, username_norm, email, email_norm, password_hash, avatar, created_at, updated_at FROM users`;
+const USER_SELECT = `SELECT id, username, username_norm, email, email_norm, password_hash, avatar, created_at, updated_at, public_key FROM users`;
+/** One statement for both kinds of address: see `AuthStore.findAvatarPicture`. */
+const AVATAR_PICTURE_SQL = `SELECT a.content_type, a.bytes FROM users u JOIN user_avatars a ON a.user_id = u.id WHERE u.id = ? OR u.public_key = ?`;
 
 interface UserRow {
   readonly id: string;
@@ -1899,6 +1933,7 @@ interface UserRow {
   readonly avatar: string;
   readonly created_at: number;
   readonly updated_at: number;
+  readonly public_key: string | null;
 }
 
 interface AuthTokenRow {
@@ -1937,10 +1972,10 @@ const LEADERBOARD_ORDER =
   "win_rate DESC, wins DESC, games_played DESC, username ASC, user_id ASC";
 const LEADERBOARD_RANK_EXPR = `ROW_NUMBER() OVER (ORDER BY ${LEADERBOARD_ORDER})`;
 const LEADERBOARD_COLUMNS =
-  "user_id, username, avatar, avatar_version, wins, losses, games_played, win_rate, language, updated_at";
+  "user_id, public_key, username, avatar, avatar_version, wins, losses, games_played, win_rate, language, updated_at";
 /** `eligible` CTE (SQLite): win_rate kā REAL; tikai games_played >= ? (param 1). */
 const SQLITE_LEADERBOARD_CTE = `WITH eligible AS (
-  SELECT u.id AS user_id, u.username, u.avatar, u.updated_at AS avatar_version,
+  SELECT u.id AS user_id, u.public_key, u.username, u.avatar, u.updated_at AS avatar_version,
          us.wins, us.losses, us.games_played,
          (CAST(us.wins AS REAL) / us.games_played) AS win_rate,
          COALESCE(p.language, 'en') AS language,
@@ -1954,6 +1989,7 @@ const SQLITE_LEADERBOARD_CTE = `WITH eligible AS (
 interface LeaderboardRow {
   readonly leaderboard_rank: number | bigint;
   readonly user_id: string;
+  readonly public_key: string | null;
   readonly username: string;
   readonly avatar: string;
   readonly avatar_version: number | bigint;
@@ -1965,12 +2001,12 @@ interface LeaderboardRow {
   readonly updated_at: number | bigint;
 }
 
-function rowToLeaderboardEntry(row: LeaderboardRow): LeaderboardEntryRecord {
+function rowToLeaderboardEntry(row: LeaderboardRow, publicKey: PublicKey): LeaderboardEntryRecord {
   return {
     rank: Number(row.leaderboard_rank),
     userId: row.user_id,
     username: row.username,
-    avatar: avatarKey(row.user_id, row.avatar, Number(row.avatar_version)),
+    avatar: publicAvatarKey(publicKey, row.avatar, Number(row.avatar_version)),
     wins: Number(row.wins),
     losses: Number(row.losses),
     gamesPlayed: Number(row.games_played),
@@ -1980,9 +2016,10 @@ function rowToLeaderboardEntry(row: LeaderboardRow): LeaderboardEntryRecord {
   };
 }
 
-function rowToUser(row: UserRow): UserRecord {
+function rowToUser(row: UserRow, publicKey: PublicKey): StoredUser {
   return {
     id: row.id,
+    publicKey,
     username: row.username,
     usernameNorm: row.username_norm,
     email: row.email ?? undefined,

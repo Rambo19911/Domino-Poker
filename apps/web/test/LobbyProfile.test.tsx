@@ -7,10 +7,11 @@ import { LobbyProfile } from "../components/auth/LobbyProfile";
 import type { AuthUser } from "../lib/auth/authApi";
 import { getAppStrings } from "../lib/i18n";
 import { LoadoutContext } from "../lib/store/LoadoutContext";
+import { PUBLIC_KEY } from "./publicKey";
 
 afterEach(cleanup);
 
-const user: AuthUser = { id: "u1", username: "cup_phone", avatar: "avatar-01", avatarVersion: 1 };
+const user: AuthUser = { id: "u1", publicKey: PUBLIC_KEY, username: "cup_phone", avatar: "avatar-01", avatarVersion: 1 };
 
 describe("LobbyProfile's picture", () => {
   const profile = (look: PublicLoadout) =>
@@ -32,6 +33,13 @@ describe("LobbyProfile's picture", () => {
     const container = profile({});
     expect(container.querySelector(".frameImg")).toBeNull();
     expect(container.querySelector(".lobbyProfileAvatar img")!.getAttribute("src")).toContain("avatar-01");
+  });
+});
+
+describe("LobbyProfile's own uploaded picture", () => {
+  it("is asked for by the public key, not by the account's id", () => {
+    const { container } = render(<LobbyProfile labels={getAppStrings("en")} status="authenticated" user={{ ...user, avatar: "custom", avatarVersion: 42 }} onOpen={() => {}} />);
+    expect(container.querySelector(".lobbyProfileAvatar img")!.getAttribute("src")).toMatch(new RegExp(`/auth/avatar/${PUBLIC_KEY}\\?v=42$`));
   });
 });
 

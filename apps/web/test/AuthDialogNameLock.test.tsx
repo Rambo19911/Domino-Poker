@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AuthDialog, type AuthDialogProps } from "../components/auth/AuthDialog";
 import { en } from "../lib/locales/en";
+import { PUBLIC_KEY } from "./publicKey";
 
 afterEach(cleanup);
 
@@ -12,7 +13,7 @@ function props(overrides: Partial<AuthDialogProps> = {}): AuthDialogProps {
     labels: en,
     locale: "en",
     status: "authenticated",
-    user: { id: "u1", username: "Marta", avatar: "avatar-01" },
+    user: { id: "u1", publicKey: PUBLIC_KEY, username: "Marta", avatar: "avatar-01" },
     register: vi.fn(),
     login: vi.fn(),
     logout: vi.fn(),

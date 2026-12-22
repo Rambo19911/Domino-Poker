@@ -531,7 +531,7 @@ function ProfileForm({
               aria-label={t.avatarUpload}
               onClick={() => fileInputRef.current?.click()}
             >
-              <img src={avatarUrl("custom", user.id, user.avatarVersion)} alt="" />
+              <img src={avatarUrl("custom", user.publicKey, user.avatarVersion)} alt="" />
             </button>
           ) : null}
           {AVATAR_IDS.map((id) => (

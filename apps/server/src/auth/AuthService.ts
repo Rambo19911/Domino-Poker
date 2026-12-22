@@ -1,15 +1,16 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 import {
-  avatarKey,
   DEFAULT_AVATAR_ID,
   isValidAvatarId,
+  publicAvatarKey,
   titleForWins,
   type GameLanguage,
+  type PublicKey,
   type TitleId
 } from "@domino-poker/shared";
 
-import type { AuthStore, CustomAvatarRecord, UserRecord } from "./AuthStore.js";
+import type { AuthStore, AvatarPicture, StoredUser, UserRecord } from "./AuthStore.js";
 import type { EmailLocale, EmailSender } from "./EmailSender.js";
 import { hashPassword, verifyPassword } from "./passwords.js";
 
@@ -22,8 +23,10 @@ const RESET_TTL_MS = 60 * 60 * 1000;
 /** Pašam lietotājam atdotais profils (ietver `email`; NEKAD `passwordHash`). */
 export interface SelfUser {
   readonly id: string;
+  /** What others know the account by. */
+  readonly publicKey: PublicKey;
   readonly username: string;
-  /** Preset avatar id (`avatar-NN`) VAI `'custom'` (augšupielādēts; sk. `/auth/avatar/:id`). */
+  /** Preset avatar id (`avatar-NN`) VAI `'custom'` (augšupielādēts; sk. `/auth/avatar/:key`). */
   readonly avatar: string;
   readonly email?: string | undefined;
   /** Avatara cache versija (= `user.updatedAt`); custom avatara cache-bustingam. */
@@ -190,8 +193,12 @@ export class AuthService {
       return { ok: false, error: "email_taken" };
     }
 
-    const token = await this.issueToken(record.id, now);
-    return { ok: true, token, user: toSelfUser(record) };
+    const user = await this.store.getUserById(record.id);
+    if (!user) {
+      throw new Error("The account was deleted as it was made.");
+    }
+    const token = await this.issueToken(user.id, now);
+    return { ok: true, token, user: toSelfUser(user) };
   }
 
   async login(input: LoginInput): Promise<LoginResult> {
@@ -264,9 +271,8 @@ export class AuthService {
     return {
       userId: self.id,
       username: self.username,
-      // Custom avataru iekodē ar userId+versiju, lai CITI MP spēlētāji to atrisina
-      // uz `/auth/avatar/:id?v=` (klients nezina sveseta lietotāja id citādi).
-      avatar: avatarKey(self.id, self.avatar, self.avatarVersion),
+      // Others are told an uploaded picture by the public key, never by the account's id.
+      avatar: publicAvatarKey(self.publicKey, self.avatar, self.avatarVersion),
       title: titleForWins(stats?.wins ?? 0)
     };
   }
@@ -332,9 +338,9 @@ export class AuthService {
     return now;
   }
 
-  /** Augšupielādētā avatara baiti serve maršrutam; `undefined`, ja nav. */
-  async getAvatarUpload(userId: string): Promise<CustomAvatarRecord | undefined> {
-    return this.store.getUserAvatar(userId);
+  /** The uploaded picture at an address (`AuthStore.findAvatarPicture`); `undefined` when there is none. */
+  async getAvatarUpload(address: string): Promise<AvatarPicture | undefined> {
+    return this.store.findAvatarPicture(address);
   }
 
   /** Vai paroles atjaunošana pa e-pastu ir konfigurēta (ir e-pasta senderis). */
@@ -493,9 +499,10 @@ function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function toSelfUser(user: UserRecord): SelfUser {
+function toSelfUser(user: StoredUser): SelfUser {
   return {
     id: user.id,
+    publicKey: user.publicKey,
     username: user.username,
     avatar: user.avatar,
     email: user.email,

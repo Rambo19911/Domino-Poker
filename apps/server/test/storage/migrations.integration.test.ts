@@ -1,7 +1,8 @@
+import { parsePublicKey } from "@domino-poker/shared";
 import { Pool } from "pg";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
-import { runMigrations, type MigratablePool, type Migration } from "../../src/storage/migrations.js";
+import { MIGRATIONS, runMigrations, type MigratablePool, type Migration } from "../../src/storage/migrations.js";
 import { createTestSchema, describeIfPostgres, type TestSchema } from "../cup/pgSchema.js";
 
 /** What a process that dies or fails half way, or two processes that start at once, leave behind. */
@@ -73,5 +74,29 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
 
     expect(ran.flat().sort()).toEqual(["0001_good", "0001_slow"]);
     expect(await recorded()).toEqual(["0001_good", "0001_slow"]);
+  });
+
+  it("0026 gives every account there was its own public key; run again it changes none, and an account made without one is let in", async () => {
+    const before = MIGRATIONS.filter((migration) => migration.id < "0026_public_key");
+    const keys = async (): Promise<unknown[]> => (await schema.sql.query<{ public_key: unknown }>("SELECT public_key FROM users ORDER BY id")).rows.map((row) => row.public_key);
+    const add = (from: number, to: number) =>
+      schema.sql.query(
+        `INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at)
+         SELECT 'u' || n, 'u' || n, 'u' || n, 'h', 'avatar-01', 1, 1 FROM generate_series(${from}::int, ${to}::int) n`
+      );
+    await runMigrations(pool(), { migrations: before });
+    await add(1, 50);
+
+    expect(await runMigrations(pool())).toEqual(["0026_public_key"]);
+    const given = await keys();
+    expect(given.filter((key) => parsePublicKey(key) !== null)).toHaveLength(50);
+    expect(new Set(given).size).toBe(50);
+
+    expect(await runMigrations(pool())).toEqual([]);
+    await schema.sql.query(MIGRATIONS.find((migration) => migration.id === "0026_public_key")!.up);
+    expect(await keys()).toEqual(given);
+
+    await add(51, 52);
+    expect((await keys()).filter((key) => key === null)).toHaveLength(2);
   });
 });

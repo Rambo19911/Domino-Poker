@@ -1,4 +1,4 @@
-import type { GameLanguage, LeaderboardResponse, RankBadgeId } from "@domino-poker/shared";
+import type { GameLanguage, LeaderboardResponse, PublicKey, RankBadgeId } from "@domino-poker/shared";
 
 import { serverHttpBase } from "../mp/serverHttpBase";
 
@@ -12,6 +12,8 @@ import { serverHttpBase } from "../mp/serverHttpBase";
 /** Lietotāja profils klientā (`email` zina tikai pats īpašnieks). */
 export interface AuthUser {
   readonly id: string;
+  /** What others know the account by; the address of its uploaded picture is made of it. */
+  readonly publicKey: PublicKey;
   readonly username: string;
   /** Preset avatar id (`avatar-NN`) VAI `'custom'` (augšupielādēts). */
   readonly avatar: string;

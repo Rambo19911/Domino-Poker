@@ -27,10 +27,34 @@ export function avatarFilePath(id: string): string {
   return `/assets/avatars/${id}.svg`;
 }
 
+declare const publicKey: unique symbol;
+
+/**
+ * What others may know an account by: random, made for the account and never changed. It is
+ * not the account's id, and neither can be worked out from the other.
+ *
+ * 32 lowercase hex digits. An account's id is a UUID, 36 characters with dashes, so the two
+ * cannot be taken for each other. Only `parsePublicKey` makes one.
+ */
+export type PublicKey = string & { readonly [publicKey]: true };
+
+/** The value as a public key, or `null` when it is not one. */
+export function parsePublicKey(value: unknown): PublicKey | null {
+  return typeof value === "string" && /^[0-9a-f]{32}$/.test(value) ? (value as PublicKey) : null;
+}
+
 /**
  * The avatar of an account as other players are told it: the preset id, or for
- * an uploaded picture `custom:<userId>:<version>`, which `avatarUrl` on the
+ * an uploaded picture `custom:<public key>:<version>`, which `avatarUrl` on the
  * client turns into the picture's address. `version` is when it last changed.
+ */
+export function publicAvatarKey(key: PublicKey, avatar: string, version: number): string {
+  return avatarKey(key, avatar, version);
+}
+
+/**
+ * `publicAvatarKey` by the account's id, which it gives away. Only the Classic
+ * and Weekly Cup lists still use it; everything else tells the public key.
  */
 export function avatarKey(userId: string, avatar: string, version: number): string {
   return avatar === "custom" ? `custom:${userId}:${version}` : avatar;

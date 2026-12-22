@@ -1069,6 +1069,27 @@ function lightningSeatsSchema(t: DialectTypes, dialect: SchemaDialect): string {
 }
 
 /**
+ * 0026: what others may know an account by, instead of its id (`PublicKey` in shared): 32 random
+ * hex digits. Every account there is gets one here, a new one as it is made.
+ *
+ * The column may be empty: the release before this one, back after a rollback, makes accounts
+ * without it. The next read of such an account fills it in (`publicKeyOf` in both storages).
+ *
+ * Only adds. Run again it changes no key that is there.
+ */
+function publicKeySchema(dialect: SchemaDialect): string {
+  const [add, random] =
+    dialect === "pg"
+      ? ["ADD COLUMN IF NOT EXISTS", "replace(gen_random_uuid()::text, '-', '')"]
+      : ["ADD COLUMN", "lower(hex(randomblob(16)))"];
+  return `
+  ALTER TABLE users ${add} public_key TEXT;
+  UPDATE users SET public_key = ${random} WHERE public_key IS NULL;
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_users_public_key ON users (public_key) WHERE public_key IS NOT NULL;
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1118,6 +1139,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0022_release_notes", up: releaseNotesSchema(t, dialect) },
     { id: "0023_user_loadout", up: userLoadoutSchema(t) },
     { id: "0024_player_bid_stats", up: playerBidStatsSchema() },
-    { id: "0025_lightning_seats", up: lightningSeatsSchema(t, dialect) }
+    { id: "0025_lightning_seats", up: lightningSeatsSchema(t, dialect) },
+    { id: "0026_public_key", up: publicKeySchema(dialect) }
   ];
 }

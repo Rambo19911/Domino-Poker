@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import type { ChatMessage } from "@domino-poker/shared";
+import { parsePublicKey, type ChatMessage } from "@domino-poker/shared";
 
 import type { AdminStore } from "../../src/admin/AdminStore.js";
 import type { AuthStore, UserRecord } from "../../src/auth/AuthStore.js";
@@ -1482,6 +1482,74 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect((await storage.dailyLogins(0)).reduce((a, b) => a + b.count, 0)).toBe(1);
         // Atkārtots hard-delete uz neesošu → false.
         expect(await storage.hardDeleteUser("user-1")).toBe("not_found");
+      });
+    });
+
+    describe("the public key of an account", () => {
+      const picture = { contentType: "image/webp", bytes: new Uint8Array([1, 2, 3]), updatedAt: 4242 };
+      /** The account as the release before this one makes it: it does not know the column. */
+      const madeByTheReleaseBefore = (id: string) =>
+        query(
+          `INSERT INTO users (id, username, username_norm, email, email_norm, password_hash, avatar, created_at, updated_at)
+           VALUES ('${id}', '${id}', '${id}', '${id}@x.co', '${id}@x.co', 'h', 'avatar-01', 1, 1)`
+        );
+
+      it("is there from the start, the same however the account is found, and each has its own", async () => {
+        await storage.createUser(makeUser({ email: "R@x.co", emailNorm: "r@x.co" }));
+        await storage.createUser(makeUser({ id: "user-2", username: "Two", usernameNorm: "two" }));
+
+        const key = (await storage.getUserById("user-1"))!.publicKey;
+        expect(parsePublicKey(key)).toBe(key);
+        expect((await storage.getUserByUsernameNorm("rihards"))!.publicKey).toBe(key);
+        expect((await storage.getUserByEmailNorm("r@x.co"))!.publicKey).toBe(key);
+        expect((await storage.getUserById("user-2"))!.publicKey).not.toBe(key);
+      });
+
+      it("is given at the first read where the release before left none: many readers at once are told one key, which stays", async () => {
+        await madeByTheReleaseBefore("old");
+        expect(await query("SELECT public_key FROM users")).toEqual([{ public_key: null }]);
+
+        const read = await Promise.all([
+          ...Array.from({ length: 8 }, () => storage.getUserById("old")),
+          storage.getUserByUsernameNorm("old"),
+          storage.getUserByEmailNorm("old@x.co")
+        ]);
+        const told = new Set(read.map((user) => user!.publicKey));
+        expect(told.size).toBe(1);
+        const [key] = told;
+        expect(parsePublicKey(key)).toBe(key);
+        expect((await storage.getUserById("old"))!.publicKey).toBe(key);
+      });
+
+      it("names an uploaded picture on the leaderboard, for an account without a key too", async () => {
+        await madeByTheReleaseBefore("old");
+        await storage.recordUserMatchOutcome("m1", "old", "win", 1);
+        await storage.setUserAvatar({ userId: "old", ...picture });
+
+        const [first] = await storage.getLeaderboard(10, 1);
+        const mine = await storage.getUserRank("old", 1);
+        const { publicKey } = (await storage.getUserById("old"))!;
+        expect(first!.avatar).toBe(`custom:${publicKey}:4242`);
+        expect(mine!.avatar).toBe(first!.avatar);
+      });
+
+      it("finds the picture as the account's id does, until the account is deleted", async () => {
+        await storage.createUser(makeUser());
+        await storage.createUser(makeUser({ id: "user-2", username: "Two", usernameNorm: "two" }));
+        const { publicKey } = (await storage.getUserById("user-1"))!;
+        expect(await storage.findAvatarPicture(publicKey)).toBeUndefined();
+
+        await storage.setUserAvatar({ userId: "user-1", ...picture });
+        const byKey = await storage.findAvatarPicture(publicKey);
+        expect(byKey).toEqual({ contentType: picture.contentType, bytes: picture.bytes });
+        expect(await storage.findAvatarPicture("user-1")).toEqual(byKey);
+        expect(await storage.findAvatarPicture("user-2")).toBeUndefined();
+        expect(await storage.findAvatarPicture("nobody")).toBeUndefined();
+
+        await storage.hardDeleteUser("user-1");
+        expect(await storage.findAvatarPicture(publicKey)).toBeUndefined();
+        expect(await storage.findAvatarPicture("user-1")).toBeUndefined();
+        expect(await query(`SELECT id FROM users WHERE public_key = '${publicKey}'`)).toEqual([]);
       });
     });
 

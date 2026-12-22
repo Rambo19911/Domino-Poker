@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as authApi from "../lib/auth/authApi";
 import { AUTH_TOKEN_STORAGE_KEY, useAuthUser } from "../lib/auth/useAuthUser";
+import { PUBLIC_KEY } from "./publicKey";
 
 // F7: valodas saglabāšana. Mock-ojam visu auth HTTP slāni; testējam TIKAI hook loģiku.
 vi.mock("../lib/auth/authApi", () => ({
@@ -20,7 +21,7 @@ const mockedMe = vi.mocked(authApi.apiMe);
 const mockedSetLanguage = vi.mocked(authApi.apiSetLanguage);
 const mockedLogin = vi.mocked(authApi.apiLogin);
 
-const user = { id: "u1", username: "Rihards", avatar: "avatar-01" };
+const user = { id: "u1", publicKey: PUBLIC_KEY, username: "Rihards", avatar: "avatar-01" };
 
 beforeEach(() => {
   window.localStorage.clear();

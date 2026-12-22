@@ -389,7 +389,7 @@ function singlePlayerGame(app: ScreenProps): ReactNode {
 function humanProfileOf(auth: UseAuthUser, t: AppStrings) {
   return auth.status === "authenticated" && auth.user
     ? {
-        avatarUrl: avatarUrl(auth.user.avatar, auth.user.id, auth.user.avatarVersion),
+        avatarUrl: avatarUrl(auth.user.avatar, auth.user.publicKey, auth.user.avatarVersion),
         displayName: auth.user.username,
         title: titleLabel(t, titleForWins(auth.stats?.wins ?? 0))
       }
