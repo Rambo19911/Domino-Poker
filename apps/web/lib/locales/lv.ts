@@ -4,12 +4,10 @@ type LocaleMessages = Record<keyof typeof en, string>;
 
 export const lv = {
   store: "Veikals",
-  storeComingSoon: "Drīzumā",
   storeOwned: "Pieder",
   slots: "Spēļu automāts",
   hintButtonAria: "Izmantot padomu, atlikuši {count}",
   hintComputing: "Domāju…",
-  hintNoneLeft: "Šajā raundā padomu vairs nav",
   dailyTasksSubtitle: "Uzvari viena spēlētāja spēlēs, lai pelnītu monētas. Progress atiestatās katru dienu plkst. 00:00 UTC.",
   dailyGoal: "Uzvari spēli ar {count} raundiem ({difficulty})",
   dailyClaim: "Savākt",
@@ -356,10 +354,6 @@ export const lv = {
   personalization: "Personalizācija",
   personalizationDescription: "Izvēlies, kā izskatās spēle.",
   themeLabel: "Tēma",
-  themeDefault: "Noklusējums",
-  themeBuy: "Pirkt",
-  themeLocked: "Bloķēta",
-  themeInsufficientCoins: "Nepietiek monētu",
   glassSectionTitle: "Stikls",
   glassBlurLabel: "Aizmiglojums",
   glassEnabledLabel: "Stikla efekts",
