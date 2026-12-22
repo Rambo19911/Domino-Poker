@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ClassicLive } from "../../../lib/classic/rooms/classicLive";
 import { fakeConnection, type FakeSocket } from "../../live/fakeServer";
-import { listFrame, playingTable, roomFrame, stateFrame, summary } from "./frames";
+import { errorFrame, listFrame, playingTable, roomFrame, stateFrame, summary } from "./frames";
 
 function world() {
   const fake = fakeConnection();
@@ -49,6 +49,30 @@ describe("the Classic side of the app's connection", () => {
     fake.runTimers();
     const second = fake.last().up();
     expect(sent(second)).toEqual([{ type: "CLASSIC_VIEW", roomId: "room-1" }]);
+  });
+
+  it("asks for the room it sits in when the socket comes back, and goes to the lobby when a crash took the room", () => {
+    const { fake, live, sent } = world();
+    const first = fake.last().up();
+    first.emit(roomFrame({ state: "PLAYING" }, 0));
+    first.emit(stateFrame(playingTable()));
+    first.handlers.onClose(1006);
+    fake.runTimers();
+    const second = fake.last().up();
+    expect(sent(second)).toEqual([{ type: "CLASSIC_VIEW", roomId: "room-1" }]);
+    second.emit(errorFrame("room_not_found", "room-1"));
+    expect(live.getSnapshot().state.room).toBeNull();
+    expect(live.getSnapshot().state.notice).toEqual({ kind: "refused", code: "room_not_found", at: 1_000 });
+  });
+
+  it("keeps the room it sits in through a lost socket", () => {
+    const { fake, live } = world();
+    fake.last().up().emit(roomFrame({}, 0));
+    fake.last().handlers.onClose(1006);
+    fake.runTimers();
+    fake.last().up().emit(errorFrame("room_not_found", "room-2"));
+    fake.last().emit(roomFrame({}, 0));
+    expect(live.getSnapshot().state.room?.you).toBe(0);
   });
 
   it("sends what the player does and remembers what was asked", () => {

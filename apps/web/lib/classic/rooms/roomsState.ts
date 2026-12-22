@@ -228,8 +228,13 @@ function onError(state: RoomsState, code: classic.ClassicErrorCode, roomId: stri
   const notice: Notice = { kind: "refused", code, at: now };
   const left = roomId !== undefined && roomId === state.left ? null : state.left;
   const opening = roomId !== undefined && roomId === state.opening && state.room?.view.id !== roomId ? null : state.opening;
-  const room = state.room !== null && MOVE_REFUSALS.has(code) ? { ...state.room, moving: null, picked: null } : state.room;
-  return { ...state, left, opening, room, asked: null, notice };
+  return { ...state, left, opening, room: roomAfterError(state.room, code, roomId), asked: null, notice };
+}
+
+/** A refused move may be made again; a room the server does not have is not shown. */
+function roomAfterError(room: HeldRoom | null, code: classic.ClassicErrorCode, roomId: string | undefined): HeldRoom | null {
+  if (room === null || (code === "room_not_found" && roomId === room.view.id)) return null;
+  return MOVE_REFUSALS.has(code) ? { ...room, moving: null, picked: null } : room;
 }
 
 type TableFrame = Extract<classic.ClassicServerMessage, { type: "CLASSIC_STATE" | "CLASSIC_EVENT" }>;
