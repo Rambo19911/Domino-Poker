@@ -65,6 +65,78 @@ test.describe("layout regression", () => {
   }
 });
 
+// The Dealer sign and a turn's clock stand under a seat's numbers, between its circle and its tiles.
+test.describe("the numbers beside an avatar", () => {
+  for (const viewport of layoutViewports.slice(0, 2)) {
+    test(`stay clear of the circles and the tiles in ${viewport.name}`, async ({ page }) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await prepareLayoutPage(page);
+      await clickVisiblePlayButton(page, viewport.lobbyMode);
+      await expect(page.locator(".hiddenTile")).toHaveCount(21);
+      await expect(page.locator(".playerStats .dealerBadge")).toHaveCount(1);
+
+      // From the name's top to the ring's inner edge: the ring of a seat that deals or plays is thicker.
+      const names = await page.locator(".playerProfile").evaluateAll((circles) =>
+        circles.map((circle) => {
+          const box = circle.getBoundingClientRect();
+          const ring = circle.clientTop * (box.height / (circle as HTMLElement).offsetHeight);
+          return box.bottom - ring - circle.querySelector(".profileName")!.getBoundingClientRect().top;
+        })
+      );
+      for (const name of names) expect(name, "the name's place in its circle").toBeCloseTo(names[0]!, 0);
+      expect(await seatNumbersOver(page), "as dealt").toEqual([]);
+
+      // The longest words of any language, and in every seat both the sign and the multiplayer clock.
+      await page.locator(".playerStats").evaluateAll((blocks) => {
+        const row = document.querySelector(".dealerBadge")!.parentElement!.cloneNode(true) as HTMLElement;
+        row.querySelector(".dealerBadge")!.textContent = "Раздавальнік";
+        row.insertAdjacentHTML("beforeend", '<div class="mpSeatTimer">30s</div>');
+        for (const block of blocks) {
+          block.querySelectorAll(".statsLabel").forEach((label) => (label.textContent = "Vyhlásené zdvihy"));
+          block.querySelector(".dealerBadge")?.parentElement?.remove();
+          block.append(row.cloneNode(true));
+        }
+      });
+      expect(await seatNumbersOver(page), "the longest words").toEqual([]);
+      // The number is whole inside its block, after a label that was shortened where it had to be.
+      const cut = await page.locator(".playerStats").evaluateAll((blocks) =>
+        blocks.map((block) => {
+          const label = block.querySelector(".statsLabel")!;
+          const number = document.createRange();
+          number.selectNodeContents(label.parentElement!);
+          number.setStartAfter(label);
+          const box = number.getBoundingClientRect();
+          const inside = box.width > 0 && box.left >= label.getBoundingClientRect().right - 0.5 && box.right <= block.getBoundingClientRect().right + 0.5;
+          return { inside, shortened: label.scrollWidth > label.clientWidth };
+        })
+      );
+      // Drawn in the order left, top, right, bottom.
+      expect(cut).toEqual([false, true, false, true].map((shortened) => ({ inside: true, shortened })));
+    });
+  }
+});
+
+/** What of the seats' numbers, signs and clocks lies over a tile, or over a circle as round as it is drawn. */
+function seatNumbersOver(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const others = [...document.querySelectorAll(".humanTileButton, .hiddenTile, .playerProfile")];
+    return [...document.querySelectorAll(".statsLine, .dealerBadge, .mpSeatTimer")].flatMap((part) => {
+      const a = part.getBoundingClientRect();
+      return others
+        .filter((other) => {
+          const b = other.getBoundingClientRect();
+          if (other.matches(".playerProfile")) {
+            const [x, y] = [b.left + b.width / 2, b.top + b.height / 2];
+            const nearest = Math.hypot(Math.max(a.left - x, 0, x - a.right), Math.max(a.top - y, 0, y - a.bottom));
+            return nearest < b.width / 2 - 0.5;
+          }
+          return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+        })
+        .map((other) => `${part.className} over ${other.className}`);
+    });
+  });
+}
+
 // Publiskās navigācijas bloks lobijā (`.lobbyAbout`, plāna 8.3 / 12.2).
 //
 // Divi izmēri APZINĀTI: virs 820px tas ir `position: absolute` čaulas apakšā, zem tā

@@ -19,6 +19,7 @@ import { DominoTileView, HiddenTile } from "../DominoTileView";
 import { FlockText } from "../FlockText";
 import { ExitIcon } from "../GameDialogs";
 import { HelpIcon } from "../RulesDialog";
+import { SeatStats } from "../SeatStats";
 import { IconButton } from "../ui/IconButton";
 import { formatTemplate, seatLabel } from "../../lib/mp/seatLabel";
 import { AutoPlayMark } from "./AutoPlayMark";
@@ -305,8 +306,17 @@ function MpSeat({
     <>
       <MpPlayerProfile labels={t} seat={seat} isActive={isActive} />
       {/* Atskaite saistīta ar REĀLO kārtu (seat.isActive = servera currentPlayer),
-          nevis ar atskaņošanas izgaismojumu — lai visi redz pretinieka laiku reālā laikā. */}
-      <MpPlayerStats labels={t} seat={seat} remainingSeconds={remainingSeconds} />
+          nevis ar atskaņošanas izgaismojumu — lai visi redz pretinieka laiku reālā laikā.
+          Pēc 0 serveris veic automātisko gājienu (timeout politika). */}
+      <SeatStats
+        labels={t}
+        visualSeat={seat.visualSeat}
+        bid={seat.bid}
+        tricksWon={seat.tricksWon}
+        isDealer={seat.isDealer}
+        remainingSeconds={seat.isActive ? remainingSeconds : undefined}
+        style={getStatsStyle(seat.visualSeat)}
+      />
       {seat.isViewer ? (
         <>
           {isViewerTurn ? <MpYourTurnIndicator labels={t} /> : null}
@@ -399,7 +409,6 @@ function MpPlayerProfile({
             {seatLabel(seat.displayId, seat.isAI, seat.gameSeatIndex, t)}
           </div>
           {seat.title ? <div className="profileTitle">{titleLabel(t, seat.title)}</div> : null}
-          {seat.isDealer ? <div className="dealerBadge">{t.dealer}</div> : null}
           {seat.note ? (
             <div className="mpSeatStatus">{seat.note}</div>
           ) : isDisconnected ? (
@@ -409,28 +418,6 @@ function MpPlayerProfile({
       </div>
       <AvatarRankBadge badge={seat.rankBadge} />
       <AutoPlayMark status={seat.status} />
-    </div>
-  );
-}
-
-function MpPlayerStats({
-  labels: t,
-  seat,
-  remainingSeconds
-}: {
-  readonly labels: AppStrings;
-  readonly seat: MpTableSeat;
-  readonly remainingSeconds: number | undefined;
-}) {
-  // Kārtas atskaiti rāda pie tās sēdvietas, kuras kārta patiešām ir (servera
-  // `currentPlayerIndex` = seat.isActive) — visiem klientiem reālā laikā. Pēc 0
-  // serveris veic automātisko gājienu (timeout politika).
-  const showTimer = seat.isActive && remainingSeconds !== undefined;
-  return (
-    <div className="playerStats" style={getStatsStyle(seat.visualSeat)}>
-      <div>{t.tricksBid}: {seat.bid < 0 ? "?" : seat.bid}</div>
-      <div>{t.tricksWon}: {seat.tricksWon}</div>
-      {showTimer ? <div className="mpSeatTimer" aria-label={`${remainingSeconds}s`}>{remainingSeconds}s</div> : null}
     </div>
   );
 }

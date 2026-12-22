@@ -150,8 +150,6 @@
 /* 8.4 MP spēles galds — additīvi MP-prefiksa stili (SP galda stili neskarti). */
 /* Kārtas atskaite stiķu logā pie aktīvās sēdvietas (zem "Tricks won"). */
 .mpSeatTimer {
-  margin-top: 4px;
-  justify-self: center;
   min-width: 44px;
   text-align: center;
   padding: 2px 10px;
@@ -161,6 +159,10 @@
   font-size: 18px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+
+.mpSeatTimer:only-child {
+  margin-inline: auto;
 }
 
 .mpSeatStatus {

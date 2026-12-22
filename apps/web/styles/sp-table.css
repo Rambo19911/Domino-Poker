@@ -278,14 +278,51 @@
   color: var(--overlay);
   font-size: 10px;
   font-weight: 700;
+  line-height: 15px;
 }
 
+/* The room between a seat's circle and its tiles: at the top and the bottom the numbers
+   stand beside them, at the sides over or under them. */
 .playerStats {
   display: grid;
   gap: 0;
+  max-width: 100px;
   color: var(--text-secondary);
   font-size: 14px;
   line-height: 1.35;
+}
+
+.playerStats.sideSeat {
+  max-width: 144px;
+}
+
+/* A long label gives way to its number, which never shrinks. */
+.statsLine {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.statsLabel {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The Dealer sign and the turn's clock: at the sides there is height for one line only. */
+.seatSigns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 3px;
+}
+
+/* Elsewhere the clock is always under the sign, not beside it once its seconds are one digit. */
+.playerStats:not(.sideSeat) .seatSigns {
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 .yourTurnIndicator {

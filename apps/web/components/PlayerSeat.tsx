@@ -5,6 +5,7 @@ import type { DominoTile, GameState, Player } from "@domino-poker/core";
 import type { CSSProperties } from "react";
 import type { AppStrings } from "../lib/i18n";
 import { DominoTileView, HiddenTile } from "./DominoTileView";
+import { SeatStats } from "./SeatStats";
 
 const profileSize = 144;
 
@@ -131,11 +132,17 @@ function AiSeat({
         player={player}
         playerIndex={seatIndex}
         gameState={gameState}
-        labels={labels}
         isWinnerGlow={isWinnerGlow}
         style={profileStyle}
       />
-      <PlayerStats labels={labels} player={player} style={statsStyle} />
+      <SeatStats
+        labels={labels}
+        visualSeat={seatIndex}
+        bid={player.bid}
+        tricksWon={player.tricksWon}
+        isDealer={gameState.dealerIndex === seatIndex}
+        style={statsStyle}
+      />
       {renderAiTiles(player, seatIndex)}
     </>
   );
@@ -182,7 +189,6 @@ function HumanSeat({
         gameState={gameState}
         avatarUrl={humanAvatarUrl}
         title={humanTitle}
-        labels={labels}
         isWinnerGlow={isWinnerGlow}
         style={{ left: seatLayout.player0ProfileLeft, top: seatLayout.player0ProfileTop }}
       />
@@ -195,9 +201,12 @@ function HumanSeat({
           onUse={onUseHint}
         />
       ) : null}
-      <PlayerStats
+      <SeatStats
         labels={labels}
-        player={player}
+        visualSeat={0}
+        bid={player.bid}
+        tricksWon={player.tricksWon}
+        isDealer={gameState.dealerIndex === 0}
         style={{ left: seatLayout.player0StatsLeft, top: seatLayout.player0StatsTop }}
       />
       {isActive && gameState.phase === "playing" ? <YourTurnIndicator labels={labels} /> : null}
@@ -352,7 +361,6 @@ function PlayerProfile({
   gameState,
   avatarUrl = null,
   title = null,
-  labels,
   isWinnerGlow,
   style
 }: {
@@ -361,7 +369,6 @@ function PlayerProfile({
   readonly gameState: GameState;
   readonly avatarUrl?: string | null;
   readonly title?: string | null;
-  readonly labels: AppStrings;
   readonly isWinnerGlow: boolean;
   readonly style: CSSProperties;
 }) {
@@ -380,25 +387,7 @@ function PlayerProfile({
       <div className="profileBottom">
         <div className={`profileName ${isActive ? "activeName" : ""}`}>{player.name}</div>
         {title ? <div className="profileTitle">{title}</div> : null}
-        {isDealer ? <div className="dealerBadge">{labels.dealer}</div> : null}
       </div>
-    </div>
-  );
-}
-
-function PlayerStats({
-  labels,
-  player,
-  style
-}: {
-  readonly labels: AppStrings;
-  readonly player: Player;
-  readonly style: CSSProperties;
-}) {
-  return (
-    <div className="playerStats" style={style}>
-      <div>{labels.tricksBid}: {player.bid < 0 ? "?" : player.bid}</div>
-      <div>{labels.tricksWon}: {player.tricksWon}</div>
     </div>
   );
 }
