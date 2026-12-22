@@ -3,14 +3,11 @@
 // pushes to a throwaway origin. Slow: three real builds.
 
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { ROOT, Vps, repoRoot, run, runBeside, until } from "./vps.mjs";
 
-/** Until apps/server has its part of the update service, a shim answers for it. */
-const serverHasUpdates = existsSync(`${repoRoot}/apps/server/src/update`);
-const SHIM = "/srv/test/test-shim-update-status.mjs";
 const minutes = (start) => `${((Date.now() - start) / 60_000).toFixed(1)} min`;
 
 export async function full() {
@@ -25,8 +22,8 @@ export async function full() {
 
     const second = await deploySecond(vps, say, clone, flatVersion);
     updaterTestsOnLinux(vps, say, second);
-    addNotes(clone);
     await refusedNotes(vps, say, clone);
+    writeNote(clone);
     await failedBuild(vps, say, clone, second);
     await deployThird(vps, say, clone, second);
     await rollBack(vps, say, clone, second);
@@ -41,21 +38,16 @@ export async function full() {
 const vpsShell = (vps, script) => runBeside("docker", ["exec", vps.name, "bash", "-ec", script]);
 
 /** Today's layout and today's build, as the deploy.sh in the repository root makes them. */
-async function installFlat(vps, say) {
+export async function installFlat(vps, say) {
   const start = Date.now();
   run("git", ["-c", "core.autocrlf=false", "archive", "--format=tar", "--output", `${vps.directory}/flat.tar`, "HEAD"]);
   vps.copyIn(`${vps.directory}/flat.tar`, "/srv/flat.tar");
   const { status, output } = await vpsShell(vps, `cd ${ROOT}; tar xf /srv/flat.tar; rm /srv/flat.tar
-printf 'NEXT_PUBLIC_MP_WS_URL=wss://x/ws\\nNEXT_PUBLIC_CUP_MODE=on\\nNEXT_PUBLIC_CLASSIC_MODE=on\\n' >apps/web/.env.production
+printf 'NEXT_PUBLIC_MP_WS_URL=${vps.siteUrl.replace("https", "wss")}/ws\\nNEXT_PUBLIC_CUP_MODE=on\\nNEXT_PUBLIC_CLASSIC_MODE=on\\n' >apps/web/.env.production
 npm ci --no-audit --no-fund
 for name in packages/core packages/shared apps/server apps/web apps/admin; do npm run build --workspace $name; done
 mkdir -p logs data; chown -R domino:domino ${ROOT}`);
   assert.equal(status, 0, output.slice(-3000));
-  if (!serverHasUpdates) {
-    say("TEST SHIM: apps/server/src/update does not exist yet; a shim answers /update/status and decides \"ready\"");
-    vps.sh(`mkdir -p /etc/systemd/system/domino-poker.service.d
-printf '[Service]\\nEnvironment=NODE_OPTIONS=--import=${SHIM}\\n' >/etc/systemd/system/domino-poker.service.d/test-shim.conf`);
-  }
   vps.flatUnits();
   vps.caddy();
   const version = readFileSync(`${repoRoot}/VERSION`, "utf8").trim();
@@ -64,7 +56,7 @@ printf '[Service]\\nEnvironment=NODE_OPTIONS=--import=${SHIM}\\n' >/etc/systemd/
   return version;
 }
 
-async function turnIntoReleases(vps, say, version) {
+export async function turnIntoReleases(vps, say, version) {
   const before = vps.sh(`df --output=used -k ${ROOT} | tail -1`).stdout;
   const gap = watchPorts(vps);
   vps.release("setup-remote.sh");
@@ -78,7 +70,7 @@ async function turnIntoReleases(vps, say, version) {
 }
 
 /** A clone inside `.cache/`, with a bare origin beside it: nothing here can reach the real one. */
-function makeClone(vps) {
+export function makeClone(vps) {
   const origin = `${vps.directory}/origin.git`;
   const clone = `${vps.directory}/clone`;
   mkdirSync(clone, { recursive: true });
@@ -95,7 +87,7 @@ const chunkStatus = (vps, chunk) => vps.sh(`curl -s -o /dev/null -w '%{http_code
 const ownFiles = (vps, version) => vps.sh(`cat ${ROOT}/releases/${version}/apps/web/.next/own-static-files.txt`).stdout.split("\n");
 
 /** With a changed package-lock.json, so the packages are installed anew. */
-async function deploySecond(vps, say, clone, before) {
+export async function deploySecond(vps, say, clone, before) {
   writeFileSync(`${clone.directory}/package-lock.json`, `${readFileSync(`${clone.directory}/package-lock.json`, "utf8")}\n`);
   clone.git("commit", "--quiet", "--all", "--message", "another package-lock.json");
   clone.git("push", "--quiet", "origin", "HEAD:release-test");
@@ -140,35 +132,30 @@ function updaterTestsOnLinux(vps, say, version) {
   say(`the updater's tests on Linux: ${/Tests .*passed[^\n]*/.exec(output)[0].replace(/\s+/g, " ")}`);
 }
 
-/** A stand-in for scripts/release-notes.ts: `fold` adds a file and deletes one, as the real one does. */
-function addNotes({ directory, git }) {
-  mkdirSync(`${directory}/changes/unreleased`, { recursive: true });
-  writeFileSync(`${directory}/changes/unreleased/stub.md`, "a note\n");
-  writeFileSync(
-    `${directory}/scripts/release-notes.ts`,
-    `import { existsSync, mkdirSync, renameSync } from "node:fs";
-const [, , command, version] = process.argv;
-if (existsSync(".git/refuse-notes")) process.exit(1);
-if (command === "fold") {
-  mkdirSync("release-notes", { recursive: true });
-  renameSync("changes/unreleased/stub.md", "release-notes/" + version + ".md");
-}
-`
-  );
-  git("add", "--all");
-  git("commit", "--quiet", "--message", "stub release notes");
-  git("push", "--quiet", "origin", "HEAD:release-test");
-}
+const NOTE = "The **fake VPS** has a note.";
 
+/** A feature with no note at all: the notes the repository itself has waiting are taken away. */
 async function refusedNotes(vps, say, clone) {
-  writeFileSync(`${clone.directory}/.git/refuse-notes`, "");
+  writeFileSync(`${clone.directory}/apps/web/public/feature.txt`, "seen by players\n");
+  clone.git("rm", "--quiet", "-r", "--ignore-unmatch", "changes/unreleased");
+  clone.git("add", "--all");
+  clone.git("commit", "--quiet", "--message", "feat(web): a feature without a note");
+  clone.git("push", "--quiet", "origin", "HEAD:release-test");
   const { status, output } = await vps.releaseBeside("deploy.sh", [], { cwd: clone.directory });
-  rmSync(`${clone.directory}/.git/refuse-notes`);
   assert.notEqual(status, 0);
   assert.match(output, /release notes: .* check' failed/);
+  assert.match(output, /a feature without a note/);
   assert.doesNotMatch(output, /\[2\/5\]/);
   assert.equal(clone.git("status", "--porcelain"), "");
-  say("missing release notes stop the deployment before anything changes");
+  say("a feature without a release note stops the deployment before anything changes");
+}
+
+function writeNote({ directory, git }) {
+  mkdirSync(`${directory}/changes/unreleased`, { recursive: true });
+  writeFileSync(`${directory}/changes/unreleased/fake.md`, `---\ntype: feature\naudience: players\n---\n${NOTE}\n`);
+  git("add", "--all");
+  git("commit", "--quiet", "--message", "the feature's note");
+  git("push", "--quiet", "origin", "HEAD:release-test");
 }
 
 async function failedBuild(vps, say, clone, running) {
@@ -191,27 +178,17 @@ async function failedBuild(vps, say, clone, running) {
   say("a build that fails: the local files are as before, no version is used up, the site is untouched");
 }
 
-/** The same packages now, so they are linked; and somebody plays, so the release waits. */
+/** The same packages now, so they are linked; and the players read the note that was written. */
 async function deployThird(vps, say, clone, before) {
-  if (!serverHasUpdates) {
-    vps.setPhase("quiet");
-  }
   const start = Date.now();
-  const deploying = vps.releaseBeside("deploy.sh", ["--now"], { cwd: clone.directory });
-  if (!serverHasUpdates) {
-    await until("the release waits", () => vps.file("pending"), 15 * 60_000);
-    assert.equal(vps.file("pending").emergency, true);
-    await sleep(7_000);
-    assert.equal(vps.served(), before);
-    vps.setPhase("ready");
-  }
-  const { status, output } = await deploying;
+  const { status, output } = await vps.releaseBeside("deploy.sh", ["--now"], { cwd: clone.directory });
   assert.equal(status, 0, output.slice(-4000));
   assert.match(output, /package-lock\.json is the same: linking the packages/);
   const version = readFileSync(`${clone.directory}/VERSION`, "utf8").trim();
   assert.equal(vps.served(), version);
   assert.match(clone.git("show", "--name-status", "--format=", "HEAD"), new RegExp(`release-notes/${version}\\.md`));
-  assert.equal(vps.sh(`cat ${ROOT}/current/release-notes/${version}.md`).stdout, "a note");
+  const { notes } = JSON.parse(vps.sh("curl -s 'http://127.0.0.1:4000/update/notes?lang=en'").stdout);
+  assert.deepEqual(notes.map((note) => [note.version, note.sections.new]), [[version, [NOTE]]]);
   const links = vps.sh(`stat -c %h ${ROOT}/current/node_modules/typescript/package.json`).stdout;
   assert.ok(Number(links) > 1, "the packages were copied, not linked");
   const size = vps.sh(`cd ${ROOT}/releases; du -sm ${before} ${version} | cut -f1 | tr '\\n' ' '`).stdout;
