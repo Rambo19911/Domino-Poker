@@ -15,7 +15,7 @@ Run them from the repository root, in Git Bash.
 | `bash deploy/release/deploy.sh --no-notes` | The same, on purpose without release notes. |
 | `bash deploy/release/deploy.sh --rollback` | Queues the release that ran before, as an emergency. Builds nothing and changes nothing in git. |
 | `bash deploy/release/setup-remote.sh` | Installs or updates the server's side: units, updater, permissions. Can be run at any time. |
-| `npm run update:vps` | Proves all of this on a fake VPS in Docker (about three minutes). `npm run update:vps -- full` uses the real game and real builds (slow). |
+| `npm run update:vps` | Proves all of this on a fake VPS in Docker (about three minutes). `npm run update:vps -- full` uses the real game and real builds; `npm run update:vps -- players` updates it under real browsers at tables for coins, pictures in `.cache/vps-shots` (each about ten minutes). |
 
 On the server, as root:
 
@@ -80,7 +80,9 @@ Before: everything lies directly in `/opt/domino-poker`, and `deploy.sh` in the 
 root builds there. The restart in step 3 cancels unfinished games: choose a time when nobody
 plays, and not a Saturday before the Weekly Cup is over.
 
-1. Deploy a version that has the update service **with the old `deploy.sh`**. Without
+1. Fold the waiting notes for the version the old script is about to make, because it knows
+   nothing of them, and commit: `node scripts/release-notes.ts fold <next version>`. Then deploy
+   a version that has the update service **with the old `deploy.sh`**. Without
    `UPDATE_DIR` the service sleeps, but `/update/status` answers. `setup.sh` checks this: a
    server without it would never allow a release to be put on.
 2. Fill in `deploy/release/target.env`. Compare `systemctl cat domino-poker domino-web
