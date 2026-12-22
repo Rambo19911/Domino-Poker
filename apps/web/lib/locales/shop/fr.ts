@@ -48,7 +48,7 @@ export const fr = {
   moreInStore: "Voir plus dans la Boutique",
 
   aboutDefault: "Votre apparence de départ.",
-  aboutBacks: "Sur vos tuiles face cachée. Sur mobile, Domino Poker affiche plutôt le nombre de tuiles.",
+  aboutBacks: "Les adversaires le voient sur vos tuiles face cachée. Sur mobile, Classic Domino n'affiche que sa couleur, Domino Poker le nombre de tuiles.",
   aboutMaterials: "Chaque tuile que vous jouez a cet aspect pour toute la table.",
   aboutFrames: "Affiché autour de votre avatar à chaque table et dans chaque liste.",
   aboutTitles: "Affiché sous votre nom à la place de votre titre obtenu.",

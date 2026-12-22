@@ -48,7 +48,7 @@ export const fi = {
   moreInStore: "Lisää kaupassa",
 
   aboutDefault: "Ulkoasu, jolla aloitat.",
-  aboutBacks: "Näkyy laattojesi kääntöpuolella. Puhelimella Domino Poker näyttää vain laattojen määrän.",
+  aboutBacks: "Vastustajat näkevät sen laattojesi selkäpuolella. Puhelimella Classic Domino näyttää vain sen värin ja Domino Poker vain laattojen määrän.",
   aboutMaterials: "Jokainen pelaamasi laatta näyttää tältä koko pöydälle.",
   aboutFrames: "Näkyy avatarisi ympärillä jokaisessa pöydässä ja listassa.",
   aboutTitles: "Näkyy nimesi alla ansaitsemasi arvonimen sijaan.",

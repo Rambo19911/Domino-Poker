@@ -48,7 +48,7 @@ export const sk = {
   moreInStore: "Viac v Obchode",
 
   aboutDefault: "Vzhľad, s ktorým začínate.",
-  aboutBacks: "Zobrazuje sa na rube vašich kameňov. Na mobile Domino Poker namiesto toho ukáže ich počet.",
+  aboutBacks: "Súperi vidia tento vzor na vašich zakrytých kameňoch. Na telefóne Classic Domino zobrazuje len jeho farbu a Domino Poker iba počet kameňov.",
   aboutMaterials: "Každý kameň, ktorý zahráte, vyzerá pre celý stôl takto.",
   aboutFrames: "Zobrazuje sa okolo vášho avatara pri každom stole aj v každom zozname.",
   aboutTitles: "Zobrazuje sa pod vaším menom namiesto získaného titulu.",

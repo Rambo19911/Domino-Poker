@@ -48,7 +48,7 @@ export const no = {
   moreInStore: "Mer i butikken",
 
   aboutDefault: "Utseendet du starter med.",
-  aboutBacks: "Vises på baksiden av brikkene dine. På mobil viser Domino Poker antall brikker i stedet.",
+  aboutBacks: "Motstanderne ser den på brikkene dine med forsiden ned. På mobil viser Classic Domino bare fargen, og Domino Poker bare antall brikker.",
   aboutMaterials: "Hver brikke du spiller, ser slik ut for hele bordet.",
   aboutFrames: "Vises rundt avataren din ved alle bord og i alle lister.",
   aboutTitles: "Vises under navnet ditt i stedet for den opptjente tittelen din.",

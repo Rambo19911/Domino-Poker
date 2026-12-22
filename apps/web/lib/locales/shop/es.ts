@@ -48,7 +48,7 @@ export const es = {
   moreInStore: "Más en la Tienda",
 
   aboutDefault: "El aspecto con el que empiezas.",
-  aboutBacks: "Se ve en tus fichas boca abajo. En teléfonos, Domino Poker muestra solo el número de fichas.",
+  aboutBacks: "Los rivales lo ven en tus fichas boca abajo. En el teléfono, Classic Domino muestra solo su color y Domino Poker, solo el número de fichas.",
   aboutMaterials: "Cada ficha que juegues se verá así para toda la mesa.",
   aboutFrames: "Rodea tu avatar en todas las mesas y listas.",
   aboutTitles: "Aparece bajo tu nombre en lugar del título que ganaste.",

@@ -48,7 +48,7 @@ export const et = {
   moreInStore: "Rohkem poes",
 
   aboutDefault: "Välimus, millega alustad.",
-  aboutBacks: "Nähtav sinu kinnistel kividel. Telefonis näitab Domino Poker selle asemel kivide arvu.",
+  aboutBacks: "Vastased näevad seda su tagurpidi kividel. Telefonis näitab Classic Domino ainult selle värvi ja Domino Poker vaid kivide arvu.",
   aboutMaterials: "Iga sinu mängitud kivi paistab kogu lauale selline.",
   aboutFrames: "Ümbritseb sinu avatari igas lauas ja igas nimekirjas.",
   aboutTitles: "Nähtav sinu nime all teenitud tiitli asemel.",

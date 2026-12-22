@@ -48,7 +48,7 @@ export const cs = {
   moreInStore: "Více v Obchodě",
 
   aboutDefault: "Vzhled, se kterým začínáš.",
-  aboutBacks: "Zobrazuje se na rubu tvých kamenů. Na mobilu Domino Poker místo toho ukazuje jejich počet.",
+  aboutBacks: "Tento vzor vidí soupeři na tvých zakrytých kamenech. Na mobilu Classic Domino zobrazuje jen jeho barvu a Domino Poker pouze počet kamenů.",
   aboutMaterials: "Každý kámen, který zahraješ, takto vidí celý stůl.",
   aboutFrames: "Zobrazuje se kolem tvého avatara u každého stolu i v každém seznamu.",
   aboutTitles: "Zobrazuje se pod tvým jménem místo získaného titulu.",

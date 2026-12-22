@@ -458,6 +458,23 @@
   zoom: 1.28;
 }
 
+/* A place at a computer's table, a little smaller: its tiles are not smaller than on their card. */
+.shopSeat {
+  display: flex;
+  gap: 9px;
+  zoom: 0.84;
+}
+
+.shopSeat .hiddenTile {
+  position: relative;
+  flex: none;
+}
+
+.shopSeat .playerProfileWrap {
+  margin-left: 14px;
+  zoom: 1;
+}
+
 .shopPreviewPlayer {
   display: flex;
   align-items: center;
@@ -949,6 +966,19 @@
   /* The frame as wide as the strip's picture. A name this small could not be read. */
   .shopPreview .playerProfileWrap {
     zoom: 0.439;
+  }
+
+  /* One tile, for its picture alone. */
+  .shopPreview[data-kind="tile_back"] {
+    background: none;
+  }
+
+  .shopSeat {
+    zoom: 0.5;
+  }
+
+  .shopSeat > :not(:first-child) {
+    display: none;
   }
 
   .shopPreview .profileBottom,

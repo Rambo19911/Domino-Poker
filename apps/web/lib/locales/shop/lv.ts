@@ -48,7 +48,7 @@ export const lv = {
   moreInStore: "Vairāk veikalā",
 
   aboutDefault: "Izskats, ar kuru sāc.",
-  aboutBacks: "Redzams uz taviem aizklātajiem kauliņiem. Telefonā Domino Poker tā vietā rāda kauliņu skaitu.",
+  aboutBacks: "Pretinieki to redz uz taviem aizklātajiem kauliņiem. Telefonā Classic Domino rāda tikai krāsu, bet Domino Poker — tikai kauliņu skaitu.",
   aboutMaterials: "Katrs tavs izspēlētais kauliņš šādi izskatās visam galdam.",
   aboutFrames: "Redzams ap tavu avataru pie katra galda un visos sarakstos.",
   aboutTitles: "Redzams zem tava vārda nopelnītā titula vietā.",

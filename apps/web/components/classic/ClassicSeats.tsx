@@ -4,6 +4,7 @@ import type { Hand, Seat } from "@domino-poker/core/classic";
 import type { Person, SeatLook, ShownHand, Verdict } from "../../lib/classic/scene";
 import { stackRects, type BotSeatPlace, type Rect, type Stack } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
+import { backArt } from "../../lib/store/shopArt";
 import { BotMark } from "../cup/BotMark";
 import { HiddenTile } from "../DominoTileView";
 import { AutoPlayMark } from "../mp/AutoPlayMark";
@@ -119,15 +120,18 @@ export function OpenTiles({ hand, stack }: { readonly hand: Hand; readonly stack
   });
 }
 
-/** Tiles face down: the Domino Poker stack on a computer, small backs on a phone. */
-function Backs({ count, place, phone }: { readonly count: number; readonly place: BotSeatPlace; readonly phone: boolean }) {
-  return stackRects(place.backs, count).map((r, i) =>
-    phone ? (
-      <span key={i} className="classicBack" style={box(r)} />
-    ) : (
-      <HiddenTile key={i} orientation={r.w > r.h ? "horizontal" : "vertical"} style={{ left: r.x, top: r.y }} />
-    )
-  );
+/**
+ * A tile face down, in the back its player wears: Domino Poker's tile on a computer,
+ * on a phone a small one that has only the colour of the back.
+ */
+export function ClassicBack({ back, place, phone }: { readonly back: string | undefined; readonly place: Rect; readonly phone: boolean }) {
+  const art = backArt(back);
+  if (phone) {
+    return <span className={`classicBack${art === undefined ? "" : " worn"}`} style={{ ...box(place), backgroundColor: art?.color }} />;
+  }
+  // A picture has one shape: its tile keeps that also where the place is taller.
+  const { left, top, ...size } = box(place);
+  return <HiddenTile orientation={place.w > place.h ? "horizontal" : "vertical"} back={back} style={{ left, top, ...(art === undefined ? size : {}) }} />;
 }
 
 /** How many tiles a hand shown on the table holds. */
@@ -162,7 +166,7 @@ export function OtherSeat({
   return (
     <div className="classicSeat" data-seat={seat}>
       <Profile look={look} place={place.profile} phone={phone} active={active} chip={chip} count={phone && !faceUp ? countOf(hand) : null} />
-      {faceUp ? <OpenTiles hand={hand} stack={place.open} /> : <Backs count={countOf(hand)} place={place} phone={phone} />}
+      {faceUp ? <OpenTiles hand={hand} stack={place.open} /> : stackRects(place.backs, countOf(hand)).map((r, i) => <ClassicBack key={i} back={look.person.loadout?.back} place={r} phone={phone} />)}
     </div>
   );
 }

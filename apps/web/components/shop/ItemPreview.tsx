@@ -1,7 +1,9 @@
 import type { StoreItem, StoreItemKind } from "@domino-poker/shared";
 import type { ComponentType } from "react";
 
+import { useLoadout } from "../../lib/store/LoadoutContext";
 import { artPath, scrimStyle, themeArt } from "../../lib/store/shopArt";
+import { HiddenTile } from "../DominoTileView";
 import { PlayerAvatar } from "../PlayerAvatar";
 
 /** The player who looks at the store, as the others see them. */
@@ -19,6 +21,7 @@ export interface PreviewProps {
 /** How each kind of item looks on the player. A kind that is not here is shown by its picture. */
 const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {
   avatar_frame: FramePreview,
+  tile_back: BackPreview,
   theme: ThemePreview,
   bot_assistant: PictureAlone
 };
@@ -35,6 +38,17 @@ export function ItemPreview({ kind, ...shown }: PreviewProps & { readonly kind: 
 /** The player as at a table, in the frame; the standard look is no frame. */
 function FramePreview({ item, player }: PreviewProps) {
   return <PlayerAvatar place="shop" src={player.avatarSrc} loadout={{ frame: item?.id }} name={player.name} />;
+}
+
+/** The player's place at a computer's table, as the others see it: tiles face down beside the avatar, in the frame worn now. */
+function BackPreview({ item, player }: PreviewProps) {
+  const worn = useLoadout();
+  return (
+    <div className="shopSeat">
+      {[0, 1].map((tile) => <HiddenTile key={tile} orientation="vertical" back={item?.id} />)}
+      <PlayerAvatar place="table" src={player.avatarSrc} loadout={worn} name={player.name} />
+    </div>
+  );
 }
 
 /** The two screens a theme changes most: the lobby, and the table with other players. */

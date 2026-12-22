@@ -4,6 +4,8 @@ import { isAce, isTrump } from "@domino-poker/core";
 import type { DominoTile } from "@domino-poker/core";
 import type { CSSProperties } from "react";
 
+import { backArt } from "../lib/store/shopArt";
+
 export function DominoTileView({
   tile,
   isPlayable = true
@@ -21,18 +23,30 @@ export function DominoTileView({
   );
 }
 
+/**
+ * A tile face down. `back`: the back its player wears, one for all their tiles. It is
+ * never chosen by the tile, which it would give away. Without one, the standard back.
+ */
 export function HiddenTile({
   orientation,
+  back,
   style
 }: {
   readonly orientation: "horizontal" | "vertical";
-  readonly style: CSSProperties;
+  readonly back?: string | undefined;
+  readonly style?: CSSProperties;
 }) {
+  const shape = `hiddenTile ${orientation === "vertical" ? "hiddenVertical" : "hiddenHorizontal"}`;
+  const art = backArt(back);
+  if (art !== undefined) {
+    return (
+      <span className={`${shape} hiddenWithBack`} style={{ ...style, "--back-color": art.color } as CSSProperties}>
+        <img src={art.src} alt="" decoding="sync" draggable={false} />
+      </span>
+    );
+  }
   return (
-    <span
-      className={`hiddenTile ${orientation === "vertical" ? "hiddenVertical" : "hiddenHorizontal"}`}
-      style={style}
-    >
+    <span className={shape} style={style}>
       <span className="hiddenTileSide" />
       <span className="hiddenDivider" />
       <span className="hiddenTileSide" />

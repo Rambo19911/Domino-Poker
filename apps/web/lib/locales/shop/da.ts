@@ -48,7 +48,7 @@ export const da = {
   moreInStore: "Flere i butikken",
 
   aboutDefault: "Det udseende, du starter med.",
-  aboutBacks: "Vises på dine skjulte brikker. På mobilen viser Domino Poker antal brikker i stedet.",
+  aboutBacks: "Modstandere ser den på dine skjulte brikker. På mobilen viser Classic Domino kun dens farve, og Domino Poker blot antallet af brikker.",
   aboutMaterials: "Hver brik, du spiller, ser sådan ud for hele bordet.",
   aboutFrames: "Vises omkring din avatar ved alle borde og på alle lister.",
   aboutTitles: "Vises under dit navn i stedet for din optjente titel.",

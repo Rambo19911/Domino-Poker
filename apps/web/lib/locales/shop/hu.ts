@@ -48,7 +48,7 @@ export const hu = {
   moreInStore: "Továbbiak a Boltban",
 
   aboutDefault: "Ezzel a megjelenéssel indulsz.",
-  aboutBacks: "A lefordított köveiden látszik. Telefonon a Domino Poker ehelyett a kövek számát mutatja.",
+  aboutBacks: "Az ellenfelek ezt látják a lefordított köveiden. Telefonon a Classic Domino csak a színét mutatja, a Domino Poker pedig csak a kövek számát.",
   aboutMaterials: "Minden kijátszott kövedet ilyennek lát az egész asztal.",
   aboutFrames: "Az avatarod körül látszik minden asztalnál és listában.",
   aboutTitles: "A neved alatt jelenik meg a kiérdemelt címed helyett.",

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { STORE_CATALOG, type LoadoutChoice, type StoreItem } from "@domino-poker/shared";
+import { STORE_CATALOG, type LoadoutChoice, type PublicLoadout, type StoreItem } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StoreDialog } from "../../components/StoreDialog";
 import { getAppStrings, type Locale } from "../../lib/i18n";
+import { LoadoutContext, NOTHING_WORN } from "../../lib/store/LoadoutContext";
 import { themeArt } from "../../lib/store/shopArt";
 import type { ShopTabId } from "../../lib/store/shopTabs";
 import { usePlayerStore } from "../../lib/store/usePlayerStore";
@@ -32,6 +33,8 @@ const user = { id: "u1", username: "cup_p2", avatar: "avatar-03" };
 /** The server's side of the account. */
 let owned: string[];
 let worn: LoadoutChoice;
+/** What the others see of it. */
+let look: PublicLoadout;
 let coins: number;
 let purchases: string[];
 let broken: "nothing" | "loadout" | "put" | "buy";
@@ -46,20 +49,22 @@ function Store({ items, balance = coins, locale = "en", initialTab }: Setup) {
   const signedIn = now !== null;
   const store = usePlayerStore({ status: signedIn ? "authenticated" : "anonymous", user: signedIn ? user : null, getToken, applyBalance });
   return (
-    <StoreDialog
-      audio={audio}
-      labels={getAppStrings(locale)}
-      locale={locale}
-      store={store}
-      user={signedIn ? user : null}
-      balance={now}
-      isAuthed={signedIn}
-      onClose={close}
-      onRequireLogin={login}
-      onEarnCoins={earn}
-      {...(items === undefined ? {} : { items })}
-      {...(initialTab === undefined ? {} : { initialTab })}
-    />
+    <LoadoutContext.Provider value={store.worn?.public ?? NOTHING_WORN}>
+      <StoreDialog
+        audio={audio}
+        labels={getAppStrings(locale)}
+        locale={locale}
+        store={store}
+        user={signedIn ? user : null}
+        balance={now}
+        isAuthed={signedIn}
+        onClose={close}
+        onRequireLogin={login}
+        onEarnCoins={earn}
+        {...(items === undefined ? {} : { items })}
+        {...(initialTab === undefined ? {} : { initialTab })}
+      />
+    </LoadoutContext.Provider>
   );
 }
 
@@ -103,6 +108,7 @@ const offer = () => ({
 beforeEach(() => {
   owned = [];
   worn = {};
+  look = {};
   coins = 200_000;
   purchases = [];
   broken = "nothing";
@@ -127,7 +133,7 @@ beforeEach(() => {
         if (broken === "put") return Response.json({ error: "internal_error" }, { status: 500 });
         worn = (JSON.parse(String(init.body)) as { loadout: LoadoutChoice }).loadout;
       } else if (broken === "loadout") return Response.json({ error: "internal_error" }, { status: 500 });
-      return Response.json({ loadout: worn, public: {}, saved: true });
+      return Response.json({ loadout: worn, public: look, saved: true });
     })
   );
 });
@@ -139,10 +145,18 @@ afterEach(() => {
 });
 
 describe("the store today", () => {
-  it("shows the balance and opens on the frames, cheapest first, after the standard look", async () => {
+  it("shows the balance and opens on the tile backs, cheapest first, after the standard look", async () => {
     const dialog = await store({ balance: 5_000 });
     expect(within(dialog).getByLabelText("Gold balance: 5000")).toBeTruthy();
-    expect(names(tabs("Store"))).toEqual(["Identity", "Table", "Advisor"]);
+    expect(names(tabs("Store"))).toEqual(["Tiles", "Identity", "Table", "Advisor"]);
+    expect(names(tabs("Tiles"))).toEqual(["Backs"]);
+    expect(cards()).toHaveLength(13);
+    expect(cards().slice(0, 3)).toEqual(["DefaultDefaultEquippedYours", "Emerald Geometry8,000", "Obsidian Hex20,000"]);
+    expect(cards().at(-1)).toBe("Crimson Deco450,000");
+  });
+
+  it("has the frames on the tab of the player's identity, cheapest first, after the standard look", async () => {
+    await store({ initialTab: "identity", balance: 5_000 });
     expect(names(tabs("Identity"))).toEqual(["Frames"]);
     expect(cards()).toHaveLength(14);
     expect(cards().slice(0, 3)).toEqual(["DefaultDefaultEquippedYours", "Brushed Steel15,000", "Bronze Laurels40,000"]);
@@ -175,7 +189,7 @@ describe("the store today", () => {
 
   it("speaks the player's language", async () => {
     await store({ locale: "lv" });
-    expect(names(tabs("Veikals"))).toEqual(["Identitāte", "Galds", "Padomnieks"]);
+    expect(names(tabs("Veikals"))).toEqual(["Kauliņi", "Identitāte", "Galds", "Padomnieks"]);
   });
 
   it("sells the levels of the Sage one after another", async () => {
@@ -254,7 +268,7 @@ describe("the store with every item of the catalogue", () => {
 
   it("opens on the first tab when the one asked for is not there", async () => {
     await store({ initialTab: "club" });
-    expect(screen.getByRole("tab", { name: "Identity" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Tiles" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("shows the items of the section picked, and a tab's first section each time the tab is picked", async () => {
@@ -299,11 +313,24 @@ describe("the store with every item of the catalogue", () => {
 
 describe("an item in the panel", () => {
   it("is shown on the player who looks at it, with what it is for", async () => {
-    const shown = await item("Tiles", "Backs", "Obsidian Hex");
-    expect(shown.querySelector(".shopPreviewArt")?.getAttribute("src")).toBe("/assets/shop/back/obsidian-hex.svg");
+    const shown = await item("Tiles", "Materials", "Walnut");
+    expect(shown.querySelector(".shopPreviewArt")?.getAttribute("src")).toBe("/assets/shop/material/walnut.webp");
     expect(shown.querySelector(".shopPreviewPlayer")?.textContent).toBe("cup_p2");
     expect(shown.querySelector(".shopPreviewPlayer img")?.getAttribute("src")).toContain("avatar-03");
-    expect(shown.textContent).toContain("Shown on your face-down tiles.");
+    expect(shown.textContent).toContain("Every tile you play looks like this to the whole table.");
+  });
+
+  it("shows a tile back as the others at the table see it: on tiles beside the player's avatar, in the frame worn now", async () => {
+    look = { frame: "frame.gold-casino" };
+    const drawn = (shown: HTMLElement) => [...shown.querySelectorAll(".hiddenTile")].map((tile) => tile.querySelector("img")?.getAttribute("src") ?? "standard");
+    const shown = await item("Tiles", "Backs", "Obsidian Hex");
+    expect(new Set(drawn(shown))).toEqual(new Set(["/assets/shop/back/obsidian-hex.svg"]));
+    expect(shown.querySelector(".playerProfile img")?.getAttribute("src")).toContain("avatar-03");
+    expect(shown.querySelector(".profileName")?.textContent).toBe("cup_p2");
+    expect(shown.querySelector(".frameImg")?.getAttribute("src")).toContain("gold-casino");
+    expect(shown.textContent).toContain("Opponents see it on your face-down tiles. On a phone, Classic Domino shows only its color, and Domino Poker just the number of tiles.");
+    await click(card("Default"));
+    expect(new Set(drawn(panel()))).toEqual(new Set(["standard"]));
   });
 
   it("shows a frame as the table will: around the player's own avatar, their name over it; without one the avatar alone", async () => {
@@ -449,8 +476,8 @@ describe("an item in the panel", () => {
 
   it("asks a guest for an account, and shows the guest a player like any", async () => {
     const shown = await item("Tiles", "Backs", "Obsidian Hex", { balance: null });
-    expect(shown.querySelector(".shopPreviewPlayer")?.textContent).toBe("You");
-    expect(shown.querySelector(".shopPreviewPlayer img")?.getAttribute("src")).toContain("avatar-01");
+    expect(shown.querySelector(".profileName")?.textContent).toBe("You");
+    expect(shown.querySelector(".playerProfile img")?.getAttribute("src")).toContain("avatar-01");
     await click(button("Create a free account to buy"));
     expect(login).toHaveBeenCalledTimes(1);
   });

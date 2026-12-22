@@ -48,7 +48,7 @@ export const pl = {
   moreInStore: "Więcej w Sklepie",
 
   aboutDefault: "Wygląd, z którym zaczynasz.",
-  aboutBacks: "Na Twoich zakrytych kostkach. Na telefonie Domino Poker pokazuje zamiast tego ich liczbę.",
+  aboutBacks: "Rywale widzą ten wzór na Twoich zakrytych kostkach. Na telefonie w Classic Domino widać tylko jego kolor, a w Domino Poker — liczbę kostek.",
   aboutMaterials: "Każda kostka, którą zagrasz, wygląda tak dla całego stołu.",
   aboutFrames: "Otacza Twój awatar przy każdym stole i na każdej liście.",
   aboutTitles: "Wyświetlany pod Twoją nazwą zamiast zdobytego tytułu.",

@@ -48,7 +48,7 @@ export const nl = {
   moreInStore: "Meer in de Winkel",
 
   aboutDefault: "De stijl waarmee je begint.",
-  aboutBacks: "Te zien op je dichte stenen. Op een telefoon toont Domino Poker alleen het aantal stenen.",
+  aboutBacks: "Tegenstanders zien dit op je gedekte stenen. Op een telefoon toont Classic Domino alleen de kleur en Domino Poker alleen het aantal stenen.",
   aboutMaterials: "Elke steen die je speelt ziet er zo uit voor de hele tafel.",
   aboutFrames: "Te zien rond je avatar aan elke tafel en in elke lijst.",
   aboutTitles: "Staat onder je naam in plaats van je verdiende titel.",

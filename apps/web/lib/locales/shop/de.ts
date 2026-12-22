@@ -48,7 +48,7 @@ export const de = {
   moreInStore: "Mehr im Shop",
 
   aboutDefault: "Der Look, mit dem du startest.",
-  aboutBacks: "Auf deinen verdeckten Steinen. Auf dem Handy zeigt Domino Poker stattdessen die Anzahl.",
+  aboutBacks: "Gegner sehen es auf deinen verdeckten Steinen. Auf dem Handy zeigt Classic Domino nur die Farbe und Domino Poker nur die Anzahl der Steine.",
   aboutMaterials: "Jeder Stein, den du spielst, sieht für den ganzen Tisch so aus.",
   aboutFrames: "Umrahmt deinen Avatar an jedem Tisch und in jeder Liste.",
   aboutTitles: "Wird unter deinem Namen statt deines erspielten Titels angezeigt.",

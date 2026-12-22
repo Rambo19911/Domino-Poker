@@ -246,7 +246,7 @@ export function TableContent({
       <Profile look={seats[0]} place={at.me} phone={phone} active={view.turn === 0} chip={chip(0)} count={null} />
       {verdict === null ? (
         typeof bottom === "number" ? (
-          <HandBacks count={bottom} places={at} phone={phone} />
+          <HandBacks count={bottom} back={seats[0].person.loadout?.back} places={at} phone={phone} />
         ) : (
           <ClassicHand hand={bottom} places={at} playable={hand.playable} myTurn={hand.myTurn} picked={hand.picked} onTap={onTap} t={t} />
         )

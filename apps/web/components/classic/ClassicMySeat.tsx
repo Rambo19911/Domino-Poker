@@ -4,9 +4,8 @@ import { tileEquals } from "@domino-poker/core";
 import type { Onward, Verdict } from "../../lib/classic/scene";
 import type { VerdictWords } from "../../lib/classic/tableWords";
 import type { TablePlaces } from "../../lib/classic/tableLayout";
-import { HiddenTile } from "../DominoTileView";
 import type { ClassicTexts } from "../../lib/classic/texts";
-import { box } from "./ClassicSeats";
+import { box, ClassicBack } from "./ClassicSeats";
 import { ClassicTile } from "./ClassicTile";
 
 /** The hand as the player holds it: smaller numbers first. */
@@ -64,15 +63,20 @@ export function ClassicHand({
 }
 
 /** A hand only its owner sees: as many backs as it holds, where the hand's tiles go (a spectator's view of the bottom seat). */
-export function HandBacks({ count, places, phone }: { readonly count: number; readonly places: TablePlaces; readonly phone: boolean }) {
+export function HandBacks({ count, back, places, phone }: {
+  readonly count: number;
+  /** The back the hand's owner wears. */
+  readonly back: string | undefined;
+  readonly places: TablePlaces;
+  readonly phone: boolean;
+}) {
   const { cx, y, tile, gap } = places.hand;
   const left = cx - (count * tile + (count - 1) * gap) / 2;
   return (
     <div className="classicHand" aria-hidden="true">
-      {Array.from({ length: count }, (_, i) => {
-        const style = { left: left + i * (tile + gap), top: y, width: tile, height: 2 * tile };
-        return phone ? <span key={i} className="classicBack" style={style} /> : <HiddenTile key={i} orientation="vertical" style={style} />;
-      })}
+      {Array.from({ length: count }, (_, i) => (
+        <ClassicBack key={i} back={back} place={{ x: left + i * (tile + gap), y, w: tile, h: 2 * tile }} phone={phone} />
+      ))}
     </div>
   );
 }

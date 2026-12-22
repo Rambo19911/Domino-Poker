@@ -48,7 +48,7 @@ export const pt = {
   moreInStore: "Mais na Loja",
 
   aboutDefault: "O visual com que começas.",
-  aboutBacks: "Aparece no verso das tuas peças. No telemóvel, o Domino Poker mostra antes o número de peças.",
+  aboutBacks: "Os adversários veem-no nas tuas peças viradas para baixo. No telemóvel, o Classic Domino só mostra a cor e o Domino Poker o número de peças.",
   aboutMaterials: "Cada peça que jogas tem este aspeto para toda a mesa.",
   aboutFrames: "Aparece à volta do teu avatar em todas as mesas e listas.",
   aboutTitles: "Aparece por baixo do teu nome em vez do título que conquistaste.",

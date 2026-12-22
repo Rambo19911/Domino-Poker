@@ -151,7 +151,7 @@ function AiSeat({
         isDealer={gameState.dealerIndex === seatIndex}
         style={statsStyle}
       />
-      {renderAiTiles(player, seatIndex)}
+      {renderAiTiles(player.hand.length, seatIndex, loadout?.back)}
     </>
   );
 }
@@ -297,12 +297,14 @@ function BulbIcon() {
   );
 }
 
-function renderAiTiles(player: Player, seatIndex: 1 | 2 | 3) {
+/** Told only how many tiles there are: nothing drawn here may tell which ones they are. */
+function renderAiTiles(count: number, seatIndex: 1 | 2 | 3, back: string | undefined) {
   if (seatIndex === 1) {
-    return player.hand.map((tile, index) => (
+    return Array.from({ length: count }, (_, index) => (
       <HiddenTile
-        key={`${tileKey(tile)}-${index}`}
+        key={index}
         orientation="horizontal"
+        back={back}
         style={{
           left: seatLayout.player1TilesLeft,
           top: seatLayout.player1TilesStartTop + index * seatLayout.player1TileSpacing
@@ -312,14 +314,15 @@ function renderAiTiles(player: Player, seatIndex: 1 | 2 | 3) {
   }
 
   if (seatIndex === 2) {
-    return player.hand.map((tile, index) => {
+    return Array.from({ length: count }, (_, index) => {
       const rightMostIndex = 6;
-      const firstVisibleIndex = rightMostIndex - (player.hand.length - 1);
+      const firstVisibleIndex = rightMostIndex - (count - 1);
       const visualIndex = firstVisibleIndex + index;
       return (
         <HiddenTile
-          key={`${tileKey(tile)}-${index}`}
+          key={index}
           orientation="vertical"
+          back={back}
           style={{
             left: seatLayout.player2TilesStartLeft + visualIndex * seatLayout.player2TileSpacing,
             top: seatLayout.player2TilesTop
@@ -329,14 +332,15 @@ function renderAiTiles(player: Player, seatIndex: 1 | 2 | 3) {
     });
   }
 
-  return player.hand.map((tile, index) => {
+  return Array.from({ length: count }, (_, index) => {
     const bottomIndex = 6;
-    const firstVisibleIndex = bottomIndex - (player.hand.length - 1);
+    const firstVisibleIndex = bottomIndex - (count - 1);
     const visualIndex = firstVisibleIndex + index;
     return (
       <HiddenTile
-        key={`${tileKey(tile)}-${index}`}
+        key={index}
         orientation="horizontal"
+        back={back}
         style={{
           left: seatLayout.player3TilesLeft,
           top: seatLayout.player3TilesStartTop + visualIndex * seatLayout.player3TileSpacing

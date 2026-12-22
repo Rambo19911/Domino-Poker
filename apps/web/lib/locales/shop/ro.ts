@@ -48,7 +48,7 @@ export const ro = {
   moreInStore: "Mai multe în Magazin",
 
   aboutDefault: "Aspectul cu care începi.",
-  aboutBacks: "Apare pe piesele tale cu fața în jos. Pe telefon, Domino Poker arată doar numărul de piese.",
+  aboutBacks: "Adversarii îl văd pe piesele tale cu fața în jos. Pe telefon, Classic Domino arată doar culoarea sa, iar Domino Poker doar numărul de piese.",
   aboutMaterials: "Fiecare piesă pe care o joci arată așa pentru toată masa.",
   aboutFrames: "Apare în jurul avatarului tău la fiecare masă și în fiecare listă.",
   aboutTitles: "Apare sub numele tău în locul titlului câștigat.",

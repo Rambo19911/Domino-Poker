@@ -48,7 +48,7 @@ export const it = {
   moreInStore: "Altro nel Negozio",
 
   aboutDefault: "L'aspetto con cui inizi.",
-  aboutBacks: "Sulle tue tessere coperte. Su telefono Domino Poker mostra invece il numero di tessere.",
+  aboutBacks: "Gli avversari lo vedono sulle tue tessere coperte. Su telefono, Classic Domino mostra solo il colore e Domino Poker il numero di tessere.",
   aboutMaterials: "Ogni tessera che giochi appare così a tutto il tavolo.",
   aboutFrames: "Intorno al tuo avatar a ogni tavolo e in ogni elenco.",
   aboutTitles: "Mostrato sotto il tuo nome al posto del titolo ottenuto.",

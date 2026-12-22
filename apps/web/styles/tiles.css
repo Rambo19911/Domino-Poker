@@ -235,3 +235,24 @@
   height: 2px;
 }
 
+/* The back a player wears is the whole tile, its edge too. Its colour lies under it, inside the edge, until it has loaded. */
+.hiddenWithBack {
+  padding: 2px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--back-color) content-box;
+}
+
+.hiddenWithBack img {
+  position: absolute;
+  top: calc(50% - 72px);
+  left: calc(50% - 40px);
+  width: 80px;
+  height: 144px;
+}
+
+/* A lying tile is the same picture turned. */
+.hiddenHorizontal.hiddenWithBack img {
+  transform: rotate(90deg);
+}
+

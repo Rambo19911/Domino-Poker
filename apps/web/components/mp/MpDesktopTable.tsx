@@ -499,12 +499,14 @@ function MpSoundMenu({ audio, labels: t }: { readonly audio: AudioSettings; read
 
 function renderHiddenHand(seat: MpTableSeat) {
   const count = Math.min(seat.handCount, HAND_SIZE);
+  const back = seat.loadout?.back;
   // The bottom seat is someone else's only for a watcher: its tiles lie face down where a hand would be.
   if (seat.visualSeat === 0) {
     return Array.from({ length: count }).map((_, index) => (
       <HiddenTile
         key={index}
         orientation="vertical"
+        back={back}
         style={{
           left: seatLayout.player0TilesStartLeft + index * seatLayout.player0TileSpacing,
           top: seatLayout.player0TilesTop
@@ -517,6 +519,7 @@ function renderHiddenHand(seat: MpTableSeat) {
       <HiddenTile
         key={index}
         orientation="horizontal"
+        back={back}
         style={{
           left: seatLayout.player1TilesLeft,
           top: seatLayout.player1TilesStartTop + index * seatLayout.player1TileSpacing
@@ -533,6 +536,7 @@ function renderHiddenHand(seat: MpTableSeat) {
         <HiddenTile
           key={index}
           orientation="vertical"
+          back={back}
           style={{
             left: seatLayout.player2TilesStartLeft + visualIndex * seatLayout.player2TileSpacing,
             top: seatLayout.player2TilesTop
@@ -549,6 +553,7 @@ function renderHiddenHand(seat: MpTableSeat) {
       <HiddenTile
         key={index}
         orientation="horizontal"
+        back={back}
         style={{
           left: seatLayout.player3TilesLeft,
           top: seatLayout.player3TilesStartTop + visualIndex * seatLayout.player3TileSpacing

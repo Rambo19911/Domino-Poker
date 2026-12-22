@@ -47,7 +47,7 @@ export const en = {
   moreInStore: "More in the Store",
 
   aboutDefault: "The look you start with.",
-  aboutBacks: "Shown on your face-down tiles. On a phone Domino Poker shows a tile count instead.",
+  aboutBacks: "Opponents see it on your face-down tiles. On a phone, Classic Domino shows only its color, and Domino Poker just the number of tiles.",
   aboutMaterials: "Every tile you play looks like this to the whole table.",
   aboutFrames: "Worn around your avatar at every table and in every list.",
   aboutTitles: "Shown under your name instead of the title you earned.",

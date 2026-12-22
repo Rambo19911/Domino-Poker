@@ -48,7 +48,7 @@ export const lt = {
   moreInStore: "Daugiau parduotuvėje",
 
   aboutDefault: "Išvaizda, su kuria pradedi.",
-  aboutBacks: "Rodoma ant tavo užverstų kauliukų. Telefone Domino Poker vietoj to rodo kauliukų skaičių.",
+  aboutBacks: "Varžovai tai mato ant tavo užverstų kauliukų. Telefone Classic Domino rodo tik nugarėlės spalvą, o Domino Poker – tik kauliukų skaičių.",
   aboutMaterials: "Kiekvienas tavo padėtas kauliukas taip atrodo visam stalui.",
   aboutFrames: "Juosia tavo avatarą prie kiekvieno stalo ir visuose sąrašuose.",
   aboutTitles: "Rodomas po tavo vardu vietoj pelnyto titulo.",

@@ -6,7 +6,7 @@ import { serverPort } from "./ports";
 // sizes, that nothing in it is cut off, that the keyboard reaches and leaves it, and what
 // an item goes through from its price to being worn. The server is played by the test.
 
-/** A folder to also write pictures of the frames to. */
+/** A folder to also write pictures of the frames and the tile backs to. */
 const shots = process.env.SHOP_SHOTS_DIR;
 
 const PHONE = { width: 390, height: 844 };
@@ -136,6 +136,7 @@ function cutOff(dialog: Locator): Promise<string[]> {
     return [...element.querySelectorAll<HTMLElement>("h2, button, img, span, p")].flatMap((part) => {
       // What is for a screen reader alone is not drawn.
       if (part.closest('[aria-hidden="true"]') !== null && part.tagName !== "IMG") return [];
+      if (part.getClientRects().length === 0) return [];
       const box = part.getBoundingClientRect();
       if (box.width <= 1 && part.tagName !== "IMG") return [];
       const outside = box.left < edge.left - 1 || box.right > edge.right + 1 || box.top < edge.top - 1 || box.bottom > edge.bottom + 1;
@@ -161,8 +162,8 @@ for (const size of SIZES) {
 
         await expect(dialog.locator(".coinBalance")).toBeInViewport({ ratio: 1 });
         await expect(dialog.locator(".coinBalance")).toHaveAttribute("aria-label", new RegExp(`${BALANCE}$`, "u"));
-        await expect(dialog.getByRole("tab")).toHaveText(language === "lv" ? ["Identitāte", "Galds", "Padomnieks", "Rāmji"] : ["Identity", "Table", "Advisor", "Frames"]);
-        await expect(dialog.locator(".shopCard")).toHaveCount(14);
+        await expect(dialog.getByRole("tab")).toHaveText(language === "lv" ? ["Kauliņi", "Identitāte", "Galds", "Padomnieks", "Muguriņas"] : ["Tiles", "Identity", "Table", "Advisor", "Backs"]);
+        await expect(dialog.locator(".shopCard")).toHaveCount(13);
 
         await pickTab(dialog, language === "lv" ? "Galds" : "Table");
         await expect(dialog.locator(".shopCard").last()).toBeInViewport({ ratio: 1 });
@@ -188,7 +189,7 @@ for (const size of SIZES) {
       const close = dialog.getByRole("button", { name: "Close" });
       await expect(close).toBeFocused();
       await page.keyboard.press("Tab");
-      await expect(dialog.getByRole("tab", { name: "Identity" })).toBeFocused();
+      await expect(dialog.getByRole("tab", { name: "Tiles" })).toBeFocused();
       await page.keyboard.press("Shift+Tab");
       await page.keyboard.press("Shift+Tab");
       await expect(dialog.locator(".shopBody :focus")).toHaveCount(1);
@@ -302,6 +303,7 @@ test.describe("a frame", () => {
     for (const language of ["en", "lv"]) {
       test(`is shown on the player as the table will show it (${size.width}x${size.height}, ${language})`, async ({ page }) => {
         const dialog = await openStore(page, size, { language });
+        await pickTab(dialog, language === "lv" ? "Identitāte" : "Identity");
         await card(dialog, "Casino Gold").click();
         const preview = panel(dialog).locator(".shopPreview");
         await expect(preview.locator(".frameImg")).toBeVisible();
@@ -326,6 +328,7 @@ test.describe("a frame", () => {
     test(`is bought without scrolling its panel, and is worn in the lobby at once (${size.width}x${size.height})`, async ({ page }) => {
       const account = newAccount();
       const dialog = await openStore(page, size, { account });
+      await pickTab(dialog, "Identity");
       await card(dialog, "Brushed Steel").click();
       const buy = panel(dialog).getByRole("button", { name: "Buy · 15,000" });
       await expect(buy).toBeInViewport({ ratio: 1 });
@@ -339,6 +342,42 @@ test.describe("a frame", () => {
       await panel(dialog).getByRole("button", { name: "Equip", exact: true }).click();
       await expect(page.locator(".lobbyProfile .frameImg")).toHaveCount(0);
     });
+  }
+});
+
+test.describe("a tile back", () => {
+  for (const size of SIZES) {
+    const phone = size.width === PHONE.width;
+
+    for (const language of ["en", "lv"]) {
+      test(`is shown as the others at the table see it (${size.width}x${size.height}, ${language})`, async ({ page }) => {
+        const account: Account = { ...newAccount(), owned: ["frame.gold-casino"], loadout: { frame: "frame.gold-casino" }, saved: true };
+        const dialog = await openStore(page, size, { language, account });
+        await card(dialog, "Midnight Diamond").click();
+        const preview = panel(dialog).locator(".shopPreview");
+        await expect(preview.locator(".hiddenTile img").first()).toBeVisible();
+        const drawn = await preview.evaluate((element) => {
+          const whole = element.getBoundingClientRect();
+          const seen = [...element.querySelectorAll(".hiddenTile, .frameImg")].map((part) => part.getBoundingClientRect()).filter(({ width }) => width > 0);
+          return {
+            tiles: [...element.querySelectorAll(".hiddenTile img")].map((tile) => tile.getBoundingClientRect()).filter(({ width }) => width > 0).map(({ width, height }) => Math.round((width / height) * 100)),
+            avatar: (element.querySelector(".frameImg")?.getBoundingClientRect().width ?? 0) > 0,
+            inside: seen.every(({ left, right, top, bottom }) => left >= whole.left && right <= whole.right && top >= whole.top - 0.5 && bottom <= whole.bottom + 0.5)
+          };
+        });
+        expect(drawn).toEqual({ tiles: phone ? [56] : [56, 56], avatar: !phone, inside: true });
+        const buy = panel(dialog).getByRole("button", { name: language === "lv" ? /^Pirkt/u : /^Buy/u });
+        await expect(buy).toBeInViewport({ ratio: 1 });
+        expect(await panel(dialog).evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
+        expect(await cutOff(panel(dialog))).toEqual([]);
+        await shoot(page, `back-${language}`, size);
+        // The standard look, which is always the first.
+        await dialog.locator(".shopCard").first().click();
+        await expect(preview.locator(".hiddenTileSide").first()).toBeVisible();
+        await expect(preview.locator(".hiddenTile img")).toHaveCount(0);
+        await shoot(page, `back-default-${language}`, size);
+      });
+    }
   }
 });
 

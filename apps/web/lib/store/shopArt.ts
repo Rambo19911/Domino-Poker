@@ -165,6 +165,18 @@ export function backColor(id: string): string | undefined {
   return BACK_COLORS.get(withoutReward(id));
 }
 
+export interface BackArt {
+  readonly src: string;
+  /** Stands in for the picture where it would be too small, and until it has loaded. */
+  readonly color: string;
+}
+
+/** The tile back a player wears; `undefined` for none, for an item that is no back and for one this version does not know. */
+export function backArt(id: string | undefined): BackArt | undefined {
+  const [src, color] = id === undefined ? [] : [artPath(id), backColor(id)];
+  return src === undefined || color === undefined ? undefined : { src, color };
+}
+
 export function tabArtPath(tab: ShopTabId): string {
   return `${ROOT}/tab/${tab}.webp`;
 }
