@@ -9,6 +9,7 @@ export * from "./leaderboard.js";
 export * from "./economy.js";
 export * from "./store-catalog.js";
 export * from "./vault.js";
+export * from "./rewards.js";
 export * from "./loadout.js";
 export * from "./botLooks.js";
 // Weekly Cup rules. Kept under one name because its domain words (Stage, Seat,

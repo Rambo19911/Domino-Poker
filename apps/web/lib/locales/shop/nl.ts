@@ -74,10 +74,14 @@ export const nl = {
 
   forge: "Smeden · {price}",
   vaultStandard: "Standaard",
+  vaultSilver: "Zilver",
+  vaultGold: "Goud",
+  vaultRelic: "Koninklijk reliek",
   vaultFinished: "{level}. Deze steen is af.",
   vaultDoubles: "Dubbels in goud",
   vaultTrumps: "Troeven in reliek",
   vaultAll: "Alles in reliek",
+  vaultSetDone: "Set compleet: {reward}",
   vaultDoublesReward: "Titel “Lord of Doubles”",
   vaultTrumpsReward: "Glinsterende troeven",
   vaultAllReward: "Master Vault-achterkant en trofee"

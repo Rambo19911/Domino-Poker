@@ -74,10 +74,14 @@ export const da = {
 
   forge: "Smed · {price}",
   vaultStandard: "Standard",
+  vaultSilver: "Sølv",
+  vaultGold: "Guld",
+  vaultRelic: "Kongeligt relikvie",
   vaultFinished: "{level}. Denne brik er færdig.",
   vaultDoubles: "Dobbeltbrikker i guld",
   vaultTrumps: "Trumfer som relikvie",
   vaultAll: "Alle som relikvie",
+  vaultSetDone: "Sæt fuldført: {reward}",
   vaultDoublesReward: "Titlen “Lord of Doubles”",
   vaultTrumpsReward: "Funklende trumfer",
   vaultAllReward: "Master Vault-bagside og trofæ"

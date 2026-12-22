@@ -1,7 +1,7 @@
 import { getFullSet, isTrump, tileKey } from "@domino-poker/core";
 import { describe, expect, it } from "vitest";
 
-import { engravedName, getStoreItem, inVaultSet, nextEngraving, STORE_CATALOG, vaultSets, vaultString } from "../src/index.js";
+import { getStoreItem, inVaultSet, nextEngraving, STORE_CATALOG, vaultSets, vaultString } from "../src/index.js";
 
 const ENGRAVINGS = STORE_CATALOG.filter((item) => item.kind === "vault_tier");
 const TILES = getFullSet().map(tileKey);
@@ -61,10 +61,6 @@ describe("the engravings in the catalogue", () => {
     const levels = [0, 1, 2, 3] as const;
     expect(levels.map((level) => nextEngraving({ side1: 3, side2: 6 }, level)?.id)).toEqual(["vault.3-6.1", "vault.3-6.2", "vault.3-6.3", undefined]);
     expect(nextEngraving({ side1: 6, side2: 3 }, 0)).toBe(getStoreItem("vault.3-6.1"));
-  });
-
-  it("are called by their level", () => {
-    expect([engravedName(1), engravedName(2), engravedName(3)]).toEqual(["Silver", "Gold", "Royal Relic"]);
   });
 
   it("all of them make a vault of nothing but relics", () => {

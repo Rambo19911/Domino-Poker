@@ -74,10 +74,14 @@ export const be = {
 
   forge: "Выкаваць · {price}",
   vaultStandard: "Стандарт",
+  vaultSilver: "Срэбра",
+  vaultGold: "Золата",
+  vaultRelic: "Каралеўская рэліквія",
   vaultFinished: "{level}. Гэтая костка завершана.",
   vaultDoubles: "Дублі ў золаце",
   vaultTrumps: "Козыры — рэліквіі",
   vaultAll: "Усе — рэліквіі",
+  vaultSetDone: "Набор сабраны: {reward}",
   vaultDoublesReward: "Тытул «Lord of Doubles»",
   vaultTrumpsReward: "Зіхоткія козыры",
   vaultAllReward: "Кашуля Master Vault і трафей"

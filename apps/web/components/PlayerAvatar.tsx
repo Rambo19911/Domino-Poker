@@ -162,6 +162,9 @@ function ListPicture({ className, src, ring, size, isOwn }: {
   );
 }
 
+/** With more letters than this a title is wider than a phone's circle is at its foot. */
+const LONG_TITLE = 14;
+
 interface CaptionProps extends PlayerAvatarProps {
   readonly words: "name" | "title";
   /** A frame is worn, as a picture or as a ring, or a nameplate. */
@@ -176,7 +179,7 @@ interface CaptionProps extends PlayerAvatarProps {
  * is written, the nameplate is behind that.
  */
 function Caption({ words, name, title, status, chip, isTurn, worn, framed, plate }: CaptionProps) {
-  if (words === "title") return title ? <span className={classes("mpmProfileTitle", plate && "plate")} data-plate={plate}>{title}</span> : null;
+  if (words === "title") return title ? <span className={classes("mpmProfileTitle", plate && "plate")} data-plate={plate} data-long={title.length > LONG_TITLE || undefined}>{title}</span> : null;
   const written = <div className={classes("profileName", isTurn && "activeName")}>{name}</div>;
   return (
     <div className="profileBottom">

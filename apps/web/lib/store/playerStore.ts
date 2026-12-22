@@ -1,4 +1,4 @@
-import { getStoreItem, publicLoadoutSchema, vaultString, type LoadoutChoice } from "@domino-poker/shared";
+import { getStoreItem, ownedWithRewards, publicLoadoutSchema, vaultString, type LoadoutChoice } from "@domino-poker/shared";
 
 import { readErrorBalance } from "../slots/slotsApi";
 import { apiBuyItem, apiFetchLoadout, apiFetchOwned, apiSaveLoadout, type LoadoutView } from "./storeApi";
@@ -123,7 +123,7 @@ export function createPlayerStore({ getToken, onBalance, browserTheme }: {
       const result = await apiBuyItem(token, itemId);
       changes += 1;
       const balance = result.ok ? result.data.balance : readErrorBalance(result.body);
-      const owned = result.ok ? [...new Set([...(state.owned ?? []), itemId])] : state.owned;
+      const owned = result.ok ? ownedWithRewards([...(state.owned ?? []), itemId]) : state.owned;
       // An engraving is worn as soon as it is owned: the answer does not say so, but the server draws it from the same list.
       if (confirmed !== null && owned !== null && getStoreItem(itemId)?.kind === "vault_tier") confirmed = { ...confirmed, public: { ...confirmed.public, vault: vaultString(owned) } };
       set({ buying: null, owned, worn: shown() });

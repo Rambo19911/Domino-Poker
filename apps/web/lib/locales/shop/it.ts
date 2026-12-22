@@ -74,10 +74,14 @@ export const it = {
 
   forge: "Forgia · {price}",
   vaultStandard: "Standard",
+  vaultSilver: "Argento",
+  vaultGold: "Oro",
+  vaultRelic: "Reliquia reale",
   vaultFinished: "{level}. Questa tessera è completa.",
   vaultDoubles: "Doppi in Oro",
   vaultTrumps: "Briscole in Reliquia",
   vaultAll: "Tutte in Reliquia",
+  vaultSetDone: "Set completato: {reward}",
   vaultDoublesReward: "Titolo «Lord of Doubles»",
   vaultTrumpsReward: "Briscole scintillanti",
   vaultAllReward: "Dorso Master Vault e trofeo"

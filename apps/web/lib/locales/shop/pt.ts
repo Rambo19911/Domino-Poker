@@ -74,10 +74,14 @@ export const pt = {
 
   forge: "Forjar · {price}",
   vaultStandard: "Padrão",
+  vaultSilver: "Prata",
+  vaultGold: "Ouro",
+  vaultRelic: "Relíquia Real",
   vaultFinished: "{level}. Esta peça está completa.",
   vaultDoubles: "Duplos em Ouro",
   vaultTrumps: "Trunfos em Relíquia",
   vaultAll: "Todas em Relíquia",
+  vaultSetDone: "Conjunto completo: {reward}",
   vaultDoublesReward: "Título «Lord of Doubles»",
   vaultTrumpsReward: "Trunfos cintilantes",
   vaultAllReward: "Verso Master Vault e troféu"

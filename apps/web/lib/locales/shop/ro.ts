@@ -74,10 +74,14 @@ export const ro = {
 
   forge: "Forjează · {price}",
   vaultStandard: "Standard",
+  vaultSilver: "Argint",
+  vaultGold: "Aur",
+  vaultRelic: "Relicvă regală",
   vaultFinished: "{level}. Această piesă este completă.",
   vaultDoubles: "Duble de aur",
   vaultTrumps: "Atuuri ca relicve",
   vaultAll: "Toate ca relicve",
+  vaultSetDone: "Set complet: {reward}",
   vaultDoublesReward: "Titlul „Lord of Doubles”",
   vaultTrumpsReward: "Atuuri sclipitoare",
   vaultAllReward: "Revers Master Vault și trofeu"

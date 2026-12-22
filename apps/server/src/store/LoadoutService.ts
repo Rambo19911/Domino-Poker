@@ -2,6 +2,7 @@ import {
   checkLoadout,
   cleanLoadout,
   listLook,
+  ownedWithRewards,
   publicLoadoutSchema,
   vaultString,
   type ListLook,
@@ -61,16 +62,20 @@ export class LoadoutService {
 
   constructor(private readonly options: LoadoutServiceOptions) {}
 
+  /** What the player may wear. */
+  private async ownedBy(userId: string): Promise<readonly string[]> {
+    return ownedWithRewards(await this.options.wallet.listOwnedItems(userId));
+  }
+
   async view(userId: string): Promise<LoadoutView> {
-    const { store, wallet } = this.options;
-    const [stored, owned] = await Promise.all([store.getLoadout(userId), wallet.listOwnedItems(userId)]);
+    const [stored, owned] = await Promise.all([this.options.store.getLoadout(userId), this.ownedBy(userId)]);
     return viewOf(stored, owned);
   }
 
   /** Replaces the whole choice, or changes nothing. */
   async save(userId: string, raw: unknown): Promise<SaveLoadoutResult> {
-    const { store, wallet, clock } = this.options;
-    const owned = await wallet.listOwnedItems(userId);
+    const { store, clock } = this.options;
+    const owned = await this.ownedBy(userId);
     const check = checkLoadout(raw, owned);
     if (!check.ok) return check;
     await store.putLoadout(userId, check.loadout, clock());

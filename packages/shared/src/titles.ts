@@ -7,7 +7,7 @@
  * (sk. `apps/web/lib/locales`), tāpēc šeit NAV teksta — tikai sliekšņi un id.
  */
 
-import { getStoreItem } from "./store-catalog.js";
+import { getWearable } from "./rewards.js";
 
 export type TitleId =
   | "mushroom"
@@ -62,6 +62,6 @@ export function isLoser(wins: number, losses: number): boolean {
  * `undefined` for an id that is no title, or one newer than this version: the earned title stands then.
  */
 export function titleName(id: string | undefined): string | undefined {
-  const item = id === undefined ? undefined : getStoreItem(id);
+  const item = id === undefined ? undefined : getWearable(id);
   return item?.kind === "title" ? item.name : undefined;
 }

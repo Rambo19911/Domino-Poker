@@ -74,10 +74,14 @@ export const de = {
 
   forge: "Schmieden · {price}",
   vaultStandard: "Standard",
+  vaultSilver: "Silber",
+  vaultGold: "Gold",
+  vaultRelic: "Königliches Relikt",
   vaultFinished: "{level}. Dieser Stein ist vollendet.",
   vaultDoubles: "Doppelsteine in Gold",
   vaultTrumps: "Trümpfe als Relikt",
   vaultAll: "Alle als Relikt",
+  vaultSetDone: "Set komplett: {reward}",
   vaultDoublesReward: "Titel „Lord of Doubles“",
   vaultTrumpsReward: "Funkelnde Trümpfe",
   vaultAllReward: "Steinrückseite „Master Vault“ und Trophäe"

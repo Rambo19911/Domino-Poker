@@ -74,10 +74,14 @@ export const fi = {
 
   forge: "Tao · {price}",
   vaultStandard: "Vakio",
+  vaultSilver: "Hopea",
+  vaultGold: "Kulta",
+  vaultRelic: "Kuninkaallinen reliikki",
   vaultFinished: "{level}. Tämä laatta on valmis.",
   vaultDoubles: "Tuplat kultaisina",
   vaultTrumps: "Valtit reliikkeinä",
   vaultAll: "Kaikki reliikkeinä",
+  vaultSetDone: "Sarja valmis: {reward}",
   vaultDoublesReward: "”Lord of Doubles” -titteli",
   vaultTrumpsReward: "Kimaltelevat valtit",
   vaultAllReward: "Master Vault -selkäpuoli ja pokaali"

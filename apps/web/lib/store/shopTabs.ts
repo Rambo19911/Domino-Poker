@@ -59,7 +59,16 @@ const ITEM_ABOUTS: ReadonlyMap<string, keyof ShopMessages> = new Map([
 /** The words for what an item is for, or the standard look of its kind (null). */
 export function aboutOf(kind: StoreItemKind, item: StoreItem | null): keyof ShopMessages | undefined {
   if (item === null) return "aboutDefault";
-  return ITEM_ABOUTS.get(item.id) ?? SHOP_TABS.flatMap((tab) => tab.sections).find((section) => section.kind === kind)?.about ?? undefined;
+  return ITEM_ABOUTS.get(item.id) ?? sectionOf(kind)?.about ?? undefined;
+}
+
+function sectionOf(kind: StoreItemKind): ShopSection | undefined {
+  return SHOP_TABS.flatMap((tab) => tab.sections).find((section) => section.kind === kind);
+}
+
+/** What the section of a kind is called; undefined where it is the only one of its tab, and has no name. */
+export function sectionLabel(kind: StoreItemKind): keyof ShopMessages | undefined {
+  return sectionOf(kind)?.label ?? undefined;
 }
 
 /** What the store shows: what is on sale, and the levels of the Sage still to come. */

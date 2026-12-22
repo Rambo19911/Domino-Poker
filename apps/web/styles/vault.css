@@ -85,13 +85,78 @@
 
 /* No room beside it: the tile lights up and changes, and only a screen reader still needs the words. */
 @media (max-width: 860px) {
-  .shopBody:has(.vault) > .shopNotice {
+  .shopBody:has(.vault) > .shopNotice:not(:has(.vaultNews)) {
     position: absolute;
     width: 1px;
     height: 1px;
     margin: 0;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+}
+
+/* A set is complete: it stays until the player goes on, with the way to what the set gives. */
+.vaultNews {
+  display: grid;
+  gap: 10px;
+  max-width: 232px;
+  padding: 14px 16px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 6px 24px rgb(var(--shadow-rgb) / 0.5);
+  pointer-events: auto;
+}
+
+.vaultNews p {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+/* The reward stays in one piece, on a line of its own where the first is too short for both. */
+.vaultNews p > span {
+  display: inline-block;
+}
+
+.vaultNews svg {
+  width: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* No room beside the pyramid: a low strip over its foot. */
+@media (max-width: 1199px) {
+  .shopBody:has(.vault) > .shopNotice:has(.vaultNews) {
+    place-self: end stretch;
+    margin: 0 12px 10px;
+  }
+
+  .vaultNews {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    align-items: center;
+    max-width: none;
+    padding: 7px 8px 7px 12px;
+    font-size: 14px;
+    line-height: 18px;
+  }
+
+  .vaultNews p {
+    grid-column: 1;
+    font-weight: 400;
+  }
+
+  .vaultNews .uiButton {
+    grid-row: 1;
+    grid-column: 2;
+    padding: 0 12px;
+  }
+
+  .vaultNews p + p + .uiButton {
+    grid-row: 1 / span 2;
   }
 }
 
@@ -127,6 +192,32 @@
   border-radius: inherit;
   background: var(--primary);
   transition: width var(--motion-base) var(--ease-standard);
+}
+
+/* All done: the trophy is in the place of the bar. It is higher than its row, and takes no more room for it. */
+.vaultProgress:has(+ .vaultTrophy) {
+  flex: none;
+}
+
+.vaultTop:has(> .vaultTrophy) {
+  margin-block: -6px 4px;
+  padding-block: 6px;
+}
+
+.vaultTrophy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -6px auto -6px 0;
+  color: var(--coin);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.vaultTrophy img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
 }
 
 .vaultSets {
@@ -166,6 +257,28 @@
 .vaultCount {
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
+}
+
+/* A set that is complete: its count has a tick, and is in the colour of what is owned. */
+.vaultSet[data-done] {
+  background: rgb(var(--primary-rgb) / 0.16);
+  color: var(--text-primary);
+}
+
+.vaultSet[data-done] .vaultCount {
+  color: var(--primary);
+}
+
+.vaultCount svg {
+  width: 14px;
+  height: 14px;
+  margin-right: 3px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -2px;
 }
 
 .vaultPyramid {
@@ -264,9 +377,19 @@
     font-weight: 400;
   }
 
+  .vaultTop:has(> .vaultTrophy) {
+    margin-block: -10px 10px;
+    padding-block: 10px 0;
+  }
+
+  .vaultTrophy {
+    margin-block: -10px;
+    font-weight: 400;
+  }
+
   .vaultSets {
     display: grid;
-    flex: 1;
+    flex: 1 0 100%;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
   }

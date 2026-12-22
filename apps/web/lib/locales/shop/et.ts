@@ -74,10 +74,14 @@ export const et = {
 
   forge: "Sepista · {price}",
   vaultStandard: "Tavaline",
+  vaultSilver: "Hõbe",
+  vaultGold: "Kuld",
+  vaultRelic: "Kuninglik reliikvia",
   vaultFinished: "{level}. See kivi on valmis.",
   vaultDoubles: "Duublid kullast",
   vaultTrumps: "Trumbid reliikviana",
   vaultAll: "Kõik reliikviana",
+  vaultSetDone: "Komplekt koos: {reward}",
   vaultDoublesReward: "Tiitel „Lord of Doubles“",
   vaultTrumpsReward: "Sädelevad trumbid",
   vaultAllReward: "Master Vaulti tagakülg ja trofee"

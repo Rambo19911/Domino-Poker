@@ -13,8 +13,8 @@ export function ShopBody({ ref, labels: t, phone, notice, panel, onPutAway, chil
   readonly ref: Ref<HTMLDivElement>;
   readonly labels: AppStrings;
   readonly phone: boolean;
-  /** What went well, said for a moment. */
-  readonly notice: string | null;
+  /** What went well. */
+  readonly notice: ReactNode;
   /** Null: nothing is picked. */
   readonly panel: { readonly name: string; readonly content: ReactNode } | null;
   readonly onPutAway: () => void;
@@ -33,7 +33,7 @@ export function ShopBody({ ref, labels: t, phone, notice, panel, onPutAway, chil
           ) : null}
         </aside>
       )}
-      <div className="shopNotice" role="status">{notice === null ? null : <span>{notice}</span>}</div>
+      <div className="shopNotice" role="status">{typeof notice === "string" ? <span>{notice}</span> : notice}</div>
     </div>
   );
 }

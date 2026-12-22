@@ -1,4 +1,4 @@
-import { getStoreItem, ownedWithGrants, STORE_CATALOG, type SeasonId, type StoreItem } from "@domino-poker/shared";
+import { getStoreItem, ownedWithGrants, ownedWithRewards, STORE_CATALOG, type SeasonId, type StoreItem } from "@domino-poker/shared";
 
 import { PURCHASE_REASON, type WalletService } from "../wallet/WalletService.js";
 
@@ -72,8 +72,8 @@ export class StoreService {
     return { ok: true, alreadyOwned: !result.applied, balance: result.balance };
   }
 
-  /** Lietotāja nopirkto preču itemId saraksts (atvasināts no ledger); kas nāk tām līdzi, pasaka `ownedWithGrants`. */
+  /** What the player bought (from the ledger) and the rewards it earns them; what else comes with an item, `ownedWithGrants` tells. */
   async listOwned(userId: string): Promise<readonly string[]> {
-    return this.wallet.listOwnedItems(userId);
+    return ownedWithRewards(await this.wallet.listOwnedItems(userId));
   }
 }

@@ -324,6 +324,12 @@
   white-space: nowrap;
 }
 
+/* A long one stands higher, where the circle is wider. Over a frame or a nameplate it is outside the circle. */
+.mpmProfile > .mpmProfileTitle[data-long] {
+  padding: 8px 0 32px;
+  font-size: 23px;
+}
+
 /* Vārdu saraksts augšējā tukšajā zonā (tuvāk labajai malai). */
 /* Kopējo punktu tabula augšējā zonā (vārds + kopsumma), centrēta pēc spec. */
 .mpmSummary {

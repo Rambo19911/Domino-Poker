@@ -74,10 +74,14 @@ export const lv = {
 
   forge: "Kalt · {price}",
   vaultStandard: "Standarta",
+  vaultSilver: "Sudrabs",
+  vaultGold: "Zelts",
+  vaultRelic: "Karaliskā relikvija",
   vaultFinished: "{level}. Šis kauliņš ir pabeigts.",
   vaultDoubles: "Dubultnieki zeltā",
   vaultTrumps: "Trumpji relikvijā",
   vaultAll: "Visi relikvijā",
+  vaultSetDone: "Komplekts pabeigts: {reward}",
   vaultDoublesReward: "Tituls „Lord of Doubles”",
   vaultTrumpsReward: "Mirdzoši trumpji",
   vaultAllReward: "Master Vault muguriņa un trofeja"

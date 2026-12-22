@@ -6,8 +6,10 @@ import { useRef, useState } from "react";
 
 import { itemState } from "../../lib/store/itemState";
 import { shopTexts } from "../../lib/store/texts";
+import { setsCompleted } from "../../lib/store/vaultSets";
 import { ShopBody } from "./ShopBody";
 import type { SectionPlace, SectionProps } from "./ShopSection";
+import { VaultNews } from "./VaultNews";
 import { levelName, VaultPanel } from "./VaultPanel";
 import { VaultProgress } from "./VaultProgress";
 import { VAULT_TILES, VaultPyramid } from "./VaultPyramid";
@@ -17,7 +19,7 @@ import { VAULT_TILES, VaultPyramid } from "./VaultPyramid";
  * tile picked with its next level. Each level is an item of the catalogue; the one
  * to buy follows from the tile.
  */
-export function VaultSection({ ref, labels: t, locale, shopper, status, buying, problem, notice, actions, phone, pickedId, onPick, onPutAway }: SectionProps & SectionPlace) {
+export function VaultSection({ ref, labels: t, locale, shopper, status, buying, problem, notice, actions, phone, pickedId, onPick, onPutAway, onPickItem }: SectionProps & SectionPlace) {
   const text = shopTexts(locale);
   const owned = shopper.owned ?? [];
   const vault = vaultString(owned);
@@ -25,13 +27,17 @@ export function VaultSection({ ref, labels: t, locale, shopper, status, buying, 
   const [before] = useState(vault);
   const [start] = useState(() => tileKey(VAULT_TILES.find((tile) => vaultLevel(vault, tile) < 3) ?? VAULT_TILES[0]!));
   const [highlighted, setHighlighted] = useState<VaultSet | null>(null);
+  /** What the player had when they last did something here: a set completed since is still news. */
+  const [known, setKnown] = useState(owned);
   const pyramid = useRef<HTMLDivElement>(null);
 
   const picked = pickedId ?? (phone ? undefined : start);
   const shown = VAULT_TILES.find((tile) => tileKey(tile) === picked);
 
+  const said = setsCompleted(known, owned).length === 0 ? notice : <VaultNews locale={locale} before={known} owned={owned} onGo={onPickItem} />;
+
   return (
-    <ShopBody ref={ref} labels={t} phone={phone} notice={notice} panel={shown === undefined ? null : panelOf(shown)} onPutAway={onPutAway}>
+    <ShopBody ref={ref} labels={t} phone={phone} notice={said} panel={shown === undefined ? null : panelOf(shown)} onPutAway={onPutAway}>
       <div className="vault">
         <VaultProgress locale={locale} owned={owned} highlighted={highlighted} onHighlight={setHighlighted} />
         <VaultPyramid
@@ -43,7 +49,10 @@ export function VaultSection({ ref, labels: t, locale, shopper, status, buying, 
           picked={picked}
           start={start}
           highlighted={highlighted}
-          onPick={onPick}
+          onPick={(key) => {
+            setKnown(owned);
+            onPick(key);
+          }}
         />
       </div>
     </ShopBody>
@@ -66,15 +75,21 @@ export function VaultSection({ ref, labels: t, locale, shopper, status, buying, 
           tile={tile}
           name={key}
           rank={rank}
-          level={level}
+          vault={vault}
           lit={level > vaultLevel(before, tile)}
-          next={item === undefined ? null : { item, state: itemState(item, shopper) }}
+          next={item === undefined ? null : { item, state: itemState(item, shopper), vault: vaultString([...owned, item.id]) }}
           onFinished={() => pyramid.current?.querySelector<HTMLElement>(`[data-tile="${key}"]`)?.focus({ preventScroll: true })}
           labels={t}
           locale={locale}
           buying={buying}
           problem={problem}
-          actions={actions}
+          actions={{
+            ...actions,
+            onBuy: (engraving) => {
+              setKnown(owned);
+              actions.onBuy(engraving);
+            }
+          }}
         />
       )
     };

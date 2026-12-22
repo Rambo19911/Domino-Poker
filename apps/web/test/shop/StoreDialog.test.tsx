@@ -870,6 +870,96 @@ describe("the vault", () => {
     expect(new Set(drawn(pyramid()))).toEqual(new Set(["3 standard"]));
   });
 
+  describe("a set that is complete", () => {
+    const DOUBLES = ["0-0", "1-1", "2-2", "3-3", "4-4", "5-5", "6-6"];
+    const TRUMPS = ["0-0", "0-1", "1-1", "1-2", "1-3", "1-4", "1-5", "1-6"];
+    const news = (): (string | null)[] => [...screen.getByRole("status").querySelectorAll("p")].map((line) => line.textContent);
+    const done = (): (string | undefined)[] => sets().filter((set) => set.dataset.done !== undefined).map((set) => set.querySelector("span")?.textContent ?? undefined);
+    const sparks = (place: HTMLElement): number => place.querySelectorAll(".trumpSpark").length;
+    const finish = async (key: string, price: string): Promise<void> => {
+      await click(tile(key));
+      await click(button(`Forge · ${price}`));
+      await click(button(`Confirm · ${price}`));
+    };
+
+    it("says so with its last tile, not before, and leads to the title it gives, ready to wear", async () => {
+      owned = [...engraved(DOUBLES.slice(0, 5), 1, 2), ...engraved(["5-5", "6-6"], 1)];
+      await store();
+      await finish("5-5", "120,000");
+      expect([news(), done()]).toEqual([[], []]);
+      expect(screen.getByRole("status").textContent).toBe("Purchased");
+      await finish("6-6", "120,000");
+      expect([news(), done()]).toEqual([["Set complete: “Lord of Doubles” title"], ["Doubles in Gold"]]);
+      expect(sets()[0]!.querySelector("svg")).not.toBeNull();
+      await click(within(screen.getByRole("status")).getByRole("button", { name: "Titles" }));
+      expect(screen.getByRole("tab", { name: "Titles" }).getAttribute("aria-selected")).toBe("true");
+      expect(document.activeElement).toBe(card("Lord of Doubles"));
+      expect(offer()).toEqual({ lines: [], buttons: ["Equip"] });
+      await click(button("Equip"));
+      expect(worn).toEqual({ title: "reward.title.lord-of-doubles" });
+      expect(cards().at(-1)).toBe("Lord of DoublesLord of DoublesEquipped");
+      expect(purchases).toEqual(["vault.5-5.2", "vault.6-6.2"]);
+    });
+
+    it("keeps saying it until the player goes on", async () => {
+      owned = [...engraved(DOUBLES.slice(0, 6), 1, 2), ...engraved(["6-6"], 1)];
+      await store();
+      await finish("6-6", "120,000");
+      await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 1_700))));
+      expect(news()).toHaveLength(1);
+      await click(tile("0-1"));
+      expect(news()).toEqual([]);
+      expect(done()).toEqual(["Doubles in Gold"]);
+    });
+
+    it("lets the trumps sparkle with the last of the eight, among the tiles and in the panel, which shows it before", async () => {
+      owned = [...engraved(TRUMPS.slice(1), 1, 2, 3), ...engraved(["0-0"], 1, 2)];
+      await store();
+      expect([sparks(pyramid()), sparks(panel())]).toEqual([0, 1]);
+      await finish("0-0", "380,000");
+      expect(news()).toEqual(["Set complete: Sparkling trumps"]);
+      expect(within(screen.getByRole("status")).queryByRole("button")).toBeNull();
+      expect([sparks(pyramid()), sparks(panel())]).toEqual([8, 1]);
+    });
+
+    it("with the last of the 28 gives the back and the trophy, beside the sparkle when that tile is a trump", async () => {
+      owned = [...engraved(TILES, 1, 2), ...engraved(TILES.filter((key) => key !== "1-6"), 3)];
+      const dialog = await store();
+      expect(within(dialog).queryByText("Vault Master")).toBeNull();
+      await finish("1-6", "380,000");
+      expect(news()).toEqual(["Set complete: Sparkling trumps", "Set complete: Master Vault back and trophy"]);
+      expect(within(dialog).getByText("Vault Master").querySelector("img")?.getAttribute("src")).toBe("/assets/shop/trophy/vault-master.webp");
+      await click(within(screen.getByRole("status")).getByRole("button", { name: "Backs" }));
+      await click(button("Equip"));
+      expect(worn).toEqual({ back: "reward.back.master-vault" });
+      expect(cards().at(-1)).toBe("Master VaultEquipped");
+      expect(card("Master Vault").querySelector("img")?.getAttribute("src")).toBe("/assets/shop/back/master-vault.svg");
+    });
+
+    it("is not news when the store is opened again", async () => {
+      owned = [...engraved(TILES, 1, 2, 3), "reward.title.lord-of-doubles", "reward.back.master-vault"];
+      await store();
+      expect([news(), done()]).toEqual([[], ["Doubles in Gold", "Trumps in Relic", "All in Relic"]]);
+      expect(screen.getByRole("status").textContent).toBe("");
+      await click(screen.getByRole("tab", { name: "Backs" }));
+      expect(cards()).toHaveLength(14);
+      expect(cards().at(-1)).toBe("Master VaultOwned");
+    });
+
+    it("gives nothing to wear before that: the store does not even show it", async () => {
+      await store({ initialTab: "identity" });
+      await click(screen.getByRole("tab", { name: "Titles" }));
+      expect(cards().filter((each) => each?.includes("Lord of Doubles"))).toEqual([]);
+    });
+  });
+
+  it("calls the levels by the player's language", async () => {
+    owned = engraved(["0-0"], 1, 2);
+    await store({ locale: "lv" });
+    expect(about()).toBe("Zelts → Karaliskā relikvija");
+    expect(label(screen.getByRole("group", { name: "Seifs" }).querySelector("button"))).toBe("0-0, Trumpis, Zelts");
+  });
+
   it("waits for the server with the places of the 28 tiles, and then nothing of what is owned lights up", async () => {
     owned = engraved(TILES, 1);
     render(<Store />);

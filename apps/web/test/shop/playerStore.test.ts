@@ -109,6 +109,21 @@ describe("buying", () => {
     expect(balances.mock.calls).toEqual([[900]]);
   });
 
+  it("has the reward of a set with the last tile of it, before the server is asked again", async () => {
+    const title = "reward.title.lord-of-doubles";
+    owned = ["0-0", "1-1", "2-2", "3-3", "4-4", "5-5"].flatMap((tile) => [`vault.${tile}.1`, `vault.${tile}.2`]).concat("vault.6-6.1");
+    const store = account();
+    await store.load();
+    expect(store.get().owned).not.toContain(title);
+    await store.buy("vault.6-6.2");
+    expect(store.get().owned).toContain(title);
+    // Worn like anything owned: the others see it before it is saved.
+    held = [];
+    void store.wear("title", title);
+    expect(store.get().worn).toMatchObject({ loadout: { title }, public: { title } });
+    held = null;
+  });
+
   it("engraves a tile at once also where the others' view of the player is drawn", async () => {
     owned = [...owned, "vault.0-1.1"];
     seen = { title: "title.night-owl", vault: "01".padEnd(28, "0") };

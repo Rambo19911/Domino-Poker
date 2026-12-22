@@ -74,10 +74,14 @@ export const pl = {
 
   forge: "Wykuj · {price}",
   vaultStandard: "Standard",
+  vaultSilver: "Srebro",
+  vaultGold: "Złoto",
+  vaultRelic: "Królewska relikwia",
   vaultFinished: "{level}. Ta kostka jest ukończona.",
   vaultDoubles: "Duble: Złoto",
   vaultTrumps: "Atuty: Relikwia",
   vaultAll: "Wszystkie: Relikwia",
+  vaultSetDone: "Zestaw ukończony: {reward}",
   vaultDoublesReward: "Tytuł „Lord of Doubles”",
   vaultTrumpsReward: "Iskrzące atuty",
   vaultAllReward: "Rewers Master Vault i trofeum"

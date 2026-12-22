@@ -85,10 +85,11 @@ export function ShopWindow({
       phone,
       pickedId,
       onPick: (id: string) => (phone && id === pickedId ? putAway() : goTo({ kind, id })),
-      onPutAway: putAway
+      onPutAway: putAway,
+      onPickItem: goToItem
     };
     // The vault begins anew once it is known what is in it: which tile to show first follows from that.
-    return kind === "vault_tier" ? <VaultSection {...shown} key={`${kind} ${rest.status}`} /> : <ShopSection {...shown} key={kind} kind={kind} items={sold} onPickItem={goToItem} />;
+    return kind === "vault_tier" ? <VaultSection {...shown} key={`${kind} ${rest.status}`} /> : <ShopSection {...shown} key={kind} kind={kind} items={sold} />;
   };
   const content = section === undefined ? null : drawSection(section);
 
@@ -156,9 +157,11 @@ function usePickedCard(pickedId: string | undefined) {
     if (pickedId !== undefined) find()?.scrollIntoView({ block: "nearest" });
   }, [pickedId]);
   useEffect(() => {
-    const target = toFocus.current === "next" ? find() : toFocus.current;
+    const wanted = toFocus.current;
     toFocus.current = null;
+    const target = wanted === "next" ? find() : wanted;
     target?.focus({ preventScroll: true });
+    if (wanted === "next") target?.scrollIntoView({ block: "nearest" });
   });
   return {
     section,

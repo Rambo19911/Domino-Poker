@@ -73,10 +73,14 @@ export const en = {
 
   forge: "Forge · {price}",
   vaultStandard: "Standard",
+  vaultSilver: "Silver",
+  vaultGold: "Gold",
+  vaultRelic: "Royal Relic",
   vaultFinished: "{level}. This tile is finished.",
   vaultDoubles: "Doubles in Gold",
   vaultTrumps: "Trumps in Relic",
   vaultAll: "All in Relic",
+  vaultSetDone: "Set complete: {reward}",
   vaultDoublesReward: "“Lord of Doubles” title",
   vaultTrumpsReward: "Sparkling trumps",
   vaultAllReward: "Master Vault back and trophy"

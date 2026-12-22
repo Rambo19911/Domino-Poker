@@ -233,6 +233,17 @@ for (const { game, openTable } of GAMES) {
       await expect(page.locator(".hiddenDivider")).toHaveCount(21);
     });
 
+    // Nobody can buy it: who has forged the whole vault has it.
+    test("the back that is a reward is seen like any other", async ({ page }) => {
+      const reward = "reward.back.master-vault";
+      for (const size of COMPUTERS) {
+        await openTable(page, size, [undefined, reward, reward, reward]);
+        const drawn = await backsDrawn(page);
+        expect(drawn.map(({ src, loaded }) => `${src} ${loaded}`)).toEqual(Array.from({ length: 21 }, () => "/assets/shop/back/master-vault.svg true"));
+        await shoot(page, `reward-${game}`, size);
+      }
+    });
+
     test("every back on sale", async ({ page }) => {
       test.setTimeout(180_000);
       expect(ON_SALE).toHaveLength(12);

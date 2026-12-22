@@ -1,5 +1,5 @@
 import { getFullSet, isTrump, tileKey } from "@domino-poker/core";
-import { publicLoadoutSchema, STORE_CATALOG, vaultString } from "@domino-poker/shared";
+import { ownedWithRewards, publicLoadoutSchema, STORE_CATALOG, vaultString } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page, type Request, type Route } from "@playwright/test";
 import { serverPort } from "./ports";
 
@@ -112,7 +112,7 @@ function answerOf(request: Request, account: Account, language: string): unknown
         language
       };
     case "GET /store/owned":
-      return { owned: account.owned };
+      return { owned: ownedWithRewards(account.owned) };
     case "POST /store/buy":
       if (body === null) return undefined;
       account.balance -= PRICES.get(body.itemId) ?? 0;
@@ -549,8 +549,73 @@ test.describe("the vault", () => {
         await expect(panel(dialog).locator(".shopPreview .dominoTile")).toHaveCount(1);
         await expect(panel(dialog).locator(".shopItemButtons")).toHaveCount(0);
         expect(await cutOff(dialog.locator(".vaultTop"))).toEqual([]);
+        const trophy = (await dialog.locator(".vaultTrophy img").boundingBox())!;
+        expect([trophy.width, trophy.height]).toEqual([48, 48]);
+        // The trophy takes no room from the tiles.
+        if (size.height !== 640) expect(await dialog.locator(".shopScroll").evaluate((element) => element.querySelector(".vaultPyramid")!.getBoundingClientRect().bottom - element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(phone ? 200 : 0);
         await shoot(page, `vault-full-${size.height}-${language}`, size);
       });
+    }
+  }
+
+  /** The last tile of a set, what it costs, and what is said then. `go`: the section of the reward and what it is called there. */
+  const COMPLETED = [
+    { set: "doubles", last: "6-6", level: 2, needs: (key: string) => key[0] === key[2], price: 120_000, go: { en: "Titles", lv: "Tituli" }, reward: "Lord of Doubles", place: "title" },
+    { set: "trumps", last: "1-6", level: 3, needs: (key: string) => key.includes("1") || key === "0-0", price: 380_000 },
+    { set: "all", last: "5-6", level: 3, needs: () => true, price: 200_000, go: { en: "Backs", lv: "Muguriņas" }, reward: "Master Vault", place: "back" }
+  ] as const;
+
+  for (const { side: _side, ornament: _ornament, ...size } of [...TILE_AT, { width: 900, height: 700, side: 33, ornament: false }]) {
+    for (const language of ["en", "lv"] as const) {
+      for (const { set, last, level, needs, price, ...given } of COMPLETED) {
+        test(`the last tile of a set tells what it gives, and leads to it (${set}, ${size.width}x${size.height}, ${language})`, async ({ page }) => {
+          test.setTimeout(60_000);
+          const have = TILES.map(tileKey).flatMap((key) => (needs(key) ? Array.from({ length: key === last ? level - 1 : level }, (_, at) => `vault.${key}.${at + 1}`) : []));
+          const account: Account = { ...newAccount(), owned: have };
+          const dialog = await openStore(page, size, { language, account });
+          await tile(dialog, last).click();
+          const offer = panel(dialog).locator(".shopItemButtons .uiButton").first();
+          await offer.click();
+          await offer.click();
+          const news = dialog.locator(".vaultNews");
+          await expect(news.locator("p")).toHaveCount(1);
+          expect(account.balance).toBe(BALANCE - price);
+          await expect(news).toBeInViewport({ ratio: 1 });
+          // On a phone the pyramid scrolls under the strip, and so past the edge of its room.
+          expect(await cutOff(size.width <= 480 ? news : dialog)).toEqual([]);
+          // It hides neither what is done of the vault nor the panel, and on a computer no tile.
+          const over = await news.evaluate((element) => {
+            const box = element.getBoundingClientRect();
+            return [...document.querySelectorAll<HTMLElement>(".vaultPick, .vaultTop, .shopPanel")].filter((each) => {
+              const { left, right, top, bottom } = each.getBoundingClientRect();
+              return left < box.right && right > box.left && top < box.bottom && bottom > box.top;
+            }).map((each) => each.className);
+          });
+          expect(over.filter((name) => size.width < 1_200 ? name !== "vaultPick" : true)).toEqual([]);
+          await expect(dialog.locator(".vaultSet[data-done]")).toHaveCount(set === "all" ? 3 : 1);
+          await expect(dialog.locator(".vaultTrophy")).toHaveCount(set === "all" ? 1 : 0);
+          await expect(dialog.locator(".vaultPick .trumpSpark")).toHaveCount(set === "doubles" ? 0 : 8);
+          await shoot(page, `reward-${set}-${size.height}-${language}`, size);
+          if (!("go" in given)) return expect(news.getByRole("button")).toHaveCount(0);
+
+          await news.getByRole("button", { name: given.go[language] }).click();
+          const own = dialog.locator(".shopCard").last();
+          await expect(own).toContainText(given.reward);
+          await expect(own).toBeFocused();
+          await expect(own).toBeInViewport({ ratio: 1 });
+          const words = panel(dialog).locator(".profileTitle");
+          if (given.place === "title") expect(await words.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+          await shoot(page, `reward-${set}-owned-${size.height}-${language}`, size);
+          await offer.click();
+          await expect(own).toHaveAttribute("data-state", "worn");
+          await expect.poll(() => account.loadout[given.place]).toMatch(/^reward\./u);
+          expect(await cutOff(panel(dialog))).toEqual([]);
+          await shoot(page, `reward-${set}-worn-${size.height}-${language}`, size);
+          await page.reload();
+          await enterStore(page);
+          if (given.place === "title") await expect(page.locator(".lobbyProfileTitle")).toHaveText(given.reward);
+        });
+      }
     }
   }
 

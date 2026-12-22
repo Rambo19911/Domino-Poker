@@ -1,6 +1,6 @@
 "use client";
 
-import { getStoreItem, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
+import { getStoreItem, REWARDS, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
 import type { Ref } from "react";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
@@ -42,6 +42,8 @@ export interface SectionPlace {
   readonly pickedId: string | undefined;
   readonly onPick: (id: string) => void;
   readonly onPutAway: () => void;
+  /** An item of any kind was asked for from this section. */
+  readonly onPickItem: (item: StoreItem) => void;
 }
 
 /**
@@ -51,8 +53,6 @@ export interface SectionPlace {
 export function ShopSection({ ref, labels: t, locale, shopper, player, status, buying, problem, notice, actions, kind, items, phone, pickedId, onPick, onPutAway, onPickItem }: SectionProps & SectionPlace & {
   readonly kind: StoreItemKind;
   readonly items: readonly StoreItem[];
-  /** An item of any kind was asked for from the panel. */
-  readonly onPickItem: (item: StoreItem) => void;
 }) {
   const cards = cardsOf(kind, items, shopper);
   const shown = cards.find(({ id }) => id === pickedId) ?? (phone ? undefined : cards.find(({ item }) => item !== null));
@@ -97,12 +97,13 @@ export function ShopSection({ ref, labels: t, locale, shopper, player, status, b
   }
 }
 
-/** The standard look first, where the kind has one, then the items. */
+/** The standard look first, where the kind has one, then the items, and last the rewards the player has. */
 function cardsOf(kind: StoreItemKind, items: readonly StoreItem[], shopper: Shopper): readonly { readonly id: string; readonly item: StoreItem | null; readonly state: ItemState }[] {
   const standard = standardState(kind, shopper.loadout);
+  const rewards = REWARDS.filter((reward) => reward.kind === kind && shopper.owned?.includes(reward.id) === true);
   return [
     ...(standard === undefined ? [] : [{ id: STANDARD, item: null, state: standard }]),
-    ...items.map((item) => ({ id: item.id, item, state: itemState(item, shopper) }))
+    ...[...items, ...rewards].map((item) => ({ id: item.id, item, state: itemState(item, shopper) }))
   ];
 }
 

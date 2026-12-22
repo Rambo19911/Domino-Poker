@@ -1,4 +1,3 @@
-import { STORE_CATALOG, type StoreItem } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
@@ -9,9 +8,6 @@ import { createTestSchema, postgresUrl } from "../cup/pgSchema.js";
 
 const NOW = 5000;
 const [SILVER, GOLD, RELIC] = ["vault.6-6.1", "vault.6-6.2", "vault.6-6.3"] as const;
-
-/** The engravings as they will be sold: they are hidden for now. */
-const ON_SALE: readonly StoreItem[] = STORE_CATALOG.filter((item) => item.kind === "vault_tier").map(({ hidden: _hidden, ...item }) => item);
 
 type Storage = SqliteStorage | PostgresStorage;
 type Open = () => Promise<{ readonly storage: Storage; readonly close: () => Promise<void> }>;
@@ -48,7 +44,7 @@ describe.each([
       await storage.createUser({ id: "u1", username: "u1", usernameNorm: "u1", passwordHash: "x", avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
       const wallet = new WalletService({ coins: storage, clock: () => NOW });
       await wallet.adminAdjust("u1", "topup", 1_000_000);
-      store = new StoreService(wallet, { catalog: ON_SALE });
+      store = new StoreService(wallet);
     });
 
     afterEach(() => close());

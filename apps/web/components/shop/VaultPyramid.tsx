@@ -45,7 +45,6 @@ export function VaultPyramid({ ref, label, vault, before, nameOf, picked, start,
 
   function drawn(tile: DominoTile, now: string | undefined) {
     const key = tileKey(tile);
-    const level = vaultLevel(now, tile);
     return (
       <button
         key={key}
@@ -62,7 +61,7 @@ export function VaultPyramid({ ref, label, vault, before, nameOf, picked, start,
           onPick(key);
         }}
       >
-        <VaultTile tile={tile} level={level} lit={level > vaultLevel(before, tile)} />
+        <VaultTile tile={tile} vault={now} lit={vaultLevel(now, tile) > vaultLevel(before, tile)} />
       </button>
     );
   }

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { getFullSet, tileKey, type DominoTile, type GameState, type Player } from "@domino-poker/core";
+import { getFullSet, isTrump, tileKey, type DominoTile, type GameState, type Player } from "@domino-poker/core";
 import type { PublicLoadout } from "@domino-poker/shared";
 import { act, cleanup, render } from "@testing-library/react";
 import { existsSync, readFileSync } from "node:fs";
@@ -85,6 +85,40 @@ describe.each([
     act(() => setUniformTiles(true));
     expect(drawn(view(PLAIN, { vault: FULL, material: "mat.jade" }))).toBe(before);
     expect(tileOf(view(PLAIN, { vault: FULL, onShow: true })).dataset.vault).toBe("3");
+  });
+});
+
+describe("the sparkle of a trump", () => {
+  const TRUMPS = getFullSet().filter(isTrump);
+  const RELIC_TRUMPS = getFullSet().map((tile) => (isTrump(tile) ? "3" : "0")).join("");
+  const sparks = (view: React.ReactElement): number => {
+    const found = render(view).container.querySelectorAll(".trumpSpark").length;
+    cleanup();
+    return found;
+  };
+
+  it("is on every trump, and on nothing else, once all eight are relics", () => {
+    for (const vault of [RELIC_TRUMPS, FULL]) {
+      expect(getFullSet().filter((tile) => sparks(<DominoTileView tile={tile} look={{ vault }} />) === 1)).toEqual(TRUMPS);
+    }
+    for (const missing of TRUMPS) {
+      const vault = getFullSet().map((tile) => (isTrump(tile) && tileKey(tile) !== tileKey(missing) ? "3" : "2")).join("");
+      for (const tile of TRUMPS) expect(sparks(<DominoTileView tile={tile} look={{ vault }} />), tileKey(missing)).toBe(0);
+    }
+  });
+
+  it("is on a trump in every state of the game and of any material, whichever way round it is held", () => {
+    const look = { vault: RELIC_TRUMPS, material: "mat.marble" };
+    expect(sparks(<DominoTileView tile={{ side1: 6, side2: 1 }} look={look} />)).toBe(1);
+    expect(sparks(<DominoTileView tile={TRUMP} isPlayable={false} look={look} />)).toBe(1);
+    expect(sparks(<DominoTileView tile={TRUMP} isPlayable={false} isWaiting look={look} />)).toBe(1);
+  });
+
+  it("is never in Classic Domino, which has no trumps, nor for a reader who has all tiles the same", () => {
+    expect(sparks(<ClassicTile first={1} second={6} look={{ vault: FULL }} />)).toBe(0);
+    act(() => setUniformTiles(true));
+    expect(sparks(<DominoTileView tile={TRUMP} look={{ vault: FULL }} />)).toBe(0);
+    expect(sparks(<DominoTileView tile={TRUMP} look={{ vault: FULL, onShow: true }} />)).toBe(1);
   });
 });
 

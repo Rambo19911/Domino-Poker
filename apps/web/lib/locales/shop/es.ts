@@ -74,10 +74,14 @@ export const es = {
 
   forge: "Forjar · {price}",
   vaultStandard: "Estándar",
+  vaultSilver: "Plata",
+  vaultGold: "Oro",
+  vaultRelic: "Reliquia real",
   vaultFinished: "{level}. Esta ficha está completa.",
   vaultDoubles: "Dobles en Oro",
   vaultTrumps: "Triunfos en Reliquia",
   vaultAll: "Todas en Reliquia",
+  vaultSetDone: "Conjunto completado: {reward}",
   vaultDoublesReward: "Título «Lord of Doubles»",
   vaultTrumpsReward: "Triunfos centelleantes",
   vaultAllReward: "Dorso Master Vault y trofeo"

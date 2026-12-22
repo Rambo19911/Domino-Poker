@@ -74,10 +74,14 @@ export const lt = {
 
   forge: "Nukalti · {price}",
   vaultStandard: "Standartinis",
+  vaultSilver: "Sidabras",
+  vaultGold: "Auksas",
+  vaultRelic: "Karališkoji relikvija",
   vaultFinished: "{level}. Šis kauliukas užbaigtas.",
   vaultDoubles: "Auksiniai dubliai",
   vaultTrumps: "Relikviniai koziriai",
   vaultAll: "Visi relikviniai",
+  vaultSetDone: "Rinkinys surinktas: {reward}",
   vaultDoublesReward: "„Lord of Doubles“ titulas",
   vaultTrumpsReward: "Žėrintys koziriai",
   vaultAllReward: "„Master Vault“ nugarėlė ir trofėjus"

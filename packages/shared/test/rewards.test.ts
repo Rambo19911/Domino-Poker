@@ -1,0 +1,96 @@
+import { getFullSet, isTrump, tileKey } from "@domino-poker/core";
+import { describe, expect, it } from "vitest";
+
+import {
+  checkLoadout,
+  cleanLoadout,
+  getStoreItem,
+  getWearable,
+  loadoutPlace,
+  ownedWithRewards,
+  publicLoadoutSchema,
+  REWARDS,
+  STORE_CATALOG,
+  titleName,
+  trumpsSparkle,
+  vaultString
+} from "../src/index.js";
+
+const LORD = "reward.title.lord-of-doubles";
+const MASTER = "reward.back.master-vault";
+
+const TILES = getFullSet();
+const engraved = (tiles: readonly (typeof TILES)[number][], ...levels: readonly number[]): string[] =>
+  tiles.flatMap((tile) => levels.map((level) => `vault.${tileKey(tile)}.${level}`));
+const DOUBLES = TILES.filter(({ side1, side2 }) => side1 === side2);
+const TRUMPS = TILES.filter(isTrump);
+const rewardsOf = (bought: readonly string[]): string[] => ownedWithRewards(bought).filter((id) => id.startsWith("reward."));
+
+describe("what the vault's sets give", () => {
+  it("is the title with the last double in gold, and not before, whichever double is the last", () => {
+    const bought = engraved(DOUBLES, 1, 2);
+    expect(rewardsOf(bought)).toEqual([LORD]);
+    for (const last of DOUBLES) expect(rewardsOf(bought.filter((id) => id !== `vault.${tileKey(last)}.2`)), tileKey(last)).toEqual([]);
+  });
+
+  it("is the back with the last of the 28 in relic, and not before", () => {
+    const bought = engraved(TILES, 1, 2, 3);
+    expect(rewardsOf(bought)).toEqual([LORD, MASTER]);
+    for (const last of TILES) expect(rewardsOf(bought.filter((id) => id !== `vault.${tileKey(last)}.3`)), tileKey(last)).toEqual([LORD]);
+  });
+
+  it("is added to what was bought, and once, however often it is asked", () => {
+    const bought = ["theme.rain", ...engraved(DOUBLES, 1, 2)];
+    const all = ownedWithRewards(bought);
+    expect(all).toEqual([...bought, LORD]);
+    expect(ownedWithRewards(all)).toEqual(all);
+    expect(ownedWithRewards([])).toEqual([]);
+  });
+
+  it("leaves a reward it does not know where it is: a newer server may give more", () => {
+    expect(ownedWithRewards(["reward.title.of-tomorrow"])).toEqual(["reward.title.of-tomorrow"]);
+  });
+});
+
+describe("the sparkle of the trumps", () => {
+  const vaultOf = (ids: readonly string[]): string | undefined => vaultString(ids);
+
+  it("follows from the vault alone: all eight in relic", () => {
+    const bought = engraved(TRUMPS, 1, 2, 3);
+    expect(trumpsSparkle(vaultOf(bought))).toBe(true);
+    for (const last of TRUMPS) expect(trumpsSparkle(vaultOf(bought.filter((id) => id !== `vault.${tileKey(last)}.3`))), tileKey(last)).toBe(false);
+  });
+
+  it.each([undefined, "", "333", "3".repeat(29), "2".repeat(28)])("is not there with %s", (vault) => {
+    expect(trumpsSparkle(vault)).toBe(false);
+  });
+});
+
+describe("a reward", () => {
+  it("is no item of the catalogue, but is found by its id like one", () => {
+    for (const { id, kind, name } of REWARDS) {
+      expect(id).toMatch(/^reward\.[a-z]+\.[a-z-]+$/u);
+      expect(getStoreItem(id), id).toBeUndefined();
+      expect(getWearable(id)).toMatchObject({ id, kind, name });
+      expect(loadoutPlace(kind), id).toBeDefined();
+    }
+    expect(STORE_CATALOG.filter((item) => item.id.startsWith("reward."))).toEqual([]);
+    expect(getWearable("back.obsidian-hex")).toBe(getStoreItem("back.obsidian-hex"));
+    expect(getWearable("reward.title.of-tomorrow")).toBeUndefined();
+  });
+
+  it("is worn in its place by who has it, and by nobody else", () => {
+    const look = { title: LORD, back: MASTER };
+    expect(checkLoadout(look, [LORD, MASTER])).toEqual({ ok: true, loadout: look });
+    expect(checkLoadout(look, [LORD])).toEqual({ ok: false, error: "not_owned" });
+    expect(checkLoadout({ title: MASTER }, [LORD, MASTER])).toEqual({ ok: false, error: "wrong_item" });
+    expect(cleanLoadout(look, [LORD])).toEqual({ title: LORD });
+    expect(titleName(LORD)).toBe("Lord of Doubles");
+  });
+
+  it("is seen by the others, and one newer than this version is read as the standard look without harm to the rest", () => {
+    const look = { title: LORD, back: MASTER, frame: "frame.clockwork" };
+    expect(publicLoadoutSchema.parse(look)).toEqual(look);
+    expect(publicLoadoutSchema.parse({ ...look, title: "reward.title.of-tomorrow", back: "reward.back.of-tomorrow" })).toEqual({ frame: "frame.clockwork" });
+  });
+});

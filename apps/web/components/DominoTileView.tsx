@@ -25,7 +25,7 @@ export function DominoTileView({
   /** What the player whose tile it is chose for it. */
   readonly look?: TileChoice | undefined;
 }) {
-  const { marks, material, vault } = useTileLook(tile, isWaiting ? "wait" : !isPlayable ? "off" : isPicked ? "pick" : "open", look);
+  const { marks, material, vault, spark } = useTileLook(tile, isWaiting ? "wait" : !isPlayable ? "off" : isPicked ? "pick" : "open", look);
   const layers = {
     ...(material && {
       "data-mat": material.name,
@@ -39,6 +39,8 @@ export function DominoTileView({
       <span className="tileHalf">{renderPips(tile.side1)}</span>
       <span className="tileDivider" />
       <span className="tileHalf">{renderPips(tile.side2)}</span>
+      {/* No two of the eight trumps have as many pips: each twinkles in its own time. */}
+      {spark ? <span className="trumpSpark" aria-hidden="true" style={{ animationDelay: `${(tile.side1 + tile.side2) * -0.37}s` }} /> : null}
     </span>
   );
 }

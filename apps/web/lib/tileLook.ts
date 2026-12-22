@@ -1,5 +1,5 @@
 import { isAce, isTrump, normalizeTile, type DominoTile } from "@domino-poker/core";
-import { getStoreItem, vaultLevel, type VaultLevel } from "@domino-poker/shared";
+import { getStoreItem, trumpsSparkle, vaultLevel, type VaultLevel } from "@domino-poker/shared";
 
 import { useUniformTiles } from "./uniformTiles";
 
@@ -28,6 +28,8 @@ export interface TileFace {
 
 export interface TileLook extends TileFace {
   readonly marks: readonly TileMark[];
+  /** A star in its corner: a trump of a player whose trumps are all relics. */
+  readonly spark: boolean;
 }
 
 export interface TileMaterial {
@@ -45,18 +47,22 @@ interface Place {
 
 /** `tileLook` for the reader at this screen, who may have chosen to see all tiles the same: then every one is the standard tile. */
 export function useTileLook(tile: DominoTile, state: TileState, choice: TileChoice | undefined): TileLook {
-  return { marks: marksOf(tile, state), ...useTileFace(tile, choice) };
+  return tileLook(tile, state, useSeenChoice(choice));
 }
 
 /** Only what its player chose for the tile, for the reader at this screen: for Classic Domino, whose tiles have no rank to show. */
 export function useTileFace(tile: DominoTile, choice: TileChoice | undefined): TileFace {
+  return tileFace(tile, useSeenChoice(choice));
+}
+
+function useSeenChoice(choice: TileChoice | undefined): TileChoice | undefined {
   const uniform = useUniformTiles();
-  return tileFace(tile, uniform && choice?.onShow !== true ? undefined : choice);
+  return uniform && choice?.onShow !== true ? undefined : choice;
 }
 
 /** How a face-up tile is drawn, layer by layer: the same for everyone who sees it. */
 export function tileLook(tile: DominoTile, state: TileState, choice: TileChoice | undefined): TileLook {
-  return { marks: marksOf(tile, state), ...tileFace(tile, choice) };
+  return { marks: marksOf(tile, state), spark: isTrump(tile) && trumpsSparkle(choice?.vault), ...tileFace(tile, choice) };
 }
 
 function tileFace(tile: DominoTile, choice: TileChoice | undefined): TileFace {

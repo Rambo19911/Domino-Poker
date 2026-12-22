@@ -1,3 +1,4 @@
+import { getFullSet, tileKey } from "@domino-poker/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
@@ -60,6 +61,16 @@ describe("LoadoutService", () => {
     await loadouts.save("u1", { frame: STEEL, theme: BUBBLES });
     owned = [BUBBLES];
     expect(await loadouts.view("u1")).toEqual({ loadout: { theme: BUBBLES }, public: {}, saved: true });
+  });
+
+  it("lets a player wear, and shows the others, the back of a vault that is all relic, while it is so", async () => {
+    const MASTER = "reward.back.master-vault";
+    expect(await loadouts.save("u1", { back: MASTER })).toEqual({ ok: false, error: "not_owned" });
+    owned = getFullSet().flatMap((tile) => [1, 2, 3].map((level) => `vault.${tileKey(tile)}.${level}`));
+    expect(await loadouts.save("u1", { back: MASTER })).toMatchObject({ ok: true });
+    expect(await loadouts.resolvePublicLoadout("u1")).toEqual({ back: MASTER, vault: "3".repeat(28) });
+    owned = owned.filter((id) => id !== "vault.6-6.3");
+    expect(await loadouts.view("u1")).toMatchObject({ loadout: {} });
   });
 
   it("stores nothing of a choice with one bad field", async () => {

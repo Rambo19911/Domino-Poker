@@ -275,13 +275,13 @@ function pokerAt(played: number, seq: number): object {
   return { type: "STATE_SNAPSHOT", roomId: "r1", seq, serverNow: NOW, snapshot };
 }
 
-async function openPoker(page: Page, size: { width: number; height: number }, played = 3): Promise<(event: object) => void> {
+async function openPoker(page: Page, size: { width: number; height: number }, played = 3, looks: readonly PublicLoadout[] = VAULTS): Promise<(event: object) => void> {
   await page.setViewportSize(size);
   await page.clock.setFixedTime(NOW);
   await page.addInitScript(() => sessionStorage.setItem("domino-poker-screen", "mp-lobby"));
   const send = await serve(page, "HELLO", (say) => {
     say({ type: "LOBBY_STATE", rooms: [], onlineCount: 4 });
-    const seats = NAMES.map((displayId, index) => ({ index, kind: "human", displayId, isHost: index === 0, isAI: false, avatar: `avatar-0${index + 1}`, loadout: VAULTS[index] }));
+    const seats = NAMES.map((displayId, index) => ({ index, kind: "human", displayId, isHost: index === 0, isAI: false, avatar: `avatar-0${index + 1}`, loadout: looks[index] }));
     say({ type: "ROOM_VIEW", room: { id: "r1", code: "ABC123", visibility: "public", isPrivate: false, status: "IN_GAME", seatsFilled: 4, seatsTotal: 4, hostDisplayId: "Marta", createdAt: NOW, expiresAt: NOW + 600_000, numberOfRounds: 7, entryFee: 0, pot: 0, seats } });
     say(pokerAt(played, 1));
   });
@@ -351,6 +351,53 @@ test.describe("at a table", () => {
       }
     });
   }
+
+  // The viewer holds one trump, 6-1. The third player's is on the table, and is of who has gold.
+  for (const [width, height] of [[1920, 1080], [1366, 768], [390, 844], [320, 568]] as const) {
+    test(`the trumps of who has all eight in relic have a star, clear of the pips and inside the tile (${width}x${height})`, async ({ page }) => {
+      await openPoker(page, { width, height });
+      await expect(page.locator(".trumpSpark")).toHaveCount(1);
+      await page.goto("about:blank");
+      await openPoker(page, { width, height }, 3, [VAULTS[0]!, {}, { vault: RELIC, material: "mat.marble" }, { vault: RELIC }]);
+      const stars = await page.locator(".dominoTile:has(> .trumpSpark)").evaluateAll((tiles) =>
+        tiles.map((tile) => {
+          const [box, star] = [tile.getBoundingClientRect(), tile.querySelector(".trumpSpark")!.getBoundingClientRect()];
+          const clear = [...tile.querySelectorAll(".pip")].every((pip) => {
+            const at = pip.getBoundingClientRect();
+            return at.left >= star.right || at.top >= star.bottom;
+          });
+          return {
+            pips: [...tile.querySelectorAll(".tileHalf")].map((half) => half.querySelectorAll(".pip").length).join("-"),
+            inside: star.left > box.left && star.top > box.top && star.right < box.right && star.bottom < box.bottom,
+            clear,
+            group: star.width < tile.querySelector(".pips")!.getBoundingClientRect().width / 2,
+            still: tile.getAnimations({ subtree: true }).length
+          };
+        })
+      );
+      expect(stars.map(({ pips }) => pips).sort()).toEqual(["1-1", "6-1"]);
+      for (const { pips, ...star } of stars) expect(star, pips).toEqual({ inside: true, clear: true, group: true, still: 0 });
+    });
+  }
+
+  test("the title that is a reward is written whole inside a phone's round avatars", async ({ page }) => {
+    const lord = { title: "reward.title.lord-of-doubles" };
+    await openPoker(page, { width: 390, height: 844 }, 3, NAMES.map(() => lord));
+    const titles = page.locator(".mpmProfileTitle");
+    await expect(titles).toHaveText(NAMES.map(() => "Lord of Doubles"));
+    const outside = await titles.evaluateAll((all) =>
+      all.map((title) => {
+        const circle = title.closest(".mpmProfile")!.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(title);
+        const words = range.getBoundingClientRect();
+        // The letters stand on a line a fifth of its height above the box's foot.
+        const foot = words.bottom - words.height / 5;
+        return Math.max(...[words.left, words.right].map((x) => Math.hypot(x - circle.left - circle.width / 2, foot - circle.top - circle.height / 2))) - circle.width / 2;
+      })
+    );
+    for (const past of outside) expect(past).toBeLessThanOrEqual(0);
+  });
 
   test("with less motion a relic does not light up", async ({ page }) => {
     const send = await openPoker(page, { width: 1366, height: 768 });
@@ -430,6 +477,22 @@ test.describe("pictures of the tables", () => {
         await page.goto("about:blank");
         await openPoker(page, size, played);
         await shoot(page, played === 3 ? "poker-turn" : "poker-wait");
+      }
+    });
+
+    // Everyone has the whole vault in relic, and what it gives.
+    test(`Domino Poker with sparkling trumps (${width}px)`, async ({ page }) => {
+      await prepare(page);
+      const master = { vault: RELIC, back: "reward.back.master-vault", title: "reward.title.lord-of-doubles" };
+      const send = await openPoker(page, size, 3, [{ ...master, material: "mat.walnut" }, master, { ...master, material: "mat.marble" }, { ...master, material: "mat.gold" }]);
+      for (const [name, turn, seq] of [["turn", 0, 2], ["wait", 2, 3]] as const) {
+        const table = pokerAt(3, seq) as { readonly snapshot: object };
+        const played = ([[1, 2], [1, 1], [4, 1]] as const).slice(0, turn === 0 ? 3 : 1);
+        const currentTrick = played.map((tile, at) => ({ playerIndex: at + 1, tile: tileOf(tile), ...(at === 0 ? { declaredNumber: 1 } : {}) }));
+        const hand = ([[1, 6], [6, 5], [0, 0], [6, 6], [5, 1], [3, 1], [3, 0]] as const).map(tileOf);
+        send({ ...table, snapshot: { ...table.snapshot, requiredNumber: 1, isTrumpLead: true, leadTile: tileOf([1, 2]), currentPlayerIndex: turn, currentTrick, hand } });
+        await expect(page.locator(TRICK_TILES)).toHaveCount(played.length);
+        await shoot(page, `sparkle-${name}`);
       }
     });
 

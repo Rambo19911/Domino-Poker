@@ -6,8 +6,9 @@
 import { getFullSet, tileKey, type DominoTile } from "@domino-poker/core";
 import { z } from "zod";
 
-import { getStoreItem, type StoreItemKind } from "./store-catalog.js";
-import { vaultLevels, type VaultLevel } from "./vault.js";
+import { getWearable } from "./rewards.js";
+import type { StoreItemKind } from "./store-catalog.js";
+import { vaultLevels, vaultSetDone, type VaultLevel } from "./vault.js";
 
 /** The kind of item each place takes. Everyone at the table sees these. */
 const PUBLIC_PLACES = {
@@ -60,7 +61,7 @@ export function loadoutPlace(kind: StoreItemKind): keyof LoadoutChoice | undefin
 }
 
 function fits(place: Place, id: string): boolean {
-  return getStoreItem(id)?.kind === PLACES[place];
+  return getWearable(id)?.kind === PLACES[place];
 }
 
 // ---- on the wire ----
@@ -141,6 +142,11 @@ export function vaultLevel(vault: string | undefined, tile: DominoTile): VaultLe
   if (vault === undefined || !VAULT_PATTERN.test(vault)) return 0;
   const digit = vault[VAULT_TILES.indexOf(tileKey(tile))];
   return ENGRAVED_LEVELS.find((level) => String(level) === digit) ?? 0;
+}
+
+/** Whether the player's trumps sparkle in Domino Poker: the reward for the set of trumps, seen by all who see the vault. */
+export function trumpsSparkle(vault: string | undefined): boolean {
+  return vaultSetDone("trumps", getFullSet().map((tile) => vaultLevel(vault, tile)));
 }
 
 // ---- in a list ----

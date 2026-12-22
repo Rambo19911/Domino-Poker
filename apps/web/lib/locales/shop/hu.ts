@@ -74,10 +74,14 @@ export const hu = {
 
   forge: "Kovácsolás · {price}",
   vaultStandard: "Alap",
+  vaultSilver: "Ezüst",
+  vaultGold: "Arany",
+  vaultRelic: "Királyi ereklye",
   vaultFinished: "{level}. Ez a kő elkészült.",
   vaultDoubles: "Arany duplák",
   vaultTrumps: "Ereklye aduk",
   vaultAll: "Minden kő ereklye",
+  vaultSetDone: "Szett teljesítve: {reward}",
   vaultDoublesReward: "„Lord of Doubles” cím",
   vaultTrumpsReward: "Csillogó aduk",
   vaultAllReward: "Master Vault hátlap és trófea"

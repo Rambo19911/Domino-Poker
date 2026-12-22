@@ -14,12 +14,7 @@ import { WalletService } from "../../src/wallet/WalletService.js";
 
 const ORIGIN = "http://localhost:3000";
 
-/** The catalogue once the engravings are on sale: they are hidden for now. */
-const CATALOG: readonly StoreItem[] = STORE_CATALOG.map(({ hidden, ...item }) =>
-  item.kind === "vault_tier" || hidden === undefined ? item : { ...item, hidden }
-);
-
-/** No item on sale has these rules yet, so the tests add their own. */
+/** An item for each rule of a sale, cheap enough for a new account. */
 const RULED_ITEMS: readonly StoreItem[] = [
   { id: "vault.1", kind: "vault_tier", name: "Vault 1", price: 100 },
   { id: "vault.2", kind: "vault_tier", name: "Vault 2", price: 200, requires: "vault.1" },
@@ -38,7 +33,7 @@ describe("Store HTTP routes (integration)", () => {
     storage = new SqliteStorage({ filename: ":memory:" });
     const auth = new AuthService({ store: storage, clock });
     wallet = new WalletService({ coins: storage, clock });
-    const store = new StoreService(wallet, { catalog: [...CATALOG, ...RULED_ITEMS], onPurchase: (userId) => loadouts.forget(userId) });
+    const store = new StoreService(wallet, { catalog: [...STORE_CATALOG, ...RULED_ITEMS], onPurchase: (userId) => loadouts.forget(userId) });
     const loadouts = new LoadoutService({ store: storage, wallet, clock });
     server = createHealthHttpServer({
       apiHandlers: [
@@ -179,15 +174,39 @@ describe("Store HTTP routes (integration)", () => {
     expect((await post("/store/buy", { itemId: "vault.1" }, token)).status).toBe(429);
   });
 
+  async function registerOwner(username: string, ...items: string[]): Promise<string> {
+    const { token, id } = await registerUser(username);
+    for (const item of items) await wallet.purchaseItem(id, item, 1, "store_purchase");
+    return token;
+  }
+
+  it("gives the reward of a set with the last tile bought: it is owned and worn at once, and is not for sale", async () => {
+    const TITLE = "reward.title.lord-of-doubles";
+    const DOUBLES = ["0-0", "1-1", "2-2", "3-3", "4-4", "5-5"].flatMap((tile) => [`vault.${tile}.1`, `vault.${tile}.2`]);
+    const token = await registerOwner("Judy", ...DOUBLES, "vault.6-6.1");
+    const { user } = (await (await get("/auth/me", token)).json()) as { user: { id: string } };
+    await wallet.adminAdjust(user.id, "topup", 1_000_000);
+    const owned = async (): Promise<string[]> => ((await (await get("/store/owned", token)).json()) as { owned: string[] }).owned;
+
+    const buy = await post("/store/buy", { itemId: TITLE }, token);
+    expect([buy.status, await buy.json()]).toEqual([400, { error: "unknown_item" }]);
+    expect(await owned()).not.toContain(TITLE);
+    const early = await put("/store/loadout", { loadout: { title: TITLE } }, token);
+    expect([early.status, await early.json()]).toEqual([400, { error: "not_owned" }]);
+
+    expect((await post("/store/buy", { itemId: "vault.6-6.2" }, token)).status).toBe(200);
+    expect(await owned()).toContain(TITLE);
+    const worn = await put("/store/loadout", { loadout: { title: TITLE } }, token);
+    expect(worn.status).toBe(200);
+    expect(await worn.json()).toMatchObject({ loadout: { title: TITLE }, public: { title: TITLE } });
+    // Not among what was bought, which is all that is stored.
+    expect(await wallet.listOwnedItems(user.id)).not.toContain(TITLE);
+    expect((await post("/store/buy", { itemId: TITLE }, token)).status).toBe(400);
+  });
+
   describe("/store/loadout", () => {
     const FRAME = "frame.gold-casino";
     const THEME = "theme.bubbles";
-
-    async function registerOwner(username: string, ...items: string[]): Promise<string> {
-      const { token, id } = await registerUser(username);
-      for (const item of items) await wallet.purchaseItem(id, item, 1, "store_purchase");
-      return token;
-    }
 
     it("is only for a signed-in player (401)", async () => {
       expect((await get("/store/loadout")).status).toBe(401);

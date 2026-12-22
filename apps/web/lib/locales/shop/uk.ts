@@ -74,10 +74,14 @@ export const uk = {
 
   forge: "Викувати · {price}",
   vaultStandard: "Стандарт",
+  vaultSilver: "Срібло",
+  vaultGold: "Золото",
+  vaultRelic: "Королівська реліквія",
   vaultFinished: "{level}. Цю кістку завершено.",
   vaultDoubles: "Дублі в золоті",
   vaultTrumps: "Козирі-реліквії",
   vaultAll: "Усі — реліквії",
+  vaultSetDone: "Набір зібрано: {reward}",
   vaultDoublesReward: "Титул «Lord of Doubles»",
   vaultTrumpsReward: "Іскристі козирі",
   vaultAllReward: "Сорочка Master Vault і трофей"

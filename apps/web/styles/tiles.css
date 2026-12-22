@@ -315,6 +315,52 @@
   }
 }
 
+/* All eight trumps of a player are relics: a small star in the corner of each, in Domino Poker.
+   It lies between the edge with its line and the pips, over neither. The numbers a table puts
+   on a tile are at the corner across from it. */
+.trumpSpark {
+  --star: polygon(50% 0, 66% 34%, 100% 50%, 66% 66%, 50% 100%, 34% 66%, 0 50%, 34% 34%);
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 16px;
+  height: 16px;
+  background: #3b2500; /* the rim, for the light materials */
+  clip-path: var(--star);
+  pointer-events: none;
+}
+
+.trumpSpark::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  background: radial-gradient(closest-side, #fff 15%, #ffc21a 75%);
+  clip-path: var(--star);
+}
+
+/* Quieter on a tile that waits, and more so on one that may not be played. */
+.dominoTile[data-st~="wait"] > .trumpSpark {
+  opacity: 0.7;
+}
+
+.dominoTile[data-st~="off"] > .trumpSpark {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+@keyframes trumpSpark {
+  50% {
+    opacity: 0.5;
+    transform: scale(0.6) rotate(45deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dominoTile:not([data-st~="wait"], [data-st~="off"]) > .trumpSpark {
+    animation: trumpSpark 2.6s ease-in-out infinite;
+  }
+}
+
 .tileHalf {
   position: relative;
   display: grid;

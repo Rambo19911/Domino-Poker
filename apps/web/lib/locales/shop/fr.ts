@@ -74,10 +74,14 @@ export const fr = {
 
   forge: "Forger · {price}",
   vaultStandard: "Standard",
+  vaultSilver: "Argent",
+  vaultGold: "Or",
+  vaultRelic: "Relique royale",
   vaultFinished: "{level}. Cette tuile est terminée.",
   vaultDoubles: "Doubles en or",
   vaultTrumps: "Atouts en Relique",
   vaultAll: "Tout en Relique",
+  vaultSetDone: "Ensemble complet : {reward}",
   vaultDoublesReward: "Titre « Lord of Doubles »",
   vaultTrumpsReward: "Atouts scintillants",
   vaultAllReward: "Dos Master Vault et trophée"

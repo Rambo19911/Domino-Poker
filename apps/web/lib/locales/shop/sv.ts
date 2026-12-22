@@ -74,10 +74,14 @@ export const sv = {
 
   forge: "Smid · {price}",
   vaultStandard: "Standard",
+  vaultSilver: "Silver",
+  vaultGold: "Guld",
+  vaultRelic: "Kunglig relik",
   vaultFinished: "{level}. Den här brickan är färdig.",
   vaultDoubles: "Dubbelbrickor i guld",
   vaultTrumps: "Trumf i relik",
   vaultAll: "Alla i relik",
+  vaultSetDone: "Set komplett: {reward}",
   vaultDoublesReward: "Titeln ”Lord of Doubles”",
   vaultTrumpsReward: "Glittrande trumf",
   vaultAllReward: "Master Vault-baksida och trofé"

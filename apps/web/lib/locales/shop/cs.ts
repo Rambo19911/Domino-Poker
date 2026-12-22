@@ -74,10 +74,14 @@ export const cs = {
 
   forge: "Ukovat · {price}",
   vaultStandard: "Standardní",
+  vaultSilver: "Stříbro",
+  vaultGold: "Zlato",
+  vaultRelic: "Královská relikvie",
   vaultFinished: "{level}. Tento kámen je dokončen.",
   vaultDoubles: "Dvojité ve zlatě",
   vaultTrumps: "Trumfy jako relikvie",
   vaultAll: "Vše jako relikvie",
+  vaultSetDone: "Sada dokončena: {reward}",
   vaultDoublesReward: "Titul „Lord of Doubles“",
   vaultTrumpsReward: "Třpytivé trumfy",
   vaultAllReward: "Rub Master Vault a trofej"
