@@ -1,13 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 144" width="80" height="144">
   <defs>
     <linearGradient id="sil" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#eef5fa"/>
-      <stop offset="50%" stop-color="#9aa8b6"/>
+      <stop offset="0%" stop-color="#f4f9fc"/>
+      <stop offset="50%" stop-color="#93a3b3"/>
       <stop offset="100%" stop-color="#e5eff7"/>
     </linearGradient>
   </defs>
+  <rect x="2" y="2" width="76" height="140" rx="7" fill="none" stroke="#46566a" stroke-width="4"/>
+  <path d="M6,18 L6,6 L18,6 M62,6 L74,6 L74,18 M6,126 L6,138 L18,138 M62,138 L74,138 L74,126" fill="none" stroke="#46566a" stroke-width="3.6" stroke-linecap="round"/>
+  <rect x="3" y="70.1" width="74" height="3.8" fill="#46566a"/>
   <rect x="2" y="2" width="76" height="140" rx="7" fill="none" stroke="url(#sil)" stroke-width="2.4"/>
-  <path d="M6,16 L6,6 L16,6 M64,6 L74,6 L74,16 M6,128 L6,138 L16,138 M64,138 L74,138 L74,128" fill="none" stroke="url(#sil)" stroke-width="2" stroke-linecap="round"/>
-  <line x1="8" y1="72" x2="72" y2="72" stroke="url(#sil)" stroke-width="2.2"/>
-  <circle cx="40" cy="72" r="2.6" fill="#eef5fa" stroke="#64748b" stroke-width="0.8"/>
+  <path d="M6,18 L6,6 L18,6 M62,6 L74,6 L74,18 M6,126 L6,138 L18,138 M62,138 L74,138 L74,126" fill="none" stroke="url(#sil)" stroke-width="2.2" stroke-linecap="round"/>
+  <rect x="3" y="70.8" width="74" height="2.4" fill="url(#sil)"/>
+  <circle cx="40" cy="72" r="3.4" fill="#eef5fa" stroke="#46566a" stroke-width="1"/>
 </svg>

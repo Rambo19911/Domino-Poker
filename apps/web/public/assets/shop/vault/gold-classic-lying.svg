@@ -6,15 +6,14 @@
       <stop offset="70%" stop-color="#b47b1e"/>
       <stop offset="100%" stop-color="#ffea99"/>
     </linearGradient>
-  </defs><g transform="translate(160 0) rotate(90)">
+  </defs>
+  <g transform="translate(160 0) rotate(90)">
+  <rect x="2" y="2" width="76" height="156" rx="7" fill="none" stroke="#6b4408" stroke-width="4.2"/>
+  <rect x="3" y="78" width="74" height="4" fill="#6b4408"/>
   <rect x="2" y="2" width="76" height="156" rx="7" fill="none" stroke="url(#gld)" stroke-width="2.8"/>
   <rect x="5.5" y="5.5" width="69" height="149" rx="4.5" fill="none" stroke="url(#gld)" stroke-opacity="0.55" stroke-width="0.8"/>
-  <g fill="url(#gld)">
-    <polygon points="5,5 17,5 5,17"/>
-    <polygon points="75,5 63,5 75,17"/>
-    <polygon points="5,155 17,155 5,143"/>
-    <polygon points="75,155 63,155 75,143"/>
+  <g fill="url(#gld)" stroke="#6b4408" stroke-width="0.9" stroke-linejoin="round"><polygon points="5,5 17,5 5,17"/><polygon points="75,5 63,5 75,17"/><polygon points="5,155 17,155 5,143"/><polygon points="75,155 63,155 75,143"/></g>
+  <rect x="3" y="78.7" width="74" height="2.6" fill="url(#gld)"/>
+  <polygon points="40,75 45,80 40,85 35,80" fill="#fff2b8" stroke="#6b4408" stroke-width="1"/>
   </g>
-  <line x1="7" y1="80" x2="73" y2="80" stroke="url(#gld)" stroke-width="2.6"/>
-  <polygon points="40,75.5 44.5,80 40,84.5 35.5,80" fill="#fff2b8" stroke="#996515" stroke-width="0.9"/>
-</g></svg>
+</svg>

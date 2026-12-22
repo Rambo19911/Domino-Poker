@@ -14,12 +14,17 @@ import styles from "./tile-looks.module.css";
 // tests/e2e/tile-looks.spec.ts to measure. `?theme=rain` puts the page in a theme and
 // `?room=mp` in the room with other players: each of them has an accent of its own.
 // `?game=classic` shows Classic Domino's hand and line instead, at the sizes they have there.
+// `?show=engravings` shows what the vault engraves on them: all of it on the standard tile,
+// and on each material a short row.
 
 /** One of the store's, and first the tile nobody has chosen anything for. */
 const LOOKS: readonly { readonly name: string; readonly look: TileChoice }[] = [
   { name: "Standard", look: {} },
   ...STORE_CATALOG.filter(({ kind }) => kind === "tile_material").map(({ id, name }) => ({ name, look: { material: id } }))
 ];
+
+const ENGRAVINGS = ["silver", "gold", "relic"].map((name, at) => ({ name, vault: String(at + 1).repeat(28) }));
+const BESIDE_NONE = [{ name: "none", vault: undefined }, ...ENGRAVINGS];
 
 interface Shown {
   readonly tile: DominoTile;
@@ -112,29 +117,36 @@ function ClassicMaterial({ name, look }: { readonly name: string; readonly look:
   );
 }
 
+/** A tile in each of the states given. */
+function States({ look, phone, states }: { readonly look: TileChoice; readonly phone: boolean; readonly states: typeof STATES }) {
+  return (
+    <div className={styles.states}>
+      {states.map(({ name: state, ...shown }) => (
+        <figure key={state} data-state={state}>
+          <Stage phone={phone} tiles={1}>
+            {/* The standard tile has no glow of its own: the hand gives it. */}
+            {shown.isPicked && look.material === undefined ? (
+              <Held shown={shown} look={look} phone={phone} />
+            ) : (
+              <span className={phone ? "mpmTile mpmTrickTile" : undefined}>
+                <DominoTileView {...shown} look={look} />
+              </span>
+            )}
+          </Stage>
+          <figcaption>{state}</figcaption>
+        </figure>
+      ))}
+    </div>
+  );
+}
+
 function Material({ name, look }: { readonly name: string; readonly look: TileChoice }) {
   return (
     <section className={styles.material} data-look={name}>
       <h2>{name}</h2>
       {[false, true].map((phone) => (
         <div key={String(phone)} className={phone ? styles.onPhone : styles.onComputer} data-size={phone ? "phone" : "computer"}>
-          <div className={styles.states}>
-            {STATES.map(({ name: state, ...shown }) => (
-              <figure key={state} data-state={state}>
-                <Stage phone={phone} tiles={1}>
-                  {/* The standard tile has no glow of its own: the hand gives it. */}
-                  {shown.isPicked && look.material === undefined ? (
-                    <Held shown={shown} look={look} phone={phone} />
-                  ) : (
-                    <span className={phone ? "mpmTile mpmTrickTile" : undefined}>
-                      <DominoTileView {...shown} look={look} />
-                    </span>
-                  )}
-                </Stage>
-                <figcaption>{state}</figcaption>
-              </figure>
-            ))}
-          </div>
+          <States look={look} phone={phone} states={STATES} />
           <div className={styles.hand} data-hand>
             <Stage phone={phone} tiles={HAND.length}>
               {HAND.map((shown, at) => (
@@ -148,17 +160,68 @@ function Material({ name, look }: { readonly name: string; readonly look: TileCh
   );
 }
 
-export default async function TileLooksPage({ searchParams }: { readonly searchParams: Promise<{ readonly theme?: string; readonly room?: string; readonly game?: string }> }) {
+const SHORT = STATES.filter(({ name }) => ["plain", "trump", "ace", "off"].includes(name));
+
+/** A tile without an engraving and the three engravings side by side on one material, at the computer's size, a phone's and a small phone's. */
+function Engraved({ name, look }: { readonly name: string; readonly look: TileChoice }) {
+  return (
+    <section className={styles.material}>
+      <h2>{name}</h2>
+      {(["computer", "phone", "small"] as const).map((size) => (
+        <div key={size} className={`${size === "computer" ? styles.onComputer : styles.onPhone} ${size === "small" ? styles.small : ""}`} data-size={size}>
+          {BESIDE_NONE.map(({ name: engraving, vault }) => (
+            <div key={engraving} data-look={`${name}, ${engraving}`}>
+              <States look={{ ...look, vault }} phone={size !== "computer"} states={SHORT} />
+            </div>
+          ))}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** The same on Classic's line: the largest tile there, a tile of a phone and one of a long line. */
+function ClassicEngraved({ name, look }: { readonly name: string; readonly look: TileChoice }) {
+  return (
+    <section className={`classicScreen ${styles.classic}`}>
+      <h2>{name}</h2>
+      {[53, 32, 20].map((size) => (
+        <div key={size} className={styles.classic} data-size={`line ${size}`}>
+          {BESIDE_NONE.map(({ name: engraving, vault }) => (
+            <div key={engraving} className={styles.states} data-look={`${name}, ${engraving}`}>
+              {CLASSIC_LINE.map(({ name: shown, tile, lying, place }) => (
+                <span key={shown} className={styles.place} data-state={shown} style={{ width: lying ? 2 * size : size, height: 2 * size }}>
+                  <ClassicTile className={place} first={tile.side1} second={tile.side2} lying={lying} size={size} look={{ ...look, vault }} />
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+export default async function TileLooksPage({ searchParams }: { readonly searchParams: Promise<{ readonly theme?: string; readonly room?: string; readonly game?: string; readonly show?: string }> }) {
   // Before the address is read: the build then makes one plain 404 of it.
   if (process.env.NODE_ENV === "production") notFound();
-  const { theme, room, game } = await searchParams;
-  const Shown = game === "classic" ? ClassicMaterial : Material;
+  const { theme, room, game, show } = await searchParams;
+  const [Whole, Short] = game === "classic" ? [ClassicMaterial, ClassicEngraved] : [Material, Engraved];
   return (
     <div data-theme={isThemeId(theme) ? theme : undefined} data-theme-motion="static">
       <main className={`gameShell ${room === "mp" ? "mpRoomBg" : "spRoomBg"} ${styles.page}`}>
-        {LOOKS.map(({ name, look }) => (
-          <Shown key={name} name={name} look={look} />
-        ))}
+        {show === "engravings" ? (
+          <>
+            {ENGRAVINGS.map(({ name, vault }) => (
+              <Whole key={name} name={`Standard, ${name}`} look={{ vault }} />
+            ))}
+            {LOOKS.map(({ name, look }) => (
+              <Short key={name} name={name} look={look} />
+            ))}
+          </>
+        ) : (
+          LOOKS.map(({ name, look }) => <Whole key={name} name={name} look={look} />)
+        )}
       </main>
     </div>
   );

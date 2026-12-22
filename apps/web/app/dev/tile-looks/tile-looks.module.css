@@ -55,18 +55,30 @@
   --k: 0.361;
 }
 
+/* The stage of a phone 320 × 568 px. */
+.small .phone {
+  --k: 0.243;
+}
+
 .computer,
 .phone {
   display: block;
-  width: calc((var(--tile) + (var(--tiles) - 1) * var(--step)) * var(--k));
+  /* Whole pixels: every tile then lies on them the same way, and two can be compared. */
+  width: round(up, (var(--tile) + (var(--tiles) - 1) * var(--step)) * var(--k), 1px);
   height: calc(var(--high) * var(--k));
 }
 
 .stage {
+  /* What the tables' own stages say of theirs (tiles.css). */
+  --tile-scale: var(--k);
   position: relative;
   display: block;
   transform: scale(var(--k));
   transform-origin: 0 0;
+}
+
+.phone .stage {
+  --tile-scale: calc(1.625 * var(--k));
 }
 
 .classic {

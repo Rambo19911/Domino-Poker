@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react";
 
-import { useTileMaterial, type TileChoice, type TileMaterial, type TileState } from "../../lib/tileLook";
+import { useTileFace, type TileChoice, type TileMaterial, type TileState } from "../../lib/tileLook";
 
 /** Which of a half's nine places hold a pip, for 0–6: the same faces as Domino Poker's tiles. */
 const FACES: readonly (readonly number[])[] = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
@@ -33,7 +33,7 @@ function partStyle({ x, y }: TileMaterial["part"]): CSSProperties {
  * is the top half; lying, the left half. It is the line's tile, the hand's and the
  * opened hands' (no trump or ace colours: Classic has none). `look`: what the player
  * whose tile it is chose for it; `state` is drawn by the tile itself only on a
- * material: the standard one leaves it to what it lies in.
+ * material or under an engraving: the standard one leaves it to what it lies in.
  */
 export function ClassicTile({
   first,
@@ -54,13 +54,15 @@ export function ClassicTile({
   readonly className?: string;
   readonly style?: CSSProperties;
 }) {
-  const material = useTileMaterial({ side1: first, side2: second }, look);
+  const { material, vault } = useTileFace({ side1: first, side2: second }, look);
   return (
     <span
       className={`classicTile${lying ? " lying" : ""}${className ? ` ${className}` : ""}`}
       style={{ ...style, ...(size === undefined ? {} : { fontSize: size }), ...(material === undefined ? {} : partStyle(material.part)) }}
       data-tile={`${first}-${second}`}
-      {...(material === undefined ? {} : { "data-mat": material.name, "data-st": state })}
+      {...(material !== undefined && { "data-mat": material.name })}
+      {...(vault > 0 && { "data-vault": vault })}
+      {...((material !== undefined || vault > 0) && { "data-st": state })}
     >
       <TileHalf pips={first} lying={lying} />
       <span className="classicDivider" />

@@ -1,5 +1,5 @@
 import { isAce, isTrump, normalizeTile, type DominoTile } from "@domino-poker/core";
-import { getStoreItem } from "@domino-poker/shared";
+import { getStoreItem, vaultLevel, type VaultLevel } from "@domino-poker/shared";
 
 import { useUniformTiles } from "./uniformTiles";
 
@@ -12,14 +12,22 @@ export type TileMark = "trump" | "ace" | "off" | "wait" | "pick";
 /** What the player whose tile it is chose for it. */
 export interface TileChoice {
   readonly material?: string | undefined;
+  /** How far each of the 28 tiles is engraved (`PublicLoadout`). */
+  readonly vault?: string | undefined;
   /** On show in the store: drawn as it is also for a reader who has all tiles the same. */
   readonly onShow?: boolean;
 }
 
-export interface TileLook {
-  readonly marks: readonly TileMark[];
+/** What a tile looks like whatever the game says of it. */
+export interface TileFace {
   /** `undefined`: the standard tile. */
   readonly material: TileMaterial | undefined;
+  /** What is engraved on it, over whatever it is made of: 1 silver, 2 gold, 3 relic; 0 nothing. */
+  readonly vault: VaultLevel;
+}
+
+export interface TileLook extends TileFace {
+  readonly marks: readonly TileMark[];
 }
 
 export interface TileMaterial {
@@ -37,18 +45,22 @@ interface Place {
 
 /** `tileLook` for the reader at this screen, who may have chosen to see all tiles the same: then every one is the standard tile. */
 export function useTileLook(tile: DominoTile, state: TileState, choice: TileChoice | undefined): TileLook {
-  return { marks: marksOf(tile, state), material: useTileMaterial(tile, choice) };
+  return { marks: marksOf(tile, state), ...useTileFace(tile, choice) };
 }
 
-/** Only what the tile is made of, for the reader at this screen: for Classic Domino, whose tiles have no rank to show. */
-export function useTileMaterial(tile: DominoTile, choice: TileChoice | undefined): TileMaterial | undefined {
+/** Only what its player chose for the tile, for the reader at this screen: for Classic Domino, whose tiles have no rank to show. */
+export function useTileFace(tile: DominoTile, choice: TileChoice | undefined): TileFace {
   const uniform = useUniformTiles();
-  return tileMaterial(tile, uniform && choice?.onShow !== true ? undefined : choice);
+  return tileFace(tile, uniform && choice?.onShow !== true ? undefined : choice);
 }
 
 /** How a face-up tile is drawn, layer by layer: the same for everyone who sees it. */
 export function tileLook(tile: DominoTile, state: TileState, choice: TileChoice | undefined): TileLook {
-  return { marks: marksOf(tile, state), material: tileMaterial(tile, choice) };
+  return { marks: marksOf(tile, state), ...tileFace(tile, choice) };
+}
+
+function tileFace(tile: DominoTile, choice: TileChoice | undefined): TileFace {
+  return { material: tileMaterial(tile, choice), vault: vaultLevel(choice?.vault, tile) };
 }
 
 function tileMaterial(tile: DominoTile, choice: TileChoice | undefined): TileMaterial | undefined {

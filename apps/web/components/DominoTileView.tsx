@@ -25,11 +25,14 @@ export function DominoTileView({
   /** What the player whose tile it is chose for it. */
   readonly look?: TileChoice | undefined;
 }) {
-  const { marks, material } = useTileLook(tile, isWaiting ? "wait" : !isPlayable ? "off" : isPicked ? "pick" : "open", look);
-  const layers = material && {
-    "data-mat": material.name,
-    "data-st": marks.join(" "),
-    style: { "--m-x": `${material.shift.x}px`, "--m-y": `${material.shift.y}px` } as CSSProperties
+  const { marks, material, vault } = useTileLook(tile, isWaiting ? "wait" : !isPlayable ? "off" : isPicked ? "pick" : "open", look);
+  const layers = {
+    ...(material && {
+      "data-mat": material.name,
+      style: { "--m-x": `${material.shift.x}px`, "--m-y": `${material.shift.y}px` } as CSSProperties
+    }),
+    ...(vault > 0 && { "data-vault": vault }),
+    ...((material !== undefined || vault > 0) && { "data-st": marks.join(" ") })
   };
   return (
     <span className={`dominoTile ${marks.map((mark) => STANDARD_CLASS[mark]).join("")}`} {...layers}>

@@ -156,10 +156,29 @@
   outline-style: dashed;
 }
 
+/* On a small tile the metal's edge has to be seen past that line. */
+.dominoTile:where([data-mat])[data-st~="trump"],
+.dominoTile:where([data-mat])[data-st~="ace"] {
+  --v-thick: 0.075;
+}
+
 /* Without any colour: that tells it from the dark materials, which are as dark when they may
    be played. No darker than this, or its pips could not be counted. */
 :is(.dominoTile, .classicTile):where([data-mat])[data-st~="off"] {
   filter: grayscale(1) brightness(0.7);
+}
+
+/* The standard tile is grey in both: only what is engraved on it is still to lose its colour, or to be quieter. */
+:is(.dominoTile, .classicTile)[data-vault][data-st~="off"]:where(:not([data-mat]))::before {
+  filter: grayscale(1);
+}
+
+.dominoTile[data-vault][data-st~="wait"]:where(:not([data-mat])) {
+  border-color: color-mix(in srgb, var(--v-metal) 75%, #000);
+}
+
+.dominoTile[data-vault][data-st~="wait"]:where(:not([data-mat]))::before {
+  opacity: 0.75;
 }
 
 /* The hand waits: still what its player chose, only quieter, so that the turn is seen to come. */
@@ -173,6 +192,127 @@
   box-shadow:
     0 4px 8px rgb(var(--shadow-rgb) / 0.4),
     0 0 18px 3px var(--primary);
+}
+
+/* What is engraved on a tile (`vault`, lib/tileLook.ts), in either game: it lies on whatever
+   the tile is made of, under the pips and under all that the game says of the tile. A tile
+   whose short side is 40 px or more on the screen shows the ornament. On a smaller one that
+   would be a smudge: it has a thick edge and a middle line in the metal's colour instead. */
+[data-vault="1"] {
+  --v-metal: #a9b8c6;
+  --v-dark: #56677a;
+  --v-art: url("/assets/shop/vault/silver.svg");
+}
+
+[data-vault="2"] {
+  --v-metal: #e0a92e;
+  --v-dark: #7a5310;
+  --v-art: url("/assets/shop/vault/gold.svg");
+}
+
+[data-vault="3"] {
+  --v-metal: #13c79a;
+  --v-dark: #05614a;
+  --v-art: url("/assets/shop/vault/relic.svg");
+}
+
+.classicTile[data-vault="1"] { --v-art: url("/assets/shop/vault/silver-classic.svg"); }
+.classicTile[data-vault="2"] { --v-art: url("/assets/shop/vault/gold-classic.svg"); }
+.classicTile[data-vault="3"] { --v-art: url("/assets/shop/vault/relic-classic.svg"); }
+.classicTile.lying[data-vault="1"] { --v-art: url("/assets/shop/vault/silver-classic-lying.svg"); }
+.classicTile.lying[data-vault="2"] { --v-art: url("/assets/shop/vault/gold-classic-lying.svg"); }
+.classicTile.lying[data-vault="3"] { --v-art: url("/assets/shop/vault/relic-classic-lying.svg"); }
+
+/* How many times larger than its own size a tile is on the screen: the tables are drawn on a
+   stage that is made to fit the window (lib/mobileStage.ts, lib/mp/desktopStage.ts), and the
+   phone's tile is made larger on it. `tan(atan2())` makes a number of two lengths. */
+.fixedStage {
+  --tile-scale: min(tan(atan2(100vw, 1920px)), tan(atan2(100dvh - var(--app-top), 1080px)));
+}
+
+.mpmStage {
+  --tile-scale: calc(1.625 * min(tan(atan2(100vw, 1080px)), tan(atan2(100dvh - var(--app-top), 2340px))));
+}
+
+:is(.dominoTile, .classicTile)[data-vault] {
+  --domino-border: var(--v-metal);
+  isolation: isolate;
+}
+
+.dominoTile:where([data-vault]) {
+  position: relative;
+}
+
+.dominoTile[data-vault] {
+  --v-side: 80px;
+  --v-rim: 2px;
+  --v-round: var(--radius-sm);
+}
+
+.classicTile[data-vault] {
+  --v-side: 1em;
+  --v-rim: max(1px, 0.04em);
+  --v-round: 0.13em;
+}
+
+/* `--v-large`: far above zero on a tile of 40 px or more, far below it on a smaller one. The
+   drawing is as large as the whole tile, so its outermost line goes on inside the tile's edge. */
+:is(.dominoTile, .classicTile)[data-vault]::before {
+  --v-large: (var(--v-side) * var(--tile-scale, 1) - 39.99px) * 99999;
+  --v-drawing: clamp(0px, var(--v-large), 100% + 2 * var(--v-rim));
+  --v-line: clamp(0px, -1 * var(--v-large), var(--v-thick, 0.05) * var(--v-side));
+  --v-bar: clamp(0px, -1 * var(--v-large), 0.035 * var(--v-side));
+  --v-seam: clamp(0px, -1 * var(--v-large), (var(--v-thick, 0.05) + 0.015) * var(--v-side));
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: calc(var(--v-round) - var(--v-rim));
+  background:
+    var(--v-art) center / var(--v-drawing) var(--v-drawing) no-repeat,
+    linear-gradient(var(--v-metal), var(--v-metal)) center / 100% var(--v-bar) no-repeat,
+    linear-gradient(var(--v-dark), var(--v-dark)) center / 100% calc(1.6 * var(--v-bar)) no-repeat;
+  box-shadow:
+    inset 0 0 0 var(--v-line) var(--v-metal),
+    inset 0 0 0 var(--v-seam) var(--v-dark);
+}
+
+.classicTile.lying[data-vault]::before {
+  background-size:
+    var(--v-drawing) var(--v-drawing),
+    var(--v-bar) 100%,
+    calc(1.6 * var(--v-bar)) 100%;
+}
+
+/* The engraving has a middle line of its own. */
+:is(.dominoTile, .classicTile)[data-vault] > :is(.tileDivider, .classicDivider) {
+  background: none;
+}
+
+/* A relic's light passes over the tile once, when it is played: over the newest of the trick
+   or of the line only, so that a table that is drawn anew does not light up all at once.
+   Nothing is left running after it. */
+@keyframes vaultShimmer {
+  from {
+    background-position: 160% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .playedTileWithLabel:last-child > .dominoTile[data-vault="3"]::after,
+  .mpmTrickTile:not(:has(~ .mpmTrickTile)) > .dominoTile[data-vault="3"]::after,
+  .classicLineTile.last[data-vault="3"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(115deg, #0000 38%, #fff5c0b3 50%, #2ee6b680 57%, #0000 68%) 160% 0 / 250% 100% no-repeat;
+    pointer-events: none;
+    animation: vaultShimmer 0.75s ease-out 0.15s;
+  }
 }
 
 .tileHalf {
