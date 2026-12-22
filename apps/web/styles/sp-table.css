@@ -1,6 +1,6 @@
 .stageClip {
   position: fixed;
-  inset: 0;
+  inset: var(--app-top) 0 0;
   overflow: hidden;
 }
 
@@ -16,7 +16,7 @@
 
 .safeControls {
   position: fixed;
-  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  inset: calc(var(--app-top) + env(safe-area-inset-top)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   pointer-events: none;
   z-index: var(--z-raised);
 }

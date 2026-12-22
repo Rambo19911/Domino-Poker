@@ -6,16 +6,17 @@ import { reloadGate, type ReloadGate } from "./reloadGate";
 /**
  * Loads the page again for another version, once per version and tab: a web
  * server that still gives the old build must not make the page reload for ever.
+ * Every reason stays remembered, so no two of them can take turns either.
  */
 export interface ReloadDeps {
   readonly gate: ReloadGate;
   /** The version this page was built as. */
   readonly own: string | undefined;
-  /** The version the page was last reloaded for. A browser that keeps nothing gets no reload: nothing would stop the next one. */
-  readonly read: () => string | null;
-  readonly write: (version: string) => void;
-  /** Whether the web server is up, and gives that version if it can be told. */
-  readonly served: (version: string) => Promise<boolean>;
+  /** What this tab was already reloaded for, the latest last. A browser that keeps nothing gets no reload: nothing would stop the next one. */
+  readonly read: () => readonly string[];
+  readonly write: (reasons: readonly string[]) => void;
+  /** Whether the web server is up, and gives that version if the reason is one. */
+  readonly served: (reason: string) => Promise<boolean>;
   readonly reload: () => void;
 }
 
@@ -32,13 +33,13 @@ export class VersionReload {
 
   /** The page cannot go on as it is, for this reason: reloaded once for it. */
   want(reason: string): void {
-    if (this.busy || this.deps.read() === reason) return;
+    if (this.busy || this.deps.read().includes(reason)) return;
     this.deps.gate.whenOpen(() => void this.attempt(reason));
   }
 
   /** Told of the update this page was reloaded for: this page is it. */
   cameFor(): string | null {
-    return this.deps.own !== undefined && this.deps.read() === this.deps.own ? this.deps.own : null;
+    return this.deps.own !== undefined && this.deps.read().at(-1) === this.deps.own ? this.deps.own : null;
   }
 
   private async attempt(reason: string): Promise<void> {
@@ -50,8 +51,8 @@ export class VersionReload {
       this.want(reason);
       return;
     }
-    this.deps.write(reason);
-    if (this.deps.read() === reason) this.deps.reload();
+    this.deps.write([...this.deps.read(), reason]);
+    if (this.deps.read().includes(reason)) this.deps.reload();
   }
 }
 
@@ -89,8 +90,8 @@ async function workerText(): Promise<string | null> {
 export const versionReload = new VersionReload({
   gate: reloadGate,
   own: process.env.NEXT_PUBLIC_APP_VERSION,
-  read: () => readSessionStorage(RELOADED_FOR_KEY),
-  write: (version) => writeSessionStorage(RELOADED_FOR_KEY, version),
+  read: () => readSessionStorage(RELOADED_FOR_KEY)?.split(" ") ?? [],
+  write: (reasons) => writeSessionStorage(RELOADED_FOR_KEY, reasons.join(" ")),
   served: webServes,
   reload: () => window.location.reload()
 });

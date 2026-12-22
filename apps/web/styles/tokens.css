@@ -154,12 +154,18 @@
      overlay  — modāļu fons / pārklājumi (.modalBackdrop, .mpPreGameOverlay)
      floating — peldoši elementi virs pārklājumiem (.mpGameConnection, .mplChatFab)
      sheet    — pilnekrāna paneļi (.mplChatOverlay)
-     toast    — īslaicīgi paziņojumi (.mplErrorToast) */
+     toast    — īslaicīgi paziņojumi (.mplErrorToast)
+     notice   — josla virs visiem ekrāniem (.updateBar) */
   --z-raised: 10;
   --z-overlay: 20;
   --z-floating: 30;
   --z-sheet: 40;
   --z-toast: 50;
+  --z-notice: 60;
+
+  /* Loga augša, ko aizņem josla virs visiem ekrāniem (`lib/appFrame.ts`): lapas un slāņi
+     sākas zem tās, nevis guļ zem tās. Bez joslas 0. */
+  --app-top: 0px;
 
   /* ── Fāze 2 skalas (tīri papildinājumi; vēl nekur nereferencēti → 0 vizuālu
         izmaiņu). Komponenti tos pakāpeniski adoptēs Fāzēs 3–5. ──────────────── */

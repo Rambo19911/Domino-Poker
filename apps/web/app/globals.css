@@ -38,6 +38,8 @@
 @import "../styles/classic-rooms.css";
 /* Classic Domino in the lobby: the coin of two games and the branch that flips it. */
 @import "../styles/classic-lobby.css";
+/* The server's update: a bar over every screen. */
+@import "../styles/update-bar.css";
 /* Publiskās satura lapas — atsevišķs, no spēles UI neatkarīgs slānis. */
 @import "../styles/public-pages.css";
 /* Glass slānis pēdējais — `.glass`/`.glass-strong` jāpārraksta chrome elementu foni. */

@@ -386,7 +386,7 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
   --cup-dock-wheel-x: 32px;
   --cup-dock-wheel-y: 32px;
   position: fixed;
-  inset: 0;
+  inset: var(--app-top) 0 0;
   /* Over the lobby and its profile, under the lobby's top bar and every dialog. */
   z-index: 3;
   color: var(--text-primary);
@@ -1673,7 +1673,7 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
   .alertDialog.cupConfirm,
   .alertDialog.classicCreateDialog {
     width: 100%;
-    max-height: calc(100dvh - 32px);
+    max-height: calc(100dvh - var(--app-top) - 32px);
     padding: 18px;
     overflow: auto;
     overscroll-behavior: contain;

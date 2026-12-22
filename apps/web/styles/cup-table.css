@@ -499,7 +499,7 @@
 
 .cupTableOpening {
   position: fixed;
-  inset: 0;
+  inset: var(--app-top) 0 0;
   display: flex;
   flex-direction: column;
   gap: 16px;

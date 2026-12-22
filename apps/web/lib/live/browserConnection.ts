@@ -30,6 +30,7 @@ export const browserClient: ClientFactory = (hooks, token) =>
     onHintResponse: hooks.onHintResponse,
     onCupFrame: hooks.onCupFrame,
     onClassicFrame: hooks.onClassicFrame,
+    onServerRestart: hooks.onServerRestart,
     ...capabilitiesOf(CUP_ON, CLASSIC_ON),
     getReconnectToken: () => readLocalStorage(RECONNECT_TOKEN_KEY) ?? undefined,
     onReconnectToken: (next) => {

@@ -8,9 +8,9 @@
 .mpmStageClip {
   position: fixed;
   left: 0;
-  top: 0;
+  top: var(--app-top);
   width: 100vw;
-  height: 100dvh;
+  height: calc(100dvh - var(--app-top));
   overflow: hidden;
   touch-action: manipulation;
 }

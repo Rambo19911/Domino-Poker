@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { frameTop } from "./appFrame";
+
 /**
  * Koplietoti telefona-portrēta izkārtojuma āķi (MP galds + SP galds).
  *
@@ -34,7 +36,7 @@ function getMobileStageLayout(): MobileStageLayout {
   if (typeof window === "undefined") return { scale: 0, left: 0, top: 0 };
   // visualViewport seko iOS Safari joslu rādīšanai/slēpšanai (innerHeight ne vienmēr).
   const vw = window.visualViewport?.width ?? window.innerWidth;
-  const vh = window.visualViewport?.height ?? window.innerHeight;
+  const vh = (window.visualViewport?.height ?? window.innerHeight) - frameTop();
   const scale = Math.min(vw / MOBILE_CANVAS_WIDTH, vh / MOBILE_CANVAS_HEIGHT);
   return {
     scale,

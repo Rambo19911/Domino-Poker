@@ -12,6 +12,10 @@ body {
   letter-spacing: 0;
 }
 
+body {
+  padding-top: var(--app-top);
+}
+
 button,
 input,
 select,

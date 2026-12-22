@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { decideReloadAction, isReloadSafe } from "../lib/pwa/reloadGate";
+import { reloadGate } from "../lib/pwa/reloadGate";
 import { readLocalStorage } from "../lib/safeStorage";
 
 const localeStorageKey = "domino-poker-locale";
@@ -37,16 +37,35 @@ async function loadUpdateLabel(): Promise<string> {
 }
 
 /**
+ * A new worker took the app over. It comes with every version: a page that already
+ * is the server's version needs no reload, and one that is not goes the same way as
+ * when the server tells it. Without the server's word, or the code to ask for it,
+ * only the worker's is left. The code is fetched here: the public pages carry this
+ * component too and never need it.
+ */
+async function onNewWorker(): Promise<void> {
+  const reload = (): void => reloadGate.whenOpen(() => window.location.reload());
+  try {
+    const [{ fetchUpdateStatus }, { versionReload }] = await Promise.all([import("../lib/update/updateApi"), import("../lib/pwa/versionReload")]);
+    const answer = await fetchUpdateStatus();
+    if (answer.kind === "status") versionReload.serverIs(answer.status.version);
+    else reload();
+  } catch {
+    reload();
+  }
+}
+
+/**
  * Reģistrē service worker (tikai produkcijā) UN pārvalda jaunas versijas pieņemšanu:
  *  - `updateViaCache: "none"` + `registration.update()` (mount un atgriežoties cilnē) →
  *    pārlūks ātri ievēro jaunu sw.js, nevis ņem to no HTTP keša.
- *  - kad jaunais SW pārņem kontroli (`controllerchange`): droši (lobby) → klusa
- *    vienreizēja pārlāde svaigiem chunk-iem; aktīvas spēles laikā → soft-prompts
- *    (poga), lai nezaudētu atmiņā glabāto partijas stāvokli.
+ *  - kad jaunais SW pārņem kontroli (`controllerchange`): spēlē lapu pārlādē kopīgie
+ *    vārti (`reloadGate`), tiklīdz spēlētājs ir lobby un nekas nav atvērts; publiskajā
+ *    lapā, kur vārtu nav, parādās soft-prompts (poga).
  *
  * sw.js jau dara `skipWaiting` + `clients.claim`, tāpēc `controllerchange` izšaujas
  * atjauninājumā bez papildu ziņojumiem. Pirmā instalācija (lapa vēl nebija kontrolēta)
- * pārlādi NEIZRAISA (sk. `decideReloadAction`).
+ * pārlādi NEIZRAISA.
  */
 export function PwaRegister() {
   // Teksts UN redzamība vienā stāvoklī: poga parādās tieši tad, kad teksts ir zināms.
@@ -61,16 +80,13 @@ export function PwaRegister() {
     // Vai lapa JAU bija SW kontrolē mountējoties: tikai tad nākamais
     // `controllerchange` nozīmē atjauninājumu (nevis pirmo instalāciju).
     const hadController = sw.controller !== null;
-    let reloaded = false;
     let cancelled = false;
 
     const onControllerChange = () => {
-      if (reloaded) return;
-      const action = decideReloadAction({ hadController, reloadSafe: isReloadSafe() });
-      if (action === "reload") {
-        reloaded = true;
-        window.location.reload();
-      } else if (action === "prompt") {
+      if (!hadController) return;
+      if (reloadGate.getPlace() !== "unknown") {
+        void onNewWorker();
+      } else {
         void loadUpdateLabel()
           .catch((error: unknown) => {
             // Non-fatāls, tāpat kā reģistrācijas un update kļūmes zemāk: netulkots uzraksts

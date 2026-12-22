@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { ChatMessage, RoomSummary } from "@domino-poker/shared";
 
+import { frameTop } from "../../lib/appFrame";
 import type { AppStrings } from "../../lib/i18n";
 import type { ConnectionStatus } from "../../lib/mp/clientView";
 import { VolumeIcon, VolumeOffIcon } from "../AudioControls";
@@ -466,11 +467,13 @@ function useVisualViewportHeight(): number | undefined {
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
-    const update = () => setHeight(vv.height);
+    const update = () => setHeight(vv.height - frameTop());
     update();
     vv.addEventListener("resize", update);
     vv.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
     return () => {
+      window.removeEventListener("resize", update);
       vv.removeEventListener("resize", update);
       vv.removeEventListener("scroll", update);
     };

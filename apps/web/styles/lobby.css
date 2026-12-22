@@ -1,6 +1,6 @@
 .gameShell {
   position: relative;
-  min-height: 100vh;
+  min-height: calc(100vh - var(--app-top));
   overflow: hidden;
   background: linear-gradient(
     to bottom,
@@ -28,7 +28,7 @@
 .lobbyShell {
   position: relative;
   display: grid;
-  min-height: 100vh;
+  min-height: calc(100vh - var(--app-top));
   place-items: center;
   overflow: hidden;
   /* Apakšējais padding tur vietu `.lobbyAbout` blokam (publiskās sadaļas apraksts +
@@ -65,6 +65,7 @@
    window too, wherever the page was scrolled to when the layer opened. */
 .lobbyShell[data-cup-open] .lobbyTopBar {
   position: fixed;
+  top: calc(var(--app-top) + 20px);
 }
 
 .lobbySettingsButton {

@@ -39,6 +39,7 @@ import { HelpIcon, RulesDialog } from "./RulesDialog";
 import { SpMobileTable } from "./SpMobileTable";
 import { IconButton } from "./ui/IconButton";
 import type { AppStrings } from "../lib/i18n";
+import { frameTop } from "../lib/appFrame";
 import { useIsPhonePortrait } from "../lib/mobileStage";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { LOGO_SRC } from "../lib/site";
@@ -827,11 +828,12 @@ function getStageContainLayout(): StageContainLayout {
     return { scale: 1, left: 0, top: 0 };
   }
 
-  const scale = Math.min(window.innerWidth / CANVAS_WIDTH, window.innerHeight / CANVAS_HEIGHT);
+  const height = window.innerHeight - frameTop();
+  const scale = Math.min(window.innerWidth / CANVAS_WIDTH, height / CANVAS_HEIGHT);
   return {
     scale,
     left: (window.innerWidth - CANVAS_WIDTH * scale) / 2,
-    top: (window.innerHeight - CANVAS_HEIGHT * scale) / 2
+    top: (height - CANVAS_HEIGHT * scale) / 2
   };
 }
 

@@ -4,6 +4,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState, type CSS
 
 import type { cup as shared } from "@domino-poker/shared";
 
+import { frameTop } from "../../lib/appFrame";
 import type { CupCommand } from "../../lib/cup/cupApi";
 import { cupFormat } from "../../lib/cup/format";
 import { failureText, refusalText, staleText } from "../../lib/cup/problemText";
@@ -365,14 +366,16 @@ function originStyle(origin: ArenaOrigin): Record<string, string> {
   const style: Record<string, string> = {};
   if (typeof window === "undefined") return style;
   const { branch, wheel } = origin;
+  // The layer begins under a bar at the window's top, where there is one.
+  const top = frameTop();
   if (branch !== null) {
     const right = window.innerWidth - branch.right;
     const bottom = window.innerHeight - branch.bottom;
-    style["--cup-from"] = `inset(${px(branch.top)} ${px(right)} ${px(bottom)} ${px(branch.left)} round ${px(branch.width / 2)})`;
+    style["--cup-from"] = `inset(${px(branch.top - top)} ${px(right)} ${px(bottom)} ${px(branch.left)} round ${px(branch.width / 2)})`;
   }
   if (wheel !== null) {
     style["--cup-wheel-x"] = px(wheel.left + wheel.width / 2);
-    style["--cup-wheel-y"] = px(wheel.top + wheel.height / 2);
+    style["--cup-wheel-y"] = px(wheel.top - top + wheel.height / 2);
     style["--cup-wheel-d"] = px(wheel.width);
   }
   return style;

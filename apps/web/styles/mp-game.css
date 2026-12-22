@@ -172,7 +172,7 @@
 
 .mpGameConnection {
   position: fixed;
-  top: 16px;
+  top: calc(var(--app-top) + 16px);
   left: 16px;
   z-index: var(--z-floating);
 }

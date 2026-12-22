@@ -63,7 +63,7 @@
      Vērtība = Settings tab faktiskais border-box augstums (ar grūtības sadaļu ~580px).
      Ja Settings saturs mainās, atjaunini šo skaitli. */
   min-height: 580px;
-  max-height: min(820px, calc(100vh - 40px));
+  max-height: min(820px, calc(100vh - var(--app-top) - 40px));
   /* `hidden` (ne `auto`): ritināšana dzīvo `.settingsBody`, lai glass `backdrop-filter`
      elements nekļūst par ritināmu kompozīcijas slāni → nav augšmalas mirgošanas. */
   overflow: hidden;
@@ -84,7 +84,7 @@
    Sekcija = nekustīgs flex-stabs ar fiksētu augstumu; `overflow:hidden` glīti apgriež glasu. */
 .rulesDialog {
   width: min(760px, 100%);
-  max-height: min(860px, calc(100vh - 40px));
+  max-height: min(860px, calc(100vh - var(--app-top) - 40px));
   overflow: hidden;
   display: flex;
   flex-direction: column;

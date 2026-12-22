@@ -15,7 +15,7 @@ import { titleLabel } from "../lib/auth/titleLabel";
 import { useAuthUser, type UseAuthUser } from "../lib/auth/useAuthUser";
 import { CupTableScreen } from "./cup/table/CupTableScreen";
 import { createBrowserConnection } from "../lib/live/browserConnection";
-import { LiveConnectionProvider } from "../lib/live/LiveConnection";
+import { LiveConnectionProvider, useLiveConnection } from "../lib/live/LiveConnection";
 import { applyGlassCss, glassCss, readGlassSettings } from "../lib/glass/settings";
 import { startLiquidGlass } from "../lib/glass/liquidGlass";
 import { apiSpStart } from "../lib/sp/spReward";
@@ -28,9 +28,12 @@ import { tutorialPlayerOf } from "../lib/classic/tutorial/experience";
 import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
-import { setReloadSafe } from "../lib/pwa/reloadGate";
+import { reloadGate, type Place } from "../lib/pwa/reloadGate";
 import { readSessionStorage, writeSessionStorage } from "../lib/safeStorage";
+import { UpdateContext } from "../lib/update/UpdateContext";
+import { useProtocolMismatch, useUpdate } from "../lib/update/useUpdate";
 import { useAudioSettings, type AudioSettings } from "../lib/useAudioSettings";
+import { UpdateBar } from "./UpdateBar";
 
 // SP spēles UI (DominoPokerGame + tā atkarības) code-split ar next/dynamic, lai tas nav
 // sākotnējā lobby bundle — lobby paliek viegls/ātri hidratējams. (Smagais ISMCTS bots pats
@@ -110,6 +113,9 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const shellLocale = useLocale(auth);
   const classic = useClassicStack(loadClassicScreen);
   useAccountTheme(auth);
+  const connection = useLiveConnection();
+  const update = useUpdate(connection);
+  const mismatch = useProtocolMismatch(connection, update.checkNow);
 
   // Šķidrais stikls: pielieto iestatījumus (arī vecā "Dark glass" migrāciju) un palaiž
   // lēcas runtime, kas lauž fonu zem VISIEM stikla elementiem (sk. `lib/glass/`).
@@ -137,13 +143,13 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
 
   const shown = shownScreen(reset.token, screen, cupStack.atCupTable, classic.shown);
 
-  // PWA atjaunināšana: klusa auto-pārlāde uz jaunu versiju ir droša TIKAI galvenajā
-  // lobby (SP/MP partijas + paroles atjaunošanas forma dzīvo atmiņā). Citur jaunais
-  // SW tikai parāda soft-promptu (sk. PwaRegister / reloadGate).
-  const shownKind = shown.kind;
+  // A new version loads the page again only where nothing of the player's is lost
+  // (`reloadGate`); a dialog over the lobby holds it by itself (`Dialog`).
+  const place = reloadPlace(shown.kind, mismatch);
   useEffect(() => {
-    setReloadSafe(shownKind === "lobby");
-  }, [shownKind]);
+    reloadGate.setPlace(place);
+    return () => reloadGate.setPlace("unknown");
+  }, [place]);
 
   const startGame = (special: SpSpecial | null, ask: Parameters<SpReward["begin"]>[0]) => {
     audio.play("uiClick");
@@ -154,7 +160,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     setScreen("game");
   };
 
-  return renderScreen(shown, {
+  const drawn = renderScreen(shown, {
     audio,
     auth,
     shellLocale,
@@ -186,6 +192,20 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     },
     onExitGame: () => setScreen("lobby")
   });
+  return (
+    <UpdateContext.Provider value={update}>
+      <UpdateBar stage={update.stage} locale={shellLocale.locale} />
+      {drawn}
+    </UpdateContext.Provider>
+  );
+}
+
+/** The screens that live on the socket: a server with another protocol leaves nothing of them to lose. */
+const ON_THE_SOCKET: ReadonlySet<ScreenKind> = new Set(["mp-lobby", "classic-rooms", "cup-table"]);
+
+/** Whether the page may be loaded again at this screen (see `reloadGate`). */
+function reloadPlace(kind: ScreenKind, mismatch: boolean): Place {
+  return kind === "lobby" || (mismatch && ON_THE_SOCKET.has(kind)) ? "free" : "busy";
 }
 
 /** What the screens are drawn from: the shell's state, and its ways to change it. */

@@ -7,7 +7,7 @@ const settle = async (): Promise<void> => {
   for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
 };
 
-function page(own = "8.4", stored: string | null = null, keeps = true) {
+function page(own = "8.4", stored: readonly string[] = [], keeps = true) {
   const gate = new ReloadGate();
   gate.setPlace("free");
   const reload = vi.fn();
@@ -42,17 +42,25 @@ describe("reloading for another version", () => {
     version.serverIs("8.5");
     await settle();
     expect(reload).toHaveBeenCalledTimes(1);
-    expect(store.value).toBe("8.5");
+    expect(store.value).toEqual(["8.5"]);
   });
 
   it("does not loop when the web server still gives the old build, and reloads for the version after it", async () => {
-    const { version, reload } = page("8.4", "8.5");
+    const { version, reload } = page("8.4", ["8.5"]);
     version.serverIs("8.5");
     await settle();
     expect(reload).not.toHaveBeenCalled();
     version.serverIs("8.6");
     await settle();
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not let two reasons take turns", async () => {
+    const { version, reload } = page("8.4", ["protocol-1", "8.5"]);
+    version.want("protocol-1");
+    version.serverIs("8.5");
+    await settle();
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it("reloads for an older version too: an update can be taken back", async () => {
@@ -103,22 +111,22 @@ describe("reloading for another version", () => {
     version.serverIs("8.5");
     await settle();
     expect(reload).not.toHaveBeenCalled();
-    expect(store.value).toBeNull();
+    expect(store.value).toEqual([]);
     version.serverIs("8.5");
     await settle();
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it("does not reload where nothing can be remembered", async () => {
-    const { version, reload } = page("8.4", null, false);
+    const { version, reload } = page("8.4", [], false);
     version.serverIs("8.5");
     await settle();
     expect(reload).not.toHaveBeenCalled();
   });
 
   it("knows the page came for its version", () => {
-    expect(page("8.5", "8.5").version.cameFor()).toBe("8.5");
-    expect(page("8.4", "8.5").version.cameFor()).toBeNull();
+    expect(page("8.5", ["8.3", "8.5"]).version.cameFor()).toBe("8.5");
+    expect(page("8.4", ["8.5"]).version.cameFor()).toBeNull();
     expect(page("8.4").version.cameFor()).toBeNull();
   });
 });

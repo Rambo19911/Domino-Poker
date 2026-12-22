@@ -10,7 +10,7 @@
   /* Vertikāli SASKAŅOTS ar centrālo logo: lobbyContent ir centrēts lobbyShell
      padding-kastē (96px top / 48px bottom), tāpēc logo centrs ir par (96−48)/2 = 24px
      zem viewport vidus. Apļa centrs jānovieto tieši tur. */
-  top: 50%;
+  top: calc(50% + var(--app-top) / 2);
   right: clamp(20px, 4vw, 64px);
   transform: translateY(calc(var(--lobby-avatar) / -2 + 24px));
   z-index: 2;

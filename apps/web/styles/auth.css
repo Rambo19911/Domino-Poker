@@ -14,7 +14,7 @@
    forma ir flex-kolonna, kas aizpilda šo augstumu → avatāru režģis paplašinās un
    kājene paliek pie apakšas (sk. `.authDialogAuthenticated .authForm` zemāk). */
 .authDialogAuthenticated {
-  height: min(600px, calc(100vh - 40px));
+  height: min(600px, calc(100vh - var(--app-top) - 40px));
   /* `hidden` (ne `auto`): ritināšana dzīvo `.authDialogBody`, lai glass `backdrop-filter`
      elements nekļūst par ritināmu kompozīcijas slāni → nav augšmalas mirgošanas. */
   overflow: hidden;

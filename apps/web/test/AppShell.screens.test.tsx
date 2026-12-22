@@ -36,6 +36,9 @@ const fake = vi.hoisted(() => ({
   fetchOwned: vi.fn(),
   /** The build's Classic Domino switch (NEXT_PUBLIC_CLASSIC_MODE). */
   classic: false,
+  /** The connection's link changes. */
+  link: (_link: string): void => undefined,
+  wantReload: vi.fn(),
   /** How many times the rooms' screen was put on the page: once while it is held. */
   roomsMounts: 0
 }));
@@ -98,7 +101,16 @@ vi.mock("../lib/auth/useAuthUser", () => ({
   })
 }));
 vi.mock("../lib/live/browserConnection", () => ({
-  createBrowserConnection: () => ({ setAuthToken: () => undefined, retry: () => undefined })
+  createBrowserConnection: () => ({
+    setAuthToken: () => undefined,
+    retry: () => undefined,
+    onServerRestart: () => () => undefined,
+    onLink: (listener: (link: string) => void) => {
+      fake.link = listener;
+      return () => undefined;
+    },
+    gameView: () => ({ lastError: { code: "PROTOCOL_VERSION_MISMATCH", message: "" } })
+  })
 }));
 vi.mock("../lib/cup/table/useCupTable", () => ({
   useCupTable: (_cup: unknown, identity: string | null) => {
@@ -198,6 +210,8 @@ vi.mock("../components/DominoPokerGame", () => ({
     );
   }
 }));
+vi.mock("../lib/pwa/versionReload", () => ({ versionReload: { serverIs: () => undefined, want: fake.wantReload, cameFor: () => null } }));
+vi.mock("../lib/update/updateApi", () => ({ fetchUpdateStatus: async () => ({ kind: "absent" }) }));
 vi.mock("../components/cup/table/CupTableScreen", () => ({
   CupTableScreen: () => <div data-testid="screen" data-screen="cup-table" />
 }));
@@ -210,7 +224,7 @@ vi.mock("../components/auth/ResetPasswordScreen", () => ({
 }));
 
 import { AppShell } from "../components/AppShell";
-import { isReloadSafe } from "../lib/pwa/reloadGate";
+import { reloadGate } from "../lib/pwa/reloadGate";
 import { titleLabel } from "../lib/auth/titleLabel";
 import { getAppStrings } from "../lib/i18n";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
@@ -289,7 +303,7 @@ describe("which screen the shell shows", () => {
   it("opens on the lobby, safe to reload, and refreshes the account there", async () => {
     await mount(SIGNED_IN);
     expect(shown().dataset.screen).toBe("lobby");
-    expect(isReloadSafe()).toBe(true);
+    expect(reloadGate.isOpen()).toBe(true);
     expect(fake.refresh).toHaveBeenCalled();
   });
 
@@ -298,10 +312,23 @@ describe("which screen the shell shows", () => {
     await press("multiplayer");
     expect(shown().dataset.screen).toBe("mp-lobby");
     expect(window.sessionStorage.getItem("domino-poker-screen")).toBe("mp-lobby");
-    expect(isReloadSafe()).toBe(false);
+    expect(reloadGate.isOpen()).toBe(false);
     await press("leave multiplayer");
     expect(shown().dataset.screen).toBe("lobby");
     expect(window.sessionStorage.getItem("domino-poker-screen")).toBe("lobby");
+  });
+
+  it("lets the page reload in the multiplayer lobby once the server speaks another protocol, and not in a single-player game", async () => {
+    await mount();
+    await press("multiplayer");
+    await act(async () => fake.link("lost"));
+    expect(reloadGate.isOpen()).toBe(false);
+    await act(async () => fake.link("stopped"));
+    expect(reloadGate.isOpen()).toBe(true);
+    expect(fake.wantReload).toHaveBeenCalledWith(expect.stringMatching(/^protocol-/u));
+    await press("leave multiplayer");
+    await press("play");
+    expect(reloadGate.isOpen()).toBe(false);
   });
 
   it("comes back to the multiplayer lobby when the tab reloads there", async () => {
@@ -321,7 +348,7 @@ describe("which screen the shell shows", () => {
     expect(game.dataset.behaviors).toBe("none");
     expect(game.dataset.player).toBe("You");
     expect(game.dataset.avatar).toBe("false");
-    expect(isReloadSafe()).toBe(false);
+    expect(reloadGate.isOpen()).toBe(false);
     const refreshes = fake.refresh.mock.calls.length;
     await press("back to lobby");
     expect(shown().dataset.screen).toBe("lobby");
@@ -377,7 +404,7 @@ describe("which screen the shell shows", () => {
     expect(shown().dataset.token).toBe("abc+def");
     expect(window.location.hash).toBe("");
     expect(window.location.search).toBe("?from=mail");
-    expect(isReloadSafe()).toBe(false);
+    expect(reloadGate.isOpen()).toBe(false);
     await press("done");
     expect(shown().dataset.screen).toBe("lobby");
   });
@@ -408,7 +435,7 @@ describe("Classic Domino", () => {
     await mount(SIGNED_IN);
     expect(shown().dataset.screen).toBe("lobby");
     expect(shown().dataset.setup).toBe("open");
-    expect(isReloadSafe()).toBe(true);
+    expect(reloadGate.isOpen()).toBe(true);
     await press("play hard");
     expect(shown().dataset.screen).toBe("classic");
     expect(shown().dataset.level).toBe("hard");
@@ -416,7 +443,7 @@ describe("Classic Domino", () => {
     expect(shown().dataset.seed).toBe("null");
     expect(shown().dataset.player).toBe("Marta");
     expect(shown().dataset.avatar).toBe("true");
-    expect(isReloadSafe()).toBe(false);
+    expect(reloadGate.isOpen()).toBe(false);
     await press("leave classic");
     expect(shown().dataset.screen).toBe("lobby");
     expect(shown().dataset.setup).toBe("closed");
@@ -613,7 +640,7 @@ describe("a seat at a Classic table", () => {
     }
     // The same screen all along: the connection it holds was never let go.
     expect(fake.roomsMounts).toBe(1);
-    expect(isReloadSafe()).toBe(false);
+    expect(reloadGate.isOpen()).toBe(false);
   });
 
   it("lets the player go once the server seats them no more: the address is followed again", async () => {
@@ -687,14 +714,14 @@ describe("the cup's tables", () => {
     fake.table = { kind: "table", shown: "seat" };
     const view = await mount(SIGNED_IN);
     expect(shown().dataset.screen).toBe("cup-table");
-    expect(isReloadSafe()).toBe(false);
+    expect(reloadGate.isOpen()).toBe(false);
     expect(window.location.hash).toBe("");
     fake.table = { kind: "none", shown: null };
     await view.become(SIGNED_IN);
     expect(shown().dataset.screen).toBe("lobby");
     expect(shown().dataset.arena).toBe("open");
     expect(window.location.hash).toBe("#cup");
-    expect(isReloadSafe()).toBe(true);
+    expect(reloadGate.isOpen()).toBe(true);
   });
 
   it("leaves an arena already open as it is when the table goes", async () => {

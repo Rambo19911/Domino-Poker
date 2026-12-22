@@ -38,6 +38,7 @@ export interface ConnectionHooks {
   readonly onCupFrame: (frame: unknown) => void;
   readonly onClassicFrame: (frame: unknown) => void;
   readonly onHintResponse: (event: HintGrantedEvent | HintDeniedEvent) => void;
+  readonly onServerRestart: () => void;
 }
 
 /** Makes the game client of one session, signed in with `token` (or as a guest). */
@@ -70,6 +71,7 @@ export class SharedConnection {
   private readonly frameListeners = new Set<Listener<unknown>>();
   private readonly classicListeners = new Set<Listener<unknown>>();
   private readonly hintListeners = new Set<Listener<HintGrantedEvent | HintDeniedEvent>>();
+  private readonly restartListeners = new Set<Listener<void>>();
 
   constructor(createClient: ClientFactory) {
     this.createClient = createClient;
@@ -146,6 +148,11 @@ export class SharedConnection {
     return subscribe(this.hintListeners, listener);
   }
 
+  /** Told when the server closes the socket because it restarts for an update. */
+  onServerRestart(listener: () => void): () => void {
+    return subscribe(this.restartListeners, listener);
+  }
+
   private release(holder: ConnectionHolder): void {
     const left = (this.holds.get(holder) ?? 0) - 1;
     if (left > 0) {
@@ -168,7 +175,8 @@ export class SharedConnection {
         onView: own((view: ClientView) => this.setView(view)),
         onCupFrame: own((frame: unknown) => this.frameListeners.forEach((listener) => listener(frame))),
         onClassicFrame: own((frame: unknown) => this.classicListeners.forEach((listener) => listener(frame))),
-        onHintResponse: own((event: HintGrantedEvent | HintDeniedEvent) => this.hintListeners.forEach((listener) => listener(event)))
+        onHintResponse: own((event: HintGrantedEvent | HintDeniedEvent) => this.hintListeners.forEach((listener) => listener(event))),
+        onServerRestart: own<void>(() => this.restartListeners.forEach((listener) => listener()))
       },
       this.token
     );

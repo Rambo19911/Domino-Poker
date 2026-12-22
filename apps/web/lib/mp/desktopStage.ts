@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { frameTop } from "../appFrame";
+
 /**
  * Desktop (ainavas) MP galda fiksētā skatuve. Atbilstošs sieksts `lib/mobileStage.ts`
  * telefona-portrēta ceļam: 1920×1080 px kaste, mērogota vienmērīgi ar `transform:
@@ -38,7 +40,7 @@ function getStageContainLayout(): StageContainLayout {
   // visualViewport seko iOS Safari joslu rādīšanai/slēpšanai, tāpēc skatuve
   // neielien zem pārlūka joslas mobilajā ainavā; fallback uz innerWidth/Height.
   const vw = window.visualViewport?.width ?? window.innerWidth;
-  const vh = window.visualViewport?.height ?? window.innerHeight;
+  const vh = (window.visualViewport?.height ?? window.innerHeight) - frameTop();
   const scale = Math.min(vw / CANVAS_WIDTH, vh / CANVAS_HEIGHT);
   return {
     scale,

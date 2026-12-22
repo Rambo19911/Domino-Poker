@@ -12,7 +12,7 @@
   --cup-dock-wheel-x: 32px;
   --cup-dock-wheel-y: 32px;
   position: fixed;
-  inset: 0;
+  inset: var(--app-top) 0 0;
   min-height: 0;
   padding: 0;
   overflow: hidden;

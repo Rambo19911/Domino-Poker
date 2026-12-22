@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { frameTop } from "../../lib/appFrame";
 import { PHONE_PORTRAIT_QUERY } from "../../lib/mobileStage";
 
 export interface TableViewport {
@@ -13,12 +14,12 @@ export interface TableViewport {
 
 function measure(): TableViewport {
   const width = window.visualViewport?.width ?? window.innerWidth;
-  const height = window.visualViewport?.height ?? window.innerHeight;
+  const height = (window.visualViewport?.height ?? window.innerHeight) - frameTop();
   return { width, height, phone: window.matchMedia(PHONE_PORTRAIT_QUERY).matches };
 }
 
 /**
- * The window the Classic table fills. Measured when the table first draws (it only
+ * The part of the window the Classic table fills. Measured when the table first draws (it only
  * ever draws in the browser, after the lobby), so a phone never draws the computer
  * table first and throws it away; then on every resize and turn.
  */
