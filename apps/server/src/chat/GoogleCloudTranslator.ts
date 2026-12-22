@@ -23,8 +23,9 @@ export class GoogleCloudTranslator implements TextTranslator {
     const [response] = await this.client.translateText({
       parent: this.parent,
       contents: [input.text],
-      mimeType: "text/plain",
-      targetLanguageCode: input.targetLanguage
+      mimeType: input.mimeType ?? "text/plain",
+      targetLanguageCode: input.targetLanguage,
+      ...(input.sourceLanguage === undefined ? {} : { sourceLanguageCode: input.sourceLanguage })
     });
     const translation = response.translations?.[0];
     return {

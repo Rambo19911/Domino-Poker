@@ -1,6 +1,10 @@
 export interface TranslateTextInput {
   readonly text: string;
   readonly targetLanguage: string;
+  /** Left out, the translator finds out the language by itself. */
+  readonly sourceLanguage?: string;
+  /** `text/html` keeps tags, and what stands in `translate="no"`; `text/plain` if left out. */
+  readonly mimeType?: "text/plain" | "text/html";
 }
 
 export interface TranslateTextOutput {
