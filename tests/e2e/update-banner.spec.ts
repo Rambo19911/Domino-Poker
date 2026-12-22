@@ -59,8 +59,8 @@ async function expectClear(page: Page): Promise<void> {
     const name = `${size.width}×${size.height}`;
     await expect.poll(() => underTheBar(page), { message: name }).toEqual([]);
     await expect.poll(() => outOfTheWindow(page), { message: name }).toEqual([]);
-    // One line; two on the smallest phone.
-    expect((await bar(page).boundingBox())!.height, name).toBeLessThanOrEqual(size.width < 360 ? 54 : 38);
+    // One line; two on the smallest phone. Asked again: the phone's styles come a moment after its size.
+    await expect.poll(async () => (await bar(page).boundingBox())!.height, { message: name }).toBeLessThanOrEqual(size.width < 360 ? 54 : 38);
   }
 }
 

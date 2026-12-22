@@ -111,12 +111,14 @@ export async function mockUpdate(page: Page, setup: { readonly place?: Place; re
       const json = (status: number, body: unknown) =>
         route.fulfill({ status, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify(body) });
       if (path === "/update/status") {
+        // What the server was when it was asked, not what the test has made of it since.
+        const { status } = world;
         world.asked += 1;
-        if (world.status === "down") return route.abort("connectionrefused");
-        if (world.status === "old") return json(404, { error: "not_found" });
+        if (status === "down") return route.abort("connectionrefused");
+        if (status === "old") return json(404, { error: "not_found" });
         // A page on its way to a new load has no clock to read.
         const now = await page.evaluate(() => Date.now()).catch(() => Date.now());
-        return json(200, { ...world.status, serverNow: now + world.clockAheadMs });
+        return json(200, { ...status, serverNow: now + world.clockAheadMs });
       }
       if (setup.over === "cup") return route.fallback();
       if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
