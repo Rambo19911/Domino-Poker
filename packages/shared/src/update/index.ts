@@ -122,3 +122,5 @@ export const updateResultSchema = z.object({
   previousVersion: versionSchema.nullable()
 });
 export type UpdateResult = z.infer<typeof updateResultSchema>;
+
+export * from "./releaseNotes.js";
