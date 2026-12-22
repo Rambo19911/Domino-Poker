@@ -47,6 +47,8 @@ export interface CupModule {
   readonly admin: CupAdmin;
   /** Whether the account's name may not change now: it is still in a cup that runs (decision 29). */
   nameFrozen(userId: string): Promise<boolean>;
+  /** Whether a cup is in check-in or running now. */
+  inPlay(): Promise<boolean>;
   /** Stops the wake loop, the live topics and the tables, and closes the cup's database connections. */
   stop(): Promise<void>;
 }
@@ -127,6 +129,7 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
       trustProxy: options.trustProxy
     }),
     nameFrozen: async (userId) => (await store.entriesNotOver(userId)).some((entry) => sharedCup.nameFrozen(entry.cupState, entry.entryState)),
+    inPlay: async () => (await store.play.cupsInPlay()).some(({ cup: { state } }) => state === "check_in" || state === "running"),
     stop: async () => {
       stopLive();
       await cup.stop();

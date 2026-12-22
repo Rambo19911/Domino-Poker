@@ -56,6 +56,10 @@ import { PostgresStorage } from "./storage/PostgresStorage.js";
 import { openStorage } from "./storage/index.js";
 import { SystemTurnTimerScheduler } from "./timers/SystemTurnTimerScheduler.js";
 import { StoreService } from "./store/StoreService.js";
+import { runningVersion } from "./update/runningVersion.js";
+import { UpdateFiles } from "./update/UpdateFiles.js";
+import { createUpdateStatusHandler } from "./update/updateRoutes.js";
+import { UpdateService } from "./update/UpdateService.js";
 import { MatchPayoutService } from "./wallet/MatchPayoutService.js";
 import { WalletService } from "./wallet/WalletService.js";
 import { isEntryHoldStore } from "./storage/EntryHoldStore.js";
@@ -296,6 +300,7 @@ const rooms = new RoomManager({
     payouts?.matchStarted(record);
     // Statistika: kešo reģistrēto cilvēku sastāvu MP bid-accuracy uzkrāšanai.
     mpStats?.matchStarted(record);
+    updates.nudge();
   },
   onMatchEvents: (events) => {
     persistence.events(events);
@@ -317,6 +322,7 @@ const rooms = new RoomManager({
         })
         .catch((error: unknown) => console.error("[payout] settlement failed:", error));
     }
+    updates.nudge();
   },
   onPlayerForfeited: (matchId, corePlayerId) => {
     outcomes.playerForfeited(matchId, corePlayerId);
@@ -328,6 +334,7 @@ const rooms = new RoomManager({
     payouts?.matchAbandoned(matchId);
     // Statistika: bez GAME_OVER nav autoritatīvas vietas → aizmirst (nepersistē).
     mpStats?.forget(matchId);
+    updates.nudge();
   },
   // Pirms-spēles atskaite uz galda, lai lēnāki klienti paspēj ielādēt galdu
   // pirms sākas solījumi (sk. RoomManager.startGame / GAME_STARTING).
@@ -391,6 +398,7 @@ const router = new CoreMessageRouter({
   rooms,
   chat,
   lobbyStateDebounceMs: config.lobbyStateDebounceMs,
+  mayStartGame: () => updates.mayStartGame(),
   ...(roomOwnership ? { roomOwnership } : {}),
   // Fāze 3: maksas istabu dalības maksas debets/refunds (entry/join/leave/delete/TTL).
   ...(wallet ? { wallet } : {})
@@ -505,6 +513,8 @@ const classicModule = mountClassic({
   chatFilter: filterChatText,
   // J19 (07, "Vienlaicīgums"): Classic only asks; MP and the cup are not changed.
   busyElsewhere: (person) => rooms.roomOf(person.clientId) !== undefined || (person.userId !== undefined && cupModule?.tables.isSeated(person.userId) === true),
+  mayStartGame: () => updates.mayStartGame(),
+  matchChanged: () => updates.nudge(),
   avatarOf: (link) => (link.userId === undefined ? null : (gateway.getSeatProfile(link.clientId)?.avatar ?? null)),
   webOrigins: config.webOrigins,
   dev: config.nodeEnv !== "production",
@@ -524,6 +534,24 @@ const releaseNotesHandler = mountReleaseNotes({
   dev: config.nodeEnv !== "production",
   trustProxy: config.trustProxy
 });
+
+// The server's part of an update. Without UPDATE_DIR it sleeps: it knows the version and allows every game.
+const logUpdate = (line: string): void => console.error(line);
+const updateMailTo = config.admin.email ?? config.email.contactTo;
+const updates = new UpdateService({
+  files: config.update.dir === undefined ? undefined : new UpdateFiles(config.update.dir, logUpdate),
+  version: runningVersion(logUpdate),
+  times: config.update,
+  clock,
+  activeHumans: () => rooms.playingHumans() + (classicModule?.rooms.playingHumans() ?? 0) + (cupModule?.tables.playingHumans() ?? 0),
+  blackout: async () => (await cupModule?.inPlay()) ?? false,
+  mailAdmin:
+    emailSender !== undefined && updateMailTo !== undefined
+      ? (subject, text) => emailSender.sendAdminNotice(updateMailTo, subject, text)
+      : undefined,
+  log: logUpdate
+});
+await updates.start();
 
 const server = createHealthHttpServer({
   connectionCount: () => gateway.onlineCount(),
@@ -671,6 +699,13 @@ const server = createHealthHttpServer({
           })
         ]
       : []),
+    createUpdateStatusHandler({
+      status: () => updates.status(),
+      webOrigins: config.webOrigins,
+      clock,
+      dev: config.nodeEnv !== "production",
+      trustProxy: config.trustProxy
+    }),
     ...(cupModule ? [cupModule.handler] : []),
     ...(classicModule ? [classicModule.handler] : []),
     ...(releaseNotesHandler ? [releaseNotesHandler] : []),

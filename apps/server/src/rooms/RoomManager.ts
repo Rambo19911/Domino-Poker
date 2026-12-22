@@ -490,6 +490,16 @@ export class RoomManager {
     this.disposeRoom(roomId);
   }
 
+  /** People at matches that are on, disconnected ones included. A match without people does not count. */
+  playingHumans(): number {
+    return [...this.engines.keys()].reduce((sum, roomId) => sum + this.getSeatedHumans(roomId).length, 0);
+  }
+
+  /** Whether the room is one people can still be in; `false` once it is over, or if this process never had it. */
+  isOpen(roomId: string): boolean {
+    return this.lobby.hasRoom(roomId) && this.lobby.getRoom(roomId).status !== "DESTROYED";
+  }
+
   /** Vai istaba eksistē šajā procesā (jebkurā fāzē). */
   hasRoom(roomId: string): boolean {
     return this.lobby.hasRoom(roomId);

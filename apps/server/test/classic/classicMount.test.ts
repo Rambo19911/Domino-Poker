@@ -32,6 +32,8 @@ const common = {
   botPaceMs: 800,
   busyElsewhere: () => false,
   avatarOf: () => null,
+  mayStartGame: () => true,
+  matchChanged: () => undefined,
   webOrigins: ["http://localhost:3000"],
   dev: false,
   trustProxy: false

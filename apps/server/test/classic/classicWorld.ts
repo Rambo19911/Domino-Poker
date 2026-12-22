@@ -315,6 +315,9 @@ export interface WorldOptions {
   readonly tables?: "scripted" | "live";
   /** The seed of each match, in order; `seed` for every one if not given. */
   readonly seeds?: () => string;
+  /** Default: always. */
+  readonly mayStartGame?: () => boolean;
+  readonly matchChanged?: () => void;
 }
 
 export class ClassicWorld {
@@ -346,6 +349,8 @@ export class ClassicWorld {
         return this.live;
       },
       busyElsewhere: (person) => this.busy.has(person.userId ?? person.clientId),
+      mayStartGame: options.mayStartGame ?? (() => true),
+      matchChanged: options.matchChanged ?? (() => undefined),
       newRoomId: () => `00000000-0000-4000-8000-${String((this.roomIds += 1)).padStart(12, "0")}`,
       newSeed: options.seeds ?? (() => "seed"),
       log: (line) => this.logged.push(line)

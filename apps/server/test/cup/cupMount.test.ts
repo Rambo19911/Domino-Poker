@@ -290,6 +290,25 @@ describeIfPostgres("CUP_MODE on PostgreSQL", () => {
     }
   });
 
+  it("on: the module tells whether a cup is on: from check-in to its end, whatever else is due", async () => {
+    const module = mountCup({ ...options("on"), startLoop: () => ({ kick: () => undefined, stop: () => Promise.resolve() }) });
+    if (module === undefined) throw new Error("the module was not mounted");
+    try {
+      await world.schema.sql.query(
+        `INSERT INTO cups (id, game, local_start, tz, starts_at, state, entry_fee, guarantee)
+         VALUES ('cup-2026-W50', 'poker', 'local', 'Europe/Riga', 300, 'registration', 100, 1000)`
+      );
+      const seen: Record<string, boolean> = {};
+      for (const state of ["registration", "check_in", "running", "finished", "paid"]) {
+        await world.schema.sql.query(`UPDATE cups SET state = $1::text, stage_idx = CASE WHEN $1::text = 'running' THEN 0 END, seed = CASE WHEN $1::text = 'registration' THEN NULL ELSE 'aa' END, seed_commit = CASE WHEN $1::text = 'registration' THEN NULL ELSE 'bb' END`, [state]);
+        seen[state] = await module.inPlay();
+      }
+      expect(seen).toEqual({ registration: false, check_in: true, running: true, finished: false, paid: false });
+    } finally {
+      await module.stop();
+    }
+  });
+
   it("on: the wake loop is given the service's wake, which creates the cup, and the route answers", async () => {
     const wakes: (() => Promise<void>)[] = [];
     const stopLoop = vi.fn(() => Promise.resolve());

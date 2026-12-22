@@ -57,10 +57,20 @@ export interface ClassicRoomsDeps {
   readonly chatFilter?: ((text: string) => string) | undefined;
   /** J19: the person plays in an MP room or a cup match now. */
   readonly busyElsewhere: (person: Person) => boolean;
+  /**
+   * Whether a new match may be made ready now; not while an update comes. A
+   * countdown that already runs still starts its match.
+   */
+  readonly mayStartGame: () => boolean;
+  /** A match started or is over, and `playingHumans` counts it so. */
+  readonly matchChanged: () => void;
   readonly newRoomId: () => string;
   readonly newSeed: () => string;
   readonly log: (line: string) => void;
 }
+
+/** What brings a match nearer. The rest of the commands only undo. */
+const TOWARDS_A_MATCH: readonly Command["type"][] = ["SIT", "ADD_BOT", "PLAY_AGAIN"];
 
 type Handlers = { readonly [K in Action["kind"]]: (cell: RoomCell, prev: Room, action: Extract<Action, { readonly kind: K }>) => Promise<void> | void };
 
@@ -247,6 +257,12 @@ export class ClassicRooms {
     return this.cells.has(roomId);
   }
 
+  /** People at matches that are on, disconnected ones included. */
+  playingHumans(): number {
+    const seats = [...this.cells.values()].flatMap(({ room }) => (room.state === "PLAYING" ? room.seats : []));
+    return seats.filter((seat) => seat.kind === "human").length;
+  }
+
   /** Settles once no room has a task queued and no debit is under way. */
   async idle(): Promise<void> {
     for (;;) {
@@ -277,7 +293,7 @@ export class ClassicRooms {
       // Nobody is left to hear the answer, and a seat taken now would be left at once.
       return undefined;
     }
-    const refusal = command.type === "SIT" ? this.whyNotSit(person, cell.id) : undefined;
+    const refusal = this.whyNotCommand(person, cell.id, command.type);
     if (refusal !== undefined) {
       this.tell(playerId, refusal, cell.id);
       return undefined;
@@ -295,7 +311,17 @@ export class ClassicRooms {
     return { next: step.room, actions: planEffects(step.effects, ended, (matchId) => cell.matchEntries.get(matchId) ?? []) };
   }
 
+  private whyNotCommand(person: Person, roomId: string, type: Command["type"]): classic.ClassicErrorCode | undefined {
+    if (TOWARDS_A_MATCH.includes(type) && !this.deps.mayStartGame()) {
+      return "wrong_state";
+    }
+    return type === "SIT" ? this.whyNotSit(person, roomId) : undefined;
+  }
+
   private whyNotCreate(person: Person): classic.ClassicErrorCode | undefined {
+    if (!this.deps.mayStartGame()) {
+      return "wrong_state";
+    }
     if (this.index.seatOf(person.player.id) !== undefined) {
       return "already_seated";
     }
@@ -317,6 +343,9 @@ export class ClassicRooms {
   // ---- carrying out ----
 
   private async carryOut(cell: RoomCell, prev: Room, actions: readonly Action[]): Promise<void> {
+    if ((prev.state === "PLAYING") !== (cell.room.state === "PLAYING")) {
+      this.deps.matchChanged();
+    }
     for (const action of actions) {
       try {
         await (this.handlers[action.kind] as (cell: RoomCell, prev: Room, action: Action) => Promise<void> | void)(cell, prev, action);

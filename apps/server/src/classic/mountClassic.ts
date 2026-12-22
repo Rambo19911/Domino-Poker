@@ -53,6 +53,10 @@ export interface MountClassicOptions {
   readonly chatFilter?: ((text: string) => string) | undefined;
   /** J19: the person plays in an MP room or a cup match now. */
   readonly busyElsewhere: (person: Person) => boolean;
+  /** Whether a new match may be made ready now; not while an update comes. */
+  readonly mayStartGame: () => boolean;
+  /** A match started or is over. */
+  readonly matchChanged: () => void;
   /** The avatar shown for the connection's person; `null` for a guest. */
   readonly avatarOf: (link: ExtensionLink) => string | null;
   /** The routes' CORS origins, as the other routes'. */
@@ -89,6 +93,8 @@ export function mountClassic(options: MountClassicOptions): ClassicModule | unde
       }),
     chatFilter: options.chatFilter,
     busyElsewhere: options.busyElsewhere,
+    mayStartGame: options.mayStartGame,
+    matchChanged: options.matchChanged,
     newRoomId: randomUUID,
     newSeed: () => randomBytes(16).toString("hex"),
     log

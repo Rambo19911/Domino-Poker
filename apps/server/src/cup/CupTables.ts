@@ -190,6 +190,11 @@ export class CupTables implements GatewayExtension {
     return this.tables.size;
   }
 
+  /** How many people have a seat at a live table, connected or not. */
+  playingHumans(): number {
+    return this.tableOf.size;
+  }
+
   /** Whether the account has a seat at a live table: it plays in the cup now (Classic's J19 asks this). */
   isSeated(userId: string): boolean {
     return this.tableOf.has(userId);

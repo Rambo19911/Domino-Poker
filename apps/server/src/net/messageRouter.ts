@@ -127,6 +127,8 @@ export interface CoreMessageRouterOptions {
    * (1000+) neveidotos fanout pārslodze (O(izmaiņas × klienti) → OOM aizsardzība).
    */
   readonly lobbyStateDebounceMs?: number;
+  /** Whether a new match may start now; not while an update comes. Default: always. */
+  readonly mayStartGame?: () => boolean;
 }
 
 /**
@@ -151,6 +153,7 @@ export class CoreMessageRouter implements MessageRouter {
   private readonly wallet: RouterWallet | undefined;
   private readonly createEntryId: () => string;
   private readonly lobbyStateDebounceMs: number;
+  private readonly mayStartGame: () => boolean;
   /** Gaidošā debounce flush (ja kāda) + pēdējais hub LOBBY_STATE izsūtīšanai. */
   private lobbyFlushTimer: ReturnType<typeof setTimeout> | undefined;
   private pendingLobbyHub: GatewayHub | undefined;
@@ -177,6 +180,7 @@ export class CoreMessageRouter implements MessageRouter {
     this.wallet = options.wallet;
     this.createEntryId = options.createEntryId ?? (() => randomUUID());
     this.lobbyStateDebounceMs = Math.max(0, options.lobbyStateDebounceMs ?? 0);
+    this.mayStartGame = options.mayStartGame ?? (() => true);
   }
 
   route(ctx: RouteContext, message: PostHandshakeMessage): MaybePromise<void> {
@@ -433,7 +437,10 @@ export class CoreMessageRouter implements MessageRouter {
 
   private handleLeaveRoom(ctx: RouteContext): MaybePromise<void> {
     return this.guard(ctx, () => {
-      const roomId = this.requireCurrentRoom(ctx);
+      const roomId = this.rooms.roomOf(ctx.identity.playerId);
+      if (roomId === undefined) {
+        throw roomGone();
+      }
       // Spēles laikā "Exit" = forfeit (sēdvieta → bots / istabu iznīcina); citādi
       // parastā WAITING pamešana. Maksas WAITING sēdvietai → refunds (Fāze 3).
       // Validācija/mutācija notiek sinhroni (kļūdas piegādā sinhroni); refunds seko.
@@ -527,6 +534,10 @@ export class CoreMessageRouter implements MessageRouter {
   private handleStartGame(ctx: RouteContext): MaybePromise<void> {
     return this.guard(ctx, () => {
       const roomId = this.requireCurrentRoom(ctx);
+      if (!this.mayStartGame()) {
+        // The clients that are already open show this text as it is.
+        throw new LobbyError("FORBIDDEN", "An update is coming. New games start after it.");
+      }
       return this.withOwnedRoom(ctx, roomId, () => {
         const { room, startsAt } = this.rooms.startGame(ctx.identity.playerId);
         this.pushRoomView(ctx.hub, room.id);
@@ -827,6 +838,9 @@ export class CoreMessageRouter implements MessageRouter {
 
   private requireMembership(ctx: RouteContext, roomId: string): void {
     if (this.rooms.roomOf(ctx.identity.playerId) !== roomId) {
+      if (!this.rooms.isOpen(roomId)) {
+        throw roomGone();
+      }
       throw new LobbyError("FORBIDDEN", `Player is not a member of room ${roomId}.`);
     }
   }
@@ -1316,6 +1330,14 @@ export class CoreMessageRouter implements MessageRouter {
       hub.sendToPlayer(human.clientId, { type: "ROOM_JOINED", room });
     }
   }
+}
+
+/**
+ * The answer to someone who still sees a room this server does not have: it is over,
+ * or it went with the process before. Their client can go back to the lobby on it.
+ */
+function roomGone(): LobbyError {
+  return new LobbyError("ROOM_NOT_FOUND", "This room no longer exists.");
 }
 
 /**
