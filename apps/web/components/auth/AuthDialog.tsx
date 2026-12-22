@@ -19,6 +19,8 @@ import { cupTexts } from "../../lib/cup/texts";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 import { TextField } from "../ui/TextField";
+import { NewPasswordField } from "./NewPasswordField";
+import { PasswordField } from "./PasswordField";
 import { StatisticsPanel } from "./StatisticsPanel";
 import type { AuthStatus } from "../../lib/auth/useAuthUser";
 import { emailLocale, type AppStrings, type Locale } from "../../lib/i18n";
@@ -497,16 +499,11 @@ function CredentialsForm({
         required
         hint={withEmail ? t.usernameHint : undefined}
       />
-      <TextField
-        label={t.password}
-        type="password"
-        autoComplete={withEmail ? "new-password" : "current-password"}
-        value={password}
-        maxLength={200}
-        onChange={(event) => setPassword(event.currentTarget.value)}
-        required
-        hint={withEmail ? t.passwordHint : undefined}
-      />
+      {withEmail ? (
+        <NewPasswordField labels={t} label={t.password} value={password} onChange={setPassword} />
+      ) : (
+        <PasswordField labels={t} label={t.password} autoComplete="current-password" value={password} onChange={setPassword} />
+      )}
       {withEmail ? (
         <TextField
           label={t.email}
@@ -518,11 +515,9 @@ function CredentialsForm({
           required
         />
       ) : null}
-      <div className="dialogActions">
-        <button className="mpPrimaryButton" type="submit" disabled={busy}>
-          {submitLabel}
-        </button>
-      </div>
+      <button className="primaryButton authSubmit" type="submit" disabled={busy}>
+        {submitLabel}
+      </button>
     </form>
   );
 }

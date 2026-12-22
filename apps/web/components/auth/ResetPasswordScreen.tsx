@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { apiResetPassword } from "../../lib/auth/authApi";
 import type { AppStrings } from "../../lib/i18n";
-import { TextField } from "../ui/TextField";
+import { NewPasswordField } from "./NewPasswordField";
 
 /**
  * Paroles atjaunošanas ekrāns (Fāze 5). Atvērts no e-pasta linka — `AppShell` izlasa
@@ -30,7 +30,7 @@ export function ResetPasswordScreen({
 
   return (
     <main className="lobbyShell">
-      <section className="authResetScreen" aria-labelledby="reset-title">
+      <section className="authResetScreen glass glass-strong" aria-labelledby="reset-title">
         <h1 id="reset-title" className="authResetTitle">{t.resetPasswordTitle}</h1>
 
         {done ? (
@@ -76,16 +76,7 @@ export function ResetPasswordScreen({
             {error !== null ? (
               <p className="authError" role="alert">{error}</p>
             ) : null}
-            <TextField
-              label={t.newPassword}
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              maxLength={200}
-              onChange={(event) => setPassword(event.currentTarget.value)}
-              required
-              hint={t.passwordHint}
-            />
+            <NewPasswordField labels={t} label={t.newPassword} value={password} onChange={setPassword} />
             <div className="dialogActions authProfileActions">
               <button className="textButton" type="button" onClick={onDone} disabled={busy}>
                 {t.backToLogin}

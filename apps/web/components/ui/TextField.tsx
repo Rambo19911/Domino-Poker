@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import type { InputHTMLAttributes } from "react";
+import type { InputHTMLAttributes, ReactNode } from "react";
 
 export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id"> {
   /** Redzams lauka nosaukums (saistīts ar `<input>` caur `htmlFor`/`id`). Ja nav —
@@ -12,6 +12,8 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   readonly hint?: string | undefined;
   /** Kļūdas teksts — uzstāda `aria-invalid`, sarkanu malu un aizvieto hint. */
   readonly error?: string | undefined;
+  /** Vadīkla lauka labajā malā (piem. paroles acs); lauks tai atstāj vietu. */
+  readonly trailing?: ReactNode;
 }
 
 /**
@@ -21,13 +23,14 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
  * balstītā izskatā ar `:focus-visible` gredzenu un kļūdas stāvokli.
  *
  * Pieejamība: `useId` saista `label`↔`input` un `input`↔`hint`/`error`
- * (`aria-describedby`); `error` uzstāda `aria-invalid`. Šaura API — bez adornment
- * ikonām, maskēšanas vai validācijas loģikas (tā paliek izsaucējā).
+ * (`aria-describedby`); `error` uzstāda `aria-invalid`. Šaura API — bez maskēšanas
+ * vai validācijas loģikas (tā paliek izsaucējā).
  */
 export function TextField({
   label,
   hint,
   error,
+  trailing,
   type = "text",
   className,
   disabled = false,
@@ -48,15 +51,18 @@ export function TextField({
           {label}
         </label>
       ) : null}
-      <input
-        {...rest}
-        id={inputId}
-        type={type}
-        className="uiFieldInput"
-        disabled={disabled}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedById}
-      />
+      <div className="uiFieldBox" data-trailing={trailing === undefined ? undefined : ""}>
+        <input
+          {...rest}
+          id={inputId}
+          type={type}
+          className="uiFieldInput"
+          disabled={disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedById}
+        />
+        {trailing}
+      </div>
       {error ? (
         <small id={errorId} className="uiFieldError">
           {error}

@@ -60,7 +60,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  margin-top: 10px;
+  margin-top: 16px;
 }
 /* Auth lauki lieto `TextField` primitīvu (.uiField*); lauku stils dzīvo
    ui-text-field.css. Šeit paliek tikai auth-specifiskie formas elementi. */
@@ -88,9 +88,64 @@
   text-align: left;
 }
 .authForgotLink {
-  margin-top: 10px;
-  align-self: center;
+  display: block;
+  margin: 6px auto 0;
   font-size: 13px;
+}
+/* The one thing the form does, over its whole width. */
+.authSubmit {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+  font-size: 16px;
+}
+
+/* ---- Paroles stiprums: indikatorpapīra strēmele (NewPasswordField) ---- */
+.litmusField {
+  display: grid;
+  gap: 8px;
+}
+.litmusStrip {
+  display: block;
+  width: 100%;
+  pointer-events: none;
+}
+.litmusFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--font-size-xs);
+}
+.litmusSigns {
+  display: flex;
+  gap: 6px;
+}
+.litmusSigns i {
+  padding: 2px 8px;
+  border: 1px solid rgb(var(--text-primary-rgb) / 0.22);
+  border-radius: var(--radius-pill);
+  color: rgb(var(--text-primary-rgb) / 0.66);
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.4;
+  transition:
+    color var(--motion-slow) var(--ease-standard),
+    border-color var(--motion-slow) var(--ease-standard),
+    background-color var(--motion-slow) var(--ease-standard);
+}
+.litmusSigns i[data-met] {
+  border-color: rgb(var(--litmus-rgb) / 0.75);
+  background: rgb(var(--litmus-rgb) / 0.16);
+  color: var(--text-primary);
+}
+.litmusLevel {
+  color: rgb(var(--litmus-rgb));
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+.litmusLevel[data-empty] {
+  color: var(--text-secondary);
 }
 .authResetScreen {
   display: flex;
@@ -99,9 +154,7 @@
   width: min(420px, 92vw);
   margin: auto;
   padding: 28px 26px;
-  border: 1.5px solid rgb(var(--primary-rgb) / 0.4);
   border-radius: 18px;
-  background: rgb(var(--overlay-rgb) / 0.85);
 }
 .authResetTitle {
   margin: 0;
@@ -190,6 +243,9 @@
 }
 .authProfileActions {
   justify-content: space-between;
+}
+.authProfileActions > button {
+  padding-inline: 14px;
 }
 
 /* ---- Personalizācija (krāsu tēmas) ---- */

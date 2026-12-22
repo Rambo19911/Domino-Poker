@@ -10,21 +10,77 @@
 
 .uiFieldLabel {
   font-size: var(--font-size-sm);
-  color: var(--text-secondary);
+  font-weight: var(--weight-medium);
+  color: rgb(var(--text-primary-rgb) / 0.82);
+}
+
+.uiFieldBox {
+  position: relative;
 }
 
 .uiFieldInput {
   width: 100%;
-  height: 40px;
-  padding: 0 var(--space-3);
-  border: 1.5px solid rgb(var(--primary-rgb) / 0.5);
-  border-radius: var(--radius-md);
-  background: rgb(var(--overlay-rgb) / 0.25);
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid rgb(var(--text-primary-rgb) / 0.2);
+  border-radius: var(--radius-lg);
+  /* Set into the glass: dark enough to read on, whatever is behind the dialog. */
+  background: rgb(var(--shadow-rgb) / 0.42);
+  box-shadow: inset 0 1px 3px rgb(var(--shadow-rgb) / 0.4);
   color: var(--text-primary);
   font-size: var(--font-size-md);
   transition:
     border-color var(--motion-base) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+.uiFieldBox[data-trailing] .uiFieldInput {
+  padding-right: 50px;
+}
+
+.uiFieldInput:hover:not(:disabled) {
+  border-color: rgb(var(--primary-rgb) / 0.55);
+}
+
+/* The browser's own fill keeps the field's colours. */
+.uiFieldInput:autofill {
+  -webkit-text-fill-color: var(--text-primary);
+  caret-color: var(--text-primary);
+  box-shadow: inset 0 0 0 100px color-mix(in srgb, var(--primary) 16%, var(--overlay));
+}
+
+.uiFieldEye {
+  position: absolute;
+  inset: 3px 3px 3px auto;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.uiFieldEye:hover,
+.uiFieldEye[aria-pressed="true"] {
+  color: var(--primary);
+}
+
+.uiFieldEye:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.uiFieldEye svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .uiFieldInput::placeholder {
@@ -34,7 +90,9 @@
 .uiFieldInput:focus-visible {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgb(var(--primary-rgb) / 0.4);
+  box-shadow:
+    0 0 0 3px rgb(var(--primary-rgb) / 0.28),
+    0 0 22px rgb(var(--primary-rgb) / 0.16);
 }
 
 .uiFieldInput:disabled {
@@ -53,7 +111,7 @@
 /* ── Palīg-/kļūdas teksts ────────────────────────────────────────────────────── */
 .uiFieldHint {
   font-size: var(--font-size-xs);
-  color: var(--text-secondary);
+  color: rgb(var(--text-primary-rgb) / 0.72);
 }
 
 .uiFieldError {
