@@ -75,6 +75,8 @@ export const pl = {
   turnOn: "Włącz",
 
   uniformTiles: "Jednakowy wygląd kostek",
+  tableEffects: "Efekty na stole",
+  screenShake: "Wstrząsy ekranu",
 
   forge: "Wykuj · {price}",
   vaultStandard: "Standard",

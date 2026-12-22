@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SlamMoment } from "../../lib/slam/moment";
 import { SlamPlayer, type SlamPlay } from "../../lib/slam/player";
+import { screenShake, tableEffects } from "../../lib/tableEffects";
 import { holdClock, moved, setTable, styles, stubPen, stubPlaces, tile, wantMotion } from "./table";
 
 const ACE: SlamMoment = { power: 0.4, shake: "none", reach: "trick" };
@@ -41,6 +42,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  tableEffects.set(true);
+  screenShake.set(true);
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -239,4 +242,33 @@ describe("for who wants less motion", () => {
     expect(cues).toEqual(["landed"]);
     expect(pen.drawn()).toBe(0);
   });
+});
+
+describe("for who has turned the effects off", () => {
+  beforeEach(() => tableEffects.set(false));
+
+  it.each([["a slam", DECIDER], ["a plain tile", null]])("%s is only laid down: it is heard at once, and nothing moves or is drawn", (_, moment) => {
+    const { play, cues, canvas } = open({ trick: 2 });
+    const before = styles();
+    play({ moment });
+    expect(cues).toEqual(["landed"]);
+    expect([styles(), canvas.dataset.on, pen.drawn(), vi.getTimerCount()]).toEqual([before, undefined, 0, 0]);
+  });
+
+  it("a tile is heard at once also while the table still shows the trick before", () => {
+    const { play, cues } = open({ trick: 4 });
+    play({ nth: 1 });
+    expect(cues).toEqual(["landed"]);
+  });
+});
+
+it("for who has turned the shake off, a slam has all but the shake", () => {
+  screenShake.set(false);
+  const { play } = open({ trick: 2 });
+  play({ moment: DECIDER });
+  vi.advanceTimersByTime(STRIKE_AT);
+  expect(pen.drawn()).toBeGreaterThan(200);
+  const seen = watch(1500, () => ({ stage: document.querySelector<HTMLElement>(".fixedStage")!.style.getPropertyValue("translate"), other: moved("other") }));
+  expect(seen.filter(({ stage }) => stage !== "")).toEqual([]);
+  expect(Math.max(...seen.map(({ other }) => other))).toBeGreaterThan(2);
 });

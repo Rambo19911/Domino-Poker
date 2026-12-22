@@ -1,11 +1,14 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { Component, useLayoutEffect, useRef, type RefObject } from "react";
 
 import type { TableMoment } from "../lib/audio/tableMoment";
 import { CATCH_UP_MS } from "../lib/audio/useTableSounds";
-import { SlamPlayer, type SlamCue, type SlamPlay } from "../lib/slam/player";
+import type { Point } from "../lib/slam/geometry";
+import { isThrown, SlamPlayer, type SlamCue, type TablePlay } from "../lib/slam/player";
 import { tableEvents } from "../lib/slam/tableEvents";
+import { stagePlaces, tableTiles } from "../lib/slam/tableTiles";
+import { screenShake, tableEffects } from "../lib/tableEffects";
 
 /**
  * The effects of a table's tiles, drawn over it. It stands beside the table on the
@@ -24,15 +27,49 @@ export function SlamEffect({
   onCue
 }: {
   readonly moment: TableMoment | null;
-  readonly play: SlamPlay | null;
+  readonly play: TablePlay | null;
   readonly live: boolean;
   readonly onCue: (cue: SlamCue) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const flash = useRef<HTMLDivElement | null>(null);
-  const player = useRef<SlamPlayer | null>(null);
+  const player = useSlamPlayer(canvas, flash, onCue);
   const seen = useRef<TableMoment | null>(null);
   const wasLive = useRef(live);
+  /** The tiles that were in the hands before the page last changed, and the middle of each. */
+  const hands = useRef<ReadonlyMap<HTMLElement, Point>>(new Map());
+
+  // At every drawing, and before it is seen: a moment already known has nothing between it and itself.
+  useLayoutEffect(() => {
+    const slams = player.current;
+    if (live && !wasLive.current) slams?.send({ type: "back", until: performance.now() + CATCH_UP_MS });
+    wasLive.current = live;
+    if (moment === null || slams === null) return;
+    const events = tableEvents(seen.current, moment);
+    seen.current = moment;
+    for (const event of events) {
+      if (event !== "play") slams.send({ type: event });
+      else if (play !== null) slams.play({ ...play, from: leftFrom(hands.current) });
+    }
+  });
+
+  const beforeChange = (): void => {
+    const thrown = moment !== null && play !== null && isThrown(play) && tableEvents(seen.current, moment).includes("play");
+    hands.current = thrown ? handsOf(canvas.current?.parentElement ?? document) : new Map();
+  };
+
+  return (
+    <>
+      <BeforeChange look={beforeChange} />
+      <div ref={flash} className="slamFlash" aria-hidden="true" />
+      <canvas ref={canvas} className="slamCanvas" aria-hidden="true" />
+    </>
+  );
+}
+
+/** Plays the table's effects while it is on the screen, and leaves no trace of them after it. */
+function useSlamPlayer(canvas: RefObject<HTMLCanvasElement | null>, flash: RefObject<HTMLDivElement | null>, onCue: (cue: SlamCue) => void): RefObject<SlamPlayer | null> {
+  const player = useRef<SlamPlayer | null>(null);
   const cue = useRef(onCue);
   cue.current = onCue;
 
@@ -46,31 +83,41 @@ export function SlamEffect({
     if (document.hidden) look();
     document.addEventListener("visibilitychange", look);
     window.addEventListener("resize", cut);
+    const switches = [tableEffects.subscribe(cut), screenShake.subscribe(cut)];
     return () => {
+      for (const leave of switches) leave();
       document.removeEventListener("visibilitychange", look);
       window.removeEventListener("resize", cut);
       slams.stop();
     };
-  }, []);
+  }, [canvas, flash]);
 
-  // At every drawing, and before it is seen: a moment already known has nothing between it and itself.
-  useLayoutEffect(() => {
-    const slams = player.current;
-    if (live && !wasLive.current) slams?.send({ type: "back", until: performance.now() + CATCH_UP_MS });
-    wasLive.current = live;
-    if (moment === null || slams === null) return;
-    const events = tableEvents(seen.current, moment);
-    seen.current = moment;
-    for (const event of events) {
-      if (event !== "play") slams.send({ type: event });
-      else if (play !== null) slams.play(play);
-    }
-  });
+  return player;
+}
 
-  return (
-    <>
-      <div ref={flash} className="slamFlash" aria-hidden="true" />
-      <canvas ref={canvas} className="slamCanvas" aria-hidden="true" />
-    </>
-  );
+function handsOf(root: ParentNode): ReadonlyMap<HTMLElement, Point> {
+  const table = tableTiles(root);
+  if (table === null) return new Map();
+  const { centreOf } = stagePlaces(table.stage);
+  return new Map([...table.hand, ...table.others].map((tile) => [tile, centreOf(tile)]));
+}
+
+/** Where the tile lay that is in no hand any more; null where nobody saw it there. */
+function leftFrom(hands: ReadonlyMap<HTMLElement, Point>): Point | null {
+  return [...hands].find(([tile]) => !tile.isConnected)?.[1] ?? null;
+}
+
+/** Looks at the page just before it changes: the tile that is played still lies in its hand. Only a class can. */
+class BeforeChange extends Component<{ readonly look: () => void }> {
+  override getSnapshotBeforeUpdate(): null {
+    this.props.look();
+    return null;
+  }
+
+  /** React asks for it beside the one above. */
+  override componentDidUpdate(): void {}
+
+  override render(): null {
+    return null;
+  }
 }

@@ -75,6 +75,8 @@ export const fi = {
   turnOn: "Laita päälle",
 
   uniformTiles: "Näytä kaikki laatat samanlaisina",
+  tableEffects: "Pöytätehosteet",
+  screenShake: "Ruudun tärinä",
 
   forge: "Tao · {price}",
   vaultStandard: "Vakio",

@@ -75,6 +75,8 @@ export const da = {
   turnOn: "Slå til",
 
   uniformTiles: "Vis alle brikker ens",
+  tableEffects: "Bordeffekter",
+  screenShake: "Skærmrystelse",
 
   forge: "Smed · {price}",
   vaultStandard: "Standard",

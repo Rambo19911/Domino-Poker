@@ -75,6 +75,8 @@ export const uk = {
   turnOn: "Увімкнути",
 
   uniformTiles: "Однаковий вигляд усіх кісток",
+  tableEffects: "Ефекти столу",
+  screenShake: "Тремтіння екрана",
 
   forge: "Викувати · {price}",
   vaultStandard: "Стандарт",

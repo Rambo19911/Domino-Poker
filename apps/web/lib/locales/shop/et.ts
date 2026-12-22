@@ -75,6 +75,8 @@ export const et = {
   turnOn: "Lülita sisse",
 
   uniformTiles: "Näita kõiki kive ühtemoodi",
+  tableEffects: "Lauaefektid",
+  screenShake: "Ekraani värin",
 
   forge: "Sepista · {price}",
   vaultStandard: "Tavaline",

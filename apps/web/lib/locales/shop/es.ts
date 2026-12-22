@@ -75,6 +75,8 @@ export const es = {
   turnOn: "Activar",
 
   uniformTiles: "Fichas con el mismo aspecto",
+  tableEffects: "Efectos de mesa",
+  screenShake: "Sacudida de pantalla",
 
   forge: "Forjar · {price}",
   vaultStandard: "Estándar",

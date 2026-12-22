@@ -75,6 +75,8 @@ export const be = {
   turnOn: "Уключыць",
 
   uniformTiles: "Аднолькавы выгляд усіх костак",
+  tableEffects: "Эфекты на стале",
+  screenShake: "Дрыжанне экрана",
 
   forge: "Выкаваць · {price}",
   vaultStandard: "Стандарт",

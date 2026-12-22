@@ -75,6 +75,8 @@ export const fr = {
   turnOn: "Activer",
 
   uniformTiles: "Apparence uniforme des tuiles",
+  tableEffects: "Effets de table",
+  screenShake: "Tremblement d'écran",
 
   forge: "Forger · {price}",
   vaultStandard: "Standard",

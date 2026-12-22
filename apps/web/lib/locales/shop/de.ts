@@ -75,6 +75,8 @@ export const de = {
   turnOn: "Einschalten",
 
   uniformTiles: "Alle Steine einheitlich anzeigen",
+  tableEffects: "Tischeffekte",
+  screenShake: "Bildschirmwackeln",
 
   forge: "Schmieden · {price}",
   vaultStandard: "Standard",

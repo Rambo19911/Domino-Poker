@@ -75,6 +75,8 @@ export const pt = {
   turnOn: "Ativar",
 
   uniformTiles: "Mesmo aspeto em todas as peças",
+  tableEffects: "Efeitos da mesa",
+  screenShake: "Tremor do ecrã",
 
   forge: "Forjar · {price}",
   vaultStandard: "Padrão",

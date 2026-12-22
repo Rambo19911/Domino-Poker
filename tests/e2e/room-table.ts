@@ -1,0 +1,108 @@
+import type { PublicLoadout, RoomSeatView, ServerEvent } from "@domino-poker/shared";
+import { expect, type Page, type WebSocketRoute } from "@playwright/test";
+import { serverPort } from "./ports";
+
+// A multiplayer room's table whose server is the test: it sends the page one moment of
+// the game after another, as the game server does, and hears what the player does.
+//
+// Not a `*.spec.ts` file, so Playwright does not collect it as a test.
+
+export const NAMES = ["Marta", "Janis", "Aleks77", "Cids"] as const;
+export type Tile = readonly [number, number];
+
+/** One moment of a round, seen by Marta in seat 0. */
+export interface RoomMoment {
+  /** The tricks finished before this one. */
+  readonly done: number;
+  /** The tiles of this trick so far, in the order they came, from the seat `first`. */
+  readonly trick: readonly Tile[];
+  readonly first?: number;
+  readonly hand: readonly Tile[];
+  /** Who has the turn; nobody while it is left out. */
+  readonly turn?: number | undefined;
+  readonly bids?: readonly number[];
+  /** The tricks each has, without this one. */
+  readonly taken?: readonly number[];
+  /** Who takes the trick once it is whole. */
+  readonly taker?: number;
+  /** The match is over. */
+  readonly ended?: boolean;
+}
+
+const tileOf = ([side1, side2]: Tile) => ({ side1, side2 });
+
+function snapshotOf(moment: RoomMoment, seq: number): ServerEvent {
+  const { done, trick, first = 1, hand, turn, taker = 0, bids = [2, 2, 2, 2], taken = [0, 0, 0, 0], ended = false } = moment;
+  // With its fourth tile a trick is counted and off the table: the client holds it there by itself.
+  const whole = trick.length === 4;
+  const plays = trick.map((tile, nth) => ({ playerIndex: (first + nth) % 4, tile: tileOf(tile), ...(nth === 0 && tile[0] !== tile[1] ? { declaredNumber: tile[0] } : {}) }));
+  const tricks = done + (whole ? 1 : 0);
+  const [lead] = trick;
+  const snapshot = {
+    gameId: "r1", phase: ended ? "gameEnd" : tricks === 7 ? "roundEnd" : "playing", currentRound: 7, totalRounds: 7, dealerIndex: 0, currentPlayerIndex: turn ?? taker, trickLeaderIndex: first,
+    isTrumpLead: false, isAceLead: false, ...(!whole && lead !== undefined ? { leadTile: tileOf(lead), requiredNumber: lead[0] } : {}),
+    currentTrick: whole ? [] : plays,
+    completedTricks: Array.from({ length: tricks }, () => (whole ? plays : [])),
+    trickWinners: Array.from({ length: tricks }, () => taker), trickValidations: [],
+    players: NAMES.map((_, index) => ({
+      playerId: `p${index}`, name: `Player ${index}`, seatIndex: index, isAI: false, status: "active", connectionState: "connected", inactiveScore: 0, autoPlayEnabled: false,
+      bid: bids[index], tricksWon: taken[index]! + (whole && index === taker ? 1 : 0), totalScore: 40 + index * 10, handCount: 7 - done - (plays.some(({ playerIndex }) => playerIndex === index) ? 1 : 0)
+    })),
+    eventSeq: seq, ...(turn === undefined ? {} : { turnId: `t${seq}`, deadlineAt: Date.now() + 24_000 }), viewerPlayerId: "p0", hand: hand.map(tileOf)
+  };
+  return { type: "STATE_SNAPSHOT", roomId: "r1", seq, serverNow: Date.now(), snapshot } as unknown as ServerEvent;
+}
+
+export interface RoomTable {
+  /** The next moment of the game comes from the server. */
+  readonly show: (moment: RoomMoment) => void;
+  /** The server refuses what the player did. */
+  readonly refuse: () => void;
+  /** The tiles the player has put down, as the server was told. */
+  readonly moves: readonly unknown[];
+}
+
+/** `slams`: the effect each of the four wears. */
+export async function openRoomTable(page: Page, moment: RoomMoment, slams: readonly (string | undefined)[] = []): Promise<RoomTable> {
+  let now = moment;
+  let seq = 1;
+  let socket: WebSocketRoute | null = null;
+  const moves: unknown[] = [];
+  const send = (event: object): void => socket?.send(JSON.stringify(event));
+  const seats = NAMES.map<RoomSeatView>((displayId, index) => {
+    const loadout: PublicLoadout = slams[index] === undefined ? {} : { slam: slams[index] };
+    return { index, kind: "human", displayId, isHost: index === 0, isAI: false, avatar: `avatar-0${index + 1}`, loadout };
+  });
+  const room = { id: "r1", code: "ABC123", visibility: "public", isPrivate: false, status: "IN_GAME", seatsFilled: 4, seatsTotal: 4, hostDisplayId: "Marta", createdAt: Date.now(), expiresAt: Date.now() + 600_000, numberOfRounds: 7, entryFee: 0, pot: 0, seats };
+  await page.addInitScript(() => sessionStorage.setItem("domino-poker-screen", "mp-lobby"));
+  await page.route(
+    (url) => Number(url.port) === serverPort,
+    (route) => route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" }, body: "{}" })
+  );
+  await page.routeWebSocket(
+    (url) => Number(url.port) === serverPort && url.pathname === "/ws",
+    (ws) => {
+      socket = ws;
+      ws.onMessage((data) => {
+        const { type, clientTime, move } = JSON.parse(String(data)) as { type: string; clientTime?: number; move?: unknown };
+        if (type === "PING") send({ type: "PONG", clientTime, serverNow: Date.now() });
+        if (type === "SUBMIT_MOVE") moves.push(move);
+        if (type !== "HELLO") return;
+        send({ type: "WELCOME", sessionId: "e2e", playerId: "p0", displayId: "Marta", reconnectToken: "e2e", serverNow: Date.now() });
+        send({ type: "LOBBY_STATE", rooms: [], onlineCount: 4 });
+        send({ type: "ROOM_VIEW", room });
+        send(snapshotOf(now, seq));
+      });
+    }
+  );
+  await page.goto("/");
+  await expect(page.locator(".humanTileButton, .mpmHandTile")).toHaveCount(moment.hand.length);
+  return {
+    show: (next) => {
+      now = next;
+      send(snapshotOf(next, (seq += 1)));
+    },
+    refuse: () => send({ type: "ERROR", code: "MOVE_REJECTED", message: "refused", requestId: "r" }),
+    moves
+  };
+}

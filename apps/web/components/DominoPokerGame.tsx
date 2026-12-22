@@ -38,13 +38,15 @@ import { InfoPanel } from "./InfoPanel";
 import { PlayerSeat } from "./PlayerSeat";
 import { Presence } from "./usePresence";
 import { HelpIcon, RulesDialog } from "./RulesDialog";
+import { SlamEffect } from "./SlamEffect";
 import { SpMobileTable } from "./SpMobileTable";
 import { IconButton } from "./ui/IconButton";
 import type { AppStrings } from "../lib/i18n";
 import { frameTop } from "../lib/appFrame";
 import { useIsPhonePortrait } from "../lib/mobileStage";
 import { spMoment } from "../lib/audio/tableMoment";
-import { useTableSounds } from "../lib/audio/useTableSounds";
+import { useCueSounds } from "../lib/audio/useTableSounds";
+import { spPlay } from "../lib/slam/tablePlay";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { LOGO_SRC } from "../lib/site";
 
@@ -276,7 +278,7 @@ export function DominoPokerGame({
   const clearGlowTimer = useCallback(() => clearTimer(glowTimerRef), []);
   const clearBurstTimer = useCallback(() => clearTimer(burstTimerRef), []);
 
-  useTableSounds(spMoment(gameState, { summary: showRoundSummary, winner: showGameEnd }), audio, true);
+  const onCue = useCueSounds(audio);
 
   const scheduleCompleteTrick = useCallback(() => {
     if (completionTimerRef.current !== null) return;
@@ -590,6 +592,8 @@ export function DominoPokerGame({
         </div>
       </div>
       )}
+
+      <SlamEffect moment={spMoment(gameState, { summary: showRoundSummary, winner: showGameEnd })} play={spPlay(gameState, looks)} live onCue={onCue} />
 
       {!isPhonePortrait ? (
       <div className="safeControls">

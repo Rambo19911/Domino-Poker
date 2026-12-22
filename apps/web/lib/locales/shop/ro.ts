@@ -75,6 +75,8 @@ export const ro = {
   turnOn: "Pornește",
 
   uniformTiles: "Afișează toate piesele la fel",
+  tableEffects: "Efecte pe masă",
+  screenShake: "Scuturare ecran",
 
   forge: "Forjează · {price}",
   vaultStandard: "Standard",

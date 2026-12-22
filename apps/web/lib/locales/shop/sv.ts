@@ -75,6 +75,8 @@ export const sv = {
   turnOn: "Slå på",
 
   uniformTiles: "Samma utseende på alla brickor",
+  tableEffects: "Bordseffekter",
+  screenShake: "Skärmskakning",
 
   forge: "Smid · {price}",
   vaultStandard: "Standard",

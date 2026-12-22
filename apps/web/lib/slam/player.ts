@@ -1,4 +1,5 @@
 import { effectsAllowed } from "../effects/motion";
+import { screenShake, tableEffects } from "../tableEffects";
 import { Ceilings } from "./ceilings";
 import { conduct, dueAt, START, type SlamCommand, type SlamEvent, type SlamState } from "./conductor";
 import { slamFx } from "./effects";
@@ -10,13 +11,16 @@ import { tableTiles } from "./tableTiles";
 import { flightOf } from "./throw";
 
 /** One tile played, as the table that plays it tells of it. */
-export interface SlamPlay {
+export interface TablePlay {
   /** The effect its player wears, a store item. */
   readonly effect: string | null | undefined;
   /** How hard it comes down; null: it is a plain tile. */
   readonly moment: SlamMoment | null;
   /** The how-manieth of its trick it is, from 1: the table may still show the trick before. */
   readonly nth: number;
+}
+
+export interface SlamPlay extends TablePlay {
   /** The middle of where it lay before, in the stage's pixels; null where nobody saw it. */
   readonly from: Point | null;
 }
@@ -51,9 +55,10 @@ export class SlamPlayer {
 
   play(play: SlamPlay): void {
     const slam = slamOf(play);
-    this.send({ type: "play", play, flight: slam === null || !effectsAllowed() ? 0 : flightOf(slam.fx.air ?? 0) });
+    this.send({ type: "play", play, flight: slam === null || !isThrown(play) ? 0 : flightOf(slam.fx.air ?? 0) });
     // At once, before the page is drawn: the tile must not be seen in its place before its throw.
-    this.place();
+    if (tableEffects.on()) this.place();
+    else this.send({ type: "placed" });
   }
 
   send(event: SlamEvent<SlamPlay>): void {
@@ -101,7 +106,7 @@ export class SlamPlayer {
   }
 
   private showOf(play: SlamPlay): SlamShow | null {
-    const input = this.inputOf(play);
+    const input = tableEffects.on() ? this.inputOf(play) : null;
     return input === null ? null : new SlamShow(this.screen, input, this.ceilings, this.random);
   }
 
@@ -110,7 +115,7 @@ export class SlamPlayer {
     const table = tableTiles(this.root);
     const landing = table?.trick[play.nth - 1];
     if (table === null || landing === undefined || table.trick.length !== play.nth) return null;
-    return { table, landing, slam: slamOf(play), from: play.from, calm: !effectsAllowed() };
+    return { table, landing, slam: slamOf(play), from: play.from, calm: !effectsAllowed(), steady: !screenShake.on() };
   }
 
   /** Runs while there is something to draw or to wait for, and not a picture longer. */
@@ -146,7 +151,10 @@ export class SlamPlayer {
   }
 }
 
-function slamOf({ effect, moment }: SlamPlay): SlamInput["slam"] {
+/** The tile flies through the air before it strikes. */
+export const isThrown = (play: TablePlay): boolean => slamOf(play) !== null && tableEffects.on() && effectsAllowed();
+
+function slamOf({ effect, moment }: TablePlay): SlamInput["slam"] {
   const fx = slamFx(effect);
   return fx === undefined || moment === null ? null : { fx, moment };
 }

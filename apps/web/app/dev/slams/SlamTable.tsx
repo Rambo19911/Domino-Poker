@@ -11,10 +11,8 @@ import { getAppStrings, type Locale } from "../../../lib/i18n";
 import { useIsPhonePortrait } from "../../../lib/mobileStage";
 import { useStageContainLayout } from "../../../lib/mp/desktopStage";
 import type { MpGameTableView, MpTableSeat, MpTrickPlay, VisualSeat } from "../../../lib/mp/gameTableView";
-import type { Point } from "../../../lib/slam/geometry";
 import { slamMoment } from "../../../lib/slam/moment";
 import type { SlamCue } from "../../../lib/slam/player";
-import { stagePlaces, tableTiles } from "../../../lib/slam/tableTiles";
 import { LOGO_SRC } from "../../../lib/site";
 import { useAudioSettings } from "../../../lib/useAudioSettings";
 import styles from "./slams.module.css";
@@ -65,7 +63,8 @@ function tableOf(tile: DominoTile, down: number, over: boolean): MpGameTableView
     isHost: false,
     isActive: seat === 0,
     isDealer: seat === 1,
-    handCount: 6,
+    // The player on the right plays the third tile, the player's own is the fourth.
+    handCount: seat === 3 && down < 3 ? 7 : 6,
     bid: 2,
     tricksWon: over && seat === 0 ? 2 : 1,
     totalScore: 40 + seat * 10,
@@ -102,13 +101,6 @@ function tableOf(tile: DominoTile, down: number, over: boolean): MpGameTableView
   };
 }
 
-/** Where the `nth` tile of the trick lay: the player's own in the hand, the one before in the hand of the player on the right. */
-function whereFrom(nth: number): Point | null {
-  const table = tableTiles(document);
-  const place = nth === 4 ? table?.hand[PLACE_IN_HAND] : table?.others.at(-1);
-  return !table || !place ? null : stagePlaces(table.stage).centreOf(place);
-}
-
 export function SlamTable({ locale }: { readonly locale: Locale }) {
   const labels = getAppStrings(locale);
   const audio = useAudioSettings();
@@ -116,7 +108,7 @@ export function SlamTable({ locale }: { readonly locale: Locale }) {
   const layout = useStageContainLayout();
   const [effect, setEffect] = useState<Effect>("Emerald Wave");
   const [kind, setKind] = useState<Kind>("Trump");
-  const [shown, setShown] = useState({ down: 3, over: false, from: null as Point | null });
+  const [shown, setShown] = useState({ down: 3, over: false });
   /** Written straight onto the page: drawing the table again as a tile strikes would be measured with the effect. */
   const cues = useRef<HTMLOutputElement | null>(null);
   const startedAt = useRef(0);
@@ -129,12 +121,12 @@ export function SlamTable({ locale }: { readonly locale: Locale }) {
   /** Puts the table back as it was, and then plays the trick's last tiles from the `first`, `gap` ms apart. */
   const play = (first: number, gap: number, over: boolean): void => {
     timers.current.forEach(window.clearTimeout);
-    setShown({ down: first - 1, over, from: null });
+    setShown({ down: first - 1, over });
     if (cues.current) cues.current.textContent = "";
     timers.current = Array.from({ length: 5 - first }, (_, at) =>
       window.setTimeout(() => {
         if (at === 0) startedAt.current = performance.now();
-        setShown({ down: first + at, over, from: whereFrom(first + at) });
+        setShown({ down: first + at, over });
       }, 100 + at * gap)
     );
   };
@@ -177,7 +169,7 @@ export function SlamTable({ locale }: { readonly locale: Locale }) {
       )}
       <SlamEffect
         moment={roomMoment(table)}
-        play={{ effect: EFFECTS[effect], moment, nth: shown.down, from: shown.from }}
+        play={{ effect: EFFECTS[effect], moment, nth: shown.down }}
         live
         onCue={onCue}
       />

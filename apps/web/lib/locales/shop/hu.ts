@@ -75,6 +75,8 @@ export const hu = {
   turnOn: "Bekapcsolás",
 
   uniformTiles: "Minden kő egységes megjelenítése",
+  tableEffects: "Asztali effektek",
+  screenShake: "Képernyőrázkódás",
 
   forge: "Kovácsolás · {price}",
   vaultStandard: "Alap",

@@ -1,5 +1,15 @@
 import type { TableSound } from "./effectFiles";
+import type { SlamCue } from "../slam/player";
 import type { TableMoment } from "./tableMoment";
+
+/** The sound of each thing that a table's effects tell the moment of. */
+export const CUE_SOUND: Readonly<Record<SlamCue["cue"], TableSound>> = {
+  deal: "deal",
+  landed: "tilePlaced",
+  trickEnd: "trickComplete",
+  roundEnd: "roundWin",
+  win: "matchWin"
+};
 
 /** So many tiles at once are a whole go round the table: the screen missed it, and nobody waits for its sounds. */
 const MISSED_TILES = 4;

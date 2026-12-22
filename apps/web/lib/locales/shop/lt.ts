@@ -75,6 +75,8 @@ export const lt = {
   turnOn: "Įjungti",
 
   uniformTiles: "Vienoda visų kauliukų išvaizda",
+  tableEffects: "Stalo efektai",
+  screenShake: "Ekrano drebėjimas",
 
   forge: "Nukalti · {price}",
   vaultStandard: "Standartinis",

@@ -75,6 +75,8 @@ export const lv = {
   turnOn: "Ieslēgt",
 
   uniformTiles: "Rādīt visus kauliņus vienādus",
+  tableEffects: "Galda efekti",
+  screenShake: "Ekrāna drebēšana",
 
   forge: "Kalt · {price}",
   vaultStandard: "Standarta",

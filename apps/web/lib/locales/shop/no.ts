@@ -75,6 +75,8 @@ export const no = {
   turnOn: "Slå på",
 
   uniformTiles: "Vis alle brikker likt",
+  tableEffects: "Bordeffekter",
+  screenShake: "Skjermristing",
 
   forge: "Smi · {price}",
   vaultStandard: "Standard",

@@ -36,6 +36,8 @@ export interface SlamInput {
   readonly from: Point | null;
   /** Less motion is asked for: a short light is all there is. */
   readonly calm: boolean;
+  /** The player wants no shaken screen; all the rest stays. */
+  readonly steady: boolean;
 }
 
 /** One tile's effect, from its throw to the last spark. */
@@ -78,7 +80,7 @@ export class SlamShow {
 
   strike(now: number): void {
     this.struck = true;
-    const { slam, calm } = this.input;
+    const { slam, calm, steady } = this.input;
     if (slam === null) {
       if (!calm) this.scatter(KNOCK.dust, (make) => make.dust({ density: KNOCK.density, life: KNOCK.life }));
       return;
@@ -89,7 +91,7 @@ export class SlamShow {
     this.board.land();
     this.stopped = 28 + 46 * moment.power;
     const byPower = 0.55 + 0.6 * moment.power;
-    const shaken = this.ceilings.shake(moment.shake, now);
+    const shaken = steady ? 0 : this.ceilings.shake(moment.shake, now);
     const stage: SlamStage = {
       make: makeWith(this.random),
       later: (ms, act) => void this.queue.push({ at: this.clock + ms, act }),

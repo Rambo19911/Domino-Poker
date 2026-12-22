@@ -1,23 +1,34 @@
 import type { Locale } from "../lib/i18n";
 import { shopTexts } from "../lib/store/texts";
+import { screenShake, tableEffects } from "../lib/tableEffects";
 import { setUniformTiles, useUniformTiles } from "../lib/uniformTiles";
 import { GlassSwitch } from "./GlassControls";
 
 /** What the reader sees at the tables, on this device alone. */
 export function TableSettingsPanel({ locale, onClick }: { readonly locale: Locale; readonly onClick: () => void }) {
+  const t = shopTexts(locale);
   const uniform = useUniformTiles();
+  const effects = tableEffects.use();
+  const shake = screenShake.use();
+  const change = (set: (on: boolean) => void) => (on: boolean): void => {
+    onClick();
+    set(on);
+  };
   return (
     <div className="tableSettings audioControls">
-      <label>
-        <span>{shopTexts(locale)("uniformTiles")}</span>
-        <GlassSwitch
-          checked={uniform}
-          onChange={(event) => {
-            onClick();
-            setUniformTiles(event.target.checked);
-          }}
-        />
-      </label>
+      <Setting name={t("uniformTiles")} on={uniform} onChange={change(setUniformTiles)} />
+      <Setting name={t("tableEffects")} on={effects} onChange={change(tableEffects.set)} />
+      {/* Without effects nothing shakes; the choice is kept for when they are back. */}
+      <Setting name={t("screenShake")} on={effects && shake} disabled={!effects} onChange={change(screenShake.set)} />
     </div>
+  );
+}
+
+function Setting({ name, on, disabled = false, onChange }: { readonly name: string; readonly on: boolean; readonly disabled?: boolean; readonly onChange: (on: boolean) => void }) {
+  return (
+    <label>
+      <span>{name}</span>
+      <GlassSwitch checked={on} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
+    </label>
   );
 }

@@ -75,6 +75,8 @@ export const cs = {
   turnOn: "Zapnout",
 
   uniformTiles: "Jednotný vzhled všech kamenů",
+  tableEffects: "Efekty na stole",
+  screenShake: "Otřesy obrazovky",
 
   forge: "Ukovat · {price}",
   vaultStandard: "Standardní",

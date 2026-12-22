@@ -75,6 +75,8 @@ export const nl = {
   turnOn: "Aanzetten",
 
   uniformTiles: "Alle stenen in dezelfde stijl",
+  tableEffects: "Tafeleffecten",
+  screenShake: "Schermtrilling",
 
   forge: "Smeden · {price}",
   vaultStandard: "Standaard",

@@ -9,9 +9,11 @@ import type { MpGameTableView } from "../../lib/mp/gameTableView";
 import type { MpHint } from "../../lib/mp/useMpHint";
 import type { MoveIntent } from "../../lib/mp/MultiplayerClient";
 import { roomMoment } from "../../lib/audio/tableMoment";
-import { useTableSounds } from "../../lib/audio/useTableSounds";
+import { useCueSounds } from "../../lib/audio/useTableSounds";
+import { roomPlay } from "../../lib/slam/tablePlay";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { BidDialog, NumberDialog } from "../GameDialogs";
+import { SlamEffect } from "../SlamEffect";
 import { Presence } from "../usePresence";
 import { MpMobileTable } from "./MpMobileTable";
 import { MpDesktopTable } from "./MpDesktopTable";
@@ -23,7 +25,7 @@ import { LOGO_SRC } from "../../lib/site";
 
 /**
  * The multiplayer table in play: the stage for a phone or a desktop, the table's
- * sounds, the hold on a finished trick, the move clock, and the bid and number
+ * effects and sounds, the hold on a finished trick, the move clock, and the bid and number
  * dialogs. Shared by a multiplayer room and a cup table, which add their own
  * frame around it (connection, end of game, leaving).
  */
@@ -46,7 +48,7 @@ export function MpPlayStage({
   readonly audio: AudioSettings;
   readonly labels: AppStrings;
   readonly table: MpGameTableView;
-  /** The link that brings the table's moves is up; what is missed while it is not makes no sound. */
+  /** The link that brings the table's moves is up; what is missed while it is not makes no sound and has no effect. */
   readonly live?: boolean;
   readonly errorToast: string | null;
   /** The "supportHuman" hint. */
@@ -73,8 +75,7 @@ export function MpPlayStage({
   const nowMs = useNowMs(table.deadlineAt !== undefined || table.preGameStartsAt !== undefined);
   const { frozen, displayTrick } = useTrickFreeze(table);
 
-  // A finished trick sounds as the table starts to hold it, its winner lit, not once it is let go.
-  useTableSounds(roomMoment(table), audio, live);
+  const onCue = useCueSounds(audio);
 
   const interactive = !frozen;
   // Izgaismojums = servera aktīvā sēdvieta (currentPlayerIndex). Pēc pabeigta trika
@@ -164,6 +165,9 @@ export function MpPlayStage({
           {...hintProps}
         />
       )}
+
+      {/* A finished trick is known as the table starts to hold it, its winner lit, not once it is let go. */}
+      <SlamEffect moment={roomMoment(table)} play={roomPlay(table)} live={live} onCue={onCue} />
 
       <Presence open={table.turnAction === "bid" && interactive}>
         <BidDialog

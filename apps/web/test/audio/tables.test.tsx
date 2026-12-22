@@ -27,7 +27,7 @@ import { initialClientView, type ConnectionStatus } from "../../lib/mp/clientVie
 import type { MpHint } from "../../lib/mp/useMpHint";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { bot, eventFrame, human, matchOverTable, playingTable, roomFrame, roundOverTable, stateFrame } from "../classic/rooms/frames";
-import { KEY, NEXT_KEY, publicFrame, RESULT, seatFrame, seatsOf, type SeatFrameInput } from "../cup/table/messages";
+import { KEY, NEXT_KEY, OTHER_KEY, publicFrame, RESULT, seatFrame, seatsOf, type SeatFrameInput } from "../cup/table/messages";
 import { fakeConnection } from "../live/fakeServer";
 
 /**
@@ -67,6 +67,10 @@ afterEach(() => {
 
 /** A step of a table and all its sounds are over: as long as a server holds a finished trick. */
 const STEP_MS = 1_700;
+/** Of a slammed tile, from the play to the strike. */
+const FLIGHT_MS = 495;
+/** How long the table itself holds a finished trick. */
+const TRICK_ON_TABLE_MS = 1_500;
 const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
 describe("Domino Poker against the computer", () => {
@@ -184,13 +188,58 @@ describe("a multiplayer room", () => {
     expect(since()).toEqual(["trickComplete", "deal"]);
   });
 
-  it("does not hold a quick next tile back behind the trick that waits", async () => {
+  it("sounds a quick next tile as the table shows it, and not behind the trick that waits", async () => {
     const view = render(roomTable(withTiles(3)));
     view.rerender(roomTable(withTiles(4)));
+    await wait(1_000);
     view.rerender(roomTable(withTiles(5)));
-    expect(since()).toEqual(["tilePlaced", "tilePlaced"]);
+    // The table still holds the trick before.
+    expect(since()).toEqual(["tilePlaced", "trickComplete"]);
+    await wait(499);
+    expect(since()).toEqual([]);
+    await wait(1);
+    await wait(20);
+    expect(since()).toEqual(["tilePlaced"]);
+  });
+
+  /** The slam of the tile that seat 0 plays. */
+  const wearing = seatsOf({ 0: { loadout: { slam: "slam.emerald-wave" } } });
+  const slammed = (tiles: number): SeatFrameInput => ({ ...withTiles(tiles), seats: wearing });
+  it("sounds a slammed tile as it strikes, once, however often the table is drawn meanwhile", async () => {
+    const view = render(roomTable(slammed(4)));
+    view.rerender(roomTable(slammed(5)));
+    await wait(FLIGHT_MS - 5);
+    view.rerender(roomTable({ ...slammed(5), v: 11 }));
+    expect(since()).toEqual([]);
+    await wait(5);
+    expect(since()).toEqual(["tilePlaced"]);
+    view.rerender(roomTable({ ...slammed(5), v: 12 }));
     await wait(5_000);
-    expect(since()).toEqual(["trickComplete"]);
+    expect(since()).toEqual([]);
+  });
+
+  it("has nothing left of a slam once the table has left the screen in the middle of it", async () => {
+    const view = render(roomTable(slammed(4)));
+    view.rerender(roomTable(slammed(5)));
+    await wait(200);
+    view.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(since()).toEqual([]);
+  });
+
+  it("opens the window with the winner after the strike of the last tile, and holds nothing back for it", async () => {
+    // Seat 0 plays the last tile of the match; the server closes the match 800 ms later.
+    const last = withTiles(28);
+    const trick = [1, 2, 3, 0].map((playerIndex) => ({ playerIndex, tile: { side1: 6, side2: 6 } }));
+    const over = { ...last, seats: wearing, game: { ...last.game, currentRound: 2, completedTricks: Array.from({ length: 7 }, () => trick) } };
+    const view = render(roomTable({ ...slammed(27), game: { ...withTiles(27).game, currentRound: 2 } }));
+    view.rerender(roomTable(over));
+    await wait(799);
+    expect(since()).toEqual(["tilePlaced"]);
+    view.rerender(roomTable({ ...over, game: { ...over.game, phase: "gameEnd" } }));
+    expect(document.querySelector(".summaryDialog")).not.toBeNull();
+    await wait(5_000);
+    expect(since()).toEqual(["trickComplete", "matchWin"]);
   });
 
   it("is silent about what a player who joins or loads the page again finds there, and sounds the next tile", () => {
@@ -207,7 +256,8 @@ describe("a multiplayer room", () => {
     view.rerender(roomTable(withTiles(6)));
     view.rerender(roomTable(withTiles(8)));
     expect(since()).toEqual([]);
-    await wait(CATCH_UP_MS);
+    // Until the trick that came in then is off the table: a tile sounds as it is seen.
+    await wait(TRICK_ON_TABLE_MS);
     view.rerender(roomTable(withTiles(9)));
     expect(since()).toEqual(["tilePlaced"]);
   });
@@ -253,6 +303,20 @@ describe("a Weekly Cup table", () => {
     expect(since()).toEqual([]);
     view.rerender(cupScreen(cupState(EMPTY_TABLES, seatFrame({ ...withTiles(7), key: NEXT_KEY }))));
     expect(since()).toEqual([]);
+  });
+
+  it("has the next tile's slam for who came to watch in the middle of a round, and none of those before", async () => {
+    const seats = seatsOf({ 0: { loadout: { slam: "slam.emerald-wave" } } });
+    const watching = reduceTables(EMPTY_TABLES, { type: "watch", key: OTHER_KEY, requestId: "r1" });
+    const state = cupState(watching, publicFrame({ ...withTiles(4), seats }));
+    const view = render(cupScreen(state));
+    await wait(5_000);
+    expect(since()).toEqual([]);
+    view.rerender(cupScreen(cupState(state, publicFrame({ ...withTiles(5), seats, v: 11 }))));
+    await wait(FLIGHT_MS - 5);
+    expect(since()).toEqual([]);
+    await wait(5);
+    expect(since()).toEqual(["tilePlaced"]);
   });
 
   it("is silent about what was missed while the link was down", () => {

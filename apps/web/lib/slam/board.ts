@@ -66,9 +66,10 @@ export class Board {
     this.middle = { x: table.stage.offsetWidth / 2, y: table.stage.offsetHeight / 2 };
     this.stage = new Mover(table.stage, { x: box.left + box.width / 2, y: box.top + box.height / 2 });
     this.pressable = (reach === null ? [] : table.pressable).map((element) => new Mover(element, centreOf(element)));
-    const layer = layerOf(landing, table.stage);
+    // A tile that is not thrown needs none of this.
+    const layer = reach === null ? null : layerOf(landing, table.stage);
     this.raised = layer === null ? null : new Mover(layer, centreOf(layer));
-    this.beside = layer === landing ? [] : [...(landing.parentElement?.children ?? [])].filter((each): each is HTMLElement => each !== landing && each instanceof HTMLElement).map((each) => new Mover(each, centreOf(each)));
+    this.beside = layer === null || layer === landing ? [] : [...(landing.parentElement?.children ?? [])].filter((each): each is HTMLElement => each !== landing && each instanceof HTMLElement).map((each) => new Mover(each, centreOf(each)));
   }
 
   /** `at`, of the stage, from the slammed tile's place and in the effect's units. */

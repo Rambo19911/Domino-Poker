@@ -74,6 +74,8 @@ export const en = {
   turnOn: "Turn on",
 
   uniformTiles: "Show all tiles the same",
+  tableEffects: "Table effects",
+  screenShake: "Screen shake",
 
   forge: "Forge · {price}",
   vaultStandard: "Standard",

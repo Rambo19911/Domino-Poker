@@ -75,6 +75,8 @@ export const it = {
   turnOn: "Attiva",
 
   uniformTiles: "Stesso aspetto per le tessere",
+  tableEffects: "Effetti del tavolo",
+  screenShake: "Scuotimento dello schermo",
 
   forge: "Forgia · {price}",
   vaultStandard: "Standard",
