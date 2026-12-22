@@ -1,23 +1,24 @@
 # systemd serviss Domino Poker multiplayer serverim.
 # Viens no TRIM servisiem; pārējie divi: domino-web.service (web klients, ports 3000) un
 # domino-admin.service (admin portāls, ports 3001).
-# Uzstādīšana (kā root uz VPS):
-#   sudo cp deploy/domino-poker.service /etc/systemd/system/
-#   sudo systemctl daemon-reload && sudo systemctl enable --now domino-poker
-# Pielāgo User / WorkingDirectory / ceļus savai videi.
+# Installed by deploy/release/setup.sh. It runs whatever release `current` leads to
+# (deploy/release/README.md); the updater restarts it.
 
 [Unit]
 Description=Domino Poker multiplayer server
 # Gaida tīklu pirms palaišanas.
 After=network.target
+# systemd must never refuse a start: after a release that keeps crashing, the updater
+# restarts the services from the release before.
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
 # Servisa lietotājs (izveido bez root tiesībām: `sudo adduser --system --group domino`).
 User=domino
 Group=domino
-# Mape, kur atrodas būvētais kods (npm ci && npm run build jau izpildīts).
-WorkingDirectory=/opt/domino-poker
+# The link is followed once, at the start: a switch does not touch a running server.
+WorkingDirectory=/opt/domino-poker/current
 # Vides mainīgie no .env (SERVER_PORT, SERVER_HOST, DATABASE_URL, NODE_ENV, ...).
 EnvironmentFile=/opt/domino-poker/.env
 # Palaiž serveri. `/usr/bin/env node` atrod node neatkarīgi no instalācijas vietas.
@@ -25,6 +26,8 @@ ExecStart=/usr/bin/env node apps/server/dist/index.js
 # Pārstartē, ja serveris nokrīt (ne pie tīšas apturēšanas).
 Restart=on-failure
 RestartSec=3
+# At the stop the server cancels the unfinished games and pays the entry fees back.
+TimeoutStopSec=30
 # Drošības stiprinājumi.
 NoNewPrivileges=true
 ProtectSystem=full

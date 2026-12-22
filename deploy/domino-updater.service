@@ -1,0 +1,26 @@
+# Puts a waiting release on when the game server allows it (tools/updater, deploy/release/README.md).
+# Installed by deploy/release/setup.sh.
+
+[Unit]
+Description=Domino Poker updater
+After=network.target domino-poker.service
+# systemd must never give up on it: without the updater nothing is put on or taken back.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=domino
+Group=domino
+# Outside every release: it must survive the release it puts on.
+WorkingDirectory=/opt/domino-poker/updater
+ExecStart=/usr/bin/env node src/daemon.ts
+# An unfinished switch is on the disk (update/switching.json); a new process ends it.
+Restart=always
+RestartSec=2
+# No NoNewPrivileges here: the one command in /etc/sudoers.d/domino-updater needs sudo.
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

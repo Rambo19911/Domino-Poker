@@ -4,27 +4,29 @@
 #   domino-web.service    — web klients (ports 3000)
 #   domino-admin.service  — admin portāls (ports 3001)
 # Priekšā stāv Caddy vai nginx (sk. Caddyfile.example / nginx.conf.example).
-# Uzstādīšana (kā root uz VPS):
-#   sudo cp deploy/domino-admin.service /etc/systemd/system/
-#   sudo systemctl daemon-reload && sudo systemctl enable --now domino-admin
-# Pirms tam: `npm ci && npm run build` repozitorija saknē.
+# Installed by deploy/release/setup.sh. It runs whatever release `current` leads to
+# (deploy/release/README.md); the updater restarts it.
 
 [Unit]
 Description=Domino Poker admin portālam (Next.js)
 After=network.target
+# systemd must never refuse a start: after a release that keeps crashing, the updater
+# restarts the services from the release before.
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
 User=domino
 Group=domino
-WorkingDirectory=/opt/domino-poker/apps/admin
+WorkingDirectory=/opt/domino-poker/current/apps/admin
 Environment=NODE_ENV=production
 # Next raksta kešu zem $HOME; servisa lietotājam nav savas mājas mapes.
 Environment=HOME=/opt/domino-poker
 # Klausās tikai uz loopback — no ārpuses sasniedzams tikai caur reverso starpniekserveri.
-ExecStart=/opt/domino-poker/node_modules/.bin/next start -H 127.0.0.1 -p 3001
+ExecStart=/opt/domino-poker/current/node_modules/.bin/next start -H 127.0.0.1 -p 3001
 Restart=on-failure
 RestartSec=3
+TimeoutStopSec=10
 
 [Install]
 WantedBy=multi-user.target

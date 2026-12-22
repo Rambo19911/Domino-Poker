@@ -1,0 +1,3 @@
+# Bash on the server and in Git Bash needs LF, also on a PC with core.autocrlf=true.
+*.sh text eol=lf
+*.example text eol=lf
