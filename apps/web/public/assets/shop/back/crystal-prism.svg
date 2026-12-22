@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 144" width="80" height="144">
+  <defs>
+    <linearGradient id="crysBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#10253a"/>
+      <stop offset="50%" stop-color="#0b1526"/>
+      <stop offset="100%" stop-color="#1b1536"/>
+    </linearGradient>
+    <linearGradient id="prism" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8bf5ff"/>
+      <stop offset="50%" stop-color="#58b8ff"/>
+      <stop offset="100%" stop-color="#c39bff"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="77" height="141" rx="8" fill="url(#crysBg)" stroke="url(#prism)" stroke-width="1.8"/>
+  <g opacity="0.28" fill="url(#prism)">
+    <polygon points="6,6 40,42 6,72"/>
+    <polygon points="74,6 40,42 74,72" opacity="0.5"/>
+    <polygon points="6,138 40,102 6,72" opacity="0.5"/>
+    <polygon points="74,138 40,102 74,72"/>
+  </g>
+  <g fill="none" stroke="url(#prism)" stroke-width="1.2">
+    <polygon points="40,22 62,72 40,122 18,72"/>
+    <polygon points="40,42 54,72 40,102 26,72"/>
+    <line x1="18" y1="72" x2="62" y2="72" stroke-opacity="0.6"/>
+  </g>
+  <circle cx="40" cy="72" r="3.2" fill="#e8fbff"/>
+</svg>

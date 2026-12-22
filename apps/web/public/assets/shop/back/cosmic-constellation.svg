@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 144" width="80" height="144">
+  <defs>
+    <radialGradient id="space" cx="40%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#113236"/>
+      <stop offset="55%" stop-color="#08131a"/>
+      <stop offset="100%" stop-color="#04080d"/>
+    </radialGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="77" height="141" rx="8" fill="url(#space)" stroke="#2ee6b6" stroke-opacity="0.7" stroke-width="1.8"/>
+  <rect x="5.5" y="5.5" width="69" height="133" rx="5" fill="none" stroke="#d8b464" stroke-opacity="0.35" stroke-width="0.9"/>
+  <g stroke="#2ee6b6" stroke-opacity="0.38" stroke-width="0.8" fill="none">
+    <circle cx="40" cy="72" r="24"/>
+    <ellipse cx="40" cy="72" rx="30" ry="12" transform="rotate(-35 40 72)" stroke="#d8b464" stroke-opacity="0.4"/>
+    <ellipse cx="40" cy="72" rx="30" ry="12" transform="rotate(35 40 72)" stroke="#2ee6b6" stroke-opacity="0.4"/>
+    <polyline points="16,24 34,38 56,28 64,54 40,72 18,92 48,108 62,122"/>
+    <polyline points="22,120 40,104 40,72 40,40"/>
+  </g>
+  <g fill="#e8fff8">
+    <circle cx="16" cy="24" r="1.5"/><circle cx="34" cy="38" r="1.2"/><circle cx="56" cy="28" r="1.8"/>
+    <circle cx="64" cy="54" r="1.2"/><circle cx="18" cy="92" r="1.5"/><circle cx="48" cy="108" r="1.4"/>
+    <circle cx="62" cy="122" r="1.6"/><circle cx="22" cy="120" r="1.2"/>
+  </g>
+  <g transform="translate(40,72)">
+    <path d="M0,-9 L2.2,-2.2 L9,0 L2.2,2.2 L0,9 L-2.2,2.2 L-9,0 L-2.2,-2.2 Z" fill="#2ee6b6"/>
+    <circle r="2.2" fill="#fff6d6"/>
+  </g>
+</svg>

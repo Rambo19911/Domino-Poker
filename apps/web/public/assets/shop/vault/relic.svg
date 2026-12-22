@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 144" width="80" height="144">
+  <defs>
+    <linearGradient id="relicGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff5c0"/>
+      <stop offset="50%" stop-color="#2ee6b6"/>
+      <stop offset="100%" stop-color="#f0c85a"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="76" height="140" rx="7" fill="none" stroke="url(#relicGold)" stroke-width="3"/>
+  <rect x="6" y="6" width="68" height="132" rx="4.5" fill="none" stroke="#2ee6b6" stroke-opacity="0.6" stroke-width="0.9"/>
+  <g fill="none" stroke="#f0c85a" stroke-width="1.4">
+    <path d="M6,20 L6,6 L20,6 M10,16 L10,10 L16,10"/>
+    <path d="M60,6 L74,6 L74,20 M64,10 L70,10 L70,16"/>
+    <path d="M6,124 L6,138 L20,138 M10,128 L10,134 L16,134"/>
+    <path d="M60,138 L74,138 L74,124 M64,134 L70,134 L70,128"/>
+  </g>
+  <line x1="6" y1="72" x2="74" y2="72" stroke="url(#relicGold)" stroke-width="2.8"/>
+  <polygon points="40,66 46,72 40,78 34,72" fill="#2ee6b6" stroke="#fff5c0" stroke-width="1.1"/>
+  <circle cx="40" cy="72" r="1.8" fill="#ffffff"/>
+</svg>

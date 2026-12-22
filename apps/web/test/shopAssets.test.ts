@@ -1,0 +1,353 @@
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import { STORE_CATALOG, type StoreItemKind } from "@domino-poker/shared";
+import { describe, expect, it } from "vitest";
+
+import { artPath, backColor, frameArt, stickerPaths } from "../lib/store/shopArt";
+
+const PUBLIC_DIR = fileURLToPath(new URL("../public", import.meta.url));
+const SHOP_DIR = `${PUBLIC_DIR}/assets/shop`;
+
+interface ShopFile {
+  readonly file: string;
+  /** 1 KB = 1024 bytes. */
+  readonly maxKB: number;
+  /** Width and height in pixels; sounds have none. */
+  readonly size?: readonly [number, number];
+  readonly alpha?: boolean;
+}
+
+const FILES: readonly ShopFile[] = [
+  { file: "back/emerald-geometry.svg", maxKB: 4, size: [80, 144] },
+  { file: "back/obsidian-hex.svg", maxKB: 4, size: [80, 144] },
+  { file: "back/platinum-checker.svg", maxKB: 4, size: [80, 144] },
+  { file: "back/crystal-prism.svg", maxKB: 4, size: [80, 144] },
+  { file: "back/midnight-diamond.svg", maxKB: 4, size: [80, 144] },
+  { file: "back/art-deco-brass.svg", maxKB: 4, size: [80, 144] },
+  { file: "back/amethyst-royal.svg", maxKB: 4, size: [80, 144] },
+  { file: "back/obsidian-circuit.svg", maxKB: 4, size: [80, 144] },
+  { file: "back/royal-velvet.svg", maxKB: 4, size: [80, 144] },
+  { file: "back/cosmic-constellation.svg", maxKB: 4, size: [80, 144] },
+  { file: "back/golden-filigree.svg", maxKB: 4, size: [80, 144] },
+  { file: "back/crimson-deco.svg", maxKB: 4, size: [80, 144] },
+  { file: "back/sapphire-frost.svg", maxKB: 4, size: [80, 144] },
+  { file: "back/emerald-scales.svg", maxKB: 4, size: [80, 144] },
+  { file: "back/golden-sunburst.svg", maxKB: 4, size: [80, 144] },
+  { file: "back/amber-oak.svg", maxKB: 4, size: [80, 144] },
+  { file: "back/master-vault.svg", maxKB: 4, size: [80, 144] },
+  { file: "vault/silver.svg", maxKB: 3, size: [80, 144] },
+  { file: "vault/gold.svg", maxKB: 3, size: [80, 144] },
+  { file: "vault/relic.svg", maxKB: 3, size: [80, 144] },
+  { file: "vault/silver-classic.svg", maxKB: 3, size: [80, 160] },
+  { file: "vault/silver-classic-lying.svg", maxKB: 3, size: [160, 80] },
+  { file: "vault/gold-classic.svg", maxKB: 3, size: [80, 160] },
+  { file: "vault/gold-classic-lying.svg", maxKB: 3, size: [160, 80] },
+  { file: "vault/relic-classic.svg", maxKB: 3, size: [80, 160] },
+  { file: "vault/relic-classic-lying.svg", maxKB: 3, size: [160, 80] },
+  { file: "frame/brushed-steel.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/brushed-steel-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "frame/bronze-laurels.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/bronze-laurels-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "frame/silver-filigree.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/silver-filigree-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "frame/gold-casino.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/gold-casino-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "frame/emerald-circuit.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/emerald-circuit-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "frame/amethyst-silver.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/amethyst-silver-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "frame/obsidian-deco.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/obsidian-deco-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "frame/clockwork.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/clockwork-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "frame/platinum-prism.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/platinum-prism-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "frame/royal-velvet.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/royal-velvet-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "frame/molten-obsidian.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/molten-obsidian-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "frame/astrolabe.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/astrolabe-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "frame/domino-sovereign.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/domino-sovereign-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "frame/sapphire-frost.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/sapphire-frost-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "frame/botanical.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/botanical-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "frame/solar-eclipse.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/solar-eclipse-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "frame/amber-oak.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/amber-oak-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "emblem/classic-master.webp", maxKB: 75, size: [512, 512], alpha: true },
+  { file: "emblem/compass.webp", maxKB: 75, size: [512, 512], alpha: true },
+  { file: "emblem/constellation.webp", maxKB: 75, size: [512, 512], alpha: true },
+  { file: "emblem/double-six.webp", maxKB: 75, size: [512, 512], alpha: true },
+  { file: "emblem/owl.webp", maxKB: 75, size: [512, 512], alpha: true },
+  { file: "emblem/black-diamond.webp", maxKB: 75, size: [512, 512], alpha: true },
+  { file: "emblem/molten-one.webp", maxKB: 75, size: [512, 512], alpha: true },
+  { file: "emblem/vip-seal.webp", maxKB: 75, size: [512, 512], alpha: true },
+  { file: "emblem/golden-crown.webp", maxKB: 75, size: [512, 512], alpha: true },
+  { file: "emblem/phoenix.webp", maxKB: 75, size: [512, 512], alpha: true },
+  { file: "emblem/snowflake.webp", maxKB: 75, size: [512, 512], alpha: true },
+  { file: "emblem/spring.webp", maxKB: 75, size: [512, 512], alpha: true },
+  { file: "emblem/summer.webp", maxKB: 75, size: [512, 512], alpha: true },
+  { file: "emblem/amber-oak.webp", maxKB: 75, size: [512, 512], alpha: true },
+  { file: "emblem/club-patron.webp", maxKB: 75, size: [512, 512], alpha: true },
+  { file: "banner/cosmic-club.webp", maxKB: 30, size: [800, 200], alpha: false },
+  { file: "banner/art-deco.webp", maxKB: 30, size: [800, 200], alpha: false },
+  { file: "banner/highroller.webp", maxKB: 30, size: [800, 200], alpha: false },
+  { file: "banner/aurora.webp", maxKB: 30, size: [800, 200], alpha: false },
+  { file: "banner/crystal-palace.webp", maxKB: 30, size: [800, 200], alpha: false },
+  { file: "banner/vault.webp", maxKB: 30, size: [800, 200], alpha: false },
+  { file: "banner/sanctuary.webp", maxKB: 30, size: [800, 200], alpha: false },
+  { file: "banner/eclipse.webp", maxKB: 30, size: [800, 200], alpha: false },
+  { file: "banner/amber-oak.webp", maxKB: 30, size: [800, 200], alpha: false },
+  { file: "gift/espresso.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "gift/clover.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "gift/horseshoe.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "gift/rose.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "gift/bell.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "gift/truffles.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "gift/sundae.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "gift/cigar.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "gift/dice.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "gift/whiskey.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "gift/champagne.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "gift/mushroom.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "gift/watch.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "gift/one-one.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "gift/sapphire.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "gift/crown.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "sticker/blank-shock.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "sticker/sweating.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "sticker/sleepy.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "sticker/crying-laughing.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "sticker/bravo.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "sticker/champagne-toast.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "sticker/heart-eyes.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "sticker/respect.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "sticker/sly-bluff.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "sticker/furious-trump.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "sticker/cool-boss.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "sticker/detective.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "sticker/double-six-power.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "sticker/mind-blown.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "sticker/busted-bid.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "sticker/victory.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "trophy/cup-champion.webp", maxKB: 40, size: [384, 384], alpha: true },
+  { file: "trophy/vault-master.webp", maxKB: 40, size: [384, 384], alpha: true },
+  { file: "trophy/boss-slayer.webp", maxKB: 40, size: [384, 384], alpha: true },
+  { file: "trophy/club-patron.webp", maxKB: 40, size: [384, 384], alpha: true },
+  { file: "trophy/classic-champion.webp", maxKB: 40, size: [384, 384], alpha: true },
+  { file: "trophy/win-streak.webp", maxKB: 40, size: [384, 384], alpha: true },
+  { file: "trophy/high-roller.webp", maxKB: 40, size: [384, 384], alpha: true },
+  { file: "trophy/winter-crown.webp", maxKB: 40, size: [384, 384], alpha: true },
+  { file: "sage/1.webp", maxKB: 90, size: [600, 800], alpha: false },
+  { file: "sage/2.webp", maxKB: 90, size: [600, 800], alpha: false },
+  { file: "sage/3.webp", maxKB: 90, size: [600, 800], alpha: false },
+  { file: "sage/4.webp", maxKB: 90, size: [600, 800], alpha: false },
+  { file: "sage/5.webp", maxKB: 90, size: [600, 800], alpha: false },
+  { file: "boss/architect.webp", maxKB: 90, size: [600, 800], alpha: false },
+  { file: "boss/architect-face.webp", maxKB: 20, size: [256, 256], alpha: false },
+  { file: "boss/warden.webp", maxKB: 90, size: [600, 800], alpha: false },
+  { file: "boss/warden-face.webp", maxKB: 20, size: [256, 256], alpha: false },
+  { file: "boss/raider.webp", maxKB: 90, size: [600, 800], alpha: false },
+  { file: "boss/raider-face.webp", maxKB: 20, size: [256, 256], alpha: false },
+  { file: "boss/arena.webp", maxKB: 75, size: [512, 512], alpha: true },
+  { file: "ticket/silver.webp", maxKB: 40, size: [384, 384], alpha: true },
+  { file: "ticket/obsidian.webp", maxKB: 40, size: [384, 384], alpha: true },
+  { file: "patron/seal.webp", maxKB: 30, size: [256, 256], alpha: true },
+  { file: "tab/tiles.webp", maxKB: 12, size: [128, 128], alpha: true },
+  { file: "tab/identity.webp", maxKB: 12, size: [128, 128], alpha: true },
+  { file: "tab/table.webp", maxKB: 12, size: [128, 128], alpha: true },
+  { file: "tab/advisor.webp", maxKB: 12, size: [128, 128], alpha: true },
+  { file: "tab/club.webp", maxKB: 12, size: [128, 128], alpha: true },
+  { file: "victory/wreath.webp", maxKB: 180, size: [840, 840], alpha: true },
+  { file: "victory/leaf1.webp", maxKB: 180, size: [200, 79], alpha: true },
+  { file: "victory/leaf2.webp", maxKB: 180, size: [200, 74], alpha: true },
+  { file: "victory/leaf3.webp", maxKB: 180, size: [200, 79], alpha: true },
+  { file: "victory/leaf4.webp", maxKB: 180, size: [200, 75], alpha: true },
+  { file: "victory/coin.webp", maxKB: 180, size: [256, 256], alpha: true },
+  { file: "victory/coinback.webp", maxKB: 180, size: [256, 256], alpha: true },
+  { file: "sound/wood/domino_deal.mp3", maxKB: 40 },
+  { file: "sound/wood/match_win.mp3", maxKB: 40 },
+  { file: "sound/wood/round_win.mp3", maxKB: 40 },
+  { file: "sound/wood/tile_placed-1.mp3", maxKB: 40 },
+  { file: "sound/wood/tile_placed-2.mp3", maxKB: 40 },
+  { file: "sound/wood/tile_placed-3.mp3", maxKB: 40 },
+  { file: "sound/wood/trick_complete.mp3", maxKB: 40 },
+  { file: "sound/marble/domino_deal.mp3", maxKB: 40 },
+  { file: "sound/marble/match_win.mp3", maxKB: 40 },
+  { file: "sound/marble/round_win.mp3", maxKB: 40 },
+  { file: "sound/marble/tile_placed-1.mp3", maxKB: 40 },
+  { file: "sound/marble/tile_placed-2.mp3", maxKB: 40 },
+  { file: "sound/marble/tile_placed-3.mp3", maxKB: 40 },
+  { file: "sound/marble/trick_complete.mp3", maxKB: 40 },
+  { file: "sound/chips/domino_deal.mp3", maxKB: 40 },
+  { file: "sound/chips/match_win.mp3", maxKB: 40 },
+  { file: "sound/chips/round_win.mp3", maxKB: 40 },
+  { file: "sound/chips/tile_placed-1.mp3", maxKB: 40 },
+  { file: "sound/chips/tile_placed-2.mp3", maxKB: 40 },
+  { file: "sound/chips/tile_placed-3.mp3", maxKB: 40 },
+  { file: "sound/chips/trick_complete.mp3", maxKB: 40 },
+  { file: "sound/crystal/domino_deal.mp3", maxKB: 40 },
+  { file: "sound/crystal/match_win.mp3", maxKB: 40 },
+  { file: "sound/crystal/round_win.mp3", maxKB: 40 },
+  { file: "sound/crystal/tile_placed-1.mp3", maxKB: 40 },
+  { file: "sound/crystal/tile_placed-2.mp3", maxKB: 40 },
+  { file: "sound/crystal/tile_placed-3.mp3", maxKB: 40 },
+  { file: "sound/crystal/trick_complete.mp3", maxKB: 40 },
+  { file: "sound/default/domino_deal.mp3", maxKB: 40 },
+  { file: "material/walnut.webp", maxKB: 50, size: [512, 512] },
+  { file: "material/obsidian.webp", maxKB: 50, size: [512, 512] },
+  { file: "material/jade.webp", maxKB: 50, size: [512, 512] },
+  { file: "material/marble.webp", maxKB: 50, size: [512, 512] },
+  { file: "material/crystal.webp", maxKB: 50, size: [512, 512] }
+];
+
+interface ImageHeader {
+  readonly size: readonly [number, number];
+  readonly alpha?: boolean;
+}
+
+/** Reads only the header, so no image library is needed. */
+function readWebpHeader(bytes: Buffer): ImageHeader {
+  if (bytes.toString("latin1", 0, 4) !== "RIFF" || bytes.toString("latin1", 8, 12) !== "WEBP") {
+    throw new Error("not a WebP file");
+  }
+  const chunk = bytes.toString("latin1", 12, 16);
+  if (chunk === "VP8X") {
+    return {
+      size: [bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1],
+      alpha: (bytes[20]! & 0x10) !== 0
+    };
+  }
+  if (chunk === "VP8L") {
+    const bits = bytes.readUInt32LE(21);
+    return { size: [(bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1], alpha: ((bits >>> 28) & 1) === 1 };
+  }
+  if (chunk === "VP8 ") {
+    return { size: [bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff], alpha: false };
+  }
+  throw new Error(`unknown WebP chunk "${chunk}"`);
+}
+
+function readSvgHeader(text: string): ImageHeader {
+  const match = /<svg\b[^>]*\swidth="(\d+)"[^>]*\sheight="(\d+)"/.exec(text);
+  if (!match) throw new Error("the SVG has no width and height");
+  return { size: [Number(match[1]), Number(match[2])] };
+}
+
+function readHeader(file: string): ImageHeader {
+  const bytes = readFileSync(`${SHOP_DIR}/${file}`);
+  return file.endsWith(".svg") ? readSvgHeader(bytes.toString("utf8")) : readWebpHeader(bytes);
+}
+
+function isPublicFile(url: string | undefined): boolean {
+  return url !== undefined && existsSync(`${PUBLIC_DIR}${url}`);
+}
+
+function catalogIds(kind: StoreItemKind): string[] {
+  return STORE_CATALOG.filter((item) => item.kind === kind).map((item) => item.id);
+}
+
+describe("shop files", () => {
+  it("are exactly the listed ones", () => {
+    const onDisk = existsSync(SHOP_DIR)
+      ? readdirSync(SHOP_DIR, { recursive: true, withFileTypes: true })
+          .filter((entry) => entry.isFile())
+          .map((entry) => `${entry.parentPath}/${entry.name}`.replaceAll("\\", "/"))
+          .map((path) => path.slice(path.indexOf("/assets/shop/") + "/assets/shop/".length))
+      : [];
+    expect(onDisk.sort()).toEqual(FILES.map(({ file }) => file).sort());
+  });
+
+  it("are not empty and not heavier than allowed", () => {
+    const wrong = FILES.filter(({ file, maxKB }) => {
+      const bytes = statSync(`${SHOP_DIR}/${file}`).size;
+      return bytes === 0 || bytes > maxKB * 1024;
+    });
+    expect(wrong).toEqual([]);
+  });
+
+  it("have the declared size, and transparency where it is needed", () => {
+    for (const { file, size, alpha } of FILES) {
+      if (size === undefined) continue;
+      const header = readHeader(file);
+      expect(header.size, file).toEqual(size);
+      if (alpha !== undefined) expect(header.alpha, file).toBe(alpha);
+    }
+  });
+});
+
+describe("shop art", () => {
+  const KINDS_WITH_PICTURE: readonly StoreItemKind[] = [
+    "tile_back", "tile_material", "avatar_frame", "medallion", "banner"
+  ];
+
+  it("has a file for every catalog item that is shown as a picture", () => {
+    const ids = KINDS_WITH_PICTURE.flatMap(catalogIds).filter((id) => id !== "mat.gold");
+    expect(ids.filter((id) => !isPublicFile(artPath(id)))).toEqual([]);
+  });
+
+  it("has no path for an item without a picture or an unknown id", () => {
+    const ids = STORE_CATALOG.filter((item) => !KINDS_WITH_PICTURE.includes(item.kind)).map((item) => item.id);
+    for (const id of [...ids, "mat.gold", "frame.nope", "frame", "reward.title.boss-hunter", ""]) {
+      expect(artPath(id), id).toBeUndefined();
+    }
+  });
+
+  it.each([
+    ["back.amber-oak", "/assets/shop/back/amber-oak.svg"],
+    ["frame.clockwork", "/assets/shop/frame/clockwork.webp"],
+    ["mat.jade", "/assets/shop/material/jade.webp"],
+    ["bot.sage.3", "/assets/shop/sage/3.webp"],
+    ["boss.warden", "/assets/shop/boss/warden.webp"],
+    ["reward.back.master-vault", "/assets/shop/back/master-vault.svg"],
+    ["reward.emblem.club-patron", "/assets/shop/emblem/club-patron.webp"]
+  ])("shows %s with %s", (id, path) => {
+    expect(artPath(id)).toBe(path);
+  });
+
+  it("reaches every gift, trophy, ticket, boss and Sage picture by its id", () => {
+    const prefixes: Readonly<Record<string, string>> = {
+      gift: "gift", trophy: "trophy", ticket: "ticket", boss: "boss", sage: "bot.sage"
+    };
+    const unreachable = FILES.filter(({ file }) => {
+      const [folder, name] = file.replace(/\.webp$/, "").split("/") as [string, string];
+      const prefix = prefixes[folder];
+      // The arena emblem and the round faces are not the picture of an item.
+      if (prefix === undefined || file === "boss/arena.webp" || name.endsWith("-face")) return false;
+      return artPath(`${prefix}.${name}`) !== `/assets/shop/${file}`;
+    });
+    expect(unreachable).toEqual([]);
+  });
+
+  it("gives four different stickers for every pack, and none for another id", () => {
+    const paths = catalogIds("sticker_pack").map(stickerPaths);
+    expect(paths.map((pack) => pack.length)).toEqual([4, 4, 4, 4]);
+    expect(new Set(paths.flat()).size).toBe(16);
+    expect(paths.flat().filter((path) => !isPublicFile(path))).toEqual([]);
+    expect(stickerPaths("stickers.nope")).toEqual([]);
+  });
+
+  it("knows the opening and the ring colour of every frame", () => {
+    for (const id of catalogIds("avatar_frame")) {
+      const art = frameArt(id);
+      expect(art?.hole, id).toBeGreaterThan(0.5);
+      expect(art?.hole, id).toBeLessThan(0.75);
+      expect(art?.ring, id).toMatch(/^#[0-9a-f]{6}$/);
+    }
+    expect(frameArt("frame.solar-eclipse")).toEqual({ hole: 0.523, ring: "#fbbf24" });
+    expect(frameArt("back.amber-oak")).toBeUndefined();
+  });
+
+  it("knows the flat colour of every tile back, also of the reward", () => {
+    for (const id of catalogIds("tile_back")) {
+      expect(backColor(id), id).toMatch(/^#[0-9a-f]{6}$/);
+    }
+    expect(backColor("reward.back.master-vault")).toBe("#2ee6b6");
+    expect(backColor("frame.amber-oak")).toBeUndefined();
+  });
+});

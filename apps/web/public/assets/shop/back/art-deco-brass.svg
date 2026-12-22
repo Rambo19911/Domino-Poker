@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 144" width="80" height="144">
+  <defs>
+    <linearGradient id="decoBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#191612"/>
+      <stop offset="50%" stop-color="#100e0b"/>
+      <stop offset="100%" stop-color="#1b1712"/>
+    </linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f3d991"/>
+      <stop offset="50%" stop-color="#b58635"/>
+      <stop offset="100%" stop-color="#e8c36b"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="77" height="141" rx="8" fill="url(#decoBg)" stroke="url(#brass)" stroke-width="2"/>
+  <g fill="none" stroke="url(#brass)" stroke-width="1" stroke-opacity="0.78">
+    <path d="M9,14 L14,9 L66,9 L71,14 L71,130 L66,135 L14,135 L9,130 Z"/>
+    <path d="M14,22 L40,12 L66,22 M14,32 L40,22 L66,32 M14,122 L40,132 L66,122 M14,112 L40,122 L66,112"/>
+    <line x1="40" y1="12" x2="40" y2="132" stroke-opacity="0.45"/>
+    <line x1="14" y1="72" x2="66" y2="72" stroke-opacity="0.6"/>
+    <polygon points="40,46 58,72 40,98 22,72" fill="#17130e" stroke-width="1.5"/>
+    <polygon points="40,54 51,72 40,90 29,72" stroke-width="1"/>
+  </g>
+  <circle cx="40" cy="72" r="3.5" fill="url(#brass)"/>
+</svg>

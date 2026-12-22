@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 144" width="80" height="144">
+  <defs>
+    <radialGradient id="velvet" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#691426"/>
+      <stop offset="65%" stop-color="#3c0a16"/>
+      <stop offset="100%" stop-color="#22050c"/>
+    </radialGradient>
+    <linearGradient id="gold2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fbe4a0"/>
+      <stop offset="50%" stop-color="#c6953b"/>
+      <stop offset="100%" stop-color="#f7d67e"/>
+    </linearGradient>
+    <pattern id="dia" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path d="M6 0 L12 6 L6 12 L0 6 Z" fill="none" stroke="#f0c85a" stroke-opacity="0.14" stroke-width="0.6"/>
+    </pattern>
+  </defs>
+  <rect x="1.5" y="1.5" width="77" height="141" rx="8" fill="url(#velvet)" stroke="url(#gold2)" stroke-width="2.2"/>
+  <rect x="6" y="6" width="68" height="132" rx="5" fill="url(#dia)" stroke="url(#gold2)" stroke-opacity="0.6" stroke-width="1"/>
+  <path d="M10 14 L18 10 M70 14 L62 10 M10 130 L18 134 M70 130 L62 134" stroke="url(#gold2)" stroke-width="1.2"/>
+  <g transform="translate(40,72)">
+    <circle r="19" fill="#2a060f" stroke="url(#gold2)" stroke-width="1.4"/>
+    <circle r="14" fill="none" stroke="url(#gold2)" stroke-width="0.8" stroke-dasharray="2 2"/>
+    <path d="M-8,4 L-6,-5 L-2,0 L0,-7 L2,0 L6,-5 L8,4 Z" fill="url(#gold2)"/>
+    <rect x="-8" y="5.5" width="16" height="2.2" rx="1" fill="url(#gold2)"/>
+  </g>
+</svg>

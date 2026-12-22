@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 144" width="80" height="144">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d2b24"/>
+      <stop offset="50%" stop-color="#071916"/>
+      <stop offset="100%" stop-color="#0f332a"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f0d38c"/>
+      <stop offset="50%" stop-color="#b98f3f"/>
+      <stop offset="100%" stop-color="#f0d38c"/>
+    </linearGradient>
+    <pattern id="geo" width="16" height="16" patternUnits="userSpaceOnUse">
+      <path d="M8 0 L16 8 L8 16 L0 8 Z" fill="none" stroke="#2ee6b6" stroke-opacity="0.22" stroke-width="0.7"/>
+      <circle cx="8" cy="8" r="1.2" fill="#2ee6b6" fill-opacity="0.35"/>
+    </pattern>
+  </defs>
+  <rect x="1.5" y="1.5" width="77" height="141" rx="8" fill="url(#bg)" stroke="url(#gold)" stroke-width="2"/>
+  <rect x="6" y="6" width="68" height="132" rx="5" fill="url(#geo)" stroke="#2ee6b6" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="8" y1="72" x2="72" y2="72" stroke="url(#gold)" stroke-width="1.2" stroke-opacity="0.8"/>
+  <g transform="translate(40,39)">
+    <polygon points="0,-16 14,0 0,16 -14,0" fill="#091f1a" stroke="#2ee6b6" stroke-width="1.2"/>
+    <polygon points="0,-9 8,0 0,9 -8,0" fill="none" stroke="url(#gold)" stroke-width="1"/>
+    <circle cx="0" cy="0" r="2.2" fill="#2ee6b6"/>
+  </g>
+  <g transform="translate(40,105)">
+    <polygon points="0,-16 14,0 0,16 -14,0" fill="#091f1a" stroke="#2ee6b6" stroke-width="1.2"/>
+    <polygon points="0,-9 8,0 0,9 -8,0" fill="none" stroke="url(#gold)" stroke-width="1"/>
+    <circle cx="0" cy="0" r="2.2" fill="#2ee6b6"/>
+  </g>
+</svg>

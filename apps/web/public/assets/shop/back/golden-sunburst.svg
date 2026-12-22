@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 144" width="80" height="144">
+  <defs>
+    <radialGradient id="sunBg" cx="50%" cy="50%" r="70%">
+      <stop offset="0%" stop-color="#3a290b"/>
+      <stop offset="65%" stop-color="#171005"/>
+      <stop offset="100%" stop-color="#0d0903"/>
+    </radialGradient>
+    <linearGradient id="sunGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff4c4"/>
+      <stop offset="50%" stop-color="#e3aa39"/>
+      <stop offset="100%" stop-color="#ffdf82"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="77" height="141" rx="8" fill="url(#sunBg)" stroke="url(#sunGold)" stroke-width="2.2"/>
+  <g transform="translate(40,72)" stroke="url(#sunGold)" stroke-opacity="0.5" stroke-width="1">
+    <line x1="0" y1="-56" x2="0" y2="56"/><line x1="-28" y1="0" x2="28" y2="0"/>
+    <line x1="-26" y1="-48" x2="26" y2="48"/><line x1="26" y1="-48" x2="-26" y2="48"/>
+    <line x1="-28" y1="-22" x2="28" y2="22"/><line x1="28" y1="-22" x2="-28" y2="22"/>
+    <circle r="15" fill="#1d1406" stroke-opacity="1" stroke-width="1.8"/>
+    <circle r="8" fill="url(#sunGold)" stroke="none"/>
+  </g>
+</svg>
