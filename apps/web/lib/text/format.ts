@@ -19,8 +19,9 @@ export function formatNumber(locale: Locale, value: number): string {
  * - `day`: weekday and time ("Saturday 19:45")
  * - `short`: short weekday and time ("Sat 20:00")
  * - `time`: the time alone ("20:00")
+ * - `date`: the day of a year, without the time ("19 December 2026")
  */
-export type InstantStyle = "full" | "day" | "short" | "time";
+export type InstantStyle = "full" | "day" | "short" | "time" | "date";
 
 const TIME = { hour: "2-digit", minute: "2-digit" } as const;
 
@@ -28,7 +29,8 @@ const INSTANT_STYLES: Readonly<Record<InstantStyle, Intl.DateTimeFormatOptions>>
   full: { weekday: "long", day: "numeric", month: "long", ...TIME },
   day: { weekday: "long", ...TIME },
   short: { weekday: "short", ...TIME },
-  time: TIME
+  time: TIME,
+  date: { day: "numeric", month: "long", year: "numeric" }
 };
 
 export function formatInstant(locale: Locale, instant: number, style: InstantStyle, timeZone?: string): string {

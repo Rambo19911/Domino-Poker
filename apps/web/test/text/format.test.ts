@@ -38,6 +38,12 @@ describe("formatInstant: an instant on the user's own clock", () => {
     expect(formatInstant("de", START, "full", "Europe/Riga")).toBe("Samstag, 19. Dezember um 20:00");
   });
 
+  it("tells a date of any year without the time", () => {
+    expect(formatInstant("en", START, "date", "Europe/Riga")).toBe("19 December 2026");
+    expect(formatInstant("lv", START, "date", "Europe/Riga")).toBe("2026. gada 19. decembris");
+    expect(formatInstant("de", START, "date", "Asia/Tokyo")).toBe("20. Dezember 2026");
+  });
+
   it("has a short form for the wheel branch, a day form and a bare time", () => {
     expect(formatInstant("en", START, "short", "Europe/Riga")).toBe("Sat 20:00");
     expect(formatInstant("en", START, "day", "Europe/Riga")).toBe("Saturday 20:00");
