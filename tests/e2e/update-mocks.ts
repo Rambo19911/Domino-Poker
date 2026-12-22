@@ -56,6 +56,8 @@ export function countdown(world: Pick<UpdateWorld, "clockAheadMs">, now: number,
 }
 
 const mpFrames = JSON.parse(readFileSync(new URL("../../apps/web/test/mp/live/table.json", import.meta.url), "utf8")) as Frame[];
+/** The multiplayer room of `mp-room` and `mp-table`. */
+export const MP_ROOM = (mpFrames[1]!.room as { id: string }).id;
 /** A long turn, so nobody's clock runs out while a picture is taken. */
 const mpTable = mpFrames.map((frame) =>
   frame.type === "STATE_SNAPSHOT" ? { ...frame, snapshot: { ...(frame.snapshot as object), deadlineAt: Date.now() + 3_600_000 } } : frame
@@ -86,7 +88,7 @@ function framesAt(place: Place): readonly Frame[] {
 }
 
 /** Answers for the whole server. Call before `page.goto`; after `mockCup`, which it then lies over. */
-export async function mockUpdate(page: Page, setup: { readonly place?: Place; readonly signedIn?: boolean; readonly over?: "cup" } = {}): Promise<UpdateWorld> {
+export async function mockUpdate(page: Page, setup: { readonly place?: Place; readonly signedIn?: boolean; readonly language?: string; readonly over?: "cup" } = {}): Promise<UpdateWorld> {
   let open: WebSocketRoute | null = null;
   const world: UpdateWorld = {
     status: { version: PAGE_VERSION, notice: null },
@@ -123,7 +125,7 @@ export async function mockUpdate(page: Page, setup: { readonly place?: Place; re
           stats: { wins: 34, losses: 51, gamesPlayed: 85 },
           rankBadge: null,
           balance: 20_000,
-          language: "en"
+          language: setup.language ?? "en"
         });
       }
       return json(404, { error: "not_found" });
