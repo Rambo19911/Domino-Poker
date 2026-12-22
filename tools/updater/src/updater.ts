@@ -70,7 +70,6 @@ export class Updater {
   }
 
   private async begin({ id, version }: Pending): Promise<void> {
-    this.refusals = 0;
     if (!this.releases.has(version)) {
       this.record({ version, outcome: "failed", reason: `${version} is not in releases/` });
       this.store.removePending(id);

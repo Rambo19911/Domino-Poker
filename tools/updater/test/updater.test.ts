@@ -46,6 +46,29 @@ describe("switching", () => {
     expect(world.files.readPending()?.version).toBe("8.4");
   });
 
+  it("waits for a release that needs its time", async () => {
+    put("8.4");
+    world.decide("ready");
+    const up = world.time + 55_000;
+    world.host.restartServices = async () => void (world.running = null);
+    const sleep = world.host.sleep;
+    world.host.sleep = async (ms) => {
+      await sleep(ms);
+      world.running = world.time >= up ? world.link : null;
+    };
+    await world.run(1);
+    expect(result()).toMatchObject({ version: "8.4", outcome: "applied" });
+  });
+
+  it("gives a release sixty seconds, not more", async () => {
+    world.broken.add("8.4");
+    put("8.4");
+    world.decide("ready");
+    const start = world.time;
+    await world.updater().tick();
+    expect(world.time - start).toBe(60_000);
+  });
+
   it("goes back when the new release does not come up, and tells why", async () => {
     world.broken.add("8.4");
     put("8.4");
@@ -126,6 +149,15 @@ describe("a server that does not run", () => {
       world.running = "8.3";
       await world.run(1, updater);
     }
+    expect(world.restarts).toBe(0);
+  });
+
+  it("gets its three checks from the moment a release waits", async () => {
+    world.running = null;
+    const updater = world.updater();
+    await world.run(10, updater);
+    put("8.4");
+    await world.run(2, updater);
     expect(world.restarts).toBe(0);
   });
 
@@ -289,6 +321,20 @@ describe("killed at any point and started again", () => {
     }
   });
 
+  it("does not restart again when it was killed after the restart", async () => {
+    put("8.4");
+    world.decide("ready");
+    const { sleep } = world.host;
+    world.broken.add("8.4");
+    world.host.sleep = () => Promise.reject(new Killed());
+    await expect(world.run(1)).rejects.toThrow(Killed);
+    world.host.sleep = sleep;
+    world.running = "8.4";
+    await world.run(1);
+    expect(world.restarts).toBe(1);
+    expect(result()?.outcome).toBe("applied");
+  });
+
   it("does not restart services that already run the new release", async () => {
     put("8.4");
     world.files.write("switching", { id: "id-1", from: "8.3", to: "8.4", stage: "checking", reason: null });
@@ -300,6 +346,12 @@ describe("killed at any point and started again", () => {
 });
 
 describe("the files", () => {
+  it("may be missing: that is no news", async () => {
+    world.files.remove("pending");
+    await world.run(1);
+    expect(world.log).toEqual([]);
+  });
+
   it("counts a damaged file as nothing and says so once", async () => {
     world.files.write("pending", { id: "p", version: "../../etc", emergency: true, builtAt: 1, firstPendingAt: 1 });
     await world.run(3);

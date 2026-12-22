@@ -17,31 +17,44 @@ interface Target {
   clock: Clock;
 }
 
-export function runCommand(args: string[], { store, releases, clock }: Target): string {
-  const [name, version, flag] = args;
-  if (name === "enqueue" && isVersion(version) && (flag === undefined || flag === "--emergency") && args.length <= 3) {
-    return waits(enqueue(store, releases, clock, { version, emergency: flag !== undefined }));
+/** `null`: these are not this command's arguments. */
+type Run = (rest: string[], target: Target) => string | null;
+
+const alone = (run: (target: Target) => string): Run => (rest, target) => (rest.length === 0 ? run(target) : null);
+
+const COMMANDS = new Map<string | undefined, Run>([
+  ["enqueue", put],
+  ["cancel", alone(takeOut)],
+  ["rollback", alone(({ store, releases, clock }) => waits(rollback(store, releases, clock)))],
+  ["status", alone(status)]
+]);
+
+export function runCommand([name, ...rest]: string[], target: Target): string {
+  const text = COMMANDS.get(name)?.(rest, target) ?? null;
+  if (text === null) {
+    throw new Error(USAGE);
   }
-  if (args.length === 1) {
-    switch (name) {
-      case "cancel": {
-        const cancelled = cancel(store);
-        return cancelled === null ? "nothing was waiting" : `${cancelled.version} no longer waits`;
-      }
-      case "rollback":
-        return waits(rollback(store, releases, clock));
-      case "status":
-        return status(store, releases);
-    }
+  return text;
+}
+
+function put([version, ...flags]: string[], { store, releases, clock }: Target): string | null {
+  const emergency = flags.join(" ") === "--emergency";
+  if (!isVersion(version) || (flags.length > 0 && !emergency)) {
+    return null;
   }
-  throw new Error(USAGE);
+  return waits(enqueue(store, releases, clock, { version, emergency }));
+}
+
+function takeOut({ store }: Target): string {
+  const cancelled = cancel(store);
+  return cancelled === null ? "nothing was waiting" : `${cancelled.version} no longer waits`;
 }
 
 const waits = (pending: Pending): string =>
   `${pending.version} waits${pending.emergency ? " as an emergency" : ""} (id ${pending.id})`;
 const when = (time: number): string => new Date(time).toISOString();
 
-function status(store: Store, releases: Releases): string {
+function status({ store, releases }: Target): string {
   const switching = store.readSwitching();
   const result = store.readResult();
   return [

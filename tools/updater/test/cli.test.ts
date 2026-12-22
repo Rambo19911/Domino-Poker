@@ -30,6 +30,7 @@ it("rolls back", () => {
 it("tells the whole state", () => {
   expect(run("status")).toBe("running: 8.3\nwaiting: nothing\nlast work: none\nrollback goes to: nothing");
   run("enqueue", "8.4");
+  expect(run("status")).toContain("the game server says: nothing yet");
   world.decide("quiet");
   world.files.write("switching", { id: "x", from: "8.3", to: "8.4", stage: "checking", reason: null });
   world.files.write("result", { version: "8.5", outcome: "failed", at: 0, reason: "why", commandId: null, previousVersion: "8.2" });
