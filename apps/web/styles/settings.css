@@ -424,15 +424,10 @@
   line-height: 1.45;
 }
 
-/* Kontaktforma (About panelī): aizpilda brīvo vietu zem meta saraksta. Lauku stils
-   seko `.languageSelector select` konvencijai (border + dialog-surface; token-only). */
+/* Kontaktforma (About panelī): vēstules lapa tieši uz dialoga stikla. */
 .contactForm {
   display: grid;
   gap: 10px;
-  padding: 14px;
-  border: 1px solid rgb(var(--border-rgb) / 0.8);
-  border-radius: var(--radius-lg);
-  background: var(--dialog-surface);
 }
 
 .contactTitle {
@@ -450,40 +445,172 @@
   line-height: 1.45;
 }
 
+/* Vēstules lapa: papīrs ar rindām un pastmarku; krāsas ir papīra, ne tēmas. */
+.contactLetter {
+  --ink: 58 42 20;
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px 18px;
+  border-radius: 3px;
+  background: #ece3cd;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.5) inset,
+    0 10px 24px rgb(var(--shadow-rgb) / 0.45);
+  color: rgb(var(--ink));
+}
+
+.contactLetter[data-state="moving"] {
+  visibility: hidden;
+}
+
+/* A fresh sheet, while the old one is on its way to the bin. */
+.contactLetter[data-state="flying"] {
+  animation: freshLetter 420ms var(--ease-standard) 260ms backwards;
+}
+
+@keyframes freshLetter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+.contactStamp {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  padding: 3px;
+  border: 1.5px dashed rgb(var(--ink) / 0.4);
+  border-radius: 3px;
+  background: #0f2b22;
+  transform: rotate(3deg);
+}
+
 .contactField {
   display: grid;
-  gap: 6px;
+  gap: 2px;
+}
+
+.contactField:first-of-type {
+  padding-right: 64px;
 }
 
 .contactField span {
-  color: var(--text-secondary);
+  color: rgb(var(--ink) / 0.72);
   font-size: 12px;
-  font-weight: 800;
-  text-transform: uppercase;
+  font-weight: 700;
+  line-height: 18px;
 }
 
+/* The lines of the paper are the fields' only border. They scroll with the words. */
 .contactField input,
 .contactField textarea {
+  display: block;
   width: 100%;
-  padding: 10px 12px;
-  border: 1px solid rgb(var(--border-rgb) / 0.8);
-  border-radius: var(--radius-md);
-  background: var(--overlay);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: repeating-linear-gradient(transparent 0 25px, rgb(var(--ink) / 0.2) 25px 26px) local;
+  color: rgb(var(--ink));
+  caret-color: rgb(var(--ink));
+  font: 400 16px/26px Georgia, "Times New Roman", serif;
+}
+
+.contactField input {
+  height: 26px;
 }
 
 .contactField textarea {
-  resize: vertical;
-  min-height: 84px;
-  line-height: 1.45;
+  height: 130px;
+  resize: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--ink) / 0.4) transparent;
 }
 
 .contactField input:focus,
 .contactField textarea:focus {
-  outline: none;
-  border-color: var(--primary);
+  background-image: repeating-linear-gradient(transparent 0 25px, rgb(var(--ink) / 0.45) 25px 26px);
+}
+
+.contactField input::placeholder,
+.contactField textarea::placeholder {
+  color: rgb(var(--ink) / 0.62);
+  font-style: italic;
+}
+
+.contactField input:autofill {
+  -webkit-text-fill-color: rgb(var(--ink));
+  box-shadow: inset 0 0 0 100px #ece3cd;
+}
+
+.contactDiscard {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 14px;
+  touch-action: none;
+  user-select: none;
+}
+
+.contactDiscard:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.contactDiscard[data-state="flying"],
+.contactDiscard[data-state="caught"] {
+  opacity: 1;
+}
+
+.contactDiscard svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  transform-origin: 50% 90%;
+}
+
+.contactDiscard[data-state="caught"] svg {
+  animation: binCaught 420ms var(--ease-standard);
+}
+
+@keyframes binCaught {
+  25% {
+    transform: scale(1.14, 0.88);
+  }
+  50% {
+    transform: scale(0.95, 1.06) rotate(-5deg);
+  }
+  75% {
+    transform: rotate(3deg);
+  }
+}
+
+.contactActions .contactSend {
+  margin-left: 0;
+}
+
+/* The paper on its way, over the dialog and everything else (lib/effects/). */
+.crumpleCanvas,
+.sentLetter {
+  position: fixed;
+  z-index: var(--z-notice);
+  pointer-events: none;
+}
+
+.crumpleCanvas {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.sentLetter {
+  border-radius: 3px;
+  box-shadow: 0 14px 30px rgb(var(--shadow-rgb) / 0.5);
 }
 
 .contactStatus {
