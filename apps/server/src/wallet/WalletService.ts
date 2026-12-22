@@ -161,19 +161,16 @@ export class WalletService {
    * sēdvietas ieņemšanu, ko `debitEntryFee` atskaitīja. Atgriež bilanci pēc kreditēšanas.
    */
   async refundEntryFee(userId: string, entryId: string, fee: number): Promise<number> {
-    const result = await this.coins.applyLedger({
-      id: this.createId(),
-      userId,
-      delta: fee,
-      reason: "mp_refund",
-      ref: entryId,
-      now: this.clock()
-    });
+    const result = await this.coins.applyLedger(this.entryRefund(userId, entryId, fee));
     // Atmaksāts → turējums vairs nav vajadzīgs. Secība ir svarīga: vispirms nauda,
     // tad turējums. Krahs starp abiem atstāj turējumu, un nākamā saskaņošana atkārto
     // (idempotento) atmaksu un tad to noņem — nauda nekad nepazūd un nedubultojas.
     await this.entryHolds?.releaseEntryHold(entryId);
     return result.ok ? result.balance : this.coins.getBalance(userId);
+  }
+
+  private entryRefund(userId: string, entryId: string, fee: number): LedgerEntryInput {
+    return { id: this.createId(), userId, delta: fee, reason: "mp_refund", ref: entryId, now: this.clock() };
   }
 
   /**
@@ -290,7 +287,8 @@ export class WalletService {
    * Atmaksā katru turēto iemaksu, kuras istaba vairs nav dzīva (`isRoomLive` → false):
    * restarts, krahs vai atmaksa, kas iepriekš neizdevās. Idempotents — atmaksa ir
    * ledger-idempotenta pēc `entryId`, tāpēc atkārtota vai vienlaicīga palaišana nevar
-   * samaksāt divreiz. Vienas iemaksas kļūda neaptur pārējās (tā paliek nākamajai reizei).
+   * samaksāt divreiz; un atmaksā tikai turējumu, kas vēl IR, tāpēc mačs, kas noslēdzas,
+   * kamēr saraksts tiek pārbaudīts, netiek gan izmaksāts, gan atmaksāts. Vienas iemaksas kļūda neaptur pārējās (tā paliek nākamajai reizei).
    * Atgriež atmaksātos lietotājus un jauno bilanci.
    */
   async refundOrphanedEntries(
@@ -301,7 +299,8 @@ export class WalletService {
     for (const hold of await this.entryHolds.listEntryHolds()) {
       try {
         if (await isRoomLive(hold.roomId)) continue;
-        const balance = await this.refundEntryFee(hold.userId, hold.entryId, hold.fee);
+        const balance = await this.entryHolds.refundEntryHold(this.entryRefund(hold.userId, hold.entryId, hold.fee));
+        if (balance === undefined) continue;
         refunded.push({ userId: hold.userId, entryId: hold.entryId, balance });
       } catch (error) {
         console.error(`[wallet] orphaned entry refund failed ${hold.userId}/${hold.entryId}:`, error);

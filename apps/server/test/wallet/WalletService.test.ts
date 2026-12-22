@@ -233,6 +233,19 @@ describe("WalletService", () => {
 
       expect(await paying.refundOrphanedEntries(async () => false)).toEqual([]);
     });
+
+    it("a match that settles while its fees are being looked at is paid, not refunded too", async () => {
+      const paying = new WalletService({ coins: storage, entryHolds: storage, clock: () => 5000 });
+      await paying.holdEntryFee("u1", "entry-1", 500, "match-X");
+
+      const refunded = await paying.refundOrphanedEntries(async () => {
+        await paying.settlePot("match-X", shares);
+        return false;
+      });
+
+      expect(refunded).toEqual([]);
+      expect(await storage.getBalance("u1")).toBe(700);
+    });
   });
 
   describe("Weekly Cup entry fee", () => {

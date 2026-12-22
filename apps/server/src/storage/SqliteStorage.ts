@@ -763,6 +763,15 @@ export class SqliteStorage
     });
   }
 
+  async refundEntryHold(refund: LedgerEntryInput): Promise<number | undefined> {
+    return this.inTransaction(() => {
+      const held = this.db.prepare(`DELETE FROM mp_entry_holds WHERE entry_id = ?`).run(refund.ref);
+      if (Number(held.changes) === 0) return undefined;
+      const refunded = this.applyLedgerRow(refund);
+      return refunded.ok ? refunded.balance : undefined;
+    });
+  }
+
   /** `run` vienā transakcijā (node:sqlite ir sinhrons → bez interleaving); kļūda vai `keep` noraidīts rezultāts to atritina. */
   private inTransaction<T>(run: () => T, keep: (result: T) => boolean = () => true): T {
     this.db.exec("BEGIN");

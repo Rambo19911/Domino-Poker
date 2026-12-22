@@ -837,6 +837,27 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect((await storage.listEntryHolds()).map((entry) => entry.entryId)).toEqual(["entry-A"]);
       });
 
+      it("refunds a hold with its row, and nothing where the hold is gone", async () => {
+        await storage.holdEntry(hold("entry-A", "user-1", "room-1"));
+        const refund = (id: string) => ({ id, userId: "user-1", delta: 100, reason: "mp_refund" as const, ref: "entry-A", now: 600 });
+
+        expect(await storage.refundEntryHold(refund("r1"))).toBe(100);
+        expect(await storage.listEntryHolds()).toEqual([]);
+        expect(await storage.refundEntryHold(refund("r2"))).toBeUndefined();
+        expect(await storage.getBalance("user-1")).toBe(100);
+      });
+
+      it("a hold whose fee was already refunded only goes: the fee is not paid twice", async () => {
+        await storage.holdEntry(hold("entry-A", "user-1", "room-1"));
+        const refund = { id: "r1", userId: "user-1", delta: 100, reason: "mp_refund" as const, ref: "entry-A", now: 600 };
+        await storage.applyLedger(refund);
+
+        expect(await storage.refundEntryHold({ ...refund, id: "r2" })).toBe(100);
+
+        expect(await storage.getBalance("user-1")).toBe(100);
+        expect(await storage.listEntryHolds()).toEqual([]);
+      });
+
       it("treats releasing an unknown entry or room as a no-op", async () => {
         await storage.releaseEntryHold("missing");
         await storage.releaseRoomEntryHolds("missing");

@@ -12,6 +12,7 @@ import type { LedgerEntryInput } from "./CoinStore.js";
  * Dzīves cikls:
  *   - `holdEntry`             — sēdvieta ieņemta (pēc veiksmīga `mp_entry` debeta);
  *   - `releaseEntryHold`      — šī iemaksa atmaksāta (`mp_refund`);
+ *   - `refundEntryHold`       — bārenis atmaksāts tajā pašā transakcijā;
  *   - `settleRoomHolds`       — mačs noslēgts: banka izmaksāta tajā pašā transakcijā;
  *   - `releaseRoomEntryHolds` — banka apzināti zaudēta;
  *   - viss, kas paliek un kura istaba vairs nav dzīva = bārenis → atmaksā.
@@ -51,6 +52,12 @@ export interface EntryHoldStore {
    * turējumus, un tos atmaksā saskaņošana. Atkārtots izsaukums neieskaita divreiz.
    */
   settleRoomHolds(roomId: string, shares: readonly LedgerEntryInput[]): Promise<readonly number[]>;
+  /**
+   * Noņem turējumu `refund.ref` un ieskaita `refund` VIENĀ transakcijā; atgriež bilanci.
+   * `undefined`, ja turējuma vairs nav: tā nauda pa to laiku ir atmaksāta vai izmaksāta
+   * kā banka, un sens saraksts nedrīkst to samaksāt vēlreiz.
+   */
+  refundEntryHold(refund: LedgerEntryInput): Promise<number | undefined>;
   /** Visi pašlaik turētie ieraksti (vecākie vispirms). */
   listEntryHolds(): Promise<readonly EntryHold[]>;
 }
@@ -64,6 +71,7 @@ export function isEntryHoldStore(value: unknown): value is EntryHoldStore {
     typeof (value as EntryHoldStore).releaseEntryHold === "function" &&
     typeof (value as EntryHoldStore).releaseRoomEntryHolds === "function" &&
     typeof (value as EntryHoldStore).settleRoomHolds === "function" &&
+    typeof (value as EntryHoldStore).refundEntryHold === "function" &&
     typeof (value as EntryHoldStore).listEntryHolds === "function"
   );
 }

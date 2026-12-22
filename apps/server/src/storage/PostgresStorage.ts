@@ -888,6 +888,15 @@ export class PostgresStorage
     });
   }
 
+  async refundEntryHold(refund: LedgerEntryInput): Promise<number | undefined> {
+    return this.inTransaction(async (client) => {
+      const held = await client.query(`DELETE FROM mp_entry_holds WHERE entry_id = $1`, [refund.ref]);
+      if (held.rowCount === 0) return undefined;
+      const refunded = await applyLedgerIn(client, refund);
+      return refunded.ok ? refunded.balance : undefined;
+    });
+  }
+
   /** `run` vienā transakcijā; kļūda vai rezultāts, ko `keep` noraida, to atritina. */
   private async inTransaction<T>(run: (client: PgPoolClient) => Promise<T>, keep: (result: T) => boolean = () => true): Promise<T> {
     const client = await this.pool.connect();
