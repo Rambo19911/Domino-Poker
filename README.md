@@ -61,6 +61,8 @@ but the bidding, scoring, and special-tile rules here are their own thing.
   down your bidding accuracy and finishing positions.
 - 🗣️ **Play in 21 languages.** The full UI is localized, and lobby chat can be **translated
   live** so players around the table understand each other.
+- 📰 **What's new.** The scroll in the lobby's top bar lists what each version brought, in the
+  player's language; a dot on it marks something unread, on every device of an account.
 - 📱 **Installable & responsive.** Add it to your home screen as a PWA; it adapts cleanly from
   phones to widescreen desktops.
 
