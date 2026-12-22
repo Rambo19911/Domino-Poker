@@ -73,27 +73,31 @@ afterEach(() => {
 describe.each(DEVICES)("on %s", (_, portrait) => {
   beforeEach(() => void (phone.portrait = portrait));
 
+  // Three bots share out each kind of thing; there are fewer nameplates than bots at every price.
   it.each([
-    ["medium", { frame: [0, 75_000], title: [0, 75_000], plate: [0, 75_000] }],
-    ["hard", { frame: [100_000, 350_000], title: [100_000, 350_000], plate: [100_000, 350_000] }],
-    ["epic", { frame: [300_000, Infinity], title: [160_000, Infinity], plate: [300_000, Infinity] }]
-  ] as const)("the bots of a %s game wear things of its prices, no two the same frame or title; a player who wears nothing stays plain", (difficulty, prices) => {
+    ["medium", 1, { frame: [0, 75_000], title: [0, 75_000], plate: [0, 75_000] }],
+    ["hard", 2, { frame: [100_000, 350_000], title: [100_000, 350_000], plate: [100_000, 350_000] }],
+    ["epic", 2, { frame: [300_000, Infinity], title: [160_000, Infinity], plate: [300_000, Infinity] }]
+  ] as const)("the bots of a %s game wear things of its prices, no two the same, and stay plain where there are too few; a player who wears nothing stays plain", (difficulty, plated, prices) => {
     render(game(difficulty));
     const plates = platesIn(POINTS);
     const looks = BOTS.map(wornBy);
-    for (const [at, { frame, title }] of looks.entries()) {
-      const seen = {
-        frame: priceOf("avatar_frame", ({ id }) => id === `frame.${frame}`),
-        title: priceOf("title", ({ name }) => name === title),
-        plate: priceOf("nameplate", ({ id }) => id === `plate.${plates.get(BOTS[at]!)}`)
-      };
-      for (const place of ["frame", "title", "plate"] as const) {
-        expect(seen[place], place).toBeGreaterThanOrEqual(prices[place][0]);
-        expect(seen[place], place).toBeLessThanOrEqual(prices[place][1]);
+    const platesWorn = BOTS.map((name) => plates.get(name)).filter((plate) => plate !== undefined);
+    const paid = {
+      frame: looks.map(({ frame }) => priceOf("avatar_frame", ({ id }) => id === `frame.${frame}`)),
+      title: looks.map(({ title }) => priceOf("title", ({ name }) => name === title)),
+      plate: platesWorn.map((plate) => priceOf("nameplate", ({ id }) => id === `plate.${plate}`))
+    };
+    for (const place of ["frame", "title", "plate"] as const) {
+      for (const price of paid[place]) {
+        expect(price, place).toBeGreaterThanOrEqual(prices[place][0]);
+        expect(price, place).toBeLessThanOrEqual(prices[place][1]);
       }
     }
     expect(new Set(looks.map(({ frame }) => frame)).size).toBe(3);
     expect(new Set(looks.map(({ title }) => title)).size).toBe(3);
+    expect(platesWorn).toHaveLength(plated);
+    expect(new Set(platesWorn).size).toBe(plated);
     expect(wornBy("Tester")).toEqual({ frame: undefined, title: undefined });
     expect(plates.get("Tester")).toBeUndefined();
   });
@@ -123,8 +127,8 @@ describe.each(DEVICES)("on %s", (_, portrait) => {
     const trick = ".playedTileWithLabel .dominoTile, .mpmTrickTile .dominoTile";
     await playUntil(() => all(trick).length === 4);
     const materials = () => all(trick).map((tile) => tile.dataset.mat);
-    // Walnut is the one material a bot of a medium game can have.
-    expect(materials().filter((material) => material === "walnut")).toHaveLength(3);
+    // Walnut is the one material at a medium game's prices, so one bot has it and the rest are plain.
+    expect(materials().filter((material) => material !== undefined)).toEqual(["walnut"]);
     act(() => setUniformTiles(true));
     expect(new Set(materials())).toEqual(new Set([undefined]));
   });
