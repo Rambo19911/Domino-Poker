@@ -8,7 +8,8 @@ import { update } from "@domino-poker/shared";
  * deadline having been moved onto it as the answer came.
  */
 export const WATCH = {
-  askMs: 60_000,
+  /** A countdown is heard of within this: an emergency gives two minutes in all. */
+  askMs: 30_000,
   /** While the update runs: its end is seen within seconds. */
   updatingAskMs: 3_000,
   /** Asked this long after the deadline, so the server's clock has passed it too. */

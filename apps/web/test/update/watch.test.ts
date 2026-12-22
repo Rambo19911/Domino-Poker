@@ -114,16 +114,16 @@ describe("nextAskDelay", () => {
     expect(nextAskDelay({ visible: false, stage: { kind: "updating" }, now: T })).toBeNull();
   });
 
-  it("asks every minute, and every three seconds during the update", () => {
-    expect(nextAskDelay({ visible: true, stage: { kind: "none" }, now: T })).toBe(60_000);
-    expect(nextAskDelay({ visible: true, stage: { kind: "updated", version: "8.5" }, now: T })).toBe(60_000);
+  it("asks every half minute, and every three seconds during the update", () => {
+    expect(nextAskDelay({ visible: true, stage: { kind: "none" }, now: T })).toBe(30_000);
+    expect(nextAskDelay({ visible: true, stage: { kind: "updated", version: "8.5" }, now: T })).toBe(30_000);
     expect(nextAskDelay({ visible: true, stage: { kind: "updating" }, now: T })).toBe(3_000);
   });
 
   it("asks just after the deadline when that comes first", () => {
     const stage = { kind: "countdown", version: "8.5", deadline: T + 20_000 } as const;
     expect(nextAskDelay({ visible: true, stage, now: T })).toBe(20_300);
-    expect(nextAskDelay({ visible: true, stage: { ...stage, deadline: T + 5 * MIN }, now: T })).toBe(60_000);
+    expect(nextAskDelay({ visible: true, stage: { ...stage, deadline: T + 5 * MIN }, now: T })).toBe(30_000);
   });
 });
 

@@ -175,12 +175,6 @@ function isInGoingRoom(view: ClientView): boolean {
   return isSeated(view) && view.game.snapshot?.phase !== "gameEnd";
 }
 
-/** ROOM_LEFT with the server's reason, which the shared schema may not know yet and would drop. */
-function withReason(event: ServerEvent, json: unknown): ServerEvent {
-  if (event.type !== "ROOM_LEFT") return event;
-  return { ...event, reason: (json as { readonly reason?: unknown }).reason } as ServerEvent;
-}
-
 function jitteredDelay(baseMs: number, random: number): number {
   return baseMs * (RECONNECT_JITTER_FLOOR + (1 - RECONNECT_JITTER_FLOOR) * random);
 }
@@ -460,7 +454,7 @@ export class MultiplayerClient {
       }
       return;
     }
-    this.applyEvent(withReason(parsed.event, json));
+    this.applyEvent(parsed.event);
   }
 
   private applyEvent(event: ServerEvent): void {
