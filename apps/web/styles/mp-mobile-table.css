@@ -28,7 +28,7 @@
   place-items: center;
   padding: 0;
   border: 2px solid rgb(var(--glass-highlight-rgb) / 0.2);
-  border-radius: 26px;
+  border-radius: 22px;
   background: rgb(var(--overlay-rgb) / 0.72);
   color: var(--text-primary);
   z-index: var(--z-overlay);

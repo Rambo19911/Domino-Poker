@@ -49,14 +49,14 @@
    scrolled under it. */
 .lobbyTopBar {
   position: absolute;
-  top: 20px;
-  left: 20px;
-  right: 20px;
+  top: var(--corner-inset);
+  left: var(--corner-inset);
+  right: var(--corner-inset);
   z-index: 5;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 16px;
+  gap: var(--corner-gap);
   pointer-events: none;
 }
 
@@ -73,7 +73,7 @@
    window too, wherever the page was scrolled to when the layer opened. */
 .lobbyShell[data-cup-open] .lobbyTopBar {
   position: fixed;
-  top: calc(var(--app-top) + 20px);
+  top: calc(var(--app-top) + var(--corner-inset));
 }
 
 .lobbySettingsButton {
@@ -88,8 +88,9 @@
 
 .gameHelpButton {
   position: absolute;
-  top: 20px;
-  right: 120px;
+  top: var(--corner-inset);
+  /* The third from the corner. */
+  right: calc(var(--corner-inset) + 2 * (48px + var(--corner-gap)));
   color: var(--text-primary);
 }
 

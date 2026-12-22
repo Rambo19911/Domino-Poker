@@ -68,6 +68,21 @@
   }
 }
 
+/* Glass over something busy (tiles, other text): the same glass, dark enough that small
+   lines are read. Without the blur what lies behind is sharp, so it is darker. */
+.glass.glass-tinted {
+  background-color: rgb(var(--overlay-rgb) / 0.86);
+}
+
+:root[data-glass="on"] .glass.glass-tinted {
+  background-color: rgb(var(--overlay-rgb) / 0.58);
+}
+
+/* Glass inside glass cannot blur what its own panel shows: there it is nearly solid. */
+:root .glass .glass.glass-tinted {
+  background-color: rgb(var(--overlay-rgb) / 0.92);
+}
+
 /* Šķidrā stikla lēca (`lib/glass/liquidGlass.ts`). Runtime katram elementam uzliek
    `--lg-filter` (SVG filtrs: blur + laušana + dispersija + piesātinājums, izcepts no
    rust-glass lēcas matemātikas) un `--lg-rim` (spīdīgā mala un virziena gaisma).

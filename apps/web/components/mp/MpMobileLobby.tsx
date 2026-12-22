@@ -8,6 +8,7 @@ import { frameTop } from "../../lib/appFrame";
 import type { AppStrings } from "../../lib/i18n";
 import type { ConnectionStatus } from "../../lib/mp/clientView";
 import { VolumeIcon, VolumeOffIcon } from "../AudioControls";
+import { ExitIcon } from "../GameDialogs";
 import { HelpIcon } from "../RulesDialog";
 import { ChatIcon } from "../ui/ChatIcon";
 import { CloseIcon } from "../ui/CloseIcon";
@@ -133,7 +134,7 @@ export function MpMobileLobby({
             title={t.exit}
             onClick={onExit}
           >
-            <ReturnIcon />
+            <ExitIcon />
           </IconButton>
         </div>
       </header>
@@ -497,13 +498,4 @@ function formatTtlShort(expiresAt: number, nowMs: number, t: AppStrings): string
   const s = total % 60;
   const pad = (v: number) => v.toString().padStart(2, "0");
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
-}
-
-function ReturnIcon() {
-  return (
-    <svg className="iconSvg" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M9 7 4 12l5 5" />
-      <path d="M4 12h11a5 5 0 0 1 5 5v1" />
-    </svg>
-  );
 }

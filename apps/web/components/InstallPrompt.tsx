@@ -97,7 +97,7 @@ export function InstallPrompt({ labels: t }: { readonly labels: AppStrings }) {
   };
 
   return (
-    <div className="installBanner" role="region" aria-label={t.installPromptTitle}>
+    <div className="installBanner glass glass-tinted" role="region" aria-label={t.installPromptTitle}>
       <p className="installBannerText">
         {mode === "ios" ? t.installPromptIosHint : t.installPromptText}
       </p>

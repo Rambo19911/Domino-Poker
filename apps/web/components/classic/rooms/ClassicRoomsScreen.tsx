@@ -94,61 +94,68 @@ function RoomsScreen({
   const told = noticesOf(notice, inRoom);
   useAskAfterRefusal(notice);
 
+  // Drawn inside the screen it is over: the theme's colours are the screen's.
+  const noticeOver = (
+    <Presence open={told.shown !== null}>
+      {told.shown === null ? null : <NoticeDialog notice={told.shown} t={t} onClose={() => live.local({ type: "dismiss" })} />}
+    </Presence>
+  );
+
+  if (room === null) {
+    return (
+      <ClassicLobby
+        rooms={list === null ? null : list.rooms}
+        link={snapshot.link}
+        guest={account.guest}
+        balance={account.balance}
+        words={words}
+        t={t}
+        onCreate={() => {
+          audio.play("uiClick");
+          setDialog("create");
+        }}
+        onRules={() => {
+          audio.play("uiClick");
+          setDialog("rules");
+        }}
+        onSit={(roomId, seat) => live.sit(roomId, seat)}
+        onWatch={(roomId) => live.view(roomId)}
+        onBack={onExit}
+      >
+        <Presence open={dialog === "create"}>
+          <CreateRoomDialog
+            balance={account.balance}
+            busy={snapshot.state.asked?.kind === "create"}
+            t={t}
+            onCreate={(target, entryFee) => live.create(target, entryFee)}
+            onCancel={() => setDialog(null)}
+          />
+        </Presence>
+        <Presence open={dialog === "rules"}>
+          <ClassicRulesDialog audio={audio} labels={labels} locale={locale} onClose={() => setDialog(null)} />
+        </Presence>
+        {noticeOver}
+      </ClassicLobby>
+    );
+  }
   return (
-    <>
-      {room === null ? (
-        <ClassicLobby
-          rooms={list === null ? null : list.rooms}
-          link={snapshot.link}
-          guest={account.guest}
-          balance={account.balance}
-          words={words}
-          t={t}
-          onCreate={() => {
-            audio.play("uiClick");
-            setDialog("create");
-          }}
-          onRules={() => {
-            audio.play("uiClick");
-            setDialog("rules");
-          }}
-          onSit={(roomId, seat) => live.sit(roomId, seat)}
-          onWatch={(roomId) => live.view(roomId)}
-          onBack={onExit}
-        />
-      ) : (
-        <ClassicRoomTable
-          room={room}
-          now={now}
-          link={snapshot.link}
-          live={live}
-          guest={account.guest}
-          player={account.player}
-          balance={account.balance}
-          words={words}
-          t={t}
-          labels={labels}
-          locale={locale}
-          audio={audio}
-          chatProblem={told.chat === null ? null : noticeWords(told.chat, t)}
-        />
-      )}
-      <Presence open={dialog === "create" && !inRoom}>
-        <CreateRoomDialog
-          balance={account.balance}
-          busy={snapshot.state.asked?.kind === "create"}
-          t={t}
-          onCreate={(target, entryFee) => live.create(target, entryFee)}
-          onCancel={() => setDialog(null)}
-        />
-      </Presence>
-      <Presence open={dialog === "rules" && !inRoom}>
-        <ClassicRulesDialog audio={audio} labels={labels} locale={locale} onClose={() => setDialog(null)} />
-      </Presence>
-      <Presence open={told.shown !== null}>
-        {told.shown === null ? null : <NoticeDialog notice={told.shown} t={t} onClose={() => live.local({ type: "dismiss" })} />}
-      </Presence>
-    </>
+    <ClassicRoomTable
+      room={room}
+      now={now}
+      link={snapshot.link}
+      live={live}
+      guest={account.guest}
+      player={account.player}
+      balance={account.balance}
+      words={words}
+      t={t}
+      labels={labels}
+      locale={locale}
+      audio={audio}
+      chatProblem={told.chat === null ? null : noticeWords(told.chat, t)}
+    >
+      {noticeOver}
+    </ClassicRoomTable>
   );
 }
 
@@ -164,7 +171,7 @@ function NoticeDialog({ notice, t, onClose }: { readonly notice: Notice; readonl
   // A start refused during an update's countdown is refused for it, whatever else the code could mean.
   const held = notice.kind === "refused" && notice.code === "wrong_state";
   return (
-    <Dialog ariaLabelledBy="classic-notice-title" className="alertDialog classicNotice" onEscape={onClose}>
+    <Dialog ariaLabelledBy="classic-notice-title" className="alertDialog classicNotice glass-tinted" onEscape={onClose}>
       <h2 id="classic-notice-title">{notice.kind === "closed" ? CLASSIC_NAME : t("errTitle")}</h2>
       <p role="alert">{(held ? heldNote : null) ?? noticeWords(notice, t)}</p>
       <div className="dialogActions">

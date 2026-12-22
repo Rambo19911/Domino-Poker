@@ -11,10 +11,10 @@
   flex-direction: column;
   gap: 12px;
   padding:
-    max(12px, env(safe-area-inset-top))
-    max(12px, env(safe-area-inset-right))
-    max(12px, env(safe-area-inset-bottom))
-    max(12px, env(safe-area-inset-left));
+    max(var(--corner-inset), env(safe-area-inset-top))
+    max(var(--corner-inset), env(safe-area-inset-right))
+    max(var(--corner-inset), env(safe-area-inset-bottom))
+    max(var(--corner-inset), env(safe-area-inset-left));
   z-index: var(--z-raised);
 }
 
@@ -27,7 +27,7 @@
 }
 .mplHeaderButtons {
   display: flex;
-  gap: 8px;
+  gap: var(--corner-gap);
 }
 
 .mplActions {

@@ -7,14 +7,15 @@
 
 .soundMenu {
   position: absolute;
-  top: 20px;
-  right: 70px;
+  top: var(--corner-inset);
+  /* The second from the corner. */
+  right: calc(var(--corner-inset) + 48px + var(--corner-gap));
 }
 
 .exitButton {
   position: absolute;
-  top: 20px;
-  right: 20px;
+  top: var(--corner-inset);
+  right: var(--corner-inset);
   color: var(--text-primary);
 }
 
@@ -278,7 +279,7 @@
   padding: 12px 14px;
   border: 1px solid rgb(var(--border-rgb) / 0.8);
   border-radius: var(--radius-lg);
-  background: var(--dialog-surface);
+  background: rgb(var(--overlay-rgb) / 0.35);
 }
 
 .aboutMetaRow {

@@ -1,18 +1,16 @@
 @media (max-width: 560px) {
+  :root {
+    --corner-inset: 14px;
+    /* Six buttons of 48px fit one row: the room between them gives way before they do. */
+    --corner-gap: clamp(4px, calc((100vw - 28px - 6 * 48px) / 5), 16px);
+  }
+
   .lobbyShell {
     padding: 84px 16px 32px;
   }
 
   .lobbyContent {
     grid-column: auto;
-  }
-
-  .lobbyTopBar {
-    top: 14px;
-    left: 14px;
-    right: 14px;
-    /* Six buttons of 48px in one row: the room between them gives way before they do. */
-    gap: clamp(4px, calc((100vw - 28px - 6 * 48px) / 5), 16px);
   }
 
   .lobbyContent p {

@@ -166,7 +166,7 @@ function ShownTable({
 
       <div className="cupTableBanners">
         {screen.paused ? (
-          <div className="cupTableBanner" data-kind="paused" role="status">
+          <div className="cupTableBanner glass glass-tinted" data-kind="paused" role="status">
             <b>{t("ttPausedTitle")}</b>
             <span>{t("ttPausedLine")}</span>
           </div>
@@ -175,7 +175,7 @@ function ShownTable({
       </div>
 
       {screen.autopilot && played && api.link === "open" ? (
-        <div className="cupTableAutopilot glass" role="status">
+        <div className="cupTableAutopilot glass glass-tinted" role="status">
           <b>{t("ttAutopilotNotice")}</b>
           <button className="mpPrimaryButton" type="button" onClick={api.resume}>
             {t("ttImBack")}
@@ -232,7 +232,7 @@ function ShownTable({
       />
 
       {phone && chatOpen ? (
-        <div className="cupTableChatSheet" role="dialog" aria-label={t("ttChat")}>
+        <div className="cupTableChatSheet glass glass-tinted" role="dialog" aria-label={t("ttChat")}>
           <button className="cupTableChatClose" type="button" aria-label={labels.close} onClick={() => showChat(false)}>
             ×
           </button>
@@ -335,7 +335,7 @@ function MomentCard({ screen, t, f, role }: { readonly screen: Shown; readonly t
 function LinkBanner({ api, t, role }: { readonly api: CupTableApi; readonly t: CupTexts; readonly role: "seat" | "watch" }) {
   if (api.link === "stopped") {
     return (
-      <div className="cupTableBanner" data-kind="elsewhere" role="status">
+      <div className="cupTableBanner glass glass-tinted" data-kind="elsewhere" role="status">
         <span>{t("ttOtherTab")}</span>
         <button className="mpPrimaryButton" type="button" onClick={api.playHere}>
           {t("ttPlayHere")}
@@ -345,7 +345,7 @@ function LinkBanner({ api, t, role }: { readonly api: CupTableApi; readonly t: C
   }
   if (api.link === "lost" || api.link === "connecting") {
     return (
-      <div className="cupTableBanner" data-kind="link" role="status">
+      <div className="cupTableBanner glass glass-tinted" data-kind="link" role="status">
         <span>{role === "seat" ? t("ttReconnecting") : t("liveOff")}</span>
       </div>
     );

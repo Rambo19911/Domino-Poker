@@ -13,10 +13,7 @@
   width: max-content;
   max-width: min(92vw, 520px);
   padding: 12px 16px;
-  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--dialog-surface);
-  box-shadow: 0 6px 24px rgb(var(--shadow-rgb) / 0.45);
 }
 .installBannerText {
   margin: 0;

@@ -139,7 +139,7 @@ export function PwaRegister() {
   return (
     <button
       type="button"
-      className="pwaUpdateBanner"
+      className="pwaUpdateBanner glass glass-tinted"
       onClick={() => window.location.reload()}
     >
       {updateLabel}

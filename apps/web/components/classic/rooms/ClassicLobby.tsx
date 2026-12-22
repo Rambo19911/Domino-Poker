@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Seat } from "@domino-poker/core/classic";
 import type { classic } from "@domino-poker/shared";
 
@@ -35,7 +35,8 @@ export function ClassicLobby({
   onSit,
   onWatch,
   onRules,
-  onBack
+  onBack,
+  children
 }: {
   /** The rooms as the server lists them; `null` until the list first comes. */
   readonly rooms: readonly classic.ClassicRoomSummary[] | null;
@@ -50,6 +51,8 @@ export function ClassicLobby({
   /** Opens the game's rules: the list beside the rooms only says how a room works. */
   readonly onRules: () => void;
   readonly onBack: () => void;
+  /** The dialogs over it: inside the layer, whose colours they wear. */
+  readonly children?: ReactNode;
 }) {
   const [filter, setFilter] = useState<LobbyFilter>("all");
   const list = lobbyRows(rooms ?? [], filter, { guest, words });
@@ -91,6 +94,7 @@ export function ClassicLobby({
           <Rules t={t} onRules={onRules} />
         </div>
       </div>
+      {children}
     </main>
   );
 }

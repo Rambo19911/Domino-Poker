@@ -15,6 +15,7 @@ import type { ConnectionStatus } from "../../lib/mp/clientView";
 import { VolumeIcon, VolumeOffIcon } from "../AudioControls";
 import { RoomFeeChip } from "./RoomFeeChip";
 import { AvatarRankBadge } from "../AvatarRankBadge";
+import { ExitIcon } from "../GameDialogs";
 import { HelpIcon } from "../RulesDialog";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
@@ -136,7 +137,7 @@ export function MpDesktopLobby({
             title={t.exit}
             onClick={onExit}
           >
-            <ReturnIcon />
+            <ExitIcon />
           </IconButton>
         </div>
       </header>
@@ -463,15 +464,6 @@ function SeatCard({
         ) : null}
       </div>
     </article>
-  );
-}
-
-function ReturnIcon() {
-  return (
-    <svg className="iconSvg" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M9 7 4 12l5 5" />
-      <path d="M4 12h11a5 5 0 0 1 5 5v1" />
-    </svg>
   );
 }
 

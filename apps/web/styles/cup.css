@@ -1487,7 +1487,7 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
 
   .cupArena {
     --cup-dock-left: calc(100vw - 58px - env(safe-area-inset-right));
-    --cup-dock-top: calc(16px + env(safe-area-inset-top));
+    --cup-dock-top: calc(var(--corner-inset) + env(safe-area-inset-top));
     --cup-dock-wheel: 44px;
     --cup-dock-wheel-x: 22px;
     --cup-dock-wheel-y: 22px;

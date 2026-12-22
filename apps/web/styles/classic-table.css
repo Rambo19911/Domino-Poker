@@ -717,7 +717,8 @@
 }
 
 .classicPhone .classicLeave {
-  border-radius: calc(14px * var(--k));
+  border-width: 1px;
+  border-radius: calc(8px * var(--k));
 }
 
 @media (prefers-reduced-motion: reduce) {

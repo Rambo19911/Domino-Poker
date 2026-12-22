@@ -26,8 +26,8 @@ export const MP_MOBILE_SIZE = {
   badgePx: 101,
   tablePx: 490,
   tableAspect: 490 / 490, // galds = ideāls aplis (renderēts ar border-radius:50%)
-  leavePx: 114,
-  leaveAspect: 60 / 114,
+  leavePx: 122, // 44 px uz 390 px plata telefona: mazākais, ko pirksts trāpa droši
+  leaveAspect: 1,
   summaryPx: 720
 } as const;
 
@@ -37,15 +37,15 @@ export const MP_MOBILE_POS = {
   // Nav PSD elements — novietots tieši VIRS galda augšmalas (galds: top ≈ 0.3953),
   // lai uzraksts nepārklājas pāri galdam. ~26px atstarpe līdz galdam.
   trumpLabel: { cx: 0.5, cy: 0.373 },
-  summary: { cx: 0.5037, cy: 0.0823 },
+  summary: { cx: 0.4926, cy: 0.0823 },
   // Atlikušo raundu skaitlis — kreisajā ailē. Nedaudz zem tabulas līmeņa, lai
   // simetriski sakristu ar poda lādi (kas ir augstāka un citādi skartu exit pogu).
-  roundCount: { cx: 0.083, cy: 0.103 },
+  roundCount: { cx: 0.083, cy: 0.1145 },
   // Zelta monētu pods: simetriski PRETĪ round skaitlim (labajā ailē), tajā pašā
-  // līmenī. Pabīdīts zem augšējās malas, lai lāde nepārklāj exit pogu (cy 0.0329).
+  // līmenī. Pabīdīts zem augšējās malas, lai lāde nepārklāj exit pogu (cy 0.0427).
   // Rāda tikai maksas istabās (pot > 0).
-  pot: { cx: 0.917, cy: 0.103 },
-  leave: { cx: 0.9222, cy: 0.0329 },
+  pot: { cx: 0.917, cy: 0.1145 },
+  leave: { cx: 0.9074, cy: 0.0427 },
   // B daļa: "supportHuman" padoma poga — apakšējā-labajā (tāda pati vieta kā SP mobilajam),
   // blakus skatītāja rokai, nepārklājot sēdvietas/nozīmītes. Rādās tikai preces īpašniekam.
   hint: { cx: 0.885, cy: 0.902 },

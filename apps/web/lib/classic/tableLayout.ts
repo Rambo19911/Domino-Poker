@@ -173,7 +173,7 @@ export function phonePlaces(width: number, height: number): TablePlaces {
     emblem: rect(cx - emblem / 2, (lineTop + lineBottom - emblem) / 2, emblem, emblem),
     hint: { play: hint(cx + 48 * k), result: hint(cx - 48 * k - hintW) },
     roundNo: rect(12 * k, 34 * k, 50 * k, 50 * k),
-    leave: rect(width - 52 * k, 16 * k, 44 * k, 28 * k),
+    leave: rect(width - 58 * k, 14 * k, 44 * k, 44 * k),
     k
   };
 }

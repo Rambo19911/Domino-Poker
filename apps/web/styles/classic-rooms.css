@@ -350,7 +350,7 @@ button.classicLobbySeat:disabled {
 @media (max-width: 820px), (max-height: 600px) {
   .classicRooms.mpLobby {
     --cup-dock-left: calc(100vw - 58px - env(safe-area-inset-right));
-    --cup-dock-top: calc(12px + env(safe-area-inset-top));
+    --cup-dock-top: calc(var(--corner-inset) + env(safe-area-inset-top));
     --cup-dock-wheel: 44px;
     --cup-dock-wheel-x: 22px;
     --cup-dock-wheel-y: 22px;
@@ -689,7 +689,7 @@ button.classicLobbySeat:disabled {
   font-size: 18px;
 }
 
-.classicChatToggle {
+.classicChatToggle.glass {
   position: absolute;
   display: grid;
   place-items: center;
@@ -836,11 +836,3 @@ button.classicLobbySeat:disabled {
   align-content: center;
 }
 
-/* A dialog over the table is solid, as the cup's table end is: its small lines stay readable over the tiles.
-   So is the new room's, which opens over the lobby's own "Create room" button. */
-.modalBackdrop .classicCreateDialog.glass,
-.modalBackdrop .classicResult.glass,
-.modalBackdrop .classicLeaveDialog.glass,
-.modalBackdrop .classicNotice.glass {
-  background-color: rgb(var(--overlay-rgb) / 0.95);
-}

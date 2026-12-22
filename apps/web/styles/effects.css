@@ -38,13 +38,10 @@
   z-index: var(--z-overlay);
   max-width: calc(100vw - 32px);
   padding: 12px 20px;
-  border: none;
   border-radius: var(--radius-lg);
-  background: var(--primary);
-  color: var(--text-primary);
+  color: var(--primary);
   font-size: 15px;
   font-weight: 700;
-  box-shadow: var(--shadow-md);
   cursor: pointer;
 }
 

@@ -87,7 +87,7 @@ export function MpEmojiPicker({
         <EmojiIcon />
       </button>
       {isOpen ? (
-        <div className="mpEmojiPanel" id={panelId} role="listbox" aria-label={label}>
+        <div className="mpEmojiPanel glass glass-tinted" id={panelId} role="listbox" aria-label={label}>
           {CHAT_EMOJIS.map((emoji) => (
             <button
               key={emoji}

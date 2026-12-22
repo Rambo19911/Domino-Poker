@@ -166,6 +166,9 @@
   /* Loga augša, ko aizņem josla virs visiem ekrāniem (`lib/appFrame.ts`): lapas un slāņi
      sākas zem tās, nevis guļ zem tās. Bez joslas 0. */
   --app-top: 0px;
+  /* The icon buttons in a screen's top corner: from the window's edge, and between two of them. Every screen reads these. */
+  --corner-inset: 20px;
+  --corner-gap: 16px;
 
   /* ── Fāze 2 skalas (tīri papildinājumi; vēl nekur nereferencēti → 0 vizuālu
         izmaiņu). Komponenti tos pakāpeniski adoptēs Fāzēs 3–5. ──────────────── */

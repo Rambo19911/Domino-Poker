@@ -53,7 +53,6 @@
 
 .cupTablePill[data-kind="recovered"] {
   border-color: rgb(var(--primary-rgb) / 0.75);
-  background: rgb(var(--background-rgb) / 0.92);
   color: var(--primary);
 }
 
@@ -83,10 +82,7 @@
   align-items: center;
   max-width: 100%;
   padding: 16px 24px;
-  border: 1px solid rgb(var(--primary-rgb) / 0.55);
   border-radius: 16px;
-  background: rgb(var(--background-rgb) / 0.94);
-  box-shadow: 0 14px 36px rgb(var(--shadow-rgb) / 0.35);
   color: var(--text-primary);
   font-size: 20px;
   line-height: 1.35;
@@ -134,10 +130,6 @@
   text-align: center;
   text-shadow: 0 1px 3px rgb(var(--shadow-rgb) / 0.7);
   transform: translate(-50%, -50%);
-}
-
-.cupTableLayer .cupTableAutopilot.glass {
-  background-color: rgb(var(--overlay-rgb) / 0.55);
 }
 
 .cupTableAutopilot .mpPrimaryButton {
@@ -372,10 +364,7 @@
   flex-direction: column;
   height: min(70dvh, 560px);
   padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
-  border-top: 1px solid rgb(var(--border-rgb) / 0.8);
   border-radius: 18px 18px 0 0;
-  background: rgb(var(--background-rgb) / 0.97);
-  box-shadow: 0 -18px 48px rgb(var(--shadow-rgb) / 0.4);
 }
 
 .cupTableChatSheet .cupTableChat {
@@ -400,7 +389,7 @@
 /* ---- the phone stage ---- */
 
 .cupTableLayer[data-phone] .cupTableTop {
-  top: 15.8%;
+  top: 15.6%;
   max-width: 1000px;
   gap: 18px;
   transform: translate(-50%, -50%);
@@ -436,13 +425,13 @@
   padding: 16px 32px;
 }
 
-/* Over both rows of the hand (1441 to 1928 of the stage, centred at 50.5%, 72%), clear of the seat's own badges below. */
+/* Over both rows of the hand (1441 to 1928 of the stage, centred at 50.5%, 72.3%), clear of the seat's own badges below. */
 .cupTableLayer[data-phone] .cupTableAutopilot {
   left: 50.5%;
-  top: 72%;
+  top: 72.3%;
   gap: 22px;
   width: 900px;
-  min-height: 540px;
+  min-height: 560px;
   padding: 30px 40px;
   border-radius: 30px;
   font-size: 46px;
@@ -500,12 +489,6 @@
 }
 
 /* ---- how it ended ---- */
-
-/* The result is read over the table's last trick: the card keeps its glass
-   highlight but hides what lies behind it, so no tile shows through a row. */
-.modalBackdrop .cupTableEnd.glass {
-  background-color: rgb(var(--overlay-rgb) / 0.95);
-}
 
 .cupTableEndOutcome {
   display: grid;

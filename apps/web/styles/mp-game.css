@@ -177,6 +177,14 @@
   z-index: var(--z-floating);
 }
 
+/* On an upright phone the summary is beside that corner: there is room for the dot, but the chip
+   with its words stands lower, over the free felt at the left. */
+@media (max-width: 768px) and (orientation: portrait) {
+  .mpGameConnection:not(:has(.mpConn-connected)) {
+    top: calc(var(--app-top) + 30dvh);
+  }
+}
+
 /* Savienojuma indikators: krāsains punkts (+ teksts tikai problēmstāvokļos). */
 .mpConnBanner {
   display: inline-flex;

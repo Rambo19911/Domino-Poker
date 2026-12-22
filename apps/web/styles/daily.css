@@ -127,9 +127,6 @@
   max-width: min(260px, 68vw);
   padding: 0.6rem 0.75rem;
   border-radius: var(--radius-md);
-  background: var(--surface-floating);
-  border: 1px solid rgb(var(--primary-rgb) / 0.4);
-  box-shadow: var(--shadow-md);
   color: var(--text-primary);
   font-size: 0.8rem;
   font-weight: 400;

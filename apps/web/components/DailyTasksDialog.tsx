@@ -278,7 +278,7 @@ export function DailyTasksDialog({
                 ?
               </button>
               <span
-                className="dailyTooltip"
+                className="dailyTooltip glass glass-tinted"
                 role="note"
                 id="daily-info-tip"
                 data-open={infoOpen}
