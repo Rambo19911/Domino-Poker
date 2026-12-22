@@ -49,6 +49,15 @@ describe("which releases a starting server records", () => {
     ).toEqual([row("8.0", noonOf("2026-10-01")), row("8.6", NOW)]);
   });
 
+  it("is the newest one that ran before that counts, not the first", () => {
+    const recorded = [row("8.8", 2), row("8.2", 1), row("8.10", 3)];
+    expect(planAppliedReleases({ current: "8.12", now: NOW, files: [file("8.9"), file("8.11")], recorded })).toEqual([
+      row("8.9", noonOf("2026-12-01")),
+      row("8.11", NOW, "8.12"),
+      row("8.12", NOW)
+    ]);
+  });
+
   it("after a rollback the newer release's record is left alone and does not count as the one before", () => {
     const recorded = [row("8.4", 1), row("8.5", 2)];
     expect(planAppliedReleases({ current: "8.4", now: NOW, files: [file("8.4")], recorded })).toEqual([]);

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthService } from "../../src/auth/AuthService.js";
 import type { TextTranslator, TranslateTextInput } from "../../src/chat/ChatTranslationService.js";
-import { createHealthHttpServer } from "../../src/httpServer.js";
+import { createHealthHttpServer, type ApiHandler } from "../../src/httpServer.js";
 import { mountReleaseNotes, type MountReleaseNotesOptions } from "../../src/releaseNotes/mountReleaseNotes.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 
@@ -34,6 +34,8 @@ describe("release notes over HTTP", () => {
   let now: number;
   const servers: ReturnType<typeof createHealthHttpServer>[] = [];
   let log: string[];
+  /** What this module left to the handlers after it. */
+  let passedOn: string[];
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "release-"));
@@ -42,6 +44,7 @@ describe("release notes over HTTP", () => {
     auth = new AuthService({ store: storage, clock: () => now });
     translator = new FakeTranslator();
     log = [];
+    passedOn = [];
   });
   afterEach(async () => {
     await Promise.all(servers.splice(0).map((server) => new Promise((resolve) => server.close(resolve))));
@@ -71,7 +74,12 @@ describe("release notes over HTTP", () => {
       log: (line) => log.push(line),
       ...options
     });
-    const server = createHealthHttpServer({ apiHandlers: handler === undefined ? [] : [handler] });
+    if (handler === undefined) throw new Error("not mounted");
+    const next: ApiHandler = async (request) => {
+      passedOn.push(request.url ?? "");
+      return false;
+    };
+    const server = createHealthHttpServer({ apiHandlers: [handler, next] });
     servers.push(server);
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -208,6 +216,7 @@ describe("release notes over HTTP", () => {
       notes("8.4", "");
       expect((await page(await start("8.4"), "?lang=lv")).lang).toBe("lv");
       expect(translator.asked).toEqual([]);
+      expect(await storage.getReleaseNoteTranslations("lv", ["8.4"])).toEqual([]);
     });
 
     it("answers in English when translation is off", async () => {
@@ -303,8 +312,7 @@ describe("release notes over HTTP", () => {
       for (const body of [{ version: "x" }, {}, { version: "8.4", more: 1 }, null]) {
         expect(await answer(await post(base, anna, body))).toEqual([400, { error: "invalid_input" }]);
       }
-      expect(await answer(await post(base, anna, { version: "8.4", x: "y".repeat(5000) }).catch(() => new Response("{}", { status: 413 })))).toMatchObject([413, {}]);
-      expect(await storage.getLastSeenRelease("Anna")).toBeNull();
+      expect(await answer(await fetch(`${base}/update/seen`, { headers: anna }))).toEqual([200, { version: null }]);
     });
 
     it("is for signed-in accounts", async () => {
@@ -323,14 +331,16 @@ describe("release notes over HTTP", () => {
     expect([wrong.status, await wrong.json()]).toEqual([404, { error: "not_found" }]);
     // The server's own answer for a path nobody claims, not this module's.
     expect(await (await fetch(`${base}/update/status`)).json()).toEqual({ error: "Not found" });
+    expect(passedOn).toEqual(["/update/status"]);
   });
 
   it("limits how often one address and one account may ask", async () => {
     const base = await start("8.4", { limits: { notes: 2, seen: 1 } });
-    await page(base);
-    await page(base);
-    const refused = await fetch(`${base}/update/notes`);
-    expect([refused.status, await refused.json()]).toEqual([429, { error: "rate_limited" }]);
+    const status = async (path: string, headers = {}): Promise<number> => (await fetch(`${base}${path}`, { headers })).status;
+    expect([await status("/update/notes"), await status("/update/notes"), await status("/update/notes")]).toEqual([200, 200, 429]);
+    const registered = await auth.register({ username: "Anna", password: "secret123", email: "a@x.co" });
+    const anna = { authorization: `Bearer ${registered.ok ? registered.token : ""}` };
+    expect([await status("/update/seen", anna), await status("/update/seen", anna)]).toEqual([200, 429]);
   });
 
   it("is not there on a storage without its tables", () => {

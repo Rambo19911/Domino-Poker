@@ -131,7 +131,7 @@ export class NoteTranslations {
 }
 
 function hasText({ sections }: Note): boolean {
-  return sections.new.length + sections.fixes.length + sections.changes.length > 0;
+  return [sections.new, sections.fixes, sections.changes].some((texts) => texts.length > 0);
 }
 
 function hashOf(note: Note): string {

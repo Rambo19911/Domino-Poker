@@ -78,51 +78,57 @@ async function answer(response: ServerResponse, route: () => Promise<Answer>): P
 }
 
 function routesOf(options: ReleaseNotesRoutesOptions): Partial<Record<string, Partial<Record<string, Route>>>> {
-  const { notes, store, auth, clock } = options;
   const limits = options.limits ?? DEFAULT_LIMITS;
-  const notesLimiter = new RateLimiter(limits.notes, HOUR_MS, clock);
-  const seenLimiter = new RateLimiter(limits.seen, HOUR_MS, clock);
+  const seenLimiter = new RateLimiter(limits.seen, HOUR_MS, options.clock);
+  return {
+    "/update/notes": { GET: notesRoute(options, new RateLimiter(limits.notes, HOUR_MS, options.clock)) },
+    "/update/seen": {
+      GET: accountRoute(options.auth, seenLimiter, (userId) => seenBy(options.store, userId)),
+      POST: accountRoute(options.auth, seenLimiter, (userId, request) => markSeen(options, userId, request))
+    }
+  };
+}
 
-  const readNotes: Route = async (request, url) => {
-    if (!notesLimiter.check(clientIp(request, options.trustProxy))) {
+function notesRoute({ notes, trustProxy }: ReleaseNotesRoutesOptions, limiter: RateLimiter): Route {
+  return async (request, url) => {
+    if (!limiter.check(clientIp(request, trustProxy))) {
       return RATE_LIMITED;
     }
     const query = notesQuerySchema.safeParse(Object.fromEntries(url.searchParams));
     return query.success ? [200, await notes.page(query.data)] : INVALID_INPUT;
   };
+}
 
-  /** A route of the account whose token the request carries. */
-  const forAccount =
-    (route: (userId: string, request: IncomingMessage) => Promise<Answer>): Route =>
-    async (request) => {
-      const token = bearerToken(request);
-      const user = token === undefined ? undefined : await auth.resolveToken(token);
-      if (user === undefined) {
-        return [401, { error: "unauthorized" }];
-      }
-      return seenLimiter.check(user.id) ? route(user.id, request) : RATE_LIMITED;
-    };
-
-  const readSeen = async (userId: string): Promise<Answer> => [200, { version: await store.getLastSeenRelease(userId) }];
-
-  const writeSeen = async (userId: string, request: IncomingMessage): Promise<Answer> => {
-    const body = await readJsonBody(request);
-    if (!body.ok) {
-      return body.status === 413 ? [413, { error: "too_large" }] : INVALID_INPUT;
+/** A route of the account whose token the request carries. */
+function accountRoute(
+  auth: ReleaseNotesRoutesOptions["auth"],
+  limiter: RateLimiter,
+  route: (userId: string, request: IncomingMessage) => Promise<Answer>
+): Route {
+  return async (request) => {
+    const token = bearerToken(request);
+    const user = token === undefined ? undefined : await auth.resolveToken(token);
+    if (user === undefined) {
+      return [401, { error: "unauthorized" }];
     }
-    const parsed = seenSchema.safeParse(body.value);
-    if (!parsed.success) {
-      return INVALID_INPUT;
-    }
-    if (!(await notes.isApplied(parsed.data.version))) {
-      return [404, { error: "unknown_version" }];
-    }
-    await store.raiseLastSeenRelease(userId, parsed.data.version);
-    return readSeen(userId);
+    return limiter.check(user.id) ? route(user.id, request) : RATE_LIMITED;
   };
+}
 
-  return {
-    "/update/notes": { GET: readNotes },
-    "/update/seen": { GET: forAccount(readSeen), POST: forAccount(writeSeen) }
-  };
+async function seenBy(store: ReleaseNotesRoutesOptions["store"], userId: string): Promise<Answer> {
+  return [200, { version: await store.getLastSeenRelease(userId) }];
+}
+
+async function markSeen({ notes, store }: ReleaseNotesRoutesOptions, userId: string, request: IncomingMessage): Promise<Answer> {
+  const body = await readJsonBody(request);
+  // A body that is too large has already closed the connection: nobody reads an answer of its own.
+  const parsed = seenSchema.safeParse(body.ok ? body.value : undefined);
+  if (!parsed.success) {
+    return INVALID_INPUT;
+  }
+  if (!(await notes.isApplied(parsed.data.version))) {
+    return [404, { error: "unknown_version" }];
+  }
+  await store.raiseLastSeenRelease(userId, parsed.data.version);
+  return seenBy(store, userId);
 }
