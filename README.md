@@ -54,8 +54,9 @@ but the bidding, scoring, and special-tile rules here are their own thing.
   table sees how many hints you have used.
 - 🎰 **Domino Slots.** A 5×3 slot machine with 11 paylines and domino symbols, played with
   the same gold coins. Every spin is decided on the server.
-- 🎨 **A store for your look.** Spend your coins on 13 avatar frames, which everyone sees at
-  the tables of every game and in the lists, and on six animated background themes —
+- 🎨 **A store for your look.** Spend your coins on 12 tile backs, which your opponents see on
+  your face-down tiles, on 13 avatar frames, which everyone sees at the tables of every game
+  and in the lists, and on six animated background themes —
   *Twilight, Rain Drops, Pop Out, Confetti, Bubbles, Luminous*. You see an item on yourself
   before you buy it, and your look follows your account to every device. **No real money.**
 - 🏆 **Profiles, leaderboard & stats.** Pick an avatar, earn a title, and track your lifetime
@@ -154,14 +155,14 @@ economy** on top, kept fully **server-authoritative** so it can't be cheated:
   ones every Monday.
 - **Domino Slots**: bet coins per line on a 5×3 slot machine. Registered accounts only; the
   server draws every result and settles the wallet.
-- **In-game store** (a coin *sink*, never real money): 13 avatar frames from 15,000 coins, six
-  animated themes for a flat price each, and three levels of The Sage, bought in order, that
+- **In-game store** (a coin *sink*, never real money): 12 tile backs from 8,000 coins, 13 avatar
+  frames from 15,000, six animated themes for a flat price each, and three levels of The Sage, bought in order, that
   give one, two or three hints per round. What you own and what you wear are tied to your
   account.
 
 Anonymous users have no wallet, can't join paid rooms, and earn nothing — the free game is
-never gated behind coins. **Coins can't be bought with money.** Frames and themes are just for
-looks. The Sage does help: it suggests a move from what you can already see, also in
+never gated behind coins. **Coins can't be bought with money.** Tile backs, frames and themes are
+just for looks. The Sage does help: it suggests a move from what you can already see, also in
 multiplayer, so the table is shown each hint you use. It plays no part in the Weekly Challenge
 or Classic Domino.
 
@@ -566,7 +567,7 @@ bot-fill, real-time play, server turn timers + timeout auto-play, reconnect; lob
 live translation; SQLite/PostgreSQL persistence; a local load test; optional accounts with
 profiles, avatars, stats, and a global leaderboard; the gold-coin economy (welcome bonus,
 single-player rewards, paid multiplayer rooms with 70/30 pot split); an in-game store with
-avatar frames, six animated themes and the move advisor in three levels; daily and weekly tasks; in-game hints; Domino Slots; deep
+tile backs, avatar frames, six animated themes and the move advisor in three levels; daily and weekly tasks; in-game hints; Domino Slots; deep
 per-player statistics; a 21-language UI; email-based password reset; an internal
 admin/moderation portal; an installable PWA with a responsive desktop/mobile UI.
 
@@ -638,4 +639,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: 5022047 -->
+<!-- readme-sync: b7bed89 -->
