@@ -160,15 +160,19 @@ interface SnapshotRequest {
  * Whose room the server says is not there (any more): its player's, or one that was
  * only looked at; `null` when it says no such thing. The one place that knows how the
  * server says it: by a code of its own, whatever its player asked; one from before
- * that code refuses the snapshot asked for on coming back. A finished game's room is
- * always gone, and its result stays until the player closes it.
+ * that code refuses the snapshot asked for on coming back.
  */
 function goneRoom(event: ServerEvent, request: SnapshotRequest | undefined, view: ClientView): { readonly seated: boolean } | null {
   if (event.type !== "ERROR") return null;
   const cameBack = request?.resync ?? null;
   if (event.code === "FORBIDDEN") return cameBack;
-  if (event.code !== "ROOM_NOT_FOUND" || view.game.snapshot?.phase === "gameEnd") return null;
-  return cameBack ?? (isSeated(view) ? { seated: true } : null);
+  if (event.code !== "ROOM_NOT_FOUND") return null;
+  return cameBack ?? (isInGoingRoom(view) ? { seated: true } : null);
+}
+
+/** A finished game's room is always gone on the server, and its result stays until the player closes it. */
+function isInGoingRoom(view: ClientView): boolean {
+  return isSeated(view) && view.game.snapshot?.phase !== "gameEnd";
 }
 
 /** ROOM_LEFT with the server's reason, which the shared schema may not know yet and would drop. */

@@ -94,6 +94,21 @@ describe("a multiplayer room while starts are held", () => {
     expect(game.sent("START_GAME")).toHaveLength(0);
   });
 
+  it("takes the explanation away after a while", () => {
+    vi.useFakeTimers();
+    try {
+      const game = mount("mp", true);
+      game.emit(listed(waiting));
+      fireEvent.click(button("Start"));
+      act(() => vi.advanceTimersByTime(5_000));
+      expect(screen.queryByRole("alert")).not.toBeNull();
+      act(() => vi.advanceTimersByTime(1_500));
+      expect(screen.queryByRole("alert")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("asks the server about an update when a start is refused, and then explains it in the player's language", () => {
     const game = mount("mp", false);
     game.emit(listed(waiting));

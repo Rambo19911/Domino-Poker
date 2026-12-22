@@ -131,6 +131,14 @@ describe("reloading for another version", () => {
   });
 });
 
+describe("the version a page was reloaded for", () => {
+  it("is its own when that was the latest reason, however many came before", () => {
+    expect(page("8.5", ["8.5"]).version.cameFor()).toBe("8.5");
+    expect(page("8.7", ["8.5", "8.6", "8.7"]).version.cameFor()).toBe("8.7");
+    expect(page("8.6", ["8.5", "8.6", "8.7"]).version.cameFor()).toBeNull();
+  });
+});
+
 describe("webServes", () => {
   const worker = (version: string) => new Response(`const CACHE = "domino-poker-v${version}";`);
   beforeEach(() => vi.useFakeTimers());
@@ -158,6 +166,18 @@ describe("webServes", () => {
     expect(await ask("8.5")).toEqual({ served: true, asked: 15 });
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 502 })));
     expect((await ask("8.5")).served).toBe(false);
+  });
+
+  it("asks at once, then every second", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => worker("8.4")));
+    const answer = webServes("8.5");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await vi.runAllTimersAsync();
+    await answer;
   });
 
   it("asks once when the reason is no version", async () => {
