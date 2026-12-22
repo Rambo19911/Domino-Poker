@@ -458,3 +458,15 @@ test("a dialog uses a phone's width: the new multiplayer room's, as the settings
   expect(box.x).toBeGreaterThanOrEqual(8);
   expect(box.x + box.width).toBeLessThanOrEqual(width - 8);
 });
+
+test("with less motion a changed style is in place at once, not a frame later", async ({ page }) => {
+  await page.goto("/");
+  const top = await page.evaluate(() => {
+    const box = document.body.appendChild(document.createElement("div"));
+    box.style.cssText = "position: fixed; top: 10px";
+    box.getBoundingClientRect();
+    box.style.top = "90px";
+    return box.getBoundingClientRect().top;
+  });
+  expect(top).toBe(90);
+});
