@@ -70,5 +70,15 @@ export const lt = {
   sageUsedOne: "The Sage panaudotas 1 kartą šiame raunde",
   sageUsedOther: "The Sage panaudotas {count} kartus šiame raunde",
 
-  uniformTiles: "Vienoda visų kauliukų išvaizda"
+  uniformTiles: "Vienoda visų kauliukų išvaizda",
+
+  forge: "Nukalti · {price}",
+  vaultStandard: "Standartinis",
+  vaultFinished: "{level}. Šis kauliukas užbaigtas.",
+  vaultDoubles: "Auksiniai dubliai",
+  vaultTrumps: "Relikviniai koziriai",
+  vaultAll: "Visi relikviniai",
+  vaultDoublesReward: "„Lord of Doubles“ titulas",
+  vaultTrumpsReward: "Žėrintys koziriai",
+  vaultAllReward: "„Master Vault“ nugarėlė ir trofėjus"
 } as const satisfies ShopMessages;

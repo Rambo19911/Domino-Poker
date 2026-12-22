@@ -70,5 +70,15 @@ export const de = {
   sageUsedOne: "The Sage in dieser Runde 1 Mal genutzt",
   sageUsedOther: "The Sage in dieser Runde {count} Mal genutzt",
 
-  uniformTiles: "Alle Steine einheitlich anzeigen"
+  uniformTiles: "Alle Steine einheitlich anzeigen",
+
+  forge: "Schmieden · {price}",
+  vaultStandard: "Standard",
+  vaultFinished: "{level}. Dieser Stein ist vollendet.",
+  vaultDoubles: "Doppelsteine in Gold",
+  vaultTrumps: "Trümpfe als Relikt",
+  vaultAll: "Alle als Relikt",
+  vaultDoublesReward: "Titel „Lord of Doubles“",
+  vaultTrumpsReward: "Funkelnde Trümpfe",
+  vaultAllReward: "Steinrückseite „Master Vault“ und Trophäe"
 } as const satisfies ShopMessages;

@@ -70,5 +70,15 @@ export const ro = {
   sageUsedOne: "The Sage a fost folosit 1 dată în această rundă",
   sageUsedOther: "The Sage a fost folosit de {count} ori în această rundă",
 
-  uniformTiles: "Afișează toate piesele la fel"
+  uniformTiles: "Afișează toate piesele la fel",
+
+  forge: "Forjează · {price}",
+  vaultStandard: "Standard",
+  vaultFinished: "{level}. Această piesă este completă.",
+  vaultDoubles: "Duble de aur",
+  vaultTrumps: "Atuuri ca relicve",
+  vaultAll: "Toate ca relicve",
+  vaultDoublesReward: "Titlul „Lord of Doubles”",
+  vaultTrumpsReward: "Atuuri sclipitoare",
+  vaultAllReward: "Revers Master Vault și trofeu"
 } as const satisfies ShopMessages;

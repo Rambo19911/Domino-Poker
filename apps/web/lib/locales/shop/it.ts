@@ -70,5 +70,15 @@ export const it = {
   sageUsedOne: "The Sage usato 1 volta in questa mano",
   sageUsedOther: "The Sage usato {count} volte in questa mano",
 
-  uniformTiles: "Stesso aspetto per le tessere"
+  uniformTiles: "Stesso aspetto per le tessere",
+
+  forge: "Forgia · {price}",
+  vaultStandard: "Standard",
+  vaultFinished: "{level}. Questa tessera è completa.",
+  vaultDoubles: "Doppi in Oro",
+  vaultTrumps: "Briscole in Reliquia",
+  vaultAll: "Tutte in Reliquia",
+  vaultDoublesReward: "Titolo «Lord of Doubles»",
+  vaultTrumpsReward: "Briscole scintillanti",
+  vaultAllReward: "Dorso Master Vault e trofeo"
 } as const satisfies ShopMessages;

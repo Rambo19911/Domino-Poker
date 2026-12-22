@@ -70,5 +70,15 @@ export const pt = {
   sageUsedOne: "The Sage usado 1 vez nesta mão",
   sageUsedOther: "The Sage usado {count} vezes nesta mão",
 
-  uniformTiles: "Mesmo aspeto em todas as peças"
+  uniformTiles: "Mesmo aspeto em todas as peças",
+
+  forge: "Forjar · {price}",
+  vaultStandard: "Padrão",
+  vaultFinished: "{level}. Esta peça está completa.",
+  vaultDoubles: "Duplos em Ouro",
+  vaultTrumps: "Trunfos em Relíquia",
+  vaultAll: "Todas em Relíquia",
+  vaultDoublesReward: "Título «Lord of Doubles»",
+  vaultTrumpsReward: "Trunfos cintilantes",
+  vaultAllReward: "Verso Master Vault e troféu"
 } as const satisfies ShopMessages;

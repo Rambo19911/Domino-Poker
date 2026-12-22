@@ -7,10 +7,10 @@ import type { AppStrings, Locale } from "../../lib/i18n";
 import { itemState, standardState, type ItemState, type Shopper } from "../../lib/store/itemState";
 import type { PlayerStoreState } from "../../lib/store/playerStore";
 import { cardPicture } from "../../lib/store/shopArt";
-import { CloseIcon } from "../ui/CloseIcon";
-import { IconButton } from "../ui/IconButton";
-import { ItemPanel, type ItemActions } from "./ItemPanel";
+import type { ItemActions } from "./ItemOffer";
+import { ItemPanel } from "./ItemPanel";
 import type { ShopPlayer } from "./ItemPreview";
+import { ShopBody } from "./ShopBody";
 import { ShopCard, standardName } from "./ShopCard";
 
 /** The card of the standard look, which is no item of the catalogue. */
@@ -35,64 +35,61 @@ export interface SectionProps {
   readonly actions: ItemActions;
 }
 
-/**
- * The items of one kind, and the one picked: beside them, where there is always
- * one, or on a phone in a strip under them, only while one is picked.
- */
-export function ShopSection({ ref, labels: t, locale, shopper, player, status, buying, problem, notice, actions, kind, items, phone, pickedId, onPick, onPutAway, onPickItem }: SectionProps & {
+/** How a section is shown in the window, and what is picked in it. */
+export interface SectionPlace {
   readonly ref: Ref<HTMLDivElement>;
-  readonly kind: StoreItemKind;
-  readonly items: readonly StoreItem[];
   readonly phone: boolean;
   readonly pickedId: string | undefined;
   readonly onPick: (id: string) => void;
   readonly onPutAway: () => void;
+}
+
+/**
+ * The items of one kind, and the one picked: beside them, where there is always
+ * one, or on a phone in a strip under them, only while one is picked.
+ */
+export function ShopSection({ ref, labels: t, locale, shopper, player, status, buying, problem, notice, actions, kind, items, phone, pickedId, onPick, onPutAway, onPickItem }: SectionProps & SectionPlace & {
+  readonly kind: StoreItemKind;
+  readonly items: readonly StoreItem[];
   /** An item of any kind was asked for from the panel. */
   readonly onPickItem: (item: StoreItem) => void;
 }) {
   const cards = cardsOf(kind, items, shopper);
   const shown = cards.find(({ id }) => id === pickedId) ?? (phone ? undefined : cards.find(({ item }) => item !== null));
+  const panel = shown === undefined ? null : {
+    name: nameOf(shown.item),
+    content: (
+      <ItemPanel
+        key={shown.id}
+        labels={t}
+        locale={locale}
+        kind={kind}
+        item={shown.item}
+        state={shown.state}
+        player={player}
+        buying={buying}
+        problem={problem}
+        first={firstOf(shown.state, onPickItem)}
+        actions={actions}
+      />
+    )
+  };
   return (
-    <div className="shopBody" ref={ref}>
-      <div className="shopScroll">
-        <ul
-          className="shopGrid"
-          data-kind={kind}
-          data-pictures={items.some((item) => cardPicture(kind, item) !== undefined) || undefined}
-          data-millions={items.some((item) => item.price >= 1_000_000) || undefined}
-          aria-busy={status === "loading"}
-        >
-          {status === "loading"
-            ? Array.from({ length: kind === "bot_assistant" ? WAITING_LEVELS : WAITING_CARDS }, (_, at) => <li key={at} className="shopCard shopCardWaiting" aria-hidden="true" />)
-            : cards.map(({ id, item, state }) => (
-                <ShopCard key={id} labels={t} locale={locale} kind={kind} item={item} state={state} player={player} picked={id === shown?.id} onPick={() => onPick(id)} />
-              ))}
-        </ul>
-      </div>
-      {shown === undefined ? null : (
-        <aside className="shopPanel" aria-label={nameOf(shown.item)}>
-          <ItemPanel
-            key={shown.id}
-            labels={t}
-            locale={locale}
-            kind={kind}
-            item={shown.item}
-            state={shown.state}
-            player={player}
-            buying={buying}
-            problem={problem}
-            first={firstOf(shown.state, onPickItem)}
-            actions={actions}
-          />
-          {phone ? (
-            <IconButton className="shopPanelClose" size="sm" label={`${t.close}: ${nameOf(shown.item)}`} onClick={onPutAway}>
-              <CloseIcon />
-            </IconButton>
-          ) : null}
-        </aside>
-      )}
-      <div className="shopNotice" role="status">{notice === null ? null : <span>{notice}</span>}</div>
-    </div>
+    <ShopBody ref={ref} labels={t} phone={phone} notice={notice} panel={panel} onPutAway={onPutAway}>
+      <ul
+        className="shopGrid"
+        data-kind={kind}
+        data-pictures={items.some((item) => cardPicture(kind, item) !== undefined) || undefined}
+        data-millions={items.some((item) => item.price >= 1_000_000) || undefined}
+        aria-busy={status === "loading"}
+      >
+        {status === "loading"
+          ? Array.from({ length: kind === "bot_assistant" ? WAITING_LEVELS : WAITING_CARDS }, (_, at) => <li key={at} className="shopCard shopCardWaiting" aria-hidden="true" />)
+          : cards.map(({ id, item, state }) => (
+              <ShopCard key={id} labels={t} locale={locale} kind={kind} item={item} state={state} player={player} picked={id === shown?.id} onPick={() => onPick(id)} />
+            ))}
+      </ul>
+    </ShopBody>
   );
 
   function nameOf(item: StoreItem | null): string {

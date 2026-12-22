@@ -70,5 +70,15 @@ export const fi = {
   sageUsedOne: "The Sagea käytetty 1 kerran tällä kierroksella",
   sageUsedOther: "The Sagea käytetty {count} kertaa tällä kierroksella",
 
-  uniformTiles: "Näytä kaikki laatat samanlaisina"
+  uniformTiles: "Näytä kaikki laatat samanlaisina",
+
+  forge: "Tao · {price}",
+  vaultStandard: "Vakio",
+  vaultFinished: "{level}. Tämä laatta on valmis.",
+  vaultDoubles: "Tuplat kultaisina",
+  vaultTrumps: "Valtit reliikkeinä",
+  vaultAll: "Kaikki reliikkeinä",
+  vaultDoublesReward: "”Lord of Doubles” -titteli",
+  vaultTrumpsReward: "Kimaltelevat valtit",
+  vaultAllReward: "Master Vault -selkäpuoli ja pokaali"
 } as const satisfies ShopMessages;

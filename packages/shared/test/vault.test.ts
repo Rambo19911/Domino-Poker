@@ -1,7 +1,7 @@
-import { getFullSet, tileKey } from "@domino-poker/core";
+import { getFullSet, isTrump, tileKey } from "@domino-poker/core";
 import { describe, expect, it } from "vitest";
 
-import { getStoreItem, STORE_CATALOG, vaultSets, vaultString } from "../src/index.js";
+import { engravedName, getStoreItem, inVaultSet, nextEngraving, STORE_CATALOG, vaultSets, vaultString } from "../src/index.js";
 
 const ENGRAVINGS = STORE_CATALOG.filter((item) => item.kind === "vault_tier");
 const TILES = getFullSet().map(tileKey);
@@ -53,8 +53,18 @@ describe("the engravings in the catalogue", () => {
     expect(new Set(ENGRAVINGS.map((item) => item.name)).size).toBe(84);
   });
 
-  it("are not on sale yet", () => {
-    expect(ENGRAVINGS.filter((item) => item.hidden !== true)).toEqual([]);
+  it("are on sale, all of them", () => {
+    expect(ENGRAVINGS.filter((item) => item.hidden === true)).toEqual([]);
+  });
+
+  it("come one after another on a tile, whichever way round it is named, until it is finished", () => {
+    const levels = [0, 1, 2, 3] as const;
+    expect(levels.map((level) => nextEngraving({ side1: 3, side2: 6 }, level)?.id)).toEqual(["vault.3-6.1", "vault.3-6.2", "vault.3-6.3", undefined]);
+    expect(nextEngraving({ side1: 6, side2: 3 }, 0)).toBe(getStoreItem("vault.3-6.1"));
+  });
+
+  it("are called by their level", () => {
+    expect([engravedName(1), engravedName(2), engravedName(3)]).toEqual(["Silver", "Gold", "Royal Relic"]);
   });
 
   it("all of them make a vault of nothing but relics", () => {
@@ -83,6 +93,13 @@ describe("the sets of the vault", () => {
       all: { have: 8, need: 28 }
     });
     expect(vaultSets(engraved(["2-2", "0-6", "3-6"], 1, 2, 3)).trumps.have).toBe(0);
+  });
+
+  it("hold the tiles they count", () => {
+    const held = (set: Parameters<typeof inVaultSet>[0]) => getFullSet().filter((tile) => inVaultSet(set, tile)).map(tileKey);
+    expect(held("doubles")).toEqual(DOUBLES);
+    expect(held("trumps")).toEqual(getFullSet().filter(isTrump).map(tileKey));
+    expect(held("all")).toEqual(TILES);
   });
 
   it("are full with the last relic, not before", () => {

@@ -70,5 +70,15 @@ export const es = {
   sageUsedOne: "Usó The Sage 1 vez en esta ronda",
   sageUsedOther: "Usó The Sage {count} veces en esta ronda",
 
-  uniformTiles: "Fichas con el mismo aspecto"
+  uniformTiles: "Fichas con el mismo aspecto",
+
+  forge: "Forjar · {price}",
+  vaultStandard: "Estándar",
+  vaultFinished: "{level}. Esta ficha está completa.",
+  vaultDoubles: "Dobles en Oro",
+  vaultTrumps: "Triunfos en Reliquia",
+  vaultAll: "Todas en Reliquia",
+  vaultDoublesReward: "Título «Lord of Doubles»",
+  vaultTrumpsReward: "Triunfos centelleantes",
+  vaultAllReward: "Dorso Master Vault y trofeo"
 } as const satisfies ShopMessages;

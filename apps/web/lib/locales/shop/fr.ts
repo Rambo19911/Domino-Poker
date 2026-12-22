@@ -70,5 +70,15 @@ export const fr = {
   sageUsedOne: "The Sage utilisé 1 fois pendant cette manche",
   sageUsedOther: "The Sage utilisé {count} fois pendant cette manche",
 
-  uniformTiles: "Apparence uniforme des tuiles"
+  uniformTiles: "Apparence uniforme des tuiles",
+
+  forge: "Forger · {price}",
+  vaultStandard: "Standard",
+  vaultFinished: "{level}. Cette tuile est terminée.",
+  vaultDoubles: "Doubles en or",
+  vaultTrumps: "Atouts en Relique",
+  vaultAll: "Tout en Relique",
+  vaultDoublesReward: "Titre « Lord of Doubles »",
+  vaultTrumpsReward: "Atouts scintillants",
+  vaultAllReward: "Dos Master Vault et trophée"
 } as const satisfies ShopMessages;

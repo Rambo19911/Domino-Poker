@@ -70,5 +70,15 @@ export const hu = {
   sageUsedOne: "The Sage használata ebben a körben: 1 alkalom",
   sageUsedOther: "The Sage használata ebben a körben: {count} alkalom",
 
-  uniformTiles: "Minden kő egységes megjelenítése"
+  uniformTiles: "Minden kő egységes megjelenítése",
+
+  forge: "Kovácsolás · {price}",
+  vaultStandard: "Alap",
+  vaultFinished: "{level}. Ez a kő elkészült.",
+  vaultDoubles: "Arany duplák",
+  vaultTrumps: "Ereklye aduk",
+  vaultAll: "Minden kő ereklye",
+  vaultDoublesReward: "„Lord of Doubles” cím",
+  vaultTrumpsReward: "Csillogó aduk",
+  vaultAllReward: "Master Vault hátlap és trófea"
 } as const satisfies ShopMessages;

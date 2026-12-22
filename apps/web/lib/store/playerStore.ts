@@ -1,4 +1,4 @@
-import { publicLoadoutSchema, type LoadoutChoice } from "@domino-poker/shared";
+import { getStoreItem, publicLoadoutSchema, vaultString, type LoadoutChoice } from "@domino-poker/shared";
 
 import { readErrorBalance } from "../slots/slotsApi";
 import { apiBuyItem, apiFetchLoadout, apiFetchOwned, apiSaveLoadout, type LoadoutView } from "./storeApi";
@@ -60,7 +60,7 @@ export function createPlayerStore({ getToken, onBalance, browserTheme }: {
 
   const shown = (): LoadoutView | null => {
     if (confirmed === null || wanted === null) return confirmed;
-    // The engravings are owned, not chosen: only the server knows them.
+    // The engravings are owned, not chosen.
     return { ...confirmed, loadout: wanted, public: { ...publicLoadoutSchema.parse(wanted), vault: confirmed.public.vault } };
   };
 
@@ -123,7 +123,10 @@ export function createPlayerStore({ getToken, onBalance, browserTheme }: {
       const result = await apiBuyItem(token, itemId);
       changes += 1;
       const balance = result.ok ? result.data.balance : readErrorBalance(result.body);
-      set({ buying: null, ...(result.ok ? { owned: [...new Set([...(state.owned ?? []), itemId])] } : {}) });
+      const owned = result.ok ? [...new Set([...(state.owned ?? []), itemId])] : state.owned;
+      // An engraving is worn as soon as it is owned: the answer does not say so, but the server draws it from the same list.
+      if (confirmed !== null && owned !== null && getStoreItem(itemId)?.kind === "vault_tier") confirmed = { ...confirmed, public: { ...confirmed.public, vault: vaultString(owned) } };
+      set({ buying: null, owned, worn: shown() });
       if (balance !== undefined && getToken() === token) onBalance(balance);
       if (result.ok) return result.data.alreadyOwned ? "owned" : "bought";
       return result.error === "insufficient_coins" ? "insufficient" : "failed";

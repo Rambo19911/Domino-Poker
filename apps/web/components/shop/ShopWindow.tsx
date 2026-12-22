@@ -14,6 +14,7 @@ import { IconButton } from "../ui/IconButton";
 import { panelId, tabId, Tabs } from "../ui/Tabs";
 import { ShopSection, type SectionProps } from "./ShopSection";
 import { usePhone } from "./usePhone";
+import { VaultSection } from "./VaultSection";
 
 const TABS_BASE = "shop";
 const SECTIONS_BASE = "shop-section";
@@ -78,20 +79,16 @@ export function ShopWindow({
         </div>
       );
     }
-    return (
-      <ShopSection
-        {...rest}
-        key={kind}
-        ref={card.section}
-        kind={kind}
-        items={sold}
-        phone={phone}
-        pickedId={pickedId}
-        onPick={(id) => (phone && id === pickedId ? putAway() : goTo({ kind, id }))}
-        onPutAway={putAway}
-        onPickItem={goToItem}
-      />
-    );
+    const shown = {
+      ...rest,
+      ref: card.section,
+      phone,
+      pickedId,
+      onPick: (id: string) => (phone && id === pickedId ? putAway() : goTo({ kind, id })),
+      onPutAway: putAway
+    };
+    // The vault begins anew once it is known what is in it: which tile to show first follows from that.
+    return kind === "vault_tier" ? <VaultSection {...shown} key={`${kind} ${rest.status}`} /> : <ShopSection {...shown} key={kind} kind={kind} items={sold} onPickItem={goToItem} />;
   };
   const content = section === undefined ? null : drawSection(section);
 
@@ -148,13 +145,13 @@ export function ShopWindow({
 }
 
 /**
- * The card picked, kept in view as the strip on a phone takes room from the grid,
+ * The card or the vault's tile picked, kept in view as the strip on a phone takes room from the grid,
  * and given the focus when what had it in the panel goes away.
  */
 function usePickedCard(pickedId: string | undefined) {
   const section = useRef<HTMLDivElement>(null);
   const toFocus = useRef<HTMLElement | "next" | null>(null);
-  const find = (): HTMLElement | null => section.current?.querySelector<HTMLElement>('.shopCard[aria-pressed="true"]') ?? null;
+  const find = (): HTMLElement | null => section.current?.querySelector<HTMLElement>(':is(.shopCard, .vaultPick)[aria-pressed="true"]') ?? null;
   useEffect(() => {
     if (pickedId !== undefined) find()?.scrollIntoView({ block: "nearest" });
   }, [pickedId]);

@@ -70,5 +70,15 @@ export const sk = {
   sageUsedOne: "The Sage použitý 1 raz v tomto kole",
   sageUsedOther: "The Sage použitý {count} razy v tomto kole",
 
-  uniformTiles: "Rovnaký vzhľad všetkých kameňov"
+  uniformTiles: "Rovnaký vzhľad všetkých kameňov",
+
+  forge: "Vykuť · {price}",
+  vaultStandard: "Štandard",
+  vaultFinished: "{level}. Tento kameň je dokončený.",
+  vaultDoubles: "Zlaté dvojité kamene",
+  vaultTrumps: "Tromfy ako relikvie",
+  vaultAll: "Všetky ako relikvie",
+  vaultDoublesReward: "Titul „Lord of Doubles“",
+  vaultTrumpsReward: "Trblietavé tromfy",
+  vaultAllReward: "Rub Master Vault a trofej"
 } as const satisfies ShopMessages;

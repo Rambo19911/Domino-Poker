@@ -70,5 +70,15 @@ export const et = {
   sageUsedOne: "The Sage'i kasutati selles ringis 1 kord",
   sageUsedOther: "The Sage'i kasutati selles ringis {count} korda",
 
-  uniformTiles: "Näita kõiki kive ühtemoodi"
+  uniformTiles: "Näita kõiki kive ühtemoodi",
+
+  forge: "Sepista · {price}",
+  vaultStandard: "Tavaline",
+  vaultFinished: "{level}. See kivi on valmis.",
+  vaultDoubles: "Duublid kullast",
+  vaultTrumps: "Trumbid reliikviana",
+  vaultAll: "Kõik reliikviana",
+  vaultDoublesReward: "Tiitel „Lord of Doubles“",
+  vaultTrumpsReward: "Sädelevad trumbid",
+  vaultAllReward: "Master Vaulti tagakülg ja trofee"
 } as const satisfies ShopMessages;

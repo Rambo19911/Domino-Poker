@@ -70,5 +70,15 @@ export const pl = {
   sageUsedOne: "Użyto The Sage 1 raz w tej rundzie",
   sageUsedOther: "Użyto The Sage {count} razy w tej rundzie",
 
-  uniformTiles: "Jednakowy wygląd kostek"
+  uniformTiles: "Jednakowy wygląd kostek",
+
+  forge: "Wykuj · {price}",
+  vaultStandard: "Standard",
+  vaultFinished: "{level}. Ta kostka jest ukończona.",
+  vaultDoubles: "Duble: Złoto",
+  vaultTrumps: "Atuty: Relikwia",
+  vaultAll: "Wszystkie: Relikwia",
+  vaultDoublesReward: "Tytuł „Lord of Doubles”",
+  vaultTrumpsReward: "Iskrzące atuty",
+  vaultAllReward: "Rewers Master Vault i trofeum"
 } as const satisfies ShopMessages;

@@ -109,6 +109,15 @@ describe("buying", () => {
     expect(balances.mock.calls).toEqual([[900]]);
   });
 
+  it("engraves a tile at once also where the others' view of the player is drawn", async () => {
+    owned = [...owned, "vault.0-1.1"];
+    seen = { title: "title.night-owl", vault: "01".padEnd(28, "0") };
+    const store = account();
+    await store.load();
+    await store.buy("vault.0-1.2");
+    expect(store.get().worn?.public).toEqual({ title: "title.night-owl", vault: "02".padEnd(28, "0") });
+  });
+
   it("takes the true balance from a refusal for want of coins", async () => {
     balance = 40;
     const store = account();

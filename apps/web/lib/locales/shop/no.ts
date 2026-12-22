@@ -70,5 +70,15 @@ export const no = {
   sageUsedOne: "Har brukt The Sage 1 gang denne runden",
   sageUsedOther: "Har brukt The Sage {count} ganger denne runden",
 
-  uniformTiles: "Vis alle brikker likt"
+  uniformTiles: "Vis alle brikker likt",
+
+  forge: "Smi · {price}",
+  vaultStandard: "Standard",
+  vaultFinished: "{level}. Denne brikken er ferdig.",
+  vaultDoubles: "Dobbelbrikker i gull",
+  vaultTrumps: "Trumf i relikvie",
+  vaultAll: "Alle i relikvie",
+  vaultDoublesReward: "Tittelen «Lord of Doubles»",
+  vaultTrumpsReward: "Glitrende trumf",
+  vaultAllReward: "Master Vault-bakside og trofé"
 } as const satisfies ShopMessages;

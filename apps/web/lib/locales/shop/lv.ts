@@ -70,5 +70,15 @@ export const lv = {
   sageUsedOne: "The Sage izmantots 1 reizi šajā raundā",
   sageUsedOther: "The Sage izmantots {count} reizes šajā raundā",
 
-  uniformTiles: "Rādīt visus kauliņus vienādus"
+  uniformTiles: "Rādīt visus kauliņus vienādus",
+
+  forge: "Kalt · {price}",
+  vaultStandard: "Standarta",
+  vaultFinished: "{level}. Šis kauliņš ir pabeigts.",
+  vaultDoubles: "Dubultnieki zeltā",
+  vaultTrumps: "Trumpji relikvijā",
+  vaultAll: "Visi relikvijā",
+  vaultDoublesReward: "Tituls „Lord of Doubles”",
+  vaultTrumpsReward: "Mirdzoši trumpji",
+  vaultAllReward: "Master Vault muguriņa un trofeja"
 } as const satisfies ShopMessages;

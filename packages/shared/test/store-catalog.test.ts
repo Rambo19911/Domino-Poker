@@ -59,8 +59,10 @@ describe("store-catalog", () => {
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 
-  it("sells only the themes, the backs and frames of no season, the materials, the titles, the nameplates and three levels of the Sage; the other 133 items are hidden", () => {
-    const visible = STORE_CATALOG.filter((item) => !item.hidden && !item.retired).map((item) => item.name);
+  it("sells only the themes, the backs and frames of no season, the materials, the titles, the nameplates, three levels of the Sage and the engravings; the other 49 items are hidden", () => {
+    const sold = STORE_CATALOG.filter((item) => !item.hidden && !item.retired);
+    expect(sold.filter((item) => item.kind === "vault_tier")).toHaveLength(84);
+    const visible = sold.filter((item) => item.kind !== "vault_tier").map((item) => item.name);
     expect(visible).toEqual([
       "Twilight",
       "Rain Drops",
@@ -118,7 +120,7 @@ describe("store-catalog", () => {
       "Gold",
       "Aurora"
     ]);
-    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(133);
+    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(49);
   });
 
   it("gives every item a name and a price in whole coins", () => {

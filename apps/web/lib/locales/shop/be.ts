@@ -70,5 +70,15 @@ export const be = {
   sageUsedOne: "The Sage выкарыстаны 1 раз у гэтым раўндзе",
   sageUsedOther: "The Sage выкарыстаны {count} разы ў гэтым раўндзе",
 
-  uniformTiles: "Аднолькавы выгляд усіх костак"
+  uniformTiles: "Аднолькавы выгляд усіх костак",
+
+  forge: "Выкаваць · {price}",
+  vaultStandard: "Стандарт",
+  vaultFinished: "{level}. Гэтая костка завершана.",
+  vaultDoubles: "Дублі ў золаце",
+  vaultTrumps: "Козыры — рэліквіі",
+  vaultAll: "Усе — рэліквіі",
+  vaultDoublesReward: "Тытул «Lord of Doubles»",
+  vaultTrumpsReward: "Зіхоткія козыры",
+  vaultAllReward: "Кашуля Master Vault і трафей"
 } as const satisfies ShopMessages;

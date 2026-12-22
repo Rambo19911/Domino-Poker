@@ -70,5 +70,15 @@ export const nl = {
   sageUsedOne: "The Sage deze ronde 1 keer gebruikt",
   sageUsedOther: "The Sage deze ronde {count} keer gebruikt",
 
-  uniformTiles: "Alle stenen in dezelfde stijl"
+  uniformTiles: "Alle stenen in dezelfde stijl",
+
+  forge: "Smeden · {price}",
+  vaultStandard: "Standaard",
+  vaultFinished: "{level}. Deze steen is af.",
+  vaultDoubles: "Dubbels in goud",
+  vaultTrumps: "Troeven in reliek",
+  vaultAll: "Alles in reliek",
+  vaultDoublesReward: "Titel “Lord of Doubles”",
+  vaultTrumpsReward: "Glinsterende troeven",
+  vaultAllReward: "Master Vault-achterkant en trofee"
 } as const satisfies ShopMessages;

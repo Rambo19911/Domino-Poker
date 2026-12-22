@@ -1,0 +1,321 @@
+/* The vault: the first section of the store's Tiles (components/shop/Vault*.tsx). How far each
+   of the 28 tiles is engraved, and the one picked with its next level in the panel (store.css). */
+
+/* How large a tile is beside its own 80 px: a number, whatever lengths it was made of. */
+@property --vault-scale {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0.6;
+}
+
+/* --- A tile on show. It is drawn at its own size and made smaller; `--tile-scale` tells its
+   engraving (tiles.css) how large it is on the screen. --- */
+.vaultTile {
+  --tile-scale: var(--vault-scale);
+  position: relative;
+  display: block;
+}
+
+.vaultTile > .dominoTile {
+  zoom: var(--vault-scale);
+}
+
+/* Nothing is played here: the colours of trumps and aces, half of the set, would drown the
+   engravings. The panel says it in words. */
+.vaultTile > .dominoTile:where(:not([data-mat])) {
+  background: var(--domino-surface);
+}
+
+.vaultTile > .dominoTile:where(:not([data-mat])) .pip {
+  background: var(--domino-pips);
+}
+
+.vaultTile > .dominoTile:where([data-mat]) {
+  --domino-border: var(--m-edge);
+  --v-thick: 0.05;
+  border-color: var(--domino-border);
+  outline: 0;
+}
+
+.vaultTile > .dominoTile:where([data-mat])[data-vault] {
+  --domino-border: var(--v-metal);
+}
+
+/* Forged just now: a light passes over it once. */
+.vaultShine {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(8px * var(--vault-scale));
+  background: linear-gradient(115deg, #0000 32%, #fff5c0e6 48%, #2ee6b6a6 58%, #0000 70%) 160% 0 / 250% 100% no-repeat;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vaultShine {
+    animation: vaultShimmer 0.45s ease-out;
+  }
+}
+
+/* --- The section. A tile is 48 px wide where the window has room for seven rows of them, and
+   narrower in a lower one, so that all seven are seen: 277 px are for all that is over, under
+   and between the rows. --- */
+.vault {
+  --vault-gap: 6px;
+  --vault-size: clamp(33px, (min(900px, 90dvh, 100dvh - var(--app-top)) - 277px) / 12.6, 48px);
+  --vault-scale: tan(atan2(var(--vault-size), 80px));
+}
+
+@media (max-height: 800px), (max-width: 860px) {
+  .vault {
+    --vault-gap: 4px;
+    --vault-size: 33px;
+  }
+}
+
+.shopScroll:has(> .vault) {
+  padding-bottom: 12px;
+}
+
+/* Beside the foot of the pyramid: in its usual place the notice lies over the tile that was just forged. */
+.shopBody:has(.vault) > .shopNotice {
+  grid-column: 1;
+  place-self: end start;
+  margin: 0 0 18px 18px;
+}
+
+/* No room beside it: the tile lights up and changes, and only a screen reader still needs the words. */
+@media (max-width: 860px) {
+  .shopBody:has(.vault) > .shopNotice {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+.vaultTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin-bottom: 10px;
+}
+
+.vaultProgress {
+  display: flex;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.vaultBar {
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: rgb(var(--text-primary-rgb) / 0.14);
+}
+
+.vaultBar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width var(--motion-base) var(--ease-standard);
+}
+
+.vaultSets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vaultSet {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgb(var(--text-primary-rgb) / 0.17);
+  border-radius: var(--radius-pill);
+  background: rgb(var(--shadow-rgb) / 0.33);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-standard);
+}
+
+.vaultSet:hover {
+  border-color: rgb(var(--primary-rgb) / 0.6);
+}
+
+.vaultSet[aria-pressed="true"] {
+  border-color: var(--primary);
+  color: var(--text-primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.vaultSet:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.vaultCount {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.vaultPyramid {
+  display: grid;
+  gap: var(--vault-gap);
+  width: max-content;
+  margin-inline: auto;
+}
+
+.vaultRow {
+  display: flex;
+  gap: var(--vault-gap);
+  justify-content: center;
+}
+
+.vaultPick {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: calc(8px * var(--vault-scale));
+  background: none;
+  cursor: pointer;
+  scroll-margin-block: 6px; /* with the line around it */
+}
+
+.vaultPick > .vaultTile {
+  transition: opacity var(--motion-base) var(--ease-standard);
+}
+
+/* Not the line around it: the tile picked is still seen to be so. */
+.vaultPick[data-faint] > .vaultTile {
+  opacity: 0.25;
+}
+
+.vaultPick:hover {
+  outline: 1px solid rgb(var(--text-primary-rgb) / 0.6);
+  outline-offset: 1px;
+}
+
+.vaultPick[aria-pressed="true"] {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.vaultPick:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 1px;
+}
+
+.vaultWaiting {
+  width: calc(80px * var(--vault-scale));
+  height: calc(144px * var(--vault-scale));
+  border-radius: calc(8px * var(--vault-scale));
+  background: rgb(var(--text-primary-rgb) / 0.08);
+}
+
+/* --- The panel: the tile now, and after the next level. --- */
+.shopPreview[data-kind="vault_tier"] {
+  --vault-scale: 1.15;
+  grid-auto-flow: column;
+  gap: 16px;
+}
+
+.shopPreview[data-finished] {
+  --vault-scale: 1.4;
+}
+
+.vaultArrow {
+  width: 30px;
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.vaultRank {
+  color: var(--text-secondary);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+@media (max-width: 480px) {
+  .vault {
+    --vault-gap: 5px;
+    --vault-size: 44px;
+  }
+
+  .vaultTop {
+    gap: 10px;
+  }
+
+  .vaultProgress {
+    flex-basis: 100%;
+    font-weight: 400;
+  }
+
+  .vaultSets {
+    display: grid;
+    flex: 1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  /* What it is called, and the count under it. */
+  .vaultSet {
+    display: grid;
+    align-content: center;
+    min-height: 44px;
+    padding: 3px 4px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .shopPanel:has(> .shopPreview[data-kind="vault_tier"]) {
+    grid-template-columns: 108px minmax(0, 1fr);
+  }
+
+  .shopPreview[data-kind="vault_tier"] {
+    --vault-scale: 0.5;
+    gap: 5px;
+    width: 108px;
+    background: none;
+  }
+
+  .vaultArrow {
+    width: 16px;
+  }
+
+  .vaultRank {
+    font-size: 13px;
+  }
+}
+
+/* Seven tiles and their gaps are as wide as the narrowest phones: the tile gives way a little, and the place to touch is still 44 px. */
+@media (max-width: 361px) {
+  .shopScroll:has(> .vault) {
+    padding-inline: 6px;
+  }
+
+  .vault {
+    --vault-gap: 3px;
+    --vault-size: 41px;
+  }
+
+  .vaultPick::after {
+    position: absolute;
+    inset: -1.5px;
+    content: "";
+  }
+}

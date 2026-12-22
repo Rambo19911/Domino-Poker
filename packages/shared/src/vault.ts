@@ -13,7 +13,7 @@ const LEVELS = [
   { level: 3, name: "Royal Relic", ordinary: 200_000, strong: 380_000 }
 ] as const;
 
-type EngravedLevel = (typeof LEVELS)[number]["level"];
+export type EngravedLevel = (typeof LEVELS)[number]["level"];
 
 /** 0 standard, 1 silver, 2 gold, 3 relic. */
 export type VaultLevel = 0 | EngravedLevel;
@@ -34,14 +34,24 @@ function engravingsOf(tile: DominoTile): readonly StoreItem[] {
       kind: "vault_tier",
       name: `${each.name} ${tileKey(tile)}`,
       price: strong ? each.strong : each.ordinary,
-      ...(before && { requires: engravingId(tile, before.level) }),
-      hidden: true
+      ...(before && { requires: engravingId(tile, before.level) })
     };
   });
 }
 
 /** Every engraving there is, tile by tile in the order of `getFullSet()`. */
 export const VAULT_ITEMS: readonly StoreItem[] = TILES.flatMap(engravingsOf);
+
+/** The engraving to buy next for a tile engraved this far; undefined for a finished one. */
+export function nextEngraving(tile: DominoTile, level: VaultLevel): StoreItem | undefined {
+  const next = LEVELS.find((each) => each.level === level + 1);
+  return next === undefined ? undefined : VAULT_ITEMS.find((item) => item.id === engravingId(tile, next.level));
+}
+
+/** What a level is called; it stays English, like the name of every item. */
+export function engravedName(level: EngravedLevel): string {
+  return LEVELS[level - 1]!.name;
+}
 
 /** The highest level owned of each tile, in the order of `getFullSet()`. */
 export function vaultLevels(owned: readonly string[]): readonly VaultLevel[] {
@@ -56,19 +66,28 @@ export interface VaultSetProgress {
   readonly need: number;
 }
 
-/** How many of a set's tiles are engraved to at least `from`. */
-function progress(levels: readonly VaultLevel[], from: EngravedLevel, inSet: (tile: DominoTile) => boolean): VaultSetProgress {
-  const need = TILES.filter(inSet).length;
-  const have = TILES.filter((tile, index) => inSet(tile) && (levels[index] ?? 0) >= from).length;
+/** The sets: which tiles are in each, and the level from which a tile counts. */
+const SETS = {
+  doubles: { from: 2, holds: (tile) => tile.side1 === tile.side2 },
+  trumps: { from: 3, holds: isTrump },
+  all: { from: 3, holds: () => true }
+} as const satisfies Record<string, { readonly from: EngravedLevel; readonly holds: (tile: DominoTile) => boolean }>;
+
+export type VaultSet = keyof typeof SETS;
+
+export function inVaultSet(set: VaultSet, tile: DominoTile): boolean {
+  return SETS[set].holds(tile);
+}
+
+/** How many of a set's tiles are engraved as far as the set asks. */
+function progress(set: VaultSet, levels: readonly VaultLevel[]): VaultSetProgress {
+  const need = TILES.filter((tile) => inVaultSet(set, tile)).length;
+  const have = TILES.filter((tile, index) => inVaultSet(set, tile) && (levels[index] ?? 0) >= SETS[set].from).length;
   return { have, need };
 }
 
 /** How far the player is with each set: the doubles in gold, the trumps in relic, and every tile in relic. */
-export function vaultSets(owned: readonly string[]): Readonly<Record<"doubles" | "trumps" | "all", VaultSetProgress>> {
+export function vaultSets(owned: readonly string[]): Readonly<Record<VaultSet, VaultSetProgress>> {
   const levels = vaultLevels(owned);
-  return {
-    doubles: progress(levels, 2, (tile) => tile.side1 === tile.side2),
-    trumps: progress(levels, 3, isTrump),
-    all: progress(levels, 3, () => true)
-  };
+  return { doubles: progress("doubles", levels), trumps: progress("trumps", levels), all: progress("all", levels) };
 }

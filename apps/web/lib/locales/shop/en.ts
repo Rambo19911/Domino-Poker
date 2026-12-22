@@ -69,5 +69,15 @@ export const en = {
   sageUsedOne: "Used The Sage 1 time this round",
   sageUsedOther: "Used The Sage {count} times this round",
 
-  uniformTiles: "Show all tiles the same"
+  uniformTiles: "Show all tiles the same",
+
+  forge: "Forge · {price}",
+  vaultStandard: "Standard",
+  vaultFinished: "{level}. This tile is finished.",
+  vaultDoubles: "Doubles in Gold",
+  vaultTrumps: "Trumps in Relic",
+  vaultAll: "All in Relic",
+  vaultDoublesReward: "“Lord of Doubles” title",
+  vaultTrumpsReward: "Sparkling trumps",
+  vaultAllReward: "Master Vault back and trophy"
 } as const;

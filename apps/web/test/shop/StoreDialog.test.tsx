@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { getFullSet, tileKey } from "@domino-poker/core";
 import { STORE_CATALOG, type LoadoutChoice, type PublicLoadout, type StoreItem } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
@@ -69,9 +70,6 @@ function Store({ items, balance = coins, locale = "en", initialTab }: Setup) {
   );
 }
 
-/** The whole catalogue but the engravings: the vault is to have a screen of its own, not 84 cards. */
-const EVERY_CARD = STORE_CATALOG.filter((each) => each.kind !== "vault_tier");
-
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
 
 async function store(setup: Setup = {}): Promise<HTMLElement> {
@@ -82,7 +80,7 @@ async function store(setup: Setup = {}): Promise<HTMLElement> {
 
 /** The store of the whole catalogue with one item of it picked. */
 async function item(tab: string, section: string, name: string, setup: Setup = {}): Promise<HTMLElement> {
-  await store({ items: EVERY_CARD, ...setup });
+  await store({ items: STORE_CATALOG, ...setup });
   await click(screen.getByRole("tab", { name: tab }));
   await click(screen.getByRole("tab", { name: section }));
   await click(card(name));
@@ -149,11 +147,18 @@ afterEach(() => {
 });
 
 describe("the store today", () => {
-  it("shows the balance and opens on what tiles are made of, cheapest first, after the standard look", async () => {
+  it("shows the balance and opens on the vault", async () => {
     const dialog = await store({ balance: 5_000 });
     expect(within(dialog).getByLabelText("Gold balance: 5000")).toBeTruthy();
     expect(names(tabs("Store"))).toEqual(["Tiles", "Identity", "Table", "Advisor"]);
-    expect(names(tabs("Tiles"))).toEqual(["Materials", "Backs"]);
+    expect(names(tabs("Tiles"))).toEqual(["Vault", "Materials", "Backs"]);
+    expect(screen.getByRole("tab", { name: "Vault" }).getAttribute("aria-selected")).toBe("true");
+    expect(cards()).toEqual([]);
+  });
+
+  it("has what tiles are made of beside it, cheapest first, after the standard look", async () => {
+    await store({ balance: 5_000 });
+    await click(screen.getByRole("tab", { name: "Materials" }));
     expect(cards()).toEqual(["DefaultEquippedYours", "Walnut50,000", "Obsidian150,000", "Jade300,000", "Marble600,000", "Crystal1,000,000", "Forged Gold1,500,000"]);
   });
 
@@ -262,17 +267,18 @@ describe("the store today", () => {
 });
 
 describe("the store with every item of the catalogue", () => {
-  it("opens on the first section of the first tab that has items, with its first item in the panel", async () => {
-    await store({ items: EVERY_CARD });
+  it("shows a section with its first item in the panel", async () => {
+    await store({ items: STORE_CATALOG });
     expect(names(tabs("Store"))).toEqual(["Tiles", "Identity", "Table", "Advisor"]);
-    expect(names(tabs("Tiles"))).toEqual(["Materials", "Backs"]);
+    expect(names(tabs("Tiles"))).toEqual(["Vault", "Materials", "Backs"]);
+    await click(screen.getByRole("tab", { name: "Materials" }));
     expect(cards().slice(0, 2)).toEqual(["DefaultEquippedYours", "Walnut50,000"]);
     expect(cards()).toHaveLength(7);
     expect(within(panel()).getByRole("heading").textContent).toBe("Walnut");
   });
 
   it("opens on the tab asked for", async () => {
-    await store({ items: EVERY_CARD, initialTab: "table" });
+    await store({ items: STORE_CATALOG, initialTab: "table" });
     expect(screen.getByRole("tab", { name: "Table" }).getAttribute("aria-selected")).toBe("true");
   });
 
@@ -282,17 +288,17 @@ describe("the store with every item of the catalogue", () => {
   });
 
   it("shows the items of the section picked, and a tab's first section each time the tab is picked", async () => {
-    await store({ items: EVERY_CARD });
+    await store({ items: STORE_CATALOG });
     await click(screen.getByRole("tab", { name: "Backs" }));
     expect(cards()[1]).toBe("Emerald Geometry8,000");
     await click(screen.getByRole("tab", { name: "Table" }));
     expect(names(tabs("Table"))).toEqual(["Themes", "Emblems", "Slams", "Victories", "Sounds", "Stickers"]);
     await click(screen.getByRole("tab", { name: "Tiles" }));
-    expect(screen.getByRole("tab", { name: "Materials" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Vault" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("begins every section with the standard look, but not the stickers, which are not worn", async () => {
-    await store({ items: EVERY_CARD });
+    await store({ items: STORE_CATALOG });
     await click(screen.getByRole("tab", { name: "Identity" }));
     await click(screen.getByRole("tab", { name: "Titles" }));
     expect(cards()[0]).toContain("Earned title");
@@ -303,7 +309,7 @@ describe("the store with every item of the catalogue", () => {
   });
 
   it("draws an item's picture where it has one", async () => {
-    await store({ items: EVERY_CARD });
+    await store({ items: STORE_CATALOG });
     await click(screen.getByRole("tab", { name: "Backs" }));
     expect(card("Emerald Geometry").querySelector("img")?.getAttribute("src")).toBe("/assets/shop/back/emerald-geometry.svg");
   });
@@ -314,7 +320,7 @@ describe("the store with every item of the catalogue", () => {
   });
 
   it("gives the advisor no row of sections and no standard look", async () => {
-    await store({ items: EVERY_CARD });
+    await store({ items: STORE_CATALOG });
     await click(screen.getByRole("tab", { name: "Advisor" }));
     expect(screen.getAllByRole("tablist")).toHaveLength(1);
     expect(cards().some((each) => each?.includes("Default"))).toBe(false);
@@ -503,7 +509,7 @@ describe("an item in the panel", () => {
   });
 
   it("is locked behind another item, and leads to it wherever it is", async () => {
-    const items = EVERY_CARD.map((each) => (each.id === "back.obsidian-hex" ? { ...each, requires: "frame.clockwork" } : each));
+    const items = STORE_CATALOG.map((each) => (each.id === "back.obsidian-hex" ? { ...each, requires: "frame.clockwork" } : each));
     await item("Tiles", "Backs", "Obsidian Hex", { items });
     expect(offer()).toEqual({ lines: ["Buy Clockwork first"], buttons: ["Locked (off)"] });
     await click(button("Clockwork"));
@@ -618,17 +624,19 @@ describe("a theme", () => {
 describe("before the server has answered", () => {
   it("shows eight empty cards and a button that is off", async () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => undefined)));
-    const dialog = await store({ items: EVERY_CARD });
+    const dialog = await store({ items: STORE_CATALOG });
+    await click(screen.getByRole("tab", { name: "Materials" }));
     expect(dialog.querySelectorAll(".shopCardWaiting")).toHaveLength(8);
     expect(offer().buttons).toEqual(["Buy · 50,000  (off)"]);
   });
 
   it("says when it did not load, and tries again", async () => {
     broken = "loadout";
-    await store({ items: EVERY_CARD });
+    await store({ items: STORE_CATALOG });
     expect(screen.getByRole("alert").textContent).toContain("The store didn't load.");
     broken = "nothing";
     await click(screen.getByRole("button", { name: "Try again" }));
+    await click(screen.getByRole("tab", { name: "Materials" }));
     expect(cards()).toHaveLength(7);
   });
 });
@@ -639,7 +647,8 @@ describe("on a phone", () => {
   });
 
   it("shows the panel only while an item is picked, and picking it again puts it away", async () => {
-    await store({ items: EVERY_CARD });
+    await store({ items: STORE_CATALOG });
+    await click(screen.getByRole("tab", { name: "Materials" }));
     expect(screen.queryByRole("complementary")).toBeNull();
     await click(card("Walnut"));
     expect(within(panel()).getByRole("heading").textContent).toBe("Walnut");
@@ -648,7 +657,8 @@ describe("on a phone", () => {
   });
 
   it("puts the panel away with its button and with Escape, back to the card, and the store with the next Escape", async () => {
-    await store({ items: EVERY_CARD });
+    await store({ items: STORE_CATALOG });
+    await click(screen.getByRole("tab", { name: "Materials" }));
     await click(card("Walnut"));
     await click(button("Close: Walnut"));
     expect(screen.queryByRole("complementary")).toBeNull();
@@ -659,5 +669,225 @@ describe("on a phone", () => {
     expect(close).not.toHaveBeenCalled();
     act(() => void fireEvent.keyDown(document.body, { key: "Escape" }));
     expect(close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the vault", () => {
+  const TILES = getFullSet().map(tileKey);
+  const engraved = (tiles: readonly string[], ...levels: readonly number[]): string[] => tiles.flatMap((tile) => levels.map((level) => `vault.${tile}.${level}`));
+  const pyramid = (): HTMLElement => screen.getByRole("group", { name: "Vault" });
+  const tiles = (): HTMLElement[] => within(pyramid()).getAllByRole("button");
+  /** By its two numbers. */
+  const tile = (key: string): HTMLElement => within(pyramid()).getByRole("button", { name: new RegExp(`^${key}, `, "u") });
+  const label = (element: Element | null): string | null | undefined => element?.getAttribute("aria-label");
+  const picked = (): (string | null | undefined)[] => tiles().filter((each) => each.getAttribute("aria-pressed") === "true").map(label);
+  const progress = (): string | null => screen.getByRole("progressbar").textContent;
+  const sets = (): HTMLElement[] => within(screen.getByRole("dialog")).getAllByRole("button", { name: /\d+\/\d+$/u });
+  const about = (): string | null | undefined => panel().querySelector(".shopItemAbout")?.textContent;
+  /** The engraving and the material of each tile drawn. */
+  const drawn = (place: HTMLElement): string[] => [...place.querySelectorAll<HTMLElement>(".dominoTile")].map(({ dataset }) => `${dataset.vault ?? 0} ${dataset.mat ?? "standard"}`);
+  /** The button does not answer right after a purchase: the next level now stands where the last one was bought. */
+  const rested = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 700))));
+
+  beforeEach(() => {
+    coins = 2_000_000;
+  });
+
+  it("lays the 28 tiles out in seven rows, each a tile longer, and says of each what it is", async () => {
+    owned = [...engraved(["1-5"], 1), ...engraved(["6-6"], 1, 2, 3)];
+    await store();
+    const rows = [...pyramid().children].map((row) => within(row as HTMLElement).getAllByRole("button").map(label));
+    expect(rows.map((row) => row.length)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(rows.slice(0, 3)).toEqual([["0-0, Trump, Standard"], ["0-1, Trump, Standard", "1-1, Trump, Standard"], ["0-2, Standard", "1-2, Trump, Standard", "2-2, Ace, Standard"]]);
+    expect([label(tile("1-5")), label(tile("0-6")), label(tile("6-6"))]).toEqual(["1-5, Trump, Silver", "0-6, Ace, Standard", "6-6, Ace, Royal Relic"]);
+    expect(progress()).toBe("4 / 84");
+  });
+
+  it("begins with the first tile that can still be improved: how it is, how it will be, and the price", async () => {
+    owned = [...engraved(["0-0"], 1, 2, 3), ...engraved(["0-1"], 1)];
+    await store();
+    expect(picked()).toEqual(["0-1, Trump, Silver"]);
+    expect(within(panel()).getByRole("heading").textContent).toBe("0-1 Trump");
+    expect(about()).toBe("Silver → Gold");
+    expect(drawn(panel())).toEqual(["1 standard", "2 standard"]);
+    expect(offer()).toEqual({ lines: ["Purchases can't be refunded."], buttons: ["Forge · 120,000 "] });
+    await click(tile("3-6"));
+    expect(within(panel()).getByRole("heading").textContent).toBe("3-6");
+    expect(about()).toBe("Standard → Silver");
+    expect(offer().buttons).toEqual(["Forge · 14,000 "]);
+  });
+
+  it("draws every tile as the player's own, also for who has all tiles the same at the tables", async () => {
+    look = { material: "mat.walnut" };
+    owned = engraved(["6-6"], 1, 2);
+    act(() => setUniformTiles(true));
+    await store();
+    expect(drawn(pyramid())).toEqual([...Array.from({ length: 27 }, () => "0 walnut"), "2 walnut"]);
+    act(() => setUniformTiles(false));
+  });
+
+  it("forges the next level: the tile, the count and the sets change at once, and the tile stays picked", async () => {
+    owned = engraved(["6-6"], 1);
+    await store();
+    await click(tile("6-6"));
+    expect(names(sets())).toEqual(["Doubles in Gold 0/7", "Trumps in Relic 0/8", "All in Relic 0/28"]);
+    const lit = () => [...screen.getByRole("dialog").querySelectorAll(".vaultShine")];
+    expect(lit()).toEqual([]);
+    button("Forge · 120,000").focus();
+    await click(button("Forge · 120,000"));
+    expect(offer().lines).toEqual(["Spend 120,000? Purchases can't be refunded."]);
+    await click(button("Confirm · 120,000"));
+    expect(purchases).toEqual(["vault.6-6.2"]);
+    expect(play).toHaveBeenLastCalledWith("coinClaim");
+    expect(picked()).toEqual(["6-6, Ace, Gold"]);
+    // The tile lights up among the others and in the panel.
+    const first = lit();
+    expect(first.map((shine) => label(shine.closest("button, aside")))).toEqual(["6-6, Ace, Gold", "6-6 Ace"]);
+    expect(progress()).toBe("2 / 84");
+    expect(names(sets())[0]).toBe("Doubles in Gold 1/7");
+    expect(about()).toBe("Gold → Royal Relic");
+    await rested();
+    expect(document.activeElement).toBe(button("Forge · 380,000"));
+    await click(button("Forge · 380,000"));
+    await click(button("Confirm · 380,000"));
+    // And again with the next level.
+    expect(lit()).toHaveLength(2);
+    expect(lit().filter((shine) => first.includes(shine))).toEqual([]);
+  });
+
+  it("leaves the focus where it is when it was not on the button that is gone", async () => {
+    owned = engraved(["0-0"], 1, 2);
+    await store();
+    await click(button("Forge · 380,000"));
+    const close = screen.getByRole("button", { name: "Close" });
+    act(() => close.focus());
+    await click(button("Confirm · 380,000"));
+    expect(about()).toBe("Royal Relic. This tile is finished.");
+    expect(document.activeElement).toBe(close);
+    act(() => close.blur());
+    await click(sets()[0]!);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("keeps the first tile picked when it is finished, though it can no longer be improved", async () => {
+    owned = engraved(["0-0"], 1, 2);
+    await store();
+    button("Forge · 380,000").focus();
+    await click(button("Forge · 380,000"));
+    await click(button("Confirm · 380,000"));
+    expect(picked()).toEqual(["0-0, Trump, Royal Relic"]);
+    expect(about()).toBe("Royal Relic. This tile is finished.");
+    expect(drawn(panel())).toEqual(["3 standard"]);
+    expect(within(panel()).queryAllByRole("button")).toEqual([]);
+    // The button is gone, and the focus that was on it is on the tile.
+    expect(document.activeElement).toBe(tile("0-0"));
+  });
+
+  it("never sells two levels to a double click, however slow, nor to a key held down", async () => {
+    await store();
+    await click(tile("3-6"));
+    const forge = button("Forge · 14,000");
+    forge.focus();
+    await click(forge);
+    await click(button("Forge · 65,000"), 2);
+    await click(button("Forge · 65,000"), 1);
+    expect(purchases).toEqual(["vault.3-6.1"]);
+    expect(button("Forge · 65,000").disabled).toBe(true);
+    await rested();
+    const next = button("Forge · 65,000");
+    expect(next.disabled).toBe(false);
+    // A browser presses a button again for every repeat of the key, unless that is refused.
+    expect(fireEvent.keyDown(next, { key: "Enter", repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(next, { key: "Enter" })).toBe(true);
+    await click(next);
+    expect(purchases).toEqual(["vault.3-6.1", "vault.3-6.2"]);
+  });
+
+  it("shows which tiles a set is of, until its button is pressed again, and what the set gives", async () => {
+    owned = [...engraved(["0-0", "1-1"], 1, 2, 3), ...engraved(["2-2"], 1, 2)];
+    await store();
+    const faint = () => tiles().filter((each) => each.dataset.faint !== undefined).length;
+    expect(sets().map((set) => [set.textContent, set.title])).toEqual([
+      ["Doubles in Gold 3/7", "“Lord of Doubles” title"],
+      ["Trumps in Relic 2/8", "Sparkling trumps"],
+      ["All in Relic 2/28", "Master Vault back and trophy"]
+    ]);
+    const [doubles, trumps, all] = sets() as [HTMLElement, HTMLElement, HTMLElement];
+    await click(doubles);
+    expect(tiles().filter((each) => each.dataset.faint === undefined).map((each) => each.dataset.tile)).toEqual(["0-0", "1-1", "2-2", "3-3", "4-4", "5-5", "6-6"]);
+    await click(trumps);
+    expect([faint(), doubles.getAttribute("aria-pressed"), trumps.getAttribute("aria-pressed")]).toEqual([20, "false", "true"]);
+    await click(all);
+    expect(faint()).toBe(0);
+    await click(trumps);
+    await click(trumps);
+    expect([faint(), trumps.getAttribute("aria-pressed")]).toEqual([0, "false"]);
+  });
+
+  it("is one stop for the Tab key, and the arrow keys go along its rows and columns", async () => {
+    await store();
+    await click(tile("2-3"));
+    const stops = () => tiles().filter((each) => each.tabIndex === 0).map((each) => each.dataset.tile);
+    expect(stops()).toEqual(["2-3"]);
+    act(() => tile("2-3").focus());
+    const go = (key: string): string | undefined => {
+      expect(fireEvent.keyDown(document.activeElement!, { key })).toBe(false);
+      return (document.activeElement as HTMLElement).dataset.tile;
+    };
+    expect(["ArrowRight", "ArrowRight", "ArrowUp", "ArrowUp", "ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowRight", "ArrowLeft", "ArrowLeft"].map(go)).toEqual([
+      "3-3", "3-3", "2-2", "1-1", "0-0", "0-0", "0-1", "0-2", "1-2", "0-2", "0-2"
+    ]);
+    expect(stops()).toEqual(["0-2"]);
+    for (const key of ["Tab", "Enter", " "]) expect(fireEvent.keyDown(tile("0-2"), { key }), `${key} is the browser's`).toBe(true);
+    // Going past a tile does not pick it.
+    expect(picked()).toEqual(["2-3, Standard"]);
+  });
+
+  it("tells who is short of coins how many are missing, and says when it could not be forged", async () => {
+    coins = 20_000;
+    broken = "buy";
+    await store();
+    expect(offer()).toEqual({ lines: ["You need 8,000 more ", "Earn coins: daily tasks"], buttons: ["Forge · 28,000  (off)"] });
+    await click(tile("3-6"));
+    await click(button("Forge · 14,000"));
+    expect(within(panel()).getByRole("alert").textContent).toBe("Something went wrong. Please try again.");
+    expect(button("Forge · 14,000").disabled).toBe(false);
+  });
+
+  it("is empty for a guest, who is asked for an account", async () => {
+    await store({ balance: null });
+    expect(progress()).toBe("0 / 84");
+    await click(button("Create a free account to buy"));
+    expect(login).toHaveBeenCalledTimes(1);
+  });
+
+  it("is seen whole when everything is forged", async () => {
+    owned = engraved(TILES, 1, 2, 3);
+    await store();
+    expect(progress()).toBe("84 / 84");
+    expect(names(sets())).toEqual(["Doubles in Gold 7/7", "Trumps in Relic 8/8", "All in Relic 28/28"]);
+    expect(picked()).toEqual(["0-0, Trump, Royal Relic"]);
+    expect(new Set(drawn(pyramid()))).toEqual(new Set(["3 standard"]));
+  });
+
+  it("waits for the server with the places of the 28 tiles, and then nothing of what is owned lights up", async () => {
+    owned = engraved(TILES, 1);
+    render(<Store />);
+    expect(pyramid().querySelectorAll(".vaultWaiting")).toHaveLength(28);
+    expect(offer().buttons).toEqual(["Forge · 28,000  (off)"]);
+    await settle();
+    expect(progress()).toBe("28 / 84");
+    expect(pyramid().querySelector(".vaultShine")).toBeNull();
+  });
+
+  it("on a phone shows the panel only for a tile picked, and puts it away back to the tile", async () => {
+    phone = true;
+    await store();
+    expect(screen.queryByRole("complementary")).toBeNull();
+    await click(tile("6-6"));
+    expect(offer().buttons).toEqual(["Forge · 28,000 "]);
+    await click(button("Close: 6-6 Ace"));
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(document.activeElement).toBe(tile("6-6"));
   });
 });

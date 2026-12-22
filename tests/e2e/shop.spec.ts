@@ -1,4 +1,5 @@
-import { publicLoadoutSchema, STORE_CATALOG } from "@domino-poker/shared";
+import { getFullSet, isTrump, tileKey } from "@domino-poker/core";
+import { publicLoadoutSchema, STORE_CATALOG, vaultString } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page, type Request, type Route } from "@playwright/test";
 import { serverPort } from "./ports";
 
@@ -93,6 +94,9 @@ async function sellEverything(route: Route): Promise<void> {
   await route.fulfill({ response, body: (await response.text()).replace(/hidden:\s*(?:true|!0)/gu, "hidden: false") });
 }
 
+/** What the others see of the account: the engravings follow from what it owns. */
+const publicOf = ({ loadout, owned }: Account) => ({ ...publicLoadoutSchema.parse(loadout), vault: vaultString(owned) });
+
 const PRICES = new Map(STORE_CATALOG.map((item) => [item.id, item.price]));
 
 function answerOf(request: Request, account: Account, language: string): unknown {
@@ -117,9 +121,9 @@ function answerOf(request: Request, account: Account, language: string): unknown
     case "PUT /store/loadout":
       account.loadout = body?.loadout ?? {};
       account.saved = true;
-      return { loadout: account.loadout, public: publicLoadoutSchema.parse(account.loadout), saved: true };
+      return { loadout: account.loadout, public: publicOf(account), saved: true };
     case "GET /store/loadout":
-      return { loadout: account.loadout, public: publicLoadoutSchema.parse(account.loadout), saved: account.saved };
+      return { loadout: account.loadout, public: publicOf(account), saved: account.saved };
     default:
       return undefined;
   }
@@ -167,7 +171,11 @@ for (const size of SIZES) {
 
         await expect(dialog.locator(".coinBalance")).toBeInViewport({ ratio: 1 });
         await expect(dialog.locator(".coinBalance")).toHaveAttribute("aria-label", new RegExp(`${BALANCE}$`, "u"));
-        await expect(dialog.getByRole("tab")).toHaveText(language === "lv" ? ["Kauliņi", "Identitāte", "Galds", "Padomnieks", "Materiāli", "Muguriņas"] : ["Tiles", "Identity", "Table", "Advisor", "Materials", "Backs"]);
+        await expect(dialog.getByRole("tab")).toHaveText(language === "lv" ? ["Kauliņi", "Identitāte", "Galds", "Padomnieks", "Seifs", "Materiāli", "Muguriņas"] : ["Tiles", "Identity", "Table", "Advisor", "Vault", "Materials", "Backs"]);
+        await expect(dialog.locator(".vaultPick")).toHaveCount(28);
+        expect(await cutOff(dialog)).toEqual([]);
+
+        await pickTab(dialog, language === "lv" ? "Materiāli" : "Materials");
         await expect(dialog.locator(".shopCard")).toHaveCount(7);
         expect(await cutOff(dialog)).toEqual([]);
 
@@ -397,6 +405,7 @@ test.describe("a material", () => {
       test(`is shown on tiles of the game in each of their states (${size.width}x${size.height}, ${language})`, async ({ page }) => {
         const account = newAccount();
         const dialog = await openStore(page, size, { language, account });
+        await pickTab(dialog, language === "lv" ? "Materiāli" : "Materials");
         await expect(dialog.locator(".shopCardArt > .dominoTile")).toHaveCount(7);
         await expect(dialog.locator(".shopCardWord")).toHaveCount(0);
         await shoot(page, `materials-${language}`, size);
@@ -442,6 +451,187 @@ test.describe("a material", () => {
       });
     }
   }
+});
+
+test.describe("the vault", () => {
+  const TILES = getFullSet();
+  const engraved = (level: (index: number) => number): string[] => TILES.flatMap((tile, index) => Array.from({ length: level(index) }, (_, at) => `vault.${tileKey(tile)}.${at + 1}`));
+  const FULL = engraved(() => 3);
+  const HALF = engraved((index) => (index * 3) % 4);
+  const tile = (dialog: Locator, key: string) => dialog.locator(`.vaultPick[data-tile="${key}"]`);
+  const forge = (dialog: Locator, price: string) => panel(dialog).getByRole("button", { name: new RegExp(`^\\S+ · ${price}`, "u") });
+
+  /** The short side of a tile on the screen, and whether it has the ornament or only the metal's edge. */
+  const TILE_AT = [
+    { ...SIZES[0], side: 48, ornament: true },
+    { width: 1920, height: 945, side: 46, ornament: true },
+    { ...SIZES[1], side: 33, ornament: false },
+    { ...PHONE, side: 44, ornament: true },
+    { width: 320, height: 640, side: 41, ornament: true }
+  ] as const;
+
+  for (const { side, ornament, ...size } of TILE_AT) {
+    const phone = size.width <= 480;
+
+    for (const language of ["en", "lv"]) {
+      test(`shows all 28 tiles as they are engraved (${size.width}x${size.height}, ${language})`, async ({ page }) => {
+        test.setTimeout(60_000);
+        const name = (what: string) => `vault-${what}-${size.height}-${language}`;
+        const account: Account = { ...newAccount(200_000), owned: [...HALF, "mat.walnut"], loadout: language === "lv" ? { material: "mat.walnut" } : {}, saved: true };
+        const dialog = await openStore(page, size, { language, account });
+        await expect(dialog.locator(".vaultPick")).toHaveCount(28);
+        const drawn = await dialog.locator(".vaultPyramid").evaluate((element) => {
+          const scroll = element.closest(".shopScroll")!;
+          const room = scroll.getBoundingClientRect();
+          const tiles = [...element.querySelectorAll<HTMLElement>(".vaultPick .dominoTile")];
+          const engravedTile = element.querySelector<HTMLElement>("[data-vault]")!;
+          const probe = engravedTile.appendChild(document.createElement("i"));
+          probe.style.cssText = `position: absolute; width: ${getComputedStyle(engravedTile, "::before").getPropertyValue("--v-drawing")}`;
+          const ornament = probe.offsetWidth > 0;
+          probe.remove();
+          return {
+            ornament,
+            sides: [...new Set(tiles.map((each) => Math.round(each.getBoundingClientRect().width)))],
+            across: tiles.every((each) => each.getBoundingClientRect().left >= room.left && each.getBoundingClientRect().right <= room.right),
+            below: Math.max(...tiles.map((each) => each.getBoundingClientRect().bottom)) - room.bottom,
+            sideways: scroll.scrollWidth - scroll.clientWidth
+          };
+        });
+        expect(drawn).toMatchObject({ ornament, sides: [side], across: true, sideways: 0 });
+        // A computer shows all seven rows, and so does a phone of the usual height.
+        if (size.height !== 640) expect(drawn.below).toBeLessThanOrEqual(0);
+        expect(await cutOff(dialog.locator(".vaultTop"))).toEqual([]);
+        await shoot(page, name("half"), size);
+
+        await tile(dialog, "5-6").click();
+        const offer = panel(dialog).locator(".shopItemButtons .uiButton");
+        await expect(offer).toBeInViewport({ ratio: 1 });
+        expect(await panel(dialog).evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
+        expect(await cutOff(panel(dialog))).toEqual([]);
+        const { inside, tiles } = await panel(dialog).locator(".shopPreview").evaluate((element) => {
+          const whole = element.getBoundingClientRect();
+          const all = [...element.querySelectorAll(".dominoTile")].map((each) => each.getBoundingClientRect());
+          return { inside: all.every((each) => each.left >= whole.left - 0.5 && each.right <= whole.right + 0.5 && each.bottom <= whole.bottom + 0.5), tiles: all.map(({ width }) => Math.round(width)) };
+        });
+        expect({ inside, tiles }).toEqual({ inside: true, tiles: phone ? [40, 40] : [92, 92] });
+        // The strip at the foot of a phone does not lie over the tile picked.
+        await expect(tile(dialog, "5-6")).toBeInViewport({ ratio: 1 });
+        await shoot(page, name("picked"), size);
+        await offer.click();
+        await expect(offer).toHaveCount(2);
+        for (const button of await offer.all()) await expect(button).toBeInViewport({ ratio: 1 });
+        expect(await cutOff(panel(dialog))).toEqual([]);
+        await shoot(page, name("confirm"), size);
+
+        const trumps = dialog.locator(".vaultSet").nth(1);
+        await trumps.click();
+        await expect(dialog.locator(".vaultPick:not([data-faint])")).toHaveCount(TILES.filter(isTrump).length);
+        await shoot(page, name("set"), size);
+        await trumps.click();
+        await expect(dialog.locator("[data-faint]")).toHaveCount(0);
+        await page.evaluate(() => void (document.documentElement.dataset.theme = "rain"));
+        await shoot(page, name("rain"), size);
+      });
+
+      test(`is seen empty, and finished (${size.width}x${size.height}, ${language})`, async ({ page }) => {
+        const account = newAccount();
+        const dialog = await openStore(page, size, { language, account });
+        await expect(dialog.getByRole("progressbar")).toHaveText("0 / 84");
+        await tile(dialog, "0-0").click();
+        await shoot(page, `vault-empty-${size.height}-${language}`, size);
+        account.owned = [...FULL, "mat.marble"];
+        account.loadout = { material: "mat.marble" };
+        account.saved = true;
+        await page.reload();
+        await enterStore(page);
+        await expect(dialog.getByRole("progressbar")).toHaveText("84 / 84");
+        await tile(dialog, "0-0").click();
+        await expect(panel(dialog).locator(".shopPreview .dominoTile")).toHaveCount(1);
+        await expect(panel(dialog).locator(".shopItemButtons")).toHaveCount(0);
+        expect(await cutOff(dialog.locator(".vaultTop"))).toEqual([]);
+        await shoot(page, `vault-full-${size.height}-${language}`, size);
+      });
+    }
+  }
+
+  for (const size of SIZES)
+    test(`what is said of a purchase does not lie over the tiles (${size.width}x${size.height})`, async ({ page }) => {
+      const dialog = await openStore(page, size);
+      await tile(dialog, "6-6").click();
+      await forge(dialog, "28,000").click();
+      const notice = dialog.getByRole("status").getByText("Purchased");
+      await expect(notice).toHaveCount(1);
+      const over = await notice.evaluate((element) => {
+        const [box, drawn] = [element.getBoundingClientRect(), element.parentElement!.getBoundingClientRect()];
+        if (drawn.width <= 1) return []; // on a phone it is for a screen reader alone
+        return [...document.querySelectorAll<HTMLElement>(".vaultPick")].filter((each) => {
+          const { left, right, top, bottom } = each.getBoundingClientRect();
+          return left < box.right && right > box.left && top < box.bottom && bottom > box.top;
+        }).map((each) => each.dataset.tile);
+      });
+      expect(over).toEqual([]);
+    });
+
+  test("a tile is forged, changes at once and is still so after a reload; a double click buys one level", async ({ page }) => {
+    const account = newAccount();
+    const dialog = await openStore(page, SIZES[0], { account });
+    await tile(dialog, "3-6").click();
+    await forge(dialog, "14,000").dblclick();
+    await expect(tile(dialog, "3-6")).toHaveAccessibleName("3-6, Silver");
+    await expect(dialog.getByRole("progressbar")).toHaveText("1 / 84");
+    await expect(forge(dialog, "65,000")).toBeEnabled();
+    expect(account.owned).toEqual(["vault.3-6.1"]);
+
+    await page.reload();
+    await enterStore(page);
+    await expect(tile(dialog, "3-6")).toHaveAccessibleName("3-6, Silver");
+  });
+
+  test("the keyboard alone finds a tile, forges it from 100,000 on with a second yes, and is left on what comes next", async ({ page }) => {
+    const account: Account = { ...newAccount(), owned: ["vault.6-6.1"] };
+    const dialog = await openStore(page, SIZES[1], { account });
+    await dialog.locator(".vaultSet").last().focus();
+    await page.keyboard.press("Tab");
+    await expect(tile(dialog, "0-0")).toBeFocused();
+    for (const key of ["ArrowDown", "ArrowRight", "ArrowDown", "ArrowRight", "ArrowDown", "ArrowRight", "ArrowDown", "ArrowRight", "ArrowDown", "ArrowRight", "ArrowDown", "ArrowRight"]) await page.keyboard.press(key);
+    await expect(tile(dialog, "6-6")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(tile(dialog, "6-6")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Tab");
+    await expect(forge(dialog, "120,000")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(panel(dialog).getByRole("button", { name: "Cancel" })).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    // Held down, the key presses again and again: one level is bought, and nothing is asked about the next.
+    await page.keyboard.down("Enter");
+    await expect(tile(dialog, "6-6")).toHaveAccessibleName("6-6, Ace, Gold");
+    await expect(forge(dialog, "380,000")).toBeFocused();
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect(panel(dialog).getByRole("button", { name: "Cancel" })).toHaveCount(0);
+    expect(account.owned).toEqual(["vault.6-6.1", "vault.6-6.2"]);
+  });
+
+  for (const motion of ["reduce", "no-preference"] as const)
+    test(`the tile just forged lights up ${motion === "reduce" ? "not at all where less motion is asked for" : "once, for 0.45 s, and nothing is left running"}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: motion });
+      const dialog = await openStore(page, SIZES[0]);
+      await tile(dialog, "5-6").click();
+      await page.evaluate(() => {
+        const seen: string[] = ((window as unknown as { lit: string[] }).lit = []);
+        document.addEventListener("animationstart", (event) => {
+          if (event.animationName === "vaultShimmer") seen.push(`${(event.target as Element).closest(".vaultPick, .shopPanel")?.className} ${getComputedStyle(event.target as Element).animationDuration}`);
+        });
+      });
+      await forge(dialog, "14,000").click();
+      await expect(tile(dialog, "5-6")).toHaveAccessibleName("5-6, Silver");
+      await expect(forge(dialog, "65,000")).toBeEnabled();
+      const lit = await page.evaluate(() => (window as unknown as { lit: string[] }).lit);
+      expect(lit.sort()).toEqual(motion === "reduce" ? [] : ["shopPanel 0.45s", "vaultPick 0.45s"]);
+      // The button that has just come back still changes its colours: those are no animations.
+      const running = await dialog.locator(".shopBody").evaluate((element) => element.getAnimations({ subtree: true }).filter((each) => each instanceof CSSAnimation && each.playState === "running").length);
+      expect(running).toBe(0);
+    });
 });
 
 test.describe("a title and a nameplate", () => {
@@ -538,7 +728,8 @@ test.describe("on a phone the items are small", () => {
       for (const tab of ["Tiles", "Identity", "Table"]) {
         await pickTab(dialog, tab);
         const sections = await dialog.getByRole("tablist", { name: tab }).getByRole("tab").allTextContents();
-        for (const section of sections) {
+        // The vault has no prices among its tiles, only in its panel.
+        for (const section of sections.filter((name) => name !== "Vault")) {
           await pickTab(dialog, section);
           const prices = await dialog.locator(".shopCardPrice").evaluateAll((elements) =>
             elements.map((element) => {
