@@ -3,7 +3,7 @@ import type {
   MultiplayerCommand,
   PlayerSnapshot
 } from "@domino-poker/core/multiplayer";
-import type { RankBadgeId } from "@domino-poker/shared";
+import { botLoadout, type RankBadgeId } from "@domino-poker/shared";
 import type { SeatProfile } from "../sessions/SessionManager.js";
 
 import { DisplayIdRegistry } from "../identity/DisplayIdRegistry.js";
@@ -559,11 +559,13 @@ export class RoomManager {
     const engine = this.engines.get(roomId);
     // Fāze 4: bagātinām cilvēku sēdvietas ar reģistrētā spēlētāja profilu (avatars/
     // tituls) un pārrakstām publisko displayId ar username (atrisinot Fāzes 2 robu).
-    // clientId nāk no iekšējā Room (publiskais skats to neatklāj). Anonīmiem/botiem nekas.
+    // clientId nāk no iekšējā Room (publiskais skats to neatklāj). Anonīmiem nekas.
+    // Bota izskats izriet no istabas un vietas, tāpēc to nekur neglabā.
     const internal = this.lobby.getRoom(roomId);
     return {
       ...view,
       seats: view.seats.map((seat) => {
+        if (seat.kind === "bot") return { ...seat, loadout: botLoadout(roomId, seat.index, "middle") };
         if (seat.kind !== "human") return seat;
         const hintsUsed = engine?.hintsUsedThisRound(corePlayerIdForSeat(seat.index)) ?? 0;
         const played = hintsUsed > 0 ? { ...seat, hintsUsed } : seat;

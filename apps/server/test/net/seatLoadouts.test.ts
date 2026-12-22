@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import type { PublicLoadout, RoomView, ServerEvent, StoreItem } from "@domino-poker/shared";
+import { botLoadout, type PublicLoadout, type RoomView, type ServerEvent, type StoreItem } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 
@@ -186,7 +186,7 @@ describe("what players wear, at a multiplayer table", () => {
     expect(a.closed).toBe(false);
   });
 
-  it("gives a guest and a bot no look, and keeps looks out of the list of rooms", async () => {
+  it("gives a guest no look and a bot one of its own, and keeps looks out of the list of rooms", async () => {
     const alice = await account("Alice");
     await wear(alice.token, { frame: STEEL });
     const a = await connect("client-a", alice.token);
@@ -200,7 +200,8 @@ describe("what players wear, at a multiplayer table", () => {
     expect(guestSeat?.kind).toBe("human");
     expect(guestSeat).not.toHaveProperty("loadout");
     expect(bots.map((seat) => seat.kind)).toEqual(["bot", "bot"]);
-    for (const bot of bots) expect(bot).not.toHaveProperty("loadout");
+    const roomId = a.room()!.id;
+    expect(bots.map((bot) => bot.loadout)).toEqual([botLoadout(roomId, 2, "middle"), botLoadout(roomId, 3, "middle")]);
 
     guest.send({ type: "LIST_ROOMS" });
     await vi.waitFor(() => expect(guest.events.map((event) => event.type)).toContain("ROOM_LIST"));

@@ -635,7 +635,7 @@
   width: 24%;
 }
 
-.classicPhone .classicProfile .playerProfile:has(.classicChip) .cupSeatBot {
+.classicPhone .classicProfile:has(.classicChip) .cupSeatBot {
   top: 21%;
 }
 

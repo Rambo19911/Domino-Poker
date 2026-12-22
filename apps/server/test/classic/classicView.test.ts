@@ -1,4 +1,4 @@
-import { classic } from "@domino-poker/shared";
+import { botLoadout, classic } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { roomView, roomSummary, listOrder, seatOfPlayer, type LiveRoom, type Profiles } from "../../src/classic/classicView.js";
@@ -31,6 +31,9 @@ function view(room: Room) {
   return shown;
 }
 
+/** A bot of the test's room at a seat, dressed for the middle tier as every room's bot is. */
+const botAt = (seat: 0 | 1 | 2 | 3, kind: "bot" | "leaverBot" = "bot") => ({ kind, loadout: botLoadout(ROOM_ID, seat, "middle") });
+
 const olga = { kind: "human", name: "Olga", avatar: "avatar-02", pending: false, away: false };
 const anna = { kind: "human", name: "Anna", avatar: "custom:anna:3", pending: false, away: false };
 
@@ -44,7 +47,7 @@ describe("a room as its seated and viewers see it", () => {
       target: 100,
       entryFee: FEE,
       ownerSeat: 0,
-      seats: [olga, { ...anna, pending: true }, { kind: "bot" }, { kind: "free" }],
+      seats: [olga, { ...anna, pending: true }, botAt(2), { kind: "free" }],
       expiresAt: T0 + 3_600_000
     });
   });
@@ -67,7 +70,7 @@ describe("a room as its seated and viewers see it", () => {
     const shown = view(scene.room);
 
     expect(shown).toMatchObject({ state: "PLAYING", pot: 4 * FEE, ownerSeat: 0 });
-    expect(shown.seats).toEqual([olga, { ...anna, away: true }, { kind: "leaverBot" }, { kind: "human", name: "Carl", avatar: "avatar-07", pending: false, away: false }]);
+    expect(shown.seats).toEqual([olga, { ...anna, away: true }, botAt(2, "leaverBot"), { kind: "human", name: "Carl", avatar: "avatar-07", pending: false, away: false }]);
     expect(shown).not.toHaveProperty("startsAt");
   });
 
@@ -97,7 +100,7 @@ describe("a room as its seated and viewers see it", () => {
       target: 100,
       entryFee: FEE,
       ownerSeat: null,
-      seats: [{ kind: "leaverBot" }, anna, { kind: "human", name: "Ben", avatar: "avatar-05", pending: false, away: false }, { kind: "human", name: "Carl", avatar: "avatar-07", pending: false, away: false }],
+      seats: [botAt(0, "leaverBot"), anna, { kind: "human", name: "Ben", avatar: "avatar-05", pending: false, away: false }, { kind: "human", name: "Carl", avatar: "avatar-07", pending: false, away: false }],
       decideBy: scene.now + 30_000,
       payout: { shares: [0, 140, 60, 0], burned: 0 }
     });
@@ -111,15 +114,23 @@ describe("a room as its seated and viewers see it", () => {
     expect(shown.seats[2]).toEqual({ kind: "human", name: "", avatar: null, pending: false, away: false });
   });
 
-  it("shows what a person wears to the room, and leaves it out of the list, which goes to everyone in the lobby", () => {
+  it("shows what a person and a bot wear to the room, and leaves it out of the list, which goes to everyone in the lobby", () => {
     const loadout = { frame: "frame.gold-casino" };
     const dressed: Profiles = new Map([[OWNER.id, { name: "Olga", avatar: "avatar-02", loadout }]]);
     const room = live(Scene.waiting().addBot(1).room);
 
-    expect(roomView(room, dressed).seats.slice(0, 2)).toEqual([{ ...olga, loadout }, { kind: "bot" }]);
+    expect(roomView(room, dressed).seats.slice(0, 2)).toEqual([{ ...olga, loadout }, botAt(1)]);
     const listed = roomSummary(room, dressed);
     expect(listed).toMatchObject({ owner: { name: "Olga" }, seats: [olga, { kind: "bot" }, {}, {}] });
     expect(JSON.stringify(listed)).not.toContain("loadout");
+  });
+
+  it("dresses the bot of a leaver as any other, and the same through the whole of the match", () => {
+    const waiting = Scene.waiting().addBot(1).addBot(2).addBot(3);
+    const before = view(waiting.room).seats.slice(1);
+    expect(before).toEqual([botAt(1), botAt(2), botAt(3)]);
+    expect(view(waiting.after(10_000).timer().room).seats.slice(1)).toEqual(before);
+    expect(view(Scene.playing().leave(BEN).room).seats[2]).toEqual(botAt(2, "leaverBot"));
   });
 
   it("tells each receiver their own seat, or none", () => {
@@ -150,7 +161,7 @@ describe("the room list", () => {
 
     const listed = roomSummary(live(scene.room), PROFILES);
 
-    expect(listed).toMatchObject({ owner: { name: "Olga", avatar: "avatar-02" }, state: "RESULT", seats: view(scene.room).seats });
+    expect(listed).toMatchObject({ owner: { name: "Olga", avatar: "avatar-02" }, state: "RESULT", seats: [{ kind: "leaverBot" }, ...view(scene.room).seats.slice(1)] });
     expect(classic.classicServerMessageSchema.safeParse({ type: "CLASSIC_ROOMS", serverNow: 0, rooms: [listed] }).success).toBe(true);
   });
 

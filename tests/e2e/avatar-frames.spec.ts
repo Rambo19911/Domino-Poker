@@ -231,6 +231,9 @@ async function openSinglePlayer(page: Page, size: Size, language: string, look: 
   await expect(page.locator(isPhone(size) ? ".mpmProfile" : ".playerProfile")).toHaveCount(4);
 }
 
+/** The player's own avatar at a table against bots: the one with a picture. */
+const own = (page: Page) => page.locator(".playerProfileWrap, .mpmProfileWrap").filter({ has: page.locator('img[src*="/assets/avatars/"]') });
+
 // ---- the lists ----
 
 const LISTED = ["Marta", "Long_Name_Of_20_Char", "Aleks77", "Cids"] as const;
@@ -467,7 +470,9 @@ for (const size of SIZES) {
 
       test("without a frame: against bots", async ({ page }) => {
         await openSinglePlayer(page, size, language, {});
-        await expect(page.locator(".frameImg")).toHaveCount(0);
+        // The three are the bots' own.
+        await expect(page.locator(".frameImg")).toHaveCount(3);
+        await expect(own(page).locator(".frameImg")).toHaveCount(0);
         await shoot(page, "sp-plain", size, language);
       });
 
@@ -538,7 +543,7 @@ for (const size of SIZES) {
 
       test("with a frame: against bots", async ({ page }) => {
         await openSinglePlayer(page, size, language, { frame: "frame.domino-sovereign" });
-        await expect(page.locator(".frameImg")).toHaveCount(1);
+        await expect(own(page).locator(".frameImg")).toHaveAttribute("src", /domino-sovereign/u);
         await shoot(page, "sp-framed", size, language);
       });
 
@@ -651,9 +656,9 @@ for (const size of SIZES) {
 
       test("on a nameplate: against bots", async ({ page }) => {
         await openSinglePlayer(page, size, language, { plate: "plate.aurora", title: "title.table-legend" });
-        await expect(page.locator(".profileTitle, .mpmProfileTitle")).toHaveText(["Table Legend"]);
-        await expect(page.locator(".nameLayer .plate")).toHaveCount(1);
-        await expect(page.locator(isPhone(size) ? ".mpmSummaryName.plateStripe" : ".scorePlayerName.plateStripe")).toHaveCount(1);
+        await expect(own(page).locator(".profileTitle, .mpmProfileTitle")).toHaveText(["Table Legend"]);
+        await expect(own(page).locator(".nameLayer .plate")).toHaveAttribute("data-plate", "aurora");
+        await expect(page.locator(isPhone(size) ? ".mpmSummaryName.plateStripe" : ".scorePlayerName.plateStripe").first()).toHaveAttribute("data-plate", "aurora");
         await shoot(page, "sp-plated", size, language);
       });
 

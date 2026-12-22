@@ -5,6 +5,7 @@ import type { End, Seat, Tile } from "@domino-poker/core/classic";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { layoutLine } from "../../lib/classic/layoutLine";
+import { classicBotLooks, PLAIN_BOTS } from "../../lib/seatLooks";
 import { namesOf, type Place, type TableScene } from "../../lib/classic/scene";
 import { type SpAction, type SpMatch } from "../../lib/classic/spMatch";
 import { places as standingsOf, spScene } from "../../lib/classic/spView";
@@ -12,6 +13,7 @@ import { verdictWords, type SeatNames } from "../../lib/classic/tableWords";
 import { DESKTOP, phonePlaces, type TablePlaces } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
 import type { TutorialPlayer } from "../../lib/classic/tutorial/experience";
+import { tutorialUsed } from "../../lib/classic/tutorial/firstMatch";
 import { useTutorial, type TableTutorial } from "../../lib/classic/tutorial/useTutorial";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { Dialog } from "../Dialog";
@@ -75,7 +77,9 @@ export function ClassicTable({
   const { viewport, at } = useTablePlaces();
   const [leaving, setLeaving] = useState(false);
   const standings = standingsOf(match);
-  const scene = spScene(match, me);
+  // Decided once, as the match opens: the bots of the browser's first match, which may show the tutorial, stay plain to its end.
+  const [bots] = useState(() => (tutorialUsed() ? classicBotLooks(match.settings.seed, match.settings.level) : PLAIN_BOTS));
+  const scene = spScene(match, me, bots);
   // The first game's hints: for the match until its places are shown.
   const tutorial = useTutorial(standings === null ? scene : null, player);
   const askToLeave = () => {

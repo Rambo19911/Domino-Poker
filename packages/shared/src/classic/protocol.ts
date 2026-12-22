@@ -125,17 +125,17 @@ export type ClassicErrorCode = (typeof classicErrorCodes)[number];
 
 const roomStates = ["WAITING", "COUNTDOWN", "PLAYING", "RESULT", "REMATCH"] as const;
 
-/**
- * A person as everyone sees them. `avatar`: a preset id or `custom:<userId>:<version>`; `null` for a guest.
- * `loadout`: what they wear, at the table only: the room list does not carry it.
- */
-const person = { name: z.string(), avatar: z.string().nullable(), loadout: publicLoadoutSchema.optional().catch(undefined) };
+/** What a person or a bot wears, at the table only: the room list does not carry it. */
+const look = { loadout: publicLoadoutSchema.optional().catch(undefined) };
+
+/** A person as everyone sees them. `avatar`: a preset id or `custom:<userId>:<version>`; `null` for a guest. */
+const person = { name: z.string(), avatar: z.string().nullable(), ...look };
 
 const roomSeat = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("free") }),
-  z.object({ kind: z.literal("bot") }),
+  z.object({ kind: z.literal("bot"), ...look }),
   /** A bot that plays for someone who left the match (J9); the seat is freed when it ends (J11), but stays the bot's in a room's last result (J14). */
-  z.object({ kind: z.literal("leaverBot") }),
+  z.object({ kind: z.literal("leaverBot"), ...look }),
   z.object({
     kind: z.literal("human"),
     ...person,

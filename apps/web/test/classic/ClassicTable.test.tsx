@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useReducer } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { botLoadout, titleName } from "@domino-poker/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Person } from "../../components/classic/ClassicSeats";
 import { ClassicTable } from "../../components/classic/ClassicTable";
 import { spStep, type SpAction, type SpMatch } from "../../lib/classic/spMatch";
 import { classicTexts } from "../../lib/classic/texts";
+import { markTutorialUsed } from "../../lib/classic/tutorial/firstMatch";
 import { getAppStrings } from "../../lib/i18n";
 import { setUniformTiles } from "../../lib/uniformTiles";
 import type { AudioSettings } from "../../lib/useAudioSettings";
@@ -54,6 +56,8 @@ const lineTiles = () => [...document.querySelectorAll(".classicLine .classicTile
 const seat = (n: number) => document.querySelector<HTMLElement>(`.classicSeat[data-seat="${n}"]`)!;
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
+// Each match here is the browser's first, whose bots are plain, unless a test says otherwise.
+beforeEach(() => localStorage.clear());
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -144,6 +148,7 @@ describe("ClassicTable: what the player's tiles are made of", () => {
 
   it("is on no tile for a player who chose to see all tiles the same", () => {
     const { container } = render(<Table initial={humanToPlay()} me={ME} />);
+    localStorage.clear();
     const plain = render(<Table initial={humanToPlay()} me={{ ...ME, loadout: undefined }} />).container.innerHTML;
     expect(container.innerHTML).not.toBe(plain);
     act(() => setUniformTiles(true));
@@ -163,6 +168,57 @@ describe("ClassicTable: the title and the nameplate the player wears", () => {
     expect([...mine().querySelector(".nameLayer .profileBottom")!.children].map((line) => [line.textContent, (line as HTMLElement).dataset.plate])).toEqual([["Marta", "steel"], ["Cool Head", undefined]]);
     const listed = [...document.querySelectorAll<HTMLElement>(".classicRowName")];
     expect(listed.map((name) => [name.dataset.plate, name.classList.contains("plateStripe")])).toEqual([["steel", true], [undefined, false], [undefined, false], [undefined, false]]);
+  });
+});
+
+describe("ClassicTable: what the bots wear", () => {
+  const at = (level: SpMatch["settings"]["level"], seed = "match-1"): SpMatch => ({ ...humanToPlay(), settings: { level, target: 100, seed } });
+  const framesAt = () => [1, 2, 3].map((n) => seat(n).querySelector(".frameImg")?.getAttribute("src"));
+  const frame = (id: string | undefined) => `/assets/shop/frame/${id!.slice("frame.".length)}-192.webp`;
+
+  it.each([["easy", "low"], ["normal", "low"], ["hard", "middle"]] as const)("against %s bots each wears the look of its match and seat: frame, title, back, and the stripe in the points", (level, tier) => {
+    markTutorialUsed();
+    render(<Table initial={at(level)} />);
+    const looks = [1, 2, 3].map((n) => botLoadout("match-1", n, tier));
+    expect(framesAt()).toEqual(looks.map((look) => frame(look.frame)));
+    expect([1, 2, 3].map((n) => new Set([...seat(n).querySelectorAll(".hiddenTile img")].map((back) => back.getAttribute("src"))).size)).toEqual([1, 1, 1]);
+    expect([1, 2, 3].map((n) => document.querySelector<HTMLElement>(`.classicRow[data-seat="${n}"] .classicRowName`)!.dataset.plate)).toEqual(looks.map((look) => look.plate?.slice("plate.".length)));
+    // The player wears nothing here, and that stays so.
+    expect(document.querySelector<HTMLElement>('.classicRow[data-seat="0"] .classicRowName')!.dataset.plate).toBeUndefined();
+  });
+
+  it("has a title on a computer and none on a phone, whose circles have no room for one: there it is a ring and a nameplate", () => {
+    markTutorialUsed();
+    const titles = () => [1, 2, 3].map((n) => seat(n).querySelector(".profileTitle")?.textContent);
+    render(<Table initial={at("hard")} />);
+    expect(titles()).toEqual([1, 2, 3].map((n) => titleName(botLoadout("match-1", n, "middle").title)));
+    cleanup();
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("portrait"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    render(<Table initial={at("hard")} me={{ name: "Marta", avatarUrl: null, title: null, loadout: { title: "title.cool-head" } }} />);
+    expect(titles()).toEqual([undefined, undefined, undefined]);
+    expect(screen.getByText("Cool Head")).toBeTruthy();
+    expect([1, 2, 3].map((n) => seat(n).querySelector<HTMLElement>(".playerProfile")!.style.borderColor).filter((ring) => ring !== "")).toHaveLength(3);
+    // The Store sells two nameplates at these prices: the third bot has none.
+    expect(document.querySelectorAll(".classicSeat .nameLayer .plate")).toHaveLength(2);
+  });
+
+  it("stays the same as the match goes on, on the bots' open tiles too", () => {
+    markTutorialUsed();
+    const start = { ...goingOut([0, 0, 0, 0]), settings: at("hard").settings };
+    render(<Table initial={start} />);
+    const before = framesAt();
+    click("Play 5-6");
+    expect(framesAt()).toEqual(before);
+    const open = [...seat(1).querySelectorAll<HTMLElement>(".classicOpen")].map((one) => `mat.${one.dataset.mat}`);
+    expect(new Set(open)).toEqual(new Set([botLoadout("match-1", 1, "middle").material]));
+  });
+
+  it("is nothing in the browser's first match, whose hints they would draw the eye from, from its beginning to its end", () => {
+    render(<Table initial={at("hard")} />);
+    expect(framesAt()).toEqual([undefined, undefined, undefined]);
+    click("Play 5-6");
+    expect(framesAt()).toEqual([undefined, undefined, undefined]);
+    expect(document.querySelectorAll(".classicSeat [data-mat], .classicSeat [data-plate]")).toHaveLength(0);
   });
 });
 

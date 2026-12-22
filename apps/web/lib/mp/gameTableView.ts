@@ -39,7 +39,7 @@ export interface MpTableSeat {
   readonly title: TitleId | undefined;
   /** Globālā ranga badge (Leaderboard fāze); `undefined`, ja nav top-rangā/botiem. */
   readonly rankBadge: RankBadgeId | undefined;
-  /** What the player wears; missing for bots, guests and at tables that do not send it. */
+  /** What the player or the bot wears; missing for guests and at tables that do not send it. */
   readonly loadout?: PublicLoadout | undefined;
   /** The Sage's hints the player has used this round; missing for none and at tables that do not send it. */
   readonly hintsUsed?: number | undefined;
@@ -179,7 +179,7 @@ export function toGameTableView(
       avatar: player.isAI ? undefined : avatarBySeat.get(player.seatIndex),
       title: player.isAI ? undefined : titleBySeat.get(player.seatIndex),
       rankBadge: player.isAI ? undefined : rankBadgeBySeat.get(player.seatIndex),
-      loadout: player.isAI ? undefined : loadoutBySeat.get(player.seatIndex),
+      loadout: loadoutBySeat.get(player.seatIndex),
       hintsUsed: player.isAI ? undefined : hintsUsedBySeat.get(player.seatIndex),
       isViewer: player.playerId === snapshot.viewerPlayerId,
       isAI: player.isAI,

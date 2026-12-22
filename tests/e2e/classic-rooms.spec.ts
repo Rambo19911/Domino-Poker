@@ -359,7 +359,8 @@ const madeOf = (page: Page, selector: string): Promise<Record<string, string>> =
 test("two people with tiles of different materials see each tile of the line in what its player chose, and so does one who comes halfway", async ({ browser, request }) => {
   const anna = await account(request, "anna");
   const ben = await account(request, "ben");
-  await wearMaterial(request, anna, "mat.jade");
+  // Two that no bot of a room has: a bot's tile is then never taken for theirs.
+  await wearMaterial(request, anna, "mat.walnut");
   await wearMaterial(request, ben, "mat.marble");
   const owner = await player(browser, COMPUTER, anna.token);
   const phone = await player(browser, PHONE, ben.token);
@@ -376,13 +377,15 @@ test("two people with tiles of different materials see each tile of the line in 
   await expect(owner.locator(".classicLine .classicTile").first()).toBeVisible({ timeout: 30_000 });
 
   // The hands as they are dealt, each in its owner's material. 6-6 is laid by itself: by the one who then holds six.
-  const hands = { jade: await madeOf(owner, ".classicHand"), marble: await madeOf(phone, ".classicHand") };
+  const hands = { walnut: await madeOf(owner, ".classicHand"), marble: await madeOf(phone, ".classicHand") };
   for (const [material, hand] of Object.entries(hands)) {
     expect(Object.keys(hand).length).toBeGreaterThanOrEqual(6);
     expect(new Set(Object.values(hand))).toEqual(new Set([material]));
   }
-  const opener = Object.entries(hands).find(([, hand]) => Object.keys(hand).length === 6)?.[0] ?? "standard";
-  const chosenFor = (tile: string) => (tile === "6-6" ? opener : tile in hands.jade ? "jade" : tile in hands.marble ? "marble" : "standard");
+  const opener = Object.entries(hands).find(([, hand]) => Object.keys(hand).length === 6)?.[0];
+  /** Whose hand a tile was dealt to, by what it is made of; the bots' as they are first seen. */
+  let bots = "";
+  const chosenFor = (tile: string) => (tile === "6-6" ? opener ?? bots : tile in hands.walnut ? "walnut" : tile in hands.marble ? "marble" : bots);
 
   // On until the line has tiles of both and of the bots, or the first round is over.
   const deadline = Date.now() + 3 * 60_000;
@@ -395,7 +398,9 @@ test("two people with tiles of different materials see each tile of the line in 
     line = await lineOf(owner);
   }
   const right = (seen: Record<string, string>) => expect(seen).toEqual(Object.fromEntries(Object.keys(seen).map((tile) => [tile, chosenFor(tile)])));
-  expect(new Set(Object.values(line))).toEqual(new Set(["jade", "marble", "standard"]));
+  bots = Object.entries(line).find(([tile]) => tile !== "6-6" && !(tile in hands.walnut) && !(tile in hands.marble))?.[1] ?? "";
+  expect(["obsidian", "jade"], "the bots chose one of the materials of a room's bots").toContain(bots);
+  expect(new Set(Object.values(line))).toEqual(new Set(["walnut", "marble", bots]));
   right(line);
   right(await lineOf(phone));
 

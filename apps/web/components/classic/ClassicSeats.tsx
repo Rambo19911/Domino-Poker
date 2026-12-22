@@ -26,7 +26,7 @@ export function box(r: Rect): CSSProperties {
  * room's bot has the robot of the rooms' list in its circle (`SeatLook.botMark`).
  * Under the name: "Pass", the turn's seconds, or the hand's pips at the round's end;
  * for who wears a frame, in the title's place. A phone's circle is too small for a
- * frame's picture: it has a ring.
+ * frame's picture: it has a ring; and for a title, which a bot does not show there.
  */
 export function Profile({
   look,
@@ -51,7 +51,7 @@ export function Profile({
       style={box(place)}
       src={person.avatarUrl}
       instead={look.botMark ? <BotMark /> : null}
-      loadout={person.loadout}
+      loadout={phone && look.isBot ? { ...person.loadout, title: undefined } : person.loadout}
       name={person.name}
       title={person.title}
       chip={chip}

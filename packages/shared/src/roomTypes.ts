@@ -44,7 +44,7 @@ export interface RoomSeatView {
    * rāda kā badge pārklājumu uz sēdvietas avatara (waiting-room + spēles galds).
    */
   readonly rankBadge?: RankBadgeId | undefined;
-  /** What a registered player wears; missing for bots, guests and until the server has read it. */
+  /** What a registered player wears, or a bot (`botLoadout`); missing for guests and until the server has read it. */
   readonly loadout?: PublicLoadout | undefined;
   /**
    * How many of The Sage's hints the player has used in the round being played;

@@ -173,6 +173,15 @@ describe("the title and the nameplate a player wears, on their avatar at a table
     expect(all(container, ".plateBox").map((plate) => plate.dataset.plate).sort()).toEqual(["gold", undefined]);
   });
 
+  it("a bot's title is under its name; on a phone, where no name is written, only a person has one, so a bot is not taken for one", () => {
+    const [bot, person] = [{ ...PLATED, title: "title.house-master" }, { ...PLATED, title: "title.golden-hand" }];
+    const titles = () => all(table({ 1: { loadout: bot }, 2: { loadout: person } }), ".profileTitle, .mpmProfileTitle").map((title) => title.textContent);
+    expect(titles()).toEqual(expect.arrayContaining(["House Master", "Golden Hand"]));
+    cleanup();
+    phone.portrait = true;
+    expect(titles()).toEqual(["Golden Hand"]);
+  });
+
   it("under a name on a nameplate there is one line too", () => {
     expect(lines(table({ 2: { title: "king", connectionState: "disconnected", loadout: PLATED } }))).toBe("Aleks77Disconnected");
   });
@@ -191,26 +200,26 @@ describe("the title and the nameplate a player wears, on their avatar at a table
 });
 
 describe("against bots", () => {
-  it.each([["computer", false], ["phone", true]])("%s: the player wears what their account does, the bots nothing", (_, portrait) => {
+  it.each([["computer", false], ["phone", true]])("%s: the player wears what their account does", (_, portrait) => {
     phone.portrait = portrait;
-    const [frame, ...more] = frames(singlePlayer(GOLD));
-    expect(more).toEqual([]);
-    expect(frame!.parentElement!.querySelector('img[src="/me.svg"]')).not.toBeNull();
+    const own = frames(singlePlayer(GOLD)).filter((frame) => frame.parentElement!.querySelector('img[src="/me.svg"]') !== null);
+    expect(own.map((frame) => frame.getAttribute("src"))).toEqual([expect.stringContaining("/gold-casino")]);
   });
 
   it("the title chosen takes the earned one's place", () => {
-    expect(singlePlayer({ title: "title.high-roller", plate: "plate.steel" }).querySelector(".nameLayer")!.textContent).toBe("TesterHigh Roller");
+    const written = (container: HTMLElement) => all(container, ".nameLayer").map((layer) => layer.textContent!).filter((words) => words.startsWith("Tester"));
+    expect(written(singlePlayer({ title: "title.high-roller", plate: "plate.steel" }))).toEqual(["TesterHigh Roller"]);
     cleanup();
-    expect(all(singlePlayer(GOLD), ".profileTitle").map((title) => title.textContent)).toEqual(["King"]);
+    expect(written(singlePlayer(GOLD))).toEqual(["TesterKing"]);
   });
 
   it.each([["computer", false, ".scorePlayerName"], ["phone", true, ".mpmSummaryName"]])("%s: the player's row in the table of points has the stripe of their nameplate", (_, portrait, cell) => {
     phone.portrait = portrait;
-    expect(all(singlePlayer({ plate: "plate.steel" }), cell).map((name) => name.dataset.plate)).toEqual(["steel", undefined, undefined, undefined]);
+    expect(all(singlePlayer({ plate: "plate.aurora" }), cell).find((name) => name.textContent === "Tester")!.dataset.plate).toBe("aurora");
   });
 
-  it("outside an account there is no frame", () => {
-    expect(frames(singlePlayer())).toEqual([]);
+  it("outside an account the player has no frame", () => {
+    expect(frames(singlePlayer()).filter((frame) => frame.parentElement!.textContent!.includes("Tester"))).toEqual([]);
   });
 });
 

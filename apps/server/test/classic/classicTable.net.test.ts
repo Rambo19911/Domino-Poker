@@ -1,4 +1,5 @@
 import { CLASSIC_CONFIG, replayClassic, type Seat } from "@domino-poker/core/classic";
+import { botLoadout } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { type Client, ClassicWorld, firstLegal, START_COINS } from "./classicWorld.js";
@@ -211,7 +212,7 @@ describe("leaving, going away and coming back (J9, J15, K3)", () => {
     // ben leaves: his fee is forfeit, a bot has his seat, and the table is no longer his to see.
     ben.leave(roomId);
     await world.settle();
-    expect(ann.room()!.room.seats[1]).toEqual({ kind: "leaverBot" });
+    expect(ann.room()!.room.seats[1]).toEqual({ kind: "leaverBot", loadout: botLoadout(roomId, 1, "middle") });
     const benSaw = ben.tables().length;
 
     // cid's socket drops: the others see (A) on his seat and the autopilot plays it.
@@ -290,7 +291,7 @@ describe("the owner leaves the match (J14)", () => {
           target: TARGET,
           entryFee: FEE,
           ownerSeat: null,
-          seats: [{ kind: "leaverBot" }, ...["ben", "cid", "dan"].map((name) => ({ kind: "human", name, avatar: `avatar-of-${name}`, pending: false, away: false }))],
+          seats: [{ kind: "leaverBot", loadout: botLoadout(roomId, 0, "middle") }, ...["ben", "cid", "dan"].map((name) => ({ kind: "human", name, avatar: `avatar-of-${name}`, pending: false, away: false }))],
           decideBy: endedAt + 30_000,
           payout: { shares, burned: 0 }
         }

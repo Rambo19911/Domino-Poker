@@ -61,6 +61,8 @@ const differing = SEEDS.find((seed) => {
 })!;
 
 beforeEach(() => {
+  // Each test's first match is the browser's first, whose bots are plain.
+  localStorage.clear();
   vi.useFakeTimers();
 });
 

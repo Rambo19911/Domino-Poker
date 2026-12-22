@@ -1,3 +1,4 @@
+import { botLoadout } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { LobbyError } from "../../src/rooms/lobbyErrors.js";
@@ -243,6 +244,34 @@ describe("RoomManager destroyExpiredRooms (TTL sweep)", () => {
     const { manager } = createManager();
     manager.createRoom("host");
     expect(manager.destroyExpiredRooms(2_000)).toEqual({ roomIds: [], refunds: [] });
+  });
+});
+
+describe("RoomManager: what the bots of a room wear (getRoomView)", () => {
+  const dressed = (roomId: string, seat: 0 | 1 | 2 | 3) => ({ kind: "bot", loadout: botLoadout(roomId, seat, "middle") });
+
+  it("dresses each bot by its room and seat, before the match and in it, and nobody else", () => {
+    const { manager } = createManager();
+    const room = manager.createRoom("host");
+    expect(manager.getRoomView(room.id).seats.filter((seat) => "loadout" in seat)).toEqual([]);
+    manager.fillSeatsWithBots("host");
+    const waiting = manager.getRoomView(room.id).seats;
+    expect(waiting.slice(1)).toMatchObject([dressed(room.id, 1), dressed(room.id, 2), dressed(room.id, 3)]);
+    expect(waiting[0]).not.toHaveProperty("loadout");
+    manager.startGame("host");
+    expect(manager.getRoomView(room.id).seats.map((seat) => seat.loadout)).toEqual(waiting.map((seat) => seat.loadout));
+  });
+
+  it("gives the bot that takes a leaver's seat its own look, not the leaver's", () => {
+    const { manager } = createManager();
+    const room = manager.createRoom("host");
+    manager.joinRoom("guest", { roomId: room.id, seatIndex: 1 });
+    manager.fillSeatsWithBots("host");
+    manager.setSeatProfileResolver((clientId) => ({ username: clientId, avatar: "avatar-03", title: "mushroom", loadout: { frame: "frame.astrolabe" } }));
+    manager.startGame("host");
+    expect(manager.getRoomView(room.id).seats[1]).toMatchObject({ kind: "human", loadout: { frame: "frame.astrolabe" } });
+    manager.forfeitInGame("guest");
+    expect(manager.getRoomView(room.id).seats[1]).toMatchObject(dressed(room.id, 1));
   });
 });
 

@@ -5,7 +5,7 @@ import { calculateRoundScore, getStandings, getWinner } from "@domino-poker/core
 import type { DominoTile, GameState } from "@domino-poker/core";
 import type { AppStrings } from "../lib/i18n";
 import type { TablePlace } from "../lib/mp/tablePlace";
-import { useLoadout } from "../lib/store/LoadoutContext";
+import type { SeatLooks } from "../lib/seatLooks";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { CoinGif } from "./CoinGif";
 import { Dialog } from "./Dialog";
@@ -157,19 +157,20 @@ export function RoundSummaryDialog({
 
 export function GameEndDialog({
   gameState,
+  looks,
   audio,
   labels,
   spAward,
   onClose
 }: {
   readonly gameState: GameState;
+  readonly looks: SeatLooks;
   readonly audio: AudioSettings;
   readonly labels: AppStrings;
   /** Fāze 2: SP balvā nopelnītās monētas (vai `null`); rāda "+N", ja > 0. */
   readonly spAward?: number | null;
   readonly onClose: () => void;
 }) {
-  const loadout = useLoadout();
   const winner = getWinner(gameState);
   // Ranžē pēc AUTORITATĪVAJIEM standings (tas pats avots, ko `getWinner`: totalScore →
   // bid → tricksWon → dīlera secība), lai rindas vieta = beigu vieta priekš GIF un 1.
@@ -203,7 +204,7 @@ export function GameEndDialog({
         {ranked.map((player, index) => (
           <div className={player.id === winner?.id ? "winnerRow" : ""} key={player.id}>
             <WinnerGif place={index + 1} className="finalScorePlace" />
-            <PlayerName as="dt" variant="compact" loadout={player.isAI ? undefined : loadout}>{player.name}</PlayerName>
+            <PlayerName as="dt" variant="compact" loadout={looks[gameState.players.indexOf(player)]}>{player.name}</PlayerName>
             <dd>{player.totalScore} {labels.pointsLabel}</dd>
           </div>
         ))}

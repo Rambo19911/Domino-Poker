@@ -174,6 +174,16 @@ describe("the Classic protocol: what a client is sent", () => {
     it("is dropped, like any field a client does not know, so an older client reads the seat as it always did", () => {
       expect(seatOf({ somethingNewer: { any: "thing" } })).toEqual(ann);
     });
+
+    it.each(["bot", "leaverBot"])("comes with the seat of a bot in the same way (%s)", (kind) => {
+      const read = (extra: Record<string, unknown>) => {
+        const parsed = classicServerMessageSchema.parse({ type: "CLASSIC_ROOM", serverNow: 1, you: 0, room: { ...ROOM, seats: [...ROOM.seats.slice(0, 3), { kind, ...extra }] } });
+        return parsed.type === "CLASSIC_ROOM" ? parsed.room.seats[3] : undefined;
+      };
+      expect(read({ loadout: { back: "back.royal-velvet" } })).toEqual({ kind, loadout: { back: "back.royal-velvet" } });
+      expect(read({})).toEqual({ kind });
+      expect(read({ loadout: "gold" })).toEqual({ kind });
+    });
   });
 
   it("closes a room for one of five reasons and refuses with a code, never a sentence", () => {

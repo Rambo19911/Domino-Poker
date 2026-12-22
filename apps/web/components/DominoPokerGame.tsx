@@ -20,6 +20,7 @@ import type { SeatTuple } from "@domino-poker/engine";
 import { decideBid as botDecideBid, decideMove as botDecideMove } from "../lib/bot/botBridge";
 import type { BotBehaviorChoice, BotDifficulty } from "../lib/bot/difficulty";
 import { resolveAiMove, tryAdvance, type SimpleMove } from "../lib/bot/liveness";
+import { pokerBotLooks, type SeatLooks } from "../lib/seatLooks";
 import { useLoadout } from "../lib/store/LoadoutContext";
 import { apiFetchOwned } from "../lib/store/storeApi";
 import type { SpGameResult } from "../lib/sp/spReward";
@@ -56,6 +57,11 @@ const HUMAN_SEAT = 0;
 // šajā punktā — sargā pret jebkuru stale-pielietojumu (D11).
 function turnKey(s: GameState): string {
   return `${s.phase}|${s.currentRound}|${s.currentPlayerIndex}|${s.completedTricks.length}|${s.currentTrick.length}`;
+}
+
+/** What a game's bots wear follows from this. It is drawn apart from the chance that deals the tiles. */
+function newLookSeed(): string {
+  return crypto.getRandomValues(new Uint32Array(2)).join("-");
 }
 
 type StageContainLayout = {
@@ -104,6 +110,8 @@ export function DominoPokerGame({
   readonly onExitToLobby: () => void;
 }) {
   const humanLoadout = useLoadout();
+  const [lookSeed, setLookSeed] = useState(newLookSeed);
+  const looks = useMemo<SeatLooks>(() => [humanLoadout, ...pokerBotLooks(lookSeed, difficulty)], [humanLoadout, lookSeed, difficulty]);
   const humanPlayerName = humanProfile.displayName.trim() || labels.you;
   const [gameState, setGameState] = useState<GameState>(() =>
     createNewGame({ numberOfRounds, playerName: humanPlayerName })
@@ -171,6 +179,7 @@ export function DominoPokerGame({
     }
 
     setGameState(createNewGame({ numberOfRounds, playerName: humanPlayerName }));
+    setLookSeed(newLookSeed());
   }, [humanPlayerName, numberOfRounds]);
 
   const currentPlayer = gameState.players[gameState.currentPlayerIndex];
@@ -519,7 +528,7 @@ export function DominoPokerGame({
           labels={labels}
           gameState={gameState}
           humanProfile={humanProfile}
-          humanLoadout={humanLoadout}
+          looks={looks}
           validTileKeys={validTileKeySet}
           recommendedTileKey={recommendedMove?.key ?? null}
           recommendedDeclaredNumber={recommendedMove?.declaredNumber}
@@ -543,13 +552,14 @@ export function DominoPokerGame({
           }}
           aria-label={labels.gameTableLabel}
         >
-          <GameTable gameState={gameState} humanLoadout={humanLoadout} labels={labels} />
+          <GameTable gameState={gameState} looks={looks} labels={labels} />
 
           <PlayerSeat
             gameState={gameState}
             labels={labels}
             player={gameState.players[1]}
             seatIndex={1}
+            loadout={looks[1]}
             isWinnerGlow={showWinnerGlow && lastTrickWinner === 1}
           />
           <PlayerSeat
@@ -557,6 +567,7 @@ export function DominoPokerGame({
             labels={labels}
             player={gameState.players[2]}
             seatIndex={2}
+            loadout={looks[2]}
             isWinnerGlow={showWinnerGlow && lastTrickWinner === 2}
           />
           <PlayerSeat
@@ -564,13 +575,14 @@ export function DominoPokerGame({
             labels={labels}
             player={gameState.players[3]}
             seatIndex={3}
+            loadout={looks[3]}
             isWinnerGlow={showWinnerGlow && lastTrickWinner === 3}
           />
           <PlayerSeat
             gameState={gameState}
             humanAvatarUrl={humanProfile.avatarUrl}
             humanTitle={humanProfile.title}
-            loadout={humanLoadout}
+            loadout={looks[0]}
             labels={labels}
             player={gameState.players[0]}
             seatIndex={0}
@@ -585,7 +597,7 @@ export function DominoPokerGame({
             hintComputing={hintComputing}
           />
 
-          <InfoPanel gameState={gameState} labels={labels} />
+          <InfoPanel gameState={gameState} looks={looks} labels={labels} />
           {showParticleBurst ? <ParticleBurst /> : null}
           {invalidMessage ? (
             <div className="toast" role="status">
@@ -664,6 +676,7 @@ export function DominoPokerGame({
       <Presence open={showGameEnd && gameState.phase === "gameEnd"}>
         <GameEndDialog
           gameState={gameState}
+          looks={looks}
           audio={audio}
           labels={labels}
           spAward={spAward ?? null}
@@ -685,11 +698,11 @@ export function DominoPokerGame({
 
 function GameTable({
   gameState,
-  humanLoadout,
+  looks,
   labels
 }: {
   readonly gameState: GameState;
-  readonly humanLoadout: PublicLoadout;
+  readonly looks: SeatLooks;
   readonly labels: AppStrings;
 }) {
   return (
@@ -715,7 +728,7 @@ function GameTable({
                   <PlayedTileWithLabel
                     key={`${play.playerIndex}-${tileKey(play.tile)}`}
                     tile={play.tile}
-                    look={play.playerIndex === HUMAN_SEAT ? humanLoadout : undefined}
+                    look={looks[play.playerIndex]}
                     playerName={player?.name ?? labels.fallbackPlayerName}
                     declaredNumber={play.declaredNumber}
                   />

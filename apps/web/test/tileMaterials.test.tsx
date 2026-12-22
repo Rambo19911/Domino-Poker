@@ -124,7 +124,7 @@ describe.each(DEVICES)("against bots, on %s", (_, portrait) => {
     await act(async () => void (await vi.advanceTimersByTimeAsync(250)));
   };
 
-  it("the player's hand, their tile in the trick and the one advised are made of what they chose; the bots' are the standard ones", async () => {
+  it("the player's hand, their tile in the trick and the one advised are made of what they chose, and no bot's is", async () => {
     phone.portrait = portrait;
     vi.useFakeTimers();
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ owned: ["bot.sage.1"] })));
@@ -145,7 +145,7 @@ describe.each(DEVICES)("against bots, on %s", (_, portrait) => {
     if (tiles(TRICK).length === before) await press(".numberDialog .numberChoices button");
     const trick = made(TRICK);
     expect(trick[before]).toBe("jade");
-    expect(trick.filter((material) => material !== STANDARD)).toEqual(["jade"]);
+    expect(trick.filter((material) => material === "jade")).toEqual(["jade"]);
   });
 });
 

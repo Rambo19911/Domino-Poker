@@ -219,7 +219,7 @@ async function playOwnTile(page: Page): Promise<void> {
   // A dialog lies over the hand: it is answered first.
   const question = page.locator(".bidDialog .bidButton:enabled, .numberDialog .numberChoices button:enabled").first();
   const tile = page.locator(".humanTileButton.valid, .mpmHandTile.valid").first();
-  const own = page.locator('.playedTileWithLabel:has-text("Marta") .dominoTile, .mpmTrickTile .dominoTile[data-mat]');
+  const own = page.locator('.playedTileWithLabel:has-text("Marta") .dominoTile, .mpmTrickTile .dominoTile[data-mat="marble"]');
   await expect(async () => {
     if ((await own.count()) === 0) await ((await question.count()) > 0 ? question : tile).click({ timeout: 300 }).catch(() => undefined);
     await expect(own).toHaveCount(1, { timeout: 200 });
@@ -247,7 +247,8 @@ for (const size of [COMPUTERS[0], COMPUTERS[1], PHONES[0], PHONES[1]]) {
     await expect(page.locator(HAND_TILES)).toHaveCount(7);
     expect(await made(page, HAND_TILES)).toEqual(all("marble"));
     await playOwnTile(page);
-    expect((await made(page, TRICK_TILES)).filter((material) => material !== undefined)).toEqual(["marble"]);
+    // The bots' are of materials of their own, never the player's: this game's bots cannot have marble.
+    expect((await made(page, TRICK_TILES)).filter((material) => material === "marble")).toEqual(["marble"]);
     if (shots !== undefined) await page.screenshot({ path: `${shots}/bots-${size.width}.png` });
   });
 }

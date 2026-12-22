@@ -5,6 +5,7 @@ import type { DominoTile, GameState } from "@domino-poker/core";
 import type { PublicLoadout } from "@domino-poker/shared";
 
 import type { AppStrings } from "../lib/i18n";
+import type { SeatLooks } from "../lib/seatLooks";
 import { bidWonColor } from "../lib/mp/bidWon";
 import type { VisualSeat } from "../lib/mp/gameTableView";
 import {
@@ -38,7 +39,7 @@ export function SpMobileTable({
   labels: t,
   gameState,
   humanProfile,
-  humanLoadout,
+  looks,
   validTileKeys,
   recommendedTileKey = null,
   recommendedDeclaredNumber,
@@ -56,7 +57,7 @@ export function SpMobileTable({
     readonly avatarUrl: string | null;
     readonly title: string | null;
   };
-  readonly humanLoadout: PublicLoadout;
+  readonly looks: SeatLooks;
   readonly validTileKeys: ReadonlySet<string>;
   readonly recommendedTileKey?: string | null;
   /** A4: ieteiktais pieteiktais pips vedumam (rādīts uz ieteiktā kauliņa); undefined = nav. */
@@ -94,7 +95,7 @@ export function SpMobileTable({
         <SpmSummaryTable
           labels={t}
           players={gameState.players}
-          humanLoadout={humanLoadout}
+          looks={looks}
           activeIndex={gameState.currentPlayerIndex}
           dealerIndex={gameState.dealerIndex}
         />
@@ -126,7 +127,7 @@ export function SpMobileTable({
               className="mpmTrickTile"
               style={centerPoint(MP_MOBILE_POS.trick[slot])}
             >
-              <DominoTileView tile={play.tile} isPlayable look={play.playerIndex === 0 ? humanLoadout : undefined} />
+              <DominoTileView tile={play.tile} isPlayable look={looks[play.playerIndex]} />
               {play.declaredNumber !== undefined ? <span className="mpmDeclared">{play.declaredNumber}</span> : null}
             </div>
           );
@@ -142,7 +143,7 @@ export function SpMobileTable({
             isDealer={gameState.dealerIndex === index}
             avatarUrl={index === 0 ? humanProfile.avatarUrl : null}
             title={index === 0 ? humanProfile.title : null}
-            loadout={index === 0 ? humanLoadout : undefined}
+            loadout={looks[index]}
           />
         ))}
 
@@ -162,7 +163,7 @@ export function SpMobileTable({
               style={centerPoint(pos)}
               onClick={() => onTileClick(tile)}
             >
-              <DominoTileView tile={tile} isPlayable={isValid} isWaiting={!isViewerTurn} isPicked={isRecommended} look={humanLoadout} />
+              <DominoTileView tile={tile} isPlayable={isValid} isWaiting={!isViewerTurn} isPicked={isRecommended} look={looks[0]} />
               {isRecommended && recommendedDeclaredNumber !== undefined ? (
                 <span className="mpmHintDeclare" aria-hidden="true">
                   {recommendedDeclaredNumber}
@@ -267,13 +268,13 @@ function SpmSeat({
 function SpmSummaryTable({
   labels: t,
   players,
-  humanLoadout,
+  looks,
   activeIndex,
   dealerIndex
 }: {
   readonly labels: AppStrings;
   readonly players: GameState["players"];
-  readonly humanLoadout: PublicLoadout | undefined;
+  readonly looks: SeatLooks;
   readonly activeIndex: number;
   readonly dealerIndex: number;
 }) {
@@ -290,7 +291,7 @@ function SpmSummaryTable({
     >
       {players.map((player, index) => (
         <div className={`mpmSummaryRow ${index === activeIndex ? "active" : ""}`} key={player.id}>
-          <PlayerName variant="compact" loadout={index === 0 ? humanLoadout : undefined} className="mpmSummaryName">
+          <PlayerName variant="compact" loadout={looks[index]} className="mpmSummaryName">
             <span className="mpmSummaryNameText">{player.name}</span>
           </PlayerName>
           {/* Dīlera kolonna (vienmēr rezervēta, lai ciparu kolonnas izlīdzinās). */}

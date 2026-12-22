@@ -6,7 +6,7 @@ import type { GameState } from "@domino-poker/core";
 
 import { GameEndDialog } from "../components/GameDialogs";
 import { getAppStrings } from "../lib/i18n";
-import { LoadoutContext } from "../lib/store/LoadoutContext";
+import type { SeatLooks } from "../lib/seatLooks";
 import type { AudioSettings } from "../lib/useAudioSettings";
 
 afterEach(cleanup);
@@ -26,10 +26,12 @@ const gameState = {
   ]
 } as unknown as GameState;
 
+const NOBODY: SeatLooks = [undefined, undefined, undefined, undefined];
+
 describe("GameEndDialog SP reward banner", () => {
   it("shows the '+N' reward banner when an award was granted", () => {
     const { baseElement } = render(
-      <GameEndDialog gameState={gameState} audio={audio} labels={t} spAward={300} onClose={() => {}} />
+      <GameEndDialog gameState={gameState} looks={NOBODY} audio={audio} labels={t} spAward={300} onClose={() => {}} />
     );
     const reward = baseElement.querySelector(".gameEndReward");
     expect(reward).not.toBeNull();
@@ -38,21 +40,21 @@ describe("GameEndDialog SP reward banner", () => {
 
   it("hides the banner when no award (null)", () => {
     const { baseElement } = render(
-      <GameEndDialog gameState={gameState} audio={audio} labels={t} spAward={null} onClose={() => {}} />
+      <GameEndDialog gameState={gameState} looks={NOBODY} audio={audio} labels={t} spAward={null} onClose={() => {}} />
     );
     expect(baseElement.querySelector(".gameEndReward")).toBeNull();
   });
 
   it("hides the banner when the award is zero (capped / too fast / not eligible)", () => {
     const { baseElement } = render(
-      <GameEndDialog gameState={gameState} audio={audio} labels={t} spAward={0} onClose={() => {}} />
+      <GameEndDialog gameState={gameState} looks={NOBODY} audio={audio} labels={t} spAward={0} onClose={() => {}} />
     );
     expect(baseElement.querySelector(".gameEndReward")).toBeNull();
   });
 
   it("renders a place-award GIF per row, ranked by score (top row = 1st place)", () => {
     const { baseElement } = render(
-      <GameEndDialog gameState={gameState} audio={audio} labels={t} spAward={300} onClose={() => {}} />
+      <GameEndDialog gameState={gameState} looks={NOBODY} audio={audio} labels={t} spAward={300} onClose={() => {}} />
     );
     const rows = baseElement.querySelectorAll(".finalScores > div");
     expect(rows).toHaveLength(4);
@@ -67,12 +69,11 @@ describe("GameEndDialog SP reward banner", () => {
   });
 });
 
-it("the player's name in the results has the stripe of their nameplate, the bots' have none", () => {
+it("each name in the results has the stripe of the nameplate its seat wears, whatever place it took", () => {
+  const swapped = { ...gameState, players: [gameState.players[3], gameState.players[1], gameState.players[2], gameState.players[0]] } as unknown as GameState;
   const { baseElement } = render(
-    <LoadoutContext.Provider value={{ plate: "plate.gold" }}>
-      <GameEndDialog gameState={gameState} audio={audio} labels={t} spAward={null} onClose={() => {}} />
-    </LoadoutContext.Provider>
+    <GameEndDialog gameState={swapped} looks={[{ plate: "plate.gold" }, { plate: "plate.steel" }, undefined, { plate: "plate.aurora" }]} audio={audio} labels={t} spAward={null} onClose={() => {}} />
   );
   const names = [...baseElement.querySelectorAll<HTMLElement>(".finalScores dt")];
-  expect(names.map((name) => [name.textContent, name.dataset.plate])).toEqual([["You", "gold"], ["Bot A", undefined], ["Bot B", undefined], ["Bot C", undefined]]);
+  expect(names.map((name) => [name.textContent, name.dataset.plate])).toEqual([["You", "aurora"], ["Bot A", "steel"], ["Bot B", undefined], ["Bot C", "gold"]]);
 });

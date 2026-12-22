@@ -1,4 +1,4 @@
-import type { PublicLoadout } from "@domino-poker/shared";
+import { botLoadout, type PublicLoadout } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { LIST_COALESCE_MS } from "../../src/classic/ClassicRooms.js";
@@ -206,7 +206,7 @@ describe("coming and going", () => {
     expect([eve!, fay!, gus!].map((viewer) => viewer.rooms().length)).toEqual(seen);
     expect(fay!.room()!.room.id).toBe(other);
     // The one who still views is still sent every change.
-    expect(hal!.room()!.room.seats[1]).toEqual({ kind: "bot" });
+    expect(hal!.room()!.room.seats[1]).toEqual({ kind: "bot", loadout: botLoadout(roomId, 1, "middle") });
   });
 
   it("K1: a person who disconnects before a match frees their seat and gets the fee back; the others see it", async () => {
@@ -479,7 +479,7 @@ describe("the order of things in one instant", () => {
 
     expect(world.matches.started).toHaveLength(1);
     expect(world.memory.forfeited).toEqual([`${roomId}:e3:s3`]);
-    expect(people[0]!.room()!.room.seats[3]).toEqual({ kind: "leaverBot" });
+    expect(people[0]!.room()!.room.seats[3]).toEqual({ kind: "leaverBot", loadout: botLoadout(roomId, 3, "middle") });
   });
 });
 

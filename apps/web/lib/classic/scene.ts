@@ -104,7 +104,7 @@ export interface Person {
   readonly name: string;
   readonly avatarUrl: string | null;
   readonly title: string | null;
-  /** What the person wears; missing for bots, guests and a server that does not send it. */
+  /** What the person or the bot wears; missing for guests, a bot of the first game, and a server that does not send it. */
   readonly loadout?: PublicLoadout | undefined;
 }
 
@@ -112,6 +112,7 @@ export interface Person {
 export interface SeatLook {
   readonly person: Person;
   readonly auto: boolean;
+  readonly isBot: boolean;
   /** The seat's circle holds the robot the rooms' list draws for a bot: a bot at a room's table. The bots of a game against the computer are drawn without it. */
   readonly botMark: boolean;
 }

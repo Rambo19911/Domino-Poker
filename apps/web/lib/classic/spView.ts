@@ -2,6 +2,7 @@ import { legalPlays, lineEnds, type ClassicPhase, type Hands, type Line, type Se
 
 import { tileEquals } from "@domino-poker/core";
 
+import { PLAIN_BOTS, type BotLooks } from "../seatLooks";
 import { lastPlayedAt, placesOf, roundRecords, verdictOf, type Four, type Person, type Place, type SeatLook, type TableScene, type TableView, type Verdict } from "./scene";
 import { HUMAN, playersTurn, type SpMatch } from "./spMatch";
 
@@ -60,18 +61,18 @@ export function places(match: SpMatch): readonly Place[] | null {
 }
 
 /** The single-player seats: the player at the bottom, the bots AI 1–3 as Domino Poker names them. */
-export function spSeats(me: Person): Four<SeatLook> {
-  const bot = (seat: Seat): SeatLook => ({ person: { name: `AI ${seat}`, avatarUrl: null, title: null }, auto: false, botMark: false });
-  return [{ person: me, auto: false, botMark: false }, bot(1), bot(2), bot(3)];
+export function spSeats(me: Person, bots: BotLooks): Four<SeatLook> {
+  const bot = (seat: 1 | 2 | 3): SeatLook => ({ person: { name: `AI ${seat}`, avatarUrl: null, title: null, loadout: bots[seat - 1] }, auto: false, isBot: true, botMark: false });
+  return [{ person: me, auto: false, isBot: false, botMark: false }, bot(1), bot(2), bot(3)];
 }
 
 /** The whole table of a single-player match, for the table's components. */
-export function spScene(match: SpMatch, me: Person): TableScene {
+export function spScene(match: SpMatch, me: Person, bots: BotLooks = PLAIN_BOTS): TableScene {
   const { game, beat } = match;
   const view = tableView(match);
   return {
     view,
-    seats: spSeats(me),
+    seats: spSeats(me, bots),
     self: true,
     round: game.round,
     target: game.target,

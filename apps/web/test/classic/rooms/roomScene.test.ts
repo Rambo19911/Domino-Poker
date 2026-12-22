@@ -35,10 +35,13 @@ describe("who sits where", () => {
     expect(looks.map((look) => look.person.title)).toEqual([null, null, null, null]);
   });
 
-  it("hands on what a person wears, and nothing for one the server says nothing of, a bot or a leaver's bot", () => {
+  it("hands on what each seat wears, a bot and a leaver's bot too, and nothing for one the server says nothing of", () => {
     const loadout = { frame: "frame.gold-casino" };
-    const view = { ...held(0).view, seats: [human("Anna", { loadout }), human("Ben"), bot, { kind: "leaverBot" }] as const };
-    expect(seatLooks(view, null, WORDS).map((look) => look.person.loadout)).toEqual([loadout, undefined, undefined, undefined]);
+    const view = { ...held(0).view, seats: [human("Anna", { loadout }), human("Ben"), { ...bot, loadout: { back: "back.royal-velvet" } }, { kind: "leaverBot", loadout: { title: "title.high-roller" } }] as const };
+    expect(seatLooks(view, null, WORDS).map((look) => look.person.loadout)).toEqual([loadout, undefined, { back: "back.royal-velvet" }, { title: "title.high-roller" }]);
+    // An older server says nothing of a bot's.
+    const older = { ...view, seats: [human("Anna"), human("Ben"), bot, { kind: "leaverBot" }] as const };
+    expect(seatLooks(older, null, WORDS).map((look) => look.person.loadout)).toEqual([undefined, undefined, undefined, undefined]);
   });
 
   it("marks (A) on a person who is away, and on a seat the table plays for its person", () => {
