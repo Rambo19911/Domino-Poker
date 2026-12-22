@@ -55,7 +55,11 @@ export function useDialogFocus<T extends HTMLElement>(
     document.addEventListener("keydown", handleKeyDown, true);
     return () => {
       document.removeEventListener("keydown", handleKeyDown, true);
-      if (previousFocus?.isConnected) {
+      // A dialog that came in this one's place (or a button pressed since) has the focus
+      // already: it is only given back when nobody took it.
+      const now = document.activeElement;
+      const taken = now !== null && now !== document.body && !dialog.contains(now);
+      if (!taken && previousFocus?.isConnected) {
         previousFocus.focus({ preventScroll: true });
       }
     };

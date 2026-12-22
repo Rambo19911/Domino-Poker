@@ -31,8 +31,7 @@ export function WhatsNewDialog({
 }) {
   const t = updateTexts(locale);
   // The way in may be gone by the time the dialog closes (the bar's button, the settings):
-  // the focus then goes to the button that is always there. `Dialog` comes after it and
-  // gives the focus back to the way in where that still is.
+  // the focus goes to the button that is always there.
   useEffect(() => () => document.querySelector<HTMLElement>(".lobbyNewsButton")?.focus({ preventScroll: true }), []);
   return (
     <TitledDialog
