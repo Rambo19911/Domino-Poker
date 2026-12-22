@@ -368,7 +368,7 @@ node scripts/release-notes.ts check # Every waiting release note is readable, an
 `npm run test` skips the tests that need PostgreSQL, and `npm run test:web` those of the Weekly
 Challenge and Classic Domino. `npm run test:all` skips neither: it starts a throwaway PostgreSQL,
 runs the browser tests on the site with both games, and names every test that no run has executed.
-It takes about 40 minutes; the output of each step is in `.cache/test-all`.
+It takes about 20 minutes; the output of each step is in `.cache/test-all`.
 
 One of the two games alone, or both against a PostgreSQL of your own:
 
@@ -643,4 +643,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: cda0693 -->
+<!-- readme-sync: 6101a9a -->
