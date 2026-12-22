@@ -23,6 +23,8 @@ export function cupGateway(tables: GatewayExtension, live: Pick<CupLive, "connec
       live.connected(link);
       tables.connected(link);
     },
+    // The topics carry no looks.
+    profileChanged: (link: ExtensionLink) => tables.profileChanged?.(link),
     message: (link: ExtensionLink, frame: unknown) => (isLive(frame) ? live.message(link, frame) : tables.message(link, frame)),
     disconnected: (link: ExtensionLink) => {
       tables.disconnected(link);

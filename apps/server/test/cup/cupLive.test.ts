@@ -466,6 +466,24 @@ describe("the cup's live topics over the socket", () => {
     expect(messages(ann).filter((frame) => frame.type === "CUP_CHAMPIONS_LIST")).toHaveLength(3);
   });
 
+  it("says what each champion wears now, though the champions themselves are not read again", async () => {
+    let frame = "frame.brushed-steel";
+    world = new NetWorld({
+      extension: (tables, clock) =>
+        cupGateway(tables, new CupLive({ ...rows.deps(), tables, clock: clock.now, listLooks: async (userIds) => new Map(userIds.map((userId) => [userId, { frame }])) }))
+    });
+    const guest = await world.connect(undefined);
+    guest.say({ type: "CUP_CHAMPIONS", requestId: "c1" });
+    await new Promise((resolve) => setImmediate(resolve));
+    frame = "frame.gold-casino";
+    guest.say({ type: "CUP_CHAMPIONS", requestId: "c2" });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const worn = messages(guest).map((message) => (message.type === "CUP_CHAMPIONS_LIST" ? message.rows.map((row) => [row.u, row.loadout]) : message.type));
+    expect(worn).toEqual([[["zed", { frame: "frame.brushed-steel" }]], [["zed", { frame: "frame.gold-casino" }]]]);
+    expect(rows.championReads).toBe(1);
+  });
+
   it("sends a connection that asked before the first tick each topic once it is built", async () => {
     const ann = await subscribed("ann", ["summary", "me"]);
     drain();

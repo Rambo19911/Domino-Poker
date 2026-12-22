@@ -18,6 +18,7 @@
 import { z } from "zod";
 
 import { maxIdentifierLength } from "../clientMessages.js";
+import type { ListLook } from "../loadout.js";
 import type { Control } from "./control.js";
 import type { LiveOp } from "./liveDiff.js";
 import type { CupState } from "./lifecycle.js";
@@ -253,6 +254,8 @@ export interface ChampionRow extends LivePlayer {
   readonly timeZone: string;
   readonly fieldSize: number;
   readonly prize: number;
+  /** What the champion wears now; missing when it could not be read. */
+  readonly loadout?: ListLook | undefined;
 }
 
 export interface LiveChampionsList {

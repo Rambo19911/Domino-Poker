@@ -8,6 +8,7 @@
  */
 import type { PlayerSnapshot, PublicSnapshot } from "@domino-poker/core/multiplayer";
 
+import type { PublicLoadout } from "../loadout.js";
 import type { Control, Presence, SeatControl } from "./control.js";
 import type { FillerSeat, SeatNo, UserSeat } from "./draw.js";
 import { rankTable, type RankedSeat, type Score, type SeatResult } from "./rank.js";
@@ -27,11 +28,18 @@ export interface TableKey {
 /**
  * A seat while the match is played. A person's seat has a name frozen at the
  * draw, the account's avatar key (a preset id, or `custom:<userId>:<version>`
- * for an uploaded picture: the key the multiplayer seats carry), control and
- * presence; a bot's seat has none of them.
+ * for an uploaded picture: the key the multiplayer seats carry), control,
+ * presence and what the person wears, once that is known; a bot's seat has none
+ * of them. The look is only shown: nothing of it is in a result.
  */
 export type SeatAtTable =
-  | (UserSeat & { readonly displayName: string; readonly avatar: string; readonly control: SeatControl; readonly presence: Presence })
+  | (UserSeat & {
+      readonly displayName: string;
+      readonly avatar: string;
+      readonly loadout?: PublicLoadout | undefined;
+      readonly control: SeatControl;
+      readonly presence: Presence;
+    })
   | FillerSeat;
 
 /** What one seat did in one round. */
@@ -91,7 +99,13 @@ interface SeatAtPlay {
 }
 
 export type SeatView =
-  | (UserSeat & { readonly displayName: string; readonly avatar: string; readonly control: Control; readonly presence: Presence } & SeatAtPlay)
+  | (UserSeat & {
+      readonly displayName: string;
+      readonly avatar: string;
+      readonly loadout?: PublicLoadout | undefined;
+      readonly control: Control;
+      readonly presence: Presence;
+    } & SeatAtPlay)
   | (FillerSeat & SeatAtPlay);
 
 /**
@@ -191,6 +205,7 @@ export function publicTableView(
           userId: seat.userId,
           displayName: seat.displayName,
           avatar: seat.avatar,
+          ...(seat.loadout !== undefined ? { loadout: seat.loadout } : {}),
           control: seat.control.control,
           presence: seat.presence,
           ...atPlay

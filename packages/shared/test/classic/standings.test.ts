@@ -35,6 +35,12 @@ describe("GET /classic/leaderboard body (J21)", () => {
     expect(board([{ ...ANN, userId: "u-ann" }]).data).toEqual([ANN]);
   });
 
+  it("may say the frame, the title and the plate a person wears; a broken one never costs the list", () => {
+    const loadout = { frame: "frame.brushed-steel", title: "title.night-owl", plate: "plate.gold" };
+    expect(board([{ ...ANN, loadout: { ...loadout, back: "back.obsidian-hex" } }, BEN]).data).toEqual([{ ...ANN, loadout }, BEN]);
+    expect(board([{ ...ANN, loadout: "nonsense" }, BEN]).data).toEqual([ANN, BEN]);
+  });
+
   it("holds only people with the games J21 asks for, and no more wins than games", () => {
     expect(board([{ ...BEN, games: CLASSIC_LEADERBOARD_MIN_GAMES - 1 }]).success).toBe(false);
     expect(board([{ ...ANN, wins: 13 }]).success).toBe(false);

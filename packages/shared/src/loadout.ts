@@ -136,3 +136,15 @@ export function vaultLevel(vault: string | undefined, tile: DominoTile): VaultLe
   const digit = vault[VAULT_TILES.indexOf(tileKey(tile))];
   return VAULT_LEVELS.find((level) => String(level) === digit) ?? 0;
 }
+
+// ---- in a list ----
+
+/** What a list of players shows of a look: a row has room for no more. */
+export type ListLook = Pick<PublicLoadout, "frame" | "title" | "plate">;
+
+export const listLookSchema = publicLoadoutSchema.pick({ frame: true, title: true, plate: true });
+
+/** The part of a look that lists show. */
+export function listLook(loadout: PublicLoadout): ListLook {
+  return listLookSchema.parse(loadout);
+}

@@ -7,8 +7,10 @@
  * loģiku, lai nebūtu dublēšanas/drifta.
  *
  * Privātums: publiskie DTO satur tikai displeja identitāti (username/avatar), NE
- * iekšējo konta `userId` (kā `RoomSeatView` bez `playerId`).
+ * iekšējo konta `userId` (kā `RoomSeatView` bez `playerId`). The one exception is an
+ * uploaded picture, whose key names the account it is fetched by (`avatarKey`).
  */
+import type { ListLook } from "./loadout.js";
 
 /**
  * Atbalstītās spēles valodas — VIENS avots gan tipam, gan izpildlaika validācijai
@@ -75,13 +77,15 @@ export function rankToBadge(rank: number): RankBadgeId | null {
 /**
  * Viena leaderboard rinda (publiska). `rank` ir 1-bāzēta globālā vieta; klients
  * atvasina badge ar `rankToBadge(rank)` (NE dublēts DTO). `winRate` ir 0..1.
- * Konta `userId`/`email` šeit NEKAD neparādās.
+ * `userId`/`email` nav savu lauku.
  */
 export interface LeaderboardEntry {
   readonly rank: number;
   readonly username: string;
-  /** Avatar id no `avatarCatalog` (klients atrisina ceļu/fallback). */
+  /** A preset id or `custom:<userId>:<version>`, as a seat shows it. */
   readonly avatar: string;
+  /** What the player wears; missing when it could not be read. */
+  readonly loadout?: ListLook | undefined;
   readonly wins: number;
   readonly losses: number;
   readonly gamesPlayed: number;

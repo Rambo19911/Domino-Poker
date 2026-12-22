@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { Pool, type QueryResult, type QueryResultRow } from "pg";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import type { ChatMessage, LoadoutChoice, SpVariant } from "@domino-poker/shared";
+import { avatarKey, type ChatMessage, type LoadoutChoice, type SpVariant } from "@domino-poker/shared";
 
 import {
   ADMIN_LOGIN_CODE_ID,
@@ -2099,10 +2099,10 @@ const LEADERBOARD_ORDER =
   "win_rate DESC, wins DESC, games_played DESC, username ASC, user_id ASC";
 const LEADERBOARD_RANK_EXPR = `ROW_NUMBER() OVER (ORDER BY ${LEADERBOARD_ORDER})`;
 const LEADERBOARD_COLUMNS =
-  "user_id, username, avatar, wins, losses, games_played, win_rate, language, updated_at";
+  "user_id, username, avatar, avatar_version, wins, losses, games_played, win_rate, language, updated_at";
 /** `eligible` CTE (PG): win_rate kā double precision; games_played >= $1. */
 const PG_LEADERBOARD_CTE = `WITH eligible AS (
-  SELECT u.id AS user_id, u.username, u.avatar,
+  SELECT u.id AS user_id, u.username, u.avatar, u.updated_at AS avatar_version,
          us.wins, us.losses, us.games_played,
          (us.wins::double precision / us.games_played) AS win_rate,
          COALESCE(p.language, 'en') AS language,
@@ -2118,6 +2118,7 @@ interface LeaderboardRow {
   readonly user_id: string;
   readonly username: string;
   readonly avatar: string;
+  readonly avatar_version: number | string;
   readonly wins: number | string;
   readonly losses: number | string;
   readonly games_played: number | string;
@@ -2131,7 +2132,7 @@ function rowToLeaderboardEntry(row: LeaderboardRow): LeaderboardEntryRecord {
     rank: Number(row.leaderboard_rank),
     userId: row.user_id,
     username: row.username,
-    avatar: row.avatar,
+    avatar: avatarKey(row.user_id, row.avatar, Number(row.avatar_version)),
     wins: Number(row.wins),
     losses: Number(row.losses),
     gamesPlayed: Number(row.games_played),

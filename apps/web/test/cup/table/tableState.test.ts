@@ -14,6 +14,7 @@ import {
   publicFrame,
   reply,
   seatFrame,
+  seatsOf,
   watchEndedFrame
 } from "./messages";
 
@@ -36,6 +37,24 @@ describe("the account's own table", () => {
     const state = run(frame(seatFrame({ v: 10 })), frame(seatFrame({ v: 9, game: { currentRound: 5 } })), frame(seatFrame({ v: 10, game: { currentRound: 6 } })));
     expect(state.seat?.message.view.game.currentRound).toBe(1);
     expect(run(frame(seatFrame({ v: 10 })), frame(seatFrame({ v: 11, game: { currentRound: 2 } }))).seat?.message.view.game.currentRound).toBe(2);
+  });
+
+  it("keeps what people wear through the messages about play, which leave it out, and takes it from every other message", () => {
+    const STEEL = { frame: "frame.brushed-steel" };
+    const turn = { type: "turn", seat: 0 } as const;
+    const worn = (state: TableState) => (state.seat ?? state.watch?.table)?.message.view.seats.map((seat) => (seat.kind === "user" ? seat.loadout : "bot"));
+    const dressed = run(frame(seatFrame({ v: 10, seats: seatsOf({ 0: { loadout: STEEL } }) })));
+    const played = reduceTables(dressed, frame(seatFrame({ v: 11, events: [turn], game: { turnId: "t-9" } })));
+    expect(played.seat?.message.view.game.turnId).toBe("t-9");
+    expect(worn(played)).toEqual([STEEL, "bot", undefined, undefined]);
+    expect(worn(reduceTables(played, frame(seatFrame({ v: 12 }))))).toEqual([undefined, "bot", undefined, undefined]);
+
+    const watched = run(
+      { type: "watch", key: OTHER_KEY, requestId: "r1" },
+      frame(publicFrame({ v: 10, seats: seatsOf({ 2: { loadout: STEEL } }) })),
+      frame(publicFrame({ v: 11, events: [turn] }))
+    );
+    expect(worn(watched)).toEqual([undefined, "bot", STEEL, undefined]);
   });
 
   it("does not open by itself when it is already over as it first comes, but remembers when its result was first seen", () => {

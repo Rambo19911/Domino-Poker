@@ -56,6 +56,7 @@ export function cupTableView(message: TableMessage, input: CupTableViewInput): M
       visualSeat: toVisualSeat(seat.seat, bottom),
       displayId: nameOf(seat),
       avatar: seat.kind === "user" ? seat.avatar : undefined,
+      loadout: seat.kind === "user" ? seat.loadout : undefined,
       title: undefined,
       rankBadge: undefined,
       isViewer: you !== undefined && seat.seat === you.seat,

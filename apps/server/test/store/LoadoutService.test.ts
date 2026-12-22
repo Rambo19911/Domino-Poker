@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import type { LoadoutStore } from "../../src/storage/LoadoutStore.js";
@@ -125,6 +125,57 @@ describe("LoadoutService", () => {
     await expect(loadouts.resolvePublicLoadout("u1")).rejects.toThrow("database is away");
     beforeAnswer = async () => undefined;
     expect(await loadouts.resolvePublicLoadout("u1")).toEqual({ frame: STEEL });
+  });
+});
+
+describe("the looks of a list", () => {
+  const TITLE = "title.night-owl";
+  let reading: number;
+  let mostAtOnce: number;
+  let reads: number;
+  let broken: (userId: string) => boolean;
+  let loadouts: LoadoutService;
+
+  beforeEach(() => {
+    reading = mostAtOnce = reads = 0;
+    broken = () => false;
+    const store: LoadoutStore = {
+      getLoadout: async (userId) => {
+        reads += 1;
+        reading += 1;
+        mostAtOnce = Math.max(mostAtOnce, reading);
+        await Promise.resolve();
+        reading -= 1;
+        if (broken(userId)) throw new Error("database is away");
+        return { frame: STEEL, title: TITLE, back: "back.obsidian-hex", theme: BUBBLES };
+      },
+      putLoadout: async () => undefined
+    };
+    loadouts = new LoadoutService({ store, wallet: { listOwnedItems: async (userId) => (userId === "poor" ? [] : [STEEL, TITLE, "back.obsidian-hex", BUBBLES]) }, clock: () => 1 });
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("are the frame, the title and the plate of each account that still owns them", async () => {
+    expect(Object.fromEntries(await loadouts.listLooks(["u1", "poor"]))).toEqual({ u1: { frame: STEEL, title: TITLE }, poor: {} });
+    expect((await loadouts.listLooks([])).size).toBe(0);
+  });
+
+  it("are read a few at a time, and from memory when the list is asked for again", async () => {
+    const leaders = Array.from({ length: 100 }, (_, i) => `u${i}`);
+    expect((await loadouts.listLooks(leaders)).size).toBe(100);
+    expect(mostAtOnce).toBeLessThanOrEqual(4);
+    await loadouts.listLooks(leaders);
+    expect(reads).toBe(100);
+  });
+
+  it("leave out one that cannot be read, and never fail", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    broken = (userId) => userId === "u2";
+    expect([...(await loadouts.listLooks(["u1", "u2", "u3"])).keys()].sort()).toEqual(["u1", "u3"]);
+    broken = () => true;
+    expect((await loadouts.listLooks(["u4", "u5"])).size).toBe(0);
+    expect(said).toHaveBeenCalledTimes(2);
   });
 });
 

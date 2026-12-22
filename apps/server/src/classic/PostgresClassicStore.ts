@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { integer } from "../cup/cupRows.js";
 import { CONNECT_TIMEOUT_MS, QUERY_TIMEOUT_MS } from "../cup/PostgresCupStore.js";
+import type { ListLooks } from "../store/LoadoutService.js";
 import { statsOf } from "./classicRecord.js";
 import { leaderboardOf, statsOfRow, type ClassicStandings } from "./classicStandings.js";
 import {
@@ -74,13 +75,17 @@ const statsRow = z
   }));
 
 export class PostgresClassicStore implements ClassicStore, ClassicStandings {
-  private constructor(private readonly pool: Pool) {}
+  private constructor(
+    private readonly pool: Pool,
+    private readonly listLooks: ListLooks
+  ) {}
 
-  static open(connectionString: string): PostgresClassicStore {
+  /** `listLooks`: what the people on the leaderboard wear; without it no row says. */
+  static open(connectionString: string, listLooks: ListLooks = async () => new Map()): PostgresClassicStore {
     const pool = new Pool({ connectionString, max: POOL_SIZE, connectionTimeoutMillis: CONNECT_TIMEOUT_MS, query_timeout: QUERY_TIMEOUT_MS });
     // An idle connection that breaks must not take the process down; the next query reconnects.
     pool.on("error", () => undefined);
-    return new PostgresClassicStore(pool);
+    return new PostgresClassicStore(pool, listLooks);
   }
 
   async close(): Promise<void> {
@@ -181,7 +186,8 @@ export class PostgresClassicStore implements ClassicStore, ClassicStandings {
 
   async leaderboard(limit: number): Promise<readonly classic.ClassicLeaderboardEntry[]> {
     const result = await this.pool.query(LEADERBOARD_SQL, [classic.CLASSIC_LEADERBOARD_MIN_GAMES, limit]);
-    return leaderboardOf(result.rows.map((raw) => leaderRow.parse(raw)));
+    const rows = result.rows.map((raw) => leaderRow.parse(raw));
+    return leaderboardOf(rows, await this.listLooks(rows.map((row) => row.userId)));
   }
 
   async stats(userId: string): Promise<classic.ClassicStats | undefined> {

@@ -8,6 +8,7 @@ import { startWakeLoop } from "../cup/wakeLoop.js";
 import type { ExtensionLink, GatewayExtension } from "../net/GatewayExtension.js";
 import { isPostgresDatabaseUrl } from "../storage/index.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
+import type { ListLooks } from "../store/LoadoutService.js";
 import type { WalletService } from "../wallet/WalletService.js";
 import type { Person } from "./classicAudience.js";
 import { classicGateway } from "./classicGateway.js";
@@ -60,6 +61,8 @@ export interface MountClassicOptions {
   readonly matchChanged: () => void;
   /** What others are shown for the connection's person besides the name; a guest has no avatar and wears nothing. */
   readonly profileOf: (link: ExtensionLink) => Omit<Profile, "name">;
+  /** What the people on the leaderboard wear; without it no row says. */
+  readonly listLooks?: ListLooks | undefined;
   /** The routes' CORS origins, as the other routes'. */
   readonly webOrigins: readonly string[];
   readonly dev: boolean;
@@ -80,7 +83,7 @@ export function mountClassic(options: MountClassicOptions): ClassicModule | unde
   }
   const log = options.log ?? ((line: string) => console.error(line));
   const { clock } = options;
-  const store = PostgresClassicStore.open(options.databaseUrl);
+  const store = PostgresClassicStore.open(options.databaseUrl, options.listLooks);
   const rooms = new ClassicRooms({
     clock,
     createScheduler: options.createScheduler,

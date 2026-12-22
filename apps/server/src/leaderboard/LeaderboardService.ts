@@ -3,10 +3,12 @@ import {
   type LeaderboardEntry,
   type LeaderboardResponse,
   type LeaderboardSelf,
+  type ListLook,
   type RankBadgeId
 } from "@domino-poker/shared";
 
 import type { AuthStore, LeaderboardEntryRecord } from "../auth/AuthStore.js";
+import type { ListLooks } from "../store/LoadoutService.js";
 
 /**
  * Datu avots, ko `LeaderboardService` lasa — `AuthStore` apakškopa (interfeisa
@@ -26,6 +28,8 @@ export interface LeaderboardServiceOptions {
   readonly minGames: number;
   /** Keša svaiguma TTL ms (`LEADERBOARD_REFRESH_MS`; 0 = vienmēr pārbūvē). */
   readonly refreshMs: number;
+  /** What the players wear; without it no entry says. Read as the cache is built, so as old as the cache may be. */
+  readonly listLooks?: ListLooks;
 }
 
 /**
@@ -51,6 +55,7 @@ export class LeaderboardService {
   private readonly size: number;
   private readonly minGames: number;
   private readonly refreshMs: number;
+  private readonly listLooks: ListLooks;
 
   private entries: readonly LeaderboardEntry[] = [];
   private rankByUser = new Map<string, number>();
@@ -73,6 +78,7 @@ export class LeaderboardService {
     this.size = options.size;
     this.minGames = options.minGames;
     this.refreshMs = options.refreshMs;
+    this.listLooks = options.listLooks ?? (async () => new Map());
   }
 
   /**
@@ -165,7 +171,8 @@ export class LeaderboardService {
       this.store.getLeaderboard(this.size, this.minGames),
       this.store.getRankedSnapshot(this.minGames)
     ]);
-    this.entries = records.map(toEntry);
+    const looks = await this.listLooks(records.map((record) => record.userId));
+    this.entries = records.map((record) => toEntry(record, looks.get(record.userId)));
     this.rankByUser = new Map(snapshot.map((row) => [row.userId, row.rank]));
     this.builtAt = this.clock();
     this.hasBuilt = true;
@@ -190,7 +197,8 @@ export class LeaderboardService {
       // Rangs bija kešā, bet starplaikā pazuda (race) → unranked fallback.
       return this.unranked(viewerUserId);
     }
-    return { status: "ranked", entry: toEntry(record) };
+    const looks = await this.listLooks([viewerUserId]);
+    return { status: "ranked", entry: toEntry(record, looks.get(viewerUserId)) };
   }
 
   private async unranked(viewerUserId: string): Promise<LeaderboardSelf> {
@@ -200,11 +208,12 @@ export class LeaderboardService {
 }
 
 /** Storage ieraksts → publiskā DTO (nomet `userId`; privātums). */
-function toEntry(record: LeaderboardEntryRecord): LeaderboardEntry {
+function toEntry(record: LeaderboardEntryRecord, loadout: ListLook | undefined): LeaderboardEntry {
   return {
     rank: record.rank,
     username: record.username,
     avatar: record.avatar,
+    ...(loadout !== undefined ? { loadout } : {}),
     wins: record.wins,
     losses: record.losses,
     gamesPlayed: record.gamesPlayed,

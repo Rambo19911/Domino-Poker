@@ -1,10 +1,11 @@
-import { cup as sharedCup } from "@domino-poker/shared";
+import { cup as sharedCup, type PublicLoadout } from "@domino-poker/shared";
 
 import type { AuthService } from "../auth/AuthService.js";
 import type { CupMode } from "../config.js";
-import type { GatewayExtension } from "../net/GatewayExtension.js";
+import type { ExtensionLink, GatewayExtension } from "../net/GatewayExtension.js";
 import { isPostgresDatabaseUrl } from "../storage/index.js";
 import type { Pace } from "../rooms/pacing.js";
+import type { ListLooks } from "../store/LoadoutService.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import type { WalletService } from "../wallet/WalletService.js";
 import { CupAdmin, type CupAdminStore } from "./CupAdmin.js";
@@ -72,6 +73,10 @@ export interface MountCupOptions {
    * the lobby has none.
    */
   readonly chatFilter?: (text: string) => string;
+  /** What the connection's account wears, once it is known; without it no seat says. */
+  readonly loadoutOf?: (link: ExtensionLink) => PublicLoadout | undefined;
+  /** What the champions wear; without it no row says. */
+  readonly listLooks?: ListLooks | undefined;
   /** The loop that calls `wake`; a test gives its own to call it by hand. */
   readonly startLoop?: typeof startWakeLoop;
   /** What calls the live topics' `tick` every `TICK_MS`, and how it stops; a test gives its own to tick them by hand. */
@@ -103,7 +108,8 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
       journal.add(line);
       console.error(line);
     },
-    ...(options.chatFilter !== undefined ? { chatFilter: options.chatFilter } : {})
+    ...(options.chatFilter !== undefined ? { chatFilter: options.chatFilter } : {}),
+    ...(options.loadoutOf !== undefined ? { loadoutOf: options.loadoutOf } : {})
   });
   const cup = assembleCup({
     store,
@@ -114,7 +120,7 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
     startLoop: options.startLoop ?? startWakeLoop,
     journal
   });
-  const live = new CupLive({ store, rows: store.live, balance: (userId) => wallet.getBalance(userId), tables, clock: options.clock });
+  const live = new CupLive({ store, rows: store.live, balance: (userId) => wallet.getBalance(userId), tables, listLooks: options.listLooks, clock: options.clock });
   const stopLive = (options.startLive ?? startLiveTicks)(() => live.tick());
   return {
     tables,

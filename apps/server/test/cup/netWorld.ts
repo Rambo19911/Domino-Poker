@@ -1,4 +1,4 @@
-import { cup, type ServerEvent } from "@domino-poker/shared";
+import { cup, type PublicLoadout, type ServerEvent } from "@domino-poker/shared";
 import { expect } from "vitest";
 
 import { LobbyChat } from "../../src/chat/LobbyChat.js";
@@ -288,6 +288,8 @@ export class NetWorld {
       readonly extension?: (tables: CupTables, clock: FakeClock) => GatewayExtension;
       /** What the tables' chats mask words with, as the lobby's chat does. Default: nothing is masked. */
       readonly chatFilter?: (text: string) => string;
+      /** What each account wears, read as it signs in and by `gateway.refreshLoadout`. Default: nobody's look is known. */
+      readonly looks?: (userId: string) => Promise<PublicLoadout>;
       /** The instant the world's clock starts at, for a test that is about a date. */
       readonly startAt?: number;
     } = {}
@@ -302,6 +304,7 @@ export class NetWorld {
         createScheduler: this.clock.createScheduler,
         pace: PACE,
         log: (line) => this.logged.push(line),
+        loadoutOf: (link) => this.gateway.getSeatProfile(link.clientId)?.loadout,
         ...(options.chatFilter !== undefined ? { chatFilter: options.chatFilter } : {})
       });
     this.sink = new RecordingSink(() => this.tables);
@@ -313,7 +316,8 @@ export class NetWorld {
       resolveAuth: async (token) =>
         token.startsWith("token-of-")
           ? { userId: token.slice(9), username: this.usernames.get(token.slice(9)) ?? token.slice(9), avatar: "avatar-01", title: "student" }
-          : undefined
+          : undefined,
+      ...(options.looks !== undefined ? { resolveLoadout: options.looks } : {})
     });
     this.gateway.attach(options.extension?.(this.tables, this.clock) ?? this.tables);
   }

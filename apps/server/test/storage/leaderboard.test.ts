@@ -100,6 +100,15 @@ describe("leaderboard (SqliteStorage)", () => {
     expect(mine).toMatchObject({ rank: 4, userId: "p4" });
   });
 
+  it("gives an uploaded picture by its account and version, in the list and in the player's own row", async () => {
+    await seed(storage, "pic", 9, 1);
+    await seed(storage, "preset", 1, 9);
+    await storage.setUserAvatar({ userId: "pic", contentType: "image/webp", bytes: new Uint8Array([1]), updatedAt: 4242 });
+
+    expect((await storage.getLeaderboard(100, 1)).map((entry) => entry.avatar)).toEqual(["custom:pic:4242", "avatar-01"]);
+    expect(await storage.getUserRank("pic", 1)).toMatchObject({ avatar: "custom:pic:4242" });
+  });
+
   it("getRankedSnapshot returns userId+rank for every qualifying account", async () => {
     await seed(storage, "a", 5, 5); // 0.5
     await seed(storage, "b", 6, 4); // 0.6

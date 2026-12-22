@@ -1,8 +1,10 @@
 import {
   checkLoadout,
   cleanLoadout,
+  listLook,
   publicLoadoutSchema,
   vaultString,
+  type ListLook,
   type LoadoutChoice,
   type LoadoutError,
   type PublicLoadout
@@ -13,6 +15,8 @@ import type { WalletService } from "../wallet/WalletService.js";
 
 const REMEMBER_MS = 60_000;
 const REMEMBER_PLAYERS = 5_000;
+/** How many looks of one list are read at the same time: the games share the database connections. */
+const LIST_READS = 4;
 
 /** A player's own view of what they wear. */
 export interface LoadoutView {
@@ -26,6 +30,9 @@ export interface LoadoutView {
 export type SaveLoadoutResult =
   | { readonly ok: true; readonly view: LoadoutView }
   | { readonly ok: false; readonly error: LoadoutError };
+
+/** What the players of a list wear, by account. It always answers: a look that could not be read is missing. */
+export type ListLooks = (userIds: readonly string[]) => Promise<ReadonlyMap<string, ListLook>>;
 
 export interface LoadoutServiceOptions {
   readonly store: LoadoutStore;
@@ -91,6 +98,28 @@ export class LoadoutService {
     });
     return look;
   }
+
+  /** For every list of players; as old as `resolvePublicLoadout` may be. */
+  readonly listLooks: ListLooks = async (userIds) => {
+    const looks = new Map<string, ListLook>();
+    let failed = 0;
+    // One iterator for all the readers: each takes the next account that nobody has taken.
+    const waiting = userIds.values();
+    const read = async (): Promise<void> => {
+      for (const userId of waiting) {
+        try {
+          looks.set(userId, listLook(await this.resolvePublicLoadout(userId)));
+        } catch {
+          failed += 1;
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: LIST_READS }, () => read()));
+    if (failed > 0) {
+      console.error(`[loadout] a list is shown without the looks of ${failed} of its ${userIds.length} players: they could not be read`);
+    }
+    return looks;
+  };
 
   /** The player's look may have changed: the next `resolvePublicLoadout` reads it again, and `onChange` is told. */
   forget(userId: string): void {

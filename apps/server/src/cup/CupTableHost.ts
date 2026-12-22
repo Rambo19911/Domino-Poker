@@ -1,5 +1,5 @@
 import type { MultiplayerCommand, PlayerSnapshot } from "@domino-poker/core/multiplayer";
-import { cup } from "@domino-poker/shared";
+import { cup, type PublicLoadout } from "@domino-poker/shared";
 
 import { GameDirector } from "../rooms/GameDirector.js";
 import { pacingDelayAfter, type Pace } from "../rooms/pacing.js";
@@ -337,6 +337,24 @@ export class CupTableHost {
     }
     if (seat.presence !== presence) {
       this.seats = withSeat(this.seats, { ...seat, presence });
+      this.viewsChanged();
+    }
+    return OK;
+  }
+
+  /**
+   * Records what the account wears. Shown to the table; play, checkpoints and
+   * the result never read it. A look not known yet is not "wears nothing": the
+   * one shown stays.
+   */
+  setLoadout(userId: string, loadout: PublicLoadout | undefined): CupTableOutcome {
+    const seat = this.listeningTo(userId);
+    if ("ok" in seat) {
+      return seat;
+    }
+    // Every look comes out of one schema, so its fields are always in the same order; none shown is the standard look.
+    if (loadout !== undefined && JSON.stringify(seat.loadout ?? {}) !== JSON.stringify(loadout)) {
+      this.seats = withSeat(this.seats, { ...seat, loadout });
       this.viewsChanged();
     }
     return OK;

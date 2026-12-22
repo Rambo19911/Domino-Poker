@@ -23,6 +23,7 @@ import type { LinkState } from "../../live/sharedConnection";
  *   until the player leaves it, and then the next table shows.
  */
 export type TableMessage = cup.SeatTableMessage | cup.PublicTableMessage;
+type Seat = TableMessage["view"]["seats"][number];
 
 export interface HeldTable<M extends TableMessage = TableMessage> {
   readonly message: M;
@@ -319,12 +320,23 @@ function first<M extends TableMessage>(message: M, now: number): HeldTable<M> {
 function next<M extends TableMessage>(held: HeldTable<M>, message: M, now: number): HeldTable<M> {
   return {
     ...held,
-    message,
+    message: withLooks(message, held.message),
     offset: message.serverNow - now,
     resultAt: held.resultAt ?? (message.result === undefined ? null : now),
     closedAt: null,
     relinkedAt: null
   };
+}
+
+/** A message with events leaves out what people wear (`cup/protocol`): they wear what the message before it said. */
+function withLooks<M extends TableMessage>(message: M, before: TableMessage): M {
+  if (message.events.length === 0) return message;
+  const dressed = (index: cup.SeatNo): Seat => {
+    const seat = message.view.seats[index];
+    const known = before.view.seats[index];
+    return seat.kind === "user" && known.kind === "user" ? { ...seat, loadout: known.loadout } : seat;
+  };
+  return { ...message, view: { ...message.view, seats: [dressed(0), dressed(1), dressed(2), dressed(3)] } };
 }
 
 /**

@@ -1,4 +1,4 @@
-import { avatarKey, type classic } from "@domino-poker/shared";
+import { avatarKey, type classic, type ListLook } from "@domino-poker/shared";
 
 /**
  * Classic Domino's leaderboard and a person's statistics, as read from
@@ -38,16 +38,20 @@ export function winRate(wins: number, games: number): number {
   return games === 0 ? 0 : wins / games;
 }
 
-/** Rows in rank order → the leaderboard: a person by name and avatar, never by account. */
-export function leaderboardOf(rows: readonly LeaderRow[]): classic.ClassicLeaderboardEntry[] {
-  return rows.map((row, at) => ({
-    rank: at + 1,
-    displayName: row.displayName,
-    avatar: avatarKey(row.userId, row.avatar, row.avatarVersion),
-    games: row.games,
-    wins: row.wins,
-    winRate: winRate(row.wins, row.games)
-  }));
+/** Rows in rank order, and what the people wear by account → the leaderboard: a person by name, avatar and look, never by account. */
+export function leaderboardOf(rows: readonly LeaderRow[], looks: ReadonlyMap<string, ListLook>): classic.ClassicLeaderboardEntry[] {
+  return rows.map((row, at) => {
+    const loadout = looks.get(row.userId);
+    return {
+      rank: at + 1,
+      displayName: row.displayName,
+      avatar: avatarKey(row.userId, row.avatar, row.avatarVersion),
+      ...(loadout !== undefined ? { loadout } : {}),
+      games: row.games,
+      wins: row.wins,
+      winRate: winRate(row.wins, row.games)
+    };
+  });
 }
 
 /** Every game counts here, rated or not; a win is a 1st place. */

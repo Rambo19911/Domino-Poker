@@ -144,6 +144,37 @@ describe("matchResult: what a finished table reports", () => {
   });
 });
 
+describe("what a person wears at a table", () => {
+  const LOOK = { frame: "frame.brushed-steel", vault: "3".repeat(28) };
+  const WORN: typeof SEATS = [{ ...SEATS[0], loadout: LOOK } as SeatAtTable, SEATS[1], SEATS[2], SEATS[3]];
+  const snapshot = createPublicSnapshot(freshGame());
+
+  it("is in the view of that person's seat, and a person whose look is not known has no such field", () => {
+    const { seats } = publicTableView(KEY, WORN, snapshot, PLAY);
+    expect(seats[0]).toMatchObject({ userId: "ann", loadout: LOOK });
+    expect(seats.map((seat) => "loadout" in seat)).toEqual([true, false, false, false]);
+  });
+
+  it("changes nothing else of the view", () => {
+    const { seats, ...rest } = publicTableView(KEY, WORN, snapshot, PLAY);
+    const bare = publicTableView(KEY, SEATS, snapshot, PLAY);
+    expect({ ...rest, seats: [{ ...seats[0], loadout: undefined }, ...seats.slice(1)] }).toEqual(bare);
+  });
+
+  it("goes over the wire, and a broken look costs neither the message nor the rest of the look", () => {
+    const sent = (loadout: unknown) => {
+      const view = publicTableView(KEY, SEATS, snapshot, PLAY);
+      const seats = [{ ...view.seats[0], loadout }, ...view.seats.slice(1)];
+      const read = tableServerMessageSchema.parse({ type: "CUP_TABLE_PUBLIC", v: 1, serverNow: 1, events: [], view: { ...view, seats } });
+      const first = read.type === "CUP_TABLE_PUBLIC" ? read.view.seats[0] : undefined;
+      return first?.kind === "user" ? first.loadout : "no such seat";
+    };
+    expect(sent(LOOK)).toEqual(LOOK);
+    expect(sent("nonsense")).toBeUndefined();
+    expect(sent({ ...LOOK, frame: 7 })).toEqual({ vault: LOOK.vault });
+  });
+});
+
 describe("publicTableView: what anyone may see of a table", () => {
   const state = freshGame();
   const view = publicTableView(KEY, SEATS, createPublicSnapshot(state), PLAY);

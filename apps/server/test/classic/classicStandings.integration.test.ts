@@ -2,7 +2,7 @@ import { classic } from "@domino-poker/shared";
 import { afterEach, expect, it, vi } from "vitest";
 
 import type { MatchRecord } from "../../src/classic/ClassicStore.js";
-import { LEADERBOARD_SQL } from "../../src/classic/PostgresClassicStore.js";
+import { LEADERBOARD_SQL, PostgresClassicStore } from "../../src/classic/PostgresClassicStore.js";
 import { describeIfPostgres } from "../cup/pgSchema.js";
 import { openBook, type Book } from "./pgBook.js";
 
@@ -89,6 +89,25 @@ describeIfPostgres("Classic leaderboard and statistics (PostgreSQL)", () => {
 
     expect(await book.store.leaderboard(10)).toEqual([{ rank: 1, displayName: "Pic Owner", avatar: "custom:pic:4242", games: 10, wins: 1, winRate: 0.1 }]);
     expect(await book.store.stats("gone")).toBeUndefined();
+  });
+
+  it("shows what a leader wears, by the one function every list asks", async () => {
+    book = await openBook("classic_board_looks", ["ann", "ben"]);
+    await seed(book, "ann", { ratedGames: 10, ratedWins: 5, lastWinAt: 1 });
+    await seed(book, "ben", { ratedGames: 10, ratedWins: 1, lastWinAt: 1 });
+    const asked: (readonly string[])[] = [];
+    const store = PostgresClassicStore.open(book.schema.url, async (userIds) => {
+      asked.push(userIds);
+      return new Map([["ann", { frame: "frame.brushed-steel" }]]);
+    });
+    try {
+      const board = await store.leaderboard(10);
+      expect(board.map((entry) => entry.loadout)).toEqual([{ frame: "frame.brushed-steel" }, undefined]);
+      expect(asked).toEqual([["ann", "ben"]]);
+      expect(classic.classicLeaderboardSchema.parse(board)).toEqual(board);
+    } finally {
+      await store.close();
+    }
   });
 
   it("a rated match that ends is on the leaderboard at once: the four reach 10 rated games with it", async () => {

@@ -4,7 +4,8 @@ import {
   type CupTableChatErrorCode,
   type CupTableErrorCode,
   type CupTableReplyCode,
-  type CupTableWatchErrorCode
+  type CupTableWatchErrorCode,
+  type PublicLoadout
 } from "@domino-poker/shared";
 
 import type { ExtensionLink, GatewayExtension } from "../net/GatewayExtension.js";
@@ -88,6 +89,8 @@ export interface CupTablesDeps {
   readonly log?: (line: string) => void;
   /** Masks blocked words in every line of every table's chat: the function the lobby's chat is given. Left out, nothing is masked. */
   readonly chatFilter?: (text: string) => string;
+  /** What the connection's account wears; `undefined` until it is known. Left out, nobody's look is shown. */
+  readonly loadoutOf?: (link: ExtensionLink) => PublicLoadout | undefined;
 }
 
 /** Someone at a table who may write in its chat and be answered: a seated account, or a connection that watches. */
@@ -153,6 +156,16 @@ const replyFrame = (reply: cup.TableReplyMessage): string => frameOf(reply);
 
 const okFrame = (requestId: string): string => replyFrame({ type: REPLY, requestId, ok: true });
 
+/** The view as a message with `events` carries it: what people wear is left out of the messages about play (`cup/protocol`). */
+function viewBeside<V extends cup.PublicTableView>(events: readonly cup.TableEvent[], view: V): V {
+  if (events.length === 0) {
+    return view;
+  }
+  const bare = (seat: cup.SeatView): cup.SeatView => (seat.kind === "user" ? { ...seat, loadout: undefined } : seat);
+  const [a, b, c, d] = view.seats;
+  return { ...view, seats: [bare(a), bare(b), bare(c), bare(d)] };
+}
+
 /** What only an account with a seat may ask of its table. */
 type SeatRequest = Extract<cup.TableClientMessage, { readonly type: "CUP_TABLE_BID" | "CUP_TABLE_MOVE" | "CUP_TABLE_RESUME" }>;
 
@@ -166,6 +179,7 @@ export class CupTables implements GatewayExtension {
   private readonly pace: Pace;
   private readonly log: (line: string) => void;
   private readonly chatFilter: ((text: string) => string) | undefined;
+  private readonly loadoutOf: (link: ExtensionLink) => PublicLoadout | undefined;
   private readonly tables = new Map<string, LiveTable>();
   /** The table each seated account sits at: one at most. */
   private readonly tableOf = new Map<string, LiveTable>();
@@ -183,6 +197,7 @@ export class CupTables implements GatewayExtension {
     this.pace = deps.pace;
     this.log = deps.log ?? ((line) => console.error(line));
     this.chatFilter = deps.chatFilter;
+    this.loadoutOf = deps.loadoutOf ?? (() => undefined);
   }
 
   /** How many tables are live. */
@@ -289,6 +304,8 @@ export class CupTables implements GatewayExtension {
     }
     const table = this.tableOf.get(userId);
     const links = this.links.get(userId);
+    // It may wear something new since it was last here: a change is told only to connections that are open.
+    table?.host.setLoadout(userId, this.loadoutOf(link));
     if (links === undefined) {
       // The others are told before this connection is listed, so all it is sent is the table as it then is.
       table?.host.setPresence(userId, "online");
@@ -299,6 +316,12 @@ export class CupTables implements GatewayExtension {
     if (table !== undefined) {
       link.send(this.tableFrame(table, userId, []));
       this.sendHistory(table, link);
+    }
+  }
+
+  profileChanged(link: ExtensionLink): void {
+    if (link.userId !== undefined) {
+      this.tableOf.get(link.userId)?.host.setLoadout(link.userId, this.loadoutOf(link));
     }
   }
 
@@ -397,8 +420,10 @@ export class CupTables implements GatewayExtension {
       }
     }
     for (const userId of accounts) {
-      if (this.links.has(userId)) {
+      const [link] = this.links.get(userId) ?? [];
+      if (link !== undefined) {
         host.setPresence(userId, "online");
+        host.setLoadout(userId, this.loadoutOf(link));
       }
     }
     const seated = new Map(
@@ -491,15 +516,15 @@ export class CupTables implements GatewayExtension {
     };
   }
 
-  /** The whole of what the account's seat may know of the table, as it is sent. */
+  /** The whole of what the account's seat may know of the table, as it is sent: without looks beside events. */
   private tableFrame(table: LiveTable, userId: string, events: readonly cup.TableEvent[]): string {
     // Only accounts of the table are asked for, and each of them has a seat.
-    return frameOf({ type: "CUP_TABLE", ...this.updateOf(table, events), view: table.host.seatView(userId)! });
+    return frameOf({ type: "CUP_TABLE", ...this.updateOf(table, events), view: viewBeside(events, table.host.seatView(userId)!) });
   }
 
   /** The whole of what anyone may know of the table, as it is sent to those who watch. */
   private publicFrame(table: LiveTable, events: readonly cup.TableEvent[]): string {
-    return frameOf({ type: "CUP_TABLE_PUBLIC", ...this.updateOf(table, events), view: table.host.publicView() });
+    return frameOf({ type: "CUP_TABLE_PUBLIC", ...this.updateOf(table, events), view: viewBeside(events, table.host.publicView()) });
   }
 
   // ---- watching ----

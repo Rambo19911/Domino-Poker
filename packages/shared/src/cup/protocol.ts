@@ -8,11 +8,17 @@
  * enough to draw the table; the events beside it only say what just happened,
  * for a screen that wants to animate it. There is no delta to apply and so no
  * gap to recover from: a connection that missed messages needs only the next.
+ *
+ * What people wear is the one thing not in every message: a message with events
+ * leaves it out, because it is large and does not change by play. The first
+ * message a connection is sent has no events, and neither has the one that
+ * tells of a change, so a client keeps the looks of the last message without.
  */
 import { z } from "zod";
 
 import { maxIdentifierLength } from "../clientMessages.js";
 import { cupTableReplyCodeSchema } from "../errors.js";
+import { publicLoadoutSchema } from "../loadout.js";
 import type { MatchResult } from "./table.js";
 
 /** What a client names in HELLO `capabilities` to be sent cup messages. */
@@ -97,6 +103,8 @@ const seat = z.discriminatedUnion("kind", [
     displayName: z.string(),
     /** A preset avatar id, or `custom:<userId>:<version>` for an uploaded picture. */
     avatar: z.string(),
+    /** What the person wears; left out of a message with events. */
+    loadout: publicLoadoutSchema.optional().catch(undefined),
     control: z.enum(["player", "autopilot"]),
     presence: z.enum(["online", "offline"])
   }),

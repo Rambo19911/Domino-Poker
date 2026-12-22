@@ -1,3 +1,4 @@
+import type { ListLook } from "@domino-poker/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { LeaderboardEntryRecord, RankSnapshotRecord } from "../../src/auth/AuthStore.js";
@@ -196,5 +197,44 @@ describe("LeaderboardService", () => {
     const res = await svc.getResponse(null, 3);
     expect(store.leaderboardCalls).toBeGreaterThanOrEqual(3);
     expect(res.entries[0]).toMatchObject({ username: "user-late" });
+  });
+
+  describe("what the players of the list wear", () => {
+    const LOOK = { frame: "frame.brushed-steel" };
+    let asked: string[][];
+    let looks: Map<string, ListLook>;
+
+    beforeEach(() => {
+      asked = [];
+      looks = new Map([["a", LOOK], ["e", LOOK]]);
+      svc = new LeaderboardService({
+        store,
+        clock: () => now,
+        size: 3,
+        minGames: 10,
+        refreshMs: 30_000,
+        listLooks: async (userIds) => {
+          asked.push([...userIds]);
+          return looks;
+        }
+      });
+    });
+
+    it("is asked for once for the whole list, as it is built, and shown until it is built again", async () => {
+      const res = await svc.getResponse("a", 3);
+      expect(res.entries.map((entry) => entry.loadout)).toEqual([LOOK, undefined, undefined]);
+      expect(res.me).toMatchObject({ status: "ranked", entry: { loadout: LOOK } });
+      expect(asked).toEqual([["a", "b", "c"]]);
+
+      looks = new Map();
+      expect((await svc.getResponse(null, 3)).entries[0]?.loadout).toEqual(LOOK);
+      now += 30_000;
+      expect((await svc.getResponse(null, 3)).entries[0]?.loadout).toBeUndefined();
+    });
+
+    it("is there for the viewer's own row below the list too", async () => {
+      expect((await svc.getResponse("e", 3)).me).toMatchObject({ status: "ranked", entry: { rank: 5, loadout: LOOK } });
+      expect(asked).toEqual([["a", "b", "c"], ["e"]]);
+    });
   });
 });

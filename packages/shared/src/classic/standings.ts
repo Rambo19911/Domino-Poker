@@ -15,6 +15,8 @@
  */
 import { z } from "zod";
 
+import { listLookSchema } from "../loadout.js";
+
 /** J21: rated games before a person is on the leaderboard (as MP's `LEADERBOARD_MIN_GAMES`). */
 export const CLASSIC_LEADERBOARD_MIN_GAMES = 10;
 /** The most rows one leaderboard request returns, and how many it returns without `limit` (as MP's `LEADERBOARD_SIZE`). */
@@ -31,6 +33,8 @@ export const classicLeaderboardEntrySchema = z
     displayName: z.string().min(1),
     /** A preset id or `custom:<userId>:<version>`, as a Classic seat shows it. */
     avatar: z.string().min(1),
+    /** What the person wears; missing when it could not be read. */
+    loadout: listLookSchema.optional().catch(undefined),
     /** Rated games. */
     games: count.min(CLASSIC_LEADERBOARD_MIN_GAMES),
     /** Rated wins. */

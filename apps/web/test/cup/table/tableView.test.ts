@@ -30,6 +30,12 @@ describe("a cup table drawn by the multiplayer table", () => {
     expect([0, 1, 2, 3].map((index) => byGame(index).avatar)).toEqual(["custom:u-marta:1734567", undefined, "avatar-07", "avatar-12"]);
   });
 
+  it("hands on what each person wears; a bot, and a person the server says nothing of, have no look", () => {
+    const loadout = { frame: "frame.brushed-steel" };
+    const view = cupTableView(publicFrame({ seats: seatsOf({ 2: { loadout } }) }), { words: WORDS, moving: null, offset: 0, here: "live" });
+    expect([0, 1, 2, 3].map((index) => view.seats.find((seat) => seat.gameSeatIndex === index)!.loadout)).toEqual([undefined, undefined, loadout, undefined]);
+  });
+
   it("tells the multiplayer seat which seat the autopilot plays, as the multiplayer game says it, and a bot is a bot", () => {
     const view = cupTableView(seatFrame({ seats: seatsOf({ 2: { control: "autopilot" } }) }), { words: WORDS, moving: null, offset: 0, here: "live" });
     const byGame = (index: number) => view.seats.find((seat) => seat.gameSeatIndex === index)!;

@@ -84,7 +84,9 @@ const leaderboard = isAuthStore(storage)
       clock,
       size: config.leaderboardSize,
       minGames: config.leaderboardMinGames,
-      refreshMs: config.leaderboardRefreshMs
+      refreshMs: config.leaderboardRefreshMs,
+      // The looks are built further down; no list is asked for before the server listens.
+      listLooks: async (userIds) => (await loadouts?.listLooks(userIds)) ?? new Map()
     })
   : undefined;
 // Fāze 3: kontu MP iznākumu reģistrētājs (atsevišķs no player_stats; server-authoritative).
@@ -515,7 +517,9 @@ const cupModule = mountCup({
   trustProxy: config.trustProxy,
   createScheduler: () => new SystemTurnTimerScheduler({ clock }),
   pace: { botPaceMs: config.botPaceMs, trickPauseMs: config.trickPauseMs },
-  ...(filterChatText ? { chatFilter: filterChatText } : {})
+  ...(filterChatText ? { chatFilter: filterChatText } : {}),
+  loadoutOf: (link) => gateway.getSeatProfile(link.clientId)?.loadout,
+  listLooks: loadouts?.listLooks
 });
 // The cup's tables and live topics reach their players through the gateway, which knows them only as an extension.
 if (cupModule) {
@@ -540,6 +544,7 @@ const classicModule = mountClassic({
     const profile = link.userId === undefined ? undefined : gateway.getSeatProfile(link.clientId);
     return { avatar: profile?.avatar ?? null, loadout: profile?.loadout };
   },
+  listLooks: loadouts?.listLooks,
   webOrigins: config.webOrigins,
   dev: config.nodeEnv !== "production",
   trustProxy: config.trustProxy

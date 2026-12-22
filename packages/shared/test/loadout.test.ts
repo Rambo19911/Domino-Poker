@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   checkLoadout,
   cleanLoadout,
+  listLook,
+  listLookSchema,
   publicLoadoutSchema,
   vaultLevel,
   vaultString
@@ -130,5 +132,20 @@ describe("the vault", () => {
     for (const vault of [undefined, "", "333", "3".repeat(29), "9".repeat(28)]) {
       expect(vaultLevel(vault, { side1: 0, side2: 0 })).toBe(0);
     }
+  });
+});
+
+describe("the look in a list", () => {
+  it("is the frame, the title and the plate, and nothing else of what a player wears", () => {
+    expect(listLook({ ...everyPlace, vault: "3".repeat(28) })).toEqual({
+      frame: everyPlace.frame,
+      title: everyPlace.title,
+      plate: everyPlace.plate
+    });
+    expect(listLook({ back: everyPlace.back })).toEqual({});
+  });
+
+  it("reads one bad field as missing and keeps the rest", () => {
+    expect(listLookSchema.parse({ frame: 7, title: "title.of-tomorrow", plate: everyPlace.plate })).toEqual({ plate: everyPlace.plate });
   });
 });

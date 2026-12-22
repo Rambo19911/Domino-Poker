@@ -2,6 +2,7 @@ import { cup, maxIdentifierLength } from "@domino-poker/shared";
 
 import type { ExtensionLink } from "../net/GatewayExtension.js";
 import { createTokenBucket, takeToken, type TokenBucket } from "../net/tokenBucket.js";
+import type { ListLooks } from "../store/LoadoutService.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 import type { CupStore } from "./CupStore.js";
 import { failureKind } from "./failureKind.js";
@@ -54,6 +55,8 @@ export interface CupLiveDeps {
   readonly balance: (userId: string) => Promise<number>;
   /** The live tables of a cup on this server. */
   readonly tables: { publicViews(cupId: string): readonly { readonly view: cup.PublicTableView; readonly watchers: number }[] };
+  /** What the champions wear; without it no row says. */
+  readonly listLooks?: ListLooks | undefined;
   readonly clock: Clock;
   readonly log?: (line: string) => void;
   /** Runs the next step of the snapshot queue; `setImmediate` unless a test steps it. */
@@ -374,12 +377,17 @@ export class CupLive {
     }
   }
 
-  /** The champions change only when a cup is paid: they are read again when the last cup that is over changes. */
+  /**
+   * The champions change only when a cup is paid: they are read again when the last cup that is over changes.
+   * What they wear changes any day, so it is asked for each time.
+   */
   private async championRows(): Promise<readonly cup.ChampionRow[]> {
     const key = this.lastId ?? "";
     if (this.champions?.key !== key) {
       this.champions = { key, rows: await this.deps.rows.champions(cup.CHAMPIONS_LIMIT) };
     }
-    return this.champions.rows;
+    const { rows } = this.champions;
+    const looks = await this.deps.listLooks?.(rows.map((row) => row.u));
+    return rows.map((row) => ({ ...row, loadout: looks?.get(row.u) }));
   }
 }
