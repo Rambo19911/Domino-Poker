@@ -5,6 +5,8 @@ import { shuffleMultiplayerDominoSet } from "@domino-poker/core/multiplayer";
 import { describe, expect, it } from "vitest";
 
 import { dealSeed, drawKey, firstDealer, hmacSha256, lightningSeed, seedCommitment, tieKey } from "../../src/cup/seed.js";
+import type { PublicKey } from "../../src/avatarCatalog.js";
+import { keyOf } from "./keys.js";
 
 const hex = (bytes: Uint8Array): string => Buffer.from(bytes).toString("hex");
 const ascii = (text: string): Uint8Array => Uint8Array.from(Buffer.from(text, "ascii"));
@@ -85,35 +87,35 @@ describe("cup derivations from the MasterSeed", () => {
   const seed = pattern(32, 1);
   const otherSeed = pattern(32, 2);
 
-  it("draw key is HMAC-SHA256(seed, 'draw|<stage>|<userId>') in lowercase hex", () => {
-    expect(drawKey(seed, 0, "user-17")).toBe(nodeHmac(seed, "draw|0|user-17"));
-    expect(drawKey(seed, 3, "user-17")).toBe(nodeHmac(seed, "draw|3|user-17"));
-    expect(drawKey(seed, 0, "user-17")).toMatch(/^[0-9a-f]{64}$/);
+  it("draw key is HMAC-SHA256(seed, 'draw|<stage>|<public key>') in lowercase hex", () => {
+    expect(drawKey(seed, 0, keyOf("user-17"))).toBe(nodeHmac(seed, `draw|0|${keyOf("user-17")}`));
+    expect(drawKey(seed, 3, keyOf("user-17"))).toBe(nodeHmac(seed, `draw|3|${keyOf("user-17")}`));
+    expect(drawKey(seed, 0, keyOf("user-17"))).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("tie key is HMAC-SHA256(seed, 'tie|<stage>|<table>|<userId>')", () => {
-    expect(tieKey(seed, 1, 39, "user-17")).toBe(nodeHmac(seed, "tie|1|39|user-17"));
+  it("tie key is HMAC-SHA256(seed, 'tie|<stage>|<table>|<public key>')", () => {
+    expect(tieKey(seed, 1, 39, keyOf("user-17"))).toBe(nodeHmac(seed, `tie|1|39|${keyOf("user-17")}`));
   });
 
   it("deal seed is HMAC-SHA256(seed, 'deal|<stage>|<table>|<round>|<dealAttempt>')", () => {
     expect(dealSeed(seed, 2, 7, 3, 0)).toBe(nodeHmac(seed, "deal|2|7|3|0"));
   });
 
-  it("encodes a user id as UTF-8, so anyone can recompute it with a standard tool", () => {
-    expect(drawKey(seed, 0, "lietotājs-ž")).toBe(nodeHmac(seed, "draw|0|lietotājs-ž"));
+  it("encodes its text as UTF-8, so anyone can recompute it with a standard tool", () => {
+    expect(drawKey(seed, 0, "lietotājs-ž" as PublicKey)).toBe(nodeHmac(seed, "draw|0|lietotājs-ž"));
   });
 
   it("changes with every input, and with the seed", () => {
     const keys = [
-      drawKey(seed, 0, "a"),
-      drawKey(seed, 1, "a"),
-      drawKey(seed, 0, "b"),
-      drawKey(otherSeed, 0, "a"),
-      tieKey(seed, 0, 1, "a"),
-      tieKey(seed, 0, 2, "a"),
-      tieKey(seed, 1, 1, "a"),
-      tieKey(seed, 0, 1, "b"),
-      tieKey(otherSeed, 0, 1, "a"),
+      drawKey(seed, 0, keyOf("a")),
+      drawKey(seed, 1, keyOf("a")),
+      drawKey(seed, 0, keyOf("b")),
+      drawKey(otherSeed, 0, keyOf("a")),
+      tieKey(seed, 0, 1, keyOf("a")),
+      tieKey(seed, 0, 2, keyOf("a")),
+      tieKey(seed, 1, 1, keyOf("a")),
+      tieKey(seed, 0, 1, keyOf("b")),
+      tieKey(otherSeed, 0, 1, keyOf("a")),
       dealSeed(seed, 0, 1, 1, 0),
       dealSeed(seed, 1, 1, 1, 0),
       dealSeed(seed, 0, 2, 1, 0),
@@ -125,7 +127,7 @@ describe("cup derivations from the MasterSeed", () => {
   });
 
   it("keeps fields apart: digits cannot move from one number to the next", () => {
-    expect(tieKey(seed, 1, 23, "a")).not.toBe(tieKey(seed, 12, 3, "a"));
+    expect(tieKey(seed, 1, 23, keyOf("a"))).not.toBe(tieKey(seed, 12, 3, keyOf("a")));
     expect(dealSeed(seed, 1, 23, 1, 0)).not.toBe(dealSeed(seed, 12, 3, 1, 0));
   });
 

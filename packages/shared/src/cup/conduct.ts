@@ -5,7 +5,7 @@
  * reads, asks here, and writes what it is told inside one transaction.
  */
 import { CUP_CONFIG } from "./config.js";
-import { draw, type SeatNo, type Table } from "./draw.js";
+import { draw, type KeyedPlayer, type SeatNo, type Table } from "./draw.js";
 import type { CancelReason } from "./lifecycle.js";
 import { plan, type Stage, type StageRule } from "./plan.js";
 import { advancers, rankTable, type AdvanceRule, type RankedSeat, type SeatResult, type Standing, type TableResult } from "./rank.js";
@@ -33,8 +33,7 @@ export interface StageDraw {
 }
 
 /** An entry that holds a place as the cup starts. */
-export interface StartEntry {
-  readonly userId: string;
+export interface StartEntry extends KeyedPlayer {
   readonly state: "registered" | "checked_in";
   /** The account's name at this instant: the one the cup shows from here on. */
   readonly name: string;
@@ -63,11 +62,8 @@ export interface SeatScore extends SeatPoints {
   readonly place: number | null;
 }
 
-/** One seat of a finished stage, as the database keeps it. `userId` is `null` for a bot. */
-export interface SeatRow extends SeatPoints {
-  readonly tableNo: number;
-  readonly userId: string | null;
-}
+/** One seat of a finished stage, as the database keeps it, with the public key of the person in it. `userId` is `null` for a bot. */
+export type SeatRow = SeatPoints & { readonly tableNo: number } & (KeyedPlayer | { readonly userId: null });
 
 export type StageEndDecision =
   | {
@@ -136,7 +132,7 @@ export function decideStart(input: {
     noShows,
     players: field.map(({ userId, name }) => ({ userId, displayName: name })),
     stages,
-    draw: drawAt(seed, stages[0]!, field.map((entry) => entry.userId), now)
+    draw: drawAt(seed, stages[0]!, field, now)
   };
 }
 
@@ -178,12 +174,13 @@ export function decideStageEnd(input: {
     throw new Error(`Stage ${stage.index} is not the final and has no stage after it.`);
   }
   const outcome = advancers(advanceRule(stage.index, stage.rule, stage.lucky), tables);
+  const through = new Set(outcome.advancers.map((advancer) => advancer.userId));
   return {
     kind: "advance",
     stage: stage.index,
     advancers: outcome.advancers,
     eliminated: outcome.eliminated,
-    draw: drawAt(seed, next, outcome.advancers.map((advancer) => advancer.userId), now)
+    draw: drawAt(seed, next, seats.filter((row) => row.userId !== null).filter((player) => through.has(player.userId)), now)
   };
 }
 
@@ -215,8 +212,8 @@ export function invariantProblem(stage: StageRow, counts: CupCounts): string | u
 }
 
 /** The draw of `stage` made at `now`: its tables count down from the draw for one gap, then play. */
-function drawAt(seed: MasterSeed, stage: StageRow, userIds: readonly string[], now: number): StageDraw {
-  return { stage: stage.index, startsAt: now + CUP_CONFIG.gapMs, tables: draw(seed, stage, userIds) };
+function drawAt(seed: MasterSeed, stage: StageRow, players: readonly KeyedPlayer[], now: number): StageDraw {
+  return { stage: stage.index, startsAt: now + CUP_CONFIG.gapMs, tables: draw(seed, stage, players) };
 }
 
 function advanceRule(index: number, rule: Exclude<StageRule, "final">, lucky: number): AdvanceRule {
@@ -226,10 +223,13 @@ function advanceRule(index: number, rule: Exclude<StageRule, "final">, lucky: nu
 /** The seats of a stage as `rankTable` and `advancers` take them: by table, each person with the tie key of the seat. */
 function tableResults(seed: MasterSeed, stage: number, seats: readonly SeatRow[]): TableResult[] {
   const byTable = new Map<number, SeatResult[]>();
-  for (const { tableNo, seat, userId, points, exactBids, lastRoundPoints } of seats) {
+  for (const row of seats) {
+    const { tableNo, seat, points, exactBids, lastRoundPoints } = row;
     const score = { seat, points, exactBids, lastRoundPoints };
     const result: SeatResult =
-      userId === null ? { kind: "filler", ...score } : { kind: "user", userId, ...score, tieKey: tieKey(seed, stage, tableNo, userId) };
+      row.userId === null
+        ? { kind: "filler", ...score }
+        : { kind: "user", userId: row.userId, ...score, tieKey: tieKey(seed, stage, tableNo, row.publicKey) };
     byTable.set(tableNo, [...(byTable.get(tableNo) ?? []), result]);
   }
   return [...byTable].map(([tableNo, results]) => ({ tableNo, seats: results }));

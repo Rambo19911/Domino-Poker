@@ -160,6 +160,10 @@ describe("what a cup table refuses to be opened with", () => {
     expect(open((input) => ({ ...input, avatars: { ...input.avatars, dan: "" } }))).toThrow("no avatar");
   });
 
+  it("a person without a public key", () => {
+    expect(open((input) => ({ ...input, publicKeys: { ...input.publicKeys, dan: undefined } }))).toThrow("no public key");
+  });
+
   it("a bot after the heats", () => {
     expect(open(() => inputOf({ people: ["ann", "ben", "cid", null], stage: 1 }))).toThrow("only in the heats");
     expect(open(() => inputOf({ people: ["ann", "ben", "cid", null], stage: 0 }))).not.toThrow();

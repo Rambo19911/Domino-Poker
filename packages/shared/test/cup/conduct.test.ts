@@ -2,6 +2,7 @@ import { createSeededRng } from "@domino-poker/core/multiplayer";
 import { describe, expect, it } from "vitest";
 
 import { cup } from "../../src/index.js";
+import { keyed, keyOf } from "./keys.js";
 
 /**
  * The conductor's decisions, asked the way the server asks them: the rows of the
@@ -17,9 +18,9 @@ const FIELDS = [9, 12, 13, 16, 17, 64, 65, 100, 256];
 
 const ids = (n: number, prefix = "u"): string[] => Array.from({ length: n }, (_unused, index) => `${prefix}${index + 1}`);
 const checkedIn = (userIds: readonly string[]): cup.StartEntry[] =>
-  userIds.map((userId) => ({ userId, state: "checked_in", name: `${userId.toUpperCase()}!` }));
+  keyed(userIds).map(({ userId, publicKey }) => ({ userId, publicKey, state: "checked_in", name: `${userId.toUpperCase()}!` }));
 const registered = (userIds: readonly string[]): cup.StartEntry[] =>
-  userIds.map((userId) => ({ userId, state: "registered", name: `${userId} (late)` }));
+  keyed(userIds).map(({ userId, publicKey }) => ({ userId, publicKey, state: "registered", name: `${userId} (late)` }));
 
 function started(entries: readonly cup.StartEntry[], seed = SEED, now = NOW): Extract<cup.StartDecision, { kind: "run" }> {
   const decision = cup.decideStart({ seed, entries, now });
@@ -40,7 +41,7 @@ function seatRows(
     table.seats.map((seat) => ({
       tableNo: table.tableNo,
       seat: seat.seat,
-      userId: seat.kind === "user" ? seat.userId : null,
+      ...(seat.kind === "user" ? { userId: seat.userId, publicKey: keyOf(seat.userId) } : { userId: null }),
       exactBids: 0,
       lastRoundPoints: 0,
       ...score(seat, table.tableNo)
@@ -74,7 +75,7 @@ describe("decideStart: the start of a cup", () => {
       { index: 0, rule: "heats", players: 9, tables: 3, lucky: 1, rounds: 7 },
       { index: 1, rule: "final", players: 4, tables: 1, lucky: 0, rounds: 40 }
     ]);
-    expect(decision.draw).toEqual({ stage: 0, startsAt: NOW + 60_000, tables: cup.draw(SEED, cup.plan(9)[0]!, field) });
+    expect(decision.draw).toEqual({ stage: 0, startsAt: NOW + 60_000, tables: cup.draw(SEED, cup.plan(9)[0]!, keyed(field)) });
     expect(decision.draw.tables.flatMap(peopleAt).sort()).toEqual([...field].sort());
   });
 
@@ -136,10 +137,10 @@ describe("stageRow", () => {
 describe("seatScores: what a finished match writes on its seats", () => {
   it("is in seat order, with a person's place and none for a bot", () => {
     const seats: cup.SeatResult[] = [
-      { kind: "user", seat: 0, userId: "ann", points: 10, exactBids: 1, lastRoundPoints: 5, tieKey: cup.tieKey(SEED, 0, 1, "ann") },
+      { kind: "user", seat: 0, userId: "ann", points: 10, exactBids: 1, lastRoundPoints: 5, tieKey: cup.tieKey(SEED, 0, 1, keyOf("ann")) },
       { kind: "filler", seat: 1, points: 90, exactBids: 4, lastRoundPoints: -5 },
-      { kind: "user", seat: 2, userId: "cid", points: 40, exactBids: 2, lastRoundPoints: 15, tieKey: cup.tieKey(SEED, 0, 1, "cid") },
-      { kind: "user", seat: 3, userId: "dan", points: -20, exactBids: 0, lastRoundPoints: 0, tieKey: cup.tieKey(SEED, 0, 1, "dan") }
+      { kind: "user", seat: 2, userId: "cid", points: 40, exactBids: 2, lastRoundPoints: 15, tieKey: cup.tieKey(SEED, 0, 1, keyOf("cid")) },
+      { kind: "user", seat: 3, userId: "dan", points: -20, exactBids: 0, lastRoundPoints: 0, tieKey: cup.tieKey(SEED, 0, 1, keyOf("dan")) }
     ];
 
     expect(cup.seatScores(cup.rankTable(seats))).toEqual([
@@ -180,7 +181,7 @@ describe("decideStageEnd: a stage whose tables are all complete", () => {
         { userId: drawn[2]![1], stage: 0, tableNo: 3, place: 2 },
         { userId: drawn[2]![2], stage: 0, tableNo: 3, place: 3 }
       ],
-      draw: { stage: 1, startsAt: NOW + 500_000 + GAP, tables: cup.draw(SEED, final, through) }
+      draw: { stage: 1, startsAt: NOW + 500_000 + GAP, tables: cup.draw(SEED, final, keyed(through)) }
     });
   });
 
@@ -205,7 +206,7 @@ describe("decideStageEnd: a stage whose tables are all complete", () => {
 
   it("a tie for a table's first place goes to more exact bids, then more points in the last round, then the smaller tie key", () => {
     const [a, b, c] = drawn[0] as [string, string, string];
-    const lot = [a, b].sort((x, y) => (cup.tieKey(SEED, 0, 1, x) < cup.tieKey(SEED, 0, 1, y) ? -1 : 1))[0]!;
+    const lot = [a, b].sort((x, y) => (cup.tieKey(SEED, 0, 1, keyOf(x)) < cup.tieKey(SEED, 0, 1, keyOf(y)) ? -1 : 1))[0]!;
     const winnerOfTable1 = (score: (userId: string) => { points: number; exactBids?: number; lastRoundPoints?: number }): string => {
       const seats = seatRows(nine.draw.tables, (seat, tableNo) =>
         seat.kind === "user" && tableNo === 1 ? score(seat.userId) : { points: seat.seat === 0 ? 20 : 0 }
@@ -220,13 +221,13 @@ describe("decideStageEnd: a stage whose tables are all complete", () => {
     expect(winnerOfTable1((userId) => ({ points: 50, exactBids: 2, lastRoundPoints: userId === a ? 15 : 10 }))).toBe(a);
     expect(winnerOfTable1((userId) => ({ points: userId === c ? 49 : 50 }))).toBe(lot);
     // The key is the cup's: another seed may draw the other way, and the stage and table are part of it.
-    expect(cup.tieKey(SEED, 0, 1, a)).not.toBe(cup.tieKey(SEED, 1, 1, a));
+    expect(cup.tieKey(SEED, 0, 1, keyOf(a))).not.toBe(cup.tieKey(SEED, 1, 1, keyOf(a)));
   });
 
   it("a tie between runners-up for the last lucky place goes to the smaller tie key of their own tables", () => {
     // Every table: seat 0 wins with 90, seats 1 and 2 follow with 60 and 30: three runners-up level on everything.
     const seats = seatRows(nine.draw.tables, (seat) => ({ points: 90 - 30 * seat.seat, exactBids: 2, lastRoundPoints: 5 }));
-    const runnersUp = drawn.map((people, index) => ({ userId: people[1]!, key: cup.tieKey(SEED, 0, index + 1, people[1]!) }));
+    const runnersUp = drawn.map((people, index) => ({ userId: people[1]!, key: cup.tieKey(SEED, 0, index + 1, keyOf(people[1]!)) }));
     const lucky = [...runnersUp].sort((x, y) => (x.key < y.key ? -1 : 1))[0]!.userId;
 
     const decision = cup.decideStageEnd({ seed: SEED, stage: heats, next: final, seats, now: NOW });
@@ -242,7 +243,7 @@ describe("decideStageEnd: a stage whose tables are all complete", () => {
   ])("a %s stage sends on %i from every table", (rule, fromEach) => {
     const stage: cup.StageRow = { index: 1, rule, players: 16, tables: 4, lucky: 0, rounds: 20 };
     const next: cup.StageRow = { index: 2, rule: "final", players: 4 * fromEach, tables: fromEach, lucky: 0, rounds: 40 };
-    const tables = cup.draw(SEED, stage, ids(16));
+    const tables = cup.draw(SEED, stage, keyed(ids(16)));
     const seats = seatRows(tables, (seat) => ({ points: 10 * seat.seat }));
 
     const decision = cup.decideStageEnd({ seed: SEED, stage, next, seats, now: NOW });
@@ -257,7 +258,7 @@ describe("decideStageEnd: a stage whose tables are all complete", () => {
   });
 
   it("the final gives its four people the places 1 to 4, and draws nothing", () => {
-    const [table] = cup.draw(SEED, final, ["ann", "ben", "cid", "dan"]);
+    const [table] = cup.draw(SEED, final, keyed(["ann", "ben", "cid", "dan"]));
     const order = peopleAt(table!);
     const seats = seatRows([table!], (seat) => ({ points: [30, 80, -10, 55][seat.seat]! }));
 
@@ -274,9 +275,9 @@ describe("decideStageEnd: a stage whose tables are all complete", () => {
   });
 
   it("a final that is level on everything is placed by the tie keys of the final's own table", () => {
-    const [table] = cup.draw(SEED, final, ["ann", "ben", "cid", "dan"]);
+    const [table] = cup.draw(SEED, final, keyed(["ann", "ben", "cid", "dan"]));
     const seats = seatRows([table!], () => ({ points: 40, exactBids: 3, lastRoundPoints: 5 }));
-    const byKey = ["ann", "ben", "cid", "dan"].sort((x, y) => (cup.tieKey(SEED, 1, 1, x) < cup.tieKey(SEED, 1, 1, y) ? -1 : 1));
+    const byKey = ["ann", "ben", "cid", "dan"].sort((x, y) => (cup.tieKey(SEED, 1, 1, keyOf(x)) < cup.tieKey(SEED, 1, 1, keyOf(y)) ? -1 : 1));
 
     const decision = cup.decideStageEnd({ seed: SEED, stage: final, next: undefined, seats, now: NOW });
 
@@ -285,7 +286,7 @@ describe("decideStageEnd: a stage whose tables are all complete", () => {
 
   it("a bot in a final holds no place: three people take the places 1 to 3", () => {
     const stage = cup.stageRow(cup.plan(3)[0]!);
-    const [table] = cup.draw(SEED, stage, ["ann", "ben", "cid"]);
+    const [table] = cup.draw(SEED, stage, keyed(["ann", "ben", "cid"]));
     const seats = seatRows([table!], (seat) => ({ points: seat.kind === "filler" ? 999 : 10 * seat.seat }));
 
     const decision = cup.decideStageEnd({ seed: SEED, stage, next: undefined, seats, now: NOW });

@@ -521,6 +521,7 @@ export class CupConductor {
       masterSeed: stage.masterSeed,
       displayNames: table.displayNames,
       avatars: table.avatars,
+      publicKeys: table.publicKeys,
       dealAttempt: claimed.dealAttempt,
       rounds: stage.stage.rounds,
       ...(claimed.lightningSeats?.length ? { lightningSeats: claimed.lightningSeats } : {}),

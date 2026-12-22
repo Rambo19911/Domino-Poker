@@ -14,6 +14,7 @@ import type { CupTableInput } from "../../src/cup/CupTableHost.js";
 import { PostgresCupStore } from "../../src/cup/PostgresCupStore.js";
 import { attachWebSocketGateway } from "../../src/net/wsTransport.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
+import { storedPublicKey } from "../../src/storage/publicKey.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 import { NetWorld } from "../cup/netWorld.js";
 import { createTestSchema } from "../cup/pgSchema.js";
@@ -80,6 +81,8 @@ describe.skipIf(!(CLIENTS > 0 && DATABASE !== undefined))("load: the cup's live 
     const openStage = async (stage: number): Promise<cup.TableFact[]> => {
       const played = await store.live.played();
       const tables = played!.tables.filter((table) => table.stage === stage);
+      const keys = await schema.sql.query<{ id: string; public_key: string }>(`SELECT id, public_key FROM users`);
+      const publicKeys = Object.fromEntries(keys.rows.map((row) => [row.id, storedPublicKey(row.public_key)]));
       for (const table of tables) {
         const seats = table.seats.map((row, seat): cup.Seat => (row.userId === null ? { kind: "filler", seat: seat as cup.SeatNo } : { kind: "user", seat: seat as cup.SeatNo, userId: row.userId }));
         const input: CupTableInput = {
@@ -88,6 +91,7 @@ describe.skipIf(!(CLIENTS > 0 && DATABASE !== undefined))("load: the cup's live 
           masterSeed: SEED,
           displayNames: Object.fromEntries(seats.flatMap((seat) => (seat.kind === "user" ? [[seat.userId, `Player ${seat.userId}`]] : []))),
           avatars: Object.fromEntries(seats.flatMap((seat) => (seat.kind === "user" ? [[seat.userId, "avatar-01"]] : []))),
+          publicKeys,
           dealAttempt: 0,
           rounds: 7,
           startsAt: clock() + 60 * 60_000

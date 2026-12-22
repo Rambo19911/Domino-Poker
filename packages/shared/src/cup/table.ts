@@ -10,7 +10,7 @@ import type { PlayerSnapshot, PublicSnapshot } from "@domino-poker/core/multipla
 
 import type { PublicLoadout } from "../loadout.js";
 import type { Control, Presence, SeatControl } from "./control.js";
-import type { FillerSeat, SeatNo, UserSeat } from "./draw.js";
+import type { FillerSeat, KeyedPlayer, SeatNo, UserSeat } from "./draw.js";
 import { rankTable, type RankedSeat, type Score, type SeatResult } from "./rank.js";
 import { tieKey, type MasterSeed } from "./seed.js";
 
@@ -30,10 +30,11 @@ export interface TableKey {
  * draw, the account's avatar key (a preset id, or `custom:<userId>:<version>`
  * for an uploaded picture: the key the multiplayer seats carry), control,
  * presence and what the person wears, once that is known; a bot's seat has none
- * of them. The look is only shown: nothing of it is in a result.
+ * of them. The look is only shown: nothing of it is in a result. The public key
+ * is only for the tie key: no view shows it.
  */
 export type SeatAtTable =
-  | (UserSeat & {
+  | (UserSeat & KeyedPlayer & {
       readonly displayName: string;
       readonly avatar: string;
       readonly loadout?: PublicLoadout | undefined;
@@ -168,7 +169,7 @@ export function matchResult(input: {
   const seats = input.seats.map((seat): SeatResult => {
     const score = scoreOf(rounds, seat.seat);
     return seat.kind === "user"
-      ? { kind: "user", seat: seat.seat, userId: seat.userId, ...score, tieKey: tieKey(masterSeed, key.stage, key.tableNo, seat.userId) }
+      ? { kind: "user", seat: seat.seat, userId: seat.userId, ...score, tieKey: tieKey(masterSeed, key.stage, key.tableNo, seat.publicKey) }
       : { kind: "filler", seat: seat.seat, ...score };
   });
   return { cupId: key.cupId, stage: key.stage, tableNo: key.tableNo, rounds, seats, ranking: rankTable(seats) };

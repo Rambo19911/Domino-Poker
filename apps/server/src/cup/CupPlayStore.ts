@@ -1,4 +1,4 @@
-import type { cup } from "@domino-poker/shared";
+import type { cup, PublicKey } from "@domino-poker/shared";
 
 /**
  * What the database keeps of a cup that is played, as the conductor needs it:
@@ -12,6 +12,10 @@ import type { cup } from "@domino-poker/shared";
  * writes what `decide` says, counts what it wrote, and commits only if the
  * counts fit (`cup.invariantProblem`). Run again, or by a second process, it
  * finds the revision moved on and writes nothing.
+ *
+ * Everyone the seed puts in order comes with a public key, always the account's
+ * own row's: at the draw, at the table and at the end of the stage. An account
+ * that has none is given one before it is read, so a cup never waits for a key.
  *
  * The `MasterSeed` passes through here to the decisions and to the tables. It
  * is in no log line and in no error this store throws.
@@ -62,6 +66,8 @@ export interface TableToOpen {
   readonly displayNames: Readonly<Record<string, string>>;
   /** Each person's avatar key as it is now, by user id: not frozen, unlike the name. */
   readonly avatars: Readonly<Record<string, string>>;
+  /** Each person's public key, by user id. */
+  readonly publicKeys: Readonly<Record<string, PublicKey>>;
 }
 
 /** The stage a running cup is in: all its tables are opened with. */

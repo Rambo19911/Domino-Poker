@@ -2,6 +2,7 @@ import { avatarKey, cup } from "@domino-poker/shared";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
+import { storedPublicKey } from "../storage/publicKey.js";
 import {
   CupInvariantError,
   type ClaimedTable,
@@ -52,24 +53,27 @@ const leaseRow = z.object({ held: z.boolean(), owner: z.string().nullable(), ali
 const claimedRow = z.object({ deal_attempt: integer, state_json: z.string().nullable(), lightning_seats: z.array(seatNo).nullable() });
 const writtenRow = z.object({ written: z.boolean() });
 
+/** An account's key as it is read after `GIVE_KEYS_SQL`: never missing. */
+const publicKey = z.string().transform(storedPublicKey);
+
 const startEntryRow = z
-  .object({ user_id: z.string(), state: z.enum(["registered", "checked_in"]), username: z.string().min(1) })
-  .transform((row): cup.StartEntry => ({ userId: row.user_id, state: row.state, name: row.username }));
+  .object({ user_id: z.string(), public_key: publicKey, state: z.enum(["registered", "checked_in"]), username: z.string().min(1) })
+  .transform((row): cup.StartEntry => ({ userId: row.user_id, publicKey: row.public_key, state: row.state, name: row.username }));
 
 const seatRow = z
   .object({
     table_no: integer,
     seat: seatNo,
-    user_id: z.string().nullable(),
     points: integer,
     exact_bids: integer,
     last_round_points: integer
   })
+  .and(z.union([z.object({ user_id: z.null() }), z.object({ user_id: z.string(), public_key: publicKey })]))
   .transform(
     (row): cup.SeatRow => ({
       tableNo: row.table_no,
       seat: row.seat,
-      userId: row.user_id,
+      ...(row.user_id === null ? { userId: null } : { userId: row.user_id, publicKey: row.public_key }),
       points: row.points,
       exactBids: row.exact_bids,
       lastRoundPoints: row.last_round_points
@@ -95,7 +99,8 @@ const openRow = stageColumns.extend({
   user_id: z.string().nullable(),
   display_name: z.string().nullable(),
   avatar: z.string().nullable(),
-  avatar_version: integer.nullable()
+  avatar_version: integer.nullable(),
+  public_key: publicKey.nullable()
 });
 type OpenRow = z.infer<typeof openRow>;
 
@@ -116,6 +121,16 @@ const settlementRow = z.object({
 });
 
 const STAGE_COLUMNS = "idx, rule, players, tables, lucky, rounds";
+
+/**
+ * Gives a public key to every account of the cup that has none: one that the
+ * release before keys, back after a rollback, registered. A key that is there is
+ * never changed, so it can be run again. Inside a transition it comes after the
+ * cup's row is taken, in the order a deletion of an account takes the two.
+ */
+const GIVE_KEYS_SQL = `
+  UPDATE users u SET public_key = replace(gen_random_uuid()::text, '-', '')
+    FROM cup_entries e WHERE e.cup_id = $1 AND u.id = e.user_id AND u.public_key IS NULL`;
 
 export class PostgresCupPlayStore implements CupPlayStore {
   constructor(private readonly pool: Pool) {}
@@ -201,8 +216,9 @@ export class PostgresCupPlayStore implements CupPlayStore {
       if (guard.rowCount !== 1) {
         return undefined;
       }
+      await client.query(GIVE_KEYS_SQL, [cupId]);
       const entries = await client.query(
-        `SELECT e.user_id, e.state, u.username FROM cup_entries e JOIN users u ON u.id = e.user_id
+        `SELECT e.user_id, u.public_key, e.state, u.username FROM cup_entries e JOIN users u ON u.id = e.user_id
           WHERE e.cup_id = $1 AND e.state IN ('registered', 'checked_in') ORDER BY e.user_id`,
         [cupId]
       );
@@ -274,9 +290,11 @@ export class PostgresCupPlayStore implements CupPlayStore {
       );
       const ended = stageRow.parse(endedRow);
       const next = await client.query(`SELECT ${STAGE_COLUMNS} FROM cup_stages WHERE cup_id = $1 AND idx = $2`, [cupId, stage + 1]);
+      await client.query(GIVE_KEYS_SQL, [cupId]);
       const seats = await client.query(
-        `SELECT table_no, seat, user_id, points, exact_bids, last_round_points FROM cup_seats
-          WHERE cup_id = $1 AND stage_idx = $2 ORDER BY table_no, seat`,
+        `SELECT s.table_no, s.seat, s.user_id, u.public_key, s.points, s.exact_bids, s.last_round_points
+           FROM cup_seats s LEFT JOIN users u ON u.id = s.user_id
+          WHERE s.cup_id = $1 AND s.stage_idx = $2 ORDER BY s.table_no, s.seat`,
         [cupId, stage]
       );
       const decision = input.decide({
@@ -368,9 +386,10 @@ export class PostgresCupPlayStore implements CupPlayStore {
   }
 
   async stageToOpen(cupId: string): Promise<StageToOpen | undefined> {
+    await this.pool.query(GIVE_KEYS_SQL, [cupId]);
     const result = await this.pool.query(
       `SELECT c.seed, st.idx, st.rule, st.players, st.tables, st.lucky, st.rounds, st.started_at,
-              t.table_no, t.deal_attempt, s.seat, s.user_id, e.display_name, u.avatar, u.updated_at AS avatar_version
+              t.table_no, t.deal_attempt, s.seat, s.user_id, e.display_name, u.avatar, u.updated_at AS avatar_version, u.public_key
          FROM cups c
          JOIN cup_stages st ON st.cup_id = c.id AND st.idx = c.stage_idx
          JOIN cup_tables t ON t.cup_id = c.id AND t.stage_idx = st.idx
@@ -565,6 +584,7 @@ function tableToOpen(cupId: string, stage: number, rows: readonly OpenRow[]): Ta
     displayNames: Object.fromEntries(rows.flatMap((row) => (row.user_id !== null && row.display_name !== null ? [[row.user_id, row.display_name]] : []))),
     avatars: Object.fromEntries(
       rows.flatMap((row) => (row.user_id !== null && row.avatar !== null && row.avatar_version !== null ? [[row.user_id, avatarKey(row.user_id, row.avatar, row.avatar_version)]] : []))
-    )
+    ),
+    publicKeys: Object.fromEntries(rows.flatMap((row) => (row.user_id !== null && row.public_key !== null ? [[row.user_id, row.public_key]] : [])))
   };
 }

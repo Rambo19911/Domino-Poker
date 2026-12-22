@@ -3,13 +3,25 @@
  *
  * Players are ordered by their draw key (smallest first) and the tables are
  * filled in that order, table 1 first. The key depends only on the seed, the
- * stage and the user id, so the order players registered or were listed in
- * changes nothing, and anyone holding the published seed can redo the draw.
+ * stage and the player's public key, so the order players registered or were
+ * listed in changes nothing, and anyone holding the published seed can redo the
+ * draw without knowing an account's id.
  */
+import type { PublicKey } from "../avatarCatalog.js";
 import type { Stage } from "./plan.js";
 import { drawKey, type MasterSeed } from "./seed.js";
 
 export type SeatNo = 0 | 1 | 2 | 3;
+
+/**
+ * A person the seed puts in order: the account, which the cup goes by, and its
+ * public key, which the order is worked out from. The key never changes, so it
+ * is the same at the draw, at the table and at the end of the stage.
+ */
+export interface KeyedPlayer {
+  readonly userId: string;
+  readonly publicKey: PublicKey;
+}
 
 export interface UserSeat {
   readonly kind: "user";
@@ -34,8 +46,8 @@ export interface Table {
   readonly seats: readonly [Seat, Seat, Seat, Seat];
 }
 
-export function draw(seed: MasterSeed, stage: Pick<Stage, "index" | "tables">, userIds: readonly string[]): Table[] {
-  const ordered = inDrawOrder(seed, stage.index, userIds);
+export function draw(seed: MasterSeed, stage: Pick<Stage, "index" | "tables">, players: readonly KeyedPlayer[]): Table[] {
+  const ordered = inDrawOrder(seed, stage.index, players);
   const everyTable = Math.floor(ordered.length / stage.tables);
   const withOneMore = ordered.length % stage.tables;
   const tables: Table[] = [];
@@ -48,9 +60,9 @@ export function draw(seed: MasterSeed, stage: Pick<Stage, "index" | "tables">, u
   return tables;
 }
 
-function inDrawOrder(seed: MasterSeed, stage: number, userIds: readonly string[]): string[] {
-  return userIds
-    .map((userId) => ({ userId, key: drawKey(seed, stage, userId) }))
+function inDrawOrder(seed: MasterSeed, stage: number, players: readonly KeyedPlayer[]): string[] {
+  return players
+    .map(({ userId, publicKey }) => ({ userId, key: drawKey(seed, stage, publicKey) }))
     .sort((a, b) => (a.key < b.key ? -1 : 1))
     .map((entry) => entry.userId);
 }

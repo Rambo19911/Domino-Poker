@@ -24,14 +24,15 @@ import {
 } from "../../src/cup/protocol.js";
 import { PROTOCOL_VERSION } from "../../src/protocolVersion.js";
 import { matchResult, publicTableView, seatTableView, type RoundRecord, type SeatAtTable, type TableKey } from "../../src/cup/table.js";
+import { keyOf } from "./keys.js";
 
 const SEED = Uint8Array.from({ length: 32 }, (_, i) => (i * 29 + 3) & 0xff);
 const KEY: TableKey = { cupId: "cup-2026-W51", stage: 0, tableNo: 7 };
 
 const SEATS: readonly [SeatAtTable, SeatAtTable, SeatAtTable, SeatAtTable] = [
-  { kind: "user", seat: 0, userId: "ann", displayName: "Ann", avatar: "avatar-03", control: { control: "player", timeoutsInARow: 0 }, presence: "online" },
-  { kind: "user", seat: 1, userId: "ben", displayName: "Ben", avatar: "custom:ben:17", control: { control: "player", timeoutsInARow: 1 }, presence: "offline" },
-  { kind: "user", seat: 2, userId: "cid", displayName: "Cid", avatar: "avatar-01", control: { control: "player", timeoutsInARow: 0 }, presence: "offline" },
+  { kind: "user", seat: 0, userId: "ann", publicKey: keyOf("ann"), displayName: "Ann", avatar: "avatar-03", control: { control: "player", timeoutsInARow: 0 }, presence: "online" },
+  { kind: "user", seat: 1, userId: "ben", publicKey: keyOf("ben"), displayName: "Ben", avatar: "custom:ben:17", control: { control: "player", timeoutsInARow: 1 }, presence: "offline" },
+  { kind: "user", seat: 2, userId: "cid", publicKey: keyOf("cid"), displayName: "Cid", avatar: "avatar-01", control: { control: "player", timeoutsInARow: 0 }, presence: "offline" },
   { kind: "filler", seat: 3 }
 ];
 

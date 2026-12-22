@@ -6,14 +6,24 @@
  *
  *   HMAC-SHA256(key = seed bytes, message = UTF-8 of the fields joined by "|")
  *
- * shown as 64 lowercase hex characters. The numbers are plain decimals and the
- * only free text, the user id, is always the last field, so two different
- * inputs can never give the same message.
+ * shown as 64 lowercase hex characters. The messages of the draw and the ties:
+ *
+ *   draw|<stage>|<public key>            stages count from 0
+ *   tie|<stage>|<table>|<public key>     tables count from 1
+ *
+ * The public key is the player's 32 lowercase hex digits, which anyone may know.
+ * Cups drawn by release 8.6 and before have the account's id in its place, and
+ * nothing else differs: redo those with the id.
+ *
+ * The numbers are plain decimals and a key has no "|", so two different inputs
+ * can never give the same message.
  *
  * Runs in the browser too: no `node:crypto`. SHA-256 is the game's own
  * (`packages/core`), the same one that shuffles the tiles.
  */
 import { sha256 } from "@domino-poker/core/multiplayer";
+
+import type { PublicKey } from "../avatarCatalog.js";
 
 /** The cup's 32 random bytes. */
 export type MasterSeed = Uint8Array;
@@ -49,12 +59,12 @@ export function seedCommitment(seed: MasterSeed): string {
   return hex(sha256(seed));
 }
 
-export function drawKey(seed: MasterSeed, stage: number, userId: string): DrawKey {
-  return derive(seed, ["draw", stage, userId]);
+export function drawKey(seed: MasterSeed, stage: number, publicKey: PublicKey): DrawKey {
+  return derive(seed, ["draw", stage, publicKey]);
 }
 
-export function tieKey(seed: MasterSeed, stage: number, tableNo: number, userId: string): TieKey {
-  return derive(seed, ["tie", stage, tableNo, userId]);
+export function tieKey(seed: MasterSeed, stage: number, tableNo: number, publicKey: PublicKey): TieKey {
+  return derive(seed, ["tie", stage, tableNo, publicKey]);
 }
 
 /** `dealAttempt` grows when a round is dealt again after a crash. */

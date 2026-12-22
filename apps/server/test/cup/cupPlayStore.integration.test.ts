@@ -3,6 +3,7 @@ import { Client } from "pg";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CupInvariantError, type CupPlayStore, type StageEndFacts, type StartFacts } from "../../src/cup/CupPlayStore.js";
+import { keyedPlayers, publicKeyOf, publicKeysOf } from "./keys.js";
 import { describeIfPostgres } from "./pgSchema.js";
 import { CUP_ID, GAP, OPENS, PlayWorld, START } from "./playWorld.js";
 
@@ -91,7 +92,7 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
     ]);
     expect(await world.tables()).toEqual([1, 2, 3].map((tableNo) => ({ stage_idx: 0, table_no: tableNo, state: "seated", round_no: 0, deal_attempt: 0, completed_at: null })));
     // The draw can be made again from the seed alone.
-    expect(await world.drawn(0)).toEqual(cup.draw(SEED, { index: 0, tables: 3 }, field));
+    expect(await world.drawn(0)).toEqual(cup.draw(SEED, { index: 0, tables: 3 }, keyedPlayers(field)));
     expect((await world.seats()).every((row) => row.points === 0 && row.place === null && row.advanced === null)).toBe(true);
     expect(await world.entries()).toEqual([
       ...field.map((id) => ({ user_id: id, state: "playing", display_name: `Name of ${id}`, out_stage: null, final_place: null })),
@@ -336,7 +337,8 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
         table,
         dealAttempt: 0,
         displayNames: Object.fromEntries(table.seats.flatMap((seat) => (seat.kind === "user" ? [[seat.userId, `Name of ${seat.userId}`]] : []))),
-        avatars: Object.fromEntries(table.seats.flatMap((seat) => (seat.kind === "user" ? [[seat.userId, "avatar-01"]] : [])))
+        avatars: Object.fromEntries(table.seats.flatMap((seat) => (seat.kind === "user" ? [[seat.userId, "avatar-01"]] : []))),
+        publicKeys: publicKeysOf(table.seats.flatMap((seat) => (seat.kind === "user" ? [seat.userId] : [])))
       }))
     });
     expect(await play.stageToOpen("cup-2026-W50")).toBeUndefined();
@@ -436,7 +438,7 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
     if (decision?.kind !== "advance") throw new Error("not an advance");
     // Seat 0 of every table wins; the runners-up are level, so the lucky one is the tie key's.
     const winners = heats.map((table) => (table.seats[0] as cup.UserSeat).userId);
-    const runnersUp = heats.map((table) => ({ userId: (table.seats[1] as cup.UserSeat).userId, key: cup.tieKey(SEED, 0, table.tableNo, (table.seats[1] as cup.UserSeat).userId) }));
+    const runnersUp = heats.map((table) => ({ userId: (table.seats[1] as cup.UserSeat).userId, key: cup.tieKey(SEED, 0, table.tableNo, publicKeyOf((table.seats[1] as cup.UserSeat).userId)) }));
     const lucky = [...runnersUp].sort((a, b) => (a.key < b.key ? -1 : 1))[0]!.userId;
     const through = [...winners, lucky].sort();
     expect(decision.advancers.map((standing) => standing.userId).sort()).toEqual(through);
@@ -452,7 +454,7 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
     const entries = await world.entries();
     expect(entries.filter((row) => row.state === "playing").map((row) => row.user_id)).toEqual(through);
     expect(entries.filter((row) => row.state === "eliminated").map((row) => row.out_stage)).toEqual([0, 0, 0, 0, 0]);
-    expect(await world.drawn(1)).toEqual(cup.draw(SEED, { index: 1, tables: 1 }, through));
+    expect(await world.drawn(1)).toEqual(cup.draw(SEED, { index: 1, tables: 1 }, keyedPlayers(through)));
     expect(await world.tables(1)).toEqual([{ stage_idx: 1, table_no: 1, state: "seated", round_no: 0, deal_attempt: 0, completed_at: null }]);
     expect((await play.stageToOpen(CUP_ID))?.startsAt).toBe(ended + GAP);
   });

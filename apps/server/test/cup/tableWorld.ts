@@ -8,6 +8,7 @@ import {
   type CupTableUpdate
 } from "../../src/cup/CupTableHost.js";
 import { FakeClock } from "./fakeClock.js";
+import { publicKeysOf } from "./keys.js";
 
 /**
  * One cup table on a fake clock, driven the way the cup's manager will drive it:
@@ -87,6 +88,7 @@ export function inputOf(options: TableOptions = {}): CupTableInput {
     displayNames: Object.fromEntries(names.map((userId) => [userId, `${userId.toUpperCase()}!`])),
     // One uploaded picture among the presets: both kinds of key travel the same way.
     avatars: Object.fromEntries(names.map((userId) => [userId, userId === "ben" ? "custom:ben:7" : `avatar-${userId}`])),
+    publicKeys: publicKeysOf(names),
     dealAttempt: options.dealAttempt ?? 0,
     ...(options.lightningSeats !== undefined ? { lightningSeats: options.lightningSeats } : {}),
     // A test of a missing number must be able to pass `undefined` through.

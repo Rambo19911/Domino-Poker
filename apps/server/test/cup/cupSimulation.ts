@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { cup } from "@domino-poker/shared";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { keyedPlayers, publicKeyOf } from "./keys.js";
 import { keyOf, type Client, type TableMessage } from "./netWorld.js";
 import { describeIfPostgres } from "./pgSchema.js";
 import { Crash, CUP_ID, FEE, nameOf, PlayWorld, START, type SeatDbRow } from "./playWorld.js";
@@ -469,7 +470,7 @@ export const wholeCups = (part: Part) => describeIfPostgres(`Weekly Cup: whole c
       expect(seats.filter((row) => row.user_id === null).length).toBe(stage.tables * 4 - stage.players);
       if (stage.index > 0) expect(seats.filter((row) => row.user_id === null)).toEqual([]);
       // The draw can be made again from the seed and who came through.
-      expect(await world.drawn(stage.index)).toEqual(cup.draw(seed, stage, field));
+      expect(await world.drawn(stage.index)).toEqual(cup.draw(seed, stage, keyedPlayers(field)));
       // Every table played all its rounds and is complete.
       const tables = allTables.filter((row) => row.stage_idx === stage.index);
       expect(tables.map((row) => [row.state, row.round_no])).toEqual(Array.from({ length: stage.tables }, () => ["complete", stage.rounds]));
@@ -667,5 +668,5 @@ function resultOf(seed: cup.MasterSeed, row: SeatDbRow): cup.SeatResult {
   const score = { seat: row.seat as cup.SeatNo, points: row.points, exactBids: row.exact_bids, lastRoundPoints: row.last_round_points };
   return row.user_id === null
     ? { kind: "filler", ...score }
-    : { kind: "user", userId: row.user_id, ...score, tieKey: cup.tieKey(seed, row.stage_idx, row.table_no, row.user_id) };
+    : { kind: "user", userId: row.user_id, ...score, tieKey: cup.tieKey(seed, row.stage_idx, row.table_no, publicKeyOf(row.user_id)) };
 }

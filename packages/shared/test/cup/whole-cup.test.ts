@@ -2,6 +2,7 @@ import { createSeededRng } from "@domino-poker/core/multiplayer";
 import { describe, expect, it } from "vitest";
 
 import { cup } from "../../src/index.js";
+import { keyed, keyOf } from "./keys.js";
 
 /**
  * Whole cups, played through the package's public entry the way the server will:
@@ -36,13 +37,13 @@ function playCup(n: number, seed: cup.MasterSeed, scoreRun: number): PlayedCup {
   const stages: PlayedStage[] = [];
   let entered = fieldOf(n);
   for (const stage of cup.plan(n)) {
-    const tables = cup.draw(seed, stage, entered);
+    const tables = cup.draw(seed, stage, keyed(entered));
     const results = tables.map((table) => ({
       tableNo: table.tableNo,
       seats: table.seats.map((seat): cup.SeatResult => {
         const score = { points: 5 * pick(6), exactBids: pick(3), lastRoundPoints: 5 * pick(3) };
         return seat.kind === "user"
-          ? { ...seat, ...score, tieKey: cup.tieKey(seed, stage.index, table.tableNo, seat.userId) }
+          ? { ...seat, ...score, tieKey: cup.tieKey(seed, stage.index, table.tableNo, keyOf(seat.userId)) }
           : { ...seat, ...score };
       })
     }));

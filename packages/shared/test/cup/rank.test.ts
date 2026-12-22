@@ -10,6 +10,7 @@ import {
   type TableResult
 } from "../../src/cup/rank.js";
 import { tieKey } from "../../src/cup/seed.js";
+import { keyOf } from "./keys.js";
 
 const SEED = Uint8Array.from({ length: 32 }, (_, i) => (i * 13 + 5) & 0xff);
 const STAGE = 0;
@@ -17,7 +18,7 @@ const STAGE = 0;
 type Score = readonly [points: number, exactBids: number, lastRoundPoints: number];
 
 function person(tableNo: number, seat: SeatNo, userId: string, [points, exactBids, lastRoundPoints]: Score): SeatResult {
-  return { kind: "user", seat, userId, points, exactBids, lastRoundPoints, tieKey: tieKey(SEED, STAGE, tableNo, userId) };
+  return { kind: "user", seat, userId, points, exactBids, lastRoundPoints, tieKey: tieKey(SEED, STAGE, tableNo, keyOf(userId)) };
 }
 
 function bot(seat: SeatNo, [points, exactBids, lastRoundPoints]: Score): SeatResult {
@@ -36,14 +37,14 @@ function table(tableNo: number, rows: ReadonlyArray<readonly [string, ...Score]>
 
 /** Two user ids for one table, the first holding the smaller (winning) tie key. */
 function tiePair(tableNo: number, a: string, b: string): [winner: string, loser: string] {
-  return tieKey(SEED, STAGE, tableNo, a) < tieKey(SEED, STAGE, tableNo, b) ? [a, b] : [b, a];
+  return tieKey(SEED, STAGE, tableNo, keyOf(a)) < tieKey(SEED, STAGE, tableNo, keyOf(b)) ? [a, b] : [b, a];
 }
 
 /** One user id at each of two tables, the first holding the smaller tie key. */
 function tiePairAcrossTables(): [winner: readonly [number, string], loser: readonly [number, string]] {
   const a = [1, "ann"] as const;
   const b = [2, "ben"] as const;
-  return tieKey(SEED, STAGE, 1, "ann") < tieKey(SEED, STAGE, 2, "ben") ? [a, b] : [b, a];
+  return tieKey(SEED, STAGE, 1, keyOf("ann")) < tieKey(SEED, STAGE, 2, keyOf("ben")) ? [a, b] : [b, a];
 }
 
 const shown = (seats: ReturnType<typeof rankTable>): string[] =>
@@ -106,7 +107,7 @@ describe("rankTable: the tie chain, one step at a time", () => {
 
   it("orders four fully tied players by tie key alone, however they are listed", () => {
     const names = ["ann", "ben", "cid", "dan"];
-    const byKey = [...names].sort((a, b) => (tieKey(SEED, STAGE, 1, a) < tieKey(SEED, STAGE, 1, b) ? -1 : 1));
+    const byKey = [...names].sort((a, b) => (tieKey(SEED, STAGE, 1, keyOf(a)) < tieKey(SEED, STAGE, 1, keyOf(b)) ? -1 : 1));
     const seats = table(1, names.map((name) => [name, 40, 1, 10] as const)).seats;
     const expected = byKey.map((name, i) => `${i + 1}:${name}`);
 

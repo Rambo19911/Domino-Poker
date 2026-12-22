@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { OPEN_RETRY_MS, TABLE_WRITE_RETRY_MS } from "../../src/cup/CupConductor.js";
 import { CupInvariantError } from "../../src/cup/CupPlayStore.js";
 import { WAKE_INTERVAL_MS } from "../../src/cup/mountCup.js";
+import { keyedPlayers, publicKeysOf } from "./keys.js";
 import type { Client } from "./netWorld.js";
 import { describeIfPostgres } from "./pgSchema.js";
 import { CUP_ID, FEE, GAP, nameOf, PlayWorld, START, type PlayWorldOptions } from "./playWorld.js";
@@ -65,7 +66,7 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
     expect(await world.cup()).toMatchObject({ state: "running", stage_idx: 0, field_size: 9 });
     const seed = await world.seed();
     const drawn = await world.drawn(0);
-    expect(drawn).toEqual(cup.draw(seed, { index: 0, tables: 3 }, present));
+    expect(drawn).toEqual(cup.draw(seed, { index: 0, tables: 3 }, keyedPlayers(present)));
     expect(world.opened).toEqual(
       drawn.map((table) => ({
         at: START,
@@ -76,6 +77,7 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
           masterSeed: seed,
           displayNames: Object.fromEntries(table.seats.flatMap((seat) => (seat.kind === "user" ? [[seat.userId, nameOf(seat.userId)]] : []))),
           avatars: Object.fromEntries(table.seats.flatMap((seat) => (seat.kind === "user" ? [[seat.userId, "avatar-01"]] : []))),
+          publicKeys: publicKeysOf(table.seats.flatMap((seat) => (seat.kind === "user" ? [seat.userId] : []))),
           dealAttempt: 1,
           rounds: 7,
           startsAt: START + GAP
@@ -307,6 +309,7 @@ describeIfPostgres("Weekly Cup: the conductor (real PostgreSQL, real tables, fak
           masterSeed: await world.seed(),
           displayNames: Object.fromEntries([...finalists].sort().map((userId) => [userId, nameOf(userId)])),
           avatars: Object.fromEntries([...finalists].sort().map((userId) => [userId, "avatar-01"])),
+          publicKeys: publicKeysOf(finalists),
           dealAttempt: 1,
           rounds: 40,
           startsAt: endedAt + GAP

@@ -42,7 +42,7 @@ function secretsOf(input: CupTableInput): Secrets {
   const dealSeeds = Array.from({ length: input.rounds }, (_, index) => index + 1).flatMap((round) =>
     Array.from({ length: input.dealAttempt + 2 }, (_, attempt) => cup.dealSeed(input.masterSeed, stage, tableNo, round, attempt))
   );
-  const tieKeys = seats.flatMap((seat) => (seat.kind === "user" ? [cup.tieKey(input.masterSeed, stage, tableNo, seat.userId)] : []));
+  const tieKeys = seats.flatMap((seat) => (seat.kind === "user" ? [cup.tieKey(input.masterSeed, stage, tableNo, input.publicKeys[seat.userId]!)] : []));
   const derived = [hex(input.masterSeed), ...dealSeeds, ...tieKeys];
   for (const value of derived) {
     // The short cut in `hiddenFrom` rests on this.

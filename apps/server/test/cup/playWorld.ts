@@ -14,6 +14,7 @@ import { startWakeLoop, type WakeLoop } from "../../src/cup/wakeLoop.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import type { LightningOwners } from "../../src/store/lightning.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
+import { publicKeyOf } from "./keys.js";
 import { NetWorld } from "./netWorld.js";
 import { createTestSchema, type TestSchema } from "./pgSchema.js";
 import { CUP_ID, FEE, OPENS, START, WEDNESDAY } from "./world.js";
@@ -526,6 +527,7 @@ export class PlayWorld {
         })
       );
     }
+    await this.schema.sql.query(`UPDATE users SET public_key = u.key FROM UNNEST($1::text[], $2::text[]) AS u(id, key) WHERE users.id = u.id`, [ids, ids.map(publicKeyOf)]);
     return ids;
   }
 
@@ -558,9 +560,9 @@ export class PlayWorld {
     const absent = Array.from({ length: registered }, (_unused, index) => `r${String(index + 1).padStart(3, "0")}`);
     const all = [...present, ...absent];
     await this.schema.sql.query(
-      `INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at)
-       SELECT id, 'Name of ' || id, id, 'scrypt$fake', 'avatar-01', 1, 1 FROM UNNEST($1::text[]) AS id`,
-      [all]
+      `INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at, public_key)
+       SELECT id, 'Name of ' || id, id, 'scrypt$fake', 'avatar-01', 1, 1, key FROM UNNEST($1::text[], $2::text[]) AS u(id, key)`,
+      [all, all.map(publicKeyOf)]
     );
     await this.schema.sql.query(
       `INSERT INTO cup_entries (cup_id, user_id, attempt, state)

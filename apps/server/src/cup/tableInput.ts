@@ -1,4 +1,4 @@
-import type { cup } from "@domino-poker/shared";
+import type { cup, PublicKey } from "@domino-poker/shared";
 
 /** What a cup table is opened with. Everything in it is decided before the table exists. */
 export interface CupTableInput {
@@ -15,6 +15,8 @@ export interface CupTableInput {
    * name it is not frozen: a table opened again shows the picture as it is then.
    */
   readonly avatars: Readonly<Record<string, string>>;
+  /** Each person's public key, by user id: what a tie at the table is drawn from. No view, update or checkpoint carries it. */
+  readonly publicKeys: Readonly<Record<string, PublicKey>>;
   /**
    * The people's seats that play with Lightning, as they were when the table was
    * first opened; none if left out. A table rebuilt from a checkpoint goes by the
@@ -68,6 +70,10 @@ export function tableInputProblem(input: CupTableInput): string | undefined {
   const faceless = userIds.find((userId) => !input.avatars[userId]);
   if (faceless !== undefined) {
     return `Account ${faceless} has no avatar.`;
+  }
+  const keyless = userIds.find((userId) => !input.publicKeys[userId]);
+  if (keyless !== undefined) {
+    return `Account ${keyless} has no public key.`;
   }
   if (!Number.isInteger(input.dealAttempt) || input.dealAttempt < 0) {
     return `The deal attempt must be a whole number from 0. Received ${input.dealAttempt}.`;

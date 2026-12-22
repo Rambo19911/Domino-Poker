@@ -10,6 +10,7 @@ import type { SeatControl } from "../../src/cup/control.js";
 import { tableServerMessageSchema } from "../../src/cup/protocol.js";
 import { rankTable } from "../../src/cup/rank.js";
 import { tieKey } from "../../src/cup/seed.js";
+import { keyOf } from "./keys.js";
 import {
   matchResult,
   publicTableView,
@@ -27,9 +28,9 @@ const IN_CONTROL: SeatControl = { control: "player", timeoutsInARow: 0 };
 const PLAY: TableMoment = { kind: "play" };
 
 const SEATS: readonly [SeatAtTable, SeatAtTable, SeatAtTable, SeatAtTable] = [
-  { kind: "user", seat: 0, userId: "ann", displayName: "Ann", avatar: "avatar-03", control: IN_CONTROL, presence: "online" },
-  { kind: "user", seat: 1, userId: "ben", displayName: "Ben", avatar: "custom:ben:17", control: { control: "autopilot" }, presence: "offline" },
-  { kind: "user", seat: 2, userId: "cid", displayName: "Cid", avatar: "avatar-01", control: { control: "player", timeoutsInARow: 1 }, presence: "offline" },
+  { kind: "user", seat: 0, userId: "ann", publicKey: keyOf("ann"), displayName: "Ann", avatar: "avatar-03", control: IN_CONTROL, presence: "online" },
+  { kind: "user", seat: 1, userId: "ben", publicKey: keyOf("ben"), displayName: "Ben", avatar: "custom:ben:17", control: { control: "autopilot" }, presence: "offline" },
+  { kind: "user", seat: 2, userId: "cid", publicKey: keyOf("cid"), displayName: "Cid", avatar: "avatar-01", control: { control: "player", timeoutsInARow: 1 }, presence: "offline" },
   { kind: "filler", seat: 3 }
 ];
 
@@ -99,7 +100,7 @@ describe("matchResult: what a finished table reports", () => {
       points: 70,
       exactBids: 2,
       lastRoundPoints: 45,
-      tieKey: tieKey(SEED, KEY.stage, KEY.tableNo, "ann")
+      tieKey: tieKey(SEED, KEY.stage, KEY.tableNo, keyOf("ann"))
     });
     expect(result.seats[3]).toEqual({ kind: "filler", seat: 3, points: 55, exactBids: 2, lastRoundPoints: 0 });
   });

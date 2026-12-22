@@ -23,7 +23,7 @@ export interface Score {
 }
 
 export interface UserResult extends UserSeat, Score {
-  /** `tieKey(seed, stage, tableNo, userId)` for the table this seat is at. */
+  /** `tieKey(seed, stage, tableNo, publicKey)` for the table this seat is at. */
   readonly tieKey: TieKey;
 }
 

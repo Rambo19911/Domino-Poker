@@ -2,6 +2,7 @@ import { makeAIBid } from "@domino-poker/core";
 import { cup } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
+import { publicKeyOf } from "./keys.js";
 import {
   act,
   DEAL_PAUSE,
@@ -88,7 +89,7 @@ describe("a cup table plays its match to the end", () => {
       expect(seat.exactBids).toBe(rounds.filter((round) => round.bid === round.tricksWon).length);
       expect(seat.lastRoundPoints).toBe(rounds[2]!.points);
       if (seat.kind === "user") {
-        expect(seat.tieKey).toBe(cup.tieKey(SEED, 0, 7, seat.userId));
+        expect(seat.tieKey).toBe(cup.tieKey(SEED, 0, 7, publicKeyOf(seat.userId)));
       }
     }
     expect(result.ranking).toEqual(cup.rankTable(result.seats));
