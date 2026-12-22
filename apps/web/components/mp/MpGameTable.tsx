@@ -10,6 +10,7 @@ import type { MoveIntent } from "../../lib/mp/MultiplayerClient";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { CoinGif } from "../CoinGif";
 import { ExitDialog } from "../GameDialogs";
+import { PlayerName } from "../PlayerName";
 import { Dialog } from "../Dialog";
 import { Presence } from "../usePresence";
 import { WinnerGif } from "../WinnerGif";
@@ -148,7 +149,7 @@ function MpGameEndDialog({
         {ranked.map((seat, index) => (
           <div className={seat.gameSeatIndex === table.winnerSeatIndex ? "winnerRow" : ""} key={seat.gameSeatIndex}>
             <WinnerGif place={index + 1} className="finalScorePlace" />
-            <dt>{seatLabel(seat.displayId, seat.isAI, seat.gameSeatIndex, t)}</dt>
+            <PlayerName as="dt" variant="compact" loadout={seat.loadout}>{seatLabel(seat.displayId, seat.isAI, seat.gameSeatIndex, t)}</PlayerName>
             <dd>{seat.totalScore} {t.pointsLabel}</dd>
           </div>
         ))}

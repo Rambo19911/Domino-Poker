@@ -105,6 +105,18 @@ describe("ClassicTable: the frame the player wears", () => {
   });
 });
 
+describe("ClassicTable: the title and the nameplate the player wears", () => {
+  const ME = { name: "Marta", avatarUrl: "/avatars/marta.webp", title: "Rookie", loadout: { title: "title.cool-head", plate: "plate.steel" } };
+  const mine = () => [...document.querySelectorAll<HTMLElement>(".classicProfile")].find((profile) => profile.closest(".classicSeat") === null)!;
+
+  it.each([["computer", ""], ["phone", "portrait"]])("%s: the name stands on the plate, beside the circle, with the title chosen under it", (_, screenIs) => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: screenIs !== "" && query.includes(screenIs), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    render(<Table initial={humanToPlay()} me={ME} />);
+    expect(mine().querySelector(".playerProfile")!.textContent).toBe("");
+    expect([...mine().querySelector(".nameLayer .profileBottom")!.children].map((line) => [line.textContent, (line as HTMLElement).dataset.plate])).toEqual([["Marta", "steel"], ["Cool Head", undefined]]);
+  });
+});
+
 describe("ClassicTable: the player's turn", () => {
   it("lights the tiles that fit an end and leaves the others unplayable", () => {
     render(<Table initial={humanToPlay()} />);

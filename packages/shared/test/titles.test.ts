@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isLoser, titleForWins, winRatePercent } from "../src/titles.js";
+import { isLoser, titleForWins, titleName, winRatePercent } from "../src/titles.js";
 
 describe("MP titles", () => {
   it("maps wins to the highest reached title tier", () => {
@@ -31,5 +31,15 @@ describe("MP titles", () => {
     expect(isLoser(10, 30)).toBe(false); // 40 spēles, 25%
     expect(isLoser(3, 22)).toBe(true); // 25 spēles, 12%
     expect(isLoser(0, 0)).toBe(false);
+  });
+});
+
+describe("the name of a title worn", () => {
+  it("is the catalogue's", () => {
+    expect(titleName("title.trump-hunter")).toBe("Trump Hunter");
+  });
+
+  it.each([undefined, "", "title.of-tomorrow", "king", "plate.gold"])("is nothing for %s, which is no title sold", (id) => {
+    expect(titleName(id)).toBeUndefined();
   });
 });

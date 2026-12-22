@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StoreDialog } from "../../components/StoreDialog";
 import { getAppStrings, type Locale } from "../../lib/i18n";
-import { LoadoutContext, NOTHING_WORN } from "../../lib/store/LoadoutContext";
+import { EarnedTitleContext, LoadoutContext, NOTHING_WORN } from "../../lib/store/LoadoutContext";
 import { themeArt } from "../../lib/store/shopArt";
 import type { ShopTabId } from "../../lib/store/shopTabs";
 import { usePlayerStore } from "../../lib/store/usePlayerStore";
@@ -157,7 +157,7 @@ describe("the store today", () => {
 
   it("has the frames on the tab of the player's identity, cheapest first, after the standard look", async () => {
     await store({ initialTab: "identity", balance: 5_000 });
-    expect(names(tabs("Identity"))).toEqual(["Frames"]);
+    expect(names(tabs("Identity"))).toEqual(["Frames", "Titles", "Nameplates"]);
     expect(cards()).toHaveLength(14);
     expect(cards().slice(0, 3)).toEqual(["DefaultDefaultEquippedYours", "Brushed Steel15,000", "Bronze Laurels40,000"]);
     expect(cards().at(-1)).toBe("Domino Sovereign1,000,000");
@@ -343,6 +343,47 @@ describe("an item in the panel", () => {
     await click(card("Default"));
     expect(panel().querySelector(".frameImg")).toBeNull();
     expect(panel().querySelector(".playerProfile")!.textContent).toBe("cup_p2");
+  });
+
+  describe("a title", () => {
+    /** The name on the preview's avatar and the line under it. */
+    const words = () => [...panel().querySelectorAll(".profileName, .profileTitle")].map((line) => line.textContent);
+    const titles = async (name: string) => {
+      render(<EarnedTitleContext.Provider value="Sēne"><Store initialTab="identity" /></EarnedTitleContext.Provider>);
+      await settle();
+      await click(screen.getByRole("tab", { name: "Titles" }));
+      await click(card(name));
+    };
+
+    it("is a card with the title itself, the first with the title earned", async () => {
+      await titles("Night Owl");
+      expect(cards().slice(0, 3)).toEqual(["SēneEarned titleEquippedYours", "Club MemberClub Member10,000", "Night OwlNight Owl20,000"]);
+      expect(cards()).toHaveLength(11);
+    });
+
+    it("is shown under the player's name, with the frame and the nameplate worn now; the standard look is the title earned", async () => {
+      look = { frame: "frame.gold-casino", plate: "plate.gold", title: "title.cool-head" };
+      await titles("Night Owl");
+      expect(words()).toEqual(["cup_p2", "Night Owl"]);
+      expect(panel().querySelector(".frameImg")?.getAttribute("src")).toContain("gold-casino");
+      expect(panel().querySelector<HTMLElement>(".plateBox")?.dataset.plate).toBe("gold");
+      expect(panel().textContent).toContain("Shown under your name instead of the title you earned.");
+      await click(card("Earned title"));
+      expect(words()).toEqual(["cup_p2", "Sēne"]);
+    });
+  });
+
+  it("shows a nameplate behind the player's own name, on its card and on their avatar; the standard look has the name alone", async () => {
+    look = { title: "title.cool-head" };
+    const shown = await item("Identity", "Nameplates", "Gold");
+    const plateOn = (name: string) => card(name).querySelector<HTMLElement>("[data-plate]");
+    expect([plateOn("Gold")?.dataset.plate, plateOn("Gold")?.textContent]).toEqual(["gold", "cup_p2"]);
+    expect(plateOn("Default")).toBeNull();
+    expect(card("Default").textContent).toContain("cup_p2");
+    const plate = shown.querySelector<HTMLElement>(".nameLayer [data-plate]");
+    expect([plate?.dataset.plate, plate?.textContent]).toEqual(["gold", "cup_p2"]);
+    expect(shown.querySelector(".profileTitle")?.textContent).toBe("Cool Head");
+    expect(shown.textContent).toContain("The plate behind your name.");
   });
 
   it("has words of its own for Lightning", async () => {

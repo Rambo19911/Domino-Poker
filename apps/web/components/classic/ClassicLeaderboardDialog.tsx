@@ -12,6 +12,7 @@ import type { AudioSettings } from "../../lib/useAudioSettings";
 import { TitledDialog } from "../TitledDialog";
 import { TrophyIcon } from "../LeaderboardDialog";
 import { PlayerAvatar } from "../PlayerAvatar";
+import { PlayerName } from "../PlayerName";
 
 /** The signed-in player who looks at the table: their account, for their own numbers, and their name on it. */
 export interface BoardViewer {
@@ -148,7 +149,7 @@ function BoardRow({ row }: { readonly row: LeaderboardRowView }) {
       <span className="lbAvatar" role="cell">
         <PlayerAvatar place="leaderboard" src={avatarUrl(row.avatar)} loadout={row.loadout} />
       </span>
-      <span className="lbName" role="cell" title={row.name}>{row.name}</span>
+      <PlayerName variant="compact" loadout={row.loadout} className="lbName" role="cell" title={row.name}>{row.name}</PlayerName>
       <span className="lbNum" role="cell">{row.wins}</span>
       <span className="lbNum" role="cell">{row.games}</span>
       <span className="lbNum" role="cell">{row.rating}</span>

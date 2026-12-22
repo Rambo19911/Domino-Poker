@@ -158,6 +158,7 @@ vi.mock("../components/LobbyScreen", () => ({
         data-classic={classic === null ? "none" : `${classic.game}:${classic.target}`}
         data-flips={classic === null ? "none" : String(classic.flips)}
         data-setup={setupOf(classic)}
+        data-earned={String(useEarnedTitle())}
       >
         {classic === null ? null : (
           <>
@@ -240,7 +241,7 @@ import { AppShell } from "../components/AppShell";
 import { reloadGate } from "../lib/pwa/reloadGate";
 import { titleLabel } from "../lib/auth/titleLabel";
 import { getAppStrings } from "../lib/i18n";
-import { useLoadout } from "../lib/store/LoadoutContext";
+import { useEarnedTitle, useLoadout } from "../lib/store/LoadoutContext";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
 
 const en = getAppStrings("en");
@@ -387,6 +388,13 @@ describe("which screen the shell shows", () => {
     expect((await screen.findByTestId("screen")).dataset.frame).toBe("frame.gold-casino");
     await become(GUEST);
     expect(shown().dataset.frame).toBe("undefined");
+  });
+
+  it("tells the lobby, whose store shows it, the title a signed-in player has earned, and none of a guest", async () => {
+    const { become } = await mount(SIGNED_IN);
+    expect(shown().dataset.earned).toBe(titleLabel(en, "student"));
+    await become(GUEST);
+    expect(shown().dataset.earned).toBe("null");
   });
 
   it("gives a signed-in player without stats yet the first title", async () => {

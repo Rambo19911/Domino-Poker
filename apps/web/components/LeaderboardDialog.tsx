@@ -12,6 +12,7 @@ import { listedLook } from "../lib/store/listedLook";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { Dialog } from "./Dialog";
 import { PlayerAvatar } from "./PlayerAvatar";
+import { PlayerName } from "./PlayerName";
 import { CloseIcon } from "./ui/CloseIcon";
 import { IconButton } from "./ui/IconButton";
 
@@ -196,15 +197,16 @@ function LeaderboardRow({
 }) {
   const badge = rankToBadge(entry.rank);
   const winPct = Math.round(entry.winRate * 100);
+  const look = listedLook(entry);
   return (
     <div className={`leaderboardRow ${self ? "self" : ""}`} role="row">
       <span className="lbRank" role="cell">{entry.rank}</span>
       <span className="lbAvatar" role="cell">
-        <PlayerAvatar place="leaderboard" src={avatarUrl(entry.avatar)} loadout={listedLook(entry)} />
+        <PlayerAvatar place="leaderboard" src={avatarUrl(entry.avatar)} loadout={look} />
       </span>
-      <span className="lbName" role="cell" title={entry.username}>
+      <PlayerName variant="compact" loadout={look} className="lbName" role="cell" title={entry.username}>
         {entry.username}
-      </span>
+      </PlayerName>
       <span className="lbBadge" role="cell">
         {badge ? (
           <img

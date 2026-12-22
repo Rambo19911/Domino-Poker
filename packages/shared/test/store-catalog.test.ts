@@ -59,7 +59,7 @@ describe("store-catalog", () => {
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 
-  it("sells only the themes, the backs and frames of no season and three levels of the Sage; the other 70 items are hidden", () => {
+  it("sells only the themes, the backs and frames of no season, the titles, the nameplates and three levels of the Sage; the other 55 items are hidden", () => {
     const visible = STORE_CATALOG.filter((item) => !item.hidden && !item.retired).map((item) => item.name);
     expect(visible).toEqual([
       "Twilight",
@@ -95,9 +95,24 @@ describe("store-catalog", () => {
       "Royal Velvet Crown",
       "Molten Obsidian",
       "Cosmic Astrolabe",
-      "Domino Sovereign"
+      "Domino Sovereign",
+      "Club Member",
+      "Night Owl",
+      "Cool Head",
+      "Trump Hunter",
+      "Bluff Artist",
+      "Tile Alchemist",
+      "High Roller",
+      "Golden Hand",
+      "Table Legend",
+      "House Master",
+      "Steel",
+      "Emerald",
+      "Amethyst",
+      "Gold",
+      "Aurora"
     ]);
-    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(70);
+    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(55);
   });
 
   it("gives every item a name and a price in whole coins", () => {

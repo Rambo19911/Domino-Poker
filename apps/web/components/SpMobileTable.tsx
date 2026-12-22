@@ -20,6 +20,7 @@ import { DominoTileView } from "./DominoTileView";
 import { ExitIcon } from "./GameDialogs";
 import { MobileRoundCount } from "./MobileRoundCount";
 import { PlayerAvatar } from "./PlayerAvatar";
+import { PlayerName } from "./PlayerName";
 import { LOGO_SRC } from "../lib/site";
 
 type SpPlayer = GameState["players"][number];
@@ -93,6 +94,7 @@ export function SpMobileTable({
         <SpmSummaryTable
           labels={t}
           players={gameState.players}
+          humanLoadout={humanLoadout}
           activeIndex={gameState.currentPlayerIndex}
           dealerIndex={gameState.dealerIndex}
         />
@@ -265,11 +267,13 @@ function SpmSeat({
 function SpmSummaryTable({
   labels: t,
   players,
+  humanLoadout,
   activeIndex,
   dealerIndex
 }: {
   readonly labels: AppStrings;
   readonly players: GameState["players"];
+  readonly humanLoadout: PublicLoadout | undefined;
   readonly activeIndex: number;
   readonly dealerIndex: number;
 }) {
@@ -286,9 +290,9 @@ function SpmSummaryTable({
     >
       {players.map((player, index) => (
         <div className={`mpmSummaryRow ${index === activeIndex ? "active" : ""}`} key={player.id}>
-          <span className="mpmSummaryName">
+          <PlayerName variant="compact" loadout={index === 0 ? humanLoadout : undefined} className="mpmSummaryName">
             <span className="mpmSummaryNameText">{player.name}</span>
-          </span>
+          </PlayerName>
           {/* Dīlera kolonna (vienmēr rezervēta, lai ciparu kolonnas izlīdzinās). */}
           <span className="mpmSummaryDealer">
             {index === dealerIndex ? (

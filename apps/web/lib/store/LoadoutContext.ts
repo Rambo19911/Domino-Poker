@@ -11,3 +11,10 @@ export const LoadoutContext = createContext<PublicLoadout>(NOTHING_WORN);
 export function useLoadout(): PublicLoadout {
   return useContext(LoadoutContext);
 }
+
+/** The title the player at this screen has earned, in their language, whatever they wear instead; null for a guest. */
+export const EarnedTitleContext = createContext<string | null>(null);
+
+export function useEarnedTitle(): string | null {
+  return useContext(EarnedTitleContext);
+}

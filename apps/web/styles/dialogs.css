@@ -260,6 +260,9 @@
 .finalScores dd {
   margin-left: auto;
 }
+.finalScores dt.plateStripe {
+  margin-left: calc(-1 * var(--stripe-out));
+}
 .finalScorePlace {
   width: 40px;
   height: 40px;

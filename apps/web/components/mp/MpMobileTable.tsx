@@ -23,6 +23,7 @@ import { ExitIcon } from "../GameDialogs";
 import { MobilePot } from "../MobilePot";
 import { MobileRoundCount } from "../MobileRoundCount";
 import { PlayerAvatar } from "../PlayerAvatar";
+import { PlayerName } from "../PlayerName";
 import { AutoPlayMark } from "./AutoPlayMark";
 import { SageMark } from "./SageMark";
 
@@ -321,12 +322,12 @@ function MpmSummaryTable({
             className={`mpmSummaryRow ${isActive ? "active" : ""} ${isDisconnected ? "disconnected" : ""}`}
             key={seat.gameSeatIndex}
           >
-            <span className="mpmSummaryName">
+            <PlayerName variant="compact" loadout={seat.loadout} className="mpmSummaryName">
               {seat.isHost ? <span className="mpHostMark" aria-label={t.mpHost}>★</span> : null}
               <span className="mpmSummaryNameText">
                 {seatLabel(seat.displayId, seat.isAI, seat.gameSeatIndex, t)}
               </span>
-            </span>
+            </PlayerName>
             {/* Dīlera kolonna (vienmēr rezervēta, lai ciparu kolonnas izlīdzinās). */}
             <span className="mpmSummaryDealer">
               {seat.isDealer ? <span className="mpmDealerMark" role="img" aria-label={t.dealer}>D</span> : null}

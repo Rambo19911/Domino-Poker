@@ -35,6 +35,26 @@ describe("LobbyProfile's picture", () => {
   });
 });
 
+describe("LobbyProfile's name and title", () => {
+  const words = (look: PublicLoadout) => {
+    const { container } = render(
+      <LoadoutContext.Provider value={look}>
+        <LobbyProfile labels={getAppStrings("lv")} status="authenticated" user={user} stats={{ wins: 100, losses: 1 }} onOpen={() => {}} />
+      </LoadoutContext.Provider>
+    );
+    const name = container.querySelector<HTMLElement>(".lobbyProfileName")!;
+    return [name.textContent, name.dataset.plate, container.querySelector(".lobbyProfileTitle")!.textContent];
+  };
+
+  it("are the earned title, in the player's language, and a name on no plate", () => {
+    expect(words({})).toEqual(["cup_phone", undefined, getAppStrings("lv").titleKing]);
+  });
+
+  it("are what the player chose, its title in English everywhere", () => {
+    expect(words({ title: "title.golden-hand", plate: "plate.aurora" })).toEqual(["cup_phone", "aurora", "Golden Hand"]);
+  });
+});
+
 describe("LobbyProfile's words", () => {
   it("are marked with the language they are written in, so a long name is hyphenated as that language", () => {
     const { container } = render(

@@ -18,6 +18,7 @@ import { DominoTileView, HiddenTile } from "../DominoTileView";
 import { FlockText } from "../FlockText";
 import { ExitIcon } from "../GameDialogs";
 import { PlayerAvatar, TABLE_AVATAR_SIZE } from "../PlayerAvatar";
+import { PlayerName } from "../PlayerName";
 import { HelpIcon } from "../RulesDialog";
 import { SeatStats } from "../SeatStats";
 import { IconButton } from "../ui/IconButton";
@@ -449,9 +450,9 @@ function MpInfoPanel({
           return (
             <div className="scoreRow" key={seat.gameSeatIndex}>
               <span className={`turnMarker ${isActive ? "active" : ""}`} aria-hidden="true" />
-              <div className={`scorePlayerName ${isActive ? "current" : ""}`}>
+              <PlayerName as="div" variant="compact" loadout={seat.loadout} className={`scorePlayerName ${isActive ? "current" : ""}`}>
                 <span>{seatLabel(seat.displayId, seat.isAI, seat.gameSeatIndex, t)}</span>
-              </div>
+              </PlayerName>
               <div className="tricksBidCell">{bidText}</div>
               <div className="scoreCell">{seat.totalScore}</div>
             </div>

@@ -57,8 +57,10 @@
    circle cuts off whatever leaves it. The circle shrinks into the frame's opening
    (--frame-hole) and goes a pixel under its edge; the frame (--frame-size) may reach out
    over the avatar's box. Both are parts of that box. A box of its own for the layers inside,
-   so a seat's numbers, drawn after it, stay over the frame. */
-.avatarFramed {
+   so a seat's numbers, drawn after it, stay over the frame; the same for a name on a
+   nameplate without a frame. */
+.avatarFramed,
+.avatarPlated {
   isolation: isolate;
 }
 
@@ -103,7 +105,7 @@
 }
 
 .frameImg.disconnected,
-.frameImg.disconnected + .nameLayer {
+.disconnected + .nameLayer {
   opacity: 0.5;
 }
 
@@ -118,6 +120,11 @@
   pointer-events: none;
 }
 
+/* The circle of the one whose turn or deal it is has a wider border, and its words move in with it. */
+.playerProfile:is(.active, .dealer) + .nameLayer {
+  border-width: 4px;
+}
+
 .nameLayer .profileBottom {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -127,6 +134,77 @@
   border: 1px solid rgb(var(--glass-highlight-rgb) / 0.15);
   background: rgb(var(--shadow-rgb) / 0.6);
   color: var(--white);
+}
+
+/* The host's star is in the theme's colour, which not every plate leaves to be seen. */
+.plate .mpHostMark {
+  color: inherit;
+}
+
+/* The nameplates sold (components/PlayerName.tsx). A plate has its own colours in every
+   theme, since its words must be read on it; --stripe is what stands for it in a list. */
+[data-plate="steel"] {
+  --plate-ground: linear-gradient(180deg, #59636d, #343b42);
+  --plate-edge: #aab6c2;
+  --plate-words: #fff;
+  --stripe: #aab6c2;
+}
+
+[data-plate="emerald"] {
+  --plate-ground: linear-gradient(180deg, #0f6b4f, #073a2b);
+  --plate-edge: #5ff2c9;
+  --plate-words: #f0fff9;
+  --stripe: #5ff2c9;
+}
+
+[data-plate="amethyst"] {
+  --plate-ground: linear-gradient(180deg, #6a3aa0, #371a5c);
+  --plate-edge: #d3a9ff;
+  --plate-words: #fff;
+  --stripe: #d3a9ff;
+}
+
+[data-plate="gold"] {
+  --plate-ground: linear-gradient(180deg, #f7dd8d, #cf9e34);
+  --plate-edge: #fff3bd;
+  --plate-words: #241702;
+  --stripe: #f7dd8d;
+}
+
+[data-plate="aurora"] {
+  --plate-ground: linear-gradient(100deg, #0b4f55, #3a2a78 50%, #0d5a45) 0 0 / 220% 100%;
+  --plate-edge: #8ff5e0;
+  --plate-words: #fff;
+  --stripe: #8ff5e0;
+  --stripe-end: #d3a9ff;
+}
+
+.plate[data-plate] {
+  border-color: var(--plate-edge);
+  background: var(--plate-ground);
+  color: var(--plate-words);
+}
+
+/* The one that moves, slowly; nothing but its small ground is drawn again. */
+.plate[data-plate="aurora"] {
+  animation: plateAurora 9s ease-in-out infinite alternate;
+}
+
+@keyframes plateAurora {
+  to {
+    background-position: 100% 0;
+  }
+}
+
+/* In a list a nameplate is a stripe before the name, in the gap that is there already:
+   --stripe-out is how far before. */
+.plateStripe {
+  --stripe-width: 3px;
+  --stripe-out: 7px;
+
+  margin-left: calc(-1 * var(--stripe-out));
+  padding-left: var(--stripe-out);
+  background: linear-gradient(var(--stripe), var(--stripe-end, var(--stripe))) 0 50% / var(--stripe-width) 82% no-repeat;
 }
 
 .plateBox {
@@ -163,6 +241,17 @@
 /* The phone's circle has a wider border, and only the title on it. */
 .mpmProfileWrap > .nameLayer {
   border-width: 5px;
+}
+
+.mpmProfile:is(.active, .dealer) + .nameLayer {
+  border-width: 8px;
+}
+
+/* The nameplate is behind the title there. Its edge is as thick as a computer's once the table is as small as a phone. */
+.nameLayer .mpmProfileTitle.plate {
+  bottom: 11px;
+  border-width: 3px;
+  background: var(--plate-ground);
 }
 
 .nameLayer .mpmProfileTitle {

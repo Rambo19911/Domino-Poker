@@ -65,7 +65,7 @@ export function ShopSection({ ref, labels: t, locale, shopper, player, status, b
           {status === "loading"
             ? Array.from({ length: kind === "bot_assistant" ? WAITING_LEVELS : WAITING_CARDS }, (_, at) => <li key={at} className="shopCard shopCardWaiting" aria-hidden="true" />)
             : cards.map(({ id, item, state }) => (
-                <ShopCard key={id} labels={t} locale={locale} kind={kind} item={item} state={state} picked={id === shown?.id} onPick={() => onPick(id)} />
+                <ShopCard key={id} labels={t} locale={locale} kind={kind} item={item} state={state} player={player} picked={id === shown?.id} onPick={() => onPick(id)} />
               ))}
         </ul>
       </div>

@@ -6,8 +6,9 @@ import { avatarUrl } from "../../lib/auth/avatarUrl";
 
 import { CoinBalance } from "../CoinBalance";
 import { PlayerAvatar } from "../PlayerAvatar";
+import { PlayerName } from "../PlayerName";
 import type { AuthUser } from "../../lib/auth/authApi";
-import { titleLabel } from "../../lib/auth/titleLabel";
+import { shownTitle, titleLabel } from "../../lib/auth/titleLabel";
 import type { AuthStatus } from "../../lib/auth/useAuthUser";
 import type { AppStrings } from "../../lib/i18n";
 import { useLoadout } from "../../lib/store/LoadoutContext";
@@ -53,7 +54,7 @@ export function LobbyProfile({
   const losses = stats?.losses ?? 0;
   const games = wins + losses;
   const winRate = games > 0 ? Math.round((wins / games) * 100) : 0;
-  const title = titleLabel(t, titleForWins(wins));
+  const title = shownTitle(loadout, titleLabel(t, titleForWins(wins)));
   const loser = isLoser(wins, losses);
 
   return (
@@ -70,7 +71,7 @@ export function LobbyProfile({
       </span>
       <span className="lobbyProfileAvatarBlock">
         <PlayerAvatar place="lobby" src={avatarUrl(user.avatar, user.id, user.avatarVersion)} loadout={loadout} rankBadge={rankBadge} />
-        <span className="lobbyProfileName">{user.username}</span>
+        <PlayerName variant="full" loadout={loadout} className="lobbyProfileName">{user.username}</PlayerName>
         <span className="lobbyProfileTitle">{title}</span>
         {typeof balance === "number" ? (
           <CoinBalance className="lobbyProfileBalance" value={balance} label={t.balanceLabel} localeCode={t.localeCode} />

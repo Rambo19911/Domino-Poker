@@ -139,12 +139,74 @@ describe("the frame a player wears, around their avatar at a table", () => {
   );
 });
 
+describe("the title and the nameplate a player wears, on their avatar at a table", () => {
+  const PLATED: PublicLoadout = { plate: "plate.gold" };
+  const plates = (container: HTMLElement) => all(container, "[data-plate]").map((plate) => [plate.dataset.plate, plate.textContent]);
+  const lines = (container: HTMLElement) => all(container, ".profileBottom").find((bottom) => bottom.textContent!.includes("Aleks77"))!.textContent;
+
+  it.each([
+    ["the title they earned, when they chose none", undefined, "Aleks77King"],
+    ["the one they chose instead of it", { title: "title.trump-hunter" }, "Aleks77Trump Hunter"],
+    ["the earned one for a title this version does not know", { title: "title.of-tomorrow" }, "Aleks77King"]
+  ])("computer: %s", (_, loadout, words) => {
+    expect(lines(table({ 2: { title: "king", loadout } }))).toBe(words);
+  });
+
+  it("phone: the title chosen is on the circle, on the nameplate if one is worn", () => {
+    phone.portrait = true;
+    const container = table({ 0: { title: "king", loadout: { title: "title.night-owl" } }, 2: { title: "king", loadout: PLATED } });
+    expect(all(container, ".mpmProfileTitle").map((title) => [title.textContent, title.dataset.plate])).toEqual(expect.arrayContaining([["Night Owl", undefined], ["King", "gold"]]));
+  });
+
+  it("a nameplate is behind the name alone, beside the circle, which would cut it", () => {
+    const container = table({ 2: { title: "king", loadout: PLATED } });
+    const [plate, ...more] = all(container, ".nameLayer [data-plate]");
+    expect(more).toEqual([]);
+    expect([plate!.dataset.plate, plate!.textContent]).toEqual(["gold", "Aleks77"]);
+    expect(plate!.closest(".playerProfile")).toBeNull();
+    expect(frames(container)).toEqual([]);
+    expect(container.querySelectorAll(".framedCircle")).toHaveLength(0);
+  });
+
+  it("over a frame it takes the place of the plain dark ground", () => {
+    const container = table({ 0: { loadout: GOLD }, 2: { loadout: { ...GOLD, ...PLATED } } });
+    expect(all(container, ".plateBox").map((plate) => plate.dataset.plate).sort()).toEqual(["gold", undefined]);
+  });
+
+  it("under a name on a nameplate there is one line too", () => {
+    expect(lines(table({ 2: { title: "king", connectionState: "disconnected", loadout: PLATED } }))).toBe("Aleks77Disconnected");
+  });
+
+  it("one this version does not know is none", () => {
+    const container = table({ 2: { loadout: { plate: "plate.of-tomorrow" } } });
+    expect(plates(container)).toEqual([]);
+    expect(all(container, ".nameLayer")).toEqual([]);
+  });
+
+  it.each([["computer", false, ".scorePlayerName"], ["phone", true, ".mpmSummaryName"]])("%s: in the table of points it is a stripe beside the name", (_, portrait, cell) => {
+    phone.portrait = portrait;
+    const container = table({ 2: { loadout: PLATED } });
+    expect(all(container, cell).filter((name) => name.dataset.plate !== undefined).map((name) => [name.dataset.plate, name.classList.contains("plateStripe"), name.textContent])).toEqual([["gold", true, "Aleks77"]]);
+  });
+});
+
 describe("against bots", () => {
   it.each([["computer", false], ["phone", true]])("%s: the player wears what their account does, the bots nothing", (_, portrait) => {
     phone.portrait = portrait;
     const [frame, ...more] = frames(singlePlayer(GOLD));
     expect(more).toEqual([]);
     expect(frame!.parentElement!.querySelector('img[src="/me.svg"]')).not.toBeNull();
+  });
+
+  it("the title chosen takes the earned one's place", () => {
+    expect(singlePlayer({ title: "title.high-roller", plate: "plate.steel" }).querySelector(".nameLayer")!.textContent).toBe("TesterHigh Roller");
+    cleanup();
+    expect(all(singlePlayer(GOLD), ".profileTitle").map((title) => title.textContent)).toEqual(["King"]);
+  });
+
+  it("phone: the player's row in the table of points has the stripe of their nameplate", () => {
+    phone.portrait = true;
+    expect(all(singlePlayer({ plate: "plate.steel" }), ".mpmSummaryName").map((name) => name.dataset.plate)).toEqual(["steel", undefined, undefined, undefined]);
   });
 
   it("outside an account there is no frame", () => {
@@ -159,6 +221,12 @@ describe("in the waiting room the avatar is too small for the picture", () => {
     const container = waitingRoom(GOLD);
     expect(frames(container)).toEqual([]);
     expect(rings(container)).toEqual(["#e5b949", "", "", ""]);
+  });
+
+  it("the name stands on the nameplate its player wears", () => {
+    const names = all(waitingRoom({ plate: "plate.amethyst" }), ".mpSeatInfo strong");
+    expect(names.map((name) => [name.textContent, name.dataset.plate])).toEqual([["P0", "amethyst"], ["P1", undefined], ["P2", undefined], ["P3", undefined]]);
+    expect(names.map((name) => name.classList.contains("plate"))).toEqual([true, false, false, false]);
   });
 
   it.each([["no object", "frame.gold-casino"], ["an unknown frame", { frame: "../../evil" }], ["nothing", null]])("a look that is %s is no look", (_, loadout) => {

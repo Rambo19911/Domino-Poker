@@ -326,6 +326,16 @@ describe("the Champions tab", () => {
     expect(rings).toEqual(["#e5b949", "", "#e5b949", "", "#e5b949", ""]);
   });
 
+  it("marks a champion's name with the stripe of the nameplate they wear, wherever they are named", async () => {
+    const [last, before] = rowsOf(afterCup, "CUP_CHAMPIONS_LIST") as [cup.ChampionRow, cup.ChampionRow];
+    const rows = [{ ...last, loadout: { plate: "plate.steel" } }, { ...before, u: "other" }];
+    const state = held(afterCup);
+    render(<CupChampions live={liveOf(state, { champions: () => Promise.resolve({ ok: true, value: rows }) })} viewerId={null} t={t} f={f} />);
+    await act(async () => undefined);
+    const names = [...document.querySelectorAll<HTMLElement>(".cupChampion > span, .cupPersonName")];
+    expect(names.map((name) => name.dataset.plate)).toEqual(["steel", undefined, "steel", undefined, "steel", undefined]);
+  });
+
   it("says so when no cup has been won", async () => {
     const state = held(afterCup);
     render(<CupChampions live={liveOf(state, { champions: () => Promise.resolve({ ok: true, value: [] }) })} viewerId={null} t={t} f={f} />);

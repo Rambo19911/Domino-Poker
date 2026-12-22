@@ -631,6 +631,42 @@
   font-size: calc(9px * var(--k));
 }
 
+/* A name on a nameplate stands in the layer over the circle, where it stands in the
+   circle: the plate reaches out no further than the name's own room, so it is no wider
+   than the avatar. The number of tiles stays over it. */
+.classicPhone .nameLayer .profileBottom {
+  bottom: calc(8px * var(--k));
+  gap: calc(2px * var(--k));
+  padding: 0;
+}
+
+.classicPhone .nameLayer .plateBox {
+  max-width: 100%;
+  margin: -1px 0;
+  padding: 0 calc(5px * var(--k));
+}
+
+.classicPhone .nameLayer .profileTitle {
+  max-width: 100%;
+  margin-top: 0;
+  font-size: calc(9px * var(--k));
+}
+
+.classicPhone .avatarPlated > .classicCount {
+  z-index: 3;
+}
+
+/* A title beside the number of tiles, not under it. */
+.classicPhone .classicProfile:has(> .classicCount) .profileTitle {
+  max-width: 100%;
+  margin-left: calc(14px * var(--k));
+}
+
+.classicPhone .classicProfile:has(> .classicCount) .nameLayer .profileTitle {
+  margin-left: calc(19px * var(--k));
+  padding: 0 calc(3px * var(--k));
+}
+
 .classicPhone .classicChip {
   padding: 0 calc(6px * var(--k));
   font-size: calc(9.5px * var(--k));

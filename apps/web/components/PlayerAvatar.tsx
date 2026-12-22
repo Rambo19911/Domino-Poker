@@ -1,9 +1,11 @@
 import type { PublicLoadout, RankBadgeId } from "@domino-poker/shared";
 import type { CSSProperties, ReactNode } from "react";
 
+import { shownTitle } from "../lib/auth/titleLabel";
 import { MP_MOBILE_SIZE } from "../lib/mp/mobileLayout";
 import { frameArt, framePath, type FrameArt } from "../lib/store/shopArt";
 import { AvatarRankBadge } from "./AvatarRankBadge";
+import { plateOf } from "./PlayerName";
 
 /** The class of each part of an avatar in one place, and its measures in that place's own pixels. */
 interface AvatarPlace {
@@ -58,6 +60,7 @@ export interface PlayerAvatarProps {
   readonly rankBadge?: RankBadgeId | null | undefined;
   /** Written on the avatar, at its bottom. */
   readonly name?: ReactNode;
+  /** The title they earned: one they wear takes its place. */
   readonly title?: string | null | undefined;
   /** A passing word under the name, such as "Disconnected". */
   readonly status?: string | undefined;
@@ -87,7 +90,8 @@ export interface PlayerAvatarProps {
  * whatever leaves it. With a frame the circle shrinks into the frame's opening,
  * and the name stays where it was, over the frame. Without one nothing differs
  * from an avatar that never knew of frames. In a circle too small for it, a list's
- * too, the frame is a ring of its colour.
+ * too, the frame is a ring of its colour. A nameplate reaches out of the circle as
+ * well: a name on one stands in the same layer over it, with a frame or without.
  */
 export function PlayerAvatar(props: PlayerAvatarProps) {
   const { place, src, loadout, isTurn, isDealer, isWinner, isAway, style } = props;
@@ -97,10 +101,13 @@ export function PlayerAvatar(props: PlayerAvatarProps) {
     return <ListPicture className={circle} src={src} ring={frame && ringOf(frame, size)} size={props.listSize} isOwn={props.isOwn} />;
   }
   const framed = frame !== undefined && size >= SMALLEST_PICTURED;
-  const caption = words && <Caption {...props} words={words} worn={frame !== undefined} framed={framed} />;
+  const plate = plateOf(loadout);
+  const title = shownTitle(loadout, props.title);
+  const plated = plate !== undefined && (words === "name" || (words === "title" && Boolean(title)));
+  const caption = words && <Caption {...props} title={title} words={words} worn={frame !== undefined || plated} framed={framed} plate={plate} />;
   return (
     <div
-      className={classes(wrap, props.wrapClass, framed && "avatarFramed")}
+      className={classes(wrap, props.wrapClass, framed && "avatarFramed", plated && "avatarPlated")}
       style={framed ? { ...style, ...openingOf(frame, size, frameSize) } : style}
     >
       <div
@@ -110,21 +117,19 @@ export function PlayerAvatar(props: PlayerAvatarProps) {
         aria-hidden={place === "waitingRoom" || undefined}
       >
         {src === null ? props.instead : <img className={picture} src={src} alt="" aria-hidden="true" />}
-        {framed ? null : caption}
+        {framed || plated ? null : caption}
       </div>
       {framed ? (
-        <>
-          <img
-            className={classes("frameImg", isDealer && "dealer", isTurn && "turn", isWinner && "winner", isAway && "disconnected")}
-            src={framePath(frame.id, frameSize)}
-            // A dense screen has more pixels than the table's measures say.
-            srcSet={`${framePath(frame.id, 2 * frameSize)} 2x`}
-            alt=""
-            aria-hidden="true"
-          />
-          <div className="nameLayer">{caption}</div>
-        </>
+        <img
+          className={classes("frameImg", isDealer && "dealer", isTurn && "turn", isWinner && "winner", isAway && "disconnected")}
+          src={framePath(frame.id, frameSize)}
+          // A dense screen has more pixels than the table's measures say.
+          srcSet={`${framePath(frame.id, 2 * frameSize)} 2x`}
+          alt=""
+          aria-hidden="true"
+        />
       ) : null}
+      {framed || plated ? <div className="nameLayer">{caption}</div> : null}
       <AvatarRankBadge badge={props.rankBadge} />
       {props.children}
     </div>
@@ -159,18 +164,23 @@ function ListPicture({ className, src, ring, size, isOwn }: {
 
 interface CaptionProps extends PlayerAvatarProps {
   readonly words: "name" | "title";
-  /** A frame is worn, as a picture or as a ring. */
+  /** A frame is worn, as a picture or as a ring, or a nameplate. */
   readonly worn: boolean;
   readonly framed: boolean;
+  readonly plate: string | undefined;
 }
 
-/** What is written on the avatar. Over a frame it needs a ground of its own; who wears one has one line under the name at the most. */
-function Caption({ words, name, title, status, chip, isTurn, worn, framed }: CaptionProps) {
-  if (words === "title") return title ? <span className="mpmProfileTitle">{title}</span> : null;
+/**
+ * What is written on the avatar. Over a frame the name needs a ground of its own: the nameplate worn,
+ * or a plain dark one. Who wears either has one line under the name at the most. Where only the title
+ * is written, the nameplate is behind that.
+ */
+function Caption({ words, name, title, status, chip, isTurn, worn, framed, plate }: CaptionProps) {
+  if (words === "title") return title ? <span className={classes("mpmProfileTitle", plate && "plate")} data-plate={plate}>{title}</span> : null;
   const written = <div className={classes("profileName", isTurn && "activeName")}>{name}</div>;
   return (
     <div className="profileBottom">
-      {framed ? <div className="plateBox plate">{written}</div> : written}
+      {framed || plate !== undefined ? <div className="plateBox plate" data-plate={plate}>{written}</div> : written}
       {title && !(worn && (status || chip)) ? <div className="profileTitle">{title}</div> : null}
       {status ? <div className="mpSeatStatus">{status}</div> : null}
       {chip}

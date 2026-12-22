@@ -2474,6 +2474,10 @@ button.cupCard {
   max-width: 100%;
 }
 
+.cupChampion > .plateStripe {
+  --stripe-out: 5px;
+}
+
 .cupChampion > span:last-child {
   min-width: 0;
   overflow: hidden;

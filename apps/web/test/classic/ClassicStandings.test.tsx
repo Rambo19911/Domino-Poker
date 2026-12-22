@@ -77,6 +77,12 @@ describe("Classic Domino's leaderboard", () => {
     expect([...dialog.querySelectorAll<HTMLElement>(".lbAvatarImg")].map((picture) => picture.style.borderColor)).toEqual(["#e5b949", ""]);
   });
 
+  it("marks a name with the stripe of the nameplate its player wears", async () => {
+    server({ "/classic/leaderboard": ok([{ ...anna, loadout: { plate: "plate.emerald" } }, { ...ben, loadout: { plate: "plate.of-tomorrow" } }]) });
+    const { dialog } = await openBoard();
+    expect([...dialog.querySelectorAll<HTMLElement>(".lbName[title]")].map((name) => name.dataset.plate)).toEqual(["emerald", undefined]);
+  });
+
   it("says why an empty table is empty, and how to get onto it", async () => {
     server({ "/classic/leaderboard": ok([]) });
     const { dialog } = await openBoard();

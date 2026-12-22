@@ -70,6 +70,16 @@ describe("LeaderboardDialog", () => {
     expect([...document.querySelectorAll<HTMLElement>(".lbAvatarImg")].map((picture) => picture.style.borderColor)).toEqual(["#e5b949", "", "", ""]);
   });
 
+  it("marks a name with the stripe of the nameplate its player wears, and shows no title", async () => {
+    const looks = [{ plate: "plate.gold", title: "title.night-owl" }, { plate: "../../evil" }, undefined];
+    const entries = looks.map((loadout, index) => ({ ...entry(index + 1, `P${index}`, 9, 1), loadout }));
+    resolve({ entries, me: { status: "anonymous" }, minGames: 10 } as LeaderboardResponse);
+    renderDialog();
+    await screen.findByText("P0");
+    const names = [...document.querySelectorAll<HTMLElement>(".lbName[title]")];
+    expect(names.map((name) => [name.textContent, name.dataset.plate])).toEqual([["P0", "gold"], ["P1", undefined], ["P2", undefined]]);
+  });
+
   it("shows the 'not ranked yet' panel with the threshold and the player's game count", async () => {
     resolve({
       entries: [entry(1, "Alice", 9, 1)],

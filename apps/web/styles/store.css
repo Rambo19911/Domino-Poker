@@ -299,6 +299,24 @@
   -webkit-line-clamp: 2;
 }
 
+/* A title as it is under a name, and the player's own name on a nameplate. */
+.shopCard[data-kind="title"] .shopCardWord {
+  color: var(--primary);
+}
+
+li:first-child > .shopCard[data-kind="title"] .shopCardWord {
+  color: var(--text-secondary);
+}
+
+.shopCardArt .shopCardPlate {
+  max-width: calc(100% - 20px);
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .shopCardName {
   max-width: 100%;
   padding: 9px 11px 0;
@@ -739,6 +757,32 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
+  /* A title and a name on its plate are words: small, and with nothing behind them. */
+  .shopGrid:is([data-kind="title"], [data-kind="nameplate"]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 8px;
+  }
+
+  .shopCard:is([data-kind="title"], [data-kind="nameplate"]) .shopCardArt {
+    height: 34px;
+  }
+
+  .shopCard:is([data-kind="title"], [data-kind="nameplate"]) .shopCardPrice {
+    margin-top: 3px;
+  }
+
+  .shopCard[data-kind="title"] .shopCardWord {
+    min-height: 0;
+    background: none;
+    font-size: 14px;
+  }
+
+  .shopCardArt .shopCardPlate {
+    max-width: 100%;
+    font-size: 13px;
+    font-weight: 400;
+  }
+
   .shopCard,
   .shopCard[aria-pressed="true"] {
     align-items: center;
@@ -981,10 +1025,55 @@
     display: none;
   }
 
-  .shopPreview .profileBottom,
+  .shopPreview:not([data-kind="title"], [data-kind="nameplate"]) .profileBottom,
   .shopPreviewPlayer:not([data-alone]),
   .shopPreviewPlayer span {
     display: none;
+  }
+
+  /* Here the words are what is sold: as large as words must be, and so wider than the avatar under them. */
+  .shopPanel:has(> .shopPreview:is([data-kind="title"], [data-kind="nameplate"])) {
+    grid-template-columns: 108px minmax(0, 1fr);
+  }
+
+  .shopPreview:is([data-kind="title"], [data-kind="nameplate"]) {
+    width: 108px;
+  }
+
+  .shopPreview:is([data-kind="title"], [data-kind="nameplate"]) .playerProfile {
+    overflow: visible;
+  }
+
+  .shopPreview:is([data-kind="title"], [data-kind="nameplate"]) :is(.profileAvatarImage, .playerProfile::after) {
+    border-radius: 50%;
+  }
+
+  .shopPreview:is([data-kind="title"], [data-kind="nameplate"]) .profileBottom {
+    right: -46px;
+    bottom: 4px;
+    left: -46px;
+    gap: 0;
+    padding: 0 12px;
+  }
+
+  .shopPreview .profileBottom .plateBox {
+    margin-inline: 0;
+    padding: 0 14px;
+    border-width: 2px;
+  }
+
+  .shopPreview .profileBottom :is(.profileName, .profileTitle) {
+    max-width: 100%;
+    margin-top: 0;
+    font-size: 28px;
+    font-weight: 400;
+  }
+
+  /* Without a plate or a frame the words have no ground of their own, and here they lie across the face. */
+  .shopPreview .playerProfile .profileBottom > * {
+    padding: 0 12px;
+    border-radius: 14px;
+    background: rgb(var(--shadow-rgb) / 0.667);
   }
 
   .shopPreviewPlayer[data-alone] img {

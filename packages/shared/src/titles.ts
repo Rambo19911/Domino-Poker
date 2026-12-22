@@ -7,6 +7,8 @@
  * (sk. `apps/web/lib/locales`), tāpēc šeit NAV teksta — tikai sliekšņi un id.
  */
 
+import { getStoreItem } from "./store-catalog.js";
+
 export type TitleId =
   | "mushroom"
   | "student"
@@ -53,4 +55,13 @@ export function titleForWins(wins: number): TitleId {
 export function isLoser(wins: number, losses: number): boolean {
   const games = wins + losses;
   return games >= LOSER_MIN_GAMES && winRatePercent(wins, losses) < LOSER_MAX_WIN_RATE;
+}
+
+/**
+ * The name of a title a player wears instead of the one they earned: English in every language.
+ * `undefined` for an id that is no title, or one newer than this version: the earned title stands then.
+ */
+export function titleName(id: string | undefined): string | undefined {
+  const item = id === undefined ? undefined : getStoreItem(id);
+  return item?.kind === "title" ? item.name : undefined;
 }

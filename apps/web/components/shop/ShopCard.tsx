@@ -2,21 +2,25 @@ import type { StoreItem, StoreItemKind } from "@domino-poker/shared";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
 import type { ItemState } from "../../lib/store/itemState";
+import { useEarnedTitle } from "../../lib/store/LoadoutContext";
 import { cardPicture, COIN_PICTURE, scrimStyle } from "../../lib/store/shopArt";
 import { shopTexts } from "../../lib/store/texts";
 import { formatNumber } from "../../lib/text/format";
+import { PlayerName } from "../PlayerName";
+import type { ShopPlayer } from "./ItemPreview";
 
 /**
  * One item in the store's grid, a button that picks it: its picture, name and price.
  * Without an item it is the standard look of its kind. On a phone (`store.css`) there is
  * no card round the picture: small marks then stand for the words of its state.
  */
-export function ShopCard({ labels: t, locale, kind, item, state, picked, onPick }: {
+export function ShopCard({ labels: t, locale, kind, item, state, player, picked, onPick }: {
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly kind: StoreItemKind;
   readonly item: StoreItem | null;
   readonly state: ItemState;
+  readonly player: ShopPlayer;
   readonly picked: boolean;
   readonly onPick: () => void;
 }) {
@@ -28,7 +32,7 @@ export function ShopCard({ labels: t, locale, kind, item, state, picked, onPick 
     <li>
       <button type="button" className="shopCard" data-kind={kind} data-state={state.kind} aria-pressed={picked} onClick={onPick}>
         <span className="shopCardArt" style={scrimStyle(picture)}>
-          {picture === undefined ? <span className="shopCardWord" aria-hidden="true">{name}</span> : <img src={picture.src} alt="" loading="lazy" draggable={false} />}
+          {picture === undefined ? <CardWord kind={kind} item={item} name={name} player={player} /> : <img src={picture.src} alt="" loading="lazy" draggable={false} />}
           {state.kind === "worn" ? <Mark path={CHECK} /> : null}
           {state.kind === "locked" ? <Mark path={LOCK} /> : null}
         </span>
@@ -50,6 +54,15 @@ export function ShopCard({ labels: t, locale, kind, item, state, picked, onPick 
       </button>
     </li>
   );
+}
+
+/** An item without a picture is its own words: a title, the player's name on a nameplate, or else what it is called. */
+function CardWord({ kind, item, name, player }: { readonly kind: StoreItemKind; readonly item: StoreItem | null; readonly name: string; readonly player: ShopPlayer }) {
+  const earned = useEarnedTitle();
+  if (kind === "nameplate") {
+    return <PlayerName variant="full" loadout={{ plate: item?.id }} className="shopCardPlate" aria-hidden="true">{player.name}</PlayerName>;
+  }
+  return <span className="shopCardWord" aria-hidden="true">{kind === "title" && item === null ? (earned ?? name) : name}</span>;
 }
 
 const CHECK = "m5 12.5 4.5 4.5L19 7.5";

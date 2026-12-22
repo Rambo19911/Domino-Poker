@@ -375,6 +375,12 @@
   min-width: 0;
 }
 
+/* 3 px of the phone's own: the table is drawn at about a third of its size. */
+.mpmSummaryName.plateStripe {
+  --stripe-width: 8px;
+  --stripe-out: 13px;
+}
+
 .mpmSummaryNameText {
   min-width: 0;
   overflow: hidden;

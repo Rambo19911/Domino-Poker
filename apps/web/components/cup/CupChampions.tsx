@@ -11,6 +11,7 @@ import { biggestPrizes, mostCups } from "../../lib/cup/tablesView";
 import type { CupTexts } from "../../lib/cup/texts";
 import { formatNumber } from "../../lib/text/format";
 
+import { PlayerName } from "../PlayerName";
 import { CupPlayerAvatar } from "./CupPlayerAvatar";
 
 type ChampionsState =
@@ -83,7 +84,7 @@ export function CupChampions({
                 <td>
                   <span className="cupChampion">
                     <CupPlayerAvatar player={row} size={22} own={row.u === viewerId} />
-                    <span>{row.n}</span>
+                    <PlayerName variant="compact" loadout={row.loadout}>{row.n}</PlayerName>
                   </span>
                 </td>
                 <td data-num="">{number(row.fieldSize)}</td>
@@ -99,7 +100,7 @@ export function CupChampions({
           {mostCups(state.rows, 5).map((each) => (
             <li key={each.player.u} className="cupPerson" data-mine={each.player.u === viewerId || undefined}>
               <CupPlayerAvatar player={each.player} size={22} own={each.player.u === viewerId} />
-              <span className="cupPersonName">{each.player.n}</span>
+              <PlayerName variant="compact" loadout={each.player.loadout} className="cupPersonName">{each.player.n}</PlayerName>
               <span className="cupPersonState">{t("chCups", { count: each.cups })}</span>
             </li>
           ))}
@@ -109,7 +110,7 @@ export function CupChampions({
           {biggestPrizes(state.rows, 3).map((row) => (
             <li key={row.cupId} className="cupPerson" data-mine={row.u === viewerId || undefined}>
               <CupPlayerAvatar player={row} size={22} own={row.u === viewerId} />
-              <span className="cupPersonName">{row.n}</span>
+              <PlayerName variant="compact" loadout={row.loadout} className="cupPersonName">{row.n}</PlayerName>
               <span className="cupPersonState">
                 {week(row.cupId)}: {number(row.prize)}
               </span>

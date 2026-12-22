@@ -1,4 +1,4 @@
-import type { TitleId } from "@domino-poker/shared";
+import { titleName, type PublicLoadout, type TitleId } from "@domino-poker/shared";
 
 import type { AppStrings } from "../i18n";
 
@@ -16,4 +16,9 @@ const TITLE_KEYS: Record<TitleId, keyof AppStrings> = {
 /** Lokalizētais titula nosaukums. */
 export function titleLabel(labels: AppStrings, id: TitleId): string {
   return labels[TITLE_KEYS[id]];
+}
+
+/** The title others see: the one the player wears, or else the one they earned (in the language of who looks). */
+export function shownTitle<Earned extends string | null | undefined>(loadout: PublicLoadout | undefined, earned: Earned): string | Earned {
+  return titleName(loadout?.title) ?? earned;
 }

@@ -1,7 +1,7 @@
-import type { StoreItem, StoreItemKind } from "@domino-poker/shared";
+import { loadoutPlace, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
 import type { ComponentType } from "react";
 
-import { useLoadout } from "../../lib/store/LoadoutContext";
+import { useEarnedTitle, useLoadout } from "../../lib/store/LoadoutContext";
 import { artPath, scrimStyle, themeArt } from "../../lib/store/shopArt";
 import { HiddenTile } from "../DominoTileView";
 import { PlayerAvatar } from "../PlayerAvatar";
@@ -13,6 +13,7 @@ export interface ShopPlayer {
 }
 
 export interface PreviewProps {
+  readonly kind: StoreItemKind;
   /** Null: the standard look. */
   readonly item: StoreItem | null;
   readonly player: ShopPlayer;
@@ -20,24 +21,29 @@ export interface PreviewProps {
 
 /** How each kind of item looks on the player. A kind that is not here is shown by its picture. */
 const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {
-  avatar_frame: FramePreview,
+  avatar_frame: LookPreview,
+  title: LookPreview,
+  nameplate: LookPreview,
   tile_back: BackPreview,
   theme: ThemePreview,
   bot_assistant: PictureAlone
 };
 
-export function ItemPreview({ kind, ...shown }: PreviewProps & { readonly kind: StoreItemKind }) {
-  const Preview = PREVIEWS[kind] ?? PicturePreview;
+export function ItemPreview(shown: PreviewProps) {
+  const Preview = PREVIEWS[shown.kind] ?? PicturePreview;
   return (
-    <div className="shopPreview" data-kind={kind}>
+    <div className="shopPreview" data-kind={shown.kind}>
       <Preview {...shown} />
     </div>
   );
 }
 
-/** The player as at a table, in the frame; the standard look is no frame. */
-function FramePreview({ item, player }: PreviewProps) {
-  return <PlayerAvatar place="shop" src={player.avatarSrc} loadout={{ frame: item?.id }} name={player.name} />;
+/** The player as at a table, in all they wear now but for the item in its place; the standard look leaves that empty. */
+function LookPreview({ kind, item, player }: PreviewProps) {
+  const worn = useLoadout();
+  const place = loadoutPlace(kind);
+  const look = place === undefined ? worn : { ...worn, [place]: item?.id };
+  return <PlayerAvatar place="shop" src={player.avatarSrc} loadout={look} name={player.name} title={useEarnedTitle()} />;
 }
 
 /** The player's place at a computer's table, as the others see it: tiles face down beside the avatar, in the frame worn now. */

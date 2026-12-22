@@ -29,6 +29,7 @@ interface Account {
   loadout: Record<string, string>;
   /** Whether the player has ever chosen what to wear. */
   saved: boolean;
+  readonly username?: string;
 }
 
 const newAccount = (balance = BALANCE): Account => ({ balance, owned: [], loadout: {}, saved: false });
@@ -97,7 +98,7 @@ function answerOf(request: Request, account: Account, language: string): unknown
   switch (asked) {
     case "GET /auth/me":
       return {
-        user: { id: "shop-e2e", username: "shopper", avatar: "avatar-01" },
+        user: { id: "shop-e2e", username: account.username ?? "shopper", avatar: "avatar-01" },
         stats: { wins: 3, losses: 1, gamesPlayed: 4 },
         rankBadge: null,
         balance: account.balance,
@@ -379,6 +380,80 @@ test.describe("a tile back", () => {
         await shoot(page, `back-default-${language}`, size);
       });
     }
+  }
+});
+
+test.describe("a title and a nameplate", () => {
+  const LONG = "Long_Name_Of_20_Char";
+  /** Whether words are cut off in their own box. */
+  const cut = (words: Locator) => words.evaluateAll((all) => all.filter((word) => word.scrollWidth > word.clientWidth + 1).map((word) => word.textContent));
+
+  for (const size of SIZES) {
+    const phone = size.width === PHONE.width;
+
+    for (const language of ["en", "lv"]) {
+      test(`are cards of their own words, shown on the player with all they wear (${size.width}x${size.height}, ${language})`, async ({ page }) => {
+        const worn = { frame: "frame.gold-casino", plate: "plate.steel", title: "title.club-member" };
+        const account: Account = { ...newAccount(), username: LONG, owned: Object.values(worn), loadout: worn, saved: true };
+        const dialog = await openStore(page, size, { language, account });
+        const preview = panel(dialog).locator(".shopPreview");
+        await pickTab(dialog, language === "lv" ? "Identitāte" : "Identity");
+
+        await pickTab(dialog, language === "lv" ? "Tituli" : "Titles");
+        await expect(dialog.locator(".shopCard")).toHaveCount(11);
+        // The first is the title earned, in the player's language.
+        await expect(dialog.locator(".shopCardWord").first()).toHaveText(language === "lv" ? "Students" : "Student");
+        expect(await cut(dialog.locator(".shopCardWord"))).toEqual([]);
+        await card(dialog, "Tile Alchemist").click();
+        await expect(preview.locator(".profileTitle")).toHaveText("Tile Alchemist");
+        await expect(preview.locator(".profileTitle")).toBeVisible();
+        await expect(preview.locator(".frameImg")).toBeVisible();
+        expect(await cut(preview.locator(".profileTitle"))).toEqual([]);
+        // On a phone the strip's avatar is small, but its words are as large as words must be.
+        expect(await preview.locator(".profileTitle").evaluate((title) => title.getBoundingClientRect().height)).toBeGreaterThanOrEqual(12);
+        await expect(preview.locator('[data-plate="steel"]')).toHaveCount(1);
+        const buy = panel(dialog).getByRole("button", { name: language === "lv" ? /^Pirkt/u : /^Buy/u });
+        await expect(buy).toBeInViewport({ ratio: 1 });
+        expect(await panel(dialog).evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
+        await shoot(page, `title-${language}`, size);
+        await dialog.locator(".shopCard").first().click();
+        await expect(preview.locator(".profileTitle")).toHaveText(language === "lv" ? "Students" : "Student");
+        await shoot(page, `title-default-${language}`, size);
+
+        await pickTab(dialog, language === "lv" ? "Plāksnītes" : "Nameplates");
+        await expect(dialog.locator(".shopCard")).toHaveCount(6);
+        await expect(dialog.locator(".shopCardPlate")).toHaveText(Array.from({ length: 6 }, () => LONG));
+        await card(dialog, "Aurora").click();
+        await expect(preview.locator('[data-plate="aurora"]')).toBeVisible();
+        const inside = await preview.evaluate((element) => {
+          const [whole, plate] = [element.getBoundingClientRect(), element.querySelector(".plate")!.getBoundingClientRect()];
+          return plate.left >= whole.left && plate.right <= whole.right && plate.bottom <= whole.bottom;
+        });
+        expect(inside).toBe(true);
+        await expect(buy).toBeInViewport({ ratio: 1 });
+        await shoot(page, `plate-${language}`, size);
+        await dialog.locator(".shopCard").first().click();
+        await expect(preview.locator(".frameImg")).toBeVisible();
+        await expect(preview.locator("[data-plate]")).toHaveCount(0);
+        await shoot(page, `plate-default-${language}`, size);
+      });
+    }
+
+    test(`are bought and seen in the lobby at once (${size.width}x${size.height})`, async ({ page }) => {
+      const dialog = await openStore(page, size);
+      await pickTab(dialog, "Identity");
+      for (const [section, name, price] of [["Titles", "Night Owl", "20,000"], ["Nameplates", "Steel", "50,000"]] as const) {
+        await pickTab(dialog, section);
+        await card(dialog, name).click();
+        await panel(dialog).getByRole("button", { name: `Buy · ${price}` }).click();
+        await panel(dialog).getByRole("button", { name: "Equip", exact: true }).click();
+        await expect(panel(dialog).getByRole("button", { name: "Equipped" })).toBeDisabled();
+        await shoot(page, `bare-${section}`, size);
+      }
+      await expect(page.locator(".lobbyProfileTitle")).toHaveText("Night Owl");
+      await expect(page.locator(".lobbyProfileName")).toHaveAttribute("data-plate", "steel");
+      expect(phone ? await dialog.evaluate((element) => element.scrollWidth - element.clientWidth) : 0).toBe(0);
+    });
   }
 });
 

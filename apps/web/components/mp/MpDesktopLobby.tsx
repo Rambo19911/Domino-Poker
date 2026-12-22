@@ -16,6 +16,7 @@ import { seatLoadout } from "../../lib/mp/gameTableView";
 import { VolumeIcon, VolumeOffIcon } from "../AudioControls";
 import { RoomFeeChip } from "./RoomFeeChip";
 import { PlayerAvatar } from "../PlayerAvatar";
+import { PlayerName } from "../PlayerName";
 import { ExitIcon } from "../GameDialogs";
 import { HelpIcon } from "../RulesDialog";
 import { Button } from "../ui/Button";
@@ -436,6 +437,7 @@ function SeatCard({
   const displayName = seat.kind === "empty"
     ? t.mpSeatEmpty
     : seat.displayId ?? (seat.isAI ? t.mpBot : t.fallbackPlayerName);
+  const look = seatLoadout(seat);
 
   return (
     <article className={`mpSeatCard ${seat.kind === "empty" ? "isEmpty" : "isFilled"}`}>
@@ -444,11 +446,11 @@ function SeatCard({
         place="waitingRoom"
         src={seat.kind === "empty" || seat.avatar === undefined ? null : avatarUrl(seat.avatar)}
         instead={seat.kind === "empty" ? "·" : displayName.slice(0, 1)}
-        loadout={seatLoadout(seat)}
+        loadout={look}
         rankBadge={seat.rankBadge}
       />
       <div className="mpSeatInfo">
-        <strong>{displayName}</strong>
+        <PlayerName as="strong" variant="full" loadout={look}>{displayName}</PlayerName>
         <span>
           {seat.isHost ? <span className="mpHostMark" aria-label={t.mpHost}>★</span> : null}
           {seat.isAI ? t.mpBot : seat.kind === "empty" ? t.mpSeatEmpty : t.mpHuman}

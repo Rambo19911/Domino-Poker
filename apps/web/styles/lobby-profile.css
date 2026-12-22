@@ -69,6 +69,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.lobbyProfileName.plateBox {
+  max-width: calc(var(--lobby-avatar) + 18px);
+}
 .lobbyProfileTitle {
   font-size: 13px;
   font-weight: 600;
@@ -177,6 +180,13 @@
   }
   .lobbyProfileName {
     font-size: 15px;
+  }
+  /* The numbers stand close on both sides. */
+  .lobbyProfileName.plateBox {
+    max-width: calc(var(--lobby-avatar) + 10px);
+    margin-inline: -5px;
+    padding-inline: 4px;
+    border-radius: 7px;
   }
   /* Katra puse aizpilda savu kolonnu (nevis centrējas tajā pēc sava platuma), lai
      abas stāvētu vienādā attālumā no avatara. */

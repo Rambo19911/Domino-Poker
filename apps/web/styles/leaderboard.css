@@ -151,6 +151,11 @@
   white-space: nowrap;
 }
 
+/* The gap after the picture is narrow. */
+.lbName.plateStripe {
+  --stripe-out: 6px;
+}
+
 .lbBadge {
   display: flex;
   justify-content: center;
@@ -228,6 +233,10 @@
   .leaderboardTable {
     --lb-cols: 1.7rem 1.7rem minmax(0, 1fr) 1.6rem 2.8ch 2.8ch 3.2ch 3.8ch 2.4ch;
     max-height: min(64vh, 64dvh);
+  }
+
+  .lbName.plateStripe {
+    --stripe-out: 4.5px;
   }
 
   .lbAvatarImg {

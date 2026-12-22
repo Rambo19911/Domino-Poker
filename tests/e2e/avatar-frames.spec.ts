@@ -5,8 +5,9 @@ import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, PLAYER, STATES } from "./cup-mocks";
 import { serverPort } from "./ports";
 
-// The frame around an avatar, at every table and in every list: where it stands, that
-// nothing of the seat is lost behind it, and that a player without one looks as before.
+// The frame around an avatar, the nameplate behind a name and the title chosen, at every
+// table and in every list: where they stand, that nothing of the seat is lost behind them,
+// and that a player without them looks as before.
 // The server is played by the test. Classic Domino's part runs with CLASSIC_E2E=1, the
 // Weekly Cup's with CUP_E2E=1.
 //
@@ -71,8 +72,15 @@ const SEATS: readonly RoomSeatView[] = [
   seat(3, "Cids", { title: "champion", rankBadge: "rank_2" })
 ];
 
-const wearing = (frames: readonly (string | undefined)[]): readonly RoomSeatView[] =>
-  SEATS.map((each, index) => ({ ...each, loadout: frames[index] === undefined ? undefined : { frame: frames[index] } }));
+/** What a player wears: a whole look, or a frame alone by its id. */
+type Worn = string | PublicLoadout | undefined;
+const lookOf = (worn: Worn): PublicLoadout | undefined => (typeof worn === "string" ? { frame: worn } : worn);
+const withLook = (worn: Worn): { readonly loadout?: PublicLoadout } => {
+  const loadout = lookOf(worn);
+  return loadout === undefined ? {} : { loadout };
+};
+
+const wearing = (all: readonly Worn[]): readonly RoomSeatView[] => SEATS.map((each, index) => ({ ...each, loadout: lookOf(all[index]) }));
 
 const roomOf = (status: RoomView["status"], seats: readonly RoomSeatView[]): RoomView => ({
   id: "r1",
@@ -227,9 +235,9 @@ async function openSinglePlayer(page: Page, size: Size, language: string, look: 
 
 const LISTED = ["Marta", "Long_Name_Of_20_Char", "Aleks77", "Cids"] as const;
 
-/** Both games' leaderboards, their players wearing `frames` from the top down. */
-function boards(frames: readonly (string | undefined)[]): Answers {
-  const look = (index: number) => (frames[index] === undefined ? {} : { loadout: { frame: frames[index] } });
+/** Both games' leaderboards, their players wearing `worn` from the top down. */
+function boards(worn: readonly Worn[]): Answers {
+  const look = (index: number) => withLook(worn[index]);
   const entries = LISTED.map((username, index) => ({
     rank: index + 1, username, avatar: `avatar-0${index + 1}`, wins: 30 - index, losses: 5, gamesPlayed: 35 - index, winRate: 0.8, language: "lv", ...look(index)
   }));
@@ -251,11 +259,11 @@ const ringsOf = (page: Page, circles: string): Promise<string[]> =>
 const NOBODY = [undefined, undefined, undefined, undefined] as const;
 
 /** Classic Domino's rooms with the socket played by the test: the list, and the player's own room once `at` says so. */
-async function openClassicRooms(page: Page, size: Size, language: string, frames: readonly (string | undefined)[], at: "list" | "playing" | "roundOver"): Promise<void> {
+async function openClassicRooms(page: Page, size: Size, language: string, worn: readonly Worn[], at: "list" | "playing" | "roundOver"): Promise<void> {
   await prepare(page, size, language);
   await page.route((url) => Number(url.port) === serverPort, (route) => route.fulfill({ status: 404, headers: CORS, body: "{}" }));
   const [own, second, third, fourth] = LISTED.map((name, index) =>
-    human(name, { avatar: `avatar-0${index + 1}`, away: index === 2, ...(frames[index] === undefined ? {} : { loadout: { frame: frames[index] } }) })
+    human(name, { avatar: `avatar-0${index + 1}`, away: index === 2, ...withLook(worn[index]) })
   ) as [ReturnType<typeof human>, ReturnType<typeof human>, ReturnType<typeof human>, ReturnType<typeof human>];
   const seats = [own, second, third, at === "list" ? bot : fourth] as const;
   await page.routeWebSocket(
@@ -294,13 +302,13 @@ async function startClassicMatch(page: Page): Promise<void> {
 // ---- the Weekly Cup ----
 
 /** The cup's champions, the player among them, on the page of a cup that is over. */
-async function openCup(page: Page, size: Size, language: string, own: string | undefined, champions: readonly (string | undefined)[]): Promise<void> {
+async function openCup(page: Page, size: Size, language: string, own: string | undefined, champions: readonly Worn[]): Promise<void> {
   await page.setViewportSize(size);
   await page.addInitScript((locale) => localStorage.setItem("domino-poker-locale", locale), language);
   const rows = ["Aleks77", PLAYER.username, "Long_Name_Of_20_Char"].map((n, index) => ({
     cupId: `cup-2026-W${52 - index}`, localStart: "2026-12-19T10:00", timeZone: "Europe/Riga", fieldSize: 9, prize: 190_000 - index,
     u: n === PLAYER.username ? PLAYER.id : n, n, a: `avatar-0${index + 2}`,
-    ...(champions[index] === undefined ? {} : { loadout: { frame: champions[index] } })
+    ...withLook(champions[index])
   }));
   await mockCup(page, STATES.afterFinal);
   await mockLive(page, [[{ type: "CUP_CHAMPIONS_LIST", rows }], "frames-after-cup.json"]);
@@ -359,6 +367,61 @@ function seatsDrawn(page: Page): Promise<SeatDrawn[]> {
       };
     })
   );
+}
+
+/** One of each nameplate but the last: with a frame and without, with a title chosen and without. */
+const PLATED: readonly PublicLoadout[] = [
+  { plate: "plate.gold", title: "title.trump-hunter", frame: "frame.gold-casino" },
+  { plate: "plate.amethyst", title: "title.tile-alchemist" },
+  { plate: "plate.steel", frame: "frame.clockwork" },
+  { plate: "plate.emerald", title: "title.high-roller" }
+];
+const PLATES_ALONE = ["aurora", "gold", "steel", "amethyst"].map((name): PublicLoadout => ({ plate: `plate.${name}` }));
+
+interface NameAt {
+  readonly plate: string | undefined;
+  /** Its words' beginning, the end of the room they have, and their line's top. */
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  /** How wide what holds the name is. */
+  readonly row: number;
+  readonly onScreen: boolean;
+}
+
+/** The names in a list or a room, once the page stands still; a table on a phone is drawn smaller than it is laid out. */
+async function namesAt(page: Page, names: string): Promise<NameAt[]> {
+  await page.waitForTimeout(400);
+  return page.locator(names).evaluateAll((all) =>
+    all.map((name) => {
+      const box = name.getBoundingClientRect();
+      const scale = box.width / (name as HTMLElement).offsetWidth;
+      const style = getComputedStyle(name);
+      const px = (value: string) => Number.parseFloat(value) * scale;
+      return {
+        plate: (name as HTMLElement).dataset.plate,
+        left: box.left + px(style.paddingLeft) + px(style.borderLeftWidth),
+        right: box.right - px(style.paddingRight) - px(style.borderRightWidth),
+        top: box.top + px(style.borderTopWidth),
+        row: name.parentElement!.getBoundingClientRect().width,
+        onScreen: box.left >= 0 && box.right <= innerWidth
+      };
+    })
+  );
+}
+
+/** Drawing the nameplates moved no name and widened no row. */
+async function expectSamePlaces(page: Page, names: string, before: readonly NameAt[], plates: readonly (string | undefined)[]): Promise<void> {
+  const after = await namesAt(page, names);
+  expect(after.map(({ plate }) => plate)).toEqual(plates);
+  after.forEach((name, index) => {
+    const was = before[index]!;
+    expect(Math.abs(name.left - was.left), `${index}: its beginning`).toBeLessThanOrEqual(2);
+    expect(Math.abs(name.top - was.top), `${index}: its height`).toBeLessThanOrEqual(2);
+    expect(name.right, `${index}: its end`).toBeLessThanOrEqual(was.right + 2);
+    expect(name.row, `${index}: its row`).toBeCloseTo(was.row, 1);
+    expect(name.onScreen, `${index}: on the screen`).toBe(true);
+  });
 }
 
 /** Whether, of two parts of a page that lie over each other, the first is the one seen. */
@@ -507,6 +570,108 @@ for (const size of SIZES) {
         await shoot(page, "board-framed", size, language);
       });
 
+      test("on a nameplate: the longest name stays where it was, and is no wider than the avatar", async ({ page }) => {
+        const room = await openRoom(page, size, language);
+        const seats = SEATS.map((each) => ({ ...each, displayId: "Long_Name_Of_20_Char" }));
+        // The circle of the one whose turn or deal it is has a thicker border, which moves its words.
+        const turn = { active: 2, dealer: 2 };
+        await room.show("IN_GAME", seats, turn);
+        const points = isPhone(size) ? ".mpmSummaryName" : ".scorePlayerName";
+        const [before, rows] = [await seatsDrawn(page), await namesAt(page, points)];
+        await room.show("IN_GAME", seats.map((each, index) => ({ ...each, loadout: PLATES_ALONE[index] })), turn);
+        await expect(page.locator(".nameLayer")).toHaveCount(4);
+        const after = await seatsDrawn(page);
+        after.forEach(({ circle, picture, texts }, seat) => {
+          const was = before[seat]!;
+          expect(picture).toBeNull();
+          expect(circle).toEqual(was.circle);
+          // At the third computer's seat "Disconnected" takes the title's place, and the name comes down to it.
+          if (seat === 3) return;
+          for (const [index, text] of texts.entries()) {
+            expect(text.text).toBe(was.texts[index]!.text);
+            expect(Math.abs(text.top - was.texts[index]!.top), `${text.text}: its height`).toBeLessThanOrEqual(2);
+            expect(Math.abs(text.left + text.width / 2 - was.texts[index]!.left - was.texts[index]!.width / 2), `${text.text}: its middle`).toBeLessThanOrEqual(2);
+          }
+        });
+        const outside = await page.locator(".nameLayer .plate").evaluateAll((plates) =>
+          plates.map((plate) => {
+            const [box, avatar] = [plate.getBoundingClientRect(), plate.closest(".nameLayer")!.parentElement!.getBoundingClientRect()];
+            return Math.max(avatar.left - box.left, box.right - avatar.right);
+          })
+        );
+        expect(outside).toHaveLength(4);
+        for (const by of outside) expect(by).toBeLessThanOrEqual(0.5);
+        await expectSamePlaces(page, points, rows, ["aurora", "gold", "steel", "amethyst"]);
+        await shoot(page, "mp-long-plates", size, language);
+      });
+
+      test("on a nameplate: the title chosen, with a frame and without, at a table and in the waiting room", async ({ page }) => {
+        const room = await openRoom(page, size, language);
+        await room.show("WAITING", SEATS);
+        const names = ".mpSeatInfo strong";
+        const before = await namesAt(page, names);
+        await room.show("WAITING", wearing(PLATED));
+        await expect(page.locator(`${names}.plate`)).toHaveCount(4);
+        await expectSamePlaces(page, names, before, ["gold", "amethyst", "steel", "emerald"]);
+        await shoot(page, "waiting-plated", size, language);
+        for (const [name, turn] of [["mp-plated-a", { active: 2, dealer: 1 }], ["mp-plated-b", { active: 0, dealer: 0 }]] as const) {
+          await room.show("IN_GAME", wearing(PLATED), turn);
+          await shoot(page, name, size, language);
+        }
+        const titles = await page.locator(".profileTitle, .mpmProfileTitle").allTextContents();
+        expect(titles).toEqual(expect.arrayContaining(["Trump Hunter", "Tile Alchemist"]));
+        for (const upper of [".avatarRankBadge", ".autoPlayMark"]) {
+          expect((await liesOver(page, upper, ".nameLayer .plate")).every(Boolean), `${upper} over the plate`).toBe(true);
+        }
+      });
+
+      test("on a nameplate: the mark of The Sage covers no letter of the name or the title", async ({ page }) => {
+        const room = await openRoom(page, size, language);
+        const longest = SEATS.map((each) => ({ ...each, displayId: "Long_Name_Of_20_Char", hintsUsed: 3 }));
+        for (const [name, looks] of [["plates", PLATES_ALONE], ["all-worn", PLATED]] as const) {
+          await room.show("IN_GAME", longest.map((each, index) => ({ ...each, loadout: looks[index] })), { active: 2, dealer: 1 });
+          await expect(page.locator(".nameLayer")).toHaveCount(4);
+          await expect(page.locator(".sageMark").first()).toBeVisible();
+          const covered = await page.locator(".sageMark").evaluateAll((marks) =>
+            marks.flatMap((mark) => {
+              const box = mark.getBoundingClientRect();
+              return [...mark.parentElement!.querySelectorAll(".profileName, .profileTitle, .mpmProfileTitle")].filter((part) => {
+                const words = document.createRange();
+                words.selectNodeContents(part);
+                const [all, room] = [words.getBoundingClientRect(), part.getBoundingClientRect()];
+                const right = Math.min(all.right, room.right);
+                return Math.min(box.right, right) - Math.max(box.left, all.left) > 1 && Math.min(box.bottom, all.bottom) - Math.max(box.top, all.top) > 1;
+              }).map((part) => part.textContent);
+            })
+          );
+          await shoot(page, `sage-on-${name}`, size, language);
+          expect(covered, name).toEqual([]);
+        }
+      });
+
+      test("on a nameplate: against bots", async ({ page }) => {
+        await openSinglePlayer(page, size, language, { plate: "plate.aurora", title: "title.table-legend" });
+        await expect(page.locator(".profileTitle, .mpmProfileTitle")).toHaveText(["Table Legend"]);
+        await expect(page.locator(".nameLayer .plate")).toHaveCount(1);
+        await shoot(page, "sp-plated", size, language);
+      });
+
+      test("on a nameplate: the lobby's name, and a stripe on the leaderboard, neither moved", async ({ page }) => {
+        await openLobby(page, size, language, {}, boards(NOBODY));
+        const lobby = await namesAt(page, ".lobbyProfileName");
+        await page.locator(".lobbyLeaderboardButton").click();
+        await expect(page.locator(".lbAvatarImg")).toHaveCount(LISTED.length);
+        const board = await namesAt(page, ".lbName[title]");
+        await openLobby(page, size, language, { plate: "plate.gold", title: "title.golden-hand" }, boards(PLATED));
+        await expect(page.locator(".lobbyProfileTitle")).toHaveText("Golden Hand");
+        await expectSamePlaces(page, ".lobbyProfileName", lobby, ["gold"]);
+        await shoot(page, "lobby-plated", size, language);
+        await page.locator(".lobbyLeaderboardButton").click();
+        await expect(page.locator(".lbAvatarImg")).toHaveCount(LISTED.length);
+        await expectSamePlaces(page, ".lbName[title]", board, ["gold", "amethyst", "steel", "emerald"]);
+        await shoot(page, "board-plated", size, language);
+      });
+
       test.describe("Classic Domino", () => {
         test.skip(!CLASSIC_RUN, CLASSIC_RUN_NOTE);
 
@@ -585,6 +750,44 @@ for (const size of SIZES) {
           await expect(page.locator(".frameImg")).toHaveCount(isPhone(size) ? 0 : 1);
           await shoot(page, "classic-framed-match", size, language);
         });
+
+        test("on a nameplate: the names stay where they were, no wider than the avatar", async ({ page }) => {
+          const worn = PLATED.map((look, index) => (index === 3 ? { ...look, plate: "plate.aurora" } : look));
+          for (const at of ["playing", "roundOver"] as const) {
+            await openClassicRooms(page, size, language, NOBODY, at);
+            const before = await seatsDrawn(page);
+            await openClassicRooms(page, size, language, worn, at);
+            await expect(page.locator(".nameLayer .plate")).toHaveCount(4);
+            await shoot(page, `classic-plated-${at}`, size, language);
+            const plates = await page.locator(".classicProfile").evaluateAll((wraps) =>
+              wraps.map((wrap) => {
+                const [plate, avatar] = [wrap.querySelector(".plate")!.getBoundingClientRect(), wrap.getBoundingClientRect()];
+                return Math.max(avatar.left - plate.left, plate.right - avatar.right);
+              })
+            );
+            for (const by of plates) expect(by).toBeLessThanOrEqual(0.5);
+            (await seatsDrawn(page)).forEach(({ texts }, seat) => {
+              const [name, was] = [texts[0]!, before[seat]!.texts[0]!];
+              expect(name.text).toBe(was.text);
+              expect(Math.abs(name.left + name.width / 2 - was.left - was.width / 2), `${name.text}: its middle`).toBeLessThanOrEqual(1);
+              // A title under it that was not there lifts a name, as an earned one does.
+              if (texts.length === 1) expect(Math.abs(name.top - was.top), `${name.text}: its height`).toBeLessThanOrEqual(3);
+            });
+            for (const upper of [".autoPlayMark", ".classicCount"]) {
+              expect((await liesOver(page, upper, ".nameLayer .plate")).every(Boolean), `${upper} over the plate`).toBe(true);
+              expect(await liesOver(page, upper, ".profileTitle"), `${upper} beside the title`).toEqual([]);
+            }
+          }
+          await page.addInitScript(() => localStorage.setItem("domino-poker-game", "classic"));
+          await openLobby(page, size, language, { plate: "plate.emerald", title: "title.house-master" }, boards(PLATED));
+          await page.locator(".lobbyLeaderboardButton").click();
+          await expect(page.locator(".classicLeaderboard .plateStripe")).toHaveCount(LISTED.length);
+          await shoot(page, "classic-plated-board", size, language);
+          await page.keyboard.press("Escape");
+          await startClassicMatch(page);
+          await expect(page.locator(".nameLayer .profileTitle")).toHaveText("House Master");
+          await shoot(page, "classic-plated-match", size, language);
+        });
       });
 
       test.describe("the Weekly Cup", () => {
@@ -600,6 +803,16 @@ for (const size of SIZES) {
           expect(await ringsOf(page, ".cupYou .cupAvatar")).toEqual(["2px rgb(46, 230, 182)"]);
           expect((await ringsOf(page, ".cupChampionTable .cupAvatar")).slice(0, 2)).toEqual(RINGS.slice(0, 2));
           await shoot(page, "cup-framed", size, language);
+        });
+
+        test("on a nameplate: stripes on the champions, whose names stay where they were", async ({ page }) => {
+          await openCup(page, size, language, undefined, NOBODY);
+          const names = ".cupChampion > span, .cupPersonName";
+          const before = await namesAt(page, names);
+          await page.goto("about:blank");
+          await openCup(page, size, language, undefined, PLATED);
+          await expectSamePlaces(page, names, before, before.map((_, index) => ["gold", "amethyst", "steel"][index % 3]));
+          await shoot(page, "cup-plated", size, language);
         });
       });
     });
