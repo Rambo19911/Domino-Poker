@@ -60,6 +60,14 @@
   pointer-events: none;
 }
 
+/* A narrow window with the wheel: an account's seven buttons take no more room than six did,
+   for the cup's header and its tabs lie beside them. */
+@media (min-width: 821px) and (max-width: 960px) {
+  .lobbyTopBar {
+    gap: 6px;
+  }
+}
+
 /* A layer open over the lobby (the cup's arena) holds to the window, the page under it
    does not scroll, and the bar stays usable above the layer: there it holds to the
    window too, wherever the page was scrolled to when the layer opened. */
