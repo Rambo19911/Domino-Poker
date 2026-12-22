@@ -7,7 +7,7 @@
  * pieder reizi, pirkums = viena atomiska ledger rinda (debets UN "grants" vienlaikus). Nav atsevišķas inventāra tabulas.
  */
 
-import { BOT_ASSISTANT_PRICE, THEME_PRICE } from "./economy.js";
+import { MAX_HINTS_PER_ROUND, THEME_PRICE } from "./economy.js";
 
 export type StoreItemKind =
   | "theme"
@@ -72,8 +72,8 @@ export function themeItemId(slug: ThemeSlug): string {
 }
 
 /**
- * "supportHuman" bota palīga stabilais kataloga id (= ledger `ref`). VIENĪGAIS avots šai
- * virknei — importē GAN klients (ownership pārbaude), GAN serveris. Nelietot literāli citur.
+ * The Sage as it was sold before it had levels: bought whole, for 5,000,000. Its owners keep
+ * it (`ownedWithGrants`), and pages opened before the levels came still look for this id.
  */
 export const SUPPORT_HUMAN_ITEM_ID = "bot.supportHuman";
 
@@ -84,7 +84,13 @@ export const STORE_CATALOG: readonly StoreItem[] = [
     name: THEME_NAMES[slug],
     price: THEME_PRICE
   })),
-  { id: SUPPORT_HUMAN_ITEM_ID, kind: "bot_assistant", name: "The Sage", price: BOT_ASSISTANT_PRICE },
+
+  { id: SUPPORT_HUMAN_ITEM_ID, kind: "bot_assistant", name: "The Sage", price: 5_000_000, retired: true },
+  { id: "bot.sage.1", kind: "bot_assistant", name: "Apprentice", price: 400_000 },
+  { id: "bot.sage.2", kind: "bot_assistant", name: "Tactician", price: 900_000, requires: "bot.sage.1" },
+  { id: "bot.sage.3", kind: "bot_assistant", name: "The Sage", price: 1_700_000, requires: "bot.sage.2" },
+  { id: "bot.sage.4", kind: "bot_assistant", name: "Match Analyst", price: 2_500_000, requires: "bot.sage.3", hidden: true },
+  { id: "bot.sage.5", kind: "bot_assistant", name: "Grandmaster Lab", price: 3_500_000, requires: "bot.sage.4", hidden: true },
 
   { id: "back.emerald-geometry", kind: "tile_back", name: "Emerald Geometry", price: 8_000, hidden: true },
   { id: "back.obsidian-hex", kind: "tile_back", name: "Obsidian Hex", price: 20_000, hidden: true },
@@ -199,7 +205,25 @@ export function getStoreItem(
   return catalog.find((item) => item.id === id);
 }
 
-/** Vai lietotājam (piederošo itemId saraksts no `/store/owned`) pieder supportHuman bots. */
-export function ownsSupportHuman(ownedItemIds: readonly string[]): boolean {
-  return ownedItemIds.includes(SUPPORT_HUMAN_ITEM_ID);
+/** Items that come with one that is owned, for nothing. */
+const GRANTS: ReadonlyMap<string, readonly string[]> = new Map([
+  [SUPPORT_HUMAN_ITEM_ID, ["bot.sage.1", "bot.sage.2", "bot.sage.3"]]
+]);
+
+/** What the player owns, given what they bought (`/store/owned`): ask this, not the list, whether an item is theirs. */
+export function ownedWithGrants(bought: readonly string[]): readonly string[] {
+  return [...new Set([...bought, ...bought.flatMap((id) => GRANTS.get(id) ?? [])])];
+}
+
+const SAGE_LEVELS = [5, 4, 3, 2, 1] as const;
+
+/** The highest level of the Sage the player owns; 0 for none. */
+export function sageLevel(bought: readonly string[]): 0 | (typeof SAGE_LEVELS)[number] {
+  const owned = ownedWithGrants(bought);
+  return SAGE_LEVELS.find((level) => owned.includes(`bot.sage.${level}`)) ?? 0;
+}
+
+/** How many hints the player may ask for in a round, alone or with others: one for each level up to the third. */
+export function hintsPerRound(bought: readonly string[]): number {
+  return Math.min(sageLevel(bought), MAX_HINTS_PER_ROUND);
 }

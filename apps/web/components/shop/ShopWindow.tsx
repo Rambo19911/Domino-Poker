@@ -27,7 +27,6 @@ const SECTIONS_BASE = "shop-section";
 export function ShopWindow({
   items,
   initialTab,
-  advisor,
   onRetry,
   onPick,
   onClose,
@@ -36,8 +35,6 @@ export function ShopWindow({
   readonly items: readonly StoreItem[];
   /** The tab to open on, if it is there. */
   readonly initialTab?: ShopTabId | undefined;
-  /** The advisor's own card, in place of the grid's. */
-  readonly advisor: ReactNode;
   readonly onRetry: () => void;
   /** A tab, a section or an item was picked, or an item put away. */
   readonly onPick: () => void;
@@ -73,15 +70,6 @@ export function ShopWindow({
   };
 
   const drawSection = ({ kind, items: sold }: FilledSection): ReactNode => {
-    if (kind === "bot_assistant") {
-      return (
-        <div className="shopBody">
-          <div className="shopScroll">
-            <div className="shopAdvisor">{advisor}</div>
-          </div>
-        </div>
-      );
-    }
     if (rest.status === "failed") {
       return (
         <div className="shopFailed" role="alert">

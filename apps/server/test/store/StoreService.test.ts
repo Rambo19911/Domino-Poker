@@ -1,5 +1,4 @@
 import {
-  BOT_ASSISTANT_PRICE,
   STORE_CATALOG,
   SUPPORT_HUMAN_ITEM_ID,
   THEME_PRICE,
@@ -98,28 +97,48 @@ describe("StoreService", () => {
     expect(await store.listOwned("u1")).toEqual(["theme.bubbles"]);
   });
 
-  it("purchases the supportHuman bot at the catalog price, is idempotent, and lists it", async () => {
-    await wallet.grantSignupBonus("u1"); // 5000
-    await wallet.adminAdjust("u1", "topup-bot", BOT_ASSISTANT_PRICE); // 5_005_000
+  describe("the Sage", () => {
+    /** The catalogue once its last two levels are ready. */
+    const ALL_LEVELS = STORE_CATALOG.map(({ hidden, ...item }) => (item.kind === "bot_assistant" || hidden === undefined ? item : { ...item, hidden }));
 
-    const first = await store.purchase("u1", SUPPORT_HUMAN_ITEM_ID, NOW);
-    expect(first).toEqual({ ok: true, alreadyOwned: false, balance: 5000 });
-
-    // Atkārtots pirkums = alreadyOwned, bez dubulta debeta.
-    const second = await store.purchase("u1", SUPPORT_HUMAN_ITEM_ID, NOW);
-    expect(second).toEqual({ ok: true, alreadyOwned: true, balance: 5000 });
-
-    expect(await store.listOwned("u1")).toEqual([SUPPORT_HUMAN_ITEM_ID]);
-  });
-
-  it("rejects the bot purchase when the balance is below its 5M price (no debit)", async () => {
-    await wallet.grantSignupBonus("u1"); // 5000 < BOT_ASSISTANT_PRICE
-    expect(await store.purchase("u1", SUPPORT_HUMAN_ITEM_ID, NOW)).toEqual({
-      ok: false,
-      reason: "insufficient",
-      balance: 5000
+    beforeEach(async () => {
+      await wallet.grantSignupBonus("u1"); // 5000
     });
-    expect(await store.listOwned("u1")).toEqual([]);
+
+    it("is bought level by level, each once", async () => {
+      await wallet.adminAdjust("u1", "topup", 3_000_000);
+      expect(await store.purchase("u1", "bot.sage.3", NOW)).toEqual({ ok: false, reason: "locked", requires: "bot.sage.2" });
+      expect(await store.purchase("u1", "bot.sage.1", NOW)).toEqual({ ok: true, alreadyOwned: false, balance: 2_605_000 });
+      expect(await store.purchase("u1", "bot.sage.1", NOW)).toEqual({ ok: true, alreadyOwned: true, balance: 2_605_000 });
+      expect(await store.purchase("u1", "bot.sage.3", NOW)).toEqual({ ok: false, reason: "locked", requires: "bot.sage.2" });
+      expect(await store.purchase("u1", "bot.sage.2", NOW)).toEqual({ ok: true, alreadyOwned: false, balance: 1_705_000 });
+      expect(await store.purchase("u1", "bot.sage.3", NOW)).toEqual({ ok: true, alreadyOwned: false, balance: 5_000 });
+      expect([...(await store.listOwned("u1"))].sort()).toEqual(["bot.sage.1", "bot.sage.2", "bot.sage.3"]);
+    });
+
+    it("takes nothing when the balance is below the price", async () => {
+      expect(await store.purchase("u1", "bot.sage.1", NOW)).toEqual({ ok: false, reason: "insufficient", balance: 5000 });
+      expect(await store.listOwned("u1")).toEqual([]);
+    });
+
+    it("is no longer sold whole", async () => {
+      await wallet.adminAdjust("u1", "topup", 5_000_000);
+      expect(await store.purchase("u1", SUPPORT_HUMAN_ITEM_ID, NOW)).toEqual({ ok: false, reason: "retired" });
+      expect(await storage.getBalance("u1")).toBe(5_005_000);
+    });
+
+    it("costs who bought it whole nothing more, and the fourth level is open to them", async () => {
+      await wallet.adminAdjust("u1", "topup", 7_500_000);
+      await wallet.purchaseItem("u1", SUPPORT_HUMAN_ITEM_ID, 5_000_000, "bot_purchase");
+      store = new StoreService(wallet, { catalog: ALL_LEVELS });
+      for (const id of [SUPPORT_HUMAN_ITEM_ID, "bot.sage.1", "bot.sage.2", "bot.sage.3"]) {
+        expect(await store.purchase("u1", id, NOW), id).toEqual({ ok: true, alreadyOwned: true, balance: 2_505_000 });
+      }
+      expect(await store.purchase("u1", "bot.sage.5", NOW)).toEqual({ ok: false, reason: "locked", requires: "bot.sage.4" });
+      expect(await store.purchase("u1", "bot.sage.4", NOW)).toEqual({ ok: true, alreadyOwned: false, balance: 5_000 });
+      // Pages that were open before the levels came look for this id.
+      expect(await store.listOwned("u1")).toContain(SUPPORT_HUMAN_ITEM_ID);
+    });
   });
 
   describe("rules of an item", () => {

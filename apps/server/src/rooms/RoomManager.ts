@@ -890,13 +890,13 @@ export class RoomManager {
    * ir godīgs `HINT_DENIED` iznākums, ne protokola kļūda. Met `PLAYER_NOT_IN_ROOM`, ja
    * klientam nav sēdvietas (transports; router to pārvērš par ERROR).
    */
-  requestHint(roomId: string, clientId: string, turnId: string, requestId: string): HintOutcome {
+  requestHint(roomId: string, clientId: string, turnId: string, requestId: string, perRound: number): HintOutcome {
     const engine = this.engines.get(roomId);
     if (!engine) {
       return { granted: false, reason: "no_active_game", hintsRemaining: 0 };
     }
     const corePlayerId = this.corePlayerIdForClient(roomId, clientId);
-    return engine.requestHint(corePlayerId, turnId, requestId);
+    return engine.requestHint(corePlayerId, turnId, requestId, perRound);
   }
 
   /** Reconnect: personalizēts snapshot tikai istabas dalībniekam. */

@@ -16,6 +16,8 @@ import { ShopCard, standardName } from "./ShopCard";
 /** The card of the standard look, which is no item of the catalogue. */
 const STANDARD = "standard";
 const WAITING_CARDS = 8;
+/** The levels of the Sage are one row. */
+const WAITING_LEVELS = 5;
 
 /** What the store knows of the player, and what the player can do in it. */
 export interface SectionProps {
@@ -61,7 +63,7 @@ export function ShopSection({ ref, labels: t, locale, shopper, player, status, b
           aria-busy={status === "loading"}
         >
           {status === "loading"
-            ? Array.from({ length: WAITING_CARDS }, (_, at) => <li key={at} className="shopCard shopCardWaiting" aria-hidden="true" />)
+            ? Array.from({ length: kind === "bot_assistant" ? WAITING_LEVELS : WAITING_CARDS }, (_, at) => <li key={at} className="shopCard shopCardWaiting" aria-hidden="true" />)
             : cards.map(({ id, item, state }) => (
                 <ShopCard key={id} labels={t} locale={locale} kind={kind} item={item} state={state} picked={id === shown?.id} onPick={() => onPick(id)} />
               ))}

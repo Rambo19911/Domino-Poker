@@ -1,12 +1,7 @@
 export const be = {
   store: "Крама",
   storeComingSoon: "Неўзабаве",
-  storeSupportHumanTagline: "Дарадца хадоў узроўню Epic",
-  storeSupportHumanDesc: "У кожным раўндзе ты можаш 3 разы выклікаць памочніка з рэкамендацыямі хаду.",
   storeOwned: "Ва ўласнасці",
-  storeLoginRequired: "Увайдзі, каб купіць",
-  storeDetails: "Падрабязней",
-  storeFlipBack: "Назад",
   slots: "Слоты",
   hintButtonAria: "Скарыстаць падказку, засталося {count}",
   hintComputing: "Думаю…",

@@ -35,6 +35,8 @@ export const it = {
   buyFirst: "Acquista prima {item}",
   outOfSeason: "Fuori stagione",
   returnsIn: "Torna a {month}",
+  soon: "Presto",
+  comingSoon: "In arrivo",
   guestBuy: "Crea un account gratuito per acquistare",
   tryAgain: "Riprova",
   loadFailed: "Impossibile caricare il negozio.",
@@ -58,5 +60,10 @@ export const it = {
   aboutLightning: "Una volta a partita una tua tessera è carica. Giocala per rivelare a tutto il tavolo una tessera a caso di un avversario.",
   aboutVictories: "Visibile a tutto il tavolo quando vinci.",
   aboutSounds: "Il suono di ogni tessera al tuo tavolo. Lo senti solo tu.",
-  aboutStickers: "Quattro sticker da inviare al tavolo."
+  aboutStickers: "Quattro sticker da inviare al tavolo.",
+  aboutSage1: "Un suggerimento a round. Solo in Domino Poker. Gli altri al tavolo vedono quando ne usi uno.",
+  aboutSage2: "Due suggerimenti a round. Solo in Domino Poker. Gli altri al tavolo vedono quando ne usi uno.",
+  aboutSage3: "Tre suggerimenti a round. Solo in Domino Poker. Gli altri al tavolo vedono quando ne usi uno.",
+  aboutSage4: "A fine partita, vedi i tuoi tre errori più gravi.",
+  aboutSage5: "Le tue dichiarazioni, la tua percentuale di vittorie settimana per settimana e i tuoi risultati contro ogni bot."
 } as const satisfies ShopMessages;

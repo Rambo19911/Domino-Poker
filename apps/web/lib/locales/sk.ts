@@ -1,12 +1,7 @@
 export const sk = {
   store: "Obchod",
   storeComingSoon: "Už čoskoro",
-  storeSupportHumanTagline: "Poradca ťahov sily Epic",
-  storeSupportHumanDesc: "V každom kole môžeš 3× privolať pomocníka s odporúčaním ťahu.",
   storeOwned: "Vlastnené",
-  storeLoginRequired: "Prihlás sa na nákup",
-  storeDetails: "Podrobnosti",
-  storeFlipBack: "Späť",
   slots: "Automaty",
   hintButtonAria: "Použiť nápovedu, zostáva {count}",
   hintComputing: "Rozmýšľam…",

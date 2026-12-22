@@ -1,12 +1,7 @@
 export const pl = {
   store: "Sklep",
   storeComingSoon: "Wkrótce",
-  storeSupportHumanTagline: "Doradca ruchów o sile Epic",
-  storeSupportHumanDesc: "W każdej rundzie możesz 3 razy wezwać asystenta rekomendacji ruchu.",
   storeOwned: "Posiadane",
-  storeLoginRequired: "Zaloguj się, aby kupić",
-  storeDetails: "Szczegóły",
-  storeFlipBack: "Wstecz",
   slots: "Automaty",
   hintButtonAria: "Użyj podpowiedzi, pozostało {count}",
   hintComputing: "Myślę…",

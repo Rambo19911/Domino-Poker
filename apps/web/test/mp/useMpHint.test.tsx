@@ -22,7 +22,7 @@ function setup(overrides: Partial<UseMpHintParams> = {}) {
     turnId: "t1",
     currentRound: 1,
     isViewerMoveTurn: true,
-    owned: true,
+    hintsPerRound: 3,
     requestHint,
     registerHintResponse: (h) => {
       handler = h;
@@ -53,6 +53,25 @@ describe("useMpHint (B daļa)", () => {
     expect(result.current.hintsRemaining).toBe(3);
     expect(result.current.hintEnabled).toBe(true);
     expect(result.current.recommendedTileKey).toBeNull();
+  });
+
+  it("starts with what the player's level gives, also when that is known only after the round began", () => {
+    const { result, rerender, base } = setup({ hintsPerRound: 0 });
+    expect(result.current.hintsRemaining).toBe(0);
+    expect(result.current.hintEnabled).toBe(false);
+    rerender({ ...base, hintsPerRound: 1 });
+    expect(result.current.hintsRemaining).toBe(1);
+    expect(result.current.hintEnabled).toBe(true);
+  });
+
+  it("has none left after the one hint of the first level, and one again in the next round", () => {
+    const { result, rerender, base, emit } = setup({ hintsPerRound: 1 });
+    act(() => result.current.useHint());
+    emit(granted("req-1", 0));
+    expect(result.current.hintsRemaining).toBe(0);
+    expect(result.current.hintEnabled).toBe(false);
+    rerender({ ...base, hintsPerRound: 1, currentRound: 2 });
+    expect(result.current.hintsRemaining).toBe(1);
   });
 
   it("requests a hint, then highlights the computed move on HINT_GRANTED", async () => {

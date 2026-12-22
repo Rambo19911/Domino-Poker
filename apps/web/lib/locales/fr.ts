@@ -1,12 +1,7 @@
 export const fr = {
   store: "Boutique",
   storeComingSoon: "Bientôt disponible",
-  storeSupportHumanTagline: "Conseiller de coups de force Epic",
-  storeSupportHumanDesc: "À chaque manche, tu peux appeler 3 fois l’assistant de recommandation de coup.",
   storeOwned: "Possédé",
-  storeLoginRequired: "Connectez-vous pour acheter",
-  storeDetails: "Détails",
-  storeFlipBack: "Retour",
   slots: "Machine à sous",
   hintButtonAria: "Utiliser un indice, {count} restant",
   hintComputing: "Réflexion…",

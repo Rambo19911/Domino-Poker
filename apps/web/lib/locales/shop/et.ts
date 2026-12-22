@@ -35,6 +35,8 @@ export const et = {
   buyFirst: "Osta esmalt {item}",
   outOfSeason: "Hooajaväline",
   returnsIn: "Naaseb: {month}",
+  soon: "Varsti",
+  comingSoon: "Peagi tulekul",
   guestBuy: "Ostmiseks loo tasuta konto",
   tryAgain: "Proovi uuesti",
   loadFailed: "Poe laadimine ebaõnnestus.",
@@ -58,5 +60,10 @@ export const et = {
   aboutLightning: "Kord mängus on üks sinu kividest laetud. Kui selle mängid, paljastab see kogu lauale vastase juhusliku kivi.",
   aboutVictories: "Kogu laud näeb seda, kui võidad.",
   aboutSounds: "Iga kivi heli sinu laual. Seda kuuled ainult sina.",
-  aboutStickers: "Neli kleepsu, mida lauas saata."
+  aboutStickers: "Neli kleepsu, mida lauas saata.",
+  aboutSage1: "Üks vihje igas voorus. Ainult Domino Pokeris. Teised lauas näevad, kui vihjet kasutad.",
+  aboutSage2: "Kaks vihjet igas voorus. Ainult Domino Pokeris. Teised lauas näevad, kui vihjet kasutad.",
+  aboutSage3: "Kolm vihjet igas voorus. Ainult Domino Pokeris. Teised lauas näevad, kui vihjet kasutad.",
+  aboutSage4: "Pärast mängu näed oma kolme suurimat viga.",
+  aboutSage5: "Sinu pakkumised, võiduprotsent nädalate kaupa ja tulemused iga boti vastu."
 } as const satisfies ShopMessages;

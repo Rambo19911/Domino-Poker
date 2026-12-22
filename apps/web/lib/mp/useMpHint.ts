@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { tileKey } from "@domino-poker/core";
-import { HINTS_PER_ROUND, type HintDeniedEvent, type HintGrantedEvent } from "@domino-poker/shared";
+import type { HintDeniedEvent, HintGrantedEvent } from "@domino-poker/shared";
 
 import { computeMpHint } from "./botView";
 import type { GameSnapshot } from "./clientView";
@@ -23,7 +23,8 @@ export interface UseMpHintParams {
   readonly turnId: string | undefined;
   readonly currentRound: number | undefined;
   readonly isViewerMoveTurn: boolean;
-  readonly owned: boolean;
+  /** How many hints a round the viewer's level gives; it may become known after the round began. */
+  readonly hintsPerRound: number;
   /** Sūta `REQUEST_HINT`; atgriež `requestId` (vai `undefined`, ja nav aktīva turna). */
   readonly requestHint: () => string | undefined;
   /** Reģistrē servera padoma atbildes apstrādātāju `MultiplayerClient`-am. */
@@ -44,10 +45,12 @@ export interface UseMpHintParams {
  *  - Kvotu atiestata katrā jaunā raundā (atspoguļo servera efemēro reset).
  */
 export function useMpHint(params: UseMpHintParams): MpHint {
-  const { snapshot, turnId, currentRound, isViewerMoveTurn, owned, requestHint, registerHintResponse } =
+  const { snapshot, turnId, currentRound, isViewerMoveTurn, hintsPerRound, requestHint, registerHintResponse } =
     params;
 
-  const [hintsRemaining, setHintsRemaining] = useState(HINTS_PER_ROUND);
+  /** As the server last said in this round; until it does, the whole of the level is left. */
+  const [countedByServer, setCountedByServer] = useState<number | null>(null);
+  const hintsRemaining = countedByServer ?? hintsPerRound;
   const [hintComputing, setHintComputing] = useState(false);
   const [recommended, setRecommended] = useState<{
     readonly tileKey: string;
@@ -61,8 +64,8 @@ export function useMpHint(params: UseMpHintParams): MpHint {
   turnIdRef.current = turnId;
   const requestHintRef = useRef(requestHint);
   requestHintRef.current = requestHint;
-  const gateRef = useRef({ owned, isViewerMoveTurn, hintsRemaining });
-  gateRef.current = { owned, isViewerMoveTurn, hintsRemaining };
+  const gateRef = useRef({ isViewerMoveTurn, hintsRemaining });
+  gateRef.current = { isViewerMoveTurn, hintsRemaining };
   /** Pēdējais gaidošais pieprasījums (korelācijai; tikai jaunākais tiek pieņemts). */
   const pendingRef = useRef<{ readonly requestId: string; readonly turnId: string | undefined } | null>(
     null
@@ -76,7 +79,7 @@ export function useMpHint(params: UseMpHintParams): MpHint {
 
   // Kvota atjaunojas katrā raundā (serveris to atiestata efemēri); notīra ieteikumu + ceļā-sargu.
   useEffect(() => {
-    setHintsRemaining(HINTS_PER_ROUND);
+    setCountedByServer(null);
     setRecommended(null);
     setHintComputing(false);
     pendingRef.current = null;
@@ -97,7 +100,7 @@ export function useMpHint(params: UseMpHintParams): MpHint {
     if (event.type === "HINT_DENIED") {
       // Tikai kvotas izsmelšana atspoguļojas skaitītājā; citi iemesli (svešs turns / nepieder)
       // ir pārejoši — skaitītāju nemainām, tikai apturam ielādi.
-      if (event.reason === "no_quota") setHintsRemaining(0);
+      if (event.reason === "no_quota") setCountedByServer(0);
       setHintComputing(false);
       pendingRef.current = null;
       inFlightRef.current = false;
@@ -105,7 +108,7 @@ export function useMpHint(params: UseMpHintParams): MpHint {
     }
 
     // HINT_GRANTED: serveris atskaitīja kvotu → sinhronizējam skaitītāju un rēķinam lokāli.
-    setHintsRemaining(event.hintsRemaining);
+    setCountedByServer(event.hintsRemaining);
     const grantTurnId = pending.turnId;
     pendingRef.current = null;
     const snap = snapshotRef.current;
@@ -139,7 +142,7 @@ export function useMpHint(params: UseMpHintParams): MpHint {
     const gate = gateRef.current;
     // `inFlightRef` ir SINHRONS sargs (state atjaunojas tikai nākamajā renderī) — novērš
     // dubultu kvotas tēriņu no diviem klikšķiem vienā tickā.
-    if (inFlightRef.current || !gate.owned || !gate.isViewerMoveTurn || gate.hintsRemaining <= 0) {
+    if (inFlightRef.current || !gate.isViewerMoveTurn || gate.hintsRemaining <= 0) {
       return;
     }
     const requestId = requestHintRef.current();

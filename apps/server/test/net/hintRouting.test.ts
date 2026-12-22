@@ -1,4 +1,4 @@
-import { BOT_ASSISTANT_PRICE, SUPPORT_HUMAN_ITEM_ID, type ServerEvent } from "@domino-poker/shared";
+import { STORE_CATALOG, SUPPORT_HUMAN_ITEM_ID, type ServerEvent } from "@domino-poker/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { UserRecord } from "../../src/auth/AuthStore.js";
@@ -86,11 +86,14 @@ async function seedUser(wallet: WalletService, id: string): Promise<void> {
   await wallet.getBalance(id);
 }
 
-/** Piešķir `bot.supportHuman` īpašumtiesības (top-up + reāls pirkums → bot_purchase ledger). */
-async function grantBotOwnership(wallet: WalletService, userId: string): Promise<void> {
-  await wallet.adminAdjust(userId, `grant-${userId}`, BOT_ASSISTANT_PRICE);
-  const result = await wallet.purchaseItem(userId, SUPPORT_HUMAN_ITEM_ID, BOT_ASSISTANT_PRICE, "bot_purchase");
-  expect(result.ok).toBe(true);
+/** Piešķir padomnieka īpašumtiesības (top-up + reāls pirkums → bot_purchase ledger). */
+async function grantBotOwnership(wallet: WalletService, userId: string, items: readonly string[] = [SUPPORT_HUMAN_ITEM_ID]): Promise<void> {
+  for (const id of items) {
+    const price = STORE_CATALOG.find((item) => item.id === id)?.price ?? 0;
+    await wallet.adminAdjust(userId, `grant-${userId}-${id}`, price);
+    const result = await wallet.purchaseItem(userId, id, price, "bot_purchase");
+    expect(result.ok).toBe(true);
+  }
 }
 
 async function connect(
@@ -175,6 +178,26 @@ describe("REQUEST_HINT routing (B daļa)", () => {
     const grantedRemaining = host.typed("HINT_GRANTED").map((event) => event.hintsRemaining).sort();
     expect(grantedRemaining).toEqual([0, 1, 2]);
     expect(host.typed("HINT_DENIED")[0]).toMatchObject({ reason: "no_quota", hintsRemaining: 0, roomId: "room-1" });
+  });
+
+  it.each([
+    [1, ["bot.sage.1"]],
+    [2, ["bot.sage.1", "bot.sage.2"]],
+    [3, ["bot.sage.1", "bot.sage.2", "bot.sage.3"]]
+  ])("grants %i a round to who owns that many levels, and refuses the next", async (level, items) => {
+    const { gateway, wallet } = await buildHarness();
+    await seedUser(wallet, "host");
+    await grantBotOwnership(wallet, "host", items);
+    const host = await startOwnerGameAtPlayingTurn(gateway);
+    const turnId = lastTurnIdForPlayer(host, "1");
+
+    for (let at = 0; at <= level; at += 1) {
+      send(gateway, host, { type: "REQUEST_HINT", requestId: `h${at}`, roomId: "room-1", turnId });
+    }
+
+    await vi.waitFor(() => expect(host.typed("HINT_DENIED")).toHaveLength(1));
+    expect(host.typed("HINT_DENIED")[0]).toMatchObject({ reason: "no_quota", hintsRemaining: 0 });
+    expect(host.typed("HINT_GRANTED")).toHaveLength(level);
   });
 
   it("is idempotent for a repeated requestId (no double decrement)", async () => {

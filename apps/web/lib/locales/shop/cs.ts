@@ -35,6 +35,8 @@ export const cs = {
   buyFirst: "Nejdřív kup: {item}",
   outOfSeason: "Mimo sezónu",
   returnsIn: "Návrat: {month}",
+  soon: "Brzy",
+  comingSoon: "Již brzy",
   guestBuy: "Pro nákup si vytvoř účet zdarma",
   tryAgain: "Zkusit znovu",
   loadFailed: "Obchod se nenačetl.",
@@ -58,5 +60,10 @@ export const cs = {
   aboutLightning: "Jednou za hru je jeden z tvých kamenů nabitý. Zahraj ho a odhalí celému stolu náhodný soupeřův kámen.",
   aboutVictories: "Když vyhraješ, uvidí to celý stůl.",
   aboutSounds: "Zvuk každého kamene u tvého stolu. Slyšíš ho jen ty.",
-  aboutStickers: "Čtyři samolepky k posílání u stolu."
+  aboutStickers: "Čtyři samolepky k posílání u stolu.",
+  aboutSage1: "Jedna nápověda na kolo. Jen pro Domino Poker. Ostatní u stolu vidí, když nápovědu použiješ.",
+  aboutSage2: "Dvě nápovědy na kolo. Jen pro Domino Poker. Ostatní u stolu vidí, když nápovědu použiješ.",
+  aboutSage3: "Tři nápovědy na kolo. Jen pro Domino Poker. Ostatní u stolu vidí, když nápovědu použiješ.",
+  aboutSage4: "Po hře uvidíš své tři největší chyby.",
+  aboutSage5: "Tvoje sázky, úspěšnost týden po týdnu a výsledky proti každému botovi."
 } as const satisfies ShopMessages;

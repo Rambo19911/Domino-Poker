@@ -124,9 +124,10 @@ function cutOff(dialog: Locator): Promise<string[]> {
   return dialog.evaluate((element) => {
     const edge = element.getBoundingClientRect();
     return [...element.querySelectorAll<HTMLElement>("h2, button, img, span, p")].flatMap((part) => {
-      // The card's other side is turned away, and what is for a screen reader alone is not drawn.
-      if ((part.closest('[aria-hidden="true"]') !== null && part.tagName !== "IMG") || part.clientWidth === 1) return [];
+      // What is for a screen reader alone is not drawn.
+      if (part.closest('[aria-hidden="true"]') !== null && part.tagName !== "IMG") return [];
       const box = part.getBoundingClientRect();
+      if (box.width <= 1 && part.tagName !== "IMG") return [];
       const outside = box.left < edge.left - 1 || box.right > edge.right + 1 || box.top < edge.top - 1 || box.bottom > edge.bottom + 1;
       const clipped = part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflowX !== "visible";
       return outside || clipped ? [`${part.tagName}.${part.className}`] : [];
@@ -155,10 +156,15 @@ for (const size of SIZES) {
         expect(await cutOff(dialog)).toEqual([]);
 
         await pickTab(dialog, language === "lv" ? "Padomnieks" : "Advisor");
-        await expect(dialog.locator(".storePriceButton")).toBeInViewport({ ratio: 1 });
-        const card = await dialog.locator(".storeCard").evaluate((element) => element.getBoundingClientRect().width);
-        const wide = size.width === PHONE.width ? 80 : 160;
-        expect(Math.abs(card - wide)).toBeLessThanOrEqual(1);
+        const levels = dialog.locator(".shopCard");
+        await expect(levels).toHaveCount(5);
+        for (const level of await levels.all()) await expect(level).toBeInViewport({ ratio: 1 });
+        const boxes = await levels.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().toJSON() as DOMRect));
+        expect(new Set(boxes.map(({ top }) => top)).size).toBe(1);
+        for (const { width } of boxes) {
+          expect(width).toBeGreaterThanOrEqual(size.width === PHONE.width ? 60 : 132);
+          expect(width).toBeLessThanOrEqual(size.width === PHONE.width ? 70 : 132);
+        }
         expect(await cutOff(dialog)).toEqual([]);
         expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
       });
@@ -307,6 +313,30 @@ test.describe("on a phone the items are small", () => {
           expect(prices.length).toBeGreaterThan(0);
           expect(prices.filter(({ fits, size }) => !fits || size < 13), `${tab}, ${section}`).toEqual([]);
         }
+      }
+    });
+  }
+
+  for (const [width, inRow] of [[390, 5], [360, 3]] as const) {
+    test(`the levels of the Sage are ${inRow} in a row, and no two prices touch (${width}px)`, async ({ page }) => {
+      const dialog = await openStore(page, { width, height: 780 });
+      await pickTab(dialog, "Advisor");
+      await expect(dialog.locator(".shopCard")).toHaveCount(5);
+      const marks = await dialog.locator('.shopCard:not([data-state="soon"]) .shopCardPrice, .shopCard[data-state="soon"] .shopCardTag').evaluateAll((elements) =>
+        elements.map((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const { left, right, top } = range.getBoundingClientRect();
+          return { left, right, top: Math.round(top), size: Number.parseFloat(getComputedStyle(element).fontSize) };
+        })
+      );
+      const first = marks.filter(({ top }) => Math.abs(top - (marks[0]?.top ?? 0)) < 8);
+      expect(first).toHaveLength(inRow);
+      first.slice(1).forEach(({ left }, at) => expect(left - (first[at]?.right ?? 0)).toBeGreaterThanOrEqual(6));
+      for (const { left, right, size } of marks) {
+        expect(left).toBeGreaterThanOrEqual(0);
+        expect(right).toBeLessThanOrEqual(width);
+        expect(size).toBeGreaterThanOrEqual(13);
       }
     });
   }

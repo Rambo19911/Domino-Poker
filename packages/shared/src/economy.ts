@@ -16,19 +16,8 @@ export const STARTING_COINS = 5000;
  */
 export const THEME_PRICE = 200_000;
 
-/**
- * "supportHuman" bota palīga cena (monētu izlietne — dod 3 padomus/raundā, NE pay-to-win:
- * padoms tikai iesaka cilvēka PAŠA labāko gājienu no info, kas jau viņam ir). VIENĪGAIS
- * cenas avots; lieto `store-catalog.ts`. Mainot, mainās visur.
- */
-export const BOT_ASSISTANT_PRICE = 5_000_000;
-
-/**
- * Cik "supportHuman" padomus īpašnieks saņem katrā raundā (GAN SP, GAN MP). VIENĪGAIS
- * autoritatīvais avots šai robežai: SP to lieto React kvotas state (D6), MP to piespiež
- * serveris (`RoomEngine`, D7). Mainot, mainās abās pusēs — nedublēt literāli.
- */
-export const HINTS_PER_ROUND = 3;
+/** The most hints the Sage gives in a round; how many a player gets is `hintsPerRound`. */
+export const MAX_HINTS_PER_ROUND = 3;
 
 /** SP grūtības līmeņi, kas dod balvu (atbilst web `BotDifficulty`). */
 export type CoinDifficulty = "medium" | "hard" | "epic";

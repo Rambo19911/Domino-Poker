@@ -1,12 +1,7 @@
 export const nl = {
   store: "Winkel",
   storeComingSoon: "Binnenkort",
-  storeSupportHumanTagline: "Zetadviseur van Epic-sterkte",
-  storeSupportHumanDesc: "Elke ronde kun je 3 keer de zetaanbevelingshulp oproepen.",
   storeOwned: "In bezit",
-  storeLoginRequired: "Log in om te kopen",
-  storeDetails: "Details",
-  storeFlipBack: "Terug",
   slots: "Gokkast",
   hintButtonAria: "Gebruik een hint, {count} over",
   hintComputing: "Aan het denken…",

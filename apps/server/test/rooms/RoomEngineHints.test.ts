@@ -1,4 +1,3 @@
-import { HINTS_PER_ROUND } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { GameDirector } from "../../src/rooms/GameDirector.js";
@@ -63,7 +62,7 @@ function reachPlayingTurn(engine: RoomEngine, turnId = "play-1"): { playerId: st
 describe("RoomEngine hint quota (B daļa, D7/D9)", () => {
   it("denies a hint when there is no active game", () => {
     const engine = new RoomEngine({ clock: () => 1000, scheduler: noopTurnTimerScheduler });
-    expect(engine.requestHint("1", "t", "r")).toEqual({
+    expect(engine.requestHint("1", "t", "r", 3)).toEqual({
       granted: false,
       reason: "no_active_game",
       hintsRemaining: 0
@@ -76,10 +75,10 @@ describe("RoomEngine hint quota (B daļa, D7/D9)", () => {
     const player = currentPlayerId(engine);
 
     // Solīšanas fāzē (ne playing) → not_your_turn, kvota nemainās.
-    expect(engine.requestHint(player, "bid-turn", "a")).toEqual({
+    expect(engine.requestHint(player, "bid-turn", "a", 3)).toEqual({
       granted: false,
       reason: "not_your_turn",
-      hintsRemaining: HINTS_PER_ROUND
+      hintsRemaining: 3
     });
   });
 
@@ -88,10 +87,10 @@ describe("RoomEngine hint quota (B daļa, D7/D9)", () => {
     const { playerId, turnId } = reachPlayingTurn(engine);
     const other = playerId === "1" ? "2" : "1";
 
-    expect(engine.requestHint(playerId, "stale-turn", "a").granted).toBe(false);
-    expect(engine.requestHint(other, turnId, "b").granted).toBe(false);
+    expect(engine.requestHint(playerId, "stale-turn", "a", 3).granted).toBe(false);
+    expect(engine.requestHint(other, turnId, "b", 3).granted).toBe(false);
     // Neviens noraidījums nedrīkst tērēt kvotu.
-    expect(engine.requestHint(playerId, turnId, "c")).toEqual({ granted: true, hintsRemaining: HINTS_PER_ROUND - 1 });
+    expect(engine.requestHint(playerId, turnId, "c", 3)).toEqual({ granted: true, hintsRemaining: 2 });
   });
 
   it("grants and decrements down to zero, then denies with no_quota", () => {
@@ -99,28 +98,48 @@ describe("RoomEngine hint quota (B daļa, D7/D9)", () => {
     const { playerId, turnId } = reachPlayingTurn(engine);
 
     // 3 padomi (var iztērēt visus vienā atvērtā kārtā — kvota ir per-raunds, ne per-kārta).
-    expect(engine.requestHint(playerId, turnId, "h1")).toEqual({ granted: true, hintsRemaining: 2 });
-    expect(engine.requestHint(playerId, turnId, "h2")).toEqual({ granted: true, hintsRemaining: 1 });
-    expect(engine.requestHint(playerId, turnId, "h3")).toEqual({ granted: true, hintsRemaining: 0 });
+    expect(engine.requestHint(playerId, turnId, "h1", 3)).toEqual({ granted: true, hintsRemaining: 2 });
+    expect(engine.requestHint(playerId, turnId, "h2", 3)).toEqual({ granted: true, hintsRemaining: 1 });
+    expect(engine.requestHint(playerId, turnId, "h3", 3)).toEqual({ granted: true, hintsRemaining: 0 });
     // 4. → izsmelts.
-    expect(engine.requestHint(playerId, turnId, "h4")).toEqual({
+    expect(engine.requestHint(playerId, turnId, "h4", 3)).toEqual({
       granted: false,
       reason: "no_quota",
       hintsRemaining: 0
     });
   });
 
+  it.each([1, 2, 3])("grants as many as the player is allowed in a round: %i", (allowed) => {
+    const engine = createGame();
+    const { playerId, turnId } = reachPlayingTurn(engine);
+    for (let left = allowed - 1; left >= 0; left -= 1) {
+      expect(engine.requestHint(playerId, turnId, `h${left}`, allowed)).toEqual({ granted: true, hintsRemaining: left });
+    }
+    expect(engine.requestHint(playerId, turnId, "more", allowed)).toEqual({ granted: false, reason: "no_quota", hintsRemaining: 0 });
+  });
+
+  it("counts the hints used against what the player is allowed now, when that grows within a round", () => {
+    const engine = createGame();
+    const { playerId, turnId } = reachPlayingTurn(engine);
+    expect(engine.requestHint(playerId, turnId, "h1", 1)).toEqual({ granted: true, hintsRemaining: 0 });
+    expect(engine.requestHint(playerId, turnId, "h2", 1).granted).toBe(false);
+    expect(engine.requestHint(playerId, turnId, "h2", 3)).toEqual({ granted: true, hintsRemaining: 1 });
+    // The same request asked again is answered as it was.
+    expect(engine.requestHint(playerId, turnId, "h1", 3)).toEqual({ granted: true, hintsRemaining: 0 });
+    expect(engine.requestHint(playerId, turnId, "h3", 3)).toEqual({ granted: true, hintsRemaining: 0 });
+  });
+
   it("is idempotent for a repeated requestId (does not decrement twice)", () => {
     const engine = createGame();
     const { playerId, turnId } = reachPlayingTurn(engine);
 
-    const first = engine.requestHint(playerId, turnId, "same");
+    const first = engine.requestHint(playerId, turnId, "same", 3);
     expect(first).toEqual({ granted: true, hintsRemaining: 2 });
     // Tas pats requestId (tīkla retry) → tas pats rezultāts, kvota NEmainās.
-    const replay = engine.requestHint(playerId, turnId, "same");
+    const replay = engine.requestHint(playerId, turnId, "same", 3);
     expect(replay).toEqual({ granted: true, hintsRemaining: 2 });
     // Cits requestId turpina atskaitīt no atlikuma (2 → 1).
-    expect(engine.requestHint(playerId, turnId, "other")).toEqual({ granted: true, hintsRemaining: 1 });
+    expect(engine.requestHint(playerId, turnId, "other", 3)).toEqual({ granted: true, hintsRemaining: 1 });
   });
 
   it("charges quota when the same requestId is replayed on a DIFFERENT turn in the same round", () => {
@@ -129,9 +148,9 @@ describe("RoomEngine hint quota (B daļa, D7/D9)", () => {
 
     // 1. raunds, spēlētāja P pirmā izspēles kārta T1: legāls padoms ar requestId "reuse".
     const first = stepToOpenPlayingTurn(engine, director);
-    expect(engine.requestHint(first.playerId, first.turnId, "reuse")).toEqual({ granted: true, hintsRemaining: 2 });
+    expect(engine.requestHint(first.playerId, first.turnId, "reuse", 3)).toEqual({ granted: true, hintsRemaining: 2 });
     // ĪSTS retry (tas pats turns + requestId) → idempotents, NEatskaita atkārtoti.
-    expect(engine.requestHint(first.playerId, first.turnId, "reuse")).toEqual({ granted: true, hintsRemaining: 2 });
+    expect(engine.requestHint(first.playerId, first.turnId, "reuse", 3)).toEqual({ granted: true, hintsRemaining: 2 });
 
     // Virza uz TĀS PAŠAS P nākamo izspēles kārtu T2 (joprojām 1. raunds).
     const turnId2 = stepToOpenPlayingTurnFor(engine, director, first.playerId);
@@ -139,7 +158,7 @@ describe("RoomEngine hint quota (B daļa, D7/D9)", () => {
     expect(engine.getGameState().coreState.currentRound).toBe(1);
 
     // Tā paša requestId atkārtošana JAUNĀ kārtā MAKSĀ kvotu (nav bezmaksas padoma; drošības kļūda).
-    expect(engine.requestHint(first.playerId, turnId2, "reuse")).toEqual({ granted: true, hintsRemaining: 1 });
+    expect(engine.requestHint(first.playerId, turnId2, "reuse", 3)).toEqual({ granted: true, hintsRemaining: 1 });
   });
 
   it("resets the quota when a new round starts (D7)", () => {
@@ -149,10 +168,10 @@ describe("RoomEngine hint quota (B daļa, D7/D9)", () => {
     // Sasniedz atvērtu izspēles kārtu 1. raundā (visi boti → izspēlē automātiski).
     const first = stepToOpenPlayingTurn(engine, director);
     // Iztērē VISU kvotu šim spēlētājam 1. raundā.
-    engine.requestHint(first.playerId, first.turnId, "r1-a");
-    engine.requestHint(first.playerId, first.turnId, "r1-b");
-    expect(engine.requestHint(first.playerId, first.turnId, "r1-c")).toEqual({ granted: true, hintsRemaining: 0 });
-    expect(engine.requestHint(first.playerId, first.turnId, "r1-d").granted).toBe(false);
+    engine.requestHint(first.playerId, first.turnId, "r1-a", 3);
+    engine.requestHint(first.playerId, first.turnId, "r1-b", 3);
+    expect(engine.requestHint(first.playerId, first.turnId, "r1-c", 3)).toEqual({ granted: true, hintsRemaining: 0 });
+    expect(engine.requestHint(first.playerId, first.turnId, "r1-d", 3).granted).toBe(false);
 
     // Virza spēli līdz 2. raundam.
     while (engine.getGameState().coreState.currentRound < 2) {
@@ -162,9 +181,9 @@ describe("RoomEngine hint quota (B daļa, D7/D9)", () => {
 
     // Tas PATS spēlētājs 2. raundā saņem svaigu pilnu kvotu (pierāda reset).
     const turnId2 = stepToOpenPlayingTurnFor(engine, director, first.playerId);
-    expect(engine.requestHint(first.playerId, turnId2, "r2-a")).toEqual({
+    expect(engine.requestHint(first.playerId, turnId2, "r2-a", 3)).toEqual({
       granted: true,
-      hintsRemaining: HINTS_PER_ROUND - 1
+      hintsRemaining: 2
     });
   });
 });

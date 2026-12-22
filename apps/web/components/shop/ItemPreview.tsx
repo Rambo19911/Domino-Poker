@@ -17,7 +17,8 @@ export interface PreviewProps {
 
 /** How each kind of item looks on the player. A kind that is not here is shown by its picture. */
 const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {
-  theme: ThemePreview
+  theme: ThemePreview,
+  bot_assistant: PictureAlone
 };
 
 export function ItemPreview({ kind, ...shown }: PreviewProps & { readonly kind: StoreItemKind }) {
@@ -41,6 +42,11 @@ function ThemePreview({ item }: PreviewProps) {
       ))}
     </>
   );
+}
+
+/** An item that is not seen on the player. */
+function PictureAlone({ item }: PreviewProps) {
+  return item === null ? null : <img className="shopPreviewArt" src={artPath(item.id)} alt="" draggable={false} />;
 }
 
 /** The item's picture over the player's own avatar and name; the player alone where there is no picture. */

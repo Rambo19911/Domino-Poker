@@ -1,12 +1,7 @@
 export const hu = {
   store: "Bolt",
   storeComingSoon: "Hamarosan",
-  storeSupportHumanTagline: "Epic-erejű lépéstanácsadó",
-  storeSupportHumanDesc: "Minden körben 3-szor hívhatod a lépésajánló segítőt.",
   storeOwned: "Birtokolt",
-  storeLoginRequired: "Jelentkezz be a vásárláshoz",
-  storeDetails: "Részletek",
-  storeFlipBack: "Vissza",
   slots: "Nyerőgép",
   hintButtonAria: "Tipp használata, {count} maradt",
   hintComputing: "Gondolkodom…",

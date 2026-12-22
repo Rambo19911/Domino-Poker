@@ -147,10 +147,17 @@ describe("the store today", () => {
     expect(cards()).toEqual(["DefaultEquippedYours", ...["Twilight", "Rain Drops", "Pop Out", "Confetti", "Bubbles", "Luminous"].map((name) => `${name}200,000`)]);
   });
 
-  it("has The Sage on the advisor's tab", async () => {
-    await store({ initialTab: "advisor" });
-    expect(within(screen.getByRole("tabpanel", { name: "Advisor" })).getByRole("img", { name: "The Sage" })).toBeTruthy();
-    expect(screen.queryByRole("complementary")).toBeNull();
+  it("has the five levels of the Sage on the advisor's tab", async () => {
+    await store({ initialTab: "advisor", balance: 5_000 });
+    expect(cards()).toEqual([
+      "Apprentice400,000",
+      "TacticianLocked900,000",
+      "The SageLocked1,700,000",
+      "Match AnalystSoon2,500,000",
+      "Grandmaster LabSoon3,500,000"
+    ]);
+    expect(card("Apprentice").querySelector("img")?.getAttribute("src")).toBe("/assets/shop/sage/1.webp");
+    expect(within(panel()).getByRole("heading").textContent).toBe("Apprentice");
   });
 
   it("shows a guest no balance", async () => {
@@ -162,15 +169,55 @@ describe("the store today", () => {
     expect(names(tabs("Veikals"))).toEqual(["Galds", "Padomnieks"]);
   });
 
-  it("still sells The Sage from its card", async () => {
-    coins = 6_000_000;
-    const buy = (await store({ initialTab: "advisor" })).querySelector<HTMLElement>(".storePriceButton");
-    if (buy === null) throw new Error("no buy button");
-    await click(buy);
-    expect(purchases).toEqual(["bot.supportHuman"]);
-    expect(balanceChange).toHaveBeenCalledWith(1_000_000);
+  it("sells the levels of the Sage one after another", async () => {
+    coins = 1_300_000;
+    await store({ initialTab: "advisor" });
+    await click(card("Tactician"));
+    expect(offer()).toEqual({ lines: ["Buy Apprentice first"], buttons: ["Locked (off)"] });
+    await click(button("Apprentice"));
+    await click(button("Buy · 400,000"));
+    await click(button("Confirm · 400,000"));
+    expect(purchases).toEqual(["bot.sage.1"]);
     expect(play).toHaveBeenCalledWith("coinClaim");
-    expect(screen.getByText("Owned")).toBeTruthy();
+    expect(offer()).toEqual({ lines: [], buttons: ["Owned (off)"] });
+    await click(card("Tactician"));
+    expect(offer().buttons).toEqual(["Buy · 900,000 "]);
+  });
+
+  it("tells what each level does, on its picture alone", async () => {
+    await store({ initialTab: "advisor" });
+    const abouts: string[] = [];
+    for (const name of ["Apprentice", "Tactician", "The Sage", "Match Analyst", "Grandmaster Lab"]) {
+      await click(card(name));
+      abouts.push(panel().querySelector(".shopItemAbout")?.textContent ?? "");
+    }
+    expect(abouts).toEqual([
+      "One tip each round. Domino Poker only. The table sees when you use one.",
+      "Two tips each round. Domino Poker only. The table sees when you use one.",
+      "Three tips each round. Domino Poker only. The table sees when you use one.",
+      "After a game, see your three biggest mistakes.",
+      "Your bids, your win rate week by week, and your results against every bot."
+    ]);
+    expect(offer()).toEqual({ lines: [], buttons: ["Coming soon (off)"] });
+    expect(panel().querySelector(".shopPreviewArt")?.getAttribute("src")).toBe("/assets/shop/sage/5.webp");
+    expect(panel().querySelector(".shopPreviewPlayer")).toBeNull();
+  });
+
+  it("sells nothing again to who bought the Sage before it had levels", async () => {
+    owned = ["bot.supportHuman"];
+    coins = 9_000_000;
+    await store({ initialTab: "advisor" });
+    expect(cards().slice(0, 3)).toEqual(["ApprenticeOwned", "TacticianOwned", "The SageOwned"]);
+    for (const name of ["Apprentice", "Tactician", "The Sage"]) {
+      await click(card(name));
+      expect(offer(), name).toEqual({ lines: [], buttons: ["Owned (off)"] });
+    }
+  });
+
+  it("asks a guest to make an account first", async () => {
+    await store({ balance: null });
+    await click(button("Create a free account to buy"));
+    expect(login).toHaveBeenCalledTimes(1);
   });
 
   it("closes from its button and on Escape", async () => {
@@ -233,11 +280,11 @@ describe("the store with every item of the catalogue", () => {
     expect(card("Casino Gold").textContent).toContain("125\u00a0000");
   });
 
-  it("gives the advisor no row of sections and no panel", async () => {
+  it("gives the advisor no row of sections and no standard look", async () => {
     await store({ items: STORE_CATALOG });
     await click(screen.getByRole("tab", { name: "Advisor" }));
     expect(screen.getAllByRole("tablist")).toHaveLength(1);
-    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(cards().some((each) => each?.includes("Default"))).toBe(false);
   });
 });
 

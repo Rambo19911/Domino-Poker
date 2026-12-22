@@ -1,4 +1,4 @@
-import { getStoreItem, STORE_CATALOG, type SeasonId, type StoreItem } from "@domino-poker/shared";
+import { getStoreItem, ownedWithGrants, STORE_CATALOG, type SeasonId, type StoreItem } from "@domino-poker/shared";
 
 import { PURCHASE_REASON, type WalletService } from "../wallet/WalletService.js";
 
@@ -50,7 +50,7 @@ export class StoreService {
     if (!item || item.hidden) {
       return { ok: false, reason: "unknown_item" };
     }
-    const owned = await this.wallet.listOwnedItems(userId);
+    const owned = ownedWithGrants(await this.wallet.listOwnedItems(userId));
     if (owned.includes(itemId)) {
       return { ok: true, alreadyOwned: true, balance: await this.wallet.getBalance(userId) };
     }
@@ -72,7 +72,7 @@ export class StoreService {
     return { ok: true, alreadyOwned: !result.applied, balance: result.balance };
   }
 
-  /** Lietotāja piederošo preču itemId saraksts (atvasināts no ledger). */
+  /** Lietotāja nopirkto preču itemId saraksts (atvasināts no ledger); kas nāk tām līdzi, pasaka `ownedWithGrants`. */
   async listOwned(userId: string): Promise<readonly string[]> {
     return this.wallet.listOwnedItems(userId);
   }

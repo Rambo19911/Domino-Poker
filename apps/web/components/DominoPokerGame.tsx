@@ -15,7 +15,7 @@ import {
   tileKey
 } from "@domino-poker/core";
 import type { DominoTile, GameState, InvalidMoveReason } from "@domino-poker/core";
-import { HINTS_PER_ROUND, ownsSupportHuman } from "@domino-poker/shared";
+import { hintsPerRound } from "@domino-poker/shared";
 import type { SeatTuple } from "@domino-poker/engine";
 import { decideBid as botDecideBid, decideMove as botDecideMove } from "../lib/bot/botBridge";
 import type { BotBehaviorChoice, BotDifficulty } from "../lib/bot/difficulty";
@@ -137,13 +137,14 @@ export function DominoPokerGame({
   const behaviorsRef = useRef(behaviors);
   const stageLayout = useStageContainLayout();
 
-  // A4: SupportHuman padoms. `hintOwned` — vai kontam pieder prece (ledger-atvasināts, svaigs
-  // uz spēles mount). `hintsRemaining` — 3/raundā (React state, kodols paliek tīrs; D6).
+  // A4: SupportHuman padoms. `hintsAllowed` — cik raundā dod konta līmenis (ledger-atvasināts,
+  // svaigs uz spēles mount). `hintsUsed` — cik raundā izlietoti (React state, kodols paliek tīrs; D6).
   // `recommendedMove` — PILNS ieteiktais gājiens (kauliņš + pieteiktais pips vedumam; ne tikai
   // kauliņš, citādi vedumam ar jauktu ne-trumpja kauliņu trūktu pieteiktā pipa). `hintComputing`
   // — kamēr worker rēķina.
-  const [hintOwned, setHintOwned] = useState(false);
-  const [hintsRemaining, setHintsRemaining] = useState(HINTS_PER_ROUND);
+  const [hintsAllowed, setHintsAllowed] = useState(0);
+  const [hintsUsed, setHintsUsed] = useState(0);
+  const hintsRemaining = Math.max(0, hintsAllowed - hintsUsed);
   const [hintComputing, setHintComputing] = useState(false);
   const [recommendedMove, setRecommendedMove] = useState<
     { readonly key: string; readonly declaredNumber: number | undefined } | null
@@ -195,7 +196,7 @@ export function DominoPokerGame({
   // vai bez preces poga neparādās. Ledger-atvasināts, account-bound; serveris ir autoritatīvs.
   useEffect(() => {
     if (!isAuthed) {
-      setHintOwned(false);
+      setHintsAllowed(0);
       return;
     }
     const token = getToken?.();
@@ -203,16 +204,16 @@ export function DominoPokerGame({
     let cancelled = false;
     void apiFetchOwned(token).then((result) => {
       if (cancelled || !result.ok) return;
-      setHintOwned(ownsSupportHuman(result.data.owned));
+      setHintsAllowed(hintsPerRound(result.data.owned));
     });
     return () => {
       cancelled = true;
     };
   }, [isAuthed, getToken]);
 
-  // A4: padomu kvota atjaunojas KATRĀ raundā (3) + notīra ieteikumu.
+  // A4: padomu kvota atjaunojas KATRĀ raundā + notīra ieteikumu.
   useEffect(() => {
-    setHintsRemaining(HINTS_PER_ROUND);
+    setHintsUsed(0);
     setRecommendedMove(null);
   }, [gameState.currentRound]);
 
@@ -249,7 +250,7 @@ export function DominoPokerGame({
     // gājiens (tryAdvance virza spēli) — citādi netērē padomu.
     if (!move || turnKey(latest) !== key || !tryAdvance(latest, move)) return;
     setRecommendedMove({ key: tileKey(move.tile), declaredNumber: move.declaredNumber });
-    setHintsRemaining((remaining) => remaining - 1);
+    setHintsUsed((used) => used + 1);
   }, [audio, hintComputing, hintsRemaining]);
 
   const clearTimer = (timerRef: React.MutableRefObject<number | null>) => {
@@ -522,7 +523,7 @@ export function DominoPokerGame({
           isViewerTurn={isViewerTurn}
           onTileClick={handleTileClick}
           onLeave={openExitDialog}
-          onUseHint={hintOwned && isAuthed ? useHint : undefined}
+          onUseHint={hintsAllowed > 0 && isAuthed ? useHint : undefined}
           hintsRemaining={hintsRemaining}
           hintEnabled={isViewerTurn && hintsRemaining > 0 && !hintComputing}
           hintComputing={hintComputing}
@@ -574,7 +575,7 @@ export function DominoPokerGame({
             recommendedDeclaredNumber={recommendedMove?.declaredNumber}
             isWinnerGlow={showWinnerGlow && lastTrickWinner === 0}
             onTileClick={handleTileClick}
-            onUseHint={hintOwned && isAuthed ? useHint : undefined}
+            onUseHint={hintsAllowed > 0 && isAuthed ? useHint : undefined}
             hintsRemaining={hintsRemaining}
             hintEnabled={isViewerTurn && hintsRemaining > 0 && !hintComputing}
             hintComputing={hintComputing}

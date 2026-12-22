@@ -35,6 +35,8 @@ export const ro = {
   buyFirst: "Cumpără mai întâi {item}",
   outOfSeason: "În afara sezonului",
   returnsIn: "Revine în {month}",
+  soon: "Curând",
+  comingSoon: "În curând",
   guestBuy: "Creează cont gratuit pentru a cumpăra",
   tryAgain: "Încearcă din nou",
   loadFailed: "Magazinul nu s-a încărcat.",
@@ -58,5 +60,10 @@ export const ro = {
   aboutLightning: "O dată pe joc, o piesă de-a ta este încărcată. Dacă o joci, dezvăluie întregii mese o piesă aleatorie a unui adversar.",
   aboutVictories: "Se vede la toată masa când câștigi.",
   aboutSounds: "Sunetul fiecărei piese de la masa ta. Doar tu îl auzi.",
-  aboutStickers: "Patru stickere de trimis la masă."
+  aboutStickers: "Patru stickere de trimis la masă.",
+  aboutSage1: "Un indiciu pe rundă. Doar în Domino Poker. Ceilalți de la masă văd când folosești unul.",
+  aboutSage2: "Două indicii pe rundă. Doar în Domino Poker. Ceilalți de la masă văd când folosești unul.",
+  aboutSage3: "Trei indicii pe rundă. Doar în Domino Poker. Ceilalți de la masă văd când folosești unul.",
+  aboutSage4: "După o partidă, îți vezi cele mai mari trei greșeli.",
+  aboutSage5: "Anunțurile tale, rata de victorii săptămână de săptămână și rezultatele împotriva fiecărui bot."
 } as const satisfies ShopMessages;

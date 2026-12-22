@@ -35,6 +35,8 @@ export const nl = {
   buyFirst: "Koop eerst {item}",
   outOfSeason: "Buiten het seizoen",
   returnsIn: "Terug in {month}",
+  soon: "Binnenkort",
+  comingSoon: "Binnenkort",
   guestBuy: "Maak een gratis account aan om te kopen",
   tryAgain: "Opnieuw proberen",
   loadFailed: "De winkel kon niet worden geladen.",
@@ -58,5 +60,10 @@ export const nl = {
   aboutLightning: "Elk potje is één van je stenen opgeladen. Speel hem en de hele tafel ziet een willekeurige steen van een tegenstander.",
   aboutVictories: "De hele tafel ziet het als je wint.",
   aboutSounds: "Het geluid van elke steen aan je tafel. Alleen jij hoort het.",
-  aboutStickers: "Vier stickers om aan tafel te sturen."
+  aboutStickers: "Vier stickers om aan tafel te sturen.",
+  aboutSage1: "Eén hint per ronde. Alleen in Domino Poker. De tafel ziet wanneer je er een gebruikt.",
+  aboutSage2: "Twee hints per ronde. Alleen in Domino Poker. De tafel ziet wanneer je er een gebruikt.",
+  aboutSage3: "Drie hints per ronde. Alleen in Domino Poker. De tafel ziet wanneer je er een gebruikt.",
+  aboutSage4: "Bekijk na een potje je drie grootste fouten.",
+  aboutSage5: "Je biedingen, je winpercentage per week en je resultaten tegen elke bot."
 } as const satisfies ShopMessages;

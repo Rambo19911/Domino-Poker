@@ -9,7 +9,6 @@ import {
   type PlayerSnapshot,
   type PublicSnapshot
 } from "@domino-poker/core/multiplayer";
-import { HINTS_PER_ROUND } from "@domino-poker/shared";
 
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import { logMpAction, logMpQueued } from "./mpActionLog.js";
@@ -108,17 +107,17 @@ export class RoomEngine {
   private pendingTurnId: string | undefined;
 
   /**
-   * "supportHuman" padoma kvota (B daļa, D7): efemēra, per-core-spēlētājs atlikums šajā
-   * raundā. Lazy-init uz `HINTS_PER_ROUND`. Atiestata, kad mainās raunds (sk. syncHintRound
-   * — atbilst "reset applyStartNextRound", bet lasa state, tāpēc nesasaistās ar komandu ceļu).
+   * "supportHuman" padoma kvota (B daļa, D7): efemēra, per-core-spēlētājs izlietoto
+   * padomu skaits šajā raundā. Cik drīkst, pasaka pieprasītājs (`perRound`).
+   * Atiestata, kad mainās raunds (sk. syncHintRound — atbilst "reset applyStartNextRound", bet lasa state, tāpēc nesasaistās ar komandu ceļu).
    * Idempotences kešs (D9) glabā TIKAI grantētos `playerId:turnId:requestId` (vienīgais mutējošais
    * iznākums) TĀ PAŠA raunda tvērumā (dzēsts pie raunda maiņas), lai retry neatskaita divreiz.
    * `turnId` atslēgā novērš viena granta atkārtotu izmantošanu citās kārtās (sk. `requestHint`).
    * Noraidījumus nekešojam (tie neatskaita → retry deterministisks; keša augšana ierobežota
-   * ar HINTS_PER_ROUND uz spēlētāju uz raundu).
+   * ar `perRound` uz spēlētāju uz raundu).
    */
   private hintRound = -1;
-  private readonly hintQuota = new Map<string, number>();
+  private readonly hintsUsed = new Map<string, number>();
   private readonly hintRequests = new Map<string, HintOutcome>();
 
   // Single-writer rinda: pasargā no re-entrances (piem. timera izsaukts dispatch
@@ -238,7 +237,8 @@ export class RoomEngine {
    *   - jābūt aktīvai spēlei (`no_active_game`);
    *   - jābūt pieprasītāja aktīvai IZSPĒLES kārtai ar sakrītošu `turnId` (`not_your_turn`)
    *     — padoms attiecas tikai uz gājieniem, ne solīšanu;
-   *   - jāatliek kvotai (`no_quota`).
+   *   - jāatliek kvotai (`no_quota`): `perRound`, cik šim spēlētājam raundā pienākas TAGAD,
+   *     mīnus izlietotie; ja raunda vidū pienākas vairāk, atlikums uzreiz ir lielāks.
    * Veiksmē atskaita vienu un atgriež jauno atlikumu. Idempotents pēc `playerId:turnId:requestId`
    * raunda tvērumā — ĪSTS retry (tas pats turns UN requestId, piem. tīkls) atgriež to pašu
    * rezultātu bez atkārtota atskaitījuma. `turnId` IEKĻAUTS atslēgā ir svarīgi: bez tā ļauns
@@ -247,7 +247,7 @@ export class RoomEngine {
    * atslēga = svaigs izvērtējums (atskaita kvotu). Novecojušas kārtas retry (turns jau pagājis)
    * atgriež kešoto grantu bez atskaitījuma, bet klients to nepielieto (D11), tāpēc nav ekspluatācijas.
    */
-  requestHint(playerId: string, turnId: string, requestId: string): HintOutcome {
+  requestHint(playerId: string, turnId: string, requestId: string, perRound: number): HintOutcome {
     if (!this.state) {
       return { granted: false, reason: "no_active_game", hintsRemaining: 0 };
     }
@@ -259,7 +259,8 @@ export class RoomEngine {
       return cached; // idempotents (D9): tas pats (turns+requestId) neatskaita divreiz
     }
 
-    const remaining = this.hintQuota.get(playerId) ?? HINTS_PER_ROUND;
+    const used = this.hintsUsed.get(playerId) ?? 0;
+    const remaining = Math.max(0, perRound - used);
     const turn = this.state.currentTurn;
     if (
       turn === undefined ||
@@ -274,13 +275,12 @@ export class RoomEngine {
     if (remaining <= 0) {
       // Nekešojam: `no_quota` neatskaita (deterministisks retry), tāpēc idempotencei kešs
       // nav vajadzīgs, un kešošana ļautu daudziem unikāliem requestId neierobežoti augt
-      // kešā līdz raunda maiņai. Kešojam TIKAI grantus (dabiski ierobežoti ar HINTS_PER_ROUND).
+      // kešā līdz raunda maiņai. Kešojam TIKAI grantus (dabiski ierobežoti ar `perRound`).
       return { granted: false, reason: "no_quota", hintsRemaining: 0 };
     }
 
-    const next = remaining - 1;
-    this.hintQuota.set(playerId, next);
-    const granted: HintOutcome = { granted: true, hintsRemaining: next };
+    this.hintsUsed.set(playerId, used + 1);
+    const granted: HintOutcome = { granted: true, hintsRemaining: remaining - 1 };
     this.hintRequests.set(cacheKey, granted); // tikai grants (vienīgais mutējošais iznākums)
     return granted;
   }
@@ -294,7 +294,7 @@ export class RoomEngine {
     const round = this.state?.coreState.currentRound ?? -1;
     if (round === this.hintRound) return;
     this.hintRound = round;
-    this.hintQuota.clear();
+    this.hintsUsed.clear();
     this.hintRequests.clear();
   }
 

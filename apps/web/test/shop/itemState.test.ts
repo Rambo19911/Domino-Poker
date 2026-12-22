@@ -12,6 +12,8 @@ const steel = item("frame.brushed-steel"); // 15,000
 const casino = item("frame.gold-casino"); // 125,000
 const moods = item("stickers.moods");
 const frost = item("frame.sapphire-frost");
+const [apprentice, tactician, sage, analyst, lab] = [1, 2, 3, 4, 5].map((level) => item(`bot.sage.${level}`)) as [StoreItem, StoreItem, StoreItem, StoreItem, StoreItem];
+const { hidden: _hidden, ...analystReady } = analyst;
 const needsSteel: StoreItem = { ...casino, id: "frame.gold-casino", requires: steel.id };
 
 const rich: Shopper = { signedIn: true, balance: 1_000_000, owned: [], loadout: {} };
@@ -32,6 +34,11 @@ describe("the state of an item", () => {
     ["is owned and not for wearing", moods, { ...rich, owned: [moods.id] }, { kind: "owned" }],
     ["is seen by a guest", needsSteel, guest, { kind: "guest" }],
     ["is not known yet", steel, { ...rich, owned: null }, { kind: "loading" }],
+    ["is a level of the Sage behind the one before", sage, { ...rich, owned: [apprentice.id] }, { kind: "locked", requires: tactician.id }],
+    ["is a level that the Sage of before came with", sage, { ...rich, owned: ["bot.supportHuman"] }, { kind: "owned" }],
+    ["is the level after those", analystReady, { ...rich, balance: 2_500_000, owned: ["bot.supportHuman"] }, { kind: "forSale", askFirst: true }],
+    ["is a level still to come", analyst, { ...rich, owned: ["bot.supportHuman"] }, { kind: "soon" }],
+    ["is a level still to come, for a guest", lab, guest, { kind: "soon" }],
     ["waits for the balance", steel, { ...rich, balance: null }, { kind: "loading" }]
   ])("%s", (_what, what, shopper, state) => {
     expect(itemState(what, shopper)).toEqual(state);

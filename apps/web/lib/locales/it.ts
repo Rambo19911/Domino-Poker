@@ -1,12 +1,7 @@
 export const it = {
   store: "Negozio",
   storeComingSoon: "Prossimamente",
-  storeSupportHumanTagline: "Consulente di mosse di livello Epic",
-  storeSupportHumanDesc: "In ogni round puoi richiamare 3 volte l’assistente per i consigli sulle mosse.",
   storeOwned: "Posseduto",
-  storeLoginRequired: "Accedi per acquistare",
-  storeDetails: "Dettagli",
-  storeFlipBack: "Indietro",
   slots: "Slot",
   hintButtonAria: "Usa un suggerimento, {count} rimasti",
   hintComputing: "Sto pensando…",

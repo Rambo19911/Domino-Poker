@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { BOT_ASSISTANT_PRICE, THEME_PRICE } from "../src/economy.js";
+import { THEME_PRICE } from "../src/economy.js";
 import {
   getStoreItem,
+  hintsPerRound,
+  ownedWithGrants,
+  sageLevel,
   STORE_CATALOG,
   SUPPORT_HUMAN_ITEM_ID,
   THEME_SLUGS,
@@ -22,12 +25,19 @@ describe("store-catalog", () => {
     }
   });
 
-  it("registers the supportHuman bot assistant priced at BOT_ASSISTANT_PRICE", () => {
-    const bots = STORE_CATALOG.filter((item) => item.kind === "bot_assistant");
-    expect(bots).toHaveLength(1);
-    expect(bots[0]?.id).toBe(SUPPORT_HUMAN_ITEM_ID);
-    expect(bots[0]?.price).toBe(BOT_ASSISTANT_PRICE);
-    expect(getStoreItem(SUPPORT_HUMAN_ITEM_ID)?.kind).toBe("bot_assistant");
+  it("sells the Sage level by level, each behind the one before; the last two are not ready", () => {
+    const levels = STORE_CATALOG.filter((item) => item.kind === "bot_assistant" && !item.retired);
+    expect(levels.map(({ id, name, price, requires, hidden }) => [id, name, price, requires, hidden])).toEqual([
+      ["bot.sage.1", "Apprentice", 400_000, undefined, undefined],
+      ["bot.sage.2", "Tactician", 900_000, "bot.sage.1", undefined],
+      ["bot.sage.3", "The Sage", 1_700_000, "bot.sage.2", undefined],
+      ["bot.sage.4", "Match Analyst", 2_500_000, "bot.sage.3", true],
+      ["bot.sage.5", "Grandmaster Lab", 3_500_000, "bot.sage.4", true]
+    ]);
+  });
+
+  it("no longer sells the Sage of before, which was bought whole", () => {
+    expect(getStoreItem(SUPPORT_HUMAN_ITEM_ID)).toMatchObject({ kind: "bot_assistant", retired: true });
   });
 
   it("themeItemId maps a slug to its catalog id and getStoreItem round-trips", () => {
@@ -49,8 +59,8 @@ describe("store-catalog", () => {
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 
-  it("sells only the themes and The Sage; the other 93 items are hidden", () => {
-    const visible = STORE_CATALOG.filter((item) => !item.hidden).map((item) => item.name);
+  it("sells only the themes and three levels of the Sage; the other 95 items are hidden", () => {
+    const visible = STORE_CATALOG.filter((item) => !item.hidden && !item.retired).map((item) => item.name);
     expect(visible).toEqual([
       "Twilight",
       "Rain Drops",
@@ -58,9 +68,11 @@ describe("store-catalog", () => {
       "Confetti",
       "Bubbles",
       "Luminous",
+      "Apprentice",
+      "Tactician",
       "The Sage"
     ]);
-    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(93);
+    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(95);
   });
 
   it("gives every item a name and a price in whole coins", () => {
@@ -68,5 +80,31 @@ describe("store-catalog", () => {
       expect(item.name.trim(), item.id).not.toBe("");
       expect(Number.isSafeInteger(item.price) && item.price > 0, item.id).toBe(true);
     }
+  });
+});
+
+describe("the Sage's levels", () => {
+  it.each<[string, readonly string[], number, number]>([
+    ["nothing", ["theme.rain"], 0, 0],
+    ["the first level", ["bot.sage.1"], 1, 1],
+    ["two levels", ["bot.sage.2", "bot.sage.1"], 2, 2],
+    ["three levels", ["bot.sage.1", "bot.sage.2", "bot.sage.3"], 3, 3],
+    ["the Sage of before", [SUPPORT_HUMAN_ITEM_ID], 3, 3],
+    ["the Sage of before and the fourth level", [SUPPORT_HUMAN_ITEM_ID, "bot.sage.4"], 4, 3],
+    ["all five levels", ["bot.sage.1", "bot.sage.2", "bot.sage.3", "bot.sage.4", "bot.sage.5"], 5, 3]
+  ])("owning %s", (_what, owned, level, hints) => {
+    expect(sageLevel(owned)).toBe(level);
+    expect(hintsPerRound(owned)).toBe(hints);
+  });
+
+  it("gives the owner of the Sage of before its first three levels, and nobody else anything", () => {
+    expect(ownedWithGrants(["theme.rain", SUPPORT_HUMAN_ITEM_ID])).toEqual([
+      "theme.rain",
+      SUPPORT_HUMAN_ITEM_ID,
+      "bot.sage.1",
+      "bot.sage.2",
+      "bot.sage.3"
+    ]);
+    expect(ownedWithGrants(["theme.rain", "bot.sage.1"])).toEqual(["theme.rain", "bot.sage.1"]);
   });
 });

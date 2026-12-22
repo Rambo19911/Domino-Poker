@@ -1,12 +1,7 @@
 export const da = {
   store: "Butik",
   storeComingSoon: "Kommer snart",
-  storeSupportHumanTagline: "Trækrådgiver i Epic-styrke",
-  storeSupportHumanDesc: "I hver runde kan du kalde på trækhjælperen 3 gange.",
   storeOwned: "Ejes",
-  storeLoginRequired: "Log ind for at købe",
-  storeDetails: "Detaljer",
-  storeFlipBack: "Tilbage",
   slots: "Spillemaskine",
   hintButtonAria: "Brug et hint, {count} tilbage",
   hintComputing: "Tænker…",

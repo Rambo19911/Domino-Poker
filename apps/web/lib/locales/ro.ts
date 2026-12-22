@@ -1,12 +1,7 @@
 export const ro = {
   store: "Magazin",
   storeComingSoon: "În curând",
-  storeSupportHumanTagline: "Consilier de mutări de forță Epic",
-  storeSupportHumanDesc: "În fiecare rundă poți chema de 3 ori asistentul de recomandare a mutării.",
   storeOwned: "Deținut",
-  storeLoginRequired: "Conectează-te pentru a cumpăra",
-  storeDetails: "Detalii",
-  storeFlipBack: "Înapoi",
   slots: "Sloturi",
   hintButtonAria: "Folosește un indiciu, au rămas {count}",
   hintComputing: "Mă gândesc…",

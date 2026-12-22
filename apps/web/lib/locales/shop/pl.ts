@@ -35,6 +35,8 @@ export const pl = {
   buyFirst: "Najpierw kup: {item}",
   outOfSeason: "Poza sezonem",
   returnsIn: "Powrót: {month}",
+  soon: "Wkrótce",
+  comingSoon: "Już wkrótce",
   guestBuy: "Załóż darmowe konto, aby kupić",
   tryAgain: "Spróbuj ponownie",
   loadFailed: "Nie udało się załadować sklepu.",
@@ -58,5 +60,10 @@ export const pl = {
   aboutLightning: "Raz na grę jedna z Twoich kostek jest naładowana. Zagraj ją, aby odkryć całemu stołowi losową kostkę przeciwnika.",
   aboutVictories: "Gdy wygrasz, widzi to cały stół.",
   aboutSounds: "Dźwięk każdej kostki przy Twoim stole. Słyszysz go tylko Ty.",
-  aboutStickers: "Cztery naklejki do wysłania przy stole."
+  aboutStickers: "Cztery naklejki do wysłania przy stole.",
+  aboutSage1: "Jedna podpowiedź na rundę. Tylko w Domino Poker. Gracze przy stole widzą, gdy korzystasz z podpowiedzi.",
+  aboutSage2: "Dwie podpowiedzi na rundę. Tylko w Domino Poker. Gracze przy stole widzą, gdy korzystasz z podpowiedzi.",
+  aboutSage3: "Trzy podpowiedzi na rundę. Tylko w Domino Poker. Gracze przy stole widzą, gdy korzystasz z podpowiedzi.",
+  aboutSage4: "Po grze zobaczysz swoje trzy największe błędy.",
+  aboutSage5: "Twoje deklaracje, odsetek wygranych tydzień po tygodniu i wyniki przeciwko każdemu botowi."
 } as const satisfies ShopMessages;

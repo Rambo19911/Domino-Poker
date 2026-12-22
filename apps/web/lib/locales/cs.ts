@@ -1,12 +1,7 @@
 export const cs = {
   store: "Obchod",
   storeComingSoon: "Již brzy",
-  storeSupportHumanTagline: "Poradce tahů síly Epic",
-  storeSupportHumanDesc: "V každém kole můžeš 3× přivolat pomocníka s doporučením tahu.",
   storeOwned: "Vlastněno",
-  storeLoginRequired: "Přihlas se pro nákup",
-  storeDetails: "Podrobnosti",
-  storeFlipBack: "Zpět",
   slots: "Automaty",
   hintButtonAria: "Použít nápovědu, zbývá {count}",
   hintComputing: "Přemýšlím…",

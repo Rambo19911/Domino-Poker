@@ -1,12 +1,7 @@
 export const fi = {
   store: "Kauppa",
   storeComingSoon: "Tulossa pian",
-  storeSupportHumanTagline: "Epic-tason siirtoneuvoja",
-  storeSupportHumanDesc: "Joka kierroksella voit kutsua siirtosuositusavustajan 3 kertaa.",
   storeOwned: "Omistettu",
-  storeLoginRequired: "Kirjaudu ostaaksesi",
-  storeDetails: "Tiedot",
-  storeFlipBack: "Takaisin",
   slots: "Peliautomaatti",
   hintButtonAria: "Käytä vihje, {count} jäljellä",
   hintComputing: "Mietin…",

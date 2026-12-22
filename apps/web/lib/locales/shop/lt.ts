@@ -35,6 +35,8 @@ export const lt = {
   buyFirst: "Pirmiausia įsigyk: {item}",
   outOfSeason: "Ne sezonas",
   returnsIn: "Sugrįš: {month}",
+  soon: "Netrukus",
+  comingSoon: "Jau netrukus",
   guestBuy: "Susikurk nemokamą paskyrą, kad pirktum",
   tryAgain: "Bandyti dar kartą",
   loadFailed: "Nepavyko įkelti parduotuvės.",
@@ -58,5 +60,10 @@ export const lt = {
   aboutLightning: "Kartą per partiją vienas iš tavo kauliukų būna įkrautas. Padėk jį, ir visam stalui atsivers atsitiktinis varžovo kauliukas.",
   aboutVictories: "Kai laimi, tai mato visas stalas.",
   aboutSounds: "Kiekvieno kauliuko garsas prie tavo stalo. Jį girdi tik tu.",
-  aboutStickers: "Keturi lipdukai, kuriuos gali siųsti prie stalo."
+  aboutStickers: "Keturi lipdukai, kuriuos gali siųsti prie stalo.",
+  aboutSage1: "Vienas patarimas kiekviename raunde. Tik Domino Poker žaidime. Kiti prie stalo mato, kai pasinaudoji patarimu.",
+  aboutSage2: "Du patarimai kiekviename raunde. Tik Domino Poker žaidime. Kiti prie stalo mato, kai pasinaudoji patarimu.",
+  aboutSage3: "Trys patarimai kiekviename raunde. Tik Domino Poker žaidime. Kiti prie stalo mato, kai pasinaudoji patarimu.",
+  aboutSage4: "Po partijos pamatysi tris didžiausias savo klaidas.",
+  aboutSage5: "Tavo deklaracijos, pergalių procentas savaitė po savaitės ir rezultatai prieš kiekvieną botą."
 } as const satisfies ShopMessages;

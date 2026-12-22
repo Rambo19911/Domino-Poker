@@ -35,6 +35,8 @@ export const lv = {
   buyFirst: "Vispirms nopērc: {item}",
   outOfSeason: "Ārpus sezonas",
   returnsIn: "Atgriežas: {month}",
+  soon: "Drīz",
+  comingSoon: "Drīzumā",
   guestBuy: "Izveido bezmaksas kontu, lai pirktu",
   tryAgain: "Mēģināt vēlreiz",
   loadFailed: "Neizdevās ielādēt veikalu.",
@@ -58,5 +60,10 @@ export const lv = {
   aboutLightning: "Reizi spēlē viens no taviem kauliņiem ir uzlādēts. Izspēlē to, un tas visam galdam atklās nejaušu pretinieka kauliņu.",
   aboutVictories: "To redz viss galds, kad uzvari.",
   aboutSounds: "Katra kauliņa skaņa pie tava galda. To dzirdi tikai tu.",
-  aboutStickers: "Četras uzlīmes, ko sūtīt pie galda."
+  aboutStickers: "Četras uzlīmes, ko sūtīt pie galda.",
+  aboutSage1: "Viens padoms katrā raundā. Tikai spēlē Domino Poker. Pārējie pie galda redz, kad tu izmanto padomu.",
+  aboutSage2: "Divi padomi katrā raundā. Tikai spēlē Domino Poker. Pārējie pie galda redz, kad tu izmanto padomu.",
+  aboutSage3: "Trīs padomi katrā raundā. Tikai spēlē Domino Poker. Pārējie pie galda redz, kad tu izmanto padomu.",
+  aboutSage4: "Pēc spēles redzēsi savas trīs lielākās kļūdas.",
+  aboutSage5: "Tavi solījumi, uzvaru īpatsvars pa nedēļām un rezultāti pret katru botu."
 } as const satisfies ShopMessages;

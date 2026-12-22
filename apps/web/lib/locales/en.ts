@@ -1,12 +1,7 @@
 export const en = {
   store: "Store",
   storeComingSoon: "Coming soon",
-  storeSupportHumanTagline: "Epic-strength move advisor",
-  storeSupportHumanDesc: "Each round you get 3 chances to call up the move-recommendation assistant.",
   storeOwned: "Owned",
-  storeLoginRequired: "Log in to buy",
-  storeDetails: "Details",
-  storeFlipBack: "Back",
   slots: "Slots",
   hintButtonAria: "Use a hint, {count} remaining",
   hintComputing: "Thinking…",

@@ -35,6 +35,8 @@ export const fi = {
   buyFirst: "Osta ensin {item}",
   outOfSeason: "Vain sesonkina",
   returnsIn: "Palaa: {month}",
+  soon: "Tulossa",
+  comingSoon: "Tulossa pian",
   guestBuy: "Luo ilmainen tili ostaaksesi",
   tryAgain: "Yritä uudelleen",
   loadFailed: "Kauppa ei latautunut.",
@@ -58,5 +60,10 @@ export const fi = {
   aboutLightning: "Kerran pelissä yksi laatoistasi latautuu. Kun pelaat sen, se paljastaa vastustajan satunnaisen laatan koko pöydälle.",
   aboutVictories: "Koko pöytä näkee sen, kun voitat.",
   aboutSounds: "Jokaisen laatan ääni pöydässäsi. Vain sinä kuulet sen.",
-  aboutStickers: "Neljä tarraa lähetettäväksi pöydässä."
+  aboutStickers: "Neljä tarraa lähetettäväksi pöydässä.",
+  aboutSage1: "Yksi vihje joka kierroksella. Vain Domino Pokerissa. Muut pelaajat näkevät, kun käytät vihjeen.",
+  aboutSage2: "Kaksi vihjettä joka kierroksella. Vain Domino Pokerissa. Muut pelaajat näkevät, kun käytät vihjeen.",
+  aboutSage3: "Kolme vihjettä joka kierroksella. Vain Domino Pokerissa. Muut pelaajat näkevät, kun käytät vihjeen.",
+  aboutSage4: "Pelin jälkeen näet kolme suurinta virhettäsi.",
+  aboutSage5: "Huutosi, voittoprosenttisi viikko viikolta ja tuloksesi jokaista bottia vastaan."
 } as const satisfies ShopMessages;

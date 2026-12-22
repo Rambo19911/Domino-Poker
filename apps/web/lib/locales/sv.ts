@@ -1,12 +1,7 @@
 export const sv = {
   store: "Butik",
   storeComingSoon: "Kommer snart",
-  storeSupportHumanTagline: "Dragrådgivare i Epic-styrka",
-  storeSupportHumanDesc: "I varje runda kan du kalla på draghjälparen 3 gånger.",
   storeOwned: "Ägs",
-  storeLoginRequired: "Logga in för att köpa",
-  storeDetails: "Detaljer",
-  storeFlipBack: "Tillbaka",
   slots: "Spelautomat",
   hintButtonAria: "Använd en ledtråd, {count} kvar",
   hintComputing: "Tänker…",

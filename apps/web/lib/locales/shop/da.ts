@@ -35,6 +35,8 @@ export const da = {
   buyFirst: "Køb {item} først",
   outOfSeason: "Uden for sæson",
   returnsIn: "Vender tilbage i {month}",
+  soon: "Snart",
+  comingSoon: "Kommer snart",
   guestBuy: "Opret en gratis konto for at købe",
   tryAgain: "Prøv igen",
   loadFailed: "Butikken kunne ikke indlæses.",
@@ -58,5 +60,10 @@ export const da = {
   aboutLightning: "Én gang pr. spil oplades en af dine brikker. Spil den for at afsløre en tilfældig modstanderbrik for hele bordet.",
   aboutVictories: "Hele bordet ser det, når du vinder.",
   aboutSounds: "Lyden af hver brik ved dit bord. Kun du kan høre den.",
-  aboutStickers: "Fire klistermærker, du kan sende ved bordet."
+  aboutStickers: "Fire klistermærker, du kan sende ved bordet.",
+  aboutSage1: "Ét hint hver runde. Kun i Domino Poker. De andre ved bordet kan se, når du bruger et.",
+  aboutSage2: "To hints hver runde. Kun i Domino Poker. De andre ved bordet kan se, når du bruger et.",
+  aboutSage3: "Tre hints hver runde. Kun i Domino Poker. De andre ved bordet kan se, når du bruger et.",
+  aboutSage4: "Se dine tre største fejl efter et spil.",
+  aboutSage5: "Dine meldinger, din vinderprocent uge for uge og dine resultater mod hver bot."
 } as const satisfies ShopMessages;

@@ -1,12 +1,7 @@
 export const de = {
   store: "Shop",
   storeComingSoon: "Demnächst",
-  storeSupportHumanTagline: "Zugberater in Epic-Stärke",
-  storeSupportHumanDesc: "In jeder Runde kannst du 3-mal den Zug-Empfehlungshelfer aufrufen.",
   storeOwned: "Im Besitz",
-  storeLoginRequired: "Zum Kaufen anmelden",
-  storeDetails: "Details",
-  storeFlipBack: "Zurück",
   slots: "Slots",
   hintButtonAria: "Hinweis nutzen, {count} übrig",
   hintComputing: "Denke nach…",

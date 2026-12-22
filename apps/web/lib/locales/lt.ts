@@ -1,12 +1,7 @@
 export const lt = {
   store: "Parduotuvė",
   storeComingSoon: "Netrukus",
-  storeSupportHumanTagline: "Epic lygio ėjimų patarėjas",
-  storeSupportHumanDesc: "Kiekviename raunde galėsi 3 kartus iškviesti ėjimo rekomendacijų pagalbininką.",
   storeOwned: "Turima",
-  storeLoginRequired: "Prisijunk, kad pirktum",
-  storeDetails: "Išsamiau",
-  storeFlipBack: "Atgal",
   slots: "Lošimo automatas",
   hintButtonAria: "Naudoti patarimą, liko {count}",
   hintComputing: "Galvoju…",

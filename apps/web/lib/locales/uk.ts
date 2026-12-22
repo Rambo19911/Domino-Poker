@@ -1,12 +1,7 @@
 export const uk = {
   store: "Магазин",
   storeComingSoon: "Незабаром",
-  storeSupportHumanTagline: "Радник ходів рівня Epic",
-  storeSupportHumanDesc: "У кожному раунді ти можеш 3 рази викликати помічника з рекомендаціями ходу.",
   storeOwned: "У власності",
-  storeLoginRequired: "Увійди, щоб купити",
-  storeDetails: "Докладніше",
-  storeFlipBack: "Назад",
   slots: "Слоти",
   hintButtonAria: "Використати підказку, лишилось {count}",
   hintComputing: "Думаю…",

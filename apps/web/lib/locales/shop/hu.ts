@@ -35,6 +35,8 @@ export const hu = {
   buyFirst: "Előbb vedd meg ezt: {item}",
   outOfSeason: "Szezonon kívül",
   returnsIn: "Visszatér: {month}",
+  soon: "Hamarosan",
+  comingSoon: "Hamarosan érkezik",
   guestBuy: "Regisztrálj ingyen a vásárláshoz",
   tryAgain: "Próbáld újra",
   loadFailed: "A bolt nem töltődött be.",
@@ -58,5 +60,10 @@ export const hu = {
   aboutLightning: "Játszmánként egyszer az egyik köved feltöltődik. Ha kijátszod, felfedi egy ellenfél véletlenszerű kövét az egész asztalnak.",
   aboutVictories: "Az egész asztal látja, amikor nyersz.",
   aboutSounds: "Minden kő hangja az asztalodnál. Csak te hallod.",
-  aboutStickers: "Négy matrica, amelyeket az asztalnál küldhetsz."
+  aboutStickers: "Négy matrica, amelyeket az asztalnál küldhetsz.",
+  aboutSage1: "Körönként egy tipp. Csak Domino Pokerben. A többi játékos látja, ha használsz egyet.",
+  aboutSage2: "Körönként két tipp. Csak Domino Pokerben. A többi játékos látja, ha használsz egyet.",
+  aboutSage3: "Körönként három tipp. Csak Domino Pokerben. A többi játékos látja, ha használsz egyet.",
+  aboutSage4: "Játszma után megnézheted a három legnagyobb hibádat.",
+  aboutSage5: "A bemondásaid, a nyerési arányod hétről hétre és az eredményeid minden bot ellen."
 } as const satisfies ShopMessages;

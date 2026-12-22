@@ -35,6 +35,8 @@ export const es = {
   buyFirst: "Compra {item} primero",
   outOfSeason: "Fuera de temporada",
   returnsIn: "Vuelve en {month}",
+  soon: "Pronto",
+  comingSoon: "Próximamente",
   guestBuy: "Crea una cuenta gratis para comprar",
   tryAgain: "Reintentar",
   loadFailed: "No se pudo cargar la tienda.",
@@ -58,5 +60,10 @@ export const es = {
   aboutLightning: "Una vez por partida, una de tus fichas se carga. Al jugarla, revela a toda la mesa una ficha al azar de un rival.",
   aboutVictories: "Toda la mesa lo ve cuando ganas.",
   aboutSounds: "El sonido de cada ficha en tu mesa. Solo lo oyes tú.",
-  aboutStickers: "Cuatro stickers para enviar en la mesa."
+  aboutStickers: "Cuatro stickers para enviar en la mesa.",
+  aboutSage1: "Una pista por ronda. Solo en Domino Poker. La mesa ve cuándo usas una.",
+  aboutSage2: "Dos pistas por ronda. Solo en Domino Poker. La mesa ve cuándo usas una.",
+  aboutSage3: "Tres pistas por ronda. Solo en Domino Poker. La mesa ve cuándo usas una.",
+  aboutSage4: "Tras una partida, verás tus tres mayores errores.",
+  aboutSage5: "Tus anuncios, tu porcentaje de victorias semana a semana y tus resultados contra cada bot."
 } as const satisfies ShopMessages;

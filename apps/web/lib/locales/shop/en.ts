@@ -34,6 +34,8 @@ export const en = {
   buyFirst: "Buy {item} first",
   outOfSeason: "Out of season",
   returnsIn: "Returns in {month}",
+  soon: "Soon",
+  comingSoon: "Coming soon",
   guestBuy: "Create a free account to buy",
   tryAgain: "Try again",
   loadFailed: "The store didn't load.",
@@ -57,5 +59,10 @@ export const en = {
   aboutLightning: "Once per game one of your tiles is charged. Play it and it reveals a random opponent tile to the whole table.",
   aboutVictories: "The whole table sees it when you win.",
   aboutSounds: "The sound of every tile at your table. Only you hear it.",
-  aboutStickers: "Four stickers to send at the table."
+  aboutStickers: "Four stickers to send at the table.",
+  aboutSage1: "One tip each round. Domino Poker only. The table sees when you use one.",
+  aboutSage2: "Two tips each round. Domino Poker only. The table sees when you use one.",
+  aboutSage3: "Three tips each round. Domino Poker only. The table sees when you use one.",
+  aboutSage4: "After a game, see your three biggest mistakes.",
+  aboutSage5: "Your bids, your win rate week by week, and your results against every bot."
 } as const;

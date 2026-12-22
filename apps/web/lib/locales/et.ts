@@ -1,12 +1,7 @@
 export const et = {
   store: "Pood",
   storeComingSoon: "Tulekul",
-  storeSupportHumanTagline: "Epic-taseme käigunõustaja",
-  storeSupportHumanDesc: "Igas voorus saad 3 korda kutsuda käigusoovituse abilise.",
   storeOwned: "Kuulub sulle",
-  storeLoginRequired: "Ostmiseks logi sisse",
-  storeDetails: "Üksikasjad",
-  storeFlipBack: "Tagasi",
   slots: "Mänguautomaat",
   hintButtonAria: "Kasuta vihjet, jäänud {count}",
   hintComputing: "Mõtlen…",

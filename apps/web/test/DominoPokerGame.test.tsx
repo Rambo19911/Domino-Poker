@@ -84,6 +84,42 @@ async function playUntil(done: () => boolean, seen: { bids: number; tiles: numbe
 }
 
 describe("DominoPokerGame single-player loop", () => {
+  it.each([
+    [["theme.rain"], 0],
+    [["bot.sage.1"], 1],
+    [["bot.sage.1", "bot.sage.2"], 2],
+    [["bot.supportHuman"], 3]
+  ])("gives as many hints a round as the level owned: %j", async (owned, hints) => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ owned })));
+    render(
+      <DominoPokerGame
+        audio={audio}
+        difficulty="medium"
+        humanProfile={{ avatarUrl: null, displayName: "Tester", title: null }}
+        isAuthed
+        getToken={() => "token-1"}
+        labels={t}
+        numberOfRounds={2}
+        onExitToLobby={vi.fn()}
+      />
+    );
+    const seen = { bids: 0, tiles: 0, rounds: 0 };
+    const useAll = async (): Promise<number> => {
+      let used = 0;
+      for (let button = clickable(".hintButton"); button !== null && used < 9; button = clickable(".hintButton"), used += 1) {
+        expect(button.textContent).toBe(String(hints - used));
+        click(button);
+        await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+      }
+      return used;
+    };
+    await playUntil(() => clickable(".humanTileButton") !== null, seen);
+    expect(await useAll()).toBe(hints);
+    await playUntil(() => seen.rounds === 1 && clickable(".humanTileButton") !== null, seen);
+    expect(await useAll()).toBe(hints);
+    vi.unstubAllGlobals();
+  });
+
   it("plays a whole two-round game to the end and reports the human's result once", async () => {
     const results: SpGameResult[] = [];
     const onExitToLobby = vi.fn();

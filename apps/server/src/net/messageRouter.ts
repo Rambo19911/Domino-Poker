@@ -6,7 +6,7 @@ import type {
   ProtocolErrorCode,
   ServerEvent
 } from "@domino-poker/shared";
-import { ownsSupportHuman } from "@domino-poker/shared";
+import { hintsPerRound } from "@domino-poker/shared";
 
 import type { LobbyChat } from "../chat/LobbyChat.js";
 import type { SeatEntry } from "../rooms/LobbyManager.js";
@@ -101,7 +101,7 @@ export interface MessageRouter {
 
 /**
  * Maks debet/refund vajadzībām (Fāze 3) + īpašumtiesību lasīšanai (B daļa: MP padoma
- * vārti pārbauda `bot.supportHuman` piederību caur `listOwnedItems`). Opcionāls — bez tā
+ * vārti pārbauda padomnieka līmeni caur `listOwnedItems`). Opcionāls — bez tā
  * maksas istabas un padomi tiek noraidīti deterministiski.
  */
 export type RouterWallet = Pick<
@@ -702,8 +702,8 @@ export class CoreMessageRouter implements MessageRouter {
           ctx.conn.send(hintDeniedEvent(message, "not_owned", 0));
           return;
         }
-        const owned = await this.wallet.listOwnedItems(userId);
-        if (!ownsSupportHuman(owned)) {
+        const perRound = hintsPerRound(await this.wallet.listOwnedItems(userId));
+        if (perRound === 0) {
           ctx.conn.send(hintDeniedEvent(message, "not_owned", 0));
           return;
         }
@@ -711,7 +711,8 @@ export class CoreMessageRouter implements MessageRouter {
           message.roomId,
           ctx.identity.playerId,
           message.turnId,
-          message.requestId
+          message.requestId,
+          perRound
         );
         ctx.conn.send(
           outcome.granted

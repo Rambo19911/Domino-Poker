@@ -5,12 +5,7 @@ type LocaleMessages = Record<keyof typeof en, string>;
 export const lv = {
   store: "Veikals",
   storeComingSoon: "Drīzumā",
-  storeSupportHumanTagline: "Epic līmeņa gājienu padomnieks",
-  storeSupportHumanDesc: "Katrā spēles kārtā tev būs iespējas 3x izsaukt gājiena rekomendācijas palīgu.",
   storeOwned: "Pieder",
-  storeLoginRequired: "Ielogojies, lai pirktu",
-  storeDetails: "Sīkāk",
-  storeFlipBack: "Atpakaļ",
   slots: "Spēļu automāts",
   hintButtonAria: "Izmantot padomu, atlikuši {count}",
   hintComputing: "Domāju…",

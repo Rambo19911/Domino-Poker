@@ -1,6 +1,7 @@
 import { STORE_CATALOG, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
 
 import type { ShopMessages } from "../locales/shop/types";
+import { comingSoon } from "./itemState";
 
 export type ShopTabId = "tiles" | "identity" | "table" | "advisor" | "club";
 
@@ -9,7 +10,7 @@ interface ShopSection {
   readonly kind: StoreItemKind;
   /** Null: the tab has only this one, so no name tells it from others. */
   readonly label: keyof ShopMessages | null;
-  /** What an item of this kind is for. Null: the kind has a panel of its own. */
+  /** What an item of this kind is for. Null: the kind has a panel of its own, or each of its items words of its own. */
   readonly about: keyof ShopMessages | null;
 }
 
@@ -45,8 +46,26 @@ export const SHOP_TABS: readonly ShopTab[] = [
   { id: "club", label: "tabClub", sections: [] }
 ];
 
-/** What the store shows. */
-export const SHOP_ITEMS: readonly StoreItem[] = STORE_CATALOG.filter((item) => item.hidden !== true);
+/** What an item is for, where that is not what its whole kind is for. */
+const ITEM_ABOUTS: ReadonlyMap<string, keyof ShopMessages> = new Map([
+  ["slam.lightning", "aboutLightning"],
+  ["bot.sage.1", "aboutSage1"],
+  ["bot.sage.2", "aboutSage2"],
+  ["bot.sage.3", "aboutSage3"],
+  ["bot.sage.4", "aboutSage4"],
+  ["bot.sage.5", "aboutSage5"]
+]);
+
+/** The words for what an item is for, or the standard look of its kind (null). */
+export function aboutOf(kind: StoreItemKind, item: StoreItem | null): keyof ShopMessages | undefined {
+  if (item === null) return "aboutDefault";
+  return ITEM_ABOUTS.get(item.id) ?? SHOP_TABS.flatMap((tab) => tab.sections).find((section) => section.kind === kind)?.about ?? undefined;
+}
+
+/** What the store shows: what is on sale, and the levels of the Sage still to come. */
+export const SHOP_ITEMS: readonly StoreItem[] = STORE_CATALOG.filter(
+  (item) => (item.hidden !== true || comingSoon(item)) && item.retired !== true
+);
 
 export interface FilledSection extends ShopSection {
   readonly items: readonly StoreItem[];

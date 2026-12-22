@@ -35,6 +35,8 @@ export const de = {
   buyFirst: "Kaufe zuerst {item}",
   outOfSeason: "Außerhalb der Saison",
   returnsIn: "Zurück im {month}",
+  soon: "Bald",
+  comingSoon: "Bald verfügbar",
   guestBuy: "Zum Kaufen kostenloses Konto erstellen",
   tryAgain: "Erneut versuchen",
   loadFailed: "Der Shop konnte nicht geladen werden.",
@@ -58,5 +60,10 @@ export const de = {
   aboutLightning: "Einmal pro Spiel ist ein Stein von dir aufgeladen. Spiele ihn und der ganze Tisch sieht einen zufälligen gegnerischen Stein.",
   aboutVictories: "Der ganze Tisch sieht es, wenn du gewinnst.",
   aboutSounds: "Der Klang jedes Steins an deinem Tisch. Nur du hörst ihn.",
-  aboutStickers: "Vier Sticker zum Verschicken am Tisch."
+  aboutStickers: "Vier Sticker zum Verschicken am Tisch.",
+  aboutSage1: "Ein Hinweis pro Runde. Nur in Domino Poker. Alle am Tisch sehen, wenn du einen nutzt.",
+  aboutSage2: "Zwei Hinweise pro Runde. Nur in Domino Poker. Alle am Tisch sehen, wenn du einen nutzt.",
+  aboutSage3: "Drei Hinweise pro Runde. Nur in Domino Poker. Alle am Tisch sehen, wenn du einen nutzt.",
+  aboutSage4: "Nach einem Spiel siehst du deine drei größten Fehler.",
+  aboutSage5: "Deine Ansagen, deine Gewinnrate Woche für Woche und deine Ergebnisse gegen jeden Bot."
 } as const satisfies ShopMessages;

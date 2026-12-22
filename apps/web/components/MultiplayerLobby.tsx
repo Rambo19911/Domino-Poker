@@ -11,7 +11,7 @@ import { useMultiplayer } from "../lib/mp/useMultiplayer";
 import { updateTexts } from "../lib/update/texts";
 import { useUpdateState } from "../lib/update/UpdateContext";
 import { useHeldStart } from "../lib/update/useHeldStart";
-import { useOwnsSupportHuman } from "../lib/store/useOwnsSupportHuman";
+import { useHintsPerRound } from "../lib/store/useHintsPerRound";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { Dialog } from "./Dialog";
 import { MpDesktopLobby } from "./mp/MpDesktopLobby";
@@ -40,8 +40,8 @@ export function MultiplayerLobby({
     ...(getAuthToken ? { getAuthToken } : {})
   });
   const isPhonePortrait = useIsPhonePortrait();
-  // B daļa: "supportHuman" īpašumtiesības (poga rādās tikai īpašniekam; serveris tik un tā vārtē).
-  const ownsBot = useOwnsSupportHuman(authToken ?? null, getAuthToken);
+  // B daļa: cik padomu raundā dod nopirktais līmenis (bez tā pogas nav; serveris tik un tā vārtē).
+  const hintsPerRound = useHintsPerRound(authToken ?? null, getAuthToken);
   const [chatDraft, setChatDraft] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isJoinCodeOpen, setIsJoinCodeOpen] = useState(false);
@@ -98,7 +98,7 @@ export function MultiplayerLobby({
     turnId: view.game.turnId,
     currentRound: view.game.snapshot?.currentRound,
     isViewerMoveTurn: gameTable?.turnAction === "move",
-    owned: ownsBot,
+    hintsPerRound,
     requestHint: actions.requestHint,
     registerHintResponse
   });
@@ -110,7 +110,7 @@ export function MultiplayerLobby({
         table={gameTable}
         view={view}
         hint={hint}
-        ownsBot={ownsBot}
+        ownsBot={hintsPerRound > 0}
         onSubmitBid={(bid) => actions.submitBid(bid)}
         onSubmitMove={(move) => actions.submitMove(move)}
         onExitToLobby={() => {

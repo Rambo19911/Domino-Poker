@@ -35,6 +35,8 @@ export const pt = {
   buyFirst: "Compra primeiro {item}",
   outOfSeason: "Fora de época",
   returnsIn: "Volta em {month}",
+  soon: "Em breve",
+  comingSoon: "Brevemente",
   guestBuy: "Cria uma conta gratuita para comprar",
   tryAgain: "Tentar novamente",
   loadFailed: "Não foi possível carregar a loja.",
@@ -58,5 +60,10 @@ export const pt = {
   aboutLightning: "Uma vez por partida, uma peça tua fica carregada. Joga-a para revelar uma peça aleatória de um adversário a toda a mesa.",
   aboutVictories: "Toda a mesa vê quando vences.",
   aboutSounds: "O som de cada peça na tua mesa. Só tu o ouves.",
-  aboutStickers: "Quatro autocolantes para enviar na mesa."
+  aboutStickers: "Quatro autocolantes para enviar na mesa.",
+  aboutSage1: "Uma dica por ronda. Só no Domino Poker. A mesa vê quando usas uma.",
+  aboutSage2: "Duas dicas por ronda. Só no Domino Poker. A mesa vê quando usas uma.",
+  aboutSage3: "Três dicas por ronda. Só no Domino Poker. A mesa vê quando usas uma.",
+  aboutSage4: "Após uma partida, vê os teus três maiores erros.",
+  aboutSage5: "As tuas apostas, a tua taxa de vitórias semana a semana e os teus resultados contra cada bot."
 } as const satisfies ShopMessages;

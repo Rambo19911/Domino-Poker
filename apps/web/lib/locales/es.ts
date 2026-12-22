@@ -1,12 +1,7 @@
 export const es = {
   store: "Tienda",
   storeComingSoon: "Próximamente",
-  storeSupportHumanTagline: "Asesor de jugadas de nivel Epic",
-  storeSupportHumanDesc: "En cada ronda podrás invocar 3 veces al asistente de recomendación de jugada.",
   storeOwned: "En posesión",
-  storeLoginRequired: "Inicia sesión para comprar",
-  storeDetails: "Detalles",
-  storeFlipBack: "Atrás",
   slots: "Tragaperras",
   hintButtonAria: "Usar una pista, quedan {count}",
   hintComputing: "Pensando…",

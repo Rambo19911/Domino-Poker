@@ -35,6 +35,7 @@ export function ShopCard({ labels: t, locale, kind, item, state, picked, onPick 
         <span className="shopCardName">{name}</span>
         {state.kind === "worn" ? <span className="shopCardTag" data-tag="worn">{text("equipped")}</span> : null}
         {owned && state.kind !== "worn" && item !== null ? <span className="shopCardTag">{t.storeOwned}</span> : null}
+        {state.kind === "soon" ? <span className="shopCardTag" data-tag="soon">{text("soon")}</span> : null}
         {state.kind === "locked" ? <span className="srOnly">{text("locked")}</span> : null}
         <span className="shopCardPrice">
           {state.kind === "ownedToWear" || state.kind === "owned" ? <Mark path={CHECK} /> : null}

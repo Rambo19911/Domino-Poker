@@ -6,8 +6,8 @@ import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } fr
 import type { AppStrings, Locale } from "../../lib/i18n";
 import type { ItemState } from "../../lib/store/itemState";
 import { COIN_PICTURE } from "../../lib/store/shopArt";
-import { SHOP_TABS } from "../../lib/store/shopTabs";
-import { seasonMonth, shopTexts, type ShopTexts } from "../../lib/store/texts";
+import { aboutOf } from "../../lib/store/shopTabs";
+import { seasonMonth, shopTexts } from "../../lib/store/texts";
 import { Button } from "../ui/Button";
 import { ItemPreview, type ShopPlayer } from "./ItemPreview";
 import { standardName } from "./ShopCard";
@@ -40,12 +40,13 @@ export function ItemPanel({ labels: t, locale, kind, item, state, player, buying
 }) {
   const text = shopTexts(locale);
   const [asking, setAsking] = useState(false);
+  const about = aboutOf(kind, item);
   const shown = parts();
   return (
     <>
       <ItemPreview kind={kind} item={item} player={player} />
       <h3 className="shopItemName">{item === null ? standardName(kind, locale) : item.name}</h3>
-      <p className="shopItemAbout">{aboutOf(kind, item, text)}</p>
+      <p className="shopItemAbout">{about === undefined ? "" : text(about)}</p>
       {problem === null ? null : <p className="shopItemLine" role="alert">{problem}</p>}
       {shown.line === undefined ? null : <p className="shopItemLine">{shown.line}</p>}
       <ItemButtons>{shown.buttons}</ItemButtons>
@@ -69,6 +70,8 @@ export function ItemPanel({ labels: t, locale, kind, item, state, player, buying
           line: text("returnsIn", { month: seasonMonth(locale, state.season) }),
           buttons: <Button variant="secondary" disabled>{text("outOfSeason")}</Button>
         };
+      case "soon":
+        return { buttons: <Button variant="secondary" disabled>{text("comingSoon")}</Button> };
       case "locked":
         return { line: first === null ? undefined : buyFirst(first), buttons: <Button variant="secondary" disabled>{text("locked")}</Button> };
       case "short":
@@ -124,13 +127,6 @@ function firstClick(action: () => void): (event: MouseEvent) => void {
   return (event) => {
     if (event.detail <= 1) action();
   };
-}
-
-function aboutOf(kind: StoreItemKind, item: StoreItem | null, text: ShopTexts): string {
-  if (item === null) return text("aboutDefault");
-  if (item.id === "slam.lightning") return text("aboutLightning");
-  const about = SHOP_TABS.flatMap((tab) => tab.sections).find((section) => section.kind === kind)?.about;
-  return about === null || about === undefined ? "" : text(about);
 }
 
 function Coin() {

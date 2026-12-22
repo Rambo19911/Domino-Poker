@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { STORE_CATALOG, type StoreItemKind } from "@domino-poker/shared";
+import { STORE_CATALOG, SUPPORT_HUMAN_ITEM_ID, type StoreItemKind } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { artPath, backColor, frameArt, stickerPaths } from "../lib/store/shopArt";
@@ -283,11 +283,11 @@ describe("shop files", () => {
 
 describe("shop art", () => {
   const KINDS_WITH_PICTURE: readonly StoreItemKind[] = [
-    "tile_back", "tile_material", "avatar_frame", "medallion", "banner"
+    "tile_back", "tile_material", "avatar_frame", "medallion", "banner", "bot_assistant"
   ];
 
   it("has a file for every catalog item that is shown as a picture", () => {
-    const ids = KINDS_WITH_PICTURE.flatMap(catalogIds).filter((id) => id !== "mat.gold");
+    const ids = KINDS_WITH_PICTURE.flatMap(catalogIds).filter((id) => id !== "mat.gold" && id !== SUPPORT_HUMAN_ITEM_ID);
     expect(ids.filter((id) => !isPublicFile(artPath(id)))).toEqual([]);
   });
 
