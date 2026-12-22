@@ -114,6 +114,8 @@ describe("ClassicTable: the title and the nameplate the player wears", () => {
     render(<Table initial={humanToPlay()} me={ME} />);
     expect(mine().querySelector(".playerProfile")!.textContent).toBe("");
     expect([...mine().querySelector(".nameLayer .profileBottom")!.children].map((line) => [line.textContent, (line as HTMLElement).dataset.plate])).toEqual([["Marta", "steel"], ["Cool Head", undefined]]);
+    const listed = [...document.querySelectorAll<HTMLElement>(".classicRowName")];
+    expect(listed.map((name) => [name.dataset.plate, name.classList.contains("plateStripe")])).toEqual([["steel", true], [undefined, false], [undefined, false], [undefined, false]]);
   });
 });
 

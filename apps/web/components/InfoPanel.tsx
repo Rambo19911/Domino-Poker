@@ -3,6 +3,8 @@
 import { calculateRoundScore } from "@domino-poker/core";
 import type { GameState } from "@domino-poker/core";
 import type { AppStrings } from "../lib/i18n";
+import { useLoadout } from "../lib/store/LoadoutContext";
+import { PlayerName } from "./PlayerName";
 
 export function InfoPanel({
   gameState,
@@ -11,6 +13,7 @@ export function InfoPanel({
   readonly gameState: GameState;
   readonly labels: AppStrings;
 }) {
+  const loadout = useLoadout();
   return (
     <aside className="infoPanel" aria-label={labels.gameStatus}>
       <div className="infoPanelHeader">
@@ -28,9 +31,9 @@ export function InfoPanel({
           return (
             <div className="scoreRow" key={player.id}>
               <span className={`turnMarker ${isCurrent ? "active" : ""}`} aria-hidden="true" />
-              <div className={`scorePlayerName ${isCurrent ? "current" : ""}`}>
+              <PlayerName as="div" variant="compact" loadout={player.isAI ? undefined : loadout} className={`scorePlayerName ${isCurrent ? "current" : ""}`}>
                 <span>{player.name}</span>
-              </div>
+              </PlayerName>
               <div className="tricksBidCell">{tricksBidText}</div>
               <div className="scoreCell">{roundScore} / {player.totalScore}</div>
             </div>

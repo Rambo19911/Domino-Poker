@@ -653,6 +653,7 @@ for (const size of SIZES) {
         await openSinglePlayer(page, size, language, { plate: "plate.aurora", title: "title.table-legend" });
         await expect(page.locator(".profileTitle, .mpmProfileTitle")).toHaveText(["Table Legend"]);
         await expect(page.locator(".nameLayer .plate")).toHaveCount(1);
+        await expect(page.locator(isPhone(size) ? ".mpmSummaryName.plateStripe" : ".scorePlayerName.plateStripe")).toHaveCount(1);
         await shoot(page, "sp-plated", size, language);
       });
 
@@ -756,7 +757,10 @@ for (const size of SIZES) {
           for (const at of ["playing", "roundOver"] as const) {
             await openClassicRooms(page, size, language, NOBODY, at);
             const before = await seatsDrawn(page);
+            const listedAt = await namesAt(page, ".classicRowName");
             await openClassicRooms(page, size, language, worn, at);
+            await expect(page.locator(".classicRowName.plateStripe")).toHaveCount(4);
+            await expectSamePlaces(page, ".classicRowName", listedAt, worn.map(({ plate }) => plate!.replace("plate.", "")));
             await expect(page.locator(".nameLayer .plate")).toHaveCount(4);
             await shoot(page, `classic-plated-${at}`, size, language);
             const plates = await page.locator(".classicProfile").evaluateAll((wraps) =>

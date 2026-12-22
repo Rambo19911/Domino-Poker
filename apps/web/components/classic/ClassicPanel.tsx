@@ -1,10 +1,12 @@
 import { useEffect, useRef } from "react";
 import type { Seat } from "@domino-poker/core/classic";
+import type { PublicLoadout } from "@domino-poker/shared";
 
 import { namesOf, SEATS, type RoundRecord, type TableScene, type TableView, type Verdict } from "../../lib/classic/scene";
 import { endsWords, roundWords, type SeatNames } from "../../lib/classic/tableWords";
 import type { TablePlaces } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
+import { PlayerName } from "../PlayerName";
 import { TileHalf } from "./ClassicTile";
 
 /**
@@ -39,6 +41,7 @@ export function ClassicPanel({ scene, places, t }: { readonly scene: TableScene;
             gain={gainOf(verdict, seat)}
             mine={who.self && seat === 0}
             name={who.names[seat]}
+            loadout={scene.seats[seat].person.loadout}
           />
         ))}
       </div>
@@ -61,7 +64,8 @@ function ScoreRow({
   turn,
   gain,
   mine,
-  name
+  name,
+  loadout
 }: {
   readonly seat: Seat;
   readonly total: number;
@@ -70,11 +74,13 @@ function ScoreRow({
   readonly gain: string;
   readonly mine: boolean;
   readonly name: string;
+  /** What the player there wears. */
+  readonly loadout: PublicLoadout | undefined;
 }) {
   return (
     <div className={`classicRow${mine ? " me" : ""}${turn ? " turn" : ""}`} data-seat={seat}>
       <i aria-hidden="true">{mine ? "▸" : ""}</i>
-      <span className="classicRowName">{name}</span>
+      <PlayerName variant="compact" loadout={loadout} className="classicRowName">{name}</PlayerName>
       <span className="classicBar" aria-hidden="true">
         <i style={{ width: `${Math.min(100, (total / target) * 100)}%` }} />
       </span>

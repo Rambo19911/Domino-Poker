@@ -743,6 +743,11 @@
   display: none;
 }
 
+.classicPhone .classicRowName.plateStripe {
+  --stripe-out: calc(4.5px * var(--k));
+  --stripe-width: calc(2.5px * var(--k));
+}
+
 .classicPhone .classicRow.me {
   margin: 0 calc(-5px * var(--k));
   padding: 0 calc(5px * var(--k));

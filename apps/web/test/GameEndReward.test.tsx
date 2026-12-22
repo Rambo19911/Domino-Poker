@@ -6,6 +6,7 @@ import type { GameState } from "@domino-poker/core";
 
 import { GameEndDialog } from "../components/GameDialogs";
 import { getAppStrings } from "../lib/i18n";
+import { LoadoutContext } from "../lib/store/LoadoutContext";
 import type { AudioSettings } from "../lib/useAudioSettings";
 
 afterEach(cleanup);
@@ -64,4 +65,14 @@ describe("GameEndDialog SP reward banner", () => {
       "winner-number-4"
     );
   });
+});
+
+it("the player's name in the results has the stripe of their nameplate, the bots' have none", () => {
+  const { baseElement } = render(
+    <LoadoutContext.Provider value={{ plate: "plate.gold" }}>
+      <GameEndDialog gameState={gameState} audio={audio} labels={t} spAward={null} onClose={() => {}} />
+    </LoadoutContext.Provider>
+  );
+  const names = [...baseElement.querySelectorAll<HTMLElement>(".finalScores dt")];
+  expect(names.map((name) => [name.textContent, name.dataset.plate])).toEqual([["You", "gold"], ["Bot A", undefined], ["Bot B", undefined], ["Bot C", undefined]]);
 });

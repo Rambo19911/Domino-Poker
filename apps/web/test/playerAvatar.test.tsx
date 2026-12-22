@@ -204,9 +204,9 @@ describe("against bots", () => {
     expect(all(singlePlayer(GOLD), ".profileTitle").map((title) => title.textContent)).toEqual(["King"]);
   });
 
-  it("phone: the player's row in the table of points has the stripe of their nameplate", () => {
-    phone.portrait = true;
-    expect(all(singlePlayer({ plate: "plate.steel" }), ".mpmSummaryName").map((name) => name.dataset.plate)).toEqual(["steel", undefined, undefined, undefined]);
+  it.each([["computer", false, ".scorePlayerName"], ["phone", true, ".mpmSummaryName"]])("%s: the player's row in the table of points has the stripe of their nameplate", (_, portrait, cell) => {
+    phone.portrait = portrait;
+    expect(all(singlePlayer({ plate: "plate.steel" }), cell).map((name) => name.dataset.plate)).toEqual(["steel", undefined, undefined, undefined]);
   });
 
   it("outside an account there is no frame", () => {

@@ -5,9 +5,11 @@ import { calculateRoundScore, getStandings, getWinner } from "@domino-poker/core
 import type { DominoTile, GameState } from "@domino-poker/core";
 import type { AppStrings } from "../lib/i18n";
 import type { TablePlace } from "../lib/mp/tablePlace";
+import { useLoadout } from "../lib/store/LoadoutContext";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { CoinGif } from "./CoinGif";
 import { Dialog } from "./Dialog";
+import { PlayerName } from "./PlayerName";
 import { WinnerGif } from "./WinnerGif";
 import { numberFor } from "../lib/text/numberFor";
 
@@ -167,6 +169,7 @@ export function GameEndDialog({
   readonly spAward?: number | null;
   readonly onClose: () => void;
 }) {
+  const loadout = useLoadout();
   const winner = getWinner(gameState);
   // Ranžē pēc AUTORITATĪVAJIEM standings (tas pats avots, ko `getWinner`: totalScore →
   // bid → tricksWon → dīlera secība), lai rindas vieta = beigu vieta priekš GIF un 1.
@@ -200,7 +203,7 @@ export function GameEndDialog({
         {ranked.map((player, index) => (
           <div className={player.id === winner?.id ? "winnerRow" : ""} key={player.id}>
             <WinnerGif place={index + 1} className="finalScorePlace" />
-            <dt>{player.name}</dt>
+            <PlayerName as="dt" variant="compact" loadout={player.isAI ? undefined : loadout}>{player.name}</PlayerName>
             <dd>{player.totalScore} {labels.pointsLabel}</dd>
           </div>
         ))}
