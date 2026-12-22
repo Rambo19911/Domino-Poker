@@ -10,17 +10,21 @@ export function readReleaseVersion(releaseDir: string, log: Log): string | undef
   return orLog(() => update.versionSchema.parse(readFileSync(join(releaseDir, "VERSION"), "utf8").trim()), "VERSION could not be read", log);
 }
 
-/** The players' notes in the release's `release-notes/`. A broken file is logged and left out: it never stops the server. */
-export function readReleaseFiles(releaseDir: string, log: Log): readonly update.ReleaseFile[] {
-  const dir = join(releaseDir, "release-notes");
+/** Where `scripts/release-notes.ts` puts the notes of a release for each audience. */
+const FOLDERS: Record<update.ChangeNoteAudience, string> = { players: "release-notes", internal: "release-notes/internal" };
+
+/** The release's notes for one audience. A broken file is logged and left out: it never stops the server. */
+export function readReleaseFiles(releaseDir: string, audience: update.ChangeNoteAudience, log: Log): readonly update.ReleaseFile[] {
+  const folder = FOLDERS[audience];
+  const dir = join(releaseDir, folder);
   if (!existsSync(dir)) {
     return [];
   }
-  const names = orLog(() => readdirSync(dir), "release-notes/ could not be read", log) ?? [];
+  const names = orLog(() => readdirSync(dir), `${folder}/ could not be read`, log) ?? [];
   return names
     .filter((name) => name.endsWith(".md"))
     .flatMap((name) => {
-      const path = `release-notes/${name}`;
+      const path = `${folder}/${name}`;
       return orLog(() => [update.parseReleaseFile(readFileSync(join(dir, name), "utf8"), path)], "a file is left out", log) ?? [];
     })
     .filter((file) => update.VERSION_PATTERN.test(file.version));

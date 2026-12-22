@@ -10,6 +10,7 @@ import { AuthService } from "../../src/auth/AuthService.js";
 import type { TextTranslator, TranslateTextInput } from "../../src/chat/ChatTranslationService.js";
 import { createHealthHttpServer, type ApiHandler } from "../../src/httpServer.js";
 import { mountReleaseNotes, type MountReleaseNotesOptions } from "../../src/releaseNotes/mountReleaseNotes.js";
+import type { ReleaseHistoryEntry } from "../../src/releaseNotes/ReleaseNotes.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 
 const ORIGIN = "http://localhost:3000";
@@ -36,6 +37,8 @@ describe("release notes over HTTP", () => {
   let log: string[];
   /** What this module left to the handlers after it. */
   let passedOn: string[];
+  /** The releases as the admin of the server started last sees them. */
+  let history: () => Promise<readonly ReleaseHistoryEntry[]>;
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "release-"));
@@ -59,10 +62,13 @@ describe("release notes over HTTP", () => {
   const notes = (version: string, body: string, built = "2026-12-20"): void =>
     write(`release-notes/${version}.md`, `---\nversion: ${version}\nbuilt: ${built}\n---\n${body}`);
 
+  const internalNotes = (version: string, body: string): void =>
+    write(`release-notes/internal/${version}.md`, `---\nversion: ${version}\nbuilt: 2026-12-20\n---\n${body}`);
+
   /** Starts a server of `version` on the release directory as it is now; returns its address. */
   async function start(version: string, options: Partial<MountReleaseNotesOptions> = {}): Promise<string> {
     write("VERSION", `${version}\n`);
-    const handler = mountReleaseNotes({
+    const mounted = mountReleaseNotes({
       storage,
       auth,
       translator,
@@ -74,12 +80,13 @@ describe("release notes over HTTP", () => {
       log: (line) => log.push(line),
       ...options
     });
-    if (handler === undefined) throw new Error("not mounted");
+    if (mounted === undefined) throw new Error("not mounted");
+    history = mounted.history;
     const next: ApiHandler = async (request) => {
       passedOn.push(request.url ?? "");
       return false;
     };
-    const server = createHealthHttpServer({ apiHandlers: [handler, next] });
+    const server = createHealthHttpServer({ apiHandlers: [mounted.handler, next] });
     servers.push(server);
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -94,7 +101,53 @@ describe("release notes over HTTP", () => {
     return body as update.ReleaseNotesPage;
   }
 
+  describe("the admin's history", () => {
+    it("has every release players have had, newest first, with both kinds of notes", async () => {
+      notes("8.9", "## New\n- Nine\n");
+      await start("8.9");
+      now += 1000;
+      notes("8.10", "## Fixes\n- Ten\n");
+      internalNotes("8.10", "## Changes\n- The table of fees has an index\n");
+      await start("8.11");
+      expect(await history()).toEqual([
+        { version: "8.11", appliedAt: NOW + 1000, appliedWith: null, players: EMPTY, internal: EMPTY },
+        {
+          version: "8.10",
+          appliedAt: NOW + 1000,
+          appliedWith: "8.11",
+          players: { ...EMPTY, fixes: ["Ten"] },
+          internal: { ...EMPTY, changes: ["The table of fees has an index"] }
+        },
+        { version: "8.9", appliedAt: NOW, appliedWith: null, players: { ...EMPTY, new: ["Nine"] }, internal: EMPTY }
+      ]);
+    });
+
+    it("leaves out a broken internal file with a line in the log, and keeps the rest", async () => {
+      notes("8.4", "## New\n- Four\n");
+      internalNotes("8.4", "## Secrets\n- x\n");
+      await start("8.4");
+      expect(await history()).toEqual([
+        { version: "8.4", appliedAt: NOW, appliedWith: null, players: { ...EMPTY, new: ["Four"] }, internal: EMPTY }
+      ]);
+      expect(log.join("\n")).toContain("release-notes/internal/8.4.md:5");
+    });
+  });
+
   describe("GET /update/notes", () => {
+    it("never carries an internal note, in any language or page", async () => {
+      notes("8.3", "## New\n- Three\n");
+      notes("8.4", "");
+      for (const version of ["8.2", "8.3", "8.4"]) internalNotes(version, "## Changes\n- Hush\n");
+      const base = await start("8.4");
+      expect(JSON.stringify(await history())).toContain("Hush");
+      for (const query of ["", "?lang=lv", "?before=8.4", "?before=8.4&limit=1&lang=de"]) {
+        const text = await (await fetch(`${base}/update/notes${query}`)).text();
+        expect(text).toContain("Three");
+        expect(text).not.toContain("Hush");
+      }
+      expect(JSON.stringify(translator.asked)).not.toContain("Hush");
+    });
+
     it("is an empty page where there are no notes", async () => {
       expect(await page(await start("8.4"))).toEqual({ lang: "en", notes: [], hasMore: false });
     });

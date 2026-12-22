@@ -1,15 +1,18 @@
 import { update } from "@domino-poker/shared";
 
-import type { ReleaseNotesStore } from "../storage/ReleaseNotesStore.js";
+import type { AppliedRelease, ReleaseNotesStore } from "../storage/ReleaseNotesStore.js";
 import { planAppliedReleases } from "./appliedReleases.js";
 import type { NoteTranslations } from "./NoteTranslations.js";
 
 const SOURCE_LANGUAGE = "en";
+const NO_NOTES: update.ReleaseSections = { new: [], fixes: [], changes: [] };
 
 export interface ReleaseNotesOptions {
   readonly store: Pick<ReleaseNotesStore, "listAppliedReleases" | "recordAppliedReleases">;
-  /** The notes this release carries. */
+  /** The players' notes this release carries. */
   readonly files: readonly update.ReleaseFile[];
+  /** The notes for the admin. Only `history` reads them. */
+  readonly internal: readonly update.ReleaseFile[];
   /** `undefined` when the release does not say its version: then nothing is recorded. */
   readonly current: string | undefined;
   /** `undefined` when translation is off. */
@@ -23,9 +26,15 @@ export interface NotesQuery {
   readonly limit: number;
 }
 
+/** A release as the admin sees it. No notes for somebody are three empty lists. */
+export interface ReleaseHistoryEntry extends AppliedRelease {
+  readonly players: update.ReleaseSections;
+  readonly internal: update.ReleaseSections;
+}
+
 interface Loaded {
-  /** Every release players have had, with or without notes here. */
-  readonly versions: ReadonlySet<string>;
+  /** Every release players have had, with or without notes here, newest first. */
+  readonly releases: readonly AppliedRelease[];
   /** Newest first. */
   readonly notes: readonly update.ReleaseNote[];
 }
@@ -62,7 +71,18 @@ export class ReleaseNotes {
 
   /** Whether players have had this version. */
   async isApplied(version: string): Promise<boolean> {
-    return (await this.load()).versions.has(version);
+    return (await this.load()).releases.some((release) => release.version === version);
+  }
+
+  /** For the admin alone: it carries the internal notes. */
+  async history(): Promise<readonly ReleaseHistoryEntry[]> {
+    const { files, internal } = this.options;
+    const { releases } = await this.load();
+    return releases.map((release) => ({
+      ...release,
+      players: sectionsIn(files, release.version) ?? NO_NOTES,
+      internal: sectionsIn(internal, release.version) ?? NO_NOTES
+    }));
   }
 
   private async loadNow(): Promise<Loaded> {
@@ -70,13 +90,15 @@ export class ReleaseNotes {
     const recorded = await store.listAppliedReleases();
     const added = current === undefined ? [] : planAppliedReleases({ current, now: clock(), files, recorded });
     await store.recordAppliedReleases(added);
-    const applied = new Map([...recorded, ...added].map((release) => [release.version, release]));
-    const notes = files
-      .flatMap(({ version, sections }) => {
-        const release = applied.get(version);
-        return release === undefined ? [] : [{ ...release, sections }];
-      })
-      .sort((a, b) => update.compareVersions(b.version, a.version));
-    return { versions: new Set(applied.keys()), notes };
+    const releases = [...recorded, ...added].sort((a, b) => update.compareVersions(b.version, a.version));
+    const notes = releases.flatMap((release) => {
+      const sections = sectionsIn(files, release.version);
+      return sections === undefined ? [] : [{ ...release, sections }];
+    });
+    return { releases, notes };
   }
+}
+
+function sectionsIn(files: readonly update.ReleaseFile[], version: string): update.ReleaseSections | undefined {
+  return files.find((file) => file.version === version)?.sections;
 }

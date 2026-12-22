@@ -532,7 +532,7 @@ if (classicModule) {
 }
 
 // What's new: the notes of this release, and which releases players have had.
-const releaseNotesHandler = mountReleaseNotes({
+const releaseNotes = mountReleaseNotes({
   storage,
   auth: authService,
   translator,
@@ -715,7 +715,7 @@ const server = createHealthHttpServer({
     }),
     ...(cupModule ? [cupModule.handler] : []),
     ...(classicModule ? [classicModule.handler] : []),
-    ...(releaseNotesHandler ? [releaseNotesHandler] : []),
+    ...(releaseNotes ? [releaseNotes.handler] : []),
     ...(authService
       ? [
           createAuthHandler({
