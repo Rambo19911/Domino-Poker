@@ -124,8 +124,13 @@ test("in a room the three bots look the same before the match, in it and after t
   test.setTimeout(240_000);
   await prepare(page, SIZES[0], "en");
   await page.goto("/");
-  await page.getByRole("button", { name: "Multiplayer", exact: true }).first().click();
-  await page.getByRole("button", { name: /Create room/u }).first().click();
+  const create = page.getByRole("button", { name: /Create room/u }).first();
+  // A busy development server shows the page a while before its buttons work.
+  await expect(async () => {
+    if (!(await create.isVisible())) await page.getByRole("button", { name: "Multiplayer", exact: true }).first().click({ timeout: 1_000 });
+    await expect(create).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+  await create.click();
   await page.getByRole("dialog").getByRole("button", { name: "Create room", exact: true }).click();
   await page.getByRole("button", { name: "Fill bots", exact: true }).click();
   const waiting = page.locator(".mpSeatInfo strong.plate");

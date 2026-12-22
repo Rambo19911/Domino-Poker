@@ -75,9 +75,12 @@ async function openLobby(
 }
 
 async function enterStore(page: Page): Promise<Locator> {
-  await storeButton(page).click();
   const dialog = page.locator(".storeDialog");
-  await expect(dialog).toBeVisible();
+  // A busy development server shows the page a while before its buttons work.
+  await expect(async () => {
+    if (!(await dialog.isVisible())) await storeButton(page).click({ timeout: 1_000 });
+    await expect(dialog).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
   // It grows a little as it comes in.
   await dialog.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
   return dialog;

@@ -87,8 +87,10 @@ async function everything(address) {
   for (const path of workspacesWithTests()) await vitest(path.replaceAll("/", "-"), path, { env: database });
   await vitest("core-slow", "packages/core", { args: "--config vitest.slow.config.ts" });
   await vitest("core-math", "packages/core", { args: "--config vitest.math.config.ts" });
-  await browser("browser-with-both-games", { env: { CUP_E2E: "1", CLASSIC_E2E: "1", E2E_DATABASE_URL: address("domino_e2e") } });
+  // Four files at a time, each in a browser of its own; the tests of one file still go one after another.
+  await browser("browser-with-both-games", { args: "--workers=4", env: { CUP_E2E: "1", CLASSIC_E2E: "1", E2E_DATABASE_URL: address("domino_e2e") } });
   const leftOut = new Set(neverExecuted().flatMap((test) => /^tests\/e2e\/[^:]+/u.exec(test) ?? []));
+  // One at a time: these measure how smoothly the themes move.
   if (leftOut.size > 0) await browser("browser-without-the-games", { args: [...leftOut].join(" "), env: { THEME_PERF: "1" } });
   await vitest("cup-load", "apps/server", { args: "test/load/cupLive.load.test.ts", env: { ...database, CUP_LIVE_LOAD_CLIENTS: "300" } });
 }

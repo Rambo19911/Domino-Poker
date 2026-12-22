@@ -32,7 +32,10 @@ async function openLobby(page: Page, plate: string): Promise<void> {
     }
   );
   await page.goto("/");
-  await expect(page.locator(".lobbyProfileName.plate")).toBeVisible();
+  const name = page.locator(".lobbyProfileName.plate");
+  await expect(name).toBeVisible();
+  // The name may be there a moment before the styles that give it its plate.
+  await expect(name).not.toHaveCSS("background-image", "none");
 }
 
 /** The contrast of the name with the plate's nearest colour, in each theme. */
