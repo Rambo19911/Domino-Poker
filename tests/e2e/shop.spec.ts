@@ -84,7 +84,8 @@ async function enterStore(page: Page): Promise<Locator> {
 
 /** The items that wait for their own release are hidden in the catalogue the page is built with. */
 async function sellEverything(route: Route): Promise<void> {
-  const response = await route.fetch();
+  // A busy development server at times drops a connection.
+  const response = await route.fetch({ maxRetries: 3 });
   await route.fulfill({ response, body: (await response.text()).replace(/hidden:\s*(?:true|!0)/gu, "hidden: false") });
 }
 
