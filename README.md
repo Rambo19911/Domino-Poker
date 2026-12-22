@@ -50,15 +50,17 @@ but the bidding, scoring, and special-tile rules here are their own thing.
   (**Easy / Normal / Hard**) in your browser, or sit down in an open room with other people.
   A few short hints guide you through your first match, and only that one.
 - 💡 **Hints when you're stuck.** The Sage, the store's move advisor, comes in levels: one, two
-  or three hints per round, in single-player and multiplayer. In a multiplayer room the whole
-  table sees how many hints you have used.
+  or three hints per round, in single-player and multiplayer. In a multiplayer room a small
+  light bulb by your avatar shows the whole table how many hints you have used.
 - 🎰 **Domino Slots.** A 5×3 slot machine with 11 paylines and domino symbols, played with
   the same gold coins. Every spin is decided on the server.
-- 🎨 **A store for your look.** Spend your coins on 12 tile backs, which your opponents see on
-  your face-down tiles, on 13 avatar frames, which everyone sees at the tables of every game
-  and in the lists, and on six animated background themes —
-  *Twilight, Rain Drops, Pop Out, Confetti, Bubbles, Luminous*. You see an item on yourself
-  before you buy it, and your look follows your account to every device. **No real money.**
+- 🎨 **A store for your look.** Spend your coins on what your tiles are made of (six materials,
+  from walnut to forged gold) and on 12 tile backs; on 13 avatar frames, 10 titles and
+  5 nameplates; and on six animated background themes —
+  *Twilight, Rain Drops, Pop Out, Confetti, Bubbles, Luminous*. Everyone at the table sees
+  your look. You see an item on yourself before you buy it, and your look follows your account
+  to every device. The bots wear things from the store too, dearer the stronger they are.
+  **No real money.** Prefer plain tiles? One switch in the settings shows them all the same.
 - 🏆 **Profiles, leaderboard & stats.** Pick an avatar, earn a title, and track your lifetime
   record. A global leaderboard ranks the best players, and a personal statistics panel breaks
   down your bidding accuracy and finishing positions.
@@ -155,14 +157,15 @@ economy** on top, kept fully **server-authoritative** so it can't be cheated:
   ones every Monday.
 - **Domino Slots**: bet coins per line on a 5×3 slot machine. Registered accounts only; the
   server draws every result and settles the wallet.
-- **In-game store** (a coin *sink*, never real money): 12 tile backs from 8,000 coins, 13 avatar
-  frames from 15,000, six animated themes for a flat price each, and three levels of The Sage, bought in order, that
-  give one, two or three hints per round. What you own and what you wear are tied to your
+- **In-game store** (a coin *sink*, never real money): 6 tile materials
+  (50,000 to 1,500,000 coins), 12 tile backs from 8,000, 13 avatar frames from 15,000,
+  10 titles from 10,000, 5 nameplates from 50,000, six animated themes for a flat price each,
+  and three levels of The Sage, bought in order, that give one, two or three hints per round. What you own and what you wear are tied to your
   account.
 
 Anonymous users have no wallet, can't join paid rooms, and earn nothing — the free game is
-never gated behind coins. **Coins can't be bought with money.** Tile backs, frames and themes are
-just for looks. The Sage does help: it suggests a move from what you can already see, also in
+never gated behind coins. **Coins can't be bought with money.** Everything in the store
+but The Sage is just for looks. The Sage does help: it suggests a move from what you can already see, also in
 multiplayer, so the table is shown each hint you use. It plays no part in the Weekly Challenge
 or Classic Domino.
 
@@ -184,7 +187,7 @@ Click a picture to see it in full size.
 | **Domino Poker** | <a href="Screenshots/gameplay-bidding.png"><img src="Screenshots/gameplay-bidding.png" alt="Single-player table: choosing how many tricks to bid" title="Single-player table: choosing how many tricks to bid" width="150"></a> <a href="Screenshots/gameplay-trick.png"><img src="Screenshots/gameplay-trick.png" alt="Single-player table mid-trick with the trump shown" title="Single-player table mid-trick with the trump shown" width="150"></a> <a href="Screenshots/multiplayer-lobby.png"><img src="Screenshots/multiplayer-lobby.png" alt="Multiplayer lobby with public/private rooms and online chat" title="Multiplayer lobby with public/private rooms and online chat" width="150"></a> |
 | **Weekly Challenge** | <a href="Screenshots/weekly-challenge-lobby.png"><img src="Screenshots/weekly-challenge-lobby.png" alt="Main menu wheel with the Weekly Challenge branch and its countdown" title="Main menu wheel with the Weekly Challenge branch and its countdown" width="150"></a> <a href="Screenshots/weekly-challenge-arena.png"><img src="Screenshots/weekly-challenge-arena.png" alt="Weekly Challenge lobby: next start, prize pool, path to the final and rules" title="Weekly Challenge lobby: next start, prize pool, path to the final and rules" width="150"></a> <a href="Screenshots/weekly-challenge-bracket.png"><img src="Screenshots/weekly-challenge-bracket.png" alt="Weekly Challenge bracket: every table with its players, and the threads to the tables they went on to" title="Weekly Challenge bracket: every table with its players, and the threads to the tables they went on to" width="150"></a> <a href="Screenshots/weekly-challenge-table.png"><img src="Screenshots/weekly-challenge-table.png" alt="Weekly Challenge table mid-trick, with the autopilot mark on absent players" title="Weekly Challenge table mid-trick, with the autopilot mark on absent players" width="150"></a> <a href="Screenshots/weekly-challenge-final.png"><img src="Screenshots/weekly-challenge-final.png" alt="Final table result with the four prizes and the countdown back to the Challenge Lobby" title="Final table result with the four prizes and the countdown back to the Challenge Lobby" width="150"></a> |
 | **Classic Domino** | <a href="Screenshots/classic-lobby.png"><img src="Screenshots/classic-lobby.png" alt="Main menu wheel showing Classic Domino, with the Weekly Challenge branch on the left and the branch back to Domino Poker on the right" title="Main menu wheel showing Classic Domino, with the Weekly Challenge branch on the left and the branch back to Domino Poker on the right" width="150"></a> <a href="Screenshots/classic-table.png"><img src="Screenshots/classic-table.png" alt="Classic Domino table: the line of tiles, the player's hand with the playable tile lit, the score panel with the open ends, and the table chat" title="Classic Domino table: the line of tiles, the player's hand with the playable tile lit, the score panel with the open ends, and the table chat" width="150"></a> <a href="Screenshots/classic-rooms.png"><img src="Screenshots/classic-rooms.png" alt="Classic Domino's open rooms: free rooms and rooms for coins, with people, bots and free seats" title="Classic Domino's open rooms: free rooms and rooms for coins, with people, bots and free seats" width="150"></a> |
-| **Profile, store and rules** | <a href="Screenshots/profile-avatars.png"><img src="Screenshots/profile-avatars.png" alt="Player profile with avatar picker" title="Player profile with avatar picker" width="84"></a> <a href="Screenshots/leaderboard.png"><img src="Screenshots/leaderboard.png" alt="Global leaderboard ranked by win rate" title="Global leaderboard ranked by win rate" width="84"></a> <a href="Screenshots/statistics.png"><img src="Screenshots/statistics.png" alt="Personal statistics: bid accuracy and placement" title="Personal statistics: bid accuracy and placement" width="84"></a> <a href="Screenshots/store-themes.png"><img src="Screenshots/store-themes.png" alt="In-game store with six animated themes to unlock for coins" title="In-game store with six animated themes to unlock for coins" width="150"></a> <a href="Screenshots/store-frames.png"><img src="Screenshots/store-frames.png" alt="In-game store: avatar frames, with the chosen one shown on the player's own picture" title="In-game store: avatar frames, with the chosen one shown on the player's own picture" width="150"></a> <a href="Screenshots/settings.png"><img src="Screenshots/settings.png" alt="Settings: difficulty, audio, and the look of the glass" title="Settings: difficulty, audio, and the look of the glass" width="84"></a> <a href="Screenshots/rules-multiplayer.png"><img src="Screenshots/rules-multiplayer.png" alt="Multiplayer game rules dialog" title="Multiplayer game rules dialog" width="84"></a> <a href="Screenshots/rules-singleplayer.png"><img src="Screenshots/rules-singleplayer.png" alt="Single-player quick rules reference" title="Single-player quick rules reference" width="84"></a> |
+| **Profile, store and rules** | <a href="Screenshots/profile-avatars.png"><img src="Screenshots/profile-avatars.png" alt="Player profile with avatar picker" title="Player profile with avatar picker" width="84"></a> <a href="Screenshots/leaderboard.png"><img src="Screenshots/leaderboard.png" alt="Global leaderboard ranked by win rate" title="Global leaderboard ranked by win rate" width="84"></a> <a href="Screenshots/statistics.png"><img src="Screenshots/statistics.png" alt="Personal statistics: bid accuracy and placement" title="Personal statistics: bid accuracy and placement" width="84"></a> <a href="Screenshots/store-themes.png"><img src="Screenshots/store-themes.png" alt="In-game store with six animated themes to unlock for coins" title="In-game store with six animated themes to unlock for coins" width="150"></a> <a href="Screenshots/store-tiles.png"><img src="Screenshots/store-tiles.png" alt="In-game store: what the tiles are made of, from walnut to forged gold" title="In-game store: what the tiles are made of, from walnut to forged gold" width="150"></a> <a href="Screenshots/store-frames.png"><img src="Screenshots/store-frames.png" alt="In-game store: avatar frames, with the chosen one shown on the player's own picture" title="In-game store: avatar frames, with the chosen one shown on the player's own picture" width="150"></a> <a href="Screenshots/settings.png"><img src="Screenshots/settings.png" alt="Settings: difficulty, audio, and the look of the glass" title="Settings: difficulty, audio, and the look of the glass" width="84"></a> <a href="Screenshots/rules-multiplayer.png"><img src="Screenshots/rules-multiplayer.png" alt="Multiplayer game rules dialog" title="Multiplayer game rules dialog" width="84"></a> <a href="Screenshots/rules-singleplayer.png"><img src="Screenshots/rules-singleplayer.png" alt="Single-player quick rules reference" title="Single-player quick rules reference" width="84"></a> |
 
 ## Requirements
 
@@ -567,7 +570,8 @@ bot-fill, real-time play, server turn timers + timeout auto-play, reconnect; lob
 live translation; SQLite/PostgreSQL persistence; a local load test; optional accounts with
 profiles, avatars, stats, and a global leaderboard; the gold-coin economy (welcome bonus,
 single-player rewards, paid multiplayer rooms with 70/30 pot split); an in-game store with
-tile backs, avatar frames, six animated themes and the move advisor in three levels; daily and weekly tasks; in-game hints; Domino Slots; deep
+tile materials and backs, avatar frames, titles, nameplates, six animated themes and the move
+advisor in three levels; daily and weekly tasks; in-game hints; Domino Slots; deep
 per-player statistics; a 21-language UI; email-based password reset; an internal
 admin/moderation portal; an installable PWA with a responsive desktop/mobile UI.
 
@@ -639,4 +643,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: b7bed89 -->
+<!-- readme-sync: cda0693 -->

@@ -332,7 +332,7 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       }
     ],
     coinsNote:
-      "Gold coins are a virtual in-game currency. They are earned by playing and spent inside the game: on tile backs, avatar frames and themes, which only change how things look, on optional coin-entry rooms, and on The Sage, an advisor that suggests a move a few times per round. The Sage also works in multiplayer rooms, where the whole table sees how many hints a player has used. Coins cannot be bought, cannot be paid out, and have no real-world value."
+      "Gold coins are a virtual in-game currency. They are earned by playing and spent inside the game: on tile materials and backs, avatar frames, titles, nameplates and themes, which only change how things look, on optional coin-entry rooms, and on The Sage, an advisor that suggests a move a few times per round. The Sage also works in multiplayer rooms, where the whole table sees how many hints a player has used. Coins cannot be bought, cannot be paid out, and have no real-world value."
   },
   lv: {
     intro:
@@ -359,7 +359,7 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       }
     ],
     coinsNote:
-      "Zelta monētas ir virtuāla spēles valūta. Tās nopelna spēlējot un tērē spēles iekšienē: kauliņu muguriņām, avatāra rāmjiem un tēmām, kas maina tikai izskatu, neobligātajām istabām ar monētu dalības maksu un padomniekam The Sage, kas dažas reizes raundā iesaka gājienu. The Sage strādā arī istabās ar citiem spēlētājiem, un tur viss galds redz, cik padomu spēlētājs izmantojis. Monētas nevar nopirkt, nevar izmaksāt, un tām nav reālas naudas vērtības."
+      "Zelta monētas ir virtuāla spēles valūta. Tās nopelna spēlējot un tērē spēles iekšienē: kauliņu materiāliem un muguriņām, avatāra rāmjiem, tituliem, vārda plāksnītēm un tēmām, kas maina tikai izskatu, neobligātajām istabām ar monētu dalības maksu un padomniekam The Sage, kas dažas reizes raundā iesaka gājienu. The Sage strādā arī istabās ar citiem spēlētājiem, un tur viss galds redz, cik padomu spēlētājs izmantojis. Monētas nevar nopirkt, nevar izmaksāt, un tām nav reālas naudas vērtības."
   }
 };
 
