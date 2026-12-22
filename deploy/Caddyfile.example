@@ -12,6 +12,15 @@
 # turpmāk pievieno servera HTTP maršrutu, tas jāpievieno GAN šeit, GAN dzīvajā
 # Caddyfile — citādi produkcijā ceļš atgriež 404.
 
+# --- A restart of the game server or the web client ------------------------------------
+# While a new version is put on (deploy/release/README.md), nothing listens on :4000 and
+# :3000 for some seconds. Caddy then tries again instead of answering 502, so a request
+# only takes longer. Of the requests that already reached the old process only GETs are
+# repeated.
+(waits_for_restart) {
+    lb_try_duration 30s
+}
+
 # --- www -> apex, viens 301 lēciens -----------------------------------------------
 # Abus hostus vienā site blokā (`tavs-domens.lv, www.tavs-domens.lv { … }`) likt NEDRĪKST:
 # tad `www` apkalpo baitu-identisku saturu ar 200 un neviena adrese nenorāda kanonisko
@@ -69,7 +78,11 @@ tavs-domens.lv {
     respond @metrics 403
 
     # Multiplayer WebSocket: /ws -> MP serveris (Caddy upgrade automātiski).
-    reverse_proxy /ws* 127.0.0.1:4000
+    # `stream_close_delay`: a `systemctl reload caddy` does not cut the open games at once.
+    reverse_proxy /ws* 127.0.0.1:4000 {
+        import waits_for_restart
+        stream_close_delay 1h
+    }
 
     # Opcionālā autentifikācija + paroles atjaunošana: /auth/* -> MP serveris.
     # (Klients atvasina HTTP bāzi no WS URL, tāpēc /auth iet uz to pašu domēnu.)
@@ -94,6 +107,7 @@ tavs-domens.lv {
     # jānoņem vai jāpārprojektē VIENLAIKUS ar `trusted_proxies`.
     reverse_proxy /auth/* 127.0.0.1:4000 {
         header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
     }
 
     # MP lobby čata tulkošana: /chat/* -> MP serveris (Google Cloud Translation).
@@ -102,17 +116,20 @@ tavs-domens.lv {
     # ceļu nereģistrē un atbild 404 — nekaitīgi). Tāda pati XFF pārrakstīšana kā /auth.
     reverse_proxy /chat/* 127.0.0.1:4000 {
         header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
     }
 
     # SP balvas: /sp/* -> MP serveris (/sp/start, /sp/complete, /sp/reward).
     # Serveris uztur per-lietotāja limitus, tāpēc XFF pārrakstīšana kā /auth.
     reverse_proxy /sp/* 127.0.0.1:4000 {
         header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
     }
 
     # Padziļinātā spēlētāju statistika: GET /stats -> MP serveris.
     reverse_proxy /stats* 127.0.0.1:4000 {
         header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
     }
 
     # About paneļa kontaktforma: POST /contact -> MP serveris (Resend e-pasts).
@@ -121,11 +138,13 @@ tavs-domens.lv {
     # kā /auth (serveris rate-limito kontaktformu pēc IP).
     reverse_proxy /contact 127.0.0.1:4000 {
         header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
     }
 
     # Dienas uzdevumi: /daily/* -> MP serveris (GET /daily/tasks, POST /daily/tasks/claim).
     reverse_proxy /daily/* 127.0.0.1:4000 {
         header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
     }
 
     # Veikals (kosmētika/tēmas): /store* -> MP serveris (POST /store/buy, GET /store/owned).
@@ -135,12 +154,14 @@ tavs-domens.lv {
     # `/store` BEZ slīpsvītras (Fāze 8, 14.1) — abām formām jāpaliek saskaņotām.
     reverse_proxy /store* 127.0.0.1:4000 {
         header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
     }
 
     # Nedēļas uzdevumi: /weekly/* -> MP serveris (GET /weekly/tasks, POST /weekly/tasks/claim).
     # Auth obligāts. BEZ šīs kārtulas nedēļas uzdevumi 404 prodā.
     reverse_proxy /weekly/* 127.0.0.1:4000 {
         header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
     }
 
     # Domino Slots: /slots/* -> MP serveris (POST /slots/spin). Auth obligāts; serveris
@@ -148,23 +169,34 @@ tavs-domens.lv {
     # BEZ šīs kārtulas grieziens produkcijā ir 404 — dokumentētais kļūmes režīms.
     reverse_proxy /slots/* 127.0.0.1:4000 {
         header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
     }
 
     # Weekly Challenge (GET /cup/current, POST /cup/register|withdraw|check-in) → MP serveris.
     reverse_proxy /cup/* 127.0.0.1:4000 {
         header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
     }
 
     # Classic Domino (GET /classic/leaderboard, /classic/stats/:id) → MP serveris.
     reverse_proxy /classic/* 127.0.0.1:4000 {
         header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
+    }
+
+    # Updates (GET /update/status, /update/notes, GET|POST /update/seen) -> game server.
+    reverse_proxy /update/* 127.0.0.1:4000 {
+        header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
     }
 
     # Viss pārējais -> web klients (Next.js).
     # SEO: šis catch-all ir tas, kas /en/*, /lv/*, /robots.txt un /sitemap.xml aizved līdz
     # web servisam. NEDZĒST un NEPĀRVĒRST par eksplicītu prefiksu sarakstu — tad visas
     # publiskās lapas produkcijā atgrieztu 404.
-    reverse_proxy 127.0.0.1:3000
+    reverse_proxy 127.0.0.1:3000 {
+        import waits_for_restart
+    }
 }
 
 # --- Admin portāls uz atsevišķa subdomēna -----------------------------------------
@@ -188,13 +220,17 @@ admin.tavs-domens.lv {
     # Admin API -> MP serveris (ar īsto klienta IP rate-limit/audit vajadzībām).
     reverse_proxy /admin/* 127.0.0.1:4000 {
         header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
     }
 
     # Custom avataru serve -> MP serveris (preset avatāri nāk no admin portāla public/).
     reverse_proxy /auth/avatar/* 127.0.0.1:4000 {
         header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
     }
 
     # Viss pārējais -> admin portāls (Next.js).
-    reverse_proxy 127.0.0.1:3001
+    reverse_proxy 127.0.0.1:3001 {
+        import waits_for_restart
+    }
 }

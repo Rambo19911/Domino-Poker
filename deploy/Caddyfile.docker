@@ -19,11 +19,17 @@
 	skip_install_trust
 }
 
+# As in production: a request waits for a container that is being replaced.
+(waits_for_restart) {
+	lb_try_duration 30s
+}
+
 # Server API routes: the client address the server sees is the one Caddy saw
 # (same `header_up` as production; the server runs with TRUST_PROXY=true).
 (to_server) {
 	reverse_proxy {args[0]} server:4000 {
 		header_up X-Forwarded-For {http.request.remote.host}
+		import waits_for_restart
 	}
 }
 
@@ -44,7 +50,10 @@
 	@metrics path /metrics
 	respond @metrics 403
 
-	reverse_proxy /ws* server:4000
+	reverse_proxy /ws* server:4000 {
+		import waits_for_restart
+		stream_close_delay 1h
+	}
 
 	import to_server /auth/*
 	import to_server /chat/*
@@ -61,8 +70,11 @@
 	# Classic Domino read routes (CLASSIC_MODE=on npm run cup:up): leaderboard and stats.
 	# Not a production route yet: it joins deploy/Caddyfile.example when Classic is turned on there.
 	import to_server /classic/*
+	import to_server /update/*
 
-	reverse_proxy web:3000
+	reverse_proxy web:3000 {
+		import waits_for_restart
+	}
 }
 
 # --- Admin origin (production: admin.<domain>) ---
@@ -80,7 +92,9 @@ https://localhost:8444 {
 	import to_server /admin/*
 	import to_server /auth/avatar/*
 
-	reverse_proxy admin:3001
+	reverse_proxy admin:3001 {
+		import waits_for_restart
+	}
 }
 
 # --- Helper, plain HTTP. Not part of production. ---

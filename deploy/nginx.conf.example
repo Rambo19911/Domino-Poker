@@ -3,7 +3,9 @@
 #   /       -> web klients (Next.js, 127.0.0.1:3000)
 #   /ws     -> multiplayer serveris (WebSocket, 127.0.0.1:4000)
 #   /auth/  -> multiplayer serveris (auth + paroles atjaunošana, 127.0.0.1:4000)
-#   /chat/, /contact, /sp, /slots, /store, /daily, /weekly, /stats, /cup, /classic -> multiplayer serveris
+#   /chat/, /contact, /sp, /slots, /store, /daily, /weekly, /stats, /cup, /classic, /update -> multiplayer serveris
+# Unlike Caddy (lb_try_duration), nginx cannot wait for a server that is being restarted:
+# with nginx, players get 502 for the seconds in which a new version is put on.
 # Produkcijā šobrīd lietots Caddy (sk. Caddyfile.example); šis ir līdzvērtīgs Nginx paraugs.
 # Pielāgo `server_name` un sertifikātu ceļus (parasti no certbot / Let's Encrypt).
 #
@@ -99,7 +101,7 @@ server {
     # --- Pārējie spēles API: SP balvas, sloti, veikals, uzdevumi, statistika ---
     # Visi dzīvo MP serverī (NE Next.js); bez šī bloka tie nonāktu Next.js un atbildētu 404.
     # Tāda pati XFF pārrakstīšana kā /auth.
-    location ~ ^/(sp|slots|store|daily|weekly|stats|cup|classic)(/|$) {
+    location ~ ^/(sp|slots|store|daily|weekly|stats|cup|classic|update)(/|$) {
         proxy_pass http://127.0.0.1:4000;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
