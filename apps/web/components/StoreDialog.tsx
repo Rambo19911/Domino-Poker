@@ -2,18 +2,19 @@
 
 import { useEffect, useState } from "react";
 
-import { BOT_ASSISTANT_PRICE, SUPPORT_HUMAN_ITEM_ID, ownsSupportHuman } from "@domino-poker/shared";
+import { BOT_ASSISTANT_PRICE, SUPPORT_HUMAN_ITEM_ID, ownsSupportHuman, type StoreItem } from "@domino-poker/shared";
 
-import { Dialog } from "./Dialog";
 import { CoinGif } from "./CoinGif";
-import { CloseIcon } from "./ui/CloseIcon";
-import { IconButton } from "./ui/IconButton";
+import { ShopWindow } from "./shop/ShopWindow";
 import { apiBuyItem, apiFetchOwned } from "../lib/store/storeApi";
-import type { AppStrings } from "../lib/i18n";
+import { SHOP_ITEMS } from "../lib/store/shopTabs";
+import type { AppStrings, Locale } from "../lib/i18n";
 import type { AudioSettings } from "../lib/useAudioSettings";
 
 /**
- * Veikala dialogs — VIENA prece: "supportHuman" bota palīgs kā flip-card. Priekšpuse:
+ * The store: its window (`ShopWindow`) and the one item on sale, the advisor.
+ *
+ * "supportHuman" bota palīgs ir flip-card. Priekšpuse:
  * bota attēls (`/assets/store/the_sage_front.webp` — bots + "THE SAGE" iebūvēts) ar diviem
  * transparent React overlay: (1) naudas summa = pirkšanas poga (nav ielogojies → login;
  * ielogots → darījums + skaņa), (2) vertikāls "FLIP" uz apraksta pusi. Otra puse: apraksts
@@ -28,6 +29,8 @@ const SUPPORT_HUMAN_NAME = "The Sage";
 export function StoreDialog({
   audio,
   labels: t,
+  locale,
+  items = SHOP_ITEMS,
   onClose,
   getToken,
   balance,
@@ -37,6 +40,8 @@ export function StoreDialog({
 }: {
   readonly audio: AudioSettings;
   readonly labels: AppStrings;
+  readonly locale: Locale;
+  readonly items?: readonly StoreItem[];
   readonly onClose: () => void;
   readonly getToken: () => string | undefined;
   readonly balance: number | null;
@@ -107,22 +112,14 @@ export function StoreDialog({
   const backTab = flipped ? 0 : -1;
 
   return (
-    <Dialog
-      ariaLabelledBy="store-title"
-      className="alertDialog storeDialog"
-      onEscape={handleClose}
-      resetScrollOnMount
-    >
-      <div className="settingsHeader">
-        <h2 id="store-title">
-          <StoreIcon /> {t.store}
-        </h2>
-        <IconButton className="settingsCloseButton" label={t.close} onClick={handleClose}>
-          <CloseIcon />
-        </IconButton>
-      </div>
-
-      <div className="storeGrid">
+    <ShopWindow
+      labels={t}
+      locale={locale}
+      items={items}
+      balance={balance}
+      onPick={() => audio.play("uiClick")}
+      onClose={handleClose}
+      advisor={
         <div className={`storeCard ${flipped ? "flipped" : ""}`}>
           <div className="storeCardInner">
             {/* Priekšpuse — bota attēls (assets webp, bots + "THE SAGE" iebūvēts) + klikšķināma
@@ -191,8 +188,8 @@ export function StoreDialog({
             </div>
           </div>
         </div>
-      </div>
-    </Dialog>
+      }
+    />
   );
 }
 

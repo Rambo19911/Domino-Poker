@@ -300,6 +300,7 @@ export function LobbyScreen({
           <StoreDialog
             audio={audio}
             labels={t}
+            locale={locale}
             onClose={closeDialog("store")}
             getToken={auth.getToken}
             balance={auth.balance}

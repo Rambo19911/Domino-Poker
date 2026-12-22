@@ -1,6 +1,11 @@
 /** Where the pictures of the shop items are, and what the game must know to draw them. */
 
+import type { ShopTabId } from "./shopTabs";
+
 const ROOT = "/assets/shop";
+
+/** The still coin beside a price. */
+export const COIN_PICTURE = `${ROOT}/victory/coin.webp`;
 
 export interface FrameArt {
   /** Diameter of the opening, as a part of the picture's width. */
@@ -110,4 +115,8 @@ export function frameArt(id: string): FrameArt | undefined {
 
 export function backColor(id: string): string | undefined {
   return BACK_COLORS.get(withoutReward(id));
+}
+
+export function tabArtPath(tab: ShopTabId): string {
+  return `${ROOT}/tab/${tab}.webp`;
 }

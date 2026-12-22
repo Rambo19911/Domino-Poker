@@ -526,6 +526,11 @@
     transform: translate(-50%, -50%) scale(0.72);
   }
 
+  /* The store is the whole screen, at its own size. */
+  .modalScale:has(.storeDialog) {
+    display: contents;
+  }
+
   /* Katrs dialogs (`alertDialog`): bez skaidra platuma tas absolūtajā mērogotajā
      ietinējā sažņaudzas pārāk šauri līdz saturam. Dodam platu viewport platumu;
      110vw kompensē scale(0.82) → renderēts ~90vw, tāpēc tie izstiepjas horizontāli

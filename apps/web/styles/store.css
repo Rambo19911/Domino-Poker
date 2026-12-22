@@ -1,4 +1,4 @@
-/* Veikals (Store). Ikona + dialoga rāmis lieto tēmu tokenus, BET pašas preču kartes palete ir
+/* Veikals (Store). Ikona + loga rāmis lieto tēmu tokenus, BET pašas preču kartes palete ir
    FIKSĒTA (webp attēli + fiksēti hex; nesekojam tēmām — īpašnieka lēmums, sk. StoreDialog.tsx).
    Ikona ir CSS maska (background: currentColor) → krāsojas ar pogas tokenu, tāpat kā
    settings/login ikonas lobby.css. */
@@ -19,33 +19,290 @@
   -webkit-mask: url("/assets/icons/store.svg") center / contain no-repeat;
 }
 
-/* Dialogs — plašāks pēc noklusējuma, lai būtu vieta preču režģim (nākotnes paplašinājumi). */
+/* --- The store's window. A shop window on a computer, the whole screen on a phone. The
+   header and the tabs stay; what is under them scrolls. --- */
+.modalBackdrop:has(.storeDialog) {
+  padding: 0;
+}
+
 .storeDialog {
-  max-width: 44rem;
-}
-
-/* Galvenes ikona (maska span) — izmērota kā trophy/help/daily galvenēs. */
-.storeDialog h2 .storeAssetIcon {
-  display: inline-block;
-  width: 28px;
-  height: 28px;
-  vertical-align: -6px;
-}
-
-/* --- Preču režģis — kartes plūst no KREISĀ AUGŠĒJĀ stūra (gatavs vairākām precēm). --- */
-.storeGrid {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  align-content: flex-start;
-  gap: 1rem;
-  padding: 0.5rem 0 0.25rem;
-  min-height: 20rem; /* rezervē vietu, lai viena karte sēž augšā-kreisā, ne vertikāli centrēta */
+  flex-direction: column;
+  width: min(1280px, 100vw - 32px);
+  height: min(900px, 90dvh, 100dvh - var(--app-top));
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  color: var(--text-primary);
+}
+
+/* Glass that is nearly solid: the wheel behind the window must not draw a pattern under the items. */
+.storeDialog.glass {
+  background-color: rgb(11 18 16 / 0.91);
+}
+
+.shopHeader {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 20px;
+  height: 64px;
+  padding: 0 16px 0 22px;
+}
+
+.shopHeader h2 {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--font-size-xl);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shopBalance {
+  flex: none;
+  min-height: 36px;
+  margin-left: auto;
+  padding: 0 14px;
+  border: 1px solid rgb(var(--coin-rgb) / 0.4);
+  border-radius: var(--radius-pill);
+  background: rgb(var(--shadow-rgb) / 0.45);
+  font-size: 17px;
+}
+
+.shopClose {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-primary);
+}
+
+.shopBalance + .shopClose {
+  margin-left: 0;
+}
+
+.shopTabsFrame {
+  flex: none;
+  border-bottom: 1px solid rgb(var(--text-primary-rgb) / 0.12);
+}
+
+.shopTabs {
+  gap: 4px;
+  padding: 0 14px;
+}
+
+.shopTabs .uiTab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 16px;
+  font-size: var(--font-size-md);
+}
+
+.shopTabs .uiTab::before {
+  width: 30px;
+  height: 30px;
+  background: var(--picture) center / contain no-repeat;
+  content: "";
+}
+
+.shopTabs #shop-tab-tiles { --picture: var(--shop-tab-tiles); }
+.shopTabs #shop-tab-identity { --picture: var(--shop-tab-identity); }
+.shopTabs #shop-tab-table { --picture: var(--shop-tab-table); }
+.shopTabs #shop-tab-advisor { --picture: var(--shop-tab-advisor); }
+.shopTabs #shop-tab-club { --picture: var(--shop-tab-club); }
+
+.shopTabPanel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.shopSections {
+  flex: none;
+  gap: 8px;
+  padding: 12px 18px 4px;
+}
+
+.shopSections .uiTab {
+  min-height: 36px;
+  border: 1px solid rgb(var(--text-primary-rgb) / 0.17);
+  border-radius: var(--radius-pill);
+  background: rgb(var(--shadow-rgb) / 0.33);
+  font-size: var(--font-size-md);
+}
+
+.shopSections .uiTab[aria-selected="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: var(--weight-semibold);
+}
+
+.shopSections .uiTab:focus-visible {
+  outline-color: var(--text-primary);
+  border-radius: var(--radius-pill);
+}
+
+.shopBody {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+@media (min-width: 481px) {
+  .shopBody:has(> .shopPanel) {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}
+
+.shopScroll,
+.shopPanel {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.shopScroll {
+  padding: 12px 18px 24px;
+}
+
+.shopPanel {
+  padding: 18px;
+  border-left: 1px solid rgb(var(--text-primary-rgb) / 0.12);
+  background: rgb(var(--shadow-rgb) / 0.27);
+}
+
+.shopGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shopCard {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1.5px solid rgb(var(--text-primary-rgb) / 0.11);
+  border-radius: var(--radius-lg);
+  background: #141b18;
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+}
+
+.shopCardArt {
+  display: grid;
+  place-items: center;
+  height: 138px;
+  overflow: hidden;
+  background: radial-gradient(closest-side, #1f4d3e, #111a17);
+}
+
+.shopCardArt img {
+  max-width: 82%;
+  height: 118px;
+  object-fit: contain;
+}
+
+/* A banner is wide: it fills the card from side to side. */
+.shopCard[data-kind="banner"] .shopCardArt img {
+  width: 100%;
+  max-width: none;
+  height: auto;
+}
+
+.shopCardName {
+  padding: 9px 11px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shopCardPrice {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 11px 10px;
+  color: var(--coin);
+  font-variant-numeric: tabular-nums;
+}
+
+.shopCardCoin {
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.shopAdvisor {
+  display: flex;
+  justify-content: center;
+  padding-top: 18px;
+}
+
+@media (max-width: 480px) {
+  .storeDialog {
+    width: 100vw;
+    height: calc(100dvh - var(--app-top));
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+
+  .storeDialog.glass {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .shopHeader {
+    gap: 10px;
+    height: 58px;
+    padding: 0 10px 0 16px;
+  }
+
+  .shopHeader h2 {
+    font-size: 19px;
+  }
+
+  .shopTabs {
+    padding: 0 6px;
+  }
+
+  .shopTabs .uiTab {
+    flex: 1 0 auto;
+    max-width: calc(100% / 3); /* one or two tabs stay as wide as tabs are */
+    justify-content: center;
+    min-height: 46px;
+    padding: 0 8px;
+    font-size: 14px;
+  }
+
+  .shopTabs .uiTab::before {
+    display: none;
+  }
+
+  .shopSections {
+    padding: 12px 12px 4px;
+  }
+
+  .shopScroll {
+    padding: 10px 12px 24px;
+  }
+
+  .shopGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .shopAdvisor {
+    padding-top: 0;
+  }
 }
 
 /* Flip-card konteiners — DABISKĀ webp proporcija (150×165); bez papildu kājenes. */
 .storeCard {
-  width: 7.5rem; /* ~25% mazāka nekā iepriekš (10rem); overlay/teksti mērogoti proporcionāli */
+  width: 7.5rem;
+  zoom: calc(4 / 3); /* 160px wide with its texts in proportion: its pictures are 150px and blur above that */
   aspect-ratio: 150 / 165;
   perspective: 900px;
   flex: 0 0 auto;
@@ -233,4 +490,3 @@
   }
 }
 
-/* Karte ir fiksēta kompakta izmēra (7.5rem) — mobilajā tā ietilpst bez izmaiņām. */
