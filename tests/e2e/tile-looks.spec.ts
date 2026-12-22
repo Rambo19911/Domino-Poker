@@ -331,7 +331,8 @@ test.describe("at a table", () => {
   test.use({ javaScriptEnabled: true, contextOptions: { reducedMotion: "reduce" } });
 
   // Around where the tiles become smaller than 40 px, on a computer and on a phone.
-  for (const [width, height] of [[1920, 1080], [1366, 768], [970, 900], [950, 900], [1366, 530], [390, 844], [340, 760], [325, 760], [390, 700], [320, 568]] as const) {
+  // None so near it that a scrollbar shown for a moment would decide.
+  for (const [width, height] of [[1920, 1080], [1366, 768], [1000, 900], [940, 900], [1366, 530], [390, 844], [340, 760], [325, 760], [390, 700], [320, 568]] as const) {
     test(`a tile of 40 px or more on the screen has the ornament, a smaller one the metal's edge (${width}x${height})`, async ({ page }) => {
       await openPoker(page, { width, height });
       const tiles = await engraved(page);
