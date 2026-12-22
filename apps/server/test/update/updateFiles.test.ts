@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -90,7 +90,8 @@ describe("runningVersion", () => {
   });
 
   it("is the repository's own by default", () => {
-    expect(runningVersion(log)).toBe(readFileSync(new URL("../../../../VERSION", import.meta.url), "utf8").trim());
+    const release = join(fileURLToPath(new URL("../..", import.meta.url)), "..", "..");
+    expect(runningVersion(log)).toBe(readFileSync(join(release, "VERSION"), "utf8").trim());
   });
 
   it("a server without a usable VERSION still runs, as 0.0, and says so", () => {

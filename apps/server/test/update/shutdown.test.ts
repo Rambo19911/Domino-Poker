@@ -57,6 +57,21 @@ describe("the order the server stops in", () => {
     expect(did.filter((line) => line.endsWith("failed: no database"))).toHaveLength(6);
   });
 
+  it("a server without Classic, a cup, coins or leases stops without a complaint", async () => {
+    const { parts, did } = partsOf({ classic: undefined, cup: undefined, rooms: { cancelAllRooms: () => [{ roomId: "r", clientIds: [], refunds: [] }] } });
+    await stopServer(parts);
+    expect(did.filter((line) => line.startsWith("[shutdown]"))).toEqual(["[shutdown] 1 rooms cancelled, 0 fees returned"]);
+  });
+
+  it("sockets cut off at their limit are not reported as left behind", async () => {
+    vi.useFakeTimers();
+    const { parts, did } = partsOf({ closeSockets: (limitMs) => new Promise((resolve) => setTimeout(resolve, limitMs + 50)) });
+    const stopped = stopServer(parts);
+    await vi.advanceTimersByTimeAsync(SHUTDOWN_LIMITS_MS.sockets + 50);
+    await stopped;
+    expect(did.filter((line) => line.includes("not done in"))).toEqual([]);
+  });
+
   it("is over well before systemd would kill the process, though nothing ever finishes", async () => {
     vi.useFakeTimers();
     const hang = (): Promise<void> => new Promise(() => undefined);

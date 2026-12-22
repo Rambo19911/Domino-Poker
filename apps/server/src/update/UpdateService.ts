@@ -58,6 +58,9 @@ export interface UpdateAdminView {
   readonly command: update.UpdateCommand | null;
 }
 
+/** What there is to show while nothing waits. */
+const IDLE = { phase: "idle", since: null, deadline: null, forced: false } as const;
+
 export class UpdateService {
   private readonly startedAt: number;
   private decision: update.UpdateDecision | null = null;
@@ -109,14 +112,15 @@ export class UpdateService {
   view(): UpdateAdminView {
     const { files, version, clock, activeHumans } = this.deps;
     const result = files?.result() ?? null;
+    const { phase, since, deadline, forced } = this.decision ?? IDLE;
     return {
       enabled: files !== undefined,
       version,
       serverNow: clock(),
-      phase: this.decision?.phase ?? "idle",
-      since: this.decision?.since ?? null,
-      deadline: this.decision?.deadline ?? null,
-      forced: this.decision?.forced ?? false,
+      phase,
+      since,
+      deadline,
+      forced,
       pending: this.waiting(),
       activeHumans: activeHumans(),
       previousVersion: result?.previousVersion ?? null,
@@ -195,7 +199,7 @@ export class UpdateService {
 
   private decide(files: UpdateFiles, pending: update.PendingRelease | null, blackout: boolean): void {
     const { version, times, clock, activeHumans, log } = this.deps;
-    const before = this.decision?.phase ?? "idle";
+    const before = (this.decision ?? IDLE).phase;
     const force = pending !== null && pending.id === this.forced;
     this.forced = undefined;
     this.decision = decideUpdatePhase({
@@ -209,7 +213,7 @@ export class UpdateService {
       aliveSince: this.startedAt,
       times
     });
-    const phase = this.decision?.phase ?? "idle";
+    const { phase } = this.decision ?? IDLE;
     if (phase !== before) {
       log(`[update] ${before} -> ${phase}${this.decision === null ? "" : ` (${this.decision.version})`}`);
     }

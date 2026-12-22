@@ -9,9 +9,12 @@ import { createUpdateStatusHandler } from "../../src/update/updateRoutes.js";
 const ORIGIN = "http://localhost:3000";
 const status: update.UpdateStatus = { version: "8.3", serverNow: 5, notice: { phase: "countdown", version: "8.4", deadline: 9 } };
 
+/** The paths the handler left to the ones after it. */
+const passedOn: (string | undefined)[] = [];
+
 async function ask(requests: readonly { method?: string; path?: string; ip?: string }[]): Promise<Response[]> {
   const handler = createUpdateStatusHandler({ status: () => status, webOrigins: [ORIGIN], clock: () => 1_000, dev: false, trustProxy: true });
-  const server = createHealthHttpServer({ apiHandlers: [handler] });
+  const server = createHealthHttpServer({ apiHandlers: [handler, async (request) => (passedOn.push(request.url), false)] });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   try {
     const answers: Response[] = [];
@@ -37,6 +40,7 @@ describe("GET /update/status", () => {
   it("leaves the other /update/ paths to others, and takes no other method", async () => {
     const answers = await ask([{ method: "OPTIONS" }, { method: "POST" }, { path: "/update/notes" }]);
     expect(answers.map((answer) => answer.status)).toEqual([204, 404, 404]);
+    expect(passedOn).toEqual(["/update/notes"]);
   });
 
   it("lets a crowd behind one address poll, and stops a flood without stopping others", async () => {

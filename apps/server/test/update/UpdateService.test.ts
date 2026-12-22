@@ -92,7 +92,9 @@ describe("UpdateService", () => {
     expect(readdirSync(world.dir)).toEqual([]);
     expect(world.service.mayStartGame()).toBe(true);
     expect(world.service.status()).toEqual({ version: "8.3", serverNow: START, notice: null });
+    expect(world.service.view()).toMatchObject({ phase: "idle", since: null, deadline: null, forced: false });
     expect(world.cupAsked).toBe(0);
+    expect(world.logged).toEqual([]);
   });
 
   it("an emergency is counted down for everybody, blocks new games, and is handed to the updater when the time comes", async () => {
@@ -138,6 +140,10 @@ describe("UpdateService", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     await world.after(5_000);
     expect(written()).toBe(first);
+    expect(world.logged).toEqual(["[update] idle -> quiet (8.4)"]);
+    rmSync(join(world.dir, "pending.json"));
+    await world.after(0);
+    expect(world.logged.slice(1)).toEqual(["[update] quiet -> idle"]);
   });
 
   it("a process that dies in the countdown: the next one goes on to the same deadline", async () => {
@@ -331,6 +337,7 @@ describe("mail to the admin", () => {
     world.humans = 0;
     world.enqueue();
     await world.after(0);
+    expect([world.phase(), world.mails]).toEqual(["ready", []]);
     await world.after(update.READY_STALL_MS);
     await world.after(5_000);
     await world.restart();
@@ -357,5 +364,6 @@ describe("mail to the admin", () => {
     world.put("result.json", { ...failed, at: START + 9 });
     await world.after(0);
     expect(world.logged.filter((line) => line.includes("the update to 8.4 failed"))).toHaveLength(2);
+    expect(world.logged.filter((line) => line.includes("a round failed"))).toEqual([]);
   });
 });
