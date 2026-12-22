@@ -10,6 +10,8 @@ type Frame = { readonly type: string; readonly [key: string]: unknown };
 const [waiting, inGame, table] = JSON.parse(readFileSync(new URL("./live/table.json", import.meta.url), "utf8")) as [Frame, Frame, Frame];
 const roomId = (inGame.room as { id: string }).id;
 const HOST = "#83892";
+const NOT_FOUND: Frame = { type: "ERROR", code: "ROOM_NOT_FOUND", message: "This room no longer exists." };
+/** How a server from before the update service says it. */
 const FORBIDDEN: Frame = { type: "ERROR", code: "FORBIDDEN", message: `Player is not a member of room ${roomId}.` };
 const paid = (frame: Frame): Frame => ({ ...frame, room: { ...(frame.room as object), entryFee: 500 } });
 
@@ -104,6 +106,32 @@ describe("a room the server no longer has", () => {
     player.restart(1012, 3);
     player.play(FORBIDDEN);
     expect(player.view().roomLost).toEqual({ cause: "update", paid: true });
+  });
+
+  it("is told so by its own code, and by the refusal a server from before that code gives", () => {
+    for (const word of [NOT_FOUND, FORBIDDEN]) {
+      const player = connect();
+      player.play(inGame, table);
+      player.restart(1012);
+      player.play(word);
+      expect(player.view().roomLost).toEqual({ cause: "update", paid: false });
+    }
+  });
+
+  it("is gone for its player whatever they asked it, but not once the game is over or for one who has no room", () => {
+    const player = connect();
+    player.play(inGame, table, NOT_FOUND);
+    expect(player.view().room).toBeUndefined();
+    expect(player.view().roomLost).toEqual({ cause: "gone", paid: false });
+
+    const done = connect();
+    done.play(inGame, { ...table, snapshot: { ...(table.snapshot as object), phase: "gameEnd" } }, NOT_FOUND);
+    expect(done.view().room?.id).toBe(roomId);
+
+    const looking = connect();
+    looking.play(NOT_FOUND);
+    expect(looking.view().roomLost).toBeUndefined();
+    expect(looking.view().lastError?.code).toBe("ROOM_NOT_FOUND");
   });
 
   it("is only gone when no update is known of", () => {

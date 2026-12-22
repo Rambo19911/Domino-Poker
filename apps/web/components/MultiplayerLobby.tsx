@@ -261,7 +261,7 @@ export function MultiplayerLobby({
         labels={t}
         onCreate={(settings) => {
           audio.play("uiClick");
-          start(() => actions.createRoom(settings));
+          actions.createRoom(settings);
           setIsCreateOpen(false);
         }}
         onCancelCreate={() => setIsCreateOpen(false)}

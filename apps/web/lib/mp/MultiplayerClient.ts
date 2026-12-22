@@ -157,11 +157,18 @@ interface SnapshotRequest {
 }
 
 /**
- * The server's answer that the room the client came back to is not there (any
- * more, for this player). The one place that knows how the server says it.
+ * Whose room the server says is not there (any more): its player's, or one that was
+ * only looked at; `null` when it says no such thing. The one place that knows how the
+ * server says it: by a code of its own, whatever its player asked; one from before
+ * that code refuses the snapshot asked for on coming back. A finished game's room is
+ * always gone, and its result stays until the player closes it.
  */
-function isRoomGone(event: ServerEvent, request: SnapshotRequest | undefined): request is SnapshotRequest & Required<Pick<SnapshotRequest, "resync">> {
-  return request?.resync !== undefined && event.type === "ERROR" && event.code === "FORBIDDEN";
+function goneRoom(event: ServerEvent, request: SnapshotRequest | undefined, view: ClientView): { readonly seated: boolean } | null {
+  if (event.type !== "ERROR") return null;
+  const cameBack = request?.resync ?? null;
+  if (event.code === "FORBIDDEN") return cameBack;
+  if (event.code !== "ROOM_NOT_FOUND" || view.game.snapshot?.phase === "gameEnd") return null;
+  return cameBack ?? (isSeated(view) ? { seated: true } : null);
 }
 
 /** ROOM_LEFT with the server's reason, which the shared schema may not know yet and would drop. */
@@ -458,8 +465,9 @@ export class MultiplayerClient {
     const hasGap =
       event.type === "GAME_EVENT" && lastGoodSeq > 0 && event.seq > lastGoodSeq + 1;
     const seated = isSeated(this.view);
-    if (isRoomGone(event, this.snapshotRequest)) {
-      this.leaveGoneRoom(this.snapshotRequest.resync.seated);
+    const gone = goneRoom(event, this.snapshotRequest, this.view);
+    if (gone !== null) {
+      this.leaveGoneRoom(gone.seated);
       return;
     }
     this.trackSnapshotRecovery(event);

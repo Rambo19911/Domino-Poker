@@ -99,7 +99,7 @@ describe("a multiplayer room while starts are held", () => {
     game.emit(listed(waiting));
     fireEvent.click(button("Start"));
     expect(game.checkNow).not.toHaveBeenCalled();
-    game.emit({ type: "ERROR", code: "FORBIDDEN", message: "No new games before the update." });
+    game.emit({ type: "ERROR", code: "FORBIDDEN", message: "An update is coming. New games start after it." });
     expect(game.checkNow).toHaveBeenCalledTimes(1);
     game.hold(true);
     expect(screen.getByRole("alert").textContent).toBe(LATER);
@@ -120,7 +120,7 @@ describe("a multiplayer game the update ended", () => {
     expect(screen.getByLabelText("Domino Poker game table")).toBeTruthy();
     game.drop(1012);
     game.welcome("#1");
-    game.emit({ type: "ERROR", code: "FORBIDDEN", message: "Player is not a member of room." });
+    game.emit({ type: "ERROR", code: "ROOM_NOT_FOUND", message: "This room no longer exists." });
     expect(screen.queryByLabelText("Domino Poker game table")).toBeNull();
     expect(screen.getByRole("dialog").textContent).toContain("The game was cancelled for an update. The entry fee was returned.");
     fireEvent.click(button("OK"));
@@ -132,7 +132,7 @@ describe("a multiplayer game the update ended", () => {
     game.emit(waiting);
     game.drop(1006);
     game.welcome("#1");
-    game.emit({ type: "ERROR", code: "FORBIDDEN", message: "Player is not a member of room." });
+    game.emit({ type: "ERROR", code: "ROOM_NOT_FOUND", message: "This room no longer exists." });
     expect(screen.getByRole("dialog").textContent).toContain("That room is gone. You are back in the lobby.");
   });
 });
