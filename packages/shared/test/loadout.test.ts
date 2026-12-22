@@ -6,6 +6,8 @@ import {
   cleanLoadout,
   listLook,
   listLookSchema,
+  getStoreItem,
+  loadoutPlace,
   publicLoadoutSchema,
   vaultLevel,
   vaultString
@@ -28,6 +30,19 @@ const everyPlace = {
 const { theme: _theme, sound: _sound, ...publicPlaces } = everyPlace;
 const ownsAll = Object.values(everyPlace);
 const notObjects = [undefined, null, "frame.clockwork", 7, [], ["frame.clockwork"]];
+
+describe("loadoutPlace", () => {
+  it("leads from the kind of an item back to the place it is worn in", () => {
+    for (const [place, id] of Object.entries(everyPlace)) {
+      const kind = getStoreItem(id)?.kind;
+      expect(kind && loadoutPlace(kind), id).toBe(place);
+    }
+  });
+
+  it("has no place for what is not worn", () => {
+    for (const kind of ["vault_tier", "sticker_pack", "bot_assistant"] as const) expect(loadoutPlace(kind)).toBeUndefined();
+  });
+});
 
 describe("cleanLoadout", () => {
   it("keeps an owned item in every place", () => {

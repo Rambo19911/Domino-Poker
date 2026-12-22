@@ -1,3 +1,5 @@
+import type { LoadoutChoice, PublicLoadout } from "@domino-poker/shared";
+
 import { jsonInit, requestJson, type AuthResult } from "../auth/authApi";
 
 /**
@@ -23,4 +25,23 @@ export function apiFetchOwned(token: string): Promise<AuthResult<{ owned: string
 /** Nopērk preci par monētām (auth). 402 → `insufficient_coins`; 400 → `unknown_item`. */
 export function apiBuyItem(token: string, itemId: string): Promise<AuthResult<BuyResult>> {
   return requestJson<BuyResult>("/store/buy", jsonInit("POST", { itemId }, token));
+}
+
+/** What the player wears (`/store/loadout`). */
+export interface LoadoutView {
+  /** The player's own choice; an empty place has the standard look. */
+  readonly loadout: LoadoutChoice;
+  /** What the others see of it, with the vault. */
+  readonly public: PublicLoadout;
+  /** Whether the player has ever chosen: an empty choice is the standard look on purpose. */
+  readonly saved: boolean;
+}
+
+export function apiFetchLoadout(token: string): Promise<AuthResult<LoadoutView>> {
+  return requestJson<LoadoutView>("/store/loadout", jsonInit("GET", undefined, token));
+}
+
+/** Replaces the whole choice. 400 when one place of it is not allowed: then nothing changes. */
+export function apiSaveLoadout(token: string, loadout: LoadoutChoice): Promise<AuthResult<LoadoutView>> {
+  return requestJson<LoadoutView>("/store/loadout", jsonInit("PUT", { loadout }, token));
 }

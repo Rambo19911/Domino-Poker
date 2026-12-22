@@ -49,6 +49,15 @@ function isPlace(field: string): field is Place {
   return Object.hasOwn(PLACES, field);
 }
 
+const PLACE_OF_KIND: ReadonlyMap<StoreItemKind, Place> = new Map(
+  Object.entries(PLACES).flatMap(([field, kind]) => (isPlace(field) ? [[kind, field] as const] : []))
+);
+
+/** Where an item of this kind is worn; undefined for a kind that is not worn. */
+export function loadoutPlace(kind: StoreItemKind): keyof LoadoutChoice | undefined {
+  return PLACE_OF_KIND.get(kind);
+}
+
 function fits(place: Place, id: string): boolean {
   return getStoreItem(id)?.kind === PLACES[place];
 }

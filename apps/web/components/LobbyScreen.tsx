@@ -33,6 +33,7 @@ import type { UseAuthUser } from "../lib/auth/useAuthUser";
 import { branchView, type BranchView } from "../lib/cup/branchView";
 import { cupFormat } from "../lib/cup/format";
 import { cupTexts, type CupTexts } from "../lib/cup/texts";
+import { usePlayerStore, useStoreDot } from "../lib/store/usePlayerStore";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
 import { LazyClassicLobbyFace } from "./classic/hub/LazyClassicLobbyFace";
 import type { LobbyParts } from "./classic/hub/lobbyParts";
@@ -135,9 +136,12 @@ export function LobbyScreen({
 }) {
   const [dialog, setDialog] = useState<LobbyDialog | null>(null);
   const news = useUnreadNews(auth);
+  const store = usePlayerStore(auth);
+  const storeDot = useStoreDot(store, auth.balance);
   const openDialog = (next: LobbyDialog): void => {
     audio.play("uiClick");
     if (next === "news") news.open();
+    if (next === "store") storeDot.seen();
     setDialog(next);
   };
   // A dialog closes only itself: one still leaving must not close the one that replaced it.
@@ -183,7 +187,7 @@ export function LobbyScreen({
     const noDialog = dialog === null && setup === undefined;
     return (
       <main className="lobbyShell" data-cup-open={cupLayer.shellMark}>
-        <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} tasksClaimable={anyTaskClaimable} newsUnread={news.unread} onOpen={openDialog} />
+        <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} tasksClaimable={anyTaskClaimable} newsUnread={news.unread} storeDot={storeDot.shown} onOpen={openDialog} />
 
         <section className="lobbyContent" aria-labelledby="lobby-title" inert={cupArenaOpen}>
           <h1 className="srOnly" id="lobby-title">{t.lobbyTitle}</h1>
@@ -301,12 +305,13 @@ export function LobbyScreen({
             audio={audio}
             labels={t}
             locale={locale}
-            onClose={closeDialog("store")}
-            getToken={auth.getToken}
+            store={store}
+            user={auth.user}
             balance={auth.balance}
             isAuthed={isAuthed}
-            onBalanceChange={auth.applyBalance}
+            onClose={closeDialog("store")}
             onRequireLogin={openAuth}
+            onEarnCoins={() => openDialog("tasks")}
           />
         </Presence>
 
@@ -397,6 +402,7 @@ function LobbyTopBar({
   isAuthed,
   tasksClaimable,
   newsUnread,
+  storeDot,
   onOpen
 }: {
   readonly labels: AppStrings;
@@ -406,6 +412,8 @@ function LobbyTopBar({
   readonly tasksClaimable: boolean;
   /** Some version brought something the player has not read of: the button has a dot. */
   readonly newsUnread: boolean;
+  /** The account can buy its first item: the store's button has a dot. */
+  readonly storeDot: boolean;
   readonly onOpen: (dialog: LobbyDialog) => void;
 }) {
   const updates = updateTexts(locale);
@@ -454,6 +462,7 @@ function LobbyTopBar({
         className="lobbyStoreButton"
         label={t.store}
         title={t.store}
+        data-dot={storeDot || undefined}
         onClick={() => onOpen("store")}
       >
         <StoreIcon />

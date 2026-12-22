@@ -2,17 +2,23 @@
 
 import { useEffect, useState } from "react";
 
-import { BOT_ASSISTANT_PRICE, SUPPORT_HUMAN_ITEM_ID, ownsSupportHuman, type StoreItem } from "@domino-poker/shared";
+import { BOT_ASSISTANT_PRICE, DEFAULT_AVATAR_ID, loadoutPlace, SUPPORT_HUMAN_ITEM_ID, ownsSupportHuman, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
 
 import { CoinGif } from "./CoinGif";
 import { ShopWindow } from "./shop/ShopWindow";
-import { apiBuyItem, apiFetchOwned } from "../lib/store/storeApi";
-import { SHOP_ITEMS } from "../lib/store/shopTabs";
+import type { AuthUser } from "../lib/auth/authApi";
+import { avatarUrl } from "../lib/auth/avatarUrl";
+import type { BuyOutcome } from "../lib/store/playerStore";
+import { SHOP_ITEMS, type ShopTabId } from "../lib/store/shopTabs";
+import { shopTexts } from "../lib/store/texts";
+import type { UsePlayerStore } from "../lib/store/usePlayerStore";
+import { formatNumber } from "../lib/text/format";
 import type { AppStrings, Locale } from "../lib/i18n";
 import type { AudioSettings } from "../lib/useAudioSettings";
 
 /**
- * The store: its window (`ShopWindow`) and the one item on sale, the advisor.
+ * The store: its window (`ShopWindow`), what is bought and worn from it, and the
+ * advisor's own card.
  *
  * "supportHuman" bota palīgs ir flip-card. Priekšpuse:
  * bota attēls (`/assets/store/the_sage_front.webp` — bots + "THE SAGE" iebūvēts) ar diviem
@@ -26,51 +32,52 @@ import type { AudioSettings } from "../lib/useAudioSettings";
 /** Zīmola nosaukums (EN literāls, kā tēmu nosaukumi — netiek lokalizēts). */
 const SUPPORT_HUMAN_NAME = "The Sage";
 
+/** How long a purchase is told of. */
+const NOTICE_MS = 1_500;
+
 export function StoreDialog({
   audio,
   labels: t,
   locale,
   items = SHOP_ITEMS,
-  onClose,
-  getToken,
+  initialTab,
+  store,
+  user,
   balance,
   isAuthed,
-  onBalanceChange,
-  onRequireLogin
+  onClose,
+  onRequireLogin,
+  onEarnCoins
 }: {
   readonly audio: AudioSettings;
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly items?: readonly StoreItem[];
-  readonly onClose: () => void;
-  readonly getToken: () => string | undefined;
+  /** The tab to open on, if it is there. */
+  readonly initialTab?: ShopTabId;
+  readonly store: UsePlayerStore;
+  /** Whose avatar and name the items are shown on; null for a guest. */
+  readonly user: AuthUser | null;
   readonly balance: number | null;
   readonly isAuthed: boolean;
-  readonly onBalanceChange: (next: number) => void;
+  readonly onClose: () => void;
   readonly onRequireLogin: () => void;
+  readonly onEarnCoins: () => void;
 }) {
-  const [owned, setOwned] = useState(false);
   const [flipped, setFlipped] = useState(false);
-  const [buying, setBuying] = useState(false);
   const [buyError, setBuyError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const text = shopTexts(locale);
 
-  // Īpašumtiesības (ledger-atvasinātas, account-bound) — nosaka Pirkt vs Pieder.
+  const load = store.load;
+  useEffect(() => void load(), [load]);
+
   useEffect(() => {
-    if (!isAuthed) {
-      setOwned(false);
-      return;
-    }
-    const token = getToken();
-    if (!token) return;
-    let cancelled = false;
-    void apiFetchOwned(token).then((result) => {
-      if (cancelled || !result.ok) return;
-      setOwned(ownsSupportHuman(result.data.owned));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [isAuthed, getToken]);
+    if (notice === null) return;
+    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   const handleClose = () => {
     audio.play("uiClick");
@@ -82,30 +89,43 @@ export function StoreDialog({
     setFlipped((prev) => !prev);
   };
 
-  const buy = async (): Promise<void> => {
+  const buy = async (itemId: string): Promise<BuyOutcome> => {
+    audio.play("uiClick");
+    const outcome = await store.buy(itemId);
+    // Skaņa TIKAI pie reāla pirkuma (debets notika) — nevis idempotentā "jau piederēja" no-op.
+    if (outcome === "bought") audio.play("coinClaim");
+    return outcome;
+  };
+
+  const buyAdvisor = async (): Promise<void> => {
     if (!isAuthed) {
       onRequireLogin();
       return;
     }
-    const token = getToken();
-    if (!token || buying || owned) return;
-    audio.play("uiClick");
     setBuyError(null);
-    setBuying(true);
-    const result = await apiBuyItem(token, SUPPORT_HUMAN_ITEM_ID);
-    setBuying(false);
-    if (!result.ok) {
-      setBuyError(result.error === "insufficient_coins" ? t.themeInsufficientCoins : t.authErrorGeneric);
-      return;
-    }
-    // Skaņa TIKAI pie reāla pirkuma (debets notika) — nevis idempotentā "jau piederēja" no-op.
-    if (!result.data.alreadyOwned) {
-      audio.play("coinClaim");
-    }
-    onBalanceChange(result.data.balance);
-    setOwned(true);
+    const outcome = await buy(SUPPORT_HUMAN_ITEM_ID);
+    if (outcome === "insufficient") setBuyError(t.themeInsufficientCoins);
+    if (outcome === "failed") setBuyError(t.authErrorGeneric);
   };
 
+  const buyItem = async (item: StoreItem): Promise<void> => {
+    setProblem(null);
+    const outcome = await buy(item.id);
+    if (outcome === "bought") setNotice(text("purchased"));
+    // Too few coins needs no words of its own: the balance has come with the refusal, and the panel counts what is missing.
+    if (outcome === "failed") setProblem(t.authErrorGeneric);
+  };
+
+  const wearItem = async (kind: StoreItemKind, item: StoreItem | null): Promise<void> => {
+    const place = loadoutPlace(kind);
+    if (place === undefined) return;
+    audio.play("uiClick");
+    setProblem(null);
+    if (!(await store.wear(place, item?.id))) setProblem(text("saveFailed"));
+  };
+
+  const owned = ownsSupportHuman(store.owned ?? []);
+  const buying = store.buying === SUPPORT_HUMAN_ITEM_ID;
   const balanceLoading = isAuthed && balance === null;
   // Neaktīvās puses vadīklas izņem no tab-secības + a11y koka (flip saglabā abas DOM-ā).
   const frontTab = flipped ? -1 : 0;
@@ -116,8 +136,27 @@ export function StoreDialog({
       labels={t}
       locale={locale}
       items={items}
-      balance={balance}
-      onPick={() => audio.play("uiClick")}
+      initialTab={initialTab}
+      shopper={{ signedIn: isAuthed, balance, owned: store.owned, loadout: store.worn?.loadout ?? null }}
+      player={{ name: user?.username ?? t.you, avatarSrc: avatarUrl(user?.avatar ?? DEFAULT_AVATAR_ID, user?.id, user?.avatarVersion) }}
+      status={store.status}
+      buying={store.buying}
+      problem={problem}
+      notice={notice}
+      actions={{
+        onBuy: (item) => void buyItem(item),
+        onWear: (kind, item) => void wearItem(kind, item),
+        onRequireLogin,
+        onEarnCoins
+      }}
+      onRetry={() => {
+        audio.play("uiClick");
+        void load();
+      }}
+      onPick={() => {
+        audio.play("uiClick");
+        setProblem(null);
+      }}
       onClose={handleClose}
       advisor={
         <div className={`storeCard ${flipped ? "flipped" : ""}`}>
@@ -140,11 +179,11 @@ export function StoreDialog({
                   className="storePricePill storePriceButton"
                   tabIndex={frontTab}
                   disabled={buying || balanceLoading}
-                  onClick={() => void buy()}
-                  aria-label={`${isAuthed ? t.themeBuy : t.storeLoginRequired}: ${SUPPORT_HUMAN_NAME}, ${BOT_ASSISTANT_PRICE.toLocaleString()}`}
+                  onClick={() => void buyAdvisor()}
+                  aria-label={`${isAuthed ? t.themeBuy : t.storeLoginRequired}: ${SUPPORT_HUMAN_NAME}, ${formatNumber(locale, BOT_ASSISTANT_PRICE)}`}
                 >
                   <CoinGif className="storePriceCoin" />
-                  <span className="storePriceValue">{BOT_ASSISTANT_PRICE.toLocaleString()}</span>
+                  <span className="storePriceValue">{formatNumber(locale, BOT_ASSISTANT_PRICE)}</span>
                 </button>
               )}
               <button

@@ -1,14 +1,16 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { STORE_CATALOG } from "@domino-poker/shared";
+import { expect, test, type Locator, type Page, type Request, type Route } from "@playwright/test";
 import { serverPort } from "./ports";
 
 // The store's window: a shop window on a computer, the whole screen on a phone. Its
-// sizes, that nothing in it is cut off, and that the keyboard reaches and leaves it.
-// The server is played by the test: it answers `/auth/me` and `/store/owned`.
+// sizes, that nothing in it is cut off, that the keyboard reaches and leaves it, and what
+// an item goes through from its price to being worn. The server is played by the test.
 
+const PHONE = { width: 390, height: 844 };
 const SIZES = [
   { width: 1920, height: 1080, window: { width: 1280, height: 900 } },
   { width: 1366, height: 768, window: { width: 1280, height: 691 } },
-  { width: 390, height: 844, window: { width: 390, height: 844 } }
+  { ...PHONE, window: PHONE }
 ] as const;
 const BALANCE = 12_345_678;
 const CORS = {
@@ -17,15 +19,36 @@ const CORS = {
   "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS"
 };
 
-async function openStore(page: Page, size: (typeof SIZES)[number], language = "en"): Promise<Locator> {
+/** What the server keeps of the account: it outlives a reload of the page. */
+interface Account {
+  balance: number;
+  owned: string[];
+  loadout: Record<string, string>;
+}
+
+const newAccount = (balance = BALANCE): Account => ({ balance, owned: [], loadout: {} });
+
+interface Setup {
+  readonly language?: string;
+  readonly account?: Account;
+  /** Everything of the catalogue on sale, and not only what is ready. */
+  readonly wholeCatalogue?: boolean;
+}
+
+async function openStore(
+  page: Page,
+  size: { readonly width: number; readonly height: number },
+  { language = "en", account = newAccount(), wholeCatalogue = false }: Setup = {}
+): Promise<Locator> {
   await page.setViewportSize({ width: size.width, height: size.height });
   await page.addInitScript(() => window.localStorage.setItem("domino-poker-auth-token", "shop-e2e-token"));
+  if (wholeCatalogue) await page.route(/\.js(\?|$)/u, sellEverything);
   await page.route(
     (url) => Number(url.port) === serverPort,
     (route) => {
       const request = route.request();
       if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
-      const answer = ANSWERS[new URL(request.url()).pathname]?.(language);
+      const answer = answerOf(request, account, language);
       return route.fulfill({
         status: answer === undefined ? 404 : 200,
         headers: { ...CORS, "content-type": "application/json" },
@@ -34,6 +57,10 @@ async function openStore(page: Page, size: (typeof SIZES)[number], language = "e
     }
   );
   await page.goto("/");
+  return enterStore(page);
+}
+
+async function enterStore(page: Page): Promise<Locator> {
   await storeButton(page).click();
   const dialog = page.locator(".storeDialog");
   await expect(dialog).toBeVisible();
@@ -42,16 +69,42 @@ async function openStore(page: Page, size: (typeof SIZES)[number], language = "e
   return dialog;
 }
 
-const ANSWERS: Record<string, ((language: string) => unknown) | undefined> = {
-  "/auth/me": (language) => ({
-    user: { id: "shop-e2e", username: "shopper", avatar: "avatar-01" },
-    stats: { wins: 3, losses: 1, gamesPlayed: 4 },
-    rankBadge: null,
-    balance: BALANCE,
-    language
-  }),
-  "/store/owned": () => ({ owned: [] })
-};
+/** The items that wait for their own release are hidden in the catalogue the page is built with. */
+async function sellEverything(route: Route): Promise<void> {
+  const response = await route.fetch();
+  await route.fulfill({ response, body: (await response.text()).replace(/hidden:\s*(?:true|!0)/gu, "hidden: false") });
+}
+
+const PRICES = new Map(STORE_CATALOG.map((item) => [item.id, item.price]));
+
+function answerOf(request: Request, account: Account, language: string): unknown {
+  const asked = `${request.method()} ${new URL(request.url()).pathname}`;
+  const body = request.postDataJSON() as { itemId: string; loadout: Record<string, string> } | null;
+  switch (asked) {
+    case "GET /auth/me":
+      return {
+        user: { id: "shop-e2e", username: "shopper", avatar: "avatar-01" },
+        stats: { wins: 3, losses: 1, gamesPlayed: 4 },
+        rankBadge: null,
+        balance: account.balance,
+        language
+      };
+    case "GET /store/owned":
+      return { owned: account.owned };
+    case "POST /store/buy":
+      if (body === null) return undefined;
+      account.balance -= PRICES.get(body.itemId) ?? 0;
+      account.owned.push(body.itemId);
+      return { owned: true, alreadyOwned: false, balance: account.balance };
+    case "PUT /store/loadout":
+      account.loadout = body?.loadout ?? {};
+      return { loadout: account.loadout, public: {}, saved: true };
+    case "GET /store/loadout":
+      return { loadout: account.loadout, public: {}, saved: true };
+    default:
+      return undefined;
+  }
+}
 
 const storeButton = (page: Page): Locator => page.locator(".lobbyStoreButton");
 
@@ -74,7 +127,7 @@ for (const size of SIZES) {
   test.describe(`the store at ${size.width}x${size.height}`, () => {
     for (const language of ["en", "lv"]) {
       test(`has its size, its balance and nothing cut off (${language})`, async ({ page }) => {
-        const dialog = await openStore(page, size, language);
+        const dialog = await openStore(page, size, { language });
         const box = await dialog.evaluate((element) => {
           const { left, top, width, height } = element.getBoundingClientRect();
           return { left, top, width, height };
@@ -89,8 +142,8 @@ for (const size of SIZES) {
         await expect(dialog.getByRole("tab")).toHaveText([language === "lv" ? "Padomnieks" : "Advisor"]);
         await expect(dialog.locator(".storePriceButton")).toBeInViewport({ ratio: 1 });
         const card = await dialog.locator(".storeCard").evaluate((element) => element.getBoundingClientRect().width);
-        expect(card).toBeGreaterThanOrEqual(159);
-        expect(card).toBeLessThanOrEqual(221);
+        const wide = size.width === PHONE.width ? 80 : 160;
+        expect(Math.abs(card - wide)).toBeLessThanOrEqual(1);
         expect(await cutOff(dialog)).toEqual([]);
         expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
       });
@@ -113,3 +166,100 @@ for (const size of SIZES) {
     });
   });
 }
+
+const pickTab = (dialog: Locator, name: string) => dialog.getByRole("tab", { name, exact: true }).click();
+const card = (dialog: Locator, name: string) => dialog.locator(".shopCard").filter({ has: dialog.page().getByText(name, { exact: true }) });
+const panel = (dialog: Locator) => dialog.getByRole("complementary");
+
+test("an item is bought and worn, and is still worn after a reload", async ({ page }) => {
+  const account = newAccount();
+  const dialog = await openStore(page, SIZES[0], { account, wholeCatalogue: true });
+  await pickTab(dialog, "Backs");
+  await card(dialog, "Obsidian Hex").click();
+  // The second half of a double click neither buys again nor wears.
+  await panel(dialog).getByRole("button", { name: "Buy · 20,000" }).dblclick();
+  await expect(panel(dialog).getByRole("button", { name: "Equip", exact: true })).toBeEnabled();
+  expect(account).toEqual({ balance: BALANCE - 20_000, owned: ["back.obsidian-hex"], loadout: {} });
+  await panel(dialog).getByRole("button", { name: "Equip", exact: true }).click();
+  await expect(panel(dialog).getByRole("button", { name: "Equipped" })).toBeDisabled();
+  await expect.poll(() => account.loadout).toEqual({ back: "back.obsidian-hex" });
+
+  await page.reload();
+  await enterStore(page);
+  await pickTab(dialog, "Backs");
+  await expect(card(dialog, "Obsidian Hex")).toContainText("Equipped");
+});
+
+test("a dear item is not bought by a double click", async ({ page }) => {
+  const account = newAccount();
+  const dialog = await openStore(page, SIZES[1], { account, wholeCatalogue: true });
+  await pickTab(dialog, "Backs");
+  await card(dialog, "Crimson Deco").click();
+  const buy = panel(dialog).getByRole("button", { name: "Buy · 450,000" });
+  await buy.dblclick();
+  await expect(panel(dialog).getByText("Spend 450,000? Purchases can't be refunded.")).toBeVisible();
+  await panel(dialog).getByRole("button", { name: "Cancel" }).click();
+  await expect(buy).toBeFocused();
+  // Nor by a key held down: the focus goes to the button that takes it back.
+  await page.keyboard.press("Enter");
+  await expect(panel(dialog).getByRole("button", { name: "Cancel" })).toBeFocused();
+  expect(account.owned).toEqual([]);
+  await panel(dialog).getByRole("button", { name: "Confirm · 450,000" }).click();
+  await expect(panel(dialog).getByRole("button", { name: "Equip", exact: true })).toBeFocused();
+  expect(account.owned).toEqual(["back.crimson-deco"]);
+});
+
+test.describe("on a phone the items are small", () => {
+  test("five backs in a row, each a quarter of a card and with a price that can be read", async ({ page }) => {
+    const dialog = await openStore(page, PHONE, { wholeCatalogue: true });
+    await pickTab(dialog, "Backs");
+    const cells = await dialog.locator(".shopGrid > li").evaluateAll((elements) =>
+      elements.map((element) => {
+        const { top, width, height } = element.getBoundingClientRect();
+        return { top, area: width * height };
+      })
+    );
+    expect(cells.filter(({ top }) => top === cells[0]?.top)).toHaveLength(5);
+    for (const { area } of cells) expect(area).toBeLessThanOrEqual((178 * 152) / 4);
+  });
+
+  for (const width of [390, 360]) {
+    test(`no price is wider than its cell, in any section (${width}px)`, async ({ page }) => {
+      const dialog = await openStore(page, { width, height: 780 }, { wholeCatalogue: true });
+      for (const tab of ["Tiles", "Identity", "Table"]) {
+        await pickTab(dialog, tab);
+        const sections = await dialog.getByRole("tablist", { name: tab }).getByRole("tab").allTextContents();
+        for (const section of sections) {
+          await pickTab(dialog, section);
+          const prices = await dialog.locator(".shopCardPrice").evaluateAll((elements) =>
+            elements.map((element) => {
+              const range = document.createRange();
+              range.selectNodeContents(element);
+              const cell = element.closest("li")?.getBoundingClientRect().width ?? 0;
+              return { text: element.textContent, fits: range.getBoundingClientRect().width <= cell, size: Number.parseFloat(getComputedStyle(element).fontSize) };
+            })
+          );
+          expect(prices.length).toBeGreaterThan(0);
+          expect(prices.filter(({ fits, size }) => !fits || size < 13), `${tab}, ${section}`).toEqual([]);
+        }
+      }
+    });
+  }
+
+  test("the item picked is a strip at the foot, and the last row can be scrolled clear of it", async ({ page }) => {
+    const dialog = await openStore(page, PHONE, { wholeCatalogue: true });
+    await pickTab(dialog, "Backs");
+    await expect(panel(dialog)).toHaveCount(0);
+    const last = dialog.locator(".shopCard").last();
+    await last.scrollIntoViewIfNeeded();
+    await last.click();
+    const strip = await panel(dialog).evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect);
+    expect(strip.bottom).toBeCloseTo(PHONE.height, 0);
+    expect(strip.height).toBeLessThanOrEqual(PHONE.height * 0.4);
+    await expect.poll(() => last.evaluate((element) => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(strip.top);
+    await page.keyboard.press("Escape");
+    await expect(panel(dialog)).toHaveCount(0);
+    await expect(last).toBeFocused();
+    await expect(dialog).toBeVisible();
+  });
+});

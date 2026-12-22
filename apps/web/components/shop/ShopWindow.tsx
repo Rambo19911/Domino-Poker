@@ -1,82 +1,117 @@
 "use client";
 
-import type { StoreItem } from "@domino-poker/shared";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import type { StoreItem, StoreItemKind } from "@domino-poker/shared";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
-import type { AppStrings, Locale } from "../../lib/i18n";
 import { tabArtPath } from "../../lib/store/shopArt";
 import { filledTabs, type FilledSection, type ShopTabId } from "../../lib/store/shopTabs";
 import { shopTexts } from "../../lib/store/texts";
 import { CoinBalance } from "../CoinBalance";
 import { Dialog } from "../Dialog";
+import { Button } from "../ui/Button";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 import { panelId, tabId, Tabs } from "../ui/Tabs";
-import { ShopCard } from "./ShopCard";
+import { ShopSection, type SectionProps } from "./ShopSection";
+import { usePhone } from "./usePhone";
 
 const TABS_BASE = "shop";
 const SECTIONS_BASE = "shop-section";
 
 /**
  * The store's window: the balance over everything, a tab for each group of items,
- * a row of sections in a tab that has more than one kind, and the items, which
- * scroll under them. A tab or a section with nothing in it is not drawn.
+ * a row of sections in a tab that has more than one kind, the items, which scroll
+ * under them, and the item picked, beside the items or, on a phone, in a strip
+ * under them. A tab or a section with nothing in it is not drawn.
  */
 export function ShopWindow({
-  labels: t,
-  locale,
   items,
-  balance,
+  initialTab,
   advisor,
-  panel,
+  onRetry,
   onPick,
-  onClose
-}: {
-  readonly labels: AppStrings;
-  readonly locale: Locale;
+  onClose,
+  ...rest
+}: SectionProps & {
   readonly items: readonly StoreItem[];
-  /** Null for a guest, and until the account's balance has come. */
-  readonly balance: number | null;
+  /** The tab to open on, if it is there. */
+  readonly initialTab?: ShopTabId | undefined;
   /** The advisor's own card, in place of the grid's. */
   readonly advisor: ReactNode;
-  /** The item picked, beside the items. Without one they have the whole width. */
-  readonly panel?: ReactNode;
-  /** A tab or a section was picked. */
+  readonly onRetry: () => void;
+  /** A tab, a section or an item was picked, or an item put away. */
   readonly onPick: () => void;
   readonly onClose: () => void;
 }) {
+  const { labels: t, locale, shopper } = rest;
   const text = shopTexts(locale);
+  const phone = usePhone();
   const tabs = filledTabs(items);
-  const [pickedTab, setPickedTab] = useState(tabs[0]?.id);
-  const [pickedKind, setPickedKind] = useState<FilledSection["kind"]>();
+  const [pickedTab, setPickedTab] = useState(initialTab);
+  const [pickedKind, setPickedKind] = useState<StoreItemKind>();
+  const [pickedId, setPickedId] = useState<string>();
+  const card = usePickedCard(phone ? pickedId : undefined);
 
   const tab = tabs.find(({ id }) => id === pickedTab) ?? tabs[0];
   const section = tab?.sections.find(({ kind }) => kind === pickedKind) ?? tab?.sections[0];
   const named = tab?.sections.flatMap(({ kind, label }) => (label === null ? [] : [{ id: kind, label: text(label) }])) ?? [];
 
-  const content = section === undefined ? null : (
-    <div className="shopBody">
-      {/* A new list starts at its top: the key gives each section a scroller of its own. */}
-      <div className="shopScroll" key={section.kind}>
-        {section.kind === "bot_assistant" ? (
-          <div className="shopAdvisor">{advisor}</div>
-        ) : (
-          <ul className="shopGrid">
-            {section.items.map((item) => (
-              <ShopCard key={item.id} item={item} />
-            ))}
-          </ul>
-        )}
-      </div>
-      {panel === undefined ? null : <aside className="shopPanel">{panel}</aside>}
-    </div>
-  );
+  const goTo = (to: { readonly tab?: ShopTabId | undefined; readonly kind?: StoreItemKind; readonly id?: string }): void => {
+    onPick();
+    setPickedTab(to.tab ?? tab?.id);
+    setPickedKind(to.kind);
+    setPickedId(to.id);
+  };
+  const putAway = (): void => {
+    card.focusThis();
+    onPick();
+    setPickedId(undefined);
+  };
+  const goToItem = ({ id, kind }: StoreItem): void => {
+    card.focusNext();
+    goTo({ tab: tabs.find(({ sections }) => sections.some((each) => each.kind === kind))?.id, kind, id });
+  };
+
+  const drawSection = ({ kind, items: sold }: FilledSection): ReactNode => {
+    if (kind === "bot_assistant") {
+      return (
+        <div className="shopBody">
+          <div className="shopScroll">
+            <div className="shopAdvisor">{advisor}</div>
+          </div>
+        </div>
+      );
+    }
+    if (rest.status === "failed") {
+      return (
+        <div className="shopFailed" role="alert">
+          <p>{text("loadFailed")}</p>
+          <Button onClick={onRetry}>{text("tryAgain")}</Button>
+        </div>
+      );
+    }
+    return (
+      <ShopSection
+        {...rest}
+        key={kind}
+        ref={card.section}
+        kind={kind}
+        items={sold}
+        phone={phone}
+        pickedId={pickedId}
+        onPick={(id) => (phone && id === pickedId ? putAway() : goTo({ kind, id }))}
+        onPutAway={putAway}
+        onPickItem={goToItem}
+      />
+    );
+  };
+  const content = section === undefined ? null : drawSection(section);
 
   return (
-    <Dialog ariaLabelledBy="store-title" className="storeDialog" onEscape={onClose}>
+    <Dialog ariaLabelledBy="store-title" className="storeDialog" onEscape={phone && pickedId !== undefined ? putAway : onClose}>
       <header className="shopHeader">
         <h2 id="store-title">{t.store}</h2>
-        {balance === null ? null : <CoinBalance className="shopBalance" value={balance} label={t.balanceLabel} />}
+        {shopper.balance === null ? null : <CoinBalance className="shopBalance" value={shopper.balance} label={t.balanceLabel} />}
         <IconButton className="shopClose" size="sm" label={t.close} onClick={onClose}>
           <CloseIcon />
         </IconButton>
@@ -91,11 +126,7 @@ export function ShopWindow({
               label={t.store}
               tabs={tabs.map(({ id, label }) => ({ id, label: text(label) }))}
               selected={tab.id}
-              onSelect={(id) => {
-                onPick();
-                setPickedTab(id);
-                setPickedKind(undefined);
-              }}
+              onSelect={(id) => goTo({ tab: id })}
             />
           </div>
           <div className="shopTabPanel" id={panelId(TABS_BASE, tab.id)} role="tabpanel" aria-labelledby={tabId(TABS_BASE, tab.id)}>
@@ -109,10 +140,7 @@ export function ShopWindow({
                   label={text(tab.label)}
                   tabs={named}
                   selected={section.kind}
-                  onSelect={(kind) => {
-                    onPick();
-                    setPickedKind(kind);
-                  }}
+                  onSelect={(kind) => goTo({ kind })}
                 />
                 <div
                   className="shopTabPanel"
@@ -129,6 +157,35 @@ export function ShopWindow({
       )}
     </Dialog>
   );
+}
+
+/**
+ * The card picked, kept in view as the strip on a phone takes room from the grid,
+ * and given the focus when what had it in the panel goes away.
+ */
+function usePickedCard(pickedId: string | undefined) {
+  const section = useRef<HTMLDivElement>(null);
+  const toFocus = useRef<HTMLElement | "next" | null>(null);
+  const find = (): HTMLElement | null => section.current?.querySelector<HTMLElement>('.shopCard[aria-pressed="true"]') ?? null;
+  useEffect(() => {
+    if (pickedId !== undefined) find()?.scrollIntoView({ block: "nearest" });
+  }, [pickedId]);
+  useEffect(() => {
+    const target = toFocus.current === "next" ? find() : toFocus.current;
+    toFocus.current = null;
+    target?.focus({ preventScroll: true });
+  });
+  return {
+    section,
+    /** The card picked now, once it is no longer picked. */
+    focusThis: () => {
+      toFocus.current = find();
+    },
+    /** The card about to be picked. */
+    focusNext: () => {
+      toFocus.current = "next";
+    }
+  };
 }
 
 /** The tabs' pictures, for the stylesheet to put before their names: `--shop-tab-<id>`. */

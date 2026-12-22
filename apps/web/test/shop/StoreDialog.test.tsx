@@ -1,55 +1,130 @@
 // @vitest-environment happy-dom
-import { STORE_CATALOG, type StoreItem } from "@domino-poker/shared";
+import { STORE_CATALOG, type LoadoutChoice, type StoreItem } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ShopWindow } from "../../components/shop/ShopWindow";
 import { StoreDialog } from "../../components/StoreDialog";
 import { getAppStrings, type Locale } from "../../lib/i18n";
-import { SHOP_ITEMS } from "../../lib/store/shopTabs";
+import type { ShopTabId } from "../../lib/store/shopTabs";
+import { usePlayerStore } from "../../lib/store/usePlayerStore";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 
 interface Setup {
   readonly items?: readonly StoreItem[];
   readonly balance?: number | null;
   readonly locale?: Locale;
+  readonly initialTab?: ShopTabId;
 }
 
 const close = vi.fn();
 const balanceChange = vi.fn();
-let requests: string[] = [];
+const play = vi.fn();
+const login = vi.fn();
+const earn = vi.fn();
+const audio = { play } as unknown as AudioSettings;
+const getToken = (): string => "token-1";
+const user = { id: "u1", username: "cup_p2", avatar: "avatar-03" };
 
-function store({ items, balance = 5_000, locale = "en" }: Setup = {}): HTMLElement {
-  render(
+/** The server's side of the account. */
+let owned: string[];
+let worn: LoadoutChoice;
+let coins: number;
+let purchases: string[];
+let broken: "nothing" | "loadout" | "put" | "buy";
+let phone: boolean;
+
+function Store({ items, balance = coins, locale = "en", initialTab }: Setup) {
+  const [now, setNow] = useState(balance);
+  const applyBalance = useState(() => (next: number) => {
+    balanceChange(next);
+    setNow(next);
+  })[0];
+  const signedIn = now !== null;
+  const store = usePlayerStore({ status: signedIn ? "authenticated" : "anonymous", user: signedIn ? user : null, getToken, applyBalance });
+  return (
     <StoreDialog
-      audio={{ play: vi.fn() } as unknown as AudioSettings}
+      audio={audio}
       labels={getAppStrings(locale)}
       locale={locale}
+      store={store}
+      user={signedIn ? user : null}
+      balance={now}
+      isAuthed={signedIn}
       onClose={close}
-      getToken={() => (balance === null ? undefined : "token-1")}
-      balance={balance}
-      isAuthed={balance !== null}
-      onBalanceChange={balanceChange}
-      onRequireLogin={vi.fn()}
+      onRequireLogin={login}
+      onEarnCoins={earn}
       {...(items === undefined ? {} : { items })}
+      {...(initialTab === undefined ? {} : { initialTab })}
     />
   );
+}
+
+const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
+
+async function store(setup: Setup = {}): Promise<HTMLElement> {
+  render(<Store {...setup} />);
+  await settle();
   return screen.getByRole("dialog");
 }
 
+/** The store of the whole catalogue with one item of it picked. */
+async function item(tab: string, section: string, name: string, setup: Setup = {}): Promise<HTMLElement> {
+  await store({ items: STORE_CATALOG, ...setup });
+  await click(screen.getByRole("tab", { name: tab }));
+  await click(screen.getByRole("tab", { name: section }));
+  await click(card(name));
+  return panel();
+}
+
+const click = async (element: HTMLElement, detail = 1): Promise<void> => {
+  act(() => void fireEvent.click(element, { detail }));
+  await settle();
+};
 const names = (elements: readonly HTMLElement[]): (string | null)[] => elements.map((element) => element.textContent);
 const tabs = (label: string): HTMLElement[] => within(screen.getByRole("tablist", { name: label })).getAllByRole("tab");
 const cards = (): (string | null)[] => names(screen.queryAllByRole("listitem"));
+const card = (name: string): HTMLElement => {
+  const found = screen.getAllByRole("listitem").find((each) => each.querySelector(".shopCardName")?.textContent === name);
+  if (found === undefined) throw new Error(`no card ${name}`);
+  return within(found).getByRole("button");
+};
+const panel = (): HTMLElement => screen.getByRole("complementary");
+const button = (name: string): HTMLButtonElement => within(panel()).getByRole<HTMLButtonElement>("button", { name });
+/** What the panel says and offers: its line and its buttons. */
+const offer = () => ({
+  lines: [...panel().querySelectorAll(".shopItemLine, .shopItemUnder")].map((line) => line.textContent),
+  buttons: [...panel().querySelectorAll<HTMLButtonElement>(".shopItemButtons button")].map((each) => `${each.textContent}${each.disabled ? " (off)" : ""}`)
+});
 
 beforeEach(() => {
-  requests = [];
+  owned = [];
+  worn = {};
+  coins = 200_000;
+  purchases = [];
+  broken = "nothing";
+  phone = false;
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: phone && query.includes("max-width: 480px"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   vi.stubGlobal(
     "fetch",
-    vi.fn((url: string) => {
+    vi.fn(async (url: string, init: RequestInit) => {
       const path = new URL(String(url), "http://localhost").pathname;
-      requests.push(path);
-      const answer = path.endsWith("/store/buy") ? { owned: true, alreadyOwned: false, balance: 1_000 } : { owned: [] };
-      return Promise.resolve(Response.json(answer));
+      if (path === "/store/owned") return Response.json({ owned });
+      if (path === "/store/buy") {
+        const { itemId } = JSON.parse(String(init.body)) as { itemId: string };
+        purchases.push(itemId);
+        const price = STORE_CATALOG.find((each) => each.id === itemId)?.price ?? 0;
+        if (broken === "buy") return Response.json({ error: "retired" }, { status: 409 });
+        if (price > coins) return Response.json({ error: "insufficient_coins", balance: coins }, { status: 402 });
+        coins -= price;
+        owned = [...owned, itemId];
+        return Response.json({ owned: true, alreadyOwned: false, balance: coins });
+      }
+      if (init.method === "PUT") {
+        if (broken === "put") return Response.json({ error: "internal_error" }, { status: 500 });
+        worn = (JSON.parse(String(init.body)) as { loadout: LoadoutChoice }).loadout;
+      } else if (broken === "loadout") return Response.json({ error: "internal_error" }, { status: 500 });
+      return Response.json({ loadout: worn, public: {}, saved: true });
     })
   );
 });
@@ -57,51 +132,40 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  close.mockReset();
-  balanceChange.mockReset();
+  for (const mock of [close, balanceChange, play, login, earn]) mock.mockReset();
 });
 
 describe("the store today", () => {
-  it("shows the balance and one tab, the advisor's, with The Sage in it", () => {
-    const dialog = store();
+  it("shows the balance and one tab, the advisor's, with The Sage in it", async () => {
+    const dialog = await store({ balance: 5_000 });
     expect(within(dialog).getByLabelText("Gold balance: 5000")).toBeTruthy();
     expect(names(within(dialog).getAllByRole("tab"))).toEqual(["Advisor"]);
     expect(within(screen.getByRole("tabpanel", { name: "Advisor" })).getByRole("img", { name: "The Sage" })).toBeTruthy();
+    expect(screen.queryByRole("complementary")).toBeNull();
   });
 
-  it("shows a guest no balance", () => {
-    expect(store({ balance: null }).querySelector(".coinBalance")).toBeNull();
+  it("shows a guest no balance", async () => {
+    expect((await store({ balance: null })).querySelector(".coinBalance")).toBeNull();
   });
 
-  it("speaks the player's language", () => {
-    store({ locale: "lv" });
+  it("speaks the player's language", async () => {
+    await store({ locale: "lv" });
     expect(names(tabs("Veikals"))).toEqual(["Padomnieks"]);
   });
 
   it("still sells The Sage from its card", async () => {
-    const buy = store().querySelector<HTMLElement>(".storePriceButton");
+    coins = 6_000_000;
+    const buy = (await store()).querySelector<HTMLElement>(".storePriceButton");
     if (buy === null) throw new Error("no buy button");
-    await act(async () => {
-      fireEvent.click(buy);
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-    expect(requests.filter((path) => path.endsWith("/store/buy"))).toHaveLength(1);
-    expect(balanceChange).toHaveBeenCalledWith(1_000);
+    await click(buy);
+    expect(purchases).toEqual(["bot.supportHuman"]);
+    expect(balanceChange).toHaveBeenCalledWith(1_000_000);
+    expect(play).toHaveBeenCalledWith("coinClaim");
     expect(screen.getByText("Owned")).toBeTruthy();
   });
 
-  it("keeps no empty place for an item's panel, and has one for a panel that is given", () => {
-    store();
-    expect(screen.queryByRole("complementary")).toBeNull();
-    cleanup();
-    render(
-      <ShopWindow labels={getAppStrings("en")} locale="en" items={SHOP_ITEMS} balance={null} advisor={null} panel="The item" onPick={vi.fn()} onClose={close} />
-    );
-    expect(screen.getByRole("complementary").textContent).toBe("The item");
-  });
-
-  it("closes from its button and on Escape", () => {
-    store();
+  it("closes from its button and on Escape", async () => {
+    await store();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(close).toHaveBeenCalledTimes(2);
@@ -109,36 +173,255 @@ describe("the store today", () => {
 });
 
 describe("the store with every item of the catalogue", () => {
-  it("opens on the first section of the first tab that has items", () => {
-    store({ items: STORE_CATALOG });
+  it("opens on the first section of the first tab that has items, with its first item in the panel", async () => {
+    await store({ items: STORE_CATALOG });
     expect(names(tabs("Store"))).toEqual(["Tiles", "Identity", "Table", "Advisor"]);
     expect(names(tabs("Tiles"))).toEqual(["Materials", "Backs"]);
-    expect(cards()[0]).toBe(`Walnut${(50_000).toLocaleString()}`);
-    expect(cards()).toHaveLength(6);
+    expect(cards().slice(0, 2)).toEqual(["DefaultDefaultEquippedYours", "Walnut50,000"]);
+    expect(cards()).toHaveLength(7);
+    expect(within(panel()).getByRole("heading").textContent).toBe("Walnut");
   });
 
-  it("shows the items of the section picked, and a tab's first section each time the tab is picked", () => {
-    store({ items: STORE_CATALOG });
-    fireEvent.click(screen.getByRole("tab", { name: "Backs" }));
-    expect(cards()[0]).toBe(`Emerald Geometry${(8_000).toLocaleString()}`);
-    fireEvent.click(screen.getByRole("tab", { name: "Table" }));
+  it("opens on the tab asked for", async () => {
+    await store({ items: STORE_CATALOG, initialTab: "table" });
+    expect(screen.getByRole("tab", { name: "Table" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("opens on the first tab when the one asked for is not there", async () => {
+    await store({ initialTab: "club" });
+    expect(screen.getByRole("tab", { name: "Advisor" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("shows the items of the section picked, and a tab's first section each time the tab is picked", async () => {
+    await store({ items: STORE_CATALOG });
+    await click(screen.getByRole("tab", { name: "Backs" }));
+    expect(cards()[1]).toBe("Emerald Geometry8,000");
+    await click(screen.getByRole("tab", { name: "Table" }));
     expect(names(tabs("Table"))).toEqual(["Themes", "Emblems", "Slams", "Victories", "Sounds", "Stickers"]);
-    expect(cards()).toHaveLength(6);
-    fireEvent.click(screen.getByRole("tab", { name: "Tiles" }));
+    await click(screen.getByRole("tab", { name: "Tiles" }));
     expect(screen.getByRole("tab", { name: "Materials" }).getAttribute("aria-selected")).toBe("true");
   });
 
-  it("draws an item's picture where it has one", () => {
-    store({ items: STORE_CATALOG });
-    fireEvent.click(screen.getByRole("tab", { name: "Backs" }));
-    const picture = screen.getAllByRole("listitem")[0]?.querySelector("img");
-    expect(picture?.getAttribute("src")).toBe("/assets/shop/back/emerald-geometry.svg");
+  it("begins every section with the standard look, but not the stickers, which are not worn", async () => {
+    await store({ items: STORE_CATALOG });
+    await click(screen.getByRole("tab", { name: "Identity" }));
+    await click(screen.getByRole("tab", { name: "Titles" }));
+    expect(cards()[0]).toContain("Earned title");
+    await click(screen.getByRole("tab", { name: "Table" }));
+    await click(screen.getByRole("tab", { name: "Stickers" }));
+    expect(cards()).toHaveLength(4);
+    expect(cards()[0]).toContain("Moods");
   });
 
-  it("gives the advisor no row of sections", () => {
-    store({ items: STORE_CATALOG });
-    fireEvent.click(screen.getByRole("tab", { name: "Advisor" }));
+  it("draws an item's picture where it has one", async () => {
+    await store({ items: STORE_CATALOG });
+    await click(screen.getByRole("tab", { name: "Backs" }));
+    expect(card("Emerald Geometry").querySelector("img")?.getAttribute("src")).toBe("/assets/shop/back/emerald-geometry.svg");
+  });
+
+  it("writes prices as the game's language does", async () => {
+    await item("Identitāte", "Rāmji", "Casino Gold", { locale: "lv" });
+    expect(card("Casino Gold").textContent).toContain("125\u00a0000");
+  });
+
+  it("gives the advisor no row of sections and no panel", async () => {
+    await store({ items: STORE_CATALOG });
+    await click(screen.getByRole("tab", { name: "Advisor" }));
     expect(screen.getAllByRole("tablist")).toHaveLength(1);
-    expect(screen.getByRole("img", { name: "The Sage" })).toBeTruthy();
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+});
+
+describe("an item in the panel", () => {
+  it("is shown on the player who looks at it, with what it is for", async () => {
+    const shown = await item("Tiles", "Backs", "Obsidian Hex");
+    expect(shown.querySelector(".shopPreviewArt")?.getAttribute("src")).toBe("/assets/shop/back/obsidian-hex.svg");
+    expect(shown.querySelector(".shopPreviewPlayer")?.textContent).toBe("cup_p2");
+    expect(shown.querySelector(".shopPreviewPlayer img")?.getAttribute("src")).toContain("avatar-03");
+    expect(shown.textContent).toContain("Shown on your face-down tiles.");
+  });
+
+  it("has words of its own for Lightning", async () => {
+    expect((await item("Table", "Slams", "Lightning")).textContent).toContain("Once per game one of your tiles is charged.");
+  });
+
+  it("can be bought at once when it is cheap, and is then ready to wear", async () => {
+    await item("Tiles", "Backs", "Obsidian Hex");
+    expect(offer()).toEqual({ lines: ["Purchases can't be refunded."], buttons: ["Buy · 20,000 "] });
+    await click(button("Buy · 20,000"));
+    expect(purchases).toEqual(["back.obsidian-hex"]);
+    expect(play).toHaveBeenCalledWith("coinClaim");
+    expect(balanceChange).toHaveBeenCalledWith(180_000);
+    expect(screen.getByRole("status").textContent).toBe("Purchased");
+    expect(offer()).toEqual({ lines: [], buttons: ["Equip"] });
+    expect(card("Obsidian Hex").textContent).toBe("Obsidian HexOwned");
+    expect(worn).toEqual({});
+  });
+
+  it("is bought once by a double click, and not worn by its second half", async () => {
+    await item("Tiles", "Backs", "Obsidian Hex");
+    const buy = button("Buy · 20,000");
+    act(() => {
+      fireEvent.click(buy, { detail: 1 });
+      fireEvent.click(buy, { detail: 2 });
+    });
+    await settle();
+    await click(button("Equip"), 2);
+    expect(purchases).toEqual(["back.obsidian-hex"]);
+    expect(worn).toEqual({});
+  });
+
+  it("says that it is being bought", async () => {
+    await item("Tiles", "Backs", "Obsidian Hex");
+    act(() => void fireEvent.click(button("Buy · 20,000"), { detail: 1 }));
+    expect(offer().buttons).toEqual(["Buying… (off)"]);
+    await settle();
+  });
+
+  it("is asked about once more from 100,000", async () => {
+    await item("Tiles", "Backs", "Art Deco Brass");
+    await click(button("Buy · 100,000"));
+    expect(offer()).toEqual({ lines: ["Spend 100,000? Purchases can't be refunded."], buttons: ["Confirm · 100,000 ", "Cancel"] });
+    expect(document.activeElement).toBe(button("Cancel"));
+    await click(button("Confirm · 100,000"), 2);
+    expect(purchases).toEqual([]);
+    await click(button("Cancel"));
+    expect(offer().buttons).toEqual(["Buy · 100,000 "]);
+    expect(document.activeElement).toBe(button("Buy · 100,000"));
+    await click(button("Buy · 100,000"));
+    await click(button("Confirm · 100,000"));
+    expect(purchases).toEqual(["back.art-deco-brass"]);
+    expect(document.activeElement).toBe(button("Equip"));
+  });
+
+  it("tells how many coins are missing, and leads to where they are earned", async () => {
+    await item("Identity", "Frames", "Emerald Circuit", { balance: 135_000 });
+    expect(offer()).toEqual({ lines: ["You need 40,000 more ", "Earn coins: daily tasks"], buttons: ["Buy · 175,000  (off)"] });
+    await click(button("Earn coins: daily tasks"));
+    expect(earn).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts what is missing from the balance the server refuses with", async () => {
+    coins = 12_000;
+    await item("Tiles", "Backs", "Obsidian Hex", { balance: 50_000 });
+    await click(button("Buy · 20,000"));
+    expect(offer().lines[0]).toBe("You need 8,000 more ");
+    expect(balanceChange).toHaveBeenCalledWith(12_000);
+  });
+
+  it("says so when it could not be bought", async () => {
+    broken = "buy";
+    await item("Tiles", "Backs", "Obsidian Hex");
+    await click(button("Buy · 20,000"));
+    expect(within(panel()).getByRole("alert").textContent).toBe("Something went wrong. Please try again.");
+  });
+
+  it("is locked behind another item, and leads to it wherever it is", async () => {
+    const items = STORE_CATALOG.map((each) => (each.id === "back.obsidian-hex" ? { ...each, requires: "frame.clockwork" } : each));
+    await item("Tiles", "Backs", "Obsidian Hex", { items });
+    expect(offer()).toEqual({ lines: ["Buy Clockwork first"], buttons: ["Locked (off)"] });
+    await click(button("Clockwork"));
+    expect(screen.getByRole("tab", { name: "Frames" }).getAttribute("aria-selected")).toBe("true");
+    expect(within(panel()).getByRole("heading").textContent).toBe("Clockwork");
+    expect(document.activeElement).toBe(card("Clockwork"));
+  });
+
+  it.each([
+    ["en", "Tiles", "Backs", "Emerald Scales", "Returns in March"],
+    ["en", "Tiles", "Backs", "Sapphire Frost", "Returns in December"]
+  ] as const)("is out of season (%s, %s, %s, %s)", async (locale, tab, section, name, line) => {
+    await item(tab, section, name, { locale });
+    expect(offer()).toEqual({ lines: [line], buttons: ["Out of season (off)"] });
+  });
+
+  it("is worn from its button, and taken off with the standard look", async () => {
+    owned = ["back.obsidian-hex"];
+    await item("Tiles", "Backs", "Obsidian Hex");
+    await click(button("Equip"));
+    expect(worn).toEqual({ back: "back.obsidian-hex" });
+    expect(offer().buttons).toEqual(["Equipped (off)"]);
+    expect(card("Obsidian Hex").textContent).toBe("Obsidian HexEquipped");
+    expect(card("Default").textContent).toBe("DefaultDefaultYours");
+    await click(card("Default"));
+    expect(panel().textContent).toContain("The look you start with.");
+    await click(button("Equip"));
+    expect(worn).toEqual({});
+    expect(offer().buttons).toEqual(["Equipped (off)"]);
+  });
+
+  it("is still worn when the store is opened again", async () => {
+    owned = ["back.obsidian-hex"];
+    worn = { back: "back.obsidian-hex" };
+    await item("Tiles", "Backs", "Obsidian Hex");
+    expect(offer().buttons).toEqual(["Equipped (off)"]);
+  });
+
+  it("goes back to what was worn when the choice is not saved", async () => {
+    owned = ["back.obsidian-hex"];
+    broken = "put";
+    await item("Tiles", "Backs", "Obsidian Hex");
+    await click(button("Equip"));
+    expect(offer()).toEqual({ lines: ["That didn't save. Try again."], buttons: ["Equip"] });
+  });
+
+  it("is only owned when it is not a thing to wear", async () => {
+    owned = ["stickers.moods"];
+    await item("Table", "Stickers", "Moods");
+    expect(offer()).toEqual({ lines: [], buttons: ["Owned (off)"] });
+  });
+
+  it("asks a guest for an account, and shows the guest a player like any", async () => {
+    const shown = await item("Tiles", "Backs", "Obsidian Hex", { balance: null });
+    expect(shown.querySelector(".shopPreviewPlayer")?.textContent).toBe("You");
+    expect(shown.querySelector(".shopPreviewPlayer img")?.getAttribute("src")).toContain("avatar-01");
+    await click(button("Create a free account to buy"));
+    expect(login).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("before the server has answered", () => {
+  it("shows eight empty cards and a button that is off", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => undefined)));
+    const dialog = await store({ items: STORE_CATALOG });
+    expect(dialog.querySelectorAll(".shopCardWaiting")).toHaveLength(8);
+    expect(offer().buttons).toEqual(["Buy · 50,000  (off)"]);
+  });
+
+  it("says when it did not load, and tries again", async () => {
+    broken = "loadout";
+    await store({ items: STORE_CATALOG });
+    expect(screen.getByRole("alert").textContent).toContain("The store didn't load.");
+    broken = "nothing";
+    await click(screen.getByRole("button", { name: "Try again" }));
+    expect(cards()).toHaveLength(7);
+  });
+});
+
+describe("on a phone", () => {
+  beforeEach(() => {
+    phone = true;
+  });
+
+  it("shows the panel only while an item is picked, and picking it again puts it away", async () => {
+    await store({ items: STORE_CATALOG });
+    expect(screen.queryByRole("complementary")).toBeNull();
+    await click(card("Walnut"));
+    expect(within(panel()).getByRole("heading").textContent).toBe("Walnut");
+    await click(card("Walnut"));
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+
+  it("puts the panel away with its button and with Escape, back to the card, and the store with the next Escape", async () => {
+    await store({ items: STORE_CATALOG });
+    await click(card("Walnut"));
+    await click(button("Close: Walnut"));
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(document.activeElement).toBe(card("Walnut"));
+    await click(card("Jade"));
+    act(() => void fireEvent.keyDown(document.body, { key: "Escape" }));
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(close).not.toHaveBeenCalled();
+    act(() => void fireEvent.keyDown(document.body, { key: "Escape" }));
+    expect(close).toHaveBeenCalledTimes(1);
   });
 });

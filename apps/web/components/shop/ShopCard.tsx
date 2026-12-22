@@ -1,20 +1,68 @@
-import type { StoreItem } from "@domino-poker/shared";
+import type { StoreItem, StoreItemKind } from "@domino-poker/shared";
 
+import type { AppStrings, Locale } from "../../lib/i18n";
+import type { ItemState } from "../../lib/store/itemState";
 import { artPath, COIN_PICTURE } from "../../lib/store/shopArt";
+import { shopTexts } from "../../lib/store/texts";
+import { formatNumber } from "../../lib/text/format";
 
-/** One item in the store's grid: its picture, name and price. */
-export function ShopCard({ item }: { readonly item: StoreItem }) {
-  const picture = artPath(item.id);
+/**
+ * One item in the store's grid, a button that picks it: its picture, name and price.
+ * Without an item it is the standard look of its kind. On a phone (`store.css`) there is
+ * no card round the picture: small marks then stand for the words of its state.
+ */
+export function ShopCard({ labels: t, locale, kind, item, state, picked, onPick }: {
+  readonly labels: AppStrings;
+  readonly locale: Locale;
+  readonly kind: StoreItemKind;
+  readonly item: StoreItem | null;
+  readonly state: ItemState;
+  readonly picked: boolean;
+  readonly onPick: () => void;
+}) {
+  const text = shopTexts(locale);
+  const picture = item === null ? undefined : artPath(item.id);
+  const name = item === null ? standardName(kind, locale) : item.name;
+  const owned = state.kind === "owned" || state.kind === "ownedToWear" || state.kind === "worn";
   return (
-    <li className="shopCard" data-kind={item.kind}>
-      <span className="shopCardArt">
-        {picture === undefined ? null : <img src={picture} alt="" loading="lazy" draggable={false} />}
-      </span>
-      <span className="shopCardName">{item.name}</span>
-      <span className="shopCardPrice">
-        {item.price.toLocaleString()}
-        <img className="shopCardCoin" src={COIN_PICTURE} alt="" draggable={false} />
-      </span>
+    <li>
+      <button type="button" className="shopCard" data-kind={kind} data-state={state.kind} aria-pressed={picked} onClick={onPick}>
+        <span className="shopCardArt">
+          {picture === undefined ? <span className="shopCardWord" aria-hidden="true">{name}</span> : <img src={picture} alt="" loading="lazy" draggable={false} />}
+          {state.kind === "worn" ? <Mark path={CHECK} /> : null}
+          {state.kind === "locked" ? <Mark path={LOCK} /> : null}
+        </span>
+        <span className="shopCardName">{name}</span>
+        {state.kind === "worn" ? <span className="shopCardTag" data-tag="worn">{text("equipped")}</span> : null}
+        {owned && state.kind !== "worn" && item !== null ? <span className="shopCardTag">{t.storeOwned}</span> : null}
+        {state.kind === "locked" ? <span className="srOnly">{text("locked")}</span> : null}
+        <span className="shopCardPrice">
+          {state.kind === "ownedToWear" || state.kind === "owned" ? <Mark path={CHECK} /> : null}
+          {item === null ? <span className="shopCardYours">{text("yours")}</span> : null}
+          {item === null || owned ? null : (
+            <>
+              {formatNumber(locale, item.price)}
+              <img className="shopCoin" src={COIN_PICTURE} alt="" draggable={false} />
+            </>
+          )}
+        </span>
+      </button>
     </li>
   );
+}
+
+const CHECK = "m5 12.5 4.5 4.5L19 7.5";
+const LOCK = "M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11";
+
+function Mark({ path }: { readonly path: string }) {
+  return (
+    <svg className="shopCardMark" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={path} />
+    </svg>
+  );
+}
+
+/** What the standard look of a kind is called. */
+export function standardName(kind: StoreItemKind, locale: Locale): string {
+  return shopTexts(locale)(kind === "title" ? "earnedTitle" : "defaultLook");
 }

@@ -1,3 +1,5 @@
+import type { SeasonId } from "@domino-poker/shared";
+
 import type { Locale } from "../i18n";
 import { en } from "../locales/shop/en";
 import { lv } from "../locales/shop/lv";
@@ -21,7 +23,7 @@ import { sk } from "../locales/shop/sk";
 import { hu } from "../locales/shop/hu";
 import { be } from "../locales/shop/be";
 import type { ShopMessages } from "../locales/shop/types";
-import { translator, type Translate } from "../text/translate";
+import { intlLocale, translator, type Translate } from "../text/translate";
 
 /** The texts of the store's window in every language of the app; the compiler keeps all 21 to the English keys. */
 const shopMessages = { en, lv, et, lt, pl, de, fr, es, sv, no, fi, da, it, nl, cs, uk, ro, pt, sk, hu, be } as const satisfies Record<Locale, ShopMessages>;
@@ -34,4 +36,12 @@ export function shopMessagesOf(locale: Locale): ShopMessages {
 
 export function shopTexts(locale: Locale): ShopTexts {
   return translator<ShopMessages>(locale, shopMessages[locale]);
+}
+
+/** The month each season begins in, from 0. */
+const SEASON_BEGINS: Readonly<Record<SeasonId, number>> = { winter: 11, spring: 2, summer: 5, autumn: 8 };
+
+/** The name of the month a season begins in. */
+export function seasonMonth(locale: Locale, season: SeasonId): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), { month: "long", timeZone: "UTC" }).format(Date.UTC(2026, SEASON_BEGINS[season]));
 }

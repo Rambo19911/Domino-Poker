@@ -1,0 +1,47 @@
+import { getStoreItem, STORE_CATALOG, type StoreItem } from "@domino-poker/shared";
+import { describe, expect, it } from "vitest";
+
+import { itemState, type Shopper } from "../../lib/store/itemState";
+
+const item = (id: string): StoreItem => {
+  const found = getStoreItem(id);
+  if (found === undefined) throw new Error(`no ${id}`);
+  return found;
+};
+const steel = item("frame.brushed-steel"); // 15,000
+const casino = item("frame.gold-casino"); // 125,000
+const moods = item("stickers.moods");
+const frost = item("frame.sapphire-frost");
+const needsSteel: StoreItem = { ...casino, id: "frame.gold-casino", requires: steel.id };
+
+const rich: Shopper = { signedIn: true, balance: 1_000_000, owned: [], loadout: {} };
+const guest: Shopper = { signedIn: false, balance: null, owned: [], loadout: {} };
+
+describe("the state of an item", () => {
+  it.each<[string, StoreItem, Shopper, ReturnType<typeof itemState>]>([
+    ["can be bought", steel, rich, { kind: "forSale", askFirst: false }],
+    ["is asked about first from 100,000", casino, rich, { kind: "forSale", askFirst: true }],
+    ["costs exactly what there is", steel, { ...rich, balance: 15_000 }, { kind: "forSale", askFirst: false }],
+    ["is short of coins", casino, { ...rich, balance: 85_000 }, { kind: "short", missing: 40_000 }],
+    ["needs another first", needsSteel, rich, { kind: "locked", requires: steel.id }],
+    ["needs another that is owned", needsSteel, { ...rich, owned: [steel.id] }, { kind: "forSale", askFirst: true }],
+    ["is out of season", frost, rich, { kind: "offSeason", season: "winter" }],
+    ["is owned", steel, { ...rich, owned: [steel.id] }, { kind: "ownedToWear" }],
+    ["is owned though out of season", frost, { ...rich, owned: [frost.id] }, { kind: "ownedToWear" }],
+    ["is worn", steel, { ...rich, owned: [steel.id], loadout: { frame: steel.id } }, { kind: "worn" }],
+    ["is owned and not for wearing", moods, { ...rich, owned: [moods.id] }, { kind: "owned" }],
+    ["is seen by a guest", needsSteel, guest, { kind: "guest" }],
+    ["is not known yet", steel, { ...rich, owned: null }, { kind: "loading" }],
+    ["waits for the balance", steel, { ...rich, balance: null }, { kind: "loading" }]
+  ])("%s", (_what, what, shopper, state) => {
+    expect(itemState(what, shopper)).toEqual(state);
+  });
+
+  it("wears an item only in its own place", () => {
+    expect(itemState(steel, { ...rich, owned: [steel.id], loadout: { back: steel.id } })).toEqual({ kind: "ownedToWear" });
+  });
+
+  it("knows every item of the catalogue", () => {
+    for (const each of STORE_CATALOG) expect(itemState(each, rich).kind).not.toBe("loading");
+  });
+});

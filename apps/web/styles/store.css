@@ -5,8 +5,22 @@
 
 /* `.lobbyTopBar` ir `pointer-events: none`; katrai pogai tas jāatjauno atsevišķi. */
 .lobbyStoreButton {
+  position: relative;
   color: var(--primary);
   pointer-events: auto;
+}
+
+/* The account has the coins for its first item. */
+.lobbyStoreButton[data-dot]::after {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--overlay);
+  border-radius: 50%;
+  background: var(--error);
+  content: "";
 }
 
 /* Maskēta SVG ikona — tāds pats 24px izmērs kā settings/login māsu ikonām. */
@@ -162,11 +176,17 @@
   overscroll-behavior: contain;
 }
 
+/* The notice lies over both, so each has its own place. */
 .shopScroll {
+  grid-area: 1 / 1;
   padding: 12px 18px 24px;
 }
 
 .shopPanel {
+  grid-area: 1 / 2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   padding: 18px;
   border-left: 1px solid rgb(var(--text-primary-rgb) / 0.12);
   background: rgb(var(--shadow-rgb) / 0.27);
@@ -182,20 +202,50 @@
 }
 
 .shopCard {
+  position: relative;
   display: flex;
   flex-direction: column;
+  width: 100%;
   min-width: 0;
+  padding: 0;
   overflow: hidden;
   border: 1.5px solid rgb(var(--text-primary-rgb) / 0.11);
   border-radius: var(--radius-lg);
   background: #141b18;
+  color: inherit;
+  font: inherit;
   font-size: 14px;
   font-weight: var(--weight-semibold);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-standard);
+}
+
+.shopCard:hover {
+  border-color: rgb(var(--primary-rgb) / 0.6);
+}
+
+.shopCard[aria-pressed="true"] {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgb(var(--primary-rgb) / 0.33);
+}
+
+.shopCard:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.shopCardWaiting {
+  height: 198px;
+  border-color: transparent;
+  background: rgb(var(--text-primary-rgb) / 0.08);
+  cursor: default;
 }
 
 .shopCardArt {
   display: grid;
   place-items: center;
+  width: 100%;
   height: 138px;
   overflow: hidden;
   background: radial-gradient(closest-side, #1f4d3e, #111a17);
@@ -214,7 +264,20 @@
   height: auto;
 }
 
+.shopCardWord {
+  display: -webkit-box;
+  padding: 0 14px;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1.25;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .shopCardName {
+  max-width: 100%;
   padding: 9px 11px 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -225,14 +288,235 @@
   display: flex;
   align-items: center;
   gap: 5px;
+  min-height: calc(1lh + 12px);
   padding: 2px 11px 10px;
   color: var(--coin);
   font-variant-numeric: tabular-nums;
 }
 
-.shopCardCoin {
+/* The words say it where there is room for them. */
+.shopCardMark {
+  display: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.shopCardYours,
+.shopCard[data-state="short"] .shopCardPrice {
+  color: var(--text-secondary);
+}
+
+.shopCardTag {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  max-width: calc(100% - 16px);
+  padding: 2px 8px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--coin);
+  color: var(--on-primary);
+  font-size: 11px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shopCardTag[data-tag="worn"] {
+  background: var(--primary);
+}
+
+.shopCoin {
+  display: inline-block;
+  flex: none;
   width: 1.15em;
   height: 1.15em;
+  vertical-align: -0.22em;
+}
+
+/* --- The item picked. --- */
+.shopPreview {
+  position: relative;
+  display: grid;
+  flex: none;
+  gap: 12px;
+  place-content: center;
+  place-items: center;
+  min-height: 250px;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: radial-gradient(closest-side, #1b6048, #0d211a);
+}
+
+.shopPreviewArt {
+  max-width: 82%;
+  height: 168px;
+  object-fit: contain;
+}
+
+.shopPreview[data-kind="banner"] .shopPreviewArt {
+  width: 100%;
+  max-width: none;
+  height: auto;
+}
+
+.shopPreviewPlayer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 290px;
+  font-weight: var(--weight-semibold);
+}
+
+.shopPreviewPlayer img {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.shopPreviewPlayer span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shopPreviewPlayer[data-alone] {
+  flex-direction: column;
+}
+
+.shopPreviewPlayer[data-alone] img {
+  width: 140px;
+  height: 140px;
+}
+
+.shopItemName {
+  margin: 2px 0 0;
+  font-size: 21px;
+  line-height: var(--line-tight);
+}
+
+.shopItemAbout {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+/* The buttons stand at the panel's foot, and what is said of them just over them. */
+.shopItemButtons {
+  display: grid;
+  gap: 10px;
+  outline: none;
+}
+
+.shopItemLine {
+  margin: 0;
+  color: #f0b45a;
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+}
+
+.shopItemAbout + * {
+  margin-top: auto;
+}
+
+.shopItemButtons .uiButton {
+  width: 100%;
+  font-size: 15px;
+}
+
+/* A button that is off still says what the item's state is: it has to be read. */
+.shopItemButtons .uiButton:disabled {
+  border-color: rgb(var(--text-primary-rgb) / 0.2);
+  background: rgb(var(--text-primary-rgb) / 0.07);
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+/* What costs coins has their colour. */
+.shopItemButtons .shopBuy {
+  border-color: color-mix(in srgb, var(--coin) 60%, white);
+  background: linear-gradient(color-mix(in srgb, var(--coin) 80%, white), color-mix(in srgb, var(--coin) 92%, black));
+  color: var(--on-primary);
+}
+
+.shopItemButtons .shopBuy:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--coin) 80%, white);
+}
+
+.shopItemButtons .shopWear {
+  border-color: var(--primary);
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
+.shopItemButtons .shopWear:hover:not(:disabled) {
+  background: rgb(var(--surface-rgb) / 0.8);
+}
+
+.shopItemUnder {
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: center;
+}
+
+.shopLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.shopLink:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.shopItemUnder .shopLink {
+  min-height: 32px;
+  font-size: 14px;
+}
+
+.shopNotice {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  place-self: end center;
+  z-index: 2;
+  margin-bottom: 26px;
+  pointer-events: none;
+}
+
+.shopNotice span {
+  display: block;
+  padding: 10px 18px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-weight: 700;
+}
+
+.shopFailed {
+  display: grid;
+  flex: 1;
+  gap: 14px;
+  place-content: center;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.shopFailed p {
+  margin: 0;
 }
 
 .shopAdvisor {
@@ -289,13 +573,276 @@
     padding: 10px 12px 24px;
   }
 
+  /* No card round an item: its picture is the card, and the price stands right under it. */
   .shopGrid {
+    grid-template-columns: repeat(auto-fill, minmax(var(--shop-cell, 68px), 1fr));
+    gap: 6px;
+  }
+
+  /* A price in the millions: the column gives way, not the letters. */
+  .shopGrid[data-millions] {
+    --shop-cell: 76px;
+  }
+
+  .shopGrid[data-kind="banner"],
+  .shopGrid:not([data-pictures]) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+  }
+
+  .shopCard,
+  .shopCard[aria-pressed="true"] {
+    align-items: center;
+    height: 100%;
+    overflow: visible;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    box-shadow: none;
+  }
+
+  .shopCardWaiting {
+    height: 98px;
+    background: rgb(var(--text-primary-rgb) / 0.08);
+  }
+
+  .shopCardArt,
+  .shopCard[data-kind="banner"] .shopCardArt {
+    position: relative;
+    height: auto;
+    overflow: visible;
+    border-radius: 6px;
+    background: none;
+  }
+
+  .shopCardArt img {
+    display: block;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    border-radius: inherit;
+  }
+
+  .shopCard:is([data-kind="tile_back"], [data-kind="tile_material"]) .shopCardArt {
+    width: auto;
+    height: 80px;
+  }
+
+  .shopCard:is([data-kind="tile_back"], [data-kind="tile_material"]) .shopCardArt img {
+    width: auto;
+    height: 80px;
+    aspect-ratio: 80 / 144;
+    object-fit: cover;
+  }
+
+  .shopCard[aria-pressed="true"] .shopCardArt,
+  .shopCard[data-state="worn"] .shopCardArt {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+  }
+
+  .shopCard:focus-visible {
+    outline-offset: 1px;
+  }
+
+  .shopCardWord {
+    align-content: center;
+    width: 100%;
+    min-height: 34px;
+    padding: 0 2px;
+    border-radius: inherit;
+    background: rgb(var(--text-primary-rgb) / 0.1);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  /* Among pictures a word takes the room of one. */
+  .shopGrid[data-pictures] .shopCardWord {
+    aspect-ratio: 1;
+  }
+
+  .shopGrid[data-kind="banner"] .shopCardWord {
+    aspect-ratio: 4;
+  }
+
+  .shopGrid:is([data-kind="tile_back"], [data-kind="tile_material"]) .shopCardWord {
+    width: 68px;
+    height: 80px;
+    aspect-ratio: auto;
+  }
+
+  /* No room for them here: a screen reader says them, and the strip shows them. */
+  .shopCardName,
+  .shopCardTag {
+    position: absolute;
+    top: 0;
+    right: auto;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    clip-path: inset(50%);
+  }
+
+  .shopCardPrice,
+  .shopCard[data-state="short"] .shopCardPrice {
+    justify-content: center;
+    gap: 3px;
+    min-height: 18px;
+    padding: 0;
+    color: var(--coin);
+    font-size: 13px;
+    font-weight: 400; /* small bold digits run together: the colour and the room round it make it stand out */
+    line-height: 18px;
+    white-space: nowrap;
+  }
+
+  .shopCardPrice .shopCoin {
+    width: 13px;
+    height: 13px;
+  }
+
+  .shopCardYours {
+    display: none;
+  }
+
+  .shopCardMark {
+    display: block;
+    width: 16px;
+    height: 16px;
+  }
+
+  .shopCardArt .shopCardMark {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    padding: 2px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+
+  .shopCard[data-state="locked"] .shopCardArt .shopCardMark {
+    inset: 0;
+    width: 26px;
+    height: 26px;
+    margin: auto;
+    padding: 5px;
+    background: var(--overlay);
+    color: var(--text-primary);
+  }
+
+  .shopCard[data-state="locked"] .shopCardArt :is(img, .shopCardWord) {
+    opacity: 0.4;
   }
 
   .shopAdvisor {
+    justify-content: flex-start;
     padding-top: 0;
+  }
+
+  /* The item picked is a strip at the foot: a small picture, the words beside it and one row of buttons. */
+  .shopBody:has(> .shopPanel) {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .shopPanel {
+    position: relative;
+    grid-area: 2 / 1;
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    gap: 0 10px;
+    max-height: 40dvh;
+    padding: 10px 12px;
+    border-top: 1px solid rgb(var(--primary-rgb) / 0.55);
+    border-left: 0;
+    background: #101714;
+  }
+
+  .shopPreview {
+    grid-row: 1 / 6;
+    align-self: start;
+    gap: 0;
+    width: 72px;
+    min-height: 72px;
+    border-radius: var(--radius-sm);
+  }
+
+  .shopPreviewArt {
+    height: 60px;
+  }
+
+  .shopPreviewPlayer:not([data-alone]),
+  .shopPreviewPlayer span {
+    display: none;
+  }
+
+  .shopPreviewPlayer[data-alone] img {
+    width: 54px;
+    height: 54px;
+  }
+
+  .shopItemName,
+  .shopItemAbout,
+  .shopItemLine,
+  .shopItemUnder {
+    grid-column: 2;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+    text-align: left;
+  }
+
+  .shopItemName {
+    margin-right: 30px;
+    font-size: 15px;
+    font-weight: var(--weight-semibold);
+    line-height: 20px;
+  }
+
+  .shopItemAbout {
+    margin-bottom: 2px;
+  }
+
+  .shopItemUnder .shopLink,
+  .shopItemLine .shopLink {
+    min-height: 0;
+    font-size: 12px;
+    font-weight: 400;
+  }
+
+  .shopItemButtons {
+    grid-row: 6;
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .shopItemButtons .uiButton {
+    flex: 1 1 auto;
+    width: auto;
+    min-height: 36px;
+    padding: 0 8px;
+    font-size: 14px;
+  }
+
+  .shopPanelClose {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 40px;
+    height: 36px;
+    border-color: transparent;
+    background: none;
+    color: var(--text-primary);
+  }
+
+  .shopNotice {
+    margin-bottom: 10px;
   }
 }
 
@@ -481,6 +1028,16 @@
   background: rgb(20 18 17 / 0.92);
   padding: 0.2rem 0.35rem;
   border-radius: var(--radius-sm);
+}
+
+@media (max-width: 480px) {
+  .storeCard {
+    zoom: calc(2 / 3); /* 80px wide, as the store's other cards are there */
+  }
+
+  .storePricePill {
+    font-size: 1rem;
+  }
 }
 
 /* Reduced-motion: bez flip animācijas (puse pārslēdzas uzreiz, bez rotācijas). */

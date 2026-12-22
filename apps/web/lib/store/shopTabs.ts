@@ -9,6 +9,8 @@ interface ShopSection {
   readonly kind: StoreItemKind;
   /** Null: the tab has only this one, so no name tells it from others. */
   readonly label: keyof ShopMessages | null;
+  /** What an item of this kind is for. Null: the kind has a panel of its own. */
+  readonly about: keyof ShopMessages | null;
 }
 
 interface ShopTab<Section = ShopSection> {
@@ -20,25 +22,25 @@ interface ShopTab<Section = ShopSection> {
 /** Where in the store an item of each kind lies, in the order the player sees. */
 export const SHOP_TABS: readonly ShopTab[] = [
   { id: "tiles", label: "tabTiles", sections: [
-    { kind: "vault_tier", label: "sectionVault" },
-    { kind: "tile_material", label: "sectionMaterials" },
-    { kind: "tile_back", label: "sectionBacks" }
+    { kind: "vault_tier", label: "sectionVault", about: null },
+    { kind: "tile_material", label: "sectionMaterials", about: "aboutMaterials" },
+    { kind: "tile_back", label: "sectionBacks", about: "aboutBacks" }
   ] },
   { id: "identity", label: "tabIdentity", sections: [
-    { kind: "avatar_frame", label: "sectionFrames" },
-    { kind: "title", label: "sectionTitles" },
-    { kind: "nameplate", label: "sectionNameplates" },
-    { kind: "banner", label: "sectionBanners" }
+    { kind: "avatar_frame", label: "sectionFrames", about: "aboutFrames" },
+    { kind: "title", label: "sectionTitles", about: "aboutTitles" },
+    { kind: "nameplate", label: "sectionNameplates", about: "aboutNameplates" },
+    { kind: "banner", label: "sectionBanners", about: "aboutBanners" }
   ] },
   { id: "table", label: "tabTable", sections: [
-    { kind: "theme", label: "sectionThemes" },
-    { kind: "medallion", label: "sectionEmblems" },
-    { kind: "slam_fx", label: "sectionSlams" },
-    { kind: "victory_fx", label: "sectionVictories" },
-    { kind: "sound_pack", label: "sectionSounds" },
-    { kind: "sticker_pack", label: "sectionStickers" }
+    { kind: "theme", label: "sectionThemes", about: "aboutThemes" },
+    { kind: "medallion", label: "sectionEmblems", about: "aboutEmblems" },
+    { kind: "slam_fx", label: "sectionSlams", about: "aboutSlams" },
+    { kind: "victory_fx", label: "sectionVictories", about: "aboutVictories" },
+    { kind: "sound_pack", label: "sectionSounds", about: "aboutSounds" },
+    { kind: "sticker_pack", label: "sectionStickers", about: "aboutStickers" }
   ] },
-  { id: "advisor", label: "tabAdvisor", sections: [{ kind: "bot_assistant", label: null }] },
+  { id: "advisor", label: "tabAdvisor", sections: [{ kind: "bot_assistant", label: null, about: null }] },
   // The season's collection repeats items of other tabs, so no kind is at home here.
   { id: "club", label: "tabClub", sections: [] }
 ];
