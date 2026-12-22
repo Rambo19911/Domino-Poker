@@ -44,6 +44,7 @@ export function MpDesktopLobby({
   isConnected,
   nowMs,
   lobbyError,
+  heldNote,
   chatError,
   lastErrorRequestId,
   chatDraft,
@@ -78,6 +79,8 @@ export function MpDesktopLobby({
   readonly isConnected: boolean;
   readonly nowMs: number;
   readonly lobbyError: string | null;
+  /** Why no game starts now, beside the room's Start; `null` when one can. */
+  readonly heldNote: string | null;
   readonly chatError: string | null;
   readonly lastErrorRequestId: string | undefined;
   readonly chatDraft: string;
@@ -149,6 +152,7 @@ export function MpDesktopLobby({
           onFillBots={onFillBots}
           onLeave={onLeave}
           onStart={onStart}
+          heldNote={heldNote}
           onRequestDeleteRoom={onRequestDeleteRoom}
         />
       ) : (
@@ -299,6 +303,7 @@ function WaitingRoom({
   onFillBots,
   onLeave,
   onStart,
+  heldNote,
   onRequestDeleteRoom
 }: {
   readonly isConnected: boolean;
@@ -310,6 +315,7 @@ function WaitingRoom({
   readonly onFillBots: () => void;
   readonly onLeave: () => void;
   readonly onStart: () => void;
+  readonly heldNote: string | null;
   readonly onRequestDeleteRoom: () => void;
 }) {
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied">("idle");
@@ -388,7 +394,7 @@ function WaitingRoom({
         <Button variant="secondary" onClick={onFillBots} disabled={!canFillBots}>
           {t.mpFillBots}
         </Button>
-        <Button variant="primary" onClick={onStart} disabled={!canStart}>
+        <Button variant="primary" onClick={onStart} disabled={!canStart || heldNote !== null} aria-describedby={heldNote === null ? undefined : "mp-start-held"}>
           {t.mpStartRoom}
         </Button>
         <Button variant="secondary" onClick={onBackToLobby}>
@@ -404,6 +410,11 @@ function WaitingRoom({
             {exitLabel}
           </Button>
         ) : null}
+        {heldNote === null ? null : (
+          <p className="mpStartHeld" id="mp-start-held">
+            {heldNote}
+          </p>
+        )}
       </div>
     </section>
   );

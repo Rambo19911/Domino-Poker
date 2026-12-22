@@ -3,18 +3,23 @@
 import { useEffect, useState } from "react";
 
 import type { AppStrings } from "../lib/i18n";
-import { isSeated } from "../lib/mp/clientView";
+import { isSeated, type RoomLost } from "../lib/mp/clientView";
 import { toGameTableView } from "../lib/mp/gameTableView";
 import { useLobbyTransientErrors } from "../lib/mp/useLobbyTransientErrors";
 import { useMpHint } from "../lib/mp/useMpHint";
 import { useMultiplayer } from "../lib/mp/useMultiplayer";
+import { updateTexts } from "../lib/update/texts";
+import { useUpdateState } from "../lib/update/UpdateContext";
+import { useHeldStart } from "../lib/update/useHeldStart";
 import { useOwnsSupportHuman } from "../lib/store/useOwnsSupportHuman";
 import type { AudioSettings } from "../lib/useAudioSettings";
+import { Dialog } from "./Dialog";
 import { MpDesktopLobby } from "./mp/MpDesktopLobby";
 import { MpGameTable } from "./mp/MpGameTable";
 import { MpLobbyDialogs } from "./mp/MpLobbyDialogs";
 import { MpMobileLobby } from "./mp/MpMobileLobby";
 import { useIsPhonePortrait } from "../lib/mobileStage";
+import { Presence } from "./usePresence";
 
 export function MultiplayerLobby({
   audio,
@@ -70,7 +75,9 @@ export function MultiplayerLobby({
   }, [activeRoom]);
 
   // Izgaistošās (transient) lobby kļūdas — sk. useLobbyTransientErrors.
-  const { chatError, lobbyError } = useLobbyTransientErrors(view.lastError, t);
+  const transient = useLobbyTransientErrors(view.lastError, t);
+  const { chatError } = transient;
+  const { lobbyError, heldNote, start } = useHeldStart(view.lastError, transient.lobbyError);
 
   const submitChat = (event: React.FormEvent) => {
     event.preventDefault();
@@ -154,7 +161,7 @@ export function MultiplayerLobby({
           }}
           onStartGame={() => {
             audio.play("uiClick");
-            actions.startGame();
+            start(actions.startGame);
           }}
           onSendChat={(text) => {
             audio.play("uiClick");
@@ -182,6 +189,7 @@ export function MultiplayerLobby({
           isConnected={view.connection === "connected"}
           nowMs={nowMs}
           lobbyError={lobbyError}
+          heldNote={heldNote}
           chatError={chatError}
           lastErrorRequestId={view.lastError?.requestId}
           chatDraft={chatDraft}
@@ -210,7 +218,7 @@ export function MultiplayerLobby({
           }}
           onStartGame={() => {
             audio.play("uiClick");
-            actions.startGame();
+            start(actions.startGame);
           }}
           onChatDraftChange={setChatDraft}
           onSubmitChat={submitChat}
@@ -233,7 +241,7 @@ export function MultiplayerLobby({
           }}
           onStart={() => {
             audio.play("uiClick");
-            actions.startGame();
+            start(actions.startGame);
           }}
           onRequestDeleteRoom={() => {
             audio.play("uiClick");
@@ -253,7 +261,7 @@ export function MultiplayerLobby({
         labels={t}
         onCreate={(settings) => {
           audio.play("uiClick");
-          actions.createRoom(settings);
+          start(() => actions.createRoom(settings));
           setIsCreateOpen(false);
         }}
         onCancelCreate={() => setIsCreateOpen(false)}
@@ -271,6 +279,27 @@ export function MultiplayerLobby({
         }}
         onCancelDeleteRoom={() => setIsDeleteRoomOpen(false)}
       />
+      <Presence open={view.roomLost !== undefined}>
+        {view.roomLost === undefined ? null : <RoomLostDialog lost={view.roomLost} labels={t} onClose={actions.dismissRoomLost} />}
+      </Presence>
     </main>
+  );
+}
+
+const LOST_WORDS = { update: { true: "cancelledRefund", false: "cancelled" }, gone: { true: "roomGone", false: "roomGone" } } as const;
+
+/** Why the player is back in the lobby: their room did not live through the server's restart. */
+function RoomLostDialog({ lost, labels: t, onClose }: { readonly lost: RoomLost; readonly labels: AppStrings; readonly onClose: () => void }) {
+  const { locale } = useUpdateState();
+  return (
+    <Dialog ariaLabelledBy="mp-room-lost-title" className="alertDialog" onEscape={onClose}>
+      <h2 id="mp-room-lost-title">{t.mpLobbyTitle}</h2>
+      <p role="alert">{updateTexts(locale)(LOST_WORDS[lost.cause][`${lost.paid}`])}</p>
+      <div className="dialogActions">
+        <button className="primaryButton" type="button" onClick={onClose}>
+          {t.ok}
+        </button>
+      </div>
+    </Dialog>
   );
 }

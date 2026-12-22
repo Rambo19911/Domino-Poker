@@ -10,6 +10,8 @@ import { useClassicRooms, type ClassicRooms } from "../../../lib/classic/rooms/u
 import { classicTexts, type ClassicTexts } from "../../../lib/classic/texts";
 import type { TutorialPlayer } from "../../../lib/classic/tutorial/experience";
 import type { AppStrings, Locale } from "../../../lib/i18n";
+import { updateTexts } from "../../../lib/update/texts";
+import { useUpdateState } from "../../../lib/update/UpdateContext";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { Dialog } from "../../Dialog";
 import { Presence } from "../../usePresence";
@@ -90,6 +92,7 @@ function RoomsScreen({
     if (inRoom) setDialog(null);
   }, [inRoom]);
   const told = noticesOf(notice, inRoom);
+  useAskAfterRefusal(notice);
 
   return (
     <>
@@ -157,10 +160,13 @@ function noticesOf(notice: Notice | null, inRoom: boolean): { readonly chat: Not
 
 /** Why a room was closed, or why the server said no. */
 function NoticeDialog({ notice, t, onClose }: { readonly notice: Notice; readonly t: ClassicTexts; readonly onClose: () => void }) {
+  const { startsHeld, locale } = useUpdateState();
+  // A start refused during an update's countdown is refused for it, whatever else the code could mean.
+  const held = startsHeld && notice.kind === "refused" && notice.code === "wrong_state";
   return (
     <Dialog ariaLabelledBy="classic-notice-title" className="alertDialog classicNotice" onEscape={onClose}>
       <h2 id="classic-notice-title">{notice.kind === "closed" ? CLASSIC_NAME : t("errTitle")}</h2>
-      <p role="alert">{noticeWords(notice, t)}</p>
+      <p role="alert">{held ? updateTexts(locale)("startLater") : noticeWords(notice, t)}</p>
       <div className="dialogActions">
         <button className="primaryButton" type="button" onClick={onClose}>
           {t("ok")}
@@ -181,6 +187,15 @@ function useBalanceRefresh(room: HeldRoom | null, account: ClassicAccount): void
   useEffect(() => {
     if (key !== null) refresh();
   }, [key, refresh]);
+}
+
+/** A refusal may be an update's first word to this client: it asks at once. */
+function useAskAfterRefusal(notice: Notice | null): void {
+  const { checkNow } = useUpdateState();
+  const refused = notice?.kind === "refused";
+  useEffect(() => {
+    if (refused) checkNow();
+  }, [notice, refused, checkNow]);
 }
 
 /** A room closed may have given coins back: they are asked for again. */

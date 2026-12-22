@@ -19,6 +19,8 @@ import { useTutorial, type TableTutorial } from "../../../lib/classic/tutorial/u
 import type { AppStrings, Locale } from "../../../lib/i18n";
 import type { LinkState } from "../../../lib/live/sharedConnection";
 import { formatNumber } from "../../../lib/text/format";
+import { updateTexts } from "../../../lib/update/texts";
+import { useUpdateState } from "../../../lib/update/UpdateContext";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { CoinIcon } from "../../CoinIcon";
 import { Dialog } from "../../Dialog";
@@ -418,6 +420,7 @@ function RoomMoment({
   readonly t: ClassicTexts;
 }) {
   const { view } = room;
+  const { startsHeld, locale } = useUpdateState();
   const ownerName = ownerNameOf(view);
   const big = countdownWords(view.state, screen.countdown, t);
   const line = at.line;
@@ -439,7 +442,8 @@ function RoomMoment({
           {big}
         </p>
       )}
-      {view.state === "WAITING" ? <WaitingLines screen={screen} t={t} /> : null}
+      {view.state === "WAITING" && !(startsHeld && screen.filled === 4) ? <WaitingLines screen={screen} t={t} /> : null}
+      {startsHeld ? <p className="classicMomentWarn">{updateTexts(locale)("startLater")}</p> : null}
       {screen.ownerAway === null ? null : (
         <p className="classicMomentWarn" role="status">
           {t("ownerAway", { seconds: screen.ownerAway })}
@@ -591,17 +595,23 @@ function ResultMoney({ fee, payout, balance, t }: { readonly fee: number; readon
 }
 
 function OwnerChoice({ seconds, t, onPlayAgain, onClose }: { readonly seconds: number; readonly t: ClassicTexts; readonly onPlayAgain: () => void; readonly onClose: () => void }) {
+  const { startsHeld, locale } = useUpdateState();
   return (
     <>
       <p className="classicResultAsk">{t("ownerChoice")}</p>
       <p className="classicResultHint" role="timer">
         {t("ownerDecideIn", { seconds })}
       </p>
+      {startsHeld ? (
+        <p className="classicResultAsk" id="classic-again-held">
+          {updateTexts(locale)("startLater")}
+        </p>
+      ) : null}
       <div className="dialogActions">
         <button className="textButton" type="button" onClick={onClose}>
           {t("closeRoom")}
         </button>
-        <button className="primaryButton" type="button" onClick={onPlayAgain}>
+        <button className="primaryButton" type="button" disabled={startsHeld} aria-describedby={startsHeld ? "classic-again-held" : undefined} onClick={onPlayAgain}>
           {t("playAgain")}
         </button>
       </div>

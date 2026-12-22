@@ -23,6 +23,8 @@ export interface MultiplayerActions {
   readonly leaveRoom: () => void;
   /** Lokāla atgriešanās lobby pēc partijas beigām (serveris istabu jau iznīcinājis). */
   readonly returnToLobby: () => void;
+  /** The player has read why their room is gone. */
+  readonly dismissRoomLost: () => void;
   readonly deleteRoom: () => void;
   readonly fillSeatsWithBots: () => void;
   readonly startGame: () => void;
@@ -124,6 +126,7 @@ export function useMultiplayer(options: UseMultiplayerOptions = {}): Multiplayer
       joinRoomSeat: (roomId, seatIndex, code) => clientRef.current?.game()?.joinRoom(roomId, code, seatIndex),
       leaveRoom: () => clientRef.current?.game()?.leaveRoom(),
       returnToLobby: () => clientRef.current?.game()?.returnToLobby(),
+      dismissRoomLost: () => clientRef.current?.game()?.dismissRoomLost(),
       deleteRoom: () => clientRef.current?.game()?.deleteRoom(),
       fillSeatsWithBots: () => clientRef.current?.game()?.fillSeatsWithBots(),
       startGame: () => clientRef.current?.game()?.startGame(),

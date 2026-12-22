@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { titleForWins } from "@domino-poker/shared";
 
@@ -116,6 +116,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const connection = useLiveConnection();
   const update = useUpdate(connection);
   const mismatch = useProtocolMismatch(connection, update.checkNow);
+  const updateView = useMemo(() => ({ ...update, locale: shellLocale.locale }), [update, shellLocale.locale]);
 
   // Šķidrais stikls: pielieto iestatījumus (arī vecā "Dark glass" migrāciju) un palaiž
   // lēcas runtime, kas lauž fonu zem VISIEM stikla elementiem (sk. `lib/glass/`).
@@ -193,7 +194,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     onExitGame: () => setScreen("lobby")
   });
   return (
-    <UpdateContext.Provider value={update}>
+    <UpdateContext.Provider value={updateView}>
       <UpdateBar stage={update.stage} locale={shellLocale.locale} />
       {drawn}
     </UpdateContext.Provider>

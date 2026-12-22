@@ -53,7 +53,7 @@ named("lobby", async (page) => {
 named("sp-table", async (page) => {
   await start(page, "lobby");
   await page.locator(".modeWheel button, .compactLobbyPanel button").first().waitFor();
-  await page.getByRole("button", { name: "Single player", exact: true }).first().click();
+  await page.getByRole("button", { name: "Single Player", exact: true }).first().click();
   await page.locator(".gameShell").waitFor();
   await page.waitForTimeout(6000);
 });
