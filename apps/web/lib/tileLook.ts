@@ -3,11 +3,11 @@ import { getStoreItem } from "@domino-poker/shared";
 
 import { useUniformTiles } from "./uniformTiles";
 
-/** `off`: it may not be played now. `pick`: the one that stands out from the hand. */
-export type TileState = "open" | "off" | "pick";
+/** `off`: it may not be played in this turn. `wait`: it is another player's turn. `pick`: the one that stands out from the hand. */
+export type TileState = "open" | "off" | "wait" | "pick";
 
 /** What the game says of a tile. It is drawn over the material, never in place of it. */
-export type TileMark = "trump" | "ace" | "off" | "pick";
+export type TileMark = "trump" | "ace" | "off" | "wait" | "pick";
 
 /** What the player whose tile it is chose for it. */
 export interface TileChoice {
@@ -41,7 +41,7 @@ export function tileLook(tile: DominoTile, state: TileState, choice: TileChoice 
 }
 
 function marksOf(tile: DominoTile, state: TileState): readonly TileMark[] {
-  if (state === "off") return ["off"];
+  if (state === "off" || state === "wait") return [state];
   const rank: readonly TileMark[] = isTrump(tile) ? ["trump"] : isAce(tile) ? ["ace"] : [];
   return state === "pick" ? [...rank, "pick"] : rank;
 }

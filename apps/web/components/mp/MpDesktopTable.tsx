@@ -362,7 +362,7 @@ function MpSeat({
                   top: seatLayout.player0TilesTop
                 }}
               >
-                <DominoTileView tile={tile} isPlayable={isValid} isPicked={isRecommended} look={seat.loadout} />
+                <DominoTileView tile={tile} isPlayable={isValid} isWaiting={!isViewerTurn} isPicked={isRecommended} look={seat.loadout} />
                 {isRecommended && recommendedDeclaredNumber !== undefined ? (
                   <span className="hintDeclare" aria-hidden="true">
                     {recommendedDeclaredNumber}

@@ -7,22 +7,25 @@ import { backArt } from "../lib/store/shopArt";
 import { useTileLook, type TileChoice, type TileMark } from "../lib/tileLook";
 
 /** The standard tile shows its state with its whole face. */
-const STANDARD_CLASS: Readonly<Record<TileMark, string>> = { trump: "trumpTile", ace: "aceTile", off: "disabledTile", pick: "" };
+const STANDARD_CLASS: Readonly<Record<TileMark, string>> = { trump: "trumpTile", ace: "aceTile", off: "disabledTile", wait: "disabledTile", pick: "" };
 
 export function DominoTileView({
   tile,
   isPlayable = true,
+  isWaiting = false,
   isPicked = false,
   look
 }: {
   readonly tile: DominoTile;
   readonly isPlayable?: boolean;
+  /** Of the player whose turn it is not: no tile of theirs may be played, and none is any worse than another. */
+  readonly isWaiting?: boolean;
   /** The tile that stands out from the hand. Drawn by the tile itself only on a material: the standard one leaves it to what it lies in. */
   readonly isPicked?: boolean;
   /** What the player whose tile it is chose for it. */
   readonly look?: TileChoice | undefined;
 }) {
-  const { marks, material } = useTileLook(tile, !isPlayable ? "off" : isPicked ? "pick" : "open", look);
+  const { marks, material } = useTileLook(tile, isWaiting ? "wait" : !isPlayable ? "off" : isPicked ? "pick" : "open", look);
   const layers = material && {
     "data-mat": material.name,
     "data-st": marks.join(" "),

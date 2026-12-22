@@ -160,7 +160,7 @@ export function MpMobileTable({
             style={centerPoint(pos)}
             onClick={() => onTileClick(tile)}
           >
-            <DominoTileView tile={tile} isPlayable={isValid} isPicked={isRecommended} look={table.viewerSeat?.loadout} />
+            <DominoTileView tile={tile} isPlayable={isValid} isWaiting={!isViewerTurn} isPicked={isRecommended} look={table.viewerSeat?.loadout} />
             {isRecommended && recommendedDeclaredNumber !== undefined ? (
               <span className="mpmHintDeclare" aria-hidden="true">
                 {recommendedDeclaredNumber}

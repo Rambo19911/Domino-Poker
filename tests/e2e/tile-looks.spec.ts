@@ -16,8 +16,8 @@ const MATERIALS = ["Walnut", "Obsidian", "Jade", "Marble", "Crystal", "Forged Go
 const THEMES = ["default", "twilight", "rain", "pop-out", "confetti", "bubbles", "luminous"] as const;
 const ROOMS = ["sp", "mp"] as const;
 
-/** Text a player reads; a tile that may not be played is only counted, like a drawing. */
-const leastContrast = (name: string): number => (name.endsWith("off") ? 3 : 4.5);
+/** Text a player reads; a hand that waits is a little quieter; a tile that may not be played is only counted, like a drawing. */
+const leastContrast = (name: string): number => (name.endsWith("off") ? 3 : name.endsWith("wait") ? 4 : 4.5);
 
 // As sharp as a phone's screen: a pip there is 4 px wide, and its edge would be all that is measured.
 // The page comes whole from the server; without its scripts nothing is drawn over it and nothing puts back what a test changes.
@@ -111,7 +111,7 @@ for (const look of MATERIALS) {
   test(`${look}: the pips are read in every state and size`, async ({ page }) => {
     await open(page);
     const measured = await measure(page, `[data-look="${look}"]`);
-    expect(measured).toHaveLength(10);
+    expect(measured).toHaveLength(12);
     if (shots !== undefined) for (const { name, contrast, pip, edge, face } of measured) console.log(name, contrast.toFixed(2), ...[pip, edge, face].map((lab) => lab.map(Math.round).join("/")));
     for (const { name, contrast } of measured) expect.soft(contrast, name).toBeGreaterThanOrEqual(leastContrast(name));
     // The same tile open and off, both without the theme's accent.
@@ -125,7 +125,7 @@ for (const look of MATERIALS) {
   test(`${look}: the pips are read on each of the 28 tiles`, async ({ page }) => {
     await open(page);
     await page.locator(`[data-look="${look}"] [data-size="computer"] .dominoTile`).first().evaluate((_, { shifts, look: name }) => {
-      const states = ["plain", "ace", "off"].map((state) => document.querySelector(`[data-look="${name}"] [data-size="computer"] [data-state="${state}"]`)!);
+      const states = ["plain", "ace", "off", "wait"].map((state) => document.querySelector(`[data-look="${name}"] [data-size="computer"] [data-state="${state}"]`)!);
       const sheet = document.createElement("div");
       sheet.dataset.look = `every ${name}`;
       sheet.dataset.size = "computer";
@@ -141,8 +141,8 @@ for (const look of MATERIALS) {
       document.querySelector("main")!.replaceChildren(sheet);
     }, { look, shifts: getFullSet().map((tile) => tileLook(tile, "open", { material: `mat.${look === "Forged Gold" ? "gold" : look.toLowerCase()}` }).material!.shift) });
     const measured = await measure(page, `[data-look="every ${look}"]`);
-    expect(measured).toHaveLength(3 * 28);
-    for (const state of ["plain", "ace", "off"]) {
+    expect(measured).toHaveLength(4 * 28);
+    for (const state of ["plain", "ace", "off", "wait"]) {
       const worst = Math.min(...measured.filter(({ name }) => name.endsWith(state)).map(({ contrast }) => contrast));
       if (shots !== undefined) console.log("every", look, state, worst.toFixed(2));
       expect.soft(worst, state).toBeGreaterThanOrEqual(leastContrast(state));

@@ -29,6 +29,7 @@ describe("the look of a tile", () => {
     ["the double one, a trump and no ace", { side1: 1, side2: 1 }, "open", ["trump"]],
     ["an ace", ACE, "open", ["ace"]],
     ["a tile that may not be played says only that", TRUMP, "off", ["off"]],
+    ["nor does a tile in a hand that waits for its turn", TRUMP, "wait", ["wait"]],
     ["a picked tile", PLAIN, "pick", ["pick"]],
     ["a picked trump is still seen to be a trump", TRUMP, "pick", ["trump", "pick"]]
   ] as const)("%s", (_, tile, state, marks) => {
@@ -107,9 +108,9 @@ describe("a tile on the page", () => {
 describe("the page that shows every look", () => {
   const page = () => TileLooksPage({ searchParams: Promise.resolve({ theme: "rain", room: "mp" }) });
 
-  it("has the standard tile and each material in five states and a hand, on the computer and on the phone", async () => {
+  it("has the standard tile and each material in six states and a hand, on the computer and on the phone", async () => {
     const { container } = render(await page());
-    expect(container.querySelectorAll(".dominoTile")).toHaveLength((1 + MATERIALS.length) * 2 * (5 + 7));
+    expect(container.querySelectorAll(".dominoTile")).toHaveLength((1 + MATERIALS.length) * 2 * (6 + 7));
     expect(container.querySelector("[data-theme=rain] > .gameShell.mpRoomBg")).not.toBeNull();
   });
 

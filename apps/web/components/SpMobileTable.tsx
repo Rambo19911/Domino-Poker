@@ -162,7 +162,7 @@ export function SpMobileTable({
               style={centerPoint(pos)}
               onClick={() => onTileClick(tile)}
             >
-              <DominoTileView tile={tile} isPlayable={isValid} isPicked={isRecommended} look={humanLoadout} />
+              <DominoTileView tile={tile} isPlayable={isValid} isWaiting={!isViewerTurn} isPicked={isRecommended} look={humanLoadout} />
               {isRecommended && recommendedDeclaredNumber !== undefined ? (
                 <span className="mpmHintDeclare" aria-hidden="true">
                   {recommendedDeclaredNumber}

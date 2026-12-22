@@ -159,6 +159,11 @@
   filter: grayscale(1) brightness(0.7);
 }
 
+/* The hand waits: still what its player chose, only quieter, so that the turn is seen to come. */
+.dominoTile:where([data-mat])[data-st~="wait"] {
+  filter: brightness(0.85);
+}
+
 .dominoTile:where([data-mat])[data-st~="pick"] {
   --domino-border: var(--m-accent, var(--primary));
   border-color: var(--primary);

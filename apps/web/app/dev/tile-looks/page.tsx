@@ -23,6 +23,7 @@ interface Shown {
   readonly tile: DominoTile;
   readonly isPlayable?: boolean;
   readonly isPicked?: boolean;
+  readonly isWaiting?: boolean;
 }
 
 /** The same tile once open and once off: the difference is then the state alone. */
@@ -31,6 +32,7 @@ const STATES: readonly (Shown & { readonly name: string })[] = [
   { name: "trump", tile: { side1: 1, side2: 6 } },
   { name: "ace", tile: { side1: 6, side2: 6 } },
   { name: "off", tile: { side1: 5, side2: 3 }, isPlayable: false },
+  { name: "wait", tile: { side1: 5, side2: 3 }, isPlayable: false, isWaiting: true },
   { name: "pick", tile: { side1: 4, side2: 2 }, isPicked: true }
 ];
 

@@ -61,7 +61,7 @@ const LOOKS: readonly PublicLoadout[] = [
 ];
 
 /** The room and the cup share this table; the cup's own view feeds it here. Seat 2 leads the trick. */
-function table({ viewer = 0, played = 4, looks = LOOKS, hint }: { readonly viewer?: 0 | 2; readonly played?: number; readonly looks?: readonly PublicLoadout[]; readonly hint?: string } = {}) {
+function table({ viewer = 0, turn = viewer, played = 4, looks = LOOKS, hint }: { readonly viewer?: 0 | 2; readonly turn?: 0 | 1 | 2; readonly played?: number; readonly looks?: readonly PublicLoadout[]; readonly hint?: string } = {}) {
   const person = (seat: 0 | 1 | 2 | 3) => ({ kind: "user" as const, userId: `u-${seat}`, displayName: `P${seat}`, avatar: "avatar-07", control: "player" as const, presence: "online" as const, loadout: looks[seat]! });
   const currentTrick = [
     { playerIndex: 2, tile: { side1: 5, side2: 2 }, declaredNumber: 5 },
@@ -70,7 +70,7 @@ function table({ viewer = 0, played = 4, looks = LOOKS, hint }: { readonly viewe
     { playerIndex: 1, tile: { side1: 5, side2: 4 } }
   ].slice(0, played);
   const view = cupTableView(
-    seatFrame({ seat: viewer, seats: seatsOf({ 0: person(0), 1: person(1), 2: person(2), 3: person(3) }), game: { phase: "playing", currentPlayerIndex: viewer, turnId: "t1", currentTrick } }),
+    seatFrame({ seat: viewer, seats: seatsOf({ 0: person(0), 1: person(1), 2: person(2), 3: person(3) }), game: { phase: "playing", currentPlayerIndex: turn, turnId: "t1", currentTrick, ...(played > 0 ? { leadTile: currentTrick[0]!.tile, requiredNumber: 5 } : {}) } }),
     { words: { bot: "Bot", autopilot: "Autopilot" }, moving: null, offset: 0, here: "live" }
   );
   const advice: MpHint | undefined = hint === undefined ? undefined : { hintsRemaining: 1, hintComputing: false, recommendedTileKey: hint, recommendedDeclaredNumber: undefined, hintEnabled: true, useHint: vi.fn() };
@@ -92,6 +92,21 @@ describe.each(DEVICES)("at a table with others, on %s", (_, portrait) => {
     render(table({ looks: [{}, { material: "mat.crystal" }, { material: "mat.of-tomorrow" }, {}] }));
     expect(made(TRICK)).toEqual([STANDARD, STANDARD, STANDARD, "crystal"]);
     expect(made(HAND)).toEqual(Array.from({ length: 7 }, () => STANDARD));
+  });
+
+  it("the hand waits for its turn in what it is made of, and on it a tile that may not be played goes grey", () => {
+    const states = () => [...new Set(tiles(HAND).map((tile) => tile.dataset.st))];
+    render(table({ turn: 1 }));
+    expect(states()).toEqual(["wait"]);
+    cleanup();
+    render(table({ played: 1 }));
+    expect(states()).toContain("off");
+    expect(states()).not.toContain("wait");
+  });
+
+  it("a standard hand looks the same while it waits as a tile that may not be played", () => {
+    render(table({ turn: 1, looks: [{}, {}, {}, {}] }));
+    expect(new Set(tiles(HAND).map((tile) => tile.className))).toEqual(new Set(["dominoTile disabledTile"]));
   });
 
   it.each([["an ace", "6-6", "ace pick"], ["a trump", "1-6", "trump pick"]])("%s that is advised stands out and is still seen to be one", (_name, hint, state) => {
