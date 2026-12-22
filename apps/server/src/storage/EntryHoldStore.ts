@@ -1,3 +1,5 @@
+import type { LedgerEntryInput } from "./CoinStore.js";
+
 /**
  * Turēto MP dalības maksu (escrow) glabātuve — noturīgs ieraksts par KATRU iemaksu,
  * kas ir atskaitīta, bet vēl nav ne atmaksāta, ne pārvērsta izmaksātā bankā.
@@ -10,7 +12,8 @@
  * Dzīves cikls:
  *   - `holdEntry`             — sēdvieta ieņemta (pēc veiksmīga `mp_entry` debeta);
  *   - `releaseEntryHold`      — šī iemaksa atmaksāta (`mp_refund`);
- *   - `releaseRoomEntryHolds` — mačs noslēgts (banka izmaksāta vai apzināti zaudēta);
+ *   - `settleRoomHolds`       — mačs noslēgts: banka izmaksāta tajā pašā transakcijā;
+ *   - `releaseRoomEntryHolds` — banka apzināti zaudēta;
  *   - viss, kas paliek un kura istaba vairs nav dzīva = bārenis → atmaksā.
  *
  * `roomId` sakrīt ar `matchId` (partija manto istabas id).
@@ -42,6 +45,12 @@ export interface EntryHoldStore {
   releaseEntryHold(entryId: string): Promise<void>;
   /** Noņem visus istabas turējumus; nezināms `roomId` → no-op. */
   releaseRoomEntryHolds(roomId: string): Promise<void>;
+  /**
+   * Noņem istabas turējumus un ieskaita `shares` VIENĀ transakcijā; atgriež bilances
+   * `shares` secībā. Vai nu viss, vai nekas: process, kas nomirst pusceļā, atstāj
+   * turējumus, un tos atmaksā saskaņošana. Atkārtots izsaukums neieskaita divreiz.
+   */
+  settleRoomHolds(roomId: string, shares: readonly LedgerEntryInput[]): Promise<readonly number[]>;
   /** Visi pašlaik turētie ieraksti (vecākie vispirms). */
   listEntryHolds(): Promise<readonly EntryHold[]>;
 }
@@ -54,6 +63,7 @@ export function isEntryHoldStore(value: unknown): value is EntryHoldStore {
     typeof (value as EntryHoldStore).holdEntry === "function" &&
     typeof (value as EntryHoldStore).releaseEntryHold === "function" &&
     typeof (value as EntryHoldStore).releaseRoomEntryHolds === "function" &&
+    typeof (value as EntryHoldStore).settleRoomHolds === "function" &&
     typeof (value as EntryHoldStore).listEntryHolds === "function"
   );
 }

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { STARTING_COINS } from "@domino-poker/shared";
 
-import type { CoinStore } from "../storage/CoinStore.js";
+import type { CoinStore, LedgerEntryInput } from "../storage/CoinStore.js";
 import type { EntryHoldStore } from "../storage/EntryHoldStore.js";
 import type { SlotSpinRecord, SlotStore } from "../storage/SlotStore.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
@@ -13,6 +13,12 @@ import type { Clock } from "../timers/TurnTimerScheduler.js";
  */
 export type PurchaseReason = "theme_purchase" | "bot_purchase";
 const OWNERSHIP_REASONS: readonly PurchaseReason[] = ["theme_purchase", "bot_purchase"];
+
+/** Viena uzvarētāja daļa no mača bankas. */
+export interface PotShare {
+  readonly userId: string;
+  readonly amount: number;
+}
 
 export interface WalletServiceOptions {
   readonly coins: CoinStore;
@@ -260,10 +266,22 @@ export class WalletService {
   }
 
   /**
-   * Mačs noslēgts (banka izmaksāta vai apzināti zaudēta): istabas iemaksas vairs nav
-   * atmaksājamas. JĀSAUC PIRMS izmaksas — citādi krahs starp izmaksu un atbrīvošanu
-   * nākamajā startā atmaksātu iemaksas, kas jau izmaksātas kā banka (dubulta nauda).
+   * Mačs noslēgts: istabas turējumi pazūd un banka tiek izmaksāta VIENĀ transakcijā, tāpēc
+   * process, kas nomirst jebkurā brīdī, atstāj vai nu turējumus (iemaksas atmaksās
+   * saskaņošana), vai izmaksātu banku, nekad abus un nekad neko. Idempotents pēc
+   * `matchId`, kā `payoutCoins`. Atgriež bilances `shares` secībā.
    */
+  async settlePot(matchId: string, shares: readonly PotShare[]): Promise<readonly number[]> {
+    if (this.entryHolds === undefined) {
+      return Promise.all(shares.map((share) => this.payoutCoins(share.userId, matchId, share.amount)));
+    }
+    return this.entryHolds.settleRoomHolds(
+      matchId,
+      shares.map((share) => this.payoutEntry(share.userId, matchId, share.amount))
+    );
+  }
+
+  /** Banka apzināti zaudēta (pamests mačs): istabas iemaksas vairs nav atmaksājamas. */
   async releaseRoomHolds(roomId: string): Promise<void> {
     await this.entryHolds?.releaseRoomEntryHolds(roomId);
   }
@@ -299,15 +317,12 @@ export class WalletService {
    * augstāk, pirms šī izsaukuma.)
    */
   async payoutCoins(userId: string, matchId: string, amount: number): Promise<number> {
-    const result = await this.coins.applyLedger({
-      id: this.createId(),
-      userId,
-      delta: amount,
-      reason: "mp_payout",
-      ref: matchId,
-      now: this.clock()
-    });
+    const result = await this.coins.applyLedger(this.payoutEntry(userId, matchId, amount));
     return result.ok ? result.balance : this.coins.getBalance(userId);
+  }
+
+  private payoutEntry(userId: string, matchId: string, amount: number): LedgerEntryInput {
+    return { id: this.createId(), userId, delta: amount, reason: "mp_payout", ref: matchId, now: this.clock() };
   }
 
   /**

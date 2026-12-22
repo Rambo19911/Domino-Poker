@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { MatchSeatRecord, MatchStartedRecord } from "../../src/storage/StoragePort.js";
 import { MatchPayoutService } from "../../src/wallet/MatchPayoutService.js";
+import type { PotShare } from "../../src/wallet/WalletService.js";
 
 /** Viltus maks: reģistrē izmaksas, atgriež pieaugošu bilanci uz lietotāju. */
 function fakeWallet() {
@@ -9,11 +10,13 @@ function fakeWallet() {
   const balances = new Map<string, number>();
   return {
     calls,
-    async payoutCoins(userId: string, matchId: string, amount: number): Promise<number> {
-      calls.push({ userId, matchId, amount });
-      const next = (balances.get(userId) ?? 5000) + amount;
-      balances.set(userId, next);
-      return next;
+    async settlePot(matchId: string, shares: readonly PotShare[]): Promise<readonly number[]> {
+      return shares.map(({ userId, amount }) => {
+        calls.push({ userId, matchId, amount });
+        const next = (balances.get(userId) ?? 5000) + amount;
+        balances.set(userId, next);
+        return next;
+      });
     }
   };
 }
@@ -48,38 +51,49 @@ function startedRecord(
 }
 
 describe("MatchPayoutService", () => {
-  it("releases the room's entry holds before paying, so a finished match is never refunded", async () => {
-    const order: string[] = [];
-    const wallet = {
-      async releaseRoomHolds(roomId: string): Promise<void> {
-        order.push(`release:${roomId}`);
-      },
-      async payoutCoins(userId: string): Promise<number> {
-        order.push(`pay:${userId}`);
-        return 5100;
-      }
-    };
+  it("a match nobody can be paid for still settles, so its fees are not refunded later", async () => {
+    const settlePot = vi.fn().mockResolvedValue([]);
+    const svc = new MatchPayoutService({ wallet: { settlePot } });
+    svc.matchStarted(startedRecord("m1", [seat(0, "human", { userId: "u1" })], 100));
+    svc.playerForfeited("m1", "1");
+
+    expect(await svc.gameOver("m1", ["1"])).toEqual([]);
+
+    expect(settlePot).toHaveBeenCalledWith("m1", []);
+  });
+
+  it("a cancelled match is forgotten with its holds in place, so its fees can be refunded", async () => {
+    const releaseRoomHolds = vi.fn().mockResolvedValue(undefined);
+    const wallet = { ...fakeWallet(), releaseRoomHolds };
     const svc = new MatchPayoutService({ wallet });
     svc.matchStarted(startedRecord("m1", [seat(0, "human", { userId: "u1", clientId: "c1" })], 100));
 
-    await svc.gameOver("m1", ["1"]);
+    svc.matchCancelled("m1");
 
-    expect(order).toEqual(["release:m1", "pay:u1"]);
+    expect(svc.isPending("m1")).toBe(false);
+    expect(await svc.gameOver("m1", ["1"])).toEqual([]);
+    expect(wallet.calls).toEqual([]);
+    expect(releaseRoomHolds).not.toHaveBeenCalled();
   });
 
-  it("pays nothing when the holds cannot be released (the fees get refunded instead)", async () => {
-    const onError = vi.fn();
-    const payoutCoins = vi.fn().mockResolvedValue(5100);
-    const wallet = {
-      releaseRoomHolds: vi.fn().mockRejectedValue(new Error("db down")),
-      payoutCoins
-    };
-    const svc = new MatchPayoutService({ wallet, onError });
+  it("a settlement under way is not cancelled, stays pending until it is done, and can be waited for", async () => {
+    let pay = (): void => undefined;
+    const settlePot = vi.fn(() => new Promise<readonly number[]>((resolve) => (pay = () => resolve([5100]))));
+    const svc = new MatchPayoutService({ wallet: { settlePot } });
     svc.matchStarted(startedRecord("m1", [seat(0, "human", { userId: "u1", clientId: "c1" })], 100));
+    const paid = svc.gameOver("m1", ["1"]);
 
-    expect(await svc.gameOver("m1", ["1"])).toEqual([]);
-    expect(payoutCoins).not.toHaveBeenCalled();
-    expect(onError).toHaveBeenCalled();
+    svc.matchCancelled("m1");
+    expect(svc.isPending("m1")).toBe(true);
+    let settled = false;
+    const waiting = svc.settled().then(() => (settled = true));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(settled).toBe(false);
+
+    pay();
+    await waiting;
+    expect(await paid).toEqual([{ clientId: "c1", userId: "u1", amount: 100, balance: 5100 }]);
+    expect(svc.isPending("m1")).toBe(false);
   });
 
   it("reports a paid match as pending until it is settled or abandoned", async () => {
@@ -186,7 +200,7 @@ describe("MatchPayoutService", () => {
   it("reports a payout DB error without throwing (fire-and-forget safety)", async () => {
     const onError = vi.fn();
     const wallet = {
-      payoutCoins: vi.fn().mockRejectedValue(new Error("db down"))
+      settlePot: vi.fn().mockRejectedValue(new Error("db down"))
     };
     const svc = new MatchPayoutService({ wallet, onError });
     svc.matchStarted(

@@ -806,6 +806,37 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect((await storage.listEntryHolds()).map((entry) => entry.entryId)).toEqual(["entry-C"]);
       });
 
+      const share = (userId: string, amount: number, id = `pay-${userId}`) => ({
+        id,
+        userId,
+        delta: amount,
+        reason: "mp_payout" as const,
+        ref: "room-1",
+        now: 600
+      });
+
+      it("settles a room: its holds go and its shares are paid together, once", async () => {
+        await storage.holdEntry(hold("entry-A", "user-1", "room-1"));
+        await storage.holdEntry(hold("entry-B", "user-2", "room-1"));
+        await storage.holdEntry(hold("entry-C", "user-2", "room-2"));
+
+        expect(await storage.settleRoomHolds("room-1", [share("user-2", 140), share("user-1", 60)])).toEqual([140, 60]);
+
+        expect((await storage.listEntryHolds()).map((entry) => entry.entryId)).toEqual(["entry-C"]);
+        expect(await storage.getBalance("user-1")).toBe(60);
+
+        expect(await storage.settleRoomHolds("room-1", [share("user-2", 140, "again")])).toEqual([140]);
+      });
+
+      it("a settlement that fails half way pays nobody and keeps every hold", async () => {
+        await storage.holdEntry(hold("entry-A", "user-1", "room-1"));
+
+        await expect(storage.settleRoomHolds("room-1", [share("user-1", 60), share("nobody", 40)])).rejects.toThrow();
+
+        expect(await storage.getBalance("user-1")).toBe(0);
+        expect((await storage.listEntryHolds()).map((entry) => entry.entryId)).toEqual(["entry-A"]);
+      });
+
       it("treats releasing an unknown entry or room as a no-op", async () => {
         await storage.releaseEntryHold("missing");
         await storage.releaseRoomEntryHolds("missing");

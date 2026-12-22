@@ -203,6 +203,38 @@ describe("WalletService", () => {
     });
   });
 
+  describe("settlePot", () => {
+    const shares = [
+      { userId: "u1", amount: 700 },
+      { userId: "u2", amount: 300 }
+    ];
+
+    beforeEach(async () => {
+      await storage.createUser(user("u2"));
+    });
+
+    it.each([
+      ["with the entry holds", () => new WalletService({ coins: storage, entryHolds: storage, clock: () => 5000 })],
+      ["without them", () => wallet]
+    ])("%s: pays every share once and answers with the balances in the same order", async (_name, make) => {
+      const paying = make();
+      await paying.grantSignupBonus("u1");
+
+      expect(await paying.settlePot("match-X", shares)).toEqual([5700, 300]);
+      expect(await paying.settlePot("match-X", shares)).toEqual([5700, 300]);
+      expect(await storage.listLedgerRefs("u2", "mp_payout")).toEqual(["match-X"]);
+    });
+
+    it("a settled match has nothing left to refund", async () => {
+      const paying = new WalletService({ coins: storage, entryHolds: storage, clock: () => 5000 });
+      await paying.holdEntryFee("u1", "entry-1", 500, "match-X");
+
+      await paying.settlePot("match-X", shares);
+
+      expect(await paying.refundOrphanedEntries(async () => false)).toEqual([]);
+    });
+  });
+
   describe("Weekly Cup entry fee", () => {
     it("takes the fee once per attempt, however often it is asked for", async () => {
       await wallet.grantSignupBonus("u1"); // 5000

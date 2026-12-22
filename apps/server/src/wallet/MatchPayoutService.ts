@@ -1,6 +1,7 @@
 import { splitPot } from "@domino-poker/shared";
 
 import type { MatchSeatRecord, MatchStartedRecord } from "../storage/StoragePort.js";
+import { PendingWork } from "../update/PendingWork.js";
 import type { WalletService } from "./WalletService.js";
 
 /** Vienas poda daļas izmaksas rezultāts (orķestrācijai bilances push vajadzībām). */
@@ -28,7 +29,7 @@ interface PayoutState {
  * `releaseRoomHolds` ir neobligāts: maks bez turējumu glabātuves (vai testa dubultnieks)
  * vienkārši izmaksā kā agrāk.
  */
-export type PayoutWallet = Pick<WalletService, "payoutCoins"> &
+export type PayoutWallet = Pick<WalletService, "settlePot"> &
   Partial<Pick<WalletService, "releaseRoomHolds">>;
 
 export interface MatchPayoutServiceOptions {
@@ -55,13 +56,15 @@ export interface MatchPayoutServiceOptions {
  *
  * **Restarts/krahs mača laikā:** šis kešs pazūd, bet iemaksas ir noturīgi turētas
  * (`EntryHoldStore`), tāpēc nākamais starts tās atmaksā. Lai tā pati nauda netiktu gan
- * izmaksāta, gan atmaksāta, norēķins VISPIRMS atbrīvo turējumus un tikai tad izmaksā;
- * ja atbrīvošana neizdodas, izmaksas nav (iemaksas atgriež saskaņošana).
+ * izmaksāta, gan atmaksāta, gan pazaudēta, norēķins turējumus noņem un banku izmaksā
+ * vienā transakcijā; ja tā neizdodas, izmaksas nav (iemaksas atgriež saskaņošana).
  */
 export class MatchPayoutService {
   private readonly wallet: PayoutWallet;
   private readonly onError: (context: string, error: unknown) => void;
   private readonly matches = new Map<string, PayoutState>();
+  /** Norēķini un atbrīvošanas, kas vēl rit: serveris tos sagaida, pirms aizver datubāzi. */
+  private readonly work = new PendingWork();
 
   constructor(options: MatchPayoutServiceOptions) {
     this.wallet = options.wallet;
@@ -93,9 +96,19 @@ export class MatchPayoutService {
     this.discard(matchId);
   }
 
-  /** Aizmirst partiju bez izmaksas (piem. istaba iznīcināta citā ceļā). */
-  forget(matchId: string): void {
-    this.discard(matchId);
+  /**
+   * Partija atcelta (serveris apstājas): bankas nav, bet turējumi PALIEK, jo iemaksas tiks
+   * atmaksātas. Norēķins, kas jau rit, netiek aiztikts: tā partija paliek `isPending`.
+   */
+  matchCancelled(matchId: string): void {
+    if (this.matches.get(matchId)?.settling === false) {
+      this.matches.delete(matchId);
+    }
+  }
+
+  /** Atrisinās, kad neviens norēķins vairs nerit. */
+  settled(): Promise<void> {
+    return this.work.settled();
   }
 
   /**
@@ -109,9 +122,10 @@ export class MatchPayoutService {
   /** Banka apzināti zaudēta: iemaksas vairs nav atmaksājamas (politika nemainās). */
   private discard(matchId: string): void {
     if (!this.matches.delete(matchId)) return;
-    void this.wallet.releaseRoomHolds?.(matchId).catch((error: unknown) => {
-      this.onError("releaseRoomHolds", error);
-    });
+    const released = this.wallet.releaseRoomHolds?.(matchId);
+    if (released !== undefined) {
+      void this.work.track(released).catch((error: unknown) => this.onError("releaseRoomHolds", error));
+    }
   }
 
   /**
@@ -123,46 +137,38 @@ export class MatchPayoutService {
     const state = this.matches.get(matchId);
     if (!state || state.settling) return [];
     state.settling = true;
-
-    // Turējumi nost PIRMS izmaksas; partija paliek `isPending`, līdz tas izdarīts.
+    const winners = winnersOf(state, standings);
     try {
-      await this.wallet.releaseRoomHolds?.(matchId);
+      const balances = await this.work.track(this.wallet.settlePot(matchId, winners));
+      return winners.flatMap(({ clientId, userId, amount }, at) =>
+        clientId === undefined ? [] : [{ clientId, userId, amount, balance: balances[at]! }]
+      );
     } catch (error) {
-      this.matches.delete(matchId);
-      this.onError("releaseRoomHolds", error);
+      this.onError("settlePot", error);
       return [];
+    } finally {
+      this.matches.delete(matchId);
     }
-    this.matches.delete(matchId);
-
-    const seatByCore = new Map(state.roster.map((seat) => [seat.corePlayerId, seat] as const));
-    const candidates = standings
-      .map((coreId) => seatByCore.get(coreId))
-      .filter(
-        (seat): seat is MatchSeatRecord =>
-          seat !== undefined &&
-          seat.kind === "human" &&
-          seat.userId !== undefined &&
-          !state.forfeited.has(seat.corePlayerId)
-      )
-      .slice(0, 2);
-    if (candidates.length === 0) return [];
-
-    const amounts = splitPot(state.pot, candidates.length);
-    const results: PayoutResult[] = [];
-    for (let i = 0; i < candidates.length; i += 1) {
-      const seat = candidates[i]!;
-      const amount = amounts[i] ?? 0;
-      if (amount <= 0) continue;
-      const userId = seat.userId!;
-      try {
-        const balance = await this.wallet.payoutCoins(userId, matchId, amount);
-        if (seat.clientId !== undefined) {
-          results.push({ clientId: seat.clientId, userId, amount, balance });
-        }
-      } catch (error) {
-        this.onError("payoutCoins", error);
-      }
-    }
-    return results;
   }
+}
+
+interface Winner {
+  readonly clientId: string | undefined;
+  readonly userId: string;
+  readonly amount: number;
+}
+
+/** Bankas saņēmēji: top-2 reģistrētie, NE-forfeitējušie cilvēki pēc `standings`, katrs ar savu daļu. */
+function winnersOf(state: PayoutState, standings: readonly string[]): readonly Winner[] {
+  const seatByCore = new Map(state.roster.map((seat) => [seat.corePlayerId, seat] as const));
+  const people = standings
+    .flatMap((coreId) => {
+      const seat = seatByCore.get(coreId);
+      const paid = seat?.kind === "human" && seat.userId !== undefined && !state.forfeited.has(coreId);
+      return paid ? [{ clientId: seat.clientId, userId: seat.userId }] : [];
+    })
+    .slice(0, 2);
+  if (people.length === 0) return [];
+  const amounts = splitPot(state.pot, people.length);
+  return people.map((person, at) => ({ ...person, amount: amounts[at] ?? 0 })).filter((winner) => winner.amount > 0);
 }
