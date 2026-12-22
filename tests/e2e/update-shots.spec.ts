@@ -20,7 +20,6 @@ export const SIZES = [
   { width: 1920, height: 1080 }
 ] as const;
 
-test.skip(dir === undefined, "set UPDATE_SHOTS_DIR to take the pictures");
 
 async function shoot(page: Page, name: string): Promise<void> {
   for (const size of SIZES) {

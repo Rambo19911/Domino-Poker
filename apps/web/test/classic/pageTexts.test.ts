@@ -60,7 +60,7 @@ describe.each(CODES)("the public rules page's texts: %s", (code) => {
     for (const key of KEYS) expect(messages[key], key).not.toMatch(/\d/u);
   });
 
-  it.skipIf(code === "en")("is translated: none of its texts is the English one", () => {
+  if (code !== "en") it("is translated: none of its texts is the English one", () => {
     for (const key of KEYS) expect(messages[key], key).not.toBe(en[key]);
   });
 });

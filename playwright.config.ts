@@ -32,8 +32,12 @@ const webEnv = {
   ...(classicOn ? { NEXT_PUBLIC_CLASSIC_MODE: "on" } : {})
 };
 
+// These take pictures and check nothing: they are there only for who names a directory.
+const pictures = { "weekly-cup-shots": "CUP_SHOTS_DIR", "update-shots": "UPDATE_SHOTS_DIR", "public-shots": "PUBLIC_SHOTS_DIR" };
+
 export default defineConfig({
   testDir: "tests/e2e",
+  testIgnore: Object.entries(pictures).flatMap(([spec, directory]) => (process.env[directory] === undefined ? [`**/${spec}.spec.ts`] : [])),
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,

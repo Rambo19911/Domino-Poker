@@ -81,7 +81,7 @@ describe.each(CODES)("Classic texts: %s", (code) => {
     for (const key of KEYS) expect(t(key, { ...params, count: 3 }), key).not.toMatch(/[{}]/u);
   });
 
-  it.skipIf(code === "en")("is translated: its texts are not the English ones", () => {
+  if (code !== "en") it("is translated: its texts are not the English ones", () => {
     const same = KEYS.filter((key) => JSON.stringify(messages[key]) === JSON.stringify(en[key]));
     expect(same.length, `still English: ${same.slice(0, 12).join(", ")}`).toBeLessThanOrEqual(KEYS.length * 0.06);
   });

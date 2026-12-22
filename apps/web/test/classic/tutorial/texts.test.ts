@@ -64,7 +64,7 @@ describe.each(CODES)("the first game's hints: %s", (code) => {
     }
   });
 
-  it.skipIf(code === "en")("is translated: no text is the English one", () => {
+  if (code !== "en") it("is translated: no text is the English one", () => {
     for (const key of KEYS) expect(messages[key], key).not.toBe(en[key]);
   });
 });

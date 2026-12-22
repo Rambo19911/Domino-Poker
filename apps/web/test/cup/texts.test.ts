@@ -90,7 +90,7 @@ describe.each(CODES)("cup texts: %s", (code) => {
     }
   });
 
-  it.skipIf(code === "en")("is translated: its texts are not the English ones", () => {
+  if (code !== "en") it("is translated: its texts are not the English ones", () => {
     const same = KEYS.filter((key) => JSON.stringify(messages[key]) === JSON.stringify(en[key]));
     expect(same.length, `still English: ${same.slice(0, 12).join(", ")}`).toBeLessThanOrEqual(KEYS.length * 0.06);
   });

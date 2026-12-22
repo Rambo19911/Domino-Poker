@@ -17,7 +17,6 @@ const THEMES = ["default", "bubbles", "twilight", "rain", "pop-out", "confetti",
 
 test.use({ timezoneId: "Europe/Riga", locale: "en-GB", contextOptions: { reducedMotion: "reduce" } });
 test.skip(!CUP_RUN, CUP_RUN_NOTE);
-test.skip(dir === undefined, "set CUP_SHOTS_DIR to take the pictures");
 
 // The layer is opened the way a player opens it: by the branch on the wheel.
 async function open(page: Page, state: StateName, size: (typeof SIZES)[number], where: "arena" | "lobby" = "arena"): Promise<void> {

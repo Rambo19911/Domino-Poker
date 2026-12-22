@@ -24,7 +24,6 @@ const dir = process.env.PUBLIC_SHOTS_DIR;
 
 test.use({ timezoneId: "Europe/Riga", locale: "en-GB", contextOptions: { reducedMotion: "reduce" } });
 test.skip(!CUP_RUN || !CLASSIC_RUN, "the public pictures show a lobby with the cup and Classic Domino: run with CUP_E2E=1 CLASSIC_E2E=1");
-test.skip(dir === undefined, "set PUBLIC_SHOTS_DIR to take the pictures");
 
 const LOBBY = { width: 1440, height: 971 } as const;
 const BIDDING = { width: 1440, height: 791 } as const;

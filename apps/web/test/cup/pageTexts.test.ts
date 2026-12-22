@@ -63,7 +63,7 @@ describe.each(CODES)("the public cup page's texts: %s", (code) => {
     expect(length).toBeLessThanOrEqual(160);
   });
 
-  it.skipIf(code === "en")("is translated: none of its texts is the English one", () => {
+  if (code !== "en") it("is translated: none of its texts is the English one", () => {
     for (const key of KEYS) expect(messages[key], key).not.toBe(en[key]);
   });
 });
