@@ -26,11 +26,15 @@ class FakeMigrationPool {
     return { rows } as QueryResult<T>;
   }
 
+  async connect() {
+    return { query: this.query.bind(this), release: () => undefined };
+  }
+
   upQueries(): string[] {
     return this.queries
       .filter(
         (query) =>
-          !query.text.includes("schema_migrations") && query.text.trim() !== ""
+          !query.text.includes("schema_migrations") && !/^(BEGIN|COMMIT)$|pg_advisory/u.test(query.text)
       )
       .map((query) => query.text);
   }
@@ -48,7 +52,8 @@ describe("runMigrations", () => {
     const ran = await runMigrations(pool, { migrations: fixtures, now: () => 1000 });
 
     expect(ran).toEqual(["0001_a", "0002_b"]);
-    expect(pool.queries[0]?.text).toContain("CREATE TABLE IF NOT EXISTS schema_migrations");
+    expect(pool.queries[0]?.text).toContain("pg_advisory_lock");
+    expect(pool.queries[1]?.text).toContain("CREATE TABLE IF NOT EXISTS schema_migrations");
     expect(pool.upQueries()).toEqual([
       "CREATE TABLE IF NOT EXISTS a (id TEXT)",
       "CREATE TABLE IF NOT EXISTS b (id TEXT)"

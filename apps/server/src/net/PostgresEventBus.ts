@@ -4,7 +4,7 @@ import { Client, Pool, type QueryResult, type QueryResultRow } from "pg";
 
 import { parseServerEventFanout } from "@domino-poker/shared";
 
-import { runMigrations } from "../storage/migrations.js";
+import { runMigrations, type MigrationClient } from "../storage/migrations.js";
 import type { PgPoolOptions, PoolStats } from "../storage/PostgresStorage.js";
 import type { ServerEventBus, ServerEventFanoutMessage } from "./ServerEventBus.js";
 
@@ -20,6 +20,8 @@ interface PgPool {
     text: string,
     values?: readonly unknown[]
   ): Promise<QueryResult<T>>;
+  /** Migrācijām: transakcija un slēdzene pieder vienam savienojumam. */
+  connect(): Promise<MigrationClient>;
   end(): Promise<void>;
   readonly totalCount?: number;
   readonly idleCount?: number;

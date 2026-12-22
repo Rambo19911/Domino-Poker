@@ -38,6 +38,10 @@ class RecordingPool {
     };
   }
 
+  async connect() {
+    return { query: this.query.bind(this), release: () => undefined };
+  }
+
   async end(): Promise<void> {
     // Nothing to close in the fake pool.
   }
