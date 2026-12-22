@@ -30,6 +30,7 @@
     "cup:fill": "node scripts/cup/stack.mjs fill",
     "cup:short": "node scripts/cup/stack.mjs short",
     "cup:smoke": "node scripts/cup/smoke.mjs",
+    "update:vps": "node scripts/vps/run.mjs",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present && npm run typecheck:e2e",
     "typecheck:e2e": "tsc -p tests/e2e",
