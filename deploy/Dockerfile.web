@@ -24,6 +24,7 @@ COPY apps/admin/package.json apps/admin/
 COPY tools/simulators/package.json tools/simulators/
 COPY tools/load-test/package.json tools/load-test/
 COPY tools/bot-benchmark/package.json tools/bot-benchmark/
+COPY tools/updater/package.json tools/updater/
 
 RUN npm ci
 
