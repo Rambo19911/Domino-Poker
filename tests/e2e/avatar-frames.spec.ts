@@ -794,7 +794,8 @@ for (const size of SIZES) {
           await shoot(page, "classic-plated-board", size, language);
           await page.keyboard.press("Escape");
           await startClassicMatch(page);
-          await expect(page.locator(".nameLayer .profileTitle")).toHaveText("House Master");
+          // The bots wear titles too: the player's own seat is the one that is no `.classicSeat`.
+          await expect(page.locator(".classicProfile:not(.classicSeat .classicProfile) .nameLayer .profileTitle")).toHaveText("House Master");
           await shoot(page, "classic-plated-match", size, language);
         });
       });

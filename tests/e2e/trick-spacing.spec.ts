@@ -48,7 +48,7 @@ for (const longName of NAMES) test(`the played tiles stand at equal gaps beside 
       if (SHOTS !== undefined) await page.locator(".table").screenshot({ path: `${SHOTS}/${longName.slice(0, 4)}-${seen.length}-${row.tiles.length}.png` });
     }
     last = key;
-    await playIfMyTurn(page);
+    await playOn(page);
     await page.waitForTimeout(40);
   }
 
@@ -109,10 +109,11 @@ async function readRow(page: Page): Promise<Row> {
       const rect = element.getBoundingClientRect();
       return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
     };
-    // A tile slides in when it is played: measured where it comes to rest.
-    const moving = [...document.querySelectorAll(".table .playedTileWithLabel")].flatMap((slot) => slot.getAnimations({ subtree: true }));
-    await Promise.all(moving.map((animation) => animation.finished.catch(() => undefined)));
-    const slots = [...document.querySelectorAll(".table .playedTileWithLabel")];
+    // A tile slides in when it is played: measured where it comes to rest, the one played while another was waited for too.
+    const slotsNow = () => [...document.querySelectorAll(".table .playedTileWithLabel")];
+    const moving = () => slotsNow().flatMap((slot) => slot.getAnimations({ subtree: true })).filter((animation) => animation.playState !== "finished");
+    for (let still = moving(); still.length > 0; still = moving()) await Promise.all(still.map((animation) => animation.finished.catch(() => undefined)));
+    const slots = slotsNow();
     return {
       names: slots.map((slot) => slot.querySelector(".playedName")?.textContent ?? ""),
       tiles: slots.map((slot) => box(slot.querySelector(".dominoTile")!)),
@@ -124,7 +125,19 @@ async function readRow(page: Page): Promise<Row> {
   });
 }
 
-async function playIfMyTurn(page: Page): Promise<void> {
+/** Answers whatever the game asks: a round without such a trick is followed by the next. */
+async function playOn(page: Page): Promise<void> {
+  const next = page.getByRole("button", { name: "Continue", exact: true });
+  if (await next.isVisible().catch(() => false)) {
+    await next.click();
+    return;
+  }
+  const bidDialog = page.getByRole("dialog", { name: /How many tricks/i });
+  if (await bidDialog.isVisible().catch(() => false)) {
+    // The last to bid may not have every number to choose from.
+    await bidDialog.locator("button:not([disabled])").first().click();
+    return;
+  }
   const numberDialog = page.getByRole("dialog", { name: /Select number/i });
   if (await numberDialog.isVisible().catch(() => false)) {
     await numberDialog.getByRole("button").first().click();

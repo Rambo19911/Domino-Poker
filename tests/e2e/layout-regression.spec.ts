@@ -75,15 +75,19 @@ test.describe("the numbers beside an avatar", () => {
       await expect(page.locator(".hiddenTile")).toHaveCount(21);
       await expect(page.locator(".playerStats .dealerBadge")).toHaveCount(1);
 
-      // From the name's top to the ring's inner edge: the ring of a seat that deals or plays is thicker.
-      const names = await page.locator(".playerProfile").evaluateAll((circles) =>
-        circles.map((circle) => {
-          const box = circle.getBoundingClientRect();
-          const ring = circle.clientTop * (box.height / (circle as HTMLElement).offsetHeight);
-          return box.bottom - ring - circle.querySelector(".profileName")!.getBoundingClientRect().top;
+      // From the lowest line written on an avatar to the ring's inner edge: the ring of a seat that deals or
+      // plays is thicker. In a frame, as the bots', the line stands where it does inside the usual ring.
+      const lines = await page.locator(".playerProfileWrap").evaluateAll((avatars) =>
+        avatars.map((avatar) => {
+          const circle = avatar.querySelector<HTMLElement>(".playerProfile")!;
+          const scale = avatar.getBoundingClientRect().height / (avatar as HTMLElement).offsetHeight;
+          const ring = (avatar.classList.contains("avatarFramed") ? 2 : circle.clientTop) * scale;
+          const lowest = Math.max(...[...avatar.querySelectorAll(".profileName, .profileTitle")].map((line) => line.getBoundingClientRect().bottom));
+          return avatar.getBoundingClientRect().bottom - ring - lowest;
         })
       );
-      for (const name of names) expect(name, "the name's place in its circle").toBeCloseTo(names[0]!, 0);
+      expect(lines).toHaveLength(4);
+      for (const line of lines) expect(line, "the place of an avatar's lowest line").toBeCloseTo(lines[0]!, 0);
       expect(await seatNumbersOver(page), "as dealt").toEqual([]);
 
       // The longest words of any language, and in every seat both the sign and the multiplayer clock.
