@@ -4,10 +4,13 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import type { UseAuthUser } from "../auth/useAuthUser";
 import { readLocalStorage, writeLocalStorage } from "../safeStorage";
+import { itemOfTheme, keptTheme } from "../theme";
 import { createPlayerStore, type PlayerStore, type PlayerStoreState } from "./playerStore";
 import { SHOP_ITEMS } from "./shopTabs";
 
 export type UsePlayerStore = PlayerStoreState & Pick<PlayerStore, "load" | "buy" | "wear">;
+
+const browserTheme = (): string | undefined => itemOfTheme(keptTheme())?.id;
 
 /**
  * The store of the account that is signed in, and a new one for the next account.
@@ -17,7 +20,7 @@ export function usePlayerStore({ status, user, getToken, applyBalance }: Pick<Us
   const signedIn = status === "authenticated";
   const userId = user?.id;
   const store = useMemo(
-    () => createPlayerStore({ getToken: signedIn ? getToken : () => undefined, onBalance: applyBalance }),
+    () => createPlayerStore({ getToken: signedIn ? getToken : () => undefined, onBalance: applyBalance, browserTheme }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- another account is another store
     [signedIn, userId, getToken, applyBalance]
   );

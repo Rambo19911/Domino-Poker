@@ -45,10 +45,8 @@ export const SHOP_TABS: readonly ShopTab[] = [
   { id: "club", label: "tabClub", sections: [] }
 ];
 
-/** What the store shows. Themes are still bought in the profile. */
-export const SHOP_ITEMS: readonly StoreItem[] = STORE_CATALOG.filter(
-  (item) => item.hidden !== true && item.kind !== "theme"
-);
+/** What the store shows. */
+export const SHOP_ITEMS: readonly StoreItem[] = STORE_CATALOG.filter((item) => item.hidden !== true);
 
 export interface FilledSection extends ShopSection {
   readonly items: readonly StoreItem[];

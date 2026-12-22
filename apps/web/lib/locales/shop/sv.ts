@@ -43,6 +43,7 @@ export const sv = {
   defaultLook: "Standard",
   earnedTitle: "Intjänad titel",
   yours: "Ingår",
+  moreInStore: "Mer i butiken",
 
   aboutDefault: "Utseendet du börjar med.",
   aboutBacks: "Visas på dina nedåtvända brickor. På mobilen visar Domino Poker antal brickor istället.",

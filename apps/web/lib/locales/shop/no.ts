@@ -43,6 +43,7 @@ export const no = {
   defaultLook: "Standard",
   earnedTitle: "Opptjent tittel",
   yours: "Eies",
+  moreInStore: "Mer i butikken",
 
   aboutDefault: "Utseendet du starter med.",
   aboutBacks: "Vises på baksiden av brikkene dine. På mobil viser Domino Poker antall brikker i stedet.",

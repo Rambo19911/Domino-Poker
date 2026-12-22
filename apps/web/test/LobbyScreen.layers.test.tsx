@@ -7,6 +7,7 @@ import { cupModel } from "../lib/cup/model";
 import { useCupArena } from "../lib/cup/useCupArena";
 import type { UseCup } from "../lib/cup/useCup";
 import { getAppStrings } from "../lib/i18n";
+import { usePlayerStore } from "../lib/store/usePlayerStore";
 import { useAudioSettings } from "../lib/useAudioSettings";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
 import { WhatsNewContext } from "../lib/update/UpdateContext";
@@ -114,12 +115,14 @@ const difficultyChange = vi.fn();
 function Lobby({ status = "authenticated", withUser = true, cup = null }: Setup) {
   const audio = useAudioSettings();
   const cupArena = useCupArena();
+  const auth = authOf(status, withUser);
   return (
     <LobbyScreen
       audio={audio}
       labels={t}
       locale="en"
-      auth={authOf(status, withUser)}
+      auth={auth}
+      store={usePlayerStore(auth)}
       cup={cupOf(cup)}
       cupArena={cupArena}
       cupTable={null}
@@ -265,10 +268,18 @@ describe("the lobby's layers", () => {
     render(<Lobby status="anonymous" />);
     click(topBarButton(t.store));
     expect(shownLayers()).toEqual(["store"]);
-    const buy = document.querySelector<HTMLElement>(".storeDialog .storePriceButton");
-    if (buy === null) throw new Error("no buy button");
-    click(buy);
+    click(screen.getByRole("button", { name: "Create a free account to buy" }));
     expect(shownLayers()).toEqual(["auth"]);
+  });
+
+  it("swaps the profile for the store, at its themes, from the link under the player's own", () => {
+    render(<Lobby />);
+    click(screen.getByRole("button", { name: t.profile }));
+    click(screen.getByRole("tab", { name: t.personalization }));
+    click(screen.getByRole("button", { name: "More in the Store" }));
+    expect(shownLayers()).toEqual(["store"]);
+    expect(screen.getByRole("tab", { name: "Table" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Themes" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("closes the tasks and starts the weekly boss room from its Play", async () => {

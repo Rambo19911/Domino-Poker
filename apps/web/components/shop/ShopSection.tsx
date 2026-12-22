@@ -6,7 +6,7 @@ import type { Ref } from "react";
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { itemState, standardState, type ItemState, type Shopper } from "../../lib/store/itemState";
 import type { PlayerStoreState } from "../../lib/store/playerStore";
-import { artPath } from "../../lib/store/shopArt";
+import { cardPicture } from "../../lib/store/shopArt";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 import { ItemPanel, type ItemActions } from "./ItemPanel";
@@ -56,7 +56,7 @@ export function ShopSection({ ref, labels: t, locale, shopper, player, status, b
         <ul
           className="shopGrid"
           data-kind={kind}
-          data-pictures={items.some((item) => artPath(item.id) !== undefined) || undefined}
+          data-pictures={items.some((item) => cardPicture(kind, item) !== undefined) || undefined}
           data-millions={items.some((item) => item.price >= 1_000_000) || undefined}
           aria-busy={status === "loading"}
         >

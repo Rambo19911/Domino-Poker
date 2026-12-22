@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { AVATAR_IDS, avatarFilePath, THEME_PRICE } from "@domino-poker/shared";
+import { AVATAR_IDS, avatarFilePath } from "@domino-poker/shared";
 
 import { apiForgotPassword } from "../../lib/auth/authApi";
 import type {
@@ -16,6 +16,7 @@ import type {
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 import { prepareAvatar } from "../../lib/auth/avatarUpload";
 import { cupTexts } from "../../lib/cup/texts";
+import { Button } from "../ui/Button";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 import { TextField } from "../ui/TextField";
@@ -24,21 +25,9 @@ import { PasswordField } from "./PasswordField";
 import { StatisticsPanel } from "./StatisticsPanel";
 import type { AuthStatus } from "../../lib/auth/useAuthUser";
 import { emailLocale, type AppStrings, type Locale } from "../../lib/i18n";
-import { readLocalStorage, removeLocalStorage, writeLocalStorage } from "../../lib/safeStorage";
-import {
-  applyTheme,
-  DEFAULT_THEME,
-  isThemeId,
-  isThemeUnlocked,
-  reconcileStoredTheme,
-  startMotionFpsProbe,
-  THEME_STORAGE_KEY,
-  THEMES,
-  type ThemeId,
-  type ThemeOption
-} from "../../lib/theme";
-import { apiBuyItem, apiFetchOwned } from "../../lib/store/storeApi";
-import { CoinGif } from "../CoinGif";
+import { shopTexts } from "../../lib/store/texts";
+import type { UsePlayerStore } from "../../lib/store/usePlayerStore";
+import { itemOfTheme, THEME_IDS, themeOfItem } from "../../lib/theme";
 import { Dialog } from "../Dialog";
 
 type Tab = "login" | "register" | "profile" | "personalization" | "statistics" | "forgot";
@@ -56,12 +45,12 @@ export interface AuthDialogProps {
   readonly uploadAvatar: (blob: Blob) => Promise<AuthResult<{ user: AuthUser; avatarVersion: number }>>;
   readonly onClose: () => void;
   readonly playClick?: () => void;
-  /** Pašreizējā auth tokena lasītājs — "Statistika"/"Personalizācija" tabi to lieto. */
+  /** Pašreizējā auth tokena lasītājs — "Statistika" tabs to lieto. */
   readonly getToken: () => string | undefined;
-  /** Zelta monētu bilance (veikala pieejamība/affordability); `null`, ja anonīms/neielādēta. */
-  readonly balance: number | null;
-  /** Atjauno app bilanci pēc veikala pirkuma (serveris jau autoritatīvi debetēja). */
-  readonly onBalanceChange: (next: number) => void;
+  /** What the account has in the store, and wears. */
+  readonly store: UsePlayerStore;
+  /** Opens the store where it sells themes. */
+  readonly onOpenStore: () => void;
   /** Why the name cannot change now (the account plays in the cup); absent: it can. */
   readonly usernameLocked?: string | null;
   /** What stands under Domino Poker's statistics in the Statistics tab: another game's numbers, kept apart from them. */
@@ -298,10 +287,10 @@ export function AuthDialog(props: AuthDialogProps) {
       {tab === "personalization" && authenticated ? (
         <PersonalizationPanel
           labels={t}
+          locale={props.locale}
+          store={props.store}
           playClick={playClick}
-          getToken={props.getToken}
-          balance={props.balance}
-          onBalanceChange={props.onBalanceChange}
+          onOpenStore={props.onOpenStore}
         />
       ) : null}
 
@@ -313,153 +302,63 @@ export function AuthDialog(props: AuthDialogProps) {
   );
 }
 
-/** Tēmas cilvēklasāmais nosaukums (jaunās = EN `name`; Default = lokalizēts `labelKey`). */
-function themeName(t: AppStrings, option: ThemeOption): string {
-  return option.name ?? t[option.labelKey];
-}
-
 /**
- * Vizuālās personalizācijas panelis (Fāze 5): tēmas izvēle + veikals. Bezmaksas (Default) un
- * NOPIRKTĀS tēmas ir izvēlamas; pārējās rāda slēdzeni + cenu + "Pirkt". Īpašumtiesības nāk no
- * `/store/owned` (ledger-atvasinātas, account-bound). Pēc ielādes SASKAŅO: ja glabātā tēma nav
- * atbloķēta (anon / nepieder) → atstata uz Default. Tēmas pielietojums paliek `localStorage`.
+ * The themes the account owns, to change quickly; the store sells the others. The choice
+ * is the account's: the shell draws the page in it (`useAccountTheme`).
  */
 function PersonalizationPanel({
   labels: t,
+  locale,
+  store: { status, owned, worn, load, wear },
   playClick,
-  getToken,
-  balance,
-  onBalanceChange
+  onOpenStore
 }: {
   readonly labels: AppStrings;
+  readonly locale: Locale;
+  readonly store: UsePlayerStore;
   readonly playClick?: (() => void) | undefined;
-  readonly getToken: () => string | undefined;
-  readonly balance: number | null;
-  readonly onBalanceChange: (next: number) => void;
+  readonly onOpenStore: () => void;
 }) {
-  const [theme, setTheme] = useState<ThemeId>(() => {
-    const stored = readLocalStorage(THEME_STORAGE_KEY);
-    return isThemeId(stored) ? stored : DEFAULT_THEME;
-  });
-  const [owned, setOwned] = useState<readonly string[]>([]);
-  const [buying, setBuying] = useState<string | null>(null);
-  const [buyError, setBuyError] = useState<string | null>(null);
+  const text = shopTexts(locale);
+  const [unsaved, setUnsaved] = useState(false);
+  useEffect(() => void load(), [load]);
 
-  const selectTheme = (next: ThemeId) => {
-    if (next === theme) return;
+  const theme = themeOfItem(worn?.loadout.theme);
+  const themes = THEME_IDS.map((id) => ({ id, item: itemOfTheme(id) })).filter(({ item }) => item === undefined || owned?.includes(item.id));
+  const choose = async (itemId: string | undefined): Promise<void> => {
     playClick?.();
-    // Noklusējumam atslēgu DZĒŠAM (nav atslēgas = noklusējums; tīrāk nekā glabāt "").
-    if (next === DEFAULT_THEME) {
-      removeLocalStorage(THEME_STORAGE_KEY);
-    } else {
-      writeLocalStorage(THEME_STORAGE_KEY, next);
-    }
-    applyTheme(next);
-    setTheme(next);
-    // Fāze 5.5 (Codex) — pārbaudīt veiktspēju arī pēc tēmas maiņas tajā pašā sesijā (ne tikai
-    // sākotnējā AppShell mount). Default → zonde tūlīt atgriežas (nav animētas tēmas).
-    startMotionFpsProbe();
-  };
-
-  // Ielādē piederošās preces (UI: kuras tēmas atbloķētas) + SASKAŅO glabāto tēmu pret
-  // īpašumtiesībām caur centralizēto `reconcileStoredTheme` (tā pati loģika, ko app-shell
-  // lieto uz auth maiņu — P2). `setTheme` sinhronizē React stāvokli, ja saskaņošana atstāja Default.
-  useEffect(() => {
-    const token = getToken();
-    if (!token) return;
-    let cancelled = false;
-    void apiFetchOwned(token).then((result) => {
-      if (cancelled || !result.ok) return;
-      setOwned(result.data.owned);
-      setTheme(reconcileStoredTheme(result.data.owned));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [getToken]);
-
-  const buy = async (option: ThemeOption): Promise<void> => {
-    const token = getToken();
-    const itemId = option.itemId;
-    if (!token || itemId === undefined || buying !== null) return;
-    playClick?.();
-    setBuyError(null);
-    setBuying(itemId);
-    const result = await apiBuyItem(token, itemId);
-    setBuying(null);
-    if (!result.ok) {
-      setBuyError(
-        result.error === "insufficient_coins" ? t.themeInsufficientCoins : t.authErrorGeneric
-      );
-      return;
-    }
-    onBalanceChange(result.data.balance);
-    setOwned((prev) => (prev.includes(itemId) ? prev : [...prev, itemId]));
-    selectTheme(option.id); // pēc pirkuma uzreiz pielieto nopirkto tēmu
+    setUnsaved(false);
+    setUnsaved(!(await wear("theme", itemId)));
   };
 
   return (
     <div className="personalizationPanel">
       <p className="settingsTabDescription">{t.personalizationDescription}</p>
-      <fieldset className="themeOptions">
-        <legend className="srOnly">{t.themeLabel}</legend>
-        {THEMES.map((option) => {
-          const name = themeName(t, option);
-          if (isThemeUnlocked(option, owned)) {
-            return (
-              <label className={`themeOption ${theme === option.id ? "selected" : ""}`} key={option.id}>
-                <input
-                  type="radio"
-                  name="theme"
-                  value={option.id}
-                  checked={theme === option.id}
-                  onChange={() => selectTheme(option.id)}
-                />
-                <span className="themeOptionHead">
-                  <span className={`themeSwatch theme-${option.id}`} aria-hidden="true" />
-                  <span className="themeOptionName">{name}</span>
-                </span>
-              </label>
-            );
-          }
-          // Bloķēta (pērkama) tēma — slēdzene + cena + "Pirkt". Poga AKTĪVA, kad bilance ielādēta;
-          // ja nepietiek monētu, klikšķis → serveris 402 → lokalizēts "Nepietiek monētu" (redzama atsauksme,
-          // nevis kluss disabled). Serveris ir autoritatīvs: bilance tiek pārbaudīta un 200k debetēti atomiski.
-          const balanceLoading = balance === null;
-          return (
-            <div
-              className="themeOption themeOptionLocked"
-              key={option.id}
-              aria-label={`${name} — ${t.themeLocked}`}
-            >
-              <span className="themeOptionHead">
-                <span className={`themeSwatch theme-${option.id} locked`} aria-hidden="true" />
-                <span className="themeOptionName">{name}</span>
-              </span>
-              <span className="themeOptionBuy">
-                <span className="themePrice">
-                  <CoinGif className="themePriceCoin" />
-                  {THEME_PRICE.toLocaleString()}
-                </span>
-                <button
-                  type="button"
-                  className="themeBuyButton"
-                  aria-label={`${t.themeBuy} ${name}`}
-                  disabled={buying !== null || balanceLoading}
-                  onClick={() => void buy(option)}
-                >
-                  {t.themeBuy}
-                </button>
-              </span>
-            </div>
-          );
-        })}
-      </fieldset>
-      {buyError ? (
-        <p className="themeBuyError" role="alert">
-          {buyError}
+      {status === "failed" ? (
+        <div className="themesFailed" role="alert">
+          <p>{text("loadFailed")}</p>
+          <Button onClick={() => void load()}>{text("tryAgain")}</Button>
+        </div>
+      ) : (
+        <fieldset className="themeOptions" disabled={status === "loading"}>
+          <legend className="srOnly">{t.themeLabel}</legend>
+          {themes.map(({ id, item }) => (
+            <label className={`themeOption ${theme === id ? "selected" : ""}`} key={id}>
+              <input type="radio" name="theme" value={id} checked={theme === id} onChange={() => void choose(item?.id)} />
+              <span className={`themeSwatch theme-${id}`} aria-hidden="true" />
+              <span className="themeOptionName">{item?.name ?? text("defaultLook")}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {unsaved ? (
+        <p className="authError" role="alert">
+          {text("saveFailed")}
         </p>
       ) : null}
+      <button type="button" className="textButton themesMore" onClick={onOpenStore}>
+        {text("moreInStore")}
+      </button>
     </div>
   );
 }

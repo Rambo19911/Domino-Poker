@@ -33,7 +33,8 @@ import type { UseAuthUser } from "../lib/auth/useAuthUser";
 import { branchView, type BranchView } from "../lib/cup/branchView";
 import { cupFormat } from "../lib/cup/format";
 import { cupTexts, type CupTexts } from "../lib/cup/texts";
-import { usePlayerStore, useStoreDot } from "../lib/store/usePlayerStore";
+import type { ShopTabId } from "../lib/store/shopTabs";
+import { useStoreDot, type UsePlayerStore } from "../lib/store/usePlayerStore";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
 import { LazyClassicLobbyFace } from "./classic/hub/LazyClassicLobbyFace";
 import type { LobbyParts } from "./classic/hub/lobbyParts";
@@ -97,6 +98,7 @@ export function LobbyScreen({
   labels: t,
   locale,
   auth,
+  store,
   cup,
   cupArena,
   cupTable,
@@ -115,6 +117,8 @@ export function LobbyScreen({
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly auth: LobbyAuth;
+  /** What the account has in the store, and wears. */
+  readonly store: UsePlayerStore;
   /** The Weekly Cup as the client knows it. Nothing of it is drawn while the server has none. */
   readonly cup: UseCup;
   /** Whether the cup's layer is open, and the two ways to change that. */
@@ -135,13 +139,17 @@ export function LobbyScreen({
   readonly onLocaleChange: (locale: Locale) => void;
 }) {
   const [dialog, setDialog] = useState<LobbyDialog | null>(null);
+  const [storeTab, setStoreTab] = useState<ShopTabId>();
   const news = useUnreadNews(auth);
-  const store = usePlayerStore(auth);
   const storeDot = useStoreDot(store, auth.balance);
-  const openDialog = (next: LobbyDialog): void => {
+  /** `tab`: where in the store to open; without it, at its beginning. */
+  const openDialog = (next: LobbyDialog, tab?: ShopTabId): void => {
     audio.play("uiClick");
     if (next === "news") news.open();
-    if (next === "store") storeDot.seen();
+    if (next === "store") {
+      storeDot.seen();
+      setStoreTab(tab);
+    }
     setDialog(next);
   };
   // A dialog closes only itself: one still leaving must not close the one that replaced it.
@@ -305,6 +313,7 @@ export function LobbyScreen({
             audio={audio}
             labels={t}
             locale={locale}
+            initialTab={storeTab}
             store={store}
             user={auth.user}
             balance={auth.balance}
@@ -361,8 +370,8 @@ export function LobbyScreen({
             updateProfile={auth.updateProfile}
             uploadAvatar={auth.uploadAvatar}
             getToken={auth.getToken}
-            balance={auth.balance}
-            onBalanceChange={auth.applyBalance}
+            store={store}
+            onOpenStore={() => openDialog("store", "table")}
             usernameLocked={frozenName(cup, locale)}
             moreStatistics={moreStatistics}
             playClick={() => audio.play("uiClick")}

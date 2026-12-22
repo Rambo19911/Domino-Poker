@@ -43,6 +43,7 @@ export const it = {
   defaultLook: "Standard",
   earnedTitle: "Titolo ottenuto",
   yours: "Tuo",
+  moreInStore: "Altro nel Negozio",
 
   aboutDefault: "L'aspetto con cui inizi.",
   aboutBacks: "Sulle tue tessere coperte. Su telefono Domino Poker mostra invece il numero di tessere.",

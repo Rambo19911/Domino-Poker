@@ -43,6 +43,7 @@ export const fr = {
   defaultLook: "Classique",
   earnedTitle: "Titre obtenu",
   yours: "À vous",
+  moreInStore: "Voir plus dans la Boutique",
 
   aboutDefault: "Votre apparence de départ.",
   aboutBacks: "Sur vos tuiles face cachée. Sur mobile, Domino Poker affiche plutôt le nombre de tuiles.",

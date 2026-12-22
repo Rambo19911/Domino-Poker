@@ -107,10 +107,9 @@ test.describe("public pages and stored preferences", () => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "twilight");
     await expect(page.locator("html")).toHaveAttribute("data-glass", "on");
 
-    // Spēles saknē tiek pārbaudīts TIKAI glass, un tas nav izlaidums:
-    // `reconcileStoredTheme` anonīmam lietotājam atstata nenopirktu MAKSAS tēmu atpakaļ uz
-    // Default (`lib/theme.ts`), tāpēc `data-theme="twilight"` tur pazūd pēc `/store/owned`
-    // ielādes. Apgalvot to būtu sacīkste ar reconcile, nevis pārbaude. Bezmaksas ir tikai
+    // Spēles saknē tiek pārbaudīts TIKAI glass, un tas nav izlaidums: viesim nav savas
+    // MAKSAS tēmas, un spēle lapu pārzīmē Default (`lib/shell/useAccountTheme.ts`), tāpēc
+    // `data-theme="twilight"` tur pazūd. Apgalvot to būtu sacīkste ar to, nevis pārbaude. Bezmaksas ir tikai
     // Default, kuram bootstrap atribūtu vispār neuzliek, tāpēc stabilas tēmas signāla
     // spēles saknē nav. Glass izvēles nav piesaistītas īpašumtiesībām un paliek.
     await page.goto("/");

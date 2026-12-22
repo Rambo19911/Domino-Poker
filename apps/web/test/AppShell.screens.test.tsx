@@ -28,6 +28,9 @@ const fake = vi.hoisted(() => ({
   refresh: vi.fn(),
   setLanguage: vi.fn(),
   register: vi.fn(),
+  /** The same functions at every render, as the real hook's are. */
+  applyBalance: vi.fn(),
+  getToken: (): string | undefined => fake.auth.token ?? undefined,
   table: { kind: "none", shown: null as "seat" | "watch" | null },
   /** Who the cup's tables were last told is playing. */
   tableIdentity: undefined as string | null | undefined,
@@ -96,8 +99,8 @@ vi.mock("../lib/auth/useAuthUser", () => ({
     logout: vi.fn(),
     updateProfile: vi.fn(),
     uploadAvatar: vi.fn(),
-    applyBalance: vi.fn(),
-    getToken: () => fake.auth.token ?? undefined
+    applyBalance: fake.applyBalance,
+    getToken: fake.getToken
   })
 }));
 vi.mock("../lib/live/browserConnection", () => ({
@@ -119,7 +122,12 @@ vi.mock("../lib/cup/table/useCupTable", () => ({
   }
 }));
 vi.mock("../lib/sp/spReward", () => ({ apiSpStart: fake.spStart, apiSpComplete: fake.spComplete }));
-vi.mock("../lib/store/storeApi", () => ({ apiFetchOwned: fake.fetchOwned }));
+/** An account that has never chosen what to wear, and whose choice is saved. */
+vi.mock("../lib/store/storeApi", () => ({
+  apiFetchOwned: fake.fetchOwned,
+  apiFetchLoadout: async () => ({ ok: true, data: { loadout: {}, public: {}, saved: false } }),
+  apiSaveLoadout: async (_token: string, loadout: unknown) => ({ ok: true, data: { loadout, public: {}, saved: true } })
+}));
 
 type Props = Readonly<Record<string, unknown>>;
 /** The setup of a match against bots, as the lobby was handed it. */

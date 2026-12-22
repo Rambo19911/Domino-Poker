@@ -28,6 +28,7 @@ import { tutorialPlayerOf } from "../lib/classic/tutorial/experience";
 import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
+import { usePlayerStore, type UsePlayerStore } from "../lib/store/usePlayerStore";
 import { reloadGate, type Place } from "../lib/pwa/reloadGate";
 import { readSessionStorage, writeSessionStorage } from "../lib/safeStorage";
 import { UpdateContext, WhatsNewContext, type OfferWhatsNew } from "../lib/update/UpdateContext";
@@ -112,7 +113,8 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const cupStack = useCupStack(auth, screen === "lobby");
   const shellLocale = useLocale(auth);
   const classic = useClassicStack(loadClassicScreen);
-  useAccountTheme(auth);
+  const store = usePlayerStore(auth);
+  useAccountTheme(auth.status, store);
   const connection = useLiveConnection();
   const update = useUpdate(connection);
   const mismatch = useProtocolMismatch(connection, update.checkNow);
@@ -167,6 +169,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const drawn = renderScreen(shown, {
     audio,
     auth,
+    store,
     shellLocale,
     bots,
     rounds: selectedRoundCount,
@@ -216,6 +219,8 @@ function reloadPlace(kind: ScreenKind, mismatch: boolean): Place {
 interface ScreenProps {
   readonly audio: AudioSettings;
   readonly auth: UseAuthUser;
+  /** What the account has in the store, and wears. */
+  readonly store: UsePlayerStore;
   readonly shellLocale: ShellLocale;
   readonly bots: ShellDifficulty;
   readonly rounds: number;
@@ -328,6 +333,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       locale={app.shellLocale.locale}
       // Dekorē `register`, lai jauns konts saglabā pašreizējo valodu (sk. `useLocale`).
       auth={{ ...app.auth, register: app.shellLocale.register }}
+      store={app.store}
       cup={app.cupStack.cup}
       cupArena={app.cupStack.cupArena}
       cupTable={app.cupStack.cupTable}

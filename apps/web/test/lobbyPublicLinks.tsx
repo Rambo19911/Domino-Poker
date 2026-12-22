@@ -6,6 +6,7 @@ import type { UseAuthUser } from "../lib/auth/useAuthUser";
 import type { UseCup } from "../lib/cup/useCup";
 import { useCupArena } from "../lib/cup/useCupArena";
 import { getAppStrings, type Locale } from "../lib/i18n";
+import { usePlayerStore } from "../lib/store/usePlayerStore";
 import { useAudioSettings } from "../lib/useAudioSettings";
 
 /**
@@ -39,6 +40,7 @@ function Lobby({ locale }: { readonly locale: Locale }) {
       labels={getAppStrings(locale)}
       locale={locale}
       auth={NO_AUTH}
+      store={usePlayerStore(NO_AUTH)}
       cup={NO_CUP}
       cupArena={cupArena}
       cupTable={null}

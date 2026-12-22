@@ -9,11 +9,13 @@ import {
   DEFAULT_THEME,
   getThemeBootstrapScript,
   isThemeId,
-  isThemeUnlocked,
-  reconcileStoredTheme,
+  itemOfTheme,
+  keptTheme,
+  showTheme,
   startMotionFpsProbe,
+  THEME_IDS,
   THEME_STORAGE_KEY,
-  THEMES
+  themeOfItem
 } from "../lib/theme";
 
 afterEach(() => {
@@ -25,7 +27,7 @@ afterEach(() => {
 
 describe("theme module", () => {
   it("registers the default theme and accepts only known ids", () => {
-    expect(THEMES.some((theme) => theme.id === DEFAULT_THEME)).toBe(true);
+    expect(THEME_IDS).toContain(DEFAULT_THEME);
     expect(isThemeId("default")).toBe(true);
     expect(isThemeId("midnight")).toBe(false); // vēl nereģistrēta
     expect(isThemeId(null)).toBe(false);
@@ -46,7 +48,7 @@ describe("theme module", () => {
     const script = getThemeBootstrapScript();
     expect(script).toContain(JSON.stringify(THEME_STORAGE_KEY));
     expect(script).toContain(JSON.stringify(DEFAULT_THEME));
-    expect(script).toContain(JSON.stringify(THEMES.map((theme) => theme.id)));
+    expect(script).toContain(JSON.stringify(THEME_IDS));
     // Apvilkts try/catch (inline skripts nedrīkst mest, ja localStorage bloķēts).
     expect(script).toContain("try");
     expect(script).toContain("catch");
@@ -109,38 +111,23 @@ describe("theme module", () => {
   });
 
   it("registers the 6 purchasable themes alongside default", () => {
-    const ids = THEMES.map((theme) => theme.id);
     for (const slug of ["twilight", "rain", "pop-out", "confetti", "bubbles", "luminous"]) {
-      expect(ids).toContain(slug);
+      expect(THEME_IDS).toContain(slug);
       expect(isThemeId(slug)).toBe(true);
     }
-    expect(THEMES).toHaveLength(7);
+    expect(THEME_IDS).toHaveLength(7);
   });
 
-  it("default uses a localized labelKey + is free; paid themes use an EN name + itemId", () => {
-    for (const theme of THEMES) {
-      if (theme.id === DEFAULT_THEME) {
-        expect(theme.labelKey).toBeTruthy();
-        expect(theme.name).toBeUndefined();
-        expect(theme.free).toBe(true);
-        expect(theme.itemId).toBeUndefined();
-      } else {
-        expect(theme.name).toBeTruthy(); // EN literālis, netulkots
-        expect(theme.labelKey).toBeUndefined();
-        expect(theme.free).toBe(false);
-        expect(theme.itemId).toBe(`theme.${theme.id}`); // saite uz veikala katalogu
-      }
+  it("every theme but the default is an item of the store, and the item leads back to it", () => {
+    expect(itemOfTheme(DEFAULT_THEME)).toBeUndefined();
+    for (const id of THEME_IDS.filter((each) => each !== DEFAULT_THEME)) {
+      expect(itemOfTheme(id)).toMatchObject({ id: `theme.${id}`, kind: "theme" });
+      expect(themeOfItem(`theme.${id}`)).toBe(id);
     }
   });
 
-  // Fāze 5 — atbloķēšana pēc īpašumtiesībām (bezmaksas Default vai nopirkts itemId).
-  it("isThemeUnlocked: free Default is always unlocked; paid themes need their itemId owned", () => {
-    const def = THEMES.find((theme) => theme.id === DEFAULT_THEME);
-    const bubbles = THEMES.find((theme) => theme.id === "bubbles");
-    expect(def && isThemeUnlocked(def, [])).toBe(true); // bezmaksas → vienmēr atbloķēts
-    expect(bubbles && isThemeUnlocked(bubbles, [])).toBe(false); // nepieder → bloķēts
-    expect(bubbles && isThemeUnlocked(bubbles, ["theme.bubbles"])).toBe(true); // nopirkts
-    expect(bubbles && isThemeUnlocked(bubbles, ["theme.rain"])).toBe(false); // cita prece
+  it("no item, an item of another kind and one from a newer version are the default theme", () => {
+    for (const id of [undefined, "back.obsidian-hex", "theme.future", "rain"]) expect(themeOfItem(id)).toBe(DEFAULT_THEME);
   });
 
   // §5.1 konsekvence: katram pērkamajam slug ↔ 4 SVG faili ↔ 4 [data-theme] CSS bloki.
@@ -150,7 +137,7 @@ describe("theme module", () => {
     const selectors = [".lobbyShell", ".mpLobby", ".gameShell.spRoomBg", ".gameShell.mpRoomBg"];
     // vitest cwd = apps/web (workspace sakne) → ceļi relatīvi pret to.
     const tokensCss = readFileSync(join(process.cwd(), "styles/tokens.css"), "utf8");
-    const paidSlugs = THEMES.filter((theme) => theme.id !== DEFAULT_THEME).map((theme) => theme.id);
+    const paidSlugs = THEME_IDS.filter((id) => id !== DEFAULT_THEME);
 
     for (const slug of paidSlugs) {
       for (const screen of screens) {
@@ -174,33 +161,20 @@ describe("theme module", () => {
     }
   });
 
-  // P2 — account-bound saskaņošana: glabātā maksas tēma bez īpašumtiesībām → Default.
-  it("reconcileStoredTheme resets an unowned paid theme to Default and clears storage", () => {
-    localStorage.setItem(THEME_STORAGE_KEY, "bubbles");
-    document.documentElement.dataset.theme = "bubbles";
-
-    const effective = reconcileStoredTheme([]); // anon / nekas nepieder
-
-    expect(effective).toBe(DEFAULT_THEME);
-    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull(); // atslēga notīrīta
-    expect(document.documentElement.dataset.theme).toBeUndefined(); // atribūts noņemts
-  });
-
-  it("reconcileStoredTheme keeps a paid theme that the user owns", () => {
-    localStorage.setItem(THEME_STORAGE_KEY, "bubbles");
-    document.documentElement.dataset.theme = "bubbles";
-
-    const effective = reconcileStoredTheme(["theme.bubbles"]); // pieder
-
-    expect(effective).toBe("bubbles");
-    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("bubbles");
+  it("showTheme draws the page and keeps the theme for the next load; the default leaves nothing behind", () => {
+    showTheme("bubbles");
     expect(document.documentElement.dataset.theme).toBe("bubbles");
+    expect(keptTheme()).toBe("bubbles");
+
+    showTheme(DEFAULT_THEME);
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
   });
 
-  it("reconcileStoredTheme falls back to Default for junk/empty storage", () => {
+  it("keptTheme reads junk and nothing as the default", () => {
+    expect(keptTheme()).toBe(DEFAULT_THEME);
     localStorage.setItem(THEME_STORAGE_KEY, "not-a-theme");
-    expect(reconcileStoredTheme([])).toBe(DEFAULT_THEME);
-    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
+    expect(keptTheme()).toBe(DEFAULT_THEME);
   });
 
   // §5.2 cache-busting: katram fona asset URL ir versēts `?v=N` (citādi klienti tur

@@ -19,8 +19,8 @@ function props(overrides: Partial<AuthDialogProps> = {}): AuthDialogProps {
     updateProfile: vi.fn(),
     uploadAvatar: vi.fn(),
     getToken: vi.fn(() => "token"),
-    balance: 0,
-    onBalanceChange: vi.fn(),
+    store: { status: "ready", owned: [], worn: null, buying: null, load: vi.fn(), buy: vi.fn(), wear: vi.fn() },
+    onOpenStore: vi.fn(),
     onClose: vi.fn(),
     ...overrides
   };

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePlayerStore, useStoreDot } from "../../lib/store/usePlayerStore";
 
-const CHEAPEST = 5_000_000;
+const CHEAPEST = 200_000;
 let owned: string[];
 const getToken = () => "token-1";
 const applyBalance = vi.fn();

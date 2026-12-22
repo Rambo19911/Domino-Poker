@@ -1,95 +1,53 @@
-import type { AppStrings } from "./i18n";
-import { readLocalStorage, removeLocalStorage } from "./safeStorage";
+import { getStoreItem, THEME_SLUGS, themeItemId, type StoreItem, type ThemeSlug } from "@domino-poker/shared";
+
+import { readLocalStorage, removeLocalStorage, writeLocalStorage } from "./safeStorage";
 
 /**
  * Krāsu tēmas (vizuālā personalizācija). Tēma ir TĪRI CSS/DOM jēdziens — pielieto
  * caur `<html data-theme="<id>">`, kas pārraksta `tokens.css` tokenus; React nekas
- * uz to nereaģē. Tāpēc stāvoklis nedzīvo `AppShell`, bet ir pašpietiekams:
- * `PersonalizationPanel` (profila dialogā) lasa/raksta `localStorage` un pielieto
- * atribūtu; inline bootstrap (sk. `getThemeBootstrapScript`) to izdara pirms
- * krāsošanas (FOUC novēršana).
+ * uz to nereaģē. The choice belongs to the account (`useAccountTheme`); the browser keeps
+ * a copy, and the inline bootstrap (sk. `getThemeBootstrapScript`) draws the page
+ * in it pirms krāsošanas (FOUC novēršana).
  *
- * Pagaidām eksistē tikai noklusējuma ("Default") tēma. Jaunu pievieno: (1) bloks
- * `[data-theme="<id>"]` `tokens.css`; (2) jauns `ThemeId` + ieraksts `THEMES` šeit;
- * (3) lokalizēts `labelKey`. UI saraksts un bootstrap atjaunojas automātiski.
+ * The themes are sold in the store, so its catalogue lists and names them. Jaunu pievieno:
+ * (1) prece `store-catalog.ts`; (2) bloki `[data-theme="<id>"]` `tokens.css` un attēli.
  */
-export type ThemeId =
-  | "default"
-  | "twilight"
-  | "rain"
-  | "pop-out"
-  | "confetti"
-  | "bubbles"
-  | "luminous";
+export type ThemeId = "default" | ThemeSlug;
 
 export const DEFAULT_THEME: ThemeId = "default";
 export const THEME_STORAGE_KEY = "domino-poker-theme";
 
-interface ThemeBase {
-  readonly id: ThemeId;
-  /** Veikala kataloga prece (`theme.<slug>`); nav bezmaksas Default tēmai. */
-  readonly itemId?: string;
-  /** Bezmaksas (vienmēr pieder). Default = true; pērkamās = false. */
-  readonly free?: boolean;
-}
-
-/**
- * Tēmas nosaukums ir HIBRĪDS (diskriminēta union — tieši viens no diviem):
- * Default patur lokalizētu `labelKey`; pērkamās tēmas lieto EN literāli `name`
- * (tēmu nosaukumus NEtulkojam). Tā i18n parity netiek lauzta.
- */
-export type ThemeOption =
-  | (ThemeBase & { readonly labelKey: keyof AppStrings; readonly name?: never })
-  | (ThemeBase & { readonly name: string; readonly labelKey?: never });
-
-export const THEMES: readonly ThemeOption[] = [
-  { id: "default", labelKey: "themeDefault", free: true },
-  { id: "twilight", name: "Twilight", itemId: "theme.twilight", free: false },
-  { id: "rain", name: "Rain Drops", itemId: "theme.rain", free: false },
-  { id: "pop-out", name: "Pop Out", itemId: "theme.pop-out", free: false },
-  { id: "confetti", name: "Confetti", itemId: "theme.confetti", free: false },
-  { id: "bubbles", name: "Bubbles", itemId: "theme.bubbles", free: false },
-  { id: "luminous", name: "Luminous", itemId: "theme.luminous", free: false }
-];
+export const THEME_IDS: readonly ThemeId[] = [DEFAULT_THEME, ...THEME_SLUGS];
 
 /** Vai vērtība ir reģistrēts tēmas id (sargs pret bojātu/novecojušu localStorage). */
 export function isThemeId(value: string | null | undefined): value is ThemeId {
-  return value != null && THEMES.some((theme) => theme.id === value);
+  return THEME_IDS.some((id) => id === value);
 }
 
-/**
- * Vai tēma ir ATBLOĶĒTA (izvēlama) dotam piederošo preču (`itemId`) sarakstam: bezmaksas
- * (Default) VAI nopirkta (`itemId` ledger-atvasinātajā owned sarakstā, sk. `/store/owned`).
- * Fāze 5 — personalizācijas UI un sākuma-tēmas saskaņošana lieto ŠO, lai nesašķiras.
- */
-export function isThemeUnlocked(option: ThemeOption, ownedItemIds: readonly string[]): boolean {
-  return option.free === true || (option.itemId !== undefined && ownedItemIds.includes(option.itemId));
+/** The theme a store item is; the standard look without one, or for one this page does not know. */
+export function themeOfItem(itemId: string | undefined): ThemeId {
+  return THEME_SLUGS.find((slug) => themeItemId(slug) === itemId) ?? DEFAULT_THEME;
 }
 
-/**
- * Saskaņo GLABĀTO tēmu ar īpašumtiesībām (account-bound enforcement, P2). Ja glabātā tēma
- * nav derīga VAI nav atbloķēta dotajam owned sarakstam (anon → tukšs; nepiederoša maksas
- * tēma) → atstata uz Default (dzēš `localStorage` + noņem `data-theme`). Atgriež spēkā
- * esošo tēmu pēc saskaņošanas.
- *
- * Lieto DIVĀS vietās, lai semantika ir konsekventa: (1) `AppShell` uz katru auth identitātes
- * maiņu (login/logout/konta maiņa) — tā maksas tēma nepaliek aktīva bez īpašumtiesībām pat
- * tad, ja Personalization tabs netiek atvērts; (2) `PersonalizationPanel` pēc `/store/owned`.
- * Pre-paint bootstrap maksas tēmu pielieto optimistiski (FOUC novēršana); ŠĪ funkcija to
- * koriģē, tiklīdz īpašumtiesības ir zināmas.
- */
-export function reconcileStoredTheme(ownedItemIds: readonly string[]): ThemeId {
-  const stored = readLocalStorage(THEME_STORAGE_KEY);
-  if (isThemeId(stored)) {
-    const option = THEMES.find((theme) => theme.id === stored);
-    if (option && isThemeUnlocked(option, ownedItemIds)) {
-      return stored;
-    }
-  }
-  // Nav derīga/atbloķēta glabātā tēma → Default (notīra atslēgu + noņem atribūtu).
-  removeLocalStorage(THEME_STORAGE_KEY);
-  applyTheme(DEFAULT_THEME);
-  return DEFAULT_THEME;
+/** The store item a theme is; the standard look is none. */
+export function itemOfTheme(id: ThemeId): StoreItem | undefined {
+  return id === "default" ? undefined : getStoreItem(themeItemId(id));
+}
+
+/** The theme this browser keeps. */
+export function keptTheme(): ThemeId {
+  const kept = readLocalStorage(THEME_STORAGE_KEY);
+  return isThemeId(kept) ? kept : DEFAULT_THEME;
+}
+
+/** Draws the page in a theme and keeps it in this browser, for the next load to begin with. */
+export function showTheme(id: ThemeId): void {
+  // Noklusējumam atslēgu DZĒŠAM (nav atslēgas = noklusējums).
+  if (id === DEFAULT_THEME) removeLocalStorage(THEME_STORAGE_KEY);
+  else writeLocalStorage(THEME_STORAGE_KEY, id);
+  if ((document.documentElement.dataset.theme ?? DEFAULT_THEME) === id) return;
+  applyTheme(id);
+  startMotionFpsProbe();
 }
 
 /**
@@ -112,9 +70,9 @@ export function applyTheme(id: ThemeId): void {
  * Inline skriptā lieto neapstrādātu `localStorage` ar `try/catch` (nav React).
  */
 export function getThemeBootstrapScript(): string {
-  // Visas reģistrētās tēmas (pre-paint nevar pārbaudīt īpašumtiesības; nepiederošu glabāto
-  // tēmu pēc `/store/owned` ielādes atstata `PersonalizationPanel` reconcile uz Default).
-  const validIds = JSON.stringify(THEMES.map((theme) => theme.id));
+  // Visas reģistrētās tēmas (pre-paint nevar pārbaudīt īpašumtiesības; kad konts ir zināms,
+  // lapu pārzīmē `useAccountTheme`).
+  const validIds = JSON.stringify(THEME_IDS);
   const key = JSON.stringify(THEME_STORAGE_KEY);
   const fallback = JSON.stringify(DEFAULT_THEME);
   // Otrā try: pre-paint veiktspējas heiristika (Fāze 5.5) — vājām/reduced-motion ierīcēm uzliek

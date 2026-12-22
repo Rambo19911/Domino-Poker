@@ -1,150 +1,144 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import type { LoadoutChoice } from "@domino-poker/shared";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AuthDialog, type AuthDialogProps } from "../components/auth/AuthDialog";
+import { AuthDialog } from "../components/auth/AuthDialog";
 import type { AuthUser } from "../lib/auth/authApi";
-import { en } from "../lib/locales/en";
+import { getAppStrings, type Locale } from "../lib/i18n";
+import { usePlayerStore } from "../lib/store/usePlayerStore";
 
 const user: AuthUser = { id: "u1", username: "Rihards", avatar: "avatar-01" };
+const getToken = (): string => "test-token";
+const applyBalance = vi.fn();
+const openStore = vi.fn();
+const click = vi.fn();
 
-function makeProps(overrides: Partial<AuthDialogProps> = {}): AuthDialogProps {
-  return {
-    labels: en,
-    locale: "en",
-    status: "authenticated",
-    user,
-    register: vi.fn(),
-    login: vi.fn(),
-    logout: vi.fn(),
-    updateProfile: vi.fn(),
-    uploadAvatar: vi.fn(),
-    getToken: vi.fn(() => "test-token"),
-    balance: 1_000_000, // > THEME_PRICE → "Pirkt" pogas iespējotas
-    onBalanceChange: vi.fn(),
-    onClose: vi.fn(),
-    playClick: vi.fn(),
-    ...overrides
-  };
-}
+/** The server's side of the account. */
+let owned: string[];
+let worn: LoadoutChoice;
+let broken: "nothing" | "read" | "put";
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" }
-  });
-}
-
-/** Maršrutē `/store/owned` (GET) un `/store/buy` (POST) atbildes testa fetch mock-am. */
-function mockStoreFetch(opts: { owned?: string[]; buyStatus?: number; buyBody?: unknown }): void {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string | URL) => {
-      const u = String(url);
-      if (u.endsWith("/store/owned")) {
-        return jsonResponse({ owned: opts.owned ?? [] });
-      }
-      if (u.endsWith("/store/buy")) {
-        return jsonResponse(
-          opts.buyBody ?? { owned: true, alreadyOwned: false, balance: 0 },
-          opts.buyStatus ?? 200
-        );
-      }
-      return jsonResponse({}, 404);
-    })
+function Profile({ signedIn = true, locale = "en" }: { readonly signedIn?: boolean; readonly locale?: Locale }) {
+  const session = { status: signedIn ? "authenticated" : "anonymous", user: signedIn ? user : null } as const;
+  const store = usePlayerStore({ ...session, getToken, applyBalance });
+  return (
+    <AuthDialog
+      labels={getAppStrings(locale)}
+      locale={locale}
+      {...session}
+      register={vi.fn()}
+      login={vi.fn()}
+      logout={vi.fn()}
+      updateProfile={vi.fn()}
+      uploadAvatar={vi.fn()}
+      getToken={getToken}
+      store={store}
+      onOpenStore={openStore}
+      onClose={vi.fn()}
+      playClick={click}
+    />
   );
 }
 
-function openPersonalization(): void {
-  act(() => screen.getByRole("tab", { name: "Personalization" }).click());
+const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
+
+async function press(element: HTMLElement): Promise<void> {
+  act(() => void fireEvent.click(element));
+  await settle();
 }
 
-describe("AuthDialog — Personalization tab (theme switcher + store)", () => {
-  beforeEach(() => {
-    window.localStorage.clear();
-    delete document.documentElement.dataset.theme;
-    mockStoreFetch({ owned: [] }); // noklusējums: nekas nepieder
-  });
-  afterEach(() => {
-    cleanup();
-    delete document.documentElement.dataset.theme;
-    vi.unstubAllGlobals();
-  });
+async function openThemes(locale: Locale = "en"): Promise<void> {
+  render(<Profile locale={locale} />);
+  await press(screen.getByRole("tab", { name: getAppStrings(locale).personalization }));
+}
 
-  it("shows a Personalization tab for authenticated users with the Default theme selected", () => {
-    render(<AuthDialog {...makeProps()} />);
-    openPersonalization();
-    const radio = screen.getByRole("radio", { name: "Default" }) as HTMLInputElement;
-    expect(radio.checked).toBe(true);
-  });
+const theme = (name: string): HTMLInputElement => screen.getByRole<HTMLInputElement>("radio", { name });
+const themes = (): string[] => screen.getAllByRole<HTMLInputElement>("radio").map((radio) => `${radio.labels?.[0]?.textContent}${radio.checked ? " (on)" : ""}`);
 
-  it("does NOT show the Personalization tab for anonymous users", () => {
-    render(<AuthDialog {...makeProps({ status: "anonymous", user: null })} />);
+beforeEach(() => {
+  owned = [];
+  worn = {};
+  broken = "nothing";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init: RequestInit) => {
+      if (broken === "read") return Response.json({}, { status: 500 });
+      if (url.endsWith("/store/owned")) return Response.json({ owned });
+      if (init.method === "PUT") {
+        if (broken === "put") return Response.json({}, { status: 500 });
+        worn = (JSON.parse(String(init.body)) as { loadout: LoadoutChoice }).loadout;
+      }
+      return Response.json({ loadout: worn, public: {}, saved: true });
+    })
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  for (const mock of [applyBalance, openStore, click]) mock.mockReset();
+});
+
+describe("the themes in the profile", () => {
+  it("are not there for a guest", () => {
+    render(<Profile signedIn={false} />);
     expect(screen.queryByRole("tab", { name: "Personalization" })).toBeNull();
   });
 
-  it("selecting the default theme is a no-op (no data-theme attr, no stored key)", () => {
-    render(<AuthDialog {...makeProps()} />);
-    openPersonalization();
-    act(() => (screen.getByRole("radio", { name: "Default" }) as HTMLInputElement).click());
-    expect(document.documentElement.dataset.theme).toBeUndefined();
-    expect(window.localStorage.getItem("domino-poker-theme")).toBeNull();
+  it("are only the standard one for who owns none: nothing is sold here", async () => {
+    await openThemes();
+    expect(themes()).toEqual(["Default (on)"]);
+    expect(screen.queryByRole("button", { name: /Buy/u })).toBeNull();
   });
 
-  it("free Default is selectable; unowned purchasable themes are locked with a Buy button", () => {
-    render(<AuthDialog {...makeProps()} />);
-    openPersonalization();
-    // Default = vienīgā izvēlamā (radio); 6 pērkamās = bloķētas (nav radio), katra ar "Buy".
-    expect(screen.getByRole("radio", { name: "Default" })).toBeTruthy();
-    expect(screen.queryByRole("radio", { name: "Bubbles" })).toBeNull();
-    expect(screen.getAllByRole("button", { name: new RegExp(en.themeBuy) })).toHaveLength(6);
+  it("are the ones owned, with the one the account wears picked", async () => {
+    owned = ["theme.bubbles", "back.obsidian-hex", "theme.rain"];
+    worn = { theme: "theme.rain" };
+    await openThemes();
+    expect(themes()).toEqual(["Default", "Rain Drops (on)", "Bubbles"]);
   });
 
-  it("owned themes are selectable (no Buy button)", () => {
-    mockStoreFetch({ owned: ["theme.bubbles"] });
-    render(<AuthDialog {...makeProps()} />);
-    openPersonalization();
-    // Pēc /store/owned ielādes Bubbles kļūst par izvēlamu radio.
-    return waitFor(() => {
-      expect(screen.getByRole("radio", { name: "Bubbles" })).toBeTruthy();
-      expect(screen.getAllByRole("button", { name: new RegExp(en.themeBuy) })).toHaveLength(5);
-    });
+  it("are chosen for the account, and the rest of what is worn stays", async () => {
+    owned = ["theme.rain"];
+    worn = { frame: "frame.clockwork" };
+    await openThemes();
+    await press(theme("Rain Drops"));
+    expect(themes()).toEqual(["Default", "Rain Drops (on)"]);
+    expect(worn).toEqual({ frame: "frame.clockwork", theme: "theme.rain" });
+    expect(click).toHaveBeenCalled();
+    await press(theme("Default"));
+    expect(worn).toEqual({ frame: "frame.clockwork" });
   });
 
-  it("buying a theme unlocks it, applies it, and reports the new balance", async () => {
-    const onBalanceChange = vi.fn();
-    mockStoreFetch({ owned: [], buyBody: { owned: true, alreadyOwned: false, balance: 800_000 } });
-    render(<AuthDialog {...makeProps({ onBalanceChange })} />);
-    openPersonalization();
-
-    act(() => screen.getAllByRole("button", { name: new RegExp(en.themeBuy) })[0]?.click());
-
-    await waitFor(() => expect(onBalanceChange).toHaveBeenCalledWith(800_000));
-    // Nopirktā tēma kļūst izvēlama (radio) → kopā 2 izvēlami (Default + nopirktā).
-    await waitFor(() => expect(screen.getAllByRole("radio")).toHaveLength(2));
+  it("go back to the one before, and say so, when the choice is not saved", async () => {
+    owned = ["theme.rain"];
+    broken = "put";
+    await openThemes();
+    await press(theme("Rain Drops"));
+    expect(themes()).toEqual(["Default (on)", "Rain Drops"]);
+    expect(screen.getByRole("alert").textContent).toBe("That didn't save. Try again.");
+    broken = "nothing";
+    await press(theme("Rain Drops"));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("shows an error when the purchase is rejected for insufficient coins", async () => {
-    const onBalanceChange = vi.fn();
-    mockStoreFetch({ owned: [], buyStatus: 402, buyBody: { error: "insufficient_coins", balance: 100 } });
-    render(<AuthDialog {...makeProps({ onBalanceChange })} />);
-    openPersonalization();
-
-    act(() => screen.getAllByRole("button", { name: new RegExp(en.themeBuy) })[0]?.click());
-
-    expect((await screen.findByRole("alert")).textContent).toContain(en.themeInsufficientCoins);
-    expect(onBalanceChange).not.toHaveBeenCalled();
+  it("can be asked for again when they did not load", async () => {
+    owned = ["theme.rain"];
+    broken = "read";
+    await openThemes();
+    expect(screen.queryByRole("radio")).toBeNull();
+    broken = "nothing";
+    await press(screen.getByRole("button", { name: "Try again" }));
+    expect(themes()).toEqual(["Default (on)", "Rain Drops"]);
   });
 
-  it("reconciles: a stored unowned theme resets to Default after ownership loads", async () => {
-    window.localStorage.setItem("domino-poker-theme", "bubbles");
-    mockStoreFetch({ owned: [] }); // bubbles nepieder
-    render(<AuthDialog {...makeProps()} />);
-    openPersonalization();
-
-    await waitFor(() => {
-      expect(window.localStorage.getItem("domino-poker-theme")).toBeNull();
-      expect((screen.getByRole("radio", { name: "Default" }) as HTMLInputElement).checked).toBe(true);
-    });
+  it.each([
+    ["en", "More in the Store"],
+    ["lv", "Vairāk veikalā"]
+  ] as const)("lead to the store for more (%s)", async (locale, name) => {
+    await openThemes(locale);
+    await press(screen.getByRole("button", { name }));
+    expect(openStore).toHaveBeenCalledTimes(1);
   });
 });

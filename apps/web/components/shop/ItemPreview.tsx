@@ -1,7 +1,7 @@
 import type { StoreItem, StoreItemKind } from "@domino-poker/shared";
 import type { ComponentType } from "react";
 
-import { artPath } from "../../lib/store/shopArt";
+import { artPath, scrimStyle, themeArt } from "../../lib/store/shopArt";
 
 /** The player who looks at the store, as the others see them. */
 export interface ShopPlayer {
@@ -16,7 +16,9 @@ export interface PreviewProps {
 }
 
 /** How each kind of item looks on the player. A kind that is not here is shown by its picture. */
-const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {};
+const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {
+  theme: ThemePreview
+};
 
 export function ItemPreview({ kind, ...shown }: PreviewProps & { readonly kind: StoreItemKind }) {
   const Preview = PREVIEWS[kind] ?? PicturePreview;
@@ -24,6 +26,20 @@ export function ItemPreview({ kind, ...shown }: PreviewProps & { readonly kind: 
     <div className="shopPreview" data-kind={kind}>
       <Preview {...shown} />
     </div>
+  );
+}
+
+/** The two screens a theme changes most: the lobby, and the table with other players. */
+function ThemePreview({ item }: PreviewProps) {
+  const { lobby, table } = themeArt(item?.id);
+  return (
+    <>
+      {[lobby, table].map((screen) => (
+        <span key={screen.src} className="shopPreviewScreen" style={scrimStyle(screen)}>
+          <img className="shopPreviewArt" src={screen.src} alt="" draggable={false} />
+        </span>
+      ))}
+    </>
   );
 }
 

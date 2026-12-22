@@ -43,6 +43,7 @@ export const hu = {
   defaultLook: "Alap",
   earnedTitle: "Kiérdemelt cím",
   yours: "A tiéd",
+  moreInStore: "Továbbiak a Boltban",
 
   aboutDefault: "Ezzel a megjelenéssel indulsz.",
   aboutBacks: "A lefordított köveiden látszik. Telefonon a Domino Poker ehelyett a kövek számát mutatja.",

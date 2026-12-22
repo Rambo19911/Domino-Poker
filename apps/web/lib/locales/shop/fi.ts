@@ -43,6 +43,7 @@ export const fi = {
   defaultLook: "Oletus",
   earnedTitle: "Ansaittu arvonimi",
   yours: "Sinun",
+  moreInStore: "Lisää kaupassa",
 
   aboutDefault: "Ulkoasu, jolla aloitat.",
   aboutBacks: "Näkyy laattojesi kääntöpuolella. Puhelimella Domino Poker näyttää vain laattojen määrän.",

@@ -43,6 +43,7 @@ export const pt = {
   defaultLook: "Padrão",
   earnedTitle: "Título conquistado",
   yours: "Já é teu",
+  moreInStore: "Mais na Loja",
 
   aboutDefault: "O visual com que começas.",
   aboutBacks: "Aparece no verso das tuas peças. No telemóvel, o Domino Poker mostra antes o número de peças.",

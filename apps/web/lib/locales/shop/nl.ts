@@ -43,6 +43,7 @@ export const nl = {
   defaultLook: "Standaard",
   earnedTitle: "Verdiende titel",
   yours: "Van jou",
+  moreInStore: "Meer in de Winkel",
 
   aboutDefault: "De stijl waarmee je begint.",
   aboutBacks: "Te zien op je dichte stenen. Op een telefoon toont Domino Poker alleen het aantal stenen.",

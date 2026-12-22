@@ -54,7 +54,7 @@ export function StoreDialog({
   readonly locale: Locale;
   readonly items?: readonly StoreItem[];
   /** The tab to open on, if it is there. */
-  readonly initialTab?: ShopTabId;
+  readonly initialTab?: ShopTabId | undefined;
   readonly store: UsePlayerStore;
   /** Whose avatar and name the items are shown on; null for a guest. */
   readonly user: AuthUser | null;

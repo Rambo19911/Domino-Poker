@@ -43,6 +43,7 @@ export const lt = {
   defaultLook: "Įprastas",
   earnedTitle: "Pelnytas titulas",
   yours: "Tavo",
+  moreInStore: "Daugiau parduotuvėje",
 
   aboutDefault: "Išvaizda, su kuria pradedi.",
   aboutBacks: "Rodoma ant tavo užverstų kauliukų. Telefone Domino Poker vietoj to rodo kauliukų skaičių.",

@@ -12,6 +12,7 @@ import type { UseCup } from "../lib/cup/useCup";
 import { getAppStrings } from "../lib/i18n";
 import { LOGO_SRC } from "../lib/site";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
+import { usePlayerStore } from "../lib/store/usePlayerStore";
 import { useAudioSettings } from "../lib/useAudioSettings";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
 
@@ -78,12 +79,14 @@ function settingUp(target: number = CLASSIC_CONFIG.target.default, busy = false,
 function Lobby({ classic, status = "anonymous" }: { readonly classic: LobbyClassic | null; readonly status?: "authenticated" | "anonymous" }) {
   const audio = useAudioSettings();
   const cupArena = useCupArena();
+  const auth = authOf(status);
   return (
     <LobbyScreen
       audio={audio}
       labels={t}
       locale="en"
-      auth={authOf(status)}
+      auth={auth}
+      store={usePlayerStore(auth)}
       cup={NO_CUP}
       cupArena={cupArena}
       cupTable={null}

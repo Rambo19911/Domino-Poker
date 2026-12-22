@@ -43,6 +43,7 @@ export const pl = {
   defaultLook: "Domyślny",
   earnedTitle: "Zdobyty tytuł",
   yours: "Twoje",
+  moreInStore: "Więcej w Sklepie",
 
   aboutDefault: "Wygląd, z którym zaczynasz.",
   aboutBacks: "Na Twoich zakrytych kostkach. Na telefonie Domino Poker pokazuje zamiast tego ich liczbę.",

@@ -43,6 +43,7 @@ export const ro = {
   defaultLook: "Implicit",
   earnedTitle: "Titlu câștigat",
   yours: "Al tău",
+  moreInStore: "Mai multe în Magazin",
 
   aboutDefault: "Aspectul cu care începi.",
   aboutBacks: "Apare pe piesele tale cu fața în jos. Pe telefon, Domino Poker arată doar numărul de piese.",

@@ -43,6 +43,7 @@ export const lv = {
   defaultLook: "Standarta",
   earnedTitle: "Nopelnītais tituls",
   yours: "Tev pieder",
+  moreInStore: "Vairāk veikalā",
 
   aboutDefault: "Izskats, ar kuru sāc.",
   aboutBacks: "Redzams uz taviem aizklātajiem kauliņiem. Telefonā Domino Poker tā vietā rāda kauliņu skaitu.",

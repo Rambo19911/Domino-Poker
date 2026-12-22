@@ -2,7 +2,7 @@ import type { StoreItem, StoreItemKind } from "@domino-poker/shared";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
 import type { ItemState } from "../../lib/store/itemState";
-import { artPath, COIN_PICTURE } from "../../lib/store/shopArt";
+import { cardPicture, COIN_PICTURE, scrimStyle } from "../../lib/store/shopArt";
 import { shopTexts } from "../../lib/store/texts";
 import { formatNumber } from "../../lib/text/format";
 
@@ -21,14 +21,14 @@ export function ShopCard({ labels: t, locale, kind, item, state, picked, onPick 
   readonly onPick: () => void;
 }) {
   const text = shopTexts(locale);
-  const picture = item === null ? undefined : artPath(item.id);
+  const picture = cardPicture(kind, item);
   const name = item === null ? standardName(kind, locale) : item.name;
   const owned = state.kind === "owned" || state.kind === "ownedToWear" || state.kind === "worn";
   return (
     <li>
       <button type="button" className="shopCard" data-kind={kind} data-state={state.kind} aria-pressed={picked} onClick={onPick}>
-        <span className="shopCardArt">
-          {picture === undefined ? <span className="shopCardWord" aria-hidden="true">{name}</span> : <img src={picture} alt="" loading="lazy" draggable={false} />}
+        <span className="shopCardArt" style={scrimStyle(picture)}>
+          {picture === undefined ? <span className="shopCardWord" aria-hidden="true">{name}</span> : <img src={picture.src} alt="" loading="lazy" draggable={false} />}
           {state.kind === "worn" ? <Mark path={CHECK} /> : null}
           {state.kind === "locked" ? <Mark path={LOCK} /> : null}
         </span>

@@ -43,6 +43,7 @@ export const uk = {
   defaultLook: "Стандарт",
   earnedTitle: "Здобутий титул",
   yours: "Ваше",
+  moreInStore: "Більше в Магазині",
 
   aboutDefault: "Вигляд, з яким ви починаєте.",
   aboutBacks: "Видно на ваших закритих кістках. На телефоні Domino Poker натомість показує їхню кількість.",

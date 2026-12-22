@@ -264,6 +264,15 @@
   height: auto;
 }
 
+/* A theme is a whole screen: it fills the card. */
+.shopCard[data-kind="theme"] .shopCardArt img {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  aspect-ratio: 1536 / 791;
+  object-fit: cover;
+}
+
 .shopCardWord {
   display: -webkit-box;
   padding: 0 14px;
@@ -361,6 +370,56 @@
   width: 100%;
   max-width: none;
   height: auto;
+}
+
+/* As dark as the game draws it. In the same cell as the picture and not positioned, so that the outline and the marks stay over it. */
+.shopPreviewScreen {
+  display: grid;
+  min-height: 0;
+}
+
+.shopCard[data-kind="theme"] .shopCardArt > img,
+.shopPreviewScreen > img {
+  grid-area: 1 / 1;
+}
+
+.shopCard[data-kind="theme"] .shopCardArt::after,
+.shopPreviewScreen::after {
+  grid-area: 1 / 1;
+  place-self: stretch;
+  border-radius: inherit;
+  background: rgb(var(--overlay-rgb) / var(--scrim));
+  content: "";
+}
+
+/* A dark theme still has an edge on the dark window. */
+.shopPreview[data-kind="theme"] .shopPreviewArt,
+.shopCard[data-kind="theme"] .shopCardArt img {
+  outline: 1px solid rgb(var(--text-primary-rgb) / 0.13);
+  outline-offset: -1px;
+}
+
+/* Two screens, one over the other. In a low window they give way to the button under them. */
+.shopPreview[data-kind="theme"] {
+  flex: 0 1 auto;
+  grid-template: repeat(2, minmax(0, 1fr)) / 100%;
+  gap: 8px;
+  place-content: stretch;
+  aspect-ratio: 20 / 21;
+  background: none;
+}
+
+.shopPreviewScreen,
+.shopPreviewScreen > img {
+  border-radius: inherit;
+}
+
+.shopPreview[data-kind="theme"] .shopPreviewArt {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
 }
 
 .shopPreviewPlayer {
@@ -584,7 +643,7 @@
     --shop-cell: 76px;
   }
 
-  .shopGrid[data-kind="banner"],
+  .shopGrid:is([data-kind="banner"], [data-kind="theme"]),
   .shopGrid:not([data-pictures]) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -638,6 +697,11 @@
   .shopCard[data-state="worn"] .shopCardArt {
     outline: 2px solid var(--primary);
     outline-offset: 1px;
+  }
+
+  /* Two wide pictures side by side: inside, or the outlines of the worn and the picked one touch. */
+  .shopCard:is([data-kind="banner"], [data-kind="theme"]):is([aria-pressed="true"], [data-state="worn"]) .shopCardArt {
+    outline-offset: -2px;
   }
 
   .shopCard:focus-visible {
@@ -772,6 +836,10 @@
 
   .shopPreviewArt {
     height: 60px;
+  }
+
+  .shopPreview[data-kind="theme"] {
+    gap: 3px;
   }
 
   .shopPreviewPlayer:not([data-alone]),

@@ -263,63 +263,21 @@
   padding: 0;
   border: 0;
   /* `<fieldset>` noklusētais `min-width: min-content` neļauj sarauties → režģis pārplūstu
-     pāri dialogam (mobilajā Buy pogas aiz malas). `0` ļauj 1fr kolonnām sarauties. */
+     pāri dialogam. `0` ļauj 1fr kolonnām sarauties. */
   min-width: 0;
 }
-/* Mobilajā joprojām paturam 2 tēmas rindā (kolonnā), bet padarām tās kompaktākas, lai labi sader. */
-@media (max-width: 480px) {
-  .themeOptions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .themeOption {
-    padding: 8px 6px;
-    gap: 6px;
-    min-height: 58px;
-  }
-  .themeOptionHead {
-    gap: 6px;
-  }
-  .themeSwatch {
-    width: 20px;
-    height: 20px;
-  }
-  .themeOptionName {
-    font-size: 12px;
-  }
-  .themeOptionBuy {
-    gap: 4px;
-    justify-content: space-between;
-  }
-  .themePrice {
-    font-size: 11px;
-    gap: 2px;
-  }
-  .themeBuyButton {
-    padding: 4px 8px;
-    font-size: 11px;
-  }
-}
-/* Karte = klikšķināms label; natīvais radio paslēpts, bet fokusējams (tastatūra).
-   Vertikāla: galvene (swatch+nosaukums) augšā, pirkšanas rinda (cena+poga) apakšā. */
+/* Karte = klikšķināms label; natīvais radio paslēpts, bet fokusējams (tastatūra). */
 .themeOption {
   position: relative;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
   min-height: 64px;
   padding: 12px;
   border: 2px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--dialog-surface);
   cursor: pointer;
-}
-.themeOptionHead {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
 }
 .themeOption.selected {
   border-color: var(--primary);
@@ -363,53 +321,36 @@
 .themeSwatch.theme-confetti { background: linear-gradient(135deg, #262626 55%, #c0c4cc 55%); }
 .themeSwatch.theme-luminous { background: linear-gradient(135deg, #1a1a1a 55%, #c0f6d2 55%); }
 
-/* Bloķēta (pērkama) tēma: galvene (swatch+nosaukums) + pirkšanas rinda (cena + "Pirkt"). */
-.themeOptionLocked {
-  cursor: default;
+.themesFailed {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
 }
-.themeOptionBuy {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap; /* ļoti šaurā kartē "Pirkt" aplaužas zem cenas, nevis pārplūst */
+.themesFailed p {
+  margin: 0;
 }
-.themeSwatch.locked {
-  opacity: 0.5;
+.themesMore {
+  align-self: center;
 }
-.themePrice {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--coin);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.themePriceCoin {
-  width: 1.1em;
-  height: 1.1em;
-}
-.themeBuyButton {
-  cursor: pointer;
-  border: 1px solid rgb(var(--primary-rgb) / 0.6);
-  border-radius: var(--radius-sm);
-  background: rgb(var(--primary-rgb) / 0.15);
-  color: var(--text-primary);
-  padding: 6px 14px;
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-  flex: 0 0 auto;
-}
-.themeBuyButton:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.themeBuyError {
-  margin: 8px 0 0;
-  color: var(--error);
-  font-size: 13px;
+/* Mobilajā joprojām 2 tēmas rindā, tikai kompaktākas. */
+@media (max-width: 480px) {
+  .themeOptions {
+    gap: 8px;
+  }
+  .themeOption {
+    gap: 8px;
+    min-height: 52px;
+    padding: 8px;
+  }
+  .themeSwatch {
+    width: 20px;
+    height: 20px;
+  }
+  /* The window is drawn smaller here, and small bold letters run together. */
+  .themeOptionName,
+  .themesMore {
+    font-weight: 500;
+  }
 }
 
 /* ---- Statistika (Fāze 5) — pašu rakstītas mazas diagrammas, token-krāsas, BEZ

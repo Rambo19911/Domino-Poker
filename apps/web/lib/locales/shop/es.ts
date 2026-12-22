@@ -43,6 +43,7 @@ export const es = {
   defaultLook: "Estándar",
   earnedTitle: "Título ganado",
   yours: "Tuyo",
+  moreInStore: "Más en la Tienda",
 
   aboutDefault: "El aspecto con el que empiezas.",
   aboutBacks: "Se ve en tus fichas boca abajo. En teléfonos, Domino Poker muestra solo el número de fichas.",

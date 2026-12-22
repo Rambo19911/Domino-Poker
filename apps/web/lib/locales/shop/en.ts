@@ -42,6 +42,7 @@ export const en = {
   defaultLook: "Default",
   earnedTitle: "Earned title",
   yours: "Yours",
+  moreInStore: "More in the Store",
 
   aboutDefault: "The look you start with.",
   aboutBacks: "Shown on your face-down tiles. On a phone Domino Poker shows a tile count instead.",

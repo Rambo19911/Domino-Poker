@@ -1,11 +1,14 @@
 // @vitest-environment happy-dom
 import { STORE_CATALOG, type LoadoutChoice, type StoreItem } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StoreDialog } from "../../components/StoreDialog";
 import { getAppStrings, type Locale } from "../../lib/i18n";
+import { themeArt } from "../../lib/store/shopArt";
 import type { ShopTabId } from "../../lib/store/shopTabs";
 import { usePlayerStore } from "../../lib/store/usePlayerStore";
 import type { AudioSettings } from "../../lib/useAudioSettings";
@@ -136,10 +139,16 @@ afterEach(() => {
 });
 
 describe("the store today", () => {
-  it("shows the balance and one tab, the advisor's, with The Sage in it", async () => {
+  it("shows the balance and opens on the six themes, after the standard look", async () => {
     const dialog = await store({ balance: 5_000 });
     expect(within(dialog).getByLabelText("Gold balance: 5000")).toBeTruthy();
-    expect(names(within(dialog).getAllByRole("tab"))).toEqual(["Advisor"]);
+    expect(names(tabs("Store"))).toEqual(["Table", "Advisor"]);
+    expect(names(tabs("Table"))).toEqual(["Themes"]);
+    expect(cards()).toEqual(["DefaultEquippedYours", ...["Twilight", "Rain Drops", "Pop Out", "Confetti", "Bubbles", "Luminous"].map((name) => `${name}200,000`)]);
+  });
+
+  it("has The Sage on the advisor's tab", async () => {
+    await store({ initialTab: "advisor" });
     expect(within(screen.getByRole("tabpanel", { name: "Advisor" })).getByRole("img", { name: "The Sage" })).toBeTruthy();
     expect(screen.queryByRole("complementary")).toBeNull();
   });
@@ -150,12 +159,12 @@ describe("the store today", () => {
 
   it("speaks the player's language", async () => {
     await store({ locale: "lv" });
-    expect(names(tabs("Veikals"))).toEqual(["Padomnieks"]);
+    expect(names(tabs("Veikals"))).toEqual(["Galds", "Padomnieks"]);
   });
 
   it("still sells The Sage from its card", async () => {
     coins = 6_000_000;
-    const buy = (await store()).querySelector<HTMLElement>(".storePriceButton");
+    const buy = (await store({ initialTab: "advisor" })).querySelector<HTMLElement>(".storePriceButton");
     if (buy === null) throw new Error("no buy button");
     await click(buy);
     expect(purchases).toEqual(["bot.supportHuman"]);
@@ -189,7 +198,7 @@ describe("the store with every item of the catalogue", () => {
 
   it("opens on the first tab when the one asked for is not there", async () => {
     await store({ initialTab: "club" });
-    expect(screen.getByRole("tab", { name: "Advisor" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Table" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("shows the items of the section picked, and a tab's first section each time the tab is picked", async () => {
@@ -376,6 +385,56 @@ describe("an item in the panel", () => {
     expect(shown.querySelector(".shopPreviewPlayer img")?.getAttribute("src")).toContain("avatar-01");
     await click(button("Create a free account to buy"));
     expect(login).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a theme", () => {
+  /** The pictures of its lobby and of its table. */
+  const pictures = (shown: HTMLElement) => [...shown.querySelectorAll(".shopPreview img")].map((image) => image.getAttribute("src"));
+  const files = (folder: string, type: string): string[] => ["lobby", "mp-room"].map((name) => `/assets/backgrounds/${folder}${name}.${type}?v=1`);
+
+  it("is shown as the lobby and the table it makes, without the player", async () => {
+    const shown = await item("Table", "Themes", "Rain Drops");
+    expect(pictures(shown)).toEqual(files("themes/rain/poster/", "jpg"));
+    expect(card("Rain Drops").querySelector("img")?.getAttribute("src")).toBe(files("themes/rain/poster/", "jpg")[0]);
+    expect(shown.textContent).toContain("The background of the lobby and the table. Only you see it.");
+    await click(card("Default"));
+    expect(pictures(panel())).toEqual(files("", "svg"));
+  });
+
+  it("has the pictures the page itself is drawn with, and is as dark", () => {
+    const tokens = readFileSync(join(process.cwd(), "styles/tokens.css"), "utf8");
+    /** The dark layer over a screen, in the rule with this selector. */
+    const scrim = (selector: string): number => Number(tokens.split(`\n${selector} {`)[1]?.split("}")[0]?.match(/--scrim: ([\d.]+);/u)?.[1]);
+    for (const id of [undefined, ...STORE_CATALOG.filter(({ kind }) => kind === "theme").map((theme) => theme.id)]) {
+      const { lobby, table } = themeArt(id);
+      const theme = `[data-theme="${id?.replace("theme.", "")}"]`;
+      expect(tokens, id).toContain(`url("${lobby.src}")`);
+      expect(tokens, id).toContain(`url("${table.src}")`);
+      expect(lobby.scrim, `${id}, lobby`).toBe(scrim(id === undefined ? ":root" : `${theme} .lobbyShell`));
+      expect(table.scrim, `${id}, table`).toBe(scrim(id === undefined ? ":root" : `${theme} .gameShell.mpRoomBg`));
+    }
+  });
+
+  it("is drawn with its own dark layer, the standard look with none, whatever the page wears", async () => {
+    const layers = (shown: HTMLElement) => [...shown.querySelectorAll<HTMLElement>(".shopPreviewScreen")].map((screen) => screen.style.getPropertyValue("--scrim"));
+    const layer = (name: string) => card(name).querySelector<HTMLElement>(".shopCardArt")?.style.getPropertyValue("--scrim");
+    expect(layers(await item("Table", "Themes", "Twilight"))).toEqual(["0.58", "0.55"]);
+    expect(layer("Twilight")).toBe("0.58");
+    await click(card("Default"));
+    expect(layers(panel())).toEqual(["0", "0"]);
+    expect(layer("Default")).toBe("0");
+  });
+
+  it("is bought, and then put on by its button", async () => {
+    coins = 250_000;
+    await item("Table", "Themes", "Rain Drops");
+    await click(button("Buy · 200,000"));
+    await click(button("Confirm · 200,000"));
+    expect(purchases).toEqual(["theme.rain"]);
+    expect(worn).toEqual({});
+    await click(button("Equip"));
+    expect(worn).toEqual({ theme: "theme.rain" });
   });
 });
 

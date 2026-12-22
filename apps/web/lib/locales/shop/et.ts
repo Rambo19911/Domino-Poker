@@ -43,6 +43,7 @@ export const et = {
   defaultLook: "Vaikimisi",
   earnedTitle: "Teenitud tiitel",
   yours: "Sinu oma",
+  moreInStore: "Rohkem poes",
 
   aboutDefault: "Välimus, millega alustad.",
   aboutBacks: "Nähtav sinu kinnistel kividel. Telefonis näitab Domino Poker selle asemel kivide arvu.",

@@ -43,6 +43,7 @@ export const sk = {
   defaultLook: "Základný",
   earnedTitle: "Získaný titul",
   yours: "Vaše",
+  moreInStore: "Viac v Obchode",
 
   aboutDefault: "Vzhľad, s ktorým začínate.",
   aboutBacks: "Zobrazuje sa na rube vašich kameňov. Na mobile Domino Poker namiesto toho ukáže ich počet.",

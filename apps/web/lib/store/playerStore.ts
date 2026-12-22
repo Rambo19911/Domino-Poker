@@ -35,9 +35,11 @@ export type BuyOutcome = "bought" | "owned" | "insufficient" | "failed" | "busy"
 const NOTHING_KNOWN: PlayerStoreState = { status: "loading", owned: null, worn: null, buying: null };
 const GUEST: PlayerStoreState = { status: "ready", owned: [], worn: { loadout: {}, public: {}, saved: false }, buying: null };
 
-export function createPlayerStore({ getToken, onBalance }: {
+export function createPlayerStore({ getToken, onBalance, browserTheme }: {
   readonly getToken: () => string | undefined;
   readonly onBalance: (balance: number) => void;
+  /** Id of the theme this browser keeps, from before accounts kept it. */
+  readonly browserTheme: () => string | undefined;
 }): PlayerStore {
   // One store belongs to one account: a choice still waiting must not be saved for the next one.
   const token = getToken();
@@ -63,9 +65,13 @@ export function createPlayerStore({ getToken, onBalance }: {
     const before = changes;
     const [owned, worn] = await Promise.all([apiFetchOwned(known), apiFetchLoadout(known)]);
     if (before !== changes) return read(known);
-    if (worn.ok) confirmed = worn.data;
     const nowOwned = owned.ok ? owned.data.owned : state.owned;
+    const theme = browserTheme();
+    const toMove = worn.ok && !worn.data.saved && theme !== undefined && nowOwned?.includes(theme) === true;
+    if (worn.ok) confirmed = toMove ? { ...worn.data, loadout: { ...worn.data.loadout, theme } } : worn.data;
     set({ owned: nowOwned, worn: shown(), status: nowOwned !== null && confirmed !== null ? "ready" : "failed" });
+    // The account has never chosen: what the browser kept is its first choice. Not saved, it is still worn here and asked for again with the next look.
+    if (toMove && confirmed !== null && wanted === null) void choose(known, confirmed.loadout);
   };
 
   /** One request at a time, and of the choices made meanwhile only the last: the server ends with it. */
@@ -82,6 +88,15 @@ export function createPlayerStore({ getToken, onBalance }: {
     }
     set({ worn: shown() });
     return saved;
+  };
+
+  const choose = (known: string, choice: LoadoutChoice): Promise<boolean> => {
+    wanted = choice;
+    set({ worn: shown() });
+    saving ??= save(known).finally(() => {
+      saving = null;
+    });
+    return saving;
   };
 
   return {
@@ -113,12 +128,7 @@ export function createPlayerStore({ getToken, onBalance }: {
       const now = shown();
       if (token === undefined || now === null) return Promise.resolve(false);
       const { [place]: _before, ...others } = now.loadout;
-      wanted = itemId === undefined ? others : { ...others, [place]: itemId };
-      set({ worn: shown() });
-      saving ??= save(token).finally(() => {
-        saving = null;
-      });
-      return saving;
+      return choose(token, itemId === undefined ? others : { ...others, [place]: itemId });
     }
   };
 }

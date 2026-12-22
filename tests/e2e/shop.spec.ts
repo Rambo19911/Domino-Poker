@@ -24,9 +24,11 @@ interface Account {
   balance: number;
   owned: string[];
   loadout: Record<string, string>;
+  /** Whether the player has ever chosen what to wear. */
+  saved: boolean;
 }
 
-const newAccount = (balance = BALANCE): Account => ({ balance, owned: [], loadout: {} });
+const newAccount = (balance = BALANCE): Account => ({ balance, owned: [], loadout: {}, saved: false });
 
 interface Setup {
   readonly language?: string;
@@ -40,6 +42,15 @@ async function openStore(
   size: { readonly width: number; readonly height: number },
   { language = "en", account = newAccount(), wholeCatalogue = false }: Setup = {}
 ): Promise<Locator> {
+  await openLobby(page, size, { language, account, wholeCatalogue });
+  return enterStore(page);
+}
+
+async function openLobby(
+  page: Page,
+  size: { readonly width: number; readonly height: number },
+  { language = "en", account = newAccount(), wholeCatalogue = false }: Setup = {}
+): Promise<void> {
   await page.setViewportSize({ width: size.width, height: size.height });
   await page.addInitScript(() => window.localStorage.setItem("domino-poker-auth-token", "shop-e2e-token"));
   if (wholeCatalogue) await page.route(/\.js(\?|$)/u, sellEverything);
@@ -57,7 +68,6 @@ async function openStore(
     }
   );
   await page.goto("/");
-  return enterStore(page);
 }
 
 async function enterStore(page: Page): Promise<Locator> {
@@ -98,9 +108,10 @@ function answerOf(request: Request, account: Account, language: string): unknown
       return { owned: true, alreadyOwned: false, balance: account.balance };
     case "PUT /store/loadout":
       account.loadout = body?.loadout ?? {};
+      account.saved = true;
       return { loadout: account.loadout, public: {}, saved: true };
     case "GET /store/loadout":
-      return { loadout: account.loadout, public: {}, saved: true };
+      return { loadout: account.loadout, public: {}, saved: account.saved };
     default:
       return undefined;
   }
@@ -114,7 +125,7 @@ function cutOff(dialog: Locator): Promise<string[]> {
     const edge = element.getBoundingClientRect();
     return [...element.querySelectorAll<HTMLElement>("h2, button, img, span, p")].flatMap((part) => {
       // The card's other side is turned away, and what is for a screen reader alone is not drawn.
-      if (part.closest('[aria-hidden="true"]') !== null && part.tagName !== "IMG") return [];
+      if ((part.closest('[aria-hidden="true"]') !== null && part.tagName !== "IMG") || part.clientWidth === 1) return [];
       const box = part.getBoundingClientRect();
       const outside = box.left < edge.left - 1 || box.right > edge.right + 1 || box.top < edge.top - 1 || box.bottom > edge.bottom + 1;
       const clipped = part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflowX !== "visible";
@@ -139,7 +150,11 @@ for (const size of SIZES) {
 
         await expect(dialog.locator(".coinBalance")).toBeInViewport({ ratio: 1 });
         await expect(dialog.locator(".coinBalance")).toHaveAttribute("aria-label", new RegExp(`${BALANCE}$`, "u"));
-        await expect(dialog.getByRole("tab")).toHaveText([language === "lv" ? "Padomnieks" : "Advisor"]);
+        await expect(dialog.getByRole("tab")).toHaveText(language === "lv" ? ["Galds", "Padomnieks", "Tēmas"] : ["Table", "Advisor", "Themes"]);
+        await expect(dialog.locator(".shopCard").last()).toBeInViewport({ ratio: 1 });
+        expect(await cutOff(dialog)).toEqual([]);
+
+        await pickTab(dialog, language === "lv" ? "Padomnieks" : "Advisor");
         await expect(dialog.locator(".storePriceButton")).toBeInViewport({ ratio: 1 });
         const card = await dialog.locator(".storeCard").evaluate((element) => element.getBoundingClientRect().width);
         const wide = size.width === PHONE.width ? 80 : 160;
@@ -154,10 +169,10 @@ for (const size of SIZES) {
       const close = dialog.getByRole("button", { name: "Close" });
       await expect(close).toBeFocused();
       await page.keyboard.press("Tab");
-      await expect(dialog.getByRole("tab", { name: "Advisor" })).toBeFocused();
+      await expect(dialog.getByRole("tab", { name: "Table" })).toBeFocused();
       await page.keyboard.press("Shift+Tab");
       await page.keyboard.press("Shift+Tab");
-      await expect(dialog.locator(".storeCard :focus")).toHaveCount(1);
+      await expect(dialog.locator(".shopBody :focus")).toHaveCount(1);
       await page.keyboard.press("Tab");
       await expect(close).toBeFocused();
       await page.keyboard.press("Escape");
@@ -179,7 +194,7 @@ test("an item is bought and worn, and is still worn after a reload", async ({ pa
   // The second half of a double click neither buys again nor wears.
   await panel(dialog).getByRole("button", { name: "Buy · 20,000" }).dblclick();
   await expect(panel(dialog).getByRole("button", { name: "Equip", exact: true })).toBeEnabled();
-  expect(account).toEqual({ balance: BALANCE - 20_000, owned: ["back.obsidian-hex"], loadout: {} });
+  expect(account).toEqual({ balance: BALANCE - 20_000, owned: ["back.obsidian-hex"], loadout: {}, saved: false });
   await panel(dialog).getByRole("button", { name: "Equip", exact: true }).click();
   await expect(panel(dialog).getByRole("button", { name: "Equipped" })).toBeDisabled();
   await expect.poll(() => account.loadout).toEqual({ back: "back.obsidian-hex" });
@@ -207,6 +222,56 @@ test("a dear item is not bought by a double click", async ({ page }) => {
   await panel(dialog).getByRole("button", { name: "Confirm · 450,000" }).click();
   await expect(panel(dialog).getByRole("button", { name: "Equip", exact: true })).toBeFocused();
   expect(account.owned).toEqual(["back.crimson-deco"]);
+});
+
+test.describe("a theme", () => {
+  const theme = (page: Page) => page.locator("html");
+  const RAIN = "rain";
+
+  test("changes the page behind the store, and is on the account's other device too", async ({ page, browser }) => {
+    const account: Account = { ...newAccount(), owned: ["theme.rain"], saved: true };
+    const dialog = await openStore(page, SIZES[0], { account });
+    await card(dialog, "Rain Drops").click();
+    await panel(dialog).getByRole("button", { name: "Equip", exact: true }).click();
+    await expect(theme(page)).toHaveAttribute("data-theme", RAIN);
+    await expect.poll(() => account.loadout).toEqual({ theme: "theme.rain" });
+
+    const other = await browser.newContext();
+    const phone = await other.newPage();
+    await openLobby(phone, PHONE, { account });
+    await expect(theme(phone)).toHaveAttribute("data-theme", RAIN);
+    await other.close();
+  });
+
+  test("that the browser kept from before moves to the account", async ({ page }) => {
+    const account: Account = { ...newAccount(), owned: ["theme.rain"] };
+    await page.addInitScript(() => window.localStorage.setItem("domino-poker-theme", "rain"));
+    await openLobby(page, SIZES[1], { account });
+    await expect.poll(() => account).toMatchObject({ loadout: { theme: "theme.rain" }, saved: true });
+    await expect(theme(page)).toHaveAttribute("data-theme", RAIN);
+  });
+
+  test("is changed in the profile, which leads to the others in the store", async ({ page }) => {
+    const account: Account = { ...newAccount(), owned: ["theme.rain"], saved: true };
+    await openLobby(page, PHONE, { account });
+    await page.locator(".lobbyProfile").first().click();
+    const profile = page.locator(".authDialog");
+    await profile.getByRole("tab", { name: "Personalization" }).click();
+    await profile.getByText("Rain Drops").click();
+    await expect(theme(page)).toHaveAttribute("data-theme", RAIN);
+    await profile.getByRole("button", { name: "More in the Store" }).click();
+    await expect(page.locator(".storeDialog").getByRole("tab", { name: "Themes" })).toHaveAttribute("aria-selected", "true");
+    await expect(profile).toHaveCount(0);
+  });
+
+  for (const size of SIZES) {
+    test(`is bought without scrolling its panel (${size.width}x${size.height})`, async ({ page }) => {
+      const dialog = await openStore(page, size);
+      await card(dialog, "Twilight").click();
+      await expect(panel(dialog).getByRole("button", { name: "Buy · 200,000" })).toBeInViewport({ ratio: 1 });
+      expect(await panel(dialog).evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
+    });
+  }
 });
 
 test.describe("on a phone the items are small", () => {

@@ -14,9 +14,9 @@ describe("the store's tabs", () => {
     expect(places).toEqual(expect.arrayContaining([...new Set(STORE_CATALOG.map((item) => item.kind))]));
   });
 
-  it("show only what is on sale here today: the advisor", () => {
-    expect(outline(SHOP_ITEMS)).toEqual(["advisor: bot_assistant"]);
-    expect(SHOP_ITEMS.map((item) => item.name)).toEqual(["The Sage"]);
+  it("show only what is on sale today: the themes and the advisor", () => {
+    expect(outline(SHOP_ITEMS)).toEqual(["table: theme", "advisor: bot_assistant"]);
+    expect(SHOP_ITEMS.map((item) => item.name)).toEqual(["Twilight", "Rain Drops", "Pop Out", "Confetti", "Bubbles", "Luminous", "The Sage"]);
   });
 
   it("keep their order and leave out a tab or a section without items", () => {

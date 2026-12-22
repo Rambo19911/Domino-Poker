@@ -14,7 +14,7 @@ let held: (() => void)[] | null;
 
 const balances = vi.fn();
 let token: string | undefined;
-const account = () => createPlayerStore({ getToken: () => token, onBalance: balances });
+const account = () => createPlayerStore({ getToken: () => token, onBalance: balances, browserTheme: () => undefined });
 
 const view = () => ({ loadout: worn, public: {}, saved: true });
 const letGo = async (): Promise<void> => {
