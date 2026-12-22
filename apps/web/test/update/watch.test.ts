@@ -68,6 +68,14 @@ describe("stageAt", () => {
     expect(stageAt(run({ type: "restart", at: T }, ready), T).kind).toBe("updating");
   });
 
+  it("counts the updating from its first word, however often it is told of it", () => {
+    for (const again of [answer(MIN, "8.4", { phase: "ready", left: 0 }), { type: "restart", at: MIN } as const]) {
+      const watch = run(answer(0, "8.4", { phase: "ready", left: 0 }), again);
+      expect(stageAt(watch, WATCH.giveUpMs - 1).kind).toBe("updating");
+      expect(stageAt(watch, WATCH.giveUpMs).kind).toBe("none");
+    }
+  });
+
   it("ends the countdown when the notice is taken back", () => {
     expect(stageAt(run(counting, answer(T + MIN)), T + MIN)).toEqual({ kind: "none" });
   });
@@ -87,6 +95,17 @@ describe("msToChange", () => {
     expect(msToChange(run(counting), T + MIN)).toBe(9 * MIN);
     expect(msToChange(run(ready), T + 1_000)).toBe(WATCH.giveUpMs - 1_000);
     expect(msToChange(run({ type: "told", at: T, version: "8.5" }), T + 1_000)).toBe(WATCH.updatedMs - 1_000);
+  });
+});
+
+describe("at the very instant of a change", () => {
+  it("waits for the change after it, not for the one that is there", () => {
+    expect(msToChange(run(counting), T + 10 * MIN)).toBe(WATCH.giveUpMs);
+  });
+
+  it("asks as soon after a deadline just past as after one just reached", () => {
+    const stage = { kind: "countdown", version: "8.5", deadline: T } as const;
+    expect(nextAskDelay({ visible: true, stage, now: T + 40 })).toBe(WATCH.afterDeadlineMs);
   });
 });
 

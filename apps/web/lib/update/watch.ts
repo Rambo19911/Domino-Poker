@@ -103,6 +103,5 @@ const MARKS = [1, 5, 10] as const;
 
 /** The minutes last told of a countdown that appeared with `firstMs` left, now that `leftMs` are. */
 export function announcedMinutes(firstMs: number, leftMs: number): number {
-  const reached = MARKS.find((mark) => leftMs <= mark * 60_000 && firstMs > mark * 60_000);
-  return reached ?? Math.ceil(firstMs / 60_000);
+  return Math.min(Math.ceil(firstMs / 60_000), ...MARKS.filter((mark) => leftMs <= mark * 60_000));
 }
