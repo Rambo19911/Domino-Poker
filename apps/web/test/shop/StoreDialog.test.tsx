@@ -726,6 +726,21 @@ describe("the vault", () => {
     act(() => setUniformTiles(false));
   });
 
+  it("tells what a set gives while its tiles are shown, in the place of the bar or the trophy", async () => {
+    await store();
+    const given = () => screen.getByRole("dialog").querySelector(".vaultReward")?.textContent;
+    const [doubles, , all] = sets();
+    expect(given()).toBeUndefined();
+    await click(doubles!);
+    expect(given()).toBe("“Lord of Doubles” title");
+    expect(screen.getByRole("dialog").querySelector(".vaultBar")).toBeNull();
+    await click(all!);
+    expect(given()).toBe("Master Vault back and trophy");
+    await click(all!);
+    expect(given()).toBeUndefined();
+    expect(screen.getByRole("dialog").querySelector(".vaultBar")).not.toBeNull();
+  });
+
   it("forges the next level: the tile, the count and the sets change at once, and the tile stays picked", async () => {
     owned = engraved(["6-6"], 1);
     await store();
