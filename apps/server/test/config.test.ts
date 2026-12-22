@@ -36,6 +36,14 @@ const translationDefaults = {
   rateLimitPerMinute: 30
 };
 
+const updateDefaults = {
+  dir: undefined,
+  countdownMs: 600_000,
+  emergencyMs: 120_000,
+  nightHour: 4,
+  timeZone: "Europe/Riga"
+};
+
 describe("loadServerConfig", () => {
   it("uses defaults when env values are missing", () => {
     expect(loadServerConfig({}, missingEnvPath)).toEqual({
@@ -51,6 +59,7 @@ describe("loadServerConfig", () => {
       trustProxy: false,
       cupMode: "off",
       classicMode: "off",
+      update: updateDefaults,
       email: {
         resendApiKey: undefined,
         from: undefined,
@@ -85,6 +94,7 @@ describe("loadServerConfig", () => {
       trustProxy: false,
       cupMode: "off",
       classicMode: "off",
+      update: updateDefaults,
       email: {
         resendApiKey: undefined,
         from: undefined,
@@ -302,6 +312,23 @@ describe("loadServerConfig", () => {
     expect(loadServerConfig({ CLASSIC_MODE: "" }, missingEnvPath).classicMode).toBe("off");
     expect(loadServerConfig({ CUP_MODE: "on" }, missingEnvPath).classicMode).toBe("off");
     expect(() => loadServerConfig({ CLASSIC_MODE: "yes" }, missingEnvPath)).toThrow('CLASSIC_MODE must be "off" or "on".');
+  });
+
+  it("reads the update service's directory and times", () => {
+    const env = { UPDATE_DIR: " /opt/domino-poker/update ", UPDATE_COUNTDOWN_MS: "60000", UPDATE_EMERGENCY_MS: "5000", UPDATE_NIGHT_HOUR: "0", UPDATE_TIME_ZONE: "America/New_York" };
+    expect(loadServerConfig(env, missingEnvPath).update).toEqual({
+      dir: "/opt/domino-poker/update",
+      countdownMs: 60_000,
+      emergencyMs: 5_000,
+      nightHour: 0,
+      timeZone: "America/New_York"
+    });
+  });
+
+  it("refuses an hour no clock shows and a time zone nobody knows, at the start and not at night", () => {
+    expect(loadServerConfig({ UPDATE_NIGHT_HOUR: "23" }, missingEnvPath).update.nightHour).toBe(23);
+    expect(() => loadServerConfig({ UPDATE_NIGHT_HOUR: "24" }, missingEnvPath)).toThrow("UPDATE_NIGHT_HOUR must be an integer from 0 to 23.");
+    expect(() => loadServerConfig({ UPDATE_TIME_ZONE: "Europe/Rigga" }, missingEnvPath)).toThrow("UPDATE_TIME_ZONE must be a time zone, such as Europe/Riga.");
   });
 
   it("reads configurable PostgreSQL pool limits", () => {

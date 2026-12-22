@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import process from "node:process";
 
+import type { UpdateTimes } from "./update/updatePolicy.js";
+
 const DEFAULT_HTTP_PORT = 4000;
 const DEFAULT_DATABASE_URL = "./data/dev.sqlite";
 const DEFAULT_SERVER_HOST = "0.0.0.0";
@@ -37,6 +39,11 @@ const DEFAULT_ADMIN_WEB_ORIGIN = "http://localhost:3001";
 const DEFAULT_LEADERBOARD_SIZE = 100;
 const DEFAULT_LEADERBOARD_MIN_GAMES = 10;
 const DEFAULT_LEADERBOARD_REFRESH_MS = 30_000;
+// The update service: how long people are told, and when a game that does not end is counted down.
+const DEFAULT_UPDATE_COUNTDOWN_MS = 10 * 60_000;
+const DEFAULT_UPDATE_EMERGENCY_MS = 2 * 60_000;
+const DEFAULT_UPDATE_NIGHT_HOUR = 4;
+const DEFAULT_UPDATE_TIME_ZONE = "Europe/Riga";
 /**
  * Apakšējā robeža `TRICK_PAUSE_MS`: web klients aiztur pabeigto triku 1500 ms
  * (`useTrickFreeze` TRICK_FREEZE_MS) — ja serveris turpinātu ātrāk, nākamais
@@ -121,6 +128,8 @@ export interface ServerConfig {
    * attached, no reconcile loop runs and no Classic row is ever written. On needs PostgreSQL.
    */
   classicMode: ClassicMode;
+  /** The central update service (`UPDATE_*`). */
+  update: UpdateConfig;
   /** Paroles atjaunošanas e-pasta konfigurācija (Fāze 5). */
   email: EmailConfig;
   /** Admin paneļa konfigurācija (admin-panel-plan.md, Fāze 0). */
@@ -143,6 +152,15 @@ export interface AdminConfig {
   readonly email: string | undefined;
   /** Admin web CORS atļauto izcelšu saraksts (`ADMIN_WEB_ORIGIN`, ar komatu atdalīts). */
   readonly webOrigins: readonly string[];
+}
+
+/**
+ * The update service. Without `dir` it sleeps: nothing is read or written there,
+ * no game is ever refused and nobody is told anything.
+ */
+export interface UpdateConfig extends UpdateTimes {
+  /** Where the updater and this server leave each other files (`UPDATE_DIR`). */
+  readonly dir: string | undefined;
 }
 
 export interface TranslationConfig {
@@ -255,6 +273,7 @@ export function loadServerConfig(
     trustProxy: readBool(env.TRUST_PROXY ?? fileEnv.TRUST_PROXY),
     cupMode: readMode("CUP_MODE", env.CUP_MODE ?? fileEnv.CUP_MODE),
     classicMode: readMode("CLASSIC_MODE", env.CLASSIC_MODE ?? fileEnv.CLASSIC_MODE),
+    update: readUpdateConfig({ ...fileEnv, ...definedOf(env) }),
     email: {
       resendApiKey: readOptional(env.RESEND_API_KEY ?? fileEnv.RESEND_API_KEY),
       from: readOptional(env.EMAIL_FROM ?? fileEnv.EMAIL_FROM),
@@ -292,6 +311,38 @@ function readAdminOrigins(value: string | undefined): readonly string[] {
     .split(",")
     .map((origin) => origin.trim())
     .filter((origin) => origin.length > 0);
+}
+
+function definedOf(env: EnvValues): EnvValues {
+  return Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined));
+}
+
+function readUpdateConfig(env: EnvValues): UpdateConfig {
+  return {
+    dir: readOptional(env.UPDATE_DIR),
+    countdownMs: readPositiveInt("UPDATE_COUNTDOWN_MS", env.UPDATE_COUNTDOWN_MS, DEFAULT_UPDATE_COUNTDOWN_MS),
+    emergencyMs: readPositiveInt("UPDATE_EMERGENCY_MS", env.UPDATE_EMERGENCY_MS, DEFAULT_UPDATE_EMERGENCY_MS),
+    nightHour: readHour("UPDATE_NIGHT_HOUR", env.UPDATE_NIGHT_HOUR, DEFAULT_UPDATE_NIGHT_HOUR),
+    timeZone: readTimeZone("UPDATE_TIME_ZONE", env.UPDATE_TIME_ZONE, DEFAULT_UPDATE_TIME_ZONE)
+  };
+}
+
+function readHour(name: string, value: string | undefined, fallback: number): number {
+  const hour = Number(readNonEmpty(value, String(fallback)));
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) {
+    throw new Error(`${name} must be an integer from 0 to 23.`);
+  }
+  return hour;
+}
+
+function readTimeZone(name: string, value: string | undefined, fallback: string): string {
+  const timeZone = readNonEmpty(value, fallback);
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone });
+    return timeZone;
+  } catch {
+    throw new Error(`${name} must be a time zone, such as ${fallback}.`);
+  }
 }
 
 /** Būla karogs no env: `true`/`1` (case-insensitive) → `true`; viss cits → `false`. */
