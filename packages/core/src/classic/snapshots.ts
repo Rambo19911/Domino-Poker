@@ -1,3 +1,4 @@
+import { chargedTile, type RevealedTile } from "../reveal";
 import type {
   ClassicState,
   Hand,
@@ -8,6 +9,7 @@ import type {
   RoundGain,
   RoundOverPhase,
   Seat,
+  Tile,
   Totals
 } from "./types";
 
@@ -24,6 +26,10 @@ export interface ClassicPlayingView {
   readonly passesInRow: PassesInRow;
   readonly lead: Seat;
   readonly passedOn: PassedOn;
+  /** Tiles Lightning turned up that are still in a hand; everyone sees them. Missing when there are none. */
+  readonly revealed?: readonly RevealedTile<Tile>[] | undefined;
+  /** The seat's own charged tile (Lightning). As secret as `hand`: a spectator gets neither. */
+  readonly chargedTile?: Tile | undefined;
 }
 
 /**
@@ -41,11 +47,13 @@ export interface ClassicPlayerSnapshot {
 }
 
 export function classicPlayerSnapshot(state: ClassicState, seat: Seat): ClassicPlayerSnapshot {
-  const { target, round, turnId, totals, gains, phase } = state;
+  const { target, round, turnId, totals, gains, phase, lightning } = state;
   if (phase.kind !== "playing") {
     return { seat, target, round, turnId, totals, gains, phase };
   }
   const { hands, line, turn, passesInRow, lead, passedOn } = phase;
+  const revealed = lightning?.revealed ?? [];
+  const charged = lightning && chargedTile(lightning, seat);
   return {
     seat,
     target,
@@ -61,7 +69,9 @@ export function classicPlayerSnapshot(state: ClassicState, seat: Seat): ClassicP
       turn,
       passesInRow,
       lead,
-      passedOn
+      passedOn,
+      ...(revealed.length > 0 ? { revealed } : {}),
+      ...(charged ? { chargedTile: charged } : {})
     }
   };
 }

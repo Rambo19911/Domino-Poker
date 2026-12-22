@@ -1,3 +1,4 @@
+import type { TileRevealed } from "../reveal";
 import type { DominoTile, GamePhase } from "../types";
 import type { MultiplayerPlayerState, MultiplayerTurnState } from "./types";
 
@@ -18,7 +19,8 @@ export const multiplayerEventTypes = [
   "AUTO_MOVE_FALLBACK"
 ] as const;
 
-export type MultiplayerEventType = (typeof multiplayerEventTypes)[number];
+/** Told only in a game somebody owns Lightning in. */
+export type MultiplayerEventType = (typeof multiplayerEventTypes)[number] | TileRevealed["type"];
 
 interface MultiplayerEventBase<TType extends MultiplayerEventType> {
   readonly type: TType;
@@ -42,6 +44,9 @@ export interface MoveAcceptedEvent extends MultiplayerEventBase<"MOVE_ACCEPTED">
   readonly tile: DominoTile;
   readonly declaredNumber?: number | undefined;
 }
+
+/** Follows the `MOVE_ACCEPTED` that played a charged tile, before the trick or the round ends. */
+export interface TileRevealedEvent extends MultiplayerEventBase<"TILE_REVEALED">, TileRevealed {}
 
 export interface TurnTimeoutEvent extends MultiplayerEventBase<"TURN_TIMEOUT"> {
   readonly turnId: string;
@@ -120,6 +125,7 @@ export type MultiplayerEvent =
   | TurnStartedEvent
   | BidAcceptedEvent
   | MoveAcceptedEvent
+  | TileRevealedEvent
   | TurnTimeoutEvent
   | TrickCompletedEvent
   | RoundResultEvent

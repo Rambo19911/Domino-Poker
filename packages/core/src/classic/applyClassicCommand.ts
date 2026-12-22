@@ -1,5 +1,6 @@
 import { tileEquals } from "../dominoTile";
 import { shuffleMultiplayerDominoSet } from "../multiplayer/determinism";
+import { chargeHands, clearLightning, createLightning, strike } from "../reveal";
 import { normalMove } from "./bot/normal";
 import { classicBotView } from "./bot/view";
 import { CLASSIC_CONFIG } from "./config";
@@ -42,20 +43,24 @@ interface Step {
 }
 
 /** Spēles daļa, kas pāriet no raunda uz raundu. */
-type Scores = Pick<ClassicState, "seed" | "target" | "totals" | "turnId" | "gains">;
+type Scores = Pick<ClassicState, "seed" | "target" | "totals" | "turnId" | "gains" | "lightning">;
 
 export function startClassicMatch(setup: unknown): ClassicStartResult {
   const parsed = parseClassicSetup(setup);
   if (parsed === undefined) {
     return {
       ok: false,
-      errors: [error("invalid_setup", "A match needs a non-empty seed and a target from 50 to 300 in steps of 50.")]
+      errors: [error("invalid_setup", "A match needs a non-empty seed and a target from 50 to 300 in steps of 50; Lightning, if given, a non-empty seed and different seats from 0 to 3.")]
     };
   }
-  const scores: Scores = { ...parsed, totals: [0, 0, 0, 0], turnId: 0, gains: [] };
+  const { lightning: owners, ...rules } = parsed;
+  // How many rounds there will be nobody knows, so every charge comes in the first.
+  const lightning = createLightning(owners, 1);
+  const scores: Scores = { ...rules, totals: [0, 0, 0, 0], turnId: 0, gains: [], ...(lightning ? { lightning } : {}) };
   const opening = beginRound(scores, 1, holderOfOpening);
   const { state, events } = playOpening(opening);
-  return { ok: true, state, events };
+  // Charged only now, so the 6-6 the core lays itself is never the charged tile.
+  return { ok: true, state: chargeRound(state), events };
 }
 
 export function applyClassicCommand(state: ClassicState, input: unknown): ClassicResult {
@@ -82,7 +87,16 @@ function applyNextRound(state: ClassicState): ClassicResult {
     return reject(state, "wrong_phase", "NEXT_ROUND is only allowed between rounds.");
   }
   const lead = state.phase.nextLead;
-  return accept(beginRound(state, state.round + 1, () => lead));
+  const next = beginRound(state, state.round + 1, () => lead);
+  return accept({ ...next, state: chargeRound(next.state) });
+}
+
+/** Lightning charges a tile of the hands as they are now. */
+function chargeRound(state: ClassicState): ClassicState {
+  const { lightning, phase, round } = state;
+  return lightning === undefined || phase.kind !== "playing"
+    ? state
+    : { ...state, lightning: chargeHands(lightning, round, phase.hands) };
 }
 
 /** Gājienu drīkst tikai tas, kura kārta (R5), un tikai šim gājienam (`turnId`). */
@@ -180,15 +194,18 @@ function commitPlay(
   const hand = phase.hands[seat].filter((t) => !tileEquals(t, play.tile));
   const hands: [Hand, Hand, Hand, Hand] = [...phase.hands];
   hands[seat] = hand;
+  const struck = state.lightning && strike(state.lightning, { round: state.round, seat, tile: play.tile }, hands);
+  const played = struck ? { ...state, lightning: struck.lightning } : state;
   const events: readonly ClassicEvent[] = [
     ...earlier,
-    { type: "PLAYED", seat, tile: play.tile, end: play.end, source }
+    { type: "PLAYED", seat, tile: play.tile, end: play.end, source },
+    ...(struck?.hit ? [struck.hit] : [])
   ];
   const next: PlayingPhase = { ...phase, hands, line: placeTile(phase.line, play, seat), passesInRow: 0 };
   if (hand.length === 0) {
-    return finishRound(state, next, { kind: "out", winner: seat, gain: roundGain(hands, seat), hands, line: next.line }, events);
+    return finishRound(played, next, { kind: "out", winner: seat, gain: roundGain(hands, seat), hands, line: next.line }, events);
   }
-  return advance(state, next, events);
+  return advance(played, next, events);
 }
 
 /** Kārta pāriet nākamajam (R5); ja viņam nav ko likt, kodols izlaiž viņa vietā (R7). */
@@ -221,16 +238,17 @@ function finishRound(
 ): Step {
   const totals = addGain(state.totals, result);
   const gains = [...state.gains, gainOf(state.round, result)];
+  const over = state.lightning ? { ...state, lightning: clearLightning(state.lightning) } : state;
   const events: readonly ClassicEvent[] = [...earlier, { type: "ROUND_ENDED", round: state.round, result, totals }];
   if (totals.some((total) => total >= state.target)) {
     const standings = classicStandings(totals, gains, phase.lead);
     return {
-      state: { ...state, totals, gains, phase: { kind: "matchOver", result, standings } },
+      state: { ...over, totals, gains, phase: { kind: "matchOver", result, standings } },
       events: [...events, { type: "MATCH_ENDED", standings, totals }]
     };
   }
   return {
-    state: { ...state, totals, gains, phase: { kind: "roundOver", result, nextLead: nextLeadAfter(phase.lead, result) } },
+    state: { ...over, totals, gains, phase: { kind: "roundOver", result, nextLead: nextLeadAfter(phase.lead, result) } },
     events
   };
 }

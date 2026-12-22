@@ -1,3 +1,4 @@
+import type { LightningState } from "../reveal";
 import type { GamePhase, GameState } from "../types";
 import type { MultiplayerGameSetup } from "./gameSetup";
 
@@ -39,6 +40,8 @@ export interface MultiplayerGameState {
   readonly players: readonly MultiplayerPlayerState[];
   readonly currentTurn?: MultiplayerTurnState | undefined;
   readonly eventSeq: number;
+  /** Missing in a game nobody owns Lightning in. */
+  readonly lightning?: LightningState | undefined;
 }
 
 export function createInitialMultiplayerGameState(

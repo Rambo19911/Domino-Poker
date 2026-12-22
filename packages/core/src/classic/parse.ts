@@ -1,3 +1,4 @@
+import { parseLightningSetup } from "../reveal";
 import { CLASSIC_CONFIG } from "./config";
 import { SEATS } from "./seats";
 import type { ClassicCommand, ClassicSetup, End, Pip, Seat, Tile } from "./types";
@@ -54,7 +55,15 @@ function isTarget(value: unknown): value is number {
 export function parseClassicSetup(input: unknown): ClassicSetup | undefined {
   const seed = field(input, "seed");
   const target = field(input, "target");
-  return typeof seed === "string" && seed.length > 0 && isTarget(target) ? { seed, target } : undefined;
+  if (typeof seed !== "string" || seed.length === 0 || !isTarget(target)) {
+    return undefined;
+  }
+  const owners = field(input, "lightning");
+  if (owners === undefined) {
+    return { seed, target };
+  }
+  const lightning = parseLightningSetup(owners);
+  return lightning === undefined ? undefined : { seed, target, lightning };
 }
 
 /** Komanda ar tikai zināmajiem laukiem; `undefined`, ja tā nav derīga. */

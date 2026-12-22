@@ -1,3 +1,4 @@
+import type { LightningSetup, LightningState, TileRevealed } from "../reveal";
 import type { DominoTile } from "../types";
 
 /**
@@ -134,12 +135,16 @@ export interface ClassicState {
   readonly phase: ClassicPhase;
   /** Katra raunda ieguvums secībā: R12 neizšķirta izšķiršanai un rezultāta tabulai. */
   readonly gains: readonly RoundGain[];
+  /** Missing in a match nobody owns Lightning in. */
+  readonly lightning?: LightningState<Tile> | undefined;
 }
 
 /** Spēles sākuma iestatījumi. Tie paši dati vajadzīgi `replayClassic`. */
 export interface ClassicSetup {
   readonly seed: string;
   readonly target: number;
+  /** The people who own Lightning. The core does not know who is a bot: the caller names people only. */
+  readonly lightning?: LightningSetup | undefined;
 }
 
 export type ClassicCommand =
@@ -165,6 +170,8 @@ export type ClassicEvent =
       readonly end: End;
       readonly source: PlaySource;
     }
+  /** Follows the `PLAYED` of a charged tile, before any pass or the end of the round. */
+  | TileRevealed<Tile>
   | { readonly type: "PASSED"; readonly seat: Seat }
   | {
       readonly type: "ROUND_ENDED";

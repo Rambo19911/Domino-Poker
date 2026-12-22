@@ -1,4 +1,6 @@
 import { completeTrick, getWinner, makeBid, playTile, startNextRound } from "../gameState";
+import { parseLightningSetup, type LightningSetup } from "../reveal";
+import type { DominoTile, GameState } from "../types";
 import { autoMove } from "./autoMove";
 import { legalBids } from "./legalBids";
 import type { MultiplayerCommand } from "./commands";
@@ -13,6 +15,7 @@ import {
   applyPlayerResume,
   applyTimeoutInactivity
 } from "./inactivity";
+import { chargeRound, startLightning, strikeByMove } from "./lightning";
 import {
   createInitialMultiplayerGameState,
   type MultiplayerActionType,
@@ -356,16 +359,18 @@ function applyAutoMoveAfterTimeout(
         ? { declaredNumber: move.declaredNumber }
         : {})
     };
+    const struck = strikeAfterMove(state, moveResult.state, move.tile, moveEventSeq);
 
     if (!moveResult.trickComplete) {
       return ok(
         {
           ...state,
+          ...struck.patch,
           coreState: moveResult.state,
           currentTurn: undefined,
-          eventSeq: moveEventSeq
+          eventSeq: struck.eventSeq
         },
-        [...timeoutEvents, moveEvent]
+        [...timeoutEvents, moveEvent, ...struck.events]
       );
     }
 
@@ -387,10 +392,11 @@ function applyAutoMoveAfterTimeout(
       };
     }
 
-    const trickEventSeq = moveEventSeq + 1;
+    const trickEventSeq = struck.eventSeq + 1;
     return ok(
       {
         ...state,
+        ...struck.patch,
         coreState: completedTrickState,
         currentTurn: undefined,
         eventSeq: trickEventSeq
@@ -398,6 +404,7 @@ function applyAutoMoveAfterTimeout(
       [
         ...timeoutEvents,
         moveEvent,
+        ...struck.events,
         {
           type: "TRICK_COMPLETED",
           gameId: state.gameId,
@@ -572,10 +579,33 @@ function applyStartNextRound(
       ...state,
       coreState: nextCoreState,
       currentTurn: undefined,
-      eventSeq
+      eventSeq,
+      ...(state.lightning ? { lightning: chargeRound(state.lightning, nextCoreState) } : {})
     },
     events
   );
+}
+
+/** What Lightning adds to a move: nothing at all in a game without it. `eventSeq` is the last one used so far. */
+function strikeAfterMove(
+  state: MultiplayerGameState,
+  afterMove: GameState,
+  tile: DominoTile,
+  moveEventSeq: number
+): {
+  readonly patch: Pick<MultiplayerGameState, "lightning">;
+  readonly events: readonly MultiplayerEvent[];
+  readonly eventSeq: number;
+} {
+  if (state.lightning === undefined) {
+    return { patch: {}, events: [], eventSeq: moveEventSeq };
+  }
+  const { lightning, hit } = strikeByMove(state.lightning, state.coreState, afterMove, tile);
+  if (hit === undefined) {
+    return { patch: { lightning }, events: [], eventSeq: moveEventSeq };
+  }
+  const eventSeq = moveEventSeq + 1;
+  return { patch: { lightning }, events: [{ ...hit, gameId: state.gameId, eventSeq }], eventSeq };
 }
 
 function applySubmitMove(
@@ -611,6 +641,7 @@ function applySubmitMove(
 
     const moveEventSeq = state.eventSeq + 1;
     const stateWithActivity = applyPlayerActivity(state, command.playerId);
+    const struck = strikeAfterMove(state, moveResult.state, command.tile, moveEventSeq);
     if (moveResult.trickComplete) {
       const completedTrickState = completeTrick(moveResult.state);
       const winnerIndex =
@@ -630,10 +661,11 @@ function applySubmitMove(
         };
       }
 
-      const trickEventSeq = moveEventSeq + 1;
+      const trickEventSeq = struck.eventSeq + 1;
       return ok(
         {
           ...stateWithActivity,
+          ...struck.patch,
           coreState: completedTrickState,
           currentTurn: undefined,
           eventSeq: trickEventSeq
@@ -650,6 +682,7 @@ function applySubmitMove(
               ? { declaredNumber: command.declaredNumber }
               : {})
           },
+          ...struck.events,
           {
             type: "TRICK_COMPLETED",
             gameId: state.gameId,
@@ -663,9 +696,10 @@ function applySubmitMove(
     return ok(
       {
         ...stateWithActivity,
+        ...struck.patch,
         coreState: moveResult.state,
         currentTurn: undefined,
-        eventSeq: moveEventSeq
+        eventSeq: struck.eventSeq
       },
       [
         {
@@ -678,7 +712,8 @@ function applySubmitMove(
           ...(command.declaredNumber !== undefined
             ? { declaredNumber: command.declaredNumber }
             : {})
-        }
+        },
+        ...struck.events
       ]
     );
   } catch (error) {
@@ -756,10 +791,24 @@ function applyCreateGame(
       turnDurationMs: command.turnDurationMs,
       dealerIndex: command.dealerIndex
     });
-    return ok(createInitialMultiplayerGameState(setup), []);
+    const lightning = startLightning(lightningOwners(command.lightning, setup.state), setup.state);
+    return ok({ ...createInitialMultiplayerGameState(setup), ...(lightning ? { lightning } : {}) }, []);
   } catch (error) {
     return fail(undefined, "create_game_failed", getErrorMessage(error));
   }
+}
+
+/** The owners as the command names them. Lightning is for people: a bot's seat is refused. */
+function lightningOwners(input: LightningSetup | undefined, state: GameState): LightningSetup | undefined {
+  if (input === undefined) return undefined;
+  const setup = parseLightningSetup(input);
+  if (setup === undefined) {
+    throw new Error("Lightning needs a non-empty seed and different seats from 0 to 3.");
+  }
+  if (setup.seats.some((seat) => state.players[seat]?.isAI !== false)) {
+    throw new Error("Lightning can only belong to a person's seat.");
+  }
+  return setup;
 }
 
 function validateTurnAction(

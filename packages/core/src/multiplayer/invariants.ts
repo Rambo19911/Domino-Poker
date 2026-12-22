@@ -1,5 +1,7 @@
 import { tileKey } from "../dominoTile";
+import { lightningViolations } from "../reveal";
 import type { DominoTile, GameState } from "../types";
+import { handsOf } from "./lightning";
 import type { MultiplayerGameState } from "./types";
 
 export class MultiplayerInvariantError extends Error {
@@ -38,6 +40,9 @@ export function getInvariantViolations(
   collectIndexViolations(state.coreState, violations);
   collectTurnViolations(state, violations);
   collectTileViolations(state.coreState, violations);
+  if (state.lightning !== undefined) {
+    violations.push(...lightningViolations(state.lightning, handsOf(state.coreState)));
+  }
 
   return violations;
 }

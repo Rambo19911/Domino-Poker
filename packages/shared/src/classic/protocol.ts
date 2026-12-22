@@ -263,10 +263,11 @@ const tableView = z.object({
 
 export type ClassicTableView = z.infer<typeof tableView>;
 
-/** The engine's events, as it says them: none of them holds a hand still in play. */
+/** The engine's events, as it says them: none of them holds a hand still in play but the one tile Lightning turned up for all. */
 const classicEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ROUND_STARTED"), round: z.number().int(), lead: seat }),
   z.object({ type: z.literal("PLAYED"), seat, tile, end: z.enum(["left", "right"]), source: z.enum(["player", "timeout", "opening"]) }),
+  z.object({ type: z.literal("TILE_REVEALED"), seat, targetSeat: seat, tile }),
   z.object({ type: z.literal("PASSED"), seat }),
   z.object({ type: z.literal("ROUND_ENDED"), round: z.number().int(), result: roundResult, totals }),
   z.object({ type: z.literal("MATCH_ENDED"), standings, totals })

@@ -1,3 +1,4 @@
+import { chargedTile, type RevealedTile } from "../reveal";
 import type {
   DominoTile,
   GamePhase,
@@ -36,7 +37,8 @@ export interface PublicPlayerSnapshot {
 }
 
 /**
- * Pilns publiskais spēles skats. Nesatur neviena spēlētāja slepenos kauliņus.
+ * Pilns publiskais spēles skats. Nesatur neviena spēlētāja slepenos kauliņus; `revealed`
+ * ir vienīgie rokas kauliņi tajā, un tos zibens jau ir parādījis visam galdam.
  * Drīkst tikt sūtīts jebkuram klientam (ieskaitot skatītājus).
  */
 export interface PublicSnapshot {
@@ -64,6 +66,8 @@ export interface PublicSnapshot {
    * `SUBMIT_MOVE`; vajadzīgs pēc reconnect, kad klients nesaņem `TURN_STARTED`.
    */
   readonly turnId?: string | undefined;
+  /** Tiles Lightning turned up that are still in a hand. Missing when there are none. */
+  readonly revealed?: readonly RevealedTile[] | undefined;
 }
 
 /**
@@ -74,6 +78,8 @@ export interface PublicSnapshot {
 export interface PlayerSnapshot extends PublicSnapshot {
   readonly viewerPlayerId: string;
   readonly hand: readonly DominoTile[];
+  /** The viewer's own charged tile (Lightning), while it is in the hand. */
+  readonly chargedTile?: DominoTile | undefined;
 }
 
 /**
@@ -82,6 +88,7 @@ export interface PlayerSnapshot extends PublicSnapshot {
 export function createPublicSnapshot(state: MultiplayerGameState): PublicSnapshot {
   const core = state.coreState;
   const playerStatusById = indexPlayerStateById(state.players);
+  const revealed = state.lightning?.revealed ?? [];
 
   return {
     gameId: state.gameId,
@@ -105,7 +112,10 @@ export function createPublicSnapshot(state: MultiplayerGameState): PublicSnapsho
     ),
     eventSeq: state.eventSeq,
     deadlineAt: state.currentTurn?.deadlineAt,
-    turnId: state.currentTurn?.turnId
+    turnId: state.currentTurn?.turnId,
+    ...(revealed.length > 0
+      ? { revealed: revealed.map(({ seat, tile }) => ({ seat, tile: cloneTile(tile) })) }
+      : {})
   };
 }
 
@@ -117,15 +127,18 @@ export function createPlayerSnapshot(
   state: MultiplayerGameState,
   playerId: string
 ): PlayerSnapshot {
-  const viewer = state.coreState.players.find((player) => player.id === playerId);
+  const seat = state.coreState.players.findIndex((player) => player.id === playerId);
+  const viewer = state.coreState.players[seat];
   if (!viewer) {
     throw new Error(`createPlayerSnapshot: unknown playerId ${playerId}.`);
   }
 
+  const charged = state.lightning && chargedTile(state.lightning, seat);
   return {
     ...createPublicSnapshot(state),
     viewerPlayerId: playerId,
-    hand: viewer.hand.map(cloneTile)
+    hand: viewer.hand.map(cloneTile),
+    ...(charged ? { chargedTile: cloneTile(charged) } : {})
   };
 }
 

@@ -1,13 +1,21 @@
 import { completeTrick, getWinner, makeBid, playTile, startNextRound } from "../gameState";
+import { tileEquals } from "../dominoTile";
+import type { LightningSetup, LightningState, TileRevealed } from "../reveal";
 import type { GameState } from "../types";
 import { shuffleMultiplayerDominoSet } from "./determinism";
 import type { MultiplayerEvent } from "./events";
 import { createMultiplayerGameSetup } from "./gameSetup";
+import { chargeRound, startLightning, strikeByMove } from "./lightning";
 
+/**
+ * `lightningSetup`: the owners the game was created with. Without them, or with
+ * others, a recorded `TILE_REVEALED` does not fit and the replay stops there.
+ */
 export function replayEvents(
   events: readonly MultiplayerEvent[],
   seed: string,
-  numberOfRounds?: number
+  numberOfRounds?: number,
+  lightningSetup?: LightningSetup
 ): GameState {
   // `numberOfRounds` jānodod, ja oriģinālā spēle nelietoja noklusējuma kārtu skaitu
   // (citādi `totalRounds` diverģē un `ROUND_RESULT`/`GAME_OVER` pārejas nesakrīt).
@@ -17,6 +25,9 @@ export function replayEvents(
     ...(numberOfRounds !== undefined ? { numberOfRounds } : {})
   });
   let state = setup.state;
+  let lightning = startLightning(lightningSetup, state);
+  /** The strike of the move just replayed: the next event has to tell it. */
+  let owed: TileRevealed | undefined;
 
   events.forEach((event, index) => {
     const expectedEventSeq = index + 1;
@@ -26,10 +37,40 @@ export function replayEvents(
       );
     }
 
-    state = applyReplayEvent(state, event, seed);
+    if (!isSameReveal(owed, event.type === "TILE_REVEALED" ? event : undefined)) {
+      throw new Error(`Replay reveal mismatch at eventSeq ${event.eventSeq}.`);
+    }
+
+    const before = state;
+    state = applyReplayEvent(before, event, seed);
+    if (lightning !== undefined) {
+      ({ lightning, hit: owed } = replayLightning(lightning, event, before, state));
+    }
   });
 
   return state;
+}
+
+/** What the event does to Lightning, and the strike it owes, if any. */
+function replayLightning(
+  lightning: LightningState,
+  event: MultiplayerEvent,
+  before: GameState,
+  after: GameState
+): ReturnType<typeof strikeByMove> {
+  switch (event.type) {
+    case "MOVE_ACCEPTED":
+      return strikeByMove(lightning, before, after, event.tile);
+    case "ROUND_RESULT":
+      return { lightning: chargeRound(lightning, after) };
+    default:
+      return { lightning };
+  }
+}
+
+function isSameReveal(owed: TileRevealed | undefined, told: TileRevealed | undefined): boolean {
+  if (owed === undefined || told === undefined) return owed === told;
+  return owed.seat === told.seat && owed.targetSeat === told.targetSeat && tileEquals(owed.tile, told.tile);
 }
 
 function applyReplayEvent(
@@ -39,6 +80,7 @@ function applyReplayEvent(
 ): GameState {
   switch (event.type) {
     case "TURN_STARTED":
+    case "TILE_REVEALED":
     case "TURN_TIMEOUT":
     case "AUTO_PLAY_ENABLED":
     case "AUTO_PLAY_DISABLED":

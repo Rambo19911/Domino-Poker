@@ -2,7 +2,7 @@ import { applyClassicCommand, startClassicMatch } from "./applyClassicCommand";
 import type { ClassicEvent, ClassicStartResult } from "./types";
 
 /**
- * Atjauno spēli no tās sākuma iestatījumiem (sēkla un mērķis) un pieņemtajām komandām:
+ * Atjauno spēli no tās sākuma iestatījumiem (sēkla, mērķis un zibens īpašnieki) un pieņemtajām komandām:
  * strīdiem un `classic_matches.moves`. Izdales nāk no `seed:round`, tāpēc pietiek ar komandām.
  * Komanda, ko dzīvā spēle būtu atteikusi, aptur atkārtošanu, un kļūdā ir tās numurs.
  */

@@ -1,3 +1,4 @@
+import type { LightningSetup } from "../reveal";
 import type { DominoTile } from "../types";
 
 /**
@@ -56,6 +57,8 @@ export interface CreateGameCommand extends MultiplayerCommandBase<"CREATE_GAME">
    * chooses it, as it always did. It changes nobody's tiles.
    */
   readonly dealerIndex?: number | undefined;
+  /** The people who own Lightning, by seat, and the seed it picks tiles from. It changes nobody's tiles. */
+  readonly lightning?: LightningSetup | undefined;
 }
 
 export interface AddPlayerCommand extends MultiplayerCommandBase<"ADD_PLAYER"> {
