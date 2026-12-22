@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
 
 import type { AuthService } from "../auth/AuthService.js";
-import type { StoreService } from "../store/StoreService.js";
+import type { PurchaseResult, StoreService } from "../store/StoreService.js";
 import { applyCors, bearerToken, writeJson } from "./httpUtils.js";
 import { readJsonBody } from "./readJsonBody.js";
 import { RateLimiter } from "./rateLimiter.js";
@@ -30,8 +30,8 @@ export interface StoreRoutesOptions {
 }
 
 export function createStoreHandler(options: StoreRoutesOptions): StoreHandler {
-  // Pirkums reti; saraksts biežāk (atver personalizāciju). Limits uz lietotāju (anti-spam).
-  const buyLimiter = new RateLimiter(30, 60 * 60 * 1000, options.clock);
+  // Limits uz lietotāju (anti-spam). Pirkumu limits ir augsts, jo daudzlīmeņu preci pērk pa vienam līmenim.
+  const buyLimiter = new RateLimiter(200, 60 * 60 * 1000, options.clock);
   const ownedLimiter = new RateLimiter(120, 60 * 60 * 1000, options.clock);
 
   return async (request, response) => {
@@ -112,14 +112,9 @@ async function handleBuy(
     return;
   }
 
-  const result = await options.store.purchase(user.id, parsed.data.itemId);
+  const result = await options.store.purchase(user.id, parsed.data.itemId, options.clock());
   if (!result.ok) {
-    if (result.reason === "unknown_item") {
-      writeJson(response, 400, { error: "unknown_item" });
-      return;
-    }
-    // Nepietiek monētu → 402 + pašreizējā bilance (UI parāda trūkstošo).
-    writeJson(response, 402, { error: "insufficient_coins", balance: result.balance });
+    writeRefusal(response, result);
     return;
   }
   writeJson(response, 200, {
@@ -127,4 +122,25 @@ async function handleBuy(
     alreadyOwned: result.alreadyOwned,
     balance: result.balance
   });
+}
+
+function writeRefusal(response: ServerResponse, refusal: Extract<PurchaseResult, { ok: false }>): void {
+  switch (refusal.reason) {
+    case "unknown_item":
+      writeJson(response, 400, { error: "unknown_item" });
+      return;
+    case "insufficient":
+      // Nepietiek monētu → 402 + pašreizējā bilance (UI parāda trūkstošo).
+      writeJson(response, 402, { error: "insufficient_coins", balance: refusal.balance });
+      return;
+    case "retired":
+      writeJson(response, 409, { error: "retired" });
+      return;
+    case "off_season":
+      writeJson(response, 409, { error: "off_season", season: refusal.season });
+      return;
+    case "locked":
+      writeJson(response, 409, { error: "locked", requires: refusal.requires });
+      return;
+  }
 }

@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { THEME_PRICE } from "@domino-poker/shared";
+import { STORE_CATALOG, THEME_PRICE, type StoreItem } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AuthService } from "../../src/auth/AuthService.js";
@@ -13,6 +13,14 @@ import { WalletService } from "../../src/wallet/WalletService.js";
 
 const ORIGIN = "http://localhost:3000";
 
+/** No item on sale has these rules yet, so the tests add their own. */
+const RULED_ITEMS: readonly StoreItem[] = [
+  { id: "vault.1", kind: "vault_tier", name: "Vault 1", price: 100 },
+  { id: "vault.2", kind: "vault_tier", name: "Vault 2", price: 200, requires: "vault.1" },
+  { id: "back.winter", kind: "tile_back", name: "Winter", price: 300, season: "winter" },
+  { id: "back.old", kind: "tile_back", name: "Old", price: 400, retired: true }
+];
+
 describe("Store HTTP routes (integration)", () => {
   let storage: SqliteStorage;
   let wallet: WalletService;
@@ -24,7 +32,7 @@ describe("Store HTTP routes (integration)", () => {
     storage = new SqliteStorage({ filename: ":memory:" });
     const auth = new AuthService({ store: storage, clock });
     wallet = new WalletService({ coins: storage, clock });
-    const store = new StoreService(wallet);
+    const store = new StoreService(wallet, { catalog: [...STORE_CATALOG, ...RULED_ITEMS] });
     server = createHealthHttpServer({
       apiHandlers: [
         createStoreHandler({ auth, store, webOrigins: [ORIGIN], clock, dev: true }),
@@ -115,5 +123,25 @@ describe("Store HTTP routes (integration)", () => {
       alreadyOwned: true,
       balance: expectedBalance
     });
+  });
+
+  it.each([
+    ["vault.2", { error: "locked", requires: "vault.1" }],
+    ["back.winter", { error: "off_season", season: "winter" }],
+    ["back.old", { error: "retired" }]
+  ])("refuses %s with 409 and takes no coins", async (itemId, answer) => {
+    const { token, id } = await registerUser("Dave");
+    const res = await post("/store/buy", { itemId }, token);
+    expect(res.status).toBe(409);
+    expect((await res.json()) as unknown).toEqual(answer);
+    expect(await wallet.getBalance(id)).toBe(5000);
+  });
+
+  it("lets a player send 200 purchases an hour and refuses the next one", async () => {
+    const { token } = await registerUser("Erin");
+    for (let sent = 1; sent <= 200; sent++) {
+      expect((await post("/store/buy", { itemId: "vault.1" }, token)).status, `purchase ${sent}`).toBe(200);
+    }
+    expect((await post("/store/buy", { itemId: "vault.1" }, token)).status).toBe(429);
   });
 });

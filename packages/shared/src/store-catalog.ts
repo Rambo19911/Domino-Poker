@@ -192,8 +192,11 @@ export const STORE_CATALOG: readonly StoreItem[] = [
 ];
 
 /** Kataloga prece pēc id, vai `undefined`, ja nezināma (serveris noraida pirkumu ar 400). */
-export function getStoreItem(id: string): StoreItem | undefined {
-  return STORE_CATALOG.find((item) => item.id === id);
+export function getStoreItem(
+  id: string,
+  catalog: readonly StoreItem[] = STORE_CATALOG
+): StoreItem | undefined {
+  return catalog.find((item) => item.id === id);
 }
 
 /** Vai lietotājam (piederošo itemId saraksts no `/store/owned`) pieder supportHuman bots. */
