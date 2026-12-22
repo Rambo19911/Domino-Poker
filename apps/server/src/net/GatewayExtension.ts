@@ -27,6 +27,13 @@ export interface GatewayExtension {
   connected(link: ExtensionLink): void;
   /** A frame of the extension's from that connection: parsed JSON, not yet checked. */
   message(link: ExtensionLink, frame: unknown): void;
+  /**
+   * What others are shown for the connection's player changed; the gateway
+   * already answers with the new profile. Only between `connected` and
+   * `disconnected`: a change made while the player was away is not told of
+   * later, so `connected` has to look at the profile too.
+   */
+  profileChanged?(link: ExtensionLink): void;
   /** The connection is gone, however it ended. Called once for every `connected`. */
   disconnected(link: ExtensionLink): void;
 }

@@ -1,4 +1,4 @@
-import type { ServerEvent } from "@domino-poker/shared";
+import type { PublicLoadout, ServerEvent } from "@domino-poker/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import { LobbyChat } from "../../src/chat/LobbyChat.js";
@@ -86,6 +86,10 @@ class RecordingExtension implements GatewayExtension {
     this.frames.push({ link, frame });
   }
 
+  profileChanged(link: ExtensionLink): void {
+    this.calls.push(`changed ${link.connectionId}`);
+  }
+
   disconnected(link: ExtensionLink): void {
     this.calls.push(`disconnected ${link.connectionId}`);
   }
@@ -109,7 +113,7 @@ interface Net {
 
 function makeNet(
   extension: GatewayExtension | undefined,
-  options: { readonly messageBudget?: MessageBudget; readonly resolveAuth?: AuthResolver } = {}
+  options: { readonly messageBudget?: MessageBudget; readonly resolveAuth?: AuthResolver; readonly resolveLoadout?: (userId: string) => Promise<PublicLoadout> } = {}
 ): Net {
   const net: Net = {
     now: 1000,
@@ -443,6 +447,63 @@ describe("a connection of the extension that ends", () => {
 
     expect(extension.calls).toEqual(["connected c1", "connected c2", "disconnected c1"]);
     expect(old.closedWith?.code).toBe(4003);
+  });
+});
+
+describe("a player whose look changed", () => {
+  const STEEL: PublicLoadout = { frame: "frame.brushed-steel" };
+  const GOLD: PublicLoadout = { frame: "frame.gold-casino" };
+
+  it("the extension is told of each connection of that account it holds, once the gateway shows the new look", async () => {
+    let look = {};
+    const extension = new RecordingExtension();
+    const net = makeNet(extension, { resolveLoadout: async () => look });
+    await connect(net, "phone", { userId: "ann", capabilities: ["notes1"] });
+    await connect(net, "laptop", { userId: "ann", capabilities: ["notes1"] });
+    await connect(net, "lobby", { userId: "ann" });
+    await connect(net, "other", { userId: "ben", capabilities: ["notes1"] });
+    await connect(net, "guest", { capabilities: ["notes1"] });
+    extension.calls.length = 0;
+    const shown: unknown[] = [];
+    const heard = extension.profileChanged.bind(extension);
+    extension.profileChanged = (link) => {
+      heard(link);
+      shown.push(net.gateway.getSeatProfile(link.clientId)?.loadout);
+    };
+
+    look = STEEL;
+    await net.gateway.refreshLoadout("ann");
+
+    expect(extension.calls).toEqual(["changed phone", "changed laptop"]);
+    expect(shown).toEqual([STEEL, STEEL]);
+
+    await net.gateway.refreshLoadout("ann");
+    expect(extension.calls, "the same look again is no change").toHaveLength(2);
+  });
+
+  it("a look read after the sign-in is told of after the connection was handed over", async () => {
+    const extension = new RecordingExtension();
+    const net = makeNet(extension, { resolveLoadout: async () => GOLD });
+
+    await connect(net, "c1", { userId: "ann", capabilities: ["notes1"] });
+
+    await vi.waitFor(() => expect(extension.calls).toEqual(["connected c1", "changed c1"]));
+  });
+
+  it("an extension that does not ask to be told is left alone, and the one beside it is told", async () => {
+    let look = {};
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const extension = new RecordingExtension();
+    const net = makeNet({ ...TASKS, connected: () => undefined, message: () => undefined, disconnected: () => undefined }, { resolveLoadout: async () => look });
+    net.gateway.attach(extension);
+    await connect(net, "c1", { userId: "ann", capabilities: ["tasks1", "notes1"] });
+
+    look = GOLD;
+    await net.gateway.refreshLoadout("ann");
+
+    expect(extension.calls).toEqual(["connected c1", "changed c1"]);
+    expect(logged).not.toHaveBeenCalled();
+    logged.mockRestore();
   });
 });
 

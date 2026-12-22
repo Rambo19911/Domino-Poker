@@ -638,13 +638,30 @@ export class WebSocketGateway implements GatewayHub {
     try {
       const loadout = await this.resolveLoadout(userId);
       if (this.loadoutReads.get(userId) === read) {
-        this.router.onProfilesChanged(this, this.sessions.updateLoadoutForUser(userId, loadout));
+        const changed = this.sessions.updateLoadoutForUser(userId, loadout);
+        this.router.onProfilesChanged(this, changed);
+        this.tellExtensions(changed);
       }
     } catch (error) {
       console.error("[gateway] failed to refresh a player's look:", error);
     } finally {
       if (this.loadoutReads.get(userId) === read) {
         this.loadoutReads.delete(userId);
+      }
+    }
+  }
+
+  /** Each extension hears of every connection it holds of these players. */
+  private tellExtensions(playerIds: readonly string[]): void {
+    for (const ctx of [...this.contexts.values()]) {
+      if (ctx.identity === undefined || !playerIds.includes(ctx.identity.playerId)) {
+        continue;
+      }
+      for (const { extension, link } of ctx.handovers) {
+        // What one extension sends can close the connection; the rest have then heard it go.
+        if (ctx.state === "connected") {
+          extension.profileChanged?.(link);
+        }
       }
     }
   }

@@ -1,3 +1,4 @@
+import type { PublicLoadout } from "@domino-poker/shared";
 import { handPips, type End, type Hand, type Hands, type Pip, type PlacedTile, type RoundGain, type RoundResult, type Seat, type Tile } from "@domino-poker/core/classic";
 
 /**
@@ -102,6 +103,8 @@ export interface Person {
   readonly name: string;
   readonly avatarUrl: string | null;
   readonly title: string | null;
+  /** What the person wears; missing for bots, guests and a server that does not send it. */
+  readonly loadout?: PublicLoadout | undefined;
 }
 
 /** Who sits at each seat, and whether the server plays it for its person now: (A). */

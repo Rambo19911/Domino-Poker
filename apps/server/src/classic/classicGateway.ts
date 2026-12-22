@@ -5,6 +5,7 @@ import { createTokenBucket, takeToken, type TokenBucket } from "../net/tokenBuck
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 import { personOf } from "./classicAudience.js";
 import type { ClassicRooms } from "./ClassicRooms.js";
+import type { Profile } from "./classicView.js";
 import type { PlayerId } from "./room.js";
 
 /**
@@ -64,8 +65,8 @@ export class ClassicLimits {
 
 export interface ClassicGatewayDeps {
   readonly clock: Clock;
-  /** The avatar others are shown for the connection's person; `null` for a guest. */
-  readonly avatarOf: (link: ExtensionLink) => string | null;
+  /** What others are shown for the connection's person besides the name; a guest has no avatar and wears nothing. */
+  readonly profileOf: (link: ExtensionLink) => Omit<Profile, "name">;
 }
 
 export function classicGateway(rooms: ClassicRooms, deps: ClassicGatewayDeps): GatewayExtension {
@@ -91,14 +92,15 @@ export function classicGateway(rooms: ClassicRooms, deps: ClassicGatewayDeps): G
     capability: classic.CLASSIC_CAPABILITY,
     messagePrefix: classic.CLASSIC_MESSAGE_PREFIX,
     maxBufferedBytes: CLASSIC_SLOW_CLIENT_BYTES,
-    connected: (link) => rooms.connected(link, personOf(link, deps.avatarOf(link))),
+    connected: (link) => rooms.connected(link, personOf(link, deps.profileOf(link))),
+    profileChanged: (link) => rooms.profileChanged(link, personOf(link, deps.profileOf(link))),
     message: (link, raw) => {
       const parsed = classic.classicClientMessageSchema.safeParse(raw);
       if (!parsed.success) {
         return refuse(link, "invalid");
       }
       const message = parsed.data;
-      if (!limits.allows(personOf(link, null).player.id, message.type)) {
+      if (!limits.allows(personOf(link, { avatar: null }).player.id, message.type)) {
         return refuse(link, "rate_limited");
       }
       (handlers[message.type] as (link: ExtensionLink, message: Message) => void)(link, message);

@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 
 import { reconcileClassic } from "../../src/classic/classicReconcile.js";
+import { LoadoutService } from "../../src/store/LoadoutService.js";
+import { PURCHASE_REASON } from "../../src/wallet/WalletService.js";
 import { describeIfPostgres } from "../cup/pgSchema.js";
 import { ClassicWorld } from "./classicWorld.js";
 import { balanceOf, balancedBooks, holdStates, openBook, START_COINS, type Book } from "./pgBook.js";
@@ -89,6 +91,36 @@ describeIfPostgres("Classic rooms on the real ledger (PostgreSQL)", () => {
     for (const userId of ["ann", "ben", "cid"]) expect(await balanceOf(book, userId)).toBe(START_COINS);
     expect(await balanceOf(book, "dan")).toBe(START_COINS - FEE);
     expect(Object.values(await holdStates(book)).sort()).toEqual(["forfeited", "refunded", "refunded", "refunded"]);
+    expect(await balancedBooks(book, roomId)).toEqual({ fees: 4 * FEE, out: 4 * FEE });
+  });
+
+  it("a look kept in the database is on the seat, and one saved in the middle of a match reaches the others without touching the match", async () => {
+    book = await openBook("classic_rooms_pg_looks", PEOPLE);
+    const [STEEL, GOLD] = ["frame.brushed-steel", "frame.gold-casino"];
+    for (const frame of [STEEL, GOLD]) await book.wallet.purchaseItem("ann", frame!, 1, PURCHASE_REASON.avatar_frame);
+    const world = new ClassicWorld({ money: book.money, looks: (userId) => loadouts.resolvePublicLoadout(userId) });
+    const loadouts: LoadoutService = new LoadoutService({
+      store: book.storage,
+      wallet: book.wallet,
+      clock: () => book.now,
+      onChange: (userId) => void world.gateway.refreshLoadout(userId)
+    });
+    await loadouts.save("ann", { frame: STEEL });
+    const [ann, ben, cid, dan, eve] = await world.connectAll(PEOPLE);
+    const roomId = await world.roomOf(ann!, FEE);
+    eve!.view(roomId);
+    [ben!, cid!, dan!].forEach((client, at) => client.sit(roomId, (at + 1) as 1 | 2 | 3));
+    await world.settle();
+    await world.advance(10_000);
+    await vi.waitFor(() => expect(eve!.room()!.room).toMatchObject({ state: "PLAYING", seats: [{ name: "ann", loadout: { frame: STEEL } }, {}, {}, {}] }));
+
+    expect(await loadouts.save("ann", { frame: GOLD })).toMatchObject({ ok: true });
+
+    for (const client of [ann!, ben!, cid!, dan!, eve!]) {
+      await vi.waitFor(() => expect(client.room()!.room).toMatchObject({ state: "PLAYING", pot: 4 * FEE, seats: [{ name: "ann", loadout: { frame: GOLD } }, {}, {}, {}] }));
+    }
+    world.rooms.matchEnded(roomId, `${roomId}:m1`, [0, 1, 2, 3]);
+    await world.settle();
     expect(await balancedBooks(book, roomId)).toEqual({ fees: 4 * FEE, out: 4 * FEE });
   });
 

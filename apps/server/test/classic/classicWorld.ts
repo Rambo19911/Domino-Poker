@@ -1,5 +1,5 @@
 import { CLASSIC_CONFIG, legalPlays, type End, type Tile } from "@domino-poker/core/classic";
-import { classic, type ServerEvent } from "@domino-poker/shared";
+import { classic, type PublicLoadout, type ServerEvent } from "@domino-poker/shared";
 import { expect } from "vitest";
 
 import { LobbyChat } from "../../src/chat/LobbyChat.js";
@@ -318,6 +318,8 @@ export interface WorldOptions {
   /** Default: always. */
   readonly mayStartGame?: () => boolean;
   readonly matchChanged?: () => void;
+  /** What each account wears; without it nobody wears anything. */
+  readonly looks?: (userId: string) => Promise<PublicLoadout>;
 }
 
 export class ClassicWorld {
@@ -363,10 +365,19 @@ export class ClassicWorld {
       resolveAuth: async (token) => {
         const userId = token.slice("token-of-".length);
         return token.startsWith("token-of-") ? { userId, username: options.usernames?.get(userId) ?? userId, avatar: `avatar-of-${userId}`, title: "student" } : undefined;
-      }
+      },
+      ...(options.looks !== undefined ? { resolveLoadout: options.looks } : {})
     });
     if (options.attach === false) return;
-    this.gateway.attach(classicGateway(this.rooms, { clock, avatarOf: (link) => (link.userId === undefined ? null : `avatar-of-${link.userId}`) }));
+    this.gateway.attach(
+      classicGateway(this.rooms, {
+        clock,
+        profileOf: (link) => {
+          const profile = link.userId === undefined ? undefined : this.gateway.getSeatProfile(link.clientId);
+          return { avatar: profile?.avatar ?? null, loadout: profile?.loadout };
+        }
+      })
+    );
   }
 
   /** Opens a connection and finishes its handshake: signed in as `userId`, or a guest. */

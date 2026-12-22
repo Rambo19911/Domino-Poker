@@ -31,7 +31,7 @@ const common = {
   createScheduler: () => noopTurnTimerScheduler,
   botPaceMs: 800,
   busyElsewhere: () => false,
-  avatarOf: () => null,
+  profileOf: () => ({ avatar: null }),
   mayStartGame: () => true,
   matchChanged: () => undefined,
   webOrigins: ["http://localhost:3000"],

@@ -16,6 +16,7 @@ import { reconcileClassic } from "./classicReconcile.js";
 import { createClassicHandler, type ClassicHandler } from "./classicRoutes.js";
 import { ClassicRooms } from "./ClassicRooms.js";
 import { ClassicTables } from "./ClassicTables.js";
+import type { Profile } from "./classicView.js";
 import { PostgresClassicStore } from "./PostgresClassicStore.js";
 
 /**
@@ -57,8 +58,8 @@ export interface MountClassicOptions {
   readonly mayStartGame: () => boolean;
   /** A match started or is over. */
   readonly matchChanged: () => void;
-  /** The avatar shown for the connection's person; `null` for a guest. */
-  readonly avatarOf: (link: ExtensionLink) => string | null;
+  /** What others are shown for the connection's person besides the name; a guest has no avatar and wears nothing. */
+  readonly profileOf: (link: ExtensionLink) => Omit<Profile, "name">;
   /** The routes' CORS origins, as the other routes'. */
   readonly webOrigins: readonly string[];
   readonly dev: boolean;
@@ -112,7 +113,7 @@ export function mountClassic(options: MountClassicOptions): ClassicModule | unde
   const loop = (options.startLoop ?? startWakeLoop)(reconcile, RECONCILE_INTERVAL_MS);
   return {
     rooms,
-    extension: classicGateway(rooms, { clock, avatarOf: options.avatarOf }),
+    extension: classicGateway(rooms, { clock, profileOf: options.profileOf }),
     handler: createClassicHandler({ standings: store, webOrigins: options.webOrigins, clock, dev: options.dev, trustProxy: options.trustProxy }),
     stop: async () => {
       await rooms.stop();

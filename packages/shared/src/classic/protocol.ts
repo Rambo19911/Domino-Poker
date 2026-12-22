@@ -25,6 +25,7 @@ import { z } from "zod";
 
 import { maxIdentifierLength } from "../clientMessages.js";
 import { MAX_ENTRY_FEE } from "../economy.js";
+import { publicLoadoutSchema } from "../loadout.js";
 
 /** What a client names in HELLO `capabilities` to be sent Classic messages. */
 export const CLASSIC_CAPABILITY = "classic1";
@@ -124,8 +125,11 @@ export type ClassicErrorCode = (typeof classicErrorCodes)[number];
 
 const roomStates = ["WAITING", "COUNTDOWN", "PLAYING", "RESULT", "REMATCH"] as const;
 
-/** A person as everyone sees them. `avatar`: a preset id or `custom:<userId>:<version>`; `null` for a guest. */
-const person = { name: z.string(), avatar: z.string().nullable() };
+/**
+ * A person as everyone sees them. `avatar`: a preset id or `custom:<userId>:<version>`; `null` for a guest.
+ * `loadout`: what they wear, at the table only: the room list does not carry it.
+ */
+const person = { name: z.string(), avatar: z.string().nullable(), loadout: publicLoadoutSchema.optional().catch(undefined) };
 
 const roomSeat = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("free") }),

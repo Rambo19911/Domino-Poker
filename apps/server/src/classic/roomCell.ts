@@ -23,7 +23,7 @@ export interface Turn {
 export type CarryOut = (cell: RoomCell, prev: Room, actions: readonly Action[]) => Promise<void>;
 
 export class RoomCell {
-  /** The names and avatars of whoever sat here, for the views. */
+  /** Whoever sat here as others are shown them, for the views. */
   readonly profiles = new Map<PlayerId, Profile>();
   /** The fees each match banked when it began: what a settlement or a cancel did not pay or refund was forfeited. */
   readonly matchEntries = new Map<string, readonly string[]>();

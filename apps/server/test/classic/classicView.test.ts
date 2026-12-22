@@ -111,6 +111,17 @@ describe("a room as its seated and viewers see it", () => {
     expect(shown.seats[2]).toEqual({ kind: "human", name: "", avatar: null, pending: false, away: false });
   });
 
+  it("shows what a person wears to the room, and leaves it out of the list, which goes to everyone in the lobby", () => {
+    const loadout = { frame: "frame.gold-casino" };
+    const dressed: Profiles = new Map([[OWNER.id, { name: "Olga", avatar: "avatar-02", loadout }]]);
+    const room = live(Scene.waiting().addBot(1).room);
+
+    expect(roomView(room, dressed).seats.slice(0, 2)).toEqual([{ ...olga, loadout }, { kind: "bot" }]);
+    const listed = roomSummary(room, dressed);
+    expect(listed).toMatchObject({ owner: { name: "Olga" }, seats: [olga, { kind: "bot" }, {}, {}] });
+    expect(JSON.stringify(listed)).not.toContain("loadout");
+  });
+
   it("tells each receiver their own seat, or none", () => {
     const scene = Scene.waiting().sit(ANNA, 2);
     expect(seatOfPlayer(live(scene.room), OWNER.id)).toBe(0);

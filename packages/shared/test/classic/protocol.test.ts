@@ -154,6 +154,28 @@ describe("the Classic protocol: what a client is sent", () => {
     expect(parsed.type === "CLASSIC_ROOM" && parsed.room.seats[0]).toEqual(ROOM.seats[0]);
   });
 
+  describe("what a person wears", () => {
+    const [ann, ...others] = ROOM.seats;
+    const seatOf = (extra: Record<string, unknown>) => {
+      const parsed = classicServerMessageSchema.parse({ type: "CLASSIC_ROOM", serverNow: 1, you: 0, room: { ...ROOM, seats: [{ ...ann, ...extra }, ...others] } });
+      return parsed.type === "CLASSIC_ROOM" ? parsed.room.seats[0] : undefined;
+    };
+
+    it("comes with their seat, and a server that does not say it is understood as before", () => {
+      expect(seatOf({ loadout: { frame: "frame.gold-casino" } })).toEqual({ ...ann, loadout: { frame: "frame.gold-casino" } });
+      expect(seatOf({})).toEqual(ann);
+    });
+
+    it("never costs the message it came in: what is not understood is left out", () => {
+      for (const loadout of ["gold", 7, null, []]) expect(seatOf({ loadout }), JSON.stringify(loadout)).toEqual(ann);
+      expect(seatOf({ loadout: { frame: "frame.from-next-year", back: 5, secret: "x", title: undefined } })).toEqual({ ...ann, loadout: {} });
+    });
+
+    it("is dropped, like any field a client does not know, so an older client reads the seat as it always did", () => {
+      expect(seatOf({ somethingNewer: { any: "thing" } })).toEqual(ann);
+    });
+  });
+
   it("closes a room for one of five reasons and refuses with a code, never a sentence", () => {
     expect(classicCloseReasons).toEqual(["owner_left", "owner_gone", "expired", "maintenance", "admin"]);
     for (const reason of classicCloseReasons) {

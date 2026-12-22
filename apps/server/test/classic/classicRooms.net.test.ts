@@ -1,3 +1,4 @@
+import type { PublicLoadout } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { LIST_COALESCE_MS } from "../../src/classic/ClassicRooms.js";
@@ -479,6 +480,145 @@ describe("the order of things in one instant", () => {
     expect(world.matches.started).toHaveLength(1);
     expect(world.memory.forfeited).toEqual([`${roomId}:e3:s3`]);
     expect(people[0]!.room()!.room.seats[3]).toEqual({ kind: "leaverBot" });
+  });
+});
+
+describe("what people wear", () => {
+  const STEEL: PublicLoadout = { frame: "frame.brushed-steel" };
+  const GOLD: PublicLoadout = { frame: "frame.gold-casino" };
+
+  /** A world where each account wears what `worn` says, and `wear` changes it as the store does. */
+  function dressed(start: Record<string, PublicLoadout> = {}) {
+    const worn = new Map(Object.entries(start));
+    const world = new ClassicWorld({ looks: async (userId) => worn.get(userId) ?? {} });
+    const wear = async (userId: string, look: PublicLoadout): Promise<void> => {
+      worn.set(userId, look);
+      await world.gateway.refreshLoadout(userId);
+      await world.settle();
+    };
+    /** Lets the looks read at sign-in arrive: a sign-in does not wait for them. */
+    const read = async (): Promise<void> => {
+      await new Promise((resolve) => setImmediate(resolve));
+      await world.settle();
+    };
+    return { world, wear, read };
+  }
+
+  /** What the person in the seat wears, as this client was last told. */
+  function lookAt(client: Client, seat: number): PublicLoadout | undefined {
+    const shown = client.room()!.room.seats[seat]!;
+    return shown.kind === "human" ? shown.loadout : undefined;
+  }
+
+  it("the seated and a spectator see the same looks; a guest has none, and the list of rooms carries none", async () => {
+    const { world, read } = dressed({ ann: STEEL, ben: GOLD });
+    const [ann, ben, eve] = await world.connectAll(["ann", "ben", "eve"]);
+    const guest = await world.connect(undefined);
+    await read();
+    eve!.say({ type: "CLASSIC_LIST_SUBSCRIBE" });
+    const roomId = await world.roomOf(ann!, 0);
+    eve!.view(roomId);
+    ben!.sit(roomId, 1);
+    guest.sit(roomId, 2);
+    await world.advance(LIST_COALESCE_MS);
+
+    expect([0, 1, 2].map((seat) => lookAt(eve!, seat))).toEqual([STEEL, GOLD, undefined]);
+    for (const person of [ann!, ben!, guest]) expect(person.room()!.room).toEqual(eve!.room()!.room);
+    expect(eve!.lists().at(-1)!.rooms).toHaveLength(1);
+    expect(JSON.stringify(eve!.lists())).not.toContain("loadout");
+  });
+
+  it("a look changed in a match reaches everyone in the room once, and nothing else of the match moves", async () => {
+    const { world, wear, read } = dressed({ ann: STEEL });
+    const people = await world.connectAll(["ann", "ben", "cid", "dan", "eve"]);
+    const [ann, ben, , , eve] = people;
+    // A second tab of the same account is not a second change.
+    const annAtHome = await world.connect("ann");
+    await read();
+    const roomId = await world.roomOf(ann!, FEE);
+    people.slice(1, 4).forEach((client, at) => client.sit(roomId, (at + 1) as 1 | 2 | 3));
+    eve!.view(roomId);
+    await world.settle();
+    await world.advance(10_000);
+    const before = eve!.room()!.room;
+    const everyone = [...people, annAtHome];
+    const sent = everyone.map((client) => client.frames.length);
+    const wakesAt = world.clock.nextFireAt();
+    const calls = [...world.matches.calls];
+
+    await wear("ann", GOLD);
+
+    expect(before.state).toBe("PLAYING");
+    for (const [at, client] of everyone.entries()) {
+      expect(client.types().slice(sent[at]), client.id).toEqual(["CLASSIC_ROOM"]);
+      expect(lookAt(client, 0)).toEqual(GOLD);
+    }
+    expect(eve!.room()!.room).toEqual({ ...before, seats: [{ ...before.seats[0], loadout: GOLD }, ...before.seats.slice(1)] });
+    expect(world.clock.nextFireAt()).toBe(wakesAt);
+    expect(world.matches.calls).toEqual(calls);
+
+    // Taken off again.
+    await wear("ann", {});
+    expect(lookAt(ben!, 0)).toEqual({});
+  });
+
+  it("a look read only after the person sat down reaches the room then", async () => {
+    const { world, wear } = dressed();
+    const [ann, ben] = await world.connectAll(["ann", "ben"]);
+    const roomId = await world.roomOf(ann!, 0);
+    ben!.sit(roomId, 1);
+    await world.settle();
+    expect(lookAt(ann!, 1)).toBeUndefined();
+
+    await wear("ben", STEEL);
+
+    expect(lookAt(ann!, 1)).toEqual(STEEL);
+  });
+
+  it("a look read while the request for a seat waits its turn is on the seat once it is taken", async () => {
+    const { world, wear } = dressed();
+    const [ann, ben, cid] = await world.connectAll(["ann", "ben", "cid"]);
+    const roomId = await world.roomOf(ann!, FEE);
+    cid!.sit(roomId, 2);
+    await world.settle();
+    // The room is busy paying cid back while ben asks for a seat.
+    let paid: () => void = () => undefined;
+    world.memory.refund = () => new Promise<void>((resolve) => (paid = resolve));
+    cid!.leave(roomId);
+    ben!.sit(roomId, 1);
+    await new Promise((resolve) => setImmediate(resolve));
+    const dressing = wear("ben", STEEL);
+    await new Promise((resolve) => setImmediate(resolve));
+    paid();
+    await dressing;
+
+    expect(lookAt(ann!, 1)).toEqual(STEEL);
+  });
+
+  it("a look changed while the person was away from their match is shown when they come back", async () => {
+    const { world, wear, read } = dressed({ ben: STEEL });
+    const people = await world.connectAll(["ann", "ben", "cid", "dan"]);
+    const [ann, ben] = people;
+    await read();
+    const roomId = await world.roomOf(ann!, FEE);
+    people.slice(1).forEach((client, at) => client.sit(roomId, (at + 1) as 1 | 2 | 3));
+    await world.settle();
+    await world.advance(10_000);
+    ben!.drop();
+    await world.settle();
+    expect(lookAt(ann!, 1)).toEqual(STEEL);
+
+    await wear("ben", GOLD);
+    await world.connect("ben", { inPlaceOf: ben! });
+    await read();
+    expect(lookAt(ann!, 1)).toEqual(GOLD);
+
+    // From another device, whose look is not read yet as it is handed over: the seat never loses its look meanwhile.
+    const seen = ann!.rooms().length;
+    await world.connect("ben");
+    await read();
+    expect(ann!.rooms().slice(seen).map((message) => message.room.seats[1])).not.toContainEqual(expect.not.objectContaining({ loadout: GOLD }));
+    expect(lookAt(ann!, 1)).toEqual(GOLD);
   });
 });
 

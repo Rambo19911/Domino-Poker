@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import type { classic, cup, CupTableChatErrorCode } from "@domino-poker/shared";
 
 import { TableChat } from "../chat/tableChat.js";
@@ -128,6 +130,16 @@ export class ClassicRooms {
     if (cell !== undefined) {
       this.show(link, cell);
       cell.enqueue((room) => this.decide(cell, room, { type: "RECONNECT", playerId: person.player.id }));
+      this.showLook(cell, person);
+    }
+  }
+
+  /** What the connection's person is shown as changed. */
+  profileChanged(link: ExtensionLink, person: Person): void {
+    this.audience.join(link, person);
+    const cell = this.seatedCell(person.player.id);
+    if (cell !== undefined) {
+      this.showLook(cell, person);
     }
   }
 
@@ -200,7 +212,8 @@ export class ClassicRooms {
       link.send(frame({ type: "CLASSIC_ERROR", code: "room_not_found", roomId }));
       return;
     }
-    cell.enqueue((room) => this.decideCommand(cell, room, person, command));
+    // By its turn in the queue the person may be shown as something newer: what they wear is read after they connect.
+    cell.enqueue((room) => this.decideCommand(cell, room, this.audience.find(link) ?? person, command));
   }
 
   /** A seated person's move. Its answer is the table it changed, or a refusal. */
@@ -403,6 +416,30 @@ export class ClassicRooms {
       this.sendRoom(link, cell);
     }
     this.listChanged();
+  }
+
+  /**
+   * The room shows a seated person in what they wear now, and everyone there
+   * is sent it if it is another look. Nothing the room decides by changes, nor
+   * the list, which carries no looks. A look not read yet is not "wears
+   * nothing": the one shown stays.
+   */
+  private showLook(cell: RoomCell, person: Person): void {
+    const { loadout } = person.profile;
+    if (loadout === undefined) {
+      return;
+    }
+    const playerId = person.player.id;
+    cell.enqueue((room) => {
+      const shown = cell.profiles.get(playerId);
+      if (shown !== undefined && !isDeepStrictEqual(shown.loadout ?? {}, loadout)) {
+        cell.profiles.set(playerId, { ...shown, loadout });
+        for (const link of this.hearers(cell, room)) {
+          this.sendRoom(link, cell);
+        }
+      }
+      return undefined;
+    });
   }
 
   private announceClosed(cell: RoomCell, prev: Room, reason: CloseReason): void {

@@ -24,9 +24,9 @@ export interface Person {
  * a client picks its own id, so a guest that names an account's id as its
  * client is still `guest:<that id>`.
  */
-export function personOf(link: ExtensionLink, avatar: string | null): Person {
+export function personOf(link: ExtensionLink, shown: Omit<Profile, "name">): Person {
   const player: Player = link.userId === undefined ? { id: `guest:${link.clientId}`, registered: false } : { id: link.userId, registered: true };
-  return { player, profile: { name: link.displayId, avatar }, clientId: link.clientId, userId: link.userId };
+  return { player, profile: { name: link.displayId, ...shown }, clientId: link.clientId, userId: link.userId };
 }
 
 export class ClassicAudience {
@@ -36,6 +36,7 @@ export class ClassicAudience {
   private readonly viewers = new Map<string, Set<ExtensionLink>>();
   private readonly listening = new Set<ExtensionLink>();
 
+  /** The connection is this person's. Said again when what they are shown as changes. */
   join(link: ExtensionLink, person: Person): void {
     this.persons.set(link, person);
     const links = this.byPlayer.get(person.player.id) ?? new Set();
@@ -60,11 +61,16 @@ export class ClassicAudience {
 
   /** The gateway hands a connection over before it passes on any frame of it, so every connection asked about here has joined. */
   personAt(link: ExtensionLink): Person {
-    const person = this.persons.get(link);
+    const person = this.find(link);
     if (person === undefined) {
       throw new Error("[classic] a connection the gateway never handed over");
     }
     return person;
+  }
+
+  /** For what was asked a while ago: the connection may be gone by now. */
+  find(link: ExtensionLink): Person | undefined {
+    return this.persons.get(link);
   }
 
   isPresent(playerId: PlayerId): boolean {

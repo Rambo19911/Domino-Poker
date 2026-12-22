@@ -1,4 +1,4 @@
-import type { classic } from "@domino-poker/shared";
+import type { classic, PublicLoadout } from "@domino-poker/shared";
 
 /**
  * Server frames of Classic Domino's rooms, built as the server sends them
@@ -17,7 +17,7 @@ export const free = { kind: "free" } as const;
 export const bot = { kind: "bot" } as const;
 /** The bot that played on for someone who left the match (J9). */
 export const leaverBot = { kind: "leaverBot" } as const;
-export const human = (name: string, more: Partial<{ avatar: string | null; pending: boolean; away: boolean }> = {}) =>
+export const human = (name: string, more: Partial<{ avatar: string | null; pending: boolean; away: boolean; loadout: PublicLoadout }> = {}) =>
   ({ kind: "human", name, avatar: null, pending: false, away: false, ...more }) as const;
 
 export function roomView(more: Partial<RoomView> = {}): RoomView {

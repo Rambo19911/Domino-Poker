@@ -1,4 +1,4 @@
-import type { classic, cup } from "@domino-poker/shared";
+import type { classic, cup, PublicLoadout } from "@domino-poker/shared";
 
 import type { ClosedRoom, LastResultRoom, MatchSeat, OpenSeat, PlayerId, ResultRoom, ResultSeat, Room, Seat } from "./room.js";
 import { seatOf } from "./roomParts.js";
@@ -6,14 +6,16 @@ import { seatOf } from "./roomParts.js";
 /**
  * What a room shows (design 05, "Reāllaiks"): the view its seated and its
  * viewers are sent, and the summary the lobby lists. Pure: a room and the
- * names and avatars of the people in it in, a message's body out. A seat shows
- * a person by name and avatar only, never an account or an entry id.
+ * profiles of the people in it in, a message's body out. A seat shows a person
+ * by their profile only, never an account or an entry id.
  */
 
-/** A person as everyone sees them: the account's username or a guest's generated id, and an avatar. */
+/** A person as everyone sees them: the account's username or a guest's generated id, an avatar, and what they wear. */
 export interface Profile {
   readonly name: string;
   readonly avatar: string | null;
+  /** Missing for a guest, and until it has been read. */
+  readonly loadout?: PublicLoadout | undefined;
 }
 
 export type Profiles = ReadonlyMap<PlayerId, Profile>;
@@ -24,22 +26,22 @@ const NAMELESS: Profile = { name: "", avatar: null };
 
 type AnySeat = OpenSeat | MatchSeat | ResultSeat;
 
-function seatView(seat: AnySeat, profiles: Profiles): classic.ClassicRoomSeat {
+type ProfileOf = (playerId: PlayerId) => Profile;
+
+function seatView(seat: AnySeat, profileOf: ProfileOf): classic.ClassicRoomSeat {
   switch (seat.kind) {
     case "free":
     case "bot":
     case "leaverBot":
       return { kind: seat.kind };
-    default: {
-      const { name, avatar } = profiles.get(seat.player.id) ?? NAMELESS;
-      return { kind: "human", name, avatar, pending: seat.kind === "reserved", away: seat.kind === "human" && !seat.connected };
-    }
+    default:
+      return { kind: "human", ...profileOf(seat.player.id), pending: seat.kind === "reserved", away: seat.kind === "human" && !seat.connected };
   }
 }
 
-function seatsView(room: LiveRoom, profiles: Profiles): classic.ClassicRoomView["seats"] {
+function seatsView(room: LiveRoom, profileOf: ProfileOf): classic.ClassicRoomView["seats"] {
   const seats: readonly AnySeat[] = room.seats;
-  const [a, b, c, d] = seats.map((seat) => seatView(seat, profiles));
+  const [a, b, c, d] = seats.map((seat) => seatView(seat, profileOf));
   return [a!, b!, c!, d!];
 }
 
@@ -80,7 +82,7 @@ export function roomView(room: LiveRoom, profiles: Profiles): classic.ClassicRoo
     target: room.target,
     entryFee: room.fee,
     ownerSeat: seatOf(room.seats, room.owner) ?? null,
-    seats: seatsView(room, profiles),
+    seats: seatsView(room, (playerId) => profiles.get(playerId) ?? NAMELESS),
     ...moments(room)
   };
 }
@@ -90,14 +92,19 @@ export function seatOfPlayer(room: LiveRoom, playerId: PlayerId): Seat | null {
   return seatOf(room.seats, playerId) ?? null;
 }
 
+/** Without what people wear: the list goes to everyone in the lobby after every change, and shows no looks. */
 export function roomSummary(room: LiveRoom, profiles: Profiles): classic.ClassicRoomSummary {
+  const profileOf: ProfileOf = (playerId) => {
+    const { name, avatar } = profiles.get(playerId) ?? NAMELESS;
+    return { name, avatar };
+  };
   return {
     id: room.id,
-    owner: profiles.get(room.owner) ?? NAMELESS,
+    owner: profileOf(room.owner),
     target: room.target,
     entryFee: room.fee,
     state: shownState(room),
-    seats: seatsView(room, profiles)
+    seats: seatsView(room, profileOf)
   };
 }
 

@@ -536,7 +536,10 @@ const classicModule = mountClassic({
   busyElsewhere: (person) => rooms.roomOf(person.clientId) !== undefined || (person.userId !== undefined && cupModule?.tables.isSeated(person.userId) === true),
   mayStartGame: () => updates.mayStartGame(),
   matchChanged: () => updates.nudge(),
-  avatarOf: (link) => (link.userId === undefined ? null : (gateway.getSeatProfile(link.clientId)?.avatar ?? null)),
+  profileOf: (link) => {
+    const profile = link.userId === undefined ? undefined : gateway.getSeatProfile(link.clientId);
+    return { avatar: profile?.avatar ?? null, loadout: profile?.loadout };
+  },
   webOrigins: config.webOrigins,
   dev: config.nodeEnv !== "production",
   trustProxy: config.trustProxy
