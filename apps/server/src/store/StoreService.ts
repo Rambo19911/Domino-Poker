@@ -1,6 +1,6 @@
-import { getStoreItem, type StoreItemKind } from "@domino-poker/shared";
+import { getStoreItem } from "@domino-poker/shared";
 
-import type { PurchaseReason, WalletService } from "../wallet/WalletService.js";
+import { PURCHASE_REASON, type WalletService } from "../wallet/WalletService.js";
 
 /**
  * Veikala aplikācijas slānis (Fāze 4) — validē preci pret katalogu un orķestrē pirkumu
@@ -9,11 +9,6 @@ import type { PurchaseReason, WalletService } from "../wallet/WalletService.js";
  * Pirkums ir atomisks + idempotents (debets UN īpašums vienā ledger rindā).
  */
 
-/** Preces veids → ledger īpašumtiesību iemesls (VIENĪGAIS kartējums; D3). */
-const KIND_TO_REASON: Record<StoreItemKind, PurchaseReason> = {
-  theme: "theme_purchase",
-  bot_assistant: "bot_purchase"
-};
 export type PurchaseResult =
   | { readonly ok: true; readonly alreadyOwned: boolean; readonly balance: number }
   | { readonly ok: false; readonly reason: "unknown_item" }
@@ -27,16 +22,16 @@ export class StoreService {
   }
 
   /**
-   * Pērk preci `itemId` autentificētam lietotājam. Nezināma prece → `unknown_item` (klients
-   * nevar iztēloties cenu vai preci). Cena no kataloga. Atkārtots pirkums = `alreadyOwned`
+   * Pērk preci `itemId` autentificētam lietotājam. Nezināma vai slēpta prece →
+   * `unknown_item` (klients nevar iztēloties cenu vai preci). Cena no kataloga. Atkārtots pirkums = `alreadyOwned`
    * (bez dubulta debeta). Nepietiek monētu → `insufficient` + pašreizējā bilance.
    */
   async purchase(userId: string, itemId: string): Promise<PurchaseResult> {
     const item = getStoreItem(itemId);
-    if (!item) {
+    if (!item || item.hidden) {
       return { ok: false, reason: "unknown_item" };
     }
-    const result = await this.wallet.purchaseItem(userId, itemId, item.price, KIND_TO_REASON[item.kind]);
+    const result = await this.wallet.purchaseItem(userId, itemId, item.price, PURCHASE_REASON[item.kind]);
     if (!result.ok) {
       return { ok: false, reason: "insufficient", balance: await this.wallet.getBalance(userId) };
     }

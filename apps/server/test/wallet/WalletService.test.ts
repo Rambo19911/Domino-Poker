@@ -1,8 +1,9 @@
+import { STORE_CATALOG } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { UserRecord } from "../../src/auth/AuthStore.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
-import { WalletService } from "../../src/wallet/WalletService.js";
+import { PURCHASE_REASON, WalletService } from "../../src/wallet/WalletService.js";
 
 function user(id: string): UserRecord {
   return {
@@ -68,21 +69,21 @@ describe("WalletService", () => {
   it("purchaseItem debits the price, is idempotent per item, and derives owned items from the ledger", async () => {
     await wallet.grantSignupBonus("u1"); // 5000
     // Pirkums atskaita cenu.
-    expect(await wallet.purchaseItem("u1", "theme.bubbles", 2000)).toEqual({
+    expect(await wallet.purchaseItem("u1", "theme.bubbles", 2000, "theme_purchase")).toEqual({
       ok: true,
       applied: true,
       balance: 3000
     });
     expect(await storage.getBalance("u1")).toBe(3000);
     // Atkārtots tās pašas preces pirkums = idempotents (applied:false), NEdebetē divreiz.
-    expect(await wallet.purchaseItem("u1", "theme.bubbles", 2000)).toEqual({
+    expect(await wallet.purchaseItem("u1", "theme.bubbles", 2000, "theme_purchase")).toEqual({
       ok: true,
       applied: false,
       balance: 3000
     });
     expect(await storage.getBalance("u1")).toBe(3000);
     // Cita prece = atsevišķs debets.
-    expect(await wallet.purchaseItem("u1", "theme.rain", 1000)).toEqual({
+    expect(await wallet.purchaseItem("u1", "theme.rain", 1000, "theme_purchase")).toEqual({
       ok: true,
       applied: true,
       balance: 2000
@@ -94,8 +95,8 @@ describe("WalletService", () => {
   it("purchaseItem with bot_purchase reason is idempotent and unions into owned items", async () => {
     await wallet.grantSignupBonus("u1"); // 5000
     await wallet.adminAdjust("u1", "topup", 6_000_000); // 6_005_000
-    // Tēma (noklusējuma reason theme_purchase).
-    expect(await wallet.purchaseItem("u1", "theme.bubbles", 2000)).toEqual({
+    // Tēma (reason theme_purchase).
+    expect(await wallet.purchaseItem("u1", "theme.bubbles", 2000, "theme_purchase")).toEqual({
       ok: true,
       applied: true,
       balance: 6_003_000
@@ -116,9 +117,24 @@ describe("WalletService", () => {
     expect([...(await wallet.listOwnedItems("u1"))].sort()).toEqual(["bot.supportHuman", "theme.bubbles"]);
   });
 
+  it.each(Object.entries(PURCHASE_REASON))("an item of kind %s is owned once it is paid for", async (kind, reason) => {
+    await wallet.adminAdjust("u1", "topup", 1000);
+    const bought = await wallet.purchaseItem("u1", `${kind}.any`, 400, reason);
+    expect(bought).toEqual({ ok: true, applied: true, balance: 600 });
+    expect(await wallet.listOwnedItems("u1")).toEqual([`${kind}.any`]);
+  });
+
+  it("owns every catalog item after buying all of them", async () => {
+    await wallet.adminAdjust("u1", "topup", 1_000_000_000);
+    for (const item of STORE_CATALOG) {
+      expect((await wallet.purchaseItem("u1", item.id, item.price, PURCHASE_REASON[item.kind])).ok).toBe(true);
+    }
+    expect([...(await wallet.listOwnedItems("u1"))].sort()).toEqual(STORE_CATALOG.map((item) => item.id).sort());
+  });
+
   it("purchaseItem rejects when balance is insufficient (no debit, not owned)", async () => {
     await wallet.grantSignupBonus("u1"); // 5000
-    expect(await wallet.purchaseItem("u1", "theme.bubbles", 6000)).toEqual({
+    expect(await wallet.purchaseItem("u1", "theme.bubbles", 6000, "theme_purchase")).toEqual({
       ok: false,
       reason: "insufficient"
     });

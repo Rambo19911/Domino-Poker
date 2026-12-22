@@ -168,7 +168,7 @@ describe("Slot HTTP routes (integration)", () => {
   it("returns 402 with the unchanged balance when the coins run out", async () => {
     const { token, id } = await registerUser("Broke");
     const wallet = new WalletService({ coins: storage, slots: storage, clock: () => NOW });
-    await wallet.purchaseItem(id, "drain", 4900); // atstāj 100 < 220
+    await wallet.purchaseItem(id, "drain", 4900, "theme_purchase"); // atstāj 100 < 220
 
     const res = await req("POST", "/slots/spin", token, { spinId: UUID_A, lineBet: 20 });
     expect(res.status).toBe(402);

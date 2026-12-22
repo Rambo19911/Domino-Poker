@@ -25,6 +25,7 @@ export type LedgerReason =
   | "admin_adjust"
   | "theme_purchase"
   | "bot_purchase"
+  | "store_purchase"
   | "daily_task_reward"
   | "weekly_task_reward"
   // Domino Slots: likme un izmaksa. ABI `ref` = `spinId`, un abus raksta VIENA

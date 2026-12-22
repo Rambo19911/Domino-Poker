@@ -43,4 +43,30 @@ describe("store-catalog", () => {
     expect(getStoreItem("")).toBeUndefined();
     expect(getStoreItem("anything")).toBeUndefined();
   });
+
+  it("has no two items with the same id", () => {
+    const ids = STORE_CATALOG.map((item) => item.id);
+    expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
+  });
+
+  it("sells only the themes and The Sage; the other 93 items are hidden", () => {
+    const visible = STORE_CATALOG.filter((item) => !item.hidden).map((item) => item.name);
+    expect(visible).toEqual([
+      "Twilight",
+      "Rain Drops",
+      "Pop Out",
+      "Confetti",
+      "Bubbles",
+      "Luminous",
+      "The Sage"
+    ]);
+    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(93);
+  });
+
+  it("gives every item a name and a price in whole coins", () => {
+    for (const item of STORE_CATALOG) {
+      expect(item.name.trim(), item.id).not.toBe("");
+      expect(Number.isSafeInteger(item.price) && item.price > 0, item.id).toBe(true);
+    }
+  });
 });

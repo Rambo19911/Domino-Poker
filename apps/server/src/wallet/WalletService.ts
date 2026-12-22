@@ -1,18 +1,36 @@
 import { randomUUID } from "node:crypto";
 
-import { STARTING_COINS } from "@domino-poker/shared";
+import { STARTING_COINS, type StoreItemKind } from "@domino-poker/shared";
 
 import type { CoinStore, LedgerEntryInput } from "../storage/CoinStore.js";
 import type { EntryHoldStore } from "../storage/EntryHoldStore.js";
 import type { SlotSpinRecord, SlotStore } from "../storage/SlotStore.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 
+export type PurchaseReason = "theme_purchase" | "bot_purchase" | "store_purchase";
+
 /**
- * Ledger iemesli, kas apzīmē pērkamas preces īpašumtiesības (kataloga `kind` → reason).
- * Īpašumtiesības tiek atvasinātas no ŠIEM iemesliem (`listOwnedItems` apvieno visus).
+ * The ledger reason a purchase of each item kind is written under. Ownership is read back
+ * from these same reasons, so a kind that can be bought can also be owned. Themes and the
+ * bot keep the reasons their existing purchases already have.
  */
-export type PurchaseReason = "theme_purchase" | "bot_purchase";
-const OWNERSHIP_REASONS: readonly PurchaseReason[] = ["theme_purchase", "bot_purchase"];
+export const PURCHASE_REASON: Readonly<Record<StoreItemKind, PurchaseReason>> = {
+  theme: "theme_purchase",
+  bot_assistant: "bot_purchase",
+  tile_back: "store_purchase",
+  tile_material: "store_purchase",
+  avatar_frame: "store_purchase",
+  title: "store_purchase",
+  nameplate: "store_purchase",
+  medallion: "store_purchase",
+  banner: "store_purchase",
+  sound_pack: "store_purchase",
+  slam_fx: "store_purchase",
+  victory_fx: "store_purchase",
+  sticker_pack: "store_purchase",
+  vault_tier: "store_purchase"
+};
+const OWNERSHIP_REASONS: readonly PurchaseReason[] = [...new Set(Object.values(PURCHASE_REASON))];
 
 /** Viena uzvarētāja daļa no mača bankas. */
 export interface PotShare {
@@ -352,9 +370,8 @@ export class WalletService {
 
   /**
    * Pērk kataloga preci (kosmētika/palīgs) par `price` monētām (Fāze 4). `reason` nāk no
-   * preces veida (`kind` → reason, sk. `StoreService`); noklusējums `theme_purchase`
-   * saderībai. Atomiski atskaita, ja pietiek (`minBalance: 0`). Idempotents pēc `(userId,
-   * reason, itemId)` — atkārtots/vienlaicīgs pirkums NEdebetē divreiz un paliek īpašumā.
+   * preces veida (sk. `PURCHASE_REASON`). Atomiski atskaita, ja pietiek (`minBalance: 0`).
+   * Idempotents pēc `(userId, reason, itemId)` — atkārtots/vienlaicīgs pirkums NEdebetē divreiz un paliek īpašumā.
    * Ledger rinda VIENLAIKUS ir debets UN īpašumtiesību ieraksts (exactly-once, bez atsevišķas
    * inventāra tabulas; `UNIQUE(user_id,reason,ref)`). `applied=false` = jau piederēja.
    * `{ ok:false }` ja bilance nepietiek.
@@ -363,7 +380,7 @@ export class WalletService {
     userId: string,
     itemId: string,
     price: number,
-    reason: PurchaseReason = "theme_purchase"
+    reason: PurchaseReason
   ): Promise<{ ok: true; applied: boolean; balance: number } | { ok: false; reason: "insufficient" }> {
     const result = await this.coins.applyLedger({
       id: this.createId(),
@@ -379,7 +396,7 @@ export class WalletService {
 
   /**
    * Lietotāja piederošās preces (itemId), atvasinātas no VISIEM īpašumtiesību ledger
-   * iemesliem (tēmas + boti). Klients filtrē pēc veida (tēmu UI pēc theme itemId), tāpēc
+   * iemesliem (sk. `PURCHASE_REASON`). Klients filtrē pēc veida (tēmu UI pēc theme itemId), tāpēc
    * apvienotais saraksts nesajauc — bota ref vienkārši neatbilst nevienai tēmai.
    */
   /**

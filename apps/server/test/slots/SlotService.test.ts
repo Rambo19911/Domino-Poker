@@ -104,7 +104,7 @@ describe("SlotService", () => {
   it("rejects a spin the balance cannot cover", async () => {
     const service = allWild();
     // Iztukšo bilanci ar 22 griezieniem pa 220... vienkāršāk: tērē tieši.
-    await wallet.purchaseItem("u1", "drain", 4900);
+    await wallet.purchaseItem("u1", "drain", 4900, "theme_purchase");
     const result = await service.spin("u1", "spin-1", 20);
     expect(result).toEqual({ ok: false, reason: "insufficient", balance: 100 });
   });

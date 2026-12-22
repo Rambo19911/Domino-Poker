@@ -1,4 +1,4 @@
-import { BOT_ASSISTANT_PRICE, SUPPORT_HUMAN_ITEM_ID, THEME_PRICE } from "@domino-poker/shared";
+import { BOT_ASSISTANT_PRICE, STORE_CATALOG, SUPPORT_HUMAN_ITEM_ID, THEME_PRICE } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { UserRecord } from "../../src/auth/AuthStore.js";
@@ -39,6 +39,18 @@ describe("StoreService", () => {
   it("rejects an unknown item id (client cannot invent items/prices)", async () => {
     await wallet.grantSignupBonus("u1");
     expect(await store.purchase("u1", "theme.nope")).toEqual({ ok: false, reason: "unknown_item" });
+  });
+
+  it("refuses every hidden item as unknown and takes no coins", async () => {
+    await wallet.grantSignupBonus("u1");
+    await wallet.adminAdjust("u1", "topup", 1_000_000_000);
+    const hidden = STORE_CATALOG.filter((item) => item.hidden);
+    expect(hidden.length).toBeGreaterThan(0);
+    for (const item of hidden) {
+      expect(await store.purchase("u1", item.id), item.id).toEqual({ ok: false, reason: "unknown_item" });
+    }
+    expect(await storage.getBalance("u1")).toBe(1_000_005_000);
+    expect(await store.listOwned("u1")).toEqual([]);
   });
 
   it("rejects when the balance is below the catalog price (no debit)", async () => {
