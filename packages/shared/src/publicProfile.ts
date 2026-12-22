@@ -1,0 +1,80 @@
+/**
+ * What any player may read about another: the trophies there are, and the one answer that
+ * carries a profile.
+ */
+import { z } from "zod";
+
+import { publicLoadoutSchema } from "./loadout.js";
+
+interface Trophy {
+  readonly id: `trophy.${string}`;
+  readonly name: string;
+  /** What it takes, as its owner-to-be reads it. The server holds the rule itself. */
+  readonly condition: string;
+  /** Nobody can earn it yet: it is told to no one and has no rule. */
+  readonly hidden?: true;
+}
+
+/** Every trophy, in the order they are shown. */
+export const TROPHIES = [
+  { id: "trophy.cup-champion", name: "Cup Champion", condition: "Win a Weekly Challenge" },
+  { id: "trophy.vault-master", name: "Vault Master", condition: "Finish the whole vault in Relic" },
+  { id: "trophy.boss-slayer", name: "Boss Slayer", condition: "Beat the bosses" },
+  { id: "trophy.club-patron", name: "Club Patron", condition: "Support a cup as a patron", hidden: true },
+  { id: "trophy.classic-champion", name: "Classic Champion", condition: "Win 25 rated Classic games" },
+  { id: "trophy.win-streak", name: "Win Streak", condition: "Win 5 multiplayer games in a row" },
+  { id: "trophy.high-roller", name: "High Roller", condition: "Own goods worth 10,000,000" },
+  { id: "trophy.winter-crown", name: "Winter Crown", condition: "Collect all four winter items", hidden: true }
+] as const satisfies readonly Trophy[];
+
+/** A trophy that can be earned. One that stops being `hidden` joins these, and the server then does not compile without its rule. */
+export type TrophyId = Exclude<(typeof TROPHIES)[number], { readonly hidden: true }>["id"];
+
+/** The trophies that can be earned, in the order they are shown. */
+export const TROPHY_IDS: readonly TrophyId[] = TROPHIES.flatMap((trophy) => ("hidden" in trophy ? [] : [trophy.id]));
+
+/** How many trophies a card has room for. */
+export const SHOWCASE_SIZE = 6;
+
+/**
+ * `GET /profile/<public key>`. Strict: the server sends its answer through this, so a field
+ * that is not named here cannot leave it.
+ */
+export const publicProfileSchema = z.strictObject({
+  username: z.string(),
+  /** As `publicAvatarKey` makes it. */
+  avatar: z.string(),
+  loadout: publicLoadoutSchema,
+  trophies: z.array(z.enum(TROPHY_IDS)).max(SHOWCASE_SIZE),
+  /** Missing when the player keeps them private. Multiplayer Domino Poker, and the wins in Classic Domino. */
+  stats: z
+    .strictObject({
+      wins: z.int().nonnegative(),
+      /** 0 to 1. */
+      winRate: z.number().nonnegative(),
+      games: z.int().nonnegative(),
+      classicWins: z.int().nonnegative()
+    })
+    .optional()
+});
+
+export type PublicProfile = z.infer<typeof publicProfileSchema>;
+
+/** The body of `PUT /profile/me`: it takes the place of the whole earlier choice. */
+export const profileChoiceSchema = z.strictObject({
+  publicStats: z.boolean(),
+  /** The trophies to show, in this order; empty for none. `null`: not chosen, so the first ones earned are shown. */
+  showcase: z
+    .array(z.string())
+    .max(SHOWCASE_SIZE)
+    .refine((ids) => new Set(ids).size === ids.length)
+    .nullable()
+});
+
+export type ProfileChoice = z.infer<typeof profileChoiceSchema>;
+
+/** What `GET` and `PUT /profile/me` answer, to the player alone. */
+export interface OwnProfile extends ProfileChoice {
+  /** Every trophy the player has, shown or not. */
+  readonly earned: readonly TrophyId[];
+}

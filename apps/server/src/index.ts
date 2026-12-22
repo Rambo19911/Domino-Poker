@@ -27,6 +27,7 @@ import { createContactHandler } from "./http/contactRoutes.js";
 import { createDailyTaskHandler } from "./http/dailyTaskRoutes.js";
 import { createWeeklyTaskHandler } from "./http/weeklyTaskRoutes.js";
 import { createSpRewardHandler } from "./http/spRewardRoutes.js";
+import { createProfileHandler } from "./http/profileRoutes.js";
 import { createStatsHandler } from "./http/statsRoutes.js";
 import { mountReleaseNotes } from "./releaseNotes/mountReleaseNotes.js";
 import { createSlotHandler } from "./http/slotRoutes.js";
@@ -38,6 +39,7 @@ import { CoreMessageRouter } from "./net/messageRouter.js";
 import { PostgresEventBus } from "./net/PostgresEventBus.js";
 import { WebSocketGateway } from "./net/WebSocketGateway.js";
 import { attachWebSocketGateway, drainWebSockets } from "./net/wsTransport.js";
+import { ProfileService } from "./profile/ProfileService.js";
 import { RoomManager } from "./rooms/RoomManager.js";
 import { isRoomLeaseStore, LeaseBackedRoomOwnershipGuard } from "./rooms/RoomOwnershipGuard.js";
 import { MatchPersistence } from "./storage/MatchPersistence.js";
@@ -48,6 +50,7 @@ import { SlotService } from "./slots/SlotService.js";
 import { isSlotStore } from "./storage/SlotStore.js";
 import { isSpTokenStore } from "./storage/SpTokenStore.js";
 import { isLoadoutStore } from "./storage/LoadoutStore.js";
+import { isProfileStore } from "./storage/ProfileStore.js";
 import { isPlayerStatsStore } from "./storage/PlayerStatsStore.js";
 import { MpStatsRecorder } from "./stats/MpStatsRecorder.js";
 import { DailyTaskService } from "./daily/DailyTaskService.js";
@@ -193,6 +196,8 @@ const loadouts =
         onChange: (userId) => void gatewayHolder.current?.refreshLoadout(userId)
       })
     : undefined;
+// The card each player shows to others.
+const profiles = wallet && loadouts && isProfileStore(storage) ? new ProfileService({ store: storage, wallet, loadouts }) : undefined;
 // Fāze 4: veikals (tēmu pirkšana par monētām) virs maka. Īpašumtiesības atvasinātas no ledger.
 const store = wallet ? new StoreService(wallet, { onPurchase: (userId) => loadouts?.forget(userId) }) : undefined;
 // Who plays with Lightning: every kind of table asks this as its game starts.
@@ -722,6 +727,18 @@ const server = createHealthHttpServer({
             webOrigins: config.webOrigins,
             clock,
             dev: config.nodeEnv !== "production"
+          })
+        ]
+      : []),
+    ...(authService && profiles
+      ? [
+          createProfileHandler({
+            auth: authService,
+            profiles,
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production",
+            trustProxy: config.trustProxy
           })
         ]
       : []),

@@ -1,0 +1,86 @@
+import type { ProfileChoice, PublicKey } from "@domino-poker/shared";
+
+/** An account as its profile needs it: what others see it by, what its owner chose, and what its trophies are told from. */
+export interface ProfileRecord extends ProfileChoice {
+  readonly userId: string;
+  readonly username: string;
+  /** The preset's id, or `custom`. */
+  readonly avatar: string;
+  /** When the account last changed (ms). */
+  readonly avatarVersion: number;
+  /** Multiplayer Domino Poker, as the leaderboard counts it. */
+  readonly games: number;
+  readonly wins: number;
+  readonly classicWins: number;
+  readonly ratedClassicWins: number;
+  /** First places in cups that are settled. */
+  readonly cupsWon: number;
+  /** The most multiplayer games ever won, in 1st place, one after the other. */
+  readonly longestWinRun: number;
+}
+
+/** What each account chose to show (migration 0027), read together with what there is to show. */
+export interface ProfileStore {
+  /** The account with this public key; `undefined` when there is none. */
+  getProfileByKey(key: PublicKey): Promise<ProfileRecord | undefined>;
+  getProfileOf(userId: string): Promise<ProfileRecord | undefined>;
+  /** Takes the place of the account's earlier choice. */
+  putProfileChoice(userId: string, choice: ProfileChoice): Promise<void>;
+}
+
+export function isProfileStore(value: unknown): value is ProfileStore {
+  return typeof value === "object" && value !== null && typeof (value as ProfileStore).getProfileByKey === "function";
+}
+
+/** One statement for all of it, the same in both dialects. `column`: what the account is found by. */
+export function profileSql(column: "id" | "public_key", parameter: "$1" | "?"): string {
+  // Each win has as many lost games before it as the other wins of its run, and as no win outside it.
+  return `
+    SELECT u.id, u.username, u.avatar, u.updated_at, p.public_stats, p.showcase,
+           s.games_played, s.wins, c.place1, c.rated_wins,
+           (SELECT COUNT(*) FROM cup_entries e JOIN cups k ON k.id = e.cup_id
+             WHERE e.user_id = u.id AND e.final_place = 1 AND k.state = 'paid') AS cups_won,
+           (SELECT MAX(run) FROM (
+              SELECT COUNT(*) AS run FROM (
+                SELECT placement, SUM(CASE WHEN placement = 1 THEN 0 ELSE 1 END) OVER (ORDER BY completed_at, id) AS lost_before
+                  FROM player_game_results WHERE user_id = u.id AND mode = 'mp') games
+               WHERE placement = 1 GROUP BY lost_before) runs) AS longest_win_run
+      FROM users u
+      LEFT JOIN user_profile p ON p.user_id = u.id
+      LEFT JOIN user_stats s ON s.user_id = u.id
+      LEFT JOIN classic_user_stats c ON c.user_id = u.id
+     WHERE u.${column} = ${parameter}`;
+}
+
+/** `null`: the account has no row of that kind. PostgreSQL gives counts as text, SQLite a truth value as 0 or 1. */
+export interface ProfileRow {
+  readonly id: string;
+  readonly username: string;
+  readonly avatar: string;
+  readonly updated_at: number | string;
+  readonly public_stats: boolean | number | null;
+  readonly showcase: string | null;
+  readonly games_played: number | null;
+  readonly wins: number | null;
+  readonly place1: number | null;
+  readonly rated_wins: number | null;
+  readonly cups_won: number | string;
+  readonly longest_win_run: number | string | null;
+}
+
+export function rowToProfile(row: ProfileRow): ProfileRecord {
+  return {
+    userId: row.id,
+    username: row.username,
+    avatar: row.avatar,
+    avatarVersion: Number(row.updated_at),
+    publicStats: Boolean(row.public_stats ?? true),
+    showcase: row.showcase === null ? null : (JSON.parse(row.showcase) as string[]),
+    games: row.games_played ?? 0,
+    wins: row.wins ?? 0,
+    classicWins: row.place1 ?? 0,
+    ratedClassicWins: row.rated_wins ?? 0,
+    cupsWon: Number(row.cups_won),
+    longestWinRun: Number(row.longest_win_run ?? 0)
+  };
+}

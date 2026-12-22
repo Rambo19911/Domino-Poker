@@ -1090,6 +1090,21 @@ function publicKeySchema(dialect: SchemaDialect): string {
 }
 
 /**
+ * 0027: what each account shows on its profile: whether its stats are for others, and which
+ * trophies, a JSON list of ids in order, which may be empty. `showcase` NULL, like no row at all:
+ * the player has not chosen. The trophies themselves are not stored: they follow from what the player has done.
+ */
+function userProfileSchema(): string {
+  return `
+  CREATE TABLE IF NOT EXISTS user_profile (
+    user_id      TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    public_stats BOOLEAN NOT NULL DEFAULT true,
+    showcase     TEXT
+  );
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1140,6 +1155,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0023_user_loadout", up: userLoadoutSchema(t) },
     { id: "0024_player_bid_stats", up: playerBidStatsSchema() },
     { id: "0025_lightning_seats", up: lightningSeatsSchema(t, dialect) },
-    { id: "0026_public_key", up: publicKeySchema(dialect) }
+    { id: "0026_public_key", up: publicKeySchema(dialect) },
+    { id: "0027_user_profile", up: userProfileSchema() }
   ];
 }

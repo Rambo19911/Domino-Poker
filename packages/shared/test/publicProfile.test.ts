@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+
+import { profileChoiceSchema, publicProfileSchema, SHOWCASE_SIZE, TROPHIES, type PublicProfile } from "../src/index.js";
+
+const PROFILE: PublicProfile = {
+  username: "Marta",
+  avatar: "avatar-07",
+  loadout: { frame: "frame.gold-casino" },
+  trophies: ["trophy.win-streak", "trophy.vault-master"],
+  stats: { wins: 12, winRate: 0.6, games: 20, classicWins: 3 }
+};
+
+describe("a player's public profile", () => {
+  it("may keep its stats to itself", () => {
+    const { stats: _stats, ...hidden } = PROFILE;
+    expect(publicProfileSchema.parse(PROFILE)).toEqual(PROFILE);
+    expect(publicProfileSchema.parse(hidden)).toEqual(hidden);
+  });
+
+  it("refuses whatever it does not name, in the stats too", () => {
+    expect(publicProfileSchema.safeParse({ ...PROFILE, id: "u1" }).success).toBe(false);
+    expect(publicProfileSchema.safeParse({ ...PROFILE, stats: { ...PROFILE.stats, updatedAt: 1 } }).success).toBe(false);
+  });
+
+  it("takes from a look only what others may see", () => {
+    const worn = { frame: "frame.gold-casino", theme: "theme.bubbles", owner: "u1" };
+    expect(publicProfileSchema.parse({ ...PROFILE, loadout: worn }).loadout).toEqual({ frame: "frame.gold-casino" });
+  });
+
+  it("a choice of trophies may be none at all, or not made yet, but it is always told which", () => {
+    for (const showcase of [null, [], ["trophy.win-streak"]]) {
+      expect(profileChoiceSchema.parse({ publicStats: true, showcase })).toEqual({ publicStats: true, showcase });
+    }
+    expect(profileChoiceSchema.safeParse({ publicStats: true }).success).toBe(false);
+  });
+
+  it("shows six trophies at most, and none that nobody can earn yet", () => {
+    const earnable = TROPHIES.filter((trophy) => !("hidden" in trophy)).map(({ id }) => id);
+    expect(earnable).toHaveLength(SHOWCASE_SIZE);
+    expect(publicProfileSchema.safeParse({ ...PROFILE, trophies: earnable }).success).toBe(true);
+    expect(publicProfileSchema.safeParse({ ...PROFILE, trophies: [...earnable, earnable[0]] }).success).toBe(false);
+    for (const id of ["trophy.club-patron", "trophy.winter-crown", "trophy.unheard-of"]) {
+      expect(publicProfileSchema.safeParse({ ...PROFILE, trophies: [id] }).success, id).toBe(false);
+    }
+  });
+});

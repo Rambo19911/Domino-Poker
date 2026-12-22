@@ -11,6 +11,7 @@ export * from "./store-catalog.js";
 export * from "./vault.js";
 export * from "./rewards.js";
 export * from "./loadout.js";
+export * from "./publicProfile.js";
 export * from "./botLooks.js";
 // Weekly Cup rules. Kept under one name because its domain words (Stage, Seat,
 // Table, plan, draw) are too general for the package's flat namespace.

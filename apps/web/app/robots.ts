@@ -48,6 +48,7 @@ const TECHNICAL_PATHS = [
   "/weekly/",
   "/store",
   "/slots/",
+  "/profile/",
   "/ws",
   "/health",
   "/metrics",

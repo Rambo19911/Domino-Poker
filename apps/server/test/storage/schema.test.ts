@@ -28,7 +28,8 @@ const EXPECTED_IDS = [
   "0023_user_loadout",
   "0024_player_bid_stats",
   "0025_lightning_seats",
-  "0026_public_key"
+  "0026_public_key",
+  "0027_user_profile"
 ];
 
 const SHARED_TABLES = [
@@ -65,7 +66,8 @@ const SHARED_TABLES = [
   "applied_releases",
   "release_note_translations",
   "user_loadout",
-  "player_bid_stats"
+  "player_bid_stats",
+  "user_profile"
 ];
 
 const PG_ONLY_TABLES = ["player_sessions", "room_leases", "server_event_fanout"];

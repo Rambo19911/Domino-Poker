@@ -40,6 +40,7 @@ const EXPECTED_TECHNICAL_PATHS = [
   "/weekly/",
   "/store",
   "/slots/",
+  "/profile/",
   "/ws",
   "/health",
   "/metrics",

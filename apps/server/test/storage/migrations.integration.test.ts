@@ -78,6 +78,7 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
 
   it("0026 gives every account there was its own public key; run again it changes none, and an account made without one is let in", async () => {
     const before = MIGRATIONS.filter((migration) => migration.id < "0026_public_key");
+    const migrations = MIGRATIONS.filter((migration) => migration.id <= "0026_public_key");
     const keys = async (): Promise<unknown[]> => (await schema.sql.query<{ public_key: unknown }>("SELECT public_key FROM users ORDER BY id")).rows.map((row) => row.public_key);
     const add = (from: number, to: number) =>
       schema.sql.query(
@@ -87,12 +88,12 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
     await runMigrations(pool(), { migrations: before });
     await add(1, 50);
 
-    expect(await runMigrations(pool())).toEqual(["0026_public_key"]);
+    expect(await runMigrations(pool(), { migrations })).toEqual(["0026_public_key"]);
     const given = await keys();
     expect(given.filter((key) => parsePublicKey(key) !== null)).toHaveLength(50);
     expect(new Set(given).size).toBe(50);
 
-    expect(await runMigrations(pool())).toEqual([]);
+    expect(await runMigrations(pool(), { migrations })).toEqual([]);
     await schema.sql.query(MIGRATIONS.find((migration) => migration.id === "0026_public_key")!.up);
     expect(await keys()).toEqual(given);
 

@@ -8,6 +8,7 @@ import type { AuthStore, UserRecord } from "../../src/auth/AuthStore.js";
 import type { CoinStore } from "../../src/storage/CoinStore.js";
 import type { EntryHoldStore } from "../../src/storage/EntryHoldStore.js";
 import type { LoadoutStore } from "../../src/storage/LoadoutStore.js";
+import type { ProfileStore } from "../../src/storage/ProfileStore.js";
 import type { PlayerStatsStore } from "../../src/storage/PlayerStatsStore.js";
 import type { ReleaseNotesStore } from "../../src/storage/ReleaseNotesStore.js";
 import type { SlotStore } from "../../src/storage/SlotStore.js";
@@ -33,6 +34,7 @@ export type ContractStorage = StoragePort &
   SpTokenStore &
   ReleaseNotesStore &
   LoadoutStore &
+  ProfileStore &
   PlayerStatsStore &
   AdminStore;
 
@@ -815,6 +817,109 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await storage.hardDeleteUser("user-1")).toBe("deleted");
         expect(await storage.getLoadout("user-1")).toBeUndefined();
         expect(await storage.getLoadout("user-2")).toEqual({ title: "title.night-owl" });
+      });
+    });
+
+    describe("a player's profile", () => {
+      const NEW = { publicStats: true, showcase: null, games: 0, wins: 0, classicWins: 0, ratedClassicWins: 0, cupsWon: 0, longestWinRun: 0 };
+      const facts = async (userId = "user-1") => (await storage.getProfileOf(userId))!;
+      /** Multiplayer games one after the other, by the place taken in each. */
+      const play = async (places: readonly number[], more: { readonly userId?: string; readonly mode?: "sp" | "mp"; readonly from?: number } = {}) => {
+        const { userId = "user-1", mode = "mp", from = 0 } = more;
+        for (const [at, placement] of places.entries()) {
+          await storage.recordGameResult({
+            id: `${mode}:${from + at}:${userId}`,
+            userId,
+            mode,
+            ...(mode === "sp" ? { difficulty: "epic" as const } : {}),
+            placement,
+            roundCount: 1,
+            bidMet: 1,
+            bidExceeded: 0,
+            bidMissed: 0,
+            completedAt: from + at
+          });
+        }
+      };
+
+      beforeEach(async () => {
+        await storage.createUser(makeUser({ avatar: "avatar-07", updatedAt: 4242 }));
+        await storage.createUser(makeUser({ id: "user-2", username: "Otrs", usernameNorm: "otrs" }));
+      });
+
+      it("is there for every account, found by its public key and by nothing else", async () => {
+        const { publicKey } = (await storage.getUserById("user-1"))!;
+        const profile = { userId: "user-1", username: "Rihards", avatar: "avatar-07", avatarVersion: 4242, ...NEW };
+        expect(await storage.getProfileByKey(publicKey)).toEqual(profile);
+        expect(await storage.getProfileOf("user-1")).toEqual(profile);
+
+        expect(await storage.getProfileByKey("user-1" as typeof publicKey)).toBeUndefined();
+        expect(await storage.getProfileOf(publicKey)).toBeUndefined();
+      });
+
+      it("keeps one choice for each account, the last, however often it is sent", async () => {
+        const choice = { publicStats: false, showcase: ["trophy.win-streak", "trophy.vault-master"] };
+        await storage.putProfileChoice("user-1", choice);
+        await storage.putProfileChoice("user-1", choice);
+        expect(await facts()).toMatchObject(choice);
+        expect(await facts("user-2")).toMatchObject({ publicStats: true, showcase: null });
+        for (const showcase of [[], null]) {
+          await storage.putProfileChoice("user-1", { publicStats: true, showcase });
+          expect(await facts()).toMatchObject({ publicStats: true, showcase });
+        }
+      });
+
+      it("a row that names no trophies has none chosen", async () => {
+        await query("INSERT INTO user_profile (user_id, public_stats) VALUES ('user-1', false) RETURNING user_id");
+        expect(await facts()).toMatchObject({ publicStats: false, showcase: null });
+      });
+
+      it("goes with the account when it is deleted", async () => {
+        const { publicKey } = (await storage.getUserById("user-1"))!;
+        await storage.putProfileChoice("user-1", { publicStats: false, showcase: null });
+        await storage.putProfileChoice("user-2", { publicStats: false, showcase: [] });
+        expect(await storage.hardDeleteUser("user-1")).toBe("deleted");
+        expect(await storage.getProfileByKey(publicKey)).toBeUndefined();
+        expect(await query("SELECT user_id FROM user_profile")).toEqual([{ user_id: "user-2" }]);
+      });
+
+      it("counts multiplayer and Classic games", async () => {
+        await storage.recordUserMatchOutcome("m1", "user-1", "win", 1);
+        await storage.recordUserMatchOutcome("m2", "user-1", "lose", 2);
+        await storage.recordUserMatchOutcome("m1", "user-2", "lose", 1);
+        await query(
+          `INSERT INTO classic_user_stats (user_id, games, place1, place2, rated_games, rated_wins, last_rated_win_at, updated_at)
+           VALUES ('user-1', 9, 7, 2, 5, 4, 1, 1) RETURNING user_id`
+        );
+        expect(await facts()).toMatchObject({ games: 2, wins: 1, classicWins: 7, ratedClassicWins: 4 });
+        expect(await facts("user-2")).toMatchObject({ games: 1, wins: 0, classicWins: 0, ratedClassicWins: 0 });
+      });
+
+      it("finds the longest run of multiplayer wins, wherever it is; a second place ends it", async () => {
+        await play([1, 1, 2, 1, 1, 1, 4, 1]);
+        await play([1, 1, 1, 1, 1], { mode: "sp", from: 100 });
+        await play([1, 1, 1, 1], { userId: "user-2", from: 200 });
+        expect((await facts()).longestWinRun).toBe(3);
+        await play([1, 1, 1, 1], { from: 8 });
+        expect((await facts()).longestWinRun).toBe(5);
+        expect((await facts("user-2")).longestWinRun).toBe(4);
+      });
+
+      it("counts a cup's first place once the cup is settled", async () => {
+        await query(
+          `INSERT INTO cups (id, game, local_start, tz, starts_at, state, entry_fee, guarantee, seed, seed_commit)
+           VALUES ('c1', 'domino_poker', 'x', 'UTC', 1, 'finished', 1, 0, 's', 'c'), ('c2', 'domino_poker', 'x', 'UTC', 2, 'paid', 1, 0, 's', 'c')
+           RETURNING id`
+        );
+        await query(
+          `INSERT INTO cup_entries (cup_id, user_id, attempt, state, final_place)
+           VALUES ('c1', 'user-1', 1, 'finalist', 1), ('c2', 'user-1', 1, 'finalist', 2), ('c2', 'user-2', 1, 'finalist', 1)
+           RETURNING user_id`
+        );
+        expect((await facts()).cupsWon).toBe(0);
+        expect((await facts("user-2")).cupsWon).toBe(1);
+        await query("UPDATE cups SET state = 'paid' WHERE id = 'c1' RETURNING id");
+        expect((await facts()).cupsWon).toBe(1);
       });
     });
 

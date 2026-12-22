@@ -184,6 +184,12 @@ tavs-domens.lv {
         import waits_for_restart
     }
 
+    # Player profiles (GET /profile/<public key>, GET|PUT /profile/me) -> game server.
+    reverse_proxy /profile/* 127.0.0.1:4000 {
+        header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
+    }
+
     # Updates (GET /update/status, /update/notes, GET|POST /update/seen) -> game server.
     reverse_proxy /update/* 127.0.0.1:4000 {
         header_up X-Forwarded-For {http.request.remote.host}

@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { publicAvatarKey, update, type ChatMessage, type LoadoutChoice, type PublicKey, type SpVariant } from "@domino-poker/shared";
+import { publicAvatarKey, update, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type SpVariant } from "@domino-poker/shared";
 
 import type {
   MatchEventRecord,
@@ -60,6 +60,7 @@ import {
 import type { ApplyLedgerResult, CoinStore, LedgerEntryInput } from "./CoinStore.js";
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
 import type { LoadoutStore } from "./LoadoutStore.js";
+import { profileSql, rowToProfile, type ProfileRecord, type ProfileRow, type ProfileStore } from "./ProfileStore.js";
 import type { AppliedRelease, ReleaseNotesStore, ReleaseNoteTranslation } from "./ReleaseNotesStore.js";
 import type { SpTokenRecord, SpTokenStore } from "./SpTokenStore.js";
 import {
@@ -109,6 +110,7 @@ export class SqliteStorage
     SpTokenStore,
     ReleaseNotesStore,
     LoadoutStore,
+    ProfileStore,
     SlotStore,
     PlayerStatsStore,
     AdminStore
@@ -1097,6 +1099,28 @@ export class SqliteStorage
          ON CONFLICT (user_id) DO UPDATE SET loadout = excluded.loadout, updated_at = excluded.updated_at`
       )
       .run(userId, JSON.stringify(loadout), now);
+  }
+
+  async getProfileByKey(key: PublicKey): Promise<ProfileRecord | undefined> {
+    return this.readProfile("public_key", key);
+  }
+
+  async getProfileOf(userId: string): Promise<ProfileRecord | undefined> {
+    return this.readProfile("id", userId);
+  }
+
+  private readProfile(column: "id" | "public_key", value: string): ProfileRecord | undefined {
+    const row = this.db.prepare(profileSql(column, "?")).get(value) as unknown as ProfileRow | undefined;
+    return row && rowToProfile(row);
+  }
+
+  async putProfileChoice(userId: string, choice: ProfileChoice): Promise<void> {
+    this.db
+      .prepare(
+        `INSERT INTO user_profile (user_id, public_stats, showcase) VALUES (?, ?, ?)
+         ON CONFLICT (user_id) DO UPDATE SET public_stats = excluded.public_stats, showcase = excluded.showcase`
+      )
+      .run(userId, Number(choice.publicStats), choice.showcase && JSON.stringify(choice.showcase));
   }
 
   async holdEntry(hold: EntryHoldInput): Promise<void> {

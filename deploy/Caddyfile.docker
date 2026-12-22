@@ -70,6 +70,7 @@
 	# Classic Domino read routes (CLASSIC_MODE=on npm run cup:up): leaderboard and stats.
 	# Not a production route yet: it joins deploy/Caddyfile.example when Classic is turned on there.
 	import to_server /classic/*
+	import to_server /profile/*
 	import to_server /update/*
 
 	reverse_proxy web:3000 {

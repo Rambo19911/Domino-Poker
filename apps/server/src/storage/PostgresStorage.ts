@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { Pool, type QueryResult, type QueryResultRow } from "pg";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { publicAvatarKey, type ChatMessage, type LoadoutChoice, type PublicKey, type SpVariant } from "@domino-poker/shared";
+import { publicAvatarKey, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type SpVariant } from "@domino-poker/shared";
 
 import {
   ADMIN_LOGIN_CODE_ID,
@@ -41,6 +41,7 @@ import type {
 import type { ApplyLedgerResult, CoinStore, LedgerEntryInput } from "./CoinStore.js";
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
 import type { LoadoutStore } from "./LoadoutStore.js";
+import { profileSql, rowToProfile, type ProfileRecord, type ProfileRow, type ProfileStore } from "./ProfileStore.js";
 import type { AppliedRelease, ReleaseNotesStore, ReleaseNoteTranslation } from "./ReleaseNotesStore.js";
 import type { SpTokenRecord, SpTokenStore } from "./SpTokenStore.js";
 import {
@@ -155,6 +156,7 @@ export class PostgresStorage
     SpTokenStore,
     ReleaseNotesStore,
     LoadoutStore,
+    ProfileStore,
     SlotStore,
     PlayerStatsStore,
     AdminStore
@@ -1223,6 +1225,27 @@ export class PostgresStorage
       `INSERT INTO user_loadout (user_id, loadout, updated_at) VALUES ($1, $2, $3)
        ON CONFLICT (user_id) DO UPDATE SET loadout = EXCLUDED.loadout, updated_at = EXCLUDED.updated_at`,
       [userId, JSON.stringify(loadout), now]
+    );
+  }
+
+  async getProfileByKey(key: PublicKey): Promise<ProfileRecord | undefined> {
+    return this.readProfile("public_key", key);
+  }
+
+  async getProfileOf(userId: string): Promise<ProfileRecord | undefined> {
+    return this.readProfile("id", userId);
+  }
+
+  private async readProfile(column: "id" | "public_key", value: string): Promise<ProfileRecord | undefined> {
+    const row = (await this.pool.query<ProfileRow>(profileSql(column, "$1"), [value])).rows[0];
+    return row && rowToProfile(row);
+  }
+
+  async putProfileChoice(userId: string, choice: ProfileChoice): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO user_profile (user_id, public_stats, showcase) VALUES ($1, $2, $3)
+       ON CONFLICT (user_id) DO UPDATE SET public_stats = EXCLUDED.public_stats, showcase = EXCLUDED.showcase`,
+      [userId, choice.publicStats, choice.showcase && JSON.stringify(choice.showcase)]
     );
   }
 
