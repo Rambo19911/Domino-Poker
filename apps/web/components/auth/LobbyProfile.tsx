@@ -4,12 +4,13 @@ import { isLoser, titleForWins, type RankBadgeId } from "@domino-poker/shared";
 
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 
-import { AvatarRankBadge } from "../AvatarRankBadge";
 import { CoinBalance } from "../CoinBalance";
+import { PlayerAvatar } from "../PlayerAvatar";
 import type { AuthUser } from "../../lib/auth/authApi";
 import { titleLabel } from "../../lib/auth/titleLabel";
 import type { AuthStatus } from "../../lib/auth/useAuthUser";
 import type { AppStrings } from "../../lib/i18n";
+import { useLoadout } from "../../lib/store/LoadoutContext";
 
 /** Ieskaitītā statistika (Fāze 3 padod reālus skaitļus; pagaidām noklusējums 0). */
 export interface ProfileStats {
@@ -42,6 +43,7 @@ export function LobbyProfile({
   readonly balance?: number | null;
   readonly onOpen: () => void;
 }) {
+  const loadout = useLoadout();
   // Anonīmam / ielādes laikā NEKĀDA profila apzīmējuma (sk. lietotāja prasību).
   if (status !== "authenticated" || user === null) {
     return null;
@@ -67,12 +69,7 @@ export function LobbyProfile({
         <ProfileStat label={t.statsWinRate} value={`${winRate}%`} />
       </span>
       <span className="lobbyProfileAvatarBlock">
-        <span className="avatarBadgeWrap">
-          <span className="lobbyProfileAvatar">
-            <img src={avatarUrl(user.avatar, user.id, user.avatarVersion)} alt="" />
-          </span>
-          <AvatarRankBadge badge={rankBadge} />
-        </span>
+        <PlayerAvatar place="lobby" src={avatarUrl(user.avatar, user.id, user.avatarVersion)} loadout={loadout} rankBadge={rankBadge} />
         <span className="lobbyProfileName">{user.username}</span>
         <span className="lobbyProfileTitle">{title}</span>
         {typeof balance === "number" ? (

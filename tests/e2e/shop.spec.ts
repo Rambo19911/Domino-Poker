@@ -1,10 +1,13 @@
-import { STORE_CATALOG } from "@domino-poker/shared";
+import { publicLoadoutSchema, STORE_CATALOG } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page, type Request, type Route } from "@playwright/test";
 import { serverPort } from "./ports";
 
 // The store's window: a shop window on a computer, the whole screen on a phone. Its
 // sizes, that nothing in it is cut off, that the keyboard reaches and leaves it, and what
 // an item goes through from its price to being worn. The server is played by the test.
+
+/** A folder to also write pictures of the frames to. */
+const shots = process.env.SHOP_SHOTS_DIR;
 
 const PHONE = { width: 390, height: 844 };
 const SIZES = [
@@ -109,12 +112,19 @@ function answerOf(request: Request, account: Account, language: string): unknown
     case "PUT /store/loadout":
       account.loadout = body?.loadout ?? {};
       account.saved = true;
-      return { loadout: account.loadout, public: {}, saved: true };
+      return { loadout: account.loadout, public: publicLoadoutSchema.parse(account.loadout), saved: true };
     case "GET /store/loadout":
-      return { loadout: account.loadout, public: {}, saved: account.saved };
+      return { loadout: account.loadout, public: publicLoadoutSchema.parse(account.loadout), saved: account.saved };
     default:
       return undefined;
   }
+}
+
+async function shoot(page: Page, name: string, { width }: { readonly width: number }): Promise<void> {
+  if (shots === undefined) return;
+  await page.addStyleTag({ content: "nextjs-portal { display: none }" });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${shots}/${name}-${width}.png` });
 }
 
 const storeButton = (page: Page): Locator => page.locator(".lobbyStoreButton");
@@ -151,7 +161,10 @@ for (const size of SIZES) {
 
         await expect(dialog.locator(".coinBalance")).toBeInViewport({ ratio: 1 });
         await expect(dialog.locator(".coinBalance")).toHaveAttribute("aria-label", new RegExp(`${BALANCE}$`, "u"));
-        await expect(dialog.getByRole("tab")).toHaveText(language === "lv" ? ["Galds", "Padomnieks", "Tēmas"] : ["Table", "Advisor", "Themes"]);
+        await expect(dialog.getByRole("tab")).toHaveText(language === "lv" ? ["Identitāte", "Galds", "Padomnieks", "Rāmji"] : ["Identity", "Table", "Advisor", "Frames"]);
+        await expect(dialog.locator(".shopCard")).toHaveCount(14);
+
+        await pickTab(dialog, language === "lv" ? "Galds" : "Table");
         await expect(dialog.locator(".shopCard").last()).toBeInViewport({ ratio: 1 });
         expect(await cutOff(dialog)).toEqual([]);
 
@@ -175,7 +188,7 @@ for (const size of SIZES) {
       const close = dialog.getByRole("button", { name: "Close" });
       await expect(close).toBeFocused();
       await page.keyboard.press("Tab");
-      await expect(dialog.getByRole("tab", { name: "Table" })).toBeFocused();
+      await expect(dialog.getByRole("tab", { name: "Identity" })).toBeFocused();
       await page.keyboard.press("Shift+Tab");
       await page.keyboard.press("Shift+Tab");
       await expect(dialog.locator(".shopBody :focus")).toHaveCount(1);
@@ -237,6 +250,7 @@ test.describe("a theme", () => {
   test("changes the page behind the store, and is on the account's other device too", async ({ page, browser }) => {
     const account: Account = { ...newAccount(), owned: ["theme.rain"], saved: true };
     const dialog = await openStore(page, SIZES[0], { account });
+    await pickTab(dialog, "Table");
     await card(dialog, "Rain Drops").click();
     await panel(dialog).getByRole("button", { name: "Equip", exact: true }).click();
     await expect(theme(page)).toHaveAttribute("data-theme", RAIN);
@@ -273,9 +287,57 @@ test.describe("a theme", () => {
   for (const size of SIZES) {
     test(`is bought without scrolling its panel (${size.width}x${size.height})`, async ({ page }) => {
       const dialog = await openStore(page, size);
+      await pickTab(dialog, "Table");
       await card(dialog, "Twilight").click();
       await expect(panel(dialog).getByRole("button", { name: "Buy · 200,000" })).toBeInViewport({ ratio: 1 });
       expect(await panel(dialog).evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
+    });
+  }
+});
+
+test.describe("a frame", () => {
+  for (const size of SIZES) {
+    const phone = size.width === PHONE.width;
+
+    for (const language of ["en", "lv"]) {
+      test(`is shown on the player as the table will show it (${size.width}x${size.height}, ${language})`, async ({ page }) => {
+        const dialog = await openStore(page, size, { language });
+        await card(dialog, "Casino Gold").click();
+        const preview = panel(dialog).locator(".shopPreview");
+        await expect(preview.locator(".frameImg")).toBeVisible();
+        const drawn = await preview.evaluate((element) => {
+          const box = (part: Element | null) => part?.getBoundingClientRect() ?? new DOMRect();
+          const [whole, frame, circle] = [box(element), box(element.querySelector(".frameImg")), box(element.querySelector(".framedCircle"))];
+          return { frame: frame.width, circle: circle.width, name: box(element.querySelector(".profileName")).width, inside: frame.top >= whole.top - 0.5 && frame.bottom <= whole.bottom + 0.5 };
+        });
+        expect(drawn.frame).toBeCloseTo(phone ? 72 : 210, 0);
+        expect(Math.abs(drawn.circle - drawn.frame * 0.707)).toBeLessThanOrEqual(3);
+        expect(drawn.inside).toBe(true);
+        expect(drawn.name > 0, "a name is written where it can be read").toBe(!phone);
+        await shoot(page, `frame-${language}`, size);
+        // The standard look, which is always the first.
+        await dialog.locator(".shopCard").first().click();
+        await expect(preview.locator(".playerProfile img")).toBeVisible();
+        await expect(preview.locator(".frameImg")).toHaveCount(0);
+        await shoot(page, `frame-default-${language}`, size);
+      });
+    }
+
+    test(`is bought without scrolling its panel, and is worn in the lobby at once (${size.width}x${size.height})`, async ({ page }) => {
+      const account = newAccount();
+      const dialog = await openStore(page, size, { account });
+      await card(dialog, "Brushed Steel").click();
+      const buy = panel(dialog).getByRole("button", { name: "Buy · 15,000" });
+      await expect(buy).toBeInViewport({ ratio: 1 });
+      expect(await panel(dialog).evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
+      await buy.click();
+      await expect(page.locator(".lobbyProfile .frameImg")).toHaveCount(0);
+      await panel(dialog).getByRole("button", { name: "Equip", exact: true }).click();
+      await expect(page.locator(".lobbyProfile .frameImg")).toHaveAttribute("src", /brushed-steel/u);
+      await shoot(page, "frame-worn", size);
+      await dialog.locator(".shopCard").first().click();
+      await panel(dialog).getByRole("button", { name: "Equip", exact: true }).click();
+      await expect(page.locator(".lobbyProfile .frameImg")).toHaveCount(0);
     });
   }
 });

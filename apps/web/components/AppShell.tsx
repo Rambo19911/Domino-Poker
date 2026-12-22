@@ -301,7 +301,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
     const Table = screen.table;
     return (
       <Table
-        me={{ name: profile.displayName, avatarUrl: profile.avatarUrl, title: profile.title }}
+        me={{ name: profile.displayName, avatarUrl: profile.avatarUrl, title: profile.title, loadout: app.store.worn?.public }}
         player={tutorialPlayerOf(app.auth)}
         labels={app.shellLocale.labels}
         locale={app.shellLocale.locale}

@@ -1,4 +1,4 @@
-import { classic } from "@domino-poker/shared";
+import { classic, type PublicLoadout } from "@domino-poker/shared";
 
 import type { AppStrings } from "../i18n";
 
@@ -19,6 +19,8 @@ export interface LeaderboardRowView {
   readonly rank: number;
   readonly name: string;
   readonly avatar: string;
+  /** What the player wears. */
+  readonly loadout: PublicLoadout | undefined;
   readonly wins: number;
   readonly games: number;
   readonly rating: string;
@@ -50,6 +52,7 @@ export function leaderboardView(entries: readonly classic.ClassicLeaderboardEntr
       rank: entry.rank,
       name: entry.displayName,
       avatar: entry.avatar,
+      loadout: entry.loadout,
       wins: entry.wins,
       games: entry.games,
       rating: percent(entry.wins, entry.games),

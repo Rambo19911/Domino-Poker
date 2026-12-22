@@ -73,6 +73,38 @@ describe("ClassicTable: the seats", () => {
   });
 });
 
+describe("ClassicTable: the frame the player wears", () => {
+  const GOLD = { name: "Marta", avatarUrl: "/avatars/marta.webp", title: "Rookie", loadout: { frame: "frame.gold-casino" } };
+  const mine = () => [...document.querySelectorAll<HTMLElement>(".classicProfile")].find((profile) => profile.closest(".classicSeat") === null)!;
+  /** What is written on the player's avatar. */
+  const written = () => [...mine().querySelector(".profileBottom")!.children].map((line) => line.textContent);
+
+  it("is around the picture on a computer, with the name and the title over it, and on nobody else", () => {
+    render(<Table initial={humanToPlay()} me={GOLD} />);
+    expect([...document.querySelectorAll(".frameImg")].map((frame) => frame.getAttribute("src"))).toEqual(["/assets/shop/frame/gold-casino-192.webp"]);
+    expect(mine().querySelector(".frameImg.turn")).not.toBeNull();
+    expect(mine().querySelector(".playerProfile")!.textContent).toBe("");
+    expect(written()).toEqual(["Marta", "Rookie"]);
+  });
+
+  it("is a ring of its colour on a phone, the player's own avatar too", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("portrait"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    render(<Table initial={humanToPlay()} me={GOLD} />);
+    expect(document.querySelector(".classicPhone")).not.toBeNull();
+    expect(document.querySelector(".frameImg")).toBeNull();
+    expect(mine().querySelector<HTMLElement>(".playerProfile")!.style.borderColor).toBe("#e5b949");
+  });
+
+  it("leaves one line under the name: the round's points take the title's place, which without a frame stands with them", () => {
+    const over = play(goingOut([0, 0, 0, 0]), { type: "tap", tile: tile(5, 6) });
+    render(<Table initial={over} me={GOLD} />);
+    expect(written()).toEqual(["Marta", expect.stringMatching(/^\+\d+$/u)]);
+    cleanup();
+    render(<Table initial={over} me={{ ...GOLD, loadout: undefined }} />);
+    expect(written()).toEqual(["Marta", "Rookie", expect.stringMatching(/^\+\d+$/u)]);
+  });
+});
+
 describe("ClassicTable: the player's turn", () => {
   it("lights the tiles that fit an end and leaves the others unplayable", () => {
     render(<Table initial={humanToPlay()} />);

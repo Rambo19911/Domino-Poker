@@ -7,26 +7,39 @@ import { AvatarRankBadge } from "./AvatarRankBadge";
 
 /** The class of each part of an avatar in one place, and its measures in that place's own pixels. */
 interface AvatarPlace {
-  readonly wrap: string;
+  /** Missing in a list: there the picture is the circle, with nothing around it or on it. */
+  readonly wrap?: string;
   readonly circle: string;
   readonly picture?: string;
   /** Diameter of the circle. */
   readonly size: number;
-  /** Width of a frame's picture: it may reach out over the circle's edge. */
-  readonly frameSize: number;
+  /** Width of a frame's picture: it may reach out over the circle's edge. Missing: the circle's own. */
+  readonly frameSize?: number;
+  /** What is written on it. */
+  readonly words?: "name" | "title";
 }
 
+const TABLE = { wrap: "playerProfileWrap", circle: "playerProfile", picture: "profileAvatarImage", words: "name" } as const;
+
 const PLACES = {
-  table: { wrap: "playerProfileWrap", circle: "playerProfile", picture: "profileAvatarImage", size: 144, frameSize: 164 },
+  table: { ...TABLE, size: 144, frameSize: 164 },
   // The side seats touch the screen's edge: here a frame keeps inside the circle.
   phoneTable: {
     wrap: "mpmProfileWrap",
     circle: "mpmProfile",
     picture: "mpmProfileAvatar",
     size: MP_MOBILE_SIZE.profilePx,
-    frameSize: MP_MOBILE_SIZE.profilePx
+    words: "title"
   },
-  waitingRoom: { wrap: "avatarBadgeWrap", circle: "mpSeatAvatar", size: 54, frameSize: 54 }
+  classicPhone: { ...TABLE, size: 72 },
+  waitingRoom: { wrap: "avatarBadgeWrap", circle: "mpSeatAvatar", size: 54 },
+  classicRoomSeat: { wrap: "avatarBadgeWrap", circle: "classicLobbySeatCircle", size: 58 },
+  classicRoomOwner: { circle: "classicRoomOwnerPic", size: 44 },
+  lobby: { wrap: "avatarBadgeWrap lobbyProfileAvatarWrap", circle: "lobbyProfileAvatar", size: 235 },
+  leaderboard: { circle: "lbAvatarImg", size: 26 },
+  cup: { circle: "cupAvatar", size: 38 },
+  // The table's avatar enlarged by the stylesheet, so that a player sees what they will get.
+  shop: { ...TABLE, size: 184, frameSize: 210 }
 } as const satisfies Record<string, AvatarPlace>;
 
 /** The diameter of a table's avatar on a computer. */
@@ -48,11 +61,17 @@ export interface PlayerAvatarProps {
   readonly title?: string | null | undefined;
   /** A passing word under the name, such as "Disconnected". */
   readonly status?: string | undefined;
+  /** A passing sign under the name that has a look of its own; `null`: none now. */
+  readonly chip?: ReactNode;
   readonly isTurn?: boolean;
   readonly isDealer?: boolean;
   readonly isWinner?: boolean;
   /** Drawn faded. */
   readonly isAway?: boolean;
+  /** In a list: the player who looks at it. */
+  readonly isOwn?: boolean;
+  /** In a list: the picture's width and height, known before it loads. */
+  readonly listSize?: number;
   /** Who it is, for assistive technology, where the name is not written on it. */
   readonly label?: string | undefined;
   readonly wrapClass?: string | undefined;
@@ -67,14 +86,18 @@ export interface PlayerAvatarProps {
  * the name written on it. The frame is the circle's sibling: the circle cuts off
  * whatever leaves it. With a frame the circle shrinks into the frame's opening,
  * and the name stays where it was, over the frame. Without one nothing differs
- * from an avatar that never knew of frames.
+ * from an avatar that never knew of frames. In a circle too small for it, a list's
+ * too, the frame is a ring of its colour.
  */
 export function PlayerAvatar(props: PlayerAvatarProps) {
   const { place, src, loadout, isTurn, isDealer, isWinner, isAway, style } = props;
-  const { wrap, circle, picture, size, frameSize }: AvatarPlace = PLACES[place];
+  const { wrap, circle, picture, size, frameSize = size, words }: AvatarPlace = PLACES[place];
   const frame = wornFrame(loadout);
+  if (wrap === undefined) {
+    return <ListPicture className={circle} src={src} ring={frame && ringOf(frame, size)} size={props.listSize} isOwn={props.isOwn} />;
+  }
   const framed = frame !== undefined && size >= SMALLEST_PICTURED;
-  const caption = <Caption {...props} framed={framed} />;
+  const caption = words && <Caption {...props} words={words} worn={frame !== undefined} framed={framed} />;
   return (
     <div
       className={classes(wrap, props.wrapClass, framed && "avatarFramed")}
@@ -108,16 +131,49 @@ export function PlayerAvatar(props: PlayerAvatarProps) {
   );
 }
 
-/** What is written on the avatar. Over a frame it needs a ground of its own, and has one line under the name at the most. */
-function Caption({ place, name, title, status, isTurn, framed }: PlayerAvatarProps & { readonly framed: boolean }) {
-  if (place === "waitingRoom") return null;
-  if (place === "phoneTable") return title ? <span className="mpmProfileTitle">{title}</span> : null;
+/** A long list's pictures load as they come near the screen. */
+function ListPicture({ className, src, ring, size, isOwn }: {
+  readonly className: string;
+  readonly src: string | null;
+  readonly ring: CSSProperties | undefined;
+  readonly size: number | undefined;
+  readonly isOwn: boolean | undefined;
+}) {
+  return (
+    <img
+      className={className}
+      // Two rings in so small a circle would only blur: the frame's stands alone.
+      data-own={(isOwn && ring === undefined) || undefined}
+      style={ring}
+      src={src ?? undefined}
+      alt=""
+      aria-hidden="true"
+      width={size}
+      height={size}
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+    />
+  );
+}
+
+interface CaptionProps extends PlayerAvatarProps {
+  readonly words: "name" | "title";
+  /** A frame is worn, as a picture or as a ring. */
+  readonly worn: boolean;
+  readonly framed: boolean;
+}
+
+/** What is written on the avatar. Over a frame it needs a ground of its own; who wears one has one line under the name at the most. */
+function Caption({ words, name, title, status, chip, isTurn, worn, framed }: CaptionProps) {
+  if (words === "title") return title ? <span className="mpmProfileTitle">{title}</span> : null;
   const written = <div className={classes("profileName", isTurn && "activeName")}>{name}</div>;
   return (
     <div className="profileBottom">
       {framed ? <div className="plateBox plate">{written}</div> : written}
-      {title && !(framed && status) ? <div className="profileTitle">{title}</div> : null}
+      {title && !(worn && (status || chip)) ? <div className="profileTitle">{title}</div> : null}
       {status ? <div className="mpSeatStatus">{status}</div> : null}
+      {chip}
     </div>
   );
 }

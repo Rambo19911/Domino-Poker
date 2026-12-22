@@ -6,6 +6,7 @@ import { clockText, Countdown } from "../../components/Countdown";
 import { CupAvatar, CupPlayerAvatar } from "../../components/cup/CupPlayerAvatar";
 import { CupStatusBar } from "../../components/cup/CupStatusBar";
 import { cupTexts } from "../../lib/cup/texts";
+import { LoadoutContext } from "../../lib/store/LoadoutContext";
 import type { YouBar } from "../../lib/cup/youBar";
 import { nextIndex, Tabs } from "../../components/ui/Tabs";
 import { countdownClock } from "../../lib/text/format";
@@ -132,6 +133,17 @@ describe("the you-bar's picture", () => {
   const bar = { tone: "good", title: "You're in", line: "Heats, table 3", short: null, countdown: null, fact: null, action: null } as const;
   const draw = (viewer: { name: string; avatarSrc: string } | null) =>
     render(<CupStatusBar bar={bar} viewer={viewer} t={cupTexts("en")} now={() => 0} pending={null} problem={null} onAction={vi.fn()} />).container;
+
+  it("rings it in the colour of the frame the viewer wears, and then not in the accent too", () => {
+    const { container } = render(
+      <LoadoutContext.Provider value={{ frame: "frame.gold-casino" }}>
+        <CupStatusBar bar={bar} viewer={{ name: "Marta", avatarSrc: "/me.svg" }} t={cupTexts("en")} now={() => 0} pending={null} problem={null} onAction={vi.fn()} />
+      </LoadoutContext.Provider>
+    );
+    const picture = container.querySelector<HTMLElement>(".cupAvatar")!;
+    expect(picture.style.borderColor).toBe("#e5b949");
+    expect(picture.hasAttribute("data-own")).toBe(false);
+  });
 
   it("draws the signed-in viewer's own picture, ringed", () => {
     const picture = draw({ name: "Marta", avatarSrc: "/assets/avatars/avatar-09.svg" }).querySelector("img.cupAvatar");

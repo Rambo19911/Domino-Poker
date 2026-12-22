@@ -317,7 +317,7 @@ function SeatsStage({
     <>
       <img className="classicEmblem classicEmblemDim" src={CLASSIC_EMBLEM_SRC} alt="" aria-hidden="true" style={box(at.emblem)} />
       {screen.seats.map((slot, shown) => (
-        <SeatSpot key={slot.seat} slot={slot} at={place(shown)} t={t} roomId={room.view.id} live={live} />
+        <SeatSpot key={slot.seat} slot={slot} at={place(shown)} phone={phone} t={t} roomId={room.view.id} live={live} />
       ))}
       <RoomMoment room={room} screen={screen} at={at} phone={phone} t={t} />
     </>
@@ -327,27 +327,27 @@ function SeatsStage({
 type SeatPlace = TablePlaces["me"];
 
 /** A seat before a match: the person or bot on it, or the free seat with what it offers. */
-function SeatSpot({ slot, at, t, roomId, live }: { readonly slot: SeatSlot; readonly at: SeatPlace; readonly t: ClassicTexts; readonly roomId: string; readonly live: ClassicLive }) {
+function SeatSpot({ slot, at, phone, t, roomId, live }: { readonly slot: SeatSlot; readonly at: SeatPlace; readonly phone: boolean; readonly t: ClassicTexts; readonly roomId: string; readonly live: ClassicLive }) {
   switch (slot.kind) {
     case "person":
-      return <PersonSeat slot={slot} at={at} t={t} />;
+      return <PersonSeat slot={slot} at={at} phone={phone} t={t} />;
     case "bot":
-      return <BotSeat slot={slot} at={at} t={t} onRemove={() => live.removeBot(roomId, slot.seat)} />;
+      return <BotSeat slot={slot} at={at} phone={phone} t={t} onRemove={() => live.removeBot(roomId, slot.seat)} />;
     default:
       return <FreeSeat slot={slot} at={at} t={t} roomId={roomId} live={live} />;
   }
 }
 
-function PersonSeat({ slot, at, t }: { readonly slot: Extract<SeatSlot, { kind: "person" }>; readonly at: SeatPlace; readonly t: ClassicTexts }) {
+function PersonSeat({ slot, at, phone, t }: { readonly slot: Extract<SeatSlot, { kind: "person" }>; readonly at: SeatPlace; readonly phone: boolean; readonly t: ClassicTexts }) {
   const chip = slot.pending ? <span className="classicChip">{t("joining")}</span> : null;
-  return <Profile look={slot.look} place={at} active={false} chip={chip} count={null} />;
+  return <Profile look={slot.look} place={at} phone={phone} active={false} chip={chip} count={null} />;
 }
 
 /** A bot's seat; the owner may take the bot away before the match. */
-function BotSeat({ slot, at, t, onRemove }: { readonly slot: Extract<SeatSlot, { kind: "bot" }>; readonly at: SeatPlace; readonly t: ClassicTexts; readonly onRemove: () => void }) {
+function BotSeat({ slot, at, phone, t, onRemove }: { readonly slot: Extract<SeatSlot, { kind: "bot" }>; readonly at: SeatPlace; readonly phone: boolean; readonly t: ClassicTexts; readonly onRemove: () => void }) {
   return (
     <>
-      <Profile look={slot.look} place={at} active={false} chip={null} count={null} />
+      <Profile look={slot.look} place={at} phone={phone} active={false} chip={null} count={null} />
       {slot.removable ? (
         <button
           className="classicSeatRemove"

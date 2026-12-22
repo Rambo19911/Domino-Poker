@@ -424,6 +424,30 @@ describe("a bot's circle at the room's table", () => {
   });
 });
 
+describe("the frames the players wear", () => {
+  const GOLD = { frame: "frame.gold-casino" };
+
+  it("are around their pictures at the table, before the match and in it", () => {
+    const { emit } = mount();
+    const seats = [human("Anna"), human("Ben", { loadout: GOLD, away: true }), bot, bot] as const;
+    const framed = () => [...document.querySelectorAll(".frameImg")].map((frame) => frame.closest(".classicProfile")!.querySelector(".profileName")!.textContent);
+    emit(roomFrame({ seats }, 0));
+    expect(framed()).toEqual(["Ben"]);
+    emit(roomFrame({ state: "PLAYING", seats }, 0));
+    emit(stateFrame(playingTable({ autopilot: [false, true, false, false] })));
+    expect(framed()).toEqual(["Ben"]);
+    expect(document.querySelector(".frameImg")!.parentElement!.querySelector(".autoPlayMark")).not.toBeNull();
+  });
+
+  it("are rings of their colour in the rooms' list, on the owner and on the seat, which keeps its (A)", () => {
+    const { emit } = mount();
+    emit(listFrame([summary({ owner: { name: "Ben", avatar: "avatar-02", loadout: GOLD }, state: "PLAYING", seats: [human("Ben", { avatar: "avatar-02", loadout: GOLD, away: true }), human("Anna"), bot, bot] })]));
+    const row = screen.getByRole("listitem", { name: "Ben's room" });
+    expect([...row.querySelectorAll<HTMLElement>(".classicRoomOwnerPic, .classicLobbySeatCircle")].map((circle) => circle.style.borderColor)).toEqual(["#e5b949", "#e5b949", "", "", ""]);
+    expect(within(row).getByLabelText(/Ben/u).textContent).toBe("A");
+  });
+});
+
 describe("what was at stake", () => {
   const seats = [human("Anna"), human("Ben"), bot, bot] as const;
   /** The result's row of the seat named so. */

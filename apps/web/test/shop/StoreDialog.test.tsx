@@ -139,10 +139,19 @@ afterEach(() => {
 });
 
 describe("the store today", () => {
-  it("shows the balance and opens on the six themes, after the standard look", async () => {
+  it("shows the balance and opens on the frames, cheapest first, after the standard look", async () => {
     const dialog = await store({ balance: 5_000 });
     expect(within(dialog).getByLabelText("Gold balance: 5000")).toBeTruthy();
-    expect(names(tabs("Store"))).toEqual(["Table", "Advisor"]);
+    expect(names(tabs("Store"))).toEqual(["Identity", "Table", "Advisor"]);
+    expect(names(tabs("Identity"))).toEqual(["Frames"]);
+    expect(cards()).toHaveLength(14);
+    expect(cards().slice(0, 3)).toEqual(["DefaultDefaultEquippedYours", "Brushed Steel15,000", "Bronze Laurels40,000"]);
+    expect(cards().at(-1)).toBe("Domino Sovereign1,000,000");
+    expect(card("Brushed Steel").querySelector("img")?.getAttribute("src")).toBe("/assets/shop/frame/brushed-steel.webp");
+  });
+
+  it("has the six themes on the table's tab, after the standard look", async () => {
+    await store({ initialTab: "table", balance: 5_000 });
     expect(names(tabs("Table"))).toEqual(["Themes"]);
     expect(cards()).toEqual(["DefaultEquippedYours", ...["Twilight", "Rain Drops", "Pop Out", "Confetti", "Bubbles", "Luminous"].map((name) => `${name}200,000`)]);
   });
@@ -166,7 +175,7 @@ describe("the store today", () => {
 
   it("speaks the player's language", async () => {
     await store({ locale: "lv" });
-    expect(names(tabs("Veikals"))).toEqual(["Galds", "Padomnieks"]);
+    expect(names(tabs("Veikals"))).toEqual(["Identitāte", "Galds", "Padomnieks"]);
   });
 
   it("sells the levels of the Sage one after another", async () => {
@@ -245,7 +254,7 @@ describe("the store with every item of the catalogue", () => {
 
   it("opens on the first tab when the one asked for is not there", async () => {
     await store({ initialTab: "club" });
-    expect(screen.getByRole("tab", { name: "Table" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Identity" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("shows the items of the section picked, and a tab's first section each time the tab is picked", async () => {
@@ -295,6 +304,18 @@ describe("an item in the panel", () => {
     expect(shown.querySelector(".shopPreviewPlayer")?.textContent).toBe("cup_p2");
     expect(shown.querySelector(".shopPreviewPlayer img")?.getAttribute("src")).toContain("avatar-03");
     expect(shown.textContent).toContain("Shown on your face-down tiles.");
+  });
+
+  it("shows a frame as the table will: around the player's own avatar, their name over it; without one the avatar alone", async () => {
+    const shown = await item("Identity", "Frames", "Casino Gold");
+    const frame = shown.querySelector(".frameImg")!;
+    expect(frame.getAttribute("src")).toBe("/assets/shop/frame/gold-casino.webp");
+    expect(frame.parentElement!.querySelector(".playerProfile img")!.getAttribute("src")).toContain("avatar-03");
+    expect(frame.parentElement!.querySelector(".profileName")!.textContent).toBe("cup_p2");
+    expect(shown.textContent).toContain("Worn around your avatar at every table and in every list.");
+    await click(card("Default"));
+    expect(panel().querySelector(".frameImg")).toBeNull();
+    expect(panel().querySelector(".playerProfile")!.textContent).toBe("cup_p2");
   });
 
   it("has words of its own for Lightning", async () => {

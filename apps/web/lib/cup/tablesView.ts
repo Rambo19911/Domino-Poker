@@ -136,7 +136,7 @@ export function raceView(race: cup.RaceTopic, viewerId: string | null, myPlace: 
 // ---- the champions ----
 
 export interface ChampionCount {
-  readonly player: cup.LivePlayer;
+  readonly player: cup.LivePlayer & Pick<cup.ChampionRow, "loadout">;
   readonly cups: number;
 }
 
@@ -145,7 +145,7 @@ export function mostCups(rows: readonly cup.ChampionRow[], limit: number): reado
   const counts = new Map<string, ChampionCount>();
   for (const row of rows) {
     const known = counts.get(row.u);
-    counts.set(row.u, { player: known?.player ?? { u: row.u, n: row.n, a: row.a }, cups: (known?.cups ?? 0) + 1 });
+    counts.set(row.u, { player: known?.player ?? { u: row.u, n: row.n, a: row.a, loadout: row.loadout }, cups: (known?.cups ?? 0) + 1 });
   }
   return [...counts.values()].sort((a, b) => b.cups - a.cups).slice(0, limit);
 }

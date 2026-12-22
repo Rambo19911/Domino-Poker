@@ -1,4 +1,4 @@
-import type { LoadoutChoice } from "@domino-poker/shared";
+import type { LoadoutChoice, PublicLoadout } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createPlayerStore } from "../../lib/store/playerStore";
@@ -16,7 +16,9 @@ const balances = vi.fn();
 let token: string | undefined;
 const account = () => createPlayerStore({ getToken: () => token, onBalance: balances, browserTheme: () => undefined });
 
-const view = () => ({ loadout: worn, public: {}, saved: true });
+/** What the server says the others see. */
+let seen: PublicLoadout;
+const view = () => ({ loadout: worn, public: seen, saved: true });
 const letGo = async (): Promise<void> => {
   held?.shift()?.();
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -46,6 +48,7 @@ beforeEach(() => {
   token = "token-1";
   owned = ["frame.clockwork", "frame.astrolabe", "title.night-owl"];
   worn = { title: "title.night-owl" };
+  seen = {};
   balance = 1_000;
   bought = [];
   puts = [];
@@ -150,6 +153,19 @@ describe("wearing", () => {
     expect(store.get().worn?.loadout).toEqual({ title: "title.night-owl", frame: "frame.clockwork" });
     expect(await saved).toBe(true);
     expect(worn).toEqual({ title: "title.night-owl", frame: "frame.clockwork" });
+  });
+
+  it("shows the choice at once also where the others' view of the player is drawn, the engravings with it", async () => {
+    refuse = "put";
+    seen = { title: "title.night-owl", vault: "1".padEnd(28, "0") };
+    const before = seen;
+    const store = account();
+    await store.load();
+    const saved = store.wear("frame", "frame.clockwork");
+    expect(store.get().worn?.public).toEqual({ ...before, frame: "frame.clockwork" });
+    // It was not saved: the others do not see it.
+    expect(await saved).toBe(false);
+    expect(store.get().worn?.public).toEqual(before);
   });
 
   it("empties a place for the standard look", async () => {

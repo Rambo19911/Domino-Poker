@@ -450,6 +450,14 @@
   border-radius: 10px;
 }
 
+/* The avatar of a computer's table, enlarged until its frame is 210 px wide. */
+.shopPreview .playerProfileWrap {
+  position: relative;
+  width: 144px;
+  height: 144px;
+  zoom: 1.28;
+}
+
 .shopPreviewPlayer {
   display: flex;
   align-items: center;
@@ -938,6 +946,12 @@
     border-radius: 0;
   }
 
+  /* The frame as wide as the strip's picture. A name this small could not be read. */
+  .shopPreview .playerProfileWrap {
+    zoom: 0.439;
+  }
+
+  .shopPreview .profileBottom,
   .shopPreviewPlayer:not([data-alone]),
   .shopPreviewPlayer span {
     display: none;

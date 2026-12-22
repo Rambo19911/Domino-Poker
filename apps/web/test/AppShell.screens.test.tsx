@@ -55,7 +55,7 @@ vi.mock("../lib/classic/classicSwitch", () => ({
 }));
 vi.mock("../components/classic/ClassicScreen", () => ({
   ClassicScreen: (props: Props) => {
-    const me = props.me as { name: string; avatarUrl: string | null };
+    const me = props.me as { name: string; avatarUrl: string | null; loadout?: { frame?: string } };
     return (
       <div
         data-testid="screen"
@@ -65,6 +65,7 @@ vi.mock("../components/classic/ClassicScreen", () => ({
         data-target={String(props.target)}
         data-player={me.name}
         data-avatar={String(me.avatarUrl !== null)}
+        data-frame={String(me.loadout?.frame)}
       >
         <button type="button" onClick={() => call(props, "onExit")}>leave classic</button>
       </div>
@@ -454,6 +455,7 @@ describe("Classic Domino", () => {
 
   it("opens its setup over the lobby from its address; the table comes only once the setup is confirmed, with the player's look, and leaving clears the address", async () => {
     fake.classic = true;
+    fake.look = { frame: "frame.gold-casino" };
     window.history.replaceState(null, "", "/?from=x#classic");
     await mount(SIGNED_IN);
     expect(shown().dataset.screen).toBe("lobby");
@@ -466,6 +468,7 @@ describe("Classic Domino", () => {
     expect(shown().dataset.seed).toBe("null");
     expect(shown().dataset.player).toBe("Marta");
     expect(shown().dataset.avatar).toBe("true");
+    expect(shown().dataset.frame).toBe("frame.gold-casino");
     expect(reloadGate.isOpen()).toBe(false);
     await press("leave classic");
     expect(shown().dataset.screen).toBe("lobby");

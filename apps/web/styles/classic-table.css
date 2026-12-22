@@ -130,9 +130,14 @@
 
 /* ---- seats ---- */
 
-.classicProfile .playerProfile.active {
+.classicProfile .playerProfile.active:not(.framedCircle) {
   border-color: var(--primary);
   box-shadow: 0 0 22px rgb(var(--primary-rgb) / 0.55);
+}
+
+/* In a frame its outline has the ring's light. */
+.classicProfile .frameImg.turn {
+  filter: drop-shadow(0 0 2px var(--primary)) drop-shadow(0 0 9px rgb(var(--primary-rgb) / 0.55));
 }
 
 /* A room's bot (`SeatLook.botMark`): the robot of the rooms' list, in the middle of

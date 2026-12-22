@@ -314,6 +314,18 @@ describe("the Champions tab", () => {
     expect(screen.getByText("2 challenges")).toBeTruthy();
   });
 
+  it("rings a champion in the colour of the frame they wear, wherever they are named; a look it does not know is no look", async () => {
+    const [last, before] = rowsOf(afterCup, "CUP_CHAMPIONS_LIST") as [cup.ChampionRow, cup.ChampionRow];
+    const rows = [{ ...last, loadout: { frame: "frame.gold-casino" } }, { ...before, u: "other", loadout: { frame: "../../evil" } }];
+    const frame = parseCupFrame({ type: "CUP_CHAMPIONS_LIST", requestId: "c-1", rows });
+    if (frame?.kind !== "champions") throw new Error("the list was not read");
+    const state = held(afterCup);
+    render(<CupChampions live={liveOf(state, { champions: () => Promise.resolve({ ok: true, value: frame.rows }) })} viewerId={null} t={t} f={f} />);
+    await act(async () => undefined);
+    const rings = [...document.querySelectorAll<HTMLElement>(".cupAvatar")].map((picture) => picture.style.borderColor);
+    expect(rings).toEqual(["#e5b949", "", "#e5b949", "", "#e5b949", ""]);
+  });
+
   it("says so when no cup has been won", async () => {
     const state = held(afterCup);
     render(<CupChampions live={liveOf(state, { champions: () => Promise.resolve({ ok: true, value: [] }) })} viewerId={null} t={t} f={f} />);

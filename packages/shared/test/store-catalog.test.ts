@@ -59,7 +59,7 @@ describe("store-catalog", () => {
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 
-  it("sells only the themes and three levels of the Sage; the other 95 items are hidden", () => {
+  it("sells only the themes, the frames of no season and three levels of the Sage; the other 82 items are hidden", () => {
     const visible = STORE_CATALOG.filter((item) => !item.hidden && !item.retired).map((item) => item.name);
     expect(visible).toEqual([
       "Twilight",
@@ -70,9 +70,22 @@ describe("store-catalog", () => {
       "Luminous",
       "Apprentice",
       "Tactician",
-      "The Sage"
+      "The Sage",
+      "Brushed Steel",
+      "Bronze Laurels",
+      "Silver Filigree",
+      "Casino Gold",
+      "Emerald Circuit",
+      "Amethyst Silver",
+      "Obsidian Deco",
+      "Clockwork",
+      "Platinum Prism",
+      "Royal Velvet Crown",
+      "Molten Obsidian",
+      "Cosmic Astrolabe",
+      "Domino Sovereign"
     ]);
-    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(95);
+    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(82);
   });
 
   it("gives every item a name and a price in whole coins", () => {

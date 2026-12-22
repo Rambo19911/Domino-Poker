@@ -9,6 +9,7 @@ import type { SeatWords } from "../../../lib/classic/rooms/roomScene";
 import type { ClassicTexts } from "../../../lib/classic/texts";
 import type { LinkState } from "../../../lib/live/sharedConnection";
 import { BotMark } from "../../cup/BotMark";
+import { PlayerAvatar } from "../../PlayerAvatar";
 import { Button } from "../../ui/Button";
 import { panelId, Tabs } from "../../ui/Tabs";
 import { WheelDock } from "../../WheelDock";
@@ -205,7 +206,7 @@ function RoomRow({
   return (
     <li className="classicRoomRow" data-state={row.state} aria-labelledby={titleId}>
       <div className="classicRoomOwner">
-        <img className="classicRoomOwnerPic" src={row.owner.avatarUrl ?? undefined} alt="" aria-hidden="true" />
+        <PlayerAvatar place="classicRoomOwner" src={row.owner.avatarUrl} loadout={row.owner.loadout} />
         <span className="classicRoomOwnerText">
           <b id={titleId}>{t("roomOf", { name: row.owner.name })}</b>
           <span className="classicRoomFacts">
@@ -267,14 +268,13 @@ function SeatCircle({
 function PersonCircle({ seat, t }: { readonly seat: Extract<LobbySeat, { kind: "person" }>; readonly t: ClassicTexts }) {
   return (
     <span className="classicLobbySeat" data-kind="person" data-away={seat.away || undefined}>
-      <span className="classicLobbySeatCircle">
-        <img src={seat.person.avatarUrl ?? undefined} alt="" aria-hidden="true" />
+      <PlayerAvatar place="classicRoomSeat" src={seat.person.avatarUrl} loadout={seat.person.loadout}>
         {seat.away ? (
           <span className="classicLobbySeatAway" aria-label={t("away", { name: seat.person.name })}>
             A
           </span>
         ) : null}
-      </span>
+      </PlayerAvatar>
       <span className="classicLobbySeatName">{seat.person.name}</span>
     </span>
   );

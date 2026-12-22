@@ -1,10 +1,14 @@
-import { SUPPORT_HUMAN_ITEM_ID, type PublicLoadout, type RoomSeatView, type RoomView, type ServerEvent } from "@domino-poker/shared";
+import { STORE_CATALOG, SUPPORT_HUMAN_ITEM_ID, type PublicLoadout, type RoomSeatView, type RoomView, type ServerEvent } from "@domino-poker/shared";
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+import { human, bot, listFrame, playingTable, roomFrame, roundOverTable, stateFrame, summary } from "../../apps/web/test/classic/rooms/frames";
+import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
+import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, PLAYER, STATES } from "./cup-mocks";
 import { serverPort } from "./ports";
 
-// The frame around an avatar, at the Domino Poker tables and in the waiting room: where it
-// stands, that nothing of the seat is lost behind it, and that a player without one looks as
-// before. The server is played by the test.
+// The frame around an avatar, at every table and in every list: where it stands, that
+// nothing of the seat is lost behind it, and that a player without one looks as before.
+// The server is played by the test. Classic Domino's part runs with CLASSIC_E2E=1, the
+// Weekly Cup's with CUP_E2E=1.
 //
 // AVATAR_SHOTS_DIR names a folder to also write each table's picture to.
 
@@ -37,7 +41,7 @@ async function prepare(page: Page, size: Size, language: string): Promise<void> 
 
 /** The picture behind a table moves by itself: without it two pictures of one table are the same to the pixel. */
 const STILL =
-  ".gameShell, .mpLobby { background: #14201c !important } .gameShell::before, .gameShell::after, .mpLobby::before, .mpLobby::after { display: none !important } *, *::before, *::after { backdrop-filter: none !important }";
+  ".gameShell, .mpLobby, .lobbyShell { background: #14201c !important } :is(.gameShell, .mpLobby, .lobbyShell)::before, :is(.gameShell, .mpLobby, .lobbyShell)::after { display: none !important } *, *::before, *::after { backdrop-filter: none !important } [role=timer], .lobbyTopBar, img[src$=\".gif\"] { opacity: 0 !important }";
 
 async function shoot(page: Page, name: string, size: Size, language: string): Promise<void> {
   if (shots === undefined) return;
@@ -169,7 +173,18 @@ async function openRoom(page: Page, size: Size, language: string): Promise<Room>
 
 // ---- a game against bots ----
 
-async function openSinglePlayer(page: Page, size: Size, language: string, look: PublicLoadout): Promise<void> {
+type Answers = Readonly<Record<string, unknown>>;
+
+const accountOf = (language: string, rankBadge: string | null) => ({
+  user: { id: "frames-e2e", username: "Long_Name_Of_20_Char", avatar: "avatar-01" },
+  stats: { wins: 30, losses: 1, gamesPlayed: 31 },
+  rankBadge,
+  balance: 500,
+  language
+});
+
+/** The lobby of an account that wears `look`; `more`: what the server answers besides. */
+async function openLobby(page: Page, size: Size, language: string, look: PublicLoadout, more: Answers = {}): Promise<void> {
   await prepare(page, size, language);
   await page.addInitScript(() => {
     localStorage.setItem("domino-poker-auth-token", "frames-e2e-token");
@@ -178,16 +193,11 @@ async function openSinglePlayer(page: Page, size: Size, language: string, look: 
       terminate(): void {}
     } as unknown as typeof Worker;
   });
-  const answers: Readonly<Record<string, unknown>> = {
-    "/auth/me": {
-      user: { id: "frames-e2e", username: "Long_Name_Of_20_Char", avatar: "avatar-01" },
-      stats: { wins: 30, losses: 1, gamesPlayed: 31 },
-      rankBadge: null,
-      balance: 500,
-      language
-    },
+  const answers: Answers = {
+    "/auth/me": accountOf(language, null),
     "/store/owned": { owned: [SUPPORT_HUMAN_ITEM_ID] },
-    "/store/loadout": { loadout: look, public: look, saved: true }
+    "/store/loadout": { loadout: look, public: look, saved: true },
+    ...more
   };
   await page.route(
     (url) => Number(url.port) === serverPort,
@@ -203,10 +213,107 @@ async function openSinglePlayer(page: Page, size: Size, language: string, look: 
   );
   await page.goto("/");
   await expect(page.locator(".lobbyProfile")).toContainText("Long_Name_Of_20_Char");
+}
+
+async function openSinglePlayer(page: Page, size: Size, language: string, look: PublicLoadout): Promise<void> {
+  await openLobby(page, size, language, look);
   // The same deal each time, one in which a bot bids first; the bots above only think.
   await page.evaluate(() => void (Math.random = () => 0.4));
   await page.locator(".playButton:visible, .compactPlayButton:visible").first().click();
   await expect(page.locator(isPhone(size) ? ".mpmProfile" : ".playerProfile")).toHaveCount(4);
+}
+
+// ---- the lists ----
+
+const LISTED = ["Marta", "Long_Name_Of_20_Char", "Aleks77", "Cids"] as const;
+
+/** Both games' leaderboards, their players wearing `frames` from the top down. */
+function boards(frames: readonly (string | undefined)[]): Answers {
+  const look = (index: number) => (frames[index] === undefined ? {} : { loadout: { frame: frames[index] } });
+  const entries = LISTED.map((username, index) => ({
+    rank: index + 1, username, avatar: `avatar-0${index + 1}`, wins: 30 - index, losses: 5, gamesPlayed: 35 - index, winRate: 0.8, language: "lv", ...look(index)
+  }));
+  return {
+    "/auth/leaderboard": { entries, me: { status: "ranked", entry: entries[1] }, minGames: 10 },
+    "/classic/leaderboard": LISTED.map((displayName, index) => ({ rank: index + 1, displayName, avatar: `avatar-0${index + 1}`, games: 35 - index, wins: 30 - index, winRate: 0.8, ...look(index) }))
+  };
+}
+
+/** Two who wear a frame, one who does not, and one more. */
+const RINGED = ["frame.gold-casino", "frame.royal-velvet", undefined, "frame.sapphire-frost"] as const;
+const RINGS = ["2px rgb(229, 185, 73)", "2px rgb(176, 28, 69)", expect.stringMatching(/^1px /u), "2px rgb(96, 165, 250)"];
+
+const ringsOf = (page: Page, circles: string): Promise<string[]> =>
+  page.locator(circles).evaluateAll((all) => all.map((circle) => `${getComputedStyle(circle).borderTopWidth} ${getComputedStyle(circle).borderTopColor}`));
+
+// ---- Classic Domino's rooms ----
+
+const NOBODY = [undefined, undefined, undefined, undefined] as const;
+
+/** Classic Domino's rooms with the socket played by the test: the list, and the player's own room once `at` says so. */
+async function openClassicRooms(page: Page, size: Size, language: string, frames: readonly (string | undefined)[], at: "list" | "playing" | "roundOver"): Promise<void> {
+  await prepare(page, size, language);
+  await page.route((url) => Number(url.port) === serverPort, (route) => route.fulfill({ status: 404, headers: CORS, body: "{}" }));
+  const [own, second, third, fourth] = LISTED.map((name, index) =>
+    human(name, { avatar: `avatar-0${index + 1}`, away: index === 2, ...(frames[index] === undefined ? {} : { loadout: { frame: frames[index] } }) })
+  ) as [ReturnType<typeof human>, ReturnType<typeof human>, ReturnType<typeof human>, ReturnType<typeof human>];
+  const seats = [own, second, third, at === "list" ? bot : fourth] as const;
+  await page.routeWebSocket(
+    (url) => Number(url.port) === serverPort && url.pathname === "/ws",
+    (ws) => {
+      const send = (frame: object) => ws.send(JSON.stringify(frame));
+      ws.onMessage((data) => {
+        const { type, clientTime } = JSON.parse(String(data)) as { type: string; clientTime?: number };
+        if (type === "PING") send({ type: "PONG", clientTime, serverNow: NOW });
+        if (type === "HELLO") send({ type: "WELCOME", sessionId: "e2e", playerId: "p0", displayId: "Marta", reconnectToken: "e2e", serverNow: NOW });
+        if (type !== "CLASSIC_LIST_SUBSCRIBE") return;
+        send(listFrame([summary({ owner: own, state: "PLAYING", seats })], NOW));
+        if (at === "list") return;
+        send(roomFrame({ state: "PLAYING", seats, pot: 0 }, 0, NOW));
+        const playing = playingTable(
+          { turnClock: { opensAt: NOW - 1_000, endsAt: NOW + 17_000 }, autopilot: [false, false, true, false] },
+          { turn: 1, handCounts: [2, 6, 6, 6] }
+        );
+        send(stateFrame(at === "playing" ? playing : roundOverTable({ nextRoundAt: NOW + 8_000 }), 0, NOW));
+      });
+    }
+  );
+  // From another page: an address that differs by nothing would not load this one again.
+  await page.goto("about:blank");
+  await page.goto("/#classic-rooms");
+  await expect(page.locator(at === "list" ? ".classicRoomRow" : ".classicProfile")).toHaveCount(at === "list" ? 1 : 4);
+}
+
+/** From the lobby to a match against bots, dealt from a seed; the bots never answer. */
+async function startClassicMatch(page: Page): Promise<void> {
+  await page.evaluate(() => void (location.hash = "#classic=e2e-match-1"));
+  await page.locator(".classicSetupDialog .primaryButton").click();
+  await expect(page.locator(".classicProfile")).toHaveCount(4);
+}
+
+// ---- the Weekly Cup ----
+
+/** The cup's champions, the player among them, on the page of a cup that is over. */
+async function openCup(page: Page, size: Size, language: string, own: string | undefined, champions: readonly (string | undefined)[]): Promise<void> {
+  await page.setViewportSize(size);
+  await page.addInitScript((locale) => localStorage.setItem("domino-poker-locale", locale), language);
+  const rows = ["Aleks77", PLAYER.username, "Long_Name_Of_20_Char"].map((n, index) => ({
+    cupId: `cup-2026-W${52 - index}`, localStart: "2026-12-19T10:00", timeZone: "Europe/Riga", fieldSize: 9, prize: 190_000 - index,
+    u: n === PLAYER.username ? PLAYER.id : n, n, a: `avatar-0${index + 2}`,
+    ...(champions[index] === undefined ? {} : { loadout: { frame: champions[index] } })
+  }));
+  await mockCup(page, STATES.afterFinal);
+  await mockLive(page, [[{ type: "CUP_CHAMPIONS_LIST", rows }], "frames-after-cup.json"]);
+  const look = own === undefined ? {} : { frame: own };
+  const wearing: Answers = { "/store/owned": { owned: [] }, "/store/loadout": { loadout: look, public: look, saved: true } };
+  await page.route(
+    (url) => Number(url.port) === serverPort && url.pathname in wearing,
+    (route) => route.fulfill({ status: 200, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify(wearing[new URL(route.request().url()).pathname]) })
+  );
+  await page.goto("/#cup");
+  await expect(page.locator(".cupYou .cupAvatar")).toBeVisible();
+  await page.locator("#cup-tab-champions").click();
+  await expect(page.locator(".cupChampionTable tbody tr")).toHaveCount(3);
 }
 
 /** The narrowest opening, the widest one, one with empty corners, and one with a crown. */
@@ -371,6 +478,130 @@ for (const size of SIZES) {
         await expect(page.locator(".frameImg")).toHaveCount(1);
         await shoot(page, "sp-framed", size, language);
       });
+
+      test("without a frame: the lobby and the leaderboard", async ({ page }) => {
+        await openLobby(page, size, language, {}, boards(NOBODY));
+        await shoot(page, "lobby-plain", size, language);
+        await page.locator(".lobbyLeaderboardButton").click();
+        await expect(page.locator(".lbAvatarImg")).toHaveCount(LISTED.length);
+        await shoot(page, "board-plain", size, language);
+        await expect(page.locator(".frameImg")).toHaveCount(0);
+      });
+
+      test("with a frame: the lobby's avatar keeps its place, and the leaderboard has rings", async ({ page }) => {
+        await openLobby(page, size, language, { frame: "frame.royal-velvet" }, { ...boards(RINGED), "/auth/me": accountOf(language, "rank_1") });
+        const avatar = await page.locator(".lobbyProfileAvatarWrap").evaluate((wrap) => {
+          const at = (selector: string) => wrap.querySelector(selector)!.getBoundingClientRect();
+          const middle = (box: DOMRect) => box.left + box.width / 2;
+          const whole = wrap.getBoundingClientRect();
+          return { whole: whole.width, frame: at(".frameImg").width, circle: at(".framedCircle").width, off: middle(at(".framedCircle")) - middle(whole) };
+        });
+        expect(avatar.whole).toBeCloseTo(size.width <= 820 ? 84 : 235, 0);
+        expect(avatar.frame).toBeCloseTo(avatar.whole, 0);
+        expect(avatar.circle).toBeCloseTo(avatar.whole * HOLES["royal-velvet"]! + 2, 0);
+        expect(avatar.off).toBeCloseTo(0, 0);
+        expect(await liesOver(page, ".lobbyProfile .avatarRankBadge", ".frameImg")).toEqual([true]);
+        await shoot(page, "lobby-framed", size, language);
+        await page.locator(".lobbyLeaderboardButton").click();
+        await expect.poll(() => ringsOf(page, ".lbAvatarImg")).toEqual(RINGS);
+        await shoot(page, "board-framed", size, language);
+      });
+
+      test.describe("Classic Domino", () => {
+        test.skip(!CLASSIC_RUN, CLASSIC_RUN_NOTE);
+
+        test("without a frame: the table and the lists", async ({ page }) => {
+          await openClassicRooms(page, size, language, NOBODY, "playing");
+          await shoot(page, "classic-plain-room", size, language);
+          await expect(page.locator(".frameImg")).toHaveCount(0);
+        });
+
+        test("without a frame: a round's end", async ({ page }) => {
+          await openClassicRooms(page, size, language, NOBODY, "roundOver");
+          await shoot(page, "classic-plain-end", size, language);
+        });
+
+        test("without a frame: the rooms", async ({ page }) => {
+          await openClassicRooms(page, size, language, NOBODY, "list");
+          await shoot(page, "classic-plain-list", size, language);
+        });
+
+        test("without a frame: against bots, and the leaderboard", async ({ page }) => {
+          await page.addInitScript(() => localStorage.setItem("domino-poker-game", "classic"));
+          await openLobby(page, size, language, {}, boards(NOBODY));
+          await page.locator(".lobbyLeaderboardButton").click();
+          await expect(page.locator(".classicLeaderboard .lbAvatarImg")).toHaveCount(LISTED.length);
+          await shoot(page, "classic-plain-board", size, language);
+          await page.keyboard.press("Escape");
+          await startClassicMatch(page);
+          await shoot(page, "classic-plain-match", size, language);
+        });
+
+        test("with a frame: the words stay where they were, and the signs are seen over it", async ({ page }) => {
+          const worn = ["frame.royal-velvet", "frame.solar-eclipse", "frame.brushed-steel", "frame.gold-casino"];
+          for (const at of ["playing", "roundOver"] as const) {
+            await openClassicRooms(page, size, language, NOBODY, at);
+            const before = isPhone(size) ? [] : await seatsDrawn(page);
+            await openClassicRooms(page, size, language, worn, at);
+            await shoot(page, `classic-framed-${at}`, size, language);
+            if (isPhone(size)) {
+              await expect(page.locator(".frameImg")).toHaveCount(0);
+              expect((await ringsOf(page, ".classicProfile .playerProfile")).sort()).toEqual(
+                ["3px rgb(148, 163, 184)", "3px rgb(176, 28, 69)", "3px rgb(229, 185, 73)", "3px rgb(251, 191, 36)"]
+              );
+              continue;
+            }
+            const after = await seatsDrawn(page);
+            expect(after.map(({ picture }) => Math.round(picture!.width))).toEqual([164, 164, 164, 164]);
+            after.forEach(({ texts }, seat) =>
+              texts.forEach((text, index) => {
+                const was = before[seat]!.texts[index]!;
+                expect(text.text).toBe(was.text);
+                // The circle of the one whose turn it is has a thicker border, which moves its words.
+                expect(Math.abs(text.top - was.top), `${text.text}: its height`).toBeLessThanOrEqual(3);
+                expect(Math.abs(text.left + text.width / 2 - was.left - was.width / 2), `${text.text}: its middle`).toBeLessThanOrEqual(1);
+              })
+            );
+            for (const upper of [".autoPlayMark", ".plateBox", ".classicChip"]) {
+              const order = await liesOver(page, upper, ".frameImg");
+              expect(order.length, `${upper} meets the frame`).toBeGreaterThan(0);
+              expect(order.every(Boolean), `${upper} over the frame`).toBe(true);
+            }
+          }
+        });
+
+        test("with a frame: rings in the rooms' list and on the leaderboard, the player's own against bots", async ({ page }) => {
+          await openClassicRooms(page, size, language, RINGED, "list");
+          expect(await ringsOf(page, ".classicRoomOwnerPic")).toEqual([RINGS[0]]);
+          expect((await ringsOf(page, ".classicLobbySeatCircle")).slice(0, 2)).toEqual(RINGS.slice(0, 2));
+          await shoot(page, "classic-framed-list", size, language);
+          await page.addInitScript(() => localStorage.setItem("domino-poker-game", "classic"));
+          await openLobby(page, size, language, { frame: "frame.domino-sovereign" }, boards(RINGED));
+          await page.locator(".lobbyLeaderboardButton").click();
+          await expect.poll(() => ringsOf(page, ".classicLeaderboard .lbAvatarImg")).toEqual(RINGS);
+          await shoot(page, "classic-framed-board", size, language);
+          await page.keyboard.press("Escape");
+          await startClassicMatch(page);
+          await expect(page.locator(".frameImg")).toHaveCount(isPhone(size) ? 0 : 1);
+          await shoot(page, "classic-framed-match", size, language);
+        });
+      });
+
+      test.describe("the Weekly Cup", () => {
+        test.skip(!CUP_RUN, CUP_RUN_NOTE);
+
+        test("without a frame: the bar and the champions", async ({ page }) => {
+          await openCup(page, size, language, undefined, NOBODY);
+          await shoot(page, "cup-plain", size, language);
+        });
+
+        test("with a frame: rings in the bar and on the champions", async ({ page }) => {
+          await openCup(page, size, language, "frame.emerald-circuit", RINGED);
+          expect(await ringsOf(page, ".cupYou .cupAvatar")).toEqual(["2px rgb(46, 230, 182)"]);
+          expect((await ringsOf(page, ".cupChampionTable .cupAvatar")).slice(0, 2)).toEqual(RINGS.slice(0, 2));
+          await shoot(page, "cup-framed", size, language);
+        });
+      });
     });
   }
 }
@@ -406,3 +637,31 @@ for (const size of SIZES) {
     }
   });
 }
+
+test.describe("every frame on sale", () => {
+  const ON_SALE = STORE_CATALOG.filter(({ kind, hidden }) => kind === "avatar_frame" && hidden !== true).map(({ id }) => id);
+  /** Four to a table. */
+  const TABLES = [0, 4, 8, 12].map((from) => [0, 1, 2, 3].map((seat) => ON_SALE[(from + seat) % ON_SALE.length]!));
+  const drawn = (page: Page): Promise<boolean[]> =>
+    page.locator(".frameImg").evaluateAll((frames) => Promise.all(frames.map((frame) => (frame as HTMLImageElement).decode().then(() => true, () => false))));
+
+  for (const size of [COMPUTERS[0], PHONE]) {
+    test(`is drawn at a Domino Poker table (${size.width}x${size.height})`, async ({ page }) => {
+      const room = await openRoom(page, size, "en");
+      for (const [index, frames] of TABLES.entries()) {
+        await room.show("IN_GAME", wearing(frames), { active: 2, dealer: 1 });
+        await expect.poll(() => drawn(page)).toEqual([true, true, true, true]);
+        await shoot(page, `all-poker-${index}`, size, "en");
+      }
+    });
+  }
+
+  test("is drawn at a Classic Domino table", async ({ page }) => {
+    test.skip(!CLASSIC_RUN, CLASSIC_RUN_NOTE);
+    for (const [index, frames] of TABLES.entries()) {
+      await openClassicRooms(page, COMPUTERS[0], "en", frames, "playing");
+      await expect.poll(() => drawn(page)).toEqual([true, true, true, true]);
+      await shoot(page, `all-classic-${index}`, COMPUTERS[0], "en");
+    }
+  });
+});

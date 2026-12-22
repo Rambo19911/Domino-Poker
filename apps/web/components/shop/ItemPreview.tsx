@@ -2,6 +2,7 @@ import type { StoreItem, StoreItemKind } from "@domino-poker/shared";
 import type { ComponentType } from "react";
 
 import { artPath, scrimStyle, themeArt } from "../../lib/store/shopArt";
+import { PlayerAvatar } from "../PlayerAvatar";
 
 /** The player who looks at the store, as the others see them. */
 export interface ShopPlayer {
@@ -17,6 +18,7 @@ export interface PreviewProps {
 
 /** How each kind of item looks on the player. A kind that is not here is shown by its picture. */
 const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {
+  avatar_frame: FramePreview,
   theme: ThemePreview,
   bot_assistant: PictureAlone
 };
@@ -28,6 +30,11 @@ export function ItemPreview({ kind, ...shown }: PreviewProps & { readonly kind: 
       <Preview {...shown} />
     </div>
   );
+}
+
+/** The player as at a table, in the frame; the standard look is no frame. */
+function FramePreview({ item, player }: PreviewProps) {
+  return <PlayerAvatar place="shop" src={player.avatarSrc} loadout={{ frame: item?.id }} name={player.name} />;
 }
 
 /** The two screens a theme changes most: the lobby, and the table with other players. */

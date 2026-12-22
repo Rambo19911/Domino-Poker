@@ -71,6 +71,12 @@ afterEach(() => {
 });
 
 describe("Classic Domino's leaderboard", () => {
+  it("rings a picture in the colour of the frame its player wears, and no other", async () => {
+    server({ "/classic/leaderboard": ok([{ ...anna, loadout: { frame: "frame.gold-casino" } }, { ...ben, loadout: { frame: "frame.of-tomorrow" } }]) });
+    const { dialog } = await openBoard();
+    expect([...dialog.querySelectorAll<HTMLElement>(".lbAvatarImg")].map((picture) => picture.style.borderColor)).toEqual(["#e5b949", ""]);
+  });
+
   it("says why an empty table is empty, and how to get onto it", async () => {
     server({ "/classic/leaderboard": ok([]) });
     const { dialog } = await openBoard();

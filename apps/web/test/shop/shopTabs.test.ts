@@ -15,8 +15,16 @@ describe("the store's tabs", () => {
   });
 
   it("show what is on sale, and the levels of the Sage still to come", () => {
-    expect(outline(SHOP_ITEMS)).toEqual(["table: theme", "advisor: bot_assistant"]);
-    expect(SHOP_ITEMS.map((item) => item.name)).toEqual(["Twilight", "Rain Drops", "Pop Out", "Confetti", "Bubbles", "Luminous", "Apprentice", "Tactician", "The Sage", "Match Analyst", "Grandmaster Lab"]);
+    expect(outline(SHOP_ITEMS)).toEqual(["identity: avatar_frame", "table: theme", "advisor: bot_assistant"]);
+    const names = SHOP_ITEMS.map((item) => item.name);
+    expect(names).toHaveLength(24);
+    expect(names).toEqual(expect.arrayContaining(["Twilight", "Rain Drops", "Pop Out", "Confetti", "Bubbles", "Luminous", "Apprentice", "Tactician", "The Sage", "Match Analyst", "Grandmaster Lab"]));
+    // No frame of a season: those come with their season.
+    expect(SHOP_ITEMS.filter((item) => item.kind === "avatar_frame").map((item) => item.name)).toEqual([
+      "Brushed Steel", "Bronze Laurels", "Silver Filigree", "Casino Gold", "Emerald Circuit",
+      "Amethyst Silver", "Obsidian Deco", "Clockwork", "Platinum Prism",
+      "Royal Velvet Crown", "Molten Obsidian", "Cosmic Astrolabe", "Domino Sovereign"
+    ]);
     expect(SHOP_ITEMS.map((item) => item.id)).not.toContain("bot.supportHuman");
   });
 

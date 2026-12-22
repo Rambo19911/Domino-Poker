@@ -8,8 +8,10 @@ import { apiLeaderboard } from "../lib/auth/authApi";
 import { avatarUrl } from "../lib/auth/avatarUrl";
 import type { AppStrings } from "../lib/i18n";
 import { badgeAssetPath } from "../lib/leaderboard/badgeAsset";
+import { listedLook } from "../lib/store/listedLook";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { Dialog } from "./Dialog";
+import { PlayerAvatar } from "./PlayerAvatar";
 import { CloseIcon } from "./ui/CloseIcon";
 import { IconButton } from "./ui/IconButton";
 
@@ -198,7 +200,7 @@ function LeaderboardRow({
     <div className={`leaderboardRow ${self ? "self" : ""}`} role="row">
       <span className="lbRank" role="cell">{entry.rank}</span>
       <span className="lbAvatar" role="cell">
-        <img className="lbAvatarImg" src={avatarUrl(entry.avatar)} alt="" aria-hidden="true" />
+        <PlayerAvatar place="leaderboard" src={avatarUrl(entry.avatar)} loadout={listedLook(entry)} />
       </span>
       <span className="lbName" role="cell" title={entry.username}>
         {entry.username}

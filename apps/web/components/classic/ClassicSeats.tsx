@@ -7,6 +7,7 @@ import type { ClassicTexts } from "../../lib/classic/texts";
 import { BotMark } from "../cup/BotMark";
 import { HiddenTile } from "../DominoTileView";
 import { AutoPlayMark } from "../mp/AutoPlayMark";
+import { PlayerAvatar } from "../PlayerAvatar";
 import { ClassicTile } from "./ClassicTile";
 
 export type { Person };
@@ -18,48 +19,54 @@ export function box(r: Rect): CSSProperties {
 
 /**
  * A profile circle as the Domino Poker table draws it (`PlayerProfile`): the avatar if
- * the account has one, the name at the bottom, the title under it; the ring lit on the
- * seat's turn; (A) on its edge while the server plays the seat for its person. A
+ * the account has one, the frame its player wears, the name at the bottom, the title
+ * under it; the ring or the frame lit on the seat's turn; (A) on its edge while the server plays the seat for its person. A
  * room's bot has the robot of the rooms' list in its circle (`SeatLook.botMark`).
- * Under the name: "Pass", the turn's seconds, or the hand's pips at the round's end.
+ * Under the name: "Pass", the turn's seconds, or the hand's pips at the round's end;
+ * for who wears a frame, in the title's place. A phone's circle is too small for a
+ * frame's picture: it has a ring.
  */
 export function Profile({
   look,
   place,
+  phone,
   active,
   chip,
   count
 }: {
   readonly look: SeatLook;
   readonly place: Rect;
+  readonly phone: boolean;
   readonly active: boolean;
   readonly chip: ReactNode;
   readonly count: number | null;
 }) {
   const { person } = look;
   return (
-    <div className="playerProfileWrap classicProfile" style={box(place)}>
+    <PlayerAvatar
+      place={phone ? "classicPhone" : "table"}
+      wrapClass="classicProfile"
+      style={box(place)}
+      src={person.avatarUrl}
+      instead={look.botMark ? <BotMark /> : null}
+      loadout={person.loadout}
+      name={person.name}
+      title={person.title}
+      chip={chip}
+      isTurn={active}
+    >
       <AutoPlayMark status={look.auto ? "auto_play" : "active"} />
-      <div className={`playerProfile${person.avatarUrl ? " hasAvatar" : ""}${active ? " active" : ""}`}>
-        {person.avatarUrl ? <img className="profileAvatarImage" src={person.avatarUrl} alt="" aria-hidden="true" /> : null}
-        {look.botMark ? <BotMark /> : null}
-        <div className="profileBottom">
-          <div className={`profileName${active ? " activeName" : ""}`}>{person.name}</div>
-          {person.title ? <div className="profileTitle">{person.title}</div> : null}
-          {chip}
-        </div>
-      </div>
       {count === null ? null : (
         <span className="classicCount" aria-hidden="true">
           {count}
         </span>
       )}
-    </div>
+    </PlayerAvatar>
   );
 }
 
-/** "Pass" over a seat that cannot play, the seconds left on its turn, or what its hand gave at the round's end. */
-export function SeatChip({
+/** "Pass" over a seat that cannot play, the seconds left on its turn, or what its hand gave at the round's end; `null`: nothing to say now. */
+export function seatChip({
   seat,
   passing,
   verdict,
@@ -72,7 +79,7 @@ export function SeatChip({
   /** The turn's clock, on the seat whose turn it is. */
   readonly seconds?: number | null;
   readonly t: ClassicTexts;
-}) {
+}): ReactNode {
   if (passing) {
     return <span className="classicChip pass">{t("pass")}</span>;
   }
@@ -154,7 +161,7 @@ export function OtherSeat({
   const faceUp = open && typeof hand !== "number";
   return (
     <div className="classicSeat" data-seat={seat}>
-      <Profile look={look} place={place.profile} active={active} chip={chip} count={phone && !faceUp ? countOf(hand) : null} />
+      <Profile look={look} place={place.profile} phone={phone} active={active} chip={chip} count={phone && !faceUp ? countOf(hand) : null} />
       {faceUp ? <OpenTiles hand={hand} stack={place.open} /> : <Backs count={countOf(hand)} place={place} phone={phone} />}
     </div>
   );

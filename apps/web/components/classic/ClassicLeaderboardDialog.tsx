@@ -11,6 +11,7 @@ import type { AppStrings, Locale } from "../../lib/i18n";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { TitledDialog } from "../TitledDialog";
 import { TrophyIcon } from "../LeaderboardDialog";
+import { PlayerAvatar } from "../PlayerAvatar";
 
 /** The signed-in player who looks at the table: their account, for their own numbers, and their name on it. */
 export interface BoardViewer {
@@ -145,7 +146,7 @@ function BoardRow({ row }: { readonly row: LeaderboardRowView }) {
     <div className={row.own ? "leaderboardRow self" : "leaderboardRow"} role="row" aria-current={row.own ? "true" : undefined}>
       <span className="lbRank" role="cell">{row.rank}</span>
       <span className="lbAvatar" role="cell">
-        <img className="lbAvatarImg" src={avatarUrl(row.avatar)} alt="" />
+        <PlayerAvatar place="leaderboard" src={avatarUrl(row.avatar)} loadout={row.loadout} />
       </span>
       <span className="lbName" role="cell" title={row.name}>{row.name}</span>
       <span className="lbNum" role="cell">{row.wins}</span>

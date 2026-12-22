@@ -1,4 +1,4 @@
-import type { LoadoutChoice } from "@domino-poker/shared";
+import { publicLoadoutSchema, type LoadoutChoice } from "@domino-poker/shared";
 
 import { readErrorBalance } from "../slots/slotsApi";
 import { apiBuyItem, apiFetchLoadout, apiFetchOwned, apiSaveLoadout, type LoadoutView } from "./storeApi";
@@ -58,7 +58,11 @@ export function createPlayerStore({ getToken, onBalance, browserTheme }: {
   let wanted: LoadoutChoice | null = null;
   let saving: Promise<boolean> | null = null;
 
-  const shown = (): LoadoutView | null => (confirmed === null || wanted === null ? confirmed : { ...confirmed, loadout: wanted });
+  const shown = (): LoadoutView | null => {
+    if (confirmed === null || wanted === null) return confirmed;
+    // The engravings are owned, not chosen: only the server knows them.
+    return { ...confirmed, loadout: wanted, public: { ...publicLoadoutSchema.parse(wanted), vault: confirmed.public.vault } };
+  };
 
   const read = async (known: string): Promise<void> => {
     if (state.status === "failed") set({ status: "loading" });

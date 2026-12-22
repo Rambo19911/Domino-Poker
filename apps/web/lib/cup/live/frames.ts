@@ -1,5 +1,6 @@
 import { cup } from "@domino-poker/shared";
 
+import { listedLook } from "../../store/listedLook";
 import { isAccountPart, isListOf, isNumber, isRecord, isSettledCup, isSummary } from "../cupApi";
 
 /**
@@ -33,7 +34,7 @@ export function parseCupFrame(json: unknown): CupFrame | null {
         : null;
     case "CUP_CHAMPIONS_LIST":
       return typeof json.requestId === "string" && isListOf(json.rows, isChampionRow)
-        ? { kind: "champions", requestId: json.requestId, rows: json.rows as cup.ChampionRow[] }
+        ? { kind: "champions", requestId: json.requestId, rows: (json.rows as cup.ChampionRow[]).map((row) => ({ ...row, loadout: listedLook(row) })) }
         : null;
     case "CUP_LIVE_ERROR":
       return isErrorCode(json.code)

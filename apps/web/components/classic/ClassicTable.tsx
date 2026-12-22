@@ -23,7 +23,7 @@ import { ClassicHand, ClassicVerdict, HandBacks, TurnPill } from "./ClassicMySea
 import { ClassicLine } from "./ClassicLine";
 import { ClassicPanel } from "./ClassicPanel";
 import { CLASSIC_EMBLEM_SRC } from "../../lib/classic/brand";
-import { box, OpenTiles, OtherSeat, Profile, SeatChip, type Person } from "./ClassicSeats";
+import { box, OpenTiles, OtherSeat, Profile, seatChip, type Person } from "./ClassicSeats";
 import { LazyClassicTutorial } from "./tutorial/LazyClassicTutorial";
 import { useTableViewport, type TableViewport } from "./useTableViewport";
 
@@ -223,9 +223,8 @@ export function TableContent({
   const { view, verdict, hand, seats } = scene;
   const layout = useMemo(() => layoutLine(view.line, view.first, at.line), [view.line, view.first, at.line]);
   const who: SeatNames = { names: namesOf(scene), self: scene.self };
-  const chip = (seat: 0 | 1 | 2 | 3) => (
-    <SeatChip seat={seat} passing={view.passing === seat} verdict={verdict} seconds={scene.clock?.seat === seat ? scene.clock.seconds : null} t={t} />
-  );
+  const chip = (seat: 0 | 1 | 2 | 3) =>
+    seatChip({ seat, passing: view.passing === seat, verdict, seconds: scene.clock?.seat === seat ? scene.clock.seconds : null, t });
   const bottom = view.hands[0];
   return (
     <>
@@ -244,7 +243,7 @@ export function TableContent({
           chip={chip(seat)}
         />
       ))}
-      <Profile look={seats[0]} place={at.me} active={view.turn === 0} chip={chip(0)} count={null} />
+      <Profile look={seats[0]} place={at.me} phone={phone} active={view.turn === 0} chip={chip(0)} count={null} />
       {verdict === null ? (
         typeof bottom === "number" ? (
           <HandBacks count={bottom} places={at} phone={phone} />

@@ -6,7 +6,7 @@ import type { YouAction, YouBar } from "../../lib/cup/youBar";
 import { Button } from "../ui/Button";
 
 import { clockText, Countdown } from "../Countdown";
-import { CupAvatar } from "./CupPlayerAvatar";
+import { CupOwnAvatar } from "./CupPlayerAvatar";
 
 /** The command a bar action sends by itself; the others open something first. */
 const SENDS: Partial<Record<YouAction, CupCommand>> = { "check-in": "check-in" };
@@ -39,7 +39,7 @@ export function CupStatusBar({
   const action = bar.action;
   return (
     <div className="cupYou" data-tone={bar.tone}>
-      {viewer !== null ? <CupAvatar src={viewer.avatarSrc} size={38} own /> : null}
+      {viewer !== null ? <CupOwnAvatar src={viewer.avatarSrc} size={38} /> : null}
       <div className="cupYouWords" role="status">
         <b>{bar.title}</b>
         <span>{bar.line}</span>

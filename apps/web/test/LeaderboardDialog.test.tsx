@@ -61,6 +61,15 @@ describe("LeaderboardDialog", () => {
     expect(longName.getAttribute("title")).toBe("BobWithAVeryLongNickname");
   });
 
+  it("rings a picture in the colour of the frame its player wears; a look it does not know is no look", async () => {
+    const looks = [{ frame: "frame.gold-casino" }, { frame: "../../evil" }, "frame.gold-casino", undefined];
+    const entries = looks.map((loadout, index) => ({ ...entry(index + 1, `P${index}`, 9, 1), loadout }));
+    resolve({ entries, me: { status: "anonymous" }, minGames: 10 } as LeaderboardResponse);
+    renderDialog();
+    await screen.findByText("P0");
+    expect([...document.querySelectorAll<HTMLElement>(".lbAvatarImg")].map((picture) => picture.style.borderColor)).toEqual(["#e5b949", "", "", ""]);
+  });
+
   it("shows the 'not ranked yet' panel with the threshold and the player's game count", async () => {
     resolve({
       entries: [entry(1, "Alice", 9, 1)],

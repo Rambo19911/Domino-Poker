@@ -26,7 +26,7 @@ import { ownTable } from "../../lib/cup/ownTable";
 import { CupChampions } from "./CupChampions";
 import { CupRegisterConfirm, CupWithdrawConfirm } from "./CupConfirm";
 import { CupOverview } from "./CupOverview";
-import { CupAvatar } from "./CupPlayerAvatar";
+import { CupOwnAvatar } from "./CupPlayerAvatar";
 import { CupPlayers } from "./CupPlayers";
 import { CupRules } from "./CupRules";
 import { CupStatusBar } from "./CupStatusBar";
@@ -224,7 +224,7 @@ export function CupArena({
                 />
               ) : data.status === "loading" ? (
                 <div className="cupYou cupYouWaiting" aria-hidden="true">
-                  {viewer !== null ? <CupAvatar src={viewer.avatarSrc} size={38} own /> : null}
+                  {viewer !== null ? <CupOwnAvatar src={viewer.avatarSrc} size={38} /> : null}
                   <div className="cupYouWords">
                     <i />
                     <i />
