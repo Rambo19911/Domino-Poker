@@ -56,6 +56,7 @@ import { PlayerStatsService } from "./stats/PlayerStatsService.js";
 import { PostgresStorage } from "./storage/PostgresStorage.js";
 import { openStorage } from "./storage/index.js";
 import { SystemTurnTimerScheduler } from "./timers/SystemTurnTimerScheduler.js";
+import { lightningOwners } from "./store/lightning.js";
 import { LoadoutService } from "./store/LoadoutService.js";
 import { StoreService } from "./store/StoreService.js";
 import { runningVersion } from "./update/runningVersion.js";
@@ -194,6 +195,8 @@ const loadouts =
     : undefined;
 // Fāze 4: veikals (tēmu pirkšana par monētām) virs maka. Īpašumtiesības atvasinātas no ledger.
 const store = wallet ? new StoreService(wallet, { onPurchase: (userId) => loadouts?.forget(userId) }) : undefined;
+// Who plays with Lightning: every kind of table asks this as its game starts.
+const whoOwnsLightning = store ? lightningOwners((userId) => store.listOwned(userId)) : undefined;
 // Domino Slots: servera puses RNG + norēķins vienā transakcijā (sk. domino-slots-integration-plan.md).
 const slots = wallet && isSlotStore(storage) ? new SlotService({ wallet }) : undefined;
 // Admin panelis (sk. docs/TODO/admin-panel-plan.md, Fāze 0). Iespējots TIKAI ja ir admin
@@ -421,6 +424,7 @@ const router = new CoreMessageRouter({
   chat,
   lobbyStateDebounceMs: config.lobbyStateDebounceMs,
   mayStartGame: () => updates.mayStartGame(),
+  ...(whoOwnsLightning ? { lightningOwners: whoOwnsLightning } : {}),
   ...(roomOwnership ? { roomOwnership } : {}),
   // Fāze 3: maksas istabu dalības maksas debets/refunds (entry/join/leave/delete/TTL).
   ...(wallet ? { wallet } : {})
@@ -519,7 +523,8 @@ const cupModule = mountCup({
   pace: { botPaceMs: config.botPaceMs, trickPauseMs: config.trickPauseMs },
   ...(filterChatText ? { chatFilter: filterChatText } : {}),
   loadoutOf: (link) => gateway.getSeatProfile(link.clientId)?.loadout,
-  listLooks: loadouts?.listLooks
+  listLooks: loadouts?.listLooks,
+  lightningOwners: whoOwnsLightning
 });
 // The cup's tables and live topics reach their players through the gateway, which knows them only as an extension.
 if (cupModule) {
@@ -545,6 +550,7 @@ const classicModule = mountClassic({
     return { avatar: profile?.avatar ?? null, loadout: profile?.loadout };
   },
   listLooks: loadouts?.listLooks,
+  lightningOwners: whoOwnsLightning,
   webOrigins: config.webOrigins,
   dev: config.nodeEnv !== "production",
   trustProxy: config.trustProxy

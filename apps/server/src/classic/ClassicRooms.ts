@@ -5,6 +5,7 @@ import type { classic, cup, CupTableChatErrorCode } from "@domino-poker/shared";
 import { TableChat } from "../chat/tableChat.js";
 import { failureKind } from "../cup/failureKind.js";
 import type { ExtensionLink } from "../net/GatewayExtension.js";
+import { askLightningSeats, type LightningOwners } from "../store/lightning.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import { ClassicAudience, type Person } from "./classicAudience.js";
 import { matchIdOf } from "./classicLedger.js";
@@ -13,9 +14,9 @@ import type { ClassicMoney } from "./classicMoney.js";
 import { planEffects, type Action } from "./classicPlan.js";
 import { chatLine, listOrder, roomSummary, roomView, seatOfPlayer, type LiveRoom } from "./classicView.js";
 import type { MatchCancel, MatchSettlement } from "./ClassicStore.js";
-import type { CloseReason, PlayerId, Room, Seat } from "./room.js";
+import type { CloseReason, PlayerId, Room, Seat, Seats } from "./room.js";
 import { holders, RoomCell, RoomIndex, type Turn } from "./roomCell.js";
-import type { Command, RoomEvent } from "./roomEvents.js";
+import type { Command, MatchPlayer, RoomEvent } from "./roomEvents.js";
 import { parseNewRoom, parseRoomEvent } from "./roomInput.js";
 import { createRoom, roomStep } from "./roomStep.js";
 
@@ -57,6 +58,8 @@ export interface ClassicRoomsDeps {
   readonly matches: (host: TableHost) => ClassicMatches;
   /** Masks blocked words in every chat line: the lobby's filter, or none. */
   readonly chatFilter?: ((text: string) => string) | undefined;
+  /** Asked as a match starts; without it nobody plays with Lightning. */
+  readonly lightningOwners?: LightningOwners | undefined;
   /** J19: the person plays in an MP room or a cup match now. */
   readonly busyElsewhere: (person: Person) => boolean;
   /**
@@ -382,8 +385,16 @@ export class ClassicRooms {
     const seed = this.deps.newSeed();
     cell.matchEntries.set(action.matchId, action.entryIds);
     await this.deps.money.begin({ matchId: action.matchId, roomId: cell.id, seed, target: action.target, fee: cell.room.fee, pot: action.pot, entryIds: action.entryIds });
-    this.matches.start({ roomId: cell.id, matchId: action.matchId, seed, target: action.target, players: action.players });
+    const lightningSeats = await this.lightningSeatsOf(action.players);
+    this.matches.start({ roomId: cell.id, matchId: action.matchId, seed, target: action.target, players: action.players, ...(lightningSeats.length > 0 ? { lightningSeats } : {}) });
     this.deps.log(`[classic] match ${action.matchId} started (pot ${action.pot})`);
+  }
+
+  /** A guest and a bot own nothing: only an account is asked about. */
+  private async lightningSeatsOf(players: Seats<MatchPlayer>): Promise<readonly Seat[]> {
+    const { lightningOwners } = this.deps;
+    const accounts = players.map((player) => (player.kind === "human" && player.registered ? player.playerId : undefined));
+    return lightningOwners === undefined ? [] : askLightningSeats(accounts, lightningOwners);
   }
 
   /** The match's end in the books: its money, and with it its record if its table is here (J21: a match that ended normally). */

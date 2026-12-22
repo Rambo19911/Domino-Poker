@@ -23,6 +23,8 @@ export interface MatchStart {
   readonly seed: string;
   readonly target: number;
   readonly players: Seats<MatchPlayer>;
+  /** The seats that play with Lightning; none if left out. */
+  readonly lightningSeats?: readonly Seat[];
 }
 
 /** A person's move as their client sent it, on the turn it saw. */

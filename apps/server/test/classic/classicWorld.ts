@@ -16,6 +16,7 @@ import type { GatewayConnection } from "../../src/net/GatewayConnection.js";
 import { CoreMessageRouter } from "../../src/net/messageRouter.js";
 import { WebSocketGateway, type MessageBudget } from "../../src/net/WebSocketGateway.js";
 import { RoomManager } from "../../src/rooms/RoomManager.js";
+import type { LightningOwners } from "../../src/store/lightning.js";
 import { FakeClock } from "../cup/fakeClock.js";
 
 /**
@@ -320,6 +321,8 @@ export interface WorldOptions {
   readonly matchChanged?: () => void;
   /** What each account wears; without it nobody wears anything. */
   readonly looks?: (userId: string) => Promise<PublicLoadout>;
+  /** Who owns Lightning; without it nobody is asked about. */
+  readonly lightningOwners?: LightningOwners;
 }
 
 export class ClassicWorld {
@@ -355,6 +358,7 @@ export class ClassicWorld {
       matchChanged: options.matchChanged ?? (() => undefined),
       newRoomId: () => `00000000-0000-4000-8000-${String((this.roomIds += 1)).padStart(12, "0")}`,
       newSeed: options.seeds ?? (() => "seed"),
+      lightningOwners: options.lightningOwners,
       log: (line) => this.logged.push(line)
     });
     this.gateway = new WebSocketGateway({

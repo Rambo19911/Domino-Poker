@@ -12,6 +12,7 @@ import { assembleCup, WAKE_INTERVAL_MS, type CupParts } from "../../src/cup/moun
 import { PostgresCupStore } from "../../src/cup/PostgresCupStore.js";
 import { startWakeLoop, type WakeLoop } from "../../src/cup/wakeLoop.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
+import type { LightningOwners } from "../../src/store/lightning.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 import { NetWorld } from "./netWorld.js";
 import { createTestSchema, type TestSchema } from "./pgSchema.js";
@@ -48,6 +49,8 @@ export interface PlayWorldOptions {
   readonly wakeEveryMs?: number;
   /** The seed the cup is given when its check-in opens. */
   readonly seed?: Uint8Array;
+  /** Who owns Lightning; without it nobody is asked about. */
+  readonly lightningOwners?: LightningOwners;
 }
 
 export interface CupRow {
@@ -362,6 +365,7 @@ export class PlayWorld {
       tables,
       clock: net.clock.now,
       createScheduler: net.clock.createScheduler,
+      lightningOwners: this.options.lightningOwners,
       // A dead process says nothing.
       log: (line) => {
         if (!this.dead) this.lines.push(line);

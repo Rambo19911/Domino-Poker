@@ -4,7 +4,7 @@ import { createHash, createHmac } from "node:crypto";
 import { shuffleMultiplayerDominoSet } from "@domino-poker/core/multiplayer";
 import { describe, expect, it } from "vitest";
 
-import { dealSeed, drawKey, firstDealer, hmacSha256, seedCommitment, tieKey } from "../../src/cup/seed.js";
+import { dealSeed, drawKey, firstDealer, hmacSha256, lightningSeed, seedCommitment, tieKey } from "../../src/cup/seed.js";
 
 const hex = (bytes: Uint8Array): string => Buffer.from(bytes).toString("hex");
 const ascii = (text: string): Uint8Array => Uint8Array.from(Buffer.from(text, "ascii"));
@@ -167,6 +167,13 @@ describe("firstDealer: the seat that deals round 1 at a table", () => {
     expect(dealers((i) => firstDealer(seed, 1, i + 1))).not.toBe(byTable);
     expect(dealers((i) => firstDealer(pattern(32, 2), 0, i + 1))).not.toBe(byTable);
     expect(new Set(byTable).size).toBe(4);
+  });
+});
+
+describe("lightningSeed: what Lightning at a table draws from", () => {
+  it("is the seed in lowercase hex, the stage, the table and the word", () => {
+    const seed = pattern(32, 1);
+    expect(lightningSeed(seed, 2, 41)).toBe(`${hex(seed)}:2:41:lightning`);
   });
 });
 

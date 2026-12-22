@@ -7,8 +7,8 @@ import { mapSeats } from "./roomParts.js";
 /**
  * What a table shows (design 02, "Protokols"; 05 J23): the body of
  * `CLASSIC_STATE` and `CLASSIC_EVENT`. Pure: a table and who looks at it in,
- * the view out. A seat sees its own hand and the others' counts (the core's
- * own snapshot); a spectator sees the same table with no `hand` at all. The
+ * the view out. A seat sees its own hand and charged tile and the others' counts
+ * (the core's own snapshot); a spectator sees the same table with neither. The
  * hands of a round that is over are open to everyone (01, "Ko spēlētājs redz").
  */
 
@@ -41,10 +41,11 @@ export function tableView(table: Table, seat: Seat | null): classic.ClassicTable
   };
 }
 
+/** Only what everyone may see, named field by field: what is added to a seat's own view is not in it. */
 function withoutHand(phase: Phase): Phase {
   if (phase.kind !== "playing") {
     return phase;
   }
-  const { hand: _hidden, ...open } = phase;
-  return open;
+  const { kind, handCounts, line, turn, passesInRow, lead, passedOn, revealed } = phase;
+  return { kind, handCounts, line, turn, passesInRow, lead, passedOn, ...(revealed !== undefined ? { revealed } : {}) };
 }

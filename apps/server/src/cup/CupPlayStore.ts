@@ -37,6 +37,8 @@ export type Lease = { readonly held: false } | { readonly held: true; readonly k
 export interface ClaimedTable {
   readonly dealAttempt: number;
   readonly checkpoint: unknown;
+  /** The seats that play with Lightning, as the first claim that named any wrote them; `undefined` if none has. */
+  readonly lightningSeats: readonly cup.SeatNo[] | undefined;
 }
 
 export interface StartFacts {
@@ -161,8 +163,13 @@ export interface CupPlayStore {
    * must hold the lease: nothing is dealt with an attempt that is not saved
    * first. `undefined`, and nothing written, if the table is complete, its
    * attempt is no longer `seen`, or `owner` does not hold the lease.
+   * `lightningSeats` are written with it only if the table has none written yet,
+   * so they stay what they were when the table was first opened.
    */
-  claimTable(key: cup.TableKey, claim: { readonly seen: number; readonly owner: string }): Promise<ClaimedTable | undefined>;
+  claimTable(
+    key: cup.TableKey,
+    claim: { readonly seen: number; readonly owner: string; readonly lightningSeats?: readonly cup.SeatNo[] }
+  ): Promise<ClaimedTable | undefined>;
 
   /**
    * A table opened with `dealAttempt` has finished `rounds` rounds: its

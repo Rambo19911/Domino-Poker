@@ -222,9 +222,10 @@ const roundGain = z.discriminatedUnion("kind", [
 ]);
 
 /**
- * A round in play. `hand` is the receiver's own and is sent to its seat only:
- * a spectator's table has no `hand` at all (J23). Everyone sees the line, how
- * many tiles each holds and on which numbers each passed (R7, public).
+ * A round in play. `hand` and `chargedTile` (Lightning) are the receiver's own
+ * and are sent to its seat only: a spectator's table has neither (J23).
+ * Everyone sees the line, how many tiles each holds, on which numbers each
+ * passed (R7, public) and the tiles Lightning turned up.
  */
 const playingPhase = z.object({
   kind: z.literal("playing"),
@@ -234,7 +235,14 @@ const playingPhase = z.object({
   turn: seat,
   passesInRow: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
   lead: seat,
-  passedOn: four(pipFlags)
+  passedOn: four(pipFlags),
+  /**
+   * Tiles Lightning turned up that are still in a hand; missing when there are none. One that
+   * is new beside a `PLAYED` was turned up by that play: no event says so, because a client from
+   * before Lightning refuses a whole message for an event it does not know.
+   */
+  revealed: z.array(z.object({ seat, tile })).readonly().optional(),
+  chargedTile: tile.optional()
 });
 
 /** A round or the match is over: every hand is open (01, "Ko spēlētājs redz"). */
@@ -263,11 +271,10 @@ const tableView = z.object({
 
 export type ClassicTableView = z.infer<typeof tableView>;
 
-/** The engine's events, as it says them: none of them holds a hand still in play but the one tile Lightning turned up for all. */
+/** The engine's events, as it says them: none of them holds a hand still in play. */
 const classicEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ROUND_STARTED"), round: z.number().int(), lead: seat }),
   z.object({ type: z.literal("PLAYED"), seat, tile, end: z.enum(["left", "right"]), source: z.enum(["player", "timeout", "opening"]) }),
-  z.object({ type: z.literal("TILE_REVEALED"), seat, targetSeat: seat, tile }),
   z.object({ type: z.literal("PASSED"), seat }),
   z.object({ type: z.literal("ROUND_ENDED"), round: z.number().int(), result: roundResult, totals }),
   z.object({ type: z.literal("MATCH_ENDED"), standings, totals })

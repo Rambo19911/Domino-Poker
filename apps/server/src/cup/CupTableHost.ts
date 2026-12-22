@@ -1,4 +1,4 @@
-import type { MultiplayerCommand, PlayerSnapshot } from "@domino-poker/core/multiplayer";
+import type { MultiplayerCommand, MultiplayerGameState, PlayerSnapshot } from "@domino-poker/core/multiplayer";
 import { cup, type PublicLoadout } from "@domino-poker/shared";
 
 import { GameDirector } from "../rooms/GameDirector.js";
@@ -228,7 +228,7 @@ export class CupTableHost {
       onTurnTimeout: (events) => this.afterTimeout(events),
       // The game reads its seed only to deal a round whose seed is not named, and the
       // table names every one. So it only has to be a seed of this table.
-      ...(from !== undefined ? { initialState: { ...from.game, gameId: this.gameId, seed: this.dealSeedOf(1) } } : {})
+      ...(from !== undefined ? { initialState: this.gameOf(from) } : {})
     });
     this.director = new GameDirector({
       engine: this.engine,
@@ -252,7 +252,8 @@ export class CupTableHost {
       dealerIndex: cup.firstDealer(this.masterSeed, stage, tableNo),
       humanSeatIndices: this.seats.filter((seat) => seat.kind === "user").map((seat) => seat.seat),
       numberOfRounds: this.totalRounds,
-      turnDurationMs: cup.CUP_CONFIG.moveClockMs
+      turnDurationMs: cup.CUP_CONFIG.moveClockMs,
+      ...(input.lightningSeats?.length ? { lightning: { seed: this.lightningSeed(), seats: input.lightningSeats } } : {})
     });
     this.phase = this.clock() < input.startsAt ? this.countdown(input.startsAt) : this.dealing();
   }
@@ -459,7 +460,7 @@ export class CupTableHost {
     }
   }
 
-  /** What anyone may see: no hand, nothing that tells a hidden tile. */
+  /** What anyone may see: no hand, nothing that tells a hidden tile but the ones Lightning has turned up. */
   publicView(): cup.PublicTableView {
     return cup.publicTableView(this.key, this.seats, this.engine.getPublicSnapshot(), this.moment(), this.notices());
   }
@@ -468,7 +469,7 @@ export class CupTableHost {
     return { ...(this.recovered !== undefined ? { recovered: this.recovered } : {}), ...(this.paused ? { paused: true } : {}) };
   }
 
-  /** What the account's seat may see: the public view and its own hand. Nothing for an account not at the table. */
+  /** What the account's seat may see: the public view, its own hand and its own charged tile. Nothing for an account not at the table. */
   seatView(userId: string): cup.SeatTableView | undefined {
     const seat = this.seatOf(userId);
     if (seat === undefined) {
@@ -632,6 +633,20 @@ export class CupTableHost {
   }
 
   // ---- the game ----
+
+  /** The game as the checkpoint left it, with the seeds it does not hold. No tile is face up between rounds. */
+  private gameOf({ game: { charges, ...game } }: CupTableCheckpoint): MultiplayerGameState {
+    return {
+      ...game,
+      gameId: this.gameId,
+      seed: this.dealSeedOf(1),
+      ...(charges !== undefined ? { lightning: { seed: this.lightningSeed(), charges, revealed: [] } } : {})
+    };
+  }
+
+  private lightningSeed(): string {
+    return cup.lightningSeed(this.masterSeed, this.key.stage, this.key.tableNo);
+  }
 
   /** Deals a round after the first, from the cup's seed for that round. */
   private dealRound(round: number): readonly SequencedRoomEvent[] {

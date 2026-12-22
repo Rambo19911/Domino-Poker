@@ -874,6 +874,16 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
       ]);
     });
 
+    it("the seats that play with Lightning are the first claim's: a later one is told them and changes nothing", async () => {
+      await startedAndMine();
+      expect(await play.claimTable(key(0, 2), { seen: 0, owner: "me", lightningSeats: [0, 2] })).toEqual({ dealAttempt: 1, checkpoint: undefined, lightningSeats: [0, 2] });
+      expect(await play.claimTable(key(0, 2), { seen: 1, owner: "me", lightningSeats: [] })).toMatchObject({ dealAttempt: 2, lightningSeats: [0, 2] });
+
+      // Nobody owned it then: that is remembered too.
+      await play.claimTable(key(0, 1), { seen: 0, owner: "me", lightningSeats: [] });
+      expect(await play.claimTable(key(0, 1), { seen: 1, owner: "me", lightningSeats: [1] })).toMatchObject({ lightningSeats: [] });
+    });
+
     it("a claim made from an attempt that is no longer the table's gets nothing: someone opened it since", async () => {
       await startedAndMine();
       await play.claimTable(key(0, 1), { seen: 0, owner: "me" });

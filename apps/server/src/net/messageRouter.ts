@@ -18,6 +18,7 @@ import {
 } from "../rooms/RoomOwnershipGuard.js";
 import type { RoomDispatchResult, SequencedRoomEvent } from "../rooms/RoomEngine.js";
 import type { RoomManager, SeatRefund } from "../rooms/RoomManager.js";
+import { NO_OWNERS, type LightningOwners } from "../store/lightning.js";
 import { PendingWork } from "../update/PendingWork.js";
 import type { WalletService } from "../wallet/WalletService.js";
 import { publishGameUpdate, publishRoomView } from "./gameUpdateDelivery.js";
@@ -132,6 +133,8 @@ export interface CoreMessageRouterOptions {
   readonly lobbyStateDebounceMs?: number;
   /** Whether a new match may start now; not while an update comes. Default: always. */
   readonly mayStartGame?: () => boolean;
+  /** Asked once as a match starts; without it nobody plays with Lightning. */
+  readonly lightningOwners?: LightningOwners;
 }
 
 /**
@@ -157,6 +160,7 @@ export class CoreMessageRouter implements MessageRouter {
   private readonly createEntryId: () => string;
   private readonly lobbyStateDebounceMs: number;
   private readonly mayStartGame: () => boolean;
+  private readonly lightningOwners: LightningOwners | undefined;
   /** Gaidošā debounce flush (ja kāda) + pēdējais hub LOBBY_STATE izsūtīšanai. */
   private lobbyFlushTimer: ReturnType<typeof setTimeout> | undefined;
   private pendingLobbyHub: GatewayHub | undefined;
@@ -186,6 +190,7 @@ export class CoreMessageRouter implements MessageRouter {
     this.createEntryId = options.createEntryId ?? (() => randomUUID());
     this.lobbyStateDebounceMs = Math.max(0, options.lobbyStateDebounceMs ?? 0);
     this.mayStartGame = options.mayStartGame ?? (() => true);
+    this.lightningOwners = options.lightningOwners;
   }
 
   route(ctx: RouteContext, message: PostHandshakeMessage): MaybePromise<void> {
@@ -549,24 +554,42 @@ export class CoreMessageRouter implements MessageRouter {
   private handleStartGame(ctx: RouteContext): MaybePromise<void> {
     return this.guard(ctx, () => {
       const roomId = this.requireCurrentRoom(ctx);
-      if (!this.mayStartGame()) {
-        // The clients that are already open show this text as it is.
-        throw new LobbyError("FORBIDDEN", "An update is coming. New games start after it.");
+      const owners = this.askLightningOwners(ctx);
+      if (!isPromiseLike(owners)) {
+        return this.startGame(ctx, roomId, owners);
       }
-      return this.withOwnedRoom(ctx, roomId, () => {
-        const { room, startsAt } = this.rooms.startGame(ctx.identity.playerId);
-        this.pushRoomView(ctx.hub, room.id);
-        if (startsAt <= ctx.serverNow) {
-        // Bez pirms-spēles grace: sākam uzreiz (dzen līdz 1. cilvēka turnam).
-          const events = this.rooms.advanceGame(room.id);
-          this.deliverGameUpdate(ctx, room.id, events);
-        } else {
-        // Pirms-spēles grace: galds + atskaite; pirmo turnu atver servera timeris.
-          this.deliverGameStarting(ctx, room.id, startsAt);
-        }
-      // Istaba pārgāja IN_GAME → istabu saraksts mainījies.
-        this.pushLobbyState(ctx.hub);
+      return owners.then((named) => {
+        // They may have left the room while the owners were read.
+        this.requireMembership(ctx, roomId);
+        return this.startGame(ctx, roomId, named);
       });
+    });
+  }
+
+  /** Nobody is asked about for a room its sender may not start, nor for one with guests and bots only. */
+  private askLightningOwners(ctx: RouteContext): MaybePromise<ReadonlySet<string>> {
+    const accounts = this.lightningOwners === undefined ? [] : this.rooms.accountsToStart(ctx.identity.playerId);
+    return this.lightningOwners === undefined || accounts.length === 0 ? NO_OWNERS : this.lightningOwners(accounts);
+  }
+
+  private startGame(ctx: RouteContext, roomId: string, lightningOwners: ReadonlySet<string>): MaybePromise<void> {
+    if (!this.mayStartGame()) {
+      // The clients that are already open show this text as it is.
+      throw new LobbyError("FORBIDDEN", "An update is coming. New games start after it.");
+    }
+    return this.withOwnedRoom(ctx, roomId, () => {
+      const { room, startsAt, startsNow } = this.rooms.startGame(ctx.identity.playerId, lightningOwners);
+      this.pushRoomView(ctx.hub, room.id);
+      if (startsNow) {
+        // Bez pirms-spēles grace: sākam uzreiz (dzen līdz 1. cilvēka turnam).
+        const events = this.rooms.advanceGame(room.id);
+        this.deliverGameUpdate(ctx, room.id, events);
+      } else {
+        // Pirms-spēles grace: galds + atskaite; pirmo turnu atver servera timeris.
+        this.deliverGameStarting(ctx, room.id, startsAt);
+      }
+      // Istaba pārgāja IN_GAME → istabu saraksts mainījies.
+      this.pushLobbyState(ctx.hub);
     });
   }
 

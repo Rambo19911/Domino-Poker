@@ -135,16 +135,27 @@ export interface TableNotices {
   readonly paused?: true;
 }
 
-/** `PublicSnapshot` of the glossary: the table without anybody's tiles. */
+/**
+ * `PublicSnapshot` of the glossary: the table without anybody's tiles, but for
+ * those Lightning has turned up for everyone (`game.revealed`).
+ */
 export interface PublicTableView extends TableKey, TableNotices {
   readonly moment: TableMoment;
   readonly seats: Four<SeatView>;
   readonly game: PublicGame;
 }
 
-/** The public view and the viewer's own hand, for the account that owns the seat. The hand is empty during the countdown. */
+/**
+ * The public view and what only the account that owns the seat may see: its hand,
+ * and its charged tile (Lightning) if it has one. During the countdown the hand is
+ * empty and nothing is said of a charge.
+ */
 export interface SeatTableView extends PublicTableView {
-  readonly you: { readonly seat: SeatNo; readonly hand: PlayerSnapshot["hand"] };
+  readonly you: {
+    readonly seat: SeatNo;
+    readonly hand: PlayerSnapshot["hand"];
+    readonly chargedTile?: PlayerSnapshot["chargedTile"];
+  };
 }
 
 export function matchResult(input: {
@@ -235,13 +246,17 @@ export function seatTableView(
   moment: TableMoment,
   notices: TableNotices = {}
 ): SeatTableView {
-  const { viewerPlayerId, hand, ...publicSnapshot } = snapshot;
+  const { viewerPlayerId, hand, chargedTile, ...publicSnapshot } = snapshot;
   const viewer = seats[snapshot.players.findIndex((player) => player.playerId === viewerPlayerId)];
   if (viewer === undefined) {
     throw new Error(`The viewer of the snapshot (${viewerPlayerId}) is not at the table.`);
   }
   return {
     ...publicTableView(key, seats, publicSnapshot, moment, notices),
-    you: { seat: viewer.seat, hand: isDealt(moment) ? hand : [] }
+    you: {
+      seat: viewer.seat,
+      hand: isDealt(moment) ? hand : [],
+      ...(chargedTile !== undefined && isDealt(moment) ? { chargedTile } : {})
+    }
   };
 }

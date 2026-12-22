@@ -48,6 +48,8 @@ function tableEventOf(
       return at(event.playerId, (seat) => ({ type: "timeout", seat }));
     case "TRICK_COMPLETED":
       return at(event.winnerPlayerId, (seat) => ({ type: "trick", seat }));
+    // The view beside the move says it (`game.revealed`): a client from before Lightning refuses a message with an event it does not know.
+    case "TILE_REVEALED":
     case "ROUND_RESULT":
     case "GAME_OVER":
     case "PLAYER_JOINED":

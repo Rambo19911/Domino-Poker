@@ -139,7 +139,13 @@ const game = z.object({
   trickValidations: z.array(trickValidation).readonly(),
   eventSeq: z.number().int(),
   deadlineAt: z.number().optional(),
-  turnId: z.string().optional()
+  turnId: z.string().optional(),
+  /**
+   * Tiles Lightning turned up that are still in a hand; missing when there are none. One that
+   * is new beside a `move` was turned up by that move: no event says so, because a client from
+   * before Lightning refuses a whole message for an event it does not know.
+   */
+  revealed: z.array(z.object({ seat: seatNo, tile })).readonly().optional()
 });
 
 /** `PublicTableView` of `table`: the table as anyone sees it. */
@@ -153,8 +159,8 @@ const tableInPublic = {
   game
 };
 
-/** `SeatTableView` of `table`: the table as anyone sees it and the viewer's own hand. */
-const seatTableView = z.object({ ...tableInPublic, you: z.object({ seat: seatNo, hand: z.array(tile).readonly() }) });
+/** `SeatTableView` of `table`: the table as anyone sees it, the viewer's own hand and their own charged tile. */
+const seatTableView = z.object({ ...tableInPublic, you: z.object({ seat: seatNo, hand: z.array(tile).readonly(), chargedTile: tile.optional() }) });
 
 /**
  * The view a watcher is sent. It has no viewer and so no hand, and `you` says

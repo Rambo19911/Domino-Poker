@@ -10,6 +10,7 @@ import type { MatchRecord, PlannedPayout } from "./ClassicStore.js";
 import type { Seat, Seats } from "./room.js";
 import { mapSeats } from "./roomParts.js";
 import type { MatchPlayer } from "./roomEvents.js";
+import { lightningSeed } from "../store/lightning.js";
 
 /**
  * The live tables of this process (design 02, "ClassicTable"): one per room,
@@ -47,7 +48,9 @@ export class ClassicTables implements ClassicMatches {
   start(match: MatchStart): void {
     this.forget(match.roomId);
     const controls = mapSeats(match.players, (player): Control => (player.kind === "human" ? "player" : "bot"));
-    const opened = openTable({ matchId: match.matchId, setup: { seed: match.seed, target: match.target }, controls }, this.deps.clock(), this.deps.times);
+    const { seed, target, lightningSeats = [] } = match;
+    const setup = { seed, target, ...(lightningSeats.length > 0 ? { lightning: { seed: lightningSeed(seed), seats: lightningSeats } } : {}) };
+    const opened = openTable({ matchId: match.matchId, setup, controls }, this.deps.clock(), this.deps.times);
     const live: LiveTable = { roomId: match.roomId, players: match.players, timer: this.deps.createScheduler(), table: opened.table };
     this.tables.set(match.matchId, live);
     this.lastOf.set(match.roomId, match.matchId);
@@ -137,8 +140,12 @@ export class ClassicTables implements ClassicMatches {
     }
   }
 
-  /** `CLASSIC_EVENT` with what happened, or `CLASSIC_STATE` when only the table's look changed (an (A) mark). */
-  private tell(live: LiveTable, events: readonly ClassicEvent[]): void {
+  /**
+   * `CLASSIC_EVENT` with what happened, or `CLASSIC_STATE` when only the table's look changed (an (A) mark).
+   * A strike of Lightning is told by the table beside the play (`revealed`), never as an event.
+   */
+  private tell(live: LiveTable, happened: readonly ClassicEvent[]): void {
+    const events = happened.filter((event) => event.type !== "TILE_REVEALED");
     const { roomId, table } = live;
     const serverNow = this.deps.clock();
     this.deps.host.tell(roomId, (seat) => {

@@ -108,15 +108,34 @@ export function hiddenFrom(to: { readonly userId: string | undefined }, payload:
   expect(played.size).toBe(tricks.length);
   const heldBy = (seat: number): string[] => dealtTo(seat).filter((tile) => !played.has(tile));
 
-  // The connection's own seat: exactly what it was dealt and has not played.
+  // The connection's own seat: exactly what it was dealt and has not played, and a charged tile only out of that.
   expect(view.you.hand.map(nameOf).sort()).toEqual(heldBy(mine.seat).sort());
+  if (view.you.chargedTile !== undefined) {
+    expect(input.lightningSeats).toContain(mine.seat);
+    expect(heldBy(mine.seat)).toContain(nameOf(view.you.chargedTile));
+  }
+  const faceUp = faceUpAt(input, view, heldBy);
   let hidden = 0;
   for (const seat of [0, 1, 2, 3].filter((other) => other !== mine.seat)) {
     expect(view.seats[seat]!.handCount).toBe(heldBy(seat).length);
-    expect(heldBy(seat).filter((tile) => shown.has(tile)), `a tile seat ${seat} still holds, sent to seat ${mine.seat}`).toEqual([]);
-    hidden += heldBy(seat).length;
+    const concealed = heldBy(seat).filter((tile) => !faceUp.includes(tile));
+    expect(concealed.filter((tile) => shown.has(tile)), `a tile seat ${seat} still holds, sent to seat ${mine.seat}`).toEqual([]);
+    hidden += concealed.length;
   }
   return hidden;
+}
+
+/**
+ * The tiles Lightning turned up, as the view says: never more than one for each
+ * owner, so none at a table without any, and each still in the hand it names.
+ */
+function faceUpAt(input: CupTableInput, view: Pick<cup.PublicTableView, "game">, heldBy: (seat: number) => string[]): string[] {
+  const revealed = view.game.revealed ?? [];
+  expect(revealed.length).toBeLessThanOrEqual(input.lightningSeats?.length ?? 0);
+  return revealed.map(({ seat, tile }) => {
+    expect(heldBy(seat)).toContain(nameOf(tile));
+    return nameOf(tile);
+  });
 }
 
 /** The table a view is of, as it was last opened before the frame was sent. */
@@ -154,15 +173,17 @@ function hiddenFromWatcher(to: { readonly userId: string | undefined }, frame: u
   }
   const played = new Set(tricks.map((entry) => nameOf(entry.tile)));
   expect(played.size).toBe(tricks.length);
+  const heldBy = (seat: number): string[] => dealtTo(seat).filter((tile) => !played.has(tile));
+  const faceUp = faceUpAt(input, view, heldBy);
   let hidden = 0;
   for (const seat of [0, 1, 2, 3]) {
-    const held = dealtTo(seat).filter((tile) => !played.has(tile));
-    expect(view.seats[seat]!.handCount).toBe(held.length);
-    expect(held.filter((tile) => shown.has(tile)), `a tile seat ${seat} still holds, sent to a watcher`).toEqual([]);
-    hidden += held.length;
+    const concealed = heldBy(seat).filter((tile) => !faceUp.includes(tile));
+    expect(view.seats[seat]!.handCount).toBe(heldBy(seat).length);
+    expect(concealed.filter((tile) => shown.has(tile)), `a tile seat ${seat} still holds, sent to a watcher`).toEqual([]);
+    hidden += concealed.length;
   }
-  // All that is shown has been played: there is no tile in the message that is not on the table.
-  expect([...shown].filter((tile) => !played.has(tile)), "a tile that was not played, sent to a watcher").toEqual([]);
+  // All that is shown has been played or lies face up: there is no other tile in the message.
+  expect([...shown].filter((tile) => !played.has(tile) && !faceUp.includes(tile)), "a tile that was not played, sent to a watcher").toEqual([]);
   return hidden;
 }
 

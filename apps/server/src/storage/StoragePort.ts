@@ -1,3 +1,4 @@
+import type { Seat } from "@domino-poker/core/classic";
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
 import type { ChatMessage } from "@domino-poker/shared";
 
@@ -124,6 +125,11 @@ export interface MatchStartedRecord {
   readonly players: readonly MatchSeatRecord[];
   /** Servera laiks (ms), kad partija sākās — kalpo arī istabas TTL atskaitei. */
   readonly startedAt: number;
+  /**
+   * The seats that play with Lightning, in order: a replay needs them. Missing for a match
+   * from before Lightning.
+   */
+  readonly lightningSeats?: readonly Seat[] | undefined;
   /**
    * Zelta monētu pods partijas sākumā (Fāze 3); `0`/izlaists bezmaksas istabās.
    * Tikai atmiņā (poda izmaksai pie GAME_OVER) — NETIEK persistēts (storage to ignorē).

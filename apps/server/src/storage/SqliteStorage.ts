@@ -179,15 +179,16 @@ export class SqliteStorage
     this.db
       .prepare(
         `INSERT OR IGNORE INTO matches
-           (match_id, seed, number_of_rounds, players_json, started_at)
-         VALUES (?, ?, ?, ?, ?)`
+           (match_id, seed, number_of_rounds, players_json, started_at, lightning_seats)
+         VALUES (?, ?, ?, ?, ?, ?)`
       )
       .run(
         match.matchId,
         match.seed,
         match.numberOfRounds,
         JSON.stringify(match.players),
-        match.startedAt
+        match.startedAt,
+        match.lightningSeats === undefined ? null : JSON.stringify(match.lightningSeats)
       );
   }
 
@@ -215,7 +216,7 @@ export class SqliteStorage
   async loadUnfinishedMatch(matchId: string): Promise<UnfinishedMatch | undefined> {
     const row = this.db
       .prepare(
-        `SELECT match_id, seed, number_of_rounds, players_json, started_at
+        `SELECT match_id, seed, number_of_rounds, players_json, started_at, lightning_seats
            FROM matches
           WHERE match_id = ? AND finished_at IS NULL`
       )
@@ -1831,6 +1832,7 @@ interface MatchRow {
   readonly number_of_rounds: number;
   readonly players_json: string;
   readonly started_at: number;
+  readonly lightning_seats?: string | null;
 }
 
 interface MatchSummaryRow extends MatchRow {
@@ -1864,7 +1866,8 @@ function rowToMatchStarted(row: MatchRow): MatchStartedRecord {
     seed: row.seed,
     numberOfRounds: Number(row.number_of_rounds),
     players: JSON.parse(row.players_json) as MatchStartedRecord["players"],
-    startedAt: Number(row.started_at)
+    startedAt: Number(row.started_at),
+    ...(row.lightning_seats ? { lightningSeats: JSON.parse(row.lightning_seats) as MatchStartedRecord["lightningSeats"] } : {})
   };
 }
 

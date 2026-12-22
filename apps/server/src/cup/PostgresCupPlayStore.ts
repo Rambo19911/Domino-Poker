@@ -49,7 +49,7 @@ const seatNo = integer.pipe(z.union([z.literal(0), z.literal(1), z.literal(2), z
 
 const cupInPlayRow = z.object({ stage_idx: integer.nullable(), tables: integer.nullable(), complete: integer, halted: z.string().nullable() });
 const leaseRow = z.object({ held: z.boolean(), owner: z.string().nullable(), alive_at: integer.nullable() });
-const claimedRow = z.object({ deal_attempt: integer, state_json: z.string().nullable() });
+const claimedRow = z.object({ deal_attempt: integer, state_json: z.string().nullable(), lightning_seats: z.array(seatNo).nullable() });
 const writtenRow = z.object({ written: z.boolean() });
 
 const startEntryRow = z
@@ -167,21 +167,28 @@ export class PostgresCupPlayStore implements CupPlayStore {
     await this.pool.query(`UPDATE cup_conductor SET expires_at = $2, alive_at = $2 WHERE id = 1 AND owner = $1`, [owner, now]);
   }
 
-  async claimTable(key: cup.TableKey, claim: { readonly seen: number; readonly owner: string }): Promise<ClaimedTable | undefined> {
+  async claimTable(
+    key: cup.TableKey,
+    claim: { readonly seen: number; readonly owner: string; readonly lightningSeats?: readonly cup.SeatNo[] }
+  ): Promise<ClaimedTable | undefined> {
     const result = await this.pool.query(
-      `UPDATE cup_tables t SET deal_attempt = t.deal_attempt + 1
+      `UPDATE cup_tables t SET deal_attempt = t.deal_attempt + 1, lightning_seats = COALESCE(t.lightning_seats, $6::jsonb)
         WHERE t.cup_id = $1 AND t.stage_idx = $2 AND t.table_no = $3 AND t.deal_attempt = $4 AND t.state <> 'complete'
           AND EXISTS (SELECT 1 FROM cup_conductor WHERE id = 1 AND owner = $5)
-       RETURNING t.deal_attempt,
+       RETURNING t.deal_attempt, t.lightning_seats,
                  (SELECT c.state_json FROM cup_checkpoints c WHERE c.cup_id = t.cup_id AND c.stage_idx = t.stage_idx AND c.table_no = t.table_no) AS state_json`,
-      [key.cupId, key.stage, key.tableNo, claim.seen, claim.owner]
+      [key.cupId, key.stage, key.tableNo, claim.seen, claim.owner, claim.lightningSeats === undefined ? null : JSON.stringify(claim.lightningSeats)]
     );
     const row = result.rows[0];
     if (row === undefined) {
       return undefined;
     }
     const claimed = claimedRow.parse(row);
-    return { dealAttempt: claimed.deal_attempt, checkpoint: claimed.state_json === null ? undefined : (JSON.parse(claimed.state_json) as unknown) };
+    return {
+      dealAttempt: claimed.deal_attempt,
+      checkpoint: claimed.state_json === null ? undefined : (JSON.parse(claimed.state_json) as unknown),
+      lightningSeats: claimed.lightning_seats ?? undefined
+    };
   }
 
   start(input: { readonly cupId: string; readonly rev: number; readonly decide: (facts: StartFacts) => cup.StartDecision }): Promise<cup.StartDecision | undefined> {

@@ -34,6 +34,7 @@ export interface TableOptions {
   readonly stage?: number;
   readonly tableNo?: number;
   readonly dealAttempt?: number;
+  readonly lightningSeats?: readonly cup.SeatNo[];
   /** Rounds of the match. Default: 3, to keep the many whole matches of these tests short. */
   readonly rounds?: number;
   /** How long after the table is opened it starts. Default: 0, it starts as it is opened. */
@@ -87,6 +88,7 @@ export function inputOf(options: TableOptions = {}): CupTableInput {
     // One uploaded picture among the presets: both kinds of key travel the same way.
     avatars: Object.fromEntries(names.map((userId) => [userId, userId === "ben" ? "custom:ben:7" : `avatar-${userId}`])),
     dealAttempt: options.dealAttempt ?? 0,
+    ...(options.lightningSeats !== undefined ? { lightningSeats: options.lightningSeats } : {}),
     // A test of a missing number must be able to pass `undefined` through.
     rounds: "rounds" in options ? (options.rounds as number) : 3,
     startsAt: (options.clock ?? new FakeClock()).now() + (options.startsIn ?? 0)

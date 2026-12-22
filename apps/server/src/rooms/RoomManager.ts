@@ -7,6 +7,7 @@ import { botLoadout, type RankBadgeId } from "@domino-poker/shared";
 import type { SeatProfile } from "../sessions/SessionManager.js";
 
 import { DisplayIdRegistry } from "../identity/DisplayIdRegistry.js";
+import { lightningSeats, lightningSeed, NO_OWNERS } from "../store/lightning.js";
 import type { MatchSeatRecord, MatchStartedRecord } from "../storage/StoragePort.js";
 import {
   noopTurnTimerScheduler,
@@ -601,8 +602,14 @@ export class RoomManager {
    * Host sāk spēli: izveido šīs istabas RoomEngine + GameDirector un pāriet uz
    * IN_GAME. Spēles cilpu (līdz 1. cilvēka turnam) palaiž atsevišķi ar
    * `advanceGame`, ko maršrutētājs izsauc gan pēc starta, gan pēc katra SUBMIT.
+   *
+   * `lightningOwners`: which of `accountsToStart` own Lightning. It is held against who sits
+   * where now, and kept with the match. `startsNow`: there is no wait before the first turn.
    */
-  startGame(clientId: string): { readonly room: Room; readonly startsAt: number } {
+  startGame(
+    clientId: string,
+    lightningOwners: ReadonlySet<string> = NO_OWNERS
+  ): { readonly room: Room; readonly startsAt: number; readonly startsNow: boolean } {
     const roomId = this.requireRoomOf(clientId);
     const startingRoom = this.lobby.startGame(roomId, clientId); // host + min-to-start → STARTING
 
@@ -629,6 +636,7 @@ export class RoomManager {
     // Satveram seed mainīgajā, lai to gan padotu dzinējam (determinisms), gan
     // saglabātu match metadata (atkārtotai izspēlei). Maisīšanas loģika nemainās.
     const seed = this.createSeed();
+    const owners = lightningSeats(startingRoom.seats.map((seat) => this.accountAt(seat)), lightningOwners);
     const created = engine.dispatch({
       type: "CREATE_GAME",
       gameId: roomId,
@@ -636,6 +644,7 @@ export class RoomManager {
       seed,
       humanSeatIndices,
       numberOfRounds: startingRoom.numberOfRounds,
+      ...(owners.length > 0 ? { lightning: { seed: lightningSeed(seed), seats: owners } } : {}),
       ...(this.turnDurationMs !== undefined ? { turnDurationMs: this.turnDurationMs } : {})
     });
     if (!created.accepted) {
@@ -644,7 +653,7 @@ export class RoomManager {
     this.engines.set(roomId, engine);
     this.directors.set(roomId, new GameDirector({ engine, gameId: roomId }));
     const room = this.lobby.markInGame(roomId);
-    this.emitMatchStarted(roomId, seed, startingRoom);
+    this.emitMatchStarted(roomId, seed, startingRoom, owners);
 
     // Pirms-spēles grace: pirmo turnu atver tikai pēc `startsAt`. Ja delay=0,
     // sākam uzreiz (maršrutētājs to izdara inline; nekas netiek ieplānots).
@@ -654,7 +663,22 @@ export class RoomManager {
       this.preGameTimers.set(roomId, timer);
       timer.schedule(startsAt, () => this.firePreGameStart(roomId));
     }
-    return { room, startsAt };
+    return { room, startsAt, startsNow: this.preGameDelayMs <= 0 };
+  }
+
+  /** The accounts at the table of `clientId`, if they may start its game now; nobody otherwise. */
+  accountsToStart(clientId: string): readonly string[] {
+    const roomId = this.clientRoom.get(clientId);
+    if (roomId === undefined || !this.lobby.canStartGame(roomId)) return [];
+    const { hostPlayerId, seats } = this.lobby.getRoom(roomId);
+    return hostPlayerId === clientId
+      ? seats.map((seat) => this.accountAt(seat)).filter((userId) => userId !== undefined)
+      : [];
+  }
+
+  /** The account of the person in the seat; `undefined` for a bot, a guest and an empty seat. */
+  private accountAt(seat: Seat): string | undefined {
+    return seat.kind === "human" && seat.playerId !== undefined ? this.resolveUserId?.(seat.playerId) : undefined;
   }
 
   /**
@@ -719,7 +743,7 @@ export class RoomManager {
    * sastāvs (cilvēks/bots + displayId) tiek momentuzņemts partijas sākumā. Tukšas
    * sēdvietas neiekļaujam (startGame jau prasa pilnu galdu). Blakusefekts.
    */
-  private emitMatchStarted(roomId: string, seed: string, room: Room): void {
+  private emitMatchStarted(roomId: string, seed: string, room: Room, owners: MatchStartedRecord["lightningSeats"]): void {
     if (!this.onMatchStarted) return;
     const players: MatchSeatRecord[] = room.seats
       .filter((seat) => seat.kind !== "empty")
@@ -727,8 +751,7 @@ export class RoomManager {
         const isHuman = seat.kind !== "bot";
         // Momentuzņemam autentificēto userId (ja ielogojies) cilvēka sēdvietai —
         // tieši partijas sākumā, lai vēlāka login/logout nemainītu vēsturi (Fāze 3).
-        const userId =
-          isHuman && seat.playerId !== undefined ? this.resolveUserId?.(seat.playerId) : undefined;
+        const userId = this.accountAt(seat);
         return {
           seatIndex: seat.index,
           corePlayerId: corePlayerIdForSeat(seat.index),
@@ -746,6 +769,7 @@ export class RoomManager {
       numberOfRounds: room.numberOfRounds,
       players,
       startedAt: this.clock(),
+      lightningSeats: owners,
       // Fāze 3: pods partijas sākumā (poda izmaksai pie GAME_OVER); 0 bezmaksas istabās.
       ...(room.pot > 0 ? { pot: room.pot } : {})
     });

@@ -1,3 +1,4 @@
+import type { LightningCharge } from "@domino-poker/core";
 import type { MultiplayerGameState } from "@domino-poker/core/multiplayer";
 import { cup } from "@domino-poker/shared";
 import { z } from "zod";
@@ -10,14 +11,23 @@ import type { CupTableInput } from "./tableInput.js";
  *
  * It is taken only between rounds, so it holds no hand and no open turn, and it
  * holds no seed: the deals of a rebuilt table are derived again from the cup's
- * seed and the deal attempt its caller gives it. Presence is not in it either: a
+ * seed and the deal attempt its caller gives it, and so is what Lightning draws
+ * from. Of Lightning it says only whose charge is still to come. Presence is not in it either: a
  * restart drops every connection.
  */
 
 export type CheckpointSeat = (cup.UserSeat & { readonly control: cup.SeatControl }) | cup.FillerSeat;
 
-/** The game between two rounds. Its id and seed are the table's to derive, and no turn is open. */
-export type CheckpointGame = Omit<MultiplayerGameState, "gameId" | "seed" | "currentTurn">;
+/** A charge that is not spent. Between rounds it has no tile yet: it takes one of a hand still to be dealt. */
+export type CheckpointCharge = Pick<LightningCharge, "seat" | "fromRound">;
+
+/**
+ * The game between two rounds. Its id and seeds are the table's to derive, and no turn is open.
+ * `charges`: missing at a table nobody owns Lightning at; empty once every charge is spent.
+ */
+export type CheckpointGame = Omit<MultiplayerGameState, "gameId" | "seed" | "currentTurn" | "lightning"> & {
+  readonly charges?: readonly CheckpointCharge[] | undefined;
+};
 
 export interface CupTableCheckpoint extends cup.TableKey {
   readonly v: 1;
@@ -39,13 +49,14 @@ export function takeCheckpoint(table: {
       ? { kind: "user", seat: seat.seat, userId: seat.userId, control: seat.control }
       : { kind: "filler", seat: seat.seat };
   const [a, b, c, d] = table.seats;
-  const { turnDurationMs, coreState, players, eventSeq } = table.game;
+  const { turnDurationMs, coreState, players, eventSeq, lightning } = table.game;
+  const charges = lightning?.charges.map(({ seat, fromRound }): CheckpointCharge => ({ seat, fromRound }));
   return {
     v: 1,
     ...table.key,
     rounds: table.rounds,
     seats: [seatOf(a), seatOf(b), seatOf(c), seatOf(d)],
-    game: { turnDurationMs, coreState, players, eventSeq }
+    game: { turnDurationMs, coreState, players, eventSeq, ...(charges !== undefined ? { charges } : {}) }
   };
 }
 
@@ -127,6 +138,11 @@ const gamePlayer = z.strictObject({
   connectionState: z.enum(["connected", "disconnected"])
 });
 
+const charge = z.strictObject({
+  seat: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+  fromRound: z.number().int().min(1)
+});
+
 const shape: z.ZodType<CupTableCheckpoint> = z.strictObject({
   v: z.literal(1),
   cupId: z.string().min(1),
@@ -138,7 +154,8 @@ const shape: z.ZodType<CupTableCheckpoint> = z.strictObject({
     turnDurationMs: z.literal(cup.CUP_CONFIG.moveClockMs),
     coreState,
     players: z.array(gamePlayer).length(4),
-    eventSeq: count
+    eventSeq: count,
+    charges: z.array(charge).optional()
   })
 });
 
@@ -160,6 +177,14 @@ function contradiction(checkpoint: CupTableCheckpoint): string | undefined {
     if (player.isAI !== (seat.kind === "filler")) {
       return `seat ${seat.seat} is not the same kind of seat in the game`;
     }
+  }
+  const charged = (game.charges ?? []).map((one) => one.seat);
+  if (new Set(charged).size !== charged.length || charged.some((seat) => seats[seat].kind === "filler")) {
+    return "its Lightning is not of people with one charge each";
+  }
+  // Every tile of a round is played in it, so a charge of a round that is over is spent.
+  if ((game.charges ?? []).some((one) => one.fromRound <= core.currentRound || one.fromRound > core.totalRounds)) {
+    return "a charge of Lightning is not of a round to come";
   }
   return undefined;
 }

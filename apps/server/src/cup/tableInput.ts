@@ -16,6 +16,12 @@ export interface CupTableInput {
    */
   readonly avatars: Readonly<Record<string, string>>;
   /**
+   * The people's seats that play with Lightning, as they were when the table was
+   * first opened; none if left out. A table rebuilt from a checkpoint goes by the
+   * checkpoint, which knows whose charge is spent.
+   */
+  readonly lightningSeats?: readonly cup.SeatNo[];
+  /**
    * Which deal attempt this table deals with: 0 at the draw, the table row's
    * counter after a recovery. Rounds finished before a recovery keep the attempt
    * they were played with.

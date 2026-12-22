@@ -1056,6 +1056,19 @@ function playerBidStatsSchema(): string {
 }
 
 /**
+ * 0025: the seats that play with Lightning, as a JSON list of seat numbers in order, decided as
+ * a game is made: a Domino Poker match, for its replay, and a cup table, for a restart before
+ * its first checkpoint. NULL: from before Lightning. Only adds.
+ */
+function lightningSeatsSchema(t: DialectTypes, dialect: SchemaDialect): string {
+  const add = dialect === "pg" ? "ADD COLUMN IF NOT EXISTS" : "ADD COLUMN";
+  return `
+  ALTER TABLE matches ${add} lightning_seats ${t.json};
+  ALTER TABLE cup_tables ${add} lightning_seats ${t.json};
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1104,6 +1117,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0021_classic_results", up: classicResultsSchema(t) },
     { id: "0022_release_notes", up: releaseNotesSchema(t, dialect) },
     { id: "0023_user_loadout", up: userLoadoutSchema(t) },
-    { id: "0024_player_bid_stats", up: playerBidStatsSchema() }
+    { id: "0024_player_bid_stats", up: playerBidStatsSchema() },
+    { id: "0025_lightning_seats", up: lightningSeatsSchema(t, dialect) }
   ];
 }

@@ -179,10 +179,17 @@ export class PostgresStorage
 
   async saveMatchStarted(match: MatchStartedRecord): Promise<void> {
     await this.pool.query(
-      `INSERT INTO matches (match_id, seed, number_of_rounds, players_json, started_at)
-       VALUES ($1, $2, $3, $4::jsonb, $5)
+      `INSERT INTO matches (match_id, seed, number_of_rounds, players_json, started_at, lightning_seats)
+       VALUES ($1, $2, $3, $4::jsonb, $5, $6::jsonb)
        ON CONFLICT (match_id) DO NOTHING`,
-      [match.matchId, match.seed, match.numberOfRounds, JSON.stringify(match.players), match.startedAt]
+      [
+        match.matchId,
+        match.seed,
+        match.numberOfRounds,
+        JSON.stringify(match.players),
+        match.startedAt,
+        match.lightningSeats === undefined ? null : JSON.stringify(match.lightningSeats)
+      ]
     );
   }
 
@@ -206,7 +213,7 @@ export class PostgresStorage
 
   async loadUnfinishedMatch(matchId: string): Promise<UnfinishedMatch | undefined> {
     const matchResult = await this.pool.query<MatchRow>(
-      `SELECT match_id, seed, number_of_rounds, players_json, started_at
+      `SELECT match_id, seed, number_of_rounds, players_json, started_at, lightning_seats
          FROM matches
         WHERE match_id = $1 AND finished_at IS NULL`,
       [matchId]
@@ -1938,6 +1945,7 @@ interface MatchRow {
   readonly number_of_rounds: number | string;
   readonly players_json: unknown;
   readonly started_at: number | string;
+  readonly lightning_seats?: unknown;
 }
 
 interface MatchSummaryRow extends MatchRow {
@@ -1996,7 +2004,8 @@ function rowToMatchStarted(row: MatchRow): MatchStartedRecord {
     seed: row.seed,
     numberOfRounds: Number(row.number_of_rounds),
     players: parseJsonValue<MatchStartedRecord["players"]>(row.players_json),
-    startedAt: Number(row.started_at)
+    startedAt: Number(row.started_at),
+    ...(row.lightning_seats ? { lightningSeats: parseJsonValue<MatchStartedRecord["lightningSeats"]>(row.lightning_seats) } : {})
   };
 }
 

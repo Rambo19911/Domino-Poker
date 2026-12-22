@@ -398,3 +398,54 @@ describe("seatTableView: what one seat may see", () => {
     expect(others.filter((tile) => mine.includes(tile))).toEqual([]);
   });
 });
+
+describe("Lightning in the views", () => {
+  const [ann, ben, cid] = freshGame().coreState.players.map((player) => player.hand[0]!) as [Tile, Tile, Tile];
+  /** Ann and Ben have a charged tile each, and one of Cid's tiles is face up. */
+  const state: MultiplayerGameState = {
+    ...freshGame(),
+    lightning: {
+      seed: "lightning-seed",
+      charges: [
+        { seat: 0, fromRound: 1, tile: ann },
+        { seat: 1, fromRound: 1, tile: ben }
+      ],
+      revealed: [{ seat: 2, tile: cid }]
+    }
+  };
+
+  it("the owner's view names their own charged tile, and nobody else's names it", () => {
+    const seen = (playerId: string) => seatTableView(KEY, SEATS, createPlayerSnapshot(state, playerId), PLAY);
+
+    expect(seen("1").you.chargedTile).toEqual(ann);
+    expect(seen("2").you.chargedTile).toEqual(ben);
+    expect(seen("3").you).not.toHaveProperty("chargedTile");
+    for (const view of [seen("1"), seen("2"), seen("3")]) {
+      expect(JSON.stringify({ ...view, you: undefined })).not.toMatch(/chargedTile|lightning/u);
+    }
+  });
+
+  it("the public view shows the tile that is face up, and no charge", () => {
+    const view = publicTableView(KEY, SEATS, createPublicSnapshot(state), PLAY);
+
+    expect(view.game.revealed).toEqual([{ seat: 2, tile: cid }]);
+    expect(tilesIn(view)).toEqual([`${cid.side1}-${cid.side2}`]);
+    expect(JSON.stringify(view)).not.toMatch(/chargedTile|lightning/u);
+  });
+
+  it("during the countdown not even the owner is told that they have a charge", () => {
+    const view = seatTableView(KEY, SEATS, createPlayerSnapshot(state, "1"), { kind: "countdown", startsAt: 5_000 });
+
+    expect(view.you).toEqual({ seat: 0, hand: [] });
+  });
+
+  it("goes over the wire as it is, to a seat and to a watcher", () => {
+    const seat = { type: "CUP_TABLE", v: 3, serverNow: 7, events: [], view: seatTableView(KEY, SEATS, createPlayerSnapshot(state, "1"), PLAY) };
+    const watcher = { ...seat, type: "CUP_TABLE_PUBLIC", view: publicTableView(KEY, SEATS, createPublicSnapshot(state), PLAY) };
+
+    expect(tableServerMessageSchema.parse(seat)).toEqual(seat);
+    expect(tableServerMessageSchema.parse(watcher)).toEqual(watcher);
+  });
+});
+
+type Tile = MultiplayerGameState["coreState"]["players"][number]["hand"][number];

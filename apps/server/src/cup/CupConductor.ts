@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { cup } from "@domino-poker/shared";
 
+import { askLightningSeats, type LightningOwners } from "../store/lightning.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import { CupInvariantError, type CupInPlay, type CupPlayStore, type StageToOpen, type TableToOpen } from "./CupPlayStore.js";
 import type { CupTableInput } from "./CupTableHost.js";
@@ -78,6 +79,8 @@ export interface CupConductorDeps {
   readonly log?: (line: string) => void;
   /** Who this process is to the lease. Unique for every process; a test may name it. */
   readonly owner?: string;
+  /** Asked as a table is first opened; without it nobody plays with Lightning. */
+  readonly lightningOwners?: LightningOwners | undefined;
 }
 
 interface OpenTable {
@@ -113,6 +116,7 @@ export class CupConductor {
   private readonly log: (line: string) => void;
   /** Who this process is to the lease. */
   readonly owner: string;
+  private readonly lightningOwners: LightningOwners | undefined;
   private readonly startHint: TurnTimerScheduler;
   private readonly heartbeat: TurnTimerScheduler;
   /** The tables this process hosts, by name. */
@@ -146,6 +150,7 @@ export class CupConductor {
     this.wakeNow = deps.wakeNow;
     this.log = deps.log ?? ((line) => console.error(line));
     this.owner = deps.owner ?? randomUUID();
+    this.lightningOwners = deps.lightningOwners;
     this.startHint = deps.createScheduler();
     this.heartbeat = deps.createScheduler();
   }
@@ -496,11 +501,13 @@ export class CupConductor {
    * the lease lost) opens nothing.
    */
   private async openTable(stage: StageToOpen, table: TableToOpen, key: cup.TableKey): Promise<void> {
-    const claimed = await this.store.claimTable(key, { seen: table.dealAttempt, owner: this.owner });
+    const openedBefore = table.dealAttempt > 0;
+    // Asked once: a table that was opened before keeps the seats written then, and one opened before Lightning has none.
+    const lightningSeats = openedBefore ? [] : await this.lightningSeatsOf(table);
+    const claimed = await this.store.claimTable(key, { seen: table.dealAttempt, owner: this.owner, lightningSeats });
     if (claimed === undefined) {
       return;
     }
-    const openedBefore = table.dealAttempt > 0;
     const opening = cup.tableOpening({
       openedBefore,
       checkpoint: claimed.checkpoint !== undefined,
@@ -516,6 +523,7 @@ export class CupConductor {
       avatars: table.avatars,
       dealAttempt: claimed.dealAttempt,
       rounds: stage.stage.rounds,
+      ...(claimed.lightningSeats?.length ? { lightningSeats: claimed.lightningSeats } : {}),
       startsAt: opening.kind === "start" ? opening.startsAt : stage.startsAt
     };
     const opened: OpenTable = {
@@ -546,6 +554,11 @@ export class CupConductor {
       const how = opening.kind === "checkpoint" ? "from its last saved round" : input.startsAt > this.clock() ? "counting down" : "round 1 dealt anew";
       this.log(`[cup] table ${opened.name}: opened again, ${how}, deal attempt ${claimed.dealAttempt}`);
     }
+  }
+
+  private async lightningSeatsOf({ table }: TableToOpen): Promise<readonly cup.SeatNo[]> {
+    const accounts = table.seats.map((seat) => (seat.kind === "user" ? seat.userId : undefined));
+    return this.lightningOwners === undefined ? [] : askLightningSeats(accounts, this.lightningOwners);
   }
 
   private sinkOf(opened: OpenTable): CupTableSink {

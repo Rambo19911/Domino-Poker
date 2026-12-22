@@ -8,6 +8,7 @@ import { startWakeLoop } from "../cup/wakeLoop.js";
 import type { ExtensionLink, GatewayExtension } from "../net/GatewayExtension.js";
 import { isPostgresDatabaseUrl } from "../storage/index.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
+import type { LightningOwners } from "../store/lightning.js";
 import type { ListLooks } from "../store/LoadoutService.js";
 import type { WalletService } from "../wallet/WalletService.js";
 import type { Person } from "./classicAudience.js";
@@ -63,6 +64,8 @@ export interface MountClassicOptions {
   readonly profileOf: (link: ExtensionLink) => Omit<Profile, "name">;
   /** What the people on the leaderboard wear; without it no row says. */
   readonly listLooks?: ListLooks | undefined;
+  /** Who plays with Lightning; without it nobody does. */
+  readonly lightningOwners?: LightningOwners | undefined;
   /** The routes' CORS origins, as the other routes'. */
   readonly webOrigins: readonly string[];
   readonly dev: boolean;
@@ -96,6 +99,7 @@ export function mountClassic(options: MountClassicOptions): ClassicModule | unde
         times: { turnMs: CLASSIC_CONFIG.turnMs, passPauseMs: CLASSIC_CONFIG.passPauseMs, roundPauseMs: CLASSIC_CONFIG.roundPauseMs, botMs: options.botPaceMs }
       }),
     chatFilter: options.chatFilter,
+    lightningOwners: options.lightningOwners,
     busyElsewhere: options.busyElsewhere,
     mayStartGame: options.mayStartGame,
     matchChanged: options.matchChanged,

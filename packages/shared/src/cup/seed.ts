@@ -78,6 +78,15 @@ export function firstDealer(seed: MasterSeed, stage: number, tableNo: number): 0
   return (mac(seed, ["dealer", stage, tableNo])[0]! % 4) as 0 | 1 | 2 | 3;
 }
 
+/**
+ * What Lightning at a table draws from. It is the cup's seed itself, written out,
+ * so it is as secret until the cup is over. The deal attempt is not in it: who is
+ * charged in which round stays the same when a round is dealt again after a crash.
+ */
+export function lightningSeed(seed: MasterSeed, stage: number, tableNo: number): string {
+  return `${hex(seed)}:${stage}:${tableNo}:lightning`;
+}
+
 function derive<Key extends string>(seed: MasterSeed, fields: readonly (string | number)[]): Key {
   return hex(mac(seed, fields)) as Key;
 }

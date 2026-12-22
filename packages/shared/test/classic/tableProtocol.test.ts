@@ -157,3 +157,35 @@ describe("the Classic protocol: the match at the table", () => {
     }
   });
 });
+
+describe("Lightning on the wire", () => {
+  /** The first change after which the seat that struck and a tile that is face up are both in a view. */
+  function struck(): { readonly state: ClassicState; readonly events: readonly ClassicEvent[] } {
+    const start = startClassicMatch({ seed: "wire", target: 100, lightning: { seed: "wire:lightning", seats: [0, 1, 2, 3] } });
+    if (!start.ok) throw new Error("the match did not start");
+    let step: { readonly state: ClassicState; readonly events: readonly ClassicEvent[] } = start;
+    while (step.state.phase.kind === "playing") {
+      if (step.events.some((event) => event.type === "TILE_REVEALED")) return step;
+      step = applyClassicCommand(step.state, { type: "TIMEOUT", seat: step.state.phase.turn, turnId: step.state.turnId });
+    }
+    throw new Error("nothing struck in the first round");
+  }
+
+  const messagesOf = (state: ClassicState, events: readonly ClassicEvent[]) =>
+    ([0, 1, 2, 3] as const).map((you) => ({ type: "CLASSIC_EVENT", roomId: "room", serverNow: 6, you, events, table: seatView(state, you) }));
+
+  it("a seat is sent the tiles that are face up and its own charged tile, and the schema keeps them", () => {
+    const { state, events } = struck();
+    const messages = messagesOf(state, events.filter((event) => event.type !== "TILE_REVEALED"));
+
+    expect(messages.map(parse)).toEqual(messages);
+    expect(JSON.stringify(messages)).toContain('"revealed":[{"seat"');
+    expect(JSON.stringify(messages)).toContain('"chargedTile"');
+  });
+
+  it("the game's own word of a strike is not on the wire: a page from before Lightning would refuse the whole message", () => {
+    const { state, events } = struck();
+
+    expect(messagesOf(state, events).map((message) => classicServerMessageSchema.safeParse(message).success)).toEqual([false, false, false, false]);
+  });
+});

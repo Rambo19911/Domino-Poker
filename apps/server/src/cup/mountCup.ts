@@ -5,6 +5,7 @@ import type { CupMode } from "../config.js";
 import type { ExtensionLink, GatewayExtension } from "../net/GatewayExtension.js";
 import { isPostgresDatabaseUrl } from "../storage/index.js";
 import type { Pace } from "../rooms/pacing.js";
+import type { LightningOwners } from "../store/lightning.js";
 import type { ListLooks } from "../store/LoadoutService.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import type { WalletService } from "../wallet/WalletService.js";
@@ -77,6 +78,8 @@ export interface MountCupOptions {
   readonly loadoutOf?: (link: ExtensionLink) => PublicLoadout | undefined;
   /** What the champions wear; without it no row says. */
   readonly listLooks?: ListLooks | undefined;
+  /** Who plays with Lightning; without it nobody does. */
+  readonly lightningOwners?: LightningOwners | undefined;
   /** The loop that calls `wake`; a test gives its own to call it by hand. */
   readonly startLoop?: typeof startWakeLoop;
   /** What calls the live topics' `tick` every `TICK_MS`, and how it stops; a test gives its own to tick them by hand. */
@@ -118,6 +121,7 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
     clock: options.clock,
     createScheduler: options.createScheduler,
     startLoop: options.startLoop ?? startWakeLoop,
+    lightningOwners: options.lightningOwners,
     journal
   });
   const live = new CupLive({ store, rows: store.live, balance: (userId) => wallet.getBalance(userId), tables, listLooks: options.listLooks, clock: options.clock });
@@ -154,6 +158,8 @@ export interface CupParts {
   readonly clock: Clock;
   readonly createScheduler: () => TurnTimerScheduler;
   readonly startLoop: typeof startWakeLoop;
+  /** Who plays with Lightning; without it nobody does. */
+  readonly lightningOwners?: LightningOwners | undefined;
   /** Where the conductor's lines go; the console unless a test keeps them. */
   readonly log?: (line: string) => void;
   /** Keeps the last lines for the admin page: the conductor's, and whatever else the caller adds. A new one if left out. */
@@ -193,6 +199,7 @@ export function assembleCup(parts: CupParts): {
     clock: parts.clock,
     createScheduler: parts.createScheduler,
     wakeNow: () => held.loop?.kick(),
+    lightningOwners: parts.lightningOwners,
     log
   });
   const wake = async (): Promise<void> => {

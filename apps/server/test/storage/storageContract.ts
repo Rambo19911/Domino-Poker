@@ -134,6 +134,17 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(loaded?.events[0]?.event.type).toBe("BID_ACCEPTED");
       });
 
+      it("keeps the seats that play with Lightning; a match that names none was saved before it", async () => {
+        await storage.saveMatchStarted(makeMatch({ lightningSeats: [1, 3] }));
+        await storage.saveMatchStarted(makeMatch({ matchId: "room-2", lightningSeats: [] }));
+        await storage.saveMatchStarted(makeMatch({ matchId: "room-3" }));
+
+        const loaded = async (matchId: string) => (await storage.loadUnfinishedMatch(matchId))!.match;
+        expect((await loaded("room-1")).lightningSeats).toEqual([1, 3]);
+        expect((await loaded("room-2")).lightningSeats).toEqual([]);
+        expect(await loaded("room-3")).not.toHaveProperty("lightningSeats");
+      });
+
       it("is idempotent for repeated match starts and events", async () => {
         await storage.saveMatchStarted(makeMatch());
         await storage.saveMatchStarted(makeMatch({ seed: "DIFFERENT" }));
