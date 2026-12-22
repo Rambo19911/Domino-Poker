@@ -42,6 +42,11 @@ export async function players() {
     browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
     await theUpdate({ vps, say, browser, old, next });
     console.log("The players' run holds.");
+  } catch (error) {
+    // What everybody saw when it went wrong.
+    const pages = browser?.contexts().flatMap((context) => context.pages()) ?? [];
+    await Promise.all(pages.map((page, index) => page.screenshot({ path: `${SHOTS}/failed-${index}.png` }).catch(() => undefined)));
+    throw error;
   } finally {
     await browser?.close();
     if (process.env.KEEP !== "1") {
@@ -131,7 +136,7 @@ const seconds = (since) => Math.round((Date.now() - since) / 1000);
 const words = async ({ page }) => (await page.getByRole("dialog").first().innerText()).replace(/\s+/g, " ");
 
 /** A browser of its own for each player. An account is made through the site itself. */
-function opener(browser, siteUrl) {
+export function opener(browser, siteUrl) {
   return async (name, viewport, { account = false } = {}) => {
     const context = await browser.newContext({ viewport, ignoreHTTPSErrors: true, reducedMotion: "reduce", locale: "en-GB" });
     const page = await context.newPage();
@@ -154,7 +159,7 @@ function opener(browser, siteUrl) {
   };
 }
 
-async function multiplayerMatch(owner, other) {
+export async function multiplayerMatch(owner, other) {
   await owner.page.getByRole("button", { name: "Multiplayer", exact: true }).first().click();
   await owner.page.getByRole("button", { name: /Create room/ }).first().click();
   const dialog = owner.page.getByRole("dialog");

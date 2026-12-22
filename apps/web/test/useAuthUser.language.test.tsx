@@ -78,9 +78,9 @@ describe("useAuthUser — language persistence (F7)", () => {
     expect(result.current.language).toBe("lv"); // refresh to neskar
   });
 
-  it("treats a non-401 /auth/me failure at mount as anonymous (not stuck on loading)", async () => {
+  it("treats the server's own non-401 /auth/me failure at mount as anonymous (not stuck on loading)", async () => {
     window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, "tok");
-    mockedMe.mockResolvedValue({ ok: false, status: 0, error: "network_error" });
+    mockedMe.mockResolvedValue({ ok: false, status: 500, error: "server_error" });
 
     const { result } = renderHook(() => useAuthUser());
 

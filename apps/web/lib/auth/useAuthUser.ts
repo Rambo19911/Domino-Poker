@@ -18,6 +18,7 @@ import {
   type TokenUser,
   type UserStats
 } from "./authApi";
+import { retryUnanswered } from "./retryUnanswered";
 
 /** localStorage atslēga auth tokenam (atsevišķi no anonīmā `clientId`). */
 export const AUTH_TOKEN_STORAGE_KEY = "domino-poker-auth-token";
@@ -102,17 +103,18 @@ export function useAuthUser(): UseAuthUser {
   // Privāts: ielādē profilu/statistiku/rangu no `/auth/me`.
   //  - `applyLanguage`: vai pielietot servera valodu (true: mount/login = sesijas
   //    iegūšana; false: lobby refresh).
-  //  - `clearOnFailure`: vai JEBKURA kļūme (ne tikai 401) atiestata uz anonīmu. Mount
-  //    ar nevalidētu glabāto tokenu to prasa, lai sākotnējais "loading" vienmēr
-  //    atrisinātos pat pie network/500 kļūmes (kā pirms F7); login/refresh = tikai 401.
+  //  - `atMount`: the page has just come and does not know who the player is. While nobody
+  //    answers (the server restarts) it asks again; when no answer says who it is, it goes on
+  //    as a guest's. The token goes only with the server's own 401: a request that was cut
+  //    off, by the next load of the page too, says nothing about it.
   const loadMe = useCallback(
     async (
       currentToken: string,
-      options: { applyLanguage: boolean; clearOnFailure: boolean }
+      options: { applyLanguage: boolean; atMount: boolean }
     ): Promise<void> => {
       const seqAtStart = languageWriteSeq.current;
       const balanceSeqAtStart = balanceWriteSeq.current;
-      const result = await apiMe(currentToken);
+      const result = await (options.atMount ? retryUnanswered(() => apiMe(currentToken)) : apiMe(currentToken));
       // Novecojusi atbilde pēc logout/login maiņas — ignorē.
       if (tokenRef.current !== currentToken) return;
       if (result.ok) {
@@ -129,10 +131,10 @@ export function useAuthUser(): UseAuthUser {
           setLanguageState(result.data.language);
         }
         setStatus("authenticated");
-      } else if (result.status === 401 || options.clearOnFailure) {
-        // 401 = nederīgs tokens (vienmēr anonīms); clearOnFailure = mount, kur jebkura
-        // kļūme jāatrisina uz anonīmu (citādi paliktu uz "loading").
+      } else if (result.status === 401) {
         clearAuth();
+      } else if (options.atMount) {
+        setStatus("anonymous");
       }
     },
     [clearAuth]
@@ -147,8 +149,7 @@ export function useAuthUser(): UseAuthUser {
     }
     tokenRef.current = stored;
     setToken(stored);
-    // Mount: jebkura kļūme atrisina "loading" → anonīms (kā pirms F7).
-    void loadMe(stored, { applyLanguage: true, clearOnFailure: true });
+    void loadMe(stored, { applyLanguage: true, atMount: true });
   }, [loadMe]);
 
   // Publisks: pārlādē profilu + statistiku (NEMaina UI valodu — applyLanguage:false;
@@ -156,7 +157,7 @@ export function useAuthUser(): UseAuthUser {
   const refresh = useCallback((): void => {
     const current = tokenRef.current;
     if (current === null) return;
-    void loadMe(current, { applyLanguage: false, clearOnFailure: false });
+    void loadMe(current, { applyLanguage: false, atMount: false });
   }, [loadMe]);
 
   const register = useCallback(
@@ -187,7 +188,7 @@ export function useAuthUser(): UseAuthUser {
         setStatus("authenticated");
         // Ielādē statistiku + saglabāto valodu (sesijas iegūšana → applyLanguage).
         // Login jau iestatīja "authenticated"; pārejošu /auth/me kļūmi NEizlogo (tikai 401).
-        void loadMe(result.data.token, { applyLanguage: true, clearOnFailure: false });
+        void loadMe(result.data.token, { applyLanguage: true, atMount: false });
       }
       return result;
     },
