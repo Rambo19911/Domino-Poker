@@ -135,11 +135,11 @@ test("counts by the server's clock, from the deadline, and goes away when the up
   world.clockAheadMs = 3 * 60 * MINUTE;
   world.status = countdown(world, await page.evaluate(() => Date.now()), 9 * MINUTE + 41_000);
   await openAt(page, "lobby");
-  await expect(bar(page)).toContainText(/Update in 9:(4[01]|3\d)\. New games start after it\./u);
-  await expect(page.getByRole("status").filter({ hasText: "Update in" })).toHaveText("Update in 10 minutes. New games start after it.");
+  await expect(bar(page)).toContainText(/Update in 9:(4[01]|3\d)\. New multiplayer games start after it\./u);
+  await expect(page.getByRole("status").filter({ hasText: "Update in" })).toHaveText("Update in 10 minutes. New multiplayer games start after it.");
   await page.clock.runFor(5 * MINUTE);
   await expect(bar(page)).toContainText(/Update in 4:[0-4]\d/u);
-  await expect(page.getByRole("status").filter({ hasText: "Update in" })).toHaveText("Update in 5 minutes. New games start after it.");
+  await expect(page.getByRole("status").filter({ hasText: "Update in" })).toHaveText("Update in 5 minutes. New multiplayer games start after it.");
   world.status = { version: PAGE_VERSION, notice: null };
   await page.clock.runFor(MINUTE);
   await expect(bar(page)).toHaveCount(0);

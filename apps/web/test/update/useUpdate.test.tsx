@@ -88,8 +88,8 @@ describe("following the server's update", () => {
     countdown(9 * MIN + 41_000);
     render(<Shell />);
     await pass(0);
-    expect(bar()).toBe("Update in 9:41. New games start after it.");
-    expect(told()).toBe("Update in 10 minutes. New games start after it.");
+    expect(bar()).toBe("Update in 9:41. New multiplayer games start after it.");
+    expect(told()).toBe("Update in 10 minutes. New multiplayer games start after it.");
     expect(screen.getByTestId("shell").dataset.held).toBe("true");
     server.answer = { kind: "silent" };
     await pass(1_000);
@@ -99,7 +99,7 @@ describe("following the server's update", () => {
     await pass(MIN + 40_000);
     expect(told()).toContain("5 minutes");
     await pass(4 * MIN);
-    expect(told()).toBe("Update in 1 minute. New games start after it.");
+    expect(told()).toBe("Update in 1 minute. New multiplayer games start after it.");
   });
 
   it("is updating from the deadline, asks every three seconds, and tells the new version for a moment", async () => {

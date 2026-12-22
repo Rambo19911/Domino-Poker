@@ -23,9 +23,13 @@ describe.each(locales.map((entry) => entry.code as Locale))("update texts: %s", 
     for (const form of Object.values(messages.minutesLeft)) expect(names(form)).toEqual(["{count}"]);
   });
 
+  it("says only multiplayer waits for the update: a game against bots needs no server", () => {
+    expect(messages.newGames).toMatch(/multi|daudzspēl|mitmik|daugelio|wieloosob|mehrspieler|flersp|monin|více hráčů|багатокорист|viac hráčov|többjátékos|сеткав/iu);
+  });
+
   it("ends every sentence and leaves no brace behind", () => {
     const t = updateTexts(code);
-    for (const text of [t("countdown", { time: "9:41" }), t("newGames"), t("startLater"), t("cancelled"), t("cancelledRefund"), t("roomGone"), t("minutesLeft", { count: 5 })]) {
+    for (const text of [t("countdown", { time: "9:41" }), t("newGames"), t("startLater"), t("cancelled"), t("cancelledRefund"), t("roomGone"), t("minutesLeft", { count: 5 }), t("newsEmpty"), t("newsFailed")]) {
       expect(text).toMatch(/\.$/u);
       expect(text).not.toMatch(/[{}]/u);
     }
