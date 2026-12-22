@@ -1,0 +1,23 @@
+/* What a slammed tile throws over its table (components/SlamEffect.tsx). It lies on the
+   table and under the round buttons and the windows, and nothing of it can be pressed.
+   With no effect going on it is not on the page's layers at all. */
+.slamCanvas,
+.slamFlash {
+  position: fixed;
+  inset: var(--app-top) 0 0;
+  display: none;
+  pointer-events: none;
+}
+
+.slamCanvas {
+  width: 100vw;
+  height: calc(100dvh - var(--app-top));
+}
+
+:is(.slamCanvas, .slamFlash)[data-on] {
+  display: block;
+}
+
+.slamFlash {
+  opacity: 0;
+}

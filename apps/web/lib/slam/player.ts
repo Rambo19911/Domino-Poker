@@ -1,0 +1,152 @@
+import { effectsAllowed } from "../effects/motion";
+import { Ceilings } from "./ceilings";
+import { conduct, dueAt, START, type SlamCommand, type SlamEvent, type SlamState } from "./conductor";
+import { slamFx } from "./effects";
+import type { Point } from "./geometry";
+import type { SlamMoment } from "./moment";
+import type { Random } from "./particles";
+import { SlamShow, type SlamInput, type SlamScreen } from "./show";
+import { tableTiles } from "./tableTiles";
+import { flightOf } from "./throw";
+
+/** One tile played, as the table that plays it tells of it. */
+export interface SlamPlay {
+  /** The effect its player wears, a store item. */
+  readonly effect: string | null | undefined;
+  /** How hard it comes down; null: it is a plain tile. */
+  readonly moment: SlamMoment | null;
+  /** The how-manieth of its trick it is, from 1: the table may still show the trick before. */
+  readonly nth: number;
+  /** The middle of where it lay before, in the stage's pixels; null where nobody saw it. */
+  readonly from: Point | null;
+}
+
+export type SlamCue = Extract<SlamCommand<SlamPlay>, { do: "cue" }>;
+
+/** The longest step a slow picture takes: the effect then goes slower, and does not jump. */
+const LONGEST_FRAME_MS = 50;
+
+/**
+ * Plays the effects of one table, on the one canvas it has. What to do and when is
+ * the conductor's to say; this gives it the time and draws. With nothing to show
+ * it does nothing at all.
+ */
+export class SlamPlayer {
+  private state: SlamState<SlamPlay> = START;
+  private show: SlamShow | null = null;
+  private thrownAt = 0;
+  private readonly ceilings = new Ceilings();
+  private frame: number | null = null;
+  private lastFrame = 0;
+  /** Strikes on time, and lets go what waits, where no pictures are drawn. */
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  /** `root`: the part of the page the table is in. */
+  constructor(
+    private readonly root: ParentNode,
+    private readonly screen: SlamScreen,
+    private readonly onCue: (cue: SlamCue) => void,
+    private readonly random: Random = Math.random
+  ) {}
+
+  play(play: SlamPlay): void {
+    const slam = slamOf(play);
+    this.send({ type: "play", play, flight: slam === null || !effectsAllowed() ? 0 : flightOf(slam.fx.air ?? 0) });
+    // At once, before the page is drawn: the tile must not be seen in its place before its throw.
+    this.place();
+  }
+
+  send(event: SlamEvent<SlamPlay>): void {
+    const { state, commands } = conduct(this.state, event, performance.now());
+    this.state = state;
+    for (const command of commands) this.obey(command);
+    this.wake();
+  }
+
+  /** The table is as it is without effects. */
+  stop(): void {
+    this.state = START;
+    this.clear();
+    this.wake();
+  }
+
+  private obey(command: SlamCommand<SlamPlay>): void {
+    switch (command.do) {
+      case "throw":
+        this.show = this.showOf(command.play);
+        this.thrownAt = performance.now();
+        this.show?.fly(0);
+        break;
+      case "strike":
+        this.show ??= this.showOf(command.play);
+        this.show?.strike(performance.now());
+        this.show?.draw();
+        break;
+      case "clear":
+        this.clear();
+        break;
+      case "cue":
+        this.onCue(command);
+    }
+  }
+
+  private clear(): void {
+    this.show?.end();
+    this.show = null;
+  }
+
+  /** Tells the conductor once the tile that was played is in its place. */
+  private place(): void {
+    if (this.state.coming?.strikeAt === null && this.inputOf(this.state.coming.play) !== null) this.send({ type: "placed" });
+  }
+
+  private showOf(play: SlamPlay): SlamShow | null {
+    const input = this.inputOf(play);
+    return input === null ? null : new SlamShow(this.screen, input, this.ceilings, this.random);
+  }
+
+  /** Null while the table does not show the tile yet. */
+  private inputOf(play: SlamPlay): SlamInput | null {
+    const table = tableTiles(this.root);
+    const landing = table?.trick[play.nth - 1];
+    if (table === null || landing === undefined || table.trick.length !== play.nth) return null;
+    return { table, landing, slam: slamOf(play), from: play.from, calm: !effectsAllowed() };
+  }
+
+  /** Runs while there is something to draw or to wait for, and not a picture longer. */
+  private wake(): void {
+    clearTimeout(this.timer);
+    const due = dueAt(this.state);
+    if (due !== null) this.timer = setTimeout(() => this.send({ type: "tick" }), due - performance.now());
+    if (due === null && this.show === null) {
+      if (this.frame !== null) cancelAnimationFrame(this.frame);
+      this.frame = null;
+    } else if (this.frame === null) {
+      this.lastFrame = performance.now();
+      this.frame = requestAnimationFrame(this.onFrame);
+    }
+  }
+
+  private readonly onFrame = (): void => {
+    this.frame = null;
+    const now = performance.now();
+    const passed = Math.min(LONGEST_FRAME_MS, now - this.lastFrame);
+    this.lastFrame = now;
+    this.place();
+    this.send({ type: "tick" });
+    if (this.show !== null) this.picture(this.show, now, passed);
+    this.wake();
+  };
+
+  private picture(show: SlamShow, now: number, passed: number): void {
+    if (this.state.coming !== null) show.fly(now - this.thrownAt);
+    else show.advance(passed);
+    if (show.over) this.clear();
+    else show.draw();
+  }
+}
+
+function slamOf({ effect, moment }: SlamPlay): SlamInput["slam"] {
+  const fx = slamFx(effect);
+  return fx === undefined || moment === null ? null : { fx, moment };
+}

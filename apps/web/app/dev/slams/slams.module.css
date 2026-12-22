@@ -1,0 +1,35 @@
+/* A builder's page: the panel stands where the computer's table has nothing, and on a phone over the points. */
+.panel {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: var(--z-overlay);
+  display: grid;
+  gap: 6px;
+  width: 200px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: rgb(var(--overlay-rgb) / 0.9);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.panel label {
+  display: grid;
+}
+
+.panel output {
+  min-height: 3em;
+}
+
+@media (orientation: portrait) and (max-width: 768px) {
+  .panel {
+    inset: 0 0 auto;
+    grid-template-columns: repeat(3, 1fr);
+    width: auto;
+  }
+
+  .panel label {
+    grid-column: span 1;
+  }
+}
