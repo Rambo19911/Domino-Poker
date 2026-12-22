@@ -13,7 +13,8 @@
     "apps/admin",
     "tools/simulators",
     "tools/load-test",
-    "tools/bot-benchmark"
+    "tools/bot-benchmark",
+    "tools/updater"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",

@@ -49,6 +49,7 @@ logs/
 !/tools/simulators/
 !/tools/load-test/
 !/tools/bot-benchmark/
+!/tools/updater/
 
 # docs/ — publiski tikai 4 spēles noteikumu/stratēģijas faili; pārējais
 # (deploy, scaling, DB migrācija, TODO, mockups, u.c.) paliek lokāls.
@@ -59,7 +60,10 @@ docs/*
 !docs/PUNKTU_SISTEMA_PIEMERI.md
 
 # Deploy skripts (satur servera IP/SSH ceļu — netiek publicēts)
-deploy.sh
+/deploy.sh
+
+# Where deploy/release/deploy.sh deploys to (address, key path); the shape is in target.env.example
+/deploy/release/target.env
 
 # Lokālās darba instrukcijas (netiek publicētas)
 AGENTS.md
