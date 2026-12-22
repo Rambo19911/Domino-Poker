@@ -52,6 +52,8 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   // The update service tells what the server runs now: an answer from a cache would be wrong.
   if (url.pathname.startsWith("/update/")) return;
+  // A page asks for this very file to learn whether the web server is back with the new build.
+  if (url.pathname === "/sw.js") return;
 
   // Navigācijas (HTML dokumenti): network-first BEZ kešošanas — tiešsaistē svaiga
   // čaula ar aktuālajiem chunk hash; bezsaistē pre-kešotā sākumlapa.

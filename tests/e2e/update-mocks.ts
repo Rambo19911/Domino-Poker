@@ -114,7 +114,8 @@ export async function mockUpdate(page: Page, setup: { readonly place?: Place; re
         world.asked += 1;
         if (world.status === "down") return route.abort("connectionrefused");
         if (world.status === "old") return json(404, { error: "not_found" });
-        const now = await page.evaluate(() => Date.now());
+        // A page on its way to a new load has no clock to read.
+        const now = await page.evaluate(() => Date.now()).catch(() => Date.now());
         return json(200, { ...world.status, serverNow: now + world.clockAheadMs });
       }
       if (setup.over === "cup") return route.fallback();

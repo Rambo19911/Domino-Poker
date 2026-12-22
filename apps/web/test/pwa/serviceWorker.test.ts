@@ -41,6 +41,12 @@ describe("the service worker", () => {
     expect(stored).toEqual([]);
   });
 
+  it("never answers for itself: a page asks for it to learn whether the web server is back", async () => {
+    const { get, stored } = worker(async () => Promise.reject(new Error("down")));
+    expect(await get("/sw.js")).toBeNull();
+    expect(stored).toEqual([]);
+  });
+
   it("keeps a good answer for when the network is gone", async () => {
     const { get, stored } = worker(async () => new Response("live"));
     expect(await get("/icons/icon-192.png")).toBe("live");
