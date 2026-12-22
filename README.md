@@ -63,6 +63,9 @@ but the bidding, scoring, and special-tile rules here are their own thing.
   live** so players around the table understand each other.
 - 📰 **What's new.** The scroll in the lobby's top bar lists what each version brought, in the
   player's language; a dot on it marks something unread, on every device of an account.
+- ⏳ **Updates that wait for you.** A new version goes live when nobody is playing. If games
+  never stop, everyone sees a countdown first; a multiplayer game still running at its end is
+  cancelled and its entry fees are returned. Single player is never interrupted.
 - 📱 **Installable & responsive.** Add it to your home screen as a PWA; it adapts cleanly from
   phones to widescreen desktops.
 
@@ -231,6 +234,8 @@ local play; the rest switches on optional features.
 | `TRANSLATE_ENABLED`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS` | for translation | `off` | Live lobby-chat translation (Google Cloud Translation) |
 | `TRANSLATE_LOCATION`, `TRANSLATE_DAILY_CHAR_LIMIT`, `TRANSLATE_MONTHLY_CHAR_LIMIT`, `TRANSLATE_RATE_LIMIT_PER_MINUTE`, `TRANSLATE_CACHE_MAX_ENTRIES` | no | `global`, `16000`, `500000`, `30`, `1000` | Translation limits |
 | `MP_ACTION_LOG`, `MP_ACTION_LOG_DIR` | no | `off`, `logs` | Debug log of multiplayer actions |
+| `UPDATE_DIR` | no | – | Folder shared with the updater; without it the update service sleeps (set by `deploy/release/setup.sh`) |
+| `UPDATE_COUNTDOWN_MS`, `UPDATE_EMERGENCY_MS`, `UPDATE_NIGHT_HOUR`, `UPDATE_TIME_ZONE` | no | `600000`, `120000`, `4`, `Europe/Riga` | Countdown before a restart, the emergency one, and the hour at which it starts if games never stop |
 
 Web and admin build-time variables:
 
@@ -343,6 +348,8 @@ npm run load:local     # Local load test against a running server (e.g. -- 100)
 npm run bench:bot      # Benchmark the single-player bot
 npm run classic:bots   # Classic Domino bot strength table (-- --games N --hard-games M, or -- --bench)
 npm run test:slow --workspace packages/core # Slow seeded samples kept out of `npm run test` (Classic hard bot)
+npm run update:vps     # Prove releases and the updater on a fake VPS in Docker (-- full or -- players for the real game)
+node scripts/release-notes.ts check # Every waiting release note is readable, and none is missing
 ```
 
 The browser tests of the Weekly Challenge and Classic Domino run only when asked for, against
@@ -366,6 +373,9 @@ npm run test:web
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs build, typecheck, lint, unit
 tests, the PostgreSQL tests, the web and admin builds, the SEO check and the Playwright suites
 on every push and pull request to `main`.
+
+A change that players would notice comes with a release note in `changes/unreleased/`; the format
+is in [`changes/README.md`](changes/README.md).
 
 Optional PostgreSQL storage integration check, against an already running database:
 
@@ -409,7 +419,7 @@ apps/web         Next.js web app: single-player game, multiplayer lobby/table UI
                  coins, store, Weekly Challenge, Classic Domino, 21-language UI, PWA
 apps/server      Authoritative server (gateway, rooms, timers, storage, chat, auth, wallet,
                  stats, daily/weekly tasks, slots, Weekly Challenge, Classic Domino)
-apps/admin       Separate internal "Game Manager" portal (players, moderation, analytics)
+apps/admin       Separate internal "Game Manager" portal (players, moderation, analytics, updates)
 packages/core    Pure TypeScript rules, scoring, state, AI — incl. the `multiplayer/` zone,
                  the `slots/` math and Classic Domino's rules and bots (`classic/`)
 packages/shared  Protocol contracts + single-source economy constants — one source of truth
@@ -417,9 +427,11 @@ packages/ai_bot  Single-player ISMCTS search bot; `engine` + `ai` consumed by ap
                  (standalone repo: github.com/Rambo19911/Domino_Poker_MAX_BOT)
 tools/simulators Headless full-game simulator (determinism + invariant stress tests)
 tools/load-test  Local WebSocket load generator (npm run load:local)
-scripts          Helper scripts (Docker test stack, PostgreSQL tests, SEO check, public images)
+tools/updater    Puts a waiting release on, checks it and takes it back if it does not start
+changes          Release notes that wait for the next version, and how to write one
+scripts          Helper scripts (Docker test stack, fake VPS, release notes, PostgreSQL tests, SEO check)
 tests/e2e        Playwright end-to-end tests (npm run test:web)
-deploy           Deployment examples (systemd units, Caddy or nginx, Dockerfiles, compose, backups)
+deploy           Release scripts and deployment examples (systemd, Caddy or nginx, Docker, backups)
 docs             Rules, scoring examples and strategy notes
 Screenshots      Public README screenshots and the architecture diagram
 ```
@@ -506,6 +518,16 @@ web app and admin portal (`domino-*.service`), a Caddy or nginx reverse proxy
 ([`deploy/BACKUP.md`](deploy/BACKUP.md)). Production runs on PostgreSQL behind the proxy, with
 `SERVER_HOST=127.0.0.1` and `TRUST_PROXY` on.
 
+[`deploy/release`](deploy/release/README.md) puts new versions on such a server without taking the
+site down: each version is built in its own folder beside the running one, waits until nobody
+plays, and is taken back by itself if it does not start.
+
+```bash
+bash deploy/release/deploy.sh              # build the next version on the server and queue it
+bash deploy/release/deploy.sh --now        # an emergency: players get two minutes
+bash deploy/release/deploy.sh --rollback   # back to the version before
+```
+
 A full local test stack (PostgreSQL, server, web, admin, Caddy) runs in Docker; see
 [`deploy/DOCKER.md`](deploy/DOCKER.md):
 
@@ -542,6 +564,10 @@ history and an admin page for emergency control.
 **Classic Domino** (`feat/classic-domino`): matches against three bots at three levels, open
 rooms with entry fees, spectators, table chat and rematches, its own leaderboard and
 statistics, first-match hints and a public rules page in 21 languages.
+
+**Update service** (`feat/update-service`): releases that wait for a quiet moment, the countdown
+and refunds, What's new in 21 languages and the admin page for updates. Built and tested on a fake
+VPS; the live site does not use it yet.
 
 **Not done yet / intentionally deferred (post-MVP):** ranked matchmaking; full horizontal
 scaling with active room failover; table chat in Domino Poker's multiplayer rooms.
@@ -599,4 +625,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: 5a34585 -->
+<!-- readme-sync: bcf9aba -->
