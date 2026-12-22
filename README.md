@@ -566,8 +566,8 @@ rooms with entry fees, spectators, table chat and rematches, its own leaderboard
 statistics, first-match hints and a public rules page in 21 languages.
 
 **Update service** (`feat/update-service`): releases that wait for a quiet moment, the countdown
-and refunds, What's new in 21 languages and the admin page for updates. Built and tested on a fake
-VPS; the live site does not use it yet.
+and refunds, What's new in 21 languages and the admin page for updates. Tested on a fake
+VPS; the live site runs on it since version 8.4.
 
 **Not done yet / intentionally deferred (post-MVP):** ranked matchmaking; full horizontal
 scaling with active room failover; table chat in Domino Poker's multiplayer rooms.
@@ -625,4 +625,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: bcf9aba -->
+<!-- readme-sync: 7a8a5d9 -->
