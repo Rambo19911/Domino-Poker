@@ -43,7 +43,7 @@ export class MpClient implements GatewayConnection {
   async ask<T extends ServerEvent["type"]>(message: ClientMessage, type: T): Promise<Extract<ServerEvent, { type: T }>> {
     const before = this.all(type).length;
     this.say(message);
-    await vi.waitFor(() => expect(this.all(type).length).toBeGreaterThan(before));
+    await vi.waitFor(() => expect(this.all(type).length).toBeGreaterThan(before), { interval: 1 });
     return this.last(type)!;
   }
 }

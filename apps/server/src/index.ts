@@ -37,7 +37,7 @@ import { LeaderboardService } from "./leaderboard/LeaderboardService.js";
 import { CoreMessageRouter } from "./net/messageRouter.js";
 import { PostgresEventBus } from "./net/PostgresEventBus.js";
 import { WebSocketGateway } from "./net/WebSocketGateway.js";
-import { attachWebSocketGateway } from "./net/wsTransport.js";
+import { attachWebSocketGateway, drainWebSockets } from "./net/wsTransport.js";
 import { RoomManager } from "./rooms/RoomManager.js";
 import { isRoomLeaseStore, LeaseBackedRoomOwnershipGuard } from "./rooms/RoomOwnershipGuard.js";
 import { MatchPersistence } from "./storage/MatchPersistence.js";
@@ -57,6 +57,7 @@ import { openStorage } from "./storage/index.js";
 import { SystemTurnTimerScheduler } from "./timers/SystemTurnTimerScheduler.js";
 import { StoreService } from "./store/StoreService.js";
 import { runningVersion } from "./update/runningVersion.js";
+import { stopServer } from "./update/shutdown.js";
 import { UpdateFiles } from "./update/UpdateFiles.js";
 import { createUpdateStatusHandler } from "./update/updateRoutes.js";
 import { UpdateService } from "./update/UpdateService.js";
@@ -335,6 +336,12 @@ const rooms = new RoomManager({
     // Statistika: bez GAME_OVER nav autoritatīvas vietas → aizmirst (nepersistē).
     mpStats?.forget(matchId);
     updates.nudge();
+  },
+  // The server stops: no loss is recorded, no pot is paid, and the fees stay held for `stopServer` to return.
+  onRoomCancelled: (matchId) => {
+    outcomes.forget(matchId);
+    mpStats?.forget(matchId);
+    payouts?.matchCancelled(matchId);
   },
   // Pirms-spēles atskaite uz galda, lai lēnāki klienti paspēj ielādēt galdu
   // pirms sākas solījumi (sk. RoomManager.startGame / GAME_STARTING).
@@ -763,7 +770,7 @@ const server = createHealthHttpServer({
     : {})
 });
 // Decision B: WebSocket uz tā paša HTTP servera/porta caur `upgrade`.
-attachWebSocketGateway(server, gateway, {
+const sockets = attachWebSocketGateway(server, gateway, {
   // Fāze 3.1, D1(c/d): banots IP → noraidīts pie WS upgrade pirms socket pieņemšanas.
   ...(isIpBannedBool ? { isIpBanned: isIpBannedBool } : {}),
   trustProxy: config.trustProxy
@@ -854,37 +861,38 @@ process.on("unhandledRejection", (reason) => {
   console.error("[fatal-avoided] unhandled rejection:", reason);
 });
 
-// Graceful shutdown: aizver DB (izskalo WAL), lai dati nepazustu pie restarta.
+// Graceful shutdown: every game ends with its fees returned, players are told, and the database closes last.
 let shuttingDown = false;
 async function shutdown(signal: string): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`Received ${signal}, shutting down...`);
-  server.close();
-  if (authTokenCleanupTimer) clearInterval(authTokenCleanupTimer);
-  clearInterval(entryHoldReconcileTimer);
-  roomOwnership?.stopRenewing();
-  try {
-    // J22, K10: every Classic room closes for maintenance and every fee comes back before the database closes.
-    await classicModule?.stop();
-  } catch {
-    console.error("[classic] stop failed.");
-  }
-  try {
-    await cupModule?.stop();
-  } catch {
-    console.error("[cup] stop failed.");
-  }
-  try {
-    await eventBus?.close();
-  } catch (error) {
-    console.error("[fanout] close failed:", error);
-  }
-  try {
-    await storage.close();
-  } catch (error) {
-    console.error("[persistence] close failed:", error);
-  }
+  const httpClosed = new Promise<void>((resolve) => server.close(() => resolve()));
+  await stopServer({
+    stopTaking: () => {
+      clearInterval(authTokenCleanupTimer);
+      clearInterval(entryHoldReconcileTimer);
+      roomOwnership?.stopRenewing();
+    },
+    updates,
+    rooms,
+    settled: () => Promise.all([router.settled(), payouts?.settled()]),
+    wallet,
+    releaseLease: roomOwnership ? (roomId) => roomOwnership.release(roomId) : undefined,
+    tell: (clientId, event) => gateway.sendToPlayer(clientId, event),
+    classic: classicModule,
+    cup: cupModule,
+    closeSockets: (limitMs) => {
+      gateway.closeAll();
+      return drainWebSockets(sockets, limitMs);
+    },
+    closeHttp: () => httpClosed,
+    closeStores: async () => {
+      await eventBus?.close().catch((error: unknown) => console.error("[fanout] close failed:", error));
+      await storage.close();
+    },
+    log: (line) => console.log(line)
+  });
   process.exit(0);
 }
 

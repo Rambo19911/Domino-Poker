@@ -160,6 +160,19 @@ export function attachWebSocketGateway(
   return wss;
 }
 
+/**
+ * After `gateway.closeAll`: resolves when every socket has closed. A client that
+ * does not answer the close within `limitMs` (a phone asleep) is cut off; it has
+ * been sent the code. Ends the transport's own timers.
+ */
+export async function drainWebSockets(wss: WebSocketServer, limitMs: number): Promise<void> {
+  const open = [...wss.clients];
+  const cutOff = setTimeout(() => open.forEach((socket) => socket.terminate()), limitMs);
+  await Promise.all(open.map((socket) => new Promise((resolve) => (socket.readyState === socket.CLOSED ? resolve(undefined) : socket.once("close", resolve)))));
+  clearTimeout(cutOff);
+  wss.close();
+}
+
 let connectionCounter = 0;
 
 function createConnection(ws: WebSocket): GatewayConnection {

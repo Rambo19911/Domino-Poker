@@ -1,0 +1,181 @@
+import type { AddressInfo } from "node:net";
+
+import { parseServerEvent, update } from "@domino-poker/shared";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { WebSocket } from "ws";
+
+import { createHealthHttpServer } from "../../src/httpServer.js";
+import { attachWebSocketGateway, drainWebSockets } from "../../src/net/wsTransport.js";
+import type { MatchStartedRecord } from "../../src/storage/StoragePort.js";
+import { SHUTDOWN_LIMITS_MS, stopServer, type ServerParts } from "../../src/update/shutdown.js";
+import { MpWorld } from "./mpWorld.js";
+
+const RESTART = update.SERVICE_RESTART_CLOSE_CODE;
+
+afterEach(() => vi.useRealTimers());
+
+/** The parts of a server with nothing in them but `more`; `did` is what was done, in order. */
+function partsOf(more: Partial<ServerParts>): { readonly parts: ServerParts; readonly did: string[] } {
+  const did: string[] = [];
+  const doing = (what: string) => async (): Promise<void> => void did.push(what);
+  return {
+    did,
+    parts: {
+      stopTaking: () => void did.push("stop taking"),
+      updates: { stop: doing("updates") },
+      rooms: { cancelAllRooms: () => (did.push("rooms"), []) },
+      settled: doing("settled"),
+      wallet: undefined,
+      releaseLease: undefined,
+      tell: (clientId, event) => void did.push(`tell ${clientId} ${event.type}`),
+      classic: { stop: doing("classic") },
+      cup: { stop: doing("cup") },
+      closeSockets: doing("sockets"),
+      closeHttp: doing("http"),
+      closeStores: doing("stores"),
+      log: (line) => void did.push(line),
+      ...more
+    }
+  };
+}
+
+describe("the order the server stops in", () => {
+  it("games first, the players told, then sockets, HTTP and the database", async () => {
+    const { parts, did } = partsOf({ rooms: { cancelAllRooms: () => [{ roomId: "r", clientIds: ["ann"], refunds: [] }] } });
+    await stopServer(parts);
+    const steps = did.filter((step) => !step.startsWith("[shutdown]"));
+    expect(steps[0]).toBe("stop taking");
+    expect(steps.slice(1, 5).sort()).toEqual(["classic", "cup", "settled", "updates"]);
+    expect(steps.slice(5)).toEqual(["tell ann ROOM_LEFT", "sockets", "http", "stores"]);
+  });
+
+  it("what fails does not keep the rest from being done", async () => {
+    const fail = async (): Promise<never> => Promise.reject(new Error("no database"));
+    const { parts, did } = partsOf({ settled: fail, updates: { stop: fail }, classic: { stop: fail }, cup: { stop: fail }, closeSockets: fail, closeHttp: fail });
+    await stopServer(parts);
+    expect(did.at(-1)).toBe("stores");
+    expect(did.filter((line) => line.endsWith("failed: no database"))).toHaveLength(6);
+  });
+
+  it("is over well before systemd would kill the process, though nothing ever finishes", async () => {
+    vi.useFakeTimers();
+    const hang = (): Promise<void> => new Promise(() => undefined);
+    const { parts, did } = partsOf({ settled: hang, updates: { stop: hang }, classic: { stop: hang }, cup: { stop: hang }, closeSockets: hang, closeHttp: hang, closeStores: hang });
+    let over = false;
+    void stopServer(parts).then(() => (over = true));
+
+    await vi.advanceTimersByTimeAsync(SHUTDOWN_LIMITS_MS.games);
+    expect(did.filter((line) => line.includes("not done in"))).toHaveLength(4);
+    await vi.advanceTimersByTimeAsync(20_000 - SHUTDOWN_LIMITS_MS.games);
+
+    expect(over).toBe(true);
+  });
+});
+
+describe("multiplayer rooms as the server stops", () => {
+  /** A world whose rooms record what they say of their matches. */
+  function recorded(): { world: MpWorld; said: string[] } {
+    const said: string[] = [];
+    const world = new MpWorld({
+      rooms: {
+        botPaceMs: 800,
+        onMatchStarted: (record: MatchStartedRecord) => void said.push(`started ${record.matchId}`),
+        onMatchEvents: () => void said.push("events"),
+        onMatchFinished: () => void said.push("finished"),
+        onPlayerForfeited: () => void said.push("forfeited"),
+        onRoomAbandoned: () => void said.push("abandoned"),
+        onRoomCancelled: (roomId) => void said.push(`cancelled ${roomId}`)
+      }
+    });
+    return { world, said };
+  }
+
+  it("end at once: no timer is left, nothing more is written, nobody loses, everybody may only leave", async () => {
+    const { world, said } = recorded();
+    const [ann, ben, cid] = [await world.connect("ann"), await world.connect("ben"), await world.connect("cid")];
+    const waiting = await world.room([cid]);
+    const playing = await world.match([ann, ben]);
+    world.gateway.close(ben);
+    said.length = 0;
+
+    const cancelled = world.rooms.cancelAllRooms();
+
+    expect(cancelled).toEqual([
+      { roomId: waiting, clientIds: ["cid"], refunds: [] },
+      { roomId: playing, clientIds: ["ann", "ben"], refunds: [] }
+    ]);
+    expect(world.timer.pendingTimers()).toBe(0);
+    world.timer.advance(10 * 60_000);
+    expect(said).toEqual([`cancelled ${waiting}`, `cancelled ${playing}`]);
+    expect(world.rooms.cancelAllRooms()).toEqual([]);
+    expect(world.rooms.playingHumans()).toBe(0);
+    expect(await ann.ask({ type: "CREATE_ROOM" }, "ERROR")).toMatchObject({ code: "FORBIDDEN", message: "The server is restarting." });
+    expect((await ann.ask({ type: "JOIN_ROOM", roomId: waiting, seatIndex: 1 }, "ERROR")).code).toBe("FORBIDDEN");
+  });
+
+  it("tell their people why, in a way that clients of today read", async () => {
+    const world = new MpWorld();
+    const ann = await world.connect("ann");
+    const roomId = await world.match([ann]);
+    const { parts } = partsOf({ rooms: world.rooms, tell: (clientId, event) => world.gateway.sendToPlayer(clientId, event), closeSockets: async () => world.gateway.closeAll() });
+
+    await stopServer(parts);
+
+    const told = ann.last("ROOM_LEFT");
+    expect(told).toEqual({ type: "ROOM_LEFT", roomId, reason: "update" });
+    expect(parseServerEvent(told)).toEqual({ success: true, event: told });
+    expect(ann.closedWith).toBe(RESTART);
+  });
+});
+
+describe("the sockets as the server stops", () => {
+  async function serve(world: MpWorld): Promise<{ readonly url: string; readonly stop: (limitMs: number) => Promise<void>; readonly closeHttp: () => Promise<void> }> {
+    const server = createHealthHttpServer();
+    const sockets = attachWebSocketGateway(server, world.gateway);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    return {
+      url: `ws://127.0.0.1:${(server.address() as AddressInfo).port}/ws`,
+      stop: (limitMs) => (world.gateway.closeAll(), drainWebSockets(sockets, limitMs)),
+      closeHttp: () => new Promise((resolve) => server.close(() => resolve()))
+    };
+  }
+
+  const opened = (url: string): Promise<WebSocket> =>
+    new Promise((resolve, reject) => {
+      const socket = new WebSocket(url);
+      socket.once("open", () => resolve(socket));
+      socket.once("error", reject);
+    });
+  const closed = (socket: WebSocket): Promise<number> => new Promise((resolve) => socket.once("close", resolve));
+
+  it("all close with 1012, one that never said HELLO and one that comes too late as well", async () => {
+    const world = new MpWorld();
+    const { url, stop, closeHttp } = await serve(world);
+    const [silent, greeted] = [await opened(url), await opened(url)];
+    greeted.send(JSON.stringify({ type: "HELLO", protocolVersion: "1", clientBuild: "t", clientId: "ann" }));
+    await new Promise((resolve) => greeted.once("message", resolve));
+    const codes = [closed(silent), closed(greeted)];
+
+    world.gateway.closeAll();
+    const late = await opened(url);
+    codes.push(closed(late));
+    await stop(2_000);
+
+    expect(await Promise.all(codes)).toEqual([RESTART, RESTART, RESTART]);
+    await closeHttp();
+  });
+
+  it("a client that does not answer the close is cut off in time", async () => {
+    const world = new MpWorld();
+    const { url, stop, closeHttp } = await serve(world);
+    const asleep = await opened(url);
+    asleep.pause();
+    const before = Date.now();
+
+    await stop(200);
+
+    expect(Date.now() - before).toBeLessThan(1_500);
+    asleep.terminate();
+    await closeHttp();
+  });
+});

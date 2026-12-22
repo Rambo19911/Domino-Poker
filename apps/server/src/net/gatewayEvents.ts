@@ -1,4 +1,4 @@
-import type { ErrorEvent, ProtocolErrorCode } from "@domino-poker/shared";
+import { update, type ErrorEvent, type ProtocolErrorCode } from "@domino-poker/shared";
 
 /**
  * WebSocket aizvēršanas kodi (lietojuma diapazons 4000–4999). Pagaidām tikai
@@ -23,7 +23,9 @@ export const GATEWAY_CLOSE = {
    * `GatewayExtension.maxBufferedBytes`). The client connects again and is
    * sent the current state whole.
    */
-  resync: 4007
+  resync: 4007,
+  /** The server stops, most often to start again as a newer version. The client connects again soon. */
+  serviceRestart: update.SERVICE_RESTART_CLOSE_CODE
 } as const;
 
 /** Veido drošu `ERROR` eventu (tikai kods + ziņojums + neobligāts `requestId`). */

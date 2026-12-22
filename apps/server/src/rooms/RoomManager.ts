@@ -55,6 +55,15 @@ export interface SeatRefund {
   readonly fee: number;
 }
 
+/** A room as the stopping server ended it. */
+export interface CancelledRoom {
+  readonly roomId: string;
+  /** Whoever sat in it, to be told. */
+  readonly clientIds: readonly string[];
+  /** The fees of its seats. A fee whose player left the match before is held as well, but has no seat here. */
+  readonly refunds: readonly SeatRefund[];
+}
+
 /** Core spēlētāja id sēdeklim: indekss 0..3 → "1".."4" (sakrīt ar createNewGame). */
 export function corePlayerIdForSeat(seatIndex: number): string {
   return String(seatIndex + 1);
@@ -119,6 +128,8 @@ export interface RoomManagerOptions {
    * nereģistrētajiem + recorder stāvokļa tīrīšana (Fāze 3, 5.6). Fire-and-forget.
    */
   readonly onRoomAbandoned?: (matchId: string) => void;
+  /** The server stops and the room ended without a result: nothing is to be recorded and its fees go back. */
+  readonly onRoomCancelled?: (matchId: string) => void;
 }
 
 /**
@@ -174,6 +185,9 @@ export class RoomManager {
     | ((matchId: string, corePlayerId: string) => void)
     | undefined;
   private readonly onRoomAbandoned: ((matchId: string) => void) | undefined;
+  private readonly onRoomCancelled: ((matchId: string) => void) | undefined;
+  /** The server stops: nobody comes into a room any more. */
+  private closed = false;
   /** Per-istabas vienreizējais pirms-spēles timeris (atver pirmo turnu pēc grace). */
   private readonly preGameTimers = new Map<string, TurnTimerScheduler>();
   /** Per-istabas pacēšanas timeris (izspēlē botus pa vienam ar aizturi). */
@@ -201,6 +215,7 @@ export class RoomManager {
     this.onMatchFinished = options.onMatchFinished;
     this.onPlayerForfeited = options.onPlayerForfeited;
     this.onRoomAbandoned = options.onRoomAbandoned;
+    this.onRoomCancelled = options.onRoomCancelled;
     this.lobby = new LobbyManager({
       clock: options.clock,
       ...(options.displayIds ? { displayIds: options.displayIds } : {}),
@@ -221,6 +236,7 @@ export class RoomManager {
       readonly hostEntry?: SeatEntry;
     } = {}
   ): Room {
+    this.assertOpen();
     this.assertNotInRoom(clientId);
     const room = this.lobby.createRoom({
       hostPlayerId: clientId,
@@ -251,6 +267,7 @@ export class RoomManager {
       | { readonly code: string; readonly seatIndex: number },
     entry?: SeatEntry
   ): Room {
+    this.assertOpen();
     this.assertNotInRoom(clientId);
 
     const room = "code" in target ? this.findByCode(target.code) : this.openRoomById(target.roomId);
@@ -488,6 +505,30 @@ export class RoomManager {
     }
     this.lobby.destroyRoom(roomId);
     this.disposeRoom(roomId);
+  }
+
+  /**
+   * The server stops (J22 for multiplayer): every room, waiting or playing, ends now
+   * with its timers, so nothing more happens in any of them, and none can be created
+   * or joined after it. Unlike `destroyRoom` nobody loses: no result is recorded, and
+   * the fees stay held for the caller to return.
+   */
+  cancelAllRooms(): readonly CancelledRoom[] {
+    this.closed = true;
+    // A room without a member is destroyed as its last one leaves, so these are all there are.
+    return [...new Set(this.clientRoom.values())].map((roomId) => this.cancelRoom(roomId));
+  }
+
+  private cancelRoom(roomId: string): CancelledRoom {
+    this.disposeRoom(roomId);
+    const refunds = collectSeatRefunds(this.lobby.getRoom(roomId));
+    const clientIds = this.getSeatedHumans(roomId).map((human) => human.clientId);
+    for (const clientId of clientIds) {
+      this.departMember(clientId);
+    }
+    this.lobby.destroyRoom(roomId);
+    this.onRoomCancelled?.(roomId);
+    return { roomId, clientIds, refunds };
   }
 
   /** People at matches that are on, disconnected ones included. A match without people does not count. */
@@ -898,6 +939,12 @@ export class RoomManager {
   }
 
   // ---- iekšējie palīgi ----
+
+  private assertOpen(): void {
+    if (this.closed) {
+      throw new LobbyError("FORBIDDEN", "The server is restarting.");
+    }
+  }
 
   private assertNotInRoom(clientId: string): void {
     if (this.clientRoom.has(clientId)) {

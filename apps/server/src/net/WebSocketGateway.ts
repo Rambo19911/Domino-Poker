@@ -137,6 +137,8 @@ export class WebSocketGateway implements GatewayHub {
   private readonly isUserBanned: ((userId: string) => Promise<boolean>) | undefined;
   private readonly messageBudget: MessageBudget;
   private readonly extensions: GatewayExtension[] = [];
+  /** The server stops: no connection is served any more. */
+  private closing = false;
 
   constructor(options: WebSocketGatewayOptions) {
     this.clock = options.clock;
@@ -176,6 +178,10 @@ export class WebSocketGateway implements GatewayHub {
 
   /** Jauns savienojums (vēl bez identitātes — gaida HELLO). */
   open(conn: GatewayConnection): void {
+    if (this.closing) {
+      conn.close(GATEWAY_CLOSE.serviceRestart, "server restart");
+      return;
+    }
     this.contexts.set(conn.id, {
       conn,
       state: "connected",
@@ -266,6 +272,20 @@ export class WebSocketGateway implements GatewayHub {
       return;
     }
     this.teardown(ctx, { closeSocket: false });
+  }
+
+  /**
+   * The server stops: every connection is closed with the code that means "come
+   * back soon", those in their handshake too, and so is any that still opens.
+   * Nobody is told of anybody's leaving, and no room hears of a disconnect.
+   */
+  closeAll(): void {
+    this.closing = true;
+    for (const ctx of [...this.contexts.values()]) {
+      ctx.state = "disconnected";
+      this.contexts.delete(ctx.conn.id);
+      ctx.conn.close(GATEWAY_CLOSE.serviceRestart, "server restart");
+    }
   }
 
   /**

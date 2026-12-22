@@ -18,6 +18,7 @@ import {
 } from "../rooms/RoomOwnershipGuard.js";
 import type { RoomDispatchResult, SequencedRoomEvent } from "../rooms/RoomEngine.js";
 import type { RoomManager, SeatRefund } from "../rooms/RoomManager.js";
+import { PendingWork } from "../update/PendingWork.js";
 import type { WalletService } from "../wallet/WalletService.js";
 import { publishGameUpdate } from "./gameUpdateDelivery.js";
 import { errorEvent } from "./gatewayEvents.js";
@@ -172,6 +173,8 @@ export class CoreMessageRouter implements MessageRouter {
    * (`WalletService.refundOrphanedEntries`), tiklīdz istaba vairs nav dzīva.
    */
   private readonly pendingRefunds = new Map<string, SeatRefund>();
+  /** Every message and refund still being carried out: a debit under way must end before the server returns the fees. */
+  private readonly work = new PendingWork();
 
   constructor(options: CoreMessageRouterOptions) {
     this.rooms = options.rooms;
@@ -184,6 +187,16 @@ export class CoreMessageRouter implements MessageRouter {
   }
 
   route(ctx: RouteContext, message: PostHandshakeMessage): MaybePromise<void> {
+    const handled = this.handle(ctx, message);
+    return isPromiseLike(handled) ? this.work.track(handled) : handled;
+  }
+
+  /** Resolves when no message and no refund is being carried out. */
+  settled(): Promise<void> {
+    return this.work.settled();
+  }
+
+  private handle(ctx: RouteContext, message: PostHandshakeMessage): MaybePromise<void> {
     switch (message.type) {
       case "PING":
         ctx.conn.send({ type: "PONG", clientTime: message.clientTime, serverNow: ctx.serverNow });
@@ -1063,7 +1076,7 @@ export class CoreMessageRouter implements MessageRouter {
     // Fāze 3: iznīcinātajām (WAITING/STARTING) maksas istabām refundē sēdvietas.
     // Fire-and-forget (sweep no setInterval; refunds idempotenti pēc entryId).
     if (refunds.length > 0) {
-      void this.refundSeats(hub, refunds);
+      void this.work.track(this.refundSeats(hub, refunds));
     }
     // Fāze 3: izlej iepriekš neizdevušos refundus (transienta DB kļūme → retry).
     this.retryPendingRefunds(hub);
@@ -1273,7 +1286,7 @@ export class CoreMessageRouter implements MessageRouter {
   private retryPendingRefunds(hub: GatewayHub): void {
     if (this.pendingRefunds.size === 0) return;
     for (const refund of [...this.pendingRefunds.values()]) {
-      void this.tryRefund(hub, refund);
+      void this.work.track(this.tryRefund(hub, refund));
     }
   }
 
