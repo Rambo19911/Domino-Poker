@@ -56,7 +56,7 @@ export const da = {
   aboutBanners: "Toppen af dit profilkort.",
   aboutThemes: "Baggrunden for lobbyen og bordet. Kun du kan se den.",
   aboutEmblems: "Midt på bordet i rum, du er vært for.",
-  aboutSlams: "Afspilles, når du lægger et es, en trumf eller en afgørende brik. Kun visuelt.",
+  aboutSlams: "Vises ved dine vigtige brikker: esser, trumfer og afgørende brikker i Domino Poker; dobbelt-, blokerings- og vinderbrikker i Classic Domino. Kun visuelt.",
   aboutLightning: "Én gang pr. spil oplades en af dine brikker. Spil den for at afsløre en tilfældig modstanderbrik for hele bordet.",
   aboutVictories: "Hele bordet ser det, når du vinder.",
   aboutSounds: "Lyden af hver brik ved dit bord. Kun du kan høre den.",
@@ -73,6 +73,8 @@ export const da = {
   playSample: "Afspil lydprøve",
   soundOff: "Lyden er slået fra",
   turnOn: "Slå til",
+  playAgain: "Afspil igen",
+  effectsOff: "Bordeffekter er slået fra",
 
   uniformTiles: "Vis alle brikker ens",
   tableEffects: "Bordeffekter",

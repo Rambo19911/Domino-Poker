@@ -56,7 +56,7 @@ export const cs = {
   aboutBanners: "Horní část tvé profilové karty.",
   aboutThemes: "Pozadí lobby a stolu. Vidíš ho jen ty.",
   aboutEmblems: "Uprostřed stolu v místnostech, které založíš.",
-  aboutSlams: "Přehraje se, když vyložíš eso, trumf nebo rozhodující kámen. Jen vizuální efekt.",
+  aboutSlams: "Spouští se, když zahraješ klíčové kameny: esa, trumfy a rozhodující kameny v Domino Pokeru; dvojité, blokující a vítězné v Classic Domino. Čistě vizuální.",
   aboutLightning: "Jednou za hru je jeden z tvých kamenů nabitý. Zahraj ho a odhalí celému stolu náhodný soupeřův kámen.",
   aboutVictories: "Když vyhraješ, uvidí to celý stůl.",
   aboutSounds: "Zvuk každého kamene u tvého stolu. Slyšíš ho jen ty.",
@@ -73,6 +73,8 @@ export const cs = {
   playSample: "Přehrát ukázku",
   soundOff: "Zvuk je vypnutý",
   turnOn: "Zapnout",
+  playAgain: "Přehrát znovu",
+  effectsOff: "Efekty na stole jsou vypnuté",
 
   uniformTiles: "Jednotný vzhled všech kamenů",
   tableEffects: "Efekty na stole",

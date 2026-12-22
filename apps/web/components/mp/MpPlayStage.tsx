@@ -11,6 +11,7 @@ import type { MoveIntent } from "../../lib/mp/MultiplayerClient";
 import { roomMoment } from "../../lib/audio/tableMoment";
 import { useCueSounds } from "../../lib/audio/useTableSounds";
 import { roomPlay } from "../../lib/slam/tablePlay";
+import { TileDown, useLanding } from "../../lib/slam/useLanding";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { BidDialog, NumberDialog } from "../GameDialogs";
 import { SlamEffect } from "../SlamEffect";
@@ -43,7 +44,8 @@ export function MpPlayStage({
   onSubmitBid,
   onSubmitMove,
   onShowRules,
-  onShowExit
+  onShowExit,
+  children
 }: {
   readonly audio: AudioSettings;
   readonly labels: AppStrings;
@@ -65,6 +67,8 @@ export function MpPlayStage({
   readonly onSubmitMove: (move: MoveIntent) => void;
   readonly onShowRules: () => void;
   readonly onShowExit: () => void;
+  /** The windows over the table that tell what its last tile has brought about (`EndWindow`). */
+  readonly children?: ReactNode;
 }) {
   // Desktop skatuves ģeometriju rēķina BEZNOSACĪJUMA (tāpat kā iepriekš), lai resize
   // klausītāju dzīves cikls nemainās, kad pārslēdzas mobile/desktop ceļš.
@@ -75,7 +79,9 @@ export function MpPlayStage({
   const nowMs = useNowMs(table.deadlineAt !== undefined || table.preGameStartsAt !== undefined);
   const { frozen, displayTrick } = useTrickFreeze(table);
 
-  const onCue = useCueSounds(audio);
+  // A finished trick is known as the table starts to hold it, its winner lit, not once it is let go.
+  const [moment, play] = [roomMoment(table), roomPlay(table)];
+  const { down, onCue } = useLanding(moment, play, useCueSounds(audio));
 
   const interactive = !frozen;
   // Izgaismojums = servera aktīvā sēdvieta (currentPlayerIndex). Pēc pabeigta trika
@@ -122,7 +128,7 @@ export function MpPlayStage({
   };
 
   return (
-    <>
+    <TileDown value={down}>
       {isPhonePortrait ? (
         <MpMobileTable
           labels={t}
@@ -166,8 +172,7 @@ export function MpPlayStage({
         />
       )}
 
-      {/* A finished trick is known as the table starts to hold it, its winner lit, not once it is let go. */}
-      <SlamEffect moment={roomMoment(table)} play={roomPlay(table)} live={live} onCue={onCue} />
+      <SlamEffect moment={moment} play={play} live={live} onCue={onCue} />
 
       <Presence open={table.turnAction === "bid" && interactive}>
         <BidDialog
@@ -193,7 +198,9 @@ export function MpPlayStage({
           }}
         />
       </Presence>
-    </>
+
+      {children}
+    </TileDown>
   );
 }
 

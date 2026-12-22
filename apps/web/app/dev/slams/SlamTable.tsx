@@ -1,7 +1,7 @@
 "use client";
 
 import { tileKey, type DominoTile } from "@domino-poker/core";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { MpDesktopTable } from "../../../components/mp/MpDesktopTable";
 import { MpMobileTable } from "../../../components/mp/MpMobileTable";
@@ -12,12 +12,10 @@ import { useIsPhonePortrait } from "../../../lib/mobileStage";
 import { useStageContainLayout } from "../../../lib/mp/desktopStage";
 import type { MpGameTableView, MpTableSeat, MpTrickPlay, VisualSeat } from "../../../lib/mp/gameTableView";
 import { slamMoment } from "../../../lib/slam/moment";
-import type { SlamCue } from "../../../lib/slam/player";
 import { LOGO_SRC } from "../../../lib/site";
 import { useAudioSettings } from "../../../lib/useAudioSettings";
+import { ANSWER_MS, Choice, EFFECTS, useSteps, type Effect } from "./controls";
 import styles from "./slams.module.css";
-
-const EFFECTS = { "Plain knock": null, "Emerald Wave": "slam.emerald-wave", "Golden Sparks": "slam.gold-sparks" } as const;
 
 /** One tile for each row of the rule in `lib/slam/moment.ts`. */
 const TILES = {
@@ -28,28 +26,39 @@ const TILES = {
   "Decides a bid": { side1: 6, side2: 5 }
 } as const;
 
-type Effect = keyof typeof EFFECTS;
 type Kind = keyof typeof TILES;
 
 const NAMES = ["Marta", "Cids", "Aleks77", "Anna"];
 /** What lies in the trick before; the last of them is slammed too. */
 const UNDER: readonly DominoTile[] = [{ side1: 5, side2: 2 }, { side1: 5, side2: 0 }, { side1: 1, side2: 5 }];
+/** The plain tile a bot puts down after the slammed one. */
+const ANSWER: DominoTile = { side1: 5, side2: 3 };
 const REST: readonly DominoTile[] = [{ side1: 6, side2: 6 }, { side1: 4, side2: 4 }, { side1: 2, side2: 0 }, { side1: 6, side2: 0 }, { side1: 3, side2: 2 }, { side1: 4, side2: 2 }];
 /** The played one lies in the middle of the hand. */
 const PLACE_IN_HAND = 3;
 
 const noop = (): void => undefined;
 
-/** The first `down` tiles of a trick; the player's own is the last. */
-const trickOf = (tile: DominoTile, down: number): readonly MpTrickPlay[] =>
-  [...UNDER, tile].slice(0, down).map((played, nth) => {
-    const seat = ((nth + 1) % 4) as VisualSeat;
+/** What the table shows: how many tiles of the trick lie on it, and which trick it is. */
+interface Shown {
+  readonly down: number;
+  /** It is the last trick of its round. */
+  readonly over: boolean;
+  /** The player's own tile is the third, and a bot answers it with a plain one; otherwise it is the last. */
+  readonly answered: boolean;
+}
+
+/** The first `down` tiles of a trick. */
+const trickOf = (tile: DominoTile, { down, answered }: Shown): readonly MpTrickPlay[] =>
+  (answered ? [...UNDER.slice(0, 2), tile, ANSWER] : [...UNDER, tile]).slice(0, down).map((played, nth) => {
+    const seat = ((nth + (answered ? 2 : 1)) % 4) as VisualSeat;
     return { gameSeatIndex: seat, visualSeat: seat, displayId: NAMES[seat], isAI: false, tile: played, declaredNumber: nth === 0 ? 5 : undefined };
   });
 
-/** The table with those tiles on it. `over`: it is the last trick of its round. */
-function tableOf(tile: DominoTile, down: number, over: boolean): MpGameTableView {
-  const trick = trickOf(tile, down);
+/** The table with those tiles on it. */
+function tableOf(tile: DominoTile, shown: Shown): MpGameTableView {
+  const { down, over, answered } = shown;
+  const trick = trickOf(tile, shown);
   const whole = down === 4;
   const seats = NAMES.map<MpTableSeat>((displayId, seat) => ({
     gameSeatIndex: seat,
@@ -72,7 +81,7 @@ function tableOf(tile: DominoTile, down: number, over: boolean): MpGameTableView
     status: "active"
   }));
   const hand = [...REST];
-  if (!whole) hand.splice(PLACE_IN_HAND, 0, tile);
+  if (down < (answered ? 3 : 4)) hand.splice(PLACE_IN_HAND, 0, tile);
   return {
     phase: over && whole ? "roundEnd" : "playing",
     currentRound: 3,
@@ -108,37 +117,22 @@ export function SlamTable({ locale }: { readonly locale: Locale }) {
   const layout = useStageContainLayout();
   const [effect, setEffect] = useState<Effect>("Emerald Wave");
   const [kind, setKind] = useState<Kind>("Trump");
-  const [shown, setShown] = useState({ down: 3, over: false });
-  /** Written straight onto the page: drawing the table again as a tile strikes would be measured with the effect. */
-  const cues = useRef<HTMLOutputElement | null>(null);
-  const startedAt = useRef(0);
-  const timers = useRef<number[]>([]);
-  useEffect(() => () => timers.current.forEach(window.clearTimeout), []);
+  const [shown, setShown] = useState<Shown>({ down: 3, over: false, answered: false });
+  const { cues, onCue, run } = useSteps();
 
   const tile = TILES[kind];
-  const table = tableOf(tile, shown.down, shown.over);
+  const table = tableOf(tile, shown);
 
   /** Puts the table back as it was, and then plays the trick's last tiles from the `first`, `gap` ms apart. */
-  const play = (first: number, gap: number, over: boolean): void => {
-    timers.current.forEach(window.clearTimeout);
-    setShown({ down: first - 1, over });
-    if (cues.current) cues.current.textContent = "";
-    timers.current = Array.from({ length: 5 - first }, (_, at) =>
-      window.setTimeout(() => {
-        if (at === 0) startedAt.current = performance.now();
-        setShown({ down: first + at, over });
-      }, 100 + at * gap)
-    );
+  const play = (first: number, gap: number, { over = false, answered = false } = {}): void => {
+    setShown({ down: first - 1, over, answered });
+    run(Array.from({ length: 5 - first }, (_, at) => () => setShown({ down: first + at, over, answered })), gap);
   };
 
-  const onCue = useCallback(({ cue, heard }: SlamCue): void => {
-    const at = Math.round(performance.now() - startedAt.current);
-    if (cues.current) cues.current.textContent += `${cues.current.textContent ? ", " : ""}${cue}${heard ? "" : " (silent)"} ${at} ms`;
-  }, []);
-
   const taken = table.seats.map(({ bid, tricksWon }) => ({ bid, taken: tricksWon }));
-  const decides = kind === "Decides a bid" && shown.down === 4;
-  const moment = slamMoment(shown.down === 4 ? tile : UNDER[shown.down - 1]!, {
+  const isOwn = shown.down === (shown.answered ? 3 : 4);
+  const decides = kind === "Decides a bid" && isOwn;
+  const moment = slamMoment(isOwn ? tile : shown.down === 4 ? ANSWER : UNDER[shown.down - 1]!, {
     trick: UNDER.slice(0, shown.down - 1),
     // The bid of the tile's own player is passed by one with this trick.
     seats: decides ? taken.map((seat, nth) => (nth === 0 ? { bid: 1, taken: 2 } : seat)) : taken,
@@ -148,7 +142,7 @@ export function SlamTable({ locale }: { readonly locale: Locale }) {
   const onTable = {
     labels,
     table,
-    trick: trickOf(tile, shown.down),
+    trick: trickOf(tile, shown),
     frozen: false,
     activeSeatIndex: 0,
     isViewerTurn: true,
@@ -176,24 +170,12 @@ export function SlamTable({ locale }: { readonly locale: Locale }) {
       <section className={styles.panel} aria-label="Slams">
         <Choice name="Effect" of={EFFECTS} chosen={effect} onChoose={setEffect} />
         <Choice name="Tile" of={TILES} chosen={kind} onChoose={setKind} />
-        <button type="button" onClick={() => play(4, 0, false)}>Slam</button>
-        <button type="button" onClick={() => play(3, 50, false)}>Two, 50 ms apart</button>
-        <button type="button" onClick={() => play(4, 0, true)}>Last of the round</button>
+        <button type="button" onClick={() => play(4, 0)}>Slam</button>
+        <button type="button" onClick={() => play(3, 50)}>Two, 50 ms apart</button>
+        <button type="button" onClick={() => play(3, ANSWER_MS, { answered: true })}>Slam, and a bot answers</button>
+        <button type="button" onClick={() => play(4, 0, { over: true })}>Last of the round</button>
         <output ref={cues} />
       </section>
     </>
-  );
-}
-
-function Choice<Name extends string>({ name, of, chosen, onChoose }: { readonly name: string; readonly of: Readonly<Record<Name, unknown>>; readonly chosen: Name; readonly onChoose: (name: Name) => void }) {
-  return (
-    <label>
-      {name}
-      <select value={chosen} onChange={(event) => onChoose(event.target.value as Name)}>
-        {Object.keys(of).map((each) => (
-          <option key={each}>{each}</option>
-        ))}
-      </select>
-    </label>
   );
 }

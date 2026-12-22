@@ -5,6 +5,7 @@ import { useEarnedTitle, useLoadout } from "../../lib/store/LoadoutContext";
 import { artPath, scrimStyle, themeArt } from "../../lib/store/shopArt";
 import { DominoTileView, HiddenTile } from "../DominoTileView";
 import { PlayerAvatar } from "../PlayerAvatar";
+import { SlamPreview } from "./SlamPreview";
 import { SoundArt } from "./SoundArt";
 
 /** The player who looks at the store, as the others see them. */
@@ -18,6 +19,8 @@ export interface PreviewProps {
   /** Null: the standard look. */
   readonly item: StoreItem | null;
   readonly player: ShopPlayer;
+  /** How many times more the player asked to see it: only for an item that plays something. */
+  readonly again: number;
 }
 
 /** How each kind of item looks on the player. A kind that is not here is shown by its picture. */
@@ -28,6 +31,7 @@ const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {
   tile_back: BackPreview,
   tile_material: MaterialPreview,
   theme: ThemePreview,
+  slam_fx: SlamPreview,
   sound_pack: SoundArt,
   bot_assistant: PictureAlone
 };

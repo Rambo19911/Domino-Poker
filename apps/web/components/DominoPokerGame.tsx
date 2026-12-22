@@ -593,7 +593,7 @@ export function DominoPokerGame({
       </div>
       )}
 
-      <SlamEffect moment={spMoment(gameState, { summary: showRoundSummary, winner: showGameEnd })} play={spPlay(gameState, looks)} live onCue={onCue} />
+      <SlamEffect moment={spMoment(gameState, { summary: showRoundSummary, winner: showGameEnd })} play={spPlay(gameState, looks)} live roundWindow onCue={onCue} />
 
       {!isPhonePortrait ? (
       <div className="safeControls">

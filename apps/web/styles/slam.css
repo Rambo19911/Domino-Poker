@@ -21,3 +21,34 @@
 .slamFlash {
   opacity: 0;
 }
+
+/* The small table of the store: tiles of the game's own size, made smaller as a whole, so
+   that an effect finds them as at a table. Its middle is the middle of what it stands in. */
+.slamStage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  width: 580px;
+  height: 446px;
+  margin: -223px 0 0 -290px;
+  transform: scale(var(--slam-zoom, 0.56));
+  isolation: isolate;
+}
+
+.slamStageTile {
+  position: relative;
+}
+
+.shopPreview :is(.slamCanvas, .slamFlash) {
+  position: absolute;
+  inset: 0;
+}
+
+.shopPreview .slamCanvas {
+  width: 100%;
+  height: 100%;
+}

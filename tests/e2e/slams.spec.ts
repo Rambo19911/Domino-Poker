@@ -13,12 +13,15 @@ const SIZES = [
 ] as const;
 /** From the play to the strike. */
 const STRIKE_AT = 495;
+/** Two strong shakes come no closer together: the second would be a light one (`lib/slam/ceilings.ts`). */
+const STRONG_SHAKE_EVERY_MS = 6000;
 
-async function open(page: Page, size: (typeof SIZES)[number]): Promise<void> {
+async function open(page: Page, size: (typeof SIZES)[number], game: "poker" | "classic" = "poker"): Promise<void> {
   await page.setViewportSize(size);
   await page.clock.install({ time: 0 });
-  await page.goto("/dev/slams");
-  await expect(page.locator(size.width < 768 ? ".mpmHandTile" : ".humanTileButton")).toHaveCount(7);
+  await page.goto(game === "classic" ? "/dev/slams?game=classic" : "/dev/slams");
+  if (game === "classic") await expect(page.locator(".classicLineTile")).toHaveCount(8);
+  else await expect(page.locator(size.width < 768 ? ".mpmHandTile" : ".humanTileButton")).toHaveCount(7);
   await page.clock.pauseAt(60_000);
 }
 
@@ -39,12 +42,12 @@ async function slam(page: Page, effect: string, tile: string): Promise<void> {
 /** What the table's parts look like: every style written on them, and where they are. */
 const table = (page: Page) =>
   page.evaluate(() => {
-    const stage = document.querySelector(".fixedStage, .mpmStage")!;
+    const stage = document.querySelector(".fixedStage, .mpmStage, .classicPhone")!;
     const places = (elements: Iterable<Element>) => [...elements].map((element) => element.getBoundingClientRect()).map(({ x, y, width, height }) => [x, y, width, height]);
     return {
       styles: [stage, ...stage.querySelectorAll("*")].map((element) => element.getAttribute("style")),
       pressable: places(stage.querySelectorAll("button")),
-      drawn: places(stage.querySelectorAll(".table, .mpmTable, .humanTileButton .dominoTile, .mpmHandTile .dominoTile"))
+      drawn: places(stage.querySelectorAll(".table, .mpmTable, .humanTileButton .dominoTile, .mpmHandTile .dominoTile, .classicLineTile, .classicEmblem"))
     };
   });
 
@@ -55,32 +58,31 @@ for (const size of SIZES) {
   test(`a slam on ${size.name} moves what is drawn, never what can be pressed, and leaves nothing behind`, async ({ page }) => {
     await open(page, size);
     await slam(page, "Golden Sparks", "Decides a bid");
-    await pass(page, 4000);
+    await pass(page, STRONG_SHAKE_EVERY_MS);
     const before = await table(page);
     await slam(page, "Golden Sparks", "Decides a bid");
     await pass(page, STRIKE_AT - 100);
-    const moved = { pressable: 0, drawn: 0 };
+    const moved = { pressable: 0, table: 0 };
     for (let step = 0; step < 20; step++) {
       await pass(page, 48);
       const now = await table(page);
       moved.pressable = Math.max(moved.pressable, farthest(before.pressable, now.pressable));
-      moved.drawn = Math.max(moved.drawn, farthest(before.drawn, now.drawn));
+      // The table itself: it only shakes, and always in the same way. How far each tile is thrown is chance.
+      moved.table = Math.max(moved.table, farthest(before.drawn.slice(0, 1), now.drawn.slice(0, 1)));
     }
     expect(moved.pressable).toBeLessThan(0.1);
-    expect(moved.drawn).toBeGreaterThan(4);
+    expect(moved.table).toBeGreaterThan(2);
     await pass(page, 3000);
     expect(await table(page)).toEqual(before);
     await expect(page.locator(".slamCanvas")).toBeHidden();
   });
 }
 
-test("the lights come out from under the slammed tile: its face is as it lies there without them", async ({ page }) => {
-  await open(page, SIZES[0]);
-  await slam(page, "Golden Sparks", "Decides a bid");
-  await pass(page, STRIKE_AT + 170);
-  const over = await page.evaluate(() => {
+/** How much is drawn over the face of the `nth` tile of the trick, and right beside it. */
+const lights = (page: Page, nth: number) =>
+  page.evaluate((nth) => {
     const canvas = document.querySelector<HTMLCanvasElement>(".slamCanvas")!;
-    const tile = [...document.querySelectorAll(".playedTileWithLabel .dominoTile")].at(-1)!.getBoundingClientRect();
+    const tile = document.querySelectorAll(".playedTileWithLabel .dominoTile")[nth]!.getBoundingClientRect();
     const { left, top, width } = canvas.getBoundingClientRect();
     const density = canvas.width / width;
     const seen = (x: number, y: number, wide: number, high: number) => {
@@ -88,9 +90,143 @@ test("the lights come out from under the slammed tile: its face is as it lies th
       return data.filter((_, at) => at % 4 === 3).reduce((sum, alpha) => sum + alpha, 0);
     };
     return { face: seen(tile.x + 4, tile.y + 4, tile.width - 8, tile.height - 8), beside: seen(tile.right + 4, tile.y, tile.width, tile.height) };
-  });
+  }, nth);
+
+test("the lights come out from under the slammed tile: its face is as it lies there without them", async ({ page }) => {
+  await open(page, SIZES[0]);
+  await slam(page, "Golden Sparks", "Decides a bid");
+  await pass(page, STRIKE_AT + 170);
+  const over = await lights(page, 3);
   expect(over.face).toBe(0);
   expect(over.beside).toBeGreaterThan(0);
+});
+
+// A computer's row makes room for each new tile: the ones before it move.
+for (const { effect, answered, strikes } of [
+  { effect: "Nebula Portal", answered: "in the middle of its flight", strikes: 1135 },
+  { effect: "Phoenix Flame", answered: "in the middle of its fire", strikes: 535 }
+]) {
+  test(`${effect} goes on, and with its tile, when a plain tile comes ${answered}`, async ({ page }) => {
+    await open(page, SIZES[0]);
+    await page.getByLabel("Effect").selectOption(effect);
+    await page.getByLabel("Tile").selectOption("Top trump");
+    await page.getByRole("button", { name: "Slam, and a bot answers" }).click();
+    const tiles = page.locator(".playedTileWithLabel .dominoTile");
+    await pass(page, 100 + 775);
+    const before = (await tiles.nth(2).evaluate((tile) => tile.offsetLeft + (tile.offsetParent as HTMLElement).offsetLeft))!;
+    await expect(tiles).toHaveCount(3);
+    await pass(page, 50);
+    await expect(tiles).toHaveCount(4);
+    expect(await tiles.nth(2).evaluate((tile) => tile.offsetLeft + (tile.offsetParent as HTMLElement).offsetLeft)).toBe(before - 46);
+    if (strikes > 825) {
+      // Still high over the table: the tile that came beside it lies under it.
+      const over = await page.evaluate(() => {
+        const [slammed, next] = [...document.querySelectorAll(".playedTileWithLabel .dominoTile")].slice(2).map((tile) => tile.getBoundingClientRect());
+        const seen = document.elementFromPoint((slammed!.right + next!.left) / 2, (Math.max(slammed!.top, next!.top) + Math.min(slammed!.bottom, next!.bottom)) / 2);
+        return { overlap: slammed!.right - next!.left, nth: [...document.querySelectorAll(".playedTileWithLabel")].findIndex((tile) => tile.contains(seen)) };
+      });
+      expect(over.overlap).toBeGreaterThan(5);
+      expect(over.nth).toBe(2);
+    }
+    // Soon after the strike, or soon after the slide if that came later.
+    await pass(page, Math.max(0, strikes - 825) + 25);
+    const over = await lights(page, 2);
+    // The tile still jumps a little: its edge may be a hair beside where it lies.
+    expect(over.face).toBeLessThan(over.beside / 100);
+    await pass(page, 4000);
+    // The plain tile is told of behind the slammed one, and each once.
+    const [slammed, plain] = [...(await page.getByRole("status").innerText()).matchAll(/landed (\d+) ms/g)].map(([, at]) => Number(at));
+    expect(Math.abs(slammed! - strikes)).toBeLessThan(30);
+    expect(plain).toBeGreaterThanOrEqual(Math.max(slammed!, 800));
+    await expect(page.locator(".slamCanvas")).toBeHidden();
+    await expect(page.locator('.playedTileWithLabel [style*="translate"], .fixedStage[style*="translate"]')).toHaveCount(0);
+  });
+}
+
+test.describe("in Classic Domino", () => {
+  const line = (page: Page) => page.locator(".classicLineTile").evaluateAll((tiles) => tiles.map((tile) => tile.getBoundingClientRect()).map(({ x, y, width, height }) => [x, y, width, height]));
+
+  for (const size of SIZES) {
+    test(`a slam on the whole line on ${size.name} moves it to its far end, never what can be pressed, and leaves nothing behind`, async ({ page }) => {
+      await open(page, size, "classic");
+      await page.getByLabel("Line").selectOption("Whole");
+      await slam(page, "Emerald Wave", "Wins the round");
+      await pass(page, 4000);
+      const before = await table(page);
+      const lay = await line(page);
+      await slam(page, "Emerald Wave", "Wins the round");
+      // The round's result, with its button, is there once the tile is down.
+      await expect(page.locator(".classicVerdict")).toHaveCount(0);
+      await pass(page, STRIKE_AT + 25);
+      await expect(page.locator(".classicVerdict")).toHaveCount(1);
+      const moved = { pressable: 0, near: 0, far: 0 };
+      for (let step = 0; step < 24; step++) {
+        await pass(page, 48);
+        const now = await table(page);
+        const lies = await line(page);
+        moved.pressable = Math.max(moved.pressable, farthest(before.pressable, now.pressable));
+        // Seen from the middle of the line: the whole table shakes, and that is the same for all of it.
+        moved.near = Math.max(moved.near, farthest(lay.slice(-4, -1), lies.slice(-4, -1)));
+        moved.far = Math.max(moved.far, farthest(lay.slice(0, 3), lies.slice(0, 3)));
+      }
+      expect(moved.pressable).toBeLessThan(0.1);
+      expect(moved.near).toBeGreaterThan(3);
+      expect(moved.far).toBeGreaterThan(1);
+      await pass(page, 3000);
+      expect(await table(page)).toEqual(before);
+      await expect(page.locator(".slamCanvas")).toBeHidden();
+    });
+  }
+
+  test("the tile strikes where it stays, though the line is still on its way to its new size", async ({ page }) => {
+    await open(page, SIZES[1], "classic");
+    await page.getByLabel("Line").selectOption("Half");
+    await page.getByLabel("Effect").selectOption("Emerald Wave");
+    await page.getByLabel("Tile").selectOption("Next must pass");
+    await page.getByRole("button", { name: "Slam", exact: true }).click();
+    // Nothing here ends the table's own movements.
+    await pass(page, 100 + STRIKE_AT + 25);
+    const struck = (await line(page)).at(-1)!;
+    await page.waitForTimeout(700);
+    await pass(page, 4000);
+    const stays = (await line(page)).at(-1)!;
+    // It may still be shaken: by much less than its own width.
+    expect(farthest([stays], [struck])).toBeLessThan(stays[2]! / 4);
+  });
+
+  test("a slam goes on when a plain tile comes in the middle of it, and ends where that makes the line smaller", async ({ page }) => {
+    await open(page, SIZES[0], "classic");
+    await page.getByLabel("Effect").selectOption("Phoenix Flame");
+    await page.getByLabel("Tile").selectOption("Double");
+    const answer = page.getByRole("button", { name: "Slam, and a bot answers" });
+    await answer.click();
+    await pass(page, 100 + 850);
+    await expect(page.locator(".classicLineTile")).toHaveCount(8);
+    await expect(page.locator(".slamCanvas")).toBeVisible();
+    await pass(page, 4000);
+
+    // The same table again, whose tiles get a new size while the slam goes on.
+    await answer.click();
+    await pass(page, 100 + 700);
+    await expect(page.locator(".slamCanvas")).toBeVisible();
+    await page.evaluate(() => document.querySelectorAll<HTMLElement>(".classicLineTile").forEach((tile) => (tile.style.fontSize = "30px")));
+    // Then the plain tile knocks, and its dust soon settles.
+    await pass(page, 100 + 700);
+    await expect(page.locator(".slamCanvas")).toBeHidden();
+    expect(await page.locator(".classicStage [style*='translate']").count()).toBe(0);
+  });
+
+  test("a blocked table falls a little once the last pass is told, whatever its players wear", async ({ page }) => {
+    await open(page, SIZES[0], "classic");
+    await slam(page, "Plain knock", "Blocks the table");
+    await pass(page, 2300);
+    const before = await line(page);
+    await pass(page, 200 + 170);
+    const fallen = await line(page);
+    for (const [at, [, y]] of fallen.entries()) expect(y! - before[at]![1]!).toBeGreaterThan(3);
+    await pass(page, 2500);
+    expect(await line(page)).toEqual(before);
+  });
 });
 
 test("two tiles 50 ms apart strike once, and each is heard once", async ({ page }) => {

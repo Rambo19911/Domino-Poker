@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { CUP_EMBLEM_SRC } from "../../../lib/cup/emblem";
 import { cupFormat, type CupFormat } from "../../../lib/cup/format";
@@ -17,11 +17,13 @@ import { cupTexts, type CupTexts } from "../../../lib/cup/texts";
 import type { UseCup } from "../../../lib/cup/useCup";
 import type { AppStrings, Locale } from "../../../lib/i18n";
 import { useIsPhonePortrait } from "../../../lib/mobileStage";
+import { TileDown } from "../../../lib/slam/useLanding";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { Dialog } from "../../Dialog";
 import { ChatIcon } from "../../ui/ChatIcon";
 import { RulesDialog } from "../../RulesDialog";
 import { Presence } from "../../usePresence";
+import { EndWindow } from "../../mp/EndWindow";
 import { MpPlayStage } from "../../mp/MpPlayStage";
 import { countdownClock } from "../../../lib/text/format";
 import { Countdown } from "../../Countdown";
@@ -232,7 +234,24 @@ function ShownTable({
         onSubmitMove={api.move}
         onShowRules={() => setRules(true)}
         onShowExit={askLeave}
-      />
+      >
+        <EndWindow open={screen.ending !== null}>
+          {screen.ending !== null ? (
+            <CupTableEnd
+              ending={screen.ending}
+              outcome={outcome}
+              rows={rows}
+              winnerName={winnerName}
+              entryFee={model?.entryFee ?? 0}
+              backAt={screen.backAt}
+              nextTable={nextTableWaits(api.state)}
+              t={t}
+              f={f}
+              onBack={api.leave}
+            />
+          ) : null}
+        </EndWindow>
+      </MpPlayStage>
 
       {phone && chatOpen ? (
         <div className="cupTableChatSheet glass glass-tinted" role="dialog" aria-label={t("ttChat")}>
@@ -242,23 +261,6 @@ function ShownTable({
           {chat}
         </div>
       ) : null}
-
-      <Presence open={screen.ending !== null}>
-        {screen.ending !== null ? (
-          <CupTableEnd
-            ending={screen.ending}
-            outcome={outcome}
-            rows={rows}
-            winnerName={winnerName}
-            entryFee={model?.entryFee ?? 0}
-            backAt={screen.backAt}
-            nextTable={nextTableWaits(api.state)}
-            t={t}
-            f={f}
-            onBack={api.leave}
-          />
-        ) : null}
-      </Presence>
 
       <Presence open={confirmLeave && screen.ending === null}>
         <Dialog ariaLabelledBy="cup-table-leave-title" className="alertDialog" onEscape={() => setConfirmLeave(false)}>
@@ -292,6 +294,7 @@ function ShownTable({
 function MomentCard({ screen, t, f, role }: { readonly screen: Shown; readonly t: CupTexts; readonly f: CupFormat; readonly role: "seat" | "watch" }) {
   const { moment } = screen;
   const { game } = screen.held.message.view;
+  const down = useContext(TileDown);
   if (screen.ending !== null || screen.restoring) return null;
   switch (moment.kind) {
     case "countdown":
@@ -315,7 +318,7 @@ function MomentCard({ screen, t, f, role }: { readonly screen: Shown; readonly t
         </div>
       );
     case "roundResult":
-      return (
+      return !down ? null : (
         <div className="cupTableCenterCard glass" data-kind="roundResult" role="status">
           <b>{t("ttRoundOver", { round: moment.round, rounds: game.totalRounds })}</b>
           {moment.round >= game.totalRounds ? (

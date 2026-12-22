@@ -16,10 +16,12 @@ export function tableView(match: SpMatch): TableView {
   const passing = beat.kind === "pass" ? beat.seats[0] : null;
   const { line, hands, turn } = onTable(game.phase);
   const shownAsPlayed = game.phase.kind === "playing" || passing !== null;
+  const newest = lastPlayedAt(match.lastEnd, line.tiles.length);
   return {
     line: line.tiles,
     first: line.first,
-    last: shownAsPlayed ? lastPlayedAt(match.lastEnd, line.tiles.length) : null,
+    last: shownAsPlayed ? newest : null,
+    newest,
     hands,
     open: !shownAsPlayed,
     turn: passing ?? turn,

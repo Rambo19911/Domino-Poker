@@ -25,7 +25,9 @@ import { LiveConnectionProvider } from "../../lib/live/LiveConnection";
 import type { LinkState } from "../../lib/live/sharedConnection";
 import { initialClientView, type ConnectionStatus } from "../../lib/mp/clientView";
 import type { MpHint } from "../../lib/mp/useMpHint";
+import { LONGEST_FLIGHT_MS } from "../../lib/slam/throw";
 import type { AudioSettings } from "../../lib/useAudioSettings";
+import { goingOut, tile } from "../classic/fixtures";
 import { bot, eventFrame, human, matchOverTable, playingTable, roomFrame, roundOverTable, stateFrame } from "../classic/rooms/frames";
 import { KEY, NEXT_KEY, OTHER_KEY, publicFrame, RESULT, seatFrame, seatsOf, type SeatFrameInput } from "../cup/table/messages";
 import { fakeConnection } from "../live/fakeServer";
@@ -218,6 +220,17 @@ describe("a multiplayer room", () => {
     expect(since()).toEqual([]);
   });
 
+  it("sounds a plain tile played under a slam in the air behind its strike", async () => {
+    const view = render(roomTable(slammed(4)));
+    view.rerender(roomTable(slammed(5)));
+    await wait(200);
+    view.rerender(roomTable(slammed(6)));
+    await wait(FLIGHT_MS - 205);
+    expect([since(), document.querySelectorAll(".playedTileWithLabel").length]).toEqual([[], 2]);
+    await wait(5);
+    expect(since()).toEqual(["tilePlaced", "tilePlaced"]);
+  });
+
   it("has nothing left of a slam once the table has left the screen in the middle of it", async () => {
     const view = render(roomTable(slammed(4)));
     view.rerender(roomTable(slammed(5)));
@@ -240,6 +253,20 @@ describe("a multiplayer room", () => {
     expect(document.querySelector(".summaryDialog")).not.toBeNull();
     await wait(5_000);
     expect(since()).toEqual(["trickComplete", "matchWin"]);
+  });
+
+  it("opens no window with the winner while a slam that takes longer than the server waits is still in the air", async () => {
+    const seats = seatsOf({ 0: { loadout: { slam: "slam.nebula" } } });
+    const last = withTiles(28);
+    const trick = [1, 2, 3, 0].map((playerIndex) => ({ playerIndex, tile: { side1: 6, side2: 6 } }));
+    const over = { ...last, seats, game: { ...last.game, currentRound: 2, completedTricks: Array.from({ length: 7 }, () => trick) } };
+    const view = render(roomTable({ ...withTiles(27), seats, game: { ...withTiles(27).game, currentRound: 2 } }));
+    view.rerender(roomTable(over));
+    await wait(800);
+    view.rerender(roomTable({ ...over, game: { ...over.game, phase: "gameEnd" } }));
+    expect([since(), document.querySelector(".summaryDialog")]).toEqual([[], null]);
+    await wait(LONGEST_FLIGHT_MS - 800);
+    expect([since(), document.querySelector(".summaryDialog") !== null]).toEqual([["tilePlaced"], true]);
   });
 
   it("is silent about what a player who joins or loads the page again finds there, and sounds the next tile", () => {
@@ -365,6 +392,35 @@ describe("Classic Domino against the computer", () => {
     expect(["deal", ...since()]).toEqual(expected);
     // The match is one with a round before its last.
     expect(expected.filter((sound) => sound === "deal").length).toBeGreaterThan(1);
+  });
+});
+
+describe("the last tile of a Classic Domino round, slammed", () => {
+  const show = (match: SpMatch, slam: string | undefined) => (
+    <ClassicTable match={match} act={noop} me={{ name: "Marta", avatarUrl: null, title: null, loadout: { slam } }} player={{ kind: "guest" }} t={classicTexts("en")} labels={t} locale="en" audio={audio} onPlayAgain={noop} onLeave={noop} />
+  );
+  const before = goingOut([10, 0, 0, 0]);
+  const after = spStep(before, { type: "tap", tile: tile(5, 6) });
+  const told = () => [document.querySelector(".classicVerdict") !== null, document.querySelector(".classicOpen") !== null];
+
+  it("is on the table before the round's result is, and sounds with it", async () => {
+    const view = render(show(before, "slam.emerald-wave"));
+    since();
+    view.rerender(show(after, "slam.emerald-wave"));
+    await wait(FLIGHT_MS - 5);
+    expect([told(), since(), document.querySelectorAll(".classicLineTile").length]).toEqual([[false, false], [], 3]);
+    await wait(5);
+    await wait(20);
+    expect([told(), since()]).toEqual([[true, true], ["tilePlaced"]]);
+    await wait(STEP_MS);
+    expect(since()).toEqual(["roundWin"]);
+  });
+
+  it("keeps nobody waiting who wears no slam", () => {
+    const view = render(show(before, undefined));
+    since();
+    view.rerender(show(after, undefined));
+    expect([told(), since()]).toEqual([[true, true], ["tilePlaced"]]);
   });
 });
 

@@ -1,6 +1,11 @@
 import { apply, type Motion, type Point } from "./geometry";
+import { laidAt, type Place } from "./tableTiles";
 
 type Property = "translate" | "rotate" | "scale" | "filter" | "will-change" | "z-index" | "opacity" | "background-color";
+
+/** Whole pixels are rounded: a table that lays a tile elsewhere lays it farther than this. */
+const SAME = 1.5;
+const STILL: Point = { x: 0, y: 0 };
 
 /**
  * Moves one element of a table without a trace. It uses the properties of its own
@@ -9,17 +14,39 @@ type Property = "translate" | "rotate" | "scale" | "filter" | "will-change" | "z
  */
 export class Mover {
   /** The point the element turns and grows about, before the element is moved, in the stage's pixels. */
-  private readonly origin: Point;
+  private origin: Point;
+  private laid: Place;
+  private middle: Point;
   private readonly before = new Map<Property, string>();
   private readonly hadStyle: boolean;
 
   /** `centre`: the middle of the element as it lies, in the stage's pixels. */
   constructor(
     readonly element: HTMLElement,
-    readonly centre: Point
+    centre: Point
   ) {
+    this.middle = centre;
+    this.laid = laidAt(element);
     this.hadStyle = element.hasAttribute("style");
     this.origin = originOf(element, centre);
+  }
+
+  get centre(): Point {
+    return this.middle;
+  }
+
+  /** How far the table has laid the element elsewhere since it was last asked; it is moved from there now. Null: it is gone, or has another size or turn. */
+  follow(): Point | null {
+    if (!this.element.isConnected) return null;
+    const { laid } = this;
+    const now = laidAt(this.element);
+    if (Math.abs(now.width - laid.width) > SAME || Math.abs(now.height - laid.height) > SAME) return null;
+    const by = { x: now.centre.x - laid.centre.x, y: now.centre.y - laid.centre.y };
+    if (Math.hypot(by.x, by.y) <= SAME) return STILL;
+    this.laid = now;
+    this.middle = plus(this.middle, by);
+    this.origin = plus(this.origin, by);
+    return by;
   }
 
   /** `motion`: of the stage's whole plane, with this element on it. */
@@ -48,6 +75,7 @@ export class Mover {
   }
 }
 
+const plus = (a: Point, b: Point): Point => ({ x: a.x + b.x, y: a.y + b.y });
 const round = (value: number): number => Math.round(value * 1e4) / 1e4;
 
 /** An element that has a `transform` of its own is seen elsewhere than where that is counted from. */

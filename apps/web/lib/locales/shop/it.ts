@@ -56,7 +56,7 @@ export const it = {
   aboutBanners: "La parte superiore della tua scheda profilo.",
   aboutThemes: "Lo sfondo della lobby e del tavolo. Lo vedi solo tu.",
   aboutEmblems: "Al centro del tavolo nelle stanze che crei.",
-  aboutSlams: "Si attiva quando cali un asso, una briscola o una tessera decisiva. Solo estetico.",
+  aboutSlams: "Si attiva con le tue tessere chiave: assi, briscole e tessere decisive in Domino Poker; tessere doppie, di blocco e vincenti in Classic Domino. Solo estetico.",
   aboutLightning: "Una volta a partita una tua tessera è carica. Giocala per rivelare a tutto il tavolo una tessera a caso di un avversario.",
   aboutVictories: "Visibile a tutto il tavolo quando vinci.",
   aboutSounds: "Il suono di ogni tessera al tuo tavolo. Lo senti solo tu.",
@@ -73,6 +73,8 @@ export const it = {
   playSample: "Ascolta anteprima",
   soundOff: "Audio disattivato",
   turnOn: "Attiva",
+  playAgain: "Rivedi",
+  effectsOff: "Effetti del tavolo disattivati",
 
   uniformTiles: "Stesso aspetto per le tessere",
   tableEffects: "Effetti del tavolo",

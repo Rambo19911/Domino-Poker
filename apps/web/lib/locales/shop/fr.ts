@@ -56,7 +56,7 @@ export const fr = {
   aboutBanners: "Le haut de votre carte de profil.",
   aboutThemes: "L'arrière-plan du salon et de la table. Vous seul le voyez.",
   aboutEmblems: "Au centre de la table dans les salles que vous hébergez.",
-  aboutSlams: "Se déclenche quand vous posez un as, un atout ou une tuile décisive. Effet purement visuel.",
+  aboutSlams: "Se déclenche sur vos tuiles clés\u00a0: as, atouts et tuiles décisives dans Domino Poker\u00a0; doubles, tuiles bloquantes et gagnantes dans Classic Domino. Purement visuel.",
   aboutLightning: "Une fois par partie, une de vos tuiles est chargée. Jouez-la pour révéler à toute la table une tuile adverse au hasard.",
   aboutVictories: "Visible par toute la table quand vous gagnez.",
   aboutSounds: "Le son de chaque tuile à votre table. Vous seul l'entendez.",
@@ -73,6 +73,8 @@ export const fr = {
   playSample: "Écouter un extrait",
   soundOff: "Son désactivé",
   turnOn: "Activer",
+  playAgain: "Revoir",
+  effectsOff: "Effets de table désactivés",
 
   uniformTiles: "Apparence uniforme des tuiles",
   tableEffects: "Effets de table",

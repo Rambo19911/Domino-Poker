@@ -1,13 +1,13 @@
 import { effectsAllowed } from "../effects/motion";
 import { screenShake, tableEffects } from "../tableEffects";
 import { Ceilings } from "./ceilings";
-import { conduct, dueAt, START, type SlamCommand, type SlamEvent, type SlamState } from "./conductor";
+import { conduct, dueAt, plainSince, START, type SlamCommand, type SlamEvent, type SlamState } from "./conductor";
 import { slamFx } from "./effects";
-import type { Point } from "./geometry";
+import { Fall } from "./fall";
 import type { SlamMoment } from "./moment";
 import type { Random } from "./particles";
 import { SlamShow, type SlamInput, type SlamScreen } from "./show";
-import { tableTiles } from "./tableTiles";
+import { tableTiles, type Place } from "./tableTiles";
 import { flightOf } from "./throw";
 
 /** One tile played, as the table that plays it tells of it. */
@@ -16,13 +16,15 @@ export interface TablePlay {
   readonly effect: string | null | undefined;
   /** How hard it comes down; null: it is a plain tile. */
   readonly moment: SlamMoment | null;
-  /** The how-manieth of its trick it is, from 1: the table may still show the trick before. */
+  /** The how-manieth of its trick it is, from 1: the table may still show the trick before. In a line, from its left end. */
   readonly nth: number;
+  /** How many tiles lie there with it; missing: it is the last of them. */
+  readonly of?: number;
 }
 
 export interface SlamPlay extends TablePlay {
-  /** The middle of where it lay before, in the stage's pixels; null where nobody saw it. */
-  readonly from: Point | null;
+  /** Where it lay before; null where nobody saw it. */
+  readonly from: Place | null;
 }
 
 export type SlamCue = Extract<SlamCommand<SlamPlay>, { do: "cue" }>;
@@ -38,6 +40,8 @@ const LONGEST_FRAME_MS = 50;
 export class SlamPlayer {
   private state: SlamState<SlamPlay> = START;
   private show: SlamShow | null = null;
+  /** The tiles of a blocked table as they drop; never while a tile is played. */
+  private fall: Fall | null = null;
   private thrownAt = 0;
   private readonly ceilings = new Ceilings();
   private frame: number | null = null;
@@ -55,10 +59,18 @@ export class SlamPlayer {
 
   play(play: SlamPlay): void {
     const slam = slamOf(play);
-    this.send({ type: "play", play, flight: slam === null || !isThrown(play) ? 0 : flightOf(slam.fx.air ?? 0) });
+    this.send({ type: "play", play, flight: slam === null ? null : isThrown(play) ? flightOf(slam.fx.air ?? 0) : 0 });
     // At once, before the page is drawn: the tile must not be seen in its place before its throw.
     if (tableEffects.on()) this.place();
     else this.send({ type: "placed" });
+  }
+
+  /** The page was drawn anew, and is not seen yet: the effect goes with its tile, and ends where that is gone. */
+  follow(): void {
+    if (this.show === null || this.show.follow()) return;
+    if (this.show.hasStruck) this.clear();
+    else this.send({ type: "cut" });
+    this.wake();
   }
 
   send(event: SlamEvent<SlamPlay>): void {
@@ -80,15 +92,25 @@ export class SlamPlayer {
       case "throw":
         this.show = this.showOf(command.play);
         this.thrownAt = performance.now();
-        this.show?.fly(0);
+        this.show?.fly(0, this.thrownAt);
         break;
       case "strike":
         this.show ??= this.showOf(command.play);
         this.show?.strike(performance.now());
         this.show?.draw();
         break;
+      case "knock":
+        if (this.show?.isSlam === true) break;
+        this.clear();
+        this.show = this.showOf(command.play);
+        this.show?.strike(performance.now());
+        this.show?.draw();
+        break;
       case "clear":
         this.clear();
+        break;
+      case "fall":
+        this.fall = this.fallOf();
         break;
       case "cue":
         this.onCue(command);
@@ -98,6 +120,16 @@ export class SlamPlayer {
   private clear(): void {
     this.show?.end();
     this.show = null;
+    this.fall?.end();
+    this.fall = null;
+  }
+
+  /** None where the effects are off or less motion is asked for: it is nothing but motion. */
+  private fallOf(): Fall | null {
+    const table = tableEffects.on() && effectsAllowed() ? tableTiles(this.root) : null;
+    const first = table?.trick[0];
+    if (table === null || first === undefined) return null;
+    return new Fall(table, first, screenShake.on() ? this.ceilings.shake("full", performance.now()) : 0);
   }
 
   /** Tells the conductor once the tile that was played is in its place. */
@@ -110,11 +142,12 @@ export class SlamPlayer {
     return input === null ? null : new SlamShow(this.screen, input, this.ceilings, this.random);
   }
 
-  /** Null while the table does not show the tile yet. */
+  /** Null while the table does not show the tile yet; the plain ones after it may already lie there too. */
   private inputOf(play: SlamPlay): SlamInput | null {
     const table = tableTiles(this.root);
     const landing = table?.trick[play.nth - 1];
-    if (table === null || landing === undefined || table.trick.length !== play.nth) return null;
+    const since = this.state.coming === null ? 0 : plainSince(this.state.coming);
+    if (table === null || landing === undefined || table.trick.length !== (play.of ?? play.nth) + since) return null;
     return { table, landing, slam: slamOf(play), from: play.from, calm: !effectsAllowed(), steady: !screenShake.on() };
   }
 
@@ -123,7 +156,7 @@ export class SlamPlayer {
     clearTimeout(this.timer);
     const due = dueAt(this.state);
     if (due !== null) this.timer = setTimeout(() => this.send({ type: "tick" }), due - performance.now());
-    if (due === null && this.show === null) {
+    if (due === null && this.show === null && this.fall === null) {
       if (this.frame !== null) cancelAnimationFrame(this.frame);
       this.frame = null;
     } else if (this.frame === null) {
@@ -140,12 +173,16 @@ export class SlamPlayer {
     this.place();
     this.send({ type: "tick" });
     if (this.show !== null) this.picture(this.show, now, passed);
+    this.fall?.advance(passed);
+    this.fall?.draw();
+    if (this.fall?.over === true) this.clear();
     this.wake();
   };
 
   private picture(show: SlamShow, now: number, passed: number): void {
-    if (this.state.coming !== null) show.fly(now - this.thrownAt);
-    else show.advance(passed);
+    // What comes before the strike goes on while the tile is in the air.
+    if (this.state.coming !== null) show.fly(now - this.thrownAt, now);
+    show.advance(passed);
     if (show.over) this.clear();
     else show.draw();
   }

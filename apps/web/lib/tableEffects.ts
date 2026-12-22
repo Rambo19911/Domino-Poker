@@ -1,4 +1,4 @@
-import { deviceSwitch } from "./uniformTiles";
+import { deviceSwitch } from "./deviceSwitch";
 
 /** A tile hits the table: off, it is only laid down. A device that asks for less motion has it before this switch. */
 export const tableEffects = deviceSwitch("domino-poker-table-effects", true);

@@ -20,15 +20,20 @@ export const styles = (): (string | null)[] => [...document.querySelectorAll("#r
 /** How far a tile is drawn from its place, in pixels. */
 export const moved = (name: string): number => Math.hypot(...(tile(name).style.getPropertyValue("translate") || "0px 0px").split(" ").map(Number.parseFloat));
 
-/** Counts what is drawn, and draws nothing. */
-export function stubPen(): { readonly drawn: () => number; readonly reset: () => void; readonly pen: CanvasRenderingContext2D } {
+/** Counts what is drawn, and draws nothing. `middle`: what the last picture is drawn about, on the canvas. */
+export function stubPen(): { readonly drawn: () => number; readonly middle: () => readonly number[]; readonly reset: () => void; readonly pen: CanvasRenderingContext2D } {
   let drawn = 0;
-  const pen = new Proxy({} as Record<string, unknown>, {
-    get: (own, name: string) => (name in own ? own[name] : name === "createRadialGradient" ? () => ({ addColorStop: vi.fn() }) : name === "drawImage" ? () => void drawn++ : () => undefined),
+  let middle: readonly number[] | null = null;
+  const own = {
+    setTransform: () => void (middle = null),
+    translate: (...at: number[]) => void (middle ??= at)
+  };
+  const pen = new Proxy(own as Record<string, unknown>, {
+    get: (own, name: string) => (name in own ? own[name] : name === "createRadialGradient" || name === "createLinearGradient" ? () => ({ addColorStop: vi.fn() }) : name === "drawImage" ? () => void drawn++ : () => undefined),
     set: (own, name: string, value) => ((own[name] = value), true)
   }) as unknown as CanvasRenderingContext2D;
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(pen as never);
-  return { drawn: () => drawn, reset: () => (drawn = 0), pen };
+  return { drawn: () => drawn, middle: () => middle ?? [], reset: () => (drawn = 0), pen };
 }
 
 export function stubPlaces(): void {
@@ -36,6 +41,12 @@ export function stubPlaces(): void {
     const [x = 0, y = 0] = this.dataset.at?.split(",").map(Number) ?? [];
     const [width, height] = this.dataset.at === "960,540" ? [1920, 1080] : [80, 144];
     return new DOMRect(x - width! / 2, y - height! / 2, width, height);
+  });
+  vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
+    return this.getBoundingClientRect().left;
+  });
+  vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+    return this.getBoundingClientRect().top;
   });
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
     return this.getBoundingClientRect().width;

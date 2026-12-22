@@ -96,6 +96,7 @@ const PICTURES: readonly { idPrefix: string; folder: string; names: readonly str
     "espresso", "clover", "horseshoe", "rose", "bell", "truffles", "sundae", "cigar", "dice", "whiskey",
     "champagne", "mushroom", "watch", "one-one", "sapphire", "crown"
   ] },
+  { idPrefix: "slam", folder: "slam", names: ["emerald-wave", "gold-sparks", "lightning", "frost", "phoenix", "nebula"] },
   { idPrefix: "trophy", folder: "trophy", names: [
     "cup-champion", "vault-master", "boss-slayer", "club-patron", "classic-champion", "win-streak",
     "high-roller", "winter-crown"

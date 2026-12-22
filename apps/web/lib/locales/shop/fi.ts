@@ -56,7 +56,7 @@ export const fi = {
   aboutBanners: "Profiilikorttisi yläosa.",
   aboutThemes: "Aulan ja pöydän tausta. Vain sinä näet sen.",
   aboutEmblems: "Pöydän keskellä isännöimissäsi huoneissa.",
-  aboutSlams: "Näkyy, kun pelaat ässän, valtin tai ratkaisevan laatan. Vain visuaalinen.",
+  aboutSlams: "Näkyy tärkeissä laatoissasi: ässät, valtit ja ratkaisevat Domino Pokerissa; tuplat, jumittavat ja voittavat Classic Dominossa. Vain visuaalinen.",
   aboutLightning: "Kerran pelissä yksi laatoistasi latautuu. Kun pelaat sen, se paljastaa vastustajan satunnaisen laatan koko pöydälle.",
   aboutVictories: "Koko pöytä näkee sen, kun voitat.",
   aboutSounds: "Jokaisen laatan ääni pöydässäsi. Vain sinä kuulet sen.",
@@ -73,6 +73,8 @@ export const fi = {
   playSample: "Toista näyte",
   soundOff: "Äänet pois päältä",
   turnOn: "Laita päälle",
+  playAgain: "Toista uudelleen",
+  effectsOff: "Pöytätehosteet ovat pois päältä",
 
   uniformTiles: "Näytä kaikki laatat samanlaisina",
   tableEffects: "Pöytätehosteet",

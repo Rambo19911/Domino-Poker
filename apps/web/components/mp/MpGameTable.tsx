@@ -16,6 +16,7 @@ import { Presence } from "../usePresence";
 import { WinnerGif } from "../WinnerGif";
 import { RulesDialog } from "../RulesDialog";
 import { ConnectionBanner } from "./ConnectionBanner";
+import { EndWindow } from "./EndWindow";
 import { MpPlayStage } from "./MpPlayStage";
 import { seatLabel } from "../../lib/mp/seatLabel";
 import { useTurnErrorToast } from "../../lib/mp/useTurnErrorToast";
@@ -77,21 +78,21 @@ export function MpGameTable({
         onSubmitMove={onSubmitMove}
         onShowRules={openRules}
         onShowExit={openExit}
-      />
+      >
+        <EndWindow open={table.phase === "gameEnd"}>
+          <MpGameEndDialog
+            audio={audio}
+            labels={t}
+            table={table}
+            coinsWon={view.coinsWon}
+            onClose={onLeaveFinishedGame}
+          />
+        </EndWindow>
+      </MpPlayStage>
 
       <div className="mpGameConnection">
         <ConnectionBanner status={view.connection} labels={t} />
       </div>
-
-      <Presence open={table.phase === "gameEnd"}>
-        <MpGameEndDialog
-          audio={audio}
-          labels={t}
-          table={table}
-          coinsWon={view.coinsWon}
-          onClose={onLeaveFinishedGame}
-        />
-      </Presence>
 
       <Presence open={showRulesDialog}>
         <RulesDialog audio={audio} labels={t} onClose={() => setShowRulesDialog(false)} />

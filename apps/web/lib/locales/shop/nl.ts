@@ -56,7 +56,7 @@ export const nl = {
   aboutBanners: "De bovenkant van je profielkaart.",
   aboutThemes: "De achtergrond van de lobby en de tafel. Alleen jij ziet het.",
   aboutEmblems: "In het midden van de tafel in kamers die jij host.",
-  aboutSlams: "Speelt af wanneer je een aas, troef of beslissende steen neerlegt. Alleen visueel.",
+  aboutSlams: "Verschijnt bij je sterkste stenen: azen, troeven en beslissende in Domino Poker; dubbele, blokkerende en winnende in Classic Domino. Puur visueel.",
   aboutLightning: "Elk potje is één van je stenen opgeladen. Speel hem en de hele tafel ziet een willekeurige steen van een tegenstander.",
   aboutVictories: "De hele tafel ziet het als je wint.",
   aboutSounds: "Het geluid van elke steen aan je tafel. Alleen jij hoort het.",
@@ -73,6 +73,8 @@ export const nl = {
   playSample: "Voorbeeld afspelen",
   soundOff: "Geluid staat uit",
   turnOn: "Aanzetten",
+  playAgain: "Opnieuw afspelen",
+  effectsOff: "Tafeleffecten staan uit",
 
   uniformTiles: "Alle stenen in dezelfde stijl",
   tableEffects: "Tafeleffecten",

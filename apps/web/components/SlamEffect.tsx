@@ -4,10 +4,9 @@ import { Component, useLayoutEffect, useRef, type RefObject } from "react";
 
 import type { TableMoment } from "../lib/audio/tableMoment";
 import { CATCH_UP_MS } from "../lib/audio/useTableSounds";
-import type { Point } from "../lib/slam/geometry";
 import { isThrown, SlamPlayer, type SlamCue, type TablePlay } from "../lib/slam/player";
 import { tableEvents } from "../lib/slam/tableEvents";
-import { stagePlaces, tableTiles } from "../lib/slam/tableTiles";
+import { stagePlaces, tableTiles, type Place } from "../lib/slam/tableTiles";
 import { screenShake, tableEffects } from "../lib/tableEffects";
 
 /**
@@ -16,7 +15,7 @@ import { screenShake, tableEffects } from "../lib/tableEffects";
  *
  * `moment`: what the table shows, null while it has not come yet; the same one its
  * sounds follow. `play`: the newest tile on it. `live`: the link that brings its
- * moves is up. `onCue` tells when each thing that happened is due on the screen: a
+ * moves is up. `roundWindow`: a round's points come in a window over the table. `onCue` tells when each thing that happened is due on the screen: a
  * tile as it hits the table, then the end of its trick, the round's points and the
  * winner. A table opens its windows and sounds its sounds then, and not before.
  */
@@ -24,11 +23,13 @@ export function SlamEffect({
   moment,
   play,
   live,
+  roundWindow = false,
   onCue
 }: {
   readonly moment: TableMoment | null;
   readonly play: TablePlay | null;
   readonly live: boolean;
+  readonly roundWindow?: boolean;
   readonly onCue: (cue: SlamCue) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -36,19 +37,21 @@ export function SlamEffect({
   const player = useSlamPlayer(canvas, flash, onCue);
   const seen = useRef<TableMoment | null>(null);
   const wasLive = useRef(live);
-  /** The tiles that were in the hands before the page last changed, and the middle of each. */
-  const hands = useRef<ReadonlyMap<HTMLElement, Point>>(new Map());
+  /** The tiles that were in the hands before the page last changed, and where each lay. */
+  const hands = useRef<ReadonlyMap<HTMLElement, Place>>(new Map());
 
   // At every drawing, and before it is seen: a moment already known has nothing between it and itself.
   useLayoutEffect(() => {
     const slams = player.current;
     if (live && !wasLive.current) slams?.send({ type: "back", until: performance.now() + CATCH_UP_MS });
     wasLive.current = live;
+    slams?.follow();
     if (moment === null || slams === null) return;
     const events = tableEvents(seen.current, moment);
     seen.current = moment;
     for (const event of events) {
-      if (event !== "play") slams.send({ type: event });
+      if (event === "roundEnd") slams.send({ type: event, noWindow: !roundWindow });
+      else if (event !== "play") slams.send({ type: event });
       else if (play !== null) slams.play({ ...play, from: leftFrom(hands.current) });
     }
   });
@@ -95,15 +98,15 @@ function useSlamPlayer(canvas: RefObject<HTMLCanvasElement | null>, flash: RefOb
   return player;
 }
 
-function handsOf(root: ParentNode): ReadonlyMap<HTMLElement, Point> {
+function handsOf(root: ParentNode): ReadonlyMap<HTMLElement, Place> {
   const table = tableTiles(root);
   if (table === null) return new Map();
-  const { centreOf } = stagePlaces(table.stage);
-  return new Map([...table.hand, ...table.others].map((tile) => [tile, centreOf(tile)]));
+  const { placeOf } = stagePlaces(table.stage);
+  return new Map([...table.hand, ...table.others].map((tile) => [tile, placeOf(tile)]));
 }
 
 /** Where the tile lay that is in no hand any more; null where nobody saw it there. */
-function leftFrom(hands: ReadonlyMap<HTMLElement, Point>): Point | null {
+function leftFrom(hands: ReadonlyMap<HTMLElement, Place>): Place | null {
   return [...hands].find(([tile]) => !tile.isConnected)?.[1] ?? null;
 }
 

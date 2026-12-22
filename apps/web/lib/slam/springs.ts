@@ -26,10 +26,17 @@ export function isStill({ x, y, turn, lift, vx, vy, vTurn, vLift }: Body): boole
   );
 }
 
+/** How hard a tile is drawn back to its place, and how soon it comes to rest there. */
+export interface Spring {
+  readonly stiff: number;
+  readonly damped: number;
+}
+const SPRING: Spring = { stiff: 210, damped: 15 };
+
 /** `dt` in seconds. */
-export function stepBody(body: Body, dt: number): void {
-  body.vx += (-210 * body.x - 15 * body.vx) * dt;
-  body.vy += (-210 * body.y - 15 * body.vy) * dt;
+export function stepBody(body: Body, dt: number, { stiff, damped }: Spring = SPRING): void {
+  body.vx += (-stiff * body.x - damped * body.vx) * dt;
+  body.vy += (-stiff * body.y - damped * body.vy) * dt;
   body.vTurn += (-190 * body.turn - 12 * body.vTurn) * dt;
   body.vLift += (-330 * body.lift - 17 * body.vLift) * dt;
   body.x += body.vx * dt;

@@ -56,7 +56,7 @@ export const es = {
   aboutBanners: "La parte superior de tu tarjeta de perfil.",
   aboutThemes: "El fondo del vestíbulo y de la mesa. Solo lo ves tú.",
   aboutEmblems: "En el centro de la mesa en las salas que crees.",
-  aboutSlams: "Se activa al jugar un as, un triunfo o una ficha decisiva. Solo estético.",
+  aboutSlams: "Se activa con tus fichas clave: ases, triunfos y fichas decisivas en Domino Poker; fichas dobles, de bloqueo y ganadoras en Classic Domino. Solo visual.",
   aboutLightning: "Una vez por partida, una de tus fichas se carga. Al jugarla, revela a toda la mesa una ficha al azar de un rival.",
   aboutVictories: "Toda la mesa lo ve cuando ganas.",
   aboutSounds: "El sonido de cada ficha en tu mesa. Solo lo oyes tú.",
@@ -73,6 +73,8 @@ export const es = {
   playSample: "Escuchar muestra",
   soundOff: "Sonido desactivado",
   turnOn: "Activar",
+  playAgain: "Ver de nuevo",
+  effectsOff: "Efectos de mesa desactivados",
 
   uniformTiles: "Fichas con el mismo aspecto",
   tableEffects: "Efectos de mesa",

@@ -56,7 +56,7 @@ export const lt = {
   aboutBanners: "Tavo profilio kortelės viršus.",
   aboutThemes: "Vestibiulio ir stalo fonas. Jį matai tik tu.",
   aboutEmblems: "Stalo viduryje tavo sukurtuose kambariuose.",
-  aboutSlams: "Suveikia, kai padedi tūzą, kozirį ar lemiamą kauliuką. Tik dėl vaizdo.",
+  aboutSlams: "Suveikia dedant svarbius kauliukus: Domino Poker – tūzus, kozirius ir lemiamus; Classic Domino – dublius, blokuojančius ir pergalingus. Tik vizualinis efektas.",
   aboutLightning: "Kartą per partiją vienas iš tavo kauliukų būna įkrautas. Padėk jį, ir visam stalui atsivers atsitiktinis varžovo kauliukas.",
   aboutVictories: "Kai laimi, tai mato visas stalas.",
   aboutSounds: "Kiekvieno kauliuko garsas prie tavo stalo. Jį girdi tik tu.",
@@ -73,6 +73,8 @@ export const lt = {
   playSample: "Paleisti pavyzdį",
   soundOff: "Garsas išjungtas",
   turnOn: "Įjungti",
+  playAgain: "Pakartoti",
+  effectsOff: "Stalo efektai išjungti",
 
   uniformTiles: "Vienoda visų kauliukų išvaizda",
   tableEffects: "Stalo efektai",

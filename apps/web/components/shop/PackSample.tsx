@@ -6,6 +6,7 @@ import { usePackSample } from "../../lib/audio/usePackSample";
 import type { ShopTexts } from "../../lib/store/texts";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { Button } from "../ui/Button";
+import { PlayIcon } from "./PlayIcon";
 
 export type SampleSound = Pick<AudioSettings, "effectsOn" | "turnEffectsOn">;
 
@@ -24,13 +25,5 @@ export function PackSample({ item, sound, text }: { readonly item: StoreItem | n
         <span>{text(sound.effectsOn ? "playSample" : "turnOn")}</span>
       </Button>
     </div>
-  );
-}
-
-function PlayIcon() {
-  return (
-    <svg className="shopPlayIcon" viewBox="0 0 12 12" aria-hidden="true">
-      <path d="M2.5 1.2v9.6L11 6Z" />
-    </svg>
   );
 }

@@ -114,6 +114,16 @@ describe("the effects of a table on the page", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("end when the table is drawn without the slammed tile, before anyone sees it", () => {
+    const { show } = open(mid);
+    show(next);
+    vi.advanceTimersByTime(600);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    document.querySelector(".playedTileWithLabel")!.remove();
+    show({ ...next });
+    expect([cues, vi.getTimerCount()]).toEqual([["landed"], 0]);
+  });
+
   it("listen to nothing any more once the table is closed", () => {
     const send = vi.spyOn(SlamPlayer.prototype, "send");
     open(mid).close();

@@ -56,7 +56,7 @@ export const et = {
   aboutBanners: "Sinu profiilikaardi ülaosa.",
   aboutThemes: "Ooteruumi ja laua taust. Seda näed ainult sina.",
   aboutEmblems: "Laua keskel sinu loodud tubades.",
-  aboutSlams: "Käivitub, kui paned lauale ässa, trumbi või otsustava kivi. Ainult visuaalne efekt.",
+  aboutSlams: "Käivitub, kui mängid tähtsa kivi: Domino Pokeris ässa, trumbi või otsustava kivi; Classic Dominos duubli, lukustava kivi või võidukivi. Ainult visuaalne.",
   aboutLightning: "Kord mängus on üks sinu kividest laetud. Kui selle mängid, paljastab see kogu lauale vastase juhusliku kivi.",
   aboutVictories: "Kogu laud näeb seda, kui võidad.",
   aboutSounds: "Iga kivi heli sinu laual. Seda kuuled ainult sina.",
@@ -73,6 +73,8 @@ export const et = {
   playSample: "Kuula näidist",
   soundOff: "Heli on väljas",
   turnOn: "Lülita sisse",
+  playAgain: "Esita uuesti",
+  effectsOff: "Lauaefektid on välja lülitatud",
 
   uniformTiles: "Näita kõiki kive ühtemoodi",
   tableEffects: "Lauaefektid",

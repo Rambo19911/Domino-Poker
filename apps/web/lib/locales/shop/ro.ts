@@ -56,7 +56,7 @@ export const ro = {
   aboutBanners: "Partea de sus a cardului tău de profil.",
   aboutThemes: "Fundalul lobby-ului și al mesei. Doar tu îl vezi.",
   aboutEmblems: "În mijlocul mesei, în camerele găzduite de tine.",
-  aboutSlams: "Se declanșează când pui jos un as, un atu sau o piesă decisivă. Doar efect vizual.",
+  aboutSlams: "Apare la piesele tale mari: ași, atuuri și piese decisive în Domino Poker; duble, piese de blocaj și câștigătoare în Classic Domino. Doar efect vizual.",
   aboutLightning: "O dată pe joc, o piesă de-a ta este încărcată. Dacă o joci, dezvăluie întregii mese o piesă aleatorie a unui adversar.",
   aboutVictories: "Se vede la toată masa când câștigi.",
   aboutSounds: "Sunetul fiecărei piese de la masa ta. Doar tu îl auzi.",
@@ -73,6 +73,8 @@ export const ro = {
   playSample: "Ascultă o mostră",
   soundOff: "Sunetul este oprit",
   turnOn: "Pornește",
+  playAgain: "Redă din nou",
+  effectsOff: "Efectele pe masă sunt dezactivate",
 
   uniformTiles: "Afișează toate piesele la fel",
   tableEffects: "Efecte pe masă",

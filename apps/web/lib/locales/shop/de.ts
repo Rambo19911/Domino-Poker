@@ -56,7 +56,7 @@ export const de = {
   aboutBanners: "Der obere Bereich deiner Profilkarte.",
   aboutThemes: "Der Hintergrund von Lobby und Tisch. Nur du siehst ihn.",
   aboutEmblems: "In der Tischmitte in Räumen, die du erstellst.",
-  aboutSlams: "Erscheint, wenn du ein Ass, einen Trumpf oder einen entscheidenden Stein legst. Rein optisch.",
+  aboutSlams: "Für große Züge: Asse, Trümpfe, entscheidende Steine (Domino Poker); Doppel-, Blockier- und Siegsteine (Classic Domino). Rein optisch.",
   aboutLightning: "Einmal pro Spiel ist ein Stein von dir aufgeladen. Spiele ihn und der ganze Tisch sieht einen zufälligen gegnerischen Stein.",
   aboutVictories: "Der ganze Tisch sieht es, wenn du gewinnst.",
   aboutSounds: "Der Klang jedes Steins an deinem Tisch. Nur du hörst ihn.",
@@ -73,6 +73,8 @@ export const de = {
   playSample: "Probehören",
   soundOff: "Ton ist aus",
   turnOn: "Einschalten",
+  playAgain: "Erneut abspielen",
+  effectsOff: "Tischeffekte sind aus",
 
   uniformTiles: "Alle Steine einheitlich anzeigen",
   tableEffects: "Tischeffekte",

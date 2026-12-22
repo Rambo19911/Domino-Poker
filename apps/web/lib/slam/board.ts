@@ -1,28 +1,64 @@
+import type { ReachedTile } from "./effects/slamFx";
 import { about, after, apply, NO_MOTION, undo, type Motion, type Point } from "./geometry";
 import type { SlamReach } from "./moment";
 import { Mover } from "./mover";
 import type { Pen } from "./particles";
-import { atRest, isSteady, isStill, pushCamera, steady, stepBody, stepCamera, viewOf, type Body } from "./springs";
-import { stagePlaces, type TableTiles } from "./tableTiles";
-import type { Pose } from "./throw";
+import { atRest, isSteady, isStill, pushCamera, steady, stepBody, stepCamera, viewOf, type Body, type Spring } from "./springs";
+import { stagePlaces, tilesOn, type Place, type TableTiles } from "./tableTiles";
+import type { Pose, Start } from "./throw";
 
 /** How much of a push the tiles of each place take. The player's own hand moves less than the others. */
-const REACH: Readonly<Record<SlamReach, { readonly trick: number; readonly hand: number; readonly others: number }>> = {
+interface Shares {
+  readonly trick: number;
+  readonly hand: number;
+  readonly others: number;
+}
+const REACH: Readonly<Record<SlamReach | "all", Shares>> = {
   trick: { trick: 1, hand: 0, others: 0 },
   trickAndHand: { trick: 1, hand: 0.6, others: 0 },
-  table: { trick: 1, hand: 0.6, others: 1 }
+  table: { trick: 1, hand: 0.6, others: 1 },
+  beside: { trick: 1, hand: 0, others: 0 },
+  line: { trick: 1, hand: 0, others: 0 },
+  all: { trick: 1, hand: 1, others: 1 }
 };
+/** This many tiles of a line are beside the slammed one. */
+const BESIDE = 2;
+/** Along a line a push goes from tile to tile, and each counts as this far from the one before: so it gets to the end of a long one. */
+const LINK = 30;
 const PHONE_SHAKE = 0.6;
 /** While it flies, the slammed tile is over everything a table shows, but under its buttons. */
 const OVER_THE_TABLE = "9";
-const TILE = { width: 80, height: 144, corner: 8 };
+/** What an effect's sizes are counted by. */
+const TILE_WIDTH = 80;
+/** How strongly a portal draws a tile in. */
+const PULL = 15_000;
+const UNLIT = 0.02;
+/** A tile this far from its place may lie under the slammed one. */
+const UNDER = 8;
+/** The darkness round a slammed tile: what is written there can still be read. */
+const DARKEST = 0.62;
 
 interface Tile {
   readonly mover: Mover;
   readonly body: Body;
+  place: Place;
   readonly inHand: boolean;
   /** How much of a push it takes. */
   readonly takes: number;
+  /** Its place in the row it lies in with the slammed tile, counted from that; 0: it is in none. */
+  readonly steps: number;
+  light: { readonly color: string; readonly seen: number } | null;
+  frozen: boolean;
+}
+
+/** A tile as a push finds it. */
+export interface PushedTile extends ReachedTile {
+  readonly x: number;
+  readonly y: number;
+  /** How far the push has to go to it. */
+  readonly way: number;
+  readonly takes: number;
+  readonly inHand: boolean;
 }
 
 /**
@@ -34,53 +70,95 @@ export class Board {
   private readonly slammed: Tile;
   /** All the tiles the slam may move, the slammed one first. */
   private readonly tiles: readonly Tile[];
+  /** The tiles it leaves alone; measured only once the table gets dark, which they do not. */
+  private spared: readonly Place[] | null = null;
   private readonly camera = steady();
   private readonly stage: Mover;
-  private readonly pressable: readonly Mover[];
-  private readonly raised: Mover | null;
+  private pressable: readonly Mover[];
+  /** What the slammed tile lies in: it is over the table only if they are, and over the next tile of its trick too. */
+  private readonly raised: readonly Mover[];
   /** What stands beside the slammed tile, such as its player's name: it comes with the tile. */
   private readonly beside: readonly Mover[];
   /** One unit in the stage's pixels, and one of those on the screen. */
   private readonly unit: number;
   private readonly zoom: number;
   private readonly middle: Point;
-  /** The standard trumps and aces are clear: in the air, everything under them would show through. */
-  private readonly clear: boolean;
+  private readonly placeOf: (element: HTMLElement) => Place;
+  /** How round the corners of its tiles are, in the stage's pixels. */
+  private readonly corner: number;
+  /** The standard trumps and aces are clear: in the air, and while others are drawn in under them, everything there would show through. */
+  private clear: boolean;
   private shaken = false;
+  private inAir = false;
+  /** How large the slammed tile is drawn in its throw. */
+  private size = 1;
+  /** How strongly the tiles are drawn in to the middle, 0 to 1. */
+  private pulled = 0;
 
   constructor(
-    private readonly table: TableTiles,
+    private table: TableTiles,
     landing: HTMLElement,
-    reach: SlamReach | null
+    reach: SlamReach | "all" | null
   ) {
     arrive(landing, table.stage);
-    const { box, zoom, centreOf } = stagePlaces(table.stage);
+    const { box, zoom, placeOf } = stagePlaces(table.stage);
     this.zoom = zoom;
-    const tilesOf = (elements: readonly HTMLElement[], takes: number, inHand = false): Tile[] =>
-      takes === 0 ? [] : elements.filter((element) => element !== landing).map((element) => ({ mover: new Mover(element, centreOf(element)), body: atRest(), inHand, takes }));
-    const share = reach === null ? { trick: 0, hand: 0, others: 0 } : REACH[reach];
-    this.slammed = { mover: new Mover(landing, centreOf(landing)), body: atRest(), inHand: false, takes: 0 };
-    this.tiles = [this.slammed, ...tilesOf(table.trick, share.trick), ...tilesOf(table.hand, share.hand, true), ...tilesOf(table.others, share.others)];
-    this.clear = getComputedStyle(landing).backgroundImage !== "none";
-    this.unit = landing.getBoundingClientRect().width / this.zoom / TILE.width || 1;
+    this.placeOf = placeOf;
+    this.slammed = tileAt(landing, placeOf(landing), 0);
+    this.tiles = [this.slammed, ...(reach === null ? [] : reached(table, landing, reach).map(({ element, takes, ...more }) => tileAt(element, placeOf(element), takes, more)))];
+    const { backgroundImage, borderTopLeftRadius } = getComputedStyle(landing);
+    this.clear = backgroundImage !== "none";
+    this.corner = Number.parseFloat(borderTopLeftRadius) || 0;
+    this.unit = shortSide(this.slammed.place) / TILE_WIDTH || 1;
     this.middle = { x: table.stage.offsetWidth / 2, y: table.stage.offsetHeight / 2 };
     this.stage = new Mover(table.stage, { x: box.left + box.width / 2, y: box.top + box.height / 2 });
-    this.pressable = (reach === null ? [] : table.pressable).map((element) => new Mover(element, centreOf(element)));
+    const moverOf = (element: HTMLElement): Mover => new Mover(element, placeOf(element).centre);
+    this.pressable = (reach === null ? [] : table.pressable).map(moverOf);
     // A tile that is not thrown needs none of this.
-    const layer = reach === null ? null : layerOf(landing, table.stage);
-    this.raised = layer === null ? null : new Mover(layer, centreOf(layer));
-    this.beside = layer === null || layer === landing ? [] : [...(landing.parentElement?.children ?? [])].filter((each): each is HTMLElement => each !== landing && each instanceof HTMLElement).map((each) => new Mover(each, centreOf(each)));
+    const layers = reach === null ? [] : layersOf(landing, table.stage);
+    this.raised = layers.map(moverOf);
+    this.beside = layers.length > 1 ? besides(landing).map(moverOf) : [];
   }
 
-  /** `at`, of the stage, from the slammed tile's place and in the effect's units. */
-  fromLanding(at: Point): Point {
-    const { centre } = this.slammed.mover;
-    return { x: (at.x - centre.x) / this.unit, y: (at.y - centre.y) / this.unit };
+  /** What `from` is, seen from the slammed tile's place and in the effect's units. A tile of a line lies there otherwise than it did in the hand. */
+  startAt(from: Place | null): Start {
+    if (from === null) return { x: 0, y: 0, turn: 0, size: 1 };
+    const { place } = this.slammed;
+    const at = this.fromLanding(from.centre);
+    if (this.slammed.mover.element.closest(".classicLine") === null) return { ...at, turn: 0, size: 1 };
+    return { ...at, turn: isLying(from) === isLying(place) ? 0 : 90, size: shortSide(from) / shortSide(place) };
+  }
+
+  /**
+   * The table was drawn anew: whatever was laid elsewhere is moved from there now.
+   * Tells how far the slammed tile's own place has slid, in the effect's units; null
+   * when nothing can be drawn about it any more: it is gone, or has another size or turn.
+   */
+  follow(): Point | null {
+    const { mover } = this.slammed;
+    const slid = mover.follow();
+    if (slid === null) return null;
+    this.slammed.place = { ...this.slammed.place, centre: mover.centre };
+    let moved = slid.x !== 0 || slid.y !== 0;
+    if (moved) arrive(mover.element, this.table.stage);
+    for (const tile of this.tiles.slice(1)) {
+      const by = tile.mover.follow();
+      if (by === null || (by.x === 0 && by.y === 0)) continue;
+      moved = true;
+      arrive(tile.mover.element, this.table.stage);
+      tile.place = { ...tile.place, centre: tile.mover.centre };
+    }
+    for (const button of this.pressable) button.follow();
+    this.lookAgain(moved);
+    return { x: slid.x / this.unit, y: slid.y / this.unit };
   }
 
   /** Holds the slammed tile in its throw. */
-  hold({ x, y, turn, lift }: Pose): void {
-    this.raised?.set("z-index", OVER_THE_TABLE);
+  hold({ x, y, turn, lift, size }: Pose): void {
+    this.inAir = true;
+    this.size = size;
+    for (const mover of this.raised) mover.set("z-index", OVER_THE_TABLE);
+    this.slammed.mover.set("z-index", OVER_THE_TABLE);
     for (const mover of this.beside) mover.set("opacity", "0");
     if (this.clear) this.slammed.mover.set("background-color", "var(--felt)");
     Object.assign(this.slammed.body, { ...atRest(), x, y, turn, lift });
@@ -89,44 +167,85 @@ export class Board {
 
   /** The slammed tile is down, with what is left of its fall. */
   land(): void {
+    this.inAir = false;
+    this.pulled = 0;
     for (const mover of this.beside) mover.putBack();
-    if (this.clear) this.slammed.mover.set("background-color", "");
     Object.assign(this.slammed.body, { ...atRest(), vLift: -3.2 });
   }
 
   /** The other tiles the slam reaches, with how far each is. */
-  around(): readonly { readonly push: (x: number, y: number, turn: number, lift: number) => void; readonly x: number; readonly y: number; readonly far: number; readonly takes: number }[] {
-    return this.tiles.slice(1).map(({ mover, body, takes }) => {
-      const { x, y } = this.fromLanding(mover.centre);
-      const push = (vx: number, vy: number, vTurn: number, vLift: number): void => {
-        body.vx += vx;
-        body.vy += vy;
-        body.vTurn += vTurn;
-        body.vLift += vLift;
+  around(): readonly PushedTile[] {
+    return this.tiles.slice(1).map((tile) => {
+      const { body, place, takes, inHand, steps } = tile;
+      const { x, y } = this.fromLanding(place.centre);
+      const far = Math.hypot(x, y);
+      return {
+        x, y, far, takes, inHand,
+        way: steps === 0 ? far : steps * LINK,
+        at: () => {
+          const now = this.fromLanding(tile.place.centre);
+          return { x: now.x + body.x, y: now.y + body.y - body.lift * 46 };
+        },
+        kick: (vx, vy, vTurn, vLift) => {
+          body.vx += vx;
+          body.vy += vy;
+          body.vTurn += vTurn;
+          body.vLift += vLift;
+        },
+        charge: (color, seen) => void (tile.light = { color, seen }),
+        freeze: () => void (tile.frozen = true),
+        thaw: () => void (tile.frozen = false)
       };
-      return { push, x, y, far: Math.hypot(x, y), takes };
     });
   }
 
-  shake(strength: number): void {
+  shake(strength: number, aside = 0): void {
     this.shaken ||= strength > 0;
-    pushCamera(this.camera, strength, 0, 1);
+    pushCamera(this.camera, strength, aside, 1);
+  }
+
+  tremble(strength: number): void {
+    this.shaken ||= strength > 0;
+    this.camera.trauma = Math.max(this.camera.trauma, strength);
+  }
+
+  pull(strength: number): void {
+    this.pulled = strength;
+  }
+
+  /** Every tile lies this many of the stage's pixels lower. */
+  sink(by: number): void {
+    for (const { body } of this.tiles) Object.assign(body, { ...atRest(), y: by / this.unit });
   }
 
   /** `dt` in seconds. */
-  step(dt: number): void {
-    for (const { body } of this.tiles) stepBody(body, dt);
+  step(dt: number, spring?: Spring): void {
+    for (const tile of this.tiles) {
+      if (tile === this.slammed && this.inAir) continue;
+      if (tile.frozen) {
+        Object.assign(tile.body, { vx: 0, vy: 0, vTurn: 0, vLift: 0 });
+        continue;
+      }
+      if (this.pulled > 0 && tile !== this.slammed) this.drawIn(tile, dt);
+      stepBody(tile.body, dt, spring);
+      if (tile.light !== null) tile.light = tile.light.seen < UNLIT ? null : { ...tile.light, seen: tile.light.seen * Math.exp(-dt * 3.2) };
+    }
     stepCamera(this.camera, dt);
   }
 
   get still(): boolean {
-    return isSteady(this.camera) && this.tiles.every(({ body }) => isStill(body));
+    return isSteady(this.camera) && this.tiles.every(({ body, light, frozen }) => isStill(body) && light === null && !frozen);
   }
 
   /** Puts every tile where it is `at` ms into the effect, and the view of the table with it. */
   show(at: number): void {
+    this.lookAgain();
     const view = this.view(at);
     for (const tile of this.tiles) this.draw(tile, view);
+    if (this.clear && !this.inAir && !this.tiles.some(({ body }) => Math.hypot(body.x, body.y) > UNDER)) {
+      this.clear = false;
+      this.slammed.mover.set("background-color", "");
+    }
     if (!this.shaken) return;
     this.stage.move(this.onScreen(view));
     // The whole stage moves, so what can be pressed is moved back.
@@ -140,33 +259,77 @@ export class Board {
     const angle = (turn * Math.PI) / 180;
     const [cos, sin] = [Math.cos(angle) * scale * density, Math.sin(angle) * scale * density];
     pen.setTransform(cos, sin, -sin, cos, (x - canvas.x) * density, (y - canvas.y) * density);
-    const landing = this.screenPoint(this.slammed.mover.centre);
+    const landing = this.landingOnScreen;
     pen.translate(landing.x, landing.y);
     pen.scale(this.unit * this.zoom, this.unit * this.zoom);
   }
 
-  /** Takes what is drawn off the slammed tile: the lights come out from under it, and its pips are always read. */
-  uncover(pen: Pen): void {
-    const { body, mover } = this.slammed;
-    if (!mover.element.isConnected) return;
+  /** What is on the screen, from the slammed tile's place and in the effect's units. */
+  edges({ left, top, right, bottom }: DOMRect): { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number } {
+    const [landing, size] = [this.landingOnScreen, this.unit * this.zoom];
+    return { left: (left - landing.x) / size, top: (top - landing.y) / size, right: (right - landing.x) / size, bottom: (bottom - landing.y) / size };
+  }
+
+  /** Darkens the table round the slammed tile, by `seen` of the darkest. No tile gets dark: they lie over it. */
+  shade(pen: Pen, seen: number, screen: DOMRect): void {
+    const { left, top, right, bottom } = this.edges(screen);
+    const corner = Math.hypot(Math.max(-left, right), Math.max(-top, bottom));
+    const dark = pen.createRadialGradient(0, 0, 0, 0, 0, corner);
+    dark.addColorStop(0.08, "rgb(5 2 12 / 0)");
+    dark.addColorStop(0.62, "rgb(5 2 12 / 1)");
+    pen.globalCompositeOperation = "source-over";
+    pen.globalAlpha = seen * DARKEST;
+    pen.fillStyle = dark;
+    pen.fillRect(-corner, -corner, 2 * corner, 2 * corner);
+    this.spared ??= this.measureSpared();
     pen.save();
-    pen.translate(body.x, body.y - body.lift * 46);
-    pen.rotate((body.turn * Math.PI) / 180);
-    pen.scale(1 + body.lift * 0.55, 1 + body.lift * 0.55);
     pen.globalCompositeOperation = "destination-out";
     pen.globalAlpha = 1;
-    pen.lineJoin = "round";
-    pen.lineWidth = 2 * TILE.corner;
-    const [width, height] = [TILE.width - 2 * TILE.corner, TILE.height - 2 * TILE.corner];
+    pen.fillStyle = "#000000";
     pen.beginPath();
-    pen.rect(-width / 2, -height / 2, width, height);
+    for (const { place, body } of this.tiles) this.outline(pen, place, body);
+    for (const place of this.spared) this.outline(pen, place);
     pen.fill();
-    pen.stroke();
+    pen.restore();
+  }
+
+  /** The light of the tiles that are lit up. */
+  lights(pen: Pen): void {
+    pen.save();
+    pen.globalCompositeOperation = "source-over";
+    pen.lineJoin = "round";
+    for (const { place, body, light } of this.tiles) {
+      if (light === null) continue;
+      pen.beginPath();
+      this.outline(pen, place, body);
+      pen.fillStyle = pen.strokeStyle = light.color;
+      for (const [width, seen] of [[26, 0.12], [14, 0.2], [5, 0.5]] as const) {
+        pen.globalAlpha = light.seen * seen;
+        pen.lineWidth = width;
+        pen.stroke();
+      }
+      pen.globalAlpha = light.seen * 0.42;
+      pen.fill();
+    }
+    pen.restore();
+  }
+
+  /** Takes what is drawn off the slammed tile: the lights come out from under it, and its pips are always read. */
+  uncover(pen: Pen): void {
+    const { body, mover, place } = this.slammed;
+    if (!mover.element.isConnected) return;
+    pen.save();
+    pen.globalCompositeOperation = "destination-out";
+    pen.globalAlpha = 1;
+    pen.fillStyle = "#000000";
+    pen.beginPath();
+    this.outline(pen, place, body, this.size);
+    pen.fill();
     pen.restore();
   }
 
   /** The slammed tile alone, sized about its middle. */
-  size(scale: number): void {
+  sizeOf(scale: number): void {
     const { mover } = this.slammed;
     mover.move(about(mover.centre, { ...NO_MOTION, scale }));
   }
@@ -179,12 +342,66 @@ export class Board {
   /** Everything is as the table drew it. */
   putBack(): void {
     for (const { mover } of this.tiles) mover.putBack();
-    for (const mover of [this.stage, ...this.pressable, ...this.beside, ...(this.raised === null ? [] : [this.raised])]) mover.putBack();
+    for (const mover of [this.stage, ...this.pressable, ...this.beside, ...this.raised]) mover.putBack();
   }
 
-  private draw({ mover, body, inHand }: Tile, view: Motion): void {
+  /** `at`, of the stage, from the slammed tile's place and in the effect's units. */
+  private fromLanding(at: Point): Point {
+    const { centre } = this.slammed.place;
+    return { x: (at.x - centre.x) / this.unit, y: (at.y - centre.y) / this.unit };
+  }
+
+  /** To the middle, and round it. */
+  private drawIn({ body, place, takes }: Tile, dt: number): void {
+    const at = this.fromLanding(place.centre);
+    const [x, y] = [-at.x - body.x, -at.y - body.y];
+    const far = Math.hypot(x, y);
+    // One that is there already is left alone.
+    if (far <= 90) return;
+    const force = PULL * takes * this.pulled * Math.exp(-far / 420) * dt;
+    body.vx += (x / far - (y / far) * 0.55) * force;
+    body.vy += (y / far + (x / far) * 0.55) * force;
+    body.vTurn += 900 * this.pulled * takes * Math.exp(-far / 400) * dt;
+    body.vLift += 5 * takes * Math.exp(-far / 400) * dt;
+  }
+
+  /** Adds a tile's shape to the pen's path, in the effect's units. */
+  private outline(pen: Pen, { centre, width, height }: Place, { x, y, turn, lift }: Body = atRest(), size = 1): void {
+    const at = this.fromLanding(centre);
+    const scale = ((1 + lift * 0.55) * size) / this.unit;
+    pen.save();
+    pen.translate(at.x + x, at.y + y - lift * 46);
+    pen.rotate((turn * Math.PI) / 180);
+    pen.scale(scale, scale);
+    pen.roundRect(-width / 2, -height / 2, width, height, this.corner);
+    pen.restore();
+  }
+
+  /** Something new can come on the table: the next tile, a round's result with its button, and the hands laid open. `moved`: what was there lies elsewhere. */
+  private lookAgain(moved = false): void {
+    const { stage } = this.table;
+    const { trick, pressable, others } = tilesOn(stage);
+    const known = new Set([...this.table.trick, ...this.table.pressable, ...this.table.others]);
+    const isNew = (element: HTMLElement): boolean => !known.has(element);
+    if (!moved && ![...trick, ...pressable, ...others].some(isNew)) return;
+    // They are measured as they lie, and not as the table shakes.
+    this.stage.putBack();
+    this.pressable = [...this.pressable, ...pressable.filter(isNew).map((element) => new Mover(element, this.placeOf(element).centre))];
+    for (const tile of trick.filter(isNew)) arrive(tile, stage);
+    this.table = { ...this.table, trick, pressable, others };
+    if (this.spared !== null) this.spared = this.measureSpared();
+  }
+
+  private measureSpared(): readonly Place[] {
+    const moved = new Set(this.tiles.map(({ mover }) => mover.element));
+    return [...this.table.trick, ...this.table.hand, ...this.table.others].filter((element) => !moved.has(element)).map(this.placeOf);
+  }
+
+  private draw(tile: Tile, view: Motion): void {
+    const { mover, body, inHand } = tile;
     const { x, y, turn, lift } = body;
-    const moved = about(mover.centre, { scale: 1 + lift * 0.55, turn, x: x * this.unit, y: (y - lift * 46) * this.unit });
+    const size = tile === this.slammed && this.inAir ? this.size : 1;
+    const moved = about(mover.centre, { scale: (1 + lift * 0.55) * size, turn, x: x * this.unit, y: (y - lift * 46) * this.unit });
     mover.move(inHand ? after(moved, view) : moved);
     // The higher the tile, the farther and the softer its shadow.
     if (lift > 0.02) mover.set("filter", `drop-shadow(${(lift * 10).toFixed(1)}px ${(lift * 52).toFixed(1)}px ${(lift * 46).toFixed(1)}px rgb(0 0 0 / ${(0.42 - Math.min(1, lift) * 0.14).toFixed(3)}))`);
@@ -207,10 +424,40 @@ export class Board {
     return { scale, turn, x: moved.x - turned.x, y: moved.y - turned.y };
   }
 
+  private get landingOnScreen(): Point {
+    return this.screenPoint(this.slammed.place.centre);
+  }
+
   private screenPoint({ x, y }: Point): Point {
     const { centre } = this.stage;
     return { x: centre.x + (x - this.middle.x) * this.zoom, y: centre.y + (y - this.middle.y) * this.zoom };
   }
+}
+
+/** The other tiles that a slam with this reach moves. */
+function reached(table: TableTiles, landing: HTMLElement, reach: SlamReach | "all"): readonly { readonly element: HTMLElement; readonly takes: number; readonly inHand: boolean; readonly steps: number }[] {
+  const nth = table.trick.indexOf(landing);
+  const inLine = landing.matches(".classicLineTile");
+  const shares = REACH[reach];
+  const row = table.trick
+    .map((element, at) => ({ element, takes: shares.trick, inHand: false, steps: Math.abs(at - nth) }))
+    .filter(({ steps }) => steps > 0 && (reach !== "beside" || steps <= BESIDE))
+    .map((tile) => (inLine ? tile : { ...tile, steps: 0 }));
+  const hand = table.hand.map((element) => ({ element, takes: shares.hand, inHand: true, steps: 0 }));
+  const others = table.others.map((element) => ({ element, takes: shares.others, inHand: false, steps: 0 }));
+  return [...row, ...hand, ...others].filter(({ takes }) => takes > 0);
+}
+
+/** What stands beside a tile in its own place on the table. */
+function besides(tile: HTMLElement): readonly HTMLElement[] {
+  return [...(tile.parentElement?.children ?? [])].filter((each): each is HTMLElement => each !== tile && each instanceof HTMLElement);
+}
+
+const shortSide = ({ width, height }: Place): number => Math.min(width, height);
+const isLying = ({ width, height }: Place): boolean => width > height;
+
+function tileAt(element: HTMLElement, place: Place, takes: number, more: Partial<Tile> = {}): Tile {
+  return { mover: new Mover(element, place.centre), body: atRest(), place, inHand: false, takes, steps: 0, light: null, frozen: false, ...more };
 }
 
 /** The tile is in its place now: what the table lets it come in with is over. */
@@ -222,9 +469,9 @@ function arrive(tile: HTMLElement, stage: HTMLElement): void {
   }
 }
 
-/** The part of the stage that holds `tile`. */
-function layerOf(tile: HTMLElement, stage: HTMLElement): HTMLElement | null {
-  let layer: HTMLElement | null = tile;
-  while (layer !== null && layer.parentElement !== stage) layer = layer.parentElement;
-  return layer;
+/** The parts of the stage that `tile` lies in, from the inside out. */
+function layersOf(tile: HTMLElement, stage: HTMLElement): readonly HTMLElement[] {
+  const layers: HTMLElement[] = [];
+  for (let layer = tile.parentElement; layer !== null && layer !== stage; layer = layer.parentElement) layers.push(layer);
+  return layers;
 }

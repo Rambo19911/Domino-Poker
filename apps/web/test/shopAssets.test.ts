@@ -170,6 +170,12 @@ const FILES: readonly ShopFile[] = [
   { file: "victory/leaf4.webp", maxKB: 180, size: [200, 75], alpha: true },
   { file: "victory/coin.webp", maxKB: 180, size: [256, 256], alpha: true },
   { file: "victory/coinback.webp", maxKB: 180, size: [256, 256], alpha: true },
+  { file: "slam/emerald-wave.webp", maxKB: 48, size: [328, 328], alpha: true },
+  { file: "slam/gold-sparks.webp", maxKB: 48, size: [328, 328], alpha: true },
+  { file: "slam/lightning.webp", maxKB: 48, size: [328, 328], alpha: true },
+  { file: "slam/frost.webp", maxKB: 48, size: [328, 328], alpha: true },
+  { file: "slam/phoenix.webp", maxKB: 48, size: [328, 328], alpha: true },
+  { file: "slam/nebula.webp", maxKB: 48, size: [328, 328], alpha: true },
   { file: "sound/chips-art.webp", maxKB: 24, size: [328, 328], alpha: true },
   { file: "sound/wood/domino_deal.mp3", maxKB: 40 },
   { file: "sound/wood/match_win.mp3", maxKB: 40 },
@@ -284,7 +290,7 @@ describe("shop files", () => {
 
 describe("shop art", () => {
   const KINDS_WITH_PICTURE: readonly StoreItemKind[] = [
-    "tile_back", "tile_material", "avatar_frame", "medallion", "banner", "bot_assistant"
+    "tile_back", "tile_material", "avatar_frame", "medallion", "banner", "slam_fx", "bot_assistant"
   ];
 
   it("has a file for every catalog item that is shown as a picture", () => {
@@ -304,6 +310,7 @@ describe("shop art", () => {
     ["frame.clockwork", "/assets/shop/frame/clockwork.webp"],
     ["mat.jade", "/assets/shop/material/jade.webp"],
     ["bot.sage.3", "/assets/shop/sage/3.webp"],
+    ["slam.gold-sparks", "/assets/shop/slam/gold-sparks.webp"],
     ["boss.warden", "/assets/shop/boss/warden.webp"],
     ["reward.back.master-vault", "/assets/shop/back/master-vault.svg"],
     ["reward.emblem.club-patron", "/assets/shop/emblem/club-patron.webp"]

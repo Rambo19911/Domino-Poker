@@ -1,8 +1,9 @@
 import { completeTrick, type DominoTile, type GameState } from "@domino-poker/core";
 
 import { playerLoadout, type MpGameTableView } from "../mp/gameTableView";
+import type { TableScene } from "../classic/scene";
 import type { SeatLooks } from "../seatLooks";
-import { slamMoment, type PokerTable } from "./moment";
+import { classicSlam, slamMoment, type PokerTable } from "./moment";
 import type { TablePlay } from "./player";
 
 /** The newest tile on a table against the computer; null before one is played. */
@@ -29,6 +30,19 @@ export function roomPlay(table: MpGameTableView): TablePlay | null {
     { seats, taker: whole ? (table.lastTrickWinnerSeatIndex ?? null) : null },
     newest === undefined ? undefined : playerLoadout(table, newest)?.slam
   );
+}
+
+/** The newest tile of a Classic Domino line; null before one is played, and where nobody here saw it go down. */
+export function classicPlay({ view, seats, verdict }: TableScene): TablePlay | null {
+  const { line, newest, passing } = view;
+  const tile = newest === null ? undefined : line[newest];
+  if (newest === null || tile === undefined) return null;
+  return {
+    effect: tile.seat === undefined ? undefined : seats[tile.seat].person.loadout?.slam,
+    moment: classicSlam({ double: tile.left === tile.right, passes: passing !== null, wins: verdict?.kind === "out" }),
+    nth: newest + 1,
+    of: line.length
+  };
 }
 
 function playOf(tiles: readonly DominoTile[], table: Omit<PokerTable, "trick">, effect: string | undefined): TablePlay | null {

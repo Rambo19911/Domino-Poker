@@ -55,7 +55,7 @@ export const en = {
   aboutBanners: "The top of your profile card.",
   aboutThemes: "The background of the lobby and the table. Only you see it.",
   aboutEmblems: "In the middle of the table in rooms you host.",
-  aboutSlams: "Plays when you put down an ace, a trump or a deciding tile. Looks only.",
+  aboutSlams: "Plays on your big tiles: aces, trumps and deciding tiles in Domino Poker; doubles, blocking and winning tiles in Classic Domino. Looks only.",
   aboutLightning: "Once per game one of your tiles is charged. Play it and it reveals a random opponent tile to the whole table.",
   aboutVictories: "The whole table sees it when you win.",
   aboutSounds: "The sound of every tile at your table. Only you hear it.",
@@ -72,6 +72,8 @@ export const en = {
   playSample: "Play sample",
   soundOff: "Sound is off",
   turnOn: "Turn on",
+  playAgain: "Play again",
+  effectsOff: "Table effects are off",
 
   uniformTiles: "Show all tiles the same",
   tableEffects: "Table effects",

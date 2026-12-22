@@ -523,6 +523,75 @@ test.describe("a sound pack", () => {
   }
 });
 
+test.describe("a slam", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } });
+  const WORDS = {
+    en: { tab: "Table", section: "Slams", again: "Play again", off: "Table effects are off" },
+    lv: { tab: "Galds", section: "Sitieni", again: "Atkārtot", off: "Galda efekti ir izslēgti" }
+  };
+  /** How long after a click each is at its height. */
+  const HEIGHT_MS = { "Emerald Wave": 850, "Golden Sparks": 750, "Frost Shatter": 900, "Phoenix Flame": 1050, "Nebula Portal": 1450 };
+  const scrolled = (dialog: Locator) => panel(dialog).evaluate((element) => element.scrollHeight - element.clientHeight);
+
+  for (const size of [...SIZES, { width: 320, height: 640 }, { width: 320, height: 568 }]) {
+    for (const language of ["en", "lv"] as const) {
+      test(`is played on a small table, again at each click, and is a still picture with the effects off (${size.width}x${size.height}, ${language})`, async ({ page }) => {
+        const words = WORDS[language];
+        const dialog = await openStore(page, size, { language });
+        const goThere = async () => {
+          await pickTab(dialog, words.tab);
+          await pickTab(dialog, words.section);
+        };
+        await goThere();
+        await expect(dialog.locator(".shopCard")).toHaveCount(6);
+        await expect(dialog.locator(".shopCardArt > img")).toHaveCount(5);
+        await expect(dialog).not.toContainText("Lightning");
+        for (const each of await dialog.locator(".shopCard").all()) await expect(each).toBeInViewport({ ratio: 1 });
+        const canvas = panel(dialog).locator("canvas");
+        await shoot(page, `slams-${language}`, size);
+
+        for (const [name, height] of Object.entries(HEIGHT_MS)) {
+          await card(dialog, name).click();
+          await expect(canvas).toHaveCount(1);
+          const again = panel(dialog).getByRole("button", { name: words.again });
+          await expect(again).toBeInViewport({ ratio: 1 });
+          await expect(panel(dialog).locator(".shopBuy")).toBeInViewport({ ratio: 1 });
+          expect(await cutOff(dialog)).toEqual([]);
+          expect(await scrolled(dialog)).toBeLessThanOrEqual(0);
+          const [small, button, buy] = await Promise.all([".shopPreview", ".shopSample button", ".shopBuy"].map((part) => panel(dialog).locator(part).evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)));
+          expect(button!.top >= small!.bottom || button!.left >= small!.right).toBe(true);
+          expect(buy!.top).toBeGreaterThanOrEqual(Math.max(small!.bottom, button!.bottom));
+          // It plays by itself, and is over; once is enough to wait for that.
+          await expect(canvas).toHaveAttribute("data-on", "");
+          if (name === "Golden Sparks") await expect(canvas).not.toHaveAttribute("data-on", { timeout: 10_000 });
+          await again.click();
+          await expect(canvas).toHaveAttribute("data-on", "");
+          // Nothing of it is drawn outside its table.
+          const [drawn, table] = await Promise.all([canvas.boundingBox(), panel(dialog).locator(".shopPreview").boundingBox()]);
+          expect(drawn).toEqual(table);
+          if (shots !== undefined) {
+            await page.waitForTimeout(height - 400);
+            await shoot(page, `slam-${name.split(" ")[0]!.toLowerCase()}-${language}`, size);
+          }
+        }
+
+        await page.evaluate(() => window.localStorage.setItem("domino-poker-table-effects", "off"));
+        await page.reload();
+        await enterStore(page);
+        await goThere();
+        await card(dialog, "Phoenix Flame").click();
+        await expect(panel(dialog)).toContainText(words.off);
+        await expect(panel(dialog).locator(".shopPreviewArt")).toHaveAttribute("src", "/assets/shop/slam/phoenix.webp");
+        await expect(canvas).toHaveCount(0);
+        await expect(panel(dialog).getByRole("button", { name: words.again })).toHaveCount(0);
+        expect(await cutOff(dialog)).toEqual([]);
+        expect(await scrolled(dialog)).toBeLessThanOrEqual(0);
+        await shoot(page, `slam-off-${language}`, size);
+      });
+    }
+  }
+});
+
 test.describe("the vault", () => {
   const TILES = getFullSet();
   const engraved = (level: (index: number) => number): string[] => TILES.flatMap((tile, index) => Array.from({ length: level(index) }, (_, at) => `vault.${tileKey(tile)}.${at + 1}`));

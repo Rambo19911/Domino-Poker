@@ -20,7 +20,7 @@ function open(options: Parameters<typeof setTable>[0] = {}) {
   document.body.append(flash, canvas);
   const cues: string[] = [];
   const player = new SlamPlayer(document.getElementById("room")!, { canvas, pen: pen.pen, flash }, ({ cue }) => cues.push(cue));
-  const play = (more: Partial<SlamPlay> = {}) => player.play({ effect: "slam.gold-sparks", moment: TRUMP, nth: options.trick ?? 1, from: { x: 600, y: 900 }, ...more });
+  const play = (more: Partial<SlamPlay> = {}) => player.play({ effect: "slam.gold-sparks", moment: TRUMP, nth: options.trick ?? 1, from: { centre: { x: 600, y: 900 }, width: 80, height: 144 }, ...more });
   return { player, play, canvas, flash, cues };
 }
 
@@ -127,6 +127,111 @@ describe("a slammed tile", () => {
   });
 });
 
+describe("a slam and the plain tile after it", () => {
+  /** On a computer each new tile moves the row 46 px to the left, and lies at its right end. */
+  const SLID = 46;
+  const PLAIN = { effect: null, moment: null, from: null };
+  /** The next tile comes on the table: the page draws it, and the player of the effects is told of it before anyone sees it. */
+  function next({ player, play }: ReturnType<typeof open>, by = SLID) {
+    const row = [...document.querySelectorAll<HTMLElement>("section [data-at]")];
+    for (const element of row) element.dataset.at = `${Number.parseFloat(element.dataset.at!) - by},500`;
+    const last = Number.parseFloat(row.at(-1)!.dataset.at!) + 92;
+    document.querySelector("section")!.insertAdjacentHTML("beforeend", `<div class="playedTileWithLabel"><span class="dominoTile" data-at="${last},500" data-tile="trick ${row.length + 1}"></span></div>`);
+    player.follow();
+    play({ ...PLAIN, nth: row.length + 1 });
+  }
+  const laid = (element: HTMLElement, offsetWidth: number, offsetHeight: number) => Object.defineProperties(element, { offsetWidth: { value: offsetWidth }, offsetHeight: { value: offsetHeight } });
+  /** Where a tile is seen, from left to right. */
+  const seenAt = (name: string): number => Number.parseFloat(tile(name).dataset.at!) + Number.parseFloat(tile(name).style.getPropertyValue("translate") || "0");
+
+  it("strikes at its own time in its new place, and gets there in one flight", () => {
+    const room = open({ trick: 2 });
+    room.play();
+    vi.advanceTimersByTime(300);
+    const before = seenAt("trick 2");
+    next(room);
+    expect(room.cues).toEqual([]);
+    expect(seenAt("trick 2")).toBeCloseTo(before, 1);
+    const way = watch(STRIKE_AT - 300 - 16, () => seenAt("trick 2"));
+    // It never jumps: no picture brings it much farther than the one before.
+    for (const [nth, x] of way.entries()) expect(Math.abs(x - (way[nth - 1] ?? before))).toBeLessThan(15);
+    vi.advanceTimersByTime(16);
+    expect(room.cues).toEqual(["landed", "landed"]);
+    expect(seenAt("trick 2")).toBeCloseTo(692 - SLID, 0);
+  });
+
+  it("has everything drawn about the tile's new place in the same picture, and goes on to its end", () => {
+    const room = open({ trick: 2 });
+    room.play({ moment: DECIDER });
+    vi.advanceTimersByTime(STRIKE_AT + 1000);
+    const [before = 0] = pen.middle();
+    expect(before).toBeCloseTo(692, 0);
+    pen.reset();
+    next(room);
+    expect(pen.middle()[0]).toBeCloseTo(before - SLID, 0);
+    expect(pen.drawn()).toBeGreaterThan(0);
+    expect(room.cues).toEqual(["landed", "landed"]);
+    expect(watch(160, () => room.canvas.dataset.on)).not.toContain(undefined);
+    vi.advanceTimersByTime(6000);
+    expect([room.canvas.dataset.on, vi.getTimerCount()]).toEqual([undefined, 0]);
+    expect(styles().filter((style) => style !== null && /translate|scale|rotate/.test(style))).toEqual([]);
+  });
+
+  it("gives the plain tile no knock of its own, and one again once the slam is over", () => {
+    const room = open({ trick: 1 });
+    room.play({ moment: ACE });
+    vi.advanceTimersByTime(STRIKE_AT + 100);
+    next(room);
+    expect(watch(200, () => tile("trick 2").style.getPropertyValue("scale")).filter((scale) => scale !== "")).toEqual([]);
+    vi.advanceTimersByTime(4000);
+    next(room);
+    vi.advanceTimersByTime(64);
+    expect(Number(tile("trick 3").style.getPropertyValue("scale"))).toBeCloseTo(0.96, 2);
+  });
+
+  it("is thrown though the plain tile came while the table still showed the trick before", () => {
+    const { player, play, cues } = open({ trick: 4 });
+    play({ nth: 1 });
+    vi.advanceTimersByTime(200);
+    play({ ...PLAIN, nth: 2 });
+    setTable({ trick: 2 });
+    player.follow();
+    vi.advanceTimersByTime(16 + 200);
+    expect(moved("trick 1")).toBeGreaterThan(0);
+    expect(cues).toEqual([]);
+    vi.advanceTimersByTime(STRIKE_AT);
+    expect(cues).toEqual(["landed", "landed"]);
+  });
+
+  it.each([
+    ["is gone", () => tile("trick 2").parentElement!.remove()],
+    ["has another size", () => laid(tile("trick 2"), 60, 108)],
+    ["is turned", () => laid(tile("trick 2"), 144, 80)]
+  ])("ends at once when its tile %s, and tells of its landing if it was still in the air", (_, change) => {
+    for (const at of [STRIKE_AT - 100, STRIKE_AT + 100]) {
+      const { player, play, cues, canvas } = open({ trick: 2 });
+      play();
+      vi.advanceTimersByTime(at);
+      change();
+      player.follow();
+      expect([cues, canvas.dataset.on, vi.getTimerCount()]).toEqual([["landed"], undefined, 0]);
+      expect(styles().filter((style) => style !== null && /translate/.test(style))).toEqual([]);
+    }
+  });
+
+  it("burns on over the next trick's first tile, which the table does not show yet", () => {
+    const { play, cues, canvas } = open({ trick: 4 });
+    play({ moment: DECIDER });
+    vi.advanceTimersByTime(STRIKE_AT + 200);
+    const lies = moved("trick 4");
+    play({ ...PLAIN, nth: 1 });
+    vi.advanceTimersByTime(48);
+    // Nothing takes it up in the air again.
+    expect(moved("trick 4")).toBeLessThan(lies + 5);
+    expect([cues, canvas.dataset.on]).toEqual([["landed"], ""]);
+  });
+});
+
 describe("how much a slam moves", () => {
   /** The farthest each tile gets from its place. */
   function farthest(moment: SlamMoment) {
@@ -188,6 +293,77 @@ describe("what a slam throws", () => {
   it("is a little dust for a tile without a slam", () => {
     expect(thrown({}, { effect: null })).toBe(14);
     expect(thrown({ phone: true }, { effect: null })).toBe(7);
+  });
+});
+
+describe("what an effect does to the tiles around", () => {
+  /** When it strikes: some hang in the air for longer. */
+  const strikes = (effect: string) => STRIKE_AT + ({ "slam.lightning": 60, "slam.phoenix": 40, "slam.nebula": 640 }[effect] ?? 0);
+
+  it.each(["slam.lightning", "slam.frost", "slam.phoenix", "slam.nebula"])("%s strikes after its own flight, and leaves nothing behind", (effect) => {
+    const { play, cues, canvas } = open({ trick: 3 });
+    const before = styles();
+    play({ effect, moment: DECIDER });
+    vi.advanceTimersByTime(strikes(effect) - 5);
+    expect(cues).toEqual([]);
+    vi.advanceTimersByTime(10);
+    expect(cues).toEqual(["landed"]);
+    vi.advanceTimersByTime(8000);
+    expect([styles(), canvas.dataset.on, vi.getTimerCount()]).toEqual([before, undefined, 0]);
+  });
+
+  it("the ice holds them where they are until it breaks, and lets them go then", () => {
+    screenShake.set(false);
+    const { play } = open({ trick: 2 });
+    play({ effect: "slam.frost" });
+    vi.advanceTimersByTime(STRIKE_AT);
+    expect(Math.max(...watch(740, () => moved("trick 1")))).toBe(0);
+    expect(Math.max(...watch(400, () => moved("trick 1")))).toBeGreaterThan(3);
+  });
+
+  it("the portal draws them in while its tile still hangs, and the player's hand less", () => {
+    screenShake.set(false);
+    const { play, cues } = open({ trick: 4 });
+    play({ effect: "slam.nebula" });
+    vi.advanceTimersByTime(198);
+    const seen = watch(900, () => ({ x: Number.parseFloat(tile("trick 1").style.getPropertyValue("translate") || "0"), hand: moved("hand 1") }));
+    expect(cues).toEqual([]);
+    // The tile it hangs over lies to the right of the other.
+    expect(Math.max(...seen.map(({ x }) => x))).toBeGreaterThan(5);
+    expect(Math.max(...seen.map(({ hand }) => hand))).toBeLessThan(Math.max(...seen.map(({ x }) => x)));
+  });
+});
+
+describe("a slam in a line", () => {
+  /** Five tiles on a phone's Classic table, `at` the place each has when the line has made room for them; the page still shows them elsewhere. */
+  function line() {
+    document.getElementById("room")!.innerHTML = `<div class="classicPhone" data-at="960,540"><div class="classicLine">${[0, 1, 2, 3, 4]
+      .map((nth) => `<span class="classicLineTile lying" data-tile="${nth}" data-at="10,10" style="left: ${200 + nth * 40}px; top: 500px; font-size: 20px;"></span>`)
+      .join("")}</div><button class="classicHandTile"><span class="classicTile" data-tile="mine" data-at="960,900"></span></button></div>`;
+  }
+  const push = (reach: "beside" | "line") => {
+    screenShake.set(false);
+    const { play } = open();
+    line();
+    play({ moment: { power: 1, shake: "none", reach }, nth: 1, of: 5, from: null });
+    vi.advanceTimersByTime(STRIKE_AT);
+    const seen = watch(1500, () => ["1", "2", "3", "4", "mine"].map(moved));
+    return ["1", "2", "3", "4", "mine"].map((_, nth) => {
+      const farthest = Math.max(...seen.map((now) => now[nth]!));
+      return { farthest, at: seen.findIndex((now) => now[nth]! > 0.05) };
+    });
+  };
+
+  it("goes through all of it, from the tile's end to the other, and not through the hand", () => {
+    const [first, second, third, fourth, mine] = push("line");
+    for (const each of [first!, second!, third!, fourth!]) expect(each.farthest).toBeGreaterThan(0.5);
+    expect(fourth!.farthest).toBeLessThan(first!.farthest);
+    expect([second!.at >= first!.at, third!.at >= second!.at, fourth!.at > first!.at]).toEqual([true, true, true]);
+    expect(mine!.farthest).toBe(0);
+  });
+
+  it("moves only the tiles beside a double", () => {
+    expect(push("beside").map(({ farthest }) => farthest > 0)).toEqual([true, true, false, false, false]);
   });
 });
 

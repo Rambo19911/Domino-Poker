@@ -1,0 +1,114 @@
+// @vitest-environment happy-dom
+import { STORE_CATALOG } from "@domino-poker/shared";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { StoreDialog } from "../../components/StoreDialog";
+import { getAppStrings } from "../../lib/i18n";
+import type { UsePlayerStore } from "../../lib/store/usePlayerStore";
+import { tableEffects } from "../../lib/tableEffects";
+import type { AudioSettings } from "../../lib/useAudioSettings";
+import { holdClock, stubPen, wantMotion } from "../slam/table";
+
+/** The slams in the store, played by the tables' own effects on a small table. */
+
+const store: UsePlayerStore = { status: "ready", owned: [], worn: { loadout: {}, public: {}, saved: true }, buying: null, load: async () => undefined, buy: async () => "bought", wear: async () => true };
+const audio = { play: vi.fn(), effectsOn: true, turnEffectsOn: vi.fn() } as unknown as AudioSettings;
+const labels = getAppStrings("en");
+const open = () =>
+  render(
+    <StoreDialog audio={audio} labels={labels} locale="en" initialTab="table" store={store} user={null} balance={null} isAuthed={false} onClose={vi.fn()} onRequireLogin={vi.fn()} onEarnCoins={vi.fn()} />
+  );
+const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+const click = (element: HTMLElement) => act(() => void fireEvent.click(element));
+const grid = () => document.querySelector<HTMLElement>('.shopGrid[data-kind="slam_fx"]')!;
+const pick = (name: string) => click(within(grid()).getByRole("button", { name: new RegExp(`^${name}`) }));
+const drawing = () => document.querySelector<HTMLCanvasElement>(".shopPreview .slamCanvas")?.dataset.on !== undefined;
+/** The tile that is slammed is up in the air. */
+const flying = () => Number(document.querySelectorAll<HTMLElement>(".slamStageTile .dominoTile")[2]!.style.getPropertyValue("scale") || 1) > 1.1;
+const still = () => document.querySelector(".shopPreview .shopPreviewArt")?.getAttribute("src");
+
+beforeEach(() => {
+  holdClock();
+  wantMotion(true);
+  stubPen();
+});
+
+afterEach(() => {
+  cleanup();
+  tableEffects.set(true);
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const showSlams = () => {
+  const view = open();
+  click(screen.getByRole("tab", { name: "Slams" }));
+  return view;
+};
+
+describe("the slams in the store", () => {
+  it("are five, cheapest first, after the plain knock, each a picture; the one that shows a tile is not among them", () => {
+    showSlams();
+    const cards = within(grid()).getAllByRole("button");
+    expect(cards.map((card) => card.querySelector("img")?.getAttribute("src"))).toEqual([
+      undefined,
+      ...["emerald-wave", "gold-sparks", "frost", "phoenix", "nebula"].map((name) => `/assets/shop/slam/${name}.webp`)
+    ]);
+    expect(STORE_CATALOG.find((item) => item.id === "slam.lightning")).toMatchObject({ hidden: true });
+  });
+
+  it("play once as they are picked, and again at each click, on one canvas", () => {
+    showSlams();
+    pick("Frost Shatter");
+    wait(330);
+    expect(flying()).toBe(true);
+    wait(370);
+    expect([flying(), drawing(), document.querySelectorAll("canvas").length]).toEqual([false, true, 1]);
+    wait(8000);
+    expect([drawing(), vi.getTimerCount()]).toEqual([false, 0]);
+    const again = screen.getByRole("button", { name: "Play again" });
+    click(again);
+    wait(700);
+    expect([flying(), drawing()]).toEqual([false, true]);
+    // From the start, in the middle of the one before.
+    click(again);
+    wait(330);
+    expect(flying()).toBe(true);
+  });
+
+  it("stop as another item is picked, and with the window", () => {
+    const view = showSlams();
+    pick("Phoenix Flame");
+    wait(700);
+    const before = document.querySelector("canvas")!;
+    pick("Emerald Wave");
+    expect([before.isConnected, document.querySelectorAll("canvas").length]).toEqual([false, 1]);
+    wait(330);
+    expect(flying()).toBe(true);
+    view.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("are a still picture that says why where the effects are turned off, until they are on", () => {
+    tableEffects.set(false);
+    showSlams();
+    pick("Nebula Portal");
+    expect(still()).toBe("/assets/shop/slam/nebula.webp");
+    expect(screen.getByText("Table effects are off")).toBeTruthy();
+    expect([screen.queryByRole("button", { name: "Play again" }), document.querySelector("canvas"), vi.getTimerCount()]).toEqual([null, null, 0]);
+    act(() => tableEffects.set(true));
+    expect(still()).toBeUndefined();
+    wait(1300);
+    expect(drawing()).toBe(true);
+  });
+
+  it("are the same still picture for who wants less motion", () => {
+    wantMotion(false);
+    showSlams();
+    pick("Golden Sparks");
+    expect(still()).toBe("/assets/shop/slam/gold-sparks.webp");
+    expect(screen.getByText("Table effects are off")).toBeTruthy();
+  });
+});

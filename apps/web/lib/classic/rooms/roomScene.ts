@@ -55,10 +55,15 @@ function turned<T>(four: Four<T>, you: Seat | null): Four<T> {
   return [four[roomSeat(0, you)], four[roomSeat(1, you)], four[roomSeat(2, you)], four[roomSeat(3, you)]];
 }
 
-/** The seat shown passing now, server time `at`: each pass for its pause, one after another. */
+/** The seat shown passing now, server time `at`: each pass for its pause, one after another */
 function passingAt(table: HeldTable, at: number): Seat | null {
   const index = Math.floor((at - table.passes.from) / CLASSIC_CONFIG.passPauseMs);
   return index < 0 ? null : (table.passes.seats[index] ?? null);
+}
+
+/** This device's time of the newest thing known: what the page's clock says, or when a move came that is newer than its last tick. A scene of before it would leave out the passes the move brought. */
+export function knownAt(table: HeldTable, now: number): number {
+  return Math.max(now, table.passes.from - table.offset);
 }
 
 function secondsUntil(time: number, at: number): number {
@@ -97,11 +102,13 @@ function lineView(table: HeldTable, result: RoundResult | null, passing: Seat | 
   const { view: game, you } = table;
   const shownAsPlayed = result === null || passing !== null;
   const line = result === null ? (game.phase as Playing).line : result.line;
+  const newest = lastPlayedAt(table.lastEnd, line.tiles.length);
   const turnSeat = passing ?? (game.phase.kind === "playing" ? game.phase.turn : null);
   return {
     line: line.tiles.map((tile) => (tile.seat === undefined ? tile : { ...tile, seat: tableSeat(tile.seat, you) })),
     first: line.first,
-    last: shownAsPlayed ? lastPlayedAt(table.lastEnd, line.tiles.length) : null,
+    last: shownAsPlayed ? newest : null,
+    newest,
     hands: turned(handsOf(table), you),
     open: !shownAsPlayed,
     turn: shownSeat(turnSeat, you),

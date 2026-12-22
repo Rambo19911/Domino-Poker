@@ -166,6 +166,18 @@
   .shopBody:has(> .shopPanel) {
     grid-template-columns: minmax(0, 1fr) 360px;
   }
+
+  /* A low window takes a little from the table, and nothing from the words and the buttons. */
+  .shopPreview[data-kind="slam_fx"] {
+    flex: 0 1 250px;
+    min-height: 180px;
+  }
+}
+
+@media (min-width: 481px) and (max-height: 740px) {
+  .shopPreview[data-kind="slam_fx"] {
+    --slam-zoom: 0.46;
+  }
 }
 
 .shopScroll,
@@ -1130,6 +1142,23 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     zoom: 0.42;
   }
 
+  /* A small table: wide enough for its tiles, and for what flies from under one of them. */
+  .shopPanel:has(> .shopPreview[data-kind="slam_fx"]) {
+    --slam-table: clamp(108px, 34vw, 132px);
+    --slam-zoom: 0.23;
+
+    grid-template-columns: var(--slam-table) minmax(0, 1fr);
+  }
+
+  .shopPreview[data-kind="slam_fx"] {
+    width: var(--slam-table);
+    min-height: 96px;
+  }
+
+  .shopPreview[data-kind="slam_fx"] .shopPreviewArt {
+    height: 88px;
+  }
+
   /* One tile, for its picture alone. */
   .shopPreview:is([data-kind="tile_back"], [data-kind="sound_pack"]) {
     background: none;
@@ -1302,5 +1331,33 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 @media (max-width: 389px) {
   .shopGrid[data-kind="bot_assistant"] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 360px) {
+  .shopPanel:has(> .shopPreview[data-kind="slam_fx"]) {
+    --slam-zoom: 0.2;
+  }
+
+  /* Beside the words there is no room for the button; under the small table there is. */
+  .shopPreview[data-kind="slam_fx"]:has(~ .shopSample button) {
+    grid-column: 1;
+    margin-bottom: 40px;
+  }
+
+  .shopPreview[data-kind="slam_fx"] ~ .shopSample:has(button) {
+    grid-area: 1 / 1 / 6 / 2;
+    align-self: end;
+    margin: 0;
+  }
+
+  .shopPreview[data-kind="slam_fx"] ~ .shopSample .uiButton {
+    flex: 1 1 auto;
+    gap: 6px;
+    min-width: 0;
+    padding: 0 6px;
+    font-size: 12px;
+    line-height: 14px;
+    white-space: normal;
   }
 }

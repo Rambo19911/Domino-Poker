@@ -17,6 +17,8 @@ export interface TableMoment {
   readonly countdown: number | null;
   /** Nothing has happened in the match yet: one who sees this moment first sees the match from its start. */
   readonly fromStart: boolean;
+  /** The table tells that nobody could go on, and the round is over with it. Only Classic Domino has it. */
+  readonly blocked?: boolean;
 }
 
 /** The end that sounds: the match's in place of its last round's, never both. */
@@ -63,7 +65,8 @@ export function classicMoment(scene: TableScene | null, { result, countdown, fro
     tricks: 0,
     over: overOf({ round: scene.verdict !== null, match: result, last: scene.lastRound }),
     countdown,
-    fromStart
+    fromStart,
+    blocked: scene.verdict !== null && scene.verdict.kind !== "out"
   };
 }
 

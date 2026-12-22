@@ -56,7 +56,7 @@ export const lv = {
   aboutBanners: "Tavas profila kartītes augšdaļa.",
   aboutThemes: "Lobija un galda fons. To redzi tikai tu.",
   aboutEmblems: "Galda vidū tevis izveidotajās istabās.",
-  aboutSlams: "Parādās, kad uzliec dūzi, trumpi vai izšķirošo kauliņu. Tikai vizuāls efekts.",
+  aboutSlams: "Parādās pie taviem lielajiem gājieniem: Domino Poker spēlē dūži, trumpji un izšķirošie kauliņi; Classic Domino dubultnieki, bloķējoši un uzvaras gājieni. Tikai vizuāls efekts.",
   aboutLightning: "Reizi spēlē viens no taviem kauliņiem ir uzlādēts. Izspēlē to, un tas visam galdam atklās nejaušu pretinieka kauliņu.",
   aboutVictories: "To redz viss galds, kad uzvari.",
   aboutSounds: "Katra kauliņa skaņa pie tava galda. To dzirdi tikai tu.",
@@ -73,6 +73,8 @@ export const lv = {
   playSample: "Atskaņot paraugu",
   soundOff: "Skaņa izslēgta",
   turnOn: "Ieslēgt",
+  playAgain: "Atkārtot",
+  effectsOff: "Galda efekti ir izslēgti",
 
   uniformTiles: "Rādīt visus kauliņus vienādus",
   tableEffects: "Galda efekti",

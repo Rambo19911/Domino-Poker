@@ -13,8 +13,12 @@ export interface SlamMoment {
 
 export type ScreenShake = "none" | "light" | "full" | "strong";
 
-/** Which tiles the slam moves: those of the trick, those of the player's own hand too, or all of the table's. */
-export type SlamReach = "trick" | "trickAndHand" | "table";
+/**
+ * Which tiles the slam moves. Domino Poker: those of the trick, those of the player's
+ * own hand too, or all of the table's. Classic Domino: those beside it in the line, or
+ * the whole line, in a wave from the end where the tile was put.
+ */
+export type SlamReach = "trick" | "trickAndHand" | "table" | "beside" | "line";
 
 /**
  * A Domino Poker table as a tile comes down on it. Only what everyone at the table
@@ -51,4 +55,20 @@ function isTopTrump(tile: DominoTile, trick: readonly DominoTile[]): boolean {
   if (tileEquals(tile, { side1: 0, side2: 0 }) || tileEquals(tile, { side1: 1, side2: 1 })) return true;
   const trumps = trick.filter(isTrump);
   return trumps.length > 0 && trumps.every((other) => trumpPriority(tile) < trumpPriority(other));
+}
+
+/** A Classic Domino table as a tile comes down on its line, as everyone at the table sees it then. */
+export interface ClassicTable {
+  readonly double: boolean;
+  /** The table shows that the next player has nothing to play. */
+  readonly passes: boolean;
+  /** The tile was its player's last. */
+  readonly wins: boolean;
+}
+
+/** Null: a plain tile, which has no slam. */
+export function classicSlam({ double, passes, wins }: ClassicTable): SlamMoment | null {
+  if (wins) return { power: 1.25, shake: "strong", reach: "line" };
+  if (passes) return { power: 0.75, shake: "light", reach: "line" };
+  return double ? { power: 0.4, shake: "none", reach: "beside" } : null;
 }

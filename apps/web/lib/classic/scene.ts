@@ -23,6 +23,8 @@ export interface TableView {
   readonly first: number;
   /** Index in `line` of the tile played last, lit while the round goes on; otherwise `null`. */
   readonly last: number | null;
+  /** Index in `line` of the tile played last, the one that ended the round too; `null` where nobody here saw it go down. */
+  readonly newest: number | null;
   readonly hands: Four<ShownHand>;
   /** Every hand face up: the round is over and its result is shown. */
   readonly open: boolean;
@@ -145,6 +147,24 @@ export interface TableScene {
   readonly onward: Onward;
   /** The turn's clock: whose it is and the seconds left; none while it does not run. */
   readonly clock: { readonly seat: Seat; readonly seconds: number } | null;
+}
+
+/**
+ * The table while the tile that ends the round is still in the air: it tells of the
+ * end once the tile is down. Who only watches sees no face of the hand at the bottom.
+ */
+export function beforeVerdict(scene: TableScene): TableScene {
+  const { verdict, view, totals, history, self } = scene;
+  if (verdict === null) return scene;
+  const [bottom, ...others] = view.hands;
+  const before = (seat: Seat): number => totals[seat] - (verdict.kind !== "blockedTie" && verdict.winner === seat ? verdict.gain : 0);
+  return {
+    ...scene,
+    verdict: null,
+    view: { ...view, open: false, hands: [self || typeof bottom === "number" ? bottom : bottom.length, ...others] },
+    totals: [before(0), before(1), before(2), before(3)],
+    history: history.slice(0, -1)
+  };
 }
 
 /** The seats' names, in the table's seats. */

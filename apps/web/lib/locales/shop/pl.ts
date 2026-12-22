@@ -56,7 +56,7 @@ export const pl = {
   aboutBanners: "Górna część Twojej karty profilu.",
   aboutThemes: "Tło lobby i stołu. Widzisz je tylko Ty.",
   aboutEmblems: "Na środku stołu w utworzonych przez Ciebie pokojach.",
-  aboutSlams: "Pojawia się, gdy zagrasz asa, atut lub decydującą kostkę. Efekt czysto wizualny.",
+  aboutSlams: "Pojawia się przy Twoich ważnych kostkach: asach, atutach i decydujących w Domino Poker; dubletach, blokujących i zwycięskich w Classic Domino. Tylko efekt wizualny.",
   aboutLightning: "Raz na grę jedna z Twoich kostek jest naładowana. Zagraj ją, aby odkryć całemu stołowi losową kostkę przeciwnika.",
   aboutVictories: "Gdy wygrasz, widzi to cały stół.",
   aboutSounds: "Dźwięk każdej kostki przy Twoim stole. Słyszysz go tylko Ty.",
@@ -73,6 +73,8 @@ export const pl = {
   playSample: "Odtwórz próbkę",
   soundOff: "Dźwięk wyłączony",
   turnOn: "Włącz",
+  playAgain: "Odtwórz ponownie",
+  effectsOff: "Efekty na stole są wyłączone",
 
   uniformTiles: "Jednakowy wygląd kostek",
   tableEffects: "Efekty na stole",

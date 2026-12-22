@@ -6,7 +6,7 @@ import type { End, Seat, Tile } from "@domino-poker/core/classic";
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { layoutLine } from "../../lib/classic/layoutLine";
 import { classicBotLooks, PLAIN_BOTS } from "../../lib/seatLooks";
-import { namesOf, type Place, type TableScene } from "../../lib/classic/scene";
+import { beforeVerdict, namesOf, type Place, type TableScene } from "../../lib/classic/scene";
 import { type SpAction, type SpMatch } from "../../lib/classic/spMatch";
 import { places as standingsOf, spScene } from "../../lib/classic/spView";
 import { verdictWords, type SeatNames } from "../../lib/classic/tableWords";
@@ -16,13 +16,16 @@ import type { TutorialPlayer } from "../../lib/classic/tutorial/experience";
 import { tutorialUsed } from "../../lib/classic/tutorial/firstMatch";
 import { useTutorial, type TableTutorial } from "../../lib/classic/tutorial/useTutorial";
 import { classicMoment } from "../../lib/audio/tableMoment";
-import { useTableSounds } from "../../lib/audio/useTableSounds";
+import { useCueSounds } from "../../lib/audio/useTableSounds";
+import { classicPlay } from "../../lib/slam/tablePlay";
+import { useLanding } from "../../lib/slam/useLanding";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { Dialog } from "../Dialog";
 import { ExitDialog, ExitIcon } from "../GameDialogs";
 import { IconButton } from "../ui/IconButton";
 import { Presence } from "../usePresence";
 import { WinnerGif } from "../WinnerGif";
+import { SlamEffect } from "../SlamEffect";
 import { ClassicHand, ClassicVerdict, HandBacks, TurnPill } from "./ClassicMySeat";
 import { ClassicLine } from "./ClassicLine";
 import { ClassicPanel } from "./ClassicPanel";
@@ -81,10 +84,12 @@ export function ClassicTable({
   const standings = standingsOf(match);
   // Decided once, as the match opens: the bots of the browser's first match, which may show the tutorial, stay plain to its end.
   const [bots] = useState(() => (tutorialUsed() ? classicBotLooks(match.settings.seed, match.settings.level) : PLAIN_BOTS));
-  const scene = spScene(match, me, bots);
+  const played = spScene(match, me, bots);
+  const [moment, play] = [classicMoment(played, { result: standings !== null, countdown: null, fromStart: true }), classicPlay(played)];
+  const { down, onCue } = useLanding(moment, play, useCueSounds(audio));
+  const scene = down ? played : beforeVerdict(played);
   // The first game's hints: for the match until its places are shown.
   const tutorial = useTutorial(standings === null ? scene : null, player);
-  useTableSounds(classicMoment(scene, { result: standings !== null, countdown: null, fromStart: true }), audio, true);
   const askToLeave = () => {
     audio.play("uiClick");
     if (standings === null) setLeaving(true);
@@ -101,6 +106,7 @@ export function ClassicTable({
       onExit={askToLeave}
       outside={
         <>
+          <SlamEffect moment={moment} play={play} live onCue={onCue} />
           <Presence open={leaving}>
             <ExitDialog audio={audio} labels={labels} onCancel={() => setLeaving(false)} onExit={onLeave} />
           </Presence>
