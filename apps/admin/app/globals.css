@@ -525,6 +525,11 @@ textarea {
   padding: 16px;
 }
 
+.phaseBox,
+.phaseBox + .alert {
+  margin-bottom: 14px;
+}
+
 .phaseBox p {
   margin: 6px 0 0;
   line-height: 1.45;

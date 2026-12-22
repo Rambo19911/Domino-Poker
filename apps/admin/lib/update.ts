@@ -111,9 +111,9 @@ export function learn(known: Known, answer: UpdateAnswer, at: number): Known {
   }
 }
 
-/** The server's clock now, from its last answer and this page's stopwatch. */
+/** The server's clock now, from its last answer and this page's stopwatch, which may have been read just before that. */
 export function serverTime(view: AdminUpdate, at: number, stopwatch: number): number {
-  return view.serverNow + stopwatch - at;
+  return view.serverNow + Math.max(0, stopwatch - at);
 }
 
 // ---- words ----
@@ -142,7 +142,7 @@ export function timeIn(timeZone: string, ms: number): string {
 }
 
 const RESTART_AT_ONCE = "Nobody is in a game now, so the server restarts at once, without a countdown.";
-const WHAT_A_RESTART_ENDS = "Games still running when the server restarts are cancelled, and their entry fees go back to the players.";
+const WHAT_A_RESTART_ENDS = "Games still running when the server restarts, and rooms still waiting for players, are cancelled and their entry fees go back.";
 
 export interface PhaseText {
   readonly title: string;
@@ -403,11 +403,11 @@ function cancelPlan(view: AdminUpdate): UpdatePlan {
 /** What comes between pressing "roll back" and the restart. */
 function beforeRollback(view: AdminUpdate, previous: string): readonly string[] {
   if (view.phase === "blocked") {
-    return [`A Weekly Challenge is in check-in or running, so ${previous} waits until it is over. Install now does not wait for it.`];
+    return [`A Weekly Challenge is in check-in or running, so ${previous} waits until it is over, unless you then press Install now.`];
   }
   return [
     view.phase === "countdown" ? `The countdown everyone sees goes on, and ends with ${previous}.` : shortCountdown(view),
-    "A Weekly Challenge that is in check-in or running is waited for. Install now does not wait for it."
+    `If a Weekly Challenge is in check-in or running, ${previous} waits until it is over, unless you then press Install now.`
   ];
 }
 
@@ -418,7 +418,7 @@ function rollbackPlan(view: AdminUpdate): UpdatePlan {
     title: `Roll back to ${previous}?`,
     warning: null,
     body: [
-      `${previous} takes the place of ${version} as an emergency.${pending === null ? "" : ` ${pending.version}, which waits now, is not installed.`}`,
+      `${previous} is installed again in place of ${version}, as an emergency.${pending === null ? "" : ` ${pending.version}, which waits now, is not installed.`}`,
       ...beforeRollback(view, previous),
       WHAT_A_RESTART_ENDS,
       `Accounts, coins and results stay as they are. To get ${version} back, deploy it again.`

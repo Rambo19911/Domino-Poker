@@ -15,7 +15,7 @@ export function ConfirmDialog({
   note = "",
   onNote,
   busy,
-  blocked = null,
+  blocked = false,
   error,
   onConfirm,
   onClose
@@ -24,13 +24,13 @@ export function ConfirmDialog({
   readonly note?: string;
   readonly onNote?: (note: string) => void;
   readonly busy: boolean;
-  /** Why the action cannot be confirmed any more, when that changed while the dialog was open. */
-  readonly blocked?: string | null;
+  /** The action cannot be confirmed any more: that changed while the dialog was open, and `error` says why. */
+  readonly blocked?: boolean;
   readonly error: string | null;
   readonly onConfirm: () => void;
   readonly onClose: () => void;
 }) {
-  const cannot = busy || blocked !== null || (plan.needsNote === true && note.trim() === "");
+  const cannot = busy || blocked || (plan.needsNote === true && note.trim() === "");
   return (
     <div className="modalBack">
       <div className="panel modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
@@ -45,7 +45,6 @@ export function ConfirmDialog({
             <textarea value={note} maxLength={500} rows={3} onChange={(event) => onNote?.(event.target.value)} />
           </label>
         ) : null}
-        {blocked === null ? null : <p className="error">{blocked}</p>}
         {error === null ? null : <p className="error">{error}</p>}
         <div className="btnRow">
           <button type="button" className="secondary" onClick={onClose} disabled={busy}>

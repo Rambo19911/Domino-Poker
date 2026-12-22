@@ -49,6 +49,7 @@ describe("what the page knows", () => {
     const away = learn(learn(known, { kind: "away" }, 3_100), { kind: "away" }, 6_100);
     expect(away).toEqual({ view: QUIET, at: 100, awaySince: 3_100, refused: null });
 
+    expect(learn(learn(NOTHING_KNOWN, { kind: "away" }, 0), { kind: "away" }, 5).awaySince).toBe(0);
     expect(learn(away, { kind: "view", view: IDLE }, 9_000)).toEqual({ view: IDLE, at: 9_000, awaySince: null, refused: null });
   });
 
@@ -62,6 +63,7 @@ describe("what the page knows", () => {
 
   it("reckons the server's time from its answer and the stopwatch", () => {
     expect(serverTime(IDLE, 1_000, 4_500)).toBe(NOW + 3_500);
+    expect(serverTime(IDLE, 1_000, 800)).toBe(NOW);
   });
 });
 
@@ -129,7 +131,7 @@ describe("the phase in plain words", () => {
     expect(phaseText(COUNTDOWN, NOW)).toEqual({
       title: "Everyone sees a countdown to 8.4",
       meaning: "No new game starts; the games that run can be finished.",
-      next: "At zero the server restarts, or sooner if everybody has finished. Games still running when the server restarts are cancelled, and their entry fees go back to the players.",
+      next: "At zero the server restarts, or sooner if everybody has finished. Games still running when the server restarts, and rooms still waiting for players, are cancelled and their entry fees go back.",
       tone: "busy"
     });
     expect(phaseText({ ...COUNTDOWN, forced: true }, NOW).meaning).toBe("An admin pressed Install now. No new game starts; the games that run can be finished.");
@@ -243,7 +245,7 @@ describe("the buttons", () => {
 });
 
 describe("what a dialog says before a button acts", () => {
-  const ENDS = "Games still running when the server restarts are cancelled, and their entry fees go back to the players.";
+  const ENDS = "Games still running when the server restarts, and rooms still waiting for players, are cancelled and their entry fees go back.";
 
   it("install now: the countdown, the games, the way back", () => {
     expect(planOf("force", QUIET)).toEqual({
@@ -287,19 +289,19 @@ describe("what a dialog says before a button acts", () => {
       title: "Roll back to 8.2?",
       warning: null,
       body: [
-        "8.2 takes the place of 8.3 as an emergency.",
+        "8.2 is installed again in place of 8.3, as an emergency.",
         "1 person is in a game. Everyone sees a 2 min countdown, and no new game starts from then on.",
-        "A Weekly Challenge that is in check-in or running is waited for. Install now does not wait for it.",
+        "If a Weekly Challenge is in check-in or running, 8.2 waits until it is over, unless you then press Install now.",
         ENDS,
         "Accounts, coins and results stay as they are. To get 8.3 back, deploy it again."
       ],
       confirm: "Roll back",
       danger: true
     });
-    expect(planOf("rollback", QUIET).body[0]).toBe("8.2 takes the place of 8.3 as an emergency. 8.4, which waits now, is not installed.");
+    expect(planOf("rollback", QUIET).body[0]).toBe("8.2 is installed again in place of 8.3, as an emergency. 8.4, which waits now, is not installed.");
     expect(planOf("rollback", COUNTDOWN).body[1]).toBe("The countdown everyone sees goes on, and ends with 8.2.");
     expect(planOf("rollback", BLOCKED).body.slice(1, 3)).toEqual([
-      "A Weekly Challenge is in check-in or running, so 8.2 waits until it is over. Install now does not wait for it.",
+      "A Weekly Challenge is in check-in or running, so 8.2 waits until it is over, unless you then press Install now.",
       ENDS
     ]);
   });

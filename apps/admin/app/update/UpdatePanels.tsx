@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import {
   awayText,
   boldParts,
@@ -7,6 +9,7 @@ import {
   filledSections,
   peopleText,
   phaseText,
+  planOf,
   refusalText,
   resultText,
   serverTime,
@@ -16,46 +19,81 @@ import {
   type Known,
   type NoteSections,
   type PhaseText,
-  type Release,
   type Said,
   type UpdateAction
 } from "@/lib/update";
+import type { SessionState } from "@/lib/updateSession";
+
+import { ConfirmDialog } from "../ConfirmDialog";
 
 /**
- * The update page's panels: what the page knows, drawn. They hold no state and
- * fetch nothing. `stopwatch` is the page's `performance.now()`; from it and the
+ * The update page: what it knows, drawn. Nothing here holds state or fetches. `stopwatch` is the page's `performance.now()`; from it and the
  * server's last answer comes every time that runs here.
  */
 
 const ACTIONS: readonly { readonly action: UpdateAction; readonly className: string }[] = [
   { action: "force", className: "" },
   { action: "cancel", className: "secondary" },
-  { action: "rollback", className: "danger" }
+  { action: "rollback", className: "secondary" }
 ];
 
 const AWAY = "The server does not answer now.";
 
-export function UpdateView({
-  known,
-  stopwatch,
-  onAction
-}: {
-  readonly known: Known;
+interface UpdateViewProps {
+  readonly state: SessionState;
   readonly stopwatch: number;
-  readonly onAction: (action: UpdateAction) => void;
-}) {
+  readonly onOpen: (action: UpdateAction) => void;
+  readonly onClose: () => void;
+  readonly onConfirm: () => void;
+}
+
+export function UpdateView(props: UpdateViewProps) {
+  const { view } = props.state.known;
+  return (
+    <div className="shell">
+      <div className="row">
+        <div>
+          <h1>Updates</h1>
+          <p className="muted">The release that waits, and what players see of it.{view === null ? "" : ` Times are ${view.timeZone}.`}</p>
+        </div>
+        <nav className="navlinks">
+          <Link href="/players">Players</Link>
+          <Link href="/bans">Bans</Link>
+          <Link href="/moderation">Moderation</Link>
+          <Link href="/analytics">Analytics</Link>
+          <Link href="/cup">Challenge</Link>
+          <Link href="/dashboard">Audit</Link>
+        </nav>
+      </div>
+      <KnownPanels known={props.state.known} stopwatch={props.stopwatch} onAction={props.onOpen} />
+      <ActionDialog {...props} />
+    </div>
+  );
+}
+
+/** The dialog of the button that was pressed. Its text follows the server's answers while it is open. */
+function ActionDialog({ state: { known, asked, busy, error }, stopwatch, onClose, onConfirm }: UpdateViewProps) {
+  const { view, at } = known;
+  if (asked === null || view === null) {
+    return null;
+  }
+  const { blocked } = buttonsOf(view, serverTime(view, at, stopwatch))[asked];
+  return <ConfirmDialog plan={planOf(asked, view)} busy={busy} blocked={blocked !== null} error={error ?? blocked} onConfirm={onConfirm} onClose={onClose} />;
+}
+
+function KnownPanels({ known, stopwatch, onAction }: { readonly known: Known; readonly stopwatch: number; readonly onAction: (action: UpdateAction) => void }) {
   const { view, awaySince, refused } = known;
   if (refused !== null) {
     return <p className="alert danger">{refusalText(refused)}</p>;
   }
   const away = awaySince === null ? null : awayText(view, stopwatch - awaySince);
   if (view === null) {
-    return away === null ? null : <PhaseBox text={away} />;
+    return away === null ? <p className="muted">Loading…</p> : <PhaseBox text={away} />;
   }
   return (
     <>
       <StatePanel view={view} now={serverTime(view, known.at, stopwatch)} away={away} onAction={onAction} />
-      <HistoryPanel history={view.history} timeZone={view.timeZone} />
+      <HistoryPanel view={view} />
     </>
   );
 }
@@ -73,35 +111,47 @@ function StatePanel({
   readonly onAction: (action: UpdateAction) => void;
 }) {
   const left = away === null ? timeLeft(view, now) : null;
-  const command = commandText(view, now);
-  const buttons = buttonsOf(view, now);
+  const result = view.lastResult === null ? null : resultText(view.lastResult, view);
+  const failed = result?.alarm === true;
   return (
     <div className="panel">
       <PhaseBox text={away ?? phaseText(view, now)} left={left} />
-      {command === null || away !== null ? null : <SaidBox said={command} />}
-      <div className="updateActions">
-        {ACTIONS.map(({ action, className }) => {
-          const { label, blocked } = buttons[action];
-          const reason = away === null ? blocked : AWAY;
-          return (
-            <div key={action}>
-              <button type="button" className={className} disabled={reason !== null} aria-describedby={`why-${action}`} onClick={() => onAction(action)}>
-                {label}
-              </button>
-              <span id={`why-${action}`} className="muted small">
-                {reason}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-      <Facts view={view} />
-      {view.lastResult === null ? null : (
-        <>
-          <h3>Last work of the updater</h3>
-          <SaidBox said={resultText(view.lastResult, view)} />
-        </>
-      )}
+      <SaidBox said={away === null ? commandText(view, now) : null} />
+      <SaidBox said={failed ? result : null} />
+      <Actions view={view} now={now} away={away !== null} onAction={onAction} />
+      <Facts view={view} result={failed ? null : result} />
+    </div>
+  );
+}
+
+function Actions({
+  view,
+  now,
+  away,
+  onAction
+}: {
+  readonly view: AdminUpdate;
+  readonly now: number;
+  readonly away: boolean;
+  readonly onAction: (action: UpdateAction) => void;
+}) {
+  const buttons = buttonsOf(view, now);
+  return (
+    <div className="updateActions">
+      {ACTIONS.map(({ action, className }) => {
+        const { label, blocked } = buttons[action];
+        const reason = away ? AWAY : blocked;
+        return (
+          <div key={action}>
+            <button type="button" className={className} disabled={reason !== null} aria-describedby={`why-${action}`} onClick={() => onAction(action)}>
+              {label}
+            </button>
+            <span id={`why-${action}`} className="muted small">
+              {reason}
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -129,8 +179,8 @@ function PhaseBox({ text, left = null }: { readonly text: PhaseText; readonly le
   );
 }
 
-function SaidBox({ said }: { readonly said: Said }) {
-  return (
+function SaidBox({ said }: { readonly said: Said | null }) {
+  return said === null ? null : (
     <div className={said.alarm ? "alert danger" : "alert"}>
       {said.text}
       {said.reason === null ? null : (
@@ -142,10 +192,10 @@ function SaidBox({ said }: { readonly said: Said }) {
   );
 }
 
-function Facts({ view }: { readonly view: AdminUpdate }) {
+function Facts({ view, result }: { readonly view: AdminUpdate; readonly result: Said | null }) {
   const { version, pending, activeHumans, timeZone } = view;
   return (
-    <dl className="kv updateFacts">
+    <dl className="kv">
       <dt>Running</dt>
       <dd>
         <strong>{version}</strong>
@@ -166,11 +216,19 @@ function Facts({ view }: { readonly view: AdminUpdate }) {
           <dd>{timeIn(timeZone, pending.firstPendingAt)}</dd>
         </>
       )}
+      {result === null ? null : (
+        <>
+          <dt>Last result</dt>
+          <dd>
+            {result.text} {result.reason}
+          </dd>
+        </>
+      )}
     </dl>
   );
 }
 
-function HistoryPanel({ history, timeZone }: { readonly history: readonly Release[]; readonly timeZone: string }) {
+function HistoryPanel({ view: { history, timeZone, version } }: { readonly view: AdminUpdate }) {
   return (
     <div className="panel">
       <h2>Releases</h2>
@@ -179,6 +237,8 @@ function HistoryPanel({ history, timeZone }: { readonly history: readonly Releas
         <details key={release.version} className="release" open={index === 0}>
           <summary>
             <span className="cupId">{release.version}</span>
+            {/* After a rollback the newest is not the one that runs. */}
+            {release.version === version ? <span className="badge state-running">Running</span> : null}
             <span className="muted small">
               {timeIn(timeZone, release.appliedAt)}
               {release.appliedWith === null ? "" : ` · came with ${release.appliedWith}`}
