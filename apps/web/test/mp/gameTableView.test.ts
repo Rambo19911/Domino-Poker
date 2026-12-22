@@ -158,6 +158,15 @@ describe("toGameTableView", () => {
     expect(view?.seats.map((s) => s.loadout)).toEqual([{ frame: "frame.gold-casino" }, undefined, undefined, undefined]);
   });
 
+  it.each([
+    ["a frame nobody sells", { frame: "../../evil", plate: "plate.gold" }, { plate: "plate.gold" }],
+    ["no object", "frame.gold-casino", undefined],
+    ["nothing", null, undefined]
+  ])("reads a look with %s without what it cannot know", (_, sent, read) => {
+    const view = toGameTableView(snapshot(), room([seat(0, { loadout: sent as never }), seat(1), seat(2), seat(3)]), "t1");
+    expect(view?.seats[0]?.loadout).toEqual(read);
+  });
+
   it("threads the seat rankBadge from RoomView to human seats; bots get undefined", () => {
     const view = toGameTableView(
       snapshot({

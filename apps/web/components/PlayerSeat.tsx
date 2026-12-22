@@ -2,12 +2,12 @@
 
 import { tileKey } from "@domino-poker/core";
 import type { DominoTile, GameState, Player } from "@domino-poker/core";
+import type { PublicLoadout } from "@domino-poker/shared";
 import type { CSSProperties } from "react";
 import type { AppStrings } from "../lib/i18n";
 import { DominoTileView, HiddenTile } from "./DominoTileView";
+import { PlayerAvatar, TABLE_AVATAR_SIZE } from "./PlayerAvatar";
 import { SeatStats } from "./SeatStats";
-
-const profileSize = 144;
 
 const seatLayout = {
   player1ProfileLeft: 80,
@@ -44,6 +44,7 @@ export function PlayerSeat({
   gameState,
   humanAvatarUrl = null,
   humanTitle = null,
+  loadout,
   isWinnerGlow,
   labels,
   onTileClick,
@@ -60,6 +61,8 @@ export function PlayerSeat({
   readonly gameState: GameState;
   readonly humanAvatarUrl?: string | null;
   readonly humanTitle?: string | null;
+  /** What the player in this seat wears. */
+  readonly loadout?: PublicLoadout | undefined;
   readonly isWinnerGlow: boolean;
   readonly labels: AppStrings;
   readonly onTileClick?: (tile: DominoTile) => void;
@@ -84,6 +87,7 @@ export function PlayerSeat({
         gameState={gameState}
         humanAvatarUrl={humanAvatarUrl}
         humanTitle={humanTitle}
+        loadout={loadout}
         isWinnerGlow={isWinnerGlow}
         labels={labels}
         onTileClick={onTileClick}
@@ -102,6 +106,7 @@ export function PlayerSeat({
   return (
     <AiSeat
       gameState={gameState}
+      loadout={loadout}
       isWinnerGlow={isWinnerGlow}
       labels={labels}
       player={player}
@@ -112,12 +117,14 @@ export function PlayerSeat({
 
 function AiSeat({
   gameState,
+  loadout,
   isWinnerGlow,
   labels,
   player,
   seatIndex
 }: {
   readonly gameState: GameState;
+  readonly loadout: PublicLoadout | undefined;
   readonly isWinnerGlow: boolean;
   readonly labels: AppStrings;
   readonly player: Player;
@@ -132,6 +139,7 @@ function AiSeat({
         player={player}
         playerIndex={seatIndex}
         gameState={gameState}
+        loadout={loadout}
         isWinnerGlow={isWinnerGlow}
         style={profileStyle}
       />
@@ -152,6 +160,7 @@ function HumanSeat({
   gameState,
   humanAvatarUrl,
   humanTitle,
+  loadout,
   isWinnerGlow,
   labels,
   onTileClick,
@@ -167,6 +176,7 @@ function HumanSeat({
   readonly gameState: GameState;
   readonly humanAvatarUrl: string | null;
   readonly humanTitle: string | null;
+  readonly loadout: PublicLoadout | undefined;
   readonly isWinnerGlow: boolean;
   readonly labels: AppStrings;
   readonly onTileClick: ((tile: DominoTile) => void) | undefined;
@@ -189,6 +199,7 @@ function HumanSeat({
         gameState={gameState}
         avatarUrl={humanAvatarUrl}
         title={humanTitle}
+        loadout={loadout}
         isWinnerGlow={isWinnerGlow}
         style={{ left: seatLayout.player0ProfileLeft, top: seatLayout.player0ProfileTop }}
       />
@@ -264,7 +275,7 @@ function HintButton({
       type="button"
       className={`hintButton ${computing ? "computing" : ""}`}
       style={{
-        left: seatLayout.player0ProfileLeft + profileSize - 40,
+        left: seatLayout.player0ProfileLeft + TABLE_AVATAR_SIZE - 40,
         top: seatLayout.player0ProfileTop - 8
       }}
       onClick={onUse}
@@ -361,6 +372,7 @@ function PlayerProfile({
   gameState,
   avatarUrl = null,
   title = null,
+  loadout,
   isWinnerGlow,
   style
 }: {
@@ -369,26 +381,22 @@ function PlayerProfile({
   readonly gameState: GameState;
   readonly avatarUrl?: string | null;
   readonly title?: string | null;
+  readonly loadout: PublicLoadout | undefined;
   readonly isWinnerGlow: boolean;
   readonly style: CSSProperties;
 }) {
-  const isActive = gameState.currentPlayerIndex === playerIndex;
-  const isDealer = gameState.dealerIndex === playerIndex;
   return (
-    <div
-      className={`playerProfile ${avatarUrl ? "hasAvatar" : ""} ${isActive ? "active" : ""} ${isDealer ? "dealer" : ""} ${
-        isWinnerGlow ? "winnerGlow" : ""
-      }`}
-      style={{ ...style, width: profileSize, height: profileSize }}
-    >
-      {avatarUrl ? (
-        <img className="profileAvatarImage" src={avatarUrl} alt="" aria-hidden="true" />
-      ) : null}
-      <div className="profileBottom">
-        <div className={`profileName ${isActive ? "activeName" : ""}`}>{player.name}</div>
-        {title ? <div className="profileTitle">{title}</div> : null}
-      </div>
-    </div>
+    <PlayerAvatar
+      place="table"
+      src={avatarUrl}
+      loadout={loadout}
+      name={player.name}
+      title={title}
+      isTurn={gameState.currentPlayerIndex === playerIndex}
+      isDealer={gameState.dealerIndex === playerIndex}
+      isWinner={isWinnerGlow}
+      style={{ ...style, width: TABLE_AVATAR_SIZE, height: TABLE_AVATAR_SIZE }}
+    />
   );
 }
 

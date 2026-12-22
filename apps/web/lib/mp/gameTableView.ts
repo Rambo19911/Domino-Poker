@@ -1,6 +1,6 @@
 import { canPlayTile, getStandings, isTrump, tileKey, trumpPriority } from "@domino-poker/core";
 import type { DominoTile, GameState, Player } from "@domino-poker/core";
-import type { PublicLoadout, RankBadgeId, RoomView, TitleId } from "@domino-poker/shared";
+import { publicLoadoutSchema, type PublicLoadout, type RankBadgeId, type RoomSeatView, type RoomView, type TitleId } from "@domino-poker/shared";
 
 import type { GameSnapshot } from "./clientView";
 
@@ -120,6 +120,16 @@ export function toVisualSeat(gameSeatIndex: number, viewerSeatIndex: number): Vi
   return (((gameSeatIndex - viewerSeatIndex) % 4) + 4) % 4 as VisualSeat;
 }
 
+const seatLook = publicLoadoutSchema.optional().catch(undefined);
+
+/**
+ * What the player in a room's seat wears, without what this version does not know.
+ * The room itself comes unchecked: every screen reads a seat's look through here.
+ */
+export function seatLoadout(seat: RoomSeatView): PublicLoadout | undefined {
+  return seatLook.parse(seat.loadout);
+}
+
 /**
  * Apvieno autoritatīvo spēles `snapshot` ar publisko `room` (displayId avots) un
  * pašreizējo `turnId` vienā attēlojamā galda skatā. Atgriež `undefined`, ja nav
@@ -148,7 +158,7 @@ export function toGameTableView(
     avatarBySeat.set(seat.index, seat.avatar);
     titleBySeat.set(seat.index, seat.title);
     rankBadgeBySeat.set(seat.index, seat.rankBadge);
-    loadoutBySeat.set(seat.index, seat.loadout);
+    loadoutBySeat.set(seat.index, seatLoadout(seat));
     if (seat.isHost) hostSeats.add(seat.index);
   }
 

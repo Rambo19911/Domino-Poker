@@ -12,9 +12,10 @@ import type {
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 import type { AppStrings } from "../../lib/i18n";
 import type { ConnectionStatus } from "../../lib/mp/clientView";
+import { seatLoadout } from "../../lib/mp/gameTableView";
 import { VolumeIcon, VolumeOffIcon } from "../AudioControls";
 import { RoomFeeChip } from "./RoomFeeChip";
-import { AvatarRankBadge } from "../AvatarRankBadge";
+import { PlayerAvatar } from "../PlayerAvatar";
 import { ExitIcon } from "../GameDialogs";
 import { HelpIcon } from "../RulesDialog";
 import { Button } from "../ui/Button";
@@ -439,18 +440,13 @@ function SeatCard({
   return (
     <article className={`mpSeatCard ${seat.kind === "empty" ? "isEmpty" : "isFilled"}`}>
       <span className="mpSeatIndex">{seat.index + 1}</span>
-      <span className="avatarBadgeWrap">
-        <div className="mpSeatAvatar" aria-hidden="true">
-          {seat.kind === "empty" ? (
-            "·"
-          ) : seat.avatar !== undefined ? (
-            <img src={avatarUrl(seat.avatar)} alt="" />
-          ) : (
-            displayName.slice(0, 1)
-          )}
-        </div>
-        <AvatarRankBadge badge={seat.rankBadge} />
-      </span>
+      <PlayerAvatar
+        place="waitingRoom"
+        src={seat.kind === "empty" || seat.avatar === undefined ? null : avatarUrl(seat.avatar)}
+        instead={seat.kind === "empty" ? "·" : displayName.slice(0, 1)}
+        loadout={seatLoadout(seat)}
+        rankBadge={seat.rankBadge}
+      />
       <div className="mpSeatInfo">
         <strong>{displayName}</strong>
         <span>

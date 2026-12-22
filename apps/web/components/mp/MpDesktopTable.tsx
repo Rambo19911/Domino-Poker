@@ -13,11 +13,11 @@ import { chestForPot } from "../../lib/mp/potChest";
 import type { StageContainLayout } from "../../lib/mp/desktopStage";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { AudioControls, VolumeIcon, VolumeOffIcon } from "../AudioControls";
-import { AvatarRankBadge } from "../AvatarRankBadge";
 import { CoinGif } from "../CoinGif";
 import { DominoTileView, HiddenTile } from "../DominoTileView";
 import { FlockText } from "../FlockText";
 import { ExitIcon } from "../GameDialogs";
+import { PlayerAvatar, TABLE_AVATAR_SIZE } from "../PlayerAvatar";
 import { HelpIcon } from "../RulesDialog";
 import { SeatStats } from "../SeatStats";
 import { IconButton } from "../ui/IconButton";
@@ -31,7 +31,6 @@ const HAND_SIZE = 7;
  * lai MP galds atkārtoti izmantotu **tieši to pašu izkārtojumu**. SP fails paliek
  * neskarts. Vizuālā vieta 0 = apakša (skatītājs), 1 = kreisā, 2 = augša, 3 = labā.
  */
-const profileSize = 144;
 const seatLayout = {
   player1ProfileLeft: 80,
   player1ProfileTop: 112,
@@ -389,36 +388,26 @@ function MpPlayerProfile({
   // Reģistrēta spēlētāja avatars + tituls plūst no servera (RoomSeatView); botiem/
   // anonīmiem — undefined. Tituls (TitleId) lokalizēts klientā; Lūzers NETIEK rādīts
   // sēdvietās (paliek tikai main-lobby profilā).
-  const avatarSrc = seat.avatar ? avatarUrl(seat.avatar) : null;
   return (
-    // Ietinējs nes sēdvietas pozīciju+izmēru un ir NEAPGRIEZTS, lai ranga badge pārplūst
-    // pāri apļa malai (top-right, kā lobby/waiting). Aplis paliek overflow:hidden avataram.
-    <div
-      className="playerProfileWrap"
-      style={{ ...getProfileStyle(seat.visualSeat), width: profileSize, height: profileSize }}
+    <PlayerAvatar
+      place="table"
+      src={seat.avatar ? avatarUrl(seat.avatar) : null}
+      loadout={seat.loadout}
+      rankBadge={seat.rankBadge}
+      name={
+        <>
+          {seat.isHost ? <span className="mpHostMark" aria-label={t.mpHost}>★</span> : null}
+          {seatLabel(seat.displayId, seat.isAI, seat.gameSeatIndex, t)}
+        </>
+      }
+      title={seat.title ? titleLabel(t, seat.title) : null}
+      status={seat.note || (isDisconnected ? t.mpDisconnected : undefined)}
+      isTurn={isActive}
+      isDealer={seat.isDealer}
+      style={{ ...getProfileStyle(seat.visualSeat), width: TABLE_AVATAR_SIZE, height: TABLE_AVATAR_SIZE }}
     >
-      <div
-        className={`playerProfile ${avatarSrc ? "hasAvatar" : ""} ${isActive ? "active" : ""} ${seat.isDealer ? "dealer" : ""}`}
-      >
-        {avatarSrc ? (
-          <img className="profileAvatarImage" src={avatarSrc} alt="" aria-hidden="true" />
-        ) : null}
-        <div className="profileBottom">
-          <div className={`profileName ${isActive ? "activeName" : ""}`}>
-            {seat.isHost ? <span className="mpHostMark" aria-label={t.mpHost}>★</span> : null}
-            {seatLabel(seat.displayId, seat.isAI, seat.gameSeatIndex, t)}
-          </div>
-          {seat.title ? <div className="profileTitle">{titleLabel(t, seat.title)}</div> : null}
-          {seat.note ? (
-            <div className="mpSeatStatus">{seat.note}</div>
-          ) : isDisconnected ? (
-            <div className="mpSeatStatus">{t.mpDisconnected}</div>
-          ) : null}
-        </div>
-      </div>
-      <AvatarRankBadge badge={seat.rankBadge} />
       <AutoPlayMark status={seat.status} />
-    </div>
+    </PlayerAvatar>
   );
 }
 

@@ -155,6 +155,12 @@ export function frameArt(id: string): FrameArt | undefined {
   return FRAMES.get(withoutReward(id));
 }
 
+/** A frame's picture for a width in pixels: every frame has a small file beside the large one. */
+export function framePath(id: string, width: number): string | undefined {
+  const large = frameArt(id) === undefined ? undefined : artPath(id);
+  return width >= 200 ? large : large?.replace(/\.webp$/, "-192.webp");
+}
+
 export function backColor(id: string): string | undefined {
   return BACK_COLORS.get(withoutReward(id));
 }

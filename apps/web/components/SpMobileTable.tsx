@@ -2,6 +2,7 @@
 
 import { calculateRoundScore, tileKey } from "@domino-poker/core";
 import type { DominoTile, GameState } from "@domino-poker/core";
+import type { PublicLoadout } from "@domino-poker/shared";
 
 import type { AppStrings } from "../lib/i18n";
 import { bidWonColor } from "../lib/mp/bidWon";
@@ -18,6 +19,7 @@ import { useMobileStageLayout } from "../lib/mobileStage";
 import { DominoTileView } from "./DominoTileView";
 import { ExitIcon } from "./GameDialogs";
 import { MobileRoundCount } from "./MobileRoundCount";
+import { PlayerAvatar } from "./PlayerAvatar";
 import { LOGO_SRC } from "../lib/site";
 
 type SpPlayer = GameState["players"][number];
@@ -35,6 +37,7 @@ export function SpMobileTable({
   labels: t,
   gameState,
   humanProfile,
+  humanLoadout,
   validTileKeys,
   recommendedTileKey = null,
   recommendedDeclaredNumber,
@@ -52,6 +55,7 @@ export function SpMobileTable({
     readonly avatarUrl: string | null;
     readonly title: string | null;
   };
+  readonly humanLoadout: PublicLoadout;
   readonly validTileKeys: ReadonlySet<string>;
   readonly recommendedTileKey?: string | null;
   /** A4: ieteiktais pieteiktais pips vedumam (rādīts uz ieteiktā kauliņa); undefined = nav. */
@@ -136,6 +140,7 @@ export function SpMobileTable({
             isDealer={gameState.dealerIndex === index}
             avatarUrl={index === 0 ? humanProfile.avatarUrl : null}
             title={index === 0 ? humanProfile.title : null}
+            loadout={index === 0 ? humanLoadout : undefined}
           />
         ))}
 
@@ -192,7 +197,8 @@ function SpmSeat({
   isActive,
   isDealer,
   avatarUrl,
-  title
+  title,
+  loadout
 }: {
   readonly labels: AppStrings;
   readonly player: SpPlayer;
@@ -201,6 +207,7 @@ function SpmSeat({
   readonly isDealer: boolean;
   readonly avatarUrl: string | null;
   readonly title: string | null;
+  readonly loadout: PublicLoadout | undefined;
 }) {
   const pos = MP_MOBILE_POS.seats[seatIndex];
   const hasBid = player.bid >= 0;
@@ -211,14 +218,16 @@ function SpmSeat({
 
   return (
     <>
-      <div
-        className={`mpmProfile ${avatarUrl ? "hasAvatar" : ""} ${isActive ? "active" : ""} ${isDealer ? "dealer" : ""}`}
+      <PlayerAvatar
+        place="phoneTable"
+        src={avatarUrl}
+        loadout={loadout}
+        title={title}
+        isTurn={isActive}
+        isDealer={isDealer}
+        label={player.name}
         style={centerBox(pos.profile, MP_MOBILE_SIZE.profilePx, 1)}
-        aria-label={player.name}
-      >
-        {avatarUrl ? <img className="mpmProfileAvatar" src={avatarUrl} alt="" aria-hidden="true" /> : null}
-        {title ? <span className="mpmProfileTitle">{title}</span> : null}
-      </div>
+      />
 
       <div
         className={`mpmBadge mpmBidWon ${bidWonState}`}

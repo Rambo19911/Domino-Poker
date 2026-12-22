@@ -28,6 +28,7 @@ import { tutorialPlayerOf } from "../lib/classic/tutorial/experience";
 import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
+import { LoadoutContext, NOTHING_WORN } from "../lib/store/LoadoutContext";
 import { usePlayerStore, type UsePlayerStore } from "../lib/store/usePlayerStore";
 import { reloadGate, type Place } from "../lib/pwa/reloadGate";
 import { readSessionStorage, writeSessionStorage } from "../lib/safeStorage";
@@ -202,7 +203,9 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   return (
     <UpdateContext.Provider value={updateView}>
       <UpdateBar stage={update.stage} locale={shellLocale.locale} onWhatsNew={openWhatsNew} />
-      <WhatsNewContext.Provider value={offerWhatsNew}>{drawn}</WhatsNewContext.Provider>
+      <WhatsNewContext.Provider value={offerWhatsNew}>
+        <LoadoutContext.Provider value={store.worn?.public ?? NOTHING_WORN}>{drawn}</LoadoutContext.Provider>
+      </WhatsNewContext.Provider>
     </UpdateContext.Provider>
   );
 }

@@ -52,3 +52,126 @@
   font-size: 13px;
   font-weight: 800;
 }
+
+/* The frame a player wears (components/PlayerAvatar.tsx). It is the circle's sibling: the
+   circle cuts off whatever leaves it. The circle shrinks into the frame's opening
+   (--frame-hole) and goes a pixel under its edge; the frame (--frame-size) may reach out
+   over the avatar's box. Both are parts of that box. A box of its own for the layers inside,
+   so a seat's numbers, drawn after it, stay over the frame. */
+.avatarFramed {
+  isolation: isolate;
+}
+
+.avatarFramed > .framedCircle {
+  position: absolute;
+  inset: calc((1 - var(--frame-hole)) * 50% - 1px);
+  width: auto;
+  height: auto;
+  border: 0;
+  box-shadow: none;
+}
+
+.frameImg {
+  position: absolute;
+  inset: calc((1 - var(--frame-size)) * 50%);
+  width: calc(var(--frame-size) * 100%);
+  height: calc(var(--frame-size) * 100%);
+  pointer-events: none;
+}
+
+/* The frame covers the circle's ring, so what the ring says goes along the frame's outline:
+   who deals has an edge, whose turn it is a glow, who took the trick a bright one. */
+.frameImg.dealer {
+  filter: drop-shadow(0 0 2px rgb(var(--primary-rgb) / 0.6));
+}
+
+.frameImg.turn {
+  filter: drop-shadow(0 0 2px var(--background)) drop-shadow(0 0 9px var(--background));
+}
+
+.frameImg.winner {
+  filter: drop-shadow(0 0 4px rgb(var(--primary-rgb) / 0.8)) drop-shadow(0 0 12px rgb(var(--primary-rgb) / 0.8));
+}
+
+/* As faded as the circle in it, and the words as they are inside the circle without a frame. */
+.frameImg.disconnected {
+  filter: grayscale(0.6);
+}
+
+.frameImg.turn.disconnected {
+  filter: grayscale(0.6) drop-shadow(0 0 2px var(--background)) drop-shadow(0 0 9px var(--background));
+}
+
+.frameImg.disconnected,
+.frameImg.disconnected + .nameLayer {
+  opacity: 0.5;
+}
+
+/* The name over a frame, exactly where it is without one: the box and the border are the
+   circle's own. Under the rank badge and the (A), which are at 3. */
+.nameLayer {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  box-sizing: border-box;
+  border: 2px solid transparent;
+  pointer-events: none;
+}
+
+.nameLayer .profileBottom {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A name's ground: it reaches out of the name's line and takes no room of its own. */
+.plate {
+  border: 1px solid rgb(var(--glass-highlight-rgb) / 0.15);
+  background: rgb(var(--shadow-rgb) / 0.6);
+  color: var(--white);
+}
+
+.plateBox {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: calc(100% + 18px);
+  margin: -1px -9px;
+  padding: 0 8px;
+  border-radius: 99px;
+  line-height: normal;
+}
+
+.plateBox .profileName {
+  color: inherit;
+}
+
+/* The one line under it, a title or a passing word in its place. */
+.nameLayer .profileTitle,
+.nameLayer .mpSeatStatus {
+  position: relative;
+  max-width: 124px;
+  margin-top: -4px;
+  overflow: hidden;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: rgb(var(--shadow-rgb) / 0.667);
+  font-size: 11px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The phone's circle has a wider border, and only the title on it. */
+.mpmProfileWrap > .nameLayer {
+  border-width: 5px;
+}
+
+.nameLayer .mpmProfileTitle {
+  right: auto;
+  bottom: 14px;
+  left: 50%;
+  max-width: 100%;
+  padding: 0 16px;
+  border-radius: 20px;
+  background: rgb(var(--shadow-rgb) / 0.667);
+  transform: translateX(-50%);
+}

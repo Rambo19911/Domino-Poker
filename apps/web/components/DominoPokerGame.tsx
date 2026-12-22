@@ -20,6 +20,7 @@ import type { SeatTuple } from "@domino-poker/engine";
 import { decideBid as botDecideBid, decideMove as botDecideMove } from "../lib/bot/botBridge";
 import type { BotBehaviorChoice, BotDifficulty } from "../lib/bot/difficulty";
 import { resolveAiMove, tryAdvance, type SimpleMove } from "../lib/bot/liveness";
+import { useLoadout } from "../lib/store/LoadoutContext";
 import { apiFetchOwned } from "../lib/store/storeApi";
 import type { SpGameResult } from "../lib/sp/spReward";
 import { AudioControls, VolumeIcon, VolumeOffIcon } from "./AudioControls";
@@ -102,6 +103,7 @@ export function DominoPokerGame({
   readonly onGameEnd?: (result: SpGameResult) => void;
   readonly onExitToLobby: () => void;
 }) {
+  const humanLoadout = useLoadout();
   const humanPlayerName = humanProfile.displayName.trim() || labels.you;
   const [gameState, setGameState] = useState<GameState>(() =>
     createNewGame({ numberOfRounds, playerName: humanPlayerName })
@@ -517,6 +519,7 @@ export function DominoPokerGame({
           labels={labels}
           gameState={gameState}
           humanProfile={humanProfile}
+          humanLoadout={humanLoadout}
           validTileKeys={validTileKeySet}
           recommendedTileKey={recommendedMove?.key ?? null}
           recommendedDeclaredNumber={recommendedMove?.declaredNumber}
@@ -567,6 +570,7 @@ export function DominoPokerGame({
             gameState={gameState}
             humanAvatarUrl={humanProfile.avatarUrl}
             humanTitle={humanProfile.title}
+            loadout={humanLoadout}
             labels={labels}
             player={gameState.players[0]}
             seatIndex={0}

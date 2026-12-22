@@ -17,12 +17,12 @@ import {
 } from "../../lib/mp/mobileLayout";
 import { formatTemplate, seatLabel } from "../../lib/mp/seatLabel";
 import { useMobileStageLayout } from "../../lib/mobileStage";
-import { AvatarRankBadge } from "../AvatarRankBadge";
 import { DominoTileView } from "../DominoTileView";
 import { FlockText } from "../FlockText";
 import { ExitIcon } from "../GameDialogs";
 import { MobilePot } from "../MobilePot";
 import { MobileRoundCount } from "../MobileRoundCount";
+import { PlayerAvatar } from "../PlayerAvatar";
 import { AutoPlayMark } from "./AutoPlayMark";
 
 /**
@@ -219,7 +219,6 @@ function MpmSeat({
   const isDisconnected = seat.connectionState === "disconnected" && !seat.isAI;
   const showTimer = seat.isActive && remainingSeconds !== undefined;
   const label = seatLabel(seat.displayId, seat.isAI, seat.gameSeatIndex, t);
-  const avatarSrc = seat.avatar ? avatarUrl(seat.avatar) : null;
   const hasBid = seat.bid >= 0;
   // Tekošā raunda punkti (kopsumma ir augšējā tabulā). Pirms solījuma — "–".
   const roundScore = hasBid ? calculateRoundScore({ bid: seat.bid, tricksWon: seat.tricksWon }) : null;
@@ -228,22 +227,21 @@ function MpmSeat({
 
   return (
     <>
-      {/* Aplis: reģistrēta spēlētāja avatars + tituls (overlay apakšā); citādi tukšs.
-          Ietinējs nes pozīciju un ir NEAPGRIEZTS, lai ranga badge pārplūst pāri malai. */}
-      <div
-        className={`mpmProfileWrap ${seat.visualSeat === 1 || seat.visualSeat === 3 ? "mpmSideSeat" : ""}`}
+      <PlayerAvatar
+        place="phoneTable"
+        src={seat.avatar ? avatarUrl(seat.avatar) : null}
+        loadout={seat.loadout}
+        rankBadge={seat.rankBadge}
+        title={seat.title ? titleLabel(t, seat.title) : null}
+        isTurn={isActive}
+        isDealer={seat.isDealer}
+        isAway={isDisconnected}
+        label={seat.note ? `${label}, ${seat.note}` : label}
+        wrapClass={seat.visualSeat === 1 || seat.visualSeat === 3 ? "mpmSideSeat" : undefined}
         style={centerBox(pos.profile, MP_MOBILE_SIZE.profilePx, 1)}
       >
-        <div
-          className={`mpmProfile ${avatarSrc ? "hasAvatar" : ""} ${isActive ? "active" : ""} ${seat.isDealer ? "dealer" : ""} ${isDisconnected ? "disconnected" : ""}`}
-          aria-label={seat.note ? `${label}, ${seat.note}` : label}
-        >
-          {avatarSrc ? <img className="mpmProfileAvatar" src={avatarSrc} alt="" aria-hidden="true" /> : null}
-          {seat.title ? <span className="mpmProfileTitle">{titleLabel(t, seat.title)}</span> : null}
-        </div>
-        <AvatarRankBadge badge={seat.rankBadge} />
         <AutoPlayMark status={seat.status} />
-      </div>
+      </PlayerAvatar>
 
       {/* Pieteiktie/paņemtie stiķi (bid/won). Aplis neitrāls; cipari maina krāsu. */}
       <div

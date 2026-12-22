@@ -37,6 +37,8 @@ const fake = vi.hoisted(() => ({
   spStart: vi.fn(),
   spComplete: vi.fn(),
   fetchOwned: vi.fn(),
+  /** What the server says the others see on the account. */
+  look: {} as { readonly frame?: string },
   /** The build's Classic Domino switch (NEXT_PUBLIC_CLASSIC_MODE). */
   classic: false,
   /** The connection's link changes. */
@@ -125,7 +127,7 @@ vi.mock("../lib/sp/spReward", () => ({ apiSpStart: fake.spStart, apiSpComplete: 
 /** An account that has never chosen what to wear, and whose choice is saved. */
 vi.mock("../lib/store/storeApi", () => ({
   apiFetchOwned: fake.fetchOwned,
-  apiFetchLoadout: async () => ({ ok: true, data: { loadout: {}, public: {}, saved: false } }),
+  apiFetchLoadout: async () => ({ ok: true, data: { loadout: {}, public: fake.look, saved: false } }),
   apiSaveLoadout: async (_token: string, loadout: unknown) => ({ ok: true, data: { loadout, public: {}, saved: true } })
 }));
 
@@ -187,6 +189,7 @@ vi.mock("../components/MultiplayerLobby", () => ({
 }));
 vi.mock("../components/DominoPokerGame", () => ({
   DominoPokerGame: (props: Props) => {
+    const look = useLoadout();
     const profile = props.humanProfile as { displayName: string; avatarUrl: string | null; title: string | null };
     const finish = (placement: number) => call(props, "onGameEnd", { placement, bidMet: 0, bidExceeded: 0, bidMissed: 0 });
     return (
@@ -201,6 +204,7 @@ vi.mock("../components/DominoPokerGame", () => ({
         data-title={String(profile.title)}
         data-avatar={String(profile.avatarUrl !== null)}
         data-authed={String(props.isAuthed)}
+        data-frame={String(look.frame)}
       >
         <button
           type="button"
@@ -235,6 +239,7 @@ import { AppShell } from "../components/AppShell";
 import { reloadGate } from "../lib/pwa/reloadGate";
 import { titleLabel } from "../lib/auth/titleLabel";
 import { getAppStrings } from "../lib/i18n";
+import { useLoadout } from "../lib/store/LoadoutContext";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
 
 const en = getAppStrings("en");
@@ -291,6 +296,7 @@ async function mount(auth: FakeAuth = GUEST) {
 
 beforeEach(() => {
   fake.classic = false;
+  fake.look = {};
   window.localStorage.clear();
   window.sessionStorage.clear();
   window.history.replaceState(null, "", "/");
@@ -371,6 +377,15 @@ describe("which screen the shell shows", () => {
     expect(game.dataset.avatar).toBe("true");
     expect(game.dataset.authed).toBe("true");
     expect(game.dataset.title).toBe(titleLabel(en, "student"));
+  });
+
+  it("tells the game what the others see on a signed-in player, and nothing of a guest", async () => {
+    fake.look = { frame: "frame.gold-casino" };
+    const { become } = await mount(SIGNED_IN);
+    await press("play");
+    expect((await screen.findByTestId("screen")).dataset.frame).toBe("frame.gold-casino");
+    await become(GUEST);
+    expect(shown().dataset.frame).toBe("undefined");
   });
 
   it("gives a signed-in player without stats yet the first title", async () => {
