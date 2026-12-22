@@ -105,6 +105,12 @@ describe("a multiplayer room while starts are held", () => {
     expect(screen.getByRole("alert").textContent).toBe(LATER);
   });
 
+  it("explains a room refused in the moment the server stops", () => {
+    const game = mount("mp", true);
+    game.emit({ type: "ERROR", code: "FORBIDDEN", message: "The server is restarting." });
+    expect(screen.getByRole("alert").textContent).toBe(LATER);
+  });
+
   it("leaves a refusal of anything else as it is", () => {
     const game = mount("mp", true);
     game.emit({ type: "ERROR", code: "ROOM_FULL", message: "Room is full." });
@@ -156,6 +162,12 @@ describe("a Classic room while starts are held", () => {
     if (see !== null) fireEvent.click(see);
     expect(button("Play again")).toHaveProperty("disabled", true);
     expect(screen.getByText(LATER)).toBeTruthy();
+  });
+
+  it("words a room refused in the list, which has no room to name", () => {
+    const game = mount("classic", true);
+    game.emit({ type: "CLASSIC_ERROR", code: "wrong_state" });
+    expect(screen.getByRole("dialog").textContent).toContain(LATER);
   });
 
   it("asks about an update after a refusal, and words a refused start by it", () => {

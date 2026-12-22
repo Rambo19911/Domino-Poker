@@ -182,7 +182,8 @@ describe("a room the server no longer has", () => {
 
   it("is told by the server's own word before it goes down", () => {
     const player = connect();
-    player.play(paid(inGame), table, { type: "ROOM_LEFT", roomId, reason: "update" });
+    player.play(paid(inGame), table, { type: "WALLET_UPDATED", balance: 9_000 }, { type: "ROOM_LEFT", roomId, reason: "update" });
+    expect(player.view().wallet?.balance).toBe(9_000);
     expect(player.view().roomLost).toEqual({ cause: "update", paid: true });
     player.restart(1012);
     expect(player.view().roomLost).toEqual({ cause: "update", paid: true });
