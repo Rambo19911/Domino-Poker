@@ -40,10 +40,10 @@ afterEach(() => {
 describe.each([
   ["desktop", false, ".playerProfileWrap"],
   ["phone", true, ".mpmProfileWrap"]
-])("the eye of The Sage at a seat that used hints this round: %s", (_name, portrait, circle) => {
-  it("shows the count at that seat's circle, the viewer's own too, and says it in words", () => {
+])("the bulb of The Sage at a seat that used hints this round: %s", (_name, portrait, circle) => {
+  it("shows the count at that seat's circle and says it in words", () => {
     phone.portrait = portrait;
-    const { container } = render(stage(tableWith({ 0: 1, 2: 3 })));
+    const { container } = render(stage(tableWith({ 1: 1, 2: 3 })));
     expect(marks(container).map((mark) => mark.textContent).sort()).toEqual(["1", "3"]);
     expect(marks(container).every((mark) => mark.closest(circle) !== null)).toBe(true);
     expect(marks(container).map((mark) => mark.getAttribute("aria-label")).sort()).toEqual([
@@ -51,6 +51,11 @@ describe.each([
       "Used The Sage 3 times this round"
     ]);
     expect(marks(container).every((mark) => mark.getAttribute("role") === "img")).toBe(true);
+  });
+
+  it("is not at the player's own seat: the hint button there tells how many are left", () => {
+    phone.portrait = portrait;
+    expect(marks(render(stage(tableWith({ 0: 2 }))).container)).toEqual([]);
   });
 
   it("is not there while nobody has used one, nor at a table that does not say", () => {
@@ -87,7 +92,7 @@ describe.each([
 });
 
 it("says the count in the player's language", () => {
-  const { container } = render(stage(tableWith({ 0: 2 }), "lv"));
+  const { container } = render(stage(tableWith({ 1: 2 }), "lv"));
   const words = marks(container)[0]?.getAttribute("aria-label") ?? "";
   expect(words).toContain("The Sage");
   expect(words).toContain("2");

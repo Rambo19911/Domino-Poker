@@ -176,66 +176,67 @@
   transform: translateX(-50%);
 }
 
-/* The eye of The Sage with the hints a player used this round (components/mp/SageMark.tsx).
+/* The bulb of The Sage with the hints a player used this round on it (components/mp/SageMark.tsx).
    On a desktop it stands between the rank badge and the name: any lower and a long name
-   would run under it. A dark ground, so it reads on a light picture as well. */
+   would run under it. Lit, with a dark edge, so it reads on a light picture as well. */
 .sageMark {
   position: absolute;
   top: 33%;
   left: 74%;
   z-index: 3;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  width: 28px;
-  height: 44px;
-  padding-top: 2px;
-  border: 1.5px solid var(--primary);
-  border-radius: 14px;
-  background: rgb(var(--overlay-rgb) / 0.94);
-  color: var(--white);
-  font-size: 18px;
-  font-weight: 600;
+  width: 34px;
+  height: 42px;
+  color: var(--on-primary);
+  font-size: 19px;
   line-height: 1;
   pointer-events: none;
 }
 
-.sageEye {
-  flex: none;
-  width: 20px;
+.sageMark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: var(--primary);
+  stroke: rgb(var(--overlay-rgb) / 0.9);
+  stroke-width: 1.6;
+  paint-order: stroke;
+}
+
+.sageMark .sageBulbFoot {
   fill: none;
   stroke: var(--primary);
-  stroke-width: 2;
+  stroke-width: 1.9;
+  stroke-linecap: round;
 }
 
-.sageEye circle {
-  fill: var(--primary);
-  stroke: none;
-}
-
-/* On a phone it lies across the circle's edge, on the side of the table. */
-.mpmProfileWrap > .sageMark {
-  top: 50%;
-  left: 100%;
-  flex-direction: row;
-  gap: 10px;
-  width: 108px;
-  height: 50px;
-  padding-top: 0;
-  border-width: 4px;
-  border-radius: 25px;
-  font-size: 38px;
+/* In the middle of the glass. */
+.sageMark b {
+  position: absolute;
+  top: 38.5%;
+  left: 50%;
+  font-weight: 700;
   transform: translate(-50%, -50%);
 }
 
-.mpmProfileWrap > .sageMark.rightSeat {
-  left: 0;
+/* On a phone it stands on the circle's edge, on the side of the table: far enough out to
+   be clear of the badge, the title and the numbers around the circle. */
+.mpmProfileWrap > .sageMark {
+  top: 54%;
+  left: 107%;
+  width: 68px;
+  height: 84px;
+  font-size: 40px;
+  transform: translate(-50%, -50%);
 }
 
-.mpmProfileWrap .sageEye {
-  width: 42px;
+.mpmProfileWrap > .sageMark[data-seat="2"] {
+  top: 115%;
+  left: 50%;
+}
+
+.mpmProfileWrap > .sageMark[data-seat="3"] {
+  left: -7%;
 }
 
 /* The moment of a hint. Sizes in em, so the light is as large beside either mark. */
@@ -245,15 +246,15 @@
 
 @keyframes sageGlint {
   0% {
-    box-shadow: 0 0 0 0 rgb(var(--primary-rgb) / 0);
+    filter: drop-shadow(0 0 0 rgb(var(--primary-rgb) / 0)) brightness(1);
     scale: 1;
   }
   25% {
-    box-shadow: 0 0 1.3em 0.45em rgb(var(--primary-rgb) / 0.9);
+    filter: drop-shadow(0 0 0.6em rgb(var(--primary-rgb))) brightness(1.35);
     scale: 1.2;
   }
   100% {
-    box-shadow: 0 0 1.3em 0.45em rgb(var(--primary-rgb) / 0);
+    filter: drop-shadow(0 0 0.6em rgb(var(--primary-rgb) / 0)) brightness(1);
     scale: 1;
   }
 }

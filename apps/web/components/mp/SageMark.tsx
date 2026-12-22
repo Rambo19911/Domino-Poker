@@ -5,12 +5,13 @@ import type { MpTableSeat } from "../../lib/mp/gameTableView";
 import { sageUsedText } from "../../lib/store/texts";
 
 /**
- * The eye of The Sage on a seat's circle, with the hints its player has used this
- * round, so that no hint is a secret from the table. It glints when the count
+ * A bulb on a seat's circle with the hints its player has used this round written
+ * on it, so that no hint is a secret from the table. Not at the viewer's own seat:
+ * their hint button is there, and says how many are left. It glints when the count
  * grows, not for a count that was there when the table opened.
  */
-export function SageMark({ labels, seat }: { readonly labels: Pick<AppStrings, "localeCode">; readonly seat: Pick<MpTableSeat, "hintsUsed" | "visualSeat"> }) {
-  const count = seat.hintsUsed ?? 0;
+export function SageMark({ labels, seat }: { readonly labels: Pick<AppStrings, "localeCode">; readonly seat: Pick<MpTableSeat, "hintsUsed" | "visualSeat" | "isViewer"> }) {
+  const count = seat.isViewer ? 0 : seat.hintsUsed ?? 0;
   const [seen, setSeen] = useState({ count, glints: 0 });
   if (seen.count !== count) {
     setSeen({ count, glints: count > seen.count ? seen.glints + 1 : 0 });
@@ -22,15 +23,16 @@ export function SageMark({ labels, seat }: { readonly labels: Pick<AppStrings, "
     <span
       // A new element for each glint: the animation of a class that stays does not run again.
       key={seen.glints}
-      className={`sageMark ${seat.visualSeat === 3 ? "rightSeat" : ""} ${seen.glints > 0 ? "glint" : ""}`}
+      className={`sageMark ${seen.glints > 0 ? "glint" : ""}`}
+      data-seat={seat.visualSeat}
       role="img"
       aria-label={sageUsedText(labels.localeCode, count)}
     >
-      <svg className="sageEye" viewBox="0 0 24 16" aria-hidden="true">
-        <path d="M1 8Q12-4 23 8Q12 20 1 8Z" />
-        <circle cx="12" cy="8" r="3.6" />
+      <svg viewBox="0 0 24 30" aria-hidden="true">
+        <path d="M12 1.5a10 10 0 0 0-6.2 17.8c1.2 1 1.7 2 1.7 3.2h9c0-1.2.5-2.2 1.7-3.2A10 10 0 0 0 12 1.5z" />
+        <path className="sageBulbFoot" d="M8.6 25.4h6.8M10.2 28.2h3.6" />
       </svg>
-      {count}
+      <b>{count}</b>
     </span>
   );
 }

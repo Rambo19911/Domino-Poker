@@ -607,18 +607,18 @@ for (const size of SIZES) {
 }
 
 for (const size of SIZES) {
-  test(`the eye of The Sage is a small mark on every seat, framed or not, and covers no word (${size.width}px)`, async ({ page }) => {
+  test(`the bulb of The Sage is a small mark on every other seat, framed or not, and covers no word (${size.width}px)`, async ({ page }) => {
     const room = await openRoom(page, size, "lv");
     const marked = (seats: readonly RoomSeatView[]) => seats.map((each, index) => ({ ...each, hintsUsed: [1, 3, 3, 2][index] }));
     for (const [name, seats] of [["bare", SEATS], ["framed", wearing(FRAMES)]] as const) {
       await room.show("IN_GAME", marked(seats), { active: 2, dealer: 1 });
-      await expect(page.locator(".sageMark")).toHaveText(["1", "3", "3", "2"]);
+      await expect(page.locator(".sageMark")).toHaveText(["3", "3", "2"]);
       const drawn = await page.locator(".sageMark").evaluateAll((marks) =>
         marks.map((mark) => {
           const wrap = mark.parentElement!;
           const scale = wrap.getBoundingClientRect().width / wrap.offsetWidth;
           const box = mark.getBoundingClientRect();
-          const covered = [...wrap.querySelectorAll(".profileName, .profileTitle, .mpmProfileTitle, .avatarRankBadge, .autoPlayMark")].filter((part) => {
+          const covered = [...wrap.querySelectorAll(".profileName, .profileTitle, .mpmProfileTitle, .avatarRankBadge, .autoPlayMark"), ...document.querySelectorAll(".mpmBadge")].filter((part) => {
             const words = document.createRange();
             words.selectNodeContents(part);
             const other = part.textContent === "" ? part.getBoundingClientRect() : words.getBoundingClientRect();
@@ -629,8 +629,8 @@ for (const size of SIZES) {
       );
       await shoot(page, `sage-${name}`, size, "lv");
       for (const { width, height, onScreen, covered } of drawn) {
-        expect(width).toBeCloseTo(isPhone(size) ? 108 : 28, 0);
-        expect(height).toBeCloseTo(isPhone(size) ? 50 : 44, 0);
+        expect(width).toBeCloseTo(isPhone(size) ? 68 : 34, 0);
+        expect(height).toBeCloseTo(isPhone(size) ? 84 : 42, 0);
         expect(onScreen).toBe(true);
         expect(covered, name).toEqual([]);
       }
