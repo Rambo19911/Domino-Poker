@@ -62,7 +62,7 @@ export async function theUpdate({ vps, say, browser, old, next }) {
 
   await multiplayerMatch(anna, ben);
   await classicMatch(carl);
-  await solo.page.getByRole("button", { name: "Single Player", exact: true }).first().click();
+  await solo.page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(solo.page.locator(".gameShell")).toBeVisible();
   const paying = balances(vps);
   assert.deepEqual(paying.map(([name, coins]) => [name, coins + FEE]), before, "all three have paid the fee");
@@ -156,8 +156,7 @@ async function multiplayerMatch(owner, other) {
 
   await other.page.getByRole("button", { name: "Multiplayer", exact: true }).last().click();
   await other.page.getByRole("button", { name: /join/i }).first().click();
-  const confirm = other.page.getByRole("dialog").getByRole("button", { name: /join|pay/i });
-  if ((await confirm.count()) > 0) await confirm.first().click();
+  await other.page.getByRole("button", { name: "Choose seat" }).first().click();
   await expect(owner.page.getByText("ben").first()).toBeVisible();
   await owner.page.getByRole("button", { name: "Fill bots", exact: true }).click();
   await owner.page.getByRole("button", { name: "Start", exact: true }).click();
