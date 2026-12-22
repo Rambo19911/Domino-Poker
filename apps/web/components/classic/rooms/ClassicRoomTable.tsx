@@ -443,7 +443,7 @@ function RoomMoment({
         </p>
       )}
       {view.state === "WAITING" && !(startsHeld && screen.filled === 4) ? <WaitingLines screen={screen} t={t} /> : null}
-      {startsHeld ? <p className="classicMomentWarn">{updateTexts(locale)("startLater")}</p> : null}
+      {startsHeld ? <p className="classicMomentLine">{updateTexts(locale)("startLater")}</p> : null}
       {screen.ownerAway === null ? null : (
         <p className="classicMomentWarn" role="status">
           {t("ownerAway", { seconds: screen.ownerAway })}

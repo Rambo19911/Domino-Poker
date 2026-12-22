@@ -33,7 +33,7 @@ function Bar({ stage, t }: { readonly stage: Shown; readonly t: UpdateTexts }) {
   const bar = useRef<HTMLDivElement | null>(null);
   useRoomAtTop(bar);
   return (
-    <div ref={bar} className="updateBar glass" data-stage={stage.kind} aria-hidden="true">
+    <div ref={bar} className="updateBar" data-stage={stage.kind} aria-hidden="true">
       {stage.kind === "countdown" ? <CountdownLine deadline={stage.deadline} t={t} /> : <Line>{spoken(stage, t)}</Line>}
     </div>
   );
@@ -43,7 +43,7 @@ function Line({ children }: { readonly children: ReactNode }) {
   return (
     <p className="updateBarText">
       <span className="updateBarMark" />
-      <span>{children}</span>
+      {children}
     </p>
   );
 }
