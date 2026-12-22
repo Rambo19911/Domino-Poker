@@ -1,0 +1,138 @@
+/**
+ * What a player wears: one item id for each place, and the vault's engravings.
+ * A missing place is the standard look, and so is anything not understood: an
+ * old client may meet an item newer than itself.
+ */
+import { getFullSet, tileKey, type DominoTile } from "@domino-poker/core";
+import { z } from "zod";
+
+import { getStoreItem, type StoreItemKind } from "./store-catalog.js";
+
+/** The kind of item each place takes. Everyone at the table sees these. */
+const PUBLIC_PLACES = {
+  back: "tile_back",
+  material: "tile_material",
+  frame: "avatar_frame",
+  title: "title",
+  plate: "nameplate",
+  medallion: "medallion",
+  banner: "banner",
+  slam: "slam_fx",
+  victory: "victory_fx"
+} as const satisfies Record<string, StoreItemKind>;
+
+/** The same for what only the player sees or hears. */
+const PRIVATE_PLACES = {
+  theme: "theme",
+  sound: "sound_pack"
+} as const satisfies Record<string, StoreItemKind>;
+
+const PLACES = { ...PUBLIC_PLACES, ...PRIVATE_PLACES };
+
+type PublicPlace = keyof typeof PUBLIC_PLACES;
+type PrivatePlace = keyof typeof PRIVATE_PLACES;
+type Place = PublicPlace | PrivatePlace;
+
+type PublicChoice = { readonly [P in PublicPlace]?: string | undefined };
+export type PrivateLoadout = { readonly [P in PrivatePlace]?: string | undefined };
+
+/** What the others see. */
+export type PublicLoadout = PublicChoice & {
+  /** A level '0'..'3' for each of the 28 tiles, in the order of `getFullSet()`; missing = nothing engraved. */
+  readonly vault?: string | undefined;
+};
+
+/** What a player chooses and the server stores. The vault is not in it: it follows from what is owned. */
+export type LoadoutChoice = PublicChoice & PrivateLoadout;
+
+function isPlace(field: string): field is Place {
+  return Object.hasOwn(PLACES, field);
+}
+
+function fits(place: Place, id: string): boolean {
+  return getStoreItem(id)?.kind === PLACES[place];
+}
+
+// ---- on the wire ----
+
+const VAULT_PATTERN = /^[0-3]{28}$/;
+
+/** One bad field is read as missing, so it never costs the message it came in. */
+function worn(place: PublicPlace) {
+  return z
+    .string()
+    .refine((id) => fits(place, id))
+    .optional()
+    .catch(undefined);
+}
+
+/** Also takes the public part out of a stored choice: it drops every field it does not name. */
+export const publicLoadoutSchema = z.object({
+  back: worn("back"),
+  material: worn("material"),
+  frame: worn("frame"),
+  title: worn("title"),
+  plate: worn("plate"),
+  medallion: worn("medallion"),
+  banner: worn("banner"),
+  slam: worn("slam"),
+  victory: worn("victory"),
+  vault: z.string().regex(VAULT_PATTERN).optional().catch(undefined)
+} satisfies Record<keyof PublicLoadout, z.ZodType>);
+
+// ---- a player's choice ----
+
+export type LoadoutError = "not_an_object" | "unknown_field" | "wrong_item" | "not_owned";
+
+export type LoadoutCheck =
+  | { readonly ok: true; readonly loadout: LoadoutChoice }
+  | { readonly ok: false; readonly error: LoadoutError };
+
+/** Sorts a raw choice into what the player may wear and what is wrong with the rest. */
+function sortChoice(raw: unknown, owned: readonly string[]): { loadout: LoadoutChoice; errors: LoadoutError[] } {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return { loadout: {}, errors: ["not_an_object"] };
+  }
+  const loadout: { [P in Place]?: string } = {};
+  const errors: LoadoutError[] = [];
+  for (const [field, id] of Object.entries(raw)) {
+    if (!isPlace(field)) errors.push("unknown_field");
+    else if (typeof id !== "string" || !fits(field, id)) errors.push("wrong_item");
+    else if (!owned.includes(id)) errors.push("not_owned");
+    else loadout[field] = id;
+  }
+  return { loadout, errors };
+}
+
+/** For reading a stored choice: whatever the player may not wear is left out. */
+export function cleanLoadout(raw: unknown, owned: readonly string[]): LoadoutChoice {
+  return sortChoice(raw, owned).loadout;
+}
+
+/** For a choice about to be stored: one bad field refuses the whole of it. */
+export function checkLoadout(raw: unknown, owned: readonly string[]): LoadoutCheck {
+  const { loadout, errors } = sortChoice(raw, owned);
+  const error = errors[0];
+  return error === undefined ? { ok: true, loadout } : { ok: false, error };
+}
+
+// ---- the vault ----
+
+/** 0 standard, 1 silver, 2 gold, 3 relic. */
+export type VaultLevel = 0 | 1 | 2 | 3;
+
+const VAULT_LEVELS = [3, 2, 1] as const;
+const VAULT_TILES = getFullSet().map(tileKey);
+
+/** The engravings owned, `vault.<a>-<b>.<level>` with a ≤ b; undefined when there are none. */
+export function vaultString(owned: readonly string[]): string | undefined {
+  const items = new Set(owned);
+  const levels = VAULT_TILES.map((tile) => VAULT_LEVELS.find((level) => items.has(`vault.${tile}.${level}`)) ?? 0);
+  return levels.some((level) => level > 0) ? levels.join("") : undefined;
+}
+
+export function vaultLevel(vault: string | undefined, tile: DominoTile): VaultLevel {
+  if (vault === undefined || !VAULT_PATTERN.test(vault)) return 0;
+  const digit = vault[VAULT_TILES.indexOf(tileKey(tile))];
+  return VAULT_LEVELS.find((level) => String(level) === digit) ?? 0;
+}

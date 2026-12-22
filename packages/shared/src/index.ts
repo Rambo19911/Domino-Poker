@@ -8,6 +8,7 @@ export * from "./serverEvents.js";
 export * from "./leaderboard.js";
 export * from "./economy.js";
 export * from "./store-catalog.js";
+export * from "./loadout.js";
 // Weekly Cup rules. Kept under one name because its domain words (Stage, Seat,
 // Table, plan, draw) are too general for the package's flat namespace.
 export * as cup from "./cup/index.js";

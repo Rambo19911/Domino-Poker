@@ -1,0 +1,134 @@
+import { getFullSet } from "@domino-poker/core";
+import { describe, expect, it } from "vitest";
+
+import {
+  checkLoadout,
+  cleanLoadout,
+  publicLoadoutSchema,
+  vaultLevel,
+  vaultString
+} from "../src/index.js";
+
+/** One item for every place, and the vault, as the shop would list them for their owner. */
+const everyPlace = {
+  back: "back.obsidian-hex",
+  material: "mat.jade",
+  frame: "frame.clockwork",
+  title: "title.night-owl",
+  plate: "plate.gold",
+  medallion: "emblem.owl",
+  banner: "banner.aurora",
+  slam: "slam.frost",
+  victory: "victory.coin-rain",
+  theme: "theme.rain",
+  sound: "sound.wood"
+};
+const { theme: _theme, sound: _sound, ...publicPlaces } = everyPlace;
+const ownsAll = Object.values(everyPlace);
+const notObjects = [undefined, null, "frame.clockwork", 7, [], ["frame.clockwork"]];
+
+describe("cleanLoadout", () => {
+  it("keeps an owned item in every place", () => {
+    expect(cleanLoadout(everyPlace, ownsAll)).toEqual(everyPlace);
+  });
+
+  it.each([
+    ["a field it does not know", { hat: "frame.clockwork" }],
+    ["a field named like an object's own method", { constructor: "frame.clockwork" }],
+    ["an id it does not know", { frame: "frame.from-the-future" }],
+    ["an item of another place", { frame: "back.obsidian-hex" }],
+    ["an item the player does not own", { frame: "frame.astrolabe" }],
+    ["a value that is no id", { frame: 5 }],
+    ["a vault of the wrong length", { vault: "123" }],
+    ["a vault of the right length, as it is computed and never chosen", { vault: "3".repeat(28) }]
+  ])("drops %s and keeps the rest", (_what, bad) => {
+    const owned = [...ownsAll, "frame.from-the-future"];
+    expect(cleanLoadout({ ...bad, title: "title.night-owl" }, owned)).toEqual({ title: "title.night-owl" });
+  });
+
+  it("reads anything that is no object as the standard look", () => {
+    for (const raw of notObjects) expect(cleanLoadout(raw, ownsAll)).toEqual({});
+  });
+});
+
+describe("checkLoadout", () => {
+  it("accepts owned items in their places, and nothing worn at all", () => {
+    expect(checkLoadout(everyPlace, ownsAll)).toEqual({ ok: true, loadout: everyPlace });
+    expect(checkLoadout({}, [])).toEqual({ ok: true, loadout: {} });
+  });
+
+  it.each([
+    ["unknown_field", { hat: "frame.clockwork" }],
+    ["unknown_field", { constructor: "frame.clockwork" }],
+    ["unknown_field", { vault: "0".repeat(28) }],
+    ["wrong_item", { frame: "frame.from-the-future" }],
+    ["wrong_item", { frame: "back.obsidian-hex" }],
+    ["wrong_item", { frame: null }],
+    ["not_owned", { frame: "frame.astrolabe" }]
+  ])("answers %s to %j, also beside a good choice", (error, bad) => {
+    expect(checkLoadout({ title: "title.night-owl", ...bad }, ownsAll)).toEqual({ ok: false, error });
+  });
+
+  it("refuses anything that is no object", () => {
+    for (const raw of notObjects) expect(checkLoadout(raw, ownsAll)).toEqual({ ok: false, error: "not_an_object" });
+  });
+});
+
+describe("publicLoadoutSchema", () => {
+  const vault = "0123".repeat(7);
+
+  it("carries every public place and the vault, and never the private choice", () => {
+    expect(publicLoadoutSchema.parse({ ...everyPlace, vault })).toEqual({ ...publicPlaces, vault });
+  });
+
+  it.each([
+    { vault: "0".repeat(27) },
+    { vault: "0".repeat(29) },
+    { vault: "4".repeat(28) },
+    { vault: 0 },
+    { back: "back.from-the-future" },
+    { back: "frame.clockwork" },
+    { hat: "frame.clockwork" }
+  ])("reads %j as the standard look and keeps the rest", (bad) => {
+    expect(publicLoadoutSchema.parse({ ...bad, frame: "frame.clockwork" })).toEqual({ frame: "frame.clockwork" });
+  });
+});
+
+describe("the vault", () => {
+  it("is absent while no tile is engraved", () => {
+    expect(vaultString([])).toBeUndefined();
+    expect(vaultString(ownsAll)).toBeUndefined();
+  });
+
+  it("has one digit per tile, in the order of the full set", () => {
+    getFullSet().forEach((tile, index) => {
+      const vault = vaultString([`vault.${tile.side1}-${tile.side2}.2`]);
+      expect(vault).toBe("0".repeat(index) + "2" + "0".repeat(27 - index));
+    });
+  });
+
+  it("shows the highest owned level, whatever the order of the purchases", () => {
+    const vault = vaultString(["vault.3-6.1", "vault.3-6.3", "vault.3-6.2", "vault.0-0.1"]);
+    expect(vaultLevel(vault, { side1: 3, side2: 6 })).toBe(3);
+    expect(vaultLevel(vault, { side1: 0, side2: 0 })).toBe(1);
+    expect(vaultLevel(vault, { side1: 6, side2: 6 })).toBe(0);
+  });
+
+  it("gives 6-3 and 3-6 the same level", () => {
+    const vault = vaultString(["vault.3-6.2"]);
+    expect(vaultLevel(vault, { side1: 6, side2: 3 })).toBe(2);
+    expect(vaultLevel(vault, { side1: 3, side2: 6 })).toBe(2);
+  });
+
+  it("ignores ids that name no tile or no level", () => {
+    expect(
+      vaultString(["vault.6-3.1", "vault.0-7.1", "vault.0-0.0", "vault.0-0.4", "vault.0-0", "xvault.0-0.1", "vault.0-0.11"])
+    ).toBeUndefined();
+  });
+
+  it("reads a missing or broken vault as standard tiles", () => {
+    for (const vault of [undefined, "", "333", "3".repeat(29), "9".repeat(28)]) {
+      expect(vaultLevel(vault, { side1: 0, side2: 0 })).toBe(0);
+    }
+  });
+});
