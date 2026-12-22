@@ -68,5 +68,7 @@ export const sv = {
   aboutSage5: "Dina bud, din vinstandel vecka för vecka och dina resultat mot varje bot.",
 
   sageUsedOne: "Har använt The Sage 1 gång den här ronden",
-  sageUsedOther: "Har använt The Sage {count} gånger den här ronden"
+  sageUsedOther: "Har använt The Sage {count} gånger den här ronden",
+
+  uniformTiles: "Samma utseende på alla brickor"
 } as const satisfies ShopMessages;

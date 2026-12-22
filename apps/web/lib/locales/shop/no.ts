@@ -68,5 +68,7 @@ export const no = {
   aboutSage5: "Meldingene dine, seiersprosenten din uke for uke og resultatene dine mot hver bot.",
 
   sageUsedOne: "Har brukt The Sage 1 gang denne runden",
-  sageUsedOther: "Har brukt The Sage {count} ganger denne runden"
+  sageUsedOther: "Har brukt The Sage {count} ganger denne runden",
+
+  uniformTiles: "Vis alle brikker likt"
 } as const satisfies ShopMessages;

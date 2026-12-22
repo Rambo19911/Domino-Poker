@@ -3,7 +3,7 @@ import type { ComponentType } from "react";
 
 import { useEarnedTitle, useLoadout } from "../../lib/store/LoadoutContext";
 import { artPath, scrimStyle, themeArt } from "../../lib/store/shopArt";
-import { HiddenTile } from "../DominoTileView";
+import { DominoTileView, HiddenTile } from "../DominoTileView";
 import { PlayerAvatar } from "../PlayerAvatar";
 
 /** The player who looks at the store, as the others see them. */
@@ -25,6 +25,7 @@ const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {
   title: LookPreview,
   nameplate: LookPreview,
   tile_back: BackPreview,
+  tile_material: MaterialPreview,
   theme: ThemePreview,
   bot_assistant: PictureAlone
 };
@@ -53,6 +54,18 @@ function BackPreview({ item, player }: PreviewProps) {
     <div className="shopSeat">
       {[0, 1].map((tile) => <HiddenTile key={tile} orientation="vertical" back={item?.id} />)}
       <PlayerAvatar place="table" src={player.avatarSrc} loadout={worn} name={player.name} />
+    </div>
+  );
+}
+
+/** Tiles as in a hand: a trump, an ace and one that may not be played. What the game says of them is seen on every material. */
+function MaterialPreview({ item }: PreviewProps) {
+  const look = { material: item?.id, onShow: true };
+  return (
+    <div className="shopHand">
+      <DominoTileView tile={{ side1: 1, side2: 1 }} look={look} />
+      <DominoTileView tile={{ side1: 6, side2: 6 }} look={look} />
+      <DominoTileView tile={{ side1: 5, side2: 3 }} isPlayable={false} look={look} />
     </div>
   );
 }

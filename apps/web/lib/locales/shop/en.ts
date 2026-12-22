@@ -67,5 +67,7 @@ export const en = {
   aboutSage5: "Your bids, your win rate week by week, and your results against every bot.",
 
   sageUsedOne: "Used The Sage 1 time this round",
-  sageUsedOther: "Used The Sage {count} times this round"
+  sageUsedOther: "Used The Sage {count} times this round",
+
+  uniformTiles: "Show all tiles the same"
 } as const;

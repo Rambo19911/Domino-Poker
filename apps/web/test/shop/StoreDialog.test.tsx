@@ -12,6 +12,7 @@ import { EarnedTitleContext, LoadoutContext, NOTHING_WORN } from "../../lib/stor
 import { themeArt } from "../../lib/store/shopArt";
 import type { ShopTabId } from "../../lib/store/shopTabs";
 import { usePlayerStore } from "../../lib/store/usePlayerStore";
+import { setUniformTiles } from "../../lib/uniformTiles";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 
 interface Setup {
@@ -145,13 +146,19 @@ afterEach(() => {
 });
 
 describe("the store today", () => {
-  it("shows the balance and opens on the tile backs, cheapest first, after the standard look", async () => {
+  it("shows the balance and opens on what tiles are made of, cheapest first, after the standard look", async () => {
     const dialog = await store({ balance: 5_000 });
     expect(within(dialog).getByLabelText("Gold balance: 5000")).toBeTruthy();
     expect(names(tabs("Store"))).toEqual(["Tiles", "Identity", "Table", "Advisor"]);
-    expect(names(tabs("Tiles"))).toEqual(["Backs"]);
+    expect(names(tabs("Tiles"))).toEqual(["Materials", "Backs"]);
+    expect(cards()).toEqual(["DefaultEquippedYours", "Walnut50,000", "Obsidian150,000", "Jade300,000", "Marble600,000", "Crystal1,000,000", "Forged Gold1,500,000"]);
+  });
+
+  it("has the tile backs beside them, cheapest first, after the standard look", async () => {
+    await store({ balance: 5_000 });
+    await click(screen.getByRole("tab", { name: "Backs" }));
     expect(cards()).toHaveLength(13);
-    expect(cards().slice(0, 3)).toEqual(["DefaultDefaultEquippedYours", "Emerald Geometry8,000", "Obsidian Hex20,000"]);
+    expect(cards().slice(0, 3)).toEqual(["DefaultEquippedYours", "Emerald Geometry8,000", "Obsidian Hex20,000"]);
     expect(cards().at(-1)).toBe("Crimson Deco450,000");
   });
 
@@ -256,7 +263,7 @@ describe("the store with every item of the catalogue", () => {
     await store({ items: STORE_CATALOG });
     expect(names(tabs("Store"))).toEqual(["Tiles", "Identity", "Table", "Advisor"]);
     expect(names(tabs("Tiles"))).toEqual(["Materials", "Backs"]);
-    expect(cards().slice(0, 2)).toEqual(["DefaultDefaultEquippedYours", "Walnut50,000"]);
+    expect(cards().slice(0, 2)).toEqual(["DefaultEquippedYours", "Walnut50,000"]);
     expect(cards()).toHaveLength(7);
     expect(within(panel()).getByRole("heading").textContent).toBe("Walnut");
   });
@@ -313,11 +320,42 @@ describe("the store with every item of the catalogue", () => {
 
 describe("an item in the panel", () => {
   it("is shown on the player who looks at it, with what it is for", async () => {
-    const shown = await item("Tiles", "Materials", "Walnut");
-    expect(shown.querySelector(".shopPreviewArt")?.getAttribute("src")).toBe("/assets/shop/material/walnut.webp");
+    const shown = await item("Table", "Emblems", "Wisdom Owl");
+    expect(shown.querySelector(".shopPreviewArt")?.getAttribute("src")).toBe("/assets/shop/emblem/owl.webp");
     expect(shown.querySelector(".shopPreviewPlayer")?.textContent).toBe("cup_p2");
     expect(shown.querySelector(".shopPreviewPlayer img")?.getAttribute("src")).toContain("avatar-03");
-    expect(shown.textContent).toContain("Every tile you play looks like this to the whole table.");
+    expect(shown.textContent).toContain("In the middle of the table in rooms you host.");
+  });
+
+  describe("a material", () => {
+    /** What each open tile is made of and what the game says of it. */
+    const tiles = (place: HTMLElement) => [...place.querySelectorAll<HTMLElement>(".dominoTile")].map(({ dataset }) => [dataset.mat, dataset.st]);
+    const everyCard = () => screen.getAllByRole("listitem").map((each) => tiles(each).map(([material]) => material ?? "standard"));
+    const MADE = [["standard"], ["walnut"], ["obsidian"], ["jade"], ["marble"], ["crystal"], ["gold"]];
+
+    it("is a real tile on its card, and in the panel a trump, an ace and a tile that may not be played", async () => {
+      const shown = await item("Tiles", "Materials", "Jade");
+      expect(everyCard()).toEqual(MADE);
+      expect(tiles(shown)).toEqual([["jade", "trump"], ["jade", "ace"], ["jade", "off"]]);
+      expect(shown.textContent).toContain("Every tile you play looks like this to the whole table.");
+      await click(card("Default"));
+      expect(panel().querySelectorAll(".dominoTile:not([data-mat])")).toHaveLength(3);
+      expect([...panel().querySelectorAll(".dominoTile")].map((tile) => tile.className)).toEqual(["dominoTile trumpTile", "dominoTile aceTile", "dominoTile disabledTile"]);
+    });
+
+    it("is seen here also by who has all tiles the same at the tables", async () => {
+      act(() => setUniformTiles(true));
+      const shown = await item("Tiles", "Materials", "Jade");
+      expect(everyCard()).toEqual(MADE);
+      expect(tiles(shown).map(([material]) => material)).toEqual(["jade", "jade", "jade"]);
+      act(() => setUniformTiles(false));
+    });
+  });
+
+  it("shows the standard back on the card of the standard look", async () => {
+    await item("Tiles", "Backs", "Obsidian Hex");
+    expect(card("Default").querySelectorAll(".hiddenTile .hiddenTileSide")).toHaveLength(2);
+    expect(card("Obsidian Hex").querySelector(".hiddenTile")).toBeNull();
   });
 
   it("shows a tile back as the others at the table see it: on tiles beside the player's avatar, in the frame worn now", async () => {
@@ -486,7 +524,7 @@ describe("an item in the panel", () => {
     expect(worn).toEqual({ back: "back.obsidian-hex" });
     expect(offer().buttons).toEqual(["Equipped (off)"]);
     expect(card("Obsidian Hex").textContent).toBe("Obsidian HexEquipped");
-    expect(card("Default").textContent).toBe("DefaultDefaultYours");
+    expect(card("Default").textContent).toBe("DefaultYours");
     await click(card("Default"));
     expect(panel().textContent).toContain("The look you start with.");
     await click(button("Equip"));

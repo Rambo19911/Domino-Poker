@@ -68,5 +68,7 @@ export const fi = {
   aboutSage5: "Huutosi, voittoprosenttisi viikko viikolta ja tuloksesi jokaista bottia vastaan.",
 
   sageUsedOne: "The Sagea käytetty 1 kerran tällä kierroksella",
-  sageUsedOther: "The Sagea käytetty {count} kertaa tällä kierroksella"
+  sageUsedOther: "The Sagea käytetty {count} kertaa tällä kierroksella",
+
+  uniformTiles: "Näytä kaikki laatat samanlaisina"
 } as const satisfies ShopMessages;

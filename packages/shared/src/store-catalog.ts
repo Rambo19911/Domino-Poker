@@ -109,12 +109,12 @@ export const STORE_CATALOG: readonly StoreItem[] = [
   { id: "back.golden-sunburst", kind: "tile_back", name: "Golden Sunburst", price: 250_000, season: "summer", hidden: true },
   { id: "back.amber-oak", kind: "tile_back", name: "Amber Oak", price: 250_000, season: "autumn", hidden: true },
 
-  { id: "mat.walnut", kind: "tile_material", name: "Walnut", price: 50_000, hidden: true },
-  { id: "mat.obsidian", kind: "tile_material", name: "Obsidian", price: 150_000, hidden: true },
-  { id: "mat.jade", kind: "tile_material", name: "Jade", price: 300_000, hidden: true },
-  { id: "mat.marble", kind: "tile_material", name: "Marble", price: 600_000, hidden: true },
-  { id: "mat.crystal", kind: "tile_material", name: "Crystal", price: 1_000_000, hidden: true },
-  { id: "mat.gold", kind: "tile_material", name: "Forged Gold", price: 1_500_000, hidden: true },
+  { id: "mat.walnut", kind: "tile_material", name: "Walnut", price: 50_000 },
+  { id: "mat.obsidian", kind: "tile_material", name: "Obsidian", price: 150_000 },
+  { id: "mat.jade", kind: "tile_material", name: "Jade", price: 300_000 },
+  { id: "mat.marble", kind: "tile_material", name: "Marble", price: 600_000 },
+  { id: "mat.crystal", kind: "tile_material", name: "Crystal", price: 1_000_000 },
+  { id: "mat.gold", kind: "tile_material", name: "Forged Gold", price: 1_500_000 },
 
   { id: "frame.brushed-steel", kind: "avatar_frame", name: "Brushed Steel", price: 15_000 },
   { id: "frame.bronze-laurels", kind: "avatar_frame", name: "Bronze Laurels", price: 40_000 },

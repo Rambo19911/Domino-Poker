@@ -68,5 +68,7 @@ export const et = {
   aboutSage5: "Sinu pakkumised, võiduprotsent nädalate kaupa ja tulemused iga boti vastu.",
 
   sageUsedOne: "The Sage'i kasutati selles ringis 1 kord",
-  sageUsedOther: "The Sage'i kasutati selles ringis {count} korda"
+  sageUsedOther: "The Sage'i kasutati selles ringis {count} korda",
+
+  uniformTiles: "Näita kõiki kive ühtemoodi"
 } as const satisfies ShopMessages;

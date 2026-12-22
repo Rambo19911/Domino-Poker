@@ -240,7 +240,7 @@ function HumanSeat({
               top: seatLayout.player0TilesTop
             }}
           >
-            <DominoTileView tile={tile} isPlayable={isValid && isActive} />
+            <DominoTileView tile={tile} isPlayable={isValid && isActive} isPicked={isRecommended && isActive} look={loadout} />
             {isRecommended && isActive && recommendedDeclaredNumber !== undefined ? (
               <span className="hintDeclare" aria-hidden="true">
                 {recommendedDeclaredNumber}

@@ -132,6 +132,11 @@ export function seatLoadout(seat: RoomSeatView): PublicLoadout | undefined {
   return seatLook.parse(seat.loadout);
 }
 
+/** What the player who put this tile into the trick wears: the tile looks like theirs, whoever watches. */
+export function playerLoadout({ seats }: MpGameTableView, { gameSeatIndex }: MpTrickPlay): PublicLoadout | undefined {
+  return seats.find((seat) => seat.gameSeatIndex === gameSeatIndex)?.loadout;
+}
+
 /**
  * Apvieno autoritatīvo spēles `snapshot` ar publisko `room` (displayId avots) un
  * pašreizējo `turnId` vienā attēlojamā galda skatā. Atgriež `undefined`, ja nav

@@ -68,5 +68,7 @@ export const nl = {
   aboutSage5: "Je biedingen, je winpercentage per week en je resultaten tegen elke bot.",
 
   sageUsedOne: "The Sage deze ronde 1 keer gebruikt",
-  sageUsedOther: "The Sage deze ronde {count} keer gebruikt"
+  sageUsedOther: "The Sage deze ronde {count} keer gebruikt",
+
+  uniformTiles: "Alle stenen in dezelfde stijl"
 } as const satisfies ShopMessages;

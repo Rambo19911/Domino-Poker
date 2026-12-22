@@ -6,7 +6,7 @@ import { serverPort } from "./ports";
 // sizes, that nothing in it is cut off, that the keyboard reaches and leaves it, and what
 // an item goes through from its price to being worn. The server is played by the test.
 
-/** A folder to also write pictures of the frames and the tile backs to. */
+/** A folder to also write pictures of the items to. */
 const shots = process.env.SHOP_SHOTS_DIR;
 
 const PHONE = { width: 390, height: 844 };
@@ -164,8 +164,9 @@ for (const size of SIZES) {
 
         await expect(dialog.locator(".coinBalance")).toBeInViewport({ ratio: 1 });
         await expect(dialog.locator(".coinBalance")).toHaveAttribute("aria-label", new RegExp(`${BALANCE}$`, "u"));
-        await expect(dialog.getByRole("tab")).toHaveText(language === "lv" ? ["Kauliņi", "Identitāte", "Galds", "Padomnieks", "Muguriņas"] : ["Tiles", "Identity", "Table", "Advisor", "Backs"]);
-        await expect(dialog.locator(".shopCard")).toHaveCount(13);
+        await expect(dialog.getByRole("tab")).toHaveText(language === "lv" ? ["Kauliņi", "Identitāte", "Galds", "Padomnieks", "Materiāli", "Muguriņas"] : ["Tiles", "Identity", "Table", "Advisor", "Materials", "Backs"]);
+        await expect(dialog.locator(".shopCard")).toHaveCount(7);
+        expect(await cutOff(dialog)).toEqual([]);
 
         await pickTab(dialog, language === "lv" ? "Galds" : "Table");
         await expect(dialog.locator(".shopCard").last()).toBeInViewport({ ratio: 1 });
@@ -355,6 +356,7 @@ test.describe("a tile back", () => {
       test(`is shown as the others at the table see it (${size.width}x${size.height}, ${language})`, async ({ page }) => {
         const account: Account = { ...newAccount(), owned: ["frame.gold-casino"], loadout: { frame: "frame.gold-casino" }, saved: true };
         const dialog = await openStore(page, size, { language, account });
+        await pickTab(dialog, language === "lv" ? "Muguriņas" : "Backs");
         await card(dialog, "Midnight Diamond").click();
         const preview = panel(dialog).locator(".shopPreview");
         await expect(preview.locator(".hiddenTile img").first()).toBeVisible();
@@ -377,7 +379,63 @@ test.describe("a tile back", () => {
         await dialog.locator(".shopCard").first().click();
         await expect(preview.locator(".hiddenTileSide").first()).toBeVisible();
         await expect(preview.locator(".hiddenTile img")).toHaveCount(0);
+        // Its card shows it too, as large as the backs beside it.
+        const [own, beside] = await dialog.locator(".shopCardArt > .hiddenTile, .shopCardArt > img").evaluateAll((backs) => backs.map((back) => back.getBoundingClientRect().height));
+        expect(Math.abs(own! - beside!)).toBeLessThanOrEqual(1);
         await shoot(page, `back-default-${language}`, size);
+      });
+    }
+  }
+});
+
+test.describe("a material", () => {
+  for (const size of [...SIZES, { width: 320, height: 640 }]) {
+    for (const language of ["en", "lv"]) {
+      test(`is shown on tiles of the game in each of their states (${size.width}x${size.height}, ${language})`, async ({ page }) => {
+        const account = newAccount();
+        const dialog = await openStore(page, size, { language, account });
+        await expect(dialog.locator(".shopCardArt > .dominoTile")).toHaveCount(7);
+        await expect(dialog.locator(".shopCardWord")).toHaveCount(0);
+        await shoot(page, `materials-${language}`, size);
+        for (const [name, material] of [["Walnut", "walnut"], ["Marble", "marble"], ["Forged Gold", "gold"]] as const) {
+          await card(dialog, name).click();
+          const drawn = await panel(dialog).locator(".shopPreview").evaluate((element) => {
+            const whole = element.getBoundingClientRect();
+            return [...element.querySelectorAll<HTMLElement>(".dominoTile")].map((tile) => {
+              const { left, right, top, bottom, width, height } = tile.getBoundingClientRect();
+              return {
+                look: `${tile.dataset.mat} ${tile.dataset.st}`,
+                inside: left >= whole.left - 0.5 && right <= whole.right + 0.5 && top >= whole.top - 0.5 && bottom <= whole.bottom + 0.5,
+                shape: Math.round((width / height) * 100)
+              };
+            });
+          });
+          expect(drawn).toEqual(["trump", "ace", "off"].map((state) => ({ look: `${material} ${state}`, inside: true, shape: 56 })));
+          await shoot(page, `material-${material}-${language}`, size);
+        }
+        // The dearest item: its price stands in one line on its card and on the buttons.
+        const lines = (words: Locator) => words.evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return new Set([...range.getClientRects()].map(({ bottom }) => Math.round(bottom / 8))).size;
+        });
+        expect(await lines(card(dialog, "Forged Gold").locator(".shopCardPrice"))).toBe(1);
+        const buttons = panel(dialog).locator(".shopItemButtons .uiButton");
+        await expect(buttons).toHaveCount(1);
+        await buttons.click();
+        await expect(buttons).toHaveCount(2);
+        for (const button of await buttons.all()) {
+          await expect(button).toBeInViewport({ ratio: 1 });
+          expect((await button.boundingBox())!.height).toBeLessThanOrEqual(46);
+        }
+        expect(await cutOff(panel(dialog))).toEqual([]);
+        expect(await panel(dialog).evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
+        await shoot(page, `material-confirm-${language}`, size);
+        await dialog.locator(".shopCard").first().click();
+        await expect(panel(dialog).locator(".shopPreview .dominoTile:not([data-mat])")).toHaveCount(3);
+        await shoot(page, `material-default-${language}`, size);
+        await page.evaluate(() => void (document.documentElement.dataset.theme = "rain"));
+        await shoot(page, `material-rain-${language}`, size);
       });
     }
   }
@@ -471,7 +529,7 @@ test.describe("on a phone the items are small", () => {
     for (const { area } of cells) expect(area).toBeLessThanOrEqual((178 * 152) / 4);
   });
 
-  for (const width of [390, 360]) {
+  for (const width of [390, 360, 320]) {
     test(`no price is wider than its cell, in any section (${width}px)`, async ({ page }) => {
       const dialog = await openStore(page, { width, height: 780 }, { wholeCatalogue: true });
       for (const tab of ["Tiles", "Identity", "Table"]) {

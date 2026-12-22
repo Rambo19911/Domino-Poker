@@ -68,5 +68,7 @@ export const de = {
   aboutSage5: "Deine Ansagen, deine Gewinnrate Woche für Woche und deine Ergebnisse gegen jeden Bot.",
 
   sageUsedOne: "The Sage in dieser Runde 1 Mal genutzt",
-  sageUsedOther: "The Sage in dieser Runde {count} Mal genutzt"
+  sageUsedOther: "The Sage in dieser Runde {count} Mal genutzt",
+
+  uniformTiles: "Alle Steine einheitlich anzeigen"
 } as const satisfies ShopMessages;

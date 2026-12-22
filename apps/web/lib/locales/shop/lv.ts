@@ -68,5 +68,7 @@ export const lv = {
   aboutSage5: "Tavi solījumi, uzvaru īpatsvars pa nedēļām un rezultāti pret katru botu.",
 
   sageUsedOne: "The Sage izmantots 1 reizi šajā raundā",
-  sageUsedOther: "The Sage izmantots {count} reizes šajā raundā"
+  sageUsedOther: "The Sage izmantots {count} reizes šajā raundā",
+
+  uniformTiles: "Rādīt visus kauliņus vienādus"
 } as const satisfies ShopMessages;

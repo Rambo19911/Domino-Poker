@@ -255,6 +255,12 @@
   object-fit: contain;
 }
 
+/* A tile of the game, as high as the pictures beside it. */
+.shopCardArt > :is(.dominoTile, .hiddenTile) {
+  position: relative;
+  zoom: 0.82;
+}
+
 /* A banner is wide: it fills the card from side to side. */
 .shopCard[data-kind="banner"] .shopCardArt img {
   width: 100%;
@@ -491,6 +497,12 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 .shopSeat .playerProfileWrap {
   margin-left: 14px;
   zoom: 1;
+}
+
+.shopHand {
+  display: flex;
+  gap: 9px;
+  zoom: 1.1;
 }
 
 .shopPreviewPlayer {
@@ -828,6 +840,10 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     object-fit: cover;
   }
 
+  .shopCardArt > :is(.dominoTile, .hiddenTile) {
+    zoom: 0.5556;
+  }
+
   .shopCard[data-kind="bot_assistant"] .shopCardArt {
     height: auto;
   }
@@ -872,12 +888,6 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 
   .shopGrid[data-kind="banner"] .shopCardWord {
     aspect-ratio: 4;
-  }
-
-  .shopGrid:is([data-kind="tile_back"], [data-kind="tile_material"]) .shopCardWord {
-    width: 68px;
-    height: 80px;
-    aspect-ratio: auto;
   }
 
   /* No room for them here: a screen reader says them, and the strip shows them. */
@@ -1010,6 +1020,21 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   /* The frame as wide as the strip's picture. A name this small could not be read. */
   .shopPreview .playerProfileWrap {
     zoom: 0.439;
+  }
+
+  /* Three small tiles, as wide as the words of a title: the states of a tile are what is looked for. */
+  .shopPanel:has(> .shopPreview[data-kind="tile_material"]) {
+    grid-template-columns: 108px minmax(0, 1fr);
+  }
+
+  .shopPreview[data-kind="tile_material"] {
+    width: 108px;
+    background: none;
+  }
+
+  .shopHand {
+    gap: 8px;
+    zoom: 0.42;
   }
 
   /* One tile, for its picture alone. */

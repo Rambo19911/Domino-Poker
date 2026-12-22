@@ -126,7 +126,7 @@ export function SpMobileTable({
               className="mpmTrickTile"
               style={centerPoint(MP_MOBILE_POS.trick[slot])}
             >
-              <DominoTileView tile={play.tile} isPlayable />
+              <DominoTileView tile={play.tile} isPlayable look={play.playerIndex === 0 ? humanLoadout : undefined} />
               {play.declaredNumber !== undefined ? <span className="mpmDeclared">{play.declaredNumber}</span> : null}
             </div>
           );
@@ -162,7 +162,7 @@ export function SpMobileTable({
               style={centerPoint(pos)}
               onClick={() => onTileClick(tile)}
             >
-              <DominoTileView tile={tile} isPlayable={isValid} />
+              <DominoTileView tile={tile} isPlayable={isValid} isPicked={isRecommended} look={humanLoadout} />
               {isRecommended && recommendedDeclaredNumber !== undefined ? (
                 <span className="mpmHintDeclare" aria-hidden="true">
                   {recommendedDeclaredNumber}

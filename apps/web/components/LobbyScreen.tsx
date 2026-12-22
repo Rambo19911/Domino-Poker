@@ -34,6 +34,7 @@ import { branchView, type BranchView } from "../lib/cup/branchView";
 import { cupFormat } from "../lib/cup/format";
 import { cupTexts, type CupTexts } from "../lib/cup/texts";
 import type { ShopTabId } from "../lib/store/shopTabs";
+import { shopTexts } from "../lib/store/texts";
 import { useStoreDot, type UsePlayerStore } from "../lib/store/usePlayerStore";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
 import { LazyClassicLobbyFace } from "./classic/hub/LazyClassicLobbyFace";
@@ -51,6 +52,7 @@ import {
 } from "../lib/i18n";
 import { getPublicChrome } from "../lib/publicNav";
 import { GlassSettingsPanel } from "./GlassSettingsPanel";
+import { TableSettingsPanel } from "./TableSettingsPanel";
 import { PUBLIC_PAGES } from "../lib/publicPages";
 import { PUBLIC_ROUTES, publicLocaleFor } from "../lib/site";
 import type { AudioSettings } from "../lib/useAudioSettings";
@@ -703,6 +705,9 @@ function SettingsDialog({
 
             <div className="settingsSectionTitle">{t.audioSection}</div>
             <AudioControls audio={audio} labels={labels} />
+
+            <div className="settingsSectionTitle">{shopTexts(locale)("tabTable")}</div>
+            <TableSettingsPanel locale={locale} onClick={() => audio.play("uiClick")} />
 
             <div className="settingsSectionTitle">{t.glassSectionTitle}</div>
             <GlassSettingsPanel labels={t} onClick={() => audio.play("uiClick")} />

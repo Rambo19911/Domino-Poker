@@ -68,5 +68,7 @@ export const sk = {
   aboutSage5: "Vaše hlášky, úspešnosť týždeň po týždni a výsledky proti každému botovi.",
 
   sageUsedOne: "The Sage použitý 1 raz v tomto kole",
-  sageUsedOther: "The Sage použitý {count} razy v tomto kole"
+  sageUsedOther: "The Sage použitý {count} razy v tomto kole",
+
+  uniformTiles: "Rovnaký vzhľad všetkých kameňov"
 } as const satisfies ShopMessages;

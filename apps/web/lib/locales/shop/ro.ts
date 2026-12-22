@@ -68,5 +68,7 @@ export const ro = {
   aboutSage5: "Anunțurile tale, rata de victorii săptămână de săptămână și rezultatele împotriva fiecărui bot.",
 
   sageUsedOne: "The Sage a fost folosit 1 dată în această rundă",
-  sageUsedOther: "The Sage a fost folosit de {count} ori în această rundă"
+  sageUsedOther: "The Sage a fost folosit de {count} ori în această rundă",
+
+  uniformTiles: "Afișează toate piesele la fel"
 } as const satisfies ShopMessages;

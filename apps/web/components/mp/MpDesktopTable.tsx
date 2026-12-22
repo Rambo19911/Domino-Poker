@@ -5,10 +5,11 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { tileKey } from "@domino-poker/core";
 import type { DominoTile } from "@domino-poker/core";
+import type { PublicLoadout } from "@domino-poker/shared";
 import type { AppStrings } from "../../lib/i18n";
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 import { titleLabel } from "../../lib/auth/titleLabel";
-import type { MpGameTableView, MpTableSeat, MpTrickPlay, VisualSeat } from "../../lib/mp/gameTableView";
+import { playerLoadout, type MpGameTableView, type MpTableSeat, type MpTrickPlay, type VisualSeat } from "../../lib/mp/gameTableView";
 import { chestForPot } from "../../lib/mp/potChest";
 import type { StageContainLayout } from "../../lib/mp/desktopStage";
 import type { AudioSettings } from "../../lib/useAudioSettings";
@@ -235,7 +236,7 @@ function MpTableCenter({
         {hasTrick ? (
           <div className="playedWrap">
             {trick.map((play) => (
-              <MpPlayedTile key={`${play.gameSeatIndex}-${play.tile.side1}-${play.tile.side2}`} labels={t} play={play} />
+              <MpPlayedTile key={`${play.gameSeatIndex}-${play.tile.side1}-${play.tile.side2}`} labels={t} play={play} look={playerLoadout(table, play)} />
             ))}
           </div>
         ) : null}
@@ -260,11 +261,11 @@ function MpTrickInfo({ labels: t, table }: { readonly labels: AppStrings; readon
   return label ? <div className={className}>{label}</div> : null;
 }
 
-function MpPlayedTile({ labels: t, play }: { readonly labels: AppStrings; readonly play: MpTrickPlay }) {
+function MpPlayedTile({ labels: t, play, look }: { readonly labels: AppStrings; readonly play: MpTrickPlay; readonly look: PublicLoadout | undefined }) {
   return (
     <div className="playedTileWithLabel">
       <div className="playedName">{seatLabel(play.displayId, play.isAI, play.gameSeatIndex, t)}</div>
-      <DominoTileView tile={play.tile} isPlayable />
+      <DominoTileView tile={play.tile} isPlayable look={look} />
       {play.declaredNumber !== undefined ? <div className="declaredNumber">{play.declaredNumber}</div> : null}
     </div>
   );
@@ -361,7 +362,7 @@ function MpSeat({
                   top: seatLayout.player0TilesTop
                 }}
               >
-                <DominoTileView tile={tile} isPlayable={isValid} />
+                <DominoTileView tile={tile} isPlayable={isValid} isPicked={isRecommended} look={seat.loadout} />
                 {isRecommended && recommendedDeclaredNumber !== undefined ? (
                   <span className="hintDeclare" aria-hidden="true">
                     {recommendedDeclaredNumber}

@@ -1,6 +1,8 @@
 import { isAce, isTrump, normalizeTile, type DominoTile } from "@domino-poker/core";
 import { getStoreItem } from "@domino-poker/shared";
 
+import { useUniformTiles } from "./uniformTiles";
+
 /** `off`: it may not be played now. `pick`: the one that stands out from the hand. */
 export type TileState = "open" | "off" | "pick";
 
@@ -10,6 +12,8 @@ export type TileMark = "trump" | "ace" | "off" | "pick";
 /** What the player whose tile it is chose for it. */
 export interface TileChoice {
   readonly material?: string | undefined;
+  /** On show in the store: drawn as it is also for a reader who has all tiles the same. */
+  readonly onShow?: boolean;
 }
 
 export interface TileLook {
@@ -22,6 +26,12 @@ export interface TileLook {
 interface Shift {
   readonly x: number;
   readonly y: number;
+}
+
+/** `tileLook` for the reader at this screen, who may have chosen to see all tiles the same: then every one is the standard tile. */
+export function useTileLook(tile: DominoTile, state: TileState, choice: TileChoice | undefined): TileLook {
+  const uniform = useUniformTiles();
+  return tileLook(tile, state, uniform && choice?.onShow !== true ? undefined : choice);
 }
 
 /** How a face-up tile is drawn, layer by layer: the same for everyone who sees it. */

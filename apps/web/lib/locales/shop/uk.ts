@@ -68,5 +68,7 @@ export const uk = {
   aboutSage5: "Ваші заявки, відсоток перемог тиждень за тижнем і результати проти кожного бота.",
 
   sageUsedOne: "The Sage використано 1 раз у цьому раунді",
-  sageUsedOther: "The Sage використано {count} рази в цьому раунді"
+  sageUsedOther: "The Sage використано {count} рази в цьому раунді",
+
+  uniformTiles: "Однаковий вигляд усіх кісток"
 } as const satisfies ShopMessages;

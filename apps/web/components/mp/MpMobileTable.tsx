@@ -6,7 +6,7 @@ import type { DominoTile } from "@domino-poker/core";
 import type { AppStrings } from "../../lib/i18n";
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 import { titleLabel } from "../../lib/auth/titleLabel";
-import type { MpGameTableView, MpTableSeat, MpTrickPlay } from "../../lib/mp/gameTableView";
+import { playerLoadout, type MpGameTableView, type MpTableSeat, type MpTrickPlay } from "../../lib/mp/gameTableView";
 import { bidWonColor } from "../../lib/mp/bidWon";
 import {
   MP_MOBILE_POS,
@@ -129,7 +129,7 @@ export function MpMobileTable({
           className="mpmTrickTile"
           style={centerPoint(MP_MOBILE_POS.trick[TRICK_SLOT_BY_VISUAL_SEAT[play.visualSeat]])}
         >
-          <DominoTileView tile={play.tile} isPlayable />
+          <DominoTileView tile={play.tile} isPlayable look={playerLoadout(table, play)} />
           {play.declaredNumber !== undefined ? <span className="mpmDeclared">{play.declaredNumber}</span> : null}
         </div>
       ))}
@@ -160,7 +160,7 @@ export function MpMobileTable({
             style={centerPoint(pos)}
             onClick={() => onTileClick(tile)}
           >
-            <DominoTileView tile={tile} isPlayable={isValid} />
+            <DominoTileView tile={tile} isPlayable={isValid} isPicked={isRecommended} look={table.viewerSeat?.loadout} />
             {isRecommended && recommendedDeclaredNumber !== undefined ? (
               <span className="mpmHintDeclare" aria-hidden="true">
                 {recommendedDeclaredNumber}

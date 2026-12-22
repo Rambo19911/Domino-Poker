@@ -1,4 +1,5 @@
 import type { StoreItem, StoreItemKind } from "@domino-poker/shared";
+import type { ReactNode } from "react";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
 import type { ItemState } from "../../lib/store/itemState";
@@ -6,6 +7,7 @@ import { useEarnedTitle } from "../../lib/store/LoadoutContext";
 import { cardPicture, COIN_PICTURE, scrimStyle } from "../../lib/store/shopArt";
 import { shopTexts } from "../../lib/store/texts";
 import { formatNumber } from "../../lib/text/format";
+import { DominoTileView, HiddenTile } from "../DominoTileView";
 import { PlayerName } from "../PlayerName";
 import type { ShopPlayer } from "./ItemPreview";
 
@@ -32,7 +34,7 @@ export function ShopCard({ labels: t, locale, kind, item, state, player, picked,
     <li>
       <button type="button" className="shopCard" data-kind={kind} data-state={state.kind} aria-pressed={picked} onClick={onPick}>
         <span className="shopCardArt" style={scrimStyle(picture)}>
-          {picture === undefined ? <CardWord kind={kind} item={item} name={name} player={player} /> : <img src={picture.src} alt="" loading="lazy" draggable={false} />}
+          {cardTile(kind, item) ?? (picture === undefined ? <CardWord kind={kind} item={item} name={name} player={player} /> : <img src={picture.src} alt="" loading="lazy" draggable={false} />)}
           {state.kind === "worn" ? <Mark path={CHECK} /> : null}
           {state.kind === "locked" ? <Mark path={LOCK} /> : null}
         </span>
@@ -54,6 +56,12 @@ export function ShopCard({ labels: t, locale, kind, item, state, player, picked,
       </button>
     </li>
   );
+}
+
+/** A tile as the game draws it: of each material, and with the standard back, which has no picture. */
+function cardTile(kind: StoreItemKind, item: StoreItem | null): ReactNode {
+  if (kind === "tile_material") return <DominoTileView tile={{ side1: 6, side2: 3 }} look={{ material: item?.id, onShow: true }} />;
+  return kind === "tile_back" && item === null ? <HiddenTile orientation="vertical" /> : undefined;
 }
 
 /** An item without a picture is its own words: a title, the player's name on a nameplate, or else what it is called. */

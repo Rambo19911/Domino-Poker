@@ -15,10 +15,11 @@ describe("the store's tabs", () => {
   });
 
   it("show what is on sale, and the levels of the Sage still to come", () => {
-    expect(outline(SHOP_ITEMS)).toEqual(["tiles: tile_back", "identity: avatar_frame, title, nameplate", "table: theme", "advisor: bot_assistant"]);
+    expect(outline(SHOP_ITEMS)).toEqual(["tiles: tile_material, tile_back", "identity: avatar_frame, title, nameplate", "table: theme", "advisor: bot_assistant"]);
     const names = SHOP_ITEMS.map((item) => item.name);
-    expect(names).toHaveLength(51);
+    expect(names).toHaveLength(57);
     expect(names).toEqual(expect.arrayContaining(["Twilight", "Rain Drops", "Pop Out", "Confetti", "Bubbles", "Luminous", "Apprentice", "Tactician", "The Sage", "Match Analyst", "Grandmaster Lab"]));
+    expect(SHOP_ITEMS.filter((item) => item.kind === "tile_material").map((item) => item.name)).toEqual(["Walnut", "Obsidian", "Jade", "Marble", "Crystal", "Forged Gold"]);
     // No back and no frame of a season: those come with their season.
     expect(SHOP_ITEMS.filter((item) => item.kind === "tile_back").map((item) => item.name)).toEqual([
       "Emerald Geometry", "Obsidian Hex", "Platinum Checker", "Crystal Prism", "Midnight Diamond", "Art Deco Brass",

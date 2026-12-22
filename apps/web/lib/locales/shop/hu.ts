@@ -68,5 +68,7 @@ export const hu = {
   aboutSage5: "A bemondásaid, a nyerési arányod hétről hétre és az eredményeid minden bot ellen.",
 
   sageUsedOne: "The Sage használata ebben a körben: 1 alkalom",
-  sageUsedOther: "The Sage használata ebben a körben: {count} alkalom"
+  sageUsedOther: "The Sage használata ebben a körben: {count} alkalom",
+
+  uniformTiles: "Minden kő egységes megjelenítése"
 } as const satisfies ShopMessages;

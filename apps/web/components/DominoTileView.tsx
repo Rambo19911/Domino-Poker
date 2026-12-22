@@ -4,7 +4,7 @@ import type { DominoTile } from "@domino-poker/core";
 import type { CSSProperties } from "react";
 
 import { backArt } from "../lib/store/shopArt";
-import { tileLook, type TileChoice, type TileMark } from "../lib/tileLook";
+import { useTileLook, type TileChoice, type TileMark } from "../lib/tileLook";
 
 /** The standard tile shows its state with its whole face. */
 const STANDARD_CLASS: Readonly<Record<TileMark, string>> = { trump: "trumpTile", ace: "aceTile", off: "disabledTile", pick: "" };
@@ -22,7 +22,7 @@ export function DominoTileView({
   /** What the player whose tile it is chose for it. */
   readonly look?: TileChoice | undefined;
 }) {
-  const { marks, material } = tileLook(tile, !isPlayable ? "off" : isPicked ? "pick" : "open", look);
+  const { marks, material } = useTileLook(tile, !isPlayable ? "off" : isPicked ? "pick" : "open", look);
   const layers = material && {
     "data-mat": material.name,
     "data-st": marks.join(" "),

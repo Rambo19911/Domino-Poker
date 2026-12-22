@@ -68,5 +68,7 @@ export const lt = {
   aboutSage5: "Tavo deklaracijos, pergalių procentas savaitė po savaitės ir rezultatai prieš kiekvieną botą.",
 
   sageUsedOne: "The Sage panaudotas 1 kartą šiame raunde",
-  sageUsedOther: "The Sage panaudotas {count} kartus šiame raunde"
+  sageUsedOther: "The Sage panaudotas {count} kartus šiame raunde",
+
+  uniformTiles: "Vienoda visų kauliukų išvaizda"
 } as const satisfies ShopMessages;

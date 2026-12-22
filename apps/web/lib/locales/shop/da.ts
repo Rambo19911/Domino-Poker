@@ -68,5 +68,7 @@ export const da = {
   aboutSage5: "Dine meldinger, din vinderprocent uge for uge og dine resultater mod hver bot.",
 
   sageUsedOne: "Har brugt The Sage 1 gang i denne runde",
-  sageUsedOther: "Har brugt The Sage {count} gange i denne runde"
+  sageUsedOther: "Har brugt The Sage {count} gange i denne runde",
+
+  uniformTiles: "Vis alle brikker ens"
 } as const satisfies ShopMessages;

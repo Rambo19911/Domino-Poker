@@ -68,5 +68,7 @@ export const es = {
   aboutSage5: "Tus anuncios, tu porcentaje de victorias semana a semana y tus resultados contra cada bot.",
 
   sageUsedOne: "Usó The Sage 1 vez en esta ronda",
-  sageUsedOther: "Usó The Sage {count} veces en esta ronda"
+  sageUsedOther: "Usó The Sage {count} veces en esta ronda",
+
+  uniformTiles: "Fichas con el mismo aspecto"
 } as const satisfies ShopMessages;

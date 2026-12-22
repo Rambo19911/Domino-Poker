@@ -15,7 +15,7 @@ import {
   tileKey
 } from "@domino-poker/core";
 import type { DominoTile, GameState, InvalidMoveReason } from "@domino-poker/core";
-import { hintsPerRound } from "@domino-poker/shared";
+import { hintsPerRound, type PublicLoadout } from "@domino-poker/shared";
 import type { SeatTuple } from "@domino-poker/engine";
 import { decideBid as botDecideBid, decideMove as botDecideMove } from "../lib/bot/botBridge";
 import type { BotBehaviorChoice, BotDifficulty } from "../lib/bot/difficulty";
@@ -543,7 +543,7 @@ export function DominoPokerGame({
           }}
           aria-label={labels.gameTableLabel}
         >
-          <GameTable gameState={gameState} labels={labels} />
+          <GameTable gameState={gameState} humanLoadout={humanLoadout} labels={labels} />
 
           <PlayerSeat
             gameState={gameState}
@@ -685,9 +685,11 @@ export function DominoPokerGame({
 
 function GameTable({
   gameState,
+  humanLoadout,
   labels
 }: {
   readonly gameState: GameState;
+  readonly humanLoadout: PublicLoadout;
   readonly labels: AppStrings;
 }) {
   return (
@@ -713,6 +715,7 @@ function GameTable({
                   <PlayedTileWithLabel
                     key={`${play.playerIndex}-${tileKey(play.tile)}`}
                     tile={play.tile}
+                    look={play.playerIndex === HUMAN_SEAT ? humanLoadout : undefined}
                     playerName={player?.name ?? labels.fallbackPlayerName}
                     declaredNumber={play.declaredNumber}
                   />
@@ -751,17 +754,20 @@ function TrickInfo({
 
 function PlayedTileWithLabel({
   tile,
+  look,
   playerName,
   declaredNumber
 }: {
   readonly tile: DominoTile;
+  /** What the player who put it down wears. */
+  readonly look: PublicLoadout | undefined;
   readonly playerName: string;
   readonly declaredNumber?: number | undefined;
 }) {
   return (
     <div className="playedTileWithLabel">
       <div className="playedName">{playerName}</div>
-      <DominoTileView tile={tile} isPlayable />
+      <DominoTileView tile={tile} isPlayable look={look} />
       {declaredNumber !== undefined ? <div className="declaredNumber">{declaredNumber}</div> : null}
     </div>
   );

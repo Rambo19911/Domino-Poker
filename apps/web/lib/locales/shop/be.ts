@@ -68,5 +68,7 @@ export const be = {
   aboutSage5: "Вашы заяўкі, працэнт перамог па тыднях і вынікі супраць кожнага бота.",
 
   sageUsedOne: "The Sage выкарыстаны 1 раз у гэтым раўндзе",
-  sageUsedOther: "The Sage выкарыстаны {count} разы ў гэтым раўндзе"
+  sageUsedOther: "The Sage выкарыстаны {count} разы ў гэтым раўндзе",
+
+  uniformTiles: "Аднолькавы выгляд усіх костак"
 } as const satisfies ShopMessages;
