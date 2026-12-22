@@ -56,11 +56,15 @@ but the bidding, scoring, and special-tile rules here are their own thing.
   the same gold coins. Every spin is decided on the server.
 - 🎨 **A store for your look.** Spend your coins on what your tiles are made of (six materials,
   from walnut to forged gold) and on 12 tile backs; on 13 avatar frames, 10 titles and
-  5 nameplates; and on six animated background themes —
-  *Twilight, Rain Drops, Pop Out, Confetti, Bubbles, Luminous*. Everyone at the table sees
+  5 nameplates; on six animated background themes —
+  *Twilight, Rain Drops, Pop Out, Confetti, Bubbles, Luminous*; and on four sound packs, which
+  only you hear and can try before you buy. Everyone at the table sees
   your look. You see an item on yourself before you buy it, and your look follows your account
   to every device. The bots wear things from the store too, dearer the stronger they are.
   **No real money.** Prefer plain tiles? One switch in the settings shows them all the same.
+- 💎 **The Vault.** Forge each of your 28 tiles in Silver, then Gold, then as a Royal Relic: 84
+  steps to collect. Everyone sees the engraving when you play the tile. A finished set gives
+  what coins can't buy: a title, sparkling trumps, a tile back and a trophy.
 - 🏆 **Profiles, leaderboard & stats.** Pick an avatar, earn a title, and track your lifetime
   record. A global leaderboard ranks the best players, and a personal statistics panel breaks
   down your bidding accuracy and finishing positions.
@@ -159,13 +163,14 @@ economy** on top, kept fully **server-authoritative** so it can't be cheated:
   server draws every result and settles the wallet.
 - **In-game store** (a coin *sink*, never real money): 6 tile materials
   (50,000 to 1,500,000 coins), 12 tile backs from 8,000, 13 avatar frames from 15,000,
-  10 titles from 10,000, 5 nameplates from 50,000, six animated themes for a flat price each,
+  10 titles from 10,000, 5 nameplates from 50,000, four sound packs from 75,000, the Vault's
+  84 tile engravings (14,000 to 380,000 each), six animated themes for a flat price each,
   and three levels of The Sage, bought in order, that give one, two or three hints per round. What you own and what you wear are tied to your
   account.
 
 Anonymous users have no wallet, can't join paid rooms, and earn nothing — the free game is
 never gated behind coins. **Coins can't be bought with money.** Everything in the store
-but The Sage is just for looks. The Sage does help: it suggests a move from what you can already see, also in
+but The Sage only changes looks and sounds. The Sage does help: it suggests a move from what you can already see, also in
 multiplayer, so the table is shown each hint you use. It plays no part in the Weekly Challenge
 or Classic Domino.
 
@@ -570,8 +575,8 @@ bot-fill, real-time play, server turn timers + timeout auto-play, reconnect; lob
 live translation; SQLite/PostgreSQL persistence; a local load test; optional accounts with
 profiles, avatars, stats, and a global leaderboard; the gold-coin economy (welcome bonus,
 single-player rewards, paid multiplayer rooms with 70/30 pot split); an in-game store with
-tile materials and backs, avatar frames, titles, nameplates, six animated themes and the move
-advisor in three levels; daily and weekly tasks; in-game hints; Domino Slots; deep
+tile materials, engravings and backs, avatar frames, titles, nameplates, sound packs, six
+animated themes and the move advisor in three levels; daily and weekly tasks; in-game hints; Domino Slots; deep
 per-player statistics; a 21-language UI; email-based password reset; an internal
 admin/moderation portal; an installable PWA with a responsive desktop/mobile UI.
 
@@ -643,4 +648,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: 6101a9a -->
+<!-- readme-sync: 1d1edc2 -->
