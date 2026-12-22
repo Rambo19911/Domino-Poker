@@ -28,6 +28,7 @@ import { createDailyTaskHandler } from "./http/dailyTaskRoutes.js";
 import { createWeeklyTaskHandler } from "./http/weeklyTaskRoutes.js";
 import { createSpRewardHandler } from "./http/spRewardRoutes.js";
 import { createStatsHandler } from "./http/statsRoutes.js";
+import { mountReleaseNotes } from "./releaseNotes/mountReleaseNotes.js";
 import { createSlotHandler } from "./http/slotRoutes.js";
 import { createStoreHandler } from "./http/storeRoutes.js";
 import { createHealthHttpServer } from "./httpServer.js";
@@ -352,20 +353,23 @@ const chat = new LobbyChat({
   onMessage: (message) => persistence.chatMessage(message),
   ...(filterChatText ? { filterText: filterChatText } : {})
 });
-const chatTranslation =
+const translator =
   config.translation.enabled && config.translation.projectId !== undefined
-    ? new ChatTranslationService({
-        translator: new GoogleCloudTranslator({
-          projectId: config.translation.projectId,
-          location: config.translation.location,
-          credentialsFile: config.translation.credentialsFile
-        }),
-        clock,
-        dailyCharLimit: config.translation.dailyCharLimit,
-        monthlyCharLimit: config.translation.monthlyCharLimit,
-        cacheMaxEntries: config.translation.cacheMaxEntries
+    ? new GoogleCloudTranslator({
+        projectId: config.translation.projectId,
+        location: config.translation.location,
+        credentialsFile: config.translation.credentialsFile
       })
     : undefined;
+const chatTranslation = translator
+  ? new ChatTranslationService({
+      translator,
+      clock,
+      dailyCharLimit: config.translation.dailyCharLimit,
+      monthlyCharLimit: config.translation.monthlyCharLimit,
+      cacheMaxEntries: config.translation.cacheMaxEntries
+    })
+  : undefined;
 // Hidratācija startā: ielādējam pēdējās ziņas no DB, lai CHAT_HISTORY jaunam
 // dalībniekam iekļautu pirms-restarta ziņas. Top-level await (ESM modulis).
 try {
@@ -509,6 +513,17 @@ const classicModule = mountClassic({
 if (classicModule) {
   gateway.attach(classicModule.extension);
 }
+
+// What's new: the notes of this release, and which releases players have had.
+const releaseNotesHandler = mountReleaseNotes({
+  storage,
+  auth: authService,
+  translator,
+  webOrigins: config.webOrigins,
+  clock,
+  dev: config.nodeEnv !== "production",
+  trustProxy: config.trustProxy
+});
 
 const server = createHealthHttpServer({
   connectionCount: () => gateway.onlineCount(),
@@ -658,6 +673,7 @@ const server = createHealthHttpServer({
       : []),
     ...(cupModule ? [cupModule.handler] : []),
     ...(classicModule ? [classicModule.handler] : []),
+    ...(releaseNotesHandler ? [releaseNotesHandler] : []),
     ...(authService
       ? [
           createAuthHandler({
