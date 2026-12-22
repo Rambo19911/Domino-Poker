@@ -330,6 +330,12 @@ describe("mail to the admin", () => {
     expect(world.mails).toHaveLength(2);
   });
 
+  it("a button the updater could not carry out is no failed update: it names the version that runs", async () => {
+    world.put("result.json", { ...failed, version: "8.3", reason: "there is no release to go back to", commandId: "c1" });
+    await world.after(0);
+    expect(world.mails).toEqual([]);
+  });
+
   it("a finished or cancelled one is not told", async () => {
     for (const outcome of ["applied", "cancelled"]) {
       world.put("result.json", { ...failed, outcome });

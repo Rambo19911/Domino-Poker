@@ -215,7 +215,8 @@ export class UpdateService {
   private tellAdmin(files: UpdateFiles): void {
     const { decision } = this;
     const result = files.result();
-    if (result?.outcome === "failed") {
+    // A button the updater could not carry out is a failure too, under the version that runs: the admin's page shows it.
+    if (result?.outcome === "failed" && result.version !== this.deps.version) {
       this.tellOnce(files, "failed", `${result.version}@${result.at}`, `the update to ${result.version} failed`, [
         `The server runs ${this.deps.version}.`,
         `Reason: ${result.reason ?? "not given"}`,
