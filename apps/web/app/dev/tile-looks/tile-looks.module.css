@@ -1,0 +1,85 @@
+.page {
+  display: grid;
+  gap: 28px;
+  justify-content: center;
+  padding: 24px 16px 48px;
+}
+
+.material h2 {
+  margin: 0 0 8px;
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.onComputer,
+.onPhone {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 20px 64px;
+}
+
+.onPhone {
+  margin-top: 20px;
+}
+
+.states {
+  display: flex;
+  gap: 18px;
+}
+
+.states figure {
+  margin: 0;
+}
+
+.states figcaption {
+  margin-top: 6px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* The tile's size on the table, and the table's scale: 390 px wide, the phone's stage of 1080 px. */
+.computer {
+  --tile: 80px;
+  --step: 90px;
+  --high: 144px;
+  --k: 1;
+}
+
+.phone {
+  --tile: 130px;
+  --step: 144px;
+  --high: 234px;
+  --k: 0.361;
+}
+
+.computer,
+.phone {
+  display: block;
+  width: calc((var(--tile) + (var(--tiles) - 1) * var(--step)) * var(--k));
+  height: calc(var(--high) * var(--k));
+}
+
+.stage {
+  position: relative;
+  display: block;
+  transform: scale(var(--k));
+  transform-origin: 0 0;
+}
+
+/* A phone shows the phone's size alone. */
+@media (max-width: 768px) {
+  .onComputer {
+    display: none;
+  }
+
+  .page {
+    justify-content: start;
+  }
+
+  .states {
+    gap: 24px;
+  }
+}

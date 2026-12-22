@@ -1,21 +1,35 @@
 "use client";
 
-import { isAce, isTrump } from "@domino-poker/core";
 import type { DominoTile } from "@domino-poker/core";
 import type { CSSProperties } from "react";
 
 import { backArt } from "../lib/store/shopArt";
+import { tileLook, type TileChoice, type TileMark } from "../lib/tileLook";
+
+/** The standard tile shows its state with its whole face. */
+const STANDARD_CLASS: Readonly<Record<TileMark, string>> = { trump: "trumpTile", ace: "aceTile", off: "disabledTile", pick: "" };
 
 export function DominoTileView({
   tile,
-  isPlayable = true
+  isPlayable = true,
+  isPicked = false,
+  look
 }: {
   readonly tile: DominoTile;
   readonly isPlayable?: boolean;
+  /** The tile that stands out from the hand. Drawn by the tile itself only on a material: the standard one leaves it to what it lies in. */
+  readonly isPicked?: boolean;
+  /** What the player whose tile it is chose for it. */
+  readonly look?: TileChoice | undefined;
 }) {
-  const tileClass = !isPlayable ? "disabledTile" : isTrump(tile) ? "trumpTile" : isAce(tile) ? "aceTile" : "";
+  const { marks, material } = tileLook(tile, !isPlayable ? "off" : isPicked ? "pick" : "open", look);
+  const layers = material && {
+    "data-mat": material.name,
+    "data-st": marks.join(" "),
+    style: { "--m-x": `${material.shift.x}px`, "--m-y": `${material.shift.y}px` } as CSSProperties
+  };
   return (
-    <span className={`dominoTile ${tileClass}`}>
+    <span className={`dominoTile ${marks.map((mark) => STANDARD_CLASS[mark]).join("")}`} {...layers}>
       <span className="tileHalf">{renderPips(tile.side1)}</span>
       <span className="tileDivider" />
       <span className="tileHalf">{renderPips(tile.side2)}</span>

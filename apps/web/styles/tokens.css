@@ -627,3 +627,78 @@
 [data-theme="luminous"][data-theme-motion="static"] .gameShell.spRoomBg { --bg-sp-room: url("/assets/backgrounds/themes/luminous/poster/sp-room.jpg?v=1"); }
 [data-theme="luminous"][data-theme-motion="static"] .gameShell.mpRoomBg { --bg-mp-room: url("/assets/backgrounds/themes/luminous/poster/mp-room.jpg?v=1"); }
 
+/* ── What tiles are made of ───────────────────────────────────────────────────
+   The store's materials (`mat.*`), the same in every theme. The picture is 190 px wide and
+   high; `--m-x` and `--m-y` choose the part of it a tile shows (`lib/tileLook.ts`). Light
+   and depth are layers over it. The pips are read against every face: at least 4.5:1. */
+[data-mat="walnut"] {
+  --m-face:
+    linear-gradient(155deg, #ffd9a02e, #0000 45%, #0005),
+    linear-gradient(#8a6a4a, #6e4c30),
+    url("/assets/shop/material/walnut.webp") var(--m-x, 0) var(--m-y, 0) / 190px;
+  --m-blend: normal, soft-light, normal;
+  --m-edge: #d4a656;
+  --m-pip: #f8dfa3;
+  --m-hi: #ffdba655;
+}
+
+[data-mat="obsidian"] {
+  --m-face:
+    linear-gradient(128deg, #0000 36%, #a9c0e63a 47%, #0000 57%),
+    linear-gradient(155deg, #1a2030, #06070a),
+    url("/assets/shop/material/obsidian.webp") var(--m-x, 0) var(--m-y, 0) / 190px;
+  --m-blend: normal, screen, normal;
+  --m-edge: #e6ba58;
+  --m-pip: #f6d379;
+  --m-hi: #aebbd655;
+}
+
+[data-mat="jade"] {
+  --m-face:
+    radial-gradient(75% 45% at 28% 14%, #6ff0c024, #0000),
+    linear-gradient(155deg, #0003, #0005),
+    linear-gradient(155deg, #18b083, #0a6a4e),
+    url("/assets/shop/material/jade.webp") var(--m-x, 0) var(--m-y, 0) / 190px;
+  --m-blend: normal, normal, color, normal;
+  --m-edge: #d7b56a;
+  --m-pip: #eafff7;
+  --m-hi: #b8ffe655;
+}
+
+[data-mat="marble"] {
+  --m-face:
+    linear-gradient(135deg, #fff8, #0000 45%, #8a94a82b),
+    linear-gradient(#8f98ab, #8f98ab),
+    url("/assets/shop/material/marble.webp") var(--m-x, 0) var(--m-y, 0) / 190px;
+  --m-blend: normal, color-burn, normal;
+  --m-edge: #c59b41;
+  --m-pip: #1d2433;
+  --m-hi: #fff;
+}
+
+[data-mat="crystal"] {
+  --m-face:
+    linear-gradient(118deg, #0000 24%, #d5f7ff1a 33%, #0000 43%, #0000 62%, #d5f7ff16 69%, #0000 75%),
+    linear-gradient(#0002, #0002),
+    linear-gradient(155deg, #08222e, #030e15),
+    url("/assets/shop/material/crystal.webp") var(--m-x, 0) var(--m-y, 0) / 190px;
+  --m-blend: normal, normal, screen, normal;
+  --m-edge: #a5f3ff;
+  --m-pip: #f2fdff;
+  --m-hi: #fffa;
+}
+
+[data-mat="gold"] {
+  --m-face:
+    linear-gradient(122deg, #0000 30%, #fff9 40%, #0000 50%),
+    linear-gradient(145deg, #fff1b5, #e0ab3c 45%, #c08a2b 78%, #f6d57a);
+  --m-edge: #fff3bd;
+  --m-pip: #1b1306;
+  --m-hi: #fff;
+}
+
+/* On the two light ones the theme's accent would not be seen: theirs is the same colour, dark. */
+[data-mat="marble"],
+[data-mat="gold"] {
+  --m-accent: color-mix(in srgb, var(--primary) 40%, #000);
+}

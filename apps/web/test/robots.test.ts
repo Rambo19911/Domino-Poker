@@ -42,7 +42,9 @@ const EXPECTED_TECHNICAL_PATHS = [
   "/slots/",
   "/ws",
   "/health",
-  "/metrics"
+  "/metrics",
+  // Not a route of the server: pages for the builders (`app/dev/`), 404 on the public site.
+  "/dev/"
 ];
 
 /** Renderēšanai vajadzīgie resursi. Ja tos bloķē, rāpotājs redz citu lapu nekā lietotājs. */

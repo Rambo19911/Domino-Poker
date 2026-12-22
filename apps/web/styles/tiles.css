@@ -100,7 +100,7 @@
   box-shadow: 0 4px 8px rgb(var(--overlay-rgb) / 0.4);
 }
 
-.dominoTile.disabledTile {
+.dominoTile.disabledTile:where(:not([data-mat])) {
   border-color: var(--border);
   background: linear-gradient(
     to bottom right,
@@ -109,7 +109,7 @@
   );
 }
 
-.dominoTile.trumpTile {
+.dominoTile.trumpTile:where(:not([data-mat])) {
   background: linear-gradient(
     to bottom right,
     rgb(var(--primary-rgb) / 0.15),
@@ -117,12 +117,54 @@
   );
 }
 
-.dominoTile.aceTile {
+.dominoTile.aceTile:where(:not([data-mat])) {
   background: linear-gradient(
     to bottom right,
     rgb(var(--primary-rgb) / 0.3),
     var(--primary)
   );
+}
+
+/* A tile of a material (`lib/tileLook.ts`; what each is made of: tokens.css). The game's
+   state lies over it, as the edge and a line inside it: never the face or the pips, which
+   would no longer be read against each other. */
+.dominoTile[data-mat] {
+  --domino-border: var(--m-edge);
+  --domino-surface: var(--m-face);
+  --domino-pips: var(--m-pip);
+  background-blend-mode: var(--m-blend, normal);
+  box-shadow:
+    inset 0 1px 0 var(--m-hi),
+    inset 0 -2px 3px rgb(var(--shadow-rgb) / 0.33),
+    0 4px 8px rgb(var(--shadow-rgb) / 0.4);
+}
+
+/* The accent on the face is `--m-accent`: a light material has a darker one. Around the tile
+   it is the theme's own, as the hand draws it, and a hand's glow goes before the tile's. */
+.dominoTile:where([data-mat])[data-st~="trump"],
+.dominoTile:where([data-mat])[data-st~="ace"] {
+  --domino-border: var(--m-accent, var(--primary));
+  border-color: var(--primary);
+  outline: 2px solid var(--m-accent, var(--primary));
+  outline-offset: -5px;
+}
+
+.dominoTile:where([data-mat])[data-st~="ace"] {
+  outline-style: dashed;
+}
+
+/* Without any colour: that tells it from the dark materials, which are as dark when they may
+   be played. No darker than this, or its pips could not be counted. */
+.dominoTile:where([data-mat])[data-st~="off"] {
+  filter: grayscale(1) brightness(0.7);
+}
+
+.dominoTile:where([data-mat])[data-st~="pick"] {
+  --domino-border: var(--m-accent, var(--primary));
+  border-color: var(--primary);
+  box-shadow:
+    0 4px 8px rgb(var(--shadow-rgb) / 0.4),
+    0 0 18px 3px var(--primary);
 }
 
 .tileHalf {
@@ -139,7 +181,7 @@
   background: var(--domino-border);
 }
 
-.disabledTile .tileDivider {
+.disabledTile:where(:not([data-mat])) .tileDivider {
   background: var(--border);
 }
 
@@ -158,7 +200,7 @@
   background: var(--domino-pips);
 }
 
-.trumpTile .pip {
+.trumpTile:where(:not([data-mat])) .pip {
   background: var(--domino-pips-alt);
 }
 
