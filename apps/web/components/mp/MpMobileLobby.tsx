@@ -18,6 +18,7 @@ import {
   MpChatTranslationText
 } from "./MpChatTranslation";
 import { ConnectionBanner } from "./ConnectionBanner";
+import { LiveText, useFreshLines } from "../LiveText";
 import { MpEmojiPicker } from "./MpEmojiPicker";
 import { RoomFeeChip } from "./RoomFeeChip";
 
@@ -389,6 +390,7 @@ function ChatOverlay({
   const feedRef = useRef<HTMLUListElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const lastMessageId = messages.at(-1)?.id;
+  const fresh = useFreshLines(messages.map((message) => message.id));
   const [translations, setTranslations] = useState<Record<string, ChatTranslationState>>({});
 
   useEffect(() => {
@@ -417,10 +419,10 @@ function ChatOverlay({
       ) : (
         <ul className="mplChatFeed" ref={feedRef}>
           {messages.map((message) => (
-            <li key={message.id} className="mplChatMessage">
+            <li key={message.id} className="mplChatMessage" data-fresh={fresh.has(message.id) || undefined}>
               <span className="mplChatAuthor">{message.authorDisplayId}</span>
               <span className="mpChatBodyText">
-                <span className="mplChatText">{message.text}</span>
+                <LiveText className="mplChatText" text={message.text} fresh={fresh.has(message.id)} />
                 <MpChatTranslationText labels={t} state={translations[message.id]} />
               </span>
               <MpChatTranslationButton

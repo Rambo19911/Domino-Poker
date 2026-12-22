@@ -69,3 +69,54 @@
 .flockText[data-birds] > span {
   opacity: 0;
 }
+
+/* A chat line that has just come in (components/LiveText.tsx): it slides up into the
+   feed, and its letters drop onto the line one by one, lit in the accent as they fall. */
+[data-writing] {
+  position: relative;
+}
+
+.liveTextWords {
+  opacity: 0;
+}
+
+.liveTextLetters {
+  position: absolute;
+  inset: 0;
+}
+
+.liveTextLetters i {
+  position: relative;
+  font-style: normal;
+  animation: letterDrop var(--settle) cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+
+@keyframes letterDrop {
+  from {
+    top: -0.65em;
+    color: var(--primary);
+    text-shadow: 0 0 10px var(--primary);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  60% {
+    color: var(--primary);
+    text-shadow: 0 0 6px var(--primary);
+  }
+  to {
+    top: 0;
+  }
+}
+
+:is(.mpChatMessage, .mplChatMessage)[data-fresh] {
+  animation: chatLineIn var(--motion-slow) var(--ease-standard) backwards;
+}
+
+@keyframes chatLineIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}

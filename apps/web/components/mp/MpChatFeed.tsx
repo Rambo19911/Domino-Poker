@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
 import type { AppStrings } from "../../lib/i18n";
+import { LiveText, useFreshLines } from "../LiveText";
 import { type ChatTranslationState, MpChatTranslationButton, MpChatTranslationText } from "./MpChatTranslation";
 
 /** A line of a chat as the feed draws it: who wrote it, and a short word after the name, such as "watching". */
@@ -30,6 +31,7 @@ export function MpChatFeed({
 }) {
   const feedRef = useRef<HTMLUListElement>(null);
   const lastLineId = lines.at(-1)?.id;
+  const fresh = useFreshLines(lines.map((line) => line.id));
   const [translations, setTranslations] = useState<Record<string, ChatTranslationState>>({});
 
   useLayoutEffect(() => {
@@ -52,14 +54,14 @@ export function MpChatFeed({
   return (
     <ul className="mpChatFeed" ref={feedRef}>
       {lines.map((line) => (
-        <li key={line.id} className="mpChatMessage">
+        <li key={line.id} className="mpChatMessage" data-fresh={fresh.has(line.id) || undefined}>
           <span className="mpChip mpChatId">
             {line.author}
             {line.tag ? <span className="mpChatTag"> · {line.tag}</span> : null}
           </span>
           {/* Renderē kā TEKSTU — React droši escapē; nekad dangerouslySetInnerHTML. */}
           <span className="mpChatBodyText">
-            <span className="mpChatText">{line.text}</span>
+            <LiveText className="mpChatText" text={line.text} fresh={fresh.has(line.id)} />
             <MpChatTranslationText labels={t} state={translations[line.id]} />
           </span>
           <MpChatTranslationButton
