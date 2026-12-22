@@ -58,6 +58,7 @@ export default function DashboardPage() {
           <Link href="/moderation">Moderation</Link>
           <Link href="/analytics">Analytics</Link>
           <Link href="/cup">Challenge</Link>
+          <Link href="/update">Updates</Link>
           <button className="secondary" type="button" onClick={() => void signOut()}>
             Sign out
           </button>

@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { ConfirmDialog, CupOverviewView } from "../app/cup/CupPanels";
+import { ConfirmDialog } from "../app/ConfirmDialog";
+import { CupOverviewView } from "../app/cup/CupPanels";
 import { actionPlan } from "../lib/cup";
 import { cupOf, HALTED, NOW, overviewOf, REFUNDED, RUNNING, WAITING } from "./cupFixtures";
 

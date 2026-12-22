@@ -6,7 +6,6 @@ import {
   refusalText,
   settlementText,
   STATE_LABELS,
-  type ActionPlan,
   type AdminCup,
   type AdminCupOverview,
   type CupAction,
@@ -334,50 +333,5 @@ function SharedIp({ flag, names }: { readonly flag: NonNullable<CupEntry["shared
     <span className="flag">
       Shared IP {flag.ips.join(", ")} with {others.join("; ")}
     </span>
-  );
-}
-
-export function ConfirmDialog({
-  plan,
-  note,
-  onNote,
-  busy,
-  error,
-  onConfirm,
-  onClose
-}: {
-  readonly plan: ActionPlan;
-  readonly note: string;
-  readonly onNote: (note: string) => void;
-  readonly busy: boolean;
-  readonly error: string | null;
-  readonly onConfirm: () => void;
-  readonly onClose: () => void;
-}) {
-  const blocked = busy || (plan.needsNote && note.trim() === "");
-  return (
-    <div className="modalBack">
-      <div className="panel modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-        <h2 id="confirm-title">{plan.title}</h2>
-        {plan.body.map((line) => (
-          <p key={line}>{line}</p>
-        ))}
-        {plan.needsNote ? (
-          <label>
-            Why (kept in the audit log)
-            <textarea value={note} maxLength={500} rows={3} onChange={(event) => onNote(event.target.value)} />
-          </label>
-        ) : null}
-        {error === null ? null : <p className="error">{error}</p>}
-        <div className="btnRow">
-          <button type="button" className="secondary" onClick={onClose} disabled={busy}>
-            Back
-          </button>
-          <button type="button" className={plan.danger ? "danger" : ""} onClick={onConfirm} disabled={blocked}>
-            {plan.confirm}
-          </button>
-        </div>
-      </div>
-    </div>
   );
 }

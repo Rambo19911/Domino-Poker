@@ -1,4 +1,5 @@
 import type { ActionResult, AdminCupOverview, CupAction } from "./cup";
+import { answerKind, type AdminUpdate, type UpdateAction, type UpdateAnswer } from "./update";
 
 /**
  * Admin paneļa API klients (sk. docs/TODO/admin-panel-plan.md, Fāze 0). Runā ar serveri
@@ -52,7 +53,8 @@ function readCsrf(): string | undefined {
 async function request(
   path: string,
   method: "GET" | "POST" | "PATCH" | "DELETE",
-  body?: unknown
+  body?: unknown,
+  signal?: AbortSignal
 ): Promise<Response> {
   const headers: Record<string, string> = {};
   if (body !== undefined) {
@@ -68,7 +70,8 @@ async function request(
     method,
     credentials: "include",
     headers,
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    ...(signal !== undefined ? { signal } : {})
   });
 }
 
@@ -462,4 +465,26 @@ export async function apiCupAction(
 ): Promise<{ readonly ok: true; readonly result: ActionResult } | { readonly ok: false; readonly error: string }> {
   const res = await request(`/admin/cup/${encodeURIComponent(cupId)}/${action}`, "POST", note === undefined ? {} : { note });
   return res.ok ? { ok: true, result: (await res.json()) as ActionResult } : { ok: false, error: await readError(res) };
+}
+
+// --- Update service (slice U6) ---
+
+/** A server that is being restarted may take a connection and never answer on it. */
+const UPDATE_ANSWER_MS = 10_000;
+
+export const apiUpdate = (): Promise<UpdateAnswer> => askUpdate("/admin/update", "GET");
+export const apiUpdateAction = (action: UpdateAction): Promise<UpdateAnswer> => askUpdate(`/admin/update/${action}`, "POST");
+
+/** Never rejects: a server that cannot be reached is an answer this page expects. */
+async function askUpdate(path: string, method: "GET" | "POST"): Promise<UpdateAnswer> {
+  try {
+    const res = await request(path, method, undefined, AbortSignal.timeout(UPDATE_ANSWER_MS));
+    const kind = answerKind(res.status);
+    if (kind === "view") {
+      return { kind, view: (await res.json()) as AdminUpdate };
+    }
+    return kind === "refused" ? { kind, error: await readError(res) } : { kind };
+  } catch {
+    return { kind: "away" };
+  }
 }

@@ -516,7 +516,96 @@ textarea {
   line-height: 1.45;
 }
 
+/* Update service (slice U6) */
+.phaseBox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 16px;
+}
+
+.phaseBox p {
+  margin: 6px 0 0;
+  line-height: 1.45;
+}
+
+.phaseBox h2 {
+  margin: 0;
+}
+
+.phaseClock {
+  font-size: 40px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.updateActions {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.updateActions > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.updateActions button {
+  width: 260px;
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 15px;
+}
+
+.release {
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+}
+
+.release > summary {
+  cursor: pointer;
+}
+
+.release > summary > span {
+  margin-right: 10px;
+}
+
+.releaseNotes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0 32px;
+}
+
+.releaseNotes h4 {
+  margin: 8px 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.releaseNotes ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.releaseNotes li {
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 600px) {
+  .phaseBox {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .updateActions button {
+    width: 100%;
+  }
+
   .shell {
     padding: 20px 12px;
   }

@@ -75,6 +75,7 @@ export default function AnalyticsPage() {
           <Link href="/players">Players</Link>
           <Link href="/bans">Bans</Link>
           <Link href="/moderation">Moderation</Link>
+          <Link href="/update">Updates</Link>
           <Link href="/dashboard">Audit</Link>
         </nav>
       </div>

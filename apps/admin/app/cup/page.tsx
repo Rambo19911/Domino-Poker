@@ -7,7 +7,8 @@ import { useCallback, useEffect, useState } from "react";
 import { apiCup, apiCupAction, apiSession } from "@/lib/api";
 import { actionDoneText, actionPlan, actionReachedItsEnd, refusalText, type ActionPlan, type AdminCupOverview, type CupAction } from "@/lib/cup";
 
-import { ConfirmDialog, CupOverviewView, type CupNotice } from "./CupPanels";
+import { ConfirmDialog } from "../ConfirmDialog";
+import { CupOverviewView, type CupNotice } from "./CupPanels";
 
 /** How often the page reads the cup again while nobody is in a dialog: a cup night moves fast. */
 const REFRESH_MS = 5_000;
@@ -111,6 +112,7 @@ export default function CupPage() {
           <Link href="/dashboard">Audit</Link>
           <Link href="/players">Players</Link>
           <Link href="/analytics">Analytics</Link>
+          <Link href="/update">Updates</Link>
         </nav>
       </div>
       {loadError === null ? null : <p className="error notice">{loadError}</p>}

@@ -103,6 +103,7 @@ export default function PlayerDetailPage() {
           <Link href="/moderation">Moderation</Link>
           <Link href="/analytics">Analytics</Link>
           <Link href="/cup">Challenge</Link>
+          <Link href="/update">Updates</Link>
           <Link href="/dashboard">Audit</Link>
         </nav>
       </div>
