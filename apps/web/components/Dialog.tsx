@@ -1,6 +1,7 @@
 "use client";
 
 import { useContext, useEffect, type ReactNode } from "react";
+import { reloadGate } from "../lib/pwa/reloadGate";
 import { useDialogFocus } from "./useDialogFocus";
 import { PresenceContext } from "./usePresence";
 
@@ -25,6 +26,9 @@ export function Dialog({
   const dialogRef = useDialogFocus<HTMLElement>(onEscape);
   // "open" pēc noklusējuma (bez `Presence` ietinēja); "closing" palaiž izejas CSS.
   const presenceStatus = useContext(PresenceContext);
+
+  // What is typed or read in a dialog would be lost: the page is not reloaded under it.
+  useEffect(() => reloadGate.hold(), []);
 
   useEffect(() => {
     if (!resetScrollOnMount) return undefined;

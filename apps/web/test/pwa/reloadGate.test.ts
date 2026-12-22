@@ -1,28 +1,50 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { decideReloadAction, isReloadSafe, setReloadSafe } from "../../lib/pwa/reloadGate";
+import { ReloadGate } from "../../lib/pwa/reloadGate";
 
-describe("decideReloadAction", () => {
-  it("ignores the first install (page was not yet controlled)", () => {
-    expect(decideReloadAction({ hadController: false, reloadSafe: true })).toBe("ignore");
-    expect(decideReloadAction({ hadController: false, reloadSafe: false })).toBe("ignore");
+describe("the reload gate", () => {
+  it("is shut until the shell says the place is free, and where it is not", () => {
+    const gate = new ReloadGate();
+    expect(gate.isOpen()).toBe(false);
+    expect(gate.getPlace()).toBe("unknown");
+    gate.setPlace("free");
+    expect(gate.isOpen()).toBe(true);
+    gate.setPlace("busy");
+    expect(gate.isOpen()).toBe(false);
   });
 
-  it("reloads silently on update when reload is safe (main lobby)", () => {
-    expect(decideReloadAction({ hadController: true, reloadSafe: true })).toBe("reload");
+  it("is held shut by everything open over a free place, each letting go once", () => {
+    const gate = new ReloadGate();
+    gate.setPlace("free");
+    const [first, second] = [gate.hold(), gate.hold()];
+    first();
+    first();
+    expect(gate.isOpen()).toBe(false);
+    second();
+    expect(gate.isOpen()).toBe(true);
   });
 
-  it("prompts (no silent reload) on update during an active game", () => {
-    expect(decideReloadAction({ hadController: true, reloadSafe: false })).toBe("prompt");
+  it("runs what waits once: at once when open, else when the player is back and nothing is open", () => {
+    const gate = new ReloadGate();
+    const run = vi.fn();
+    gate.setPlace("busy");
+    gate.whenOpen(run);
+    const release = gate.hold();
+    gate.setPlace("free");
+    expect(run).not.toHaveBeenCalled();
+    release();
+    gate.setPlace("free");
+    expect(run).toHaveBeenCalledTimes(1);
+    gate.whenOpen(run);
+    expect(run).toHaveBeenCalledTimes(2);
   });
-});
 
-describe("reloadSafe signal", () => {
-  it("defaults to unsafe (prompt) and reflects the last set value", () => {
-    expect(isReloadSafe()).toBe(false);
-    setReloadSafe(true);
-    expect(isReloadSafe()).toBe(true);
-    setReloadSafe(false);
-    expect(isReloadSafe()).toBe(false);
+  it("forgets what waits when told so", () => {
+    const gate = new ReloadGate();
+    const run = vi.fn();
+    gate.whenOpen(run);
+    gate.whenOpen(null);
+    gate.setPlace("free");
+    expect(run).not.toHaveBeenCalled();
   });
 });

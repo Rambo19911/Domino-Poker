@@ -4,12 +4,13 @@ import { useEffect, useRef } from "react";
 
 import type { LineBet } from "@domino-poker/core/slots";
 
-import { apiSlotSpin, readErrorBalance } from "../../lib/slots/slotsApi";
+import { apiSlotSpin } from "../../lib/slots/slotsApi";
 import { GameApp } from "./app/GameApp";
 import { GameController, type SpinResponse } from "./app/GameController";
 import { GameStore } from "./app/GameStore";
 import { createInitialState } from "./app/GameController";
 import { toSpinResult } from "./spinAdapter";
+import { spinFailureOf } from "./spinFailure";
 import type { SoundSettings } from "./audio/SoundPlayer";
 
 import "./styles/reset.css";
@@ -75,20 +76,7 @@ export default function SlotsGame({
             }
           };
         }
-        // 402 nes autoritatīvo bilanci — vienīgais ceļš, kā izlabot novecojušu lokālo
-        // skaitli, kad grieziens netika pieņemts (T7.7).
-        if (result.status === 402) {
-          const authoritative = readErrorBalance(result.body);
-          return {
-            ok: false,
-            reason: "insufficient",
-            ...(authoritative === undefined ? {} : { balance: authoritative })
-          };
-        }
-        if (result.status === 401) return { ok: false, reason: "unauthorized" };
-        if (result.status === 429) return { ok: false, reason: "rate_limited" };
-        if (result.status === 0) return { ok: false, reason: "network" };
-        return { ok: false, reason: "failed" };
+        return { ok: false, ...spinFailureOf(result) };
       }
     });
 

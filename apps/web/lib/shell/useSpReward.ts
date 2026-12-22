@@ -3,6 +3,8 @@
 import { useCallback, useRef, useState } from "react";
 
 import type { AuthResult } from "../auth/authApi";
+import { retryUnanswered } from "../auth/retryUnanswered";
+import { reloadGate } from "../pwa/reloadGate";
 import { apiSpComplete, type SpGameResult, type SpStartResponse } from "../sp/spReward";
 
 type StartRequest = Promise<AuthResult<SpStartResponse>>;
@@ -22,6 +24,10 @@ export interface SpReward {
  * The single-player reward (Fāze 2). The /sp/start request itself is kept, so a
  * short game can wait for it at its end even before it has answered. A guest
  * plays without a token and earns nothing.
+ *
+ * Both requests are sent again while no server answers (an update restarts it),
+ * and the page is not reloaded until the reward has its answer. The server
+ * counts a game's token once, so a claim that arrived twice pays once.
  */
 export function useSpReward(getToken: () => string | undefined): SpReward {
   const startRef = useRef<StartRequest | null>(null);
@@ -34,7 +40,7 @@ export function useSpReward(getToken: () => string | undefined): SpReward {
     (ask: (token: string) => StartRequest): void => {
       setAward(null);
       const token = getToken();
-      startRef.current = token ? ask(token) : null;
+      startRef.current = token ? retryUnanswered(() => ask(token)) : null;
     },
     [getToken]
   );
@@ -49,15 +55,17 @@ export function useSpReward(getToken: () => string | undefined): SpReward {
       if (!startRequest || !token || outsidePlacements(result.placement)) {
         return;
       }
+      const release = reloadGate.hold();
       void startRequest
-        .then((startRes) => (startRes.ok ? apiSpComplete(token, completion(startRes.data.gameToken, result)) : null))
+        .then((startRes) => (startRes.ok ? retryUnanswered(() => apiSpComplete(token, completion(startRes.data.gameToken, result))) : null))
         .then((completeRes) => {
           if (!completeRes?.ok) return;
           if (completeRes.data.coinsAwarded > 0) {
             setAward(completeRes.data.coinsAwarded);
           }
           setTasksRefreshSignal((n) => n + 1);
-        });
+        })
+        .finally(release);
     },
     [getToken]
   );

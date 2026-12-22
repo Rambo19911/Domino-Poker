@@ -48,7 +48,10 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
-  if (new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  // The update service tells what the server runs now: an answer from a cache would be wrong.
+  if (url.pathname.startsWith("/update/")) return;
 
   // Navigācijas (HTML dokumenti): network-first BEZ kešošanas — tiešsaistē svaiga
   // čaula ar aktuālajiem chunk hash; bezsaistē pre-kešotā sākumlapa.
@@ -74,8 +77,11 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(request)
       .then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE).then((cache) => cache.put(request, copy)).catch((error) => warnSw("cache put failed", error));
+        // A proxy's 502 during a restart must not stand in for the file later.
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(request, copy)).catch((error) => warnSw("cache put failed", error));
+        }
         return response;
       })
       .catch(() => caches.match(request))
