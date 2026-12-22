@@ -693,6 +693,9 @@ export class WebSocketGateway implements GatewayHub {
         title: auth.title
       });
       void this.refreshLoadout(auth.userId);
+    } else {
+      // Signed out in the same browser: the guest must not be shown as that account.
+      this.sessions.clearPublicProfile(identity.playerId);
     }
     ctx.conn.send({
       type: "WELCOME",

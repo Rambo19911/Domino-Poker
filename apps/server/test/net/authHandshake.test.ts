@@ -117,6 +117,23 @@ describe("WebSocketGateway optional auth handshake", () => {
     expect(gateway.getUserId("client-A")).toBe("user-1");
   });
 
+  it("shows nobody the account that signed out of the same browser", async () => {
+    const gateway = makeGateway(resolveAuth);
+    const signedIn = new FakeConnection("c1");
+    gateway.open(signedIn);
+    gateway.message(signedIn, hello({ authToken: "good-token" }));
+    await vi.waitFor(() => expect(signedIn.welcome()).toBeDefined());
+    expect(gateway.getSeatProfile("client-A")).toMatchObject({ username: "Alice" });
+
+    const guest = new FakeConnection("c2");
+    gateway.open(guest);
+    gateway.message(guest, hello({ reconnectToken: "token-1" }));
+    await vi.waitFor(() => expect(guest.welcome()).toBeDefined());
+
+    expect(guest.welcome()!.displayId).toMatch(DISPLAY_ID_PATTERN);
+    expect(gateway.getSeatProfile("client-A")).toBeUndefined();
+  });
+
   it("falls back to anonymous identity for an invalid token (never blocks play)", async () => {
     const gateway = makeGateway(resolveAuth);
     const conn = new FakeConnection("c1");

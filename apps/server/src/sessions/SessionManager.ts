@@ -307,6 +307,11 @@ export class SessionManager {
     return changed;
   }
 
+  /** The player is a guest now: nothing of an account is shown for them. */
+  clearPublicProfile(playerId: string): void {
+    this.publicProfiles.delete(playerId.trim());
+  }
+
   /** Publiskais profils seat attēlošanai (vai `undefined`, ja anonīms/atbrīvots). */
   getPublicProfile(playerId: string): SeatProfile | undefined {
     return this.publicProfiles.get(playerId.trim())?.profile;
