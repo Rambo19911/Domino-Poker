@@ -58,6 +58,7 @@ describe("a change note", () => {
     ["a line that is no field", note("x", "type: fix\nplayers"), 3, /expected "key: value"/],
     ["an unknown field", note("x", "type: fix\naudience: players\nauthor: me"), 4, /unknown field "author"/],
     ["a field given twice", note("x", "type: fix\ntype: fix\naudience: players"), 3, /"type" is given twice/],
+    ["a block without fields", "---\n---\nx", 2, /"type" is missing/],
     ["a missing field", note("x", "type: fix"), 3, /"audience" is missing/],
     ["an unknown type", note("x", "type: bug\naudience: players"), 2, /"type" must be feature, fix or change, not "bug"/],
     ["an unknown audience", note("x", "type: fix\naudience: all"), 3, /"audience" must be players or internal, not "all"/],

@@ -205,20 +205,19 @@ const REFUSED_LINES: readonly { readonly pattern: RegExp; readonly problem: stri
  */
 function readEntries(lines: readonly Line[], paragraphs: boolean, fail: Fail): string[] {
   const entries: { no: number; text: string }[] = [];
-  let open = false;
+  let open: { no: number; text: string } | undefined;
   for (const line of lines) {
     const refused = REFUSED_LINES.find(({ pattern }) => pattern.test(line.text));
     if (refused !== undefined) {
       fail(line.no, refused.problem);
     }
-    const last = entries.at(-1);
     if (line.text === "") {
-      open = false;
-    } else if (open && last !== undefined && !line.text.startsWith("- ")) {
-      last.text += ` ${line.text.trim()}`;
+      open = undefined;
+    } else if (open !== undefined && !line.text.startsWith("- ")) {
+      open.text += ` ${line.text.trim()}`;
     } else {
-      entries.push({ no: line.no, text: entryStart(line, paragraphs, fail) });
-      open = true;
+      open = { no: line.no, text: entryStart(line, paragraphs, fail) };
+      entries.push(open);
     }
   }
   return entries.map((entry) => checkedText(entry, fail));
