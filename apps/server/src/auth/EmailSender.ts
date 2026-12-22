@@ -37,6 +37,11 @@ export interface EmailSender {
   sendBanNotice(to: string, reason: string, durationLabel: string, locale: EmailLocale): Promise<void>;
 }
 
+/** A plain message from the server itself to its admin: what happened, in English. Rejects if it was not delivered. */
+export interface AdminNoticeSender {
+  sendAdminNotice(to: string, subject: string, text: string): Promise<void>;
+}
+
 /** Admin 2FA OTP e-pasta saturs (tikai angļu — admin panelis ir ENG-only). */
 const ADMIN_CODE_EMAIL = {
   subject: "Domino Poker Admin — login code",
@@ -103,7 +108,7 @@ const CONTACT_EMAIL: Record<
 };
 
 /** Dev/test senderis: logo reset linku konsolē (nesūta reālu e-pastu). */
-export class ConsoleEmailSender implements EmailSender {
+export class ConsoleEmailSender implements EmailSender, AdminNoticeSender {
   async sendPasswordReset(to: string, resetUrl: string, locale: EmailLocale): Promise<void> {
     // Tikai dev: drošs izvads atkļūdošanai. Prod NEKAD nelieto šo senderi.
     console.log(`[email:dev] password reset (${locale}) for ${to}: ${resetUrl}`);
@@ -131,13 +136,17 @@ export class ConsoleEmailSender implements EmailSender {
   ): Promise<void> {
     console.log(`[email:dev] ban notice (${locale}) for ${to}: ${durationLabel} — ${reason}`);
   }
+
+  async sendAdminNotice(to: string, subject: string, text: string): Promise<void> {
+    console.log(`[email:dev] admin notice for ${to}: ${subject}: ${text}`);
+  }
 }
 
 /**
  * Prod senderis caur Resend HTTP API (https://resend.com). Bez SDK atkarības —
  * tikai `fetch`. `from` jābūt verificētā domēnā (piem. `no-reply@domino-poker.com`).
  */
-export class ResendEmailSender implements EmailSender {
+export class ResendEmailSender implements EmailSender, AdminNoticeSender {
   constructor(
     private readonly apiKey: string,
     private readonly from: string
@@ -145,24 +154,7 @@ export class ResendEmailSender implements EmailSender {
 
   async sendPasswordReset(to: string, resetUrl: string, locale: EmailLocale): Promise<void> {
     const content = RESET_EMAIL[locale];
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.apiKey}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        from: this.from,
-        to,
-        subject: content.subject,
-        text: content.body(resetUrl)
-      })
-    });
-    if (!response.ok) {
-      // Detaļas (NE raw tokenu) logošanai; kļūda paceļas uz AuthService (best-effort).
-      const detail = await response.text().catch(() => "");
-      throw new Error(`Resend API error ${response.status}: ${detail.slice(0, 200)}`);
-    }
+    await this.post({ to, subject: content.subject, text: content.body(resetUrl) });
   }
 
   async sendContactMessage(
@@ -172,45 +164,12 @@ export class ResendEmailSender implements EmailSender {
     locale: EmailLocale
   ): Promise<void> {
     const content = CONTACT_EMAIL[locale];
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.apiKey}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        from: this.from,
-        to,
-        // `reply_to` = ziņas autors → atbilde no pastkastes aiziet tieši viņam.
-        reply_to: replyTo,
-        subject: content.subject,
-        text: content.body(replyTo, message)
-      })
-    });
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      throw new Error(`Resend API error ${response.status}: ${detail.slice(0, 200)}`);
-    }
+    // `reply_to` = ziņas autors → atbilde no pastkastes aiziet tieši viņam.
+    await this.post({ to, reply_to: replyTo, subject: content.subject, text: content.body(replyTo, message) });
   }
 
   async sendAdminLoginCode(to: string, code: string): Promise<void> {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.apiKey}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        from: this.from,
-        to,
-        subject: ADMIN_CODE_EMAIL.subject,
-        text: ADMIN_CODE_EMAIL.body(code)
-      })
-    });
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      throw new Error(`Resend API error ${response.status}: ${detail.slice(0, 200)}`);
-    }
+    await this.post({ to, subject: ADMIN_CODE_EMAIL.subject, text: ADMIN_CODE_EMAIL.body(code) });
   }
 
   async sendBanNotice(
@@ -220,20 +179,24 @@ export class ResendEmailSender implements EmailSender {
     locale: EmailLocale
   ): Promise<void> {
     const content = BAN_EMAIL[locale];
+    await this.post({ to, subject: content.subject, text: content.body(reason, durationLabel) });
+  }
+
+  async sendAdminNotice(to: string, subject: string, text: string): Promise<void> {
+    await this.post({ to, subject, text });
+  }
+
+  private async post(mail: { to: string; subject: string; text: string; reply_to?: string }): Promise<void> {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${this.apiKey}`,
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({
-        from: this.from,
-        to,
-        subject: content.subject,
-        text: content.body(reason, durationLabel)
-      })
+      body: JSON.stringify({ from: this.from, ...mail })
     });
     if (!response.ok) {
+      // Detaļas (NE raw tokenu) logošanai; kļūda paceļas uz izsaucēju.
       const detail = await response.text().catch(() => "");
       throw new Error(`Resend API error ${response.status}: ${detail.slice(0, 200)}`);
     }
@@ -252,7 +215,7 @@ export interface EmailSenderConfig {
  *   • dev (NODE_ENV != production) bez key → `ConsoleEmailSender`;
  *   • prod bez key → `undefined` (funkcija atspējota; sk. moduļa komentāru).
  */
-export function createEmailSender(config: EmailSenderConfig): EmailSender | undefined {
+export function createEmailSender(config: EmailSenderConfig): (EmailSender & AdminNoticeSender) | undefined {
   if (config.resendApiKey && config.emailFrom) {
     return new ResendEmailSender(config.resendApiKey, config.emailFrom);
   }
