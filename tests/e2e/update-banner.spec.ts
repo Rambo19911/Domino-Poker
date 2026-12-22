@@ -59,7 +59,8 @@ async function expectClear(page: Page): Promise<void> {
     const name = `${size.width}×${size.height}`;
     await expect.poll(() => underTheBar(page), { message: name }).toEqual([]);
     await expect.poll(() => outOfTheWindow(page), { message: name }).toEqual([]);
-    expect((await bar(page).boundingBox())!.height, name).toBeLessThanOrEqual(38);
+    // One line; two on the smallest phone.
+    expect((await bar(page).boundingBox())!.height, name).toBeLessThanOrEqual(size.width < 360 ? 54 : 38);
   }
 }
 
