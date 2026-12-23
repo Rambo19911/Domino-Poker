@@ -2,6 +2,7 @@ import { adviseMove, dealsLikeTheBids } from "@domino-poker/ai";
 import { getTile, mulberry32, popcount, tileBit, tileIndex, TRUMP_MASK, type PlayerView } from "@domino-poker/engine";
 import { describe, expect, it } from "vitest";
 
+import { seedFor } from "../../lib/bot/playerView";
 import { viewOf } from "../../lib/review/reviewEngine";
 import { OBVIOUS_MISTAKES, reviewOf, type Position } from "../review/obviousMistakes";
 
@@ -9,8 +10,8 @@ import { OBVIOUS_MISTAKES, reviewOf, type Position } from "../review/obviousMist
 const before = (position: Position): PlayerView => viewOf(reviewOf(position).decisions.at(-1)!, 0);
 
 /** A tenth of the thought the player's own advice gets: these are clear enough. */
-function advised(position: Position): string {
-  const { tile, calledPip } = adviseMove(before(position), mulberry32(7), { iterations: 5000 });
+function advised(position: Position, seed = 7, iterations = 5000): string {
+  const { tile, calledPip } = adviseMove(before(position), mulberry32(seed), { iterations });
   const { a, b } = getTile(tile);
   return `${a}${b}${calledPip === -1 || a === b ? "" : calledPip}`;
 }
@@ -39,6 +40,26 @@ describe("what The Sage advises", () => {
 
   it.each(OBVIOUS_MISTAKES)("not what is plainly wrong: $why", (position) => {
     expect(position.better).toContain(advised(position));
+  });
+});
+
+/** The average points of the two tiles hardly differ, so the search alone names now one and now the other. */
+const EQUALS: readonly (Position & { readonly right: string })[] = [
+  { why: "bid 0: 4-5 takes the trick as well, so 5-5 is not spent on it", lead: 1, bids: "0501", hand: "01 36 44 45 46 55 24", plays: "355 25 05 55", right: "45" },
+  { why: "the bid is made: 5-5 goes under the trick rather than 2-5", lead: 1, bids: "1330", hand: "00 05 14 25 26 46 55", plays: "366 06 56 26  030 05 01 13  333 23 14 16  15 11 04 00  466 66 44 35  244 45 34 25", right: "55" }
+];
+
+describe("of two tiles worth the same The Sage advises", () => {
+  // With all the thought a player's own advice gets. Once in a while the search gives a tile up
+  // after a few unlucky looks, and then nobody knows that it is worth the same.
+  it.each(EQUALS)("$why", { timeout: 60_000 }, (position) => {
+    const seeds = Array.from({ length: 20 }, (_none, nth) => nth + 1);
+    expect(seeds.filter((seed) => advised(position, seed, 50_000) === position.right).length).toBeGreaterThanOrEqual(19);
+  });
+
+  it("in that very game, with the chance the game itself takes", () => {
+    const [{ right, ...position }] = EQUALS as [(typeof EQUALS)[number]];
+    expect(advised(position, seedFor(before(position)), 50_000)).toBe(right);
   });
 });
 
