@@ -13,6 +13,7 @@ import { playerLoadout, type MpGameTableView, type MpTableSeat, type MpTrickPlay
 import { chestForPot } from "../../lib/mp/potChest";
 import type { StageContainLayout } from "../../lib/mp/desktopStage";
 import { DESKTOP_BUBBLES } from "../../lib/reactions/bubblePlaces";
+import { DESKTOP_BUTTON } from "../../lib/reactions/buttonPlaces";
 import { DESKTOP_GIFTS } from "../../lib/reactions/giftPlaces";
 import { openTilesOf, type ShownLightning } from "../../lib/slam/useLanding";
 import { EmblemPicture } from "../../lib/store/EmblemPicture";
@@ -198,6 +199,7 @@ export function MpDesktopTable({
 
           <GiftIcons places={DESKTOP_GIFTS} />
           <ReactionBubbles places={DESKTOP_BUBBLES} />
+          <ReactionButton place={DESKTOP_BUTTON} />
           {stageOverlay}
         </div>
       </div>
@@ -215,7 +217,6 @@ export function MpDesktopTable({
         <IconButton className="exitButton" label={t.exit} onClick={onShowExit}>
           <ExitIcon />
         </IconButton>
-        <ReactionButton look="corner" nth={3} />
       </div>
     </>
   );

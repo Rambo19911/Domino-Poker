@@ -212,14 +212,8 @@
 
 /* ── The button ─────────────────────────────────────────────────────────── */
 
-/* Beside the others of the corner: as many of them are between it and the edge as `--nth` says. */
-.safeControls .reactionButton {
-  position: absolute;
-  top: var(--corner-inset);
-  right: calc(var(--corner-inset) + var(--nth) * (48px + var(--corner-gap)));
-}
-
-.reactionButtonRound.glass {
+/* On the table's stage, by the player's own seat, as the chat's button of a phone's table. */
+.reactionButton.glass {
   position: absolute;
   z-index: 5;
   display: grid;
@@ -231,36 +225,39 @@
   cursor: pointer;
 }
 
-.reactionButtonRound .iconSvg {
+.reactionButton .iconSvg {
   width: 56%;
   height: 56%;
 }
 
 /* The finger's room is more than the circle. */
-.reactionButtonRound::after {
+.reactionButton::after {
   content: "";
   position: absolute;
   inset: -12%;
   border-radius: 50%;
 }
 
-.reactionButton[data-waits] {
+.reactionButton.glass[data-waits] {
   color: var(--text-secondary);
-  font-size: 18px;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
 
-.reactionButtonRound .reactionSeconds {
+.reactionButton .reactionSeconds {
   font-size: 0.42em;
   line-height: 1;
 }
 
-/* A low, wide window, such as a phone on its side: the corner's buttons lie over the table's score there, and beside the table there is room for this one. */
-@media (max-height: 500px) and (min-aspect-ratio: 2.05) {
-  .safeControls .reactionButton {
-    top: calc(var(--corner-inset) + 48px + var(--corner-gap));
-    right: var(--corner-inset);
+/* In a player's first game on a phone the hint beside a round's result needs this place, for as long as the result stands. */
+.classicPhone:has(.classicVerdict):has(.classicHint) .reactionButton {
+  display: none;
+}
+
+/* A phone on its side: the table is small there, and the finger's room is not. */
+@media (max-height: 500px) {
+  .reactionButton::after {
+    inset: -48%;
   }
 }
 
@@ -271,8 +268,9 @@
   position: fixed;
   /* Over the sign of the connection. */
   z-index: calc(var(--z-floating) + 1);
-  top: calc(var(--app-top) + var(--corner-inset) + 54px);
-  right: 24px;
+  /* Up from the player's seat, over the avatar and "Your turn" (`lib/reactions/buttonPlaces.ts`). */
+  bottom: calc(100dvh - var(--opens-bottom, 100dvh));
+  left: calc(var(--opens-left, 0px) + 16px);
   box-sizing: border-box;
   width: 340px;
   border-radius: var(--radius-lg);
@@ -283,7 +281,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-height: calc(100dvh - var(--app-top) - var(--corner-inset) - 54px - 16px);
+  max-height: calc(var(--opens-bottom, 100dvh) - var(--app-top) - 12px);
   padding: 14px;
   outline: none;
   animation: reactionMenuIn var(--motion-base) var(--ease-standard);
@@ -295,7 +293,7 @@
 }
 
 @keyframes reactionMenuIn {
-  from { transform: translateY(-8px); opacity: 0; }
+  from { transform: translateY(8px); opacity: 0; }
 }
 
 .reactionMenu header {
@@ -436,6 +434,21 @@
   }
 }
 
+/* A phone on its side: over the seat there is no height for it, and right of the player's tiles there is. */
+@media (max-height: 500px) {
+  .reactionMenu.glass,
+  .reactionNotice.glass {
+    top: calc(var(--app-top) + var(--corner-inset) + 54px);
+    right: 24px;
+    bottom: auto;
+    left: auto;
+  }
+
+  .reactionMenu.glass {
+    max-height: calc(100dvh - var(--app-top) - var(--corner-inset) - 54px - 16px);
+  }
+}
+
 /* Little height: the clock stands in the last line, and the stickers get its room. */
 @media (max-height: 500px), (orientation: portrait) and (max-width: 768px) {
   .reactionMenu.glass {
@@ -467,6 +480,7 @@
   .reactionNotice.glass {
     top: calc(var(--app-top) + 8px);
     right: 8px;
+    bottom: auto;
     left: 8px;
     width: auto;
   }

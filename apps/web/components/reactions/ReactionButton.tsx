@@ -1,7 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
-
+import type { ButtonPlace } from "../../lib/reactions/buttonPlaces";
 import { Countdown } from "../Countdown";
 import { FlockText } from "../FlockText";
 import { useFeed, useReactions } from "./TableReactions";
@@ -9,29 +8,22 @@ import { secondsOf } from "./waiting";
 
 /**
  * Opens the reactions, or closes them; while the player must wait for the next one it shows the
- * seconds. `corner`: one of a computer's icon buttons in the top right corner, the `nth` from
- * it, counted from none. `round`: a phone's, where its table says.
+ * seconds. Drawn on the table's stage, at the player's own seat (`lib/reactions/buttonPlaces.ts`).
  */
-export function ReactionButton(props: { readonly look: "corner"; readonly nth: number } | { readonly look: "round"; readonly style: CSSProperties }) {
+export function ReactionButton({ place }: { readonly place: ButtonPlace }) {
   const reactions = useReactions();
-  return reactions === null || !reactions.canReact ? null : <Button reactions={reactions} {...props} />;
+  return reactions === null || !reactions.canReact ? null : <Button reactions={reactions} place={place} />;
 }
 
-const LOOKS = {
-  corner: { className: "uiIconButton reactionButton", "data-size": "md" },
-  // As the chat's button of a phone's table.
-  round: { className: "reactionButton reactionButtonRound glass" }
-} as const;
-
-function Button({ reactions, ...props }: { readonly reactions: NonNullable<ReturnType<typeof useReactions>> } & Parameters<typeof ReactionButton>[0]) {
+function Button({ reactions, place }: { readonly reactions: NonNullable<ReturnType<typeof useReactions>>; readonly place: ButtonPlace }) {
   const { text, isOpen, setOpen } = reactions;
   const waitUntil = useFeed(reactions, (now) => now.waitUntil);
   return (
     // One button all the time: it keeps the focus as the wait begins and ends.
     <button
       type="button"
-      {...LOOKS[props.look]}
-      style={props.look === "corner" ? ({ "--nth": props.nth } as CSSProperties) : props.style}
+      className="reactionButton glass"
+      style={{ left: place.x, top: place.y, width: place.size, height: place.size, fontSize: place.size }}
       aria-label={waitUntil === null ? text("reactions") : undefined}
       aria-haspopup="dialog"
       aria-expanded={isOpen}

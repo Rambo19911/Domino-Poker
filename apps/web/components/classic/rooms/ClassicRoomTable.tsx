@@ -19,6 +19,7 @@ import { useTutorial, type TableTutorial } from "../../../lib/classic/tutorial/u
 import type { AppStrings, Locale } from "../../../lib/i18n";
 import type { LinkState } from "../../../lib/live/sharedConnection";
 import { CLASSIC_BUBBLES, classicPhoneBubbles } from "../../../lib/reactions/bubblePlaces";
+import { classicPhoneButton, DESKTOP_BUTTON } from "../../../lib/reactions/buttonPlaces";
 import { classicPhoneGifts, DESKTOP_GIFTS } from "../../../lib/reactions/giftPlaces";
 import { formatNumber } from "../../../lib/text/format";
 import { useHeldNote } from "../../../lib/update/useHeldStart";
@@ -135,7 +136,6 @@ export function ClassicRoomTable({
           room="mp"
           exitLabel={exitWords(screen, room, t)}
           onExit={askToLeave}
-          corner={<ReactionButton look="corner" nth={1} />}
           outside={
             <>
               <ReactionMenu />
@@ -162,7 +162,7 @@ export function ClassicRoomTable({
           )}
           <GiftIcons places={phone ? classicPhoneGifts(at) : DESKTOP_GIFTS} />
           <ReactionBubbles places={phone ? classicPhoneBubbles(at) : CLASSIC_BUBBLES} />
-          {phone ? <ReactionButton look="round" style={{ ...box(phoneReactions(at)), fontSize: phoneReactions(at).w }} /> : null}
+          <ReactionButton place={phone ? classicPhoneButton(at) : DESKTOP_BUTTON} />
           {phone ? (
             <ChatToggle at={at} open={chatOpen} t={t} onToggle={() => setChatOpen(!chatOpen)} />
           ) : (
@@ -336,9 +336,6 @@ function ChatToggle({ at, open, t, onToggle }: { readonly at: TablePlaces; reado
     </button>
   );
 }
-
-/** Under the chat's button, round and small enough to stay off the avatar beside it. */
-const phoneReactions = ({ width, k }: TablePlaces) => ({ x: width - 50 * k, y: 118 * k, w: 36 * k, h: 36 * k });
 
 function chatDock(match: boolean) {
   const y = match ? CHAT_DOCK.underPanel : CHAT_DOCK.alone;

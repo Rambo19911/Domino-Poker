@@ -19,6 +19,7 @@ import { formatTemplate, seatLabel } from "../../lib/mp/seatLabel";
 import { playerAt } from "../../lib/mp/tablePlayers";
 import { useMobileStageLayout } from "../../lib/mobileStage";
 import { PHONE_BUBBLES } from "../../lib/reactions/bubblePlaces";
+import { PHONE_BUTTON } from "../../lib/reactions/buttonPlaces";
 import { PHONE_GIFTS } from "../../lib/reactions/giftPlaces";
 import { openTilesOf, type ShownLightning } from "../../lib/slam/useLanding";
 import { EmblemPicture } from "../../lib/store/EmblemPicture";
@@ -39,8 +40,6 @@ import { ReactionButton } from "../reactions/ReactionButton";
 import { AutoPlayMark } from "./AutoPlayMark";
 import { ChargeMark, OpenTilesOnPhone, ownTile } from "./LightningTiles";
 import { SageMark } from "./SageMark";
-
-const REACTION_BUTTON_PX = 120;
 
 /**
  * Portrēta (telefonu) izkārtojums MP galdam. Atsevišķs renderēšanas ceļš no
@@ -63,7 +62,7 @@ export function MpMobileTable({
   onTileClick,
   onLeave,
   stageOverlay,
-  reactionPlace = "reactionsLeft",
+  reactionSide = "left",
   emblem,
   recommendedTileKey = null,
   recommendedDeclaredNumber,
@@ -89,7 +88,7 @@ export function MpMobileTable({
   /** Drawn on the stage over the table, scaled with it: a cup table's moments, chat and notices. */
   readonly stageOverlay?: ReactNode;
   /** Beside the player's own avatar, the side the table leaves free. */
-  readonly reactionPlace?: "reactionsLeft" | "reactionsRight" | undefined;
+  readonly reactionSide?: "left" | "right" | undefined;
   /** The picture in the table's centre. */
   readonly emblem: TableEmblem;
   /** B daļa: "supportHuman" padoma UI (visi undefined/false → poga slēpta, ja nav `onUseHint`). */
@@ -223,8 +222,8 @@ export function MpMobileTable({
       {errorToast ? <div className="toast" role="status">{errorToast}</div> : null}
 
       <GiftIcons places={PHONE_GIFTS} />
-      <ReactionBubbles places={PHONE_BUBBLES} />
-      <ReactionButton look="round" style={{ ...centerBox(MP_MOBILE_POS[reactionPlace], REACTION_BUTTON_PX, 1), fontSize: REACTION_BUTTON_PX }} />
+      <ReactionBubbles places={PHONE_BUBBLES[reactionSide]} />
+      <ReactionButton place={PHONE_BUTTON[reactionSide]} />
 
       {stageOverlay}
     </div>

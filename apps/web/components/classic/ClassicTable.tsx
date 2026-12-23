@@ -155,7 +155,6 @@ export function TableShell({
   room,
   exitLabel,
   onExit,
-  corner,
   outside,
   children
 }: {
@@ -165,8 +164,6 @@ export function TableShell({
   readonly room: "sp" | "mp";
   readonly exitLabel: string;
   readonly onExit: () => void;
-  /** A computer's: a button beside the exit. */
-  readonly corner?: ReactNode;
   readonly outside?: ReactNode;
   readonly children: ReactNode;
 }) {
@@ -190,7 +187,6 @@ export function TableShell({
             <IconButton className="exitButton" label={exitLabel} onClick={onExit}>
               <ExitIcon />
             </IconButton>
-            {corner}
           </div>
         </>
       )}

@@ -18,16 +18,17 @@ export const DESKTOP_BUBBLES: BubblePlaces = {
   at: { 0: { x: 250, y: 710 }, 1: { x: 240, y: 270 }, 2: { x: 982, y: 275 }, 3: { x: 1000, y: 700 } }
 };
 
-/** The Domino Poker stage of a phone, 1080×2340. */
-export const PHONE_BUBBLES: BubblePlaces = {
+/** The Domino Poker stage of a phone, 1080×2340. The player's own is beside the button that sent it, or beside the avatar where the button is on the other side. */
+const phoneBubbles = (own: number): BubblePlaces => ({
   size: 190,
-  at: { 0: { x: 221, y: 2112 }, 1: { x: 175, y: 745 }, 2: { x: 443, y: 658 }, 3: { x: 715, y: 745 } }
-};
+  at: { 0: { x: own, y: 2112 }, 1: { x: 175, y: 745 }, 2: { x: 443, y: 658 }, 3: { x: 715, y: 745 } }
+});
+export const PHONE_BUBBLES: Readonly<Record<"left" | "right", BubblePlaces>> = { left: phoneBubbles(64), right: phoneBubbles(221) };
 
 /** The Classic stage of a computer: its line may lie over the whole middle, so they stand on the outer side. */
 export const CLASSIC_BUBBLES: BubblePlaces = {
   size: 110,
-  at: { 0: { x: 257, y: 969 }, 1: { x: 228, y: 4 }, 2: { x: 982, y: 4 }, 3: { x: 1138, y: 969 } }
+  at: { 0: { x: 272, y: 969 }, 1: { x: 228, y: 4 }, 2: { x: 982, y: 4 }, 3: { x: 1138, y: 969 } }
 };
 
 /**
@@ -36,7 +37,7 @@ export const CLASSIC_BUBBLES: BubblePlaces = {
  * title lifts the name they are smaller (`styles/reactions.css`).
  */
 export function classicPhoneBubbles({ seats, me, k }: TablePlaces): BubblePlaces {
-  const over = (side: 1 | 2 | 3, inwards = 0) => ({ x: seats[side].profile.x + (4 - inwards) * k, y: seats[side].profile.y - 20 * k });
-  // The last of them is clear of the button beside it.
-  return { size: 64 * k, at: { 0: { x: me.x - 75 * k, y: me.y + 60 * k }, 1: over(1), 2: over(2), 3: over(3, 10) } };
+  const over = (side: 1 | 2 | 3) => ({ x: seats[side].profile.x + 4 * k, y: seats[side].profile.y - 20 * k });
+  // The player's own is beside the button that sent it.
+  return { size: 64 * k, at: { 0: { x: me.x - 126 * k, y: me.y + 60 * k }, 1: over(1), 2: over(2), 3: over(3) } };
 }

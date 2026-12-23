@@ -11,6 +11,7 @@ import { TableReactions } from "../../components/reactions/TableReactions";
 import { getAppStrings } from "../../lib/i18n";
 import type { Player } from "../../lib/profile/player";
 import { DESKTOP_BUBBLES } from "../../lib/reactions/bubblePlaces";
+import { DESKTOP_BUTTON } from "../../lib/reactions/buttonPlaces";
 import { mutes } from "../../lib/reactions/mutes";
 import type { ReactionNews } from "../../lib/reactions/news";
 import type { ReactionSeat } from "../../lib/reactions/seat";
@@ -44,7 +45,7 @@ function table({ self = 0 as number | null, on = true, owned = ["stickers.respec
         <Table />
         <button type="button" onClick={play}>tile</button>
         <ReactionBubbles places={DESKTOP_BUBBLES} />
-        <ReactionButton look="corner" nth={3} />
+        <ReactionButton place={DESKTOP_BUTTON} />
         <ReactionMenu />
         <PlayerActions player={PEOPLE[1]!} />
       </TableReactions>
@@ -258,7 +259,7 @@ it("against the computer there is nothing of it", () => {
   render(
     <>
       <ReactionBubbles places={DESKTOP_BUBBLES} />
-      <ReactionButton look="corner" nth={3} />
+      <ReactionButton place={DESKTOP_BUTTON} />
       <ReactionMenu />
     </>
   );

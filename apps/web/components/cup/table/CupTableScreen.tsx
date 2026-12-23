@@ -257,7 +257,7 @@ function ShownTable({
             live={api.link === "open"}
             errorToast={screen.turnProblem === null ? null : turnProblemText(screen.turnProblem, t)}
             stageOverlay={overlay}
-            reactionPlace="reactionsRight"
+            reactionSide="right"
             showsWinner
             infoPanelBelow={phone ? undefined : <div className="cupTableChatDock">{chat}</div>}
             emblem={CUP_EMBLEM}

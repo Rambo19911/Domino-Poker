@@ -1,8 +1,9 @@
 "use client";
 
 import { FREE_REACTIONS, getStoreItem, reactionPack, STICKER_PACKS, type ReactionId } from "@domino-poker/shared";
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type ReactNode } from "react";
 
+import { opensAt } from "../../lib/reactions/buttonPlaces";
 import type { ReactionRefusal } from "../../lib/reactions/news";
 import { reactionsShown } from "../../lib/reactions/shown";
 import { stickerName } from "../../lib/reactions/stickers";
@@ -28,7 +29,7 @@ const PACKS = Object.entries(STICKER_PACKS);
 /**
  * What the player can react with. It is no window of the game: nothing waits for it, the table
  * under it can be played, and it goes away at the first press anywhere else. Drawn in a table's
- * screen, over its stage and beside the player's tiles.
+ * screen, over its stage: on a computer up from the player's seat, and never on the player's tiles.
  */
 export function ReactionMenu() {
   const reactions = useReactions();
@@ -50,22 +51,41 @@ function Menu({ reactions }: { readonly reactions: Reactions }) {
     return problem === null || reactions.isGiving ? null : giftProblemText(problem, reactions.text);
   };
   const said = notice();
+  const style = useOpensAt(isOpen || said !== null);
   return (
     <>
       {/* It is still there while it goes: the second press of a double one lands on it, and not on the table. */}
       <Presence open={isOpen}>
-        <OpenMenu reactions={reactions} owned={owned} onForeign={() => void load()} />
+        <OpenMenu reactions={reactions} owned={owned} style={style} onForeign={() => void load()} />
       </Presence>
-      {said === null ? null : <p className="reactionNotice glass" role="status">{said}</p>}
+      {said === null ? null : <p className="reactionNotice glass" role="status" style={style}>{said}</p>}
     </>
   );
+}
+
+/** From where the button is in the window: on a computer (`styles/reactions.css`) the menu, and what is said without it, stand over the player's seat. */
+function useOpensAt(isShown: boolean): CSSProperties | undefined {
+  const [style, setStyle] = useState<CSSProperties>();
+  useLayoutEffect(() => {
+    if (!isShown) return undefined;
+    const measure = (): void => {
+      const button = document.querySelector(".reactionButton");
+      if (button === null) return;
+      const { left, bottom } = opensAt(button.getBoundingClientRect());
+      setStyle({ "--opens-left": `${left}px`, "--opens-bottom": `${bottom}px` } as CSSProperties);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [isShown]);
+  return style;
 }
 
 function refusalText(refusal: ReactionRefusal, text: ShopTexts): string {
   return text(refusal === "not_playing" ? "reactionNotNow" : "reactionNotOwned");
 }
 
-function OpenMenu({ reactions, owned, onForeign }: { readonly reactions: Reactions; readonly owned: readonly string[] | null; readonly onForeign: () => void }) {
+function OpenMenu({ reactions, owned, style, onForeign }: { readonly reactions: Reactions; readonly owned: readonly string[] | null; readonly style: CSSProperties | undefined; readonly onForeign: () => void }) {
   const { labels, text, feed, line, clock, setOpen } = reactions;
   const status = useContext(PresenceContext);
   const [asked, setAsked] = useState<string | null>(null);
@@ -94,7 +114,7 @@ function OpenMenu({ reactions, owned, onForeign }: { readonly reactions: Reactio
     ));
 
   return (
-    <section ref={box} className="reactionMenu glass" role="dialog" aria-label={text("reactions")} tabIndex={-1} data-state={status} data-off={!shown || undefined} data-waits={waits || undefined} onBlur={(event) => leftFor(event) && close()}>
+    <section ref={box} className="reactionMenu glass" style={style} role="dialog" aria-label={text("reactions")} tabIndex={-1} data-state={status} data-off={!shown || undefined} data-waits={waits || undefined} onBlur={(event) => leftFor(event) && close()}>
       <header>
         <h2>{text("reactions")}</h2>
         <label>

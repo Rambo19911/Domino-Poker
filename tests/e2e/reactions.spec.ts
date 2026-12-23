@@ -49,7 +49,10 @@ for (const { game, open, skip, note } of GAMES) {
           expect(at.x).toBeGreaterThanOrEqual(0);
           expect(at.x + at.width).toBeLessThanOrEqual(size.width);
           expect(at.y + at.height).toBeLessThanOrEqual(size.height);
-          expect((await coveredBy(menu(page))).filter((what) => /humanTileButton|mpmHandTile|classicTile|yourTurnIndicator/u.test(what))).toEqual([]);
+          // It opens over the player's seat: on a computer over a part of the table too, but never on the hand, the avatar's words or the turn.
+          expect((await coveredBy(menu(page))).filter((what) => /humanTileButton|mpmHandTile|yourTurnIndicator|classicPill|reactionButton/u.test(what))).toEqual([]);
+          const hand = (await page.locator(".classicHand").filter({ visible: true }).locator(".classicHandTile").first().boundingBox({ timeout: 1 }).catch(() => null)) ?? null;
+          if (hand !== null) expect(at.y + at.height <= hand.y || at.y >= hand.y + hand.height || at.x >= hand.x + 7 * hand.width, "off the player's tiles").toBe(true);
           await menu(page).locator("[data-foreign]").first().click();
           await shoot(page, `${game}-price-${language}`, size);
           await page.keyboard.press("Escape");

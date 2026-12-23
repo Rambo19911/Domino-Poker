@@ -49,9 +49,6 @@ export const MP_MOBILE_POS = {
   // B daļa: "supportHuman" padoma poga — apakšējā-labajā (tāda pati vieta kā SP mobilajam),
   // blakus skatītāja rokai, nepārklājot sēdvietas/nozīmītes. Rādās tikai preces īpašniekam.
   hint: { cx: 0.885, cy: 0.902 },
-  // The other side of the player's avatar than the hint's; at a cup table, where the chat is there and no hint is, the hint's own.
-  reactionsLeft: { cx: 0.115, cy: 0.902 },
-  reactionsRight: { cx: 0.885, cy: 0.902 },
   trick: {
     N: { cx: 0.5, cy: 0.4476 },
     S: { cx: 0.5, cy: 0.5545 },
