@@ -19,9 +19,9 @@ import { useCoinTurn } from "./useCoinTurn";
 /**
  * Classic Domino's side of the lobby. It turns Domino Poker's parts into the
  * parts of the game the coin shows: the coin and the branch that flips it
- * always; Domino Poker's own branches while the coin shows that game; and, while
- * it shows Classic Domino, the arc of points, the two ways into Classic's games,
- * its rules and its own leaderboard. Classic's statistics stand in the profile,
+ * and Domino Poker's own branches always; and, while the coin shows Classic
+ * Domino, the arc of points, the two ways into Classic's games, its rules and its
+ * own leaderboard. Classic's statistics stand in the profile,
  * and the setup of a match against bots opens over the lobby, whichever game shows.
  */
 export function ClassicLobbyFace({
@@ -53,8 +53,7 @@ export function ClassicLobbyFace({
     face: lobbyFace(classic, shown, t, () => audio.play("uiClick"), poker.face),
     coin: <GameCoin game={classic.game} flips={classic.flips} />,
     branches: [
-      // Domino Poker's own branches leave with its coin, and are back once the wheel is its again.
-      ...(own || classic.game === "classic" ? [] : poker.branches),
+      ...poker.branches,
       {
         id: "game",
         compact: "beside",

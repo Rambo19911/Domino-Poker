@@ -466,32 +466,28 @@ describe("the coin's turn", () => {
 describe("the Boss Arena beside the coin", () => {
   const arenas = () => PLACES.map((place) => document.querySelectorAll(`${place} [data-boss-branch]`).length);
 
-  it("is on Domino Poker's side, beside the branch to the other game, and not on Classic Domino's", () => {
-    const view = render(<Lobby classic={classicOf("poker")} />);
-    expect(arenas()).toEqual([1, 1]);
-    for (const place of PLACES) expect(branch(place).words[0]).toBe("Classic Domino");
-    view.rerender(<Lobby classic={classicOf("classic")} />);
-    expect(arenas()).toEqual([0, 0]);
-  });
-
-  it("is gone from the moment the coin leaves Domino Poker, and is back only when the wheel is Domino Poker's again", () => {
+  it("stands in both places whichever game the coin shows, and through its turn", () => {
     motion(false);
     vi.useFakeTimers();
     const view = render(<Lobby classic={classicOf("poker")} />);
-    view.rerender(<Lobby classic={classicOf("classic", 100, 1)} />);
-    expect(arc().label).toBe(t.roundCount);
-    expect(arenas()).toEqual([0, 0]);
-    act(() => {
-      vi.advanceTimersByTime(COIN_EDGE_MS);
-    });
-    expect(arenas()).toEqual([0, 0]);
-    view.rerender(<Lobby classic={classicOf("poker", 100, 2)} />);
-    expect(arenas()).toEqual([0, 0]);
-    act(() => {
-      vi.advanceTimersByTime(COIN_EDGE_MS);
-    });
-    expect(arc().label).toBe(t.roundCount);
     expect(arenas()).toEqual([1, 1]);
+    view.rerender(<Lobby classic={classicOf("classic", 100, 1)} />);
+    expect(arenas()).toEqual([1, 1]);
+    act(() => {
+      vi.advanceTimersByTime(COIN_EDGE_MS);
+    });
+    expect(arc().label).toBe(ct("target"));
+    expect(arenas()).toEqual([1, 1]);
+  });
+
+  it("opens the arena from Classic Domino's side, and closing it leaves the lobby on Classic Domino", () => {
+    render(<Lobby classic={classicOf("classic")} />);
+    click(one(".modeWheel [data-boss-branch]"));
+    expect(window.location.hash).toBe("#boss-arena");
+    click(screen.getByRole("button", { name: "Back to the lobby" }));
+    expect(coin(".modeWheel").dataset.game).toBe("classic");
+    expect(arc().label).toBe(ct("target"));
+    expect(calls.flip).not.toHaveBeenCalled();
   });
 });
 

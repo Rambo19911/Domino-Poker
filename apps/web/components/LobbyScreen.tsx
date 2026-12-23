@@ -628,7 +628,7 @@ function shellMark(open: boolean, keepsGutter: boolean): WheelLayer["shellMark"]
   return keepsGutter ? "gutter" : "plain";
 }
 
-/** Focus goes back to the branch the layer grew from; where that is not drawn (the arena's, on Classic's side), to the tasks that led there. */
+/** Focus goes back to the branch the layer grew from; where that is not drawn (the cup's, once it is gone), to the tasks. */
 function useFocusBranchOnClose(open: boolean, branch: string): void {
   const wasOpen = useRef(false);
   useEffect(() => {

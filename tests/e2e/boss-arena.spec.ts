@@ -103,7 +103,7 @@ test.describe("the arena in the lobby", () => {
   });
 
   for (const size of [COMPUTER, PHONE]) {
-    test(`leaves with Domino Poker's side of the coin and comes back with it, moving nothing, at ${size.width}x${size.height}`, async ({ page }) => {
+    test(`stays on Classic Domino's side of the coin, moving nothing, and leads back to it, at ${size.width}x${size.height}`, async ({ page }) => {
       test.skip(!CLASSIC_RUN, "the other side is Classic Domino's: a run with CLASSIC_E2E=1");
       await openLobby(page, size, WON);
       const drawn = () => page.evaluate(() => {
@@ -113,9 +113,15 @@ test.describe("the arena in the lobby", () => {
       const links = size === PHONE;
       const before = await drawn();
       await page.locator("[data-game-branch]:visible").click();
-      await expect(page.locator("[data-boss-branch]")).toHaveCount(0);
       await expect(page.locator(".gameCoin").first()).toHaveAttribute("data-game", "classic");
+      await expect(branch(page)).toBeVisible();
+      await expect.poll(() => overlapsOf(page)).toEqual([]);
       if (links) expect(await drawn()).toBe(before);
+      await branch(page).click();
+      await expect(arena(page)).toBeVisible();
+      await arena(page).getByRole("button", { name: "Back to the lobby" }).click();
+      await expect(arena(page)).toHaveCount(0);
+      await expect(page.locator(".gameCoin").first()).toHaveAttribute("data-game", "classic");
       await page.locator("[data-game-branch]:visible").click();
       await expect(branch(page)).toBeVisible();
       expect(await drawn()).toBe(before);
