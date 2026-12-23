@@ -3,19 +3,23 @@ import { completeTrick, type DominoTile, type GameState } from "@domino-poker/co
 import { playerLoadout, type MpGameTableView, type MpTrickPlay } from "../mp/gameTableView";
 import type { TableScene } from "../classic/scene";
 import type { SeatLooks } from "../seatLooks";
+import { HUMAN_SEAT } from "../sp/spTable";
 import { classicSlam, slamMoment, type PokerTable } from "./moment";
 import type { TablePlay } from "./player";
 
-/** The newest tile on a table against the computer; null before one is played. */
-export function spPlay(game: GameState, looks: SeatLooks): TablePlay | null {
+/** The newest tile on a table against the computer; null before one is played. `botsSlamFrom`: a bot's tile that comes down with less power is a plain one. */
+export function spPlay(game: GameState, looks: SeatLooks, botsSlamFrom = 0): TablePlay | null {
   // The table shows a whole trick for a while before it is counted.
   const counted = completeTrick(game);
   const taker = counted === game ? null : (counted.trickWinners.at(-1) ?? null);
-  return playOf(
+  const seat = game.currentTrick.at(-1)?.playerIndex ?? HUMAN_SEAT;
+  const play = playOf(
     game.currentTrick.map(({ tile }) => tile),
     { seats: counted.players.map(({ bid, tricksWon }) => ({ bid, taken: tricksWon })), taker },
-    looks[game.currentTrick.at(-1)?.playerIndex ?? 0]?.slam
+    looks[seat]?.slam
   );
+  const isTooSoft = seat !== HUMAN_SEAT && (play?.moment?.power ?? 0) < botsSlamFrom;
+  return play !== null && isTooSoft ? { ...play, moment: null } : play;
 }
 
 /** The newest tile on a multiplayer room's table, or a Weekly Cup's; null before one is played in the round. */

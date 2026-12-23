@@ -36,7 +36,7 @@ const seatLayout = {
 
 export function PlayerSeat({
   gameState,
-  humanAvatarUrl = null,
+  avatarUrl = null,
   humanTitle = null,
   loadout,
   lightning,
@@ -54,7 +54,8 @@ export function PlayerSeat({
   hintComputing = false
 }: {
   readonly gameState: GameState;
-  readonly humanAvatarUrl?: string | null;
+  /** The picture in the avatar; null: an empty circle. */
+  readonly avatarUrl?: string | null;
   readonly humanTitle?: string | null;
   /** What the player in this seat wears. */
   readonly loadout?: PublicLoadout | undefined;
@@ -81,7 +82,7 @@ export function PlayerSeat({
     return (
       <HumanSeat
         gameState={gameState}
-        humanAvatarUrl={humanAvatarUrl}
+        avatarUrl={avatarUrl}
         humanTitle={humanTitle}
         loadout={loadout}
         lightning={lightning}
@@ -103,6 +104,7 @@ export function PlayerSeat({
   return (
     <AiSeat
       gameState={gameState}
+      avatarUrl={avatarUrl}
       loadout={loadout}
       lightning={lightning}
       isWinnerGlow={isWinnerGlow}
@@ -115,6 +117,7 @@ export function PlayerSeat({
 
 function AiSeat({
   gameState,
+  avatarUrl,
   loadout,
   lightning,
   isWinnerGlow,
@@ -123,6 +126,7 @@ function AiSeat({
   seatIndex
 }: {
   readonly gameState: GameState;
+  readonly avatarUrl: string | null;
   readonly loadout: PublicLoadout | undefined;
   readonly lightning: ShownLightning;
   readonly isWinnerGlow: boolean;
@@ -139,6 +143,7 @@ function AiSeat({
         player={player}
         playerIndex={seatIndex}
         gameState={gameState}
+        avatarUrl={avatarUrl}
         loadout={loadout}
         isWinnerGlow={isWinnerGlow}
         style={profileStyle}
@@ -158,7 +163,7 @@ function AiSeat({
 
 function HumanSeat({
   gameState,
-  humanAvatarUrl,
+  avatarUrl,
   humanTitle,
   loadout,
   lightning,
@@ -175,7 +180,7 @@ function HumanSeat({
   hintComputing
 }: {
   readonly gameState: GameState;
-  readonly humanAvatarUrl: string | null;
+  readonly avatarUrl: string | null;
   readonly humanTitle: string | null;
   readonly loadout: PublicLoadout | undefined;
   readonly lightning: ShownLightning;
@@ -199,7 +204,7 @@ function HumanSeat({
         player={player}
         playerIndex={0}
         gameState={gameState}
-        avatarUrl={humanAvatarUrl}
+        avatarUrl={avatarUrl}
         title={humanTitle}
         loadout={loadout}
         isWinnerGlow={isWinnerGlow}
@@ -325,7 +330,7 @@ function PlayerProfile({
   player,
   playerIndex,
   gameState,
-  avatarUrl = null,
+  avatarUrl,
   title = null,
   loadout,
   isWinnerGlow,
@@ -334,7 +339,7 @@ function PlayerProfile({
   readonly player: Player;
   readonly playerIndex: number;
   readonly gameState: GameState;
-  readonly avatarUrl?: string | null;
+  readonly avatarUrl: string | null;
   readonly title?: string | null;
   readonly loadout: PublicLoadout | undefined;
   readonly isWinnerGlow: boolean;

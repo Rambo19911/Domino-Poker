@@ -4,12 +4,10 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import dynamic from "next/dynamic";
 import { titleForWins } from "@domino-poker/shared";
 
-import type { SeatTuple } from "@domino-poker/engine";
-
 import { ResetPasswordScreen } from "./auth/ResetPasswordScreen";
 import { LobbyScreen } from "./LobbyScreen";
 import { MultiplayerLobby } from "./MultiplayerLobby";
-import type { BotBehaviorChoice } from "../lib/bot/difficulty";
+import type { BossMatch } from "../lib/boss/bosses";
 import { useBossArena, type BossArenaState } from "../lib/boss/useBossArena";
 import { avatarUrl } from "../lib/auth/avatarUrl";
 import { titleLabel } from "../lib/auth/titleLabel";
@@ -60,22 +58,11 @@ const ClassicRoomsScreen = dynamic(
 type AppScreen = "lobby" | "game" | "mp-lobby";
 
 const defaultRoundCount = 7;
-/**
- * Nedēļas uzdevumu speciālās "weekly bosses" istabas botu sastāvs (per-seat uzvedības; seat 0 =
- * cilvēks, ignorēts). Seat 1 = parasts epic (inclusion), seat 2 = denyHuman, seat 3 =
- * aggressiveVsHuman — visi mērķē uz cilvēku ISMCTS gājienos (sk. `docs/bot-behaviors.md`).
- */
-const WEEKLY_BOSS_BEHAVIORS: SeatTuple<BotBehaviorChoice> = [
-  { objective: "inclusion" },
-  { objective: "inclusion" },
-  { objective: "denyHuman" },
-  { objective: "aggressiveVsHuman" }
-];
 
 /** Speciālās SP istabas konfigurācija (nedēļas boss uzdevumi). `null` = parasta SP spēle. */
 type SpSpecial = {
   readonly rounds: number;
-  readonly behaviors: SeatTuple<BotBehaviorChoice>;
+  readonly bossMatch: BossMatch;
 };
 
 /** Saglabā, vai lietotājs bija MP lobby/spēlē, lai pēc refresh atgrieztos turp
@@ -191,8 +178,10 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
      * `weekly_bosses` variants (→ servera skaits) + jauktie boti. Cilvēkam vienmēr epic; NEpārraksta
      * pastāvīgo grūtības/raundu izvēli (glabā `spSpecial`). Anonīmam — spēlē, bet bez balvas tokena.
      */
-    onPlayWeeklyBoss: (rounds) =>
-      startGame({ rounds, behaviors: WEEKLY_BOSS_BEHAVIORS }, (token) => apiSpStart(token, "epic", rounds, "weekly_bosses")),
+    onPlayWeeklyBoss: (rounds) => {
+      bossArena.enterGame();
+      startGame({ rounds, bossMatch: { kind: "weekly" } }, (token) => apiSpStart(token, "epic", rounds, "weekly_bosses"));
+    },
     onStartMultiplayer: () => {
       audio.play("uiClick");
       writeSessionStorage(screenStorageKey, "mp-lobby");
@@ -202,7 +191,10 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
       writeSessionStorage(screenStorageKey, "lobby");
       setScreen("lobby");
     },
-    onExitGame: () => setScreen("lobby")
+    onExitGame: () => {
+      bossArena.leaveGame();
+      setScreen("lobby");
+    }
   });
   return (
     <UpdateContext.Provider value={updateView}>
@@ -377,7 +369,7 @@ function singlePlayerGame(app: ScreenProps): ReactNode {
     <DominoPokerGame
       audio={app.audio}
       difficulty={special ? "epic" : app.bots.difficulty}
-      {...(special ? { behaviors: special.behaviors } : {})}
+      {...(special ? { bossMatch: special.bossMatch } : {})}
       humanProfile={humanProfileOf(app.auth, t)}
       labels={t}
       numberOfRounds={special ? special.rounds : app.rounds}

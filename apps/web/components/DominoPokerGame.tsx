@@ -15,11 +15,12 @@ import {
 } from "@domino-poker/core";
 import type { DominoTile, GameState, InvalidMoveReason } from "@domino-poker/core";
 import { hintsPerRound, type PublicLoadout } from "@domino-poker/shared";
-import type { SeatTuple } from "@domino-poker/engine";
 import { decideBid as botDecideBid, decideMove as botDecideMove } from "../lib/bot/botBridge";
-import type { BotBehaviorChoice, BotDifficulty } from "../lib/bot/difficulty";
+import { BOSS_BEHAVIORS, BOSS_FACES, BOSS_LOOKS, BOSS_SLAMS_FROM, bossNames, type BossMatch } from "../lib/boss/bosses";
+import { useBossGameBack } from "../lib/boss/useBossArena";
+import type { BotDifficulty } from "../lib/bot/difficulty";
 import { resolveAiMove, tryAdvance, type SimpleMove } from "../lib/bot/liveness";
-import { pokerBotLooks, type SeatLooks } from "../lib/seatLooks";
+import { NO_FACES, pokerBotLooks, type SeatFaces, type SeatLooks } from "../lib/seatLooks";
 import { useLoadout } from "../lib/store/LoadoutContext";
 import { apiFetchOwned } from "../lib/store/storeApi";
 import type { SpGameResult } from "../lib/sp/spReward";
@@ -76,7 +77,7 @@ type StageContainLayout = {
 export function DominoPokerGame({
   audio,
   difficulty,
-  behaviors,
+  bossMatch,
   humanProfile,
   labels,
   numberOfRounds,
@@ -90,11 +91,8 @@ export function DominoPokerGame({
   readonly audio: AudioSettings;
   /** Botu grūtība (Medium/Hard/Epic) — vada ISMCTS iterāciju/solījumu budžetu. */
   readonly difficulty: BotDifficulty;
-  /**
-   * Opcionāls per-seat botu uzvedību tuple (speciālā "weekly bosses" istaba). Seat 0 = cilvēks
-   * (ignorēts). Nav padots (parasta spēle) → visi boti `inclusion` kā šobrīd. Sk. `docs/bot-behaviors.md`.
-   */
-  readonly behaviors?: SeatTuple<BotBehaviorChoice>;
+  /** Against the three bosses, each in its own way. Missing: a plain game, whose bots all play for their own bids. */
+  readonly bossMatch?: BossMatch;
   readonly humanProfile: {
     readonly avatarUrl: string | null;
     readonly displayName: string;
@@ -117,9 +115,16 @@ export function DominoPokerGame({
 }) {
   const humanLoadout = useLoadout();
   const [lookSeed, setLookSeed] = useState(newLookSeed);
-  const looks = useMemo<SeatLooks>(() => [humanLoadout, ...pokerBotLooks(lookSeed, difficulty)], [humanLoadout, lookSeed, difficulty]);
+  const isBossGame = bossMatch !== undefined;
+  const looks = useMemo<SeatLooks>(
+    () => [humanLoadout, ...(isBossGame ? BOSS_LOOKS : pokerBotLooks(lookSeed, difficulty))],
+    [humanLoadout, isBossGame, lookSeed, difficulty]
+  );
+  const faces: SeatFaces = [humanProfile.avatarUrl, ...(isBossGame ? BOSS_FACES : NO_FACES)];
+  const botNames = useMemo(() => (isBossGame ? bossNames(labels.localeCode) : undefined), [isBossGame, labels.localeCode]);
+  const behaviors = isBossGame ? BOSS_BEHAVIORS : undefined;
   const humanPlayerName = humanProfile.displayName.trim() || labels.you;
-  const [table, setTable] = useState(() => startSpTable({ numberOfRounds, playerName: humanPlayerName }, ownsLightning));
+  const [table, setTable] = useState(() => startSpTable({ numberOfRounds, playerName: humanPlayerName }, ownsLightning, botNames));
   const gameState = table.game;
   const setGameState = useCallback(
     (next: (latest: GameState) => GameState) => setTable((latest) => stepSpTable(latest, next(latest.game))),
@@ -191,9 +196,9 @@ export function DominoPokerGame({
       return;
     }
 
-    setTable(startSpTable({ numberOfRounds, playerName: humanPlayerName }, ownsLightningRef.current));
+    setTable(startSpTable({ numberOfRounds, playerName: humanPlayerName }, ownsLightningRef.current, botNames));
     setLookSeed(newLookSeed());
-  }, [humanPlayerName, numberOfRounds]);
+  }, [humanPlayerName, numberOfRounds, botNames]);
 
   const currentPlayer = gameState.players[gameState.currentPlayerIndex];
   const validHumanTiles = useMemo(() => {
@@ -289,7 +294,7 @@ export function DominoPokerGame({
   const clearBurstTimer = useCallback(() => clearTimer(burstTimerRef), []);
 
   const moment = spMoment(gameState, { summary: showRoundSummary, winner: showGameEnd });
-  const { play, lightning, onCue } = useLanding(moment, spPlay(gameState, looks), useCueSounds(audio), spLightning(table));
+  const { play, lightning, onCue } = useLanding(moment, spPlay(gameState, looks, isBossGame ? BOSS_SLAMS_FROM : undefined), useCueSounds(audio), spLightning(table));
 
   const scheduleCompleteTrick = useCallback(() => {
     if (completionTimerRef.current !== null) return;
@@ -517,6 +522,16 @@ export function DominoPokerGame({
     onExitToLobby();
   };
 
+  // A long game is not lost to a phone's swipe.
+  useBossGameBack(isBossGame, () => {
+    if (gameState.phase === "gameEnd") {
+      returnToLobby();
+      return "leave";
+    }
+    setShowExitDialog(true);
+    return "stay";
+  });
+
   return (
     <main className="gameShell spRoomBg">
       {isPhonePortrait ? (
@@ -524,7 +539,8 @@ export function DominoPokerGame({
           labels={labels}
           gameState={gameState}
           lightning={lightning}
-          humanProfile={humanProfile}
+          faces={faces}
+          humanTitle={humanProfile.title}
           looks={looks}
           validTileKeys={validTileKeySet}
           recommendedTileKey={recommendedMove?.key ?? null}
@@ -557,6 +573,7 @@ export function DominoPokerGame({
             player={gameState.players[1]}
             seatIndex={1}
             lightning={lightning}
+            avatarUrl={faces[1]}
             loadout={looks[1]}
             isWinnerGlow={showWinnerGlow && lastTrickWinner === 1}
           />
@@ -566,6 +583,7 @@ export function DominoPokerGame({
             player={gameState.players[2]}
             seatIndex={2}
             lightning={lightning}
+            avatarUrl={faces[2]}
             loadout={looks[2]}
             isWinnerGlow={showWinnerGlow && lastTrickWinner === 2}
           />
@@ -575,12 +593,13 @@ export function DominoPokerGame({
             player={gameState.players[3]}
             seatIndex={3}
             lightning={lightning}
+            avatarUrl={faces[3]}
             loadout={looks[3]}
             isWinnerGlow={showWinnerGlow && lastTrickWinner === 3}
           />
           <PlayerSeat
             gameState={gameState}
-            humanAvatarUrl={humanProfile.avatarUrl}
+            avatarUrl={faces[0]}
             humanTitle={humanProfile.title}
             loadout={looks[0]}
             labels={labels}
@@ -668,6 +687,8 @@ export function DominoPokerGame({
       <Presence open={showRoundSummary && gameState.phase === "roundEnd"}>
         <RoundSummaryDialog
           gameState={gameState}
+          looks={looks}
+          faces={isBossGame ? faces : undefined}
           audio={audio}
           labels={labels}
           onContinue={() => {
@@ -681,6 +702,7 @@ export function DominoPokerGame({
         <GameEndDialog
           gameState={gameState}
           looks={looks}
+          faces={isBossGame ? faces : undefined}
           audio={audio}
           labels={labels}
           spAward={spAward ?? null}

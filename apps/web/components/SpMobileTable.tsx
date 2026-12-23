@@ -5,7 +5,7 @@ import type { DominoTile, GameState } from "@domino-poker/core";
 import type { PublicLoadout } from "@domino-poker/shared";
 
 import type { AppStrings } from "../lib/i18n";
-import type { SeatLooks } from "../lib/seatLooks";
+import type { SeatFaces, SeatLooks } from "../lib/seatLooks";
 import { bidWonColor } from "../lib/mp/bidWon";
 import type { VisualSeat } from "../lib/mp/gameTableView";
 import {
@@ -41,7 +41,8 @@ export function SpMobileTable({
   labels: t,
   gameState,
   lightning,
-  humanProfile,
+  faces,
+  humanTitle,
   looks,
   validTileKeys,
   recommendedTileKey = null,
@@ -57,10 +58,8 @@ export function SpMobileTable({
   readonly labels: AppStrings;
   readonly gameState: GameState;
   readonly lightning: ShownLightning;
-  readonly humanProfile: {
-    readonly avatarUrl: string | null;
-    readonly title: string | null;
-  };
+  readonly faces: SeatFaces;
+  readonly humanTitle: string | null;
   readonly looks: SeatLooks;
   readonly validTileKeys: ReadonlySet<string>;
   readonly recommendedTileKey?: string | null;
@@ -146,8 +145,8 @@ export function SpMobileTable({
             open={openTilesOf(lightning, index)}
             isActive={gameState.currentPlayerIndex === index}
             isDealer={gameState.dealerIndex === index}
-            avatarUrl={index === 0 ? humanProfile.avatarUrl : null}
-            title={index === 0 ? humanProfile.title : null}
+            avatarUrl={faces[index] ?? null}
+            title={index === 0 ? humanTitle : null}
             loadout={looks[index]}
           />
         ))}

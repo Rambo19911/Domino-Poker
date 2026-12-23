@@ -212,6 +212,11 @@
   text-align: center;
 }
 
+/* A long name goes on in a second line: the table is never wider than its window. */
+.summaryDialog td:first-child {
+  overflow-wrap: anywhere;
+}
+
 .summaryDialog th {
   background: rgb(var(--primary-rgb) / 0.2);
   font-weight: 700;
@@ -262,6 +267,56 @@
 }
 .finalScores dt.plateStripe {
   margin-left: calc(-1 * var(--stripe-out));
+}
+/* A player's picture beside the name, where a game has one for each: 36px, as `PLACES.results` says. */
+.resultFace {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border: 2px solid rgb(var(--border-rgb) / 0.7);
+  border-radius: 50%;
+  background: rgb(var(--overlay-rgb) / 0.9);
+  object-fit: cover;
+}
+.summaryDialog td.summaryFaced {
+  position: relative;
+  height: 44px;
+  padding: 4px 8px 4px 52px;
+  text-align: left;
+}
+.summaryFaced .resultFace {
+  position: absolute;
+  top: calc(50% - 18px);
+  left: 8px;
+}
+.finalScores .resultFace + dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.finalScores .resultFace ~ dd {
+  flex: 0 0 auto;
+}
+/* A phone has room for the picture only at the cost of the margins: no word of a boss's name is broken in any language. */
+@media (max-width: 480px) {
+  /* A nameplate's stripe reaches 7px into the gap. */
+  .finalScores div:has(.resultFace) {
+    gap: 11px;
+  }
+  .summaryDialog :is(th, td) {
+    padding-inline: 4px;
+  }
+  .summaryDialog td.summaryFaced {
+    padding-inline: 38px 4px;
+  }
+  .resultFace {
+    width: 28px;
+    height: 28px;
+  }
+  .summaryFaced .resultFace {
+    top: calc(50% - 14px);
+    left: 4px;
+  }
 }
 .finalScorePlace {
   width: 40px;
@@ -372,7 +427,7 @@
 }
 
 .positive {
-  color: var(--background);
+  color: var(--positive);
   font-weight: 700;
 }
 

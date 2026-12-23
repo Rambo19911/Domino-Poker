@@ -22,14 +22,18 @@ export interface SpTable {
   readonly lightning: LightningState | undefined;
 }
 
-export function startSpTable(options: NewGameOptions, ownsLightning: boolean): SpTable {
-  const game = createNewGame(options);
+/** `botNames`: of the bots at seats 1 to 3, where they have names of their own. */
+export function startSpTable(options: NewGameOptions, ownsLightning: boolean, botNames?: readonly [string, string, string]): SpTable {
+  const game = named(createNewGame(options), botNames);
   if (!ownsLightning) return { game, lightning: undefined };
   // From the chance that dealt the tiles, after it: the deal is the same with Lightning and without.
   const chance = options.rng ?? Math.random;
   const lightning = createLightning({ seed: `${chance()}:${chance()}:lightning`, seats: [HUMAN_SEAT] }, game.totalRounds);
   return { game, lightning: lightning && chargeHands(lightning, game.currentRound, handsOf(game)) };
 }
+
+const named = (game: GameState, botNames: readonly string[] | undefined): GameState =>
+  botNames === undefined ? game : { ...game, players: game.players.map((player, seat) => ({ ...player, name: botNames[seat - 1] ?? player.name })) };
 
 /** The game has gone on to `game`: a tile played may strike, and a new hand may be charged. */
 export function stepSpTable(table: SpTable, game: GameState): SpTable {

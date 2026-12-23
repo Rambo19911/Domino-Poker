@@ -11,6 +11,13 @@ export type SeatLooks = readonly [Look, Look, Look, Look];
 /** What the bots of a game against them wear: they sit at seats 1 to 3. */
 export type BotLooks = readonly [Look, Look, Look];
 
+/** The picture in each seat's avatar, from seat 0 on; null: an empty circle. */
+export type SeatFaces = readonly [string | null, ...BotFaces];
+export type BotFaces = readonly [string | null, string | null, string | null];
+
+/** An ordinary bot has no face. */
+export const NO_FACES: BotFaces = [null, null, null];
+
 /** In the first game's tutorial nothing draws the eye from its hints. */
 export const PLAIN_BOTS: BotLooks = [undefined, undefined, undefined];
 

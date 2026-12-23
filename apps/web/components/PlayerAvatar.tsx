@@ -40,6 +40,7 @@ const PLACES = {
   lobby: { wrap: "avatarBadgeWrap lobbyProfileAvatarWrap", circle: "lobbyProfileAvatar", size: 235 },
   leaderboard: { circle: "lbAvatarImg", size: 26 },
   cup: { circle: "cupAvatar", size: 38 },
+  results: { circle: "resultFace", size: 36 },
   // The table's avatar enlarged by the stylesheet, so that a player sees what they will get.
   shop: { ...TABLE, size: 184, frameSize: 210 }
 } as const satisfies Record<string, AvatarPlace>;

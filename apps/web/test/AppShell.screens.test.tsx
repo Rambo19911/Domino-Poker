@@ -205,7 +205,8 @@ vi.mock("../components/DominoPokerGame", () => ({
         data-difficulty={String(props.difficulty)}
         data-rounds={String(props.numberOfRounds)}
         data-award={String(props.spAward)}
-        data-behaviors={props.behaviors === undefined ? "none" : JSON.stringify(props.behaviors)}
+        data-behaviors={props.bossMatch === undefined ? "none" : JSON.stringify(BOSS_BEHAVIORS)}
+        data-boss-match={JSON.stringify(props.bossMatch)}
         data-player={profile.displayName}
         data-title={String(profile.title)}
         data-avatar={String(profile.avatarUrl !== null)}
@@ -243,6 +244,7 @@ vi.mock("../components/auth/ResetPasswordScreen", () => ({
 }));
 
 import { AppShell } from "../components/AppShell";
+import { BOSS_BEHAVIORS } from "../lib/boss/bosses";
 import { reloadGate } from "../lib/pwa/reloadGate";
 import { titleLabel } from "../lib/auth/titleLabel";
 import { getAppStrings } from "../lib/i18n";
@@ -449,6 +451,7 @@ describe("which screen the shell shows", () => {
     expect(boss.dataset.difficulty).toBe("epic");
     expect(boss.dataset.rounds).toBe("30");
     expect(JSON.parse(boss.dataset.behaviors ?? "[]")).toHaveLength(4);
+    expect(boss.dataset.bossMatch).toBe('{"kind":"weekly"}');
     await press("back to lobby");
     expect(shown().dataset.difficulty).toBe("medium");
     expect(shown().dataset.rounds).toBe("7");
@@ -471,6 +474,23 @@ describe("which screen the shell shows", () => {
     await press("back to lobby");
     expect(shown().dataset.bossArena).toBe("open");
     expect(shown().dataset.arena).toBe("closed");
+  });
+
+  it("gives a game against the bosses an entry of its own in the history, and takes it away as the game is left", async () => {
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => undefined);
+    await mount();
+    await press("play");
+    expect(window.history.state?.bossGame).toBeUndefined();
+    await press("back to lobby");
+    await press("boss arena");
+    await press("weekly boss");
+    expect(window.history.state).toMatchObject({ bossGame: true });
+    expect(window.location.hash).toBe("#boss-arena");
+    expect(back).not.toHaveBeenCalled();
+    await press("back to lobby");
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(shown().dataset.bossArena).toBe("open");
+    back.mockRestore();
   });
 
   it("opens the password reset from its link, clears the link from the address, and goes to the lobby when done", async () => {

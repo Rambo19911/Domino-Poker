@@ -4,9 +4,9 @@ import { useContext, useEffect, useMemo, useRef, type CSSProperties } from "reac
 
 import { ARENA_EMBLEM_SRC, ARENA_NAME } from "../../lib/boss/bossArt";
 import type { ArenaViewer, BossArenaView, BossChallenge } from "../../lib/boss/bossArena";
+import { BOSSES } from "../../lib/boss/bosses";
 import { cupTexts } from "../../lib/cup/texts";
 import type { AppStrings, Locale } from "../../lib/i18n";
-import type { ShopMessages } from "../../lib/locales/shop/types";
 import { artPath } from "../../lib/store/shopArt";
 import { shopTexts, type ShopTexts } from "../../lib/store/texts";
 import { numberFor } from "../../lib/text/numberFor";
@@ -21,13 +21,6 @@ import { Button } from "../ui/Button";
 import { PresenceContext } from "../usePresence";
 import { WheelDock } from "../WheelDock";
 import { layerOrigin, useLayerEscape, useTopBarReserve } from "./arenaLayer";
-
-/** The three bosses, in the order they sit at the table. */
-const BOSSES = [
-  { id: "boss.architect", name: "bossArchitect", about: "bossArchitectAbout" },
-  { id: "boss.warden", name: "bossWarden", about: "bossWardenAbout" },
-  { id: "boss.raider", name: "bossRaider", about: "bossRaiderAbout" }
-] as const satisfies readonly { readonly id: string; readonly name: keyof ShopMessages; readonly about: keyof ShopMessages }[];
 
 /** A game this long is the long one. */
 const LONG_ROUNDS = 50;

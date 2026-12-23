@@ -62,4 +62,18 @@ describe("the arena and the address", () => {
     expect(replaceState).toHaveBeenCalledWith({ other: 1 }, "", "/?lang=lv");
     expect(back).not.toHaveBeenCalled();
   });
+
+  it("goes over the entry of a game that is no more, as after a reload, and never over that of one being played", () => {
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => undefined);
+    const { result } = renderHook(() => useBossArena());
+    act(() => result.current.enter());
+    act(() => result.current.enterGame());
+    act(() => void window.dispatchEvent(new PopStateEvent("popstate")));
+    expect(back).not.toHaveBeenCalled();
+    cleanup();
+    const again = renderHook(() => useBossArena());
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(again.result.current.open).toBe(true);
+    back.mockRestore();
+  });
 });

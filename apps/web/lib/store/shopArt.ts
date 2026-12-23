@@ -198,6 +198,11 @@ export function backArt(id: string | undefined): BackArt | undefined {
   return src === undefined || color === undefined ? undefined : { src, color };
 }
 
+/** A boss's face alone, for the circle of an avatar. */
+export function bossFacePath(id: "boss.architect" | "boss.warden" | "boss.raider"): string {
+  return `${ROOT}/${id.replace(".", "/")}-face.webp`;
+}
+
 export function tabArtPath(tab: ShopTabId): string {
   return `${ROOT}/tab/${tab}.webp`;
 }

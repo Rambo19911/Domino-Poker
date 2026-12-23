@@ -5,10 +5,11 @@ import { calculateRoundScore, getStandings, getWinner } from "@domino-poker/core
 import type { DominoTile, GameState } from "@domino-poker/core";
 import type { AppStrings } from "../lib/i18n";
 import type { TablePlace } from "../lib/mp/tablePlace";
-import type { SeatLooks } from "../lib/seatLooks";
+import type { SeatFaces, SeatLooks } from "../lib/seatLooks";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { CoinGif } from "./CoinGif";
 import { Dialog } from "./Dialog";
+import { PlayerAvatar } from "./PlayerAvatar";
 import { PlayerName } from "./PlayerName";
 import { WinnerGif } from "./WinnerGif";
 import { numberFor } from "../lib/text/numberFor";
@@ -91,13 +92,24 @@ export function NumberDialog({
   );
 }
 
+/** Of each seat, for a game whose results show them; missing: names alone. */
+type ResultFaces = SeatFaces | undefined;
+
+function ResultFace({ faces, looks, seat }: { readonly faces: ResultFaces; readonly looks: SeatLooks; readonly seat: number }) {
+  return faces === undefined ? null : <PlayerAvatar place="results" src={faces[seat] ?? null} loadout={looks[seat]} />;
+}
+
 export function RoundSummaryDialog({
   gameState,
+  looks,
+  faces,
   audio,
   labels,
   onContinue
 }: {
   readonly gameState: GameState;
+  readonly looks: SeatLooks;
+  readonly faces?: ResultFaces;
   readonly audio: AudioSettings;
   readonly labels: AppStrings;
   readonly onContinue: () => void;
@@ -119,11 +131,14 @@ export function RoundSummaryDialog({
           </tr>
         </thead>
         <tbody>
-          {gameState.players.map((player) => {
+          {gameState.players.map((player, seat) => {
             const score = calculateRoundScore(player);
             return (
               <tr key={player.id}>
-                <td>{player.name}</td>
+                <td className={faces && "summaryFaced"}>
+                  <ResultFace faces={faces} looks={looks} seat={seat} />
+                  {player.name}
+                </td>
                 <td>{player.bid}</td>
                 <td>{player.tricksWon}</td>
                 <td className={score >= 0 ? "positive" : "negative"}>{score > 0 ? `+${score}` : score}</td>
@@ -158,6 +173,7 @@ export function RoundSummaryDialog({
 export function GameEndDialog({
   gameState,
   looks,
+  faces,
   audio,
   labels,
   spAward,
@@ -165,6 +181,7 @@ export function GameEndDialog({
 }: {
   readonly gameState: GameState;
   readonly looks: SeatLooks;
+  readonly faces?: ResultFaces;
   readonly audio: AudioSettings;
   readonly labels: AppStrings;
   /** Fāze 2: SP balvā nopelnītās monētas (vai `null`); rāda "+N", ja > 0. */
@@ -201,13 +218,17 @@ export function GameEndDialog({
         </div>
       ) : null}
       <dl className="finalScores">
-        {ranked.map((player, index) => (
-          <div className={player.id === winner?.id ? "winnerRow" : ""} key={player.id}>
-            <WinnerGif place={index + 1} className="finalScorePlace" />
-            <PlayerName as="dt" variant="compact" loadout={looks[gameState.players.indexOf(player)]}>{player.name}</PlayerName>
-            <dd>{player.totalScore} {labels.pointsLabel}</dd>
-          </div>
-        ))}
+        {ranked.map((player, index) => {
+          const seat = gameState.players.indexOf(player);
+          return (
+            <div className={player.id === winner?.id ? "winnerRow" : ""} key={player.id}>
+              <WinnerGif place={index + 1} className="finalScorePlace" />
+              <ResultFace faces={faces} looks={looks} seat={seat} />
+              <PlayerName as="dt" variant="compact" loadout={looks[seat]}>{player.name}</PlayerName>
+              <dd>{player.totalScore} {labels.pointsLabel}</dd>
+            </div>
+          );
+        })}
       </dl>
       <button
         className="primaryButton"

@@ -1,6 +1,7 @@
 import { completeTrick, createNewGame, type DominoTile, type GameState } from "@domino-poker/core";
 import { describe, expect, it } from "vitest";
 
+import { BOSS_LOOKS, BOSS_SLAMS_FROM } from "../../lib/boss/bosses";
 import { cupTableView } from "../../lib/cup/table/tableView";
 import type { SeatLooks } from "../../lib/seatLooks";
 import { roomPlay, spPlay } from "../../lib/slam/tablePlay";
@@ -61,6 +62,17 @@ describe("against the computer", () => {
     expect(spPlay(game([...LOW, TRUMP], [2, 2, 2, 1], [2, 2, 2, 0]), looks)?.moment).toEqual(DECIDES);
     // The same bid made exactly with tricks still to come decides nothing.
     expect(spPlay(game([...LOW, TRUMP], [2, 2, 2, 1], [2, 2, 1, 0]), looks)?.moment).toMatchObject({ power: 0.75 });
+  });
+
+  it("against the bosses: a boss slams the trick's top trump and the tile that decides a bid, and nothing softer; the player as ever", () => {
+    const bosses: SeatLooks = [{ slam: "slam.emerald-wave" }, ...BOSS_LOOKS];
+    const powerOf = (...table: Parameters<typeof game>) => spPlay(game(...table), bosses, BOSS_SLAMS_FROM)?.moment?.power;
+    expect([powerOf([ACE]), powerOf([TRUMP]), powerOf([TOP])]).toEqual([0.4, 0.75, 1]);
+    expect([powerOf([PLAIN, ACE]), powerOf([PLAIN, TRUMP]), powerOf([PLAIN, TOP])]).toEqual([undefined, undefined, 1]);
+    expect(powerOf([{ side1: 1, side2: 2 }, { side1: 1, side2: 6 }])).toBe(1);
+    expect(powerOf([...LOW, TRUMP], [3, 3, 3, 0])).toBe(1.25);
+    // What comes down softly is still played: the table hears it.
+    expect(spPlay(game([PLAIN, ACE]), bosses, BOSS_SLAMS_FROM)).toMatchObject({ moment: null, nth: 2 });
   });
 });
 
