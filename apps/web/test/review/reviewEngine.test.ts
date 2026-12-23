@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { compare, REVIEW, reviewMove } from "../../lib/review/reviewEngine";
 import { summarize, type ReviewedMove, type ReviewOutcome } from "../../lib/review/reviewedMove";
 import { playBotGame } from "./botGames";
-import { OBVIOUS_MISTAKES, reviewOf, written, type Position } from "./obviousMistakes";
+import { OBVIOUS_MISTAKES, reviewOf, TRICKS_WITH_BID_0, written, type Position } from "./obviousMistakes";
 
 /** Less thought than a player's own game gets, which is `reviewQuality.test.ts`: these are clear enough. */
 const LIGHT = { ...REVIEW, full: 2500 };
@@ -100,9 +100,13 @@ describe("what is never called a mistake", () => {
     expect(look(only, 0)).toEqual({ index: 0, skipped: "forced" });
   });
 
+  it.each(TRICKS_WITH_BID_0)("a trick taken with a bid of 0, which brings points: $why", (position) => {
+    expect(lastMove(reviewOf(position)).mistake).toBeNull();
+  });
+
   it("a tile played when the bid was lost already, by too many tricks or by too few left", () => {
     const tooMany = { ...because("needs none and leads a double"), bids: "1221" };
-    const tooFew = { ...because("needs none, last to play, and takes one"), bids: "6122" };
+    const tooFew = { ...because("needs one trick, last to play, and does not take it"), bids: "6321" };
     for (const position of [tooMany, tooFew]) expect(lastOutcome(reviewOf(position))).toEqual({ index: 2, skipped: "decided" });
   });
 

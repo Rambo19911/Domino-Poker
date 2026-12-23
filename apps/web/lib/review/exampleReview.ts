@@ -25,7 +25,7 @@ export const EXAMPLE_GAME: PackedReview = {
 export const EXAMPLE_WORST: readonly ReviewedMove[] = [
   { index: 23, played: { tile: { side1: 0, side2: 6 }, declaredNumber: 6 }, best: { tile: { side1: 1, side2: 1 } }, before: 0, after: 0.8461250000000001, gap: 0.8461250000000001, sureness: 10.576562500000001, mistake: "lead" },
   { index: 0, played: { tile: { side1: 1, side2: 1 } }, best: { tile: { side1: 1, side2: 2 } }, before: 0.138875, after: 0.41054166666666664, gap: 0.2716666666666666, sureness: 3.3958333333333326, mistake: "trump" },
-  { index: 44, played: { tile: { side1: 5, side2: 5 }, declaredNumber: 5 }, best: { tile: { side1: 0, side2: 1 } }, before: 0.1712916666666667, after: 0.36775, gap: 0.19645833333333332, sureness: 2.4557291666666665, mistake: "plain" }
+  { index: 16, played: { tile: { side1: 3, side2: 6 } }, best: { tile: { side1: 5, side2: 6 } }, before: 0.7877500000000001, after: 0.9320833333333334, gap: 0.1443333333333333, sureness: 1.8041666666666665, mistake: "plain" }
 ];
 
 export const exampleReview = (): MatchReview => matchReviewSchema.parse(unpackReview(EXAMPLE_GAME));
