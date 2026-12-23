@@ -4,9 +4,9 @@ import { z } from "zod";
 
 import { readKeyedRows } from "../storage/publicKey.js";
 import { readFields } from "./cupFields.js";
-import { ENTRY_REF_SQL } from "./cupLedger.js";
-import type { CupStore, EntryKey, WriteResult } from "./CupStore.js";
-import { CUP_COLUMNS, cupRow, integer, publicKeyColumn } from "./cupRows.js";
+import { DONATION_REF_SQL, ENTRY_REF_SQL } from "./cupLedger.js";
+import type { CupStore, DonationFacts, DonationKey, EntryKey, WriteResult } from "./CupStore.js";
+import { CUP_COLUMNS, cupRow, donationAmountColumn, integer, publicKeyColumn } from "./cupRows.js";
 import { PostgresCupAdminStore } from "./PostgresCupAdminStore.js";
 import { PostgresCupLiveStore } from "./PostgresCupLiveStore.js";
 import { PostgresCupPlayStore } from "./PostgresCupPlayStore.js";
@@ -15,10 +15,11 @@ import { PostgresCupPlayStore } from "./PostgresCupPlayStore.js";
  * The Weekly Cup's tables in PostgreSQL. It has a small pool of its own, like
  * the event bus, so the storage layer of the rest of the game is not touched.
  *
- * Concurrency: every write of an entry runs in a transaction that first takes
+ * Concurrency: every write of an entry or a donation runs in a transaction that first takes
  * the cup row `FOR SHARE`. Opening check-in updates that row, so it waits for
  * the entry writes in flight and they see its result: "withdraw only while the
- * cup is in registration" holds across servers, not just across calls.
+ * cup is in registration" holds across servers, not just across calls. So does
+ * "into the fund only while the cup is open": the start waits too.
  */
 
 const accountRow = z.object({
@@ -62,6 +63,15 @@ const placeRow = z
   .object({ final_place: integer, public_key: publicKeyColumn, display_name: z.string(), prize: integer })
   .transform((row): cup.CupPlace => ({ place: row.final_place, publicKey: row.public_key, name: row.display_name, prize: row.prize }));
 const keyRow = z.object({ cup_id: z.string(), user_id: z.string() });
+const donationRow = z.object({
+  cup_id: z.string(),
+  amount: donationAmountColumn,
+  state: z.enum(cup.DONATION_STATES),
+  cup_state: z.enum(cup.CUP_STATES),
+  taken: integer.nullable(),
+  returned: z.boolean()
+});
+const donationKeyRow = z.object({ cup_id: z.string(), user_id: z.string(), id: z.string() });
 const entryStateRow = z.object({ attempt: integer, state: z.enum(cup.ENTRY_STATES) });
 const entryOfCupRow = z.object({ cup_state: z.enum(cup.CUP_STATES), entry_state: z.enum(cup.ENTRY_STATES) });
 
@@ -144,7 +154,7 @@ export class PostgresCupStore implements CupStore {
     );
     const known = new Map(held.map((raw) => placeRow.parse(raw)).map((place) => [place.place, place]));
     // An account deleted since took its entry with it: its place stays, with the prize the pool gives it.
-    const places = cup.prizes(common.field.entries, common).map((prize, index): cup.CupPlace | cup.GonePlace => known.get(index + 1) ?? { gone: true, place: index + 1, name: cup.GONE_NAME, prize });
+    const places = cup.prizes(common.field, common).map((prize, index): cup.CupPlace | cup.GonePlace => known.get(index + 1) ?? { gone: true, place: index + 1, name: cup.GONE_NAME, prize });
     return { ...common, state: row.state, seedCommitment: row.seed_commit, seed: row.seed, places };
   }
 
@@ -269,6 +279,76 @@ export class PostgresCupStore implements CupStore {
     return result.rows.map((row) => {
       const key = keyRow.parse(row);
       return { cupId: key.cup_id, userId: key.user_id };
+    });
+  }
+
+  async donation(key: DonationKey): Promise<DonationFacts | undefined> {
+    const result = await this.pool.query(
+      `SELECT d.cup_id, d.amount, d.state, c.state AS cup_state, -taken.delta AS taken, (back.id IS NOT NULL) AS returned
+         FROM cup_donations d
+         JOIN cups c ON c.id = d.cup_id
+         LEFT JOIN coin_ledger taken
+           ON taken.user_id = d.user_id AND taken.reason = 'cup_donation' AND taken.ref = ${DONATION_REF_SQL}
+         LEFT JOIN coin_ledger back
+           ON back.user_id = d.user_id AND back.reason = 'cup_donation_refund' AND back.ref = ${DONATION_REF_SQL}
+        WHERE d.user_id = $1 AND d.id = $2`,
+      [key.userId, key.donationId]
+    );
+    if (result.rows[0] === undefined) {
+      return undefined;
+    }
+    const row = donationRow.parse(result.rows[0]);
+    return {
+      donation: { cupId: row.cup_id, amount: row.amount, state: row.state },
+      cupState: row.cup_state,
+      payment: row.taken === null ? undefined : { amount: row.taken, returned: row.returned }
+    };
+  }
+
+  async openDonation(
+    input: DonationKey & { readonly cupId: string; readonly amount: cup.DonationAmount; readonly at: number; readonly cupStates: readonly cup.CupState[] }
+  ): Promise<WriteResult> {
+    return this.whileCupIn(input.cupId, input.cupStates, async (client) => {
+      await client.query(
+        `INSERT INTO cup_donations (user_id, id, cup_id, display_name, amount, state, created_at)
+         SELECT u.id, $2, $3, u.username, $4, 'pending', $5 FROM users u WHERE u.id = $1
+         ON CONFLICT (user_id, id) DO NOTHING`,
+        [input.userId, input.donationId, input.cupId, input.amount, input.at]
+      );
+      const same = await client.query(`SELECT 1 FROM cup_donations WHERE user_id = $1 AND id = $2 AND cup_id = $3 AND amount = $4 AND state = 'pending'`, [
+        input.userId,
+        input.donationId,
+        input.cupId,
+        input.amount
+      ]);
+      return same.rowCount === 1 ? "done" : "entry_changed";
+    });
+  }
+
+  async moveDonation(input: DonationKey & { readonly cupId: string } & cup.DonationMove): Promise<WriteResult> {
+    return this.whileCupIn(input.cupId, input.cupStates, async (client) => {
+      const result = await client.query(`UPDATE cup_donations SET state = $5 WHERE user_id = $1 AND id = $2 AND cup_id = $3 AND state = $4`, [
+        input.userId,
+        input.donationId,
+        input.cupId,
+        input.from,
+        input.to
+      ]);
+      return result.rowCount === 1 ? "done" : "entry_changed";
+    });
+  }
+
+  async unsettledDonations(): Promise<readonly (DonationKey & { readonly cupId: string })[]> {
+    const result = await this.pool.query(
+      `SELECT d.cup_id, d.user_id, d.id FROM cup_donations d JOIN cups c ON c.id = d.cup_id
+        WHERE (d.state = 'pending' OR (d.state = 'confirmed' AND c.state IN ('cancelled', 'refunded')))
+          AND EXISTS (SELECT 1 FROM coin_ledger l
+                       WHERE l.user_id = d.user_id AND l.reason = 'cup_donation' AND l.ref = ${DONATION_REF_SQL})
+        ORDER BY d.cup_id, d.user_id, d.id`
+    );
+    return result.rows.map((row) => {
+      const key = donationKeyRow.parse(row);
+      return { cupId: key.cup_id, userId: key.user_id, donationId: key.id };
     });
   }
 

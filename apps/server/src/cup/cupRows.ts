@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { storedPublicKey } from "../storage/publicKey.js";
 
-/** How the rows of a cup come back from PostgreSQL, for the two stores that read them. */
+/** How the rows of a cup come back from PostgreSQL, for the stores that read them. */
 
 /** The columns a `Cup` is built from. The `seed` column is not among them, on purpose. */
 export const CUP_COLUMNS = "id, game, local_start, tz, starts_at, state, rev, entry_fee, guarantee, seed_commit, cancel_reason";
@@ -13,6 +13,15 @@ export const integer = z.union([z.number(), z.string()]).transform(Number).pipe(
 
 /** `users.public_key` of an account that has one: read with `readKeyedRows`, or after the keys were given. */
 export const publicKeyColumn = z.string().transform(storedPublicKey);
+
+/** `cup_donations.amount`, or what several come to. */
+export const donationAmountColumn = integer.transform(cup.donationAmount);
+
+const settlementDonationRow = z
+  .object({ user_id: z.string(), id: z.string(), amount: donationAmountColumn, state: z.enum(cup.DONATION_STATES) })
+  .transform((row): cup.SettlementDonation => ({ userId: row.user_id, donationId: row.id, amount: row.amount, state: row.state }));
+/** A row of `cup_donations`, as a settlement reads it. */
+export const settlementDonation = (raw: unknown): cup.SettlementDonation => settlementDonationRow.parse(raw);
 
 export const cupRow = z
   .object({

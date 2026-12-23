@@ -96,8 +96,8 @@ export interface CupActions {
 export const FEE_HELD_STATES: readonly EntryState[] = ENTRY_STATES.filter((state) => state !== "pending" && state !== "withdrawn");
 
 /** Cup states in which entries still come and go. From the start on they are fixed. */
-const OPEN_FOR_ENTRIES: readonly CupState[] = ["registration", "check_in"];
-const CLOSED_FOR_ENTRIES: readonly CupState[] = CUP_STATES.filter((state) => !OPEN_FOR_ENTRIES.includes(state));
+export const OPEN_FOR_ENTRIES: readonly CupState[] = ["registration", "check_in"];
+export const CLOSED_FOR_ENTRIES: readonly CupState[] = CUP_STATES.filter((state) => !OPEN_FOR_ENTRIES.includes(state));
 
 const refuse = (reason: CupErrorCode): Refusal => ({ kind: "refuse", reason });
 

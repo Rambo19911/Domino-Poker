@@ -4,8 +4,8 @@ import { cup, type CupErrorCode } from "@domino-poker/shared";
 
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 import type { WalletService } from "../wallet/WalletService.js";
-import { entryRef } from "./cupLedger.js";
-import type { CupStore, EntryKey } from "./CupStore.js";
+import { donationRef, entryRef } from "./cupLedger.js";
+import type { CupStore, DonationKey, EntryKey } from "./CupStore.js";
 import { failureKind } from "./failureKind.js";
 
 /**
@@ -26,10 +26,14 @@ import { failureKind } from "./failureKind.js";
  * without the fee back, and both are finished by `settle`, which reads what the
  * ledger says and completes what the account asked for. There is never a place
  * without a fee, and never a fee returned for a place that is still held.
+ *
+ * A donation goes the same way: its row, its coins, then the fund. `settleDonation`
+ * is the one place that finishes or returns it, for a request, for the wake loop
+ * before the start and before the payout, and for a cup that was cancelled.
  */
 
 /** The part of the wallet the cup uses. The wallet's own rules stay in the wallet. */
-export type CupMoney = Pick<WalletService, "getBalance" | "debitCupEntry" | "refundCupEntry">;
+export type CupMoney = Pick<WalletService, "getBalance" | "debitCupEntry" | "refundCupEntry" | "debitCupDonation" | "refundCupDonation">;
 
 export interface CupServiceOptions {
   readonly store: CupStore;
@@ -42,6 +46,8 @@ export interface CupServiceOptions {
 export type CupCommandResult =
   | { readonly ok: true; readonly view: cup.CupView }
   | { readonly ok: false; readonly code: CupErrorCode };
+
+export type DonateResult = { readonly ok: true } | { readonly ok: false; readonly reason: cup.DonationRefusal };
 
 /** What one account's command is decided from. */
 interface Facts {
@@ -63,7 +69,7 @@ const AGAIN: Step = { kind: "again" };
 
 /** How often a command reads again after another call got there first. */
 const MAX_TRIES = 5;
-/** A repair is at most two writes (mark withdrawn, return the fee) and a look that finds nothing. */
+/** A repair is at most two writes (a fee: mark withdrawn, return it; a donation: return it, mark refunded), and before them one that comes too late or after them a look that finds nothing. */
 const MAX_REPAIR_STEPS = 3;
 
 export class CupService {
@@ -114,6 +120,39 @@ export class CupService {
 
   checkIn(userId: string, cupId: string): Promise<CupCommandResult> {
     return this.command(userId, cupId, (facts) => this.move(userId, facts, cup.decideCheckIn(facts)));
+  }
+
+  /**
+   * Gives `amount` to the prize money of the cup, once per `donationId`: asked
+   * again, it answers what became of that donation. `ok` means it is in the fund;
+   * after any refusal the account has its coins, or never gave them.
+   */
+  async donate(input: DonationKey & { readonly cupId: string; readonly amount: cup.DonationAmount }): Promise<DonateResult> {
+    const { userId, donationId, cupId, amount } = input;
+    for (let tries = 0; tries < MAX_TRIES; tries += 1) {
+      await this.settleDonation(input);
+      const now = this.clock();
+      const current = await this.cupAt(now);
+      // The balance first, as in `facts`: if it lacks these coins already, the donation read after it shows them taken.
+      const balance = await this.money.getBalance(userId);
+      const found = await this.store.donation(input);
+      if (found !== undefined && cup.donationRepair({ ...found, state: found.donation.state }).kind !== "none") {
+        continue;
+      }
+      const decision = cup.decideDonation({ cup: current, now, balance, wanted: input, donation: found?.donation });
+      if (decision.kind !== "pay") {
+        return decision.kind === "done" ? { ok: true } : { ok: false, reason: decision.reason };
+      }
+      if ((await this.store.openDonation({ userId, donationId, cupId, amount, at: now, cupStates: decision.cupStates })) !== "done") {
+        continue;
+      }
+      const taken = await this.money.debitCupDonation(userId, donationRef(cupId, donationId), amount);
+      if (!taken.ok) {
+        return { ok: false, reason: "insufficient_coins" };
+      }
+      // The coins are taken: the next turn puts them into the fund, or back if the cup has closed, and says which.
+    }
+    throw new Error("A donation kept losing to other calls for the same account.");
   }
 
   private async command(
@@ -197,27 +236,55 @@ export class CupService {
     }
   }
 
+  /** `settle` for a donation: into the fund, or back to who gave it, by what its cup and the ledger say. */
+  private async settleDonation(key: DonationKey): Promise<void> {
+    for (let step = 0; step < MAX_REPAIR_STEPS; step += 1) {
+      const found = await this.store.donation(key);
+      if (found === undefined) {
+        return;
+      }
+      const { cupId, state } = found.donation;
+      const repair = cup.donationRepair({ ...found, state });
+      if (repair.kind === "none") {
+        return;
+      }
+      if (repair.kind === "refund") {
+        await this.money.refundCupDonation(key.userId, donationRef(cupId, key.donationId), repair.amount);
+      } else {
+        await this.store.moveDonation({ ...key, cupId, ...repair });
+      }
+    }
+  }
+
+  /** What the database shows as half done, each with what finishes it. */
+  private async halfDone(): Promise<readonly { readonly cupId: string; readonly finish: () => Promise<void> }[]> {
+    const entries = await this.store.unsettled();
+    const donations = await this.store.unsettledDonations();
+    return [
+      ...entries.map((key) => ({ cupId: key.cupId, finish: () => this.settle(key) })),
+      ...donations.map((key) => ({ cupId: key.cupId, finish: () => this.settleDonation(key) }))
+    ];
+  }
+
   /**
-   * `settle` for every entry of one cup the database shows as half done, now:
+   * `settle` for every entry and donation of one cup the database shows as half done, now:
    * an admin's retry of a settlement that waits for them. The same repair the
    * wake loop makes. Answers with the kind of each failure; the wake loop tries
    * those again.
    */
   async repair(cupId: string): Promise<string[]> {
     const failures: string[] = [];
-    for (const key of await this.store.unsettled()) {
-      if (key.cupId === cupId) {
-        await this.settle(key).catch((error: unknown) => failures.push(failureKind(error)));
-      }
+    for (const { finish } of (await this.halfDone()).filter((row) => row.cupId === cupId)) {
+      await finish().catch((error: unknown) => failures.push(failureKind(error)));
     }
     return failures;
   }
 
-  /** `settle` for every entry the database shows as half done. One that fails does not hold up the rest. */
+  /** `settle` for every entry and donation the database shows as half done. One that fails does not hold up the rest. */
   private async reconcile(): Promise<void> {
     const failures: unknown[] = [];
-    for (const key of await this.store.unsettled()) {
-      await this.settle(key).catch((error: unknown) => failures.push(error));
+    for (const { finish } of await this.halfDone()) {
+      await finish().catch((error: unknown) => failures.push(error));
     }
     if (failures.length > 0) {
       throw failures[0];

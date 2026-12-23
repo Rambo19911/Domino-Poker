@@ -1105,6 +1105,32 @@ function userProfileSchema(): string {
 }
 
 /**
+ * 0028: the donations to a cup's prize money, one row each (the states: `cup/donation.ts` in shared).
+ * The row is written before the coins are taken, as an entry's is, so every `cup_donation` row of
+ * the ledger is found from here. `id` is the giver's own, so a donation asked for twice is one.
+ * An amount is even: half of it goes into the fund.
+ *
+ * `user_id` has no reference to `users`: the fund of a cup stays what it was when a giver deletes
+ * the account. Only adds.
+ */
+function cupDonationsSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS cup_donations (
+    user_id      TEXT NOT NULL,
+    id           TEXT NOT NULL,
+    cup_id       TEXT NOT NULL REFERENCES cups (id),
+    display_name TEXT NOT NULL,
+    amount       INTEGER NOT NULL CHECK (amount > 0 AND amount % 2 = 0),
+    state        TEXT NOT NULL CHECK (state IN ('pending', 'confirmed', 'refunded')),
+    created_at   ${t.bigint} NOT NULL,
+    PRIMARY KEY (user_id, id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_cup_donations_cup ON cup_donations (cup_id);
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1156,6 +1182,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0024_player_bid_stats", up: playerBidStatsSchema() },
     { id: "0025_lightning_seats", up: lightningSeatsSchema(t, dialect) },
     { id: "0026_public_key", up: publicKeySchema(dialect) },
-    { id: "0027_user_profile", up: userProfileSchema() }
+    { id: "0027_user_profile", up: userProfileSchema() },
+    { id: "0028_cup_donations", up: cupDonationsSchema(t) }
   ];
 }

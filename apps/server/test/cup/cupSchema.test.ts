@@ -360,6 +360,23 @@ describe.each(dialects)("Weekly Cup schema (%s)", (_name, open) => {
       await illegal(`DELETE FROM cup_stages WHERE idx = 0`);
     });
 
+    it("a donation has a cup, an even amount, a known state and an id of its giver's own", async () => {
+      const DONATION = (user: string, id: string, more: Record<string, string> = {}): string => {
+        const row: Record<string, string> = { user_id: `'${user}'`, id: `'${id}'`, cup_id: "'c1'", display_name: "'x'", amount: "50000", state: "'pending'", created_at: "1", ...more };
+        return `INSERT INTO cup_donations (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).join(", ")})`;
+      };
+      await legal(DONATION("u1", "d1"));
+      await illegal(DONATION("u1", "d1"));
+      await legal(DONATION("u2", "d1"));
+      await illegal(DONATION("u1", "d2", { cup_id: "'nowhere'" }));
+      for (const amount of ["0", "-2", "50001"]) await illegal(DONATION("u1", "d2", { amount }));
+      await illegal(DONATION("u1", "d2", { state: "'lost'" }));
+      for (const state of ["confirmed", "refunded"]) await legal(DONATION("u1", state, { state: `'${state}'` }));
+      // A giver who deletes the account leaves the fund as it was.
+      await legal(`DELETE FROM users WHERE id = 'u2'`);
+      await illegal(DONATION("u2", "d1"));
+    });
+
     it("deleting an account removes its seats too", async () => {
       await legal(SEAT(0, 1, 0, "u1"));
       await legal(`DELETE FROM users WHERE id = 'u1'`);

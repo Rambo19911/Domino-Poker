@@ -191,8 +191,8 @@ export class PostgresCupLiveStore {
     ]);
     const champions = new Map(found.map((row) => championRow.parse(row)).map((row) => [row.cup_id, row]));
     return cups.map(({ id, local_start: localStart, tz: timeZone, entry_fee: entryFee, guarantee }): ChampionFact => {
-      const { entries, checkedIn: fieldSize } = fields.get(id)!;
-      const paid: cup.PaidCupRow = { cupId: id, localStart, timeZone, fieldSize, prize: cup.prizes(entries, { entryFee, guarantee })[0]! };
+      const field = fields.get(id)!;
+      const paid: cup.PaidCupRow = { cupId: id, localStart, timeZone, fieldSize: field.checkedIn, prize: cup.prizes(field, { entryFee, guarantee })[0]! };
       const champion = champions.get(id);
       return champion === undefined
         ? { userId: null, row: { ...paid, ...cup.GONE_PLAYER } }

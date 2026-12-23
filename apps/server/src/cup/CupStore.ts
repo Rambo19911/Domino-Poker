@@ -23,6 +23,19 @@ export interface EntryKey {
   readonly userId: string;
 }
 
+/** One donation. The id is the giver's own. */
+export interface DonationKey {
+  readonly userId: string;
+  readonly donationId: string;
+}
+
+/** A donation, the state of its cup and the ledger's word on its coins, read at one instant. */
+export interface DonationFacts {
+  readonly donation: cup.Donation;
+  readonly cupState: cup.CupState;
+  readonly payment: cup.DonationPayment | undefined;
+}
+
 export interface CupStore {
   /** T1. Creates the cup unless a cup with this id exists. Safe to repeat and to race. */
   createCup(cup: cup.Cup): Promise<void>;
@@ -76,6 +89,25 @@ export interface CupStore {
    * not returned, but the entry is `pending` or `withdrawn`.
    */
   unsettled(): Promise<readonly EntryKey[]>;
+
+  donation(key: DonationKey): Promise<DonationFacts | undefined>;
+
+  /**
+   * Writes the donation as `pending`, for its coins to be taken, with the name
+   * the account has now. `done` also when it is there already, `pending` and the same.
+   */
+  openDonation(
+    input: DonationKey & { readonly cupId: string; readonly amount: cup.DonationAmount; readonly at: number; readonly cupStates: readonly cup.CupState[] }
+  ): Promise<WriteResult>;
+
+  /** Moves the donation from one state to another, while the cup is in one of `cupStates`. */
+  moveDonation(input: DonationKey & { readonly cupId: string } & cup.DonationMove): Promise<WriteResult>;
+
+  /**
+   * Donations left half done: their coins were taken, and they are `pending`, or
+   * still in the fund of a cup that is cancelled.
+   */
+  unsettledDonations(): Promise<readonly (DonationKey & { readonly cupId: string })[]>;
 
   /** The account's entries in the cups that are not over, each with its cup's state: whether its name is frozen is decided from them. */
   entriesNotOver(userId: string): Promise<readonly { readonly cupState: cup.CupState; readonly entryState: cup.EntryState }[]>;

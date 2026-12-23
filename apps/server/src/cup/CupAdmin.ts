@@ -55,6 +55,7 @@ export interface AdminCupFacts {
   readonly seed: string | null;
   readonly stages: readonly (cup.StageFact & { readonly tablesDone: number })[];
   readonly entries: readonly AdminEntry[];
+  readonly donations: readonly cup.SettlementDonation[];
   readonly ledger: readonly cup.CupLedgerRow[];
   readonly tables: readonly { readonly stage: number; readonly tableNo: number; readonly userIds: readonly string[] }[];
   readonly logins: readonly { readonly userId: string; readonly ip: string }[];
@@ -166,8 +167,10 @@ export class CupAdmin {
       if (await store.admin.cancel(cupId, { rev: facts.cup.rev, halted: facts.halted })) {
         const held = cup.heldFees(facts.ledger);
         const amount = sum(held.map((fee) => fee.amount));
-        this.deps.log(`[cup] ${cupId}: cancelled by the admin, ${held.length} fees of ${amount} go back`);
-        // Its fees go back in the conductor's next pass.
+        const given = cup.heldDonations(facts.ledger);
+        const donations = given.length === 0 ? "" : ` and ${given.length} donations of ${sum(given.map((donation) => donation.amount))}`;
+        this.deps.log(`[cup] ${cupId}: cancelled by the admin, ${held.length} fees of ${amount}${donations} go back`);
+        // Its fees and donations go back in the conductor's next pass.
         this.deps.wakeNow();
         return { ok: true, from: facts.cup.state, fees: held.length, amount };
       }
@@ -213,8 +216,8 @@ export class CupAdmin {
       // Of a cup that was drawn all who did not come, also those whose account is deleted since.
       noShows: facts.fieldSize === null ? 0 : field.entries - field.checkedIn,
       fieldSize: facts.fieldSize,
-      prizePool: cup.prizePool(field.entries, row),
-      prizes: cup.prizes(field.entries, row),
+      prizePool: cup.prizePool(field, row),
+      prizes: cup.prizes(field, row),
       halted,
       cancelReason: row.cancelReason,
       seedCommitment: row.seedCommitment,
@@ -277,6 +280,7 @@ function settlementOf(facts: AdminCupFacts): cup.Settlement | undefined {
   return cup.decideSettlement({
     cup: { state, entryFee, guarantee },
     entries: facts.entries.map((entry) => ({ userId: entry.userId, attempt: entry.attempt, state: entry.state, finalPlace: entry.finalPlace })),
+    donations: facts.donations,
     ledger: facts.ledger
   });
 }
@@ -291,6 +295,8 @@ function toJson(settlement: cup.Settlement): NonNullable<AdminCupView["settlemen
       return { kind: "paid", pool: settlement.pool, prizes: [...settlement.prizes] };
     case "wait":
       return { kind: "wait", fees: [...settlement.fees] };
+    case "wait_donations":
+      return { kind: "wait_donations", donations: [...settlement.donations] };
     case "stop":
       return { kind: "stop", problem: settlement.problem };
     case "refunded":

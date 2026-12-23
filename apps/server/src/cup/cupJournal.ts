@@ -33,7 +33,7 @@ export const JOURNAL_SIZE = 50;
 const KINDS: readonly (readonly [CupEventKind, RegExp])[] = [
   ["stop", /STOPPED/u],
   ["stall", / stuck \d+ s past /u],
-  ["wait", /not paid yet/u],
+  ["wait", /not (paid|refunded) yet/u],
   ["failure", /\bnot (saved|written|renewed|opened|given up|paid|returned|refreshed|read)\b|cannot be reached|could not be moved on|after its \w+ was saved|failed \(|^\[cup\] wake failed/u],
   ["recovery", /opened again|is reached again|the lease was taken over/u]
 ];

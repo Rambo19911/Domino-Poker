@@ -142,6 +142,8 @@ describeIfPostgres("Weekly Cup: a crash between any two writes (real PostgreSQL)
       wrap: ({ store, money }) => ({
         store,
         money: {
+          debitCupDonation: (...parts) => money.debitCupDonation(...parts),
+          refundCupDonation: (...parts) => money.refundCupDonation(...parts),
           debitCupEntry: (...parts) => money.debitCupEntry(...parts),
           refundCupEntry: (...parts) => money.refundCupEntry(...parts),
           // The first tap takes its fee while the second is reading the balance.

@@ -32,12 +32,14 @@ const PAID_OUT = PRIZES.map((row) => prize(row.userId, row.amount));
 const finished = (changes: Partial<Omit<SettlementFacts, "cup">> = {}, terms = TERMS): SettlementFacts => ({
   cup: { state: "finished", ...terms },
   entries: ENTRIES,
+  donations: [],
   ledger: FEES,
   ...changes
 });
 const cancelled = (entries: readonly SettlementEntry[], ledger: readonly CupLedgerRow[]): SettlementFacts => ({
   cup: { state: "cancelled", ...TERMS },
   entries,
+  donations: [],
   ledger
 });
 

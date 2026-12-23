@@ -353,7 +353,7 @@ export class PlayWorld {
             throw databaseFault();
           }
           const result = (await Reflect.apply(value, target, parts)) as unknown;
-          if (name === "creditCupPrize" || name === "refundCupEntry") {
+          if (name === "creditCupPrize" || name === "refundCupEntry" || name === "refundCupDonation") {
             this.wrote(`${String(name)} ${String(parts[0])}`);
           }
           return result;

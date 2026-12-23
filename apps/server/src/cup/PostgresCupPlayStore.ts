@@ -13,8 +13,8 @@ import {
   type StartFacts,
   type TableToOpen
 } from "./CupPlayStore.js";
-import { attemptOf, CUP_LEDGER_SQL } from "./cupLedger.js";
-import { CUP_COLUMNS, cupRow, integer, publicKeyColumn } from "./cupRows.js";
+import { CUP_LEDGER_SQL, cupLedgerRow } from "./cupLedger.js";
+import { CUP_COLUMNS, cupRow, integer, publicKeyColumn, settlementDonation } from "./cupRows.js";
 
 /**
  * `CupPlayStore` in PostgreSQL, on the pool of the cup's other store. Rows are
@@ -104,16 +104,17 @@ const settledCupRow = z
   .object({ state: z.enum(["finished", "cancelled"]), entry_fee: integer, guarantee: integer })
   .transform((row): cup.SettlementFacts["cup"] => ({ state: row.state, entryFee: row.entry_fee, guarantee: row.guarantee }));
 
-/** One row of the entries of a cup joined with its ledger rows: either side may be missing. */
+/** One row of the entries of a cup joined with its ledger rows, where either side may be missing; or a donation alone. */
 const settlementRow = z.object({
   entry_user: z.string().nullable(),
   attempt: integer.nullable(),
   state: z.enum(cup.ENTRY_STATES).nullable(),
   final_place: integer.nullable(),
   ledger_user: z.string().nullable(),
-  reason: z.enum(["cup_entry", "cup_refund", "cup_prize"]).nullable(),
+  reason: z.string().nullable(),
   ref: z.string().nullable(),
-  delta: integer.nullable()
+  delta: integer.nullable(),
+  donation: z.unknown()
 });
 
 const STAGE_COLUMNS = "idx, rule, players, tables, lucky, rounds";
@@ -353,12 +354,16 @@ export class PostgresCupPlayStore implements CupPlayStore {
       if (held.rowCount !== 1) {
         return undefined;
       }
-      // One statement, so the entries and the ledger are read at one instant.
+      // One statement, so the entries, the donations and the ledger are read at one instant: a donation is returned while the cup's row is held.
       const read = await client.query(
-        `SELECT e.user_id AS entry_user, e.attempt, e.state, e.final_place, l.user_id AS ledger_user, l.reason, l.ref, l.delta
-           FROM (SELECT user_id, attempt, state, final_place FROM cup_entries WHERE cup_id = $1) e
-           FULL JOIN (SELECT user_id, reason, ref, delta FROM coin_ledger WHERE ${CUP_LEDGER_SQL}) l ON l.user_id = e.user_id
-          ORDER BY COALESCE(e.user_id, l.user_id), l.ref, l.reason`,
+        `SELECT * FROM (
+           SELECT e.user_id AS entry_user, e.attempt, e.state, e.final_place, l.user_id AS ledger_user, l.reason, l.ref, l.delta, NULL::json AS donation
+             FROM (SELECT user_id, attempt, state, final_place FROM cup_entries WHERE cup_id = $1) e
+             FULL JOIN (SELECT user_id, reason, ref, delta FROM coin_ledger WHERE ${CUP_LEDGER_SQL}) l ON l.user_id = e.user_id
+            UNION ALL
+           SELECT NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, json_build_object('user_id', user_id, 'id', id, 'amount', amount, 'state', state)
+             FROM cup_donations WHERE cup_id = $1) facts
+          ORDER BY COALESCE(entry_user, ledger_user), ref, reason`,
         [cupId]
       );
       const decision = input.decide({ cup: settledCupRow.parse(held.rows[0]), ...settlementRows(cupId, read.rows) });
@@ -541,20 +546,23 @@ async function seat(write: Write, draw: cup.StageDraw): Promise<cup.StageRow> {
   return stageRow.parse(started);
 }
 
-/** The entries of a cup and its ledger rows, out of the rows of their join: an entry once, however many ledger rows it has. */
-function settlementRows(cupId: string, rows: readonly unknown[]): Pick<cup.SettlementFacts, "entries" | "ledger"> {
+/** The entries of a cup, its ledger rows and its donations, out of the rows they are read as: an entry once, however many ledger rows it has. */
+function settlementRows(cupId: string, rows: readonly unknown[]): Pick<cup.SettlementFacts, "entries" | "donations" | "ledger"> {
   const entries = new Map<string, cup.SettlementEntry>();
+  const donations: cup.SettlementDonation[] = [];
   const ledger: cup.CupLedgerRow[] = [];
   for (const row of rows.map((raw) => settlementRow.parse(raw))) {
     if (row.entry_user !== null && row.attempt !== null && row.state !== null) {
       entries.set(row.entry_user, { userId: row.entry_user, attempt: row.attempt, state: row.state, finalPlace: row.final_place });
     }
-    if (row.ledger_user !== null && row.reason !== null && row.ref !== null && row.delta !== null) {
-      const { ledger_user: userId, reason, delta } = row;
-      ledger.push(reason === "cup_prize" ? { reason, userId, delta } : { reason, userId, attempt: attemptOf(cupId, row.ref), delta });
+    if (row.ledger_user !== null) {
+      ledger.push(cupLedgerRow(cupId, { user_id: row.ledger_user, reason: row.reason, ref: row.ref, delta: row.delta }));
+    }
+    if (row.donation !== null) {
+      donations.push(settlementDonation(row.donation));
     }
   }
-  return { entries: [...entries.values()], ledger };
+  return { entries: [...entries.values()], donations: donations.length > 0 ? donations : undefined, ledger };
 }
 
 function fits(cupId: string, stage: cup.StageRow, counts: cup.CupCounts): void {

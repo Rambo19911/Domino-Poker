@@ -3,8 +3,8 @@ import type { Pool } from "pg";
 import { z } from "zod";
 
 import type { AdminCupFacts, AdminLease, CupAdminStore } from "./CupAdmin.js";
-import { attemptOf, CUP_LEDGER_SQL } from "./cupLedger.js";
-import { CUP_COLUMNS, cupRow, integer } from "./cupRows.js";
+import { CUP_LEDGER_SQL, cupLedgerRow } from "./cupLedger.js";
+import { CUP_COLUMNS, cupRow, integer, settlementDonation } from "./cupRows.js";
 
 /**
  * What the admin page reads of the cups, and the two writes an admin makes, on
@@ -36,7 +36,6 @@ const entryRow = z.object({
   final_place: integer.nullable(),
   prize: integer.nullable()
 });
-const ledgerRow = z.object({ user_id: z.string(), reason: z.enum(["cup_entry", "cup_refund", "cup_prize"]), ref: z.string(), delta: integer });
 const seatRow = z.object({ stage_idx: integer, table_no: integer, user_id: z.string() });
 const loginRow = z.object({ user_id: z.string(), ip: z.string() });
 const leaseRow = z.object({ owner: z.string(), expires_at: integer, alive_at: integer });
@@ -76,6 +75,7 @@ export class PostgresCupAdminStore implements CupAdminStore {
         [cupId]
       );
       const ledger = await client.query(`SELECT user_id, reason, ref, delta FROM coin_ledger WHERE ${CUP_LEDGER_SQL} ORDER BY user_id, ref, reason`, [cupId]);
+      const donations = await client.query(`SELECT user_id, id, amount, state FROM cup_donations WHERE cup_id = $1 ORDER BY created_at, user_id, id`, [cupId]);
       const seats = await client.query(`SELECT stage_idx, table_no, user_id FROM cup_seats WHERE cup_id = $1 AND user_id IS NOT NULL ORDER BY stage_idx, table_no, seat`, [
         cupId
       ]);
@@ -126,10 +126,8 @@ export class PostgresCupAdminStore implements CupAdminStore {
             prize: entry.prize
           };
         }),
-        ledger: ledger.rows.map((raw): cup.CupLedgerRow => {
-          const { user_id: userId, reason, ref, delta } = ledgerRow.parse(raw);
-          return reason === "cup_prize" ? { reason, userId, delta } : { reason, userId, attempt: attemptOf(cupId, ref), delta };
-        }),
+        donations: donations.rows.map(settlementDonation),
+        ledger: ledger.rows.map((raw) => cupLedgerRow(cupId, raw)),
         tables: [...byTable.values()],
         logins: logins.rows.map((raw) => {
           const login = loginRow.parse(raw);

@@ -295,6 +295,18 @@ describe("WalletService", () => {
     });
   });
 
+  describe("Weekly Cup donation", () => {
+    it("takes and returns a donation once each, apart from a fee under the same key", async () => {
+      await wallet.grantSignupBonus("u1"); // 5000
+      expect(await wallet.debitCupDonation("u1", "cup-2026-W51:1", 3000)).toEqual({ ok: true, balance: 2000 });
+      expect(await wallet.debitCupDonation("u1", "cup-2026-W51:1", 3000)).toEqual({ ok: true, balance: 2000 });
+      expect(await wallet.debitCupDonation("u1", "cup-2026-W51:2", 3000)).toEqual({ ok: false, reason: "insufficient" });
+      expect(await wallet.debitCupEntry("u1", "cup-2026-W51:1", 2000)).toEqual({ ok: true, balance: 0 });
+      expect(await wallet.refundCupDonation("u1", "cup-2026-W51:1", 3000)).toBe(3000);
+      expect(await wallet.refundCupDonation("u1", "cup-2026-W51:1", 3000)).toBe(3000);
+    });
+  });
+
   describe("Weekly Cup prize", () => {
     it("pays a cup's prize once, however often it is asked for, and another cup's as its own", async () => {
       await wallet.grantSignupBonus("u1"); // 5000

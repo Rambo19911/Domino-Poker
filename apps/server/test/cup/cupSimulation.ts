@@ -211,7 +211,8 @@ export const wholeCups = (part: Part) => describeIfPostgres(`Weekly Cup: whole c
     }
     const rate = options.faultRate ?? 0;
     let calls = 0;
-    world.fault = (method) => rate > 0 && chance(n, "fault", method, (calls += 1)) < rate;
+    // Which calls fail follows from their number, so a cup without donations does not count the look for them.
+    world.fault = (method) => rate > 0 && method !== "unsettledDonations" && chance(n, "fault", method, (calls += 1)) < rate;
     const refused = new Map<string, number>();
     world.moneyFault = (method, userId) => {
       if (method !== "creditCupPrize" || (refused.get(userId) ?? 0) >= (options.prizeRefusals ?? 0)) return false;

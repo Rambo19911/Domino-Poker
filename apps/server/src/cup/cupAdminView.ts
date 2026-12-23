@@ -18,6 +18,7 @@ const instant = z.number().int().nonnegative();
 const permission = z.union([z.strictObject({ allowed: z.literal(true) }), z.strictObject({ allowed: z.literal(false), reason: z.enum(cup.ADMIN_REFUSALS) })]);
 
 const heldFee = z.strictObject({ userId: z.string(), attempt: z.number().int().positive(), amount });
+const heldDonation = z.strictObject({ userId: z.string(), donationId: z.string(), amount });
 const prize = z.strictObject({ userId: z.string(), place: z.number().int().min(1).max(4), amount });
 
 /** `cup.Settlement` as JSON: what the settlement says of the cup's rows now. */
@@ -27,6 +28,7 @@ const settlement = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("paid"), pool: amount, prizes: z.array(prize) }),
   z.strictObject({ kind: z.literal("refunded") }),
   z.strictObject({ kind: z.literal("wait"), fees: z.array(heldFee) }),
+  z.strictObject({ kind: z.literal("wait_donations"), donations: z.array(heldDonation) }),
   z.strictObject({ kind: z.literal("stop"), problem: z.string() })
 ]);
 

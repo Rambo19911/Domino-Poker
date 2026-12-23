@@ -74,7 +74,7 @@ export function decideAdminCancel(input: { readonly state: CupState; readonly ha
 
 /**
  * Tries a settlement that waits again now: registration's repair of the
- * registrations that stopped half way, then one turn of the settlement.
+ * registrations and donations that stopped half way, then one turn of the settlement.
  * `settlement` is what `decideSettlement` says of the cup's rows now.
  */
 export function decideSettlementRetry(input: { readonly state: CupState; readonly halted: string | null; readonly settlement: Settlement | undefined }): AdminPermission {
@@ -84,7 +84,7 @@ export function decideSettlementRetry(input: { readonly state: CupState; readonl
   if (input.halted !== null) {
     return refuse("cup_halted");
   }
-  return input.settlement?.kind === "wait" ? ALLOWED : refuse("settlement_not_waiting");
+  return input.settlement?.kind === "wait" || input.settlement?.kind === "wait_donations" ? ALLOWED : refuse("settlement_not_waiting");
 }
 
 /** Accounts of a cup that logged in from an address another account of the cup did. */

@@ -12,11 +12,11 @@
 import type { PublicKey } from "../avatarCatalog.js";
 import { actionsFor, FEE_HELD_STATES, visibleEntry, type CupActions, type Entry, type EntryPayment } from "./entry.js";
 import type { Cup, CupCancelReason, CupState } from "./lifecycle.js";
-import { prizePool, prizes } from "./payout.js";
+import { prizePool, prizes, type PaidIn } from "./payout.js";
 import { deadlines } from "./schedule.js";
 
-/** How many accounts hold a place, and how many of them have checked in. */
-export interface FieldCounts {
+/** How many accounts hold a place, how many of them have checked in, and what was donated: the fund is made of these. */
+export interface FieldCounts extends PaidIn {
   /**
    * Every account whose fee the cup holds: registered or checked in before the
    * start; from the start on, the field and those who did not check in.
@@ -38,7 +38,7 @@ export interface CupSummary {
   readonly guarantee: number;
   readonly entries: number;
   readonly checkedIn: number;
-  /** The pool if every account that holds a place now plays. */
+  /** The fund if every account that holds a place now plays, its donations included. */
   readonly prizePool: number;
   /** What the four places of the final get from that pool, champion first: the split the payout makes. */
   readonly prizes: readonly number[];
@@ -179,8 +179,8 @@ export function cupView(input: {
     guarantee: cup.guarantee,
     entries: field.entries,
     checkedIn: field.checkedIn,
-    prizePool: prizePool(field.entries, cup),
-    prizes: prizes(field.entries, cup),
+    prizePool: prizePool(field, cup),
+    prizes: prizes(field, cup),
     seedCommitment: cup.seedCommitment,
     cancelReason: cup.cancelReason
   };
@@ -205,7 +205,7 @@ function settledCup(over: OverCup): SettledCup {
   const { id, localStart, timeZone, startsAt, seedCommitment, seed } = over;
   const common = { id, localStart, timeZone, startsAt, fieldSize: over.field.checkedIn };
   if (over.state === "paid") {
-    return { ...common, state: "paid", prizePool: prizePool(over.field.entries, over), places: over.places, seedCommitment: over.seedCommitment, seed: over.seed };
+    return { ...common, state: "paid", prizePool: prizePool(over.field, over), places: over.places, seedCommitment: over.seedCommitment, seed: over.seed };
   }
   return { ...common, state: "refunded", cancelReason: over.cancelReason, seedCommitment, seed };
 }

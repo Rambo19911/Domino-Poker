@@ -238,6 +238,20 @@ export class WalletService {
   }
 
   /**
+   * Weekly Cup donation (`ref` = `<cupId>:<donationId>`, built by `cup/cupLedger.ts`),
+   * all of it. Taken only if the balance covers it; asking again for the same
+   * donation takes nothing more.
+   */
+  async debitCupDonation(userId: string, ref: string, amount: number): Promise<DebitResult> {
+    return this.debitOnce(userId, "cup_donation", ref, amount);
+  }
+
+  /** Returns a Weekly Cup donation (same `ref` as its debit), once. Returns the balance afterwards. */
+  async refundCupDonation(userId: string, ref: string, amount: number): Promise<number> {
+    return this.creditOnce(userId, "cup_donation_refund", ref, amount);
+  }
+
+  /**
    * Classic Domino: the fee of one seat taking (`ref` = its `entryId`, built by
    * `classic/classicLedger.ts`). Taken only if the balance covers it; asking
    * again for the same taking takes nothing more.
@@ -261,12 +275,12 @@ export class WalletService {
   }
 
   /** Takes `fee` once per `(userId, reason, ref)`, and only if the balance covers it. */
-  private async debitOnce(userId: string, reason: "mp_entry" | "cup_entry" | "classic_entry", ref: string, fee: number): Promise<DebitResult> {
+  private async debitOnce(userId: string, reason: "mp_entry" | "cup_entry" | "cup_donation" | "classic_entry", ref: string, fee: number): Promise<DebitResult> {
     const result = await this.coins.applyLedger({ id: this.createId(), userId, delta: -fee, reason, ref, minBalance: 0, now: this.clock() });
     return result.ok ? { ok: true, balance: result.balance } : result;
   }
 
-  private async creditOnce(userId: string, reason: "classic_refund" | "classic_payout", ref: string, amount: number): Promise<number> {
+  private async creditOnce(userId: string, reason: "cup_donation_refund" | "classic_refund" | "classic_payout", ref: string, amount: number): Promise<number> {
     const result = await this.coins.applyLedger({ id: this.createId(), userId, delta: amount, reason, ref, now: this.clock() });
     return result.ok ? result.balance : this.coins.getBalance(userId);
   }

@@ -126,8 +126,8 @@ export interface CupPlayStore {
   /**
    * T7 and T8, one step of them. `undefined` if the cup was no longer `finished`
    * or `cancelled` at `rev`: it is settled already, and nobody is asked.
-   * Otherwise the cup's row is held, `decide` is asked with the entries and
-   * every ledger row of the cup as they are at that instant, and what it said
+   * Otherwise the cup's row is held, `decide` is asked with the entries, the
+   * donations and every ledger row of the cup as they are at that instant, and what it said
    * is handed back. Only `paid` (with the prizes written on the finalists'
    * entries) and `refunded` are written, and with them the cup moves on a
    * revision; any other answer leaves every row as it was.
