@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { Pool, type QueryResult, type QueryResultRow } from "pg";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { publicAvatarKey, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SpVariant } from "@domino-poker/shared";
+import { publicAvatarKey, type BossTicketTier, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SpVariant } from "@domino-poker/shared";
 
 import {
   ADMIN_LOGIN_CODE_ID,
@@ -13,6 +13,7 @@ import {
   type AdminPlayerRow,
   type AdminSessionRecord,
   type AdminStore,
+  coinFlowLineSql,
   type CoinFlow,
   type BanRecord,
   type DailyCount,
@@ -38,7 +39,9 @@ import type {
   UnfinishedMatch,
   UserStatsRecord
 } from "./StoragePort.js";
-import { assertDebited, repeatedSpend, spendEntry, type ApplyLedgerResult, type CoinStore, type LedgerEntryInput, type LedgerRow, type SpendInput, type SpendResult, type SpendRow } from "./CoinStore.js";
+import { rulePurchase, type BossTicket, type BossTicketChange, type OpenBossTicket } from "../sp/bossTicket.js";
+import { BOSS_TICKET_COLUMNS, changingColumns, countByTier, rowToBossTicket, type BossTicketPurchase, type BossTicketRow, type BossTicketStore, type BuyBossTicketResult } from "./BossTicketStore.js";
+import { assertDebited, repeatedSpend, spendEntry, type ApplyLedgerResult, type CoinStore, type LedgerEntryInput, type LedgerRow, type SpendInput, type SpendRecord, type SpendResult, type SpendRow } from "./CoinStore.js";
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
 import type { LoadoutStore } from "./LoadoutStore.js";
 import { profileSql, rowToProfile, type ProfileRecord, type ProfileRow, type ProfileStore } from "./ProfileStore.js";
@@ -169,6 +172,7 @@ export class PostgresStorage
     DurableSessionStore,
     AuthStore,
     CoinStore,
+    BossTicketStore,
     EntryHoldStore,
     SpTokenStore,
     ReleaseNotesStore,
@@ -950,30 +954,62 @@ export class PostgresStorage
   }
 
   async spend(input: SpendInput): Promise<SpendResult> {
-    return this.inTransaction<SpendResult>(
+    return this.inTransaction((client) => spendIn(client, input), ({ status }) => status !== "insufficient_coins");
+  }
+
+  async buyBossTicket(purchase: BossTicketPurchase): Promise<BuyBossTicketResult> {
+    const { userId, uuid, item: tier, now } = purchase;
+    return this.inTransaction<BuyBossTicketResult>(
       async (client) => {
-        // The wallet is held first, as for every movement of coins: of two requests at once the second reads what the first wrote.
-        const balance = await holdWallet(client, input.userId, input.now);
-        const before = await client.query<SpendRow>(
-          `SELECT kind, item, price, target, created_at FROM store_spends WHERE user_id = $1 AND uuid = $2`,
-          [input.userId, input.uuid]
-        );
-        if (before.rows[0] !== undefined) {
-          return repeatedSpend(before.rows[0], input, balance);
+        // The wallet first, as in every purchase: of two at once the second reads the ticket the first made.
+        const balance = await holdWallet(client, userId, now);
+        const known = await client.query<BossTicketRow>(`SELECT ${BOSS_TICKET_COLUMNS} FROM boss_tickets WHERE user_id = $1 AND id = $2`, [userId, uuid]);
+        // Then the open ticket: a finish at the same moment is over before this looks, or finds the ticket closed.
+        const open = await client.query<BossTicketRow>(`SELECT ${BOSS_TICKET_COLUMNS} FROM boss_tickets WHERE user_id = $1 AND status = 'open' FOR UPDATE`, [userId]);
+        const ruling = rulePurchase({ known: known.rows[0] && rowToBossTicket(known.rows[0]), open: rowToOpenTicket(open.rows[0]), tier, now });
+        if (ruling.ruling === "already") {
+          return { status: "already", ticket: ruling.ticket, balance };
         }
-        const debit = await applyLedgerIn(client, spendEntry(input));
-        if (!debit.ok) {
-          return { status: "insufficient_coins" };
+        if (ruling.ruling !== "sell") {
+          return { status: ruling.ruling };
         }
-        assertDebited(debit.applied, input);
-        await client.query(
-          `INSERT INTO store_spends (user_id, uuid, kind, item, price, target, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-          [input.userId, input.uuid, input.kind, input.item, input.price, input.target, input.now]
-        );
-        return { status: "paid", balance: debit.balance, paidAt: input.now };
+        const spent = await spendIn(client, purchase);
+        // `already` without a ticket: the uuid paid for something that was no ticket.
+        if (spent.status !== "paid") {
+          return { status: spent.status === "already" ? "mismatch" : spent.status };
+        }
+        if (ruling.usedUp !== undefined) {
+          await saveBossTicket(client, userId, ruling.usedUp);
+        }
+        await client.query(`INSERT INTO boss_tickets (user_id, id, tier, status, starts, created_at) VALUES ($1, $2, $3, 'open', 0, $4)`, [userId, uuid, tier, now]);
+        return { status: "paid", ticket: { id: uuid, tier, status: "open", starts: 0 }, balance: spent.balance };
       },
-      ({ status }) => status !== "insufficient_coins"
+      ({ status }) => status === "paid"
     );
+  }
+
+  async changeBossTicket<Answer>(userId: string, id: string, change: (ticket: BossTicket) => BossTicketChange<Answer>): Promise<Answer | undefined> {
+    return this.inTransaction(async (client) => {
+      const held = await client.query<BossTicketRow>(`SELECT ${BOSS_TICKET_COLUMNS} FROM boss_tickets WHERE user_id = $1 AND id = $2 FOR UPDATE`, [userId, id]);
+      if (held.rows[0] === undefined) return undefined;
+      const before = rowToBossTicket(held.rows[0]);
+      const { ticket, answer } = change(before);
+      if (ticket !== before) await saveBossTicket(client, userId, ticket);
+      return answer;
+    });
+  }
+
+  async openBossTicket(userId: string): Promise<OpenBossTicket | undefined> {
+    const open = await this.pool.query<BossTicketRow>(`SELECT ${BOSS_TICKET_COLUMNS} FROM boss_tickets WHERE user_id = $1 AND status = 'open'`, [userId]);
+    return rowToOpenTicket(open.rows[0]);
+  }
+
+  async wonBossTickets(userId: string): Promise<Readonly<Record<BossTicketTier, number>>> {
+    const result = await this.pool.query<{ tier: BossTicketTier; won: string }>(
+      `SELECT tier, COUNT(*) AS won FROM boss_tickets WHERE user_id = $1 AND status = 'won' GROUP BY tier`,
+      [userId]
+    );
+    return countByTier(result.rows);
   }
 
   async settleRoomHolds(roomId: string, shares: readonly LedgerEntryInput[]): Promise<readonly number[]> {
@@ -1953,12 +1989,12 @@ export class PostgresStorage
 
   async coinFlows(sinceMs: number): Promise<readonly CoinFlow[]> {
     const result = await this.pool.query<CoinFlowRow>(
-      `SELECT reason,
+      `SELECT ${coinFlowLineSql} AS reason,
               SUM(CASE WHEN delta > 0 THEN delta ELSE 0 END) AS inflow,
               SUM(CASE WHEN delta < 0 THEN -delta ELSE 0 END) AS outflow,
               COUNT(DISTINCT user_id) AS players
          FROM coin_ledger WHERE created_at >= $1
-        GROUP BY reason ORDER BY SUM(ABS(delta)) DESC, reason ASC`,
+        GROUP BY 1 ORDER BY SUM(ABS(delta)) DESC, 1 ASC`,
       [sinceMs]
     );
     return result.rows.map(rowToCoinFlow);
@@ -2506,6 +2542,42 @@ async function holdWallet(client: PgPoolClient, userId: string, now: number): Pr
   );
   const held = await client.query<{ balance: number }>(`SELECT balance FROM coin_balances WHERE user_id = $1 FOR UPDATE`, [userId]);
   return held.rows[0] ? Number(held.rows[0].balance) : 0;
+}
+
+/** One spend in the caller's transaction. `insufficient_coins` must be rolled back. */
+async function spendIn(client: PgPoolClient, input: SpendRecord): Promise<SpendResult> {
+  // The wallet is held first, as for every movement of coins: of two requests at once the second reads what the first wrote.
+  const balance = await holdWallet(client, input.userId, input.now);
+  const before = await client.query<SpendRow>(
+    `SELECT kind, item, price, target, created_at FROM store_spends WHERE user_id = $1 AND uuid = $2`,
+    [input.userId, input.uuid]
+  );
+  if (before.rows[0] !== undefined) {
+    return repeatedSpend(before.rows[0], input, balance);
+  }
+  const debit = await applyLedgerIn(client, spendEntry(input));
+  if (!debit.ok) {
+    return { status: "insufficient_coins" };
+  }
+  assertDebited(debit.applied, input);
+  await client.query(
+    `INSERT INTO store_spends (user_id, uuid, kind, item, price, target, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [input.userId, input.uuid, input.kind, input.item, input.price, input.target, input.now]
+  );
+  return { status: "paid", balance: debit.balance, paidAt: input.now };
+}
+
+function rowToOpenTicket(row: BossTicketRow | undefined): OpenBossTicket | undefined {
+  const ticket = row && rowToBossTicket(row);
+  return ticket?.status === "open" ? ticket : undefined;
+}
+
+async function saveBossTicket(client: PgPoolClient, userId: string, ticket: BossTicket): Promise<void> {
+  await client.query(`UPDATE boss_tickets SET status = $3, starts = $4, started_at = $5, settled_at = $6 WHERE user_id = $1 AND id = $2`, [
+    userId,
+    ticket.id,
+    ...changingColumns(ticket)
+  ]);
 }
 
 /**

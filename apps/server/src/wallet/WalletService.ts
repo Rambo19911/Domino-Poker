@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 
-import { STARTING_COINS, type StoreItemKind } from "@domino-poker/shared";
+import { BOSS_TICKETS, bossPoints, STARTING_COINS, type BossTicketTier, type StoreItemKind } from "@domino-poker/shared";
 
+import type { BossTicketStore, BuyBossTicketResult } from "../storage/BossTicketStore.js";
 import type { CoinStore, LedgerEntryInput, Spend, SpendResult } from "../storage/CoinStore.js";
 import type { EntryHoldStore } from "../storage/EntryHoldStore.js";
 import type { SlotSpinRecord, SlotStore } from "../storage/SlotStore.js";
@@ -39,7 +40,8 @@ export interface PotShare {
 }
 
 export interface WalletServiceOptions {
-  readonly coins: CoinStore;
+  /** One storage for both: a boss ticket is written in the transaction that takes its coins. */
+  readonly coins: CoinStore & BossTicketStore;
   readonly clock: Clock;
   /** Ledger rindas id ģenerators (injicējams testiem); noklusējums `randomUUID`. */
   readonly createId?: () => string;
@@ -71,7 +73,7 @@ export interface WalletServiceOptions {
 type DebitResult = { ok: true; balance: number } | { ok: false; reason: "insufficient" };
 
 export class WalletService {
-  private readonly coins: CoinStore;
+  private readonly coins: CoinStore & BossTicketStore;
   private readonly slots: SlotStore | undefined;
   private readonly entryHolds: EntryHoldStore | undefined;
   private readonly clock: Clock;
@@ -415,6 +417,17 @@ export class WalletService {
    */
   async spend(userId: string, spend: Spend): Promise<SpendResult> {
     return this.coins.spend({ ...spend, userId, ledgerId: this.createId(), now: this.clock() });
+  }
+
+  /** Buys a boss ticket, whose id is the uuid from then on. The coins are gone, and the ticket never gives any back. */
+  async buyBossTicket(userId: string, { uuid, tier }: { readonly uuid: string; readonly tier: BossTicketTier }): Promise<BuyBossTicketResult> {
+    const { price } = BOSS_TICKETS[tier];
+    return this.coins.buyBossTicket({ uuid, kind: "boss_ticket", item: tier, price, target: "arena", userId, ledgerId: this.createId(), now: this.clock() });
+  }
+
+  /** The player's boss points: those of the tickets won, whatever was spent. */
+  async bossPoints(userId: string): Promise<number> {
+    return bossPoints(await this.coins.wonBossTickets(userId));
   }
 
   /**

@@ -18,6 +18,7 @@ export * from "./botLooks.js";
 export * from "./lightning.js";
 export * from "./tableReactions.js";
 export * from "./tableGifts.js";
+export * from "./bossTickets.js";
 // Weekly Cup rules. Kept under one name because its domain words (Stage, Seat,
 // Table, plan, draw) are too general for the package's flat namespace.
 export * as cup from "./cup/index.js";

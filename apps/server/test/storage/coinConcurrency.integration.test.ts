@@ -1,7 +1,8 @@
 import { Client } from "pg";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UserRecord } from "../../src/auth/AuthStore.js";
+import { finishBossTicket, startBossTicket } from "../../src/sp/bossTicket.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 
@@ -285,6 +286,97 @@ describeIfPostgres("Coin wallet concurrency (real PostgreSQL, multi-instance)", 
 
     expect(statuses(results)).toEqual(["mismatch", "paid"]);
     expect(await a.getBalance("u1")).toBe(4000);
+  });
+
+  const tickets = async () => (await admin.query<{ id: string; status: string; starts: number }>("SELECT id, status, starts FROM boss_tickets ORDER BY id")).rows;
+  /** An account with coins for four silver tickets. */
+  async function seedRich(storage: PostgresStorage): Promise<void> {
+    await seedUser(storage, "u1");
+    await walletFor(storage).adminAdjust("u1", "more", 95_000);
+  }
+
+  it("boss tickets bought at once: one ticket, one debit, on two instances", async () => {
+    const [a, b] = [await openInstance(), await openInstance()];
+    await seedRich(a);
+
+    const results = await Promise.all(Array.from({ length: 12 }, (_unused, n) => walletFor(n % 2 === 0 ? a : b).buyBossTicket("u1", { uuid: `t${n}`, tier: "silver" })));
+
+    expect(statuses(results)).toEqual(["paid", ...Array<string>(11).fill("ticket_open")]);
+    expect(await a.getBalance("u1")).toBe(75_000);
+    expect(await tickets()).toHaveLength(1);
+    expect((await admin.query("SELECT uuid FROM store_spends")).rowCount).toBe(1);
+  });
+
+  it("one boss ticket asked for many times at once is bought once", async () => {
+    const [a, b] = [await openInstance(), await openInstance()];
+    await seedRich(a);
+
+    const results = await Promise.all(Array.from({ length: 12 }, (_unused, n) => walletFor(n % 2 === 0 ? a : b).buyBossTicket("u1", { uuid: "t", tier: "silver" })));
+
+    expect(statuses(results)).toEqual([...Array<string>(11).fill("already"), "paid"]);
+    expect(await a.getBalance("u1")).toBe(75_000);
+  });
+
+  it("starts at once count one by one: two games and never a third", async () => {
+    const [a, b] = [await openInstance(), await openInstance()];
+    await seedRich(a);
+    await walletFor(a).buyBossTicket("u1", { uuid: "t", tier: "silver" });
+
+    const answers = await Promise.all(Array.from({ length: 6 }, (_unused, n) => (n % 2 === 0 ? a : b).changeBossTicket("u1", "t", (ticket) => startBossTicket(ticket, NOW))));
+
+    expect([...answers].sort()).toEqual(["started", "started", "used_up", "used_up", "used_up", "used_up"]);
+    expect(await tickets()).toEqual([{ id: "t", status: "lost", starts: 2 }]);
+  });
+
+  it("a finish and the purchase that closes the same ticket at once: it is settled once, and the new one is open", async () => {
+    const [a, b] = [await openInstance(), await openInstance()];
+    await seedRich(a);
+    await walletFor(a).buyBossTicket("u1", { uuid: "t0", tier: "silver" });
+    for (let round = 0; round < 3; round += 1) {
+      const id = `t${round}`;
+      for (let game = 0; game < 2; game += 1) await a.changeBossTicket("u1", id, (ticket) => startBossTicket(ticket, 0));
+      const finish = () => a.changeBossTicket("u1", id, (ticket) => finishBossTicket(ticket, 1, NOW * 10));
+      const [first, bought] = await Promise.all([finish(), walletFor(b).buyBossTicket("u1", { uuid: `t${round + 1}`, tier: "silver" })]);
+      expect([first, bought.status]).toEqual(["settled", "paid"]);
+      const settled = await tickets();
+      await finish();
+      expect(await tickets()).toEqual(settled);
+      expect(settled.filter(({ status }) => status === "open")).toEqual([{ id: `t${round + 1}`, status: "open", starts: 0 }]);
+    }
+    expect(await a.getBalance("u1")).toBe(0);
+  });
+
+  it("a ticket won while a purchase waits to close it stays won", async () => {
+    const storage = await openInstance();
+    await seedRich(storage);
+    await walletFor(storage).buyBossTicket("u1", { uuid: "t0", tier: "silver" });
+    for (let game = 0; game < 2; game += 1) await storage.changeBossTicket("u1", "t0", (ticket) => startBossTicket(ticket, 0));
+
+    await admin.query("BEGIN");
+    await admin.query("UPDATE boss_tickets SET status = 'won', settled_at = 5 WHERE id = 't0'");
+    const bought = walletFor(storage).buyBossTicket("u1", { uuid: "t1", tier: "silver" });
+    // Until the purchase has come to the row that is held here.
+    await vi.waitFor(async () => expect((await admin.query("SELECT 1 FROM pg_locks l JOIN pg_stat_activity a USING (pid) WHERE NOT l.granted AND a.query LIKE '%boss_tickets%'")).rowCount).toBeGreaterThan(0), 5_000);
+    await admin.query("COMMIT");
+
+    expect(await bought).toMatchObject({ status: "paid" });
+    expect(await tickets()).toEqual([{ id: "t0", status: "won", starts: 2 }, { id: "t1", status: "open", starts: 0 }]);
+  });
+
+  it("a boss ticket and the deletion of its account at once end with neither the account nor a trace of it", async () => {
+    const [a, b] = [await openInstance(), await openInstance()];
+    for (let round = 0; round < 10; round += 1) {
+      await seedRich(a);
+      await walletFor(a).buyBossTicket("u1", { uuid: "t", tier: "silver" });
+      const [deleted] = await Promise.allSettled([
+        a.hardDeleteUser("u1"),
+        b.changeBossTicket("u1", "t", (ticket) => startBossTicket(ticket, NOW)),
+        b.changeBossTicket("u1", "t", (ticket) => startBossTicket(ticket, NOW)),
+        walletFor(b).buyBossTicket("u1", { uuid: "t2", tier: "silver" })
+      ]);
+      expect(deleted).toEqual({ status: "fulfilled", value: "deleted" });
+      expect((await admin.query("SELECT user_id FROM boss_tickets UNION ALL SELECT user_id FROM store_spends UNION ALL SELECT user_id FROM coin_ledger")).rowCount).toBe(0);
+    }
   });
 
   it("a spend and the deletion of its account at once end with neither the account nor a trace of it", async () => {

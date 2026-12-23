@@ -1152,6 +1152,33 @@ function storeSpendsSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0030: each account's boss tickets, one row for its whole life (the rules: `sp/bossTicket.ts`).
+ * `id` is the uuid of the purchase, so a row of `store_spends` names its ticket and a purchase asked
+ * for twice is one. The checks leave no state that means nothing, and no account has two open at once.
+ * Points are not stored: they follow from the tickets won. Goes with its account. Only adds.
+ */
+function bossTicketsSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS boss_tickets (
+    user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    id         TEXT NOT NULL,
+    tier       TEXT NOT NULL CHECK (tier IN ('silver', 'obsidian')),
+    status     TEXT NOT NULL CHECK (status IN ('open', 'won', 'lost')),
+    starts     INTEGER NOT NULL CHECK (starts BETWEEN 0 AND 2),
+    created_at ${t.bigint} NOT NULL,
+    started_at ${t.bigint},
+    settled_at ${t.bigint},
+    PRIMARY KEY (user_id, id),
+    CHECK ((starts = 0) = (started_at IS NULL)),
+    CHECK ((status = 'open') = (settled_at IS NULL)),
+    CHECK (status = 'open' OR starts > 0)
+  );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_boss_tickets_open ON boss_tickets (user_id) WHERE status = 'open';
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1205,6 +1232,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0026_public_key", up: publicKeySchema(dialect) },
     { id: "0027_user_profile", up: userProfileSchema() },
     { id: "0028_cup_donations", up: cupDonationsSchema(t) },
-    { id: "0029_store_spends", up: storeSpendsSchema(t) }
+    { id: "0029_store_spends", up: storeSpendsSchema(t) },
+    { id: "0030_boss_tickets", up: bossTicketsSchema(t) }
   ];
 }

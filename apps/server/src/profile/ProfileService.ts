@@ -18,7 +18,7 @@ import { earnedTrophies } from "./trophies.js";
 
 export interface ProfileServiceOptions {
   readonly store: ProfileStore;
-  readonly wallet: Pick<WalletService, "listOwnedItems" | "listWeeklyTaskClaims">;
+  readonly wallet: Pick<WalletService, "listOwnedItems" | "listWeeklyTaskClaims" | "bossPoints">;
   readonly loadouts: Pick<LoadoutService, "view">;
 }
 
@@ -80,10 +80,11 @@ export class ProfileService {
 
   private async earnedBy(profile: ProfileRecord): Promise<readonly TrophyId[]> {
     const { wallet } = this.options;
-    const [bought, weeklyTaskClaims] = await Promise.all([
+    const [bought, weeklyTaskClaims, bossPoints] = await Promise.all([
       wallet.listOwnedItems(profile.userId),
-      wallet.listWeeklyTaskClaims(profile.userId)
+      wallet.listWeeklyTaskClaims(profile.userId),
+      wallet.bossPoints(profile.userId)
     ]);
-    return earnedTrophies({ ...profile, bought, weeklyTaskClaims });
+    return earnedTrophies({ ...profile, bought, weeklyTaskClaims, bossPoints });
   }
 }

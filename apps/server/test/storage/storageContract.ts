@@ -5,7 +5,9 @@ import { parsePublicKey, type ChatMessage } from "@domino-poker/shared";
 
 import type { AdminStore } from "../../src/admin/AdminStore.js";
 import type { AuthStore, UserRecord } from "../../src/auth/AuthStore.js";
+import { startBossTicket } from "../../src/sp/bossTicket.js";
 import type { CoinStore, SpendInput } from "../../src/storage/CoinStore.js";
+import type { BossTicketPurchase, BossTicketStore } from "../../src/storage/BossTicketStore.js";
 import type { EntryHoldStore } from "../../src/storage/EntryHoldStore.js";
 import type { LoadoutStore } from "../../src/storage/LoadoutStore.js";
 import type { ProfileStore } from "../../src/storage/ProfileStore.js";
@@ -30,6 +32,7 @@ import type { MatchStartedRecord, StoragePort } from "../../src/storage/StorageP
 export type ContractStorage = StoragePort &
   AuthStore &
   CoinStore &
+  BossTicketStore &
   EntryHoldStore &
   SlotStore &
   SpTokenStore &
@@ -908,6 +911,106 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await spend();
         const rows = () => query("SELECT user_id, uuid, kind, item, price, target FROM store_spends");
         expect(await rows()).toEqual([{ user_id: "user-1", uuid: UUID, kind: "gift", item: "gift.rose", price: 1_500, target: "room-1:2" }]);
+        expect(await storage.hardDeleteUser("user-1")).toBe("deleted");
+        expect(await rows()).toEqual([]);
+      });
+    });
+
+    describe("boss tickets (the coins, what they were for and the ticket, in one transaction)", () => {
+      let ids = 0;
+      const buy = (id: string, over: Partial<BossTicketPurchase> = {}) =>
+        storage.buyBossTicket({ ledgerId: `ticket-${(ids += 1)}`, userId: "user-1", uuid: id, kind: "boss_ticket", item: "silver", price: 300, target: "arena", now: 200, ...over });
+      const start = (id: string, now: number, userId = "user-1") => storage.changeBossTicket(userId, id, (ticket) => startBossTicket(ticket, now));
+      const rows = () => query("SELECT user_id, id, tier, status, starts FROM boss_tickets ORDER BY user_id, id");
+      const paid = async () => [await storage.getBalance("user-1"), (await storage.listLedgerRefs("user-1", "store_spend")).length, (await query("SELECT uuid FROM store_spends")).length];
+      const fresh = (id: string) => ({ id, tier: "silver", status: "open", starts: 0 });
+
+      beforeEach(async () => {
+        expect(await storage.createUser(makeUser())).toBe("created");
+        await storage.applyLedger({ id: "start", userId: "user-1", delta: 1_000, reason: "signup", ref: "user-1", now: 100 });
+      });
+
+      it("one is paid for and there at once, and found again by its uuid without paying", async () => {
+        expect(await storage.openBossTicket("user-1")).toBeUndefined();
+        expect(await buy("a")).toEqual({ status: "paid", ticket: fresh("a"), balance: 700 });
+        expect(await storage.openBossTicket("user-1")).toEqual(fresh("a"));
+        expect(await buy("a", { now: 900, price: 500 })).toEqual({ status: "already", ticket: fresh("a"), balance: 700 });
+        expect(await buy("a", { item: "obsidian" })).toEqual({ status: "mismatch" });
+        expect(await paid()).toEqual([700, 1, 1]);
+      });
+
+      it("a uuid that paid for something else buys no ticket, and a ticket's uuid pays for nothing else", async () => {
+        const gift = { ledgerId: "gift", userId: "user-1", kind: "gift", item: "gift.rose", price: 100, target: "room:2", now: 200 } as const;
+        await storage.spend({ ...gift, uuid: "a" });
+        expect(await buy("a")).toEqual({ status: "mismatch" });
+        await buy("b");
+        expect(await storage.spend({ ...gift, ledgerId: "gift-2", uuid: "b" })).toEqual({ status: "mismatch" });
+        expect([await paid(), await rows()]).toEqual([[600, 2, 2], [{ user_id: "user-1", ...fresh("b") }]]);
+      });
+
+      it("another is sold only when the open one is used up, which it closes; without the coins nothing changes", async () => {
+        await buy("a");
+        expect(await buy("b")).toEqual({ status: "ticket_open" });
+        await start("a", 300);
+        await start("a", 400);
+        const usedUp = { id: "a", tier: "silver", status: "open", starts: 2, startedAt: 400 };
+        expect(await buy("b", { price: 701 })).toEqual({ status: "insufficient_coins" });
+        expect(await storage.openBossTicket("user-1")).toEqual(usedUp);
+        expect(await paid()).toEqual([700, 1, 1]);
+        expect(await buy("b", { now: 500 })).toEqual({ status: "paid", ticket: fresh("b"), balance: 400 });
+        expect(await storage.openBossTicket("user-1")).toEqual(fresh("b"));
+        expect(await storage.changeBossTicket("user-1", "a", (ticket) => ({ ticket, answer: ticket }))).toEqual({ ...usedUp, status: "lost", settledAt: 500 });
+      });
+
+      it("a write that fails halfway takes no coins and leaves no ticket", async () => {
+        // The ledger's own id is taken, so the debit cannot be written.
+        await expect(buy("a", { ledgerId: "start" })).rejects.toThrow();
+        expect([await paid(), await rows()]).toEqual([[1_000, 0, 0], []]);
+        expect(await buy("a")).toMatchObject({ status: "paid" });
+      });
+
+      it("a change is asked for by its owner, and one that fails writes nothing", async () => {
+        expect(await storage.createUser(makeUser({ id: "user-2", username: "Two", usernameNorm: "two" }))).toBe("created");
+        await buy("a");
+        expect(await start("a", 300, "user-2")).toBeUndefined();
+        expect(await start("b", 300)).toBeUndefined();
+        expect(await start("a", 300)).toBe("started");
+        const failing = storage.changeBossTicket("user-1", "a", () => {
+          throw new Error("no rule");
+        });
+        await expect(failing).rejects.toThrow("no rule");
+        expect(await rows()).toEqual([{ user_id: "user-1", ...fresh("a"), starts: 1 }]);
+      });
+
+      it("the ones won are counted by their tier, each account's own", async () => {
+        expect(await storage.wonBossTickets("user-1")).toEqual({ silver: 0, obsidian: 0 });
+        const played = [["a", "won", "silver"], ["b", "lost", "silver"], ["c", "won", "silver"], ["d", "won", "obsidian"]] as const;
+        for (const [id, status, item] of played) {
+          expect(await buy(id, { item, price: 100 })).toMatchObject({ status: "paid" });
+          await storage.changeBossTicket("user-1", id, ({ tier }) => ({ ticket: { id, tier, status, starts: 1, startedAt: 1, settledAt: 2 }, answer: status }));
+        }
+        expect(await storage.wonBossTickets("user-1")).toEqual({ silver: 2, obsidian: 1 });
+        expect(await storage.wonBossTickets("user-2")).toEqual({ silver: 0, obsidian: 0 });
+      });
+
+      it("the table itself takes no second open ticket and no state that means nothing", async () => {
+        await buy("a");
+        const insert = (values: string) => query(`INSERT INTO boss_tickets (user_id, id, tier, status, starts, created_at, started_at, settled_at) VALUES ('user-1', ${values}) RETURNING id`);
+        const impossible = [
+          "'b', 'silver', 'open', 0, 1, NULL, NULL",
+          "'b', 'silver', 'won', 0, 1, NULL, 2",
+          "'b', 'silver', 'won', 1, 1, 1, NULL",
+          "'b', 'silver', 'lost', 1, 1, NULL, 2",
+          "'b', 'gold', 'won', 1, 1, 1, 2",
+          "'b', 'silver', 'won', 3, 1, 1, 2"
+        ];
+        for (const values of impossible) await expect(insert(values), values).rejects.toThrow();
+        expect(await insert("'b', 'silver', 'won', 1, 1, 1, 2")).toEqual([{ id: "b" }]);
+      });
+
+      it("go with their account", async () => {
+        await buy("a");
+        expect(await rows()).toHaveLength(1);
         expect(await storage.hardDeleteUser("user-1")).toBe("deleted");
         expect(await rows()).toEqual([]);
       });

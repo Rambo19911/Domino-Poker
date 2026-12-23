@@ -26,6 +26,7 @@ import { createClientErrorHandler, logClientError } from "./http/clientErrorRout
 import { createContactHandler } from "./http/contactRoutes.js";
 import { createDailyTaskHandler } from "./http/dailyTaskRoutes.js";
 import { createWeeklyTaskHandler } from "./http/weeklyTaskRoutes.js";
+import { createBossTicketHandler } from "./http/bossTicketRoutes.js";
 import { createSpRewardHandler } from "./http/spRewardRoutes.js";
 import { createProfileHandler } from "./http/profileRoutes.js";
 import { createStatsHandler } from "./http/statsRoutes.js";
@@ -48,7 +49,9 @@ import { RoomManager } from "./rooms/RoomManager.js";
 import { isRoomLeaseStore, LeaseBackedRoomOwnershipGuard } from "./rooms/RoomOwnershipGuard.js";
 import { MatchPersistence } from "./storage/MatchPersistence.js";
 import { OutcomeRecorder } from "./storage/OutcomeRecorder.js";
+import { BossTicketService } from "./sp/BossTicketService.js";
 import { SpRewardTokens } from "./sp/SpRewardTokens.js";
+import { isBossTicketStore } from "./storage/BossTicketStore.js";
 import { isCoinStore } from "./storage/CoinStore.js";
 import { SlotService } from "./slots/SlotService.js";
 import { isSlotStore } from "./storage/SlotStore.js";
@@ -179,7 +182,7 @@ const authService = isAuthStore(storage)
   : undefined;
 // Fāze 0: zelta monētu maks (virtuālā valūta). Gan SqliteStorage, gan PostgresStorage
 // implementē CoinStore. Anonīmā spēle to neizmanto. Starta bonuss + bilance.
-const wallet = isCoinStore(storage)
+const wallet = isCoinStore(storage) && isBossTicketStore(storage)
   ? new WalletService({
       coins: storage,
       // Slotu spēja ir atsevišķa saskarne, ko implementē tā pati klase; ja tās nav,
@@ -292,6 +295,8 @@ const spRewardTokens =
         createId: () => randomUUID()
       })
     : undefined;
+// Games against the bosses for points, paid for in coins.
+const bossTickets = wallet && isBossTicketStore(storage) ? new BossTicketService({ store: storage, wallet, clock }) : undefined;
 const instanceId = randomUUID();
 const roomOwnership = isRoomLeaseStore(storage)
   ? new LeaseBackedRoomOwnershipGuard({
@@ -684,6 +689,18 @@ const server = createHealthHttpServer({
             wallet,
             tokens: spRewardTokens,
             stats: playerStats,
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production"
+          })
+        ]
+      : []),
+    ...(authService && wallet && bossTickets
+      ? [
+          createBossTicketHandler({
+            auth: authService,
+            tickets: bossTickets,
+            wallet,
             webOrigins: config.webOrigins,
             clock,
             dev: config.nodeEnv !== "production"

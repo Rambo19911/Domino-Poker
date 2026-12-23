@@ -9,6 +9,8 @@
  *   • `login_attempts` ir spēlētāju (NE admin) login audita pamatdats + last-login avots.
  */
 
+import type { SpendKind } from "../storage/CoinStore.js";
+
 /** Admin sesijas ieraksts. Glabā tikai `sha256(token)`. `revokedAt` = vienreizēja atsaukšana. */
 export interface AdminSessionRecord {
   readonly tokenHash: string;
@@ -134,12 +136,21 @@ export interface LoginUserAgent {
   readonly userAgent: string | undefined;
 }
 
-/** The coins one ledger reason brought in and took out. Both sums are zero or more. */
+/** The report's line for each kind of `store_spend`: every kind there is has one. */
+const SPEND_LINE: Readonly<Record<SpendKind, string>> = { gift: "store_spend", boss_ticket: "boss_ticket" };
+
+/** SQL of the report's line a ledger row belongs to, the same in both dialects: its reason, and for a spend, whose `ref` is `<kind>:<uuid>`, its kind's own. */
+export const coinFlowLineSql = `CASE ${Object.entries(SPEND_LINE)
+  .map(([kind, line]) => `WHEN reason = 'store_spend' AND ref LIKE '${kind}:%' THEN '${line}'`)
+  .join(" ")} ELSE reason END`;
+
+/** The coins one line of the report brought in and took out. Both sums are zero or more. */
 export interface CoinFlow {
+  /** The ledger's reason, or the line of a kind of spend. */
   readonly reason: string;
   readonly inflow: number;
   readonly outflow: number;
-  /** Different accounts with at least one row for this reason. */
+  /** Different accounts with at least one row on this line. */
   readonly players: number;
 }
 

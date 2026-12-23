@@ -33,7 +33,7 @@ describe("LoadoutService", () => {
       },
       putLoadout: async (userId, loadout) => void rows.set(userId, loadout)
     };
-    loadouts = new LoadoutService({ store, wallet: { listOwnedItems: async () => owned }, clock: () => now });
+    loadouts = new LoadoutService({ store, wallet: { listOwnedItems: async () => owned, bossPoints: async () => 0 }, clock: () => now });
   });
 
   it("tells a player who never chose from one who chose the standard look", async () => {
@@ -162,7 +162,7 @@ describe("the looks of a list", () => {
       },
       putLoadout: async () => undefined
     };
-    loadouts = new LoadoutService({ store, wallet: { listOwnedItems: async (userId) => (userId === "poor" ? [] : [STEEL, TITLE, "back.obsidian-hex", BUBBLES]) }, clock: () => 1 });
+    loadouts = new LoadoutService({ store, wallet: { listOwnedItems: async (userId) => (userId === "poor" ? [] : [STEEL, TITLE, "back.obsidian-hex", BUBBLES]), bossPoints: async () => 0 }, clock: () => 1 });
   });
 
   afterEach(() => vi.restoreAllMocks());

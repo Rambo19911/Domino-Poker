@@ -15,6 +15,7 @@ export type {
 } from "./StoragePort.js";
 export { PostgresStorage } from "./PostgresStorage.js";
 export type { DbHealthReport, PgPoolOptions } from "./PostgresStorage.js";
+export { isBossTicketStore } from "./BossTicketStore.js";
 export { isCoinStore } from "./CoinStore.js";
 export type {
   ApplyLedgerResult,

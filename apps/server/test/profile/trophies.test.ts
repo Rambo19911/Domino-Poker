@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { earnedTrophies, type TrophyFacts } from "../../src/profile/trophies.js";
 
-const NOTHING: TrophyFacts = { cupsWon: 0, ratedClassicWins: 0, longestWinRun: 0, bought: [], weeklyTaskClaims: [] };
+const NOTHING: TrophyFacts = { cupsWon: 0, ratedClassicWins: 0, longestWinRun: 0, bought: [], weeklyTaskClaims: [], bossPoints: 0 };
 const earned = (facts: Partial<TrophyFacts>) => earnedTrophies({ ...NOTHING, ...facts });
 
 const RELIC_VAULT = getFullSet().flatMap((tile) => [1, 2, 3].map((level) => `vault.${tileKey(tile)}.${level}`));
@@ -25,6 +25,11 @@ describe("trophies", () => {
     expect(earned({ weeklyTaskClaims: ["weekly:20261207:mp_finish_20", "weekly:20261207:sp_epic50_x2"] })).toEqual([]);
     expect(earned({ weeklyTaskClaims: ["weekly:20261207:mp_finish_20", "weekly:20261214:boss30"] })).toEqual(["trophy.boss-slayer"]);
     expect(earned({ weeklyTaskClaims: ["weekly:20261221:boss50"] })).toEqual(["trophy.boss-slayer"]);
+  });
+
+  it("the bosses are beaten by the first point of a boss ticket", () => {
+    expect(earned({ bossPoints: 1 })).toEqual(["trophy.boss-slayer"]);
+    expect(earned({ bossPoints: 5, weeklyTaskClaims: ["weekly:20261221:boss50"] })).toEqual(["trophy.boss-slayer"]);
   });
 
   it("the vault counts when its last tile is a relic", () => {

@@ -2,7 +2,6 @@ import {
   checkLoadout,
   cleanLoadout,
   listLook,
-  ownedWithRewards,
   publicLoadoutSchema,
   vaultString,
   type ListLook,
@@ -13,6 +12,7 @@ import {
 
 import type { LoadoutStore } from "../storage/LoadoutStore.js";
 import type { WalletService } from "../wallet/WalletService.js";
+import { ownedBy } from "./ownedBy.js";
 
 const REMEMBER_MS = 60_000;
 const REMEMBER_PLAYERS = 5_000;
@@ -37,7 +37,7 @@ export type ListLooks = (userIds: readonly string[]) => Promise<ReadonlyMap<stri
 
 export interface LoadoutServiceOptions {
   readonly store: LoadoutStore;
-  readonly wallet: Pick<WalletService, "listOwnedItems">;
+  readonly wallet: Pick<WalletService, "listOwnedItems" | "bossPoints">;
   readonly clock: () => number;
   /** Told whenever a player's look may have changed; `resolvePublicLoadout` then reads the new one. */
   readonly onChange?: (userId: string) => void;
@@ -64,7 +64,7 @@ export class LoadoutService {
 
   /** What the player may wear. */
   private async ownedBy(userId: string): Promise<readonly string[]> {
-    return ownedWithRewards(await this.options.wallet.listOwnedItems(userId));
+    return ownedBy(this.options.wallet, userId);
   }
 
   async view(userId: string): Promise<LoadoutView> {

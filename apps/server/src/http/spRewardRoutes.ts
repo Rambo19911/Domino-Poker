@@ -8,6 +8,7 @@ import type { SpRewardTokens } from "../sp/SpRewardTokens.js";
 import type { PlayerStatsService } from "../stats/PlayerStatsService.js";
 import { roundsMatchCounters } from "../storage/PlayerStatsStore.js";
 import type { WalletService } from "../wallet/WalletService.js";
+import { isBossTicketPath } from "./bossTicketRoutes.js";
 import { applyCors, bearerToken, writeJson } from "./httpUtils.js";
 import { readJsonBody } from "./readJsonBody.js";
 import { RateLimiter } from "./rateLimiter.js";
@@ -89,7 +90,7 @@ export function createSpRewardHandler(options: SpRewardRoutesOptions): SpRewardH
 
   return async (request, response) => {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
-    if (!path.startsWith("/sp/")) {
+    if (!path.startsWith("/sp/") || isBossTicketPath(path)) {
       return false;
     }
     applyCors(request, response, options.webOrigins, options.dev);

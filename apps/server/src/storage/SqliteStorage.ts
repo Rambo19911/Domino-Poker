@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { publicAvatarKey, update, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SpVariant } from "@domino-poker/shared";
+import { publicAvatarKey, update, type BossTicketTier, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SpVariant } from "@domino-poker/shared";
 
 import type {
   MatchEventRecord,
@@ -45,6 +45,7 @@ import {
   type AdminPlayerRow,
   type AdminSessionRecord,
   type AdminStore,
+  coinFlowLineSql,
   type CoinFlow,
   type BanRecord,
   type DailyCount,
@@ -57,7 +58,9 @@ import {
   type SegmentPlayer,
   type SuspiciousPlayer
 } from "../admin/AdminStore.js";
-import { assertDebited, repeatedSpend, spendEntry, type ApplyLedgerResult, type CoinStore, type LedgerEntryInput, type LedgerRow, type SpendInput, type SpendResult, type SpendRow } from "./CoinStore.js";
+import { rulePurchase, type BossTicket, type BossTicketChange, type OpenBossTicket } from "../sp/bossTicket.js";
+import { BOSS_TICKET_COLUMNS, changingColumns, countByTier, rowToBossTicket, type BossTicketPurchase, type BossTicketRow, type BossTicketStore, type BuyBossTicketResult } from "./BossTicketStore.js";
+import { assertDebited, repeatedSpend, spendEntry, type ApplyLedgerResult, type CoinStore, type LedgerEntryInput, type LedgerRow, type SpendInput, type SpendRecord, type SpendResult, type SpendRow } from "./CoinStore.js";
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
 import type { LoadoutStore } from "./LoadoutStore.js";
 import { profileSql, rowToProfile, type ProfileRecord, type ProfileRow, type ProfileStore } from "./ProfileStore.js";
@@ -123,6 +126,7 @@ export class SqliteStorage
     StoragePort,
     AuthStore,
     CoinStore,
+    BossTicketStore,
     EntryHoldStore,
     SpTokenStore,
     ReleaseNotesStore,
@@ -816,26 +820,90 @@ export class SqliteStorage
   }
 
   async spend(input: SpendInput): Promise<SpendResult> {
-    return this.inTransaction<SpendResult>(
+    return this.inTransaction(() => this.spendRow(input), ({ status }) => status !== "insufficient_coins");
+  }
+
+  /** One spend in the caller's transaction. `insufficient_coins` must be taken back: the ledger's row is written already. */
+  private spendRow(input: SpendRecord): SpendResult {
+    const before = this.db
+      .prepare(`SELECT kind, item, price, target, created_at FROM store_spends WHERE user_id = ? AND uuid = ?`)
+      .get(input.userId, input.uuid) as unknown as SpendRow | undefined;
+    if (before !== undefined) {
+      return repeatedSpend(before, input, this.balanceOf(input.userId));
+    }
+    const debit = this.applyLedgerRow(spendEntry(input));
+    if (!debit.ok) {
+      return { status: "insufficient_coins" };
+    }
+    assertDebited(debit.applied, input);
+    this.db
+      .prepare(`INSERT INTO store_spends (user_id, uuid, kind, item, price, target, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      .run(input.userId, input.uuid, input.kind, input.item, input.price, input.target, input.now);
+    return { status: "paid", balance: debit.balance, paidAt: input.now };
+  }
+
+  async buyBossTicket(purchase: BossTicketPurchase): Promise<BuyBossTicketResult> {
+    const { userId, uuid, item: tier, now } = purchase;
+    return this.inTransaction<BuyBossTicketResult>(
       () => {
-        const before = this.db
-          .prepare(`SELECT kind, item, price, target, created_at FROM store_spends WHERE user_id = ? AND uuid = ?`)
-          .get(input.userId, input.uuid) as unknown as SpendRow | undefined;
-        if (before !== undefined) {
-          return repeatedSpend(before, input, this.balanceOf(input.userId));
+        const ruling = rulePurchase({ known: this.bossTicket(userId, uuid), open: this.openTicket(userId), tier, now });
+        if (ruling.ruling === "already") {
+          return { status: "already", ticket: ruling.ticket, balance: this.balanceOf(userId) };
         }
-        const debit = this.applyLedgerRow(spendEntry(input));
-        if (!debit.ok) {
-          return { status: "insufficient_coins" };
+        if (ruling.ruling !== "sell") {
+          return { status: ruling.ruling };
         }
-        assertDebited(debit.applied, input);
+        const spent = this.spendRow(purchase);
+        // `already` without a ticket: the uuid paid for something that was no ticket.
+        if (spent.status !== "paid") {
+          return { status: spent.status === "already" ? "mismatch" : spent.status };
+        }
+        if (ruling.usedUp !== undefined) {
+          this.saveBossTicket(userId, ruling.usedUp);
+        }
         this.db
-          .prepare(`INSERT INTO store_spends (user_id, uuid, kind, item, price, target, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-          .run(input.userId, input.uuid, input.kind, input.item, input.price, input.target, input.now);
-        return { status: "paid", balance: debit.balance, paidAt: input.now };
+          .prepare(`INSERT INTO boss_tickets (user_id, id, tier, status, starts, created_at) VALUES (?, ?, ?, 'open', 0, ?)`)
+          .run(userId, uuid, tier, now);
+        return { status: "paid", ticket: { id: uuid, tier, status: "open", starts: 0 }, balance: spent.balance };
       },
-      ({ status }) => status !== "insufficient_coins"
+      ({ status }) => status === "paid"
     );
+  }
+
+  async changeBossTicket<Answer>(userId: string, id: string, change: (ticket: BossTicket) => BossTicketChange<Answer>): Promise<Answer | undefined> {
+    return this.inTransaction(() => {
+      const before = this.bossTicket(userId, id);
+      if (before === undefined) return undefined;
+      const { ticket, answer } = change(before);
+      if (ticket !== before) this.saveBossTicket(userId, ticket);
+      return answer;
+    });
+  }
+
+  async openBossTicket(userId: string): Promise<OpenBossTicket | undefined> {
+    return this.openTicket(userId);
+  }
+
+  async wonBossTickets(userId: string): Promise<Readonly<Record<BossTicketTier, number>>> {
+    const rows = this.db.prepare(`SELECT tier, COUNT(*) AS won FROM boss_tickets WHERE user_id = ? AND status = 'won' GROUP BY tier`).all(userId);
+    return countByTier(rows as unknown as { tier: BossTicketTier; won: number }[]);
+  }
+
+  private bossTicket(userId: string, id: string): BossTicket | undefined {
+    const row = this.db.prepare(`SELECT ${BOSS_TICKET_COLUMNS} FROM boss_tickets WHERE user_id = ? AND id = ?`).get(userId, id);
+    return row && rowToBossTicket(row as unknown as BossTicketRow);
+  }
+
+  private openTicket(userId: string): OpenBossTicket | undefined {
+    const row = this.db.prepare(`SELECT ${BOSS_TICKET_COLUMNS} FROM boss_tickets WHERE user_id = ? AND status = 'open'`).get(userId);
+    const ticket = row && rowToBossTicket(row as unknown as BossTicketRow);
+    return ticket?.status === "open" ? ticket : undefined;
+  }
+
+  private saveBossTicket(userId: string, ticket: BossTicket): void {
+    this.db
+      .prepare(`UPDATE boss_tickets SET status = ?, starts = ?, started_at = ?, settled_at = ? WHERE user_id = ? AND id = ?`)
+      .run(...changingColumns(ticket), userId, ticket.id);
   }
 
   async settleRoomHolds(roomId: string, shares: readonly LedgerEntryInput[]): Promise<readonly number[]> {
@@ -1824,12 +1892,12 @@ export class SqliteStorage
   async coinFlows(sinceMs: number): Promise<readonly CoinFlow[]> {
     const rows = this.db
       .prepare(
-        `SELECT reason,
+        `SELECT ${coinFlowLineSql} AS reason,
                 SUM(CASE WHEN delta > 0 THEN delta ELSE 0 END) AS inflow,
                 SUM(CASE WHEN delta < 0 THEN -delta ELSE 0 END) AS outflow,
                 COUNT(DISTINCT user_id) AS players
            FROM coin_ledger WHERE created_at >= ?
-          GROUP BY reason ORDER BY SUM(ABS(delta)) DESC, reason ASC`
+          GROUP BY 1 ORDER BY SUM(ABS(delta)) DESC, 1 ASC`
       )
       .all(sinceMs) as unknown as CoinFlowRow[];
     return rows.map(rowToCoinFlow);

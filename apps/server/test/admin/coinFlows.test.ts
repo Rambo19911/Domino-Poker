@@ -128,6 +128,19 @@ describe.each([
       expect(await storage.sumCoinBalances()).toBe(8_000);
     });
 
+    it("shows boss tickets on a line of their own, beside the gifts", async () => {
+      const wallet = new WalletService({ coins: storage, clock: () => NOW });
+      await move("ann", "signup", 200_000, 0);
+      await wallet.spend("ann", { uuid: "g1", kind: "gift", item: "gift.rose", price: 1_500, target: "room:2" });
+      await wallet.buyBossTicket("ann", { uuid: "t1", tier: "obsidian" });
+
+      expect(await service.coins(7)).toEqual([
+        { reason: "signup", inflow: 200_000, outflow: 0, players: 1 },
+        { reason: "boss_ticket", inflow: 0, outflow: 100_000, players: 1 },
+        { reason: "store_spend", inflow: 0, outflow: 1_500, players: 1 }
+      ]);
+    });
+
     it("counts only the days asked for", async () => {
       await move("ann", "signup", 5000, 31);
       await move("ann", "sp_reward", 40, 30);
