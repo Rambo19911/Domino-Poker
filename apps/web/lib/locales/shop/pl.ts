@@ -101,6 +101,7 @@ export const pl = {
   cardStatsPrivate: "Statystyki tego gracza są prywatne",
   cardShowStats: "Pokazuj moje statystyki innym",
   cardLoadFailed: "Nie udało się wczytać profilu.",
+  cardProfileOf: "Profil: {name}",
   trophyCupChampion: "Wygraj Wyzwanie Tygodnia",
   trophyVaultMaster: "Ukończ cały Skarbiec na poziomie Relikwia",
   trophyBossSlayer: "Pokonaj bossów",

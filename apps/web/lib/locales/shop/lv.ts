@@ -101,6 +101,7 @@ export const lv = {
   cardStatsPrivate: "Šī spēlētāja statistika ir privāta",
   cardShowStats: "Rādīt manu statistiku citiem",
   cardLoadFailed: "Šo profilu neizdevās ielādēt.",
+  cardProfileOf: "Profils: {name}",
   trophyCupChampion: "Uzvari Nedēļas izaicinājumā",
   trophyVaultMaster: "Pabeidz visu seifu relikvijā",
   trophyBossSlayer: "Uzveic bosus",

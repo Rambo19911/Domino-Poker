@@ -1,6 +1,7 @@
 import type { OwnProfile, ProfileChoice, PublicKey, PublicProfile, TrophyId } from "@domino-poker/shared";
 
 import { fetchOwnProfile, fetchProfile, saveProfileChoice } from "./profileApi";
+import { forgetProfile, keepProfile, keptProfile } from "./profileCache";
 
 export type ProfileStats = NonNullable<PublicProfile["stats"]>;
 
@@ -40,7 +41,9 @@ let onItsWay: Promise<void> = Promise.resolve();
 
 /** `token`: of the account whose card it is; undefined for the card of another player. */
 export function createPlayerCard(key: PublicKey, token: string | undefined): PlayerCard {
-  let state: PlayerCardState = { status: "loading" };
+  /** Looked at a moment ago. */
+  const kept = token === undefined ? keptProfile(key) : undefined;
+  let state: PlayerCardState = kept === undefined ? { status: "loading" } : { status: "ready", card: cardOf(kept, null), unsaved: false };
   const listeners = new Set<() => void>();
   const set = (next: PlayerCardState): void => {
     state = next;
@@ -67,12 +70,14 @@ export function createPlayerCard(key: PublicKey, token: string | undefined): Pla
     if (mine === undefined) return set({ status: "failed" });
     profile = answer.profile;
     confirmed = mine;
+    if (token === undefined) keepProfile(key, answer.profile);
     show(false);
   };
 
   /** One request at a time, and of the changes made meanwhile only the last: each replaces the whole choice. */
   const save = async (known: string): Promise<void> => {
     saving = true;
+    forgetProfile(key);
     let saved = true;
     while (wanted !== null) {
       const choice: ProfileChoice = wanted;
@@ -82,6 +87,7 @@ export function createPlayerCard(key: PublicKey, token: string | undefined): Pla
       if (wanted === choice) wanted = null;
     }
     saving = false;
+    forgetProfile(key);
     show(!saved);
     if (confirmed?.publicStats === true && profile?.stats === undefined) void readStats();
   };
@@ -109,6 +115,7 @@ export function createPlayerCard(key: PublicKey, token: string | undefined): Pla
       return () => listeners.delete(listener);
     },
     load: () => {
+      if (kept !== undefined) return Promise.resolve();
       loading ??= read().finally(() => {
         loading = null;
       });

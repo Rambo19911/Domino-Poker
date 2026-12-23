@@ -5,6 +5,7 @@ import type {
   PlayerSnapshot
 } from "@domino-poker/core/multiplayer";
 
+import type { PublicKey } from "./avatarCatalog.js";
 import { errorCodeSchema, type ErrorPayload } from "./errors.js";
 import type { RoomSummary, RoomView } from "./roomTypes.js";
 
@@ -12,6 +13,8 @@ import type { RoomSummary, RoomView } from "./roomTypes.js";
 export interface ChatMessage {
   readonly id: string;
   readonly authorDisplayId: string;
+  /** What a registered author is known to others by; missing for a guest, and for a line from before the server started. */
+  readonly publicKey?: PublicKey | undefined;
   readonly text: string;
   readonly serverNow: number;
 }

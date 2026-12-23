@@ -101,6 +101,7 @@ export const uk = {
   cardStatsPrivate: "Статистика цього гравця прихована",
   cardShowStats: "Показувати мою статистику іншим",
   cardLoadFailed: "Не вдалося завантажити профіль.",
+  cardProfileOf: "Профіль: {name}",
   trophyCupChampion: "Переможи у Виклику тижня",
   trophyVaultMaster: "Доведи все Сховище до рівня реліквії",
   trophyBossSlayer: "Переможи босів",

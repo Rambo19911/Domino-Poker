@@ -101,6 +101,7 @@ export const nl = {
   cardStatsPrivate: "Deze speler houdt de statistieken privé",
   cardShowStats: "Toon mijn statistieken aan anderen",
   cardLoadFailed: "Dit profiel kon niet worden geladen.",
+  cardProfileOf: "Profiel van {name}",
   trophyCupChampion: "Win een Weekuitdaging",
   trophyVaultMaster: "Voltooi de hele kluis in reliek",
   trophyBossSlayer: "Versla de bazen",

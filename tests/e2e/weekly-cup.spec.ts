@@ -801,7 +801,7 @@ test.describe("the cup as it is played, over the socket", () => {
       await page.getByRole("button", { name: /^Heats/u }).click();
       await expect(page.locator(".cupCard")).toHaveCount(26);
       await expect(page.locator(".cupCard[data-mine]")).toContainText("Table 9");
-      await expect(page.locator("button.cupCard")).toHaveCount(0);
+      await expect(page.locator(".cupCardOpen")).toHaveCount(0);
       await expect(page.locator(".cupRaceCut")).toHaveText("through above this line");
       await expect(page.getByText("You: 17th")).toBeVisible();
       await page.getByRole("searchbox", { name: "Find a player or table" }).fill("12");

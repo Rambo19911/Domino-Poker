@@ -297,7 +297,7 @@ test.describe("at a table of the cup", () => {
         await page.locator("[data-cup-branch]:visible").click();
         await page.locator(".cupArena").getByRole("tab").nth(1).click();
         await page.locator("button.cupGridCard").first().click();
-        await page.locator("button.cupCard:visible").click();
+        await page.locator(".cupCardOpen:visible").click();
         await expect(page.locator(".revealedTile .dominoTile:visible")).toHaveCount(2);
         await expect(page.locator(".humanTileButton, .mpmHandTile")).toHaveCount(0);
         await expect(slamCanvas(page)).toBeHidden();

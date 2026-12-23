@@ -16,6 +16,7 @@ import {
   centerPoint
 } from "../../lib/mp/mobileLayout";
 import { formatTemplate, seatLabel } from "../../lib/mp/seatLabel";
+import { playerAt } from "../../lib/mp/tablePlayers";
 import { useMobileStageLayout } from "../../lib/mobileStage";
 import { openTilesOf, type ShownLightning } from "../../lib/slam/useLanding";
 import { DominoTileView } from "../DominoTileView";
@@ -25,6 +26,7 @@ import { MobilePot } from "../MobilePot";
 import { MobileRoundCount } from "../MobileRoundCount";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
+import { usePlayerOpener } from "../profile/PlayerWindows";
 import { AutoPlayMark } from "./AutoPlayMark";
 import { ChargeMark, OpenTilesOnPhone, ownTile } from "./LightningTiles";
 import { SageMark } from "./SageMark";
@@ -225,6 +227,7 @@ function MpmSeat({
   readonly activeSeatIndex: number | undefined;
   readonly remainingSeconds: number | undefined;
 }) {
+  const openerOf = usePlayerOpener();
   const pos = MP_MOBILE_POS.seats[seat.visualSeat];
   const isActive = seat.gameSeatIndex === activeSeatIndex;
   const isDisconnected = seat.connectionState === "disconnected" && !seat.isAI;
@@ -251,6 +254,7 @@ function MpmSeat({
         label={seat.note ? `${label}, ${seat.note}` : label}
         wrapClass={seat.visualSeat === 1 || seat.visualSeat === 3 ? "mpmSideSeat" : undefined}
         style={centerBox(pos.profile, MP_MOBILE_SIZE.profilePx, 1)}
+        {...openerOf(playerAt(seat, t))}
       >
         <AutoPlayMark status={seat.status} />
         <SageMark labels={t} seat={seat} />

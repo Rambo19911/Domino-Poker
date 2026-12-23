@@ -539,7 +539,7 @@
   }
 
   /* The store is the whole screen, and a player's card has a phone's measures of its own: both at their own size. */
-  .modalScale:has(.storeDialog, .playerCardDialog) {
+  .modalScale:has(.storeDialog, .playerCardDialog, .playerNoteDialog) {
     display: contents;
   }
 

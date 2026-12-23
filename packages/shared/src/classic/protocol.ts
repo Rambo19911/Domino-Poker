@@ -287,12 +287,15 @@ const classicEvent = z.discriminatedUnion("type", [
 
 export type ClassicTableEvent = z.infer<typeof classicEvent>;
 
-/** A line of the room's chat. The author is named as the room shows them, with their seat or `null` for one who only views. */
+/**
+ * A line of the room's chat. The author is named as the room shows them, with their seat or `null` for one who only
+ * views. `publicKey`: what their account is known by; a server from before it was told does not send it.
+ */
 const chatLine = z.object({
   id: z.string(),
   at: z.number(),
   text: z.string(),
-  author: z.object({ name: z.string(), seat: seat.nullable() })
+  author: z.object({ name: z.string(), seat: seat.nullable(), publicKey: publicKeySchema.nullish().catch(null) })
 });
 
 export type ClassicChatLine = z.infer<typeof chatLine>;

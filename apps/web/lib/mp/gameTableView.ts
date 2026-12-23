@@ -1,6 +1,6 @@
 import { canPlayTile, getStandings, isTrump, tileKey, trumpPriority } from "@domino-poker/core";
 import type { DominoTile, GameState, Player, RevealedTile } from "@domino-poker/core";
-import { publicLoadoutSchema, type PublicLoadout, type RankBadgeId, type RoomSeatView, type RoomView, type TitleId } from "@domino-poker/shared";
+import { publicLoadoutSchema, type PublicKey, type PublicLoadout, type RankBadgeId, type RoomSeatView, type RoomView, type TitleId } from "@domino-poker/shared";
 
 import type { VictoryWinner } from "../victory/winner";
 import type { GameSnapshot } from "./clientView";
@@ -37,6 +37,8 @@ export interface MpTableSeat {
   readonly displayId: string | undefined;
   /** Reģistrēta spēlētāja avatara id un MP tituls (Fāze 4); citādi `undefined`. */
   readonly avatar: string | undefined;
+  /** What their account is known by; missing for guests and bots, and at tables that do not send it. */
+  readonly publicKey?: PublicKey | undefined;
   readonly title: TitleId | undefined;
   /** Globālā ranga badge (Leaderboard fāze); `undefined`, ja nav top-rangā/botiem. */
   readonly rankBadge: RankBadgeId | undefined;
@@ -163,6 +165,7 @@ export function toGameTableView(
 
   const displayIdBySeat = new Map<number, string | undefined>();
   const avatarBySeat = new Map<number, string | undefined>();
+  const publicKeyBySeat = new Map<number, PublicKey | undefined>();
   const titleBySeat = new Map<number, TitleId | undefined>();
   const rankBadgeBySeat = new Map<number, RankBadgeId | undefined>();
   const loadoutBySeat = new Map<number, PublicLoadout | undefined>();
@@ -171,6 +174,7 @@ export function toGameTableView(
   for (const seat of room?.seats ?? []) {
     displayIdBySeat.set(seat.index, seat.displayId);
     avatarBySeat.set(seat.index, seat.avatar);
+    publicKeyBySeat.set(seat.index, seat.publicKey);
     titleBySeat.set(seat.index, seat.title);
     rankBadgeBySeat.set(seat.index, seat.rankBadge);
     loadoutBySeat.set(seat.index, seatLoadout(seat));
@@ -184,6 +188,7 @@ export function toGameTableView(
       visualSeat: toVisualSeat(player.seatIndex, viewerSeatIndex),
       displayId: player.isAI ? undefined : displayIdBySeat.get(player.seatIndex),
       avatar: player.isAI ? undefined : avatarBySeat.get(player.seatIndex),
+      publicKey: player.isAI ? undefined : publicKeyBySeat.get(player.seatIndex),
       title: player.isAI ? undefined : titleBySeat.get(player.seatIndex),
       rankBadge: player.isAI ? undefined : rankBadgeBySeat.get(player.seatIndex),
       loadout: loadoutBySeat.get(player.seatIndex),

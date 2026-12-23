@@ -101,6 +101,7 @@ export const lt = {
   cardStatsPrivate: "Šio žaidėjo statistika privati",
   cardShowStats: "Rodyti mano statistiką kitiems",
   cardLoadFailed: "Nepavyko įkelti šio profilio.",
+  cardProfileOf: "Profilis: {name}",
   trophyCupChampion: "Laimėk Savaitės iššūkį",
   trophyVaultMaster: "Užbaik visą saugyklą relikviniu lygiu",
   trophyBossSlayer: "Įveik bosus",

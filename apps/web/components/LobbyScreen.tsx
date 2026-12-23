@@ -27,6 +27,7 @@ import { HelpIcon, RulesDialog } from "./RulesDialog";
 import { WhatsNewDialog, WhatsNewIcon } from "./WhatsNewDialog";
 import { useDailyTasks } from "../lib/daily/useDailyTasks";
 import { useWeeklyTasks } from "../lib/weekly/useWeeklyTasks";
+import { PlayerWindows } from "./profile/PlayerWindows";
 import { Presence } from "./usePresence";
 import { CloseIcon } from "./ui/CloseIcon";
 import { IconButton } from "./ui/IconButton";
@@ -393,21 +394,23 @@ export function LobbyScreen({
           />
         </Presence>
 
-        <Presence open={cupLayer.open}>
-          <CupArena
-            cup={cup}
-            locale={locale}
-            cancelLabel={t.cancel}
-            viewer={cupViewer(auth)}
-            origin={cupLayer.origin}
-            tab={cupArena.tab}
-            onTab={cupArena.setTab}
-            table={cupTable}
-            onClose={cupLayer.leave}
-            onLogin={openAuth}
-            onOpenStore={() => openDialog("store")}
-          />
-        </Presence>
+        <PlayerWindows labels={t} playClick={() => audio.play("uiClick")}>
+          <Presence open={cupLayer.open}>
+            <CupArena
+              cup={cup}
+              locale={locale}
+              cancelLabel={t.cancel}
+              viewer={cupViewer(auth)}
+              origin={cupLayer.origin}
+              tab={cupArena.tab}
+              onTab={cupArena.setTab}
+              table={cupTable}
+              onClose={cupLayer.leave}
+              onLogin={openAuth}
+              onOpenStore={() => openDialog("store")}
+            />
+          </Presence>
+        </PlayerWindows>
 
         <Presence open={dialog === "auth"}>
           <AuthDialog

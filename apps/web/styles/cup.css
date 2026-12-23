@@ -1943,6 +1943,7 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
 }
 
 .cupCard {
+  position: relative;
   display: grid;
   gap: 6px;
   min-width: 0;
@@ -1958,8 +1959,32 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
   contain-intrinsic-size: auto 150px;
 }
 
-button.cupCard {
+/* What opens the table is over all of the card; over it only what is pressed or pointed at by itself. */
+.cupCardOpen {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
   cursor: pointer;
+}
+
+/* Inside: a card off the screen's list clips what reaches out of it. */
+.cupCardOpen:focus-visible {
+  outline: 2px solid rgb(var(--primary-rgb) / 0.7);
+  outline-offset: -3px;
+}
+
+.cupCard .opensPlayer {
+  z-index: 1;
+}
+
+@media (hover: hover) {
+  .cupMark[title] {
+    position: relative;
+    z-index: 1;
+  }
 }
 
 .cupCard[data-mine] {

@@ -51,6 +51,7 @@ it("nobody at a Classic room, looking at it or in its lobby is sent an account i
   const listed = lobby.lists().flatMap((list) => list.rooms);
   expect(listed.some((room) => room.owner.publicKey === publicKeyOf(ann) && room.seats[1]!.kind === "human" && room.seats[1]!.publicKey === publicKeyOf(ben))).toBe(true);
   expect(host.lines().map((line) => line.text)).toEqual(["good luck", "have fun"]);
+  expect(host.lines().map((line) => line.author.publicKey)).toEqual([publicKeyOf(ann), publicKeyOf(eve)]);
   expectNoAccountIds(
     [host, friend!, guest, leaver!, spectator!, lobby, stranger].flatMap((client) => framesTo(client.id, client.frames)),
     ids

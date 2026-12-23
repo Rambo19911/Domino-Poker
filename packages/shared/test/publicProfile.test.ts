@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { profileChoiceSchema, publicProfileSchema, SHOWCASE_SIZE, TROPHIES, type PublicProfile } from "../src/index.js";
+import { profileAnswerSchema, profileChoiceSchema, publicProfileSchema, SHOWCASE_SIZE, TROPHIES, type PublicProfile } from "../src/index.js";
 
 const PROFILE: PublicProfile = {
   username: "Marta",
@@ -42,5 +42,23 @@ describe("a player's public profile", () => {
     for (const id of ["trophy.club-patron", "trophy.winter-crown", "trophy.unheard-of"]) {
       expect(publicProfileSchema.safeParse({ ...PROFILE, trophies: [id] }).success, id).toBe(false);
     }
+  });
+});
+
+describe("a public profile as a client reads it", () => {
+  it("leaves out what a newer server added, and shows the rest", () => {
+    const newer = {
+      ...PROFILE,
+      level: 12,
+      trophies: ["trophy.moon-walker", ...PROFILE.trophies],
+      loadout: { frame: "frame.gold-casino", banner: "banner.of-tomorrow", aura: "aura.gold" },
+      stats: { ...PROFILE.stats, cupsWon: 2 }
+    };
+    expect(profileAnswerSchema.parse(newer)).toEqual(PROFILE);
+  });
+
+  it("is still a card when a part of it cannot be read, but not without a name", () => {
+    expect(profileAnswerSchema.parse({ ...PROFILE, trophies: "none", loadout: 3, stats: { wins: "many" } })).toEqual({ username: "Marta", avatar: "avatar-07", loadout: {}, trophies: [], stats: undefined });
+    expect(profileAnswerSchema.safeParse({ avatar: "avatar-07" }).success).toBe(false);
   });
 });

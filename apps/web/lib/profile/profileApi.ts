@@ -1,4 +1,4 @@
-import { profileChoiceSchema, publicProfileSchema, type OwnProfile, type ProfileChoice, type PublicKey, type PublicProfile } from "@domino-poker/shared";
+import { knownTrophiesSchema, profileAnswerSchema, profileChoiceSchema, type OwnProfile, type ProfileChoice, type PublicKey, type PublicProfile } from "@domino-poker/shared";
 
 import { jsonInit, requestJson } from "../auth/authApi";
 
@@ -11,11 +11,11 @@ export type ProfileAnswer = { readonly kind: "ready"; readonly profile: PublicPr
 export async function fetchProfile(key: PublicKey): Promise<ProfileAnswer> {
   const answer = await requestJson<unknown>(`/profile/${key}`, jsonInit("GET"));
   if (!answer.ok) return { kind: answer.status === 404 ? "missing" : "failed" };
-  const profile = publicProfileSchema.safeParse(answer.data);
+  const profile = profileAnswerSchema.safeParse(answer.data);
   return profile.success ? { kind: "ready", profile: profile.data } : { kind: "failed" };
 }
 
-const ownProfileSchema = profileChoiceSchema.extend({ earned: publicProfileSchema.shape.trophies.unwrap().array() });
+const ownProfileSchema = profileChoiceSchema.strip().extend({ earned: knownTrophiesSchema });
 
 /** What the player who is signed in shows, and may show; `undefined`: it did not come. */
 export async function fetchOwnProfile(token: string): Promise<OwnProfile | undefined> {

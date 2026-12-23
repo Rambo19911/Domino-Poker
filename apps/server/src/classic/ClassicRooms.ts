@@ -520,7 +520,7 @@ export class ClassicRooms {
     if (at === null && this.audience.viewingAt(link) !== cell.id) {
       return this.tell(playerId, "not_playing", cell.id);
     }
-    const posted = cell.chat.post(playerId, { name: person.profile.name, seat: at }, text);
+    const posted = cell.chat.post(playerId, { name: person.profile.name, seat: at, publicKey: person.profile.publicKey }, text);
     if (!posted.ok) {
       return this.tell(playerId, CHAT_REFUSALS[posted.code], cell.id);
     }

@@ -139,8 +139,18 @@ test("a person's picture shows in every game by their public key, they find them
   await database.end();
   await inGame("/#cup", async (hers, his) => {
     const page = await his();
+    /** Her picture opens her card, and closing it leaves what is under it as it was. */
+    const herCard = async (part: string): Promise<void> => {
+      await page.locator(part).getByRole("button", { name: `Profile of ${marta.name}` }).filter({ visible: true }).first().click();
+      const card = page.locator(".playerCardDialog");
+      await expect(card.getByRole("heading", { name: marta.name })).toBeVisible();
+      await expect(card.locator(".cardStats")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(card).toHaveCount(0);
+    };
     // Both are taken to the table they are seated at, and leave it for the cup's lists.
     await pictureIn(page, '[aria-label="Domino Poker game table"]');
+    await herCard('[aria-label="Domino Poker game table"]');
     for (const [mine, one] of [[hers, marta], [page, ben]] as const) {
       await mine.getByRole("button", { name: "Exit" }).click();
       await mine.getByRole("dialog").getByRole("button", { name: "Challenge Lobby" }).click();
@@ -151,6 +161,11 @@ test("a person's picture shows in every game by their public key, they find them
       await expect(mine.locator(".cupPerson[data-mine]")).toContainText(one.name);
     }
     await pictureIn(page, ".cupPlayers");
+    await herCard(".cupPlayers");
+    await page.getByRole("tab", { name: "Tables", exact: true }).click();
+    await page.locator(".cupGridCard[data-mine]").click();
+    await herCard(".cupCard");
+    await expect(page.locator(".cupCard:visible"), "the card closed, and not the panel under it").toHaveCount(1);
   });
 
   for (const [who, sent] of [[ben, toBen], [marta, toMarta]] as const) {

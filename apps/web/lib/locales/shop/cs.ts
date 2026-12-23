@@ -101,6 +101,7 @@ export const cs = {
   cardStatsPrivate: "Tento hráč má statistiky soukromé",
   cardShowStats: "Zobrazovat moje statistiky ostatním",
   cardLoadFailed: "Tento profil se nenačetl.",
+  cardProfileOf: "Profil: {name}",
   trophyCupChampion: "Vyhraj Týdenní výzvu",
   trophyVaultMaster: "Dokonči celý trezor na úrovni relikvie",
   trophyBossSlayer: "Poraz bossy",

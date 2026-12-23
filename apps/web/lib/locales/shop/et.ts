@@ -101,6 +101,7 @@ export const et = {
   cardStatsPrivate: "See mängija hoiab oma statistika privaatsena",
   cardShowStats: "Näita mu statistikat teistele",
   cardLoadFailed: "Seda profiili ei õnnestunud laadida.",
+  cardProfileOf: "Profiil: {name}",
   trophyCupChampion: "Võida Nädala väljakutse",
   trophyVaultMaster: "Vii kogu varakamber reliikviani",
   trophyBossSlayer: "Alista bossid",

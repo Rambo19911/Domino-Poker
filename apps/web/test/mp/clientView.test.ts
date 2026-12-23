@@ -2,6 +2,7 @@ import type { RoomSummary, RoomView, ServerEvent } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { initialClientView, reduceServerEvent } from "../../lib/mp/clientView";
+import { PUBLIC_KEY } from "../publicKey";
 
 function summary(id: string, overrides: Partial<RoomSummary> = {}): RoomSummary {
   return {
@@ -243,6 +244,12 @@ describe("reduceServerEvent (8.2)", () => {
     } as ServerEvent);
     expect(view.game.startsAt).toBeUndefined();
     expect(view.game.turnId).toBe("turn-1");
+  });
+
+  it("a line of the chat keeps whose account wrote it, and a guest's says nobody's", () => {
+    const line = { type: "CHAT_MESSAGE", id: "m1", authorDisplayId: "Marta", text: "hi", serverNow: 1 } as const;
+    const view = reduceServerEvent(reduceServerEvent(initialClientView, { ...line, publicKey: PUBLIC_KEY }), { ...line, id: "m2" });
+    expect(view.lobby.chat.map((message) => message.publicKey)).toEqual([PUBLIC_KEY, undefined]);
   });
 
   it("CHAT_HISTORY sets the feed and CHAT_MESSAGE appends to it", () => {

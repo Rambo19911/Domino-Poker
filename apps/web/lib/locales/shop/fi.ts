@@ -101,6 +101,7 @@ export const fi = {
   cardStatsPrivate: "Tämä pelaaja pitää tilastonsa yksityisinä",
   cardShowStats: "Näytä tilastoni muille",
   cardLoadFailed: "Profiilia ei voitu ladata.",
+  cardProfileOf: "Profiili: {name}",
   trophyCupChampion: "Voita Viikkohaaste",
   trophyVaultMaster: "Viimeistele koko holvi reliikkitasolla",
   trophyBossSlayer: "Päihitä pomot",

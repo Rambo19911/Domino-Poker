@@ -1,0 +1,376 @@
+import { createHash, randomUUID } from "node:crypto";
+
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { Client } from "pg";
+
+import { CLASSIC_RUN } from "./classic-run";
+import { CUP_RUN } from "./cup-mocks";
+import { serverOrigin, serverPort } from "./ports";
+import { openRoomTable, type RoomMoment } from "./room-table";
+
+// Another player's card, opened by their picture wherever it is. At a table that the test
+// serves: at each size and in two languages, what it does to the game (nothing) and the game
+// to it. And on the real server, in browsers of several people: rooms of both games, their
+// lists, a chat and the leaderboards. The cup's are in public-keys.spec.ts, which starts one.
+
+/** A folder to also write pictures to. */
+const shots = process.env.CARD_SHOTS_DIR;
+
+interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+const SIZES: readonly Size[] = [
+  { width: 1920, height: 1080 },
+  { width: 1366, height: 768 },
+  { width: 390, height: 844 },
+  { width: 320, height: 568 }
+];
+const [, COMPUTER, PHONE] = SIZES as readonly [Size, Size, Size, Size];
+
+async function shoot(page: Page, name: string): Promise<void> {
+  if (shots === undefined) return;
+  await page.addStyleTag({ content: "nextjs-portal { display: none }" });
+  await page.locator("[role=dialog]").evaluateAll((all) => Promise.all(all.flatMap((dialog) => dialog.getAnimations().map(({ finished }) => finished))));
+  await page.locator("[role=dialog] img").evaluateAll((images) => Promise.all(images.map((image) => (image as HTMLImageElement).decode().catch(() => undefined))));
+  await page.screenshot({ path: `${shots}/${name}-${page.viewportSize()!.width}.png` });
+}
+
+const windowOf = (page: Page): Locator => page.locator(".playerCardDialog, .playerNoteDialog");
+
+test.describe("at a table", () => {
+  const KEY = "0123456789abcdef0123456789abcdef";
+  const WORN = { banner: "banner.highroller", frame: "frame.royal-velvet", plate: "plate.gold", title: "title.trump-hunter" };
+  const JANIS = { username: "Janis", avatar: "avatar-02", loadout: WORN, trophies: ["trophy.cup-champion", "trophy.not-known-yet", "trophy.win-streak"], stats: { wins: 1128, winRate: 0.4136, games: 2727, classicWins: 27 }, level: 4 };
+  /** An account, a guest and a bot, around the viewer. */
+  const PEOPLE = [
+    { publicKey: "f".repeat(32) as never, loadout: { frame: "frame.gold-casino" } },
+    { publicKey: KEY as never, loadout: WORN },
+    { avatar: undefined, loadout: undefined },
+    { kind: "bot", isAI: true, avatar: undefined, loadout: undefined }
+  ] as const;
+  const THEIRS: RoomMoment = { done: 0, trick: [], first: 1, hand: [[6, 5], [5, 3], [4, 1], [2, 0], [3, 3], [6, 1], [0, 0]], turn: 1 };
+  const MINE: RoomMoment = { ...THEIRS, trick: [[6, 4], [6, 2], [6, 3]], turn: 0 };
+  const WORDS = {
+    en: { of: (name: string) => `Profile of ${name}`, guest: "Guest", bot: "Bot", failed: "This profile didn't load." },
+    lv: { of: (name: string) => `Profils: ${name}`, guest: "Viesis", bot: "Bots", failed: "Šo profilu neizdevās ielādēt." }
+  } as const;
+
+  /** The server's answer for a card: held until let go, an error, or the card. */
+  async function openTable(page: Page, size: Size, language: keyof typeof WORDS, moment: RoomMoment) {
+    const server = { answer: "card" as "card" | "error" | "held", asked: 0, letGo: () => undefined as void };
+    await page.setViewportSize(size);
+    await page.addInitScript((locale) => localStorage.setItem("domino-poker-locale", locale), language);
+    const table = await openRoomTable(page, moment, [], {}, PEOPLE);
+    await page.route(
+      (url) => Number(url.port) === serverPort && url.pathname === `/profile/${KEY}`,
+      async (route) => {
+        server.asked += 1;
+        if (server.answer === "held") await new Promise<void>((resolve) => (server.letGo = resolve));
+        const failed = server.answer === "error";
+        await route.fulfill({ status: failed ? 500 : 200, headers: { "access-control-allow-origin": "*", "content-type": "application/json" }, body: failed ? "{}" : JSON.stringify(JANIS) });
+      }
+    );
+    return { table, server, person: (name: string) => page.getByRole("button", { name: WORDS[language].of(name), exact: true }) };
+  }
+
+  for (const size of SIZES) {
+    for (const language of ["en", "lv"] as const) {
+      test(`the windows of an account, a guest and a bot, ${size.width} px, ${language}`, async ({ page }) => {
+        const words = WORDS[language];
+        const { server, person } = await openTable(page, size, language, THEIRS);
+        await shoot(page, `table-${language}`);
+
+        // Known at once, before the server has answered; then the rest, with what this version does not know left out.
+        server.answer = "held";
+        await person("Janis").click();
+        const card = windowOf(page);
+        await expect(card.getByRole("heading", { name: "Janis" })).toBeVisible();
+        await expect(card.locator(".windowClock")).toContainText(/Janis\s*\d+s/u);
+        await shoot(page, `loading-${language}`);
+        server.answer = "card";
+        server.letGo();
+        await expect(card).toContainText("41%");
+        await expect(card.locator(".cardTrophy img")).toHaveCount(2);
+        await shoot(page, `card-${language}`);
+        const box = (await card.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+        await page.keyboard.press("Escape");
+        await expect(card).toHaveCount(0);
+
+        // Again within a minute: the server is not asked.
+        await person("Janis").click();
+        await expect(card).toContainText("41%");
+        expect(server.asked).toBe(1);
+        await page.keyboard.press("Escape");
+
+        for (const [name, what] of [["Aleks77", words.guest], ["AI 4", words.bot]] as const) {
+          await person(name).click();
+          await expect(card.getByText(what, { exact: true })).toBeVisible();
+          expect(await card.evaluate((element) => (element as HTMLElement).offsetWidth)).toBe(220);
+          await shoot(page, `${name === "AI 4" ? "bot" : "guest"}-${language}`);
+          await page.keyboard.press("Escape");
+          await expect(card).toHaveCount(0);
+        }
+      });
+    }
+
+    test(`an error is told in words and can be tried again, ${size.width} px`, async ({ page }) => {
+      const { server, person } = await openTable(page, size, "en", THEIRS);
+      server.answer = "error";
+      await person("Janis").click();
+      await expect(windowOf(page)).toContainText(WORDS.en.failed);
+      await expect(windowOf(page).getByRole("heading", { name: "Janis" })).toBeVisible();
+      await shoot(page, "error-en");
+      server.answer = "card";
+      await windowOf(page).getByRole("button", { name: "Try again" }).click();
+      await expect(windowOf(page)).toContainText("41%");
+    });
+
+    test(`a picture that is a button is where it was, looks as it did, and is large enough for a finger, ${size.width} px`, async ({ page }) => {
+      const { table, person } = await openTable(page, size, "en", THEIRS);
+      const avatars = page.locator(".playerProfileWrap, .mpmProfileWrap").filter({ visible: true });
+      await expect(avatars).toHaveCount(4);
+      for (const name of ["Marta", "Janis", "Aleks77", "AI 4"]) {
+        const box = (await person(name).boundingBox())!;
+        expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(40);
+        // No tile of the hand is under it.
+        const covered = await page.locator(".humanTileButton, .mpmHandTile").evaluateAll((tiles, at) => tiles.filter((tile) => {
+          const { left, right, top, bottom } = tile.getBoundingClientRect();
+          return left < at.x + at.width && right > at.x && top < at.y + at.height && bottom > at.y;
+        }).length, box);
+        expect(covered, `${name}'s picture lies over a tile`).toBe(0);
+      }
+      // The same pixels with the buttons as without them, but for the seat whose clock runs.
+      await page.mouse.move(0, 0);
+      // The background moves by itself, and shows through.
+      await page.addStyleTag({ content: "body * { visibility: hidden !important } :is(.playerProfileWrap, .mpmProfileWrap), :is(.playerProfileWrap, .mpmProfileWrap) * { visibility: visible !important }" });
+      const pictures = async () => Promise.all([0, 1, 2, 3].map(async (at) => ((await avatars.nth(at).locator(".active").count()) > 0 ? "" : (await avatars.nth(at).screenshot({ animations: "disabled" })).toString("base64"))));
+      const withButtons = await pictures();
+      expect(await pictures(), "nothing else moves in the pictures").toEqual(withButtons);
+      await page.addStyleTag({ content: ".openPlayer { display: none !important }" });
+      expect(await pictures()).toEqual(withButtons);
+      expect(table.moves).toEqual([]);
+    });
+
+    test(`the game goes on under it: no tile is played by a picture, and the turn closes it, ${size.width} px`, async ({ page }) => {
+      const { table, person } = await openTable(page, size, "en", THEIRS);
+      await person("Janis").click();
+      await expect(windowOf(page)).toBeVisible();
+      table.show(MINE);
+      await expect(windowOf(page)).toHaveCount(0);
+
+      // In the player's own turn it stays, and the turn can still be played after it.
+      await person("Janis").click();
+      await expect(windowOf(page).locator(".windowClock")).toHaveAttribute("data-own", "true");
+      await page.waitForTimeout(400);
+      await expect(windowOf(page)).toBeVisible();
+      await shoot(page, "own-turn-en");
+      await page.keyboard.press("Escape");
+      await expect(windowOf(page)).toHaveCount(0);
+      expect(table.moves).toEqual([]);
+      const tile = page.getByRole("button", { name: /6-5|5-6/u }).first();
+      await tile.click();
+      await expect.poll(() => table.moves.length).toBe(1);
+      await expect(windowOf(page)).toHaveCount(0);
+
+      // The end of the round closes it too.
+      table.show({ ...THEIRS, done: 1, hand: THEIRS.hand.slice(1) });
+      await person("Janis").click();
+      await expect(windowOf(page)).toBeVisible();
+      table.show({ done: 6, trick: [[6, 4], [6, 2], [6, 3], [6, 5]], hand: [] });
+      await expect(windowOf(page)).toHaveCount(0);
+    });
+  }
+
+  test("by the keyboard: Tab to a picture, Enter, Escape, and the focus is back on it, ringed", async ({ page }) => {
+    const { person } = await openTable(page, COMPUTER, "en", THEIRS);
+    for (let step = 0; step < 40 && !(await person("Janis").evaluate((button) => button === document.activeElement)); step += 1) await page.keyboard.press("Tab");
+    await expect(person("Janis")).toBeFocused();
+    expect(await person("Janis").evaluate((button) => getComputedStyle(button).outlineStyle)).toBe("solid");
+    await shoot(page, "focus-en");
+    await page.keyboard.press("Enter");
+    await expect(windowOf(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(windowOf(page)).toHaveCount(0);
+    await expect(person("Janis")).toBeFocused();
+  });
+});
+
+test("against the computer no picture is a button", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.locator(".playerProfileWrap").filter({ visible: true })).toHaveCount(4);
+  expect(await page.locator(".openPlayer").count()).toBe(0);
+});
+
+test.describe("on the real server", () => {
+  test.skip(!CUP_RUN || !CLASSIC_RUN || process.env.E2E_DATABASE_URL === undefined, "needs CUP_E2E=1, CLASSIC_E2E=1 and E2E_DATABASE_URL for the server's side");
+  test.setTimeout(100_000);
+
+  interface Account {
+    readonly id: string;
+    readonly name: string;
+    readonly token: string;
+  }
+  const suffix = `${Date.now()}`.slice(-6);
+  let database: Client;
+  let marta: Account;
+  let ben: Account;
+  /** Sits nowhere, so is not taken back to a seat. */
+  let cody: Account;
+
+  /** Written into the database, signed in: the server lets one address register five an hour. */
+  async function account(name: string, avatar: string): Promise<Account> {
+    const [id, token, username, now] = [randomUUID(), randomUUID(), `${name}${suffix}`, Date.now()];
+    await database.query("INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) VALUES ($1, $2, $2, 'x', $3, $4, $4)", [id, username, avatar, now]);
+    await database.query("INSERT INTO auth_tokens (token_hash, user_id, created_at, last_used_at, expires_at) VALUES ($1, $2, $3, $3, $4)", [createHash("sha256").update(token).digest("hex"), id, now, now + 3_600_000]);
+    return { id, name: username, token };
+  }
+
+  /** Marta wears a frame and has a trophy and numbers to show; Ben keeps his numbers to himself. */
+  test.beforeAll(async () => {
+    database = new Client({ connectionString: process.env.E2E_DATABASE_URL! });
+    await database.connect();
+    marta = await account("marta", "avatar-04");
+    ben = await account("ben", "avatar-06");
+    cody = await account("cody", "avatar-08");
+    for (const { id } of [marta, ben]) {
+      await database.query("INSERT INTO user_stats (user_id, games_played, wins, losses, updated_at) VALUES ($1, 1200, 900, 300, 1)", [id]);
+      await database.query("INSERT INTO classic_user_stats (user_id, games, place1, left_games, rated_games, rated_wins, last_rated_win_at, updated_at) VALUES ($1, 80, 60, 20, 60, 31, 1, 1)", [id]);
+    }
+    await database.query("INSERT INTO coin_ledger (id, user_id, delta, reason, ref, created_at) VALUES ($1, $2, -1, 'store_purchase', 'frame.gold-casino', 1)", [randomUUID(), marta.id]);
+    await database.query("INSERT INTO user_loadout (user_id, loadout, updated_at) VALUES ($1, $2, 1)", [marta.id, JSON.stringify({ frame: "frame.gold-casino" })]);
+    await database.query("INSERT INTO user_profile (user_id, public_stats) VALUES ($1, false)", [ben.id]);
+  });
+  test.afterAll(() => database.end());
+
+  /** Everything a browser is sent, to look for account ids in. */
+  const sent = new Map<Page, string[]>();
+
+  async function visit(browser: Browser, one: Account | null, path: string, size: Size = COMPUTER): Promise<Page> {
+    const context = await browser.newContext({ viewport: size, reducedMotion: "reduce", hasTouch: size === PHONE, isMobile: size === PHONE });
+    if (one !== null) await context.addInitScript((token) => localStorage.setItem("domino-poker-auth-token", token), one.token);
+    const page = await context.newPage();
+    const heard: string[] = [];
+    sent.set(page, heard);
+    page.on("websocket", (socket) => socket.on("framereceived", ({ payload }) => heard.push(String(payload))));
+    page.on("response", async (response) => {
+      if (response.url().startsWith(serverOrigin) && (response.headers()["content-type"] ?? "").includes("json")) heard.push(await response.text().catch(() => ""));
+    });
+    await page.goto(path);
+    return page;
+  }
+
+  const opener = (page: Page, name: string): Locator => page.getByRole("button", { name: `Profile of ${name}`, exact: true }).filter({ visible: true }).first();
+
+  /** Marta's card with her things, or Ben's without his numbers; closed again. */
+  async function seeCard(page: Page, one: Account, shot?: string, from: Locator = opener(page, one.name)): Promise<void> {
+    await from.click();
+    const card = page.locator(".playerCardDialog");
+    await expect(card.getByRole("heading", { name: one.name })).toBeVisible();
+    await expect(card.locator(".cardTrophy", { hasText: "Classic Champion" }).locator("img")).toBeVisible();
+    if (one === marta) {
+      await expect(card).toContainText("75%");
+      await expect(card.locator(".avatarFramed")).toHaveCount(1);
+    } else {
+      await expect(card).toContainText("This player keeps their stats private");
+      await expect(card).not.toContainText("75%");
+    }
+    if (shot !== undefined) await shoot(page, shot);
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+  }
+
+  async function seeNote(page: Page, name: string, what: string): Promise<void> {
+    await opener(page, name).click();
+    await expect(page.locator(".playerNoteDialog").getByText(what, { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".playerNoteDialog")).toHaveCount(0);
+  }
+
+  async function close(...pages: readonly Page[]): Promise<void> {
+    for (const page of pages) {
+      const all = sent.get(page)!.join("\n");
+      const own = page === pages[0] ? marta.id : ben.id;
+      for (const { id } of [marta, ben]) if (id !== own) expect(all.includes(id), "another's account id was sent").toBe(false);
+      await page.context().close();
+    }
+  }
+
+  test("a room of Domino Poker: its list, its chat, its seats and its table", async ({ browser }) => {
+    const hers = await visit(browser, marta, "/");
+    await hers.getByRole("button", { name: "Multiplayer", exact: true }).first().click();
+    await hers.getByRole("button", { name: /Create room/ }).first().click();
+    await hers.getByRole("dialog").getByRole("button", { name: "Create room", exact: true }).click();
+    const his = await visit(browser, ben, "/");
+    await his.getByRole("button", { name: "Multiplayer", exact: true }).first().click();
+    await his.getByRole("textbox", { name: "Online chat" }).fill("good luck");
+    await his.getByRole("button", { name: "Send", exact: true }).click();
+    await seeCard(his, ben, "real-lobby-chat", his.locator(".mpChatId").getByRole("button", { name: `Profile of ${ben.name}` }));
+    // The list calls a host by the number of their visit; the card says who it is.
+    await seeCard(his, marta, "real-room-list", his.locator(".mpRoomName").getByRole("button", { name: /^Profile of / }));
+    await his.getByRole("button", { name: "Join", exact: true }).first().click();
+    await his.getByRole("button", { name: "Choose seat" }).first().click();
+    await expect(hers.locator(".mpSeatCard.isFilled")).toHaveCount(2);
+    const guests = await visit(browser, null, "/", PHONE);
+    await guests.getByRole("button", { name: "Multiplayer", exact: true }).filter({ visible: true }).first().click();
+    await guests.locator(".mplRowBtn:not(.start)").first().click();
+    await guests.getByRole("button", { name: "Choose seat" }).first().click();
+    await expect(hers.locator(".mpSeatCard.isFilled")).toHaveCount(3);
+    await seeCard(hers, ben);
+    await seeCard(hers, marta);
+    await hers.getByRole("button", { name: "Fill bots", exact: true }).click();
+    await hers.getByRole("button", { name: "Start", exact: true }).click();
+
+    for (const page of [hers, his, guests]) await expect(page.getByLabel("Domino Poker game table")).toBeVisible({ timeout: 30_000 });
+    await seeCard(guests, marta, "real-mp-table");
+    await seeCard(his, marta, "real-mp-table");
+    await seeCard(hers, ben, "real-mp-table-private");
+    const guest = await hers.locator(".openPlayer").evaluateAll((buttons, known) => buttons.map((button) => button.getAttribute("aria-label")!).filter((label) => !known.some((name) => label.endsWith(name)) && !/AI/u.test(label)), [marta.name, ben.name]);
+    expect(guest).toHaveLength(1);
+    await seeNote(hers, guest[0]!.replace("Profile of ", ""), "Guest");
+    await close(hers, his, guests);
+  });
+
+  test("a room of Classic Domino: its list, its table and its chat", async ({ browser }) => {
+    const hers = await visit(browser, marta, "/#classic-rooms");
+    await hers.getByRole("button", { name: "Create room" }).first().click();
+    await hers.getByRole("button", { name: "Create", exact: true }).click();
+    await expect(hers.getByText("Waiting for 3 more players")).toBeVisible();
+    const his = await visit(browser, ben, "/#classic-rooms", PHONE);
+    await seeCard(his, marta, "real-classic-list");
+    await his.getByRole("listitem", { name: `${marta.name}'s room` }).getByRole("button", { name: "Sit at seat 2" }).click();
+    for (const seat of [3, 4]) await hers.getByRole("button", { name: `Add a bot at seat ${seat}` }).click();
+    await expect(hers.locator(".classicClock, .classicHand button").first()).toBeVisible({ timeout: 30_000 });
+    await seeCard(hers, ben, "real-classic-table");
+    await seeCard(his, marta, "real-classic-table");
+    await seeNote(hers, "AI 4", "Bot");
+    await close(hers, his);
+  });
+
+  test("both leaderboards: the card takes the list's place and gives it back", async ({ browser }) => {
+    for (const [path, size] of [["/", COMPUTER], ["/", PHONE], ["/#classic-rooms", COMPUTER]] as const) {
+      const page = await visit(browser, cody, path, size);
+      if (path !== "/") await page.getByRole("button", { name: "Back to lobby" }).click();
+      await expect(async () => {
+        if (!(await opener(page, marta.name).isVisible())) await page.locator(".lobbyLeaderboardButton").click({ timeout: 1_000 });
+        await expect(opener(page, marta.name)).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 20_000 });
+      if (size === PHONE) {
+        // The picture is small: a finger 19 px beside its middle still opens it, and 13 px over or under it opens no neighbour's.
+        const reached = await opener(page, marta.name).evaluate((button) => {
+          const { x, y, width, height } = button.getBoundingClientRect();
+          return [[-19, 0], [19, 0], [0, -13], [0, 13]].map(([dx, dy]) => document.elementFromPoint(x + width / 2 + dx!, y + height / 2 + dy!) === button);
+        });
+        expect(reached).toEqual([true, true, true, true]);
+      }
+      await seeCard(page, marta, path === "/" ? "real-leaderboard" : "real-classic-leaderboard");
+      await expect(opener(page, marta.name)).toBeFocused();
+      await page.context().close();
+    }
+  });
+});

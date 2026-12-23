@@ -101,6 +101,7 @@ export const sk = {
   cardStatsPrivate: "Tento hráč má súkromné štatistiky",
   cardShowStats: "Zobrazovať moje štatistiky ostatným",
   cardLoadFailed: "Tento profil sa nepodarilo načítať.",
+  cardProfileOf: "Profil: {name}",
   trophyCupChampion: "Vyhraj Týždennú výzvu",
   trophyVaultMaster: "Dokonči celý trezor na úrovni relikvie",
   trophyBossSlayer: "Poraz bossov",

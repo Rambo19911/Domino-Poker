@@ -7,12 +7,14 @@ import { rankToBadge, type LeaderboardEntry, type LeaderboardResponse } from "@d
 import { apiLeaderboard } from "../lib/auth/authApi";
 import { avatarUrl } from "../lib/auth/avatarUrl";
 import type { AppStrings } from "../lib/i18n";
+import { accountOf } from "../lib/profile/player";
 import { badgeAssetPath } from "../lib/leaderboard/badgeAsset";
 import { listedLook } from "../lib/store/listedLook";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { Dialog } from "./Dialog";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PlayerName } from "./PlayerName";
+import { PlayerWindows, usePlayerOpener } from "./profile/PlayerWindows";
 import { CloseIcon } from "./ui/CloseIcon";
 import { IconButton } from "./ui/IconButton";
 
@@ -68,62 +70,64 @@ export function LeaderboardDialog({
   };
 
   return (
-    <Dialog
-      ariaLabelledBy="leaderboard-title"
-      className="alertDialog leaderboardDialog"
-      onEscape={handleClose}
-      resetScrollOnMount
-    >
-      <div className="settingsHeader">
-        <div>
-          <h2 id="leaderboard-title">
-            <TrophyIcon /> {t.leaderboard}
+    <PlayerWindows labels={t} playClick={() => audio.play("uiClick")} inPlace>
+      <Dialog
+        ariaLabelledBy="leaderboard-title"
+        className="alertDialog leaderboardDialog"
+        onEscape={handleClose}
+        resetScrollOnMount
+      >
+        <div className="settingsHeader">
+          <div>
+            <h2 id="leaderboard-title">
+              <TrophyIcon /> {t.leaderboard}
+              <button
+                className="leaderboardInfoButton"
+                type="button"
+                aria-label={t.leaderboardInfoLabel}
+                aria-expanded={infoOpen}
+                onClick={() => {
+                  audio.play("uiClick");
+                  setInfoOpen((open) => !open);
+                }}
+              >
+                ?
+              </button>
+            </h2>
+            <p>{t.leaderboardDescription}</p>
+          </div>
+          <IconButton className="settingsCloseButton" label={t.close} onClick={handleClose}>
+            <CloseIcon />
+          </IconButton>
+        </div>
+
+        {infoOpen && state.status === "ready" ? (
+          <p className="leaderboardInfo" role="note">
+            {t.leaderboardMinGamesInfo.replace("{min}", String(state.data.minGames))}
+          </p>
+        ) : null}
+
+        {state.status === "loading" ? (
+          <p className="leaderboardStatus">{t.leaderboardLoading}</p>
+        ) : state.status === "error" ? (
+          <div className="leaderboardStatus">
+            <p>{t.leaderboardError}</p>
             <button
-              className="leaderboardInfoButton"
+              className="leaderboardRetry"
               type="button"
-              aria-label={t.leaderboardInfoLabel}
-              aria-expanded={infoOpen}
               onClick={() => {
                 audio.play("uiClick");
-                setInfoOpen((open) => !open);
+                setReloadKey((key) => key + 1);
               }}
             >
-              ?
+              {t.leaderboardRetry}
             </button>
-          </h2>
-          <p>{t.leaderboardDescription}</p>
-        </div>
-        <IconButton className="settingsCloseButton" label={t.close} onClick={handleClose}>
-          <CloseIcon />
-        </IconButton>
-      </div>
-
-      {infoOpen && state.status === "ready" ? (
-        <p className="leaderboardInfo" role="note">
-          {t.leaderboardMinGamesInfo.replace("{min}", String(state.data.minGames))}
-        </p>
-      ) : null}
-
-      {state.status === "loading" ? (
-        <p className="leaderboardStatus">{t.leaderboardLoading}</p>
-      ) : state.status === "error" ? (
-        <div className="leaderboardStatus">
-          <p>{t.leaderboardError}</p>
-          <button
-            className="leaderboardRetry"
-            type="button"
-            onClick={() => {
-              audio.play("uiClick");
-              setReloadKey((key) => key + 1);
-            }}
-          >
-            {t.leaderboardRetry}
-          </button>
-        </div>
-      ) : (
-        <LeaderboardTable data={state.data} labels={t} />
-      )}
-    </Dialog>
+          </div>
+        ) : (
+          <LeaderboardTable data={state.data} labels={t} />
+        )}
+      </Dialog>
+    </PlayerWindows>
   );
 }
 
@@ -198,11 +202,13 @@ function LeaderboardRow({
   const badge = rankToBadge(entry.rank);
   const winPct = Math.round(entry.winRate * 100);
   const look = listedLook(entry);
+  const avatarSrc = avatarUrl(entry.avatar);
+  const opener = usePlayerOpener()(accountOf(entry.publicKey, { name: entry.username, avatarSrc, loadout: look }));
   return (
     <div className={`leaderboardRow ${self ? "self" : ""}`} role="row">
       <span className="lbRank" role="cell">{entry.rank}</span>
       <span className="lbAvatar" role="cell">
-        <PlayerAvatar place="leaderboard" src={avatarUrl(entry.avatar)} loadout={look} />
+        <PlayerAvatar place="leaderboard" src={avatarSrc} loadout={look} {...opener} />
       </span>
       <PlayerName variant="compact" loadout={look} className="lbName" role="cell" title={entry.username}>
         {entry.username}

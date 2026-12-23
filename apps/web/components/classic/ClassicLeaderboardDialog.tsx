@@ -8,11 +8,13 @@ import { fetchClassicLeaderboard, fetchClassicStats, type StandingsRead } from "
 import { leaderboardView, type LeaderboardRowView, type LeaderboardView } from "../../lib/classic/standingsView";
 import { classicTexts } from "../../lib/classic/texts";
 import type { AppStrings, Locale } from "../../lib/i18n";
+import { accountOf } from "../../lib/profile/player";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { TitledDialog } from "../TitledDialog";
 import { TrophyIcon } from "../LeaderboardDialog";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
+import { PlayerWindows, usePlayerOpener } from "../profile/PlayerWindows";
 
 /** The signed-in player who looks at the table: their account and its sign-in, for their own numbers, and their name on it. */
 export interface BoardViewer {
@@ -76,29 +78,31 @@ export function ClassicLeaderboardDialog({
   const view = leaderboardView(ready?.entries ?? [], viewer === null || ready === null ? null : { name: viewer.name, stats: ready.stats }, ct);
 
   return (
-    <TitledDialog
-      audio={audio}
-      labels={t}
-      titleId="classic-leaderboard-title"
-      icon={<TrophyIcon />}
-      title={ct("lbTitle")}
-      description={view.rule}
-      className="leaderboardDialog classicDialog classicLeaderboard"
-      onClose={onClose}
-    >
-      {ready === null ? (
-        <BoardWait
-          failed={board.status === "error"}
-          labels={t}
-          onRetry={() => {
-            audio.play("uiClick");
-            retry();
-          }}
-        />
-      ) : (
-        <BoardTable view={view} labels={t} title={ct("lbTitle")} />
-      )}
-    </TitledDialog>
+    <PlayerWindows labels={t} playClick={() => audio.play("uiClick")} inPlace>
+      <TitledDialog
+        audio={audio}
+        labels={t}
+        titleId="classic-leaderboard-title"
+        icon={<TrophyIcon />}
+        title={ct("lbTitle")}
+        description={view.rule}
+        className="leaderboardDialog classicDialog classicLeaderboard"
+        onClose={onClose}
+      >
+        {ready === null ? (
+          <BoardWait
+            failed={board.status === "error"}
+            labels={t}
+            onRetry={() => {
+              audio.play("uiClick");
+              retry();
+            }}
+          />
+        ) : (
+          <BoardTable view={view} labels={t} title={ct("lbTitle")} />
+        )}
+      </TitledDialog>
+    </PlayerWindows>
   );
 }
 
@@ -146,11 +150,13 @@ function BoardTable({ view, labels: t, title }: { readonly view: LeaderboardView
 }
 
 function BoardRow({ row }: { readonly row: LeaderboardRowView }) {
+  const avatarSrc = avatarUrl(row.avatar);
+  const opener = usePlayerOpener()(accountOf(row.publicKey, { name: row.name, avatarSrc, loadout: row.loadout }));
   return (
     <div className={row.own ? "leaderboardRow self" : "leaderboardRow"} role="row" aria-current={row.own ? "true" : undefined}>
       <span className="lbRank" role="cell">{row.rank}</span>
       <span className="lbAvatar" role="cell">
-        <PlayerAvatar place="leaderboard" src={avatarUrl(row.avatar)} loadout={row.loadout} />
+        <PlayerAvatar place="leaderboard" src={avatarSrc} loadout={row.loadout} {...opener} />
       </span>
       <PlayerName variant="compact" loadout={row.loadout} className="lbName" role="cell" title={row.name}>{row.name}</PlayerName>
       <span className="lbNum" role="cell">{row.wins}</span>

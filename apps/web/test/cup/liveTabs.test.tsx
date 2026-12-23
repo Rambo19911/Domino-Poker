@@ -7,6 +7,7 @@ import { CupChampions } from "../../components/cup/CupChampions";
 import { CupOverview } from "../../components/cup/CupOverview";
 import { CupPlayers } from "../../components/cup/CupPlayers";
 import { CupTables } from "../../components/cup/CupTables";
+import { PlayerWindows } from "../../components/profile/PlayerWindows";
 import { cupFormat } from "../../lib/cup/format";
 import type { ListAnswer, PlayersPage, PlayersQuery } from "../../lib/cup/live/cupLive";
 import { parseCupFrame } from "../../lib/cup/live/frames";
@@ -16,9 +17,11 @@ import { shownStage } from "../../lib/cup/live/topics";
 import type { CupLiveApi } from "../../lib/cup/live/useCupLive";
 import { cupModel, type CupModel } from "../../lib/cup/model";
 import { cupTexts } from "../../lib/cup/texts";
+import { getAppStrings } from "../../lib/i18n";
 
 import afterCup from "./live/frames-after-cup.json";
 import heats from "./live/frames-heats.json";
+import { profileServer } from "../profile/profileServer";
 import { keyOf } from "../publicKey";
 
 const t = cupTexts("en");
@@ -84,7 +87,7 @@ describe("the Tables tab", () => {
   it("is not a control: watching a table is not open, so no table can be pressed", () => {
     const state = held(heats);
     render(<CupTables cup={modelOf(state)} live={liveOf(state)} viewerId={CUP_P1} t={t} f={f} />);
-    expect(document.querySelector("button.cupCard")).toBeNull();
+    expect(document.querySelector(".cupCardOpen")).toBeNull();
   });
 
   it("opens the viewer's own table, and says up front that watching waits until it is over", () => {
@@ -92,8 +95,8 @@ describe("the Tables tab", () => {
     const open = vi.fn();
     render(<CupTables cup={modelOf(state)} live={liveOf(state)} viewerId={CUP_P1} t={t} f={f} onOpenTable={open} canOpenOwn />);
     expect(screen.getByText("You can watch other tables once your own is over.")).toBeTruthy();
-    expect([...document.querySelectorAll("button.cupCard")].map((card) => card.querySelector("b")?.textContent)).toEqual(["Table 9"]);
-    fireEvent.click(document.querySelector("button.cupCard")!);
+    expect([...document.querySelectorAll(".cupCardOpen")].map((button) => button.parentElement!.querySelector("b")?.textContent)).toEqual(["Table 9"]);
+    fireEvent.click(document.querySelector(".cupCardOpen")!);
     expect(open).toHaveBeenCalledWith(0, 9, true);
   });
 
@@ -102,14 +105,34 @@ describe("the Tables tab", () => {
     const state: LiveState = { ...held(heats), me: null };
     const open = vi.fn();
     render(<CupTables cup={model} live={liveOf(state)} viewerId={CUP_P1} t={t} f={f} onOpenTable={open} />);
-    expect(document.querySelectorAll("button.cupCard")).toHaveLength(26);
-    fireEvent.click(document.querySelectorAll("button.cupCard")[3]!);
+    expect(document.querySelectorAll(".cupCardOpen")).toHaveLength(26);
+    fireEvent.click(document.querySelectorAll(".cupCardOpen")[3]!);
     expect(open).toHaveBeenCalledWith(0, 4, false);
     cleanup();
 
     render(<CupTables cup={model} live={liveOf(state)} viewerId={null} t={t} f={f} onOpenTable={open} />);
-    expect(document.querySelectorAll("button.cupCard")).toHaveLength(0);
+    expect(document.querySelectorAll(".cupCardOpen")).toHaveLength(0);
     expect(screen.getByText("Sign in to watch tables.")).toBeTruthy();
+  });
+
+  it("a player's picture on a table's card opens the player, and the rest of the card the table: no button in a button", () => {
+    profileServer();
+    // The frames were recorded when a player was told by an account's ID: here, by a key.
+    const keyed = held(JSON.parse(JSON.stringify(heats).replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, (id) => id.replaceAll("-", ""))) as unknown[]);
+    const model = modelOf(keyed);
+    const state: LiveState = { ...keyed, me: null };
+    const open = vi.fn();
+    render(
+      <PlayerWindows labels={getAppStrings("en")} playClick={() => undefined}>
+        <CupTables cup={model} live={liveOf(state)} viewerId={CUP_P1} t={t} f={f} onOpenTable={open} />
+      </PlayerWindows>
+    );
+    const card = document.querySelectorAll<HTMLElement>(".cupCard")[3]!;
+    expect(document.querySelector("button button, button a, a button")).toBeNull();
+    expect(within(card).getByRole("button", { name: /^Table 4\./ })).toBeTruthy();
+    fireEvent.click(within(card).getAllByRole("button", { name: /^Profile of/ })[0]!);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(open).not.toHaveBeenCalled();
   });
 
   it("offers nothing at a finished table: not a button, no Watch, only the word that it is finished", () => {
@@ -141,7 +164,7 @@ describe("the Tables tab", () => {
     expect(mine.querySelector(".cupCardState")?.textContent).toBe("finished");
     fireEvent.click(mine);
     expect(open).not.toHaveBeenCalled();
-    expect(document.querySelectorAll("button.cupCard")).toHaveLength(25);
+    expect(document.querySelectorAll(".cupCardOpen")).toHaveLength(25);
   });
 
   it("finds a table by number or player, and filters to the viewer's own", () => {

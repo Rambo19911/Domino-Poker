@@ -142,6 +142,28 @@ describe("no account id in Domino Poker", () => {
     );
   });
 
+  it("the room list says whose room it is and the chat who wrote each line, by key; one without an account has none", async () => {
+    const ann = await account("Ann", 9);
+    const host = await connect("ann", ann.token);
+    const guest = await connect("guest");
+    guest.say({ type: "SEND_CHAT", requestId: "c1", text: "hello" });
+    host.say({ type: "SEND_CHAT", requestId: "c2", text: "good luck" });
+    guest.say({ type: "CREATE_ROOM", visibility: "public", numberOfRounds: 1 });
+    host.say({ type: "CREATE_ROOM", visibility: "public", numberOfRounds: 1 });
+    const late = await connect("late");
+    const lines = [
+      ["hello", undefined],
+      ["good luck", ann.key]
+    ];
+
+    const [history] = late.events().flatMap((event) => (event.type === "CHAT_HISTORY" ? [event.messages] : []));
+    expect(history!.map((line) => [line.text, line.publicKey])).toEqual(lines);
+    expect(guest.events().flatMap((event) => (event.type === "CHAT_MESSAGE" ? [[event.text, event.publicKey]] : []))).toEqual(lines);
+    const rooms = late.events().flatMap((event) => (event.type === "LOBBY_STATE" ? [event.rooms] : [])).at(-1)!;
+    expect(rooms.map((room) => room.hostPublicKey)).toEqual([undefined, ann.key]);
+    expectNoAccountIds([host, guest, late].flatMap((client) => framesTo(client.id, client.frames)), [ann.id]);
+  });
+
   it("the leaderboard: each row has the account's key, one below the rows shown too, and nobody is sent an id", async () => {
     const [ann, ben, eve] = [await account("Ann", 9), await account("Ben", 5), await account("Eve", 1)];
 

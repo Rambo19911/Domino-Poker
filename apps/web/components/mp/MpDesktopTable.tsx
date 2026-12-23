@@ -24,6 +24,8 @@ import { PlayerName } from "../PlayerName";
 import { HelpIcon } from "../RulesDialog";
 import { SeatStats } from "../SeatStats";
 import { IconButton } from "../ui/IconButton";
+import { playerAt } from "../../lib/mp/tablePlayers";
+import { usePlayerOpener } from "../profile/PlayerWindows";
 import { formatTemplate, seatLabel } from "../../lib/mp/seatLabel";
 import { AutoPlayMark } from "./AutoPlayMark";
 import { ChargeMark, ownTile } from "./LightningTiles";
@@ -394,6 +396,7 @@ function MpPlayerProfile({
   readonly seat: MpTableSeat;
   readonly isActive: boolean;
 }) {
+  const openerOf = usePlayerOpener();
   const isDisconnected = seat.connectionState === "disconnected" && !seat.isAI;
   // Reģistrēta spēlētāja avatars + tituls plūst no servera (RoomSeatView); botiem/
   // anonīmiem — undefined. Tituls (TitleId) lokalizēts klientā; Lūzers NETIEK rādīts
@@ -415,6 +418,7 @@ function MpPlayerProfile({
       isTurn={isActive}
       isDealer={seat.isDealer}
       style={{ ...getProfileStyle(seat.visualSeat), width: TABLE_AVATAR_SIZE, height: TABLE_AVATAR_SIZE }}
+      {...openerOf(playerAt(seat, t))}
     >
       <AutoPlayMark status={seat.status} />
       <SageMark labels={t} seat={seat} />

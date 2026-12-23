@@ -100,6 +100,7 @@ export const en = {
   cardStatsPrivate: "This player keeps their stats private",
   cardShowStats: "Show my stats to others",
   cardLoadFailed: "This profile didn't load.",
+  cardProfileOf: "Profile of {name}",
   trophyCupChampion: "Win a Weekly Challenge",
   trophyVaultMaster: "Finish the whole vault in Relic",
   trophyBossSlayer: "Beat the bosses",

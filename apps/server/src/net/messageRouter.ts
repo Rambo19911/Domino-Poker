@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 
 import type {
+  ChatMessage,
   ClientMessage,
   HintDenyReason,
   ProtocolErrorCode,
+  PublicKey,
   ServerEvent
 } from "@domino-poker/shared";
 import { hintsPerRound } from "@domino-poker/shared";
@@ -155,6 +157,8 @@ export interface CoreMessageRouterOptions {
 export class CoreMessageRouter implements MessageRouter {
   private readonly rooms: RoomManager;
   private readonly chat: LobbyChat;
+  /** Whose account wrote each line of the chat: keyed by the chat's own line, so it goes when the chat drops the line. */
+  private readonly chatAuthors = new WeakMap<ChatMessage, PublicKey>();
   private readonly roomOwnership: RoomOwnershipGuard;
   private readonly wallet: RouterWallet | undefined;
   private readonly createEntryId: () => string;
@@ -906,12 +910,18 @@ export class CoreMessageRouter implements MessageRouter {
       ctx.conn.send(errorEvent(result.code, result.reason, message.requestId));
       return;
     }
-    ctx.hub.broadcast({ type: "CHAT_MESSAGE", ...result.message });
+    if (ctx.identity.publicKey !== undefined) this.chatAuthors.set(result.message, ctx.identity.publicKey);
+    ctx.hub.broadcast({ type: "CHAT_MESSAGE", ...this.withAuthor(result.message) });
+  }
+
+  private withAuthor(line: ChatMessage): ChatMessage {
+    const publicKey = this.chatAuthors.get(line);
+    return publicKey === undefined ? line : { ...line, publicKey };
   }
 
   /** Pēc handshake: jaunajam dalībniekam čata vēsture + onlineCount push visiem. */
   onConnected(ctx: RouteContext): MaybePromise<void> {
-    ctx.conn.send({ type: "CHAT_HISTORY", messages: this.chat.history() });
+    ctx.conn.send({ type: "CHAT_HISTORY", messages: this.chat.history().map((line) => this.withAuthor(line)) });
     this.pushLobbyState(ctx.hub);
     return this.restoreRoomOnReconnect(ctx);
   }

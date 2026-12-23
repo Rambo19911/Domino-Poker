@@ -1,4 +1,4 @@
-import type { PublicLoadout } from "@domino-poker/shared";
+import type { PublicKey, PublicLoadout } from "@domino-poker/shared";
 import { handPips, type End, type Hand, type Hands, type Pip, type PlacedTile, type RoundGain, type RoundResult, type Seat, type Tile } from "@domino-poker/core/classic";
 
 import type { Landing, ShownLightning } from "../slam/useLanding";
@@ -110,6 +110,8 @@ export interface Person {
   readonly title: string | null;
   /** What the person or the bot wears; missing for guests, a bot of the first game, and a server that does not send it. */
   readonly loadout?: PublicLoadout | undefined;
+  /** What their account is known by; null for a guest, missing where it is not told. */
+  readonly publicKey?: PublicKey | null | undefined;
 }
 
 /** Who sits at each seat, and whether the server plays it for its person now: (A). */

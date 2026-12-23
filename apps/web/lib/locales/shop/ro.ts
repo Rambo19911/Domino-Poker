@@ -101,6 +101,7 @@ export const ro = {
   cardStatsPrivate: "Acest jucător are statisticile private",
   cardShowStats: "Arată-le altora statisticile mele",
   cardLoadFailed: "Acest profil nu s-a încărcat.",
+  cardProfileOf: "Profil: {name}",
   trophyCupChampion: "Câștigă Provocarea săptămânii",
   trophyVaultMaster: "Completează întregul tezaur cu relicve",
   trophyBossSlayer: "Învinge boșii",

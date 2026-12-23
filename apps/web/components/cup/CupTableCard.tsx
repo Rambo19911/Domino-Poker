@@ -39,8 +39,18 @@ export const TableCard = memo(function TableCard({
 }) {
   const seats = seatsShown(table, players);
   const state = tableState(table, rounds, t);
-  const body = (
-    <>
+  const watches = offer?.kind === "watch";
+  const words = [t("tbTable", { table: table.no }), mine ? t("tbYourTable") : "", state, seats.map((seat) => sitterName(seat.player, t("botLabel"))).join(", "), watches ? t("ttWatch") : ""];
+  return (
+    <article
+      className="cupCard"
+      data-state={table.st}
+      data-mine={mine || undefined}
+      data-final={final || undefined}
+      data-paused={table.paused === true || undefined}
+    >
+      {/* Over all the card shows, and as large; the players' pictures stand over it: they are buttons of their own. */}
+      {onOpen === undefined ? null : <button type="button" className="cupCardOpen" aria-label={words.filter((word) => word !== "").join(". ")} onClick={onOpen} />}
       <header className="cupCardHead">
         <b>{t("tbTable", { table: table.no })}</b>
         {mine ? <span className="cupCardMine">{t("tbYourTable")}</span> : null}
@@ -68,30 +78,15 @@ export const TableCard = memo(function TableCard({
           </li>
         ))}
       </ol>
-      {table.w > 0 || offer?.kind === "watch" ? (
+      {table.w > 0 || watches ? (
         <footer className="cupCardFoot">
           {table.w > 0 ? <span>{t("tbWatching", { count: table.w })}</span> : null}
-          {offer?.kind === "watch" ? <span className="cupCardWatch">{t("ttWatch")}</span> : null}
+          {watches ? <span className="cupCardWatch">{t("ttWatch")}</span> : null}
         </footer>
       ) : offer?.kind === "no" && offer.why === "full" ? (
         <footer className="cupCardFoot">{t("ttWatchFull")}</footer>
       ) : null}
-    </>
-  );
-  const data = {
-    "data-state": table.st,
-    "data-mine": mine || undefined,
-    "data-final": final || undefined,
-    "data-paused": table.paused === true || undefined
-  };
-  return onOpen === undefined ? (
-    <article className="cupCard" {...data}>
-      {body}
     </article>
-  ) : (
-    <button type="button" className="cupCard" {...data} onClick={onOpen}>
-      {body}
-    </button>
   );
 });
 

@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { tileKey, type DominoTile } from "@domino-poker/core";
 import type { Hand, Seat } from "@domino-poker/core/classic";
 
+import { playerAt } from "../../lib/classic/players";
 import type { Person, SeatLook, ShownHand, Verdict } from "../../lib/classic/scene";
 import { heldRects, stackRects, type Rect, type Stack, type TablePlaces } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
@@ -13,6 +14,7 @@ import { HiddenTile } from "../DominoTileView";
 import { AutoPlayMark } from "../mp/AutoPlayMark";
 import { TurnedUp } from "../mp/LightningTiles";
 import { PlayerAvatar } from "../PlayerAvatar";
+import { usePlayerOpener } from "../profile/PlayerWindows";
 import { ClassicTile } from "./ClassicTile";
 
 export type { Person };
@@ -47,6 +49,7 @@ export function Profile({
   readonly count: number | null;
 }) {
   const { person } = look;
+  const openerOf = usePlayerOpener();
   return (
     <PlayerAvatar
       place={phone ? "classicPhone" : "table"}
@@ -59,6 +62,7 @@ export function Profile({
       title={person.title}
       chip={chip}
       isTurn={active}
+      {...openerOf(playerAt(look))}
     >
       <AutoPlayMark status={look.auto ? "auto_play" : "active"} />
       {count === null ? null : (

@@ -1,0 +1,107 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+
+import { defaultLocale, isLocale, type AppStrings } from "../../lib/i18n";
+import type { Player } from "../../lib/profile/player";
+import { stillOpen, type TablePlay, type TurnClock } from "../../lib/profile/tablePlay";
+import { shopTexts } from "../../lib/store/texts";
+import { Presence } from "../usePresence";
+import type { PlayerOpener } from "./OpenPlayer";
+import { PlayerCardDialog } from "./PlayerCardDialog";
+import { PlayerNoteDialog } from "./PlayerNoteDialog";
+
+type OpenerOf = (player: Player | null) => PlayerOpener | undefined;
+
+const Openers = createContext<OpenerOf>(() => undefined);
+
+/**
+ * Gives what opens a player's window, for an avatar or a name of theirs. Undefined, and
+ * so no button, outside `PlayerWindows` (every game against the computer), for a bot or
+ * a guest away from a table, and for whoever is not known by a key.
+ */
+export const usePlayerOpener = (): OpenerOf => useContext(Openers);
+
+interface Opened {
+  readonly player: Player;
+  readonly label: string;
+  /** The table's moment it was opened in; null away from a table. */
+  readonly from: TablePlay | null;
+}
+
+export interface PlayerWindowsProps {
+  readonly labels: AppStrings;
+  readonly playClick: () => void;
+  /** At a table: the window gives way to the game, repeats its clock, and a bot and a guest have one too. */
+  readonly table?: { readonly play: TablePlay; readonly clock: TurnClock | null };
+  /** The children are a dialog: a card takes its place, and gives it back. */
+  readonly inPlace?: boolean;
+  readonly children: ReactNode;
+}
+
+/** A screen whose avatars and names open their players' windows, and the window that is open. */
+export function PlayerWindows({ labels, playClick, table, inPlace = false, children }: PlayerWindowsProps) {
+  const locale = isLocale(labels.localeCode) ? labels.localeCode : defaultLocale;
+  const [opened, setOpened] = useState<Opened | null>(null);
+  /** What the last card was opened by: the dialog is drawn anew, and the focus goes back there. */
+  const [cameBackTo, setCameBackTo] = useState<string | null>(null);
+
+  const play = table?.play ?? null;
+  const from = opened === null || opened.from === null || play === null ? null : stillOpen(opened.from, play);
+  const mustClose = opened !== null && play !== null && from === null;
+  useEffect(() => {
+    if (mustClose) setOpened(null);
+    else if (from !== null) setOpened((now) => (now === null || now.from === from ? now : { ...now, from }));
+  }, [mustClose, from]);
+
+  const latest = useRef({ play, playClick });
+  latest.current = { play, playClick };
+  const atTable = play !== null;
+  const over = play?.over === true;
+  const openerOf = useCallback<OpenerOf>(
+    (player) => {
+      if (player === null || over || (player.kind !== "account" && !atTable)) return undefined;
+      const openLabel = shopTexts(locale)("cardProfileOf", { name: player.name });
+      return {
+        openLabel,
+        onOpen: () => {
+          latest.current.playClick();
+          setOpened({ player, label: openLabel, from: latest.current.play });
+        }
+      };
+    },
+    [atTable, over, locale]
+  );
+
+  const close = (): void => {
+    if (inPlace && opened !== null) setCameBackTo(opened.label);
+    setOpened(null);
+  };
+  const windowOf = ({ player }: Opened): ReactNode =>
+    player.kind === "account" ? (
+      <PlayerCardDialog labels={labels} locale={locale} playerKey={player.key} known={player} ownToken={undefined} inPlace={inPlace} clock={table?.clock} playClick={playClick} onClose={close} />
+    ) : (
+      <PlayerNoteDialog labels={labels} locale={locale} player={player} clock={table?.clock} playClick={playClick} onClose={close} />
+    );
+
+  const shown = cameBackTo === null ? children : <CameBack to={cameBackTo}>{children}</CameBack>;
+  return (
+    <Openers.Provider value={openerOf}>
+      {inPlace && opened !== null ? windowOf(opened) : shown}
+      {/* When the game closes it, it is gone at once: nothing of it may be in the way of the turn. */}
+      {inPlace || mustClose ? null : <Presence open={opened !== null}>{opened === null ? null : windowOf(opened)}</Presence>}
+    </Openers.Provider>
+  );
+}
+
+/** A dialog that is drawn again where a card stood: the focus, and the list, are back at the button the card was opened by. */
+function CameBack({ to, children }: { readonly to: string; readonly children: ReactNode }) {
+  const dialog = useRef<HTMLDivElement>(null);
+  // On being drawn only, and after the dialog inside has taken the focus to its first button.
+  useEffect(() => {
+    const button = [...(dialog.current?.querySelectorAll<HTMLElement>(".openPlayer") ?? [])].find((each) => each.getAttribute("aria-label") === to);
+    button?.focus({ preventScroll: true });
+    button?.scrollIntoView({ block: "center" });
+  }, [to]);
+  return <div ref={dialog} className="dialogCameBack">{children}</div>;
+}

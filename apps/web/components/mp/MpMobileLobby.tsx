@@ -10,6 +10,7 @@ import type { ConnectionStatus } from "../../lib/mp/clientView";
 import { VolumeIcon, VolumeOffIcon } from "../AudioControls";
 import { ExitIcon } from "../GameDialogs";
 import { HelpIcon } from "../RulesDialog";
+import { PersonName } from "../profile/PersonName";
 import { ChatIcon } from "../ui/ChatIcon";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
@@ -421,7 +422,7 @@ function ChatOverlay({
         <ul className="mplChatFeed" ref={feedRef}>
           {messages.map((message) => (
             <li key={message.id} className="mplChatMessage" data-fresh={fresh.has(message.id) || undefined}>
-              <span className="mplChatAuthor">{message.authorDisplayId}</span>
+              <span className="mplChatAuthor"><PersonName name={message.authorDisplayId} publicKey={message.publicKey} /></span>
               <span className="mpChatBodyText">
                 <LiveText className="mplChatText" text={message.text} fresh={fresh.has(message.id)} />
                 <MpChatTranslationText labels={t} state={translations[message.id]} />

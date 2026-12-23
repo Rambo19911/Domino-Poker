@@ -14,6 +14,7 @@ import { useUpdateState } from "../../../lib/update/UpdateContext";
 import { useHeldNote } from "../../../lib/update/useHeldStart";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { Dialog } from "../../Dialog";
+import { PlayerWindows } from "../../profile/PlayerWindows";
 import { Presence } from "../../usePresence";
 import { ClassicRulesDialog } from "../ClassicRulesDialog";
 import { CLASSIC_NAME, ClassicLobby } from "./ClassicLobby";
@@ -103,39 +104,41 @@ function RoomsScreen({
 
   if (room === null) {
     return (
-      <ClassicLobby
-        rooms={list === null ? null : list.rooms}
-        link={snapshot.link}
-        guest={account.guest}
-        balance={account.balance}
-        words={words}
-        t={t}
-        onCreate={() => {
-          audio.play("uiClick");
-          setDialog("create");
-        }}
-        onRules={() => {
-          audio.play("uiClick");
-          setDialog("rules");
-        }}
-        onSit={(roomId, seat) => live.sit(roomId, seat)}
-        onWatch={(roomId) => live.view(roomId)}
-        onBack={onExit}
-      >
-        <Presence open={dialog === "create"}>
-          <CreateRoomDialog
-            balance={account.balance}
-            busy={snapshot.state.asked?.kind === "create"}
-            t={t}
-            onCreate={(target, entryFee) => live.create(target, entryFee)}
-            onCancel={() => setDialog(null)}
-          />
-        </Presence>
-        <Presence open={dialog === "rules"}>
-          <ClassicRulesDialog audio={audio} labels={labels} locale={locale} onClose={() => setDialog(null)} />
-        </Presence>
-        {noticeOver}
-      </ClassicLobby>
+      <PlayerWindows labels={labels} playClick={() => audio.play("uiClick")}>
+        <ClassicLobby
+          rooms={list === null ? null : list.rooms}
+          link={snapshot.link}
+          guest={account.guest}
+          balance={account.balance}
+          words={words}
+          t={t}
+          onCreate={() => {
+            audio.play("uiClick");
+            setDialog("create");
+          }}
+          onRules={() => {
+            audio.play("uiClick");
+            setDialog("rules");
+          }}
+          onSit={(roomId, seat) => live.sit(roomId, seat)}
+          onWatch={(roomId) => live.view(roomId)}
+          onBack={onExit}
+        >
+          <Presence open={dialog === "create"}>
+            <CreateRoomDialog
+              balance={account.balance}
+              busy={snapshot.state.asked?.kind === "create"}
+              t={t}
+              onCreate={(target, entryFee) => live.create(target, entryFee)}
+              onCancel={() => setDialog(null)}
+            />
+          </Presence>
+          <Presence open={dialog === "rules"}>
+            <ClassicRulesDialog audio={audio} labels={labels} locale={locale} onClose={() => setDialog(null)} />
+          </Presence>
+          {noticeOver}
+        </ClassicLobby>
+      </PlayerWindows>
     );
   }
   return (

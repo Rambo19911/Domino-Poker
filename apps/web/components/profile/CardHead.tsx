@@ -9,7 +9,8 @@ export function CardHead({ name, nameId, avatarSrc, loadout, title }: {
   readonly name: string;
   /** Where the name is the heading of a dialog. */
   readonly nameId?: string;
-  readonly avatarSrc: string;
+  /** Null: not known yet. */
+  readonly avatarSrc: string | null;
   readonly loadout: PublicLoadout;
   /** The one shown; null: none. */
   readonly title: string | null;

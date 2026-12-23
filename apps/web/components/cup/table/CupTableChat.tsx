@@ -34,6 +34,7 @@ export function CupTableChat({
       lines={lines.map((line) => ({
         id: line.id,
         author: line.author.name,
+        authorKey: line.author.publicKey,
         tag: line.author.role === "spectator" ? t("ttChatWatcher") : undefined,
         text: line.text
       }))}

@@ -11,6 +11,7 @@ import type { AudioSettings } from "../../lib/useAudioSettings";
 import { CoinGif } from "../CoinGif";
 import { ExitDialog } from "../GameDialogs";
 import { PlayerName } from "../PlayerName";
+import { PlayerWindows } from "../profile/PlayerWindows";
 import { ResultActions, type ResultReview } from "../review/ResultActions";
 import { Dialog } from "../Dialog";
 import { Presence } from "../usePresence";
@@ -20,6 +21,7 @@ import { ConnectionBanner } from "./ConnectionBanner";
 import { EndWindow } from "./EndWindow";
 import { MpPlayStage } from "./MpPlayStage";
 import { seatLabel } from "../../lib/mp/seatLabel";
+import { clockOf, playOf } from "../../lib/mp/tablePlayers";
 import { useTurnErrorToast } from "../../lib/mp/useTurnErrorToast";
 import { numberFor } from "../../lib/text/numberFor";
 
@@ -69,31 +71,33 @@ export function MpGameTable({
 
   return (
     <main className="gameShell mpRoomBg">
-      <MpPlayStage
-        audio={audio}
-        labels={t}
-        table={table}
-        live={view.connection === "connected"}
-        errorToast={errorToast}
-        hint={hint}
-        ownsBot={ownsBot}
-        showsWinner
-        onSubmitBid={onSubmitBid}
-        onSubmitMove={onSubmitMove}
-        onShowRules={openRules}
-        onShowExit={openExit}
-      >
-        <EndWindow open={table.phase === "gameEnd"}>
-          <MpGameEndDialog
-            audio={audio}
-            labels={t}
-            table={table}
-            coinsWon={view.coinsWon}
-            review={review}
-            onClose={onLeaveFinishedGame}
-          />
-        </EndWindow>
-      </MpPlayStage>
+      <PlayerWindows labels={t} playClick={() => audio.play("uiClick")} table={{ play: playOf(table), clock: clockOf(table, t) }}>
+        <MpPlayStage
+          audio={audio}
+          labels={t}
+          table={table}
+          live={view.connection === "connected"}
+          errorToast={errorToast}
+          hint={hint}
+          ownsBot={ownsBot}
+          showsWinner
+          onSubmitBid={onSubmitBid}
+          onSubmitMove={onSubmitMove}
+          onShowRules={openRules}
+          onShowExit={openExit}
+        >
+          <EndWindow open={table.phase === "gameEnd"}>
+            <MpGameEndDialog
+              audio={audio}
+              labels={t}
+              table={table}
+              coinsWon={view.coinsWon}
+              review={review}
+              onClose={onLeaveFinishedGame}
+            />
+          </EndWindow>
+        </MpPlayStage>
+      </PlayerWindows>
 
       <div className="mpGameConnection">
         <ConnectionBanner status={view.connection} labels={t} />

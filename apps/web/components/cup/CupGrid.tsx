@@ -264,7 +264,7 @@ const GridCard = memo(function GridCard({
     >
       {table.seats.map((seat, index) => (
         <span key={index} className="cupGridSeat" data-fate={fateOf(seat, final)}>
-          {seat.player === null ? <BotMark /> : seat.player === "gone" ? <span className="cupGridGone">{sitterName(seat.player, "")}</span> : <CupPlayerAvatar player={seat.player} size={48} />}
+          {seat.player === null ? <BotMark /> : seat.player === "gone" ? <span className="cupGridGone">{sitterName(seat.player, "")}</span> : <CupPlayerAvatar player={seat.player} size={48} isPicture />}
         </span>
       ))}
       {number}
@@ -361,6 +361,9 @@ function glow(room: HTMLElement | null, key: string): void {
 }
 
 /** A pressed card's table in full, beside the card. Escape and a press anywhere else put it away. */
+/** A dialog over the cup, such as the card of a player in the panel: what is pressed there is not outside the panel. */
+const MODAL = '[aria-modal="true"]';
+
 function Details({ of: table, room, onClose, children, t }: { readonly of: GridTable; readonly room: RefObject<HTMLElement | null>; readonly onClose: () => void; readonly children: ReactNode; readonly t: CupTexts }) {
   const panel = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ readonly left: number; readonly top: number } | null>(null);
@@ -378,11 +381,12 @@ function Details({ of: table, room, onClose, children, t }: { readonly of: GridT
     shown?.focus({ preventScroll: true });
     const onDown = (event: PointerEvent): void => {
       const target = event.target as Element;
+      if (target.closest(MODAL) !== null) return;
       if (shown?.contains(target) !== true && target.closest(".cupGridCard") === null) onClose();
     };
     // Before the layer's own Escape, which would close the whole cup.
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || document.querySelector(MODAL) !== null) return;
       event.preventDefault();
       onClose();
     };

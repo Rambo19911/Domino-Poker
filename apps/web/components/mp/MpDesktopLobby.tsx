@@ -17,6 +17,9 @@ import { VolumeIcon, VolumeOffIcon } from "../AudioControls";
 import { RoomFeeChip } from "./RoomFeeChip";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
+import { PersonName } from "../profile/PersonName";
+import { usePlayerOpener } from "../profile/PlayerWindows";
+import { accountOf } from "../../lib/profile/player";
 import { ExitIcon } from "../GameDialogs";
 import { HelpIcon } from "../RulesDialog";
 import { Button } from "../ui/Button";
@@ -255,7 +258,7 @@ export function MpDesktopLobby({
               <div className="mpColumnBody mpChatBody">
                 <MpChatFeed
                   labels={t}
-                  lines={chatMessages.map((message) => ({ id: message.id, author: message.authorDisplayId, text: message.text }))}
+                  lines={chatMessages.map((message) => ({ id: message.id, author: message.authorDisplayId, authorKey: message.publicKey, text: message.text }))}
                   empty={t.mpEmptyChat}
                 />
                 {chatError ? (
@@ -438,16 +441,19 @@ function SeatCard({
     ? t.mpSeatEmpty
     : seat.displayId ?? (seat.isAI ? t.mpBot : t.fallbackPlayerName);
   const look = seatLoadout(seat);
+  const avatarSrc = seat.kind === "empty" || seat.avatar === undefined ? null : avatarUrl(seat.avatar);
+  const opener = usePlayerOpener()(accountOf(seat.publicKey, { name: displayName, avatarSrc, loadout: look }));
 
   return (
     <article className={`mpSeatCard ${seat.kind === "empty" ? "isEmpty" : "isFilled"}`}>
       <span className="mpSeatIndex">{seat.index + 1}</span>
       <PlayerAvatar
         place="waitingRoom"
-        src={seat.kind === "empty" || seat.avatar === undefined ? null : avatarUrl(seat.avatar)}
+        src={avatarSrc}
         instead={seat.kind === "empty" ? "·" : displayName.slice(0, 1)}
         loadout={look}
         rankBadge={seat.rankBadge}
+        {...opener}
       />
       <div className="mpSeatInfo">
         <PlayerName as="strong" variant="full" loadout={look}>{displayName}</PlayerName>
@@ -463,6 +469,10 @@ function SeatCard({
       </div>
     </article>
   );
+}
+
+function RoomHost({ room, labels: t }: { readonly room: RoomSummary; readonly labels: AppStrings }) {
+  return room.hostDisplayId === undefined ? t.mpUnknownHost : <PersonName name={room.hostDisplayId} publicKey={room.hostPublicKey} />;
 }
 
 function PublicRoomRow({
@@ -502,7 +512,7 @@ function PublicRoomRow({
   return (
     <div className={`mpRoomRow${isPlaying ? " isLocked" : ""}`}>
       <div className="mpRoomMeta">
-        <span className="mpRoomName">{room.hostDisplayId ?? t.mpUnknownHost}</span>
+        <span className="mpRoomName"><RoomHost room={room} labels={t} /></span>
         <span className="mpRoomSeats" aria-label={`${t.mpSeats}: ${room.seatsFilled}/${room.seatsTotal}`}>
           <span aria-hidden="true">👥 {room.seatsFilled}/{room.seatsTotal}</span>
         </span>
@@ -584,7 +594,7 @@ function PrivateRoomRow({
       <div className="mpRoomMeta">
         <span className="mpRoomName">
           <span className="mpRoomLockGlyph" aria-hidden="true">🔒</span>
-          {room.hostDisplayId ?? t.mpUnknownHost}
+          <RoomHost room={room} labels={t} />
         </span>
         <span className="mpRoomSeats" aria-label={`${t.mpSeats}: ${room.seatsFilled}/${room.seatsTotal}`}>
           <span aria-hidden="true">👥 {room.seatsFilled}/{room.seatsTotal}</span>

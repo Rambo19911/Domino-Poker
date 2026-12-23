@@ -190,7 +190,7 @@ async function watchFinal(page: Page): Promise<void> {
   await page.locator(".cupArena").getByRole("tab").nth(1).click();
   // By the keyboard: on a small phone the development server's own button lies over it.
   await page.locator("button.cupGridCard").last().press("Enter");
-  await page.locator("button.cupCard:visible").first().click({ timeout: 70_000 });
+  await page.locator(".cupCardOpen:visible").first().click({ timeout: 70_000 });
 }
 
 /** An account of the cup without a browser: it answers its table at once, by nothing but what it is sent. */

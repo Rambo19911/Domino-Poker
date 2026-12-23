@@ -2,7 +2,10 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 
+import type { PublicKey } from "@domino-poker/shared";
+
 import type { AppStrings } from "../../lib/i18n";
+import { PersonName } from "../profile/PersonName";
 import { LiveText, useFreshLines } from "../LiveText";
 import { type ChatTranslationState, MpChatTranslationButton, MpChatTranslationText } from "./MpChatTranslation";
 
@@ -10,6 +13,8 @@ import { type ChatTranslationState, MpChatTranslationButton, MpChatTranslationTe
 export interface ChatLine {
   readonly id: string;
   readonly author: string;
+  /** What the author's account is known by; missing for one without. */
+  readonly authorKey?: PublicKey | null | undefined;
   readonly tag?: string | undefined;
   readonly text: string;
 }
@@ -56,7 +61,7 @@ export function MpChatFeed({
       {lines.map((line) => (
         <li key={line.id} className="mpChatMessage" data-fresh={fresh.has(line.id) || undefined}>
           <span className="mpChip mpChatId">
-            {line.author}
+            <PersonName name={line.author} publicKey={line.authorKey} />
             {line.tag ? <span className="mpChatTag"> · {line.tag}</span> : null}
           </span>
           {/* Renderē kā TEKSTU — React droši escapē; nekad dangerouslySetInnerHTML. */}

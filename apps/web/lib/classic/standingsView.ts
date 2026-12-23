@@ -1,4 +1,4 @@
-import { classic, type PublicLoadout } from "@domino-poker/shared";
+import { classic, type PublicKey, type PublicLoadout } from "@domino-poker/shared";
 
 import type { AppStrings } from "../i18n";
 
@@ -19,6 +19,8 @@ export interface LeaderboardRowView {
   readonly rank: number;
   readonly name: string;
   readonly avatar: string;
+  /** What the account is known by; null from a server that does not tell it. */
+  readonly publicKey: PublicKey | null;
   /** What the player wears. */
   readonly loadout: PublicLoadout | undefined;
   readonly wins: number;
@@ -52,6 +54,7 @@ export function leaderboardView(entries: readonly classic.ClassicLeaderboardEntr
       rank: entry.rank,
       name: entry.displayName,
       avatar: entry.avatar,
+      publicKey: entry.publicKey,
       loadout: entry.loadout,
       wins: entry.wins,
       games: entry.games,

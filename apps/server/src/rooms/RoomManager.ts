@@ -552,7 +552,11 @@ export class RoomManager {
   }
 
   listRooms(): readonly RoomSummary[] {
-    return this.lobby.listRooms();
+    return this.lobby.listRooms().map((room) => {
+      const host = this.lobby.getRoom(room.id).hostPlayerId;
+      const profile = host === undefined ? undefined : this.resolveSeatProfile?.(host);
+      return profile === undefined ? room : { ...room, hostPublicKey: profile.publicKey };
+    });
   }
 
   getRoomView(roomId: string): RoomView {

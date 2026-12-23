@@ -6,6 +6,7 @@ import { MP_MOBILE_SIZE } from "../lib/mp/mobileLayout";
 import { frameArt, framePath, type FrameArt } from "../lib/store/shopArt";
 import { AvatarRankBadge } from "./AvatarRankBadge";
 import { plateOf } from "./PlayerName";
+import { OpenPlayer, type PlayerOpener } from "./profile/OpenPlayer";
 
 /** The class of each part of an avatar in one place, and its measures in that place's own pixels. */
 interface AvatarPlace {
@@ -54,7 +55,8 @@ export const TABLE_AVATAR_SIZE = PLACES.table.size;
 /** In a smaller circle a frame's picture is only noise: a ring of its colour stands for it. */
 const SMALLEST_PICTURED = 80;
 
-export interface PlayerAvatarProps {
+/** With `onOpen` the avatar is a button too: it opens the player's window (`PlayerWindows`). */
+export interface PlayerAvatarProps extends Partial<PlayerOpener> {
   readonly place: keyof typeof PLACES;
   /** The avatar's picture; `null`: an empty circle, or `instead` in it. */
   readonly src: string | null;
@@ -100,9 +102,11 @@ export interface PlayerAvatarProps {
 export function PlayerAvatar(props: PlayerAvatarProps) {
   const { place, src, loadout, isTurn, isDealer, isWinner, isAway, style } = props;
   const { wrap, circle, picture, size, frameSize = size, words }: AvatarPlace = PLACES[place];
+  const opener = props.onOpen === undefined || props.openLabel === undefined ? null : <OpenPlayer onOpen={props.onOpen} openLabel={props.openLabel} />;
   const frame = wornFrame(loadout);
   if (wrap === undefined) {
-    return <ListPicture className={circle} src={src} ring={frame && ringOf(frame, size)} size={props.listSize} isOwn={props.isOwn} />;
+    const image = <ListPicture className={circle} src={src} ring={frame && ringOf(frame, size)} size={props.listSize} isOwn={props.isOwn} />;
+    return opener === null ? image : <div className="opensPlayer">{image}{opener}</div>;
   }
   const framed = frame !== undefined && size >= SMALLEST_PICTURED;
   const plate = plateOf(loadout);
@@ -136,6 +140,7 @@ export function PlayerAvatar(props: PlayerAvatarProps) {
       {framed || plated ? <div className="nameLayer">{caption}</div> : null}
       <AvatarRankBadge badge={props.rankBadge} />
       {props.children}
+      {opener}
     </div>
   );
 }

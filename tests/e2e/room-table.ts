@@ -31,7 +31,7 @@ export interface RoomMoment {
 
 const tileOf = ([side1, side2]: Tile) => ({ side1, side2 });
 
-function snapshotOf(moment: RoomMoment, seq: number): ServerEvent {
+function snapshotOf(moment: RoomMoment, seq: number, people: readonly Partial<RoomSeatView>[]): ServerEvent {
   const { done, trick, first = 1, hand, turn, taker = 0, bids = [2, 2, 2, 2], taken = [0, 0, 0, 0], ended = false } = moment;
   // With its fourth tile a trick is counted and off the table: the client holds it there by itself.
   const whole = trick.length === 4;
@@ -45,7 +45,7 @@ function snapshotOf(moment: RoomMoment, seq: number): ServerEvent {
     completedTricks: Array.from({ length: tricks }, () => (whole ? plays : [])),
     trickWinners: Array.from({ length: tricks }, () => taker), trickValidations: [],
     players: NAMES.map((_, index) => ({
-      playerId: `p${index}`, name: `Player ${index}`, seatIndex: index, isAI: false, status: "active", connectionState: "connected", inactiveScore: 0, autoPlayEnabled: false,
+      playerId: `p${index}`, name: `Player ${index}`, seatIndex: index, isAI: people[index]?.isAI ?? false, status: "active", connectionState: "connected", inactiveScore: 0, autoPlayEnabled: false,
       bid: bids[index], tricksWon: taken[index]! + (whole && index === taker ? 1 : 0), totalScore: 40 + index * 10, handCount: 7 - done - (plays.some(({ playerIndex }) => playerIndex === index) ? 1 : 0)
     })),
     eventSeq: seq, ...(turn === undefined ? {} : { turnId: `t${seq}`, deadlineAt: Date.now() + 24_000 }), viewerPlayerId: "p0", hand: hand.map(tileOf)
@@ -62,8 +62,8 @@ export interface RoomTable {
   readonly moves: readonly unknown[];
 }
 
-/** `slams`: the effect each of the four wears. `answers`: what the server says at a path; at any other it knows nothing. */
-export async function openRoomTable(page: Page, moment: RoomMoment, slams: readonly (string | undefined)[] = [], answers: Readonly<Record<string, unknown>> = {}): Promise<RoomTable> {
+/** `slams`: the effect each of the four wears. `answers`: what the server says at a path; at any other it knows nothing. `people`: what else is told of the four, instead of an account's name, avatar and look. */
+export async function openRoomTable(page: Page, moment: RoomMoment, slams: readonly (string | undefined)[] = [], answers: Readonly<Record<string, unknown>> = {}, people: readonly Partial<RoomSeatView>[] = []): Promise<RoomTable> {
   let now = moment;
   let seq = 1;
   let socket: WebSocketRoute | null = null;
@@ -71,7 +71,7 @@ export async function openRoomTable(page: Page, moment: RoomMoment, slams: reado
   const send = (event: object): void => socket?.send(JSON.stringify(event));
   const seats = NAMES.map<RoomSeatView>((displayId, index) => {
     const loadout: PublicLoadout = slams[index] === undefined ? {} : { slam: slams[index] };
-    return { index, kind: "human", displayId, isHost: index === 0, isAI: false, avatar: `avatar-0${index + 1}`, loadout };
+    return { index, kind: "human", displayId, isHost: index === 0, isAI: false, avatar: `avatar-0${index + 1}`, loadout, ...people[index] };
   });
   const room = { id: "r1", code: "ABC123", visibility: "public", isPrivate: false, status: "IN_GAME", seatsFilled: 4, seatsTotal: 4, hostDisplayId: "Marta", createdAt: Date.now(), expiresAt: Date.now() + 600_000, numberOfRounds: 7, entryFee: 0, pot: 0, seats };
   await page.addInitScript(() => sessionStorage.setItem("domino-poker-screen", "mp-lobby"));
@@ -94,7 +94,7 @@ export async function openRoomTable(page: Page, moment: RoomMoment, slams: reado
         send({ type: "WELCOME", sessionId: "e2e", playerId: "p0", displayId: "Marta", reconnectToken: "e2e", serverNow: Date.now() });
         send({ type: "LOBBY_STATE", rooms: [], onlineCount: 4 });
         send({ type: "ROOM_VIEW", room });
-        send(snapshotOf(now, seq));
+        send(snapshotOf(now, seq, people));
       });
     }
   );
@@ -103,7 +103,7 @@ export async function openRoomTable(page: Page, moment: RoomMoment, slams: reado
   return {
     show: (next) => {
       now = next;
-      send(snapshotOf(next, (seq += 1)));
+      send(snapshotOf(next, (seq += 1), people));
     },
     refuse: () => send({ type: "ERROR", code: "MOVE_REJECTED", message: "refused", requestId: "r" }),
     moves

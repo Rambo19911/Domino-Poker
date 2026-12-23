@@ -101,6 +101,7 @@ export const da = {
   cardStatsPrivate: "Denne spiller holder sin statistik privat",
   cardShowStats: "Vis min statistik for andre",
   cardLoadFailed: "Denne profil kunne ikke indlæses.",
+  cardProfileOf: "Profil for {name}",
   trophyCupChampion: "Vind Ugens udfordring",
   trophyVaultMaster: "Fuldfør hele skatkammeret som relikvie",
   trophyBossSlayer: "Besejr bosserne",

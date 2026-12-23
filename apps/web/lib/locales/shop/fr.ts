@@ -101,6 +101,7 @@ export const fr = {
   cardStatsPrivate: "Les stats de ce joueur sont privées",
   cardShowStats: "Afficher mes stats aux autres",
   cardLoadFailed: "Impossible de charger ce profil.",
+  cardProfileOf: "Profil : {name}",
   trophyCupChampion: "Gagnez un Défi hebdo",
   trophyVaultMaster: "Terminez tout le coffre-fort en Relique",
   trophyBossSlayer: "Battez les boss",

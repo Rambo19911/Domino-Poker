@@ -101,6 +101,7 @@ export const sv = {
   cardStatsPrivate: "Den här spelaren håller sin statistik privat",
   cardShowStats: "Visa min statistik för andra",
   cardLoadFailed: "Profilen kunde inte laddas.",
+  cardProfileOf: "Profil för {name}",
   trophyCupChampion: "Vinn Veckans utmaning",
   trophyVaultMaster: "Slutför hela valvet i relik",
   trophyBossSlayer: "Besegra bossarna",

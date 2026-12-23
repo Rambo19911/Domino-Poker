@@ -4,12 +4,14 @@ import { useState, type ReactNode } from "react";
 import type { Seat } from "@domino-poker/core/classic";
 import type { classic } from "@domino-poker/shared";
 
+import { playerOf } from "../../../lib/classic/players";
 import { lobbyRows, type LobbyFilter, type LobbyRow, type LobbySeat } from "../../../lib/classic/rooms/lobbyView";
 import type { SeatWords } from "../../../lib/classic/rooms/roomScene";
 import type { ClassicTexts } from "../../../lib/classic/texts";
 import type { LinkState } from "../../../lib/live/sharedConnection";
 import { BotMark } from "../../cup/BotMark";
 import { PlayerAvatar } from "../../PlayerAvatar";
+import { usePlayerOpener } from "../../profile/PlayerWindows";
 import { Button } from "../../ui/Button";
 import { panelId, Tabs } from "../../ui/Tabs";
 import { WheelDock } from "../../WheelDock";
@@ -203,10 +205,11 @@ function RoomRow({
   readonly onWatch: (roomId: string) => void;
 }) {
   const titleId = `classic-room-${row.id}`;
+  const openerOf = usePlayerOpener();
   return (
     <li className="classicRoomRow" data-state={row.state} aria-labelledby={titleId}>
       <div className="classicRoomOwner">
-        <PlayerAvatar place="classicRoomOwner" src={row.owner.avatarUrl} loadout={row.owner.loadout} />
+        <PlayerAvatar place="classicRoomOwner" src={row.owner.avatarUrl} loadout={row.owner.loadout} {...openerOf(playerOf(row.owner))} />
         <span className="classicRoomOwnerText">
           <b id={titleId}>{t("roomOf", { name: row.owner.name })}</b>
           <span className="classicRoomFacts">
@@ -266,9 +269,10 @@ function SeatCircle({
 }
 
 function PersonCircle({ seat, t }: { readonly seat: Extract<LobbySeat, { kind: "person" }>; readonly t: ClassicTexts }) {
+  const openerOf = usePlayerOpener();
   return (
     <span className="classicLobbySeat" data-kind="person" data-away={seat.away || undefined}>
-      <PlayerAvatar place="classicRoomSeat" src={seat.person.avatarUrl} loadout={seat.person.loadout}>
+      <PlayerAvatar place="classicRoomSeat" src={seat.person.avatarUrl} loadout={seat.person.loadout} {...openerOf(playerOf(seat.person))}>
         {seat.away ? (
           <span className="classicLobbySeatAway" aria-label={t("away", { name: seat.person.name })}>
             A

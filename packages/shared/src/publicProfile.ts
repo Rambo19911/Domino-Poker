@@ -60,6 +60,21 @@ export const publicProfileSchema = z.strictObject({
 
 export type PublicProfile = z.infer<typeof publicProfileSchema>;
 
+/** The trophies this version knows, of a list that a newer server may have made. */
+export const knownTrophiesSchema = z
+  .array(z.unknown())
+  .transform((ids) => ids.flatMap((id) => TROPHY_IDS.filter((known) => known === id)))
+  .catch([]);
+
+/** The same answer as a client reads it: what this version does not know is left out, and the rest of the card stands. */
+export const profileAnswerSchema = z.object({
+  username: z.string(),
+  avatar: z.string(),
+  loadout: publicLoadoutSchema.catch({}),
+  trophies: knownTrophiesSchema.transform((ids) => ids.slice(0, SHOWCASE_SIZE)),
+  stats: z.object(publicProfileSchema.shape.stats.unwrap().shape).optional().catch(undefined)
+});
+
 /** The body of `PUT /profile/me`: it takes the place of the whole earlier choice. */
 export const profileChoiceSchema = z.strictObject({
   publicStats: z.boolean(),

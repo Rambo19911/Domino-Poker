@@ -101,6 +101,7 @@ export const be = {
   cardStatsPrivate: "Гэты гулец схаваў сваю статыстыку",
   cardShowStats: "Паказваць маю статыстыку іншым",
   cardLoadFailed: "Гэты профіль не загрузіўся.",
+  cardProfileOf: "Профіль: {name}",
   trophyCupChampion: "Перамажы ў Выкліку тыдня",
   trophyVaultMaster: "Давядзі ўсю скарбніцу да ўзроўню рэліквіі",
   trophyBossSlayer: "Перамажы босаў",

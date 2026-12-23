@@ -6,8 +6,10 @@ import { ClassicRoomsScreen, type ClassicAccount } from "../../../components/cla
 import { getAppStrings } from "../../../lib/i18n";
 import { LiveConnectionProvider } from "../../../lib/live/LiveConnection";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
+import { profileServer } from "../../profile/profileServer";
+import { PUBLIC_KEY } from "../../publicKey";
 import { fakeConnection, type FakeSocket } from "../../live/fakeServer";
-import { bot, chatFrame, closedFrame, errorFrame, free, human, leaverBot, listFrame, matchOverTable, playingTable, roomFrame, stateFrame, summary } from "./frames";
+import { bot, chatFrame, closedFrame, errorFrame, free, human, leaverBot, listFrame, matchOverTable, playingTable, roomFrame, roundOverTable, stateFrame, summary } from "./frames";
 
 /**
  * The open rooms as a player uses them: the list, a room's seats, the match, its
@@ -289,6 +291,41 @@ describe("the match", () => {
     click("Skip");
     expect(screen.getByText("Waiting for the owner: 21 s")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Play again" })).toBeNull();
+  });
+});
+
+describe("the players' windows", () => {
+  const ben = { avatar: "avatar-02", publicKey: PUBLIC_KEY } as const;
+  const profileButtons = () => screen.queryAllByRole("button", { name: /^Profile of / }).map((button) => button.getAttribute("aria-label"));
+  beforeEach(() => void profileServer());
+
+  it("open from every seat of the table and from the chat, play no tile, and give way to the turn", async () => {
+    const { emit, sent } = mount();
+    emit(roomFrame({ state: "PLAYING", seats: [human("Anna"), human("Ben", ben), bot, bot] }, 0));
+    emit(stateFrame(playingTable({ turnId: 4 }, { turn: 1 })));
+    emit(chatFrame([{ id: "c1", at: 1, text: "hi", name: "Cody", publicKey: PUBLIC_KEY }, { id: "c2", at: 2, text: "yo", name: "Gus" }]));
+    expect(profileButtons().sort()).toEqual(["Profile of AI 3", "Profile of AI 4", "Profile of Anna", "Profile of Ben", "Profile of Cody"]);
+
+    click("Profile of Anna");
+    expect(within(screen.getByRole("dialog")).getByText("Guest")).toBeTruthy();
+    click(labels.close);
+    click("Profile of Ben");
+    await act(async () => {});
+    expect(within(screen.getByRole("dialog")).getByText("1,128")).toBeTruthy();
+    expect(sent().filter((frame) => frame.type === "CLASSIC_PLAY")).toEqual([]);
+
+    emit(stateFrame(playingTable()));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    click("Profile of Ben");
+    emit(stateFrame(roundOverTable()));
+    expect(document.querySelector(".playerCardDialog")).toBeNull();
+  });
+
+  it("open in the lobby for an account that a room's row names, not for a guest or a bot", () => {
+    const { emit } = mount();
+    emit(listFrame([summary(), summary({ id: "room-2", owner: { name: "Ben", ...ben }, seats: [human("Ben", ben), bot, human("Gus"), free] })]));
+    // The owner's picture and their seat.
+    expect(profileButtons()).toEqual(["Profile of Ben", "Profile of Ben"]);
   });
 });
 

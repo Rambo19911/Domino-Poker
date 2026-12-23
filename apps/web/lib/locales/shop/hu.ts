@@ -101,6 +101,7 @@ export const hu = {
   cardStatsPrivate: "Ez a játékos elrejtette a statisztikáit",
   cardShowStats: "Statisztikáim mutatása másoknak",
   cardLoadFailed: "Nem sikerült betölteni a profilt.",
+  cardProfileOf: "{name} profilja",
   trophyCupChampion: "Nyerj egy Heti kihívást",
   trophyVaultMaster: "Teljesítsd az egész Páncéltermet ereklye szinten",
   trophyBossSlayer: "Győzd le a főellenfeleket",

@@ -65,6 +65,8 @@ export interface RoomSummary {
   readonly seatsFilled: number;
   readonly seatsTotal: number;
   readonly hostDisplayId: string | undefined;
+  /** What a registered host is known to others by; missing for a guest. */
+  readonly hostPublicKey?: PublicKey | undefined;
   readonly createdAt: number;
   readonly expiresAt: number;
   readonly numberOfRounds: number;

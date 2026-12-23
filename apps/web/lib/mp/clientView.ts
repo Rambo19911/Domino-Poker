@@ -227,6 +227,7 @@ function appendChat(
   const message: ChatMessage = {
     id: event.id,
     authorDisplayId: event.authorDisplayId,
+    publicKey: event.publicKey,
     text: event.text,
     serverNow: event.serverNow
   };
