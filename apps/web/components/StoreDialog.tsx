@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { DEFAULT_AVATAR_ID, loadoutPlace, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
 
+import { BOUGHT_MS } from "./shop/ItemOffer";
 import { ShopWindow } from "./shop/ShopWindow";
 import type { AuthUser } from "../lib/auth/authApi";
 import { avatarUrl } from "../lib/auth/avatarUrl";
@@ -13,9 +14,6 @@ import { shopTexts } from "../lib/store/texts";
 import type { UsePlayerStore } from "../lib/store/usePlayerStore";
 import type { AppStrings, Locale } from "../lib/i18n";
 import type { AudioSettings } from "../lib/useAudioSettings";
-
-/** How long a purchase is told of. */
-const NOTICE_MS = 1_500;
 
 /** The store: its window (`ShopWindow`), and what is bought and worn from it. */
 export function StoreDialog({
@@ -51,7 +49,7 @@ export function StoreDialog({
   readonly onOpenArena: () => void;
 }) {
   const [problem, setProblem] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [bought, setBought] = useState<string | null>(null);
   const text = shopTexts(locale);
   const season = useSeason(store.season);
 
@@ -59,10 +57,10 @@ export function StoreDialog({
   useEffect(() => void load(), [load]);
 
   useEffect(() => {
-    if (notice === null) return;
-    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
+    if (bought === null) return;
+    const timer = setTimeout(() => setBought(null), BOUGHT_MS);
     return () => clearTimeout(timer);
-  }, [notice]);
+  }, [bought]);
 
   const handleClose = () => {
     audio.play("uiClick");
@@ -76,7 +74,7 @@ export function StoreDialog({
     // Only a real purchase is told of, not an item that was the player's already.
     if (outcome === "bought") {
       audio.play("coinClaim");
-      setNotice(text("purchased"));
+      setBought(item.id);
     }
     // Too few coins, or a season that has ended, needs no words of its own: what is known has come with the refusal, and the panel says it.
     if (outcome === "failed") setProblem(t.authErrorGeneric);
@@ -103,7 +101,7 @@ export function StoreDialog({
       status={store.status}
       buying={store.buying}
       problem={problem}
-      notice={notice}
+      bought={bought}
       actions={{
         onBuy: (item) => void buyItem(item),
         onWear: (kind, item) => void wearItem(kind, item),

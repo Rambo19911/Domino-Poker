@@ -17,7 +17,7 @@ export function VaultNews({ locale, before, owned, onGo }: {
   const text = shopTexts(locale);
   const [complete, after] = text("vaultSetDone").split("{reward}");
   return (
-    <div className="vaultNews">
+    <>
       {setsCompleted(before, owned).map(({ set, reward }) => (
         <p key={set}>
           {complete}
@@ -36,6 +36,6 @@ export function VaultNews({ locale, before, owned, onGo }: {
           </Button>
         );
       })}
-    </div>
+    </>
   );
 }

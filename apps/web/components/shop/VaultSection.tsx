@@ -1,7 +1,7 @@
 "use client";
 
 import { isAce, isTrump, tileKey, type DominoTile } from "@domino-poker/core";
-import { nextEngraving, vaultLevel, vaultString, type VaultSet } from "@domino-poker/shared";
+import { nextEngraving, vaultLevel, vaultString, type VaultLevel, type VaultSet } from "@domino-poker/shared";
 import { useRef, useState } from "react";
 
 import { itemState } from "../../lib/store/itemState";
@@ -19,7 +19,7 @@ import { VAULT_TILES, VaultPyramid } from "./VaultPyramid";
  * tile picked with its next level. Each level is an item of the catalogue; the one
  * to buy follows from the tile.
  */
-export function VaultSection({ ref, labels: t, locale, shopper, status, buying, problem, notice, actions, phone, pickedId, onPick, onPutAway, onPickItem }: SectionProps & SectionPlace) {
+export function VaultSection({ ref, labels: t, locale, shopper, status, buying, bought, problem, actions, phone, pickedId, onPick, onPutAway, onPickItem }: SectionProps & SectionPlace) {
   const text = shopTexts(locale);
   const owned = shopper.owned ?? [];
   const vault = vaultString(owned);
@@ -34,10 +34,8 @@ export function VaultSection({ ref, labels: t, locale, shopper, status, buying, 
   const picked = pickedId ?? (phone ? undefined : start);
   const shown = VAULT_TILES.find((tile) => tileKey(tile) === picked);
 
-  const said = setsCompleted(known, owned).length === 0 ? notice : <VaultNews locale={locale} before={known} owned={owned} onGo={onPickItem} />;
-
   return (
-    <ShopBody ref={ref} labels={t} phone={phone} notice={said} panel={shown === undefined ? null : panelOf(shown)} onPutAway={onPutAway}>
+    <ShopBody ref={ref} labels={t} phone={phone} panel={shown === undefined ? null : panelOf(shown)} onPutAway={onPutAway}>
       <div className="vault">
         <VaultProgress locale={locale} owned={owned} highlighted={highlighted} onHighlight={setHighlighted} />
         <VaultPyramid
@@ -67,6 +65,7 @@ export function VaultSection({ ref, labels: t, locale, shopper, status, buying, 
     const level = vaultLevel(vault, tile);
     const rank = rankOf(tile);
     const item = nextEngraving(tile, level);
+    const last = level === 0 ? undefined : nextEngraving(tile, (level - 1) as VaultLevel);
     return {
       name: rank === undefined ? key : `${key} ${rank}`,
       content: (
@@ -78,6 +77,8 @@ export function VaultSection({ ref, labels: t, locale, shopper, status, buying, 
           vault={vault}
           lit={level > vaultLevel(before, tile)}
           next={item === undefined ? null : { item, state: itemState(item, shopper), vault: vaultString([...owned, item.id]) }}
+          bought={last !== undefined && last.id === bought ? last : null}
+          news={setsCompleted(known, owned).length === 0 ? null : <VaultNews locale={locale} before={known} owned={owned} onGo={onPickItem} />}
           onFinished={() => pyramid.current?.querySelector<HTMLElement>(`[data-tile="${key}"]`)?.focus({ preventScroll: true })}
           labels={t}
           locale={locale}

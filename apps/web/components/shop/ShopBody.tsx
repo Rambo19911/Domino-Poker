@@ -9,12 +9,10 @@ import { IconButton } from "../ui/IconButton";
  * one picked, beside them or on a phone in a strip under them, with a button to put
  * it away.
  */
-export function ShopBody({ ref, labels: t, phone, notice, panel, onPutAway, children }: {
+export function ShopBody({ ref, labels: t, phone, panel, onPutAway, children }: {
   readonly ref: Ref<HTMLDivElement>;
   readonly labels: AppStrings;
   readonly phone: boolean;
-  /** What went well. */
-  readonly notice: ReactNode;
   /** Null: nothing is picked. */
   readonly panel: { readonly name: string; readonly content: ReactNode } | null;
   readonly onPutAway: () => void;
@@ -33,7 +31,6 @@ export function ShopBody({ ref, labels: t, phone, notice, panel, onPutAway, chil
           ) : null}
         </aside>
       )}
-      <div className="shopNotice" role="status">{typeof notice === "string" ? <span>{notice}</span> : notice}</div>
     </div>
   );
 }

@@ -27,7 +27,7 @@ export const en = {
   confirmAsk: "Spend {price}? Purchases can't be refunded.",
   noRefund: "Purchases can't be refunded.",
   buying: "Buying…",
-  purchased: "Purchased",
+  purchased: "Bought",
   needMore: "You need {missing} more",
   earnCoins: "Earn coins: daily tasks",
   locked: "Locked",
