@@ -1,7 +1,7 @@
 /**
  * Koplietota `matches.players_json` anonimizācijas loģika (Fāze 4B.2, D5) — lieto GAN
  * `SqliteStorage` (TEXT), GAN `PostgresStorage` (JSONB). Noņem (DZĒŠ) dzēstā lietotāja
- * `userId` + `clientId` no viņa sēdvietām; saglabā `seatIndex/corePlayerId/kind/displayId`
+ * `userId` + `clientId` + `name` no viņa sēdvietām; saglabā `seatIndex/corePlayerId/kind/displayId`
  * replay integritātei. Lauki tiek DZĒSTI (nevis null), lai atbilstu `string | undefined`
  * tipam un `!== undefined` patērētājiem (piem. `MatchPayoutService`).
  */
@@ -18,7 +18,7 @@ export function scrubSeats(input: unknown, userId: string): readonly Record<stri
   let changed = false;
   const result = seats.map((seat) => {
     if (seat !== null && typeof seat === "object" && (seat as Record<string, unknown>).userId === userId) {
-      const { userId: _u, clientId: _c, ...rest } = seat as Record<string, unknown>;
+      const { userId: _u, clientId: _c, name: _n, ...rest } = seat as Record<string, unknown>;
       changed = true;
       return rest;
     }

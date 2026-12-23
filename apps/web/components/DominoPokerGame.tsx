@@ -23,6 +23,7 @@ import { resolveAiMove, tryAdvance, type SimpleMove } from "../lib/bot/liveness"
 import { NO_FACES, pokerBotLooks, type SeatFaces, type SeatLooks } from "../lib/seatLooks";
 import { useLoadout } from "../lib/store/LoadoutContext";
 import { apiFetchOwned } from "../lib/store/storeApi";
+import { useSpReview } from "../lib/review/useSpReview";
 import type { SpGameResult } from "../lib/sp/spReward";
 import { AudioControls, VolumeIcon, VolumeOffIcon } from "./AudioControls";
 import { DominoTileView } from "./DominoTileView";
@@ -126,6 +127,7 @@ export function DominoPokerGame({
   const humanPlayerName = humanProfile.displayName.trim() || labels.you;
   const [table, setTable] = useState(() => startSpTable({ numberOfRounds, playerName: humanPlayerName }, ownsLightning, botNames));
   const { game: gameState, hasJustStruck } = table;
+  useSpReview(table);
   const setGameState = useCallback(
     (next: (latest: GameState) => GameState) => setTable((latest) => stepSpTable(latest, next(latest.game))),
     []

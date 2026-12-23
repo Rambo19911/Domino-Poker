@@ -47,7 +47,7 @@ export interface StoragePort {
 
   /**
    * Anonimizē dzēstu lietotāju partiju datos (Fāze 4B.2, D5): atrod `matches`, kuru `players_json`
-   * satur `userId`, un NOŅEM (dzēš) `userId` + `clientId` laukus tā sēdvietām (saglabā
+   * satur `userId`, un NOŅEM (dzēš) `userId` + `clientId` + `name` laukus tā sēdvietām (saglabā
    * `seatIndex/corePlayerId/kind/displayId` replay integritātei). Lauki tiek DZĒSTI (nevis null),
    * lai atbilstu `string | undefined` tipam un `!== undefined` patērētājiem. Idempotents.
    * Atgriež skarto partiju skaitu. `match_events` netiek aiztikti (tie glabā core playerId, ne userId).
@@ -111,6 +111,8 @@ export interface MatchSeatRecord {
    * `undefined`. Lieto kontu MP statistikas attiecināšanai (`user_stats`).
    */
   readonly userId?: string | undefined;
+  /** What the table called the player with the account. It goes with the account; a guest is called by `displayId`. */
+  readonly name?: string | undefined;
 }
 
 /** Partijas sākuma ieraksts: pietiekami, lai partiju deterministiski atkārtotu. */

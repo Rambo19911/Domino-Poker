@@ -10,7 +10,7 @@ export interface MultiplayerLegalMove {
 }
 
 export function legalMoves(
-  state: MultiplayerGameState,
+  state: Pick<MultiplayerGameState, "coreState">,
   playerId: string
 ): MultiplayerLegalMove[] {
   if (state.coreState.phase !== "playing") return [];
@@ -32,7 +32,7 @@ export function legalMoves(
 }
 
 function expandLeadDeclarations(
-  state: MultiplayerGameState,
+  state: Pick<MultiplayerGameState, "coreState">,
   tile: DominoTile
 ): MultiplayerLegalMove[] {
   if (

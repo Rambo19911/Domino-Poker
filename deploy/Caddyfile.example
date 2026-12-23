@@ -190,6 +190,12 @@ tavs-domens.lv {
         import waits_for_restart
     }
 
+    # Finished multiplayer games to look back at (GET /review/<match>, GET /review/recent) -> game server.
+    reverse_proxy /review/* 127.0.0.1:4000 {
+        header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
+    }
+
     # Updates (GET /update/status, /update/notes, GET|POST /update/seen) -> game server.
     reverse_proxy /update/* 127.0.0.1:4000 {
         header_up X-Forwarded-For {http.request.remote.host}

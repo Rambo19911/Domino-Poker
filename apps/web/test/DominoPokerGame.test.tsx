@@ -4,14 +4,17 @@
 // "prāts" (Web Worker ar ISMCTS) — tā vietā boti izdara pirmo atļauto gājienu. Viss pārējais
 // (noteikumi, taimeri, dialogi, raundu maiņa, rezultāta paziņošana) ir īstais kods.
 import { act, cleanup, render } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GameState } from "@domino-poker/core";
 import { mulberry32 } from "@domino-poker/engine";
 
 import { DominoPokerGame } from "../components/DominoPokerGame";
+import { bossNames } from "../lib/boss/bosses";
 import { safetyMove } from "../lib/bot/liveness";
 import { getAppStrings } from "../lib/i18n";
+import { readSpReviews } from "../lib/review/spReviews";
 import type { SpGameResult } from "../lib/sp/spReward";
 import type { AudioSettings } from "../lib/useAudioSettings";
 
@@ -168,5 +171,33 @@ describe("DominoPokerGame single-player loop", () => {
     expect(result.placement).toBeGreaterThan(1);
     click(okButton()!);
     expect(onExitToLobby).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["the bots", undefined, ["AI 1", "AI 2", "AI 3"]],
+    ["the bosses", { kind: "weekly" }, bossNames("en")]
+  ] as const)("keeps a finished game against %s for its review once, with each tile the player chose, and a game that was left not at all", async (_whom, bossMatch, bots) => {
+    localStorage.clear();
+    const start = (ownsLightning: boolean) =>
+      render(
+        <StrictMode>
+          <DominoPokerGame audio={audio} difficulty="medium" humanProfile={{ avatarUrl: null, displayName: "Tester", title: null }} labels={t} numberOfRounds={2} ownsLightning={ownsLightning} {...(bossMatch ? { bossMatch } : {})} onExitToLobby={vi.fn()} />
+        </StrictMode>
+      );
+    const left = start(false);
+    await playUntil(() => clickable(".humanTileButton") !== null, { bids: 0, tiles: 0, rounds: 0 });
+    left.unmount();
+    expect(readSpReviews()).toEqual([]);
+
+    start(true);
+    await playUntil(() => document.querySelector(".finalScores") !== null, { bids: 0, tiles: 0, rounds: 0 });
+    const kept = readSpReviews();
+    expect(kept).toHaveLength(1);
+    const { review, placement } = kept[0]!;
+    expect(review).toMatchObject({ rounds: 2, seat: 0, names: ["Tester", ...bots] });
+    expect(review.decisions.map(({ round, trick }) => `${round}.${trick}`)).toEqual([1, 2].flatMap((round) => [1, 2, 3, 4, 5, 6, 7].map((trick) => `${round}.${trick}`)));
+    expect(review.decisions.every(({ bids }) => bids[0] === HUMAN_BID && bids[1] === BOT_BID)).toBe(true);
+    const ranking = [...document.querySelectorAll(".finalScores dt")].map((row) => row.textContent);
+    expect(placement).toBe(ranking.indexOf("Tester") + 1);
   });
 });

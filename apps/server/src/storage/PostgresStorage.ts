@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { Pool, type QueryResult, type QueryResultRow } from "pg";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { publicAvatarKey, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type SpVariant } from "@domino-poker/shared";
+import { publicAvatarKey, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SpVariant } from "@domino-poker/shared";
 
 import {
   ADMIN_LOGIN_CODE_ID,
@@ -42,6 +42,18 @@ import type { ApplyLedgerResult, CoinStore, LedgerEntryInput } from "./CoinStore
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
 import type { LoadoutStore } from "./LoadoutStore.js";
 import { profileSql, rowToProfile, type ProfileRecord, type ProfileRow, type ProfileStore } from "./ProfileStore.js";
+import {
+  recentReviewsSql,
+  reviewEventsSql,
+  reviewMatchSql,
+  rowToReviewMatch,
+  rowToReviewSummary,
+  type RecentReviewRow,
+  type ReviewEventRow,
+  type ReviewMatchRecord,
+  type ReviewMatchRow,
+  type ReviewStore
+} from "./ReviewStore.js";
 import type { AppliedRelease, ReleaseNotesStore, ReleaseNoteTranslation } from "./ReleaseNotesStore.js";
 import type { SpTokenRecord, SpTokenStore } from "./SpTokenStore.js";
 import {
@@ -157,6 +169,7 @@ export class PostgresStorage
     ReleaseNotesStore,
     LoadoutStore,
     ProfileStore,
+    ReviewStore,
     SlotStore,
     PlayerStatsStore,
     AdminStore
@@ -1247,6 +1260,19 @@ export class PostgresStorage
        ON CONFLICT (user_id) DO UPDATE SET public_stats = EXCLUDED.public_stats, showcase = EXCLUDED.showcase`,
       [userId, choice.publicStats, choice.showcase && JSON.stringify(choice.showcase)]
     );
+  }
+
+  async getReviewMatch(matchId: string): Promise<ReviewMatchRecord | undefined> {
+    const row = (await this.pool.query<ReviewMatchRow>(reviewMatchSql("$1"), [matchId])).rows[0];
+    return row && rowToReviewMatch(row);
+  }
+
+  async getReviewEvents(matchId: string): Promise<readonly unknown[]> {
+    return (await this.pool.query<ReviewEventRow>(reviewEventsSql("$1"), [matchId])).rows.map((row) => row.event_json);
+  }
+
+  async listRecentReviews(userId: string, limit: number): Promise<readonly ReviewSummary[]> {
+    return (await this.pool.query<RecentReviewRow>(recentReviewsSql("$1", "$2"), [userId, limit])).rows.map(rowToReviewSummary);
   }
 
   async holdEntry(hold: EntryHoldInput): Promise<void> {

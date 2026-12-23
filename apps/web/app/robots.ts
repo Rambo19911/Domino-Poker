@@ -49,6 +49,7 @@ const TECHNICAL_PATHS = [
   "/store",
   "/slots/",
   "/profile/",
+  "/review/",
   "/ws",
   "/health",
   "/metrics",

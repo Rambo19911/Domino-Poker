@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { publicAvatarKey, update, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type SpVariant } from "@domino-poker/shared";
+import { publicAvatarKey, update, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SpVariant } from "@domino-poker/shared";
 
 import type {
   MatchEventRecord,
@@ -61,6 +61,18 @@ import type { ApplyLedgerResult, CoinStore, LedgerEntryInput } from "./CoinStore
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
 import type { LoadoutStore } from "./LoadoutStore.js";
 import { profileSql, rowToProfile, type ProfileRecord, type ProfileRow, type ProfileStore } from "./ProfileStore.js";
+import {
+  recentReviewsSql,
+  reviewEventsSql,
+  reviewMatchSql,
+  rowToReviewMatch,
+  rowToReviewSummary,
+  type RecentReviewRow,
+  type ReviewEventRow,
+  type ReviewMatchRecord,
+  type ReviewMatchRow,
+  type ReviewStore
+} from "./ReviewStore.js";
 import type { AppliedRelease, ReleaseNotesStore, ReleaseNoteTranslation } from "./ReleaseNotesStore.js";
 import type { SpTokenRecord, SpTokenStore } from "./SpTokenStore.js";
 import {
@@ -111,6 +123,7 @@ export class SqliteStorage
     ReleaseNotesStore,
     LoadoutStore,
     ProfileStore,
+    ReviewStore,
     SlotStore,
     PlayerStatsStore,
     AdminStore
@@ -1121,6 +1134,21 @@ export class SqliteStorage
          ON CONFLICT (user_id) DO UPDATE SET public_stats = excluded.public_stats, showcase = excluded.showcase`
       )
       .run(userId, Number(choice.publicStats), choice.showcase && JSON.stringify(choice.showcase));
+  }
+
+  async getReviewMatch(matchId: string): Promise<ReviewMatchRecord | undefined> {
+    const row = this.db.prepare(reviewMatchSql("?")).get(matchId) as unknown as ReviewMatchRow | undefined;
+    return row && rowToReviewMatch(row);
+  }
+
+  async getReviewEvents(matchId: string): Promise<readonly unknown[]> {
+    const rows = this.db.prepare(reviewEventsSql("?")).all(matchId) as unknown as ReviewEventRow[];
+    return rows.map((row) => row.event_json);
+  }
+
+  async listRecentReviews(userId: string, limit: number): Promise<readonly ReviewSummary[]> {
+    const rows = this.db.prepare(recentReviewsSql("?", "?")).all(userId, limit) as unknown as RecentReviewRow[];
+    return rows.map(rowToReviewSummary);
   }
 
   async holdEntry(hold: EntryHoldInput): Promise<void> {

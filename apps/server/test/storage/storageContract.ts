@@ -11,6 +11,7 @@ import type { LoadoutStore } from "../../src/storage/LoadoutStore.js";
 import type { ProfileStore } from "../../src/storage/ProfileStore.js";
 import type { PlayerStatsStore } from "../../src/storage/PlayerStatsStore.js";
 import type { ReleaseNotesStore } from "../../src/storage/ReleaseNotesStore.js";
+import type { ReviewStore } from "../../src/storage/ReviewStore.js";
 import type { SlotStore } from "../../src/storage/SlotStore.js";
 import type { SpTokenRecord, SpTokenStore } from "../../src/storage/SpTokenStore.js";
 import type { MatchStartedRecord, StoragePort } from "../../src/storage/StoragePort.js";
@@ -35,6 +36,7 @@ export type ContractStorage = StoragePort &
   ReleaseNotesStore &
   LoadoutStore &
   ProfileStore &
+  ReviewStore &
   PlayerStatsStore &
   AdminStore;
 
@@ -179,6 +181,52 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
 
         const recent = await storage.listRecentMatches(2);
         expect(recent.map((row) => row.matchId)).toEqual(["room-2", "room-3"]);
+      });
+    });
+
+    describe("a match for its review", () => {
+      const json = (value: unknown): unknown => (typeof value === "string" ? JSON.parse(value) : value);
+
+      it("gives the match on and over, with its seats and its events in order, and nothing for one it does not have", async () => {
+        const { players } = makeMatch();
+        await storage.saveMatchStarted(makeMatch({ lightningSeats: [1, 3] }));
+        await storage.saveMatchStarted(makeMatch({ matchId: "room-2" }));
+        await storage.appendMatchEvent("room-1", { seq: 2, event: bidEvent(2) });
+        await storage.appendMatchEvent("room-1", { seq: 1, event: bidEvent(1) });
+        await storage.appendMatchEvent("room-2", { seq: 1, event: bidEvent(1) });
+
+        const on = (await storage.getReviewMatch("room-1"))!;
+        expect({ ...on, players: json(on.players), lightningSeats: json(on.lightningSeats) }).toEqual({ seed: "seed-abc", rounds: 7, isOver: false, players, lightningSeats: [1, 3] });
+        await storage.saveMatchFinished({ matchId: "room-1", finishedAt: 5000 });
+        expect((await storage.getReviewMatch("room-1"))!.isOver).toBe(true);
+        expect((await storage.getReviewMatch("room-2"))!.lightningSeats).toBeNull();
+        expect(await storage.getReviewMatch("room-3")).toBeUndefined();
+        expect((await storage.getReviewEvents("room-1")).map(json)).toEqual([bidEvent(1), bidEvent(2)]);
+        expect(await storage.getReviewEvents("room-3")).toEqual([]);
+      });
+
+      it("lists the account's own finished multiplayer games, the latest first", async () => {
+        const played = async (matchId: string, userId: string, completedAt: number, placement = 2) => {
+          await storage.saveMatchStarted(makeMatch({ matchId, numberOfRounds: 3 }));
+          await storage.recordGameResult({ id: `mp:${matchId}:${userId}`, userId, mode: "mp", placement, roundCount: 1, bidMet: 1, bidExceeded: 0, bidMissed: 0, completedAt });
+        };
+        await storage.createUser(makeUser());
+        await storage.createUser(makeUser({ id: "user-2", username: "Other", usernameNorm: "other" }));
+        for (const [matchId, at] of [["b", 200], ["d", 400], ["a", 100], ["c:2", 300]] as const) {
+          await played(matchId, "user-1", at);
+          await storage.saveMatchFinished({ matchId, finishedAt: at + 1 });
+        }
+        await played("theirs", "user-2", 500);
+        await storage.saveMatchFinished({ matchId: "theirs", finishedAt: 500 });
+        await played("not-yet", "user-1", 600);
+        await storage.recordGameResult({ id: "sp:e", userId: "user-1", mode: "sp", difficulty: "hard", placement: 1, roundCount: 1, bidMet: 1, bidExceeded: 0, bidMissed: 0, completedAt: 700 });
+
+        expect(await storage.listRecentReviews("user-1", 3)).toEqual([
+          { matchId: "d", finishedAt: 401, rounds: 3, placement: 2 },
+          { matchId: "c:2", finishedAt: 301, rounds: 3, placement: 2 },
+          { matchId: "b", finishedAt: 201, rounds: 3, placement: 2 }
+        ]);
+        expect(await storage.listRecentReviews("nobody", 3)).toEqual([]);
       });
     });
 
@@ -1566,6 +1614,17 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(seats.find((s) => s.corePlayerId === "2")!.userId).toBe("other");
         // Idempotents: atkārtots → 0.
         expect(await storage.anonymizeUserInMatches("user-1")).toBe(0);
+      });
+
+      it("anonymizeUserInMatches takes the name away too, and leaves everyone else's", async () => {
+        const seat = { kind: "human" } as const;
+        const players = [
+          { ...seat, seatIndex: 0, corePlayerId: "1", displayId: "#00001", userId: "user-1", name: "Marta" },
+          { ...seat, seatIndex: 1, corePlayerId: "2", displayId: "#00002", userId: "user-2", name: "Peteris" }
+        ];
+        await storage.saveMatchStarted(makeMatch({ players }));
+        expect(await storage.anonymizeUserInMatches("user-1")).toBe(1);
+        expect((await storage.loadUnfinishedMatch("room-1"))!.match.players).toEqual([{ ...seat, seatIndex: 0, corePlayerId: "1", displayId: "#00001" }, players[1]]);
       });
 
       it("hardDeleteUser cascades dependents but keeps login_attempts (user_id → NULL)", async () => {

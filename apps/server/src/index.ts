@@ -40,6 +40,9 @@ import { PostgresEventBus } from "./net/PostgresEventBus.js";
 import { WebSocketGateway } from "./net/WebSocketGateway.js";
 import { attachWebSocketGateway, drainWebSockets } from "./net/wsTransport.js";
 import { ProfileService } from "./profile/ProfileService.js";
+import { createReviewHandler } from "./review/reviewRoutes.js";
+import { ReviewService } from "./review/ReviewService.js";
+import { withSeatNames } from "./review/seatNames.js";
 import { RoomManager } from "./rooms/RoomManager.js";
 import { isRoomLeaseStore, LeaseBackedRoomOwnershipGuard } from "./rooms/RoomOwnershipGuard.js";
 import { MatchPersistence } from "./storage/MatchPersistence.js";
@@ -51,6 +54,7 @@ import { isSlotStore } from "./storage/SlotStore.js";
 import { isSpTokenStore } from "./storage/SpTokenStore.js";
 import { isLoadoutStore } from "./storage/LoadoutStore.js";
 import { isProfileStore } from "./storage/ProfileStore.js";
+import { isReviewStore } from "./storage/ReviewStore.js";
 import { isPlayerStatsStore } from "./storage/PlayerStatsStore.js";
 import { MpStatsRecorder } from "./stats/MpStatsRecorder.js";
 import { DailyTaskService } from "./daily/DailyTaskService.js";
@@ -198,6 +202,8 @@ const loadouts =
     : undefined;
 // The card each player shows to others.
 const profiles = wallet && loadouts && isProfileStore(storage) ? new ProfileService({ store: storage, wallet, loadouts }) : undefined;
+// A player's own finished multiplayer games, to look back at.
+const reviews = isReviewStore(storage) ? new ReviewService({ store: storage }) : undefined;
 // Fāze 4: veikals (tēmu pirkšana par monētām) virs maka. Īpašumtiesības atvasinātas no ledger.
 const store = wallet ? new StoreService(wallet, { onPurchase: (userId) => loadouts?.forget(userId) }) : undefined;
 // Who plays with Lightning: every kind of table asks this as its game starts.
@@ -318,7 +324,7 @@ const rooms = new RoomManager({
   // Fāze 10.3: partijas sākums + visi room eventi → persistence (blakusefekts).
   // Fāze 3: partijas sākums + fināls → arī kontu iznākumu reģistrētājs.
   onMatchStarted: (record) => {
-    persistence.matchStarted(record);
+    persistence.matchStarted(withSeatNames(record, (clientId) => gatewayHolder.current?.getSeatProfile(clientId)?.username));
     outcomes.matchStarted(record);
     // Fāze 3: maksas spēlēm kešo podu + sastāvu poda izmaksai pie GAME_OVER.
     payouts?.matchStarted(record);
@@ -736,6 +742,18 @@ const server = createHealthHttpServer({
           createProfileHandler({
             auth: authService,
             profiles,
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production",
+            trustProxy: config.trustProxy
+          })
+        ]
+      : []),
+    ...(authService && reviews
+      ? [
+          createReviewHandler({
+            auth: authService,
+            reviews,
             webOrigins: config.webOrigins,
             clock,
             dev: config.nodeEnv !== "production",
