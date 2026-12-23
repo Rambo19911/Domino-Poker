@@ -1,6 +1,6 @@
 import type { OwnProfile, ProfileChoice, PublicKey, PublicProfile, TrophyId } from "@domino-poker/shared";
 
-import { fetchOwnProfile, fetchProfile, saveProfileChoice } from "./profileApi";
+import { fetchOwnProfile, fetchProfile, saveProfileChoice, type ProfileAnswer } from "./profileApi";
 import { forgetProfile, keepProfile, keptProfile } from "./profileCache";
 
 export type ProfileStats = NonNullable<PublicProfile["stats"]>;
@@ -41,6 +41,15 @@ export interface PlayerCard {
 /** The change on its way to the server: a card opened meanwhile must not show, and then save, what was before it. */
 let onItsWay: Promise<void> = Promise.resolve();
 
+/** The card of the account that is signed in: one for as long as it is, so that opened again it is there at once. */
+let ownCard: { readonly key: PublicKey; readonly token: string; readonly card: PlayerCard } | null = null;
+
+/** The player's own card. Another account, or the same one signed in again, has a new one: nothing of the last is in it. */
+export function ownPlayerCard(key: PublicKey, token: string): PlayerCard {
+  if (ownCard?.key !== key || ownCard.token !== token) ownCard = { key, token, card: createPlayerCard(key, token) };
+  return ownCard.card;
+}
+
 /** `token`: of the account whose card it is; undefined for the card of another player. */
 export function createPlayerCard(key: PublicKey, token: string | undefined): PlayerCard {
   /** Looked at a moment ago. */
@@ -57,6 +66,8 @@ export function createPlayerCard(key: PublicKey, token: string | undefined): Pla
   let confirmed: OwnProfile | null = null;
   let wanted: ProfileChoice | null = null;
   let saving = false;
+  /** Moves with every choice: an answer to an older question is then out of date. */
+  let changes = 0;
   let loading: Promise<void> | null = null;
 
   const own = (): OwnProfile | null => (confirmed === null || wanted === null ? confirmed : { ...confirmed, ...wanted });
@@ -64,16 +75,26 @@ export function createPlayerCard(key: PublicKey, token: string | undefined): Pla
     if (profile !== null) set({ status: "ready", card: cardOf(profile, own()), unsaved });
   };
 
+  /** What was refused stays said. */
+  const showAsBefore = (): void => show(state.status === "ready" && state.unsaved);
+
+  /** A card that is there stays in view meanwhile, and when the question fails. */
   const read = async (): Promise<void> => {
-    if (state.status !== "loading") set({ status: "loading" });
-    if (token !== undefined) await onItsWay;
-    const [answer, mine] = await Promise.all([fetchProfile(key), token === undefined ? null : fetchOwnProfile(token)]);
-    if (answer.kind !== "ready") return set({ status: answer.kind });
-    if (mine === undefined) return set({ status: "failed" });
+    if (profile !== null) show(false);
+    else if (state.status !== "loading") set({ status: "loading" });
+    const ask = async (): Promise<[ProfileAnswer, OwnProfile | null | undefined]> => {
+      if (token !== undefined) await onItsWay;
+      const before = changes;
+      const answers = await Promise.all([fetchProfile(key), token === undefined ? null : fetchOwnProfile(token)]);
+      return before === changes ? answers : ask();
+    };
+    const [answer, mine] = await ask();
+    if (answer.kind === "missing") profile = null;
+    if (answer.kind !== "ready" || mine === undefined) return profile === null ? set({ status: answer.kind === "missing" ? "missing" : "failed" }) : undefined;
     profile = answer.profile;
     confirmed = mine;
     if (token === undefined) keepProfile(key, answer.profile);
-    show(false);
+    showAsBefore();
   };
 
   /** One request at a time, and of the changes made meanwhile only the last: each replaces the whole choice. */
@@ -99,12 +120,13 @@ export function createPlayerCard(key: PublicKey, token: string | undefined): Pla
     const answer = await fetchProfile(key);
     if (answer.kind !== "ready") return set({ status: answer.kind });
     profile = answer.profile;
-    show(state.status === "ready" && state.unsaved);
+    showAsBefore();
   };
 
   const choose = (change: Partial<ProfileChoice>): void => {
     const now = own();
     if (token === undefined || now === null) return;
+    changes += 1;
     wanted = { publicStats: now.publicStats, showcase: now.showcase, ...change };
     show(false);
     if (!saving) onItsWay = save(token);

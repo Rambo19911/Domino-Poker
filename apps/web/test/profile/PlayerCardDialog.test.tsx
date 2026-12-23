@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { TROPHIES, type TrophyId } from "@domino-poker/shared";
+import { TROPHIES, type PublicLoadout, type TrophyId } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -204,7 +204,7 @@ it("tells what each trophy takes in the same words as the server's list", () => 
 describe("in the profile", () => {
   const user: AuthUser = { id: "u1", publicKey: PUBLIC_KEY, username: "Marta", avatar: "avatar-02" };
   const nothing = vi.fn();
-  const Profile = () => (
+  const Profile = ({ user, worn }: { readonly user: AuthUser; readonly worn?: PublicLoadout }) => (
     <AuthDialog
       labels={getAppStrings("en")}
       locale="en"
@@ -216,7 +216,7 @@ describe("in the profile", () => {
       updateProfile={nothing}
       uploadAvatar={nothing}
       getToken={() => "token-1"}
-      store={{ load: nothing } as unknown as UsePlayerStore}
+      store={{ load: nothing, worn: worn && { loadout: {}, public: worn, saved: true } } as unknown as UsePlayerStore}
       onOpenStore={nothing}
       onClose={close}
     />
@@ -224,7 +224,7 @@ describe("in the profile", () => {
 
   it("the player's own card is opened with a button, and closing it leads back to that button", async () => {
     profileServer();
-    render(<Profile />);
+    render(<Profile user={user} />);
     await press(button("My player card"));
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     screen.getByRole("dialog", { name: "Marta" });
@@ -232,5 +232,23 @@ describe("in the profile", () => {
     await press(button("Close"));
     expect(document.activeElement).toBe(button("My player card"));
     expect(close).not.toHaveBeenCalled();
+  });
+  it("stands there at once with the name, the avatar and all that is worn now, and opened again with the numbers too", async () => {
+    profileServer();
+    const look: PublicLoadout = { frame: "frame.gold-casino", banner: "banner.aurora" };
+    render(<Profile user={{ ...user, username: "Marta II" }} worn={look} />);
+    const pictures = () => [...screen.getByRole("dialog").querySelectorAll(".cardHead img")].map((img) => img.getAttribute("src"));
+    const now = ["/assets/shop/banner/aurora.webp", "/assets/avatars/avatar-02.svg", "/assets/shop/frame/gold-casino.webp"];
+    act(() => void fireEvent.click(button("My player card")));
+    screen.getByRole("dialog", { name: "Marta II" });
+    expect(pictures()).toEqual(now);
+    await settle();
+    // The card that came was made before the new look.
+    screen.getByRole("dialog", { name: "Marta II" });
+    expect(pictures()).toEqual(now);
+    await press(button("Close"));
+    act(() => void fireEvent.click(button("My player card")));
+    expect(numbers().Wins).toBe("1,128");
+    await settle();
   });
 });

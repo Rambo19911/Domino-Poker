@@ -1,0 +1,23 @@
+"use client";
+
+import type { PublicLoadout } from "@domino-poker/shared";
+import { useEffect } from "react";
+
+import type { UseAuthUser } from "../auth/useAuthUser";
+import { whenIdle } from "../idle";
+import { ownPlayerCard } from "./playerCard";
+
+/** What the lobby asks the server on coming back comes first, and changes that follow each other make one question. */
+const SETTLE_MS = 1_000;
+
+/**
+ * Has the player's own card at hand before it is opened: asked for when the lobby is at rest,
+ * and again after whatever may have changed it. `user` is a new one with each answer about
+ * the account, which follows every game.
+ */
+export function useOwnCardAhead({ token, user }: Pick<UseAuthUser, "token" | "user">, worn: PublicLoadout | undefined, inLobby: boolean): void {
+  useEffect(() => {
+    if (!inLobby || token === null || user === null) return undefined;
+    return whenIdle(() => void ownPlayerCard(user.publicKey, token).load(), SETTLE_MS);
+  }, [inLobby, token, user, worn]);
+}

@@ -10,6 +10,7 @@ import type { KnownOf } from "../../lib/profile/player";
 import type { CardView } from "../../lib/profile/playerCard";
 import type { TurnClock } from "../../lib/profile/tablePlay";
 import { usePlayerCard } from "../../lib/profile/usePlayerCard";
+import { useEarnedTitle } from "../../lib/store/LoadoutContext";
 import { shopTexts } from "../../lib/store/texts";
 import { formatNumber } from "../../lib/text/format";
 import { intlLocale } from "../../lib/text/translate";
@@ -30,7 +31,10 @@ export interface PlayerCardDialogProps {
   readonly locale: Locale;
   /** Whose card it is. */
   readonly playerKey: PublicKey;
-  /** What the place it was opened from knows of the player: shown until the card itself has come, or when it does not. */
+  /**
+   * What the place it was opened from knows of the player: shown until the card itself has come,
+   * or when it does not. Of the player's own card it knows more than the last answer does.
+   */
   readonly known?: KnownOf;
   /** The token of the account that looks at its own card, and so can change it; undefined on the card of another player. */
   readonly ownToken: string | undefined;
@@ -51,6 +55,8 @@ export interface PlayerCardDialogProps {
  */
 export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken, inPlace = false, clock, playClick, actions, onClose }: PlayerCardDialogProps) {
   const card = usePlayerCard(playerKey, ownToken);
+  const earnedTitle = useEarnedTitle();
+  const own = ownToken !== undefined;
   const [picking, setPicking] = useState(false);
   /** The place the trophies were opened from. */
   const [place, setPlace] = useState<number | null>(null);
@@ -84,12 +90,14 @@ export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken
   };
 
   const content = (): ReactNode => {
-    if (card.state.status !== "ready") return <NoCard labels={t} locale={locale} known={known} status={card.state.status} onRetry={retry} />;
+    if (card.state.status !== "ready") return <NoCard labels={t} locale={locale} known={known} earnedTitle={own ? earnedTitle : null} status={card.state.status} onRetry={retry} />;
     const { card: view, unsaved } = card.state;
+    const now = own ? known : undefined;
+    const loadout = now?.loadout ?? view.loadout;
     const problem = unsaved ? <p className="cardProblem" role="alert">{shopTexts(locale)("saveFailed")}</p> : null;
     return (
       <>
-        <CardHead name={view.username} nameId={NAME_ID} avatarSrc={avatarUrl(view.avatar)} loadout={view.loadout} title={titleOf(t, view)} badge={view.patron ? <PatronBadge localeCode={locale} /> : null} />
+        <CardHead name={now?.name ?? view.username} nameId={NAME_ID} avatarSrc={now?.avatarSrc ?? avatarUrl(view.avatar)} loadout={loadout} title={titleOf(t, { ...view, loadout })} badge={view.patron ? <PatronBadge localeCode={locale} /> : null} />
         {picking && view.own !== null ? (
           <Picker labels={t} locale={locale} shown={view.trophies} earned={view.own.earned} problem={problem} onToggle={toggleTrophy} onBack={goBack} />
         ) : (
@@ -114,7 +122,7 @@ export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken
 }
 
 /** What stands in the card's place until it is there, or when it is not. */
-function NoCard({ labels: t, locale, known, status, onRetry }: { readonly labels: AppStrings; readonly locale: Locale; readonly known: KnownOf | undefined; readonly status: "loading" | "failed" | "missing"; readonly onRetry: () => void }) {
+function NoCard({ labels: t, locale, known, earnedTitle, status, onRetry }: { readonly labels: AppStrings; readonly locale: Locale; readonly known: KnownOf | undefined; readonly earnedTitle: string | null; readonly status: "loading" | "failed" | "missing"; readonly onRetry: () => void }) {
   const text = shopTexts(locale);
   return (
     <>
@@ -124,7 +132,7 @@ function NoCard({ labels: t, locale, known, status, onRetry }: { readonly labels
           <CardBanner id={undefined} />
         </>
       ) : (
-        <CardHead name={known.name} nameId={NAME_ID} avatarSrc={known.avatarSrc} loadout={known.loadout ?? {}} title={shownTitle(known.loadout, null)} />
+        <CardHead name={known.name} nameId={NAME_ID} avatarSrc={known.avatarSrc} loadout={known.loadout ?? {}} title={shownTitle(known.loadout, earnedTitle)} />
       )}
       {status === "loading" ? (
         <div className="cardWaiting" aria-hidden="true" />
