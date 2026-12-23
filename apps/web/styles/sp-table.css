@@ -195,8 +195,8 @@
 }
 
 .trickInfo.green {
-  border-color: var(--background);
-  color: var(--background);
+  border-color: var(--positive);
+  color: var(--positive);
 }
 
 .playerProfile,
