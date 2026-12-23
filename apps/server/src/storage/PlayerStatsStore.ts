@@ -12,7 +12,7 @@
  * leaderboard — tāpēc SP klienta-ziņotie skaitļi ir pieņemami (sk. plānu).
  */
 
-import type { SpVariant } from "@domino-poker/shared";
+import { WEEKLY_TASK_PLACEMENT_MAX, type SpVariant } from "@domino-poker/shared";
 
 /** Spēles režīms: single-player vai multiplayer. */
 export type GameMode = "sp" | "mp";
@@ -78,6 +78,27 @@ export interface GameStatsAggregateRow {
   readonly bidMissed: number;
 }
 
+export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Games of one kind that ended in one week. Those before the first week asked for are one row for each kind. */
+export interface WeekResultsRow {
+  readonly mode: GameMode;
+  readonly difficulty: GameDifficulty | null;
+  readonly variant: SpVariant | null;
+  /** 0 for the first week asked for; `null` for all the time before it. */
+  readonly week: number | null;
+  readonly games: number;
+  readonly wins: number;
+}
+
+/** How often an account made one bid, and how often it then took exactly that many tricks. */
+export interface BidStatsRow {
+  readonly mode: GameMode;
+  readonly bid: number;
+  readonly played: number;
+  readonly made: number;
+}
+
 export interface PlayerStatsStore {
   /**
    * Reģistrē vienu pabeigtu spēli. Idempotents pēc `id` (`INSERT ... ON CONFLICT(id)
@@ -95,6 +116,12 @@ export interface PlayerStatsStore {
    * masīvs, ja vēl nav nevienas spēles.
    */
   getPlayerGameStats(userId: string): Promise<readonly GameStatsAggregateRow[]>;
+
+  /** The account's games and wins by kind and week, all in one reading; `firstWeek` (ms) is where week 0 begins. */
+  getResultsByWeek(userId: string, firstWeek: number): Promise<readonly WeekResultsRow[]>;
+
+  /** The account's bids; one never made has no row. */
+  getBidStats(userId: string): Promise<readonly BidStatsRow[]>;
 
   /**
    * Ieraksta īpašnieka `userId` pēc `id`, vai `undefined`, ja nav. Lieto `/sp/complete`
@@ -153,11 +180,34 @@ export function isPlayerStatsStore(value: unknown): value is PlayerStatsStore {
     value !== null &&
     typeof (value as PlayerStatsStore).recordGameResult === "function" &&
     typeof (value as PlayerStatsStore).getPlayerGameStats === "function" &&
+    typeof (value as PlayerStatsStore).getResultsByWeek === "function" &&
+    typeof (value as PlayerStatsStore).getBidStats === "function" &&
     typeof (value as PlayerStatsStore).getGameResultOwner === "function" &&
     typeof (value as PlayerStatsStore).countSpWinsSince === "function" &&
     typeof (value as PlayerStatsStore).countMpFinishedSince === "function" &&
     typeof (value as PlayerStatsStore).countSpTaskWins === "function"
   );
+}
+
+/** One statement in both dialects: parameter 1 is the account, 2 where week 0 begins. */
+export function resultsByWeekSql(parameter: "$" | "?"): string {
+  // SQLite is given numbers as floating point, and would divide into fractions of a week.
+  const firstWeek = `CAST(${parameter}2 AS BIGINT)`;
+  return `
+    SELECT mode, difficulty, variant,
+           CASE WHEN completed_at >= ${firstWeek} THEN (completed_at - ${firstWeek}) / ${WEEK_MS} END AS week,
+           COUNT(*) AS games,
+           SUM(CASE WHEN placement <= ${WEEKLY_TASK_PLACEMENT_MAX} THEN 1 ELSE 0 END) AS wins
+      FROM player_game_results
+     WHERE user_id = ${parameter}1
+     GROUP BY 1, 2, 3, 4`;
+}
+
+/** PostgreSQL gives counts as text. */
+export type WeekResultsDbRow = Record<"week" | "games" | "wins", number | string | null> & Pick<WeekResultsRow, "mode" | "difficulty" | "variant">;
+
+export function rowToWeekResults({ mode, difficulty, variant, week, games, wins }: WeekResultsDbRow): WeekResultsRow {
+  return { mode, difficulty, variant, week: week === null ? null : Number(week), games: Number(games), wins: Number(wins) };
 }
 
 const GAME_MODES: ReadonlySet<string> = new Set<GameMode>(["sp", "mp"]);

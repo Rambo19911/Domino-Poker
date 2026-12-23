@@ -128,5 +128,18 @@ export const nl = {
   arenaMoved: "Baasuitdagingen vind je in de Boss Arena",
   arenaOpen: "Openen",
 
-  skip: "Overslaan"
+  skip: "Overslaan",
+
+  labAll: "Alles",
+  labBids: "Je biedingen",
+  labBid: "Bod",
+  labPlayed: "Gespeeld",
+  labMade: "Gehaald",
+  labCollecting: "Nog aan het verzamelen",
+  labWeeks: "Winpercentage, afgelopen 12 weken",
+  labTwoWeeks: "Speel in twee verschillende weken om hier een lijn te zien.",
+  labWeek: "Week",
+  labBots: "Tegen de bots",
+  labBotsNote: "1e of 2e plaats is winst. Potjes tegen bazen worden apart van ‘{epic}’ geteld.",
+  labBosses: "Bazen"
 } as const satisfies ShopMessages;

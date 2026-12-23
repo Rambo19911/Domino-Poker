@@ -1,7 +1,10 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import { hasAdvancedStats } from "@domino-poker/shared";
+
 import type { AuthService } from "../auth/AuthService.js";
 import type { PlayerStatsService } from "../stats/PlayerStatsService.js";
+import type { StoreService } from "../store/StoreService.js";
 import { applyCors, bearerToken, writeJson } from "./httpUtils.js";
 import { RateLimiter } from "./rateLimiter.js";
 
@@ -10,6 +13,8 @@ import { RateLimiter } from "./rateLimiter.js";
  * komponētu spēlētāja statistiku "Statistika" tabam — lēni ielādēts TIKAI atverot tabu
  * (NE pie katra `/auth/me`). Pieder `PlayerStatsService` (NE auth biznesa loģika).
  * Anonīmie nesaņem (401); statistika ir tikai reģistrētiem.
+ *
+ * `GET /stats/advanced` is sold in the store: 403 `not_owned` for an account that has not bought it.
  */
 export type StatsHandler = (
   request: IncomingMessage,
@@ -19,6 +24,7 @@ export type StatsHandler = (
 export interface StatsRoutesOptions {
   readonly auth: AuthService;
   readonly stats: PlayerStatsService;
+  readonly store: Pick<StoreService, "listOwned">;
   readonly webOrigins: readonly string[];
   readonly clock: () => number;
   readonly dev: boolean;
@@ -26,11 +32,14 @@ export interface StatsRoutesOptions {
 
 export function createStatsHandler(options: StatsRoutesOptions): StatsHandler {
   // Lasīšana ir lēta; dāsns limits uz lietotāju (tikai pret ļaunprātīgu spamu).
-  const limiter = new RateLimiter(120, 60 * 60 * 1000, options.clock);
+  const limiters = {
+    "/stats": new RateLimiter(120, 60 * 60 * 1000, options.clock),
+    "/stats/advanced": new RateLimiter(120, 60 * 60 * 1000, options.clock)
+  };
 
   return async (request, response) => {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
-    if (path !== "/stats") {
+    if (path !== "/stats" && path !== "/stats/advanced") {
       return false;
     }
     applyCors(request, response, options.webOrigins, options.dev);
@@ -52,12 +61,15 @@ export function createStatsHandler(options: StatsRoutesOptions): StatsHandler {
         writeJson(response, 401, { error: "unauthorized" });
         return true;
       }
-      if (!limiter.check(user.id)) {
+      if (!limiters[path].check(user.id)) {
         writeJson(response, 429, { error: "rate_limited" });
         return true;
       }
-      const stats = await options.stats.getStats(user.id);
-      writeJson(response, 200, stats);
+      if (path === "/stats") {
+        writeJson(response, 200, await options.stats.getStats(user.id));
+      } else {
+        await answerAdvanced(response, options, user.id);
+      }
     } catch (error) {
       console.error("[stats] route error:", error);
       if (!response.headersSent) {
@@ -66,4 +78,12 @@ export function createStatsHandler(options: StatsRoutesOptions): StatsHandler {
     }
     return true;
   };
+}
+
+async function answerAdvanced(response: ServerResponse, { store, stats, clock }: StatsRoutesOptions, userId: string): Promise<void> {
+  if (!hasAdvancedStats(await store.listOwned(userId))) {
+    writeJson(response, 403, { error: "not_owned" });
+    return;
+  }
+  writeJson(response, 200, await stats.getAdvanced(userId, clock()));
 }

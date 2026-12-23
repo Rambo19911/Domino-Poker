@@ -25,11 +25,13 @@ import { PasswordField } from "./PasswordField";
 import { StatisticsPanel } from "./StatisticsPanel";
 import type { AuthStatus } from "../../lib/auth/useAuthUser";
 import { emailLocale, type AppStrings, type Locale } from "../../lib/i18n";
+import type { ShopTabId } from "../../lib/store/shopTabs";
 import { shopTexts } from "../../lib/store/texts";
 import type { UsePlayerStore } from "../../lib/store/usePlayerStore";
 import { itemOfTheme, THEME_IDS, themeOfItem } from "../../lib/theme";
 import { Dialog } from "../Dialog";
 import { PlayerCardDialog } from "../profile/PlayerCardDialog";
+import { GrandmasterLab } from "../stats/GrandmasterLab";
 
 type Tab = "login" | "register" | "profile" | "personalization" | "statistics" | "forgot";
 
@@ -50,22 +52,20 @@ export interface AuthDialogProps {
   readonly getToken: () => string | undefined;
   /** What the account has in the store, and wears. */
   readonly store: UsePlayerStore;
-  /** Opens the store where it sells themes. */
-  readonly onOpenStore: () => void;
+  readonly onOpenStore: (tab: ShopTabId) => void;
   /** Why the name cannot change now (the account plays in the cup); absent: it can. */
   readonly usernameLocked?: string | null;
   /** What stands under Domino Poker's statistics in the Statistics tab: another game's numbers, kept apart from them. */
   readonly moreStatistics?: ReactNode;
 }
 
-/** The Statistics tab: Domino Poker's numbers and, under them in one scrolling column, what another game adds. Without that the tab is as it always was. */
-function StatisticsTab({ labels, getToken, more }: { readonly labels: AppStrings; readonly getToken: () => string | undefined; readonly more: ReactNode | undefined }) {
-  const own = <StatisticsPanel labels={labels} getToken={getToken} />;
-  if (more === undefined) return own;
+/** The Statistics tab, one scrolling column: Domino Poker's numbers, the advanced ones, and what another game adds. */
+function StatisticsTab({ labels, locale, getToken, store, onOpenStore, moreStatistics }: Pick<AuthDialogProps, "labels" | "locale" | "getToken" | "store" | "onOpenStore" | "moreStatistics">) {
   return (
     <div className="statsStack">
-      {own}
-      {more}
+      <StatisticsPanel labels={labels} getToken={getToken} />
+      <GrandmasterLab labels={labels} locale={locale} getToken={getToken} store={store} onOpenAdvisor={() => onOpenStore("advisor")} />
+      {moreStatistics}
     </div>
   );
 }
@@ -328,12 +328,12 @@ export function AuthDialog(props: AuthDialogProps) {
           locale={props.locale}
           store={props.store}
           playClick={playClick}
-          onOpenStore={props.onOpenStore}
+          onOpenStore={() => props.onOpenStore("table")}
         />
       ) : null}
 
       {tab === "statistics" && authenticated ? (
-        <StatisticsTab labels={t} getToken={props.getToken} more={props.moreStatistics} />
+        <StatisticsTab {...props} />
       ) : null}
       </div>
     </Dialog>

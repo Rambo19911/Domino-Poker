@@ -128,5 +128,18 @@ export const lt = {
   arenaMoved: "Bosų iššūkiai yra Boss Arena skiltyje",
   arenaOpen: "Atidaryti",
 
-  skip: "Praleisti"
+  skip: "Praleisti",
+
+  labAll: "Visi",
+  labBids: "Jūsų deklaracijos",
+  labBid: "Deklaruota",
+  labPlayed: "Sužaista",
+  labMade: "Įvykdyta",
+  labCollecting: "Dar renkami duomenys",
+  labWeeks: "Pergalių procentas per pastarąsias 12 savaičių",
+  labTwoWeeks: "Žaiskite dvi skirtingas savaites, kad čia matytumėte liniją.",
+  labWeek: "Savaitė",
+  labBots: "Prieš botus",
+  labBotsNote: "1 arba 2 vieta yra pergalė. Partijos prieš bosus skaičiuojamos atskirai nuo lygio „{epic}“.",
+  labBosses: "Bosai"
 } as const satisfies ShopMessages;

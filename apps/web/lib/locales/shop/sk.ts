@@ -128,5 +128,18 @@ export const sk = {
   arenaMoved: "Výzvy bossov nájdete v sekcii Boss Arena",
   arenaOpen: "Otvoriť",
 
-  skip: "Preskočiť"
+  skip: "Preskočiť",
+
+  labAll: "Všetky",
+  labBids: "Vaše hlášky",
+  labBid: "Hláška",
+  labPlayed: "Odohrané",
+  labMade: "Splnené",
+  labCollecting: "Ešte sa zbierajú dáta",
+  labWeeks: "Úspešnosť za posledných 12 týždňov",
+  labTwoWeeks: "Zahrajte si v dvoch rôznych týždňoch, aby sa tu zobrazila krivka.",
+  labWeek: "Týždeň",
+  labBots: "Proti počítačom",
+  labBotsNote: "1. alebo 2. miesto je výhra. Hry proti bossom sa počítajú oddelene od obťažnosti „{epic}“.",
+  labBosses: "Bossovia"
 } as const satisfies ShopMessages;

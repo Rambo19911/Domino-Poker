@@ -128,5 +128,18 @@ export const sv = {
   arenaMoved: "Bossutmaningar finns i Boss Arena",
   arenaOpen: "Öppna",
 
-  skip: "Hoppa över"
+  skip: "Hoppa över",
+
+  labAll: "Alla",
+  labBids: "Dina bud",
+  labBid: "Bud",
+  labPlayed: "Spelade",
+  labMade: "Klarade",
+  labCollecting: "Samlar in mer data",
+  labWeeks: "Vinstandel, senaste 12 veckorna",
+  labTwoWeeks: "Spela under två olika veckor för att se en linje här.",
+  labWeek: "Vecka",
+  labBots: "Mot bottarna",
+  labBotsNote: "1:a eller 2:a plats är en vinst. Bosspartier räknas separat från ”{epic}”.",
+  labBosses: "Bossar"
 } as const satisfies ShopMessages;

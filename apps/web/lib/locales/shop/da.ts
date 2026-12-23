@@ -128,5 +128,18 @@ export const da = {
   arenaMoved: "Bossudfordringer findes i Boss Arena",
   arenaOpen: "Åbn",
 
-  skip: "Spring over"
+  skip: "Spring over",
+
+  labAll: "Alle",
+  labBids: "Dine meldinger",
+  labBid: "Melding",
+  labPlayed: "Spillet",
+  labMade: "Ramt",
+  labCollecting: "Samler stadig data",
+  labWeeks: "Vinderprocent, seneste 12 uger",
+  labTwoWeeks: "Spil i to forskellige uger for at se en kurve her.",
+  labWeek: "Uge",
+  labBots: "Mod bots",
+  labBotsNote: "1. eller 2. plads er en sejr. Boss-spil tælles separat fra »{epic}«.",
+  labBosses: "Bosser"
 } as const satisfies ShopMessages;

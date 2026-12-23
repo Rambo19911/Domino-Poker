@@ -127,5 +127,18 @@ export const en = {
   arenaMoved: "Boss challenges are in the Boss Arena",
   arenaOpen: "Open",
 
-  skip: "Skip"
+  skip: "Skip",
+
+  labAll: "All",
+  labBids: "Your bids",
+  labBid: "Bid",
+  labPlayed: "Played",
+  labMade: "Made",
+  labCollecting: "Still collecting",
+  labWeeks: "Win rate, last 12 weeks",
+  labTwoWeeks: "Play in two different weeks to see a line here.",
+  labWeek: "Week",
+  labBots: "Against the bots",
+  labBotsNote: "1st or 2nd place is a win. Boss games are counted apart from {epic}.",
+  labBosses: "Bosses"
 } as const;

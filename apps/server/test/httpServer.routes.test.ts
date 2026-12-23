@@ -13,6 +13,7 @@ import { createWeeklyTaskHandler } from "../src/http/weeklyTaskRoutes.js";
 import { createHealthHttpServer, type HealthHttpServerOptions } from "../src/httpServer.js";
 import { PlayerStatsService } from "../src/stats/PlayerStatsService.js";
 import { SqliteStorage } from "../src/storage/SqliteStorage.js";
+import { StoreService } from "../src/store/StoreService.js";
 import { WalletService } from "../src/wallet/WalletService.js";
 import { WeeklyTaskService } from "../src/weekly/WeeklyTaskService.js";
 
@@ -231,7 +232,7 @@ describe("API routing with the real handlers whose order the comments named", ()
           dev,
           trustProxy: false
         }),
-        stats: createStatsHandler({ auth, stats: new PlayerStatsService({ store: storage }), webOrigins, clock, dev }),
+        stats: createStatsHandler({ auth, stats: new PlayerStatsService({ store: storage }), store: new StoreService(wallet), webOrigins, clock, dev }),
         daily: createDailyTaskHandler({
           auth,
           daily: new DailyTaskService({ stats: storage, wallet, clock, launchEpochMs: 0 }),

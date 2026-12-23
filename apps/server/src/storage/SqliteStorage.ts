@@ -88,10 +88,15 @@ import { newPublicKey, storedPublicKey } from "./publicKey.js";
 import {
   assertValidGameResult,
   countBids,
+  resultsByWeekSql,
+  rowToWeekResults,
+  type BidStatsRow,
   type GameDifficulty,
   type GameResultRecord,
   type GameStatsAggregateRow,
-  type PlayerStatsStore
+  type PlayerStatsStore,
+  type WeekResultsDbRow,
+  type WeekResultsRow
 } from "./PlayerStatsStore.js";
 import { buildMigrations } from "./schema.js";
 
@@ -1331,6 +1336,16 @@ export class SqliteStorage
       bidExceeded: Number(row.bid_exceeded),
       bidMissed: Number(row.bid_missed)
     }));
+  }
+
+  async getResultsByWeek(userId: string, firstWeek: number): Promise<readonly WeekResultsRow[]> {
+    const rows = this.db.prepare(resultsByWeekSql("?")).all(userId, firstWeek) as unknown as WeekResultsDbRow[];
+    return rows.map(rowToWeekResults);
+  }
+
+  async getBidStats(userId: string): Promise<readonly BidStatsRow[]> {
+    const rows = this.db.prepare(`SELECT mode, bid, played, made FROM player_bid_stats WHERE user_id = ?`).all(userId);
+    return rows.map((row) => ({ ...row }) as unknown as BidStatsRow);
   }
 
   async getGameResultOwner(id: string): Promise<string | undefined> {

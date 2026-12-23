@@ -230,3 +230,8 @@ export function sageLevel(bought: readonly string[]): 0 | (typeof SAGE_LEVELS)[n
 export function hintsPerRound(bought: readonly string[]): number {
   return Math.min(sageLevel(bought), MAX_HINTS_PER_ROUND);
 }
+
+/** Whether the player may see the advanced statistics: they come with the last level of the Sage. */
+export function hasAdvancedStats(bought: readonly string[]): boolean {
+  return sageLevel(bought) === 5;
+}

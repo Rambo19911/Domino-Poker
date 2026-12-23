@@ -128,5 +128,18 @@ export const lv = {
   arenaMoved: "Bosu izaicinājumi ir sadaļā Boss Arena",
   arenaOpen: "Atvērt",
 
-  skip: "Izlaist"
+  skip: "Izlaist",
+
+  labAll: "Visas",
+  labBids: "Tavi solījumi",
+  labBid: "Solījums",
+  labPlayed: "Spēlēts",
+  labMade: "Izpildīts",
+  labCollecting: "Vēl krājas",
+  labWeeks: "Uzvaru % pēdējās 12 nedēļās",
+  labTwoWeeks: "Uzspēlē divās dažādās nedēļās, lai šeit redzētu līniju.",
+  labWeek: "Nedēļa",
+  labBots: "Pret botiem",
+  labBotsNote: "1. vai 2. vieta ir uzvara. Spēles pret bosiem tiek skaitītas atsevišķi no {epic}.",
+  labBosses: "Bosi"
 } as const satisfies ShopMessages;

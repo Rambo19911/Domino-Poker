@@ -402,6 +402,54 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await storage.getPlayerGameStats("user-1")).toEqual([]);
       });
 
+      describe("what the advanced statistics are made of", () => {
+        const DAY = 24 * 60 * 60 * 1000;
+        const SINCE = Date.UTC(2026, 11, 28);
+        const game = {
+          userId: "user-1", mode: "sp" as const, difficulty: "epic" as const,
+          placement: 1, roundCount: 2, bidMet: 1, bidExceeded: 0, bidMissed: 1,
+          rounds: [{ bid: 3, made: true }, { bid: 0, made: false }]
+        };
+
+        it("counts games and wins by kind and week, and everything before the first week together", async () => {
+          expect(await storage.createUser(makeUser({ id: "user-2", username: "Other", usernameNorm: "other" }))).toBe("created");
+          for (const [id, change] of Object.entries({
+            before: { completedAt: SINCE - 1 },
+            "long before": { completedAt: 5, placement: 2 },
+            "first moment": { completedAt: SINCE },
+            "last moment": { completedAt: SINCE + 7 * DAY - 1, placement: 3 },
+            next: { completedAt: SINCE + 7 * DAY, placement: 2 },
+            boss: { completedAt: SINCE + 7 * DAY, variant: "weekly_bosses" as const },
+            other: { completedAt: SINCE, userId: "user-2" }
+          })) {
+            await storage.recordGameResult({ ...game, id, ...change });
+          }
+          const { difficulty: _difficulty, ...mp } = game;
+          await storage.recordGameResult({ ...mp, id: "mp", mode: "mp", completedAt: SINCE + 8 * DAY, placement: 4 });
+
+          const rows = await storage.getResultsByWeek("user-1", SINCE);
+          const byKind = (row: (typeof rows)[number]): string => `${row.mode} ${row.difficulty} ${row.variant} ${row.week}: ${row.wins}/${row.games}`;
+          expect(rows.map(byKind).sort()).toEqual([
+            "mp null null 1: 0/1",
+            "sp epic null 0: 1/2",
+            "sp epic null 1: 1/1",
+            "sp epic null null: 2/2",
+            "sp epic weekly_bosses 1: 1/1"
+          ]);
+        });
+
+        it("reads the account's own bids", async () => {
+          expect(await storage.getBidStats("user-1")).toEqual([]);
+          await storage.recordGameResult({ ...game, id: "a", completedAt: 1 });
+          await storage.recordGameResult({ ...game, id: "b", completedAt: 2 });
+          expect([...(await storage.getBidStats("user-1"))].sort((a, b) => a.bid - b.bid)).toEqual([
+            { mode: "sp", bid: 0, played: 2, made: 0 },
+            { mode: "sp", bid: 3, played: 2, made: 2 }
+          ]);
+          expect(await storage.getBidStats("user-2")).toEqual([]);
+        });
+      });
+
       describe("the bids of a game", () => {
         const bidStats = () => query(`SELECT user_id, mode, bid, played, made FROM player_bid_stats ORDER BY mode, bid`);
         const game = {

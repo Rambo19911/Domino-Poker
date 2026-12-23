@@ -692,11 +692,12 @@ const server = createHealthHttpServer({
       dev: config.nodeEnv !== "production",
       trustProxy: config.trustProxy
     }),
-    ...(authService && playerStats
+    ...(authService && playerStats && store
       ? [
           createStatsHandler({
             auth: authService,
             stats: playerStats,
+            store,
             webOrigins: config.webOrigins,
             clock,
             dev: config.nodeEnv !== "production"

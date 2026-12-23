@@ -128,5 +128,18 @@ export const fr = {
   arenaMoved: "Les défis de boss sont dans la Boss Arena",
   arenaOpen: "Ouvrir",
 
-  skip: "Passer"
+  skip: "Passer",
+
+  labAll: "Tout",
+  labBids: "Vos annonces",
+  labBid: "Annonce",
+  labPlayed: "Jouées",
+  labMade: "Réussies",
+  labCollecting: "Collecte en cours",
+  labWeeks: "Taux de victoire, 12 dernières semaines",
+  labTwoWeeks: "Jouez sur deux semaines différentes pour voir une courbe ici.",
+  labWeek: "Semaine",
+  labBots: "Contre les bots",
+  labBotsNote: "La 1re ou 2e place vaut une victoire. Les parties contre les boss sont comptées séparément de la difficulté « {epic} ».",
+  labBosses: "Boss"
 } as const satisfies ShopMessages;

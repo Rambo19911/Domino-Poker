@@ -56,6 +56,26 @@
 .authDialog .settingsTab[aria-selected="false"]:hover {
   color: var(--text-primary);
 }
+/* A phone: the three tabs stand on one line beside the way out, which lies over their row.
+   They share what room their names leave, so a long name takes it from the padding. */
+@media (max-width: 480px) {
+  .authDialogAuthenticated .settingsTabs {
+    flex-wrap: nowrap;
+    gap: 2px;
+    padding-right: 38px;
+  }
+  .authDialogAuthenticated .settingsTab {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 7px 3px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 374px) {
+  .authDialogAuthenticated .settingsTab {
+    font-size: 14px;
+  }
+}
 .authForm {
   display: flex;
   flex-direction: column;
@@ -484,4 +504,336 @@
 }
 .statsPlaceEmpty {
   grid-column: 2 / 4;
+}
+
+/* ---- The advanced statistics (components/stats), under the free ones ---- */
+/* As dark as the store's window and a player's card: small numbers and a thin line are read here. */
+.authDialog.glass:has(.lab) {
+  background-color: rgb(11 18 16 / 0.91);
+}
+
+.lab {
+  --lab-text: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgb(var(--border-rgb) / 0.4);
+  font-size: var(--lab-text);
+}
+
+.labName {
+  margin: 0;
+  color: var(--primary);
+  font-size: 17px;
+  font-weight: var(--weight-medium);
+}
+
+.labOffer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 44px;
+  padding: 12px 14px;
+  border: 1px solid rgb(var(--primary-rgb) / 0.35);
+  border-radius: var(--radius-md);
+  background: rgb(var(--primary-rgb) / 0.06);
+  color: var(--text-primary);
+  font: inherit;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.labOffer:hover {
+  background: rgb(var(--primary-rgb) / 0.12);
+}
+
+.lab button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.labFailed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.labFailed p {
+  margin: 0;
+}
+
+/* One of three, side by side; a long name breaks inside its own part. */
+.labScopes {
+  display: flex;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: rgb(var(--text-primary-rgb) / 0.08);
+}
+
+.labScopes button {
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.labScopes button[aria-pressed="true"] {
+  background: rgb(var(--primary-rgb) / 0.2);
+  color: var(--primary);
+}
+
+/* The chart's table for screen readers is out of the flow, and must scroll with the part all the same. */
+.labPart {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.labHeading {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: var(--weight-medium);
+}
+
+.labNote {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+/* Both tables on the same columns, so that their numbers and bars stand under each other. */
+.labTable {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+
+.labTable th,
+.labTable td {
+  height: 28px;
+  padding: 0;
+  font-weight: var(--weight-regular);
+  text-align: left;
+}
+
+.labColName {
+  width: 28%;
+}
+
+.labColCount {
+  width: 23%;
+}
+
+.labColPercent {
+  width: 20%;
+}
+
+/* The counts end on one edge; the percentages, their heading and what stands in their place begin on one. */
+.labTable tr > :nth-child(2) {
+  text-align: right;
+}
+
+.labTable tr > :nth-child(3) {
+  padding-left: 18px;
+}
+
+.labTable thead th {
+  color: var(--text-secondary);
+  line-height: 1.25;
+  vertical-align: bottom;
+  padding-bottom: 5px;
+}
+
+.labTable tbody tr {
+  border-top: 1px solid rgb(var(--text-primary-rgb) / 0.1);
+}
+
+.labTable [data-untold] {
+  color: var(--text-secondary);
+}
+
+/* A lighter step of the mark shows how far 100 % is. */
+.labBar {
+  display: block;
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: rgb(var(--primary-rgb) / 0.16);
+}
+
+.labBar span {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--primary);
+}
+
+.labReadout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+  min-height: 28px;
+  margin: 0;
+}
+
+.labReadout strong {
+  font-size: 20px;
+  font-weight: var(--weight-medium);
+}
+
+.labReadout span:last-child {
+  color: var(--text-secondary);
+}
+
+.labChart {
+  display: flex;
+  gap: 10px;
+}
+
+.labScale {
+  position: relative;
+  flex: 0 0 2.9em;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.labScale span {
+  position: absolute;
+  right: 0;
+  line-height: 1;
+  transform: translateY(-50%);
+}
+
+.labPlot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.labPlot svg {
+  display: block;
+  overflow: visible;
+}
+
+.labGrid,
+.labPointer {
+  stroke: rgb(var(--text-primary-rgb) / 0.16);
+  stroke-width: 1;
+}
+
+.labPointer {
+  stroke: rgb(var(--text-primary-rgb) / 0.45);
+}
+
+.labLine {
+  stroke: var(--primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* To or from a week of one or two games, which must not shout. */
+.labLine[data-few] {
+  stroke-width: 1;
+}
+
+/* The ring around a point is the window's own colour: it keeps the point apart from the line. */
+.labDot {
+  r: 4px;
+  fill: var(--primary);
+  stroke: var(--overlay);
+  stroke-width: 2;
+}
+
+.labDot[data-latest] {
+  r: 5px;
+  fill: var(--text-primary);
+}
+
+/* From one or two games: hollow. */
+.labDot[data-few] {
+  r: 3.5px;
+  fill: var(--overlay);
+  stroke: var(--primary);
+  stroke-width: 1.5;
+}
+
+.labDot[data-few][data-latest] {
+  stroke: var(--text-primary);
+}
+
+.labDot[data-picked] {
+  r: 6px;
+}
+
+/* Every week is a strip as high as the drawing: a finger need not find the point. */
+.labWeeks {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  height: 148px;
+}
+
+.labWeeks button {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: pointer;
+}
+
+.lab .labWeeks button:focus-visible {
+  outline-offset: -2px;
+}
+
+.labDates {
+  position: relative;
+  height: 1.6em;
+  color: var(--text-secondary);
+}
+
+.labDates span {
+  position: absolute;
+  line-height: 1.6;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* The last week is too near the edge to have its date under its middle. */
+.labDates span:last-child {
+  right: 0;
+  transform: none;
+}
+
+.labKey {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+/* The window is drawn at 82 % here. */
+@media (max-width: 480px) {
+  .lab {
+    --lab-text: 15px;
+  }
+  .labName {
+    font-size: 19px;
+  }
+  .labHeading {
+    font-size: 17px;
+  }
 }

@@ -1,4 +1,4 @@
-import type { SpVariant } from "@domino-poker/shared";
+import type { AdvancedStats, SpVariant } from "@domino-poker/shared";
 
 import type {
   GameDifficulty,
@@ -6,6 +6,7 @@ import type {
   PlayedRound,
   PlayerStatsStore
 } from "../storage/PlayerStatsStore.js";
+import { advancedStats, firstStatsWeek } from "./advancedStats.js";
 
 /**
  * Padziļinātās spēlētāja statistikas lietišķais serviss (sk.
@@ -57,18 +58,15 @@ export interface RecordSpGameInput {
   readonly rounds?: readonly PlayedRound[] | undefined;
 }
 
-export class PlayerStatsService {
-  private readonly store: Pick<
-    PlayerStatsStore,
-    "recordGameResult" | "getPlayerGameStats" | "getGameResultOwner"
-  >;
+type StatsStore = Pick<
+  PlayerStatsStore,
+  "recordGameResult" | "getPlayerGameStats" | "getGameResultOwner" | "getResultsByWeek" | "getBidStats"
+>;
 
-  constructor(options: {
-    readonly store: Pick<
-      PlayerStatsStore,
-      "recordGameResult" | "getPlayerGameStats" | "getGameResultOwner"
-    >;
-  }) {
+export class PlayerStatsService {
+  private readonly store: StatsStore;
+
+  constructor(options: { readonly store: StatsStore }) {
     this.store = options.store;
   }
 
@@ -129,6 +127,13 @@ export class PlayerStatsService {
       }
     }
     return { bidAccuracy, spByDifficulty, mpPlacement };
+  }
+
+  /** Whether the player may see it is the caller's to ask (`hasAdvancedStats`). */
+  async getAdvanced(userId: string, now: number): Promise<AdvancedStats> {
+    const firstWeek = firstStatsWeek(now);
+    const [bids, results] = await Promise.all([this.store.getBidStats(userId), this.store.getResultsByWeek(userId, firstWeek)]);
+    return advancedStats(bids, results, firstWeek);
   }
 
   /**

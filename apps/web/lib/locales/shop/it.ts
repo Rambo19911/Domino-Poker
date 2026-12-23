@@ -128,5 +128,18 @@ export const it = {
   arenaMoved: "Le sfide contro i boss sono nella Boss Arena",
   arenaOpen: "Apri",
 
-  skip: "Salta"
+  skip: "Salta",
+
+  labAll: "Tutte",
+  labBids: "Le tue dichiarazioni",
+  labBid: "Dichiarate",
+  labPlayed: "Giocate",
+  labMade: "Rispettate",
+  labCollecting: "Raccolta dati in corso",
+  labWeeks: "Percentuale di vittorie, ultime 12 settimane",
+  labTwoWeeks: "Gioca in due settimane diverse per vedere il grafico qui.",
+  labWeek: "Settimana",
+  labBots: "Contro i bot",
+  labBotsNote: "Il 1° o 2° posto vale come vittoria. Le partite contro i boss sono contate a parte rispetto a «{epic}».",
+  labBosses: "Boss"
 } as const satisfies ShopMessages;

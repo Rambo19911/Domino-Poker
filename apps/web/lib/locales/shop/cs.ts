@@ -128,5 +128,18 @@ export const cs = {
   arenaMoved: "Výzvy proti bossům jsou v sekci Boss Arena",
   arenaOpen: "Otevřít",
 
-  skip: "Přeskočit"
+  skip: "Přeskočit",
+
+  labAll: "Vše",
+  labBids: "Vaše sázky",
+  labBid: "Sázka",
+  labPlayed: "Odehráno",
+  labMade: "Splněno",
+  labCollecting: "Zatím se sbírají data",
+  labWeeks: "Úspěšnost za posledních 12 týdnů",
+  labTwoWeeks: "Zahrajte si ve dvou různých týdnech, aby se zde zobrazila křivka.",
+  labWeek: "Týden",
+  labBots: "Proti botům",
+  labBotsNote: "1. nebo 2. místo je výhra. Hry proti bossům se počítají odděleně od obtížnosti „{epic}“.",
+  labBosses: "Bossové"
 } as const satisfies ShopMessages;

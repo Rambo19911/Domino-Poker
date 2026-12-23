@@ -13,6 +13,7 @@ export * from "./rewards.js";
 export * from "./loadout.js";
 export * from "./publicProfile.js";
 export * from "./matchReview.js";
+export * from "./advancedStats.js";
 export * from "./botLooks.js";
 export * from "./lightning.js";
 // Weekly Cup rules. Kept under one name because its domain words (Stage, Seat,

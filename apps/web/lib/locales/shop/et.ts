@@ -128,5 +128,18 @@ export const et = {
   arenaMoved: "Bossiväljakutsed on jaotises Boss Arena",
   arenaOpen: "Ava",
 
-  skip: "Jäta vahele"
+  skip: "Jäta vahele",
+
+  labAll: "Kõik",
+  labBids: "Sinu pakkumised",
+  labBid: "Pakkumine",
+  labPlayed: "Mängitud",
+  labMade: "Täidetud",
+  labCollecting: "Andmeid kogutakse veel",
+  labWeeks: "Võiduprotsent, viimased 12 nädalat",
+  labTwoWeeks: "Mängi kahel eri nädalal, et näha siin joont.",
+  labWeek: "Nädal",
+  labBots: "Botide vastu",
+  labBotsNote: "1. või 2. koht on võit. Bossimänge arvestatakse tasemest „{epic}“ eraldi.",
+  labBosses: "Bossid"
 } as const satisfies ShopMessages;

@@ -128,5 +128,18 @@ export const hu = {
   arenaMoved: "A boss-kihívások itt találhatók: Boss Arena",
   arenaOpen: "Megnyitás",
 
-  skip: "Kihagyás"
+  skip: "Kihagyás",
+
+  labAll: "Összes",
+  labBids: "Bemondásaid",
+  labBid: "Bemondás",
+  labPlayed: "Lejátszva",
+  labMade: "Teljesítve",
+  labCollecting: "Még gyűlik",
+  labWeeks: "Nyerési arány az elmúlt 12 hétben",
+  labTwoWeeks: "Játssz két különböző héten, hogy itt megjelenjen a vonal.",
+  labWeek: "Hét",
+  labBots: "Gépek ellen",
+  labBotsNote: "Az 1. vagy 2. hely győzelemnek számít. A főellenfelek elleni játszmákat az „{epic}” szinttől külön számoljuk.",
+  labBosses: "Főellenfelek"
 } as const satisfies ShopMessages;

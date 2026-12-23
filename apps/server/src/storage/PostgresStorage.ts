@@ -69,10 +69,15 @@ import { newPublicKey, storedPublicKey } from "./publicKey.js";
 import {
   assertValidGameResult,
   countBids,
+  resultsByWeekSql,
+  rowToWeekResults,
+  type BidStatsRow,
   type GameDifficulty,
   type GameResultRecord,
   type GameStatsAggregateRow,
-  type PlayerStatsStore
+  type PlayerStatsStore,
+  type WeekResultsDbRow,
+  type WeekResultsRow
 } from "./PlayerStatsStore.js";
 import { runMigrations } from "./migrations.js";
 import type { RoomLeaseRecord, RoomLeaseRequest, RoomLeaseStore } from "./RoomLeaseStore.js";
@@ -1454,6 +1459,16 @@ export class PostgresStorage
       bidExceeded: Number(row.bid_exceeded),
       bidMissed: Number(row.bid_missed)
     }));
+  }
+
+  async getResultsByWeek(userId: string, firstWeek: number): Promise<readonly WeekResultsRow[]> {
+    const result = await this.pool.query<WeekResultsDbRow>(resultsByWeekSql("$"), [userId, firstWeek]);
+    return result.rows.map(rowToWeekResults);
+  }
+
+  async getBidStats(userId: string): Promise<readonly BidStatsRow[]> {
+    const result = await this.pool.query<BidStatsRow>(`SELECT mode, bid, played, made FROM player_bid_stats WHERE user_id = $1`, [userId]);
+    return result.rows;
   }
 
   async getGameResultOwner(id: string): Promise<string | undefined> {

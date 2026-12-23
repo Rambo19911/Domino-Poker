@@ -422,7 +422,7 @@ export function LobbyScreen({
             uploadAvatar={auth.uploadAvatar}
             getToken={auth.getToken}
             store={store}
-            onOpenStore={() => openDialog("store", "table")}
+            onOpenStore={(tab) => openDialog("store", tab)}
             usernameLocked={frozenName(cup, locale)}
             moreStatistics={moreStatistics}
             playClick={() => audio.play("uiClick")}

@@ -128,5 +128,18 @@ export const pl = {
   arenaMoved: "Wyzwania bossów znajdziesz w Boss Arena",
   arenaOpen: "Otwórz",
 
-  skip: "Pomiń"
+  skip: "Pomiń",
+
+  labAll: "Wszystkie",
+  labBids: "Twoje deklaracje",
+  labBid: "Deklaracja",
+  labPlayed: "Rozegrane",
+  labMade: "Trafione",
+  labCollecting: "Wciąż zbieramy dane",
+  labWeeks: "Odsetek wygranych, ostatnie 12 tygodni",
+  labTwoWeeks: "Zagraj w dwóch różnych tygodniach, aby zobaczyć tu linię wykresu.",
+  labWeek: "Tydzień",
+  labBots: "Przeciwko botom",
+  labBotsNote: "1. lub 2. miejsce to wygrana. Gry z bossami są liczone oddzielnie od poziomu „{epic}”.",
+  labBosses: "Bossowie"
 } as const satisfies ShopMessages;

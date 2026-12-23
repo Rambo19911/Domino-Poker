@@ -18,7 +18,7 @@ const SAME_WORD: Partial<Record<Locale, readonly string[]>> = {
   no: ["Standard"],
   da: ["Standard"],
   it: ["Standard"],
-  nl: ["Banners", "Stickers"],
+  nl: ["Banners", "Stickers", "Week"],
   pl: ["Standard"],
   ro: ["Standard"],
   pt: ["Banners"]

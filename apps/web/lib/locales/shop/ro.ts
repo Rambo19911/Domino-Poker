@@ -128,5 +128,18 @@ export const ro = {
   arenaMoved: "Provocările cu boși sunt în Boss Arena",
   arenaOpen: "Deschide",
 
-  skip: "Omite"
+  skip: "Omite",
+
+  labAll: "Toate",
+  labBids: "Anunțurile tale",
+  labBid: "Anunț",
+  labPlayed: "Jucate",
+  labMade: "Reușite",
+  labCollecting: "Încă se adună date",
+  labWeeks: "Rata de victorii, ultimele 12 săptămâni",
+  labTwoWeeks: "Joacă în două săptămâni diferite ca să vezi o linie aici.",
+  labWeek: "Săptămâna",
+  labBots: "Împotriva boților",
+  labBotsNote: "Locul 1 sau 2 înseamnă victorie. Partidele cu boși sunt contorizate separat de {epic}.",
+  labBosses: "Boși"
 } as const satisfies ShopMessages;

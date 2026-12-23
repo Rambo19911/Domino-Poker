@@ -128,5 +128,18 @@ export const fi = {
   arenaMoved: "Pomohaasteet löytyvät osiosta Boss Arena",
   arenaOpen: "Avaa",
 
-  skip: "Ohita"
+  skip: "Ohita",
+
+  labAll: "Kaikki",
+  labBids: "Huutosi",
+  labBid: "Huuto",
+  labPlayed: "Pelattu",
+  labMade: "Onnistui",
+  labCollecting: "Tietoja kerätään vielä",
+  labWeeks: "Voittoprosentti, viimeiset 12 viikkoa",
+  labTwoWeeks: "Pelaa kahdella eri viikolla nähdäksesi käyrän tässä.",
+  labWeek: "Viikko",
+  labBots: "Botteja vastaan",
+  labBotsNote: "1. tai 2. sija on voitto. Pomopelit lasketaan erillään {epic}-tasosta.",
+  labBosses: "Pomot"
 } as const satisfies ShopMessages;

@@ -128,5 +128,18 @@ export const pt = {
   arenaMoved: "Os desafios de chefes estão na Boss Arena",
   arenaOpen: "Abrir",
 
-  skip: "Saltar"
+  skip: "Saltar",
+
+  labAll: "Todas",
+  labBids: "As tuas apostas",
+  labBid: "Aposta",
+  labPlayed: "Jogadas",
+  labMade: "Cumpridas",
+  labCollecting: "Ainda a recolher dados",
+  labWeeks: "Taxa de vitórias, últimas 12 semanas",
+  labTwoWeeks: "Joga em duas semanas diferentes para ver uma linha aqui.",
+  labWeek: "Semana",
+  labBots: "Contra os bots",
+  labBotsNote: "1.º ou 2.º lugar é vitória. As partidas contra chefes contam à parte de «{epic}».",
+  labBosses: "Chefes"
 } as const satisfies ShopMessages;

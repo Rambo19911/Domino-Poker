@@ -128,5 +128,18 @@ export const es = {
   arenaMoved: "Los desafíos de jefes están en Boss Arena",
   arenaOpen: "Abrir",
 
-  skip: "Omitir"
+  skip: "Omitir",
+
+  labAll: "Todas",
+  labBids: "Tus anuncios",
+  labBid: "Anuncio",
+  labPlayed: "Jugadas",
+  labMade: "Aciertos",
+  labCollecting: "Recopilando datos",
+  labWeeks: "Porcentaje de victorias, últimas 12 semanas",
+  labTwoWeeks: "Juega en dos semanas distintas para ver una línea aquí.",
+  labWeek: "Semana",
+  labBots: "Contra los bots",
+  labBotsNote: "Quedar 1.º o 2.º es una victoria. Las partidas contra jefes se cuentan aparte de «{epic}».",
+  labBosses: "Jefes"
 } as const satisfies ShopMessages;

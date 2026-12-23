@@ -128,5 +128,18 @@ export const uk = {
   arenaMoved: "Випробування босів — у Boss Arena",
   arenaOpen: "Відкрити",
 
-  skip: "Пропустити"
+  skip: "Пропустити",
+
+  labAll: "Усі",
+  labBids: "Ваші заявки",
+  labBid: "Заявка",
+  labPlayed: "Зіграно",
+  labMade: "Виконано",
+  labCollecting: "Дані ще збираються",
+  labWeeks: "Відсоток перемог за останні 12 тижнів",
+  labTwoWeeks: "Зіграйте в два різні тижні, щоб побачити тут графік.",
+  labWeek: "Тиждень",
+  labBots: "Проти ботів",
+  labBotsNote: "1-ше або 2-ге місце — перемога. Партії проти босів враховуються окремо від складності «{epic}».",
+  labBosses: "Боси"
 } as const satisfies ShopMessages;
