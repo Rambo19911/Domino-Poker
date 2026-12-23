@@ -85,6 +85,14 @@ export interface CupModel {
   /** As the server reports them: the pool and the prizes are never computed here. */
   readonly prizePool: number;
   readonly prizes: readonly CupPrize[];
+  /** What the pool is made of beside the guarantee; `patrons` null when nothing was given. Together they are the pool. */
+  readonly paidIn: { readonly fees: number; readonly patrons: number | null };
+  /** Who gave to the prizes; null while nobody did. */
+  readonly patrons: cup.TopPatrons | null;
+  /** The cup still takes coins for its prizes. */
+  readonly takesDonations: boolean;
+  /** What the one who looks gave to it; null when nothing. */
+  readonly donated: number | null;
   /** Why the cup was cancelled; null if it was not, or for a reason this client has no words for. */
   readonly cancelReason: cup.CupCancelReason | null;
   /** Accounts that hold a place. */
@@ -149,6 +157,10 @@ export function cupModel(view: cup.CupView, played: cup.PlayedCup | null = null)
     guarantee: summary.guarantee,
     prizePool: summary.prizePool,
     prizes: summary.prizes.map((amount, index) => ({ place: index + 1, weight: prizeWeights[index] ?? 0, amount })),
+    paidIn: paidIn(summary),
+    patrons: summary.patrons ?? null,
+    takesDonations: takesDonations(phase, view.me),
+    donated: view.me?.donated ?? null,
     cancelReason: knownReason(summary.cancelReason),
     entries: summary.entries,
     checkedIn: phase === "registration" ? null : summary.checkedIn,
@@ -163,6 +175,19 @@ export function cupModel(view: cup.CupView, played: cup.PlayedCup | null = null)
     lastCup: view.last === undefined ? null : lastCup(view.last, view.me?.last),
     nameFrozen: view.me?.entry != null && cup.nameFrozen(summary.state, view.me.entry.state)
   };
+}
+
+/** The fees are what is left of the pool, so that the parts always come to the number over them. */
+function paidIn({ prizePool, guarantee, donated }: cup.CupSummary): CupModel["paidIn"] {
+  const patrons = donated === undefined ? null : cup.intoFund(cup.donationAmount(donated));
+  return { fees: prizePool - guarantee - (patrons ?? 0), patrons };
+}
+
+/** Too few coins is no reason to hide it: how many are missing is told where the amounts are. An older server knows no donations. */
+function takesDonations(phase: cup.CupPhase, me: cup.CupAccountView | undefined): boolean {
+  if (phase !== "registration" && phase !== "check_in") return false;
+  const donate = me?.actions.donate;
+  return me === undefined || (donate !== undefined && (donate.allowed || donate.reason === "CUP_INSUFFICIENT_COINS"));
 }
 
 /** ISO week of a cup, from its id. */

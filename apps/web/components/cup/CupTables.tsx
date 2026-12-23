@@ -14,6 +14,7 @@ import type { CupTexts } from "../../lib/cup/texts";
 import { formatNumber } from "../../lib/text/format";
 
 import { CupPlayerAvatar, GoneAvatar } from "./CupPlayerAvatar";
+import { PatronBadge } from "./PatronBadge";
 import { opener, TableCard, watchReason } from "./CupTableCard";
 
 export interface CupTablesProps {
@@ -326,6 +327,7 @@ function Race({
               <span className="cupRacePlace">{line.place}</span>
               {"gone" in line.row ? <GoneAvatar size={22} /> : <CupPlayerAvatar player={line.row} size={22} own={line.mine} />}
               <span className="cupRaceName">{line.row.n}</span>
+              {"gone" in line.row || !line.row.patron ? null : <PatronBadge localeCode={f.locale} />}
               {"gone" in line.row ? null : (
                 <span className="cupRaceTable" data-live={line.row.live || undefined}>
                   T{line.row.t}

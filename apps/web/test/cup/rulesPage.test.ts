@@ -72,7 +72,7 @@ describe("the Weekly Cup's public page", () => {
   it("says when it starts, what is played for and how one joins: the day, the hour and the zone of the schedule, the cup's guarantee and its fee", () => {
     expect(cupRulesPage("en", NOW).facts).toEqual([
       ["Starts every week", "Saturday 10:00 (Eastern European Time)"],
-      ["Prize pool", "200,000 guaranteed, plus every entry fee of 20,000."],
+      ["Prize pool", "200,000 guaranteed, plus every entry fee of 20,000 and half of what patrons give."],
       ["Join this week's challenge", "Log in to register. The entry fee is 20,000."]
     ]);
     expect(cupRulesPage("lv", NOW).facts[0]).toEqual(["Sākas katru nedēļu", "sestdiena, 10:00 (Austrumeiropas laiks)"]);
@@ -102,7 +102,7 @@ describe("the Weekly Cup's public page", () => {
     const other: CupPageTerms = { entryFee: 7_500, guarantee: 91_000, schedule: { weekday: 3, hour: 18, minute: 45, timeZone: "Europe/Paris" } };
     expect(cupRulesPage("en", NOW, other).facts).toEqual([
       ["Starts every week", "Wednesday 18:45 (Central European Time)"],
-      ["Prize pool", "91,000 guaranteed, plus every entry fee of 7,500."],
+      ["Prize pool", "91,000 guaranteed, plus every entry fee of 7,500 and half of what patrons give."],
       ["Join this week's challenge", "Log in to register. The entry fee is 7,500."]
     ]);
     expect(read("en", other)).toContain("The entry fee of 7,500 is taken when you register.");

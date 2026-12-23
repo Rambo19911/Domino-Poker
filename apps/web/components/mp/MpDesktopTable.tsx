@@ -20,6 +20,7 @@ import type { TableEmblem } from "../../lib/store/tableEmblem";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { AudioControls, VolumeIcon, VolumeOffIcon } from "../AudioControls";
 import { CoinGif } from "../CoinGif";
+import { PatronBadge } from "../cup/PatronBadge";
 import { DominoTileView } from "../DominoTileView";
 import { FlockText } from "../FlockText";
 import { ExitIcon } from "../GameDialogs";
@@ -473,6 +474,7 @@ function MpInfoPanel({
               <span className={`turnMarker ${isActive ? "active" : ""}`} aria-hidden="true" />
               <PlayerName as="div" variant="compact" loadout={seat.loadout} className={`scorePlayerName ${isActive ? "current" : ""}`}>
                 <span>{seatLabel(seat.displayId, seat.isAI, seat.gameSeatIndex, t)}</span>
+                {seat.patron ? <PatronBadge localeCode={t.localeCode} /> : null}
               </PlayerName>
               <div className="tricksBidCell">{bidText}</div>
               <div className="scoreCell">{seat.totalScore}</div>

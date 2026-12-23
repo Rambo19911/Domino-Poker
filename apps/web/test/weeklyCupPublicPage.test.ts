@@ -136,7 +136,7 @@ describe("the Weekly Cup's public page, in a build with the cup on", () => {
     const guarantee = CONFIG.guarantee.toLocaleString("en-GB");
     expect(factsOf(main).slice(0, 3)).toEqual([
       ["Starts every week", "Saturday 10:00 (Eastern European Time)"],
-      ["Prize pool", `${guarantee} guaranteed, plus every entry fee of ${fee}.`],
+      ["Prize pool", `${guarantee} guaranteed, plus every entry fee of ${fee} and half of what patrons give.`],
       ["Join this week&#x27;s challenge", `Log in to register. The entry fee is ${fee}.`]
     ]);
     const read = textsIn(main).join("\n");

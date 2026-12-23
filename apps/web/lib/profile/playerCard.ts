@@ -11,6 +11,8 @@ export interface CardView extends Pick<PublicProfile, "username" | "avatar" | "l
   readonly trophies: readonly TrophyId[];
   /** `loading`: just made public again, and not known here yet. */
   readonly stats: ProfileStats | "private" | "loading";
+  /** Gave to the cup that is on. */
+  readonly patron: boolean;
   /** What only its owner sees; null on another player's card. */
   readonly own: Pick<OwnProfile, "earned" | "publicStats"> | null;
 }
@@ -131,8 +133,8 @@ export function createPlayerCard(key: PublicKey, token: string | undefined): Pla
   };
 }
 
-function cardOf({ username, avatar, loadout, trophies, stats }: PublicProfile, own: OwnProfile | null): CardView {
-  const person = { username, avatar, loadout };
+function cardOf({ username, avatar, loadout, trophies, stats, patron }: PublicProfile, own: OwnProfile | null): CardView {
+  const person = { username, avatar, loadout, patron: patron === true };
   if (own === null) return { ...person, trophies, stats: stats ?? "private", own };
   const { earned, publicStats, showcase } = own;
   return {

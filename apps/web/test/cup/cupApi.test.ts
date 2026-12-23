@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchCup, sendCupCommand } from "../../lib/cup/cupApi";
-import { LAST_PAID, LAST_REFUNDED, lastAs, viewOf } from "./views";
+import { fetchCup, fetchCupPatrons, sendCupCommand, sendCupDonation } from "../../lib/cup/cupApi";
+import { LAST_PAID, LAST_REFUNDED, lastAs, patronsOf, viewOf } from "./views";
 
 const requestJson = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/auth/authApi", () => ({
@@ -14,6 +14,7 @@ const failed = (status: number, error: string) => ({ ok: false, status, error })
 
 afterEach(() => {
   requestJson.mockReset();
+  vi.useRealTimers();
 });
 
 const paid = viewOf({ last: LAST_PAID, myLast: lastAs.finalist(2, 140_000) });
@@ -63,6 +64,7 @@ describe("fetchCup", () => {
     ["a paid last cup and a missed check-in", viewOf({ last: LAST_PAID, myLast: lastAs.noShow })],
     ["a cancelled last cup and a refund", viewOf({ last: LAST_REFUNDED, myLast: lastAs.refunded })],
     ["a cancelled last cup that never had a seed", viewOf({ guest: true, last: { ...LAST_REFUNDED, seed: null, seedCommitment: null } })],
+    ["patrons, one of them gone", viewOf({ patrons: [...patronsOf(11), { gone: true, name: "Deleted player", amount: 50_000 }], gave: 50_000 })],
     ["a cancelled cup with its reason", viewOf({ state: "cancelled", cancelReason: "below_min_field" })],
     // Words a later server may add: the view is still a view, and the model leaves them out.
     ["a cancel reason of a later server", { ...refunded, last: { ...refunded.last, cancelReason: "meteor" } }],
@@ -95,6 +97,8 @@ describe("fetchCup", () => {
     ["no prizes", { ...viewOf(), cup: { ...viewOf().cup, prizes: undefined } }],
     ["a prize that is not a number", { ...viewOf(), cup: { ...viewOf().cup, prizes: [1, "2", 3, 4] } }],
     ["a cancel reason that is not a text", { ...viewOf(), cup: { ...viewOf().cup, cancelReason: 5 } }],
+    ["patrons without a count", { ...viewOf(), cup: { ...viewOf().cup, patrons: { top: [] } } }],
+    ["a patron without an amount", { ...viewOf(), cup: { ...viewOf().cup, patrons: { count: 1, top: [{ name: "a", publicKey: "k", avatar: "avatar-01" }] } } }],
     ["a last cup that is not one", { ...viewOf(), last: "cup-2026-W50" }],
     ["a last cup in a state that is not over", { ...paid, last: { ...paid.last, state: "running" } }],
     ["a last cup without its field", { ...paid, last: { ...paid.last, fieldSize: undefined } }],
@@ -155,5 +159,49 @@ describe("sendCupCommand", () => {
     await expect(sendCupCommand("register", "c", "t")).resolves.toEqual({ kind: "absent" });
     requestJson.mockResolvedValueOnce(failed(0, "network_error"));
     await expect(sendCupCommand("register", "c", "t")).resolves.toEqual({ kind: "failed", failure: "offline" });
+  });
+});
+
+describe("sendCupDonation", () => {
+  const GIFT = { cupId: "cup-2026-W51", amount: 50_000, donationId: "7d0ed0a8-0000-4000-8000-000000000001" };
+
+  it("posts the gift and gives the view that comes back", async () => {
+    const view = viewOf({ patrons: patronsOf(1), gave: 50_000 });
+    requestJson.mockResolvedValueOnce(ok(view));
+    await expect(sendCupDonation(GIFT, "token-1")).resolves.toEqual({ kind: "view", view });
+    expect(requestJson).toHaveBeenCalledExactlyOnceWith("/cup/donate", { method: "POST", body: GIFT, token: "token-1" });
+  });
+
+  it("asks once more by itself when nobody answered, and it is the very same gift", async () => {
+    vi.useFakeTimers();
+    requestJson.mockResolvedValueOnce(failed(0, "network_error")).mockResolvedValueOnce(failed(502, "bad_gateway"));
+    const answer = sendCupDonation(GIFT, "token-1");
+    await vi.runAllTimersAsync();
+    await expect(answer).resolves.toMatchObject({ kind: "failed" });
+    expect(requestJson.mock.calls.map(([path, init]) => [path, init.body])).toEqual([["/cup/donate", GIFT], ["/cup/donate", GIFT]]);
+  });
+
+  it.each([[402, "CUP_INSUFFICIENT_COINS"], [409, "CUP_DONATIONS_CLOSED"], [409, "CUP_NOT_CURRENT"], [409, "CUP_DONATION_MISMATCH"]])("a refusal comes back as its code and is not asked again (%s %s)", async (status, code) => {
+    requestJson.mockResolvedValueOnce(failed(status, code));
+    await expect(sendCupDonation(GIFT, "t")).resolves.toEqual({ kind: "refused", code });
+    expect(requestJson).toHaveBeenCalledTimes(1);
+  });
+
+  it("the limit of an hour is not a refusal of the gift", async () => {
+    requestJson.mockResolvedValueOnce(failed(429, "rate_limited"));
+    await expect(sendCupDonation(GIFT, "t")).resolves.toEqual({ kind: "failed", failure: "rate_limited" });
+  });
+});
+
+describe("fetchCupPatrons", () => {
+  it("gives everyone who gave, and nothing when the answer is not a list of them", async () => {
+    const list = { cupId: "cup-2026-W51", patrons: patronsOf(12) };
+    requestJson.mockResolvedValueOnce(ok(list));
+    await expect(fetchCupPatrons()).resolves.toEqual(list);
+    expect(requestJson).toHaveBeenCalledWith("/cup/patrons", { method: "GET", body: undefined, token: undefined });
+    requestJson.mockResolvedValueOnce(ok({ cupId: "cup-2026-W51", patrons: [{ name: "a" }] }));
+    await expect(fetchCupPatrons()).resolves.toBeNull();
+    requestJson.mockResolvedValueOnce(failed(500, "internal_error"));
+    await expect(fetchCupPatrons()).resolves.toBeNull();
   });
 });

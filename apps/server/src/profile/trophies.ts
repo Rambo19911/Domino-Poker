@@ -10,6 +10,8 @@ export interface TrophyFacts extends Pick<ProfileRecord, "cupsWon" | "ratedClass
   readonly weeklyTaskClaims: readonly string[];
   /** Of the boss tickets won. */
   readonly bossPoints: number;
+  /** Gave to a cup that was then played to its end. */
+  readonly clubPatron: boolean;
 }
 
 const BOSS_TASKS = (WEEKLY_TASKS as readonly WeeklyTask[]).filter((task) => task.variant === "weekly_bosses");
@@ -26,6 +28,7 @@ const EARNED: Readonly<Record<TrophyId, (facts: TrophyFacts) => boolean>> = {
   "trophy.vault-master": ({ bought }) => vaultSetDone("all", vaultLevels(bought)),
   // Every way to beat the bosses belongs here.
   "trophy.boss-slayer": ({ weeklyTaskClaims, bossPoints }) => bossPoints > 0 || weeklyTaskClaims.some((claim) => BOSS_TASKS.some(({ id }) => claim.endsWith(`:${id}`))),
+  "trophy.club-patron": ({ clubPatron }) => clubPatron,
   "trophy.classic-champion": ({ ratedClassicWins }) => ratedClassicWins >= 25,
   "trophy.win-streak": ({ longestWinRun }) => longestWinRun >= 5,
   "trophy.high-roller": ({ bought }) => worth(bought) >= 10_000_000

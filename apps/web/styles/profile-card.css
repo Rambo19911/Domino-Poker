@@ -87,7 +87,15 @@
   padding-bottom: 4px;
 }
 
+.cardNameLine {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  max-width: 100%;
+}
+
 .cardName {
+  min-width: 0;
   max-width: 100%;
   margin: 0;
   overflow: hidden;
@@ -114,14 +122,23 @@
   white-space: nowrap;
 }
 
-/* --- Trophies: the six places, and all there are to choose from. --- */
+/* --- Trophies: the places of the card, four over three, and all there are to choose from. --- */
 .cardTrophies {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 10px;
   margin: 0;
   padding: 16px 18px;
   list-style: none;
+}
+
+.cardTrophies li {
+  grid-column: span 2;
+}
+
+/* Of seven the last three stand between the four over them. */
+.cardTrophies li:nth-child(5):nth-last-child(3) {
+  grid-column: 2 / span 2;
 }
 
 .cardTrophy {
@@ -131,7 +148,7 @@
   align-items: center;
   width: 100%;
   height: 100%;
-  padding: 8px;
+  padding: 8px 6px;
   border: 1px solid rgb(var(--text-primary-rgb) / 0.12);
   border-radius: 14px;
   background: rgb(20 27 24 / 0.9);
@@ -144,8 +161,8 @@
 
 .cardTrophy img,
 .cardTrophyEmpty {
-  width: 84px;
-  height: 84px;
+  width: 76px;
+  height: 76px;
 }
 
 .cardTrophy img {
@@ -325,13 +342,73 @@ button.cardTrophy:focus-visible {
     height: 100px;
   }
 
+  .cardTrophies {
+    gap: 6px;
+    padding: 14px 14px 12px;
+  }
+
+  .cardTrophy {
+    padding: 6px 2px;
+    border-radius: 11px;
+  }
+
   .cardTrophy img {
-    width: 70px;
-    height: 70px;
+    width: 56px;
+    height: 56px;
   }
 
   .cardTrophyEmpty {
-    height: 70px;
+    width: 56px;
+    height: 56px;
+  }
+
+  /* What each takes needs a line's length: a list. */
+  .cardTrophyChoice {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .cardTrophyChoice li,
+  .cardTrophyChoice li:nth-child(5):nth-last-child(3) {
+    grid-column: 1;
+  }
+
+  .cardTrophyChoice .cardTrophy {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    column-gap: 10px;
+    align-content: center;
+    min-height: 52px;
+    padding: 3px 34px 3px 8px;
+    line-height: 1.3;
+    text-align: left;
+  }
+
+  .cardTrophyChoice .cardTrophy img {
+    grid-row: 1 / span 2;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+  }
+
+  .cardTrophyChoice .cardTrophyName {
+    align-self: end;
+    font-size: 14px;
+  }
+
+  .cardTrophyChoice .cardTrophyName:not(:has(+ .cardTrophyCondition)) {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  .cardTrophyChoice .cardTrophyCondition {
+    align-self: start;
+    margin: 0;
+  }
+
+  .cardTrophyChoice .cardTrophyMark {
+    top: calc(50% - 10px);
   }
 
   /* Small bold letters run together. */
@@ -354,6 +431,11 @@ button.cardTrophy:focus-visible {
     --card-avatar: 88px;
   }
 
+  /* The whole list to choose from is seen at once. */
+  .playerCard:has(.cardTrophyChoice) .cardHead {
+    --card-banner: 60px;
+  }
+
   .cardName[data-long] {
     font-size: 13px;
     font-weight: 400;
@@ -366,16 +448,29 @@ button.cardTrophy:focus-visible {
   }
 
   .cardTrophies {
-    gap: 6px;
-    padding: 14px 12px;
+    gap: 5px;
+    padding: 10px 10px 8px;
   }
 
   .cardTrophy {
-    padding: 6px 3px;
+    padding: 4px 1px;
   }
 
-  .cardTrophyCondition {
-    font-size: 11px; /* "daudzspēlētāju" in one line */
+  .cardTrophy img,
+  .cardTrophyEmpty {
+    width: 46px;
+    height: 46px;
+  }
+
+  .cardTrophyChoice .cardTrophy {
+    grid-template-columns: 34px minmax(0, 1fr);
+    min-height: 42px;
+    padding: 2px 30px 2px 6px;
+  }
+
+  .cardTrophyChoice .cardTrophy img {
+    width: 34px;
+    height: 34px;
   }
 
   .cardStats {

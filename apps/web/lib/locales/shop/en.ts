@@ -121,6 +121,7 @@ export const en = {
   trophyCupChampion: "Win a Weekly Challenge",
   trophyVaultMaster: "Finish the whole vault in Relic",
   trophyBossSlayer: "Beat the bosses",
+  trophyClubPatron: "Support a Weekly Challenge as a patron",
   trophyClassicChampion: "Win 25 rated Classic games",
   trophyWinStreak: "Win 5 multiplayer games in a row",
   trophyHighRoller: "Own goods worth {worth}",
@@ -225,6 +226,7 @@ export const en = {
   unmutePlayer: "Unmute",
   mutedNote: "You don't see this player's stickers and gifts. They aren't told.",
 
+  patronBadge: "Patron",
   giftSend: "Send a gift",
   giftFor: "Gift for {name}",
   giftNote: "Stays by their avatar until the round ends. They don't get the coins.",

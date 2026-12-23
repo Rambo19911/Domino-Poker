@@ -34,12 +34,12 @@ describe("a player's public profile", () => {
     expect(profileChoiceSchema.safeParse({ publicStats: true }).success).toBe(false);
   });
 
-  it("shows six trophies at most, and none that nobody can earn yet", () => {
+  it("shows seven trophies at most, and none that nobody can earn yet", () => {
     const earnable = TROPHIES.filter((trophy) => !("hidden" in trophy)).map(({ id }) => id);
     expect(earnable).toHaveLength(SHOWCASE_SIZE);
     expect(publicProfileSchema.safeParse({ ...PROFILE, trophies: earnable }).success).toBe(true);
     expect(publicProfileSchema.safeParse({ ...PROFILE, trophies: [...earnable, earnable[0]] }).success).toBe(false);
-    for (const id of ["trophy.club-patron", "trophy.winter-crown", "trophy.unheard-of"]) {
+    for (const id of ["trophy.winter-crown", "trophy.unheard-of"]) {
       expect(publicProfileSchema.safeParse({ ...PROFILE, trophies: [id] }).success, id).toBe(false);
     }
   });

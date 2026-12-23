@@ -51,7 +51,7 @@ describe("another player's card", () => {
     expect([...card.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(
       expect.arrayContaining(["/assets/shop/banner/highroller.webp", "/assets/shop/frame/royal-velvet.webp", "/assets/shop/trophy/cup-champion.webp"])
     );
-    expect(fields()).toEqual(["Cup Champion", "Vault Master", "Classic Champion", "Win Streak", "High Roller", "Empty"]);
+    expect(fields()).toEqual(["Cup Champion", "Vault Master", "Classic Champion", "Win Streak", "High Roller", "Empty", "Empty"]);
     expect(numbers()).toEqual({ Wins: "1,128", "Win rate": "41%", Games: "2,727", "Classic wins": "27" });
     expect(screen.getAllByRole("button").map((each) => each.getAttribute("aria-label"))).toEqual(["Close"]);
   });
@@ -61,6 +61,16 @@ describe("another player's card", () => {
     const card = await open({ locale: "fi" });
     expect(Object.values(numbers())).toEqual(["12 345", "41 %", "67 890", "0"]);
     expect(card.textContent).toContain(getAppStrings("fi").titleUniverseGod);
+  });
+
+  it("has the seal of a patron after the name while the server says so, and otherwise not", async () => {
+    profileServer({ ...FULL, patron: true });
+    const card = await open({ locale: "lv" });
+    expect(within(card).getByRole("img", { name: "Mecenāts" }).previousElementSibling?.textContent).toBe("Marta");
+    cleanup();
+    profileServer(FULL);
+    await open();
+    expect(screen.queryByRole("img", { name: "Patron" })).toBeNull();
   });
 
   it("without a trophy and a game says so, with a win rate of 0%", async () => {
@@ -108,15 +118,16 @@ describe("the player's own card", () => {
   const EARNED: readonly TrophyId[] = ["trophy.cup-champion", "trophy.vault-master", "trophy.win-streak"];
   const pressed = () => screen.getAllByRole("button").filter((each) => each.getAttribute("aria-pressed") === "true").map((each) => each.textContent);
 
-  it("has six places to press, each of which opens all the trophies there are to earn", async () => {
+  it("has seven places to press, each of which opens all the trophies there are to earn", async () => {
     profileServer(FULL, { earned: EARNED, showcase: ["trophy.win-streak"] });
     const card = await open({ own: true });
-    expect(within(card).getAllByRole("listitem").map((item) => within(item).getByRole("button").textContent)).toEqual(["Win Streak", "+Empty", "+Empty", "+Empty", "+Empty", "+Empty"]);
+    expect(within(card).getAllByRole("listitem").map((item) => within(item).getByRole("button").textContent)).toEqual(["Win Streak", "+Empty", "+Empty", "+Empty", "+Empty", "+Empty", "+Empty"]);
     await press(within(card).getAllByRole("button", { name: "Empty" })[1]!);
     expect(fields()).toEqual([
       "Cup Champion",
       "Vault Master",
       "Boss SlayerBeat the bosses",
+      "Club PatronSupport a Weekly Challenge as a patron",
       "Classic ChampionWin 25 rated Classic games",
       "Win Streak",
       "High RollerOwn goods worth 10,000,000"
@@ -158,7 +169,7 @@ describe("the player's own card", () => {
     const card = await open({ own: true });
     expect(card.textContent).toContain("No trophies yet");
     await press(within(card).getAllByRole("button", { name: "Empty" })[0]!);
-    expect(screen.getAllByRole("listitem").map((item) => within(item).getByRole<HTMLButtonElement>("button").disabled)).toEqual(Array.from({ length: 6 }, () => true));
+    expect(screen.getAllByRole("listitem").map((item) => within(item).getByRole<HTMLButtonElement>("button").disabled)).toEqual(Array.from({ length: 7 }, () => true));
     expect(document.activeElement).toBe(button("OK"));
   });
 

@@ -122,6 +122,7 @@ export const uk = {
   trophyCupChampion: "Переможи у Виклику тижня",
   trophyVaultMaster: "Доведи все Сховище до рівня реліквії",
   trophyBossSlayer: "Переможи босів",
+  trophyClubPatron: "Підтримай Виклик тижня як меценат",
   trophyClassicChampion: "Виграй 25 рейтингових партій у Classic",
   trophyWinStreak: "Виграй 5 мережевих партій поспіль",
   trophyHighRoller: "Володій товарами на суму {worth}",
@@ -226,6 +227,7 @@ export const uk = {
   unmutePlayer: "Не ігнорувати",
   mutedNote: "Ви не бачите наліпок і подарунків цього гравця. Йому про це не повідомляють.",
 
+  patronBadge: "Меценат",
   giftSend: "Надіслати подарунок",
   giftFor: "Подарунок: {name}",
   giftNote: "Залишається біля аватара до кінця раунду. Монети витрачаються, а не передаються.",

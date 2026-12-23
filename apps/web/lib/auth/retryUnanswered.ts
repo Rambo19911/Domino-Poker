@@ -8,10 +8,13 @@ export function unanswered(status: number): boolean {
   return status === 0 || (status >= 502 && status <= 504);
 }
 
+/** The one wait of a press that somebody stands by and watches. */
+export const ONCE_MORE_MS = RETRY_DELAYS_MS.slice(0, 1);
+
 /** Sends a request the server may safely get twice, again and again until it answers or the waits are over. */
-export async function retryUnanswered<T>(send: () => Promise<AuthResult<T>>): Promise<AuthResult<T>> {
+export async function retryUnanswered<T>(send: () => Promise<AuthResult<T>>, delays: readonly number[] = RETRY_DELAYS_MS): Promise<AuthResult<T>> {
   let answer = await send();
-  for (const delay of RETRY_DELAYS_MS) {
+  for (const delay of delays) {
     if (answer.ok || !unanswered(answer.status)) return answer;
     await new Promise((resolve) => setTimeout(resolve, delay));
     answer = await send();

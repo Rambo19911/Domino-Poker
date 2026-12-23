@@ -198,7 +198,7 @@ const wallet = isCoinStore(storage) && isBossTicketStore(storage)
   : undefined;
 // Where gifts are paid for. One for the whole server: an account gives once in ten seconds, whatever it plays.
 const gifts = wallet ? new GiftTill(wallet) : undefined;
-// Who gave to a cup that was played: the store and the looks both ask, for the emblem that earns.
+// Who gave to a cup that was played: the store and the looks ask for the emblem that earns, the card for its trophy.
 const patrons = isPatronStore(storage) ? storage : undefined;
 // What players wear. One for the whole server: whoever shows a player asks this one, and a purchase clears what it remembers.
 // Every change of a look shows at the tables where the player sits, without a new connection.
@@ -213,7 +213,7 @@ const loadouts =
       })
     : undefined;
 // The card each player shows to others.
-const profiles = wallet && loadouts && isProfileStore(storage) ? new ProfileService({ store: storage, wallet, loadouts }) : undefined;
+const profiles = wallet && loadouts && isProfileStore(storage) ? new ProfileService({ store: storage, patrons, wallet, loadouts }) : undefined;
 // A player's own finished multiplayer games, to look back at.
 const reviews = isReviewStore(storage) ? new ReviewService({ store: storage }) : undefined;
 // Fāze 4: veikals (tēmu pirkšana par monētām) virs maka. Īpašumtiesības atvasinātas no ledger.

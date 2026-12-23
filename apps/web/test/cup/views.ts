@@ -24,10 +24,24 @@ export interface ViewInput {
   readonly entries?: number;
   readonly checkedIn?: number;
   readonly cancelReason?: cup.CupCancelReason;
+  /** Who gave to the prizes, the most first. */
+  readonly patrons?: readonly (cup.Patron | cup.GonePatron)[];
+  /** What the account itself gave. */
+  readonly gave?: number;
   /** The cup that was settled last, as the database holds it. */
   readonly last?: cup.OverCup;
   /** What the rows of that cup say of the account. */
   readonly myLast?: cup.AccountInCup;
+}
+
+/** So many patrons, each with less than the one before. */
+export function patronsOf(count: number): cup.Patron[] {
+  const names = ["domino_wolf", "Ilze", "Long_Name_Of_20_Char", "kauls77", "Aleks77", "Cids", "Janis", "Zane", "Oskars", "Elina", "Rolands", "Baiba"];
+  const amounts = [1_250_000, 1_000_000, 500_000, 300_000, 250_000];
+  return Array.from({ length: count }, (_, index) => {
+    const name = names[index % names.length]! + (index < names.length ? "" : index);
+    return { publicKey: keyOf(name), name, avatar: `avatar-${String((index % 38) + 1).padStart(2, "0")}`, amount: amounts[index] ?? 50_000 };
+  });
 }
 
 const WEEK = 7 * 24 * 60 * 60_000;
@@ -88,9 +102,12 @@ export const lastAs = {
 
 export function viewOf(input: ViewInput = {}): cup.CupView {
   const entries = input.entries ?? 22;
+  const given = input.patrons ?? [];
+  const donated = cup.donatedInAll(given.map((patron) => cup.donationAmount(patron.amount)));
   return cup.cupView({
     cup: { ...CUP, state: input.state ?? "registration", cancelReason: input.cancelReason ?? null },
-    field: { entries, checkedIn: input.checkedIn ?? 0 },
+    field: { entries, checkedIn: input.checkedIn ?? 0, ...(donated === undefined ? {} : { donated }) },
+    patrons: given.length === 0 ? undefined : { count: given.length, top: given.slice(0, cup.TOP_PATRONS) },
     now: input.now ?? WEDNESDAY,
     last: input.last,
     ...(input.guest === true
@@ -100,6 +117,7 @@ export function viewOf(input: ViewInput = {}): cup.CupView {
             entry: input.entry === undefined ? undefined : { attempt: 1, state: input.entry },
             balance: input.balance ?? 50_000,
             standing: input.standing,
+            donated: input.gave === undefined ? undefined : cup.donationAmount(input.gave),
             last: input.myLast
           }
         })

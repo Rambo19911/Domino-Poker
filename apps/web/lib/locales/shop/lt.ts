@@ -122,6 +122,7 @@ export const lt = {
   trophyCupChampion: "Laimėk Savaitės iššūkį",
   trophyVaultMaster: "Užbaik visą saugyklą relikviniu lygiu",
   trophyBossSlayer: "Įveik bosus",
+  trophyClubPatron: "Tapk Savaitės iššūkio rėmėju",
   trophyClassicChampion: "Laimėk 25 reitinguojamus Classic žaidimus",
   trophyWinStreak: "Laimėk 5 kelių žaidėjų partijas iš eilės",
   trophyHighRoller: "Turėk {worth} vertės prekių",
@@ -226,6 +227,7 @@ export const lt = {
   unmutePlayer: "Nebetildyti",
   mutedNote: "Nematote šio žaidėjo lipdukų ir dovanų. Jam apie tai nepranešama.",
 
+  patronBadge: "Rėmėjas",
   giftSend: "Siųsti dovaną",
   giftFor: "Dovana: {name}",
   giftNote: "Lieka prie avataro iki raundo pabaigos. Išleistų monetų niekas negauna.",

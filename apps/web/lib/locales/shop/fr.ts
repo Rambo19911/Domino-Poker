@@ -122,6 +122,7 @@ export const fr = {
   trophyCupChampion: "Gagnez un Défi hebdo",
   trophyVaultMaster: "Terminez tout le coffre-fort en Relique",
   trophyBossSlayer: "Battez les boss",
+  trophyClubPatron: "Soutenez un Défi hebdo en tant que mécène",
   trophyClassicChampion: "Gagnez 25 parties classées en Classic",
   trophyWinStreak: "Gagnez 5 parties multijoueur d'affilée",
   trophyHighRoller: "Possédez des articles d'une valeur de {worth}",
@@ -226,6 +227,7 @@ export const fr = {
   unmutePlayer: "Ne plus ignorer",
   mutedNote: "Vous ne voyez pas les stickers et cadeaux de ce joueur. Il n'en est pas informé.",
 
+  patronBadge: "Mécène",
   giftSend: "Envoyer un cadeau",
   giftFor: "Cadeau pour {name}",
   giftNote: "Reste près de son avatar jusqu'à la fin de la manche. Les pièces ne lui sont pas versées.",

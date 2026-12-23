@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { cupModel } from "../../lib/cup/model";
 import STARTED_101 from "./live/frames-cup-start.json";
-import { FEE, LAST_PAID, LAST_REFUNDED, lastAs, OPENS, START, viewOf } from "./views";
+import { FEE, LAST_PAID, LAST_REFUNDED, lastAs, OPENS, patronsOf, START, viewOf } from "./views";
 
 /** The `played` part of the summary the server sent when the cup started: the delta that put it there. */
 function playedOf(frames: readonly unknown[]): cup.PlayedCup {
@@ -44,6 +44,42 @@ describe("cupModel: everything the cup's screens draw, from one view", () => {
     expect(told.prizePool).toBe(999);
     expect(told.prizes.map((prize) => prize.amount)).toEqual([7, 5, 3, 1]);
     expect(told.prizes.map((prize) => prize.weight)).toEqual([50, 25, 15, 10]);
+  });
+
+  it("tells what the pool is made of, and the parts always come to the pool", () => {
+    const parts = (input: Parameters<typeof viewOf>[0]) => {
+      const { prizePool, guarantee, paidIn } = cupModel(viewOf(input));
+      expect(guarantee + paidIn.fees + (paidIn.patrons ?? 0)).toBe(prizePool);
+      return paidIn;
+    };
+    expect(parts({ entries: 22 })).toEqual({ fees: 22 * FEE, patrons: null });
+    expect(parts({ entries: 22, patrons: patronsOf(1) })).toEqual({ fees: 22 * FEE, patrons: 625_000 });
+    expect(parts({ entries: 0, patrons: patronsOf(12) })).toEqual({ fees: 0, patrons: 1_825_000 });
+  });
+
+  it("has the patrons with the most, how many there are, and what the viewer gave", () => {
+    const cup = cupModel(viewOf({ patrons: patronsOf(12), gave: 50_000 }));
+    expect(cup.patrons).toMatchObject({ count: 12 });
+    expect(cup.patrons?.top).toHaveLength(5);
+    expect(cup.donated).toBe(50_000);
+    expect(cupModel(viewOf())).toMatchObject({ patrons: null, donated: null });
+  });
+
+  it("takes coins for the prizes only until the cup starts: from a guest too, and from one who has too few", () => {
+    const takes = (input: Parameters<typeof viewOf>[0]) => cupModel(viewOf(input)).takesDonations;
+    expect(takes({})).toBe(true);
+    expect(takes({ guest: true })).toBe(true);
+    expect(takes({ balance: 0 })).toBe(true);
+    expect(takes({ now: OPENS })).toBe(true);
+    expect(takes({ now: START + 1 })).toBe(false);
+    expect(takes({ guest: true, now: START + 1 })).toBe(false);
+    expect(takes({ state: "cancelled", cancelReason: "below_min_field" })).toBe(false);
+  });
+
+  it("asks nobody for coins where the server does not know of donations", () => {
+    const view = viewOf();
+    const { donate: _donate, ...actions } = view.me!.actions;
+    expect(cupModel({ ...view, me: { ...view.me!, actions } } as typeof view).takesDonations).toBe(false);
   });
 
   it("says why a cancelled cup was cancelled, when it knows the reason", () => {

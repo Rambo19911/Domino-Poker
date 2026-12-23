@@ -11,6 +11,7 @@ import {
   type TrophyId
 } from "@domino-poker/shared";
 
+import type { PatronStore } from "../storage/PatronStore.js";
 import type { ProfileRecord, ProfileStore } from "../storage/ProfileStore.js";
 import type { LoadoutService } from "../store/LoadoutService.js";
 import type { WalletService } from "../wallet/WalletService.js";
@@ -20,6 +21,8 @@ export interface ProfileServiceOptions {
   readonly store: ProfileStore;
   readonly wallet: Pick<WalletService, "listOwnedItems" | "listWeeklyTaskClaims" | "bossPoints">;
   readonly loadouts: Pick<LoadoutService, "view">;
+  /** Without it nobody gave to a cup. */
+  readonly patrons?: PatronStore | undefined;
 }
 
 /**
@@ -80,12 +83,13 @@ export class ProfileService {
   }
 
   private async earnedBy(profile: ProfileRecord): Promise<readonly TrophyId[]> {
-    const { wallet } = this.options;
-    const [bought, weeklyTaskClaims, bossPoints] = await Promise.all([
+    const { wallet, patrons } = this.options;
+    const [bought, weeklyTaskClaims, bossPoints, clubPatron] = await Promise.all([
       wallet.listOwnedItems(profile.userId),
       wallet.listWeeklyTaskClaims(profile.userId),
-      wallet.bossPoints(profile.userId)
+      wallet.bossPoints(profile.userId),
+      patrons?.isClubPatron(profile.userId) ?? false
     ]);
-    return earnedTrophies({ ...profile, bought, weeklyTaskClaims, bossPoints });
+    return earnedTrophies({ ...profile, bought, weeklyTaskClaims, bossPoints, clubPatron });
   }
 }

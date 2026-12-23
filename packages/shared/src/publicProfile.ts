@@ -20,7 +20,7 @@ export const TROPHIES = [
   { id: "trophy.cup-champion", name: "Cup Champion", condition: "Win a Weekly Challenge" },
   { id: "trophy.vault-master", name: "Vault Master", condition: "Finish the whole vault in Relic" },
   { id: "trophy.boss-slayer", name: "Boss Slayer", condition: "Beat the bosses" },
-  { id: "trophy.club-patron", name: "Club Patron", condition: "Support a cup as a patron", hidden: true },
+  { id: "trophy.club-patron", name: "Club Patron", condition: "Support a Weekly Challenge as a patron" },
   { id: "trophy.classic-champion", name: "Classic Champion", condition: "Win 25 rated Classic games" },
   { id: "trophy.win-streak", name: "Win Streak", condition: "Win 5 multiplayer games in a row" },
   { id: "trophy.high-roller", name: "High Roller", condition: "Own goods worth 10,000,000" },
@@ -34,7 +34,7 @@ export type TrophyId = Exclude<(typeof TROPHIES)[number], { readonly hidden: tru
 export const TROPHY_IDS: readonly TrophyId[] = TROPHIES.flatMap((trophy) => ("hidden" in trophy ? [] : [trophy.id]));
 
 /** How many trophies a card has room for. */
-export const SHOWCASE_SIZE = 6;
+export const SHOWCASE_SIZE = 7;
 
 /**
  * `GET /profile/<public key>`. Strict: the server sends its answer through this, so a field

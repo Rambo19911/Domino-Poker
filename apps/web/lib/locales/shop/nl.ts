@@ -122,6 +122,7 @@ export const nl = {
   trophyCupChampion: "Win een Weekuitdaging",
   trophyVaultMaster: "Voltooi de hele kluis in reliek",
   trophyBossSlayer: "Versla de bazen",
+  trophyClubPatron: "Steun een Weekuitdaging als sponsor",
   trophyClassicChampion: "Win 25 ranglijstspellen in Classic",
   trophyWinStreak: "Win 5 multiplayer-potjes op rij",
   trophyHighRoller: "Bezit spullen ter waarde van {worth}",
@@ -226,6 +227,7 @@ export const nl = {
   unmutePlayer: "Dempen opheffen",
   mutedNote: "Je ziet geen stickers en cadeaus van deze speler. De speler krijgt hier geen melding van.",
 
+  patronBadge: "Sponsor",
   giftSend: "Cadeau sturen",
   giftFor: "Cadeau voor {name}",
   giftNote: "Blijft naast de avatar staan tot de ronde voorbij is. De speler krijgt de munten niet.",

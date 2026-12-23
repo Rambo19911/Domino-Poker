@@ -122,6 +122,7 @@ export const sk = {
   trophyCupChampion: "Vyhraj Týždennú výzvu",
   trophyVaultMaster: "Dokonči celý trezor na úrovni relikvie",
   trophyBossSlayer: "Poraz bossov",
+  trophyClubPatron: "Podpor Týždennú výzvu ako patrón",
   trophyClassicChampion: "Vyhraj 25 hodnotených hier Classic",
   trophyWinStreak: "Vyhraj 5 hier pre viac hráčov po sebe",
   trophyHighRoller: "Vlastni predmety v hodnote {worth}",
@@ -226,6 +227,7 @@ export const sk = {
   unmutePlayer: "Zrušiť stlmenie",
   mutedNote: "Nálepky a darčeky tohto hráča nevidíte. Nedozvie sa o tom.",
 
+  patronBadge: "Patrón",
   giftSend: "Poslať darček",
   giftFor: "Darček pre: {name}",
   giftNote: "Zostane pri avatare do konca kola. Mince za darček nikto nedostane.",

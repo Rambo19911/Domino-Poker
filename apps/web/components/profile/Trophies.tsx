@@ -10,7 +10,7 @@ import { shopTexts } from "../../lib/store/texts";
 
 const PLACES = Array.from({ length: SHOWCASE_SIZE }, (_, place) => place);
 
-/** The six places of a card. On the player's own (`onOpen`) each is a button that opens the trophies there are. */
+/** The places of a card. On the player's own (`onOpen`) each is a button that opens the trophies there are. */
 export function TrophyShowcase({ locale, trophies, focusPlace, onOpen }: {
   readonly locale: Locale;
   readonly trophies: readonly TrophyId[];
@@ -58,7 +58,7 @@ export function TrophyPicker({ locale, shown, earned, onToggle }: {
   readonly onToggle: (id: TrophyId) => void;
 }) {
   return (
-    <ul className="cardTrophies">
+    <ul className="cardTrophies cardTrophyChoice">
       {TROPHY_IDS.map((id) => {
         const have = earned.includes(id);
         return (

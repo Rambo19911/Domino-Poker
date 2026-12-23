@@ -19,10 +19,11 @@ const SAME_WORD: Partial<Record<Locale, readonly string[]>> = {
   da: ["Standard", "Finalist", "Pause", "Start", "Send {gift} · {price}"],
   it: ["Standard"],
   nl: ["Banners", "Stickers", "Week", "Finalist", "Tickets", "Winter"],
-  pl: ["Standard"],
+  pl: ["Standard", "Patron"],
   ro: ["Standard", "Finalist"],
   pt: ["Banners"],
-  et: ["Finalist"]
+  et: ["Finalist"],
+  cs: ["Patron"]
 };
 
 const placeholders = (text: string): string[] => [...new Set(text.match(/\{\w+\}/gu) ?? [])].sort();

@@ -122,6 +122,7 @@ export const fi = {
   trophyCupChampion: "Voita Viikkohaaste",
   trophyVaultMaster: "Viimeistele koko holvi reliikkitasolla",
   trophyBossSlayer: "Päihitä pomot",
+  trophyClubPatron: "Ryhdy Viikkohaasteen tukijaksi",
   trophyClassicChampion: "Voita 25 rankattua Classic-peliä",
   trophyWinStreak: "Voita 5 moninpeliä peräkkäin",
   trophyHighRoller: "Omista esineitä {worth} kolikon arvosta",
@@ -226,6 +227,7 @@ export const fi = {
   unmutePlayer: "Poista mykistys",
   mutedNote: "Et näe tämän pelaajan tarroja tai lahjoja. Hänelle ei kerrota tästä.",
 
+  patronBadge: "Tukija",
   giftSend: "Lähetä lahja",
   giftFor: "Lahja pelaajalle {name}",
   giftNote: "Pysyy pelaajan avatarin vieressä kierroksen loppuun asti. Hän ei saa kolikoita.",

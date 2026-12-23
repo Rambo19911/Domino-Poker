@@ -245,17 +245,17 @@
   font-size: 16px;
 }
 
-.uiButton:is(.giftSend, .giftOpen) {
+.uiButton:is(.giftSend, .giftOpen, .cupDonateGive) {
   border-color: color-mix(in srgb, var(--coin) 60%, white);
   background: linear-gradient(color-mix(in srgb, var(--coin) 80%, white), color-mix(in srgb, var(--coin) 92%, black));
   color: var(--on-primary);
 }
 
-.uiButton:is(.giftSend, .giftOpen):hover:not([aria-disabled="true"]) {
+.uiButton:is(.giftSend, .giftOpen, .cupDonateGive):hover:not([aria-disabled="true"]) {
   background: color-mix(in srgb, var(--coin) 80%, white);
 }
 
-.giftSend.uiButton[aria-disabled="true"] {
+.uiButton:is(.giftSend, .cupDonateGive)[aria-disabled="true"] {
   border-color: transparent;
   background: rgb(var(--text-primary-rgb) / 0.12);
   color: var(--text-secondary);

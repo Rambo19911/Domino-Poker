@@ -10,6 +10,7 @@ import type { CupTexts } from "../../lib/cup/texts";
 import { formatNumber } from "../../lib/text/format";
 import { CoinGif } from "../CoinGif";
 import { FlockText } from "../FlockText";
+import { CupPatrons } from "./CupPatrons";
 
 import { Countdown } from "../Countdown";
 
@@ -23,14 +24,26 @@ interface OverviewProps {
   readonly now: () => number;
 }
 
+/** Who looks at the patrons, and the windows of theirs. */
+export interface PatronWindows {
+  readonly viewerId: string | null;
+  readonly onGive: () => void;
+  readonly onShowAll: () => void;
+}
+
 /** The cup at a glance: when, the prize, the facts, the path to the final, and what is good to know. */
-export function CupOverview({ cup, t, f, now }: OverviewProps) {
+export function CupOverview({ cup, t, f, now, patrons }: OverviewProps & { readonly patrons: PatronWindows }) {
   const cancelled = cup.phase === "cancelled";
   return (
     <div className="cupOverview" data-cancelled={cancelled || undefined}>
       <div className="cupCol">
         <When cup={cup} t={t} f={f} now={now} />
-        {cancelled ? null : <Prizes cup={cup} t={t} f={f} />}
+        {cancelled ? null : (
+          <>
+            <Prizes cup={cup} t={t} f={f} />
+            <CupPatrons cup={cup} t={t} f={f} {...patrons} />
+          </>
+        )}
         <div className="cupSep" />
         <Facts cup={cup} t={t} f={f} />
       </div>
@@ -160,6 +173,9 @@ function BigClock({
   );
 }
 
+/** A sum breaks into lines only before a "+": each number stays with its word. */
+const partsWhole = (sum: string): string => sum.replaceAll(" ", "\u00a0").replaceAll("\u00a0+", " +");
+
 function Prizes({ cup, t, f }: Omit<OverviewProps, "now">) {
   return (
     <>
@@ -182,7 +198,13 @@ function Prizes({ cup, t, f }: Omit<OverviewProps, "now">) {
           </div>
         ))}
       </dl>
-      <p className="cupFine">{t("ovPoolFormula", { guarantee: cup.guarantee, fee: cup.entryFee })}</p>
+      <p className="cupFine">
+        {partsWhole(
+          cup.paidIn.patrons === null
+            ? t("ovPoolSum", { guarantee: cup.guarantee, fees: cup.paidIn.fees })
+            : t("ovPoolSumPatrons", { guarantee: cup.guarantee, fees: cup.paidIn.fees, patrons: cup.paidIn.patrons })
+        )}
+      </p>
     </>
   );
 }

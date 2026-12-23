@@ -2,6 +2,7 @@
 
 import type { CupCommand } from "../../lib/cup/cupApi";
 import type { CupTexts } from "../../lib/cup/texts";
+import type { CupPending } from "../../lib/cup/useCup";
 import type { YouAction, YouBar } from "../../lib/cup/youBar";
 import { Button } from "../ui/Button";
 
@@ -31,7 +32,7 @@ export function CupStatusBar({
   readonly viewer: { readonly name: string; readonly avatarSrc: string } | null;
   readonly t: CupTexts;
   readonly now: () => number;
-  readonly pending: CupCommand | null;
+  readonly pending: CupPending | null;
   /** Why the last command did nothing, in words. */
   readonly problem: string | null;
   readonly onAction: (action: YouAction) => void;

@@ -122,6 +122,7 @@ export const lv = {
   trophyCupChampion: "Uzvari Nedēļas izaicinājumā",
   trophyVaultMaster: "Pabeidz visu seifu relikvijā",
   trophyBossSlayer: "Uzveic bosus",
+  trophyClubPatron: "Atbalsti Nedēļas izaicinājumu kā mecenāts",
   trophyClassicChampion: "Uzvari 25 Classic reitinga spēles",
   trophyWinStreak: "Uzvari 5 daudzspēlētāju spēles pēc kārtas",
   trophyHighRoller: "Tev pieder preces {worth} monētu vērtībā",
@@ -226,6 +227,7 @@ export const lv = {
   unmutePlayer: "Atcelt apklusināšanu",
   mutedNote: "Tu neredzi šī spēlētāja uzlīmes un dāvanas. Viņam par to netiek paziņots.",
 
+  patronBadge: "Mecenāts",
   giftSend: "Sūtīt dāvanu",
   giftFor: "Dāvana: {name}",
   giftNote: "Paliek pie avatāra līdz raunda beigām. Monētas tiek iztērētas, nevis pārskaitītas.",

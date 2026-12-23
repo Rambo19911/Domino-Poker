@@ -371,7 +371,7 @@ describe("the Champions tab", () => {
 describe("the Overview's path once the cup is played", () => {
   it("marks the stage being played and tells how far it is, from the stages the cup plays", () => {
     const state = held(heats);
-    render(<CupOverview cup={modelOf(state)} t={t} f={f} now={() => 1_000} />);
+    render(<CupOverview cup={modelOf(state)} t={t} f={f} now={() => 1_000} patrons={{ viewerId: null, onGive: vi.fn(), onShowAll: vi.fn() }} />);
     const steps = document.querySelectorAll(".cupPath li");
     expect(steps).toHaveLength(4);
     expect(steps[0]?.getAttribute("aria-current")).toBe("step");

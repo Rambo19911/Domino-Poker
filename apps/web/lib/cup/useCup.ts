@@ -1,11 +1,12 @@
 "use client";
 
-import type { cup, CupErrorCode } from "@domino-poker/shared";
+import type { cup, CupDonationErrorCode, CupErrorCode } from "@domino-poker/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { UseAuthUser } from "../auth/useAuthUser";
 
-import { fetchCup, sendCupCommand, type CupCommand, type CupFailure, type CupLoad } from "./cupApi";
+import { fetchCup, sendCupCommand, sendCupDonation, type CupAnswer, type CupCommand, type CupDonation, type CupFailure, type CupLoad } from "./cupApi";
+import { donationIds } from "./donationIds";
 import { useCupLive, type CupLiveApi } from "./live/useCupLive";
 import { liveCupView } from "./live/liveView";
 import { playedOf } from "./live/topics";
@@ -14,7 +15,7 @@ import { nextPollDelay, type PollInput } from "./schedule";
 
 /**
  * The cup as the client knows it, kept above the screens: one request loop, one
- * copy of the data, the server's clock, and the three commands.
+ * copy of the data, the server's clock, the three commands, and coins given to the prizes.
  *
  * - `loading`: no answer yet.
  * - `absent`: there is no cup here: the server has none, or this client was
@@ -29,12 +30,17 @@ export type CupData =
   | { readonly status: "failed"; readonly failure: CupFailure }
   | { readonly status: "ready"; readonly cup: CupModel; readonly stale: CupFailure | null };
 
-export type CupCommandResult =
+export type CupResult<Code> =
   | { readonly kind: "done" }
-  | { readonly kind: "refused"; readonly code: CupErrorCode }
+  | { readonly kind: "refused"; readonly code: Code }
   | { readonly kind: "failed"; readonly failure: CupFailure }
   /** Another command is on its way: nothing was sent. */
   | { readonly kind: "busy" };
+export type CupCommandResult = CupResult<CupErrorCode>;
+export type CupDonationResult = CupResult<CupDonationErrorCode>;
+
+/** What may be on its way to the server. */
+export type CupPending = CupCommand | "donate";
 
 export interface CupAuth {
   readonly status: UseAuthUser["status"];
@@ -45,12 +51,14 @@ export interface CupAuth {
 
 export interface UseCup {
   readonly data: CupData;
-  /** The command on its way to the server, if one is. */
-  readonly pending: CupCommand | null;
+  /** What is on its way to the server, if anything is. */
+  readonly pending: CupPending | null;
   /** The server's clock now. Every countdown of the cup counts by it. */
   serverNow(): number;
   refresh(): void;
   send(command: CupCommand): Promise<CupCommandResult>;
+  /** Gives coins to the cup's prizes: one press is one payment, whatever happens to the network. */
+  donate(gift: Pick<CupDonation, "cupId" | "amount">): Promise<CupDonationResult>;
   /** The cup's live data over the app's connection; null without one (a client without the cup, a test). */
   readonly live: CupLiveApi | null;
 }
@@ -66,7 +74,7 @@ export function useCup(options: {
   const { enabled, auth, arenaOpen } = options;
   const lobby = enabled && options.lobby;
   const [data, setData] = useState<CupData>({ status: enabled ? "loading" : "absent" });
-  const [pending, setPending] = useState<CupCommand | null>(null);
+  const [pending, setPending] = useState<CupPending | null>(null);
   const [visible, setVisible] = useState(true);
   /** Counts settled requests, so the next one is timed even when the answer changed nothing. */
   const [round, setRound] = useState(0);
@@ -164,8 +172,8 @@ export function useCup(options: {
     return () => document.removeEventListener("visibilitychange", onChange);
   }, []);
 
-  const send = useCallback(
-    async (command: CupCommand): Promise<CupCommandResult> => {
+  const ask = useCallback(
+    async <Code,>(what: CupPending, request: (cupId: string, token: string) => Promise<CupAnswer<Code>>): Promise<CupResult<Code>> => {
       if (sending.current) {
         return { kind: "busy" };
       }
@@ -178,16 +186,16 @@ export function useCup(options: {
         return { kind: "failed", failure: "signed_out" };
       }
       sending.current = true;
-      setPending(command);
-      const request = begin();
-      const answer = await sendCupCommand(command, current.data.cup.id, token);
+      setPending(what);
+      const started = begin();
+      const answer = await request(current.data.cup.id, token);
       sending.current = false;
       if (alive.current) {
         setPending(null);
       }
       switch (answer.kind) {
         case "view": {
-          const model = show(request, answer);
+          const model = show(started, answer);
           if (model !== null && model.balance !== null) {
             latest.current.auth.applyBalance(model.balance);
           }
@@ -198,7 +206,7 @@ export function useCup(options: {
           void load();
           return { kind: "refused", code: answer.code };
         case "absent":
-          show(request, answer);
+          show(started, answer);
           return { kind: "failed", failure: "server" };
         case "failed":
           return { kind: "failed", failure: answer.failure };
@@ -207,13 +215,35 @@ export function useCup(options: {
     [begin, load, show]
   );
 
+  const send = useCallback(
+    (command: CupCommand): Promise<CupCommandResult> => ask(command, (cupId, token) => sendCupCommand(command, cupId, token)),
+    [ask]
+  );
+
+  const [ids] = useState(donationIds);
+  const donate = useCallback<UseCup["donate"]>(
+    async (wanted) => {
+      const result = await ask("donate", async (_cupId, token) => {
+        const gift = { ...wanted, userId: latest.current.identity ?? "" };
+        const answer = await sendCupDonation({ ...wanted, donationId: ids.idOf(gift) }, token);
+        // Any other answer leaves open whether the coins were taken.
+        if (answer.kind === "view" || answer.kind === "refused") ids.settle(gift);
+        return answer;
+      });
+      // It may have arrived all the same: ask the cup.
+      if (result.kind === "failed") void load();
+      return result;
+    },
+    [ask, ids, load]
+  );
+
   const refresh = useCallback((): void => {
     if (enabled) {
       void load();
     }
   }, [enabled, load]);
 
-  return { data, pending, serverNow, refresh, send, live };
+  return { data, pending, serverNow, refresh, send, donate, live };
 }
 
 /** The account holds a seat, or is about to: its table must be able to reach it wherever it is in the app. */

@@ -6,7 +6,7 @@ import type { CupCommandAnswer, CupLoad } from "../../lib/cup/cupApi";
 import { useCup, type CupAuth } from "../../lib/cup/useCup";
 import { FEE, OPENS, START, viewOf, type ViewInput } from "./views";
 
-const api = vi.hoisted(() => ({ fetchCup: vi.fn(), sendCupCommand: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchCup: vi.fn(), sendCupCommand: vi.fn(), sendCupDonation: vi.fn() }));
 vi.mock("../../lib/cup/cupApi", () => api);
 
 const MINUTE = 60_000;
@@ -72,6 +72,8 @@ afterEach(() => {
   vi.useRealTimers();
   api.fetchCup.mockReset();
   api.sendCupCommand.mockReset();
+  api.sendCupDonation.mockReset();
+  sessionStorage.clear();
   applyBalance.mockReset();
 });
 
@@ -388,5 +390,100 @@ describe("useCup: commands", () => {
     });
     expect(outcome).toEqual({ kind: "failed", failure: "server" });
     expect(result.current.data).toEqual({ status: "absent" });
+  });
+});
+
+describe("useCup: coins given to the prizes", () => {
+  const GIFT = { cupId: "cup-2026-W51", amount: 50_000 };
+  const given = (): CupLoad => view({ gave: 50_000, balance: 150_000 });
+  const idsSent = (): string[] => api.sendCupDonation.mock.calls.map(([gift]) => (gift as { donationId: string }).donationId);
+
+  /** The hook with the cup in it, and one press after another. */
+  async function giver(props: Partial<Props> = {}) {
+    const hook = mount(props);
+    await settle();
+    const press = async (gift = GIFT): Promise<unknown> => {
+      let outcome: unknown;
+      await act(async () => {
+        outcome = await hook.result.current.donate(gift);
+      });
+      return outcome;
+    };
+    return { ...hook, press };
+  }
+
+  it("shows what the gift made of the cup and gives the new balance to the wallet", async () => {
+    api.sendCupDonation.mockResolvedValue(given());
+    const { press, result } = await giver();
+    await expect(press()).resolves.toEqual({ kind: "done" });
+    expect(api.sendCupDonation).toHaveBeenCalledExactlyOnceWith({ ...GIFT, donationId: expect.stringMatching(/^[0-9a-f-]{36}$/u) }, "token-1");
+    expect(result.current.data).toMatchObject({ cup: { donated: 50_000 } });
+    expect(applyBalance).toHaveBeenCalledWith(150_000);
+  });
+
+  it("a second press while the first is on its way sends nothing", async () => {
+    let answer: (value: CupLoad) => void = () => undefined;
+    api.sendCupDonation.mockImplementation(() => new Promise<CupLoad>((resolve) => (answer = resolve)));
+    const { result } = await giver();
+    let first: Promise<unknown> = Promise.resolve();
+    act(() => void (first = result.current.donate(GIFT)));
+    expect(result.current.pending).toBe("donate");
+    await expect(result.current.donate(GIFT)).resolves.toEqual({ kind: "busy" });
+    await act(async () => {
+      answer(given());
+      await first;
+    });
+    expect(api.sendCupDonation).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["offline", "server", "rate_limited", "signed_out"] as const)("is the same gift until the server says what became of it, also on a page loaded again (%s)", async (failure) => {
+    api.sendCupDonation.mockResolvedValue({ kind: "failed", failure });
+    const before = await giver();
+    await expect(before.press()).resolves.toEqual({ kind: "failed", failure });
+    await before.press();
+    before.unmount();
+    api.sendCupDonation.mockResolvedValue(given());
+    const after = await giver();
+    await expect(after.press()).resolves.toEqual({ kind: "done" });
+    expect(new Set(idsSent()).size).toBe(1);
+    // That one is over: the next press is another gift.
+    await after.press();
+    expect(new Set(idsSent()).size).toBe(2);
+  });
+
+  it("asks the cup again when nobody answered, for the coins may be gone", async () => {
+    api.sendCupDonation.mockResolvedValue({ kind: "failed", failure: "offline" });
+    const { press, result } = await giver();
+    const asked = api.fetchCup.mock.calls.length;
+    api.fetchCup.mockResolvedValue(given());
+    await press();
+    await settle();
+    expect(api.fetchCup.mock.calls.length).toBeGreaterThan(asked);
+    expect(result.current.data).toMatchObject({ cup: { donated: 50_000 } });
+  });
+
+  it("a refused gift is over: the next press is another one", async () => {
+    api.sendCupDonation.mockResolvedValue({ kind: "refused", code: "CUP_INSUFFICIENT_COINS" });
+    const { press } = await giver();
+    await expect(press()).resolves.toEqual({ kind: "refused", code: "CUP_INSUFFICIENT_COINS" });
+    await press();
+    expect(new Set(idsSent()).size).toBe(2);
+  });
+
+  it("another amount, or another account, is another gift", async () => {
+    api.sendCupDonation.mockResolvedValue({ kind: "failed", failure: "offline" });
+    const { press, unmount } = await giver();
+    await press();
+    await press({ ...GIFT, amount: 250_000 });
+    unmount();
+    const other = await giver({ auth: authOf({ user: { id: "u2" } }) });
+    await other.press();
+    expect(new Set(idsSent()).size).toBe(3);
+  });
+
+  it("a guest sends nothing", async () => {
+    const { press } = await giver({ auth: authOf({ status: "anonymous", user: null, getToken: () => undefined }) });
+    await press();
+    expect(api.sendCupDonation).not.toHaveBeenCalled();
   });
 });

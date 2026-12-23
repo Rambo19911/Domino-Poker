@@ -122,6 +122,7 @@ export const pl = {
   trophyCupChampion: "Wygraj Wyzwanie Tygodnia",
   trophyVaultMaster: "Ukończ cały Skarbiec na poziomie Relikwia",
   trophyBossSlayer: "Pokonaj bossów",
+  trophyClubPatron: "Wesprzyj Wyzwanie Tygodnia jako patron",
   trophyClassicChampion: "Wygraj 25 gier rankingowych w Classic",
   trophyWinStreak: "Wygraj 5 gier wieloosobowych z rzędu",
   trophyHighRoller: "Posiadaj przedmioty o wartości {worth}",
@@ -226,6 +227,7 @@ export const pl = {
   unmutePlayer: "Odcisz",
   mutedNote: "Nie widzisz naklejek i prezentów tego gracza. Nie dowie się o tym.",
 
+  patronBadge: "Patron",
   giftSend: "Wyślij prezent",
   giftFor: "Prezent dla gracza {name}",
   giftNote: "Zostaje przy awatarze do końca rundy. Monety nie trafiają do tej osoby.",

@@ -13,6 +13,7 @@ import { usePlayerCard } from "../../lib/profile/usePlayerCard";
 import { shopTexts } from "../../lib/store/texts";
 import { formatNumber } from "../../lib/text/format";
 import { intlLocale } from "../../lib/text/translate";
+import { PatronBadge } from "../cup/PatronBadge";
 import { Dialog } from "../Dialog";
 import { GlassSwitch } from "../GlassControls";
 import { Button } from "../ui/Button";
@@ -45,7 +46,7 @@ export interface PlayerCardDialogProps {
 
 /**
  * A player's card, as anyone sees it: the banner, the avatar and the name with all they
- * wear, six trophies and four numbers. On their own the player also chooses the
+ * wear, seven trophies and four numbers. On their own the player also chooses the
  * trophies, and whether others see the numbers.
  */
 export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken, inPlace = false, clock, playClick, actions, onClose }: PlayerCardDialogProps) {
@@ -88,7 +89,7 @@ export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken
     const problem = unsaved ? <p className="cardProblem" role="alert">{shopTexts(locale)("saveFailed")}</p> : null;
     return (
       <>
-        <CardHead name={view.username} nameId={NAME_ID} avatarSrc={avatarUrl(view.avatar)} loadout={view.loadout} title={titleOf(t, view)} />
+        <CardHead name={view.username} nameId={NAME_ID} avatarSrc={avatarUrl(view.avatar)} loadout={view.loadout} title={titleOf(t, view)} badge={view.patron ? <PatronBadge localeCode={locale} /> : null} />
         {picking && view.own !== null ? (
           <Picker labels={t} locale={locale} shown={view.trophies} earned={view.own.earned} problem={problem} onToggle={toggleTrophy} onBack={goBack} />
         ) : (

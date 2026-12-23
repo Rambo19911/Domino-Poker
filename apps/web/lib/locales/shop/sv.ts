@@ -122,6 +122,7 @@ export const sv = {
   trophyCupChampion: "Vinn Veckans utmaning",
   trophyVaultMaster: "Slutför hela valvet i relik",
   trophyBossSlayer: "Besegra bossarna",
+  trophyClubPatron: "Stöd Veckans utmaning som sponsor",
   trophyClassicChampion: "Vinn 25 rankade spel i Classic",
   trophyWinStreak: "Vinn 5 flerspelarpartier i rad",
   trophyHighRoller: "Äg föremål värda {worth}",
@@ -226,6 +227,7 @@ export const sv = {
   unmutePlayer: "Sluta tysta",
   mutedNote: "Du ser inte den här spelarens klistermärken och gåvor. Spelaren får inte veta det.",
 
+  patronBadge: "Sponsor",
   giftSend: "Skicka en gåva",
   giftFor: "Gåva till {name}",
   giftNote: "Visas vid spelarens avatar tills ronden är slut. Mottagaren får inte mynten.",

@@ -122,6 +122,7 @@ export const be = {
   trophyCupChampion: "Перамажы ў Выкліку тыдня",
   trophyVaultMaster: "Давядзі ўсю скарбніцу да ўзроўню рэліквіі",
   trophyBossSlayer: "Перамажы босаў",
+  trophyClubPatron: "Падтрымай Выклік тыдня як мецэнат",
   trophyClassicChampion: "Выйграй 25 рэйтынгавых гульняў у Classic",
   trophyWinStreak: "Выйграй 5 сеткавых партый запар",
   trophyHighRoller: "Валодай таварамі на суму {worth}",
@@ -226,6 +227,7 @@ export const be = {
   unmutePlayer: "Паказаць рэакцыі",
   mutedNote: "Вы не бачыце стыкераў і падарункаў гэтага гульца. Яму пра гэта не паведамяць.",
 
+  patronBadge: "Мецэнат",
   giftSend: "Даслаць падарунак",
   giftFor: "Падарунак гульцу: {name}",
   giftNote: "Застаецца каля аватара да канца раўнда. Манеты гульцу не перадаюцца.",

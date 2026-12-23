@@ -25,14 +25,16 @@ import { ownTable } from "../../lib/cup/ownTable";
 
 import { CupChampions } from "./CupChampions";
 import { CupRegisterConfirm, CupWithdrawConfirm } from "./CupConfirm";
+import { CupDonateDialog } from "./CupDonate";
 import { CupOverview } from "./CupOverview";
+import { CupPatronsDialog } from "./CupPatrons";
 import { CupOwnAvatar } from "./CupPlayerAvatar";
 import { CupPlayers } from "./CupPlayers";
 import { CupRules } from "./CupRules";
 import { CupStatusBar } from "./CupStatusBar";
 import { CupTablesTab } from "./CupTablesTab";
 
-type Confirm = "register" | "withdraw";
+type Opened = "register" | "withdraw" | "donate" | "patrons";
 
 const TABS_BASE = "cup";
 
@@ -77,11 +79,11 @@ export function CupArena({
   readonly onLogin: () => void;
   readonly onOpenStore: () => void;
 }) {
-  const { data, pending, serverNow, refresh, send, live } = cup;
+  const { data, pending, serverNow, refresh, send, donate, live } = cup;
   const presence = useContext(PresenceContext);
   const t = useMemo(() => cupTexts(locale), [locale]);
   const f = useMemo(() => cupFormat(locale), [locale]);
-  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [confirm, setConfirm] = useState<Opened | null>(null);
   const [problem, setProblem] = useState<{ readonly where: "bar" | "dialog"; readonly text: string } | null>(null);
   const [retrying, setRetrying] = useState(false);
   const section = useRef<HTMLElement | null>(null);
@@ -133,6 +135,12 @@ export function CupArena({
     },
     [model, send, t]
   );
+
+  const open = (window: Opened): void => {
+    setProblem(null);
+    setConfirm(window);
+  };
+  const closeDonate = useCallback(() => setConfirm((now) => (now === "donate" ? null : now)), []);
 
   const onAction = (action: YouAction): void => {
     setProblem(null);
@@ -267,7 +275,13 @@ export function CupArena({
                         })}
                   />
                 ) : model !== null ? (
-                  <CupOverview cup={model} t={t} f={f} now={serverNow} />
+                  <CupOverview
+                    cup={model}
+                    t={t}
+                    f={f}
+                    now={serverNow}
+                    patrons={{ viewerId: viewer?.id ?? null, onGive: () => (viewer === null ? onLogin() : open("donate")), onShowAll: () => open("patrons") }}
+                  />
                 ) : data.status === "failed" ? (
                   <div className="cupLoadFailed" role="alert">
                     <b>{t("loadFailedTitle")}</b>
@@ -319,6 +333,12 @@ export function CupArena({
             onCancel={() => setConfirm(null)}
           />
         ) : null}
+      </Presence>
+      <Presence open={confirm === "donate" && model !== null}>
+        {model !== null ? <CupDonateDialog cup={model} t={t} f={f} sending={pending === "donate"} onGive={donate} onClose={closeDonate} /> : null}
+      </Presence>
+      <Presence open={confirm === "patrons" && model !== null}>
+        {model !== null ? <CupPatronsDialog cup={model} viewerId={viewer?.id ?? null} t={t} f={f} onClose={() => setConfirm(null)} /> : null}
       </Presence>
     </>
   );

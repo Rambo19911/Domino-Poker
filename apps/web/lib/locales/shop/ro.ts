@@ -122,6 +122,7 @@ export const ro = {
   trophyCupChampion: "Câștigă Provocarea săptămânii",
   trophyVaultMaster: "Completează întregul tezaur cu relicve",
   trophyBossSlayer: "Învinge boșii",
+  trophyClubPatron: "Sprijină Provocarea săptămânii ca susținător",
   trophyClassicChampion: "Câștigă 25 de jocuri Classic de clasament",
   trophyWinStreak: "Câștigă 5 partide multiplayer la rând",
   trophyHighRoller: "Deține bunuri în valoare de {worth}",
@@ -226,6 +227,7 @@ export const ro = {
   unmutePlayer: "Nu mai ignora",
   mutedNote: "Nu vezi stickerele și cadourile acestui jucător. Nu va fi anunțat.",
 
+  patronBadge: "Susținător",
   giftSend: "Trimite un cadou",
   giftFor: "Cadou pentru {name}",
   giftNote: "Rămâne lângă avatar până la finalul rundei. Monedele nu îi intră în sold.",

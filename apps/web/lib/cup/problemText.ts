@@ -1,4 +1,6 @@
-import { cup as shared, type CupErrorCode } from "@domino-poker/shared";
+import { cup as shared, type CupDonationErrorCode, type CupErrorCode } from "@domino-poker/shared";
+
+import type { ShopTexts } from "../store/texts";
 
 import type { CupFailure } from "./cupApi";
 import type { CupModel } from "./model";
@@ -26,6 +28,29 @@ export function refusalText(code: CupErrorCode, cup: Pick<CupModel, "entryFee">,
     case "CUP_ALREADY_CHECKED_IN":
       return t("refusedAlreadyCheckedIn");
   }
+}
+
+/** Why the cup did not take a gift to its prizes, in words. */
+export function donationRefusalText(code: CupDonationErrorCode, phase: shared.CupPhase, t: CupTexts, shop: ShopTexts): string {
+  switch (code) {
+    case "CUP_NOT_CURRENT":
+      return t("refusedNotCurrent");
+    case "CUP_INSUFFICIENT_COINS":
+      return shop("giftShort");
+    case "CUP_DONATIONS_CLOSED":
+      return donationsClosedText(phase, t);
+    case "CUP_DONATION_MISMATCH":
+      return t("patMismatch");
+  }
+}
+
+export function donationsClosedText(phase: shared.CupPhase, t: CupTexts): string {
+  return phase === "cancelled" ? t("ovCancelled") : t("patClosed");
+}
+
+/** Why nobody knows yet whether a gift arrived, in words. */
+export function donationFailureText(failure: CupFailure, t: CupTexts): string {
+  return failure === "signed_out" || failure === "rate_limited" ? failureText(failure, t) : t("patNoAnswer");
 }
 
 /** Why a command did not get through, in words. */

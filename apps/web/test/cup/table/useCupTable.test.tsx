@@ -49,7 +49,7 @@ function socket() {
         }
       }
     };
-    return { data: { status: "absent" }, pending: null, serverNow: () => 0, refresh: vi.fn(), send: vi.fn(), live };
+    return { data: { status: "absent" }, pending: null, serverNow: () => 0, refresh: vi.fn(), send: vi.fn(), donate: vi.fn(), live };
   };
   const emit = (message: cup.TableServerMessage) => act(() => listeners.forEach((listener) => listener(message)));
   return { sent, emit, cupApi, cupId: state.summary?.data.played?.cupId };

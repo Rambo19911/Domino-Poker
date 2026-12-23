@@ -122,6 +122,7 @@ export const da = {
   trophyCupChampion: "Vind Ugens udfordring",
   trophyVaultMaster: "Fuldfør hele skatkammeret som relikvie",
   trophyBossSlayer: "Besejr bosserne",
+  trophyClubPatron: "Støt Ugens udfordring som mæcen",
   trophyClassicChampion: "Vind 25 rangerede Classic-spil",
   trophyWinStreak: "Vind 5 multiplayer-spil i træk",
   trophyHighRoller: "Hav varer til en værdi af {worth}",
@@ -226,6 +227,7 @@ export const da = {
   unmutePlayer: "Fjern dæmpning",
   mutedNote: "Du ser ikke denne spillers klistermærker og gaver. Spilleren får ikke besked.",
 
+  patronBadge: "Mæcen",
   giftSend: "Send en gave",
   giftFor: "Gave til {name}",
   giftNote: "Vises ved spillerens avatar, indtil runden slutter. Modtageren får ikke mønterne.",

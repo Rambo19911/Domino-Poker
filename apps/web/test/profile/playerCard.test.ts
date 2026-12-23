@@ -30,7 +30,7 @@ describe("another player's card", () => {
     const card = theirs();
     expect(card.get()).toEqual({ status: "loading" });
     await card.load();
-    expect(card.get()).toEqual({ status: "ready", unsaved: false, card: { username: "Marta", avatar: "avatar-02", loadout: FULL.loadout, trophies: FULL.trophies, stats: FULL.stats, own: null } });
+    expect(card.get()).toEqual({ status: "ready", unsaved: false, card: { username: "Marta", avatar: "avatar-02", loadout: FULL.loadout, trophies: FULL.trophies, stats: FULL.stats, patron: false, own: null } });
   });
 
   it("says that its stats are private when the server does not send them", async () => {

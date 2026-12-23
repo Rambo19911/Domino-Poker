@@ -45,6 +45,11 @@ export function sageUsedText(localeCode: string, count: number): string {
   return count === 1 ? text("sageUsedOne") : text("sageUsedOther", { count });
 }
 
+/** What a screen reader says for the seal of a patron. */
+export function patronText(localeCode: string): string {
+  return shopTexts(isLocale(localeCode) ? localeCode : defaultLocale)("patronBadge");
+}
+
 /** What a table says of Lightning. The name of the item is the same in every language. */
 export function lightningTexts(localeCode: string) {
   const text = shopTexts(isLocale(localeCode) ? localeCode : defaultLocale);

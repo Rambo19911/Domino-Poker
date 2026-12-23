@@ -28,7 +28,7 @@ export interface Shopper {
   readonly season: SeasonId | undefined;
 }
 
-const ASK_FIRST_FROM = 100_000;
+export const ASK_FIRST_FROM = 100_000;
 
 /** The levels of the Sage are one path and are shown whole, also those that are not ready. */
 export function comingSoon(item: StoreItem): boolean {

@@ -122,6 +122,7 @@ export const hu = {
   trophyCupChampion: "Nyerj egy Heti kihívást",
   trophyVaultMaster: "Teljesítsd az egész Páncéltermet ereklye szinten",
   trophyBossSlayer: "Győzd le a főellenfeleket",
+  trophyClubPatron: "Támogass egy Heti kihívást mecénásként",
   trophyClassicChampion: "Nyerj 25 rangsorolt Classic játszmát",
   trophyWinStreak: "Nyerj 5 többjátékos játszmát egymás után",
   trophyHighRoller: "Birtokolj {worth} értékű tárgyakat",
@@ -226,6 +227,7 @@ export const hu = {
   unmutePlayer: "Némítás feloldása",
   mutedNote: "Nem látod ennek a játékosnak a matricáit és ajándékait. Erről nem kap értesítést.",
 
+  patronBadge: "Mecénás",
   giftSend: "Ajándék küldése",
   giftFor: "Ajándék {name} számára",
   giftNote: "A kör végéig az avatárja mellett marad. A játékos nem kapja meg az érméket.",

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { earnedTrophies, type TrophyFacts } from "../../src/profile/trophies.js";
 
-const NOTHING: TrophyFacts = { cupsWon: 0, ratedClassicWins: 0, longestWinRun: 0, bought: [], weeklyTaskClaims: [], bossPoints: 0 };
+const NOTHING: TrophyFacts = { cupsWon: 0, ratedClassicWins: 0, longestWinRun: 0, bought: [], weeklyTaskClaims: [], bossPoints: 0, clubPatron: false };
 const earned = (facts: Partial<TrophyFacts>) => earnedTrophies({ ...NOTHING, ...facts });
 
 const RELIC_VAULT = getFullSet().flatMap((tile) => [1, 2, 3].map((level) => `vault.${tileKey(tile)}.${level}`));
@@ -30,6 +30,10 @@ describe("trophies", () => {
   it("the bosses are beaten by the first point of a boss ticket", () => {
     expect(earned({ bossPoints: 1 })).toEqual(["trophy.boss-slayer"]);
     expect(earned({ bossPoints: 5, weeklyTaskClaims: ["weekly:20261221:boss50"] })).toEqual(["trophy.boss-slayer"]);
+  });
+
+  it("a gift to a cup that was played earns the patron's, and nothing else does", () => {
+    expect(earned({ clubPatron: true })).toEqual(["trophy.club-patron"]);
   });
 
   it("the vault counts when its last tile is a relic", () => {

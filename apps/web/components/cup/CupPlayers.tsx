@@ -12,6 +12,7 @@ import { formatNumber } from "../../lib/text/format";
 import { Button } from "../ui/Button";
 
 import { CupPlayerAvatar } from "./CupPlayerAvatar";
+import { PatronBadge } from "./PatronBadge";
 import { PlayedCupLabel } from "./CupTables";
 
 type Filter = "all" | "in" | "out";
@@ -127,6 +128,7 @@ export function CupPlayers({
               <li key={row.u} className="cupPerson" data-mine={row.u === viewerId || undefined} data-state={row.state}>
                 <CupPlayerAvatar player={row} size={34} own={row.u === viewerId} />
                 <span className="cupPersonName">{row.n}</span>
+                {row.patron ? <PatronBadge localeCode={f.locale} /> : null}
                 <span className="cupPersonState">{personState(row, played, t, f)}</span>
               </li>
             ))}

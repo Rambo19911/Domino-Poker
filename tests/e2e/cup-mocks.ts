@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import type { Page, Route, WebSocketRoute } from "@playwright/test";
 
-import type { CupErrorCode } from "@domino-poker/shared";
+import type { CupDonationErrorCode, CupErrorCode } from "@domino-poker/shared";
 
 import { LAST_PAID, LAST_REFUNDED, lastAs, OPENS, START, viewOf, WEDNESDAY, type ViewInput } from "../../apps/web/test/cup/views";
 import { PUBLIC_KEY } from "../../apps/web/test/publicKey";
@@ -51,6 +51,9 @@ export interface CupWorld {
   onCommand: (command: CupCommandName) => CommandAnswer;
   /** Every command the page sent, in order. */
   readonly commands: { readonly command: CupCommandName; readonly cupId: unknown }[];
+  /** What the page asked to give, in order, and what each is answered with. */
+  readonly donations: { readonly cupId: string; readonly amount: number; readonly donationId: string }[];
+  onDonation: (amount: number) => { readonly view: ViewInput } | { readonly refuse: CupDonationErrorCode } | { readonly fail: "offline" | "rate_limited" };
   /** How many times the page asked for the cup. */
   asked: number;
 }
@@ -75,6 +78,8 @@ export async function mockCup(page: Page, setup: CupSetup): Promise<CupWorld> {
     viewDelayMs: 0,
     onCommand: () => ({ refuse: "CUP_NOT_CURRENT" }),
     commands: [],
+    donations: [],
+    onDonation: () => ({ refuse: "CUP_DONATIONS_CLOSED" }),
     asked: 0
   };
   const signedIn = setup.signedIn ?? false;
@@ -107,6 +112,22 @@ export async function mockCup(page: Page, setup: CupSetup): Promise<CupWorld> {
           await new Promise((resolve) => setTimeout(resolve, world.viewDelayMs));
         }
         return answerView(route, world);
+      }
+      if (path === "/cup/patrons") {
+        const { cup } = viewOf({ guest: true });
+        return world.down === null ? json(route, 200, { cupId: cup.id, patrons: world.view?.patrons ?? [] }) : json(route, 500, { error: "internal_error" });
+      }
+      if (path === "/cup/donate") {
+        const gift = request.postDataJSON() as CupWorld["donations"][number];
+        world.donations.push(gift);
+        await new Promise((resolve) => setTimeout(resolve, world.commandDelayMs));
+        const answer = world.onDonation(gift.amount);
+        if ("view" in answer) {
+          world.view = answer.view;
+          return answerView(route, world);
+        }
+        if ("refuse" in answer) return json(route, answer.refuse === "CUP_INSUFFICIENT_COINS" ? 402 : 409, { error: answer.refuse });
+        return answer.fail === "offline" ? route.abort("connectionrefused") : json(route, 429, { error: "rate_limited" });
       }
       const command = /^\/cup\/(register|withdraw|check-in)$/u.exec(path)?.[1] as CupCommandName | undefined;
       if (command !== undefined) {

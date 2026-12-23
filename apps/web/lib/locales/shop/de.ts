@@ -122,6 +122,7 @@ export const de = {
   trophyCupChampion: "Gewinne eine Wochen-Challenge",
   trophyVaultMaster: "Vervollständige den gesamten Tresor als Relikt",
   trophyBossSlayer: "Besiege die Bosse",
+  trophyClubPatron: "Unterstütze eine Wochen-Challenge als Förderer",
   trophyClassicChampion: "Gewinne 25 Classic-Wertungsspiele",
   trophyWinStreak: "Gewinne 5 Mehrspieler-Partien in Folge",
   trophyHighRoller: "Besitze Artikel im Wert von {worth}",
@@ -226,6 +227,7 @@ export const de = {
   unmutePlayer: "Stummschaltung aufheben",
   mutedNote: "Du siehst keine Sticker und Geschenke dieses Spielers. Er wird nicht benachrichtigt.",
 
+  patronBadge: "Förderer",
   giftSend: "Geschenk senden",
   giftFor: "Geschenk für {name}",
   giftNote: "Bleibt bis Rundenende neben dem Avatar. Die andere Person bekommt die Münzen nicht.",

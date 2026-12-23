@@ -100,7 +100,7 @@ const openCup: Open = async (page, before = {}) => {
   const send = (message: object): void => socket?.send(JSON.stringify(message));
   const open = (seat: 0 | 1 | 2 | 3, tiles: readonly (readonly [number, number])[]) => tiles.map(([side1, side2]) => ({ seat, tile: { side1, side2 } }));
   const input: SeatFrameInput = {
-    seats: seatsOf({ 0: { bid: 2, avatar: "avatar-01", loadout: WORN, gift: before[0] }, 1: { bid: 1, gift: before[1] }, 2: { bid: 3, loadout: WORN, gift: before[2] }, 3: { bid: 0, presence: "online", loadout: WORN, gift: before[3] } }),
+    seats: seatsOf({ 0: { bid: 2, avatar: "avatar-01", loadout: WORN, gift: before[0], patron: true }, 1: { bid: 1, gift: before[1] }, 2: { bid: 3, loadout: WORN, gift: before[2], patron: true }, 3: { bid: 0, presence: "online", loadout: WORN, gift: before[3], patron: true } }),
     game: {
       phase: "playing", currentPlayerIndex: 0, turnId: "t1", deadlineAt: 1_024_000, trickLeaderIndex: 1, requiredNumber: 6, leadTile: { side1: 6, side2: 4 },
       currentTrick: [[6, 4], [6, 2], [6, 3]].map(([side1, side2], nth) => ({ playerIndex: nth + 1, tile: { side1: side1!, side2: side2! }, ...(nth === 0 ? { declaredNumber: 6 } : {}) })),

@@ -11,6 +11,8 @@ const ROOT = "/assets/shop";
 
 /** The still coin beside a price, and the front of one that falls. */
 export const COIN_PICTURE = `${ROOT}/victory/coin.webp`;
+/** Beside the name of who gave to the cup that is on. */
+export const PATRON_SEAL = `${ROOT}/patron/seal.webp`;
 export const COIN_BACK_PICTURE = `${ROOT}/victory/coinback.webp`;
 /** What a cup's final ends with. It is no item, and nobody can wear it. */
 export const LAUREL_PICTURE = `${ROOT}/victory/wreath.webp`;

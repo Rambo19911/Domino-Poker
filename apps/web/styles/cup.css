@@ -1011,6 +1011,133 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
   line-height: 1.45;
 }
 
+/* Who gave to the prizes. A row is a person as in every list of the cup. */
+.cupPatrons {
+  margin-top: 18px;
+}
+
+.cupPatrons h3 {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.cupPatronsNone {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+}
+
+.cupPatronList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+  list-style: none;
+}
+
+.cupPatronList li {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 28px;
+}
+
+.cupPatronList li[data-mine] {
+  border-radius: var(--radius-sm);
+  background: rgb(var(--primary-rgb) / 0.09);
+  box-shadow: 0 0 0 4px rgb(var(--primary-rgb) / 0.09);
+}
+
+.cupPatronName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cupPatronList b {
+  flex: none;
+  color: var(--cup-gold);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.cupPatronsAll {
+  margin-top: 6px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.cupPatronsAll:hover {
+  text-decoration: underline;
+}
+
+.cupPatronsAll:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* All of them are shown already, the one who looks among them. */
+.cupPatronsAll:not([data-more]),
+.cupPatronsMine[data-shown] {
+  display: none;
+}
+
+.cupPatronsMine {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+}
+
+.cupPatronsGive {
+  width: 100%;
+  margin-top: 12px;
+}
+
+/* The seal of a patron, beside a name (components/cup/PatronBadge.tsx). */
+.patronBadge {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+/* A table is drawn in its own pixels, as the names of its score are. */
+:is(.scorePlayerName, .mpmSummaryName) .patronBadge {
+  width: 1.25em;
+  height: 1.25em;
+}
+
+/* A long name gives way to it. */
+.scorePlayerName:has(.patronBadge) {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.scorePlayerName:has(.patronBadge) > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* In a list it stands at the end of the name, not of the row. */
+:is(.cupPersonName, .cupRaceName):has(+ .patronBadge) {
+  flex: 0 1 auto;
+}
+
+:is(.cupPersonName, .cupRaceName) + .patronBadge {
+  margin: 0 auto 0 -2px;
+}
+
 .cupClock + .cupFineTight {
   margin: -12px 0 22px;
 }
@@ -1448,6 +1575,140 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
   margin-top: 18px;
 }
 
+/* ── The windows of the patrons: who gave, and giving ────────────────────── */
+.cupDialogHead {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.cupDialogHead h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.cupDialogHead > * {
+  flex: none;
+}
+
+.alertDialog.cupPatronsDialog {
+  display: flex;
+  flex-direction: column;
+  max-height: min(640px, calc(100dvh - var(--app-top) - 48px));
+}
+
+.cupPatronsScroll {
+  min-height: 0;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.cupPatronsScroll .cupPatronList {
+  gap: 6px;
+  font-size: 15px;
+}
+
+.cupPatronsFailed {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.cupDonateBalance {
+  margin: 0;
+  color: var(--coin);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cupDonateAmounts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.cupDonateAmounts button {
+  min-height: 52px;
+  padding: 0 4px;
+  border: 1px solid rgb(var(--text-primary-rgb) / 0.16);
+  border-radius: var(--radius-lg);
+  background: rgb(var(--text-primary-rgb) / 0.05);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cupDonateAmounts button[aria-pressed="true"] {
+  border-color: var(--coin);
+  background: rgb(var(--coin-rgb) / 0.13);
+  box-shadow: inset 0 0 0 1px var(--coin);
+  color: var(--coin);
+}
+
+.cupDonateAmounts button:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .cupDonateAmounts button:not([aria-pressed="true"], [aria-disabled]):hover {
+    border-color: rgb(var(--coin-rgb) / 0.5);
+  }
+}
+
+/* What nobody gets does not shine as the prizes do. */
+.cupDonate .cupConfirmSums [data-gone] dd {
+  color: var(--text-secondary);
+  font-weight: 700;
+}
+
+.cupDonateFoot {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.cupDonateFoot p,
+.cupDonateClosed {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.cupDonateFoot p:empty {
+  display: none;
+}
+
+.cupDonateClosed {
+  margin-top: 18px;
+  font-size: 15px;
+}
+
+.cupDonateFoot > div {
+  display: flex;
+  gap: 10px;
+}
+
+.cupDonateFoot .uiButton {
+  flex: 1 1 auto;
+  min-height: 48px;
+  font-size: 16px;
+}
+
 /* ── Narrower desktop: two columns, the third under them; the page scrolls ─ */
 @media (max-width: 1100px) {
   .cupPane {
@@ -1679,6 +1940,152 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
     padding: 18px;
     overflow: auto;
     overscroll-behavior: contain;
+  }
+}
+
+/* A low screen has what is given beside what it brings. */
+@media (max-height: 520px) and (min-width: 640px) {
+  .alertDialog.cupDonate {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 24px;
+    width: min(740px, 100%);
+    padding: 14px 20px;
+  }
+
+  .cupDonate > :is(.cupDialogHead, .cupDonateFoot, .cupDonateClosed) {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .cupDonate > :is(.cupDonateAmounts, .cupConfirmSums) {
+    grid-column: 1;
+    margin: 0;
+  }
+
+  .cupDonate > .cupConfirmTerms {
+    grid-row: 2 / span 2;
+    grid-column: 2;
+    align-content: center;
+  }
+}
+
+/* A phone shows the patrons as a row of faces, all of it one way to their list. */
+@media (max-width: 520px) {
+  .cupDonate .cupDialogHead {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0 12px;
+  }
+
+  .cupDonate .cupDialogHead :is(img:first-child, button) {
+    grid-row: 1 / span 2;
+  }
+
+  .cupDonate .cupDialogHead button {
+    grid-column: 3;
+  }
+
+  .cupDonate .cupDialogHead h2:not(:has(+ .cupDonateBalance)) {
+    grid-row: 1 / span 2;
+  }
+
+  .cupPatronsTop {
+    position: relative;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 40px;
+  }
+
+  .cupPatronsTop .cupPatronList {
+    display: flex;
+    gap: 0;
+    padding-left: 6px;
+    zoom: 1.3;
+  }
+
+  .cupPatronsTop .cupPatronList li {
+    margin-left: -6px;
+    background: none;
+    box-shadow: none;
+  }
+
+  .cupPatronsTop :is(.cupPatronName, .cupPatronList b) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .cupPatronsTop .cupPatronsAll {
+    display: block;
+    margin: 0;
+    font-size: 14px;
+  }
+
+  .cupPatronsAll::after {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    content: "";
+  }
+
+  .cupPatronsMine[data-shown] {
+    display: block;
+  }
+}
+
+/* The narrowest phones, which are low as well: all of the window is still seen at once. */
+@media (max-width: 359px) {
+  .alertDialog.cupDonate {
+    padding: 12px 14px;
+  }
+
+  .cupDonate .cupDialogHead h2 {
+    font-size: 16px;
+  }
+
+  .cupDonate .cupDialogHead > img {
+    width: 38px;
+    height: 38px;
+  }
+
+  .cupDonate .cupDialogHead,
+  .cupDonate .cupConfirmSums,
+  .cupDonateAmounts {
+    margin-bottom: 10px;
+  }
+
+  .cupDonateAmounts {
+    gap: 6px;
+  }
+
+  .cupDonateAmounts button {
+    min-height: 44px;
+    font-size: 15px;
+  }
+
+  .cupDonate .cupConfirmSums {
+    gap: 4px;
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+
+  .cupDonate .cupConfirmTerms {
+    gap: 6px;
+    line-height: 1.35;
+  }
+
+  .cupDonateFoot {
+    margin-top: 10px;
+  }
+
+  .cupDonateFoot .uiButton {
+    padding-inline: 10px;
+    font-size: 14px;
   }
 }
 

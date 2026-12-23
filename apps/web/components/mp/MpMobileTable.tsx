@@ -23,6 +23,7 @@ import { PHONE_GIFTS } from "../../lib/reactions/giftPlaces";
 import { openTilesOf, type ShownLightning } from "../../lib/slam/useLanding";
 import { EmblemPicture } from "../../lib/store/EmblemPicture";
 import type { TableEmblem } from "../../lib/store/tableEmblem";
+import { PatronBadge } from "../cup/PatronBadge";
 import { DominoTileView } from "../DominoTileView";
 import { FlockText } from "../FlockText";
 import { ExitIcon } from "../GameDialogs";
@@ -359,6 +360,7 @@ function MpmSummaryTable({
               <span className="mpmSummaryNameText">
                 {seatLabel(seat.displayId, seat.isAI, seat.gameSeatIndex, t)}
               </span>
+              {seat.patron ? <PatronBadge localeCode={t.localeCode} /> : null}
             </PlayerName>
             {/* Dīlera kolonna (vienmēr rezervēta, lai ciparu kolonnas izlīdzinās). */}
             <span className="mpmSummaryDealer">

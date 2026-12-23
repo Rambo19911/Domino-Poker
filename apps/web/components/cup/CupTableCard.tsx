@@ -10,6 +10,7 @@ import type { CupTexts } from "../../lib/cup/texts";
 
 import { BotMark } from "./BotMark";
 import { CupPlayerAvatar, GoneAvatar } from "./CupPlayerAvatar";
+import { PatronBadge } from "./PatronBadge";
 
 /**
  * One table. Drawn again only when its own data changes: a delta keeps every
@@ -67,6 +68,7 @@ export const TableCard = memo(function TableCard({
               <CupPlayerAvatar player={seat.player} size={20} />
             )}
             <span className="cupSeatName">{sitterName(seat.player, t("botLabel"))}</span>
+            {seat.player !== null && seat.player !== "gone" && seat.player.patron ? <PatronBadge localeCode={f.locale} /> : null}
             <SeatMarks seat={seat} t={t} />
             {final && seat.place !== null ? (
               <i className="cupMark" data-mark="place" data-place={seat.place}>

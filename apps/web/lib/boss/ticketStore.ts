@@ -2,7 +2,7 @@ import { BOSS_TICKET_STARTS, finishBossTicketSchema, type BossGamePlacement, typ
 import type { z } from "zod";
 
 import type { AuthResult } from "../auth/authApi";
-import { RETRY_DELAYS_MS, unanswered } from "../auth/retryUnanswered";
+import { ONCE_MORE_MS, RETRY_DELAYS_MS, retryUnanswered, unanswered } from "../auth/retryUnanswered";
 import { newUuid } from "../newUuid";
 import { fetchOwnProfile } from "../profile/profileApi";
 import { readLocalStorage, removeLocalStorage, writeLocalStorage } from "../safeStorage";
@@ -141,11 +141,7 @@ export function createTicketStore({ getToken, userId, onBalance, refreshBalance 
   const buy = async (known: string, tier: BossTicketTier): Promise<TicketProblem | null> => {
     if (attempt?.tier !== tier) attempt = { tier, uuid: newUuid() };
     const wanted = attempt;
-    let answer = await apiBuyBossTicket(known, wanted);
-    if (!answer.ok && unanswered(answer.status)) {
-      await pause(RETRY_DELAYS_MS[0]!);
-      answer = await apiBuyBossTicket(known, wanted);
-    }
+    const answer = await retryUnanswered(() => apiBuyBossTicket(known, wanted), ONCE_MORE_MS);
     if (answer.ok) {
       attempt = null;
       const { ticket, balance } = answer.data;
@@ -298,5 +294,3 @@ function keptResult(key: string): PendingResult | null {
     return null;
   }
 }
-
-const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));

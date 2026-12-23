@@ -48,6 +48,8 @@ export interface MpTableSeat {
   readonly hintsUsed?: number | undefined;
   /** What they were given in this round; missing for nothing and at tables that do not send it. */
   readonly gift?: SeatGift | undefined;
+  /** Gave to the cup the table belongs to; missing at every other table. */
+  readonly patron?: true | undefined;
   readonly isViewer: boolean;
   readonly isAI: boolean;
   readonly isHost: boolean;

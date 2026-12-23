@@ -59,6 +59,7 @@ export function cupTableView(message: TableMessage, input: CupTableViewInput): M
       publicKey: seat.kind === "user" ? seat.publicKey : undefined,
       loadout: seat.kind === "user" ? seat.loadout : undefined,
       gift: seat.gift,
+      patron: seat.kind === "user" ? seat.patron : undefined,
       title: undefined,
       rankBadge: undefined,
       isViewer: you !== undefined && seat.seat === you.seat,

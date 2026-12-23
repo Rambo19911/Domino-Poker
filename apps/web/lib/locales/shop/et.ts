@@ -122,6 +122,7 @@ export const et = {
   trophyCupChampion: "Võida Nädala väljakutse",
   trophyVaultMaster: "Vii kogu varakamber reliikviani",
   trophyBossSlayer: "Alista bossid",
+  trophyClubPatron: "Hakka Nädala väljakutse toetajaks",
   trophyClassicChampion: "Võida 25 Classicu reitingumängu",
   trophyWinStreak: "Võida 5 mitmikmängu partiid järjest",
   trophyHighRoller: "Kogu {worth} väärtuses kaupa",
@@ -226,6 +227,7 @@ export const et = {
   unmutePlayer: "Eemalda vaigistus",
   mutedNote: "Sa ei näe selle mängija kleepse ega kingitusi. Teda ei teavitata.",
 
+  patronBadge: "Toetaja",
   giftSend: "Saada kingitus",
   giftFor: "Kingitus mängijale {name}",
   giftNote: "Püsib tema avatari kõrval ringi lõpuni. Mündid ei lähe talle.",

@@ -142,11 +142,12 @@ describeIfPostgres("Weekly Cup: the patrons (real PostgreSQL)", () => {
   function shelf() {
     const { storage, wallet, clock } = world;
     const loadouts = new LoadoutService({ store: storage, patrons: storage, wallet, clock: clock.now });
-    const profiles = new ProfileService({ store: storage, wallet, loadouts });
+    const profiles = new ProfileService({ store: storage, patrons: storage, wallet, loadouts });
     const store = new StoreService(wallet, { patrons: storage });
     return {
       card: async (userId: string) => (await profiles.publicProfile(publicKeyOf(userId)))!,
       badge: async (userId: string) => (await profiles.publicProfile(publicKeyOf(userId)))!.patron,
+      trophy: async (userId: string) => (await profiles.ownProfile(userId))!.earned.includes("trophy.club-patron"),
       owned: async (userId: string) => (await store.listOwned(userId)).includes(EMBLEM),
       wear: async (userId: string) => (await loadouts.save(userId, { medallion: EMBLEM })).ok
     };
@@ -163,7 +164,7 @@ describeIfPostgres("Weekly Cup: the patrons (real PostgreSQL)", () => {
     }
     await give(patron, "p", 50_000);
     await give(fan, "f", 250_000);
-    const { card, badge, owned, wear } = shelf();
+    const { card, badge, trophy, owned, wear } = shelf();
     const { live, frames } = liveTo(undefined, patron);
     const sent: SentText[] = [];
     const look = async (): Promise<void> => {
@@ -177,7 +178,7 @@ describeIfPostgres("Weekly Cup: the patrons (real PostgreSQL)", () => {
     const badges = (): Promise<unknown[]> => Promise.all([patron, fan, other].map(badge));
 
     expect(await badges()).toEqual([true, true, undefined]);
-    expect(await owned(patron)).toBe(false);
+    expect([await owned(patron), await trophy(patron)]).toEqual([false, false]);
     await world.toTheStart(players);
     const clients = await world.net.connectAll([...players, fan]);
     await world.advanceTo(START);
@@ -212,6 +213,8 @@ describeIfPostgres("Weekly Cup: the patrons (real PostgreSQL)", () => {
     expect(await pageBadges()).toEqual([]);
     expect(await badges()).toEqual([undefined, undefined, undefined]);
     expect(await Promise.all([patron, fan, other].map(owned))).toEqual([true, true, false]);
+    expect(await Promise.all([patron, fan, other].map(trophy))).toEqual([true, true, false]);
+    expect((await card(fan)).trophies).toContain("trophy.club-patron");
     expect(await Promise.all([patron, fan, other].map(wear))).toEqual([true, true, false]);
     expect((await card(fan)).loadout.medallion).toBe(EMBLEM);
 
@@ -228,7 +231,7 @@ describeIfPostgres("Weekly Cup: the patrons (real PostgreSQL)", () => {
   it("a cup that is cancelled: the badge goes at once, nobody gets the emblem, and the log says the donations are back", async () => {
     const [giver] = (await world.addAccounts(1, "g", 0)) as [string];
     await give(giver, "a", 50_000);
-    const { badge, owned, wear } = shelf();
+    const { badge, trophy, owned, wear } = shelf();
     expect(await badge(giver)).toBe(true);
     await world.cancelledCup(8, 2);
     expect(await badge(giver)).toBeUndefined();
@@ -236,7 +239,7 @@ describeIfPostgres("Weekly Cup: the patrons (real PostgreSQL)", () => {
 
     expect((await world.cup()).state).toBe("refunded");
     expect(await world.balances([giver])).toEqual([50_000]);
-    expect([await badge(giver), await owned(giver), await wear(giver)]).toEqual([undefined, false, false]);
+    expect([await badge(giver), await trophy(giver), await owned(giver), await wear(giver)]).toEqual([undefined, false, false, false]);
     expect(world.lines.at(-1)).toMatch(/^\[cup\] cup-2026-W51: refunded, every fee and donation is returned \(\d+ ms\)$/u);
     expect(JSON.stringify(await world.service.current())).not.toContain("patron");
     expect((await world.service.patrons()).patrons).toEqual([]);

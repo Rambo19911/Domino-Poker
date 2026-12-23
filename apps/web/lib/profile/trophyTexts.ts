@@ -13,6 +13,7 @@ const CONDITIONS: Readonly<Record<TrophyId, keyof ShopMessages>> = {
   "trophy.cup-champion": "trophyCupChampion",
   "trophy.vault-master": "trophyVaultMaster",
   "trophy.boss-slayer": "trophyBossSlayer",
+  "trophy.club-patron": "trophyClubPatron",
   "trophy.classic-champion": "trophyClassicChampion",
   "trophy.win-streak": "trophyWinStreak",
   "trophy.high-roller": "trophyHighRoller"

@@ -1,12 +1,15 @@
-import { cupErrorCodes, type cup, type CupErrorCode } from "@domino-poker/shared";
+import { cupDonationErrorCodes, cupErrorCodes, type cup, type CupDonationErrorCode, type CupErrorCode } from "@domino-poker/shared";
 
 import { jsonInit, requestJson, type AuthResult } from "../auth/authApi";
+import { ONCE_MORE_MS, retryUnanswered } from "../auth/retryUnanswered";
 
 /**
  * The cup's HTTP routes, and the place their answers are checked.
  *
  *   GET  /cup/current    the cup; with a token also the account's part
+ *   GET  /cup/patrons    everyone who gave to the cup
  *   POST /cup/register | /cup/withdraw | /cup/check-in    { cupId }
+ *   POST /cup/donate     { cupId, amount, donationId }
  *
  * A server with the cup switched off answers 404: that is "no cup here", not
  * an error. A command the cup refuses answers a `CUP_*` code and no view.
@@ -22,7 +25,16 @@ export type CupLoad =
   | { readonly kind: "absent" }
   | { readonly kind: "failed"; readonly failure: CupFailure };
 
-export type CupCommandAnswer = CupLoad | { readonly kind: "refused"; readonly code: CupErrorCode };
+/** The view after it, or why the cup refused. */
+export type CupAnswer<Code> = CupLoad | { readonly kind: "refused"; readonly code: Code };
+export type CupCommandAnswer = CupAnswer<CupErrorCode>;
+
+/** Coins given to the prizes. Sent again under the same id it is the same gift. */
+export interface CupDonation {
+  readonly cupId: string;
+  readonly amount: number;
+  readonly donationId: string;
+}
 
 /** With a token the server has stopped accepting, the cup is still shown, as a guest sees it. */
 export async function fetchCup(token: string | undefined): Promise<CupLoad> {
@@ -35,10 +47,24 @@ export async function fetchCup(token: string | undefined): Promise<CupLoad> {
 
 export async function sendCupCommand(command: CupCommand, cupId: string, token: string): Promise<CupCommandAnswer> {
   const result = await requestJson<unknown>(`/cup/${command}`, jsonInit("POST", { cupId }, token));
-  if (!result.ok && isCupErrorCode(result.error)) {
-    return { kind: "refused", code: result.error };
-  }
-  return loadOf(result);
+  return answerOf(result, cupErrorCodes);
+}
+
+/** Asked once more by itself when nobody answers. */
+export async function sendCupDonation(donation: CupDonation, token: string): Promise<CupAnswer<CupDonationErrorCode>> {
+  const init = jsonInit("POST", donation, token);
+  return answerOf(await retryUnanswered(() => requestJson<unknown>("/cup/donate", init), ONCE_MORE_MS), cupDonationErrorCodes);
+}
+
+/** Everyone who gave to the cup the server has now; null when it did not say. */
+export async function fetchCupPatrons(): Promise<cup.PatronList | null> {
+  const result = await requestJson<unknown>("/cup/patrons", jsonInit("GET"));
+  return result.ok && isPatronList(result.data) ? result.data : null;
+}
+
+function answerOf<Code extends string>(result: AuthResult<unknown>, codes: readonly Code[]): CupAnswer<Code> {
+  const code = result.ok ? undefined : codes.find((known) => known === result.error);
+  return code === undefined ? loadOf(result) : { kind: "refused", code };
 }
 
 function loadOf(result: AuthResult<unknown>): CupLoad {
@@ -55,10 +81,6 @@ function failureOf(status: number): CupFailure {
   if (status === 0) return "offline";
   if (status === 401) return "signed_out";
   return status === 429 ? "rate_limited" : "server";
-}
-
-function isCupErrorCode(code: string): code is CupErrorCode {
-  return (cupErrorCodes as readonly string[]).includes(code);
 }
 
 const CUP_STATES: readonly string[] = [
@@ -96,7 +118,23 @@ export function isSummary(summary: unknown): summary is cup.CupSummary {
   if (!CUP_NUMBERS.every((name) => typeof summary[name] === "number")) {
     return false;
   }
+  if (!(summary.donated === undefined || isNumber(summary.donated)) || !(summary.patrons === undefined || isTopPatrons(summary.patrons))) {
+    return false;
+  }
   return isListOf(summary.prizes, isNumber) && (summary.cancelReason === null || typeof summary.cancelReason === "string");
+}
+
+function isTopPatrons(patrons: unknown): boolean {
+  return isRecord(patrons) && isNumber(patrons.count) && isListOf(patrons.top, isPatron);
+}
+
+function isPatronList(data: unknown): data is cup.PatronList {
+  return isRecord(data) && typeof data.cupId === "string" && isListOf(data.patrons, isPatron);
+}
+
+function isPatron(patron: unknown): boolean {
+  if (!isRecord(patron) || typeof patron.name !== "string" || !isNumber(patron.amount)) return false;
+  return patron.gone === true || (typeof patron.publicKey === "string" && typeof patron.avatar === "string");
 }
 
 /** A cup that is over: paid with the places of its final, or refunded with the reason it was cancelled for. */
@@ -121,7 +159,8 @@ export function isAccountPart(me: unknown): me is cup.CupAccountView {
   const actions = me.actions;
   const entryOk = me.entry === null || (isRecord(me.entry) && typeof me.entry.state === "string");
   const lastOk = me.last === undefined || isSettledEntry(me.last);
-  return entryOk && lastOk && ["register", "withdraw", "checkIn"].every((name) => isPermission(actions[name]));
+  const donateOk = (actions.donate === undefined || isPermission(actions.donate)) && (me.donated === undefined || isNumber(me.donated));
+  return entryOk && lastOk && donateOk && ["register", "withdraw", "checkIn"].every((name) => isPermission(actions[name]));
 }
 
 /** What the last cup meant to the account. A kind this client knows must carry what that kind carries. */

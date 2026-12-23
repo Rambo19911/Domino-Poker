@@ -122,6 +122,7 @@ export const it = {
   trophyCupChampion: "Vinci una Sfida settimanale",
   trophyVaultMaster: "Completa tutto il Caveau in Reliquia",
   trophyBossSlayer: "Batti i boss",
+  trophyClubPatron: "Sostieni una Sfida settimanale come mecenate",
   trophyClassicChampion: "Vinci 25 partite classificate di Classic",
   trophyWinStreak: "Vinci 5 partite multigiocatore di fila",
   trophyHighRoller: "Possiedi oggetti per un valore di {worth}",
@@ -226,6 +227,7 @@ export const it = {
   unmutePlayer: "Riattiva",
   mutedNote: "Non vedi gli sticker e i regali di questo giocatore. Non verrà avvisato.",
 
+  patronBadge: "Mecenate",
   giftSend: "Invia un regalo",
   giftFor: "Regalo per {name}",
   giftNote: "Resta accanto all'avatar fino a fine mano. Le monete non vanno a chi lo riceve.",

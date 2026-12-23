@@ -122,6 +122,7 @@ export const no = {
   trophyCupChampion: "Vinn Ukens utfordring",
   trophyVaultMaster: "Fullfør hele hvelvet i relikvie",
   trophyBossSlayer: "Slå bossene",
+  trophyClubPatron: "Støtt Ukens utfordring som støttespiller",
   trophyClassicChampion: "Vinn 25 rangerte Classic-spill",
   trophyWinStreak: "Vinn 5 flerspillerpartier på rad",
   trophyHighRoller: "Ha varer verdt {worth}",
@@ -226,6 +227,7 @@ export const no = {
   unmutePlayer: "Opphev demping",
   mutedNote: "Du ser ikke denne spillerens klistremerker og gaver. Spilleren får ikke beskjed.",
 
+  patronBadge: "Støttespiller",
   giftSend: "Send gave",
   giftFor: "Gave til {name}",
   giftNote: "Vises ved avataren til runden er over. Spilleren får ikke myntene.",
