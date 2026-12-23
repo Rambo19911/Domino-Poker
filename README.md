@@ -40,33 +40,48 @@ but the bidding, scoring, and special-tile rules here are their own thing.
 - 🪙 **A gold-coin economy.** Register to claim a welcome bonus, earn coins by winning
   single-player games, and ante up in paid multiplayer rooms where the prize pot goes to the
   top finishers. Anonymous play always stays free and unaffected.
-- ✅ **Daily & weekly tasks.** Four daily single-player goals and four bigger weekly ones —
-  including special "boss" rooms with tougher bots — pay out coins when you claim them.
+- ✅ **Daily & weekly tasks.** Four daily single-player goals and bigger weekly ones pay out
+  coins when you claim them.
+- 👹 **The Boss Arena.** A branch of its own on the lobby wheel. Meet the Architect, the Warden
+  and the Raider, three bots with their own way of playing, in two weekly challenges for coins,
+  or buy a ticket for one game against all three. Winning it brings boss points, titles and a
+  trophy, never coins.
 - 🏆 **The Weekly Challenge.** A live knockout tournament every Saturday: register for
   coins, check in, and play your way from the heats to a four-player final for a guaranteed
-  prize pool. Watch any live table while you wait.
+  prize pool. Watch any live table while you wait, or become a **Patron** and add to the prizes.
 - 🁣 **Classic Domino.** The traditional four-player block game, each player for themselves:
   match the open ends, go out first, play to 50–300 points. Practise against three bots
   (**Easy / Normal / Hard**) in your browser, or sit down in an open room with other people.
   A few short hints guide you through your first match, and only that one.
-- 💡 **Hints when you're stuck.** The Sage, the store's move advisor, comes in levels: one, two
-  or three hints per round, in single-player and multiplayer. In a multiplayer room a small
-  light bulb by your avatar shows the whole table how many hints you have used.
+- 💡 **An advisor that grows with you.** The Sage, the store's move advisor, comes in five levels.
+  The first three give one, two or three hints per round, in single-player and multiplayer; in a
+  multiplayer room a small light bulb by your avatar shows the whole table how many you have used.
+  **Match Analyst** goes over a finished game and shows your three biggest mistakes and what was
+  better. **Grandmaster Lab** shows your bids, your win rate week by week and your results
+  against every bot.
 - 🎰 **Domino Slots.** A 5×3 slot machine with 11 paylines and domino symbols, played with
   the same gold coins. Every spin is decided on the server.
 - 🎨 **A store for your look.** Spend your coins on what your tiles are made of (six materials,
-  from walnut to forged gold) and on 12 tile backs; on 13 avatar frames, 10 titles and
-  5 nameplates; on six animated background themes —
-  *Twilight, Rain Drops, Pop Out, Confetti, Bubbles, Luminous*; and on four sound packs, which
-  only you hear and can try before you buy. Everyone at the table sees
-  your look. You see an item on yourself before you buy it, and your look follows your account
-  to every device. The bots wear things from the store too, dearer the stronger they are.
-  **No real money.** Prefer plain tiles? One switch in the settings shows them all the same.
+  from walnut to forged gold) and on 12 tile backs; on 13 avatar frames, 10 titles, 5 nameplates
+  and 5 banners; on 10 emblems for the middle of the tables you host; on six animated background
+  themes — *Twilight, Rain Drops, Pop Out, Confetti, Bubbles, Luminous*; and on four sound packs,
+  which only you hear. Everyone at the table sees your look. You see or hear an item before you
+  buy it, and your look follows your account to every device. The bots wear things from the store
+  too, dearer the stronger they are. **No real money.** Prefer plain tiles? One switch in the
+  settings shows them all the same.
+- 🍂 **Four seasons.** The store's Club tab sells the collection of the season, each with a back, a
+  frame, an emblem and a banner. A collection is on sale for three months and returns every year;
+  what you bought is yours to wear all year.
+- ⚡ **Slams and victories.** Big tiles can land with a slam of your choice, and the winner of a
+  match gets a scene of their own before the results. One slam is more than looks: **Lightning**
+  turns a random tile of an opponent face up, once per game. Table effects can be turned off.
 - 💎 **The Vault.** Forge each of your 28 tiles in Silver, then Gold, then as a Royal Relic: 84
   steps to collect. Everyone sees the engraving when you play the tile. A finished set gives
   what coins can't buy: a title, sparkling trumps, a tile back and a trophy.
+- 💬 **Reactions and gifts.** At every online table you can send an emoji or a sticker, or give a
+  player one of sixteen gifts, from an espresso to a crown. Hide them all, or mute one player.
 - 🏆 **Profiles, leaderboard & stats.** Pick an avatar, earn a title, and track your lifetime
-  record. A global leaderboard ranks the best players, and a personal statistics panel breaks
+  record. A tap on any player's picture opens their card with up to seven trophies. A global leaderboard ranks the best players, and a personal statistics panel breaks
   down your bidding accuracy and finishing positions.
 - 🗣️ **Play in 21 languages.** The full UI is localized, and lobby chat can be **translated
   live** so players around the table understand each other.
@@ -110,8 +125,12 @@ engine as multiplayer, so every table plays exactly like a normal game.
 - **The whole challenge at a glance.** The Tables tab draws every table of every stage. It grows
   as players register, shows the four faces at each table once they are drawn, and links the
   tables players went through. Search for a player to light up their way to the final.
-- **Prizes.** The pool is a guaranteed 200,000 coins plus every entry fee. The four finalists
-  share it **50 / 25 / 15 / 10%**, paid within seconds of the final.
+- **Prizes.** The pool is a guaranteed 200,000 coins, every entry fee and half of what the patrons
+  gave. The four finalists share it **50 / 25 / 15 / 10%**, paid within seconds of the final.
+- **Patrons.** Until the start anyone registered in the game can give 50,000, 250,000 or
+  1,000,000 coins. Half goes to the prizes and half leaves the game; if the challenge is
+  cancelled, all of it comes back. Patrons are listed in the lobby and wear a badge until the
+  final ends, and once the challenge is played they keep an emblem and a trophy.
 - **Your seat is safe.** If you lose connection or leave the table, the autopilot plays your
   turns until you come back. Nobody is removed for dropping out.
 - **Bots only fill gaps.** In the heats, bots fill the empty seats. They are marked, can't
@@ -158,19 +177,38 @@ economy** on top, kept fully **server-authoritative** so it can't be cheated:
   players who forfeit are excluded; a lone human takes the whole pot).
 - **Daily and weekly tasks**: win single-player games at a set difficulty and length, or
   finish multiplayer games, then claim the reward. Daily tasks reset at 00:00 UTC, weekly
-  ones every Monday.
+  ones, with the two boss challenges, every Monday.
+- **Boss tickets**: 25,000 or 100,000 coins for one game of 20 rounds against the three bosses.
+  Only first place counts, and it pays in boss points, never in coins.
 - **Domino Slots**: bet coins per line on a 5×3 slot machine. Registered accounts only; the
   server draws every result and settles the wallet.
-- **In-game store** (a coin *sink*, never real money): 6 tile materials
-  (50,000 to 1,500,000 coins), 12 tile backs from 8,000, 13 avatar frames from 15,000,
-  10 titles from 10,000, 5 nameplates from 50,000, four sound packs from 75,000, the Vault's
-  84 tile engravings (14,000 to 380,000 each), six animated themes for a flat price each,
-  and three levels of The Sage, bought in order, that give one, two or three hints per round. What you own and what you wear are tied to your
-  account.
+- **In-game store** (a coin *sink*, never real money). What you own and what you wear are tied to
+  your account.
+
+  | Tab | What it sells | Price in coins |
+  | --- | --- | --- |
+  | Tiles | 6 materials | 50,000 – 1,500,000 |
+  | | 12 backs | 8,000 – 450,000 |
+  | | the Vault's 84 tile engravings | 14,000 – 380,000 each |
+  | Identity | 13 avatar frames | 15,000 – 1,000,000 |
+  | | 10 titles | 10,000 – 300,000 |
+  | | 5 nameplates | 50,000 – 800,000 |
+  | | 5 banners for the player card | 40,000 – 300,000 |
+  | Table | 6 animated themes | 200,000 each |
+  | | 10 emblems | 75,000 – 650,000 |
+  | | 6 slams, Lightning among them | 150,000 – 800,000 |
+  | | 2 victory animations | 300,000 and 500,000 |
+  | | 4 sound packs | 75,000 – 400,000 |
+  | | 4 sticker packs | 40,000 – 200,000 |
+  | Advisor | the five levels of The Sage, bought in order | 400,000 – 3,500,000 |
+  | Club | the 4 items of the season | 150,000 – 300,000 |
+
+- **Gifts** for a player at an online table: 500 to 15,000 coins. The coins leave the game.
 
 Anonymous users have no wallet, can't join paid rooms, and earn nothing — the free game is
 never gated behind coins. **Coins can't be bought with money.** Everything in the store
-but The Sage only changes looks and sounds. The Sage does help: it suggests a move from what you can already see, also in
+but The Sage and Lightning only changes looks and sounds. Lightning shows the whole table one
+tile of an opponent, once per game, in every kind of game. The Sage does help: it suggests a move from what you can already see, also in
 multiplayer, so the table is shown each hint you use. It plays no part in the Weekly Challenge
 or Classic Domino.
 
@@ -440,7 +478,8 @@ a fresh lockfile-based state.
 apps/web         Next.js web app: single-player game, multiplayer lobby/table UI, auth/profile,
                  coins, store, Weekly Challenge, Classic Domino, 21-language UI, PWA
 apps/server      Authoritative server (gateway, rooms, timers, storage, chat, auth, wallet,
-                 stats, daily/weekly tasks, slots, Weekly Challenge, Classic Domino)
+                 stats, daily/weekly tasks, store, boss tickets, slots, Weekly Challenge,
+                 Classic Domino)
 apps/admin       Separate internal "Game Manager" portal (players, moderation, analytics, updates)
 packages/core    Pure TypeScript rules, scoring, state, AI — incl. the `multiplayer/` zone,
                  the `slots/` math and Classic Domino's rules and bots (`classic/`)
@@ -575,13 +614,14 @@ bot-fill, real-time play, server turn timers + timeout auto-play, reconnect; lob
 live translation; SQLite/PostgreSQL persistence; a local load test; optional accounts with
 profiles, avatars, stats, and a global leaderboard; the gold-coin economy (welcome bonus,
 single-player rewards, paid multiplayer rooms with 70/30 pot split); an in-game store with
-tile materials, engravings and backs, avatar frames, titles, nameplates, sound packs, six
-animated themes and the move advisor in three levels; daily and weekly tasks; in-game hints; Domino Slots; deep
-per-player statistics; a 21-language UI; email-based password reset; an internal
+tile materials, engravings and backs, avatar frames, titles, nameplates, banners, emblems, slams,
+victory animations, sound packs, stickers, six animated themes and the advisor in five levels; daily and weekly tasks; in-game hints; Domino Slots; deep
+per-player statistics; the Boss Arena; player cards with trophies; reactions, stickers and gifts;
+seasonal collections; a review of finished games; a 21-language UI; email-based password reset; an internal
 admin/moderation portal; an installable PWA with a responsive desktop/mobile UI.
 
 **Weekly Challenge** (`feat/weekly-cup`): a weekly live knockout tournament with
-registration, check-in, an adaptive bracket, autopilot, spectators, table chat, a champions
+registration, check-in, patrons, an adaptive bracket, autopilot, spectators, table chat, a champions
 history and an admin page for emergency control.
 
 **Classic Domino** (`feat/classic-domino`): matches against three bots at three levels, open
@@ -648,4 +688,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: 1d1edc2 -->
+<!-- readme-sync: f105043 -->

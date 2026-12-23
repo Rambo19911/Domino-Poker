@@ -332,7 +332,7 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       }
     ],
     coinsNote:
-      "Gold coins are a virtual in-game currency. They are earned by playing and spent inside the game: on tile materials, engravings and backs, avatar frames, titles, nameplates, themes and sound packs, which only change how things look and sound, on optional coin-entry rooms, and on The Sage, an advisor that suggests a move a few times per round. The Sage also works in multiplayer rooms, where the whole table sees how many hints a player has used. Coins cannot be bought, cannot be paid out, and have no real-world value."
+      "Gold coins are a virtual in-game currency. They are earned by playing and spent inside the game: in the Store on the look of your tiles, avatar, profile card and table, on sounds, stickers and gifts for other players, on optional coin-entry rooms, on tickets for games against the bosses, and on the prizes of the Weekly Challenge. Two things in the Store do more than change looks. The Sage suggests a move a few times per round, also in multiplayer rooms, where the whole table sees how many hints a player has used; its higher levels explain your finished games. The slam Lightning turns one random tile of an opponent face up for the whole table, once per game. Coins cannot be bought, cannot be paid out, and have no real-world value."
   },
   lv: {
     intro:
@@ -359,7 +359,7 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       }
     ],
     coinsNote:
-      "Zelta monētas ir virtuāla spēles valūta. Tās nopelna spēlējot un tērē spēles iekšienē: kauliņu materiāliem, gravējumiem un muguriņām, avatāra rāmjiem, tituliem, vārda plāksnītēm, tēmām un skaņu pakām, kas maina tikai izskatu un skaņu, neobligātajām istabām ar monētu dalības maksu un padomniekam The Sage, kas dažas reizes raundā iesaka gājienu. The Sage strādā arī istabās ar citiem spēlētājiem, un tur viss galds redz, cik padomu spēlētājs izmantojis. Monētas nevar nopirkt, nevar izmaksāt, un tām nav reālas naudas vērtības."
+      "Zelta monētas ir virtuāla spēles valūta. Tās nopelna spēlējot un tērē spēles iekšienē: veikalā kauliņu, avatāra, profila kartes un galda izskatam, skaņām, uzlīmēm un dāvanām citiem spēlētājiem, neobligātajām istabām ar monētu dalības maksu, biļetēm uz spēlēm pret bosiem un Nedēļas izaicinājuma balvām. Divas lietas veikalā maina ne tikai izskatu. The Sage dažas reizes raundā iesaka gājienu, arī istabās ar citiem spēlētājiem, un tur viss galds redz, cik padomu spēlētājs izmantojis; tā augstākie līmeņi izskaidro tavas pabeigtās spēles. Sitiens Lightning reizi spēlē atver visam galdam vienu nejaušu pretinieka kauliņu. Monētas nevar nopirkt, nevar izmaksāt, un tām nav reālas naudas vērtības."
   }
 };
 
