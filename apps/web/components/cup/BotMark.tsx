@@ -1,7 +1,7 @@
-/** The small robot that stands for a bot's seat wherever the cup lists one. */
-export function BotMark() {
+/** The small robot that stands for a bot wherever players are listed; `atTable`: in its seat's empty circle, above the name. */
+export function BotMark({ atTable = false }: { readonly atTable?: boolean }) {
   return (
-    <span className="cupSeatBot" aria-hidden="true">
+    <span className={atTable ? "cupSeatBot atTable" : "cupSeatBot"} aria-hidden="true">
       <svg viewBox="0 0 24 24" fill="currentColor">
         <rect x="5" y="8" width="14" height="11" rx="3" />
         <rect x="11" y="3" width="2" height="5" />

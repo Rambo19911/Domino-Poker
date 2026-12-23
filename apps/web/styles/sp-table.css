@@ -215,6 +215,33 @@
   position: absolute;
 }
 
+/* A bot at a table: the robot of the lists, in the middle of the circle's width and
+   of the height above the name. Each size is a share of the circle, so the mark
+   follows the table's size; the disc behind the robot is 2/3 of it, as in the lists. */
+.cupSeatBot.atTable {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  width: 33.4%;
+  height: auto;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+
+.cupSeatBot.atTable svg {
+  position: absolute;
+  left: -25%;
+  top: -25%;
+  width: 150%;
+  height: 150%;
+}
+
+/* The phone's circle has nothing written on it. */
+.mpmProfile > .cupSeatBot.atTable {
+  top: 50%;
+  width: 44%;
+}
+
 .playerProfileWrap > .playerProfile {
   position: relative;
   width: 100%;

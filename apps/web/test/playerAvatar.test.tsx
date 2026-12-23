@@ -85,6 +85,21 @@ afterEach(() => {
   phone.portrait = false;
 });
 
+describe("a bot's seat", () => {
+  const robots = (container: HTMLElement) => all(container, ".playerProfile, .mpmProfile").filter((circle) => circle.querySelector(".cupSeatBot") !== null);
+
+  it.each([["computer", false], ["phone", true]])("%s: has a robot where a person has a picture, against the computer and with others", (_, portrait) => {
+    phone.portrait = portrait;
+    expect(robots(singlePlayer())).toHaveLength(3);
+    cleanup();
+    expect(robots(table({}))).toHaveLength(1);
+  });
+
+  it("a guest without a picture is not drawn as a robot", () => {
+    expect(robots(table({ 2: { avatar: undefined } }))).toHaveLength(1);
+  });
+});
+
 describe("the frame a player wears, around their avatar at a table", () => {
   it.each([
     ["computer", false, "/assets/shop/frame/gold-casino-192.webp"],

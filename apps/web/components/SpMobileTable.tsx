@@ -22,6 +22,7 @@ import { DominoTileView } from "./DominoTileView";
 import { ExitIcon } from "./GameDialogs";
 import { ChargeMark, OpenTilesOnPhone, ownTile } from "./mp/LightningTiles";
 import { MobileRoundCount } from "./MobileRoundCount";
+import { BotMark } from "./cup/BotMark";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PlayerName } from "./PlayerName";
 import { LOGO_SRC } from "../lib/site";
@@ -234,6 +235,7 @@ function SpmSeat({
       <PlayerAvatar
         place="phoneTable"
         src={avatarUrl}
+        instead={player.isAI ? <BotMark atTable /> : null}
         loadout={loadout}
         title={title}
         isTurn={isActive}

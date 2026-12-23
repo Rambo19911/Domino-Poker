@@ -59,7 +59,7 @@ export function Profile({
       wrapClass="classicProfile"
       style={box(place)}
       src={person.avatarUrl}
-      instead={look.botMark ? <BotMark /> : null}
+      instead={look.botMark ? <BotMark atTable /> : null}
       loadout={phone && look.isBot ? { ...person.loadout, title: undefined } : person.loadout}
       name={person.name}
       title={person.title}

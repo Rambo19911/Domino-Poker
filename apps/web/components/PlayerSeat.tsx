@@ -9,6 +9,7 @@ import { openTilesOf, type ShownLightning } from "../lib/slam/useLanding";
 import { DominoTileView } from "./DominoTileView";
 import { ChargeMark, ownTile } from "./mp/LightningTiles";
 import { OtherHand } from "./mp/OtherHand";
+import { BotMark } from "./cup/BotMark";
 import { PlayerAvatar, TABLE_AVATAR_SIZE } from "./PlayerAvatar";
 import { SeatStats } from "./SeatStats";
 
@@ -349,6 +350,7 @@ function PlayerProfile({
     <PlayerAvatar
       place="table"
       src={avatarUrl}
+      instead={player.isAI ? <BotMark atTable /> : null}
       loadout={loadout}
       name={player.name}
       title={title}

@@ -24,6 +24,7 @@ import { PatronBadge } from "../cup/PatronBadge";
 import { DominoTileView } from "../DominoTileView";
 import { FlockText } from "../FlockText";
 import { ExitIcon } from "../GameDialogs";
+import { BotMark } from "../cup/BotMark";
 import { PlayerAvatar, TABLE_AVATAR_SIZE } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
 import { GiftIcons } from "../reactions/GiftIcons";
@@ -416,6 +417,7 @@ function MpPlayerProfile({
     <PlayerAvatar
       place="table"
       src={seat.avatar ? avatarUrl(seat.avatar) : null}
+      instead={seat.isAI ? <BotMark atTable /> : null}
       loadout={seat.loadout}
       rankBadge={seat.rankBadge}
       name={

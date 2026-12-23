@@ -29,6 +29,7 @@ import { FlockText } from "../FlockText";
 import { ExitIcon } from "../GameDialogs";
 import { MobilePot } from "../MobilePot";
 import { MobileRoundCount } from "../MobileRoundCount";
+import { BotMark } from "../cup/BotMark";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
 import { usePlayerOpener } from "../profile/PlayerWindows";
@@ -261,6 +262,7 @@ function MpmSeat({
       <PlayerAvatar
         place="phoneTable"
         src={seat.avatar ? avatarUrl(seat.avatar) : null}
+        instead={seat.isAI ? <BotMark atTable /> : null}
         // No name is written here: a title alone would pass a bot off as a person.
         loadout={seat.isAI ? { ...seat.loadout, title: undefined } : seat.loadout}
         rankBadge={seat.rankBadge}
