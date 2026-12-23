@@ -1,10 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
 
-import type { classic, CupTableChatErrorCode } from "@domino-poker/shared";
+import type { classic, CupTableChatErrorCode, ReactionId } from "@domino-poker/shared";
 
 import { TableChat } from "../chat/tableChat.js";
 import { failureKind } from "../cup/failureKind.js";
 import type { ExtensionLink } from "../net/GatewayExtension.js";
+import { TableReactions, type ReactionVerdict, type TableSender } from "../reactions/TableReactions.js";
 import { askLightningSeats, type LightningOwners } from "../store/lightning.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import { ClassicAudience, type Person } from "./classicAudience.js";
@@ -60,6 +61,8 @@ export interface ClassicRoomsDeps {
   readonly chatFilter?: ((text: string) => string) | undefined;
   /** Asked as a match starts; without it nobody plays with Lightning. */
   readonly lightningOwners?: LightningOwners | undefined;
+  /** What an account owns, asked as it sends a sticker; without it nobody owns one. */
+  readonly listOwned?: ((userId: string) => Promise<readonly string[]>) | undefined;
   /** J19: the person plays in an MP room or a cup match now. */
   readonly busyElsewhere: (person: Person) => boolean;
   /**
@@ -88,6 +91,10 @@ const CHAT_REFUSALS: Readonly<Record<CupTableChatErrorCode, classic.ClassicError
   CUP_TABLE_CHAT_BAD_TEXT: "chat_bad_text",
   CUP_TABLE_CHAT_NOT_AT_TABLE: "not_playing"
 };
+
+/** The seat the person plays in the room's match of that number, while it is on. */
+const seatInMatch = (room: Room, match: number, playerId: PlayerId): Seat | undefined =>
+  room.state === "PLAYING" && room.matches === match ? (seatOfPlayer(room, playerId) ?? undefined) : undefined;
 
 export class ClassicRooms {
   private readonly cells = new Map<string, RoomCell>();
@@ -199,7 +206,8 @@ export class ClassicRooms {
     }
     const created = createRoom(parsed.value, this.deps.clock());
     const chat = new TableChat<classic.ClassicChatLine["author"]>(this.deps.clock, this.deps.chatFilter);
-    const cell = new RoomCell(this.deps.clock(), created.room, this.deps.createScheduler(), chat, (at, prev, actions) => this.carryOut(at, prev, actions), this.deps.log);
+    const reactions = new TableReactions(this.deps.listOwned ?? (async () => []));
+    const cell = new RoomCell(this.deps.clock(), created.room, this.deps.createScheduler(), chat, reactions, (at, prev, actions) => this.carryOut(at, prev, actions), this.deps.log);
     cell.profiles.set(person.player.id, person.profile);
     this.cells.set(cell.id, cell);
     this.index.sync(undefined, created.room);
@@ -247,6 +255,31 @@ export class ClassicRooms {
     }
     cell.enqueue((room) => {
       this.say(cell, room, link, person, text);
+      return undefined;
+    });
+  }
+
+  /**
+   * A reaction to the room's match from a person who plays in it. It takes its place among the
+   * moves in the room's queue, which never waits for it, and neither the room nor its table is
+   * told: it is no act of theirs either (K7).
+   */
+  react(link: ExtensionLink, roomId: string, reactionId: ReactionId): void {
+    const { player, userId } = this.audience.personAt(link);
+    const cell = this.liveCell(roomId);
+    if (cell === undefined) {
+      link.send(frame({ type: "CLASSIC_ERROR", code: "room_not_found", roomId }));
+      return;
+    }
+    const sentAt = this.deps.clock();
+    cell.enqueue(({ matches }) => {
+      const sender: TableSender = { userId, seatNow: () => seatInMatch(cell.room, matches, player.id) };
+      const verdict = cell.reactions.send(sender, reactionId, sentAt);
+      if (verdict instanceof Promise) {
+        void verdict.catch((error: unknown) => this.unread(cell, error)).then((late) => this.answerReaction(cell, player.id, late));
+      } else {
+        this.answerReaction(cell, player.id, verdict);
+      }
       return undefined;
     });
   }
@@ -538,6 +571,23 @@ export class ClassicRooms {
     }
   }
 
+  private answerReaction(cell: RoomCell, playerId: PlayerId, verdict: ReactionVerdict): void {
+    if (!verdict.ok) {
+      return this.tell(playerId, verdict.error, cell.id);
+    }
+    const { seat, reactionId } = verdict;
+    const told = frame({ type: "CLASSIC_REACTION", roomId: cell.id, seat: seat as Seat, reactionId });
+    for (const hearer of this.hearers(cell, cell.room)) {
+      hearer.send(told);
+    }
+  }
+
+  /** What the sender owns could not be read. Their turn is taken, so all they can do is wait for the next. */
+  private unread(cell: RoomCell, error: unknown): ReactionVerdict {
+    this.deps.log(`[classic] room ${cell.id}: a reaction failed (${failureKind(error)})`);
+    return { ok: false, error: "reaction_rate_limited" };
+  }
+
   private sendRoom(link: ExtensionLink, cell: RoomCell): void {
     const room = cell.room;
     if (room.state === "CLOSED") {
@@ -547,7 +597,7 @@ export class ClassicRooms {
     link.send(frame({ type: "CLASSIC_ROOM", serverNow: this.deps.clock(), room: roomView(room, cell.profiles), you }));
   }
 
-  private tell(playerId: PlayerId, code: classic.ClassicErrorCode, roomId?: string): void {
+  private tell(playerId: PlayerId, code: classic.ClassicRefusalCode, roomId?: string): void {
     const refused = frame({ type: "CLASSIC_ERROR", code, ...(roomId !== undefined ? { roomId } : {}) });
     for (const link of this.audience.linksOf(playerId)) {
       link.send(refused);

@@ -5,10 +5,12 @@ import {
   type CupTableErrorCode,
   type CupTableReplyCode,
   type CupTableWatchErrorCode,
-  type PublicLoadout
+  type PublicLoadout,
+  type ReactionId
 } from "@domino-poker/shared";
 
 import type { ExtensionLink, GatewayExtension } from "../net/GatewayExtension.js";
+import { TableReactions, type ReactionVerdict } from "../reactions/TableReactions.js";
 import type { Pace } from "../rooms/pacing.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import {
@@ -45,7 +47,8 @@ import { TableChat } from "../chat/tableChat.js";
  *
  * Each table has one chat for its seats and its watchers. A seated account
  * writes from any of its connections, a watcher from the connection that
- * watches; everyone at the table is sent each line.
+ * watches; everyone at the table is sent each line. A reaction goes to all of
+ * them too, but only a seat may send one, while its match is on.
  */
 
 /** As in the design: a connection with more than this still unsent is closed, to open again and be sent the table whole. */
@@ -89,9 +92,16 @@ export interface CupTablesDeps {
   readonly log?: (line: string) => void;
   /** Masks blocked words in every line of every table's chat: the function the lobby's chat is given. Left out, nothing is masked. */
   readonly chatFilter?: (text: string) => string;
+  /** What an account owns, asked as it sends a sticker. Left out, nobody owns one. */
+  readonly listOwned?: (userId: string) => Promise<readonly string[]>;
   /** What the connection's account wears; `undefined` until it is known. Left out, nobody's look is shown. */
   readonly loadoutOf?: (link: ExtensionLink) => PublicLoadout | undefined;
 }
+
+/** Why a request is refused, if it is. */
+type Refused = CupTableReplyCode | undefined;
+/** An answer as it is sent, or on its way: only a reaction that waits for what its sender owns is not answered at once. */
+type Answer = string | Promise<string>;
 
 /** Someone at a table who may write in its chat and be answered: a seated account, or a connection that watches. */
 interface Voice {
@@ -100,7 +110,7 @@ interface Voice {
   /** How its lines are signed. */
   readonly author: cup.TableChatAuthor;
   /** The answers it was given, by request id, oldest first: a copy of a request is answered as the request was. */
-  readonly replies: Map<string, string>;
+  readonly replies: Map<string, Answer>;
 }
 
 interface LiveTable {
@@ -120,6 +130,8 @@ interface LiveTable {
   readonly maxWatchers: number;
   /** The one chat of its seats and its watchers. */
   readonly chat: TableChat<cup.TableChatAuthor>;
+  /** The reactions to its match. The host knows nothing of them, so they are in no view, checkpoint or result. */
+  readonly reactions: TableReactions;
 }
 
 type Refusal = Exclude<CupTableOutcome, { readonly ok: true }>;
@@ -158,6 +170,17 @@ const replyFrame = (reply: cup.TableReplyMessage): string => frameOf(reply);
 
 const okFrame = (requestId: string): string => replyFrame({ type: REPLY, requestId, ok: true });
 
+const answerFrame = (requestId: string, refused: Refused): string =>
+  refused === undefined ? okFrame(requestId) : replyFrame({ type: REPLY, requestId, ok: false, code: refused });
+
+function sendAnswer(link: ExtensionLink, answer: Answer): void {
+  if (answer instanceof Promise) {
+    void answer.then((late) => link.send(late));
+  } else {
+    link.send(answer);
+  }
+}
+
 /** The view as a message with `events` carries it: what people wear is left out of the messages about play (`cup/protocol`). */
 function viewBeside<V extends cup.PublicTableView>(events: readonly cup.TableEvent[], view: V): V {
   if (events.length === 0) {
@@ -181,6 +204,7 @@ export class CupTables implements GatewayExtension {
   private readonly pace: Pace;
   private readonly log: (line: string) => void;
   private readonly chatFilter: ((text: string) => string) | undefined;
+  private readonly listOwned: (userId: string) => Promise<readonly string[]>;
   private readonly loadoutOf: (link: ExtensionLink) => PublicLoadout | undefined;
   private readonly tables = new Map<string, LiveTable>();
   /** The table each seated account sits at: one at most. */
@@ -199,6 +223,7 @@ export class CupTables implements GatewayExtension {
     this.pace = deps.pace;
     this.log = deps.log ?? ((line) => console.error(line));
     this.chatFilter = deps.chatFilter;
+    this.listOwned = deps.listOwned ?? (async () => []);
     this.loadoutOf = deps.loadoutOf ?? (() => undefined);
   }
 
@@ -267,7 +292,7 @@ export class CupTables implements GatewayExtension {
   }
 
   /**
-   * Stops a table and forgets it: its timers, its seats, its answers and its chat. Its
+   * Stops a table and forgets it: its timers, its seats, its answers, its chat and its reactions. Its
    * accounts' connections and the connections that watch it are told it is
    * closed, and those watch nothing from then on. Nothing for a table that is
    * not live, so it can be called again.
@@ -369,12 +394,16 @@ export class CupTables implements GatewayExtension {
       if (table === undefined || voice === undefined) {
         return refuse("CUP_TABLE_CHAT_NOT_AT_TABLE");
       }
-      return link.send(this.answer(voice.replies, request.requestId, () => this.say(table, voice, request.text)));
+      return sendAnswer(link, this.answer(voice.replies, request.requestId, () => this.say(table, voice, request.text)));
     }
     if (table === undefined || seated === undefined) {
       return refuse("CUP_TABLE_NOT_SEATED");
     }
-    link.send(
+    if (request.type === "CUP_TABLE_REACTION_SEND") {
+      return sendAnswer(link, this.answer(seated.replies, request.requestId, () => this.react(table, seated, request.reactionId)));
+    }
+    sendAnswer(
+      link,
       this.answer(seated.replies, request.requestId, () => {
         const outcome = this.apply(table.host, userId, request);
         return outcome.ok ? undefined : codeOf(outcome);
@@ -453,7 +482,8 @@ export class CupTables implements GatewayExtension {
       seated,
       watchers: new Map(),
       maxWatchers: opening.watchers === "unlimited" ? Number.POSITIVE_INFINITY : cup.CUP_TABLE_AUDIENCE.maxWatchers,
-      chat: new TableChat(this.clock, this.chatFilter)
+      chat: new TableChat(this.clock, this.chatFilter),
+      reactions: new TableReactions(this.listOwned)
     };
     listed.table = table;
     this.tables.set(name, table);
@@ -609,6 +639,41 @@ export class CupTables implements GatewayExtension {
     }
   }
 
+  // ---- reactions ----
+
+  /**
+   * A reaction to the table's match from an account with a seat. If it is taken, everyone at
+   * the table is sent it, as the same bytes. Returns why not, if not. The table's host is only
+   * asked whether its match is on: nothing at the table changes or waits.
+   */
+  private react(table: LiveTable, { userId, author }: Voice, reactionId: ReactionId): Refused | Promise<Refused> {
+    const seatNow = (): cup.SeatNo | undefined =>
+      author.role === "seat" && this.tables.get(table.name) === table && table.host.state() === "running" ? author.seat : undefined;
+    const verdict = table.reactions.send({ userId, seatNow }, reactionId, this.clock());
+    if (!(verdict instanceof Promise)) {
+      return this.showReaction(table, verdict);
+    }
+    return verdict.then(
+      (late) => this.showReaction(table, late),
+      (error: unknown) => {
+        // Not through `log`: its lines are the cup's journal, and a reaction is no part of the cup.
+        console.error(`[cup] table ${table.name}: a reaction failed (${failureKind(error)})`);
+        // The sender's turn is taken, so all they can do is wait for the next.
+        return "reaction_rate_limited";
+      }
+    );
+  }
+
+  private showReaction(table: LiveTable, verdict: ReactionVerdict): Refused {
+    if (!verdict.ok) {
+      return verdict.error === "not_playing" ? "CUP_TABLE_NOT_SEATED" : verdict.error;
+    }
+    const { seat, reactionId } = verdict;
+    const shown = frameOf({ type: "CUP_TABLE_REACTION", ...table.key, seat: seat as cup.SeatNo, reactionId });
+    this.sendToAll(table, () => shown, () => shown);
+    return undefined;
+  }
+
   // ---- requests ----
 
   /**
@@ -616,13 +681,13 @@ export class CupTables implements GatewayExtension {
    * was asked before (`known`); otherwise `act` is done, and what it returns is
    * why the request is refused, if it is.
    */
-  private answer(known: Map<string, string>, requestId: string, act: () => CupTableReplyCode | undefined): string {
+  private answer(known: Map<string, Answer>, requestId: string, act: () => Refused | Promise<Refused>): Answer {
     const before = known.get(requestId);
     if (before !== undefined) {
       return before;
     }
     const refused = act();
-    const reply = refused === undefined ? okFrame(requestId) : replyFrame({ type: REPLY, requestId, ok: false, code: refused });
+    const reply = refused instanceof Promise ? refused.then((late) => answerFrame(requestId, late)) : answerFrame(requestId, refused);
     known.set(requestId, reply);
     for (const oldest of known.keys()) {
       if (known.size <= REMEMBERED_REPLIES) {

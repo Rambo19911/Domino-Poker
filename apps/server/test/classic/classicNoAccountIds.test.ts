@@ -43,6 +43,8 @@ it("nobody at a Classic room, looking at it or in its lobby is sent an account i
     expect([0, 1, 2].map((seat) => keyAt(client, seat))).toEqual([publicKeyOf(ann), publicKeyOf(ben), null]);
   }
   await world.runUntil(() => host.table() !== undefined);
+  host.react(roomId, "🙂");
+  guest.react(roomId, "😎");
   leaver!.leave(roomId);
   await world.settle();
   expect(keyAt(spectator!, 3)).toBe("leaverBot");
@@ -50,6 +52,7 @@ it("nobody at a Classic room, looking at it or in its lobby is sent an account i
 
   const listed = lobby.lists().flatMap((list) => list.rooms);
   expect(listed.some((room) => room.owner.publicKey === publicKeyOf(ann) && room.seats[1]!.kind === "human" && room.seats[1]!.publicKey === publicKeyOf(ben))).toBe(true);
+  for (const client of [host, spectator!]) expect(client.reactions()).toEqual(["0 🙂", "2 😎"]);
   expect(host.lines().map((line) => line.text)).toEqual(["good luck", "have fun"]);
   expect(host.lines().map((line) => line.author.publicKey)).toEqual([publicKeyOf(ann), publicKeyOf(eve)]);
   expectNoAccountIds(

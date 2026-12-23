@@ -2,6 +2,7 @@ import type { classic } from "@domino-poker/shared";
 
 import type { TableChat } from "../chat/tableChat.js";
 import { failureKind } from "../cup/failureKind.js";
+import type { TableReactions } from "../reactions/TableReactions.js";
 import type { TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import type { Action } from "./classicPlan.js";
 import type { Profile } from "./classicView.js";
@@ -39,6 +40,8 @@ export class RoomCell {
     readonly timer: TurnTimerScheduler,
     /** The room's one chat (J6): it lives as long as the room. */
     readonly chat: TableChat<classic.ClassicChatLine["author"]>,
+    /** The reactions to its matches: as the chat, no part of the room's state. */
+    readonly reactions: TableReactions,
     private readonly carryOut: CarryOut,
     private readonly log: (line: string) => void
   ) {

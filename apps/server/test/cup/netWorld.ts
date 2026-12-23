@@ -124,6 +124,11 @@ export class Client implements GatewayConnection {
     return this.ask({ type: "CUP_TABLE_CHAT_SEND", requestId, table, text });
   }
 
+  /** Reacts to a table. A sticker may be answered later: read `replies`. */
+  react(table: cup.TableKey, reactionId: string, requestId = nextRequestId()): void {
+    this.say({ type: "CUP_TABLE_REACTION_SEND", requestId, table, reactionId });
+  }
+
   /**
    * Plays the open turn if it is this client's, from nothing but the last table
    * message it was sent: bids 1, or plays the first tile of its hand the table
@@ -214,6 +219,16 @@ export class Client implements GatewayConnection {
     return this.cupFrames().filter((frame): frame is ChatLine => frame.type === "CUP_TABLE_CHAT_MESSAGE");
   }
 
+  /** "seat reaction" of each one this connection was told of, in order. */
+  reactions(): string[] {
+    return this.cupFrames().flatMap((frame) => (frame.type === "CUP_TABLE_REACTION" ? [`${frame.seat} ${frame.reactionId}`] : []));
+  }
+
+  /** The answers to its requests: "ok", or why not. */
+  answers(): string[] {
+    return this.replies().map((reply) => (reply.ok ? "ok" : reply.code));
+  }
+
   histories(): ChatHistory[] {
     return this.cupFrames().filter((frame): frame is ChatHistory => frame.type === "CUP_TABLE_CHAT_HISTORY");
   }
@@ -291,6 +306,8 @@ export class NetWorld {
       readonly chatFilter?: (text: string) => string;
       /** What each account wears, read as it signs in and by `gateway.refreshLoadout`. Default: nobody's look is known. */
       readonly looks?: (userId: string) => Promise<PublicLoadout>;
+      /** What each account owns. Default: nobody owns a sticker. */
+      readonly listOwned?: (userId: string) => Promise<readonly string[]>;
       /** The instant the world's clock starts at, for a test that is about a date. */
       readonly startAt?: number;
     } = {}
@@ -306,7 +323,8 @@ export class NetWorld {
         pace: PACE,
         log: (line) => this.logged.push(line),
         loadoutOf: (link) => this.gateway.getSeatProfile(link.clientId)?.loadout,
-        ...(options.chatFilter !== undefined ? { chatFilter: options.chatFilter } : {})
+        ...(options.chatFilter !== undefined ? { chatFilter: options.chatFilter } : {}),
+        ...(options.listOwned !== undefined ? { listOwned: options.listOwned } : {})
       });
     this.sink = new RecordingSink(() => this.tables);
     this.gateway = new WebSocketGateway({

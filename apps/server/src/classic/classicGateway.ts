@@ -84,7 +84,8 @@ export function classicGateway(rooms: ClassicRooms, deps: ClassicGatewayDeps): G
     CLASSIC_REMOVE_BOT: (link, message) => rooms.command(link, message.roomId, { type: "REMOVE_BOT", seat: message.seat }),
     CLASSIC_PLAY_AGAIN: (link, message) => rooms.command(link, message.roomId, { type: "PLAY_AGAIN" }),
     CLASSIC_PLAY: (link, message) => rooms.play(link, message.roomId, { turnId: message.turnId, tile: message.tile, end: message.end }),
-    CLASSIC_CHAT: (link, message) => rooms.chat(link, message.roomId, message.text)
+    CLASSIC_CHAT: (link, message) => rooms.chat(link, message.roomId, message.text),
+    CLASSIC_REACTION_SEND: (link, message) => rooms.react(link, message.roomId, message.reactionId)
   };
 
   return {

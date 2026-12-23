@@ -1,6 +1,6 @@
 import type { End, Seat, Tile } from "@domino-poker/core/classic";
 import { tileEquals, type RevealedTile } from "@domino-poker/core";
-import type { classic } from "@domino-poker/shared";
+import { reactionErrorCodes, type classic, type ReactionErrorCode } from "@domino-poker/shared";
 
 import { stillHeld } from "../../slam/strike";
 
@@ -158,6 +158,8 @@ function withRoom(state: RoomsState, change: (room: HeldRoom) => HeldRoom): Room
   return state.room === null ? state : { ...state, room: change(state.room) };
 }
 
+const isReactionCode = (code: string): code is ReactionErrorCode => (reactionErrorCodes as readonly string[]).includes(code);
+
 function onFrame(state: RoomsState, message: classic.ClassicServerMessage, now: number): RoomsState {
   switch (message.type) {
     case "CLASSIC_ROOMS":
@@ -167,7 +169,10 @@ function onFrame(state: RoomsState, message: classic.ClassicServerMessage, now: 
     case "CLASSIC_ROOM_CLOSED":
       return onClosed(state, message.roomId, message.reason, now);
     case "CLASSIC_ERROR":
-      return onError(state, message.code, message.roomId, now);
+      return isReactionCode(message.code) ? state : onError(state, message.code, message.roomId, now);
+    // A reaction is of the moment, and no part of what the room or its table shows.
+    case "CLASSIC_REACTION":
+      return state;
     case "CLASSIC_CHAT":
       return inRoom(state, message.roomId, (room) => ({ ...room, chat: merged(room.chat, message.messages) }));
     default:

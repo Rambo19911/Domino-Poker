@@ -107,6 +107,7 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
     clock: options.clock,
     createScheduler: options.createScheduler,
     pace: options.pace,
+    listOwned: (userId) => wallet.listOwnedItems(userId),
     log: (line) => {
       journal.add(line);
       console.error(line);

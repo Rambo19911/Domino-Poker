@@ -148,9 +148,10 @@ export const cupTableChatErrorCodes = [
 
 export type CupTableChatErrorCode = (typeof cupTableChatErrorCodes)[number];
 
-/** Every code the answer to a request about a cup table may carry. */
+/** Every code of a cup table's own. */
 export const cupTableReplyCodes = [...cupTableErrorCodes, ...cupTableWatchErrorCodes, ...cupTableChatErrorCodes] as const;
 
-export type CupTableReplyCode = (typeof cupTableReplyCodes)[number];
+/** Those, and why the table did not take a reaction: the codes of every other game. */
+export const cupTableReplyCodeSchema = z.enum([...cupTableReplyCodes, ...reactionErrorCodes]);
 
-export const cupTableReplyCodeSchema = z.enum(cupTableReplyCodes);
+export type CupTableReplyCode = z.infer<typeof cupTableReplyCodeSchema>;

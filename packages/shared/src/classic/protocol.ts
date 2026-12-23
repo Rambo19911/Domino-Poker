@@ -26,7 +26,9 @@ import { z } from "zod";
 import { publicKeySchema } from "../avatarCatalog.js";
 import { maxIdentifierLength } from "../clientMessages.js";
 import { MAX_ENTRY_FEE } from "../economy.js";
+import { reactionErrorCodes } from "../errors.js";
 import { publicLoadoutSchema } from "../loadout.js";
+import { reactionIdSchema } from "../tableReactions.js";
 
 /** What a client names in HELLO `capabilities` to be sent Classic messages. */
 export const CLASSIC_CAPABILITY = "classic1";
@@ -72,7 +74,9 @@ export const classicClientMessageSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("CLASSIC_PLAY_AGAIN"), ...inRoom }),
   /** Any string is a request: whether the text will do is the chat's to answer. */
-  z.object({ type: z.literal("CLASSIC_CHAT"), ...inRoom, text: z.string() })
+  z.object({ type: z.literal("CLASSIC_CHAT"), ...inRoom, text: z.string() }),
+  /** A reaction to the match the sender plays in. Which seat it comes from, the server knows. */
+  z.object({ type: z.literal("CLASSIC_REACTION_SEND"), ...inRoom, reactionId: reactionIdSchema })
 ]);
 
 export type ClassicClientMessage = z.infer<typeof classicClientMessageSchema>;
@@ -123,6 +127,10 @@ export const classicErrorCodes = [
   "chat_bad_text"
 ] as const;
 export type ClassicErrorCode = (typeof classicErrorCodes)[number];
+
+/** Those, and why the table did not take a reaction: the codes of every other game. */
+const refusalCode = z.enum([...classicErrorCodes, ...reactionErrorCodes]);
+export type ClassicRefusalCode = z.infer<typeof refusalCode>;
 
 const roomStates = ["WAITING", "COUNTDOWN", "PLAYING", "RESULT", "REMATCH"] as const;
 
@@ -309,13 +317,15 @@ export const classicServerMessageSchema = z.discriminatedUnion("type", [
   /** A room as it is now, to its seated and its viewers. `you`: the receiver's seat, if they hold one. */
   z.object({ type: z.literal("CLASSIC_ROOM"), serverNow: z.number(), room: roomView, you: seat.nullable() }),
   z.object({ type: z.literal("CLASSIC_ROOM_CLOSED"), roomId, reason: z.enum(classicCloseReasons) }),
-  z.object({ type: z.literal("CLASSIC_ERROR"), code: z.enum(classicErrorCodes), roomId: roomId.optional() }),
+  z.object({ type: z.literal("CLASSIC_ERROR"), code: refusalCode, roomId: roomId.optional() }),
   /** The table as it is now, to its seated and its viewers. */
   z.object({ type: z.literal("CLASSIC_STATE"), ...atTable }),
   /** What just happened at the table, in order, and the table after it. */
   z.object({ type: z.literal("CLASSIC_EVENT"), ...atTable, events: z.array(classicEvent).readonly() }),
   /** One new line, or the lines so far to a connection that joins the room. */
-  z.object({ type: z.literal("CLASSIC_CHAT"), roomId, messages: z.array(chatLine).readonly() })
+  z.object({ type: z.literal("CLASSIC_CHAT"), roomId, messages: z.array(chatLine).readonly() }),
+  /** A player reacted, told to everyone in the room, the sender too. It is of the moment: no table shows it, and whoever joins later is not told of it. */
+  z.object({ type: z.literal("CLASSIC_REACTION"), roomId, seat, reactionId: reactionIdSchema })
 ]);
 
 export type ClassicServerMessage = z.infer<typeof classicServerMessageSchema>;

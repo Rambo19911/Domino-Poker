@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { reconcileClassic } from "../../src/classic/classicReconcile.js";
 import { describeIfPostgres } from "../cup/pgSchema.js";
-import { type Client, ClassicWorld } from "./classicWorld.js";
+import { type Client, ClassicWorld, firstLegal } from "./classicWorld.js";
 import { balanceOf, balancedBooks, holdStates, matchRow, movesOf, openBook, resultsOf, START_COINS, statsRow, type Book } from "./pgBook.js";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
@@ -70,6 +70,37 @@ describeIfPostgres("whole matches at the table on the real ledger (PostgreSQL)",
     const replayed = replayClassic({ seed: "pg-full-1", target: TARGET }, (await movesOf(book, matchId)) as ClassicCommand[]);
     expect(replayed.ok && replayed.state.phase.kind).toBe("matchOver");
     expect(replayed.ok && replayed.state.totals).toEqual(results.map((row) => row.points));
+  });
+
+  it("a match with reactions in it leaves the same rows as one without", async () => {
+    const played = async (reacting: boolean): Promise<unknown> => {
+      book = await openBook(`classic_table_react_${String(reacting)}`, ["ann", "ben"]);
+      await book.wallet.purchaseItem("ann", "stickers.moods", 1, "store_purchase");
+      const world = new ClassicWorld({ money: book.money, tables: "live", seeds: () => "pg-react", listOwned: (userId) => book.wallet.listOwnedItems(userId) });
+      const [ann, ben] = (await world.connectAll(["ann", "ben"])) as [Client, Client];
+      const roomId = await playing(world, [ann, ben]);
+      if (reacting) {
+        ann.react(roomId, "sticker.sleepy");
+        await vi.waitFor(() => expect(ben.reactions()).toEqual(["0 sticker.sleepy"]));
+      }
+      await world.playOut(roomId, [ann, ben], over(ann), (client) => {
+        if (reacting) client.react(roomId, "🙂");
+        return firstLegal(client);
+      });
+      expect(ben.reactions().length > 3).toBe(reacting);
+      const matchId = `${roomId}:m1`;
+      return {
+        match: await matchRow(book, matchId),
+        results: await resultsOf(book, matchId),
+        moves: await movesOf(book, matchId),
+        stats: [await statsRow(book, "ann"), await statsRow(book, "ben")],
+        balances: [await balanceOf(book, "ann"), await balanceOf(book, "ben")],
+        endedAt: world.clock.now()
+      };
+    };
+    const quiet = await played(false);
+    await book.close();
+    expect(await played(true)).toEqual(quiet);
   });
 
   // The seeds are the ones where ann, playing alone against three bots after ben leaves, ends 1st, 2nd, 3rd and 4th.

@@ -20,6 +20,7 @@ import { publicKeySchema, type PublicKey } from "../avatarCatalog.js";
 import { maxIdentifierLength } from "../clientMessages.js";
 import { cupTableReplyCodeSchema } from "../errors.js";
 import { publicLoadoutSchema } from "../loadout.js";
+import { reactionIdSchema } from "../tableReactions.js";
 import type { SeatNo } from "./draw.js";
 import type { Four, MatchResult } from "./table.js";
 
@@ -58,6 +59,8 @@ export const tableClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("CUP_TABLE_MOVE"), ...turn, tile, declaredNumber: pip.optional() }),
   /** "I'm back": the account takes its seat back from the autopilot. */
   z.object({ type: z.literal("CUP_TABLE_RESUME"), ...request }),
+  /** A reaction to the match the account plays in. Which seat it comes from, the server knows. */
+  z.object({ type: z.literal("CUP_TABLE_REACTION_SEND"), ...request, reactionId: reactionIdSchema }),
 
   // ---- what any signed-in connection may ask about watching ----
 
@@ -276,6 +279,13 @@ const tableChatMessage = z.object({ type: z.literal("CUP_TABLE_CHAT_MESSAGE"), .
 const tableChatHistory = z.object({ type: z.literal("CUP_TABLE_CHAT_HISTORY"), ...tableKey, messages: z.array(chatMessage) });
 
 /**
+ * A seat reacted, told to everyone who sits at the table or watches it, the
+ * sender too. It is of the moment: it has no version, no view or list holds it,
+ * and whoever joins later is not told of it.
+ */
+const tableReactionMessage = z.object({ type: z.literal("CUP_TABLE_REACTION"), ...tableKey, seat: seatNo, reactionId: reactionIdSchema });
+
+/**
  * The answer to one request, sent to the connection that made it. A request
  * that could not be read is refused too, with its id if that much was readable.
  */
@@ -298,6 +308,7 @@ export const tableServerMessageSchema = z.union([
   watchEndedMessage,
   tableChatMessage,
   tableChatHistory,
+  tableReactionMessage,
   tableReplyMessage
 ]);
 

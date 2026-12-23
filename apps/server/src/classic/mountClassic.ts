@@ -102,6 +102,7 @@ export function mountClassic(options: MountClassicOptions): ClassicModule | unde
       }),
     chatFilter: options.chatFilter,
     lightningOwners: options.lightningOwners,
+    listOwned: (userId) => wallet.listOwnedItems(userId),
     busyElsewhere: options.busyElsewhere,
     mayStartGame: options.mayStartGame,
     matchChanged: options.matchChanged,

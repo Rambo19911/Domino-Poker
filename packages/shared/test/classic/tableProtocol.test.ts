@@ -39,9 +39,9 @@ function seatView(state: ClassicState, seat: 0 | 1 | 2 | 3) {
 const parse = (message: unknown) => classicServerMessageSchema.parse(message);
 
 describe("the Classic protocol: the match at the table", () => {
-  it("adds the table's three messages after the room's", () => {
+  it("adds the table's four messages after the room's", () => {
     const serverTypes = classicServerMessageSchema.options.map((option) => option.shape.type.value);
-    expect(serverTypes).toEqual(["CLASSIC_ROOMS", "CLASSIC_ROOM", "CLASSIC_ROOM_CLOSED", "CLASSIC_ERROR", "CLASSIC_STATE", "CLASSIC_EVENT", "CLASSIC_CHAT"]);
+    expect(serverTypes).toEqual(["CLASSIC_ROOMS", "CLASSIC_ROOM", "CLASSIC_ROOM_CLOSED", "CLASSIC_ERROR", "CLASSIC_STATE", "CLASSIC_EVENT", "CLASSIC_CHAT", "CLASSIC_REACTION"]);
   });
 
   it("a seat is sent the table with its own hand; the schema keeps every field the engine gave", () => {

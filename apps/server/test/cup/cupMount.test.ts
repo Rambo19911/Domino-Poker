@@ -202,6 +202,23 @@ describe("CUP_MODE on: the cup's tables", () => {
     expect(texts).toEqual(["what the ****", "what the heck"]);
   });
 
+  it("a sticker is sent by an account whose wallet holds its pack", async () => {
+    const { world, module } = mounted(PACE);
+    const wallet = new WalletService({ coins: storage, clock: world.clock.now });
+    await storage.createUser({ id: "ann", username: "ann", usernameNorm: "ann", passwordHash: "x", avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
+    await wallet.adminAdjust("ann", "for-the-pack", 1);
+    await wallet.purchaseItem("ann", "stickers.moods", 1, "store_purchase");
+    const [ann, ben] = await world.connectAll(["ann", "ben"]);
+    const key = world.open();
+
+    ann!.react(key, "sticker.sleepy");
+    ben!.react(key, "sticker.sleepy");
+
+    await vi.waitFor(() => expect([ann!.answers(), ben!.answers()]).toEqual([["ok"], ["reaction_not_owned"]]));
+    expect(ben!.reactions()).toEqual(["0 sticker.sleepy"]);
+    await module.stop();
+  });
+
   it("stopping the module stops its tables: no timer is left, and their players are told", async () => {
     const { world, module } = mounted(PACE);
     const ann = await world.connect("ann");

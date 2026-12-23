@@ -81,6 +81,9 @@ describeIfPostgres("Weekly Cup: nobody is sent an account id (real PostgreSQL)",
     const own = seated.table()!.view;
     expect(seated.chat({ cupId: CUP_ID, stage: own.stage, tableNo: own.tableNo }, "good luck").ok).toBe(true);
     expect(spectator.chat(first, "have fun").ok).toBe(true);
+    await world.run(() => seated.table()!.view.moment.kind !== "countdown");
+    seated.react({ cupId: CUP_ID, stage: own.stage, tableNo: own.tableNo }, "🙂");
+    expect(seated.reactions()).toEqual([`${own.you.seat} 🙂`]);
     let steps = 0;
     await world.run(
       () => world.decisions.some((decision) => decision.kind === "finish"),

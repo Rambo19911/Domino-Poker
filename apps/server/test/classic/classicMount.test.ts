@@ -1,5 +1,6 @@
 import type { AddressInfo } from "node:net";
 
+import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
 import { classic } from "@domino-poker/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -146,6 +147,29 @@ describeIfPostgres("CLASSIC_MODE=on (PostgreSQL)", () => {
     // A pass that cannot reach the database is logged, and the loop goes on.
     await loop.held.pass!();
     expect(logged.at(-1)).toMatch(/^\[classic\] reconcile failed \(/);
+  });
+
+  it("on: a sticker is sent by an account whose wallet holds its pack", async () => {
+    book = await openBook("classic_mount_sticker", ["ann", "ben"]);
+    await book.wallet.purchaseItem("ann", "stickers.moods", 1, "store_purchase");
+    const world = new ClassicWorld({ attach: false });
+    const { now: clock, createScheduler } = world.clock;
+    module = mountClassic({ ...common, clock, createScheduler, mode: "on", databaseUrl: book.schema.url, wallet: book.wallet, startLoop: handLoop().start });
+    world.gateway.attach(module!.extension);
+    const [ann, ben] = await world.connectAll(["ann", "ben"]);
+    ann!.create(50, 0);
+    await module!.rooms.idle();
+    const roomId = ann!.roomId();
+    ben!.sit(roomId, 1);
+    for (const seat of [2, 3]) ann!.say({ type: "CLASSIC_ADD_BOT", roomId, seat });
+    await module!.rooms.idle();
+    world.clock.advance(CLASSIC_CONFIG.countdownMs);
+    await module!.rooms.idle();
+
+    ann!.react(roomId, "sticker.sleepy");
+    ben!.react(roomId, "sticker.sleepy");
+
+    await vi.waitFor(() => expect([ben!.reactions(), ben!.errors()]).toEqual([["0 sticker.sleepy"], ["reaction_not_owned"]]));
   });
 
   it("on: the Classic routes answer from the database, for the web origin", async () => {

@@ -239,6 +239,15 @@ export class Client implements GatewayConnection {
     this.say({ type: "CLASSIC_CHAT", roomId, text });
   }
 
+  react(roomId: string, reactionId: string): void {
+    this.say({ type: "CLASSIC_REACTION_SEND", roomId, reactionId });
+  }
+
+  /** "seat reaction" of each one this client was told of, in order. */
+  reactions(): string[] {
+    return this.classic().flatMap((frame) => (frame.type === "CLASSIC_REACTION" ? [`${frame.seat} ${frame.reactionId}`] : []));
+  }
+
   session(): { readonly clientId: string; readonly reconnectToken: string } {
     const welcome = this.frames.map((frame) => JSON.parse(frame) as { type: string; reconnectToken?: string }).find((frame) => frame.type === "WELCOME");
     if (welcome?.reconnectToken === undefined) throw new Error(`${this.id} was not welcomed.`);
@@ -326,6 +335,8 @@ export interface WorldOptions {
   readonly looks?: (userId: string) => Promise<PublicLoadout>;
   /** Who owns Lightning; without it nobody is asked about. */
   readonly lightningOwners?: LightningOwners;
+  /** What each account owns; without it nobody owns a sticker. */
+  readonly listOwned?: (userId: string) => Promise<readonly string[]>;
 }
 
 export class ClassicWorld {
@@ -362,6 +373,7 @@ export class ClassicWorld {
       newRoomId: () => `00000000-0000-4000-8000-${String((this.roomIds += 1)).padStart(12, "0")}`,
       newSeed: options.seeds ?? (() => "seed"),
       lightningOwners: options.lightningOwners,
+      listOwned: options.listOwned,
       log: (line) => this.logged.push(line)
     });
     this.gateway = new WebSocketGateway({

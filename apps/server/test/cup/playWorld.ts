@@ -165,8 +165,8 @@ export class PlayWorld {
   static async open(options: PlayWorldOptions = {}): Promise<PlayWorld> {
     const schema = await createTestSchema("cup_play");
     const storage = await PostgresStorage.open(schema.url);
-    const net = new NetWorld({ startAt: WEDNESDAY });
-    const wallet = new WalletService({ coins: storage, clock: net.clock.now });
+    const net = new NetWorld({ startAt: WEDNESDAY, listOwned: (userId) => wallet.listOwnedItems(userId) });
+    const wallet: WalletService = new WalletService({ coins: storage, clock: net.clock.now });
     const world = new PlayWorld(schema, storage, wallet, PostgresCupStore.open(schema.url), net, options);
     world.assemble();
     await world.settle();
