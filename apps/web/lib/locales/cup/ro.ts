@@ -252,7 +252,7 @@ export const ro = {
   rulesBotsP1: "Boții doar completează locurile libere din calificări. Boți în toată provocarea: cel mult {max}. Sunt marcați cu „{label}”, nu pot merge mai departe și nu pot câștiga premii.",
   rulesWatchTitle: "Urmărirea partidelor",
   rulesWatchP1: "Pentru a urmări partide ai nevoie de cont. După autentificare poți deschide orice masă aflată în joc; cât timp ești încă în provocare, doar după ce s-a încheiat propria ta masă.",
-  rulesWatchP2: "Spectatorii văd masa, anunțurile și punctele, dar niciodată piesele cuiva, așa că urmărirea nu poate ajuta niciun jucător.",
+  rulesWatchP2: "Spectatorii văd masa, anunțurile și punctele, dar nu văd piesele nimănui, cu excepția uneia pe care Lightning a întors-o cu fața în sus pentru toată lumea, așa că privitul nu poate ajuta niciun jucător.",
   rulesWatchChat: "Fiecare masă are un singur chat, pentru jucătorii ei și pentru toți cei care urmăresc. Fiecare persoană, jucător sau spectator, poate trimite un mesaj la fiecare {interval}.",
   rulesFairTitle: "Fair-play",
   rulesFairP1: "Un singur cont de persoană. Repartizarea la mese se face prin tragere la sorți, iar piesele se amestecă la fel ca în multiplayer. Cine joacă pentru a ajuta alt jucător pierde premiul și locul în provocările viitoare.",

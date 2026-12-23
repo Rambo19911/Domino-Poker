@@ -242,7 +242,7 @@ export const nl = {
   rulesBotsP1: "Bots vullen alleen lege plaatsen in de voorronde. Bots in de hele uitdaging: hoogstens {max}. Ze zijn gemarkeerd met “{label}”, kunnen niet doorgaan en kunnen geen prijs winnen.",
   rulesWatchTitle: "Meekijken",
   rulesWatchP1: "Om mee te kijken heb je een account nodig. Ingelogd kun je elke lopende tafel openen; zolang je zelf nog in de uitdaging zit, pas als je eigen tafel klaar is.",
-  rulesWatchP2: "Toeschouwers zien de tafel, de biedingen en de punten, maar nooit iemands stenen. Meekijken kan een speler dus niet helpen.",
+  rulesWatchP2: "Toeschouwers zien de tafel, de biedingen en de punten, maar niemands stenen, behalve een steen die Lightning voor iedereen heeft opengedraaid, zodat meekijken een speler niet kan helpen.",
   rulesWatchChat: "Elke tafel heeft één chat voor de spelers en iedereen die meekijkt. Iedereen, speler of toeschouwer, kan om de {interval} één regel sturen.",
   rulesFairTitle: "Eerlijk spel",
   rulesFairP1: "Eén account per persoon. De loting voor de tafels is willekeurig en de stenen worden op dezelfde manier geschud als in multiplayer. Wie speelt om een andere speler te helpen, verliest de prijs en zijn plaats in volgende uitdagingen.",

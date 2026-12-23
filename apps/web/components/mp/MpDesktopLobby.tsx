@@ -192,7 +192,7 @@ export function MpDesktopLobby({
             <section className="mpColumn" aria-labelledby="mp-public-heading">
               <header className="mpColumnHead">
                 <h2 id="mp-public-heading">{t.mpPublicRooms}</h2>
-                <span className="mpChip">{publicRooms.length} {t.mpCount}</span>
+                <span className="mpChip">{publicRooms.length}</span>
               </header>
               <div className="mpColumnBody">
                 {publicRooms.length === 0 ? (
@@ -221,7 +221,7 @@ export function MpDesktopLobby({
             <section className="mpColumn" aria-labelledby="mp-private-heading">
               <header className="mpColumnHead">
                 <h2 id="mp-private-heading">{t.mpPrivateRooms}</h2>
-                <span className="mpChip">{privateRooms.length} {t.mpCount}</span>
+                <span className="mpChip">{privateRooms.length}</span>
               </header>
               <div className="mpColumnBody">
                 {privateRooms.length === 0 ? (

@@ -242,7 +242,7 @@ export const et = {
   rulesBotsP1: "Botid täidavad ainult eelvooru tühje kohti. Botte kogu väljakutses: kuni {max}. Neil on märge „{label}“, nad ei pääse edasi ega saa auhinda võita.",
   rulesWatchTitle: "Pealtvaatamine",
   rulesWatchP1: "Pealtvaatamiseks on vaja kontot. Sisselogituna saad avada mis tahes käimasoleva laua; kuni osaled ise veel väljakutses, alles pärast oma laua lõppu.",
-  rulesWatchP2: "Pealtvaatajad näevad lauda, pakkumisi ja punkte, kuid mitte kunagi kellegi kive, seega ei saa pealtvaatamine ühtegi mängijat aidata.",
+  rulesWatchP2: "Pealtvaatajad näevad lauda, pakkumisi ja punkte, kuid mitte kellegi kive, välja arvatud kivi, mille Lightning on kõigile nähtavaks keeranud, nii et pealtvaatamine ei saa mängijat aidata.",
   rulesWatchChat: "Igal laual on üks vestlus selle mängijatele ja kõigile pealtvaatajatele. Igaüks, mängija või pealtvaataja, saab iga {interval} järel saata ühe rea.",
   rulesFairTitle: "Aus mäng",
   rulesFairP1: "Üks konto inimese kohta. Laudadesse loosimine on juhuslik ja kivid segatakse samamoodi nagu mitmikmängus. Kes mängib selleks, et teist mängijat aidata, kaotab auhinna ja koha tulevastes väljakutsetes.",

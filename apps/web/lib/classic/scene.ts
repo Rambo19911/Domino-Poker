@@ -119,8 +119,6 @@ export interface SeatLook {
   readonly person: Person;
   readonly auto: boolean;
   readonly isBot: boolean;
-  /** The seat's circle holds the robot the rooms' list draws for a bot: a bot at a room's table. The bots of a game against the computer are drawn without it. */
-  readonly botMark: boolean;
 }
 
 /** What the player can do with their hand now. */

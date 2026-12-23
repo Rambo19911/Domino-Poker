@@ -162,7 +162,6 @@ export function MpMobileLobby({
       <div className="mplSections">
         <RoomListSection
           title={t.mpPublicRooms}
-          countLabel={t.mpCount}
           rooms={publicRooms}
           isOpen={openSection === "public"}
           isPrivate={false}
@@ -179,7 +178,6 @@ export function MpMobileLobby({
         />
         <RoomListSection
           title={t.mpPrivateRooms}
-          countLabel={t.mpCount}
           rooms={privateRooms}
           isOpen={openSection === "private"}
           isPrivate
@@ -228,7 +226,6 @@ export function MpMobileLobby({
 
 function RoomListSection({
   title,
-  countLabel,
   rooms,
   isOpen,
   isPrivate,
@@ -244,7 +241,6 @@ function RoomListSection({
   onStartGame
 }: {
   readonly title: string;
-  readonly countLabel: string;
   readonly rooms: readonly RoomSummary[];
   readonly isOpen: boolean;
   readonly isPrivate: boolean;
@@ -263,7 +259,7 @@ function RoomListSection({
     <section className={`mplSection ${isOpen ? "isOpen" : ""}`}>
       <button className="mplSectionHeader" type="button" aria-expanded={isOpen} onClick={onToggle}>
         <span className="mplSectionTitle">{title}</span>
-        <span className="mplSectionCount">{rooms.length} {countLabel}</span>
+        <span className="mplSectionCount">{rooms.length}</span>
         <span className={`mplSectionToggle ${isOpen ? "open" : ""}`} aria-hidden="true">▾</span>
       </button>
       {isOpen ? (

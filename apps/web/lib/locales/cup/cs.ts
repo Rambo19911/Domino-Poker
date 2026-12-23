@@ -252,7 +252,7 @@ export const cs = {
   rulesBotsP1: "Boti jen doplňují volná místa v předkole. Boti v celé výzvě: nejvýše {max}. Mají označení „{label}“, nemohou postoupit ani získat výhru.",
   rulesWatchTitle: "Sledování",
   rulesWatchP1: "Ke sledování je potřeba účet. Po přihlášení můžete otevřít kterýkoli stůl, u kterého se hraje; dokud ve výzvě ještě hrajete, až po dohrání vlastního stolu.",
-  rulesWatchP2: "Diváci vidí stůl, závazky a body, ale nikdy ničí kameny, takže sledování nemůže žádnému hráči pomoci.",
+  rulesWatchP2: "Diváci vidí stůl, sázky a body, ale nevidí ničí kameny kromě toho, který Lightning otočil lícem nahoru pro všechny, takže sledování nemůže hráči pomoci.",
   rulesWatchChat: "Každý stůl má jeden chat pro své hráče i všechny diváky. Každý, hráč i divák, může poslat jednu zprávu za {interval}.",
   rulesFairTitle: "Poctivá hra",
   rulesFairP1: "Jeden člověk, jeden účet. Losování ke stolům je náhodné a kameny se míchají stejně jako ve hře pro více hráčů. Kdo hraje tak, aby pomohl jinému hráči, přijde o výhru i o místo v dalších výzvách.",

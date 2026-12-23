@@ -28,7 +28,7 @@ export function box(r: Rect): CSSProperties {
  * A profile circle as the Domino Poker table draws it (`PlayerProfile`): the avatar if
  * the account has one, the frame its player wears, the name at the bottom, the title
  * under it; the ring or the frame lit on the seat's turn; (A) on its edge while the server plays the seat for its person. A
- * room's bot has the robot of the rooms' list in its circle (`SeatLook.botMark`).
+ * bot has a robot in its circle.
  * Under the name: "Pass", the turn's seconds, or the hand's pips at the round's end;
  * for who wears a frame, in the title's place. A phone's circle is too small for a
  * frame's picture: it has a ring; and for a title, which a bot does not show there.
@@ -59,7 +59,7 @@ export function Profile({
       wrapClass="classicProfile"
       style={box(place)}
       src={person.avatarUrl}
-      instead={look.botMark ? <BotMark atTable /> : null}
+      instead={look.isBot ? <BotMark atTable /> : null}
       loadout={phone && look.isBot ? { ...person.loadout, title: undefined } : person.loadout}
       name={person.name}
       title={person.title}

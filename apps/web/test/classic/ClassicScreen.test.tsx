@@ -104,13 +104,11 @@ describe("ClassicScreen: the match the player set up", () => {
     expect(await firstMove("easy")).not.toEqual(await firstMove("normal"));
   });
 
-  it("draws its bots as it always has: a name in an empty circle, without the robot of the rooms' bots", () => {
+  it("draws its bots as every table does: a robot in the circle, over the name", () => {
     open();
     const circles = [...document.querySelectorAll(".classicProfile .playerProfile")];
     expect(circles.map((circle) => circle.querySelector(".profileName")!.textContent)).toEqual(["AI 1", "AI 2", "AI 3", "Marta"]);
-    // Nothing in a circle but the name at its bottom.
-    expect(circles.map((circle) => [...circle.children].map((child) => child.className))).toEqual(Array(4).fill(["profileBottom"]));
-    expect(document.querySelector(".cupSeatBot")).toBeNull();
+    expect(circles.map((circle) => circle.querySelector(".cupSeatBot") !== null)).toEqual([true, true, true, false]);
   });
 
   it("leaves for the lobby from the table's own way out", () => {

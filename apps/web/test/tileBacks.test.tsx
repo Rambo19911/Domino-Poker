@@ -126,7 +126,7 @@ describe("at a table of Classic Domino", () => {
     render(
       <OtherSeat
         seat={seat}
-        look={{ person: { name: "Aleks77", avatarUrl: null, title: null, loadout }, auto: false, isBot: false, botMark: false }}
+        look={{ person: { name: "Aleks77", avatarUrl: null, title: null, loadout }, auto: false, isBot: false }}
         places={small ? PHONE : DESKTOP}
         hand={5}
         opened={[]}

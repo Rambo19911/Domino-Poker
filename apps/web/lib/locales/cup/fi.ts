@@ -242,7 +242,7 @@ export const fi = {
   rulesBotsP1: "Botit täyttävät vain alkuerien tyhjiä paikkoja. Botteja koko haasteessa: enintään {max}. Ne on merkitty tunnuksella ”{label}”, eivätkä ne voi päästä jatkoon tai voittaa palkintoa.",
   rulesWatchTitle: "Katsominen",
   rulesWatchP1: "Katsomiseen tarvitaan tili. Sisäänkirjautuneena voit avata minkä tahansa käynnissä olevan pöydän; jos olet itse vielä mukana haasteessa, vasta oman pöytäsi päätyttyä.",
-  rulesWatchP2: "Katsojat näkevät pöydän, huudot ja pisteet, mutta eivät koskaan kenenkään laattoja, joten katsominen ei voi auttaa ketään pelaajaa.",
+  rulesWatchP2: "Katsojat näkevät pöydän, huudot ja pisteet, mutta eivät kenenkään laattoja lukuun ottamatta laattaa, jonka Lightning on kääntänyt kaikille näkyviin, joten katsominen ei voi auttaa pelaajaa.",
   rulesWatchChat: "Jokaisella pöydällä on yksi keskustelu sen pelaajille ja kaikille katsojille. Jokainen, pelaaja tai katsoja, voi lähettää yhden rivin {interval} välein.",
   rulesFairTitle: "Reilu peli",
   rulesFairP1: "Yksi tili henkilöä kohden. Arvonta pöytiin on satunnainen, ja laatat sekoitetaan samalla tavalla kuin moninpelissä. Joka pelaa auttaakseen toista pelaajaa, menettää palkinnon ja paikkansa tulevissa haasteissa.",

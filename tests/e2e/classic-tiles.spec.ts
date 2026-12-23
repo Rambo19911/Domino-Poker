@@ -191,7 +191,7 @@ async function still(page: Page, name: string, size: Size): Promise<Buffer> {
   await page.addStyleTag({ content: STILL });
   await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode().catch(() => undefined))));
   // Until nothing changes any more: a busy computer draws the last of it late.
-  let [before, picture] = [Buffer.alloc(0), await page.screenshot()];
+  let [before, picture]: [Buffer, Buffer] = [Buffer.alloc(0), await page.screenshot()];
   for (let tries = 0; tries < 20 && !picture.equals(before); tries += 1) {
     await page.waitForTimeout(300);
     [before, picture] = [picture, await page.screenshot()];

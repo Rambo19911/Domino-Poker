@@ -242,7 +242,7 @@ export const sv = {
   rulesBotsP1: "Bottar fyller bara tomma platser i försöksomgången. Bottar i hela utmaningen: högst {max}. De är märkta ”{label}”, kan inte gå vidare och kan inte få någon vinst.",
   rulesWatchTitle: "Titta på",
   rulesWatchP1: "För att titta behöver du ett konto. Som inloggad kan du öppna vilket pågående bord som helst; medan du själv är kvar i utmaningen först när ditt eget bord är klart.",
-  rulesWatchP2: "Åskådare ser bordet, buden och poängen men aldrig någons brickor, så en spelare kan inte få hjälp av att någon tittar.",
+  rulesWatchP2: "Åskådare ser bordet, buden och poängen, men ingens brickor, förutom en som Lightning har vänt upp för alla, så det går inte att hjälpa en spelare genom att titta på.",
   rulesWatchChat: "Varje bord har en chatt för sina spelare och alla som tittar. Varje person, spelare eller åskådare, kan skicka en rad med {interval} mellanrum.",
   rulesFairTitle: "Rent spel",
   rulesFairP1: "Ett konto per person. Lottningen till borden är slumpmässig, och brickorna blandas på samma sätt som i flerspelarläget. Den som spelar för att hjälpa en annan spelare förlorar vinsten och platsen i kommande utmaningar.",

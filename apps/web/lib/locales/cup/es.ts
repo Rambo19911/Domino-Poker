@@ -242,7 +242,7 @@ export const es = {
   rulesBotsP1: "Los bots solo ocupan asientos vacíos en la fase previa. Bots en todo el desafío: {max} como máximo. Llevan la etiqueta «{label}», no pueden pasar de fase ni ganar premio.",
   rulesWatchTitle: "Ver partidas",
   rulesWatchP1: "Para ver partidas hace falta una cuenta. Con la sesión iniciada puedes abrir cualquier mesa en juego; mientras sigas en el desafío, solo cuando tu propia mesa haya terminado.",
-  rulesWatchP2: "Los espectadores ven la mesa, los anuncios y los puntos, pero nunca las fichas de nadie, así que mirar no puede ayudar a ningún jugador.",
+  rulesWatchP2: "Los espectadores ven la mesa, los anuncios y los puntos, pero no las fichas de nadie, salvo alguna que Lightning haya puesto boca arriba para todos, así que mirar no puede ayudar a ningún jugador.",
   rulesWatchChat: "Cada mesa tiene un único chat para sus jugadores y todos los que miran. Cada persona, jugador o espectador, puede enviar un mensaje cada {interval}.",
   rulesFairTitle: "Juego limpio",
   rulesFairP1: "Una cuenta por persona. El reparto en mesas es por sorteo, y las fichas se barajan igual que en multijugador. Jugar para ayudar a otro jugador supone perder el premio y la plaza en los próximos desafíos.",

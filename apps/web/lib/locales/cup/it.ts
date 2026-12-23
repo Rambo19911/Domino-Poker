@@ -242,7 +242,7 @@ export const it = {
   rulesBotsP1: "I bot occupano solo i posti vuoti nelle qualificazioni. Bot in tutta la sfida: al massimo {max}. Sono contrassegnati con “{label}”, non possono passare il turno e non possono vincere premi.",
   rulesWatchTitle: "Guardare le partite",
   rulesWatchP1: "Per guardare serve un account. Dopo l'accesso puoi aprire qualsiasi tavolo in corso; finché sei ancora in gara, solo dopo che il tuo tavolo ha finito.",
-  rulesWatchP2: "Gli spettatori vedono il tavolo, le dichiarazioni e i punti, ma mai le tessere di qualcuno, quindi guardare non può aiutare nessun giocatore.",
+  rulesWatchP2: "Gli spettatori vedono il tavolo, le dichiarazioni e i punti, ma non le tessere di nessuno, tranne una che Lightning ha scoperto per tutti, quindi guardare non può aiutare alcun giocatore.",
   rulesWatchChat: "Ogni tavolo ha un'unica chat per i suoi giocatori e per chi guarda. Ognuno, giocatore o spettatore, può inviare un messaggio ogni {interval}.",
   rulesFairTitle: "Gioco leale",
   rulesFairP1: "Un solo account a persona. L'assegnazione ai tavoli è a sorteggio, e le tessere vengono mescolate come nel multigiocatore. Chi gioca per favorire un altro giocatore perde il premio e il posto nelle sfide future.",

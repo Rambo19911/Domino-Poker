@@ -252,7 +252,7 @@ export const lv = {
   rulesBotsP1: "Boti tikai aizpilda tukšās vietas priekšsacīkstēs. Botu skaits visā izaicinājumā: ne vairāk kā {max}. Tie ir apzīmēti ar „{label}”, nevar iekļūt tālāk un nevar iegūt balvu.",
   rulesWatchTitle: "Skatīšanās",
   rulesWatchP1: "Lai skatītos, vajadzīgs konts. Pēc ielogošanās vari atvērt jebkuru galdu, pie kura notiek spēle; kamēr vēl piedalies izaicinājumā, tikai pēc tam, kad spēle pie tava galda ir beigusies.",
-  rulesWatchP2: "Skatītāji redz galdu, solījumus un punktus, bet nekad neredz neviena kauliņus, tāpēc skatīšanās nevar palīdzēt nevienam spēlētājam.",
+  rulesWatchP2: "Skatītāji redz galdu, solījumus un punktus, bet neredz neviena kauliņus, izņemot to, ko Lightning atklājis visiem, tāpēc skatīšanās spēlētājam nevar palīdzēt.",
   rulesWatchChat: "Katram galdam ir viens čats tā spēlētājiem un visiem skatītājiem. Katrs, gan spēlētājs, gan skatītājs, ik pēc {interval} var nosūtīt vienu rindu.",
   rulesFairTitle: "Godīga spēle",
   rulesFairP1: "Vienam cilvēkam viens konts. Izloze pie galdiem ir nejauša, un kauliņus sajauc tāpat kā daudzspēlētāju režīmā. Kas spēlē, lai palīdzētu citam spēlētājam, zaudē balvu un vietu nākamajos izaicinājumos.",

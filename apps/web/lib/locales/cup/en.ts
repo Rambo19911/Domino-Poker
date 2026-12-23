@@ -258,7 +258,7 @@ export const en = {
   rulesBotsP1: "Bots only fill empty seats in the heats. Bots in the whole challenge: at most {max}. They are marked \"{label}\", can't advance and can't win a prize.",
   rulesWatchTitle: "Watching",
   rulesWatchP1: "Watching needs an account. Logged in, you can open any live table; while you're still in the challenge, only after your own table has finished.",
-  rulesWatchP2: "Spectators see the table, the bids and the points, but never anyone's tiles, so watching can't help a player.",
+  rulesWatchP2: "Spectators see the table, the bids and the points, but no one's tiles, except one that Lightning has turned face up for everyone, so watching can't help a player.",
   rulesWatchChat: "Every table has one chat for its players and everyone watching. Each person, player or spectator, can send one line every {interval}.",
   rulesFairTitle: "Fair play",
   rulesFairP1: "One account per person. The draw into tables is random, and the tiles are shuffled the same way as in multiplayer. Playing to help another player loses the prize and the place in future challenges.",

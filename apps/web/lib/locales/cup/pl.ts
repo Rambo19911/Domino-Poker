@@ -256,7 +256,7 @@ export const pl = {
   rulesBotsP1: "Boty zajmują wyłącznie wolne miejsca w eliminacjach. Boty w całym wyzwaniu: najwyżej {max}. Mają oznaczenie „{label}”, nie mogą awansować ani zdobyć nagrody.",
   rulesWatchTitle: "Oglądanie",
   rulesWatchP1: "Do oglądania potrzebne jest konto. Po zalogowaniu możesz otworzyć dowolny stół, przy którym trwa gra; dopóki grasz w wyzwaniu, dopiero po zakończeniu gry przy własnym stole.",
-  rulesWatchP2: "Widzowie widzą stół, deklaracje i punkty, ale nigdy niczyich kostek, więc oglądanie nie pomoże żadnemu graczowi.",
+  rulesWatchP2: "Widzowie widzą stół, deklaracje i punkty, ale nie widzą niczyich kostek, poza kostką odkrytą dla wszystkich przez Lightning, więc oglądanie nie może pomóc żadnemu graczowi.",
   rulesWatchChat: "Każdy stół ma jeden czat dla swoich graczy i wszystkich oglądających. Każda osoba, gracz czy widz, może wysłać jedną wiadomość raz na {interval}.",
   rulesFairTitle: "Uczciwa gra",
   rulesFairP1: "Jedna osoba, jedno konto. Losowanie do stołów jest przypadkowe, a kostki są tasowane tak samo jak w grze wieloosobowej. Gra na korzyść innego gracza oznacza utratę nagrody i miejsca w kolejnych wyzwaniach.",

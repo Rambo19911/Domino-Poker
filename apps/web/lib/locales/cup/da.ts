@@ -242,7 +242,7 @@ export const da = {
   rulesBotsP1: "Bots udfylder kun tomme pladser i den indledende fase. Bots i hele udfordringen: højst {max}. De er mærket »{label}«, kan ikke gå videre og kan ikke vinde en præmie.",
   rulesWatchTitle: "Se med",
   rulesWatchP1: "Du skal have en konto for at se med. Når du er logget ind, kan du åbne ethvert bord, der er i gang; mens du selv stadig er med i udfordringen, først når dit eget bord er færdigt.",
-  rulesWatchP2: "Tilskuere ser bordet, meldingerne og pointene, men aldrig nogens brikker, så det kan ikke hjælpe en spiller, at nogen ser med.",
+  rulesWatchP2: "Tilskuere ser bordet, meldingerne og pointene, men ingen spilleres brikker, undtagen en brik, som Lightning har vendt med forsiden opad for alle, så man ikke kan hjælpe en spiller ved at se med.",
   rulesWatchChat: "Hvert bord har én chat for sine spillere og alle, der ser med. Hver person, spiller eller tilskuer, kan sende én linje med {interval} mellemrum.",
   rulesFairTitle: "Fair play",
   rulesFairP1: "Én konto pr. person. Lodtrækningen til bordene er tilfældig, og brikkerne blandes på samme måde som i multiplayer. Den, der spiller for at hjælpe en anden spiller, mister præmien og pladsen i kommende udfordringer.",

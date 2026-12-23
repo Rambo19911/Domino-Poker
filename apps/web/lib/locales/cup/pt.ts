@@ -242,7 +242,7 @@ export const pt = {
   rulesBotsP1: "Os bots só ocupam lugares vazios na qualificação. Bots em todo o desafio: no máximo {max}. Estão assinalados com “{label}”, não podem seguir em frente nem ganhar prémios.",
   rulesWatchTitle: "Assistir",
   rulesWatchP1: "Para assistir é preciso uma conta. Com sessão iniciada, podes abrir qualquer mesa a decorrer; enquanto ainda estiveres no desafio, só depois de a tua própria mesa terminar.",
-  rulesWatchP2: "Os espectadores veem a mesa, as apostas e os pontos, mas nunca as peças de ninguém, por isso assistir não pode ajudar nenhum jogador.",
+  rulesWatchP2: "Os espectadores veem a mesa, as apostas e os pontos, mas não as peças de ninguém, exceto uma que o Lightning tenha virado com a face para cima para todos, pelo que assistir não pode ajudar nenhum jogador.",
   rulesWatchChat: "Cada mesa tem uma única conversa para os seus jogadores e para quem assiste. Cada pessoa, jogador ou espectador, pode enviar uma mensagem a cada {interval}.",
   rulesFairTitle: "Jogo limpo",
   rulesFairP1: "Uma conta por pessoa. A distribuição pelas mesas é por sorteio, e as peças são baralhadas da mesma forma que no multijogador. Jogar para ajudar outro jogador faz perder o prémio e o lugar nos próximos desafios.",

@@ -252,7 +252,7 @@ export const lt = {
   rulesBotsP1: "Botai tik užpildo laisvas vietas atrankoje. Botų visame iššūkyje: ne daugiau kaip {max}. Jie pažymėti „{label}“, negali žengti toliau ir negali laimėti prizo.",
   rulesWatchTitle: "Stebėjimas",
   rulesWatchP1: "Norint stebėti, reikia paskyros. Prisijungus galima atidaryti bet kurį stalą, prie kurio vyksta žaidimas; kol dar dalyvaujate iššūkyje – tik pasibaigus žaidimui prie jūsų stalo.",
-  rulesWatchP2: "Žiūrovai mato stalą, deklaracijas ir taškus, bet niekada nemato niekieno kauliukų, todėl stebėjimas negali padėti nė vienam žaidėjui.",
+  rulesWatchP2: "Žiūrovai mato stalą, deklaracijas ir taškus, tačiau nemato niekieno kauliukų, išskyrus tą, kurį Lightning atvertė visiems, todėl stebėjimas negali padėti žaidėjui.",
   rulesWatchChat: "Kiekvienas stalas turi vieną pokalbį savo žaidėjams ir visiems žiūrovams. Kiekvienas, žaidėjas ar žiūrovas, kas {interval} gali išsiųsti vieną eilutę.",
   rulesFairTitle: "Sąžiningas žaidimas",
   rulesFairP1: "Vienam žmogui – viena paskyra. Burtai prie stalų traukiami atsitiktinai, o kauliukai maišomi taip pat, kaip daugelio žaidėjų režime. Kas žaidžia tam, kad padėtų kitam žaidėjui, praranda prizą ir vietą būsimuose iššūkiuose.",

@@ -242,7 +242,7 @@ export const fr = {
   rulesBotsP1: "Les bots ne font qu'occuper les places vides en qualifications. Bots dans tout le défi\u00a0: {max} au maximum. Ils portent la mention «\u00a0{label}\u00a0», ne peuvent pas se qualifier et ne peuvent gagner aucun prix.",
   rulesWatchTitle: "Regarder les parties",
   rulesWatchP1: "Il faut un compte pour regarder. Après connexion, vous pouvez ouvrir n'importe quelle table en cours\u00a0; tant que vous êtes encore en lice, seulement une fois votre propre table terminée.",
-  rulesWatchP2: "Les spectateurs voient la table, les annonces et les points, mais jamais les tuiles de qui que ce soit\u00a0: regarder ne peut donc aider aucun joueur.",
+  rulesWatchP2: "Les spectateurs voient la table, les annonces et les points, mais pas les tuiles des joueurs, sauf si Lightning en a retourné une face visible pour tous ; regarder ne peut donc pas aider un joueur.",
   rulesWatchChat: "Chaque table a un seul chat, commun à ses joueurs et à tous les spectateurs. Chacun, joueur ou spectateur, doit attendre {interval} entre deux messages.",
   rulesFairTitle: "Fair-play",
   rulesFairP1: "Un seul compte par personne. La répartition par tables se fait par tirage au sort, et les tuiles sont mélangées de la même façon qu'en multijoueur. Jouer pour favoriser un autre joueur fait perdre le prix et la participation aux défis suivants.",

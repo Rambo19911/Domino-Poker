@@ -252,7 +252,7 @@ export const sk = {
   rulesBotsP1: "Počítače iba dopĺňajú voľné miesta v predkole. Počítače v celej výzve: najviac {max}. Majú označenie „{label}“, nemôžu postúpiť ani získať výhru.",
   rulesWatchTitle: "Sledovanie",
   rulesWatchP1: "Na sledovanie je potrebný účet. Po prihlásení môžete otvoriť ktorýkoľvek stôl, pri ktorom sa hrá; kým vo výzve ešte hráte, až po dohraní vlastného stola.",
-  rulesWatchP2: "Diváci vidia stôl, záväzky a body, ale nikdy nie kamene hráčov, takže sledovanie nemôže žiadnemu hráčovi pomôcť.",
+  rulesWatchP2: "Diváci vidia stôl, hlášky a body, ale nevidia kamene žiadneho hráča okrem kameňa, ktorý Lightning otočil lícom nahor pre všetkých, takže sledovanie nemôže hráčovi pomôcť.",
   rulesWatchChat: "Každý stôl má jeden chat pre svojich hráčov aj všetkých divákov. Každý, hráč aj divák, môže poslať jednu správu za {interval}.",
   rulesFairTitle: "Čestná hra",
   rulesFairP1: "Jeden človek, jeden účet. Žrebovanie k stolom je náhodné a kamene sa miešajú rovnako ako v hre pre viac hráčov. Kto hrá tak, aby pomohol inému hráčovi, príde o výhru aj o miesto v ďalších výzvach.",

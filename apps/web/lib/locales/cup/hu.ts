@@ -242,7 +242,7 @@ export const hu = {
   rulesBotsP1: "A gépek csak a selejtezők üres helyeit töltik be. Gépek az egész kihívásban: legfeljebb {max}. „{label}” jelzést viselnek, nem juthatnak tovább, és nem nyerhetnek nyereményt.",
   rulesWatchTitle: "Nézőként",
   rulesWatchP1: "A nézéshez fiók kell. Bejelentkezve bármelyik éppen zajló asztalt megnyithatod; amíg még versenyben vagy, csak a saját asztalod befejezése után.",
-  rulesWatchP2: "A nézők látják az asztalt, a bemondásokat és a pontokat, de soha senkinek a köveit, így a nézés egyetlen játékosnak sem segíthet.",
+  rulesWatchP2: "A nézők látják az asztalt, a bemondásokat és a pontokat, de senki köveit nem, kivéve azt, amelyet a Lightning mindenki számára felfordított, így a játék követése nem segíthet egy játékosnak sem.",
   rulesWatchChat: "Minden asztalnak egy csevegése van a játékosai és az összes néző számára. Mindenki, játékos és néző egyaránt, {interval} alatt legfeljebb egy sort küldhet.",
   rulesFairTitle: "Tisztességes játék",
   rulesFairP1: "Személyenként egy fiók. Az asztalokhoz sorsolás véletlenszerű, a köveket pedig ugyanúgy keverjük, mint a többjátékos módban. Aki azért játszik, hogy egy másik játékost segítsen, elveszíti a nyereményét és a helyét a későbbi kihívásokban.",

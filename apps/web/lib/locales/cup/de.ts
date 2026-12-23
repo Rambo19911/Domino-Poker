@@ -242,7 +242,7 @@ export const de = {
   rulesBotsP1: "Bots besetzen nur freie Plätze in der Vorrunde. Bots in der gesamten Challenge: höchstens {max}. Sie sind mit „{label}“ gekennzeichnet, können nicht weiterkommen und keinen Preis gewinnen.",
   rulesWatchTitle: "Zuschauen",
   rulesWatchP1: "Zum Zuschauen brauchst du ein Konto. Angemeldet kannst du jeden laufenden Tisch öffnen; solange du selbst noch in der Challenge bist, erst wenn dein eigener Tisch fertig ist.",
-  rulesWatchP2: "Zuschauer sehen den Tisch, die Ansagen und die Punkte, aber nie die Steine eines Spielers. Zuschauen kann also keinem Spieler helfen.",
+  rulesWatchP2: "Zuschauer sehen den Tisch, die Ansagen und die Punkte, aber keine Steine der Spieler, außer einem, den Lightning für alle aufgedeckt hat – so kann Zuschauen keinem Spieler helfen.",
   rulesWatchChat: "Jeder Tisch hat einen gemeinsamen Chat für seine Spieler und alle Zuschauer. Jede Person, ob Spieler oder Zuschauer, kann im Abstand von {interval} je eine Zeile senden.",
   rulesFairTitle: "Fair Play",
   rulesFairP1: "Ein Konto pro Person. Die Auslosung der Tische ist zufällig, und die Steine werden genauso gemischt wie im Mehrspieler. Wer spielt, um einem anderen Spieler zu helfen, verliert den Preis und den Platz in künftigen Challenges.",
