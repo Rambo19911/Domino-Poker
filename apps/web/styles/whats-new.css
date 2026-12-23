@@ -118,33 +118,72 @@
 }
 
 .whatsNewVersion {
-  padding: 16px 0;
   border-top: 1px solid rgb(var(--primary-rgb) / 0.18);
 }
 
 .whatsNewVersion:first-child {
-  padding-top: 0;
   border-top: 0;
-}
-
-.whatsNewVersion header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 12px;
-  color: var(--text-secondary);
-  font-size: 14px;
 }
 
 .whatsNewVersion h3 {
   margin: 0;
-  color: var(--text-primary);
+  font: inherit;
+}
+
+/* A version, when it came, and whether its notes are open. */
+.whatsNewRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 14px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.whatsNewRow:hover {
+  background: rgb(var(--primary-rgb) / 0.07);
+}
+
+.whatsNewRow:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.whatsNewRow strong {
+  min-width: 2.4em;
   font-size: 20px;
   font-weight: 800;
 }
 
+.whatsNewRow svg {
+  width: 20px;
+  margin-left: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+
+.whatsNewRow[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.whatsNewNotes {
+  padding: 0 4px 18px;
+}
+
 .whatsNewVersion h4 {
-  margin: 12px 0 4px;
+  margin: 10px 0 4px;
   color: var(--primary);
   font-size: 13px;
   font-weight: 800;
@@ -152,7 +191,11 @@
 }
 
 .whatsNewVersion p {
-  margin: 8px 0 0;
+  margin: 4px 0 0;
+}
+
+.whatsNewVersion .uiButton {
+  margin-top: 10px;
 }
 
 .whatsNewVersion p,
@@ -175,6 +218,10 @@
 
 .whatsNewVersion strong {
   color: var(--text-primary);
+}
+
+.whatsNewVersion .whatsNewWith {
+  color: var(--text-secondary);
 }
 
 .whatsNewState {
@@ -204,7 +251,8 @@
     font-size: 17px;
   }
 
-  .whatsNewVersion header {
+  .whatsNewRow {
+    min-height: 56px;
     font-size: 16px;
   }
 
@@ -212,6 +260,7 @@
     font-size: 15px;
   }
 
+  .whatsNewVersion .uiButton,
   .whatsNewMore .uiButton {
     min-height: 54px;
     font-size: 17px;

@@ -1,7 +1,7 @@
 import { update } from "@domino-poker/shared";
 
 import type { AppliedRelease, ReleaseNotesStore } from "../storage/ReleaseNotesStore.js";
-import { planAppliedReleases } from "./appliedReleases.js";
+import { isHourKnown, planAppliedReleases } from "./appliedReleases.js";
 import type { NoteTranslations } from "./NoteTranslations.js";
 
 const SOURCE_LANGUAGE = "en";
@@ -20,10 +20,15 @@ export interface ReleaseNotesOptions {
   readonly clock: () => number;
 }
 
-export interface NotesQuery {
-  readonly lang: string;
+export interface ReleasesQuery {
   readonly before?: string | undefined;
   readonly limit: number;
+}
+
+export interface NotesQuery extends ReleasesQuery {
+  readonly lang: string;
+  /** The notes of this version alone. */
+  readonly version?: string | undefined;
 }
 
 /** A release as the admin sees it. No notes for somebody are three empty lists. */
@@ -57,15 +62,20 @@ export class ReleaseNotes {
     return this.loaded;
   }
 
-  async page({ lang, before, limit }: NotesQuery): Promise<update.ReleaseNotesPage> {
+  /** The versions that have notes, without the notes: as long as the history is, the list stays light. */
+  async list(query: ReleasesQuery): Promise<update.ReleaseListPage> {
+    const { shown, hasMore } = pageOf((await this.load()).notes, query);
+    return { releases: shown.map(({ version, appliedAt }) => ({ version, appliedAt, hourKnown: isHourKnown(appliedAt) })), hasMore };
+  }
+
+  async page({ lang, version, ...query }: NotesQuery): Promise<update.ReleaseNotesPage> {
     const { notes } = await this.load();
-    const older = notes.filter((note) => before === undefined || update.compareVersions(note.version, before) < 0);
-    const shown = older.slice(0, limit);
+    const { shown, hasMore } = pageOf(version === undefined ? notes : notes.filter((note) => note.version === version), query);
     const translated = lang === SOURCE_LANGUAGE ? undefined : await this.options.translations?.sectionsOf(shown, lang);
     return {
       lang: translated === undefined ? SOURCE_LANGUAGE : lang,
       notes: shown.map((note, index) => ({ ...note, sections: translated?.[index] ?? note.sections })),
-      hasMore: older.length > limit
+      hasMore
     };
   }
 
@@ -97,6 +107,12 @@ export class ReleaseNotes {
     });
     return { releases, notes };
   }
+}
+
+/** The newest `limit` of the notes, from before a version if one is given. */
+function pageOf(notes: readonly update.ReleaseNote[], { before, limit }: ReleasesQuery): { readonly shown: readonly update.ReleaseNote[]; readonly hasMore: boolean } {
+  const older = notes.filter((note) => before === undefined || update.compareVersions(note.version, before) < 0);
+  return { shown: older.slice(0, limit), hasMore: older.length > limit };
 }
 
 function sectionsIn(files: readonly update.ReleaseFile[], version: string): update.ReleaseSections | undefined {

@@ -76,6 +76,21 @@ export const releaseNotesPageSchema = z.object({
 });
 export type ReleaseNotesPage = z.infer<typeof releaseNotesPageSchema>;
 
+/** `GET /update/releases`, newest first: the versions `GET /update/notes?version=` has the notes of, without them. */
+export const releaseListPageSchema = z.object({
+  releases: z.array(
+    z.object({
+      version: versionSchema,
+      appliedAt: z.number(),
+      /** Whether `appliedAt` is the instant it came; of a version from before the record only its day is known. */
+      hourKnown: z.boolean()
+    })
+  ),
+  hasMore: z.boolean()
+});
+export type ReleaseListPage = z.infer<typeof releaseListPageSchema>;
+export type ListedRelease = ReleaseListPage["releases"][number];
+
 /** `pending.json`: the one release that waits. A newer one takes its place and keeps `firstPendingAt` and `emergency`. */
 export const pendingReleaseSchema = z.object({
   /** New for every enqueue, so the same version put in twice is told apart. */

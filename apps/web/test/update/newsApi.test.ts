@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchNews, fetchSeen, sendSeen } from "../../lib/update/newsApi";
+import { fetchNews, fetchNote, fetchReleases, fetchSeen, sendSeen } from "../../lib/update/newsApi";
 
 const answers = (response: () => Promise<Response>) => vi.stubGlobal("fetch", vi.fn(response));
 const asked = () => {
@@ -27,12 +27,6 @@ describe("fetchNews", () => {
     expect(asked().init.cache).toBe("no-store");
   });
 
-  it("asks for what is before a version", async () => {
-    answers(async () => Response.json(page));
-    await fetchNews("lv", "8.5");
-    expect(Object.fromEntries(asked().url.searchParams)).toEqual({ lang: "lv", before: "8.5" });
-  });
-
   it("has nothing to tell when there is no answer that makes sense", async () => {
     for (const failure of FAILURES) {
       answers(failure);
@@ -44,6 +38,41 @@ describe("fetchNews", () => {
     answers(async () => Response.json(page));
     await fetchNews("en");
     expect(asked().init.signal).toBeInstanceOf(AbortSignal);
+  });
+});
+
+describe("fetchReleases", () => {
+  const list = { hasMore: true, releases: [{ version: "8.5", appliedAt: 1, hourKnown: true }] };
+
+  it("asks for the versions without their notes: the newest, or what is before one", async () => {
+    answers(async () => Response.json(list));
+    expect(await fetchReleases()).toEqual(list);
+    expect([asked().url.pathname, asked().url.search]).toEqual(["/update/releases", ""]);
+    answers(async () => Response.json(list));
+    await fetchReleases("8.5");
+    expect(Object.fromEntries(asked().url.searchParams)).toEqual({ before: "8.5" });
+  });
+
+  it("has nothing to tell when there is no answer that makes sense", async () => {
+    for (const failure of FAILURES) {
+      answers(failure);
+      expect(await fetchReleases()).toBeNull();
+    }
+  });
+});
+
+describe("fetchNote", () => {
+  it("asks for one version in a language, and says which language came", async () => {
+    answers(async () => Response.json({ ...page, lang: "en" }));
+    expect(await fetchNote("lv", "8.5")).toEqual({ ...page.notes[0], lang: "en" });
+    expect(Object.fromEntries(asked().url.searchParams)).toEqual({ lang: "lv", version: "8.5" });
+  });
+
+  it("has nothing to tell when that version is not in the answer, or there is none", async () => {
+    for (const failure of [async () => Response.json(page), ...FAILURES]) {
+      answers(failure);
+      expect(await fetchNote("en", "8.4")).toBeNull();
+    }
   });
 });
 

@@ -40,11 +40,12 @@ describe("isUnread: the dot", () => {
 });
 
 describe("reduceNews: the list, page by page", () => {
-  const page = (versions: readonly string[], hasMore: boolean, lang = "lv") => ({ type: "page", page: { lang, hasMore, notes: versions.map((version) => note(version)) } }) as const;
-  const versions = (list: NewsList) => list.notes.map((one) => one.version);
+  const release = (version: string): update.ListedRelease => ({ version, appliedAt: 1, hourKnown: true });
+  const page = (versions: readonly string[], hasMore: boolean) => ({ type: "page", page: { hasMore, releases: versions.map(release) } }) as const;
+  const versions = (list: NewsList) => list.releases.map((one) => one.version);
 
   it("begins by loading, from the newest", () => {
-    expect(FIRST_LIST).toEqual({ status: "loading", notes: [], hasMore: false });
+    expect(FIRST_LIST).toEqual({ status: "loading", releases: [], hasMore: false });
     expect(oldestOf(FIRST_LIST)).toBeUndefined();
   });
 
@@ -62,11 +63,6 @@ describe("reduceNews: the list, page by page", () => {
   it("takes a page that comes twice once", () => {
     const first = reduceNews(FIRST_LIST, page(["8.10", "8.9"], true));
     expect(versions(reduceNews(first, page(["8.10", "8.9"], true)))).toEqual(["8.10", "8.9"]);
-  });
-
-  it("keeps each note's own language: a later page may not be translated", () => {
-    const both = reduceNews(reduceNews(FIRST_LIST, page(["8.5"], true, "lv")), page(["8.4"], false, "en"));
-    expect(both.notes.map((one) => one.lang)).toEqual(["lv", "en"]);
   });
 
   it("keeps what it has when a page does not come", () => {

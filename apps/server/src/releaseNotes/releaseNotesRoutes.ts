@@ -12,17 +12,22 @@ import type { ReleaseNotesStore } from "../storage/ReleaseNotesStore.js";
 import type { ReleaseNotes } from "./ReleaseNotes.js";
 
 /**
- *   GET  /update/notes?lang=lv&before=8.1&limit=20   the release notes; for everybody
+ *   GET  /update/releases?before=8.1&limit=20        the versions that have notes, without them; for everybody
+ *   GET  /update/notes?lang=lv&version=8.1           the notes of one version; for everybody
+ *   GET  /update/notes?lang=lv&before=8.1&limit=20   the notes page by page: the lobby's dot, and pages from before `/update/releases`
  *   GET  /update/seen                                 { version | null }; signed-in accounts
  *   POST /update/seen  { version }                    the same answer, with what is now kept
  *
  * The rest of `/update/*` is not this module's: it leaves those paths alone.
  */
-const notesQuerySchema = z.object({
-  // A language the game does not have is read in English, and never paid for.
-  lang: z.enum(GAME_LANGUAGES).catch("en"),
+const releasesQuerySchema = z.object({
   before: update.versionSchema.optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20)
+});
+const notesQuerySchema = releasesQuerySchema.extend({
+  // A language the game does not have is read in English, and never paid for.
+  lang: z.enum(GAME_LANGUAGES).catch("en"),
+  version: update.versionSchema.optional()
 });
 const seenSchema = z.strictObject({ version: update.versionSchema });
 
@@ -31,14 +36,14 @@ const HOUR_MS = 60 * 60 * 1000;
 const DEFAULT_LIMITS = { notes: 1_200, seen: 240 } as const;
 
 export interface ReleaseNotesRoutesOptions {
-  readonly notes: Pick<ReleaseNotes, "page" | "isApplied">;
+  readonly notes: Pick<ReleaseNotes, "list" | "page" | "isApplied">;
   readonly store: Pick<ReleaseNotesStore, "getLastSeenRelease" | "raiseLastSeenRelease">;
   readonly auth: Pick<AuthService, "resolveToken">;
   readonly webOrigins: readonly string[];
   readonly clock: () => number;
   readonly dev: boolean;
   readonly trustProxy: boolean;
-  /** Requests an hour: notes for each address, seen for each account. */
+  /** Requests an hour: notes, and the list of them, for each address, seen for each account. */
   readonly limits?: { readonly notes: number; readonly seen: number };
 }
 
@@ -79,9 +84,11 @@ async function answer(response: ServerResponse, route: () => Promise<Answer>): P
 
 function routesOf(options: ReleaseNotesRoutesOptions): Partial<Record<string, Partial<Record<string, Route>>>> {
   const limits = options.limits ?? DEFAULT_LIMITS;
+  const notesLimiter = new RateLimiter(limits.notes, HOUR_MS, options.clock);
   const seenLimiter = new RateLimiter(limits.seen, HOUR_MS, options.clock);
   return {
-    "/update/notes": { GET: notesRoute(options, new RateLimiter(limits.notes, HOUR_MS, options.clock)) },
+    "/update/releases": { GET: publicRoute(options.trustProxy, notesLimiter, releasesQuerySchema, (query) => options.notes.list(query)) },
+    "/update/notes": { GET: publicRoute(options.trustProxy, notesLimiter, notesQuerySchema, (query) => options.notes.page(query)) },
     "/update/seen": {
       GET: accountRoute(options.auth, seenLimiter, (userId) => seenBy(options.store, userId)),
       POST: accountRoute(options.auth, seenLimiter, (userId, request) => markSeen(options, userId, request))
@@ -89,13 +96,14 @@ function routesOf(options: ReleaseNotesRoutesOptions): Partial<Record<string, Pa
   };
 }
 
-function notesRoute({ notes, trustProxy }: ReleaseNotesRoutesOptions, limiter: RateLimiter): Route {
+/** A route for everybody, as often as the address may ask. */
+function publicRoute<Query>(trustProxy: boolean, limiter: RateLimiter, schema: z.ZodType<Query>, read: (query: Query) => Promise<unknown>): Route {
   return async (request, url) => {
     if (!limiter.check(clientIp(request, trustProxy))) {
       return RATE_LIMITED;
     }
-    const query = notesQuerySchema.safeParse(Object.fromEntries(url.searchParams));
-    return query.success ? [200, await notes.page(query.data)] : INVALID_INPUT;
+    const query = schema.safeParse(Object.fromEntries(url.searchParams));
+    return query.success ? [200, await read(query.data)] : INVALID_INPUT;
   };
 }
 
