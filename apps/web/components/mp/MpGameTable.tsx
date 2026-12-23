@@ -162,6 +162,9 @@ function MpGameEndDialog({
           .filter((seat): seat is MpTableSeat => seat !== undefined)
       : [...table.seats];
   const winner = table.seats.find((seat) => seat.gameSeatIndex === table.winnerSeatIndex);
+  // The room does not say when its game ended: this window comes with the end.
+  const [finishedAt] = useState(Date.now);
+  const place = table.standingsSeatOrder.indexOf(ranked.find(({ isViewer }) => isViewer)?.gameSeatIndex ?? -1) + 1;
   return (
     <Dialog ariaLabelledBy="mp-game-end-title" className="alertDialog summaryDialog" onEscape={onClose}>
       <h2 id="mp-game-end-title">{t.gameOver}</h2>
@@ -186,7 +189,7 @@ function MpGameEndDialog({
       <ResultActions
         audio={audio}
         labels={t}
-        review={review}
+        review={review && { ...review, played: place === 0 ? undefined : { finishedAt, placement: place, isLast: true } }}
         onClose={() => {
           audio.play("uiClick");
           onClose();

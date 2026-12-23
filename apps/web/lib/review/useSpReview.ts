@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
 import { getStandings, type GameState } from "@domino-poker/core";
-import type { MatchReview } from "@domino-poker/shared";
 
 import { apiMe } from "../auth/authApi";
 import { HUMAN_SEAT, type SpTable } from "../sp/spTable";
@@ -11,9 +10,9 @@ import { keepSpReview, type SpReview } from "./spReviews";
  * Keeps a game against the computer for its review, once, as it ends, and gives it to the window with
  * the result; `null` before that. A game that is left is not kept.
  */
-export function useSpReview(table: SpTable, isAuthed: boolean, getToken: (() => string | undefined) | undefined): MatchReview | null {
+export function useSpReview(table: SpTable, isAuthed: boolean, getToken: (() => string | undefined) | undefined): SpReview | null {
   const kept = useRef<GameState | null>(null);
-  const [ended, setEnded] = useState<MatchReview | null>(null);
+  const [ended, setEnded] = useState<SpReview | null>(null);
   useEffect(() => {
     if (table.game.phase !== "gameEnd") {
       setEnded(null);
@@ -22,7 +21,7 @@ export function useSpReview(table: SpTable, isAuthed: boolean, getToken: (() => 
     if (kept.current === table.game) return;
     kept.current = table.game;
     const game = finishedGame(table);
-    setEnded(game.review);
+    setEnded(game);
     if (!isAuthed) return keepSpReview(game);
     // The browser is shared by whoever uses it: a game that nobody can be named for is not kept.
     void accountOf(getToken?.()).then((account) => {

@@ -14,15 +14,20 @@ export interface MistakeView {
   readonly asked: "trump" | number | null;
   /** The tiles of the trick, in the order they came. */
   readonly trickTiles: readonly ReviewDecision["table"][number][];
-  /** The three others from the player's left on, and the player last. */
-  readonly seats: readonly SeatView[];
+  readonly own: BidView;
+  /** From the player's left on. */
+  readonly others: readonly SeatView[];
   readonly hand: readonly HandTile[];
 }
 
-export interface SeatView {
-  readonly seat: number;
+/** How many tricks somebody bid, and how many of them they had. */
+export interface BidView {
   readonly bid: number;
   readonly taken: number;
+}
+
+export interface SeatView extends BidView {
+  readonly seat: number;
   /** Tiles of theirs that lay face up. */
   readonly revealed: readonly DominoTile[];
 }
@@ -42,7 +47,8 @@ export function mistakeView({ decisions, seat }: MatchReview, { index, played, b
     trick,
     asked: askedBy(trickTiles[0]),
     trickTiles,
-    seats: [1, 2, 3, 0].map((after) => {
+    own: { bid: bids[seat]!, taken: tricksWon[seat]! },
+    others: [1, 2, 3].map((after) => {
       const one = (seat + after) % 4;
       return { seat: one, bid: bids[one]!, taken: tricksWon[one]!, revealed: revealed.filter((tile) => tile.seat === one).map(({ tile }) => tile) };
     }),
@@ -67,7 +73,7 @@ export function calledNumber({ tile, declaredNumber }: ReviewMove): number | nul
 }
 
 /** Why the better move is better, in one or two sentences. */
-export function whyBetter({ played, best, before, after, mistake }: ReviewedMove, bid: number, text: ShopTexts, locale: Locale): string {
+export function whyBetter({ played, best, mistake }: ReviewedMove, { bid, taken }: BidView, text: ShopTexts): string {
   // The same tile called by another number: only the number tells the two apart.
   const sameTile = tileEquals(played.tile, best.tile);
   const name = ({ tile, declaredNumber }: ReviewMove): string => {
@@ -75,10 +81,10 @@ export function whyBetter({ played, best, before, after, mistake }: ReviewedMove
     const label = tileLabel(tile).replace("-", "\u2011");
     return sameTile && declaredNumber !== undefined ? `${label}\u00a0(${declaredNumber})` : label;
   };
-  const often = text("reviewPlain", { best: name(best), bid, after: chance(after, locale), before: chance(before, locale) });
+  const often = text("reviewPlain", { best: name(best), bid });
   if (mistake === "trump") return `${text("reviewTrump", { played: name(played) })} ${often}`;
-  if (mistake === "lead") return `${text("reviewLead", { played: name(played) })} ${often}`;
-  return often;
+  if (mistake === "lead") return `${text("reviewLead", { played: name(played), best: name(best) })} ${often}`;
+  return bid > taken ? often : `${text("reviewFull")} ${often}`;
 }
 
 /** A chance in whole percent. The analysis plays a hand on many times and not in every way there is, so nothing is ever 0 or 100. */

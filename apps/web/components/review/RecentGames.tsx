@@ -5,8 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 
 import { isLocale, type AppStrings, type Locale } from "../../lib/i18n";
 import { recentGames } from "../../lib/review/openReview";
+import { whenPlayed } from "../../lib/review/playedGame";
+import { SITE_NAME } from "../../lib/site";
 import { shopTexts, type ShopTexts } from "../../lib/store/texts";
-import { intlLocale } from "../../lib/text/translate";
 import { Button } from "../ui/Button";
 import { ReviewButton } from "./ReviewButton";
 
@@ -42,7 +43,7 @@ export function RecentGames({ owned, onOpenAdvisor, ...games }: RecentGamesProps
   return (
     <section className="recentGames" aria-labelledby="recent-games-title">
       <h3 className="labName" id="recent-games-title">
-        {text("reviewRecent")}
+        {SITE_NAME} · {text("reviewRecent")}
       </h3>
       <Games {...games} owned={owned} locale={locale} text={text} />
     </section>
@@ -64,16 +65,16 @@ function Games({ labels: t, account, owned, getToken, locale, text }: Omit<Recen
       {games.length === 0 && complete ? <p className="statsHint">{t.statsNoGamesMode}</p> : null}
       {games.length === 0 ? null : (
         <ul className="recentList">
-          {games.map((game) => (
+          {games.map((game, nth) => (
             <li key={game.source.matchId}>
               <b>{placeName(t, game.placement)}</b>
               <span className="recentWhat">
                 {game.source.from === "server" ? t.modeMultiplayer : t.modeSinglePlayer}
                 <span>
-                  {dayAndTime(locale, game.finishedAt)} · {t.roundCount}: {game.rounds}
+                  {whenPlayed(game.finishedAt, locale, text)} · {t.roundCount}: {game.rounds}
                 </span>
               </span>
-              <ReviewButton source={game.source} owned={owned} getToken={getToken} labels={t} />
+              <ReviewButton source={game.source} played={{ ...game, isLast: complete && nth === 0 }} owned={owned} getToken={getToken} labels={t} />
             </li>
           ))}
         </ul>
@@ -89,9 +90,3 @@ function Games({ labels: t, account, owned, getToken, locale, text }: Omit<Recen
 }
 
 const placeName = (t: AppStrings, placement: number): string => [t.statsPlace1, t.statsPlace2, t.statsPlace3, t.statsPlace4][placement - 1] ?? "";
-
-/** The day and the time on the player's own clock. A browser that lacks the language gets numbers alone. */
-function dayAndTime(locale: Locale, instant: number): string {
-  const named = Intl.DateTimeFormat.supportedLocalesOf(intlLocale(locale)).length > 0;
-  return new Intl.DateTimeFormat(named ? intlLocale(locale) : "uk", { day: "numeric", month: named ? "short" : "numeric", hour: "2-digit", minute: "2-digit" }).format(instant);
-}

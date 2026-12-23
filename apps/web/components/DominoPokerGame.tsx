@@ -732,7 +732,7 @@ export function DominoPokerGame({
             spAward={spAward ?? null}
             outcome={outcome}
             onClose={returnToLobby}
-            review={endedReview === null ? undefined : { source: { from: "table", review: endedReview }, owned, getToken: getToken ?? NO_TOKEN }}
+            review={endedReview === null ? undefined : { source: { from: "table", review: endedReview.review }, played: { ...endedReview, isLast: true }, owned, getToken: getToken ?? NO_TOKEN }}
           />
         </EndWindow>
       </VictoryFirst>
