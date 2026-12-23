@@ -4,6 +4,7 @@ import { AdminAnalyticsService } from "../../src/admin/AdminAnalyticsService.js"
 import type { LedgerWriteReason } from "../../src/storage/CoinStore.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
+import { WalletService } from "../../src/wallet/WalletService.js";
 import { createTestSchema, postgresUrl } from "../cup/pgSchema.js";
 
 /**
@@ -109,6 +110,22 @@ describe.each([
         { reason: "slot_bet", inflow: 0, outflow: 220, players: 1 },
         { reason: "slot_payout", inflow: 60, outflow: 0, players: 1 }
       ]);
+    });
+
+    it("shows what gifts took as coins gone, on a line of their own", async () => {
+      const wallet = new WalletService({ coins: storage, clock: () => NOW });
+      const gift = (uuid: string, item: string, price: number) => ({ uuid, kind: "gift", item, price, target: "room:2" }) as const;
+      await move("ann", "signup", 5000, 0);
+      await move("ben", "signup", 5000, 0);
+      await wallet.spend("ann", gift("g1", "gift.rose", 1_500));
+      await wallet.spend("ann", gift("g1", "gift.rose", 1_500));
+      await wallet.spend("ben", gift("g1", "gift.espresso", 500));
+
+      expect(await service.coins(7)).toEqual([
+        { reason: "signup", inflow: 10_000, outflow: 0, players: 2 },
+        { reason: "store_spend", inflow: 0, outflow: 2_000, players: 2 }
+      ]);
+      expect(await storage.sumCoinBalances()).toBe(8_000);
     });
 
     it("counts only the days asked for", async () => {

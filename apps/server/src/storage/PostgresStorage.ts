@@ -38,7 +38,7 @@ import type {
   UnfinishedMatch,
   UserStatsRecord
 } from "./StoragePort.js";
-import type { ApplyLedgerResult, CoinStore, LedgerEntryInput } from "./CoinStore.js";
+import { assertDebited, repeatedSpend, spendEntry, type ApplyLedgerResult, type CoinStore, type LedgerEntryInput, type LedgerRow, type SpendInput, type SpendResult, type SpendRow } from "./CoinStore.js";
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
 import type { LoadoutStore } from "./LoadoutStore.js";
 import { profileSql, rowToProfile, type ProfileRecord, type ProfileRow, type ProfileStore } from "./ProfileStore.js";
@@ -947,6 +947,33 @@ export class PostgresStorage
 
   async applyLedger(entry: LedgerEntryInput): Promise<ApplyLedgerResult> {
     return this.inTransaction((client) => applyLedgerIn(client, entry), (result) => result.ok);
+  }
+
+  async spend(input: SpendInput): Promise<SpendResult> {
+    return this.inTransaction<SpendResult>(
+      async (client) => {
+        // The wallet is held first, as for every movement of coins: of two requests at once the second reads what the first wrote.
+        const balance = await holdWallet(client, input.userId, input.now);
+        const before = await client.query<SpendRow>(
+          `SELECT kind, item, price, target, created_at FROM store_spends WHERE user_id = $1 AND uuid = $2`,
+          [input.userId, input.uuid]
+        );
+        if (before.rows[0] !== undefined) {
+          return repeatedSpend(before.rows[0], input, balance);
+        }
+        const debit = await applyLedgerIn(client, spendEntry(input));
+        if (!debit.ok) {
+          return { status: "insufficient_coins" };
+        }
+        assertDebited(debit.applied, input);
+        await client.query(
+          `INSERT INTO store_spends (user_id, uuid, kind, item, price, target, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [input.userId, input.uuid, input.kind, input.item, input.price, input.target, input.now]
+        );
+        return { status: "paid", balance: debit.balance, paidAt: input.now };
+      },
+      ({ status }) => status !== "insufficient_coins"
+    );
   }
 
   async settleRoomHolds(roomId: string, shares: readonly LedgerEntryInput[]): Promise<readonly number[]> {
@@ -2470,6 +2497,17 @@ interface EntryHoldRow extends QueryResultRow {
   readonly created_at: number | string;
 }
 
+/** Holds the account's wallet to the end of the caller's transaction, making its row if there is none. Returns the balance. */
+async function holdWallet(client: PgPoolClient, userId: string, now: number): Promise<number> {
+  await client.query(
+    `INSERT INTO coin_balances (user_id, balance, updated_at) VALUES ($1, 0, $2)
+     ON CONFLICT (user_id) DO NOTHING`,
+    [userId, now]
+  );
+  const held = await client.query<{ balance: number }>(`SELECT balance FROM coin_balances WHERE user_id = $1 FOR UPDATE`, [userId]);
+  return held.rows[0] ? Number(held.rows[0].balance) : 0;
+}
+
 /**
  * Viena naudas kustība izsaucēja transakcijā (`FOR UPDATE`, kā SQLite). Viena-statement
  * CTE nevar vienlaikus korekti apvienot funds-rejection (kas NEDRĪKST ierakstīt ledger) UN
@@ -2478,17 +2516,8 @@ interface EntryHoldRow extends QueryResultRow {
  * lai `SELECT ... FOR UPDATE` vienmēr to bloķē → serializē vienlaicīgas tā paša lietotāja
  * darbības (daudzinstanču Postgres droši). ROLLBACK (`ok: false`) atritina arī ensure-row.
  */
-async function applyLedgerIn(client: PgPoolClient, entry: LedgerEntryInput): Promise<ApplyLedgerResult> {
-  await client.query(
-    `INSERT INTO coin_balances (user_id, balance, updated_at) VALUES ($1, 0, $2)
-     ON CONFLICT (user_id) DO NOTHING`,
-    [entry.userId, entry.now]
-  );
-  const locked = await client.query<{ balance: number }>(
-    `SELECT balance FROM coin_balances WHERE user_id = $1 FOR UPDATE`,
-    [entry.userId]
-  );
-  const current = locked.rows[0] ? Number(locked.rows[0].balance) : 0;
+async function applyLedgerIn(client: PgPoolClient, entry: LedgerRow): Promise<ApplyLedgerResult> {
+  const current = await holdWallet(client, entry.userId, entry.now);
   const existing = await client.query(
     `SELECT 1 FROM coin_ledger WHERE user_id = $1 AND reason = $2 AND ref = $3`,
     [entry.userId, entry.reason, entry.ref]

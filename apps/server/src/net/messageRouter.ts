@@ -12,6 +12,8 @@ import type {
 import { hintsPerRound } from "@domino-poker/shared";
 
 import type { LobbyChat } from "../chat/LobbyChat.js";
+import { noGiftTill, type GiftTill } from "../reactions/GiftTill.js";
+import { TableGifts, type GiftSender, type GiftVerdict } from "../reactions/TableGifts.js";
 import { TableReactions, type ReactionVerdict } from "../reactions/TableReactions.js";
 import type { SeatEntry } from "../rooms/LobbyManager.js";
 import { LobbyError, type LobbyErrorCode } from "../rooms/lobbyErrors.js";
@@ -74,6 +76,14 @@ const REACTION_REFUSALS: Readonly<Record<ReactionErrorCode, string>> = {
   reaction_not_owned: "You do not own this sticker.",
   reaction_rate_limited: "You are reacting too quickly."
 };
+const GIFT_REFUSALS: Readonly<Record<Extract<GiftVerdict, { ok: false }>["error"], readonly [ProtocolErrorCode, string]>> = {
+  not_playing: ["FORBIDDEN", "Only a player can give a gift, while the game is on."],
+  account_needed: ["FORBIDDEN", "Sign in to give a gift."],
+  own_seat: ["FORBIDDEN", "A gift is for another player."],
+  gift_rate_limited: ["gift_rate_limited", "You are giving too quickly."],
+  insufficient_coins: ["insufficient_coins", "Not enough gold for this gift."],
+  gift_mismatch: ["gift_mismatch", "This gift was already sent as another one."]
+};
 
 export type { GatewayHub };
 
@@ -132,6 +142,8 @@ export interface CoreMessageRouterOptions {
    * neapmaksātu maksas istabu). Bezmaksas istabas strādā bez tā.
    */
   readonly wallet?: RouterWallet;
+  /** Where gifts are paid for, one for every game of the server. Left out, nobody has coins for one. */
+  readonly gifts?: GiftTill;
   /** Vienreizēja sēdvietas ieņemšanas id ģenerators (injicējams testiem). */
   readonly createEntryId?: () => string;
   /**
@@ -184,6 +196,9 @@ export class CoreMessageRouter implements MessageRouter {
   private readonly codeLookupBuckets = new Map<string, TokenBucket>();
   /** The reactions of each room whose game is on: made as it starts, gone as the room ends. */
   private readonly reactions = new Map<string, TableReactions>();
+  /** The gifts of the same rooms, for as long. */
+  private readonly gifts = new Map<string, TableGifts>();
+  private readonly giftTill: GiftTill;
   /**
    * Fāze 3 refundu retry rinda (atslēga = `entryId`): ja `refundEntryFee` DB izsaukums
    * neizdodas PĒC tam, kad sēdvieta jau atbrīvota, refundu aiztur šeit un periodiskais
@@ -205,6 +220,8 @@ export class CoreMessageRouter implements MessageRouter {
     this.lobbyStateDebounceMs = Math.max(0, options.lobbyStateDebounceMs ?? 0);
     this.mayStartGame = options.mayStartGame ?? (() => true);
     this.lightningOwners = options.lightningOwners;
+    this.giftTill = options.gifts ?? noGiftTill();
+    this.rooms.setSeatGiftResolver((roomId, seat) => this.gifts.get(roomId)?.at(seat));
   }
 
   route(ctx: RouteContext, message: PostHandshakeMessage): MaybePromise<void> {
@@ -254,6 +271,8 @@ export class CoreMessageRouter implements MessageRouter {
         return;
       case "SEND_REACTION":
         return this.handleSendReaction(ctx, message);
+      case "SEND_GIFT":
+        return this.handleSendGift(ctx, message);
       default: {
         // Izsmeļošības pārbaude kompilēšanas laikā: ja pievieno jaunu ziņojuma
         // tipu, šī piešķire `never` neizdosies, kamēr nav pievienots `case`.
@@ -596,6 +615,7 @@ export class CoreMessageRouter implements MessageRouter {
     return this.withOwnedRoom(ctx, roomId, () => {
       const { room, startsAt, startsNow } = this.rooms.startGame(ctx.identity.playerId, lightningOwners);
       this.reactions.set(room.id, new TableReactions(async (userId) => this.wallet?.listOwnedItems(userId) ?? []));
+      this.gifts.set(room.id, new TableGifts(this.giftTill, room.id, ctx.serverNow));
       this.pushRoomView(ctx.hub, room.id);
       if (startsNow) {
         // Bez pirms-spēles grace: sākam uzreiz (dzen līdz 1. cilvēka turnam).
@@ -799,6 +819,14 @@ export class CoreMessageRouter implements MessageRouter {
     this.publishAndFinalize(hub, roomId, events, serverNow);
   }
 
+  /** Everything that happened in a game goes out through here: a round that ended in it takes its gifts away. */
+  private publishUpdate(hub: GatewayHub, roomId: string, events: readonly SequencedRoomEvent[], serverNow: number): void {
+    const roundsOver = events.flatMap(({ event }) => (event.type === "ROUND_RESULT" ? [event.round] : []));
+    const cleared = roundsOver.length > 0 && this.gifts.get(roomId)?.roundOver(Math.max(...roundsOver)) === true;
+    publishGameUpdate(hub, this.rooms, roomId, events, serverNow);
+    if (cleared) this.pushRoomView(hub, roomId);
+  }
+
   /**
    * Izsūta spēles eventus + svaigus snapshotus, tad — ja partija beigusies
    * (saņemts `GAME_OVER`) — iznīcina pabeigto istabu un pārraida jauno
@@ -812,7 +840,7 @@ export class CoreMessageRouter implements MessageRouter {
     events: readonly SequencedRoomEvent[],
     serverNow: number
   ): void {
-    publishGameUpdate(hub, this.rooms, roomId, events, serverNow);
+    this.publishUpdate(hub, roomId, events, serverNow);
     if (events.some((entry) => entry.event.type === "GAME_OVER")) {
       this.rooms.destroyFinishedRoom(roomId);
       this.releaseRoomLease(roomId);
@@ -969,6 +997,49 @@ export class CoreMessageRouter implements MessageRouter {
     );
   }
 
+  /**
+   * A gift goes the way of a reaction, and what it waits for is its payment. Nothing of the game
+   * waits: the connection's next messages, and everyone's moves, are handled meanwhile.
+   */
+  private handleSendGift(
+    ctx: RouteContext,
+    message: Extract<PostHandshakeMessage, { type: "SEND_GIFT" }>
+  ): MaybePromise<void> {
+    return this.guard(ctx, () => {
+      const roomId = this.requireCurrentRoom(ctx);
+      return this.withOwnedRoom(ctx, roomId, () => {
+        const gifts = this.gifts.get(roomId);
+        const sender: GiftSender = {
+          userId: ctx.identity.userId,
+          seatNow: () => this.seatIn(roomId, ctx.identity.playerId),
+          matchOn: () => this.gifts.get(roomId) === gifts && this.rooms.isOpen(roomId)
+        };
+        const verdict: GiftVerdict | Promise<GiftVerdict> = gifts?.send(sender, message, ctx.serverNow) ?? { ok: false, error: "not_playing" };
+        return isPromiseLike(verdict)
+          ? verdict.then((late) => this.answerGift(ctx, roomId, late))
+          : this.answerGift(ctx, roomId, verdict);
+      });
+    });
+  }
+
+  private answerGift(ctx: RouteContext, roomId: string, verdict: GiftVerdict): void {
+    if (!verdict.ok) {
+      ctx.conn.send(errorEvent(...GIFT_REFUSALS[verdict.error]));
+      return;
+    }
+    const { playerId } = ctx.identity;
+    ctx.hub.sendToPlayer(playerId, { type: "WALLET_UPDATED", balance: verdict.balance });
+    const told = { type: "GIFT_RECEIVED", ...verdict.gift } as const;
+    if (verdict.audience === "sender") {
+      ctx.hub.sendToPlayer(playerId, told);
+      return;
+    }
+    for (const human of this.rooms.getSeatedHumans(roomId)) {
+      ctx.hub.sendToPlayer(human.clientId, told);
+    }
+    this.pushRoomView(ctx.hub, roomId);
+  }
+
   private withAuthor(line: ChatMessage): ChatMessage {
     const publicKey = this.chatAuthors.get(line);
     return publicKey === undefined ? line : { ...line, publicKey };
@@ -1116,7 +1187,7 @@ export class CoreMessageRouter implements MessageRouter {
         this.releaseRoomLease(room.id);
       } else {
         const advanceEvents = this.rooms.advanceGame(room.id);
-        publishGameUpdate(hub, this.rooms, room.id, [...events, ...advanceEvents], serverNow);
+        this.publishUpdate(hub, room.id, [...events, ...advanceEvents], serverNow);
         this.pushRoomView(hub, room.id);
       }
       this.pushLobbyState(hub);
@@ -1153,7 +1224,7 @@ export class CoreMessageRouter implements MessageRouter {
           playerId: corePlayerId
         });
         if (result.accepted && result.events.length > 0) {
-          publishGameUpdate(hub, this.rooms, roomId, result.events, serverNow);
+          this.publishUpdate(hub, roomId, result.events, serverNow);
         }
       });
     } catch {
@@ -1389,6 +1460,7 @@ export class CoreMessageRouter implements MessageRouter {
   /** Every room whose game was on comes through here as it ends. */
   private releaseRoomLease(roomId: string): void {
     this.reactions.delete(roomId);
+    this.gifts.delete(roomId);
     const released = this.roomOwnership.release(roomId);
     if (isPromiseLike(released)) {
       void released.catch((error: unknown) => {

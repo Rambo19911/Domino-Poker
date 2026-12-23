@@ -13,7 +13,7 @@ export const REACTION_INTERVAL_MS = 5_000;
 
 /** Whoever sends something to a table, as the game knows them. */
 export interface TableSender {
-  /** Their account; `undefined` for a guest, who can own nothing. Never sent to anyone. */
+  /** Their account; `undefined` for a guest, who can own nothing and has no coins. Never sent to anyone. */
   readonly userId: string | undefined;
   /**
    * The seat they play in the game that is on; `undefined` for a watcher, for one who left

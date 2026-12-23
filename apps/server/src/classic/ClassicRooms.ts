@@ -1,10 +1,12 @@
 import { isDeepStrictEqual } from "node:util";
 
-import type { classic, CupTableChatErrorCode, ReactionId } from "@domino-poker/shared";
+import type { classic, CupTableChatErrorCode, GiftRequest, ReactionId } from "@domino-poker/shared";
 
 import { TableChat } from "../chat/tableChat.js";
 import { failureKind } from "../cup/failureKind.js";
 import type { ExtensionLink } from "../net/GatewayExtension.js";
+import { noGiftTill, type GiftTill } from "../reactions/GiftTill.js";
+import { TableGifts, type GiftSender, type GiftVerdict } from "../reactions/TableGifts.js";
 import { TableReactions, type ReactionVerdict, type TableSender } from "../reactions/TableReactions.js";
 import { askLightningSeats, type LightningOwners } from "../store/lightning.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
@@ -63,6 +65,8 @@ export interface ClassicRoomsDeps {
   readonly lightningOwners?: LightningOwners | undefined;
   /** What an account owns, asked as it sends a sticker; without it nobody owns one. */
   readonly listOwned?: ((userId: string) => Promise<readonly string[]>) | undefined;
+  /** Where gifts are paid for, one for every game of the server; without it nobody has coins for one. */
+  readonly gifts?: GiftTill | undefined;
   /** J19: the person plays in an MP room or a cup match now. */
   readonly busyElsewhere: (person: Person) => boolean;
   /**
@@ -92,6 +96,10 @@ const CHAT_REFUSALS: Readonly<Record<CupTableChatErrorCode, classic.ClassicError
   CUP_TABLE_CHAT_NOT_AT_TABLE: "not_playing"
 };
 
+/** Why a gift was not taken, as Classic says it: a guest may have only what is free, and a gift to oneself is no request. */
+const giftRefusal = (error: Extract<GiftVerdict, { readonly ok: false }>["error"]): classic.ClassicRefusalCode =>
+  error === "account_needed" ? "guests_free_only" : error === "own_seat" ? "invalid" : error;
+
 /** The seat the person plays in the room's match of that number, while it is on. */
 const seatInMatch = (room: Room, match: number, playerId: PlayerId): Seat | undefined =>
   room.state === "PLAYING" && room.matches === match ? (seatOfPlayer(room, playerId) ?? undefined) : undefined;
@@ -106,12 +114,15 @@ export class ClassicRooms {
   private readonly debits = new Set<Promise<void>>();
   private readonly handlers: Handlers;
   private readonly matches: ClassicMatches;
+  private readonly giftTill: GiftTill;
 
   constructor(private readonly deps: ClassicRoomsDeps) {
     this.listTimer = deps.createScheduler();
+    this.giftTill = deps.gifts ?? noGiftTill();
     this.matches = deps.matches({
       queue: (roomId, task) => this.cells.get(roomId)?.enqueue(() => (task(), undefined)),
       ended: (roomId, matchId, standings) => this.matchEnded(roomId, matchId, standings),
+      roundOver: (roomId, round) => this.roundOver(roomId, round),
       tell: (roomId, frameFor) => this.tellTable(roomId, frameFor)
     });
     this.handlers = {
@@ -284,6 +295,31 @@ export class ClassicRooms {
     });
   }
 
+  /**
+   * A gift from a person who plays in the room's match to another seat of it. It takes its place
+   * in the room's queue and is paid beside it: no move waits, and neither the room nor its table
+   * is told, so no step, record or version knows of it.
+   */
+  give(link: ExtensionLink, roomId: string, request: GiftRequest): void {
+    const { player, userId } = this.audience.personAt(link);
+    const cell = this.liveCell(roomId);
+    if (cell === undefined) {
+      link.send(frame({ type: "CLASSIC_ERROR", code: "room_not_found", roomId }));
+      return;
+    }
+    cell.enqueue(({ matches }) => {
+      const matchOn = (): boolean => cell.room.state === "PLAYING" && cell.room.matches === matches;
+      const sender: GiftSender = { userId, seatNow: () => seatInMatch(cell.room, matches, player.id), matchOn };
+      const verdict: GiftVerdict | Promise<GiftVerdict> = cell.gifts?.send(sender, request, this.deps.clock()) ?? { ok: false, error: "not_playing" };
+      if (verdict instanceof Promise) {
+        void verdict.catch((error: unknown) => this.unpaid(cell, error)).then((late) => this.answerGift(cell, player.id, late));
+      } else {
+        this.answerGift(cell, player.id, verdict);
+      }
+      return undefined;
+    });
+  }
+
   // ---- what the server says ----
 
   /** The table's match is over: `standings[0]` is 1st (R12). */
@@ -416,6 +452,7 @@ export class ClassicRooms {
 
   private async begin(cell: RoomCell, action: Extract<Action, { readonly kind: "begin" }>): Promise<void> {
     const seed = this.deps.newSeed();
+    cell.gifts = new TableGifts(this.giftTill, action.matchId, this.deps.clock());
     cell.matchEntries.set(action.matchId, action.entryIds);
     await this.deps.money.begin({ matchId: action.matchId, roomId: cell.id, seed, target: action.target, fee: cell.room.fee, pot: action.pot, entryIds: action.entryIds });
     const lightningSeats = await this.lightningSeatsOf(action.players);
@@ -588,13 +625,46 @@ export class ClassicRooms {
     return { ok: false, error: "reaction_rate_limited" };
   }
 
+  private answerGift(cell: RoomCell, playerId: PlayerId, verdict: GiftVerdict): void {
+    if (!verdict.ok) {
+      return this.tell(playerId, giftRefusal(verdict.error), cell.id);
+    }
+    const told = frame({ type: "CLASSIC_GIFT", roomId: cell.id, ...verdict.gift });
+    if (verdict.audience === "sender") {
+      for (const link of this.audience.linksOf(playerId)) {
+        link.send(told);
+      }
+      return;
+    }
+    for (const hearer of this.hearers(cell, cell.room)) {
+      hearer.send(told);
+      this.sendRoom(hearer, cell);
+    }
+  }
+
+  /** The wallet did not say whether the gift was paid. The same request may be sent again: it finds out, and pays once. */
+  private unpaid(cell: RoomCell, error: unknown): GiftVerdict {
+    this.deps.log(`[classic] room ${cell.id}: a gift failed (${failureKind(error)})`);
+    return { ok: false, error: "gift_rate_limited" };
+  }
+
+  /** The round's gifts are gone: whoever was shown them is sent the room without them. */
+  private roundOver(roomId: string, round: number): void {
+    const cell = this.liveCell(roomId);
+    if (cell?.gifts?.roundOver(round) === true) {
+      for (const link of this.hearers(cell, cell.room)) {
+        this.sendRoom(link, cell);
+      }
+    }
+  }
+
   private sendRoom(link: ExtensionLink, cell: RoomCell): void {
     const room = cell.room;
     if (room.state === "CLOSED") {
       return;
     }
     const you = seatOfPlayer(room, this.audience.personAt(link).player.id);
-    link.send(frame({ type: "CLASSIC_ROOM", serverNow: this.deps.clock(), room: roomView(room, cell.profiles), you }));
+    link.send(frame({ type: "CLASSIC_ROOM", serverNow: this.deps.clock(), room: roomView(room, cell.profiles, (seat) => cell.gifts?.at(seat)), you }));
   }
 
   private tell(playerId: PlayerId, code: classic.ClassicRefusalCode, roomId?: string): void {

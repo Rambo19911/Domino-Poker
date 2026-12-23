@@ -1,4 +1,4 @@
-import { botLoadout, type classic, type PublicKey, type PublicLoadout } from "@domino-poker/shared";
+import { botLoadout, type classic, type PublicKey, type PublicLoadout, type SeatGift } from "@domino-poker/shared";
 
 import type { ClosedRoom, LastResultRoom, MatchSeat, OpenSeat, PlayerId, ResultRoom, ResultSeat, Room, Seat } from "./room.js";
 import { seatOf } from "./roomParts.js";
@@ -32,17 +32,21 @@ type AnySeat = OpenSeat | MatchSeat | ResultSeat;
 interface Shown {
   readonly person: (playerId: PlayerId) => Profile;
   readonly bot: (seat: number) => Pick<Profile, "loadout">;
+  /** What either was given in the round being played. */
+  readonly gift?: ((seat: number) => SeatGift | undefined) | undefined;
 }
 
 function seatView(seat: AnySeat, index: number, shown: Shown): classic.ClassicRoomSeat {
+  const given = shown.gift?.(index);
+  const gift = given === undefined ? {} : { gift: given };
   switch (seat.kind) {
     case "free":
       return { kind: "free" };
     case "bot":
     case "leaverBot":
-      return { kind: seat.kind, ...shown.bot(index) };
+      return { kind: seat.kind, ...shown.bot(index), ...gift };
     default:
-      return { kind: "human", ...shown.person(seat.player.id), pending: seat.kind === "reserved", away: seat.kind === "human" && !seat.connected };
+      return { kind: "human", ...shown.person(seat.player.id), ...gift, pending: seat.kind === "reserved", away: seat.kind === "human" && !seat.connected };
   }
 }
 
@@ -82,7 +86,8 @@ function shownState(room: LiveRoom): classic.ClassicRoomView["state"] {
   return room.state === "LAST_RESULT" ? "RESULT" : room.state;
 }
 
-export function roomView(room: LiveRoom, profiles: Profiles): classic.ClassicRoomView {
+/** `gift`: what each seat was given in the round being played, which is no part of the room. */
+export function roomView(room: LiveRoom, profiles: Profiles, gift?: Shown["gift"]): classic.ClassicRoomView {
   return {
     id: room.id,
     state: shownState(room),
@@ -91,7 +96,8 @@ export function roomView(room: LiveRoom, profiles: Profiles): classic.ClassicRoo
     ownerSeat: seatOf(room.seats, room.owner) ?? null,
     seats: seatsView(room, {
       person: (playerId) => profiles.get(playerId) ?? NAMELESS,
-      bot: (seat) => ({ loadout: botLoadout(room.id, seat, "middle") })
+      bot: (seat) => ({ loadout: botLoadout(room.id, seat, "middle") }),
+      gift
     }),
     ...moments(room)
   };

@@ -7,6 +7,7 @@
 import type { PublicKey } from "./avatarCatalog.js";
 import type { RankBadgeId } from "./leaderboard.js";
 import type { PublicLoadout } from "./loadout.js";
+import type { SeatGift } from "./tableGifts.js";
 import type { TitleId } from "./titles.js";
 
 export type RoomStatus =
@@ -54,6 +55,8 @@ export interface RoomSeatView {
    * missing for none. Which tile was advised is nobody else's to know.
    */
   readonly hintsUsed?: number | undefined;
+  /** The gifts this seat, a person's or a bot's, was given in the round being played; missing for none. */
+  readonly gift?: SeatGift | undefined;
 }
 
 export interface RoomSummary {

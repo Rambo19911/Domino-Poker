@@ -40,6 +40,8 @@ export interface TableHost {
   queue(roomId: string, task: () => void): void;
   /** The match is over at its table: `standings[0]` is 1st (R12). */
   ended(roomId: string, matchId: string, standings: readonly Seat[]): void;
+  /** That round of the room's match is over; everyone was told. */
+  roundOver(roomId: string, round: number): void;
   /** Sends everyone in the room, seated or viewing, the frame for their seat; `null` for one without a seat. */
   tell(roomId: string, frameFor: (seat: Seat | null) => string): void;
 }

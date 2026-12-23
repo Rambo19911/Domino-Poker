@@ -127,6 +127,11 @@ export class ClassicTables implements ClassicMatches {
     if (changed) {
       this.tell(live, step.events);
     }
+    for (const event of step.events) {
+      if (event.type === "ROUND_ENDED") {
+        this.deps.host.roundOver(live.roomId, event.round);
+      }
+    }
     const matchId = step.table.matchId;
     const due = wakeAt(step.table);
     if (due === null) {

@@ -8,6 +8,7 @@ import type {
 import type { PublicKey } from "./avatarCatalog.js";
 import { errorCodeSchema, type ErrorPayload } from "./errors.js";
 import type { RoomSummary, RoomView } from "./roomTypes.js";
+import { tableGift, type TableGift } from "./tableGifts.js";
 import { reactionIdSchema, type ReactionId } from "./tableReactions.js";
 
 /** Viena čata ziņa (autors = servera `displayId`; nekādu state/kauliņu). */
@@ -181,6 +182,14 @@ export interface ReactionReceivedEvent {
   readonly reactionId: ReactionId;
 }
 
+/**
+ * A gift was given at the table; the sender is told too. As a reaction it has no `seq` and is no
+ * part of the game, but the room's view beside the seat shows it until the round ends.
+ */
+export interface GiftReceivedEvent extends TableGift {
+  readonly type: "GIFT_RECEIVED";
+}
+
 /** Visu servera → klients eventu diskriminētā union (pēc `type`). */
 export type ServerEvent =
   | WelcomeEvent
@@ -200,7 +209,8 @@ export type ServerEvent =
   | WalletUpdatedEvent
   | HintGrantedEvent
   | HintDeniedEvent
-  | ReactionReceivedEvent;
+  | ReactionReceivedEvent
+  | GiftReceivedEvent;
 
 export type ServerEventType = ServerEvent["type"];
 
@@ -304,7 +314,8 @@ export const serverEventSchema = z.discriminatedUnion("type", [
     type: z.literal("REACTION_RECEIVED"),
     seat: z.number().int().min(0).max(3),
     reactionId: reactionIdSchema
-  })
+  }),
+  z.object({ type: z.literal("GIFT_RECEIVED"), ...tableGift })
 ]);
 
 /**

@@ -10,6 +10,17 @@ export const reactionErrorCodes = [
 
 export type ReactionErrorCode = (typeof reactionErrorCodes)[number];
 
+/** Why a table did not take a gift, in every game. */
+export const giftErrorCodes = [
+  /** The sender's last one is too recent, or the server could not learn whether this one was paid: the same request, with the same uuid, may be sent again. */
+  "gift_rate_limited",
+  "insufficient_coins",
+  /** The request's uuid was used before, for another gift, seat or match. */
+  "gift_mismatch"
+] as const;
+
+export type GiftErrorCode = (typeof giftErrorCodes)[number];
+
 /**
  * Protokola kļūdu kodi. Apvieno transporta/validācijas kodus ar lobby/istabu
  * kodiem (sakrīt ar servera `LobbyErrorCode`) un gājienu kodiem.
@@ -33,7 +44,8 @@ export const protocolErrorCodes = [
   "NOT_YOUR_TURN",
   "ACTION_TOO_LATE",
   "MOVE_REJECTED",
-  ...reactionErrorCodes
+  ...reactionErrorCodes,
+  ...giftErrorCodes
 ] as const;
 
 export type ProtocolErrorCode = (typeof protocolErrorCodes)[number];
@@ -151,7 +163,7 @@ export type CupTableChatErrorCode = (typeof cupTableChatErrorCodes)[number];
 /** Every code of a cup table's own. */
 export const cupTableReplyCodes = [...cupTableErrorCodes, ...cupTableWatchErrorCodes, ...cupTableChatErrorCodes] as const;
 
-/** Those, and why the table did not take a reaction: the codes of every other game. */
-export const cupTableReplyCodeSchema = z.enum([...cupTableReplyCodes, ...reactionErrorCodes]);
+/** Those, and why the table did not take a reaction or a gift: the codes of every other game. */
+export const cupTableReplyCodeSchema = z.enum([...cupTableReplyCodes, ...reactionErrorCodes, ...giftErrorCodes]);
 
 export type CupTableReplyCode = z.infer<typeof cupTableReplyCodeSchema>;

@@ -278,6 +278,11 @@ export class CupTableHost {
     }
   }
 
+  /** How many rounds of the match are over. */
+  roundsOver(): number {
+    return this.rounds.length;
+  }
+
   /** The result once the match is over. */
   result(): cup.MatchResult | undefined {
     return this.phase.kind === "over" ? this.phase.result : undefined;

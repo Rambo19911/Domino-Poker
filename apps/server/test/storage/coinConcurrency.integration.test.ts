@@ -251,6 +251,52 @@ describeIfPostgres("Coin wallet concurrency (real PostgreSQL, multi-instance)", 
     expect(await ledgerRowCount("u1", "mp_refund", "e1")).toBe(1);
   });
 
+  const gift = (n: number, price = 1_000) => ({ uuid: `gift-${n}`, kind: "gift", item: "gift.rose", price, target: "room:2" }) as const;
+  const statuses = (results: readonly { readonly status: string }[]): string[] => results.map(({ status }) => status).sort();
+
+  it("a spend asked for many times at once, on two instances, is paid once and every other time already paid", async () => {
+    const [a, b] = [await openInstance(), await openInstance()];
+    await seedUser(a, "u1"); // 5000
+    const [walletA, walletB] = [walletFor(a), walletFor(b)];
+
+    const results = await Promise.all(Array.from({ length: 16 }, (_unused, i) => (i % 2 === 0 ? walletA : walletB).spend("u1", gift(1))));
+
+    expect(statuses(results)).toEqual([...Array<string>(15).fill("already"), "paid"]);
+    expect(await a.getBalance("u1")).toBe(4000);
+    expect(await ledgerRowCount("u1", "store_spend", "gift:gift-1")).toBe(1);
+  });
+
+  it("two spends at once with coins for one: one is paid, the other takes nothing, on two instances", async () => {
+    const [a, b] = [await openInstance(), await openInstance()];
+    await seedUser(a, "u1"); // 5000
+
+    const results = await Promise.all([walletFor(a).spend("u1", gift(1, 4_000)), walletFor(b).spend("u1", gift(2, 4_000))]);
+
+    expect(statuses(results)).toEqual(["insufficient_coins", "paid"]);
+    expect(await a.getBalance("u1")).toBe(1000);
+    expect((await admin.query("SELECT uuid FROM store_spends")).rowCount).toBe(1);
+  });
+
+  it("one uuid for two different things at once: one is paid, the other a mismatch", async () => {
+    const [a, b] = [await openInstance(), await openInstance()];
+    await seedUser(a, "u1"); // 5000
+
+    const results = await Promise.all([walletFor(a).spend("u1", gift(1)), walletFor(b).spend("u1", { ...gift(1), target: "room:3" })]);
+
+    expect(statuses(results)).toEqual(["mismatch", "paid"]);
+    expect(await a.getBalance("u1")).toBe(4000);
+  });
+
+  it("a spend and the deletion of its account at once end with neither the account nor a trace of it", async () => {
+    const [a, b] = [await openInstance(), await openInstance()];
+    for (let round = 0; round < 10; round += 1) {
+      await seedUser(a, "u1");
+      const [deleted] = await Promise.allSettled([a.hardDeleteUser("u1"), ...[1, 2, 3].map((n) => walletFor(b).spend("u1", gift(n)))]);
+      expect(deleted).toEqual({ status: "fulfilled", value: "deleted" });
+      expect((await admin.query("SELECT user_id FROM store_spends UNION ALL SELECT user_id FROM coin_ledger")).rowCount).toBe(0);
+    }
+  });
+
   /**
    * Domino Slots. Atšķirībā no visa pārējā šajā failā, grieziens ir DIVAS naudas
    * kustības vienā transakcijā (likme + izmaksa) plus audita rinda, tāpēc šeit tiek

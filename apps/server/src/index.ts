@@ -43,6 +43,7 @@ import { ProfileService } from "./profile/ProfileService.js";
 import { createReviewHandler } from "./review/reviewRoutes.js";
 import { ReviewService } from "./review/ReviewService.js";
 import { withSeatNames } from "./review/seatNames.js";
+import { GiftTill } from "./reactions/GiftTill.js";
 import { RoomManager } from "./rooms/RoomManager.js";
 import { isRoomLeaseStore, LeaseBackedRoomOwnershipGuard } from "./rooms/RoomOwnershipGuard.js";
 import { MatchPersistence } from "./storage/MatchPersistence.js";
@@ -189,6 +190,8 @@ const wallet = isCoinStore(storage)
       clock
     })
   : undefined;
+// Where gifts are paid for. One for the whole server: an account gives once in ten seconds, whatever it plays.
+const gifts = wallet ? new GiftTill(wallet) : undefined;
 // What players wear. One for the whole server: whoever shows a player asks this one, and a purchase clears what it remembers.
 // Every change of a look shows at the tables where the player sits, without a new connection.
 const loadouts =
@@ -438,7 +441,8 @@ const router = new CoreMessageRouter({
   ...(whoOwnsLightning ? { lightningOwners: whoOwnsLightning } : {}),
   ...(roomOwnership ? { roomOwnership } : {}),
   // Fāze 3: maksas istabu dalības maksas debets/refunds (entry/join/leave/delete/TTL).
-  ...(wallet ? { wallet } : {})
+  ...(wallet ? { wallet } : {}),
+  ...(gifts ? { gifts } : {})
 });
 const gateway = new WebSocketGateway({
   clock,
@@ -526,6 +530,7 @@ const cupModule = mountCup({
   databaseUrl: config.databaseUrl,
   auth: authService,
   wallet,
+  gifts,
   clock,
   webOrigins: config.webOrigins,
   dev: config.nodeEnv !== "production",
@@ -549,6 +554,7 @@ const classicModule = mountClassic({
   databaseUrl: config.databaseUrl,
   auth: authService,
   wallet,
+  gifts,
   clock,
   createScheduler: () => new SystemTurnTimerScheduler({ clock }),
   botPaceMs: config.botPaceMs,

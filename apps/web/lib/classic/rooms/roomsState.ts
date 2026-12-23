@@ -1,6 +1,6 @@
 import type { End, Seat, Tile } from "@domino-poker/core/classic";
 import { tileEquals, type RevealedTile } from "@domino-poker/core";
-import { reactionErrorCodes, type classic, type ReactionErrorCode } from "@domino-poker/shared";
+import { classic } from "@domino-poker/shared";
 
 import { stillHeld } from "../../slam/strike";
 
@@ -158,7 +158,8 @@ function withRoom(state: RoomsState, change: (room: HeldRoom) => HeldRoom): Room
   return state.room === null ? state : { ...state, room: change(state.room) };
 }
 
-const isReactionCode = (code: string): code is ReactionErrorCode => (reactionErrorCodes as readonly string[]).includes(code);
+/** Whether the code is Classic's own, and not one of those a reaction or a gift is refused with in every game. */
+const isOwnCode = (code: classic.ClassicRefusalCode): code is classic.ClassicErrorCode => (classic.classicErrorCodes as readonly string[]).includes(code);
 
 function onFrame(state: RoomsState, message: classic.ClassicServerMessage, now: number): RoomsState {
   switch (message.type) {
@@ -169,9 +170,10 @@ function onFrame(state: RoomsState, message: classic.ClassicServerMessage, now: 
     case "CLASSIC_ROOM_CLOSED":
       return onClosed(state, message.roomId, message.reason, now);
     case "CLASSIC_ERROR":
-      return isReactionCode(message.code) ? state : onError(state, message.code, message.roomId, now);
-    // A reaction is of the moment, and no part of what the room or its table shows.
+      return isOwnCode(message.code) ? onError(state, message.code, message.roomId, now) : state;
+    // A reaction is of the moment, and no part of what the room or its table shows; a gift is shown by the room that comes after it.
     case "CLASSIC_REACTION":
+    case "CLASSIC_GIFT":
       return state;
     case "CLASSIC_CHAT":
       return inRoom(state, message.roomId, (room) => ({ ...room, chat: merged(room.chat, message.messages) }));

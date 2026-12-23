@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { STARTING_COINS, type StoreItemKind } from "@domino-poker/shared";
 
-import type { CoinStore, LedgerEntryInput } from "../storage/CoinStore.js";
+import type { CoinStore, LedgerEntryInput, Spend, SpendResult } from "../storage/CoinStore.js";
 import type { EntryHoldStore } from "../storage/EntryHoldStore.js";
 import type { SlotSpinRecord, SlotStore } from "../storage/SlotStore.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
@@ -406,6 +406,15 @@ export class WalletService {
       now: this.clock()
     });
     return result.ok ? { ok: true, applied: result.applied, balance: result.balance } : result;
+  }
+
+  /**
+   * Spends coins on something that can be bought again and again and is never owned: a gift.
+   * The coins are gone: nobody is paid them. The same uuid is one spend however often it is asked
+   * for: only the one that is `paid` took coins, and `already` says when that was.
+   */
+  async spend(userId: string, spend: Spend): Promise<SpendResult> {
+    return this.coins.spend({ ...spend, userId, ledgerId: this.createId(), now: this.clock() });
   }
 
   /**

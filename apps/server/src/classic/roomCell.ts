@@ -2,6 +2,7 @@ import type { classic } from "@domino-poker/shared";
 
 import type { TableChat } from "../chat/tableChat.js";
 import { failureKind } from "../cup/failureKind.js";
+import type { TableGifts } from "../reactions/TableGifts.js";
 import type { TableReactions } from "../reactions/TableReactions.js";
 import type { TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import type { Action } from "./classicPlan.js";
@@ -30,6 +31,8 @@ export class RoomCell {
   readonly profiles = new Map<PlayerId, Profile>();
   /** The fees each match banked when it began: what a settlement or a cancel did not pay or refund was forfeited. */
   readonly matchEntries = new Map<string, readonly string[]>();
+  /** The gifts of its match, or its last one: beside the room's state too, a new one with each match. */
+  gifts: TableGifts | undefined;
   #room: Room;
   #tail: Promise<void> = Promise.resolve();
 

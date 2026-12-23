@@ -88,7 +88,8 @@ describe("the Classic protocol: what a client may send", () => {
       "CLASSIC_PLAY",
       "CLASSIC_PLAY_AGAIN",
       "CLASSIC_CHAT",
-      "CLASSIC_REACTION_SEND"
+      "CLASSIC_REACTION_SEND",
+      "CLASSIC_GIFT_SEND"
     ]);
     const serverTypes = classicServerMessageSchema.options.map((option) => option.shape.type.value);
     expect(serverTypes.slice(0, 4)).toEqual(["CLASSIC_ROOMS", "CLASSIC_ROOM", "CLASSIC_ROOM_CLOSED", "CLASSIC_ERROR"]);

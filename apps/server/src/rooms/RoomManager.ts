@@ -3,7 +3,7 @@ import type {
   MultiplayerCommand,
   PlayerSnapshot
 } from "@domino-poker/core/multiplayer";
-import { botLoadout, type RankBadgeId } from "@domino-poker/shared";
+import { botLoadout, type RankBadgeId, type SeatGift } from "@domino-poker/shared";
 import type { SeatProfile } from "../sessions/SessionManager.js";
 
 import { DisplayIdRegistry } from "../identity/DisplayIdRegistry.js";
@@ -167,6 +167,8 @@ export class RoomManager {
    * SVAIGI katrā `getRoomView` (nevis kešo HELLO brīdī kā stabilo username/avatar/tituls).
    */
   private resolveRankBadge: ((clientId: string) => RankBadgeId | undefined) | undefined;
+  /** The gifts each seat was given in the round being played: kept beside the game, which knows nothing of them. */
+  private resolveSeatGift: ((roomId: string, seat: number) => SeatGift | undefined) | undefined;
   private readonly clock: Clock;
   private readonly createTurnScheduler: () => TurnTimerScheduler;
   private readonly createSeed: () => string;
@@ -569,7 +571,9 @@ export class RoomManager {
     const internal = this.lobby.getRoom(roomId);
     return {
       ...view,
-      seats: view.seats.map((seat) => {
+      seats: view.seats.map((bare) => {
+        const gift = this.resolveSeatGift?.(roomId, bare.index);
+        const seat = gift === undefined ? bare : { ...bare, gift };
         if (seat.kind === "bot") return { ...seat, loadout: botLoadout(roomId, seat.index, "middle") };
         if (seat.kind !== "human") return seat;
         const hintsUsed = engine?.hintsUsedThisRound(corePlayerIdForSeat(seat.index)) ?? 0;
@@ -734,6 +738,11 @@ export class RoomManager {
   /** Pieslēdz `clientId` → globālā ranga badge atrisinātāju (Leaderboard) seat skatam. */
   setRankBadgeResolver(resolver: (clientId: string) => RankBadgeId | undefined): void {
     this.resolveRankBadge = resolver;
+  }
+
+  /** Who knows the gifts beside each seat of a room, for its view. */
+  setSeatGiftResolver(resolver: (roomId: string, seat: number) => SeatGift | undefined): void {
+    this.resolveSeatGift = resolver;
   }
 
   /** Izņem dalību un (ja tā tiešām pastāvēja) paziņo dalības-zaudēšanas novērotājam. */

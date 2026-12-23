@@ -1131,6 +1131,27 @@ function cupDonationsSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0029: what each `store_spend` of the ledger was for (`CoinStore.spend`): written with it, in one
+ * transaction. `uuid` is the payer's own, so a request sent again is one spend; whether it is the
+ * same request is told by the rest of the row. `kind` is checked by the code, as the ledger's
+ * reasons are, so a new kind needs no migration. Goes with its account. Only adds.
+ */
+function storeSpendsSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS store_spends (
+    user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    uuid       TEXT NOT NULL,
+    kind       TEXT NOT NULL,
+    item       TEXT NOT NULL,
+    price      INTEGER NOT NULL CHECK (price > 0),
+    target     TEXT NOT NULL,
+    created_at ${t.bigint} NOT NULL,
+    PRIMARY KEY (user_id, uuid)
+  );
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1183,6 +1204,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0025_lightning_seats", up: lightningSeatsSchema(t, dialect) },
     { id: "0026_public_key", up: publicKeySchema(dialect) },
     { id: "0027_user_profile", up: userProfileSchema() },
-    { id: "0028_cup_donations", up: cupDonationsSchema(t) }
+    { id: "0028_cup_donations", up: cupDonationsSchema(t) },
+    { id: "0029_store_spends", up: storeSpendsSchema(t) }
   ];
 }

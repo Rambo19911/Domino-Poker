@@ -85,7 +85,8 @@ export function classicGateway(rooms: ClassicRooms, deps: ClassicGatewayDeps): G
     CLASSIC_PLAY_AGAIN: (link, message) => rooms.command(link, message.roomId, { type: "PLAY_AGAIN" }),
     CLASSIC_PLAY: (link, message) => rooms.play(link, message.roomId, { turnId: message.turnId, tile: message.tile, end: message.end }),
     CLASSIC_CHAT: (link, message) => rooms.chat(link, message.roomId, message.text),
-    CLASSIC_REACTION_SEND: (link, message) => rooms.react(link, message.roomId, message.reactionId)
+    CLASSIC_REACTION_SEND: (link, message) => rooms.react(link, message.roomId, message.reactionId),
+    CLASSIC_GIFT_SEND: (link, message) => rooms.give(link, message.roomId, message)
   };
 
   return {

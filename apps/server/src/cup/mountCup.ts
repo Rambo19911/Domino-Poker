@@ -4,6 +4,7 @@ import type { AuthService } from "../auth/AuthService.js";
 import type { CupMode } from "../config.js";
 import type { ExtensionLink, GatewayExtension } from "../net/GatewayExtension.js";
 import { isPostgresDatabaseUrl } from "../storage/index.js";
+import type { GiftTill } from "../reactions/GiftTill.js";
 import type { Pace } from "../rooms/pacing.js";
 import type { LightningOwners } from "../store/lightning.js";
 import type { ListLooks } from "../store/LoadoutService.js";
@@ -80,6 +81,8 @@ export interface MountCupOptions {
   readonly listLooks?: ListLooks | undefined;
   /** Who plays with Lightning; without it nobody does. */
   readonly lightningOwners?: LightningOwners | undefined;
+  /** Where gifts are paid for, one for every game of the server; without it nobody has coins for one. */
+  readonly gifts?: GiftTill | undefined;
   /** The loop that calls `wake`; a test gives its own to call it by hand. */
   readonly startLoop?: typeof startWakeLoop;
   /** What calls the live topics' `tick` every `TICK_MS`, and how it stops; a test gives its own to tick them by hand. */
@@ -108,6 +111,7 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
     createScheduler: options.createScheduler,
     pace: options.pace,
     listOwned: (userId) => wallet.listOwnedItems(userId),
+    gifts: options.gifts,
     log: (line) => {
       journal.add(line);
       console.error(line);

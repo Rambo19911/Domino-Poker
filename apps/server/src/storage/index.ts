@@ -21,7 +21,9 @@ export type {
   CoinStore,
   LedgerEntryInput,
   LedgerReason,
-  LedgerWriteReason
+  LedgerWriteReason,
+  Spend,
+  SpendResult
 } from "./CoinStore.js";
 export { isSlotStore, slotSpinRowToRecord } from "./SlotStore.js";
 export type {

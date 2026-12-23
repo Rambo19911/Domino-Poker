@@ -5,11 +5,14 @@ import {
   type CupTableErrorCode,
   type CupTableReplyCode,
   type CupTableWatchErrorCode,
+  type GiftRequest,
   type PublicLoadout,
   type ReactionId
 } from "@domino-poker/shared";
 
 import type { ExtensionLink, GatewayExtension } from "../net/GatewayExtension.js";
+import { noGiftTill, type GiftTill } from "../reactions/GiftTill.js";
+import { TableGifts, type GiftVerdict } from "../reactions/TableGifts.js";
 import { TableReactions, type ReactionVerdict } from "../reactions/TableReactions.js";
 import type { Pace } from "../rooms/pacing.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
@@ -47,8 +50,9 @@ import { TableChat } from "../chat/tableChat.js";
  *
  * Each table has one chat for its seats and its watchers. A seated account
  * writes from any of its connections, a watcher from the connection that
- * watches; everyone at the table is sent each line. A reaction goes to all of
- * them too, but only a seat may send one, while its match is on.
+ * watches; everyone at the table is sent each line. A reaction and
+ * a gift go to all of them too, but only a seat may send one, while its match
+ * is on.
  */
 
 /** As in the design: a connection with more than this still unsent is closed, to open again and be sent the table whole. */
@@ -94,13 +98,15 @@ export interface CupTablesDeps {
   readonly chatFilter?: (text: string) => string;
   /** What an account owns, asked as it sends a sticker. Left out, nobody owns one. */
   readonly listOwned?: (userId: string) => Promise<readonly string[]>;
+  /** Where gifts are paid for, one for every game of the server. Left out, nobody has coins for one. */
+  readonly gifts?: GiftTill | undefined;
   /** What the connection's account wears; `undefined` until it is known. Left out, nobody's look is shown. */
   readonly loadoutOf?: (link: ExtensionLink) => PublicLoadout | undefined;
 }
 
 /** Why a request is refused, if it is. */
 type Refused = CupTableReplyCode | undefined;
-/** An answer as it is sent, or on its way: only a reaction that waits for what its sender owns is not answered at once. */
+/** An answer as it is sent, or on its way: only a reaction that waits for what its sender owns, and a gift that is being paid, are not answered at once. */
 type Answer = string | Promise<string>;
 
 /** Someone at a table who may write in its chat and be answered: a seated account, or a connection that watches. */
@@ -132,6 +138,8 @@ interface LiveTable {
   readonly chat: TableChat<cup.TableChatAuthor>;
   /** The reactions to its match. The host knows nothing of them, so they are in no view, checkpoint or result. */
   readonly reactions: TableReactions;
+  /** The gifts of its match, which the host does not know of either: they are added to the views as they are sent, and to no version. */
+  readonly gifts: TableGifts;
 }
 
 type Refusal = Exclude<CupTableOutcome, { readonly ok: true }>;
@@ -152,6 +160,20 @@ function codeOf(refusal: Refusal): CupTableErrorCode {
       return "CUP_TABLE_TURN_PASSED";
     default:
       return "CUP_TABLE_MOVE_REJECTED";
+  }
+}
+
+/** Why a gift was not taken, as a cup table says it. */
+function giftRefusal(error: Extract<GiftVerdict, { readonly ok: false }>["error"]): CupTableReplyCode {
+  switch (error) {
+    case "not_playing":
+      return "CUP_TABLE_NOT_SEATED";
+    case "account_needed":
+      return "CUP_TABLE_SIGN_IN_REQUIRED";
+    case "own_seat":
+      return "CUP_TABLE_BAD_REQUEST";
+    default:
+      return error;
   }
 }
 
@@ -191,6 +213,16 @@ function viewBeside<V extends cup.PublicTableView>(events: readonly cup.TableEve
   return { ...view, seats: [bare(a), bare(b), bare(c), bare(d)] };
 }
 
+/** The view with the gifts beside its seats. */
+function withGifts<V extends cup.PublicTableView>(gifts: TableGifts, view: V) {
+  const given = (seat: cup.SeatView) => {
+    const gift = gifts.at(seat.seat);
+    return gift === undefined ? seat : { ...seat, gift };
+  };
+  const [a, b, c, d] = view.seats;
+  return { ...view, seats: [given(a), given(b), given(c), given(d)] as const };
+}
+
 /** What only an account with a seat may ask of its table. */
 type SeatRequest = Extract<cup.TableClientMessage, { readonly type: "CUP_TABLE_BID" | "CUP_TABLE_MOVE" | "CUP_TABLE_RESUME" }>;
 
@@ -205,6 +237,7 @@ export class CupTables implements GatewayExtension {
   private readonly log: (line: string) => void;
   private readonly chatFilter: ((text: string) => string) | undefined;
   private readonly listOwned: (userId: string) => Promise<readonly string[]>;
+  private readonly giftTill: GiftTill;
   private readonly loadoutOf: (link: ExtensionLink) => PublicLoadout | undefined;
   private readonly tables = new Map<string, LiveTable>();
   /** The table each seated account sits at: one at most. */
@@ -224,6 +257,7 @@ export class CupTables implements GatewayExtension {
     this.log = deps.log ?? ((line) => console.error(line));
     this.chatFilter = deps.chatFilter;
     this.listOwned = deps.listOwned ?? (async () => []);
+    this.giftTill = deps.gifts ?? noGiftTill();
     this.loadoutOf = deps.loadoutOf ?? (() => undefined);
   }
 
@@ -292,7 +326,7 @@ export class CupTables implements GatewayExtension {
   }
 
   /**
-   * Stops a table and forgets it: its timers, its seats, its answers, its chat and its reactions. Its
+   * Stops a table and forgets it: its timers, its seats, its answers, its chat, its reactions and its gifts. Its
    * accounts' connections and the connections that watch it are told it is
    * closed, and those watch nothing from then on. Nothing for a table that is
    * not live, so it can be called again.
@@ -402,6 +436,9 @@ export class CupTables implements GatewayExtension {
     if (request.type === "CUP_TABLE_REACTION_SEND") {
       return sendAnswer(link, this.answer(seated.replies, request.requestId, () => this.react(table, seated, request.reactionId)));
     }
+    if (request.type === "CUP_TABLE_GIFT_SEND") {
+      return sendAnswer(link, this.answer(seated.replies, request.requestId, () => this.give(table, seated, request)));
+    }
     sendAnswer(
       link,
       this.answer(seated.replies, request.requestId, () => {
@@ -483,8 +520,11 @@ export class CupTables implements GatewayExtension {
       watchers: new Map(),
       maxWatchers: opening.watchers === "unlimited" ? Number.POSITIVE_INFINITY : cup.CUP_TABLE_AUDIENCE.maxWatchers,
       chat: new TableChat(this.clock, this.chatFilter),
-      reactions: new TableReactions(this.listOwned)
+      reactions: new TableReactions(this.listOwned),
+      gifts: new TableGifts(this.giftTill, name, this.clock())
     };
+    // A table rebuilt after a crash has rounds behind it: they end no gift given from now on.
+    table.gifts.roundOver(host.roundsOver());
     listed.table = table;
     this.tables.set(name, table);
     for (const userId of accounts) {
@@ -499,6 +539,7 @@ export class CupTables implements GatewayExtension {
    * the public view and the same.
    */
   private tell(table: LiveTable, update: CupTableUpdate): void {
+    table.gifts.roundOver(table.host.roundsOver());
     table.v += 1;
     const events = table.host.hints(update);
     this.sendToAll(
@@ -560,12 +601,12 @@ export class CupTables implements GatewayExtension {
   /** The whole of what the account's seat may know of the table, as it is sent: without looks beside events. */
   private tableFrame(table: LiveTable, userId: string, events: readonly cup.TableEvent[]): string {
     // Only accounts of the table are asked for, and each of them has a seat.
-    return frameOf({ type: "CUP_TABLE", ...this.updateOf(table, events), view: viewBeside(events, table.host.seatView(userId)!) });
+    return frameOf({ type: "CUP_TABLE", ...this.updateOf(table, events), view: withGifts(table.gifts, viewBeside(events, table.host.seatView(userId)!)) });
   }
 
   /** The whole of what anyone may know of the table, as it is sent to those who watch. */
   private publicFrame(table: LiveTable, events: readonly cup.TableEvent[]): string {
-    return frameOf({ type: "CUP_TABLE_PUBLIC", ...this.updateOf(table, events), view: viewBeside(events, table.host.publicView()) });
+    return frameOf({ type: "CUP_TABLE_PUBLIC", ...this.updateOf(table, events), view: withGifts(table.gifts, viewBeside(events, table.host.publicView())) });
   }
 
   // ---- watching ----
@@ -671,6 +712,41 @@ export class CupTables implements GatewayExtension {
     const { seat, reactionId } = verdict;
     const shown = frameOf({ type: "CUP_TABLE_REACTION", ...table.key, seat: seat as cup.SeatNo, reactionId });
     this.sendToAll(table, () => shown, () => shown);
+    return undefined;
+  }
+
+  // ---- gifts ----
+
+  /**
+   * A gift from an account with a seat to another seat of its table. Returns why not, if not. As
+   * with a reaction, the table's host is only asked whether its match is on. The sender is always
+   * answered with their reply; everyone at the table is sent the gift, once for each payment.
+   */
+  private give(table: LiveTable, { userId, author }: Voice, request: GiftRequest): Refused | Promise<Refused> {
+    const matchOn = (): boolean => this.tables.get(table.name) === table && table.host.state() === "running";
+    const seatNow = (): cup.SeatNo | undefined => (author.role === "seat" && matchOn() ? author.seat : undefined);
+    const verdict = table.gifts.send({ userId, seatNow, matchOn }, request, this.clock());
+    if (!(verdict instanceof Promise)) {
+      return this.showGift(table, verdict);
+    }
+    return verdict.then(
+      (late) => this.showGift(table, late),
+      (error: unknown) => {
+        // Not through `log`, as with a reaction. The same request, under a new id, finds out whether it was paid, and pays once.
+        console.error(`[cup] table ${table.name}: a gift failed (${failureKind(error)})`);
+        return "gift_rate_limited";
+      }
+    );
+  }
+
+  private showGift(table: LiveTable, verdict: GiftVerdict): Refused {
+    if (!verdict.ok) {
+      return giftRefusal(verdict.error);
+    }
+    if (verdict.audience === "table") {
+      const shown = frameOf({ type: "CUP_TABLE_GIFT", ...table.key, ...verdict.gift });
+      this.sendToAll(table, () => shown, () => shown);
+    }
     return undefined;
   }
 

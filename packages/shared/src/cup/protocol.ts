@@ -20,6 +20,7 @@ import { publicKeySchema, type PublicKey } from "../avatarCatalog.js";
 import { maxIdentifierLength } from "../clientMessages.js";
 import { cupTableReplyCodeSchema } from "../errors.js";
 import { publicLoadoutSchema } from "../loadout.js";
+import { giftRequest, seatGiftSchema, tableGift } from "../tableGifts.js";
 import { reactionIdSchema } from "../tableReactions.js";
 import type { SeatNo } from "./draw.js";
 import type { Four, MatchResult } from "./table.js";
@@ -61,6 +62,8 @@ export const tableClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("CUP_TABLE_RESUME"), ...request }),
   /** A reaction to the match the account plays in. Which seat it comes from, the server knows. */
   z.object({ type: z.literal("CUP_TABLE_REACTION_SEND"), ...request, reactionId: reactionIdSchema }),
+  /** A gift for another seat of the match the account plays in. */
+  z.object({ type: z.literal("CUP_TABLE_GIFT_SEND"), ...request, ...giftRequest }),
 
   // ---- what any signed-in connection may ask about watching ----
 
@@ -97,7 +100,9 @@ const seatAtPlay = {
   bid: z.number().int(),
   tricksWon: z.number().int(),
   points: z.number().int(),
-  handCount: z.number().int().min(0)
+  handCount: z.number().int().min(0),
+  /** The gifts the seat was given in the round being played. The server's tables add it to what they send: no view of `table` has it. */
+  gift: seatGiftSchema.optional().catch(undefined)
 };
 
 const seat = z.discriminatedUnion("kind", [
@@ -286,6 +291,13 @@ const tableChatHistory = z.object({ type: z.literal("CUP_TABLE_CHAT_HISTORY"), .
 const tableReactionMessage = z.object({ type: z.literal("CUP_TABLE_REACTION"), ...tableKey, seat: seatNo, reactionId: reactionIdSchema });
 
 /**
+ * A gift was given, told as a reaction is, and with no version either: whoever
+ * hears it shows it at once, and every table message after it has it beside its
+ * seat until the round ends.
+ */
+const tableGiftMessage = z.object({ type: z.literal("CUP_TABLE_GIFT"), ...tableKey, ...tableGift });
+
+/**
  * The answer to one request, sent to the connection that made it. A request
  * that could not be read is refused too, with its id if that much was readable.
  */
@@ -309,6 +321,7 @@ export const tableServerMessageSchema = z.union([
   tableChatMessage,
   tableChatHistory,
   tableReactionMessage,
+  tableGiftMessage,
   tableReplyMessage
 ]);
 

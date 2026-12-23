@@ -174,6 +174,17 @@ describe("what a person wears at a table", () => {
     expect(sent("nonsense")).toBeUndefined();
     expect(sent({ ...LOOK, frame: 7 })).toEqual({ vault: LOOK.vault });
   });
+
+  it("a gift beside a seat goes over the wire, a bot's too, and one that cannot be read costs only itself", () => {
+    const sent = (gift: unknown) => {
+      const view = publicTableView(KEY, SEATS, snapshot, PLAY);
+      const read = tableServerMessageSchema.parse({ type: "CUP_TABLE_PUBLIC", v: 1, serverNow: 1, events: [], view: { ...view, seats: view.seats.map((seat) => ({ ...seat, gift })) } });
+      return read.type === "CUP_TABLE_PUBLIC" ? read.view.seats.map((seat) => seat.gift) : [];
+    };
+    const gift = { giftId: "gift.rose", count: 2 };
+    expect(sent(gift)).toEqual([gift, gift, gift, gift]);
+    expect(sent({ giftId: "gift.newer", count: 1 })).toEqual([undefined, undefined, undefined, undefined]);
+  });
 });
 
 describe("publicTableView: what anyone may see of a table", () => {

@@ -50,7 +50,10 @@ export type LedgerReason =
   // a prize has `ref` = `<matchId>:<seat>`. The refs are built in `classic/classicLedger.ts`.
   | "classic_entry"
   | "classic_refund"
-  | "classic_payout";
+  | "classic_payout"
+  // A spend that can be repeated (`CoinStore.spend`). `ref` = `<kind>:<uuid>`, one per row of
+  // `store_spends`. It gives nothing to own: what one owns is never read from this reason.
+  | "store_spend";
 
 /**
  * Iemesli, ko drīkst rakstīt caur `applyLedger` (VIENA kustība). Slotu iemesli ir
@@ -59,8 +62,11 @@ export type LedgerReason =
  * pieļautu `applyLedger({ reason: "slot_bet" })`, kas apietu tieši to invariantu, kura
  * dēļ `SlotStore` eksistē. Lasīšanas puse (`sumLedgerSince`/`listLedgerRefs`) turpina
  * lietot pilno `LedgerReason`, jo slotu rindas ir jāvar vaicāt.
+ *
+ * `store_spend` is left out for the same reason: the ledger alone does not know what a uuid was
+ * paid for, so only `CoinStore.spend` writes it, with its row of `store_spends`.
  */
-export type LedgerWriteReason = Exclude<LedgerReason, "slot_bet" | "slot_payout">;
+export type LedgerWriteReason = Exclude<LedgerReason, "slot_bet" | "slot_payout" | "store_spend">;
 
 /** Viena (idempotenta) naudas kustība, ko piemēro `applyLedger`. */
 export interface LedgerEntryInput {
@@ -81,6 +87,9 @@ export interface LedgerEntryInput {
   readonly now: number;
 }
 
+/** A row of the ledger as the storages write it inside a transaction of their own, whatever its reason. */
+export type LedgerRow = Omit<LedgerEntryInput, "reason"> & { readonly reason: LedgerReason };
+
 /**
  * `applyLedger` rezultāts. `applied` = vai TIKKO tika ierakstīta jauna kustība
  * (`true`) vai tas bija idempotents no-op (`false`, atslēga jau eksistēja). `balance`
@@ -89,6 +98,65 @@ export interface LedgerEntryInput {
 export type ApplyLedgerResult =
   | { readonly ok: true; readonly applied: boolean; readonly balance: number }
   | { readonly ok: false; readonly reason: "insufficient" };
+
+/** What coins can be spent on again and again. The one list: the table takes any kind. */
+export type SpendKind = "gift";
+
+/** What a spend is for. The same uuid stands for the same four things, or it is a mismatch. */
+export interface Spend {
+  /** The payer's own id of this spend, made by the client: a request sent again carries the same one. */
+  readonly uuid: string;
+  readonly kind: SpendKind;
+  readonly item: string;
+  /** In coins, above 0; the server's own price, never one a client sent. */
+  readonly price: number;
+  /** Whom or what it is for, as its kind names it. Never an account's id. */
+  readonly target: string;
+}
+
+export interface SpendInput extends Spend {
+  /** The id of the ledger's row, if one is written. */
+  readonly ledgerId: string;
+  readonly userId: string;
+  readonly now: number;
+}
+
+/**
+ * What became of a spend. Only `paid` took coins, and only this once: `already` is a repeat of a
+ * spend that was paid at `paidAt`. After the other two the account has its coins.
+ */
+export type SpendResult =
+  | { readonly status: "paid" | "already"; readonly balance: number; readonly paidAt: number }
+  /** The account used the uuid before, for something else. */
+  | { readonly status: "mismatch" }
+  | { readonly status: "insufficient_coins" };
+
+/** A row of `store_spends` as either database gives it. */
+export interface SpendRow {
+  readonly kind: string;
+  readonly item: string;
+  readonly price: number | bigint;
+  readonly target: string;
+  readonly created_at: number | string | bigint;
+}
+
+/** What a uuid that was paid for before is answered with. */
+export function repeatedSpend(row: SpendRow, wanted: Spend, balance: number): SpendResult {
+  const same = row.kind === wanted.kind && row.item === wanted.item && Number(row.price) === wanted.price && row.target === wanted.target;
+  return same ? { status: "already", balance, paidAt: Number(row.created_at) } : { status: "mismatch" };
+}
+
+/** The ledger's row of a spend. */
+export function spendEntry({ ledgerId, userId, uuid, kind, price, now }: SpendInput): LedgerRow {
+  return { id: ledgerId, userId, delta: -price, reason: "store_spend", ref: `${kind}:${uuid}`, minBalance: 0, now };
+}
+
+/** Nothing may be written down as paid for that took no coins. Throwing takes the transaction back. */
+export function assertDebited(applied: boolean, { kind, uuid }: Spend): void {
+  if (!applied) {
+    throw new Error(`The ledger did not take the debit of spend ${kind}:${uuid}.`);
+  }
+}
 
 export interface CoinStore {
   /** Pašreizējā bilance vai 0, ja makam vēl nav rindas. */
@@ -101,6 +169,12 @@ export interface CoinStore {
    * atkārtots izsaukums ar to pašu atslēgu neatkārto delta.
    */
   applyLedger(entry: LedgerEntryInput): Promise<ApplyLedgerResult>;
+
+  /**
+   * Takes the price of a spend and writes down what it was for, in one transaction: both or
+   * neither. Asked again with the same uuid it takes nothing, also at the same moment.
+   */
+  spend(input: SpendInput): Promise<SpendResult>;
 
   /**
    * Summē ledger `delta` dotam `(userId, reason)`, kur `created_at >= sinceMs`.
@@ -123,6 +197,7 @@ export function isCoinStore(value: unknown): value is CoinStore {
     value !== null &&
     typeof (value as CoinStore).getBalance === "function" &&
     typeof (value as CoinStore).applyLedger === "function" &&
+    typeof (value as CoinStore).spend === "function" &&
     typeof (value as CoinStore).sumLedgerSince === "function" &&
     typeof (value as CoinStore).listLedgerRefs === "function"
   );

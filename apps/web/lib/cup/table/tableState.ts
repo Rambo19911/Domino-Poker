@@ -212,8 +212,9 @@ function onFrame(state: TableState, message: cup.TableServerMessage, now: number
       return withChat(state, message, message.messages);
     case "CUP_TABLE_REPLY":
       return onReply(state, message, now);
-    // A reaction is of the moment, and no part of what the table shows.
+    // A reaction is of the moment, and no part of what the table shows; a gift is in the table's next message.
     case "CUP_TABLE_REACTION":
+    case "CUP_TABLE_GIFT":
       return state;
   }
 }

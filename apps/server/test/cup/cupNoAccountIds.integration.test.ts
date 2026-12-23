@@ -84,6 +84,10 @@ describeIfPostgres("Weekly Cup: nobody is sent an account id (real PostgreSQL)",
     await world.run(() => seated.table()!.view.moment.kind !== "countdown");
     seated.react({ cupId: CUP_ID, stage: own.stage, tableNo: own.tableNo }, "🙂");
     expect(seated.reactions()).toEqual([`${own.you.seat} 🙂`]);
+    await world.wallet.adminAdjust(seated.userId!, "for-a-gift", 500);
+    const receiver = (own.you.seat + 1) % 4;
+    seated.give({ cupId: CUP_ID, stage: own.stage, tableNo: own.tableNo }, 1, receiver);
+    await vi.waitFor(() => expect(seated.gifts()).toEqual([`${own.you.seat}>${receiver} gift.espresso`]));
     let steps = 0;
     await world.run(
       () => world.decisions.some((decision) => decision.kind === "finish"),

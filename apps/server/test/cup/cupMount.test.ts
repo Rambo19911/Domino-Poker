@@ -7,6 +7,7 @@ import { AuthService } from "../../src/auth/AuthService.js";
 import { createCupHandler } from "../../src/cup/cupRoutes.js";
 import { WAKE_INTERVAL_MS, mountCup, type CupModule } from "../../src/cup/mountCup.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
+import { GiftTill } from "../../src/reactions/GiftTill.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 import { noopTurnTimerScheduler } from "../../src/timers/TurnTimerScheduler.js";
@@ -146,6 +147,7 @@ describe("CUP_MODE on: the cup's tables", () => {
           databaseUrl: "postgres://nobody@127.0.0.1:1/none",
           auth: new AuthService({ store: storage, clock: clock.now }),
           wallet: new WalletService({ coins: storage, clock: clock.now }),
+          gifts: new GiftTill(new WalletService({ coins: storage, clock: clock.now })),
           clock: clock.now,
           webOrigins: [],
           dev: true,
@@ -216,6 +218,23 @@ describe("CUP_MODE on: the cup's tables", () => {
 
     await vi.waitFor(() => expect([ann!.answers(), ben!.answers()]).toEqual([["ok"], ["reaction_not_owned"]]));
     expect(ben!.reactions()).toEqual(["0 sticker.sleepy"]);
+    await module.stop();
+  });
+
+  it("a gift is paid from the account's wallet, and the one it is for has the coins they had", async () => {
+    const { world, module } = mounted(PACE);
+    const wallet = new WalletService({ coins: storage, clock: world.clock.now });
+    for (const id of ["ann", "ben"]) {
+      await storage.createUser({ id, username: id, usernameNorm: id, passwordHash: "x", avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
+      await wallet.getBalance(id);
+    }
+    const [ann, ben] = await world.connectAll(["ann", "ben"]);
+    const key = world.open();
+
+    ann!.give(key, 1, 1, "gift.rose");
+
+    await vi.waitFor(() => expect(ben!.gifts()).toEqual(["0>1 gift.rose"]));
+    expect([await wallet.getBalance("ann"), await wallet.getBalance("ben")]).toEqual([3_500, 5_000]);
     await module.stop();
   });
 

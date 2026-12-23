@@ -1,5 +1,5 @@
 import { CLASSIC_CONFIG, legalPlays, type End, type Tile } from "@domino-poker/core/classic";
-import { classic, type PublicLoadout, type ServerEvent } from "@domino-poker/shared";
+import { classic, type GiftId, type PublicLoadout, type SeatGift, type ServerEvent } from "@domino-poker/shared";
 import { expect } from "vitest";
 
 import { LobbyChat } from "../../src/chat/LobbyChat.js";
@@ -15,10 +15,13 @@ import { DisplayIdRegistry } from "../../src/identity/DisplayIdRegistry.js";
 import type { GatewayConnection } from "../../src/net/GatewayConnection.js";
 import { CoreMessageRouter } from "../../src/net/messageRouter.js";
 import { WebSocketGateway, type MessageBudget } from "../../src/net/WebSocketGateway.js";
+import { GiftTill } from "../../src/reactions/GiftTill.js";
 import { RoomManager } from "../../src/rooms/RoomManager.js";
 import type { LightningOwners } from "../../src/store/lightning.js";
+import type { WalletService } from "../../src/wallet/WalletService.js";
 import { FakeClock } from "../cup/fakeClock.js";
 import { publicKeyOf } from "../cup/keys.js";
+import { giftUuid } from "../reactions/purses.js";
 
 /**
  * Classic rooms behind the real gateway, on a fake clock. A test is a client:
@@ -248,6 +251,21 @@ export class Client implements GatewayConnection {
     return this.classic().flatMap((frame) => (frame.type === "CLASSIC_REACTION" ? [`${frame.seat} ${frame.reactionId}`] : []));
   }
 
+  /** Gives a gift; `n` stands for its uuid. */
+  give(roomId: string, n: number, toSeat: number, giftId: GiftId = "gift.espresso"): void {
+    this.say({ type: "CLASSIC_GIFT_SEND", roomId, toSeat, giftId, uuid: giftUuid(n) });
+  }
+
+  /** "from>to gift" of each one this client was told of, in order. */
+  gifts(): string[] {
+    return this.classic().flatMap((frame) => (frame.type === "CLASSIC_GIFT" ? [`${frame.fromSeat}>${frame.toSeat} ${frame.giftId}`] : []));
+  }
+
+  /** What each seat shows of its gifts, as this client last saw the room. */
+  shownGifts(): (SeatGift | undefined)[] {
+    return this.room()!.room.seats.map((seat) => (seat.kind === "free" ? undefined : seat.gift));
+  }
+
   session(): { readonly clientId: string; readonly reconnectToken: string } {
     const welcome = this.frames.map((frame) => JSON.parse(frame) as { type: string; reconnectToken?: string }).find((frame) => frame.type === "WELCOME");
     if (welcome?.reconnectToken === undefined) throw new Error(`${this.id} was not welcomed.`);
@@ -337,6 +355,8 @@ export interface WorldOptions {
   readonly lightningOwners?: LightningOwners;
   /** What each account owns; without it nobody owns a sticker. */
   readonly listOwned?: (userId: string) => Promise<readonly string[]>;
+  /** What pays for gifts; without it nobody has coins for one. */
+  readonly purse?: Pick<WalletService, "spend">;
 }
 
 export class ClassicWorld {
@@ -374,6 +394,7 @@ export class ClassicWorld {
       newSeed: options.seeds ?? (() => "seed"),
       lightningOwners: options.lightningOwners,
       listOwned: options.listOwned,
+      gifts: options.purse && new GiftTill(options.purse),
       log: (line) => this.logged.push(line)
     });
     this.gateway = new WebSocketGateway({

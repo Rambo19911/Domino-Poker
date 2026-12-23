@@ -57,7 +57,7 @@ import {
   type SegmentPlayer,
   type SuspiciousPlayer
 } from "../admin/AdminStore.js";
-import type { ApplyLedgerResult, CoinStore, LedgerEntryInput } from "./CoinStore.js";
+import { assertDebited, repeatedSpend, spendEntry, type ApplyLedgerResult, type CoinStore, type LedgerEntryInput, type LedgerRow, type SpendInput, type SpendResult, type SpendRow } from "./CoinStore.js";
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
 import type { LoadoutStore } from "./LoadoutStore.js";
 import { profileSql, rowToProfile, type ProfileRecord, type ProfileRow, type ProfileStore } from "./ProfileStore.js";
@@ -801,6 +801,10 @@ export class SqliteStorage
   }
 
   async getBalance(userId: string): Promise<number> {
+    return this.balanceOf(userId);
+  }
+
+  private balanceOf(userId: string): number {
     const row = this.db
       .prepare(`SELECT balance FROM coin_balances WHERE user_id = ?`)
       .get(userId) as { balance: number | bigint } | undefined;
@@ -809,6 +813,29 @@ export class SqliteStorage
 
   async applyLedger(entry: LedgerEntryInput): Promise<ApplyLedgerResult> {
     return this.inTransaction(() => this.applyLedgerRow(entry), (result) => result.ok);
+  }
+
+  async spend(input: SpendInput): Promise<SpendResult> {
+    return this.inTransaction<SpendResult>(
+      () => {
+        const before = this.db
+          .prepare(`SELECT kind, item, price, target, created_at FROM store_spends WHERE user_id = ? AND uuid = ?`)
+          .get(input.userId, input.uuid) as unknown as SpendRow | undefined;
+        if (before !== undefined) {
+          return repeatedSpend(before, input, this.balanceOf(input.userId));
+        }
+        const debit = this.applyLedgerRow(spendEntry(input));
+        if (!debit.ok) {
+          return { status: "insufficient_coins" };
+        }
+        assertDebited(debit.applied, input);
+        this.db
+          .prepare(`INSERT INTO store_spends (user_id, uuid, kind, item, price, target, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+          .run(input.userId, input.uuid, input.kind, input.item, input.price, input.target, input.now);
+        return { status: "paid", balance: debit.balance, paidAt: input.now };
+      },
+      ({ status }) => status !== "insufficient_coins"
+    );
   }
 
   async settleRoomHolds(roomId: string, shares: readonly LedgerEntryInput[]): Promise<readonly number[]> {
@@ -844,7 +871,7 @@ export class SqliteStorage
   }
 
   /** Viena naudas kustība izsaucēja transakcijā. `ok: false` jāatritina: ledger rinda jau ir ievietota. */
-  private applyLedgerRow(entry: LedgerEntryInput): ApplyLedgerResult {
+  private applyLedgerRow(entry: LedgerRow): ApplyLedgerResult {
     // Idempotences sargs: atkārtots (userId, reason, ref) → INSERT OR IGNORE neko
     // neraksta; tad delta NETIEK piemērota otrreiz.
     const inserted = this.db

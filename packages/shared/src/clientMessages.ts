@@ -5,6 +5,7 @@ import {
   maxRoomNumberOfRounds,
   minRoomNumberOfRounds
 } from "./roomTypes.js";
+import { giftRequest } from "./tableGifts.js";
 import { reactionIdSchema } from "./tableReactions.js";
 
 // ---- Atkārtoti lietotie primitīvi ----
@@ -160,6 +161,9 @@ export const sendReactionSchema = z.object({
   reactionId: reactionIdSchema
 });
 
+/** A gift for another seat of the table the sender plays at. */
+export const sendGiftSchema = z.object({ type: z.literal("SEND_GIFT"), ...giftRequest });
+
 export const pingSchema = z.object({
   type: z.literal("PING"),
   clientTime: z.number()
@@ -183,6 +187,7 @@ export const clientMessageSchema = z.union([
   requestSnapshotSchema,
   sendChatSchema,
   sendReactionSchema,
+  sendGiftSchema,
   pingSchema
 ]);
 

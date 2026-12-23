@@ -26,8 +26,9 @@ import { z } from "zod";
 import { publicKeySchema } from "../avatarCatalog.js";
 import { maxIdentifierLength } from "../clientMessages.js";
 import { MAX_ENTRY_FEE } from "../economy.js";
-import { reactionErrorCodes } from "../errors.js";
+import { giftErrorCodes, reactionErrorCodes } from "../errors.js";
 import { publicLoadoutSchema } from "../loadout.js";
+import { giftRequest, seatGiftSchema, tableGift } from "../tableGifts.js";
 import { reactionIdSchema } from "../tableReactions.js";
 
 /** What a client names in HELLO `capabilities` to be sent Classic messages. */
@@ -76,7 +77,9 @@ export const classicClientMessageSchema = z.discriminatedUnion("type", [
   /** Any string is a request: whether the text will do is the chat's to answer. */
   z.object({ type: z.literal("CLASSIC_CHAT"), ...inRoom, text: z.string() }),
   /** A reaction to the match the sender plays in. Which seat it comes from, the server knows. */
-  z.object({ type: z.literal("CLASSIC_REACTION_SEND"), ...inRoom, reactionId: reactionIdSchema })
+  z.object({ type: z.literal("CLASSIC_REACTION_SEND"), ...inRoom, reactionId: reactionIdSchema }),
+  /** A gift for another seat of the match the sender plays in. */
+  z.object({ type: z.literal("CLASSIC_GIFT_SEND"), ...inRoom, ...giftRequest })
 ]);
 
 export type ClassicClientMessage = z.infer<typeof classicClientMessageSchema>;
@@ -128,8 +131,8 @@ export const classicErrorCodes = [
 ] as const;
 export type ClassicErrorCode = (typeof classicErrorCodes)[number];
 
-/** Those, and why the table did not take a reaction: the codes of every other game. */
-const refusalCode = z.enum([...classicErrorCodes, ...reactionErrorCodes]);
+/** Those, and why the table did not take a reaction or a gift: the codes of every other game. */
+const refusalCode = z.enum([...classicErrorCodes, ...reactionErrorCodes, ...giftErrorCodes]);
 export type ClassicRefusalCode = z.infer<typeof refusalCode>;
 
 const roomStates = ["WAITING", "COUNTDOWN", "PLAYING", "RESULT", "REMATCH"] as const;
@@ -144,14 +147,18 @@ const look = { loadout: publicLoadoutSchema.optional().catch(undefined) };
  */
 const person = { name: z.string(), avatar: z.string().nullable(), publicKey: publicKeySchema.nullable().catch(null), ...look };
 
+/** The gifts the seat was given in the round being played: in a room's view only, not in the room list. */
+const gift = { gift: seatGiftSchema.optional().catch(undefined) };
+
 const roomSeat = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("free") }),
-  z.object({ kind: z.literal("bot"), ...look }),
+  z.object({ kind: z.literal("bot"), ...look, ...gift }),
   /** A bot that plays for someone who left the match (J9); the seat is freed when it ends (J11), but stays the bot's in a room's last result (J14). */
-  z.object({ kind: z.literal("leaverBot"), ...look }),
+  z.object({ kind: z.literal("leaverBot"), ...look, ...gift }),
   z.object({
     kind: z.literal("human"),
     ...person,
+    ...gift,
     /** The fee is still being taken (07, `reserved`). */
     pending: z.boolean(),
     /** Disconnected in a match: the autopilot plays the seat, which stays theirs (J15). */
@@ -325,7 +332,9 @@ export const classicServerMessageSchema = z.discriminatedUnion("type", [
   /** One new line, or the lines so far to a connection that joins the room. */
   z.object({ type: z.literal("CLASSIC_CHAT"), roomId, messages: z.array(chatLine).readonly() }),
   /** A player reacted, told to everyone in the room, the sender too. It is of the moment: no table shows it, and whoever joins later is not told of it. */
-  z.object({ type: z.literal("CLASSIC_REACTION"), roomId, seat, reactionId: reactionIdSchema })
+  z.object({ type: z.literal("CLASSIC_REACTION"), roomId, seat, reactionId: reactionIdSchema }),
+  /** A gift was given, told to everyone in the room, the sender too. It is no event of the table: the room's view shows it until the round ends. */
+  z.object({ type: z.literal("CLASSIC_GIFT"), roomId, ...tableGift })
 ]);
 
 export type ClassicServerMessage = z.infer<typeof classicServerMessageSchema>;

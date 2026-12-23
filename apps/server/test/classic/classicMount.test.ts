@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { mountClassic, type ClassicModule, type MountClassicOptions } from "../../src/classic/mountClassic.js";
 import type { WakeLoop } from "../../src/cup/wakeLoop.js";
 import { createHealthHttpServer, type ApiHandler } from "../../src/httpServer.js";
+import { GiftTill } from "../../src/reactions/GiftTill.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { noopTurnTimerScheduler } from "../../src/timers/TurnTimerScheduler.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
@@ -170,6 +171,28 @@ describeIfPostgres("CLASSIC_MODE=on (PostgreSQL)", () => {
     ben!.react(roomId, "sticker.sleepy");
 
     await vi.waitFor(() => expect([ben!.reactions(), ben!.errors()]).toEqual([["0 sticker.sleepy"], ["reaction_not_owned"]]));
+  });
+
+  it("on: a gift is paid from the account's wallet, and the one it is for has the coins they had", async () => {
+    book = await openBook("classic_mount_gift", ["ann", "ben"]);
+    const world = new ClassicWorld({ attach: false });
+    const { now: clock, createScheduler } = world.clock;
+    module = mountClassic({ ...common, clock, createScheduler, mode: "on", databaseUrl: book.schema.url, wallet: book.wallet, gifts: new GiftTill(book.wallet), startLoop: handLoop().start });
+    world.gateway.attach(module!.extension);
+    const [ann, ben] = await world.connectAll(["ann", "ben"]);
+    ann!.create(50, 0);
+    await module!.rooms.idle();
+    const roomId = ann!.roomId();
+    ben!.sit(roomId, 1);
+    for (const seat of [2, 3]) ann!.say({ type: "CLASSIC_ADD_BOT", roomId, seat });
+    await module!.rooms.idle();
+    world.clock.advance(CLASSIC_CONFIG.countdownMs);
+    await module!.rooms.idle();
+
+    ann!.give(roomId, 1, 1, "gift.rose");
+
+    await vi.waitFor(() => expect(ben!.gifts()).toEqual(["0>1 gift.rose"]));
+    expect([await balanceOf(book, "ann"), await balanceOf(book, "ben")]).toEqual([START_COINS - 1_500, START_COINS]);
   });
 
   it("on: the Classic routes answer from the database, for the web origin", async () => {

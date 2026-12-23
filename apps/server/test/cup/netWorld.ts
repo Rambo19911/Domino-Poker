@@ -1,4 +1,4 @@
-import { cup, type PublicLoadout, type ServerEvent } from "@domino-poker/shared";
+import { cup, type GiftId, type PublicLoadout, type ServerEvent } from "@domino-poker/shared";
 import { expect } from "vitest";
 
 import { LobbyChat } from "../../src/chat/LobbyChat.js";
@@ -9,7 +9,10 @@ import type { GatewayConnection } from "../../src/net/GatewayConnection.js";
 import type { GatewayExtension } from "../../src/net/GatewayExtension.js";
 import { CoreMessageRouter } from "../../src/net/messageRouter.js";
 import { WebSocketGateway, type MessageBudget } from "../../src/net/WebSocketGateway.js";
+import { GiftTill } from "../../src/reactions/GiftTill.js";
 import { RoomManager } from "../../src/rooms/RoomManager.js";
+import type { WalletService } from "../../src/wallet/WalletService.js";
+import { giftUuid } from "../reactions/purses.js";
 import { FakeClock } from "./fakeClock.js";
 import { publicKeyOf } from "./keys.js";
 import { inputOf, PACE, type TableOptions, type Tile } from "./tableWorld.js";
@@ -129,6 +132,11 @@ export class Client implements GatewayConnection {
     this.say({ type: "CUP_TABLE_REACTION_SEND", requestId, table, reactionId });
   }
 
+  /** Gives a gift; `n` stands for its uuid. Its payment is answered later: read `replies`. */
+  give(table: cup.TableKey, n: number, toSeat: number, giftId: GiftId = "gift.espresso", requestId = nextRequestId()): void {
+    this.say({ type: "CUP_TABLE_GIFT_SEND", requestId, table, toSeat, giftId, uuid: giftUuid(n) });
+  }
+
   /**
    * Plays the open turn if it is this client's, from nothing but the last table
    * message it was sent: bids 1, or plays the first tile of its hand the table
@@ -224,6 +232,11 @@ export class Client implements GatewayConnection {
     return this.cupFrames().flatMap((frame) => (frame.type === "CUP_TABLE_REACTION" ? [`${frame.seat} ${frame.reactionId}`] : []));
   }
 
+  /** "from>to gift" of each one this connection was told of, in order. */
+  gifts(): string[] {
+    return this.cupFrames().flatMap((frame) => (frame.type === "CUP_TABLE_GIFT" ? [`${frame.fromSeat}>${frame.toSeat} ${frame.giftId}`] : []));
+  }
+
   /** The answers to its requests: "ok", or why not. */
   answers(): string[] {
     return this.replies().map((reply) => (reply.ok ? "ok" : reply.code));
@@ -308,6 +321,8 @@ export class NetWorld {
       readonly looks?: (userId: string) => Promise<PublicLoadout>;
       /** What each account owns. Default: nobody owns a sticker. */
       readonly listOwned?: (userId: string) => Promise<readonly string[]>;
+      /** What pays for gifts. Default: nobody has coins for one. */
+      readonly purse?: Pick<WalletService, "spend">;
       /** The instant the world's clock starts at, for a test that is about a date. */
       readonly startAt?: number;
     } = {}
@@ -324,7 +339,8 @@ export class NetWorld {
         log: (line) => this.logged.push(line),
         loadoutOf: (link) => this.gateway.getSeatProfile(link.clientId)?.loadout,
         ...(options.chatFilter !== undefined ? { chatFilter: options.chatFilter } : {}),
-        ...(options.listOwned !== undefined ? { listOwned: options.listOwned } : {})
+        ...(options.listOwned !== undefined ? { listOwned: options.listOwned } : {}),
+        gifts: options.purse && new GiftTill(options.purse)
       });
     this.sink = new RecordingSink(() => this.tables);
     this.gateway = new WebSocketGateway({

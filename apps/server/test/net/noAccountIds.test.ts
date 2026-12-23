@@ -1,5 +1,5 @@
 import { FREE_REACTIONS, type PublicKey, type RoomView, type ServerEvent } from "@domino-poker/shared";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthService } from "../../src/auth/AuthService.js";
 import { LobbyChat } from "../../src/chat/LobbyChat.js";
@@ -8,8 +8,10 @@ import { LeaderboardService } from "../../src/leaderboard/LeaderboardService.js"
 import type { GatewayConnection } from "../../src/net/GatewayConnection.js";
 import { CoreMessageRouter } from "../../src/net/messageRouter.js";
 import { WebSocketGateway } from "../../src/net/WebSocketGateway.js";
+import { GiftTill } from "../../src/reactions/GiftTill.js";
 import { RoomManager } from "../../src/rooms/RoomManager.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
+import { WalletService } from "../../src/wallet/WalletService.js";
 import { expectNoAccountIds, framesTo } from "../noAccountIds.js";
 
 /**
@@ -79,7 +81,7 @@ describe("no account id in Domino Poker", () => {
     leaderboard = new LeaderboardService({ store: storage, clock, size: 2, minGames: 1, refreshMs: 0 });
     const displayIds = new DisplayIdRegistry();
     const rooms = new RoomManager({ clock, displayIds, createSeed: () => "seed" });
-    gateway = new WebSocketGateway({ clock, displayIds, router: new CoreMessageRouter({ rooms, chat: new LobbyChat({ clock }) }), resolveAuth: (token) => auth.resolvePublic(token) });
+    gateway = new WebSocketGateway({ clock, displayIds, router: new CoreMessageRouter({ rooms, chat: new LobbyChat({ clock }), gifts: new GiftTill(new WalletService({ coins: storage, clock })) }), resolveAuth: (token) => auth.resolvePublic(token) });
     rooms.setSeatProfileResolver((clientId) => gateway.getSeatProfile(clientId));
     rooms.setUserIdResolver((clientId) => gateway.getUserId(clientId));
   });
@@ -134,6 +136,12 @@ describe("no account id in Domino Poker", () => {
     host.say({ type: "SEND_REACTION", reactionId: "sticker.sleepy" });
     expect(guest.events().filter((event) => event.type === "REACTION_RECEIVED")).toHaveLength(3);
     expect(host.events().at(-1)).toMatchObject({ type: "ERROR", code: "reaction_rate_limited" });
+    await storage.applyLedger({ id: "for-gifts", userId: ann.id, delta: 5_000, reason: "admin_adjust", ref: "for-gifts", now: NOW });
+    const uuid = "6f1c1f0e-3f0a-4c55-9d3b-2b1f5c7f8a90";
+    host.say({ type: "SEND_GIFT", toSeat: 1, giftId: "gift.rose", uuid });
+    friend.say({ type: "SEND_GIFT", toSeat: 0, giftId: "gift.rose", uuid });
+    await vi.waitFor(() => expect(friend.events().at(-1)).toMatchObject({ type: "ERROR", code: "insufficient_coins" }));
+    expect(guest.room()!.seats[1]).toMatchObject({ publicKey: ben.key, gift: { giftId: "gift.rose", count: 1 } });
     const over = (): boolean => host.events().some((event) => event.type === "STATE_SNAPSHOT" && event.snapshot.phase === "gameEnd");
     for (let turn = 0; turn < 200 && !over(); turn += 1) {
       for (const client of [host, friend, guest]) client.act(roomId);

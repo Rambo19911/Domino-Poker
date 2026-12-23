@@ -190,8 +190,9 @@ export function reduceServerEvent(view: ClientView, event: ServerEvent): ClientV
       };
     case "HINT_GRANTED":
     case "HINT_DENIED":
-    // A reaction is of the moment, and no part of what the table shows.
     case "REACTION_RECEIVED":
+    case "GIFT_RECEIVED":
+      // A reaction is of the moment, and no part of what the table shows; a gift is shown by the room that comes after it.
       // B daļa: "supportHuman" padoma kvotas atbildes ir pārejošas RPC atbildes uz
       // REQUEST_HINT, ko apstrādā padoma pieprasījuma slānis (B2/B3), NE state reducer.
       // Skats paliek nemainīts (kā PONG); skaidri uzskaitītas, lai `never` sargs turpina

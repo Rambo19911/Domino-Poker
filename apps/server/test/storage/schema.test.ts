@@ -30,7 +30,8 @@ const EXPECTED_IDS = [
   "0025_lightning_seats",
   "0026_public_key",
   "0027_user_profile",
-  "0028_cup_donations"
+  "0028_cup_donations",
+  "0029_store_spends"
 ];
 
 const SHARED_TABLES = [
@@ -69,7 +70,8 @@ const SHARED_TABLES = [
   "user_loadout",
   "player_bid_stats",
   "user_profile",
-  "cup_donations"
+  "cup_donations",
+  "store_spends"
 ];
 
 const PG_ONLY_TABLES = ["player_sessions", "room_leases", "server_event_fanout"];

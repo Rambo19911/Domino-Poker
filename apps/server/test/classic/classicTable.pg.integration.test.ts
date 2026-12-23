@@ -103,6 +103,43 @@ describeIfPostgres("whole matches at the table on the real ledger (PostgreSQL)",
     expect(await played(true)).toEqual(quiet);
   });
 
+  it("a match with gifts in it leaves the same rows, prizes and books as one without; only who gave has fewer coins", async () => {
+    const played = async (giving: boolean) => {
+      book = await openBook(`classic_table_gift_${String(giving)}`, ["ann", "ben"]);
+      const world = new ClassicWorld({ money: book.money, tables: "live", seeds: () => "pg-gift", purse: book.wallet });
+      const [ann, ben] = (await world.connectAll(["ann", "ben"])) as [Client, Client];
+      const roomId = await playing(world, [ann, ben]);
+      if (giving) {
+        ann.give(roomId, 1, 1);
+        ann.give(roomId, 1, 1);
+        await vi.waitFor(() => expect([ann.gifts(), ben.gifts()]).toEqual([["0>1 gift.espresso", "0>1 gift.espresso"], ["0>1 gift.espresso"]]));
+      }
+      const { pot } = ann.room()!.room;
+      await world.playOut(roomId, [ann, ben], over(ann));
+      const matchId = `${roomId}:m1`;
+      return {
+        rows: {
+          pot,
+          match: await matchRow(book, matchId),
+          results: await resultsOf(book, matchId),
+          moves: await movesOf(book, matchId),
+          stats: [await statsRow(book, "ann"), await statsRow(book, "ben")],
+          holds: await holdStates(book),
+          books: await balancedBooks(book, roomId),
+          payout: ann.room()!.room.payout,
+          endedAt: world.clock.now()
+        },
+        balances: [await balanceOf(book, "ann"), await balanceOf(book, "ben")]
+      };
+    };
+    const quiet = await played(false);
+    await book.close();
+    const loud = await played(true);
+    expect(quiet.rows.pot).toBe(2 * FEE);
+    expect(loud.rows).toEqual(quiet.rows);
+    expect(loud.balances).toEqual([quiet.balances[0]! - 500, quiet.balances[1]]);
+  });
+
   // The seeds are the ones where ann, playing alone against three bots after ben leaves, ends 1st, 2nd, 3rd and 4th.
   it.each([
     { seed: "lone-7", place: 1, prize: 2 * FEE, burned: 0 },

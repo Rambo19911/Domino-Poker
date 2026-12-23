@@ -5,7 +5,7 @@ import { parsePublicKey, type ChatMessage } from "@domino-poker/shared";
 
 import type { AdminStore } from "../../src/admin/AdminStore.js";
 import type { AuthStore, UserRecord } from "../../src/auth/AuthStore.js";
-import type { CoinStore } from "../../src/storage/CoinStore.js";
+import type { CoinStore, SpendInput } from "../../src/storage/CoinStore.js";
 import type { EntryHoldStore } from "../../src/storage/EntryHoldStore.js";
 import type { LoadoutStore } from "../../src/storage/LoadoutStore.js";
 import type { ProfileStore } from "../../src/storage/ProfileStore.js";
@@ -844,6 +844,72 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         });
         expect(overdraw).toEqual({ ok: false, reason: "insufficient" });
         expect(await storage.getBalance("user-1")).toBe(250);
+      });
+    });
+
+    describe("spends that can be repeated (the debit and what it was for, in one transaction)", () => {
+      const UUID = "11111111-1111-4111-8111-111111111111";
+      let ids = 0;
+      const spend = (over: Partial<SpendInput> = {}) =>
+        storage.spend({ ledgerId: `spend-${(ids += 1)}`, userId: "user-1", uuid: UUID, kind: "gift", item: "gift.rose", price: 1_500, target: "room-1:2", now: 200, ...over });
+      const refs = () => storage.listLedgerRefs("user-1", "store_spend");
+
+      beforeEach(async () => {
+        expect(await storage.createUser(makeUser())).toBe("created");
+        await storage.applyLedger({ id: "start", userId: "user-1", delta: 2_000, reason: "signup", ref: "user-1", now: 100 });
+      });
+
+      it("takes the price once: the same uuid for the same thing is told it was paid, and when", async () => {
+        expect(await spend()).toEqual({ status: "paid", balance: 500, paidAt: 200 });
+        expect(await spend({ now: 900 })).toEqual({ status: "already", balance: 500, paidAt: 200 });
+        expect(await refs()).toEqual([`gift:${UUID}`]);
+        expect(await storage.sumLedgerSince("user-1", "store_spend", 0)).toBe(-1_500);
+      });
+
+      it.each<[string, Partial<SpendInput>]>([
+        ["another item", { item: "gift.espresso" }],
+        ["another price", { price: 500 }],
+        ["another target", { target: "room-1:3" }]
+      ])("the same uuid for %s is a mismatch and takes nothing", async (_what, other) => {
+        await spend({ price: 600 });
+        expect(await spend({ price: 600, ...other })).toEqual({ status: "mismatch" });
+        expect(await storage.getBalance("user-1")).toBe(1_400);
+        expect(await refs()).toHaveLength(1);
+      });
+
+      it("too few coins take nothing and leave no trace, so the same uuid may be paid later", async () => {
+        expect(await spend({ price: 2_001 })).toEqual({ status: "insufficient_coins" });
+        expect([await storage.getBalance("user-1"), await refs()]).toEqual([2_000, []]);
+        expect(await spend({ price: 2_000 })).toEqual({ status: "paid", balance: 0, paidAt: 200 });
+      });
+
+      it("a wallet with no row yet has too few coins", async () => {
+        expect(await storage.createUser(makeUser({ id: "user-2", username: "Two", usernameNorm: "two" }))).toBe("created");
+        expect(await spend({ userId: "user-2" })).toEqual({ status: "insufficient_coins" });
+      });
+
+      it("a uuid is its account's own: another account that sends it pays for its own", async () => {
+        expect(await storage.createUser(makeUser({ id: "user-2", username: "Two", usernameNorm: "two" }))).toBe("created");
+        await storage.applyLedger({ id: "start-2", userId: "user-2", delta: 2_000, reason: "signup", ref: "user-2", now: 100 });
+        await spend();
+        expect(await spend({ userId: "user-2" })).toMatchObject({ status: "paid", balance: 500 });
+      });
+
+      it("a write that fails halfway takes nothing: the debit and its row are one", async () => {
+        await spend({ ledgerId: "same-id", price: 500 });
+        // The ledger's own id is taken, so the second debit cannot be written.
+        const second = { ledgerId: "same-id", uuid: "22222222-2222-4222-8222-222222222222", price: 500 };
+        await expect(spend(second)).rejects.toThrow();
+        expect(await storage.getBalance("user-1")).toBe(1_500);
+        expect(await spend({ ...second, ledgerId: "own-id" })).toMatchObject({ status: "paid", balance: 1_000 });
+      });
+
+      it("go with their account", async () => {
+        await spend();
+        const rows = () => query("SELECT user_id, uuid, kind, item, price, target FROM store_spends");
+        expect(await rows()).toEqual([{ user_id: "user-1", uuid: UUID, kind: "gift", item: "gift.rose", price: 1_500, target: "room-1:2" }]);
+        expect(await storage.hardDeleteUser("user-1")).toBe("deleted");
+        expect(await rows()).toEqual([]);
       });
     });
 

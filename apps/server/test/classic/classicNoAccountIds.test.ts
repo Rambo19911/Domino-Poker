@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 
 import { publicKeyOf } from "../cup/keys.js";
 import { expectNoAccountIds, framesTo } from "../noAccountIds.js";
+import { openPurses } from "../reactions/purses.js";
 import { ClassicWorld } from "./classicWorld.js";
 
 // Plays a whole game: vitest's 5 s default times it out on a loaded machine.
@@ -17,6 +18,7 @@ it("nobody at a Classic room, looking at it or in its lobby is sent an account i
   const [ann, ben, , , eve] = ids as [string, string, string, string, string];
   const world = new ClassicWorld({
     tables: "live",
+    purse: await openPurses(ids),
     usernames: new Map(ids.map((id, index) => [id, `Player ${index}`])),
     avatars: new Map(ids.map((id) => [id, publicAvatarKey(publicKeyOf(id), "custom", 5)]))
   });
@@ -45,6 +47,9 @@ it("nobody at a Classic room, looking at it or in its lobby is sent an account i
   await world.runUntil(() => host.table() !== undefined);
   host.react(roomId, "🙂");
   guest.react(roomId, "😎");
+  host.give(roomId, 1, 1);
+  await vi.waitFor(() => expect(spectator!.gifts()).toEqual(["0>1 gift.espresso"]));
+  expect(guest.room()!.room.seats[1]).toMatchObject({ publicKey: publicKeyOf(ben), gift: { giftId: "gift.espresso", count: 1 } });
   leaver!.leave(roomId);
   await world.settle();
   expect(keyAt(spectator!, 3)).toBe("leaverBot");
