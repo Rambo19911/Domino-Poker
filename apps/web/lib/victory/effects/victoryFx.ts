@@ -1,11 +1,14 @@
 import type { Light } from "../../slam/effects/slamFx";
 import type { Make, Mark, Particle } from "../../slam/particles";
 
+/** How long every winner is shown: long enough to be enjoyed. A cup's table goes back to the cup 15 s after its match, and its result has to be read in what is left. */
+export const SHOWN_MS = 5_500;
+
 /** How a match's winner is celebrated. One file for each effect; everything they share is behind this. */
 export interface VictoryFx {
   /** The stylesheet knows it by this name too (`data-effect`): how dark it gets round the winner. */
   readonly id: string;
-  /** How long the winner is shown, in milliseconds. */
+  /** How long the winner is shown, in milliseconds. The effect fills all of it, and is going out as it ends. */
   readonly ms: number;
   /** How much faster than the world's the effect's own clock runs. */
   readonly pace: number;

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReviewButton } from "../../components/review/ReviewButton";
 import { getAppStrings, type Locale } from "../../lib/i18n";
 import type { ReviewSource } from "../../lib/review/openReview";
+import type { PlayedGame } from "../../lib/review/playedGame";
 import { skipReason, type MistakeKind, type ReviewOutcome } from "../../lib/review/reviewedMove";
 import type { ReviewAsk } from "../../lib/review/reviewRun";
 import { OBVIOUS_MISTAKES, reviewOf } from "./obviousMistakes";
@@ -72,10 +73,10 @@ afterEach(() => {
 const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
 const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
-async function open(source: ReviewSource, { owned = OWNER, locale = "en" }: { readonly owned?: readonly string[]; readonly locale?: Locale } = {}): Promise<HTMLElement> {
+async function open(source: ReviewSource, { owned = OWNER, locale = "en", played }: { readonly owned?: readonly string[]; readonly locale?: Locale; readonly played?: PlayedGame } = {}): Promise<HTMLElement> {
   render(
     <StrictMode>
-      <ReviewButton source={source} owned={owned} getToken={() => "token-1"} labels={getAppStrings(locale)} />
+      <ReviewButton source={source} owned={owned} getToken={() => "token-1"} labels={getAppStrings(locale)} played={played} />
     </StrictMode>
   );
   fireEvent.click(screen.getByRole("button"));
@@ -83,58 +84,89 @@ async function open(source: ReviewSource, { owned = OWNER, locale = "en" }: { re
   return screen.getByRole("dialog");
 }
 const press = (name: string): void => void act(() => void fireEvent.click(screen.getByRole("button", { name })));
-const tabs = () => screen.queryAllByRole("tab").map(({ textContent }) => textContent);
+/** Which mistake is shown, and when in the game it was; null: none. */
+const moment = () => document.querySelector(".reviewMoment")?.textContent.trim() ?? null;
+const story = () => screen.getByRole("region").textContent;
+/** The game the window says it goes over. */
+const game = () => document.querySelector(".reviewGame")?.textContent;
 const said = () => screen.getByRole("dialog").textContent;
 
 describe("the review of a game", () => {
-  it("shows each mistake as soon as it is found, the biggest first, and keeps the one looked at", async () => {
+  it("shows each mistake as soon as it is found, in the order they were made, and keeps the one looked at", async () => {
     const review = gameOf("plain");
     const last = review.decisions.length - 1;
     await open({ from: "table", review });
     expect(running()).toHaveLength(1);
     expect(running()[0]!.ask).toMatchObject({ review, from: 0 });
     expect(said()).toMatch(/Looking at move 1 of \d+/u);
-    expect(tabs()).toEqual([]);
+    expect(moment()).toBeNull();
 
     answer(mistake(review, 0, 0.2));
-    expect(tabs()).toEqual(["1 · Round 1"]);
-    expect(screen.getByRole("tabpanel").textContent).toContain("50% instead of 30%.");
+    expect(moment()).toBe("Round 1 of 1, trick 1");
+    expect(story()).toMatch(/You played.*30%.*chance to make your bid.*Better.*50%.*chance to make your bid/u);
+    // There is no other to go to.
+    expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
     answer(...review.decisions.slice(1, last).map((_one, index) => skipped(index + 1)), mistake(review, last, 0.4));
-    expect(tabs()).toEqual(["1 · Round 1", "2 · Round 1"]);
-    // The bigger one came first, and the one being read stays.
-    expect(screen.getAllByRole("tab").map((tab) => tab.getAttribute("aria-selected"))).toEqual(["false", "true"]);
+    // The bigger one was made later: it comes after, and the one being read stays.
+    expect(moment()).toBe("Mistake 1 of 2 Round 1 of 1, trick 1");
     expect(running()).toEqual([]);
     expect(said()).not.toContain("Looking at move");
-    press("Next mistake");
-    expect(screen.getByRole("tabpanel").textContent).toContain("70% instead of 30%.");
-    expect(said()).toContain("The Sage looks at how often you make your bid, not at points.");
+    press("Next");
+    expect(moment()).toBe(`Mistake 2 of 2 Round 1 of 1, trick ${review.decisions[last]!.trick}`);
+    expect(story()).toContain("70%");
+    expect(said()).toContain("The Sage played the rest of the round many times");
   });
 
-  it("goes from one mistake to another with the arrows", async () => {
+  it("goes to the next mistake and back, and no further than there are", async () => {
     const review = gameOf();
     await open({ from: "table", review });
     answer(mistake(review, 0, 0.5), mistake(review, 1, 0.3));
-    fireEvent.keyDown(screen.getAllByRole("tab")[0]!, { key: "ArrowRight" });
-    expect(screen.getAllByRole("tab").map((tab) => tab.getAttribute("aria-selected"))).toEqual(["false", "true"]);
+    const at = () => /Mistake \d of \d/u.exec(moment()!)![0];
+    press("Previous");
+    expect(at()).toBe("Mistake 1 of 2");
+    press("Next");
+    press("Next");
+    expect(at()).toBe("Mistake 2 of 2");
+    expect(screen.getByRole("button", { name: "Next" }).getAttribute("aria-disabled")).toBe("true");
+    press("Previous");
+    expect(at()).toBe("Mistake 1 of 2");
+  });
+
+  it("tells of the moment as a person would: what was bid and taken, and what was on the table", async () => {
+    const review = gameOf("plain");
+    const last = review.decisions.length - 1;
+    const { bids, tricksWon } = review.decisions[last]!;
+    await open({ from: "table", review });
+    answer(mistake(review, last, 0.4));
+    expect(story()).toContain(`You bid ${bids[0]} and had ${tricksWon[0]}. You needed no more.`);
+    expect(story()).toContain(`Janis bid ${bids[1]}, has ${tricksWon[1]}`);
+    expect(story()).toContain("On the table");
+    press("Close");
+    cleanup();
+    const led = gameOf("lead");
+    await open({ from: "table", review: led });
+    answer(mistake(led, led.decisions.length - 1, 0.4));
+    expect(story()).toContain("The table was empty: you started the trick.");
+    expect(story()).toMatch(/You bid \d and had \d\. You needed [1-7] more\./u);
   });
 
   it.each<[MistakeKind, RegExp]>([
-    ["plain", /^With \S+ you would make your bid of \d more often: 70% instead of 30%\.$/u],
-    ["trump", /^\S+ was a trump you needed later\. With \S+ you would make your bid of \d more often: 70% instead of 30%\.$/u],
-    ["lead", /^Leading \S+ gave the others control\. With \S+ you would make your bid of \d more often: 70% instead of 30%\.$/u]
+    ["plain", /^You needed no more tricks: one more would break your bid\. With \S+ you would make your bid of \d more often\.$/u],
+    ["trump", /^\S+ is a trump\. You still needed tricks, so it was worth keeping for later\. With \S+ you would make your bid of \d more often\.$/u],
+    ["lead", /^You still needed tricks, but \S+ is easier to beat than \S+\. With \S+ you would make your bid of \d more often\.$/u]
   ])("says in a sentence why: %s", async (kind, sentence) => {
     const review = gameOf(kind);
     const last = review.decisions.length - 1;
     await open({ from: "table", review });
     answer(...review.decisions.slice(0, last).map((_one, index) => skipped(index)), mistake(review, last, 0.4, kind));
-    expect(screen.getByRole("tabpanel").querySelector(".reviewWhy")!.textContent).toMatch(sentence);
+    expect(screen.getByRole("region").querySelector(".reviewWhy")!.textContent).toMatch(sentence);
   });
 
   it("never says that anything is certain", async () => {
     const review = gameOf();
     await open({ from: "table", review });
     answer({ ...mistake(review, 0, 0.5), before: 0, after: 1 } as ReviewOutcome);
-    expect(said()).toContain(">99% instead of <1%.");
+    expect(story()).toMatch(/<1%.*>99%/u);
   });
 
   it("marks the tile played and the better one with a sign too, not with a colour alone", async () => {
@@ -161,13 +193,46 @@ describe("the review of a game", () => {
   });
 });
 
+describe("which game it is", () => {
+  const NOON = new Date(2026, 11, 23, 12, 0).getTime();
+  const HOUR = 3_600_000;
+  const played = (hoursAgo: number, more: Partial<PlayedGame> = {}): PlayedGame => ({ finishedAt: NOON - hoursAgo * HOUR, placement: 2, isLast: false, ...more });
+  beforeEach(() => void vi.setSystemTime(NOON));
+
+  it("says the game, whom it was against, when, how long it was and the place", async () => {
+    await open({ from: "table", review: gameOf("plain", { rounds: 7 }) }, { played: played(1, { isLast: true }) });
+    expect(game()).toBe("Domino Poker · Against the computer · Last game · Today, 11:00 · Rounds: 7 · Place: 2 of 4");
+  });
+
+  it("says of a game with others that it was one, and yesterday, the day or the year", async () => {
+    const review = gameOf("plain", { rounds: 7 });
+    vi.stubGlobal("fetch", async () => Response.json(review));
+    for (const [hours, when] of [[20, "Yesterday, 16:00"], [24 * 5, "18 Dec, 12:00"], [24 * 365, "23 Dec 2025, 12:00"]] as const) {
+      await open({ from: "server", matchId: review.matchId }, { played: played(hours) });
+      await settle();
+      expect(game()).toBe(`Domino Poker · Multiplayer · ${when} · Rounds: 7 · Place: 2 of 4`);
+      cleanup();
+    }
+  });
+
+  it("does not make up what it is not told", async () => {
+    await open({ from: "table", review: gameOf("plain", { rounds: 7 }) });
+    expect(game()).toBe("Domino Poker · Against the computer · Rounds: 7");
+  });
+
+  it("does not call the example the player's own game", async () => {
+    await open({ from: "table", review: gameOf() }, { owned: [], played: played(1, { isLast: true }) });
+    expect(game()).toBe("Domino Poker");
+  });
+});
+
 describe("the work behind it", () => {
   it.each([[[]], [["bot.supportHuman"]], [["bot.sage.1", "bot.sage.2", "bot.sage.3"]]])("never begins for who has not bought it: %j", async (owned) => {
     const worker = vi.fn();
     vi.stubGlobal("Worker", worker);
     await open({ from: "table", review: gameOf() }, { owned });
-    expect(said()).toContain("Example. Buy Match Analyst to review your own games.");
-    expect(tabs()).toHaveLength(3);
+    expect(said()).toContain("This is an example game, not yours. Buy Match Analyst to review your own games.");
+    expect(moment()).toMatch(/^Mistake 1 of 3 Round 1 of 7, trick 1$/u);
     await wait(60_000);
     expect(worker).not.toHaveBeenCalled();
   });
@@ -204,7 +269,7 @@ describe("the work behind it", () => {
     press("Close");
     fireEvent.click(screen.getByRole("button"));
     await settle();
-    expect(tabs()).toEqual(["1 · Round 1"]);
+    expect(moment()).toBe("Round 1 of 1, trick 1");
     expect(HeldWorker.all).toHaveLength(begun);
   });
 

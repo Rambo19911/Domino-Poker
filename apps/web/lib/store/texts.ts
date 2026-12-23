@@ -61,7 +61,7 @@ export function lightningTexts(localeCode: string) {
   };
 }
 
-/** On the button that ends the picture of a match's winner. */
+/** What a screen reader calls the button that ends the picture of a match's winner; nobody sees it. */
 export function skipText(localeCode: string): string {
   return shopTexts(isLocale(localeCode) ? localeCode : defaultLocale)("skip");
 }

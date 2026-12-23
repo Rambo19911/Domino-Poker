@@ -13,6 +13,7 @@ import { getAppStrings } from "../../lib/i18n";
 import type { LinkState } from "../../lib/live/sharedConnection";
 import { tableEffects } from "../../lib/tableEffects";
 import type { AudioSettings } from "../../lib/useAudioSettings";
+import { SHOWN_MS } from "../../lib/victory/effects/victoryFx";
 import { KEY, ME, NEXT_KEY, OTHER_KEY, publicFrame, seatFrame, seatsOf, type SeatFrameInput } from "../cup/table/messages";
 import { viewOf } from "../cup/views";
 import { keyOf } from "../publicKey";
@@ -138,22 +139,22 @@ describe("the end of a cup's final", () => {
   it.each<[string, Seen]>([
     ["the champion", { viewer: ALEKS }],
     ["one who watches", { viewer: keyOf("u-fan"), watches: true }]
-  ])("shows %s the champion in the laurel, for five seconds, and then the result", async (_, seen) => {
+  ])("shows %s the champion in the laurel, and then the result", async (_, seen) => {
     await toEnd(seen);
     expect([shown(), result()]).toEqual([CHAMPION, null]);
     expect(document.querySelector(".victory .frameImg")?.getAttribute("src")).toContain("clockwork");
     expect(document.querySelector(".victoryName")?.getAttribute("data-plate")).toBe("gold");
-    await wait(4_950);
+    await wait(SHOWN_MS - 50);
     expect(result()).toBeNull();
     await wait(300);
     expect([shown(), result() !== null]).toEqual([null, true]);
     expect(heard.filter((sound) => sound === "matchWin")).toHaveLength(1);
   });
 
-  it("shows a finalist their own name in the laurel, for four seconds, and then who has won", async () => {
+  it("shows a finalist their own name in the laurel, and then who has won", async () => {
     await toEnd({ viewer: ME });
     expect(shown()).toEqual({ effect: "laurel.finalist", title: "Finalist", name: "Marta", face: expect.stringContaining("u-marta") });
-    await wait(3_950);
+    await wait(SHOWN_MS - 50);
     expect(result()).toBeNull();
     await wait(300);
     expect([shown(), within(result()!).getByText("Aleks77").textContent]).toEqual([null, "Aleks77"]);
@@ -254,13 +255,13 @@ describe("the end of any other table of the cup", () => {
     for (const seen of [{ viewer: ALEKS }, { viewer: ME }, { viewer: keyOf("u-fan"), watches: true }] as const) {
       await toEnd({ rule: "heats", ...seen });
       expect([shown(), result()]).toEqual([{ ...CHAMPION, effect: "victory.fireworks", title: "Winner" }, null]);
-      await wait(3_000);
+      await wait(SHOWN_MS);
       expect([shown(), result() !== null]).toEqual([null, true]);
       cleanup();
     }
   });
 
-  it("has the short light for a winner who wears nothing, or asks for the laurel", async () => {
+  it("has the plain light for a winner who wears nothing, or asks for the laurel", async () => {
     for (const loadout of [{}, { victory: "laurel.champion" }, { victory: "victory.royal-laurel" }]) {
       await toEnd({ rule: "heats" }, { seats: seatsOf({ 2: { loadout } }) });
       expect(shown()).toMatchObject({ effect: "plain", name: "Aleks77" });

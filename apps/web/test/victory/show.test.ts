@@ -60,16 +60,20 @@ afterEach(() => {
 });
 
 describe.each([
-  { fx: coinRain, atMost: 3000 },
-  { fx: fireworks, atMost: 3000 },
-  { fx: plain, atMost: 3000 },
-  { fx: finalistLaurel, atMost: 4000 },
-  { fx: championLaurel, atMost: 5000 }
-])("$fx.id", ({ fx, atMost }) => {
-  it("is over in time, with something in the air until close to its end", () => {
-    expect(fx.ms).toBeLessThanOrEqual(atMost);
-    const seen = watch(stage(COMPUTER, fx), fx.ms);
-    expect(seen.slice(0, Math.floor((fx.ms * 0.85) / FRAME)).filter(({ drawn }) => drawn === 0).length).toBeLessThan(3);
+  { fx: coinRain },
+  { fx: fireworks },
+  { fx: plain },
+  { fx: finalistLaurel },
+  { fx: championLaurel }
+])("$fx.id", ({ fx }) => {
+  it("is enjoyed for five to six seconds, and is full until close to its end", () => {
+    expect(fx.ms).toBeGreaterThanOrEqual(5_000);
+    expect(fx.ms).toBeLessThanOrEqual(6_000);
+    const seen = watch(stage(COMPUTER, fx), fx.ms).map(({ drawn }) => drawn);
+    expect(seen.slice(0, Math.floor((fx.ms * 0.85) / FRAME)).filter((drawn) => drawn === 0).length).toBeLessThan(3);
+    // From two seconds to three quarters of it, no half second has only a little left in the air.
+    const halves = Array.from({ length: Math.floor((fx.ms * 0.75) / 500) }, (_, nth) => most(seen.slice(Math.floor((nth * 500) / FRAME), Math.floor(((nth + 1) * 500) / FRAME))));
+    expect(Math.min(...halves.slice(4)) / most(halves)).toBeGreaterThan(0.25);
   });
 
   it("flashes no more than three times in a second, and never brighter than is safe", () => {

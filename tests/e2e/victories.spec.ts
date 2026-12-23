@@ -1,12 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { THEME_SLUGS } from "../../packages/shared/src/store-catalog";
+import { SHOWN_MS } from "../../apps/web/lib/victory/effects/victoryFx";
 import { readings } from "./readable";
 import { openRoomTable, type RoomMoment } from "./room-table";
 
 // The winner of a match, shown over a real table before the result, on the page that ends a match at a
-// click (apps/web/app/dev/victories): who it is can be read at every size, the way out of it is always
-// in sight, and the result comes behind it with nothing left over it. The page's clock is the test's.
+// click (apps/web/app/dev/victories): who it is can be read at every size, a click anywhere is the way out of it,
+// and the result comes behind it with nothing left over it. The page's clock is the test's.
 
 const SIZES = [
   { width: 1920, height: 1080 },
@@ -46,12 +47,11 @@ test.describe("with motion", () => {
   test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
   for (const size of SIZES) {
-    test(`shows who won, and the way out of it, whole (${size.width}x${size.height})`, async ({ page }) => {
+    test(`shows who won whole, and is left by a click (${size.width}x${size.height})`, async ({ page }) => {
       await win(page, size, `effect=victory.coin-rain&plate=plate.gold&frame=frame.clockwork&lang=uk&name=${LONG_NAME}`);
-      const [avatar, title, name, skip] = await Promise.all([".victoryAvatar .playerProfile", ".victoryTitle", ".victoryName", ".victorySkip"].map((part) => boxOf(page, part)));
-      expect([avatar!, title!, name!, skip!].map((box) => isIn(box, size))).toEqual([true, true, true, true]);
-      expect([title!.top >= avatar!.bottom, name!.top >= title!.bottom, skip!.top >= name!.bottom || skip!.left >= name!.right]).toEqual([true, true, true]);
-      expect(skip!.height).toBeGreaterThanOrEqual(44);
+      const [avatar, title, name] = await Promise.all([".victoryAvatar .playerProfile", ".victoryTitle", ".victoryName"].map((part) => boxOf(page, part)));
+      expect([avatar!, title!, name!].map((box) => isIn(box, size))).toEqual([true, true, true]);
+      expect([title!.top >= avatar!.bottom, name!.top >= title!.bottom]).toEqual([true, true]);
       // The name is read to its last letter.
       expect(await page.locator(".victoryName").evaluate((element) => element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1)).toBe(true);
 
@@ -72,10 +72,10 @@ test.describe("with motion", () => {
     });
   }
 
-  for (const [effect, ms] of [["", 1500], ["victory.coin-rain", 2800], ["victory.fireworks", 2800]] as const) {
+  for (const effect of ["", "victory.coin-rain", "victory.fireworks"]) {
     test(`goes on by itself: ${effect || "the plain one"}`, async ({ page }) => {
       await win(page, SIZES[1], `effect=${effect}`);
-      await pass(page, ms - 300);
+      await pass(page, SHOWN_MS - 300);
       await expect(page.locator(".victory")).toBeVisible();
       await expect(page.locator(".summaryDialog")).toHaveCount(0);
       await pass(page, 300);

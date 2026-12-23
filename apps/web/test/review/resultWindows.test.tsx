@@ -71,12 +71,12 @@ describe("the result of a game against the computer", () => {
     show([]);
     expect(buttons()).toEqual(["OK", "See a review"]);
     await press("See a review");
-    expect(document.querySelector(".reviewDialog")?.textContent).toContain("Example.");
+    expect(document.querySelector(".reviewDialog")?.textContent).toContain("This is an example game, not yours.");
   });
 });
 
 describe("the result of a multiplayer game", () => {
-  const table: MpGameTableView = { ...cupTableView(seatFrame({ game: { phase: "gameEnd" } }), { words: { bot: "Bot", autopilot: "Autopilot" }, moving: null, offset: 0, here: "live" }), winnerSeatIndex: 0, standingsSeatOrder: [0, 1, 2, 3] };
+  const table: MpGameTableView = { ...cupTableView(seatFrame({ game: { phase: "gameEnd" } }), { words: { bot: "Bot", autopilot: "Autopilot" }, moving: null, offset: 0, here: "live" }), winnerSeatIndex: 0, standingsSeatOrder: [1, 0, 2, 3] };
   const hint = { recommendedTileKey: null, recommendedDeclaredNumber: undefined, useHint: noop, hintsRemaining: 0, hintEnabled: false, hintComputing: false } as unknown as MpHint;
   const show = (more: object) =>
     render(<MpGameTable audio={audio} labels={t} table={table} view={{ ...initialClientView, connection: "connected" }} hint={hint} ownsBot={false} onSubmitBid={noop} onSubmitMove={noop} onExitToLobby={noop} onLeaveFinishedGame={noop} {...more} />);
@@ -89,6 +89,8 @@ describe("the result of a multiplayer game", () => {
     expect(buttons()).toEqual(["OK", "Review"]);
     await press("Review");
     expect(asked).toContain("/review/r1");
+    // The viewer's own place, whoever has won.
+    expect(document.querySelector(".reviewGame")?.textContent).toMatch(/^Domino Poker · Multiplayer · Last game · Today, \d\d:\d\d · Rounds: \d+ · Place: 2 of 4$/u);
     expect(document.querySelector(".reviewDialog")?.textContent).toContain("Looking at move");
   });
 });
@@ -105,7 +107,7 @@ describe("a game against the computer, as it ends", () => {
 
   it("is kept for the account that played it, and for nobody else on this computer", async () => {
     expect(getStandings(over.game)[0]).toBe("0");
-    expect((await end(true))?.decisions).toHaveLength(review.decisions.length);
+    expect(await end(true)).toMatchObject({ placement: 1, review: { rounds } });
     expect(listSpReviews(keyOf("marta"))).toHaveLength(1);
     expect(listSpReviews(null)).toEqual([]);
     expect(listSpReviews(keyOf("janis"))).toEqual([]);

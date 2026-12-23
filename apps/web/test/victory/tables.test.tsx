@@ -30,6 +30,7 @@ import { SlamPlayer } from "../../lib/slam/player";
 import { SlamShow } from "../../lib/slam/show";
 import { tableEffects } from "../../lib/tableEffects";
 import type { AudioSettings } from "../../lib/useAudioSettings";
+import { SHOWN_MS } from "../../lib/victory/effects/victoryFx";
 import { goingOut, tile } from "../classic/fixtures";
 import { bot, closedFrame, eventFrame, human, listFrame, matchOverTable, playingTable, roomFrame, summary } from "../classic/rooms/frames";
 import { KEY, RESULT, seatFrame, seatsOf, type SeatFrameInput } from "../cup/table/messages";
@@ -104,7 +105,7 @@ const LOOKS: Looks = { 0: { victory: "victory.coin-rain" }, 2: { victory: "victo
 const SEEN_MS = 1_050;
 const SERVER_MS = 800;
 /** The result is there by now, whatever happens: the longest slam and the longest victory take as long. */
-const IN_TIME_MS = 4_200;
+const IN_TIME_MS = SHOWN_MS + 1_400;
 
 /** Plays the last tile, and waits until the winner is due. */
 async function endOfRoom(looks: Looks = LOOKS, more: Partial<MpGameTableView> = {}) {
@@ -133,7 +134,7 @@ describe("a multiplayer room", () => {
     ]);
     expect(document.querySelector(".victory .frameImg")?.getAttribute("src")).toContain("clockwork");
     expect(document.querySelector(".victoryName")?.getAttribute("data-plate")).toBe("gold");
-    await wait(2_790);
+    await wait(SHOWN_MS - 10);
     expect(result()).toBeNull();
     await wait(210);
     expect([shown(), result()?.querySelector(".winnerBanner")?.textContent]).toEqual([null, "Winner: Aleks77"]);
@@ -160,10 +161,10 @@ describe("a multiplayer room", () => {
     ["an effect this version does not know", { victory: "victory.of-tomorrow" }],
     // It is earned in a cup's final, and worn by nobody.
     ["the wreath of a cup's final", { victory: "victory.royal-laurel" }]
-  ])("has a short light for a winner who wears %s", async (_, loadout) => {
+  ])("has a plain light for a winner who wears %s", async (_, loadout) => {
     await endOfRoom({ 0: LOOKS[0]!, 2: loadout });
     expect(shown()).toMatchObject({ effect: "plain", name: "Aleks77" });
-    await wait(1_490);
+    await wait(SHOWN_MS - 10);
     expect(result()).toBeNull();
     await wait(120);
     expect([shown(), result() !== null]).toEqual([null, true]);
@@ -188,6 +189,12 @@ describe("a multiplayer room", () => {
     expect([shown(), result()?.contains(document.activeElement)]).toEqual([null, true]);
     await wait(5_000);
     expect([document.querySelector(".victory"), result() !== null, heard.filter((sound) => sound === "matchWin").length]).toEqual([null, true, 1]);
+  });
+
+  it("does not hurry on who only looks: the way out is said to a screen reader, and seen by nobody", async () => {
+    await endOfRoom();
+    expect(skip().querySelector(".srOnly")?.textContent).toBe("Skip");
+    expect(skip().className).not.toContain("uiButton");
   });
 
   it("tells a screen reader of the winner once", async () => {
@@ -246,7 +253,7 @@ describe("a multiplayer room", () => {
   };
   const SLAM = { 0: { slam: "slam.nebula" }, 2: LOOKS[2]! } satisfies Looks;
 
-  describe.each([["a plain last tile", LOOKS], ["a slammed last tile", SLAM]] as const)("brings the result within about 4 s of the end, after %s,", (_, looks) => {
+  describe.each([["a plain last tile", LOOKS], ["a slammed last tile", SLAM]] as const)("brings the result in time, after %s,", (_, looks) => {
     it.each<[string, (view: ReturnType<typeof render>) => Promise<void> | void]>([
       ["when the link drops as the match ends", drop(false)],
       ["when the link drops as the match ends, and is back", drop(true)],
@@ -372,7 +379,7 @@ describe("Domino Poker against the computer", () => {
     const names = bossNames("en");
     const boss = names.indexOf(winner.name!);
     expect(winner).toMatchObject(boss < 0 ? { effect: "plain", name: "Marta" } : { effect: BOSS_LOOKS[boss]!.victory, face: BOSS_FACES[boss] });
-    await wait(3_100);
+    await wait(SHOWN_MS + 100);
     expect(result()?.querySelector(".winnerBanner")?.textContent).toBe(`Winner: ${winner.name}`);
     expect(result()?.querySelector(".gameEndRewardValue")?.textContent).toBe("+150");
     expect(heard.filter((sound) => sound === "matchWin")).toHaveLength(1);
@@ -394,7 +401,7 @@ describe("Classic Domino against the computer", () => {
     await wait(0);
     // A guest has the picture that every guest has.
     expect([shown(), result(), heard.at(-1)]).toEqual([{ effect: "victory.coin-rain", title: "Winner", name: "Marta", face: "/assets/avatars/avatar-01.svg" }, null, "matchWin"]);
-    await wait(3_000);
+    await wait(SHOWN_MS);
     expect([shown(), [...document.querySelectorAll(".summaryDialog button")].map(({ textContent }) => textContent)]).toEqual([null, ["Back to lobby", "Play again"]]);
   });
 });
@@ -463,7 +470,7 @@ describe("a Classic Domino room", () => {
     const emit = await end(0);
     await wait(500);
     emit(roomFrame({ state: "REMATCH", seats, startsAt: 60_000 }, 0));
-    await wait(300);
+    await wait(400);
     expect([document.querySelector(".victory"), result()]).toEqual([null, null]);
   });
 });

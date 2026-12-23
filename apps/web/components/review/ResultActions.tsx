@@ -5,7 +5,7 @@ import type { AudioSettings } from "../../lib/useAudioSettings";
 import { ReviewButton, type ReviewButtonProps } from "./ReviewButton";
 
 /** The game a window with a result may be asked to review; missing: none. */
-export type ResultReview = Pick<ReviewButtonProps, "source" | "owned" | "getToken"> | undefined;
+export type ResultReview = Pick<ReviewButtonProps, "source" | "played" | "owned" | "getToken"> | undefined;
 
 /** Under a game's result: the way out, which has the focus first, and the way to its review. */
 export function ResultActions({ audio, labels, review, onClose }: { readonly audio: AudioSettings; readonly labels: AppStrings; readonly review: ResultReview; readonly onClose: () => void }) {

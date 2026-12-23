@@ -1,7 +1,7 @@
 import { FULL, glow, ring, type Mark, type Pen } from "../../slam/particles";
 import { launchRockets } from "./fireworks";
 import { drawLeaf, drawWreath, LEAF_KINDS, loadLaurel } from "./laurelArt";
-import type { VictoryFx, VictoryStage } from "./victoryFx";
+import { SHOWN_MS, type VictoryFx, type VictoryStage } from "./victoryFx";
 
 /** The wreath's side: the avatar is 44 % of it. */
 const SIDE = 400;
@@ -24,12 +24,12 @@ const GOLD = "#ffd873";
 const PACE = 1.25;
 
 /** For who comes 2nd to 4th in a cup's final. */
-export const finalistLaurel: VictoryFx = { id: "laurel.finalist", ms: 4_000, pace: PACE, stillAt: 2_000, load: loadLaurel, begin: crown };
+export const finalistLaurel: VictoryFx = { id: "laurel.finalist", ms: SHOWN_MS, pace: PACE, stillAt: 2_000, load: loadLaurel, begin: crown };
 
 /** For a cup's champion: the wreath, and then twelve rockets round it. */
 export const championLaurel: VictoryFx = {
   id: "laurel.champion",
-  ms: 5_000,
+  ms: SHOWN_MS,
   pace: PACE,
   stillAt: 3_150,
   load: loadLaurel,
@@ -61,7 +61,7 @@ function crown(stage: VictoryStage): void {
     scatter(170, () => spark({ x: 0, y: 0 }, angle(), between(250, 900), oneOf(["#ffe9a8", "#ffc94d"]), { gravity: 260, drag: 0.97, life: between(0.8, 1.7) }));
   });
   for (let ms = WREATH_MS + 50; ms < endsAt - 600; ms += 100) {
-    later(ms, () => scatter(3, () => ember({ x: between(-260, 260), y: between(-120, 240) }, GOLD, { size: between(2, 6) })));
+    later(ms, () => scatter(5, () => ember({ x: between(-260, 260), y: between(-120, 240) }, GOLD, { size: between(2, 6) })));
   }
 }
 

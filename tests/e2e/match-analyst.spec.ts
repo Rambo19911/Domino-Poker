@@ -80,6 +80,9 @@ async function openRecent(page: Page, size: Size, matchIds: readonly string[], {
 }
 
 const review = (page: Page): Locator => page.locator(".reviewDialog");
+/** When in the game the mistake was that is shown now: it is there once one is found. */
+const moment = (page: Page): Locator => review(page).locator(".reviewMoment");
+const steps = (page: Page): Locator => review(page).locator(".reviewSteps button");
 
 async function shoot(page: Page, name: string, { width }: Size): Promise<void> {
   if (shots === undefined) return;
@@ -94,7 +97,7 @@ const cutOff = (window: Locator): Promise<string[]> =>
     const edge = element.getBoundingClientRect();
     const lost = element.scrollWidth > element.clientWidth ? ["the window scrolls sideways"] : [];
     if (edge.top < 0 || edge.left < 0 || edge.right > innerWidth || edge.bottom > innerHeight) lost.push("the window");
-    for (const part of element.querySelectorAll<HTMLElement>("h2, h3, p, b, strong, figcaption, button, .dominoTile, .reviewWho, .reviewSign")) {
+    for (const part of element.querySelectorAll<HTMLElement>("h2, h3, h4, p, b, strong, figcaption, button, .dominoTile, .reviewWho, .reviewSign")) {
       if (part.closest(".srOnly") !== null) continue;
       const box = part.getBoundingClientRect();
       const board = part.closest(".reviewBoard, figure")?.getBoundingClientRect() ?? edge;
@@ -130,30 +133,35 @@ for (const size of SIZES) {
       await expect(review(page).locator(".reviewWork")).toBeVisible();
       await shoot(page, `computing-${language}`, size);
       expect(await cutOff(review(page))).toEqual([]);
-      await expect(review(page).getByRole("tab").first()).toBeVisible({ timeout: 60_000 });
+      await expect(moment(page)).toBeVisible({ timeout: 60_000 });
       await shoot(page, `computing-found-${language}`, size);
       expect(await cutOff(review(page))).toEqual([]);
       await close();
 
       for (const [nth, name] of [[1, "plain"], [2, "trump"], [3, "lead"], [4, "three"]] as const) {
         await button(nth).click();
-        await expect(review(page).getByRole("tab")).toHaveCount(name === "three" ? 3 : 1, { timeout: 60_000 });
+        await expect(moment(page)).toBeVisible({ timeout: 60_000 });
         await expect(review(page).locator(".reviewWork")).toHaveCount(0, { timeout: 60_000 });
+        await expect(steps(page)).toHaveCount(name === "three" ? 2 : 0);
         await shoot(page, `${name}-${language}`, size);
         expect(await cutOff(review(page)), name).toEqual([]);
         await expect(review(page).locator('.reviewHand [data-played] .reviewSign[data-move="played"], .reviewHand [data-best] .reviewSign[data-move="best"]')).toHaveCount(2);
         await expect(review(page).locator(".reviewRevealed")).toHaveCount(name === "lead" ? 1 : 0);
         // The tiles are of what the player has them made of.
         await expect(review(page).locator('.dominoTile:not([data-mat="jade"])')).toHaveCount(0);
-        const next = review(page).locator(".reviewNext");
-        await expect(next).toHaveCount(name === "three" ? 1 : 0);
         if (name === "three") {
-          // The one found first is still the one shown, whichever it is.
-          const shown = await review(page).getByRole("tab").evaluateAll((all) => all.findIndex((tab) => tab.getAttribute("aria-selected") === "true"));
-          await next.click();
-          await expect(review(page).getByRole("tab").nth((shown + 1) % 3)).toHaveAttribute("aria-selected", "true");
-          await shoot(page, `three-second-${language}`, size);
-          expect(await cutOff(review(page))).toEqual([]);
+          // They follow one another as in the game, and it ends at the last.
+          const [previous, next] = [steps(page).first(), steps(page).last()];
+          while ((await previous.getAttribute("aria-disabled")) !== "true") await previous.click();
+          for (const nth of ["second", "third"]) {
+            const before = await moment(page).textContent();
+            await next.click();
+            await expect(moment(page)).not.toHaveText(before!);
+            await shoot(page, `three-${nth}-${language}`, size);
+            expect(await cutOff(review(page))).toEqual([]);
+          }
+          await expect(next).toHaveAttribute("aria-disabled", "true");
+          await expect(next).toBeFocused();
         }
         await close();
       }
@@ -180,7 +188,7 @@ for (const size of SIZES) {
       await recent.evaluate((element) => element.scrollIntoView({ block: "center" }));
       await shoot(page, `offer-${language}`, size);
       await recent.locator(".reviewButton").click();
-      await expect(review(page).getByRole("tab")).toHaveCount(3);
+      await expect(steps(page)).toHaveCount(2);
       await shoot(page, `example-${language}`, size);
       expect(await cutOff(review(page))).toEqual([]);
       await page.waitForTimeout(500);
@@ -213,7 +221,7 @@ for (const size of SIZES) {
       await expect(result.locator(".primaryButton")).toBeFocused();
       await shoot(page, `result-${language}`, size);
       await result.locator(".reviewButton").click();
-      await expect(review(page).getByRole("tab")).toHaveCount(1, { timeout: 60_000 });
+      await expect(moment(page)).toBeVisible({ timeout: 60_000 });
       await page.keyboard.press("Escape");
       await expect(review(page)).toHaveCount(0);
       await expect(result).toBeVisible();

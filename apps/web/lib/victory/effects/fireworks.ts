@@ -1,5 +1,5 @@
 import { FULL, glow, ring, type Mark } from "../../slam/particles";
-import type { VictoryFx, VictoryStage } from "./victoryFx";
+import { SHOWN_MS, type VictoryFx, type VictoryStage } from "./victoryFx";
 
 const COLORS = [["#2ee6b6", "#d9fff3"], ["#ffd166", "#fff3c4"], ["#4de8ff", "#ffffff"], ["#7dffb0", "#ffd166"]] as const;
 const FLIGHT_MS = 620;
@@ -11,10 +11,10 @@ const WIDE = 700;
 /** Rockets go up on both sides of the winner and burst in emerald, gold and aqua. */
 export const fireworks: VictoryFx = {
   id: "victory.fireworks",
-  ms: 2_800,
-  pace: 1.4,
-  stillAt: 1_520,
-  begin: (stage) => launchRockets(stage, { count: 9, gapMs: 185, afterMs: 0 })
+  ms: SHOWN_MS,
+  pace: 1.15,
+  stillAt: 1_850,
+  begin: (stage) => launchRockets(stage, { count: 17, gapMs: 260, afterMs: 0 })
 };
 
 /** One after the other, the last with more in it. They must have burst before the winner is taken off the screen. */

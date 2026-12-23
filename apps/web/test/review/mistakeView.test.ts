@@ -22,11 +22,12 @@ describe("the table at the moment of a mistake", () => {
     const { view } = look(TRICK, "25");
     expect(view).toMatchObject({ round: 1, trick: 1, asked: 5 });
     expect(view.trickTiles.map(({ seat, tile }) => [seat, tile.side1, tile.side2])).toEqual([[1, 3, 5], [2, 4, 5], [3, 0, 5]]);
-    expect(view.seats.map(({ seat, bid, taken }) => [seat, bid, taken])).toEqual([[1, 2, 0], [2, 2, 0], [3, 3, 0], [0, 0, 0]]);
+    expect(view.own).toEqual({ bid: 0, taken: 0 });
+    expect(view.others.map(({ seat, bid, taken }) => [seat, bid, taken])).toEqual([[1, 2, 0], [2, 2, 0], [3, 3, 0]]);
     expect(view.hand.filter(({ isPlayed }) => isPlayed).map(({ tile }) => tile)).toEqual([{ side1: 5, side2: 5 }]);
     expect(view.hand.filter(({ isBest }) => isBest).map(({ tile }) => tile)).toEqual([{ side1: 2, side2: 5 }]);
     expect(view.hand.filter(({ mayPlay }) => mayPlay)).toHaveLength(2);
-    expect(view.seats.map(({ revealed }) => revealed)).toEqual([[], [], [{ side1: 6, side2: 6 }], []]);
+    expect(view.others.map(({ revealed }) => revealed)).toEqual([[], [], [{ side1: 6, side2: 6 }]]);
   });
 
   it("says that a trump was asked for, and nothing where the player led", () => {
@@ -35,8 +36,8 @@ describe("the table at the moment of a mistake", () => {
     expect([view.asked, view.trickTiles]).toEqual([null, []]);
   });
 
-  it("puts the player last and the one to their left first, whatever their seat", () => {
-    expect(look(TRICK, "25", 2).view.seats.map(({ seat }) => seat)).toEqual([3, 0, 1, 2]);
+  it("begins the others with the one to the player's left, whatever their seat", () => {
+    expect(look(TRICK, "25", 2).view.others.map(({ seat }) => seat)).toEqual([3, 0, 1]);
   });
 });
 
@@ -44,9 +45,16 @@ describe("the sentence", () => {
   it("tells the two apart by the number, when it is the same tile called by another", () => {
     const wrongNumber = OBVIOUS_MISTAKES.find(({ why }) => why.includes("0-6 by the wrong number"))!;
     const { move } = look(wrongNumber, "060");
-    expect(whyBetter({ ...move, mistake: "lead" }, 3, shopTexts("en"), "en").replaceAll("\u2011", "-").replaceAll("\u00a0", " ")).toBe(
-      "Leading 0-6 (6) gave the others control. With 0-6 (0) you would make your bid of 3 more often: 80% instead of 20%."
+    expect(whyBetter({ ...move, mistake: "lead" }, { bid: 3, taken: 1 }, shopTexts("en")).replaceAll("\u2011", "-").replaceAll("\u00a0", " ")).toBe(
+      "You still needed tricks, but 0-6 (6) is easier to beat than 0-6 (0). With 0-6 (0) you would make your bid of 3 more often."
     );
+  });
+
+  it("says that one more trick is too many, to who has all they bid", () => {
+    const { move } = look(TRICK, "25");
+    const why = (taken: number): string => whyBetter(move, { bid: 2, taken }, shopTexts("en")).replaceAll("\u2011", "-");
+    expect(why(2)).toBe("You needed no more tricks: one more would break your bid. With 2-5 you would make your bid of 2 more often.");
+    expect(why(1)).toBe("With 2-5 you would make your bid of 2 more often.");
   });
 });
 

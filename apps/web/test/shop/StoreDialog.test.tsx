@@ -257,7 +257,7 @@ describe("the store today", () => {
     expect(offer()).toEqual({ lines: ["Buy Match Analyst first"], buttons: ["Locked (off)"] });
     await click(button("Match Analyst"));
     await click(button("See a review"));
-    expect(document.querySelector(".reviewDialog")?.textContent).toContain("Example. Buy Match Analyst to review your own games.");
+    expect(document.querySelector(".reviewDialog")?.textContent).toContain("This is an example game, not yours. Buy Match Analyst to review your own games.");
     await click(within(document.querySelector<HTMLElement>(".reviewDialog")!).getByRole("button", { name: "Close" }));
     await click(button("Buy · 2,500,000"));
     await click(button("Confirm · 2,500,000"));

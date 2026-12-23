@@ -1,14 +1,16 @@
 "use client";
 
 import { getStoreItem, type MatchReview } from "@domino-poker/shared";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 
 import { isLocale, type AppStrings } from "../../lib/i18n";
 import { EXAMPLE_WORST, exampleReview } from "../../lib/review/exampleReview";
 import { openReview, type OpenedReview, type ReviewSource, type ReviewViewer } from "../../lib/review/openReview";
+import { whenPlayed, type PlayedGame } from "../../lib/review/playedGame";
 import { summarize } from "../../lib/review/reviewedMove";
 import type { ReviewProgress } from "../../lib/review/reviewRun";
 import { useReviewRun, type UseReviewRun } from "../../lib/review/useReviewRun";
+import { SITE_NAME } from "../../lib/site";
 import { artPath } from "../../lib/store/shopArt";
 import { shopTexts, type ShopTexts } from "../../lib/store/texts";
 import { Dialog } from "../Dialog";
@@ -23,6 +25,7 @@ const TELL_EVERY_MS = 5_000;
 
 interface ReviewWindowProps extends ReviewViewer {
   readonly source: ReviewSource;
+  readonly played: PlayedGame | undefined;
   readonly labels: AppStrings;
   /** Has to stay the same function while the window is open. */
   readonly onClose: () => void;
@@ -33,7 +36,7 @@ interface ReviewWindowProps extends ReviewViewer {
  * would answer the same keys: it leaves them to a `<dialog>` of the browser's own, which is all this layer
  * is for. What is seen is the `Dialog` in it.
  */
-export function ReviewWindow({ source, owned, getToken, labels, onClose }: ReviewWindowProps) {
+export function ReviewWindow({ source, played, owned, getToken, labels, onClose }: ReviewWindowProps) {
   const layer = useRef<HTMLDialogElement>(null);
   const title = useId();
   const text = shopTexts(isLocale(labels.localeCode) ? labels.localeCode : "en");
@@ -54,7 +57,18 @@ export function ReviewWindow({ source, owned, getToken, labels, onClose }: Revie
     <dialog ref={layer} className="reviewLayer" role="presentation" onCancel={cancel}>
       <Dialog ariaLabelledBy={title} className="alertDialog reviewDialog" onEscape={onClose}>
         <header className="reviewHead">
-          <h2 id={title}>{text("reviewTitle")}</h2>
+          <div>
+            <h2 id={title}>{text("reviewTitle")}</h2>
+            <p className="reviewGame">
+              <b>{SITE_NAME}</b>
+              {gameFacts({ source, played, opened, labels, text }).map((fact) => (
+                <Fragment key={fact}>
+                  {" · "}
+                  <span>{fact}</span>
+                </Fragment>
+              ))}
+            </p>
+          </div>
           <IconButton label={labels.close} onClick={onClose}>
             <CloseIcon />
           </IconButton>
@@ -63,6 +77,19 @@ export function ReviewWindow({ source, owned, getToken, labels, onClose }: Revie
       </Dialog>
     </dialog>
   );
+}
+
+/** Which of all the player's games it is, as far as it is known. The example is none of them. */
+function gameFacts({ source, played, opened, labels, text }: Pick<ReviewWindowProps, "source" | "played" | "labels"> & { readonly opened: OpenedReview | null; readonly text: ShopTexts }): readonly string[] {
+  if (opened === null || opened.kind === "example") return [];
+  const locale = isLocale(labels.localeCode) ? labels.localeCode : "en";
+  return [
+    source.from === "server" ? labels.modeMultiplayer : text("reviewAgainst"),
+    ...(played?.isLast === true ? [text("reviewLast")] : []),
+    ...(played === undefined ? [] : [whenPlayed(played.finishedAt, locale, text)]),
+    ...(opened.kind === "game" ? [`${labels.roundCount}: ${opened.review.rounds}`] : []),
+    ...(played === undefined ? [] : [text("reviewPlace", { place: played.placement })])
+  ];
 }
 
 function useOpened(source: ReviewSource, { owned, getToken }: ReviewViewer): { readonly opened: OpenedReview | null; readonly again: () => void } {

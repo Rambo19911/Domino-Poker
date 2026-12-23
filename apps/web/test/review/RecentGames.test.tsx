@@ -19,6 +19,7 @@ const openAdvisor = vi.fn();
 let recent: unknown;
 let asked: string[];
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: at(23) });
   localStorage.clear();
   openAdvisor.mockReset();
   asked = [];
@@ -33,6 +34,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 5))));
@@ -47,7 +49,7 @@ describe("the last games in the profile", () => {
     keepSpReview({ finishedAt: at(15), placement: 2, review: { ...review, matchId: "s1" } }, keyOf("marta"));
     keepSpReview({ finishedAt: at(16), placement: 2, review: { ...review, matchId: "of-another" } }, keyOf("janis"));
     await show(OWNER);
-    expect(screen.getByRole("heading").textContent).toBe("Recent games");
+    expect(screen.getByRole("heading").textContent).toBe("Domino Poker · Recent games");
     expect(rows()).toHaveLength(3);
     const [first, second, third] = rows();
     expect(first).toMatch(/1st.*Multiplayer.*20 Dec.*20:05.*Rounds: 7/u);
@@ -63,6 +65,26 @@ describe("the last games in the profile", () => {
     await settle();
     expect(asked).toEqual(["/review/recent", "/review/m1"]);
     expect(document.querySelectorAll(".reviewDialog")).toHaveLength(1);
+    expect(document.querySelector(".reviewGame")?.textContent).toMatch(/^Domino Poker · Multiplayer · 10 Dec, 20:05 · Rounds: \d+ · Place: 4 of 4$/u);
+  });
+
+  it("are called the last game only where it is known that there is no later one", async () => {
+    recent = { games: [played("m1", 23, 1, 7)] };
+    keepSpReview({ finishedAt: at(15), placement: 2, review: { ...review, matchId: "s1" } }, keyOf("marta"));
+    const headOf = async (nth: number) => {
+      act(() => void fireEvent.click(within(screen.getAllByRole("listitem")[nth]!).getByRole("button")));
+      await settle();
+      return document.querySelector(".reviewGame")!.textContent;
+    };
+    await show(OWNER);
+    expect(await headOf(0)).toContain("Last game · Today, 20:05");
+    cleanup();
+    await show(OWNER);
+    expect(await headOf(1)).not.toContain("Last game");
+    cleanup();
+    recent = null;
+    await show(OWNER);
+    expect(await headOf(0)).not.toContain("Last game");
   });
 
   it("say so when there are none", async () => {
@@ -90,7 +112,7 @@ describe("the last games in the profile", () => {
     expect(document.body.textContent).toContain("After a game, see your three biggest mistakes.");
     act(() => void fireEvent.click(screen.getByRole("button", { name: "See a review" })));
     await settle();
-    expect(document.querySelector(".reviewDialog")?.textContent).toContain("Example. Buy Match Analyst");
+    expect(document.querySelector(".reviewDialog")?.textContent).toContain("This is an example game, not yours. Buy Match Analyst");
     act(() => void fireEvent.click(screen.getByRole("button", { name: "Close" })));
     act(() => void fireEvent.click(screen.getByRole("button", { name: /^Match Analyst/u })));
     expect(openAdvisor).toHaveBeenCalledTimes(1);
