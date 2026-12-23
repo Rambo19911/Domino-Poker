@@ -1,11 +1,14 @@
 // @vitest-environment happy-dom
 import { renderHook, waitFor } from "@testing-library/react";
-import { SUPPORT_HUMAN_ITEM_ID } from "@domino-poker/shared";
+import { hintsPerRound, SUPPORT_HUMAN_ITEM_ID } from "@domino-poker/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../lib/store/storeApi", () => ({ apiFetchOwned: vi.fn() }));
 import { apiFetchOwned } from "../../lib/store/storeApi";
-import { useHintsPerRound } from "../../lib/store/useHintsPerRound";
+import { useOwned } from "../../lib/store/useOwned";
+
+/** As a room counts them: none until it is known what the player owns. */
+const useHintsPerRound = (token: string | null): number => hintsPerRound(useOwned(token) ?? []);
 
 beforeEach(() => {
   vi.mocked(apiFetchOwned).mockReset();

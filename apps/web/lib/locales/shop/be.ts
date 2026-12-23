@@ -142,5 +142,27 @@ export const be = {
   labWeek: "Тыдзень",
   labBots: "Супраць ботаў",
   labBotsNote: "1-е або 2-е месца — перамога. Партыі супраць босаў улічваюцца асобна ад складанасці «{epic}».",
-  labBosses: "Босы"
+  labBosses: "Босы",
+
+  reviewButton: "Аналіз",
+  reviewSample: "Паглядзець аналіз",
+  reviewTitle: "Аналіз партыі",
+  reviewRecent: "Апошнія партыі",
+  reviewTrick: "Узятка {trick}",
+  reviewHand: "Вашы косткі",
+  reviewPlayed: "Вы схадзілі",
+  reviewBetter: "Лепш",
+  reviewNext: "Наступная памылка",
+  reviewPlain: "З косткай {best} вы б часцей выконвалі сваю заяўку ({bid}): {after} замест {before}.",
+  reviewTrump: "{played} — козыр, які спатрэбіўся б вам пазней.",
+  reviewLead: "Першы ход косткай {played} аддаў ініцыятыву іншым.",
+  reviewNote: "The Sage глядзіць на тое, як часта вы выконваеце заяўку, а не на ачкі.",
+  reviewProgress: "Аналіз ходу {move} з {total}",
+  reviewPause: "Прыпыніць",
+  reviewResume: "Працягнуць",
+  reviewStart: "Пачаць",
+  reviewLong: "Раўндаў у гэтай партыі: {rounds}. Гэта можа заняць некалькі хвілін.",
+  reviewClean: "Чыстая партыя. The Sage не знайшоў сур'ёзных памылак.",
+  reviewGone: "Гэтая партыя больш не захоўваецца.",
+  reviewExample: "Прыклад. Купіце {item}, каб аналізаваць свае партыі."
 } as const satisfies ShopMessages;

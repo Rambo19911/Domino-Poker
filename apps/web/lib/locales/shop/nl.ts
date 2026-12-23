@@ -142,5 +142,27 @@ export const nl = {
   labWeek: "Week",
   labBots: "Tegen de bots",
   labBotsNote: "1e of 2e plaats is winst. Potjes tegen bazen worden apart van ‘{epic}’ geteld.",
-  labBosses: "Bazen"
+  labBosses: "Bazen",
+
+  reviewButton: "Analyse",
+  reviewSample: "Bekijk een analyse",
+  reviewTitle: "Spelanalyse",
+  reviewRecent: "Recente potjes",
+  reviewTrick: "Slag {trick}",
+  reviewHand: "Je hand",
+  reviewPlayed: "Je speelde",
+  reviewBetter: "Beter",
+  reviewNext: "Volgende fout",
+  reviewPlain: "Met {best} zou je je bod van {bid} vaker halen: {after} in plaats van {before}.",
+  reviewTrump: "{played} was een troef die je later nodig had.",
+  reviewLead: "Beginnen met {played} gaf de anderen de controle.",
+  reviewNote: "The Sage kijkt naar hoe vaak je je bod haalt, niet naar punten.",
+  reviewProgress: "Zet {move} van {total} bekijken",
+  reviewPause: "Pauzeren",
+  reviewResume: "Hervatten",
+  reviewStart: "Starten",
+  reviewLong: "Dit potje heeft {rounds} rondes. Dat kan een paar minuten duren.",
+  reviewClean: "Strak gespeeld. The Sage heeft geen grote fouten gevonden.",
+  reviewGone: "Dit potje is niet meer opgeslagen.",
+  reviewExample: "Voorbeeld. Koop {item} om je eigen potjes te analyseren."
 } as const satisfies ShopMessages;

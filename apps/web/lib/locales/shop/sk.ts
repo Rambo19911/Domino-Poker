@@ -142,5 +142,27 @@ export const sk = {
   labWeek: "Týždeň",
   labBots: "Proti počítačom",
   labBotsNote: "1. alebo 2. miesto je výhra. Hry proti bossom sa počítajú oddelene od obťažnosti „{epic}“.",
-  labBosses: "Bossovia"
+  labBosses: "Bossovia",
+
+  reviewButton: "Rozbor",
+  reviewSample: "Pozrieť rozbor",
+  reviewTitle: "Rozbor zápasu",
+  reviewRecent: "Posledné hry",
+  reviewTrick: "Zdvih {trick}",
+  reviewHand: "Vaše kamene",
+  reviewPlayed: "Zahrali ste",
+  reviewBetter: "Lepšie",
+  reviewNext: "Ďalšia chyba",
+  reviewPlain: "S kameňom {best} by ste svoj záväzok {bid} splnili častejšie: {after} namiesto {before}.",
+  reviewTrump: "Kameň {played} bol tromf, ktorý ste potrebovali neskôr.",
+  reviewLead: "Výnos kameňa {played} dal ostatným kontrolu.",
+  reviewNote: "The Sage sleduje, ako často splníte svoj záväzok, nie body.",
+  reviewProgress: "Analyzuje sa ťah {move}/{total}",
+  reviewPause: "Pozastaviť",
+  reviewResume: "Pokračovať",
+  reviewStart: "Spustiť",
+  reviewLong: "Táto hra má {rounds} kôl. Môže to trvať niekoľko minút.",
+  reviewClean: "Čistá hra. The Sage nenašiel žiadne veľké chyby.",
+  reviewGone: "Táto hra už nie je uložená.",
+  reviewExample: "Ukážka. Kúpte si {item} na rozbor vlastných hier."
 } as const satisfies ShopMessages;

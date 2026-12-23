@@ -141,5 +141,27 @@ export const en = {
   labWeek: "Week",
   labBots: "Against the bots",
   labBotsNote: "1st or 2nd place is a win. Boss games are counted apart from {epic}.",
-  labBosses: "Bosses"
+  labBosses: "Bosses",
+
+  reviewButton: "Review",
+  reviewSample: "See a review",
+  reviewTitle: "Match review",
+  reviewRecent: "Recent games",
+  reviewTrick: "Trick {trick}",
+  reviewHand: "Your hand",
+  reviewPlayed: "You played",
+  reviewBetter: "Better",
+  reviewNext: "Next mistake",
+  reviewPlain: "With {best} you would make your bid of {bid} more often: {after} instead of {before}.",
+  reviewTrump: "{played} was a trump you needed later.",
+  reviewLead: "Leading {played} gave the others control.",
+  reviewNote: "The Sage looks at how often you make your bid, not at points.",
+  reviewProgress: "Looking at move {move} of {total}",
+  reviewPause: "Pause",
+  reviewResume: "Resume",
+  reviewStart: "Start",
+  reviewLong: "This game has {rounds} rounds. It can take a few minutes.",
+  reviewClean: "Clean game. The Sage found no big mistakes.",
+  reviewGone: "This game is no longer saved.",
+  reviewExample: "Example. Buy {item} to review your own games."
 } as const;

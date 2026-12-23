@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { THEME_PRICE } from "../src/economy.js";
 import {
   getStoreItem,
+  hasAdvancedStats,
+  hasMatchReview,
   hintsPerRound,
   ownedWithGrants,
   sageLevel,
@@ -25,14 +27,14 @@ describe("store-catalog", () => {
     }
   });
 
-  it("sells the Sage level by level, each behind the one before; the last two are not ready", () => {
+  it("sells the Sage level by level, each behind the one before", () => {
     const levels = STORE_CATALOG.filter((item) => item.kind === "bot_assistant" && !item.retired);
     expect(levels.map(({ id, name, price, requires, hidden }) => [id, name, price, requires, hidden])).toEqual([
       ["bot.sage.1", "Apprentice", 400_000, undefined, undefined],
       ["bot.sage.2", "Tactician", 900_000, "bot.sage.1", undefined],
       ["bot.sage.3", "The Sage", 1_700_000, "bot.sage.2", undefined],
-      ["bot.sage.4", "Match Analyst", 2_500_000, "bot.sage.3", true],
-      ["bot.sage.5", "Grandmaster Lab", 3_500_000, "bot.sage.4", true]
+      ["bot.sage.4", "Match Analyst", 2_500_000, "bot.sage.3", undefined],
+      ["bot.sage.5", "Grandmaster Lab", 3_500_000, "bot.sage.4", undefined]
     ]);
   });
 
@@ -59,7 +61,7 @@ describe("store-catalog", () => {
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 
-  it("sells only the themes, the backs, frames and banners of no season, the materials, the titles, the nameplates, the sound packs, the slams, the victories, three levels of the Sage and the engravings; the other 32 items are hidden", () => {
+  it("sells only the themes, the backs, frames and banners of no season, the materials, the titles, the nameplates, the sound packs, the slams, the victories, the five levels of the Sage and the engravings; the other 30 items are hidden", () => {
     const sold = STORE_CATALOG.filter((item) => !item.hidden && !item.retired);
     expect(sold.filter((item) => item.kind === "vault_tier")).toHaveLength(84);
     const visible = sold.filter((item) => item.kind !== "vault_tier").map((item) => item.name);
@@ -73,6 +75,8 @@ describe("store-catalog", () => {
       "Apprentice",
       "Tactician",
       "The Sage",
+      "Match Analyst",
+      "Grandmaster Lab",
       "Emerald Geometry",
       "Obsidian Hex",
       "Platinum Checker",
@@ -137,7 +141,7 @@ describe("store-catalog", () => {
       "Coin Rain",
       "Emerald Fireworks"
     ]);
-    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(32);
+    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(30);
   });
 
   it("gives every item a name and a price in whole coins", () => {
@@ -160,6 +164,15 @@ describe("the Sage's levels", () => {
   ])("owning %s", (_what, owned, level, hints) => {
     expect(sageLevel(owned)).toBe(level);
     expect(hintsPerRound(owned)).toBe(hints);
+  });
+
+  it("opens the review of a finished game with the fourth level, and the advanced statistics with the fifth", () => {
+    const levels = [1, 2, 3, 4, 5].map((level) => `bot.sage.${level}`);
+    const upTo = (level: number): readonly string[] => levels.slice(0, level);
+    expect([0, 1, 2, 3, 4, 5].filter((level) => hasMatchReview(upTo(level)))).toEqual([4, 5]);
+    expect([0, 1, 2, 3, 4, 5].filter((level) => hasAdvancedStats(upTo(level)))).toEqual([5]);
+    expect(hasMatchReview([SUPPORT_HUMAN_ITEM_ID])).toBe(false);
+    expect(hasMatchReview([SUPPORT_HUMAN_ITEM_ID, "bot.sage.4"])).toBe(true);
   });
 
   it("gives the owner of the Sage of before its first three levels, and nobody else anything", () => {

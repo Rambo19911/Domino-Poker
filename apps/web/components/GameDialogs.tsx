@@ -9,6 +9,7 @@ import type { SeatFaces, SeatLooks } from "../lib/seatLooks";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { CoinGif } from "./CoinGif";
 import { Dialog } from "./Dialog";
+import { ResultActions, type ResultReview } from "./review/ResultActions";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PlayerName } from "./PlayerName";
 import { WinnerGif } from "./WinnerGif";
@@ -177,6 +178,7 @@ export function GameEndDialog({
   audio,
   labels,
   spAward,
+  review,
   onClose
 }: {
   readonly gameState: GameState;
@@ -186,6 +188,7 @@ export function GameEndDialog({
   readonly labels: AppStrings;
   /** Fāze 2: SP balvā nopelnītās monētas (vai `null`); rāda "+N", ja > 0. */
   readonly spAward?: number | null;
+  readonly review?: ResultReview;
   readonly onClose: () => void;
 }) {
   const winner = getWinner(gameState);
@@ -230,13 +233,7 @@ export function GameEndDialog({
           );
         })}
       </dl>
-      <button
-        className="primaryButton"
-        type="button"
-        onClick={handleClose}
-      >
-        {labels.ok}
-      </button>
+      <ResultActions audio={audio} labels={labels} review={review} onClose={handleClose} />
     </Dialog>
   );
 }

@@ -70,7 +70,8 @@ async function openStatistics(page: Page, size: Size, stats: AdvancedStats | nul
     "/store/owned": { owned: stats === null ? [] : ["bot.sage.1", "bot.sage.2", "bot.sage.3", "bot.sage.4", "bot.sage.5"] },
     "/store/loadout": { loadout: {}, public: {}, saved: true },
     "/stats": FREE,
-    "/stats/advanced": stats ?? undefined
+    "/stats/advanced": stats ?? undefined,
+    "/review/recent": { games: [] }
   };
   await page.route(
     (url) => Number(url.port) === serverPort,

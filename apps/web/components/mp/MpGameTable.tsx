@@ -11,6 +11,7 @@ import type { AudioSettings } from "../../lib/useAudioSettings";
 import { CoinGif } from "../CoinGif";
 import { ExitDialog } from "../GameDialogs";
 import { PlayerName } from "../PlayerName";
+import { ResultActions, type ResultReview } from "../review/ResultActions";
 import { Dialog } from "../Dialog";
 import { Presence } from "../usePresence";
 import { WinnerGif } from "../WinnerGif";
@@ -29,6 +30,7 @@ export function MpGameTable({
   view,
   hint,
   ownsBot,
+  review,
   onSubmitBid,
   onSubmitMove,
   onExitToLobby,
@@ -42,6 +44,7 @@ export function MpGameTable({
   readonly hint: MpHint;
   /** B daļa: vai skatītājs pieder botam (poga rādās tikai īpašniekam). */
   readonly ownsBot: boolean;
+  readonly review?: ResultReview;
   readonly onSubmitBid: (bid: number) => void;
   readonly onSubmitMove: (move: MoveIntent) => void;
   /** Mid-game iziešana (forfeit) — sūta LEAVE_ROOM serverim. */
@@ -86,6 +89,7 @@ export function MpGameTable({
             labels={t}
             table={table}
             coinsWon={view.coinsWon}
+            review={review}
             onClose={onLeaveFinishedGame}
           />
         </EndWindow>
@@ -116,6 +120,7 @@ function MpGameEndDialog({
   labels: t,
   table,
   coinsWon,
+  review,
   onClose
 }: {
   readonly audio: AudioSettings;
@@ -123,6 +128,7 @@ function MpGameEndDialog({
   readonly table: MpGameTableView;
   /** Fāze 6: skatītāja šajā spēlē nopelnītās monētas (poda izmaksa); rāda "+N", ja > 0. */
   readonly coinsWon: number | undefined;
+  readonly review: ResultReview;
   readonly onClose: () => void;
 }) {
   // Rangs no AUTORITATĪVĀ `standingsSeatOrder` (core getStandings: totalScore → bid →
@@ -157,16 +163,15 @@ function MpGameEndDialog({
           </div>
         ))}
       </dl>
-      <button
-        className="primaryButton"
-        type="button"
-        onClick={() => {
+      <ResultActions
+        audio={audio}
+        labels={t}
+        review={review}
+        onClose={() => {
           audio.play("uiClick");
           onClose();
         }}
-      >
-        {t.ok}
-      </button>
+      />
     </Dialog>
   );
 }

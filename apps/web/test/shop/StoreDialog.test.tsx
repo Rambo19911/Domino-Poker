@@ -193,8 +193,8 @@ describe("the store today", () => {
       "Apprentice400,000",
       "TacticianLocked900,000",
       "The SageLocked1,700,000",
-      "Match AnalystSoon2,500,000",
-      "Grandmaster LabSoon3,500,000"
+      "Match AnalystLocked2,500,000",
+      "Grandmaster LabLocked3,500,000"
     ]);
     expect(card("Apprentice").querySelector("img")?.getAttribute("src")).toBe("/assets/shop/sage/1.webp");
     expect(within(panel()).getByRole("heading").textContent).toBe("Apprentice");
@@ -238,9 +238,27 @@ describe("the store today", () => {
       "After a game, see your three biggest mistakes.",
       "Your bids, your win rate week by week, and your results against every bot."
     ]);
-    expect(offer()).toEqual({ lines: [], buttons: ["Coming soon (off)"] });
+    expect(offer()).toEqual({ lines: ["Buy Match Analyst first"], buttons: ["Locked (off)"] });
     expect(panel().querySelector(".shopPreviewArt")?.getAttribute("src")).toBe("/assets/shop/sage/5.webp");
     expect(panel().querySelector(".shopPreviewPlayer")).toBeNull();
+  });
+
+  it("sells the last two levels too, each behind the one before, and shows a review before it is bought", async () => {
+    owned = ["bot.supportHuman"];
+    coins = 9_000_000;
+    await store({ initialTab: "advisor" });
+    await click(card("Grandmaster Lab"));
+    expect(offer()).toEqual({ lines: ["Buy Match Analyst first"], buttons: ["Locked (off)"] });
+    await click(button("Match Analyst"));
+    await click(button("See a review"));
+    expect(document.querySelector(".reviewDialog")?.textContent).toContain("Example. Buy Match Analyst to review your own games.");
+    await click(within(document.querySelector<HTMLElement>(".reviewDialog")!).getByRole("button", { name: "Close" }));
+    await click(button("Buy · 2,500,000"));
+    await click(button("Confirm · 2,500,000"));
+    await click(card("Grandmaster Lab"));
+    await click(button("Buy · 3,500,000"));
+    await click(button("Confirm · 3,500,000"));
+    expect(purchases).toEqual(["bot.sage.4", "bot.sage.5"]);
   });
 
   it("sells nothing again to who bought the Sage before it had levels", async () => {

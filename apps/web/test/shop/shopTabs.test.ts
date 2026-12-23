@@ -14,7 +14,7 @@ describe("the store's tabs", () => {
     expect(places).toEqual(expect.arrayContaining([...new Set(STORE_CATALOG.map((item) => item.kind))]));
   });
 
-  it("show what is on sale, and the levels of the Sage still to come", () => {
+  it("show what is on sale, all five levels of the Sage among it", () => {
     expect(outline(SHOP_ITEMS)).toEqual(["tiles: vault_tier, tile_material, tile_back", "identity: avatar_frame, title, nameplate, banner", "table: theme, slam_fx, victory_fx, sound_pack", "advisor: bot_assistant"]);
     const names = SHOP_ITEMS.map((item) => item.name);
     expect(names).toHaveLength(74 + 84);

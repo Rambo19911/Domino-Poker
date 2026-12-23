@@ -1,5 +1,6 @@
 "use client";
 
+import { hintsPerRound } from "@domino-poker/shared";
 import { useEffect, useState } from "react";
 
 import type { AppStrings } from "../lib/i18n";
@@ -11,7 +12,7 @@ import { useMultiplayer } from "../lib/mp/useMultiplayer";
 import { updateTexts } from "../lib/update/texts";
 import { useUpdateState } from "../lib/update/UpdateContext";
 import { useHeldStart } from "../lib/update/useHeldStart";
-import { useHintsPerRound } from "../lib/store/useHintsPerRound";
+import { useOwned } from "../lib/store/useOwned";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { Dialog } from "./Dialog";
 import { MpDesktopLobby } from "./mp/MpDesktopLobby";
@@ -41,7 +42,8 @@ export function MultiplayerLobby({
   });
   const isPhonePortrait = useIsPhonePortrait();
   // B daļa: cik padomu raundā dod nopirktais līmenis (bez tā pogas nav; serveris tik un tā vārtē).
-  const hintsPerRound = useHintsPerRound(authToken ?? null, getAuthToken);
+  const owned = useOwned(authToken, getAuthToken);
+  const hints = hintsPerRound(owned ?? []);
   const [chatDraft, setChatDraft] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isJoinCodeOpen, setIsJoinCodeOpen] = useState(false);
@@ -98,7 +100,7 @@ export function MultiplayerLobby({
     turnId: view.game.turnId,
     currentRound: view.game.snapshot?.currentRound,
     isViewerMoveTurn: gameTable?.turnAction === "move",
-    hintsPerRound,
+    hintsPerRound: hints,
     requestHint: actions.requestHint,
     registerHintResponse
   });
@@ -110,7 +112,9 @@ export function MultiplayerLobby({
         table={gameTable}
         view={view}
         hint={hint}
-        ownsBot={hintsPerRound > 0}
+        ownsBot={hints > 0}
+        // The server keeps a game under the name of its room.
+        review={{ source: { from: "server", matchId: activeRoom.id }, owned, getToken: () => getAuthToken?.() ?? authToken ?? undefined }}
         onSubmitBid={(bid) => actions.submitBid(bid)}
         onSubmitMove={(move) => actions.submitMove(move)}
         onExitToLobby={() => {

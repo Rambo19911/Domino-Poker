@@ -142,5 +142,27 @@ export const no = {
   labWeek: "Uke",
   labBots: "Mot botene",
   labBotsNote: "1. eller 2. plass gir seier. Bosspartier telles separat fra «{epic}».",
-  labBosses: "Bosser"
+  labBosses: "Bosser",
+
+  reviewButton: "Analyse",
+  reviewSample: "Se en analyse",
+  reviewTitle: "Partianalyse",
+  reviewRecent: "Siste partier",
+  reviewTrick: "Stikk {trick}",
+  reviewHand: "Din hånd",
+  reviewPlayed: "Du spilte",
+  reviewBetter: "Bedre",
+  reviewNext: "Neste feil",
+  reviewPlain: "Med {best} ville du truffet meldingen på {bid} oftere: {after} i stedet for {before}.",
+  reviewTrump: "{played} var en trumf du trengte senere.",
+  reviewLead: "Å spille ut {played} ga de andre kontrollen.",
+  reviewNote: "The Sage ser på hvor ofte du treffer meldingen, ikke på poeng.",
+  reviewProgress: "Ser på trekk {move} av {total}",
+  reviewPause: "Pause",
+  reviewResume: "Fortsett",
+  reviewStart: "Start",
+  reviewLong: "Dette partiet har {rounds} runder. Det kan ta noen minutter.",
+  reviewClean: "Plettfritt parti. The Sage fant ingen store feil.",
+  reviewGone: "Dette partiet er ikke lenger lagret.",
+  reviewExample: "Eksempel. Kjøp {item} for å analysere dine egne partier."
 } as const satisfies ShopMessages;

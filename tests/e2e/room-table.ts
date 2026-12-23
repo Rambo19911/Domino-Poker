@@ -62,8 +62,8 @@ export interface RoomTable {
   readonly moves: readonly unknown[];
 }
 
-/** `slams`: the effect each of the four wears. */
-export async function openRoomTable(page: Page, moment: RoomMoment, slams: readonly (string | undefined)[] = []): Promise<RoomTable> {
+/** `slams`: the effect each of the four wears. `answers`: what the server says at a path; at any other it knows nothing. */
+export async function openRoomTable(page: Page, moment: RoomMoment, slams: readonly (string | undefined)[] = [], answers: Readonly<Record<string, unknown>> = {}): Promise<RoomTable> {
   let now = moment;
   let seq = 1;
   let socket: WebSocketRoute | null = null;
@@ -77,7 +77,10 @@ export async function openRoomTable(page: Page, moment: RoomMoment, slams: reado
   await page.addInitScript(() => sessionStorage.setItem("domino-poker-screen", "mp-lobby"));
   await page.route(
     (url) => Number(url.port) === serverPort,
-    (route) => route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" }, body: "{}" })
+    (route) => {
+      const answer = answers[new URL(route.request().url()).pathname];
+      return route.fulfill({ status: answer === undefined ? 404 : 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" }, body: JSON.stringify(answer ?? {}) });
+    }
   );
   await page.routeWebSocket(
     (url) => Number(url.port) === serverPort && url.pathname === "/ws",

@@ -1066,6 +1066,16 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     height: 13px;
   }
 
+  /* Five prices in a row, three of them in the millions: the coin gives way, not the digits. */
+  .shopCard[data-kind="bot_assistant"] .shopCardPrice {
+    gap: 2px;
+  }
+
+  .shopCard[data-kind="bot_assistant"] .shopCoin {
+    width: 11px;
+    height: 11px;
+  }
+
   .shopCardYours {
     display: none;
   }

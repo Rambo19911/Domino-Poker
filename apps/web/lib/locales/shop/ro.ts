@@ -142,5 +142,27 @@ export const ro = {
   labWeek: "Săptămâna",
   labBots: "Împotriva boților",
   labBotsNote: "Locul 1 sau 2 înseamnă victorie. Partidele cu boși sunt contorizate separat de {epic}.",
-  labBosses: "Boși"
+  labBosses: "Boși",
+
+  reviewButton: "Analiză",
+  reviewSample: "Vezi o analiză",
+  reviewTitle: "Analiza partidei",
+  reviewRecent: "Partide recente",
+  reviewTrick: "Levata {trick}",
+  reviewHand: "Mâna ta",
+  reviewPlayed: "Ai jucat",
+  reviewBetter: "Mai bine",
+  reviewNext: "Următoarea greșeală",
+  reviewPlain: "Cu {best} ți-ai fi îndeplinit anunțul de {bid} mai des: {after} în loc de {before}.",
+  reviewTrump: "{played} era un atu de care aveai nevoie mai târziu.",
+  reviewLead: "Deschiderea cu {played} le-a dat celorlalți controlul.",
+  reviewNote: "The Sage urmărește cât de des îți îndeplinești anunțul, nu punctele.",
+  reviewProgress: "Se analizează mutarea {move} din {total}",
+  reviewPause: "Pauză",
+  reviewResume: "Continuă",
+  reviewStart: "Începe",
+  reviewLong: "Această partidă are {rounds} de runde. Poate dura câteva minute.",
+  reviewClean: "Partidă curată. The Sage nu a găsit greșeli mari.",
+  reviewGone: "Această partidă nu mai este salvată.",
+  reviewExample: "Exemplu. Cumpără {item} pentru a-ți analiza propriile partide."
 } as const satisfies ShopMessages;

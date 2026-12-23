@@ -142,5 +142,27 @@ export const sv = {
   labWeek: "Vecka",
   labBots: "Mot bottarna",
   labBotsNote: "1:a eller 2:a plats är en vinst. Bosspartier räknas separat från ”{epic}”.",
-  labBosses: "Bossar"
+  labBosses: "Bossar",
+
+  reviewButton: "Analys",
+  reviewSample: "Se en analys",
+  reviewTitle: "Partianalys",
+  reviewRecent: "Senaste partier",
+  reviewTrick: "Stick {trick}",
+  reviewHand: "Din hand",
+  reviewPlayed: "Du spelade",
+  reviewBetter: "Bättre",
+  reviewNext: "Nästa misstag",
+  reviewPlain: "Med {best} hade du klarat ditt bud på {bid} oftare: {after} istället för {before}.",
+  reviewTrump: "{played} var en trumf du behövde senare.",
+  reviewLead: "Att spela ut {played} gav de andra kontrollen.",
+  reviewNote: "The Sage tittar på hur ofta du klarar ditt bud, inte på poäng.",
+  reviewProgress: "Analyserar drag {move} av {total}",
+  reviewPause: "Pausa",
+  reviewResume: "Fortsätt",
+  reviewStart: "Starta",
+  reviewLong: "Det här partiet har {rounds} ronder. Det kan ta några minuter.",
+  reviewClean: "Felfritt parti. The Sage hittade inga stora misstag.",
+  reviewGone: "Det här partiet är inte längre sparat.",
+  reviewExample: "Exempel. Köp {item} för att analysera dina egna partier."
 } as const satisfies ShopMessages;

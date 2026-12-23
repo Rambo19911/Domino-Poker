@@ -142,5 +142,27 @@ export const fi = {
   labWeek: "Viikko",
   labBots: "Botteja vastaan",
   labBotsNote: "1. tai 2. sija on voitto. Pomopelit lasketaan erillään {epic}-tasosta.",
-  labBosses: "Pomot"
+  labBosses: "Pomot",
+
+  reviewButton: "Analyysi",
+  reviewSample: "Katso analyysi",
+  reviewTitle: "Pelianalyysi",
+  reviewRecent: "Viimeisimmät pelit",
+  reviewTrick: "Tikki {trick}",
+  reviewHand: "Kätesi",
+  reviewPlayed: "Pelasit",
+  reviewBetter: "Parempi",
+  reviewNext: "Seuraava virhe",
+  reviewPlain: "Laatalla {best} olisit osunut huutoosi ({bid}) useammin: {after} eikä {before}.",
+  reviewTrump: "{played} oli valtti, jota tarvitsit myöhemmin.",
+  reviewLead: "Laatalla {played} aloittaminen antoi hallinnan muille.",
+  reviewNote: "The Sage katsoo, kuinka usein osut huutoosi, ei pisteitä.",
+  reviewProgress: "Tutkitaan siirtoa {move}/{total}",
+  reviewPause: "Keskeytä",
+  reviewResume: "Jatka",
+  reviewStart: "Aloita",
+  reviewLong: "Tässä pelissä on {rounds} kierrosta. Analyysi voi kestää muutaman minuutin.",
+  reviewClean: "Puhdas suoritus. The Sage ei löytänyt suuria virheitä.",
+  reviewGone: "Tämä peli ei ole enää tallennettuna.",
+  reviewExample: "Esimerkki. Osta {item}, niin voit analysoida omia pelejäsi."
 } as const satisfies ShopMessages;

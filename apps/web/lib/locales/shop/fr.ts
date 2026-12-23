@@ -142,5 +142,27 @@ export const fr = {
   labWeek: "Semaine",
   labBots: "Contre les bots",
   labBotsNote: "La 1re ou 2e place vaut une victoire. Les parties contre les boss sont comptées séparément de la difficulté « {epic} ».",
-  labBosses: "Boss"
+  labBosses: "Boss",
+
+  reviewButton: "Analyse",
+  reviewSample: "Voir une analyse",
+  reviewTitle: "Analyse de la partie",
+  reviewRecent: "Parties récentes",
+  reviewTrick: "Pli {trick}",
+  reviewHand: "Votre main",
+  reviewPlayed: "Vous avez joué",
+  reviewBetter: "Mieux",
+  reviewNext: "Erreur suivante",
+  reviewPlain: "Avec {best}, vous auriez réussi votre annonce de {bid} plus souvent : {after} au lieu de {before}.",
+  reviewTrump: "{played} était un atout dont vous aviez besoin plus tard.",
+  reviewLead: "Entamer avec {played} a donné le contrôle aux autres.",
+  reviewNote: "The Sage regarde à quelle fréquence vous réussissez votre annonce, pas les points.",
+  reviewProgress: "Analyse du coup {move} sur {total}",
+  reviewPause: "Pause",
+  reviewResume: "Reprendre",
+  reviewStart: "Démarrer",
+  reviewLong: "Cette partie compte {rounds} manches. Cela peut prendre quelques minutes.",
+  reviewClean: "Partie propre. The Sage n'a trouvé aucune grosse erreur.",
+  reviewGone: "Cette partie n'est plus sauvegardée.",
+  reviewExample: "Exemple. Achetez {item} pour analyser vos propres parties."
 } as const satisfies ShopMessages;

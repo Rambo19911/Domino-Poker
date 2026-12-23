@@ -90,8 +90,8 @@ export const STORE_CATALOG: readonly StoreItem[] = [
   { id: "bot.sage.1", kind: "bot_assistant", name: "Apprentice", price: 400_000 },
   { id: "bot.sage.2", kind: "bot_assistant", name: "Tactician", price: 900_000, requires: "bot.sage.1" },
   { id: "bot.sage.3", kind: "bot_assistant", name: "The Sage", price: 1_700_000, requires: "bot.sage.2" },
-  { id: "bot.sage.4", kind: "bot_assistant", name: "Match Analyst", price: 2_500_000, requires: "bot.sage.3", hidden: true },
-  { id: "bot.sage.5", kind: "bot_assistant", name: "Grandmaster Lab", price: 3_500_000, requires: "bot.sage.4", hidden: true },
+  { id: "bot.sage.4", kind: "bot_assistant", name: "Match Analyst", price: 2_500_000, requires: "bot.sage.3" },
+  { id: "bot.sage.5", kind: "bot_assistant", name: "Grandmaster Lab", price: 3_500_000, requires: "bot.sage.4" },
 
   { id: "back.emerald-geometry", kind: "tile_back", name: "Emerald Geometry", price: 8_000 },
   { id: "back.obsidian-hex", kind: "tile_back", name: "Obsidian Hex", price: 20_000 },
@@ -229,6 +229,11 @@ export function sageLevel(bought: readonly string[]): 0 | (typeof SAGE_LEVELS)[n
 /** How many hints the player may ask for in a round, alone or with others: one for each level up to the third. */
 export function hintsPerRound(bought: readonly string[]): number {
   return Math.min(sageLevel(bought), MAX_HINTS_PER_ROUND);
+}
+
+/** Whether the player may have their finished games reviewed: that comes with the fourth level of the Sage. */
+export function hasMatchReview(bought: readonly string[]): boolean {
+  return sageLevel(bought) >= 4;
 }
 
 /** Whether the player may see the advanced statistics: they come with the last level of the Sage. */

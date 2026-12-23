@@ -30,6 +30,8 @@
 @import "../styles/store.css";
 @import "../styles/vault.css";
 @import "../styles/slots.css";
+/* The review of a finished game, and the button that opens it. */
+@import "../styles/review.css";
 /* A player's card. Before avatar-badge.css: an avatar's frame has the last word on its circle. */
 @import "../styles/profile-card.css";
 @import "../styles/avatar-badge.css";

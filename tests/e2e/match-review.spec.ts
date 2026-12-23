@@ -5,9 +5,10 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import { packedReviewSchema, unpackReview } from "../../apps/web/lib/review/packedReview";
 import { serverOrigin, serverPort } from "./ports";
 
-// What a game leaves behind for its review. No screen shows it yet: a whole game against the
-// computer is played at the real table and looked up in the browser's storage, and a whole
-// multiplayer game against bots on the real server is asked for the moment it is over.
+// What a game leaves behind for its review. A whole game against the computer is played at the
+// real table and looked up in the browser's storage; a whole multiplayer game against bots on the
+// real server is asked for the moment it is over; and one more is played in the page itself, and
+// reviewed from the window with its result.
 
 interface Review {
   readonly matchId: string;
@@ -61,7 +62,7 @@ test("a finished game against the computer stays in the browser, and outlives a 
 
 test("a finished multiplayer game can be read by its own player at once, and by nobody else", async ({ request }) => {
   test.setTimeout(180_000);
-  const [player, stranger] = [await register(request, "own"), await register(request, "oth")];
+  const [player, stranger] = [await playerOf(request), await register(request, "oth")];
   const ask = async (address: string, token?: string) => {
     const answer = await request.get(`${serverOrigin}/review/${address}`, { headers: token === undefined ? {} : { authorization: `Bearer ${token}` } });
     return { status: answer.status(), body: await answer.text() };
@@ -84,6 +85,45 @@ test("a finished multiplayer game can be read by its own player at once, and by 
   const recent = JSON.parse((await ask("recent", player.token)).body) as { readonly games: readonly unknown[] };
   expect(recent.games).toEqual([{ matchId, rounds: 1, finishedAt: expect.any(Number), placement: expect.any(Number) }]);
 });
+
+test("a multiplayer game played at the table can be reviewed right after its end", async ({ page, request }) => {
+  test.setTimeout(240_000);
+  const { token } = await playerOf(request);
+  await page.addInitScript((mine) => localStorage.setItem("domino-poker-auth-token", mine), token);
+  // Everything is the real server's but this: the account has not paid for the analysis.
+  await page.route(`${serverOrigin}/store/owned`, (route) =>
+    route.request().method() === "OPTIONS"
+      ? route.fallback()
+      : route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "content-type": "application/json" }, body: JSON.stringify({ owned: ["bot.sage.1", "bot.sage.2", "bot.sage.3", "bot.sage.4"] }) })
+  );
+  await page.addInitScript(() => sessionStorage.setItem("domino-poker-screen", "mp-lobby"));
+  await page.goto("/");
+  await page.getByRole("button", { name: /Create room/u }).first().click();
+  const settings = page.getByRole("dialog");
+  await settings.getByRole("spinbutton").first().fill("1");
+  await settings.getByRole("button", { name: "Create room", exact: true }).click();
+  await page.getByRole("button", { name: "Fill bots", exact: true }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+
+  const result = page.locator(".summaryDialog").filter({ has: page.locator(".finalScores") });
+  const question = page.locator(".bidDialog .bidButton:enabled, .numberDialog .numberChoices button:enabled, .victorySkip").first();
+  const tile = page.locator(".humanTileButton.valid").first();
+  await expect(async () => {
+    if ((await result.count()) === 0) await ((await question.count()) > 0 ? question : tile).click({ timeout: 250 }).catch(() => undefined);
+    expect(await result.count()).toBeGreaterThan(0);
+  }).toPass({ timeout: 180_000, intervals: [100] });
+
+  await result.getByRole("button", { name: "Review", exact: true }).click();
+  const review = page.locator(".reviewDialog");
+  await expect(review.locator(".reviewWork")).toHaveCount(0, { timeout: 60_000 });
+  // Whatever was played, it was read and gone over to its end: mistakes, or none.
+  await expect(review.getByRole("tab").or(review.getByText("Clean game.")).first()).toBeVisible();
+  await expect(review).not.toContainText("no longer saved");
+});
+
+/** One account plays both multiplayer games: the server lets an address make only a few an hour. */
+let account: Awaited<ReturnType<typeof register>> | undefined;
+const playerOf = async (request: APIRequestContext) => (account ??= await register(request, "own"));
 
 async function register(request: APIRequestContext, prefix: string) {
   const username = `${prefix}${`${Date.now()}`.slice(-8)}`;

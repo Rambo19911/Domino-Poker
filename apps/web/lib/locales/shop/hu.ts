@@ -142,5 +142,27 @@ export const hu = {
   labWeek: "Hét",
   labBots: "Gépek ellen",
   labBotsNote: "Az 1. vagy 2. hely győzelemnek számít. A főellenfelek elleni játszmákat az „{epic}” szinttől külön számoljuk.",
-  labBosses: "Főellenfelek"
+  labBosses: "Főellenfelek",
+
+  reviewButton: "Elemzés",
+  reviewSample: "Példaelemzés",
+  reviewTitle: "Játszmaelemzés",
+  reviewRecent: "Legutóbbi játszmák",
+  reviewTrick: "{trick}. ütés",
+  reviewHand: "A kezed",
+  reviewPlayed: "Kijátszottad",
+  reviewBetter: "Jobb",
+  reviewNext: "Következő hiba",
+  reviewPlain: "{best} kijátszásával gyakrabban teljesítetted volna a bemondásod ({bid}): {before} helyett {after}.",
+  reviewTrump: "{played} adu volt, és később szükséged lett volna rá.",
+  reviewLead: "{played} kővel indítva átadtad a többieknek az irányítást.",
+  reviewNote: "The Sage azt nézi, milyen gyakran teljesíted a bemondásod, nem a pontokat.",
+  reviewProgress: "Lépés elemzése: {move}/{total}",
+  reviewPause: "Szünet",
+  reviewResume: "Folytatás",
+  reviewStart: "Indítás",
+  reviewLong: "Ez a játszma {rounds} körös. Eltarthat néhány percig.",
+  reviewClean: "Hibátlan játszma. The Sage nem talált nagyobb hibát.",
+  reviewGone: "Ez a játszma már nincs elmentve.",
+  reviewExample: "Példa. A saját játszmáid elemzéséhez vedd meg: {item}."
 } as const satisfies ShopMessages;

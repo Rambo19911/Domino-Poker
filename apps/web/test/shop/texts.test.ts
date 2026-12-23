@@ -13,10 +13,10 @@ const SAME_EVERYWHERE: ReadonlySet<string> = new Set(["Club"]);
 /** Words a language writes as English does. */
 const SAME_WORD: Partial<Record<Locale, readonly string[]>> = {
   de: ["Standard", "Gold", "Finalist"],
-  fr: ["Table", "Stickers", "Standard"],
+  fr: ["Table", "Stickers", "Standard", "Pause"],
   sv: ["Standard", "Silver", "Finalist"],
-  no: ["Standard", "Finalist"],
-  da: ["Standard", "Finalist"],
+  no: ["Standard", "Finalist", "Pause", "Start"],
+  da: ["Standard", "Finalist", "Pause", "Start"],
   it: ["Standard"],
   nl: ["Banners", "Stickers", "Week", "Finalist"],
   pl: ["Standard"],

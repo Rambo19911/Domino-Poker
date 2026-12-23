@@ -142,5 +142,27 @@ export const pl = {
   labWeek: "Tydzień",
   labBots: "Przeciwko botom",
   labBotsNote: "1. lub 2. miejsce to wygrana. Gry z bossami są liczone oddzielnie od poziomu „{epic}”.",
-  labBosses: "Bossowie"
+  labBosses: "Bossowie",
+
+  reviewButton: "Analiza",
+  reviewSample: "Zobacz analizę",
+  reviewTitle: "Analiza gry",
+  reviewRecent: "Ostatnie gry",
+  reviewTrick: "Lewa {trick}",
+  reviewHand: "Twoja ręka",
+  reviewPlayed: "Twoje zagranie",
+  reviewBetter: "Lepiej",
+  reviewNext: "Następny błąd",
+  reviewPlain: "Z kostką {best} częściej udałoby Ci się dotrzymać deklaracji ({bid}): {after} zamiast {before}.",
+  reviewTrump: "{played} to był atut, który przydałby Ci się później.",
+  reviewLead: "Wyjście kostką {played} oddało kontrolę pozostałym.",
+  reviewNote: "The Sage patrzy na to, jak często dotrzymujesz deklaracji, a nie na punkty.",
+  reviewProgress: "Analiza ruchu {move} z {total}",
+  reviewPause: "Wstrzymaj",
+  reviewResume: "Wznów",
+  reviewStart: "Rozpocznij",
+  reviewLong: "Liczba rund w tej grze: {rounds}. Może to potrwać kilka minut.",
+  reviewClean: "Gra bez zarzutu. The Sage nie znalazł większych błędów.",
+  reviewGone: "Ta gra nie jest już zapisana.",
+  reviewExample: "Przykład. Kup {item}, aby analizować własne gry."
 } as const satisfies ShopMessages;

@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { keepSpReview, readSpReviews, type SpReview } from "../../lib/review/spReviews";
+import * as packed from "../../lib/review/packedReview";
+import { keepSpReview, listSpReviews, readSpReview, type SpReview } from "../../lib/review/spReviews";
+import { readSpReviews } from "./keptReviews";
 import { playBoth } from "./randomGames";
 
 const KEY = "domino-poker-sp-reviews";
@@ -37,7 +39,7 @@ describe("the games against the computer that the browser keeps", () => {
     const { version, games } = stored();
     const [good] = games as [(typeof games)[number]];
     const [round] = good.packed.rounds as [Record<string, unknown>];
-    const spoil = (change: object) => ({ ...good, packed: { ...good.packed, rounds: [{ ...round, ...change }] } });
+    const spoil = (change: object) => ({ ...good, packed: { ...good.packed, matchId: "broken", rounds: [{ ...round, ...change }] } });
     const plays = String(round.plays).split(" ");
     const broken: unknown[] = [
       null,
@@ -54,7 +56,7 @@ describe("the games against the computer that the browser keeps", () => {
       spoil({ plays: [...plays].reverse().join(" ") }),
       spoil({ lead: (Number(round.lead) + 1) % 4 }),
       { ...good, packed: { ...good.packed, matchId: "" } },
-      { ...good, packed: { ...good.packed, names: ["Marta"] } }
+      { ...good, packed: { ...good.packed, matchId: "broken", names: ["Marta"] } }
     ];
     for (const one of broken) {
       localStorage.setItem(KEY, JSON.stringify({ version, games: [one, good] }));
@@ -63,6 +65,36 @@ describe("the games against the computer that the browser keeps", () => {
     localStorage.setItem(KEY, JSON.stringify({ version, games: [null, good] }));
     keepSpReview(game("next"));
     expect(ids()).toEqual(["next", "good"]);
+  });
+
+  it("are listed without being played again", () => {
+    const unpack = vi.spyOn(packed, "unpackReview");
+    for (const id of ["a", "b"]) keepSpReview(game(id, 7));
+    expect(listSpReviews(null)).toEqual(["b", "a"].map((matchId) => ({ matchId, finishedAt: 7, rounds: 1, placement: 2 })));
+    expect(unpack).not.toHaveBeenCalled();
+    expect(readSpReview("a", null)).toEqual(game("a").review);
+    expect(unpack).toHaveBeenCalledTimes(1);
+    expect(readSpReview("gone", null)).toBeNull();
+    unpack.mockRestore();
+  });
+
+  it("are shown only to who played them: an account, or whoever plays without one", () => {
+    keepSpReview(game("marta"), "key-of-marta");
+    keepSpReview(game("guest"), null);
+    keepSpReview(game("janis"), "key-of-janis");
+    const seen = (account: string | null) => listSpReviews(account).map(({ matchId }) => matchId);
+    expect([seen("key-of-marta"), seen("key-of-janis"), seen(null), seen("key-of-nobody")]).toEqual([["marta"], ["janis"], ["guest"], []]);
+    expect(readSpReview("marta", "key-of-marta")).not.toBeNull();
+    for (const other of ["key-of-janis", null]) expect(readSpReview("marta", other)).toBeNull();
+  });
+
+  it("belong to a guest when nothing says whose they are", () => {
+    keepSpReview(game("old"));
+    const { version, games } = stored();
+    const [{ account: _account, ...old }] = games as unknown as [Record<string, unknown>];
+    localStorage.setItem(KEY, JSON.stringify({ version, games: [old] }));
+    expect(listSpReviews(null).map(({ matchId }) => matchId)).toEqual(["old"]);
+    expect(listSpReviews("key-of-marta")).toEqual([]);
   });
 
   it("are not read when another version wrote them", () => {

@@ -142,5 +142,27 @@ export const lv = {
   labWeek: "Nedēļa",
   labBots: "Pret botiem",
   labBotsNote: "1. vai 2. vieta ir uzvara. Spēles pret bosiem tiek skaitītas atsevišķi no {epic}.",
-  labBosses: "Bosi"
+  labBosses: "Bosi",
+
+  reviewButton: "Analīze",
+  reviewSample: "Apskatīt analīzi",
+  reviewTitle: "Spēles analīze",
+  reviewRecent: "Pēdējās spēles",
+  reviewTrick: "{trick}. stiķis",
+  reviewHand: "Tavi kauliņi",
+  reviewPlayed: "Tu liki",
+  reviewBetter: "Labāk",
+  reviewNext: "Nākamā kļūda",
+  reviewPlain: "Ar {best} tu biežāk izpildītu savu solījumu ({bid}): {after}, nevis {before}.",
+  reviewTrump: "{played} bija trumpis, kas tev vēlāk būtu noderējis.",
+  reviewLead: "Izejot ar {played}, tu atdevi kontroli pārējiem.",
+  reviewNote: "The Sage vērtē, cik bieži izpildi savu solījumu, nevis punktus.",
+  reviewProgress: "Analizē {move}. gājienu no {total}",
+  reviewPause: "Pauzēt",
+  reviewResume: "Turpināt",
+  reviewStart: "Sākt",
+  reviewLong: "Raundu skaits šajā spēlē: {rounds}. Tas var aizņemt dažas minūtes.",
+  reviewClean: "Tīra spēle. The Sage neatrada lielas kļūdas.",
+  reviewGone: "Šī spēle vairs nav saglabāta.",
+  reviewExample: "Piemērs. Nopērc {item}, lai analizētu savas spēles."
 } as const satisfies ShopMessages;

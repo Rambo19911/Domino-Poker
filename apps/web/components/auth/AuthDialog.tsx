@@ -31,6 +31,7 @@ import type { UsePlayerStore } from "../../lib/store/usePlayerStore";
 import { itemOfTheme, THEME_IDS, themeOfItem } from "../../lib/theme";
 import { Dialog } from "../Dialog";
 import { PlayerCardDialog } from "../profile/PlayerCardDialog";
+import { RecentGames } from "../review/RecentGames";
 import { GrandmasterLab } from "../stats/GrandmasterLab";
 
 type Tab = "login" | "register" | "profile" | "personalization" | "statistics" | "forgot";
@@ -60,10 +61,11 @@ export interface AuthDialogProps {
 }
 
 /** The Statistics tab, one scrolling column: Domino Poker's numbers, the advanced ones, and what another game adds. */
-function StatisticsTab({ labels, locale, getToken, store, onOpenStore, moreStatistics }: Pick<AuthDialogProps, "labels" | "locale" | "getToken" | "store" | "onOpenStore" | "moreStatistics">) {
+function StatisticsTab({ labels, locale, getToken, store, user, onOpenStore, moreStatistics }: Pick<AuthDialogProps, "labels" | "locale" | "getToken" | "store" | "user" | "onOpenStore" | "moreStatistics">) {
   return (
     <div className="statsStack">
       <StatisticsPanel labels={labels} getToken={getToken} />
+      {user === null ? null : <RecentGames labels={labels} account={user.publicKey} owned={store.owned} getToken={getToken} onOpenAdvisor={() => onOpenStore("advisor")} />}
       <GrandmasterLab labels={labels} locale={locale} getToken={getToken} store={store} onOpenAdvisor={() => onOpenStore("advisor")} />
       {moreStatistics}
     </div>

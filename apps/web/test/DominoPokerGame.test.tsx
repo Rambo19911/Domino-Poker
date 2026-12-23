@@ -14,9 +14,9 @@ import { DominoPokerGame } from "../components/DominoPokerGame";
 import { bossNames } from "../lib/boss/bosses";
 import { safetyMove } from "../lib/bot/liveness";
 import { getAppStrings } from "../lib/i18n";
-import { readSpReviews } from "../lib/review/spReviews";
 import type { SpGameResult } from "../lib/sp/spReward";
 import type { AudioSettings } from "../lib/useAudioSettings";
+import { readSpReviews } from "./review/keptReviews";
 
 const BOT_BID = 1;
 const HUMAN_BID = 2;

@@ -142,5 +142,27 @@ export const da = {
   labWeek: "Uge",
   labBots: "Mod bots",
   labBotsNote: "1. eller 2. plads er en sejr. Boss-spil tælles separat fra »{epic}«.",
-  labBosses: "Bosser"
+  labBosses: "Bosser",
+
+  reviewButton: "Analyse",
+  reviewSample: "Se en analyse",
+  reviewTitle: "Spilanalyse",
+  reviewRecent: "Seneste spil",
+  reviewTrick: "Stik {trick}",
+  reviewHand: "Din hånd",
+  reviewPlayed: "Du spillede",
+  reviewBetter: "Bedre",
+  reviewNext: "Næste fejl",
+  reviewPlain: "Med {best} ville du oftere ramme din melding på {bid}: {after} i stedet for {before}.",
+  reviewTrump: "{played} var en trumf, du havde brug for senere.",
+  reviewLead: "At åbne med {played} gav de andre kontrollen.",
+  reviewNote: "The Sage ser på, hvor ofte du rammer din melding, ikke på point.",
+  reviewProgress: "Gennemgår træk {move} af {total}",
+  reviewPause: "Pause",
+  reviewResume: "Genoptag",
+  reviewStart: "Start",
+  reviewLong: "Dette spil har {rounds} runder. Det kan tage et par minutter.",
+  reviewClean: "Fejlfrit spil. The Sage fandt ingen store fejl.",
+  reviewGone: "Dette spil er ikke længere gemt.",
+  reviewExample: "Eksempel. Køb {item} for at analysere dine egne spil."
 } as const satisfies ShopMessages;

@@ -8,6 +8,7 @@ import { ItemOffer, type ItemOfferProps } from "./ItemOffer";
 import { ItemPreview, type ShopPlayer } from "./ItemPreview";
 import { PackSample, type SampleSound } from "./PackSample";
 import { standardName } from "./ShopCard";
+import { ReviewSample } from "./ReviewSample";
 import { SlamAgain } from "./SlamPreview";
 
 /** The item picked: how it looks on the player, what it is for, and the one thing to do with it now. */
@@ -23,6 +24,7 @@ export function ItemPanel({ player, sound, ...offer }: ItemOfferProps & { readon
       <p className="shopItemAbout">{about === undefined ? "" : text(about)}</p>
       {kind === "sound_pack" ? <PackSample item={item} sound={sound} text={text} /> : null}
       {kind === "slam_fx" || kind === "victory_fx" ? <SlamAgain onPlay={() => setAgain(again + 1)} text={text} /> : null}
+      {item?.id === "bot.sage.4" ? <ReviewSample locale={locale} /> : null}
       <ItemOffer {...offer} />
     </>
   );

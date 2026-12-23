@@ -99,6 +99,7 @@ beforeEach(() => {
     if (path === "/store/owned") return broken === "owned" ? Response.json({}, { status: 500 }) : Response.json({ owned });
     if (path === "/store/loadout") return Response.json({ loadout: {}, public: {}, saved: true });
     if (path === "/stats") return Response.json(FREE);
+    if (path === "/review/recent") return Response.json({ games: [] });
     if (path === "/stats/advanced") return broken === "advanced" ? Response.json({}, { status: 500 }) : Response.json(advanced);
     return Response.json({}, { status: 404 });
   }));

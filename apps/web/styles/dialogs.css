@@ -460,3 +460,100 @@
   width: 0;
   height: 0;
 }
+
+/* A result's window is never taller than the screen: its list scrolls, and its buttons stay. */
+.summaryDialog {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--app-top) - 40px);
+}
+.summaryDialog > * {
+  flex: 0 0 auto;
+}
+.summaryDialog > :is(.finalScores, .summaryScores) {
+  flex-shrink: 1;
+  min-height: 44px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* `.modalScale` draws it at 82 % here. */
+@media (max-width: 480px) {
+  .summaryDialog {
+    max-height: calc((100dvh - var(--app-top) - 24px) / 0.82);
+  }
+}
+/* A phone held sideways has the width for two in a row, and no height to give away. */
+@media (max-height: 480px) and (min-width: 561px) {
+  .modalBackdrop:has(.summaryDialog) {
+    padding: 8px;
+  }
+  .summaryDialog {
+    width: min(760px, 100%);
+    max-height: calc(100dvh - var(--app-top) - 16px);
+    padding: 10px 16px;
+  }
+  .summaryDialog h2 {
+    margin-bottom: 8px;
+  }
+  .summaryDialog .winnerBanner {
+    margin-bottom: 8px;
+    padding: 6px 16px;
+    font-size: 18px;
+  }
+  .summaryDialog .gameEndReward {
+    margin: 0 auto 6px;
+    padding: 3px 14px;
+    font-size: 18px;
+  }
+  .summaryDialog .cupTableEndOutcome {
+    margin: 0 0 8px;
+    padding: 6px 12px;
+  }
+  /* On the title's line. */
+  .summaryDialog .summaryRound {
+    margin: -32px 0 8px;
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .summaryDialog table {
+    margin-bottom: 6px;
+  }
+  .summaryDialog :is(th, td) {
+    padding-block: 3px;
+  }
+  .summaryDialog td.summaryFaced {
+    height: 36px;
+    padding-block: 0;
+  }
+  .summaryFaced .resultFace {
+    top: calc(50% - 16px);
+    width: 32px;
+    height: 32px;
+  }
+  .summaryDialog h3 {
+    margin-bottom: 2px;
+    font-size: 14px;
+  }
+  .finalScores,
+  .summaryScores {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 24px;
+    margin-bottom: 8px;
+  }
+  .finalScores div {
+    gap: 8px;
+  }
+  .finalScores .finalScorePlace {
+    width: 32px;
+    height: 32px;
+  }
+  .finalScores dd {
+    font-size: 16px;
+  }
+  .summaryDialog .cupTableEndPrize {
+    margin-left: 6px;
+  }
+  .summaryDialog .dialogActions {
+    margin-top: 8px;
+  }
+}

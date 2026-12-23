@@ -142,5 +142,27 @@ export const lt = {
   labWeek: "Savaitė",
   labBots: "Prieš botus",
   labBotsNote: "1 arba 2 vieta yra pergalė. Partijos prieš bosus skaičiuojamos atskirai nuo lygio „{epic}“.",
-  labBosses: "Bosai"
+  labBosses: "Bosai",
+
+  reviewButton: "Analizė",
+  reviewSample: "Peržiūrėti analizę",
+  reviewTitle: "Partijos analizė",
+  reviewRecent: "Naujausios partijos",
+  reviewTrick: "Kirtis {trick}",
+  reviewHand: "Jūsų kauliukai",
+  reviewPlayed: "Sužaidėte",
+  reviewBetter: "Geriau",
+  reviewNext: "Kita klaida",
+  reviewPlain: "Su {best} deklaraciją ({bid}) įvykdytumėte dažniau: {after} vietoj {before}.",
+  reviewTrump: "{played} buvo koziris, kurio jums prireikė vėliau.",
+  reviewLead: "Pradėjus kauliuku {played}, kontrolę perėmė kiti.",
+  reviewNote: "The Sage vertina, kaip dažnai įvykdote deklaraciją, o ne taškus.",
+  reviewProgress: "Analizuojamas ėjimas {move} iš {total}",
+  reviewPause: "Pristabdyti",
+  reviewResume: "Tęsti",
+  reviewStart: "Pradėti",
+  reviewLong: "Raundų šioje partijoje: {rounds}. Tai gali užtrukti kelias minutes.",
+  reviewClean: "Švari partija. The Sage nerado didelių klaidų.",
+  reviewGone: "Ši partija nebėra išsaugota.",
+  reviewExample: "Pavyzdys. Įsigykite {item}, kad galėtumėte analizuoti savo partijas."
 } as const satisfies ShopMessages;

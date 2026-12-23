@@ -78,6 +78,8 @@ type StageContainLayout = {
   readonly top: number;
 };
 
+const NO_TOKEN = (): undefined => undefined;
+
 export function DominoPokerGame({
   audio,
   difficulty,
@@ -130,7 +132,7 @@ export function DominoPokerGame({
   const humanPlayerName = humanProfile.displayName.trim() || labels.you;
   const [table, setTable] = useState(() => startSpTable({ numberOfRounds, playerName: humanPlayerName }, ownsLightning, botNames));
   const { game: gameState, hasJustStruck } = table;
-  useSpReview(table);
+  const endedReview = useSpReview(table, isAuthed, getToken);
   const setGameState = useCallback(
     (next: (latest: GameState) => GameState) => setTable((latest) => stepSpTable(latest, next(latest.game))),
     []
@@ -174,7 +176,9 @@ export function DominoPokerGame({
   // `recommendedMove` — PILNS ieteiktais gājiens (kauliņš + pieteiktais pips vedumam; ne tikai
   // kauliņš, citādi vedumam ar jauktu ne-trumpja kauliņu trūktu pieteiktā pipa). `hintComputing`
   // — kamēr worker rēķina.
-  const [hintsAllowed, setHintsAllowed] = useState(0);
+  /** Bought in the store; `null`: not known yet. */
+  const [owned, setOwned] = useState<readonly string[] | null>([]);
+  const hintsAllowed = hintsPerRound(owned ?? []);
   const [hintsUsed, setHintsUsed] = useState(0);
   const hintsRemaining = Math.max(0, hintsAllowed - hintsUsed);
   const [hintComputing, setHintComputing] = useState(false);
@@ -233,15 +237,16 @@ export function DominoPokerGame({
   // vai bez preces poga neparādās. Ledger-atvasināts, account-bound; serveris ir autoritatīvs.
   useEffect(() => {
     if (!isAuthed) {
-      setHintsAllowed(0);
+      setOwned([]);
       return;
     }
+    setOwned(null);
     const token = getToken?.();
     if (!token) return;
     let cancelled = false;
     void apiFetchOwned(token).then((result) => {
       if (cancelled || !result.ok) return;
-      setHintsAllowed(hintsPerRound(result.data.owned));
+      setOwned(result.data.owned);
     });
     return () => {
       cancelled = true;
@@ -717,6 +722,7 @@ export function DominoPokerGame({
             labels={labels}
             spAward={spAward ?? null}
             onClose={returnToLobby}
+            review={endedReview === null ? undefined : { source: { from: "table", review: endedReview }, owned, getToken: getToken ?? NO_TOKEN }}
           />
         </EndWindow>
       </VictoryFirst>

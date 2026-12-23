@@ -142,5 +142,27 @@ export const et = {
   labWeek: "Nädal",
   labBots: "Botide vastu",
   labBotsNote: "1. või 2. koht on võit. Bossimänge arvestatakse tasemest „{epic}“ eraldi.",
-  labBosses: "Bossid"
+  labBosses: "Bossid",
+
+  reviewButton: "Analüüs",
+  reviewSample: "Vaata analüüsi",
+  reviewTitle: "Mängu analüüs",
+  reviewRecent: "Viimased mängud",
+  reviewTrick: "Tihi {trick}",
+  reviewHand: "Sinu kivid",
+  reviewPlayed: "Mängisid",
+  reviewBetter: "Parem",
+  reviewNext: "Järgmine viga",
+  reviewPlain: "Kiviga {best} oleksid oma pakkumise ({bid}) täitnud sagedamini: {after}, mitte {before}.",
+  reviewTrump: "{played} oli trump, mida sul hiljem vaja läks.",
+  reviewLead: "Kiviga {played} alustamine andis kontrolli teistele.",
+  reviewNote: "The Sage vaatab, kui sageli sa oma pakkumise täidad, mitte punkte.",
+  reviewProgress: "Analüüsin käiku {move}/{total}",
+  reviewPause: "Peata",
+  reviewResume: "Jätka",
+  reviewStart: "Alusta",
+  reviewLong: "Selles mängus on {rounds} ringi. See võib võtta mõne minuti.",
+  reviewClean: "Puhas mäng. The Sage ei leidnud suuri vigu.",
+  reviewGone: "See mäng pole enam salvestatud.",
+  reviewExample: "Näidis. Osta {item}, et oma mänge analüüsida."
 } as const satisfies ShopMessages;
