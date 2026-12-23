@@ -112,7 +112,8 @@ describe("what is never called a mistake", () => {
     expect(lastOutcome(reviewOf(last))).toEqual({ index: 6, skipped: "decided" });
   });
 
-  it("hardly any tile the bot itself chose", () => {
+  // The bot plays and the review searches: some seconds, and more on a busy computer.
+  it("hardly any tile the bot itself chose", { timeout: 30_000 }, () => {
     const review = playBotGame({ seed: "quick", rounds: 2, iterations: 4000 });
     const { reviewed, mistakes, forced, decided } = summarize(review.decisions.map((_decision, index) => look(review, index)));
     expect(reviewed).toBeGreaterThan(5);

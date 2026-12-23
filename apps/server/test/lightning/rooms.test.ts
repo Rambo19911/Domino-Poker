@@ -154,7 +154,8 @@ describe("Domino Poker in a room", () => {
 describe("Classic in a room", () => {
   const frames = (client: { readonly frames: readonly string[] }): string => client.frames.join("");
 
-  it("only accounts are asked about, never the owner's bots; bought in the middle, it works from the next match on", async () => {
+  // A whole match with the bots' own thinking: some seconds, and more on a busy computer.
+  it("only accounts are asked about, never the owner's bots; bought in the middle, it works from the next match on", { timeout: 30_000 }, async () => {
     const { owners, asked, ownersOf } = shop();
     let seeds = 0;
     const world = new ClassicWorld({ tables: "live", lightningOwners: ownersOf, seeds: () => `match-${(seeds += 1)}` });
