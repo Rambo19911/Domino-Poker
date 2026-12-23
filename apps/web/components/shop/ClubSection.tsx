@@ -27,13 +27,13 @@ export function ClubSection({ ref, season, items, phone, pickedId, onPick, onPut
   readonly items: readonly StoreItem[];
   readonly onOpenArena: () => void;
 }) {
-  const { labels: t, locale, shopper, player, status, notice } = rest;
+  const { labels: t, locale, shopper, player, status } = rest;
   const collection = collectionOf(items, season?.id);
   const shown = items.find(({ id }) => id === pickedId) ?? (phone ? undefined : collection[0]);
   const stateOf = (item: StoreItem) => itemState(item, shopper);
   const panel = shown === undefined ? null : panelOf(shown.kind, { id: shown.id, item: shown, state: stateOf(shown) }, rest, onPickItem);
   return (
-    <ShopBody ref={ref} labels={t} phone={phone} notice={notice} panel={panel} onPutAway={onPutAway}>
+    <ShopBody ref={ref} labels={t} phone={phone} panel={panel} onPutAway={onPutAway}>
       {status === "loading" || season === undefined ? (
         <ul className="shopGrid" aria-busy="true">{waitingCards(4)}</ul>
       ) : (

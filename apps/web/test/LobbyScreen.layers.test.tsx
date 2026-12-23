@@ -208,6 +208,9 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string) => {
+      if (newestNotes !== null && url.includes("/update/releases")) {
+        return Promise.resolve(Response.json({ hasMore: false, releases: [{ version: newestNotes, appliedAt: 1, hourKnown: true }] }));
+      }
       if (newestNotes !== null && url.includes("/update/notes")) {
         const sections = { new: ["Something new."], fixes: [], changes: [] };
         return Promise.resolve(Response.json({ lang: "en", hasMore: false, notes: [{ version: newestNotes, appliedAt: 1, appliedWith: null, sections }] }));

@@ -32,8 +32,8 @@ export interface SectionProps {
   readonly buying: string | null;
   /** What went wrong last, said in the panel. */
   readonly problem: string | null;
-  /** What went well, said for a moment. */
-  readonly notice: string | null;
+  /** Id of the item just bought, for the moment its button says so. */
+  readonly bought: string | null;
   readonly actions: ItemActions;
 }
 
@@ -56,11 +56,11 @@ export function ShopSection({ ref, kind, items, phone, pickedId, onPick, onPutAw
   readonly kind: StoreItemKind;
   readonly items: readonly StoreItem[];
 }) {
-  const { labels: t, locale, shopper, player, status, notice } = rest;
+  const { labels: t, locale, shopper, player, status } = rest;
   const cards = cardsOf(kind, items, shopper);
   const shown = cards.find(({ id }) => id === pickedId) ?? (phone ? undefined : cards.find(({ item }) => item !== null));
   return (
-    <ShopBody ref={ref} labels={t} phone={phone} notice={notice} panel={shown === undefined ? null : panelOf(kind, shown, rest, onPickItem)} onPutAway={onPutAway}>
+    <ShopBody ref={ref} labels={t} phone={phone} panel={shown === undefined ? null : panelOf(kind, shown, rest, onPickItem)} onPutAway={onPutAway}>
       <ul
         className="shopGrid"
         data-kind={kind}
@@ -91,7 +91,7 @@ interface ShownItem {
 }
 
 /** The one picked, for the panel beside the cards. */
-export function panelOf(kind: StoreItemKind, { id, item, state }: ShownItem, { labels, locale, player, sound, buying, problem, actions }: SectionProps, onPickItem: (item: StoreItem) => void) {
+export function panelOf(kind: StoreItemKind, { id, item, state }: ShownItem, { labels, locale, player, sound, buying, bought, problem, actions }: SectionProps, onPickItem: (item: StoreItem) => void) {
   return {
     name: item === null ? standardName(kind, locale) : item.name,
     content: (
@@ -105,6 +105,7 @@ export function panelOf(kind: StoreItemKind, { id, item, state }: ShownItem, { l
         player={player}
         sound={sound}
         buying={buying}
+        bought={item !== null && item.id === bought}
         problem={problem}
         first={firstOf(state, onPickItem)}
         actions={actions}

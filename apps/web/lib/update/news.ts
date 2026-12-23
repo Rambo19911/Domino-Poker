@@ -15,34 +15,34 @@ export function tellsPlayers(sections: update.ReleaseSections): boolean {
   return [sections.new, sections.fixes, sections.changes].some((entries) => entries.length > 0);
 }
 
-/** A note, and the language its texts are in: a page the server could not translate is in English. */
-export type ListedNote = update.ReleaseNote & { readonly lang: string };
+/** A version's notes, and the language they are in: what the server could not translate is in English. */
+export type ShownNote = update.ReleaseNote & { readonly lang: string };
 
 export interface NewsList {
-  /** Of the page asked for last; the notes that came before it stay. */
+  /** Of the page asked for last; the versions that came before it stay. */
   readonly status: "loading" | "ready" | "failed";
-  /** Newest first. */
-  readonly notes: readonly ListedNote[];
+  /** Newest first, without their notes: those come as a version is opened. */
+  readonly releases: readonly update.ListedRelease[];
   readonly hasMore: boolean;
 }
 
-export type NewsEvent = { readonly type: "ask" } | { readonly type: "failed" } | { readonly type: "page"; readonly page: update.ReleaseNotesPage };
+export type NewsEvent = { readonly type: "ask" } | { readonly type: "failed" } | { readonly type: "page"; readonly page: update.ReleaseListPage };
 
-export const FIRST_LIST: NewsList = { status: "loading", notes: [], hasMore: false };
+export const FIRST_LIST: NewsList = { status: "loading", releases: [], hasMore: false };
 
 export function reduceNews(list: NewsList, event: NewsEvent): NewsList {
   if (event.type === "ask") return { ...list, status: "loading" };
   if (event.type === "failed") return { ...list, status: "failed" };
-  const { notes, lang, hasMore } = event.page;
+  const { releases, hasMore } = event.page;
   const oldest = oldestOf(list);
   // A page asked for twice comes twice; only what is older than the list goes under it.
-  const older = notes.filter((note) => oldest === undefined || update.compareVersions(note.version, oldest) < 0);
-  return { status: "ready", notes: [...list.notes, ...older.map((note) => ({ ...note, lang }))], hasMore };
+  const older = releases.filter(({ version }) => oldest === undefined || update.compareVersions(version, oldest) < 0);
+  return { status: "ready", releases: [...list.releases, ...older], hasMore };
 }
 
 /** The version the next page comes before; none for the first page. */
 export function oldestOf(list: NewsList): string | undefined {
-  return list.notes.at(-1)?.version;
+  return list.releases.at(-1)?.version;
 }
 
 export interface TextPart {

@@ -1,14 +1,31 @@
 import { update } from "@domino-poker/shared";
 import type { Locale } from "../i18n";
 import { serverHttpBase } from "../mp/serverHttpBase";
+import type { ShownNote } from "./news";
 
 /** The server answers within seconds, translation included; after this it is not going to. */
 const GIVE_UP_MS = 15_000;
 
-/** A page of the release notes, newest first: from the newest, or from before a version. `null`: no answer that makes sense. */
-export async function fetchNews(lang: Locale, before?: string): Promise<update.ReleaseNotesPage | null> {
-  const query = new URLSearchParams({ lang, ...(before === undefined ? {} : { before }) });
-  const parsed = update.releaseNotesPageSchema.safeParse(await answerOf(`/update/notes?${query.toString()}`));
+/** The newest release notes, whole: what the dot is told from. `null`: no answer that makes sense. */
+export function fetchNews(lang: Locale): Promise<update.ReleaseNotesPage | null> {
+  return notesOf({ lang });
+}
+
+/** The notes of one version; `null` when the server does not have them, or does not answer. */
+export async function fetchNote(lang: Locale, version: string): Promise<ShownNote | null> {
+  const page = await notesOf({ lang, version });
+  const note = page?.notes.find((one) => one.version === version);
+  return page === null || note === undefined ? null : { ...note, lang: page.lang };
+}
+
+async function notesOf(query: Readonly<Record<string, string>>): Promise<update.ReleaseNotesPage | null> {
+  const parsed = update.releaseNotesPageSchema.safeParse(await answerOf(`/update/notes?${new URLSearchParams(query).toString()}`));
+  return parsed.success ? parsed.data : null;
+}
+
+/** A page of the versions that have notes, without them, newest first: from the newest, or from before a version. */
+export async function fetchReleases(before?: string): Promise<update.ReleaseListPage | null> {
+  const parsed = update.releaseListPageSchema.safeParse(await answerOf(`/update/releases${before === undefined ? "" : `?before=${before}`}`));
   return parsed.success ? parsed.data : null;
 }
 

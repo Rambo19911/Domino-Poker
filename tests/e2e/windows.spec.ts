@@ -178,6 +178,7 @@ const accountAnswers = (language: string): Record<string, unknown> => ({
   },
   "/weekly/tasks": weeklyTasks({ boss30: { progress: 1, claimable: true } }),
   "/sp/boss-ticket": { open: null, points: 7 },
+  "/update/releases": { hasMore: false, releases: [{ version: PAGE_VERSION, appliedAt: Date.now() - 3_600_000, hourKnown: true }, { version: "8.0", appliedAt: Date.parse("2026-12-01T12:00:00Z"), hourKnown: false }] } satisfies update.ReleaseListPage,
   "/update/notes": { lang: "en", hasMore: false, notes: [{ version: PAGE_VERSION, appliedAt: Date.now() - 3_600_000, appliedWith: null, sections: { new: ["**Player cards**: press a player's picture to see who they are."], changes: ["A turn in Classic Domino is now 20 seconds."], fixes: ["The leaderboard no longer shows a player twice."] } }] } satisfies update.ReleaseNotesPage
 });
 

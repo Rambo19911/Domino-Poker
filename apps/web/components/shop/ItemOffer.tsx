@@ -27,6 +27,8 @@ export interface ItemOfferProps {
   readonly state: ItemState;
   /** Id of the item being paid for, this or another. */
   readonly buying: string | null;
+  /** The item was bought just now with the button here. */
+  readonly bought: boolean;
   /** What went wrong last. */
   readonly problem: string | null;
   /** The item to buy before this one. */
@@ -34,23 +36,32 @@ export interface ItemOfferProps {
   readonly actions: ItemActions;
 }
 
-/** The foot of the panel: the one thing to do with the item now, what it costs, and what stands in the way. */
-export function ItemOffer({ labels: t, locale, kind, item, state, buying, problem, first, actions }: ItemOfferProps) {
+/** How long the button says that it has bought, before what follows the purchase takes its place. */
+export const BOUGHT_MS = 1_500;
+
+/**
+ * The foot of the panel: the one thing to do with the item now, what it costs, and what stands in the way.
+ * What is said of a purchase is said here, in the button's own place, wherever in the store it was made.
+ */
+export function ItemOffer({ labels: t, locale, kind, item, state, buying, bought, problem, first, actions }: ItemOfferProps) {
   const text = shopTexts(locale);
   const [asking, setAsking] = useState(false);
-  const rested = useRested(item?.id);
+  const rested = useRested(bought ? "bought" : item?.id);
   const shown = parts();
   return (
     <>
       {problem === null ? null : <p className="shopItemLine" role="alert">{problem}</p>}
       {shown.line === undefined ? null : <p className="shopItemLine">{shown.line}</p>}
       <ItemButtons>{shown.buttons}</ItemButtons>
-      {shown.under === undefined ? null : <div className="shopItemUnder">{shown.under}</div>}
+      {/* There also when it is empty: the button stands where it stood as this comes and goes. */}
+      {shown.under === null ? null : <div className="shopItemUnder">{shown.under}</div>}
+      <p className="srOnly" role="status">{bought ? text("purchased") : ""}</p>
     </>
   );
 
-  /** The line over the buttons, the buttons, and what is under them. */
+  /** The line over the buttons, the buttons, and what is under them: null where two buttons need its room. */
   function parts(): { readonly line?: ReactNode | undefined; readonly buttons: ReactNode; readonly under?: ReactNode } {
+    if (bought) return { buttons: <BoughtButton>{text("purchased")}</BoughtButton> };
     switch (state.kind) {
       case "worn":
         return { buttons: <Button variant="secondary" disabled>{text("equipped")}</Button> };
@@ -98,7 +109,8 @@ export function ItemOffer({ labels: t, locale, kind, item, state, buying, proble
             {/* Takes the focus from the button before: a key held down there must not confirm. */}
             <Button className="shopCancel" variant="secondary" autoFocus onClick={() => setAsking(false)}>{t.cancel}</Button>
           </>
-        )
+        ),
+        under: null
       };
     }
     return {
@@ -118,6 +130,18 @@ export function ItemOffer({ labels: t, locale, kind, item, state, buying, proble
   }
 }
 
+/** The button that bought, once it has: it keeps its place and the focus, does nothing, and fades. */
+function BoughtButton({ children }: { readonly children: ReactNode }) {
+  return (
+    <Button className="shopBought" aria-disabled style={{ animationDuration: `${BOUGHT_MS}ms` }}>
+      {children}
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m5 12.5 4.5 4.5L19 7.5" />
+      </svg>
+    </Button>
+  );
+}
+
 /** One button takes the place of another as the state changes: the second click of a double click is not meant for it. */
 export function firstClick(action: () => void): (event: MouseEvent) => void {
   return (event) => {
@@ -129,8 +153,8 @@ export function firstClick(action: () => void): (event: MouseEvent) => void {
 const REST_MS = 600;
 
 /**
- * False for a moment after one item took the place of another under the same button, as the next level
- * of a tile does once this one is bought: a second click so soon was meant for the item that is gone.
+ * False for a moment after one thing took the place of another under the same button, as the next level
+ * of a tile does once this one is bought: a second click so soon was meant for what is gone.
  */
 function useRested(id: string | undefined): boolean {
   const [known, setKnown] = useState(id);

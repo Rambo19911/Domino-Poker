@@ -109,9 +109,12 @@ const panel = (): HTMLElement => screen.getByRole("complementary");
 const button = (name: string): HTMLButtonElement => within(panel()).getByRole<HTMLButtonElement>("button", { name });
 /** What the panel says and offers: its line and its buttons. */
 const offer = () => ({
-  lines: [...panel().querySelectorAll(".shopItemLine, .shopItemUnder")].map((line) => line.textContent),
+  lines: [...panel().querySelectorAll(".shopItemLine, .shopItemUnder")].map((line) => line.textContent).filter((line) => line !== ""),
   buttons: [...panel().querySelectorAll<HTMLButtonElement>(".shopItemButtons button")].map((each) => `${each.textContent}${each.disabled ? " (off)" : ""}`)
 });
+
+/** The word of a purchase stands in the button's place for a moment; then comes what follows it. */
+const faded = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 1_600))));
 
 beforeEach(() => {
   owned = [];
@@ -225,6 +228,7 @@ describe("the store today", () => {
     await click(button("Confirm · 400,000"));
     expect(purchases).toEqual(["bot.sage.1"]);
     expect(play).toHaveBeenCalledWith("coinClaim");
+    await faded();
     expect(offer()).toEqual({ lines: [], buttons: ["Owned (off)"] });
     await click(card("Tactician"));
     expect(offer().buttons).toEqual(["Buy · 900,000 "]);
@@ -492,17 +496,35 @@ describe("an item in the panel", () => {
     expect((await item("Table", "Slams", "Lightning")).textContent).toContain("Once per game one of your tiles is charged.");
   });
 
-  it("can be bought at once when it is cheap, and is then ready to wear", async () => {
-    await item("Tiles", "Backs", "Obsidian Hex");
+  it("can be bought at once when it is cheap: the button itself says so for a moment, and is then the one to wear it", async () => {
+    const dialog = (await item("Tiles", "Backs", "Obsidian Hex")).closest<HTMLElement>("[role=dialog]")!;
     expect(offer()).toEqual({ lines: ["Purchases can't be refunded."], buttons: ["Buy · 20,000 "] });
+    button("Buy · 20,000").focus();
     await click(button("Buy · 20,000"));
     expect(purchases).toEqual(["back.obsidian-hex"]);
     expect(play).toHaveBeenCalledWith("coinClaim");
     expect(balanceChange).toHaveBeenCalledWith(180_000);
-    expect(screen.getByRole("status").textContent).toBe("Purchased");
-    expect(offer()).toEqual({ lines: [], buttons: ["Equip"] });
+    expect(offer().buttons).toEqual(["Bought"]);
+    // It is said to a screen reader too, and nowhere else in the window.
+    expect(within(panel()).getByRole("status").textContent).toBe("Bought");
+    expect(within(dialog).getAllByText("Bought").every((said) => panel().contains(said))).toBe(true);
     expect(card("Obsidian Hex").textContent).toBe("Obsidian HexOwned");
+    await faded();
+    expect(offer()).toEqual({ lines: [], buttons: ["Equip"] });
+    expect(document.activeElement).toBe(button("Equip"));
+    expect(screen.getByRole("status").textContent).toBe("");
     expect(worn).toEqual({});
+  });
+
+  it("is said to be bought only where it was: another item picked meanwhile has its own button", async () => {
+    await item("Tiles", "Backs", "Obsidian Hex");
+    act(() => {
+      fireEvent.click(button("Buy · 20,000"), { detail: 1 });
+      fireEvent.click(card("Art Deco Brass"), { detail: 1 });
+    });
+    await settle();
+    expect(purchases).toEqual(["back.obsidian-hex"]);
+    expect(offer().buttons).toEqual(["Buy · 100,000 "]);
   });
 
   it("is bought once by a double click, and not worn by its second half", async () => {
@@ -513,7 +535,7 @@ describe("an item in the panel", () => {
       fireEvent.click(buy, { detail: 2 });
     });
     await settle();
-    await click(button("Equip"), 2);
+    await click(button("Bought"), 2);
     expect(purchases).toEqual(["back.obsidian-hex"]);
     expect(worn).toEqual({});
   });
@@ -538,6 +560,8 @@ describe("an item in the panel", () => {
     await click(button("Buy · 100,000"));
     await click(button("Confirm · 100,000"));
     expect(purchases).toEqual(["back.art-deco-brass"]);
+    expect(document.activeElement).toBe(button("Bought"));
+    await faded();
     expect(document.activeElement).toBe(button("Equip"));
   });
 
@@ -556,11 +580,15 @@ describe("an item in the panel", () => {
     expect(balanceChange).toHaveBeenCalledWith(12_000);
   });
 
-  it("says so when it could not be bought", async () => {
+  it("says so beside its button when it could not be bought, until something else is done", async () => {
     broken = "buy";
     await item("Tiles", "Backs", "Obsidian Hex");
     await click(button("Buy · 20,000"));
+    await faded();
     expect(within(panel()).getByRole("alert").textContent).toBe("Something went wrong. Please try again.");
+    expect(offer().buttons).toEqual(["Buy · 20,000 "]);
+    await click(card("Default"));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("is locked behind another item, and leads to it wherever it is", async () => {
@@ -677,6 +705,7 @@ describe("a theme", () => {
     await click(button("Confirm · 200,000"));
     expect(purchases).toEqual(["theme.rain"]);
     expect(worn).toEqual({});
+    await faded();
     await click(button("Equip"));
     expect(worn).toEqual({ theme: "theme.rain" });
   });
@@ -747,8 +776,11 @@ describe("the vault", () => {
   const about = (): string | null | undefined => panel().querySelector(".shopItemAbout")?.textContent;
   /** The engraving and the material of each tile drawn. */
   const drawn = (place: HTMLElement): string[] => [...place.querySelectorAll<HTMLElement>(".dominoTile")].map(({ dataset }) => `${dataset.vault ?? 0} ${dataset.mat ?? "standard"}`);
-  /** The button does not answer right after a purchase: the next level now stands where the last one was bought. */
-  const rested = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 700))));
+  /** The next level comes where the last one was bought, and its button does not answer right away. */
+  const rested = async (): Promise<void> => {
+    await faded();
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 700))));
+  };
 
   beforeEach(() => {
     coins = 2_000_000;
@@ -838,6 +870,7 @@ describe("the vault", () => {
     const close = screen.getByRole("button", { name: "Close" });
     act(() => close.focus());
     await click(button("Confirm · 380,000"));
+    await faded();
     expect(about()).toBe("Royal Relic. This tile is finished.");
     expect(document.activeElement).toBe(close);
     act(() => close.blur());
@@ -854,6 +887,8 @@ describe("the vault", () => {
     expect(picked()).toEqual(["0-0, Trump, Royal Relic"]);
     expect(about()).toBe("Royal Relic. This tile is finished.");
     expect(drawn(panel())).toEqual(["3 standard"]);
+    expect(offer().buttons).toEqual(["Bought"]);
+    await faded();
     expect(within(panel()).queryAllByRole("button")).toEqual([]);
     // The button is gone, and the focus that was on it is on the tile.
     expect(document.activeElement).toBe(tile("0-0"));
@@ -865,7 +900,9 @@ describe("the vault", () => {
     const forge = button("Forge · 14,000");
     forge.focus();
     await click(forge);
-    await click(button("Forge · 65,000"), 2);
+    await click(button("Bought"), 2);
+    await click(button("Bought"), 1);
+    await faded();
     await click(button("Forge · 65,000"), 1);
     expect(purchases).toEqual(["vault.3-6.1"]);
     expect(button("Forge · 65,000").disabled).toBe(true);
@@ -949,7 +986,9 @@ describe("the vault", () => {
   describe("a set that is complete", () => {
     const DOUBLES = ["0-0", "1-1", "2-2", "3-3", "4-4", "5-5", "6-6"];
     const TRUMPS = ["0-0", "0-1", "1-1", "1-2", "1-3", "1-4", "1-5", "1-6"];
-    const news = (): (string | null)[] => [...screen.getByRole("status").querySelectorAll("p")].map((line) => line.textContent);
+    /** It stands in the panel, by the button the last tile was forged with. */
+    const said = (): HTMLElement => panel().querySelector<HTMLElement>(".vaultNews")!;
+    const news = (): (string | null)[] => [...said().querySelectorAll("p")].map((line) => line.textContent);
     const done = (): (string | undefined)[] => sets().filter((set) => set.dataset.done !== undefined).map((set) => set.querySelector("span")?.textContent ?? undefined);
     const sparks = (place: HTMLElement): number => place.querySelectorAll(".trumpSpark").length;
     const finish = async (key: string, price: string): Promise<void> => {
@@ -963,11 +1002,12 @@ describe("the vault", () => {
       await store();
       await finish("5-5", "120,000");
       expect([news(), done()]).toEqual([[], []]);
-      expect(screen.getByRole("status").textContent).toBe("Purchased");
+      expect(offer().buttons).toEqual(["Bought"]);
       await finish("6-6", "120,000");
       expect([news(), done()]).toEqual([["Set complete: “Lord of Doubles” title"], ["Doubles in Gold"]]);
       expect(sets()[0]!.querySelector("svg")).not.toBeNull();
-      await click(within(screen.getByRole("status")).getByRole("button", { name: "Titles" }));
+      expect(said().getAttribute("role")).toBe("status");
+      await click(within(said()).getByRole("button", { name: "Titles" }));
       expect(screen.getByRole("tab", { name: "Titles" }).getAttribute("aria-selected")).toBe("true");
       expect(document.activeElement).toBe(card("Lord of Doubles"));
       expect(offer()).toEqual({ lines: [], buttons: ["Equip"] });
@@ -994,7 +1034,7 @@ describe("the vault", () => {
       expect([sparks(pyramid()), sparks(panel())]).toEqual([0, 1]);
       await finish("0-0", "380,000");
       expect(news()).toEqual(["Set complete: Sparkling trumps"]);
-      expect(within(screen.getByRole("status")).queryByRole("button")).toBeNull();
+      expect(within(said()).queryByRole("button")).toBeNull();
       expect([sparks(pyramid()), sparks(panel())]).toEqual([8, 1]);
     });
 
@@ -1005,7 +1045,7 @@ describe("the vault", () => {
       await finish("1-6", "380,000");
       expect(news()).toEqual(["Set complete: Sparkling trumps", "Set complete: Master Vault back and trophy"]);
       expect(within(dialog).getByText("Vault Master").querySelector("img")?.getAttribute("src")).toBe("/assets/shop/trophy/vault-master.webp");
-      await click(within(screen.getByRole("status")).getByRole("button", { name: "Backs" }));
+      await click(within(said()).getByRole("button", { name: "Backs" }));
       await click(button("Equip"));
       expect(worn).toEqual({ back: "reward.back.master-vault" });
       expect(cards().at(-1)).toBe("Master VaultEquipped");
@@ -1016,7 +1056,6 @@ describe("the vault", () => {
       owned = [...engraved(TILES, 1, 2, 3), "reward.title.lord-of-doubles", "reward.back.master-vault"];
       await store();
       expect([news(), done()]).toEqual([[], ["Doubles in Gold", "Trumps in Relic", "All in Relic"]]);
-      expect(screen.getByRole("status").textContent).toBe("");
       await click(screen.getByRole("tab", { name: "Backs" }));
       expect(cards()).toHaveLength(14);
       expect(cards().at(-1)).toBe("Master VaultOwned");

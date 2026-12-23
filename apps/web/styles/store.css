@@ -162,8 +162,8 @@
     grid-template-columns: minmax(0, 1fr) 360px;
   }
 
-  /* A low window takes a little from the table, and nothing from the words and the buttons. */
-  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"]) {
+  /* A low window takes a little from the picture, and nothing from the words and the buttons. */
+  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="vault_tier"]) {
     flex: 0 1 250px;
     min-height: 180px;
   }
@@ -181,7 +181,6 @@
   overscroll-behavior: contain;
 }
 
-/* The notice lies over both, so each has its own place. */
 .shopScroll {
   grid-area: 1 / 1;
   padding: 12px 18px 24px;
@@ -715,7 +714,36 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   background: rgb(var(--surface-rgb) / 0.8);
 }
 
+/* The button that bought says so in its own place, then fades (ItemOffer.tsx has how long). */
+.shopItemButtons :is(.shopBought, .shopBought:hover:not(:disabled)) {
+  border-color: transparent;
+  background: rgb(var(--success-rgb) / 0.14);
+  color: color-mix(in srgb, var(--success) 55%, white);
+  cursor: default;
+  animation: shopBought ease-in;
+}
+
+.shopBought svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes shopBought {
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 .shopItemUnder {
+  min-height: 1lh;
   color: var(--text-secondary);
   font-size: 12px;
   text-align: center;
@@ -742,24 +770,6 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 .shopItemUnder .shopLink {
   min-height: 32px;
   font-size: 14px;
-}
-
-.shopNotice {
-  grid-row: 1;
-  grid-column: 1 / -1;
-  place-self: end center;
-  z-index: 2;
-  margin-bottom: 26px;
-  pointer-events: none;
-}
-
-.shopNotice > span {
-  display: block;
-  padding: 10px 18px;
-  border: 1px solid var(--primary);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  font-weight: 700;
 }
 
 .shopFailed {
@@ -1380,6 +1390,10 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     font-weight: 400;
   }
 
+  .shopItemUnder {
+    min-height: 0;
+  }
+
   .shopItemButtons {
     grid-row: 6;
     grid-column: 1 / -1;
@@ -1405,10 +1419,6 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     border-color: transparent;
     background: none;
     color: var(--text-primary);
-  }
-
-  .shopNotice {
-    margin-bottom: 10px;
   }
 }
 

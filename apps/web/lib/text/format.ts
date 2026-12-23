@@ -20,17 +20,21 @@ export function formatNumber(locale: Locale, value: number): string {
  * - `short`: short weekday and time ("Sat 20:00")
  * - `time`: the time alone ("20:00")
  * - `date`: the day of a year, without the time ("19 December 2026")
+ * - `dateTime`: the day of a year, and the time ("19 December 2026 at 20:00")
  */
-export type InstantStyle = "full" | "day" | "short" | "time" | "date";
+export type InstantStyle = "full" | "day" | "short" | "time" | "date" | "dateTime";
 
 const TIME = { hour: "2-digit", minute: "2-digit" } as const;
+
+const DATE = { day: "numeric", month: "long", year: "numeric" } as const;
 
 const INSTANT_STYLES: Readonly<Record<InstantStyle, Intl.DateTimeFormatOptions>> = {
   full: { weekday: "long", day: "numeric", month: "long", ...TIME },
   day: { weekday: "long", ...TIME },
   short: { weekday: "short", ...TIME },
   time: TIME,
-  date: { day: "numeric", month: "long", year: "numeric" }
+  date: DATE,
+  dateTime: { ...DATE, ...TIME }
 };
 
 export function formatInstant(locale: Locale, instant: number, style: InstantStyle, timeZone?: string): string {

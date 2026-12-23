@@ -98,6 +98,7 @@ export function BossArena({ audio, labels: t, locale, view, viewer, balance, res
 
               <div className="bossChallengesHead">
                 <h3 id="boss-challenges-title">{text("arenaChallenges")}</h3>
+                <span>{text("arenaFree")}</span>
                 {resetAt === null ? null : (
                   <span role="timer">
                     <Countdown until={resetAt} now={deviceClock}>

@@ -150,6 +150,8 @@ describe("the club", () => {
     await click(within(panel()).getByRole("button", { name: "Buy · 250,000" }));
     await click(within(panel()).getByRole("button", { name: "Confirm · 250,000" }));
     expect(purchases).toEqual(["emblem.snowflake"]);
+    expect(offer()).toEqual(["Bought"]);
+    act(() => void vi.advanceTimersByTime(1_600));
     await click(within(panel()).getByRole("button", { name: "Equip" }));
     expect(worn).toEqual({ medallion: "emblem.snowflake" });
     await click(within(club()).getByRole("button", { name: /^Boss Arena/u }));

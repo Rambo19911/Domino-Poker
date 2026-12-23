@@ -923,7 +923,7 @@ test.describe("the vault", () => {
           await expect(news).toBeInViewport({ ratio: 1 });
           // On a phone the pyramid scrolls under the strip, and so past the edge of its room.
           expect(await cutOff(size.width <= 480 ? news : dialog)).toEqual([]);
-          // It hides neither what is done of the vault nor the panel, and on a computer no tile.
+          // It stands in the panel, and lies over nothing of the vault.
           const over = await news.evaluate((element) => {
             const box = element.getBoundingClientRect();
             return [...document.querySelectorAll<HTMLElement>(".vaultPick, .vaultTop, .shopPanel")].filter((each) => {
@@ -931,7 +931,18 @@ test.describe("the vault", () => {
               return left < box.right && right > box.left && top < box.bottom && bottom > box.top;
             }).map((each) => each.className);
           });
-          expect(over.filter((name) => size.width < 1_200 ? name !== "vaultPick" : true)).toEqual([]);
+          expect(over.filter((name) => size.width > 480 || name !== "vaultPick")).toEqual(["shopPanel"]);
+          if (set === "doubles") {
+            // The next level is asked about in its place, so that both answers are in sight; it is there again after a no.
+            await expect(offer).toHaveClass(/shopBuy/u);
+            await expect(offer).toBeEnabled();
+            await offer.click();
+            const cancel = panel(dialog).locator(".shopCancel");
+            await expect(cancel).toBeInViewport({ ratio: 1 });
+            expect(await panel(dialog).evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
+            await cancel.click();
+            await expect(news).toBeInViewport({ ratio: 1 });
+          }
           await expect(dialog.locator(".vaultSet[data-done]")).toHaveCount(set === "all" ? 3 : 1);
           await expect(dialog.locator(".vaultTrophy")).toHaveCount(set === "all" ? 1 : 0);
           await expect(dialog.locator(".vaultPick .trumpSpark")).toHaveCount(set === "doubles" ? 0 : 8);
@@ -960,21 +971,17 @@ test.describe("the vault", () => {
   }
 
   for (const size of SIZES)
-    test(`what is said of a purchase does not lie over the tiles (${size.width}x${size.height})`, async ({ page }) => {
+    test(`a purchase is said in the place and size of the button it was made with (${size.width}x${size.height})`, async ({ page }) => {
       const dialog = await openStore(page, size);
       await tile(dialog, "6-6").click();
+      const before = (await forge(dialog, "28,000").boundingBox())!;
       await forge(dialog, "28,000").click();
-      const notice = dialog.getByRole("status").getByText("Purchased");
-      await expect(notice).toHaveCount(1);
-      const over = await notice.evaluate((element) => {
-        const [box, drawn] = [element.getBoundingClientRect(), element.parentElement!.getBoundingClientRect()];
-        if (drawn.width <= 1) return []; // on a phone it is for a screen reader alone
-        return [...document.querySelectorAll<HTMLElement>(".vaultPick")].filter((each) => {
-          const { left, right, top, bottom } = each.getBoundingClientRect();
-          return left < box.right && right > box.left && top < box.bottom && bottom > box.top;
-        }).map((each) => each.dataset.tile);
-      });
-      expect(over).toEqual([]);
+      const bought = panel(dialog).getByRole("button", { name: "Bought" });
+      await expect(bought).toBeVisible();
+      const now = (await bought.boundingBox())!;
+      for (const side of ["x", "y", "width", "height"] as const) expect(Math.abs(now[side] - before[side]), side).toBeLessThan(1);
+      await expect(bought).toHaveCount(0);
+      await expect(forge(dialog, "120,000")).toBeEnabled();
     });
 
   test("a tile is forged, changes at once and is still so after a reload; a double click buys one level", async ({ page }) => {

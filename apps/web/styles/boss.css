@@ -220,13 +220,6 @@
   content: "";
 }
 
-/* Classic Domino's side of the lobby has no arena, and keeps its room: the coin
-   turns where it stands, and the page neither jumps nor changes its length. */
-.compactLobbyPanel:has(.gameCoin):not(:has(.bossBranchRow))::after {
-  min-height: 52px;
-  content: "";
-}
-
 /* ── The arena's head ────────────────────────────────────────────────────── */
 /* One row high: what has no room in it (a long balance on a phone) wraps out of sight. */
 .bossHead {
@@ -474,33 +467,91 @@
   margin: 0;
 }
 
+/* What the tickets are played for, before they are offered: three titles, each at the end of its part of the way. */
 .bossPoints {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 16px;
-  margin-top: 12px;
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
   padding: 14px 18px 16px;
   border: 1px solid rgb(var(--border-rgb) / 0.9);
   border-radius: var(--radius-lg);
   background: rgb(var(--text-primary-rgb) / 0.05);
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.bossPoints p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.bossPointsNow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+}
+
+.bossPointsNow strong {
+  color: var(--text-primary);
   font-size: 16px;
 }
 
-.bossPoints > span {
-  color: var(--text-secondary);
-  font-size: 15px;
+.bossLadder {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.bossPoints .dailyProgressTrack {
-  flex: 1 0 100%;
-  margin-top: 4px;
+.bossLadder li {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bossLadder .dailyProgressTrack {
+  display: block;
+  margin-bottom: 6px;
 }
 
 /* Points are not coins, and do not have their colour. */
-.bossPoints .dailyProgressFill {
+.bossLadder .dailyProgressFill {
+  display: block;
   background: var(--primary);
+}
+
+.bossStepName {
+  font-size: 16px;
+}
+
+.bossLadder [data-state="next"] .bossStepName {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.bossLadder [data-state="reached"] :is(.bossStepName, .bossStepPoints) {
+  color: var(--primary);
+}
+
+.bossStepPoints {
+  font-size: 14px;
+}
+
+.bossStepPoints svg {
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -1px;
 }
 
 .bossConfirmTitle > img {
@@ -682,5 +733,14 @@
 
   .bossPoints {
     padding: 12px 14px 14px;
+    font-size: 14px;
+  }
+
+  .bossLadder .bossStepName {
+    font-size: 14px;
+  }
+
+  .bossStepPoints {
+    font-size: 13px;
   }
 }

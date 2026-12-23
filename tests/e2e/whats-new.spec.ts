@@ -70,8 +70,11 @@ for (const [name, viewport] of [["desktop", DESKTOP], ["phone", PHONE]] as const
     await expect(dialog(page).getByRole("button", { name: "Close" })).toBeFocused();
     const versions = dialog(page).getByRole("article");
     await expect(versions.nth(0)).toContainText("Chat at Weekly Cup tables: spectators can write too.");
-    await expect(versions.nth(0).locator("strong")).toHaveText("Chat");
+    await expect(versions.nth(0).locator("li strong")).toHaveText("Chat");
+    await versions.nth(1).getByRole("button").click();
     await expect(versions.nth(1)).toContainText(`came with ${UPDATED}`);
+    await expect(versions.nth(2)).not.toContainText("Small improvements and fixes");
+    await versions.nth(2).getByRole("button").click();
     await expect(versions.nth(2)).toContainText("Small improvements and fixes");
     const box = (await dialog(page).boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
@@ -117,24 +120,27 @@ test("what an account reads on one device is read on the other", async ({ browse
   await Promise.all([phone.close(), desktop.close()]);
 });
 
-test("older versions come page by page, to the first", async ({ context }) => {
+test("older versions come page by page, to the first, each closed until it is opened", async ({ context }) => {
   const page = await device(context);
   await lobby(page);
   await button(page).click();
   await expect(dialog(page).getByRole("article")).toHaveCount(20);
   await dialog(page).getByRole("button", { name: "Show older" }).click();
   await expect(dialog(page).getByRole("article")).toHaveCount(23);
-  await expect(dialog(page).getByRole("article").last()).toContainText("Old fix 1.");
+  const first = dialog(page).getByRole("article").last();
+  await expect(first).not.toContainText("Old fix 1.");
+  await first.getByRole("button").click();
+  await expect(first).toContainText("Old fix 1.");
   await expect(dialog(page).getByRole("button", { name: "Show older" })).toHaveCount(0);
 });
 
 test("without the server it says so, and shows the list once it is back", async ({ context }) => {
   const page = await device(context);
   await lobby(page);
-  await page.route(/\/update\/notes/u, (route) => route.abort("connectionrefused"));
+  await page.route(/\/update\/releases/u, (route) => route.abort("connectionrefused"));
   await button(page).click();
   await expect(dialog(page)).toContainText("Could not load the list. Check your connection and try again.");
-  await page.unroute(/\/update\/notes/u);
+  await page.unroute(/\/update\/releases/u);
   await dialog(page).getByRole("button", { name: "Try again" }).click();
   await expect(dialog(page).getByRole("article").first()).toBeVisible();
 });

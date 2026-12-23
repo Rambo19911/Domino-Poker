@@ -222,6 +222,60 @@ describe("release notes over HTTP", () => {
     });
   });
 
+  describe("GET /update/releases", () => {
+    /** The list, held against the contract. */
+    async function list(base: string, query = ""): Promise<update.ReleaseListPage> {
+      const response = await fetch(`${base}/update/releases${query}`);
+      expect([response.status, response.headers.get("cache-control")]).toEqual([200, "no-store"]);
+      const body: unknown = await response.json();
+      expect(update.releaseListPageSchema.strict().parse(body)).toEqual(body);
+      return body as update.ReleaseListPage;
+    }
+
+    it("has the versions that have notes, newest first, page by page, without their texts", async () => {
+      for (let minor = 1; minor <= 25; minor += 1) notes(`8.${minor}`, `## New\n- text ${minor}\n`);
+      const base = await start("8.26");
+      const first = await list(base);
+      expect([first.releases.length, first.releases[0]?.version, first.hasMore]).toEqual([20, "8.25", true]);
+      expect(JSON.stringify(first)).not.toContain("text");
+      const rest = await list(base, `?before=${first.releases.at(-1)!.version}`);
+      expect([rest.releases.map(({ version }) => version), rest.hasMore]).toEqual([["8.5", "8.4", "8.3", "8.2", "8.1"], false]);
+      expect(translator.asked).toEqual([]);
+    });
+
+    it("knows the hour a version came, and of one from before the record only the day", async () => {
+      notes("8.3", "", "2026-12-01");
+      notes("8.4", "");
+      expect((await list(await start("8.4"))).releases).toEqual([
+        { version: "8.4", appliedAt: NOW, hourKnown: true },
+        { version: "8.3", appliedAt: Date.UTC(2026, 11, 1, 12), hourKnown: false }
+      ]);
+    });
+
+    it("refuses what is no page, and is as limited as the notes are", async () => {
+      const base = await start("8.4", { limits: { notes: 2, seen: 1 } });
+      const status = async (query: string): Promise<number> => (await fetch(`${base}/update/releases${query}`)).status;
+      expect([await status("?limit=0"), await status(""), await status("")]).toEqual([400, 200, 429]);
+    });
+  });
+
+  describe("GET /update/notes?version", () => {
+    it("is that version alone, in the language asked for", async () => {
+      notes("8.3", "## Fixes\n- Old\n");
+      notes("8.4", "## New\n- Fresh\n");
+      const base = await start("8.4");
+      const body = await page(base, "?lang=lv&version=8.3");
+      expect([body.lang, body.hasMore, body.notes.map((note) => [note.version, note.sections.fixes])]).toEqual(["lv", false, [["8.3", ["lv: Old"]]]]);
+      expect(translator.asked).toHaveLength(1);
+    });
+
+    it("is an empty page for a version without notes, and refuses what is no version", async () => {
+      const base = await start("8.4");
+      expect((await page(base, "?version=8.1")).notes).toEqual([]);
+      expect((await fetch(`${base}/update/notes?version=x`)).status).toBe(400);
+    });
+  });
+
   describe("translation", () => {
     beforeEach(() => {
       notes("8.3", "## Fixes\n- Old\n");

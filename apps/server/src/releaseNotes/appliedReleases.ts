@@ -35,7 +35,14 @@ export function planAppliedReleases({ current, now, files, recorded }: AppliedRe
   return known.has(current) ? older : [...older, { version: current, appliedAt, appliedWith: null }];
 }
 
+const DAY_MS = 86_400_000;
+
 /** Noon in UTC is the same day almost everywhere players are. */
 function noonOf(day: string): number {
   return Date.parse(`${day}T12:00:00Z`);
+}
+
+/** Whether a release's time is the instant it came, and not `noonOf` the only day known of it: no server starts at noon to the millisecond. */
+export function isHourKnown(appliedAt: number): boolean {
+  return appliedAt % DAY_MS !== DAY_MS / 2;
 }
