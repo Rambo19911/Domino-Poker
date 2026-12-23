@@ -125,6 +125,11 @@ export function artPath(id: string): string | undefined {
   return ART_PATHS.get(withoutReward(id));
 }
 
+/** The pictures of every item whose id begins so: `boss` for `boss.*`. */
+export function artPathsOf(idPrefix: string): readonly string[] {
+  return [...ART_PATHS].flatMap(([id, path]) => (id.startsWith(`${idPrefix}.`) ? [path] : []));
+}
+
 export interface Picture {
   readonly src: string;
   /** How dark the layer over it is, from 0 to 1 (`--scrim`). */
@@ -193,6 +198,9 @@ export function framePath(id: string, width: number): string | undefined {
   const large = frameArt(id) === undefined ? undefined : artPath(id);
   return width >= 200 ? large : large?.replace(/\.webp$/, "-192.webp");
 }
+
+/** Every frame as a table's avatar on a computer or a phone wears it. */
+export const SMALL_FRAME_PATHS: readonly string[] = [...FRAMES.keys()].flatMap((id) => framePath(id, 0) ?? []);
 
 export function backColor(id: string): string | undefined {
   return BACK_COLORS.get(withoutReward(id));

@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 
-import { Client, Pool, type QueryResult, type QueryResultRow } from "pg";
+import { Client, type QueryResult, type QueryResultRow } from "pg";
 
 import { parseServerEventFanout } from "@domino-poker/shared";
 
 import { runMigrations, type MigrationClient } from "../storage/migrations.js";
+import { openPool } from "../storage/pgPool.js";
 import type { PgPoolOptions, PoolStats } from "../storage/PostgresStorage.js";
 import type { ServerEventBus, ServerEventFanoutMessage } from "./ServerEventBus.js";
 
@@ -95,7 +96,7 @@ export class PostgresEventBus implements ServerEventBus {
     this.logger = options.logger ?? console;
     this.pool =
       options.pool ??
-      new Pool({ connectionString: options.connectionString, ...options.poolOptions });
+      openPool({ connectionString: options.connectionString, ...options.poolOptions });
     this.createListener =
       options.listenerFactory ?? (() => new PgClientListener(options.connectionString));
   }

@@ -126,6 +126,7 @@ export function AuthDialog(props: AuthDialogProps) {
         labels={t}
         locale={props.locale}
         playerKey={user.publicKey}
+        known={{ name: user.username, avatarSrc: avatarUrl(user.avatar, user.publicKey, user.avatarVersion), loadout: props.store.worn?.public }}
         ownToken={props.getToken()}
         inPlace
         playClick={playClick}

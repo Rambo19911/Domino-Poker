@@ -1,9 +1,10 @@
 import { classic } from "@domino-poker/shared";
-import { Pool, type PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
 import { integer, publicKeyColumn } from "../cup/cupRows.js";
 import { CONNECT_TIMEOUT_MS, QUERY_TIMEOUT_MS } from "../cup/PostgresCupStore.js";
+import { openPool } from "../storage/pgPool.js";
 import { readKeyedRows } from "../storage/publicKey.js";
 import type { ListLooks } from "../store/LoadoutService.js";
 import { statsOf } from "./classicRecord.js";
@@ -83,7 +84,7 @@ export class PostgresClassicStore implements ClassicStore, ClassicStandings {
 
   /** `listLooks`: what the people on the leaderboard wear; without it no row says. */
   static open(connectionString: string, listLooks: ListLooks = async () => new Map()): PostgresClassicStore {
-    const pool = new Pool({ connectionString, max: POOL_SIZE, connectionTimeoutMillis: CONNECT_TIMEOUT_MS, query_timeout: QUERY_TIMEOUT_MS });
+    const pool = openPool({ connectionString, max: POOL_SIZE, connectionTimeoutMillis: CONNECT_TIMEOUT_MS, query_timeout: QUERY_TIMEOUT_MS });
     // An idle connection that breaks must not take the process down; the next query reconnects.
     pool.on("error", () => undefined);
     return new PostgresClassicStore(pool, listLooks);

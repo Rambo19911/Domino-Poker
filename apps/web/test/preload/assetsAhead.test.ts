@@ -1,0 +1,43 @@
+import { existsSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+import { assetsAhead, type Viewer } from "../../lib/preload/assetsAhead";
+import { cardPicture } from "../../lib/store/shopArt";
+import { SHOP_ITEMS } from "../../lib/store/shopTabs";
+
+const GUEST: Viewer = { worn: {}, sound: undefined, season: undefined, drawn: ["/assets/backgrounds/sp-room.svg?v=1"] };
+const first = (paths: readonly string[], part: string): number => {
+  const at = paths.findIndex((path) => path.includes(part));
+  expect(at, part).toBeGreaterThanOrEqual(0);
+  return at;
+};
+
+describe("what is loaded ahead", () => {
+  it("is there, each file once", () => {
+    const paths = (["winter", "spring", "summer", "autumn"] as const).flatMap((season) => assetsAhead({ ...GUEST, season, sound: "sound.wood" }));
+    for (const path of paths) expect(existsSync(new URL(`../../public${path.split("?")[0]}`, import.meta.url)), path).toBe(true);
+    const one = assetsAhead(GUEST);
+    expect(new Set(one).size).toBe(one.length);
+  });
+
+  it("goes from the table and what the player wears to the store, the bosses, what players send, and the sounds", () => {
+    const paths = assetsAhead({ ...GUEST, worn: { back: "back.royal-velvet", banner: "banner.aurora" }, sound: "sound.wood" });
+    expect(paths.slice(0, 3)).toEqual(["/assets/backgrounds/sp-room.svg?v=1", "/assets/shop/back/royal-velvet.svg", "/assets/shop/banner/aurora.webp"]);
+    const order = ["/avatars/", "/trophy/", "/tab/", "/boss/", "/sticker/", "/gift/", "/sound/wood/"].map((part) => first(paths, part));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it("has the picture of everything the store shows now, and nothing of another season", () => {
+    const paths = assetsAhead(GUEST);
+    for (const item of SHOP_ITEMS) {
+      const picture = cardPicture(item.kind, item)?.src;
+      // What bots wear at a table comes with the table, whatever the season.
+      if (picture === undefined || item.kind === "avatar_frame" || item.kind === "tile_back") continue;
+      expect(paths.includes(picture), item.id).toBe(item.season === undefined);
+    }
+  });
+
+  it("leaves out the slots and the music", () => {
+    expect(assetsAhead(GUEST).filter((path) => path.includes("/slots/") || path.includes("music"))).toEqual([]);
+  });
+});

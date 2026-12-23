@@ -2,7 +2,8 @@ import type { OwnProfile, ProfileChoice, PublicProfile, TrophyId } from "@domino
 import { vi } from "vitest";
 
 import { forgetProfile } from "../../lib/profile/profileCache";
-import { PUBLIC_KEY } from "../publicKey";
+import { ownPlayerCard } from "../../lib/profile/playerCard";
+import { keyOf, PUBLIC_KEY } from "../publicKey";
 
 export const FULL: PublicProfile = {
   username: "Marta",
@@ -32,6 +33,7 @@ export interface ProfileServer {
 export function profileServer(profile: PublicProfile = FULL, own: Partial<OwnProfile> = {}): ProfileServer {
   // Another server: nothing is known of the last one's cards.
   forgetProfile();
+  ownPlayerCard(keyOf("someone else"), "another-token");
   const held: (() => void)[] = [];
   const server: ProfileServer = {
     profile,

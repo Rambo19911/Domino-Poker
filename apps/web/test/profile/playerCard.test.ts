@@ -1,7 +1,7 @@
 import { SHOWCASE_SIZE, TROPHY_IDS, type TrophyId } from "@domino-poker/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createPlayerCard, type PlayerCard } from "../../lib/profile/playerCard";
+import { createPlayerCard, ownPlayerCard, type PlayerCard } from "../../lib/profile/playerCard";
 import { keyOf, PUBLIC_KEY } from "../publicKey";
 import { FULL, profileServer } from "./profileServer";
 
@@ -187,5 +187,61 @@ describe("the player's own card", () => {
     server.letGo();
     await opening;
     expect(shown(again).trophies).toEqual(["trophy.cup-champion"]);
+  });
+});
+
+describe("the player's own card, opened again", () => {
+  const again = (): PlayerCard => ownPlayerCard(PUBLIC_KEY, "token-1");
+  const wins = (card: PlayerCard): unknown => shown(card).stats;
+
+  it("is there at once as it was, and quietly becomes what the server says now", async () => {
+    const server = profileServer();
+    await opened(again());
+    const stats = { ...FULL.stats!, wins: 1129 };
+    server.profile = { ...FULL, stats };
+    const card = again();
+    const seen: string[] = [];
+    card.subscribe(() => seen.push(card.get().status));
+    const loading = card.load();
+    expect(wins(card)).toEqual(FULL.stats);
+    await loading;
+    expect(wins(card)).toEqual(stats);
+    expect(new Set(seen)).toEqual(new Set(["ready"]));
+  });
+
+  it("stays as it was when the server does not answer", async () => {
+    const server = profileServer();
+    await opened(again());
+    server.read = 500;
+    expect(wins(await opened(again()))).toEqual(FULL.stats);
+  });
+
+  it("shows nothing of the account that was signed in before", async () => {
+    profileServer();
+    await opened(again());
+    expect(ownPlayerCard(keyOf("next"), "token-2").get()).toEqual({ status: "loading" });
+    expect(again().get(), "nor when the first one comes back").toEqual({ status: "loading" });
+  });
+
+  it("does not take back a change made while it was asked for", async () => {
+    const server = profileServer();
+    const card = await opened(again());
+    const loading = card.load();
+    card.showStats(false);
+    await loading;
+    expect(server.own.publicStats).toBe(false);
+    expect(wins(card)).toBe("private");
+  });
+
+  it("still says that such a change was not saved", async () => {
+    const server = profileServer();
+    const card = await opened(again());
+    server.save = 500;
+    const loading = card.load();
+    card.showStats(false);
+    await loading;
+    expect(shown(card)).toMatchObject({ stats: FULL.stats, unsaved: true });
+    await card.load();
+    expect(shown(card).unsaved).toBe(false);
   });
 });

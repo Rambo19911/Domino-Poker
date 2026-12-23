@@ -1,10 +1,9 @@
 import process from "node:process";
 
-import { Pool } from "pg";
-
 import { loadServerConfig } from "../config.js";
 import { isPostgresDatabaseUrl } from "./index.js";
 import { runMigrations } from "./migrations.js";
+import { openPool } from "./pgPool.js";
 
 /**
  * Atsevišķs migrāciju process (`npm run migrate`). Deploy to var palaist kā
@@ -23,7 +22,7 @@ if (!isPostgresDatabaseUrl(config.databaseUrl)) {
   process.exit(0);
 }
 
-const pool = new Pool({ connectionString: config.databaseUrl });
+const pool = openPool({ connectionString: config.databaseUrl });
 try {
   const applied = await runMigrations(pool);
   if (applied.length === 0) {

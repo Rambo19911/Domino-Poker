@@ -36,6 +36,8 @@ import { OwnedContext } from "../lib/store/OwnedContext";
 import { LIGHTNING } from "../lib/slam/strike";
 import { shopTexts } from "../lib/store/texts";
 import { usePlayerStore, type UsePlayerStore } from "../lib/store/usePlayerStore";
+import { useAssetsAhead } from "../lib/preload/useAssetsAhead";
+import { useOwnCardAhead } from "../lib/profile/useOwnCardAhead";
 import { reloadGate, type Place } from "../lib/pwa/reloadGate";
 import { readSessionStorage, writeSessionStorage } from "../lib/safeStorage";
 import { UpdateContext, WhatsNewContext, type OfferWhatsNew } from "../lib/update/UpdateContext";
@@ -149,6 +151,9 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   }, [screen, refreshAuth]);
 
   const shown = shownScreen(reset.token, screen, cupStack.atCupTable, classic.shown);
+
+  useAssetsAhead(store, shown.kind === "lobby", loadGame);
+  useOwnCardAhead(auth, store.worn?.public, shown.kind === "lobby");
 
   // A new version loads the page again only where nothing of the player's is lost
   // (`reloadGate`); a dialog over the lobby holds it by itself (`Dialog`).

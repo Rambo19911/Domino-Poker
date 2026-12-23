@@ -1,3 +1,5 @@
+export const SPINNING_COIN = "/assets/coins/spinRight-32.gif";
+
 /**
  * Animēta zelta monēta (griežas) — raster GIF, aizstāj zīmēto `CoinIcon` tur, kur
  * vēlama "dzīva" monēta: bilance/profils un MP-lobby (maksas čipi, dalības maksas
@@ -11,7 +13,7 @@ export function CoinGif({ className }: { readonly className?: string }) {
   return (
     <img
       className={className}
-      src="/assets/coins/spinRight-32.gif"
+      src={SPINNING_COIN}
       alt=""
       aria-hidden="true"
       draggable={false}

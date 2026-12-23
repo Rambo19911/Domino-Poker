@@ -1,0 +1,65 @@
+import { AVATAR_IDS, avatarFilePath, RANKED_BADGE_LIMIT, rankToBadge, STICKER_PACKS, TROPHY_IDS, type PublicLoadout, type SeasonId } from "@domino-poker/shared";
+
+import { SPINNING_COIN } from "../../components/CoinGif";
+import { WINNER_GIFS } from "../../components/WinnerGif";
+import { effectFiles, TABLE_SOUNDS } from "../audio/effectFiles";
+import { BOSS_FACES } from "../boss/bosses";
+import { badgeAssetPath } from "../leaderboard/badgeAsset";
+import { POT_CHEST_TIERS } from "../mp/potChest";
+import { artPath, artPathsOf, cardPicture, clubScenePath, COIN_PICTURE, SMALL_FRAME_PATHS, stickerPath, tabArtPath, themeArt } from "../store/shopArt";
+import { onShow, SHOP_ITEMS, SHOP_TABS } from "../store/shopTabs";
+
+/** Whose browser it is, as far as it decides what they will see next. */
+export interface Viewer {
+  /** What the player wears; a guest wears nothing. */
+  readonly worn: PublicLoadout;
+  /** The sound pack they wear. */
+  readonly sound: string | undefined;
+  readonly season: SeasonId | undefined;
+  /** What the stylesheet draws at the tables (`drawnPictures`). */
+  readonly drawn: readonly string[];
+}
+
+/**
+ * The pictures and sounds a player in the lobby is likely to meet next, the nearest first.
+ * Every address comes from where the screens take it, so something new is in here by itself.
+ *
+ * Left out on purpose: the slots (5 MB for one game, which shows its own loading), the music
+ * (2 MB, and it plays while it loads), the other themes' moving backgrounds (up to 0.3 MB
+ * each, seen only by who puts one on) and what only a cup's final shows.
+ */
+export function assetsAhead({ worn, sound, season, drawn }: Viewer): readonly string[] {
+  const wornPictures = Object.values(worn).flatMap((id) => (id === undefined ? [] : (artPath(id) ?? [])));
+  const onSale = onShow(SHOP_ITEMS, { season, owned: null, pickedId: undefined });
+  const badges = Array.from({ length: RANKED_BADGE_LIMIT }, (_, place) => rankToBadge(place + 1)).flatMap((badge) => (badge === null ? [] : badgeAssetPath(badge)));
+  const files = effectFiles(sound);
+  const paths = [
+    // A table: its cloth, the player's own things, and what the others may wear.
+    ...drawn,
+    ...wornPictures,
+    ...AVATAR_IDS.map(avatarFilePath),
+    ...SMALL_FRAME_PATHS,
+    ...artPathsOf("back"),
+    ...POT_CHEST_TIERS.map(({ src }) => src),
+    ...WINNER_GIFS,
+    // The player's card and the leaderboard.
+    ...TROPHY_IDS.flatMap((id) => artPath(id) ?? []),
+    ...badges,
+    // The store, tab by tab.
+    SPINNING_COIN,
+    COIN_PICTURE,
+    ...SHOP_TABS.map(({ id }) => tabArtPath(id)),
+    ...(season === undefined ? [] : [clubScenePath(season)]),
+    ...SHOP_TABS.flatMap(({ sections }) => sections.flatMap(({ kind }) => onSale.filter((item) => item.kind === kind).flatMap((item) => cardPicture(kind, item)?.src ?? []))),
+    ...onSale.filter((item) => item.kind === "theme").map((item) => themeArt(item.id).table.src),
+    // The Boss Arena.
+    ...artPathsOf("boss"),
+    ...Object.values(BOSS_FACES),
+    ...artPathsOf("ticket"),
+    // What players send each other.
+    ...Object.values(STICKER_PACKS).flat().map(stickerPath),
+    ...artPathsOf("gift"),
+    ...TABLE_SOUNDS.flatMap((name) => files[name])
+  ];
+  return [...new Set(paths)];
+}
