@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fetchClassicLeaderboard, fetchClassicStats } from "../../lib/classic/standingsApi";
+import { PUBLIC_KEY } from "../publicKey";
 
 /**
  * Classic Domino's leaderboard and a person's statistics, read over HTTP. What
@@ -8,7 +9,7 @@ import { fetchClassicLeaderboard, fetchClassicStats } from "../../lib/classic/st
  * schema's is a failed read, never numbers on the screen.
  */
 
-const row = { rank: 1, displayName: "Anna", avatar: "avatar-03", games: 12, wins: 9, winRate: 0.75 };
+const row = { rank: 1, publicKey: PUBLIC_KEY, displayName: "Anna", avatar: "avatar-03", games: 12, wins: 9, winRate: 0.75 };
 const stats = { games: 14, wins: 5, winRate: 5 / 14, points: 2310, roundsWon: 41, places: [5, 4, 2, 1], rated: { games: 6, wins: 3 } };
 
 function answers(status: number, body: unknown) {
@@ -61,10 +62,11 @@ describe("the leaderboard's read", () => {
 });
 
 describe("a person's statistics read", () => {
-  it("asks for the account by its id and gives its numbers", async () => {
+  it("asks for the signed-in account's own, by its sign-in alone, and gives its numbers", async () => {
     const fetched = answers(200, stats);
-    expect(await fetchClassicStats("u/1 a")).toEqual({ kind: "ready", data: stats });
-    expect(String(fetched.mock.calls[0]?.[0])).toMatch(/\/classic\/stats\/u%2F1%20a$/u);
+    expect(await fetchClassicStats("token-1")).toEqual({ kind: "ready", data: stats });
+    expect(String(fetched.mock.calls[0]?.[0])).toMatch(/\/classic\/stats\/me$/u);
+    expect(fetched.mock.calls[0]?.[1]?.headers).toMatchObject({ authorization: "Bearer token-1" });
   });
 
   it.each([
@@ -73,11 +75,11 @@ describe("a person's statistics read", () => {
     ["a number missing", { ...stats, points: undefined }]
   ])("fails on %s", async (_, body) => {
     answers(200, body);
-    expect(await fetchClassicStats("u1")).toEqual({ kind: "failed" });
+    expect(await fetchClassicStats("token-1")).toEqual({ kind: "failed" });
   });
 
   it("fails for an account the server does not know", async () => {
     answers(404, { error: "not_found" });
-    expect(await fetchClassicStats("u1")).toEqual({ kind: "failed" });
+    expect(await fetchClassicStats("token-1")).toEqual({ kind: "failed" });
   });
 });

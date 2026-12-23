@@ -105,7 +105,7 @@ describe("the lobby", () => {
     expect(sent()).toContainEqual({ type: "CLASSIC_LIST_SUBSCRIBE" });
     emit(listFrame([]));
     expect(screen.getByText("No rooms yet")).toBeTruthy();
-    emit(listFrame([summary(), summary({ id: "room-2", owner: { name: "Ben", avatar: null }, entryFee: 50, seats: [human("Ben"), bot, free, free] })]));
+    emit(listFrame([summary(), summary({ id: "room-2", owner: { name: "Ben", avatar: null, publicKey: null }, entryFee: 50, seats: [human("Ben"), bot, free, free] })]));
     const row = screen.getByRole("listitem", { name: "Ben's room" });
     expect(within(row).getByText("50 coins")).toBeTruthy();
     expect(within(row).getByText("AI 2")).toBeTruthy();
@@ -441,7 +441,7 @@ describe("the frames the players wear", () => {
 
   it("are rings of their colour in the rooms' list, on the owner and on the seat, which keeps its (A)", () => {
     const { emit } = mount();
-    emit(listFrame([summary({ owner: { name: "Ben", avatar: "avatar-02", loadout: GOLD }, state: "PLAYING", seats: [human("Ben", { avatar: "avatar-02", loadout: GOLD, away: true }), human("Anna"), bot, bot] })]));
+    emit(listFrame([summary({ owner: { name: "Ben", avatar: "avatar-02", publicKey: null, loadout: GOLD }, state: "PLAYING", seats: [human("Ben", { avatar: "avatar-02", loadout: GOLD, away: true }), human("Anna"), bot, bot] })]));
     const row = screen.getByRole("listitem", { name: "Ben's room" });
     expect([...row.querySelectorAll<HTMLElement>(".classicRoomOwnerPic, .classicLobbySeatCircle")].map((circle) => circle.style.borderColor)).toEqual(["#e5b949", "#e5b949", "", "", ""]);
     expect(within(row).getByLabelText(/Ben/u).textContent).toBe("A");

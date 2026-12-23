@@ -9,6 +9,7 @@
  * The `MasterSeed` is told of a cup that is over and of no other: `Cup` has no
  * seed to leak, and only an `OverCup` can carry one into this file.
  */
+import type { PublicKey } from "../avatarCatalog.js";
 import { actionsFor, FEE_HELD_STATES, visibleEntry, type CupActions, type Entry, type EntryPayment } from "./entry.js";
 import type { Cup, CupCancelReason, CupState } from "./lifecycle.js";
 import { prizePool, prizes } from "./payout.js";
@@ -66,9 +67,10 @@ export interface AccountInCup {
   readonly prize: number | undefined;
 }
 
-/** One place of a final that was paid: the name frozen at the cup's start, and the prize the ledger holds. */
+/** One place of a final that was paid: who holds it, the name frozen at the cup's start, and the prize the ledger holds. */
 export interface CupPlace {
   readonly place: number;
+  readonly publicKey: PublicKey;
   readonly name: string;
   readonly prize: number;
 }

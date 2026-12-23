@@ -8,6 +8,7 @@
  */
 import type { PlayerSnapshot, PublicSnapshot } from "@domino-poker/core/multiplayer";
 
+import type { PublicKey } from "../avatarCatalog.js";
 import type { PublicLoadout } from "../loadout.js";
 import type { Control, Presence, SeatControl } from "./control.js";
 import type { FillerSeat, KeyedPlayer, SeatNo, UserSeat } from "./draw.js";
@@ -27,11 +28,10 @@ export interface TableKey {
 
 /**
  * A seat while the match is played. A person's seat has a name frozen at the
- * draw, the account's avatar key (a preset id, or `custom:<userId>:<version>`
- * for an uploaded picture: the key the multiplayer seats carry), control,
+ * draw, the account's avatar as others are told it (`publicAvatarKey`), control,
  * presence and what the person wears, once that is known; a bot's seat has none
- * of them. The look is only shown: nothing of it is in a result. The public key
- * is only for the tie key: no view shows it.
+ * of them. The look is only shown: nothing of it is in a result. The account's
+ * id is the server's own: a view shows its public key in place of it.
  */
 export type SeatAtTable =
   | (UserSeat & KeyedPlayer & {
@@ -100,7 +100,8 @@ interface SeatAtPlay {
 }
 
 export type SeatView =
-  | (UserSeat & {
+  | (Omit<UserSeat, "userId"> & {
+      readonly publicKey: PublicKey;
       readonly displayName: string;
       readonly avatar: string;
       readonly loadout?: PublicLoadout | undefined;
@@ -214,7 +215,7 @@ export function publicTableView(
       ? {
           kind: "user",
           seat: seat.seat,
-          userId: seat.userId,
+          publicKey: seat.publicKey,
           displayName: seat.displayName,
           avatar: seat.avatar,
           ...(seat.loadout !== undefined ? { loadout: seat.loadout } : {}),

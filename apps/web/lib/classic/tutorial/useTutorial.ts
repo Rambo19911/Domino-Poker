@@ -63,6 +63,7 @@ function useExperience(player: TutorialPlayer | null): Experience {
   const [waited, setWaited] = useState(false);
   const asked = player !== null && player.kind !== "guest";
   const account = player?.kind === "account" ? player.id : null;
+  const token = player?.kind === "account" ? player.token : null;
 
   useEffect(() => {
     if (!asked) return undefined;
@@ -73,8 +74,8 @@ function useExperience(player: TutorialPlayer | null): Experience {
   // An answer is kept with the account it is of, so one that comes after the account has changed tells nothing of the new one.
   useEffect(() => {
     if (account === null) return;
-    void fetchClassicStats(account).then((read) => setAnswer({ of: account, played: playedBefore(read) }));
-  }, [account]);
+    void fetchClassicStats(token ?? undefined).then((read) => setAnswer({ of: account, played: playedBefore(read) }));
+  }, [account, token]);
 
   return player === null ? "new" : experienceOf(player, answer, waited);
 }

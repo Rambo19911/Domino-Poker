@@ -18,7 +18,7 @@ export const bot = { kind: "bot" } as const;
 /** The bot that played on for someone who left the match (J9). */
 export const leaverBot = { kind: "leaverBot" } as const;
 export const human = (name: string, more: Partial<{ avatar: string | null; pending: boolean; away: boolean; loadout: PublicLoadout }> = {}) =>
-  ({ kind: "human", name, avatar: null, pending: false, away: false, ...more }) as const;
+  ({ kind: "human", name, avatar: null, publicKey: null, pending: false, away: false, ...more }) as const;
 
 export function roomView(more: Partial<RoomView> = {}): RoomView {
   return {
@@ -38,7 +38,7 @@ export function roomFrame(more: Partial<RoomView> = {}, you: Seat | null = 0, se
 }
 
 export function summary(more: Partial<classic.ClassicRoomSummary> = {}): classic.ClassicRoomSummary {
-  return { id: ROOM, owner: { name: "Anna", avatar: null }, target: 100, entryFee: 0, state: "WAITING", seats: [human("Anna"), free, free, free], ...more };
+  return { id: ROOM, owner: { name: "Anna", avatar: null, publicKey: null }, target: 100, entryFee: 0, state: "WAITING", seats: [human("Anna"), free, free, free], ...more };
 }
 
 export function listFrame(rooms: readonly classic.ClassicRoomSummary[], serverNow = 10_000): Frame {

@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 
 import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
 
+import type { AuthService } from "../auth/AuthService.js";
 import type { ClassicMode } from "../config.js";
 import { failureKind } from "../cup/failureKind.js";
 import { startWakeLoop } from "../cup/wakeLoop.js";
@@ -11,14 +12,13 @@ import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js"
 import type { LightningOwners } from "../store/lightning.js";
 import type { ListLooks } from "../store/LoadoutService.js";
 import type { WalletService } from "../wallet/WalletService.js";
-import type { Person } from "./classicAudience.js";
+import type { Person, ShownOf } from "./classicAudience.js";
 import { classicGateway } from "./classicGateway.js";
 import { LedgerMoney } from "./classicMoney.js";
 import { reconcileClassic } from "./classicReconcile.js";
 import { createClassicHandler, type ClassicHandler } from "./classicRoutes.js";
 import { ClassicRooms } from "./ClassicRooms.js";
 import { ClassicTables } from "./ClassicTables.js";
-import type { Profile } from "./classicView.js";
 import { PostgresClassicStore } from "./PostgresClassicStore.js";
 
 /**
@@ -38,7 +38,7 @@ export const RECONCILE_INTERVAL_MS = 60_000;
 export interface ClassicModule {
   readonly extension: GatewayExtension;
   readonly rooms: ClassicRooms;
-  /** `GET /classic/leaderboard` and `GET /classic/stats/:userId`. */
+  /** `GET /classic/leaderboard` and `GET /classic/stats/me`. */
   readonly handler: ClassicHandler;
   /** Closes every room for maintenance with a full refund, stops the loop and closes the database connections. */
   stop(): Promise<void>;
@@ -47,6 +47,8 @@ export interface ClassicModule {
 export interface MountClassicOptions {
   readonly mode: ClassicMode;
   readonly databaseUrl: string;
+  /** Whose statistics are asked for: `GET /classic/stats/me`. */
+  readonly auth: AuthService | undefined;
   readonly wallet: WalletService | undefined;
   readonly clock: Clock;
   readonly createScheduler: () => TurnTimerScheduler;
@@ -60,8 +62,8 @@ export interface MountClassicOptions {
   readonly mayStartGame: () => boolean;
   /** A match started or is over. */
   readonly matchChanged: () => void;
-  /** What others are shown for the connection's person besides the name; a guest has no avatar and wears nothing. */
-  readonly profileOf: (link: ExtensionLink) => Omit<Profile, "name">;
+  /** What others are shown for the connection's person besides the name and the key; a guest has no avatar and wears nothing. */
+  readonly profileOf: (link: ExtensionLink) => ShownOf;
   /** What the people on the leaderboard wear; without it no row says. */
   readonly listLooks?: ListLooks | undefined;
   /** Who plays with Lightning; without it nobody does. */
@@ -80,8 +82,8 @@ export function mountClassic(options: MountClassicOptions): ClassicModule | unde
   if (options.mode === "off") {
     return undefined;
   }
-  const { wallet } = options;
-  if (!isPostgresDatabaseUrl(options.databaseUrl) || wallet === undefined) {
+  const { auth, wallet } = options;
+  if (!isPostgresDatabaseUrl(options.databaseUrl) || auth === undefined || wallet === undefined) {
     throw new Error("CLASSIC_MODE=on needs a PostgreSQL DATABASE_URL: Classic Domino has no SQLite store.");
   }
   const log = options.log ?? ((line: string) => console.error(line));
@@ -121,7 +123,7 @@ export function mountClassic(options: MountClassicOptions): ClassicModule | unde
   return {
     rooms,
     extension: classicGateway(rooms, { clock, profileOf: options.profileOf }),
-    handler: createClassicHandler({ standings: store, webOrigins: options.webOrigins, clock, dev: options.dev, trustProxy: options.trustProxy }),
+    handler: createClassicHandler({ auth, standings: store, webOrigins: options.webOrigins, clock, dev: options.dev, trustProxy: options.trustProxy }),
     stop: async () => {
       await rooms.stop();
       await loop.stop();

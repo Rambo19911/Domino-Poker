@@ -1,10 +1,11 @@
-import { classic } from "@domino-poker/shared";
+import { classic, parsePublicKey, publicAvatarKey } from "@domino-poker/shared";
 import { afterEach, expect, it, vi } from "vitest";
 
 import type { MatchRecord } from "../../src/classic/ClassicStore.js";
 import { LEADERBOARD_SQL, PostgresClassicStore } from "../../src/classic/PostgresClassicStore.js";
 import { describeIfPostgres } from "../cup/pgSchema.js";
 import { openBook, type Book } from "./pgBook.js";
+import { publicKeyOf } from "../cup/keys.js";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -58,7 +59,7 @@ describeIfPostgres("Classic leaderboard and statistics (PostgreSQL)", () => {
 
     expect(names(board)).toEqual(["half_more", "half_early", "half", "third", "zero"]);
     expect(board.map((entry) => entry.rank)).toEqual([1, 2, 3, 4, 5]);
-    expect(board[0]).toEqual({ rank: 1, displayName: "half_more", avatar: "avatar-01", games: 20, wins: 10, winRate: 0.5 });
+    expect(board[0]).toEqual({ rank: 1, publicKey: expect.stringMatching(/^[0-9a-f]{32}$/u), displayName: "half_more", avatar: "avatar-01", games: 20, wins: 10, winRate: 0.5 });
     expect(board[3]).toMatchObject({ games: 12, wins: 4, winRate: 4 / 12 });
     expect(board[4]).toMatchObject({ games: 30, wins: 0, winRate: 0 });
     expect(classic.classicLeaderboardSchema.parse(board)).toEqual(board);
@@ -80,14 +81,14 @@ describeIfPostgres("Classic leaderboard and statistics (PostgreSQL)", () => {
     expect(names(await book.store.leaderboard(10))).toEqual(["k", "m", "z"]);
   });
 
-  it("shows the name and the avatar a seat shows: an uploaded picture as custom:<id>:<version>; a deleted account is gone", async () => {
+  it("shows the name and the avatar a seat shows: an uploaded picture by the account's public key; a deleted account is gone", async () => {
     book = await openBook("classic_board_identity", ["pic", "gone"]);
-    await book.schema.sql.query(`UPDATE users SET username = 'Pic Owner', avatar = 'custom', updated_at = 4242 WHERE id = 'pic'`);
+    await book.schema.sql.query(`UPDATE users SET username = 'Pic Owner', avatar = 'custom', updated_at = 4242, public_key = $1 WHERE id = 'pic'`, [publicKeyOf("pic")]);
     await seed(book, "pic", { ratedGames: 10, ratedWins: 1, lastWinAt: 3 });
     await seed(book, "gone", { ratedGames: 10, ratedWins: 9, lastWinAt: 3 });
     expect(await book.storage.hardDeleteUser("gone")).toBe("deleted");
 
-    expect(await book.store.leaderboard(10)).toEqual([{ rank: 1, displayName: "Pic Owner", avatar: "custom:pic:4242", games: 10, wins: 1, winRate: 0.1 }]);
+    expect(await book.store.leaderboard(10)).toEqual([{ rank: 1, publicKey: publicKeyOf("pic"), displayName: "Pic Owner", avatar: publicAvatarKey(publicKeyOf("pic"), "custom", 4242), games: 10, wins: 1, winRate: 0.1 }]);
     expect(await book.store.stats("gone")).toBeUndefined();
   });
 
@@ -121,7 +122,10 @@ describeIfPostgres("Classic leaderboard and statistics (PostgreSQL)", () => {
     await book.money.settle({ matchId, paid: [], forfeited: [], payouts: [], burned: 0, record: ratedRecord() });
 
     const board = await book.store.leaderboard(10);
-    expect(board[0]).toEqual({ rank: 1, displayName: "ben", avatar: "avatar-01", games: MIN, wins: 1, winRate: 1 / MIN });
+    // The account was made without a key: the board gave it one.
+    const [ben] = (await book.schema.sql.query<{ public_key: string }>(`SELECT public_key FROM users WHERE id = 'ben'`)).rows;
+    expect(parsePublicKey(ben!.public_key)).not.toBeNull();
+    expect(board[0]).toEqual({ rank: 1, publicKey: ben!.public_key, displayName: "ben", avatar: "avatar-01", games: MIN, wins: 1, winRate: 1 / MIN });
     expect(names(board).slice(1).sort()).toEqual(["ann", "cid", "dan"]);
   });
 

@@ -14,10 +14,11 @@ import { TrophyIcon } from "../LeaderboardDialog";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
 
-/** The signed-in player who looks at the table: their account, for their own numbers, and their name on it. */
+/** The signed-in player who looks at the table: their account and its sign-in, for their own numbers, and their name on it. */
 export interface BoardViewer {
   readonly id: string;
   readonly name: string;
+  readonly getToken: () => string | undefined;
 }
 
 type Board =
@@ -26,19 +27,21 @@ type Board =
   | { readonly status: "ready"; readonly entries: readonly classic.ClassicLeaderboardEntry[]; readonly stats: classic.ClassicStats | null };
 
 /** The table and the viewer's own numbers, read anew for each viewer and each retry. */
-function useBoard(viewerId: string | undefined): { readonly board: Board; readonly retry: () => void } {
+function useBoard(viewer: BoardViewer | null): { readonly board: Board; readonly retry: () => void } {
   const [board, setBoard] = useState<Board>({ status: "loading" });
   const [tries, setTries] = useState(0);
+  const viewerId = viewer?.id;
+  const getToken = viewer?.getToken;
   useEffect(() => {
     let cancelled = false;
     setBoard({ status: "loading" });
-    void Promise.all([fetchClassicLeaderboard(), viewerId === undefined ? null : fetchClassicStats(viewerId)]).then(([table, own]) => {
+    void Promise.all([fetchClassicLeaderboard(), getToken === undefined ? null : fetchClassicStats(getToken())]).then(([table, own]) => {
       if (!cancelled) setBoard(boardOf(table, own));
     });
     return () => {
       cancelled = true;
     };
-  }, [viewerId, tries]);
+  }, [viewerId, getToken, tries]);
   return { board, retry: () => setTries((count) => count + 1) };
 }
 
@@ -68,7 +71,7 @@ export function ClassicLeaderboardDialog({
   readonly onClose: () => void;
 }) {
   const ct = classicTexts(locale);
-  const { board, retry } = useBoard(viewer?.id);
+  const { board, retry } = useBoard(viewer);
   const ready = board.status === "ready" ? board : null;
   const view = leaderboardView(ready?.entries ?? [], viewer === null || ready === null ? null : { name: viewer.name, stats: ready.stats }, ct);
 

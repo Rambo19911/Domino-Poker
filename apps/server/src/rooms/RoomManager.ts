@@ -580,6 +580,7 @@ export class RoomManager {
           ...played,
           displayId: profile.username,
           avatar: profile.avatar,
+          publicKey: profile.publicKey,
           title: profile.title,
           ...(rankBadge !== undefined ? { rankBadge } : {}),
           ...(profile.loadout !== undefined ? { loadout: profile.loadout } : {})

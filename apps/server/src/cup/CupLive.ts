@@ -38,12 +38,18 @@ export const TICK_MS = 1_000;
 const REQUEST_BURST = 5;
 const REQUEST_REFILL_MS = 200;
 
+/** A row of the champions list and the account it is of, which goes to nobody. */
+export interface ChampionFact {
+  readonly userId: string;
+  readonly row: cup.ChampionRow;
+}
+
 /** The rows the topics are made of. */
 export interface CupLiveRows {
   played(): Promise<cup.PlayedFacts | undefined>;
   balances(userIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
   players(query: PlayersQuery): Promise<PlayersPage>;
-  champions(limit: number): Promise<readonly cup.ChampionRow[]>;
+  champions(limit: number): Promise<readonly ChampionFact[]>;
 }
 
 export interface CupLiveDeps {
@@ -110,7 +116,7 @@ export class CupLive {
   private readonly mine = new Map<string, Mine>();
   /** Snapshots made this tick, by topic: one frame for every connection that is sent it. */
   private readonly snapshots = new Map<cup.SharedTopic, string>();
-  private champions: { readonly key: string; readonly rows: readonly cup.ChampionRow[] } | undefined;
+  private champions: { readonly key: string; readonly rows: readonly ChampionFact[] } | undefined;
   private lastId: string | undefined;
   private ticking = false;
   private scheduled = false;
@@ -387,7 +393,7 @@ export class CupLive {
       this.champions = { key, rows: await this.deps.rows.champions(cup.CHAMPIONS_LIMIT) };
     }
     const { rows } = this.champions;
-    const looks = await this.deps.listLooks?.(rows.map((row) => row.u));
-    return rows.map((row) => ({ ...row, loadout: looks?.get(row.u) }));
+    const looks = await this.deps.listLooks?.(rows.map(({ userId }) => userId));
+    return rows.map(({ userId, row }) => ({ ...row, loadout: looks?.get(userId) }));
   }
 }

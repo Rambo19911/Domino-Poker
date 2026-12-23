@@ -1,8 +1,7 @@
-import { avatarKey, cup } from "@domino-poker/shared";
+import { cup, publicAvatarKey } from "@domino-poker/shared";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
-import { storedPublicKey } from "../storage/publicKey.js";
 import {
   CupInvariantError,
   type ClaimedTable,
@@ -15,7 +14,7 @@ import {
   type TableToOpen
 } from "./CupPlayStore.js";
 import { attemptOf, CUP_LEDGER_SQL } from "./cupLedger.js";
-import { CUP_COLUMNS, cupRow, integer } from "./cupRows.js";
+import { CUP_COLUMNS, cupRow, integer, publicKeyColumn } from "./cupRows.js";
 
 /**
  * `CupPlayStore` in PostgreSQL, on the pool of the cup's other store. Rows are
@@ -53,11 +52,8 @@ const leaseRow = z.object({ held: z.boolean(), owner: z.string().nullable(), ali
 const claimedRow = z.object({ deal_attempt: integer, state_json: z.string().nullable(), lightning_seats: z.array(seatNo).nullable() });
 const writtenRow = z.object({ written: z.boolean() });
 
-/** An account's key as it is read after `GIVE_KEYS_SQL`: never missing. */
-const publicKey = z.string().transform(storedPublicKey);
-
 const startEntryRow = z
-  .object({ user_id: z.string(), public_key: publicKey, state: z.enum(["registered", "checked_in"]), username: z.string().min(1) })
+  .object({ user_id: z.string(), public_key: publicKeyColumn, state: z.enum(["registered", "checked_in"]), username: z.string().min(1) })
   .transform((row): cup.StartEntry => ({ userId: row.user_id, publicKey: row.public_key, state: row.state, name: row.username }));
 
 const seatRow = z
@@ -68,7 +64,7 @@ const seatRow = z
     exact_bids: integer,
     last_round_points: integer
   })
-  .and(z.union([z.object({ user_id: z.null() }), z.object({ user_id: z.string(), public_key: publicKey })]))
+  .and(z.union([z.object({ user_id: z.null() }), z.object({ user_id: z.string(), public_key: publicKeyColumn })]))
   .transform(
     (row): cup.SeatRow => ({
       tableNo: row.table_no,
@@ -100,7 +96,7 @@ const openRow = stageColumns.extend({
   display_name: z.string().nullable(),
   avatar: z.string().nullable(),
   avatar_version: integer.nullable(),
-  public_key: publicKey.nullable()
+  public_key: publicKeyColumn.nullable()
 });
 type OpenRow = z.infer<typeof openRow>;
 
@@ -583,7 +579,11 @@ function tableToOpen(cupId: string, stage: number, rows: readonly OpenRow[]): Ta
     dealAttempt,
     displayNames: Object.fromEntries(rows.flatMap((row) => (row.user_id !== null && row.display_name !== null ? [[row.user_id, row.display_name]] : []))),
     avatars: Object.fromEntries(
-      rows.flatMap((row) => (row.user_id !== null && row.avatar !== null && row.avatar_version !== null ? [[row.user_id, avatarKey(row.user_id, row.avatar, row.avatar_version)]] : []))
+      rows.flatMap((row) =>
+        row.user_id !== null && row.public_key !== null && row.avatar !== null && row.avatar_version !== null
+          ? [[row.user_id, publicAvatarKey(row.public_key, row.avatar, row.avatar_version)]]
+          : []
+      )
     ),
     publicKeys: Object.fromEntries(rows.flatMap((row) => (row.user_id !== null && row.public_key !== null ? [[row.user_id, row.public_key]] : [])))
   };

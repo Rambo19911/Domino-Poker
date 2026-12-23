@@ -298,18 +298,23 @@ describe("tableResultView: the result a table's accounts are shown", () => {
   const result = matchResult({ key: KEY, seats: SEATS, masterSeed: SEED, rounds: ROUNDS });
 
   it("lists the seats best first with the places of people; a bot is listed and holds no place", () => {
-    expect(tableResultView(result)).toEqual({
+    expect(tableResultView(result, SEATS)).toEqual({
       ranking: [
         { kind: "filler", seat: 3, points: 55, exactBids: 0, lastRoundPoints: 55 },
-        { kind: "user", seat: 0, userId: "ann", place: 1, points: 30, exactBids: 1, lastRoundPoints: 30 },
-        { kind: "user", seat: 1, userId: "ben", place: 2, points: 15, exactBids: 0, lastRoundPoints: 15 },
-        { kind: "user", seat: 2, userId: "cid", place: 3, points: 0, exactBids: 1, lastRoundPoints: 0 }
+        { kind: "user", seat: 0, publicKey: keyOf("ann"), place: 1, points: 30, exactBids: 1, lastRoundPoints: 30 },
+        { kind: "user", seat: 1, publicKey: keyOf("ben"), place: 2, points: 15, exactBids: 0, lastRoundPoints: 15 },
+        { kind: "user", seat: 2, publicKey: keyOf("cid"), place: 3, points: 0, exactBids: 1, lastRoundPoints: 0 }
       ]
     });
   });
 
+  it("cannot be made for seats that have a bot where the result has a person", () => {
+    const [, ...rest] = SEATS;
+    expect(() => tableResultView(result, [{ kind: "filler" }, ...rest])).toThrow("seat 0");
+  });
+
   it("carries nothing drawn from the cup's seed", () => {
-    const shown = JSON.stringify(tableResultView(result));
+    const shown = JSON.stringify(tableResultView(result, SEATS));
 
     expect(JSON.stringify(result)).toContain("tieKey");
     expect(shown).not.toContain("tieKey");
@@ -321,13 +326,13 @@ describe("tableResultView: the result a table's accounts are shown", () => {
   });
 
   it("rides in the table message once the match is over", () => {
-    const message = overTheWire({ ...seatMessage(), result: tableResultView(result) });
+    const message = overTheWire({ ...seatMessage(), result: tableResultView(result, SEATS) });
 
     expect(tableServerMessageSchema.parse(message)).toEqual(message);
   });
 
   it("a place is counted from 1", () => {
-    const shown = tableResultView(result);
+    const shown = tableResultView(result, SEATS);
     const withPlace = (place: number): unknown => ({
       ...seatMessage(),
       result: { ranking: shown.ranking.map((ranked) => (ranked.kind === "user" && ranked.place === 1 ? { ...ranked, place } : ranked)) }
@@ -435,6 +440,14 @@ describe("what a connection that watches is sent", () => {
     expect(tableServerMessageSchema.safeParse({ ...message, view: { ...message.view, seats: [bare, ...rest] } }).success).toBe(false);
   });
 
+  it("tells a person by their public key: an account id in its place is refused", () => {
+    const message = overTheWire(publicMessage()) as PublicTableMessage;
+    expect(message.view.seats.map((at) => (at.kind === "user" ? at.publicKey : null))).toEqual([keyOf("ann"), keyOf("ben"), keyOf("cid"), null]);
+    const [first, ...rest] = message.view.seats;
+    const byId = { ...first, publicKey: "01234567-89ab-4def-8123-456789abcdef" };
+    expect(tableServerMessageSchema.safeParse({ ...message, view: { ...message.view, seats: [byId, ...rest] } }).success).toBe(false);
+  });
+
   it("has no place for a hand: one that carries a viewer's part is not a public message at all", () => {
     const message = overTheWire(publicMessage()) as PublicTableMessage;
     const seat = overTheWire(seatMessage()) as SeatTableMessage;
@@ -467,7 +480,7 @@ describe("what a connection that watches is sent", () => {
   });
 
   it("carries the result once the match is over, and must have a view and a version", () => {
-    const result = tableResultView(matchResult({ key: KEY, seats: SEATS, masterSeed: SEED, rounds: ROUNDS }));
+    const result = tableResultView(matchResult({ key: KEY, seats: SEATS, masterSeed: SEED, rounds: ROUNDS }), SEATS);
     const over = overTheWire({ ...publicMessage(), result });
     const { view: _view, ...withoutView } = publicMessage();
     const { v: _v, ...withoutVersion } = publicMessage();
@@ -479,7 +492,7 @@ describe("what a connection that watches is sent", () => {
   });
 
   it("its result and its hints are a seat's, to the field: a seed planted in the result is dropped, and a hint that is not one is refused", () => {
-    const result = tableResultView(matchResult({ key: KEY, seats: SEATS, masterSeed: SEED, rounds: ROUNDS }));
+    const result = tableResultView(matchResult({ key: KEY, seats: SEATS, masterSeed: SEED, rounds: ROUNDS }), SEATS);
     const over = overTheWire({ ...publicMessage(), result }) as PublicTableMessage;
 
     expect(tableServerMessageSchema.parse({ ...over, result: { ...over.result, masterSeed: "00ff", tieKeys: ["ab"] } })).toEqual(over);
@@ -499,8 +512,8 @@ describe("what a connection that watches is sent", () => {
 });
 
 describe("a line of a table's chat", () => {
-  const bySeat: TableChatMessage = { id: "m1", at: 2_500, text: "gl", author: { role: "seat", userId: "ann", name: "Ann", seat: 0 } };
-  const byWatcher: TableChatMessage = { id: "m2", at: 2_600, text: "go Ann", author: { role: "spectator", userId: "eve", name: "eve" } };
+  const bySeat: TableChatMessage = { id: "m1", at: 2_500, text: "gl", author: { role: "seat", publicKey: keyOf("ann"), name: "Ann", seat: 0 } };
+  const byWatcher: TableChatMessage = { id: "m2", at: 2_600, text: "go Ann", author: { role: "spectator", publicKey: keyOf("eve"), name: "eve" } };
 
   it("carries an id, the time, the text and its author with a role; a seat's line says which seat", () => {
     const one = { type: "CUP_TABLE_CHAT_MESSAGE", ...KEY, message: bySeat } as const;
@@ -512,11 +525,11 @@ describe("a line of a table's chat", () => {
   });
 
   it.each<[string, unknown]>([
-    ["a seat's line without its seat", { ...bySeat, author: { role: "seat", userId: "ann", name: "Ann" } }],
+    ["a seat's line without its seat", { ...bySeat, author: { role: "seat", publicKey: keyOf("ann"), name: "Ann" } }],
     ["a seat that is not at a table of four", { ...bySeat, author: { ...bySeat.author, seat: 4 } }],
     ["a role the chat does not know", { ...byWatcher, author: { ...byWatcher.author, role: "admin" } }],
     ["an author without an account", { ...byWatcher, author: { role: "spectator", name: "eve" } }],
-    ["an author without a name", { ...byWatcher, author: { role: "spectator", userId: "eve" } }],
+    ["an author without a name", { ...byWatcher, author: { role: "spectator", publicKey: keyOf("eve") } }],
     ["a line without text", { ...byWatcher, text: undefined }],
     ["a text that is not a string", { ...byWatcher, text: { side1: 1, side2: 2 } }],
     ["a line without its time", { ...byWatcher, at: undefined }],

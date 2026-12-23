@@ -214,7 +214,7 @@ async function signIn(page: Page, games: number, answer: Promise<void> = Promise
           body: JSON.stringify({ user: { id: "tutorial-e2e", username: "Marta", avatar: "avatar-01" }, stats: { wins: 0, losses: 0, gamesPlayed: 0 }, rankBadge: null, balance: 1_000, language: "en" })
         });
       }
-      if (path === "/classic/stats/tutorial-e2e") {
+      if (path === "/classic/stats/me") {
         asked += 1;
         await answer;
         const wins = Math.min(games, 1);

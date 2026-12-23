@@ -11,6 +11,7 @@ import { CoreMessageRouter } from "../../src/net/messageRouter.js";
 import { WebSocketGateway, type MessageBudget } from "../../src/net/WebSocketGateway.js";
 import { RoomManager } from "../../src/rooms/RoomManager.js";
 import { FakeClock } from "./fakeClock.js";
+import { publicKeyOf } from "./keys.js";
 import { inputOf, PACE, type TableOptions, type Tile } from "./tableWorld.js";
 
 /**
@@ -315,7 +316,7 @@ export class NetWorld {
       router: new CoreMessageRouter({ rooms: new RoomManager({ clock, displayIds }), chat: new LobbyChat({ clock }) }),
       resolveAuth: async (token) =>
         token.startsWith("token-of-")
-          ? { userId: token.slice(9), username: this.usernames.get(token.slice(9)) ?? token.slice(9), avatar: "avatar-01", title: "student" }
+          ? { userId: token.slice(9), publicKey: publicKeyOf(token.slice(9)), username: this.usernames.get(token.slice(9)) ?? token.slice(9), avatar: "avatar-01", title: "student" }
           : undefined,
       ...(options.looks !== undefined ? { resolveLoadout: options.looks } : {})
     });

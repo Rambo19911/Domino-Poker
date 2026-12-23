@@ -8,6 +8,7 @@ import { CoreMessageRouter, type CoreMessageRouterOptions } from "../../src/net/
 import { WebSocketGateway } from "../../src/net/WebSocketGateway.js";
 import { RoomManager, type RoomManagerOptions } from "../../src/rooms/RoomManager.js";
 import { FakeClock } from "../cup/fakeClock.js";
+import { publicKeyOf } from "../cup/keys.js";
 
 /** Multiplayer rooms behind the real gateway, as `index.ts` puts them together. A test is a client. */
 export class MpClient implements GatewayConnection {
@@ -68,7 +69,7 @@ export class MpWorld {
       clock,
       displayIds,
       router: this.router,
-      resolveAuth: async (token) => ({ userId: token, username: token, avatar: "avatar-01", title: "student" })
+      resolveAuth: async (token) => ({ userId: token, publicKey: publicKeyOf(token), username: token, avatar: "avatar-01", title: "student" })
     });
     this.rooms.setUserIdResolver((clientId) => this.gateway.getUserId(clientId));
     this.rooms.setGameUpdateSink((roomId, events) => this.router.deliverServerGameUpdate(this.gateway, roomId, events, clock()));

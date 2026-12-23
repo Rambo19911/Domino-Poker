@@ -152,7 +152,7 @@ describe("what a person wears at a table", () => {
 
   it("is in the view of that person's seat, and a person whose look is not known has no such field", () => {
     const { seats } = publicTableView(KEY, WORN, snapshot, PLAY);
-    expect(seats[0]).toMatchObject({ userId: "ann", loadout: LOOK });
+    expect(seats[0]).toMatchObject({ publicKey: keyOf("ann"), loadout: LOOK });
     expect(seats.map((seat) => "loadout" in seat)).toEqual([true, false, false, false]);
   });
 
@@ -183,11 +183,11 @@ describe("publicTableView: what anyone may see of a table", () => {
   it("names the table and shows each person's name, picture, control and presence", () => {
     expect(view).toMatchObject(KEY);
     expect(view.seats[0]).toEqual({
-      kind: "user", seat: 0, userId: "ann", displayName: "Ann", avatar: "avatar-03", control: "player", presence: "online",
+      kind: "user", seat: 0, publicKey: keyOf("ann"), displayName: "Ann", avatar: "avatar-03", control: "player", presence: "online",
       bid: -1, tricksWon: 0, points: 0, handCount: 7
     });
-    expect(view.seats[1]).toMatchObject({ userId: "ben", avatar: "custom:ben:17", control: "autopilot", presence: "offline" });
-    expect(view.seats[2]).toMatchObject({ userId: "cid", control: "player", presence: "offline" });
+    expect(view.seats[1]).toMatchObject({ publicKey: keyOf("ben"), avatar: "custom:ben:17", control: "autopilot", presence: "offline" });
+    expect(view.seats[2]).toMatchObject({ publicKey: keyOf("cid"), control: "player", presence: "offline" });
   });
 
   it("every seat shows its own bid, tricks, points and tile count, not another seat's", () => {

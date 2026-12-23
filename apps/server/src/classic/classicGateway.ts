@@ -3,9 +3,8 @@ import { classic } from "@domino-poker/shared";
 import type { ExtensionLink, GatewayExtension } from "../net/GatewayExtension.js";
 import { createTokenBucket, takeToken, type TokenBucket } from "../net/tokenBucket.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
-import { personOf } from "./classicAudience.js";
+import { personOf, type ShownOf } from "./classicAudience.js";
 import type { ClassicRooms } from "./ClassicRooms.js";
-import type { Profile } from "./classicView.js";
 import type { PlayerId } from "./room.js";
 
 /**
@@ -65,8 +64,8 @@ export class ClassicLimits {
 
 export interface ClassicGatewayDeps {
   readonly clock: Clock;
-  /** What others are shown for the connection's person besides the name; a guest has no avatar and wears nothing. */
-  readonly profileOf: (link: ExtensionLink) => Omit<Profile, "name">;
+  /** What others are shown for the connection's person besides the name and the key; a guest has no avatar and wears nothing. */
+  readonly profileOf: (link: ExtensionLink) => ShownOf;
 }
 
 export function classicGateway(rooms: ClassicRooms, deps: ClassicGatewayDeps): GatewayExtension {

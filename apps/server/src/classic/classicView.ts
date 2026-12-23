@@ -1,4 +1,4 @@
-import { botLoadout, type classic, type cup, type PublicLoadout } from "@domino-poker/shared";
+import { botLoadout, type classic, type PublicKey, type PublicLoadout } from "@domino-poker/shared";
 
 import type { ClosedRoom, LastResultRoom, MatchSeat, OpenSeat, PlayerId, ResultRoom, ResultSeat, Room, Seat } from "./room.js";
 import { seatOf } from "./roomParts.js";
@@ -10,10 +10,12 @@ import { seatOf } from "./roomParts.js";
  * by their profile only, never an account or an entry id.
  */
 
-/** A person as everyone sees them: the account's username or a guest's generated id, an avatar, and what they wear. */
+/** A person as everyone sees them: the account's username or a guest's generated id, an avatar, the account's public key, and what they wear. */
 export interface Profile {
   readonly name: string;
   readonly avatar: string | null;
+  /** `null` for a guest. */
+  readonly publicKey: PublicKey | null;
   /** Missing for a guest, and until it has been read. */
   readonly loadout?: PublicLoadout | undefined;
 }
@@ -22,7 +24,7 @@ export type Profiles = ReadonlyMap<PlayerId, Profile>;
 
 export type LiveRoom = Exclude<Room, ClosedRoom>;
 
-const NAMELESS: Profile = { name: "", avatar: null };
+const NAMELESS: Profile = { name: "", avatar: null, publicKey: null };
 
 type AnySeat = OpenSeat | MatchSeat | ResultSeat;
 
@@ -103,8 +105,8 @@ export function seatOfPlayer(room: LiveRoom, playerId: PlayerId): Seat | null {
 /** Without what anyone wears: the list goes to everyone in the lobby after every change, and shows no looks. */
 export function roomSummary(room: LiveRoom, profiles: Profiles): classic.ClassicRoomSummary {
   const person: Shown["person"] = (playerId) => {
-    const { name, avatar } = profiles.get(playerId) ?? NAMELESS;
-    return { name, avatar };
+    const { name, avatar, publicKey } = profiles.get(playerId) ?? NAMELESS;
+    return { name, avatar, publicKey };
   };
   return {
     id: room.id,
@@ -124,10 +126,4 @@ function hasFreeSeat(room: LiveRoom): boolean {
 /** 05, "Saskarne": rooms with a free seat first, then the rest; newest first within each. */
 export function listOrder(a: { readonly room: LiveRoom; readonly createdAt: number }, b: { readonly room: LiveRoom; readonly createdAt: number }): number {
   return Number(hasFreeSeat(b.room)) - Number(hasFreeSeat(a.room)) || b.createdAt - a.createdAt;
-}
-
-/** A line of the room's chat as Classic shows it: its author by name and seat, never by account. */
-export function chatLine(line: cup.TableChatMessage): classic.ClassicChatLine {
-  const { author } = line;
-  return { id: line.id, at: line.at, text: line.text, author: { name: author.name, seat: author.role === "seat" ? author.seat : null } };
 }

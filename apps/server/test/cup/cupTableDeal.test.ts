@@ -17,6 +17,7 @@ import {
   type Tile,
   type World
 } from "./tableWorld.js";
+import { publicKeyOf } from "./keys.js";
 
 const bySeat = (deck: readonly Tile[]): Tile[][] => [0, 1, 2, 3].map((seat) => deck.slice(seat * 7, seat * 7 + 7));
 
@@ -206,6 +207,6 @@ describe("what a cup table refuses to be opened with", () => {
       "avatar-cid",
       null
     ]);
-    expect(world.table.seatView("ben")!.seats[1]).toMatchObject({ userId: "ben", avatar: "custom:ben:7" });
+    expect(world.table.seatView("ben")!.seats[1]).toMatchObject({ publicKey: publicKeyOf("ben"), avatar: "custom:ben:7" });
   });
 });

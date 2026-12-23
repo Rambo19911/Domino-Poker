@@ -10,6 +10,7 @@ import { LoadoutContext } from "../../lib/store/LoadoutContext";
 import type { YouBar } from "../../lib/cup/youBar";
 import { nextIndex, Tabs } from "../../components/ui/Tabs";
 import { countdownClock } from "../../lib/text/format";
+import { keyOf } from "../publicKey";
 
 afterEach(() => {
   cleanup();
@@ -72,17 +73,17 @@ describe("a person's picture in the cup, as every other game draws it", () => {
   const srcOf = (container: HTMLElement): string | null | undefined => container.querySelector("img")?.getAttribute("src");
 
   it("draws the picture the account chose, the default one too: no initials, no empty circle", () => {
-    const preset = render(<CupPlayerAvatar player={{ u: "u1", n: "Marta", a: "avatar-07" }} size={22} />);
+    const preset = render(<CupPlayerAvatar player={{ u: keyOf("u1"), n: "Marta", a: "avatar-07" }} size={22} />);
     expect(srcOf(preset.container)).toBe("/assets/avatars/avatar-07.svg");
     expect(preset.container.textContent).toBe("");
     cleanup();
-    const first = render(<CupPlayerAvatar player={{ u: "u2", n: "Girts", a: "avatar-01" }} size={22} />);
+    const first = render(<CupPlayerAvatar player={{ u: keyOf("u2"), n: "Girts", a: "avatar-01" }} size={22} />);
     expect(srcOf(first.container)).toBe("/assets/avatars/avatar-01.svg");
     expect(first.container.textContent).toBe("");
   });
 
   it("draws an uploaded picture from the server, at its version", () => {
-    const { container } = render(<CupPlayerAvatar player={{ u: "u1", n: "Marta", a: "custom:u1:42" }} size={34} />);
+    const { container } = render(<CupPlayerAvatar player={{ u: keyOf("u1"), n: "Marta", a: "custom:u1:42" }} size={34} />);
     expect(srcOf(container)).toMatch(/\/auth\/avatar\/u1\?v=42$/u);
   });
 

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { tableEventsOf } from "../../src/cup/tableEvents.js";
 import { openTable, playWith } from "./tableWorld.js";
+import { publicKeyOf } from "./keys.js";
 
 /** The game's ids for its players are its own; here they are far from "seat + 1" on purpose. */
 const SEAT_OF: Readonly<Record<string, cup.SeatNo>> = { north: 0, east: 1, south: 2, west: 3 };
@@ -98,7 +99,7 @@ describe("CupTableHost.hints: an update as a screen is told it", () => {
               break;
             case "timeout":
               expect(hints[index + 1]).toMatchObject({ seat: hint.seat });
-              expect(seated[hint.seat]).toMatchObject({ kind: "user", userId: "ben" });
+              expect(seated[hint.seat]).toMatchObject({ kind: "user", publicKey: publicKeyOf("ben") });
               break;
             case "trick":
               expect(game.trickWinners.at(-1)).toBe(hint.seat);

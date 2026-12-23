@@ -3,10 +3,10 @@ import { classic } from "@domino-poker/shared";
 import { jsonInit, requestJson } from "../auth/authApi";
 
 /**
- * Classic Domino's public reads, and the place their answers are checked:
+ * Classic Domino's standings, and the place their answers are checked:
  *
- *   GET /classic/leaderboard      the rated table (J21)
- *   GET /classic/stats/:userId    an account's Classic statistics
+ *   GET /classic/leaderboard      the rated table (J21), for anyone
+ *   GET /classic/stats/me         the signed-in account's own Classic statistics
  *
  * Both are parsed with the schemas the server builds them by. Whatever is not
  * such a body (no connection, an error, a server without Classic Domino, a
@@ -19,8 +19,8 @@ interface Parser<T> {
   safeParse(body: unknown): { readonly success: true; readonly data: T } | { readonly success: false };
 }
 
-async function read<T>(path: string, schema: Parser<T>): Promise<StandingsRead<T>> {
-  const result = await requestJson<unknown>(path, jsonInit("GET"));
+async function read<T>(path: string, schema: Parser<T>, token?: string): Promise<StandingsRead<T>> {
+  const result = await requestJson<unknown>(path, jsonInit("GET", undefined, token));
   if (!result.ok) return { kind: "failed" };
   const parsed = schema.safeParse(result.data);
   return parsed.success ? { kind: "ready", data: parsed.data } : { kind: "failed" };
@@ -30,6 +30,6 @@ export function fetchClassicLeaderboard(): Promise<StandingsRead<classic.Classic
   return read("/classic/leaderboard", classic.classicLeaderboardSchema);
 }
 
-export function fetchClassicStats(userId: string): Promise<StandingsRead<classic.ClassicStats>> {
-  return read(`/classic/stats/${encodeURIComponent(userId)}`, classic.classicStatsSchema);
+export function fetchClassicStats(token: string | undefined): Promise<StandingsRead<classic.ClassicStats>> {
+  return read("/classic/stats/me", classic.classicStatsSchema, token);
 }

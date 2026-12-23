@@ -3,12 +3,13 @@ import { describe, expect, it } from "vitest";
 import { cupTableView, type CupSeatWords } from "../../../lib/cup/table/tableView";
 
 import { HAND, publicFrame, seatFrame, seatsOf } from "./messages";
+import { keyOf } from "../../publicKey";
 
 const WORDS: CupSeatWords = { bot: "Bot", autopilot: "Autopilot" };
 
 describe("a cup table drawn by the multiplayer table", () => {
   it("puts the account's seat at the bottom with its hand and the others around it", () => {
-    const view = cupTableView(seatFrame({ seat: 2, seats: seatsOf({ 0: { userId: "u-x" }, 2: { userId: "u-marta", displayName: "Marta" } }) }), { words: WORDS, moving: null, offset: 0, here: "live" });
+    const view = cupTableView(seatFrame({ seat: 2, seats: seatsOf({ 0: { publicKey: keyOf("u-x") }, 2: { publicKey: keyOf("u-marta"), displayName: "Marta" } }) }), { words: WORDS, moving: null, offset: 0, here: "live" });
     expect(view.seats.map((seat) => [seat.gameSeatIndex, seat.visualSeat])).toEqual([[2, 0], [3, 1], [0, 2], [1, 3]]);
     expect(view.viewerSeat?.gameSeatIndex).toBe(2);
     expect(view.seats.filter((seat) => seat.isViewer).map((seat) => seat.gameSeatIndex)).toEqual([2]);

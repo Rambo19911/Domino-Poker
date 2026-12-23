@@ -3,6 +3,7 @@ import { botLoadout } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { type Client, ClassicWorld, firstLegal, START_COINS } from "./classicWorld.js";
+import { publicKeyOf } from "../cup/keys.js";
 
 /**
  * The match at the table as its players meet it (design 04, row 6c): over
@@ -291,7 +292,7 @@ describe("the owner leaves the match (J14)", () => {
           target: TARGET,
           entryFee: FEE,
           ownerSeat: null,
-          seats: [{ kind: "leaverBot", loadout: botLoadout(roomId, 0, "middle") }, ...["ben", "cid", "dan"].map((name) => ({ kind: "human", name, avatar: `avatar-of-${name}`, pending: false, away: false }))],
+          seats: [{ kind: "leaverBot", loadout: botLoadout(roomId, 0, "middle") }, ...["ben", "cid", "dan"].map((name) => ({ kind: "human", name, avatar: `avatar-of-${name}`, publicKey: publicKeyOf(name), pending: false, away: false }))],
           decideBy: endedAt + 30_000,
           payout: { shares, burned: 0 }
         }

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
-import type { classic, cup, CupTableChatErrorCode } from "@domino-poker/shared";
+import type { classic, CupTableChatErrorCode } from "@domino-poker/shared";
 
 import { TableChat } from "../chat/tableChat.js";
 import { failureKind } from "../cup/failureKind.js";
@@ -12,7 +12,7 @@ import { matchIdOf } from "./classicLedger.js";
 import type { ClassicMatches, SeatMove, TableHost } from "./classicMatches.js";
 import type { ClassicMoney } from "./classicMoney.js";
 import { planEffects, type Action } from "./classicPlan.js";
-import { chatLine, listOrder, roomSummary, roomView, seatOfPlayer, type LiveRoom } from "./classicView.js";
+import { listOrder, roomSummary, roomView, seatOfPlayer, type LiveRoom } from "./classicView.js";
 import type { MatchCancel, MatchSettlement } from "./ClassicStore.js";
 import type { CloseReason, PlayerId, Room, Seat, Seats } from "./room.js";
 import { holders, RoomCell, RoomIndex, type Turn } from "./roomCell.js";
@@ -198,7 +198,7 @@ export class ClassicRooms {
       return this.tell(person.player.id, refusal);
     }
     const created = createRoom(parsed.value, this.deps.clock());
-    const chat = new TableChat(this.deps.clock, this.deps.chatFilter);
+    const chat = new TableChat<classic.ClassicChatLine["author"]>(this.deps.clock, this.deps.chatFilter);
     const cell = new RoomCell(this.deps.clock(), created.room, this.deps.createScheduler(), chat, (at, prev, actions) => this.carryOut(at, prev, actions), this.deps.log);
     cell.profiles.set(person.player.id, person.profile);
     this.cells.set(cell.id, cell);
@@ -489,7 +489,7 @@ export class ClassicRooms {
   }
 
   private sendChat(link: ExtensionLink, cell: RoomCell): void {
-    const messages = cell.chat.history().map(chatLine);
+    const messages = cell.chat.history();
     if (messages.length > 0) {
       link.send(frame({ type: "CLASSIC_CHAT", roomId: cell.id, messages }));
     }
@@ -520,8 +520,7 @@ export class ClassicRooms {
     if (at === null && this.audience.viewingAt(link) !== cell.id) {
       return this.tell(playerId, "not_playing", cell.id);
     }
-    const base = { userId: playerId, name: person.profile.name };
-    const posted = cell.chat.post(at === null ? { role: "spectator", ...base } : { role: "seat", ...base, seat: at }, text);
+    const posted = cell.chat.post(playerId, { name: person.profile.name, seat: at }, text);
     if (!posted.ok) {
       return this.tell(playerId, CHAT_REFUSALS[posted.code], cell.id);
     }
@@ -529,8 +528,8 @@ export class ClassicRooms {
   }
 
   /** A line went into the room's chat: everyone in the room hears it, and a seated person at the table has acted (K7). */
-  private spoken(cell: RoomCell, room: Room, line: cup.TableChatMessage, at: Seat | null): void {
-    const said = frame({ type: "CLASSIC_CHAT", roomId: cell.id, messages: [chatLine(line)] });
+  private spoken(cell: RoomCell, room: Room, line: classic.ClassicChatLine, at: Seat | null): void {
+    const said = frame({ type: "CLASSIC_CHAT", roomId: cell.id, messages: [line] });
     for (const hearer of this.hearers(cell, room)) {
       hearer.send(said);
     }

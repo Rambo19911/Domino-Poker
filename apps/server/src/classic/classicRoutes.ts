@@ -1,10 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { classic, maxIdentifierLength } from "@domino-poker/shared";
+import { classic } from "@domino-poker/shared";
 import { z } from "zod";
 
+import type { AuthService } from "../auth/AuthService.js";
 import { failureKind } from "../cup/failureKind.js";
-import { applyCors, clientIp, writeJson } from "../http/httpUtils.js";
+import { applyCors, bearerToken, clientIp, writeJson } from "../http/httpUtils.js";
 import { RateLimiter } from "../http/rateLimiter.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 import type { ClassicStandings } from "./classicStandings.js";
@@ -14,18 +15,21 @@ import type { ClassicStandings } from "./classicStandings.js";
  * with `CLASSIC_MODE=on`; with it off every `/classic/` path is 404.
  *
  *   GET /classic/leaderboard?limit=N   the leaderboard (J21), N in 1..100, 100 without it
- *   GET /classic/stats/:userId         an account's Classic statistics
+ *   GET /classic/stats/me              the signed-in account's own Classic statistics
  *
- * Both are public, need no token and are never cached (`no-store`), so a
- * match that just ended shows at once. Errors are codes in the style of the
- * other routes: `invalid_input` (400), `not_found` (404, also an account that
- * does not exist), `rate_limited` (429), `internal_error` (500). The bodies
+ * The leaderboard is public. An account's statistics are for the account
+ * alone, since it may hide them: there is no route to another's. Neither is
+ * ever cached (`no-store`), so a match that just ended shows at once. Errors
+ * are codes in the style of the other routes: `invalid_input` (400),
+ * `unauthorized` (401), `not_found` (404), `rate_limited` (429),
+ * `internal_error` (500). The bodies
  * are `classic.classicLeaderboardSchema` and `classic.classicStatsSchema`.
  */
 
 export type ClassicHandler = (request: IncomingMessage, response: ServerResponse) => Promise<boolean>;
 
 export interface ClassicRoutesOptions {
+  readonly auth: Pick<AuthService, "resolveToken">;
   readonly standings: ClassicStandings;
   readonly webOrigins: readonly string[];
   readonly clock: Clock;
@@ -40,23 +44,22 @@ const DEFAULT_LIMITS = { reads: 100 } as const;
 const WINDOW_MS = 15 * 60_000;
 
 const LEADERBOARD = "/classic/leaderboard";
-const STATS = /^\/classic\/stats\/([^/]+)$/u;
+const OWN_STATS = "/classic/stats/me";
 
 const limitParam = z
   .string()
   .regex(/^\d+$/u)
   .transform(Number)
   .pipe(z.number().int().min(1).max(classic.CLASSIC_LEADERBOARD_MAX));
-const userIdParam = z.string().max(maxIdentifierLength);
 
 type Answer = { readonly status: number; readonly body: unknown };
 
 const INVALID: Answer = { status: 400, body: { error: "invalid_input" } };
+const UNAUTHORIZED: Answer = { status: 401, body: { error: "unauthorized" } };
 const NOT_FOUND: Answer = { status: 404, body: { error: "not_found" } };
 
 export function createClassicHandler(options: ClassicRoutesOptions): ClassicHandler {
   const limiter = new RateLimiter((options.limits ?? DEFAULT_LIMITS).reads, WINDOW_MS, options.clock);
-  const { standings } = options;
 
   return async (request, response) => {
     const url = new URL(request.url ?? "/", "http://localhost");
@@ -69,7 +72,7 @@ export function createClassicHandler(options: ClassicRoutesOptions): ClassicHand
       response.end();
       return true;
     }
-    const read = request.method === "GET" ? readOf(url, standings) : undefined;
+    const read = request.method === "GET" ? readOf(request, url, options) : undefined;
     if (read === undefined) {
       writeJson(response, NOT_FOUND.status, NOT_FOUND.body);
       return true;
@@ -95,12 +98,15 @@ async function answer(response: ServerResponse, read: () => Promise<Answer>): Pr
 }
 
 /** The read a path asks for, or `undefined` if it is not a route. */
-function readOf(url: URL, standings: ClassicStandings): (() => Promise<Answer>) | undefined {
-  if (url.pathname === LEADERBOARD) {
-    return () => leaderboard(url.searchParams.get("limit"), standings);
+function readOf(request: IncomingMessage, url: URL, options: ClassicRoutesOptions): (() => Promise<Answer>) | undefined {
+  switch (url.pathname) {
+    case LEADERBOARD:
+      return () => leaderboard(url.searchParams.get("limit"), options.standings);
+    case OWN_STATS:
+      return () => ownStats(bearerToken(request), options);
+    default:
+      return undefined;
   }
-  const id = STATS.exec(url.pathname)?.[1];
-  return id === undefined ? undefined : () => stats(id, standings);
 }
 
 async function leaderboard(raw: string | null, standings: ClassicStandings): Promise<Answer> {
@@ -108,20 +114,11 @@ async function leaderboard(raw: string | null, standings: ClassicStandings): Pro
   return limit.success ? { status: 200, body: await standings.leaderboard(limit.data) } : INVALID;
 }
 
-async function stats(encoded: string, standings: ClassicStandings): Promise<Answer> {
-  const userId = userIdParam.safeParse(decoded(encoded));
-  if (!userId.success) {
-    return INVALID;
+async function ownStats(token: string | undefined, { auth, standings }: ClassicRoutesOptions): Promise<Answer> {
+  const user = token === undefined ? undefined : await auth.resolveToken(token);
+  if (user === undefined) {
+    return UNAUTHORIZED;
   }
-  const found = await standings.stats(userId.data);
+  const found = await standings.stats(user.id);
   return found === undefined ? NOT_FOUND : { status: 200, body: found };
-}
-
-/** The path segment as the client encoded it; `undefined` if it is not valid percent-encoding. */
-function decoded(segment: string): string | undefined {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return undefined;
-  }
 }

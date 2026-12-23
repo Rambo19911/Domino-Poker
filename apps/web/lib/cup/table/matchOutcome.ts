@@ -7,7 +7,7 @@ import type { cup } from "@domino-poker/shared";
  */
 export interface OutcomeInput {
   readonly result: cup.TableResultView;
-  /** The account that looks; null for a guest. */
+  /** The public key of the account that looks; null for a guest. */
   readonly viewerId: string | null;
   /** The table is the final's. */
   readonly final: boolean;
@@ -33,7 +33,7 @@ export type MatchOutcome =
   | { readonly kind: "watched"; readonly winnerSeat: number; readonly final: boolean };
 
 export function matchOutcome(input: OutcomeInput): MatchOutcome {
-  const mine = input.result.ranking.find((row) => row.kind === "user" && row.userId === input.viewerId);
+  const mine = input.result.ranking.find((row) => row.kind === "user" && row.publicKey === input.viewerId);
   if (mine === undefined || mine.kind !== "user") {
     const winner = input.result.ranking.find((row) => row.kind === "user") ?? input.result.ranking[0];
     return { kind: "watched", winnerSeat: winner?.seat ?? 0, final: input.final };
@@ -90,7 +90,7 @@ export function rankingRows(
       place,
       name: seat?.kind === "user" ? seat.displayName : botLabel,
       points: row.points,
-      mine: row.kind === "user" && row.userId === viewerId,
+      mine: row.kind === "user" && row.publicKey === viewerId,
       prize: place === null || prizes === null ? null : (prizes[place - 1] ?? null)
     };
   });

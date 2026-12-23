@@ -499,7 +499,7 @@ describe("the top bar's leaderboard follows the coin", () => {
     click(topBarButton(t.leaderboard));
     const dialog = screen.getByRole("dialog", { name: ct("lbTitle") });
     expect(within(dialog).getByText(ct("lbRule", { min: 10 }))).toBeTruthy();
-    expect(askedOfClassic().sort()).toEqual(["/classic/leaderboard", "/classic/stats/u1"]);
+    expect(askedOfClassic().sort()).toEqual(["/classic/leaderboard", "/classic/stats/me"]);
     escape();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -528,7 +528,7 @@ describe("the profile's statistics", () => {
       const view = render(<Lobby classic={classicOf(game)} status="authenticated" />);
       openStatistics();
       expect(screen.getByRole("region", { name: "Classic Domino" })).toBeTruthy();
-      expect(askedOfClassic()).toEqual(["/classic/stats/u1"]);
+      expect(askedOfClassic()).toEqual(["/classic/stats/me"]);
       view.unmount();
       asked.length = 0;
     }

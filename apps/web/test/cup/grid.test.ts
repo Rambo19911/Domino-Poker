@@ -5,6 +5,7 @@ import { cupGrid, peopleAt, playersNamed, wayOf, type CupGridView } from "../../
 import { gridLayout, SMALLEST, threadWays, type Box, type GridLayout } from "../../lib/cup/gridLayout";
 
 import { playedCup, type PlayedUpTo } from "./played";
+import { keyOf } from "../publicKey";
 
 const gridOf = (upTo: PlayedUpTo): CupGridView => {
   const { stages, topics } = playedCup(upTo);
@@ -59,14 +60,14 @@ describe("the cup's grid", () => {
 
   it("ends at the champion when the final is played", () => {
     const view = gridOf({ field: 22, drawn: 3, done: 1 });
-    expect(view.champion?.u).toBe("p1");
-    expect(view.threads.at(-1)).toMatchObject({ to: "champion", kind: "taken", players: ["p1"] });
+    expect(view.champion?.u).toBe(keyOf("p1"));
+    expect(view.threads.at(-1)).toMatchObject({ to: "champion", kind: "taken", players: [keyOf("p1")] });
   });
 
   it("lights the whole way of a player who is searched for", () => {
     const view = gridOf({ field: 22, drawn: 3, done: 1 });
     const way = wayOf(view, playersNamed(view, "player 1"));
-    expect([...wayOf(view, new Set(["p1"]))]).toEqual(["0/1", "1/1", "2/1", "taken:0/1>1/1", "taken:1/1>2/1", "taken:2/1>champion", "champion"]);
+    expect([...wayOf(view, new Set([keyOf("p1")]))]).toEqual(["0/1", "1/1", "2/1", "taken:0/1>1/1", "taken:1/1>2/1", "taken:2/1>champion", "champion"]);
     expect(way.size).toBeGreaterThan(7);
     expect(wayOf(view, playersNamed(view, " ")).size).toBe(0);
     expect(wayOf(view, playersNamed(view, "nobody")).size).toBe(0);

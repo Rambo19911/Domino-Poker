@@ -7,9 +7,10 @@
  * loģiku, lai nebūtu dublēšanas/drifta.
  *
  * Privātums: publiskie DTO satur tikai displeja identitāti (username/avatar), NE
- * iekšējo konta `userId` (kā `RoomSeatView` bez `playerId`). The one exception is an
- * uploaded picture, whose key names the account it is fetched by (`avatarKey`).
+ * iekšējo konta `userId` (kā `RoomSeatView` bez `playerId`). An account is told by
+ * its public key.
  */
+import type { PublicKey } from "./avatarCatalog.js";
 import type { ListLook } from "./loadout.js";
 
 /**
@@ -77,12 +78,13 @@ export function rankToBadge(rank: number): RankBadgeId | null {
 /**
  * Viena leaderboard rinda (publiska). `rank` ir 1-bāzēta globālā vieta; klients
  * atvasina badge ar `rankToBadge(rank)` (NE dublēts DTO). `winRate` ir 0..1.
- * `userId`/`email` nav savu lauku.
+ * `userId`/`email` te nav.
  */
 export interface LeaderboardEntry {
   readonly rank: number;
+  readonly publicKey: PublicKey;
   readonly username: string;
-  /** A preset id or `custom:<userId>:<version>`, as a seat shows it. */
+  /** As `publicAvatarKey` makes it, as a seat shows it. */
   readonly avatar: string;
   /** What the player wears; missing when it could not be read. */
   readonly loadout?: ListLook | undefined;

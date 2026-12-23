@@ -2,8 +2,9 @@ import { classic } from "@domino-poker/shared";
 import { Pool, type PoolClient } from "pg";
 import { z } from "zod";
 
-import { integer } from "../cup/cupRows.js";
+import { integer, publicKeyColumn } from "../cup/cupRows.js";
 import { CONNECT_TIMEOUT_MS, QUERY_TIMEOUT_MS } from "../cup/PostgresCupStore.js";
+import { readKeyedRows } from "../storage/publicKey.js";
 import type { ListLooks } from "../store/LoadoutService.js";
 import { statsOf } from "./classicRecord.js";
 import { leaderboardOf, statsOfRow, type ClassicStandings } from "./classicStandings.js";
@@ -46,15 +47,15 @@ const payoutsJson = z.array(z.object({ ref: z.string(), userId: z.string(), amou
  * doubles: IEEE division rounds the same fraction the same way, so 1/3 and 4/12
  * tie. $1 = the games needed, $2 = rows.
  */
-export const LEADERBOARD_SQL = `SELECT u.id AS user_id, u.username, u.avatar, u.updated_at AS avatar_version, s.rated_games, s.rated_wins
+export const LEADERBOARD_SQL = `SELECT u.id AS user_id, u.public_key, u.username, u.avatar, u.updated_at AS avatar_version, s.rated_games, s.rated_wins
   FROM classic_user_stats s JOIN users u ON u.id = s.user_id
   WHERE s.rated_games >= $1
   ORDER BY s.rated_wins::double precision / s.rated_games DESC, s.rated_games DESC, s.last_rated_win_at ASC, s.user_id ASC
   LIMIT $2`;
 
 const leaderRow = z
-  .object({ user_id: z.string(), username: z.string(), avatar: z.string(), avatar_version: integer, rated_games: integer, rated_wins: integer })
-  .transform((row) => ({ userId: row.user_id, displayName: row.username, avatar: row.avatar, avatarVersion: row.avatar_version, games: row.rated_games, wins: row.rated_wins }));
+  .object({ user_id: z.string(), public_key: publicKeyColumn, username: z.string(), avatar: z.string(), avatar_version: integer, rated_games: integer, rated_wins: integer })
+  .transform((row) => ({ userId: row.user_id, publicKey: row.public_key, displayName: row.username, avatar: row.avatar, avatarVersion: row.avatar_version, games: row.rated_games, wins: row.rated_wins }));
 
 /** An account and its Classic row; the row's numbers are zeros if it never played. */
 const STATS_SQL = `SELECT COALESCE(s.games, 0) AS games, COALESCE(s.place1, 0) AS place1, COALESCE(s.place2, 0) AS place2,
@@ -185,8 +186,8 @@ export class PostgresClassicStore implements ClassicStore, ClassicStandings {
   }
 
   async leaderboard(limit: number): Promise<readonly classic.ClassicLeaderboardEntry[]> {
-    const result = await this.pool.query(LEADERBOARD_SQL, [classic.CLASSIC_LEADERBOARD_MIN_GAMES, limit]);
-    const rows = result.rows.map((raw) => leaderRow.parse(raw));
+    const found = await readKeyedRows(this.pool, LEADERBOARD_SQL, [classic.CLASSIC_LEADERBOARD_MIN_GAMES, limit]);
+    const rows = found.map((raw) => leaderRow.parse(raw));
     return leaderboardOf(rows, await this.listLooks(rows.map((row) => row.userId)));
   }
 

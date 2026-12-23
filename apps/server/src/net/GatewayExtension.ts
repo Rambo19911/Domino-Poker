@@ -1,3 +1,5 @@
+import type { PublicKey } from "@domino-poker/shared";
+
 /**
  * A kind of traffic the gateway carries without knowing what it means.
  *
@@ -50,6 +52,8 @@ export interface ExtensionLink {
   readonly clientId: string;
   /** The account the connection signed in as; a guest has none. */
   readonly userId: string | undefined;
+  /** What others are told that account by: there whenever `userId` is. */
+  readonly publicKey: PublicKey | undefined;
   /**
    * The name others are shown for the connection: its account's username as it
    * was when the connection signed in, or a guest's generated id. A username

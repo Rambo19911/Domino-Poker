@@ -19,6 +19,7 @@ import { cupTexts } from "../../lib/cup/texts";
 
 import afterCup from "./live/frames-after-cup.json";
 import heats from "./live/frames-heats.json";
+import { keyOf } from "../publicKey";
 
 const t = cupTexts("en");
 const f = cupFormat("en", "Europe/Riga");
@@ -328,7 +329,7 @@ describe("the Champions tab", () => {
 
   it("marks a champion's name with the stripe of the nameplate they wear, wherever they are named", async () => {
     const [last, before] = rowsOf(afterCup, "CUP_CHAMPIONS_LIST") as [cup.ChampionRow, cup.ChampionRow];
-    const rows = [{ ...last, loadout: { plate: "plate.steel" } }, { ...before, u: "other" }];
+    const rows = [{ ...last, loadout: { plate: "plate.steel" } }, { ...before, u: keyOf("other") }];
     const state = held(afterCup);
     render(<CupChampions live={liveOf(state, { champions: () => Promise.resolve({ ok: true, value: rows }) })} viewerId={null} t={t} f={f} />);
     await act(async () => undefined);

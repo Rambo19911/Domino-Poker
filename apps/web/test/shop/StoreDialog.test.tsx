@@ -22,6 +22,7 @@ interface Setup {
   readonly balance?: number | null;
   readonly locale?: Locale;
   readonly initialTab?: ShopTabId;
+  readonly avatar?: string;
 }
 
 const close = vi.fn();
@@ -43,7 +44,7 @@ let purchases: string[];
 let broken: "nothing" | "loadout" | "put" | "buy";
 let phone: boolean;
 
-function Store({ items, balance = coins, locale = "en", initialTab }: Setup) {
+function Store({ items, balance = coins, locale = "en", initialTab, avatar = user.avatar }: Setup) {
   const [now, setNow] = useState(balance);
   const applyBalance = useState(() => (next: number) => {
     balanceChange(next);
@@ -58,7 +59,7 @@ function Store({ items, balance = coins, locale = "en", initialTab }: Setup) {
         labels={getAppStrings(locale)}
         locale={locale}
         store={store}
-        user={signedIn ? user : null}
+        user={signedIn ? { ...user, avatar, avatarVersion: 7 } : null}
         balance={now}
         isAuthed={signedIn}
         onClose={close}
@@ -379,6 +380,11 @@ describe("an item in the panel", () => {
     expect(shown.textContent).toContain("Opponents see it on your face-down tiles. On a phone, Classic Domino shows only its color, and Domino Poker just the number of tiles.");
     await click(card("Default"));
     expect(new Set(drawn(panel()))).toEqual(new Set(["standard"]));
+  });
+
+  it("shows a player's uploaded picture, asked for by their public key and never by the account's id", async () => {
+    const shown = await item("Identity", "Frames", "Casino Gold", { avatar: "custom" });
+    expect(shown.querySelector(".playerProfile img")!.getAttribute("src")).toMatch(new RegExp(`/auth/avatar/${PUBLIC_KEY}\\?v=7$`, "u"));
   });
 
   it("shows a frame as the table will: around the player's own avatar, their name over it; without one the avatar alone", async () => {

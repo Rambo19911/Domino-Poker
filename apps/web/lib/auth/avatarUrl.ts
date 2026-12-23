@@ -1,4 +1,4 @@
-import { avatarFilePath, DEFAULT_AVATAR_ID } from "@domino-poker/shared";
+import { avatarFilePath, DEFAULT_AVATAR_ID, type PublicKey } from "@domino-poker/shared";
 
 import { httpBase } from "./authApi";
 
@@ -11,7 +11,7 @@ import { httpBase } from "./authApi";
  * `'custom'` bez `ownKey` (nav konteksta) → noklusējuma preset (drošs fallback,
  * nekad nesalūzis attēls).
  */
-export function avatarUrl(avatar: string, ownKey?: string, ownVersion?: number): string {
+export function avatarUrl(avatar: string, ownKey?: PublicKey, ownVersion?: number): string {
   if (avatar.startsWith("custom:")) {
     const parts = avatar.split(":");
     const key = parts[1] ?? "";
@@ -19,7 +19,7 @@ export function avatarUrl(avatar: string, ownKey?: string, ownVersion?: number):
     return `${httpBase()}/auth/avatar/${encodeURIComponent(key)}?v=${encodeURIComponent(version)}`;
   }
   if (avatar === "custom") {
-    if (ownKey !== undefined && ownKey !== "") {
+    if (ownKey !== undefined) {
       return `${httpBase()}/auth/avatar/${encodeURIComponent(ownKey)}?v=${ownVersion ?? ""}`;
     }
     return avatarFilePath(DEFAULT_AVATAR_ID);

@@ -8,6 +8,7 @@ import type { ExtensionLink, GatewayExtension } from "../../src/net/GatewayExten
 import { CoreMessageRouter } from "../../src/net/messageRouter.js";
 import { WebSocketGateway, type AuthResolver, type MessageBudget } from "../../src/net/WebSocketGateway.js";
 import { RoomManager } from "../../src/rooms/RoomManager.js";
+import { publicKeyOf } from "../cup/keys.js";
 
 /**
  * The gateway's side of a capability: which connections are handed to an
@@ -103,7 +104,7 @@ class RecordingExtension implements GatewayExtension {
 
 const resolveAuth: AuthResolver = async (token) =>
   token.startsWith("token-of-")
-    ? { userId: token.slice("token-of-".length), username: token.slice("token-of-".length), avatar: "avatar-01", title: "student" }
+    ? { userId: token.slice("token-of-".length), publicKey: publicKeyOf(token.slice("token-of-".length)), username: token.slice("token-of-".length), avatar: "avatar-01", title: "student" }
     : undefined;
 
 interface Net {
@@ -178,7 +179,7 @@ describe("a capability named in HELLO", () => {
   it("says the name others see for the connection: the account's username as it signed in, a guest's generated id", async () => {
     const extension = new RecordingExtension();
     const net = makeNet(extension, {
-      resolveAuth: async () => ({ userId: "u-17", username: "Annie", avatar: "avatar-01", title: "student" })
+      resolveAuth: async () => ({ userId: "u-17", publicKey: publicKeyOf("u-17"), username: "Annie", avatar: "avatar-01", title: "student" })
     });
 
     const member = await connect(net, "c1", { userId: "ann", capabilities: ["notes1"] });

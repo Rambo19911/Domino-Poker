@@ -1,4 +1,4 @@
-import type { PublicLoadout, TitleId } from "@domino-poker/shared";
+import type { PublicKey, PublicLoadout, TitleId } from "@domino-poker/shared";
 
 import { deriveDisplayIdCandidate, type DisplayIdRegistry } from "../identity/DisplayIdRegistry.js";
 import type { DurableSessionStore } from "./DurableSessionStore.js";
@@ -9,6 +9,7 @@ import type { DurableSessionStore } from "./DurableSessionStore.js";
  * sēdvieta joprojām rāda viņa avataru/titulu/lietotājvārdu. Atrisināts HELLO laikā.
  */
 export interface SeatProfile {
+  readonly publicKey: PublicKey;
   readonly username: string;
   readonly avatar: string;
   readonly title: TitleId;
@@ -40,6 +41,8 @@ export interface SessionIdentity {
    * Lieto statistikas attiecināšanai (Fāze 3) un publiskā lietotājvārda rādīšanai.
    */
   readonly userId?: string;
+  /** What others know that account by: there whenever `userId` is. */
+  readonly publicKey?: PublicKey;
 }
 
 /**

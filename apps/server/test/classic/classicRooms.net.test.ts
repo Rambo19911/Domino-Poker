@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { LIST_COALESCE_MS } from "../../src/classic/ClassicRooms.js";
 import { type Client, ClassicWorld, START_COINS } from "./classicWorld.js";
+import { publicKeyOf } from "../cup/keys.js";
 
 /**
  * Classic rooms as their players meet them: over sockets, through the real
@@ -641,13 +642,13 @@ describe("the room list", () => {
     expect(lobby!.lists()[1]!.rooms).toEqual([
       {
         id: roomId,
-        owner: { name: "ann", avatar: "avatar-of-ann" },
+        owner: { name: "ann", avatar: "avatar-of-ann", publicKey: publicKeyOf("ann") },
         target: 100,
         entryFee: 0,
         state: "WAITING",
         seats: [
-          { kind: "human", name: "ann", avatar: "avatar-of-ann", pending: false, away: false },
-          { kind: "human", name: "ben", avatar: "avatar-of-ben", pending: false, away: false },
+          { kind: "human", name: "ann", avatar: "avatar-of-ann", publicKey: publicKeyOf("ann"), pending: false, away: false },
+          { kind: "human", name: "ben", avatar: "avatar-of-ben", publicKey: publicKeyOf("ben"), pending: false, away: false },
           { kind: "bot" },
           { kind: "free" }
         ]

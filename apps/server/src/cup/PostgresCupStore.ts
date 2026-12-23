@@ -2,9 +2,10 @@ import { cup } from "@domino-poker/shared";
 import { Pool, type PoolClient } from "pg";
 import { z } from "zod";
 
+import { readKeyedRows } from "../storage/publicKey.js";
 import { ENTRY_REF_SQL } from "./cupLedger.js";
 import type { CupStore, EntryKey, WriteResult } from "./CupStore.js";
-import { CUP_COLUMNS, cupRow, integer } from "./cupRows.js";
+import { CUP_COLUMNS, cupRow, integer, publicKeyColumn } from "./cupRows.js";
 import { PostgresCupAdminStore } from "./PostgresCupAdminStore.js";
 import { PostgresCupLiveStore } from "./PostgresCupLiveStore.js";
 import { PostgresCupPlayStore } from "./PostgresCupPlayStore.js";
@@ -58,7 +59,9 @@ const overRow = z
       z.object({ state: z.literal("refunded"), seed: z.string().nullable(), seed_commit: z.string().nullable(), cancel_reason: z.enum(cup.CUP_CANCEL_REASONS) })
     ])
   );
-const placeRow = z.object({ final_place: integer, display_name: z.string(), prize: integer }).transform((row): cup.CupPlace => ({ place: row.final_place, name: row.display_name, prize: row.prize }));
+const placeRow = z
+  .object({ final_place: integer, public_key: publicKeyColumn, display_name: z.string(), prize: integer })
+  .transform((row): cup.CupPlace => ({ place: row.final_place, publicKey: row.public_key, name: row.display_name, prize: row.prize }));
 const keyRow = z.object({ cup_id: z.string(), user_id: z.string() });
 const entryStateRow = z.object({ attempt: integer, state: z.enum(cup.ENTRY_STATES) });
 const entryOfCupRow = z.object({ cup_state: z.enum(cup.CUP_STATES), entry_state: z.enum(cup.ENTRY_STATES) });
@@ -138,8 +141,14 @@ export class PostgresCupStore implements CupStore {
     if (row.state === "refunded") {
       return { ...common, state: row.state, seedCommitment: row.seed_commit, seed: row.seed, cancelReason: row.cancel_reason };
     }
-    const places = await this.pool.query(`SELECT final_place, display_name, prize FROM cup_entries WHERE cup_id = $1 AND state = 'finalist' ORDER BY final_place`, [row.id]);
-    return { ...common, state: row.state, seedCommitment: row.seed_commit, seed: row.seed, places: places.rows.map((place) => placeRow.parse(place)) };
+    const places = await readKeyedRows(
+      this.pool,
+      `SELECT e.user_id, u.public_key, e.final_place, e.display_name, e.prize
+         FROM cup_entries e JOIN users u ON u.id = e.user_id
+        WHERE e.cup_id = $1 AND e.state = 'finalist' ORDER BY e.final_place`,
+      [row.id]
+    );
+    return { ...common, state: row.state, seedCommitment: row.seed_commit, seed: row.seed, places: places.map((place) => placeRow.parse(place)) };
   }
 
   async currentCup(): Promise<cup.Cup | undefined> {

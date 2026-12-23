@@ -16,6 +16,7 @@ import {
 } from "../../src/cup/liveTopics.js";
 import { plan } from "../../src/cup/plan.js";
 import { cupView, type OverCup } from "../../src/cup/view.js";
+import { keyOf } from "./keys.js";
 
 const WEDNESDAY = Date.parse("2026-12-16T12:00:00Z");
 const START = Date.parse("2026-12-19T08:00:00Z");
@@ -24,11 +25,11 @@ const RUNNING: Cup = { ...newCup(WEDNESDAY), state: "running", rev: 3, seedCommi
 const ids = Array.from({ length: 10 }, (_unused, index) => `u${index + 1}`);
 
 /** Ten people: three heats tables, one runner-up goes through. Table 1 is done, table 2 plays, table 3 waits with two bots. */
-interface FlatSeat extends SeatFact {
+type FlatSeat = SeatFact & {
   readonly stage: number;
   readonly tableNo: number;
   readonly seat: SeatNo;
-}
+};
 
 /** The rows as a test writes them: tables and seats apart. */
 interface Flat extends Omit<PlayedFacts, "tables"> {
@@ -36,8 +37,9 @@ interface Flat extends Omit<PlayedFacts, "tables"> {
   readonly seats: readonly FlatSeat[];
 }
 
-function seat(stage: number, tableNo: number, seatNo: SeatNo, userId: string | null, rest: Partial<SeatFact> = {}): FlatSeat {
-  return { stage, tableNo, seat: seatNo, userId, points: 0, exactBids: 0, lastRoundPoints: 0, place: null, advanced: null, ...rest };
+function seat(stage: number, tableNo: number, seatNo: SeatNo, userId: string | null, rest: Partial<Omit<SeatFact, "userId">> = {}): FlatSeat {
+  const person = userId === null ? { userId } : { userId, publicKey: keyOf(userId) };
+  return { stage, tableNo, seat: seatNo, ...person, points: 0, exactBids: 0, lastRoundPoints: 0, place: null, advanced: null, ...rest };
 }
 
 function played(flat: Flat): PlayedFacts {
@@ -149,7 +151,7 @@ describe("summary", () => {
       state: "paid",
       seedCommitment: "aa",
       seed: "bb",
-      places: [{ place: 1, name: "Zed", prize: 220_000 }]
+      places: [{ place: 1, publicKey: keyOf("p1"), name: "Zed", prize: 220_000 }]
     };
     const { summary } = liveTopics(facts({ last }));
     expect(summary.last).toEqual(cupView({ cup: RUNNING, field: { entries: 12, checkedIn: 10 }, now: NOW, last }).last);
@@ -178,7 +180,7 @@ describe("summary", () => {
 describe("stage", () => {
   it("lists every table with its seats, the live points over the written ones, and never more", () => {
     const stage = liveTopics(facts()).stages[0];
-    expect(stage?.players[2]).toEqual({ u: "u3", n: "Name of u3", a: "custom:u3:77" });
+    expect(stage?.players[2]).toEqual({ u: keyOf("u3"), n: "Name of u3", a: "custom:u3:77" });
     expect(stage?.tables).toEqual([
       {
         no: 1,
@@ -186,10 +188,10 @@ describe("stage", () => {
         r: 1,
         w: 0,
         s: [
-          { p: 0, pts: 50, pl: 1, f: "through" },
-          { p: 1, pts: 40, pl: 2, f: "race" },
-          { p: 2, pts: 30, pl: 3, f: "out" },
-          { p: 3, pts: 20, pl: 4, f: "out" }
+          { p: 0, pts: 50, pl: 1, exactBids: 1, lastRoundPoints: 0, f: "through" },
+          { p: 1, pts: 40, pl: 2, exactBids: 0, lastRoundPoints: 0, f: "race" },
+          { p: 2, pts: 30, pl: 3, exactBids: 0, lastRoundPoints: 0, f: "out" },
+          { p: 3, pts: 20, pl: 4, exactBids: 0, lastRoundPoints: 0, f: "out" }
         ]
       },
       {
@@ -217,6 +219,18 @@ describe("stage", () => {
         ]
       }
     ]);
+  });
+
+  it("tells what a tie is broken by at a table that is done, and nothing of it while the table plays", () => {
+    const seats = BASE.seats.map((row) => ({ ...row, exactBids: row.seat + 1, lastRoundPoints: 10 * row.seat }));
+    const [done, playing] = liveTopics(facts({ played: played({ ...BASE, seats }) })).stages[0]!.tables;
+    expect(done?.s.map((row) => (row.p === null ? null : [row.exactBids, row.lastRoundPoints]))).toEqual([
+      [1, 0],
+      [2, 10],
+      [3, 20],
+      [4, 30]
+    ]);
+    expect(JSON.stringify(playing)).not.toMatch(/exactBids|lastRoundPoints/u);
   });
 
   it("shows a table the rows say is running as playing, though it is not live here", () => {
@@ -248,7 +262,7 @@ describe("stage", () => {
 
   it("sends a runner-up of the heats out when no runner-up goes through, and gives the final its places alone", () => {
     const noLucky = played({ ...BASE, stages: [{ ...BASE.stages[0]!, lucky: 0 }, BASE.stages[1]!] });
-    expect(liveTopics(facts({ played: noLucky })).stages[0]?.tables[0]?.s[1]).toEqual({ p: 1, pts: 40, pl: 2, f: "out" });
+    expect(liveTopics(facts({ played: noLucky })).stages[0]?.tables[0]?.s[1]).toMatchObject({ p: 1, pts: 40, pl: 2, f: "out" });
     const final = played({
       ...BASE,
       tables: [{ stage: 1, tableNo: 1, state: "complete" as const, round: 40 }],
@@ -285,9 +299,9 @@ describe("race", () => {
       tablesDone: 1,
       final: false,
       rows: [
-        { u: "u2", n: "Name of u2", a: "avatar-02", t: 1, pts: 40, live: false },
-        { u: "u7", n: "Name of u7", a: "avatar-02", t: 2, pts: 20, live: true },
-        { u: "u10", n: "Name of u10", a: "avatar-02", t: 3, pts: 0, live: true }
+        { u: keyOf("u2"), n: "Name of u2", a: "avatar-02", t: 1, pts: 40, live: false },
+        { u: keyOf("u7"), n: "Name of u7", a: "avatar-02", t: 2, pts: 20, live: true },
+        { u: keyOf("u10"), n: "Name of u10", a: "avatar-02", t: 3, pts: 0, live: true }
       ]
     });
   });
@@ -298,17 +312,17 @@ describe("race", () => {
     );
     const tables = BASE.tables.map((row) => (row.tableNo === 2 ? { ...row, state: "complete" as const } : row));
     const rows = liveTopics(facts({ played: played({ ...BASE, seats, tables }), live: [] })).race?.rows.map((row) => row.u);
-    expect(rows?.slice(0, 2)).toEqual(["u7", "u2"]);
+    expect(rows?.slice(0, 2)).toEqual([keyOf("u7"), keyOf("u2")]);
     // Table 1's u2 comes first by table: the last round puts u7 before it.
     const lastRound = seats.map((row) => (row.userId === "u7" ? { ...row, exactBids: 0, lastRoundPoints: 12 } : row));
-    expect(liveTopics(facts({ played: played({ ...BASE, seats: lastRound, tables }), live: [] })).race?.rows.slice(0, 2).map((row) => row.u)).toEqual(["u7", "u2"]);
+    expect(liveTopics(facts({ played: played({ ...BASE, seats: lastRound, tables }), live: [] })).race?.rows.slice(0, 2).map((row) => row.u)).toEqual([keyOf("u7"), keyOf("u2")]);
   });
 
   it("keeps runners-up the rows cannot tell apart in table order", () => {
     const seats = BASE.seats.map((row) => (row.userId === "u2" ? { ...row, points: 20 } : row.userId === "u7" ? { ...row, points: 20, place: 2 } : row));
     const tables = BASE.tables.map((row) => (row.tableNo === 2 ? { ...row, state: "complete" as const } : row));
     const rows = liveTopics(facts({ played: played({ ...BASE, seats, tables }), live: [] })).race?.rows.map((row) => row.u);
-    expect(rows?.slice(0, 2)).toEqual(["u2", "u7"]);
+    expect(rows?.slice(0, 2)).toEqual([keyOf("u2"), keyOf("u7")]);
   });
 
   it("puts who went through first once the heats are over", () => {
@@ -316,7 +330,7 @@ describe("race", () => {
     const seats = BASE.seats.map((row) => (row.userId === "u10" ? { ...row, advanced: true } : row.userId === "u2" ? { ...row, advanced: false } : row));
     const race = liveTopics(facts({ played: played({ ...BASE, stages, seats }) })).race;
     expect(race?.final).toBe(true);
-    expect(race?.rows[0]?.u).toBe("u10");
+    expect(race?.rows[0]?.u).toBe(keyOf("u10"));
   });
 
   it("shows the first `lucky + 10` runners-up", () => {
@@ -334,7 +348,7 @@ describe("race", () => {
     });
     const race = liveTopics(facts({ played: many, live: [] })).race;
     expect(race?.rows).toHaveLength(2 + RACE_BELOW_CUT);
-    expect(race?.rows[0]).toMatchObject({ u: "t1s1", pts: 90 });
+    expect(race?.rows[0]).toMatchObject({ u: keyOf("t1s1"), pts: 90 });
   });
 
   it("is not there without a race: the heats send no runner-up on", () => {

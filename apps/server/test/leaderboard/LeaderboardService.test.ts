@@ -7,12 +7,14 @@ import {
   type LeaderboardDataSource
 } from "../../src/leaderboard/LeaderboardService.js";
 import type { UserStatsRecord } from "../../src/storage/StoragePort.js";
+import { publicKeyOf } from "../cup/keys.js";
 
 function record(rank: number, userId: string, wins: number, losses: number): LeaderboardEntryRecord {
   const games = wins + losses;
   return {
     rank,
     userId,
+    publicKey: publicKeyOf(userId),
     username: `user-${userId}`,
     avatar: "avatar-01",
     wins,
@@ -83,7 +85,7 @@ describe("LeaderboardService", () => {
     const res = await svc.getResponse(null, 100);
     expect(res.entries.map((e) => e.rank)).toEqual([1, 2, 3]);
     expect(res.entries[0]).not.toHaveProperty("userId");
-    expect(res.entries[0]).toMatchObject({ rank: 1, username: "user-a", wins: 10, losses: 0 });
+    expect(res.entries[0]).toMatchObject({ rank: 1, publicKey: publicKeyOf("a"), username: "user-a", wins: 10, losses: 0 });
     expect(res.me).toEqual({ status: "anonymous" });
     expect(res.minGames).toBe(10); // top-level threshold for the "?" info + unranked copy
   });

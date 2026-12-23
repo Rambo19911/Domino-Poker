@@ -16,10 +16,12 @@
  */
 import { z } from "zod";
 
+import { publicKeySchema, type PublicKey } from "../avatarCatalog.js";
 import { maxIdentifierLength } from "../clientMessages.js";
 import { cupTableReplyCodeSchema } from "../errors.js";
 import { publicLoadoutSchema } from "../loadout.js";
-import type { MatchResult } from "./table.js";
+import type { SeatNo } from "./draw.js";
+import type { Four, MatchResult } from "./table.js";
 
 /** What a client names in HELLO `capabilities` to be sent cup messages. */
 export const CUP_CAPABILITY = "cup1";
@@ -99,9 +101,10 @@ const seat = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("user"),
     ...seatAtPlay,
-    userId: z.string(),
+    /** What the person is known to others by. */
+    publicKey: publicKeySchema,
     displayName: z.string(),
-    /** A preset avatar id, or `custom:<userId>:<version>` for an uploaded picture. */
+    /** As `publicAvatarKey` makes it. */
     avatar: z.string(),
     /** What the person wears; left out of a message with events. */
     loadout: publicLoadoutSchema.optional().catch(undefined),
@@ -195,7 +198,7 @@ const tableResult = z.object({
   ranking: z
     .array(
       z.discriminatedUnion("kind", [
-        z.object({ kind: z.literal("user"), ...score, userId: z.string(), place: z.number().int().min(1) }),
+        z.object({ kind: z.literal("user"), ...score, publicKey: publicKeySchema, place: z.number().int().min(1) }),
         z.object({ kind: z.literal("filler"), ...score })
       ])
     )
@@ -247,7 +250,7 @@ const watchEndedMessage = z.object({ type: z.literal("CUP_TABLE_WATCH_ENDED"), .
 
 // ---- the table's chat: one for its four seats and its watchers ----
 
-const author = { userId: z.string(), name: z.string() };
+const author = { publicKey: publicKeySchema, name: z.string() };
 
 /**
  * Who wrote a line. A seat is named as the table names it (the name frozen at
@@ -303,15 +306,26 @@ export type TableServerMessage = z.infer<typeof tableServerMessageSchema>;
 /**
  * The result as the table's accounts are shown it. Written out field by field:
  * a `MatchResult` also holds each person's tie key, which is drawn from the
- * cup's seed and is nobody's to see before the cup is paid.
+ * cup's seed and is nobody's to see before the cup is paid, and their account.
+ * `seats`: the table's seats, which say who a person is to others.
  */
-export function tableResultView(result: MatchResult): TableResultView {
+export function tableResultView(
+  result: MatchResult,
+  seats: Four<{ readonly kind: "user"; readonly publicKey: PublicKey } | { readonly kind: "filler" }>
+): TableResultView {
+  const keyAt = (seatNumber: SeatNo): PublicKey => {
+    const shown = seats[seatNumber];
+    if (shown.kind !== "user") {
+      throw new Error(`The result has a person in seat ${seatNumber}, where the table has a bot.`);
+    }
+    return shown.publicKey;
+  };
   return {
     ranking: result.ranking.map((ranked) => {
       const { seat: seatNumber, points, exactBids, lastRoundPoints } = ranked;
       const scored = { seat: seatNumber, points, exactBids, lastRoundPoints };
       return ranked.kind === "user"
-        ? { kind: "user", ...scored, userId: ranked.userId, place: ranked.place }
+        ? { kind: "user", ...scored, publicKey: keyAt(seatNumber), place: ranked.place }
         : { kind: "filler", ...scored };
     })
   };

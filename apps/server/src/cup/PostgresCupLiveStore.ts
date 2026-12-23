@@ -1,8 +1,10 @@
-import { avatarKey, cup } from "@domino-poker/shared";
+import { cup, publicAvatarKey, type PublicKey } from "@domino-poker/shared";
 import type { Pool } from "pg";
 import { z } from "zod";
 
-import { integer } from "./cupRows.js";
+import { readKeyedRows } from "../storage/publicKey.js";
+import type { ChampionFact } from "./CupLive.js";
+import { integer, publicKeyColumn } from "./cupRows.js";
 
 /**
  * What the cup's live topics and lists read, on the pool of the cup's store.
@@ -23,7 +25,7 @@ export interface PlayersQuery {
   /** Part of the name, any case; empty for everyone. */
   readonly q: string;
   readonly filter: PlayerFilter;
-  /** The account after which the page starts: the last of the page before. */
+  /** The public key of the account after which the page starts: the last of the page before. */
   readonly cursor: string | undefined;
   readonly limit: number;
 }
@@ -60,22 +62,22 @@ const seatRow = z.object({
   place: integer.nullable(),
   advanced: integer.nullable()
 });
-/** The avatar columns of `users`, as the key others are shown. */
-const avatarColumns = { user_id: z.string(), avatar: z.string(), avatar_version: integer };
-const keyOf = (row: { readonly user_id: string; readonly avatar: string; readonly avatar_version: number }): string => avatarKey(row.user_id, row.avatar, row.avatar_version);
-const playerRow = z.object({ ...avatarColumns, display_name: z.string(), state: z.enum(cup.ENTRY_STATES) });
+/** An account with the columns of `users` that others are told it by (`PERSON_SQL`). */
+const personColumns = { user_id: z.string(), public_key: publicKeyColumn, avatar: z.string(), avatar_version: integer };
+const avatarOf = (row: { readonly public_key: PublicKey; readonly avatar: string; readonly avatar_version: number }): string => publicAvatarKey(row.public_key, row.avatar, row.avatar_version);
+const playerRow = z.object({ ...personColumns, display_name: z.string(), state: z.enum(cup.ENTRY_STATES) });
 const pageRow = z.object({
-  ...avatarColumns,
+  ...personColumns,
   display_name: z.string(),
   state: z.enum(["playing", "eliminated", "finalist"]),
   final_place: integer.nullable(),
   stage_idx: integer,
   table_no: integer
 });
-const championRow = z.object({ ...avatarColumns, id: z.string(), local_start: z.string(), tz: z.string(), field_size: integer.nullable(), display_name: z.string(), prize: integer });
+const championRow = z.object({ ...personColumns, id: z.string(), local_start: z.string(), tz: z.string(), field_size: integer.nullable(), display_name: z.string(), prize: integer });
 const balanceRow = z.object({ user_id: z.string(), balance: integer });
 
-const AVATAR_SQL = "u.avatar, u.updated_at AS avatar_version";
+const PERSON_SQL = "u.public_key, u.avatar, u.updated_at AS avatar_version";
 
 export class PostgresCupLiveStore {
   constructor(private readonly pool: Pool) {}
@@ -94,25 +96,25 @@ export class PostgresCupLiveStore {
            FROM cup_seats WHERE cup_id = $1 ORDER BY stage_idx, table_no, seat`,
         [id]
       ),
-      this.pool.query(
-        `SELECT e.user_id, e.display_name, e.state, ${AVATAR_SQL}
+      readKeyedRows(
+        this.pool,
+        `SELECT e.user_id, e.display_name, e.state, ${PERSON_SQL}
            FROM cup_entries e JOIN users u ON u.id = e.user_id
           WHERE e.cup_id = $1 AND e.state = ANY($2)`,
         [id, DRAWN]
       )
     ]);
+    const people = players.map((row) => playerRow.parse(row));
     return {
       cupId: id,
       state,
       stages: stages.rows.map((row) => stageRow.parse(row)),
       tables: tablesWithSeats(
         tables.rows.map((row) => tableRow.parse(row)),
-        seats.rows.map((row) => seatRow.parse(row))
+        seats.rows.map((row) => seatRow.parse(row)),
+        new Map(people.map((player) => [player.user_id, player.public_key]))
       ),
-      players: players.rows.map((row) => {
-        const player = playerRow.parse(row);
-        return { userId: player.user_id, name: player.display_name, avatar: keyOf(player), state: player.state };
-      })
+      players: people.map((player) => ({ userId: player.user_id, name: player.display_name, avatar: avatarOf(player), state: player.state }))
     };
   }
 
@@ -124,9 +126,10 @@ export class PostgresCupLiveStore {
 
   /** One page of the played cup's field, by name and then account. */
   async players(query: PlayersQuery): Promise<PlayersPage> {
-    const result = await this.pool.query(
+    const found = await readKeyedRows(
+      this.pool,
       `WITH played AS (${PLAYED_CUP_SQL})
-       SELECT e.user_id, e.display_name, e.state, e.final_place, s.stage_idx, s.table_no, ${AVATAR_SQL}
+       SELECT e.user_id, e.display_name, e.state, e.final_place, s.stage_idx, s.table_no, ${PERSON_SQL}
          FROM cup_entries e
          JOIN played p ON p.id = e.cup_id
          JOIN users u ON u.id = e.user_id
@@ -135,23 +138,25 @@ export class PostgresCupLiveStore {
         WHERE e.state = ANY($1)
           AND strpos(lower(e.display_name), lower($2)) > 0
           AND ($3::text IS NULL OR (lower(e.display_name), e.user_id) >
-               (SELECT lower(c.display_name), c.user_id FROM cup_entries c WHERE c.cup_id = e.cup_id AND c.user_id = $3))
+               (SELECT lower(c.display_name), c.user_id FROM cup_entries c JOIN users k ON k.id = c.user_id
+                 WHERE c.cup_id = e.cup_id AND k.public_key = $3))
         ORDER BY lower(e.display_name), e.user_id
         LIMIT $4`,
       [FILTERS[query.filter], query.q, query.cursor ?? null, query.limit + 1]
     );
-    const rows = result.rows.map((row) => {
+    const rows = found.map((row) => {
       const entry = pageRow.parse(row);
-      return { u: entry.user_id, n: entry.display_name, a: keyOf(entry), state: entry.state, stage: entry.stage_idx, tableNo: entry.table_no, place: entry.final_place };
+      return { u: entry.public_key, n: entry.display_name, a: avatarOf(entry), state: entry.state, stage: entry.stage_idx, tableNo: entry.table_no, place: entry.final_place };
     });
     const page = rows.slice(0, query.limit);
     return { rows: page, next: rows.length > query.limit ? page.at(-1)!.u : null };
   }
 
   /** The champion of each cup that was paid, the latest first. */
-  async champions(limit: number): Promise<readonly cup.ChampionRow[]> {
-    const result = await this.pool.query(
-      `SELECT c.id, c.local_start, c.tz, c.field_size, e.user_id, e.display_name, e.prize, ${AVATAR_SQL}
+  async champions(limit: number): Promise<readonly ChampionFact[]> {
+    const found = await readKeyedRows(
+      this.pool,
+      `SELECT c.id, c.local_start, c.tz, c.field_size, e.user_id, e.display_name, e.prize, ${PERSON_SQL}
          FROM cups c
          JOIN cup_entries e ON e.cup_id = c.id AND e.final_place = 1
          JOIN users u ON u.id = e.user_id
@@ -160,24 +165,41 @@ export class PostgresCupLiveStore {
         LIMIT $1`,
       [limit]
     );
-    return result.rows.map((row) => {
+    return found.map((row) => {
       const champion = championRow.parse(row);
       return {
-        cupId: champion.id,
-        localStart: champion.local_start,
-        timeZone: champion.tz,
-        fieldSize: champion.field_size ?? 0,
-        u: champion.user_id,
-        n: champion.display_name,
-        a: keyOf(champion),
-        prize: champion.prize
+        userId: champion.user_id,
+        row: {
+          cupId: champion.id,
+          localStart: champion.local_start,
+          timeZone: champion.tz,
+          fieldSize: champion.field_size ?? 0,
+          u: champion.public_key,
+          n: champion.display_name,
+          a: avatarOf(champion),
+          prize: champion.prize
+        }
       };
     });
   }
 }
 
-/** Each table with its four seats. A table without four is a broken row: it throws, and nothing is shown of it. */
-function tablesWithSeats(tables: readonly z.infer<typeof tableRow>[], seats: readonly z.infer<typeof seatRow>[]): cup.TableFact[] {
+/**
+ * Each table with its four seats, and the key of each person in them. A table without four, or
+ * a seat of someone who is not of the field, is a broken row: it throws, and nothing is shown of it.
+ */
+function tablesWithSeats(
+  tables: readonly z.infer<typeof tableRow>[],
+  seats: readonly z.infer<typeof seatRow>[],
+  keys: ReadonlyMap<string, PublicKey>
+): cup.TableFact[] {
+  const personAt = (userId: string): cup.KeyedPlayer => {
+    const publicKey = keys.get(userId);
+    if (publicKey === undefined) {
+      throw new Error("A cup table has a seat of someone who is not of the field.");
+    }
+    return { userId, publicKey };
+  };
   const bySeat = new Map(seats.map((row) => [`${row.stage_idx}/${row.table_no}/${row.seat}`, row]));
   return tables.map((table) => {
     const at = (seat: cup.SeatNo): cup.SeatFact => {
@@ -186,7 +208,7 @@ function tablesWithSeats(tables: readonly z.infer<typeof tableRow>[], seats: rea
         throw new Error("A cup table has a seat missing.");
       }
       return {
-        userId: row.user_id,
+        ...(row.user_id === null ? { userId: null } : personAt(row.user_id)),
         points: row.points,
         exactBids: row.exact_bids,
         lastRoundPoints: row.last_round_points,

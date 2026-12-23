@@ -12,7 +12,7 @@
 import { CUP_CONFIG } from "./config.js";
 import type { StageRow } from "./conduct.js";
 import type { Control, Presence } from "./control.js";
-import type { SeatNo } from "./draw.js";
+import type { KeyedPlayer, SeatNo } from "./draw.js";
 import type { Entry, EntryState } from "./entry.js";
 import type { Cup, CupState } from "./lifecycle.js";
 import {
@@ -41,15 +41,14 @@ export interface StageFact extends StageRow {
   readonly startsAt: number | null;
 }
 
-/** One seat as its row holds it. `userId` is `null` for a bot. `advanced` is written when the stage ends. */
-export interface SeatFact {
-  readonly userId: string | null;
+/** One seat as its row holds it, with the public key of the person in it. `userId` is `null` for a bot. `advanced` is written when the stage ends. */
+export type SeatFact = (KeyedPlayer | { readonly userId: null }) & {
   readonly points: number;
   readonly exactBids: number;
   readonly lastRoundPoints: number;
   readonly place: number | null;
   readonly advanced: boolean | null;
-}
+};
 
 export interface TableFact {
   readonly stage: number;
@@ -60,7 +59,7 @@ export interface TableFact {
   readonly seats: Four<SeatFact>;
 }
 
-/** A person of the drawn field: the name frozen at the start, the avatar key as it is now. */
+/** A person of the drawn field: the name frozen at the start, the avatar as others are told it now. */
 export interface PlayerFact {
   readonly userId: string;
   readonly name: string;
@@ -134,7 +133,7 @@ export function liveTopics(facts: LiveFacts): LiveTopics {
   const view = cupView({ cup: facts.current, field: facts.field, now: facts.now, last: facts.last });
   const played = facts.played === undefined ? undefined : new Played(facts.played, facts.live);
   const race = played?.race();
-  const racePlaces = new Map(race?.order.map((row, index) => [row.u, index + 1]));
+  const racePlaces = new Map(race?.order.map((row, index) => [row.userId, index + 1]));
   return {
     summary: { cup: view.cup, last: view.last ?? null, played: played?.summary() ?? null },
     stages: played?.stageTopics() ?? [],
@@ -176,7 +175,9 @@ function stageOf(row: StageRow): Stage {
   }
 }
 
+/** A row of the race with what orders it and whose it is: the account stays here, no topic tells it. */
 interface RaceEntry extends RaceRow {
+  readonly userId: string;
   readonly exactBids: number;
   readonly lastRoundPoints: number;
   readonly advanced: boolean | null;
@@ -261,11 +262,11 @@ class Played {
       return null;
     }
     const players: LivePlayer[] = [];
-    const playerIndex = (userId: string): number => players.push(this.player(userId)) - 1;
+    const playerIndex = (person: KeyedPlayer): number => players.push(this.player(person)) - 1;
     return { cupId: this.facts.cupId, stage: index, players, tables: tables.map((table) => this.table(row, table, playerIndex)) };
   }
 
-  private table(stage: StageFact, table: TableFact, playerIndex: (userId: string) => number): LiveTable {
+  private table(stage: StageFact, table: TableFact, playerIndex: (person: KeyedPlayer) => number): LiveTable {
     const now = this.nowOf(table);
     const st: TableState = table.state === "complete" ? "done" : now !== undefined ? (now.moment === "countdown" ? "wait" : "play") : table.state === "seated" ? "wait" : "play";
     const s = mapFour(table.seats, (row, seat): LiveSeat => {
@@ -278,9 +279,9 @@ class Played {
       const place = row.place;
       const goes = place === null ? null : fate(stage, row.advanced, place);
       return {
-        p: playerIndex(row.userId),
+        p: playerIndex(row),
         pts,
-        ...(place !== null ? { pl: place } : {}),
+        ...(place !== null ? { pl: place, exactBids: row.exactBids, lastRoundPoints: row.lastRoundPoints } : {}),
         ...(goes !== null ? { f: goes } : {}),
         ...(shown?.control === "autopilot" ? { ap: true } : {}),
         ...(shown?.presence === "offline" ? { off: true } : {})
@@ -293,17 +294,18 @@ class Played {
   private runnerUp(table: TableFact): RaceEntry[] {
     const now = this.nowOf(table);
     const people = table.seats.flatMap((row, seat) =>
-      row.userId === null ? [] : [{ row, userId: row.userId, seat, pts: now?.seats[seat as SeatNo].points ?? row.points }]
+      row.userId === null ? [] : [{ row, seat, pts: now?.seats[seat as SeatNo].points ?? row.points }]
     );
     const live = table.state !== "complete";
     const second = live ? [...people].sort((a, b) => b.pts - a.pts || a.seat - b.seat)[1] : people.find((person) => person.row.place === 2);
     if (second === undefined) {
       return [];
     }
-    const { row, userId, pts } = second;
+    const { row, pts } = second;
     return [
       {
-        ...this.player(userId),
+        ...this.player(row),
+        userId: row.userId,
         t: table.tableNo,
         pts,
         live,
@@ -324,9 +326,9 @@ class Played {
     return this.facts.tables.filter((table) => table.stage === stage);
   }
 
-  private player(userId: string): LivePlayer {
+  private player({ userId, publicKey }: KeyedPlayer): LivePlayer {
     const fact = this.people.get(userId);
-    return { u: userId, n: fact?.name ?? "", a: fact?.avatar ?? "" };
+    return { u: publicKey, n: fact?.name ?? "", a: fact?.avatar ?? "" };
   }
 }
 

@@ -15,6 +15,7 @@ import {
 
 import afterCup from "./live/frames-after-cup.json";
 import heats from "./live/frames-heats.json";
+import { keyOf } from "../publicKey";
 
 type Json = Record<string, unknown>;
 
@@ -107,7 +108,7 @@ describe("the champions", () => {
   const rows = (): cup.ChampionRow[] => data(afterCup, "CUP_CHAMPIONS_LIST");
 
   it("counts the cups each champion won, most first", () => {
-    const extra: cup.ChampionRow = { ...rows()[0]!, u: "other", n: "Ilze", cupId: "cup-2026-W50", prize: 500_000 };
+    const extra: cup.ChampionRow = { ...rows()[0]!, u: keyOf("other"), n: "Ilze", cupId: "cup-2026-W50", prize: 500_000 };
     // Ilze's one cup comes first in the list: the count, not the order, puts cup_p4 on top.
     expect(mostCups([extra, ...rows()], 5).map((each) => [each.player.n, each.cups])).toEqual([
       ["cup_p4", 2],
@@ -117,7 +118,7 @@ describe("the champions", () => {
   });
 
   it("lists the biggest prizes first", () => {
-    const extra: cup.ChampionRow = { ...rows()[0]!, u: "other", n: "Ilze", cupId: "cup-2026-W50", prize: 500_000 };
+    const extra: cup.ChampionRow = { ...rows()[0]!, u: keyOf("other"), n: "Ilze", cupId: "cup-2026-W50", prize: 500_000 };
     expect(biggestPrizes([...rows(), extra], 2).map((row) => row.prize)).toEqual([500_000, 190_000]);
   });
 });

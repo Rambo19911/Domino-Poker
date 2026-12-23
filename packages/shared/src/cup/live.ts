@@ -17,6 +17,7 @@
  */
 import { z } from "zod";
 
+import type { PublicKey } from "../avatarCatalog.js";
 import { maxIdentifierLength } from "../clientMessages.js";
 import type { ListLook } from "../loadout.js";
 import type { Control } from "./control.js";
@@ -90,11 +91,11 @@ export const LIVE_CLIENT_TYPES: readonly LiveClientType[] = ["CUP_SUBSCRIBE", "C
 
 // ---- the topics ----
 
-/** A person as the lists show them: account id, the name frozen at the cup's start, the avatar key. */
+/** A person as the lists show them: the account's public key, the name frozen at the cup's start, the avatar. */
 export interface LivePlayer {
-  readonly u: string;
+  readonly u: PublicKey;
   readonly n: string;
-  /** A preset avatar id, or `custom:<userId>:<version>` for an uploaded picture. */
+  /** As `publicAvatarKey` makes it. */
   readonly a: string;
 }
 
@@ -139,6 +140,9 @@ export type LiveSeat =
       readonly pts: number;
       /** Place among the people of the table, once it is done. */
       readonly pl?: number;
+      /** What breaks a tie in points, once the table is done: with `u` and the seed of a paid cup anyone can work the places out. */
+      readonly exactBids?: number;
+      readonly lastRoundPoints?: number;
       /** Once the table is done, except in the final. */
       readonly f?: Fate;
       /** The autopilot plays the seat. */

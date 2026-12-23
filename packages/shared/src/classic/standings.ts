@@ -15,6 +15,7 @@
  */
 import { z } from "zod";
 
+import { publicKeySchema } from "../avatarCatalog.js";
 import { listLookSchema } from "../loadout.js";
 
 /** J21: rated games before a person is on the leaderboard (as MP's `LEADERBOARD_MIN_GAMES`). */
@@ -30,8 +31,10 @@ export const classicLeaderboardEntrySchema = z
   .object({
     /** 1-based place; two people never share one. */
     rank: z.number().int().min(1),
+    /** `null` only from a server from before keys were told. */
+    publicKey: publicKeySchema.nullable().catch(null),
     displayName: z.string().min(1),
-    /** A preset id or `custom:<userId>:<version>`, as a Classic seat shows it. */
+    /** As `publicAvatarKey` makes it, as a Classic seat shows it. */
     avatar: z.string().min(1),
     /** What the person wears; missing when it could not be read. */
     loadout: listLookSchema.optional().catch(undefined),

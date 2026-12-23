@@ -18,6 +18,7 @@ import { ClassicWorld, firstLegal } from "../classic/classicWorld.js";
 import { FakeClock } from "../cup/fakeClock.js";
 import { isOver, NetWorld } from "../cup/netWorld.js";
 import { FOUR, hex, SEED } from "../cup/tableWorld.js";
+import { publicKeyOf } from "../cup/keys.js";
 
 /**
  * A whole game of each kind behind the real gateway, with everything that was
@@ -165,7 +166,7 @@ export class RoomWorld {
       displayIds,
       router,
       createReconnectToken: () => "token",
-      resolveAuth: async (token) => ({ userId: token, username: token, avatar: "avatar-01", title: "student" })
+      resolveAuth: async (token) => ({ userId: token, publicKey: publicKeyOf(token), username: token, avatar: "avatar-01", title: "student" })
     });
     this.rooms.setUserIdResolver((clientId) => this.gateway.getUserId(clientId));
     this.rooms.setGameUpdateSink((roomId, events) => router.deliverServerGameUpdate(this.gateway, roomId, events, clock()));
@@ -364,8 +365,18 @@ type CupClient = Awaited<ReturnType<NetWorld["connect"]>>;
 
 // ---- the same as before ----
 
+/**
+ * A frame as it was when the fingerprints were recorded, before a person was told by a public
+ * key: the cup said the account's id in its place, Classic said nothing. So the rest of every
+ * frame is still compared byte for byte.
+ */
+const asBeforeKeys = (payload: string): string =>
+  payload.startsWith('{"type":"CLASSIC_')
+    ? payload.replace(/,"publicKey":(?:"[0-9a-f]{32}"|null)/gu, "")
+    : payload.replace(/"publicKey":"([0-9a-f]{32})"/gu, (_all, key: string) => `"userId":"${[...FOUR, "eve"].find((name) => publicKeyOf(name) === key)}"`);
+
 /** Everything that was sent, but the frames with an id made up anew every time: the server's for a connection, the test's for a request. */
 export function fingerprint(game: WholeGame): string {
   const said = game.sent.filter(({ payload }) => !/^\{"type":"(WELCOME|CUP_TABLE_REPLY)"/u.test(payload));
-  return `${said.length} ${createHash("sha256").update(said.map(({ seat, payload }) => `${seat}${payload}`).join("\n")).digest("hex").slice(0, 16)}`;
+  return `${said.length} ${createHash("sha256").update(said.map(({ seat, payload }) => `${seat}${asBeforeKeys(payload)}`).join("\n")).digest("hex").slice(0, 16)}`;
 }

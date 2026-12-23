@@ -13,6 +13,7 @@ import {
   type TableOptions,
   type World
 } from "./tableWorld.js";
+import { publicKeyOf } from "./keys.js";
 
 /** Every secret a table is built from, as it would look inside JSON. */
 function secretsOf(world: World): string[] {
@@ -69,7 +70,7 @@ function lookAt(world: World, seenUpdates: number): number {
     const { you, ...rest } = mine;
     const seat = view.seats[you.seat]!;
     expect(rest).toEqual(view);
-    expect(seat).toMatchObject({ kind: "user", userId });
+    expect(seat).toMatchObject({ kind: "user", publicKey: publicKeyOf(userId) });
     expect(you.hand).toHaveLength(seat.handCount);
     expect(JSON.stringify(mine).match(/"hand"\s*:/g)).toHaveLength(1);
     const seen = new Set(tilesIn(mine));

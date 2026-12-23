@@ -19,14 +19,17 @@ export interface Person {
   readonly userId: string | undefined;
 }
 
+/** What others are shown for a person that the connection itself does not say. */
+export type ShownOf = Omit<Profile, "name" | "publicKey">;
+
 /**
  * An account is its id; a guest is known by its client, never as an account:
  * a client picks its own id, so a guest that names an account's id as its
  * client is still `guest:<that id>`.
  */
-export function personOf(link: ExtensionLink, shown: Omit<Profile, "name">): Person {
+export function personOf(link: ExtensionLink, shown: ShownOf): Person {
   const player: Player = link.userId === undefined ? { id: `guest:${link.clientId}`, registered: false } : { id: link.userId, registered: true };
-  return { player, profile: { name: link.displayId, ...shown }, clientId: link.clientId, userId: link.userId };
+  return { player, profile: { name: link.displayId, publicKey: link.publicKey ?? null, ...shown }, clientId: link.clientId, userId: link.userId };
 }
 
 export class ClassicAudience {

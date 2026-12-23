@@ -1,4 +1,5 @@
 import { cup } from "@domino-poker/shared";
+import { keyOf } from "../publicKey";
 
 /**
  * A cup of any size as the live topics tell it, played up to a stage: for
@@ -14,7 +15,7 @@ export interface PlayedUpTo {
 }
 
 const player = (index: number): cup.LivePlayer => ({
-  u: `p${index + 1}`,
+  u: keyOf(`p${index + 1}`),
   n: `Player ${index + 1}`,
   a: `avatar-${String((index % 38) + 1).padStart(2, "0")}`
 });

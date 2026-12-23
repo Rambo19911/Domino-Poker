@@ -23,6 +23,7 @@
 import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
 import { z } from "zod";
 
+import { publicKeySchema } from "../avatarCatalog.js";
 import { maxIdentifierLength } from "../clientMessages.js";
 import { MAX_ENTRY_FEE } from "../economy.js";
 import { publicLoadoutSchema } from "../loadout.js";
@@ -128,8 +129,12 @@ const roomStates = ["WAITING", "COUNTDOWN", "PLAYING", "RESULT", "REMATCH"] as c
 /** What a person or a bot wears, at the table only: the room list does not carry it. */
 const look = { loadout: publicLoadoutSchema.optional().catch(undefined) };
 
-/** A person as everyone sees them. `avatar`: a preset id or `custom:<userId>:<version>`; `null` for a guest. */
-const person = { name: z.string(), avatar: z.string().nullable(), ...look };
+/**
+ * A person as everyone sees them. `avatar`: as `publicAvatarKey` makes it. `publicKey`:
+ * what their account is known by. A guest has `null` for both; a server from before keys
+ * were told sends no key.
+ */
+const person = { name: z.string(), avatar: z.string().nullable(), publicKey: publicKeySchema.nullable().catch(null), ...look };
 
 const roomSeat = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("free") }),

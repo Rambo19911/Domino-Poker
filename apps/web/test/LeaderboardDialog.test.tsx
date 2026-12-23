@@ -7,6 +7,7 @@ import { LeaderboardDialog } from "../components/LeaderboardDialog";
 import { apiLeaderboard, type AuthResult } from "../lib/auth/authApi";
 import { en } from "../lib/locales/en";
 import type { AudioSettings } from "../lib/useAudioSettings";
+import { PUBLIC_KEY } from "./publicKey";
 
 vi.mock("../lib/auth/authApi", async (importActual) => {
   const actual = await importActual<typeof import("../lib/auth/authApi")>();
@@ -19,6 +20,7 @@ function entry(rank: number, username: string, wins: number, losses: number) {
   const games = wins + losses;
   return {
     rank,
+    publicKey: PUBLIC_KEY,
     username,
     avatar: "avatar-01",
     wins,

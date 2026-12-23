@@ -12,24 +12,24 @@ import type { AppStrings, Locale } from "../../lib/i18n";
 type Load = { readonly status: "loading" } | { readonly status: "error" } | { readonly status: "ready"; readonly stats: classic.ClassicStats };
 
 /**
- * A person's Classic Domino statistics in their profile: a part of its own
+ * The signed-in player's Classic Domino statistics in their profile: a part of its own
  * under Domino Poker's, never mixed with it. Read when the part is shown.
  */
-export function ClassicStatsSection({ userId, labels: t, locale }: { readonly userId: string; readonly labels: AppStrings; readonly locale: Locale }) {
+export function ClassicStatsSection({ getToken, labels: t, locale }: { readonly getToken: () => string | undefined; readonly labels: AppStrings; readonly locale: Locale }) {
   const ct = classicTexts(locale);
   const [load, setLoad] = useState<Load>({ status: "loading" });
 
   useEffect(() => {
     let cancelled = false;
     setLoad({ status: "loading" });
-    void fetchClassicStats(userId).then((read) => {
+    void fetchClassicStats(getToken()).then((read) => {
       if (cancelled) return;
       setLoad(read.kind === "ready" ? { status: "ready", stats: read.data } : { status: "error" });
     });
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [getToken]);
 
   return (
     <section className="classicStats" aria-labelledby="classic-stats-title">

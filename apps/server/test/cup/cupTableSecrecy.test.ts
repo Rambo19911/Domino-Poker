@@ -5,6 +5,7 @@ import type { CupTableInput } from "../../src/cup/CupTableHost.js";
 import { isOver, keyOf, NetWorld, type Client } from "./netWorld.js";
 import { hiddenFrom, lookAtEverything, nameOf, namesIn } from "./secrecy.js";
 import { expectedDeal, FOUR, hex, MOVE_CLOCK, type Tile } from "./tableWorld.js";
+import { publicKeyOf } from "./keys.js";
 
 /**
  * What nobody may be sent: a tile another seat still holds, the cup's seed, a
@@ -341,7 +342,7 @@ describe("the check itself, for what a watcher is sent", () => {
     ["the seed", (message, _held, input) => ({ ...message, view: { ...message.view, cupId: hex(input.masterSeed) } })],
     ["the seed as base64", (message, _held, input) => ({ ...message, note: Buffer.from(input.masterSeed).toString("base64") })],
     ["the seed of a later deal", (message, _held, input) => ({ ...message, note: cup.dealSeed(input.masterSeed, input.table.stage, input.table.tableNo, 3, 0) })],
-    ["a tie key in the result", (message, _held, input) => ({ ...message, result: { ranking: [{ kind: "user", seat: 1, userId: "ben", place: 1, points: 0, exactBids: 0, lastRoundPoints: 0, tieKey: cup.tieKey(input.masterSeed, input.table.stage, input.table.tableNo, input.publicKeys.ben!) }] } })]
+    ["a tie key in the result", (message, _held, input) => ({ ...message, result: { ranking: [{ kind: "user", seat: 1, publicKey: publicKeyOf("ben"), place: 1, points: 0, exactBids: 0, lastRoundPoints: 0, tieKey: cup.tieKey(input.masterSeed, input.table.stage, input.table.tableNo, input.publicKeys.ben!) }] } })]
   ])("fails a public message with %s", async (_what, doctor) => {
     const { world, real, message, seats } = await sample();
     const input = world.inputs[0]!;
@@ -365,7 +366,7 @@ describe("the check itself, for what a watcher is sent", () => {
     const { world, real } = await sample();
     const input = world.inputs[0]!;
     const held = expectedDeal(input, 1)[0]!;
-    const message = { id: "m1", at: 1, text: "hi", author: { role: "spectator", userId: "eve", name: "eve" } };
+    const message = { id: "m1", at: 1, text: "hi", author: { role: "spectator", publicKey: publicKeyOf("eve"), name: "eve" } };
     const line = { type: "CUP_TABLE_CHAT_MESSAGE", cupId: input.cupId, stage: 0, tableNo: 7, message };
     const history = { type: "CUP_TABLE_CHAT_HISTORY", cupId: input.cupId, stage: 0, tableNo: 7, messages: [message] };
 

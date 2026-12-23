@@ -7,7 +7,7 @@ const WORDS = { bot: "AI" };
 
 describe("the lobby's rows", () => {
   const rooms = [
-    summary({ id: "a", entryFee: 0, owner: { name: "Anna", avatar: "avatar-02" }, seats: [human("Anna", { avatar: "avatar-02" }), bot, free, free] }),
+    summary({ id: "a", entryFee: 0, owner: { name: "Anna", avatar: "avatar-02", publicKey: null }, seats: [human("Anna", { avatar: "avatar-02" }), bot, free, free] }),
     summary({ id: "b", entryFee: 100, state: "PLAYING", seats: [human("Ben"), human("Cleo", { away: true }), { kind: "leaverBot" }, bot] }),
     summary({ id: "c", entryFee: 50, seats: [human("Dan"), free, free, free] })
   ];

@@ -1,4 +1,4 @@
-import { cup } from "@domino-poker/shared";
+import { cup, publicAvatarKey } from "@domino-poker/shared";
 import { Client } from "pg";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -120,7 +120,7 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
     const stage = await play.stageToOpen(CUP_ID);
     const avatars = Object.fromEntries(stage?.tables.flatMap((table) => Object.entries(table.avatars)) ?? []);
 
-    expect(avatars.c001).toBe("custom:c001:4242");
+    expect(avatars.c001).toBe(publicAvatarKey(publicKeyOf("c001"), "custom", 4242));
     expect(avatars.c002).toBe("avatar-07");
     expect(Object.keys(avatars).sort()).toEqual(Object.keys(Object.fromEntries(stage?.tables.flatMap((table) => Object.entries(table.displayNames)) ?? [])).sort());
   });

@@ -3,6 +3,7 @@ import {
   parseClientMessage,
   PROTOCOL_VERSION,
   type ClientMessage,
+  type PublicKey,
   type PublicLoadout,
   type ServerEvent,
   type TitleId
@@ -79,6 +80,7 @@ const ROOM_SWEEP_INTERVAL_MS = 60_000;
 /** Atrisinātā autentifikācija (opcionālais auth slānis); `undefined` = anonīms. */
 export interface ResolvedAuthInfo {
   readonly userId: string;
+  readonly publicKey: PublicKey;
   readonly username: string;
   readonly avatar: string;
   readonly title: TitleId;
@@ -694,7 +696,7 @@ export class WebSocketGateway implements GatewayHub {
     // (citi spēlētāji redz lietotājvārdu; statistika attiecināma — Fāze 3).
     // Anonīmam viss paliek kā šodien (displayId = `#?????`).
     const identity: SessionIdentity = auth
-      ? { ...result.identity, displayId: auth.username, userId: auth.userId }
+      ? { ...result.identity, displayId: auth.username, userId: auth.userId, publicKey: auth.publicKey }
       : result.identity;
     ctx.identity = identity;
     // Fāze 4: kešo publisko profilu (username/avatar/tituls) seat attēlošanai citiem;
@@ -705,6 +707,7 @@ export class WebSocketGateway implements GatewayHub {
       // Citādi userId paliktu tikai uz `ctx.identity`, un `getUserId` atgrieztu undefined.
       this.sessions.attachUserId(identity.connectionId, auth.userId);
       this.sessions.setPublicProfile(identity.playerId, auth.userId, {
+        publicKey: auth.publicKey,
         username: auth.username,
         avatar: auth.avatar,
         title: auth.title
@@ -785,6 +788,7 @@ export class WebSocketGateway implements GatewayHub {
       connectionId: ctx.conn.id,
       clientId: identity.playerId,
       userId: identity.userId,
+      publicKey: identity.publicKey,
       displayId: identity.displayId,
       send: (payload) => {
         if (ctx.state !== "connected") {

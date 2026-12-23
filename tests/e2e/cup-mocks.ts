@@ -5,6 +5,7 @@ import type { Page, Route, WebSocketRoute } from "@playwright/test";
 import type { CupErrorCode } from "@domino-poker/shared";
 
 import { LAST_PAID, LAST_REFUNDED, lastAs, OPENS, START, viewOf, WEDNESDAY, type ViewInput } from "../../apps/web/test/cup/views";
+import { PUBLIC_KEY } from "../../apps/web/test/publicKey";
 import { serverPort } from "./ports";
 
 // The Weekly Cup's server, played by the test: `GET /cup/current` and the three
@@ -28,7 +29,7 @@ export const CUP_RUN_NOTE = "the cup's specs need a client built with the cup on
 
 const AUTH_TOKEN_STORAGE_KEY = "domino-poker-auth-token";
 
-export const PLAYER = { id: "cup-e2e-player", username: "Marta", avatar: "avatar-01" } as const;
+export const PLAYER = { id: "cup-e2e-player", publicKey: PUBLIC_KEY, username: "Marta", avatar: "avatar-01" } as const;
 
 export type CupCommandName = "register" | "withdraw" | "check-in";
 

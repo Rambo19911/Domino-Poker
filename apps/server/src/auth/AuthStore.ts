@@ -32,6 +32,7 @@ export interface LeaderboardEntryRecord {
   /** 1-bāzēta globālā vieta (ROW_NUMBER; nav caurumu pie neizšķirtiem). */
   readonly rank: number;
   readonly userId: string;
+  readonly publicKey: PublicKey;
   readonly username: string;
   /** Avatar id no `avatarCatalog` (UI atrisina ceļu/fallback). */
   readonly avatar: string;
@@ -252,9 +253,9 @@ export interface AuthStore {
    */
   setUserAvatar(record: CustomAvatarRecord): Promise<void>;
   /**
-   * The picture at an address: the account's public key, or its id, which the pages of the
-   * release before and the Classic and cup lists still ask by. One query for both, so an
-   * answer does not tell which of the two it was asked by.
+   * The picture at an address: the account's public key, or its id, which a page of a release
+   * from before keys still asks its own by. One query for both, so an answer does not tell
+   * which of the two it was asked by.
    */
   findAvatarPicture(address: string): Promise<AvatarPicture | undefined>;
   /** The account's uploaded picture; `undefined` when it has none. */

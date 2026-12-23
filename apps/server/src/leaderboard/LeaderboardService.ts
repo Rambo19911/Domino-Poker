@@ -207,10 +207,11 @@ export class LeaderboardService {
   }
 }
 
-/** Storage ieraksts → publiskā DTO (nomet `userId`; privātums). */
+/** Storage ieraksts → publiskā DTO: konts pēc publiskās atslēgas, `userId` paliek te (privātums). */
 function toEntry(record: LeaderboardEntryRecord, loadout: ListLook | undefined): LeaderboardEntry {
   return {
     rank: record.rank,
+    publicKey: record.publicKey,
     username: record.username,
     avatar: record.avatar,
     ...(loadout !== undefined ? { loadout } : {}),

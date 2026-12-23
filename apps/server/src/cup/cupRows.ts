@@ -1,6 +1,8 @@
 import { cup } from "@domino-poker/shared";
 import { z } from "zod";
 
+import { storedPublicKey } from "../storage/publicKey.js";
+
 /** How the rows of a cup come back from PostgreSQL, for the two stores that read them. */
 
 /** The columns a `Cup` is built from. The `seed` column is not among them, on purpose. */
@@ -8,6 +10,9 @@ export const CUP_COLUMNS = "id, game, local_start, tz, starts_at, state, rev, en
 
 /** `BIGINT` comes back from `pg` as text. */
 export const integer = z.union([z.number(), z.string()]).transform(Number).pipe(z.number().int());
+
+/** `users.public_key` of an account that has one: read with `readKeyedRows`, or after the keys were given. */
+export const publicKeyColumn = z.string().transform(storedPublicKey);
 
 export const cupRow = z
   .object({

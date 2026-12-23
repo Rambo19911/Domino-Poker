@@ -295,7 +295,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       locale={app.shellLocale.locale}
       audio={app.audio}
       labels={app.shellLocale.labels}
-      viewerId={app.auth.status === "authenticated" ? (app.auth.user?.id ?? null) : null}
+      viewerId={app.auth.status === "authenticated" ? (app.auth.user?.publicKey ?? null) : null}
     />
   ),
   classic: (screen, app) => {

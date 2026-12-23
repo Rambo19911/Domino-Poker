@@ -310,7 +310,7 @@ async function openCup(page: Page, size: Size, language: string, own: string | u
   await page.addInitScript((locale) => localStorage.setItem("domino-poker-locale", locale), language);
   const rows = ["Aleks77", PLAYER.username, "Long_Name_Of_20_Char"].map((n, index) => ({
     cupId: `cup-2026-W${52 - index}`, localStart: "2026-12-19T10:00", timeZone: "Europe/Riga", fieldSize: 9, prize: 190_000 - index,
-    u: n === PLAYER.username ? PLAYER.id : n, n, a: `avatar-0${index + 2}`,
+    u: n === PLAYER.username ? PLAYER.publicKey : n, n, a: `avatar-0${index + 2}`,
     ...withLook(champions[index])
   }));
   await mockCup(page, STATES.afterFinal);

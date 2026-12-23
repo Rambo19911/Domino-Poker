@@ -92,7 +92,7 @@ export function StoreDialog({
       items={items}
       initialTab={initialTab}
       shopper={{ signedIn: isAuthed, balance, owned: store.owned, loadout: store.worn?.loadout ?? null }}
-      player={{ name: user?.username ?? t.you, avatarSrc: avatarUrl(user?.avatar ?? DEFAULT_AVATAR_ID, user?.id, user?.avatarVersion) }}
+      player={{ name: user?.username ?? t.you, avatarSrc: avatarUrl(user?.avatar ?? DEFAULT_AVATAR_ID, user?.publicKey, user?.avatarVersion) }}
       sound={audio}
       status={store.status}
       buying={store.buying}

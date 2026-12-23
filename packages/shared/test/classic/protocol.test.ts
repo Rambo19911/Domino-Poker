@@ -1,6 +1,7 @@
 import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
 import { describe, expect, it } from "vitest";
 
+import { parsePublicKey } from "../../src/avatarCatalog.js";
 import { maxIdentifierLength } from "../../src/clientMessages.js";
 import { MAX_ENTRY_FEE } from "../../src/economy.js";
 import {
@@ -16,6 +17,7 @@ import {
 const parse = (frame: unknown) => classicClientMessageSchema.safeParse(frame);
 const accepts = (frame: unknown): boolean => parse(frame).success;
 
+const KEY = parsePublicKey("0123456789abcdef0123456789abcdef");
 const ROOM: ClassicRoomView = {
   id: "8f9c2f43-5d8e-4c58-9d0b-1c2e3f4a5b6c",
   state: "WAITING",
@@ -23,8 +25,8 @@ const ROOM: ClassicRoomView = {
   entryFee: 50,
   ownerSeat: 0,
   seats: [
-    { kind: "human", name: "Ann", avatar: "avatar-03", pending: false, away: false },
-    { kind: "human", name: "#12345", avatar: null, pending: true, away: false },
+    { kind: "human", name: "Ann", avatar: "avatar-03", publicKey: KEY, pending: false, away: false },
+    { kind: "human", name: "#12345", avatar: null, publicKey: null, pending: true, away: false },
     { kind: "bot" },
     { kind: "free" }
   ],
@@ -148,10 +150,18 @@ describe("the Classic protocol: what a client is sent", () => {
     }
   });
 
-  it("a seat shows a person by name and avatar only: no account id, no entry id", () => {
+  it("a seat shows a person by name, avatar and public key only: no account id, no entry id", () => {
     const leaky = { ...ROOM, seats: [{ ...ROOM.seats[0], userId: "u-1", entryId: "r:e0:s0" }, ...ROOM.seats.slice(1)] };
     const parsed = classicServerMessageSchema.parse({ type: "CLASSIC_ROOM", serverNow: 5, room: leaky, you: null });
     expect(parsed.type === "CLASSIC_ROOM" && parsed.room.seats[0]).toEqual(ROOM.seats[0]);
+  });
+
+  it("a seat without a key, from a server from before keys were told, or with an id in its place has none", () => {
+    for (const publicKey of [undefined, "01234567-89ab-4def-8123-456789abcdef"]) {
+      const room = JSON.parse(JSON.stringify({ ...ROOM, seats: [{ ...ROOM.seats[0], publicKey }, ...ROOM.seats.slice(1)] })) as unknown;
+      const parsed = classicServerMessageSchema.parse({ type: "CLASSIC_ROOM", serverNow: 5, room, you: null });
+      expect(parsed.type === "CLASSIC_ROOM" && parsed.room.seats[0]).toEqual({ ...ROOM.seats[0], publicKey: null });
+    }
   });
 
   describe("what a person wears", () => {
@@ -202,7 +212,7 @@ describe("the Classic protocol: what a client is sent", () => {
     const message = {
       type: "CLASSIC_ROOMS",
       serverNow: 9,
-      rooms: [{ id: ROOM.id, owner: { name: "Ann", avatar: "avatar-03" }, target: 100, entryFee: 50, state: "PLAYING", seats: ROOM.seats }]
+      rooms: [{ id: ROOM.id, owner: { name: "Ann", avatar: "avatar-03", publicKey: KEY }, target: 100, entryFee: 50, state: "PLAYING", seats: ROOM.seats }]
     };
     expect(classicServerMessageSchema.parse(message)).toEqual(message);
     expect(classicServerMessageSchema.safeParse({ ...message, rooms: [{ ...message.rooms[0], state: "CLOSED" }] }).success).toBe(false);

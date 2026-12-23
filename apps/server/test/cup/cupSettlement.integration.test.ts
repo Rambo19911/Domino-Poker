@@ -8,6 +8,7 @@ import { CupService } from "../../src/cup/CupService.js";
 import type { CupStore } from "../../src/cup/CupStore.js";
 import { WAKE_INTERVAL_MS } from "../../src/cup/mountCup.js";
 import { settleCup } from "../../src/cup/settleCup.js";
+import { publicKeyOf } from "./keys.js";
 import { describeIfPostgres } from "./pgSchema.js";
 import { Crash, CUP_ID, FEE, nameOf, PlayWorld, START, type LedgerDbRow } from "./playWorld.js";
 
@@ -469,7 +470,7 @@ describeIfPostgres("Weekly Cup: a cup's money is settled once (real PostgreSQL)"
       fieldSize: 9,
       state: "paid",
       prizePool: POOL,
-      places: finalists.map((userId, index) => ({ place: index + 1, name: nameOf(userId), prize: PRIZES[index] })),
+      places: finalists.map((userId, index) => ({ place: index + 1, publicKey: publicKeyOf(userId), name: nameOf(userId), prize: PRIZES[index] })),
       seedCommitment: COMMITMENT,
       seed: SEED_HEX
     });

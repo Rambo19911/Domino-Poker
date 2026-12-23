@@ -1,18 +1,19 @@
-import { botLoadout, classic } from "@domino-poker/shared";
+import { botLoadout, classic, publicAvatarKey } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { roomView, roomSummary, listOrder, seatOfPlayer, type LiveRoom, type Profiles } from "../../src/classic/classicView.js";
 import type { Room } from "../../src/classic/room.js";
 import { ANNA, BEN, CARL, FEE, GUEST, OWNER, ROOM_ID, Scene, T0 } from "./roomScene.js";
+import { publicKeyOf } from "../cup/keys.js";
 
 /** What the seated, the viewers and the lobby are shown of a room: checked against the wire's own schema. */
 
 const PROFILES: Profiles = new Map([
-  [OWNER.id, { name: "Olga", avatar: "avatar-02" }],
-  [ANNA.id, { name: "Anna", avatar: "custom:anna:3" }],
-  [BEN.id, { name: "Ben", avatar: "avatar-05" }],
-  [CARL.id, { name: "Carl", avatar: "avatar-07" }],
-  [GUEST.id, { name: "#40213", avatar: null }]
+  [OWNER.id, { name: "Olga", avatar: "avatar-02", publicKey: publicKeyOf("olga") }],
+  [ANNA.id, { name: "Anna", avatar: publicAvatarKey(publicKeyOf("anna"), "custom", 3), publicKey: publicKeyOf("anna") }],
+  [BEN.id, { name: "Ben", avatar: "avatar-05", publicKey: publicKeyOf("ben") }],
+  [CARL.id, { name: "Carl", avatar: "avatar-07", publicKey: publicKeyOf("carl") }],
+  [GUEST.id, { name: "#40213", avatar: null, publicKey: null }]
 ]);
 
 function live(room: Room): LiveRoom {
@@ -34,8 +35,8 @@ function view(room: Room) {
 /** A bot of the test's room at a seat, dressed for the middle tier as every room's bot is. */
 const botAt = (seat: 0 | 1 | 2 | 3, kind: "bot" | "leaverBot" = "bot") => ({ kind, loadout: botLoadout(ROOM_ID, seat, "middle") });
 
-const olga = { kind: "human", name: "Olga", avatar: "avatar-02", pending: false, away: false };
-const anna = { kind: "human", name: "Anna", avatar: "custom:anna:3", pending: false, away: false };
+const olga = { kind: "human", name: "Olga", avatar: "avatar-02", publicKey: publicKeyOf("olga"), pending: false, away: false };
+const anna = { kind: "human", name: "Anna", avatar: publicAvatarKey(publicKeyOf("anna"), "custom", 3), publicKey: publicKeyOf("anna"), pending: false, away: false };
 
 describe("a room as its seated and viewers see it", () => {
   it("WAITING: who sits where, whose fee is still being taken, and when the room expires", () => {
@@ -70,7 +71,7 @@ describe("a room as its seated and viewers see it", () => {
     const shown = view(scene.room);
 
     expect(shown).toMatchObject({ state: "PLAYING", pot: 4 * FEE, ownerSeat: 0 });
-    expect(shown.seats).toEqual([olga, { ...anna, away: true }, botAt(2, "leaverBot"), { kind: "human", name: "Carl", avatar: "avatar-07", pending: false, away: false }]);
+    expect(shown.seats).toEqual([olga, { ...anna, away: true }, botAt(2, "leaverBot"), { kind: "human", name: "Carl", avatar: "avatar-07", publicKey: publicKeyOf("carl"), pending: false, away: false }]);
     expect(shown).not.toHaveProperty("startsAt");
   });
 
@@ -100,7 +101,7 @@ describe("a room as its seated and viewers see it", () => {
       target: 100,
       entryFee: FEE,
       ownerSeat: null,
-      seats: [botAt(0, "leaverBot"), anna, { kind: "human", name: "Ben", avatar: "avatar-05", pending: false, away: false }, { kind: "human", name: "Carl", avatar: "avatar-07", pending: false, away: false }],
+      seats: [botAt(0, "leaverBot"), anna, { kind: "human", name: "Ben", avatar: "avatar-05", publicKey: publicKeyOf("ben"), pending: false, away: false }, { kind: "human", name: "Carl", avatar: "avatar-07", publicKey: publicKeyOf("carl"), pending: false, away: false }],
       decideBy: scene.now + 30_000,
       payout: { shares: [0, 140, 60, 0], burned: 0 }
     });
@@ -110,13 +111,13 @@ describe("a room as its seated and viewers see it", () => {
   it("a guest is shown by their generated name and no avatar; a person never shown is nameless rather than missing", () => {
     const scene = Scene.waiting(0).sit(GUEST, 3).sit({ id: "stranger", registered: true }, 2);
     const shown = view(scene.room);
-    expect(shown.seats[3]).toEqual({ kind: "human", name: "#40213", avatar: null, pending: false, away: false });
-    expect(shown.seats[2]).toEqual({ kind: "human", name: "", avatar: null, pending: false, away: false });
+    expect(shown.seats[3]).toEqual({ kind: "human", name: "#40213", avatar: null, publicKey: null, pending: false, away: false });
+    expect(shown.seats[2]).toEqual({ kind: "human", name: "", avatar: null, publicKey: null, pending: false, away: false });
   });
 
   it("shows what a person and a bot wear to the room, and leaves it out of the list, which goes to everyone in the lobby", () => {
     const loadout = { frame: "frame.gold-casino" };
-    const dressed: Profiles = new Map([[OWNER.id, { name: "Olga", avatar: "avatar-02", loadout }]]);
+    const dressed: Profiles = new Map([[OWNER.id, { name: "Olga", avatar: "avatar-02", publicKey: publicKeyOf("olga"), loadout }]]);
     const room = live(Scene.waiting().addBot(1).room);
 
     expect(roomView(room, dressed).seats.slice(0, 2)).toEqual([{ ...olga, loadout }, botAt(1)]);
@@ -148,7 +149,7 @@ describe("the room list", () => {
 
     expect(roomSummary(live(scene.room), PROFILES)).toEqual({
       id: ROOM_ID,
-      owner: { name: "Olga", avatar: "avatar-02" },
+      owner: { name: "Olga", avatar: "avatar-02", publicKey: publicKeyOf("olga") },
       target: 100,
       entryFee: FEE,
       state: "WAITING",

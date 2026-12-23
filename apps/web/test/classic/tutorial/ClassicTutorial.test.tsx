@@ -341,11 +341,11 @@ describe("the first match at a room's table", () => {
     const stats = { games: 4, wins: 1, winRate: 0.25, points: 310, roundsWon: 9, places: [1, 1, 1, 1], rated: { games: 0, wins: 0 } };
     const fetched = vi.fn(async (_url: string) => new Response(JSON.stringify(stats), { status: 200, headers: { "content-type": "application/json" } }));
     vi.stubGlobal("fetch", fetched);
-    const { emit } = room({ identity: "token-anna", guest: false, player: { kind: "account", id: "u-anna" }, balance: 500, refresh: () => undefined });
+    const { emit } = room({ identity: "token-anna", guest: false, player: { kind: "account", id: "u-anna", token: "token-anna" }, balance: 500, refresh: () => undefined });
     emit(roomFrame({ state: "PLAYING", seats: [...seats] }, 0));
     emit(stateFrame(playingTable()));
     await wait(50);
-    expect(new URL(String(fetched.mock.calls[0]![0])).pathname).toBe("/classic/stats/u-anna");
+    expect(new URL(String(fetched.mock.calls[0]![0])).pathname).toBe("/classic/stats/me");
     expect(screen.getByText("Your turn")).toBeTruthy();
     expect(hint()).toBeNull();
     expect(used()).toBe(true);

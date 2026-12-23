@@ -9,6 +9,7 @@ import { WebSocketGateway } from "../../src/net/WebSocketGateway.js";
 import { RoomManager } from "../../src/rooms/RoomManager.js";
 import type { TurnTimerScheduler } from "../../src/timers/TurnTimerScheduler.js";
 import type { WalletService } from "../../src/wallet/WalletService.js";
+import { publicKeyOf } from "../cup/keys.js";
 
 const ROOM = "room-1";
 
@@ -98,7 +99,7 @@ function buildTable({ botPaceMs = 0 } = {}) {
     displayIds,
     router,
     createReconnectToken: () => "token",
-    resolveAuth: async (token) => ({ userId: token, username: token, avatar: "avatar-01", title: "student" })
+    resolveAuth: async (token) => ({ userId: token, publicKey: publicKeyOf(token), username: token, avatar: "avatar-01", title: "student" })
   });
   rooms.setGameUpdateSink((roomId, events) => router.deliverServerGameUpdate(gateway, roomId, events, clock()));
 

@@ -8,9 +8,11 @@ import {
   type ClassicLeaderboardEntry,
   type ClassicStats
 } from "../../src/classic/standings.js";
+import { parsePublicKey, publicAvatarKey } from "../../src/avatarCatalog.js";
 
-const ANN: ClassicLeaderboardEntry = { rank: 1, displayName: "Ann", avatar: "custom:u-ann:1700", games: 12, wins: 9, winRate: 0.75 };
-const BEN: ClassicLeaderboardEntry = { rank: 2, displayName: "Ben", avatar: "avatar-03", games: CLASSIC_LEADERBOARD_MIN_GAMES, wins: 0, winRate: 0 };
+const KEY = parsePublicKey("0123456789abcdef0123456789abcdef")!;
+const ANN: ClassicLeaderboardEntry = { rank: 1, publicKey: KEY, displayName: "Ann", avatar: publicAvatarKey(KEY, "custom", 1700), games: 12, wins: 9, winRate: 0.75 };
+const BEN: ClassicLeaderboardEntry = { rank: 2, publicKey: parsePublicKey("fedcba9876543210fedcba9876543210"), displayName: "Ben", avatar: "avatar-03", games: CLASSIC_LEADERBOARD_MIN_GAMES, wins: 0, winRate: 0 };
 
 const STATS: ClassicStats = {
   games: 7,
@@ -31,8 +33,9 @@ describe("GET /classic/leaderboard body (J21)", () => {
     expect(board([]).success).toBe(true);
   });
 
-  it("names a person by name and avatar only: an account id sent by mistake is dropped", () => {
+  it("names a person by name, avatar and public key only: an account id sent by mistake is dropped", () => {
     expect(board([{ ...ANN, userId: "u-ann" }]).data).toEqual([ANN]);
+    expect(board([{ ...ANN, publicKey: "01234567-89ab-4def-8123-456789abcdef" }]).data).toEqual([{ ...ANN, publicKey: null }]);
   });
 
   it("may say the frame, the title and the plate a person wears; a broken one never costs the list", () => {
@@ -66,7 +69,7 @@ describe("GET /classic/leaderboard body (J21)", () => {
   });
 });
 
-describe("GET /classic/stats/:userId body", () => {
+describe("GET /classic/stats/me body", () => {
   it("is a person's Classic numbers as the server sends them", () => {
     expect(stats(STATS)).toEqual({ success: true, data: STATS });
   });

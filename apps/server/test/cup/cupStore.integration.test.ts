@@ -1,4 +1,4 @@
-import { cup as cupRules } from "@domino-poker/shared";
+import { cup as cupRules, parsePublicKey } from "@domino-poker/shared";
 import { Client } from "pg";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -266,7 +266,13 @@ describeIfPostgres("Weekly Cup store guards (real PostgreSQL)", () => {
     // Another cup's finalist is not this cup's.
     await entered("cup-2026-W48", "w1", "finalist", { name: "Older", place: 1, prize: 7 });
 
-    expect(await store.lastSettled()).toEqual({
+    const last = await store.lastSettled();
+
+    // These accounts were made without a key: showing them gives each one, and keeps it.
+    const keys = new Map((await world.schema.sql.query<{ id: string; public_key: string | null }>(`SELECT id, public_key FROM users WHERE id LIKE 'w_'`)).rows.map((row) => [row.id, row.public_key]));
+    expect(new Set(keys.values()).size).toBe(4);
+    expect([...keys.values()].every((key) => parsePublicKey(key) !== null)).toBe(true);
+    expect(last).toEqual({
       id: "cup-2026-W50",
       localStart: "local-cup-2026-W50",
       timeZone: "Europe/Riga",
@@ -277,7 +283,7 @@ describeIfPostgres("Weekly Cup store guards (real PostgreSQL)", () => {
       state: "paid",
       seedCommitment: "bb",
       seed: "aa",
-      places: [1, 2, 3, 4].map((place) => ({ place, name: `Shown w${place}`, prize: { 1: 50, 2: 40, 3: 30, 4: 10 }[place] }))
+      places: [1, 2, 3, 4].map((place) => ({ place, publicKey: keys.get(`w${place}`), name: `Shown w${place}`, prize: { 1: 50, 2: 40, 3: 30, 4: 10 }[place] }))
     });
   });
 

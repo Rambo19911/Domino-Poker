@@ -10,12 +10,11 @@ export interface CupTableInput {
   /** Names frozen at the draw, by user id: one for every person at the table. */
   readonly displayNames: Readonly<Record<string, string>>;
   /**
-   * Each person's avatar key as the table opened, by user id: a preset id or
-   * `custom:<userId>:<version>`, the key the multiplayer seats carry. Unlike the
-   * name it is not frozen: a table opened again shows the picture as it is then.
+   * Each person's avatar as others are told it (`publicAvatarKey`), as the table
+   * opened, by user id. Unlike the name it is not frozen: a table opened again shows the picture as it is then.
    */
   readonly avatars: Readonly<Record<string, string>>;
-  /** Each person's public key, by user id: what a tie at the table is drawn from. No view, update or checkpoint carries it. */
+  /** Each person's public key, by user id: what a tie at the table is drawn from, and what the views and the chat tell a person by. */
   readonly publicKeys: Readonly<Record<string, PublicKey>>;
   /**
    * The people's seats that play with Lightning, as they were when the table was

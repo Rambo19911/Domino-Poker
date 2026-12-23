@@ -10,6 +10,7 @@ import { WebSocketGateway, type AuthResolver } from "../../src/net/WebSocketGate
 import { RoomManager } from "../../src/rooms/RoomManager.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
+import { publicKeyOf } from "../cup/keys.js";
 
 class FakeConnection implements GatewayConnection {
   readonly id: string;
@@ -71,7 +72,7 @@ async function buildHarness(options: { routerWallet?: (real: WalletService) => R
   // tok-<userId> → autentificēts kā <userId> (vienkāršs testa atrisinātājs).
   const resolveAuth: AuthResolver = async (token) =>
     token.startsWith("tok-")
-      ? { userId: token.slice(4), username: token.slice(4), avatar: "avatar-01", title: "student" }
+      ? { userId: token.slice(4), publicKey: publicKeyOf(token.slice(4)), username: token.slice(4), avatar: "avatar-01", title: "student" }
       : undefined;
   const gateway = new WebSocketGateway({
     clock: () => NOW,

@@ -541,6 +541,7 @@ if (cupModule) {
 const classicModule = mountClassic({
   mode: config.classicMode,
   databaseUrl: config.databaseUrl,
+  auth: authService,
   wallet,
   clock,
   createScheduler: () => new SystemTurnTimerScheduler({ clock }),

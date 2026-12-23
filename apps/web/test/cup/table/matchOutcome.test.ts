@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { fateAt, matchOutcome, rankingRows, type OutcomeInput } from "../../../lib/cup/table/matchOutcome";
 
 import { ME, RESULT, seatsOf } from "./messages";
+import { keyOf } from "../../publicKey";
 
 const FINAL_STAGE: cup.Stage = cup.plan(9)[1]!;
 const BASE: OutcomeInput = {
@@ -23,7 +24,7 @@ describe("what a finished match means to the one who looks", () => {
   });
 
   it("waits in the runners-up race, with the place in it when known", () => {
-    expect(matchOutcome({ ...BASE, viewerId: "u-cids", fate: "race", race: { place: 2, lucky: 1, live: 3 } })).toEqual({
+    expect(matchOutcome({ ...BASE, viewerId: keyOf("u-cids"), fate: "race", race: { place: 2, lucky: 1, live: 3 } })).toEqual({
       kind: "race",
       place: 2,
       race: { place: 2, lucky: 1, live: 3 }
@@ -31,11 +32,11 @@ describe("what a finished match means to the one who looks", () => {
   });
 
   it("is out", () => {
-    expect(matchOutcome({ ...BASE, viewerId: "u-aleks", fate: "out" })).toEqual({ kind: "out", place: 3 });
+    expect(matchOutcome({ ...BASE, viewerId: keyOf("u-aleks"), fate: "out" })).toEqual({ kind: "out", place: 3 });
   });
 
   it("gives the place and the prize in the final", () => {
-    expect(matchOutcome({ ...BASE, viewerId: "u-cids", final: true, next: null })).toEqual({ kind: "final", place: 2, prize: 95_000 });
+    expect(matchOutcome({ ...BASE, viewerId: keyOf("u-cids"), final: true, next: null })).toEqual({ kind: "final", place: 2, prize: 95_000 });
   });
 
   it("gives only the place while where the player goes is not known yet", () => {
@@ -44,7 +45,7 @@ describe("what a finished match means to the one who looks", () => {
 
   it("names the champion of a final for one who watched it", () => {
     expect(matchOutcome({ ...BASE, viewerId: null, final: true })).toEqual({ kind: "watched", winnerSeat: 0, final: true });
-    expect(matchOutcome({ ...BASE, viewerId: "u-stranger" })).toEqual({ kind: "watched", winnerSeat: 0, final: false });
+    expect(matchOutcome({ ...BASE, viewerId: keyOf("u-stranger") })).toEqual({ kind: "watched", winnerSeat: 0, final: false });
     const botFirst: cup.TableResultView = { ranking: [RESULT.ranking[1]!, RESULT.ranking[0]!, RESULT.ranking[2]!, RESULT.ranking[3]!] };
     expect(matchOutcome({ ...BASE, result: botFirst, viewerId: null, final: true })).toEqual({ kind: "watched", winnerSeat: 0, final: true });
   });

@@ -14,6 +14,7 @@ import type { MpHint } from "../lib/mp/useMpHint";
 import { LoadoutContext } from "../lib/store/LoadoutContext";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { seatFrame, seatsOf } from "./cup/table/messages";
+import { keyOf } from "./publicKey";
 
 const phone = vi.hoisted(() => ({ portrait: false }));
 vi.mock("../lib/mobileStage", async (original) => ({
@@ -62,7 +63,7 @@ const LOOKS: readonly PublicLoadout[] = [
 
 /** The room and the cup share this table; the cup's own view feeds it here. Seat 2 leads the trick. */
 function table({ viewer = 0, turn = viewer, played = 4, looks = LOOKS, hint }: { readonly viewer?: 0 | 2; readonly turn?: 0 | 1 | 2; readonly played?: number; readonly looks?: readonly PublicLoadout[]; readonly hint?: string } = {}) {
-  const person = (seat: 0 | 1 | 2 | 3) => ({ kind: "user" as const, userId: `u-${seat}`, displayName: `P${seat}`, avatar: "avatar-07", control: "player" as const, presence: "online" as const, loadout: looks[seat]! });
+  const person = (seat: 0 | 1 | 2 | 3) => ({ kind: "user" as const, publicKey: keyOf(`u-${seat}`), displayName: `P${seat}`, avatar: "avatar-07", control: "player" as const, presence: "online" as const, loadout: looks[seat]! });
   const currentTrick = [
     { playerIndex: 2, tile: { side1: 5, side2: 2 }, declaredNumber: 5 },
     { playerIndex: 3, tile: { side1: 1, side2: 1 } },

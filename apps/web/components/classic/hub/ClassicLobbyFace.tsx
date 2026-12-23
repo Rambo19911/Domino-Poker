@@ -30,6 +30,7 @@ export function ClassicLobbyFace({
   labels,
   locale,
   user,
+  getToken,
   poker,
   children
 }: {
@@ -39,6 +40,7 @@ export function ClassicLobbyFace({
   readonly locale: Locale;
   /** The signed-in player: their row and numbers, and their profile beside the wheel. */
   readonly user: { readonly id: string; readonly username: string } | null;
+  readonly getToken: () => string | undefined;
   /** Domino Poker's parts, as the lobby draws them without Classic. */
   readonly poker: LobbyParts;
   readonly children: (parts: LobbyParts) => ReactNode;
@@ -65,7 +67,7 @@ export function ClassicLobbyFace({
             audio={audio}
             labels={labels}
             locale={locale}
-            viewer={user === null ? null : { id: user.id, name: user.username }}
+            viewer={user === null ? null : { id: user.id, name: user.username, getToken }}
             onClose={onClose}
           />
         )
@@ -74,6 +76,6 @@ export function ClassicLobbyFace({
       classic.setup === null ? undefined : (
         <ClassicSetupDialog audio={audio} labels={labels} t={t} target={classic.target} onTargetChange={classic.onTargetChange} setup={classic.setup} />
       ),
-    moreStatistics: user === null ? undefined : <ClassicStatsSection userId={user.id} labels={labels} locale={locale} />
+    moreStatistics: user === null ? undefined : <ClassicStatsSection getToken={getToken} labels={labels} locale={locale} />
   });
 }

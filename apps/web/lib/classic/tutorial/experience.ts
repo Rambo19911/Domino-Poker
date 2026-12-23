@@ -9,13 +9,17 @@ import type { Experience } from "./hints";
  * beginner on any device. A guest has nothing to ask. Pure.
  */
 
-/** Who is at the table: an account, a guest, or not known yet (the app is still signing the player in). */
-export type TutorialPlayer = { readonly kind: "unknown" } | { readonly kind: "guest" } | { readonly kind: "account"; readonly id: string };
+/** Who is at the table: an account with the token it is signed in by, a guest, or not known yet (the app is still signing the player in). */
+export type TutorialPlayer = { readonly kind: "unknown" } | { readonly kind: "guest" } | { readonly kind: "account"; readonly id: string; readonly token: string | null };
 
 /** Who is at the table, from the app's sign-in: not known while it is still signing the player in. */
-export function tutorialPlayerOf(auth: { readonly status: "loading" | "anonymous" | "authenticated"; readonly user: { readonly id: string } | null }): TutorialPlayer {
+export function tutorialPlayerOf(auth: {
+  readonly status: "loading" | "anonymous" | "authenticated";
+  readonly user: { readonly id: string } | null;
+  readonly token: string | null;
+}): TutorialPlayer {
   if (auth.status === "loading") return { kind: "unknown" };
-  return auth.status === "authenticated" && auth.user !== null ? { kind: "account", id: auth.user.id } : { kind: "guest" };
+  return auth.status === "authenticated" && auth.user !== null ? { kind: "account", id: auth.user.id, token: auth.token } : { kind: "guest" };
 }
 
 /** What an account's statistics said. */

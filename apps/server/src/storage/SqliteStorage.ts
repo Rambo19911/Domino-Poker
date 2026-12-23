@@ -2029,6 +2029,7 @@ function rowToLeaderboardEntry(row: LeaderboardRow, publicKey: PublicKey): Leade
   return {
     rank: Number(row.leaderboard_rank),
     userId: row.user_id,
+    publicKey,
     username: row.username,
     avatar: publicAvatarKey(publicKey, row.avatar, Number(row.avatar_version)),
     wins: Number(row.wins),

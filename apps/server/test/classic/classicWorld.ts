@@ -18,6 +18,7 @@ import { WebSocketGateway, type MessageBudget } from "../../src/net/WebSocketGat
 import { RoomManager } from "../../src/rooms/RoomManager.js";
 import type { LightningOwners } from "../../src/store/lightning.js";
 import { FakeClock } from "../cup/fakeClock.js";
+import { publicKeyOf } from "../cup/keys.js";
 
 /**
  * Classic rooms behind the real gateway, on a fake clock. A test is a client:
@@ -310,6 +311,8 @@ export interface WorldOptions {
   readonly messageBudget?: MessageBudget;
   /** The usernames of accounts whose name is not their id. */
   readonly usernames?: ReadonlyMap<string, string>;
+  /** The avatars of accounts, as others are told them; `avatar-of-<id>` for the rest. */
+  readonly avatars?: ReadonlyMap<string, string>;
   /** `false`: the gateway as `index.ts` builds it with CLASSIC_MODE=off, with no Classic extension. */
   readonly attach?: boolean;
   /** `live`: the real tables; otherwise a script the test ends by hand. */
@@ -368,7 +371,14 @@ export class ClassicWorld {
       router: new CoreMessageRouter({ rooms: new RoomManager({ clock, displayIds }), chat: new LobbyChat({ clock }) }),
       resolveAuth: async (token) => {
         const userId = token.slice("token-of-".length);
-        return token.startsWith("token-of-") ? { userId, username: options.usernames?.get(userId) ?? userId, avatar: `avatar-of-${userId}`, title: "student" } : undefined;
+        if (!token.startsWith("token-of-")) return undefined;
+        return {
+          userId,
+          publicKey: publicKeyOf(userId),
+          username: options.usernames?.get(userId) ?? userId,
+          avatar: options.avatars?.get(userId) ?? `avatar-of-${userId}`,
+          title: "student"
+        };
       },
       ...(options.looks !== undefined ? { resolveLoadout: options.looks } : {})
     });

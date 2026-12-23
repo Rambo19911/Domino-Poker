@@ -43,6 +43,7 @@ export interface UserStats {
 /** Publiskā identitāte (citiem spēlētājiem; bez `email`). Lieto WS WELCOME + seat profils. */
 export interface ResolvedAuth {
   readonly userId: string;
+  readonly publicKey: PublicKey;
   readonly username: string;
   readonly avatar: string;
   /** MP tituls (Fāze 4), atvasināts no uzvaru skaita HELLO brīdī. */
@@ -270,6 +271,7 @@ export class AuthService {
     const stats = await this.store.getUserStats(self.id);
     return {
       userId: self.id,
+      publicKey: self.publicKey,
       username: self.username,
       // Others are told an uploaded picture by the public key, never by the account's id.
       avatar: publicAvatarKey(self.publicKey, self.avatar, self.avatarVersion),

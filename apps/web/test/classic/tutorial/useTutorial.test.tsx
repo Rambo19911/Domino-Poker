@@ -17,7 +17,7 @@ import { humanToPlay, tile } from "../fixtures";
 
 const ME = { name: "You", avatarUrl: null, title: null };
 const GUEST: TutorialPlayer = { kind: "guest" };
-const ANNA: TutorialPlayer = { kind: "account", id: "u-anna" };
+const ANNA: TutorialPlayer = { kind: "account", id: "u-anna", token: "token-anna" };
 const myTurn = spScene(humanToPlay(), ME);
 /** The player has played, in the match's first round (the fixture's match is in its third). */
 const afterMyTile: TableScene = { ...spScene(spStep(humanToPlay(), { type: "tap", tile: tile(5, 6) }), ME), round: 1 };
@@ -28,7 +28,7 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200
 /** The server's answers to the statistics' read; each is given when the test lets it go. */
 function statsServer() {
   const waiting: ((response: Response) => void)[] = [];
-  const fetched = vi.fn((_url: string) => new Promise<Response>((resolve) => waiting.push(resolve)));
+  const fetched = vi.fn((_url: string, _init?: RequestInit) => new Promise<Response>((resolve) => waiting.push(resolve)));
   vi.stubGlobal("fetch", fetched);
   return {
     fetched,
@@ -130,7 +130,8 @@ describe("an account at a browser that has no note", () => {
     expect(first.result.current).toBeNull();
     expect(used()).toBe(false);
     expect(server.fetched).toHaveBeenCalledTimes(1);
-    expect(new URL(String(server.fetched.mock.calls[0]![0])).pathname).toBe("/classic/stats/u-anna");
+    expect(new URL(String(server.fetched.mock.calls[0]![0])).pathname).toBe("/classic/stats/me");
+    expect(server.fetched.mock.calls[0]![1]?.headers).toMatchObject({ authorization: "Bearer token-anna" });
   });
 
   it("shows the first hint as soon as the account turns out to have no Classic games", async () => {
@@ -182,7 +183,7 @@ describe("an account at a browser that has no note", () => {
   it("takes an answer for the account it is of: one that comes after the account has changed tells nothing of the new one", async () => {
     const server = statsServer();
     const first = table(myTurn, ANNA);
-    first.rerender({ shown: myTurn, who: { kind: "account", id: "u-ben" } });
+    first.rerender({ shown: myTurn, who: { kind: "account", id: "u-ben", token: "token-ben" } });
     expect(server.fetched).toHaveBeenCalledTimes(2);
     // Anna's games, late: Ben is still being asked about, and is not taken for one who has played.
     await server.answer(5);

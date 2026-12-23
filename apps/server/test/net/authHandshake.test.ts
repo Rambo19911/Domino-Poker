@@ -13,6 +13,7 @@ import type {
   DurableSessionStore,
   NewDurableSessionRecord
 } from "../../src/sessions/DurableSessionStore.js";
+import { publicKeyOf } from "../cup/keys.js";
 
 class FakeDurableSessionStore implements DurableSessionStore {
   readonly sessions = new Map<string, DurableSessionRecord>();
@@ -91,7 +92,7 @@ function hello(overrides: Record<string, unknown> = {}): string {
 
 const resolveAuth: AuthResolver = async (token) =>
   token === "good-token"
-    ? { userId: "user-1", username: "Alice", avatar: "avatar-03", title: "student" }
+    ? { userId: "user-1", publicKey: publicKeyOf("user-1"), username: "Alice", avatar: "avatar-03", title: "student" }
     : undefined;
 
 describe("WebSocketGateway optional auth handshake", () => {

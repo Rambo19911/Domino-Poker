@@ -4,6 +4,7 @@
  * `Room`/`Seat` (ar `playerId`) paliek `apps/server` (LobbyManager).
  */
 
+import type { PublicKey } from "./avatarCatalog.js";
 import type { RankBadgeId } from "./leaderboard.js";
 import type { PublicLoadout } from "./loadout.js";
 import type { TitleId } from "./titles.js";
@@ -36,6 +37,8 @@ export interface RoomSeatView {
    * waiting-room, gan spēles galda sēdvietās.
    */
   readonly avatar?: string | undefined;
+  /** What a registered player is known to others by; missing for guests and bots. */
+  readonly publicKey?: PublicKey | undefined;
   readonly title?: TitleId | undefined;
   /**
    * Globālā ranga badge (Leaderboard fāze): atvasināts no spēlētāja vietas topā

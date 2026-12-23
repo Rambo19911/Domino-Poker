@@ -14,6 +14,7 @@ import {
   userAt,
   type World
 } from "./tableWorld.js";
+import { publicKeyOf } from "./keys.js";
 
 type GameEvent = World["updates"][number]["events"][number]["event"];
 
@@ -28,7 +29,7 @@ function started(options: Parameters<typeof openTable>[0] = {}): World {
 }
 
 function seatOf(world: World, userId: string) {
-  const seat = world.table.publicView().seats.find((candidate) => candidate.kind === "user" && candidate.userId === userId);
+  const seat = world.table.publicView().seats.find((candidate) => candidate.kind === "user" && candidate.publicKey === publicKeyOf(userId));
   if (seat?.kind !== "user") {
     throw new Error(`${userId} is not at the table.`);
   }
@@ -526,7 +527,7 @@ describe("a seat is never given away", () => {
     playWith(world, ["ann", "ben", "dan"], () => world.table.publicView().game.currentRound === 2 && turnOf(world) !== undefined);
 
     expect(controlOf(world, "cid")).toBe("autopilot");
-    expect(seatOf(world, "cid")).toMatchObject({ kind: "user", userId: "cid", displayName: "CID!" });
+    expect(seatOf(world, "cid")).toMatchObject({ kind: "user", publicKey: publicKeyOf("cid"), displayName: "CID!" });
     expect(world.table.seatView("cid")!.you.hand.length).toBeGreaterThan(0);
     world.table.resumeControl("cid");
     toTurnOf(world, "cid");

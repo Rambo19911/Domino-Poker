@@ -7,6 +7,7 @@ import { CUP_SLOW_CLIENT_BYTES } from "../../src/cup/CupTables.js";
 import type { PlayersQuery } from "../../src/cup/PostgresCupLiveStore.js";
 import { GATEWAY_CLOSE } from "../../src/net/gatewayEvents.js";
 import { NetWorld, type Client } from "./netWorld.js";
+import { publicKeyOf } from "./keys.js";
 
 /**
  * The live topics behind the real gateway, as a `cup1` client sees them: it
@@ -24,7 +25,7 @@ type Snapshot = cup.LiveSnapshotMessage;
 type Delta = cup.LiveDeltaMessage;
 
 function table(tableNo: number, people: readonly string[], state: cup.TableFact["state"] = "running"): cup.TableFact {
-  const at = (userId: string): cup.SeatFact => ({ userId, points: 0, exactBids: 0, lastRoundPoints: 0, place: null, advanced: null });
+  const at = (userId: string): cup.SeatFact => ({ userId, publicKey: publicKeyOf(userId), points: 0, exactBids: 0, lastRoundPoints: 0, place: null, advanced: null });
   return { stage: 0, tableNo, state, round: 0, seats: [at(people[0]!), at(people[1]!), at(people[2]!), at(people[3]!)] };
 }
 
@@ -79,12 +80,17 @@ class Rows {
         players: async (query) => {
           fail();
           this.asked.push(query);
-          return { rows: [{ u: "ann", n: "Name of ann", a: "avatar-03", state: "playing", stage: 0, tableNo: 1, place: null }], next: "ann" };
+          return { rows: [{ u: publicKeyOf("ann"), n: "Name of ann", a: "avatar-03", state: "playing", stage: 0, tableNo: 1, place: null }], next: publicKeyOf("ann") };
         },
         champions: async () => {
           fail();
           this.championReads += 1;
-          return [{ cupId: "cup-2026-W50", localStart: "2026-12-12T10:00", timeZone: "Europe/Riga", fieldSize: 9, u: "zed", n: "Zed", a: "avatar-09", prize: 220_000 }];
+          return [
+            {
+              userId: "zed",
+              row: { cupId: "cup-2026-W50", localStart: "2026-12-12T10:00", timeZone: "Europe/Riga", fieldSize: 9, u: publicKeyOf("zed"), n: "Zed", a: "avatar-09", prize: 220_000 }
+            }
+          ];
         }
       },
       balance: async () => 77
@@ -370,8 +376,8 @@ describe("the cup's live topics over the socket", () => {
       { q: "", filter: "all", cursor: undefined, limit: cup.PLAYERS_PAGE_SIZE }
     ]);
     expect(messages(ann)).toEqual([
-      { type: "CUP_PLAYERS_PAGE", requestId: "p1", rows: [{ u: "ann", n: "Name of ann", a: "avatar-03", state: "playing", stage: 0, tableNo: 1, place: null }], next: "ann" },
-      { type: "CUP_CHAMPIONS_LIST", requestId: "c1", rows: [expect.objectContaining({ cupId: "cup-2026-W50", u: "zed", prize: 220_000 })] }
+      { type: "CUP_PLAYERS_PAGE", requestId: "p1", rows: [{ u: publicKeyOf("ann"), n: "Name of ann", a: "avatar-03", state: "playing", stage: 0, tableNo: 1, place: null }], next: publicKeyOf("ann") },
+      { type: "CUP_CHAMPIONS_LIST", requestId: "c1", rows: [expect.objectContaining({ cupId: "cup-2026-W50", u: publicKeyOf("zed"), prize: 220_000 })] }
     ]);
     expect(messages(guest)).toHaveLength(1);
 
@@ -430,7 +436,7 @@ describe("the cup's live topics over the socket", () => {
       state: "paid",
       seedCommitment: "aa",
       seed: "bb",
-      places: [{ place: 2, name: "Name of ann", prize: 110_000 }]
+      places: [{ place: 2, publicKey: publicKeyOf("ann"), name: "Name of ann", prize: 110_000 }]
     };
     const ann = await subscribed("ann", ["me", "summary"]);
     await second();
@@ -480,7 +486,7 @@ describe("the cup's live topics over the socket", () => {
     await new Promise((resolve) => setImmediate(resolve));
 
     const worn = messages(guest).map((message) => (message.type === "CUP_CHAMPIONS_LIST" ? message.rows.map((row) => [row.u, row.loadout]) : message.type));
-    expect(worn).toEqual([[["zed", { frame: "frame.brushed-steel" }]], [["zed", { frame: "frame.gold-casino" }]]]);
+    expect(worn).toEqual([[[publicKeyOf("zed"), { frame: "frame.brushed-steel" }]], [[publicKeyOf("zed"), { frame: "frame.gold-casino" }]]]);
     expect(rows.championReads).toBe(1);
   });
 

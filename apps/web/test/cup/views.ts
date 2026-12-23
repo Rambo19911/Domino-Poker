@@ -1,4 +1,5 @@
 import { cup, type CupErrorCode } from "@domino-poker/shared";
+import { keyOf } from "../publicKey";
 
 /**
  * Cup views for tests, built by the same shared function the server uses, so a
@@ -48,10 +49,10 @@ export const LAST_PAID: Extract<cup.OverCup, { state: "paid" }> = {
   seedCommitment: "ab".repeat(32),
   seed: "cd".repeat(32),
   places: [
-    { place: 1, name: "domino_wolf", prize: 280_000 },
-    { place: 2, name: "Ilze", prize: 140_000 },
-    { place: 3, name: "Marta", prize: 84_000 },
-    { place: 4, name: "kauls77", prize: 56_000 }
+    { place: 1, publicKey: keyOf("domino_wolf"), name: "domino_wolf", prize: 280_000 },
+    { place: 2, publicKey: keyOf("Ilze"), name: "Ilze", prize: 140_000 },
+    { place: 3, publicKey: keyOf("Marta"), name: "Marta", prize: 84_000 },
+    { place: 4, publicKey: keyOf("kauls77"), name: "kauls77", prize: 56_000 }
   ]
 };
 

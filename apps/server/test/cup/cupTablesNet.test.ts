@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CUP_SLOW_CLIENT_BYTES } from "../../src/cup/CupTables.js";
 import { isOver, NetWorld, type Client, type TableMessage } from "./netWorld.js";
 import { DEAL_PAUSE, FOUR, MOVE_CLOCK, PACE, TIMED_OUT, tilesIn } from "./tableWorld.js";
+import { publicKeyOf } from "./keys.js";
 
 /**
  * A cup table as its players meet it: over a socket, through the gateway.
@@ -84,8 +85,8 @@ describe("the table opens by itself", () => {
       expect(message).toMatchObject({ type: "CUP_TABLE", serverNow: world.clock.now(), events: [] });
       expect(message.view).toMatchObject({ ...key, moment: { kind: "countdown", startsAt: world.clock.now() + 60_000 } });
       expect(message.view.you).toEqual({ seat, hand: [] });
-      expect(message.view.seats.map((at) => (at.kind === "user" ? [at.userId, at.presence] : "bot"))).toEqual(
-        FOUR.map((userId) => [userId, "online"])
+      expect(message.view.seats.map((at) => (at.kind === "user" ? [at.publicKey, at.presence] : "bot"))).toEqual(
+        FOUR.map((userId) => [publicKeyOf(userId), "online"])
       );
       expect(tilesIn(message)).toEqual([]);
       expect("result" in message).toBe(false);
@@ -734,7 +735,7 @@ describe("a table that is over, and one that is gone", () => {
     expect(full).toMatchObject(key);
     for (const client of clients) {
       const last = client.table()!;
-      expect(last.result).toEqual(cup.tableResultView(full));
+      expect(last.result).toEqual(cup.tableResultView(full, last.view.seats));
       expect(last.view.moment).toEqual({ kind: "over" });
       expect(client.tables().filter((message) => message.result !== undefined)).toHaveLength(1);
       expect(client.tables().filter((message) => message.view.moment.kind === "over")).toHaveLength(1);

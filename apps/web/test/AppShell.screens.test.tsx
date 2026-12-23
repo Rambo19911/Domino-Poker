@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 interface FakeAuth {
   status: "loading" | "anonymous" | "authenticated";
-  user: { id: string; username: string; avatar: string; avatarVersion: number } | null;
+  user: { id: string; publicKey?: string; username: string; avatar: string; avatarVersion: number } | null;
   stats: { wins: number; losses: number } | null;
   language: string | null;
   token: string | null;
@@ -227,7 +227,7 @@ vi.mock("../components/DominoPokerGame", () => ({
 vi.mock("../lib/pwa/versionReload", () => ({ versionReload: { serverIs: () => undefined, want: fake.wantReload, cameFor: () => null } }));
 vi.mock("../lib/update/updateApi", () => ({ fetchUpdateStatus: async () => ({ kind: "absent" }) }));
 vi.mock("../components/cup/table/CupTableScreen", () => ({
-  CupTableScreen: () => <div data-testid="screen" data-screen="cup-table" />
+  CupTableScreen: (props: Props) => <div data-testid="screen" data-screen="cup-table" data-viewer={String(props.viewerId)} />
 }));
 vi.mock("../components/auth/ResetPasswordScreen", () => ({
   ResetPasswordScreen: (props: Props) => (
@@ -243,12 +243,13 @@ import { titleLabel } from "../lib/auth/titleLabel";
 import { getAppStrings } from "../lib/i18n";
 import { useEarnedTitle, useLoadout } from "../lib/store/LoadoutContext";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
+import { PUBLIC_KEY } from "./publicKey";
 
 const en = getAppStrings("en");
 
 const SIGNED_IN: FakeAuth = {
   status: "authenticated",
-  user: { id: "u1", username: "Marta", avatar: "avatar-01", avatarVersion: 0 },
+  user: { id: "u1", publicKey: PUBLIC_KEY, username: "Marta", avatar: "avatar-01", avatarVersion: 0 },
   stats: { wins: 3, losses: 1 },
   language: null,
   token: "token-1"
@@ -748,6 +749,8 @@ describe("the cup's tables", () => {
     fake.table = { kind: "table", shown: "seat" };
     const view = await mount(SIGNED_IN);
     expect(shown().dataset.screen).toBe("cup-table");
+    // The table's messages know a player by the public key, so the screen is told that one.
+    expect(shown().dataset.viewer).toBe(PUBLIC_KEY);
     expect(reloadGate.isOpen()).toBe(false);
     expect(window.location.hash).toBe("");
     fake.table = { kind: "none", shown: null };

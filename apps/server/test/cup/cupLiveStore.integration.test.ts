@@ -1,9 +1,10 @@
-import { cup } from "@domino-poker/shared";
+import { cup, publicAvatarKey } from "@domino-poker/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { WAKE_INTERVAL_MS } from "../../src/cup/mountCup.js";
 import { describeIfPostgres } from "./pgSchema.js";
 import { CUP_ID, nameOf, PlayWorld, START } from "./playWorld.js";
+import { publicKeyOf } from "./keys.js";
 
 // Plays many fake-clock steps against a real database: vitest's 5 s default times it out on a loaded machine.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -56,12 +57,15 @@ describeIfPostgres("Weekly Cup: the rows the live topics are made of (real Postg
     ]);
     const seated = played!.tables.flatMap((table) => table.seats.map((row) => row.userId)).filter((userId) => userId !== null);
     expect(seated.sort()).toEqual([...present].sort());
+    for (const row of played!.tables.flatMap((table) => table.seats)) {
+      expect(row.userId === null ? null : row.publicKey).toBe(row.userId === null ? null : publicKeyOf(row.userId));
+    }
     expect(played!.tables.flatMap((table) => table.seats).filter((row) => row.userId === null)).toHaveLength(2);
     // Nobody has gone on or out yet: neither "yes" nor "no".
     expect(new Set(played!.tables.flatMap((table) => table.seats.map((row) => row.advanced)))).toEqual(new Set([null]));
     const players = new Map(played!.players.map((player) => [player.userId, player]));
     expect(players.get(present[0]!)).toEqual({ userId: present[0], name: nameOf(present[0]!), avatar: "avatar-01", state: "playing" });
-    expect(players.get(present[2]!)?.avatar).toBe(`custom:${present[2]}:4242`);
+    expect(players.get(present[2]!)?.avatar).toBe(publicAvatarKey(publicKeyOf(present[2]!), "custom", 4242));
     expect(JSON.stringify(played)).not.toContain(SEED_HEX);
   });
 
@@ -94,12 +98,13 @@ describeIfPostgres("Weekly Cup: the rows the live topics are made of (real Postg
     const all = await world.entries();
     const page = (input: Parameters<ReturnType<typeof live>["players"]>[0]) => live().players(input);
 
+    const keysInOrder = all.map((row) => row.user_id).sort().map(publicKeyOf);
     const first = await page({ q: "", filter: "all", cursor: undefined, limit: 4 });
-    expect(first.rows.map((row) => row.u)).toEqual(all.map((row) => row.user_id).sort().slice(0, 4));
-    expect(first.rows[0]).toMatchObject({ n: nameOf(first.rows[0]!.u), a: "avatar-01" });
+    expect(first.rows.map((row) => row.u)).toEqual(keysInOrder.slice(0, 4));
+    expect(first.rows[0]).toMatchObject({ n: nameOf(all.map((row) => row.user_id).sort()[0]!), a: "avatar-01" });
     const second = await page({ q: "", filter: "all", cursor: first.next ?? undefined, limit: 4 });
     const third = await page({ q: "", filter: "all", cursor: second.next ?? undefined, limit: 4 });
-    expect([...first.rows, ...second.rows, ...third.rows].map((row) => row.u)).toEqual(all.map((row) => row.user_id).sort());
+    expect([...first.rows, ...second.rows, ...third.rows].map((row) => row.u)).toEqual(keysInOrder);
     expect(third.next).toBeNull();
 
     const finalists = await page({ q: "", filter: "in", cursor: undefined, limit: 50 });
@@ -117,9 +122,23 @@ describeIfPostgres("Weekly Cup: the rows the live topics are made of (real Postg
     expect(out.rows.every((row) => row.state === "eliminated" && row.stage === 0 && row.place === null)).toBe(true);
 
     const found = await page({ q: "OF C00", filter: "all", cursor: undefined, limit: 50 });
-    expect(found.rows.map((row) => row.u)).toEqual(["c001", "c002", "c003", "c004", "c005", "c006", "c007", "c008", "c009"]);
-    expect((await page({ q: "c007", filter: "all", cursor: undefined, limit: 50 })).rows.map((row) => row.u)).toEqual(["c007"]);
+    expect(found.rows.map((row) => row.u)).toEqual(["c001", "c002", "c003", "c004", "c005", "c006", "c007", "c008", "c009"].map(publicKeyOf));
+    expect((await page({ q: "c007", filter: "all", cursor: undefined, limit: 50 })).rows.map((row) => row.u)).toEqual([publicKeyOf("c007")]);
     expect((await page({ q: "%", filter: "all", cursor: undefined, limit: 50 })).rows).toEqual([]);
+  });
+
+  it("gives a key to an account that has none, as one registered by the release before, and keeps it", async () => {
+    const { present } = await world.seedEntries(10);
+    await world.payFees(present);
+    await world.store.play.start({ cupId: CUP_ID, rev: 1, decide: (facts) => cup.decideStart({ ...facts, now: START + 300 }) });
+    await world.rows(`UPDATE users SET public_key = NULL WHERE id = $1`, [present[0]]);
+
+    const keys = (await live().played())!.tables.flatMap((table) => table.seats.map((row) => (row.userId === present[0] ? row.publicKey : undefined)));
+    const [stored] = await world.rows<{ public_key: string }>(`SELECT public_key FROM users WHERE id = $1`, [present[0]]);
+
+    expect(stored!.public_key).toMatch(/^[0-9a-f]{32}$/u);
+    expect(keys.filter((key) => key !== undefined)).toEqual([stored!.public_key]);
+    expect((await live().players({ q: nameOf(present[0]!), filter: "all", cursor: undefined, limit: 50 })).rows.map((row) => row.u)).toEqual([stored!.public_key]);
   });
 
   it("lists the champion of every cup that was paid, the latest first", async () => {
@@ -132,7 +151,10 @@ describeIfPostgres("Weekly Cup: the rows the live topics are made of (real Postg
     const prize = (await world.prizes())[finalists[0]!];
 
     expect(await live().champions(10)).toEqual([
-      { cupId: CUP_ID, localStart: "2026-12-19T10:00", timeZone: "Europe/Riga", fieldSize: 9, u: finalists[0], n: nameOf(finalists[0]!), a: "avatar-01", prize }
+      {
+        userId: finalists[0],
+        row: { cupId: CUP_ID, localStart: "2026-12-19T10:00", timeZone: "Europe/Riga", fieldSize: 9, u: publicKeyOf(finalists[0]!), n: nameOf(finalists[0]!), a: "avatar-01", prize }
+      }
     ]);
     expect(await live().champions(0)).toEqual([]);
     expect((await live().played())?.state).toBe("paid");

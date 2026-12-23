@@ -26,7 +26,7 @@ import { Presence } from "./usePresence";
 import { CloseIcon } from "./ui/CloseIcon";
 import { IconButton } from "./ui/IconButton";
 
-import { SP_REWARDS } from "@domino-poker/shared";
+import { SP_REWARDS, type PublicKey } from "@domino-poker/shared";
 import type { BotDifficulty } from "../lib/bot/difficulty";
 import { avatarUrl } from "../lib/auth/avatarUrl";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
@@ -386,7 +386,7 @@ export function LobbyScreen({
 
   if (classic === null) return draw(poker);
   return (
-    <LazyClassicLobbyFace classic={classic} audio={audio} labels={t} locale={locale} user={auth.user} poker={poker}>
+    <LazyClassicLobbyFace classic={classic} audio={audio} labels={t} locale={locale} user={auth.user} getToken={auth.getToken} poker={poker}>
       {draw}
     </LazyClassicLobbyFace>
   );
@@ -585,10 +585,10 @@ function useSlotsGate(open: boolean, isAuthed: boolean, setDialog: (dialog: null
   }, [open, available, isAuthed, setDialog]);
 }
 
-/** Who looks at the cup's layer: the signed-in account, or nobody. */
-function cupViewer(auth: LobbyAuth): { readonly id: string; readonly name: string; readonly avatarSrc: string } | null {
+/** Who looks at the cup's layer: the signed-in account by its public key, as the cup's lists have it, or nobody. */
+function cupViewer(auth: LobbyAuth): { readonly id: PublicKey; readonly name: string; readonly avatarSrc: string } | null {
   return auth.status === "authenticated" && auth.user !== null
-    ? { id: auth.user.id, name: auth.user.username, avatarSrc: avatarUrl(auth.user.avatar, auth.user.publicKey, auth.user.avatarVersion) }
+    ? { id: auth.user.publicKey, name: auth.user.username, avatarSrc: avatarUrl(auth.user.avatar, auth.user.publicKey, auth.user.avatarVersion) }
     : null;
 }
 

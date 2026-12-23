@@ -13,6 +13,7 @@ const MIN = classic.CLASSIC_LEADERBOARD_MIN_GAMES;
 
 const entry = (rank: number, displayName: string, wins: number, games: number): classic.ClassicLeaderboardEntry => ({
   rank,
+  publicKey: null,
   displayName,
   avatar: "avatar-01",
   games,

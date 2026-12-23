@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CUP_CONFIG } from "../../src/cup/config.js";
 import { newCup } from "../../src/cup/lifecycle.js";
 import { cupView, type AccountInCup, type OverCup } from "../../src/cup/view.js";
+import { keyOf } from "./keys.js";
 
 const START = Date.parse("2026-12-19T08:00:00Z");
 const OPENS = START - CUP_CONFIG.checkInWindowMs;
@@ -132,10 +133,10 @@ const SEED = "5e".repeat(32);
 const COMMITMENT = "c0".repeat(32);
 const OVER = { id: "cup-2026-W50", localStart: "2026-12-12T10:00", timeZone: "Europe/Riga", startsAt: START - 7 * 24 * 60 * 60 * 1000, entryFee: 20_000, guarantee: 200_000 };
 const PLACES = [
-  { place: 1, name: "Anna", prize: 210_000 },
-  { place: 2, name: "Bruno", prize: 105_000 },
-  { place: 3, name: "Cilla", prize: 63_000 },
-  { place: 4, name: "Dag", prize: 42_000 }
+  { place: 1, publicKey: keyOf("Anna"), name: "Anna", prize: 210_000 },
+  { place: 2, publicKey: keyOf("Bruno"), name: "Bruno", prize: 105_000 },
+  { place: 3, publicKey: keyOf("Cilla"), name: "Cilla", prize: 63_000 },
+  { place: 4, publicKey: keyOf("Dag"), name: "Dag", prize: 42_000 }
 ];
 const PAID: OverCup = { ...OVER, state: "paid", field: { entries: 11, checkedIn: 9 }, seedCommitment: COMMITMENT, seed: SEED, places: PLACES };
 const REFUNDED: OverCup = { ...OVER, state: "refunded", field: { entries: 8, checkedIn: 6 }, seedCommitment: COMMITMENT, seed: SEED, cancelReason: "below_min_field" };

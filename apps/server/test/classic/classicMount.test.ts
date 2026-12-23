@@ -12,6 +12,7 @@ import { WalletService } from "../../src/wallet/WalletService.js";
 import { describeIfPostgres } from "../cup/pgSchema.js";
 import { ClassicWorld } from "./classicWorld.js";
 import { balanceOf, holdStates, openBook, START_COINS, type Book } from "./pgBook.js";
+import type { AuthService } from "../../src/auth/AuthService.js";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -26,6 +27,9 @@ function handLoop() {
   return { held, start };
 }
 
+/** Sign-ins of one account, whose token is its id. */
+const signedIn = (userId: string): AuthService => ({ resolveToken: async (token: string) => (token === userId ? { id: userId } : undefined) }) as unknown as AuthService;
+
 const common = {
   clock: () => 1_000_000,
   createScheduler: () => noopTurnTimerScheduler,
@@ -36,23 +40,24 @@ const common = {
   matchChanged: () => undefined,
   webOrigins: ["http://localhost:3000"],
   dev: false,
-  trustProxy: false
+  trustProxy: false,
+  auth: signedIn("ann")
 } satisfies Partial<MountClassicOptions>;
 
 /** GET `path` from a server answering with `handlers`, as index.ts builds it. */
-async function getFrom(handlers: readonly ApiHandler[], path: string): Promise<{ status: number; body: unknown; origin: string | null }> {
-  return (await getAllFrom(handlers, [path]))[0]!;
+async function getFrom(handlers: readonly ApiHandler[], path: string, token?: string): Promise<{ status: number; body: unknown; origin: string | null }> {
+  return (await getAllFrom(handlers, [path], token))[0]!;
 }
 
 /** GET each path in turn from one server, each as if from another address behind a proxy. */
-async function getAllFrom(handlers: readonly ApiHandler[], paths: readonly string[]): Promise<{ status: number; body: unknown; origin: string | null }[]> {
+async function getAllFrom(handlers: readonly ApiHandler[], paths: readonly string[], token?: string): Promise<{ status: number; body: unknown; origin: string | null }[]> {
   const server = createHealthHttpServer({ apiHandlers: handlers });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   try {
     const answers = [];
     for (const [at, path] of paths.entries()) {
       const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, {
-        headers: { origin: "http://localhost:3000", "x-forwarded-for": `10.0.0.${at}` }
+        headers: { origin: "http://localhost:3000", "x-forwarded-for": `10.0.0.${at}`, ...(token === undefined ? {} : { authorization: `Bearer ${token}` }) }
       });
       answers.push({ status: response.status, body: (await response.json()) as unknown, origin: response.headers.get("access-control-allow-origin") });
     }
@@ -76,7 +81,7 @@ describe("CLASSIC_MODE", () => {
     const handlers = module ? [module.handler] : [];
 
     expect((await getFrom(handlers, "/classic/leaderboard")).status).toBe(404);
-    expect((await getFrom(handlers, "/classic/stats/ann")).status).toBe(404);
+    expect((await getFrom(handlers, "/classic/stats/me", "ann")).status).toBe(404);
   });
 
   it("off: a client that asks for Classic is sent no CLASSIC_ frame, and nothing is charged", async () => {
@@ -100,6 +105,7 @@ describe("CLASSIC_MODE", () => {
         "CLASSIC_MODE=on needs a PostgreSQL DATABASE_URL: Classic Domino has no SQLite store."
       );
       expect(() => mountClassic({ ...common, mode: "on", databaseUrl: "postgres://x/y", wallet: undefined })).toThrow("CLASSIC_MODE=on");
+      expect(() => mountClassic({ ...common, mode: "on", databaseUrl: "postgres://x/y", wallet, auth: undefined })).toThrow("CLASSIC_MODE=on");
     } finally {
       await storage.close();
     }
@@ -148,8 +154,8 @@ describeIfPostgres("CLASSIC_MODE=on (PostgreSQL)", () => {
     const handlers = [module!.handler];
 
     expect(await getFrom(handlers, "/classic/leaderboard")).toEqual({ status: 200, body: [], origin: "http://localhost:3000" });
-    expect(await getFrom(handlers, "/classic/stats/ann")).toMatchObject({ status: 200, body: { games: 0, places: [0, 0, 0, 0] } });
-    expect((await getFrom(handlers, "/classic/stats/nobody")).status).toBe(404);
+    expect(await getFrom(handlers, "/classic/stats/me", "ann")).toMatchObject({ status: 200, body: { games: 0, places: [0, 0, 0, 0] } });
+    expect((await getFrom(handlers, "/classic/stats/me")).status).toBe(401);
   });
 
   it("on, not behind a trusted proxy: X-Forwarded-For does not open a new allowance; 100 reads, then 429", async () => {

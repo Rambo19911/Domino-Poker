@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { isOver, NetWorld, type Client } from "./netWorld.js";
 import { DEAL_PAUSE, FOUR, type TableOptions } from "./tableWorld.js";
+import { publicKeyOf } from "./keys.js";
 
 /**
  * The chat of a cup table as its seats and its watchers meet it: over a
@@ -58,7 +59,7 @@ describe("a line written at a table", () => {
     expect(line).toEqual({
       type: "CUP_TABLE_CHAT_MESSAGE",
       ...key,
-      message: { id: line.message.id, at: world.clock.now(), text: "good luck", author: { role: "seat", userId: "ann", name: "ANN!", seat: 0 } }
+      message: { id: line.message.id, at: world.clock.now(), text: "good luck", author: { role: "seat", publicKey: publicKeyOf("ann"), name: "ANN!", seat: 0 } }
     });
     expect(line.message.id).not.toBe("");
     // One frame each, the same bytes; the author's connection has its answer after it.
@@ -77,10 +78,10 @@ describe("a line written at a table", () => {
 
     for (const reader of [...clients, eve, fay]) {
       expect(reader.lines().map((line) => line.message)).toEqual([
-        { id: expect.any(String) as string, at: world.clock.now(), text: "go Ann", author: { role: "spectator", userId: "eve", name: "Evie" } }
+        { id: expect.any(String) as string, at: world.clock.now(), text: "go Ann", author: { role: "spectator", publicKey: publicKeyOf("eve"), name: "Evie" } }
       ]);
     }
-    expect(Object.keys(eve.lines()[0]!.message.author).sort()).toEqual(["name", "role", "userId"]);
+    expect(Object.keys(eve.lines()[0]!.message.author).sort()).toEqual(["name", "publicKey", "role"]);
   });
 
   it("by a seat may come from any connection of its account; each seat is signed with the name the table froze for it", async () => {
@@ -91,7 +92,7 @@ describe("a line written at a table", () => {
 
     expect(phone.chat(key, "from my phone")).toMatchObject({ ok: true });
 
-    expect(clients[0]!.lines().at(-1)!.message).toMatchObject({ text: "from my phone", author: { role: "seat", userId: "dan", name: "DAN!", seat: 3 } });
+    expect(clients[0]!.lines().at(-1)!.message).toMatchObject({ text: "from my phone", author: { role: "seat", publicKey: publicKeyOf("dan"), name: "DAN!", seat: 3 } });
   });
 
   it("every line has an id of its own", async () => {
@@ -336,8 +337,8 @@ describe("how often", () => {
     expect(eve.chat(key, "me too")).toMatchObject({ ok: true });
 
     expect(clients[1]!.lines().map((line) => line.message.author)).toEqual([
-      { role: "seat", userId: "ann", name: "ANN!", seat: 0 },
-      { role: "spectator", userId: "eve", name: "ANN!" }
+      { role: "seat", publicKey: publicKeyOf("ann"), name: "ANN!", seat: 0 },
+      { role: "spectator", publicKey: publicKeyOf("eve"), name: "ANN!" }
     ]);
   });
 
@@ -352,8 +353,8 @@ describe("how often", () => {
     expect(ann.chat(first.key, "gg")).toMatchObject({ ok: true });
     expect(ann.chat(second.key, "hello")).toMatchObject({ ok: true });
 
-    expect(first.clients[1]!.lines().at(-1)!.message.author).toEqual({ role: "seat", userId: "ann", name: "ANN!", seat: 0 });
-    expect(second.clients[1]!.lines().at(-1)!.message.author).toEqual({ role: "spectator", userId: "ann", name: "ann" });
+    expect(first.clients[1]!.lines().at(-1)!.message.author).toEqual({ role: "seat", publicKey: publicKeyOf("ann"), name: "ANN!", seat: 0 });
+    expect(second.clients[1]!.lines().at(-1)!.message.author).toEqual({ role: "spectator", publicKey: publicKeyOf("ann"), name: "ann" });
     // She is sent each line once, under its own table.
     expect(ann.lines().map((line) => [line.tableNo, line.message.text])).toEqual([[7, "gg"], [8, "hello"]]);
   });
@@ -455,7 +456,7 @@ describe("the lines so far", () => {
     // Oldest first, each as it was sent when it was written: the author who has gone is still named.
     const history = { type: "CUP_TABLE_CHAT_HISTORY", ...key, messages: sent };
     expect(sent.map((message) => message.text)).toEqual(["first", "second", "third"]);
-    expect(sent[1]!.author).toEqual({ role: "spectator", userId: "eve", name: "Evie" });
+    expect(sent[1]!.author).toEqual({ role: "spectator", publicKey: publicKeyOf("eve"), name: "Evie" });
     expect(typesOf(tablet)).toEqual(["CUP_TABLE", "CUP_TABLE_CHAT_HISTORY"]);
     expect(tablet.histories()).toEqual([history]);
     expect(typesOf(fay)).toEqual(["CUP_TABLE_PUBLIC", "CUP_TABLE_CHAT_HISTORY", "CUP_TABLE_REPLY"]);
@@ -488,7 +489,7 @@ describe("the lines so far", () => {
     const history = eve.histories()[0]!.messages;
     expect(history.map((message) => message.text)).toEqual(Array.from({ length: 30 }, (_, index) => `line ${index + 2}`));
     expect(history).toEqual(clients[0]!.lines().slice(1).map((line) => line.message));
-    expect(history.map((message) => message.author.userId).slice(0, 4)).toEqual(["cid", "dan", "ann", "ben"]);
+    expect(history.map((message) => message.author.publicKey).slice(0, 4)).toEqual(["cid", "dan", "ann", "ben"].map(publicKeyOf));
   });
 });
 

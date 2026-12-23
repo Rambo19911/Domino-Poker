@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { LobbyError } from "../../src/rooms/lobbyErrors.js";
 import { RoomManager } from "../../src/rooms/RoomManager.js";
 import { ManualTimerController } from "../../src/timers/ManualTimerController.js";
+import { publicKeyOf } from "../cup/keys.js";
 
 function createManager(initialNow = 1_000): {
   readonly manager: RoomManager;
@@ -267,7 +268,7 @@ describe("RoomManager: what the bots of a room wear (getRoomView)", () => {
     const room = manager.createRoom("host");
     manager.joinRoom("guest", { roomId: room.id, seatIndex: 1 });
     manager.fillSeatsWithBots("host");
-    manager.setSeatProfileResolver((clientId) => ({ username: clientId, avatar: "avatar-03", title: "mushroom", loadout: { frame: "frame.astrolabe" } }));
+    manager.setSeatProfileResolver((clientId) => ({ publicKey: publicKeyOf(clientId), username: clientId, avatar: "avatar-03", title: "mushroom", loadout: { frame: "frame.astrolabe" } }));
     manager.startGame("host");
     expect(manager.getRoomView(room.id).seats[1]).toMatchObject({ kind: "human", loadout: { frame: "frame.astrolabe" } });
     manager.forfeitInGame("guest");
@@ -279,7 +280,7 @@ describe("RoomManager seat rank badge (getRoomView)", () => {
   it("enriches a human seat with the resolved badge, computed fresh per view", () => {
     const { manager } = createManager();
     const room = manager.createRoom("host"); // host = human seat 0
-    manager.setSeatProfileResolver(() => ({ username: "Host", avatar: "avatar-03", title: "mushroom" }));
+    manager.setSeatProfileResolver(() => ({ publicKey: publicKeyOf("host"), username: "Host", avatar: "avatar-03", title: "mushroom" }));
 
     let badge: "rank_1" | undefined = "rank_1";
     manager.setRankBadgeResolver((clientId) => (clientId === "host" ? badge : undefined));
@@ -299,7 +300,7 @@ describe("RoomManager seat rank badge (getRoomView)", () => {
   it("omits rankBadge when no resolver is set (additive, no undefined property)", () => {
     const { manager } = createManager();
     const room = manager.createRoom("host");
-    manager.setSeatProfileResolver(() => ({ username: "Host", avatar: "avatar-03", title: "mushroom" }));
+    manager.setSeatProfileResolver(() => ({ publicKey: publicKeyOf("host"), username: "Host", avatar: "avatar-03", title: "mushroom" }));
     // No rank badge resolver wired.
     expect(manager.getRoomView(room.id).seats[0]).not.toHaveProperty("rankBadge");
   });

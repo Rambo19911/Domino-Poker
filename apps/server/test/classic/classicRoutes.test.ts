@@ -6,17 +6,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClassicHandler } from "../../src/classic/classicRoutes.js";
 import type { ClassicStandings } from "../../src/classic/classicStandings.js";
 import { createHealthHttpServer, type ApiHandler } from "../../src/httpServer.js";
+import { publicKeyOf } from "../cup/keys.js";
+import type { AuthService, SelfUser } from "../../src/auth/AuthService.js";
 
 /**
- * GET /classic/leaderboard and GET /classic/stats/:userId through the real
+ * GET /classic/leaderboard and GET /classic/stats/me through the real
  * handler on a real HTTP server; the rows come from a store in memory (the
  * PostgreSQL reads are classicStandings.integration.test.ts).
  */
 
 const ORIGIN = "http://localhost:3000";
 
-const ANN: classic.ClassicLeaderboardEntry = { rank: 1, displayName: "Ann", avatar: "avatar-02", games: 12, wins: 6, winRate: 0.5 };
+const ANN: classic.ClassicLeaderboardEntry = { rank: 1, publicKey: publicKeyOf("u-ann"), displayName: "Ann", avatar: "avatar-02", games: 12, wins: 6, winRate: 0.5 };
 const ANN_STATS: classic.ClassicStats = { games: 14, wins: 6, winRate: 6 / 14, points: 700, roundsWon: 20, places: [6, 4, 2, 1], rated: { games: 12, wins: 6 } };
+
+/** A token is `token-of-<id>`. */
+const AS_ANN = { authorization: "Bearer token-of-u-ann" };
+const auth: Pick<AuthService, "resolveToken"> = {
+  resolveToken: async (token) => (token.startsWith("token-of-") ? ({ id: token.slice("token-of-".length) } as SelfUser) : undefined)
+};
 
 /** A store in memory that remembers what it was asked. */
 class MemoryStandings implements ClassicStandings {
@@ -44,7 +52,7 @@ describe("Classic HTTP routes", () => {
 
   async function listen(reads = 50, trustProxy = false, after: readonly ApiHandler[] = []): Promise<void> {
     server = createHealthHttpServer({
-      apiHandlers: [createClassicHandler({ standings, webOrigins: [ORIGIN], clock: () => 1_000, dev: false, trustProxy, limits: { reads } }), ...after]
+      apiHandlers: [createClassicHandler({ auth, standings, webOrigins: [ORIGIN], clock: () => 1_000, dev: false, trustProxy, limits: { reads } }), ...after]
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -94,34 +102,35 @@ describe("Classic HTTP routes", () => {
     });
   });
 
-  describe("GET /classic/stats/:userId", () => {
-    it("answers a person's statistics in the shape the client parses", async () => {
+  describe("GET /classic/stats/me", () => {
+    it("answers the signed-in account's own statistics, uncached, in the shape the client parses", async () => {
       await listen();
-      const answer = await get("/classic/stats/u-ann");
+      const answer = await get("/classic/stats/me", AS_ANN);
 
       expect(answer.status).toBe(200);
       expect(classic.classicStatsSchema.parse(answer.body)).toEqual(ANN_STATS);
       expect(answer.headers.get("cache-control")).toBe("no-store");
-    });
-
-    it("an account that does not exist is 404", async () => {
-      await listen();
-      expect(await get("/classic/stats/u-nobody")).toMatchObject({ status: 404, body: { error: "not_found" } });
-      expect(standings.asked).toEqual(["u-nobody"]);
-    });
-
-    it("the id is read as the client encoded it", async () => {
-      await listen();
-      await get(`/classic/stats/${encodeURIComponent("a b/é")}`);
-      expect(standings.asked).toEqual(["a b/é"]);
+      expect(standings.asked).toEqual(["u-ann"]);
     });
 
     it.each([
-      ["badly encoded", "/classic/stats/%E0%A4%A"],
-      ["longer than an id can be", `/classic/stats/${"x".repeat(129)}`]
-    ])("an id %s is refused with 400, and nothing is read", async (_name, path) => {
+      ["without a sign-in", {}],
+      ["with one that is not known", { authorization: "Bearer nobody" }]
+    ])("%s it is 401, and nothing is read", async (_name, headers) => {
       await listen();
-      expect(await get(path)).toMatchObject({ status: 400, body: { error: "invalid_input" } });
+      expect(await get("/classic/stats/me", headers)).toMatchObject({ status: 401, body: { error: "unauthorized" } });
+      expect(standings.asked).toEqual([]);
+    });
+
+    it("an account that is gone since is 404", async () => {
+      await listen();
+      expect(await get("/classic/stats/me", { authorization: "Bearer token-of-u-nobody" })).toMatchObject({ status: 404, body: { error: "not_found" } });
+      expect(standings.asked).toEqual(["u-nobody"]);
+    });
+
+    it.each(["u-ben", publicKeyOf("u-ben"), "u-ann", publicKeyOf("u-ann"), "%E0%A4%A"])("nobody's statistics are at an address with an id or a key (%s): 404, and nothing is read", async (whose) => {
+      await listen();
+      expect(await get(`/classic/stats/${whose}`, AS_ANN)).toMatchObject({ status: 404, body: { error: "not_found" } });
       expect(standings.asked).toEqual([]);
     });
   });
@@ -138,7 +147,7 @@ describe("Classic HTTP routes", () => {
     const preflight = await fetch(`${base}/classic/leaderboard`, { method: "OPTIONS", headers: { origin: ORIGIN } });
     for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
       expect((await fetch(`${base}/classic/leaderboard`, { method })).status, method).toBe(404);
-      expect((await fetch(`${base}/classic/stats/u-ann`, { method })).status, method).toBe(404);
+      expect((await fetch(`${base}/classic/stats/me`, { method, headers: AS_ANN })).status, method).toBe(404);
     }
 
     expect(preflight.status).toBe(204);
@@ -159,7 +168,7 @@ describe("Classic HTTP routes", () => {
     await fetch(`${base}/classic/leaderboard`, { method: "OPTIONS" });
     await fetch(`${base}/classic/leaderboard`, { method: "POST" });
     await get("/classic/leaderboard");
-    await get("/classic/stats/u-ann");
+    await get("/classic/stats/me", AS_ANN);
     expect((await get("/classic/leaderboard")).status).toBe(429);
 
     expect(seen).toEqual([]);
@@ -184,12 +193,12 @@ describe("Classic HTTP routes", () => {
 
   it("reads are limited per address, both routes together: past the limit 429, and the store is not asked", async () => {
     await listen(3, true);
-    const from = (ip: string) => ({ "x-forwarded-for": ip });
+    const from = (ip: string) => ({ "x-forwarded-for": ip, ...AS_ANN });
     await get("/classic/leaderboard", from("10.0.0.1"));
-    await get("/classic/stats/u-ann", from("10.0.0.1"));
+    await get("/classic/stats/me", from("10.0.0.1"));
     await get("/classic/leaderboard?limit=0", from("10.0.0.1"));
 
-    expect(await get("/classic/stats/u-ann", from("10.0.0.1"))).toMatchObject({ status: 429, body: { error: "rate_limited" } });
+    expect(await get("/classic/stats/me", from("10.0.0.1"))).toMatchObject({ status: 429, body: { error: "rate_limited" } });
     expect((await get("/classic/leaderboard", from("10.0.0.2"))).status).toBe(200);
     expect(standings.asked).toEqual(["u-ann"]);
     expect(standings.limits).toEqual([classic.CLASSIC_LEADERBOARD_MAX, classic.CLASSIC_LEADERBOARD_MAX]);
@@ -201,7 +210,7 @@ describe("Classic HTTP routes", () => {
     standings.failure = Object.assign(new Error('duplicate key value (user_id)=("u-ann")'), { code: "23505" });
     try {
       expect(await get("/classic/leaderboard")).toMatchObject({ status: 500, body: { error: "internal_error" } });
-      expect(await get("/classic/stats/u-ann")).toMatchObject({ status: 500, body: { error: "internal_error" } });
+      expect(await get("/classic/stats/me", AS_ANN)).toMatchObject({ status: 500, body: { error: "internal_error" } });
       expect(logged.mock.calls.map((call) => call.join(" "))).toEqual(["[classic] route failed: Error 23505", "[classic] route failed: Error 23505"]);
     } finally {
       logged.mockRestore();
@@ -210,7 +219,7 @@ describe("Classic HTTP routes", () => {
 
   it("by default allows MP's leaderboard rate: 100 reads in 15 minutes", async () => {
     let now = 1_000;
-    server = createHealthHttpServer({ apiHandlers: [createClassicHandler({ standings, webOrigins: [], clock: () => now, dev: false, trustProxy: false })] });
+    server = createHealthHttpServer({ apiHandlers: [createClassicHandler({ auth, standings, webOrigins: [], clock: () => now, dev: false, trustProxy: false })] });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     for (let read = 0; read < 100; read += 1) expect((await get("/classic/leaderboard")).status).toBe(200);

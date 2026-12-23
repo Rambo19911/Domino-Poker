@@ -100,7 +100,7 @@ describe("a connection that asks to watch a table", () => {
     expect(eve.publics().length).toBeGreaterThan(120);
     expect(eve.publics().flatMap((message) => message.events).length).toBeGreaterThan(120);
     // The result comes once, in the message that shows the match over.
-    expect(eve.watched()!.result).toEqual(cup.tableResultView(world.sink.results[0]!));
+    expect(eve.watched()!.result).toEqual(cup.tableResultView(world.sink.results[0]!, eve.watched()!.view.seats));
     expect(eve.publics().filter((message) => message.result !== undefined)).toHaveLength(1);
     expect(typesOf(eve).filter((type) => type !== "CUP_TABLE_PUBLIC")).toEqual(["CUP_TABLE_REPLY"]);
   });

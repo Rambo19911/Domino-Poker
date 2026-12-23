@@ -1,4 +1,5 @@
 import { cup } from "@domino-poker/shared";
+import { keyOf } from "../../publicKey";
 
 /**
  * Cup table messages for tests, each one checked by the protocol's own schema,
@@ -8,7 +9,7 @@ export const KEY: cup.TableKey = { cupId: "cup-2026-W51", stage: 0, tableNo: 3 }
 export const NEXT_KEY: cup.TableKey = { cupId: "cup-2026-W51", stage: 1, tableNo: 1 };
 export const OTHER_KEY: cup.TableKey = { cupId: "cup-2026-W51", stage: 0, tableNo: 7 };
 
-export const ME = "u-marta";
+export const ME = keyOf("u-marta");
 
 type Seat = cup.SeatTableMessage["view"]["seats"][number];
 type Game = cup.SeatTableMessage["view"]["game"];
@@ -16,10 +17,10 @@ type Moment = cup.SeatTableMessage["view"]["moment"];
 
 export function seatsOf(overrides: Partial<Record<0 | 1 | 2 | 3, Partial<Seat>>> = {}): readonly [Seat, Seat, Seat, Seat] {
   const base: [Seat, Seat, Seat, Seat] = [
-    { kind: "user", seat: 0, bid: -1, tricksWon: 0, points: 0, handCount: 7, userId: ME, displayName: "Marta", avatar: "custom:u-marta:1734567", control: "player", presence: "online" },
+    { kind: "user", seat: 0, bid: -1, tricksWon: 0, points: 0, handCount: 7, publicKey: ME, displayName: "Marta", avatar: "custom:u-marta:1734567", control: "player", presence: "online" },
     { kind: "filler", seat: 1, bid: -1, tricksWon: 0, points: 0, handCount: 7 },
-    { kind: "user", seat: 2, bid: -1, tricksWon: 0, points: 0, handCount: 7, userId: "u-aleks", displayName: "Aleks77", avatar: "avatar-07", control: "player", presence: "online" },
-    { kind: "user", seat: 3, bid: -1, tricksWon: 0, points: 0, handCount: 7, userId: "u-cids", displayName: "Cids", avatar: "avatar-12", control: "player", presence: "offline" }
+    { kind: "user", seat: 2, bid: -1, tricksWon: 0, points: 0, handCount: 7, publicKey: keyOf("u-aleks"), displayName: "Aleks77", avatar: "avatar-07", control: "player", presence: "online" },
+    { kind: "user", seat: 3, bid: -1, tricksWon: 0, points: 0, handCount: 7, publicKey: keyOf("u-cids"), displayName: "Cids", avatar: "avatar-12", control: "player", presence: "offline" }
   ];
   return base.map((seat, index) => ({ ...seat, ...overrides[index as 0 | 1 | 2 | 3] }) as Seat) as unknown as readonly [Seat, Seat, Seat, Seat];
 }
@@ -106,10 +107,10 @@ export function publicFrame(input: SeatFrameInput = {}): cup.PublicTableMessage 
 /** Marta first, then Cids, Aleks77; the bot between them on points and holding no place. */
 export const RESULT: cup.TableResultView = {
   ranking: [
-    { kind: "user", seat: 0, points: 140, exactBids: 4, lastRoundPoints: 20, userId: ME, place: 1 },
+    { kind: "user", seat: 0, points: 140, exactBids: 4, lastRoundPoints: 20, publicKey: ME, place: 1 },
     { kind: "filler", seat: 1, points: 120, exactBids: 3, lastRoundPoints: 10 },
-    { kind: "user", seat: 3, points: 90, exactBids: 2, lastRoundPoints: 0, userId: "u-cids", place: 2 },
-    { kind: "user", seat: 2, points: 40, exactBids: 1, lastRoundPoints: 5, userId: "u-aleks", place: 3 }
+    { kind: "user", seat: 3, points: 90, exactBids: 2, lastRoundPoints: 0, publicKey: keyOf("u-cids"), place: 2 },
+    { kind: "user", seat: 2, points: 40, exactBids: 1, lastRoundPoints: 5, publicKey: keyOf("u-aleks"), place: 3 }
   ]
 };
 
@@ -129,7 +130,7 @@ export function chatLine(id: string, at: number, text: string, key: cup.TableKey
   return checked({
     type: "CUP_TABLE_CHAT_MESSAGE",
     ...key,
-    message: { id, at, text, author: author ?? { role: "spectator", userId: "u-fan", name: "Fan" } }
+    message: { id, at, text, author: author ?? { role: "spectator", publicKey: keyOf("u-fan"), name: "Fan" } }
   });
 }
 
@@ -137,7 +138,7 @@ export function chatHistory(lines: readonly { id: string; at: number; text: stri
   return checked({
     type: "CUP_TABLE_CHAT_HISTORY",
     ...key,
-    messages: lines.map((line) => ({ ...line, author: { role: "seat", userId: ME, name: "Marta", seat: 0 } }))
+    messages: lines.map((line) => ({ ...line, author: { role: "seat", publicKey: ME, name: "Marta", seat: 0 } }))
   });
 }
 

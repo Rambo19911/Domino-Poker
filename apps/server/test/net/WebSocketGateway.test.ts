@@ -9,6 +9,7 @@ import { CoreMessageRouter } from "../../src/net/messageRouter.js";
 import type { ServerEventBus, ServerEventFanoutMessage } from "../../src/net/ServerEventBus.js";
 import { WebSocketGateway, type ResolvedAuthInfo } from "../../src/net/WebSocketGateway.js";
 import { RoomManager } from "../../src/rooms/RoomManager.js";
+import { publicKeyOf } from "../cup/keys.js";
 
 class FakeConnection implements GatewayConnection {
   readonly id: string;
@@ -512,6 +513,7 @@ describe("WebSocketGateway ban enforcement (Phase 3.1, D1)", () => {
 
   const authInfo = (userId: string): ResolvedAuthInfo => ({
     userId,
+    publicKey: publicKeyOf(userId),
     username: "Alice",
     avatar: "avatar-01",
     title: titleForWins(0)
@@ -575,6 +577,7 @@ describe("WebSocketGateway ban enforcement (Phase 3.1, D1)", () => {
 describe("WebSocketGateway profile refresh (unikāli username)", () => {
   const authInfo = (userId: string, username: string): ResolvedAuthInfo => ({
     userId,
+    publicKey: publicKeyOf(userId),
     username,
     avatar: "avatar-01",
     title: titleForWins(0)
