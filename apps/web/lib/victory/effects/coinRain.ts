@@ -1,16 +1,16 @@
 import { loadCoins } from "../../slam/coin";
 import { ring } from "../../slam/particles";
-import type { VictoryFx } from "./victoryFx";
+import { SHOWN_MS, type VictoryFx } from "./victoryFx";
 
-const WAVES = 46;
-const WAVE_MS = 36;
+const WAVES = 84;
+const WAVE_MS = 44;
 
 /** Gold coins burst from behind the winner and rain down all round, each turning, and bounce on the ground. */
 export const coinRain: VictoryFx = {
   id: "victory.coin-rain",
-  ms: 2_800,
-  pace: 1.3,
-  stillAt: 1_250,
+  ms: SHOWN_MS,
+  pace: 1.15,
+  stillAt: 1_450,
   load: loadCoins,
   begin({ make: { between, coin, ember, spark, angle }, edges, now, endsAt, later, mark, flash, shake, scatter }) {
     const { left, right, top, bottom } = edges;

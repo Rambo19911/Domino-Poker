@@ -45,7 +45,7 @@ async function shoot(page: Page, name: string): Promise<void> {
 test.describe("the laurel", () => {
   for (const size of SIZES) {
     // The longest name there may be, and the longest word for a finalist.
-    test(`leaves the name, its title and the way out of it whole (${size.width}x${size.height})`, async ({ page }) => {
+    test(`leaves the name and its title whole (${size.width}x${size.height})`, async ({ page }) => {
       await page.setViewportSize(size);
       await page.clock.install({ time: 0 });
       await page.goto(`/dev/victories?final=2&plate=plate.gold&frame=frame.clockwork&lang=lt&name=${"W".repeat(20)}`);
@@ -55,13 +55,13 @@ test.describe("the laurel", () => {
       await pass(page, LAST_TILE_MS + 50);
       await expect(page.locator(".victory")).toHaveAttribute("data-effect", "laurel.finalist");
       await page.evaluate(() => document.getAnimations().forEach((each) => each.effect?.getComputedTiming().endTime !== Infinity && each.finish()));
-      const [avatar, title, name, skip] = await Promise.all([".victoryAvatar", ".victoryTitle", ".victoryName", ".victorySkip"].map((part) => page.locator(part).evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)));
+      const [avatar, title, name] = await Promise.all([".victoryAvatar", ".victoryTitle", ".victoryName"].map((part) => page.locator(part).evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)));
       // The avatar is 44 % of the wreath, and 45.5 % of that is over its middle.
       const side = avatar!.width / 0.44;
       const [across, down] = [avatar!.left + avatar!.width / 2, avatar!.top + avatar!.height / 2];
       const wreath = { left: across - side / 2, right: across + side / 2, top: down - side * 0.455, bottom: down + side * 0.545 };
-      for (const { left, right, top, bottom } of [wreath, title!, name!, skip!]) expect([left >= 0, right <= size.width, top >= 0, bottom <= size.height]).toEqual([true, true, true, true]);
-      expect([title!.top >= wreath.bottom - 1, name!.top >= title!.bottom, skip!.top >= name!.bottom || skip!.left >= name!.right]).toEqual([true, true, true]);
+      for (const { left, right, top, bottom } of [wreath, title!, name!]) expect([left >= 0, right <= size.width, top >= 0, bottom <= size.height]).toEqual([true, true, true, true]);
+      expect([title!.top >= wreath.bottom - 1, name!.top >= title!.bottom]).toEqual([true, true]);
       expect(await page.locator(".victoryName").evaluate((element) => element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1)).toBe(true);
     });
   }
@@ -171,7 +171,7 @@ test.describe("at the table of the final", () => {
             await shoot(page, `${picture}-${nth}`);
           }
           const result = page.locator(".cupTableEnd");
-          await expect(result).toBeVisible({ timeout: 6_000 });
+          await expect(result).toBeVisible({ timeout: 8_000 });
           await expect(page.locator(".victory")).toHaveCount(0);
           await expect(result).toContainText(says[2]);
           // Who has won is there for everybody, and the time to go back runs on.

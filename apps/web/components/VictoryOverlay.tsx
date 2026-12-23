@@ -11,8 +11,10 @@ import type { VictoryWinner } from "../lib/victory/winner";
 import { BotMark } from "./cup/BotMark";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PlayerName } from "./PlayerName";
-import { Button } from "./ui/Button";
 import { PresenceContext } from "./usePresence";
+
+/** How long the winner takes to go out, as `styles/slam.css` has it. */
+export const VICTORY_EXIT_MS = 320;
 
 /** How long the still picture is looked at by who wants less motion. */
 const STILL_MS = 1_200;
@@ -74,7 +76,8 @@ const NAME_ID = "victory-name";
 
 /**
  * The winner of a match over the whole table, for a few seconds: it goes on by itself,
- * or at once by a click anywhere, Escape or Enter. `onEnd`: what comes after it may be shown.
+ * or at once by a click anywhere, Escape or Enter. Nothing on the screen says so: who only looks is
+ * not hurried on. `skip`: what a screen reader calls the way out. `onEnd`: what comes after it may be shown.
  */
 export function VictoryOverlay({ fx: worn, title: usual, winner, skip, onEnd }: Omit<SceneProps, "titleId" | "nameId"> & { readonly skip: string; readonly onEnd: () => void }) {
   const { fx, title } = winner.honour ?? { fx: worn, title: usual };
@@ -111,12 +114,12 @@ export function VictoryOverlay({ fx: worn, title: usual, winner, skip, onEnd }: 
   }, [fx, isLeaving]);
 
   return (
-    // The keys are heard on the whole page, and the button does the same.
+    // The keys are heard on the whole page, and the button, which lies unseen over all of it, does the same.
     <div ref={overlay} className="victory" role="dialog" aria-modal="true" aria-labelledby={`${TITLE_ID} ${NAME_ID}`} data-effect={fx.id} data-state={isLeaving ? "closing" : "open"} inert={isLeaving} onClick={onEnd}>
       <VictoryScene fx={fx} title={title} winner={winner} titleId={TITLE_ID} nameId={NAME_ID} />
-      <Button variant="secondary" className="victorySkip">
-        {skip}
-      </Button>
+      <button type="button" className="victorySkip">
+        <span className="srOnly">{skip}</span>
+      </button>
     </div>
   );
 }

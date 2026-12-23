@@ -55,7 +55,7 @@ describe("the victories in the store", () => {
     pick("Coin Rain");
     expect(preview().querySelector(".victoryAvatar img")?.getAttribute("src")).toContain("/assets/avatars/");
     expect(within(preview()).getByText("Winner")).toBeTruthy();
-    wait(6000);
+    wait(7000);
     expect(vi.getTimerCount()).toBe(0);
     const canvas = preview().querySelector("canvas");
     click(screen.getByRole("button", { name: "Play again" }));

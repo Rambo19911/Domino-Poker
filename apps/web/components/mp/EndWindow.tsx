@@ -9,7 +9,7 @@ import { victoryFx } from "../../lib/victory/effects";
 import type { Victory } from "../../lib/victory/useVictory";
 import type { VictoryWinner } from "../../lib/victory/winner";
 import { Presence } from "../usePresence";
-import { VictoryOverlay } from "../VictoryOverlay";
+import { VICTORY_EXIT_MS, VictoryOverlay } from "../VictoryOverlay";
 
 interface TableVictory extends Victory {
   /** Null: nobody has won yet. */
@@ -36,7 +36,7 @@ export function EndWindow({ open, children }: { readonly open: boolean; readonly
   const isPast = victory?.stage === "none";
   return (
     <>
-      <Presence open={open && winner !== null && victory?.stage === "shown"}>
+      <Presence open={open && winner !== null && victory?.stage === "shown"} exitMs={VICTORY_EXIT_MS}>
         {victory === null || winner === null ? null : (
           <VictoryOverlay fx={victoryFx(winner.loadout?.victory)} title={victory.labels.winner} winner={winner} skip={skipText(victory.labels.localeCode)} onEnd={victory.end} />
         )}
