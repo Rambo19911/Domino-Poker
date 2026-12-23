@@ -13,10 +13,13 @@ import { useCueSounds } from "../../lib/audio/useTableSounds";
 import { roomLightning } from "../../lib/slam/strike";
 import { roomPlay } from "../../lib/slam/tablePlay";
 import { TileDown, useLanding } from "../../lib/slam/useLanding";
+import { useVictory, winnerFirst } from "../../lib/victory/useVictory";
+import { roomWinner } from "../../lib/victory/winner";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { BidDialog, NumberDialog } from "../GameDialogs";
 import { SlamEffect } from "../SlamEffect";
 import { Presence } from "../usePresence";
+import { VictoryFirst } from "./EndWindow";
 import { LightningNews } from "./LightningTiles";
 import { MpMobileTable } from "./MpMobileTable";
 import { MpDesktopTable } from "./MpDesktopTable";
@@ -44,6 +47,7 @@ export function MpPlayStage({
   stageOverlay,
   infoPanelBelow,
   tableLogo = LOGO_SRC,
+  showsWinner = false,
   onSubmitBid,
   onSubmitMove,
   onShowRules,
@@ -66,6 +70,8 @@ export function MpPlayStage({
   readonly infoPanelBelow?: ReactNode;
   /** The picture in the table's centre: the game's logo unless the table brings its own. */
   readonly tableLogo?: string;
+  /** The winner of the match is shown before the window with its result. */
+  readonly showsWinner?: boolean;
   readonly onSubmitBid: (bid: number) => void;
   readonly onSubmitMove: (move: MoveIntent) => void;
   readonly onShowRules: () => void;
@@ -84,7 +90,8 @@ export function MpPlayStage({
 
   // A finished trick is known as the table starts to hold it, its winner lit, not once it is let go.
   const moment = roomMoment(table);
-  const { down, play, lightning, onCue } = useLanding(moment, roomPlay(table), useCueSounds(audio), roomLightning(table));
+  const victory = useVictory(showsWinner ? moment : null, table.seats.map(({ loadout }) => loadout?.victory), useCueSounds(audio));
+  const { down, play, lightning, onCue } = useLanding(moment, showsWinner ? winnerFirst(roomPlay(table)) : roomPlay(table), victory.onCue, roomLightning(table));
   const nameOf = (seatIndex: number): string | null => {
     const seat = table.seats.find(({ gameSeatIndex }) => gameSeatIndex === seatIndex);
     return seat === undefined || seat.isViewer ? null : seatLabel(seat.displayId, seat.isAI, seatIndex, t);
@@ -209,7 +216,7 @@ export function MpPlayStage({
         />
       </Presence>
 
-      {children}
+      {showsWinner ? <VictoryFirst victory={victory} winner={roomWinner(table, t)} labels={t}>{children}</VictoryFirst> : children}
     </TileDown>
   );
 }

@@ -126,5 +126,7 @@ export const lt = {
   arenaFinish: "Užimk 1-ą arba 2-ą vietą {rounds} raundų partijoje",
   arenaSignIn: "Prisijunk, kad uždirbtum šias monetas",
   arenaMoved: "Bosų iššūkiai yra Boss Arena skiltyje",
-  arenaOpen: "Atidaryti"
+  arenaOpen: "Atidaryti",
+
+  skip: "Praleisti"
 } as const satisfies ShopMessages;

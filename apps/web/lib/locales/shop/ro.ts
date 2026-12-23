@@ -126,5 +126,7 @@ export const ro = {
   arenaFinish: "Termină pe locul 1 sau 2 în {rounds} de runde",
   arenaSignIn: "Conectează-te pentru a câștiga aceste monede",
   arenaMoved: "Provocările cu boși sunt în Boss Arena",
-  arenaOpen: "Deschide"
+  arenaOpen: "Deschide",
+
+  skip: "Omite"
 } as const satisfies ShopMessages;

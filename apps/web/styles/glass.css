@@ -71,16 +71,16 @@
 /* Glass over something busy (tiles, other text): the same glass, dark enough that small
    lines are read. Without the blur what lies behind is sharp, so it is darker. */
 .glass.glass-tinted {
-  background-color: rgb(var(--overlay-rgb) / 0.86);
+  background-color: rgb(var(--overlay-rgb) / 0.98);
 }
 
 :root[data-glass="on"] .glass.glass-tinted {
-  background-color: rgb(var(--overlay-rgb) / 0.58);
+  background-color: rgb(var(--overlay-rgb) / 0.7);
 }
 
 /* Glass inside glass cannot blur what its own panel shows: there it is nearly solid. */
 :root .glass .glass.glass-tinted {
-  background-color: rgb(var(--overlay-rgb) / 0.92);
+  background-color: rgb(var(--overlay-rgb) / 0.98);
 }
 
 /* Šķidrā stikla lēca (`lib/glass/liquidGlass.ts`). Runtime katram elementam uzliek

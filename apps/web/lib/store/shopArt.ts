@@ -8,8 +8,9 @@ import type { ShopTabId } from "./shopTabs";
 
 const ROOT = "/assets/shop";
 
-/** The still coin beside a price. */
+/** The still coin beside a price, and the front of one that falls. */
 export const COIN_PICTURE = `${ROOT}/victory/coin.webp`;
+export const COIN_BACK_PICTURE = `${ROOT}/victory/coinback.webp`;
 
 export interface FrameArt {
   /** Diameter of the opening, as a part of the picture's width. */
@@ -97,6 +98,7 @@ const PICTURES: readonly { idPrefix: string; folder: string; names: readonly str
     "champagne", "mushroom", "watch", "one-one", "sapphire", "crown"
   ] },
   { idPrefix: "slam", folder: "slam", names: ["emerald-wave", "gold-sparks", "lightning", "frost", "phoenix", "nebula"] },
+  { idPrefix: "victory", folder: "victory", names: ["coin-rain", "fireworks"] },
   { idPrefix: "trophy", folder: "trophy", names: [
     "cup-champion", "vault-master", "boss-slayer", "club-patron", "classic-champion", "win-streak",
     "high-roller", "winter-crown"

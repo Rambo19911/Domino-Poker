@@ -24,10 +24,13 @@ import { useCountdownSound, useCueSounds } from "../../../lib/audio/useTableSoun
 import { classicPlay } from "../../../lib/slam/tablePlay";
 import { classicLightning } from "../../../lib/slam/strike";
 import { useLanding } from "../../../lib/slam/useLanding";
+import { useVictory, winnerFirst } from "../../../lib/victory/useVictory";
+import { classicWinner } from "../../../lib/victory/winner";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { CoinIcon } from "../../CoinIcon";
 import { Dialog } from "../../Dialog";
 import { FlockText } from "../../FlockText";
+import { EndWindow, VictoryFirst } from "../../mp/EndWindow";
 import { TableChat } from "../../TableChat";
 import { ChatIcon } from "../../ui/ChatIcon";
 import { SlamEffect } from "../../SlamEffect";
@@ -88,7 +91,8 @@ export function ClassicRoomTable({
   // The passes come with the tile, and between two ticks of the page's clock the table does not show them yet.
   const known = sceneOf(room, screen, room.table === null ? now : knownAt(room.table, now), words);
   const moment = momentOf(room, known, screen, now);
-  const landing = useLanding(moment, known && classicPlay(known), useCueSounds(audio), known === null ? undefined : classicLightning(known));
+  const victory = useVictory(moment, room.view.seats.map((seat) => ("loadout" in seat ? seat.loadout?.victory : undefined)), useCueSounds(audio));
+  const landing = useLanding(moment, known && winnerFirst(classicPlay(known)), victory.onCue, known === null ? undefined : classicLightning(known));
   const scene = played && landedScene(played, landing);
   const phone = viewport.phone;
   // The first game's hints: for the match while it is the room's stage, until its result is shown.
@@ -122,11 +126,13 @@ export function ClassicRoomTable({
           <Presence open={leaving}>
             <LeaveDialog kind={screen.leave} fee={room.view.entryFee} t={t} onStay={() => setLeaving(false)} onLeave={leaveNow} />
           </Presence>
-          <Presence open={scene !== null && landing.down && resultShown(room, now)}>
-            {scene === null ? null : (
-              <ResultDialog room={room} scene={scene} screen={screen} balance={guest ? null : balance} t={t} locale={locale} onPlayAgain={() => live.playAgain(room.view.id)} onLeave={leaveNow} />
-            )}
-          </Presence>
+          <VictoryFirst victory={victory} winner={classicWinner(scene, roomPlaces(room))} labels={labels}>
+            <EndWindow open={scene !== null && resultShown(room, now)}>
+              {scene === null ? null : (
+                <ResultDialog room={room} scene={scene} screen={screen} balance={guest ? null : balance} t={t} locale={locale} onPlayAgain={() => live.playAgain(room.view.id)} onLeave={leaveNow} />
+              )}
+            </EndWindow>
+          </VictoryFirst>
           {children}
         </>
       }

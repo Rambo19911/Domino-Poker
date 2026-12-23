@@ -126,5 +126,7 @@ export const de = {
   arenaFinish: "Erreiche Platz 1 oder 2 in {rounds} Runden",
   arenaSignIn: "Anmelden, um diese Münzen zu verdienen",
   arenaMoved: "Boss-Herausforderungen sind in der Boss Arena",
-  arenaOpen: "Öffnen"
+  arenaOpen: "Öffnen",
+
+  skip: "Überspringen"
 } as const satisfies ShopMessages;

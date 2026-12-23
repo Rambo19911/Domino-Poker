@@ -176,6 +176,8 @@ const FILES: readonly ShopFile[] = [
   { file: "slam/frost.webp", maxKB: 48, size: [328, 328], alpha: true },
   { file: "slam/phoenix.webp", maxKB: 48, size: [328, 328], alpha: true },
   { file: "slam/nebula.webp", maxKB: 48, size: [328, 328], alpha: true },
+  { file: "victory/coin-rain.webp", maxKB: 56, size: [328, 328], alpha: true },
+  { file: "victory/fireworks.webp", maxKB: 56, size: [328, 328], alpha: true },
   { file: "sound/chips-art.webp", maxKB: 24, size: [328, 328], alpha: true },
   { file: "sound/wood/domino_deal.mp3", maxKB: 40 },
   { file: "sound/wood/match_win.mp3", maxKB: 40 },
@@ -290,7 +292,7 @@ describe("shop files", () => {
 
 describe("shop art", () => {
   const KINDS_WITH_PICTURE: readonly StoreItemKind[] = [
-    "tile_back", "tile_material", "avatar_frame", "medallion", "banner", "slam_fx", "bot_assistant"
+    "tile_back", "tile_material", "avatar_frame", "medallion", "banner", "slam_fx", "victory_fx", "bot_assistant"
   ];
 
   it("has a file for every catalog item that is shown as a picture", () => {

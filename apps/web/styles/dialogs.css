@@ -263,7 +263,13 @@
   gap: 12px;
 }
 .finalScores dd {
+  flex: 0 0 auto;
   margin-left: auto;
+}
+/* A long name gives way to the points of its row, in a second line if it must. */
+.finalScores dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .finalScores dt.plateStripe {
   margin-left: calc(-1 * var(--stripe-out));
@@ -289,13 +295,6 @@
   position: absolute;
   top: calc(50% - 18px);
   left: 8px;
-}
-.finalScores .resultFace + dt {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.finalScores .resultFace ~ dd {
-  flex: 0 0 auto;
 }
 /* A phone has room for the picture only at the cost of the margins: no word of a boss's name is broken in any language. */
 @media (max-width: 480px) {
@@ -338,6 +337,7 @@
   text-align: center;
   font-size: 22px;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .winnerRow {
@@ -431,8 +431,9 @@
   font-weight: 700;
 }
 
+/* Light enough to be read on the dark ground of the points. */
 .negative {
-  color: var(--error);
+  color: var(--danger-text-coral);
   font-weight: 700;
 }
 

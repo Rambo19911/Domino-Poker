@@ -18,9 +18,9 @@ describe("what they wear", () => {
   it("is the design's, with every tile of the vault a relic and no title", () => {
     const vault = "3333333333333333333333333333";
     expect(BOSS_LOOKS).toEqual([
-      { frame: "frame.astrolabe", back: "back.golden-filigree", material: "mat.marble", plate: "plate.gold", slam: "slam.gold-sparks", vault },
-      { frame: "frame.clockwork", back: "back.obsidian-circuit", material: "mat.obsidian", plate: "plate.steel", slam: "slam.frost", vault },
-      { frame: "frame.molten-obsidian", back: "back.crimson-deco", material: "mat.gold", plate: "plate.amethyst", slam: "slam.phoenix", vault }
+      { frame: "frame.astrolabe", back: "back.golden-filigree", material: "mat.marble", plate: "plate.gold", slam: "slam.gold-sparks", victory: "victory.coin-rain", vault },
+      { frame: "frame.clockwork", back: "back.obsidian-circuit", material: "mat.obsidian", plate: "plate.steel", slam: "slam.frost", victory: "victory.fireworks", vault },
+      { frame: "frame.molten-obsidian", back: "back.crimson-deco", material: "mat.gold", plate: "plate.amethyst", slam: "slam.phoenix", victory: "victory.fireworks", vault }
     ]);
   });
 

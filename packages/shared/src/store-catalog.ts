@@ -189,8 +189,8 @@ export const STORE_CATALOG: readonly StoreItem[] = [
   { id: "slam.nebula", kind: "slam_fx", name: "Nebula Portal", price: 700_000 },
   { id: "slam.lightning", kind: "slam_fx", name: "Lightning", price: 800_000 },
 
-  { id: "victory.coin-rain", kind: "victory_fx", name: "Coin Rain", price: 300_000, hidden: true },
-  { id: "victory.fireworks", kind: "victory_fx", name: "Emerald Fireworks", price: 500_000, hidden: true },
+  { id: "victory.coin-rain", kind: "victory_fx", name: "Coin Rain", price: 300_000 },
+  { id: "victory.fireworks", kind: "victory_fx", name: "Emerald Fireworks", price: 500_000 },
 
   { id: "stickers.moods", kind: "sticker_pack", name: "Moods", price: 40_000, hidden: true },
   { id: "stickers.respect", kind: "sticker_pack", name: "Respect", price: 80_000, hidden: true },

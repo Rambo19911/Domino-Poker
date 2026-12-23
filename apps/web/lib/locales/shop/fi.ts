@@ -126,5 +126,7 @@ export const fi = {
   arenaFinish: "Sijoitu 1. tai 2. sijalle {rounds} kierroksen pelissä",
   arenaSignIn: "Kirjaudu sisään ansaitaksesi nämä kolikot",
   arenaMoved: "Pomohaasteet löytyvät osiosta Boss Arena",
-  arenaOpen: "Avaa"
+  arenaOpen: "Avaa",
+
+  skip: "Ohita"
 } as const satisfies ShopMessages;

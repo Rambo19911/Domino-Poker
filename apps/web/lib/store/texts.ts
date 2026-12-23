@@ -55,6 +55,11 @@ export function lightningTexts(localeCode: string) {
   };
 }
 
+/** On the button that ends the picture of a match's winner. */
+export function skipText(localeCode: string): string {
+  return shopTexts(isLocale(localeCode) ? localeCode : defaultLocale)("skip");
+}
+
 /** The month each season begins in, from 0. */
 const SEASON_BEGINS: Readonly<Record<SeasonId, number>> = { winter: 11, spring: 2, summer: 5, autumn: 8 };
 

@@ -117,7 +117,7 @@ export function RoundSummaryDialog({
   return (
     <Dialog
       ariaLabelledBy="round-summary-title"
-      className="alertDialog summaryDialog"
+      className="alertDialog summaryDialog glass-tinted"
     >
       <h2 id="round-summary-title"><TrophyIcon /> {labels.roundSummary}</h2>
       <strong className="summaryRound">{labels.roundLabel} {gameState.currentRound}/{gameState.totalRounds}</strong>
@@ -206,7 +206,7 @@ export function GameEndDialog({
   return (
     <Dialog
       ariaLabelledBy="game-end-title"
-      className="alertDialog summaryDialog"
+      className="alertDialog summaryDialog glass-tinted"
       onEscape={handleClose}
     >
       <h2 id="game-end-title"><TrophyIcon /> {labels.gameOver}</h2>

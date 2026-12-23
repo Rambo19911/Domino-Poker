@@ -172,6 +172,8 @@ describe("ClassicScreen: the match in time", () => {
         act(() => {
           fireEvent.click(next);
         });
+        // The last tile is looked at before the winner is shown.
+        await wait(1100);
       } else if (slot !== null) {
         act(() => {
           fireEvent.click(slot);
@@ -184,7 +186,9 @@ describe("ClassicScreen: the match in time", () => {
         await wait(250);
       }
     }
-    const dialog = screen.getByRole("dialog");
+    // The winner is shown before the result.
+    click("Skip");
+    const dialog = document.querySelector<HTMLElement>(".classicResult")!;
     expect(rounds).toBeGreaterThan(1);
     const totals = [...dialog.querySelectorAll(".finalScores dd")].map((n) => Number(n.textContent));
     expect(totals).toHaveLength(4);

@@ -276,6 +276,7 @@ describe("the match", () => {
     owner.emit(roomFrame({ state: "RESULT", decideBy: 40_000, seats: [...seats] }, 0));
     owner.emit(stateFrame(matchOverTable()));
     click("See the result");
+    click("Skip");
     expect(screen.getByText("Ben wins")).toBeTruthy();
     expect(screen.getByText("Decide within 30 s, or the room closes.")).toBeTruthy();
     click("Play again");
@@ -285,6 +286,7 @@ describe("the match", () => {
     player.emit(roomFrame({ state: "RESULT", decideBy: 40_000, seats: [...seats] }, 1));
     player.emit(stateFrame(matchOverTable(), 1));
     pass(9_000);
+    click("Skip");
     expect(screen.getByText("Waiting for the owner: 21 s")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Play again" })).toBeNull();
   });
@@ -333,6 +335,7 @@ describe("the result of a match its owner left (J14)", () => {
     emit(stateFrame(matchOverTable(), 1));
     emit(roomFrame(lastResult, 1));
     pass(9_000);
+    click("Skip");
 
     expect(result().getByText("You win!")).toBeTruthy();
     expect(result().getAllByRole("term").map((term) => term.textContent)).toEqual(["Ben", "AI 1", "Cleo", "AI 3"]);
@@ -353,6 +356,7 @@ describe("the result of a match its owner left (J14)", () => {
     emit(roomFrame(lastResult, 3));
     emit(stateFrame(matchOverTable(), 3));
     pass(9_000);
+    click("Skip");
     act(() => fireEvent.click(result().getByRole("button", { name: "Leave room" })));
     expect(sent()).toContainEqual({ type: "CLASSIC_LEAVE", roomId: "room-1" });
     expect(screen.queryByText("Leave the room?")).toBeNull();
@@ -376,6 +380,7 @@ describe("the result of a match its owner left (J14)", () => {
     emit(roomFrame(lastResult, null));
     emit(stateFrame(matchOverTable(), null));
     pass(9_000);
+    click("Skip");
     expect(result().getByText("Ben wins")).toBeTruthy();
     expect(result().getByRole("timer").textContent).toBe("The owner has left. The room closes in 21 s.");
     expect(result().queryByText(/^You won/)).toBeNull();
@@ -462,6 +467,8 @@ describe("what was at stake", () => {
     emit(roomFrame({ state: "RESULT", decideBy: 40_000, seats: [...seats], ...room }, you));
     emit(stateFrame(matchOverTable(), you));
     pass(9_000);
+    // The winner is shown before the result.
+    click("Skip");
   }
 
   it("tells a player the pot's rule and its coins as the server has them, after a match with a fee", () => {
@@ -527,6 +534,7 @@ describe("what was at stake", () => {
     emit(roomFrame({ state: "RESULT", decideBy: 40_000, seats: [...seats] }, 1));
     emit(stateFrame(matchOverTable(), 1));
     pass(9_000);
+    click("Skip");
     expect(screen.getByText("A free room: no coins were at stake.")).toBeTruthy();
     expect(screen.queryByText(/^Your coins now/)).toBeNull();
     expect(screen.queryByText(/^You won/)).toBeNull();

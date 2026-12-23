@@ -18,11 +18,11 @@ export function ItemPanel({ player, sound, ...offer }: ItemOfferProps & { readon
   const [again, setAgain] = useState(0);
   return (
     <>
-      <ItemPreview kind={kind} item={item} player={player} again={again} />
+      <ItemPreview kind={kind} item={item} player={player} again={again} locale={locale} />
       <h3 className="shopItemName">{item === null ? standardName(kind, locale) : item.name}</h3>
       <p className="shopItemAbout">{about === undefined ? "" : text(about)}</p>
       {kind === "sound_pack" ? <PackSample item={item} sound={sound} text={text} /> : null}
-      {kind === "slam_fx" ? <SlamAgain onPlay={() => setAgain(again + 1)} text={text} /> : null}
+      {kind === "slam_fx" || kind === "victory_fx" ? <SlamAgain onPlay={() => setAgain(again + 1)} text={text} /> : null}
       <ItemOffer {...offer} />
     </>
   );

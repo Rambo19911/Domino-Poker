@@ -126,5 +126,7 @@ export const es = {
   arenaFinish: "Termina 1.º o 2.º en {rounds} rondas",
   arenaSignIn: "Inicia sesión para ganar estas monedas",
   arenaMoved: "Los desafíos de jefes están en Boss Arena",
-  arenaOpen: "Abrir"
+  arenaOpen: "Abrir",
+
+  skip: "Omitir"
 } as const satisfies ShopMessages;

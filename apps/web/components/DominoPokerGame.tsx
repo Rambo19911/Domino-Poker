@@ -36,6 +36,7 @@ import {
   RoundSummaryDialog
 } from "./GameDialogs";
 import { InfoPanel } from "./InfoPanel";
+import { EndWindow, VictoryFirst } from "./mp/EndWindow";
 import { LightningNews } from "./mp/LightningTiles";
 import { PlayerSeat } from "./PlayerSeat";
 import { Presence } from "./usePresence";
@@ -50,6 +51,8 @@ import { spMoment } from "../lib/audio/tableMoment";
 import { useCueSounds } from "../lib/audio/useTableSounds";
 import { spPlay } from "../lib/slam/tablePlay";
 import { useLanding } from "../lib/slam/useLanding";
+import { useVictory, winnerFirst } from "../lib/victory/useVictory";
+import { spWinner } from "../lib/victory/winner";
 import { HUMAN_SEAT, spLightning, startSpTable, stepSpTable } from "../lib/sp/spTable";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { LOGO_SRC } from "../lib/site";
@@ -148,6 +151,9 @@ export function DominoPokerGame({
   const phaseDialogTimerRef = useRef<number | null>(null);
   // Fāze 2: nodrošina, ka `onGameEnd` izsaukts TIKAI VIENREIZ uz spēli (instance-līmenī).
   const gameEndFiredRef = useRef(false);
+  // A new one from the parent does not begin the end of the game anew.
+  const onGameEndRef = useRef(onGameEnd);
+  onGameEndRef.current = onGameEnd;
   // Statistika: cilvēka (bid, tricksWon) PA RAUNDIEM, uzņemts katrā `roundEnd` PIRMS
   // nākamā raunda reseta (core resetē per-raunda laukus). Keyots pēc raunda → dedupē
   // efekta atkārtotu palaišanu. Svaigs katrai spēlei (komponente remontē uz "game").
@@ -296,7 +302,8 @@ export function DominoPokerGame({
   const clearBurstTimer = useCallback(() => clearTimer(burstTimerRef), []);
 
   const moment = spMoment(gameState, { summary: showRoundSummary, winner: showGameEnd });
-  const { play, lightning, onCue } = useLanding(moment, spPlay(gameState, looks, isBossGame ? BOSS_SLAMS_FROM : undefined), useCueSounds(audio), spLightning(table));
+  const victory = useVictory(moment, looks.map((look) => look?.victory), useCueSounds(audio));
+  const { play, lightning, onCue } = useLanding(moment, winnerFirst(spPlay(gameState, looks, isBossGame ? BOSS_SLAMS_FROM : undefined)), victory.onCue, spLightning(table));
 
   const scheduleCompleteTrick = useCallback(() => {
     if (completionTimerRef.current !== null) return;
@@ -390,11 +397,11 @@ export function DominoPokerGame({
           else bidMissed += 1;
         }
         const rounds = [...roundResultsRef.current.values()].map(({ bid, tricksWon }) => ({ bid, made: tricksWon === bid }));
-        onGameEnd?.({ placement, bidMet, bidExceeded, bidMissed, rounds });
+        onGameEndRef.current?.({ placement, bidMet, bidExceeded, bidMissed, rounds });
       }
       phaseDialogTimerRef.current = window.setTimeout(() => setShowGameEnd(true), 1000);
     }
-  }, [gameState.phase, gameState.currentRound, onGameEnd]);
+  }, [gameState.phase, gameState.currentRound]);
 
   useEffect(() => {
     if (!currentPlayer?.isAI || isProcessingTrick) return;
@@ -700,17 +707,19 @@ export function DominoPokerGame({
         />
       </Presence>
 
-      <Presence open={showGameEnd && gameState.phase === "gameEnd"}>
-        <GameEndDialog
-          gameState={gameState}
-          looks={looks}
-          faces={isBossGame ? faces : undefined}
-          audio={audio}
-          labels={labels}
-          spAward={spAward ?? null}
-          onClose={returnToLobby}
-        />
-      </Presence>
+      <VictoryFirst victory={victory} winner={spWinner(gameState, faces, looks)} labels={labels}>
+        <EndWindow open={showGameEnd && gameState.phase === "gameEnd"}>
+          <GameEndDialog
+            gameState={gameState}
+            looks={looks}
+            faces={isBossGame ? faces : undefined}
+            audio={audio}
+            labels={labels}
+            spAward={spAward ?? null}
+            onClose={returnToLobby}
+          />
+        </EndWindow>
+      </VictoryFirst>
 
       <Presence open={showExitDialog}>
         <ExitDialog

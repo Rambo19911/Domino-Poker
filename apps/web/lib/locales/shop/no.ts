@@ -126,5 +126,7 @@ export const no = {
   arenaFinish: "Kom på 1. eller 2. plass over {rounds} runder",
   arenaSignIn: "Logg inn for å tjene disse myntene",
   arenaMoved: "Bossutfordringene er i Boss Arena",
-  arenaOpen: "Åpne"
+  arenaOpen: "Åpne",
+
+  skip: "Hopp over"
 } as const satisfies ShopMessages;

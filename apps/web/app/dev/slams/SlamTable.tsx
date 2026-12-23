@@ -63,7 +63,7 @@ const trickOf = (tile: DominoTile, { down, answered }: Shown): readonly MpTrickP
   });
 
 /** The table with those tiles on it. */
-function tableOf(tile: DominoTile, shown: Shown): MpGameTableView {
+export function tableOf(tile: DominoTile, shown: Shown): MpGameTableView {
   const { down, over, answered } = shown;
   const trick = trickOf(tile, shown);
   const whole = down === 4;

@@ -74,6 +74,7 @@ export function MpGameTable({
         errorToast={errorToast}
         hint={hint}
         ownsBot={ownsBot}
+        showsWinner
         onSubmitBid={onSubmitBid}
         onSubmitMove={onSubmitMove}
         onShowRules={openRules}
@@ -136,7 +137,7 @@ function MpGameEndDialog({
       : [...table.seats];
   const winner = table.seats.find((seat) => seat.gameSeatIndex === table.winnerSeatIndex);
   return (
-    <Dialog ariaLabelledBy="mp-game-end-title" className="alertDialog summaryDialog" onEscape={onClose}>
+    <Dialog ariaLabelledBy="mp-game-end-title" className="alertDialog summaryDialog glass-tinted" onEscape={onClose}>
       <h2 id="mp-game-end-title">{t.gameOver}</h2>
       <div className="winnerBanner">
         {t.winner}: {winner ? seatLabel(winner.displayId, winner.isAI, winner.gameSeatIndex, t) : ""}

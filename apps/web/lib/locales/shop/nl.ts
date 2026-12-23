@@ -126,5 +126,7 @@ export const nl = {
   arenaFinish: "Eindig 1e of 2e in {rounds} rondes",
   arenaSignIn: "Log in om deze munten te verdienen",
   arenaMoved: "Baasuitdagingen vind je in de Boss Arena",
-  arenaOpen: "Openen"
+  arenaOpen: "Openen",
+
+  skip: "Overslaan"
 } as const satisfies ShopMessages;

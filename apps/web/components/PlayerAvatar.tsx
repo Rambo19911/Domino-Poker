@@ -21,7 +21,8 @@ interface AvatarPlace {
   readonly words?: "name" | "title";
 }
 
-const TABLE = { wrap: "playerProfileWrap", circle: "playerProfile", picture: "profileAvatarImage", words: "name" } as const;
+const TABLE_PICTURE = { wrap: "playerProfileWrap", circle: "playerProfile", picture: "profileAvatarImage" } as const;
+const TABLE = { ...TABLE_PICTURE, words: "name" } as const;
 
 const PLACES = {
   table: { ...TABLE, size: 144, frameSize: 164 },
@@ -41,6 +42,8 @@ const PLACES = {
   leaderboard: { circle: "lbAvatarImg", size: 26 },
   cup: { circle: "cupAvatar", size: 38 },
   results: { circle: "resultFace", size: 36 },
+  // As wide as the stylesheet makes the picture it stands in; its name is written under it.
+  victory: { ...TABLE_PICTURE, size: 176, frameSize: 200 },
   // The table's avatar enlarged by the stylesheet, so that a player sees what they will get.
   shop: { ...TABLE, size: 184, frameSize: 210 }
 } as const satisfies Record<string, AvatarPlace>;

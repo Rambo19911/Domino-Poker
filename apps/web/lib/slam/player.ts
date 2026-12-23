@@ -22,6 +22,8 @@ export interface TablePlay {
   readonly of?: number;
   /** The tile that this one turns up (`tileKey`): it struck with Lightning. */
   readonly hit?: string | undefined;
+  /** The table shows the winner before the result, and the effect of the last tile goes on until then. */
+  readonly winnerFirst?: boolean;
 }
 
 export interface SlamPlay extends TablePlay {
@@ -45,6 +47,7 @@ export class SlamPlayer {
   /** The tiles of a blocked table as they drop; never while a tile is played. */
   private fall: Fall | null = null;
   private thrownAt = 0;
+  private winnerFirst = false;
   private readonly ceilings = new Ceilings();
   private frame: number | null = null;
   private lastFrame = 0;
@@ -61,25 +64,50 @@ export class SlamPlayer {
 
   play(play: SlamPlay): void {
     const slam = slamOf(play);
+    this.winnerFirst = play.winnerFirst === true;
     this.send({ type: "play", play, flight: slam === null ? null : isThrown(play) ? flightOf(slam.fx.air ?? 0) : 0 });
     // At once, before the page is drawn: the tile must not be seen in its place before its throw.
-    if (tableEffects.on()) this.place();
+    if (tableEffects.on()) this.safely(() => this.place());
     else this.send({ type: "placed" });
   }
 
   /** The page was drawn anew, and is not seen yet: the effect goes with its tile, and where that is gone what is in the air burns out. */
   follow(): void {
-    if (this.show === null || this.show.follow()) return;
-    if (!this.show.hasStruck) this.send({ type: "cut" });
-    else if (!this.show.burnOut()) this.clear();
-    this.wake();
+    this.safely(() => {
+      if (this.show === null || this.show.follow()) return;
+      if (!this.show.hasStruck) this.send({ type: "cut" });
+      else if (!this.show.burnOut()) this.clear();
+      this.wake();
+    });
   }
 
   send(event: SlamEvent<SlamPlay>): void {
-    const { state, commands } = conduct(this.state, event, performance.now());
+    const told = event.type === "win" && this.winnerFirst ? { ...event, noWindow: true } : event;
+    const { state, commands } = conduct(this.state, told, performance.now());
     this.state = state;
-    for (const command of commands) this.obey(command);
+    for (const command of commands) {
+      if (command.do === "cue") this.onCue(command);
+      else this.safely(() => this.draw(command));
+    }
     this.wake();
+  }
+
+  /** An effect that fails ends there, and the game goes on: what waits for its tile is still told. */
+  private safely(act: () => void): void {
+    try {
+      act();
+    } catch (error) {
+      console.error("A table's effect failed", error);
+      const failed = [this.show, this.fall];
+      this.show = this.fall = null;
+      for (const one of failed) {
+        try {
+          one?.end();
+        } catch {
+          // It could not even be taken away; told of above.
+        }
+      }
+    }
   }
 
   /** The table is as it is without effects. */
@@ -89,7 +117,7 @@ export class SlamPlayer {
     this.wake();
   }
 
-  private obey(command: SlamCommand<SlamPlay>): void {
+  private draw(command: Exclude<SlamCommand<SlamPlay>, SlamCue>): void {
     switch (command.do) {
       case "throw":
         this.show = this.showOf(command.play);
@@ -113,9 +141,6 @@ export class SlamPlayer {
         break;
       case "fall":
         this.fall = this.fallOf();
-        break;
-      case "cue":
-        this.onCue(command);
     }
   }
 
@@ -172,12 +197,14 @@ export class SlamPlayer {
     const now = performance.now();
     const passed = Math.min(LONGEST_FRAME_MS, now - this.lastFrame);
     this.lastFrame = now;
-    this.place();
+    this.safely(() => this.place());
     this.send({ type: "tick" });
-    if (this.show !== null) this.picture(this.show, now, passed);
-    this.fall?.advance(passed);
-    this.fall?.draw();
-    if (this.fall?.over === true) this.clear();
+    this.safely(() => {
+      if (this.show !== null) this.picture(this.show, now, passed);
+      this.fall?.advance(passed);
+      this.fall?.draw();
+      if (this.fall?.over === true) this.clear();
+    });
     this.wake();
   };
 

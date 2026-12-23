@@ -102,7 +102,12 @@ for (const size of SIZES) {
         const last = (await next.textContent()) === "See the result";
         await next.click();
         // The last round's button stays on the table under the result, which opens a moment after the click.
-        if (last) await expect(result).toBeVisible();
+        if (last) {
+          // The winner is shown first, once the last tile has been seen.
+          await page.clock.runFor(1100);
+          await page.getByRole("button", { name: "Skip" }).click();
+          await expect(result).toBeVisible();
+        }
       } else if (await slot.isVisible()) {
         await slot.click();
       } else if ((await mine.count()) > 0) {

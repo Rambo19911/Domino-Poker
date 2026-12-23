@@ -126,5 +126,7 @@ export const da = {
   arenaFinish: "Bliv nr. 1 eller 2 i et spil med {rounds} runder",
   arenaSignIn: "Log ind for at optjene disse mønter",
   arenaMoved: "Bossudfordringer findes i Boss Arena",
-  arenaOpen: "Åbn"
+  arenaOpen: "Åbn",
+
+  skip: "Spring over"
 } as const satisfies ShopMessages;

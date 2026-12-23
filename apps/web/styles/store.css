@@ -168,7 +168,7 @@
   }
 
   /* A low window takes a little from the table, and nothing from the words and the buttons. */
-  .shopPreview[data-kind="slam_fx"] {
+  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"]) {
     flex: 0 1 250px;
     min-height: 180px;
   }
@@ -1166,19 +1166,19 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   }
 
   /* A small table: wide enough for its tiles, and for what flies from under one of them. */
-  .shopPanel:has(> .shopPreview[data-kind="slam_fx"]) {
+  .shopPanel:has(> .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"])) {
     --slam-table: clamp(108px, 34vw, 132px);
     --slam-zoom: 0.23;
 
     grid-template-columns: var(--slam-table) minmax(0, 1fr);
   }
 
-  .shopPreview[data-kind="slam_fx"] {
+  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"]) {
     width: var(--slam-table);
     min-height: 96px;
   }
 
-  .shopPreview[data-kind="slam_fx"] .shopPreviewArt {
+  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"]) .shopPreviewArt {
     height: 88px;
   }
 
@@ -1390,23 +1390,37 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 }
 
 @media (max-width: 360px) {
-  .shopPanel:has(> .shopPreview[data-kind="slam_fx"]) {
+  /* Four of them, all in sight in every language. */
+  .shopSections {
+    gap: 4px;
+  }
+
+  .shopSections .uiTab {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+
+  .shopSections .uiTab[aria-selected="true"] {
+    font-weight: 400;
+  }
+
+  .shopPanel:has(> .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"])) {
     --slam-zoom: 0.2;
   }
 
   /* Beside the words there is no room for the button; under the small table there is. */
-  .shopPreview[data-kind="slam_fx"]:has(~ .shopSample button) {
+  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"]):has(~ .shopSample button) {
     grid-column: 1;
     margin-bottom: 40px;
   }
 
-  .shopPreview[data-kind="slam_fx"] ~ .shopSample:has(button) {
+  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"]) ~ .shopSample:has(button) {
     grid-area: 1 / 1 / 6 / 2;
     align-self: end;
     margin: 0;
   }
 
-  .shopPreview[data-kind="slam_fx"] ~ .shopSample .uiButton {
+  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"]) ~ .shopSample .uiButton {
     flex: 1 1 auto;
     gap: 6px;
     min-width: 0;
@@ -1414,5 +1428,41 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     font-size: 12px;
     line-height: 14px;
     white-space: normal;
+  }
+}
+
+/* The player as the winner: the whole scene in the preview's box, counted in its own small units. */
+.shopPreview[data-kind="victory_fx"] {
+  --u: 0.62px;
+  --comes-from: 1.35;
+}
+
+.shopPreview .victoryAvatar .playerProfileWrap {
+  position: absolute;
+  width: auto;
+  height: auto;
+  zoom: 1;
+}
+
+.shopPreview .victoryTitle {
+  font-size: 24px;
+}
+
+.shopPreview .victoryName {
+  font-size: 15px;
+}
+
+/* Words this small could not be read: the avatar is in the middle, alone. */
+@media (max-width: 480px) {
+  .shopPreview[data-kind="victory_fx"] {
+    --u: 0.29px;
+  }
+
+  .shopPreview .victoryAvatar {
+    top: 50%;
+  }
+
+  .shopPreview .victoryWords {
+    display: none;
   }
 }

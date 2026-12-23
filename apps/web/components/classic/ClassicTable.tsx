@@ -20,9 +20,12 @@ import { useCueSounds } from "../../lib/audio/useTableSounds";
 import { classicPlay } from "../../lib/slam/tablePlay";
 import { classicLightning } from "../../lib/slam/strike";
 import { openTilesOf, useLanding } from "../../lib/slam/useLanding";
+import { useVictory, winnerFirst } from "../../lib/victory/useVictory";
+import { classicWinner } from "../../lib/victory/winner";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { Dialog } from "../Dialog";
 import { ExitDialog, ExitIcon } from "../GameDialogs";
+import { EndWindow, VictoryFirst } from "../mp/EndWindow";
 import { LightningNews } from "../mp/LightningTiles";
 import { IconButton } from "../ui/IconButton";
 import { Presence } from "../usePresence";
@@ -88,7 +91,8 @@ export function ClassicTable({
   const [bots] = useState(() => (tutorialUsed() ? classicBotLooks(match.settings.seed, match.settings.level) : PLAIN_BOTS));
   const played = spScene(match, me, bots);
   const moment = classicMoment(played, { result: standings !== null, countdown: null, fromStart: true });
-  const landing = useLanding(moment, classicPlay(played), useCueSounds(audio), classicLightning(played));
+  const victory = useVictory(moment, played.seats.map(({ person }) => person.loadout?.victory), useCueSounds(audio));
+  const landing = useLanding(moment, winnerFirst(classicPlay(played)), victory.onCue, classicLightning(played));
   const scene = landedScene(played, landing);
   // The first game's hints: for the match until its places are shown.
   const tutorial = useTutorial(standings === null ? scene : null, player);
@@ -112,9 +116,11 @@ export function ClassicTable({
           <Presence open={leaving}>
             <ExitDialog audio={audio} labels={labels} onCancel={() => setLeaving(false)} onExit={onLeave} />
           </Presence>
-          <Presence open={standings !== null}>
-            <MatchResult standings={standings ?? []} who={{ names: namesOf(scene), self: true }} t={t} onPlayAgain={onPlayAgain} onLeave={onLeave} />
-          </Presence>
+          <VictoryFirst victory={victory} winner={classicWinner(scene, standings)} labels={labels}>
+            <EndWindow open={standings !== null}>
+              <MatchResult standings={standings ?? []} who={{ names: namesOf(scene), self: true }} t={t} onPlayAgain={onPlayAgain} onLeave={onLeave} />
+            </EndWindow>
+          </VictoryFirst>
         </>
       }
     >

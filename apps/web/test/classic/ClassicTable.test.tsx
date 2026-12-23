@@ -334,14 +334,16 @@ describe("ClassicTable: the round's end", () => {
 });
 
 describe("ClassicTable: the match's end and leaving", () => {
-  it("shows the last round, then the places, and plays again or goes back to the lobby", () => {
+  it("shows the last round, then the places, and plays again or goes back to the lobby", async () => {
     const onLeave = vi.fn();
     const onPlayAgain = vi.fn();
     render(<Table initial={goingOut([95, 30, 0, 30])} onLeave={onLeave} onPlayAgain={onPlayAgain} />);
     click("Play 5-6");
     expect(screen.queryByRole("dialog")).toBeNull();
     click("See the result");
-    const dialog = screen.getByRole("dialog");
+    // The winner is shown before the places, once the last tile has been seen.
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }, { timeout: 3000 }));
+    const dialog = document.querySelector<HTMLElement>(".classicResult")!;
     expect(within(dialog).getByText("You win!")).toBeTruthy();
     const rows = [...dialog.querySelectorAll(".finalScores > div")].map((row) => [row.querySelector("dt")!.textContent, row.querySelector("dd")!.textContent]);
     expect(rows).toEqual([

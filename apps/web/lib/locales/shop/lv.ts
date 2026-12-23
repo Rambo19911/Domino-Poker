@@ -126,5 +126,7 @@ export const lv = {
   arenaFinish: "Izcīni 1. vai 2. vietu {rounds} raundu spēlē",
   arenaSignIn: "Ielogojies, lai nopelnītu šīs monētas",
   arenaMoved: "Bosu izaicinājumi ir sadaļā Boss Arena",
-  arenaOpen: "Atvērt"
+  arenaOpen: "Atvērt",
+
+  skip: "Izlaist"
 } as const satisfies ShopMessages;

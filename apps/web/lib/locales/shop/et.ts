@@ -126,5 +126,7 @@ export const et = {
   arenaFinish: "Lõpeta {rounds} vooruga mäng 1. või 2. kohal",
   arenaSignIn: "Logi sisse, et need mündid teenida",
   arenaMoved: "Bossiväljakutsed on jaotises Boss Arena",
-  arenaOpen: "Ava"
+  arenaOpen: "Ava",
+
+  skip: "Jäta vahele"
 } as const satisfies ShopMessages;

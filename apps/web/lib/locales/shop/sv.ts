@@ -126,5 +126,7 @@ export const sv = {
   arenaFinish: "Kom 1:a eller 2:a efter {rounds} rundor",
   arenaSignIn: "Logga in för att tjäna dessa mynt",
   arenaMoved: "Bossutmaningar finns i Boss Arena",
-  arenaOpen: "Öppna"
+  arenaOpen: "Öppna",
+
+  skip: "Hoppa över"
 } as const satisfies ShopMessages;

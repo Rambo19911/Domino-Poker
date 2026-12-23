@@ -596,6 +596,64 @@ test.describe("a slam", () => {
   }
 });
 
+test.describe("a victory", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } });
+  const WORDS = {
+    en: { tab: "Table", section: "Victories", again: "Play again", off: "Table effects are off" },
+    lv: { tab: "Galds", section: "Uzvaras", again: "Atkārtot", off: "Galda efekti ir izslēgti" }
+  };
+
+  for (const size of [...SIZES, { width: 320, height: 640 }, { width: 320, height: 568 }]) {
+    for (const language of ["en", "lv"] as const) {
+      test(`is played round the player's own avatar, again at each click, and is a still picture with the effects off (${size.width}x${size.height}, ${language})`, async ({ page }) => {
+        const words = WORDS[language];
+        const dialog = await openStore(page, size, { language });
+        const goThere = async () => {
+          await pickTab(dialog, words.tab);
+          for (const section of await dialog.locator(".shopSections [role=tab]").all()) await expect(section).toBeInViewport({ ratio: 0.98 });
+          await pickTab(dialog, words.section);
+        };
+        await goThere();
+        await expect(dialog.locator(".shopCard")).toHaveCount(3);
+        for (const each of await dialog.locator(".shopCard").all()) await expect(each).toBeInViewport({ ratio: 1 });
+        await shoot(page, `victories-${language}`, size);
+
+        for (const name of ["Coin Rain", "Emerald Fireworks"]) {
+          await card(dialog, name).click();
+          const preview = panel(dialog).locator(".shopPreview");
+          const again = panel(dialog).getByRole("button", { name: words.again });
+          await expect(again).toBeInViewport({ ratio: 1 });
+          await expect(panel(dialog).locator(".shopBuy")).toBeInViewport({ ratio: 1 });
+          expect(await panel(dialog).evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
+          await again.click();
+          await expect(preview.locator("canvas")).toHaveCount(1);
+          // Once the avatar has come down, it and the words are whole in the picture.
+          await page.waitForTimeout(900);
+          expect(await cutOff(dialog)).toEqual([]);
+          const inside = await preview.evaluate((element) => {
+            const whole = element.getBoundingClientRect();
+            const parts = [...element.querySelectorAll(".victoryAvatar .playerProfile, .victoryTitle, .victoryName")].map((part) => part.getBoundingClientRect()).filter(({ width }) => width > 0);
+            return parts.length > 0 && parts.every(({ left, right, top, bottom }) => left >= whole.left && right <= whole.right && top >= whole.top && bottom <= whole.bottom);
+          });
+          expect(inside).toBe(true);
+          await shoot(page, `victory-${name.split(" ")[0]!.toLowerCase()}-${language}`, size);
+        }
+
+        await page.evaluate(() => window.localStorage.setItem("domino-poker-table-effects", "off"));
+        await page.reload();
+        await enterStore(page);
+        await goThere();
+        await card(dialog, "Coin Rain").click();
+        await expect(panel(dialog)).toContainText(words.off);
+        await expect(panel(dialog).locator(".shopPreviewArt")).toHaveAttribute("src", "/assets/shop/victory/coin-rain.webp");
+        await expect(panel(dialog).locator("canvas")).toHaveCount(0);
+        expect(await cutOff(dialog)).toEqual([]);
+        await shoot(page, `victory-off-${language}`, size);
+      });
+    }
+  }
+});
+
 test.describe("a banner", () => {
   const WORN = { frame: "frame.gold-casino", plate: "plate.steel", title: "title.club-member" };
 

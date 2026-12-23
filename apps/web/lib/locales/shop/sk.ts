@@ -126,5 +126,7 @@ export const sk = {
   arenaFinish: "Skonči 1. alebo 2. v hre s {rounds} kolami",
   arenaSignIn: "Prihlás sa a získaj tieto mince",
   arenaMoved: "Výzvy bossov nájdete v sekcii Boss Arena",
-  arenaOpen: "Otvoriť"
+  arenaOpen: "Otvoriť",
+
+  skip: "Preskočiť"
 } as const satisfies ShopMessages;

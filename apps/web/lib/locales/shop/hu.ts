@@ -126,5 +126,7 @@ export const hu = {
   arenaFinish: "Végezz 1. vagy 2. helyen {rounds} fordulóban",
   arenaSignIn: "Jelentkezz be az érmék megszerzéséhez",
   arenaMoved: "A boss-kihívások itt találhatók: Boss Arena",
-  arenaOpen: "Megnyitás"
+  arenaOpen: "Megnyitás",
+
+  skip: "Kihagyás"
 } as const satisfies ShopMessages;

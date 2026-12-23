@@ -125,5 +125,7 @@ export const en = {
   arenaFinish: "Finish 1st or 2nd in {rounds} rounds",
   arenaSignIn: "Sign in to earn these coins",
   arenaMoved: "Boss challenges are in the Boss Arena",
-  arenaOpen: "Open"
+  arenaOpen: "Open",
+
+  skip: "Skip"
 } as const;

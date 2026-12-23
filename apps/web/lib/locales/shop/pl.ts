@@ -126,5 +126,7 @@ export const pl = {
   arenaFinish: "Zajmij 1. lub 2. miejsce w grze z {rounds} rundami",
   arenaSignIn: "Zaloguj się, aby zdobyć te monety",
   arenaMoved: "Wyzwania bossów znajdziesz w Boss Arena",
-  arenaOpen: "Otwórz"
+  arenaOpen: "Otwórz",
+
+  skip: "Pomiń"
 } as const satisfies ShopMessages;

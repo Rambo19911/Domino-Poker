@@ -31,21 +31,21 @@ export const BOSSES: readonly [Boss, Boss, Boss] = [
     name: "bossArchitect",
     about: "bossArchitectAbout",
     behavior: { objective: "inclusion" },
-    look: { frame: "frame.astrolabe", back: "back.golden-filigree", material: "mat.marble", plate: "plate.gold", slam: "slam.gold-sparks", vault: FULL_VAULT }
+    look: { frame: "frame.astrolabe", back: "back.golden-filigree", material: "mat.marble", plate: "plate.gold", slam: "slam.gold-sparks", victory: "victory.coin-rain", vault: FULL_VAULT }
   },
   {
     id: "boss.warden",
     name: "bossWarden",
     about: "bossWardenAbout",
     behavior: { objective: "denyHuman" },
-    look: { frame: "frame.clockwork", back: "back.obsidian-circuit", material: "mat.obsidian", plate: "plate.steel", slam: "slam.frost", vault: FULL_VAULT }
+    look: { frame: "frame.clockwork", back: "back.obsidian-circuit", material: "mat.obsidian", plate: "plate.steel", slam: "slam.frost", victory: "victory.fireworks", vault: FULL_VAULT }
   },
   {
     id: "boss.raider",
     name: "bossRaider",
     about: "bossRaiderAbout",
     behavior: { objective: "aggressiveVsHuman" },
-    look: { frame: "frame.molten-obsidian", back: "back.crimson-deco", material: "mat.gold", plate: "plate.amethyst", slam: "slam.phoenix", vault: FULL_VAULT }
+    look: { frame: "frame.molten-obsidian", back: "back.crimson-deco", material: "mat.gold", plate: "plate.amethyst", slam: "slam.phoenix", victory: "victory.fireworks", vault: FULL_VAULT }
   }
 ];
 

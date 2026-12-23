@@ -59,7 +59,7 @@ describe("store-catalog", () => {
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 
-  it("sells only the themes, the backs, frames and banners of no season, the materials, the titles, the nameplates, the sound packs, the slams, three levels of the Sage and the engravings; the other 34 items are hidden", () => {
+  it("sells only the themes, the backs, frames and banners of no season, the materials, the titles, the nameplates, the sound packs, the slams, the victories, three levels of the Sage and the engravings; the other 32 items are hidden", () => {
     const sold = STORE_CATALOG.filter((item) => !item.hidden && !item.retired);
     expect(sold.filter((item) => item.kind === "vault_tier")).toHaveLength(84);
     const visible = sold.filter((item) => item.kind !== "vault_tier").map((item) => item.name);
@@ -133,9 +133,11 @@ describe("store-catalog", () => {
       "Frost Shatter",
       "Phoenix Flame",
       "Nebula Portal",
-      "Lightning"
+      "Lightning",
+      "Coin Rain",
+      "Emerald Fireworks"
     ]);
-    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(34);
+    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(32);
   });
 
   it("gives every item a name and a price in whole coins", () => {

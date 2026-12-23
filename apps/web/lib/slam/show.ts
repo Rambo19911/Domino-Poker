@@ -1,25 +1,26 @@
+import { Air } from "./air";
 import { Board } from "./board";
-import { BRIGHTEST_FLASH, type Ceilings } from "./ceilings";
+import type { Ceilings } from "./ceilings";
 import { BEFORE_MS, type Light, type SlamFx, type SlamStage } from "./effects/slamFx";
+import { Flash, SEEN } from "./flash";
 import type { SlamMoment } from "./moment";
-import { drawAll, makeWith, stepParticle, type Mark, type Particle, type Pen, type Random } from "./particles";
+import type { Make, Particle, Pen, Random } from "./particles";
 import type { Point } from "./geometry";
 import type { Place, TableTiles } from "./tableTiles";
 import { flightOf, glide, thrown, type Start } from "./throw";
 
 /** The spring steps are never longer: a slow computer sees the same slam in fewer pictures. */
-const STEP_MS = 8;
-/** A flash is a third of what it was after this long. */
-const FLASH_MS = 75;
+export const STEP_MS = 8;
 /** What a tile does that only knocks on the table. */
 const KNOCK = { ms: 120, by: 0.04, dust: 14, density: 0.08, life: 0.45 };
 /** The short light that is left for who wants less motion: how bright, and how fast it goes. */
 const CALM = { flash: 0.15, light: 0.6, fade: 3.2 };
-const SEEN = 0.01;
 /** What is still in the air when the trick is taken off the table is gone after this long. */
 const BURN_OUT_MS = 700;
 /** How fast the table gets dark and light again: the part of the way it goes in a second, at first. */
 const SHADE_SPEED = 9;
+/** Of what flies on a computer, so much on a phone. */
+export const PHONE_SHARE = 0.5;
 
 /** What an effect is drawn with. */
 export interface SlamScreen {
@@ -53,15 +54,12 @@ export class SlamShow {
   private readonly density: number;
   /** Where the canvas is on the screen. */
   private readonly bounds: DOMRect;
-  private readonly queue: { readonly at: number; readonly act: () => void }[] = [];
-  private particles: Particle[] = [];
-  private marks: Mark[] = [];
-  /** The effect's own clock, in milliseconds: it runs from the strike, or from what comes before it, and stops for an instant as the tile hits. */
-  private clock = 0;
+  /** Its clock runs from the strike, or from what comes before it, and stops for an instant as the tile hits. */
+  private readonly air: Air;
+  private readonly flash: Flash;
   /** The time of the world. */
   private now = 0;
   private stopped = 0;
-  private flashed = 0;
   private struck = false;
   /** What comes before the strike has begun. */
   private begun = false;
@@ -79,9 +77,11 @@ export class SlamShow {
     private readonly screen: SlamScreen,
     private readonly input: SlamInput,
     private readonly ceilings: Ceilings,
-    private readonly random: Random
+    random: Random
   ) {
     const { canvas, flash } = screen;
+    this.air = new Air(random);
+    this.flash = new Flash(flash, ceilings);
     canvas.dataset.on = flash.dataset.on = "";
     this.bounds = canvas.getBoundingClientRect();
     this.density = Math.min(1.5, window.devicePixelRatio || 1);
@@ -132,7 +132,8 @@ export class SlamShow {
   burnOut(): boolean {
     if (this.input.slam === null || this.input.calm || !this.board.letGo()) return false;
     this.left = BURN_OUT_MS;
-    this.queue.length = this.darkens = 0;
+    this.air.callOff();
+    this.darkens = 0;
     this.draw();
     return true;
   }
@@ -146,12 +147,12 @@ export class SlamShow {
       return;
     }
     const { fx, moment } = slam;
-    this.flash(fx.light);
+    this.light(fx.light);
     if (calm) return;
     this.board.land();
     this.stopped = fx.stop ?? 28 + 46 * moment.power;
     // What was still to come before the strike comes no more.
-    this.queue.length = 0;
+    this.air.callOff();
     const stage = this.stage(slam);
     stage.scatter(26, () => stage.make.dust());
     fx.strike(stage);
@@ -161,7 +162,7 @@ export class SlamShow {
   advance(ms: number): void {
     if (!this.struck && !this.begun) return;
     this.now += ms;
-    this.flashed *= Math.exp(-ms / FLASH_MS);
+    this.flash.fade(ms);
     if (this.left !== null) this.left -= ms;
     if (this.stopped > 0) {
       this.stopped -= ms;
@@ -172,22 +173,22 @@ export class SlamShow {
 
   /** Nothing of it is seen any more. */
   get over(): boolean {
-    if (!this.struck || this.flashed > SEEN) return false;
+    if (!this.struck || !this.flash.isOver) return false;
     const { slam, calm } = this.input;
     if (calm) return slam === null || this.calmLight < SEEN;
     if (this.left !== null) return this.left <= 0;
-    if (slam === null && this.clock < KNOCK.ms) return false;
+    if (slam === null && this.air.clock < KNOCK.ms) return false;
     return !this.goesOn && this.board.still;
   }
 
   /** Something is still drawn over the table, or comes yet. */
   private get goesOn(): boolean {
-    return this.particles.length + this.marks.length + this.queue.length > 0 || this.darkens !== 0 || this.dark >= SEEN;
+    return !this.air.isEmpty || this.darkens !== 0 || this.dark >= SEEN;
   }
 
   draw(): void {
-    const { flash, pen, canvas } = this.screen;
-    flash.style.opacity = this.flashed > SEEN ? this.flashed.toFixed(3) : "0";
+    const { pen, canvas } = this.screen;
+    this.flash.draw();
     if (!this.struck && !this.begun) return;
     const { slam, calm } = this.input;
     if (calm) {
@@ -195,18 +196,18 @@ export class SlamShow {
       return;
     }
     if (this.left !== null) canvas.style.opacity = Math.max(0, this.left / BURN_OUT_MS).toFixed(3);
-    else if (slam !== null) this.board.show(this.clock);
-    else this.board.sizeOf(1 - KNOCK.by * Math.sin(Math.PI * Math.min(1, this.clock / KNOCK.ms)));
+    else if (slam !== null) this.board.show(this.air.clock);
+    else this.board.sizeOf(1 - KNOCK.by * Math.sin(Math.PI * Math.min(1, this.air.clock / KNOCK.ms)));
     if (pen !== null) this.paint(pen, canvas);
   }
 
   private paint(pen: Pen, canvas: HTMLCanvasElement): void {
     pen.setTransform(1, 0, 0, 1, 0, 0);
     pen.clearRect(0, 0, canvas.width, canvas.height);
-    this.board.aim(pen, this.clock, this.bounds, this.density);
+    this.board.aim(pen, this.air.clock, this.bounds, this.density);
     if (this.dark >= SEEN) this.board.shade(pen, this.dark, this.bounds);
     this.board.lights(pen);
-    drawAll(pen, this.marks, this.particles);
+    this.air.draw(pen);
     this.board.uncover(pen);
   }
 
@@ -236,25 +237,25 @@ export class SlamShow {
   }
 
   private get calmLight(): number {
-    return CALM.light * Math.exp((-CALM.fade * this.clock) / 1000);
+    return CALM.light * Math.exp((-CALM.fade * this.air.clock) / 1000);
   }
 
   /** What an effect can do to this table. */
   private stage({ moment }: { readonly moment: SlamMoment }): SlamStage {
     const byPower = 0.55 + 0.6 * moment.power;
     return {
-      make: makeWith(this.random),
+      make: this.air.make,
       power: moment.power,
       sky: this.board.edges(this.bounds).top,
       tiles: this.board.around().filter(({ inHand }) => !inHand),
-      later: (ms, act) => void this.queue.push({ at: this.clock + ms, act }),
+      later: (ms, act) => this.air.later(ms, act),
       shake: (strength, aside) => this.board.shake(strength * this.shaken(moment), aside),
       tremble: (strength) => this.board.tremble(strength * moment.power * this.shaken(moment)),
-      flash: (light) => this.flash(light),
+      flash: (light) => this.light(light),
       shade: (part) => void (this.darkens = part),
       pull: () => this.board.pull(Math.min(1, moment.power)),
       blast: (strength, speed = 1100, lift = 1) => this.blast(strength * moment.power, speed, lift),
-      mark: (mark) => void this.marks.push(mark),
+      mark: (mark) => this.air.mark(mark),
       hit: () => this.board.hit(),
       scatter: (count, make) => this.scatter(count * byPower, make)
     };
@@ -265,41 +266,30 @@ export class SlamShow {
     return (this.strength ??= this.input.steady ? 0 : this.ceilings.shake(shake, this.now));
   }
 
-  private flash({ color, brightness }: Light): void {
-    if (!this.ceilings.mayFlash(this.now)) return;
+  private light({ color, brightness }: Light): void {
     const power = Math.min(1, this.input.slam?.moment.power ?? 0);
-    this.flashed = Math.min(BRIGHTEST_FLASH, brightness * (this.input.calm ? CALM.flash : 0.6 * power));
-    this.screen.flash.style.background = color;
+    this.flash.start({ color, brightness: brightness * (this.input.calm ? CALM.flash : 0.6 * power) }, this.now);
   }
 
   /** The nearer a tile is, the sooner and the harder it is pushed. */
   private blast(strength: number, speed: number, lift: number): void {
-    const { between } = makeWith(this.random);
+    const { between } = this.air.make;
     for (const { kick, x, y, far, way, takes } of this.board.around()) {
       const part = strength * takes * Math.exp(-way / 430);
       const act = (): void => kick((x / far) * 760 * part, (y / far) * 760 * part, between(-1, 1) * 420 * part, 5.2 * part * lift);
-      if (far > 0) this.queue.push({ at: this.clock + (way / speed) * 1000, act });
+      if (far > 0) this.air.later((way / speed) * 1000, act);
     }
   }
 
-  private scatter(count: number, make: (make: ReturnType<typeof makeWith>) => Particle): void {
-    const maker = makeWith(this.random);
-    const all = Math.round(count * (this.input.table.phone ? 0.5 : 1));
-    for (let made = 0; made < all; made++) this.particles.push(make(maker));
+  private scatter(count: number, make: (make: Make) => Particle): void {
+    this.air.scatter(count * (this.input.table.phone ? PHONE_SHARE : 1), () => make(this.air.make));
   }
 
   private step(ms: number): void {
-    this.clock += ms;
-    const due = this.queue.filter(({ at }) => at <= this.clock);
-    if (due.length > 0) this.queue.splice(0, Infinity, ...this.queue.filter(({ at }) => at > this.clock));
-    for (const { act } of due) act();
+    this.air.step(ms);
     const dt = ms / 1000;
     this.dark += (this.darkens - this.dark) * Math.min(1, dt * SHADE_SPEED);
     if (this.left === null) this.board.step(dt);
-    for (const particle of this.particles) stepParticle(particle, dt);
-    for (const mark of this.marks) mark.age += dt;
-    this.particles = this.particles.filter(({ age, life }) => age < life);
-    this.marks = this.marks.filter(({ age, life }) => age < life);
   }
 }
 

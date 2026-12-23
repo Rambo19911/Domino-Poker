@@ -1,6 +1,7 @@
 import { loadoutPlace, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
 import type { ComponentType } from "react";
 
+import type { Locale } from "../../lib/i18n";
 import { shownTitle } from "../../lib/auth/titleLabel";
 import { useEarnedTitle, useLoadout } from "../../lib/store/LoadoutContext";
 import { artPath, scrimStyle, themeArt } from "../../lib/store/shopArt";
@@ -9,6 +10,7 @@ import { PlayerAvatar } from "../PlayerAvatar";
 import { CardHead } from "../profile/CardHead";
 import { SlamPreview } from "./SlamPreview";
 import { SoundArt } from "./SoundArt";
+import { VictoryPreview } from "./VictoryPreview";
 
 /** The player who looks at the store, as the others see them. */
 export interface ShopPlayer {
@@ -23,6 +25,7 @@ export interface PreviewProps {
   readonly player: ShopPlayer;
   /** How many times more the player asked to see it: only for an item that plays something. */
   readonly again: number;
+  readonly locale: Locale;
 }
 
 /** How each kind of item looks on the player. A kind that is not here is shown by its picture. */
@@ -35,6 +38,7 @@ const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {
   tile_material: MaterialPreview,
   theme: ThemePreview,
   slam_fx: SlamPreview,
+  victory_fx: VictoryPreview,
   sound_pack: SoundArt,
   bot_assistant: PictureAlone
 };

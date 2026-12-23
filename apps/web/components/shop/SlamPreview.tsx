@@ -25,7 +25,7 @@ const HELD = TRICK[4]!;
 /** Nothing is heard here: the sounds of a table are other items. */
 const SILENT = (): void => undefined;
 
-/** Whether a slam is played at a table on this device. */
+/** Whether a slam or a victory is played at a table on this device. */
 export function useSlamsPlayed(): boolean {
   return tableEffects.use() && effectsAllowed();
 }
@@ -79,7 +79,7 @@ function HeldTile({ isUp }: { readonly isUp: boolean }) {
   );
 }
 
-/** Plays the slam once more; where tables play none, says so. */
+/** Plays the slam or the victory once more; where tables play none, says so. */
 export function SlamAgain({ onPlay, text }: { readonly onPlay: () => void; readonly text: ShopTexts }) {
   return (
     <div className="shopSample">

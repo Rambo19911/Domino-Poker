@@ -126,5 +126,7 @@ export const be = {
   arenaFinish: "Займі 1-е або 2-е месца ў {rounds} раўндах",
   arenaSignIn: "Увайдзі, каб зарабіць гэтыя манеты",
   arenaMoved: "Выпрабаванні босаў — у Boss Arena",
-  arenaOpen: "Адкрыць"
+  arenaOpen: "Адкрыць",
+
+  skip: "Прапусціць"
 } as const satisfies ShopMessages;

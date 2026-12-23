@@ -126,5 +126,7 @@ export const it = {
   arenaFinish: "Arriva 1° o 2° in {rounds} round",
   arenaSignIn: "Accedi per guadagnare queste monete",
   arenaMoved: "Le sfide contro i boss sono nella Boss Arena",
-  arenaOpen: "Apri"
+  arenaOpen: "Apri",
+
+  skip: "Salta"
 } as const satisfies ShopMessages;
