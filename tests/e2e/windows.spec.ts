@@ -8,10 +8,11 @@ import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
 import { chatFrame, closedFrame, human, matchOverTable, playingTable, roomFrame, stateFrame } from "../../apps/web/test/classic/rooms/frames";
 import { chatHistory, RESULT, seatFrame, seatsOf, type SeatFrameInput } from "../../apps/web/test/cup/table/messages";
 import { playedFrames } from "../../apps/web/test/cup/played";
-import { viewOf } from "../../apps/web/test/cup/views";
+import { patronsOf, viewOf } from "../../apps/web/test/cup/views";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, START, STATES } from "./cup-mocks";
+import { openDomino } from "./full-tables";
 import { serverPort } from "./ports";
 import { readings } from "./readable";
 import { openRoomTable, type RoomMoment } from "./room-table";
@@ -176,6 +177,7 @@ const accountAnswers = (language: string): Record<string, unknown> => ({
     tasks: [["win10_medium", "medium", 10, 2_000], ["win20_hard", "hard", 20, 4_000], ["win30_epic", "epic", 30, 8_000], ["win50_epic", "epic", 50, 16_000]].map(([id, difficulty, requiredRounds, rewardCoins], nth) => ({ id, difficulty, requiredRounds, rewardCoins, order: nth + 1, progress: nth === 0 ? 1 : 0, claimed: false, unlocked: nth === 0, claimable: nth === 0 }))
   },
   "/weekly/tasks": weeklyTasks({ boss30: { progress: 1, claimable: true } }),
+  "/sp/boss-ticket": { open: null, points: 7 },
   "/update/notes": { lang: "en", hasMore: false, notes: [{ version: PAGE_VERSION, appliedAt: Date.now() - 3_600_000, appliedWith: null, sections: { new: ["**Player cards**: press a player's picture to see who they are."], changes: ["A turn in Classic Domino is now 20 seconds."], fixes: ["The leaderboard no longer shows a player twice."] } }] } satisfies update.ReleaseNotesPage
 });
 
@@ -272,6 +274,11 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await store.locator(".shopCard").nth(1).click();
     await expect(store.locator(".shopPanel")).toBeVisible();
     await look("store-item", store);
+    await escape(page, store);
+    await page.goto("/#boss-arena");
+    const ticket = page.locator(".modalBackdrop .glass");
+    await open(page.locator('[data-tier="silver"] button'), ticket);
+    await look("boss-ticket", ticket);
   },
 
   "the multiplayer lobby": async (page, look) => {
@@ -330,6 +337,22 @@ const SCENES: Readonly<Record<string, Scene>> = {
     table.show(last);
     table.show({ ...last, done: 7, trick: [], ended: true });
     await look("room-result", page.locator(".summaryDialog"));
+  },
+
+  "what is sent at a table": async (page, look) => {
+    await page.addInitScript((code) => localStorage.setItem("domino-poker-locale", code), look.language);
+    await openDomino(page);
+    await page.locator(".reactionButton").click();
+    await look("reactions", page.locator(".reactionMenu"));
+    await page.locator(".reactionButton").click();
+    await page.locator('.openPlayer[aria-label*="Cids"]').filter({ visible: true }).first().click();
+    await page.locator(".giftOpen").click();
+    const gifts = page.locator(".giftDialog");
+    await gifts.locator('[data-gift="gift.rose"]').click();
+    await look("gifts", gifts, EVERY_THEME);
+    // The account has 5,000.
+    await gifts.locator('[data-gift="gift.crown"]').click();
+    await look("gifts-too-dear", gifts);
   },
 
   "before a game, and a lost connection": async (page, look) => {
@@ -444,6 +467,24 @@ const CUP_SCENES: Readonly<Record<string, Scene>> = {
     await open(page.locator("[data-cup-branch]:visible"), page.locator(".cupYou"));
     await open(page.locator(".cupYou button").first(), window);
     await look("cup-withdraw", window);
+  },
+
+  "the cup's patrons": async (page, look) => {
+    await page.addInitScript((code) => localStorage.setItem("domino-poker-locale", code), look.language);
+    await mockCup(page, { ...STATES.registered, view: { ...STATES.registered.view, balance: 1_400_000, patrons: patronsOf(12), gave: 50_000 } });
+    await page.goto("/");
+    await open(page.locator("[data-cup-branch]:visible"), page.locator(".cupPatrons"));
+    const all = page.locator(".cupPatronsDialog");
+    await open(page.locator(".cupPatronsAll"), all);
+    await expect(all.locator("li")).toHaveCount(12);
+    await look("patrons", all);
+    await escape(page, all);
+    const giving = page.locator(".cupDonate");
+    await open(page.locator(".cupPatronsGive"), giving);
+    await look("patron-give", giving, EVERY_THEME);
+    await giving.locator(".cupDonateAmounts button").nth(1).click();
+    await giving.locator(".cupDonateGive").click();
+    await look("patron-ask", giving);
   },
 
   "a table of the cup's grid": async (page, look) => {
