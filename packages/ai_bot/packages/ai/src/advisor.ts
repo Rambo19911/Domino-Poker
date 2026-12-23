@@ -5,10 +5,10 @@
 // how it deals the hands that nobody has seen.
 
 import type { GameState, Move, PlayerView, Rng, Seat, SeatTuple } from "@domino-poker/engine";
-import { score, tileBit } from "@domino-poker/engine";
+import { ACE_MASK, appendTrickMove, getTile, score, tileBit, TRUMP_RANK, trickWinner } from "@domino-poker/engine";
 import { sampleDeal } from "./dealer.js";
 import { inferConstraints, type RevealedTile } from "./inference.js";
-import { chooseMove, seatInclusionReward, type Determinizer, type RewardFn } from "./ismcts.js";
+import { chooseMove, seatInclusionReward, type Determinizer, type MoveEvaluation, type RewardFn } from "./ismcts.js";
 import { bidProbability, DEFAULT_PROFILE, type OpponentProfile } from "./profiling.js";
 import { estimateExpectedTricks } from "./rollout.js";
 
@@ -21,11 +21,42 @@ export type AdviceOptions = {
 };
 
 export function adviseMove(view: PlayerView, rng: Rng, { iterations, revealed }: AdviceOptions): Move {
-  return chooseMove(view, rng, {
+  const { move, stats } = chooseMove(view, rng, {
     iterations,
     reward: createAdviceReward(view),
     determinizer: dealsLikeTheBids(view, rng, revealed)
-  }).move;
+  });
+  return sensibleAmongEquals(view, move, stats.evaluations);
+}
+
+// So close in points, the search names now one tile and now the other.
+const EQUAL_POINTS = 0.5;
+// Of the best move's looks: a thousand of the 50,000 there are, whose average is sure to about as much.
+const ENOUGH_LOOKS = 0.02;
+
+// Of tiles worth the same that do the same in this trick, a player who wants tricks keeps the strong
+// ones, and one who wants no more gets rid of them. A tile that leads is another matter: which one it
+// is changes the whole trick.
+function sensibleAmongEquals(view: PlayerView, best: Move, evaluations: readonly MoveEvaluation[]): Move {
+  const found = evaluations.find(({ move }) => move === best);
+  if (view.trick.isEmpty || found === undefined) return best;
+  const least = found.reward - EQUAL_POINTS / pointsUnit(view);
+  const equals = evaluations.filter(
+    ({ move, visits, reward }) => reward >= least && visits >= ENOUGH_LOOKS * found.visits && takes(view, move) === takes(view, best)
+  );
+  const wantsTricks = view.bids[view.seat] === 0 || view.bids[view.seat] !== view.taken[view.seat];
+  const sign = wantsTricks ? 1 : -1;
+  return equals.reduce((one, other) => (sign * strength(other.move.tile) < sign * strength(one.move.tile) ? other : one)).move;
+}
+
+const takes = ({ trick, seat }: PlayerView, move: Move): boolean => trickWinner(appendTrickMove(trick, seat, move)) === seat;
+
+// What a tile is worth in the hand: a trump above an ace, an ace above the rest.
+function strength(tile: number): number {
+  const rank = TRUMP_RANK[tile] as number;
+  if (rank !== -1) return 200 + rank;
+  const { a, b } = getTile(tile);
+  return ((ACE_MASK & tileBit(tile)) !== 0 ? 100 : 0) + a + b;
 }
 
 // What the round brings: for the player, their points beside the mean of the others, so that a
@@ -33,7 +64,7 @@ export function adviseMove(view: PlayerView, rng: Rng, { iterations, revealed }:
 // bosses that hunt the player as well: to tell the search of those was measured and gained nothing.
 export function createAdviceReward(view: PlayerView): RewardFn {
   const player = view.seat;
-  const unit = STAKE_SHARE * stake(view);
+  const unit = pointsUnit(view);
 
   return (state, out) => {
     for (const seat of SEATS) {
@@ -56,6 +87,8 @@ function pointsAhead({ bids, taken }: GameState, player: Seat): number {
 // no bid to make a few tricks of 5 each decide. The share is measured: see tools/bot-benchmark.
 const STAKE_SHARE = 0.7;
 const FEW_TRICKS = 20;
+
+const pointsUnit = (view: PlayerView): number => STAKE_SHARE * stake(view);
 
 function stake({ seat, bids, taken, history }: PlayerView): number {
   const bid = bids[seat];
