@@ -19,7 +19,7 @@ interface Trophy {
 export const TROPHIES = [
   { id: "trophy.cup-champion", name: "Cup Champion", condition: "Win a Weekly Challenge" },
   { id: "trophy.vault-master", name: "Vault Master", condition: "Finish the whole vault in Relic" },
-  { id: "trophy.boss-slayer", name: "Boss Slayer", condition: "Beat the bosses" },
+  { id: "trophy.boss-slayer", name: "First Boss Win", condition: "Beat the bosses" },
   { id: "trophy.club-patron", name: "Club Patron", condition: "Support a Weekly Challenge as a patron" },
   { id: "trophy.classic-champion", name: "Classic Champion", condition: "Win 25 rated Classic games" },
   { id: "trophy.win-streak", name: "Win Streak", condition: "Win 5 multiplayer games in a row" },

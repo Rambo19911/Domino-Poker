@@ -126,7 +126,7 @@ describe("the player's own card", () => {
     expect(fields()).toEqual([
       "Cup Champion",
       "Vault Master",
-      "Boss SlayerBeat the bosses",
+      "First Boss WinBeat the bosses",
       "Club PatronSupport a Weekly Challenge as a patron",
       "Classic ChampionWin 25 rated Classic games",
       "Win Streak",
@@ -139,8 +139,8 @@ describe("the player's own card", () => {
     const server = profileServer(FULL, { earned: EARNED, showcase: ["trophy.win-streak"] });
     await open({ own: true });
     await press(button("Win Streak"));
-    expect(button(/^Boss Slayer/u).disabled).toBe(true);
-    await press(button(/^Boss Slayer/u));
+    expect(button(/^First Boss Win/u).disabled).toBe(true);
+    await press(button(/^First Boss Win/u));
     expect(server.saves).toEqual([]);
     await press(button("Vault Master"));
     await press(button("Win Streak"));
