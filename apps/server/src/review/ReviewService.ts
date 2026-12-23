@@ -2,7 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { parseLightningSetup } from "@domino-poker/core";
 import { replaySteps, type MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { matchReviewSchema, RECENT_REVIEWS, reviewDecisions, type MatchReview, type ReviewSummary } from "@domino-poker/shared";
+import { matchReviewSchema, RECENT_REVIEWS, reviewDecisions, reviewRounds, type MatchReview, type ReviewSummary } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { failureKind } from "../cup/failureKind.js";
@@ -109,7 +109,8 @@ function reviewOf(matchId: string, match: ReviewMatchRecord, seats: readonly Sto
     rounds: match.rounds,
     seat: own.seatIndex,
     names: [0, 1, 2, 3].map((index) => nameOf(seats.find(({ seatIndex }) => seatIndex === index))),
-    decisions: reviewDecisions(steps, own.corePlayerId)
+    decisions: reviewDecisions(steps, own.corePlayerId),
+    playedRounds: reviewRounds(steps, own.corePlayerId)
   });
 }
 

@@ -15,9 +15,11 @@ describe("a game against the computer and one on the server", () => {
   it("give the very same decisions for the same tiles, in a hundred random games, half of them with Lightning", () => {
     let revealed = 0;
     for (let index = 0; index < 100; index += 1) {
-      const { single, server, rounds } = playBoth(index);
+      const { single, server, serverRounds, rounds } = playBoth(index);
       expect(single.decisions).toHaveLength(rounds * 7);
       expect(JSON.stringify(single.decisions)).toBe(JSON.stringify(server));
+      expect(single.playedRounds).toEqual(serverRounds);
+      expect(serverRounds).toHaveLength(rounds);
       revealed += server.filter((decision) => decision.revealed.length > 0).length;
     }
     expect(revealed).toBeGreaterThan(50);

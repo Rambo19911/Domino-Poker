@@ -2,7 +2,7 @@ import { tileKey, type DominoTile } from "@domino-poker/core";
 import { applyCommand, autoMove, createSeededRng, legalBids, legalMoves, replaySteps, type MultiplayerCommand, type MultiplayerEvent, type MultiplayerGameState } from "@domino-poker/core/multiplayer";
 import { describe, expect, it } from "vitest";
 
-import { matchReviewSchema, reviewDecisions, reviewSummarySchema, type MatchReview, type ReviewDecision } from "../src/index.js";
+import { matchReviewSchema, reviewDecisions, reviewRounds, reviewSummarySchema, type MatchReview, type ReviewDecision } from "../src/index.js";
 
 const SEATS = [0, 1, 2, 3] as const;
 const LEAVER = 2;
@@ -20,6 +20,8 @@ function play(index: number, rounds: number) {
   const lightning = index % 2 === 0 ? { seed: `${seed}:lightning`, seats: SEATS } : undefined;
   const events: MultiplayerEvent[] = [];
   const own: Moment[][] = [[], [], [], []];
+  /** By seat and round: whether the player made the bid. */
+  const ownBids: boolean[][] = [[], [], [], []];
   const send = (from: MultiplayerGameState | undefined, command: MultiplayerCommand): MultiplayerGameState => {
     const result = applyCommand(from, command);
     if (result.nextState === undefined || result.errors.length > 0) throw new Error(JSON.stringify(result.errors));
@@ -42,7 +44,9 @@ function play(index: number, rounds: number) {
       state = send(state, { ...base, type: "PLAYER_FORFEIT", playerId });
     }
     const left = state.players.find((player) => player.playerId === playerId)!.status === "bot";
-    if (!left && rng() < 0.2) state = send(state, { ...base, type: "TURN_TIMEOUT", turnId, now: deadlineAt + 1 });
+    const isLate = !left && rng() < 0.2;
+    if (phase === "bidding") ownBids[Number(playerId) - 1]!.push(!left && !isLate);
+    if (isLate) state = send(state, { ...base, type: "TURN_TIMEOUT", turnId, now: deadlineAt + 1 });
     else if (phase === "bidding") state = send(state, { ...base, type: "SUBMIT_BID", playerId, turnId, now: 0, bid: pick(legalBids(state, playerId)) });
     else {
       const move = left ? autoMove(state, playerId)! : pick(legalMoves(state, playerId));
@@ -50,7 +54,7 @@ function play(index: number, rounds: number) {
       state = send(state, { ...base, type: "SUBMIT_MOVE", playerId, turnId, now: 0, tile: move.tile, declaredNumber: move.declaredNumber });
     }
   }
-  return { steps: replaySteps(events, seed, rounds, lightning), own, seed };
+  return { steps: replaySteps(events, seed, rounds, lightning), own, ownBids, seed };
 }
 
 /** Every tile face in the JSON of a value, whichever way round it is written. */
@@ -126,6 +130,31 @@ describe("a player's own decisions in a finished game", () => {
     expect(after.length).toBeGreaterThan(5);
     expect(reviewDecisions(steps, String(LEAVER + 1))).toHaveLength(own[LEAVER]!.length);
   });
+});
+
+describe("the rounds of a finished game", () => {
+  it("are told whole, with who made the bid, for as long as the player was there", () => {
+    let late = 0;
+    for (let index = 0; index < 30; index += 1) {
+      const count = 1 + (index % 3);
+      const { steps, ownBids } = play(index, count);
+      const left = steps.find(({ event }) => event?.type === "PLAYER_LEFT")?.state.currentRound;
+      for (const seat of SEATS) {
+        const rounds = reviewRounds(steps, String(seat + 1));
+        expect(rounds.map(({ round }) => round)).toEqual(Array.from({ length: seat === LEAVER && left !== undefined ? left - 1 : count }, (_none, nth) => nth + 1));
+        expect(rounds.map(({ ownBid }) => ownBid)).toEqual(ownBids[seat]!.slice(0, rounds.length));
+        late += rounds.filter(({ ownBid }) => !ownBid).length;
+        for (const { plays } of rounds) expect(new Set(plays.map(({ tile }) => tileKey(tile))).size).toBe(28);
+        // Each decision lies in its round where it was made.
+        for (const { round, table, played } of reviewDecisions(steps, String(seat + 1))) {
+          const whole = rounds.find((one) => one.round === round);
+          if (whole !== undefined) expect(whole.plays.slice(0, table.length + 1)).toEqual([...table, { seat, ...played }]);
+        }
+        matchReviewSchema.parse({ ...REVIEW, playedRounds: rounds });
+      }
+    }
+    expect(late).toBeGreaterThan(10);
+  }, 20_000);
 });
 
 describe("the review of a game", () => {

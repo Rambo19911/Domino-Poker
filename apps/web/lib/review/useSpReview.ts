@@ -37,7 +37,7 @@ async function accountOf(token: string | undefined): Promise<string | undefined>
   return answer.ok ? answer.data.user.publicKey : undefined;
 }
 
-function finishedGame({ game, decisions }: SpTable): SpReview {
+function finishedGame({ game, decisions, playedRounds }: SpTable): SpReview {
   const { players } = game;
   const [first, second, third, fourth] = players.map(({ name }) => name);
   return {
@@ -49,7 +49,8 @@ function finishedGame({ game, decisions }: SpTable): SpReview {
       rounds: game.totalRounds,
       seat: HUMAN_SEAT,
       names: [first!, second!, third!, fourth!],
-      decisions: [...decisions]
+      decisions: [...decisions],
+      playedRounds: [...playedRounds]
     }
   };
 }

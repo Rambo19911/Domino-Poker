@@ -1,5 +1,5 @@
 import { completeTrick, createPlayer, playTile, type DominoTile, type GameState } from "@domino-poker/core";
-import { reviewDecision, type MatchReview, type ReviewDecision } from "@domino-poker/shared";
+import { reviewDecision, reviewRound, type MatchReview, type ReviewDecision, type ReviewRound } from "@domino-poker/shared";
 import { z } from "zod";
 
 /**
@@ -14,7 +14,7 @@ const roundSchema = z.strictObject({
   bids: z.string().regex(/^[0-7]{4}$/u),
   /** The player's seven tiles, two digits each. */
   hand: z.string().regex(/^([0-6]{2}){7}$/u),
-  /** Every tile up to the player's last one, with the number it was called by as a third digit. */
+  /** Every tile, with the number it was called by as a third digit. Games kept by an older version end with the player's last one. */
   plays: z.string().regex(/^[0-6]{2,3}( [0-6]{2,3}){0,27}$/u),
   /** The tiles Lightning turned up: how many plays there had been when the player first saw it, the seat and the tile. Missing for none. */
   revealed: z.string().regex(/^\d{1,2}:[0-3][0-6]{2}( \d{1,2}:[0-3][0-6]{2})*$/u).optional()
@@ -31,12 +31,12 @@ export type PackedReview = z.infer<typeof packedReviewSchema>;
 type PackedRound = z.infer<typeof roundSchema>;
 type Move = ReviewDecision["played"];
 
-export function packReview({ matchId, seat, names, rounds, decisions }: MatchReview): PackedReview {
+export function packReview({ matchId, seat, names, rounds, decisions, playedRounds = [] }: MatchReview): PackedReview {
   const byRound = Array.from({ length: rounds }, (_none, index) => decisions.filter(({ round }) => round === index + 1));
-  return { matchId, seat, names: [...names], rounds: byRound.map((round) => packRound(round, seat)) };
+  return { matchId, seat, names: [...names], rounds: byRound.map((round, index) => packRound(round, seat, playedRounds.find((one) => one.round === index + 1))) };
 }
 
-function packRound(decisions: readonly ReviewDecision[], seat: number): PackedRound {
+function packRound(decisions: readonly ReviewDecision[], seat: number, whole: ReviewRound | undefined): PackedRound {
   const [first, last] = [decisions[0]!, decisions.at(-1)!];
   const seen = new Map<string, string>();
   for (const { table, revealed } of decisions) {
@@ -49,18 +49,18 @@ function packRound(decisions: readonly ReviewDecision[], seat: number): PackedRo
     lead: first.table[0]?.seat ?? seat,
     bids: first.bids.join(""),
     hand: first.hand.map(digits).join(""),
-    plays: [...last.table, last.played].map(({ tile, declaredNumber }) => `${digits(tile)}${declaredNumber ?? ""}`).join(" "),
+    plays: (whole?.plays ?? [...last.table, last.played]).map(({ tile, declaredNumber }) => `${digits(tile)}${declaredNumber ?? ""}`).join(" "),
     ...(seen.size === 0 ? {} : { revealed: [...seen.values()].join(" ") })
   };
 }
 
 /** Throws when the rules do not allow what is written. Its caller checks the form of the result. */
 export function unpackReview({ matchId, seat, names, rounds }: PackedReview): unknown {
-  const decisions = rounds.flatMap((round, index) => unpackRound(round, seat, index + 1, rounds.length));
-  return { matchId, rounds: rounds.length, seat, names, decisions };
+  const unpacked = rounds.map((round, index) => unpackRound(round, seat, index + 1, rounds.length));
+  return { matchId, rounds: rounds.length, seat, names, decisions: unpacked.flatMap(({ decisions }) => decisions), playedRounds: unpacked.flatMap(({ whole }) => whole ?? []) };
 }
 
-function unpackRound(round: PackedRound, seat: number, currentRound: number, totalRounds: number): ReviewDecision[] {
+function unpackRound(round: PackedRound, seat: number, currentRound: number, totalRounds: number): { readonly decisions: ReviewDecision[]; readonly whole: ReviewRound | undefined } {
   const reveals = (round.revealed?.split(" ") ?? []).map((text) => {
     const [after, what] = text.split(":") as [string, string];
     return { after: Number(after), seat: Number(what[0]) as 0 | 1 | 2 | 3, tile: tileOf(what.slice(1)) };
@@ -76,7 +76,7 @@ function unpackRound(round: PackedRound, seat: number, currentRound: number, tot
     game = afterMove(game, seat, move);
     played.add(digits(move.tile));
   });
-  return decisions;
+  return { decisions, whole: reviewRound(game, true) };
 }
 
 function dealt({ lead, bids, hand }: PackedRound, seat: number, currentRound: number, totalRounds: number): GameState {
