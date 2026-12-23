@@ -1,5 +1,6 @@
 import type { GameState } from "@domino-poker/core";
 import { legalMoves, type PlayerSnapshot } from "@domino-poker/core/multiplayer";
+import type { RoomView } from "@domino-poker/shared";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
 import { packedReviewSchema, unpackReview } from "../../apps/web/lib/review/packedReview";
@@ -149,14 +150,17 @@ function playAgainstBots(authToken: string, onFirstMove: (roomId: string) => Pro
     say({ type: "SUBMIT_MOVE", ...move, move: legalMoves({ coreState: { ...snapshot, players } as unknown as GameState }, viewerPlayerId)[0] });
     await onFirstMove(roomId);
   };
+  let started = false;
   return new Promise<string>((resolve, reject) => {
     socket.onopen = () => say({ type: "HELLO", protocolVersion: "1", clientBuild: "e2e", clientId: crypto.randomUUID(), authToken });
     socket.onerror = () => reject(new Error("The game server cannot be reached."));
     socket.onmessage = ({ data }) => {
-      const event = JSON.parse(String(data)) as { readonly type: string; readonly roomId: string; readonly snapshot: PlayerSnapshot; readonly event?: { readonly type: string } };
-      if (event.type === "WELCOME") {
-        say({ type: "CREATE_ROOM", numberOfRounds: 1 });
-        say({ type: "FILL_SEATS_WITH_BOTS" });
+      const event = JSON.parse(String(data)) as { readonly type: string; readonly roomId: string; readonly snapshot: PlayerSnapshot; readonly room?: RoomView; readonly event?: { readonly type: string } };
+      // Each step waits for the one before it, as a player does.
+      if (event.type === "WELCOME") say({ type: "CREATE_ROOM", numberOfRounds: 1 });
+      if (event.type === "ROOM_CREATED") say({ type: "FILL_SEATS_WITH_BOTS" });
+      if (!started && event.room !== undefined && event.room.seatsFilled === event.room.seatsTotal) {
+        started = true;
         say({ type: "START_GAME" });
       }
       if (event.type === "ERROR") reject(new Error(String(data)));
