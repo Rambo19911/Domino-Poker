@@ -98,6 +98,8 @@ export interface LivePlayer {
   readonly n: string;
   /** As `publicAvatarKey` makes it. */
   readonly a: string;
+  /** The person gave to the cup, and it is not paid yet. */
+  readonly patron?: true;
 }
 
 /** What a stage of the plan says, and how far it has come. */

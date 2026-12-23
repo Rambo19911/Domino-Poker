@@ -116,6 +116,8 @@ const seat = z.discriminatedUnion("kind", [
     avatar: z.string(),
     /** What the person wears; left out of a message with events. */
     loadout: publicLoadoutSchema.optional().catch(undefined),
+    /** The person gave to the cup. In every message, unlike the look: it is a few bytes. */
+    patron: z.literal(true).optional().catch(undefined),
     control: z.enum(["player", "autopilot"]),
     presence: z.enum(["online", "offline"])
   }),

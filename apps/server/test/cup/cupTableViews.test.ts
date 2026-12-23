@@ -151,3 +151,33 @@ describe("what the views show over a whole match", () => {
     expect(json).not.toMatch(/"hand"\s*:/);
   });
 });
+
+describe("a patron at a cup table", () => {
+  const badges = (view: cup.PublicTableView | undefined): unknown[] => view!.seats.map((seat) => ("patron" in seat ? seat.patron : undefined));
+
+  it("wears the badge in every view of the match, for the seats and for who watches, and in nothing that is kept", () => {
+    const world = openTable({ people: ["ann", "ben", "cid", null], patrons: ["ben", "somebody-elsewhere"], startsIn: 1_000 });
+    const seen = new Set<string>();
+    playWith(world, FOUR, () => {
+      seen.add(JSON.stringify([badges(world.table.publicView()), badges(world.table.seatView("ann"))]));
+      return world.results.length === 1;
+    });
+    const ben = [undefined, true, undefined, undefined];
+    expect([...seen]).toEqual([JSON.stringify([ben, ben])]);
+    expect(world.results).toHaveLength(1);
+    expect(world.checkpoints.length).toBeGreaterThan(0);
+    expect(JSON.stringify([world.checkpoints, world.results, world.updates])).not.toContain("patron");
+  });
+
+  it("has it again at a table rebuilt after a restart", () => {
+    const options: TableOptions = { patrons: ["dan"] };
+    const world = openTable(options);
+    playWith(world, FOUR, () => world.checkpoints.length === 1);
+    expect(badges(restoreTable(JSON.stringify(world.checkpoints[0]), { ...options, dealAttempt: 1 }).table.publicView())).toEqual([undefined, undefined, undefined, true]);
+  });
+
+  it("at a table without one no view says a word of it", () => {
+    const world = openTable({ people: [...FOUR] });
+    expect(JSON.stringify([world.table.publicView(), world.table.seatView("ann")])).not.toContain("patron");
+  });
+});

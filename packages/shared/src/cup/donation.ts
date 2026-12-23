@@ -16,6 +16,8 @@
  *    opens again, so one that is `pending` in a closed cup can only come back.
  * 2. `refunded` is written only once the ledger says the coins are back.
  */
+import type { PublicKey } from "../avatarCatalog.js";
+import type { CupDonationErrorCode } from "../errors.js";
 import { CLOSED_FOR_ENTRIES, OPEN_FOR_ENTRIES } from "./entry.js";
 import { doors, type Cup, type CupState } from "./lifecycle.js";
 
@@ -31,7 +33,7 @@ export function donationAmount(value: number): DonationAmount {
   return value as DonationAmount;
 }
 
-/** The amounts a player may choose from. The server takes no other. */
+/** The amounts a player may choose from, the smallest first. The server takes no other. */
 export const DONATION_CHOICES: readonly DonationAmount[] = [50_000, 250_000, 1_000_000].map(donationAmount);
 
 /** What several donations are together; `undefined` for none. */
@@ -67,6 +69,14 @@ export interface DonationMove {
  * cancelled, and the account has its coins; or it has too few of them.
  */
 export type DonationRefusal = "mismatch" | "not_current" | "closed" | "insufficient_coins";
+
+/** Each refusal as an answer tells it. */
+export const DONATION_REFUSALS: Readonly<Record<DonationRefusal, CupDonationErrorCode>> = {
+  mismatch: "CUP_DONATION_MISMATCH",
+  not_current: "CUP_NOT_CURRENT",
+  closed: "CUP_DONATIONS_CLOSED",
+  insufficient_coins: "CUP_INSUFFICIENT_COINS"
+};
 
 export type DonationDecision =
   /** It is in the fund. */
@@ -104,6 +114,15 @@ export function decideDonation(input: {
   return balance < wanted.amount ? refuse("insufficient_coins") : { kind: "pay", cupStates: OPEN_FOR_ENTRIES };
 }
 
+export type DonatePermission = { readonly allowed: true } | { readonly allowed: false; readonly reason: CupDonationErrorCode };
+
+/** Whether an account with `balance` may give to `cup` now: the smallest amount there is, at the least. */
+export function mayDonate(input: { readonly cup: Cup; readonly now: number; readonly balance: number }): DonatePermission {
+  const wanted = { cupId: input.cup.id, amount: DONATION_CHOICES[0]! };
+  const decision = decideDonation({ ...input, wanted, donation: undefined });
+  return decision.kind === "refuse" ? { allowed: false, reason: DONATION_REFUSALS[decision.reason] } : { allowed: true };
+}
+
 export type DonationRepair =
   | ({ readonly kind: "move" } & DonationMove)
   | { readonly kind: "refund"; readonly amount: number }
@@ -131,3 +150,42 @@ export function donationRepair(input: { readonly cupState: CupState; readonly st
   }
   return state === "pending" ? { kind: "move", from: "pending", to: "confirmed", cupStates: OPEN_FOR_ENTRIES } : { kind: "none" };
 }
+
+// ---- who gave ----
+
+/** All that one account has in the fund of a cup, as everyone is told it. */
+export interface Patron {
+  readonly publicKey: PublicKey;
+  readonly name: string;
+  /** As `publicAvatarKey` makes it. */
+  readonly avatar: string;
+  /** As it was given: `intoFund` of it is in the pool. */
+  readonly amount: number;
+}
+
+/** A patron whose account is deleted: the coins stay. */
+export interface GonePatron {
+  readonly gone: true;
+  /** The same words for each of them. */
+  readonly name: string;
+  readonly amount: number;
+}
+
+/** How many patrons are told with the cup. All of them are a list of its own, so that no message of the cup grows with them. */
+export const TOP_PATRONS = 5;
+
+/** The patrons of a cup that has any. */
+export interface TopPatrons {
+  readonly count: number;
+  /** Who gave the most first; of equals, who gave first. */
+  readonly top: readonly (Patron | GonePatron)[];
+}
+
+/** `GET /cup/patrons`: everyone who gave to the current cup, in the order of `TopPatrons`. */
+export interface PatronList {
+  readonly cupId: string;
+  readonly patrons: readonly (Patron | GonePatron)[];
+}
+
+/** The cup states in which its patrons wear the badge: until it is paid, and not in a cup that returns what they gave. */
+export const PATRON_BADGE_STATES: readonly CupState[] = ["registration", "check_in", "running", "finished"];

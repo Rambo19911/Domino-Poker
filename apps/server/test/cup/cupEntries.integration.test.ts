@@ -199,7 +199,8 @@ describeIfPostgres("Weekly Cup: register, withdraw, check in (real PostgreSQL)",
       expect((await one.current("u1")).me?.actions).toEqual({
         register: { allowed: false, reason: "CUP_ALREADY_REGISTERED" },
         withdraw: { allowed: false, reason: "CUP_WITHDRAW_CLOSED" },
-        checkIn: { allowed: true }
+        checkIn: { allowed: true },
+        donate: { allowed: false, reason: "CUP_INSUFFICIENT_COINS" }
       });
     });
 

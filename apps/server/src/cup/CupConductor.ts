@@ -430,7 +430,7 @@ export class CupConductor {
     if (settled?.kind === "paid") {
       this.log(`[cup] ${due.cupId}: paid, a pool of ${settled.pool} to its four finalists (${took()})`);
     } else if (settled?.kind === "refunded") {
-      this.log(`[cup] ${due.cupId}: refunded, every fee is returned (${took()})`);
+      this.log(`[cup] ${due.cupId}: refunded, every fee ${settled.gaveBack === true ? "and donation " : ""}is returned (${took()})`);
     }
     const waits = settled?.kind === "wait" || settled?.kind === "wait_donations";
     const passes = waits ? (this.waiting.get(due.cupId) ?? 0) + 1 : 0;
@@ -526,6 +526,7 @@ export class CupConductor {
       displayNames: table.displayNames,
       avatars: table.avatars,
       publicKeys: table.publicKeys,
+      ...(table.patrons !== undefined ? { patrons: table.patrons } : {}),
       dealAttempt: claimed.dealAttempt,
       rounds: stage.stage.rounds,
       ...(claimed.lightningSeats?.length ? { lightningSeats: claimed.lightningSeats } : {}),

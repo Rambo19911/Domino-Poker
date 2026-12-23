@@ -14,7 +14,7 @@ import {
 } from "../src/index.js";
 
 const UUID = "11111111-1111-4111-8111-11111111111A";
-const titlesAt = (points: number): readonly string[] => ownedWithRewards([], { bossPoints: points });
+const titlesAt = (points: number): readonly string[] => ownedWithRewards([], { bossPoints: points, clubPatron: false });
 
 describe("boss tickets", () => {
   it("cost and give what was decided, and none is an item of the store", () => {

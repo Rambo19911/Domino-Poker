@@ -1,4 +1,4 @@
-import { cup } from "@domino-poker/shared";
+import { cup, publicAvatarKey, type PublicKey } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { storedPublicKey } from "../storage/publicKey.js";
@@ -13,6 +13,10 @@ export const integer = z.union([z.number(), z.string()]).transform(Number).pipe(
 
 /** `users.public_key` of an account that has one: read with `readKeyedRows`, or after the keys were given. */
 export const publicKeyColumn = z.string().transform(storedPublicKey);
+
+/** An account with the columns of `users` that others are told it by; `avatar_version` is `updated_at`. */
+export const personColumns = { user_id: z.string(), public_key: publicKeyColumn, avatar: z.string(), avatar_version: integer };
+export const avatarOf = (row: { readonly public_key: PublicKey; readonly avatar: string; readonly avatar_version: number }): string => publicAvatarKey(row.public_key, row.avatar, row.avatar_version);
 
 /** `cup_donations.amount`, or what several come to. */
 export const donationAmountColumn = integer.transform(cup.donationAmount);

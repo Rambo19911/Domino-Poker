@@ -17,6 +17,12 @@ export interface CupTableInput {
   /** Each person's public key, by user id: what a tie at the table is drawn from, and what the views and the chat tell a person by. */
   readonly publicKeys: Readonly<Record<string, PublicKey>>;
   /**
+   * The people at the table who gave to the cup, by user id; nobody if left out.
+   * The views show it, and nothing else of the table knows it. Nobody gives to a
+   * cup that has started, so it is asked once, as the table is opened.
+   */
+  readonly patrons?: readonly string[];
+  /**
    * The people's seats that play with Lightning, as they were when the table was
    * first opened; none if left out. A table rebuilt from a checkpoint goes by the
    * checkpoint, which knows whose charge is spent.

@@ -10,6 +10,8 @@ import { vaultLevels, vaultSetDone } from "./vault.js";
 /** What a player has done that earns rewards. */
 export interface RewardFacts {
   readonly bossPoints: number;
+  /** Gave to a cup that was then played to its end: one that was cancelled gave the coins back. */
+  readonly clubPatron: boolean;
 }
 
 /** Like an item in all but its price, which nobody is ever asked. */
@@ -22,7 +24,8 @@ interface Reward extends StoreItem {
 export const REWARDS: readonly Reward[] = [
   { id: "reward.title.lord-of-doubles", kind: "title", name: "Lord of Doubles", price: 0, earned: (owned) => vaultSetDone("doubles", vaultLevels(owned)) },
   { id: "reward.back.master-vault", kind: "tile_back", name: "Master Vault", price: 0, earned: (owned) => vaultSetDone("all", vaultLevels(owned)) },
-  ...BOSS_TITLES.map(({ id, name, points }): Reward => ({ id, kind: "title", name, price: 0, earned: (_owned, { bossPoints }) => bossPoints >= points }))
+  ...BOSS_TITLES.map(({ id, name, points }): Reward => ({ id, kind: "title", name, price: 0, earned: (_owned, { bossPoints }) => bossPoints >= points })),
+  { id: "reward.emblem.club-patron", kind: "medallion", name: "Club Patron", price: 0, earned: (_owned, { clubPatron }) => clubPatron }
 ];
 
 /**
@@ -30,7 +33,7 @@ export const REWARDS: readonly Reward[] = [
  * server knows the facts; a client asks without them, of a list the server has answered with, and
  * what they earned is in it already.
  */
-export function ownedWithRewards(bought: readonly string[], facts: RewardFacts = { bossPoints: 0 }): readonly string[] {
+export function ownedWithRewards(bought: readonly string[], facts: RewardFacts = { bossPoints: 0, clubPatron: false }): readonly string[] {
   return [...new Set([...bought, ...REWARDS.filter(({ earned }) => earned(bought, facts)).map(({ id }) => id)])];
 }
 

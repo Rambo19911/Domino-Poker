@@ -10,6 +10,7 @@ import type { CoinStore, SpendInput } from "../../src/storage/CoinStore.js";
 import type { BossTicketPurchase, BossTicketStore } from "../../src/storage/BossTicketStore.js";
 import type { EntryHoldStore } from "../../src/storage/EntryHoldStore.js";
 import type { LoadoutStore } from "../../src/storage/LoadoutStore.js";
+import type { PatronStore } from "../../src/storage/PatronStore.js";
 import type { ProfileStore } from "../../src/storage/ProfileStore.js";
 import type { PlayerStatsStore } from "../../src/storage/PlayerStatsStore.js";
 import type { ReleaseNotesStore } from "../../src/storage/ReleaseNotesStore.js";
@@ -39,6 +40,7 @@ export type ContractStorage = StoragePort &
   ReleaseNotesStore &
   LoadoutStore &
   ProfileStore &
+  PatronStore &
   ReviewStore &
   PlayerStatsStore &
   AdminStore;
@@ -1086,7 +1088,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
     });
 
     describe("a player's profile", () => {
-      const NEW = { publicStats: true, showcase: null, games: 0, wins: 0, classicWins: 0, ratedClassicWins: 0, cupsWon: 0, longestWinRun: 0 };
+      const NEW = { publicStats: true, showcase: null, games: 0, wins: 0, classicWins: 0, ratedClassicWins: 0, cupsWon: 0, longestWinRun: 0, patron: false };
       const facts = async (userId = "user-1") => (await storage.getProfileOf(userId))!;
       /** Multiplayer games one after the other, by the place taken in each. */
       const play = async (places: readonly number[], more: { readonly userId?: string; readonly mode?: "sp" | "mp"; readonly from?: number } = {}) => {
@@ -1185,6 +1187,43 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect((await facts("user-2")).cupsWon).toBe(1);
         await query("UPDATE cups SET state = 'paid' WHERE id = 'c1' RETURNING id");
         expect((await facts()).cupsWon).toBe(1);
+      });
+
+      it("tells a patron of a cup by what is in its fund: the badge until it is paid, the reward from then on, and neither of a cup that was cancelled", async () => {
+        const told = async (userId = "user-1") => [(await facts(userId)).patron, await storage.isClubPatron(userId)];
+        await query(
+          `INSERT INTO cups (id, game, local_start, tz, starts_at, state, entry_fee, guarantee, seed, seed_commit, stage_idx, cancel_reason)
+           VALUES ('c1', 'poker', 'x', 'UTC', 1, 'registration', 1, 0, NULL, NULL, NULL, NULL) RETURNING id`
+        );
+        const seen = async (donation: string, cups: readonly string[]) => {
+          await query(`UPDATE cup_donations SET state = '${donation}' RETURNING id`);
+          const at: Record<string, unknown> = {};
+          for (const state of cups) {
+            const [seed, stage, reason] = [state === "registration" ? "NULL" : "'s'", state === "running" ? "0" : "NULL", state === "cancelled" || state === "refunded" ? "'admin'" : "NULL"];
+            await query(`UPDATE cups SET state = '${state}', seed = ${seed}, seed_commit = ${seed}, stage_idx = ${stage}, cancel_reason = ${reason} WHERE id = 'c1' RETURNING id`);
+            at[state] = await told();
+          }
+          return at;
+        };
+        await query(
+          `INSERT INTO cup_donations (user_id, id, cup_id, display_name, amount, state, created_at)
+           VALUES ('user-1', 'd1', 'c1', 'x', 50000, 'pending', 1), ('user-1', 'd2', 'c1', 'x', 50000, 'pending', 2) RETURNING id`
+        );
+        const nothing = [false, false];
+        const states = ["registration", "check_in", "running", "finished", "paid", "cancelled", "refunded"];
+        const none = Object.fromEntries(states.map((state) => [state, nothing]));
+        expect(await seen("pending", states)).toEqual(none);
+        expect(await seen("refunded", states)).toEqual(none);
+        expect(await seen("confirmed", states)).toEqual({
+          registration: [true, false],
+          check_in: [true, false],
+          running: [true, false],
+          finished: [true, false],
+          paid: [false, true],
+          cancelled: nothing,
+          refunded: nothing
+        });
+        expect(await told("user-2")).toEqual(nothing);
       });
     });
 

@@ -6,6 +6,7 @@ import { readKeyedRows } from "../storage/publicKey.js";
 import { readFields } from "./cupFields.js";
 import { DONATION_REF_SQL, ENTRY_REF_SQL } from "./cupLedger.js";
 import type { CupStore, DonationFacts, DonationKey, EntryKey, WriteResult } from "./CupStore.js";
+import { readPatrons } from "./cupPatrons.js";
 import { CUP_COLUMNS, cupRow, donationAmountColumn, integer, publicKeyColumn } from "./cupRows.js";
 import { PostgresCupAdminStore } from "./PostgresCupAdminStore.js";
 import { PostgresCupLiveStore } from "./PostgresCupLiveStore.js";
@@ -360,6 +361,10 @@ export class PostgresCupStore implements CupStore {
       [cupId, userIds]
     );
     return new Map(result.rows.map((raw) => donatedByRow.parse(raw)));
+  }
+
+  patrons(cupId: string, limit?: number): Promise<cup.TopPatrons | undefined> {
+    return readPatrons(this.pool, cupId, limit);
   }
 
   /**

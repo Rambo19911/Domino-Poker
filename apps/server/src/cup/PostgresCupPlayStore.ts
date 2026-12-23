@@ -2,6 +2,7 @@ import { cup, publicAvatarKey } from "@domino-poker/shared";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
+import { patronBadgeSql } from "../storage/PatronStore.js";
 import {
   CupInvariantError,
   type ClaimedTable,
@@ -96,7 +97,8 @@ const openRow = stageColumns.extend({
   display_name: z.string().nullable(),
   avatar: z.string().nullable(),
   avatar_version: integer.nullable(),
-  public_key: publicKeyColumn.nullable()
+  public_key: publicKeyColumn.nullable(),
+  patron: z.boolean()
 });
 type OpenRow = z.infer<typeof openRow>;
 
@@ -390,7 +392,8 @@ export class PostgresCupPlayStore implements CupPlayStore {
     await this.pool.query(GIVE_KEYS_SQL, [cupId]);
     const result = await this.pool.query(
       `SELECT c.seed, st.idx, st.rule, st.players, st.tables, st.lucky, st.rounds, st.started_at,
-              t.table_no, t.deal_attempt, s.seat, s.user_id, e.display_name, u.avatar, u.updated_at AS avatar_version, u.public_key
+              t.table_no, t.deal_attempt, s.seat, s.user_id, e.display_name, u.avatar, u.updated_at AS avatar_version, u.public_key,
+              ${patronBadgeSql("s.user_id", "c.id")} AS patron
          FROM cups c
          JOIN cup_stages st ON st.cup_id = c.id AND st.idx = c.stage_idx
          JOIN cup_tables t ON t.cup_id = c.id AND t.stage_idx = st.idx
@@ -582,6 +585,7 @@ function tableToOpen(cupId: string, stage: number, rows: readonly OpenRow[]): Ta
     }
     return row.user_id === null ? { kind: "filler", seat } : { kind: "user", seat, userId: row.user_id };
   };
+  const patrons = rows.flatMap((row) => (row.user_id !== null && row.patron ? [row.user_id] : []));
   return {
     table: { stage, tableNo, seats: [seatAt(0), seatAt(1), seatAt(2), seatAt(3)] },
     dealAttempt,
@@ -593,6 +597,7 @@ function tableToOpen(cupId: string, stage: number, rows: readonly OpenRow[]): Ta
           : []
       )
     ),
-    publicKeys: Object.fromEntries(rows.flatMap((row) => (row.user_id !== null && row.public_key !== null ? [[row.user_id, row.public_key]] : [])))
+    publicKeys: Object.fromEntries(rows.flatMap((row) => (row.user_id !== null && row.public_key !== null ? [[row.user_id, row.public_key]] : []))),
+    ...(patrons.length > 0 ? { patrons } : {})
   };
 }

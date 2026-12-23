@@ -102,13 +102,20 @@ export class CupService {
     const last = await this.store.lastSettled();
     const current = await this.cupAt(now);
     const field = await this.store.field(current.id);
+    const patrons = field.donated === undefined ? undefined : await this.store.patrons(current.id, cup.TOP_PATRONS);
     if (userId === undefined) {
-      return cup.cupView({ cup: current, field, now, last });
+      return cup.cupView({ cup: current, field, patrons, now, last });
     }
     const facts = await this.facts(current, userId, now);
     const mine = last === undefined ? undefined : await this.store.account({ cupId: last.id, userId });
     const donated = field.donated === undefined ? undefined : (await this.store.donatedBy(current.id, [userId])).get(userId);
-    return cup.cupView({ cup: current, field, now, last, account: { ...facts, donated, last: mine } });
+    return cup.cupView({ cup: current, field, patrons, now, last, account: { ...facts, donated, last: mine } });
+  }
+
+  /** Everyone who gave to the current cup: a list of its own, since `current` tells the first of them only. */
+  async patrons(): Promise<cup.PatronList> {
+    const { id } = await this.cupAt(this.clock());
+    return { cupId: id, patrons: (await this.store.patrons(id))?.top ?? [] };
   }
 
   register(userId: string, cupId: string): Promise<CupCommandResult> {

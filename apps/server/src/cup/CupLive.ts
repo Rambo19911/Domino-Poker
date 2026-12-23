@@ -52,7 +52,7 @@ export interface CupLiveRows {
 }
 
 export interface CupLiveDeps {
-  readonly store: Pick<CupStore, "currentCup" | "donatedBy" | "field" | "lastSettled"> & {
+  readonly store: Pick<CupStore, "currentCup" | "donatedBy" | "field" | "lastSettled" | "patrons"> & {
     accounts(cupId: string, userIds: readonly string[]): Promise<ReadonlyMap<string, cup.AccountInCup>>;
   };
   readonly rows: CupLiveRows;
@@ -190,8 +190,9 @@ export class CupLive {
       return;
     }
     const [field, last, played] = await Promise.all([store.field(current.id), store.lastSettled(), rows.played()]);
+    const patrons = field.donated === undefined ? undefined : await store.patrons(current.id, cup.TOP_PATRONS);
     const live = played === undefined ? [] : tables.publicViews(played.cupId).map(({ view, watchers }) => cup.tableNow(view, watchers));
-    const facts: cup.LiveFacts = { now: clock(), current, field, last, played, live };
+    const facts: cup.LiveFacts = { now: clock(), current, field, patrons, last, played, live };
     const topics = cup.liveTopics(facts);
     this.lastId = last?.id;
     this.snapshots.clear();

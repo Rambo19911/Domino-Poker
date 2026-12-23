@@ -45,6 +45,18 @@ describe("a player's public profile", () => {
   });
 });
 
+describe("the badge of a patron", () => {
+  it("is there or it is not: the server says nothing else of it", () => {
+    expect(publicProfileSchema.parse({ ...PROFILE, patron: true }).patron).toBe(true);
+    for (const patron of [false, "yes", 1]) expect(publicProfileSchema.safeParse({ ...PROFILE, patron }).success, String(patron)).toBe(false);
+  });
+
+  it("is read by a client, and one it cannot read costs nobody the card", () => {
+    expect(profileAnswerSchema.parse({ ...PROFILE, patron: true })).toEqual({ ...PROFILE, patron: true });
+    expect(profileAnswerSchema.parse({ ...PROFILE, patron: { since: 1 } })).toEqual(PROFILE);
+  });
+});
+
 describe("a public profile as a client reads it", () => {
   it("leaves out what a newer server added, and shows the rest", () => {
     const newer = {

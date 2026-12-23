@@ -221,6 +221,7 @@ export class CupTableHost {
             publicKey: input.publicKeys[seat.userId]!,
             displayName: input.displayNames[seat.userId]!,
             avatar: input.avatars[seat.userId]!,
+            ...(input.patrons?.includes(seat.userId) === true ? { patron: true } : {}),
             control,
             presence: "offline"
           }

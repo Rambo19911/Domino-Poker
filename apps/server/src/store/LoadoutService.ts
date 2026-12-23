@@ -11,6 +11,7 @@ import {
 } from "@domino-poker/shared";
 
 import type { LoadoutStore } from "../storage/LoadoutStore.js";
+import type { PatronStore } from "../storage/PatronStore.js";
 import type { WalletService } from "../wallet/WalletService.js";
 import { ownedBy } from "./ownedBy.js";
 
@@ -38,6 +39,8 @@ export type ListLooks = (userIds: readonly string[]) => Promise<ReadonlyMap<stri
 export interface LoadoutServiceOptions {
   readonly store: LoadoutStore;
   readonly wallet: Pick<WalletService, "listOwnedItems" | "bossPoints">;
+  /** Who gave to a cup; without it nobody did. */
+  readonly patrons?: PatronStore | undefined;
   readonly clock: () => number;
   /** Told whenever a player's look may have changed; `resolvePublicLoadout` then reads the new one. */
   readonly onChange?: (userId: string) => void;
@@ -64,7 +67,7 @@ export class LoadoutService {
 
   /** What the player may wear. */
   private async ownedBy(userId: string): Promise<readonly string[]> {
-    return ownedBy(this.options.wallet, userId);
+    return ownedBy(this.options.wallet, this.options.patrons, userId);
   }
 
   async view(userId: string): Promise<LoadoutView> {

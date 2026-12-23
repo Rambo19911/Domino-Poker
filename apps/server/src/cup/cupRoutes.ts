@@ -15,6 +15,7 @@ import { failureKind } from "./failureKind.js";
  * Weekly Cup HTTP routes. Mounted only with `CUP_MODE=on`.
  *
  *   GET  /cup/current    the current cup; with a bearer token also `me`
+ *   GET  /cup/patrons    everyone who gave to the current cup; the view above tells the first of them
  *   POST /cup/register   { cupId }   takes the entry fee, once
  *   POST /cup/withdraw   { cupId }   returns it, until check-in opens
  *   POST /cup/check-in   { cupId }   confirms the place, inside the window
@@ -43,18 +44,11 @@ const DEFAULT_LIMITS = { views: 1_200, commands: 60 } as const;
 /** Too few coins is "payment required", like the shop; every other refusal is a conflict with the cup's state. */
 const REFUSAL_STATUS: Partial<Record<CupErrorCode | CupDonationErrorCode, number>> = { CUP_INSUFFICIENT_COINS: 402 };
 
-const DONATION_REFUSALS: Readonly<Record<cup.DonationRefusal, CupDonationErrorCode>> = {
-  mismatch: "CUP_DONATION_MISMATCH",
-  not_current: "CUP_NOT_CURRENT",
-  closed: "CUP_DONATIONS_CLOSED",
-  insufficient_coins: "CUP_INSUFFICIENT_COINS"
-};
-
 export type CupHandler = (request: IncomingMessage, response: ServerResponse) => Promise<boolean>;
 
 export interface CupRoutesOptions {
   readonly auth: Pick<AuthService, "resolveToken">;
-  readonly service: Pick<CupService, "current" | "register" | "withdraw" | "checkIn" | "donate">;
+  readonly service: Pick<CupService, "current" | "register" | "withdraw" | "checkIn" | "donate" | "patrons">;
   readonly webOrigins: readonly string[];
   readonly clock: Clock;
   readonly dev: boolean;
@@ -66,6 +60,9 @@ export interface CupRoutesOptions {
 type Answer = CupCommandResult | { readonly ok: false; readonly code: CupDonationErrorCode };
 /** One command with the body it takes; `undefined`: the body is not that. */
 type Command = (userId: string, body: unknown) => Promise<Answer | undefined>;
+
+/** What a GET shows: to an account with its id, to a guest without. */
+type View = (userId: string | undefined) => Promise<unknown>;
 
 /** `run` with a body that `schema` accepts. */
 function commandOf<Body>(schema: z.ZodType<Body>, run: (userId: string, body: Body) => Promise<Answer>): Command {
@@ -83,6 +80,10 @@ export function createCupHandler(options: CupRoutesOptions): CupHandler {
   const viewLimiter = new RateLimiter(limits.views, HOUR_MS, options.clock);
   const commandLimiter = new RateLimiter(limits.commands, HOUR_MS, options.clock);
   const { service } = options;
+  const views = new Map<string, View>([
+    ["/cup/current", (userId) => service.current(userId)],
+    ["/cup/patrons", () => service.patrons()]
+  ]);
   const commands = new Map<string, Command>([
     ["/cup/register", commandOf(commandSchema, (userId, { cupId }) => service.register(userId, cupId))],
     ["/cup/withdraw", commandOf(commandSchema, (userId, { cupId }) => service.withdraw(userId, cupId))],
@@ -91,7 +92,7 @@ export function createCupHandler(options: CupRoutesOptions): CupHandler {
       "/cup/donate",
       commandOf(donateSchema, async (userId, gift) => {
         const given = await service.donate({ userId, ...gift });
-        return given.ok ? { ok: true, view: await service.current(userId) } : { ok: false, code: DONATION_REFUSALS[given.reason] };
+        return given.ok ? { ok: true, view: await service.current(userId) } : { ok: false, code: cup.DONATION_REFUSALS[given.reason] };
       })
     ]
   ]);
@@ -107,10 +108,11 @@ export function createCupHandler(options: CupRoutesOptions): CupHandler {
       response.end();
       return true;
     }
+    const view = request.method === "GET" ? views.get(path) : undefined;
     const command = request.method === "POST" ? commands.get(path) : undefined;
     try {
-      if (request.method === "GET" && path === "/cup/current") {
-        await handleCurrent(request, response, options, viewLimiter);
+      if (view !== undefined) {
+        await handleView(request, response, options, viewLimiter, view);
       } else if (command !== undefined) {
         await handleCommand(request, response, options, commandLimiter, command);
       } else {
@@ -127,11 +129,12 @@ export function createCupHandler(options: CupRoutesOptions): CupHandler {
   };
 }
 
-async function handleCurrent(
+async function handleView(
   request: IncomingMessage,
   response: ServerResponse,
   options: CupRoutesOptions,
-  limiter: RateLimiter
+  limiter: RateLimiter,
+  view: View
 ): Promise<void> {
   const caller = await callerOf(request, options);
   if (caller.kind === "invalid") {
@@ -143,8 +146,7 @@ async function handleCurrent(
     writeJson(response, 429, { error: "rate_limited" });
     return;
   }
-  const view = await options.service.current(caller.kind === "account" ? caller.userId : undefined);
-  writeJson(response, 200, view);
+  writeJson(response, 200, await view(caller.kind === "account" ? caller.userId : undefined));
 }
 
 async function handleCommand(

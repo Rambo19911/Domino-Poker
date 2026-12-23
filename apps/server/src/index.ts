@@ -57,6 +57,7 @@ import { SlotService } from "./slots/SlotService.js";
 import { isSlotStore } from "./storage/SlotStore.js";
 import { isSpTokenStore } from "./storage/SpTokenStore.js";
 import { isLoadoutStore } from "./storage/LoadoutStore.js";
+import { isPatronStore } from "./storage/PatronStore.js";
 import { isProfileStore } from "./storage/ProfileStore.js";
 import { isReviewStore } from "./storage/ReviewStore.js";
 import { isPlayerStatsStore } from "./storage/PlayerStatsStore.js";
@@ -195,6 +196,8 @@ const wallet = isCoinStore(storage) && isBossTicketStore(storage)
   : undefined;
 // Where gifts are paid for. One for the whole server: an account gives once in ten seconds, whatever it plays.
 const gifts = wallet ? new GiftTill(wallet) : undefined;
+// Who gave to a cup that was played: the store and the looks both ask, for the emblem that earns.
+const patrons = isPatronStore(storage) ? storage : undefined;
 // What players wear. One for the whole server: whoever shows a player asks this one, and a purchase clears what it remembers.
 // Every change of a look shows at the tables where the player sits, without a new connection.
 const loadouts =
@@ -202,6 +205,7 @@ const loadouts =
     ? new LoadoutService({
         store: storage,
         wallet,
+        patrons,
         clock,
         onChange: (userId) => void gatewayHolder.current?.refreshLoadout(userId)
       })
@@ -211,7 +215,7 @@ const profiles = wallet && loadouts && isProfileStore(storage) ? new ProfileServ
 // A player's own finished multiplayer games, to look back at.
 const reviews = isReviewStore(storage) ? new ReviewService({ store: storage }) : undefined;
 // Fāze 4: veikals (tēmu pirkšana par monētām) virs maka. Īpašumtiesības atvasinātas no ledger.
-const store = wallet ? new StoreService(wallet, { onPurchase: (userId) => loadouts?.forget(userId) }) : undefined;
+const store = wallet ? new StoreService(wallet, { patrons, onPurchase: (userId) => loadouts?.forget(userId) }) : undefined;
 // Who plays with Lightning: every kind of table asks this as its game starts.
 const whoOwnsLightning = store ? lightningOwners((userId) => store.listOwned(userId)) : undefined;
 // Domino Slots: servera puses RNG + norēķins vienā transakcijā (sk. domino-slots-integration-plan.md).

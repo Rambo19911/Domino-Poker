@@ -38,6 +38,8 @@ export type SeatAtTable =
       readonly displayName: string;
       readonly avatar: string;
       readonly loadout?: PublicLoadout | undefined;
+      /** The person gave to the cup. Only shown, as the look is. */
+      readonly patron?: true;
       readonly control: SeatControl;
       readonly presence: Presence;
     })
@@ -105,6 +107,7 @@ export type SeatView =
       readonly displayName: string;
       readonly avatar: string;
       readonly loadout?: PublicLoadout | undefined;
+      readonly patron?: true;
       readonly control: Control;
       readonly presence: Presence;
     } & SeatAtPlay)
@@ -219,6 +222,7 @@ export function publicTableView(
           displayName: seat.displayName,
           avatar: seat.avatar,
           ...(seat.loadout !== undefined ? { loadout: seat.loadout } : {}),
+          ...(seat.patron !== undefined ? { patron: seat.patron } : {}),
           control: seat.control.control,
           presence: seat.presence,
           ...atPlay

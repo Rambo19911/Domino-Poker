@@ -1,11 +1,12 @@
-import { cup, publicAvatarKey, type PublicKey } from "@domino-poker/shared";
+import { cup, type PublicKey } from "@domino-poker/shared";
 import type { Pool } from "pg";
 import { z } from "zod";
 
+import { patronBadgeSql } from "../storage/PatronStore.js";
 import { readKeyedRows } from "../storage/publicKey.js";
 import { readFields } from "./cupFields.js";
 import type { ChampionFact } from "./CupLive.js";
-import { integer, publicKeyColumn } from "./cupRows.js";
+import { avatarOf, integer, personColumns } from "./cupRows.js";
 
 /**
  * What the cup's live topics and lists read, on the pool of the cup's store.
@@ -63,24 +64,27 @@ const seatRow = z.object({
   place: integer.nullable(),
   advanced: integer.nullable()
 });
-/** An account with the columns of `users` that others are told it by (`PERSON_SQL`). */
-const personColumns = { user_id: z.string(), public_key: publicKeyColumn, avatar: z.string(), avatar_version: integer };
-const avatarOf = (row: { readonly public_key: PublicKey; readonly avatar: string; readonly avatar_version: number }): string => publicAvatarKey(row.public_key, row.avatar, row.avatar_version);
-const playerRow = z.object({ ...personColumns, display_name: z.string(), state: z.enum(cup.ENTRY_STATES) });
+/** Whether the person wears the badge of a patron of the cup: said of who does, and of nobody else. */
+const patronColumn = z.boolean().transform((patron): { readonly patron?: true } => (patron ? { patron: true } : {}));
+const playerRow = z.object({ ...personColumns, display_name: z.string(), state: z.enum(cup.ENTRY_STATES), patron: patronColumn });
 const pageRow = z.object({
   ...personColumns,
   display_name: z.string(),
   state: z.enum(["playing", "eliminated", "finalist"]),
   final_place: integer.nullable(),
   stage_idx: integer,
-  table_no: integer
+  table_no: integer,
+  patron: patronColumn
 });
 const paidCupRow = z.object({ id: z.string(), local_start: z.string(), tz: z.string(), entry_fee: integer, guarantee: integer });
 const championRow = z.object({ ...personColumns, cup_id: z.string(), display_name: z.string() });
 const countRow = z.object({ count: integer });
 const balanceRow = z.object({ user_id: z.string(), balance: integer });
 
+/** `personColumns`, beside the `user_id`. */
 const PERSON_SQL = "u.public_key, u.avatar, u.updated_at AS avatar_version";
+/** `patronColumn` of an entry `e`. */
+const PATRON_SQL = `${patronBadgeSql("e.user_id", "e.cup_id")} AS patron`;
 
 export class PostgresCupLiveStore {
   constructor(private readonly pool: Pool) {}
@@ -101,7 +105,7 @@ export class PostgresCupLiveStore {
       ),
       readKeyedRows(
         this.pool,
-        `SELECT e.user_id, e.display_name, e.state, ${PERSON_SQL}
+        `SELECT e.user_id, e.display_name, e.state, ${PERSON_SQL}, ${PATRON_SQL}
            FROM cup_entries e JOIN users u ON u.id = e.user_id
           WHERE e.cup_id = $1 AND e.state = ANY($2)`,
         [id, DRAWN]
@@ -118,7 +122,7 @@ export class PostgresCupLiveStore {
         new Map(people.map((player) => [player.user_id, player.public_key])),
         state === "paid"
       ),
-      players: people.map((player) => ({ userId: player.user_id, name: player.display_name, avatar: avatarOf(player), state: player.state }))
+      players: people.map((player) => ({ userId: player.user_id, name: player.display_name, avatar: avatarOf(player), state: player.state, ...player.patron }))
     };
   }
 
@@ -133,7 +137,7 @@ export class PostgresCupLiveStore {
     const found = await readKeyedRows(
       this.pool,
       `WITH played AS (${PLAYED_CUP_SQL})
-       SELECT e.user_id, e.display_name, e.state, e.final_place, s.stage_idx, s.table_no, ${PERSON_SQL}
+       SELECT e.user_id, e.display_name, e.state, e.final_place, s.stage_idx, s.table_no, ${PERSON_SQL}, ${PATRON_SQL}
          FROM cup_entries e
          JOIN played p ON p.id = e.cup_id
          JOIN users u ON u.id = e.user_id
@@ -150,7 +154,7 @@ export class PostgresCupLiveStore {
     );
     const rows = found.map((row) => {
       const entry = pageRow.parse(row);
-      return { u: entry.public_key, n: entry.display_name, a: avatarOf(entry), state: entry.state, stage: entry.stage_idx, tableNo: entry.table_no, place: entry.final_place };
+      return { u: entry.public_key, n: entry.display_name, a: avatarOf(entry), ...entry.patron, state: entry.state, stage: entry.stage_idx, tableNo: entry.table_no, place: entry.final_place };
     });
     if (rows.length === 0 && query.cursor !== undefined && !(await this.inPlayedCup(query.cursor))) {
       // Deleted since the page before: where the list goes on is not known, and an empty page would say it is over.

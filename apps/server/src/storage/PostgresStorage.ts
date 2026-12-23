@@ -44,6 +44,7 @@ import { BOSS_TICKET_COLUMNS, changingColumns, countByTier, rowToBossTicket, typ
 import { assertDebited, repeatedSpend, spendEntry, type ApplyLedgerResult, type CoinStore, type LedgerEntryInput, type LedgerRow, type SpendInput, type SpendRecord, type SpendResult, type SpendRow } from "./CoinStore.js";
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
 import type { LoadoutStore } from "./LoadoutStore.js";
+import { clubPatronSql, type ClubPatronRow, type PatronStore } from "./PatronStore.js";
 import { profileSql, rowToProfile, type ProfileRecord, type ProfileRow, type ProfileStore } from "./ProfileStore.js";
 import {
   recentReviewsSql,
@@ -178,6 +179,7 @@ export class PostgresStorage
     ReleaseNotesStore,
     LoadoutStore,
     ProfileStore,
+    PatronStore,
     ReviewStore,
     SlotStore,
     PlayerStatsStore,
@@ -1329,6 +1331,11 @@ export class PostgresStorage
   private async readProfile(column: "id" | "public_key", value: string): Promise<ProfileRecord | undefined> {
     const row = (await this.pool.query<ProfileRow>(profileSql(column, "$1"), [value])).rows[0];
     return row && rowToProfile(row);
+  }
+
+  async isClubPatron(userId: string): Promise<boolean> {
+    const result = await this.pool.query<ClubPatronRow>(clubPatronSql("$1"), [userId]);
+    return Boolean(result.rows[0]?.patron);
   }
 
   async putProfileChoice(userId: string, choice: ProfileChoice): Promise<void> {

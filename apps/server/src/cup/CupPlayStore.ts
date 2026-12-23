@@ -68,6 +68,8 @@ export interface TableToOpen {
   readonly avatars: Readonly<Record<string, string>>;
   /** Each person's public key, by user id. */
   readonly publicKeys: Readonly<Record<string, PublicKey>>;
+  /** The people at the table who gave to the cup, by user id; left out when nobody did. */
+  readonly patrons?: readonly string[];
 }
 
 /** The stage a running cup is in: all its tables are opened with. */

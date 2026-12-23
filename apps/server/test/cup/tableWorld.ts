@@ -36,6 +36,8 @@ export interface TableOptions {
   readonly tableNo?: number;
   readonly dealAttempt?: number;
   readonly lightningSeats?: readonly cup.SeatNo[];
+  /** Who of them gave to the cup. */
+  readonly patrons?: readonly string[];
   /** Rounds of the match. Default: 3, to keep the many whole matches of these tests short. */
   readonly rounds?: number;
   /** How long after the table is opened it starts. Default: 0, it starts as it is opened. */
@@ -91,6 +93,7 @@ export function inputOf(options: TableOptions = {}): CupTableInput {
     publicKeys: publicKeysOf(names),
     dealAttempt: options.dealAttempt ?? 0,
     ...(options.lightningSeats !== undefined ? { lightningSeats: options.lightningSeats } : {}),
+    ...(options.patrons !== undefined ? { patrons: options.patrons } : {}),
     // A test of a missing number must be able to pass `undefined` through.
     rounds: "rounds" in options ? (options.rounds as number) : 3,
     startsAt: (options.clock ?? new FakeClock()).now() + (options.startsIn ?? 0)

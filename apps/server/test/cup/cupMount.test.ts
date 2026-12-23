@@ -105,7 +105,7 @@ describe("CUP_MODE without PostgreSQL", () => {
         createCupHandler({
           ...common,
           auth,
-          service: { current: broken, register: broken, withdraw: broken, checkIn: broken, donate: broken }
+          service: { current: broken, register: broken, withdraw: broken, checkIn: broken, donate: broken, patrons: broken }
         })
       ]
     });

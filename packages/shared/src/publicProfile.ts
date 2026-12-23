@@ -46,6 +46,8 @@ export const publicProfileSchema = z.strictObject({
   avatar: z.string(),
   loadout: publicLoadoutSchema,
   trophies: z.array(z.enum(TROPHY_IDS)).max(SHOWCASE_SIZE),
+  /** The player gave to a cup that is not paid yet. */
+  patron: z.literal(true).optional(),
   /** Missing when the player keeps them private. Multiplayer Domino Poker, and the wins in Classic Domino. */
   stats: z
     .strictObject({
@@ -72,6 +74,7 @@ export const profileAnswerSchema = z.object({
   avatar: z.string(),
   loadout: publicLoadoutSchema.catch({}),
   trophies: knownTrophiesSchema.transform((ids) => ids.slice(0, SHOWCASE_SIZE)),
+  patron: publicProfileSchema.shape.patron.catch(undefined),
   stats: z.object(publicProfileSchema.shape.stats.unwrap().shape).optional().catch(undefined)
 });
 

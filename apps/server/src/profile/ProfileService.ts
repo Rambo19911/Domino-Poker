@@ -58,6 +58,7 @@ export class ProfileService {
       loadout,
       // Hidden stats hide no trophy: it was earned, and its owner chooses which are shown.
       trophies: shownTrophies(profile.showcase, earned),
+      ...(profile.patron ? { patron: true } : {}),
       ...(profile.publicStats ? { stats: { wins, winRate: games === 0 ? 0 : wins / games, games, classicWins } } : {})
     });
   }

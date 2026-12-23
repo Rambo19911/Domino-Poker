@@ -25,13 +25,16 @@ export interface SettlementDeps {
   readonly log: (line: string) => void;
 }
 
+/** The decision a turn ended on. `gaveBack`: the cup that is refunded had donations, and they are back too. */
+export type Settled = cup.Settlement & { readonly gaveBack?: true };
+
 /**
  * One turn. Answers with the decision it ended on: `paid` or `refunded` when
  * this turn closed the cup; `pay`, `refund` or `wait` when the next turn has to
  * go on; `undefined` when the cup had moved on already. Numbers that do not fit
  * throw `CupInvariantError`.
  */
-export async function settleCup(deps: SettlementDeps, due: { readonly cupId: string; readonly rev: number }): Promise<cup.Settlement | undefined> {
+export async function settleCup(deps: SettlementDeps, due: { readonly cupId: string; readonly rev: number }): Promise<Settled | undefined> {
   const { cupId } = due;
   const owed = await decided(deps, due);
   if (owed?.kind !== "pay" && owed?.kind !== "refund") {
@@ -59,10 +62,11 @@ export async function settleCup(deps: SettlementDeps, due: { readonly cupId: str
   return decided(deps, due);
 }
 
-async function decided(deps: SettlementDeps, due: { readonly cupId: string; readonly rev: number }): Promise<cup.Settlement | undefined> {
-  const decision = await deps.store.settle({ ...due, decide: cup.decideSettlement });
+async function decided(deps: SettlementDeps, due: { readonly cupId: string; readonly rev: number }): Promise<Settled | undefined> {
+  const read: { facts?: cup.SettlementFacts } = {};
+  const decision = await deps.store.settle({ ...due, decide: (facts) => cup.decideSettlement((read.facts = facts)) });
   if (decision?.kind === "stop") {
     throw new CupInvariantError(due.cupId, decision.problem);
   }
-  return decision;
+  return decision?.kind === "refunded" && read.facts?.donations !== undefined ? { ...decision, gaveBack: true } : decision;
 }

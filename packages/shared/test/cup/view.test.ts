@@ -82,7 +82,8 @@ describe("cupView: what the lobby is told about the current cup", () => {
       actions: {
         register: { allowed: false, reason: "CUP_ALREADY_REGISTERED" },
         withdraw: { allowed: true },
-        checkIn: { allowed: false, reason: "CUP_CHECK_IN_NOT_OPEN" }
+        checkIn: { allowed: false, reason: "CUP_CHECK_IN_NOT_OPEN" },
+        donate: { allowed: false, reason: "CUP_INSUFFICIENT_COINS" }
       }
     });
   });
@@ -126,7 +127,8 @@ describe("cupView: what the lobby is told about the current cup", () => {
       actions: {
         register: { allowed: false, reason: "CUP_REGISTRATION_CLOSED" },
         withdraw: { allowed: false, reason: "CUP_WITHDRAW_CLOSED" },
-        checkIn: { allowed: false, reason: "CUP_CHECK_IN_CLOSED" }
+        checkIn: { allowed: false, reason: "CUP_CHECK_IN_CLOSED" },
+        donate: { allowed: false, reason: "CUP_DONATIONS_CLOSED" }
       }
     });
     expect("standing" in view.me!).toBe(false);

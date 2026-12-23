@@ -63,6 +63,7 @@ import { BOSS_TICKET_COLUMNS, changingColumns, countByTier, rowToBossTicket, typ
 import { assertDebited, repeatedSpend, spendEntry, type ApplyLedgerResult, type CoinStore, type LedgerEntryInput, type LedgerRow, type SpendInput, type SpendRecord, type SpendResult, type SpendRow } from "./CoinStore.js";
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
 import type { LoadoutStore } from "./LoadoutStore.js";
+import { clubPatronSql, type ClubPatronRow, type PatronStore } from "./PatronStore.js";
 import { profileSql, rowToProfile, type ProfileRecord, type ProfileRow, type ProfileStore } from "./ProfileStore.js";
 import {
   recentReviewsSql,
@@ -132,6 +133,7 @@ export class SqliteStorage
     ReleaseNotesStore,
     LoadoutStore,
     ProfileStore,
+    PatronStore,
     ReviewStore,
     SlotStore,
     PlayerStatsStore,
@@ -1226,6 +1228,11 @@ export class SqliteStorage
   private readProfile(column: "id" | "public_key", value: string): ProfileRecord | undefined {
     const row = this.db.prepare(profileSql(column, "?")).get(value) as unknown as ProfileRow | undefined;
     return row && rowToProfile(row);
+  }
+
+  async isClubPatron(userId: string): Promise<boolean> {
+    const row = this.db.prepare(clubPatronSql("?")).get(userId) as unknown as ClubPatronRow;
+    return Boolean(row.patron);
   }
 
   async putProfileChoice(userId: string, choice: ProfileChoice): Promise<void> {

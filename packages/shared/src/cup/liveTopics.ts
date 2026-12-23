@@ -12,7 +12,7 @@
 import { CUP_CONFIG } from "./config.js";
 import type { StageRow } from "./conduct.js";
 import type { Control, Presence } from "./control.js";
-import type { DonationAmount } from "./donation.js";
+import type { DonationAmount, TopPatrons } from "./donation.js";
 import type { KeyedPlayer, SeatNo } from "./draw.js";
 import type { Entry, EntryState } from "./entry.js";
 import { GONE_PLAYER } from "./gone.js";
@@ -74,6 +74,8 @@ export interface PlayerFact {
   readonly name: string;
   readonly avatar: string;
   readonly state: EntryState;
+  /** Wears the badge of a patron of this cup. */
+  readonly patron?: true;
 }
 
 export interface PlayedFacts {
@@ -108,6 +110,8 @@ export interface LiveFacts {
   readonly now: number;
   readonly current: Cup;
   readonly field: FieldCounts;
+  /** Of the current cup; nobody if left out. */
+  readonly patrons?: TopPatrons | undefined;
   readonly last: OverCup | undefined;
   /** The current cup once drawn, else the last cup that was; none before the first. */
   readonly played: PlayedFacts | undefined;
@@ -141,7 +145,7 @@ const mapFour = <T, U>(four: Four<T>, map: (item: T, seat: SeatNo) => U): Four<U
 const keyOf = (table: { readonly stage: number; readonly tableNo: number }): string => `${table.stage}/${table.tableNo}`;
 
 export function liveTopics(facts: LiveFacts): LiveTopics {
-  const view = cupView({ cup: facts.current, field: facts.field, now: facts.now, last: facts.last });
+  const view = cupView({ cup: facts.current, field: facts.field, patrons: facts.patrons, now: facts.now, last: facts.last });
   const played = facts.played === undefined ? undefined : new Played(facts.played, facts.live);
   const race = played?.race();
   const racePlaces = new Map(race?.order.map((row, index) => [row.userId, index + 1]));
@@ -250,7 +254,7 @@ class Played {
     const order = tables
       .flatMap((table) => this.runnerUp(table))
       .sort((a, b) => (final ? Number(b.advanced) - Number(a.advanced) : 0) || b.pts - a.pts || b.exactBids - a.exactBids || b.lastRoundPoints - a.lastRoundPoints || a.t - b.t);
-    const rows = order.map(({ u, n, a, t, pts, live }): RaceRow => ({ u, n, a, t, pts, live }));
+    const rows = order.map(({ u, n, a, patron, t, pts, live }): RaceRow => ({ u, n, a, ...(patron !== undefined ? { patron } : {}), t, pts, live }));
     // Nobody is gone before the cup is paid, and then exactly `lucky` of them went through.
     const gone = tables.filter((table) => table.seats.some(isGone) && gonePlaces(table).includes(2)).map(() => GONE_RACE_ROW);
     const through = order.filter((row) => row.advanced === true).length;
@@ -360,7 +364,7 @@ class Played {
 
   private player({ userId, publicKey }: KeyedPlayer): LivePlayer {
     const fact = this.people.get(userId);
-    return { u: publicKey, n: fact?.name ?? "", a: fact?.avatar ?? "" };
+    return { u: publicKey, n: fact?.name ?? "", a: fact?.avatar ?? "", ...(fact?.patron !== undefined ? { patron: fact.patron } : {}) };
   }
 }
 

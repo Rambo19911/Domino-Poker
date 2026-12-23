@@ -10,7 +10,7 @@
  * seed to leak, and only an `OverCup` can carry one into this file.
  */
 import type { PublicKey } from "../avatarCatalog.js";
-import type { DonationAmount } from "./donation.js";
+import { mayDonate, type DonatePermission, type DonationAmount, type TopPatrons } from "./donation.js";
 import { actionsFor, FEE_HELD_STATES, visibleEntry, type CupActions, type Entry, type EntryPayment } from "./entry.js";
 import type { Cup, CupCancelReason, CupState } from "./lifecycle.js";
 import { prizePool, prizes, type PaidIn } from "./payout.js";
@@ -45,6 +45,8 @@ export interface CupSummary {
   readonly prizes: readonly number[];
   /** What was donated in all, as it was given: `intoFund` of it is in the pool. Absent when nothing was. */
   readonly donated?: number;
+  /** Who gave it: the first `TOP_PATRONS`, and how many there are. Absent when nobody did. */
+  readonly patrons?: TopPatrons;
   readonly seedCommitment: string | null;
   /** Why the cup was cancelled; `null` unless it was. */
   readonly cancelReason: CupCancelReason | null;
@@ -138,7 +140,8 @@ export type SettledEntry =
 export interface CupAccountView {
   readonly entry: Entry | null;
   readonly balance: number;
-  readonly actions: CupActions;
+  /** `donate`: absent from a server of a release before. */
+  readonly actions: CupActions & { readonly donate?: DonatePermission };
   /** Only once the account was drawn into the cup. */
   readonly standing?: CupStanding;
   /** What the account itself gave to the cup; absent when nothing. */
@@ -161,6 +164,7 @@ export interface CupView {
 export function cupView(input: {
   readonly cup: Cup;
   readonly field: FieldCounts;
+  readonly patrons?: TopPatrons | undefined;
   readonly now: number;
   readonly last?: OverCup | undefined;
   readonly account?: {
@@ -173,7 +177,7 @@ export function cupView(input: {
     readonly last?: AccountInCup | undefined;
   };
 }): CupView {
-  const { cup, field, now, last, account } = input;
+  const { cup, field, patrons, now, last, account } = input;
   const summary: CupSummary = {
     id: cup.id,
     game: cup.game,
@@ -189,6 +193,7 @@ export function cupView(input: {
     prizePool: prizePool(field, cup),
     prizes: prizes(field, cup),
     ...(field.donated !== undefined ? { donated: field.donated } : {}),
+    ...(patrons !== undefined ? { patrons } : {}),
     seedCommitment: cup.seedCommitment,
     cancelReason: cup.cancelReason
   };
@@ -202,7 +207,7 @@ export function cupView(input: {
     me: {
       entry: visibleEntry(account.entry),
       balance: account.balance,
-      actions: actionsFor({ cup, entry: account.entry, balance: account.balance, now }),
+      actions: { ...actionsFor({ cup, entry: account.entry, balance: account.balance, now }), donate: mayDonate({ cup, now, balance: account.balance }) },
       ...(account.standing !== undefined ? { standing: account.standing } : {}),
       ...(account.donated !== undefined ? { donated: account.donated } : {}),
       ...(mine !== undefined ? { last: mine } : {})

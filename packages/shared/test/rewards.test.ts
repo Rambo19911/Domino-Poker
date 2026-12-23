@@ -66,6 +66,20 @@ describe("the sparkle of the trumps", () => {
   });
 });
 
+describe("the emblem of a patron", () => {
+  const EMBLEM = "reward.emblem.club-patron";
+
+  it("is earned by who supported a cup that was played, and by nothing that is bought", () => {
+    expect(ownedWithRewards(["theme.rain"], { bossPoints: 0, clubPatron: true })).toEqual(["theme.rain", EMBLEM]);
+    expect(ownedWithRewards(STORE_CATALOG.map(({ id }) => id), { bossPoints: 1_000, clubPatron: false })).not.toContain(EMBLEM);
+    expect(ownedWithRewards([])).toEqual([]);
+  });
+
+  it("is worn in the place of an emblem", () => {
+    expect(getWearable(EMBLEM)).toMatchObject({ kind: "medallion", name: "Club Patron" });
+  });
+});
+
 describe("a reward", () => {
   it("is no item of the catalogue, but is found by its id like one", () => {
     for (const { id, kind, name } of REWARDS) {

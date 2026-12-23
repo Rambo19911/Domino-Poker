@@ -126,7 +126,8 @@ describeIfPostgres("Weekly Cup HTTP routes (real PostgreSQL)", () => {
       actions: {
         register: { allowed: true },
         withdraw: { allowed: false, reason: "CUP_NOT_REGISTERED" },
-        checkIn: { allowed: false, reason: "CUP_NOT_REGISTERED" }
+        checkIn: { allowed: false, reason: "CUP_NOT_REGISTERED" },
+        donate: { allowed: true }
       }
     });
   });
@@ -299,6 +300,27 @@ describeIfPostgres("Weekly Cup HTTP routes (real PostgreSQL)", () => {
     expect(seen.body).toEqual({ now: first.body.now, cup: first.body.cup });
     expect((await call("GET", "/cup/current", { token: alice.token })).body).toEqual(first.body);
     expect(first.text + seen.text).not.toContain(bob.id);
+  });
+
+  it("GET /cup/patrons tells anyone who gave to the current cup, in a list of its own; a token that is not valid is refused", async () => {
+    expect((await call("GET", "/cup/patrons")).body).toEqual({ cupId: CUP_ID, patrons: [] });
+    const alice = await signedIn("alice", 60_000);
+    expect((await command("donate", alice.token, gift())).status).toBe(200);
+
+    const list = await call("GET", "/cup/patrons");
+
+    expect([list.status, list.headers.get("cache-control")]).toEqual([200, "no-store"]);
+    expect(list.body).toEqual({ cupId: CUP_ID, patrons: [{ publicKey: expect.stringMatching(/^[0-9a-f]{32}$/u), name: "alice", avatar: expect.any(String), amount: 50_000 }] });
+    expect(list.text).not.toContain(alice.id);
+    expect((await call("GET", "/cup/patrons", { token: alice.token })).text).toBe(list.text);
+    expect(await call("GET", "/cup/patrons", { token: "not-a-token" })).toMatchObject({ status: 401, body: { error: "unauthorized" } });
+    expect((await call("POST", "/cup/patrons", { token: alice.token })).status).toBe(404);
+  });
+
+  it("GET /cup/patrons counts with the other views of the caller", async () => {
+    for (let seen = 0; seen < 50; seen += 1) await call("GET", seen % 2 === 0 ? "/cup/patrons" : "/cup/current");
+    expect(await call("GET", "/cup/patrons")).toMatchObject({ status: 429, body: { error: "rate_limited" } });
+    expect(await call("GET", "/cup/current")).toMatchObject({ status: 429, body: { error: "rate_limited" } });
   });
 
   it("POST /cup/donate is refused with a code, and takes nothing: too few coins, another cup, an id used before, a cup that has started", async () => {

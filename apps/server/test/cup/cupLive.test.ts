@@ -46,6 +46,8 @@ class Rows {
   failing = false;
   /** What was given to the cup in all; ann gave 50 000 of it. */
   donated: cup.DonationAmount | undefined;
+  /** How many patrons were asked for, each time they were. */
+  readonly patronReads: (number | undefined)[] = [];
   /** The cup that was settled last, if any. */
   last: cup.OverCup | undefined;
   /** How many times the rows were read, and the champions. */
@@ -67,6 +69,10 @@ class Rows {
         },
         field: async () => ({ entries: 8, checkedIn: 8, donated: this.donated }),
         donatedBy: async (_cupId, userIds) => new Map(userIds.filter((userId) => userId === "ann").map((userId) => [userId, cup.donationAmount(50_000)])),
+        patrons: async (_cupId, limit) => {
+          this.patronReads.push(limit);
+          return { count: 9, top: [{ publicKey: publicKeyOf("ann"), name: "Ann", avatar: "avatar-03", amount: 250_000 }] };
+        },
         lastSettled: async () => this.last,
         accounts: async (cupId, userIds) =>
           new Map(
@@ -212,10 +218,18 @@ describe("the cup's live topics over the socket", () => {
     ];
     await second();
     expect([seen(ann), seen(ben)]).toEqual([[undefined, undefined], [undefined, undefined]]);
+    // A cup nobody gave to costs no read of its patrons, and says nothing of them.
+    expect(rows.patronReads).toEqual([]);
+    expect(ann.frames.concat(ben.frames).filter((frame) => frame.includes("patron"))).toEqual([]);
 
     rows.donated = cup.donationAmount(300_000);
     await second();
     expect([seen(ann), seen(ben)]).toEqual([[300_000, 50_000], [300_000, undefined]]);
+    expect((held(ben, "summary")!.data as cup.SummaryTopic).cup.patrons).toEqual({
+      count: 9,
+      top: [{ publicKey: publicKeyOf("ann"), name: "Ann", avatar: "avatar-03", amount: 250_000 }]
+    });
+    expect(rows.patronReads).toEqual([cup.TOP_PATRONS]);
   });
 
   it("sends no topic and no change to a connection that did not name `cup1`", async () => {

@@ -1,5 +1,7 @@
 import type { ProfileChoice, PublicKey } from "@domino-poker/shared";
 
+import { patronBadgeSql } from "./PatronStore.js";
+
 /** An account as its profile needs it: what others see it by, what its owner chose, and what its trophies are told from. */
 export interface ProfileRecord extends ProfileChoice {
   readonly userId: string;
@@ -17,6 +19,8 @@ export interface ProfileRecord extends ProfileChoice {
   readonly cupsWon: number;
   /** The most multiplayer games ever won, in 1st place, one after the other. */
   readonly longestWinRun: number;
+  /** Gave to a cup that is not paid yet: wears the badge. */
+  readonly patron: boolean;
 }
 
 /** What each account chose to show (migration 0027), read together with what there is to show. */
@@ -44,7 +48,8 @@ export function profileSql(column: "id" | "public_key", parameter: "$1" | "?"): 
               SELECT COUNT(*) AS run FROM (
                 SELECT placement, SUM(CASE WHEN placement = 1 THEN 0 ELSE 1 END) OVER (ORDER BY completed_at, id) AS lost_before
                   FROM player_game_results WHERE user_id = u.id AND mode = 'mp') games
-               WHERE placement = 1 GROUP BY lost_before) runs) AS longest_win_run
+               WHERE placement = 1 GROUP BY lost_before) runs) AS longest_win_run,
+           ${patronBadgeSql("u.id")} AS patron
       FROM users u
       LEFT JOIN user_profile p ON p.user_id = u.id
       LEFT JOIN user_stats s ON s.user_id = u.id
@@ -66,6 +71,7 @@ export interface ProfileRow {
   readonly rated_wins: number | null;
   readonly cups_won: number | string;
   readonly longest_win_run: number | string | null;
+  readonly patron: boolean | number;
 }
 
 export function rowToProfile(row: ProfileRow): ProfileRecord {
@@ -81,6 +87,7 @@ export function rowToProfile(row: ProfileRow): ProfileRecord {
     classicWins: row.place1 ?? 0,
     ratedClassicWins: row.rated_wins ?? 0,
     cupsWon: Number(row.cups_won),
-    longestWinRun: Number(row.longest_win_run ?? 0)
+    longestWinRun: Number(row.longest_win_run ?? 0),
+    patron: Boolean(row.patron)
   };
 }
