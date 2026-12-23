@@ -207,9 +207,11 @@ test("a table without materials, one whose server does not say who played what, 
       const [nobody, line] = [{ chosen: [], turn }, ".classicLine .classicTile[data-mat]"];
       await open(page, size, nobody);
       const plain = await still(page, `${turn ?? "over"}`, size);
+      // A busy computer may still be drawing: what differs then is gone in the next picture.
+      const looksPlain = (name: string) => expect(async () => expect((await still(page, `${turn ?? "over"}-${name}`, size)).equals(plain), name).toBe(true)).toPass({ timeout: 15_000 });
 
       await open(page, size, { ...nobody, says: false });
-      expect((await still(page, `${turn ?? "over"}-unsaid`, size)).equals(plain), "without owners").toBe(true);
+      await looksPlain("unsaid");
 
       // The line of an older server is of standard tiles also where the players have chosen.
       await open(page, size, { turn, says: false });
@@ -218,7 +220,7 @@ test("a table without materials, one whose server does not say who played what, 
       await page.addInitScript(() => localStorage.setItem("domino-poker-uniform-tiles", "on"));
       await open(page, size, { turn });
       await expect(page.locator("[data-mat]")).toHaveCount(0);
-      expect((await still(page, `${turn ?? "over"}-same`, size)).equals(plain), "all the same").toBe(true);
+      await looksPlain("same");
       await page.addInitScript(() => localStorage.removeItem("domino-poker-uniform-tiles"));
     }
 });

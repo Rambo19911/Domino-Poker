@@ -57,6 +57,8 @@ async function stain(page: Page): Promise<number> {
 
 for (const [name, size] of Object.entries({ computer: COMPUTER, phone: PHONE })) {
   test(`a trump is read over every emblem at least as well as over the game's own mark (${name})`, async ({ page }) => {
+    // Many pictures, one after another.
+    test.setTimeout(90_000);
     await page.setViewportSize(size);
     const table = await openRoomTable(page, { done: 3, hand: [[5, 3], [4, 0]], trick: [[6, 5], [1, 1]], turn: 3 });
     const wear = (medallion?: string) => table.tell({ type: "ROOM_VIEW", room: { id: "r1", code: "ABC123", visibility: "public", isPrivate: false, status: "IN_GAME", seatsFilled: 4, seatsTotal: 4, hostDisplayId: "Marta", createdAt: 0, expiresAt: Date.now() + 600_000, numberOfRounds: 7, entryFee: 0, pot: 0, seats: NAMES.map((displayId, index) => ({ index, kind: "human", displayId, isHost: index === 0, isAI: false, avatar: `avatar-0${index + 1}`, loadout: index === 0 ? { medallion } : {} })) } });

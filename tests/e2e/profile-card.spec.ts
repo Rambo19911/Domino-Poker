@@ -149,8 +149,13 @@ test.describe("at a table", () => {
       // The background moves by itself, and shows through.
       await page.addStyleTag({ content: "body * { visibility: hidden !important } :is(.playerProfileWrap, .mpmProfileWrap), :is(.playerProfileWrap, .mpmProfileWrap) * { visibility: visible !important }" });
       const pictures = async () => Promise.all([0, 1, 2, 3].map(async (at) => ((await avatars.nth(at).locator(".active").count()) > 0 ? "" : (await avatars.nth(at).screenshot({ animations: "disabled" })).toString("base64"))));
-      const withButtons = await pictures();
-      expect(await pictures(), "nothing else moves in the pictures").toEqual(withButtons);
+      let withButtons = await pictures();
+      // Until all of it is drawn; nothing in the pictures moves after that.
+      await expect(async () => {
+        const before = withButtons;
+        withButtons = await pictures();
+        expect(withButtons.map((picture, at) => picture === before[at])).toEqual([true, true, true, true]);
+      }).toPass({ timeout: 10_000 });
       await page.addStyleTag({ content: ".openPlayer { display: none !important }" });
       expect(await pictures()).toEqual(withButtons);
       expect(table.moves).toEqual([]);

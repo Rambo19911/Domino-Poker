@@ -543,13 +543,13 @@ test.describe("against the computer", () => {
 });
 
 /** An account of the server, by its token; `owner` owns Lightning. */
-async function accountIn(database: Client, name: string): Promise<string> {
+async function accountIn(database: Client, name: string): Promise<{ readonly token: string; readonly username: string }> {
   const [id, token, now] = [randomUUID(), randomUUID(), Date.now()];
-  const username = `${name}${String(now).slice(-6)}`;
+  const username = `${name}_${id.slice(0, 8)}`;
   await database.query("INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) VALUES ($1, $2, $2, 'x', 'avatar-01', $3, $3)", [id, username, now]);
   await database.query("INSERT INTO auth_tokens (token_hash, user_id, created_at, last_used_at, expires_at) VALUES ($1, $2, $3, $3, $4)", [createHash("sha256").update(token).digest("hex"), id, now, now + 3_600_000]);
   if (name === "owner") await database.query("INSERT INTO coin_ledger (id, user_id, delta, reason, ref, created_at) VALUES ($1, $2, -1, 'store_purchase', 'slam.lightning', $3)", [randomUUID(), id, now]);
-  return token;
+  return { token, username };
 }
 
 /** A browser of its own that keeps in `sent` everything the server sends it, and in the page's `opened` each tile it has shown open. */
@@ -577,15 +577,18 @@ test("in a room of the real server the owner's charged tile opens a tile, and on
     return page;
   };
   const [toOwner, toGuest]: [string[], string[]] = [[], []];
-  const owner = await visit(await accountIn(database, "owner"), { width: 1366, height: 768 }, toOwner);
+  const owner = await visit((await accountIn(database, "owner")).token, { width: 1366, height: 768 }, toOwner);
   await owner.getByRole("button", { name: /Create room/ }).first().click();
   const dialog = owner.getByRole("dialog");
   // The charge comes in one of the rounds: here there is one.
   await dialog.getByRole("spinbutton").first().fill("1");
   await dialog.getByRole("button", { name: "Create room", exact: true }).click();
-  const guest = await visit(await accountIn(database, "guest"), { width: 390, height: 844 }, toGuest);
+  const guest = await visit((await accountIn(database, "guest")).token, { width: 390, height: 844 }, toGuest);
   await database.end();
-  await guest.getByRole("button", { name: "Join", exact: true }).first().click();
+  // Rooms of other specs may still be there; the phone's list calls each by the start of its id.
+  const created = toOwner.find((message) => message.startsWith('{"type":"ROOM_CREATED"'))!;
+  const { id } = (JSON.parse(created) as { room: { id: string } }).room;
+  await guest.locator(".mplRow", { hasText: id.replace(/-/gu, "").slice(0, 6).toUpperCase() }).getByRole("button", { name: "Join", exact: true }).click();
   await guest.getByRole("button", { name: "Choose seat" }).first().click();
   await expect(owner.locator(".mpSeatGrid")).toContainText("guest");
   await owner.getByRole("button", { name: "Fill bots", exact: true }).click();
@@ -614,16 +617,19 @@ test("in a room of Classic Domino on the real server everybody sees the tile it 
   await database.connect();
   const [toOwner, toGuest, toWatcher]: [string[], string[], string[]] = [[], [], []];
   const [desk, phone] = [{ width: 1366, height: 768 }, { width: 390, height: 844 }];
-  const owner = await visitWith(browser, await accountIn(database, "owner"), desk, toOwner, "/#classic-rooms");
-  const guest = await visitWith(browser, await accountIn(database, "guest"), phone, toGuest, "/#classic-rooms");
+  const { token, username } = await accountIn(database, "owner");
+  const owner = await visitWith(browser, token, desk, toOwner, "/#classic-rooms");
+  const guest = await visitWith(browser, (await accountIn(database, "guest")).token, phone, toGuest, "/#classic-rooms");
   await database.end();
   await owner.getByRole("button", { name: "Create room" }).first().click();
   await owner.getByRole("button", { name: "Create", exact: true }).click();
   await expect(owner.getByText("Waiting for 3 more players")).toBeVisible();
-  await guest.getByRole("button", { name: "Sit at seat 2" }).first().click();
+  // Rooms of other specs may still be there.
+  const room = (page: Page) => page.getByRole("listitem").filter({ hasText: `${username}'s room` });
+  await room(guest).getByRole("button", { name: "Sit at seat 2" }).click();
   await expect(guest.getByRole("button", { name: "Leave room" })).toBeVisible();
   const watcher = await visitWith(browser, null, desk, toWatcher, "/#classic-rooms");
-  await watcher.getByRole("button", { name: "Watch" }).first().click();
+  await room(watcher).getByRole("button", { name: "Watch" }).click();
   await owner.getByRole("button", { name: "Add a bot at seat 3" }).click();
   await owner.getByRole("button", { name: "Add a bot at seat 4" }).click();
   await expect(owner.locator(".classicHandTile .chargeMark")).toHaveCount(1, { timeout: 30_000 });
