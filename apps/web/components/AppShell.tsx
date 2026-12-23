@@ -1,14 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { titleForWins } from "@domino-poker/shared";
+import { BOSS_TICKET_ROUNDS, titleForWins } from "@domino-poker/shared";
 
 import { ResetPasswordScreen } from "./auth/ResetPasswordScreen";
+import { TicketOutcome } from "./boss/TicketOutcome";
 import { LobbyScreen } from "./LobbyScreen";
 import { MultiplayerLobby } from "./MultiplayerLobby";
 import type { BossMatch } from "../lib/boss/bosses";
+import type { StartedTicket } from "../lib/boss/ticketStore";
 import { useBossArena, type BossArenaState } from "../lib/boss/useBossArena";
+import { useBossTickets, type BossTickets } from "../lib/boss/useBossTickets";
 import { avatarUrl } from "../lib/auth/avatarUrl";
 import { titleLabel } from "../lib/auth/titleLabel";
 import { useAuthUser, type UseAuthUser } from "../lib/auth/useAuthUser";
@@ -29,6 +32,7 @@ import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
 import { EarnedTitleContext, LoadoutContext, NOTHING_WORN } from "../lib/store/LoadoutContext";
 import { LIGHTNING } from "../lib/slam/strike";
+import { shopTexts } from "../lib/store/texts";
 import { usePlayerStore, type UsePlayerStore } from "../lib/store/usePlayerStore";
 import { reloadGate, type Place } from "../lib/pwa/reloadGate";
 import { readSessionStorage, writeSessionStorage } from "../lib/safeStorage";
@@ -40,10 +44,8 @@ import { UpdateBar } from "./UpdateBar";
 // SP spēles UI (DominoPokerGame + tā atkarības) code-split ar next/dynamic, lai tas nav
 // sākotnējā lobby bundle — lobby paliek viegls/ātri hidratējams. (Smagais ISMCTS bots pats
 // jau dzīvo atsevišķā Web Worker bundle-ā, sk. apps/web/lib/bot/botWorker.ts.)
-const DominoPokerGame = dynamic(
-  () => import("./DominoPokerGame").then((module) => module.DominoPokerGame),
-  { ssr: false }
-);
+const loadGame = () => import("./DominoPokerGame").then((module) => module.DominoPokerGame);
+const DominoPokerGame = dynamic(loadGame, { ssr: false });
 // Classic Domino: its own chunks, loaded only when its screens open (never without its switch).
 // The bots' table is asked for when its setup is confirmed, and the lobby stays until it has
 // come (`useClassicStack`), so no empty page stands between the two.
@@ -59,10 +61,12 @@ type AppScreen = "lobby" | "game" | "mp-lobby";
 
 const defaultRoundCount = 7;
 
-/** Speciālās SP istabas konfigurācija (nedēļas boss uzdevumi). `null` = parasta SP spēle. */
+/** Speciālās SP istabas konfigurācija (spēle pret bosiem). `null` = parasta SP spēle. */
 type SpSpecial = {
   readonly rounds: number;
   readonly bossMatch: BossMatch;
+  /** Played on this ticket, for points: nothing of the game goes to the rewards, the tasks or the statistics. */
+  readonly ticket?: StartedTicket;
 };
 
 /** Saglabā, vai lietotājs bija MP lobby/spēlē, lai pēc refresh atgrieztos turp
@@ -101,6 +105,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const sp = useSpReward(auth.getToken);
   const cupStack = useCupStack(auth, screen === "lobby");
   const bossArena = useBossArena();
+  const bossTickets = useBossTickets(auth, bossArena.open && screen === "lobby");
   const shellLocale = useLocale(auth);
   const classic = useClassicStack(loadClassicScreen);
   const store = usePlayerStore(auth);
@@ -157,6 +162,17 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     setScreen("game");
   };
 
+  // A ticket's game begins when the server has answered: only if the player is still where they asked for it.
+  const isAtLobby = useRef(true);
+  isAtLobby.current = shown.kind === "lobby";
+  const beginTicketGame = (ticket: StartedTicket): boolean => {
+    if (!isAtLobby.current) return false;
+    bossArena.enterGame();
+    setSpSpecial({ rounds: BOSS_TICKET_ROUNDS, bossMatch: { kind: ticket.tier }, ticket });
+    setScreen("game");
+    return true;
+  };
+
   const drawn = renderScreen(shown, {
     audio,
     auth,
@@ -168,6 +184,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     sp,
     cupStack,
     bossArena,
+    bossTickets,
     classic,
     onResetDone: reset.done,
     onRoundCountChange: setSelectedRoundCount,
@@ -182,6 +199,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
       bossArena.enterGame();
       startGame({ rounds, bossMatch: { kind: "weekly" } }, (token) => apiSpStart(token, "epic", rounds, "weekly_bosses"));
     },
+    onPlayBossTicket: () => void bossTickets.start(loadGame, beginTicketGame),
     onStartMultiplayer: () => {
       audio.play("uiClick");
       writeSessionStorage(screenStorageKey, "mp-lobby");
@@ -230,11 +248,13 @@ interface ScreenProps {
   readonly cupStack: CupStack;
   /** Whether the Boss Arena is open over the lobby: kept above it, so a game started there comes back to it. */
   readonly bossArena: BossArenaState;
+  readonly bossTickets: BossTickets;
   readonly classic: ClassicStack<ClassicTable>;
   readonly onResetDone: () => void;
   readonly onRoundCountChange: (count: number) => void;
   readonly onStartSinglePlayer: () => void;
   readonly onPlayWeeklyBoss: (rounds: number) => void;
+  readonly onPlayBossTicket: () => void;
   readonly onStartMultiplayer: () => void;
   readonly onExitMultiplayer: () => void;
   readonly onExitGame: () => void;
@@ -342,6 +362,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       cupArena={app.cupStack.cupArena}
       cupTable={app.cupStack.cupTable}
       bossArena={app.bossArena}
+      bossTickets={app.bossTickets}
       classic={app.classic.lobby}
       tasksRefreshSignal={app.sp.tasksRefreshSignal}
       selectedRoundCount={app.rounds}
@@ -351,6 +372,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       onStartSinglePlayer={app.onStartSinglePlayer}
       onStartMultiplayer={app.onStartMultiplayer}
       onPlayWeeklyBoss={app.onPlayWeeklyBoss}
+      onPlayBossTicket={app.onPlayBossTicket}
       onLocaleChange={app.shellLocale.changeLocale}
     />
   )
@@ -373,14 +395,25 @@ function singlePlayerGame(app: ScreenProps): ReactNode {
       humanProfile={humanProfileOf(app.auth, t)}
       labels={t}
       numberOfRounds={special ? special.rounds : app.rounds}
-      spAward={app.sp.award}
       isAuthed={app.auth.status === "authenticated"}
       getToken={app.auth.getToken}
       ownsLightning={app.store.owned?.includes(LIGHTNING) ?? false}
-      onGameEnd={app.sp.finish}
+      {...playedFor(app, special?.ticket)}
       onExitToLobby={app.onExitGame}
     />
   );
+}
+
+/** Who hears how the game ended, and what its result shows: coins, or a ticket's points. */
+function playedFor({ sp, bossTickets, shellLocale: { labels, locale } }: ScreenProps, ticket: StartedTicket | undefined): Partial<ComponentProps<typeof DominoPokerGame>> {
+  if (ticket === undefined) return { spAward: sp.award, onGameEnd: sp.finish };
+  return {
+    outcome: <TicketOutcome result={bossTickets.result} labels={labels} locale={locale} />,
+    exitWarning: shopTexts(locale)(ticket.lastStart ? "ticketLeaveLast" : "ticketLeaveFirst"),
+    onGameEnd: ({ placement }) => {
+      if (placement === 1 || placement === 2 || placement === 3 || placement === 4) bossTickets.finish(ticket.id, placement);
+    }
+  };
 }
 
 /**

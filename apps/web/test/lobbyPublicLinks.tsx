@@ -5,6 +5,7 @@ import { LobbyScreen } from "../components/LobbyScreen";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
 import type { UseCup } from "../lib/cup/useCup";
 import { useBossArena } from "../lib/boss/useBossArena";
+import { bossTickets } from "./boss/tickets";
 import { useCupArena } from "../lib/cup/useCupArena";
 import { getAppStrings, type Locale } from "../lib/i18n";
 import { usePlayerStore } from "../lib/store/usePlayerStore";
@@ -45,6 +46,8 @@ function Lobby({ locale }: { readonly locale: Locale }) {
       cup={NO_CUP}
       cupArena={cupArena}
       bossArena={useBossArena()}
+      bossTickets={bossTickets()}
+      onPlayBossTicket={() => undefined}
       cupTable={null}
       classic={null}
       tasksRefreshSignal={0}

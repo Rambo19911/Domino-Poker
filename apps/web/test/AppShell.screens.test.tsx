@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -36,6 +37,9 @@ const fake = vi.hoisted(() => ({
   tableIdentity: undefined as string | null | undefined,
   spStart: vi.fn(),
   spComplete: vi.fn(),
+  tickets: vi.fn(),
+  startTicket: vi.fn(),
+  finishTicket: vi.fn(),
   fetchOwned: vi.fn(),
   /** What the server says the others see on the account. */
   look: {} as { readonly frame?: string },
@@ -125,6 +129,8 @@ vi.mock("../lib/cup/table/useCupTable", () => ({
     return { screen: { kind: fake.table.kind }, state: { shown: fake.table.shown } };
   }
 }));
+vi.mock("../lib/boss/ticketApi", () => ({ apiBossTickets: fake.tickets, apiStartBossTicket: fake.startTicket, apiFinishBossTicket: fake.finishTicket }));
+vi.mock("../lib/profile/profileApi", () => ({ fetchOwnProfile: async () => ({ publicStats: true, showcase: null, earned: [] }) }));
 vi.mock("../lib/sp/spReward", () => ({ apiSpStart: fake.spStart, apiSpComplete: fake.spComplete }));
 /** An account that has never chosen what to wear, and whose choice is saved. */
 vi.mock("../lib/store/storeApi", () => ({
@@ -178,6 +184,7 @@ vi.mock("../components/LobbyScreen", () => ({
         <button type="button" onClick={() => call(props, "onStartMultiplayer")}>multiplayer</button>
         <button type="button" onClick={bossArena.enter}>boss arena</button>
         <button type="button" onClick={() => call(props, "onPlayWeeklyBoss", 30)}>weekly boss</button>
+        <button type="button" onClick={() => call(props, "onPlayBossTicket")}>ticket game</button>
         <button type="button" onClick={() => call(props, "onLocaleChange", "de")}>pick de</button>
         <button type="button" onClick={() => call(props, "onDifficultyChange", "epic")}>pick epic</button>
         <button type="button" onClick={() => call(props, "onRoundCountChange", 12)}>pick 12 rounds</button>
@@ -207,6 +214,7 @@ vi.mock("../components/DominoPokerGame", () => ({
         data-award={String(props.spAward)}
         data-behaviors={props.bossMatch === undefined ? "none" : JSON.stringify(BOSS_BEHAVIORS)}
         data-boss-match={JSON.stringify(props.bossMatch)}
+        data-exit-warning={String(props.exitWarning)}
         data-player={profile.displayName}
         data-title={String(profile.title)}
         data-avatar={String(profile.avatarUrl !== null)}
@@ -226,6 +234,7 @@ vi.mock("../components/DominoPokerGame", () => ({
           </button>
         ))}
         <button type="button" onClick={() => call(props, "onExitToLobby")}>back to lobby</button>
+        {props.outcome as ReactNode}
       </div>
     );
   }
@@ -314,6 +323,7 @@ beforeEach(() => {
   fake.table = { kind: "none", shown: null };
   fake.spStart.mockResolvedValue({ ok: true, data: { gameToken: "game-1" } });
   fake.spComplete.mockResolvedValue({ ok: true, data: { coinsAwarded: 50 } });
+  fake.tickets.mockResolvedValue({ ok: false, status: 404, error: "not_found" });
   fake.fetchOwned.mockResolvedValue({ ok: true, data: { owned: [] } });
   fake.register.mockResolvedValue({ ok: true, data: {} });
 });
@@ -509,6 +519,62 @@ describe("which screen the shell shows", () => {
     window.history.replaceState(null, "", "/#reset=");
     await mount();
     expect(shown().dataset.screen).toBe("lobby");
+  });
+});
+
+describe("a game on a boss ticket", () => {
+  const ID = "11111111-1111-4111-8111-111111111111";
+  const TICKET = { id: ID, tier: "obsidian", starts: 0 };
+  const started = (starts: number) => ({ ok: true, data: { ticket: { ...TICKET, status: "open", starts } } });
+  const inArena = async () => {
+    fake.tickets.mockResolvedValue({ ok: true, data: { open: TICKET, points: 0 } });
+    fake.startTicket.mockResolvedValueOnce(started(1)).mockResolvedValueOnce(started(2));
+    fake.finishTicket.mockResolvedValue({ ok: true, data: { status: "won", pointsAwarded: 5, points: 5 } });
+    const page = await mount(SIGNED_IN);
+    await press("boss arena");
+    return page;
+  };
+
+  it("begins when the server has counted the start: 20 rounds, against all three, and says what leaving costs", async () => {
+    await inArena();
+    let answer: (value: unknown) => void = () => undefined;
+    fake.startTicket.mockReset().mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await press("ticket game");
+    expect(shown().dataset.screen).toBe("lobby");
+    await act(async () => answer(started(1)));
+    await settle();
+    expect(shown().dataset).toMatchObject({ screen: "game", rounds: "20", difficulty: "epic", bossMatch: '{"kind":"obsidian"}', award: "undefined" });
+    expect(shown().dataset.exitWarning).toBe("You can start again with the same ticket, once.");
+    fake.startTicket.mockResolvedValueOnce(started(2));
+    await press("back to lobby");
+    expect(shown().dataset.bossArena).toBe("open");
+    await press("ticket game");
+    expect(shown().dataset.exitWarning).toBe("This is the ticket's last start. If you leave, the ticket is lost.");
+  });
+
+  it("goes past the rewards, the tasks and the statistics of ordinary games, and shows its points", async () => {
+    await inArena();
+    await press("ticket game");
+    await press("finish first");
+    expect(fake.finishTicket.mock.calls).toEqual([["token-1", { ticketId: ID, placement: 1 }]]);
+    expect(screen.getByText("+5 boss points")).toBeTruthy();
+    expect(fake.spStart).not.toHaveBeenCalled();
+    expect(fake.spComplete).not.toHaveBeenCalled();
+    expect(fake.applyBalance).not.toHaveBeenCalled();
+    await press("back to lobby");
+    expect(shown().dataset.tasksSignal).toBe("0");
+  });
+
+  it("does not take the place of a game the player has begun meanwhile", async () => {
+    await inArena();
+    let answer: (value: unknown) => void = () => undefined;
+    fake.startTicket.mockReset().mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await press("ticket game");
+    await press("play");
+    await act(async () => answer(started(1)));
+    await settle();
+    expect(shown().dataset).toMatchObject({ screen: "game", rounds: "7" });
+    expect(shown().dataset.bossMatch).toBeUndefined();
   });
 });
 

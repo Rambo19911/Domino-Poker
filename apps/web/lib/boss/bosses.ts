@@ -53,6 +53,13 @@ const ofEach = <T>(what: (boss: Boss) => T): readonly [T, T, T] => [what(BOSSES[
 
 /** By the seat: the player's own, seat 0, is there only to be counted. */
 export const BOSS_BEHAVIORS: SeatTuple<BotBehaviorChoice> = [{ objective: "inclusion" }, ...ofEach(({ behavior }) => behavior)];
+const ALL_ATTACK: SeatTuple<BotBehaviorChoice> = [{ objective: "inclusion" }, ...ofEach(() => ({ objective: "aggressiveVsHuman" }) as const)];
+
+/** How they play: each in its own way, but on an obsidian ticket all three attack. */
+export function bossBehaviors({ kind }: BossMatch): SeatTuple<BotBehaviorChoice> {
+  return kind === "obsidian" ? ALL_ATTACK : BOSS_BEHAVIORS;
+}
+
 export const BOSS_LOOKS: BotLooks = ofEach(({ look }) => look);
 export const BOSS_FACES = ofEach(({ id }) => bossFacePath(id));
 

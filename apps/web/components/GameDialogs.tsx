@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, type ReactNode } from "react";
 import { calculateRoundScore, getStandings, getWinner } from "@domino-poker/core";
 import type { DominoTile, GameState } from "@domino-poker/core";
 import type { AppStrings } from "../lib/i18n";
@@ -178,6 +178,7 @@ export function GameEndDialog({
   audio,
   labels,
   spAward,
+  outcome,
   review,
   onClose
 }: {
@@ -188,6 +189,8 @@ export function GameEndDialog({
   readonly labels: AppStrings;
   /** Fāze 2: SP balvā nopelnītās monētas (vai `null`); rāda "+N", ja > 0. */
   readonly spAward?: number | null;
+  /** What a game that is not played for coins brought, in their place. */
+  readonly outcome?: ReactNode;
   readonly review?: ResultReview;
   readonly onClose: () => void;
 }) {
@@ -220,6 +223,7 @@ export function GameEndDialog({
           <span className="gameEndRewardValue">+{numberFor(labels, spAward)}</span>
         </div>
       ) : null}
+      {outcome}
       <dl className="finalScores">
         {ranked.map((player, index) => {
           const seat = gameState.players.indexOf(player);
@@ -241,11 +245,14 @@ export function GameEndDialog({
 export function ExitDialog({
   audio,
   labels,
+  warning,
   onCancel,
   onExit
 }: {
   readonly audio: AudioSettings;
   readonly labels: AppStrings;
+  /** What else is lost with the game. */
+  readonly warning?: ReactNode;
   readonly onCancel: () => void;
   readonly onExit: () => void;
 }) {
@@ -264,6 +271,7 @@ export function ExitDialog({
       <div className="exitContent">
         <p>{labels.exitGameConfirm}</p>
         <p className="negative">{labels.exitGameLoseWarning}</p>
+        {warning === undefined ? null : <p>{warning}</p>}
       </div>
       <div className="dialogActions">
         <button

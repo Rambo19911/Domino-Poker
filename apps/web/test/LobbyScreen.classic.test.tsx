@@ -8,6 +8,7 @@ import { CLASSIC_EMBLEM_SRC } from "../components/classic/ClassicTable";
 import { COIN_EDGE_MS } from "../components/classic/hub/useCoinTurn";
 import { classicTexts } from "../lib/classic/texts";
 import { useBossArena } from "../lib/boss/useBossArena";
+import { bossTickets } from "./boss/tickets";
 import { useCupArena } from "../lib/cup/useCupArena";
 import type { UseCup } from "../lib/cup/useCup";
 import { getAppStrings } from "../lib/i18n";
@@ -91,6 +92,8 @@ function Lobby({ classic, status = "anonymous" }: { readonly classic: LobbyClass
       cup={NO_CUP}
       cupArena={cupArena}
       bossArena={useBossArena()}
+      bossTickets={bossTickets()}
+      onPlayBossTicket={() => undefined}
       cupTable={null}
       classic={classic}
       tasksRefreshSignal={0}

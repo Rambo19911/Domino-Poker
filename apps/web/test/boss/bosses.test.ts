@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { getStoreItem, publicLoadoutSchema, vaultLevels } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { BOSS_BEHAVIORS, BOSS_FACES, BOSS_LOOKS, bossNames } from "../../lib/boss/bosses";
+import { BOSS_BEHAVIORS, bossBehaviors, BOSS_FACES, BOSS_LOOKS, bossNames } from "../../lib/boss/bosses";
 import { locales } from "../../lib/i18n";
 import { shopMessagesOf } from "../../lib/store/texts";
 
@@ -12,6 +12,11 @@ import { shopMessagesOf } from "../../lib/store/texts";
 
 it("each plays its own way, and only against the player at seat 0", () => {
   expect(BOSS_BEHAVIORS.map(({ objective }) => objective)).toEqual(["inclusion", "inclusion", "denyHuman", "aggressiveVsHuman"]);
+  for (const kind of ["weekly", "silver"] as const) expect(bossBehaviors({ kind })).toEqual(BOSS_BEHAVIORS);
+});
+
+it("all three attack in a game on an obsidian ticket", () => {
+  expect(bossBehaviors({ kind: "obsidian" }).map(({ objective }) => objective)).toEqual(["inclusion", "aggressiveVsHuman", "aggressiveVsHuman", "aggressiveVsHuman"]);
 });
 
 describe("what they wear", () => {

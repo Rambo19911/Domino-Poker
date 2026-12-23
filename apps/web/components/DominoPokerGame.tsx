@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   completeTrick,
   getInvalidMoveReason as getCoreInvalidMoveReason,
@@ -16,7 +16,7 @@ import {
 import type { DominoTile, GameState, InvalidMoveReason } from "@domino-poker/core";
 import { hintsPerRound, pauseAfterStrike, type PublicLoadout } from "@domino-poker/shared";
 import { decideBid as botDecideBid, decideMove as botDecideMove } from "../lib/bot/botBridge";
-import { BOSS_BEHAVIORS, BOSS_FACES, BOSS_LOOKS, BOSS_SLAMS_FROM, bossNames, type BossMatch } from "../lib/boss/bosses";
+import { bossBehaviors, BOSS_FACES, BOSS_LOOKS, BOSS_SLAMS_FROM, bossNames, type BossMatch } from "../lib/boss/bosses";
 import { useBossGameBack } from "../lib/boss/useBossArena";
 import type { BotDifficulty } from "../lib/bot/difficulty";
 import { resolveAiMove, tryAdvance, type SimpleMove } from "../lib/bot/liveness";
@@ -84,6 +84,8 @@ export function DominoPokerGame({
   audio,
   difficulty,
   bossMatch,
+  outcome,
+  exitWarning,
   humanProfile,
   labels,
   numberOfRounds,
@@ -99,6 +101,10 @@ export function DominoPokerGame({
   readonly difficulty: BotDifficulty;
   /** Against the three bosses, each in its own way. Missing: a plain game, whose bots all play for their own bids. */
   readonly bossMatch?: BossMatch;
+  /** What the game brought where it is not played for coins: shown with its result. */
+  readonly outcome?: ReactNode;
+  /** What else is lost by leaving before the end. With it, closing the page asks first too. */
+  readonly exitWarning?: string | undefined;
   readonly humanProfile: {
     readonly avatarUrl: string | null;
     readonly displayName: string;
@@ -128,7 +134,7 @@ export function DominoPokerGame({
   );
   const faces: SeatFaces = [humanProfile.avatarUrl, ...(isBossGame ? BOSS_FACES : NO_FACES)];
   const botNames = useMemo(() => (isBossGame ? bossNames(labels.localeCode) : undefined), [isBossGame, labels.localeCode]);
-  const behaviors = isBossGame ? BOSS_BEHAVIORS : undefined;
+  const behaviors = bossMatch === undefined ? undefined : bossBehaviors(bossMatch);
   const humanPlayerName = humanProfile.displayName.trim() || labels.you;
   const [table, setTable] = useState(() => startSpTable({ numberOfRounds, playerName: humanPlayerName }, ownsLightning, botNames));
   const { game: gameState, hasJustStruck } = table;
@@ -545,6 +551,7 @@ export function DominoPokerGame({
     setShowExitDialog(true);
     return "stay";
   });
+  useCloseWarning(exitWarning !== undefined && gameState.phase !== "gameEnd");
 
   return (
     <main className="gameShell spRoomBg">
@@ -721,6 +728,7 @@ export function DominoPokerGame({
             audio={audio}
             labels={labels}
             spAward={spAward ?? null}
+            outcome={outcome}
             onClose={returnToLobby}
             review={endedReview === null ? undefined : { source: { from: "table", review: endedReview }, owned, getToken: getToken ?? NO_TOKEN }}
           />
@@ -731,12 +739,23 @@ export function DominoPokerGame({
         <ExitDialog
           audio={audio}
           labels={labels}
+          warning={exitWarning}
           onCancel={() => setShowExitDialog(false)}
           onExit={returnToLobby}
         />
       </Presence>
     </main>
   );
+}
+
+/** While something would be lost with the game, closing or reloading the page asks first. */
+function useCloseWarning(active: boolean): void {
+  useEffect(() => {
+    if (!active) return undefined;
+    const warn = (event: BeforeUnloadEvent): void => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [active]);
 }
 
 function GameTable({

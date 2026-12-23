@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BossArena } from "../../components/boss/BossArena";
 import { bossArenaView, type ArenaViewer } from "../../lib/boss/bossArena";
+import type { BossTickets } from "../../lib/boss/useBossTickets";
 import { getAppStrings, locales, type Locale } from "../../lib/i18n";
 import type { WeeklyClaimView } from "../../lib/weekly/weeklyApi";
+import { bossTickets } from "./tickets";
 import { weeklyTasks, type TaskChanges } from "./weeklyTasks";
 
 /** The Boss Arena as each player meets it: who the bosses are, the two challenges, and the one thing to do with each. */
@@ -13,28 +15,39 @@ import { weeklyTasks, type TaskChanges } from "./weeklyTasks";
 const NOW = Date.parse("2026-12-22T10:00:00Z");
 const RESET_AT = NOW + (4 * 86_400 + 6 * 3_600 + 12 * 60 + 40) * 1_000;
 const audio = { play: vi.fn() };
-const calls = { claim: vi.fn(), play: vi.fn(), close: vi.fn(), login: vi.fn(), balance: vi.fn() };
+const calls = { claim: vi.fn(), play: vi.fn(), close: vi.fn(), login: vi.fn(), balance: vi.fn(), playTicket: vi.fn() };
 
-function open({ viewer = "account", tasks = {}, locale = "en" }: { viewer?: ArenaViewer; tasks?: TaskChanges; locale?: Locale } = {}) {
+interface Shown {
+  readonly viewer?: ArenaViewer;
+  readonly tasks?: TaskChanges;
+  readonly locale?: Locale;
+  readonly tickets?: Partial<BossTickets>;
+  readonly coins?: number | null;
+}
+
+const arena = ({ viewer = "account", tasks = {}, locale = "en", tickets = {}, coins = 1_000 }: Shown) => {
   const account = viewer === "account";
-  render(
+  return (
     <BossArena
       audio={audio}
       labels={getAppStrings(locale)}
       locale={locale}
       view={bossArenaView(viewer, account ? weeklyTasks(tasks) : null)}
       viewer={viewer}
-      balance={account ? 1_000 : null}
+      balance={account ? coins : null}
       resetAt={account ? RESET_AT : null}
+      tickets={bossTickets(tickets)}
       origin={{ branch: null, wheel: null }}
       claim={calls.claim}
       onPlay={calls.play}
+      onPlayTicket={calls.playTicket}
       onBalanceChange={calls.balance}
       onLogin={calls.login}
       onClose={calls.close}
     />
   );
-}
+};
+const open = (shown: Shown = {}) => render(arena(shown));
 
 /** A challenge by the rounds it is played over. */
 const challenge = (rounds: number): HTMLElement => {
@@ -155,6 +168,157 @@ describe("the reward", () => {
   });
 });
 
+describe("the tickets", () => {
+  const ready = (starts: number | null, points = 4, tier: "silver" | "obsidian" = "silver"): Partial<BossTickets> => ({
+    list: { kind: "ready", open: starts === null ? null : { id: "t1", tier, starts }, points }
+  });
+  const RICH = 200_000;
+  const ticket = (name: "Silver" | "Obsidian"): HTMLElement => screen.getByRole("heading", { name: `${name} ticket` }).closest("li")!;
+  const buttonOf = (name: "Silver" | "Obsidian") => within(ticket(name)).getByRole("button") as HTMLButtonElement;
+  const dialog = () => screen.queryByRole("dialog");
+
+  it("are not there on a server without them, nor before it has answered", () => {
+    for (const kind of ["absent", "unknown"] as const) {
+      open({ tickets: { list: { kind } } });
+      expect(screen.queryByText("Tickets")).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("say what each costs, how long its game is, who attacks, what it can bring, and that no coins come back", () => {
+    open({ tickets: ready(null), coins: RICH });
+    expect(screen.getByText("For glory: trophies and titles, no coins")).toBeTruthy();
+    expect(ticket("Silver").textContent).toContain("20 rounds. Come first for 1 point.");
+    expect(buttonOf("Silver").textContent).toContain("25,000");
+    expect(ticket("Obsidian").textContent).toContain("20 rounds, all three attack you. Come first for 5 points.");
+    expect(buttonOf("Obsidian").textContent).toContain("100,000");
+  });
+
+  it.each([[0, "0 boss points", "Next at 1: “Boss Challenger”"], [1, "1 boss point", "Next at 10: “Boss Hunter”"], [10, "10 boss points", "Next at 50: “Boss Slayer”"], [50, "50 boss points", null]])(
+    "%i points are shown with the way to the next title", (points, label, next) => {
+      open({ tickets: ready(null, points) });
+      expect(screen.getByText(label)).toBeTruthy();
+      if (next === null) expect(screen.queryByText(/^Next at/u)).toBeNull();
+      else expect(screen.getByText(next)).toBeTruthy();
+    }
+  );
+
+  it("are bought only after the price and the balance after it were shown", async () => {
+    const buy = vi.fn(async () => true);
+    open({ tickets: { ...ready(null), buy }, coins: RICH });
+    fireEvent.click(buttonOf("Obsidian"));
+    expect(buy).not.toHaveBeenCalled();
+    const asked = dialog()!;
+    expect(asked.textContent).toContain("Obsidian ticket");
+    expect(asked.textContent).toMatch(/Price100,000/u);
+    expect(asked.textContent).toMatch(/Your balance after100,000/u);
+    expect(asked.textContent).toContain("A win brings boss points, never coins.");
+    expect(asked.textContent).toContain("Purchases can't be refunded.");
+    await act(async () => fireEvent.click(within(asked).getByRole("button", { name: "Confirm · 100,000" })));
+    expect(buy.mock.calls).toEqual([["obsidian"]]);
+    expect(audio.play).toHaveBeenCalledWith("coinClaim");
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(dialog()).toBeNull();
+  });
+
+  it("are not bought by the second click of a double click, by a held key, or by Cancel", () => {
+    const buy = vi.fn(async () => true);
+    open({ tickets: { ...ready(null), buy }, coins: RICH });
+    fireEvent.click(buttonOf("Silver"));
+    const confirm = within(dialog()!).getByRole("button", { name: "Confirm · 25,000" });
+    fireEvent.click(confirm, { detail: 2 });
+    expect(fireEvent.keyDown(confirm, { key: "Enter", repeat: true })).toBe(false);
+    fireEvent.click(within(dialog()!).getByRole("button", { name: "Cancel" }));
+    expect(buy).not.toHaveBeenCalled();
+  });
+
+  it("say how many coins are missing, and cannot be pressed without them", () => {
+    open({ tickets: ready(null), coins: 20_000 });
+    expect(ticket("Silver").textContent).toContain("You need 5,000 more");
+    expect(ticket("Obsidian").textContent).toContain("You need 80,000 more");
+    expect([buttonOf("Silver").disabled, buttonOf("Obsidian").disabled]).toEqual([true, true]);
+  });
+
+  it("bought and not played yet: Play in place of the price, and the other one waits", () => {
+    open({ tickets: ready(0), coins: RICH });
+    expect(ticket("Silver").textContent).toContain("Paid. You can start its game twice.");
+    expect(buttonOf("Silver").textContent).toBe("Play");
+    expect(ticket("Obsidian").textContent).toContain("Play your open ticket first.");
+    expect(buttonOf("Obsidian").disabled).toBe(true);
+    fireEvent.click(buttonOf("Silver"));
+    expect(calls.playTicket).toHaveBeenCalledTimes(1);
+  });
+
+  it("left once: Continue, with what one more leaving costs", () => {
+    open({ tickets: ready(1), coins: RICH });
+    expect(buttonOf("Silver").textContent).toBe("Continue");
+    expect(ticket("Silver").textContent).toContain("One start left: a new game from round 1. If you leave again, the ticket is used up.");
+  });
+
+  it("left twice: used up, sold again, and the purchase says that it closes the old one", () => {
+    open({ tickets: ready(2), coins: RICH });
+    expect(ticket("Silver").textContent).toContain("This ticket is used up. Buying a new one closes it.");
+    expect(ticket("Obsidian").textContent).not.toContain("used up");
+    fireEvent.click(buttonOf("Obsidian"));
+    expect(dialog()!.textContent).toContain("Your used-up ticket is closed.");
+  });
+
+  it("lead a guest to signing in, and count nothing", () => {
+    open({ viewer: "guest", tickets: { list: { kind: "guest" } } });
+    fireEvent.click(buttonOf("Silver"));
+    fireEvent.click(screen.getByRole("button", { name: "Create a free account to buy" }));
+    expect(calls.login).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/boss point/u)).toBeNull();
+    expect(dialog()).toBeNull();
+  });
+
+  it("sell and start nothing while a result is on its way to the server", () => {
+    open({ tickets: { ...ready(2), pending: true, result: { kind: "sending" } }, coins: RICH });
+    expect(screen.getByText("Your result is saved. It is sent as soon as there is a connection.")).toBeTruthy();
+    expect([buttonOf("Silver").disabled, buttonOf("Obsidian").disabled]).toEqual([true, true]);
+    expect(ticket("Silver").textContent).not.toContain("used up");
+  });
+
+  it("let no other game begin while theirs is about to", () => {
+    open({ tickets: { ...ready(1), busy: "start" }, coins: RICH });
+    expect(buttonOf("Silver").disabled).toBe(true);
+    for (const rounds of [30, 50]) expect((within(challenge(rounds)).getByRole("button") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("that did not load say so, and can be asked for again", () => {
+    const load = vi.fn(async () => undefined);
+    open({ tickets: { list: { kind: "failed" }, load } });
+    expect(screen.getByRole("alert").textContent).toBe("The tickets didn't load.");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["noAnswer", "No answer from the server. Try again: nothing is paid for or used up twice."],
+    ["notStarted", "The game didn't start, and no start was used up. Try again."],
+    ["alreadyOpen", "You already have an open ticket."],
+    ["signedOut", "Your session has ended. Log in again."],
+    ["limited", "Too many attempts. Please wait and try again."],
+    ["other", "Something went wrong. Please try again."]
+  ] as const)("refused (%s) say why", (problem, words) => {
+    open({ tickets: { ...ready(null), problem } });
+    expect(screen.getByRole("alert").textContent).toBe(words);
+  });
+
+  it.each([
+    [{ kind: "won", awarded: 1, points: 1, trophy: true }, ["+1 boss point", "New trophy: “Boss Slayer”", "New title: “Boss Challenger”"]],
+    [{ kind: "won", awarded: 5, points: 12, trophy: false }, ["+5 boss points", "New title: “Boss Hunter”"]],
+    [{ kind: "won", awarded: 5, points: 20, trophy: false }, ["+5 boss points"]],
+    [{ kind: "noPoints" }, ["No points this time"]],
+    [{ kind: "notCounted" }, ["This ticket had already ended, so this game didn't count."]]
+  ] as const)("tell what the last game brought: %o", (result, lines) => {
+    open({ tickets: { ...ready(null), result } });
+    const said = screen.getByRole("status");
+    expect([...said.children].map((line) => line.textContent?.trim())).toEqual(lines);
+    expect(said.textContent).not.toMatch(/coin/iu);
+  });
+});
+
 describe("the ways out of the arena", () => {
   it("closes on Escape and by the wheel", () => {
     open();
@@ -186,6 +350,6 @@ it("names no week in English", () => {
 });
 
 it.each(locales.map(({ code }) => code))("has every text filled in %s", (code) => {
-  open({ locale: code });
+  open({ locale: code, tickets: { list: { kind: "ready", open: { id: "t1", tier: "silver", starts: 1 }, points: 4 }, result: { kind: "won", awarded: 1, points: 1, trophy: true } } });
   expect(document.body.textContent).not.toMatch(/[{}]|undefined/u);
 });

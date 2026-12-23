@@ -6,6 +6,7 @@ import { ARENA_EMBLEM_SRC, ARENA_NAME } from "../../lib/boss/bossArt";
 import type { ArenaViewer, BossArenaView, BossChallenge } from "../../lib/boss/bossArena";
 import { BOSSES } from "../../lib/boss/bosses";
 import { cupTexts } from "../../lib/cup/texts";
+import type { BossTickets as Tickets } from "../../lib/boss/useBossTickets";
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { artPath } from "../../lib/store/shopArt";
 import { shopTexts, type ShopTexts } from "../../lib/store/texts";
@@ -20,6 +21,7 @@ import type { ArenaOrigin } from "../cup/CupArena";
 import { Button } from "../ui/Button";
 import { PresenceContext } from "../usePresence";
 import { WheelDock } from "../WheelDock";
+import { BossTickets } from "./BossTickets";
 import { layerOrigin, useLayerEscape, useTopBarReserve } from "./arenaLayer";
 
 /** A game this long is the long one. */
@@ -38,10 +40,13 @@ interface ArenaProps {
   readonly balance: number | null;
   /** When the next challenges come, by the device's clock; null while it is not known. */
   readonly resetAt: number | null;
+  readonly tickets: Tickets;
   readonly origin: ArenaOrigin;
   readonly claim: (taskId: string) => Promise<WeeklyClaimView | null>;
   /** Starts a game against the bosses of this many rounds. */
   readonly onPlay: (rounds: number) => void;
+  /** Starts the game of the open ticket. */
+  readonly onPlayTicket: () => void;
   readonly onBalanceChange: (balance: number) => void;
   readonly onLogin: () => void;
   readonly onClose: () => void;
@@ -50,9 +55,9 @@ interface ArenaProps {
 /**
  * The Boss Arena: its own layer over the lobby, as the cup's is (its look is the
  * cup's `.cupArena`). Who the bosses are, and the challenges against them: play,
- * and take the reward. The lobby's wheel docks into its corner and leads back.
+ * and take the reward; and the tickets, played for points. The lobby's wheel docks into its corner and leads back.
  */
-export function BossArena({ audio, labels: t, locale, view, viewer, balance, resetAt, origin, claim, onPlay, onBalanceChange, onLogin, onClose }: ArenaProps) {
+export function BossArena({ audio, labels: t, locale, view, viewer, balance, resetAt, tickets, origin, claim, onPlay, onPlayTicket, onBalanceChange, onLogin, onClose }: ArenaProps) {
   const presence = useContext(PresenceContext);
   const text = useMemo(() => shopTexts(locale), [locale]);
   const layer = useMemo(() => cupTexts(locale), [locale]);
@@ -118,6 +123,7 @@ export function BossArena({ audio, labels: t, locale, view, viewer, balance, res
                       labels={t}
                       text={text}
                       claiming={reward.claiming === challenge.id}
+                      waiting={tickets.busy === "start"}
                       onPlay={() => onPlay(challenge.rounds)}
                       onClaim={() => void reward.run(challenge.id, claim)}
                     />
@@ -130,6 +136,7 @@ export function BossArena({ audio, labels: t, locale, view, viewer, balance, res
                   {text("arenaSignIn")}
                 </Button>
               ) : null}
+              <BossTickets tickets={tickets} balance={balance} audio={audio} labels={t} locale={locale} onPlay={onPlayTicket} onLogin={onLogin} />
             </div>
           </div>
         </div>
@@ -157,6 +164,7 @@ function ChallengeAction({
   labels: t,
   text,
   claiming,
+  waiting,
   onPlay,
   onClaim
 }: {
@@ -164,6 +172,8 @@ function ChallengeAction({
   readonly labels: AppStrings;
   readonly text: ShopTexts;
   readonly claiming: boolean;
+  /** The game of a ticket is about to begin: no other may begin in its place. */
+  readonly waiting: boolean;
   readonly onPlay: () => void;
   readonly onClaim: () => void;
 }) {
@@ -178,7 +188,7 @@ function ChallengeAction({
     );
   }
   return (
-    <Button className="cupAction bossAction" variant="secondary" onClick={onPlay} {...about}>
+    <Button className="cupAction bossAction" variant="secondary" disabled={waiting} onClick={onPlay} {...about}>
       {t.weeklyPlay}
     </Button>
   );

@@ -119,7 +119,7 @@ export function ItemOffer({ labels: t, locale, kind, item, state, buying, proble
 }
 
 /** One button takes the place of another as the state changes: the second click of a double click is not meant for it. */
-function firstClick(action: () => void): (event: MouseEvent) => void {
+export function firstClick(action: () => void): (event: MouseEvent) => void {
   return (event) => {
     if (event.detail <= 1) action();
   };
@@ -143,7 +143,7 @@ function useRested(id: string | undefined): boolean {
 }
 
 /** A key held down presses its button again and again: only the first time counts. */
-function firstPress(event: KeyboardEvent): void {
+export function firstPress(event: KeyboardEvent): void {
   if (event.repeat && event.key === "Enter") event.preventDefault();
 }
 

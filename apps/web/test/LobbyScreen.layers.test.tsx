@@ -12,6 +12,7 @@ import { useAudioSettings } from "../lib/useAudioSettings";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
 import { WhatsNewContext } from "../lib/update/UpdateContext";
 import { useBossArena } from "../lib/boss/useBossArena";
+import { bossTickets } from "./boss/tickets";
 import { viewOf, type ViewInput } from "./cup/views";
 
 /**
@@ -139,6 +140,8 @@ function Lobby({ status = "authenticated", withUser = true, cup = null }: Setup)
       cup={cupOf(cup)}
       cupArena={cupArena}
       bossArena={useBossArena()}
+      bossTickets={bossTickets()}
+      onPlayBossTicket={() => undefined}
       cupTable={null}
       classic={null}
       tasksRefreshSignal={0}

@@ -13,6 +13,7 @@ import { safetyMove } from "../../lib/bot/liveness";
 import { getAppStrings, type Locale } from "../../lib/i18n";
 import { setUniformTiles } from "../../lib/uniformTiles";
 import type { AudioSettings } from "../../lib/useAudioSettings";
+import type { BossMatch } from "../../lib/boss/bosses";
 
 const phone = vi.hoisted(() => ({ portrait: false }));
 vi.mock("../../lib/mobileStage", async (original) => ({
@@ -37,11 +38,12 @@ const FACES = ["architect", "warden", "raider"].map((name) => `/assets/shop/boss
 const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
 const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 const leave = vi.fn();
-const game = ({ boss = true, locale = "en", avatarUrl = "/me.svg" }: { boss?: boolean; locale?: Locale; avatarUrl?: string | null } = {}) => (
+const game = ({ boss = true, kind = "weekly", exitWarning, locale = "en", avatarUrl = "/me.svg" }: { boss?: boolean; kind?: BossMatch["kind"]; exitWarning?: string; locale?: Locale; avatarUrl?: string | null } = {}) => (
   <DominoPokerGame
     audio={audio}
     difficulty="epic"
-    {...(boss ? { bossMatch: { kind: "weekly" } as const } : {})}
+    {...(boss ? { bossMatch: { kind } } : {})}
+    {...(exitWarning === undefined ? {} : { exitWarning, outcome: <p className="testOutcome">+5 boss points</p> })}
     humanProfile={{ avatarUrl, displayName: "Tester", title: null }}
     labels={getAppStrings(locale)}
     numberOfRounds={2}
@@ -209,6 +211,30 @@ describe("the browser's Back", () => {
     back();
     expect(all(EXIT)).toEqual([]);
     expect(forward).not.toHaveBeenCalled();
+  });
+});
+
+describe("a game on a ticket", () => {
+  /** Whether the browser asks before the page goes. */
+  const asksToClose = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
+  it("on an obsidian one all three attack, leaving says what it costs until the end, and the result says what it brought", async () => {
+    render(game({ kind: "obsidian", exitWarning: "The ticket is lost." }));
+    expect(asksToClose()).toBe(true);
+    act(() => all(".exitButton")[0]!.click());
+    expect(all(".exitDialog")[0]!.textContent).toContain("The ticket is lost.");
+    act(() => all(".exitDialog button").find((button) => button.textContent === getAppStrings("en").cancel)!.click());
+    await playUntil(() => all(".finalScores").length > 0);
+    expect([...asked].sort()).toEqual([1, 2, 3].map((seat) => [seat, "aggressiveVsHuman"]));
+    expect(all(".summaryDialog .testOutcome")).toHaveLength(1);
+    expect(asksToClose()).toBe(false);
+  }, 30_000);
+
+  it("no other game asks before its page is closed", () => {
+    render(game());
+    expect(asksToClose()).toBe(false);
+    act(() => all(".exitButton")[0]!.click());
+    expect(all(".exitContent p")).toHaveLength(2);
   });
 });
 

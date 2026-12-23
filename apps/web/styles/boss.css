@@ -423,6 +423,143 @@
   font-weight: 500;
 }
 
+/* ── The tickets: a game for points, bought with coins ───────────────────── */
+.bossTicket {
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  gap: 14px;
+}
+
+.bossTicket > img {
+  width: 96px;
+  height: 96px;
+}
+
+/* The one that is the player's now. */
+.bossTicket[data-status="open"] {
+  border-color: rgb(var(--primary-rgb) / 0.7);
+  background: rgb(var(--primary-rgb) / 0.08);
+}
+
+.bossChallenge .bossTicketNote {
+  color: var(--text-primary);
+}
+
+.bossTicket .bossClaim > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.bossTicket .bossClaim img {
+  width: 18px;
+  height: 18px;
+}
+
+/* A price that cannot be paid now is still to be read. */
+.uiButton.cupAction.bossClaim:disabled:not([aria-busy]) {
+  border-color: rgb(var(--text-primary-rgb) / 0.2);
+  background: rgb(var(--text-primary-rgb) / 0.07);
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+.bossFailed {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.bossFailed .dailyError {
+  margin: 0;
+}
+
+.bossPoints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: 12px;
+  padding: 14px 18px 16px;
+  border: 1px solid rgb(var(--border-rgb) / 0.9);
+  border-radius: var(--radius-lg);
+  background: rgb(var(--text-primary-rgb) / 0.05);
+  font-size: 16px;
+}
+
+.bossPoints > span {
+  color: var(--text-secondary);
+  font-size: 15px;
+}
+
+.bossPoints .dailyProgressTrack {
+  flex: 1 0 100%;
+  margin-top: 4px;
+}
+
+/* Points are not coins, and do not have their colour. */
+.bossPoints .dailyProgressFill {
+  background: var(--primary);
+}
+
+.bossConfirmTitle > img {
+  width: 56px;
+  height: 56px;
+  margin-block: -6px;
+}
+
+/* A phone held sideways: the whole question and both answers on the screen. */
+@media (max-height: 480px) and (min-width: 561px) {
+  .alertDialog.bossConfirm {
+    width: min(640px, 100%);
+    max-height: calc(100dvh - var(--app-top) - 16px);
+    padding: 12px 18px;
+    overflow: auto;
+  }
+
+  .bossConfirm .cupConfirmSums {
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 12px;
+    padding: 10px 14px;
+  }
+
+  .bossConfirm .cupConfirmTerms {
+    gap: 6px;
+  }
+
+  .bossConfirm .dialogActions {
+    margin-top: 10px;
+  }
+}
+
+/* What a game on a ticket brought, with its result and in the arena after it. */
+.bossOutcome:not(:empty) {
+  margin: 12px 0;
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.bossOutcome p {
+  margin: 4px 0;
+}
+
+.bossNews {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--coin);
+}
+
+.bossNews img {
+  width: 44px;
+  height: 44px;
+}
+
 @media (max-width: 1100px) {
   .bossCard {
     flex-direction: column;
@@ -523,5 +660,27 @@
 
   .bossProgress {
     max-width: none;
+  }
+
+  .bossTicket {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+
+  .bossTicket > img {
+    width: 72px;
+    height: 72px;
+  }
+
+  .bossTicket .bossChallengeWords {
+    grid-column: 2;
+  }
+
+  .bossTicket .bossAction {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+
+  .bossPoints {
+    padding: 12px 14px 14px;
   }
 }

@@ -14,6 +14,7 @@ import { CompactLobbyPanel, LobbyWheel, type LobbyBranch, type WheelDial } from 
 import { bossArenaView, type ArenaViewer } from "../lib/boss/bossArena";
 import { ARENA_NAME } from "../lib/boss/bossArt";
 import type { BossArenaState } from "../lib/boss/useBossArena";
+import type { BossTickets } from "../lib/boss/useBossTickets";
 import type { CupArenaState } from "../lib/cup/useCupArena";
 import type { CupTableApi } from "../lib/cup/table/useCupTable";
 import { BossArena } from "./boss/BossArena";
@@ -112,6 +113,7 @@ export function LobbyScreen({
   cupArena,
   cupTable,
   bossArena,
+  bossTickets,
   classic,
   tasksRefreshSignal,
   selectedRoundCount,
@@ -121,6 +123,7 @@ export function LobbyScreen({
   onStartSinglePlayer,
   onStartMultiplayer,
   onPlayWeeklyBoss,
+  onPlayBossTicket,
   onLocaleChange
 }: {
   readonly audio: AudioSettings;
@@ -136,6 +139,7 @@ export function LobbyScreen({
   readonly cupTable: CupTableApi | null;
   /** Whether the Boss Arena is open, and the two ways to change that. */
   readonly bossArena: BossArenaState;
+  readonly bossTickets: BossTickets;
   /** Classic Domino in the lobby. `null` without its switch: nothing of it is drawn or asked for. */
   readonly classic: LobbyClassic | null;
   /** Palielinās pēc katras SP spēles pabeigšanas → dienas + nedēļas uzdevumu progress atsvaidzinās. */
@@ -148,6 +152,8 @@ export function LobbyScreen({
   readonly onStartMultiplayer: () => void;
   /** Palaiž nedēļas boss uzdevuma speciālo istabu ar doto raundu skaitu (30/50). */
   readonly onPlayWeeklyBoss: (rounds: number) => void;
+  /** Starts the game of the open boss ticket. */
+  readonly onPlayBossTicket: () => void;
   readonly onLocaleChange: (locale: Locale) => void;
 }) {
   const [dialog, setDialog] = useState<LobbyDialog | null>(null);
@@ -385,9 +391,11 @@ export function LobbyScreen({
             viewer={arenaViewer(auth.status)}
             balance={auth.balance}
             resetAt={weekly.resetAt}
+            tickets={bossTickets}
             origin={bossLayer.origin}
             claim={weekly.claim}
             onPlay={onPlayWeeklyBoss}
+            onPlayTicket={onPlayBossTicket}
             onBalanceChange={auth.applyBalance}
             onLogin={openAuth}
             onClose={bossArena.leave}
