@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { ClassicRulesDialog } from "../components/classic/ClassicRulesDialog";
 import { RulesDialog } from "../components/RulesDialog";
 import { MpLobbyDialogs } from "../components/mp/MpLobbyDialogs";
 import type { AppStrings } from "../lib/i18n";
@@ -35,6 +36,12 @@ const LIGHTNING_RULE = {
 
 it.each([["en", en], ["lv", lv]] as const)("the rules tell of Lightning, against the computer: %s", (locale, labels) => {
   render(<RulesDialog audio={audio} labels={labels} onClose={() => {}} />);
+  expect(screen.getByRole("heading", { name: "Lightning" })).toBeTruthy();
+  expect(screen.getByText((text) => text.startsWith(LIGHTNING_RULE[locale]))).toBeTruthy();
+});
+
+it.each([["en", en], ["lv", lv]] as const)("the rules of Classic Domino tell of it too: %s", (locale, labels) => {
+  render(<ClassicRulesDialog audio={audio} labels={labels} locale={locale} onClose={() => {}} />);
   expect(screen.getByRole("heading", { name: "Lightning" })).toBeTruthy();
   expect(screen.getByText((text) => text.startsWith(LIGHTNING_RULE[locale]))).toBeTruthy();
 });

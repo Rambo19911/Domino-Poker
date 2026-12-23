@@ -426,7 +426,7 @@ async function watchLights(page: Page): Promise<() => Promise<string[]>> {
     const seen: string[] = ((window as unknown as { lights: string[] }).lights = []);
     for (const type of ["animationstart", "animationend", "animationcancel"] as const) {
       document.addEventListener(type, ({ animationName, target }) => {
-        if (animationName === "vaultShimmer") seen.push(`${type} ${[...(target as Element).querySelectorAll(".tileHalf")].map((half) => half.querySelectorAll(".pip").length).join("-")}`);
+        if (animationName === "vaultShimmer") seen.push(`${type} ${[...(target as Element).querySelectorAll(".tileHalf, .classicHalf")].map((half) => half.querySelectorAll(".pip, i.on").length).join("-")}`);
       });
     }
   });
@@ -456,12 +456,11 @@ test.describe("a relic that is played", () => {
       test.skip(!CLASSIC_RUN, CLASSIC_RUN_NOTE);
       const grow = await openClassic(page, { width, height }, 27, NAMES.map(() => ({ vault: RELIC })));
       expect((await lit(page)).length).toBeLessThanOrEqual(1);
-      await page.waitForTimeout(1_000);
-      expect(await lit(page)).toEqual([]);
+      await expect.poll(() => lit(page)).toEqual([]);
+      const lights = await watchLights(page);
       grow(28);
       const { left, right } = fullLine()[27]!;
-      await expect.poll(() => lit(page), { intervals: [20] }).toEqual([`${left}-${right}`]);
-      await page.waitForTimeout(1_000);
+      await expect.poll(lights).toEqual([`animationstart ${left}-${right}`, `animationend ${left}-${right}`]);
       expect(await lit(page)).toEqual([]);
     });
   }

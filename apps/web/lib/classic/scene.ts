@@ -1,6 +1,8 @@
 import type { PublicLoadout } from "@domino-poker/shared";
 import { handPips, type End, type Hand, type Hands, type Pip, type PlacedTile, type RoundGain, type RoundResult, type Seat, type Tile } from "@domino-poker/core/classic";
 
+import type { Landing, ShownLightning } from "../slam/useLanding";
+
 /**
  * What the Classic table draws, whoever runs the match: the single-player
  * match in the browser (`spView`) or a room's match on the server
@@ -147,7 +149,12 @@ export interface TableScene {
   readonly onward: Onward;
   /** The turn's clock: whose it is and the seconds left; none while it does not run. */
   readonly clock: { readonly seat: Seat; readonly seconds: number } | null;
+  /** The tiles that Lightning opened, by the table's own seats, and the player's own charged one. */
+  readonly lightning: ShownLightning;
 }
+
+/** The table as it may be seen by now: what a tile brings about is told once it is down. */
+export const landedScene = (scene: TableScene, { down, lightning }: Pick<Landing, "down" | "lightning">): TableScene => ({ ...(down ? scene : beforeVerdict(scene)), lightning });
 
 /**
  * The table while the tile that ends the round is still in the air: it tells of the

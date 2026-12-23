@@ -515,6 +515,19 @@ describe("a slam in a line", () => {
     expect(mine!.farthest).toBe(0);
   });
 
+  it("turned up in the player's hand, a tile is struck as a picture, and its button stays where a finger looks for it", () => {
+    const { play, player } = open();
+    line();
+    play({ effect: "slam.lightning", moment: { power: 1, shake: "none", reach: "line" }, nth: 1, of: 5, from: null, hit: "4-6" });
+    vi.advanceTimersByTime(555);
+    const button = tile("mine").parentElement!;
+    button.dataset.revealed = "4-6";
+    player.follow();
+    const seen = watch(1500, () => [moved("mine") > 0, button.getAttribute("style")] as const);
+    expect(seen.some(([isStruck]) => isStruck)).toBe(true);
+    expect(seen.every(([, style]) => style === null)).toBe(true);
+  });
+
   it("moves only the tiles beside a double", () => {
     expect(push("beside").map(({ farthest }) => farthest > 0)).toEqual([true, true, false, false, false]);
   });

@@ -8,7 +8,7 @@ import type { ClassicLive } from "../../../lib/classic/rooms/classicLive";
 import { knownAt, resultShown, roomPayout, roomPlaces, roomScene, type RoomPayout, type SeatWords } from "../../../lib/classic/rooms/roomScene";
 import { roomScreen, type AfterResult, type LeaveKind, type RoomScreen, type SeatSlot } from "../../../lib/classic/rooms/roomScreen";
 import type { HeldRoom } from "../../../lib/classic/rooms/roomsState";
-import { beforeVerdict, namesOf, type TableScene } from "../../../lib/classic/scene";
+import { landedScene, namesOf, type TableScene } from "../../../lib/classic/scene";
 import { tapOutcome } from "../../../lib/classic/tap";
 import type { TablePlaces } from "../../../lib/classic/tableLayout";
 import type { SeatNames } from "../../../lib/classic/tableWords";
@@ -22,6 +22,7 @@ import { useHeldNote } from "../../../lib/update/useHeldStart";
 import { classicMoment, type TableMoment } from "../../../lib/audio/tableMoment";
 import { useCountdownSound, useCueSounds } from "../../../lib/audio/useTableSounds";
 import { classicPlay } from "../../../lib/slam/tablePlay";
+import { classicLightning } from "../../../lib/slam/strike";
 import { useLanding } from "../../../lib/slam/useLanding";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { CoinIcon } from "../../CoinIcon";
@@ -86,9 +87,9 @@ export function ClassicRoomTable({
   const played = sceneOf(room, screen, now, words);
   // The passes come with the tile, and between two ticks of the page's clock the table does not show them yet.
   const known = sceneOf(room, screen, room.table === null ? now : knownAt(room.table, now), words);
-  const [moment, play] = [momentOf(room, known, screen, now), known === null ? null : classicPlay(known)];
-  const { down, onCue } = useLanding(moment, play, useCueSounds(audio));
-  const scene = down || played === null ? played : beforeVerdict(played);
+  const moment = momentOf(room, known, screen, now);
+  const landing = useLanding(moment, known && classicPlay(known), useCueSounds(audio), known === null ? undefined : classicLightning(known));
+  const scene = played && landedScene(played, landing);
   const phone = viewport.phone;
   // The first game's hints: for the match while it is the room's stage, until its result is shown.
   const tutorial = useTutorial(matchInPlay(scene, room, now), player);
@@ -116,12 +117,12 @@ export function ClassicRoomTable({
       onExit={askToLeave}
       outside={
         <>
-          <SlamEffect moment={moment} play={play} live={link === "open"} onCue={onCue} />
+          <SlamEffect moment={moment} play={landing.play} live={link === "open"} onCue={landing.onCue} />
           {phone && chatOpen ? <ChatSheet t={t} labels={labels} onClose={() => setChatOpen(false)} chat={chat} /> : null}
           <Presence open={leaving}>
             <LeaveDialog kind={screen.leave} fee={room.view.entryFee} t={t} onStay={() => setLeaving(false)} onLeave={leaveNow} />
           </Presence>
-          <Presence open={scene !== null && down && resultShown(room, now)}>
+          <Presence open={scene !== null && landing.down && resultShown(room, now)}>
             {scene === null ? null : (
               <ResultDialog room={room} scene={scene} screen={screen} balance={guest ? null : balance} t={t} locale={locale} onPlayAgain={() => live.playAgain(room.view.id)} onLeave={leaveNow} />
             )}

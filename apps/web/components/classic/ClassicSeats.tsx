@@ -1,14 +1,17 @@
 import type { CSSProperties, ReactNode } from "react";
+import { tileKey, type DominoTile } from "@domino-poker/core";
 import type { Hand, Seat } from "@domino-poker/core/classic";
 
 import type { Person, SeatLook, ShownHand, Verdict } from "../../lib/classic/scene";
-import { stackRects, type BotSeatPlace, type Rect, type Stack } from "../../lib/classic/tableLayout";
+import { heldRects, stackRects, type Rect, type Stack, type TablePlaces } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
+import type { Locale } from "../../lib/i18n";
 import { backArt } from "../../lib/store/shopArt";
 import type { TileChoice } from "../../lib/tileLook";
 import { BotMark } from "../cup/BotMark";
 import { HiddenTile } from "../DominoTileView";
 import { AutoPlayMark } from "../mp/AutoPlayMark";
+import { TurnedUp } from "../mp/LightningTiles";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { ClassicTile } from "./ClassicTile";
 
@@ -141,34 +144,77 @@ export function countOf(hand: ShownHand): number {
   return typeof hand === "number" ? hand : hand.length;
 }
 
+/** The hand of a player who is not the viewer: how many tiles it has, and those that Lightning opened. Nothing drawn here tells which tiles the others are. */
+export function HeldTiles({ seat, count, opened, person, places, phone, locale }: {
+  readonly seat: Seat;
+  readonly count: number;
+  readonly opened: readonly DominoTile[];
+  readonly person: Person;
+  readonly places: TablePlaces;
+  readonly phone: boolean;
+  readonly locale: Locale;
+}) {
+  const at = heldRects(places, seat, count, opened.length);
+  const back = person.loadout?.back;
+  return (
+    <>
+      {at.open.map((r, nth) => (
+        <OpenClassicTile key={tileKey(opened[nth]!)} tile={opened[nth]!} person={person} place={r} phone={phone} locale={locale} />
+      ))}
+      {at.backs.map((r, nth) => (
+        <ClassicBack key={nth} back={back} place={r} phone={phone} />
+      ))}
+    </>
+  );
+}
+
+/** A computer's tile face down is a little wider than one face up. */
+const BACK_WIDTH = 80;
+
+function OpenClassicTile({ tile, person, place, phone, locale }: { readonly tile: DominoTile; readonly person: Person; readonly place: Rect; readonly phone: boolean; readonly locale: Locale }) {
+  const [short, long] = [Math.min(place.w, place.h), Math.max(place.w, place.h)];
+  const back = phone ? { x: 0, y: 0, w: short, h: long } : { x: (short - BACK_WIDTH) / 2, y: 0, w: BACK_WIDTH, h: long };
+  return (
+    <TurnedUp labels={{ localeCode: locale }} name={person.name} tile={tile} lying={place.w > place.h} className="classicTurned" style={{ ...box(place), fontSize: short }}>
+      <ClassicBack back={person.loadout?.back} place={back} phone={phone} />
+      <ClassicTile first={tile.side1} second={tile.side2} look={person.loadout} />
+    </TurnedUp>
+  );
+}
+
 /**
  * Another seat: its profile and its tiles, face down while the round is played and
- * open after it.
+ * open after it. `opened`: those that Lightning turned up before that.
  */
 export function OtherSeat({
   seat,
   look,
-  place,
+  places,
   hand,
+  opened,
   open,
   active,
   phone,
-  chip
+  chip,
+  locale
 }: {
   readonly seat: 1 | 2 | 3;
   readonly look: SeatLook;
-  readonly place: BotSeatPlace;
+  readonly places: TablePlaces;
   readonly hand: ShownHand;
+  readonly opened: readonly DominoTile[];
   readonly open: boolean;
   readonly active: boolean;
   readonly phone: boolean;
   readonly chip: ReactNode;
+  readonly locale: Locale;
 }) {
   const faceUp = open && typeof hand !== "number";
+  const place = places.seats[seat];
   return (
     <div className="classicSeat" data-seat={seat}>
       <Profile look={look} place={place.profile} phone={phone} active={active} chip={chip} count={phone && !faceUp ? countOf(hand) : null} />
-      {faceUp ? <OpenTiles hand={hand} stack={place.open} look={look.person.loadout} /> : stackRects(place.backs, countOf(hand)).map((r, i) => <ClassicBack key={i} back={look.person.loadout?.back} place={r} phone={phone} />)}
+      {faceUp ? <OpenTiles hand={hand} stack={place.open} look={look.person.loadout} /> : <HeldTiles seat={seat} count={countOf(hand)} opened={opened} person={look.person} places={places} phone={phone} locale={locale} />}
     </div>
   );
 }

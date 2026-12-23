@@ -39,8 +39,14 @@
   isolation: isolate;
 }
 
-.slamStageTile {
+.slamStageTile,
+.slamStage > .revealedTile {
   position: relative;
+}
+
+/* The tile that Lightning turns up is in another player's hand, not in the trick. */
+.slamStage > :is(.hiddenTile, .revealedTile) {
+  margin-left: 26px;
 }
 
 .shopPreview :is(.slamCanvas, .slamFlash) {
@@ -53,7 +59,7 @@
   height: 100%;
 }
 
-/* What Lightning leaves on a table of Domino Poker (components/mp/LightningTiles.tsx): another
+/* What Lightning leaves on a table (components/mp/LightningTiles.tsx): another
    player's tile that lies open, and the marks on the viewer's own. Its light is the same in
    every theme and on every material: it says one thing. */
 .revealedTile {
@@ -93,22 +99,49 @@
   transform: scale(0.95);
 }
 
-.revealedSides > .hiddenTile,
+/* A tile of Classic Domino has the size of its place in the row: the font size is its short side. */
+.classicTurned .revealedSides {
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+
+.classicTurned.lying .revealedSides {
+  inset: 50% auto auto 50%;
+  width: 1em;
+  height: 2em;
+  margin: -1em 0 0 -0.5em;
+}
+
+.classicTurned .classicTile {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+
+.revealedSides > :is(.hiddenTile, .classicBack),
 .revealedTile[data-turn="back"] .dominoTile {
   visibility: hidden;
 }
 
-.revealedTile[data-turn="back"] .hiddenTile {
+/* Its pips say that they are seen, whatever they lie in. */
+.revealedTile[data-turn="back"] .classicTile {
+  display: none;
+}
+
+.revealedTile[data-turn="back"] :is(.hiddenTile, .classicBack) {
   visibility: visible;
 }
 
-.revealedSides > .dominoTile {
+.revealedSides > :is(.dominoTile, .classicTile) {
   border-color: #7fdcff;
   box-shadow: 0 0 22px #59c8ff;
 }
 
 /* In the player's own hand the light goes round the tile: what the tile says of itself, open, off or advised, stays. */
-:is(.humanTileButton, .mpmHandTile)[data-revealed]::before {
+:is(.humanTileButton, .mpmHandTile, .classicHandTile)[data-revealed]::before {
   content: "";
   position: absolute;
   inset: -4px;
@@ -129,6 +162,37 @@
   border-width: 6px;
   border-radius: calc(1.625 * var(--radius-sm) + 7px);
   box-shadow: 0 0 36px #59c8ff;
+}
+
+/* Classic Domino's phone draws everything in its own scale. The tiles there lie so close that the
+   light of one would fall on the next one's pips: it lies under them all. */
+.classicPhone .classicSeat {
+  isolation: isolate;
+}
+
+.classicPhone .classicTurned {
+  z-index: auto;
+}
+
+.classicPhone .classicTurned::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: calc(3px * var(--k));
+  box-shadow: 0 0 calc(12px * var(--k)) calc(1px * var(--k)) #59c8ff;
+}
+
+.classicPhone .revealedSides > .classicTile {
+  border-width: calc(1.5px * var(--k));
+  box-shadow: none;
+}
+
+.classicPhone .classicHandTile[data-revealed]::before {
+  inset: calc(-3px * var(--k));
+  border-width: calc(2px * var(--k));
+  border-radius: calc(8px * var(--k));
+  box-shadow: 0 0 calc(12px * var(--k)) #59c8ff;
 }
 
 [data-revealed][data-turn="back"]::before {
@@ -164,6 +228,15 @@
   height: 80px;
   border-width: 5px;
   box-shadow: 0 0 30px #59c8ff;
+}
+
+.classicPhone .chargeMark {
+  top: calc(-12px * var(--k));
+  right: calc(-5px * var(--k));
+  width: calc(20px * var(--k));
+  height: calc(20px * var(--k));
+  border-width: calc(1.5px * var(--k));
+  box-shadow: 0 0 calc(8px * var(--k)) #59c8ff;
 }
 
 /* The number to declare is written on the same corner. */

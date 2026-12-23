@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { layoutLine } from "../../lib/classic/layoutLine";
-import { DESKTOP, PHONE_MIN_TILE, phonePlaces, stackRects, type Rect, type TablePlaces } from "../../lib/classic/tableLayout";
+import { DESKTOP, heldRects, PHONE_MIN_TILE, phonePlaces, stackRects, type Rect, type TablePlaces } from "../../lib/classic/tableLayout";
 import { fullLine } from "./lines";
 
 /**
@@ -118,6 +118,43 @@ describe("the table's places", () => {
       }
     });
   }
+
+  /** The most that Lightning can open of one hand: each of the others has one charge in a match. */
+  const MOST_OPEN = 3;
+  for (const [name, places] of tables) {
+    it(`${name}: tiles that Lightning opened lie clear of each other, of the line and of everything beside them, however many are left`, () => {
+      const rest = moment(places, false).filter(([each]) => !each.startsWith("stack"));
+      for (let count = 1; count <= 7; count++) {
+        for (let open = 0; open <= Math.min(count, MOST_OPEN); open++) {
+          const held = ([1, 2, 3] as const).flatMap((seat) => {
+            const at = heldRects(places, seat, count, open);
+            expect([at.open.length, at.backs.length]).toEqual([open, count - open]);
+            return [...at.open, ...at.backs].map((r, i): [string, Rect] => [`held ${seat}.${i}`, r]);
+          });
+          expect(overlaps([...rest, ...held]), `${open} of ${count}`).toEqual([]);
+          expect(offScreen(places, held)).toEqual([]);
+        }
+      }
+    });
+  }
+
+  it("puts a computer's open tiles first from the avatar, in the places of the row, and leaves the others where they lay", () => {
+    const { open: left, backs } = heldRects(DESKTOP, 1, 5, 2);
+    expect(left).toEqual([{ x: 80, y: 363, w: 144, h: 72 }, { x: 80, y: 451, w: 144, h: 72 }]);
+    expect(backs).toEqual(stackRects(DESKTOP.seats[1].backs, 5).slice(2));
+    expect(heldRects(DESKTOP, 2, 5, 2).open.map((r) => r.x)).toEqual([782, 693]);
+    expect(heldRects(DESKTOP, 2, 5, 2).backs).toEqual(stackRects(DESKTOP.seats[2].backs, 5).slice(0, 3));
+    expect(heldRects(DESKTOP, 3, 5, 2).open.map((r) => r.y)).toEqual([652, 564]);
+    // A watcher's bottom hand: beside the avatar on its left, of the size of the tiles there.
+    expect(heldRects(DESKTOP, 0, 7, 1).open).toEqual([{ x: DESKTOP.hand.cx - 310, y: 824, w: 80, h: 160 }]);
+  });
+
+  it("makes a phone's open tiles 22×40, in a row that stays under the avatar's middle", () => {
+    const { open, backs } = heldRects(phonePlaces(390, 844), 2, 7, 2);
+    expect(open.map(({ w, h, y }) => [w, h, y])).toEqual([[22, 40, 215], [22, 40, 215]]);
+    expect((open[0]!.x + backs.at(-1)!.x + backs.at(-1)!.w) / 2).toBeCloseTo(195);
+    expect(backs[0]!.x - open[1]!.x).toBeCloseTo(24);
+  });
 
   for (const [name, places] of tables) {
     it(`${name}: a first-game hint has room for its words in both its places`, () => {

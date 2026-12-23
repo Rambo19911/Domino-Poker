@@ -6,14 +6,15 @@ import { useEffect, useState } from "react";
 import { TableContent, TableShell, useTablePlaces } from "../../../components/classic/ClassicTable";
 import { SlamEffect } from "../../../components/SlamEffect";
 import { classicMoment } from "../../../lib/audio/tableMoment";
-import { beforeVerdict, type TableScene, type Verdict } from "../../../lib/classic/scene";
+import { landedScene, type ShownHand, type TableScene, type Verdict } from "../../../lib/classic/scene";
 import { spSeats } from "../../../lib/classic/spView";
 import { classicTexts } from "../../../lib/classic/texts";
 import { PLAIN_BOTS } from "../../../lib/seatLooks";
 import { classicPlay } from "../../../lib/slam/tablePlay";
+import { classicLightning } from "../../../lib/slam/strike";
 import { useLanding } from "../../../lib/slam/useLanding";
 import type { Locale } from "../../../lib/i18n";
-import { ANSWER_MS, Choice, EFFECTS, useSteps, type Effect } from "./controls";
+import { ANSWER_MS, Choice, EFFECTS, lightningOf, OPEN_BEFORE, TURNS_UP, useSteps, type Effect, type OpenBefore, type TurnsUp } from "./controls";
 import styles from "./slams.module.css";
 
 /** All 28 tiles in one line: each number is the end of a tile and the beginning of the next. */
@@ -40,13 +41,16 @@ function lineOf(count: number, double: boolean): readonly PlacedTile[] {
   return [...tiles.slice(0, -1).filter(({ left, right }) => left !== right || left !== end), { left: end, right: end, seat: 0 }];
 }
 
+/** So many tiles each of the others holds where one of them is turned up. */
+const HELD = 5;
+
 interface Shown {
   readonly step: Step;
   /** A bot's tile comes after the slammed one: the line is without it until then. */
   readonly answer: boolean;
 }
 
-function sceneOf(effect: Effect, kind: Kind, count: number, end: "left" | "right", { step, answer }: Shown): TableScene {
+function sceneOf(effect: Effect, kind: Kind, count: number, end: "left" | "right", { step, answer }: Shown, turnsUp: TurnsUp, before: OpenBefore): TableScene {
   const isAnswered = step === "answered";
   // The bot's tile lies at the end where the slammed one does not.
   const right = lineOf(count, kind === "double")
@@ -62,13 +66,15 @@ function sceneOf(effect: Effect, kind: Kind, count: number, end: "left" | "right
   const middle = isAnswered ? Math.floor((whole.length - 1) / 2) + (end === "right" ? 1 : 0) : Math.floor(whole.length / 2);
   const rest = kind === "out" ? [] : REST;
   const passing = isPlayed && !isAnswered && !over && (kind === "pass" || kind === "blocked") ? 1 : null;
+  const charged = { side1: played.left, side2: played.right };
+  const others: readonly [ShownHand, ShownHand, ShownHand] = turnsUp === "Nobody" || over ? [[{ side1: 4, side2: 4 }], [{ side1: 2, side2: 4 }], [{ side1: 3, side2: 4 }]] : [HELD, HELD, HELD];
   return {
     view: {
       line: isPlayed ? whole : whole.filter((_, nth) => nth !== at),
       first: isPlayed || end === "right" ? middle : middle - 1,
       last: isPlayed && !over ? at : null,
       newest: isPlayed ? at : null,
-      hands: [isPlayed ? rest : [...rest, { side1: played.left, side2: played.right }], [{ side1: 4, side2: 4 }], [{ side1: 2, side2: 4 }], [{ side1: 3, side2: 4 }]],
+      hands: [isPlayed ? rest : [...rest, charged], ...others],
       open: over,
       turn: over ? null : isPlayed ? 1 : 0,
       passing,
@@ -84,7 +90,8 @@ function sceneOf(effect: Effect, kind: Kind, count: number, end: "left" | "right
     hand: { playable: [], myTurn: false, picked: null },
     lastRound: false,
     onward: { kind: "button" },
-    clock: null
+    clock: null,
+    lightning: over ? { revealed: [] } : lightningOf({ turnsUp, before, own: REST[1]!, charged, hasStruck: isPlayed })
   };
 }
 
@@ -107,13 +114,15 @@ function Table({ locale, room }: TableProps) {
   const [tile, setTile] = useState<keyof typeof TILES>("Wins the round");
   const [line, setLine] = useState<keyof typeof LINES>("Short");
   const [end, setEnd] = useState<keyof typeof ENDS>("Right");
+  const [turnsUp, setTurnsUp] = useState<TurnsUp>("Nobody");
+  const [before, setBefore] = useState<OpenBefore>("None");
   const [shown, setShown] = useState<Shown>({ step: "before", answer: false });
   const { cues, onCue, run } = useSteps();
 
   const kind = TILES[tile];
-  const scene = sceneOf(effect, kind, LINES[line], ENDS[end], shown);
-  const [moment, play] = [classicMoment(scene, { result: false, countdown: null, fromStart: false }), classicPlay(scene)];
-  const landing = useLanding(moment, play, onCue);
+  const scene = sceneOf(effect, kind, LINES[line], ENDS[end], shown, turnsUp, before);
+  const moment = classicMoment(scene, { result: false, countdown: null, fromStart: false });
+  const landing = useLanding(moment, classicPlay(scene), onCue, classicLightning(scene));
 
   const slam = (answer: boolean): void => {
     const show = (step: Step) => (): void => setShown({ step, answer });
@@ -132,12 +141,14 @@ function Table({ locale, room }: TableProps) {
       onExit={noop}
       outside={
         <>
-          <SlamEffect moment={moment} play={play} live onCue={landing.onCue} />
+          <SlamEffect moment={moment} play={landing.play} live onCue={landing.onCue} />
           <section className={styles.panel} aria-label="Slams">
             <Choice name="Effect" of={EFFECTS} chosen={effect} onChoose={setEffect} />
             <Choice name="Tile" of={TILES} chosen={tile} onChoose={setTile} />
             <Choice name="Line" of={LINES} chosen={line} onChoose={setLine} />
             <Choice name="End" of={ENDS} chosen={end} onChoose={setEnd} />
+            <Choice name="Turns up" of={TURNS_UP} chosen={turnsUp} onChoose={setTurnsUp} />
+            <Choice name="Open before" of={OPEN_BEFORE} chosen={before} onChoose={setBefore} />
             <button type="button" onClick={() => slam(false)}>Slam</button>
             <button type="button" onClick={() => slam(true)}>Slam, and a bot answers</button>
             <output ref={cues} />
@@ -145,7 +156,7 @@ function Table({ locale, room }: TableProps) {
         </>
       }
     >
-      <TableContent scene={landing.down ? scene : beforeVerdict(scene)} at={at} t={t} locale={locale} phone={viewport.phone} onTap={noop} onEnd={noop} onNext={noop} />
+      <TableContent scene={landedScene(scene, landing)} at={at} t={t} locale={locale} phone={viewport.phone} onTap={noop} onEnd={noop} onNext={noop} />
     </TableShell>
   );
 }

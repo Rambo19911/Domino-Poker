@@ -2,7 +2,7 @@
 
 import { tileKey, tileLabel, type DominoTile, type RevealedTile } from "@domino-poker/core";
 import type { PublicLoadout } from "@domino-poker/shared";
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 
 import type { AppStrings } from "../../lib/i18n";
 import type { VisualSeat } from "../../lib/mp/gameTableView";
@@ -14,30 +14,38 @@ import { lightningTexts } from "../../lib/store/texts";
 import { DominoTileView, HiddenTile } from "../DominoTileView";
 
 /**
- * What Lightning leaves on a table of Domino Poker, for a room, a cup and a game
- * against the computer alike: another player's tile that lies open, the marks on the
+ * What Lightning leaves on a table, for a room, a cup and a game against the computer
+ * alike, and in Classic Domino too: another player's tile that lies open, the marks on the
  * viewer's own tiles, and the words for both.
  */
 
 type Labels = Pick<AppStrings, "localeCode">;
 
-/** Another player's tile face up. Its back is there too, for the effect that turns it (`lib/slam/turnedTile.ts`). */
-export function OpenTile({ labels, name, tile, look, lying = false, className = "", style }: {
+interface OpenTileProps {
   readonly labels: Labels;
   readonly name: string;
   readonly tile: DominoTile;
-  readonly look: PublicLoadout | undefined;
   readonly lying?: boolean;
   readonly className?: string;
   readonly style: CSSProperties;
-}) {
+}
+
+/** Another player's tile face up, as the game draws it: `children` are its back and its face, both standing. The back is for the effect that turns it (`lib/slam/turnedTile.ts`). */
+export function TurnedUp({ labels, name, tile, lying = false, className = "", style, children }: OpenTileProps & { readonly children: ReactNode }) {
   return (
     <span className={`revealedTile ${lying ? "lying" : ""} ${className}`} data-revealed={tileKey(tile)} role="img" aria-label={openTileName(labels, name, tile)} style={style}>
-      <span className="revealedSides">
-        <HiddenTile orientation="vertical" back={look?.back} />
-        <DominoTileView tile={tile} look={look} />
-      </span>
+      <span className="revealedSides">{children}</span>
     </span>
+  );
+}
+
+/** The same with a tile of Domino Poker. */
+export function OpenTile({ look, ...shown }: OpenTileProps & { readonly look: PublicLoadout | undefined }) {
+  return (
+    <TurnedUp {...shown}>
+      <HiddenTile orientation="vertical" back={look?.back} />
+      <DominoTileView tile={shown.tile} look={look} />
+    </TurnedUp>
   );
 }
 
@@ -56,10 +64,15 @@ export function OpenTilesOnPhone({ labels, name, seat, tiles, look }: {
 
 /** What a tile in the viewer's own hand says of Lightning. */
 export function ownTile({ labels, tile, lightning }: { readonly labels: Pick<AppStrings, "localeCode" | "playTile">; readonly tile: DominoTile; readonly lightning: ShownLightning }) {
-  const text = lightningTexts(labels.localeCode);
+  return markedTile({ localeCode: labels.localeCode, name: formatTemplate(labels.playTile, { tile: tileLabel(tile) }), tile, lightning });
+}
+
+/** The same for a tile whose button already has a `name`. */
+export function markedTile({ localeCode, name: plain, tile, lightning }: { readonly localeCode: string; readonly name: string; readonly tile: DominoTile; readonly lightning: ShownLightning }) {
+  const text = lightningTexts(localeCode);
   const isCharged = lightning.charged !== undefined && tileKey(lightning.charged) === tileKey(tile);
   const isOpen = has(lightning.revealed, { tile });
-  const name = formatTemplate(labels.playTile, { tile: tileLabel(tile) }) + (isCharged ? `, ${text.lightning}` : "");
+  const name = plain + (isCharged ? `, ${text.lightning}` : "");
   return { isCharged, button: { "aria-label": isOpen ? text.seen(name) : name, "data-revealed": isOpen ? tileKey(tile) : undefined } };
 }
 

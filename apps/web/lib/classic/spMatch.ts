@@ -16,8 +16,9 @@ import {
   type Seat,
   type Tile
 } from "@domino-poker/core/classic";
-import { tileEquals } from "@domino-poker/core";
+import { tileEquals, type RevealedTile } from "@domino-poker/core";
 
+import { stillHeld } from "../slam/strike";
 import { tapOutcome } from "./tap";
 
 /**
@@ -39,8 +40,9 @@ export interface SpSettings {
   readonly level: BotLevel;
   readonly target: number;
   readonly seed: string;
+  /** The player owned Lightning as the match began: later changes nothing in it. */
+  readonly ownsLightning?: boolean | undefined;
 }
-
 
 /** What the table is showing now, and so what comes next. */
 export type Beat =
@@ -59,6 +61,8 @@ export interface SpMatch {
   /** The end this round's latest tile went to (the first tile's is "left"); `null` before the round's first tile. */
   readonly lastEnd: End | null;
   readonly beat: Beat;
+  /** The tiles that Lightning opened, until the round's result lays every hand open. */
+  readonly revealed: readonly RevealedTile[];
 }
 
 export type SpAction =
@@ -74,11 +78,13 @@ export type SpAction =
   | { readonly type: "next" };
 
 export function startSpMatch(settings: SpSettings): SpMatch {
-  const started = startClassicMatch({ seed: settings.seed, target: settings.target });
+  // Another seed than the deal's, so the tiles are dealt the same with Lightning and without.
+  const lightning = settings.ownsLightning === true ? { seed: `${settings.seed}:lightning`, seats: [HUMAN] } : undefined;
+  const started = startClassicMatch({ seed: settings.seed, target: settings.target, lightning });
   if (!started.ok) {
     throw new Error(`A Classic match needs a seed and a target from 50 to 300 in steps of 50, not ${settings.target}.`);
   }
-  return absorb({ settings, game: started.state, lastEnd: null, beat: { kind: "turn", picked: null } }, started.state, started.events);
+  return absorb({ settings, game: started.state, lastEnd: null, beat: { kind: "turn", picked: null }, revealed: [] }, started.state, started.events);
 }
 
 export function spStep(match: SpMatch, action: SpAction): SpMatch {
@@ -219,7 +225,8 @@ function absorb(match: SpMatch, game: ClassicState, events: readonly ClassicEven
   }
   const [seat, ...more] = passes;
   const beat: Beat = seat === undefined ? phaseBeat(game) : { kind: "pass", seats: [seat, ...more] };
-  return { ...match, game, lastEnd, beat };
+  const revealed = game.phase.kind === "playing" ? (game.lightning?.revealed ?? []) : stillHeld(match.revealed, game.phase.result.hands);
+  return { ...match, game, lastEnd, beat, revealed };
 }
 
 /** What the engine's phase shows once no pass is left to show. */

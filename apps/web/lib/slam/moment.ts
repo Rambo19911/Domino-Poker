@@ -69,9 +69,12 @@ export interface ClassicTable {
   readonly wins: boolean;
 }
 
+/** A tile after which the next player must pass; one charged with Lightning comes down no softer. */
+export const PASS_SLAM: SlamMoment = { power: 0.75, shake: "light", reach: "line" };
+
 /** Null: a plain tile, which has no slam. */
 export function classicSlam({ double, passes, wins }: ClassicTable): SlamMoment | null {
   if (wins) return { power: 1.25, shake: "strong", reach: "line" };
-  if (passes) return { power: 0.75, shake: "light", reach: "line" };
+  if (passes) return PASS_SLAM;
   return double ? { power: 0.4, shake: "none", reach: "beside" } : null;
 }

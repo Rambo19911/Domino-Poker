@@ -66,6 +66,7 @@ vi.mock("../components/classic/ClassicScreen", () => ({
         data-player={me.name}
         data-avatar={String(me.avatarUrl !== null)}
         data-frame={String(me.loadout?.frame)}
+        data-lightning={String(props.ownsLightning)}
       >
         <button type="button" onClick={() => call(props, "onExit")}>leave classic</button>
       </div>
@@ -391,6 +392,21 @@ describe("which screen the shell shows", () => {
     const { become } = await mount(SIGNED_IN);
     await press("play");
     expect((await screen.findByTestId("screen")).dataset.lightning).toBe("true");
+    await become(GUEST);
+    expect(shown().dataset.lightning).toBe("false");
+  });
+
+  it("tells Classic Domino too, and says no until it is known", async () => {
+    fake.classic = true;
+    let answer: (owned: object) => void = () => undefined;
+    fake.fetchOwned.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { become } = await mount(SIGNED_IN);
+    await press("switch game");
+    await press("classic bots");
+    await press("play hard");
+    expect((await screen.findByTestId("screen")).dataset.lightning).toBe("false");
+    await act(async () => answer({ ok: true, data: { owned: ["slam.lightning"] } }));
+    expect(shown().dataset).toMatchObject({ screen: "classic", lightning: "true" });
     await become(GUEST);
     expect(shown().dataset.lightning).toBe("false");
   });

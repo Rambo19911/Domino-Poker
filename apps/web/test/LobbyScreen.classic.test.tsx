@@ -498,7 +498,7 @@ describe("the top bar's rules follow the coin", () => {
     click(topBarButton(t.rules));
     const dialog = screen.getByRole("dialog", { name: ct("guideTitle") });
     expect(within(dialog).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual(
-      ["guideGameTitle", "guideDealTitle", "guideStartTitle", "guideTurnTitle", "guideEndTitle", "guideScoreTitle", "guideRoomsTitle", "guideCoinsTitle"].map((key) => ct(key as "guideGameTitle"))
+      [...["guideGameTitle", "guideDealTitle", "guideStartTitle", "guideTurnTitle", "guideEndTitle", "guideScoreTitle", "guideRoomsTitle", "guideCoinsTitle"].map((key) => ct(key as "guideGameTitle")), "Lightning"]
     );
     const { handSize, target } = CLASSIC_CONFIG;
     expect(within(dialog).getByText(ct("guideDeal", { tiles: handSize * 4, hand: handSize }))).toBeTruthy();

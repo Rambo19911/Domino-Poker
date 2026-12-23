@@ -1,6 +1,6 @@
 import { legalPlays, lineEnds, type ClassicPhase, type Hands, type Line, type Seat, type Tile } from "@domino-poker/core/classic";
 
-import { tileEquals } from "@domino-poker/core";
+import { chargedTile, tileEquals } from "@domino-poker/core";
 
 import { PLAIN_BOTS, type BotLooks } from "../seatLooks";
 import { lastPlayedAt, placesOf, roundRecords, verdictOf, type Four, type Person, type Place, type SeatLook, type TableScene, type TableView, type Verdict } from "./scene";
@@ -88,6 +88,7 @@ export function spScene(match: SpMatch, me: Person, bots: BotLooks = PLAIN_BOTS)
     },
     lastRound: beat.kind === "matchEnd",
     onward: { kind: "button" },
-    clock: null
+    clock: null,
+    lightning: { revealed: match.revealed, charged: game.lightning && chargedTile(game.lightning, HUMAN) }
   };
 }

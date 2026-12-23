@@ -184,10 +184,10 @@ export const STORE_CATALOG: readonly StoreItem[] = [
 
   { id: "slam.emerald-wave", kind: "slam_fx", name: "Emerald Wave", price: 150_000 },
   { id: "slam.gold-sparks", kind: "slam_fx", name: "Golden Sparks", price: 200_000 },
-  { id: "slam.lightning", kind: "slam_fx", name: "Lightning", price: 800_000, hidden: true },
   { id: "slam.frost", kind: "slam_fx", name: "Frost Shatter", price: 400_000 },
   { id: "slam.phoenix", kind: "slam_fx", name: "Phoenix Flame", price: 500_000 },
   { id: "slam.nebula", kind: "slam_fx", name: "Nebula Portal", price: 700_000 },
+  { id: "slam.lightning", kind: "slam_fx", name: "Lightning", price: 800_000 },
 
   { id: "victory.coin-rain", kind: "victory_fx", name: "Coin Rain", price: 300_000, hidden: true },
   { id: "victory.fireworks", kind: "victory_fx", name: "Emerald Fireworks", price: 500_000, hidden: true },

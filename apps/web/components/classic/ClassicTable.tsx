@@ -6,7 +6,7 @@ import type { End, Seat, Tile } from "@domino-poker/core/classic";
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { layoutLine } from "../../lib/classic/layoutLine";
 import { classicBotLooks, PLAIN_BOTS } from "../../lib/seatLooks";
-import { beforeVerdict, namesOf, type Place, type TableScene } from "../../lib/classic/scene";
+import { landedScene, namesOf, type Place, type TableScene } from "../../lib/classic/scene";
 import { type SpAction, type SpMatch } from "../../lib/classic/spMatch";
 import { places as standingsOf, spScene } from "../../lib/classic/spView";
 import { verdictWords, type SeatNames } from "../../lib/classic/tableWords";
@@ -18,10 +18,12 @@ import { useTutorial, type TableTutorial } from "../../lib/classic/tutorial/useT
 import { classicMoment } from "../../lib/audio/tableMoment";
 import { useCueSounds } from "../../lib/audio/useTableSounds";
 import { classicPlay } from "../../lib/slam/tablePlay";
-import { useLanding } from "../../lib/slam/useLanding";
+import { classicLightning } from "../../lib/slam/strike";
+import { openTilesOf, useLanding } from "../../lib/slam/useLanding";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { Dialog } from "../Dialog";
 import { ExitDialog, ExitIcon } from "../GameDialogs";
+import { LightningNews } from "../mp/LightningTiles";
 import { IconButton } from "../ui/IconButton";
 import { Presence } from "../usePresence";
 import { WinnerGif } from "../WinnerGif";
@@ -85,9 +87,9 @@ export function ClassicTable({
   // Decided once, as the match opens: the bots of the browser's first match, which may show the tutorial, stay plain to its end.
   const [bots] = useState(() => (tutorialUsed() ? classicBotLooks(match.settings.seed, match.settings.level) : PLAIN_BOTS));
   const played = spScene(match, me, bots);
-  const [moment, play] = [classicMoment(played, { result: standings !== null, countdown: null, fromStart: true }), classicPlay(played)];
-  const { down, onCue } = useLanding(moment, play, useCueSounds(audio));
-  const scene = down ? played : beforeVerdict(played);
+  const moment = classicMoment(played, { result: standings !== null, countdown: null, fromStart: true });
+  const landing = useLanding(moment, classicPlay(played), useCueSounds(audio), classicLightning(played));
+  const scene = landedScene(played, landing);
   // The first game's hints: for the match until its places are shown.
   const tutorial = useTutorial(standings === null ? scene : null, player);
   const askToLeave = () => {
@@ -106,7 +108,7 @@ export function ClassicTable({
       onExit={askToLeave}
       outside={
         <>
-          <SlamEffect moment={moment} play={play} live onCue={onCue} />
+          <SlamEffect moment={moment} play={landing.play} live onCue={landing.onCue} />
           <Presence open={leaving}>
             <ExitDialog audio={audio} labels={labels} onCancel={() => setLeaving(false)} onExit={onLeave} />
           </Presence>
@@ -233,7 +235,7 @@ export function TableContent({
   readonly onEnd: (end: End) => void;
   readonly onNext: () => void;
 }) {
-  const { view, verdict, hand, seats } = scene;
+  const { view, verdict, hand, seats, lightning } = scene;
   const layout = useMemo(() => layoutLine(view.line, view.first, at.line), [view.line, view.first, at.line]);
   const who: SeatNames = { names: namesOf(scene), self: scene.self };
   const chip = (seat: 0 | 1 | 2 | 3) =>
@@ -248,20 +250,22 @@ export function TableContent({
           key={seat}
           seat={seat}
           look={seats[seat]}
-          place={at.seats[seat]}
+          places={at}
           hand={view.hands[seat]}
+          opened={openTilesOf(lightning, seat)}
           open={view.open}
           active={view.turn === seat}
           phone={phone}
           chip={chip(seat)}
+          locale={locale}
         />
       ))}
       <Profile look={seats[0]} place={at.me} phone={phone} active={view.turn === 0} chip={chip(0)} count={null} />
       {verdict === null ? (
         typeof bottom === "number" ? (
-          <HandBacks count={bottom} back={seats[0].person.loadout?.back} places={at} phone={phone} />
+          <HandBacks count={bottom} opened={openTilesOf(lightning, 0)} person={seats[0].person} places={at} phone={phone} locale={locale} />
         ) : (
-          <ClassicHand hand={bottom} places={at} playable={hand.playable} myTurn={hand.myTurn} picked={hand.picked} look={seats[0].person.loadout} onTap={onTap} t={t} />
+          <ClassicHand hand={bottom} places={at} playable={hand.playable} myTurn={hand.myTurn} picked={hand.picked} lightning={lightning} look={seats[0].person.loadout} onTap={onTap} t={t} locale={locale} />
         )
       ) : (
         <>
@@ -279,6 +283,7 @@ export function TableContent({
       )}
       {hand.myTurn ? <TurnPill places={at} choosing={hand.picked !== null} t={t} /> : null}
       <ClassicPanel scene={scene} places={at} t={t} />
+      <LightningNews labels={{ localeCode: locale }} revealed={lightning.revealed} nameOf={(seat) => (scene.self && seat === 0 ? null : (who.names[seat] ?? null))} />
       {at.roundNo === null ? null : (
         <div className="classicRoundNo" style={box(at.roundNo)} aria-hidden="true">
           {scene.round}

@@ -1,22 +1,30 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import type { DominoTile, RevealedTile } from "@domino-poker/core";
-import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+import type { PlacedTile, Seat } from "@domino-poker/core/classic";
+import type { classic } from "@domino-poker/shared";
+import { expect, test, type Browser, type Page, type WebSocketRoute } from "@playwright/test";
 import { Client } from "pg";
 
+import { DESKTOP, heldRects, phonePlaces } from "../../apps/web/lib/classic/tableLayout";
+import { fullLine } from "../../apps/web/test/classic/lines";
+import { eventFrame, human, listFrame, playingTable, roomFrame, stateFrame, summary } from "../../apps/web/test/classic/rooms/frames";
 import { publicFrame, reply, seatFrame, seatsOf, type SeatFrameInput } from "../../apps/web/test/cup/table/messages";
 import { playedFrames } from "../../apps/web/test/cup/played";
 import { viewOf } from "../../apps/web/test/cup/views";
+import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, STATES } from "./cup-mocks";
 import { serverPort } from "./ports";
 
-// Lightning at the tables of Domino Poker, in every mode it is played in: the charged tile
+// Lightning at the tables of both games, in every mode it is played in: the charged tile
 // strikes, an arc goes to a tile of another player, and that tile turns over and stays open.
-// On a computer and on a phone, where the tiles of the others are not drawn at all.
+// On a computer and on a phone, where the tiles of the others are not drawn at all, or are small.
 //
 // LIGHTNING_SHOTS_DIR names a folder to also write pictures to.
 
 const shots = process.env.LIGHTNING_SHOTS_DIR;
+const TOKEN_KEY = "domino-poker-auth-token";
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", "content-type": "application/json" };
 const LANGUAGES = shots === undefined ? ["en"] : ["en", "lv"];
 const SIZES = [{ width: 1920, height: 1080 }, ...(shots === undefined ? [] : [{ width: 1366, height: 768 }]), { width: 390, height: 844 }];
 type Size = (typeof SIZES)[number];
@@ -41,11 +49,12 @@ test.describe("on the page of the slams, whose clock stands still between the st
     for (let left = ms; left > 0; left -= 25) await page.clock.runFor(Math.min(25, left));
   }
 
-  async function open(page: Page, size: Size, { effect, tile, turnsUp = "Nobody", before = "None" }: { readonly effect: string; readonly tile: string; readonly turnsUp?: string; readonly before?: string }): Promise<void> {
+  async function open(page: Page, size: Size, { game, effect, tile, turnsUp = "Nobody", before = "None" }: { readonly game?: "classic"; readonly effect: string; readonly tile: string; readonly turnsUp?: string; readonly before?: string }): Promise<void> {
     await page.setViewportSize(size);
     await page.clock.install({ time: 0 });
-    await page.goto("/dev/slams?room=mp");
-    await expect(page.locator(isPhone(size) ? ".mpmHandTile" : ".humanTileButton")).toHaveCount(7);
+    await page.goto(`/dev/slams?room=mp${game === undefined ? "" : `&game=${game}`}`);
+    if (game === "classic") await expect(page.locator("main.classicScreen .classicHandTile").first()).toBeVisible();
+    else await expect(page.locator(isPhone(size) ? ".mpmHandTile" : ".humanTileButton")).toHaveCount(7);
     await page.clock.pauseAt(60_000);
     for (const [label, value] of [["Effect", effect], ["Tile", tile], ["Turns up", turnsUp], ["Open before", before]] as const) await page.getByLabel(label).selectOption(value);
   }
@@ -56,6 +65,17 @@ test.describe("on the page of the slams, whose clock stands still between the st
       const [stage, at] = [element.closest(".fixedStage, .mpmStage")!, element].map((one) => one!.getBoundingClientRect()) as [DOMRect, DOMRect];
       const zoom = stage.width / (element.closest(".mpmStage") === null ? 1920 : 1080);
       return [(at.x + at.width / 2 - stage.x) / zoom, (at.y + at.height / 2 - stage.y) / zoom].map(Math.round);
+    });
+
+  /** How much is drawn on the middle of a tile. */
+  const arcAt = (page: Page, tile: string) =>
+    page.locator(`[data-revealed="${tile}"]`).evaluate((element) => {
+      const canvas = document.querySelector<HTMLCanvasElement>(".slamCanvas")!;
+      const at = canvas.getBoundingClientRect();
+      const struck = element.getBoundingClientRect();
+      const [x, y, density] = [struck.x + struck.width / 2 - at.x, struck.y + struck.height / 2 - at.y, canvas.width / at.width];
+      const { data } = canvas.getContext("2d")!.getImageData((x - 12) * density, (y - 12) * density, 24 * density, 24 * density);
+      return Math.max(...data.filter((_, nth) => nth % 4 === 3));
     });
 
   // The first beside the avatar, and the third: where the specification puts them, or the row of the hand does.
@@ -80,15 +100,7 @@ test.describe("on the page of the slams, whose clock stands still between the st
         await expect(turned).toHaveAttribute("data-turn", "back");
         await expect(turned.locator(".dominoTile")).toBeHidden();
         await pass(page, ARC - STRIKE - 60);
-        const arc = await page.evaluate(() => {
-          const canvas = document.querySelector<HTMLCanvasElement>(".slamCanvas")!;
-          const at = canvas.getBoundingClientRect();
-          const tile = document.querySelector('[data-revealed="4-6"]')!.getBoundingClientRect();
-          const [x, y, density] = [tile.x + tile.width / 2 - at.x, tile.y + tile.height / 2 - at.y, canvas.width / at.width];
-          const { data } = canvas.getContext("2d")!.getImageData((x - 12) * density, (y - 12) * density, 24 * density, 24 * density);
-          return Math.max(...data.filter((_, nth) => nth % 4 === 3));
-        });
-        expect(arc, "the arc's end is on the tile").toBeGreaterThan(150);
+        expect(await arcAt(page, "4-6"), "the arc's end is on the tile").toBeGreaterThan(150);
         await pass(page, OPEN - ARC);
         await expect(turned).not.toHaveAttribute("data-turn");
         await expect(turned.locator(".dominoTile")).toBeVisible();
@@ -102,6 +114,21 @@ test.describe("on the page of the slams, whose clock stands still between the st
     }
   }
 
+  /** The light goes round a tile of the player's hand, as far from it on each side. */
+  async function expectRing(page: Page, key: string): Promise<void> {
+    const [ring, tile] = await page.locator(`[data-revealed="${key}"]`).evaluate((button) => {
+      const [box, tile, light] = [button.getBoundingClientRect(), button.querySelector(".dominoTile, .classicTile")!.getBoundingClientRect(), getComputedStyle(button, "::before")];
+      const zoom = box.width / (button as HTMLElement).offsetWidth;
+      return [
+        [box.x + Number.parseFloat(light.left) * zoom, box.y + Number.parseFloat(light.top) * zoom, box.right - Number.parseFloat(light.right) * zoom, box.bottom - Number.parseFloat(light.bottom) * zoom],
+        [tile.x, tile.y, tile.right, tile.bottom]
+      ];
+    });
+    const gaps = [tile![0]! - ring![0]!, tile![1]! - ring![1]!, ring![2]! - tile![2]!, ring![3]! - tile![3]!];
+    expect(Math.min(...gaps)).toBeGreaterThan(1);
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(1);
+  }
+
   for (const size of SIZES.filter(({ width }) => width !== 1366)) {
     test(`a tile of the player's own is struck in the hand and stays there, at ${size.width} px`, async ({ page }) => {
       await open(page, size, { effect: "Emerald Wave", tile: "Trump", turnsUp: "Own hand" });
@@ -109,19 +136,50 @@ test.describe("on the page of the slams, whose clock stands still between the st
       await pass(page, 5000);
       await expect(page.getByRole("button", { name: "Play 4-2, seen by everyone" })).toBeVisible();
       await expect(page.locator("[aria-live=polite]").filter({ hasText: "Your 4-2 was revealed" })).toHaveCount(1);
-      const [ring, tile] = await page.locator('[data-revealed="2-4"]').evaluate((button) => {
-        const [box, tile, light] = [button.getBoundingClientRect(), button.querySelector(".dominoTile")!.getBoundingClientRect(), getComputedStyle(button, "::before")];
-        const zoom = box.width / (button as HTMLElement).offsetWidth;
-        return [
-          [box.x + Number.parseFloat(light.left) * zoom, box.y + Number.parseFloat(light.top) * zoom, box.right - Number.parseFloat(light.right) * zoom, box.bottom - Number.parseFloat(light.bottom) * zoom],
-          [tile.x, tile.y, tile.right, tile.bottom]
-        ];
-      });
-      // The light goes round the tile, as far from it on each side.
-      const gaps = [tile![0]! - ring![0]!, tile![1]! - ring![1]!, ring![2]! - tile![2]!, ring![3]! - tile![3]!];
-      expect(Math.min(...gaps)).toBeGreaterThan(1);
-      expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(1);
+      await expectRing(page, "2-4");
     });
+
+    test(`and so it is in Classic Domino, at ${size.width} px`, async ({ page }) => {
+      await open(page, size, { game: "classic", effect: "Emerald Wave", tile: "Plain tile", turnsUp: "Own hand" });
+      await expect(page.locator(".classicHandTile .chargeMark")).toHaveCount(1);
+      await page.getByRole("button", { name: "Slam", exact: true }).click();
+      await pass(page, 5000);
+      await expect(page.locator('[aria-label="Play 1-4, seen by everyone"]')).toBeVisible();
+      await expect(page.locator("[aria-live=polite]").filter({ hasText: "Your 1-4 was revealed" })).toHaveCount(1);
+      await expect(page.locator(".chargeMark")).toHaveCount(0);
+      await expectRing(page, "1-4");
+    });
+  }
+
+  for (const { seat, at, name } of [{ seat: "Left", at: 1, name: "AI 1" }, { seat: "Top", at: 2, name: "AI 2" }, { seat: "Right", at: 3, name: "AI 3" }] as const) {
+    for (const size of SIZES.filter(({ width }) => width !== 1366)) {
+      test(`in Classic Domino the arc turns up a third tile of the player at the ${seat.toLowerCase()}, at ${size.width} px`, async ({ page }) => {
+        await open(page, size, { game: "classic", effect: "Emerald Wave", tile: "Plain tile", turnsUp: seat, before: "Two" });
+        await expect(page.locator(".chargeMark")).toHaveCount(1);
+        expect(await openTiles(page)).toEqual([`${name}: 3-3, seen by everyone`, `${name}: 4-0, seen by everyone`]);
+        await page.getByRole("button", { name: "Slam", exact: true }).click();
+        await pass(page, 100 + STRIKE - 60);
+        expect((await openTiles(page)).length).toBe(2);
+        await pass(page, 120);
+        const turned = page.locator('[data-revealed="4-6"]');
+        await expect(turned).toHaveAttribute("data-turn", "back");
+        // Not one pip of it, before the arc is there.
+        await expect(turned.locator(".classicHalf i:visible")).toHaveCount(0);
+        await pass(page, ARC - STRIKE - 60);
+        expect(await arcAt(page, "4-6"), "the arc's end is on the tile").toBeGreaterThan(150);
+        await pass(page, OPEN - ARC);
+        await expect(turned).not.toHaveAttribute("data-turn");
+        await expect(turned.locator(".classicHalf i:visible")).toHaveCount(10);
+        await pass(page, 3000);
+        await expect(slamCanvas(page)).toBeHidden();
+        await expect(page.locator(".revealedSides[style], .chargeMark")).toHaveCount(0);
+        // Its face fills its place, lying or standing.
+        const wanted = heldRects(isPhone(size) ? phonePlaces(size.width, size.height) : DESKTOP, at, 5, 3).open[2]!;
+        const { x, y, width, height } = (await turned.locator(".classicTile").boundingBox())!;
+        for (const [seen, planned] of [[x, wanted.x], [y, wanted.y], [width, wanted.w], [height, wanted.h]] as const) expect(Math.abs(seen - planned), JSON.stringify({ x, y, width, height, wanted })).toBeLessThan(1);
+        if (isPhone(size)) expect([Math.round(width), Math.round(height)]).toEqual([22, 40]);
+      });
+    }
   }
 
   for (const effect of ["Nebula Portal", "Phoenix Flame"]) {
@@ -254,6 +312,105 @@ test.describe("at a table of the cup", () => {
   }
 });
 
+test.describe("in a room of Classic Domino", () => {
+  test.skip(!CLASSIC_RUN, CLASSIC_RUN_NOTE);
+
+  const PEOPLE = [human("Marta", { avatar: "avatar-01" }), human("Ben", { avatar: "avatar-02" }), human("Aleks77", { avatar: "avatar-03", loadout: { material: "mat.jade", back: "back.obsidian-hex" } }), human("Cids", { avatar: "avatar-04", loadout: { material: "mat.marble", back: "back.royal-velvet" } })] as unknown as classic.ClassicRoomView["seats"];
+  const HAND = [[0, 3], [1, 2], [2, 6], [4, 4]].map(([side1, side2]) => ({ side1, side2 })) as { side1: 0; side2: 3 }[];
+  const LINE = fullLine().slice(0, 9).map((tile, nth) => ({ ...tile, seat: (nth % 4) as Seat })) as PlacedTile[];
+  const at = (side1: number, side2: number, seat: Seat): RevealedTile => ({ seat, tile: { side1, side2 } as DominoTile });
+  const THREE = [at(6, 4, 3), at(5, 5, 3), at(0, 2, 3)];
+
+  /** The table with the line's first tiles. `you` is null for one who watches. */
+  const table = (you: Seat | null, tiles: number, revealed: readonly RevealedTile[], charged: boolean) =>
+    playingTable({ turnClock: { opensAt: Date.now(), endsAt: Date.now() + 20_000 } }, {
+      line: { tiles: LINE.slice(0, tiles), first: 0 },
+      turn: 1,
+      handCounts: [4, 6, 5, 5],
+      ...(you === null ? { hand: undefined } : { hand: HAND }),
+      ...(revealed.length === 0 ? {} : { revealed }),
+      ...(charged ? { chargedTile: HAND[2] } : {})
+    } as never);
+
+  async function openRoom(page: Page, size: Size, language: string, you: Seat | null, first: { readonly tiles: number; readonly revealed: readonly RevealedTile[]; readonly charged?: boolean }) {
+    let socket: WebSocketRoute | null = null;
+    const send = (message: object): void => socket?.send(JSON.stringify(message));
+    await page.setViewportSize(size);
+    await page.addInitScript((locale) => localStorage.setItem("domino-poker-locale", locale), language);
+    await page.route((url) => Number(url.port) === serverPort, (route) => route.fulfill({ status: 404, headers: CORS, body: "{}" }));
+    await page.routeWebSocket(
+      (url) => Number(url.port) === serverPort && url.pathname === "/ws",
+      (ws) => {
+        socket = ws;
+        ws.onMessage((data) => {
+          const { type, clientTime } = JSON.parse(String(data)) as { readonly type: string; readonly clientTime?: number };
+          if (type === "PING") send({ type: "PONG", clientTime, serverNow: Date.now() });
+          if (type === "HELLO") send({ type: "WELCOME", sessionId: "e2e", playerId: "p0", displayId: "Marta", reconnectToken: "e2e", serverNow: Date.now() });
+          if (type === "CLASSIC_LIST_SUBSCRIBE" && you === null) send(listFrame([summary({ owner: PEOPLE[0] as never, state: "PLAYING", seats: PEOPLE })], Date.now()));
+          if (type !== (you === null ? "CLASSIC_VIEW" : "CLASSIC_LIST_SUBSCRIBE")) return;
+          send(roomFrame({ state: "PLAYING", seats: PEOPLE, pot: 0 }, you, Date.now()));
+          send(stateFrame(table(you, first.tiles, first.revealed, first.charged === true), you, Date.now()));
+        });
+      }
+    );
+    await page.goto("/#classic-rooms");
+    if (you === null) await page.locator(".classicRoomWatch").click();
+    await expect(page.locator(".classicLine .classicTile")).toHaveCount(first.tiles);
+    return {
+      /** The line's next tile has just been played. */
+      play: (tiles: number, revealed: readonly RevealedTile[], charged = false) => {
+        const { left, right, seat } = LINE[tiles - 1]!;
+        send(eventFrame([{ type: "PLAYED", seat: seat!, tile: { side1: left, side2: right }, end: "right", source: "player" }], table(you, tiles, revealed, charged), you, Date.now()));
+      }
+    };
+  }
+
+  for (const language of LANGUAGES) {
+    for (const size of SIZES) {
+      test(`a player sees the strike, and the tile stays open: ${size.width} px, ${language}`, async ({ page }) => {
+        const { play } = await openRoom(page, size, language, 0, { tiles: 8, revealed: [], charged: true });
+        await expect(page.locator(".classicHandTile .chargeMark")).toHaveCount(1);
+        await shoot(page, `room-charge-${language}`, size);
+        play(9, [at(6, 4, 2)], true);
+        await expect(slamCanvas(page)).toBeVisible();
+        // Marta's tile, and Marta wears no slam: it is Lightning all the same.
+        await expect(page.locator('[data-revealed="4-6"][data-turn="back"]')).toHaveCount(1);
+        await page.waitForTimeout(560);
+        await shoot(page, `room-strike-${language}`, size);
+        await expect(page.locator('[data-revealed="4-6"]:not([data-turn]) .classicTile[data-mat=jade]')).toBeVisible();
+        await expect(slamCanvas(page)).toBeHidden({ timeout: 10_000 });
+        await shoot(page, `room-open-${language}`, size);
+        if (language === "en") expect(await openTiles(page)).toEqual(["Aleks77: 6-4, seen by everyone"]);
+      });
+
+      test(`who comes back in the middle of a round sees every open tile, and no strike: ${size.width} px, ${language}`, async ({ page }) => {
+        await openRoom(page, size, language, 0, { tiles: 9, revealed: [at(3, 3, 1), at(1, 6, 2), ...THREE, at(1, 2, 0)] });
+        await expect(page.locator(".revealedTile .classicTile:visible")).toHaveCount(5);
+        await expect(page.locator(".classicHandTile[data-revealed]")).toHaveCount(1);
+        await expect(page.locator("[data-turn]")).toHaveCount(0);
+        await page.waitForTimeout(1_200);
+        await expect(slamCanvas(page)).toBeHidden();
+        await expect(page.locator("[aria-live=polite]").filter({ hasText: "6-4" })).toHaveCount(0);
+        await shoot(page, `room-three-${language}`, size);
+      });
+
+      test(`a watcher sees every open tile, and nothing of who is charged: ${size.width} px, ${language}`, async ({ page }) => {
+        const { play } = await openRoom(page, size, language, null, { tiles: 8, revealed: [at(1, 2, 0), at(6, 4, 3)] });
+        await expect(page.locator(".revealedTile .classicTile:visible")).toHaveCount(2);
+        await expect(page.locator(".classicHandTile")).toHaveCount(0);
+        await expect(slamCanvas(page)).toBeHidden();
+        play(9, [at(1, 2, 0), at(6, 4, 3), at(0, 3, 0)]);
+        await expect(page.locator('[data-revealed="0-3"]:not([data-turn]) .classicTile')).toBeVisible();
+        await expect(slamCanvas(page)).toBeHidden({ timeout: 10_000 });
+        await shoot(page, `room-watcher-${language}`, size);
+        // The label says who holds the open tiles at the bottom too.
+        if (language === "en") expect((await openTiles(page)).sort()).toEqual(["Cids: 6-4, seen by everyone", "Marta: 0-3, seen by everyone", "Marta: 1-2, seen by everyone"]);
+        expect(await page.locator("main.classicScreen").evaluate((stage) => stage.outerHTML)).not.toMatch(/charge|lightning/iu);
+      });
+    }
+  }
+});
+
 /** Answers whatever the table asks of the player, with the charged tile as soon as it may be played. */
 async function playOn(page: Page, until: () => Promise<boolean>): Promise<void> {
   const question = page.locator(".bidDialog .bidButton:enabled, .numberDialog .numberChoices button:enabled").first();
@@ -266,14 +423,30 @@ async function playOn(page: Page, until: () => Promise<boolean>): Promise<void> 
   }).toPass({ timeout: 80_000, intervals: [150] });
 }
 
-const TOKEN_KEY = "domino-poker-auth-token";
-const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", "content-type": "application/json" };
+/** The same in Classic Domino: a tile that fits, the charged one first, and the next round. Each click comes after `thinks` ms. */
+async function playClassicOn(page: Page, until: () => Promise<boolean>, thinks = 0): Promise<void> {
+  const tile = page.locator(".classicHandTile.can");
+  const ofCharge = tile.filter({ has: page.locator(".chargeMark") });
+  const steps = [page.getByRole("button", { name: /^(Place at the left end|Next round)$/u }), ofCharge, tile];
+  await expect(async () => {
+    if (!(await until())) {
+      for (const step of steps) {
+        if ((await step.count()) === 0) continue;
+        await page.waitForTimeout(thinks);
+        await step.first().click({ timeout: 300 }).catch(() => undefined);
+        break;
+      }
+    }
+    expect(await until()).toBe(true);
+  }).toPass({ timeout: 240_000, intervals: [150] });
+}
 
 test.describe("against the computer", () => {
   /** Every tile is dealt by it, and the charge is chosen by it: with this one the player leads the first trick, and holds the charge. */
   const CHANCE = 0.98;
 
-  async function start(page: Page, size: Size, language: string, owned: readonly string[]): Promise<void> {
+  /** Marta's lobby, once the page knows what she owns. */
+  async function lobby(page: Page, size: Size, language: string, owned: readonly string[], address = "/"): Promise<void> {
     await page.setViewportSize(size);
     await page.addInitScript((key) => localStorage.setItem(key, "lightning-e2e"), TOKEN_KEY);
     const answers: Readonly<Record<string, unknown>> = {
@@ -286,9 +459,13 @@ test.describe("against the computer", () => {
       return route.fulfill({ status: answer === undefined ? 404 : 200, headers: CORS, body: JSON.stringify(answer ?? {}) });
     });
     const known = page.waitForResponse((response) => response.url().endsWith("/store/owned") && response.request().method() === "GET");
-    await page.goto("/");
+    await page.goto(address);
     await known;
     await expect(page.locator(".lobbyProfile").first()).toContainText("Marta");
+  }
+
+  async function start(page: Page, size: Size, language: string, owned: readonly string[]): Promise<void> {
+    await lobby(page, size, language, owned);
     // Not from the page's start: React names its own things by chance too.
     await page.evaluate((chance) => void (Math.random = () => chance), CHANCE);
     await page.locator(".playButton:visible, .compactPlayButton:visible").first().click();
@@ -310,6 +487,26 @@ test.describe("against the computer", () => {
     }
   }
 
+  for (const language of LANGUAGES) {
+    for (const size of SIZES) {
+      test(`in Classic Domino too: ${size.width} px, ${language}`, async ({ page }) => {
+        test.skip(!CLASSIC_RUN, CLASSIC_RUN_NOTE);
+        test.setTimeout(260_000);
+        await page.addInitScript(() => localStorage.setItem("domino-poker-classic-tutorial", "used"));
+        await lobby(page, size, language, ["slam.lightning"], "/#classic=lightning-2");
+        await page.getByRole("dialog").getByRole("button", { name: language === "lv" ? "Spēlēt" : "Play", exact: true }).click();
+        await expect(page.locator(".classicHandTile .chargeMark")).toHaveCount(1);
+        await shoot(page, `classic-sp-charge-${language}`, size);
+        // In this deal the bot keeps the tile for the whole round.
+        await playClassicOn(page, async () => (await page.locator(".revealedTile").count()) > 0);
+        await expect(page.locator(".revealedTile:not([data-turn]) .classicTile")).toBeVisible();
+        await shoot(page, `classic-sp-open-${language}`, size);
+        await expect(page.locator(".chargeMark")).toHaveCount(0);
+        if (language === "en") expect((await openTiles(page))[0]).toMatch(/^AI [123]: \d-\d, seen by everyone$/u);
+      });
+    }
+  }
+
   test("there is no charge for who does not own it", async ({ page }) => {
     await start(page, SIZES[0]!, "en", ["slam.phoenix"]);
     await playOn(page, async () => (await page.locator(".playedTileWithLabel").count()) > 0);
@@ -318,36 +515,48 @@ test.describe("against the computer", () => {
   });
 });
 
+/** An account of the server, by its token; `owner` owns Lightning. */
+async function accountIn(database: Client, name: string): Promise<string> {
+  const [id, token, now] = [randomUUID(), randomUUID(), Date.now()];
+  const username = `${name}${String(now).slice(-6)}`;
+  await database.query("INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) VALUES ($1, $2, $2, 'x', 'avatar-01', $3, $3)", [id, username, now]);
+  await database.query("INSERT INTO auth_tokens (token_hash, user_id, created_at, last_used_at, expires_at) VALUES ($1, $2, $3, $3, $4)", [createHash("sha256").update(token).digest("hex"), id, now, now + 3_600_000]);
+  if (name === "owner") await database.query("INSERT INTO coin_ledger (id, user_id, delta, reason, ref, created_at) VALUES ($1, $2, -1, 'store_purchase', 'slam.lightning', $3)", [randomUUID(), id, now]);
+  return token;
+}
+
+/** A browser of its own that keeps in `sent` everything the server sends it, and in the page's `opened` each tile it has shown open. */
+async function visitWith(browser: Browser, token: string | null, size: Size, sent: string[], address: string): Promise<Page> {
+  const context = await browser.newContext({ viewport: size, reducedMotion: "no-preference" });
+  if (token !== null) await context.addInitScript(([key, value]) => localStorage.setItem(key!, value!), [TOKEN_KEY, token]);
+  await context.addInitScript(() => {
+    const opened = ((window as unknown as { opened: Set<string> }).opened = new Set());
+    new MutationObserver(() => document.querySelectorAll<HTMLElement>("[data-revealed]").forEach((tile) => opened.add(tile.dataset.revealed!))).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-revealed"] });
+  });
+  const page = await context.newPage();
+  page.on("websocket", (socket) => socket.on("framereceived", ({ payload }) => void sent.push(String(payload))));
+  await page.goto(address);
+  return page;
+}
+
 test("in a room of the real server the owner's charged tile opens a tile, and only the owner is told of the charge", async ({ browser }) => {
   test.skip(!CUP_RUN || process.env.E2E_DATABASE_URL === undefined, `${CUP_RUN_NOTE}, and E2E_DATABASE_URL for an account that owns it`);
   test.setTimeout(150_000);
   const database = new Client({ connectionString: process.env.E2E_DATABASE_URL! });
   await database.connect();
-  const account = async (name: string): Promise<string> => {
-    const [id, token, now] = [randomUUID(), randomUUID(), Date.now()];
-    const username = `${name}${String(now).slice(-6)}`;
-    await database.query("INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) VALUES ($1, $2, $2, 'x', 'avatar-01', $3, $3)", [id, username, now]);
-    await database.query("INSERT INTO auth_tokens (token_hash, user_id, created_at, last_used_at, expires_at) VALUES ($1, $2, $3, $3, $4)", [createHash("sha256").update(token).digest("hex"), id, now, now + 3_600_000]);
-    if (name === "owner") await database.query("INSERT INTO coin_ledger (id, user_id, delta, reason, ref, created_at) VALUES ($1, $2, -1, 'store_purchase', 'slam.lightning', $3)", [randomUUID(), id, now]);
-    return token;
-  };
   const visit = async (token: string, size: Size, sent: string[]): Promise<Page> => {
-    const context = await browser.newContext({ viewport: size, reducedMotion: "no-preference" });
-    await context.addInitScript(([key, value]) => localStorage.setItem(key!, value!), [TOKEN_KEY, token]);
-    const page = await context.newPage();
-    page.on("websocket", (socket) => socket.on("framereceived", ({ payload }) => void sent.push(String(payload))));
-    await page.goto("/");
+    const page = await visitWith(browser, token, size, sent, "/");
     await page.getByRole("button", { name: "Multiplayer", exact: true }).first().click();
     return page;
   };
   const [toOwner, toGuest]: [string[], string[]] = [[], []];
-  const owner = await visit(await account("owner"), { width: 1366, height: 768 }, toOwner);
+  const owner = await visit(await accountIn(database, "owner"), { width: 1366, height: 768 }, toOwner);
   await owner.getByRole("button", { name: /Create room/ }).first().click();
   const dialog = owner.getByRole("dialog");
   // The charge comes in one of the rounds: here there is one.
   await dialog.getByRole("spinbutton").first().fill("1");
   await dialog.getByRole("button", { name: "Create room", exact: true }).click();
-  const guest = await visit(await account("guest"), { width: 390, height: 844 }, toGuest);
+  const guest = await visit(await accountIn(database, "guest"), { width: 390, height: 844 }, toGuest);
   await database.end();
   await guest.getByRole("button", { name: "Join", exact: true }).first().click();
   await guest.getByRole("button", { name: "Choose seat" }).first().click();
@@ -369,4 +578,47 @@ test("in a room of the real server the owner's charged tile opens a tile, and on
   expect(toOwner.some((frame) => frame.includes("chargedTile"))).toBe(true);
   expect(toGuest.filter((frame) => frame.includes("chargedTile"))).toEqual([]);
   for (const page of [owner, guest]) await page.context().close();
+});
+
+test("in a room of Classic Domino on the real server everybody sees the tile it opens, and only the owner is told of the charge", async ({ browser }) => {
+  test.skip(!CLASSIC_RUN || process.env.E2E_DATABASE_URL === undefined, `${CLASSIC_RUN_NOTE}, and E2E_DATABASE_URL for an account that owns it`);
+  test.setTimeout(400_000);
+  const database = new Client({ connectionString: process.env.E2E_DATABASE_URL! });
+  await database.connect();
+  const [toOwner, toGuest, toWatcher]: [string[], string[], string[]] = [[], [], []];
+  const [desk, phone] = [{ width: 1366, height: 768 }, { width: 390, height: 844 }];
+  const owner = await visitWith(browser, await accountIn(database, "owner"), desk, toOwner, "/#classic-rooms");
+  const guest = await visitWith(browser, await accountIn(database, "guest"), phone, toGuest, "/#classic-rooms");
+  await database.end();
+  await owner.getByRole("button", { name: "Create room" }).first().click();
+  await owner.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(owner.getByText("Waiting for 3 more players")).toBeVisible();
+  await guest.getByRole("button", { name: "Sit at seat 2" }).first().click();
+  await expect(guest.getByRole("button", { name: "Leave room" })).toBeVisible();
+  const watcher = await visitWith(browser, null, desk, toWatcher, "/#classic-rooms");
+  await watcher.getByRole("button", { name: "Watch" }).first().click();
+  await owner.getByRole("button", { name: "Add a bot at seat 3" }).click();
+  await owner.getByRole("button", { name: "Add a bot at seat 4" }).click();
+  await expect(owner.locator(".classicHandTile .chargeMark")).toHaveCount(1, { timeout: 30_000 });
+  await expect(guest.locator(".classicHandTile").first()).toBeVisible();
+  await expect(guest.locator(".chargeMark")).toHaveCount(0);
+
+  let done = false;
+  // As a person does, the guest looks before playing: the strike may open the very tile they play next.
+  const guestPlays = playClassicOn(guest, async () => done, 1_000);
+  // The next player may play the tile as soon as it is open: what counts is that a page has shown it.
+  const seen = (page: Page) => page.evaluate(() => [...(window as unknown as { opened: Set<string> }).opened]);
+  await playClassicOn(owner, async () => (await seen(owner)).length > 0);
+  const struck = await seen(owner);
+  expect(struck).toHaveLength(1);
+  for (const page of [guest, watcher]) await expect.poll(() => seen(page)).toEqual(struck);
+  done = true;
+  await guestPlays;
+  await shoot(owner, "real-owner", desk);
+  await shoot(guest, "real-guest", phone);
+  await shoot(watcher, "real-watcher", desk);
+  await expect(owner.locator(".chargeMark")).toHaveCount(0);
+  expect(toOwner.some((frame) => frame.includes("chargedTile"))).toBe(true);
+  expect([...toGuest, ...toWatcher].filter((frame) => frame.includes("chargedTile"))).toEqual([]);
+  for (const page of [owner, guest, watcher]) await page.context().close();
 });

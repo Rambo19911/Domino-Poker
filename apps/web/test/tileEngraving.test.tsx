@@ -180,12 +180,12 @@ describe("a tile face down never tells what is engraved on it", () => {
     const places = small ? phonePlaces(390, 844) : DESKTOP;
     const seat = (loadout: PublicLoadout) =>
       drawn(
-        <OtherSeat seat={2} look={{ person: { name: "Aleks77", avatarUrl: null, title: null, loadout }, auto: false, isBot: false, botMark: false }} place={places.seats[2]} hand={5} open={false} active={false} phone={small} chip={null} />
+        <OtherSeat seat={2} look={{ person: { name: "Aleks77", avatarUrl: null, title: null, loadout }, auto: false, isBot: false, botMark: false }} places={places} hand={5} opened={[]} open={false} active={false} phone={small} chip={null} locale="en" />
       );
     const bare = seat(BARE);
     expect(bare).toMatch(/hiddenTile|classicBack/);
     expect(seat({ ...VAULT, vault: FULL })).toBe(bare);
-    expect(drawn(<HandBacks count={3} back={VAULT.back} places={places} phone={small} />)).not.toContain("vault");
+    expect(drawn(<HandBacks count={3} opened={[]} person={{ name: "Aleks77", avatarUrl: null, title: null, loadout: VAULT }} places={places} phone={small} locale="en" />)).not.toContain("vault");
   });
 });
 

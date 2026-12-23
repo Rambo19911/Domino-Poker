@@ -369,7 +369,7 @@ export class Board {
     const { stage } = this.table;
     const element = this.awaited === undefined || this.turned !== null ? null : stage.querySelector<HTMLElement>(`[data-revealed="${this.awaited}"]`);
     if (element === null) return;
-    const picture = element.querySelector<HTMLElement>(":scope > .dominoTile") ?? element;
+    const picture = element.querySelector<HTMLElement>(":scope > :is(.dominoTile, .classicTile)") ?? element;
     // It is measured as it lies, and not as the table shakes.
     this.stage.putBack();
     arrive(picture, stage);

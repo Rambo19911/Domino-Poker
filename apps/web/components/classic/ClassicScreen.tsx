@@ -7,6 +7,7 @@ import type { AppStrings, Locale } from "../../lib/i18n";
 import type { SpSettings } from "../../lib/classic/spMatch";
 import { classicTexts, type ClassicTexts } from "../../lib/classic/texts";
 import type { TutorialPlayer } from "../../lib/classic/tutorial/experience";
+import { tutorialUsed } from "../../lib/classic/tutorial/firstMatch";
 import { useClassicSp } from "../../lib/classic/useClassicSp";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { ClassicTable } from "./ClassicTable";
@@ -31,6 +32,7 @@ export function ClassicScreen({
   level,
   target,
   seed,
+  ownsLightning = false,
   onExit
 }: {
   readonly me: Person;
@@ -44,10 +46,14 @@ export function ClassicScreen({
   readonly target: number;
   /** The first match's seed, from the address; a random one without it. */
   readonly seed: string | null;
+  /** The player owns Lightning, as far as it is known when a match begins: later changes nothing in that match. */
+  readonly ownsLightning?: boolean;
   readonly onExit: () => void;
 }) {
   const t = classicTexts(locale);
-  const [settings, setSettings] = useState<SpSettings>(() => ({ level, target, seed: seed ?? freshSeed() }));
+  // The browser's first match may show the tutorial, which tells nothing of Lightning.
+  const hasLightning = (): boolean => ownsLightning && tutorialUsed();
+  const [settings, setSettings] = useState<SpSettings>(() => ({ level, target, seed: seed ?? freshSeed(), ownsLightning: hasLightning() }));
   return (
     <ClassicGame
       key={settings.seed}
@@ -58,7 +64,7 @@ export function ClassicScreen({
       labels={labels}
       locale={locale}
       audio={audio}
-      onPlayAgain={() => setSettings({ ...settings, seed: freshSeed() })}
+      onPlayAgain={() => setSettings({ ...settings, seed: freshSeed(), ownsLightning: hasLightning() })}
       onExit={onExit}
     />
   );

@@ -1,6 +1,8 @@
 import type { End, Seat, Tile } from "@domino-poker/core/classic";
-import { tileEquals } from "@domino-poker/core";
+import { tileEquals, type RevealedTile } from "@domino-poker/core";
 import type { classic } from "@domino-poker/shared";
+
+import { stillHeld } from "../../slam/strike";
 
 /**
  * What this client holds of Classic Domino's open rooms (design 05): the room
@@ -36,6 +38,8 @@ export interface HeldTable {
   readonly lastEnd: End | null;
   /** When the match was seen to end (server clock); `null` while it is played. */
   readonly endedAt: number | null;
+  /** The tiles that Lightning opened, by the room's seats, until the round's result lays every hand open. */
+  readonly revealed: readonly RevealedTile[];
 }
 
 export interface HeldRoom {
@@ -266,8 +270,14 @@ function tableAfter(before: HeldTable | null, message: TableFrame, now: number):
     offset: serverNow - now,
     passes: passesAfter(before, events, serverNow),
     lastEnd: lastEndAfter(before, events, view),
-    endedAt: endedAtAfter(before, view, serverNow)
+    endedAt: endedAtAfter(before, view, serverNow),
+    revealed: revealedAfter(before, view)
   };
+}
+
+function revealedAfter(before: HeldTable | null, { phase, round }: TableView): readonly RevealedTile[] {
+  if (phase.kind === "playing") return phase.revealed ?? [];
+  return before?.view.round === round ? stillHeld(before.revealed, phase.result.hands) : [];
 }
 
 /** A frame with no events keeps the passes being shown; a move starts them anew. */

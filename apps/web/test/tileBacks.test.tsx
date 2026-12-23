@@ -127,12 +127,14 @@ describe("at a table of Classic Domino", () => {
       <OtherSeat
         seat={seat}
         look={{ person: { name: "Aleks77", avatarUrl: null, title: null, loadout }, auto: false, isBot: false, botMark: false }}
-        place={(small ? PHONE : DESKTOP).seats[seat]}
+        places={small ? PHONE : DESKTOP}
         hand={5}
+        opened={[]}
         open={false}
         active={false}
         phone={small}
         chip={null}
+        locale="en"
       />
     ).container;
   const colors = (container: HTMLElement) => all(container, ".classicBack").map((back) => back.style.backgroundColor);
@@ -154,8 +156,8 @@ describe("at a table of Classic Domino", () => {
   });
 
   it("the hand a watcher sees at the bottom, on a computer and on a phone", () => {
-    expect(backs(render(<HandBacks count={3} back={HEX.back} places={DESKTOP} phone={false} />).container)).toEqual(times(3, HEX_FILE));
+    expect(backs(render(<HandBacks count={3} opened={[]} person={{ name: "Aleks77", avatarUrl: null, title: null, loadout: HEX }} places={DESKTOP} phone={false} locale="en" />).container)).toEqual(times(3, HEX_FILE));
     cleanup();
-    expect(colors(render(<HandBacks count={3} back={HEX.back} places={PHONE} phone />).container)).toEqual(times(3, "#3a3f4a"));
+    expect(colors(render(<HandBacks count={3} opened={[]} person={{ name: "Aleks77", avatarUrl: null, title: null, loadout: HEX }} places={PHONE} phone locale="en" />).container)).toEqual(times(3, "#3a3f4a"));
   });
 });

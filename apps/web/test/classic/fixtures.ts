@@ -41,8 +41,14 @@ export function midRound(setup: PlayingSetup): SpMatch {
     settings: { level: "normal", target: game.target, seed: "fixture" },
     game,
     lastEnd: setup.plays.at(-1) ?? null,
-    beat: { kind: "turn", picked: null }
+    beat: { kind: "turn", picked: null },
+    revealed: []
   };
+}
+
+/** The same match, in which the player holds a tile charged with Lightning. */
+export function withCharge(match: SpMatch, charged: Tile): SpMatch {
+  return { ...match, game: { ...match.game, lightning: { seed: "fixture:lightning", charges: [{ seat: 0, fromRound: 1, tile: charged }], revealed: [] } } };
 }
 
 /**

@@ -4,7 +4,7 @@ import { classicRules, type ClassicRuleBlock } from "../../lib/classic/rulesDoc"
 import { classicTexts } from "../../lib/classic/texts";
 import type { AppStrings, Locale } from "../../lib/i18n";
 import type { AudioSettings } from "../../lib/useAudioSettings";
-import { RulesFrame } from "../RulesDialog";
+import { LightningRule, RulesFrame } from "../RulesDialog";
 
 /**
  * Classic Domino's rules, in the frame every game's rules are read in. The
@@ -32,6 +32,7 @@ export function ClassicRulesDialog({
           ))}
         </section>
       ))}
+      <LightningRule labels={labels} />
     </RulesFrame>
   );
 }

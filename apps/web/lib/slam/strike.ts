@@ -1,8 +1,9 @@
 import { tileEquals, tileKey, type DominoTile, type RevealedTile } from "@domino-poker/core";
 
 import type { TableMoment } from "../audio/tableMoment";
+import type { TableScene } from "../classic/scene";
 import type { MpGameTableView } from "../mp/gameTableView";
-import { TRUMP_SLAM } from "./moment";
+import { PASS_SLAM, TRUMP_SLAM } from "./moment";
 import type { TablePlay } from "./player";
 import { newestTrick } from "./tablePlay";
 
@@ -53,8 +54,10 @@ export function strikeBetween(before: Moment, after: Moment): Strike | null {
 /** The play of a charged tile: always Lightning, whatever its player wears, and never soft. */
 export function struckPlay(play: TablePlay, { hit }: Strike): TablePlay {
   const { moment } = play;
-  const isHard = moment !== null && moment.power >= TRUMP_SLAM.power;
-  return { ...play, effect: LIGHTNING, moment: isHard ? moment : TRUMP_SLAM, hit: hit === null ? undefined : tileKey(hit.tile) };
+  // Only a line tells how many tiles lie there.
+  const softest = play.of === undefined ? TRUMP_SLAM : PASS_SLAM;
+  const isHard = moment !== null && moment.power >= softest.power;
+  return { ...play, effect: LIGHTNING, moment: isHard ? moment : softest, hit: hit === null ? undefined : tileKey(hit.tile) };
 }
 
 /** A multiplayer room's table, or a Weekly Cup's. */
@@ -62,6 +65,19 @@ export function roomLightning(table: MpGameTableView): LightningFrame {
   const newest = newestTrick(table).at(-1);
   return { revealed: table.revealed ?? [], charged: table.chargedTile, newest: newest === undefined ? null : { seat: newest.gameSeatIndex, tile: newest.tile } };
 }
+
+/** A table of Classic Domino, against the computer or in a room. */
+export function classicLightning({ view: { line, newest }, lightning }: TableScene): LightningFrame {
+  const tile = newest === null ? undefined : line[newest];
+  return { ...lightning, newest: tile?.seat === undefined ? null : { seat: tile.seat, tile: { side1: tile.left, side2: tile.right } } };
+}
+
+/**
+ * The open tiles still in their hands as a round of Classic Domino is over. The game then
+ * names none, but its table shows them until it lays every hand open.
+ */
+export const stillHeld = <T extends RevealedTile>(open: readonly T[], hands: readonly (readonly DominoTile[])[]): readonly T[] =>
+  open.filter(({ seat, tile }) => hands[seat]?.some((held) => tileEquals(held, tile)));
 
 export const isSameLightning = (a: LightningFrame, b: LightningFrame): boolean =>
   a.revealed.length === b.revealed.length && a.revealed.every((one) => has(b.revealed, one)) && keyOf(a.charged) === keyOf(b.charged);

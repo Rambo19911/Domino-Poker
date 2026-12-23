@@ -31,7 +31,7 @@ export function tilesOn(stage: HTMLElement): TableTiles {
     phone: stage.matches(PHONE),
     trick: all(":is(.playedTileWithLabel, .mpmTrickTile, .slamStageTile) .dominoTile, .classicLineTile"),
     hand: all(":is(.humanTileButton, .mpmHandTile) .dominoTile, .classicHandTile .classicTile"),
-    others: all(".hiddenTile:not(.revealedTile *), .revealedTile, .classicBack, .classicOpen"),
+    others: all(":is(.hiddenTile, .classicBack):not(.revealedTile *), .revealedTile, .classicOpen"),
     pressable: all("button, a, input")
   };
 }

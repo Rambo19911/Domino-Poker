@@ -22,7 +22,7 @@ const audio = { play: () => undefined } as unknown as AudioSettings;
 /** The table as the shell opens it once the setup is confirmed: the bots' level and the points are the setup's. */
 function open(
   seed: string | null = "screen-1",
-  { level = "easy", target = CLASSIC_CONFIG.target.default, onExit = () => undefined }: { level?: BotLevel; target?: number; onExit?: () => void } = {}
+  { level = "easy", target = CLASSIC_CONFIG.target.default, ownsLightning = false, onExit = () => undefined }: { level?: BotLevel; target?: number; ownsLightning?: boolean; onExit?: () => void } = {}
 ) {
   return render(
     <ClassicScreen
@@ -34,6 +34,7 @@ function open(
       level={level}
       target={target}
       seed={seed}
+      ownsLightning={ownsLightning}
       onExit={onExit}
     />
   );
@@ -151,7 +152,9 @@ describe("ClassicScreen: the match in time", () => {
   });
 
   it("plays a whole match: the first round's result goes on by itself, the last waits for the player", async () => {
-    open("screen-1");
+    open("screen-1", { ownsLightning: true });
+    // The first match in a browser may show the tutorial: it has no charged tile, and the next one has.
+    expect(document.querySelectorAll(".chargeMark")).toHaveLength(0);
     let rounds = 0;
     for (let step = 0; step < 2000 && screen.queryByRole("dialog") === null; step++) {
       const next = screen.queryByRole("button", { name: /Next round|See the result/ });
@@ -192,6 +195,7 @@ describe("ClassicScreen: the match in time", () => {
     expect(screen.getByText("Round 1")).toBeTruthy();
     expect(screen.getByText("first to 100")).toBeTruthy();
     expect(document.querySelectorAll(".classicLine .classicTile")).toHaveLength(1);
+    expect(document.querySelectorAll(".chargeMark")).toHaveLength(1);
   });
 
   it("leaves nothing running when the player leaves", async () => {

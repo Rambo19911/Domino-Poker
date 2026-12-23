@@ -1,12 +1,15 @@
 import type { Hand, Tile } from "@domino-poker/core/classic";
-import { tileEquals } from "@domino-poker/core";
+import { tileEquals, type DominoTile } from "@domino-poker/core";
 
-import type { Onward, Verdict } from "../../lib/classic/scene";
+import type { Onward, Person, Verdict } from "../../lib/classic/scene";
 import type { VerdictWords } from "../../lib/classic/tableWords";
 import type { TablePlaces } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
+import type { Locale } from "../../lib/i18n";
+import type { ShownLightning } from "../../lib/slam/useLanding";
 import type { TileChoice } from "../../lib/tileLook";
-import { box, ClassicBack } from "./ClassicSeats";
+import { ChargeMark, markedTile } from "../mp/LightningTiles";
+import { box, HeldTiles } from "./ClassicSeats";
 import { ClassicTile } from "./ClassicTile";
 
 /** The hand as the player holds it: smaller numbers first. */
@@ -25,18 +28,22 @@ export function ClassicHand({
   playable,
   myTurn,
   picked,
+  lightning,
   look,
   onTap,
-  t
+  t,
+  locale
 }: {
   readonly hand: Hand;
   readonly places: TablePlaces;
   readonly playable: readonly Tile[];
   readonly myTurn: boolean;
   readonly picked: Tile | null;
+  readonly lightning: ShownLightning;
   readonly look: TileChoice | undefined;
   readonly onTap: (tile: Tile) => void;
   readonly t: ClassicTexts;
+  readonly locale: Locale;
 }) {
   const { cx, y, tile, gap } = places.hand;
   const tiles = sortedHand(hand);
@@ -46,6 +53,7 @@ export function ClassicHand({
       {tiles.map((one, i) => {
         const can = playable.some((p) => tileEquals(p, one));
         const lifted = picked !== null && tileEquals(picked, one);
+        const { isCharged, button } = markedTile({ localeCode: locale, name: t("playTile", { tile: `${one.side1}-${one.side2}` }), tile: one, lightning });
         const state = myTurn ? (can ? " can" : " cant") : "";
         return (
           <button
@@ -53,12 +61,13 @@ export function ClassicHand({
             type="button"
             className={`classicHandTile${state}${lifted ? " picked" : ""}`}
             style={{ left: left + i * (tile + gap), top: y, fontSize: tile }}
-            aria-label={t("playTile", { tile: `${one.side1}-${one.side2}` })}
+            {...button}
             aria-pressed={lifted}
             disabled={!can}
             onClick={() => onTap(one)}
           >
             <ClassicTile first={one.side1} second={one.side2} look={look} state={!myTurn ? "wait" : !can ? "off" : lifted ? "pick" : "open"} />
+            {isCharged ? <ChargeMark /> : null}
           </button>
         );
       })}
@@ -66,21 +75,18 @@ export function ClassicHand({
   );
 }
 
-/** A hand only its owner sees: as many backs as it holds, where the hand's tiles go (a spectator's view of the bottom seat). */
-export function HandBacks({ count, back, places, phone }: {
+/** A hand only its owner sees, where the hand's tiles go: a spectator's view of the bottom seat. */
+export function HandBacks(held: {
   readonly count: number;
-  /** The back the hand's owner wears. */
-  readonly back: string | undefined;
+  readonly opened: readonly DominoTile[];
+  readonly person: Person;
   readonly places: TablePlaces;
   readonly phone: boolean;
+  readonly locale: Locale;
 }) {
-  const { cx, y, tile, gap } = places.hand;
-  const left = cx - (count * tile + (count - 1) * gap) / 2;
   return (
-    <div className="classicHand" aria-hidden="true">
-      {Array.from({ length: count }, (_, i) => (
-        <ClassicBack key={i} back={back} place={{ x: left + i * (tile + gap), y, w: tile, h: 2 * tile }} phone={phone} />
-      ))}
+    <div className="classicHand">
+      <HeldTiles seat={0} {...held} />
     </div>
   );
 }

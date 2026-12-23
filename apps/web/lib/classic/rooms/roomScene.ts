@@ -88,7 +88,11 @@ export function roomScene(room: HeldRoom, table: HeldTable, now: number, words: 
     hand: handPlay(room, table, passing, at),
     lastRound: game.phase.kind === "matchOver",
     onward: { kind: "auto", seconds: secondsUntil(game.nextRoundAt ?? at, at) },
-    clock: clockOf(table, room.view, looks, passing, at)
+    clock: clockOf(table, room.view, looks, passing, at),
+    lightning: {
+      revealed: table.revealed.map(({ seat, tile }) => ({ seat: tableSeat(seat, you), tile })),
+      charged: game.phase.kind === "playing" ? game.phase.chargedTile : undefined
+    }
   };
 }
 

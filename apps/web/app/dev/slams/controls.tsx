@@ -1,8 +1,10 @@
 "use client";
 
+import type { DominoTile, RevealedTile } from "@domino-poker/core";
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 
 import type { SlamCue } from "../../../lib/slam/player";
+import type { ShownLightning } from "../../../lib/slam/useLanding";
 
 export const EFFECTS = {
   "Plain knock": null,
@@ -14,6 +16,22 @@ export const EFFECTS = {
   "Nebula Portal": "slam.nebula"
 } as const;
 export type Effect = keyof typeof EFFECTS;
+
+/** Whose tile the slammed one turns up, by the seat. */
+export const TURNS_UP = { Nobody: null, Left: 1, Top: 2, Right: 3, "Own hand": 0 } as const;
+export type TurnsUp = keyof typeof TURNS_UP;
+/** The tiles of the same player that were open before. */
+export const OPEN_BEFORE = { None: 0, One: 1, Two: 2 } as const;
+export type OpenBefore = keyof typeof OPEN_BEFORE;
+const OPENED: readonly DominoTile[] = [{ side1: 3, side2: 3 }, { side1: 4, side2: 0 }, { side1: 6, side2: 4 }];
+
+/** What Lightning has turned up by now, and the tile it will strike with. `own`: the one of the player's hand that it turns up there. */
+export function lightningOf({ turnsUp, before, own, charged, hasStruck }: { readonly turnsUp: TurnsUp; readonly before: OpenBefore; readonly own: DominoTile; readonly charged: DominoTile; readonly hasStruck: boolean }): ShownLightning {
+  const seat = TURNS_UP[turnsUp];
+  if (seat === null) return { revealed: [] };
+  const open = OPENED.slice(0, OPEN_BEFORE[before]).map((tile): RevealedTile => ({ seat, tile }));
+  return hasStruck ? { revealed: [...open, { seat, tile: seat === 0 ? own : OPENED[2]! }] } : { revealed: open, charged };
+}
 
 /** How long a bot thinks before it answers a tile (`BOT_PAUSE_MS`). */
 export const ANSWER_MS = 800;

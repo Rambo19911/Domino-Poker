@@ -1,16 +1,18 @@
 "use client";
 
-import type { DominoTile } from "@domino-poker/core";
+import { tileKey, type DominoTile } from "@domino-poker/core";
 import type { StoreItem } from "@domino-poker/shared";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import type { TableMoment } from "../../lib/audio/tableMoment";
 import { effectsAllowed } from "../../lib/effects/motion";
 import type { TablePlay } from "../../lib/slam/player";
+import { LIGHTNING } from "../../lib/slam/strike";
+import { useLanding } from "../../lib/slam/useLanding";
 import { artPath } from "../../lib/store/shopArt";
 import type { ShopTexts } from "../../lib/store/texts";
 import { tableEffects } from "../../lib/tableEffects";
-import { DominoTileView } from "../DominoTileView";
+import { DominoTileView, HiddenTile } from "../DominoTileView";
 import { SlamEffect } from "../SlamEffect";
 import { Button } from "../ui/Button";
 import { PlayIcon } from "./PlayIcon";
@@ -18,6 +20,8 @@ import { PlayIcon } from "./PlayIcon";
 const TRICK: readonly DominoTile[] = [{ side1: 5, side2: 3 }, { side1: 6, side2: 6 }, { side1: 1, side2: 1 }, { side1: 4, side2: 2 }, { side1: 3, side2: 0 }];
 /** The tile that is slammed lies in the middle, so that the effect is seen on all sides of it. */
 const NTH = 3;
+/** With Lightning the last of them is another player's, face down until it is struck. */
+const HELD = TRICK[4]!;
 /** Nothing is heard here: the sounds of a table are other items. */
 const SILENT = (): void => undefined;
 
@@ -37,24 +41,41 @@ function SmallTable({ effect, again }: { readonly effect: string | undefined; re
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(true), []);
   const moment: TableMoment = { round: 1, tiles: (open ? 1 : 0) + again, tricks: 0, over: null, countdown: null, fromStart: false };
-  const play: TablePlay = { effect, moment: { power: 1, shake: "full", reach: "table" }, nth: NTH, of: TRICK.length };
+  const strikes = effect === LIGHTNING;
+  const trick = strikes ? TRICK.slice(0, -1) : TRICK;
+  const play: TablePlay = { effect, moment: { power: 1, shake: "full", reach: "table" }, nth: NTH, of: trick.length, hit: strikes ? tileKey(HELD) : undefined };
+  const { down, onCue } = useLanding(moment, play, SILENT);
   return (
     <>
-      <SmallTrick />
-      <SlamEffect moment={moment} play={play} live onCue={SILENT} />
+      <SmallTrick tiles={trick}>{strikes ? <HeldTile isUp={open && down} /> : null}</SmallTrick>
+      <SlamEffect moment={moment} play={play} live onCue={onCue} />
     </>
   );
 }
 
-function SmallTrick() {
+function SmallTrick({ tiles = TRICK, children }: { readonly tiles?: readonly DominoTile[]; readonly children?: ReactNode }) {
   return (
     <div className="slamStage">
-      {TRICK.map((tile) => (
+      {tiles.map((tile) => (
         <div key={`${tile.side1}-${tile.side2}`} className="slamStageTile">
           <DominoTileView tile={tile} />
         </div>
       ))}
+      {children}
     </div>
+  );
+}
+
+/** Its own words are beside the table: what Lightning does. */
+function HeldTile({ isUp }: { readonly isUp: boolean }) {
+  if (!isUp) return <HiddenTile orientation="vertical" />;
+  return (
+    <span className="revealedTile" data-revealed={tileKey(HELD)}>
+      <span className="revealedSides">
+        <HiddenTile orientation="vertical" />
+        <DominoTileView tile={HELD} />
+      </span>
+    </span>
   );
 }
 

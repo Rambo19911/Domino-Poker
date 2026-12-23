@@ -530,7 +530,7 @@ test.describe("a slam", () => {
     lv: { tab: "Galds", section: "Sitieni", again: "Atkārtot", off: "Galda efekti ir izslēgti" }
   };
   /** How long after a click each is at its height. */
-  const HEIGHT_MS = { "Emerald Wave": 850, "Golden Sparks": 750, "Frost Shatter": 900, "Phoenix Flame": 1050, "Nebula Portal": 1450 };
+  const HEIGHT_MS = { "Emerald Wave": 850, "Golden Sparks": 750, "Frost Shatter": 900, "Phoenix Flame": 1050, "Nebula Portal": 1450, Lightning: 1350 };
   const scrolled = (dialog: Locator) => panel(dialog).evaluate((element) => element.scrollHeight - element.clientHeight);
 
   for (const size of [...SIZES, { width: 320, height: 640 }, { width: 320, height: 568 }]) {
@@ -543,9 +543,8 @@ test.describe("a slam", () => {
           await pickTab(dialog, words.section);
         };
         await goThere();
-        await expect(dialog.locator(".shopCard")).toHaveCount(6);
-        await expect(dialog.locator(".shopCardArt > img")).toHaveCount(5);
-        await expect(dialog).not.toContainText("Lightning");
+        await expect(dialog.locator(".shopCard")).toHaveCount(7);
+        await expect(dialog.locator(".shopCardArt > img")).toHaveCount(6);
         for (const each of await dialog.locator(".shopCard").all()) await expect(each).toBeInViewport({ ratio: 1 });
         const canvas = panel(dialog).locator("canvas");
         await shoot(page, `slams-${language}`, size);
@@ -572,6 +571,11 @@ test.describe("a slam", () => {
           if (shots !== undefined) {
             await page.waitForTimeout(height - 400);
             await shoot(page, `slam-${name.split(" ")[0]!.toLowerCase()}-${language}`, size);
+          }
+          if (name === "Lightning") {
+            await expect(panel(dialog).locator(".revealedTile:not([data-turn]) .dominoTile")).toBeVisible();
+            await expect(canvas).not.toHaveAttribute("data-on", { timeout: 10_000 });
+            await shoot(page, `slam-lightning-open-${language}`, size);
           }
         }
 

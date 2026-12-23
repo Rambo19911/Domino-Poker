@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
-import { STORE_CATALOG } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { STORE_CATALOG } from "@domino-poker/shared";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SlamPreview } from "../../components/shop/SlamPreview";
 import { StoreDialog } from "../../components/StoreDialog";
 import { getAppStrings } from "../../lib/i18n";
 import type { UsePlayerStore } from "../../lib/store/usePlayerStore";
@@ -49,14 +51,52 @@ const showSlams = () => {
 };
 
 describe("the slams in the store", () => {
-  it("are five, cheapest first, after the plain knock, each a picture; the one that shows a tile is not among them", () => {
+  it("are six, cheapest first, after the plain knock, each a picture", () => {
     showSlams();
     const cards = within(grid()).getAllByRole("button");
     expect(cards.map((card) => card.querySelector("img")?.getAttribute("src"))).toEqual([
       undefined,
-      ...["emerald-wave", "gold-sparks", "frost", "phoenix", "nebula"].map((name) => `/assets/shop/slam/${name}.webp`)
+      ...["emerald-wave", "gold-sparks", "frost", "phoenix", "nebula", "lightning"].map((name) => `/assets/shop/slam/${name}.webp`)
     ]);
-    expect(STORE_CATALOG.find((item) => item.id === "slam.lightning")).toMatchObject({ hidden: true });
+  });
+
+  it("show what Lightning does: a tile face down is turned up by the strike, and lies face down again for the next one", () => {
+    const face = () => document.querySelector(".slamStage .revealedTile:not([data-turn])");
+    const isBack = () => document.querySelector(".slamStage > .hiddenTile") !== null;
+    showSlams();
+    pick("Lightning");
+    expect(screen.getByText("Once per game one of your tiles is charged. Play it and it reveals a random opponent tile to the whole table.")).toBeTruthy();
+    wait(300);
+    expect([flying(), isBack(), face()]).toEqual([true, true, null]);
+    // It strikes, and the arc has still to come.
+    wait(400);
+    expect([drawing(), isBack(), face()]).toEqual([true, false, null]);
+    wait(1500);
+    expect(face()).not.toBeNull();
+    wait(6000);
+    expect([drawing(), vi.getTimerCount(), face() !== null]).toEqual([false, 0, true]);
+    click(screen.getByRole("button", { name: "Play again" }));
+    expect([isBack(), face()]).toEqual([true, null]);
+    wait(300);
+    expect([flying(), isBack(), face()]).toEqual([true, true, null]);
+    // From the start, in the middle of the flight before.
+    click(screen.getByRole("button", { name: "Play again" }));
+    wait(300);
+    expect([flying(), isBack(), face()]).toEqual([true, true, null]);
+    wait(2000);
+    expect(face()).not.toBeNull();
+  });
+
+  it("do not show the tile before it is struck, not even in the first picture", () => {
+    const first = renderToStaticMarkup(<SlamPreview item={STORE_CATALOG.find((item) => item.id === "slam.lightning")!} again={0} />);
+    expect([first.includes("hiddenTile"), first.includes("revealedTile")]).toEqual([true, false]);
+  });
+
+  it("turn up no tile but with Lightning", () => {
+    showSlams();
+    pick("Phoenix Flame");
+    wait(3000);
+    expect(document.querySelectorAll(".slamStage :is(.revealedTile, .hiddenTile)")).toHaveLength(0);
   });
 
   it("play once as they are picked, and again at each click, on one canvas", () => {

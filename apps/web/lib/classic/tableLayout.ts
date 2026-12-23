@@ -1,3 +1,5 @@
+import type { Seat } from "@domino-poker/core/classic";
+
 import type { LineBox } from "./layoutLine";
 
 /**
@@ -183,4 +185,39 @@ export function stackRects(place: Stack, count: number): readonly Rect[] {
   const skip = { start: 0, end: 7 - count, centre: (7 - count) / 2 }[place.align];
   const { first, dx, dy } = place;
   return Array.from({ length: count }, (_, i) => rect(first.x + (skip + i) * dx, first.y + (skip + i) * dy, first.w, first.h));
+}
+
+/** A tile open in a phone's row of small backs: large enough for its pips to be read. */
+const OPEN_ON_PHONE = { w: 22, h: 40, gap: 2 };
+
+/**
+ * Where the tiles of a hand go that is not the viewer's, `open` of its `count` turned up by
+ * Lightning: those come first from the avatar, so as not to tell where in the hand they were.
+ * Seat 0 is a watcher's: its tiles lie where a player's own hand would.
+ */
+export function heldRects(places: TablePlaces, seat: Seat, count: number, open: number): { readonly open: readonly Rect[]; readonly backs: readonly Rect[] } {
+  const { faceDown, faceUp } = heldRow(places, seat);
+  const [backs, turned] = [stackRects(faceDown, count), stackRects(faceUp, count)];
+  if (faceDown.align === "end") return { open: [...turned].reverse().slice(0, open), backs: backs.slice(0, count - open) };
+  if (faceDown.align === "start") return { open: turned.slice(0, open), backs: backs.slice(open) };
+  // A row about its middle: the open tiles are wider, and the row grows to both sides.
+  const wider = faceUp.dx - faceDown.dx;
+  const left = (backs[0]?.x ?? 0) - (open * wider) / 2;
+  return {
+    open: turned.slice(0, open).map((r, i) => ({ ...r, x: left + i * faceUp.dx })),
+    backs: backs.slice(open).map((r) => ({ ...r, x: r.x + (open * wider) / 2 }))
+  };
+}
+
+/** The same row for tiles face down and face up. */
+function heldRow(places: TablePlaces, seat: Seat): { readonly faceDown: Stack; readonly faceUp: Stack } {
+  if (seat === 0) {
+    const { cx, y, tile, gap } = places.hand;
+    const row = stack(rect(rowStart(cx, tile, gap), y, tile, 2 * tile), tile + gap, 0, "centre", false);
+    return { faceDown: row, faceUp: row };
+  }
+  const { backs, open } = places.seats[seat];
+  if (backs.align !== "centre") return { faceDown: backs, faceUp: open };
+  const [w, h, dx] = [OPEN_ON_PHONE.w, OPEN_ON_PHONE.h, OPEN_ON_PHONE.w + OPEN_ON_PHONE.gap].map((size) => size * places.k) as [number, number, number];
+  return { faceDown: backs, faceUp: stack(rect(backs.first.x, backs.first.y, w, h), dx, 0, "centre", false) };
 }

@@ -317,6 +317,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
         level={screen.level}
         target={app.classic.target}
         seed={screen.seed}
+        ownsLightning={app.store.owned?.includes(LIGHTNING) ?? false}
         onExit={app.classic.exit}
       />
     );
