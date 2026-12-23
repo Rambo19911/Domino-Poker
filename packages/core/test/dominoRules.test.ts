@@ -292,6 +292,7 @@ describe("declared number: only the leader declares", () => {
     const start = playableState([[tile(0, 6)], [tile(2, 6), tile(0, 3)], [tile(3, 4)], [tile(4, 5)]]);
     const afterLead = playTrick(start, [[tile(0, 6), 6]]);
 
+    expect(afterLead.isAceLead).toBe(false);
     expect(afterLead.requiredNumber).toBe(6);
     expect(playTile(afterLead, tile(0, 3)).state).toBe(afterLead);
 

@@ -506,7 +506,7 @@ function getLeadPatch(
     };
   }
 
-  if (isAce(tile)) {
+  if (isPlayedAsAce(declaredNumber, tile, undefined)) {
     return {
       leadTile: tile,
       trickLeaderIndex: state.currentPlayerIndex,

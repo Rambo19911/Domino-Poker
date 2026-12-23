@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import { tileKey, type DominoTile } from "@domino-poker/core";
 import { CLASSIC_CONFIG, type ClassicState, type Seat } from "@domino-poker/core/classic";
 import { autoBid, autoMove, type MultiplayerGameState } from "@domino-poker/core/multiplayer";
 import type { ServerEvent } from "@domino-poker/shared";
@@ -375,8 +376,18 @@ const asBeforeKeys = (payload: string): string =>
     ? payload.replace(/,"publicKey":(?:"[0-9a-f]{32}"|null)/gu, "")
     : payload.replace(/"publicKey":"([0-9a-f]{32})"/gu, (_all, key: string) => `"userId":"${[...FOUR, "eve"].find((name) => publicKeyOf(name) === key)}"`);
 
+/** Up to 8.7 a 0-6 led as a 6 was sent as an ace. Nothing else about it was different. */
+const asBeforeSix = (payload: string): string =>
+  JSON.stringify(JSON.parse(payload), (_key, value: unknown) => (isZeroSixLedAsSix(value) ? { ...value, isAceLead: true } : value));
+
+const isZeroSixLedAsSix = (value: unknown): value is object => {
+  if (typeof value !== "object" || value === null || !("isAceLead" in value)) return false;
+  const { leadTile, requiredNumber } = value as { leadTile?: DominoTile; requiredNumber?: number };
+  return requiredNumber === 6 && leadTile !== undefined && tileKey(leadTile) === "0-6";
+};
+
 /** Everything that was sent, but the frames with an id made up anew every time: the server's for a connection, the test's for a request. */
 export function fingerprint(game: WholeGame): string {
   const said = game.sent.filter(({ payload }) => !/^\{"type":"(WELCOME|CUP_TABLE_REPLY)"/u.test(payload));
-  return `${said.length} ${createHash("sha256").update(said.map(({ seat, payload }) => `${seat}${asBeforeKeys(payload)}`).join("\n")).digest("hex").slice(0, 16)}`;
+  return `${said.length} ${createHash("sha256").update(said.map(({ seat, payload }) => `${seat}${asBeforeKeys(asBeforeSix(payload))}`).join("\n")).digest("hex").slice(0, 16)}`;
 }
