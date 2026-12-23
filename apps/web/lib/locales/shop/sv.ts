@@ -110,5 +110,21 @@ export const sv = {
 
   tileRevealed: "Din {tile} avslöjades",
   tileSeen: "{tile}, synlig för alla",
-  lightningRule: "En spelare som äger Lightning har en laddad bricka per parti. När den spelas vänds en slumpmässig bricka hos en annan spelare med framsidan upp tills den spelas."
+  lightningRule: "En spelare som äger Lightning har en laddad bricka per parti. När den spelas vänds en slumpmässig bricka hos en annan spelare med framsidan upp tills den spelas.",
+
+  bossArchitect: "Arkitekten",
+  bossArchitectAbout: "Budar exakt vad den kan ta, och tar det.",
+  bossWarden: "Väktaren",
+  bossWardenAbout: "Spelar för att förstöra ditt bud, även på egen bekostnad.",
+  bossRaider: "Plundraren",
+  bossRaiderAbout: "Anfaller. Älskar att slösa bort dina bästa brickor.",
+
+  arenaChallenges: "Utmaningar",
+  arenaNewIn: "Nya om {time}",
+  arenaBeat: "Besegra bossarna",
+  arenaLong: "Lång strid",
+  arenaFinish: "Kom 1:a eller 2:a efter {rounds} rundor",
+  arenaSignIn: "Logga in för att tjäna dessa mynt",
+  arenaMoved: "Bossutmaningar finns i Boss Arena",
+  arenaOpen: "Öppna"
 } as const satisfies ShopMessages;

@@ -110,5 +110,21 @@ export const pl = {
 
   tileRevealed: "Twoja kostka {tile} została odkryta",
   tileSeen: "{tile}, widoczna dla wszystkich",
-  lightningRule: "Gracz posiadający Lightning ma jedną naładowaną kostkę na grę. Gdy ją zagra, jedna losowa kostka innego gracza zostaje odkryta aż do jej zagrania."
+  lightningRule: "Gracz posiadający Lightning ma jedną naładowaną kostkę na grę. Gdy ją zagra, jedna losowa kostka innego gracza zostaje odkryta aż do jej zagrania.",
+
+  bossArchitect: "Architekt",
+  bossArchitectAbout: "Licytuje dokładnie tyle, ile może wziąć, i tyle bierze.",
+  bossWarden: "Strażnik",
+  bossWardenAbout: "Gra, by zepsuć Twoją deklarację, nawet własnym kosztem.",
+  bossRaider: "Najeźdźca",
+  bossRaiderAbout: "Atakuje. Uwielbia marnować Twoje najlepsze kostki.",
+
+  arenaChallenges: "Wyzwania",
+  arenaNewIn: "Nowe za {time}",
+  arenaBeat: "Pokonaj bossów",
+  arenaLong: "Długa bitwa",
+  arenaFinish: "Zajmij 1. lub 2. miejsce w grze z {rounds} rundami",
+  arenaSignIn: "Zaloguj się, aby zdobyć te monety",
+  arenaMoved: "Wyzwania bossów znajdziesz w Boss Arena",
+  arenaOpen: "Otwórz"
 } as const satisfies ShopMessages;

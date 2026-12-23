@@ -11,8 +11,13 @@ import { InstallPrompt } from "./InstallPrompt";
 import { LeaderboardDialog, TrophyIcon } from "./LeaderboardDialog";
 import { CoinGif } from "./CoinGif";
 import { CompactLobbyPanel, LobbyWheel, type LobbyBranch, type WheelDial } from "./LobbyWheel";
+import { bossArenaView, type ArenaViewer } from "../lib/boss/bossArena";
+import { ARENA_NAME } from "../lib/boss/bossArt";
+import type { BossArenaState } from "../lib/boss/useBossArena";
 import type { CupArenaState } from "../lib/cup/useCupArena";
 import type { CupTableApi } from "../lib/cup/table/useCupTable";
+import { BossArena } from "./boss/BossArena";
+import { BossBranch } from "./boss/BossBranch";
 import { CupArena, type ArenaOrigin } from "./cup/CupArena";
 import { CupBranch } from "./cup/CupBranch";
 import { DailyTasksDialog, DailyTasksIcon } from "./DailyTasksDialog";
@@ -84,8 +89,9 @@ type LobbyAuth = Pick<
 >;
 
 /**
- * The dialogs the lobby opens over itself, one at a time. The cup's layer is not
- * one of them: it follows the address (`useCupArena`), and a dialog can lie over it.
+ * The dialogs the lobby opens over itself, one at a time. The cup's layer and the
+ * Boss Arena are not among them: they follow the address (`useCupArena`,
+ * `useBossArena`), and a dialog can lie over them.
  */
 type LobbyDialog = "settings" | "rules" | "leaderboard" | "tasks" | "store" | "slots" | "auth" | "news";
 
@@ -104,6 +110,7 @@ export function LobbyScreen({
   cup,
   cupArena,
   cupTable,
+  bossArena,
   classic,
   tasksRefreshSignal,
   selectedRoundCount,
@@ -126,6 +133,8 @@ export function LobbyScreen({
   /** Whether the cup's layer is open, and the two ways to change that. */
   readonly cupArena: CupArenaState;
   readonly cupTable: CupTableApi | null;
+  /** Whether the Boss Arena is open, and the two ways to change that. */
+  readonly bossArena: BossArenaState;
   /** Classic Domino in the lobby. `null` without its switch: nothing of it is drawn or asked for. */
   readonly classic: LobbyClassic | null;
   /** Palielinās pēc katras SP spēles pabeigšanas → dienas + nedēļas uzdevumu progress atsvaidzinās. */
@@ -173,7 +182,15 @@ export function LobbyScreen({
   const openNews = () => openDialog("news");
 
   const cupLayer = useCupLayer(cup, cupArena, locale, audio);
-  const cupArenaOpen = cupLayer.open;
+  const bosses = useMemo(() => bossArenaView(arenaViewer(auth.status), weekly.state), [auth.status, weekly.state]);
+  const bossLayer = useWheelLayer(bossArena.open, bossArena.enter, BOSS_BRANCH, audio);
+  const openBossArena = (): void => {
+    // A reward may have been claimed in another tab since the lobby asked.
+    if (isAuthed) void weekly.refresh();
+    bossLayer.enter();
+  };
+  // A layer lies over the lobby: nothing behind it can be reached.
+  const layerOpen = cupLayer.open || bossArena.open;
   // Domino Poker's parts: the whole lobby without Classic's switch. With it, Classic's side
   // (a chunk of its own) makes the parts of the game the coin shows out of these.
   const poker: LobbyParts = {
@@ -184,7 +201,20 @@ export function LobbyScreen({
       about: t.aboutDescription
     },
     coin: undefined,
-    branches: [],
+    branches: [
+      {
+        id: "bosses",
+        compact: "button",
+        render: (place) => (
+          <BossBranch
+            place={place}
+            spoken={bosses.claimable ? `${ARENA_NAME}: ${t.dailyClaim}` : ARENA_NAME}
+            dot={bosses.claimable}
+            onOpen={openBossArena}
+          />
+        )
+      }
+    ],
     rules: (onClose) => <RulesDialog audio={audio} labels={t} onClose={onClose} />,
     leaderboard: (onClose) => <LeaderboardDialog audio={audio} labels={t} getToken={auth.getToken} onClose={onClose} />,
     setup: undefined,
@@ -196,10 +226,10 @@ export function LobbyScreen({
     const branches: readonly LobbyBranch[] = [...cupBranches(cupLayer, cup.serverNow), ...gameBranches];
     const noDialog = dialog === null && setup === undefined;
     return (
-      <main className="lobbyShell" data-cup-open={cupLayer.shellMark}>
+      <main className="lobbyShell" data-cup-open={cupLayer.shellMark ?? bossLayer.shellMark}>
         <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} tasksClaimable={anyTaskClaimable} newsUnread={news.unread} storeDot={storeDot.shown} onOpen={openDialog} />
 
-        <section className="lobbyContent" aria-labelledby="lobby-title" inert={cupArenaOpen}>
+        <section className="lobbyContent" aria-labelledby="lobby-title" inert={layerOpen}>
           <h1 className="srOnly" id="lobby-title">{t.lobbyTitle}</h1>
           <LobbyProfile
             labels={t}
@@ -244,7 +274,7 @@ export function LobbyScreen({
             Publiskās lapas ir tikai EN/LV, tāpēc UI valoda tiek sašaurināta ar
             `publicLocaleFor`: `lv` → `/lv`, pārējās 19 → `/en`. Saišu etiķetes ir
             galamērķa valodā, jo tur arī saturs būs tajā valodā. */}
-        <aside className="lobbyAbout" aria-labelledby="lobby-about-title" inert={cupArenaOpen}>
+        <aside className="lobbyAbout" aria-labelledby="lobby-about-title" inert={layerOpen}>
           {/* Virsraksts un saites ir galamērķa valodā, apraksts — lietotāja UI valodā,
               tāpēc `lang` ir tikai uz tiem, kas patiešām maina valodu. */}
           <h2 className="lobbyAboutTitle" id="lobby-about-title" lang={publicLocale}>
@@ -301,9 +331,10 @@ export function LobbyScreen({
             claim={daily.claim}
             weeklyState={weekly.state}
             weeklyClaim={weekly.claim}
-            onPlayWeekly={(rounds) => {
+            bosses={bosses}
+            onOpenArena={() => {
               closeDialog("tasks")();
-              onPlayWeeklyBoss(rounds);
+              openBossArena();
             }}
             onBalanceChange={auth.applyBalance}
             onClose={closeDialog("tasks")}
@@ -340,11 +371,29 @@ export function LobbyScreen({
         {/* PWA instalēšanas piedāvājums — tikai galvenajā lobby, nekad spēles laikā.
             Paslēpts, kamēr atvērts kāds dialogs (banneris ir virs modālā fona slāņa
             un citādi paliktu klikšķināms ārpus modālā konteksta). */}
-        {noDialog && !cupArenaOpen ? (
+        {noDialog && !layerOpen ? (
           <InstallPrompt labels={t} />
         ) : null}
 
-        <Presence open={cupArenaOpen}>
+        <Presence open={bossArena.open}>
+          <BossArena
+            audio={audio}
+            labels={t}
+            locale={locale}
+            view={bosses}
+            viewer={arenaViewer(auth.status)}
+            balance={auth.balance}
+            resetAt={weekly.resetAt}
+            origin={bossLayer.origin}
+            claim={weekly.claim}
+            onPlay={onPlayWeeklyBoss}
+            onBalanceChange={auth.applyBalance}
+            onLogin={openAuth}
+            onClose={bossArena.leave}
+          />
+        </Presence>
+
+        <Presence open={cupLayer.open}>
           <CupArena
             cup={cup}
             locale={locale}
@@ -508,16 +557,39 @@ function LobbyTopBar({
   );
 }
 
-/** The Weekly Cup in the lobby: its branch on the wheel while there is a cup, and its layer over the lobby. */
-interface CupLayer {
-  readonly branch: { readonly view: BranchView; readonly t: CupTexts } | null;
-  /** The layer is shown. It is for a cup: a server without one has nothing to show in it. */
-  readonly open: boolean;
+/** A layer that grows out of a branch of the wheel and covers the lobby. */
+interface WheelLayer {
   /** Where the layer grows from: the branch and the wheel it was opened from. */
   readonly origin: ArenaOrigin;
   /** The lobby shell's mark while the layer is open: whether it keeps the scrollbar's room. */
   readonly shellMark: "gutter" | "plain" | undefined;
   readonly enter: () => void;
+}
+
+/** `branch`: the selector of the branch the layer grows from, and gives the focus back to. */
+function useWheelLayer(open: boolean, onEnter: () => void, branch: string, audio: AudioSettings): WheelLayer {
+  const [origin, setOrigin] = useState<ArenaOrigin>({ branch: null, wheel: null });
+  // The page stops scrolling under the layer. Where it had a scrollbar, the
+  // scrollbar's room is kept, so nothing jumps sideways as the layer opens.
+  const [keepsGutter, setKeepsGutter] = useState(false);
+  const enter = (): void => {
+    audio.play("uiClick");
+    setOrigin({ branch: rectOf(branch), wheel: rectOf(".modeWheel, .compactLobbyLogo") });
+    setKeepsGutter(window.innerWidth > document.documentElement.clientWidth);
+    onEnter();
+  };
+  useFocusBranchOnClose(open, branch);
+  return { origin, shellMark: shellMark(open, keepsGutter), enter };
+}
+
+const CUP_BRANCH = "[data-cup-branch]";
+const BOSS_BRANCH = "[data-boss-branch]";
+
+/** The Weekly Cup in the lobby: its branch on the wheel while there is a cup, and its layer over the lobby. */
+interface CupLayer extends WheelLayer {
+  readonly branch: { readonly view: BranchView; readonly t: CupTexts } | null;
+  /** The layer is shown. It is for a cup: a server without one has nothing to show in it. */
+  readonly open: boolean;
   readonly leave: () => void;
 }
 
@@ -533,32 +605,21 @@ function useCupLayer(cup: UseCup, cupArena: CupArenaState, locale: Locale, audio
   useEffect(() => {
     if (cupArena.open && absent) leave();
   }, [cupArena.open, absent, leave]);
-  const [origin, setOrigin] = useState<ArenaOrigin>({ branch: null, wheel: null });
-  // The page stops scrolling under the layer. Where it had a scrollbar, the
-  // scrollbar's room is kept, so nothing jumps sideways as the layer opens.
-  const [keepsGutter, setKeepsGutter] = useState(false);
-  const enter = (): void => {
-    audio.play("uiClick");
-    setOrigin({ branch: rectOf("[data-cup-branch]"), wheel: rectOf(".modeWheel, .compactLobbyLogo") });
-    setKeepsGutter(window.innerWidth > document.documentElement.clientWidth);
-    cupArena.enter();
-  };
-  useFocusBranchOnClose(open);
-  return { branch, open, origin, shellMark: shellMark(open, keepsGutter), enter, leave };
+  return { ...useWheelLayer(open, cupArena.enter, CUP_BRANCH, audio), branch, open, leave };
 }
 
-function shellMark(open: boolean, keepsGutter: boolean): CupLayer["shellMark"] {
+function shellMark(open: boolean, keepsGutter: boolean): WheelLayer["shellMark"] {
   if (!open) return undefined;
   return keepsGutter ? "gutter" : "plain";
 }
 
-/** Focus goes back to the branch the layer was opened from. */
-function useFocusBranchOnClose(open: boolean): void {
+/** Focus goes back to the branch the layer grew from; where that is not drawn (the arena's, on Classic's side), to the tasks that led there. */
+function useFocusBranchOnClose(open: boolean, branch: string): void {
   const wasOpen = useRef(false);
   useEffect(() => {
-    if (wasOpen.current && !open) visibleElement("[data-cup-branch]")?.focus({ preventScroll: true });
+    if (wasOpen.current && !open) (visibleElement(branch) ?? visibleElement(".lobbyDailyButton"))?.focus({ preventScroll: true });
     wasOpen.current = open;
-  }, [open]);
+  }, [open, branch]);
 }
 
 /** The cup's entry in the wheel's branches: one while there is a cup, none without. */
@@ -568,6 +629,7 @@ function cupBranches(layer: CupLayer, now: () => number): readonly LobbyBranch[]
   return [
     {
       id: "cup",
+      compact: "beside",
       render: (place) => <CupBranch place={place} view={branch.view} t={branch.t} now={now} onOpen={layer.enter} />
     }
   ];
@@ -590,6 +652,12 @@ function cupViewer(auth: LobbyAuth): { readonly id: PublicKey; readonly name: st
   return auth.status === "authenticated" && auth.user !== null
     ? { id: auth.user.publicKey, name: auth.user.username, avatarSrc: avatarUrl(auth.user.avatar, auth.user.publicKey, auth.user.avatarVersion) }
     : null;
+}
+
+/** Whose challenges the Boss Arena shows. */
+function arenaViewer(status: LobbyAuth["status"]): ArenaViewer {
+  if (status === "authenticated") return "account";
+  return status === "anonymous" ? "guest" : "loading";
 }
 
 /** Why the account's name cannot change now: the cup froze it. */

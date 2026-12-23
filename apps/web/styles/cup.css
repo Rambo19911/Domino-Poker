@@ -356,7 +356,9 @@
   }
 }
 
-/* ── The arena: the cup's own layer over the lobby ───────────────────────── */
+/* ── The arena: the cup's own layer over the lobby ─────────────────────────
+   The Boss Arena's layer is this one too (boss.css adds what it holds), and
+   `data-cup-open` on the lobby's shell says that either is open. */
 
 /* The page behind does not scroll while the layer is open. Where it had a
    scrollbar, the scrollbar's room stays, so nothing jumps sideways. */
@@ -370,7 +372,7 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
 
 /* The wheel has docked into the layer's corner: it is not also behind it. Nor
    is anything else of the lobby, which the layer's edge would cut in half. */
-.lobbyShell:has([data-cup-branch]) :is(.lobbyContent, .lobbyAbout) {
+.lobbyShell:has([data-cup-branch], [data-boss-branch]) :is(.lobbyContent, .lobbyAbout) {
   transition: opacity var(--motion-slow) var(--ease-standard);
 }
 

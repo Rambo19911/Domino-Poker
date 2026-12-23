@@ -110,5 +110,21 @@ export const da = {
 
   tileRevealed: "Din {tile} blev afsløret",
   tileSeen: "{tile}, synlig for alle",
-  lightningRule: "En spiller, der ejer Lightning, har én opladet brik pr. spil. Når den spilles, vendes en tilfældig brik hos en anden spiller med forsiden opad, indtil brikken spilles."
+  lightningRule: "En spiller, der ejer Lightning, har én opladet brik pr. spil. Når den spilles, vendes en tilfældig brik hos en anden spiller med forsiden opad, indtil brikken spilles.",
+
+  bossArchitect: "Arkitekten",
+  bossArchitectAbout: "Melder præcis det, den kan tage, og tager det.",
+  bossWarden: "Vogteren",
+  bossWardenAbout: "Spiller for at ødelægge din melding, selv på egen bekostning.",
+  bossRaider: "Plyndreren",
+  bossRaiderAbout: "Angriber. Elsker at få dig til at spilde dine bedste brikker.",
+
+  arenaChallenges: "Udfordringer",
+  arenaNewIn: "Nye om {time}",
+  arenaBeat: "Besejr bosserne",
+  arenaLong: "Lang kamp",
+  arenaFinish: "Bliv nr. 1 eller 2 i et spil med {rounds} runder",
+  arenaSignIn: "Log ind for at optjene disse mønter",
+  arenaMoved: "Bossudfordringer findes i Boss Arena",
+  arenaOpen: "Åbn"
 } as const satisfies ShopMessages;

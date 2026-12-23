@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DailyTasksDialog } from "../components/DailyTasksDialog";
+import { bossArenaView } from "../lib/boss/bossArena";
 import type { DailyClaimView, DailyTasksView } from "../lib/daily/dailyApi";
 import type { WeeklyTasksView } from "../lib/weekly/weeklyApi";
 import { en } from "../lib/locales/en";
@@ -44,7 +45,8 @@ function renderDialog(overrides: Partial<Props> = {}) {
     claim: vi.fn(),
     weeklyState: WEEKLY_STATE,
     weeklyClaim: vi.fn(),
-    onPlayWeekly: vi.fn(),
+    bosses: bossArenaView("account", WEEKLY_STATE),
+    onOpenArena: vi.fn(),
     onBalanceChange: vi.fn(),
     onClose: vi.fn(),
     ...overrides
@@ -125,25 +127,51 @@ describe("DailyTasksDialog — weekly tab", () => {
     renderDialog();
     fireEvent.click(screen.getByRole("button", { name: en.weeklyTab }));
     expect(screen.getByText("Play and finish 20 multiplayer games")).toBeTruthy();
-    expect(screen.getByText("Take a winning place in a 30-round game")).toBeTruthy();
     // Count-based progress (mp 12/20), nevis binārais (progresa josla + nozīme abi to rāda).
     expect(screen.getAllByText("12/20").length).toBeGreaterThan(0);
   });
 
-  it("shows a Play button for boss tasks and Claim for a claimable weekly task", () => {
+  it("shows Claim for a claimable weekly task", () => {
     renderDialog();
     fireEvent.click(screen.getByRole("button", { name: en.weeklyTab }));
-    // Divi boss uzdevumi ar [Play] pogu.
-    expect(screen.getAllByRole("button", { name: en.weeklyPlay })).toHaveLength(2);
     // sp_epic50_x2 ir claimable → Claim poga.
     expect(screen.getByRole("button", { name: en.dailyClaim })).toBeTruthy();
   });
 
-  it("Play launches the special room with the task's exact round count", () => {
-    const onPlayWeekly = vi.fn();
-    renderDialog({ onPlayWeekly });
+  it("has one row that leads to the Boss Arena in place of the bosses' tasks", () => {
+    const { props } = renderDialog();
     fireEvent.click(screen.getByRole("button", { name: en.weeklyTab }));
-    fireEvent.click(screen.getAllByRole("button", { name: en.weeklyPlay })[0]!);
-    expect(onPlayWeekly).toHaveBeenCalledWith(30); // boss30
+    expect(document.querySelectorAll(".dailyCard")).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: en.weeklyPlay })).toBeNull();
+    expect(screen.getByText("Boss challenges are in the Boss Arena")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(props.onOpenArena).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks the row while a boss's reward waits in the arena, and does not pay it here", () => {
+    const row = () => screen.getByText("Boss challenges are in the Boss Arena").closest<HTMLElement>(".dailyCard")!;
+    const tasks = WEEKLY_STATE.tasks.map((task) => (task.id === "boss50" ? { ...task, progress: 1, claimable: true } : task));
+    renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: en.weeklyTab }));
+    expect(row().dataset.status).toBe("open");
+    cleanup();
+    const weeklyState = { ...WEEKLY_STATE, tasks };
+    renderDialog({ weeklyState, bosses: bossArenaView("account", weeklyState) });
+    fireEvent.click(screen.getByRole("button", { name: en.weeklyTab }));
+    expect(row().dataset.status).toBe("claimable");
+    expect(screen.getAllByRole("button", { name: en.dailyClaim })).toHaveLength(1);
+  });
+
+  it("shows no row before the weekly tasks have come", () => {
+    renderDialog({ weeklyState: null, bosses: bossArenaView("account", null) });
+    fireEvent.click(screen.getByRole("button", { name: en.weeklyTab }));
+    expect(document.querySelectorAll(".dailyCard")).toHaveLength(0);
+  });
+
+  it("explains no task that is not in the list any more", () => {
+    renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: en.weeklyTab }));
+    fireEvent.click(screen.getByRole("button", { name: en.weeklyInfoLabel }));
+    expect(document.getElementById("daily-info-tip")?.textContent).not.toContain("3");
   });
 });

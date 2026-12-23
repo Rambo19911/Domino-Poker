@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { branchDrawings, plateBox } from "../components/wheelBranch";
+import { branchDrawings, loweredCentre, ORBIT_STEP_DEGREES, plateBox } from "../components/wheelBranch";
 
 /** The wheel's right branch is the left one's mirror image; its numbers are the prototype's. */
 describe("a branch of the wheel", () => {
@@ -18,6 +18,15 @@ describe("a branch of the wheel", () => {
     expect(right.map((plate) => [plate.size, plate.r, 500 - plate.cx, 500 - plate.shaftStart, 500 - plate.shaftEnd])).toEqual(
       left.map((plate) => [plate.size, plate.r, plate.cx, plate.shaftStart, plate.shaftEnd])
     );
+  });
+
+  it("moves a plate down along its orbit, the same on both sides, as far from the centre as it was", () => {
+    const left = loweredCentre(250 - 348, ORBIT_STEP_DEGREES);
+    const right = loweredCentre(250 + 348, ORBIT_STEP_DEGREES);
+    expect([left.cx, left.cy].map(Math.round)).toEqual([-35, 450]);
+    expect(right.cx - 250).toBeCloseTo(250 - left.cx);
+    expect(right.cy).toBeCloseTo(left.cy);
+    expect(Math.hypot(left.cx - 250, left.cy - 250)).toBeCloseTo(348);
   });
 
   it("gives a round button the box of its plate, as shares of the wheel", () => {

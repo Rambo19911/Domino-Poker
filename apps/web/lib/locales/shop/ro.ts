@@ -110,5 +110,21 @@ export const ro = {
 
   tileRevealed: "Piesa ta {tile} a fost dezvăluită",
   tileSeen: "{tile}, vizibilă pentru toți",
-  lightningRule: "Un jucător care deține Lightning are o piesă încărcată pe partidă. Când aceasta este jucată, o piesă aleatorie a unui alt jucător este întoarsă cu fața în sus până când va fi jucată."
+  lightningRule: "Un jucător care deține Lightning are o piesă încărcată pe partidă. Când aceasta este jucată, o piesă aleatorie a unui alt jucător este întoarsă cu fața în sus până când va fi jucată.",
+
+  bossArchitect: "Arhitectul",
+  bossArchitectAbout: "Licitează exact câte levate poate lua și le ia.",
+  bossWarden: "Gardianul",
+  bossWardenAbout: "Joacă să-ți strice anunțul, chiar dacă pierde și el.",
+  bossRaider: "Prădătorul",
+  bossRaiderAbout: "Atacă. Adoră să-ți irosească cele mai bune piese.",
+
+  arenaChallenges: "Provocări",
+  arenaNewIn: "Altele noi în {time}",
+  arenaBeat: "Învinge boșii",
+  arenaLong: "Luptă lungă",
+  arenaFinish: "Termină pe locul 1 sau 2 în {rounds} de runde",
+  arenaSignIn: "Conectează-te pentru a câștiga aceste monede",
+  arenaMoved: "Provocările cu boși sunt în Boss Arena",
+  arenaOpen: "Deschide"
 } as const satisfies ShopMessages;

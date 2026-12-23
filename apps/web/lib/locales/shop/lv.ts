@@ -110,5 +110,21 @@ export const lv = {
 
   tileRevealed: "Tavs {tile} tika atklāts",
   tileSeen: "{tile}, redzams visiem",
-  lightningRule: "Spēlētājam, kuram pieder Lightning, katrā spēlē ir viens uzlādēts kauliņš. Kad to izspēlē, viens nejaušs cita spēlētāja kauliņš tiek atklāts un paliek redzams, līdz tas tiek izspēlēts."
+  lightningRule: "Spēlētājam, kuram pieder Lightning, katrā spēlē ir viens uzlādēts kauliņš. Kad to izspēlē, viens nejaušs cita spēlētāja kauliņš tiek atklāts un paliek redzams, līdz tas tiek izspēlēts.",
+
+  bossArchitect: "Arhitekts",
+  bossArchitectAbout: "Sola tieši tik, cik var paņemt, un arī paņem.",
+  bossWarden: "Uzraugs",
+  bossWardenAbout: "Spēlē, lai izjauktu tavu solījumu, pat sev par ļaunu.",
+  bossRaider: "Sirotājs",
+  bossRaiderAbout: "Uzbrūk. Labprāt liek izniekot tavus labākos kauliņus.",
+
+  arenaChallenges: "Izaicinājumi",
+  arenaNewIn: "Jauni pēc {time}",
+  arenaBeat: "Uzveic bosus",
+  arenaLong: "Garā cīņa",
+  arenaFinish: "Izcīni 1. vai 2. vietu {rounds} raundu spēlē",
+  arenaSignIn: "Ielogojies, lai nopelnītu šīs monētas",
+  arenaMoved: "Bosu izaicinājumi ir sadaļā Boss Arena",
+  arenaOpen: "Atvērt"
 } as const satisfies ShopMessages;

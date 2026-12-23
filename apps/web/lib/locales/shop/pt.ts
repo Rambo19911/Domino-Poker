@@ -110,5 +110,21 @@ export const pt = {
 
   tileRevealed: "A tua peça {tile} foi revelada",
   tileSeen: "{tile}, visível para todos",
-  lightningRule: "Um jogador que possua Lightning tem uma peça carregada por partida. Ao jogar essa peça, uma peça aleatória de outro jogador fica virada para cima até ser jogada."
+  lightningRule: "Um jogador que possua Lightning tem uma peça carregada por partida. Ao jogar essa peça, uma peça aleatória de outro jogador fica virada para cima até ser jogada.",
+
+  bossArchitect: "O Arquiteto",
+  bossArchitectAbout: "Aposta exatamente o que consegue ganhar, e ganha.",
+  bossWarden: "O Guardião",
+  bossWardenAbout: "Joga para arruinar a tua aposta, mesmo à própria custa.",
+  bossRaider: "O Saqueador",
+  bossRaiderAbout: "Ataca. Adora fazer-te desperdiçar as melhores peças.",
+
+  arenaChallenges: "Desafios",
+  arenaNewIn: "Novos em {time}",
+  arenaBeat: "Derrota os chefes",
+  arenaLong: "Batalha longa",
+  arenaFinish: "Termina em 1.º ou 2.º em {rounds} rondas",
+  arenaSignIn: "Iniciar sessão para ganhar estas moedas",
+  arenaMoved: "Os desafios de chefes estão na Boss Arena",
+  arenaOpen: "Abrir"
 } as const satisfies ShopMessages;

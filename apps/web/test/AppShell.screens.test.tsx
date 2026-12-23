@@ -143,6 +143,7 @@ const call = (props: Props, name: string, ...args: unknown[]) => (props[name] as
 vi.mock("../components/LobbyScreen", () => ({
   LobbyScreen: (props: Props) => {
     const cupArena = props.cupArena as { open: boolean };
+    const bossArena = props.bossArena as { open: boolean; enter: () => void };
     const auth = props.auth as { register: (input: unknown) => Promise<unknown> };
     const classic = props.classic as LobbyClassic | null;
     return (
@@ -155,6 +156,7 @@ vi.mock("../components/LobbyScreen", () => ({
         data-rounds={String(props.selectedRoundCount)}
         data-tasks-signal={String(props.tasksRefreshSignal)}
         data-arena={cupArena.open ? "open" : "closed"}
+        data-boss-arena={bossArena.open ? "open" : "closed"}
         data-classic={classic === null ? "none" : `${classic.game}:${classic.target}`}
         data-flips={classic === null ? "none" : String(classic.flips)}
         data-setup={setupOf(classic)}
@@ -173,6 +175,7 @@ vi.mock("../components/LobbyScreen", () => ({
         )}
         <button type="button" onClick={() => call(props, "onStartSinglePlayer")}>play</button>
         <button type="button" onClick={() => call(props, "onStartMultiplayer")}>multiplayer</button>
+        <button type="button" onClick={bossArena.enter}>boss arena</button>
         <button type="button" onClick={() => call(props, "onPlayWeeklyBoss", 30)}>weekly boss</button>
         <button type="button" onClick={() => call(props, "onLocaleChange", "de")}>pick de</button>
         <button type="button" onClick={() => call(props, "onDifficultyChange", "epic")}>pick epic</button>
@@ -438,6 +441,20 @@ describe("which screen the shell shows", () => {
     expect(plain.dataset.difficulty).toBe("medium");
     expect(plain.dataset.rounds).toBe("7");
     expect(plain.dataset.behaviors).toBe("none");
+  });
+
+  it("comes back to the Boss Arena from a game started there, and to the plain lobby from any other", async () => {
+    await mount();
+    await press("weekly boss");
+    await press("back to lobby");
+    expect(shown().dataset.bossArena).toBe("closed");
+    await press("boss arena");
+    expect(shown().dataset.bossArena).toBe("open");
+    await press("weekly boss");
+    expect((await screen.findByTestId("screen")).dataset.rounds).toBe("30");
+    await press("back to lobby");
+    expect(shown().dataset.bossArena).toBe("open");
+    expect(shown().dataset.arena).toBe("closed");
   });
 
   it("opens the password reset from its link, clears the link from the address, and goes to the lobby when done", async () => {

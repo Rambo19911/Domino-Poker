@@ -7,6 +7,7 @@ import { LobbyScreen } from "../components/LobbyScreen";
 import { CLASSIC_EMBLEM_SRC } from "../components/classic/ClassicTable";
 import { COIN_EDGE_MS } from "../components/classic/hub/useCoinTurn";
 import { classicTexts } from "../lib/classic/texts";
+import { useBossArena } from "../lib/boss/useBossArena";
 import { useCupArena } from "../lib/cup/useCupArena";
 import type { UseCup } from "../lib/cup/useCup";
 import { getAppStrings } from "../lib/i18n";
@@ -89,6 +90,7 @@ function Lobby({ classic, status = "anonymous" }: { readonly classic: LobbyClass
       store={usePlayerStore(auth)}
       cup={NO_CUP}
       cupArena={cupArena}
+      bossArena={useBossArena()}
       cupTable={null}
       classic={classic}
       tasksRefreshSignal={0}
@@ -455,6 +457,38 @@ describe("the coin's turn", () => {
     view.rerender(<Lobby classic={classicOf("classic")} />);
     expect(arc().label).toBe(ct("target"));
     expect(coin(".modeWheel").hasAttribute("data-moved")).toBe(false);
+  });
+});
+
+describe("the Boss Arena beside the coin", () => {
+  const arenas = () => PLACES.map((place) => document.querySelectorAll(`${place} [data-boss-branch]`).length);
+
+  it("is on Domino Poker's side, beside the branch to the other game, and not on Classic Domino's", () => {
+    const view = render(<Lobby classic={classicOf("poker")} />);
+    expect(arenas()).toEqual([1, 1]);
+    for (const place of PLACES) expect(branch(place).words[0]).toBe("Classic Domino");
+    view.rerender(<Lobby classic={classicOf("classic")} />);
+    expect(arenas()).toEqual([0, 0]);
+  });
+
+  it("is gone from the moment the coin leaves Domino Poker, and is back only when the wheel is Domino Poker's again", () => {
+    motion(false);
+    vi.useFakeTimers();
+    const view = render(<Lobby classic={classicOf("poker")} />);
+    view.rerender(<Lobby classic={classicOf("classic", 100, 1)} />);
+    expect(arc().label).toBe(t.roundCount);
+    expect(arenas()).toEqual([0, 0]);
+    act(() => {
+      vi.advanceTimersByTime(COIN_EDGE_MS);
+    });
+    expect(arenas()).toEqual([0, 0]);
+    view.rerender(<Lobby classic={classicOf("poker", 100, 2)} />);
+    expect(arenas()).toEqual([0, 0]);
+    act(() => {
+      vi.advanceTimersByTime(COIN_EDGE_MS);
+    });
+    expect(arc().label).toBe(t.roundCount);
+    expect(arenas()).toEqual([1, 1]);
   });
 });
 

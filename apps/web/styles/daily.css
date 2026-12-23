@@ -195,6 +195,11 @@
   color: var(--text-primary);
 }
 
+/* A row with a line of words and no progress under it. */
+.dailyCardTitle.dailyCardLine {
+  margin: 0;
+}
+
 .dailyProgress {
   display: flex;
   align-items: center;

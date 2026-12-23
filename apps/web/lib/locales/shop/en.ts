@@ -1,4 +1,4 @@
-/** The texts of the store's window, and of a player's card, where what is bought is seen. The names of the items stay English and come from the catalogue. */
+/** The texts of the store's window, of a player's card, where what is bought is seen, and of the Boss Arena. The names of the items stay English and come from the catalogue. */
 export const en = {
   tabTiles: "Tiles",
   tabIdentity: "Identity",
@@ -109,5 +109,21 @@ export const en = {
 
   tileRevealed: "Your {tile} was revealed",
   tileSeen: "{tile}, seen by everyone",
-  lightningRule: "A player who owns Lightning has one charged tile per game. When it is played, one random tile of another player is turned face up until it is played."
+  lightningRule: "A player who owns Lightning has one charged tile per game. When it is played, one random tile of another player is turned face up until it is played.",
+
+  bossArchitect: "The Architect",
+  bossArchitectAbout: "Bids exactly what it can take, and takes it.",
+  bossWarden: "The Warden",
+  bossWardenAbout: "Plays to break your bid, even at its own cost.",
+  bossRaider: "The Raider",
+  bossRaiderAbout: "Attacks. Loves to waste your best tiles.",
+
+  arenaChallenges: "Challenges",
+  arenaNewIn: "New ones in {time}",
+  arenaBeat: "Beat the bosses",
+  arenaLong: "Long battle",
+  arenaFinish: "Finish 1st or 2nd in {rounds} rounds",
+  arenaSignIn: "Sign in to earn these coins",
+  arenaMoved: "Boss challenges are in the Boss Arena",
+  arenaOpen: "Open"
 } as const;

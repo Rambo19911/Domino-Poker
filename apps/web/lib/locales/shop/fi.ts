@@ -110,5 +110,21 @@ export const fi = {
 
   tileRevealed: "Laattasi {tile} paljastettiin",
   tileSeen: "{tile}, näkyy kaikille",
-  lightningRule: "Lightningin omistavalla pelaajalla on yksi ladattu laatta peliä kohden. Kun se pelataan, yksi satunnainen toisen pelaajan laatta käännetään näkyviin, kunnes tuo laatta pelataan."
+  lightningRule: "Lightningin omistavalla pelaajalla on yksi ladattu laatta peliä kohden. Kun se pelataan, yksi satunnainen toisen pelaajan laatta käännetään näkyviin, kunnes tuo laatta pelataan.",
+
+  bossArchitect: "Arkkitehti",
+  bossArchitectAbout: "Huutaa tarkalleen sen, minkä pystyy ottamaan, ja ottaa sen.",
+  bossWarden: "Vartija",
+  bossWardenAbout: "Pelaa pilatakseen huutosi, jopa omalla kustannuksellaan.",
+  bossRaider: "Ryöstäjä",
+  bossRaiderAbout: "Hyökkää. Nauttii, kun joudut tuhlaamaan parhaat laattasi.",
+
+  arenaChallenges: "Haasteet",
+  arenaNewIn: "Uudet {time} kuluttua",
+  arenaBeat: "Päihitä pomot",
+  arenaLong: "Pitkä taistelu",
+  arenaFinish: "Sijoitu 1. tai 2. sijalle {rounds} kierroksen pelissä",
+  arenaSignIn: "Kirjaudu sisään ansaitaksesi nämä kolikot",
+  arenaMoved: "Pomohaasteet löytyvät osiosta Boss Arena",
+  arenaOpen: "Avaa"
 } as const satisfies ShopMessages;

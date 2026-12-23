@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
+import { ARENA_EMBLEM_SRC } from "../lib/boss/bossArt";
+import { isBossTask, type BossArenaView } from "../lib/boss/bossArena";
 import { Dialog } from "./Dialog";
 import { Button } from "./ui/Button";
 import { CloseIcon } from "./ui/CloseIcon";
@@ -13,7 +15,9 @@ import type {
   DailyTaskView
 } from "../lib/daily/dailyApi";
 import type { WeeklyClaimView, WeeklyTasksView, WeeklyTaskView } from "../lib/weekly/weeklyApi";
-import type { AppStrings } from "../lib/i18n";
+import { useRewardClaim } from "../lib/weekly/useRewardClaim";
+import { defaultLocale, isLocale, type AppStrings } from "../lib/i18n";
+import { shopTexts } from "../lib/store/texts";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { numberFor } from "../lib/text/numberFor";
 
@@ -27,9 +31,7 @@ const DAILY_TASK_ART: Record<string, string> = {
 
 const WEEKLY_TASK_ART: Record<string, string> = {
   mp_finish_20: "Play-and-finish-20-multiplayer-games",
-  sp_epic50_x2: "Win-twice-50-round-game-on-Epic",
-  boss30: "Take-winning-place-in-30-rounds",
-  boss50: "Take-winning-place-in-50-rounds"
+  sp_epic50_x2: "Win-twice-50-round-game-on-Epic"
 };
 
 const DIFFICULTY_LABEL: Record<DailyDifficulty, keyof AppStrings> = {
@@ -39,9 +41,6 @@ const DIFFICULTY_LABEL: Record<DailyDifficulty, keyof AppStrings> = {
 };
 
 type TasksTab = "daily" | "weekly";
-
-/** Claim rezultāts, kas der GAN daily, GAN weekly (abiem ir `balance` + `awarded`). */
-type AnyClaimResult = { readonly balance: number; readonly awarded: number };
 
 /** HH:MM:SS no sekundēm (countdown līdz UTC atiestatīšanai). */
 function formatCountdown(totalSeconds: number): string {
@@ -113,7 +112,8 @@ export function DailyTasksDialog({
   claim,
   weeklyState,
   weeklyClaim,
-  onPlayWeekly,
+  bosses,
+  onOpenArena,
   onBalanceChange,
   onClose
 }: {
@@ -123,14 +123,14 @@ export function DailyTasksDialog({
   readonly claim: (taskId: string) => Promise<DailyClaimView | null>;
   readonly weeklyState: WeeklyTasksView | null;
   readonly weeklyClaim: (taskId: string) => Promise<WeeklyClaimView | null>;
-  /** Palaiž nedēļas boss uzdevuma speciālo istabu (uzd. 3/4 `[Play]`) ar doto raundu skaitu. */
-  readonly onPlayWeekly: (rounds: number) => void;
+  /** The boss challenges: played and paid in the Boss Arena, where a row of the weekly tab leads. */
+  readonly bosses: BossArenaView;
+  readonly onOpenArena: () => void;
   readonly onBalanceChange: (balance: number) => void;
   readonly onClose: () => void;
 }) {
   const [tab, setTab] = useState<TasksTab>("daily");
-  const [claiming, setClaiming] = useState<string | null>(null);
-  const [error, setError] = useState(false);
+  const { claiming, failed, forget, run: claimReward } = useRewardClaim(audio, onBalanceChange);
   const [infoOpen, setInfoOpen] = useState(false);
 
   // Countdown atskaitās LOKĀLI no aktīvās cilnes `secondsUntilReset` (nav re-fetch — Codex).
@@ -155,7 +155,7 @@ export function DailyTasksDialog({
   const selectTab = (next: TasksTab) => {
     if (next === tab) return;
     audio.play("uiClick");
-    setError(false);
+    forget();
     setInfoOpen(false);
     setTab(next);
   };
@@ -163,25 +163,6 @@ export function DailyTasksDialog({
   const handleClose = () => {
     audio.play("uiClick");
     onClose();
-  };
-
-  const handleClaim = async (
-    taskId: string,
-    claimFn: (id: string) => Promise<AnyClaimResult | null>
-  ) => {
-    setError(false);
-    setClaiming(taskId);
-    audio.play("uiClick");
-    const result = await claimFn(taskId);
-    setClaiming(null);
-    if (result) {
-      onBalanceChange(result.balance);
-      if (result.awarded > 0) {
-        audio.play("coinClaim");
-      }
-    } else {
-      setError(true);
-    }
   };
 
   const dailyAction = (task: DailyTaskView): ReactNode => {
@@ -194,7 +175,7 @@ export function DailyTasksDialog({
           variant="primary"
           size="sm"
           loading={claiming === task.id}
-          onClick={() => void handleClaim(task.id, claim)}
+          onClick={() => void claimReward(task.id, claim)}
         >
           {t.dailyClaim}
         </Button>
@@ -214,9 +195,6 @@ export function DailyTasksDialog({
     if (task.kind === "mp_finish") {
       return t.weeklyGoalMp.replace("{count}", String(task.threshold));
     }
-    if (task.variant === "weekly_bosses") {
-      return t.weeklyGoalPlace.replace("{rounds}", String(task.exactRounds ?? 0));
-    }
     return t.weeklyGoalWinEpic
       .replace("{count}", String(task.threshold))
       .replace("{rounds}", String(task.exactRounds ?? 0));
@@ -232,17 +210,9 @@ export function DailyTasksDialog({
           variant="primary"
           size="sm"
           loading={claiming === task.id}
-          onClick={() => void handleClaim(task.id, weeklyClaim)}
+          onClick={() => void claimReward(task.id, weeklyClaim)}
         >
           {t.dailyClaim}
-        </Button>
-      );
-    }
-    if (task.hasPlayButton && task.exactRounds !== undefined) {
-      const rounds = task.exactRounds;
-      return (
-        <Button variant="secondary" size="sm" onClick={() => onPlayWeekly(rounds)}>
-          {t.weeklyPlay}
         </Button>
       );
     }
@@ -354,7 +324,7 @@ export function DailyTasksDialog({
                 />
               );
             })
-          : (weeklyState?.tasks ?? []).map((task) => {
+          : (weeklyState?.tasks ?? []).filter((task) => !isBossTask(task)).map((task) => {
               const status = task.claimed
                 ? "claimed"
                 : task.claimable
@@ -374,11 +344,30 @@ export function DailyTasksDialog({
                 />
               );
             })}
+        {tab === "weekly" && weeklyState !== null ? <ArenaRow labels={t} waits={bosses.claimable} onOpen={onOpenArena} /> : null}
       </div>
 
-      {error ? <p className="dailyError">{t.dailyClaimError}</p> : null}
+      {failed ? <p className="dailyError">{t.dailyClaimError}</p> : null}
       <p className="dailyReset">{t.dailyResetIn.replace("{time}", formatCountdown(secondsLeft))}</p>
     </Dialog>
+  );
+}
+
+/** Where the boss challenges are: the last row of the weekly tab, marked while a reward waits in the arena. */
+function ArenaRow({ labels, waits, onOpen }: { readonly labels: AppStrings; readonly waits: boolean; readonly onOpen: () => void }) {
+  const text = shopTexts(isLocale(labels.localeCode) ? labels.localeCode : defaultLocale);
+  return (
+    <div className="dailyCard" data-status={waits ? "claimable" : "open"}>
+      <img className="dailyCardArt" src={ARENA_EMBLEM_SRC} alt="" aria-hidden="true" />
+      <div className="dailyCardBody">
+        <h3 className="dailyCardTitle dailyCardLine">{text("arenaMoved")}</h3>
+      </div>
+      <div className="dailyCardAction">
+        <Button variant="secondary" size="sm" onClick={onOpen}>
+          {text("arenaOpen")}
+        </Button>
+      </div>
+    </div>
   );
 }
 

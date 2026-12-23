@@ -43,6 +43,8 @@
 @import "../styles/classic-rooms.css";
 /* Classic Domino in the lobby: the coin of two games and the branch that flips it. */
 @import "../styles/classic-lobby.css";
+/* The Boss Arena: its branch in the lobby, and its layer, which is the cup's. */
+@import "../styles/boss.css";
 /* The server's update: a bar over every screen. */
 @import "../styles/update-bar.css";
 /* What each update brought: the lobby's button with its dot, and the dialog. */

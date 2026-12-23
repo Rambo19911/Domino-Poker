@@ -229,15 +229,19 @@
   position: absolute;
   inset: auto 0 0;
   z-index: 1;
-  width: min(70ch, 100%);
+  /* As wide as its longest line: the links stay on one, so the block is no higher than
+     it must be, and clear of the name under the Boss Arena's plate. */
+  width: max-content;
+  max-width: 100%;
   margin: 0 auto;
-  padding: 0 1rem 0.75rem;
+  padding: 0 0 0.75rem;
   text-align: center;
   color: var(--text-secondary);
 }
 
 .lobbyAboutText {
-  margin: 0 0 0.25rem;
+  max-width: 84ch;
+  margin: 0 auto 0.25rem;
   font-size: 0.8125rem;
   line-height: 1.4;
 }

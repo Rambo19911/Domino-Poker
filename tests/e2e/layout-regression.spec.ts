@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { PUBLIC_PAGES } from "../../apps/web/lib/publicPages";
 import { PUBLIC_ROUTES } from "../../apps/web/lib/site";
 import { CUP_RUN, mockCup, STATES } from "./cup-mocks";
+import { overlapsOf } from "./lobby-parts";
 
 type ViewportCase = {
   readonly name: string;
@@ -244,10 +245,10 @@ test.describe("public navigation in lobby", () => {
 // It is held where the page is first shown AND where it is scrolled to its end: the
 // compact lobby is taller than a phone's window (about 830 px in a 640 px one), and a
 // top bar that stays in the window while the page scrolls under it ends up over the coin
-// and the two plates beside it. The sizes are phones from the smallest up, a tablet held
-// upright (the mobile version in a window wider than its column), the two commonest
-// laptops' windows, and 1280x720, where the desktop lobby too is 44 px taller than its
-// window.
+// and the two plates beside it. The sizes are phones from the smallest up, one held
+// sideways, a tablet held upright (the mobile version in a window wider than its
+// column), the two commonest laptops' windows, and 1280x720, where the desktop lobby too
+// is 44 px taller than its window.
 //
 // The languages: the two the public section is written in (the block's links are in one
 // of them) and Belarusian, whose words under the plates and on the buttons are the longest.
@@ -257,32 +258,15 @@ const lobbySizes: readonly (readonly [number, number])[] = [
   [360, 640],
   [375, 667],
   [375, 812],
+  [390, 844],
   [414, 896],
+  [844, 390],
   [768, 1024],
   [1280, 720],
   [1366, 768],
   [1920, 1080]
 ];
 const lobbyLanguages = ["en", "lv", "be"] as const;
-
-/** The lobby's parts, each by what a player would call it. */
-const LOBBY_PARTS: Readonly<Record<string, string>> = {
-  "top bar button": ".lobbyTopBar > *",
-  "Weekly Cup plate": "[data-cup-branch] .cupBranchBg",
-  "Weekly Cup timer": "[data-cup-branch] .cupBranchText",
-  "game plate": ".gameBranch .gameBranchBg",
-  "game plate words": ".gameBranch .gameBranchText",
-  coin: ".compactLobbyLogo, .modeWheelLogo",
-  profile: ".lobbyProfile",
-  "rounds selector": ".compactRoundSelector",
-  "play button": ".compactPlayButton, .compactMultiplayerButton, .playButton",
-  "public links": ".lobbyAbout"
-};
-/** On the wheel a plate's words are written on the plate itself: those two are one part. */
-const WRITTEN_ON: Readonly<Record<string, string>> = {
-  "Weekly Cup timer": "Weekly Cup plate",
-  "game plate words": "game plate"
-};
 
 test.describe("no part of the lobby lies over another", () => {
   for (const [width, height] of lobbySizes) {
@@ -338,32 +322,6 @@ test("the top bar is in the window above the cup's layer, wherever the page was 
   await expect(page.locator(".cupArena")).toBeVisible();
   await expectAllInsideViewport(page.locator(".lobbyTopBar > *"), { name: "hd", width: 1280, height: 720, lobbyMode: "desktop" }, "top bar button above the layer");
 });
-
-/** Every pair of the lobby's visible parts whose boxes share more than half a pixel, as "a over b". */
-function overlapsOf(page: Page): Promise<string[]> {
-  return page.evaluate(
-    ({ parts, writtenOn }) => {
-      const boxes = Object.entries(parts).flatMap(([part, selector]) =>
-        [...document.querySelectorAll<HTMLElement>(selector)]
-          .filter((element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden")
-          .map((element) => ({ part, box: element.getBoundingClientRect() }))
-      );
-      const found: string[] = [];
-      boxes.forEach((a, index) => {
-        for (const b of boxes.slice(index + 1)) {
-          if (a.part === b.part || writtenOn[a.part] === b.part || writtenOn[b.part] === a.part) continue;
-          const shared = {
-            width: Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left),
-            height: Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top)
-          };
-          if (shared.width > 0.5 && shared.height > 0.5) found.push(`${a.part} over ${b.part} by ${Math.round(shared.width)}x${Math.round(shared.height)}`);
-        }
-      });
-      return found;
-    },
-    { parts: LOBBY_PARTS, writtenOn: WRITTEN_ON }
-  );
-}
 
 /** Lobijs pārslēdzas starp diviem izkārtojumiem; testam jāstrādā abos. */
 async function visiblePlayButton(page: Page): Promise<Locator> {

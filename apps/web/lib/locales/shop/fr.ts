@@ -110,5 +110,21 @@ export const fr = {
 
   tileRevealed: "Votre tuile {tile} a été révélée",
   tileSeen: "{tile}, visible de tous",
-  lightningRule: "Un joueur qui possède Lightning dispose d'une tuile chargée par partie. Lorsqu'elle est jouée, une tuile aléatoire d'un autre joueur est retournée face visible jusqu'à ce qu'elle soit jouée."
+  lightningRule: "Un joueur qui possède Lightning dispose d'une tuile chargée par partie. Lorsqu'elle est jouée, une tuile aléatoire d'un autre joueur est retournée face visible jusqu'à ce qu'elle soit jouée.",
+
+  bossArchitect: "L'Architecte",
+  bossArchitectAbout: "Annonce exactement ce qu'il peut remporter, et le remporte.",
+  bossWarden: "Le Gardien",
+  bossWardenAbout: "Joue pour ruiner votre annonce, même à ses dépens.",
+  bossRaider: "Le Pillard",
+  bossRaiderAbout: "Attaque. Adore vous faire gaspiller vos meilleures tuiles.",
+
+  arenaChallenges: "Défis",
+  arenaNewIn: "Nouveaux défis dans {time}",
+  arenaBeat: "Battez les boss",
+  arenaLong: "Longue bataille",
+  arenaFinish: "Terminez 1er ou 2e en {rounds} manches",
+  arenaSignIn: "Connectez-vous pour gagner ces pièces",
+  arenaMoved: "Les défis de boss sont dans la Boss Arena",
+  arenaOpen: "Ouvrir"
 } as const satisfies ShopMessages;

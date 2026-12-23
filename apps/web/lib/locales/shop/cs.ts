@@ -110,5 +110,21 @@ export const cs = {
 
   tileRevealed: "Váš kámen {tile} byl odhalen",
   tileSeen: "{tile}, viditelný pro všechny",
-  lightningRule: "Hráč, který vlastní Lightning, má v každé hře jeden nabitý kámen. Když ho zahraje, otočí se jeden náhodný kámen jiného hráče lícem nahoru a zůstane tak, dokud nebude zahrán."
+  lightningRule: "Hráč, který vlastní Lightning, má v každé hře jeden nabitý kámen. Když ho zahraje, otočí se jeden náhodný kámen jiného hráče lícem nahoru a zůstane tak, dokud nebude zahrán.",
+
+  bossArchitect: "Architekt",
+  bossArchitectAbout: "Vsadí přesně tolik, kolik dokáže získat, a to i získá.",
+  bossWarden: "Strážce",
+  bossWardenAbout: "Hraje tak, aby ti zkazil závazek, i na vlastní úkor.",
+  bossRaider: "Nájezdník",
+  bossRaiderAbout: "Útočí. Rád tě nutí vyplýtvat nejlepší kameny.",
+
+  arenaChallenges: "Výzvy",
+  arenaNewIn: "Nové za {time}",
+  arenaBeat: "Poraz bossy",
+  arenaLong: "Dlouhá bitva",
+  arenaFinish: "Skonči 1. nebo 2. ve hře s {rounds} koly",
+  arenaSignIn: "Přihlas se a získej tyto mince",
+  arenaMoved: "Výzvy proti bossům jsou v sekci Boss Arena",
+  arenaOpen: "Otevřít"
 } as const satisfies ShopMessages;

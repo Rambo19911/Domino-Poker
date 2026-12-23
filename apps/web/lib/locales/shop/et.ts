@@ -110,5 +110,21 @@ export const et = {
 
   tileRevealed: "Sinu {tile} paljastati",
   tileSeen: "{tile}, kõigile nähtav",
-  lightningRule: "Mängijal, kellele kuulub Lightning, on igas mängus üks laetud kivi. Selle mängimisel pööratakse ühe teise mängija juhuslik kivi näoga ülespoole, kuni see välja mängitakse."
+  lightningRule: "Mängijal, kellele kuulub Lightning, on igas mängus üks laetud kivi. Selle mängimisel pööratakse ühe teise mängija juhuslik kivi näoga ülespoole, kuni see välja mängitakse.",
+
+  bossArchitect: "Arhitekt",
+  bossArchitectAbout: "Pakub täpselt nii palju, kui võtta suudab, ja võtabki.",
+  bossWarden: "Valvur",
+  bossWardenAbout: "Mängib, et rikkuda su pakkumine, isegi enda arvelt.",
+  bossRaider: "Rüüstaja",
+  bossRaiderAbout: "Ründab. Armastab su parimaid kive raisata.",
+
+  arenaChallenges: "Väljakutsed",
+  arenaNewIn: "Uued {time} pärast",
+  arenaBeat: "Alista bossid",
+  arenaLong: "Pikk lahing",
+  arenaFinish: "Lõpeta {rounds} vooruga mäng 1. või 2. kohal",
+  arenaSignIn: "Logi sisse, et need mündid teenida",
+  arenaMoved: "Bossiväljakutsed on jaotises Boss Arena",
+  arenaOpen: "Ava"
 } as const satisfies ShopMessages;

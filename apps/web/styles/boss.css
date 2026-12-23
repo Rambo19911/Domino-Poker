@@ -1,0 +1,527 @@
+/* The Boss Arena: its branch on the lobby's wheel, its button on a phone, and
+   what its layer holds. The layer itself is the cup's (`.cupArena`, cup.css).
+   Colours come from tokens only; what is won in the arena is gold (--coin).
+
+   The plate stands on the cup's orbit, one step under the cup, clear of the
+   words under the wheel: the mirror image of the game's branch where that one
+   climbs beside a profile (classic-lobby.css), at the same widths and sizes. */
+
+/* ── The branch on the wheel ─────────────────────────────────────────────── */
+.bossBranchArt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* One drawing per size; a width shows exactly one. */
+.bossBranchArt g {
+  display: none;
+  transform: rotate(var(--boss-turn));
+  transform-origin: 250px 250px;
+}
+
+.bossBranchArt g[data-size="narrow"] {
+  display: inline;
+}
+
+.bossOrbitEnd {
+  stop-color: var(--primary);
+  stop-opacity: 0;
+}
+
+.bossOrbitMiddle {
+  stop-color: var(--primary);
+  stop-opacity: 0.6;
+}
+
+.bossOrbit {
+  fill: none;
+  stroke: url("#boss-orbit-fade");
+  stroke-width: 1.5;
+  stroke-dasharray: 1 8;
+  stroke-linecap: round;
+}
+
+/* Beside the cup the orbit is already drawn: by the cup's own branch. */
+.modeWheel:has(.cupBranchArt) .bossOrbit {
+  display: none;
+}
+
+/* The shaft passes behind the wheel's lower arc: only what the arc does not cover is drawn. */
+.bossShaft {
+  stroke: rgb(var(--primary-rgb) / 0.6);
+  stroke-width: 1.5;
+  stroke-dasharray: 35 100 200;
+  filter: drop-shadow(0 0 4px rgb(var(--primary-rgb) / 0.5));
+}
+
+.bossPlate {
+  fill: rgb(var(--wheel-arc-bottom-rgb) / 0.94);
+  stroke: rgb(var(--primary-rgb) / 0.8);
+  stroke-width: 3;
+  transition:
+    fill var(--motion-base) var(--ease-standard),
+    filter var(--motion-base) var(--ease-standard);
+}
+
+.bossPlateRing {
+  fill: none;
+  stroke: rgb(var(--primary-rgb) / 0.2);
+  stroke-width: 1;
+}
+
+.modeWheel:has(.bossBranch:hover) .bossPlate,
+.modeWheel:has(.bossBranch:focus-visible) .bossPlate {
+  fill: rgb(var(--wheel-arc-top-rgb) / 0.98);
+  filter: drop-shadow(0 0 14px rgb(var(--primary-rgb) / 0.45));
+}
+
+.bossBranch {
+  color: var(--primary);
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bossBranchWheel {
+  position: absolute;
+  left: var(--boss-narrow-x);
+  top: var(--boss-narrow-y);
+  /* Above the wheel's controls: the plate sits outside the wheel, nothing is covered. */
+  z-index: 7;
+  display: block;
+  width: var(--boss-narrow-d);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+
+.bossBranch:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 4px;
+}
+
+/* As bright as the emblems of the other branches (cup.css). */
+.bossBranchWheel .bossBranchEmblem {
+  position: absolute;
+  inset: 2.5%;
+  width: 95%;
+  height: 95%;
+  border-radius: 50%;
+  object-fit: cover;
+  opacity: 0.85;
+  transition: opacity var(--motion-base) var(--ease-standard);
+}
+
+.bossBranchWheel:hover .bossBranchEmblem,
+.bossBranchWheel:focus-visible .bossBranchEmblem {
+  opacity: 1;
+}
+
+.bossBranchWheel .bossBranchName {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  text-shadow: 0 1px 4px rgb(var(--shadow-rgb) / 0.9);
+}
+
+/* A reward waits: a gold dot on the plate's upper right edge. */
+.bossBranchWheel[data-dot]::after {
+  position: absolute;
+  top: 14.6%;
+  left: 85.4%;
+  width: 17px;
+  height: 17px;
+  border: 3px solid var(--overlay);
+  border-radius: 50%;
+  background: var(--coin);
+  content: "";
+  transform: translate(-50%, -50%);
+}
+
+@media (min-width: 1600px) {
+  .bossBranchArt g[data-size="narrow"] {
+    display: none;
+  }
+
+  .bossBranchArt g[data-size="wide"] {
+    display: inline;
+  }
+
+  .bossBranchWheel {
+    left: var(--boss-wide-x);
+    top: var(--boss-wide-y);
+    width: var(--boss-wide-d);
+  }
+
+  .bossBranchWheel .bossBranchName {
+    font-size: 16px;
+  }
+}
+
+/* The narrowest desktop lobby: the plate comes closer, so it stays on screen. */
+@media (max-width: 899px) {
+  .bossBranchArt g[data-size="narrow"] {
+    display: none;
+  }
+
+  .bossBranchArt g[data-size="tight"] {
+    display: inline;
+  }
+
+  .bossBranchWheel {
+    left: var(--boss-tight-x);
+    top: var(--boss-tight-y);
+    width: var(--boss-tight-d);
+  }
+
+  .bossBranchWheel .bossBranchName {
+    font-size: 12px;
+    font-weight: 400;
+  }
+}
+
+/* ── The button of the compact lobby: under Multiplayer, edged in gold ───── */
+.bossBranchRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 12px;
+  border: 2px solid rgb(var(--coin-rgb) / 0.75);
+  border-radius: var(--radius-sm);
+  background: rgb(var(--overlay-rgb) / 0.5);
+  color: var(--coin);
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.bossBranchRow .bossBranchEmblem {
+  width: 34px;
+  height: 34px;
+}
+
+.bossBranchRow[data-dot]::after {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--coin);
+  content: "";
+}
+
+/* Classic Domino's side of the lobby has no arena, and keeps its room: the coin
+   turns where it stands, and the page neither jumps nor changes its length. */
+.compactLobbyPanel:has(.gameCoin):not(:has(.bossBranchRow))::after {
+  min-height: 52px;
+  content: "";
+}
+
+/* ── The arena's head ────────────────────────────────────────────────────── */
+/* One row high: what has no room in it (a long balance on a phone) wraps out of sight. */
+.bossHead {
+  row-gap: 40px;
+  align-items: center;
+  align-content: flex-start;
+  height: 77px;
+  overflow: hidden;
+  padding-top: 11px;
+}
+
+.bossHead > img {
+  width: 54px;
+  height: 54px;
+}
+
+.bossBalance {
+  margin-left: auto;
+  padding: 4px 12px;
+  border: 1px solid rgb(var(--coin-rgb) / 0.34);
+  border-radius: var(--radius-pill);
+  background: rgb(var(--coin-rgb) / 0.14);
+  font-size: 15px;
+}
+
+/* ── The page: the bosses, and the challenges against them ───────────────── */
+.bossBody {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.bossPage {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1228px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.bossCards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.bossCard,
+.bossChallenge {
+  border: 1px solid rgb(var(--border-rgb) / 0.9);
+  border-radius: var(--radius-lg);
+  background: rgb(var(--text-primary-rgb) / 0.05);
+}
+
+.bossCard {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+}
+
+.bossCard > img {
+  flex: 0 0 auto;
+  width: 150px;
+  height: auto;
+  border-radius: 8px;
+}
+
+.bossCard > div {
+  min-width: 0;
+}
+
+.bossCard h3 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.bossCard p,
+.bossChallenge p {
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.bossChallengesHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 26px 0 10px;
+}
+
+.bossChallengesHead h3 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.bossChallengesHead span {
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bossChallenges {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bossChallenge {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+}
+
+.bossChallenge[data-status="claimable"] {
+  border-color: rgb(var(--coin-rgb) / 0.75);
+  background: rgb(var(--coin-rgb) / 0.1);
+}
+
+.bossChallenge h4 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.bossChallenge p {
+  margin-top: 4px;
+}
+
+.bossProgress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 260px;
+  margin-top: 10px;
+}
+
+.bossReward {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--coin);
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bossReward img {
+  width: 20px;
+  height: 20px;
+}
+
+/* The actions stand one under another, whatever each says. */
+.bossAction {
+  min-width: 104px;
+  text-align: center;
+}
+
+/* As high with its margins as the button it takes the place of: the card does not change its size. */
+.dailyBadge.bossAction {
+  margin-block: 9px;
+  padding-block: 4px;
+  color: color-mix(in srgb, var(--success) 55%, white);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+/* What brings coins has their colour. */
+.uiButton.cupAction.bossClaim {
+  border-color: color-mix(in srgb, var(--coin) 60%, white);
+  background: linear-gradient(color-mix(in srgb, var(--coin) 80%, white), color-mix(in srgb, var(--coin) 92%, black));
+  color: var(--on-primary);
+}
+
+.uiButton.cupAction.bossClaim:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--coin) 60%, white);
+  background: color-mix(in srgb, var(--coin) 80%, white);
+}
+
+.uiButton.cupAction.bossSignIn {
+  margin-top: 8px;
+  padding: 0;
+  color: var(--primary);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+@media (max-width: 1100px) {
+  .bossCard {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .bossChallenges {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The compact lobby's layer fills the window, with its wheel at the top right. */
+@media (max-width: 820px), (max-height: 680px) {
+  .bossHead {
+    column-gap: 12px;
+    height: 70px;
+    padding-top: 13px;
+  }
+
+  .bossHead > img {
+    width: 44px;
+    height: 44px;
+  }
+
+  .bossPage {
+    padding: 16px;
+  }
+
+  .bossCards {
+    gap: 8px;
+  }
+
+  .bossCard {
+    flex-direction: row;
+    gap: 10px;
+    padding: 8px;
+    text-align: start;
+  }
+
+  .bossCard > img {
+    width: 72px;
+  }
+
+  .bossCard h3 {
+    font-size: 16px;
+  }
+
+  .bossCard p {
+    margin-top: 4px;
+    font-size: 14px;
+  }
+
+  .bossChallengesHead {
+    margin-top: 20px;
+  }
+}
+
+/* A phone held upright: three small pictures with a name each; what a boss is
+   like has no room there and is left out. The small names are not bold. */
+@media (max-width: 560px) {
+  .bossCard {
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px;
+    text-align: center;
+  }
+
+  .bossCard > img {
+    width: 100%;
+  }
+
+  .bossCard > div {
+    width: 100%;
+  }
+
+  .bossCard h3 {
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .bossCard p {
+    display: none;
+  }
+
+  .bossChallenge {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .bossChallengeWords {
+    grid-column: 1 / -1;
+  }
+
+  .bossChallenge p {
+    font-size: 14px;
+  }
+
+  .bossProgress {
+    max-width: none;
+  }
+}

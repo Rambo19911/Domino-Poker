@@ -110,5 +110,21 @@ export const no = {
 
   tileRevealed: "Din {tile} ble avslørt",
   tileSeen: "{tile}, synlig for alle",
-  lightningRule: "En spiller som eier Lightning, har én ladet brikke per parti. Når den spilles, snus en tilfeldig brikke hos en annen spiller med forsiden opp til den blir spilt."
+  lightningRule: "En spiller som eier Lightning, har én ladet brikke per parti. Når den spilles, snus en tilfeldig brikke hos en annen spiller med forsiden opp til den blir spilt.",
+
+  bossArchitect: "Arkitekten",
+  bossArchitectAbout: "Melder nøyaktig det den kan ta, og tar det.",
+  bossWarden: "Vokteren",
+  bossWardenAbout: "Spiller for å ødelegge meldingen din, selv på egen bekostning.",
+  bossRaider: "Plyndreren",
+  bossRaiderAbout: "Angriper. Elsker å få deg til å sløse bort de beste brikkene dine.",
+
+  arenaChallenges: "Utfordringer",
+  arenaNewIn: "Nye om {time}",
+  arenaBeat: "Slå bossene",
+  arenaLong: "Lang kamp",
+  arenaFinish: "Kom på 1. eller 2. plass over {rounds} runder",
+  arenaSignIn: "Logg inn for å tjene disse myntene",
+  arenaMoved: "Bossutfordringene er i Boss Arena",
+  arenaOpen: "Åpne"
 } as const satisfies ShopMessages;

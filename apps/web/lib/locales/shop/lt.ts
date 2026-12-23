@@ -110,5 +110,21 @@ export const lt = {
 
   tileRevealed: "Jūsų {tile} atverstas",
   tileSeen: "{tile}, matomas visiems",
-  lightningRule: "Žaidėjas, turintis Lightning, kiekvienoje partijoje gauna vieną įkrautą kauliuką. Jį sužaidus, vienas atsitiktinis kito žaidėjo kauliukas atverčiamas, kol bus sužaistas."
+  lightningRule: "Žaidėjas, turintis Lightning, kiekvienoje partijoje gauna vieną įkrautą kauliuką. Jį sužaidus, vienas atsitiktinis kito žaidėjo kauliukas atverčiamas, kol bus sužaistas.",
+
+  bossArchitect: "Architektas",
+  bossArchitectAbout: "Deklaruoja tiksliai tiek, kiek gali paimti, ir paima.",
+  bossWarden: "Sargas",
+  bossWardenAbout: "Žaidžia, kad sužlugdytų tavo deklaraciją, net jei pats nukenčia.",
+  bossRaider: "Plėšikas",
+  bossRaiderAbout: "Puola. Mėgsta priversti tave iššvaistyti geriausius kauliukus.",
+
+  arenaChallenges: "Iššūkiai",
+  arenaNewIn: "Nauji po {time}",
+  arenaBeat: "Įveik bosus",
+  arenaLong: "Ilga kova",
+  arenaFinish: "Užimk 1-ą arba 2-ą vietą {rounds} raundų partijoje",
+  arenaSignIn: "Prisijunk, kad uždirbtum šias monetas",
+  arenaMoved: "Bosų iššūkiai yra Boss Arena skiltyje",
+  arenaOpen: "Atidaryti"
 } as const satisfies ShopMessages;

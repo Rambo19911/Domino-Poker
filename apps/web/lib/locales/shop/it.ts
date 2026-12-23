@@ -110,5 +110,21 @@ export const it = {
 
   tileRevealed: "La tua tessera {tile} è stata rivelata",
   tileSeen: "{tile}, visibile a tutti",
-  lightningRule: "Un giocatore che possiede Lightning ha una tessera carica per partita. Quando la gioca, una tessera casuale di un altro giocatore viene scoperta finché non viene giocata."
+  lightningRule: "Un giocatore che possiede Lightning ha una tessera carica per partita. Quando la gioca, una tessera casuale di un altro giocatore viene scoperta finché non viene giocata.",
+
+  bossArchitect: "L'Architetto",
+  bossArchitectAbout: "Dichiara esattamente quante prese può fare, e le fa.",
+  bossWarden: "Il Guardiano",
+  bossWardenAbout: "Gioca per farti saltare la dichiarazione, anche a proprie spese.",
+  bossRaider: "Il Predone",
+  bossRaiderAbout: "Attacca. Adora farti sprecare le tue tessere migliori.",
+
+  arenaChallenges: "Sfide",
+  arenaNewIn: "Nuove sfide tra {time}",
+  arenaBeat: "Batti i boss",
+  arenaLong: "Battaglia lunga",
+  arenaFinish: "Arriva 1° o 2° in {rounds} round",
+  arenaSignIn: "Accedi per guadagnare queste monete",
+  arenaMoved: "Le sfide contro i boss sono nella Boss Arena",
+  arenaOpen: "Apri"
 } as const satisfies ShopMessages;

@@ -110,5 +110,21 @@ export const hu = {
 
   tileRevealed: "Felfedték a kövedet: {tile}",
   tileSeen: "{tile}, mindenki látja",
-  lightningRule: "A Lightningot birtokló játékosnak játszmánként egy feltöltött köve van. Amikor ezt kijátssza, egy másik játékos egy véletlenszerű köve felfordul, és a kijátszásáig látható marad."
+  lightningRule: "A Lightningot birtokló játékosnak játszmánként egy feltöltött köve van. Amikor ezt kijátssza, egy másik játékos egy véletlenszerű köve felfordul, és a kijátszásáig látható marad.",
+
+  bossArchitect: "Az Építész",
+  bossArchitectAbout: "Pontosan annyit mond be, amennyit el tud vinni, és el is viszi.",
+  bossWarden: "Az Őrző",
+  bossWardenAbout: "Arra játszik, hogy elrontsa a bemondásod, akár a saját kárára is.",
+  bossRaider: "A Portyázó",
+  bossRaiderAbout: "Támad. Imádja elpazaroltatni veled a legjobb köveidet.",
+
+  arenaChallenges: "Kihívások",
+  arenaNewIn: "Újak {time} múlva",
+  arenaBeat: "Győzd le a főellenfeleket",
+  arenaLong: "Hosszú csata",
+  arenaFinish: "Végezz 1. vagy 2. helyen {rounds} fordulóban",
+  arenaSignIn: "Jelentkezz be az érmék megszerzéséhez",
+  arenaMoved: "A boss-kihívások itt találhatók: Boss Arena",
+  arenaOpen: "Megnyitás"
 } as const satisfies ShopMessages;

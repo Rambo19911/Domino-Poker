@@ -110,5 +110,21 @@ export const de = {
 
   tileRevealed: "Dein {tile} wurde aufgedeckt",
   tileSeen: "{tile}, für alle sichtbar",
-  lightningRule: "Ein Spieler, der Lightning besitzt, hat einen aufgeladenen Stein pro Spiel. Wird er gespielt, wird ein zufälliger Stein eines anderen Spielers aufgedeckt und bleibt offen, bis dieser Stein gespielt wird."
+  lightningRule: "Ein Spieler, der Lightning besitzt, hat einen aufgeladenen Stein pro Spiel. Wird er gespielt, wird ein zufälliger Stein eines anderen Spielers aufgedeckt und bleibt offen, bis dieser Stein gespielt wird.",
+
+  bossArchitect: "Der Architekt",
+  bossArchitectAbout: "Sagt genau an, was er holen kann, und holt es sich.",
+  bossWarden: "Der Wächter",
+  bossWardenAbout: "Spielt, um deine Ansage zu ruinieren, selbst auf eigene Kosten.",
+  bossRaider: "Der Plünderer",
+  bossRaiderAbout: "Greift an. Lässt dich gern deine besten Steine verschwenden.",
+
+  arenaChallenges: "Herausforderungen",
+  arenaNewIn: "Neue in {time}",
+  arenaBeat: "Besiege die Bosse",
+  arenaLong: "Langer Kampf",
+  arenaFinish: "Erreiche Platz 1 oder 2 in {rounds} Runden",
+  arenaSignIn: "Anmelden, um diese Münzen zu verdienen",
+  arenaMoved: "Boss-Herausforderungen sind in der Boss Arena",
+  arenaOpen: "Öffnen"
 } as const satisfies ShopMessages;

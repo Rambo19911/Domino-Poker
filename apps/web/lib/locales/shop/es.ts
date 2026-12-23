@@ -110,5 +110,21 @@ export const es = {
 
   tileRevealed: "Se reveló tu {tile}",
   tileSeen: "{tile}, visible para todos",
-  lightningRule: "Un jugador que posea Lightning tiene una ficha cargada por partida. Al jugarla, una ficha al azar de otro jugador queda boca arriba hasta que se juegue."
+  lightningRule: "Un jugador que posea Lightning tiene una ficha cargada por partida. Al jugarla, una ficha al azar de otro jugador queda boca arriba hasta que se juegue.",
+
+  bossArchitect: "El Arquitecto",
+  bossArchitectAbout: "Anuncia exactamente lo que puede ganar, y lo gana.",
+  bossWarden: "El Guardián",
+  bossWardenAbout: "Juega para arruinar tu anuncio, aunque salga perdiendo.",
+  bossRaider: "El Saqueador",
+  bossRaiderAbout: "Ataca. Le encanta hacerte malgastar tus mejores fichas.",
+
+  arenaChallenges: "Desafíos",
+  arenaNewIn: "Nuevos en {time}",
+  arenaBeat: "Derrota a los jefes",
+  arenaLong: "Batalla larga",
+  arenaFinish: "Termina 1.º o 2.º en {rounds} rondas",
+  arenaSignIn: "Inicia sesión para ganar estas monedas",
+  arenaMoved: "Los desafíos de jefes están en Boss Arena",
+  arenaOpen: "Abrir"
 } as const satisfies ShopMessages;

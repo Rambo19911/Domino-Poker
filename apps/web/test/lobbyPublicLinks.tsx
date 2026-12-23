@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import { LobbyScreen } from "../components/LobbyScreen";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
 import type { UseCup } from "../lib/cup/useCup";
+import { useBossArena } from "../lib/boss/useBossArena";
 import { useCupArena } from "../lib/cup/useCupArena";
 import { getAppStrings, type Locale } from "../lib/i18n";
 import { usePlayerStore } from "../lib/store/usePlayerStore";
@@ -43,6 +44,7 @@ function Lobby({ locale }: { readonly locale: Locale }) {
       store={usePlayerStore(NO_AUTH)}
       cup={NO_CUP}
       cupArena={cupArena}
+      bossArena={useBossArena()}
       cupTable={null}
       classic={null}
       tasksRefreshSignal={0}

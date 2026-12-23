@@ -15,6 +15,8 @@ export type BranchPlace = "wheel" | "compact";
  */
 export interface LobbyBranch {
   readonly id: string;
+  /** Where the compact panel has it: beside its logo, where there is room for two, or as a button under the others. */
+  readonly compact: "beside" | "button";
   readonly render: (place: BranchPlace) => ReactNode;
 }
 
@@ -125,15 +127,16 @@ export function LobbyWheel({ disabled, labels, dial, onStartSinglePlayer, onStar
 
 /** The compact lobby. Without a branch the panel is as it always was: the bare logo. */
 export function CompactLobbyPanel({ disabled, labels, dial, onStartSinglePlayer, onStartMultiplayer, branches, coin }: HubProps) {
+  const beside = branches.filter((branch) => branch.compact === "beside");
   const logo = coin ? <div className="compactLobbyLogo compactLobbyCoin">{coin}</div> : <img className="compactLobbyLogo" src={LOGO_SRC} alt="" />;
   return (
     <div className="compactLobbyPanel" aria-label={labels.gameModes}>
-      {branches.length === 0 ? (
+      {beside.length === 0 ? (
         logo
       ) : (
         <div className="cupCompactHub">
           {logo}
-          {drawBranches(branches, "compact")}
+          {drawBranches(beside, "compact")}
         </div>
       )}
       <CompactRoundSelector dial={dial} disabled={disabled} id="compact-single-player-round-count" />
@@ -153,6 +156,7 @@ export function CompactLobbyPanel({ disabled, labels, dial, onStartSinglePlayer,
       >
         {labels.modeMultiplayer}
       </button>
+      {drawBranches(branches.filter((branch) => branch.compact === "button"), "compact")}
     </div>
   );
 }

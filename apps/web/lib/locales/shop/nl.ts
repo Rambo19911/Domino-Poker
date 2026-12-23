@@ -110,5 +110,21 @@ export const nl = {
 
   tileRevealed: "Je {tile} is onthuld",
   tileSeen: "{tile}, zichtbaar voor iedereen",
-  lightningRule: "Een speler die Lightning bezit, heeft één opgeladen steen per potje. Wanneer deze wordt gespeeld, wordt een willekeurige steen van een andere speler opengelegd totdat die steen wordt gespeeld."
+  lightningRule: "Een speler die Lightning bezit, heeft één opgeladen steen per potje. Wanneer deze wordt gespeeld, wordt een willekeurige steen van een andere speler opengelegd totdat die steen wordt gespeeld.",
+
+  bossArchitect: "De Architect",
+  bossArchitectAbout: "Biedt precies wat hij kan halen, en haalt het ook.",
+  bossWarden: "De Wachter",
+  bossWardenAbout: "Speelt om je bod te dwarsbomen, zelfs ten koste van zichzelf.",
+  bossRaider: "De Plunderaar",
+  bossRaiderAbout: "Valt aan. Laat je graag je beste stenen verspillen.",
+
+  arenaChallenges: "Uitdagingen",
+  arenaNewIn: "Nieuwe over {time}",
+  arenaBeat: "Versla de bazen",
+  arenaLong: "Lange strijd",
+  arenaFinish: "Eindig 1e of 2e in {rounds} rondes",
+  arenaSignIn: "Log in om deze munten te verdienen",
+  arenaMoved: "Baasuitdagingen vind je in de Boss Arena",
+  arenaOpen: "Openen"
 } as const satisfies ShopMessages;

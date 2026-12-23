@@ -110,5 +110,21 @@ export const sk = {
 
   tileRevealed: "Váš kameň {tile} bol odhalený",
   tileSeen: "{tile}, viditeľný pre všetkých",
-  lightningRule: "Hráč, ktorý vlastní Lightning, má jeden nabitý kameň na hru. Keď ho zahrá, jeden náhodný kameň iného hráča sa otočí lícom nahor a zostane tak, kým nebude zahraný."
+  lightningRule: "Hráč, ktorý vlastní Lightning, má jeden nabitý kameň na hru. Keď ho zahrá, jeden náhodný kameň iného hráča sa otočí lícom nahor a zostane tak, kým nebude zahraný.",
+
+  bossArchitect: "Architekt",
+  bossArchitectAbout: "Hlási presne toľko, koľko dokáže získať, a to aj získa.",
+  bossWarden: "Strážca",
+  bossWardenAbout: "Hrá tak, aby ti pokazil záväzok, aj na vlastnú škodu.",
+  bossRaider: "Nájazdník",
+  bossRaiderAbout: "Útočí. Rád ťa núti plytvať najlepšími kameňmi.",
+
+  arenaChallenges: "Výzvy",
+  arenaNewIn: "Nové o {time}",
+  arenaBeat: "Poraz bossov",
+  arenaLong: "Dlhý boj",
+  arenaFinish: "Skonči 1. alebo 2. v hre s {rounds} kolami",
+  arenaSignIn: "Prihlás sa a získaj tieto mince",
+  arenaMoved: "Výzvy bossov nájdete v sekcii Boss Arena",
+  arenaOpen: "Otvoriť"
 } as const satisfies ShopMessages;

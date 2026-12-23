@@ -10,6 +10,7 @@ import { ResetPasswordScreen } from "./auth/ResetPasswordScreen";
 import { LobbyScreen } from "./LobbyScreen";
 import { MultiplayerLobby } from "./MultiplayerLobby";
 import type { BotBehaviorChoice } from "../lib/bot/difficulty";
+import { useBossArena, type BossArenaState } from "../lib/boss/useBossArena";
 import { avatarUrl } from "../lib/auth/avatarUrl";
 import { titleLabel } from "../lib/auth/titleLabel";
 import { useAuthUser, type UseAuthUser } from "../lib/auth/useAuthUser";
@@ -112,6 +113,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const [spSpecial, setSpSpecial] = useState<SpSpecial | null>(null);
   const sp = useSpReward(auth.getToken);
   const cupStack = useCupStack(auth, screen === "lobby");
+  const bossArena = useBossArena();
   const shellLocale = useLocale(auth);
   const classic = useClassicStack(loadClassicScreen);
   const store = usePlayerStore(auth);
@@ -178,6 +180,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     spSpecial,
     sp,
     cupStack,
+    bossArena,
     classic,
     onResetDone: reset.done,
     onRoundCountChange: setSelectedRoundCount,
@@ -233,6 +236,8 @@ interface ScreenProps {
   readonly spSpecial: SpSpecial | null;
   readonly sp: SpReward;
   readonly cupStack: CupStack;
+  /** Whether the Boss Arena is open over the lobby: kept above it, so a game started there comes back to it. */
+  readonly bossArena: BossArenaState;
   readonly classic: ClassicStack<ClassicTable>;
   readonly onResetDone: () => void;
   readonly onRoundCountChange: (count: number) => void;
@@ -343,6 +348,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       cup={app.cupStack.cup}
       cupArena={app.cupStack.cupArena}
       cupTable={app.cupStack.cupTable}
+      bossArena={app.bossArena}
       classic={app.classic.lobby}
       tasksRefreshSignal={app.sp.tasksRefreshSignal}
       selectedRoundCount={app.rounds}

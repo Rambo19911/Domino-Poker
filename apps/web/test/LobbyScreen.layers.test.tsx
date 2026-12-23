@@ -11,13 +11,14 @@ import { usePlayerStore } from "../lib/store/usePlayerStore";
 import { useAudioSettings } from "../lib/useAudioSettings";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
 import { WhatsNewContext } from "../lib/update/UpdateContext";
+import { useBossArena } from "../lib/boss/useBossArena";
 import { viewOf, type ViewInput } from "./cup/views";
 
 /**
  * Pins the lobby's layers as a player meets them: each top-bar button opens its
  * dialog and the dialog closes again; the cup's branch on the wheel and on the
  * compact panel open the cup's layer; a dialog opened from the cup's layer lies
- * over it and closes first.
+ * over it and closes first. The Boss Arena is a branch and a layer of its own.
  */
 
 const t = getAppStrings("en");
@@ -32,7 +33,8 @@ const LAYERS = {
   slots: ".slotsDialog",
   auth: ".authDialog",
   news: ".whatsNewDialog",
-  cup: ".cupArena"
+  cup: ".cupArena:not(.bossArena)",
+  boss: ".bossArena"
 } as const;
 type Layer = keyof typeof LAYERS;
 
@@ -61,6 +63,15 @@ const WEEKLY_TASKS = {
   ]
 };
 
+function weeklyAnswer() {
+  const tasks = WEEKLY_TASKS.tasks.map((task) => ({ ...task, progress: bossClaimable ? 1 : 0, claimable: bossClaimable }));
+  return { ...WEEKLY_TASKS, tasks, anyClaimable: weeklyClaimable || bossClaimable };
+}
+
+/** The same functions at every render, as the real hook's are. */
+const accountToken = () => "token-1";
+const noToken = () => undefined;
+
 function authOf(status: "authenticated" | "anonymous", withUser = true): UseAuthUser {
   const user = status === "authenticated" && withUser ? { id: "u1", username: "Tester", avatar: "a1", avatarVersion: 0 } : null;
   return {
@@ -79,7 +90,7 @@ function authOf(status: "authenticated" | "anonymous", withUser = true): UseAuth
     refresh: vi.fn(),
     applyBalance: vi.fn(),
     setLanguage: vi.fn(),
-    getToken: () => (status === "authenticated" ? "token-1" : undefined)
+    getToken: status === "authenticated" ? accountToken : noToken
   } as unknown as UseAuthUser;
 }
 
@@ -107,6 +118,8 @@ interface Setup {
 const playWeeklyBoss = vi.fn();
 /** Whether the server says a weekly reward waits to be claimed. */
 let weeklyClaimable = false;
+/** Whether that reward is a boss's. */
+let bossClaimable = false;
 /** The newest version with release notes, on a server where the account has seen 8.4; none: no answer. */
 let newestNotes: string | null = null;
 const localeChange = vi.fn();
@@ -125,6 +138,7 @@ function Lobby({ status = "authenticated", withUser = true, cup = null }: Setup)
       store={usePlayerStore(auth)}
       cup={cupOf(cup)}
       cupArena={cupArena}
+      bossArena={useBossArena()}
       cupTable={null}
       classic={null}
       tasksRefreshSignal={0}
@@ -197,7 +211,7 @@ beforeEach(() => {
       }
       if (newestNotes !== null && url.includes("/update/seen")) return Promise.resolve(Response.json({ version: "8.4" }));
       return String(url).endsWith("/weekly/tasks")
-        ? Promise.resolve(new Response(JSON.stringify({ ...WEEKLY_TASKS, anyClaimable: weeklyClaimable }), { status: 200, headers: { "Content-Type": "application/json" } }))
+        ? Promise.resolve(new Response(JSON.stringify(weeklyAnswer()), { status: 200, headers: { "Content-Type": "application/json" } }))
         : new Promise<Response>(() => undefined);
     })
   );
@@ -208,6 +222,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   playWeeklyBoss.mockReset();
   weeklyClaimable = false;
+  bossClaimable = false;
   newestNotes = null;
   localeChange.mockReset();
   difficultyChange.mockReset();
@@ -282,7 +297,7 @@ describe("the lobby's layers", () => {
     expect(screen.getByRole("tab", { name: "Themes" }).getAttribute("aria-selected")).toBe("true");
   });
 
-  it("closes the tasks and starts the weekly boss room from its Play", async () => {
+  it("closes the tasks and opens the Boss Arena from the bosses' row, where Play starts their room", async () => {
     render(<Lobby />);
     await settle();
     click(topBarButton(t.tasks));
@@ -290,10 +305,14 @@ describe("the lobby's layers", () => {
     const dialog = document.querySelector<HTMLElement>(LAYERS.tasks);
     if (dialog === null) throw new Error("no tasks dialog");
     click(within(dialog).getByRole("button", { name: t.weeklyTab }));
-    const play = within(dialog).getByRole("button", { name: t.weeklyPlay });
-    click(play);
+    expect(within(dialog).queryByRole("button", { name: t.weeklyPlay })).toBeNull();
+    click(within(dialog).getByRole("button", { name: "Open" }));
+    expect(shownLayers()).toEqual(["boss"]);
+    const arena = document.querySelector<HTMLElement>(LAYERS.boss);
+    if (arena === null) throw new Error("no arena");
+    expect(arena.contains(document.activeElement)).toBe(true);
+    click(within(arena).getByRole("button", { name: t.weeklyPlay }));
     expect(playWeeklyBoss).toHaveBeenCalledWith(30);
-    expect(shownLayers()).toEqual([]);
   });
 });
 
@@ -555,5 +574,102 @@ describe("a dialog over the cup's layer", () => {
     expect(shownLayers().sort()).toEqual(["auth", "cup"]);
     escape();
     expect(shownLayers()).toEqual(["cup"]);
+  });
+});
+
+describe("the Boss Arena's branch and layer", () => {
+  const PLACES = [".modeWheel", ".compactLobbyPanel"] as const;
+  const branch = (place: string): HTMLElement => {
+    const found = document.querySelector<HTMLElement>(`${place} [data-boss-branch]`);
+    if (found === null) throw new Error(`no arena in ${place}`);
+    return found;
+  };
+  const shell = (): HTMLElement | null => document.querySelector("main.lobbyShell");
+
+  it.each(["authenticated", "anonymous"] as const)("stands by its name on the wheel and on a phone, with the cup and without, for one who is %s", (status) => {
+    for (const cup of [null, {}]) {
+      render(<Lobby cup={cup} status={status} />);
+      for (const place of PLACES) {
+        expect(document.querySelectorAll(`${place} [data-boss-branch]`)).toHaveLength(1);
+        expect(branch(place).textContent).toBe("Boss Arena");
+      }
+      cleanup();
+    }
+  });
+
+  it("is a button under Multiplayer on a phone, not a third plate beside the logo", () => {
+    render(<Lobby cup={{}} />);
+    expect(document.querySelector(".cupCompactHub [data-boss-branch]")).toBeNull();
+    expect(document.querySelector(".compactMultiplayerButton")?.nextElementSibling).toBe(branch(".compactLobbyPanel"));
+  });
+
+  it.each(PLACES)("opens the arena from %s over a lobby that can not be reached, and closes it from the wheel", (place) => {
+    render(<Lobby />);
+    click(branch(place));
+    expect(shownLayers()).toEqual(["boss"]);
+    expect(window.location.hash).toBe("#boss-arena");
+    expect(shell()?.hasAttribute("data-cup-open")).toBe(true);
+    expect(document.querySelector(".lobbyContent")?.hasAttribute("inert")).toBe(true);
+    expect(document.querySelector(".lobbyAbout")?.hasAttribute("inert")).toBe(true);
+    expect(screen.queryByRole("region", { name: t.installPromptTitle })).toBeNull();
+    click(document.querySelector(".cupDock") as Element);
+    expect(shownLayers()).toEqual([]);
+    expect(shell()?.hasAttribute("data-cup-open")).toBe(false);
+  });
+
+  it("gives the focus back to its branch, not to the cup's", () => {
+    const rects = vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+    render(<Lobby cup={{}} />);
+    click(branch(".modeWheel"));
+    escape();
+    expect(document.activeElement).toBe(branch(".modeWheel"));
+    rects.mockRestore();
+  });
+
+  it("asks for the tasks again as it opens: a reward may have been claimed in another tab", async () => {
+    render(<Lobby />);
+    await settle();
+    const asked = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/weekly/tasks")).length;
+    const before = asked();
+    click(branch(".modeWheel"));
+    await settle();
+    expect(asked()).toBe(before + 1);
+  });
+
+  it("is marked while a boss's reward waits, and only then, and says so aloud", async () => {
+    weeklyClaimable = true;
+    render(<Lobby />);
+    await settle();
+    for (const place of PLACES) {
+      expect(branch(place).hasAttribute("data-dot")).toBe(false);
+      expect(branch(place).getAttribute("aria-label")).toBe("Boss Arena");
+    }
+    cleanup();
+    weeklyClaimable = false;
+    bossClaimable = true;
+    render(<Lobby />);
+    await settle();
+    for (const place of PLACES) {
+      expect(branch(place).hasAttribute("data-dot")).toBe(true);
+      expect(branch(place).getAttribute("aria-label")).toBe("Boss Arena: Claim");
+    }
+    expect(topBarButton(t.tasks).className).toContain("dailyPulse");
+  });
+
+  it("loads no boss's portrait before the arena is open", () => {
+    render(<Lobby cup={{}} />);
+    const portraits = () => [...document.querySelectorAll("img")].filter((image) => /boss\/(?:architect|warden|raider)/u.test(image.src)).length;
+    expect(portraits()).toBe(0);
+    click(branch(".modeWheel"));
+    expect(portraits()).toBe(3);
+  });
+
+  it("leads a guest from the arena to the login, over it", () => {
+    render(<Lobby status="anonymous" />);
+    click(branch(".modeWheel"));
+    click(screen.getByRole("button", { name: "Sign in to earn these coins" }));
+    expect(shownLayers()).toEqual(["auth", "boss"]);
+    escape();
+    expect(shownLayers()).toEqual(["boss"]);
   });
 });

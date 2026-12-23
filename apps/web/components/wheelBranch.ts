@@ -79,3 +79,16 @@ export function plateBox(name: string, cx: number, cy: number, r: number): CSSPr
     [`--${name}-d`]: wheelPercent(r * 2)
   } as CSSProperties;
 }
+
+/**
+ * How far a plate moves along its orbit, in degrees, where the wheel's axis is
+ * another branch's: the arena stands this much under the cup.
+ */
+export const ORBIT_STEP_DEGREES = 35;
+
+/** A plate's centre, moved along its orbit from the wheel's axis: down the window by `degrees`, on either side of the wheel. */
+export function loweredCentre(cx: number, degrees: number): { readonly cx: number; readonly cy: number } {
+  const reach = cx - WHEEL_CENTRE;
+  const turn = (degrees * Math.PI) / 180;
+  return { cx: WHEEL_CENTRE + reach * Math.cos(turn), cy: WHEEL_CENTRE + Math.abs(reach) * Math.sin(turn) };
+}
