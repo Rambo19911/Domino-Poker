@@ -10,6 +10,10 @@
    Pārējie same-origin GET (satura-adresētie Turbopack chunk + ikonas) tiek kešoti
    network-first; tie ir imūni pret novecošanu, jo jaunam buildam ir jauni URL.
 
+   The game's pictures and sounds (`/assets/`) keep their addresses when they change, so the
+   browser asks about each of them every time, and they pop in late. Here the kept file is
+   given at once and asked about after it. A release starts with an empty cache.
+
    WebSocket / cita-domēna pieprasījumi netiek skarti. `activate` izdzēš VISUS
    iepriekšējo versiju kešus, tāpēc CACHE versija jāpalielina laidienos, kas maina
    kešotos aktīvus (statisks SW nevar pats atvasināt build id). */
@@ -55,6 +59,9 @@ self.addEventListener("fetch", (event) => {
   // A page asks for this very file to learn whether the web server is back with the new build.
   if (url.pathname === "/sw.js") return;
 
+  // What is one account's own is never kept: another one may sign in here.
+  if (request.headers.has("authorization")) return;
+
   // Navigācijas (HTML dokumenti): network-first BEZ kešošanas — tiešsaistē svaiga
   // čaula ar aktuālajiem chunk hash; bezsaistē pre-kešotā sākumlapa.
   //
@@ -75,17 +82,30 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Statiskie aktīvi (satura-adresēti): network-first ar kešošanu; bezsaistē kešs.
-  event.respondWith(
-    fetch(request)
-      .then((response) => {
-        // A proxy's 502 during a restart must not stand in for the file later.
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(request, copy)).catch((error) => warnSw("cache put failed", error));
-        }
-        return response;
+  // A part of a file (music that is played while it loads) is not in the cache by itself.
+  if (url.pathname.startsWith("/assets/") && !request.headers.has("range")) {
+    event.respondWith(
+      caches.match(request).then((kept) => {
+        if (!kept) return fetchAndKeep(request);
+        // `force-cache` is the page loading files ahead: what is here is good enough for it.
+        if (request.cache !== "force-cache") event.waitUntil(fetchAndKeep(request).catch(() => undefined));
+        return kept;
       })
-      .catch(() => caches.match(request))
-  );
+    );
+    return;
+  }
+
+  // Statiskie aktīvi (satura-adresēti): network-first ar kešošanu; bezsaistē kešs.
+  event.respondWith(fetchAndKeep(request).catch(() => caches.match(request)));
 });
+
+function fetchAndKeep(request) {
+  return fetch(request).then((response) => {
+    // A proxy's 502 during a restart must not stand in for the file later.
+    if (response.ok) {
+      const copy = response.clone();
+      caches.open(CACHE).then((cache) => cache.put(request, copy)).catch((error) => warnSw("cache put failed", error));
+    }
+    return response;
+  });
+}
