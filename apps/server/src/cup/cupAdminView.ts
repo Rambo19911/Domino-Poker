@@ -66,6 +66,24 @@ const entry = z.strictObject({
   sharedIp: z.strictObject({ ips: z.array(z.string()), with: z.array(z.string()), sameTable: z.array(z.string()) }).nullable()
 });
 
+const donation = z.strictObject({
+  /** `null` once the account is deleted. */
+  userId: z.string().nullable(),
+  /** Its own giver's: two givers may have used one id. */
+  donationId: z.string(),
+  /** The name the account had when it gave. */
+  name: z.string(),
+  amount,
+  state: z.enum(cup.DONATION_STATES),
+  at: instant
+});
+
+/**
+ * The donations whose coins were taken, the oldest first, and where the coins are. What is in none of
+ * the three (`pending`) was taken by a server that stopped, and is put into the pool or returned next.
+ */
+const donations = z.strictObject({ given: amount, inPool: amount, burned: amount, returned: amount, list: z.array(donation) });
+
 export const adminCupSchema = z.strictObject({
   id: z.string(),
   state: z.enum(cup.CUP_STATES),
@@ -88,6 +106,8 @@ export const adminCupSchema = z.strictObject({
   seed: z.string().nullable(),
   /** What the ledger holds for the cup: fees held (count and coins), fees returned, prizes paid. */
   money: z.strictObject({ feesHeld: count, held: amount, refunded: amount, prizesPaid: amount }),
+  /** Absent for a cup nobody has given to. */
+  donations: donations.optional(),
   stages: z.array(stage),
   live: z.array(liveTable),
   settlement: settlement.nullable(),

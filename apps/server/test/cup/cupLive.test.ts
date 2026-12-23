@@ -44,6 +44,8 @@ class Rows {
   };
   balances = new Map(PEOPLE.map((userId) => [userId, 1_000]));
   failing = false;
+  /** What was given to the cup in all; ann gave 50 000 of it. */
+  donated: cup.DonationAmount | undefined;
   /** The cup that was settled last, if any. */
   last: cup.OverCup | undefined;
   /** How many times the rows were read, and the champions. */
@@ -63,7 +65,8 @@ class Rows {
           this.reads += 1;
           return this.current;
         },
-        field: async () => ({ entries: 8, checkedIn: 8 }),
+        field: async () => ({ entries: 8, checkedIn: 8, donated: this.donated }),
+        donatedBy: async (_cupId, userIds) => new Map(userIds.filter((userId) => userId === "ann").map((userId) => [userId, cup.donationAmount(50_000)])),
         lastSettled: async () => this.last,
         accounts: async (cupId, userIds) =>
           new Map(
@@ -199,6 +202,20 @@ describe("the cup's live topics over the socket", () => {
     for (const topic of ["summary", "stage:0", "race"] as const) {
       expect(held(ann, topic)).toEqual(held(late, topic));
     }
+  });
+
+  it("tells everyone what was donated, and only who gave it what they gave", async () => {
+    const [ann, ben] = [await subscribed("ann", ["me", "summary"]), await subscribed("ben", ["me", "summary"])];
+    const seen = (client: Client): unknown[] => [
+      (held(client, "summary")!.data as cup.SummaryTopic).cup.donated,
+      (held(client, "me")!.data as cup.MeTopic).account.donated
+    ];
+    await second();
+    expect([seen(ann), seen(ben)]).toEqual([[undefined, undefined], [undefined, undefined]]);
+
+    rows.donated = cup.donationAmount(300_000);
+    await second();
+    expect([seen(ann), seen(ben)]).toEqual([[300_000, 50_000], [300_000, undefined]]);
   });
 
   it("sends no topic and no change to a connection that did not name `cup1`", async () => {

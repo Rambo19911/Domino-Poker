@@ -107,7 +107,8 @@ export class CupService {
     }
     const facts = await this.facts(current, userId, now);
     const mine = last === undefined ? undefined : await this.store.account({ cupId: last.id, userId });
-    return cup.cupView({ cup: current, field, now, last, account: { ...facts, last: mine } });
+    const donated = field.donated === undefined ? undefined : (await this.store.donatedBy(current.id, [userId])).get(userId);
+    return cup.cupView({ cup: current, field, now, last, account: { ...facts, donated, last: mine } });
   }
 
   register(userId: string, cupId: string): Promise<CupCommandResult> {

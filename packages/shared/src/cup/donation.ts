@@ -31,6 +31,9 @@ export function donationAmount(value: number): DonationAmount {
   return value as DonationAmount;
 }
 
+/** The amounts a player may choose from. The server takes no other. */
+export const DONATION_CHOICES: readonly DonationAmount[] = [50_000, 250_000, 1_000_000].map(donationAmount);
+
 /** What several donations are together; `undefined` for none. */
 export function donatedInAll(amounts: readonly DonationAmount[]): DonationAmount | undefined {
   return amounts.length === 0 ? undefined : donationAmount(amounts.reduce((total, amount) => total + amount, 0));

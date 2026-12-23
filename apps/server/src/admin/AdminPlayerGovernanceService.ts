@@ -43,7 +43,7 @@ export interface AdminPlayerExport {
   readonly bans: readonly BanRecord[];
 }
 
-/** `in_cup`: the account plays in a Weekly Cup that is not settled yet (`AuthStore.hardDeleteUser`); nothing was changed. */
+/** `in_cup`: the account plays in a Weekly Cup that is not settled yet, or a cup holds its donation (`AuthStore.hardDeleteUser`); nothing was changed. */
 export type DeletePlayerOutcome = "deleted" | "not_found" | "in_cup";
 
 /** Glabātuve, kas atbalsta pārvaldību (visi backendi implementē visus). */
@@ -127,7 +127,7 @@ export class AdminPlayerGovernanceService {
     });
     // 3. Anonimizē partiju datus (noņem userId/clientId no players_json; idempotents).
     await this.store.anonymizeUserInMatches(userId);
-    // 4. Hard-delete kontu (FK CASCADE). A cup that started in the instant since the check above keeps the account.
+    // 4. Hard-delete kontu (FK CASCADE). A cup that started, or a donation made, in the instant since the check above keeps the account.
     if ((await this.store.hardDeleteUser(userId)) === "in_cup") {
       return "in_cup";
     }

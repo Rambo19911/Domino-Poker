@@ -100,6 +100,9 @@ export interface CupStore {
     input: DonationKey & { readonly cupId: string; readonly amount: cup.DonationAmount; readonly at: number; readonly cupStates: readonly cup.CupState[] }
   ): Promise<WriteResult>;
 
+  /** What each of the accounts gave to the cup's fund; one that gave nothing is not in the map. `field` says whether anyone did. */
+  donatedBy(cupId: string, userIds: readonly string[]): Promise<ReadonlyMap<string, cup.DonationAmount>>;
+
   /** Moves the donation from one state to another, while the cup is in one of `cupStates`. */
   moveDonation(input: DonationKey & { readonly cupId: string } & cup.DonationMove): Promise<WriteResult>;
 

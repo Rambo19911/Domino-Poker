@@ -276,6 +276,79 @@ describeIfPostgres("Weekly Cup HTTP routes (real PostgreSQL)", () => {
     expect(await command("register", alice.token, { cupId: "cup-2026-W52" })).toMatchObject({ status: 200, body: { me: { entry: { state: "registered" }, balance: RICH - FEE } } });
   });
 
+  // ---- a donation ----
+
+  const GIFT = "0b2f6f0e-6f0a-4c39-9d5e-0d8a6a0f1c11";
+  const gift = (rest: Record<string, unknown> = {}): unknown => ({ cupId: CUP_ID, amount: 50_000, donationId: GIFT, ...rest });
+
+  it("POST /cup/donate takes the coins once for one id, and answers with the cup as it is now: what was donated, by all and by me, and the bigger fund", async () => {
+    const alice = await signedIn("alice", 60_000);
+    const bob = await signedIn("bob", 1_000_000);
+    expect(await command("donate", bob.token, gift({ amount: 1_000_000 }))).toMatchObject({ status: 200, body: { me: { balance: 0 } } });
+
+    const first = await command("donate", alice.token, gift());
+    const again = await command("donate", alice.token, gift({ donationId: GIFT.toUpperCase() }));
+
+    expect(first.status).toBe(200);
+    expect(first.body).toMatchObject({ cup: { id: CUP_ID, entries: 0, donated: 1_050_000, prizePool: 725_000 }, me: { entry: null, donated: 50_000, balance: 10_000 } });
+    expect([again.status, again.body]).toEqual([200, first.body]);
+    expect(await world.balance(alice.id)).toBe(10_000);
+    expect(await world.storage.listLedgerRefs(alice.id, "cup_donation")).toEqual([`${CUP_ID}:${GIFT}`]);
+    // The same view as everyone reads: the sum for all, the account's own for nobody else.
+    const seen = await call("GET", "/cup/current");
+    expect(seen.body).toEqual({ now: first.body.now, cup: first.body.cup });
+    expect((await call("GET", "/cup/current", { token: alice.token })).body).toEqual(first.body);
+    expect(first.text + seen.text).not.toContain(bob.id);
+  });
+
+  it("POST /cup/donate is refused with a code, and takes nothing: too few coins, another cup, an id used before, a cup that has started", async () => {
+    const alice = await signedIn("alice", 60_000);
+    const refused = async (body: unknown): Promise<unknown> => {
+      const { status, body: answer } = await command("donate", alice.token, body);
+      return [status, answer];
+    };
+
+    expect(await refused(gift({ amount: 250_000 }))).toEqual([402, { error: "CUP_INSUFFICIENT_COINS" }]);
+    expect(await refused(gift({ cupId: "cup-2026-W50" }))).toEqual([409, { error: "CUP_NOT_CURRENT" }]);
+    expect(await world.balance(alice.id)).toBe(60_000);
+    expect((await command("donate", alice.token, gift())).status).toBe(200);
+    expect(await refused(gift({ amount: 250_000 }))).toEqual([409, { error: "CUP_DONATION_MISMATCH" }]);
+    world.clock.now = START;
+    await world.wallet.adminAdjust(alice.id, "more", 50_000);
+    expect(await refused(gift({ donationId: "3f1b7c52-1f0e-4f59-8f6c-7f2f3c1f9a22" }))).toEqual([409, { error: "CUP_DONATIONS_CLOSED" }]);
+    expect(await world.balance(alice.id)).toBe(60_000);
+    // Asked again after the start, the donation that was made is still a donation that was made.
+    expect((await command("donate", alice.token, gift())).status).toBe(200);
+  });
+
+  it("POST /cup/donate is taken while check-in is open", async () => {
+    const alice = await signedIn("alice", 60_000);
+    world.clock.now = OPENS;
+    expect(await command("donate", alice.token, gift())).toMatchObject({ status: 200, body: { cup: { state: "check_in", donated: 50_000, prizePool: 225_000 } } });
+  });
+
+  it("POST /cup/donate needs a signed-in account, and a body of a cup, one of the three amounts and a uuid", async () => {
+    const alice = await signedIn("alice", 60_000);
+    for (const token of [undefined, "not-a-token"]) {
+      expect(await command("donate", token, gift())).toMatchObject({ status: 401, body: { error: "unauthorized" } });
+    }
+    const { cupId, amount, donationId } = gift() as Record<string, unknown>;
+    const bad = [{ cupId, amount }, { cupId, donationId }, { amount, donationId }, gift({ amount: 50_002 }), gift({ amount: "50000" }), gift({ amount: -50_000 }), gift({ donationId: "gift" }), gift({ note: "x" })];
+    for (const body of bad) {
+      expect(await command("donate", alice.token, body), JSON.stringify(body)).toMatchObject({ status: 400, body: { error: "invalid_input" } });
+    }
+    expect((await call("GET", "/cup/donate", { token: alice.token })).status).toBe(404);
+    expect((await world.schema.sql.query(`SELECT 1 FROM cup_donations`)).rows).toEqual([]);
+    expect(await world.balance(alice.id)).toBe(60_000);
+  });
+
+  it("POST /cup/donate counts with the other commands of the account", async () => {
+    const alice = await signedIn("alice", RICH);
+    for (let sent = 0; sent < 12; sent += 1) await command(sent % 2 === 0 ? "donate" : "withdraw", alice.token, sent % 2 === 0 ? gift() : undefined);
+    expect(await command("donate", alice.token, gift())).toMatchObject({ status: 429, body: { error: "rate_limited" } });
+    expect(await command("register", alice.token)).toMatchObject({ status: 429, body: { error: "rate_limited" } });
+  });
+
   it("a body that is not exactly { cupId } is refused before anything is read or written", async () => {
     const alice = await signedIn("alice", RICH);
     const bad: unknown[] = [

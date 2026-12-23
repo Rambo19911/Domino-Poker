@@ -10,6 +10,7 @@
  * seed to leak, and only an `OverCup` can carry one into this file.
  */
 import type { PublicKey } from "../avatarCatalog.js";
+import type { DonationAmount } from "./donation.js";
 import { actionsFor, FEE_HELD_STATES, visibleEntry, type CupActions, type Entry, type EntryPayment } from "./entry.js";
 import type { Cup, CupCancelReason, CupState } from "./lifecycle.js";
 import { prizePool, prizes, type PaidIn } from "./payout.js";
@@ -42,6 +43,8 @@ export interface CupSummary {
   readonly prizePool: number;
   /** What the four places of the final get from that pool, champion first: the split the payout makes. */
   readonly prizes: readonly number[];
+  /** What was donated in all, as it was given: `intoFund` of it is in the pool. Absent when nothing was. */
+  readonly donated?: number;
   readonly seedCommitment: string | null;
   /** Why the cup was cancelled; `null` unless it was. */
   readonly cancelReason: CupCancelReason | null;
@@ -138,6 +141,8 @@ export interface CupAccountView {
   readonly actions: CupActions;
   /** Only once the account was drawn into the cup. */
   readonly standing?: CupStanding;
+  /** What the account itself gave to the cup; absent when nothing. */
+  readonly donated?: number;
   /** Only if the account held a place in the cup that was settled last. */
   readonly last?: SettledEntry;
 }
@@ -162,6 +167,8 @@ export function cupView(input: {
     readonly entry: Entry | undefined;
     readonly balance: number;
     readonly standing?: CupStanding | undefined;
+    /** What the account's donations in the cup's fund come to. */
+    readonly donated?: DonationAmount | undefined;
     /** What the rows of the last cup say of the account. */
     readonly last?: AccountInCup | undefined;
   };
@@ -181,6 +188,7 @@ export function cupView(input: {
     checkedIn: field.checkedIn,
     prizePool: prizePool(field, cup),
     prizes: prizes(field, cup),
+    ...(field.donated !== undefined ? { donated: field.donated } : {}),
     seedCommitment: cup.seedCommitment,
     cancelReason: cup.cancelReason
   };
@@ -196,6 +204,7 @@ export function cupView(input: {
       balance: account.balance,
       actions: actionsFor({ cup, entry: account.entry, balance: account.balance, now }),
       ...(account.standing !== undefined ? { standing: account.standing } : {}),
+      ...(account.donated !== undefined ? { donated: account.donated } : {}),
       ...(mine !== undefined ? { last: mine } : {})
     }
   };

@@ -66,6 +66,22 @@ export type CupErrorCode = (typeof cupErrorCodes)[number];
 export const cupErrorCodeSchema = z.enum(cupErrorCodes);
 
 /**
+ * Weekly Cup: why a donation was not taken; after any of them the account has
+ * its coins. A list of its own: the first two are the codes above, and the last
+ * two answer no command of an entry.
+ */
+export const cupDonationErrorCodes = [
+  "CUP_NOT_CURRENT",
+  "CUP_INSUFFICIENT_COINS",
+  /** The cup has started or is cancelled. */
+  "CUP_DONATIONS_CLOSED",
+  /** The donation's id was used before, for another amount or another cup. */
+  "CUP_DONATION_MISMATCH"
+] as const;
+
+export type CupDonationErrorCode = (typeof cupDonationErrorCodes)[number];
+
+/**
  * Weekly Cup: why a cup table did not do what a connection asked of it. These
  * travel over the socket in the table's own reply, never in an `ERROR` event,
  * so adding one changes neither enum above.

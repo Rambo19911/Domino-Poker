@@ -20,14 +20,19 @@ export interface PaidIn {
   readonly donated?: DonationAmount | undefined;
 }
 
+/** What of `donated` goes into the fund: half. The other half is gone. */
+export function intoFund(donated: DonationAmount): number {
+  return donated / 2;
+}
+
 /**
  * The fund of a cup, and the only place that says how big it is: the guarantee,
- * every fee, and half of what was donated; the other half is gone. By the config
+ * every fee, and what of the donations goes into it. By the config
  * or by the terms of one cup. A bare number is that many fees and no donation.
  */
 export function prizePool(paidIn: PaidIn | number, terms: PoolTerms = CUP_CONFIG): number {
   const { entries, donated }: PaidIn = typeof paidIn === "number" ? { entries: paidIn } : paidIn;
-  return terms.guarantee + terms.entryFee * entries + (donated ?? 0) / 2;
+  return terms.guarantee + terms.entryFee * entries + (donated === undefined ? 0 : intoFund(donated));
 }
 
 /**

@@ -94,6 +94,7 @@ describeIfPostgres("Weekly Cup: the admin's view and actions (real PostgreSQL, r
                   overview: () => world.admin.overview(),
                   resume: (cupId: string) => world.admin.resume(cupId),
                   cancel: (cupId: string) => world.admin.cancel(cupId),
+                  donationsGoingBack: (cupId: string, action: "cancel" | "retry-settlement") => world.admin.donationsGoingBack(cupId, action),
                   retrySettlement: (cupId: string) => world.admin.retrySettlement(cupId)
                 }
               }
@@ -426,6 +427,84 @@ describeIfPostgres("Weekly Cup: the admin's view and actions (real PostgreSQL, r
     await world.finishedCup(9, 2);
     await wake();
     expect(await act("cancel", { note: "x" })).toEqual({ status: 409, body: { error: "cup_paid" } });
+  });
+
+  // ---- donations ----
+
+  const GIFT = cup.donationAmount(50_000);
+  const BIG = cup.donationAmount(250_000);
+  const give = (userId: string, amount = GIFT) => world.service.donate({ userId, donationId: "gift", cupId: CUP_ID, amount });
+
+  it("shows who gave what and when, and where the coins are: in the pool, burned and returned", async () => {
+    expect(await thisCup()).not.toHaveProperty("donations");
+    const [ann, ben, cat, dan] = (await world.addAccounts(4, "g", BIG)) as [string, string, string, string];
+    const at = world.clock.now();
+    expect(await give(ann)).toEqual({ ok: true });
+    world.clock.advance(1_000);
+    expect(await give(ben, BIG)).toEqual({ ok: true });
+    // Its server stopped with the coins taken; the other's before it took any, and so it is no donation.
+    await world.rows(`INSERT INTO cup_donations VALUES ($1, 'gift', $3, 'Cat', 50000, 'pending', $4), ($2, 'gift', $3, 'Dan', 50000, 'pending', $4)`, [cat, dan, CUP_ID, at + 2_000]);
+    await world.wallet.debitCupDonation(cat, `${CUP_ID}:gift`, GIFT);
+
+    const row = await thisCup();
+
+    expect(row.prizePool).toBe(200_000 + 150_000);
+    expect(row.money).toEqual({ feesHeld: 0, held: 0, refunded: 0, prizesPaid: 0 });
+    expect(row.donations).toEqual({
+      given: 350_000,
+      inPool: 150_000,
+      burned: 150_000,
+      returned: 0,
+      list: [
+        { userId: ann, donationId: "gift", name: `Name of ${ann}`, amount: GIFT, state: "confirmed", at },
+        { userId: ben, donationId: "gift", name: `Name of ${ben}`, amount: BIG, state: "confirmed", at: at + 1_000 },
+        { userId: cat, donationId: "gift", name: "Cat", amount: GIFT, state: "pending", at: at + 2_000 }
+      ]
+    });
+  });
+
+  it("a cancellation says and audits the donations that go back; once they are, the page counts them as returned, also of an account that is deleted since", async () => {
+    const [ann, ben] = (await world.addAccounts(2, "g", BIG)) as [string, string];
+    const [player] = await world.addAccounts(1);
+    await world.service.register(player!, CUP_ID);
+    await give(ann);
+    await give(ben, BIG);
+
+    const cancelled = await act("cancel", { note: "no server" });
+    await world.settle();
+
+    const donations = { count: 2, amount: 300_000 };
+    expect(cancelled).toEqual({ status: 200, body: { ok: true, from: "registration", fees: 1, amount: FEE, donations } });
+    expect(await audits()).toEqual([
+      { action: "cup.cancel", target_type: "cup", target_id: CUP_ID, diff: { from: "registration", fees: 1, amount: FEE, donations, note: "no server" } }
+    ]);
+    expect((await world.rows<{ summary: string }>(`SELECT summary FROM admin_audit_log WHERE action = 'cup.cancel'`))[0]!.summary).toBe(
+      `Cancelled the cup (it was registration); 1 fees of ${FEE} and 2 donations of 300000 go back`
+    );
+    expect(await world.balances([ann, ben])).toEqual([BIG, BIG]);
+
+    expect(await world.storage.hardDeleteUser(ann)).toBe("deleted");
+    const row = await thisCup();
+    expect(row).toMatchObject({ state: "refunded", donations: { given: 300_000, inPool: 0, burned: 0, returned: 300_000 } });
+    // There is no account to open any more.
+    expect(row.donations!.list.map(({ userId, name, state }) => [userId, name, state])).toEqual([[null, "Former player", "refunded"], [ben, `Name of ${ben}`, "refunded"]]);
+  });
+
+  it("a retry of a settlement that waits for a donation audits how many it waited for", async () => {
+    const [ann] = (await world.addAccounts(1, "g", GIFT)) as [string];
+    await give(ann);
+    await world.cancelledCup(8, 2);
+    let down = true;
+    world.moneyFault = (method) => method === "refundCupDonation" && down;
+    await wake();
+    expect((await thisCup()).settlement).toEqual({ kind: "wait_donations", donations: [{ userId: ann, donationId: "gift", amount: GIFT }] });
+
+    down = false;
+    expect(await act("retry-settlement")).toEqual({ status: 200, body: { ok: true, waited: [], repairFailures: [], settlement: "refunded" } });
+
+    expect(await audits()).toEqual([
+      { action: "cup.settlement.retry", target_type: "cup", target_id: CUP_ID, diff: { waited: 0, donations: { count: 1, amount: GIFT }, settlement: "refunded", repairFailures: [] } }
+    ]);
   });
 
   // ---- the guarded writes ----

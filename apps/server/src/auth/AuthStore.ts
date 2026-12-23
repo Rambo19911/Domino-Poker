@@ -10,6 +10,7 @@
 
 import type { GameLanguage, PublicKey } from "@domino-poker/shared";
 
+import { DONATION_REF_SQL } from "../cup/cupLedger.js";
 import type { UserStatsRecord } from "../storage/StoragePort.js";
 
 /**
@@ -123,6 +124,21 @@ export const accountCupsSql = (param: string): string => `SELECT c.state FROM cu
 export const holdsAccount = (states: readonly unknown[]): boolean =>
   states.some((state) => (ACCOUNT_IN_CUP_STATES as readonly unknown[]).includes(state));
 
+/**
+ * The account's donations that keep it from being deleted, `param` as above: a cup holds
+ * their coins, and could still have to return them. That ends when the cup is paid with the
+ * donation in its fund, or when the coins are back (`refunded`); so it holds from the
+ * registration on, unlike an entry. A donation that never took a coin holds nobody.
+ */
+export const accountDonationsSql = (param: string): string =>
+  `SELECT d.id FROM cup_donations d JOIN cups c ON c.id = d.cup_id
+    WHERE d.user_id = ${param}
+      AND ((d.state = 'confirmed' AND c.state <> 'paid')
+        OR (d.state = 'pending' AND EXISTS (SELECT 1 FROM coin_ledger l WHERE l.user_id = d.user_id AND l.reason = 'cup_donation' AND l.ref = ${DONATION_REF_SQL})))`;
+
+/** The name on the donations of an account that is deleted: they stay, for the fund is made of them. */
+export const FORMER_PLAYER = "Former player";
+
 /** Login tokena ieraksts. Glabā tikai `sha256(token)`, NEKAD raw tokenu. */
 export interface AuthTokenRecord {
   readonly tokenHash: string;
@@ -198,6 +214,9 @@ export interface AuthStore {
    * settled yet (`ACCOUNT_IN_CUP_STATES`) is not deleted (`in_cup`), so a cup in
    * play never loses a seat, a fee or a finalist. The check and the delete are
    * one transaction that holds the account's cups, so a cup cannot start in between.
+   * Nor is an account whose donation a cup holds (`accountDonationsSql`); the
+   * transaction holds its wallet too, so no coin is taken in between. Donations
+   * of a deleted account stay, as `FORMER_PLAYER`'s.
    */
   hardDeleteUser(userId: string): Promise<HardDeleteOutcome>;
   /** Whether `hardDeleteUser` would refuse the account now because of a cup: asked before anything is destroyed. */

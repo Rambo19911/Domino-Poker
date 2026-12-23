@@ -5,7 +5,7 @@ import { isIP } from "node:net";
 import { z } from "zod";
 
 import { emailField, usernameField } from "../auth/authFields.js";
-import type { CupAdmin } from "../cup/CupAdmin.js";
+import { andDonations, type CupAdmin } from "../cup/CupAdmin.js";
 import { adminCupOverviewSchema } from "../cup/cupAdminView.js";
 import { clientIp, isAllowedOrigin, writeJson } from "../http/httpUtils.js";
 import { readJsonBody } from "../http/readJsonBody.js";
@@ -141,7 +141,7 @@ export interface AdminRoutesOptions {
   /** Leaderboard konfigurācija (read-only skats). */
   readonly leaderboardConfig: { readonly minGames: number; readonly size: number };
   /** The Weekly Cup's admin view and actions; `undefined` while the cup is off (`CUP_MODE=off`). */
-  readonly cup?: Pick<CupAdmin, "overview" | "resume" | "cancel" | "retrySettlement"> | undefined;
+  readonly cup?: Pick<CupAdmin, "overview" | "resume" | "cancel" | "donationsGoingBack" | "retrySettlement"> | undefined;
   readonly updates: AdminUpdates;
   readonly webOrigins: readonly string[];
   readonly clock: () => number;
@@ -936,7 +936,7 @@ async function handlePlayerDelete(
     return;
   }
   if (outcome === "in_cup") {
-    // The account plays in a Weekly Cup that is not settled yet: it can be deleted once its money is.
+    // The account plays in a Weekly Cup that is not settled yet, or a cup holds its donation: it can be deleted once its money is settled.
     writeJson(response, 409, { error: "player_in_cup" });
     return;
   }
@@ -1149,6 +1149,7 @@ async function handleCupAction(
       writeJson(response, body.ok ? 400 : body.status, { error: "invalid_input" });
       return;
     }
+    const donations = await admin.donationsGoingBack(cupId, "cancel");
     const result = await admin.cancel(cupId);
     if (!result.ok) {
       writeCupRefusal(response, result.error);
@@ -1158,11 +1159,11 @@ async function handleCupAction(
       action: "cup.cancel",
       targetType: "cup",
       targetId: cupId,
-      summary: `Cancelled the cup (it was ${result.from}); ${result.fees} fees of ${result.amount} go back`,
-      diff: { from: result.from, fees: result.fees, amount: result.amount, note: parsed.data.note },
+      summary: `Cancelled the cup (it was ${result.from}); ${result.fees} fees of ${result.amount}${andDonations(donations)} go back`,
+      diff: { from: result.from, fees: result.fees, amount: result.amount, donations, note: parsed.data.note },
       ip: session.ip
     });
-    writeJson(response, 200, result);
+    writeJson(response, 200, { ...result, donations });
     return;
   }
   if (action === "resume") {
@@ -1182,6 +1183,7 @@ async function handleCupAction(
     writeJson(response, 200, result);
     return;
   }
+  const donations = await admin.donationsGoingBack(cupId, "retry-settlement");
   const result = await admin.retrySettlement(cupId);
   if (!result.ok) {
     writeCupRefusal(response, result.error);
@@ -1192,7 +1194,7 @@ async function handleCupAction(
     targetType: "cup",
     targetId: cupId,
     summary: `Tried the cup's settlement again: ${result.settlement}`,
-    diff: { waited: result.waited.length, settlement: result.settlement, repairFailures: result.repairFailures },
+    diff: { waited: result.waited.length, donations, settlement: result.settlement, repairFailures: result.repairFailures },
     ip: session.ip
   });
   writeJson(response, 200, result);

@@ -72,6 +72,7 @@ const donationRow = z.object({
   returned: z.boolean()
 });
 const donationKeyRow = z.object({ cup_id: z.string(), user_id: z.string(), id: z.string() });
+const donatedByRow = z.object({ user_id: z.string(), donated: donationAmountColumn }).transform((row): [string, cup.DonationAmount] => [row.user_id, row.donated]);
 const entryStateRow = z.object({ attempt: integer, state: z.enum(cup.ENTRY_STATES) });
 const entryOfCupRow = z.object({ cup_state: z.enum(cup.CUP_STATES), entry_state: z.enum(cup.ENTRY_STATES) });
 
@@ -309,9 +310,10 @@ export class PostgresCupStore implements CupStore {
     input: DonationKey & { readonly cupId: string; readonly amount: cup.DonationAmount; readonly at: number; readonly cupStates: readonly cup.CupState[] }
   ): Promise<WriteResult> {
     return this.whileCupIn(input.cupId, input.cupStates, async (client) => {
+      // The account is held: one that is being deleted (`hardDeleteUser`) leaves no donation behind under its name.
       await client.query(
         `INSERT INTO cup_donations (user_id, id, cup_id, display_name, amount, state, created_at)
-         SELECT u.id, $2, $3, u.username, $4, 'pending', $5 FROM users u WHERE u.id = $1
+         (SELECT u.id, $2, $3, u.username, $4::integer, 'pending', $5::bigint FROM users u WHERE u.id = $1 FOR KEY SHARE)
          ON CONFLICT (user_id, id) DO NOTHING`,
         [input.userId, input.donationId, input.cupId, input.amount, input.at]
       );
@@ -350,6 +352,14 @@ export class PostgresCupStore implements CupStore {
       const key = donationKeyRow.parse(row);
       return { cupId: key.cup_id, userId: key.user_id, donationId: key.id };
     });
+  }
+
+  async donatedBy(cupId: string, userIds: readonly string[]): Promise<ReadonlyMap<string, cup.DonationAmount>> {
+    const result = await this.pool.query(
+      `SELECT user_id, SUM(amount) AS donated FROM cup_donations WHERE cup_id = $1 AND user_id = ANY($2) AND state = 'confirmed' GROUP BY user_id`,
+      [cupId, userIds]
+    );
+    return new Map(result.rows.map((raw) => donatedByRow.parse(raw)));
   }
 
   /**

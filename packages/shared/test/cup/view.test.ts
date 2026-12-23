@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CUP_CONFIG } from "../../src/cup/config.js";
+import { donationAmount } from "../../src/cup/donation.js";
 import { newCup } from "../../src/cup/lifecycle.js";
 import { cupView, type AccountInCup, type OverCup } from "../../src/cup/view.js";
 import { keyOf } from "./keys.js";
@@ -84,6 +85,21 @@ describe("cupView: what the lobby is told about the current cup", () => {
         checkIn: { allowed: false, reason: "CUP_CHECK_IN_NOT_OPEN" }
       }
     });
+  });
+
+  it("tells what was donated in all, and to an account what it gave itself; of a cup without donations it says neither", () => {
+    const field = { entries: 1, checkedIn: 0 };
+    const account = { entry: undefined, balance: 700 };
+    const given = cupView({ cup: CUP, field: { ...field, donated: donationAmount(300_000) }, now: WEDNESDAY, account: { ...account, donated: donationAmount(50_000) } });
+    expect(given.cup).toMatchObject({ donated: 300_000, prizePool: 370_000 });
+    expect(given.me).toMatchObject({ donated: 50_000 });
+
+    const others = cupView({ cup: CUP, field: { ...field, donated: donationAmount(300_000) }, now: WEDNESDAY, account });
+    expect(others.cup.donated).toBe(300_000);
+    expect("donated" in others.me!).toBe(false);
+
+    const none = cupView({ cup: CUP, field, now: WEDNESDAY, account });
+    expect(["donated" in none.cup, "donated" in none.me!]).toEqual([false, false]);
   });
 
   it.each<[string, import("../../src/cup/view.js").CupStanding]>([

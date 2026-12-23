@@ -36,7 +36,7 @@ import type {
   StoredUser,
   UserRecord
 } from "../auth/AuthStore.js";
-import { accountCupsSql, holdsAccount } from "../auth/AuthStore.js";
+import { accountCupsSql, accountDonationsSql, FORMER_PLAYER, holdsAccount } from "../auth/AuthStore.js";
 import {
   ADMIN_LOGIN_CODE_ID,
   type AdminAuditEntry,
@@ -631,6 +631,7 @@ export class SqliteStorage
         this.db.exec("ROLLBACK");
         return "in_cup";
       }
+      this.db.prepare(`UPDATE cup_donations SET display_name = ? WHERE user_id = ?`).run(FORMER_PLAYER, userId);
       this.db
         .prepare(
           `UPDATE login_attempts SET username_tried = '[deleted]', ip = NULL, user_agent = NULL
@@ -650,10 +651,10 @@ export class SqliteStorage
     return this.holdsAccountInCup(userId);
   }
 
-  /** Whether a cup the account has an entry in keeps it from being deleted. One writer: nothing moves the cup meanwhile. */
+  /** Whether a cup keeps the account from being deleted, for its entry or its donation. One writer: nothing moves either meanwhile. */
   private holdsAccountInCup(userId: string): boolean {
     const rows = this.db.prepare(accountCupsSql("?")).all(userId) as { state: unknown }[];
-    return holdsAccount(rows.map((row) => row.state));
+    return holdsAccount(rows.map((row) => row.state)) || this.db.prepare(accountDonationsSql("?")).get(userId) !== undefined;
   }
 
   async deleteExpiredAuthTokens(now: number): Promise<void> {

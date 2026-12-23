@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ConfirmDialog } from "../app/ConfirmDialog";
 import { CupOverviewView } from "../app/cup/CupPanels";
 import { actionPlan } from "../lib/cup";
-import { cupOf, HALTED, NOW, overviewOf, REFUNDED, RUNNING, WAITING } from "./cupFixtures";
+import { cupOf, DONATED, DONATION_BACK, HALTED, NOW, overviewOf, REFUNDED, RUNNING, WAITING, WAITING_DONATION } from "./cupFixtures";
 
 /**
  * The cup page as the admin sees it, rendered from the shapes the server sends
@@ -142,6 +142,39 @@ describe("the cup page", () => {
 
     expect(html.match(/<details[^>]*open=""/gu)).toHaveLength(2);
     expect(renderToStaticMarkup(<CupOverviewView overview={overviewOf([cupOf(), REFUNDED])} onAction={() => undefined} />).match(/<details[^>]*open=""/gu)).toHaveLength(1);
+  });
+
+  it("shows who gave to a cup, how much, when and how it stands, and where the coins are", () => {
+    const { html, text } = page([DONATED]);
+
+    expect(text).toContain("Donated 350,000 (3 donations)");
+    expect(text).toContain("Donated, in the pool 150,000");
+    expect(text).toContain("Donated, burned 150,000");
+    expect(text).toContain("Donated, returned 0");
+    expect(text).toContain("Donations (3) Name Amount State Time");
+    expect(text).toContain("Giver 250,000 confirmed 2026-12-19 07:10:00 UTC");
+    expect(text).toContain("Late 50,000 pending");
+    expect(html).toContain('href="/players/u-giver"');
+  });
+
+  it("of a cup nobody gave to says nothing of donations", () => {
+    expect(page([cupOf()]).text).not.toMatch(/donat/iu);
+  });
+
+  it("shows a settlement that waits for a donation, by name and as an alarm", () => {
+    const { html, text } = page([WAITING_DONATION]);
+
+    expect(html).toContain('<div class="alert warn">Waiting for 1 donation');
+    expect(text).toContain("Giver (50,000 coins)");
+    expect(buttons(html)).toEqual(["Retry settlement"]);
+  });
+
+  it("shows a donation that went back, and gives no link to an account that is deleted", () => {
+    const { html, text } = page([DONATION_BACK]);
+
+    expect(text).toContain("Donated 50,000 (1 donation)");
+    expect(text).toContain("Donated, returned 50,000");
+    expect(html).toContain("<td>Former player</td>");
   });
 
   it("says when there is no cup and no conductor at all", () => {

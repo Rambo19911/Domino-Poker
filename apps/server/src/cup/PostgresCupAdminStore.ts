@@ -36,6 +36,7 @@ const entryRow = z.object({
   final_place: integer.nullable(),
   prize: integer.nullable()
 });
+const giverRow = z.object({ display_name: z.string(), created_at: integer, gone: z.boolean() }).transform((row) => ({ name: row.display_name, at: row.created_at, gone: row.gone }));
 const seatRow = z.object({ stage_idx: integer, table_no: integer, user_id: z.string() });
 const loginRow = z.object({ user_id: z.string(), ip: z.string() });
 const leaseRow = z.object({ owner: z.string(), expires_at: integer, alive_at: integer });
@@ -75,7 +76,11 @@ export class PostgresCupAdminStore implements CupAdminStore {
         [cupId]
       );
       const ledger = await client.query(`SELECT user_id, reason, ref, delta FROM coin_ledger WHERE ${CUP_LEDGER_SQL} ORDER BY user_id, ref, reason`, [cupId]);
-      const donations = await client.query(`SELECT user_id, id, amount, state FROM cup_donations WHERE cup_id = $1 ORDER BY created_at, user_id, id`, [cupId]);
+      const donations = await client.query(
+        `SELECT d.user_id, d.id, d.amount, d.state, d.display_name, d.created_at, (u.id IS NULL) AS gone
+           FROM cup_donations d LEFT JOIN users u ON u.id = d.user_id WHERE d.cup_id = $1 ORDER BY d.created_at, d.user_id, d.id`,
+        [cupId]
+      );
       const seats = await client.query(`SELECT stage_idx, table_no, user_id FROM cup_seats WHERE cup_id = $1 AND user_id IS NOT NULL ORDER BY stage_idx, table_no, seat`, [
         cupId
       ]);
@@ -126,7 +131,7 @@ export class PostgresCupAdminStore implements CupAdminStore {
             prize: entry.prize
           };
         }),
-        donations: donations.rows.map(settlementDonation),
+        donations: donations.rows.map((raw) => ({ ...settlementDonation(raw), ...giverRow.parse(raw) })),
         ledger: ledger.rows.map((raw) => cupLedgerRow(cupId, raw)),
         tables: [...byTable.values()],
         logins: logins.rows.map((raw) => {

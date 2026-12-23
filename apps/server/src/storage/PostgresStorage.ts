@@ -105,7 +105,7 @@ import type {
   StoredUser,
   UserRecord
 } from "../auth/AuthStore.js";
-import { accountCupsSql, holdsAccount } from "../auth/AuthStore.js";
+import { accountCupsSql, accountDonationsSql, FORMER_PLAYER, holdsAccount } from "../auth/AuthStore.js";
 
 /** Viena (rezervēta) pool klienta savienojuma apakškopa transakcijām (`pg` `PoolClient`). */
 interface PgPoolClient {
@@ -773,6 +773,15 @@ export class PostgresStorage
         await client.query("ROLLBACK");
         return "in_cup";
       }
+      // Then the wallet and the account, in the order the ledger takes them: a donation's coins under way are taken before
+      // this looks, and none are taken after it. A donation being opened waits for the account too (`openDonation`).
+      await client.query(`SELECT 1 FROM coin_balances WHERE user_id = $1 FOR UPDATE`, [userId]);
+      await client.query(`SELECT 1 FROM users WHERE id = $1 FOR UPDATE`, [userId]);
+      if (((await client.query(accountDonationsSql("$1"), [userId])).rowCount ?? 0) > 0) {
+        await client.query("ROLLBACK");
+        return "in_cup";
+      }
+      await client.query(`UPDATE cup_donations SET display_name = $2 WHERE user_id = $1`, [userId, FORMER_PLAYER]);
       // PIRMS dzēšanas anonimizē piesaistītās login_attempts rindas (FK SET NULL anulē tikai
       // user_id, bet username_tried/ip/user_agent saglabātu PII — Codex/D5). Tad DELETE users.
       await client.query(
@@ -793,7 +802,7 @@ export class PostgresStorage
 
   async accountInCup(userId: string): Promise<boolean> {
     const cups = await this.pool.query<{ state: string }>(accountCupsSql("$1"), [userId]);
-    return holdsAccount(cups.rows.map((row) => row.state));
+    return holdsAccount(cups.rows.map((row) => row.state)) || ((await this.pool.query(accountDonationsSql("$1"), [userId])).rowCount ?? 0) > 0;
   }
 
   async deleteExpiredAuthTokens(now: number): Promise<void> {

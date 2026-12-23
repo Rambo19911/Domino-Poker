@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { actionDoneText, actionPlan, actionReachedItsEnd, coins, deleteErrorText, refusalText, settlementText, type AdminCup } from "../lib/cup";
-import { cupOf } from "./cupFixtures";
+import { cupOf, DONATED, WAITING_DONATION } from "./cupFixtures";
 
 /**
  * What the admin reads on the cup page and in its confirm dialogs: the texts
@@ -48,6 +48,10 @@ describe("the answer to deleting an account", () => {
     expect(text).not.toContain("player_in_cup");
   });
 
+  it("says that a donation holds the account too, also before the cup starts", () => {
+    expect(deleteErrorText("player_in_cup")).toContain("or it has given to a cup whose money is not settled");
+  });
+
   it("keeps the other answers as they were", () => {
     expect(deleteErrorText("player_not_found")).toBe("This player no longer exists.");
     expect(deleteErrorText("csrf_failed")).toBe("Failed: csrf_failed");
@@ -86,6 +90,25 @@ describe("the cancel dialog", () => {
   });
 });
 
+describe("the dialogs of a cup with donations", () => {
+  it("cancel says that every donation the cup holds goes back whole, whether it holds a fee or not", () => {
+    const said = actionPlan(DONATED, "cancel").body.join(" ");
+    expect(said).toContain("3 entry fees, 60,000 coins in all, go back");
+    expect(said).toContain("3 donations, 350,000 coins in all, go back whole to the accounts that gave them, the burned half included.");
+
+    const noFee = actionPlan({ ...DONATED, money: { feesHeld: 0, held: 0, refunded: 0, prizesPaid: 0 } }, "cancel").body.join(" ");
+    expect(noFee).toContain("The cup holds no fee.");
+    expect(noFee).not.toContain("no coin moves");
+    expect(noFee).toContain("3 donations");
+  });
+
+  it("retry names the donations it waits for, by account", () => {
+    const said = actionPlan(WAITING_DONATION, "retry-settlement").body.join(" ");
+    expect(said).toContain("It waits for 1 donation: Giver (50,000 coins).");
+    expect(said).not.toContain("0 fees");
+  });
+});
+
 describe("the resume and retry dialogs", () => {
   it("resume quotes why the cup was stopped and what the next pass does", () => {
     const plan = actionPlan(cupOf({ state: "running", halted: "stage 0: 9 entries play, its tables seat 8" }), "resume");
@@ -120,7 +143,9 @@ describe("what the page says of a settlement", () => {
     [{ kind: "refund", fees: [{ userId: "a", attempt: 1, amount: 20_000 }] }, "Due now: 1 fee, 20,000 coins, to return."],
     [{ kind: "stop", problem: "the ledger holds 1 prize of the cancelled cup" }, "The numbers do not fit: the ledger holds 1 prize of the cancelled cup."],
     [{ kind: "paid", pool: 420_000, prizes: [] }, "Every prize is in the ledger: the cup is marked paid in the next pass."],
-    [{ kind: "refunded" }, "Every fee is back: the cup is marked refunded in the next pass."]
+    [{ kind: "refunded" }, "Every fee is back: the cup is marked refunded in the next pass."],
+    [{ kind: "wait_donations", donations: [{ userId: "a", donationId: "d", amount: 50_000 }] }, "Waiting for 1 donation to go back: Ann (50,000 coins). The cup is not settled until it is returned."],
+    [{ kind: "wait_donations", donations: [{ userId: "a", donationId: "d", amount: 50_000 }, { userId: "b", donationId: "d", amount: 2 }] }, "Waiting for 2 donations to go back: Ann (50,000 coins), b (2 coins). The cup is not settled until they are returned."]
   ] as const)("%o", (settlement, text) => {
     expect(settlementText(settlement, names)).toBe(text);
   });
@@ -134,6 +159,16 @@ describe("the line after an action", () => {
     expect(actionDoneText("retry-settlement", { ok: true, waited: [], repairFailures: ["Error 57P01"], settlement: "wait" })).toBe(
       "Settlement tried again: it still waits. The repair failed for 1 registration (Error 57P01); the server keeps trying."
     );
+  });
+
+  it("counts the donations of a cancelled cup, and says when a retry still waits for one", () => {
+    expect(actionDoneText("cancel", { ok: true, from: "registration", fees: 1, amount: 20_000, donations: { count: 2, amount: 300_000 } })).toBe(
+      "Cancelled. 1 fee, 20,000 coins, and 2 donations, 300,000 coins, go back in the conductor's next pass."
+    );
+    expect(actionDoneText("retry-settlement", { ok: true, waited: [], repairFailures: ["Error 57P01"], settlement: "wait_donations" })).toBe(
+      "Settlement tried again: it still waits for donations to go back. The repair failed for 1 registration or donation (Error 57P01); the server keeps trying."
+    );
+    expect(actionReachedItsEnd({ ok: true, waited: [], repairFailures: [], settlement: "wait_donations" })).toBe(false);
   });
 
   it("counts a retry as done only when the cup is settled by it", () => {

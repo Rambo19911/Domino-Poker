@@ -12,6 +12,7 @@
 import { CUP_CONFIG } from "./config.js";
 import type { StageRow } from "./conduct.js";
 import type { Control, Presence } from "./control.js";
+import type { DonationAmount } from "./donation.js";
 import type { KeyedPlayer, SeatNo } from "./draw.js";
 import type { Entry, EntryState } from "./entry.js";
 import { GONE_PLAYER } from "./gone.js";
@@ -118,6 +119,8 @@ export interface AccountFacts {
   readonly entry: Entry | undefined;
   readonly balance: number;
   readonly standing: CupStanding | undefined;
+  /** What it gave to the current cup. */
+  readonly donated?: DonationAmount | undefined;
   /** In the cup that was settled last. */
   readonly last: AccountInCup | undefined;
 }

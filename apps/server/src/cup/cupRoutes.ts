@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import type { CupErrorCode } from "@domino-poker/shared";
+import { cup, type CupDonationErrorCode, type CupErrorCode } from "@domino-poker/shared";
 import { z } from "zod";
 
 import type { AuthService } from "../auth/AuthService.js";
@@ -18,6 +18,7 @@ import { failureKind } from "./failureKind.js";
  *   POST /cup/register   { cupId }   takes the entry fee, once
  *   POST /cup/withdraw   { cupId }   returns it, until check-in opens
  *   POST /cup/check-in   { cupId }   confirms the place, inside the window
+ *   POST /cup/donate     { cupId, amount, donationId }   gives coins to the prize money, once per `donationId`, until the cup starts
  *
  * A command names the cup it is for, so a tap that arrives after the cup has
  * changed cannot act on another one. Every command answers with the same view
@@ -29,19 +30,31 @@ import { failureKind } from "./failureKind.js";
  * `@domino-poker/shared`.
  */
 const commandSchema = z.strictObject({ cupId: z.string().min(1).max(64) });
+/** The id is the client's own, kept while it asks again: one id is one donation, in whatever case it is written. */
+const donateSchema = commandSchema.extend({
+  amount: z.custom<cup.DonationAmount>((value) => (cup.DONATION_CHOICES as readonly unknown[]).includes(value)),
+  donationId: z.uuid().toLowerCase()
+});
 
 const HOUR_MS = 60 * 60 * 1000;
 /** A lobby that asks every few seconds stays far below this; a loop gone wrong does not. */
 const DEFAULT_LIMITS = { views: 1_200, commands: 60 } as const;
 
 /** Too few coins is "payment required", like the shop; every other refusal is a conflict with the cup's state. */
-const REFUSAL_STATUS: Partial<Record<CupErrorCode, number>> = { CUP_INSUFFICIENT_COINS: 402 };
+const REFUSAL_STATUS: Partial<Record<CupErrorCode | CupDonationErrorCode, number>> = { CUP_INSUFFICIENT_COINS: 402 };
+
+const DONATION_REFUSALS: Readonly<Record<cup.DonationRefusal, CupDonationErrorCode>> = {
+  mismatch: "CUP_DONATION_MISMATCH",
+  not_current: "CUP_NOT_CURRENT",
+  closed: "CUP_DONATIONS_CLOSED",
+  insufficient_coins: "CUP_INSUFFICIENT_COINS"
+};
 
 export type CupHandler = (request: IncomingMessage, response: ServerResponse) => Promise<boolean>;
 
 export interface CupRoutesOptions {
   readonly auth: Pick<AuthService, "resolveToken">;
-  readonly service: Pick<CupService, "current" | "register" | "withdraw" | "checkIn">;
+  readonly service: Pick<CupService, "current" | "register" | "withdraw" | "checkIn" | "donate">;
   readonly webOrigins: readonly string[];
   readonly clock: Clock;
   readonly dev: boolean;
@@ -50,7 +63,17 @@ export interface CupRoutesOptions {
   readonly limits?: { readonly views: number; readonly commands: number };
 }
 
-type Command = (userId: string, cupId: string) => Promise<CupCommandResult>;
+type Answer = CupCommandResult | { readonly ok: false; readonly code: CupDonationErrorCode };
+/** One command with the body it takes; `undefined`: the body is not that. */
+type Command = (userId: string, body: unknown) => Promise<Answer | undefined>;
+
+/** `run` with a body that `schema` accepts. */
+function commandOf<Body>(schema: z.ZodType<Body>, run: (userId: string, body: Body) => Promise<Answer>): Command {
+  return async (userId, body) => {
+    const parsed = schema.safeParse(body);
+    return parsed.success ? run(userId, parsed.data) : undefined;
+  };
+}
 
 /** Who is asking: nobody, an account, or someone whose token is not valid. */
 type Caller = { readonly kind: "anonymous" } | { readonly kind: "account"; readonly userId: string } | { readonly kind: "invalid" };
@@ -61,9 +84,16 @@ export function createCupHandler(options: CupRoutesOptions): CupHandler {
   const commandLimiter = new RateLimiter(limits.commands, HOUR_MS, options.clock);
   const { service } = options;
   const commands = new Map<string, Command>([
-    ["/cup/register", (userId, cupId) => service.register(userId, cupId)],
-    ["/cup/withdraw", (userId, cupId) => service.withdraw(userId, cupId)],
-    ["/cup/check-in", (userId, cupId) => service.checkIn(userId, cupId)]
+    ["/cup/register", commandOf(commandSchema, (userId, { cupId }) => service.register(userId, cupId))],
+    ["/cup/withdraw", commandOf(commandSchema, (userId, { cupId }) => service.withdraw(userId, cupId))],
+    ["/cup/check-in", commandOf(commandSchema, (userId, { cupId }) => service.checkIn(userId, cupId))],
+    [
+      "/cup/donate",
+      commandOf(donateSchema, async (userId, gift) => {
+        const given = await service.donate({ userId, ...gift });
+        return given.ok ? { ok: true, view: await service.current(userId) } : { ok: false, code: DONATION_REFUSALS[given.reason] };
+      })
+    ]
   ]);
 
   return async (request, response) => {
@@ -138,13 +168,10 @@ async function handleCommand(
     writeJson(response, body.status, { error: body.status === 413 ? "too_large" : "invalid_input" });
     return;
   }
-  const parsed = commandSchema.safeParse(body.value);
-  if (!parsed.success) {
+  const result = await command(caller.userId, body.value);
+  if (result === undefined) {
     writeJson(response, 400, { error: "invalid_input" });
-    return;
-  }
-  const result = await command(caller.userId, parsed.data.cupId);
-  if (result.ok) {
+  } else if (result.ok) {
     writeJson(response, 200, result.view);
   } else {
     writeJson(response, REFUSAL_STATUS[result.code] ?? 409, { error: result.code });

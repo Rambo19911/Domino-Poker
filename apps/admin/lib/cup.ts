@@ -21,6 +21,12 @@ export interface HeldFee {
   readonly amount: number;
 }
 
+export interface HeldDonation {
+  readonly userId: string;
+  readonly donationId: string;
+  readonly amount: number;
+}
+
 export interface Prize {
   readonly userId: string;
   readonly place: number;
@@ -33,6 +39,7 @@ export type Settlement =
   | { readonly kind: "paid"; readonly pool: number; readonly prizes: readonly Prize[] }
   | { readonly kind: "refunded" }
   | { readonly kind: "wait"; readonly fees: readonly HeldFee[] }
+  | { readonly kind: "wait_donations"; readonly donations: readonly HeldDonation[] }
   | { readonly kind: "stop"; readonly problem: string };
 
 export interface CupStage {
@@ -67,6 +74,24 @@ export interface CupEntry {
   readonly sharedIp: { readonly ips: readonly string[]; readonly with: readonly string[]; readonly sameTable: readonly string[] } | null;
 }
 
+export interface CupDonation {
+  /** `null` once the account is deleted. */
+  readonly userId: string | null;
+  readonly donationId: string;
+  readonly name: string;
+  readonly amount: number;
+  readonly state: "pending" | "confirmed" | "refunded";
+  readonly at: number;
+}
+
+export interface CupDonations {
+  readonly given: number;
+  readonly inPool: number;
+  readonly burned: number;
+  readonly returned: number;
+  readonly list: readonly CupDonation[];
+}
+
 export interface AdminCup {
   readonly id: string;
   readonly state: CupState;
@@ -87,6 +112,8 @@ export interface AdminCup {
   readonly seedCommitment: string | null;
   readonly seed: string | null;
   readonly money: { readonly feesHeld: number; readonly held: number; readonly refunded: number; readonly prizesPaid: number };
+  /** Absent for a cup nobody has given to. */
+  readonly donations?: CupDonations;
   readonly stages: readonly CupStage[];
   readonly live: readonly LiveTable[];
   readonly settlement: Settlement | null;
@@ -116,7 +143,7 @@ export interface AdminCupOverview {
 /** What an action answers when it was done. */
 export type ActionResult =
   | { readonly ok: true; readonly problem: string }
-  | { readonly ok: true; readonly from: CupState; readonly fees: number; readonly amount: number }
+  | { readonly ok: true; readonly from: CupState; readonly fees: number; readonly amount: number; readonly donations?: { readonly count: number; readonly amount: number } }
   | { readonly ok: true; readonly waited: readonly HeldFee[]; readonly repairFailures: readonly string[]; readonly settlement: string };
 
 // ---- words ----
@@ -151,8 +178,9 @@ export function refusalText(code: string): string {
 export function deleteErrorText(error: string): string {
   if (error === "player_in_cup") {
     return (
-      "This account cannot be deleted yet: it has an entry in a Weekly Challenge that has started and whose money is not settled. " +
-      "Its seat, its fee in the prize pool or its prize still need the account. " +
+      "This account cannot be deleted yet: it has an entry in a Weekly Challenge that has started and whose money is not settled, " +
+      "or it has given to a cup whose money is not settled. " +
+      "Its seat, its fee in the prize pool, its prize or its donation still need the account. " +
       "It can be deleted once that cup is paid or refunded, normally a few minutes after the final, or after the cup is cancelled."
     );
   }
@@ -181,6 +209,15 @@ export const OUTAGE_TEXT: Readonly<Record<AdminCupOverview["conductor"]["outage"
 const feeList = (fees: readonly HeldFee[], names: ReadonlyMap<string, string>): string =>
   fees.map((fee) => `${names.get(fee.userId) ?? fee.userId} (attempt ${fee.attempt}, ${coins(fee.amount)} coins)`).join(", ");
 
+const donationList = (donations: readonly HeldDonation[], names: ReadonlyMap<string, string>): string =>
+  donations.map((donation) => `${names.get(donation.userId) ?? donation.userId} (${coins(donation.amount)} coins)`).join(", ");
+
+/** The names of a cup's accounts by id: of those that entered it and those that gave to it. */
+export function namesOf(cup: AdminCup): ReadonlyMap<string, string> {
+  const givers = (cup.donations?.list ?? []).flatMap(({ userId, name }): [string, string][] => (userId === null ? [] : [[userId, name]]));
+  return new Map([...givers, ...cup.entryList.map((entry): [string, string] => [entry.userId, entry.name])]);
+}
+
 const sum = (amounts: readonly number[]): number => amounts.reduce((total, amount) => total + amount, 0);
 
 /** What the settlement of a finished or cancelled cup says now. `names` by account id. */
@@ -188,6 +225,8 @@ export function settlementText(settlement: Settlement, names: ReadonlyMap<string
   switch (settlement.kind) {
     case "wait":
       return `Waiting for ${plural(settlement.fees.length, "fee", "fees")} held by ${settlement.fees.length === 1 ? "a registration" : "registrations"} that stopped half way: ${feeList(settlement.fees, names)}. No prize is paid until ${settlement.fees.length === 1 ? "it is" : "they are"} returned.`;
+    case "wait_donations":
+      return `Waiting for ${plural(settlement.donations.length, "donation", "donations")} to go back: ${donationList(settlement.donations, names)}. The cup is not settled until ${settlement.donations.length === 1 ? "it is" : "they are"} returned.`;
     case "pay":
       return `Due now: ${coins(sum(settlement.prizes.map((prize) => prize.amount)))} coins in prizes to the finalists.`;
     case "refund":
@@ -220,7 +259,7 @@ const WHAT_STOPS: Readonly<Partial<Record<CupState, string>>> = {
 };
 
 export function actionPlan(cup: AdminCup, action: CupAction): ActionPlan {
-  const names = new Map(cup.entryList.map((entry) => [entry.userId, entry.name]));
+  const names = namesOf(cup);
   if (action === "resume") {
     return {
       action,
@@ -236,13 +275,18 @@ export function actionPlan(cup: AdminCup, action: CupAction): ActionPlan {
     };
   }
   if (action === "retry-settlement") {
-    const fees = cup.settlement?.kind === "wait" ? cup.settlement.fees : [];
+    const { settlement } = cup;
+    const fees = settlement?.kind === "wait" ? settlement.fees : [];
+    const waitsFor =
+      settlement?.kind === "wait_donations"
+        ? `${plural(settlement.donations.length, "donation", "donations")}: ${donationList(settlement.donations, names)}`
+        : `${plural(fees.length, "fee", "fees")}: ${feeList(fees, names)}`;
     return {
       action,
       title: `Try the settlement of ${cup.id} again?`,
       body: [
-        `It waits for ${plural(fees.length, "fee", "fees")}: ${feeList(fees, names)}.`,
-        "The server runs registration's repair for this cup now (each fee is returned once, by its ledger key), then one turn of the settlement, which pays the prizes if every number fits. No coin moves any other way.",
+        `It waits for ${waitsFor}.`,
+        `The server runs registration's repair for this cup now (each ${settlement?.kind === "wait_donations" ? "donation" : "fee"} is returned once, by its ledger key), then one turn of the settlement, which pays the prizes if every number fits. No coin moves any other way.`,
         "If the repair fails again, the cup keeps waiting and the server keeps trying by itself."
       ],
       confirm: "Try again",
@@ -251,14 +295,20 @@ export function actionPlan(cup: AdminCup, action: CupAction): ActionPlan {
     };
   }
   const { feesHeld, held } = cup.money;
+  const given = (cup.donations?.list ?? []).filter((donation) => donation.state !== "refunded");
   return {
     action,
     title: `Cancel ${cup.id}?`,
     body: [
       WHAT_STOPS[cup.state] ?? "",
       feesHeld === 0
-        ? "The cup holds no fee: no coin moves."
+        ? given.length === 0
+          ? "The cup holds no fee: no coin moves."
+          : "The cup holds no fee."
         : `${plural(feesHeld, "entry fee", "entry fees")}, ${coins(held)} coins in all, go back to the accounts that paid them${cup.noShows > 0 ? `, the ${cup.noShows} who did not check in included` : ""}. The server returns them in its next pass, each once, by its ledger key.`,
+      given.length === 0
+        ? ""
+        : `${plural(given.length, "donation", "donations")}, ${coins(sum(given.map((donation) => donation.amount)))} coins in all, go back whole to the accounts that gave them, the burned half included.`,
       `No prize is paid, and the guarantee of ${coins(cup.guarantee)} coins is not paid out.`,
       "Players see the cup as cancelled. This cannot be undone."
     ].filter((line) => line !== ""),
@@ -279,7 +329,9 @@ export function actionDoneText(action: CupAction, result: ActionResult): string 
     return "The stop is lifted: the conductor looks at the cup again in its next pass.";
   }
   if ("fees" in result) {
-    return `Cancelled. ${plural(result.fees, "fee", "fees")}, ${coins(result.amount)} coins, go back in the conductor's next pass.`;
+    const { donations } = result;
+    const also = donations === undefined ? "" : ` and ${plural(donations.count, "donation", "donations")}, ${coins(donations.amount)} coins,`;
+    return `Cancelled. ${plural(result.fees, "fee", "fees")}, ${coins(result.amount)} coins,${also} go back in the conductor's next pass.`;
   }
   if (!("settlement" in result)) {
     return "Done.";
@@ -288,13 +340,15 @@ export function actionDoneText(action: CupAction, result: ActionResult): string 
     paid: "the cup is paid",
     refunded: "the cup is refunded",
     wait: "it still waits",
+    wait_donations: "it still waits for donations to go back",
     pay: "prizes are still due",
     refund: "fees are still due",
     none: "another server had moved the cup on already"
   };
   const failures = result.repairFailures.length;
+  const failed = result.settlement === "wait_donations" ? plural(failures, "registration or donation", "registrations or donations") : plural(failures, "registration", "registrations");
   return (
     `Settlement tried again: ${where[result.settlement] ?? result.settlement}.` +
-    (failures > 0 ? ` The repair failed for ${plural(failures, "registration", "registrations")} (${[...new Set(result.repairFailures)].join(", ")}); the server keeps trying.` : "")
+    (failures > 0 ? ` The repair failed for ${failed} (${[...new Set(result.repairFailures)].join(", ")}); the server keeps trying.` : "")
   );
 }

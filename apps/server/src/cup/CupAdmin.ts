@@ -18,7 +18,7 @@ import type { CupTables } from "./CupTables.js";
  * No coin moves here. A cup cancelled by hand is refunded by the conductor's
  * own settlement on its next pass; a settlement that waits is tried again by
  * registration's own repair and the conductor's own settlement turn. Every fee,
- * refund and prize goes through the ledger with its one key, so an action run
+ * donation, refund and prize goes through the ledger with its one key, so an action run
  * twice, or again after a crash half way, ends in the same rows.
  */
 
@@ -47,6 +47,13 @@ export interface AdminEntry {
   readonly prize: number | null;
 }
 
+export interface AdminDonation extends cup.SettlementDonation {
+  readonly name: string;
+  readonly at: number;
+  /** The account is deleted. */
+  readonly gone: boolean;
+}
+
 /** One cup's rows, read at one instant. `seed` only of a cup that is over. */
 export interface AdminCupFacts {
   readonly cup: cup.Cup;
@@ -55,7 +62,7 @@ export interface AdminCupFacts {
   readonly seed: string | null;
   readonly stages: readonly (cup.StageFact & { readonly tablesDone: number })[];
   readonly entries: readonly AdminEntry[];
-  readonly donations: readonly cup.SettlementDonation[];
+  readonly donations: readonly AdminDonation[];
   readonly ledger: readonly cup.CupLedgerRow[];
   readonly tables: readonly { readonly stage: number; readonly tableNo: number; readonly userIds: readonly string[] }[];
   readonly logins: readonly { readonly userId: string; readonly ip: string }[];
@@ -85,6 +92,15 @@ export interface CupAdminDeps {
   /** Asks the conductor for a pass soon: a cancelled cup is refunded in it. */
   readonly wakeNow: () => void;
 }
+
+/** Donations an action on a cup sends back. */
+export interface DonationsBack {
+  readonly count: number;
+  readonly amount: number;
+}
+
+/** They as the end of a sentence about the fees; nothing when there are none. */
+export const andDonations = (back: DonationsBack | undefined): string => (back === undefined ? "" : ` and ${back.count} donations of ${back.amount}`);
 
 export type AdminRefused = { readonly ok: false; readonly error: "cup_not_found" | cup.AdminRefusal };
 
@@ -167,15 +183,30 @@ export class CupAdmin {
       if (await store.admin.cancel(cupId, { rev: facts.cup.rev, halted: facts.halted })) {
         const held = cup.heldFees(facts.ledger);
         const amount = sum(held.map((fee) => fee.amount));
-        const given = cup.heldDonations(facts.ledger);
-        const donations = given.length === 0 ? "" : ` and ${given.length} donations of ${sum(given.map((donation) => donation.amount))}`;
-        this.deps.log(`[cup] ${cupId}: cancelled by the admin, ${held.length} fees of ${amount}${donations} go back`);
+        const donations = donationsBack(cup.heldDonations(facts.ledger));
+        this.deps.log(`[cup] ${cupId}: cancelled by the admin, ${held.length} fees of ${amount}${andDonations(donations)} go back`);
         // Its fees and donations go back in the conductor's next pass.
         this.deps.wakeNow();
         return { ok: true, from: facts.cup.state, fees: held.length, amount };
       }
     }
     throw new Error("A cup kept changing while it was cancelled.");
+  }
+
+  /**
+   * The donations `action` sends back, for its answer and the audit log: a cancellation all that the
+   * cup holds, a retry those the settlement waits for. Asked before the action; `undefined` for none.
+   */
+  async donationsGoingBack(cupId: string, action: "cancel" | "retry-settlement"): Promise<DonationsBack | undefined> {
+    const facts = await this.deps.store.admin.cupFacts(cupId, SHARED_IP_WINDOW);
+    if (facts === undefined) {
+      return undefined;
+    }
+    if (action === "cancel") {
+      return donationsBack(cup.heldDonations(facts.ledger));
+    }
+    const settlement = settlementOf(facts);
+    return settlement?.kind === "wait_donations" ? donationsBack(settlement.donations) : undefined;
   }
 
   async retrySettlement(cupId: string): Promise<RetryResult> {
@@ -202,6 +233,7 @@ export class CupAdmin {
     const prizes = ledger.filter((entry) => entry.reason === "cup_prize");
     const flags = cup.sharedIpFlags({ logins: facts.logins, tables: facts.tables });
     const settlement = settlementOf(facts);
+    const donations = donationsOf(facts);
     return {
       id: row.id,
       state: row.state,
@@ -228,6 +260,7 @@ export class CupAdmin {
         refunded: sum(ledger.filter((entry) => entry.reason === "cup_refund").map((entry) => entry.delta)),
         prizesPaid: sum(prizes.map((entry) => entry.delta))
       },
+      ...(donations !== undefined ? { donations } : {}),
       stages: facts.stages.map((stage) => ({
         index: stage.index,
         rule: stage.rule,
@@ -265,6 +298,32 @@ export class CupAdmin {
 }
 
 const sum = (numbers: readonly number[]): number => numbers.reduce((total, value) => total + value, 0);
+
+const donationsBack = (held: readonly cup.HeldDonation[]): DonationsBack | undefined =>
+  held.length === 0 ? undefined : { count: held.length, amount: sum(held.map((donation) => donation.amount)) };
+
+/**
+ * The cup's donations for the page. From their rows, which stay when an account is deleted and its ledger goes;
+ * the ledger only tells of one that is `pending` whether its coins were taken: one that took none is no donation.
+ */
+function donationsOf({ donations, ledger }: AdminCupFacts): AdminCupView["donations"] {
+  const taken = donations.filter(
+    ({ state, userId, donationId }) => state !== "pending" || ledger.some((row) => row.reason === "cup_donation" && row.userId === userId && row.donationId === donationId)
+  );
+  if (taken.length === 0) {
+    return undefined;
+  }
+  const amountIn = (state: cup.DonationState): cup.DonationAmount[] => taken.flatMap((donation) => (donation.state === state ? [donation.amount] : []));
+  const confirmed = cup.donatedInAll(amountIn("confirmed"));
+  const inPool = confirmed === undefined ? 0 : cup.intoFund(confirmed);
+  return {
+    given: sum(taken.map((donation) => donation.amount)),
+    inPool,
+    burned: (confirmed ?? 0) - inPool,
+    returned: sum(amountIn("refunded")),
+    list: taken.map(({ gone, userId, ...donation }) => ({ userId: gone ? null : userId, ...donation }))
+  };
+}
 
 const copyFlag = (flag: cup.SharedIpFlag | undefined): AdminCupView["entryList"][number]["sharedIp"] =>
   flag === undefined ? null : { ips: [...flag.ips], with: [...flag.with], sameTable: [...flag.sameTable] };

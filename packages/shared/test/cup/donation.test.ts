@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { CUP_CONFIG } from "../../src/cup/config.js";
-import { decideDonation, donationAmount, donationRepair, DONATION_STATES, type DonationState } from "../../src/cup/donation.js";
+import { decideDonation, donationAmount, donationRepair, DONATION_CHOICES, DONATION_STATES, type DonationState } from "../../src/cup/donation.js";
 import { CUP_STATES, type Cup, type CupState } from "../../src/cup/lifecycle.js";
-import { paidEntries, prizePool, prizes } from "../../src/cup/payout.js";
+import { intoFund, paidEntries, prizePool, prizes } from "../../src/cup/payout.js";
 import { decideSettlement, heldDonations, heldFees, type CupLedgerRow, type SettlementDonation, type SettlementEntry, type SettlementFacts } from "../../src/cup/settle.js";
 import { cupView } from "../../src/cup/view.js";
 
@@ -30,6 +30,16 @@ describe("a donation's amount", () => {
     expect([2, 50_000, 250_000, 1_000_000].map(donationAmount)).toEqual([2, 50_000, 250_000, 1_000_000]);
     for (const wrong of [0, -2, 1, 50_001, 2.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 60]) {
       expect(() => donationAmount(wrong), String(wrong)).toThrow("is not the amount of a donation");
+    }
+  });
+});
+
+describe("the amounts a player may give", () => {
+  it("are three, and what each adds to the prizes is what the fund grows by", () => {
+    expect(DONATION_CHOICES).toEqual([50_000, 250_000, 1_000_000]);
+    expect(DONATION_CHOICES.map(intoFund)).toEqual([25_000, 125_000, 500_000]);
+    for (const donated of DONATION_CHOICES) {
+      expect(prizePool({ entries: 3, donated }, TERMS) - prizePool({ entries: 3 }, TERMS)).toBe(intoFund(donated));
     }
   });
 });

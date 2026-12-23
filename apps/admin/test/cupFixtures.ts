@@ -117,6 +117,48 @@ export const REFUNDED: AdminCup = cupOf({
   actions: { resume: { allowed: false, reason: "cup_not_halted" }, retrySettlement: { allowed: false, reason: "cup_not_settling" }, cancel: { allowed: false, reason: "cup_cancelled" } }
 });
 
+/** A cup in registration with two donations in its fund and one whose server stopped with the coins taken. */
+export const DONATED: AdminCup = cupOf({
+  prizePool: 410_000,
+  prizes: [205_000, 102_500, 61_500, 41_000],
+  donations: {
+    given: 350_000,
+    inPool: 150_000,
+    burned: 150_000,
+    returned: 0,
+    list: [
+      { userId: "u-ann", donationId: "d-1", name: "Ann", amount: 50_000, state: "confirmed", at: START - 3_600_000 },
+      { userId: "u-giver", donationId: "d-1", name: "Giver", amount: 250_000, state: "confirmed", at: START - 3_000_000 },
+      { userId: "u-late", donationId: "d-2", name: "Late", amount: 50_000, state: "pending", at: START - 2_000 }
+    ]
+  }
+});
+
+/** A finished cup whose settlement waits for a donation that did not get into the fund before the start. */
+export const WAITING_DONATION: AdminCup = cupOf({
+  ...WAITING,
+  prizePool: 405_000,
+  prizes: [202_500, 101_250, 60_750, 40_500],
+  donations: {
+    given: 100_000,
+    inPool: 25_000,
+    burned: 25_000,
+    returned: 0,
+    list: [
+      { userId: "u-ann", donationId: "d-1", name: "Ann", amount: 50_000, state: "confirmed", at: START - 3_600_000 },
+      { userId: "u-giver", donationId: "d-1", name: "Giver", amount: 50_000, state: "pending", at: START - 1_000 }
+    ]
+  },
+  settlement: { kind: "wait_donations", donations: [{ userId: "u-giver", donationId: "d-1", amount: 50_000 }] },
+  entryList: RUNNING.entryList
+});
+
+/** A cancelled cup that has returned its donation, whose giver has deleted the account since. */
+export const DONATION_BACK: AdminCup = cupOf({
+  ...REFUNDED,
+  donations: { given: 50_000, inPool: 0, burned: 0, returned: 50_000, list: [{ userId: null, donationId: "d-1", name: "Former player", amount: 50_000, state: "refunded", at: REFUNDED.startsAt - 3_600_000 }] }
+});
+
 /** Every fixture, for the server's contract test. */
 export const ALL_OVERVIEWS: readonly AdminCupOverview[] = [
   overviewOf([cupOf()]),
@@ -132,5 +174,7 @@ export const ALL_OVERVIEWS: readonly AdminCupOverview[] = [
   }),
   overviewOf([HALTED], { conductor: { owner: "other-server", here: false, aliveAt: NOW - 90_000, expiresAt: NOW - 75_000, outage: "paused" } }),
   overviewOf([WAITING]),
+  overviewOf([DONATED]),
+  overviewOf([WAITING_DONATION, DONATION_BACK]),
   overviewOf([], { conductor: { owner: null, here: false, aliveAt: null, expiresAt: null, outage: "too_long" } })
 ];

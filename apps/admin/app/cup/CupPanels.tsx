@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import {
   coins,
+  namesOf,
   OUTAGE_TEXT,
   refusalText,
   settlementText,
@@ -9,6 +10,7 @@ import {
   type AdminCup,
   type AdminCupOverview,
   type CupAction,
+  type CupDonation,
   type CupEntry,
   type LiveTable
 } from "@/lib/cup";
@@ -156,10 +158,10 @@ function CupPanel({
   readonly notice: CupNotice | null;
   readonly onAction: (cup: AdminCup, action: CupAction) => void;
 }) {
-  const names = new Map(cup.entryList.map((entry) => [entry.userId, entry.name]));
+  const names = namesOf(cup);
   const allowed = ACTION_BUTTONS.filter((button) => cup.actions[button.key].allowed);
   const cancel = cup.actions.cancel;
-  const settlementAlarm = cup.settlement?.kind === "wait" || cup.settlement?.kind === "stop";
+  const settlementAlarm = cup.settlement?.kind === "wait" || cup.settlement?.kind === "wait_donations" || cup.settlement?.kind === "stop";
   return (
     <details className="panel cupPanel" open={open}>
       <summary className="cupHead">
@@ -210,6 +212,20 @@ function CupPanel({
         <dd>{coins(cup.money.refunded)}</dd>
         <dt>Prizes paid</dt>
         <dd>{coins(cup.money.prizesPaid)}</dd>
+        {cup.donations === undefined ? null : (
+          <>
+            <dt>Donated</dt>
+            <dd>
+              {coins(cup.donations.given)} ({cup.donations.list.length} {cup.donations.list.length === 1 ? "donation" : "donations"})
+            </dd>
+            <dt>Donated, in the pool</dt>
+            <dd>{coins(cup.donations.inPool)}</dd>
+            <dt>Donated, burned</dt>
+            <dd>{coins(cup.donations.burned)}</dd>
+            <dt>Donated, returned</dt>
+            <dd>{coins(cup.donations.returned)}</dd>
+          </>
+        )}
         <dt>Seed commitment</dt>
         <dd className={cup.seedCommitment === null ? "muted" : "hash"}>{cup.seedCommitment ?? "none yet (drawn when check-in opens)"}</dd>
         <dt>Seed</dt>
@@ -271,6 +287,7 @@ function CupPanel({
         </>
       )}
 
+      {cup.donations === undefined ? null : <Donations donations={cup.donations.list} />}
       <Entries entries={cup.entryList} names={names} />
     </details>
   );
@@ -281,6 +298,36 @@ function tableHealth(table: LiveTable): string {
     return "paused: cannot save";
   }
   return table.stalled === null ? "ok" : `stuck ${Math.round(table.stalled.overdueMs / 1_000)} s past its ${table.stalled.on}`;
+}
+
+function Donations({ donations }: { readonly donations: readonly CupDonation[] }) {
+  return (
+    <>
+      <h3>Donations ({donations.length})</h3>
+      <div className="tableWrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Amount</th>
+              <th>State</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            {donations.map((donation, index) => (
+              <tr key={index}>
+                <td>{donation.userId === null ? donation.name : <Link href={`/players/${encodeURIComponent(donation.userId)}`}>{donation.name}</Link>}</td>
+                <td>{coins(donation.amount)}</td>
+                <td>{donation.state}</td>
+                <td className="nowrap">{formatUtc(donation.at)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
 }
 
 function Entries({ entries, names }: { readonly entries: readonly CupEntry[]; readonly names: ReadonlyMap<string, string> }) {

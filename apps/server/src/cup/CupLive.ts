@@ -52,7 +52,7 @@ export interface CupLiveRows {
 }
 
 export interface CupLiveDeps {
-  readonly store: Pick<CupStore, "currentCup" | "field" | "lastSettled"> & {
+  readonly store: Pick<CupStore, "currentCup" | "donatedBy" | "field" | "lastSettled"> & {
     accounts(cupId: string, userIds: readonly string[]): Promise<ReadonlyMap<string, cup.AccountInCup>>;
   };
   readonly rows: CupLiveRows;
@@ -247,8 +247,9 @@ export class CupLive {
       return;
     }
     const { store, rows, balance } = this.deps;
-    const [accounts, lastAccounts, balances] = await Promise.all([
+    const [accounts, donated, lastAccounts, balances] = await Promise.all([
       store.accounts(facts.current.id, userIds),
+      facts.field.donated === undefined ? undefined : store.donatedBy(facts.current.id, userIds),
       facts.last === undefined ? new Map<string, cup.AccountInCup>() : store.accounts(facts.last.id, userIds),
       rows.balances(userIds)
     ]);
@@ -258,6 +259,7 @@ export class CupLive {
         entry: account?.entry,
         standing: account?.standing,
         balance: balances.get(userId) ?? (await balance(userId)),
+        donated: donated?.get(userId),
         last: lastAccounts.get(userId)
       });
       const json = JSON.stringify(me);

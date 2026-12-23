@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CUP_CONFIG } from "../../src/cup/config.js";
+import { donationAmount } from "../../src/cup/donation.js";
 import type { SeatNo } from "../../src/cup/draw.js";
 import { newCup, type Cup } from "../../src/cup/lifecycle.js";
 import { RACE_BELOW_CUT } from "../../src/cup/live.js";
@@ -413,6 +414,12 @@ describe("me", () => {
     expect(me.account.entry).toEqual({ attempt: 1, state: "playing" });
     expect(me.seat).toEqual({ stage: 0, tableNo: 2, seat: 2, control: "player", race: 2 });
     expect(meTopic(facts(), topics, "u6", IN_PLAY).seat).toEqual({ stage: 0, tableNo: 2, seat: 1, control: "autopilot", race: null });
+  });
+
+  it("tells the account what it gave to the cup, as `GET /cup/current` does", () => {
+    const given = facts({ field: { entries: 10, checkedIn: 10, donated: donationAmount(250_000) } });
+    expect(meTopic(given, liveTopics(given), "u7", { ...IN_PLAY, donated: donationAmount(50_000) }).account.donated).toBe(50_000);
+    expect(liveTopics(given).summary.cup.donated).toBe(250_000);
   });
 
   it("has no control where the table is not live here, and no seat outside the cup that is played", () => {
