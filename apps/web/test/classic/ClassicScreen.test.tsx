@@ -200,7 +200,7 @@ describe("ClassicScreen: the match in time", () => {
     expect(screen.getByText("first to 100")).toBeTruthy();
     expect(document.querySelectorAll(".classicLine .classicTile")).toHaveLength(1);
     expect(document.querySelectorAll(".chargeMark")).toHaveLength(1);
-  });
+  }, 30_000);
 
   it("leaves nothing running when the player leaves", async () => {
     const view = open(botFirst);

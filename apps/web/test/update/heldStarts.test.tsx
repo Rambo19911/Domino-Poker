@@ -170,11 +170,12 @@ describe("a Classic room while starts are held", () => {
     expect(screen.queryByText(LATER)).toBeNull();
   });
 
-  it("keeps the owner's next match back and says why", () => {
+  it("keeps the owner's next match back and says why", async () => {
     const game = mount("classic", true);
     game.emit(roomFrame({ state: "RESULT", seats, decideBy: Date.now() + 60_000 }), stateFrame(matchOverTable()));
-    const see = screen.queryByRole("button", { name: /result/iu });
-    if (see !== null) fireEvent.click(see);
+    fireEvent.click(button("See the result"));
+    // The winner is shown before the result.
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }, { timeout: 3000 }));
     expect(button("Play again")).toHaveProperty("disabled", true);
     expect(screen.getByText(LATER)).toBeTruthy();
   });
