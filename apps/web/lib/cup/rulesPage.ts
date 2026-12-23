@@ -15,12 +15,13 @@ import { cupTexts } from "./texts";
  * The Weekly Cup as its public page says it: a lead, a few facts and the
  * arena's own rules (`cupRules`) without the sentences that point at the
  * arena's screens. No rule is said here a second time: every rule and every
- * fact's words are the cup's own texts, and every number the configuration's.
+ * fact's words are the cup's own texts, but for what a patron is, and every number
+ * the configuration's.
  */
 export interface CupRulesPage {
   /** What the tournament is, in a sentence or two: the page's own (`cupPage` texts). */
   readonly lead: string;
-  /** When it starts, what is played for, how one joins: a label and what it says. */
+  /** When it starts, what is played for, how one joins, what a patron is: a label and what it says. */
   readonly facts: readonly (readonly [label: string, value: string])[];
   readonly sections: readonly CupRuleSection[];
 }
@@ -50,7 +51,8 @@ export function cupRulesPage(locale: Locale, now: number, terms: CupPageTerms = 
     facts: [
       [page("starts"), `${f.instant(start, "day")} (${formatTimeZoneName(locale, timeZone, start)})`],
       [t("ovPrizePool"), t("ovPoolFormula", { guarantee: terms.guarantee, fee: terms.entryFee })],
-      [t("youGuestTitle"), t("youGuestLine", { fee: terms.entryFee })]
+      [t("youGuestTitle"), t("youGuestLine", { fee: terms.entryFee })],
+      [t("patTitle"), page("patrons")]
     ],
     sections: cupRulesOutsideArena(cupRules(t, f, terms))
   };

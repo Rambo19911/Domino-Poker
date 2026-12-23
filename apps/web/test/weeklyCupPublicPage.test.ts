@@ -233,7 +233,8 @@ describe("the Weekly Cup's public page, in a build with the cup on", () => {
       { href: "/en/weekly-cup", hreflang: null, text: "Weekly Challenge" }
     ]);
     expect(navOf(await html(route.default, "en"))).toContain('href="/en/weekly-cup" aria-current="page"');
-    // The site's own pages lead to it, too.
+    // The site's own pages lead to it, too, and its home page tells of the tournament.
+    expect(tags(await html(home.default, "en"), "h2")).toContain("The Weekly Challenge");
     expect(linksIn(navOf(await html(home.default, "lv")) ?? "").at(-1)).toEqual({ href: "/lv/weekly-cup", hreflang: null, text: "Nedēļas izaicinājums" });
     // In a language the site's other pages are not written in, the page is the only one: no navigation.
     expect(navOf(await html(route.default, "de"))).toBeUndefined();
@@ -304,6 +305,7 @@ describe("the Weekly Cup's public page, in a build without the cup", () => {
       const markup = await html(home.default, locale);
       expect(linksIn(markup).filter((link) => link.href.includes("weekly-cup") || link.href.includes("#cup")), locale).toEqual([]);
       expect(linksIn(navOf(markup) ?? ""), locale).toHaveLength(5);
+      expect(tags(markup, "h2"), locale).not.toContain(locale === "en" ? "The Weekly Challenge" : "Nedēļas izaicinājums");
     }
   });
 

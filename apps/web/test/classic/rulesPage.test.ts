@@ -39,6 +39,7 @@ describe("Classic Domino's public rules page", () => {
       "score",
       "rooms",
       "coins",
+      "lightning",
       "leaderboard"
     ]);
     expect(page.sections.at(-1)).toEqual({

@@ -28,6 +28,6 @@ export const en = {
   play: "Play {game}",
   footer: "{game} is part of {site}, a free, open-source browser game.",
   shareImageAlt: "A Classic Domino table mid-round: the line of tiles in the centre, the player's hand along the bottom, the scoreboard with the open ends, and the Classic Domino emblem.",
-  tableImageAlt: "A Classic Domino table against three bots: six tiles laid in a line across the centre, the player's hand along the bottom with the playable tiles lit, and the scoreboard showing the open ends.",
+  tableImageAlt: "A Classic Domino table against three bots: tiles laid in a line across the centre, the player's hand along the bottom with the playable tiles lit, and the scoreboard showing the open ends.",
   tableImageCaption: "The table: the line grows from both ends, and the scoreboard shows which numbers can be played next."
 } as const;

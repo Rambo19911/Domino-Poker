@@ -9,7 +9,7 @@ import { cupTexts } from "../../lib/cup/texts";
 import { locales, type Locale } from "../../lib/i18n";
 
 /**
- * The Weekly Cup as its public page says it: a lead, three facts and the
+ * The Weekly Cup as its public page says it: a lead, four facts and the
  * arena's own rules without the sentences that point at the arena. Every
  * number is the configuration's, so the page can not say what the cup does not do.
  */
@@ -32,6 +32,8 @@ const read = (locale: Locale, terms?: CupPageTerms): string => {
 /** Every number of a text, a grouped one ("20,000", "20 000", "20.000") as the one number it is. */
 const numbersIn = (text: string): number[] =>
   [...new Set((text.replace(/(\d)[,.\s\u00a0\u202f’](?=\d{3}(?!\d))/gu, "$1").match(/\d+/gu) ?? []).map(Number))].sort((a, b) => a - b);
+
+const PATRONS = ["Patrons", "Until the start, any player with an account can give coins: half goes to the prizes, half leaves the game. Patrons wear a badge until the final ends and keep an emblem and a trophy. If the tournament is cancelled, every coin comes back."];
 
 describe("the Weekly Cup's public page", () => {
   it("says the arena's rules, word for word, without the sentences that point at the arena, in every language", () => {
@@ -73,7 +75,8 @@ describe("the Weekly Cup's public page", () => {
     expect(cupRulesPage("en", NOW).facts).toEqual([
       ["Starts every week", "Saturday 10:00 (Eastern European Time)"],
       ["Prize pool", "200,000 guaranteed, plus every entry fee of 20,000 and half of what patrons give."],
-      ["Join this week's challenge", "Log in to register. The entry fee is 20,000."]
+      ["Join this week's challenge", "Log in to register. The entry fee is 20,000."],
+      PATRONS
     ]);
     expect(cupRulesPage("lv", NOW).facts[0]).toEqual(["Sākas katru nedēļu", "sestdiena, 10:00 (Austrumeiropas laiks)"]);
     expect(CONFIG.schedule).toEqual({ weekday: 6, hour: 10, minute: 0, timeZone: "Europe/Riga" });
@@ -88,13 +91,14 @@ describe("the Weekly Cup's public page", () => {
     expect(cupRulesPage("lv", SUMMER).facts[0]).toEqual(cupRulesPage("lv", NOW).facts[0]);
   });
 
-  it("takes its facts' words from the cup's own texts, and only the start's label from the page's", () => {
+  it("takes its facts' words from the cup's own texts, and only the start's label and what a patron is from the page's", () => {
     for (const { code } of locales) {
       const t = cupTexts(code);
-      const [starts, pool, join] = cupRulesPage(code, NOW).facts;
+      const [starts, pool, join, patrons] = cupRulesPage(code, NOW).facts;
       expect(starts?.[0], code).toBe(cupPageTexts(code)("starts"));
       expect(pool, code).toEqual([t("ovPrizePool"), t("ovPoolFormula", { guarantee: CONFIG.guarantee, fee: CONFIG.entryFee })]);
       expect(join, code).toEqual([t("youGuestTitle"), t("youGuestLine", { fee: CONFIG.entryFee })]);
+      expect(patrons, code).toEqual([t("patTitle"), cupPageTexts(code)("patrons")]);
     }
   });
 
@@ -103,7 +107,8 @@ describe("the Weekly Cup's public page", () => {
     expect(cupRulesPage("en", NOW, other).facts).toEqual([
       ["Starts every week", "Wednesday 18:45 (Central European Time)"],
       ["Prize pool", "91,000 guaranteed, plus every entry fee of 7,500 and half of what patrons give."],
-      ["Join this week's challenge", "Log in to register. The entry fee is 7,500."]
+      ["Join this week's challenge", "Log in to register. The entry fee is 7,500."],
+      PATRONS
     ]);
     expect(read("en", other)).toContain("The entry fee of 7,500 is taken when you register.");
     expect(read("en", other)).toContain("The pool is the guaranteed 91,000 plus every entry fee");

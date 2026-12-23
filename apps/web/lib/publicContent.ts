@@ -32,8 +32,16 @@
 // vairāki apgalvojumi ir kļūdaini vai pārspīlēti (piem. “četri viena skaita kauliņi
 // nozīmē, ka diviem pretiniekiem tā nav” — patiesībā garantē tikai vienu).
 
+import { BUILD_PARTS } from "./publicPages";
 import { SCREENSHOT_FILES, type PublicImage } from "./publicScreenshots";
-import { GITHUB_REPO_URL, type IndexedLocale } from "./site";
+import { GITHUB_REPO_URL, type BuildParts, type IndexedLocale } from "./site";
+
+/** What tells of a part of the game a build may be without: such a build does not say it. */
+interface OfPart {
+  readonly part?: keyof BuildParts;
+}
+
+const inThisBuild = ({ part }: OfPart): boolean => part === undefined || BUILD_PARTS[part];
 
 export interface HowToPlayStep {
   readonly title: string;
@@ -46,7 +54,7 @@ export interface HowToPlayContent {
   readonly fullRulesNote: string;
 }
 
-export interface ContentSection {
+export interface ContentSection extends OfPart {
   readonly heading: string;
   readonly paragraphs: readonly string[];
 }
@@ -64,7 +72,7 @@ export interface HomeContent {
 }
 
 /** The home page's screenshots, in the order it shows them. */
-const HOME_SCREENSHOTS = [SCREENSHOT_FILES.lobby, SCREENSHOT_FILES.bidding, SCREENSHOT_FILES.trick] as const;
+const HOME_SCREENSHOTS = [SCREENSHOT_FILES.lobby, SCREENSHOT_FILES.bidding, SCREENSHOT_FILES.trick, SCREENSHOT_FILES.bosses, SCREENSHOT_FILES.store, SCREENSHOT_FILES.gifts] as const;
 
 type ScreenshotSlug = (typeof HOME_SCREENSHOTS)[number]["slug"];
 type ScreenshotText = { readonly alt: string; readonly caption: string };
@@ -74,7 +82,7 @@ type ScreenshotText = { readonly alt: string; readonly caption: string };
 const SCREENSHOT_TEXT: Record<IndexedLocale, Readonly<Record<ScreenshotSlug, ScreenshotText>>> = {
   en: {
     "domino-poker-single-player-lobby": {
-      alt: "The Domino Poker lobby: the single-player and multiplayer wheel around the game's coin with the round counter at seven, the Weekly Cup plate with its countdown on the left, and the Classic Domino plate above the player's profile on the right.",
+      alt: "The Domino Poker lobby: the single-player and multiplayer wheel around the game's coin with the round counter at seven, the Weekly Cup plate with its countdown and the Boss Arena plate on the left, and the Classic Domino plate above the player's profile on the right.",
       caption:
         "The lobby: pick single player or multiplayer, and choose how many rounds the match lasts."
     },
@@ -87,11 +95,26 @@ const SCREENSHOT_TEXT: Record<IndexedLocale, Readonly<Record<ScreenshotSlug, Scr
       alt: "A single-player table mid-trick: three played tiles in the centre under the number that has to be followed, and the player's own tiles along the bottom with the playable ones lit.",
       caption:
         "Trick play: the number to follow stands above the played tiles, and the tiles you may play light up in your hand."
+    },
+    "domino-poker-boss-arena": {
+      alt: "The Boss Arena: the Architect, the Warden and the Raider side by side, each with a line on how they play, and under them the two weekly challenges with their rewards in coins.",
+      caption:
+        "The Boss Arena: three bosses who each play in their own way, and two challenges that are new every week."
+    },
+    "domino-poker-store-season": {
+      alt: "The Store's Club tab with the winter collection: a tile back, an avatar frame, a table emblem and a banner in an ice palace, and the chosen item on the player's picture beside them.",
+      caption:
+        "The Store: every season has its own collection, and you see each item on yourself before you spend your coins."
+    },
+    "domino-poker-table-gifts": {
+      alt: "An online table of four players with gifts by their pictures, and the window open in which one of sixteen gifts is chosen for a player.",
+      caption:
+        "An online table: a gift stays by the player's picture until the round ends."
     }
   },
   lv: {
     "domino-poker-single-player-lobby": {
-      alt: "Domino Poker lobijs: viena spēlētāja un daudzspēlētāju ripa ap spēles monētu ar raundu skaitītāju uz septiņiem, kreisajā pusē Weekly Cup plāksne ar laika atskaiti, labajā — Classic Domino plāksne virs spēlētāja profila.",
+      alt: "Domino Poker lobijs: viena spēlētāja un daudzspēlētāju ripa ap spēles monētu ar raundu skaitītāju uz septiņiem, kreisajā pusē Weekly Cup plāksne ar laika atskaiti un Boss Arena plāksne, labajā — Classic Domino plāksne virs spēlētāja profila.",
       caption:
         "Lobijs: izvēlies viena spēlētāja vai daudzspēlētāju režīmu un to, cik raundu ilgs partija."
     },
@@ -104,6 +127,21 @@ const SCREENSHOT_TEXT: Record<IndexedLocale, Readonly<Record<ScreenshotSlug, Scr
       alt: "Viena spēlētāja galds stiķa vidū: centrā trīs izspēlēti kauliņi zem skaitļa, kas jāliek, bet gar apakšmalu — spēlētāja paša kauliņi ar izceltiem liekamajiem.",
       caption:
         "Stiķu izspēle: virs izspēlētajiem kauliņiem redzams skaitlis, kas jāliek, un tavā rokā izceļas kauliņi, kurus drīksti likt."
+    },
+    "domino-poker-boss-arena": {
+      alt: "Boss Arena: blakus Arhitekts, Uzraugs un Sirotājs, katram rindiņa par viņa spēles stilu, bet zem tiem divi nedēļas izaicinājumi ar balvām monētās.",
+      caption:
+        "Boss Arena: trīs bosi, katrs ar savu spēles stilu, un divi izaicinājumi, kas katru nedēļu sākas no jauna."
+    },
+    "domino-poker-store-season": {
+      alt: "Veikala cilne Club ar ziemas kolekciju: kauliņu muguriņa, avatāra rāmis, galda emblēma un baneris ledus pilī, bet blakus izvēlētā lieta pie paša spēlētāja attēla.",
+      caption:
+        "Veikals: katram gadalaikam ir sava kolekcija, un katru lietu redzi uz sevis, pirms tērē monētas."
+    },
+    "domino-poker-table-gifts": {
+      alt: "Tiešsaistes galds ar četriem spēlētājiem un dāvanām pie viņu attēliem, atvērts logs, kurā spēlētājam izvēlas vienu no sešpadsmit dāvanām.",
+      caption:
+        "Tiešsaistes galds: dāvana paliek pie spēlētāja attēla līdz raunda beigām."
     }
   }
 };
@@ -114,7 +152,7 @@ export function getScreenshots(locale: IndexedLocale): readonly PublicImage[] {
 }
 
 
-export interface AboutFact {
+export interface AboutFact extends OfPart {
   readonly label: string;
   readonly value: string;
 }
@@ -132,11 +170,11 @@ const HOW_TO_PLAY: Record<IndexedLocale, HowToPlayContent> = {
     steps: [
       {
         title: "Open the game",
-        body: "Single-player and free multiplayer rooms work without an account. You only need to sign in to earn gold coins, keep statistics, or enter coin-entry rooms."
+        body: "Single-player and free multiplayer rooms work without an account. You need a free account to earn gold coins, keep statistics, use the Store, enter the Weekly Challenge or sit in rooms with a coin entry fee."
       },
       {
         title: "Pick a mode",
-        body: "Single player deals you into a table with three bots at Medium, Hard or Epic difficulty. Multiplayer seats four players at a real-time table, and the host can fill empty seats with bots."
+        body: "Single player deals you into a table with three bots at Medium, Hard or Epic difficulty. Multiplayer seats four players at a real-time table, and the host can fill empty seats with bots. The Boss Arena, in the same lobby, has three bosses to beat once you know the game."
       },
       {
         title: "Choose the match length",
@@ -153,10 +191,14 @@ const HOW_TO_PLAY: Record<IndexedLocale, HowToPlayContent> = {
       {
         title: "Read the score",
         body: "Matching your bid exactly is worth 15 points per trick. Taking more tricks than you bid replaces that with 5 points per trick. Falling short costs 5 points per missing trick. Bidding and taking all seven adds 50 bonus points; bidding seven and missing it costs 50."
+      },
+      {
+        title: "Know the two extras",
+        body: "Two things from the Store act during a game. The Sage suggests a move, up to three times a round, and in a multiplayer room the whole table sees how many hints you have used. The slam Lightning turns one random tile of an opponent face up, once per game. The rules stay the same for everyone."
       }
     ],
     fullRulesNote:
-      "The full rules page covers the trump order, aces, the special 0-6 tile and the separate multiplayer table rules."
+      "The full rules page covers the trump order, aces, the special 0-6 tile, Lightning and the separate multiplayer table rules."
   },
   lv: {
     intro:
@@ -164,11 +206,11 @@ const HOW_TO_PLAY: Record<IndexedLocale, HowToPlayContent> = {
     steps: [
       {
         title: "Atver spēli",
-        body: "Viena spēlētāja režīms un bezmaksas daudzspēlētāju istabas darbojas bez konta. Pieteikties vajag tikai tad, ja gribi krāt zelta monētas, uzkrāt statistiku vai spēlēt istabās ar monētu dalības maksu."
+        body: "Viena spēlētāja režīms un bezmaksas daudzspēlētāju istabas darbojas bez konta. Bezmaksas konts vajadzīgs, lai krātu zelta monētas un statistiku, iepirktos veikalā, piedalītos Nedēļas izaicinājumā vai spēlētu istabās ar monētu dalības maksu."
       },
       {
         title: "Izvēlies režīmu",
-        body: "Viena spēlētāja režīmā tu sēdies pie galda ar trim botiem — Medium, Hard vai Epic grūtībā. Daudzspēlētāju režīmā pie reāllaika galda ir četras vietas, un saimnieks tukšās var aizpildīt ar botiem."
+        body: "Viena spēlētāja režīmā tu sēdies pie galda ar trim botiem — Medium, Hard vai Epic grūtībā. Daudzspēlētāju režīmā pie reāllaika galda ir četras vietas, un saimnieks tukšās var aizpildīt ar botiem. Boss Arena tajā pašā lobijā ir trīs bosi, ar kuriem mēroties, kad spēle jau iepazīta."
       },
       {
         title: "Izvēlies partijas garumu",
@@ -185,10 +227,14 @@ const HOW_TO_PLAY: Record<IndexedLocale, HowToPlayContent> = {
       {
         title: "Nolasi rezultātu",
         body: "Precīzi izpildīts solījums dod 15 punktus par stiķi. Ja paņem vairāk, nekā solīji, tas nomaina bonusu ar 5 punktiem par stiķi. Par katru trūkstošo stiķi atņem 5 punktus. Solīt un paņemt visus septiņus dod +50 bonusa punktus; solīt septiņus un nepaņemt maksā -50."
+      },
+      {
+        title: "Zini divus papildinājumus",
+        body: "Divas lietas no veikala darbojas pašā spēlē. The Sage iesaka gājienu, līdz trim reizēm raundā, un daudzspēlētāju istabā viss galds redz, cik padomu esi izmantojis. Sitiens Lightning reizi spēlē atver vienu nejaušu pretinieka kauliņu. Noteikumi visiem paliek tie paši."
       }
     ],
     fullRulesNote:
-      "Pilno noteikumu lapā ir trumpju secība, dūži, īpašais 0-6 kauliņš un atsevišķie daudzspēlētāju galda noteikumi."
+      "Pilno noteikumu lapā ir trumpju secība, dūži, īpašais 0-6 kauliņš, Lightning un atsevišķie daudzspēlētāju galda noteikumi."
   }
 };
 
@@ -320,11 +366,21 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       { label: "Platform", value: "Any modern browser; installable as a progressive web app" },
       {
         label: "Single player",
-        value: "Three bots at Medium, Hard or Epic difficulty, running locally in your browser"
+        value: "Three bots at Medium, Hard or Epic difficulty, running locally in your browser, and three bosses in the Boss Arena"
       },
       {
         label: "Multiplayer",
         value: "Real-time four-seat tables; the host can fill empty seats with bots"
+      },
+      {
+        part: "cup",
+        label: "Tournament",
+        value: "The Weekly Challenge, a live knockout every Saturday"
+      },
+      {
+        part: "classic",
+        label: "Second game",
+        value: "Classic Domino, the traditional block game, with its own rules, rooms and leaderboard"
       },
       {
         label: "Price",
@@ -347,11 +403,21 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       },
       {
         label: "Viens spēlētājs",
-        value: "Trīs boti Medium, Hard vai Epic grūtībā, kas darbojas lokāli tavā pārlūkā"
+        value: "Trīs boti Medium, Hard vai Epic grūtībā, kas darbojas lokāli tavā pārlūkā, un trīs bosi Boss Arena"
       },
       {
         label: "Daudzspēlētāju režīms",
         value: "Reāllaika galdi ar četrām vietām; saimnieks tukšās vietas var aizpildīt ar botiem"
+      },
+      {
+        part: "cup",
+        label: "Turnīrs",
+        value: "Nedēļas izaicinājums — izslēgšanas turnīrs reāllaikā katru sestdienu"
+      },
+      {
+        part: "classic",
+        label: "Otra spēle",
+        value: "Classic Domino — klasiskais domino ar saviem noteikumiem, istabām un līderu tabulu"
       },
       {
         label: "Cena",
@@ -380,14 +446,37 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         heading: "Single player",
         paragraphs: [
           "Play against three bots at Medium, Hard or Epic difficulty. The bots run locally in your browser, and you choose how many rounds the match lasts.",
-          "No account is needed to play single player."
+          "No account is needed to play single player. With a free one, your wins earn gold coins.",
+          "In the Boss Arena you meet the Architect, the Warden and the Raider, three bosses who each play in their own way. Two weekly challenges against them pay gold coins, and a ticket buys one game for boss points, titles and a trophy."
         ]
       },
       {
         heading: "Multiplayer",
         paragraphs: [
           "Multiplayer seats four players at a real-time table. The host can fill empty seats with bots, and can start the match once all four seats are taken.",
-          "Free rooms are open to everyone; rooms with a gold-coin entry fee require an account."
+          "Free rooms are open to everyone; rooms with a gold-coin entry fee require an account.",
+          "At an online table you can react with an emoji or a sticker, give another player a gift, and press a player's picture to open their card with their trophies and wins."
+        ]
+      },
+      {
+        part: "cup",
+        heading: "The Weekly Challenge",
+        paragraphs: [
+          "A live knockout tournament every Saturday, from tables of four to a final. The finalists share a pool of gold coins, and players can add to it as patrons."
+        ]
+      },
+      {
+        part: "classic",
+        heading: "Classic Domino",
+        paragraphs: [
+          "The traditional block game waits in the same lobby, with bots, open rooms and a leaderboard of its own."
+        ]
+      },
+      {
+        heading: "The Store and your look",
+        paragraphs: [
+          "Gold coins are earned by playing and spent in the Store: on what your tiles are made of, their backs, avatar frames, titles, banners, emblems, themes and sounds. In the Vault you forge your own 28 tiles step by step, and every season has a collection of its own.",
+          "The other players see what you wear, and the bots wear things from the Store too. Two things do more than change looks: The Sage suggests moves and goes over your finished games, and the slam Lightning turns one random tile of an opponent face up, once per game."
         ]
       }
     ]
@@ -408,14 +497,37 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         heading: "Viens spēlētājs",
         paragraphs: [
           "Spēlē pret trim botiem Medium, Hard vai Epic grūtībā. Boti darbojas lokāli tavā pārlūkā, un tu izvēlies, cik raundu ilgst partija.",
-          "Viena spēlētāja režīmam konts nav vajadzīgs."
+          "Viena spēlētāja režīmam konts nav vajadzīgs. Ar bezmaksas kontu uzvaras dod zelta monētas.",
+          "Boss Arena tevi gaida Arhitekts, Uzraugs un Sirotājs — trīs bosi, katrs ar savu spēles stilu. Divi nedēļas izaicinājumi pret viņiem dod zelta monētas, bet ar biļeti vari nospēlēt vienu spēli par bosu punktiem, tituliem un trofeju."
         ]
       },
       {
         heading: "Daudzspēlētāju režīms",
         paragraphs: [
           "Daudzspēlētāju režīmā pie reāllaika galda ir četras vietas. Saimnieks tukšās vietas var aizpildīt ar botiem un var sākt partiju, kad visas četras vietas ir aizņemtas.",
-          "Bezmaksas istabas ir pieejamas visiem; istabām ar zelta monētu dalības maksu vajag kontu."
+          "Bezmaksas istabas ir pieejamas visiem; istabām ar zelta monētu dalības maksu vajag kontu.",
+          "Pie tiešsaistes galda vari reaģēt ar emocijzīmi vai uzlīmi, uzdāvināt citam spēlētājam dāvanu un, nospiežot uz spēlētāja attēla, atvērt kartīti ar trofejām un uzvarām."
+        ]
+      },
+      {
+        part: "cup",
+        heading: "Nedēļas izaicinājums",
+        paragraphs: [
+          "Izslēgšanas turnīrs reāllaikā katru sestdienu: no galdiem pa četriem līdz finālam. Finālisti sadala zelta monētu balvu fondu, un spēlētāji to var papildināt kā mecenāti."
+        ]
+      },
+      {
+        part: "classic",
+        heading: "Classic Domino",
+        paragraphs: [
+          "Tajā pašā lobijā ir arī klasiskais domino ar botiem, atvērtām istabām un savu līderu tabulu."
+        ]
+      },
+      {
+        heading: "Veikals un tavs izskats",
+        paragraphs: [
+          "Zelta monētas nopelna spēlējot un tērē veikalā: kauliņu materiālam un muguriņām, avatāra rāmjiem, tituliem, baneriem, emblēmām, tēmām un skaņām. Seifā soli pa solim izkal savus 28 kauliņus, un katram gadalaikam ir sava kolekcija.",
+          "Pārējie spēlētāji redz, ko tu nēsā, un arī boti nēsā lietas no veikala. Divas lietas maina ne tikai izskatu: The Sage iesaka gājienus un izskaidro tavas pabeigtās spēles, bet sitiens Lightning reizi spēlē atver vienu nejaušu pretinieka kauliņu."
         ]
       }
     ]
@@ -424,7 +536,8 @@ const HOME: Record<IndexedLocale, HomeContent> = {
 
 
 export function getHome(locale: IndexedLocale): HomeContent {
-  return HOME[locale];
+  const home = HOME[locale];
+  return { ...home, sections: home.sections.filter(inThisBuild) };
 }
 
 
@@ -437,5 +550,6 @@ export function getStrategy(locale: IndexedLocale): StrategyContent {
 }
 
 export function getAbout(locale: IndexedLocale): AboutContent {
-  return ABOUT[locale];
+  const about = ABOUT[locale];
+  return { ...about, facts: about.facts.filter(inThisBuild) };
 }

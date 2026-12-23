@@ -9,6 +9,6 @@ export const no = {
   play: "Spill {game}",
   footer: "{game} er en del av {site}, et gratis nettleserspill med åpen kildekode.",
   shareImageAlt: "Et bord i Classic Domino midt i en runde: raden av brikker i midten, spillerens hånd nederst, poengtavlen med de åpne endene og emblemet til Classic Domino.",
-  tableImageAlt: "Et bord i Classic Domino mot tre boter: seks brikker på rad i midten, spillerens hånd nederst med de spillbare brikkene uthevet, og poengtavlen som viser de åpne endene.",
+  tableImageAlt: "Et bord i Classic Domino mot tre boter: brikker på rad i midten, spillerens hånd nederst med de spillbare brikkene uthevet, og poengtavlen som viser de åpne endene.",
   tableImageCaption: "Bordet: raden vokser i begge ender, og poengtavlen viser hvilke tall som kan spilles neste gang."
 } as const satisfies ClassicPageMessages;

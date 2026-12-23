@@ -9,6 +9,6 @@ export const it = {
   play: "Gioca a {game}",
   footer: "{game} fa parte di {site}, un gioco per browser gratuito e open source.",
   shareImageAlt: "Un tavolo di Classic Domino a metà round: la fila di tessere al centro, la mano del giocatore in basso, il tabellone con le estremità aperte e l'emblema di Classic Domino.",
-  tableImageAlt: "Un tavolo di Classic Domino contro tre bot: sei tessere in fila al centro, la mano del giocatore in basso con le tessere giocabili evidenziate e il tabellone che mostra le estremità aperte.",
+  tableImageAlt: "Un tavolo di Classic Domino contro tre bot: tessere in fila al centro, la mano del giocatore in basso con le tessere giocabili evidenziate e il tabellone che mostra le estremità aperte.",
   tableImageCaption: "Il tavolo: la fila cresce da entrambe le estremità e il tabellone mostra quali numeri si possono giocare dopo."
 } as const satisfies ClassicPageMessages;

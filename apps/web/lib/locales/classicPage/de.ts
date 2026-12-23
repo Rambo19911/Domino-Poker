@@ -9,6 +9,6 @@ export const de = {
   play: "{game} spielen",
   footer: "{game} gehört zu {site}, einem kostenlosen Open-Source-Browserspiel.",
   shareImageAlt: "Ein Tisch von Classic Domino mitten in einer Runde: die Reihe der Steine in der Mitte, die Hand des Spielers am unteren Rand, die Punktetabelle mit den offenen Enden und das Emblem von Classic Domino.",
-  tableImageAlt: "Ein Tisch von Classic Domino gegen drei Bots: sechs Steine in einer Reihe in der Mitte, die Hand des Spielers am unteren Rand mit hervorgehobenen spielbaren Steinen und die Punktetabelle mit den offenen Enden.",
+  tableImageAlt: "Ein Tisch von Classic Domino gegen drei Bots: Steine in einer Reihe in der Mitte, die Hand des Spielers am unteren Rand mit hervorgehobenen spielbaren Steinen und die Punktetabelle mit den offenen Enden.",
   tableImageCaption: "Der Tisch: Die Reihe wächst an beiden Enden, und die Punktetabelle zeigt, welche Zahlen als Nächstes angelegt werden können."
 } as const satisfies ClassicPageMessages;

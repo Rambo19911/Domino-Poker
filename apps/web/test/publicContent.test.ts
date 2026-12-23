@@ -209,12 +209,12 @@ describe("Sākumlapa un čaula", () => {
 });
 
 describe("Ekrānattēli", () => {
-  it("abās valodās ir 2–4 attēli ar vienādu kopu", () => {
+  it("abās valodās ir 2–6 attēli ar vienādu kopu", () => {
     const [first, second] = INDEXED_LOCALES;
     const a = getScreenshots(first);
     const b = getScreenshots(second);
     expect(a.length).toBeGreaterThanOrEqual(2);
-    expect(a.length).toBeLessThanOrEqual(4);
+    expect(a.length).toBeLessThanOrEqual(6);
     expect(b).toHaveLength(a.length);
     expect(b.map((i) => i.slug)).toEqual(a.map((i) => i.slug));
   });
@@ -231,11 +231,14 @@ describe("Ekrānattēli", () => {
   });
 
   it("the site declares the screenshots of the home page, and one of the Classic Domino table", () => {
-    expect(Object.keys(SCREENSHOT_FILES)).toEqual(["lobby", "bidding", "trick", "classicTable"]);
+    expect(Object.keys(SCREENSHOT_FILES)).toEqual(["lobby", "bidding", "trick", "bosses", "store", "gifts", "classicTable"]);
     expect(getScreenshots("en").map((image) => image.slug)).toEqual([
       SCREENSHOT_FILES.lobby.slug,
       SCREENSHOT_FILES.bidding.slug,
-      SCREENSHOT_FILES.trick.slug
+      SCREENSHOT_FILES.trick.slug,
+      SCREENSHOT_FILES.bosses.slug,
+      SCREENSHOT_FILES.store.slug,
+      SCREENSHOT_FILES.gifts.slug
     ]);
     expect([...SCREENSHOT_WIDTHS]).toEqual([800, 1440]);
   });

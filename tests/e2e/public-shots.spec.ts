@@ -1,7 +1,13 @@
-import { test, type Page } from "@playwright/test";
+import { seasonAt } from "@domino-poker/shared";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import sharp from "sharp";
 
+import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
+import { keyOf } from "../../apps/web/test/publicKey";
 import { CLASSIC_RUN } from "./classic-run";
-import { CUP_RUN, mockCup, STATES } from "./cup-mocks";
+import { CUP_RUN, mockCup, PLAYER, STATES } from "./cup-mocks";
+import { serverPort } from "./ports";
+import { openRoomTable } from "./room-table";
 
 // The raw pictures the site's public images are made from (`scripts/public-images.mjs`
 // turns them into the files under `apps/web/public/images`): the game as it looks today,
@@ -18,18 +24,51 @@ import { CUP_RUN, mockCup, STATES } from "./cup-mocks";
 // "Marta"), as the first pictures were: the lobby then has its profile, and a table the
 // player's face. The cup's own lobby is a guest's, who is whom the public page speaks to.
 // Each picture is taken at the viewport its file has had since the first one, so a new
-// picture has the old one's shape.
+// picture has the old one's shape. A coin that turns for ever is caught facing the viewer.
 
 const dir = process.env.PUBLIC_SHOTS_DIR;
 
-test.use({ timezoneId: "Europe/Riga", locale: "en-GB", contextOptions: { reducedMotion: "reduce" } });
+test.use({ timezoneId: "Europe/Riga", locale: "en-GB", contextOptions: { reducedMotion: "reduce" }, serviceWorkers: "block" });
 test.skip(!CUP_RUN || !CLASSIC_RUN, "the public pictures show a lobby with the cup and Classic Domino: run with CUP_E2E=1 CLASSIC_E2E=1");
 
 const LOBBY = { width: 1440, height: 971 } as const;
 const BIDDING = { width: 1440, height: 791 } as const;
 const TRICK = { width: 1440, height: 757 } as const;
+/** The Boss Arena, the Store and a table with gifts. */
+const WIDE = { width: 1440, height: 810 } as const;
 /** The sharing images are cut from a table at their own shape, 1200×630. */
 const SHARE = { width: 1200, height: 630 } as const;
+
+const BALANCE = 250_000;
+/** A day of the winter collection. */
+const WINTER = Date.UTC(2026, 11, 23, 9);
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", "content-type": "application/json" };
+
+/** What the server says of the player at these paths; `more` is said besides. */
+function answers(more: Readonly<Record<string, unknown>> = {}): Readonly<Record<string, unknown>> {
+  const { id: season, endsAt: seasonEndsAt } = seasonAt(WINTER);
+  return {
+    "/auth/me": { user: PLAYER, stats: { wins: 34, losses: 51, gamesPlayed: 85 }, rankBadge: null, balance: BALANCE },
+    "/store/owned": { owned: [], season, seasonEndsAt, serverNow: WINTER },
+    "/store/loadout": { loadout: {}, public: {}, saved: true },
+    ...more
+  };
+}
+
+/** Answers at the given paths; any other is left to the mock that lies under this one. */
+async function serve(page: Page, said: Readonly<Record<string, unknown>>): Promise<void> {
+  await page.route(
+    (url) => Number(url.port) === serverPort && said[url.pathname] !== undefined,
+    (route) => route.fulfill({ headers: CORS, body: route.request().method() === "OPTIONS" ? "" : JSON.stringify(said[new URL(route.request().url()).pathname]) })
+  );
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.route("**/assets/coins/*.gif", async (route) => {
+    const moving = await (await route.fetch()).body();
+    await route.fulfill({ contentType: "image/png", body: await sharp(moving, { page: 0 }).png().toBuffer() });
+  });
+});
 
 /** Lets the page's entrance animations and lazy pictures finish before the shot. */
 async function settle(page: Page): Promise<void> {
@@ -52,6 +91,7 @@ test("the lobby", async ({ page }) => {
 });
 
 test("Domino Poker: bidding, then a trick under way", async ({ page }) => {
+  test.setTimeout(120_000);
   await lobby(page, BIDDING);
   await page.getByRole("button", { name: "Play", exact: true }).click();
   const bid = page.getByRole("dialog", { name: /How many tricks/iu });
@@ -62,18 +102,25 @@ test("Domino Poker: bidding, then a trick under way", async ({ page }) => {
   await page.setViewportSize(TRICK);
   await bid.getByRole("button", { name: "2", exact: true }).click();
   // Played on until it is the player's turn in a trick the three others have already played
-  // to (the pictures' descriptions say "three played tiles"): the turn is the player's when
-  // a tile of the hand can be played.
+  // to under a number that must be followed, with a tile in the hand that may not be played (the
+  // pictures' descriptions say all three): the turn is the player's when a tile can be played.
   const played = page.locator(".table .playedTileWithLabel");
   const number = page.getByRole("dialog", { name: /Select number/iu });
+  const onward = page.getByRole("button", { name: "Continue", exact: true });
+  const asked = page.locator(".trickInfo").filter({ hasText: /Required: \d/u });
+  const barred = page.locator('button[aria-label^="Play "][disabled]');
   const mine = page.locator('button[aria-label^="Play "]:not([disabled])').first();
+  // What is to be pressed may have gone, or something may lie over it, by then: the next step tries again.
+  const press = (button: Locator) => button.click({ timeout: 1_000 }).catch(() => undefined);
   for (let step = 0; ; step += 1) {
     if (step > 2_000) throw new Error("no trick with three tiles down came to the player's turn");
     await page.clock.runFor(500);
-    if (await number.isVisible()) await number.getByRole("button").first().click();
+    if (await bid.isVisible()) await press(bid.getByRole("button", { name: "2", exact: true }));
+    else if (await onward.isVisible()) await press(onward);
+    else if (await number.isVisible()) await press(number.getByRole("button").first());
     else if (await mine.isVisible()) {
-      if ((await played.count()) === 3) break;
-      await mine.click();
+      if ((await played.count()) === 3 && (await asked.count()) > 0 && (await barred.count()) > 0) break;
+      await press(mine);
     }
   }
   await settle(page);
@@ -113,4 +160,47 @@ test("the Weekly Cup: its lobby as a guest finds it", async ({ page }) => {
   await page.locator(".cupYou").waitFor();
   await settle(page);
   await page.screenshot({ path: `${dir}/cup-arena-share.png` });
+});
+
+test("the Boss Arena", async ({ page }) => {
+  await page.setViewportSize(WIDE);
+  await mockCup(page, STATES.notRegistered);
+  await serve(page, answers({ "/weekly/tasks": weeklyTasks({ boss30: { progress: 1, claimable: true } }) }));
+  await page.goto("/");
+  await page.locator("[data-boss-branch]:visible").click();
+  await expect(page.locator(".bossChallenge")).toHaveCount(2);
+  await settle(page);
+  await page.screenshot({ path: `${dir}/boss-arena.png` });
+});
+
+test("the Store: the collection of the season", async ({ page }) => {
+  await page.setViewportSize(WIDE);
+  await mockCup(page, STATES.notRegistered);
+  await serve(page, answers());
+  await page.goto("/");
+  await page.locator(".lobbyStoreButton").click();
+  const store = page.locator(".storeDialog");
+  await store.getByRole("tab", { name: "Club", exact: true }).click();
+  await expect(store.locator(".club .shopCard")).toHaveCount(4);
+  await settle(page);
+  await page.screenshot({ path: `${dir}/store-season.png` });
+});
+
+test("an online table: gifts by the players, and the window one is chosen in", async ({ page }) => {
+  await page.setViewportSize(WIDE);
+  await page.addInitScript(() => localStorage.setItem("domino-poker-auth-token", "public-shots"));
+  const people = [
+    { publicKey: PLAYER.publicKey, avatar: "avatar-01", loadout: { frame: "frame.gold-casino", title: "title.cool-head" }, gift: { giftId: "gift.crown", count: 2 } },
+    { publicKey: keyOf("Janis"), avatar: "avatar-05", loadout: { frame: "frame.royal-velvet", title: "title.night-owl" }, gift: { giftId: "gift.rose", count: 1 } },
+    { publicKey: keyOf("Aleks77"), avatar: "avatar-07", loadout: { title: "title.bluff-artist" }, gift: { giftId: "gift.champagne", count: 3 } },
+    { publicKey: keyOf("Cids"), avatar: "avatar-12", loadout: { frame: "frame.gold-casino", plate: "plate.gold", title: "title.table-legend" }, gift: { giftId: "gift.watch", count: 1 } }
+  ] as const;
+  await openRoomTable(page, { done: 0, trick: [[6, 4], [6, 2], [6, 3]], first: 1, hand: [[6, 5], [5, 3], [4, 1], [2, 0], [3, 3], [6, 1], [0, 0]], turn: 0 }, [], answers(), people);
+  await expect(page.locator(".giftIcon")).toHaveCount(4);
+  await page.locator('.openPlayer[aria-label*="Cids"]').filter({ visible: true }).first().click();
+  await page.locator(".giftOpen").click();
+  await page.locator('.giftDialog [data-gift="gift.truffles"]').click();
+  await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode().catch(() => undefined))));
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${dir}/table-gifts.png` });
 });

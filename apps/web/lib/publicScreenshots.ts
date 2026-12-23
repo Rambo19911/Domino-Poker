@@ -29,6 +29,9 @@ export const SCREENSHOT_FILES = {
   lobby: { slug: "domino-poker-single-player-lobby", width: 1440, height: 971 },
   bidding: { slug: "domino-poker-bidding-phase", width: 1440, height: 791 },
   trick: { slug: "domino-poker-trick-play", width: 1440, height: 757 },
+  bosses: { slug: "domino-poker-boss-arena", width: 1440, height: 810 },
+  store: { slug: "domino-poker-store-season", width: 1440, height: 810 },
+  gifts: { slug: "domino-poker-table-gifts", width: 1440, height: 810 },
   classicTable: { slug: "classic-domino-table", width: 1440, height: 757 }
 } as const satisfies Record<string, ScreenshotFile>;
 

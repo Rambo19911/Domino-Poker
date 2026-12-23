@@ -7,6 +7,7 @@ export const da = {
   lead: "{cup} er den ugentlige {site}-turnering: en live knockoutturnering, som er åben for alle spillere med en konto. Deltagergebyret og præmierne er guldmønter, spillets virtuelle valuta uden reel værdi.",
   contents: "Indhold",
   starts: "Starter hver uge",
+  patrons: "Frem til start kan enhver spiller med en konto give mønter: halvdelen går til præmierne, og halvdelen udgår af spillet. Mæcener bærer et mærke, indtil finalen slutter, og beholder et emblem og et trofæ. Hvis turneringen aflyses, bliver hver mønt betalt tilbage.",
   play: "Åbn turneringen i spillet",
   footer: "{cup} er en del af {site}, et gratis browserspil med åben kildekode.",
   shareImageAlt: "{cup}: turneringens overblik med åben tilmelding, med nedtællingen til næste start, præmiepuljen og hvordan finalisterne deler den, vejen fra den indledende fase til finalen og Weekly Cup-emblemet."

@@ -36,7 +36,7 @@ test.describe("with the Weekly Cup on", () => {
 
     const main = page.locator("main.publicMain");
     const facts = main.locator("dl.publicFacts").first();
-    await expect(facts.locator("dt")).toHaveText(["Starts every week", "Prize pool", "Join this week's challenge"]);
+    await expect(facts.locator("dt")).toHaveText(["Starts every week", "Prize pool", "Join this week's challenge", "Patrons"]);
     await expect(facts.locator("dd").first()).toHaveText("Saturday 10:00 (Eastern European Time)");
     const number = (value: number): string => value.toLocaleString("en-GB");
     await expect(facts.locator("dd").nth(1)).toHaveText(`${number(CUP_CONFIG.guarantee)} guaranteed, plus every entry fee of ${number(CUP_CONFIG.entryFee)} and half of what patrons give.`);

@@ -9,6 +9,6 @@ export const hu = {
   play: "Játssz a {game} játékkal",
   footer: "A {game} a {site} része, amely ingyenes, nyílt forráskódú böngészős játék.",
   shareImageAlt: "Egy Classic Domino asztal a kör közepén: a kövek sora középen, a játékos keze alul, a ponttábla a nyitott végekkel és a Classic Domino emblémája.",
-  tableImageAlt: "Egy Classic Domino asztal három gép ellen: hat kő egy sorban középen, alul a játékos keze a kijátszható kövek kiemelésével, és a ponttábla, amely a nyitott végeket mutatja.",
+  tableImageAlt: "Egy Classic Domino asztal három gép ellen: kövek egy sorban középen, alul a játékos keze a kijátszható kövek kiemelésével, és a ponttábla, amely a nyitott végeket mutatja.",
   tableImageCaption: "Az asztal: a sor mindkét végén nő, a ponttábla pedig megmutatja, mely számokat lehet legközelebb letenni."
 } as const satisfies ClassicPageMessages;

@@ -31,7 +31,7 @@ test.describe("with Classic Domino on", () => {
     const response = await page.goto("/en/classic-domino-rules");
     expect(response?.status()).toBe(200);
     await expect(page.locator("h1")).toHaveText(["Classic Domino rules"]);
-    await expect(page.locator("main h2")).toHaveCount(10);
+    await expect(page.locator("main h2")).toHaveCount(11);
 
     const main = page.locator("main.publicMain");
     await expect(main).toContainText(`Each of the four players is dealt ${CLASSIC_CONFIG.handSize}.`);

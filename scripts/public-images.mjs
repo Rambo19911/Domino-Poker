@@ -37,6 +37,9 @@ const SCREENSHOTS = [
   { from: "lobby.png", slug: "domino-poker-single-player-lobby" },
   { from: "bidding.png", slug: "domino-poker-bidding-phase" },
   { from: "trick.png", slug: "domino-poker-trick-play" },
+  { from: "boss-arena.png", slug: "domino-poker-boss-arena" },
+  { from: "store-season.png", slug: "domino-poker-store-season" },
+  { from: "table-gifts.png", slug: "domino-poker-table-gifts" },
   { from: "classic-table.png", slug: "classic-domino-table" }
 ];
 const WIDTHS = [1440, 800];

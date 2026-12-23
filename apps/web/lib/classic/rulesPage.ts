@@ -5,6 +5,7 @@ import type { Locale } from "../i18n";
 import type { PageContent } from "../publicDocuments";
 import { SCREENSHOT_FILES, type PublicImage } from "../publicScreenshots";
 import { GAME_PATH, SHARING_IMAGES, SITE_NAME } from "../site";
+import { lightningTexts } from "../store/texts";
 
 import { CLASSIC_NAME } from "./brand";
 import { CLASSIC_HASH } from "./classicAddress";
@@ -14,8 +15,8 @@ import { classicTexts } from "./texts";
 
 /**
  * Classic Domino's rules as the public page says them (J24): the rules dialog's
- * own sections (`classicRules`), a lead before them and the leaderboard's rule
- * after them. No rule is said here a second time: every rule is one of the
+ * own sections (`classicRules`) and its word on Lightning, a lead before them and
+ * the leaderboard's rule after them. No rule is said here a second time: every rule is one of the
  * game's own texts, and every number the configuration's.
  */
 export interface ClassicRulesPage {
@@ -40,11 +41,13 @@ const PAGE_NUMBERS: ClassicPageNumbers = { ...CLASSIC_CONFIG, leaderboardMinGame
 export function classicRulesPage(locale: Locale, numbers: ClassicPageNumbers = PAGE_NUMBERS): ClassicRulesPage {
   const t = classicTexts(locale);
   const page = classicPageTexts(locale);
+  const { lightning, rule: lightningRule } = lightningTexts(locale);
   return {
     lead: page("lead", { min: numbers.target.min, max: numbers.target.max }),
     table: { ...SCREENSHOT_FILES.classicTable, alt: page("tableImageAlt"), caption: page("tableImageCaption") },
     sections: [
       ...classicRules(t, locale, numbers),
+      { id: "lightning", title: lightning, blocks: [{ kind: "text", text: lightningRule }] },
       {
         id: "leaderboard",
         title: t("lbTitle"),

@@ -1,6 +1,9 @@
 import { CLASSIC_ON } from "./classic/classicSwitch";
 import { CUP_ON } from "./cup/cupSwitch";
-import { publicPages } from "./site";
+import { publicPages, type BuildParts } from "./site";
+
+/** The parts of the game this build has. */
+export const BUILD_PARTS: BuildParts = { classic: CLASSIC_ON, cup: CUP_ON };
 
 /**
  * The public pages of this build, in the order the navigation shows them. The one
@@ -10,4 +13,4 @@ import { publicPages } from "./site";
  * Apart from `site.ts`, which stays without imports so that
  * `scripts/check-seo-build.mjs` can read it with plain Node.
  */
-export const PUBLIC_PAGES = publicPages({ classic: CLASSIC_ON, cup: CUP_ON });
+export const PUBLIC_PAGES = publicPages(BUILD_PARTS);

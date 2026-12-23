@@ -9,6 +9,6 @@ export const fr = {
   play: "Jouer à {game}",
   footer: "{game} fait partie de {site}, un jeu gratuit et open source qui se joue dans le navigateur.",
   shareImageAlt: "Une table de Classic Domino en cours de manche\u00a0: la ligne de tuiles au centre, la main du joueur en bas, le tableau des scores avec les bouts ouverts et l'emblème de Classic Domino.",
-  tableImageAlt: "Une table de Classic Domino contre trois bots\u00a0: six tuiles posées en ligne au centre, la main du joueur en bas avec les tuiles jouables mises en évidence, et le tableau des scores qui montre les bouts ouverts.",
+  tableImageAlt: "Une table de Classic Domino contre trois bots\u00a0: des tuiles posées en ligne au centre, la main du joueur en bas avec les tuiles jouables mises en évidence, et le tableau des scores qui montre les bouts ouverts.",
   tableImageCaption: "La table\u00a0: la ligne s'allonge par ses deux bouts, et le tableau des scores indique quels numéros peuvent être joués ensuite."
 } as const satisfies ClassicPageMessages;

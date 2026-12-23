@@ -4,9 +4,10 @@ import { getMpRulesDoc } from "../../../../lib/mpRulesContent";
 import { getPublicChrome } from "../../../../lib/publicNav";
 import { publicMetadataOf, publicStaticParams, resolvePublicPage } from "../../../../lib/publicPage";
 import { getSpRulesSections } from "../../../../lib/rulesContent";
+import { lightningTexts } from "../../../../lib/store/texts";
 
 // Noteikumu teksts NETIEK dublēts: SP nāk no `rulesContent.ts` (to pašu renderē arī
-// spēles dialogs), MP — no `mpRulesContent.ts`. Šeit ir tikai izkārtojums un enkuri.
+// spēles dialogs), MP — no `mpRulesContent.ts`, un Lightning — no veikala tekstiem, kā abos dialogos. Šeit ir tikai izkārtojums un enkuri.
 
 export function generateStaticParams() {
   return publicStaticParams("rules");
@@ -23,6 +24,7 @@ export default async function RulesPage({
   const chrome = getPublicChrome(locale);
   const spSections = getSpRulesSections(getAppStrings(locale));
   const mpDoc = getMpRulesDoc(locale);
+  const { lightning, rule: lightningRule } = lightningTexts(locale);
 
   const spId = (index: number) => `sp-${index}`;
   const mpId = (index: number) => `mp-${index}`;
@@ -51,6 +53,9 @@ export default async function RulesPage({
                 </li>
               ))}
             </ul>
+          </li>
+          <li>
+            <a href="#lightning">{lightning}</a>
           </li>
         </ol>
       </nav>
@@ -88,6 +93,11 @@ export default async function RulesPage({
             )}
           </section>
         ))}
+      </section>
+
+      <section className="publicSection" id="lightning">
+        <h2>{lightning}</h2>
+        <p>{lightningRule}</p>
       </section>
     </PublicPageShell>
   );

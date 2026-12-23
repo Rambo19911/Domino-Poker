@@ -9,6 +9,6 @@ export const cs = {
   play: "Hrát {game}",
   footer: "{game} je součástí {site}, bezplatné prohlížečové hry s otevřeným zdrojovým kódem.",
   shareImageAlt: "Stůl hry Classic Domino uprostřed kola: řada kamenů uprostřed, ruka hráče u spodního okraje, tabulka bodů s volnými konci a emblém Classic Domino.",
-  tableImageAlt: "Stůl hry Classic Domino proti třem botům: šest kamenů v řadě uprostřed, ruka hráče u spodního okraje se zvýrazněnými hratelnými kameny a tabulka bodů, která ukazuje volné konce.",
+  tableImageAlt: "Stůl hry Classic Domino proti třem botům: kameny v řadě uprostřed, ruka hráče u spodního okraje se zvýrazněnými hratelnými kameny a tabulka bodů, která ukazuje volné konce.",
   tableImageCaption: "Stůl: řada roste z obou konců a tabulka bodů ukazuje, která čísla lze zahrát příště."
 } as const satisfies ClassicPageMessages;

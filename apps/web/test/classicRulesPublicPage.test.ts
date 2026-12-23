@@ -104,6 +104,7 @@ describe("Classic Domino's public rules page, in a build with Classic on", () =>
       "Points and places",
       "Open rooms",
       "Entry fee and pot",
+      "Lightning",
       "Classic Domino leaderboard"
     ]);
     const main = textsIn(mainOf(markup)).join("\n");
@@ -210,7 +211,8 @@ describe("Classic Domino's public rules page, in a build with Classic on", () =>
     ]);
     expect(nav(await html(route.default, "en"))).toContain('href="/en/classic-domino-rules" aria-current="page"');
     expect(linksIn(nav(await html(route.default, "lv")) ?? "").map((link) => link.href)).toContain("/lv/classic-domino-rules");
-    // The site's own pages lead to it, too.
+    // The site's own pages lead to it, too, and its home page tells of the game.
+    expect(tags(await html(home.default, "en"), "h2")).toContain("Classic Domino");
     expect(linksIn(nav(await html(home.default, "lv")) ?? "").at(-1)).toEqual({
       href: "/lv/classic-domino-rules",
       hreflang: null,
@@ -231,9 +233,9 @@ describe("Classic Domino's public rules page, in a build with Classic on", () =>
   it("leaves no English in another language's page", async () => {
     const { route, i18n } = await site("on");
     const english = new Set(textsIn(await html(route.default, "en")));
-    // What every language says alike: the site's name, and the languages' own names.
+    // What every language says alike: the site's name, an item's, and the languages' own names.
     const names = i18n.getAppStrings("en");
-    const shared = new Set<string>(["Domino Poker", ...i18n.locales.map((entry) => names[entry.labelKey])]);
+    const shared = new Set<string>(["Domino Poker", "Lightning", ...i18n.locales.map((entry) => names[entry.labelKey])]);
     for (const locale of LANGUAGES.filter((code) => code !== "en")) {
       const left = textsIn(await html(route.default, locale)).filter((text) => english.has(text) && !shared.has(text));
       expect(left, locale).toEqual([]);

@@ -9,6 +9,6 @@ export const ro = {
   play: "Joacă {game}",
   footer: "{game} face parte din {site}, un joc de browser gratuit și open source.",
   shareImageAlt: "O masă de Classic Domino în mijlocul unei runde: șirul de piese în centru, mâna jucătorului în partea de jos, tabela de scor cu capetele deschise și emblema Classic Domino.",
-  tableImageAlt: "O masă de Classic Domino împotriva a trei boți: șase piese în șir în centru, mâna jucătorului în partea de jos cu piesele jucabile evidențiate și tabela de scor care arată capetele deschise.",
+  tableImageAlt: "O masă de Classic Domino împotriva a trei boți: piese în șir în centru, mâna jucătorului în partea de jos cu piesele jucabile evidențiate și tabela de scor care arată capetele deschise.",
   tableImageCaption: "Masa: șirul crește la ambele capete, iar tabela de scor arată ce numere pot fi jucate în continuare."
 } as const satisfies ClassicPageMessages;
