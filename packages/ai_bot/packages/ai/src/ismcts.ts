@@ -10,7 +10,7 @@ import {
   trickWinner
 } from "@domino-poker/engine";
 import { sampleDeal, sampleWeightedDeal, type WeightedBidder, type WeightModel } from "./dealer.js";
-import { inferConstraints, type Constraints, type RevealedTile } from "./inference.js";
+import { inferConstraints, type Constraints } from "./inference.js";
 import { chooseRolloutMove } from "./rollout.js";
 import { DEFAULT_PROFILE, type OpponentProfile } from "./profiling.js";
 
@@ -115,57 +115,33 @@ export function chooseMove(view: PlayerView, rng: Rng, options: ChooseMoveOption
   return { move: selectFinalMove(root), stats: buildStats(root, iterations, rootSeat) };
 }
 
-export type EvaluateMovesOptions = {
-  // How often EACH move is looked at.
-  iterations: number;
-  // Only these legal moves; all of them by default.
-  moves?: readonly Move[];
-  explorationC?: number;
-  rewardKind?: RewardKind;
-  // Overrides `rewardKind`, as in ChooseMoveOptions.
-  reward?: RewardFn;
-  // Tiles of other hands that lie face up.
-  revealed?: readonly RevealedTile[];
+// A round in the search. Its `history` holds no moves, so what is asked of them afterwards is kept beside it.
+export type SearchState = GameState & {
+  // Who took the first trick that ended in the search.
+  firstWinner: Seat | -1;
+  // The tiles that took a trick.
+  winningTiles: number;
 };
 
-// How good every move is, not only the best. A search for the best move soon leaves the others
-// alone, so what it knows of them is too poor to compare. Here each move is looked at equally
-// often and in the very same deals, so a difference between two of them is not the luck of the deal.
-export function evaluateMoves(view: PlayerView, rng: Rng, options: EvaluateMovesOptions): MoveEvaluation[] {
-  const { iterations } = options;
-  if (!Number.isInteger(iterations) || iterations <= 0) {
-    throw new RangeError(`Iterations must be a positive integer: ${iterations}`);
-  }
-  const explorationC = options.explorationC ?? UCB_C;
-  const seat = currentTrickSeat(view.trick);
-  if (seat !== view.seat) {
-    throw new Error(`Moves can only be evaluated for seat ${view.seat}, current seat is ${seat}.`);
-  }
+// Who plays where the tree ends.
+export type PlayOn = (state: GameState, rng: Rng) => Move;
 
-  const determinize = buildDeterminizer(view, inferConstraints(view, options.revealed));
-  const rewardFn = resolveRewardFn(options.reward, options.rewardKind);
-  const root: Node = { children: new Map() };
-  for (const move of options.moves ?? legalMoves(view.hand, view.trick)) {
-    root.children.set(moveKey(move), newChild(move));
-  }
-  const reward = new Float64Array(4);
-  const path: Child[] = [];
+// One tree that rounds are played out in, from wherever each begins: it learns from every one of them
+// and plays the next ones better. For who wants to know what a position is worth, not only what to play.
+export class PlayoutTree {
+  private readonly root: Node = { children: new Map() };
+  private readonly path: Child[] = [];
+  private readonly reward = new Float64Array(4);
 
-  for (let iteration = 0; iteration < iterations; iteration += 1) {
-    const hands = determinize(rng);
-    for (const child of root.children.values()) {
-      const state = buildSearchState(view, hands);
-      stepForward(state, child.move);
-      child.node ??= { children: new Map() };
-      path.length = 0;
-      path.push(child);
-      descend(child.node, state, path, explorationC);
-      rollout(state, rng);
-      backpropagate(state, path, reward, rewardFn);
-    }
-  }
+  constructor(private readonly rng: Rng, private readonly rewardFn: RewardFn, private readonly playOn?: PlayOn) {}
 
-  return buildStats(root, iterations, seat).evaluations;
+  // Plays `state` to its end, in place.
+  play(state: SearchState, explorationC = UCB_C): void {
+    this.path.length = 0;
+    descend(this.root, state, this.path, explorationC);
+    rollout(state, this.rng, this.playOn);
+    backpropagate(state, this.path, this.reward, this.rewardFn);
+  }
 }
 
 // One ISMCTS iteration: determinize, descend the tree under that determinization, roll out,
@@ -346,7 +322,7 @@ export function aggregateBestMove(evaluationsList: MoveEvaluation[][]): Move {
   return best.move;
 }
 
-function descend(root: Node, state: GameState, path: Child[], explorationC: number): void {
+function descend(root: Node, state: SearchState, path: Child[], explorationC: number): void {
   let node = root;
 
   while (state.phase === "PLAYING") {
@@ -398,9 +374,9 @@ function descend(root: Node, state: GameState, path: Child[], explorationC: numb
   }
 }
 
-function rollout(state: GameState, rng: Rng): void {
+function rollout(state: SearchState, rng: Rng, playOn: PlayOn = chooseRolloutMove): void {
   while (state.phase === "PLAYING") {
-    stepForward(state, chooseRolloutMove(state, rng));
+    stepForward(state, playOn(state, rng));
   }
 }
 
@@ -489,7 +465,7 @@ function buildStats(root: Node, iterations: number, seat: Seat): MoveStats {
   return { iterations, evaluations };
 }
 
-function buildSearchState(view: PlayerView, hands: SeatTuple<number>): GameState {
+export function buildSearchState(view: PlayerView, hands: SeatTuple<number>): SearchState {
   return {
     hands: [hands[0], hands[1], hands[2], hands[3]],
     bids: [view.bids[0], view.bids[1], view.bids[2], view.bids[3]],
@@ -497,7 +473,9 @@ function buildSearchState(view: PlayerView, hands: SeatTuple<number>): GameState
     firstSeat: view.firstSeat,
     trick: cloneTrick(view.trick),
     history: makeHistoryWithLength(view.history.length),
-    phase: "PLAYING"
+    phase: "PLAYING",
+    firstWinner: -1,
+    winningTiles: 0
   };
 }
 
@@ -518,7 +496,7 @@ function makeHistoryWithLength(length: number): GameState["history"] {
 // and no re-validation (selection/rollout moves are legal by construction). All rule
 // decisions still come from the engine (appendTrickMove, trickWinner) so no rule logic
 // is duplicated (plan §7).
-function stepForward(state: GameState, move: Move): void {
+export function stepForward(state: SearchState, move: Move): void {
   const seat = currentTrickSeat(state.trick);
   state.hands[seat] &= ~tileBit(move.tile);
   const nextTrick = appendTrickMove(state.trick, seat, move);
@@ -526,6 +504,10 @@ function stepForward(state: GameState, move: Move): void {
 
   if (nextTrick.plays.length === 4) {
     const winner = trickWinner(nextTrick);
+    if (state.firstWinner === -1) {
+      state.firstWinner = winner;
+    }
+    state.winningTiles |= tileBit((nextTrick.plays[(winner - nextTrick.leader) & 3] as TrickState["plays"][number]).move.tile);
     state.taken[winner] += 1;
     state.trick = createEmptyTrick(winner);
     if (state.history.length === 28) {
