@@ -68,7 +68,7 @@ async function playOneTrick(page: Page): Promise<void> {
 async function signIn(page: Page, sound: string): Promise<void> {
   const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", "content-type": "application/json" };
   const answers: Readonly<Record<string, unknown>> = {
-    "/auth/me": { user: { id: "sounds-e2e", username: "Marta", avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language: "en" },
+    "/auth/me": { user: { id: "sounds-e2e", publicKey: "x", username: "Marta", avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language: "en" },
     "/store/owned": { owned: [sound] },
     "/store/loadout": { loadout: { sound }, public: {}, saved: true }
   };

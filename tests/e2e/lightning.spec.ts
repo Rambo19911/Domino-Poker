@@ -450,7 +450,7 @@ test.describe("against the computer", () => {
     await page.setViewportSize(size);
     await page.addInitScript((key) => localStorage.setItem(key, "lightning-e2e"), TOKEN_KEY);
     const answers: Readonly<Record<string, unknown>> = {
-      "/auth/me": { user: { id: "lightning-e2e", username: "Marta", avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language },
+      "/auth/me": { user: { id: "lightning-e2e", publicKey: "x", username: "Marta", avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language },
       "/store/owned": { owned },
       "/store/loadout": { loadout: {}, public: {}, saved: true }
     };

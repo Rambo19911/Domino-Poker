@@ -66,7 +66,7 @@ test("single player: a round's result and the game's", async ({ page }) => {
   await page.setViewportSize(FIRST);
   // A game against the bosses has the tallest rows, and this one is a round long.
   const answers: Readonly<Record<string, unknown>> = {
-    "/auth/me": { user: { id: "result-e2e", username: LONG_NAME, avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language: "en" },
+    "/auth/me": { user: { id: "result-e2e", publicKey: "x", username: LONG_NAME, avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language: "en" },
     "/weekly/tasks": weeklyTasks({ boss30: { exactRounds: 1 } })
   };
   await page.addInitScript(() => localStorage.setItem("domino-poker-auth-token", "result-e2e-token"));

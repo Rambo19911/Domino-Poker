@@ -527,7 +527,7 @@ test.describe("pictures of the tables", () => {
     test(`Domino Poker against bots (${width}px)`, async ({ page }) => {
       await prepare(page);
       const answers: Readonly<Record<string, unknown>> = {
-        "/auth/me": { user: { id: "table-e2e", username: "Marta", avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language },
+        "/auth/me": { user: { id: "table-e2e", publicKey: "x", username: "Marta", avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language },
         "/store/owned": { owned: ["mat.walnut"] },
         "/store/loadout": { loadout: { material: "mat.walnut" }, public: { vault: MIXED, material: "mat.walnut" }, saved: true }
       };

@@ -41,7 +41,7 @@ async function openLobby(page: Page, size: (typeof SIZES)[number], theme: string
           status: 200,
           headers: { ...CORS, "content-type": "application/json" },
           body: JSON.stringify({
-            user: { id: "profile-e2e", username: "cup_phone", avatar: "avatar-01" },
+            user: { id: "profile-e2e", publicKey: "x", username: "cup_phone", avatar: "avatar-01" },
             stats: { ...stats, gamesPlayed: stats.wins + stats.losses },
             rankBadge: null,
             balance: 20_000,

@@ -233,7 +233,7 @@ for (const size of [COMPUTERS[0], COMPUTERS[1], PHONES[0], PHONES[1]]) {
     test.setTimeout(90_000);
     const look = { material: "mat.marble" };
     const answers: Readonly<Record<string, unknown>> = {
-      "/auth/me": { user: { id: "table-e2e", username: "Marta", avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language: "en" },
+      "/auth/me": { user: { id: "table-e2e", publicKey: "x", username: "Marta", avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language: "en" },
       "/store/owned": { owned: ["mat.marble"] },
       "/store/loadout": { loadout: look, public: look, saved: true }
     };

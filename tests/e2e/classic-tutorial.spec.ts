@@ -211,7 +211,7 @@ async function signIn(page: Page, games: number, answer: Promise<void> = Promise
         return route.fulfill({
           status: 200,
           headers: json,
-          body: JSON.stringify({ user: { id: "tutorial-e2e", username: "Marta", avatar: "avatar-01" }, stats: { wins: 0, losses: 0, gamesPlayed: 0 }, rankBadge: null, balance: 1_000, language: "en" })
+          body: JSON.stringify({ user: { id: "tutorial-e2e", publicKey: "x", username: "Marta", avatar: "avatar-01" }, stats: { wins: 0, losses: 0, gamesPlayed: 0 }, rankBadge: null, balance: 1_000, language: "en" })
         });
       }
       if (path === "/classic/stats/me") {

@@ -129,7 +129,7 @@ export async function mockUpdate(page: Page, setup: { readonly place?: Place; re
       if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
       if (path === "/auth/me" && setup.signedIn) {
         return json(200, {
-          user: { id: "update-e2e", username: "Marta", avatar: "avatar-01" },
+          user: { id: "update-e2e", publicKey: "x", username: "Marta", avatar: "avatar-01" },
           stats: { wins: 34, losses: 51, gamesPlayed: 85 },
           rankBadge: null,
           balance: 20_000,

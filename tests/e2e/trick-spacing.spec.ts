@@ -98,7 +98,7 @@ async function signInAs(page: Page, username: string): Promise<void> {
           "access-control-allow-headers": "authorization, content-type",
           "access-control-allow-methods": "GET, PATCH, OPTIONS"
         },
-        body: JSON.stringify({ user: { id: "trick-e2e", username, avatar: "avatar-01" }, stats: null, rankBadge: null, balance: 0 })
+        body: JSON.stringify({ user: { id: "trick-e2e", publicKey: "x", username, avatar: "avatar-01" }, stats: null, rankBadge: null, balance: 0 })
       })
   );
 }

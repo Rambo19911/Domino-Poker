@@ -18,7 +18,7 @@ const CORS = {
 async function openLobby(page: Page, plate: string): Promise<void> {
   const look = { plate };
   const answers: Readonly<Record<string, unknown>> = {
-    "/auth/me": { user: { id: "plates-e2e", username: "Long_Name_Of_20_Char", avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language: "en" },
+    "/auth/me": { user: { id: "plates-e2e", publicKey: "x", username: "Long_Name_Of_20_Char", avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language: "en" },
     "/store/owned": { owned: [plate] },
     "/store/loadout": { loadout: look, public: look, saved: true }
   };

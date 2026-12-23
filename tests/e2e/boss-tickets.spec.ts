@@ -50,7 +50,7 @@ const dialog = (page: Page): Locator => page.getByRole("dialog");
 function answerOf(account: Account | null, method: string, path: string, body: { readonly tier: BossTicketTier; readonly uuid: string; readonly placement: number }): { readonly status: number; readonly json: unknown } {
   if (account === null) return path === "/sp/boss-ticket" ? { status: 401, json: { error: "unauthorized" } } : { status: 404, json: { error: "not_found" } };
   const plain: Readonly<Record<string, unknown>> = {
-    "/auth/me": { user: { id: "tickets-e2e", username: "Marta", avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: account.balance, language: account.language },
+    "/auth/me": { user: { id: "tickets-e2e", publicKey: "x", username: "Marta", avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: account.balance, language: account.language },
     "/weekly/tasks": weeklyTasks({}),
     "/profile/me": { publicStats: true, showcase: null, earned: account.points > 0 ? ["trophy.boss-slayer"] : [] },
     "/sp/boss-ticket": { open: account.open, points: account.points }

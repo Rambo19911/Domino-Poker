@@ -49,7 +49,7 @@ async function openStore(page: Page, size: Size, language: Language, now: number
   await page.addInitScript(() => localStorage.setItem("domino-poker-auth-token", "seasons-e2e-token"));
   const { id: season, endsAt: seasonEndsAt } = seasonAt(now);
   const answers: Readonly<Record<string, unknown>> = {
-    "/auth/me": { user: { id: "seasons-e2e", username: "shopper", avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 12_345_678, language },
+    "/auth/me": { user: { id: "seasons-e2e", publicKey: "x", username: "shopper", avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 12_345_678, language },
     "/store/owned": { owned, season, seasonEndsAt, serverNow: now },
     "/store/loadout": { loadout, public: loadout, saved: true }
   };

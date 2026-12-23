@@ -105,7 +105,7 @@ function answerOf(request: Request, account: Account, language: string): unknown
   switch (asked) {
     case "GET /auth/me":
       return {
-        user: { id: "shop-e2e", username: account.username ?? "shopper", avatar: "avatar-01" },
+        user: { id: "shop-e2e", publicKey: "x", username: account.username ?? "shopper", avatar: "avatar-01" },
         stats: { wins: 3, losses: 1, gamesPlayed: 4 },
         rankBadge: null,
         balance: account.balance,

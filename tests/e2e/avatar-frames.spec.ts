@@ -184,7 +184,7 @@ async function openRoom(page: Page, size: Size, language: string): Promise<Room>
 type Answers = Readonly<Record<string, unknown>>;
 
 const accountOf = (language: string, rankBadge: string | null) => ({
-  user: { id: "frames-e2e", username: "Long_Name_Of_20_Char", avatar: "avatar-01" },
+  user: { id: "frames-e2e", publicKey: "x", username: "Long_Name_Of_20_Char", avatar: "avatar-01" },
   stats: { wins: 30, losses: 1, gamesPlayed: 31 },
   rankBadge,
   balance: 500,

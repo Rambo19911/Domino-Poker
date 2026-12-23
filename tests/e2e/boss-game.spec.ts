@@ -29,7 +29,7 @@ const arena = (page: Page): Locator => page.getByRole("region", { name: "Boss Ar
 async function openArena(page: Page, size: Size, language: Locale = "en", username = "Marta"): Promise<void> {
   await page.setViewportSize(size);
   const answers: Readonly<Record<string, unknown>> = {
-    "/auth/me": { user: { id: "boss-e2e", username, avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language },
+    "/auth/me": { user: { id: "boss-e2e", publicKey: "x", username, avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language },
     "/weekly/tasks": weeklyTasks({ boss30: { exactRounds: 1 } })
   };
   await page.addInitScript((code) => {
