@@ -715,7 +715,7 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 }
 
 /* The button that bought says so in its own place, then fades (ItemOffer.tsx has how long). */
-.shopItemButtons .shopBought {
+.shopItemButtons :is(.shopBought, .shopBought:hover:not(:disabled)) {
   border-color: transparent;
   background: rgb(var(--success-rgb) / 0.14);
   color: color-mix(in srgb, var(--success) 55%, white);

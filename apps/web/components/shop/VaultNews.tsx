@@ -28,7 +28,7 @@ export function VaultNews({ locale, before, owned, onGo }: {
       {REWARDS.filter(({ id }) => owned.includes(id) && !before.includes(id)).map((reward) => {
         const section = sectionLabel(reward.kind);
         return section === undefined ? null : (
-          <Button key={reward.id} onClick={() => onGo(reward)}>
+          <Button key={reward.id} variant="secondary" size="sm" onClick={() => onGo(reward)}>
             {text(section)}
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="m9 5 7 7-7 7" />

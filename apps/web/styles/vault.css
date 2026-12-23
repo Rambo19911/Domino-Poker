@@ -76,7 +76,7 @@
   padding-bottom: 12px;
 }
 
-/* A set is complete: said by the button that completed it until the player goes on, with the way to what the set gives. */
+/* A set is complete: said over the button that completed it until the player goes on, with the way to what the set gives. */
 .vaultNews {
   display: grid;
   gap: 8px;
@@ -86,6 +86,11 @@
 
 .vaultNews:empty {
   display: none;
+}
+
+/* The button stays at the panel's foot. */
+.vaultNews:empty + * {
+  margin-top: auto;
 }
 
 .vaultNews p {

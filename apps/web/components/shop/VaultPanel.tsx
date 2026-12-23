@@ -66,8 +66,8 @@ export function VaultPanel({ tile, name, rank, vault, lit, next, bought, news, o
       <p className="shopItemAbout">
         {finished ? text("vaultFinished", { level: nameIn(vault) }) : `${nameIn(vault)} → ${nameIn(next.vault)}`}
       </p>
-      {offered === null ? null : <ItemOffer {...offer} kind="vault_tier" item={offered.item} state={offered.state} bought={bought !== null} first={null} />}
       <div className="vaultNews" role="status">{news}</div>
+      {offered === null ? null : <ItemOffer {...offer} kind="vault_tier" item={offered.item} state={offered.state} bought={bought !== null} first={null} />}
     </>
   );
 }
