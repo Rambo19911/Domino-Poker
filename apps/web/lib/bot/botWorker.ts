@@ -11,7 +11,7 @@
 import { mulberry32 } from "@domino-poker/engine";
 import type { Move, PlayerView, Seat } from "@domino-poker/engine";
 import { adviseMove, chooseInclusionBid, createBehaviorReward, IsmctsSearcher } from "@domino-poker/ai";
-import type { BotObjective, RevealedTile, SeatBehavior } from "@domino-poker/ai";
+import type { BotObjective, RevealedTile } from "@domino-poker/ai";
 
 type BidRequest = {
   readonly id: number;
@@ -46,8 +46,6 @@ type AdviceRequest = {
   readonly view: PlayerView;
   readonly moveIterations: number;
   readonly seed: number;
-  /** By the seat: who hunts the player. */
-  readonly behaviors: readonly SeatBehavior[];
   readonly revealed: readonly RevealedTile[];
 };
 
@@ -70,8 +68,8 @@ ctx.onmessage = (event: MessageEvent<WorkerRequest>) => {
     }
 
     if (request.kind === "advice") {
-      const { view, moveIterations: iterations, behaviors, revealed } = request;
-      ctx.postMessage({ id: request.id, move: adviseMove(view, mulberry32(request.seed), { iterations, behaviors, revealed }) });
+      const { view, moveIterations: iterations, revealed } = request;
+      ctx.postMessage({ id: request.id, move: adviseMove(view, mulberry32(request.seed), { iterations, revealed }) });
       return;
     }
 

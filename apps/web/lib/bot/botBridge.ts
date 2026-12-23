@@ -162,7 +162,6 @@ type BotWorkerRequest =
       view: PlayerView;
       moveIterations: number;
       seed: number;
-      behaviors: readonly (WorkerMoveBehavior | undefined)[];
       revealed: readonly { seat: Seat; tile: number }[];
     };
 
@@ -233,31 +232,21 @@ export async function decideMove(
 
 /**
  * What The Sage advises the player whose view it is, in every kind of game. `revealed`: tiles of
- * the others that lie face up. `behaviors`, by the seat: who hunts the player.
+ * the others that lie face up.
  */
-export async function decideAdvice(
-  view: PlayerView,
-  revealed: readonly RevealedTile[],
-  behaviors: readonly (WorkerMoveBehavior | undefined)[] = []
-): Promise<BotMove> {
+export async function decideAdvice(view: PlayerView, revealed: readonly RevealedTile[]): Promise<BotMove> {
   return toBotTile(
     await requestFromWorker({
       kind: "advice",
       view,
       moveIterations: BOT_DIFFICULTIES.epic.moveIterations,
       seed: seedFor(view),
-      behaviors,
       revealed: revealed.map(({ seat, tile }) => ({ seat, tile: toTileIndex(tile) }))
     })
   );
 }
 
-/** The same in a game against the computer, whose bots may be bosses. */
-export async function decideHint(
-  state: GameState,
-  seat: number,
-  revealed: readonly RevealedTile[],
-  behaviors?: readonly BotBehaviorChoice[]
-): Promise<BotMove> {
-  return decideAdvice(buildPlayerView(state, seat), revealed, behaviors?.map((choice) => resolveWorkerBehavior(state, choice)));
+/** The same in a game against the computer. */
+export async function decideHint(state: GameState, seat: number, revealed: readonly RevealedTile[]): Promise<BotMove> {
+  return decideAdvice(buildPlayerView(state, seat), revealed);
 }

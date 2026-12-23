@@ -6,7 +6,6 @@
 
 import type { GameState, Move, PlayerView, Rng, Seat, SeatTuple } from "@domino-poker/engine";
 import { score, tileBit } from "@domino-poker/engine";
-import { createBehaviorReward, type BotBehaviorConfig } from "./behavior.js";
 import { sampleDeal } from "./dealer.js";
 import { inferConstraints, type RevealedTile } from "./inference.js";
 import { chooseMove, seatInclusionReward, type Determinizer, type RewardFn } from "./ismcts.js";
@@ -15,43 +14,30 @@ import { estimateExpectedTricks } from "./rollout.js";
 
 const SEATS: readonly Seat[] = [0, 1, 2, 3];
 
-// Whom a bot hunts and how; `undefined`: it plays for its own bid.
-export type SeatBehavior = Omit<BotBehaviorConfig, "botSeat"> | undefined;
-
 export type AdviceOptions = {
   iterations: number;
-  // By the seat; the player's own is not read.
-  behaviors?: readonly SeatBehavior[];
   // Tiles of other hands that lie face up.
   revealed?: readonly RevealedTile[];
 };
 
-export function adviseMove(view: PlayerView, rng: Rng, { iterations, behaviors, revealed }: AdviceOptions): Move {
+export function adviseMove(view: PlayerView, rng: Rng, { iterations, revealed }: AdviceOptions): Move {
   return chooseMove(view, rng, {
     iterations,
-    reward: createAdviceReward(view, behaviors),
+    reward: createAdviceReward(view),
     determinizer: dealsLikeTheBids(view, rng, revealed)
   }).move;
 }
 
 // What the round brings: for the player, their points beside the mean of the others, so that a
-// trick that spoils somebody's bid counts too; for each of the others, what that one plays for.
-export function createAdviceReward(view: PlayerView, behaviors: readonly SeatBehavior[] = []): RewardFn {
+// trick that spoils somebody's bid counts too. The others are taken to play for their bids, the
+// bosses that hunt the player as well: to tell the search of those was measured and gained nothing.
+export function createAdviceReward(view: PlayerView): RewardFn {
   const player = view.seat;
   const unit = STAKE_SHARE * stake(view);
-  const hunters = SEATS.flatMap((botSeat) => {
-    const behavior = behaviors[botSeat];
-    return botSeat === player || behavior === undefined ? [] : [{ botSeat, reward: createBehaviorReward({ ...behavior, botSeat }) }];
-  });
-  const scratch = new Float64Array(4);
 
   return (state, out) => {
     for (const seat of SEATS) {
       out[seat] = seatInclusionReward(state.taken[seat], state.bids[seat]);
-    }
-    for (const { botSeat, reward } of hunters) {
-      reward(state, scratch);
-      out[botSeat] = scratch[botSeat] as number;
     }
     out[player] = pointsAhead(state, player) / unit;
   };

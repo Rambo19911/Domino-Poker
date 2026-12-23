@@ -1,5 +1,5 @@
-import { adviseMove, createAdviceReward, createBehaviorReward, dealsLikeTheBids, seatInclusionReward } from "@domino-poker/ai";
-import { createGameState, getTile, mulberry32, popcount, tileBit, tileIndex, tileMask, TRUMP_MASK, type PlayerView } from "@domino-poker/engine";
+import { adviseMove, dealsLikeTheBids } from "@domino-poker/ai";
+import { getTile, mulberry32, popcount, tileBit, tileIndex, TRUMP_MASK, type PlayerView } from "@domino-poker/engine";
 import { describe, expect, it } from "vitest";
 
 import { viewOf } from "../../lib/review/reviewEngine";
@@ -58,15 +58,5 @@ describe("what The Sage reckons with", () => {
     const tile = tileIndex(0, 0);
     const deal = dealsLikeTheBids(view, rng, [{ seat: 2, tile }]);
     for (let nth = 0; nth < 100; nth += 1) expect(deal(rng)[2] & tileBit(tile)).not.toBe(0);
-  });
-
-  it("who hunts the player is taken to do so, and the others to play for their bids", () => {
-    const hunter = { objective: "denyHuman", targetSeat: 0 } as const;
-    const hands = [0, 7, 14, 21].map((first) => tileMask([0, 1, 2, 3, 4, 5, 6].map((nth) => first + nth))) as [number, number, number, number];
-    const end = { ...createGameState(hands, 0), bids: view.bids, taken: [0, 3, 3, 1] as [number, number, number, number] };
-    const [told, hunting] = [new Float64Array(4), new Float64Array(4)];
-    createAdviceReward(view, [undefined, undefined, hunter])(end, told);
-    createBehaviorReward({ ...hunter, botSeat: 2 })(end, hunting);
-    expect([...told].slice(1)).toEqual([seatInclusionReward(3, 5), hunting[2], seatInclusionReward(1, 1)]);
   });
 });

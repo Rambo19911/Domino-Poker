@@ -2,7 +2,6 @@ import { createNewGame, makeBid, type GameState } from "@domino-poker/core";
 import { legalMoves, mulberry32, tileIndex, type Move, type PlayerView } from "@domino-poker/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { bossBehaviors } from "../../lib/boss/bosses";
 import { buildPlayerView, decideAdvice, decideHint, decideMove } from "../../lib/bot/botBridge";
 
 type Asked = { readonly id: number; readonly kind: string; readonly view: PlayerView } & Record<string, unknown>;
@@ -33,23 +32,21 @@ describe("what The Sage is told", () => {
   const game = playing();
   const seat = game.currentPlayerIndex;
 
-  it("knows which bosses hunt the player, and the tiles that lie face up", async () => {
+  it("knows the table as the player sees it, with the tiles that lie face up", async () => {
     const tile = { side1: 0, side2: 6 };
-    await decideHint(game, seat, [{ seat: 2, tile }], bossBehaviors({ kind: "weekly" }));
+    await decideHint(game, seat, [{ seat: 2, tile }]);
     expect(asked[0]).toMatchObject({
       kind: "advice",
       view: buildPlayerView(game, seat),
-      behaviors: [undefined, undefined, { objective: "denyHuman", targetSeat: 0 }, { objective: "aggressiveVsHuman", targetSeat: 0 }],
       revealed: [{ seat: 2, tile: tileIndex(0, 6) }]
     });
   });
 
-  it("thinks as long in a game with other people, where nobody is known to hunt", async () => {
+  it("thinks the same in a game with other people", async () => {
     await decideHint(game, seat, []);
     await decideAdvice(buildPlayerView(game, seat), []);
     const [alone, together] = asked.map(({ id: _id, ...request }) => request);
     expect(together).toEqual(alone);
-    expect(together).toMatchObject({ behaviors: [] });
   });
 
   it("is asked in a way of its own: a bot's move is asked for as ever", async () => {

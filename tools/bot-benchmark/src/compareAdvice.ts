@@ -2,7 +2,7 @@ import { availableParallelism } from "node:os";
 import process from "node:process";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 
-import { adviseMove, chooseInclusionBid, createBehaviorReward, IsmctsSearcher, type SeatBehavior } from "@domino-poker/ai";
+import { adviseMove, chooseInclusionBid, createBehaviorReward, IsmctsSearcher, type BotBehaviorConfig } from "@domino-poker/ai";
 import {
   applyBid,
   applyMove,
@@ -30,16 +30,16 @@ import {
  *   node tools/bot-benchmark/dist/compareAdvice.js                                      # some minutes
  *   node tools/bot-benchmark/dist/compareAdvice.js --advice=50000 --opponents=8000      # as in the game: an hour's work
  * `--rounds`, `--seed`, `--jobs` (processors), `--bids` (samples a bid),
- * `--tables=bots,bosses,raiders`, `--bid=own,zero` and `--ways=old,blind,new` choose what is played.
+ * `--tables=bots,bosses,raiders`, `--bid=own,zero` and `--ways=old,new` choose what is played.
  */
 
 /**
  * `old`: the search of the bots, which plays to land the bid exactly, as The Sage did up to 8.8;
- * `blind`: the advice as it is, but not told who hunts the player;
  * `new`: the advice as it is.
  */
-type Way = "old" | "blind" | "new";
+type Way = "old" | "new";
 
+type SeatBehavior = Omit<BotBehaviorConfig, "botSeat"> | undefined;
 const WARDEN: SeatBehavior = { objective: "denyHuman", targetSeat: 0 };
 const RAIDER: SeatBehavior = { objective: "aggressiveVsHuman", targetSeat: 0 };
 /** By the seat, as in apps/web/lib/boss/bosses.ts: the weekly bosses, and those on an obsidian ticket. */
@@ -82,9 +82,9 @@ function botMove(view: PlayerView, iterations: number, behavior: SeatBehavior): 
   return searcher.bestMove();
 }
 
-function advised(way: Way, view: PlayerView, { advice, table }: Match): Move {
+function advised(way: Way, view: PlayerView, { advice }: Match): Move {
   if (way === "old") return botMove(view, advice, undefined);
-  return adviseMove(view, mulberry32(seedOf(view)), { iterations: advice, behaviors: way === "new" ? TABLES[table] : [] });
+  return adviseMove(view, mulberry32(seedOf(view)), { iterations: advice });
 }
 
 /** `null`: too much was bid. */

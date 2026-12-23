@@ -276,8 +276,8 @@ export function DominoPokerGame({
     setRecommendedMove(null);
   }, [decisionPoint]);
 
-  // A4: izmanto vienu padomu — meklēšana uz cilvēka PAŠA skata (visvairāk punktu pret pārējiem,
-  // zinot, kurš boss viņu medī) atgriež PILNU gājienu (kauliņš + pieteiktais pips), ko izgaismo. Aprēķins iet
+  // A4: izmanto vienu padomu — meklēšana uz cilvēka PAŠA skata (visvairāk punktu pret pārējiem)
+  // atgriež PILNU gājienu (kauliņš + pieteiktais pips), ko izgaismo. Aprēķins iet
   // worker-ī (async). Kvotu atskaita TIKAI pēc DERĪGA (legāla, ne-stale) rezultāta — stale/kļūda/
   // nelegāls netērē padomu.
   const useHint = useCallback(async () => {
@@ -292,7 +292,7 @@ export function DominoPokerGame({
     setHintComputing(true);
     let move: SimpleMove | null = null;
     try {
-      move = await decideHint(snapshot, HUMAN_SEAT, lightningRef.current?.revealed ?? [], behaviorsRef.current);
+      move = await decideHint(snapshot, HUMAN_SEAT, lightningRef.current?.revealed ?? []);
     } catch (error) {
       console.error("SupportHuman hint failed.", error);
     }
