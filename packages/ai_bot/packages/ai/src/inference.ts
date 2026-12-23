@@ -15,7 +15,13 @@ export type Constraints = {
   playedMask: number;
 };
 
-export function inferConstraints(view: PlayerView): Constraints {
+// A tile that lies face up in a player's hand.
+export type RevealedTile = {
+  seat: Seat;
+  tile: number;
+};
+
+export function inferConstraints(view: PlayerView, revealed: readonly RevealedTile[] = []): Constraints {
   const playedBySeat: SeatTuple<number> = [0, 0, 0, 0];
   let playedMask = 0;
   for (const event of view.history) {
@@ -46,6 +52,14 @@ export function inferConstraints(view: PlayerView): Constraints {
 
   for (const trick of groupHistoryByTrick(view.history)) {
     applyTrickObservations(constraints, trick);
+  }
+
+  for (const { seat: holder, tile } of revealed) {
+    for (let seat = 0; seat < 4; seat += 1) {
+      if (seat !== holder) {
+        constraints.possible[seat as Seat] &= ~tileBit(tile);
+      }
+    }
   }
 
   for (let seat = 0; seat < 4; seat += 1) {

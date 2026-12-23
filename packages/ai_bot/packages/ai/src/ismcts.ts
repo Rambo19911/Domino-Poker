@@ -1,4 +1,4 @@
-import type { GameState, Move, PlayerView, Rng, SeatTuple, TrickState } from "@domino-poker/engine";
+import type { GameState, Move, PlayerView, Rng, Seat, SeatTuple, TrickState } from "@domino-poker/engine";
 import {
   appendTrickMove,
   createEmptyTrick,
@@ -10,7 +10,7 @@ import {
   trickWinner
 } from "@domino-poker/engine";
 import { sampleDeal, sampleWeightedDeal, type WeightedBidder, type WeightModel } from "./dealer.js";
-import { inferConstraints, type Constraints } from "./inference.js";
+import { inferConstraints, type Constraints, type RevealedTile } from "./inference.js";
 import { chooseRolloutMove } from "./rollout.js";
 import { DEFAULT_PROFILE, type OpponentProfile } from "./profiling.js";
 
@@ -45,6 +45,7 @@ const REWARD_SPAN = 410;
 export type MoveEvaluation = {
   move: Move;
   visits: number;
+  // Mean reward of the seat that makes the move.
   reward: number;
 };
 
@@ -111,7 +112,60 @@ export function chooseMove(view: PlayerView, rng: Rng, options: ChooseMoveOption
     runIteration(root, determinize, view, rng, explorationC, reward, path, rewardFn);
   }
 
-  return { move: selectFinalMove(root), stats: buildStats(root, iterations) };
+  return { move: selectFinalMove(root), stats: buildStats(root, iterations, rootSeat) };
+}
+
+export type EvaluateMovesOptions = {
+  // How often EACH move is looked at.
+  iterations: number;
+  // Only these legal moves; all of them by default.
+  moves?: readonly Move[];
+  explorationC?: number;
+  rewardKind?: RewardKind;
+  // Overrides `rewardKind`, as in ChooseMoveOptions.
+  reward?: RewardFn;
+  // Tiles of other hands that lie face up.
+  revealed?: readonly RevealedTile[];
+};
+
+// How good every move is, not only the best. A search for the best move soon leaves the others
+// alone, so what it knows of them is too poor to compare. Here each move is looked at equally
+// often and in the very same deals, so a difference between two of them is not the luck of the deal.
+export function evaluateMoves(view: PlayerView, rng: Rng, options: EvaluateMovesOptions): MoveEvaluation[] {
+  const { iterations } = options;
+  if (!Number.isInteger(iterations) || iterations <= 0) {
+    throw new RangeError(`Iterations must be a positive integer: ${iterations}`);
+  }
+  const explorationC = options.explorationC ?? UCB_C;
+  const seat = currentTrickSeat(view.trick);
+  if (seat !== view.seat) {
+    throw new Error(`Moves can only be evaluated for seat ${view.seat}, current seat is ${seat}.`);
+  }
+
+  const determinize = buildDeterminizer(view, inferConstraints(view, options.revealed));
+  const rewardFn = resolveRewardFn(options.reward, options.rewardKind);
+  const root: Node = { children: new Map() };
+  for (const move of options.moves ?? legalMoves(view.hand, view.trick)) {
+    root.children.set(moveKey(move), newChild(move));
+  }
+  const reward = new Float64Array(4);
+  const path: Child[] = [];
+
+  for (let iteration = 0; iteration < iterations; iteration += 1) {
+    const hands = determinize(rng);
+    for (const child of root.children.values()) {
+      const state = buildSearchState(view, hands);
+      stepForward(state, child.move);
+      child.node ??= { children: new Map() };
+      path.length = 0;
+      path.push(child);
+      descend(child.node, state, path, explorationC);
+      rollout(state, rng);
+      backpropagate(state, path, reward, rewardFn);
+    }
+  }
+
+  return buildStats(root, iterations, seat).evaluations;
 }
 
 // One ISMCTS iteration: determinize, descend the tree under that determinization, roll out,
@@ -245,7 +299,10 @@ export class IsmctsSearcher {
 
   // Per-move visit counts at the current root, for cross-searcher aggregation.
   rootVisits(): MoveEvaluation[] {
-    return buildStats(this.root, this.iterationsRun).evaluations;
+    if (this.view === null) {
+      return [];
+    }
+    return buildStats(this.root, this.iterationsRun, currentTrickSeat(this.view.trick)).evaluations;
   }
 
   // Most-visited move at the current root; falls back to a legal move if no iterations ran.
@@ -303,7 +360,7 @@ function descend(root: Node, state: GameState, path: Child[], explorationC: numb
       const key = moveKey(move);
       let child = node.children.get(key);
       if (child === undefined) {
-        child = { move: cloneMove(move), visits: 0, avail: 0, reward: new Float64Array(4), node: null };
+        child = newChild(move);
         node.children.set(key, child);
       }
       child.avail += 1;
@@ -419,13 +476,14 @@ function selectFinalMove(root: Node): Move {
   return best.move;
 }
 
-function buildStats(root: Node, iterations: number): MoveStats {
+// `seat`: the one that moves at the root, whose gain a move is judged by.
+function buildStats(root: Node, iterations: number, seat: Seat): MoveStats {
   const evaluations: MoveEvaluation[] = [];
   for (const child of root.children.values()) {
     evaluations.push({
       move: child.move,
       visits: child.visits,
-      reward: child.visits > 0 ? (child.reward[0] as number) / child.visits : 0
+      reward: child.visits > 0 ? (child.reward[seat] as number) / child.visits : 0
     });
   }
   return { iterations, evaluations };
@@ -489,6 +547,10 @@ function cloneTrick(trick: TrickState): TrickState {
     anyTrumpPlayed: trick.anyTrumpPlayed,
     isEmpty: trick.isEmpty
   };
+}
+
+function newChild(move: Move): Child {
+  return { move: cloneMove(move), visits: 0, avail: 0, reward: new Float64Array(4), node: null };
 }
 
 function cloneMove(move: Move): Move {
