@@ -17,7 +17,7 @@ import type { CupTableApi } from "../../../lib/cup/table/useCupTable";
 import { cupTexts, type CupTexts } from "../../../lib/cup/texts";
 import type { UseCup } from "../../../lib/cup/useCup";
 import type { AppStrings, Locale } from "../../../lib/i18n";
-import { clockOf, playOf } from "../../../lib/mp/tablePlayers";
+import { clockOf, playOf, reactionSeats } from "../../../lib/mp/tablePlayers";
 import { useIsPhonePortrait } from "../../../lib/mobileStage";
 import { TileDown } from "../../../lib/slam/useLanding";
 import { tableEffects } from "../../../lib/tableEffects";
@@ -30,6 +30,8 @@ import { Presence } from "../../usePresence";
 import { EndWindow } from "../../mp/EndWindow";
 import { MpPlayStage } from "../../mp/MpPlayStage";
 import { PlayerWindows } from "../../profile/PlayerWindows";
+import { ReactionMenu } from "../../reactions/ReactionMenu";
+import { TableReactions } from "../../reactions/TableReactions";
 import { countdownClock } from "../../../lib/text/format";
 import { Countdown } from "../../Countdown";
 
@@ -136,6 +138,8 @@ function ShownTable({
         : null
   };
 
+  const clock = clockOf(table, labels);
+
   const outcome = screen.ending?.kind === "result" && model !== null ? outcomeOf(screen.ending.result, held, model, live, viewerId) : null;
   const prizes = model === null ? null : prizesOf(model);
   const rows =
@@ -234,55 +238,59 @@ function ShownTable({
 
   return (
     <main className="gameShell mpRoomBg cupTableShell" data-role={role}>
-      <PlayerWindows
-        labels={labels}
-        playClick={() => audio.play("uiClick")}
-        table={{ play: { ...playOf(table), over: screen.ending !== null }, clock: clockOf(table, labels) }}
-      >
-        <MpPlayStage
-          // Another table is not the next moment of this one.
-          key={tableName(view)}
-          audio={audio}
+      <TableReactions labels={labels} room={tableName(view)} on={played && screen.moment.kind !== "countdown"} seats={reactionSeats(table, labels)} line={api.reactions} clock={clock}>
+        <PlayerWindows
           labels={labels}
-          table={table}
-          live={api.link === "open"}
-          errorToast={screen.turnProblem === null ? null : turnProblemText(screen.turnProblem, t)}
-          stageOverlay={overlay}
-          showsWinner
-          infoPanelBelow={phone ? undefined : <div className="cupTableChatDock">{chat}</div>}
-          tableLogo={CUP_EMBLEM_SRC}
-          onSubmitBid={api.bid}
-          onSubmitMove={api.move}
-          onShowRules={() => setRules(true)}
-          onShowExit={askLeave}
+          playClick={() => audio.play("uiClick")}
+          table={{ play: { ...playOf(table), over: screen.ending !== null }, clock }}
         >
-          <EndWindow open={screen.ending !== null}>
-            {screen.ending !== null ? (
-              <CupTableEnd
-                ending={screen.ending}
-                outcome={outcome}
-                rows={rows}
-                winnerName={winnerName}
-                entryFee={model?.entryFee ?? 0}
-                backAt={screen.backAt}
-                nextTable={nextTableWaits(api.state)}
-                t={t}
-                f={f}
-                onBack={api.leave}
-              />
-            ) : null}
-          </EndWindow>
-        </MpPlayStage>
+          <MpPlayStage
+            // Another table is not the next moment of this one.
+            key={tableName(view)}
+            audio={audio}
+            labels={labels}
+            table={table}
+            live={api.link === "open"}
+            errorToast={screen.turnProblem === null ? null : turnProblemText(screen.turnProblem, t)}
+            stageOverlay={overlay}
+            reactionPlace="reactionsRight"
+            showsWinner
+            infoPanelBelow={phone ? undefined : <div className="cupTableChatDock">{chat}</div>}
+            tableLogo={CUP_EMBLEM_SRC}
+            onSubmitBid={api.bid}
+            onSubmitMove={api.move}
+            onShowRules={() => setRules(true)}
+            onShowExit={askLeave}
+          >
+            <EndWindow open={screen.ending !== null}>
+              {screen.ending !== null ? (
+                <CupTableEnd
+                  ending={screen.ending}
+                  outcome={outcome}
+                  rows={rows}
+                  winnerName={winnerName}
+                  entryFee={model?.entryFee ?? 0}
+                  backAt={screen.backAt}
+                  nextTable={nextTableWaits(api.state)}
+                  t={t}
+                  f={f}
+                  onBack={api.leave}
+                />
+              ) : null}
+            </EndWindow>
+          </MpPlayStage>
 
-        {phone && chatOpen ? (
-          <div className="cupTableChatSheet glass" role="dialog" aria-label={t("ttChat")}>
-            <button className="cupTableChatClose" type="button" aria-label={labels.close} onClick={() => showChat(false)}>
-              ×
-            </button>
-            {chat}
-          </div>
-        ) : null}
-      </PlayerWindows>
+          {phone && chatOpen ? (
+            <div className="cupTableChatSheet glass" role="dialog" aria-label={t("ttChat")}>
+              <button className="cupTableChatClose" type="button" aria-label={labels.close} onClick={() => showChat(false)}>
+                ×
+              </button>
+              {chat}
+            </div>
+          ) : null}
+        </PlayerWindows>
+        <ReactionMenu />
+      </TableReactions>
 
       <Presence open={confirmLeave && screen.ending === null}>
         <Dialog ariaLabelledBy="cup-table-leave-title" className="alertDialog" onEscape={() => setConfirmLeave(false)}>

@@ -79,6 +79,7 @@ export const hu = {
   uniformTiles: "Minden kő egységes megjelenítése",
   tableEffects: "Asztali effektek",
   screenShake: "Képernyőrázkódás",
+  stickersAndGifts: "Matricák és ajándékok",
 
   forge: "Kovácsolás · {price}",
   vaultStandard: "Alap",
@@ -195,5 +196,17 @@ export const hu = {
   reviewLong: "Ez a játszma {rounds} körös. Eltarthat néhány percig.",
   reviewClean: "Hibátlan játszma. The Sage nem talált nagyobb hibát.",
   reviewGone: "Ez a játszma már nincs elmentve.",
-  reviewExample: "Példa. A saját játszmáid elemzéséhez vedd meg: {item}."
+  reviewExample: "Példa. A saját játszmáid elemzéséhez vedd meg: {item}.",
+
+  reactions: "Reakciók",
+  reactionsHide: "Összes elrejtése",
+  reactionsHidden: "A matricák és ajándékok el vannak rejtve. Kapcsold ki ezt, hogy reagálhass.",
+  reactionsMore: "Szerezz többet a Boltban",
+  reactionsWait: "Várj {seconds} mp-et",
+  reactionsWhere: "Vedd meg a Boltban, a lobbiban.",
+  reactionNotOwned: "Ez a matrica még nincs meg. A csomagját a Boltban találod, a lobbiban.",
+  reactionNotNow: "Csak játék közben reagálhatsz.",
+  mutePlayer: "Némítás",
+  unmutePlayer: "Némítás feloldása",
+  mutedNote: "Nem látod ennek a játékosnak a matricáit és ajándékait. Erről nem kap értesítést."
 } as const satisfies ShopMessages;

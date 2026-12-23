@@ -79,6 +79,7 @@ export const uk = {
   uniformTiles: "Однаковий вигляд усіх кісток",
   tableEffects: "Ефекти столу",
   screenShake: "Тремтіння екрана",
+  stickersAndGifts: "Наліпки та подарунки",
 
   forge: "Викувати · {price}",
   vaultStandard: "Стандарт",
@@ -195,5 +196,17 @@ export const uk = {
   reviewLong: "Раундів у цій партії: {rounds}. Це може тривати кілька хвилин.",
   reviewClean: "Чиста партія. The Sage не знайшов серйозних помилок.",
   reviewGone: "Ця партія більше не зберігається.",
-  reviewExample: "Приклад. Купіть {item}, щоб аналізувати власні партії."
+  reviewExample: "Приклад. Купіть {item}, щоб аналізувати власні партії.",
+
+  reactions: "Реакції",
+  reactionsHide: "Приховати все",
+  reactionsHidden: "Наліпки та подарунки приховано. Вимкніть перемикач, щоб надсилати реакції.",
+  reactionsMore: "Більше наліпок у Магазині",
+  reactionsWait: "Зачекайте {seconds} с",
+  reactionsWhere: "Купіть набір у Магазині в лобі.",
+  reactionNotOwned: "У вас ще немає цієї наліпки. Набір є в Магазині, у лобі.",
+  reactionNotNow: "Надсилати реакції можна лише під час гри.",
+  mutePlayer: "Ігнорувати",
+  unmutePlayer: "Не ігнорувати",
+  mutedNote: "Ви не бачите наліпок і подарунків цього гравця. Йому про це не повідомляють."
 } as const satisfies ShopMessages;

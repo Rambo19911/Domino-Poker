@@ -32,7 +32,7 @@ function apiOf(state: TableState): CupTableApi {
     state,
     screen: tableScreen(state, { cancelled: null, seatedAt: KEY }, 5_000),
     canGo: false,
-    notice: null,
+    notice: null, reactions: null,
     link: "open",
     open: noop,
     leave: noop,

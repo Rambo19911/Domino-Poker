@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { legalPlays, type End, type Tile } from "@domino-poker/core/classic";
 import { tileEquals } from "@domino-poker/core";
 
-import { clockOf, playOf } from "../../../lib/classic/players";
+import { clockOf, playOf, reactionSeats } from "../../../lib/classic/players";
 import type { ClassicLive } from "../../../lib/classic/rooms/classicLive";
 import { knownAt, resultShown, roomPayout, roomPlaces, roomScene, type RoomPayout, type SeatWords } from "../../../lib/classic/rooms/roomScene";
 import { roomScreen, type AfterResult, type LeaveKind, type RoomScreen, type SeatSlot } from "../../../lib/classic/rooms/roomScreen";
@@ -18,6 +18,7 @@ import type { TutorialPlayer } from "../../../lib/classic/tutorial/experience";
 import { useTutorial, type TableTutorial } from "../../../lib/classic/tutorial/useTutorial";
 import type { AppStrings, Locale } from "../../../lib/i18n";
 import type { LinkState } from "../../../lib/live/sharedConnection";
+import { CLASSIC_BUBBLES, classicPhoneBubbles } from "../../../lib/reactions/bubblePlaces";
 import { formatNumber } from "../../../lib/text/format";
 import { useHeldNote } from "../../../lib/update/useHeldStart";
 import { classicMoment, type TableMoment } from "../../../lib/audio/tableMoment";
@@ -33,6 +34,10 @@ import { Dialog } from "../../Dialog";
 import { FlockText } from "../../FlockText";
 import { EndWindow, VictoryFirst } from "../../mp/EndWindow";
 import { PlayerWindows } from "../../profile/PlayerWindows";
+import { ReactionBubbles } from "../../reactions/ReactionBubbles";
+import { ReactionButton } from "../../reactions/ReactionButton";
+import { ReactionMenu } from "../../reactions/ReactionMenu";
+import { TableReactions } from "../../reactions/TableReactions";
 import { TableChat } from "../../TableChat";
 import { ChatIcon } from "../../ui/ChatIcon";
 import { SlamEffect } from "../../SlamEffect";
@@ -102,6 +107,9 @@ export function ClassicRoomTable({
   useCountdownSound(moment, audio);
   useLeaveWarning(room.you !== null);
 
+  const reactions = useMemo(() => live.reactions(room.view.id), [live, room.view.id]);
+  const turnClock = clockOf(room, played);
+
   const leaveNow = () => {
     setLeaving(false);
     leaveRoom(room, live);
@@ -114,46 +122,52 @@ export function ClassicRoomTable({
   const chat = <RoomChat room={room} link={link} live={live} guest={guest} t={t} labels={labels} problem={chatProblem} draft={draft} onDraft={setDraft} />;
 
   return (
-    <PlayerWindows labels={labels} playClick={() => audio.play("uiClick")} table={{ play: playOf(room, played, now), clock: clockOf(room, played) }}>
-      <TableShell
-        viewport={viewport}
-        at={at}
-        label={t("tableLabel")}
-        room="mp"
-        exitLabel={exitWords(screen, room, t)}
-        onExit={askToLeave}
-        outside={
-          <>
-            <SlamEffect moment={moment} play={landing.play} live={link === "open"} onCue={landing.onCue} />
-            {phone && chatOpen ? <ChatSheet t={t} labels={labels} onClose={() => setChatOpen(false)} chat={chat} /> : null}
-            <Presence open={leaving}>
-              <LeaveDialog kind={screen.leave} fee={room.view.entryFee} t={t} onStay={() => setLeaving(false)} onLeave={leaveNow} />
-            </Presence>
-            <VictoryFirst victory={victory} winner={classicWinner(scene, roomPlaces(room))} labels={labels}>
-              <EndWindow open={scene !== null && resultShown(room, now)}>
-                {scene === null ? null : (
-                  <ResultDialog room={room} scene={scene} screen={screen} balance={guest ? null : balance} t={t} locale={locale} onPlayAgain={() => live.playAgain(room.view.id)} onLeave={leaveNow} />
-                )}
-              </EndWindow>
-            </VictoryFirst>
-            {children}
-          </>
-        }
-      >
-        {scene === null ? (
-          <SeatsStage room={room} screen={screen} at={at} phone={phone} t={t} live={live} />
-        ) : (
-          <MatchStage room={room} scene={scene} at={at} phone={phone} t={t} locale={locale} live={live} tutorial={tutorial} />
-        )}
-        {phone ? (
-          <ChatToggle at={at} open={chatOpen} t={t} onToggle={() => setChatOpen(!chatOpen)} />
-        ) : (
-          <div className="classicChatDock" style={box(chatDock(scene !== null))}>
-            {chat}
-          </div>
-        )}
-      </TableShell>
-    </PlayerWindows>
+    <TableReactions labels={labels} room={room.view.id} on={room.view.state === "PLAYING"} seats={reactionSeats(room, played)} line={reactions} clock={turnClock}>
+      <PlayerWindows labels={labels} playClick={() => audio.play("uiClick")} table={{ play: playOf(room, played, now), clock: turnClock }}>
+        <TableShell
+          viewport={viewport}
+          at={at}
+          label={t("tableLabel")}
+          room="mp"
+          exitLabel={exitWords(screen, room, t)}
+          onExit={askToLeave}
+          corner={<ReactionButton look="corner" nth={1} />}
+          outside={
+            <>
+              <ReactionMenu />
+              <SlamEffect moment={moment} play={landing.play} live={link === "open"} onCue={landing.onCue} />
+              {phone && chatOpen ? <ChatSheet t={t} labels={labels} onClose={() => setChatOpen(false)} chat={chat} /> : null}
+              <Presence open={leaving}>
+                <LeaveDialog kind={screen.leave} fee={room.view.entryFee} t={t} onStay={() => setLeaving(false)} onLeave={leaveNow} />
+              </Presence>
+              <VictoryFirst victory={victory} winner={classicWinner(scene, roomPlaces(room))} labels={labels}>
+                <EndWindow open={scene !== null && resultShown(room, now)}>
+                  {scene === null ? null : (
+                    <ResultDialog room={room} scene={scene} screen={screen} balance={guest ? null : balance} t={t} locale={locale} onPlayAgain={() => live.playAgain(room.view.id)} onLeave={leaveNow} />
+                  )}
+                </EndWindow>
+              </VictoryFirst>
+              {children}
+            </>
+          }
+        >
+          {scene === null ? (
+            <SeatsStage room={room} screen={screen} at={at} phone={phone} t={t} live={live} />
+          ) : (
+            <MatchStage room={room} scene={scene} at={at} phone={phone} t={t} locale={locale} live={live} tutorial={tutorial} />
+          )}
+          <ReactionBubbles places={phone ? classicPhoneBubbles(at) : CLASSIC_BUBBLES} />
+          {phone ? <ReactionButton look="round" style={{ ...box(phoneReactions(at)), fontSize: phoneReactions(at).w }} /> : null}
+          {phone ? (
+            <ChatToggle at={at} open={chatOpen} t={t} onToggle={() => setChatOpen(!chatOpen)} />
+          ) : (
+            <div className="classicChatDock" style={box(chatDock(scene !== null))}>
+              {chat}
+            </div>
+          )}
+        </TableShell>
+      </PlayerWindows>
+    </TableReactions>
   );
 }
 
@@ -313,6 +327,9 @@ function ChatToggle({ at, open, t, onToggle }: { readonly at: TablePlaces; reado
     </button>
   );
 }
+
+/** Under the chat's button, round and small enough to stay off the avatar beside it. */
+const phoneReactions = ({ width, k }: TablePlaces) => ({ x: width - 50 * k, y: 118 * k, w: 36 * k, h: 36 * k });
 
 function chatDock(match: boolean) {
   const y = match ? CHAT_DOCK.underPanel : CHAT_DOCK.alone;

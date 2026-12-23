@@ -79,6 +79,7 @@ export const no = {
   uniformTiles: "Vis alle brikker likt",
   tableEffects: "Bordeffekter",
   screenShake: "Skjermristing",
+  stickersAndGifts: "Klistremerker og gaver",
 
   forge: "Smi · {price}",
   vaultStandard: "Standard",
@@ -195,5 +196,17 @@ export const no = {
   reviewLong: "Dette partiet har {rounds} runder. Det kan ta noen minutter.",
   reviewClean: "Plettfritt parti. The Sage fant ingen store feil.",
   reviewGone: "Dette partiet er ikke lenger lagret.",
-  reviewExample: "Eksempel. Kjøp {item} for å analysere dine egne partier."
+  reviewExample: "Eksempel. Kjøp {item} for å analysere dine egne partier.",
+
+  reactions: "Reaksjoner",
+  reactionsHide: "Skjul alle",
+  reactionsHidden: "Klistremerker og gaver er skjult. Slå av dette for å reagere.",
+  reactionsMore: "Få flere i butikken",
+  reactionsWait: "Vent {seconds} s",
+  reactionsWhere: "Kjøp den i butikken i lobbyen.",
+  reactionNotOwned: "Du har ikke dette klistremerket ennå. Du finner pakken i butikken i lobbyen.",
+  reactionNotNow: "Du kan bare reagere mens spillet er i gang.",
+  mutePlayer: "Demp",
+  unmutePlayer: "Opphev demping",
+  mutedNote: "Du ser ikke denne spillerens klistremerker og gaver. Spilleren får ikke beskjed."
 } as const satisfies ShopMessages;

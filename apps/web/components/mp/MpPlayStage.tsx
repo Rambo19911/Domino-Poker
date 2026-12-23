@@ -45,6 +45,7 @@ export function MpPlayStage({
   hint,
   ownsBot = false,
   stageOverlay,
+  reactionPlace,
   infoPanelBelow,
   tableLogo = LOGO_SRC,
   showsWinner = false,
@@ -66,6 +67,8 @@ export function MpPlayStage({
   readonly ownsBot?: boolean;
   /** Drawn on the stage itself, over the table, scaled with it. */
   readonly stageOverlay?: ReactNode;
+  /** Phone only: where the button of the reactions is. */
+  readonly reactionPlace?: "reactionsLeft" | "reactionsRight";
   /** Desktop only: drawn under the score panel, from where it ends to the stage's bottom margin. */
   readonly infoPanelBelow?: ReactNode;
   /** The picture in the table's centre: the game's logo unless the table brings its own. */
@@ -160,6 +163,7 @@ export function MpPlayStage({
           onTileClick={handleTileClick}
           onLeave={onShowExit}
           stageOverlay={stageOverlay}
+          reactionPlace={reactionPlace}
           tableLogo={tableLogo}
           {...hintProps}
         />

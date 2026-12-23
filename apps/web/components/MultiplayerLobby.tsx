@@ -37,7 +37,7 @@ export function MultiplayerLobby({
   readonly authToken?: string | null;
   readonly getAuthToken?: () => string | undefined;
 }) {
-  const { view, actions, registerHintResponse } = useMultiplayer({
+  const { view, actions, registerHintResponse, reactions } = useMultiplayer({
     authToken: authToken ?? null,
     ...(getAuthToken ? { getAuthToken } : {})
   });
@@ -114,6 +114,8 @@ export function MultiplayerLobby({
         view={view}
         hint={hint}
         ownsBot={hints > 0}
+        room={activeRoom.id}
+        reactions={reactions}
         // The server keeps a game under the name of its room.
         review={{ source: { from: "server", matchId: activeRoom.id }, owned, getToken: () => getAuthToken?.() ?? authToken ?? undefined }}
         onSubmitBid={(bid) => actions.submitBid(bid)}

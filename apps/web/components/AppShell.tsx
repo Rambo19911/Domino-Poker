@@ -31,6 +31,7 @@ import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
 import { EarnedTitleContext, LoadoutContext, NOTHING_WORN } from "../lib/store/LoadoutContext";
+import { OwnedContext } from "../lib/store/OwnedContext";
 import { LIGHTNING } from "../lib/slam/strike";
 import { shopTexts } from "../lib/store/texts";
 import { usePlayerStore, type UsePlayerStore } from "../lib/store/usePlayerStore";
@@ -110,6 +111,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const classic = useClassicStack(loadClassicScreen);
   const store = usePlayerStore(auth);
   useAccountTheme(auth.status, store);
+  const owned = useMemo(() => ({ owned: store.owned, load: store.load }), [store.owned, store.load]);
   const audio = useAudioSettings(store.worn?.loadout.sound);
   const connection = useLiveConnection();
   const update = useUpdate(connection);
@@ -219,7 +221,9 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
       <UpdateBar stage={update.stage} locale={shellLocale.locale} onWhatsNew={openWhatsNew} />
       <WhatsNewContext.Provider value={offerWhatsNew}>
         <LoadoutContext.Provider value={store.worn?.public ?? NOTHING_WORN}>
-          <EarnedTitleContext.Provider value={humanProfileOf(auth, shellLocale.labels).title}>{drawn}</EarnedTitleContext.Provider>
+          <OwnedContext.Provider value={owned}>
+            <EarnedTitleContext.Provider value={humanProfileOf(auth, shellLocale.labels).title}>{drawn}</EarnedTitleContext.Provider>
+          </OwnedContext.Provider>
         </LoadoutContext.Provider>
       </WhatsNewContext.Provider>
     </UpdateContext.Provider>

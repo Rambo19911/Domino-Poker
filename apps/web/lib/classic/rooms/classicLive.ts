@@ -2,6 +2,7 @@ import { classic } from "@domino-poker/shared";
 import type { End, Seat, Tile } from "@domino-poker/core/classic";
 
 import type { LinkState, SharedConnection } from "../../live/sharedConnection";
+import { isReactionRefusal, type ReactionLine, type ReactionNews } from "../../reactions/news";
 
 import { EMPTY_ROOMS, reduceRooms, type RoomsAction, type RoomsState } from "./roomsState";
 
@@ -22,6 +23,11 @@ export interface ClassicLiveOptions {
   readonly now?: () => number;
 }
 
+interface RoomReaction {
+  readonly roomId: string | undefined;
+  readonly news: ReactionNews;
+}
+
 export class ClassicLive {
   private readonly connection: SharedConnection;
   private readonly now: () => number;
@@ -29,6 +35,9 @@ export class ClassicLive {
   private listing = false;
   private identity: string | null = null;
   private readonly listeners = new Set<() => void>();
+  private readonly reactionListeners = new Set<(reaction: RoomReaction) => void>();
+  /** A reaction of the player's is on its way, and not answered yet. */
+  private reacting = false;
 
   constructor(connection: SharedConnection, options: ClassicLiveOptions = {}) {
     this.connection = connection;
@@ -106,6 +115,24 @@ export class ClassicLive {
     this.send({ type: "CLASSIC_CHAT", roomId, text });
   }
 
+  /** The reactions at a room's table. The rooms' state never sees them, so none of them draws the table anew. */
+  reactions(roomId: string): ReactionLine {
+    return {
+      send: (reactionId) => {
+        const gone = this.send({ type: "CLASSIC_REACTION_SEND", roomId, reactionId });
+        if (gone) this.reacting = true;
+        return gone;
+      },
+      subscribe: (listener) => {
+        const ofRoom = (reaction: RoomReaction): void => {
+          if (reaction.roomId === roomId) listener(reaction.news);
+        };
+        this.reactionListeners.add(ofRoom);
+        return () => void this.reactionListeners.delete(ofRoom);
+      }
+    };
+  }
+
   /** What the player does on the screen only: a tile picked, the result asked for, a notice put away. */
   local(action: Extract<RoomsAction, { type: "pick" | "seeResult" | "dismiss" }>): void {
     this.dispatch(action);
@@ -124,7 +151,11 @@ export class ClassicLive {
 
   private onLink(link: LinkState): void {
     this.update({ link, state: reduceRooms(this.snapshot.state, { type: "link", open: link === "open" }) });
-    if (link !== "open") return;
+    if (link !== "open") {
+      // An answer on a socket that is gone never comes.
+      this.reacting = false;
+      return;
+    }
     if (this.listing) this.send({ type: "CLASSIC_LIST_SUBSCRIBE" });
     const { room, opening } = this.snapshot.state;
     const viewed = room?.view.id ?? opening;
@@ -134,7 +165,26 @@ export class ClassicLive {
   private onFrame(json: unknown): void {
     const parsed = classic.classicServerMessageSchema.safeParse(json);
     if (!parsed.success) return;
-    this.dispatch({ type: "frame", message: parsed.data, now: this.now() });
+    const reaction = this.reactionOf(parsed.data);
+    if (reaction === null) return this.dispatch({ type: "frame", message: parsed.data, now: this.now() });
+    this.reactionListeners.forEach((listener) => listener(reaction));
+  }
+
+  /** What a frame says of the reactions at a table; null: it is of something else. */
+  private reactionOf(message: classic.ClassicServerMessage): RoomReaction | null {
+    const room = this.snapshot.state.room;
+    if (message.type === "CLASSIC_REACTION") {
+      const { roomId, seat, reactionId } = message;
+      if (seat === room?.you) this.reacting = false;
+      return { roomId, news: { kind: "shown", seat, reactionId } };
+    }
+    if (message.type !== "CLASSIC_ERROR") return null;
+    const { roomId, code } = message;
+    // A move is refused with this code as well: while one is on its way too, the refusal is the move's.
+    const tooLate = code === "not_playing" && this.reacting && (room === null || room.moving === null);
+    if (!isReactionRefusal(code) && !tooLate) return null;
+    this.reacting = false;
+    return { roomId, news: { kind: "refused", reason: code } };
   }
 
   private dispatch(action: RoomsAction): void {

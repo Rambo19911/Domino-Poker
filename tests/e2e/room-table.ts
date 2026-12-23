@@ -60,6 +60,10 @@ export interface RoomTable {
   readonly refuse: () => void;
   /** The tiles the player has put down, as the server was told. */
   readonly moves: readonly unknown[];
+  /** What the player has reacted with, as the server was told. It answers nothing by itself. */
+  readonly reactions: readonly string[];
+  /** Any other event of the server. */
+  readonly tell: (event: ServerEvent) => void;
 }
 
 /** `slams`: the effect each of the four wears. `answers`: what the server says at a path; at any other it knows nothing. `people`: what else is told of the four, instead of an account's name, avatar and look. */
@@ -68,6 +72,7 @@ export async function openRoomTable(page: Page, moment: RoomMoment, slams: reado
   let seq = 1;
   let socket: WebSocketRoute | null = null;
   const moves: unknown[] = [];
+  const reactions: string[] = [];
   const send = (event: object): void => socket?.send(JSON.stringify(event));
   const seats = NAMES.map<RoomSeatView>((displayId, index) => {
     const loadout: PublicLoadout = slams[index] === undefined ? {} : { slam: slams[index] };
@@ -87,9 +92,10 @@ export async function openRoomTable(page: Page, moment: RoomMoment, slams: reado
     (ws) => {
       socket = ws;
       ws.onMessage((data) => {
-        const { type, clientTime, move } = JSON.parse(String(data)) as { type: string; clientTime?: number; move?: unknown };
+        const { type, clientTime, move, reactionId } = JSON.parse(String(data)) as { type: string; clientTime?: number; move?: unknown; reactionId?: string };
         if (type === "PING") send({ type: "PONG", clientTime, serverNow: Date.now() });
         if (type === "SUBMIT_MOVE") moves.push(move);
+        if (type === "SEND_REACTION") reactions.push(reactionId!);
         if (type !== "HELLO") return;
         send({ type: "WELCOME", sessionId: "e2e", playerId: "p0", displayId: "Marta", reconnectToken: "e2e", serverNow: Date.now() });
         send({ type: "LOBBY_STATE", rooms: [], onlineCount: 4 });
@@ -106,6 +112,8 @@ export async function openRoomTable(page: Page, moment: RoomMoment, slams: reado
       send(snapshotOf(next, (seq += 1), people));
     },
     refuse: () => send({ type: "ERROR", code: "MOVE_REJECTED", message: "refused", requestId: "r" }),
-    moves
+    moves,
+    reactions,
+    tell: send
   };
 }

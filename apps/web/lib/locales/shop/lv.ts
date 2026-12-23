@@ -79,6 +79,7 @@ export const lv = {
   uniformTiles: "Rādīt visus kauliņus vienādus",
   tableEffects: "Galda efekti",
   screenShake: "Ekrāna drebēšana",
+  stickersAndGifts: "Uzlīmes un dāvanas",
 
   forge: "Kalt · {price}",
   vaultStandard: "Standarta",
@@ -195,5 +196,17 @@ export const lv = {
   reviewLong: "Raundu skaits šajā spēlē: {rounds}. Tas var aizņemt dažas minūtes.",
   reviewClean: "Tīra spēle. The Sage neatrada lielas kļūdas.",
   reviewGone: "Šī spēle vairs nav saglabāta.",
-  reviewExample: "Piemērs. Nopērc {item}, lai analizētu savas spēles."
+  reviewExample: "Piemērs. Nopērc {item}, lai analizētu savas spēles.",
+
+  reactions: "Reakcijas",
+  reactionsHide: "Slēpt visu",
+  reactionsHidden: "Uzlīmes un dāvanas ir paslēptas. Izslēdz šo opciju, lai reaģētu.",
+  reactionsMore: "Iegūsti vairāk Veikalā",
+  reactionsWait: "Uzgaidi {seconds} s",
+  reactionsWhere: "Nopērc to Veikalā, galvenajā ekrānā.",
+  reactionNotOwned: "Tev vēl nav šīs uzlīmes. Tās komplektu atradīsi Veikalā, galvenajā ekrānā.",
+  reactionNotNow: "Reaģēt vari tikai spēles laikā.",
+  mutePlayer: "Apklusināt",
+  unmutePlayer: "Atcelt apklusināšanu",
+  mutedNote: "Tu neredzi šī spēlētāja uzlīmes un dāvanas. Viņam par to netiek paziņots."
 } as const satisfies ShopMessages;

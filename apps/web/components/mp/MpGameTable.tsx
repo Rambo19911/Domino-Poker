@@ -12,6 +12,8 @@ import { CoinGif } from "../CoinGif";
 import { ExitDialog } from "../GameDialogs";
 import { PlayerName } from "../PlayerName";
 import { PlayerWindows } from "../profile/PlayerWindows";
+import { ReactionMenu } from "../reactions/ReactionMenu";
+import { TableReactions } from "../reactions/TableReactions";
 import { ResultActions, type ResultReview } from "../review/ResultActions";
 import { Dialog } from "../Dialog";
 import { Presence } from "../usePresence";
@@ -21,7 +23,8 @@ import { ConnectionBanner } from "./ConnectionBanner";
 import { EndWindow } from "./EndWindow";
 import { MpPlayStage } from "./MpPlayStage";
 import { seatLabel } from "../../lib/mp/seatLabel";
-import { clockOf, playOf } from "../../lib/mp/tablePlayers";
+import { clockOf, playOf, reactionSeats } from "../../lib/mp/tablePlayers";
+import type { ReactionLine } from "../../lib/reactions/news";
 import { useTurnErrorToast } from "../../lib/mp/useTurnErrorToast";
 import { numberFor } from "../../lib/text/numberFor";
 
@@ -33,6 +36,8 @@ export function MpGameTable({
   hint,
   ownsBot,
   review,
+  room = "",
+  reactions = null,
   onSubmitBid,
   onSubmitMove,
   onExitToLobby,
@@ -47,6 +52,10 @@ export function MpGameTable({
   /** B daļa: vai skatītājs pieder botam (poga rādās tikai īpašniekam). */
   readonly ownsBot: boolean;
   readonly review?: ResultReview;
+  /** The id of the room. */
+  readonly room?: string;
+  /** Null: the table has no reactions. */
+  readonly reactions?: ReactionLine | null;
   readonly onSubmitBid: (bid: number) => void;
   readonly onSubmitMove: (move: MoveIntent) => void;
   /** Mid-game iziešana (forfeit) — sūta LEAVE_ROOM serverim. */
@@ -69,35 +78,39 @@ export function MpGameTable({
     setShowExitDialog(true);
   };
 
+  const clock = clockOf(table, t);
   return (
     <main className="gameShell mpRoomBg">
-      <PlayerWindows labels={t} playClick={() => audio.play("uiClick")} table={{ play: playOf(table), clock: clockOf(table, t) }}>
-        <MpPlayStage
-          audio={audio}
-          labels={t}
-          table={table}
-          live={view.connection === "connected"}
-          errorToast={errorToast}
-          hint={hint}
-          ownsBot={ownsBot}
-          showsWinner
-          onSubmitBid={onSubmitBid}
-          onSubmitMove={onSubmitMove}
-          onShowRules={openRules}
-          onShowExit={openExit}
-        >
-          <EndWindow open={table.phase === "gameEnd"}>
-            <MpGameEndDialog
-              audio={audio}
-              labels={t}
-              table={table}
-              coinsWon={view.coinsWon}
-              review={review}
-              onClose={onLeaveFinishedGame}
-            />
-          </EndWindow>
-        </MpPlayStage>
-      </PlayerWindows>
+      <TableReactions labels={t} room={room} on={table.phase !== "gameEnd"} seats={reactionSeats(table, t)} line={reactions} clock={clock}>
+        <PlayerWindows labels={t} playClick={() => audio.play("uiClick")} table={{ play: playOf(table), clock }}>
+          <MpPlayStage
+            audio={audio}
+            labels={t}
+            table={table}
+            live={view.connection === "connected"}
+            errorToast={errorToast}
+            hint={hint}
+            ownsBot={ownsBot}
+            showsWinner
+            onSubmitBid={onSubmitBid}
+            onSubmitMove={onSubmitMove}
+            onShowRules={openRules}
+            onShowExit={openExit}
+          >
+            <EndWindow open={table.phase === "gameEnd"}>
+              <MpGameEndDialog
+                audio={audio}
+                labels={t}
+                table={table}
+                coinsWon={view.coinsWon}
+                review={review}
+                onClose={onLeaveFinishedGame}
+              />
+            </EndWindow>
+          </MpPlayStage>
+        </PlayerWindows>
+        <ReactionMenu />
+      </TableReactions>
 
       <div className="mpGameConnection">
         <ConnectionBanner status={view.connection} floating labels={t} />

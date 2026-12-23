@@ -79,6 +79,7 @@ export const fr = {
   uniformTiles: "Apparence uniforme des tuiles",
   tableEffects: "Effets de table",
   screenShake: "Tremblement d'écran",
+  stickersAndGifts: "Stickers et cadeaux",
 
   forge: "Forger · {price}",
   vaultStandard: "Standard",
@@ -195,5 +196,17 @@ export const fr = {
   reviewLong: "Cette partie compte {rounds} manches. Cela peut prendre quelques minutes.",
   reviewClean: "Partie propre. The Sage n'a trouvé aucune grosse erreur.",
   reviewGone: "Cette partie n'est plus sauvegardée.",
-  reviewExample: "Exemple. Achetez {item} pour analyser vos propres parties."
+  reviewExample: "Exemple. Achetez {item} pour analyser vos propres parties.",
+
+  reactions: "Réactions",
+  reactionsHide: "Tout masquer",
+  reactionsHidden: "Les stickers et cadeaux sont masqués. Désactivez cette option pour réagir.",
+  reactionsMore: "Plus de stickers dans la Boutique",
+  reactionsWait: "Attendez {seconds} s",
+  reactionsWhere: "Achetez-le dans la Boutique, depuis l'accueil.",
+  reactionNotOwned: "Vous n'avez pas encore ce sticker. Son pack est dans la Boutique, à l'accueil.",
+  reactionNotNow: "Vous ne pouvez réagir que pendant la partie.",
+  mutePlayer: "Ignorer",
+  unmutePlayer: "Ne plus ignorer",
+  mutedNote: "Vous ne voyez pas les stickers et cadeaux de ce joueur. Il n'en est pas informé."
 } as const satisfies ShopMessages;

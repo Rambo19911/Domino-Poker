@@ -6,6 +6,7 @@ import { defaultLocale, isLocale, type AppStrings } from "../../lib/i18n";
 import type { Player } from "../../lib/profile/player";
 import { stillOpen, type TablePlay, type TurnClock } from "../../lib/profile/tablePlay";
 import { shopTexts } from "../../lib/store/texts";
+import { PlayerActions } from "../reactions/PlayerActions";
 import { Presence } from "../usePresence";
 import type { PlayerOpener } from "./OpenPlayer";
 import { PlayerCardDialog } from "./PlayerCardDialog";
@@ -79,9 +80,9 @@ export function PlayerWindows({ labels, playClick, table, inPlace = false, child
   };
   const windowOf = ({ player }: Opened): ReactNode =>
     player.kind === "account" ? (
-      <PlayerCardDialog labels={labels} locale={locale} playerKey={player.key} known={player} ownToken={undefined} inPlace={inPlace} clock={table?.clock} playClick={playClick} onClose={close} />
+      <PlayerCardDialog labels={labels} locale={locale} playerKey={player.key} known={player} ownToken={undefined} inPlace={inPlace} clock={table?.clock} playClick={playClick} actions={<PlayerActions player={player} />} onClose={close} />
     ) : (
-      <PlayerNoteDialog labels={labels} locale={locale} player={player} clock={table?.clock} playClick={playClick} onClose={close} />
+      <PlayerNoteDialog labels={labels} locale={locale} player={player} clock={table?.clock} playClick={playClick} actions={<PlayerActions player={player} />} onClose={close} />
     );
 
   const shown = cameBackTo === null ? children : <CameBack to={cameBackTo}>{children}</CameBack>;

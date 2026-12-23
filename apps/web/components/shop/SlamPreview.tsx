@@ -83,14 +83,16 @@ function HeldTile({ isUp }: { readonly isUp: boolean }) {
 export function SlamAgain({ onPlay, text }: { readonly onPlay: () => void; readonly text: ShopTexts }) {
   return (
     <div className="shopSample">
-      {useSlamsPlayed() ? (
-        <Button variant="secondary" onClick={onPlay}>
-          <PlayIcon />
-          <span>{text("playAgain")}</span>
-        </Button>
-      ) : (
-        <span>{text("effectsOff")}</span>
-      )}
+      {useSlamsPlayed() ? <PlayAgain onPlay={onPlay} text={text} /> : <span>{text("effectsOff")}</span>}
     </div>
+  );
+}
+
+export function PlayAgain({ onPlay, text }: { readonly onPlay: () => void; readonly text: ShopTexts }) {
+  return (
+    <Button variant="secondary" onClick={onPlay}>
+      <PlayIcon />
+      <span>{text("playAgain")}</span>
+    </Button>
   );
 }

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HintDeniedEvent, HintGrantedEvent } from "@domino-poker/shared";
 
 import { useLiveConnection } from "../live/LiveConnection";
+import type { ReactionLine, ReactionNews } from "../reactions/news";
 import { readLocalStorage, writeLocalStorage } from "../safeStorage";
 import { watchBrowserConnectivity } from "./browserConnectivity";
 import { getOrCreateClientId } from "./clientId";
@@ -50,6 +51,8 @@ export interface MultiplayerApi {
    * (`useMpHint`) to izmanto, jo atbildes ir pārejošas RPC, nevis reducējams `ClientView` state.
    */
   readonly registerHintResponse: (handler: HintResponseHandler) => void;
+  /** The reactions at the table: they are not in the view, so none of them draws the table anew. */
+  readonly reactions: ReactionLine;
 }
 
 /**
@@ -74,6 +77,7 @@ export function useMultiplayer(options: UseMultiplayerOptions = {}): Multiplayer
   getAuthTokenRef.current = getAuthToken;
   // B daļa: padoma atbilžu apstrādātājs (ref → nepārveido savienojumu, kad padoma slānis mainās).
   const hintHandlerRef = useRef<HintResponseHandler>(undefined);
+  const reactionListeners = useRef(new Set<(news: ReactionNews) => void>());
 
   // Inside the app the lobby plays on the app's one connection; that connection
   // follows the account itself, so the token is not this effect's business then.
@@ -82,15 +86,18 @@ export function useMultiplayer(options: UseMultiplayerOptions = {}): Multiplayer
 
   // `authToken` atkarībā: login/logout maiņa pārveido savienojumu ar svaigu HELLO.
   useEffect(() => {
+    const onReaction = (news: ReactionNews): void => reactionListeners.current.forEach((listener) => listener(news));
     if (shared !== null) {
       const release = shared.hold("game");
       const stopView = shared.onGameView(setView);
       const stopHint = shared.onHint((event) => hintHandlerRef.current?.(event));
+      const stopReactions = shared.onReaction(onReaction);
       setView(shared.gameView());
       clientRef.current = shared;
       return () => {
         stopView();
         stopHint();
+        stopReactions();
         release();
         clientRef.current = undefined;
       };
@@ -107,7 +114,8 @@ export function useMultiplayer(options: UseMultiplayerOptions = {}): Multiplayer
         writeLocalStorage(RECONNECT_TOKEN_KEY, token);
       },
       getAuthToken: () => getAuthTokenRef.current?.(),
-      onHintResponse: (event) => hintHandlerRef.current?.(event)
+      onHintResponse: (event) => hintHandlerRef.current?.(event),
+      onReaction
     });
     clientRef.current = { game: () => client };
     client.connect();
@@ -143,5 +151,17 @@ export function useMultiplayer(options: UseMultiplayerOptions = {}): Multiplayer
     hintHandlerRef.current = handler;
   }, []);
 
-  return { view, actions, registerHintResponse };
+  const reactions = useMemo<ReactionLine>(
+    () => ({
+      send: (id) => clientRef.current?.game()?.sendReaction(id) ?? false,
+      subscribe: (listener) => {
+        const listeners = reactionListeners.current;
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      }
+    }),
+    []
+  );
+
+  return { view, actions, registerHintResponse, reactions };
 }

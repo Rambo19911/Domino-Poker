@@ -82,7 +82,7 @@ export function ShopSection({ ref, labels: t, locale, shopper, player, sound, st
       <ul
         className="shopGrid"
         data-kind={kind}
-        data-pictures={kind === "sound_pack" || items.some((item) => cardPicture(kind, item) !== undefined) || undefined}
+        data-pictures={kind === "sound_pack" || kind === "sticker_pack" || items.some((item) => cardPicture(kind, item) !== undefined) || undefined}
         data-millions={items.some((item) => item.price >= 1_000_000) || undefined}
         aria-busy={status === "loading"}
       >

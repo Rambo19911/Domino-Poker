@@ -1,6 +1,6 @@
 /** Where the pictures of the shop items are, and what the game must know to draw them. */
 
-import type { StoreItem, StoreItemKind, ThemeSlug } from "@domino-poker/shared";
+import { STICKER_PACKS, type ReactionId, type StoreItem, type StoreItemKind, type ThemeSlug } from "@domino-poker/shared";
 import type { CSSProperties } from "react";
 
 import { themeOfItem } from "../theme";
@@ -78,13 +78,6 @@ export interface SoundArt {
   readonly picture?: string;
 }
 
-const STICKER_PACKS: ReadonlyMap<string, readonly string[]> = new Map([
-  ["stickers.moods", ["blank-shock", "sweating", "sleepy", "crying-laughing"]],
-  ["stickers.respect", ["bravo", "champagne-toast", "heart-eyes", "respect"]],
-  ["stickers.attitude", ["sly-bluff", "furious-trump", "cool-boss", "detective"]],
-  ["stickers.big-moments", ["double-six-power", "mind-blown", "busted-bid", "victory"]]
-]);
-
 /** Items with one WebP picture. Only names listed here have a file: Forged Gold is drawn with CSS. */
 const PICTURES: readonly { idPrefix: string; folder: string; names: readonly string[] }[] = [
   { idPrefix: "emblem", folder: "emblem", names: [
@@ -124,7 +117,7 @@ function withoutReward(id: string): string {
   return id.replace(/^reward\./, "");
 }
 
-/** The picture of an item, or `undefined` for one that has none. Sticker packs: `stickerPaths`. */
+/** The picture of an item, or `undefined` for one that has none. Sticker packs: `stickersOf`. */
 export function artPath(id: string): string | undefined {
   return ART_PATHS.get(withoutReward(id));
 }
@@ -172,9 +165,14 @@ export function soundArt(id: string | undefined): SoundArt {
   return SOUND_ARTS.get(id ?? "") ?? {};
 }
 
-/** The four stickers of a pack; empty for an id that is not a pack. */
-export function stickerPaths(id: string): readonly string[] {
-  return (STICKER_PACKS.get(id) ?? []).map((name) => `${ROOT}/sticker/${name}.webp`);
+/** The stickers of a pack; empty for an id that is not a pack. */
+export function stickersOf(id: string): readonly ReactionId[] {
+  return (STICKER_PACKS as Readonly<Record<string, readonly ReactionId[]>>)[id] ?? [];
+}
+
+/** The picture of a sticker. */
+export function stickerPath(id: ReactionId): string {
+  return `${ROOT}/sticker/${id.replace(/^sticker\./, "")}.webp`;
 }
 
 export function frameArt(id: string): FrameArt | undefined {

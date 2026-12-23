@@ -78,6 +78,7 @@ export const en = {
   uniformTiles: "Show all tiles the same",
   tableEffects: "Table effects",
   screenShake: "Screen shake",
+  stickersAndGifts: "Stickers and gifts",
 
   forge: "Forge · {price}",
   vaultStandard: "Standard",
@@ -194,5 +195,17 @@ export const en = {
   reviewLong: "This game has {rounds} rounds. It can take a few minutes.",
   reviewClean: "Clean game. The Sage found no big mistakes.",
   reviewGone: "This game is no longer saved.",
-  reviewExample: "Example. Buy {item} to review your own games."
+  reviewExample: "Example. Buy {item} to review your own games.",
+
+  reactions: "Reactions",
+  reactionsHide: "Hide all",
+  reactionsHidden: "Stickers and gifts are hidden. Turn this off to react.",
+  reactionsMore: "Get more in the Store",
+  reactionsWait: "Wait {seconds} s",
+  reactionsWhere: "Buy it in the Store, in the lobby.",
+  reactionNotOwned: "You don't have this sticker yet. Its pack is in the Store, in the lobby.",
+  reactionNotNow: "You can react only while the game is on.",
+  mutePlayer: "Mute",
+  unmutePlayer: "Unmute",
+  mutedNote: "You don't see this player's stickers and gifts. They aren't told."
 } as const;

@@ -79,6 +79,7 @@ export const fi = {
   uniformTiles: "Näytä kaikki laatat samanlaisina",
   tableEffects: "Pöytätehosteet",
   screenShake: "Ruudun tärinä",
+  stickersAndGifts: "Tarrat ja lahjat",
 
   forge: "Tao · {price}",
   vaultStandard: "Vakio",
@@ -195,5 +196,17 @@ export const fi = {
   reviewLong: "Tässä pelissä on {rounds} kierrosta. Analyysi voi kestää muutaman minuutin.",
   reviewClean: "Puhdas suoritus. The Sage ei löytänyt suuria virheitä.",
   reviewGone: "Tämä peli ei ole enää tallennettuna.",
-  reviewExample: "Esimerkki. Osta {item}, niin voit analysoida omia pelejäsi."
+  reviewExample: "Esimerkki. Osta {item}, niin voit analysoida omia pelejäsi.",
+
+  reactions: "Reaktiot",
+  reactionsHide: "Piilota kaikki",
+  reactionsHidden: "Tarrat ja lahjat on piilotettu. Poista tämä käytöstä, jotta voit reagoida.",
+  reactionsMore: "Hanki lisää Kaupasta",
+  reactionsWait: "Odota {seconds} s",
+  reactionsWhere: "Osta se aulan Kaupasta.",
+  reactionNotOwned: "Sinulla ei ole vielä tätä tarraa. Sen paketti löytyy aulan Kaupasta.",
+  reactionNotNow: "Voit reagoida vain pelin ollessa käynnissä.",
+  mutePlayer: "Mykistä",
+  unmutePlayer: "Poista mykistys",
+  mutedNote: "Et näe tämän pelaajan tarroja tai lahjoja. Hänelle ei kerrota tästä."
 } as const satisfies ShopMessages;

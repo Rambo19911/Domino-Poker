@@ -12,6 +12,7 @@ import { titleLabel } from "../../lib/auth/titleLabel";
 import { playerLoadout, type MpGameTableView, type MpTableSeat, type MpTrickPlay, type VisualSeat } from "../../lib/mp/gameTableView";
 import { chestForPot } from "../../lib/mp/potChest";
 import type { StageContainLayout } from "../../lib/mp/desktopStage";
+import { DESKTOP_BUBBLES } from "../../lib/reactions/bubblePlaces";
 import { openTilesOf, type ShownLightning } from "../../lib/slam/useLanding";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { AudioControls, VolumeIcon, VolumeOffIcon } from "../AudioControls";
@@ -21,6 +22,8 @@ import { FlockText } from "../FlockText";
 import { ExitIcon } from "../GameDialogs";
 import { PlayerAvatar, TABLE_AVATAR_SIZE } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
+import { ReactionBubbles } from "../reactions/ReactionBubbles";
+import { ReactionButton } from "../reactions/ReactionButton";
 import { HelpIcon } from "../RulesDialog";
 import { SeatStats } from "../SeatStats";
 import { IconButton } from "../ui/IconButton";
@@ -187,6 +190,7 @@ export function MpDesktopTable({
             <div className="toast" role="status">{errorToast}</div>
           ) : null}
 
+          <ReactionBubbles places={DESKTOP_BUBBLES} />
           {stageOverlay}
         </div>
       </div>
@@ -204,6 +208,7 @@ export function MpDesktopTable({
         <IconButton className="exitButton" label={t.exit} onClick={onShowExit}>
           <ExitIcon />
         </IconButton>
+        <ReactionButton look="corner" nth={3} />
       </div>
     </>
   );

@@ -79,6 +79,7 @@ export const sk = {
   uniformTiles: "Rovnaký vzhľad všetkých kameňov",
   tableEffects: "Efekty na stole",
   screenShake: "Trasenie obrazovky",
+  stickersAndGifts: "Nálepky a darčeky",
 
   forge: "Vykuť · {price}",
   vaultStandard: "Štandard",
@@ -195,5 +196,17 @@ export const sk = {
   reviewLong: "Táto hra má {rounds} kôl. Môže to trvať niekoľko minút.",
   reviewClean: "Čistá hra. The Sage nenašiel žiadne veľké chyby.",
   reviewGone: "Táto hra už nie je uložená.",
-  reviewExample: "Ukážka. Kúpte si {item} na rozbor vlastných hier."
+  reviewExample: "Ukážka. Kúpte si {item} na rozbor vlastných hier.",
+
+  reactions: "Reakcie",
+  reactionsHide: "Skryť všetko",
+  reactionsHidden: "Nálepky a darčeky sú skryté. Vypnite to, ak chcete reagovať.",
+  reactionsMore: "Ďalšie nájdete v Obchode",
+  reactionsWait: "Počkajte {seconds} s",
+  reactionsWhere: "Kúpite ho v Obchode v lobby.",
+  reactionNotOwned: "Túto nálepku zatiaľ nemáte. Balíček s ňou nájdete v Obchode na hlavnej obrazovke.",
+  reactionNotNow: "Reagovať môžete len počas hry.",
+  mutePlayer: "Stlmiť",
+  unmutePlayer: "Zrušiť stlmenie",
+  mutedNote: "Nálepky a darčeky tohto hráča nevidíte. Nedozvie sa o tom."
 } as const satisfies ShopMessages;

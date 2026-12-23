@@ -1,7 +1,8 @@
-import type { classic, HintDeniedEvent, HintGrantedEvent } from "@domino-poker/shared";
+import type { classic, HintDeniedEvent, HintGrantedEvent, ReactionId } from "@domino-poker/shared";
 
 import { initialClientView, type ClientView } from "../mp/clientView";
 import type { CupClientFrame, MultiplayerClient } from "../mp/MultiplayerClient";
+import type { ReactionNews } from "../reactions/news";
 
 /**
  * The app's one connection to the game server: one socket per tab, shared by
@@ -38,6 +39,7 @@ export interface ConnectionHooks {
   readonly onCupFrame: (frame: unknown) => void;
   readonly onClassicFrame: (frame: unknown) => void;
   readonly onHintResponse: (event: HintGrantedEvent | HintDeniedEvent) => void;
+  readonly onReaction: (news: ReactionNews) => void;
   readonly onServerRestart: () => void;
 }
 
@@ -71,6 +73,7 @@ export class SharedConnection {
   private readonly frameListeners = new Set<Listener<unknown>>();
   private readonly classicListeners = new Set<Listener<unknown>>();
   private readonly hintListeners = new Set<Listener<HintGrantedEvent | HintDeniedEvent>>();
+  private readonly reactionListeners = new Set<Listener<ReactionNews>>();
   private readonly restartListeners = new Set<Listener<void>>();
 
   constructor(createClient: ClientFactory) {
@@ -148,6 +151,16 @@ export class SharedConnection {
     return subscribe(this.hintListeners, listener);
   }
 
+  /** Reacts at the multiplayer table. False when it could not go. */
+  sendReaction(id: ReactionId): boolean {
+    return this.client?.sendReaction(id) ?? false;
+  }
+
+  /** The reactions at the multiplayer table; Classic's and the cup's come in their own frames. */
+  onReaction(listener: Listener<ReactionNews>): () => void {
+    return subscribe(this.reactionListeners, listener);
+  }
+
   /** Told when the server closes the socket because it restarts for an update. */
   onServerRestart(listener: () => void): () => void {
     return subscribe(this.restartListeners, listener);
@@ -176,6 +189,7 @@ export class SharedConnection {
         onCupFrame: own((frame: unknown) => this.frameListeners.forEach((listener) => listener(frame))),
         onClassicFrame: own((frame: unknown) => this.classicListeners.forEach((listener) => listener(frame))),
         onHintResponse: own((event: HintGrantedEvent | HintDeniedEvent) => this.hintListeners.forEach((listener) => listener(event))),
+        onReaction: own((news: ReactionNews) => this.reactionListeners.forEach((listener) => listener(news))),
         onServerRestart: own<void>(() => this.restartListeners.forEach((listener) => listener()))
       },
       this.token

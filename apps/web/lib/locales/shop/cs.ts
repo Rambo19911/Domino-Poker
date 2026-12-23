@@ -79,6 +79,7 @@ export const cs = {
   uniformTiles: "Jednotný vzhled všech kamenů",
   tableEffects: "Efekty na stole",
   screenShake: "Otřesy obrazovky",
+  stickersAndGifts: "Samolepky a dárky",
 
   forge: "Ukovat · {price}",
   vaultStandard: "Standardní",
@@ -195,5 +196,17 @@ export const cs = {
   reviewLong: "Tato hra má {rounds} kol. Může to trvat několik minut.",
   reviewClean: "Čistá hra. The Sage nenašel žádné velké chyby.",
   reviewGone: "Tato hra už není uložena.",
-  reviewExample: "Ukázka. Kupte si {item} pro rozbor vlastních her."
+  reviewExample: "Ukázka. Kupte si {item} pro rozbor vlastních her.",
+
+  reactions: "Reakce",
+  reactionsHide: "Skrýt vše",
+  reactionsHidden: "Samolepky a dárky jsou skryté. Pokud chcete reagovat, přepínač vypněte.",
+  reactionsMore: "Další najdete v Obchodě",
+  reactionsWait: "Počkejte {seconds} s",
+  reactionsWhere: "Balíček koupíte v Obchodě v lobby.",
+  reactionNotOwned: "Tuto samolepku zatím nemáte. Její balíček najdete v Obchodě na hlavní obrazovce.",
+  reactionNotNow: "Reagovat můžete jen během hry.",
+  mutePlayer: "Ztlumit",
+  unmutePlayer: "Zrušit ztlumení",
+  mutedNote: "Nevidíte samolepky a dárky tohoto hráče. Nedozví se o tom."
 } as const satisfies ShopMessages;

@@ -7,6 +7,7 @@ import { Client } from "pg";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE } from "./cup-mocks";
 import { serverOrigin } from "./ports";
+import { reactToEachOther } from "./react-to-each-other";
 
 // What a person is known by to others, with real browsers on the real server: Marta, with an
 // uploaded picture, plays in each of the three games, and Ben looks at her there. He sees her
@@ -151,6 +152,7 @@ test("a person's picture shows in every game by their public key, they find them
     // Both are taken to the table they are seated at, and leave it for the cup's lists.
     await pictureIn(page, '[aria-label="Domino Poker game table"]');
     await herCard('[aria-label="Domino Poker game table"]');
+    await reactToEachOther(hers, page, marta.name);
     for (const [mine, one] of [[hers, marta], [page, ben]] as const) {
       await mine.getByRole("button", { name: "Exit" }).click();
       await mine.getByRole("dialog").getByRole("button", { name: "Challenge Lobby" }).click();

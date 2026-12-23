@@ -342,7 +342,7 @@ describe("a multiplayer room", () => {
 
 it("a Weekly Cup's table opens its window behind the winner", async () => {
   const cup = (state: TableState) => {
-    const api: CupTableApi = { state, link: "open", screen: tableScreen(state, { cancelled: null, seatedAt: KEY }, 5_000), canGo: false, notice: null, open: noop, leave: noop, watch: noop, bid: noop, move: noop, resume: noop, chat: noop, draft: noop, playHere: noop };
+    const api: CupTableApi = { state, link: "open", screen: tableScreen(state, { cancelled: null, seatedAt: KEY }, 5_000), canGo: false, notice: null, reactions: null, open: noop, leave: noop, watch: noop, bid: noop, move: noop, resume: noop, chat: noop, draft: noop, playHere: noop };
     return <CupTableScreen api={api} cup={{ data: { status: "loading" }, live: null } as unknown as UseCup} locale="en" audio={audio} labels={t} viewerId={null} />;
   };
   const next = (state: TableState, input: SeatFrameInput, v: number) => reduceTables(state, { type: "frame", message: seatFrame({ ...input, v }), now: 5_000 });

@@ -79,6 +79,7 @@ export const lt = {
   uniformTiles: "Vienoda visų kauliukų išvaizda",
   tableEffects: "Stalo efektai",
   screenShake: "Ekrano drebėjimas",
+  stickersAndGifts: "Lipdukai ir dovanos",
 
   forge: "Nukalti · {price}",
   vaultStandard: "Standartinis",
@@ -195,5 +196,17 @@ export const lt = {
   reviewLong: "Raundų šioje partijoje: {rounds}. Tai gali užtrukti kelias minutes.",
   reviewClean: "Švari partija. The Sage nerado didelių klaidų.",
   reviewGone: "Ši partija nebėra išsaugota.",
-  reviewExample: "Pavyzdys. Įsigykite {item}, kad galėtumėte analizuoti savo partijas."
+  reviewExample: "Pavyzdys. Įsigykite {item}, kad galėtumėte analizuoti savo partijas.",
+
+  reactions: "Reakcijos",
+  reactionsHide: "Slėpti viską",
+  reactionsHidden: "Lipdukai ir dovanos paslėpti. Norėdami reaguoti, tai išjunkite.",
+  reactionsMore: "Daugiau rasite parduotuvėje",
+  reactionsWait: "Palaukite {seconds} s",
+  reactionsWhere: "Įsigykite parduotuvėje, pagrindiniame ekrane.",
+  reactionNotOwned: "Dar neturite šio lipduko. Rinkinį rasite parduotuvėje, pagrindiniame ekrane.",
+  reactionNotNow: "Reaguoti galite tik vykstant partijai.",
+  mutePlayer: "Nutildyti",
+  unmutePlayer: "Nebetildyti",
+  mutedNote: "Nematote šio žaidėjo lipdukų ir dovanų. Jam apie tai nepranešama."
 } as const satisfies ShopMessages;

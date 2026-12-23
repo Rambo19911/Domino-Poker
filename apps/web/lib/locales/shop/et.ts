@@ -79,6 +79,7 @@ export const et = {
   uniformTiles: "Näita kõiki kive ühtemoodi",
   tableEffects: "Lauaefektid",
   screenShake: "Ekraani värin",
+  stickersAndGifts: "Kleepsud ja kingitused",
 
   forge: "Sepista · {price}",
   vaultStandard: "Tavaline",
@@ -195,5 +196,17 @@ export const et = {
   reviewLong: "Selles mängus on {rounds} ringi. See võib võtta mõne minuti.",
   reviewClean: "Puhas mäng. The Sage ei leidnud suuri vigu.",
   reviewGone: "See mäng pole enam salvestatud.",
-  reviewExample: "Näidis. Osta {item}, et oma mänge analüüsida."
+  reviewExample: "Näidis. Osta {item}, et oma mänge analüüsida.",
+
+  reactions: "Reaktsioonid",
+  reactionsHide: "Peida kõik",
+  reactionsHidden: "Kleepsud ja kingitused on peidetud. Reageerimiseks lülita see välja.",
+  reactionsMore: "Hangi poest juurde",
+  reactionsWait: "Oota {seconds} s",
+  reactionsWhere: "Osta see poest, peamenüüst.",
+  reactionNotOwned: "Sul pole seda kleepsu veel. Selle pakk on poes avakuval.",
+  reactionNotNow: "Saad reageerida ainult mängu ajal.",
+  mutePlayer: "Vaigista",
+  unmutePlayer: "Eemalda vaigistus",
+  mutedNote: "Sa ei näe selle mängija kleepse ega kingitusi. Teda ei teavitata."
 } as const satisfies ShopMessages;

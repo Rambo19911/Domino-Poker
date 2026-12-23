@@ -38,6 +38,16 @@ describe("store-catalog", () => {
     ]);
   });
 
+  it("sells the four packs of stickers", () => {
+    const packs = STORE_CATALOG.filter((item) => item.kind === "sticker_pack");
+    expect(packs.map(({ id, name, price, hidden }) => [id, name, price, hidden])).toEqual([
+      ["stickers.moods", "Moods", 40_000, undefined],
+      ["stickers.respect", "Respect", 80_000, undefined],
+      ["stickers.attitude", "Attitude", 120_000, undefined],
+      ["stickers.big-moments", "Big Moments", 200_000, undefined]
+    ]);
+  });
+
   it("no longer sells the Sage of before, which was bought whole", () => {
     expect(getStoreItem(SUPPORT_HUMAN_ITEM_ID)).toMatchObject({ kind: "bot_assistant", retired: true });
   });
@@ -61,7 +71,7 @@ describe("store-catalog", () => {
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 
-  it("sells only the themes, the backs, frames and banners of no season, the materials, the titles, the nameplates, the sound packs, the slams, the victories, the five levels of the Sage and the engravings; the other 30 items are hidden", () => {
+  it("sells only the themes, the backs, frames and banners of no season, the materials, the titles, the nameplates, the sound packs, the slams, the victories, the stickers, the five levels of the Sage and the engravings; the other 26 items are hidden", () => {
     const sold = STORE_CATALOG.filter((item) => !item.hidden && !item.retired);
     expect(sold.filter((item) => item.kind === "vault_tier")).toHaveLength(84);
     const visible = sold.filter((item) => item.kind !== "vault_tier").map((item) => item.name);
@@ -139,9 +149,13 @@ describe("store-catalog", () => {
       "Nebula Portal",
       "Lightning",
       "Coin Rain",
-      "Emerald Fireworks"
+      "Emerald Fireworks",
+      "Moods",
+      "Respect",
+      "Attitude",
+      "Big Moments"
     ]);
-    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(30);
+    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(26);
   });
 
   it("gives every item a name and a price in whole coins", () => {

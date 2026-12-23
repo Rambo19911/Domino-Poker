@@ -654,6 +654,50 @@ test.describe("a victory", () => {
   }
 });
 
+test.describe("a pack of stickers", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } });
+  const WORDS = {
+    en: { tab: "Table", section: "Stickers", again: "Play again", confirm: "Confirm", owned: "Owned" },
+    lv: { tab: "Galds", section: "Uzlīmes", again: "Atkārtot", confirm: "Apstiprināt", owned: "Pieder" }
+  };
+
+  for (const size of [...SIZES, { width: 844, height: 390 }, { width: 320, height: 568 }]) {
+    for (const language of ["en", "lv"] as const) {
+      test(`shows its four, moves them again at each click, and is bought once (${size.width}x${size.height}, ${language})`, async ({ page }) => {
+        const words = WORDS[language];
+        const dialog = await openStore(page, size, { language });
+        await pickTab(dialog, words.tab);
+        await pickTab(dialog, words.section);
+        const cards = dialog.locator(".shopCard");
+        await expect(cards).toHaveCount(4);
+        for (const each of await cards.all()) await expect(each.locator("img[data-sticker]")).toHaveCount(4);
+        await shoot(page, `stickers-${language}`, size);
+
+        await card(dialog, "Attitude").click();
+        const pictures = panel(dialog).locator(".shopPreview img[data-sticker]");
+        await expect(pictures).toHaveCount(4);
+        const inside = await panel(dialog).locator(".shopPreview").evaluate((element) => {
+          const whole = element.getBoundingClientRect();
+          return [...element.querySelectorAll("img")].map((image) => image.getBoundingClientRect()).every(({ left, right, top, bottom }) => left >= whole.left - 4 && right <= whole.right + 4 && top >= whole.top - 4 && bottom <= whole.bottom + 4);
+        });
+        expect(inside).toBe(true);
+        const moving = () => pictures.first().evaluate((image) => image.getAnimations().some(({ playState }) => playState === "running"));
+        await expect.poll(moving, { timeout: 4_000 }).toBe(false);
+        await panel(dialog).getByRole("button", { name: words.again }).click();
+        expect(await moving()).toBe(true);
+        // In a window as low as a phone on its side every item's panel is scrolled.
+        if (size.height > 500) expect(await cutOff(panel(dialog))).toEqual([]);
+        await shoot(page, `stickers-attitude-${language}`, size);
+
+        await panel(dialog).locator(".shopBuy").click();
+        await panel(dialog).getByRole("button", { name: words.confirm }).click();
+        await expect(panel(dialog).getByRole("button", { name: words.owned, exact: true })).toBeDisabled();
+        await shoot(page, `stickers-owned-${language}`, size);
+      });
+    }
+  }
+});
+
 test.describe("a banner", () => {
   const WORN = { frame: "frame.gold-casino", plate: "plate.steel", title: "title.club-member" };
 

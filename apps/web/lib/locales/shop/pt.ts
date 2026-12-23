@@ -79,6 +79,7 @@ export const pt = {
   uniformTiles: "Mesmo aspeto em todas as peças",
   tableEffects: "Efeitos da mesa",
   screenShake: "Tremor do ecrã",
+  stickersAndGifts: "Autocolantes e presentes",
 
   forge: "Forjar · {price}",
   vaultStandard: "Padrão",
@@ -195,5 +196,17 @@ export const pt = {
   reviewLong: "Esta partida tem {rounds} mãos. Pode demorar alguns minutos.",
   reviewClean: "Partida impecável. The Sage não encontrou grandes erros.",
   reviewGone: "Esta partida já não está guardada.",
-  reviewExample: "Exemplo. Compra {item} para analisar as tuas próprias partidas."
+  reviewExample: "Exemplo. Compra {item} para analisar as tuas próprias partidas.",
+
+  reactions: "Reações",
+  reactionsHide: "Ocultar tudo",
+  reactionsHidden: "Os autocolantes e presentes estão ocultos. Desativa esta opção para reagir.",
+  reactionsMore: "Obtém mais na Loja",
+  reactionsWait: "Espera {seconds} s",
+  reactionsWhere: "Compra-o na Loja, no ecrã principal.",
+  reactionNotOwned: "Ainda não tens este autocolante. O pacote está na Loja, no lobby.",
+  reactionNotNow: "Só podes reagir durante a partida.",
+  mutePlayer: "Silenciar",
+  unmutePlayer: "Reativar",
+  mutedNote: "Não vês os autocolantes e presentes deste jogador. Ele não é avisado."
 } as const satisfies ShopMessages;

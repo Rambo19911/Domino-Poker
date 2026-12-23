@@ -192,10 +192,10 @@ export const STORE_CATALOG: readonly StoreItem[] = [
   { id: "victory.coin-rain", kind: "victory_fx", name: "Coin Rain", price: 300_000 },
   { id: "victory.fireworks", kind: "victory_fx", name: "Emerald Fireworks", price: 500_000 },
 
-  { id: "stickers.moods", kind: "sticker_pack", name: "Moods", price: 40_000, hidden: true },
-  { id: "stickers.respect", kind: "sticker_pack", name: "Respect", price: 80_000, hidden: true },
-  { id: "stickers.attitude", kind: "sticker_pack", name: "Attitude", price: 120_000, hidden: true },
-  { id: "stickers.big-moments", kind: "sticker_pack", name: "Big Moments", price: 200_000, hidden: true },
+  { id: "stickers.moods", kind: "sticker_pack", name: "Moods", price: 40_000 },
+  { id: "stickers.respect", kind: "sticker_pack", name: "Respect", price: 80_000 },
+  { id: "stickers.attitude", kind: "sticker_pack", name: "Attitude", price: 120_000 },
+  { id: "stickers.big-moments", kind: "sticker_pack", name: "Big Moments", price: 200_000 },
 
   ...VAULT_ITEMS
 ];

@@ -12,6 +12,7 @@ import { EMPTY_TABLES, reduceTables, type TableState } from "../../lib/cup/table
 import type { CupTableApi } from "../../lib/cup/table/useCupTable";
 import type { UseCup } from "../../lib/cup/useCup";
 import { getAppStrings } from "../../lib/i18n";
+import type { ReactionLine, ReactionNews } from "../../lib/reactions/news";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { KEY, ME, RESULT, seatFrame, seatsOf } from "../cup/table/messages";
 import { keyOf, PUBLIC_KEY } from "../publicKey";
@@ -54,12 +55,13 @@ const seats = seatsOf({ 2: { publicKey: PUBLIC_KEY } as Partial<cup.SeatTableMes
 const stateOf = (input: Parameters<typeof seatFrame>[0]): TableState =>
   reduceTables(EMPTY_TABLES, { type: "frame", message: seatFrame({ seats, ...input }), now: 5_000 });
 
-function tableOf(state: TableState) {
+function tableOf(state: TableState, reactions: ReactionLine | null = null) {
   const api: CupTableApi = {
     state,
     screen: tableScreen(state, { cancelled: null, seatedAt: KEY }, 5_000),
     canGo: false,
     notice: null,
+    reactions,
     link: "open",
     open: noop,
     leave: noop,
@@ -115,6 +117,28 @@ describe.each([["computer", false], ["phone", true]])("at a table on a %s", (_na
       view.rerender(tableOf(next));
       expect(document.querySelector(".playerCardDialog")).toBeNull();
       cleanup();
+    }
+  });
+
+  it("mutes the player whose card it is, for this browser alone, and there is no such button for a bot or oneself", async () => {
+    let tell: (news: ReactionNews) => void = noop;
+    const line: ReactionLine = { send: () => true, subscribe: (listener) => ((tell = listener), noop) };
+    const react = () => act(() => tell({ kind: "shown", seat: 2, reactionId: "😂" }));
+    const bubble = () => document.querySelector('.reactionBubble[data-at="2"]');
+    render(tableOf(playing(0), line));
+    react();
+    expect(bubble()?.textContent).toBe("😂");
+    await press("Profile of Aleks77");
+    await press("Mute");
+    expect(bubble()).toBeNull();
+    react();
+    expect(bubble()).toBeNull();
+    await press("Unmute");
+    expect(bubble()).not.toBeNull();
+    for (const other of ["Bot", "Marta"]) {
+      fireEvent.keyDown(document, { key: "Escape" });
+      await press(`Profile of ${other}`);
+      expect(within(windowNow()!).queryByRole("button", { name: "Mute" }), other).toBeNull();
     }
   });
 

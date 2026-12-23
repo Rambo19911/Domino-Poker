@@ -38,6 +38,8 @@ export interface PlayerCardDialogProps {
   /** Of the turn at the table it was opened over. */
   readonly clock?: TurnClock | null | undefined;
   readonly playClick?: (() => void) | undefined;
+  /** At its foot: what can be done about the player at the table it was opened over. */
+  readonly actions?: ReactNode;
   readonly onClose: () => void;
 }
 
@@ -46,7 +48,7 @@ export interface PlayerCardDialogProps {
  * wear, six trophies and four numbers. On their own the player also chooses the
  * trophies, and whether others see the numbers.
  */
-export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken, inPlace = false, clock, playClick, onClose }: PlayerCardDialogProps) {
+export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken, inPlace = false, clock, playClick, actions, onClose }: PlayerCardDialogProps) {
   const card = usePlayerCard(playerKey, ownToken);
   const [picking, setPicking] = useState(false);
   /** The place the trophies were opened from. */
@@ -104,6 +106,7 @@ export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken
       <TableClock labels={t} clock={clock} />
       <div className="playerCard" ref={box} tabIndex={-1} aria-busy={card.state.status === "loading"}>
         {content()}
+        {actions}
       </div>
     </Dialog>
   );

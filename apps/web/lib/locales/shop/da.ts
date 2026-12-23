@@ -79,6 +79,7 @@ export const da = {
   uniformTiles: "Vis alle brikker ens",
   tableEffects: "Bordeffekter",
   screenShake: "Skærmrystelse",
+  stickersAndGifts: "Klistermærker og gaver",
 
   forge: "Smed · {price}",
   vaultStandard: "Standard",
@@ -195,5 +196,17 @@ export const da = {
   reviewLong: "Dette spil har {rounds} runder. Det kan tage et par minutter.",
   reviewClean: "Fejlfrit spil. The Sage fandt ingen store fejl.",
   reviewGone: "Dette spil er ikke længere gemt.",
-  reviewExample: "Eksempel. Køb {item} for at analysere dine egne spil."
+  reviewExample: "Eksempel. Køb {item} for at analysere dine egne spil.",
+
+  reactions: "Reaktioner",
+  reactionsHide: "Skjul alle",
+  reactionsHidden: "Klistermærker og gaver er skjult. Slå det fra for at reagere.",
+  reactionsMore: "Få flere i butikken",
+  reactionsWait: "Vent {seconds} s",
+  reactionsWhere: "Køb den i butikken i lobbyen.",
+  reactionNotOwned: "Du har ikke dette klistermærke endnu. Pakken findes i butikken i lobbyen.",
+  reactionNotNow: "Du kan kun reagere, mens spillet er i gang.",
+  mutePlayer: "Dæmp",
+  unmutePlayer: "Fjern dæmpning",
+  mutedNote: "Du ser ikke denne spillers klistermærker og gaver. Spilleren får ikke besked."
 } as const satisfies ShopMessages;

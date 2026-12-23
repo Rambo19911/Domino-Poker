@@ -1,3 +1,5 @@
+@import "./reactions.css";
+
 .mpWaitingRoom {
   display: grid;
   gap: 18px;

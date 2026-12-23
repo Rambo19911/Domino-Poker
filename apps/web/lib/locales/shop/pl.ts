@@ -79,6 +79,7 @@ export const pl = {
   uniformTiles: "Jednakowy wygląd kostek",
   tableEffects: "Efekty na stole",
   screenShake: "Wstrząsy ekranu",
+  stickersAndGifts: "Naklejki i prezenty",
 
   forge: "Wykuj · {price}",
   vaultStandard: "Standard",
@@ -195,5 +196,17 @@ export const pl = {
   reviewLong: "Liczba rund w tej grze: {rounds}. Może to potrwać kilka minut.",
   reviewClean: "Gra bez zarzutu. The Sage nie znalazł większych błędów.",
   reviewGone: "Ta gra nie jest już zapisana.",
-  reviewExample: "Przykład. Kup {item}, aby analizować własne gry."
+  reviewExample: "Przykład. Kup {item}, aby analizować własne gry.",
+
+  reactions: "Reakcje",
+  reactionsHide: "Ukryj wszystko",
+  reactionsHidden: "Naklejki i prezenty są ukryte. Wyłącz tę opcję, aby reagować.",
+  reactionsMore: "Więcej znajdziesz w Sklepie",
+  reactionsWait: "Poczekaj {seconds} s",
+  reactionsWhere: "Kup w Sklepie, w lobby.",
+  reactionNotOwned: "Nie masz jeszcze tej naklejki. Zestaw znajdziesz w Sklepie, w lobby.",
+  reactionNotNow: "Możesz reagować tylko w trakcie gry.",
+  mutePlayer: "Wycisz",
+  unmutePlayer: "Odcisz",
+  mutedNote: "Nie widzisz naklejek i prezentów tego gracza. Nie dowie się o tym."
 } as const satisfies ShopMessages;

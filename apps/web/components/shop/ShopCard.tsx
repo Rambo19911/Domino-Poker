@@ -12,6 +12,7 @@ import { PlayerName } from "../PlayerName";
 import { CardBanner } from "../profile/CardHead";
 import type { ShopPlayer } from "./ItemPreview";
 import { SoundArt } from "./SoundArt";
+import { PackOfStickers } from "./StickersPreview";
 
 /**
  * One item in the store's grid, a button that picks it: its picture, name and price.
@@ -60,10 +61,11 @@ export function ShopCard({ labels: t, locale, kind, item, state, player, picked,
   );
 }
 
-/** What is drawn by the game and not from a picture: a tile of each material, one with the standard back, a card's standard ground, and what a sound pack sounds like. */
+/** What is drawn by the game and not from a picture: a tile of each material, one with the standard back, a card's standard ground, what a sound pack sounds like, and the stickers of a pack. */
 function cardDrawing(kind: StoreItemKind, item: StoreItem | null): ReactNode {
   if (kind === "tile_material") return <DominoTileView tile={{ side1: 6, side2: 3 }} look={{ material: item?.id, onShow: true }} />;
   if (kind === "sound_pack") return <SoundArt item={item} />;
+  if (kind === "sticker_pack") return <PackOfStickers item={item} />;
   if (kind === "banner" && item === null) return <CardBanner id={undefined} />;
   return kind === "tile_back" && item === null ? <HiddenTile orientation="vertical" /> : undefined;
 }

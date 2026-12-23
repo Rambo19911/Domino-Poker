@@ -49,7 +49,7 @@ export function closedFrame(reason: classic.ClassicCloseReason, roomId = ROOM): 
   return { type: "CLASSIC_ROOM_CLOSED", roomId, reason };
 }
 
-export function errorFrame(code: classic.ClassicErrorCode, roomId?: string): Frame {
+export function errorFrame(code: Extract<Frame, { type: "CLASSIC_ERROR" }>["code"], roomId?: string): Frame {
   return { type: "CLASSIC_ERROR", code, ...(roomId === undefined ? {} : { roomId }) };
 }
 

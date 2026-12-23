@@ -28,6 +28,7 @@ export const browserClient: ClientFactory = (hooks, token) =>
     watchConnectivity: watchBrowserConnectivity,
     onView: hooks.onView,
     onHintResponse: hooks.onHintResponse,
+    onReaction: hooks.onReaction,
     onCupFrame: hooks.onCupFrame,
     onClassicFrame: hooks.onClassicFrame,
     onServerRestart: hooks.onServerRestart,

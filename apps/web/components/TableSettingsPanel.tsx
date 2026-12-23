@@ -1,4 +1,5 @@
 import type { Locale } from "../lib/i18n";
+import { reactionsShown } from "../lib/reactions/shown";
 import { shopTexts } from "../lib/store/texts";
 import { screenShake, tableEffects } from "../lib/tableEffects";
 import { setUniformTiles, useUniformTiles } from "../lib/uniformTiles";
@@ -10,6 +11,7 @@ export function TableSettingsPanel({ locale, onClick }: { readonly locale: Local
   const uniform = useUniformTiles();
   const effects = tableEffects.use();
   const shake = screenShake.use();
+  const reactions = reactionsShown.use();
   const change = (set: (on: boolean) => void) => (on: boolean): void => {
     onClick();
     set(on);
@@ -20,6 +22,7 @@ export function TableSettingsPanel({ locale, onClick }: { readonly locale: Local
       <Setting name={t("tableEffects")} on={effects} onChange={change(tableEffects.set)} />
       {/* Without effects nothing shakes; the choice is kept for when they are back. */}
       <Setting name={t("screenShake")} on={effects && shake} disabled={!effects} onChange={change(screenShake.set)} />
+      <Setting name={t("stickersAndGifts")} on={reactions} onChange={change(reactionsShown.set)} />
     </div>
   );
 }

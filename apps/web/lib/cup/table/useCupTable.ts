@@ -5,8 +5,10 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 
 import type { LinkState } from "../../live/sharedConnection";
 import type { MoveIntent } from "../../mp/MultiplayerClient";
+import type { ReactionLine } from "../../reactions/news";
 import type { UseCup } from "../useCup";
 
+import { cupReactions } from "./cupReactions";
 import { arenaNotice, canGoToTable, cancelledCup, chatTable, tableScreen, type TableFacts, type TableScreen } from "./tableScreen";
 import { EMPTY_TABLES, reduceTables, type TableNotice, type TableState } from "./tableState";
 
@@ -24,6 +26,8 @@ export interface CupTableApi {
   /** What the arena tells as the screen comes back to it. */
   readonly notice: TableNotice | null;
   readonly link: LinkState;
+  /** The reactions at the table shown, the same for as long as it is; null on the arena. */
+  readonly reactions: ReactionLine | null;
   open(): void;
   leave(): void;
   watch(stage: number, tableNo: number): void;
@@ -116,6 +120,12 @@ export function useCupTable(cupApi: UseCup, identity: string | null, playHere: (
   const turnId = state.seat?.message.view.game.turnId;
   const seatTable = seatKey === undefined ? null : { cupId: seatKey.cupId, stage: seatKey.stage, tableNo: seatKey.tableNo };
   const shownTable = chatTable(state);
+  const channel = live?.table ?? null;
+  const { cupId = null, stage = 0, tableNo = 0 } = shownTable ?? {};
+  const reactions = useMemo(
+    () => (channel === null || cupId === null ? null : cupReactions(channel, { cupId, stage, tableNo }, requestId)),
+    [channel, cupId, stage, tableNo, requestId]
+  );
 
   const turn = (make: (base: { requestId: string; table: cup.TableKey; turnId: string }) => cup.TableClientMessage): void => {
     if (seatTable === null || turnId === undefined) return;
@@ -130,6 +140,7 @@ export function useCupTable(cupApi: UseCup, identity: string | null, playHere: (
     canGo: canGoToTable(state),
     notice,
     link,
+    reactions,
     open: () => dispatch({ type: "open" }),
     leave,
     watch: (stage, tableNo) => {

@@ -79,6 +79,7 @@ export const nl = {
   uniformTiles: "Alle stenen in dezelfde stijl",
   tableEffects: "Tafeleffecten",
   screenShake: "Schermtrilling",
+  stickersAndGifts: "Stickers en cadeaus",
 
   forge: "Smeden · {price}",
   vaultStandard: "Standaard",
@@ -195,5 +196,17 @@ export const nl = {
   reviewLong: "Dit potje heeft {rounds} rondes. Dat kan een paar minuten duren.",
   reviewClean: "Strak gespeeld. The Sage heeft geen grote fouten gevonden.",
   reviewGone: "Dit potje is niet meer opgeslagen.",
-  reviewExample: "Voorbeeld. Koop {item} om je eigen potjes te analyseren."
+  reviewExample: "Voorbeeld. Koop {item} om je eigen potjes te analyseren.",
+
+  reactions: "Reacties",
+  reactionsHide: "Alles verbergen",
+  reactionsHidden: "Stickers en cadeaus zijn verborgen. Zet dit uit om te reageren.",
+  reactionsMore: "Haal er meer in de Winkel",
+  reactionsWait: "Wacht {seconds} s",
+  reactionsWhere: "Koop het in de Winkel, in de lobby.",
+  reactionNotOwned: "Je hebt deze sticker nog niet. Het pakket vind je in de Winkel, in de lobby.",
+  reactionNotNow: "Je kunt alleen reageren als het potje bezig is.",
+  mutePlayer: "Dempen",
+  unmutePlayer: "Dempen opheffen",
+  mutedNote: "Je ziet geen stickers en cadeaus van deze speler. De speler krijgt hier geen melding van."
 } as const satisfies ShopMessages;

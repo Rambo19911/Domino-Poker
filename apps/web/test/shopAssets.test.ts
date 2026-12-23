@@ -4,7 +4,9 @@ import { fileURLToPath } from "node:url";
 import { STORE_CATALOG, SUPPORT_HUMAN_ITEM_ID, type StoreItemKind } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { artPath, backColor, frameArt, stickerPaths } from "../lib/store/shopArt";
+import { artPath, backColor, frameArt, stickerPath, stickersOf } from "../lib/store/shopArt";
+
+const stickerPaths = (pack: string): readonly string[] => stickersOf(pack).map(stickerPath);
 
 const PUBLIC_DIR = fileURLToPath(new URL("../public", import.meta.url));
 const SHOP_DIR = `${PUBLIC_DIR}/assets/shop`;

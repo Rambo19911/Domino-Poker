@@ -1,6 +1,8 @@
+import type { Seat } from "@domino-poker/core/classic";
 import { describe, expect, it } from "vitest";
 
 import { ClassicLive } from "../../../lib/classic/rooms/classicLive";
+import type { ReactionNews } from "../../../lib/reactions/news";
 import { fakeConnection, type FakeSocket } from "../../live/fakeServer";
 import { errorFrame, listFrame, playingTable, roomFrame, stateFrame, summary } from "./frames";
 
@@ -164,6 +166,61 @@ describe("the Classic side of the app's connection", () => {
     fake.runTimers();
     const second = fake.last().up();
     expect(sent(second)).toEqual([{ type: "CLASSIC_VIEW", roomId: "room-1" }]);
+  });
+
+  describe("reactions", () => {
+    function atTable(you: Seat | null = 0) {
+      const { fake, live, sent } = world();
+      const socket = fake.last().up();
+      socket.emit(roomFrame({ state: "PLAYING" }, you));
+      socket.emit(stateFrame(playingTable(), you));
+      const line = live.reactions("room-1");
+      const heard: ReactionNews[] = [];
+      const stop = line.subscribe((news) => heard.push(news));
+      return { socket, live, sent, line, heard, stop };
+    }
+
+    it("of its room are told apart from what the screen draws, and the player's go to it", () => {
+      const { socket, live, sent, line, heard, stop } = atTable();
+      const before = live.getSnapshot();
+      expect(line.send("sticker.bravo")).toBe(true);
+      expect(sent(socket)).toEqual([{ type: "CLASSIC_REACTION_SEND", roomId: "room-1", reactionId: "sticker.bravo" }]);
+      socket.emit({ type: "CLASSIC_REACTION", roomId: "room-1", seat: 3, reactionId: "😂" });
+      socket.emit({ type: "CLASSIC_REACTION", roomId: "room-2", seat: 3, reactionId: "😂" });
+      socket.emit(errorFrame("reaction_not_owned", "room-1"));
+      expect(heard).toEqual([{ kind: "shown", seat: 3, reactionId: "😂" }, { kind: "refused", reason: "reaction_not_owned" }]);
+      expect(live.getSnapshot()).toBe(before);
+      stop();
+      socket.emit({ type: "CLASSIC_REACTION", roomId: "room-1", seat: 3, reactionId: "😂" });
+      expect(heard).toHaveLength(2);
+    });
+
+    it("sent as the match ends are refused beside the table, and not in the window of a move's refusal", () => {
+      const { socket, live, line, heard } = atTable();
+      line.send("🙂");
+      socket.emit(errorFrame("not_playing", "room-1"));
+      expect(heard).toEqual([{ kind: "refused", reason: "not_playing" }]);
+      expect(live.getSnapshot().state.notice).toBeNull();
+      // The next one like it has no reaction to be the answer to.
+      socket.emit(errorFrame("not_playing", "room-1"));
+      expect(live.getSnapshot().state.notice).toMatchObject({ kind: "refused", code: "not_playing" });
+    });
+
+    it("that were taken leave a move's refusal as it was", () => {
+      const { socket, live, line, heard } = atTable(2);
+      line.send("🙂");
+      socket.emit({ type: "CLASSIC_REACTION", roomId: "room-1", seat: 1, reactionId: "😂" });
+      socket.emit({ type: "CLASSIC_REACTION", roomId: "room-1", seat: 2, reactionId: "🙂" });
+      socket.emit(errorFrame("not_playing", "room-1"));
+      expect(heard.map(({ kind }) => kind)).toEqual(["shown", "shown"]);
+      expect(live.getSnapshot().state.notice).not.toBeNull();
+    });
+
+    it("do not go while the socket is lost", () => {
+      const { socket, line } = atTable();
+      socket.handlers.onClose();
+      expect(line.send("🙂")).toBe(false);
+    });
   });
 
   it("forgets everything when the account changes, and nothing when it is the same", () => {

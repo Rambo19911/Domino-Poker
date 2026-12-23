@@ -79,6 +79,7 @@ export const be = {
   uniformTiles: "Аднолькавы выгляд усіх костак",
   tableEffects: "Эфекты на стале",
   screenShake: "Дрыжанне экрана",
+  stickersAndGifts: "Стыкеры і падарункі",
 
   forge: "Выкаваць · {price}",
   vaultStandard: "Стандарт",
@@ -195,5 +196,17 @@ export const be = {
   reviewLong: "Раўндаў у гэтай партыі: {rounds}. Гэта можа заняць некалькі хвілін.",
   reviewClean: "Чыстая партыя. The Sage не знайшоў сур'ёзных памылак.",
   reviewGone: "Гэтая партыя больш не захоўваецца.",
-  reviewExample: "Прыклад. Купіце {item}, каб аналізаваць свае партыі."
+  reviewExample: "Прыклад. Купіце {item}, каб аналізаваць свае партыі.",
+
+  reactions: "Рэакцыі",
+  reactionsHide: "Схаваць усе",
+  reactionsHidden: "Стыкеры і падарункі схаваныя. Выключыце гэта, каб дасылаць рэакцыі.",
+  reactionsMore: "Больш стыкераў у Краме",
+  reactionsWait: "Пачакайце {seconds} с",
+  reactionsWhere: "Купіце яго ў Краме, у лобі.",
+  reactionNotOwned: "У вас пакуль няма гэтага стыкера. Яго набор ёсць у Краме, у лобі.",
+  reactionNotNow: "Дасылаць рэакцыі можна толькі падчас гульні.",
+  mutePlayer: "Схаваць рэакцыі",
+  unmutePlayer: "Паказаць рэакцыі",
+  mutedNote: "Вы не бачыце стыкераў і падарункаў гэтага гульца. Яму пра гэта не паведамяць."
 } as const satisfies ShopMessages;

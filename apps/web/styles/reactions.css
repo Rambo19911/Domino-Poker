@@ -1,0 +1,522 @@
+/* What the players of an online table say to each other without words: the bubble at an
+   avatar, the button and the menu (components/reactions/). A bubble stands on the table's
+   stage and in its pixels; the menu stands over the stage, in the window's own. */
+
+/* ── The bubble ─────────────────────────────────────────────────────────── */
+
+.reactionBubble {
+  position: absolute;
+  z-index: 6;
+  /* From the avatar it belongs to. */
+  transform-origin: var(--from);
+  pointer-events: none;
+}
+
+/* Who asked for less motion sees it appear, stand and go. */
+@media (prefers-reduced-motion: no-preference) {
+  .reactionBubble {
+    animation: reactionBubble 2500ms linear both;
+  }
+}
+
+.reactionBubble[data-at="0"] { --from: 50% 130%; }
+.reactionBubble[data-at="1"] { --from: -30% -30%; }
+.reactionBubble[data-at="2"] { --from: 50% -40%; }
+.reactionBubble[data-at="3"] { --from: 130% 130%; }
+
+.reactionBox.glass {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 0.17em;
+}
+
+/* On a phone's Classic table, between the score and a name that something under it lifts, there is less room. */
+.classicPhone:has(.classicSeat[data-seat="1"] :is(.classicChip, .profileTitle)) .reactionBubble[data-at="1"] .reactionBox,
+.classicPhone:has(.classicSeat[data-seat="2"] :is(.classicChip, .profileTitle)) .reactionBubble[data-at="2"] .reactionBox,
+.classicPhone:has(.classicSeat[data-seat="3"] :is(.classicChip, .profileTitle)) .reactionBubble[data-at="3"] .reactionBox {
+  transform: scale(0.75);
+  transform-origin: 50% 0;
+}
+
+.reactionSticker {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.reactionEmoji {
+  display: block;
+  font-size: 0.6em;
+  line-height: 1;
+}
+
+.reactionBox .reactionSticker {
+  width: 86%;
+  height: 86%;
+}
+
+/* In, stand, and out: the last part of its time. */
+@keyframes reactionBubble {
+  0% { transform: scale(0.2); opacity: 0; }
+  5% { transform: translateY(-7%) scale(1.1); opacity: 1; }
+  8.5% { transform: translateY(1.5%) scale(0.97); }
+  11% { transform: none; }
+  94% { transform: none; opacity: 1; }
+  100% { transform: scale(0.8); opacity: 0; }
+}
+
+/* ── Each sticker's own motion ──────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Each of these by itself: the build drops an `animation` that has no name. */
+  .reactionPlays :is(.reactionSticker, .reactionEmoji) {
+    animation-name: reactionNod;
+    animation-duration: 1000ms;
+    animation-timing-function: ease-in-out;
+    animation-delay: 200ms;
+    animation-iteration-count: 2;
+    animation-fill-mode: both;
+  }
+
+  .reactionPlays .reactionSticker[data-sticker="blank-shock"] { animation-name: stickerStartle; }
+  .reactionPlays .reactionSticker[data-sticker="sweating"] { animation-name: stickerTremble; }
+  .reactionPlays .reactionSticker[data-sticker="sleepy"] { animation-name: stickerDoze; }
+  .reactionPlays .reactionSticker[data-sticker="crying-laughing"] { animation-name: stickerLaugh; }
+  .reactionPlays .reactionSticker[data-sticker="bravo"] { animation-name: stickerClap; }
+  .reactionPlays .reactionSticker[data-sticker="champagne-toast"] { animation-name: stickerClink; }
+  .reactionPlays .reactionSticker[data-sticker="heart-eyes"] { animation-name: stickerHeartbeat; }
+  .reactionPlays .reactionSticker[data-sticker="respect"] { animation-name: stickerBow; }
+  .reactionPlays .reactionSticker[data-sticker="sly-bluff"] { animation-name: stickerSidle; }
+  .reactionPlays .reactionSticker[data-sticker="furious-trump"] { animation-name: stickerRage; }
+  .reactionPlays .reactionSticker[data-sticker="cool-boss"] { animation-name: stickerLean; }
+  .reactionPlays .reactionSticker[data-sticker="detective"] { animation-name: stickerSearch; }
+  .reactionPlays .reactionSticker[data-sticker="double-six-power"] { animation-name: stickerStomp; }
+  .reactionPlays .reactionSticker[data-sticker="mind-blown"] { animation-name: stickerBurst; }
+  .reactionPlays .reactionSticker[data-sticker="busted-bid"] { animation-name: stickerSlump; }
+  .reactionPlays .reactionSticker[data-sticker="victory"] { animation-name: stickerCheer; }
+}
+
+@keyframes reactionNod {
+  0%, 100% { transform: none; }
+  30% { transform: rotate(-9deg) scale(1.06); }
+  65% { transform: rotate(9deg) scale(1.06); }
+}
+
+/* Jumps back, and holds its breath. */
+@keyframes stickerStartle {
+  0%, 100% { transform: none; }
+  10% { transform: translateY(-9%) scale(1.07, 0.93); }
+  20%, 60% { transform: translateY(-3%) scale(0.95, 1.06); }
+}
+
+@keyframes stickerTremble {
+  0%, 100% { transform: none; }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-2.2%); }
+  20%, 40%, 60%, 80% { transform: translateX(2.2%); }
+}
+
+/* Nods off, and starts up. */
+@keyframes stickerDoze {
+  0%, 100% { transform: none; }
+  70% { transform: translateY(5%) rotate(11deg); }
+  80% { transform: translateY(-2%) rotate(-3deg); }
+}
+
+@keyframes stickerLaugh {
+  0%, 100% { transform: none; }
+  12%, 37%, 62% { transform: translateY(-5%) rotate(-8deg); }
+  25%, 50%, 75% { transform: translateY(1%) rotate(7deg); }
+}
+
+@keyframes stickerClap {
+  0%, 25%, 50%, 75%, 100% { transform: none; }
+  12%, 37%, 62% { transform: scale(1.09, 0.95); }
+}
+
+/* A glass raised, and touched to another. */
+@keyframes stickerClink {
+  0%, 100% { transform: none; }
+  35% { transform: translateY(-6%) rotate(-10deg); }
+  50% { transform: translateY(-5%) rotate(12deg); }
+  60% { transform: translateY(-5%) rotate(7deg); }
+}
+
+@keyframes stickerHeartbeat {
+  0%, 30%, 60%, 100% { transform: none; }
+  15% { transform: scale(1.12); }
+  42% { transform: scale(1.08); }
+}
+
+@keyframes stickerBow {
+  0%, 100% { transform: none; }
+  35%, 65% { transform: translateY(7%) scale(1.02, 0.88); }
+}
+
+/* Slips aside, looks, and slips back. */
+@keyframes stickerSidle {
+  0%, 100% { transform: none; }
+  30%, 45% { transform: translateX(-7%) rotate(-7deg); }
+  70% { transform: translateX(6%) rotate(5deg); }
+}
+
+@keyframes stickerRage {
+  0%, 100% { transform: none; }
+  15%, 35%, 55%, 75% { transform: translateX(-3.5%) rotate(-4deg) scale(1.07); }
+  25%, 45%, 65%, 85% { transform: translateX(3.5%) rotate(4deg) scale(1.07); }
+}
+
+@keyframes stickerLean {
+  0%, 100% { transform: none; }
+  40%, 75% { transform: rotate(-11deg) translateY(-2%); }
+}
+
+/* Goes over it from side to side, and comes nearer. */
+@keyframes stickerSearch {
+  0%, 100% { transform: none; }
+  25% { transform: translate(-7%, 3%); }
+  50% { transform: translate(0, -4%) scale(1.09); }
+  75% { transform: translate(7%, 3%); }
+}
+
+@keyframes stickerStomp {
+  0%, 100% { transform: none; }
+  30% { transform: translateY(-9%) scale(1.1); }
+  42% { transform: translateY(5%) scale(1.13, 0.87); }
+  58% { transform: translateY(-2%) scale(0.98, 1.03); }
+}
+
+@keyframes stickerBurst {
+  0%, 100% { transform: none; }
+  25% { transform: scale(0.86); }
+  38% { transform: scale(1.16) rotate(4deg); }
+  50% { transform: scale(1.09) rotate(-4deg); }
+  62% { transform: scale(1.12) rotate(2deg); }
+}
+
+/* All the air goes out of it. */
+@keyframes stickerSlump {
+  0%, 100% { transform: none; }
+  20% { transform: translateY(-3%) rotate(-3deg); }
+  55%, 80% { transform: translateY(6%) rotate(9deg) scale(1.04, 0.9); }
+}
+
+@keyframes stickerCheer {
+  0%, 40%, 80%, 100% { transform: none; }
+  20% { transform: translateY(-9%) rotate(-7deg); }
+  60% { transform: translateY(-9%) rotate(7deg); }
+}
+
+/* ── The button ─────────────────────────────────────────────────────────── */
+
+/* Beside the others of the corner: as many of them are between it and the edge as `--nth` says. */
+.safeControls .reactionButton {
+  position: absolute;
+  top: var(--corner-inset);
+  right: calc(var(--corner-inset) + var(--nth) * (48px + var(--corner-gap)));
+}
+
+.reactionButtonRound.glass {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0.025em solid rgb(var(--primary-rgb) / 0.55);
+  border-radius: 50%;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.reactionButtonRound .iconSvg {
+  width: 56%;
+  height: 56%;
+}
+
+/* The finger's room is more than the circle. */
+.reactionButtonRound::after {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  border-radius: 50%;
+}
+
+.reactionButton[data-waits] {
+  color: var(--text-secondary);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.reactionButtonRound .reactionSeconds {
+  font-size: 0.42em;
+  line-height: 1;
+}
+
+/* A low, wide window, such as a phone on its side: the corner's buttons lie over the table's score there, and beside the table there is room for this one. */
+@media (max-height: 500px) and (min-aspect-ratio: 2.05) {
+  .safeControls .reactionButton {
+    top: calc(var(--corner-inset) + 48px + var(--corner-gap));
+    right: var(--corner-inset);
+  }
+}
+
+/* ── The menu ───────────────────────────────────────────────────────────── */
+
+.reactionMenu.glass,
+.reactionNotice.glass {
+  position: fixed;
+  /* Over the sign of the connection. */
+  z-index: calc(var(--z-floating) + 1);
+  top: calc(var(--app-top) + var(--corner-inset) + 54px);
+  right: 24px;
+  box-sizing: border-box;
+  width: 340px;
+  border-radius: var(--radius-lg);
+  color: var(--text-primary);
+}
+
+.reactionMenu.glass {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: calc(100dvh - var(--app-top) - var(--corner-inset) - 54px - 16px);
+  padding: 14px;
+  outline: none;
+  animation: reactionMenuIn var(--motion-base) var(--ease-standard);
+}
+
+.reactionMenu[data-state="closing"] {
+  opacity: 0;
+  transition: opacity 120ms var(--ease-exit);
+}
+
+@keyframes reactionMenuIn {
+  from { transform: translateY(-8px); opacity: 0; }
+}
+
+.reactionMenu header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reactionMenu h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+}
+
+.reactionMenu label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-align: right;
+}
+
+.reactionMenuClose.uiIconButton {
+  flex: none;
+  margin: -6px -8px -6px 0;
+  border: 0;
+  background: none;
+}
+
+.reactionMenu .windowClock {
+  position: static;
+  flex: none;
+  align-self: flex-start;
+  max-width: 100%;
+  height: 28px;
+}
+
+.reactionChoices {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.reactionRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.reactionRow button {
+  display: grid;
+  place-items: center;
+  height: 72px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: rgb(var(--text-primary-rgb) / 0.06);
+  cursor: pointer;
+}
+
+.reactionRow[data-kind="emoji"] button {
+  height: 44px;
+  font-size: 46px;
+}
+
+.reactionRow img {
+  width: 62px;
+  height: 62px;
+}
+
+.reactionRow button:focus-visible {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 2px rgb(var(--primary-rgb) / 0.45);
+}
+
+.reactionRow button[data-foreign] > *,
+.reactionMenu:is([data-off], [data-waits]) .reactionRow button:not([data-foreign]) > * {
+  opacity: 0.35;
+}
+
+.reactionRow button[aria-disabled] {
+  cursor: default;
+}
+
+.reactionMenu > p {
+  flex: none;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.reactionMenu > p b {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-primary);
+  font-size: 15px;
+}
+
+.reactionPrice {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--coin);
+}
+
+.reactionPrice img {
+  width: 16px;
+  height: 16px;
+}
+
+.reactionNotice.glass {
+  margin: 0;
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .reactionRow button:not([aria-disabled]):hover {
+    border-color: rgb(var(--primary-rgb) / 0.6);
+    background: rgb(var(--text-primary-rgb) / 0.12);
+  }
+}
+
+/* Little height: the clock stands in the last line, and the stickers get its room. */
+@media (max-height: 500px), (orientation: portrait) and (max-width: 768px) {
+  .reactionMenu.glass {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .reactionMenu > :is(header, .reactionChoices) {
+    grid-column: 1 / -1;
+  }
+
+  .reactionMenu .windowClock {
+    grid-row: 3;
+    align-self: center;
+    height: 26px;
+  }
+
+  .reactionMenu > p:last-child:not(.windowClock) {
+    grid-row: 3;
+    grid-column: 2;
+    align-self: center;
+  }
+}
+
+/* A phone held upright: at the top, down to where the tiles are played, the player's own far below. */
+@media (orientation: portrait) and (max-width: 768px) {
+  .reactionMenu.glass,
+  .reactionNotice.glass {
+    top: calc(var(--app-top) + 8px);
+    right: 8px;
+    left: 8px;
+    width: auto;
+  }
+
+  .reactionMenu.glass {
+    max-height: max(240px, 39dvh);
+    padding: 6px 10px 10px;
+  }
+
+  .reactionRow,
+  .reactionChoices {
+    gap: 6px;
+  }
+
+  .reactionRow[data-kind="emoji"] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .reactionRow button {
+    height: 64px;
+  }
+
+  .reactionRow img {
+    width: 56px;
+    height: 56px;
+  }
+}
+
+/* ── In another player's window ─────────────────────────────────────────── */
+
+.playerActions {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.playerCardDialog .playerActions {
+  padding: 0 18px 18px;
+}
+
+.playerActions .uiButton {
+  width: 100%;
+  font-size: 15px;
+}
+
+.playerActions p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+}

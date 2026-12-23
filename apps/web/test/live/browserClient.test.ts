@@ -34,7 +34,7 @@ class StubSocket {
   }
 }
 
-const hooks = { onView: () => undefined, onCupFrame: () => undefined, onClassicFrame: () => undefined, onHintResponse: () => undefined, onServerRestart: () => undefined };
+const hooks = { onView: () => undefined, onCupFrame: () => undefined, onClassicFrame: () => undefined, onHintResponse: () => undefined, onReaction: () => undefined, onServerRestart: () => undefined };
 
 afterEach(() => {
   vi.unstubAllGlobals();

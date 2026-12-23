@@ -850,6 +850,18 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     padding: 12px 12px 4px;
   }
 
+  /* More than four stand closer, and in a second row where a language needs it: all are in sight. */
+  .shopSections:has(> :nth-child(5)) {
+    flex-wrap: wrap;
+    gap: 6px 4px;
+  }
+
+  .shopSections:has(> :nth-child(5)) .uiTab {
+    padding-inline: 9px;
+    font-size: 13px;
+    font-weight: 400;
+  }
+
   .shopScroll {
     padding: 10px 12px 24px;
   }
@@ -1469,5 +1481,63 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 
   .shopPreview .victoryWords {
     display: none;
+  }
+}
+
+/* --- Stickers: a pack is its four. --- */
+.shopStickers {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+}
+
+.shopCardArt .shopStickers img {
+  width: 62px;
+  height: 62px;
+}
+
+.shopPreview .shopStickers {
+  gap: 10px 14px;
+}
+
+.shopPreview .shopStickers img {
+  width: 104px;
+  height: 104px;
+}
+
+@media (max-width: 480px) {
+  .shopCardArt .shopStickers,
+  .shopPreview .shopStickers {
+    gap: 2px;
+  }
+
+  .shopCardArt .shopStickers {
+    width: 100%;
+  }
+
+  .shopCardArt .shopStickers img {
+    width: 100%;
+    height: auto;
+  }
+
+  .shopPreview .shopStickers img {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* In a low window all four in one row, and the words and the buttons are near. */
+@media (min-width: 481px) and (max-height: 500px) {
+  .shopPreview[data-kind="sticker_pack"] {
+    min-height: 92px;
+  }
+
+  .shopPreview .shopStickers {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .shopPreview .shopStickers img {
+    width: 62px;
+    height: 62px;
   }
 }

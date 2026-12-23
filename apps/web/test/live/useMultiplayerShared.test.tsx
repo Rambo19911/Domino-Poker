@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { LiveConnectionProvider } from "../../lib/live/LiveConnection";
 import { useMultiplayer } from "../../lib/mp/useMultiplayer";
+import type { ReactionNews } from "../../lib/reactions/news";
 
 import { fakeConnection } from "./fakeServer";
 
@@ -31,6 +32,32 @@ describe("the multiplayer lobby on the app's one connection", () => {
 
     act(() => result.current.actions.listRooms());
     expect(world.last().sent.at(-1)).toEqual({ type: "LIST_ROOMS" });
+  });
+
+  it("tells of the reactions at the table apart from its view, and sends the player's", () => {
+    const world = fakeConnection();
+    const { result } = renderHook(() => useMultiplayer(), { wrapper: inside(world) });
+    expect(result.current.reactions.send("🙂"), "no socket yet").toBe(false);
+    act(() => {
+      world.last().up();
+    });
+    const heard: ReactionNews[] = [];
+    const line = result.current.reactions;
+    const stop = line.subscribe((news) => heard.push(news));
+    const { view } = result.current;
+
+    expect(line.send("sticker.bravo")).toBe(true);
+    expect(world.last().sent.at(-1)).toEqual({ type: "SEND_REACTION", reactionId: "sticker.bravo" });
+    act(() => {
+      world.last().emit({ type: "REACTION_RECEIVED", seat: 1, reactionId: "😂" });
+      world.last().emit({ type: "ERROR", code: "reaction_not_owned", message: "no" });
+    });
+    expect(heard).toEqual([{ kind: "shown", seat: 1, reactionId: "😂" }, { kind: "refused", reason: "reaction_not_owned" }]);
+    expect(result.current.view, "no error to tell in a toast, and nothing to draw anew").toBe(view);
+    expect(result.current.reactions).toBe(line);
+    stop();
+    act(() => world.last().emit({ type: "REACTION_RECEIVED", seat: 1, reactionId: "😂" }));
+    expect(heard).toHaveLength(2);
   });
 
   it("shares the socket the cup already holds, and gives it back to the cup on leaving with a fresh session", () => {

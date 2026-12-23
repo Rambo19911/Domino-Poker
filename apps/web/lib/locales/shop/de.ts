@@ -79,6 +79,7 @@ export const de = {
   uniformTiles: "Alle Steine einheitlich anzeigen",
   tableEffects: "Tischeffekte",
   screenShake: "Bildschirmwackeln",
+  stickersAndGifts: "Sticker und Geschenke",
 
   forge: "Schmieden · {price}",
   vaultStandard: "Standard",
@@ -195,5 +196,17 @@ export const de = {
   reviewLong: "Diese Partie hat {rounds} Runden. Das kann ein paar Minuten dauern.",
   reviewClean: "Saubere Partie. The Sage hat keine großen Fehler gefunden.",
   reviewGone: "Diese Partie ist nicht mehr gespeichert.",
-  reviewExample: "Beispiel. Kaufe {item}, um deine eigenen Partien zu analysieren."
+  reviewExample: "Beispiel. Kaufe {item}, um deine eigenen Partien zu analysieren.",
+
+  reactions: "Reaktionen",
+  reactionsHide: "Alle ausblenden",
+  reactionsHidden: "Sticker und Geschenke sind ausgeblendet. Schalte diese Option aus, um zu reagieren.",
+  reactionsMore: "Hol dir mehr im Shop",
+  reactionsWait: "{seconds} s warten",
+  reactionsWhere: "Kauf es im Shop in der Lobby.",
+  reactionNotOwned: "Du hast diesen Sticker noch nicht. Das Paket dazu gibt es im Shop in der Lobby.",
+  reactionNotNow: "Du kannst nur reagieren, während das Spiel läuft.",
+  mutePlayer: "Stummschalten",
+  unmutePlayer: "Stummschaltung aufheben",
+  mutedNote: "Du siehst keine Sticker und Geschenke dieses Spielers. Er wird nicht benachrichtigt."
 } as const satisfies ShopMessages;

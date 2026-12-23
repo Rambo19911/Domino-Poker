@@ -79,6 +79,7 @@ export const ro = {
   uniformTiles: "Afișează toate piesele la fel",
   tableEffects: "Efecte pe masă",
   screenShake: "Scuturare ecran",
+  stickersAndGifts: "Stickere și cadouri",
 
   forge: "Forjează · {price}",
   vaultStandard: "Standard",
@@ -195,5 +196,17 @@ export const ro = {
   reviewLong: "Această partidă are {rounds} de runde. Poate dura câteva minute.",
   reviewClean: "Partidă curată. The Sage nu a găsit greșeli mari.",
   reviewGone: "Această partidă nu mai este salvată.",
-  reviewExample: "Exemplu. Cumpără {item} pentru a-ți analiza propriile partide."
+  reviewExample: "Exemplu. Cumpără {item} pentru a-ți analiza propriile partide.",
+
+  reactions: "Reacții",
+  reactionsHide: "Ascunde tot",
+  reactionsHidden: "Stickerele și cadourile sunt ascunse. Dezactivează opțiunea pentru a reacționa.",
+  reactionsMore: "Găsești mai multe în Magazin",
+  reactionsWait: "Așteaptă {seconds} s",
+  reactionsWhere: "Cumpără-l din Magazin, în lobby.",
+  reactionNotOwned: "Încă nu ai acest sticker. Pachetul este în Magazin, în lobby.",
+  reactionNotNow: "Poți reacționa doar în timpul partidei.",
+  mutePlayer: "Ignoră",
+  unmutePlayer: "Nu mai ignora",
+  mutedNote: "Nu vezi stickerele și cadourile acestui jucător. Nu va fi anunțat."
 } as const satisfies ShopMessages;

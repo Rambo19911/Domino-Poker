@@ -1,10 +1,11 @@
 "use client";
 
+import { FREE_REACTIONS } from "@domino-poker/shared";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 
+/** Those one can react with at a table, and more. */
 const CHAT_EMOJIS = [
-  "🙂", "😄", "😁", "😂", "🤣", "😅",
-  "😉", "😎", "🤔", "😮", "🥳", "😏",
+  ...FREE_REACTIONS,
   "😢", "😭", "😡", "😴", "🤯", "🫡",
   "👍", "👎", "👏", "🙌", "🤝", "🙏",
   "🔥", "✨", "💪", "❤️", "🎲", "🏆"

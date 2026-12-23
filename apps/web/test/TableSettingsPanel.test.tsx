@@ -3,6 +3,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TableSettingsPanel } from "../components/TableSettingsPanel";
+import { reactionsShown } from "../lib/reactions/shown";
 import { screenShake, tableEffects } from "../lib/tableEffects";
 
 const EFFECTS = "domino-poker-table-effects";
@@ -45,6 +46,17 @@ describe("the effects of the tables, in the settings", () => {
     expect([control("Screen shake").checked, control("Screen shake").disabled]).toEqual([false, true]);
     press("Table effects");
     expect([control("Screen shake").checked, control("Screen shake").disabled]).toEqual([true, false]);
+  });
+
+  it("end with the stickers and gifts of the others: a switch of its own, and the one of the table's menu", () => {
+    expect(screen.getAllByRole("checkbox").map((each) => each.closest("label")?.textContent)).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts"]);
+    expect(control("Stickers and gifts").checked).toBe(true);
+    press("Table effects");
+    expect(control("Stickers and gifts").disabled).toBe(false);
+    press("Stickers and gifts");
+    expect([reactionsShown.on(), localStorage.getItem("domino-poker-reactions")]).toEqual([false, "off"]);
+    act(() => reactionsShown.set(true));
+    expect(control("Stickers and gifts").checked).toBe(true);
   });
 
   it("follow a change made in another tab", () => {

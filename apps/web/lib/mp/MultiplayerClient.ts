@@ -7,10 +7,12 @@ import {
   type ClientMessage,
   type HintDeniedEvent,
   type HintGrantedEvent,
+  type ReactionId,
   type RoomVisibility,
   type ServerEvent
 } from "@domino-poker/shared";
 
+import { isReactionRefusal, type ReactionNews } from "../reactions/news";
 import {
   initialClientView,
   isSeated,
@@ -76,6 +78,8 @@ export interface MultiplayerClientOptions {
    * (grant) vai atjaunotu skaitītāju/kļūdu (denied). Bez consumer'a — no-op.
    */
   readonly onHintResponse?: (event: HintGrantedEvent | HintDeniedEvent) => void;
+  /** A reaction at the table, or why the player's own was not taken. Neither is in the view: it is of the moment. */
+  readonly onReaction?: (news: ReactionNews) => void;
   /** Saglabātais reconnectToken (Fāze 9); atgriež `undefined`, ja vēl nav. */
   readonly getReconnectToken?: () => string | undefined;
   readonly onReconnectToken?: (token: string) => void;
@@ -118,6 +122,12 @@ function extensionOf(json: unknown, options: MultiplayerClientOptions): ((frame:
 }
 
 const ignore = (): void => undefined;
+
+/** What an event says of the reactions at the table; null: it is of something else. */
+function reactionOf(event: ServerEvent): ReactionNews | null {
+  if (event.type === "REACTION_RECEIVED") return { kind: "shown", seat: event.seat, reactionId: event.reactionId };
+  return event.type === "ERROR" && isReactionRefusal(event.code) ? { kind: "refused", reason: event.code } : null;
+}
 
 const DEFAULT_RECONNECT_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000];
 const DEFAULT_PING_INTERVAL_MS = 15_000;
@@ -372,7 +382,12 @@ export class MultiplayerClient {
     return this.sendWelcomed(frame);
   }
 
-  private sendWelcomed(frame: CupClientFrame | classic.ClassicClientMessage): boolean {
+  /** Reacts at the table the player sits at. False when it could not go, as `sendCup`. */
+  sendReaction(reactionId: ReactionId): boolean {
+    return this.sendWelcomed({ type: "SEND_REACTION", reactionId });
+  }
+
+  private sendWelcomed(frame: CupClientFrame | classic.ClassicClientMessage | Extract<ClientMessage, { type: "SEND_REACTION" }>): boolean {
     if (!this.socket || !this.socketOpen || !this.welcomed) return false;
     this.socket.send(JSON.stringify(frame));
     return true;
@@ -458,6 +473,11 @@ export class MultiplayerClient {
   }
 
   private applyEvent(event: ServerEvent): void {
+    const reaction = reactionOf(event);
+    if (reaction !== null) {
+      this.options.onReaction?.(reaction);
+      return;
+    }
     // seq-pārrāvuma detekcija PIRMS reducēšanas (reduce pārraksta seq).
     const lastGoodSeq = this.view.game.seq;
     const hasGap =

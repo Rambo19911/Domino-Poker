@@ -10,6 +10,7 @@ import { PlayerAvatar } from "../PlayerAvatar";
 import { CardHead } from "../profile/CardHead";
 import { SlamPreview } from "./SlamPreview";
 import { SoundArt } from "./SoundArt";
+import { StickersPreview } from "./StickersPreview";
 import { VictoryPreview } from "./VictoryPreview";
 
 /** The player who looks at the store, as the others see them. */
@@ -40,6 +41,7 @@ const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {
   slam_fx: SlamPreview,
   victory_fx: VictoryPreview,
   sound_pack: SoundArt,
+  sticker_pack: StickersPreview,
   bot_assistant: PictureAlone
 };
 

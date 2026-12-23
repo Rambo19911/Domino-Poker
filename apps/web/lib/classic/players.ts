@@ -1,5 +1,7 @@
 import { seatedPerson, type Player } from "../profile/player";
 import { NOTHING_PLAYED, type TablePlay, type TurnClock } from "../profile/tablePlay";
+import type { TableSide } from "../reactions/bubblePlaces";
+import type { ReactionSeat } from "../reactions/seat";
 import { resultShown } from "./rooms/roomScene";
 import type { HeldRoom } from "./rooms/roomsState";
 import type { Person, SeatLook, TableScene } from "./scene";
@@ -12,6 +14,11 @@ export function playerOf({ name, avatarUrl, loadout, publicKey }: Person): Playe
 /** Who sits in a seat of a room's table. */
 export function playerAt({ person, isBot }: SeatLook): Player | null {
   return isBot ? { kind: "bot", name: person.name, avatarSrc: person.avatarUrl, loadout: person.loadout } : playerOf(person);
+}
+
+/** Who sits where, for the reactions at a room's table; nobody before the match. */
+export function reactionSeats(room: HeldRoom, scene: TableScene | null): readonly ReactionSeat[] {
+  return (scene?.seats ?? []).map((look, at) => ({ seat: (at + (room.you ?? 0)) % 4, at: at as TableSide, name: look.person.name, player: playerAt(look), self: at === 0 && room.you !== null }));
 }
 
 /** `scene`: the match on the table; null before one. */

@@ -93,7 +93,7 @@ function open({ rule = "final", viewer = ME, watches = false, locale = "en" }: S
   let link: LinkState = "open";
   const cupApi = { data: { status: "ready", cup: cupPlaying(rule), stale: null }, live: null } as unknown as UseCup;
   const draw = () => {
-    const api: CupTableApi = { state, link, screen: tableScreen(state, { cancelled: null, seatedAt: KEY }, Date.now()), canGo: false, notice: null, open: noop, leave: noop, watch: noop, bid: noop, move: noop, resume: noop, chat: noop, draft: noop, playHere: noop };
+    const api: CupTableApi = { state, link, screen: tableScreen(state, { cancelled: null, seatedAt: KEY }, Date.now()), canGo: false, notice: null, reactions: null, open: noop, leave: noop, watch: noop, bid: noop, move: noop, resume: noop, chat: noop, draft: noop, playHere: noop };
     return <CupTableScreen api={api} cup={cupApi} locale={locale} audio={audio} labels={getAppStrings(locale)} viewerId={viewer} />;
   };
   const step = (action: TableAction) => void (state = reduceTables(state, action));

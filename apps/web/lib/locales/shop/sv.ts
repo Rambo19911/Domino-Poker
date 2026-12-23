@@ -79,6 +79,7 @@ export const sv = {
   uniformTiles: "Samma utseende på alla brickor",
   tableEffects: "Bordseffekter",
   screenShake: "Skärmskakning",
+  stickersAndGifts: "Klistermärken och gåvor",
 
   forge: "Smid · {price}",
   vaultStandard: "Standard",
@@ -195,5 +196,17 @@ export const sv = {
   reviewLong: "Det här partiet har {rounds} ronder. Det kan ta några minuter.",
   reviewClean: "Felfritt parti. The Sage hittade inga stora misstag.",
   reviewGone: "Det här partiet är inte längre sparat.",
-  reviewExample: "Exempel. Köp {item} för att analysera dina egna partier."
+  reviewExample: "Exempel. Köp {item} för att analysera dina egna partier.",
+
+  reactions: "Reaktioner",
+  reactionsHide: "Dölj alla",
+  reactionsHidden: "Klistermärken och gåvor är dolda. Stäng av detta för att reagera.",
+  reactionsMore: "Skaffa fler i Butiken",
+  reactionsWait: "Vänta {seconds} s",
+  reactionsWhere: "Köp det i butiken i lobbyn.",
+  reactionNotOwned: "Du har inte det här klistermärket än. Paketet finns i Butiken, i lobbyn.",
+  reactionNotNow: "Du kan bara reagera medan spelet pågår.",
+  mutePlayer: "Tysta",
+  unmutePlayer: "Sluta tysta",
+  mutedNote: "Du ser inte den här spelarens klistermärken och gåvor. Spelaren får inte veta det."
 } as const satisfies ShopMessages;

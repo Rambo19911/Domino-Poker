@@ -9,7 +9,9 @@ import type { CupLiveApi } from "../../../lib/cup/live/useCupLive";
 import { useCupTable } from "../../../lib/cup/table/useCupTable";
 import type { UseCup } from "../../../lib/cup/useCup";
 import type { LinkState } from "../../../lib/live/sharedConnection";
+import type { ReactionNews } from "../../../lib/reactions/news";
 import afterCup from "../live/frames-after-cup.json";
+import { KEY, OTHER_KEY, reply, seatFrame } from "./messages";
 
 // The hook as the arena uses it, over a socket that records what is sent: the
 // server forgets a watch when the socket drops, and must be told when it ends.
@@ -24,6 +26,11 @@ function summaryHeld(): LiveState {
 
 function socket() {
   const sent: cup.TableClientMessage[] = [];
+  const listeners = new Set<(message: cup.TableServerMessage) => void>();
+  const subscribe: CupLiveApi["table"]["subscribe"] = (listener) => {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  };
   const state = summaryHeld();
   const cupApi = (link: LinkState): UseCup => {
     const live: CupLiveApi = {
@@ -34,7 +41,7 @@ function socket() {
       players: vi.fn(),
       champions: vi.fn(),
       table: {
-        subscribe: () => () => {},
+        subscribe,
         send: (message) => {
           if (link !== "open") return false;
           sent.push(message);
@@ -44,7 +51,8 @@ function socket() {
     };
     return { data: { status: "absent" }, pending: null, serverNow: () => 0, refresh: vi.fn(), send: vi.fn(), live };
   };
-  return { sent, cupApi, cupId: state.summary?.data.played?.cupId };
+  const emit = (message: cup.TableServerMessage) => act(() => listeners.forEach((listener) => listener(message)));
+  return { sent, emit, cupApi, cupId: state.summary?.data.played?.cupId };
 }
 
 describe("watching a table over the app's socket", () => {
@@ -66,5 +74,53 @@ describe("watching a table over the app's socket", () => {
     act(() => hook.result.current.leave());
     expect(sent.map((m) => m.type)).toEqual(["CUP_TABLE_WATCH", "CUP_TABLE_UNWATCH"]);
     expect(hook.result.current.screen.kind).toBe("none");
+  });
+});
+
+describe("reactions at the table shown", () => {
+  const reaction = (seat: number, key = KEY) => ({ type: "CUP_TABLE_REACTION", ...key, seat, reactionId: "😂" }) as cup.TableServerMessage;
+
+  function seated() {
+    const { sent, emit, cupApi } = socket();
+    const hook = renderHook(({ api }) => useCupTable(api, "u-1", () => {}), { initialProps: { api: cupApi("open") } });
+    emit(seatFrame());
+    const heard: ReactionNews[] = [];
+    const line = hook.result.current.reactions!;
+    act(() => void line.subscribe((news) => heard.push(news)));
+    return { sent, emit, cupApi, hook, heard, line };
+  }
+
+  it("are told apart from what the table draws, and only this table's", () => {
+    const { emit, hook, heard, line } = seated();
+    const { state } = hook.result.current;
+    emit(reaction(3));
+    emit(reaction(3, OTHER_KEY));
+    expect(heard).toEqual([{ kind: "shown", seat: 3, reactionId: "😂" }]);
+    expect(hook.result.current.state).toBe(state);
+    // The table goes on, and its line of reactions is the same.
+    emit(seatFrame({ v: 11 }));
+    expect(hook.result.current.reactions).toBe(line);
+  });
+
+  it("go out as requests, and the answer to one says why it was not taken", () => {
+    const { sent, emit, heard, line } = seated();
+    const codes = [["reaction_not_owned", "reaction_not_owned"], ["reaction_rate_limited", "reaction_rate_limited"], ["CUP_TABLE_NOT_SEATED", "not_playing"]] as const;
+    for (const [code] of codes) {
+      expect(line.send("sticker.bravo")).toBe(true);
+      const { type, requestId, table, reactionId } = sent.at(-1) as cup.TableClientMessage & { readonly table: cup.TableKey; readonly reactionId: string };
+      expect({ type, table, reactionId }).toEqual({ type: "CUP_TABLE_REACTION_SEND", table: KEY, reactionId: "sticker.bravo" });
+      emit(reply(requestId, code));
+      emit(reply(requestId, code));
+    }
+    line.send("🙂");
+    emit(reply(sent.at(-1)!.requestId));
+    emit(reply("another", "CUP_TABLE_NOT_SEATED"));
+    expect(heard).toEqual(codes.map(([, reason]) => ({ kind: "refused", reason })));
+  });
+
+  it("have no line while no table is shown", () => {
+    const { cupApi } = socket();
+    const hook = renderHook(() => useCupTable(cupApi("open"), "u-1", () => {}));
+    expect(hook.result.current.reactions).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 ---
 type: feature
-audience: internal
+audience: players
 ---
 
-The server takes reactions at a Domino Poker table, a Classic Domino table and a cup table: twelve free emojis, and the stickers of the packs a player owns, once in five seconds. Whoever watches a Classic or cup table sees them too.
+React at the table: pick an emoji or a sticker, and everyone sees it pop up beside your picture for a moment. Twelve emojis are free, and four packs of stickers wait in the Store. Too much of it? Hide them all, or mute one player from their profile.

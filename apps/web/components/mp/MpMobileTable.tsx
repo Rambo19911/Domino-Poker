@@ -18,6 +18,7 @@ import {
 import { formatTemplate, seatLabel } from "../../lib/mp/seatLabel";
 import { playerAt } from "../../lib/mp/tablePlayers";
 import { useMobileStageLayout } from "../../lib/mobileStage";
+import { PHONE_BUBBLES } from "../../lib/reactions/bubblePlaces";
 import { openTilesOf, type ShownLightning } from "../../lib/slam/useLanding";
 import { DominoTileView } from "../DominoTileView";
 import { FlockText } from "../FlockText";
@@ -27,9 +28,13 @@ import { MobileRoundCount } from "../MobileRoundCount";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
 import { usePlayerOpener } from "../profile/PlayerWindows";
+import { ReactionBubbles } from "../reactions/ReactionBubbles";
+import { ReactionButton } from "../reactions/ReactionButton";
 import { AutoPlayMark } from "./AutoPlayMark";
 import { ChargeMark, OpenTilesOnPhone, ownTile } from "./LightningTiles";
 import { SageMark } from "./SageMark";
+
+const REACTION_BUTTON_PX = 120;
 
 /**
  * Portrēta (telefonu) izkārtojums MP galdam. Atsevišķs renderēšanas ceļš no
@@ -52,6 +57,7 @@ export function MpMobileTable({
   onTileClick,
   onLeave,
   stageOverlay,
+  reactionPlace = "reactionsLeft",
   tableLogo,
   recommendedTileKey = null,
   recommendedDeclaredNumber,
@@ -76,6 +82,8 @@ export function MpMobileTable({
   readonly onLeave: () => void;
   /** Drawn on the stage over the table, scaled with it: a cup table's moments, chat and notices. */
   readonly stageOverlay?: ReactNode;
+  /** Beside the player's own avatar, the side the table leaves free. */
+  readonly reactionPlace?: "reactionsLeft" | "reactionsRight" | undefined;
   /** The picture in the table's centre. */
   readonly tableLogo: string;
   /** B daļa: "supportHuman" padoma UI (visi undefined/false → poga slēpta, ja nav `onUseHint`). */
@@ -207,6 +215,9 @@ export function MpMobileTable({
       ) : null}
 
       {errorToast ? <div className="toast" role="status">{errorToast}</div> : null}
+
+      <ReactionBubbles places={PHONE_BUBBLES} />
+      <ReactionButton look="round" style={{ ...centerBox(MP_MOBILE_POS[reactionPlace], REACTION_BUTTON_PX, 1), fontSize: REACTION_BUTTON_PX }} />
 
       {stageOverlay}
     </div>
