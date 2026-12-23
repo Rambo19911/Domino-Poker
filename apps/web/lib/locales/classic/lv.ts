@@ -20,7 +20,6 @@ export const lv = {
   round: "{round}. raunds",
   firstTo: "līdz {target}",
   scoreLabel: "Punkti līdz šim",
-  openEnds: "Vaļējie gali",
   playEnds: "Liec {left} vai {right}",
   bothEnds: "Abos galos {end}",
   anyTile: "Virkni sāk jebkurš kauliņš",

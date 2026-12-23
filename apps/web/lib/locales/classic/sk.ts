@@ -20,7 +20,6 @@ export const sk = {
   round: "Kolo {round}",
   firstTo: "do {target} bodov",
   scoreLabel: "Doterajšie body",
-  openEnds: "Voľné konce",
   playEnds: "Zahrajte {left} alebo {right}",
   bothEnds: "Oba konce sú {end}",
   anyTile: "Rad začne ľubovoľný kameň",

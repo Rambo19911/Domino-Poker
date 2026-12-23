@@ -141,9 +141,12 @@ describe("ClassicTable: what the player's tiles are made of", () => {
     expect([...document.querySelectorAll<HTMLElement>(".classicOpen")].map((one) => `${one.dataset.tile} ${one.dataset.mat ?? "standard"}`).sort()).toEqual(["1-6 standard", "2-2 standard", "2-4 standard", "4-4 standard", "4-6 standard", "6-6 jade"]);
   });
 
-  it("is not on the two ends in the side panel, which are no one's tiles", () => {
+  it("tells a screen reader the open ends at the line; the side panel has none", () => {
     render(<Table initial={humanToPlay()} me={ME} />);
-    expect(document.querySelector(".classicEnds")!.querySelectorAll("[data-mat]")).toHaveLength(0);
+    const told = screen.getByText("Play a 3 or a 5");
+    expect(told.className).toBe("srOnly");
+    expect(told.nextElementSibling?.className).toBe("classicLine");
+    expect(document.querySelector(".classicPanel")!.textContent).not.toContain("Open ends");
   });
 
   it("is on no tile for a player who chose to see all tiles the same", () => {

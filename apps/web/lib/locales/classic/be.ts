@@ -20,7 +20,6 @@ export const be = {
   round: "Раўнд {round}",
   firstTo: "да {target} ачкоў",
   scoreLabel: "Ачкі на цяпер",
-  openEnds: "Вольныя канцы",
   playEnds: "Хадзіце {left} або {right}",
   bothEnds: "Абодва канцы: {end}",
   anyTile: "Рад адкрые любая костка",

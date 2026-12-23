@@ -9,7 +9,7 @@ import { classicBotLooks, PLAIN_BOTS } from "../../lib/seatLooks";
 import { landedScene, namesOf, type Place, type TableScene } from "../../lib/classic/scene";
 import { type SpAction, type SpMatch } from "../../lib/classic/spMatch";
 import { places as standingsOf, spScene } from "../../lib/classic/spView";
-import { verdictWords, type SeatNames } from "../../lib/classic/tableWords";
+import { endsWords, verdictWords, type SeatNames } from "../../lib/classic/tableWords";
 import { DESKTOP, phonePlaces, type TablePlaces } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
 import type { TutorialPlayer } from "../../lib/classic/tutorial/experience";
@@ -259,6 +259,8 @@ export function TableContent({
   return (
     <>
       <EmblemPicture className="classicEmblem" emblem={emblem} style={box(at.emblem)} />
+      {/* The drawn tiles say nothing to a screen reader: what can be played on the line is told here. */}
+      <p className="srOnly">{endsWords(view, t)}</p>
       <ClassicLine layout={layout} seats={seats} last={view.last} choosing={hand.picked !== null} onEnd={onEnd} t={t} />
       {([1, 2, 3] as const).map((seat) => (
         <OtherSeat

@@ -20,7 +20,6 @@ export const fi = {
   round: "Kierros {round}",
   firstTo: "ensimmäinen {target} pisteeseen",
   scoreLabel: "Pisteet toistaiseksi",
-  openEnds: "Avoimet päät",
   playEnds: "Pelaa {left} tai {right}",
   bothEnds: "Molemmissa päissä {end}",
   anyTile: "Mikä tahansa laatta aloittaa rivin",

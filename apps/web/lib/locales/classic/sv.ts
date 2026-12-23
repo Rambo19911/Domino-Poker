@@ -20,7 +20,6 @@ export const sv = {
   round: "Rond {round}",
   firstTo: "först till {target}",
   scoreLabel: "Poäng hittills",
-  openEnds: "Öppna ändar",
   playEnds: "Lägg en {left} eller en {right}",
   bothEnds: "Båda ändarna är {end}",
   anyTile: "Vilken bricka som helst startar raden",

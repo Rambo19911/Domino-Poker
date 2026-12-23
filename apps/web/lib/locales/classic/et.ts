@@ -20,7 +20,6 @@ export const et = {
   round: "{round}. voor",
   firstTo: "kuni {target}",
   scoreLabel: "Punktid seni",
-  openEnds: "Avatud otsad",
   playEnds: "Käi {left} või {right}",
   bothEnds: "Mõlemas otsas on {end}",
   anyTile: "Rea võib alustada iga kiviga",

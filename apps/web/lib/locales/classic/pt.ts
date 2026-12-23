@@ -20,7 +20,6 @@ export const pt = {
   round: "Ronda {round}",
   firstTo: "o primeiro a {target}",
   scoreLabel: "Pontos até agora",
-  openEnds: "Pontas abertas",
   playEnds: "Joga um {left} ou um {right}",
   bothEnds: "As duas pontas são {end}",
   anyTile: "Qualquer peça abre a linha",

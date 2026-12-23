@@ -20,7 +20,6 @@ export const fr = {
   round: "Manche {round}",
   firstTo: "premier à {target}",
   scoreLabel: "Points jusqu'ici",
-  openEnds: "Bouts ouverts",
   playEnds: "Jouez un {left} ou un {right}",
   bothEnds: "Les deux bouts sont {end}",
   anyTile: "N'importe quelle tuile ouvre la ligne",

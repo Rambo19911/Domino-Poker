@@ -449,37 +449,6 @@
   font-weight: 700;
 }
 
-.classicEnds {
-  display: flex;
-  align-items: center;
-  gap: 0.7em;
-}
-
-.classicEndFace {
-  display: grid;
-  width: 2.3em;
-  height: 2.3em;
-  padding: 0.19em;
-  border: 2px solid var(--domino-border);
-  border-radius: 0.3em;
-  background: var(--domino-surface);
-  font-size: 1em;
-}
-
-.classicEndFace .classicHalf {
-  padding: 0.17em;
-}
-
-.classicEndFace .classicHalf i {
-  width: 0.34em;
-  height: 0.34em;
-}
-
-.classicEndsText {
-  color: var(--text-primary);
-  opacity: 0.85;
-}
-
 /* The rounds scroll from their newest end: a reversed column starts there and stays
    there while the list grows or the room for it shrinks. Its sides reach as far as
    the marked round's row does. No scrollbar is drawn, as in the dialogs: the wheel,
@@ -725,7 +694,6 @@
 
 .classicPhone .classicPanel header,
 .classicPhone .classicPanel h3,
-.classicPhone .classicEnds,
 .classicPhone .classicHistoryView {
   display: none;
 }

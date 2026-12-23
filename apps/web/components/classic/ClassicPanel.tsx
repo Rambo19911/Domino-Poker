@@ -2,17 +2,16 @@ import { useEffect, useRef } from "react";
 import type { Seat } from "@domino-poker/core/classic";
 import type { PublicLoadout } from "@domino-poker/shared";
 
-import { namesOf, SEATS, type RoundRecord, type TableScene, type TableView, type Verdict } from "../../lib/classic/scene";
-import { endsWords, roundWords, type SeatNames } from "../../lib/classic/tableWords";
+import { namesOf, SEATS, type RoundRecord, type TableScene, type Verdict } from "../../lib/classic/scene";
+import { roundWords, type SeatNames } from "../../lib/classic/tableWords";
 import type { TablePlaces } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
 import { PlayerName } from "../PlayerName";
-import { TileHalf } from "./ClassicTile";
 
 /**
  * The side panel, where the Domino Poker table has its info panel: the round and the
- * target, every seat's points with a bar to the target, the open ends ("Play a 3 or
- * a 5") and the rounds so far. On a phone it is the points and the open ends only.
+ * target, every seat's points with a bar to the target, and the rounds so far. On a
+ * phone it is the points only.
  * The panel never reaches below the edge its place gives it (a room's chat stands
  * under it): what it always shows keeps its height, and the rounds scroll in the
  * room that is left.
@@ -45,7 +44,6 @@ export function ClassicPanel({ scene, places, t }: { readonly scene: TableScene;
           />
         ))}
       </div>
-      <OpenEnds view={view} t={t} />
       <RoundsSoFar history={scene.history} now={view.open ? scene.round : null} who={who} t={t} />
     </aside>
   );
@@ -87,27 +85,6 @@ function ScoreRow({
       <em>{gain}</em>
       <b className="classicTotal">{total}</b>
     </div>
-  );
-}
-
-/** The numbers at the line's ends, and what to play on them. */
-function OpenEnds({ view, t }: { readonly view: TableView; readonly t: ClassicTexts }) {
-  const words = endsWords(view, t);
-  if (words === null) return null;
-  return (
-    <>
-      <h3>{t("openEnds")}</h3>
-      <div className="classicEnds">
-        {view.ends === null
-          ? null
-          : [view.ends.left, view.ends.right].map((pips, i) => (
-              <span key={i} className="classicEndFace">
-                <TileHalf pips={pips} />
-              </span>
-            ))}
-        <span className="classicEndsText">{words}</span>
-      </div>
-    </>
   );
 }
 

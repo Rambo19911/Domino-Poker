@@ -11,7 +11,7 @@ const FACES: readonly (readonly number[])[] = [[], [4], [0, 8], [0, 4, 8], [0, 2
  * One half of a tile. A lying tile's face is turned a quarter, as a real tile's is
  * when it is laid down.
  */
-export function TileHalf({ pips, lying = false }: { readonly pips: number; readonly lying?: boolean }) {
+function TileHalf({ pips, lying = false }: { readonly pips: number; readonly lying?: boolean }) {
   const face = FACES[pips] ?? [];
   return (
     <span className="classicHalf" aria-hidden="true">

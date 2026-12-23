@@ -20,7 +20,6 @@ export const hu = {
   round: "{round}. kör",
   firstTo: "{target} pontig",
   scoreLabel: "Eddigi pontok",
-  openEnds: "Nyitott végek",
   playEnds: "Tehetsz {left} vagy {right} értékűt",
   bothEnds: "Mindkét végen {end}",
   anyTile: "Bármelyik kővel kezdhető a sor",

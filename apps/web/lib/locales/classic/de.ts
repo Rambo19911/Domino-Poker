@@ -20,7 +20,6 @@ export const de = {
   round: "Runde {round}",
   firstTo: "bis {target}",
   scoreLabel: "Bisherige Punkte",
-  openEnds: "Offene Enden",
   playEnds: "Lege eine {left} oder eine {right}",
   bothEnds: "Beide Enden sind {end}",
   anyTile: "Jeder Stein eröffnet die Reihe",

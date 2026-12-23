@@ -33,7 +33,6 @@ export const en = {
   round: "Round {round}",
   firstTo: "first to {target}",
   scoreLabel: "Points so far",
-  openEnds: "Open ends",
   playEnds: "Play a {left} or a {right}",
   bothEnds: "Both ends are {end}",
   anyTile: "Any tile starts the line",

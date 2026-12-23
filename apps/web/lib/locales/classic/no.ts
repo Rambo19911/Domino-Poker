@@ -20,7 +20,6 @@ export const no = {
   round: "Runde {round}",
   firstTo: "først til {target}",
   scoreLabel: "Poeng så langt",
-  openEnds: "Åpne ender",
   playEnds: "Legg en {left} eller en {right}",
   bothEnds: "Begge endene er {end}",
   anyTile: "Hvilken som helst brikke starter raden",

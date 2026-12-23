@@ -20,7 +20,6 @@ export const uk = {
   round: "Раунд {round}",
   firstTo: "до {target} очок",
   scoreLabel: "Очки на зараз",
-  openEnds: "Вільні кінці",
   playEnds: "Ходіть {left} або {right}",
   bothEnds: "Обидва кінці: {end}",
   anyTile: "Ряд відкриє будь-яка кістка",

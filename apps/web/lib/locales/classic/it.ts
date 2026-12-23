@@ -20,7 +20,6 @@ export const it = {
   round: "Mano {round}",
   firstTo: "il primo a {target}",
   scoreLabel: "Punti finora",
-  openEnds: "Estremità aperte",
   playEnds: "Gioca un {left} o un {right}",
   bothEnds: "Entrambe le estremità sono {end}",
   anyTile: "Qualsiasi tessera apre la fila",

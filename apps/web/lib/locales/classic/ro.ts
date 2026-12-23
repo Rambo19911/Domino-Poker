@@ -20,7 +20,6 @@ export const ro = {
   round: "Runda {round}",
   firstTo: "primul la {target}",
   scoreLabel: "Puncte până acum",
-  openEnds: "Capete deschise",
   playEnds: "Joacă un {left} sau un {right}",
   bothEnds: "Ambele capete sunt {end}",
   anyTile: "Orice piesă începe șirul",

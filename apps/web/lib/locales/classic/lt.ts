@@ -20,7 +20,6 @@ export const lt = {
   round: "{round} raundas",
   firstTo: "iki {target}",
   scoreLabel: "Taškai iki šiol",
-  openEnds: "Atviri galai",
   playEnds: "Dėkite {left} arba {right}",
   bothEnds: "Abiejuose galuose {end}",
   anyTile: "Eilę gali pradėti bet kuris kauliukas",

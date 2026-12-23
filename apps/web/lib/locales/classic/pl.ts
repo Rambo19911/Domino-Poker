@@ -20,7 +20,6 @@ export const pl = {
   round: "Runda {round}",
   firstTo: "do {target} pkt",
   scoreLabel: "Punkty do tej pory",
-  openEnds: "Wolne końce",
   playEnds: "Zagraj {left} lub {right}",
   bothEnds: "Oba końce to {end}",
   anyTile: "Każda kostka otwiera rząd",

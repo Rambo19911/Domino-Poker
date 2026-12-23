@@ -20,7 +20,6 @@ export const nl = {
   round: "Ronde {round}",
   firstTo: "eerste tot {target}",
   scoreLabel: "Punten tot nu toe",
-  openEnds: "Open uiteinden",
   playEnds: "Leg een {left} of een {right}",
   bothEnds: "Beide uiteinden zijn {end}",
   anyTile: "Elke steen opent de rij",

@@ -20,7 +20,6 @@ export const es = {
   round: "Ronda {round}",
   firstTo: "el primero a {target}",
   scoreLabel: "Puntos hasta ahora",
-  openEnds: "Extremos abiertos",
   playEnds: "Juega un {left} o un {right}",
   bothEnds: "Los dos extremos son {end}",
   anyTile: "Cualquier ficha abre la línea",
