@@ -1,6 +1,6 @@
 import { completeTrick, type DominoTile, type GameState } from "@domino-poker/core";
 
-import { playerLoadout, type MpGameTableView } from "../mp/gameTableView";
+import { playerLoadout, type MpGameTableView, type MpTrickPlay } from "../mp/gameTableView";
 import type { TableScene } from "../classic/scene";
 import type { SeatLooks } from "../seatLooks";
 import { classicSlam, slamMoment, type PokerTable } from "./moment";
@@ -20,9 +20,8 @@ export function spPlay(game: GameState, looks: SeatLooks): TablePlay | null {
 
 /** The newest tile on a multiplayer room's table, or a Weekly Cup's; null before one is played in the round. */
 export function roomPlay(table: MpGameTableView): TablePlay | null {
-  // With its fourth tile the server has already counted a trick and taken it off the table.
   const whole = table.trick.length === 0;
-  const trick = whole ? (table.lastCompletedTrick ?? []) : table.trick;
+  const trick = newestTrick(table);
   const newest = trick.at(-1);
   const seats = [...table.seats].sort((a, b) => a.gameSeatIndex - b.gameSeatIndex).map(({ bid, tricksWon }) => ({ bid, taken: tricksWon }));
   return playOf(
@@ -31,6 +30,9 @@ export function roomPlay(table: MpGameTableView): TablePlay | null {
     newest === undefined ? undefined : playerLoadout(table, newest)?.slam
   );
 }
+
+/** The trick with the newest tile: with its fourth tile the server has already counted a trick and taken it off the table. */
+export const newestTrick = ({ trick, lastCompletedTrick = [] }: MpGameTableView): readonly MpTrickPlay[] => (trick.length === 0 ? lastCompletedTrick : trick);
 
 /** The newest tile of a Classic Domino line; null before one is played, and where nobody here saw it go down. */
 export function classicPlay({ view, seats, verdict }: TableScene): TablePlay | null {

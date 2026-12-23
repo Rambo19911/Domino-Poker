@@ -113,11 +113,12 @@ for (const { effect, answered, strikes } of [
     await page.getByRole("button", { name: "Slam, and a bot answers" }).click();
     const tiles = page.locator(".playedTileWithLabel .dominoTile");
     await pass(page, 100 + 775);
-    const before = (await tiles.nth(2).evaluate((tile) => tile.offsetLeft + (tile.offsetParent as HTMLElement).offsetLeft))!;
+    const leftOfThird = () => tiles.nth(2).evaluate((tile: HTMLElement) => tile.offsetLeft + (tile.offsetParent as HTMLElement).offsetLeft);
+    const before = await leftOfThird();
     await expect(tiles).toHaveCount(3);
     await pass(page, 50);
     await expect(tiles).toHaveCount(4);
-    expect(await tiles.nth(2).evaluate((tile) => tile.offsetLeft + (tile.offsetParent as HTMLElement).offsetLeft)).toBe(before - 46);
+    expect(await leftOfThird()).toBe(before - 46);
     if (strikes > 825) {
       // Still high over the table: the tile that came beside it lies under it.
       const over = await page.evaluate(() => {

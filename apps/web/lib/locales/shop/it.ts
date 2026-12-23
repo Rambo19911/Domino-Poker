@@ -106,5 +106,9 @@ export const it = {
   trophyBossSlayer: "Batti i boss",
   trophyClassicChampion: "Vinci 25 partite classificate di Classic",
   trophyWinStreak: "Vinci 5 partite multigiocatore di fila",
-  trophyHighRoller: "Possiedi oggetti per un valore di {worth}"
+  trophyHighRoller: "Possiedi oggetti per un valore di {worth}",
+
+  tileRevealed: "La tua tessera {tile} è stata rivelata",
+  tileSeen: "{tile}, visibile a tutti",
+  lightningRule: "Un giocatore che possiede Lightning ha una tessera carica per partita. Quando la gioca, una tessera casuale di un altro giocatore viene scoperta finché non viene giocata."
 } as const satisfies ShopMessages;

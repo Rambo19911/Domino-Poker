@@ -106,5 +106,9 @@ export const be = {
   trophyBossSlayer: "Перамажы босаў",
   trophyClassicChampion: "Выйграй 25 рэйтынгавых гульняў у Classic",
   trophyWinStreak: "Выйграй 5 сеткавых партый запар",
-  trophyHighRoller: "Валодай таварамі на суму {worth}"
+  trophyHighRoller: "Валодай таварамі на суму {worth}",
+
+  tileRevealed: "Вашу костку {tile} адкрылі",
+  tileSeen: "{tile}, бачная ўсім",
+  lightningRule: "Гулец, які валодае Lightning, мае адну зараджаную костку на партыю. Калі яе выкласці, адна выпадковая костка іншага гульца адкрываецца і застаецца бачнай, пакуль яе не выкладуць."
 } as const satisfies ShopMessages;

@@ -106,5 +106,9 @@ export const fr = {
   trophyBossSlayer: "Battez les boss",
   trophyClassicChampion: "Gagnez 25 parties classées en Classic",
   trophyWinStreak: "Gagnez 5 parties multijoueur d'affilée",
-  trophyHighRoller: "Possédez des articles d'une valeur de {worth}"
+  trophyHighRoller: "Possédez des articles d'une valeur de {worth}",
+
+  tileRevealed: "Votre tuile {tile} a été révélée",
+  tileSeen: "{tile}, visible de tous",
+  lightningRule: "Un joueur qui possède Lightning dispose d'une tuile chargée par partie. Lorsqu'elle est jouée, une tuile aléatoire d'un autre joueur est retournée face visible jusqu'à ce qu'elle soit jouée."
 } as const satisfies ShopMessages;

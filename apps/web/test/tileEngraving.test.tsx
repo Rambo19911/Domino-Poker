@@ -18,6 +18,7 @@ import { cupTableView } from "../lib/cup/table/tableView";
 import { getAppStrings } from "../lib/i18n";
 import { tileLook } from "../lib/tileLook";
 import { setUniformTiles } from "../lib/uniformTiles";
+import { NO_LIGHTNING } from "../lib/slam/strike";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { seatFrame, seatsOf } from "./cup/table/messages";
 
@@ -153,6 +154,7 @@ describe("a tile face down never tells what is engraved on it", () => {
           isWinnerGlow={false}
           labels={labels}
           loadout={loadout}
+          lightning={NO_LIGHTNING}
           player={{ name: "AI 1", hand: HAND, bid: 2, tricksWon: 0 } as unknown as Player}
           seatIndex={seatIndex}
         />

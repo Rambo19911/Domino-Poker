@@ -203,8 +203,16 @@ describe("a slam and the plain tile after it", () => {
     expect(cues).toEqual(["landed", "landed"]);
   });
 
+  it("tells of its landing at once when its tile is gone from under it in the air", () => {
+    const { player, play, cues, canvas } = open({ trick: 2 });
+    play();
+    vi.advanceTimersByTime(STRIKE_AT - 100);
+    tile("trick 2").parentElement!.remove();
+    player.follow();
+    expect([cues, canvas.dataset.on, vi.getTimerCount()]).toEqual([["landed"], undefined, 0]);
+  });
+
   it.each([
-    ["is gone", () => tile("trick 2").parentElement!.remove()],
     ["has another size", () => laid(tile("trick 2"), 60, 108)],
     ["is turned", () => laid(tile("trick 2"), 144, 80)]
   ])("ends at once when its tile %s, and tells of its landing if it was still in the air", (_, change) => {
@@ -229,6 +237,151 @@ describe("a slam and the plain tile after it", () => {
     // Nothing takes it up in the air again.
     expect(moved("trick 4")).toBeLessThan(lies + 5);
     expect([cues, canvas.dataset.on]).toEqual([["landed"], ""]);
+  });
+});
+
+describe("a slam whose trick is taken off the table", () => {
+  /** A portal's tile hangs for longer than the others. */
+  const strikeOf = (effect: string): number => STRIKE_AT + (effect === "slam.nebula" ? 640 : 0);
+  const taken = (effect: string) => {
+    const { player, play, cues, canvas } = open({ trick: 4 });
+    const before = styles();
+    play({ effect, moment: DECIDER });
+    vi.advanceTimersByTime(strikeOf(effect) + 400);
+    document.querySelector("section")!.innerHTML = "";
+    player.follow();
+    const seen = () => Number(canvas.style.opacity || 1);
+    return { player, play, cues, canvas, seen, rest: before.filter((_, nth) => nth < 2 || nth >= 2 + 2 * 4) };
+  };
+
+  it.each(["slam.nebula", "slam.phoenix", "slam.gold-sparks"])("%s burns out over it, weaker with every picture, and is gone within 700 ms", (effect) => {
+    const { canvas, seen, rest } = taken(effect);
+    // The tiles are back in the very picture in which the trick is gone.
+    expect(styles()).toEqual(rest);
+    expect(canvas.dataset.on).toBe("");
+    const middle = pen.middle();
+    pen.reset();
+    const fading = watch(640, seen);
+    expect(pen.drawn()).toBeGreaterThan(0);
+    expect(pen.middle()).toEqual(middle);
+    expect(fading).toEqual([...fading].sort((a, b) => b - a));
+    expect(fading.at(-1)).toBeLessThan(0.15);
+    expect(styles()).toEqual(rest);
+    vi.advanceTimersByTime(100);
+    expect([canvas.dataset.on, canvas.getAttribute("style"), vi.getTimerCount()]).toEqual([undefined, null, 0]);
+  });
+
+  it("goes on when the table is drawn again, and when the next trick begins with a plain tile", () => {
+    const { player, play, canvas, seen, cues } = taken("slam.nebula");
+    document.querySelector("section")!.innerHTML = '<div class="playedTileWithLabel"><span class="dominoTile" data-at="600,500" data-tile="next"></span></div>';
+    player.follow();
+    play({ effect: null, moment: null, nth: 1, from: null });
+    vi.advanceTimersByTime(200);
+    expect([canvas.dataset.on, cues]).toEqual(["", ["landed", "landed"]]);
+    expect(seen()).toBeLessThan(0.8);
+    expect(moved("next")).toBe(0);
+  });
+
+  it("is over at once for the next slam and for a window", () => {
+    const { player, canvas } = taken("slam.nebula");
+    player.send({ type: "roundEnd" });
+    expect([canvas.dataset.on, canvas.getAttribute("style")]).toEqual([undefined, null]);
+    const next = taken("slam.nebula");
+    document.querySelector("section")!.innerHTML = '<div class="playedTileWithLabel"><span class="dominoTile" data-at="600,500" data-tile="next"></span></div>';
+    next.play({ nth: 1 });
+    expect([next.canvas.dataset.on, next.seen()]).toEqual(["", 1]);
+    expect(moved("next")).toBeCloseTo(400, 0);
+  });
+});
+
+describe("a tile that Lightning turns up", () => {
+  /** From the strike to the arc: 520 ms, and the instant for which everything stands still as the tile hits. */
+  const ARC = 585;
+  const LIGHTNING_AT = 555;
+  const open46 = (phone: boolean): string =>
+    `<span class="revealedTile ${phone ? "onPhone" : ""}" data-revealed="4-6" data-at="100,500" data-tile="open"><span class="revealedSides" data-at="100,500" data-tile="sides"><span class="hiddenTile"></span><span class="dominoTile"></span></span></span>`;
+  const strike = ({ phone = false, own = false, show = true } = {}) => {
+    const table = open({ trick: 2, phone });
+    const lineTo = vi.fn();
+    (pen.pen as { lineTo: unknown }).lineTo = lineTo;
+    table.play({ effect: "slam.lightning", nth: 2, hit: "4-6" });
+    vi.advanceTimersByTime(LIGHTNING_AT);
+    // The table turns it up as it hears of the strike.
+    if (own) tile("hand 1").parentElement!.dataset.revealed = "4-6";
+    else if (show) tile("other").outerHTML = open46(phone);
+    table.player.follow();
+    /** An arc went to a place, counted from the slammed tile's, or as near it as a tile that jumps is. */
+    const struckAt = (x: number, y: number): boolean => lineTo.mock.calls.some(([toX, toY]) => Math.hypot(toX - x, toY - y) < 60);
+    return { ...table, struckAt };
+  };
+  const side = (): string | undefined => tile("open").dataset.turn;
+  const wide = (): number => Number.parseFloat(tile("sides").style.getPropertyValue("scale") || "1");
+
+  it("shows its back until the arc is there, turns over, and lies open without a trace", () => {
+    const { struckAt } = strike();
+    expect(side()).toBe("back");
+    vi.advanceTimersByTime(ARC - 60);
+    expect([side(), wide(), struckAt(-592, 0)]).toEqual(["back", 1, false]);
+    vi.advanceTimersByTime(90);
+    // The slammed tile lies at 692, the open one at 100.
+    expect([side(), struckAt(-592, 0)]).toEqual(["back", true]);
+    const turning = watch(700, () => [side(), wide()] as const);
+    const sides = turning.map(([seen]) => seen);
+    expect([...new Set(sides)]).toEqual(["back", "face", undefined]);
+    expect(Math.min(...turning.map(([, width]) => width))).toBeLessThan(0.2);
+    vi.advanceTimersByTime(4000);
+    expect([side(), tile("sides").getAttribute("style"), tile("open").getAttribute("style")]).toEqual([undefined, null, null]);
+  });
+
+  it("comes to its place on a phone, where no back lay before", () => {
+    strike({ phone: true });
+    const seen = (): number => Number(tile("sides").style.opacity || 1);
+    expect(seen()).toBeLessThan(0.1);
+    vi.advanceTimersByTime(165);
+    expect(seen()).toBeGreaterThan(0.3);
+    expect(seen()).toBeLessThan(0.7);
+    vi.advanceTimersByTime(200);
+    expect([seen(), side()]).toEqual([1, "back"]);
+    vi.advanceTimersByTime(4000);
+    expect(tile("sides").getAttribute("style")).toBeNull();
+  });
+
+  it("is struck in the player's own hand, and gets its light as the arc is there", () => {
+    const { struckAt } = strike({ own: true });
+    const button = tile("hand 1").parentElement!;
+    expect(button.dataset.turn).toBe("back");
+    vi.advanceTimersByTime(ARC + 200);
+    expect([struckAt(-92, 400), button.dataset.turn]).toEqual([true, undefined]);
+    vi.advanceTimersByTime(4000);
+    expect([button.dataset.turn, tile("hand 1").getAttribute("style")]).toEqual([undefined, null]);
+  });
+
+  it.each([
+    ["the page is hidden", (player: SlamPlayer) => player.send({ type: "away" })],
+    ["a window opens", (player: SlamPlayer) => player.send({ type: "roundEnd" })],
+    ["the trick is taken", (player: SlamPlayer) => {
+      document.querySelector("section")!.innerHTML = "";
+      player.follow();
+    }]
+  ])("lies open at once when %s before it has turned", (_, happen) => {
+    for (const at of [100, ARC + 200]) {
+      const { player } = strike();
+      vi.advanceTimersByTime(at);
+      happen(player);
+      expect([side(), tile("sides").getAttribute("style"), tile("open").getAttribute("style")]).toEqual([undefined, null, null]);
+    }
+  });
+
+  it("is never covered for who wants less motion", () => {
+    wantMotion(false);
+    strike();
+    expect(side()).toBeUndefined();
+  });
+
+  it("is not waited for when the table shows none", () => {
+    const { canvas, struckAt } = strike({ show: false });
+    vi.advanceTimersByTime(3_000);
+    expect([canvas.dataset.on, struckAt(-592, 0)]).toEqual([undefined, false]);
   });
 });
 

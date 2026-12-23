@@ -35,10 +35,13 @@ export interface PokerTable {
 
 const TRICKS_IN_ROUND = 7;
 
+/** A trump that beats none; a tile charged with Lightning comes down no softer. */
+export const TRUMP_SLAM: SlamMoment = { power: 0.75, shake: "light", reach: "trickAndHand" };
+
 /** Null: a plain tile, which has no slam. */
 export function slamMoment(tile: DominoTile, table: PokerTable): SlamMoment | null {
   if (decidesBid(table)) return { power: 1.25, shake: "strong", reach: "table" };
-  if (isTrump(tile)) return isTopTrump(tile, table.trick) ? { power: 1, shake: "full", reach: "table" } : { power: 0.75, shake: "light", reach: "trickAndHand" };
+  if (isTrump(tile)) return isTopTrump(tile, table.trick) ? { power: 1, shake: "full", reach: "table" } : TRUMP_SLAM;
   return isAce(tile) ? { power: 0.4, shake: "none", reach: "trick" } : null;
 }
 

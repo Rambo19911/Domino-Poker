@@ -16,6 +16,8 @@ const KNOCK = { ms: 120, by: 0.04, dust: 14, density: 0.08, life: 0.45 };
 /** The short light that is left for who wants less motion: how bright, and how fast it goes. */
 const CALM = { flash: 0.15, light: 0.6, fade: 3.2 };
 const SEEN = 0.01;
+/** What is still in the air when the trick is taken off the table is gone after this long. */
+const BURN_OUT_MS = 700;
 /** How fast the table gets dark and light again: the part of the way it goes in a second, at first. */
 const SHADE_SPEED = 9;
 
@@ -34,6 +36,8 @@ export interface SlamInput {
   readonly landing: HTMLElement;
   /** Both, or the tile only knocks on the table. */
   readonly slam: { readonly fx: SlamFx; readonly moment: SlamMoment } | null;
+  /** The tile that it turns up (`tileKey`). */
+  readonly hit?: string | undefined;
   /** Where the tile comes from; null: from its own place. */
   readonly from: Place | null;
   /** Less motion is asked for: a short light is all there is. */
@@ -64,6 +68,8 @@ export class SlamShow {
   private dark = 0;
   private darkens = 0;
   private strength: number | null = null;
+  /** The slammed tile is gone: for how long what it threw up is still seen, in milliseconds; null while it lies there. */
+  private left: number | null = null;
   /** How far into its throw the tile is. */
   private flown = 0;
   /** The tile's place slid away under it at `since`: how far beside the way to the new one it was then. */
@@ -81,7 +87,7 @@ export class SlamShow {
     this.density = Math.min(1.5, window.devicePixelRatio || 1);
     canvas.width = Math.round(this.bounds.width * this.density);
     canvas.height = Math.round(this.bounds.height * this.density);
-    this.board = new Board(input.table, input.landing, input.calm ? null : (input.slam?.moment.reach ?? null));
+    this.board = new Board(input.table, input.landing, input.calm ? null : (input.slam?.moment.reach ?? null), input.calm ? undefined : input.hit);
     this.from = this.board.startAt(input.from);
   }
 
@@ -109,6 +115,7 @@ export class SlamShow {
 
   /** The table was drawn anew, and is not seen yet: what is drawn goes with the slammed tile. False: that has no place there any more, and the show is over. */
   follow(): boolean {
+    if (this.left !== null) return true;
     const slid = this.board.follow();
     if (slid === null) return false;
     const { slam } = this.input;
@@ -117,6 +124,15 @@ export class SlamShow {
       this.aside = { x: x - slid.x, y: y - slid.y, since: this.flown };
       this.hold(slam);
     }
+    this.draw();
+    return true;
+  }
+
+  /** The trick was taken off the table with the slammed tile: the tiles are as the table lays them, and what is in the air goes on and fades. False: there is nothing to go on. */
+  burnOut(): boolean {
+    if (this.input.slam === null || this.input.calm || !this.board.letGo()) return false;
+    this.left = BURN_OUT_MS;
+    this.queue.length = this.darkens = 0;
     this.draw();
     return true;
   }
@@ -146,6 +162,7 @@ export class SlamShow {
     if (!this.struck && !this.begun) return;
     this.now += ms;
     this.flashed *= Math.exp(-ms / FLASH_MS);
+    if (this.left !== null) this.left -= ms;
     if (this.stopped > 0) {
       this.stopped -= ms;
       return;
@@ -158,9 +175,14 @@ export class SlamShow {
     if (!this.struck || this.flashed > SEEN) return false;
     const { slam, calm } = this.input;
     if (calm) return slam === null || this.calmLight < SEEN;
+    if (this.left !== null) return this.left <= 0;
     if (slam === null && this.clock < KNOCK.ms) return false;
-    const goesOn = this.particles.length + this.marks.length + this.queue.length > 0;
-    return !goesOn && this.darkens === 0 && this.dark < SEEN && this.board.still;
+    return !this.goesOn && this.board.still;
+  }
+
+  /** Something is still drawn over the table, or comes yet. */
+  private get goesOn(): boolean {
+    return this.particles.length + this.marks.length + this.queue.length > 0 || this.darkens !== 0 || this.dark >= SEEN;
   }
 
   draw(): void {
@@ -172,9 +194,13 @@ export class SlamShow {
       if (slam !== null) this.board.light(`${slam.fx.light.color}${hex(this.calmLight)}`);
       return;
     }
-    if (slam === null) this.board.sizeOf(1 - KNOCK.by * Math.sin(Math.PI * Math.min(1, this.clock / KNOCK.ms)));
-    else this.board.show(this.clock);
-    if (pen === null) return;
+    if (this.left !== null) canvas.style.opacity = Math.max(0, this.left / BURN_OUT_MS).toFixed(3);
+    else if (slam !== null) this.board.show(this.clock);
+    else this.board.sizeOf(1 - KNOCK.by * Math.sin(Math.PI * Math.min(1, this.clock / KNOCK.ms)));
+    if (pen !== null) this.paint(pen, canvas);
+  }
+
+  private paint(pen: Pen, canvas: HTMLCanvasElement): void {
     pen.setTransform(1, 0, 0, 1, 0, 0);
     pen.clearRect(0, 0, canvas.width, canvas.height);
     this.board.aim(pen, this.clock, this.bounds, this.density);
@@ -190,6 +216,7 @@ export class SlamShow {
     this.board.putBack();
     // Gives the picture's memory back too.
     canvas.width = canvas.height = 0;
+    canvas.removeAttribute("style");
     flash.removeAttribute("style");
     delete canvas.dataset.on;
     delete flash.dataset.on;
@@ -228,6 +255,7 @@ export class SlamShow {
       pull: () => this.board.pull(Math.min(1, moment.power)),
       blast: (strength, speed = 1100, lift = 1) => this.blast(strength * moment.power, speed, lift),
       mark: (mark) => void this.marks.push(mark),
+      hit: () => this.board.hit(),
       scatter: (count, make) => this.scatter(count * byPower, make)
     };
   }
@@ -267,7 +295,7 @@ export class SlamShow {
     for (const { act } of due) act();
     const dt = ms / 1000;
     this.dark += (this.darkens - this.dark) * Math.min(1, dt * SHADE_SPEED);
-    this.board.step(dt);
+    if (this.left === null) this.board.step(dt);
     for (const particle of this.particles) stepParticle(particle, dt);
     for (const mark of this.marks) mark.age += dt;
     this.particles = this.particles.filter(({ age, life }) => age < life);

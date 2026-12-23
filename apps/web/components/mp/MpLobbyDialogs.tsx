@@ -18,7 +18,7 @@ import type { AudioSettings } from "../../lib/useAudioSettings";
 import { CoinGif } from "../CoinGif";
 import { Dialog } from "../Dialog";
 import { Presence } from "../usePresence";
-import { HelpIcon } from "../RulesDialog";
+import { HelpIcon, LightningRule } from "../RulesDialog";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 
@@ -410,6 +410,7 @@ function MultiplayerRulesDialog({
             )}
           </section>
         ))}
+        <LightningRule labels={t} />
       </div>
     </Dialog>
   );

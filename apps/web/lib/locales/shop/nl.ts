@@ -106,5 +106,9 @@ export const nl = {
   trophyBossSlayer: "Versla de bazen",
   trophyClassicChampion: "Win 25 ranglijstspellen in Classic",
   trophyWinStreak: "Win 5 multiplayer-potjes op rij",
-  trophyHighRoller: "Bezit spullen ter waarde van {worth}"
+  trophyHighRoller: "Bezit spullen ter waarde van {worth}",
+
+  tileRevealed: "Je {tile} is onthuld",
+  tileSeen: "{tile}, zichtbaar voor iedereen",
+  lightningRule: "Een speler die Lightning bezit, heeft één opgeladen steen per potje. Wanneer deze wordt gespeeld, wordt een willekeurige steen van een andere speler opengelegd totdat die steen wordt gespeeld."
 } as const satisfies ShopMessages;

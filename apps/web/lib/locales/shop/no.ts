@@ -106,5 +106,9 @@ export const no = {
   trophyBossSlayer: "Slå bossene",
   trophyClassicChampion: "Vinn 25 rangerte Classic-spill",
   trophyWinStreak: "Vinn 5 flerspillerpartier på rad",
-  trophyHighRoller: "Ha varer verdt {worth}"
+  trophyHighRoller: "Ha varer verdt {worth}",
+
+  tileRevealed: "Din {tile} ble avslørt",
+  tileSeen: "{tile}, synlig for alle",
+  lightningRule: "En spiller som eier Lightning, har én ladet brikke per parti. Når den spilles, snus en tilfeldig brikke hos en annen spiller med forsiden opp til den blir spilt."
 } as const satisfies ShopMessages;

@@ -10,17 +10,20 @@ import type { MpHint } from "../../lib/mp/useMpHint";
 import type { MoveIntent } from "../../lib/mp/MultiplayerClient";
 import { roomMoment } from "../../lib/audio/tableMoment";
 import { useCueSounds } from "../../lib/audio/useTableSounds";
+import { roomLightning } from "../../lib/slam/strike";
 import { roomPlay } from "../../lib/slam/tablePlay";
 import { TileDown, useLanding } from "../../lib/slam/useLanding";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { BidDialog, NumberDialog } from "../GameDialogs";
 import { SlamEffect } from "../SlamEffect";
 import { Presence } from "../usePresence";
+import { LightningNews } from "./LightningTiles";
 import { MpMobileTable } from "./MpMobileTable";
 import { MpDesktopTable } from "./MpDesktopTable";
 import { useIsPhonePortrait, useMobileStageLayout } from "../../lib/mobileStage";
 import { useStageContainLayout } from "../../lib/mp/desktopStage";
 import { desktopTablePlace, phoneTablePlace } from "../../lib/mp/tablePlace";
+import { seatLabel } from "../../lib/mp/seatLabel";
 import { useTrickFreeze } from "../../lib/mp/useTrickFreeze";
 import { LOGO_SRC } from "../../lib/site";
 
@@ -80,8 +83,12 @@ export function MpPlayStage({
   const { frozen, displayTrick } = useTrickFreeze(table);
 
   // A finished trick is known as the table starts to hold it, its winner lit, not once it is let go.
-  const [moment, play] = [roomMoment(table), roomPlay(table)];
-  const { down, onCue } = useLanding(moment, play, useCueSounds(audio));
+  const moment = roomMoment(table);
+  const { down, play, lightning, onCue } = useLanding(moment, roomPlay(table), useCueSounds(audio), roomLightning(table));
+  const nameOf = (seatIndex: number): string | null => {
+    const seat = table.seats.find(({ gameSeatIndex }) => gameSeatIndex === seatIndex);
+    return seat === undefined || seat.isViewer ? null : seatLabel(seat.displayId, seat.isAI, seatIndex, t);
+  };
 
   const interactive = !frozen;
   // Izgaismojums = servera aktīvā sēdvieta (currentPlayerIndex). Pēc pabeigta trika
@@ -133,6 +140,7 @@ export function MpPlayStage({
         <MpMobileTable
           labels={t}
           table={table}
+          lightning={lightning}
           trick={displayTrick}
           frozen={frozen}
           activeSeatIndex={activeSeatIndex}
@@ -153,6 +161,7 @@ export function MpPlayStage({
           audio={audio}
           labels={t}
           table={table}
+          lightning={lightning}
           stageLayout={stageLayout}
           trick={displayTrick}
           frozen={frozen}
@@ -172,6 +181,7 @@ export function MpPlayStage({
         />
       )}
 
+      <LightningNews labels={t} revealed={lightning.revealed} nameOf={nameOf} />
       <SlamEffect moment={moment} play={play} live={live} onCue={onCue} />
 
       <Presence open={table.turnAction === "bid" && interactive}>

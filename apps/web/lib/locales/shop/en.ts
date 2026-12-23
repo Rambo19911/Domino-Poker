@@ -105,5 +105,9 @@ export const en = {
   trophyBossSlayer: "Beat the bosses",
   trophyClassicChampion: "Win 25 rated Classic games",
   trophyWinStreak: "Win 5 multiplayer games in a row",
-  trophyHighRoller: "Own goods worth {worth}"
+  trophyHighRoller: "Own goods worth {worth}",
+
+  tileRevealed: "Your {tile} was revealed",
+  tileSeen: "{tile}, seen by everyone",
+  lightningRule: "A player who owns Lightning has one charged tile per game. When it is played, one random tile of another player is turned face up until it is played."
 } as const;

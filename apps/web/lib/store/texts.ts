@@ -44,6 +44,17 @@ export function sageUsedText(localeCode: string, count: number): string {
   return count === 1 ? text("sageUsedOne") : text("sageUsedOther", { count });
 }
 
+/** What a table says of Lightning. The name of the item is the same in every language. */
+export function lightningTexts(localeCode: string) {
+  const text = shopTexts(isLocale(localeCode) ? localeCode : defaultLocale);
+  return {
+    lightning: "Lightning",
+    rule: text("lightningRule"),
+    seen: (tile: string): string => text("tileSeen", { tile }),
+    ownRevealed: (tile: string): string => text("tileRevealed", { tile })
+  };
+}
+
 /** The month each season begins in, from 0. */
 const SEASON_BEGINS: Readonly<Record<SeasonId, number>> = { winter: 11, spring: 2, summer: 5, autumn: 8 };
 

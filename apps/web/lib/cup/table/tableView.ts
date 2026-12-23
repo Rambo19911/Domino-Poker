@@ -123,6 +123,8 @@ export function cupTableView(message: TableMessage, input: CupTableViewInput): M
     // The cup's result is the server's ranking, drawn by the cup's own dialog.
     winnerSeatIndex: undefined,
     standingsSeatOrder: [],
-    pot: 0
+    pot: 0,
+    revealed: game.revealed,
+    chargedTile: you?.chargedTile
   };
 }

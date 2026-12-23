@@ -17,8 +17,10 @@ import {
 } from "../lib/mp/mobileLayout";
 import { formatTemplate } from "../lib/mp/seatLabel";
 import { useMobileStageLayout } from "../lib/mobileStage";
+import { openTilesOf, type ShownLightning } from "../lib/slam/useLanding";
 import { DominoTileView } from "./DominoTileView";
 import { ExitIcon } from "./GameDialogs";
+import { ChargeMark, OpenTilesOnPhone, ownTile } from "./mp/LightningTiles";
 import { MobileRoundCount } from "./MobileRoundCount";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PlayerName } from "./PlayerName";
@@ -38,6 +40,7 @@ const SPM_HINT_POS = { cx: 0.885, cy: 0.902 } as const;
 export function SpMobileTable({
   labels: t,
   gameState,
+  lightning,
   humanProfile,
   looks,
   validTileKeys,
@@ -53,6 +56,7 @@ export function SpMobileTable({
 }: {
   readonly labels: AppStrings;
   readonly gameState: GameState;
+  readonly lightning: ShownLightning;
   readonly humanProfile: {
     readonly avatarUrl: string | null;
     readonly title: string | null;
@@ -139,6 +143,7 @@ export function SpMobileTable({
             labels={t}
             player={player}
             seatIndex={index as VisualSeat}
+            open={openTilesOf(lightning, index)}
             isActive={gameState.currentPlayerIndex === index}
             isDealer={gameState.dealerIndex === index}
             avatarUrl={index === 0 ? humanProfile.avatarUrl : null}
@@ -153,17 +158,19 @@ export function SpMobileTable({
           const key = tileKey(tile);
           const isValid = isViewerTurn && validTileKeys.has(key);
           const isRecommended = isViewerTurn && key === recommendedTileKey;
+          const { isCharged, button } = ownTile({ labels: t, tile, lightning });
           return (
             <button
               className={`mpmTile mpmHandTile ${isValid ? "valid" : ""} ${isRecommended ? "recommended" : ""}`}
               key={`${tile.side1}-${tile.side2}-${index}`}
               type="button"
-              aria-label={formatTemplate(t.playTile, { tile: `${tile.side1}-${tile.side2}` })}
+              {...button}
               disabled={!isValid}
               style={centerPoint(pos)}
               onClick={() => onTileClick(tile)}
             >
               <DominoTileView tile={tile} isPlayable={isValid} isWaiting={!isViewerTurn} isPicked={isRecommended} look={looks[0]} />
+              {isCharged ? <ChargeMark /> : null}
               {isRecommended && recommendedDeclaredNumber !== undefined ? (
                 <span className="mpmHintDeclare" aria-hidden="true">
                   {recommendedDeclaredNumber}
@@ -197,6 +204,7 @@ function SpmSeat({
   labels: t,
   player,
   seatIndex,
+  open,
   isActive,
   isDealer,
   avatarUrl,
@@ -206,6 +214,7 @@ function SpmSeat({
   readonly labels: AppStrings;
   readonly player: SpPlayer;
   readonly seatIndex: VisualSeat;
+  readonly open: readonly DominoTile[];
   readonly isActive: boolean;
   readonly isDealer: boolean;
   readonly avatarUrl: string | null;
@@ -257,6 +266,8 @@ function SpmSeat({
           {player.hand.length}
         </div>
       ) : null}
+
+      {seatIndex === 0 ? null : <OpenTilesOnPhone labels={t} name={player.name} seat={seatIndex} tiles={open} look={loadout} />}
     </>
   );
 }

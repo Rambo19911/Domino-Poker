@@ -106,5 +106,9 @@ export const lv = {
   trophyBossSlayer: "Uzveic bosus",
   trophyClassicChampion: "Uzvari 25 Classic reitinga spēles",
   trophyWinStreak: "Uzvari 5 daudzspēlētāju spēles pēc kārtas",
-  trophyHighRoller: "Tev pieder preces {worth} monētu vērtībā"
+  trophyHighRoller: "Tev pieder preces {worth} monētu vērtībā",
+
+  tileRevealed: "Tavs {tile} tika atklāts",
+  tileSeen: "{tile}, redzams visiem",
+  lightningRule: "Spēlētājam, kuram pieder Lightning, katrā spēlē ir viens uzlādēts kauliņš. Kad to izspēlē, viens nejaušs cita spēlētāja kauliņš tiek atklāts un paliek redzams, līdz tas tiek izspēlēts."
 } as const satisfies ShopMessages;

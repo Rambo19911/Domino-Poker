@@ -13,10 +13,21 @@ export const lightning: SlamFx = {
     strikeOnce(stage, 0);
     stage.later(130, () => strikeAgain(stage));
     stage.later(310, () => strikeAgain(stage));
+    stage.later(520, () => jumpOver(stage));
     stage.later(900, () => stage.shade(0));
     stage.mark(cracks(stage.make));
   }
 };
+
+/** Goes on from the slammed tile to the one it turns up, wherever that lies. */
+function jumpOver({ hit, later, mark, make }: SlamStage): void {
+  const tile = hit();
+  if (tile === null) return;
+  for (const nth of [0, 1, 2]) later(nth * 90, () => mark(bolt(make, { x: 0, y: 0 }, tile.at(), { width: 6 - nth, life: 0.32, rough: 60, times: 6 })));
+  tile.charge("#7fdcff", 1);
+  tile.kick(0, 0, 0, 7);
+  later(150, tile.turn);
+}
 
 function strikeAgain(stage: SlamStage): void {
   stage.flash({ color: "#8fd0ff", brightness: 0.18 });

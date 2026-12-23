@@ -106,5 +106,9 @@ export const fi = {
   trophyBossSlayer: "Päihitä pomot",
   trophyClassicChampion: "Voita 25 rankattua Classic-peliä",
   trophyWinStreak: "Voita 5 moninpeliä peräkkäin",
-  trophyHighRoller: "Omista esineitä {worth} kolikon arvosta"
+  trophyHighRoller: "Omista esineitä {worth} kolikon arvosta",
+
+  tileRevealed: "Laattasi {tile} paljastettiin",
+  tileSeen: "{tile}, näkyy kaikille",
+  lightningRule: "Lightningin omistavalla pelaajalla on yksi ladattu laatta peliä kohden. Kun se pelataan, yksi satunnainen toisen pelaajan laatta käännetään näkyviin, kunnes tuo laatta pelataan."
 } as const satisfies ShopMessages;

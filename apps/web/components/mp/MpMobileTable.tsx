@@ -17,6 +17,7 @@ import {
 } from "../../lib/mp/mobileLayout";
 import { formatTemplate, seatLabel } from "../../lib/mp/seatLabel";
 import { useMobileStageLayout } from "../../lib/mobileStage";
+import { openTilesOf, type ShownLightning } from "../../lib/slam/useLanding";
 import { DominoTileView } from "../DominoTileView";
 import { FlockText } from "../FlockText";
 import { ExitIcon } from "../GameDialogs";
@@ -25,6 +26,7 @@ import { MobileRoundCount } from "../MobileRoundCount";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
 import { AutoPlayMark } from "./AutoPlayMark";
+import { ChargeMark, OpenTilesOnPhone, ownTile } from "./LightningTiles";
 import { SageMark } from "./SageMark";
 
 /**
@@ -35,6 +37,7 @@ import { SageMark } from "./SageMark";
 export function MpMobileTable({
   labels: t,
   table,
+  lightning,
   trick,
   frozen,
   activeSeatIndex,
@@ -57,6 +60,7 @@ export function MpMobileTable({
 }: {
   readonly labels: AppStrings;
   readonly table: MpGameTableView;
+  readonly lightning: ShownLightning;
   readonly trick: readonly MpTrickPlay[];
   readonly frozen: boolean;
   readonly activeSeatIndex: number | undefined;
@@ -139,6 +143,7 @@ export function MpMobileTable({
           key={seat.gameSeatIndex}
           labels={t}
           seat={seat}
+          open={openTilesOf(lightning, seat.gameSeatIndex)}
           activeSeatIndex={activeSeatIndex}
           remainingSeconds={remainingSeconds}
         />
@@ -150,17 +155,19 @@ export function MpMobileTable({
         const key = tileKey(tile);
         const isValid = isViewerTurn && validTileKeys.has(key);
         const isRecommended = isViewerTurn && key === recommendedTileKey;
+        const { isCharged, button } = ownTile({ labels: t, tile, lightning });
         return (
           <button
             className={`mpmTile mpmHandTile ${isValid ? "valid" : ""} ${isRecommended ? "recommended" : ""}`}
             key={`${tile.side1}-${tile.side2}-${index}`}
             type="button"
-            aria-label={formatTemplate(t.playTile, { tile: `${tile.side1}-${tile.side2}` })}
+            {...button}
             disabled={!isValid}
             style={centerPoint(pos)}
             onClick={() => onTileClick(tile)}
           >
             <DominoTileView tile={tile} isPlayable={isValid} isWaiting={!isViewerTurn} isPicked={isRecommended} look={table.viewerSeat?.loadout} />
+            {isCharged ? <ChargeMark /> : null}
             {isRecommended && recommendedDeclaredNumber !== undefined ? (
               <span className="mpmHintDeclare" aria-hidden="true">
                 {recommendedDeclaredNumber}
@@ -208,11 +215,13 @@ export function MpMobileTable({
 function MpmSeat({
   labels: t,
   seat,
+  open,
   activeSeatIndex,
   remainingSeconds
 }: {
   readonly labels: AppStrings;
   readonly seat: MpTableSeat;
+  readonly open: readonly DominoTile[];
   readonly activeSeatIndex: number | undefined;
   readonly remainingSeconds: number | undefined;
 }) {
@@ -274,6 +283,8 @@ function MpmSeat({
           {seat.handCount}
         </div>
       ) : null}
+
+      {seat.isViewer ? null : <OpenTilesOnPhone labels={t} name={label} seat={seat.visualSeat} tiles={open} look={seat.loadout} />}
 
       {showTimer ? (
         <div

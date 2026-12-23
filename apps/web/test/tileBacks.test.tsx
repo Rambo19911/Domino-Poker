@@ -11,6 +11,7 @@ import { PlayerSeat } from "../components/PlayerSeat";
 import { DESKTOP, phonePlaces } from "../lib/classic/tableLayout";
 import { cupTableView } from "../lib/cup/table/tableView";
 import { getAppStrings } from "../lib/i18n";
+import { NO_LIGHTNING } from "../lib/slam/strike";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { seatFrame, seatsOf } from "./cup/table/messages";
 
@@ -97,6 +98,7 @@ describe("against bots", () => {
       isWinnerGlow={false}
       labels={labels}
       loadout={loadout}
+      lightning={NO_LIGHTNING}
       player={{ name: "AI 1", hand, bid: 2, tricksWon: 0 } as unknown as Player}
       seatIndex={seatIndex}
     />

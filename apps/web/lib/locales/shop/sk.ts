@@ -106,5 +106,9 @@ export const sk = {
   trophyBossSlayer: "Poraz bossov",
   trophyClassicChampion: "Vyhraj 25 hodnotených hier Classic",
   trophyWinStreak: "Vyhraj 5 hier pre viac hráčov po sebe",
-  trophyHighRoller: "Vlastni predmety v hodnote {worth}"
+  trophyHighRoller: "Vlastni predmety v hodnote {worth}",
+
+  tileRevealed: "Váš kameň {tile} bol odhalený",
+  tileSeen: "{tile}, viditeľný pre všetkých",
+  lightningRule: "Hráč, ktorý vlastní Lightning, má jeden nabitý kameň na hru. Keď ho zahrá, jeden náhodný kameň iného hráča sa otočí lícom nahor a zostane tak, kým nebude zahraný."
 } as const satisfies ShopMessages;

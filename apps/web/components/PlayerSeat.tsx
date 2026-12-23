@@ -5,7 +5,10 @@ import type { DominoTile, GameState, Player } from "@domino-poker/core";
 import type { PublicLoadout } from "@domino-poker/shared";
 import type { CSSProperties } from "react";
 import type { AppStrings } from "../lib/i18n";
-import { DominoTileView, HiddenTile } from "./DominoTileView";
+import { openTilesOf, type ShownLightning } from "../lib/slam/useLanding";
+import { DominoTileView } from "./DominoTileView";
+import { ChargeMark, ownTile } from "./mp/LightningTiles";
+import { OtherHand } from "./mp/OtherHand";
 import { PlayerAvatar, TABLE_AVATAR_SIZE } from "./PlayerAvatar";
 import { SeatStats } from "./SeatStats";
 
@@ -14,23 +17,14 @@ const seatLayout = {
   player1ProfileTop: 112,
   player1StatsLeft: 80,
   player1StatsTop: 272,
-  player1TilesLeft: 80,
-  player1TilesStartTop: 359,
-  player1TileSpacing: 88,
   player2ProfileLeft: 965,
   player2ProfileTop: 119,
   player2StatsLeft: 867,
   player2StatsTop: 120,
-  player2TilesStartLeft: 244,
-  player2TilesTop: 119,
-  player2TileSpacing: 89,
   player3ProfileLeft: 1121,
   player3ProfileTop: 824,
   player3StatsLeft: 1120,
   player3StatsTop: 736,
-  player3TilesLeft: 1120,
-  player3TilesStartTop: 120,
-  player3TileSpacing: 88,
   player0ProfileLeft: 240,
   player0ProfileTop: 825,
   player0StatsLeft: 393,
@@ -45,6 +39,7 @@ export function PlayerSeat({
   humanAvatarUrl = null,
   humanTitle = null,
   loadout,
+  lightning,
   isWinnerGlow,
   labels,
   onTileClick,
@@ -63,6 +58,7 @@ export function PlayerSeat({
   readonly humanTitle?: string | null;
   /** What the player in this seat wears. */
   readonly loadout?: PublicLoadout | undefined;
+  readonly lightning: ShownLightning;
   readonly isWinnerGlow: boolean;
   readonly labels: AppStrings;
   readonly onTileClick?: (tile: DominoTile) => void;
@@ -88,6 +84,7 @@ export function PlayerSeat({
         humanAvatarUrl={humanAvatarUrl}
         humanTitle={humanTitle}
         loadout={loadout}
+        lightning={lightning}
         isWinnerGlow={isWinnerGlow}
         labels={labels}
         onTileClick={onTileClick}
@@ -107,6 +104,7 @@ export function PlayerSeat({
     <AiSeat
       gameState={gameState}
       loadout={loadout}
+      lightning={lightning}
       isWinnerGlow={isWinnerGlow}
       labels={labels}
       player={player}
@@ -118,6 +116,7 @@ export function PlayerSeat({
 function AiSeat({
   gameState,
   loadout,
+  lightning,
   isWinnerGlow,
   labels,
   player,
@@ -125,6 +124,7 @@ function AiSeat({
 }: {
   readonly gameState: GameState;
   readonly loadout: PublicLoadout | undefined;
+  readonly lightning: ShownLightning;
   readonly isWinnerGlow: boolean;
   readonly labels: AppStrings;
   readonly player: Player;
@@ -151,7 +151,7 @@ function AiSeat({
         isDealer={gameState.dealerIndex === seatIndex}
         style={statsStyle}
       />
-      {renderAiTiles(player.hand.length, seatIndex, loadout?.back)}
+      <OtherHand labels={labels} name={player.name} seat={seatIndex} count={player.hand.length} open={openTilesOf(lightning, seatIndex)} look={loadout} />
     </>
   );
 }
@@ -161,6 +161,7 @@ function HumanSeat({
   humanAvatarUrl,
   humanTitle,
   loadout,
+  lightning,
   isWinnerGlow,
   labels,
   onTileClick,
@@ -177,6 +178,7 @@ function HumanSeat({
   readonly humanAvatarUrl: string | null;
   readonly humanTitle: string | null;
   readonly loadout: PublicLoadout | undefined;
+  readonly lightning: ShownLightning;
   readonly isWinnerGlow: boolean;
   readonly labels: AppStrings;
   readonly onTileClick: ((tile: DominoTile) => void) | undefined;
@@ -225,6 +227,7 @@ function HumanSeat({
         const key = tileKey(tile);
         const isValid = validTileKeys.includes(key);
         const isRecommended = key === recommendedTileKey;
+        const { isCharged, button } = ownTile({ labels, tile, lightning });
         return (
           <button
             className={`humanTileButton ${isValid && isActive ? "valid" : ""} ${
@@ -232,7 +235,7 @@ function HumanSeat({
             }`}
             key={`${key}-${index}`}
             type="button"
-            aria-label={formatTemplate(labels.playTile, { tile: `${tile.side1}-${tile.side2}` })}
+            {...button}
             onClick={() => onTileClick?.(tile)}
             disabled={!isValid || !isActive}
             style={{
@@ -241,6 +244,7 @@ function HumanSeat({
             }}
           >
             <DominoTileView tile={tile} isPlayable={isValid && isActive} isWaiting={!isActive} isPicked={isRecommended && isActive} look={loadout} />
+            {isCharged ? <ChargeMark /> : null}
             {isRecommended && isActive && recommendedDeclaredNumber !== undefined ? (
               <span className="hintDeclare" aria-hidden="true">
                 {recommendedDeclaredNumber}
@@ -295,59 +299,6 @@ function BulbIcon() {
       <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.2 1 2.5h6c0-1.3.3-1.8 1-2.5A6 6 0 0 0 12 3z" />
     </svg>
   );
-}
-
-/** Told only how many tiles there are: nothing drawn here may tell which ones they are. */
-function renderAiTiles(count: number, seatIndex: 1 | 2 | 3, back: string | undefined) {
-  if (seatIndex === 1) {
-    return Array.from({ length: count }, (_, index) => (
-      <HiddenTile
-        key={index}
-        orientation="horizontal"
-        back={back}
-        style={{
-          left: seatLayout.player1TilesLeft,
-          top: seatLayout.player1TilesStartTop + index * seatLayout.player1TileSpacing
-        }}
-      />
-    ));
-  }
-
-  if (seatIndex === 2) {
-    return Array.from({ length: count }, (_, index) => {
-      const rightMostIndex = 6;
-      const firstVisibleIndex = rightMostIndex - (count - 1);
-      const visualIndex = firstVisibleIndex + index;
-      return (
-        <HiddenTile
-          key={index}
-          orientation="vertical"
-          back={back}
-          style={{
-            left: seatLayout.player2TilesStartLeft + visualIndex * seatLayout.player2TileSpacing,
-            top: seatLayout.player2TilesTop
-          }}
-        />
-      );
-    });
-  }
-
-  return Array.from({ length: count }, (_, index) => {
-    const bottomIndex = 6;
-    const firstVisibleIndex = bottomIndex - (count - 1);
-    const visualIndex = firstVisibleIndex + index;
-    return (
-      <HiddenTile
-        key={index}
-        orientation="horizontal"
-        back={back}
-        style={{
-          left: seatLayout.player3TilesLeft,
-          top: seatLayout.player3TilesStartTop + visualIndex * seatLayout.player3TileSpacing
-        }}
-      />
-    );
-  });
 }
 
 function getProfileStyle(seatIndex: 1 | 2 | 3): CSSProperties {

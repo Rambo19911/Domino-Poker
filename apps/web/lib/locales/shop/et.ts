@@ -106,5 +106,9 @@ export const et = {
   trophyBossSlayer: "Alista bossid",
   trophyClassicChampion: "Võida 25 Classicu reitingumängu",
   trophyWinStreak: "Võida 5 mitmikmängu partiid järjest",
-  trophyHighRoller: "Kogu {worth} väärtuses kaupa"
+  trophyHighRoller: "Kogu {worth} väärtuses kaupa",
+
+  tileRevealed: "Sinu {tile} paljastati",
+  tileSeen: "{tile}, kõigile nähtav",
+  lightningRule: "Mängijal, kellele kuulub Lightning, on igas mängus üks laetud kivi. Selle mängimisel pööratakse ühe teise mängija juhuslik kivi näoga ülespoole, kuni see välja mängitakse."
 } as const satisfies ShopMessages;

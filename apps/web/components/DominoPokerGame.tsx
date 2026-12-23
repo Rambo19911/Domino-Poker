@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   completeTrick,
-  createNewGame,
   getInvalidMoveReason as getCoreInvalidMoveReason,
   getStandings,
   getValidTiles,
@@ -35,6 +34,7 @@ import {
   RoundSummaryDialog
 } from "./GameDialogs";
 import { InfoPanel } from "./InfoPanel";
+import { LightningNews } from "./mp/LightningTiles";
 import { PlayerSeat } from "./PlayerSeat";
 import { Presence } from "./usePresence";
 import { HelpIcon, RulesDialog } from "./RulesDialog";
@@ -47,14 +47,13 @@ import { useIsPhonePortrait } from "../lib/mobileStage";
 import { spMoment } from "../lib/audio/tableMoment";
 import { useCueSounds } from "../lib/audio/useTableSounds";
 import { spPlay } from "../lib/slam/tablePlay";
+import { useLanding } from "../lib/slam/useLanding";
+import { HUMAN_SEAT, spLightning, startSpTable, stepSpTable } from "../lib/sp/spTable";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { LOGO_SRC } from "../lib/site";
 
 const CANVAS_WIDTH = 1920;
 const CANVAS_HEIGHT = 1080;
-
-/** SP cilvēka sēdvieta (bots aizņem 1..3). */
-const HUMAN_SEAT = 0;
 
 // Precīzs lēmuma punkta identifikators (fāze + raunds + kārta + stiķu progress). Async
 // rezultātu (bota gājiens VAI hint) pielieto TIKAI, ja dzīvais stāvoklis joprojām ir tieši
@@ -84,6 +83,7 @@ export function DominoPokerGame({
   spAward,
   isAuthed = false,
   getToken,
+  ownsLightning = false,
   onGameEnd,
   onExitToLobby
 }: {
@@ -109,6 +109,8 @@ export function DominoPokerGame({
   readonly isAuthed?: boolean;
   /** A4: bearer tokens ownership pārbaudei (`/store/owned`); anonīmam undefined. */
   readonly getToken?: () => string | undefined;
+  /** The player owns Lightning, as far as it is known when a game begins: later changes nothing in that game. */
+  readonly ownsLightning?: boolean;
   /** Fāze 2: izsaukts VIENREIZ pie spēles beigām ar cilvēka vietu (1..4). */
   readonly onGameEnd?: (result: SpGameResult) => void;
   readonly onExitToLobby: () => void;
@@ -117,8 +119,11 @@ export function DominoPokerGame({
   const [lookSeed, setLookSeed] = useState(newLookSeed);
   const looks = useMemo<SeatLooks>(() => [humanLoadout, ...pokerBotLooks(lookSeed, difficulty)], [humanLoadout, lookSeed, difficulty]);
   const humanPlayerName = humanProfile.displayName.trim() || labels.you;
-  const [gameState, setGameState] = useState<GameState>(() =>
-    createNewGame({ numberOfRounds, playerName: humanPlayerName })
+  const [table, setTable] = useState(() => startSpTable({ numberOfRounds, playerName: humanPlayerName }, ownsLightning));
+  const gameState = table.game;
+  const setGameState = useCallback(
+    (next: (latest: GameState) => GameState) => setTable((latest) => stepSpTable(latest, next(latest.game))),
+    []
   );
   const [isProcessingTrick, setIsProcessingTrick] = useState(false);
   const [pendingNumberTile, setPendingNumberTile] = useState<DominoTile | null>(null);
@@ -148,6 +153,7 @@ export function DominoPokerGame({
   // Per-seat botu uzvedības (speciālā istaba) — lasām async AI efektā caur ref, kā grūtību.
   // Parastā spēlē `undefined` → boti uzvedas kā šobrīd (inclusion). Nemainās spēles laikā.
   const behaviorsRef = useRef(behaviors);
+  const ownsLightningRef = useRef(ownsLightning);
   const stageLayout = useStageContainLayout();
 
   // A4: SupportHuman padoms. `hintsAllowed` — cik raundā dod konta līmenis (ledger-atvasināts,
@@ -176,12 +182,16 @@ export function DominoPokerGame({
   }, [behaviors]);
 
   useEffect(() => {
+    ownsLightningRef.current = ownsLightning;
+  }, [ownsLightning]);
+
+  useEffect(() => {
     if (!didInitializeGameRef.current) {
       didInitializeGameRef.current = true;
       return;
     }
 
-    setGameState(createNewGame({ numberOfRounds, playerName: humanPlayerName }));
+    setTable(startSpTable({ numberOfRounds, playerName: humanPlayerName }, ownsLightningRef.current));
     setLookSeed(newLookSeed());
   }, [humanPlayerName, numberOfRounds]);
 
@@ -278,7 +288,8 @@ export function DominoPokerGame({
   const clearGlowTimer = useCallback(() => clearTimer(glowTimerRef), []);
   const clearBurstTimer = useCallback(() => clearTimer(burstTimerRef), []);
 
-  const onCue = useCueSounds(audio);
+  const moment = spMoment(gameState, { summary: showRoundSummary, winner: showGameEnd });
+  const { play, lightning, onCue } = useLanding(moment, spPlay(gameState, looks), useCueSounds(audio), spLightning(table));
 
   const scheduleCompleteTrick = useCallback(() => {
     if (completionTimerRef.current !== null) return;
@@ -289,7 +300,7 @@ export function DominoPokerGame({
       if (latest.currentTrick.length === latest.players.length) {
         const completed = completeTrick(latest);
         gameStateRef.current = completed;
-        setGameState(completed);
+        setGameState(() => completed);
         setLastTrickWinner(completed.currentPlayerIndex);
         setShowWinnerGlow(true);
         setShowParticleBurst(true);
@@ -302,7 +313,7 @@ export function DominoPokerGame({
       setIsProcessingTrick(false);
       completionTimerRef.current = null;
     }, 2000);
-  }, [clearBurstTimer, clearGlowTimer]);
+  }, [clearBurstTimer, clearGlowTimer, setGameState]);
 
   const commitTile = useCallback(
     (tile: DominoTile, declaredNumber?: number) => {
@@ -311,7 +322,7 @@ export function DominoPokerGame({
         return result.state;
       });
     },
-    []
+    [setGameState]
   );
 
   useEffect(() => {
@@ -451,7 +462,7 @@ export function DominoPokerGame({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [currentPlayer, gameState.phase, gameState.currentPlayerIndex, isProcessingTrick]);
+  }, [currentPlayer, gameState.phase, gameState.currentPlayerIndex, isProcessingTrick, setGameState]);
 
   const makeHumanBid = (bid: number) => {
     audio.play("bidClick");
@@ -512,6 +523,7 @@ export function DominoPokerGame({
         <SpMobileTable
           labels={labels}
           gameState={gameState}
+          lightning={lightning}
           humanProfile={humanProfile}
           looks={looks}
           validTileKeys={validTileKeySet}
@@ -544,6 +556,7 @@ export function DominoPokerGame({
             labels={labels}
             player={gameState.players[1]}
             seatIndex={1}
+            lightning={lightning}
             loadout={looks[1]}
             isWinnerGlow={showWinnerGlow && lastTrickWinner === 1}
           />
@@ -552,6 +565,7 @@ export function DominoPokerGame({
             labels={labels}
             player={gameState.players[2]}
             seatIndex={2}
+            lightning={lightning}
             loadout={looks[2]}
             isWinnerGlow={showWinnerGlow && lastTrickWinner === 2}
           />
@@ -560,6 +574,7 @@ export function DominoPokerGame({
             labels={labels}
             player={gameState.players[3]}
             seatIndex={3}
+            lightning={lightning}
             loadout={looks[3]}
             isWinnerGlow={showWinnerGlow && lastTrickWinner === 3}
           />
@@ -571,6 +586,7 @@ export function DominoPokerGame({
             labels={labels}
             player={gameState.players[0]}
             seatIndex={0}
+            lightning={lightning}
             validTileKeys={validHumanTiles}
             recommendedTileKey={recommendedMove?.key ?? null}
             recommendedDeclaredNumber={recommendedMove?.declaredNumber}
@@ -593,7 +609,8 @@ export function DominoPokerGame({
       </div>
       )}
 
-      <SlamEffect moment={spMoment(gameState, { summary: showRoundSummary, winner: showGameEnd })} play={spPlay(gameState, looks)} live roundWindow onCue={onCue} />
+      <LightningNews labels={labels} revealed={lightning.revealed} nameOf={(seat) => (seat === HUMAN_SEAT ? null : (gameState.players[seat]?.name ?? null))} />
+      <SlamEffect moment={moment} play={play} live roundWindow onCue={onCue} />
 
       {!isPhonePortrait ? (
       <div className="safeControls">

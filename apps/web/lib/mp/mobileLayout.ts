@@ -81,6 +81,18 @@ export const TRICK_SLOT_BY_VISUAL_SEAT: Record<VisualSeat, keyof typeof MP_MOBIL
   3: "E"
 };
 
+/** A row of open tiles, one for each of a hand: `first`, and each next one this many of the stage's pixels on. */
+const openRow = (first: Pt, right: number, down: number): readonly Pt[] =>
+  Array.from({ length: 7 }, (_, nth) => ({ cx: first.cx + (nth * right) / 1080, cy: first.cy + (nth * down) / 2340 }));
+
+/** Where the tiles stand that Lightning turned up in another player's hand (`.revealedTile.onPhone`), the first beside the avatar. A watcher sees those of the bottom seat where its hand would be, from the middle out. */
+export const REVEALED_POS: Readonly<Record<VisualSeat, readonly Pt[]>> = {
+  0: [4, 3, 5, 2, 6, 0, 1].map((nth) => MP_MOBILE_POS.hand[nth]!),
+  1: openRow({ cx: 0.118, cy: 0.358 }, 0, -146),
+  2: openRow({ cx: 0.205, cy: 0.225 }, -84, 0),
+  3: openRow({ cx: 0.882, cy: 0.358 }, 0, -146)
+};
+
 /** Pozicionē pēc centra punkta (izmēru dod CSS). */
 export function centerPoint(pt: Pt): CSSProperties {
   return { left: `${pt.cx * 100}%`, top: `${pt.cy * 100}%`, transform: "translate(-50%, -50%)" };

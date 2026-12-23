@@ -106,5 +106,9 @@ export const sv = {
   trophyBossSlayer: "Besegra bossarna",
   trophyClassicChampion: "Vinn 25 rankade spel i Classic",
   trophyWinStreak: "Vinn 5 flerspelarpartier i rad",
-  trophyHighRoller: "Äg föremål värda {worth}"
+  trophyHighRoller: "Äg föremål värda {worth}",
+
+  tileRevealed: "Din {tile} avslöjades",
+  tileSeen: "{tile}, synlig för alla",
+  lightningRule: "En spelare som äger Lightning har en laddad bricka per parti. När den spelas vänds en slumpmässig bricka hos en annan spelare med framsidan upp tills den spelas."
 } as const satisfies ShopMessages;

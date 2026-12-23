@@ -12,10 +12,11 @@ import { titleLabel } from "../../lib/auth/titleLabel";
 import { playerLoadout, type MpGameTableView, type MpTableSeat, type MpTrickPlay, type VisualSeat } from "../../lib/mp/gameTableView";
 import { chestForPot } from "../../lib/mp/potChest";
 import type { StageContainLayout } from "../../lib/mp/desktopStage";
+import { openTilesOf, type ShownLightning } from "../../lib/slam/useLanding";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { AudioControls, VolumeIcon, VolumeOffIcon } from "../AudioControls";
 import { CoinGif } from "../CoinGif";
-import { DominoTileView, HiddenTile } from "../DominoTileView";
+import { DominoTileView } from "../DominoTileView";
 import { FlockText } from "../FlockText";
 import { ExitIcon } from "../GameDialogs";
 import { PlayerAvatar, TABLE_AVATAR_SIZE } from "../PlayerAvatar";
@@ -25,10 +26,10 @@ import { SeatStats } from "../SeatStats";
 import { IconButton } from "../ui/IconButton";
 import { formatTemplate, seatLabel } from "../../lib/mp/seatLabel";
 import { AutoPlayMark } from "./AutoPlayMark";
+import { ChargeMark, ownTile } from "./LightningTiles";
+import { HAND_SIZE, OtherHand } from "./OtherHand";
 import { SageMark } from "./SageMark";
 import { numberFor } from "../../lib/text/numberFor";
-
-const HAND_SIZE = 7;
 
 /**
  * Sēdvietu koordinātas pārkopētas no SP `PlayerSeat.tsx` (atļauts kopēt SP→MP),
@@ -40,23 +41,14 @@ const seatLayout = {
   player1ProfileTop: 112,
   player1StatsLeft: 80,
   player1StatsTop: 272,
-  player1TilesLeft: 80,
-  player1TilesStartTop: 359,
-  player1TileSpacing: 88,
   player2ProfileLeft: 965,
   player2ProfileTop: 119,
   player2StatsLeft: 867,
   player2StatsTop: 120,
-  player2TilesStartLeft: 244,
-  player2TilesTop: 119,
-  player2TileSpacing: 89,
   player3ProfileLeft: 1121,
   player3ProfileTop: 824,
   player3StatsLeft: 1120,
   player3StatsTop: 736,
-  player3TilesLeft: 1120,
-  player3TilesStartTop: 120,
-  player3TileSpacing: 88,
   player0ProfileLeft: 240,
   player0ProfileTop: 825,
   player0StatsLeft: 393,
@@ -76,6 +68,7 @@ export function MpDesktopTable({
   audio,
   labels: t,
   table,
+  lightning,
   stageLayout,
   trick,
   frozen,
@@ -101,6 +94,7 @@ export function MpDesktopTable({
   readonly audio: AudioSettings;
   readonly labels: AppStrings;
   readonly table: MpGameTableView;
+  readonly lightning: ShownLightning;
   readonly stageLayout: StageContainLayout;
   readonly trick: readonly MpTrickPlay[];
   readonly frozen: boolean;
@@ -151,6 +145,7 @@ export function MpDesktopTable({
               key={seat.gameSeatIndex}
               labels={t}
               seat={seat}
+              lightning={lightning}
               activeSeatIndex={activeSeatIndex}
               viewerHand={table.viewerHand}
               isViewerTurn={isViewerTurn}
@@ -274,6 +269,7 @@ function MpPlayedTile({ labels: t, play, look }: { readonly labels: AppStrings; 
 function MpSeat({
   labels: t,
   seat,
+  lightning,
   activeSeatIndex,
   viewerHand,
   isViewerTurn,
@@ -289,6 +285,7 @@ function MpSeat({
 }: {
   readonly labels: AppStrings;
   readonly seat: MpTableSeat;
+  readonly lightning: ShownLightning;
   readonly activeSeatIndex: number | undefined;
   readonly viewerHand: readonly DominoTile[];
   readonly isViewerTurn: boolean;
@@ -349,12 +346,13 @@ function MpSeat({
             const key = tileKey(tile);
             const isValid = isViewerTurn && validTileKeys.has(key);
             const isRecommended = isViewerTurn && key === recommendedTileKey;
+            const { isCharged, button } = ownTile({ labels: t, tile, lightning });
             return (
               <button
                 className={`humanTileButton ${isValid ? "valid" : ""} ${isRecommended ? "recommended" : ""}`}
                 key={`${tile.side1}-${tile.side2}-${index}`}
                 type="button"
-                aria-label={formatTemplate(t.playTile, { tile: `${tile.side1}-${tile.side2}` })}
+                {...button}
                 disabled={!isValid}
                 onClick={() => onTileClick(tile)}
                 style={{
@@ -363,6 +361,7 @@ function MpSeat({
                 }}
               >
                 <DominoTileView tile={tile} isPlayable={isValid} isWaiting={!isViewerTurn} isPicked={isRecommended} look={seat.loadout} />
+                {isCharged ? <ChargeMark /> : null}
                 {isRecommended && recommendedDeclaredNumber !== undefined ? (
                   <span className="hintDeclare" aria-hidden="true">
                     {recommendedDeclaredNumber}
@@ -373,7 +372,14 @@ function MpSeat({
           })}
         </>
       ) : (
-        renderHiddenHand(seat)
+        <OtherHand
+          labels={t}
+          name={seatLabel(seat.displayId, seat.isAI, seat.gameSeatIndex, t)}
+          seat={seat.visualSeat}
+          count={seat.handCount}
+          open={openTilesOf(lightning, seat.gameSeatIndex)}
+          look={seat.loadout}
+        />
       )}
     </>
   );
@@ -497,72 +503,6 @@ function MpSoundMenu({ audio, labels: t }: { readonly audio: AudioSettings; read
       ) : null}
     </div>
   );
-}
-
-function renderHiddenHand(seat: MpTableSeat) {
-  const count = Math.min(seat.handCount, HAND_SIZE);
-  const back = seat.loadout?.back;
-  // The bottom seat is someone else's only for a watcher: its tiles lie face down where a hand would be.
-  if (seat.visualSeat === 0) {
-    return Array.from({ length: count }).map((_, index) => (
-      <HiddenTile
-        key={index}
-        orientation="vertical"
-        back={back}
-        style={{
-          left: seatLayout.player0TilesStartLeft + index * seatLayout.player0TileSpacing,
-          top: seatLayout.player0TilesTop
-        }}
-      />
-    ));
-  }
-  if (seat.visualSeat === 1) {
-    return Array.from({ length: count }).map((_, index) => (
-      <HiddenTile
-        key={index}
-        orientation="horizontal"
-        back={back}
-        style={{
-          left: seatLayout.player1TilesLeft,
-          top: seatLayout.player1TilesStartTop + index * seatLayout.player1TileSpacing
-        }}
-      />
-    ));
-  }
-  if (seat.visualSeat === 2) {
-    return Array.from({ length: count }).map((_, index) => {
-      const rightMostIndex = HAND_SIZE - 1;
-      const firstVisibleIndex = rightMostIndex - (count - 1);
-      const visualIndex = firstVisibleIndex + index;
-      return (
-        <HiddenTile
-          key={index}
-          orientation="vertical"
-          back={back}
-          style={{
-            left: seatLayout.player2TilesStartLeft + visualIndex * seatLayout.player2TileSpacing,
-            top: seatLayout.player2TilesTop
-          }}
-        />
-      );
-    });
-  }
-  return Array.from({ length: count }).map((_, index) => {
-    const bottomIndex = HAND_SIZE - 1;
-    const firstVisibleIndex = bottomIndex - (count - 1);
-    const visualIndex = firstVisibleIndex + index;
-    return (
-      <HiddenTile
-        key={index}
-        orientation="horizontal"
-        back={back}
-        style={{
-          left: seatLayout.player3TilesLeft,
-          top: seatLayout.player3TilesStartTop + visualIndex * seatLayout.player3TileSpacing
-        }}
-      />
-    );
-  });
 }
 
 function getProfileStyle(visualSeat: VisualSeat): CSSProperties {

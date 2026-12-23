@@ -106,5 +106,9 @@ export const pl = {
   trophyBossSlayer: "Pokonaj bossów",
   trophyClassicChampion: "Wygraj 25 gier rankingowych w Classic",
   trophyWinStreak: "Wygraj 5 gier wieloosobowych z rzędu",
-  trophyHighRoller: "Posiadaj przedmioty o wartości {worth}"
+  trophyHighRoller: "Posiadaj przedmioty o wartości {worth}",
+
+  tileRevealed: "Twoja kostka {tile} została odkryta",
+  tileSeen: "{tile}, widoczna dla wszystkich",
+  lightningRule: "Gracz posiadający Lightning ma jedną naładowaną kostkę na grę. Gdy ją zagra, jedna losowa kostka innego gracza zostaje odkryta aż do jej zagrania."
 } as const satisfies ShopMessages;

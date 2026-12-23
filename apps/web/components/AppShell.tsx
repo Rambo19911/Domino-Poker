@@ -29,6 +29,7 @@ import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
 import { EarnedTitleContext, LoadoutContext, NOTHING_WORN } from "../lib/store/LoadoutContext";
+import { LIGHTNING } from "../lib/slam/strike";
 import { usePlayerStore, type UsePlayerStore } from "../lib/store/usePlayerStore";
 import { reloadGate, type Place } from "../lib/pwa/reloadGate";
 import { readSessionStorage, writeSessionStorage } from "../lib/safeStorage";
@@ -376,6 +377,7 @@ function singlePlayerGame(app: ScreenProps): ReactNode {
       spAward={app.sp.award}
       isAuthed={app.auth.status === "authenticated"}
       getToken={app.auth.getToken}
+      ownsLightning={app.store.owned?.includes(LIGHTNING) ?? false}
       onGameEnd={app.sp.finish}
       onExitToLobby={app.onExitGame}
     />

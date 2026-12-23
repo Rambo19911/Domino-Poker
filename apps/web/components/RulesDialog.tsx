@@ -6,6 +6,7 @@ import { TitledDialog } from "./TitledDialog";
 import { MovingIcon } from "./ui/MovingIcon";
 import type { AppStrings } from "../lib/i18n";
 import { getSpRulesSections } from "../lib/rulesContent";
+import { lightningTexts } from "../lib/store/texts";
 import type { AudioSettings } from "../lib/useAudioSettings";
 
 /** A rules dialog's frame: its title, its way out, and the scrolling room for a game's rules. */
@@ -62,7 +63,19 @@ export function RulesDialog({
           ))}
         </section>
       ))}
+      <LightningRule labels={labels} />
     </RulesFrame>
+  );
+}
+
+/** The one rule that only a player who owns something brings to the table: everyone at it is told. */
+export function LightningRule({ labels }: { readonly labels: AppStrings }) {
+  const { lightning, rule } = lightningTexts(labels.localeCode);
+  return (
+    <section className="rulesSection">
+      <h3>{lightning}</h3>
+      <p>{rule}</p>
+    </section>
   );
 }
 

@@ -106,5 +106,9 @@ export const pt = {
   trophyBossSlayer: "Derrota os chefes",
   trophyClassicChampion: "Vence 25 partidas classificativas de Classic",
   trophyWinStreak: "Vence 5 partidas multijogador seguidas",
-  trophyHighRoller: "Adquire artigos no valor de {worth}"
+  trophyHighRoller: "Adquire artigos no valor de {worth}",
+
+  tileRevealed: "A tua peça {tile} foi revelada",
+  tileSeen: "{tile}, visível para todos",
+  lightningRule: "Um jogador que possua Lightning tem uma peça carregada por partida. Ao jogar essa peça, uma peça aleatória de outro jogador fica virada para cima até ser jogada."
 } as const satisfies ShopMessages;

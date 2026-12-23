@@ -22,6 +22,7 @@ export default defineConfig({
   },
   test: {
     include: ["test/**/*.test.ts", "test/**/*.test.tsx"],
+    setupFiles: ["test/setup.ts"],
     // Node 25+ pats definē globālu `localStorage`, kas bez `--localstorage-file` ir
     // `undefined` un aizēno happy-dom versiju (51 tests krita uz Node 26). Izslēdzam
     // Node Web Storage testu procesos, lai `localStorage` vienmēr nāk no DOM vides.

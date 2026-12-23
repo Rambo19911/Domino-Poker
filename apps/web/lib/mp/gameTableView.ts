@@ -1,5 +1,5 @@
 import { canPlayTile, getStandings, isTrump, tileKey, trumpPriority } from "@domino-poker/core";
-import type { DominoTile, GameState, Player } from "@domino-poker/core";
+import type { DominoTile, GameState, Player, RevealedTile } from "@domino-poker/core";
 import { publicLoadoutSchema, type PublicLoadout, type RankBadgeId, type RoomSeatView, type RoomView, type TitleId } from "@domino-poker/shared";
 
 import type { GameSnapshot } from "./clientView";
@@ -115,6 +115,10 @@ export interface MpGameTableView {
   readonly standingsSeatOrder: readonly number[];
   /** Zelta monētu pods (Fāze 4) no `RoomView.pot`; `0` bezmaksas istabā (nerāda). */
   readonly pot: number;
+  /** Tiles Lightning turned up that are still in a hand, by the seat in the game; missing for none. */
+  readonly revealed?: readonly RevealedTile[] | undefined;
+  /** The viewer's own charged tile (Lightning). */
+  readonly chargedTile?: DominoTile | undefined;
 }
 
 /** Pārvērš spēles sēdvietas indeksu vizuālā pozīcijā ar skatītāju apakšā. */
@@ -260,7 +264,9 @@ export function toGameTableView(
     preGameStartsAt: startsAt !== undefined && snapshot.turnId === undefined ? startsAt : undefined,
     winnerSeatIndex: standingsSeatOrder.length > 0 ? standingsSeatOrder[0] : undefined,
     standingsSeatOrder,
-    pot: room?.pot ?? 0
+    pot: room?.pot ?? 0,
+    revealed: snapshot.revealed,
+    chargedTile: snapshot.chargedTile
   };
 }
 

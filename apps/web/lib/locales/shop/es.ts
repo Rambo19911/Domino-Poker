@@ -106,5 +106,9 @@ export const es = {
   trophyBossSlayer: "Derrota a los jefes",
   trophyClassicChampion: "Gana 25 partidas clasificatorias de Classic",
   trophyWinStreak: "Gana 5 partidas multijugador seguidas",
-  trophyHighRoller: "Ten artículos por valor de {worth}"
+  trophyHighRoller: "Ten artículos por valor de {worth}",
+
+  tileRevealed: "Se reveló tu {tile}",
+  tileSeen: "{tile}, visible para todos",
+  lightningRule: "Un jugador que posea Lightning tiene una ficha cargada por partida. Al jugarla, una ficha al azar de otro jugador queda boca arriba hasta que se juegue."
 } as const satisfies ShopMessages;

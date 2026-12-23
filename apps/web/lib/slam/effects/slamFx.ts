@@ -45,8 +45,16 @@ export interface SlamStage {
   /** Pushes the tiles the moment reaches away from the slammed one, the nearest first and hardest. `speed`: how far the push gets in a second; `lift`: how high they jump, 1 as usual. */
   readonly blast: (strength: number, speed?: number, lift?: number) => void;
   readonly mark: (mark: Mark) => void;
+  /** The tile that this one turns up; null when there is none, or the table does not show it. */
+  readonly hit: () => HitTile | null;
   /** `count`: at a power of 0.75; more with more power, and half on a phone. */
   readonly scatter: (count: number, make: () => Particle) => void;
+}
+
+/** Another player's tile, or the player's own: the only one of a hand that an effect lights up. */
+export interface HitTile extends ReachedTile {
+  /** It turns over, and its face stays up. Until then it shows its back. */
+  readonly turn: () => void;
 }
 
 /** A tile the slam reaches. */

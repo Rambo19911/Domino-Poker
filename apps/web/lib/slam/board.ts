@@ -1,4 +1,4 @@
-import type { ReachedTile } from "./effects/slamFx";
+import type { HitTile, ReachedTile } from "./effects/slamFx";
 import { about, after, apply, NO_MOTION, undo, type Motion, type Point } from "./geometry";
 import type { SlamReach } from "./moment";
 import { Mover } from "./mover";
@@ -6,6 +6,7 @@ import type { Pen } from "./particles";
 import { atRest, isSteady, isStill, pushCamera, steady, stepBody, stepCamera, viewOf, type Body, type Spring } from "./springs";
 import { stagePlaces, tilesOn, type Place, type TableTiles } from "./tableTiles";
 import type { Pose, Start } from "./throw";
+import { TurnedTile } from "./turnedTile";
 
 /** How much of a push the tiles of each place take. The player's own hand moves less than the others. */
 interface Shares {
@@ -69,7 +70,9 @@ export interface PushedTile extends ReachedTile {
 export class Board {
   private readonly slammed: Tile;
   /** All the tiles the slam may move, the slammed one first. */
-  private readonly tiles: readonly Tile[];
+  private tiles: readonly Tile[];
+  /** The one of them that is turned up; null until the table shows it. */
+  private turned: { readonly tile: Tile; readonly face: TurnedTile } | null = null;
   /** The tiles it leaves alone; measured only once the table gets dark, which they do not. */
   private spared: readonly Place[] | null = null;
   private readonly camera = steady();
@@ -98,7 +101,9 @@ export class Board {
   constructor(
     private table: TableTiles,
     landing: HTMLElement,
-    reach: SlamReach | "all" | null
+    reach: SlamReach | "all" | null,
+    /** The tile that will be turned up (`tileKey`); missing: none is, or it is not waited for any more. */
+    private awaited?: string
   ) {
     arrive(landing, table.stage);
     const { box, zoom, placeOf } = stagePlaces(table.stage);
@@ -149,6 +154,7 @@ export class Board {
       tile.place = { ...tile.place, centre: tile.mover.centre };
     }
     for (const button of this.pressable) button.follow();
+    this.cover();
     this.lookAgain(moved);
     return { x: slid.x / this.unit, y: slid.y / this.unit };
   }
@@ -175,28 +181,13 @@ export class Board {
 
   /** The other tiles the slam reaches, with how far each is. */
   around(): readonly PushedTile[] {
-    return this.tiles.slice(1).map((tile) => {
-      const { body, place, takes, inHand, steps } = tile;
-      const { x, y } = this.fromLanding(place.centre);
-      const far = Math.hypot(x, y);
-      return {
-        x, y, far, takes, inHand,
-        way: steps === 0 ? far : steps * LINK,
-        at: () => {
-          const now = this.fromLanding(tile.place.centre);
-          return { x: now.x + body.x, y: now.y + body.y - body.lift * 46 };
-        },
-        kick: (vx, vy, vTurn, vLift) => {
-          body.vx += vx;
-          body.vy += vy;
-          body.vTurn += vTurn;
-          body.vLift += vLift;
-        },
-        charge: (color, seen) => void (tile.light = { color, seen }),
-        freeze: () => void (tile.frozen = true),
-        thaw: () => void (tile.frozen = false)
-      };
-    });
+    return this.tiles.slice(1).map((tile) => this.pushed(tile));
+  }
+
+  /** The tile that is turned up. One that the table does not show by now is not turned any more when it does. */
+  hit(): HitTile | null {
+    if (this.turned === null) this.awaited = undefined;
+    return this.turned && { ...this.pushed(this.turned.tile), turn: () => this.turned?.face.turn() };
   }
 
   shake(strength: number, aside = 0): void {
@@ -220,21 +211,13 @@ export class Board {
 
   /** `dt` in seconds. */
   step(dt: number, spring?: Spring): void {
-    for (const tile of this.tiles) {
-      if (tile === this.slammed && this.inAir) continue;
-      if (tile.frozen) {
-        Object.assign(tile.body, { vx: 0, vy: 0, vTurn: 0, vLift: 0 });
-        continue;
-      }
-      if (this.pulled > 0 && tile !== this.slammed) this.drawIn(tile, dt);
-      stepBody(tile.body, dt, spring);
-      if (tile.light !== null) tile.light = tile.light.seen < UNLIT ? null : { ...tile.light, seen: tile.light.seen * Math.exp(-dt * 3.2) };
-    }
+    for (const tile of this.tiles) if (tile !== this.slammed || !this.inAir) this.stepTile(tile, dt, spring);
+    this.turned?.face.step(dt * 1000);
     stepCamera(this.camera, dt);
   }
 
   get still(): boolean {
-    return isSteady(this.camera) && this.tiles.every(({ body, light, frozen }) => isStill(body) && light === null && !frozen);
+    return isSteady(this.camera) && this.turned?.face.isTurning !== true && this.tiles.every(({ body, light, frozen }) => isStill(body) && light === null && !frozen);
   }
 
   /** Puts every tile where it is `at` ms into the effect, and the view of the table with it. */
@@ -242,6 +225,7 @@ export class Board {
     this.lookAgain();
     const view = this.view(at);
     for (const tile of this.tiles) this.draw(tile, view);
+    this.turned?.face.draw();
     if (this.clear && !this.inAir && !this.tiles.some(({ body }) => Math.hypot(body.x, body.y) > UNDER)) {
       this.clear = false;
       this.slammed.mover.set("background-color", "");
@@ -339,16 +323,77 @@ export class Board {
     this.slammed.mover.set("filter", `drop-shadow(0 0 26px ${color})`);
   }
 
+  /** The slammed tile is gone, and the board with it, but for the place that what is drawn is counted from. False: it still lies there. */
+  letGo(): boolean {
+    if (this.slammed.mover.element.isConnected) return false;
+    this.putBack();
+    this.shaken = false;
+    this.spared = null;
+    this.turned = null;
+    this.tiles = this.tiles.filter(({ mover }) => mover.element.isConnected).map((tile) => ({ ...tile, body: atRest(), light: null }));
+    return true;
+  }
+
   /** Everything is as the table drew it. */
   putBack(): void {
     for (const { mover } of this.tiles) mover.putBack();
+    this.turned?.face.putBack();
     for (const mover of [this.stage, ...this.pressable, ...this.beside, ...this.raised]) mover.putBack();
+  }
+
+  private pushed(tile: Tile): PushedTile {
+    const { body, place, takes, inHand, steps } = tile;
+    const { x, y } = this.fromLanding(place.centre);
+    const far = Math.hypot(x, y);
+    return {
+      x, y, far, takes, inHand,
+      way: steps === 0 ? far : steps * LINK,
+      at: () => {
+        const now = this.fromLanding(tile.place.centre);
+        return { x: now.x + body.x, y: now.y + body.y - body.lift * 46 };
+      },
+      kick: (vx, vy, vTurn, vLift) => {
+        body.vx += vx;
+        body.vy += vy;
+        body.vTurn += vTurn;
+        body.vLift += vLift;
+      },
+      charge: (color, seen) => void (tile.light = { color, seen }),
+      freeze: () => void (tile.frozen = true),
+      thaw: () => void (tile.frozen = false)
+    };
+  }
+
+  /** The table has just turned a tile up, and nobody has seen it yet: it shows its back until the arc is there. */
+  private cover(): void {
+    const { stage } = this.table;
+    const element = this.awaited === undefined || this.turned !== null ? null : stage.querySelector<HTMLElement>(`[data-revealed="${this.awaited}"]`);
+    if (element === null) return;
+    const picture = element.querySelector<HTMLElement>(":scope > .dominoTile") ?? element;
+    // It is measured as it lies, and not as the table shakes.
+    this.stage.putBack();
+    arrive(picture, stage);
+    const known = this.tiles.find(({ mover }) => mover.element === picture);
+    const tile = known ?? tileAt(picture, this.placeOf(picture), 1);
+    if (known === undefined) this.tiles = [...this.tiles, tile];
+    this.turned = { tile, face: new TurnedTile(element) };
+    this.turned.face.draw();
   }
 
   /** `at`, of the stage, from the slammed tile's place and in the effect's units. */
   private fromLanding(at: Point): Point {
     const { centre } = this.slammed.place;
     return { x: (at.x - centre.x) / this.unit, y: (at.y - centre.y) / this.unit };
+  }
+
+  private stepTile(tile: Tile, dt: number, spring?: Spring): void {
+    if (tile.frozen) {
+      Object.assign(tile.body, { vx: 0, vy: 0, vTurn: 0, vLift: 0 });
+      return;
+    }
+    if (this.pulled > 0 && tile !== this.slammed) this.drawIn(tile, dt);
+    stepBody(tile.body, dt, spring);
+    if (tile.light !== null) tile.light = tile.light.seen < UNLIT ? null : { ...tile.light, seen: tile.light.seen * Math.exp(-dt * 3.2) };
   }
 
   /** To the middle, and round it. */
@@ -394,7 +439,7 @@ export class Board {
 
   private measureSpared(): readonly Place[] {
     const moved = new Set(this.tiles.map(({ mover }) => mover.element));
-    return [...this.table.trick, ...this.table.hand, ...this.table.others].filter((element) => !moved.has(element)).map(this.placeOf);
+    return [...this.table.trick, ...this.table.hand, ...this.table.others].filter((element) => !moved.has(element) && element.isConnected).map(this.placeOf);
   }
 
   private draw(tile: Tile, view: Motion): void {

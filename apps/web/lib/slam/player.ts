@@ -20,6 +20,8 @@ export interface TablePlay {
   readonly nth: number;
   /** How many tiles lie there with it; missing: it is the last of them. */
   readonly of?: number;
+  /** The tile that this one turns up (`tileKey`): it struck with Lightning. */
+  readonly hit?: string | undefined;
 }
 
 export interface SlamPlay extends TablePlay {
@@ -65,11 +67,11 @@ export class SlamPlayer {
     else this.send({ type: "placed" });
   }
 
-  /** The page was drawn anew, and is not seen yet: the effect goes with its tile, and ends where that is gone. */
+  /** The page was drawn anew, and is not seen yet: the effect goes with its tile, and where that is gone what is in the air burns out. */
   follow(): void {
     if (this.show === null || this.show.follow()) return;
-    if (this.show.hasStruck) this.clear();
-    else this.send({ type: "cut" });
+    if (!this.show.hasStruck) this.send({ type: "cut" });
+    else if (!this.show.burnOut()) this.clear();
     this.wake();
   }
 
@@ -148,7 +150,7 @@ export class SlamPlayer {
     const landing = table?.trick[play.nth - 1];
     const since = this.state.coming === null ? 0 : plainSince(this.state.coming);
     if (table === null || landing === undefined || table.trick.length !== (play.of ?? play.nth) + since) return null;
-    return { table, landing, slam: slamOf(play), from: play.from, calm: !effectsAllowed(), steady: !screenShake.on() };
+    return { table, landing, slam: slamOf(play), hit: play.hit, from: play.from, calm: !effectsAllowed(), steady: !screenShake.on() };
   }
 
   /** Runs while there is something to draw or to wait for, and not a picture longer. */

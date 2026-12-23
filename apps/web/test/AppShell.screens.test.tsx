@@ -206,6 +206,7 @@ vi.mock("../components/DominoPokerGame", () => ({
         data-title={String(profile.title)}
         data-avatar={String(profile.avatarUrl !== null)}
         data-authed={String(props.isAuthed)}
+        data-lightning={String(props.ownsLightning)}
         data-frame={String(look.frame)}
       >
         <button
@@ -380,6 +381,15 @@ describe("which screen the shell shows", () => {
     expect(game.dataset.avatar).toBe("true");
     expect(game.dataset.authed).toBe("true");
     expect(game.dataset.title).toBe(titleLabel(en, "student"));
+  });
+
+  it("tells the game whether the player owns Lightning, and a guest never does", async () => {
+    fake.fetchOwned.mockResolvedValue({ ok: true, data: { owned: ["slam.lightning"] } });
+    const { become } = await mount(SIGNED_IN);
+    await press("play");
+    expect((await screen.findByTestId("screen")).dataset.lightning).toBe("true");
+    await become(GUEST);
+    expect(shown().dataset.lightning).toBe("false");
   });
 
   it("tells the game what the others see on a signed-in player, and nothing of a guest", async () => {

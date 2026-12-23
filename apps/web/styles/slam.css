@@ -52,3 +52,122 @@
   width: 100%;
   height: 100%;
 }
+
+/* What Lightning leaves on a table of Domino Poker (components/mp/LightningTiles.tsx): another
+   player's tile that lies open, and the marks on the viewer's own. Its light is the same in
+   every theme and on every material: it says one thing. */
+.revealedTile {
+  position: absolute;
+  z-index: 1;
+  width: 80px;
+  height: 144px;
+}
+
+.revealedTile.lying {
+  width: 144px;
+  height: 80px;
+}
+
+/* 76 × 137 px of the phone's stage, over the avatars and their badges. */
+.revealedTile.onPhone {
+  z-index: 6;
+  width: 76px;
+  height: 137px;
+}
+
+.revealedSides {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 80px;
+  height: 144px;
+  margin: -72px 0 0 -40px;
+}
+
+/* `rotate` and not `transform`: the effect's own `scale` then turns the tile about its long side. */
+.lying > .revealedSides {
+  rotate: -90deg;
+}
+
+.revealedTile.onPhone .revealedSides {
+  transform: scale(0.95);
+}
+
+.revealedSides > .hiddenTile,
+.revealedTile[data-turn="back"] .dominoTile {
+  visibility: hidden;
+}
+
+.revealedTile[data-turn="back"] .hiddenTile {
+  visibility: visible;
+}
+
+.revealedSides > .dominoTile {
+  border-color: #7fdcff;
+  box-shadow: 0 0 22px #59c8ff;
+}
+
+/* In the player's own hand the light goes round the tile: what the tile says of itself, open, off or advised, stays. */
+:is(.humanTileButton, .mpmHandTile)[data-revealed]::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 3px solid #7fdcff;
+  border-radius: calc(var(--radius-sm) + 4px);
+  box-shadow: 0 0 22px #59c8ff;
+  pointer-events: none;
+  transition: opacity 250ms ease-out;
+}
+
+/* A phone's tile is made larger from its own corner, and that lies in the middle of its button: it is seen this much lower than the button. */
+.mpmHandTile {
+  --tile-down: 45px;
+}
+
+.mpmHandTile[data-revealed]::before {
+  inset: calc(var(--tile-down) - 7px) -7px calc(-1 * var(--tile-down) - 7px);
+  border-width: 6px;
+  border-radius: calc(1.625 * var(--radius-sm) + 7px);
+  box-shadow: 0 0 36px #59c8ff;
+}
+
+[data-revealed][data-turn="back"]::before {
+  opacity: 0;
+}
+
+.chargeMark {
+  position: absolute;
+  top: -20px;
+  right: -8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid #7fdcff;
+  border-radius: 50%;
+  background: #0c2130;
+  box-shadow: 0 0 14px #59c8ff;
+  pointer-events: none;
+}
+
+.chargeMark svg {
+  width: 64%;
+  height: 64%;
+  fill: #ffd34d;
+}
+
+.mpmHandTile .chargeMark {
+  top: calc(var(--tile-down) - 56px);
+  right: -18px;
+  width: 80px;
+  height: 80px;
+  border-width: 5px;
+  box-shadow: 0 0 30px #59c8ff;
+}
+
+/* The number to declare is written on the same corner. */
+.chargeMark ~ :is(.hintDeclare, .mpmHintDeclare) {
+  right: auto;
+  left: -6px;
+}

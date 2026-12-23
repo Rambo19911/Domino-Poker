@@ -27,6 +27,18 @@ describe("RulesDialog gold-coin section (Phase 5)", () => {
   });
 });
 
+/** The rule comes from a player who owns something: everyone has to be able to read it. */
+const LIGHTNING_RULE = {
+  en: "A player who owns Lightning has one charged tile per game. When it is played, one random tile of another player is turned face up until it is played.",
+  lv: "Spēlētājam, kuram pieder Lightning, katrā spēlē ir viens uzlādēts kauliņš."
+} as const;
+
+it.each([["en", en], ["lv", lv]] as const)("the rules tell of Lightning, against the computer: %s", (locale, labels) => {
+  render(<RulesDialog audio={audio} labels={labels} onClose={() => {}} />);
+  expect(screen.getByRole("heading", { name: "Lightning" })).toBeTruthy();
+  expect(screen.getByText((text) => text.startsWith(LIGHTNING_RULE[locale]))).toBeTruthy();
+});
+
 describe("MP rules dialog gold-coin section (Phase 5)", () => {
   function renderMpRules(labels: AppStrings) {
     render(
@@ -58,5 +70,11 @@ describe("MP rules dialog gold-coin section (Phase 5)", () => {
   it("shows the paid-room rules heading in Latvian", () => {
     renderMpRules(lv);
     expect(screen.getByRole("heading", { name: "Zelta monētas un maksas istabas" })).toBeTruthy();
+  });
+
+  it.each([["en", en], ["lv", lv]] as const)("tells of Lightning too: %s", (locale, labels) => {
+    renderMpRules(labels);
+    expect(screen.getByRole("heading", { name: "Lightning" })).toBeTruthy();
+    expect(screen.getByText((text) => text.startsWith(LIGHTNING_RULE[locale]))).toBeTruthy();
   });
 });

@@ -106,5 +106,9 @@ export const de = {
   trophyBossSlayer: "Besiege die Bosse",
   trophyClassicChampion: "Gewinne 25 Classic-Wertungsspiele",
   trophyWinStreak: "Gewinne 5 Mehrspieler-Partien in Folge",
-  trophyHighRoller: "Besitze Artikel im Wert von {worth}"
+  trophyHighRoller: "Besitze Artikel im Wert von {worth}",
+
+  tileRevealed: "Dein {tile} wurde aufgedeckt",
+  tileSeen: "{tile}, für alle sichtbar",
+  lightningRule: "Ein Spieler, der Lightning besitzt, hat einen aufgeladenen Stein pro Spiel. Wird er gespielt, wird ein zufälliger Stein eines anderen Spielers aufgedeckt und bleibt offen, bis dieser Stein gespielt wird."
 } as const satisfies ShopMessages;

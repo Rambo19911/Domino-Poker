@@ -106,5 +106,9 @@ export const ro = {
   trophyBossSlayer: "Învinge boșii",
   trophyClassicChampion: "Câștigă 25 de jocuri Classic de clasament",
   trophyWinStreak: "Câștigă 5 partide multiplayer la rând",
-  trophyHighRoller: "Deține bunuri în valoare de {worth}"
+  trophyHighRoller: "Deține bunuri în valoare de {worth}",
+
+  tileRevealed: "Piesa ta {tile} a fost dezvăluită",
+  tileSeen: "{tile}, vizibilă pentru toți",
+  lightningRule: "Un jucător care deține Lightning are o piesă încărcată pe partidă. Când aceasta este jucată, o piesă aleatorie a unui alt jucător este întoarsă cu fața în sus până când va fi jucată."
 } as const satisfies ShopMessages;

@@ -106,5 +106,9 @@ export const hu = {
   trophyBossSlayer: "Győzd le a főellenfeleket",
   trophyClassicChampion: "Nyerj 25 rangsorolt Classic játszmát",
   trophyWinStreak: "Nyerj 5 többjátékos játszmát egymás után",
-  trophyHighRoller: "Birtokolj {worth} értékű tárgyakat"
+  trophyHighRoller: "Birtokolj {worth} értékű tárgyakat",
+
+  tileRevealed: "Felfedték a kövedet: {tile}",
+  tileSeen: "{tile}, mindenki látja",
+  lightningRule: "A Lightningot birtokló játékosnak játszmánként egy feltöltött köve van. Amikor ezt kijátssza, egy másik játékos egy véletlenszerű köve felfordul, és a kijátszásáig látható marad."
 } as const satisfies ShopMessages;

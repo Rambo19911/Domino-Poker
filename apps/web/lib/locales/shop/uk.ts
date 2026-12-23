@@ -106,5 +106,9 @@ export const uk = {
   trophyBossSlayer: "Переможи босів",
   trophyClassicChampion: "Виграй 25 рейтингових партій у Classic",
   trophyWinStreak: "Виграй 5 мережевих партій поспіль",
-  trophyHighRoller: "Володій товарами на суму {worth}"
+  trophyHighRoller: "Володій товарами на суму {worth}",
+
+  tileRevealed: "Вашу кістку {tile} відкрито",
+  tileSeen: "{tile}, видно всім",
+  lightningRule: "Гравець, який володіє Lightning, має одну заряджену кістку на партію. Коли її зіграно, одна випадкова кістка іншого гравця відкривається й залишається відкритою, поки її не зіграють."
 } as const satisfies ShopMessages;

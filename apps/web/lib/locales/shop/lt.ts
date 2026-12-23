@@ -106,5 +106,9 @@ export const lt = {
   trophyBossSlayer: "Įveik bosus",
   trophyClassicChampion: "Laimėk 25 reitinguojamus Classic žaidimus",
   trophyWinStreak: "Laimėk 5 kelių žaidėjų partijas iš eilės",
-  trophyHighRoller: "Turėk {worth} vertės prekių"
+  trophyHighRoller: "Turėk {worth} vertės prekių",
+
+  tileRevealed: "Jūsų {tile} atverstas",
+  tileSeen: "{tile}, matomas visiems",
+  lightningRule: "Žaidėjas, turintis Lightning, kiekvienoje partijoje gauna vieną įkrautą kauliuką. Jį sužaidus, vienas atsitiktinis kito žaidėjo kauliukas atverčiamas, kol bus sužaistas."
 } as const satisfies ShopMessages;
