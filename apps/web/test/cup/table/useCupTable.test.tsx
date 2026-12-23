@@ -118,6 +118,31 @@ describe("reactions at the table shown", () => {
     expect(heard).toEqual(codes.map(([, reason]) => ({ kind: "refused", reason })));
   });
 
+  it("are the same for gifts: each request has a name of its own, and the gift is by the seat until the table's next message", () => {
+    const { sent, emit, heard, line, hook } = seated();
+    const rose = { toSeat: 1, giftId: "gift.rose", uuid: "0b0f5a52-5d0e-4c7e-9d0c-2f6a4b7c1d11" } as const;
+    const codes = [["gift_rate_limited", "again"], ["insufficient_coins", "short"], ["CUP_TABLE_SIGN_IN_REQUIRED", "guest"], ["CUP_TABLE_NOT_SEATED", "notPlaying"], ["CUP_TABLE_BAD_REQUEST", "other"]] as const;
+    for (const [code] of codes) {
+      expect(line.give(rose)).toBe(true);
+      expect(sent.at(-1)).toMatchObject({ type: "CUP_TABLE_GIFT_SEND", table: KEY, ...rose });
+      emit(reply(sent.at(-1)!.requestId, code));
+    }
+    line.give(rose);
+    expect(new Set(sent.map(({ requestId }) => requestId)).size).toBe(codes.length + 1);
+    emit(reply(sent.at(-1)!.requestId));
+    expect(heard.splice(0)).toEqual([...codes.map(([, reason]) => ({ kind: "giftRefused", reason })), { kind: "giftTaken" }]);
+
+    const gift = { fromSeat: 0, toSeat: 1, giftId: "gift.rose" } as const;
+    emit({ type: "CUP_TABLE_GIFT", ...OTHER_KEY, ...gift });
+    emit({ type: "CUP_TABLE_GIFT", ...KEY, ...gift });
+    emit({ type: "CUP_TABLE_GIFT", ...KEY, ...gift, giftId: "gift.crown" });
+    expect(heard).toEqual([{ kind: "given", gift }, { kind: "given", gift: { ...gift, giftId: "gift.crown" } }]);
+    const giftNow = () => hook.result.current.state.seat!.message.view.seats[1].gift;
+    expect(giftNow()).toEqual({ giftId: "gift.crown", count: 2 });
+    emit(seatFrame({ v: 11 }));
+    expect(giftNow()).toBeUndefined();
+  });
+
   it("have no line while no table is shown", () => {
     const { cupApi } = socket();
     const hook = renderHook(() => useCupTable(cupApi("open"), "u-1", () => {}));

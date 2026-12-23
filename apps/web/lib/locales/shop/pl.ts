@@ -208,5 +208,16 @@ export const pl = {
   reactionNotNow: "Możesz reagować tylko w trakcie gry.",
   mutePlayer: "Wycisz",
   unmutePlayer: "Odcisz",
-  mutedNote: "Nie widzisz naklejek i prezentów tego gracza. Nie dowie się o tym."
+  mutedNote: "Nie widzisz naklejek i prezentów tego gracza. Nie dowie się o tym.",
+
+  giftSend: "Wyślij prezent",
+  giftFor: "Prezent dla gracza {name}",
+  giftNote: "Zostaje przy awatarze do końca rundy. Monety nie trafiają do tej osoby.",
+  giftSendOne: "Wyślij: {gift} · {price}",
+  giftSending: "Wysyłanie…",
+  giftSignIn: "Zaloguj się, aby wysyłać prezenty. Możesz to zrobić na ekranie głównym.",
+  giftShort: "Masz za mało monet na ten prezent.",
+  giftNotNow: "Możesz wysyłać prezenty tylko w trakcie gry.",
+  giftNotSent: "Prezent nie został wysłany i nie pobrano monet. Spróbuj ponownie.",
+  giftNoAnswer: "Brak odpowiedzi z serwera. Wyślij go ponownie — nie zapłacisz dwa razy."
 } as const satisfies ShopMessages;

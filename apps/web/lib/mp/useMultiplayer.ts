@@ -51,7 +51,7 @@ export interface MultiplayerApi {
    * (`useMpHint`) to izmanto, jo atbildes ir pārejošas RPC, nevis reducējams `ClientView` state.
    */
   readonly registerHintResponse: (handler: HintResponseHandler) => void;
-  /** The reactions at the table: they are not in the view, so none of them draws the table anew. */
+  /** The reactions and gifts at the table: they are not in the view, so none of them draws the table anew. */
   readonly reactions: ReactionLine;
 }
 
@@ -154,6 +154,7 @@ export function useMultiplayer(options: UseMultiplayerOptions = {}): Multiplayer
   const reactions = useMemo<ReactionLine>(
     () => ({
       send: (id) => clientRef.current?.game()?.sendReaction(id) ?? false,
+      give: (request) => clientRef.current?.game()?.sendGift(request) ?? false,
       subscribe: (listener) => {
         const listeners = reactionListeners.current;
         listeners.add(listener);

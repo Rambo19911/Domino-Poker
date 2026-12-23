@@ -6,6 +6,7 @@ import { Client } from "pg";
 
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE } from "./cup-mocks";
+import { giveEachOther, lossyLine } from "./give-each-other";
 import { serverOrigin } from "./ports";
 import { reactToEachOther } from "./react-to-each-other";
 
@@ -16,7 +17,7 @@ import { reactToEachOther } from "./react-to-each-other";
 // Run with CUP_E2E=1, CLASSIC_E2E=1 and E2E_DATABASE_URL (see playwright.config.ts).
 
 test.skip(!CUP_RUN || !CLASSIC_RUN || process.env.E2E_DATABASE_URL === undefined, `${CUP_RUN_NOTE}; ${CLASSIC_RUN_NOTE}; and E2E_DATABASE_URL for the server's side`);
-test.setTimeout(100_000);
+test.setTimeout(180_000);
 
 const AUTH_TOKEN_STORAGE_KEY = "domino-poker-auth-token";
 const COMPUTER = { width: 1366, height: 768 };
@@ -40,18 +41,20 @@ async function account(database: Client, request: APIRequestContext, name: strin
   return { id: user.id, publicKey: user.publicKey, name: username, token };
 }
 
+type LivePage = Page & { readonly line: Awaited<ReturnType<typeof lossyLine>> };
+
 /** A browser of the account's own at an address. `sent` is given every answer and every frame it gets from the game server, as text. */
-async function visit(browser: Browser, one: Account, path: string, sent: string[]): Promise<Page> {
+async function visit(browser: Browser, one: Account, path: string, sent: string[]): Promise<LivePage> {
   const context = await browser.newContext({ viewport: COMPUTER, reducedMotion: "reduce" });
   await context.addInitScript(([key, value]) => window.localStorage.setItem(key!, value!), [AUTH_TOKEN_STORAGE_KEY, one.token]);
   const page = await context.newPage();
-  page.on("websocket", (socket) => socket.on("framereceived", ({ payload }) => sent.push(String(payload))));
+  const line = await lossyLine(page, (frame) => sent.push(frame));
   page.on("response", async (response) => {
     if (!response.url().startsWith(serverOrigin) || !(response.headers()["content-type"] ?? "").includes("json")) return;
     sent.push(await response.text().catch(() => ""));
   });
   await page.goto(path);
-  return page;
+  return Object.assign(page, { line });
 }
 
 /** The current cup as if it had started just now: nine people at three tables, the first and the fourth of them at table 1. */
@@ -99,7 +102,7 @@ test("a person's picture shows in every game by their public key, they find them
     await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   };
   /** Each game in browsers of its own: Marta's first, then Ben's. */
-  const inGame = async (path: string, play: (hers: Page, his: () => Promise<Page>) => Promise<void>): Promise<void> => {
+  const inGame = async (path: string, play: (hers: LivePage, his: () => Promise<Page>) => Promise<void>): Promise<void> => {
     const opened = [await visit(browser, marta, path, toMarta)];
     await play(opened[0]!, async () => {
       const his = await visit(browser, ben, path, toBen);
@@ -137,7 +140,7 @@ test("a person's picture shows in every game by their public key, they find them
 
   const { cup } = (await (await request.get(`${serverOrigin}/cup/current`)).json()) as { cup: { id: string } };
   await startCup(database, cup.id, [marta.id, ...others.slice(0, 2), ben.id, ...others.slice(2)]);
-  await database.end();
+  await database.query("INSERT INTO coin_balances (user_id, balance, updated_at) VALUES ($1, 20000, 1) ON CONFLICT (user_id) DO UPDATE SET balance = 20000", [marta.id]);
   await inGame("/#cup", async (hers, his) => {
     const page = await his();
     /** Her picture opens her card, and closing it leaves what is under it as it was. */
@@ -152,6 +155,7 @@ test("a person's picture shows in every game by their public key, they find them
     // Both are taken to the table they are seated at, and leave it for the cup's lists.
     await pictureIn(page, '[aria-label="Domino Poker game table"]');
     await herCard('[aria-label="Domino Poker game table"]');
+    await giveEachOther(hers, page, { marta, ben, database, line: hers.line });
     await reactToEachOther(hers, page, marta.name);
     for (const [mine, one] of [[hers, marta], [page, ben]] as const) {
       await mine.getByRole("button", { name: "Exit" }).click();
@@ -169,6 +173,8 @@ test("a person's picture shows in every game by their public key, they find them
     await herCard(".cupCard");
     await expect(page.locator(".cupCard:visible"), "the card closed, and not the panel under it").toHaveCount(1);
   });
+
+  await database.end();
 
   for (const [who, sent] of [[ben, toBen], [marta, toMarta]] as const) {
     const all = sent.join("\n");

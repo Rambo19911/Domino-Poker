@@ -1,6 +1,6 @@
 import { canPlayTile, getStandings, isTrump, tileKey, trumpPriority } from "@domino-poker/core";
 import type { DominoTile, GameState, Player, RevealedTile } from "@domino-poker/core";
-import { publicLoadoutSchema, type PublicKey, type PublicLoadout, type RankBadgeId, type RoomSeatView, type RoomView, type TitleId } from "@domino-poker/shared";
+import { publicLoadoutSchema, seatGiftSchema, type PublicKey, type PublicLoadout, type RankBadgeId, type RoomSeatView, type RoomView, type SeatGift, type TitleId } from "@domino-poker/shared";
 
 import type { VictoryWinner } from "../victory/winner";
 import type { GameSnapshot } from "./clientView";
@@ -46,6 +46,8 @@ export interface MpTableSeat {
   readonly loadout?: PublicLoadout | undefined;
   /** The Sage's hints the player has used this round; missing for none and at tables that do not send it. */
   readonly hintsUsed?: number | undefined;
+  /** What they were given in this round; missing for nothing and at tables that do not send it. */
+  readonly gift?: SeatGift | undefined;
   readonly isViewer: boolean;
   readonly isAI: boolean;
   readonly isHost: boolean;
@@ -132,6 +134,7 @@ export function toVisualSeat(gameSeatIndex: number, viewerSeatIndex: number): Vi
 }
 
 const seatLook = publicLoadoutSchema.optional().catch(undefined);
+const seatGift = seatGiftSchema.optional().catch(undefined);
 
 /**
  * What the player in a room's seat wears, without what this version does not know.
@@ -175,6 +178,7 @@ export function toGameTableView(
   const rankBadgeBySeat = new Map<number, RankBadgeId | undefined>();
   const loadoutBySeat = new Map<number, PublicLoadout | undefined>();
   const hintsUsedBySeat = new Map<number, number | undefined>();
+  const giftBySeat = new Map<number, SeatGift | undefined>();
   const hostSeats = new Set<number>();
   for (const seat of room?.seats ?? []) {
     displayIdBySeat.set(seat.index, seat.displayId);
@@ -184,6 +188,7 @@ export function toGameTableView(
     rankBadgeBySeat.set(seat.index, seat.rankBadge);
     loadoutBySeat.set(seat.index, seatLoadout(seat));
     hintsUsedBySeat.set(seat.index, seat.hintsUsed);
+    giftBySeat.set(seat.index, seatGift.parse(seat.gift));
     if (seat.isHost) hostSeats.add(seat.index);
   }
 
@@ -198,6 +203,7 @@ export function toGameTableView(
       rankBadge: player.isAI ? undefined : rankBadgeBySeat.get(player.seatIndex),
       loadout: loadoutBySeat.get(player.seatIndex),
       hintsUsed: player.isAI ? undefined : hintsUsedBySeat.get(player.seatIndex),
+      gift: giftBySeat.get(player.seatIndex),
       isViewer: player.playerId === snapshot.viewerPlayerId,
       isAI: player.isAI,
       isHost: hostSeats.has(player.seatIndex),

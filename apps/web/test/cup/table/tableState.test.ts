@@ -327,6 +327,16 @@ describe("the socket", () => {
     expect(again.seat?.offset).toBe(1_006_000 - 9_520);
   });
 
+  it("takes the gifts with it then: they are given and gone without a new version", () => {
+    const rose = { giftId: "gift.rose", count: 1 } as const;
+    const given = seatsOf({ 1: { gift: rose } });
+    const giftsOf = (state: TableState) => state.seat?.message.view.seats.map(({ gift }) => gift);
+    const back = run(frame(seatFrame({ v: 10 }), 4_000), { type: "link", link: "lost", now: 9_000 }, { type: "link", link: "open", now: 9_500 });
+    const again = reduceTables(back, frame(seatFrame({ v: 10, seats: given }), 9_520));
+    expect(giftsOf(again)).toEqual([undefined, rose, undefined, undefined]);
+    expect(giftsOf(reduceTables(again, frame(seatFrame({ v: 11 }), 9_600)))).toEqual([undefined, undefined, undefined, undefined]);
+  });
+
   it("counts a watched table as here when it comes again unchanged after the socket is back", () => {
     const back = run(
       { type: "watch", key: OTHER_KEY, requestId: "w1" },

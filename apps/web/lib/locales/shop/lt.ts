@@ -208,5 +208,16 @@ export const lt = {
   reactionNotNow: "Reaguoti galite tik vykstant partijai.",
   mutePlayer: "Nutildyti",
   unmutePlayer: "Nebetildyti",
-  mutedNote: "Nematote šio žaidėjo lipdukų ir dovanų. Jam apie tai nepranešama."
+  mutedNote: "Nematote šio žaidėjo lipdukų ir dovanų. Jam apie tai nepranešama.",
+
+  giftSend: "Siųsti dovaną",
+  giftFor: "Dovana: {name}",
+  giftNote: "Lieka prie avataro iki raundo pabaigos. Išleistų monetų niekas negauna.",
+  giftSendOne: "Siųsti: {gift} · {price}",
+  giftSending: "Siunčiama…",
+  giftSignIn: "Norėdami siųsti dovanas, prisijunkite. Tai galite padaryti pagrindiniame ekrane.",
+  giftShort: "Neturite pakankamai monetų šiai dovanai.",
+  giftNotNow: "Dovanas galite siųsti tik vykstant partijai.",
+  giftNotSent: "Dovana neišsiųsta, monetos nenuskaičiuotos. Bandykite dar kartą.",
+  giftNoAnswer: "Serveris neatsako. Siųskite ją dar kartą: du kartus nemokėsite."
 } as const satisfies ShopMessages;

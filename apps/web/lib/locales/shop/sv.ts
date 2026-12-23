@@ -208,5 +208,16 @@ export const sv = {
   reactionNotNow: "Du kan bara reagera medan spelet pågår.",
   mutePlayer: "Tysta",
   unmutePlayer: "Sluta tysta",
-  mutedNote: "Du ser inte den här spelarens klistermärken och gåvor. Spelaren får inte veta det."
+  mutedNote: "Du ser inte den här spelarens klistermärken och gåvor. Spelaren får inte veta det.",
+
+  giftSend: "Skicka en gåva",
+  giftFor: "Gåva till {name}",
+  giftNote: "Visas vid spelarens avatar tills ronden är slut. Mottagaren får inte mynten.",
+  giftSendOne: "Skicka {gift} · {price}",
+  giftSending: "Skickar…",
+  giftSignIn: "Logga in för att skicka gåvor. Du kan göra det i lobbyn.",
+  giftShort: "Du har inte tillräckligt med mynt för den här gåvan.",
+  giftNotNow: "Du kan bara skicka gåvor medan spelet pågår.",
+  giftNotSent: "Gåvan skickades inte och inga mynt drogs. Försök igen.",
+  giftNoAnswer: "Inget svar från servern. Skicka den igen – du betalar inte två gånger."
 } as const satisfies ShopMessages;

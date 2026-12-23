@@ -208,5 +208,16 @@ export const hu = {
   reactionNotNow: "Csak játék közben reagálhatsz.",
   mutePlayer: "Némítás",
   unmutePlayer: "Némítás feloldása",
-  mutedNote: "Nem látod ennek a játékosnak a matricáit és ajándékait. Erről nem kap értesítést."
+  mutedNote: "Nem látod ennek a játékosnak a matricáit és ajándékait. Erről nem kap értesítést.",
+
+  giftSend: "Ajándék küldése",
+  giftFor: "Ajándék {name} számára",
+  giftNote: "A kör végéig az avatárja mellett marad. A játékos nem kapja meg az érméket.",
+  giftSendOne: "{gift} küldése · {price}",
+  giftSending: "Küldés…",
+  giftSignIn: "Jelentkezz be, hogy ajándékot küldhess. Ezt a főképernyőn teheted meg.",
+  giftShort: "Nincs elég érméd ehhez az ajándékhoz.",
+  giftNotNow: "Ajándékot csak játék közben küldhetsz.",
+  giftNotSent: "Az ajándék nem ment el, és érmét sem vontunk le. Próbáld újra.",
+  giftNoAnswer: "A szerver nem válaszol. Küldd el újra: nem fizetsz kétszer."
 } as const satisfies ShopMessages;

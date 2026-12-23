@@ -13,6 +13,7 @@ import { playerLoadout, type MpGameTableView, type MpTableSeat, type MpTrickPlay
 import { chestForPot } from "../../lib/mp/potChest";
 import type { StageContainLayout } from "../../lib/mp/desktopStage";
 import { DESKTOP_BUBBLES } from "../../lib/reactions/bubblePlaces";
+import { DESKTOP_GIFTS } from "../../lib/reactions/giftPlaces";
 import { openTilesOf, type ShownLightning } from "../../lib/slam/useLanding";
 import { EmblemPicture } from "../../lib/store/EmblemPicture";
 import type { TableEmblem } from "../../lib/store/tableEmblem";
@@ -24,6 +25,7 @@ import { FlockText } from "../FlockText";
 import { ExitIcon } from "../GameDialogs";
 import { PlayerAvatar, TABLE_AVATAR_SIZE } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
+import { GiftIcons } from "../reactions/GiftIcons";
 import { ReactionBubbles } from "../reactions/ReactionBubbles";
 import { ReactionButton } from "../reactions/ReactionButton";
 import { HelpIcon } from "../RulesDialog";
@@ -192,6 +194,7 @@ export function MpDesktopTable({
             <div className="toast" role="status">{errorToast}</div>
           ) : null}
 
+          <GiftIcons places={DESKTOP_GIFTS} />
           <ReactionBubbles places={DESKTOP_BUBBLES} />
           {stageOverlay}
         </div>
@@ -425,7 +428,7 @@ function MpPlayerProfile({
       isTurn={isActive}
       isDealer={seat.isDealer}
       style={{ ...getProfileStyle(seat.visualSeat), width: TABLE_AVATAR_SIZE, height: TABLE_AVATAR_SIZE }}
-      {...openerOf(playerAt(seat, t))}
+      {...openerOf(playerAt(seat, t), seat.visualSeat)}
     >
       <AutoPlayMark status={seat.status} />
       <SageMark labels={t} seat={seat} />

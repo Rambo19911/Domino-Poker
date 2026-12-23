@@ -1,4 +1,5 @@
 @import "./reactions.css";
+@import "./gifts.css";
 
 .mpWaitingRoom {
   display: grid;

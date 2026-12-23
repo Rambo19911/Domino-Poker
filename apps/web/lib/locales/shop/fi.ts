@@ -208,5 +208,16 @@ export const fi = {
   reactionNotNow: "Voit reagoida vain pelin ollessa käynnissä.",
   mutePlayer: "Mykistä",
   unmutePlayer: "Poista mykistys",
-  mutedNote: "Et näe tämän pelaajan tarroja tai lahjoja. Hänelle ei kerrota tästä."
+  mutedNote: "Et näe tämän pelaajan tarroja tai lahjoja. Hänelle ei kerrota tästä.",
+
+  giftSend: "Lähetä lahja",
+  giftFor: "Lahja pelaajalle {name}",
+  giftNote: "Pysyy pelaajan avatarin vieressä kierroksen loppuun asti. Hän ei saa kolikoita.",
+  giftSendOne: "Lähetä {gift} · {price}",
+  giftSending: "Lähetetään…",
+  giftSignIn: "Kirjaudu sisään lähettääksesi lahjoja. Voit tehdä sen päänäkymässä.",
+  giftShort: "Sinulla ei ole tarpeeksi kolikoita tähän lahjaan.",
+  giftNotNow: "Voit lähettää lahjoja vain pelin ollessa käynnissä.",
+  giftNotSent: "Lahjaa ei lähetetty, eikä kolikoita vähennetty. Yritä uudelleen.",
+  giftNoAnswer: "Palvelin ei vastannut. Lähetä se uudelleen: et maksa kahdesti."
 } as const satisfies ShopMessages;

@@ -1,0 +1,375 @@
+/* What a player was given at an online table (components/reactions/GiftIcons.tsx), and the
+   window it is chosen in (GiftWindow.tsx). The gift stands on the table's stage and in its
+   pixels; `em` there is the size of the gift. */
+
+/* ── By the avatar ──────────────────────────────────────────────────────── */
+
+.giftIcon,
+.giftFlight {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.giftIcon img,
+.giftFlight img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  /* A gift of gold on a frame of gold. */
+  filter: drop-shadow(0 0 0.05em rgb(var(--shadow-rgb))) drop-shadow(0 0.04em 0.09em rgb(var(--shadow-rgb) / 0.9));
+  user-select: none;
+}
+
+.giftIcon b {
+  position: absolute;
+  /* Under the gift: on both sides of it the avatar has marks of its own. */
+  bottom: -0.75em;
+  left: 50%;
+  padding: 0.1em 0.25em;
+  border-radius: 99px;
+  background: rgb(var(--overlay-rgb) / 0.92);
+  color: var(--coin);
+  font-size: max(0.38em, 11px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.1;
+  transform: translateX(-50%);
+}
+
+.mpmStage .giftIcon b,
+.classicPhone .giftIcon b {
+  font-weight: 500;
+}
+
+/* A phone's avatar has marks inside its edge: the gift goes a little to the side of one, and between two it is smaller. */
+.mpmStage [data-marks="left"]:is(.giftIcon, .giftFlight) {
+  margin-left: 16px;
+}
+
+.mpmStage [data-marks="right"]:is([data-at="1"], [data-at="3"]):is(.giftIcon, .giftFlight) {
+  margin-left: -20px;
+}
+
+.mpmStage .giftIcon[data-marks="both"] {
+  transform: scale(0.6);
+  transform-origin: 50% 0;
+}
+
+/* From the giver to the receiver in an arc, largest on the way, and it settles there. Who asked for less motion never sees it fly. */
+.giftFlight {
+  z-index: 6;
+  animation: giftAcross 1000ms linear both;
+}
+
+.giftFlight img {
+  animation: giftOver 1000ms linear both;
+}
+
+@keyframes giftAcross {
+  0%, 8% { transform: translateX(var(--dx)); animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+  78%, 100% { transform: none; }
+}
+
+@keyframes giftOver {
+  0% { transform: translateY(var(--dy)) scale(0.3); opacity: 0; animation-timing-function: ease-out; }
+  8% { transform: translateY(var(--dy)) scale(1.3); opacity: 1; animation-timing-function: cubic-bezier(0.3, 0, 0.7, 1); }
+  43% { transform: translateY(calc(var(--dy) * 0.5 - 1.1em)) scale(2.1) rotate(-9deg); animation-timing-function: cubic-bezier(0.4, 0, 0.8, 0.8); }
+  78% { transform: scale(1.1); animation-timing-function: ease-out; }
+  85% { transform: translateY(7%) scale(1.16, 0.86); }
+  93% { transform: translateY(-5%) scale(0.97, 1.05); }
+  100% { transform: none; }
+}
+
+/* ── The window ─────────────────────────────────────────────────────────── */
+
+.giftDialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  width: min(740px, 100vw - 24px);
+  max-height: calc(100dvh - var(--app-top) - 24px);
+  padding: 18px;
+  border-radius: 18px;
+  color: var(--text-primary);
+}
+
+.giftDialog > * {
+  flex: none;
+}
+
+.giftDialog header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.giftDialog h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.giftBalance {
+  margin: 0;
+  color: var(--coin);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.giftClose.uiIconButton {
+  flex: none;
+  margin: -6px -8px -6px 0;
+}
+
+.giftNote {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.giftNote p:last-child {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.giftNote .windowClock {
+  position: static;
+  flex: none;
+  max-width: 45%;
+  height: 28px;
+}
+
+.giftChoices {
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.giftChoices button {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  padding: 8px 2px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: rgb(var(--text-primary-rgb) / 0.06);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.giftChoices button[aria-disabled] {
+  cursor: default;
+}
+
+.giftChoices button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.giftChoices button[aria-pressed="true"] {
+  border-color: var(--coin);
+  background: rgb(var(--coin-rgb) / 0.18);
+}
+
+.giftChoices button[data-dear] > img {
+  opacity: 0.4;
+}
+
+.giftChoices button > img {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+}
+
+.giftName {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.giftPrice {
+  color: var(--coin);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.giftChoices button[data-dear] .giftPrice {
+  color: var(--text-secondary);
+}
+
+.giftFoot {
+  display: grid;
+  gap: 8px;
+}
+
+.giftFoot p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.giftFoot p:empty {
+  display: none;
+}
+
+.giftButtons {
+  display: flex;
+  gap: 10px;
+}
+
+.giftButtons .uiButton {
+  flex: 1 1 auto;
+  min-height: 48px;
+  font-size: 16px;
+}
+
+.uiButton:is(.giftSend, .giftOpen) {
+  border-color: color-mix(in srgb, var(--coin) 60%, white);
+  background: linear-gradient(color-mix(in srgb, var(--coin) 80%, white), color-mix(in srgb, var(--coin) 92%, black));
+  color: var(--on-primary);
+}
+
+.uiButton:is(.giftSend, .giftOpen):hover:not([aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--coin) 80%, white);
+}
+
+.giftSend.uiButton[aria-disabled="true"] {
+  border-color: transparent;
+  background: rgb(var(--text-primary-rgb) / 0.12);
+  color: var(--text-secondary);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .giftChoices button:not([aria-disabled], [aria-pressed="true"]):hover {
+    border-color: rgb(var(--coin-rgb) / 0.5);
+  }
+}
+
+/* A low window, such as a phone on its side: two rows of gifts and the button, with what is said beside it, fit without scrolling. */
+@media (max-height: 500px) {
+  .giftDialog {
+    gap: 8px;
+    padding: 12px 16px;
+  }
+
+  .giftNote p:last-child {
+    display: none;
+  }
+
+  .giftChoices button {
+    padding: 4px 2px;
+  }
+
+  .giftChoices button > img {
+    width: 48px;
+    height: 48px;
+  }
+
+  .giftFoot {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .giftFoot p {
+    flex: 0 1 auto;
+    text-align: left;
+  }
+
+  .giftFoot p:only-child {
+    flex: 1;
+    text-align: center;
+  }
+
+  .giftButtons {
+    flex: 1 0 auto;
+  }
+
+  .giftButtons .uiButton {
+    min-height: 44px;
+  }
+}
+
+/* A phone held upright: a sheet from the bottom, under the thumb; the pictures without cards, and the name only on the button. */
+@media (orientation: portrait) and (max-width: 768px) {
+  .modalScale:has(.giftDialog) {
+    display: contents;
+  }
+
+  .modalBackdrop:has(.giftDialog) {
+    place-items: end stretch;
+    padding: 0;
+  }
+
+  .giftDialog {
+    width: 100%;
+    padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+    border-radius: 18px 18px 0 0;
+  }
+
+  .giftNote p:last-child {
+    font-size: 13px;
+  }
+
+  .giftChoices {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .giftChoices button {
+    padding: 4px 2px;
+    background: none;
+  }
+
+  .giftChoices button > img {
+    width: 62px;
+    height: 62px;
+  }
+
+  .giftName {
+    display: none;
+  }
+
+  .giftPrice {
+    font-size: 14px;
+    font-weight: 500;
+  }
+}
+
+@media (orientation: portrait) and (max-width: 768px) and (max-height: 620px) {
+  .giftDialog {
+    gap: 8px;
+  }
+
+  .giftChoices button > img {
+    width: 44px;
+    height: 44px;
+  }
+
+  .giftButtons .uiButton {
+    min-height: 44px;
+  }
+}

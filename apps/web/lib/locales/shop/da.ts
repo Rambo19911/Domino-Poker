@@ -208,5 +208,16 @@ export const da = {
   reactionNotNow: "Du kan kun reagere, mens spillet er i gang.",
   mutePlayer: "Dæmp",
   unmutePlayer: "Fjern dæmpning",
-  mutedNote: "Du ser ikke denne spillers klistermærker og gaver. Spilleren får ikke besked."
+  mutedNote: "Du ser ikke denne spillers klistermærker og gaver. Spilleren får ikke besked.",
+
+  giftSend: "Send en gave",
+  giftFor: "Gave til {name}",
+  giftNote: "Vises ved spillerens avatar, indtil runden slutter. Modtageren får ikke mønterne.",
+  giftSendOne: "Send {gift} · {price}",
+  giftSending: "Sender…",
+  giftSignIn: "Log ind for at sende gaver. Du kan gøre det i lobbyen.",
+  giftShort: "Du har ikke nok mønter til denne gave.",
+  giftNotNow: "Du kan kun sende gaver, mens spillet er i gang.",
+  giftNotSent: "Gaven blev ikke sendt, og der blev ikke trukket mønter. Prøv igen.",
+  giftNoAnswer: "Intet svar fra serveren. Send den igen: du betaler ikke to gange."
 } as const satisfies ShopMessages;

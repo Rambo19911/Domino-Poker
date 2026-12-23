@@ -19,6 +19,7 @@ import { formatTemplate, seatLabel } from "../../lib/mp/seatLabel";
 import { playerAt } from "../../lib/mp/tablePlayers";
 import { useMobileStageLayout } from "../../lib/mobileStage";
 import { PHONE_BUBBLES } from "../../lib/reactions/bubblePlaces";
+import { PHONE_GIFTS } from "../../lib/reactions/giftPlaces";
 import { openTilesOf, type ShownLightning } from "../../lib/slam/useLanding";
 import { EmblemPicture } from "../../lib/store/EmblemPicture";
 import type { TableEmblem } from "../../lib/store/tableEmblem";
@@ -30,6 +31,7 @@ import { MobileRoundCount } from "../MobileRoundCount";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
 import { usePlayerOpener } from "../profile/PlayerWindows";
+import { GiftIcons } from "../reactions/GiftIcons";
 import { ReactionBubbles } from "../reactions/ReactionBubbles";
 import { ReactionButton } from "../reactions/ReactionButton";
 import { AutoPlayMark } from "./AutoPlayMark";
@@ -218,6 +220,7 @@ export function MpMobileTable({
 
       {errorToast ? <div className="toast" role="status">{errorToast}</div> : null}
 
+      <GiftIcons places={PHONE_GIFTS} />
       <ReactionBubbles places={PHONE_BUBBLES} />
       <ReactionButton look="round" style={{ ...centerBox(MP_MOBILE_POS[reactionPlace], REACTION_BUTTON_PX, 1), fontSize: REACTION_BUTTON_PX }} />
 
@@ -267,7 +270,7 @@ function MpmSeat({
         label={seat.note ? `${label}, ${seat.note}` : label}
         wrapClass={seat.visualSeat === 1 || seat.visualSeat === 3 ? "mpmSideSeat" : undefined}
         style={centerBox(pos.profile, MP_MOBILE_SIZE.profilePx, 1)}
-        {...openerOf(playerAt(seat, t))}
+        {...openerOf(playerAt(seat, t), seat.visualSeat)}
       >
         <AutoPlayMark status={seat.status} />
         <SageMark labels={t} seat={seat} />

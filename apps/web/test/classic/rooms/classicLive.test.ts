@@ -223,6 +223,48 @@ describe("the Classic side of the app's connection", () => {
     });
   });
 
+  describe("gifts", () => {
+    const ROSE = { toSeat: 1, giftId: "gift.rose", uuid: "0b0f5a52-5d0e-4c7e-9d0c-2f6a4b7c1d11" } as const;
+
+    function atTable() {
+      const { fake, live, sent } = world();
+      const socket = fake.last().up();
+      socket.emit(roomFrame({ state: "PLAYING" }, 0));
+      socket.emit(stateFrame(playingTable(), 0));
+      const line = live.reactions("room-1");
+      const heard: ReactionNews[] = [];
+      line.subscribe((news) => heard.push(news));
+      return { socket, live, sent, line, heard };
+    }
+
+    it("go to the room, and those of its players are told", () => {
+      const { socket, live, sent, line, heard } = atTable();
+      const before = live.getSnapshot();
+      expect(line.give(ROSE)).toBe(true);
+      expect(sent(socket)).toEqual([{ type: "CLASSIC_GIFT_SEND", roomId: "room-1", ...ROSE }]);
+      socket.emit({ type: "CLASSIC_GIFT", roomId: "room-1", fromSeat: 0, toSeat: 1, giftId: "gift.rose" });
+      expect(heard).toEqual([{ kind: "given", gift: { fromSeat: 0, toSeat: 1, giftId: "gift.rose" } }]);
+      expect(live.getSnapshot()).toBe(before);
+      socket.handlers.onClose();
+      expect(line.give(ROSE)).toBe(false);
+    });
+
+    it("that are refused are not told in the words of the entry fee or of a move, which has the same codes", () => {
+      const { socket, live, line, heard } = atTable();
+      const codes = [["gift_rate_limited", "again"], ["insufficient_coins", "short"], ["guests_free_only", "guest"], ["invalid", "other"], ["gift_mismatch", "other"], ["not_playing", "notPlaying"]] as const;
+      for (const [code] of codes) {
+        line.give(ROSE);
+        socket.emit(errorFrame(code, "room-1"));
+      }
+      expect(heard).toEqual(codes.map(([, reason]) => ({ kind: "giftRefused", reason })));
+      expect(live.getSnapshot().state.notice).toBeNull();
+      // No gift waits for an answer now.
+      socket.emit(errorFrame("insufficient_coins", "room-1"));
+      expect(live.getSnapshot().state.notice).toMatchObject({ kind: "refused", code: "insufficient_coins" });
+      expect(heard).toHaveLength(codes.length);
+    });
+  });
+
   it("forgets everything when the account changes, and nothing when it is the same", () => {
     const { fake, live } = world();
     live.identify("u1");

@@ -208,5 +208,16 @@ export const ro = {
   reactionNotNow: "Poți reacționa doar în timpul partidei.",
   mutePlayer: "Ignoră",
   unmutePlayer: "Nu mai ignora",
-  mutedNote: "Nu vezi stickerele și cadourile acestui jucător. Nu va fi anunțat."
+  mutedNote: "Nu vezi stickerele și cadourile acestui jucător. Nu va fi anunțat.",
+
+  giftSend: "Trimite un cadou",
+  giftFor: "Cadou pentru {name}",
+  giftNote: "Rămâne lângă avatar până la finalul rundei. Monedele nu îi intră în sold.",
+  giftSendOne: "Trimite {gift} · {price}",
+  giftSending: "Se trimite…",
+  giftSignIn: "Intră în cont ca să trimiți cadouri. Poți face asta din ecranul principal.",
+  giftShort: "Nu ai destule monede pentru acest cadou.",
+  giftNotNow: "Poți trimite cadouri doar în timpul partidei.",
+  giftNotSent: "Cadoul nu a fost trimis și nu ți s-au luat monede. Încearcă din nou.",
+  giftNoAnswer: "Serverul nu a răspuns. Trimite-l din nou: nu vei plăti de două ori."
 } as const satisfies ShopMessages;

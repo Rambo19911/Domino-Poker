@@ -2,7 +2,7 @@ import { classic } from "@domino-poker/shared";
 import type { End, Seat, Tile } from "@domino-poker/core/classic";
 
 import type { LinkState, SharedConnection } from "../../live/sharedConnection";
-import { isReactionRefusal, type ReactionLine, type ReactionNews } from "../../reactions/news";
+import { giftRefusal, isReactionRefusal, type ReactionLine, type ReactionNews } from "../../reactions/news";
 
 import { EMPTY_ROOMS, reduceRooms, type RoomsAction, type RoomsState } from "./roomsState";
 
@@ -38,6 +38,8 @@ export class ClassicLive {
   private readonly reactionListeners = new Set<(reaction: RoomReaction) => void>();
   /** A reaction of the player's is on its way, and not answered yet. */
   private reacting = false;
+  /** The same of a gift. */
+  private giving = false;
 
   constructor(connection: SharedConnection, options: ClassicLiveOptions = {}) {
     this.connection = connection;
@@ -115,12 +117,17 @@ export class ClassicLive {
     this.send({ type: "CLASSIC_CHAT", roomId, text });
   }
 
-  /** The reactions at a room's table. The rooms' state never sees them, so none of them draws the table anew. */
+  /** The reactions and gifts at a room's table. The rooms' state never sees them, so none of them draws the table anew. */
   reactions(roomId: string): ReactionLine {
     return {
       send: (reactionId) => {
         const gone = this.send({ type: "CLASSIC_REACTION_SEND", roomId, reactionId });
         if (gone) this.reacting = true;
+        return gone;
+      },
+      give: ({ toSeat, giftId, uuid }) => {
+        const gone = this.send({ type: "CLASSIC_GIFT_SEND", roomId, toSeat, giftId, uuid });
+        if (gone) this.giving = true;
         return gone;
       },
       subscribe: (listener) => {
@@ -154,6 +161,7 @@ export class ClassicLive {
     if (link !== "open") {
       // An answer on a socket that is gone never comes.
       this.reacting = false;
+      this.giving = false;
       return;
     }
     if (this.listing) this.send({ type: "CLASSIC_LIST_SUBSCRIBE" });
@@ -170,7 +178,7 @@ export class ClassicLive {
     this.reactionListeners.forEach((listener) => listener(reaction));
   }
 
-  /** What a frame says of the reactions at a table; null: it is of something else. */
+  /** What a frame says of the reactions and gifts at a table; null: it is of something else. */
   private reactionOf(message: classic.ClassicServerMessage): RoomReaction | null {
     const room = this.snapshot.state.room;
     if (message.type === "CLASSIC_REACTION") {
@@ -178,13 +186,28 @@ export class ClassicLive {
       if (seat === room?.you) this.reacting = false;
       return { roomId, news: { kind: "shown", seat, reactionId } };
     }
+    if (message.type === "CLASSIC_GIFT") {
+      const { roomId, fromSeat, toSeat, giftId } = message;
+      if (fromSeat === room?.you) this.giving = false;
+      return { roomId, news: { kind: "given", gift: { fromSeat, toSeat, giftId } } };
+    }
     if (message.type !== "CLASSIC_ERROR") return null;
-    const { roomId, code } = message;
+    const news = this.refusalOf(message.code);
+    return news === null ? null : { roomId: message.roomId, news };
+  }
+
+  private refusalOf(code: Extract<classic.ClassicServerMessage, { type: "CLASSIC_ERROR" }>["code"]): ReactionNews | null {
+    const room = this.snapshot.state.room;
     // A move is refused with this code as well: while one is on its way too, the refusal is the move's.
-    const tooLate = code === "not_playing" && this.reacting && (room === null || room.moving === null);
-    if (!isReactionRefusal(code) && !tooLate) return null;
-    this.reacting = false;
-    return { roomId, news: { kind: "refused", reason: code } };
+    if (code === "not_playing" && room !== null && room.moving !== null) return null;
+    if (isReactionRefusal(code) || (code === "not_playing" && this.reacting)) {
+      this.reacting = false;
+      return { kind: "refused", reason: code };
+    }
+    const reason = this.giving ? giftRefusal(code) : null;
+    if (reason === null) return null;
+    this.giving = false;
+    return { kind: "giftRefused", reason };
   }
 
   private dispatch(action: RoomsAction): void {

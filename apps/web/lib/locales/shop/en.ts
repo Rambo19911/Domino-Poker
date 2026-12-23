@@ -207,5 +207,16 @@ export const en = {
   reactionNotNow: "You can react only while the game is on.",
   mutePlayer: "Mute",
   unmutePlayer: "Unmute",
-  mutedNote: "You don't see this player's stickers and gifts. They aren't told."
+  mutedNote: "You don't see this player's stickers and gifts. They aren't told.",
+
+  giftSend: "Send a gift",
+  giftFor: "Gift for {name}",
+  giftNote: "Stays by their avatar until the round ends. They don't get the coins.",
+  giftSendOne: "Send {gift} · {price}",
+  giftSending: "Sending…",
+  giftSignIn: "Sign in to send gifts. You can do it in the lobby.",
+  giftShort: "You don't have enough coins for this gift.",
+  giftNotNow: "You can send gifts only while the game is on.",
+  giftNotSent: "The gift wasn't sent, and no coins were taken. Try again.",
+  giftNoAnswer: "No answer from the server. Send it again: you won't pay twice."
 } as const;

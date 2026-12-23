@@ -122,7 +122,7 @@ describe.each([["computer", false], ["phone", true]])("at a table on a %s", (_na
 
   it("mutes the player whose card it is, for this browser alone, and there is no such button for a bot or oneself", async () => {
     let tell: (news: ReactionNews) => void = noop;
-    const line: ReactionLine = { send: () => true, subscribe: (listener) => ((tell = listener), noop) };
+    const line: ReactionLine = { send: () => true, give: () => true, subscribe: (listener) => ((tell = listener), noop) };
     const react = () => act(() => tell({ kind: "shown", seat: 2, reactionId: "😂" }));
     const bubble = () => document.querySelector('.reactionBubble[data-at="2"]');
     render(tableOf(playing(0), line));

@@ -1,4 +1,4 @@
-import type { PublicLoadout, RoomSeatView, ServerEvent } from "@domino-poker/shared";
+import type { GiftRequest, PublicLoadout, RoomSeatView, ServerEvent } from "@domino-poker/shared";
 import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { serverPort } from "./ports";
 
@@ -25,6 +25,9 @@ export interface RoomMoment {
   readonly taken?: readonly number[];
   /** Who takes the trick once it is whole. */
   readonly taker?: number;
+  readonly dealer?: number;
+  /** The seats the server plays for. */
+  readonly auto?: readonly number[];
   /** The match is over. */
   readonly ended?: boolean;
 }
@@ -32,20 +35,20 @@ export interface RoomMoment {
 const tileOf = ([side1, side2]: Tile) => ({ side1, side2 });
 
 function snapshotOf(moment: RoomMoment, seq: number, people: readonly Partial<RoomSeatView>[]): ServerEvent {
-  const { done, trick, first = 1, hand, turn, taker = 0, bids = [2, 2, 2, 2], taken = [0, 0, 0, 0], ended = false } = moment;
+  const { done, trick, first = 1, hand, turn, taker = 0, bids = [2, 2, 2, 2], taken = [0, 0, 0, 0], dealer = 0, auto = [], ended = false } = moment;
   // With its fourth tile a trick is counted and off the table: the client holds it there by itself.
   const whole = trick.length === 4;
   const plays = trick.map((tile, nth) => ({ playerIndex: (first + nth) % 4, tile: tileOf(tile), ...(nth === 0 && tile[0] !== tile[1] ? { declaredNumber: tile[0] } : {}) }));
   const tricks = done + (whole ? 1 : 0);
   const [lead] = trick;
   const snapshot = {
-    gameId: "r1", phase: ended ? "gameEnd" : tricks === 7 ? "roundEnd" : "playing", currentRound: 7, totalRounds: 7, dealerIndex: 0, currentPlayerIndex: turn ?? taker, trickLeaderIndex: first,
+    gameId: "r1", phase: ended ? "gameEnd" : tricks === 7 ? "roundEnd" : "playing", currentRound: 7, totalRounds: 7, dealerIndex: dealer, currentPlayerIndex: turn ?? taker, trickLeaderIndex: first,
     isTrumpLead: false, isAceLead: false, ...(!whole && lead !== undefined ? { leadTile: tileOf(lead), requiredNumber: lead[0] } : {}),
     currentTrick: whole ? [] : plays,
     completedTricks: Array.from({ length: tricks }, () => (whole ? plays : [])),
     trickWinners: Array.from({ length: tricks }, () => taker), trickValidations: [],
     players: NAMES.map((_, index) => ({
-      playerId: `p${index}`, name: `Player ${index}`, seatIndex: index, isAI: people[index]?.isAI ?? false, status: "active", connectionState: "connected", inactiveScore: 0, autoPlayEnabled: false,
+      playerId: `p${index}`, name: `Player ${index}`, seatIndex: index, isAI: people[index]?.isAI ?? false, status: auto.includes(index) ? "auto_play" : "active", connectionState: "connected", inactiveScore: 0, autoPlayEnabled: false,
       bid: bids[index], tricksWon: taken[index]! + (whole && index === taker ? 1 : 0), totalScore: 40 + index * 10, handCount: 7 - done - (plays.some(({ playerIndex }) => playerIndex === index) ? 1 : 0)
     })),
     eventSeq: seq, ...(turn === undefined ? {} : { turnId: `t${seq}`, deadlineAt: Date.now() + 24_000 }), viewerPlayerId: "p0", hand: hand.map(tileOf)
@@ -62,6 +65,10 @@ export interface RoomTable {
   readonly moves: readonly unknown[];
   /** What the player has reacted with, as the server was told. It answers nothing by itself. */
   readonly reactions: readonly string[];
+  /** The gifts it was asked to send. Neither does it answer these. */
+  readonly gifts: readonly GiftRequest[];
+  /** What is told of the four from now on. */
+  readonly seat: (people: readonly Partial<RoomSeatView>[]) => void;
   /** Any other event of the server. */
   readonly tell: (event: ServerEvent) => void;
 }
@@ -73,12 +80,14 @@ export async function openRoomTable(page: Page, moment: RoomMoment, slams: reado
   let socket: WebSocketRoute | null = null;
   const moves: unknown[] = [];
   const reactions: string[] = [];
+  const gifts: GiftRequest[] = [];
   const send = (event: object): void => socket?.send(JSON.stringify(event));
   const seats = NAMES.map<RoomSeatView>((displayId, index) => {
     const loadout: PublicLoadout = slams[index] === undefined ? {} : { slam: slams[index] };
     return { index, kind: "human", displayId, isHost: index === 0, isAI: false, avatar: `avatar-0${index + 1}`, loadout, ...people[index] };
   });
-  const room = { id: "r1", code: "ABC123", visibility: "public", isPrivate: false, status: "IN_GAME", seatsFilled: 4, seatsTotal: 4, hostDisplayId: "Marta", createdAt: Date.now(), expiresAt: Date.now() + 600_000, numberOfRounds: 7, entryFee: 0, pot: 0, seats };
+  const roomOf = (seats: readonly RoomSeatView[]) => ({ id: "r1", code: "ABC123", visibility: "public", isPrivate: false, status: "IN_GAME", seatsFilled: 4, seatsTotal: 4, hostDisplayId: "Marta", createdAt: Date.now(), expiresAt: Date.now() + 600_000, numberOfRounds: 7, entryFee: 0, pot: 0, seats });
+  let room = roomOf(seats);
   await page.addInitScript(() => sessionStorage.setItem("domino-poker-screen", "mp-lobby"));
   await page.route(
     (url) => Number(url.port) === serverPort,
@@ -92,10 +101,12 @@ export async function openRoomTable(page: Page, moment: RoomMoment, slams: reado
     (ws) => {
       socket = ws;
       ws.onMessage((data) => {
-        const { type, clientTime, move, reactionId } = JSON.parse(String(data)) as { type: string; clientTime?: number; move?: unknown; reactionId?: string };
+        const message = JSON.parse(String(data)) as { type: string; clientTime?: number; move?: unknown; reactionId?: string };
+        const { type, clientTime, move, reactionId } = message;
         if (type === "PING") send({ type: "PONG", clientTime, serverNow: Date.now() });
         if (type === "SUBMIT_MOVE") moves.push(move);
         if (type === "SEND_REACTION") reactions.push(reactionId!);
+        if (type === "SEND_GIFT") gifts.push(message as unknown as GiftRequest);
         if (type !== "HELLO") return;
         send({ type: "WELCOME", sessionId: "e2e", playerId: "p0", displayId: "Marta", reconnectToken: "e2e", serverNow: Date.now() });
         send({ type: "LOBBY_STATE", rooms: [], onlineCount: 4 });
@@ -114,6 +125,11 @@ export async function openRoomTable(page: Page, moment: RoomMoment, slams: reado
     refuse: () => send({ type: "ERROR", code: "MOVE_REJECTED", message: "refused", requestId: "r" }),
     moves,
     reactions,
+    gifts,
+    seat: (next) => {
+      room = roomOf(seats.map((seat, index) => ({ ...seat, ...next[index] })));
+      send({ type: "ROOM_VIEW", room });
+    },
     tell: send
   };
 }

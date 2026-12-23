@@ -60,6 +60,7 @@ export class ReactionFeed {
 
   hear(news: ReactionNews): void {
     if (news.kind === "refused") return this.refused(news.reason);
+    if (news.kind !== "shown") return;
     if (news.seat !== this.self) return void this.show(news.seat, news.reactionId);
     if (this.asked?.reactionId !== news.reactionId) this.show(news.seat, news.reactionId);
     this.asked = null;

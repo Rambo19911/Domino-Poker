@@ -5,6 +5,7 @@ import {
   PROTOCOL_VERSION,
   update,
   type ClientMessage,
+  type GiftRequest,
   type HintDeniedEvent,
   type HintGrantedEvent,
   type ReactionId,
@@ -12,7 +13,7 @@ import {
   type ServerEvent
 } from "@domino-poker/shared";
 
-import { isReactionRefusal, type ReactionNews } from "../reactions/news";
+import { giftRefusal, isReactionRefusal, type ReactionNews } from "../reactions/news";
 import {
   initialClientView,
   isSeated,
@@ -78,7 +79,7 @@ export interface MultiplayerClientOptions {
    * (grant) vai atjaunotu skaitītāju/kļūdu (denied). Bez consumer'a — no-op.
    */
   readonly onHintResponse?: (event: HintGrantedEvent | HintDeniedEvent) => void;
-  /** A reaction at the table, or why the player's own was not taken. Neither is in the view: it is of the moment. */
+  /** A reaction or a gift at the table, or why the player's own was not taken. None is in the view: it is of the moment. */
   readonly onReaction?: (news: ReactionNews) => void;
   /** Saglabātais reconnectToken (Fāze 9); atgriež `undefined`, ja vēl nav. */
   readonly getReconnectToken?: () => string | undefined;
@@ -123,9 +124,13 @@ function extensionOf(json: unknown, options: MultiplayerClientOptions): ((frame:
 
 const ignore = (): void => undefined;
 
-/** What an event says of the reactions at the table; null: it is of something else. */
-function reactionOf(event: ServerEvent): ReactionNews | null {
+/** What an event says of the reactions and gifts at the table; null: it is of something else. `giving`: a gift of the player's waits for its answer. */
+function reactionOf(event: ServerEvent, giving: boolean): ReactionNews | null {
   if (event.type === "REACTION_RECEIVED") return { kind: "shown", seat: event.seat, reactionId: event.reactionId };
+  if (event.type === "GIFT_RECEIVED") return { kind: "given", gift: { fromSeat: event.fromSeat, toSeat: event.toSeat, giftId: event.giftId } };
+  // What a move is refused with names the move.
+  const refusal = giving && event.type === "ERROR" && event.requestId === undefined ? giftRefusal(event.code) : null;
+  if (refusal !== null) return { kind: "giftRefused", reason: refusal };
   return event.type === "ERROR" && isReactionRefusal(event.code) ? { kind: "refused", reason: event.code } : null;
 }
 
@@ -219,6 +224,8 @@ export class MultiplayerClient {
   private requestSeq = 0;
   private socketGeneration = 0;
   private snapshotRequest: SnapshotRequest | undefined;
+  /** A gift of the player's is on its way, and not answered yet. */
+  private giving = false;
   /** The socket was closed for a restart, and the room has not been heard of since. */
   private restarted = false;
 
@@ -387,7 +394,14 @@ export class MultiplayerClient {
     return this.sendWelcomed({ type: "SEND_REACTION", reactionId });
   }
 
-  private sendWelcomed(frame: CupClientFrame | classic.ClassicClientMessage | Extract<ClientMessage, { type: "SEND_REACTION" }>): boolean {
+  /** Gives a player at the table a gift. False when it could not go, as `sendCup`. */
+  sendGift({ toSeat, giftId, uuid }: GiftRequest): boolean {
+    const gone = this.sendWelcomed({ type: "SEND_GIFT", toSeat, giftId, uuid });
+    if (gone) this.giving = true;
+    return gone;
+  }
+
+  private sendWelcomed(frame: CupClientFrame | classic.ClassicClientMessage | Extract<ClientMessage, { type: "SEND_REACTION" | "SEND_GIFT" }>): boolean {
     if (!this.socket || !this.socketOpen || !this.welcomed) return false;
     this.socket.send(JSON.stringify(frame));
     return true;
@@ -473,8 +487,10 @@ export class MultiplayerClient {
   }
 
   private applyEvent(event: ServerEvent): void {
-    const reaction = reactionOf(event);
+    // On coming back the first answer is to the snapshot asked for, and may say that the room is gone.
+    const reaction = reactionOf(event, this.giving && this.snapshotRequest?.resync === undefined);
     if (reaction !== null) {
+      if (reaction.kind === "giftRefused" || (reaction.kind === "given" && reaction.gift.fromSeat === this.ownSeat())) this.giving = false;
       this.options.onReaction?.(reaction);
       return;
     }
@@ -517,6 +533,11 @@ export class MultiplayerClient {
     }
 
     this.options.onView(this.view);
+  }
+
+  private ownSeat(): number | undefined {
+    const { snapshot } = this.view.game;
+    return snapshot?.players.find(({ playerId }) => playerId === snapshot.viewerPlayerId)?.seatIndex;
   }
 
   /** Pēc (atkārtota) WELCOME: ja bijām istabā, pieprasām trūkstošo state. */
@@ -565,6 +586,7 @@ export class MultiplayerClient {
     this.socketOpen = false;
     this.socket = undefined;
     this.snapshotRequest = undefined;
+    this.giving = false;
     this.stopPing();
     this.handshakeTimer = this.cancelTimer(this.handshakeTimer);
     if (this.closedByUser) return;

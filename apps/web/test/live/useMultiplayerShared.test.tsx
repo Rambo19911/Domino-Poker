@@ -60,6 +60,39 @@ describe("the multiplayer lobby on the app's one connection", () => {
     expect(heard).toHaveLength(2);
   });
 
+  it("tells of the gifts at the table the same way, and why the player's own was not taken only while one is asked for", () => {
+    const world = fakeConnection();
+    const { result } = renderHook(() => useMultiplayer(), { wrapper: inside(world) });
+    const heard: ReactionNews[] = [];
+    const line = result.current.reactions;
+    line.subscribe((news) => heard.push(news));
+    const rose = { toSeat: 1, giftId: "gift.rose", uuid: "0b0f5a52-5d0e-4c7e-9d0c-2f6a4b7c1d11" } as const;
+    expect(line.give(rose), "no socket yet").toBe(false);
+    act(() => void world.last().up());
+    const { view } = result.current;
+    const tell = (event: object) => act(() => world.last().emit(event));
+    const refused = (code: string, more = {}) => ({ type: "ERROR", code, message: "no", ...more });
+
+    for (const [code, reason] of [["gift_rate_limited", "again"], ["INTERNAL_ERROR", "again"], ["insufficient_coins", "short"], ["gift_mismatch", "other"], ["FORBIDDEN", "notPlaying"]] as const) {
+      expect(line.give(rose)).toBe(true);
+      expect(world.last().sent.at(-1)).toEqual({ type: "SEND_GIFT", ...rose });
+      tell(refused(code));
+      expect(heard.splice(0)).toEqual([{ kind: "giftRefused", reason }]);
+    }
+    tell({ type: "GIFT_RECEIVED", fromSeat: 2, toSeat: 3, giftId: "gift.crown" });
+    expect(heard.splice(0)).toEqual([{ kind: "given", gift: { fromSeat: 2, toSeat: 3, giftId: "gift.crown" } }]);
+    expect(result.current.view, "nothing of it is an error in a toast").toBe(view);
+
+    line.give(rose);
+    tell(refused("INTERNAL_ERROR", { requestId: "a move" }));
+    expect(heard, "that was the answer to something else").toEqual([]);
+    expect(result.current.view.lastError?.code).toBe("INTERNAL_ERROR");
+    tell(refused("gift_rate_limited"));
+    tell(refused("FORBIDDEN"));
+    expect(heard).toHaveLength(1);
+    expect(result.current.view.lastError?.code).toBe("FORBIDDEN");
+  });
+
   it("shares the socket the cup already holds, and gives it back to the cup on leaving with a fresh session", () => {
     const world = fakeConnection();
     world.connection.hold("cup");

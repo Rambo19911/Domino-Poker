@@ -19,6 +19,7 @@ import { useTutorial, type TableTutorial } from "../../../lib/classic/tutorial/u
 import type { AppStrings, Locale } from "../../../lib/i18n";
 import type { LinkState } from "../../../lib/live/sharedConnection";
 import { CLASSIC_BUBBLES, classicPhoneBubbles } from "../../../lib/reactions/bubblePlaces";
+import { classicPhoneGifts, DESKTOP_GIFTS } from "../../../lib/reactions/giftPlaces";
 import { formatNumber } from "../../../lib/text/format";
 import { useHeldNote } from "../../../lib/update/useHeldStart";
 import { classicMoment, type TableMoment } from "../../../lib/audio/tableMoment";
@@ -36,6 +37,7 @@ import { Dialog } from "../../Dialog";
 import { FlockText } from "../../FlockText";
 import { EndWindow, VictoryFirst } from "../../mp/EndWindow";
 import { PlayerWindows } from "../../profile/PlayerWindows";
+import { GiftIcons } from "../../reactions/GiftIcons";
 import { ReactionBubbles } from "../../reactions/ReactionBubbles";
 import { ReactionButton } from "../../reactions/ReactionButton";
 import { ReactionMenu } from "../../reactions/ReactionMenu";
@@ -158,6 +160,7 @@ export function ClassicRoomTable({
           ) : (
             <MatchStage room={room} scene={scene} at={at} phone={phone} t={t} locale={locale} live={live} tutorial={tutorial} />
           )}
+          <GiftIcons places={phone ? classicPhoneGifts(at) : DESKTOP_GIFTS} />
           <ReactionBubbles places={phone ? classicPhoneBubbles(at) : CLASSIC_BUBBLES} />
           {phone ? <ReactionButton look="round" style={{ ...box(phoneReactions(at)), fontSize: phoneReactions(at).w }} /> : null}
           {phone ? (

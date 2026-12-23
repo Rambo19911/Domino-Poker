@@ -5,14 +5,15 @@ import { Client } from "pg";
 
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE } from "./cup-mocks";
+import { giveEachOther, lossyLine } from "./give-each-other";
 import { reactToEachOther } from "./react-to-each-other";
 
 // Two people in a room of the real server, of Domino Poker and of Classic: what one reacts with
-// the other sees, until they mute them. At a cup's table: public-keys.spec.ts, which starts one.
+// the other sees, until they mute them; and what one gives stands by the other, paid for once. At a cup's table: public-keys.spec.ts, which starts one.
 // Run with CUP_E2E=1, CLASSIC_E2E=1 and E2E_DATABASE_URL (see playwright.config.ts).
 
 test.skip(!CUP_RUN || !CLASSIC_RUN || process.env.E2E_DATABASE_URL === undefined, `${CUP_RUN_NOTE}; ${CLASSIC_RUN_NOTE}; and E2E_DATABASE_URL for the server's side`);
-test.setTimeout(100_000);
+test.setTimeout(180_000);
 
 const COMPUTER = { width: 1366, height: 768 };
 const PHONE = { width: 390, height: 844 };
@@ -32,6 +33,7 @@ async function account(name: string): Promise<Account> {
   const [id, token, username, now] = [randomUUID(), randomUUID(), `${name}${suffix}`, Date.now()];
   await database.query("INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) VALUES ($1, $2, $2, 'x', 'avatar-04', $3, $3)", [id, username, now]);
   await database.query("INSERT INTO auth_tokens (token_hash, user_id, created_at, last_used_at, expires_at) VALUES ($1, $2, $3, $3, $4)", [createHash("sha256").update(token).digest("hex"), id, now, now + 3_600_000]);
+  await database.query("INSERT INTO coin_balances (user_id, balance, updated_at) VALUES ($1, 20000, $2)", [id, now]);
   return { id, name: username, token };
 }
 
@@ -45,12 +47,13 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => database.end());
 
-async function visit(browser: Browser, one: Account, path: string, viewport: typeof COMPUTER): Promise<Page> {
+async function visit(browser: Browser, one: Account, path: string, viewport: typeof COMPUTER): Promise<Page & { readonly line: Awaited<ReturnType<typeof lossyLine>> }> {
   const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
   await context.addInitScript((token) => localStorage.setItem("domino-poker-auth-token", token), one.token);
   const page = await context.newPage();
+  const line = await lossyLine(page);
   await page.goto(path);
-  return page;
+  return Object.assign(page, { line });
 }
 
 test("in a room of Domino Poker", async ({ browser }) => {
@@ -67,6 +70,7 @@ test("in a room of Domino Poker", async ({ browser }) => {
   await hers.getByRole("button", { name: "Start", exact: true }).click();
   for (const page of [hers, his]) await expect(page.getByLabel("Domino Poker game table")).toBeVisible({ timeout: 30_000 });
   await his.setViewportSize(PHONE);
+  await giveEachOther(hers, his, { marta, ben, database, line: hers.line });
   await reactToEachOther(hers, his, marta.name, "sticker.sleepy");
   for (const page of [hers, his]) await page.context().close();
 });
@@ -79,6 +83,7 @@ test("in a room of Classic Domino", async ({ browser }) => {
   await hers.getByRole("button", { name: "Add a bot at seat 3" }).click();
   await hers.getByRole("button", { name: "Add a bot at seat 4" }).click();
   for (const page of [hers, his]) await expect(page.locator(".classicHandTile").first()).toBeVisible({ timeout: 30_000 });
+  await giveEachOther(hers, his, { marta, ben, database, line: hers.line });
   await reactToEachOther(hers, his, marta.name, "sticker.sleepy");
   for (const page of [hers, his]) await page.context().close();
 });

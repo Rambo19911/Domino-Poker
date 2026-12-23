@@ -208,5 +208,16 @@ export const nl = {
   reactionNotNow: "Je kunt alleen reageren als het potje bezig is.",
   mutePlayer: "Dempen",
   unmutePlayer: "Dempen opheffen",
-  mutedNote: "Je ziet geen stickers en cadeaus van deze speler. De speler krijgt hier geen melding van."
+  mutedNote: "Je ziet geen stickers en cadeaus van deze speler. De speler krijgt hier geen melding van.",
+
+  giftSend: "Cadeau sturen",
+  giftFor: "Cadeau voor {name}",
+  giftNote: "Blijft naast de avatar staan tot de ronde voorbij is. De speler krijgt de munten niet.",
+  giftSendOne: "{gift} sturen · {price}",
+  giftSending: "Versturen…",
+  giftSignIn: "Log in om cadeaus te sturen. Dat kan in de lobby.",
+  giftShort: "Je hebt niet genoeg munten voor dit cadeau.",
+  giftNotNow: "Je kunt alleen cadeaus sturen zolang het potje bezig is.",
+  giftNotSent: "Het cadeau is niet verstuurd en er zijn geen munten afgeschreven. Probeer het opnieuw.",
+  giftNoAnswer: "Geen reactie van de server. Stuur het opnieuw: je betaalt niet dubbel."
 } as const satisfies ShopMessages;

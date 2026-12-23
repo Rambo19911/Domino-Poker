@@ -31,6 +31,7 @@ import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
 import { EarnedTitleContext, LoadoutContext, NOTHING_WORN } from "../lib/store/LoadoutContext";
+import { CoinsContext } from "../lib/store/CoinsContext";
 import { OwnedContext } from "../lib/store/OwnedContext";
 import { LIGHTNING } from "../lib/slam/strike";
 import { shopTexts } from "../lib/store/texts";
@@ -112,6 +113,8 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const store = usePlayerStore(auth);
   useAccountTheme(auth.status, store);
   const owned = useMemo(() => ({ owned: store.owned, load: store.load }), [store.owned, store.load]);
+  const { status: authStatus, balance, refresh } = auth;
+  const coins = useMemo(() => ({ signedIn: authStatus === "authenticated", balance, refresh }), [authStatus, balance, refresh]);
   const audio = useAudioSettings(store.worn?.loadout.sound);
   const connection = useLiveConnection();
   const update = useUpdate(connection);
@@ -222,7 +225,9 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
       <WhatsNewContext.Provider value={offerWhatsNew}>
         <LoadoutContext.Provider value={store.worn?.public ?? NOTHING_WORN}>
           <OwnedContext.Provider value={owned}>
-            <EarnedTitleContext.Provider value={humanProfileOf(auth, shellLocale.labels).title}>{drawn}</EarnedTitleContext.Provider>
+            <CoinsContext.Provider value={coins}>
+              <EarnedTitleContext.Provider value={humanProfileOf(auth, shellLocale.labels).title}>{drawn}</EarnedTitleContext.Provider>
+            </CoinsContext.Provider>
           </OwnedContext.Provider>
         </LoadoutContext.Provider>
       </WhatsNewContext.Provider>

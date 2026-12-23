@@ -26,7 +26,7 @@ export interface CupTableApi {
   /** What the arena tells as the screen comes back to it. */
   readonly notice: TableNotice | null;
   readonly link: LinkState;
-  /** The reactions at the table shown, the same for as long as it is; null on the arena. */
+  /** The reactions and gifts at the table shown, the same for as long as it is; null on the arena. */
   readonly reactions: ReactionLine | null;
   open(): void;
   leave(): void;

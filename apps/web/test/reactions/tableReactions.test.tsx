@@ -33,7 +33,7 @@ afterEach(() => {
 function table({ self = 0 as number | null, on = true, owned = ["stickers.respect"] as readonly string[] | null } = {}) {
   const sent: string[] = [];
   let tell: (news: ReactionNews) => void = () => undefined;
-  const line = { send: (id: string) => sent.push(id) > 0, subscribe: (listener: typeof tell) => ((tell = listener), () => (tell = () => undefined)) };
+  const line = { send: (id: string) => sent.push(id) > 0, give: () => true, subscribe: (listener: typeof tell) => ((tell = listener), () => (tell = () => undefined)) };
   const drawn = vi.fn(() => null);
   const load = vi.fn(async () => undefined);
   const Table = drawn;
@@ -226,7 +226,7 @@ describe("who is not to be seen", () => {
   });
 
   it("is never the player themselves, or a bot: their windows have no such button", () => {
-    const line = { send: () => true, subscribe: () => () => undefined };
+    const line = { send: () => true, give: () => true, subscribe: () => () => undefined };
     const { rerender } = render(<PlayerActions player={PEOPLE[1]!} />);
     expect(screen.queryByRole("button"), "away from a table").toBeNull();
     for (const player of [PEOPLE[0]!, PEOPLE[3]!]) {

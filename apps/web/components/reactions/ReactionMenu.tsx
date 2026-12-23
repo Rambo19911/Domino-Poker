@@ -17,7 +17,8 @@ import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 import { Presence, PresenceContext } from "../usePresence";
 import { ReactionPicture } from "./ReactionPicture";
-import { useFeed, useReactions } from "./TableReactions";
+import { giftProblemText } from "./GiftWindow";
+import { useFeed, useGiftOrder, useReactions } from "./TableReactions";
 import { secondsOf } from "./waiting";
 
 type Reactions = NonNullable<ReturnType<typeof useReactions>>;
@@ -38,18 +39,24 @@ function Menu({ reactions }: { readonly reactions: Reactions }) {
   const { owned, load } = useContext(OwnedContext);
   const { isOpen, canReact } = reactions;
   const refusal = useFeed(reactions, (now) => now.refusal);
+  const { problem } = useGiftOrder(reactions);
   const mustAsk = canReact && owned === null;
   useEffect(() => {
     if (mustAsk) void load();
   }, [mustAsk, load]);
   usePicturesReady();
+  const notice = (): string | null => {
+    if (!isOpen && refusal !== null) return refusalText(refusal, reactions.text);
+    return problem === null || reactions.isGiving ? null : giftProblemText(problem, reactions.text);
+  };
+  const said = notice();
   return (
     <>
       {/* It is still there while it goes: the second press of a double one lands on it, and not on the table. */}
       <Presence open={isOpen}>
         <OpenMenu reactions={reactions} owned={owned} onForeign={() => void load()} />
       </Presence>
-      {isOpen || refusal === null ? null : <p className="reactionNotice glass" role="status">{refusalText(refusal, reactions.text)}</p>}
+      {said === null ? null : <p className="reactionNotice glass" role="status">{said}</p>}
     </>
   );
 }

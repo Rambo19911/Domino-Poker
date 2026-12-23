@@ -35,6 +35,7 @@ export function box(r: Rect): CSSProperties {
  */
 export function Profile({
   look,
+  at,
   place,
   phone,
   active,
@@ -42,6 +43,8 @@ export function Profile({
   count
 }: {
   readonly look: SeatLook;
+  /** Where they sit, once a match is on. */
+  readonly at?: Seat;
   readonly place: Rect;
   readonly phone: boolean;
   readonly active: boolean;
@@ -62,7 +65,7 @@ export function Profile({
       title={person.title}
       chip={chip}
       isTurn={active}
-      {...openerOf(playerAt(look))}
+      {...openerOf(playerAt(look), at)}
     >
       <AutoPlayMark status={look.auto ? "auto_play" : "active"} />
       {count === null ? null : (
@@ -217,7 +220,7 @@ export function OtherSeat({
   const place = places.seats[seat];
   return (
     <div className="classicSeat" data-seat={seat}>
-      <Profile look={look} place={place.profile} phone={phone} active={active} chip={chip} count={phone && !faceUp ? countOf(hand) : null} />
+      <Profile look={look} at={seat} place={place.profile} phone={phone} active={active} chip={chip} count={phone && !faceUp ? countOf(hand) : null} />
       {faceUp ? <OpenTiles hand={hand} stack={place.open} look={look.person.loadout} /> : <HeldTiles seat={seat} count={countOf(hand)} opened={opened} person={look.person} places={places} phone={phone} locale={locale} />}
     </div>
   );

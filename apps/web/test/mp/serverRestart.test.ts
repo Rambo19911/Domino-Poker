@@ -100,6 +100,16 @@ describe("a room the server no longer has", () => {
     expect(player.view().roomLost).toEqual({ cause: "update", paid: false });
   });
 
+  it("is told so also while a gift given before is asked for again", () => {
+    const player = connect();
+    player.play(inGame, table);
+    player.restart(1012);
+    player.client.sendGift({ toSeat: 1, giftId: "gift.rose", uuid: "0b0f5a52-5d0e-4c7e-9d0c-2f6a4b7c1d11" });
+    player.play(FORBIDDEN);
+    expect(player.view().room).toBeUndefined();
+    expect(player.view().roomLost).toEqual({ cause: "update", paid: false });
+  });
+
   it("remembers the restart through attempts that failed meanwhile, and the fee", () => {
     const player = connect();
     player.play(paid(inGame), table);

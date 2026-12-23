@@ -208,5 +208,16 @@ export const de = {
   reactionNotNow: "Du kannst nur reagieren, während das Spiel läuft.",
   mutePlayer: "Stummschalten",
   unmutePlayer: "Stummschaltung aufheben",
-  mutedNote: "Du siehst keine Sticker und Geschenke dieses Spielers. Er wird nicht benachrichtigt."
+  mutedNote: "Du siehst keine Sticker und Geschenke dieses Spielers. Er wird nicht benachrichtigt.",
+
+  giftSend: "Geschenk senden",
+  giftFor: "Geschenk für {name}",
+  giftNote: "Bleibt bis Rundenende neben dem Avatar. Die andere Person bekommt die Münzen nicht.",
+  giftSendOne: "{gift} senden · {price}",
+  giftSending: "Wird gesendet…",
+  giftSignIn: "Melde dich an, um Geschenke zu senden. Das geht in der Lobby.",
+  giftShort: "Du hast nicht genug Münzen für dieses Geschenk.",
+  giftNotNow: "Du kannst Geschenke nur senden, solange das Spiel läuft.",
+  giftNotSent: "Das Geschenk wurde nicht gesendet und es wurden keine Münzen abgezogen. Versuche es erneut.",
+  giftNoAnswer: "Keine Antwort vom Server. Sende es erneut: Du zahlst nicht doppelt."
 } as const satisfies ShopMessages;

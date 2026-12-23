@@ -1,6 +1,6 @@
 /** Where the pictures of the shop items are, and what the game must know to draw them. */
 
-import { STICKER_PACKS, type ReactionId, type StoreItem, type StoreItemKind, type ThemeSlug } from "@domino-poker/shared";
+import { STICKER_PACKS, type GiftId, type ReactionId, type StoreItem, type StoreItemKind, type ThemeSlug } from "@domino-poker/shared";
 import type { CSSProperties } from "react";
 
 import { LOGO_SRC } from "../site";
@@ -175,6 +175,11 @@ export function stickersOf(id: string): readonly ReactionId[] {
 /** The picture of a sticker. */
 export function stickerPath(id: ReactionId): string {
   return `${ROOT}/sticker/${id.replace(/^sticker\./, "")}.webp`;
+}
+
+/** The picture of a gift. */
+export function giftPath(id: GiftId): string {
+  return `${ROOT}/${id.replace(".", "/")}.webp`;
 }
 
 export function frameArt(id: string): FrameArt | undefined {

@@ -504,6 +504,10 @@
   box-sizing: border-box;
 }
 
+.playerNoteDialog .playerActions {
+  margin-top: 10px;
+}
+
 .playerCardDialog .playerActions {
   padding: 0 18px 18px;
 }

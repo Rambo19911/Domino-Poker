@@ -275,7 +275,7 @@ export function TableContent({
           locale={locale}
         />
       ))}
-      <Profile look={seats[0]} place={at.me} phone={phone} active={view.turn === 0} chip={chip(0)} count={null} />
+      <Profile look={seats[0]} at={0} place={at.me} phone={phone} active={view.turn === 0} chip={chip(0)} count={null} />
       {verdict === null ? (
         typeof bottom === "number" ? (
           <HandBacks count={bottom} opened={openTilesOf(lightning, 0)} person={seats[0].person} places={at} phone={phone} locale={locale} />

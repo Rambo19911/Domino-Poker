@@ -166,6 +166,12 @@ describe("toGameTableView", () => {
     expect(view?.seats[0]?.loadout).toEqual(read);
   });
 
+  it("carries what each was given in this round, and nothing it does not know", () => {
+    const gift = { giftId: "gift.rose", count: 2 } as const;
+    const view = toGameTableView(snapshot(), room([seat(0), seat(1, { gift }), seat(2, { gift: { giftId: "gift.of-tomorrow", count: 1 } as never }), seat(3)]), "t1");
+    expect(view?.seats.map((s) => s.gift)).toEqual([undefined, gift, undefined, undefined]);
+  });
+
   it("carries the hints used this round, and never for a seat a bot plays now", () => {
     const view = toGameTableView(
       snapshot({ players: [player(0), player(1), player(2, { isAI: true }), player(3)] }),

@@ -208,5 +208,16 @@ export const et = {
   reactionNotNow: "Saad reageerida ainult mängu ajal.",
   mutePlayer: "Vaigista",
   unmutePlayer: "Eemalda vaigistus",
-  mutedNote: "Sa ei näe selle mängija kleepse ega kingitusi. Teda ei teavitata."
+  mutedNote: "Sa ei näe selle mängija kleepse ega kingitusi. Teda ei teavitata.",
+
+  giftSend: "Saada kingitus",
+  giftFor: "Kingitus mängijale {name}",
+  giftNote: "Püsib tema avatari kõrval ringi lõpuni. Mündid ei lähe talle.",
+  giftSendOne: "Saada {gift} · {price}",
+  giftSending: "Saatmine…",
+  giftSignIn: "Kingituste saatmiseks logi sisse. Saad seda teha avakuval.",
+  giftShort: "Sul pole selle kingituse jaoks piisavalt münte.",
+  giftNotNow: "Kingitusi saab saata ainult mängu ajal.",
+  giftNotSent: "Kingitus jäi saatmata ja münte maha ei võetud. Proovi uuesti.",
+  giftNoAnswer: "Server ei vastanud. Saada see uuesti: sa ei maksa topelt."
 } as const satisfies ShopMessages;

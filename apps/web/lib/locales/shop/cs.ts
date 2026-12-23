@@ -208,5 +208,16 @@ export const cs = {
   reactionNotNow: "Reagovat můžete jen během hry.",
   mutePlayer: "Ztlumit",
   unmutePlayer: "Zrušit ztlumení",
-  mutedNote: "Nevidíte samolepky a dárky tohoto hráče. Nedozví se o tom."
+  mutedNote: "Nevidíte samolepky a dárky tohoto hráče. Nedozví se o tom.",
+
+  giftSend: "Poslat dárek",
+  giftFor: "Dárek pro hráče: {name}",
+  giftNote: "Zůstane u avataru do konce kola. Mince se nikomu nepřipíšou.",
+  giftSendOne: "Poslat {gift} · {price}",
+  giftSending: "Odesílání…",
+  giftSignIn: "Pro posílání dárků se přihlaste. Můžete to udělat na hlavní obrazovce.",
+  giftShort: "Na tento dárek nemáte dost mincí.",
+  giftNotNow: "Dárky můžete posílat jen během hry.",
+  giftNotSent: "Dárek se nepodařilo poslat a žádné mince se neodečetly. Zkuste to znovu.",
+  giftNoAnswer: "Server neodpovídá. Pošlete ho znovu, nezaplatíte dvakrát."
 } as const satisfies ShopMessages;

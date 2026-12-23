@@ -208,5 +208,16 @@ export const fr = {
   reactionNotNow: "Vous ne pouvez réagir que pendant la partie.",
   mutePlayer: "Ignorer",
   unmutePlayer: "Ne plus ignorer",
-  mutedNote: "Vous ne voyez pas les stickers et cadeaux de ce joueur. Il n'en est pas informé."
+  mutedNote: "Vous ne voyez pas les stickers et cadeaux de ce joueur. Il n'en est pas informé.",
+
+  giftSend: "Envoyer un cadeau",
+  giftFor: "Cadeau pour {name}",
+  giftNote: "Reste près de son avatar jusqu'à la fin de la manche. Les pièces ne lui sont pas versées.",
+  giftSendOne: "Envoyer {gift} · {price}",
+  giftSending: "Envoi…",
+  giftSignIn: "Connectez-vous pour envoyer des cadeaux. Vous pouvez le faire depuis l'écran principal.",
+  giftShort: "Vous n'avez pas assez de pièces pour ce cadeau.",
+  giftNotNow: "Vous ne pouvez envoyer des cadeaux que pendant la partie.",
+  giftNotSent: "Le cadeau n'a pas été envoyé et aucune pièce n'a été débitée. Réessayez.",
+  giftNoAnswer: "Aucune réponse du serveur. Renvoyez-le : vous ne paierez pas deux fois."
 } as const satisfies ShopMessages;

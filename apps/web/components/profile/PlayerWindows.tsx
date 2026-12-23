@@ -5,14 +5,18 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { defaultLocale, isLocale, type AppStrings } from "../../lib/i18n";
 import type { Player } from "../../lib/profile/player";
 import { stillOpen, type TablePlay, type TurnClock } from "../../lib/profile/tablePlay";
+import type { TableSide } from "../../lib/reactions/bubblePlaces";
 import { shopTexts } from "../../lib/store/texts";
+import { GiftWindow } from "../reactions/GiftWindow";
 import { PlayerActions } from "../reactions/PlayerActions";
+import { useReactions } from "../reactions/TableReactions";
 import { Presence } from "../usePresence";
 import type { PlayerOpener } from "./OpenPlayer";
 import { PlayerCardDialog } from "./PlayerCardDialog";
 import { PlayerNoteDialog } from "./PlayerNoteDialog";
 
-type OpenerOf = (player: Player | null) => PlayerOpener | undefined;
+/** `at`: where the player sits, for one at the table around. */
+type OpenerOf = (player: Player | null, at?: TableSide) => PlayerOpener | undefined;
 
 const Openers = createContext<OpenerOf>(() => undefined);
 
@@ -25,6 +29,9 @@ export const usePlayerOpener = (): OpenerOf => useContext(Openers);
 
 interface Opened {
   readonly player: Player;
+  readonly at: TableSide | undefined;
+  /** What can be given to them is shown instead of who they are. */
+  readonly gifts: boolean;
   readonly label: string;
   /** The table's moment it was opened in; null away from a table. */
   readonly from: TablePlay | null;
@@ -60,14 +67,14 @@ export function PlayerWindows({ labels, playClick, table, inPlace = false, child
   const atTable = play !== null;
   const over = play?.over === true;
   const openerOf = useCallback<OpenerOf>(
-    (player) => {
+    (player, at) => {
       if (player === null || over || (player.kind !== "account" && !atTable)) return undefined;
       const openLabel = shopTexts(locale)("cardProfileOf", { name: player.name });
       return {
         openLabel,
         onOpen: () => {
           latest.current.playClick();
-          setOpened({ player, label: openLabel, from: latest.current.play });
+          setOpened({ player, at, gifts: false, label: openLabel, from: latest.current.play });
         }
       };
     },
@@ -78,12 +85,21 @@ export function PlayerWindows({ labels, playClick, table, inPlace = false, child
     if (inPlace && opened !== null) setCameBackTo(opened.label);
     setOpened(null);
   };
-  const windowOf = ({ player }: Opened): ReactNode =>
-    player.kind === "account" ? (
-      <PlayerCardDialog labels={labels} locale={locale} playerKey={player.key} known={player} ownToken={undefined} inPlace={inPlace} clock={table?.clock} playClick={playClick} actions={<PlayerActions player={player} />} onClose={close} />
+  const reactions = useReactions();
+  const windowOf = ({ player, at, gifts }: Opened): ReactNode => {
+    const to = reactions?.seats.find((seat) => seat.at === at);
+    if (gifts && reactions !== null && to !== undefined) return <GiftWindow to={to} reactions={reactions} playClick={playClick} onClose={close} />;
+    const openGifts = (): void => {
+      playClick();
+      setOpened((now) => now && { ...now, gifts: true });
+    };
+    const actions = <PlayerActions player={player} at={at} onGift={openGifts} />;
+    return player.kind === "account" ? (
+      <PlayerCardDialog labels={labels} locale={locale} playerKey={player.key} known={player} ownToken={undefined} inPlace={inPlace} clock={table?.clock} playClick={playClick} actions={actions} onClose={close} />
     ) : (
-      <PlayerNoteDialog labels={labels} locale={locale} player={player} clock={table?.clock} playClick={playClick} actions={<PlayerActions player={player} />} onClose={close} />
+      <PlayerNoteDialog labels={labels} locale={locale} player={player} clock={table?.clock} playClick={playClick} actions={actions} onClose={close} />
     );
+  };
 
   const shown = cameBackTo === null ? children : <CameBack to={cameBackTo}>{children}</CameBack>;
   return (

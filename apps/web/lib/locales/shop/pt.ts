@@ -208,5 +208,16 @@ export const pt = {
   reactionNotNow: "Só podes reagir durante a partida.",
   mutePlayer: "Silenciar",
   unmutePlayer: "Reativar",
-  mutedNote: "Não vês os autocolantes e presentes deste jogador. Ele não é avisado."
+  mutedNote: "Não vês os autocolantes e presentes deste jogador. Ele não é avisado.",
+
+  giftSend: "Enviar presente",
+  giftFor: "Presente para {name}",
+  giftNote: "Fica junto ao avatar até ao fim da mão. As moedas não vão para quem recebe.",
+  giftSendOne: "Enviar {gift} · {price}",
+  giftSending: "A enviar…",
+  giftSignIn: "Inicia sessão para enviar presentes. Podes fazê-lo no ecrã principal.",
+  giftShort: "Não tens moedas suficientes para este presente.",
+  giftNotNow: "Só podes enviar presentes durante a partida.",
+  giftNotSent: "O presente não foi enviado e não foram descontadas moedas. Tenta novamente.",
+  giftNoAnswer: "Sem resposta do servidor. Envia-o novamente: não vais pagar duas vezes."
 } as const satisfies ShopMessages;

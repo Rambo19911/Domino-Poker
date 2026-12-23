@@ -208,5 +208,16 @@ export const lv = {
   reactionNotNow: "Reaģēt vari tikai spēles laikā.",
   mutePlayer: "Apklusināt",
   unmutePlayer: "Atcelt apklusināšanu",
-  mutedNote: "Tu neredzi šī spēlētāja uzlīmes un dāvanas. Viņam par to netiek paziņots."
+  mutedNote: "Tu neredzi šī spēlētāja uzlīmes un dāvanas. Viņam par to netiek paziņots.",
+
+  giftSend: "Sūtīt dāvanu",
+  giftFor: "Dāvana: {name}",
+  giftNote: "Paliek pie avatāra līdz raunda beigām. Monētas tiek iztērētas, nevis pārskaitītas.",
+  giftSendOne: "Sūtīt {gift} · {price}",
+  giftSending: "Sūta…",
+  giftSignIn: "Piesakies kontā, lai sūtītu dāvanas. To vari izdarīt galvenajā ekrānā.",
+  giftShort: "Tev nepietiek monētu šai dāvanai.",
+  giftNotNow: "Dāvanas vari sūtīt tikai spēles laikā.",
+  giftNotSent: "Dāvanu neizdevās nosūtīt, un monētas netika noņemtas. Mēģini vēlreiz.",
+  giftNoAnswer: "Serveris neatbild. Nosūti to vēlreiz — divreiz nemaksāsi."
 } as const satisfies ShopMessages;

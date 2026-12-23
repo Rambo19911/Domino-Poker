@@ -18,7 +18,11 @@ export function playerAt({ person, isBot }: SeatLook): Player | null {
 
 /** Who sits where, for the reactions at a room's table; nobody before the match. */
 export function reactionSeats(room: HeldRoom, scene: TableScene | null): readonly ReactionSeat[] {
-  return (scene?.seats ?? []).map((look, at) => ({ seat: (at + (room.you ?? 0)) % 4, at: at as TableSide, name: look.person.name, player: playerAt(look), self: at === 0 && room.you !== null }));
+  return (scene?.seats ?? []).map((look, at) => {
+    const seat = (at + (room.you ?? 0)) % 4;
+    const taken = room.view.seats[seat];
+    return { seat, at: at as TableSide, name: look.person.name, player: playerAt(look), self: at === 0 && room.you !== null, gift: taken !== undefined && "gift" in taken ? taken.gift : undefined };
+  });
 }
 
 /** `scene`: the match on the table; null before one. */

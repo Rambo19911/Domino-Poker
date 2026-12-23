@@ -212,10 +212,11 @@ function onFrame(state: TableState, message: cup.TableServerMessage, now: number
       return withChat(state, message, message.messages);
     case "CUP_TABLE_REPLY":
       return onReply(state, message, now);
-    // A reaction is of the moment, and no part of what the table shows; a gift is in the table's next message.
+    // A reaction is of the moment, and no part of what the table shows.
     case "CUP_TABLE_REACTION":
-    case "CUP_TABLE_GIFT":
       return state;
+    case "CUP_TABLE_GIFT":
+      return withGift(state, message);
   }
 }
 
@@ -290,16 +291,29 @@ function onReply(state: TableState, message: cup.TableReplyMessage, now: number)
 }
 
 function withChat(state: TableState, key: cup.TableKey, lines: readonly cup.TableChatMessage[]): TableState {
-  if (state.seat !== null && sameTable(state.seat.message.view, key)) {
-    return { ...state, seat: { ...state.seat, chat: merged(state.seat.chat, lines) } };
-  }
-  if (state.ended !== null && sameTable(state.ended.message.view, key)) {
-    return { ...state, ended: { ...state.ended, chat: merged(state.ended.chat, lines) } };
-  }
+  return atTable(state, key, (held) => ({ ...held, chat: merged(held.chat, lines) }));
+}
+
+/** The table's next message has the gift too, but nobody knows when that comes. */
+function withGift(state: TableState, { toSeat, giftId, ...key }: Extract<cup.TableServerMessage, { type: "CUP_TABLE_GIFT" }>): TableState {
+  return atTable(state, key, (held) => ({
+    ...held,
+    message: withGifts(held.message, (seat) => (seat.seat === toSeat ? { giftId, count: (seat.gift?.count ?? 0) + 1 } : seat.gift))
+  }));
+}
+
+function withGifts<M extends TableMessage>(message: M, giftOf: (seat: Seat) => Seat["gift"]): M {
+  const [a, b, c, d] = message.view.seats;
+  const given = (seat: Seat): Seat => ({ ...seat, gift: giftOf(seat) });
+  return { ...message, view: { ...message.view, seats: [given(a), given(b), given(c), given(d)] } };
+}
+
+/** The table of that name, whichever of those held it is, with a change to it. */
+function atTable(state: TableState, key: cup.TableKey, change: <M extends TableMessage>(held: HeldTable<M>) => HeldTable<M>): TableState {
+  if (state.seat !== null && sameTable(state.seat.message.view, key)) return { ...state, seat: change(state.seat) };
+  if (state.ended !== null && sameTable(state.ended.message.view, key)) return { ...state, ended: change(state.ended) };
   const watched = state.watch?.table;
-  if (state.watch !== null && watched != null && sameTable(state.watch.key, key)) {
-    return { ...state, watch: { ...state.watch, table: { ...watched, chat: merged(watched.chat, lines) } } };
-  }
+  if (state.watch !== null && watched != null && sameTable(state.watch.key, key)) return { ...state, watch: { ...state.watch, table: change(watched) } };
   return state;
 }
 
@@ -351,10 +365,11 @@ function withLooks<M extends TableMessage>(message: M, before: TableMessage): M 
 /**
  * The same version again: the server sends a table as it is whenever a socket
  * comes back, and it is unchanged when nothing happened meanwhile. What it shows
- * stays; it is here again, on the clock it came with.
+ * stays, but for the gifts, which have no version; it is here again, on the clock it came with.
  */
 function sentAgain<M extends TableMessage>(held: HeldTable<M>, message: M, now: number): HeldTable<M> {
-  return held.relinkedAt === null ? held : { ...held, offset: message.serverNow - now, relinkedAt: null };
+  if (held.relinkedAt === null) return held;
+  return { ...held, message: withGifts(held.message, (seat) => message.view.seats[seat.seat].gift), offset: message.serverNow - now, relinkedAt: null };
 }
 
 const isTurnCode = (code: string): code is CupTableErrorCode => (cupTableErrorCodes as readonly string[]).includes(code);
