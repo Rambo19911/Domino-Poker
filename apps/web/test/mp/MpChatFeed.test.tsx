@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { MpChatFeed } from "../../components/mp/MpChatFeed";
@@ -30,5 +30,12 @@ describe("the shared chat feed", () => {
     expect(items.map((item) => item.querySelector(".mpChatId")?.textContent)).toEqual(["Marta", "Fan · watching"]);
     expect(items.map((item) => item.querySelector(".mpChatText")?.textContent)).toEqual(["gl hf", "<b>go</b>"]);
     expect(items[1]?.querySelector("b")).toBeNull();
+  });
+
+  it("offers to translate a line with words in it, and not one of emoji alone", () => {
+    const texts = ["my friend", "labi 👍", "привет", "😄", "🏆 👍🏻 ❤️", "🇱🇻", "!!! 100"];
+    render(<MpChatFeed labels={t} lines={texts.map((text) => ({ id: text, author: "Marta", text }))} empty="-" />);
+    const offered = screen.getAllByRole("listitem").filter((item) => within(item).queryByRole("button", { name: t.mpTranslateMessage }) !== null);
+    expect(offered.map((item) => item.querySelector(".mpChatText")?.textContent)).toEqual(["my friend", "labi 👍", "привет"]);
   });
 });

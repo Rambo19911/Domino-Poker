@@ -19,6 +19,7 @@ import { createEmailSender } from "./auth/EmailSender.js";
 import { ChatTranslationService } from "./chat/ChatTranslationService.js";
 import { GoogleCloudTranslator } from "./chat/GoogleCloudTranslator.js";
 import { LobbyChat } from "./chat/LobbyChat.js";
+import { SaidTexts } from "./chat/SaidTexts.js";
 import { createChatTranslateHandler } from "./chat/chatTranslateRoutes.js";
 import { loadServerConfig } from "./config.js";
 import { mountClassic } from "./classic/mountClassic.js";
@@ -402,8 +403,11 @@ const rooms = new RoomManager({
 // Fāze 3.2: bloķēto vārdu filtrs (admin-rediģējams saraksts) → `****`. One function for the
 // lobby's chat and for the chats of the cup's tables: one list of words serves both.
 const filterChatText = chatModeration ? (text: string) => chatModeration.filter(text) : undefined;
+// The lines of all of them, as they were shown: the translation route translates nothing else.
+const said = new SaidTexts();
 const chat = new LobbyChat({
   clock,
+  said,
   // Cik čata ziņas paturēt atmiņā / ielādēt no DB startā (čats pārdzīvo restartu).
   historyLimit: config.chatHistoryLimit,
   // Fāze 10.3: pieņemtā ziņa → DB (fire-and-forget).
@@ -549,6 +553,7 @@ const cupModule = mountCup({
   createScheduler: () => new SystemTurnTimerScheduler({ clock }),
   pace: { botPaceMs: config.botPaceMs, trickPauseMs: config.trickPauseMs },
   ...(filterChatText ? { chatFilter: filterChatText } : {}),
+  said,
   loadoutOf: (link) => gateway.getSeatProfile(link.clientId)?.loadout,
   listLooks: loadouts?.listLooks,
   lightningOwners: whoOwnsLightning
@@ -570,6 +575,7 @@ const classicModule = mountClassic({
   createScheduler: () => new SystemTurnTimerScheduler({ clock }),
   botPaceMs: config.botPaceMs,
   chatFilter: filterChatText,
+  said,
   // J19 (07, "Vienlaicīgums"): Classic only asks; MP and the cup are not changed.
   busyElsewhere: (person) => rooms.roomOf(person.clientId) !== undefined || (person.userId !== undefined && cupModule?.tables.isSeated(person.userId) === true),
   mayStartGame: () => updates.mayStartGame(),
@@ -631,7 +637,7 @@ const server = createHealthHttpServer({
             dev: config.nodeEnv !== "production",
             trustProxy: config.trustProxy,
             rateLimitPerMinute: config.translation.rateLimitPerMinute,
-            isChatText: (text) => chat.hasRecentText(text)
+            isChatText: (text) => said.has(text)
           })
         ]
       : []),

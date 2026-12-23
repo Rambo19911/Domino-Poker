@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { SaidTexts } from "../../src/chat/SaidTexts.js";
 import { isOver, NetWorld, type Client } from "./netWorld.js";
 import { DEAL_PAUSE, FOUR, type TableOptions } from "./tableWorld.js";
 import { publicKeyOf } from "./keys.js";
@@ -248,7 +249,9 @@ describe("the text of a line", () => {
 
   it("has its blocked words masked by the filter the tables were given, for everyone and in the history", async () => {
     const seen: string[] = [];
+    const said = new SaidTexts();
     const world = new NetWorld({
+      said,
       chatFilter: (text) => {
         seen.push(text);
         return text.replace(/darn/g, "****");
@@ -261,6 +264,8 @@ describe("the text of a line", () => {
     const late = await world.connect("ann");
 
     expect(seen).toEqual(["darn it"]);
+    // Whoever reads the line may have it translated: as they see it, and not as it was written.
+    expect([said.has("**** it"), said.has("darn it")]).toEqual([true, false]);
     expect([clients[0]!, eve].map(textsOf)).toEqual([["**** it"], ["**** it"]]);
     expect(late.histories().at(-1)!.messages.map((message) => message.text)).toEqual(["**** it"]);
     expect([...clients, eve, late].map((client) => client.frames.join("")).join("")).not.toContain("darn");

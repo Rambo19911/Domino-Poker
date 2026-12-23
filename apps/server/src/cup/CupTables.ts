@@ -25,6 +25,7 @@ import {
   type CupTableUpdate
 } from "./CupTableHost.js";
 import { failureKind } from "./failureKind.js";
+import type { SaidTexts } from "../chat/SaidTexts.js";
 import { TableChat } from "../chat/tableChat.js";
 
 /**
@@ -96,6 +97,8 @@ export interface CupTablesDeps {
   readonly log?: (line: string) => void;
   /** Masks blocked words in every line of every table's chat: the function the lobby's chat is given. Left out, nothing is masked. */
   readonly chatFilter?: (text: string) => string;
+  /** Where every line of the tables' chats is remembered as said: the lobby's own, for the translation. */
+  readonly said?: SaidTexts | undefined;
   /** What an account owns, asked as it sends a sticker. Left out, nobody owns one. */
   readonly listOwned?: (userId: string) => Promise<readonly string[]>;
   /** Where gifts are paid for, one for every game of the server. Left out, nobody has coins for one. */
@@ -236,6 +239,7 @@ export class CupTables implements GatewayExtension {
   private readonly pace: Pace;
   private readonly log: (line: string) => void;
   private readonly chatFilter: ((text: string) => string) | undefined;
+  private readonly said: SaidTexts | undefined;
   private readonly listOwned: (userId: string) => Promise<readonly string[]>;
   private readonly giftTill: GiftTill;
   private readonly loadoutOf: (link: ExtensionLink) => PublicLoadout | undefined;
@@ -256,6 +260,7 @@ export class CupTables implements GatewayExtension {
     this.pace = deps.pace;
     this.log = deps.log ?? ((line) => console.error(line));
     this.chatFilter = deps.chatFilter;
+    this.said = deps.said;
     this.listOwned = deps.listOwned ?? (async () => []);
     this.giftTill = deps.gifts ?? noGiftTill();
     this.loadoutOf = deps.loadoutOf ?? (() => undefined);
@@ -519,7 +524,7 @@ export class CupTables implements GatewayExtension {
       seated,
       watchers: new Map(),
       maxWatchers: opening.watchers === "unlimited" ? Number.POSITIVE_INFINITY : cup.CUP_TABLE_AUDIENCE.maxWatchers,
-      chat: new TableChat(this.clock, this.chatFilter),
+      chat: new TableChat(this.clock, this.chatFilter, this.said),
       reactions: new TableReactions(this.listOwned),
       gifts: new TableGifts(this.giftTill, name, this.clock())
     };

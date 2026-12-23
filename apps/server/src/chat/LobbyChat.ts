@@ -1,6 +1,7 @@
 import type { ChatMessage } from "@domino-poker/shared";
 
 import type { Clock } from "../timers/TurnTimerScheduler.js";
+import type { SaidTexts } from "./SaidTexts.js";
 
 export type ChatRejectCode = "INVALID_MESSAGE" | "RATE_LIMITED";
 
@@ -36,11 +37,11 @@ export interface LobbyChatOptions {
    * NETIEK filtrēti.
    */
   readonly filterText?: (text: string) => string;
+  /** Where every line shown is remembered as said, so that it may be translated. */
+  readonly said?: SaidTexts | undefined;
 }
 
 const DEFAULT_HISTORY_LIMIT = 50;
-/** Cik pēdējos atšķirīgos ziņu tekstus atceras `hasRecentText`. */
-const RECENT_TEXT_LIMIT = 1000;
 const DEFAULT_MAX_LENGTH = 200;
 const DEFAULT_BURST_CAPACITY = 5;
 const DEFAULT_REFILL_MS = 2000;
@@ -70,7 +71,7 @@ interface TokenBucket {
 export class LobbyChat {
   private readonly clock: Clock;
   private readonly historyLimit: number;
-  private readonly recentTexts = new Set<string>();
+  private readonly said: SaidTexts | undefined;
   private readonly maxLength: number;
   private readonly burstCapacity: number;
   private readonly refillMs: number;
@@ -89,6 +90,7 @@ export class LobbyChat {
     this.createMessageId = options.createMessageId ?? defaultMessageId;
     this.onMessage = options.onMessage;
     this.filterText = options.filterText;
+    this.said = options.said;
   }
 
   /**
@@ -100,7 +102,7 @@ export class LobbyChat {
   hydrate(messages: readonly ChatMessage[]): void {
     this.buffer.push(...messages);
     for (const message of messages) {
-      this.rememberText(message.text);
+      this.said?.add(message.text);
     }
     if (this.buffer.length > this.historyLimit) {
       this.buffer.splice(0, this.buffer.length - this.historyLimit);
@@ -141,7 +143,7 @@ export class LobbyChat {
       serverNow: now
     };
     this.buffer.push(message);
-    this.rememberText(message.text);
+    this.said?.add(message.text);
     if (this.buffer.length > this.historyLimit) {
       this.buffer.splice(0, this.buffer.length - this.historyLimit);
     }
@@ -175,7 +177,7 @@ export class LobbyChat {
       serverNow: this.clock()
     };
     this.buffer.push(message);
-    this.rememberText(message.text);
+    this.said?.add(message.text);
     if (this.buffer.length > this.historyLimit) {
       this.buffer.splice(0, this.buffer.length - this.historyLimit);
     }
@@ -187,23 +189,6 @@ export class LobbyChat {
       }
     }
     return message;
-  }
-
-  /**
-   * Vai šāds teksts nesen ir bijis čata ziņa (tulkošanas maršruta vārtiem). Logs ir
-   * lielāks par `historyLimit`, jo klients ekrānā tur arī ziņas, kas no servera
-   * vēstures jau izkritušas.
-   */
-  hasRecentText(text: string): boolean {
-    return this.recentTexts.has(text);
-  }
-
-  private rememberText(text: string): void {
-    this.recentTexts.delete(text); // atkārtota ziņa pārceļas uz beigām
-    this.recentTexts.add(text);
-    if (this.recentTexts.size > RECENT_TEXT_LIMIT) {
-      this.recentTexts.delete(this.recentTexts.values().next().value as string);
-    }
   }
 
   /** Pēdējās (līdz `historyLimit`) ziņas — kopija, lai ārējie to nemainītu. */

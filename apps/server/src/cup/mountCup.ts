@@ -1,6 +1,7 @@
 import { cup as sharedCup, type PublicLoadout } from "@domino-poker/shared";
 
 import type { AuthService } from "../auth/AuthService.js";
+import type { SaidTexts } from "../chat/SaidTexts.js";
 import type { CupMode } from "../config.js";
 import type { ExtensionLink, GatewayExtension } from "../net/GatewayExtension.js";
 import { isPostgresDatabaseUrl } from "../storage/index.js";
@@ -75,6 +76,8 @@ export interface MountCupOptions {
    * the lobby has none.
    */
   readonly chatFilter?: (text: string) => string;
+  /** Where every line of the tables' chats is remembered as said: the lobby's own, for the translation. */
+  readonly said?: SaidTexts | undefined;
   /** What the connection's account wears, once it is known; without it no seat says. */
   readonly loadoutOf?: (link: ExtensionLink) => PublicLoadout | undefined;
   /** What the champions wear; without it no row says. */
@@ -117,6 +120,7 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
       console.error(line);
     },
     ...(options.chatFilter !== undefined ? { chatFilter: options.chatFilter } : {}),
+    said: options.said,
     ...(options.loadoutOf !== undefined ? { loadoutOf: options.loadoutOf } : {})
   });
   const cup = assembleCup({

@@ -2,6 +2,7 @@ import { cup, type GiftId, type PublicLoadout, type ServerEvent } from "@domino-
 import { expect } from "vitest";
 
 import { LobbyChat } from "../../src/chat/LobbyChat.js";
+import type { SaidTexts } from "../../src/chat/SaidTexts.js";
 import { CupTables, type CupTableOpening, type CupTableSink } from "../../src/cup/CupTables.js";
 import type { CupTableCheckpoint, CupTableInput } from "../../src/cup/CupTableHost.js";
 import { DisplayIdRegistry } from "../../src/identity/DisplayIdRegistry.js";
@@ -317,6 +318,8 @@ export class NetWorld {
       readonly extension?: (tables: CupTables, clock: FakeClock) => GatewayExtension;
       /** What the tables' chats mask words with, as the lobby's chat does. Default: nothing is masked. */
       readonly chatFilter?: (text: string) => string;
+      /** Where every line of the tables' chats is remembered. */
+      readonly said?: SaidTexts;
       /** What each account wears, read as it signs in and by `gateway.refreshLoadout`. Default: nobody's look is known. */
       readonly looks?: (userId: string) => Promise<PublicLoadout>;
       /** What each account owns. Default: nobody owns a sticker. */
@@ -339,6 +342,7 @@ export class NetWorld {
         log: (line) => this.logged.push(line),
         loadoutOf: (link) => this.gateway.getSeatProfile(link.clientId)?.loadout,
         ...(options.chatFilter !== undefined ? { chatFilter: options.chatFilter } : {}),
+        said: options.said,
         ...(options.listOwned !== undefined ? { listOwned: options.listOwned } : {}),
         gifts: options.purse && new GiftTill(options.purse)
       });

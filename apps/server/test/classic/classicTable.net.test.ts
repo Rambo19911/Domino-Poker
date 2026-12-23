@@ -2,6 +2,7 @@ import { CLASSIC_CONFIG, replayClassic, type Seat } from "@domino-poker/core/cla
 import { botLoadout } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
+import { SaidTexts } from "../../src/chat/SaidTexts.js";
 import { type Client, ClassicWorld, firstLegal, START_COINS } from "./classicWorld.js";
 import { publicKeyOf } from "../cup/keys.js";
 
@@ -404,6 +405,21 @@ describe("a move once, and only on its turn (K12)", () => {
 });
 
 describe("the room's chat (J6, J20)", () => {
+  it("a line said while the room waits or at its table may be translated; one refused was never said", async () => {
+    const said = new SaidTexts();
+    const world = new ClassicWorld({ tables: "live", said });
+    const [ann, lou] = await world.connectAll(["ann", "lou"]);
+    const roomId = await world.roomOf(ann!, 0, TARGET);
+
+    ann!.chat(roomId, " my friend ");
+    lou!.chat(roomId, "translate this for me");
+    await world.settle();
+
+    expect(ann!.lines()).toMatchObject([{ text: "my friend" }]);
+    expect(said.has("my friend")).toBe(true);
+    expect(said.has("translate this for me")).toBe(false);
+  });
+
   it("the seated and the viewers write and read it from the wait on; a guest cannot write; nobody writes twice in 3 s; one who joins is sent the lines so far", async () => {
     const world = new ClassicWorld({ tables: "live" });
     const [ann, ben, eve, fay, lou] = await world.connectAll(["ann", "ben", "eve", "fay", "lou"]);

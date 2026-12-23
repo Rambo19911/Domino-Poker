@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
 
 import type { AuthService } from "../auth/AuthService.js";
+import type { SaidTexts } from "../chat/SaidTexts.js";
 import type { ClassicMode } from "../config.js";
 import { failureKind } from "../cup/failureKind.js";
 import { startWakeLoop } from "../cup/wakeLoop.js";
@@ -57,6 +58,8 @@ export interface MountClassicOptions {
   readonly botPaceMs: number;
   /** Masks blocked words in the rooms' chat lines: the lobby's filter, or none. */
   readonly chatFilter?: ((text: string) => string) | undefined;
+  /** Where every line of the rooms' chats is remembered as said: the lobby's own, for the translation. */
+  readonly said?: SaidTexts | undefined;
   /** J19: the person plays in an MP room or a cup match now. */
   readonly busyElsewhere: (person: Person) => boolean;
   /** Whether a new match may be made ready now; not while an update comes. */
@@ -104,6 +107,7 @@ export function mountClassic(options: MountClassicOptions): ClassicModule | unde
         times: { turnMs: CLASSIC_CONFIG.turnMs, passPauseMs: CLASSIC_CONFIG.passPauseMs, roundPauseMs: CLASSIC_CONFIG.roundPauseMs, botMs: options.botPaceMs }
       }),
     chatFilter: options.chatFilter,
+    said: options.said,
     lightningOwners: options.lightningOwners,
     listOwned: (userId) => wallet.listOwnedItems(userId),
     gifts: options.gifts,

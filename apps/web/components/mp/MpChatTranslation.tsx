@@ -10,6 +10,9 @@ export type ChatTranslationState =
   | { readonly status: "translated"; readonly text: string }
   | { readonly status: "error" };
 
+/** Words are translated: a line of emoji alone reads the same in every language. */
+const HAS_WORDS = /\p{L}/u;
+
 export function MpChatTranslationButton({
   labels: t,
   message,
@@ -30,6 +33,7 @@ export function MpChatTranslationButton({
     );
   };
 
+  if (!HAS_WORDS.test(message.text)) return null;
   return (
     <button
       className="mpChatTranslateButton"

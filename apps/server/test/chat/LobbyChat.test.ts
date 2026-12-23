@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { LobbyChat } from "../../src/chat/LobbyChat.js";
+import { SaidTexts } from "../../src/chat/SaidTexts.js";
 
 function makeChat(
   overrides: Partial<{
@@ -164,16 +165,26 @@ describe("LobbyChat moderation (Phase 3.2)", () => {
   });
 });
 
-describe("LobbyChat.hasRecentText (D8)", () => {
-  it("knows texts it accepted, including ones that scrolled out of history", () => {
-    const chat = new LobbyChat({ clock: () => 0, historyLimit: 2, burstCapacity: 100 });
+describe("what the lobby's chat says is known to have been said (D8)", () => {
+  it("every text it accepted, as it was shown, including ones that scrolled out of history", () => {
+    const said = new SaidTexts();
+    const chat = new LobbyChat({ clock: () => 0, historyLimit: 2, burstCapacity: 100, said, filterText: (text) => text.replace("darn", "****") });
+    chat.hydrate([{ id: "m0", authorDisplayId: "#AAAAA", text: "before the restart", serverNow: 0 }]);
+    chat.announce("from the admin");
     chat.submit("p1", "#AAAAA", "  first  ");
     chat.submit("p1", "#AAAAA", "second");
     chat.submit("p1", "#AAAAA", "third");
 
     expect(chat.history().map((message) => message.text)).toEqual(["second", "third"]);
-    expect(chat.hasRecentText("first")).toBe(true);
-    expect(chat.hasRecentText("third")).toBe(true);
-    expect(chat.hasRecentText("never said")).toBe(false);
+    chat.submit("p1", "#AAAAA", "darn it");
+    for (const text of ["before the restart", "from the admin", "first", "third", "**** it"]) expect(said.has(text), text).toBe(true);
+    expect(said.has("never said")).toBe(false);
+    expect(said.has("darn it")).toBe(false);
+  });
+
+  it("only the latest texts are remembered, and one said again is one of them", () => {
+    const said = new SaidTexts(2);
+    for (const text of ["a", "b", "a", "c"]) said.add(text);
+    expect(["a", "b", "c"].filter((text) => said.has(text))).toEqual(["a", "c"]);
   });
 });

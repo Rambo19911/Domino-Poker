@@ -1,6 +1,7 @@
 import { cup, type ChatMessage, type CupTableChatErrorCode } from "@domino-poker/shared";
 
 import { LobbyChat } from "./LobbyChat.js";
+import type { SaidTexts } from "./SaidTexts.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 
 /**
@@ -40,10 +41,11 @@ export class TableChat<Author extends { readonly name: string }> {
    */
   private readonly authors = new WeakMap<ChatMessage, Author>();
 
-  /** `filterText` masks blocked words: the function the lobby's chat is given, or none. */
+  /** `filterText` masks blocked words, and `said` remembers the lines: what the lobby's chat is given, or none. */
   constructor(
     private readonly clock: Clock,
-    filterText: ((text: string) => string) | undefined
+    filterText: ((text: string) => string) | undefined,
+    said?: SaidTexts
   ) {
     const { maxLength, authorIntervalMs, historySize } = cup.CUP_TABLE_AUDIENCE.chat;
     this.chat = new LobbyChat({
@@ -53,7 +55,8 @@ export class TableChat<Author extends { readonly name: string }> {
       // One line, and the next when a whole interval has passed: no burst.
       burstCapacity: 1,
       refillMs: authorIntervalMs,
-      ...(filterText !== undefined ? { filterText } : {})
+      ...(filterText !== undefined ? { filterText } : {}),
+      said
     });
   }
 

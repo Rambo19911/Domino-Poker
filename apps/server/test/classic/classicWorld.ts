@@ -3,6 +3,7 @@ import { classic, type GiftId, type PublicLoadout, type SeatGift, type ServerEve
 import { expect } from "vitest";
 
 import { LobbyChat } from "../../src/chat/LobbyChat.js";
+import type { SaidTexts } from "../../src/chat/SaidTexts.js";
 import { classicGateway } from "../../src/classic/classicGateway.js";
 import type { ClassicMatches, MatchStart, TableHost } from "../../src/classic/classicMatches.js";
 import type { ClassicMoney } from "../../src/classic/classicMoney.js";
@@ -355,6 +356,8 @@ export interface WorldOptions {
   readonly lightningOwners?: LightningOwners;
   /** What each account owns; without it nobody owns a sticker. */
   readonly listOwned?: (userId: string) => Promise<readonly string[]>;
+  /** Where every line of the rooms' chats is remembered. */
+  readonly said?: SaidTexts;
   /** What pays for gifts; without it nobody has coins for one. */
   readonly purse?: Pick<WalletService, "spend">;
 }
@@ -394,6 +397,7 @@ export class ClassicWorld {
       newSeed: options.seeds ?? (() => "seed"),
       lightningOwners: options.lightningOwners,
       listOwned: options.listOwned,
+      said: options.said,
       gifts: options.purse && new GiftTill(options.purse),
       log: (line) => this.logged.push(line)
     });

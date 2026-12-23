@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import type { classic, CupTableChatErrorCode, GiftRequest, ReactionId } from "@domino-poker/shared";
 
+import type { SaidTexts } from "../chat/SaidTexts.js";
 import { TableChat } from "../chat/tableChat.js";
 import { failureKind } from "../cup/failureKind.js";
 import type { ExtensionLink } from "../net/GatewayExtension.js";
@@ -61,6 +62,8 @@ export interface ClassicRoomsDeps {
   readonly matches: (host: TableHost) => ClassicMatches;
   /** Masks blocked words in every chat line: the lobby's filter, or none. */
   readonly chatFilter?: ((text: string) => string) | undefined;
+  /** Where every line of the rooms' chats is remembered as said: the lobby's own, for the translation. */
+  readonly said?: SaidTexts | undefined;
   /** Asked as a match starts; without it nobody plays with Lightning. */
   readonly lightningOwners?: LightningOwners | undefined;
   /** What an account owns, asked as it sends a sticker; without it nobody owns one. */
@@ -216,7 +219,7 @@ export class ClassicRooms {
       return this.tell(person.player.id, refusal);
     }
     const created = createRoom(parsed.value, this.deps.clock());
-    const chat = new TableChat<classic.ClassicChatLine["author"]>(this.deps.clock, this.deps.chatFilter);
+    const chat = new TableChat<classic.ClassicChatLine["author"]>(this.deps.clock, this.deps.chatFilter, this.deps.said);
     const reactions = new TableReactions(this.deps.listOwned ?? (async () => []));
     const cell = new RoomCell(this.deps.clock(), created.room, this.deps.createScheduler(), chat, reactions, (at, prev, actions) => this.carryOut(at, prev, actions), this.deps.log);
     cell.profiles.set(person.player.id, person.profile);
