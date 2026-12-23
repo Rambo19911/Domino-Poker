@@ -10,11 +10,8 @@ import type { PlayerSnapshot } from "@domino-poker/core/multiplayer";
 
 import type { PlayerView, SeatTuple } from "@domino-poker/engine";
 
-import { type BotMove, decideMoveFromView } from "../bot/botBridge";
+import { type BotMove, decideAdvice } from "../bot/botBridge";
 import { assemblePlayerView } from "../bot/playerView";
-
-/** MP padoms vienmēr ir epic līmenī (D5) — augstākais ISMCTS budžets. */
-const HINT_DIFFICULTY = "epic" as const;
 
 /**
  * Būvē skatītāja `PlayerView` no MP snapshot. `snapshot.players` ir sēdvietu secībā
@@ -57,5 +54,5 @@ export function buildMpPlayerView(snapshot: PlayerSnapshot): PlayerView {
  * Async; izsaucējam jāatceļ novecojis rezultāts, ja mainījusies kārta/roka (D11).
  */
 export function computeMpHint(snapshot: PlayerSnapshot): Promise<BotMove> {
-  return decideMoveFromView(buildMpPlayerView(snapshot), HINT_DIFFICULTY);
+  return decideAdvice(buildMpPlayerView(snapshot), snapshot.revealed ?? []);
 }

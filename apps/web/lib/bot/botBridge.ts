@@ -10,13 +10,13 @@
 // (`../mp/botView.ts`). Šeit paliek tikai worker transports + core-GameState → PlayerView
 // salikums + lēmumi.
 
-import type { DominoTile, GameState } from "@domino-poker/core";
+import type { DominoTile, GameState, RevealedTile } from "@domino-poker/core";
 
 import type { Move, PlayerView, Seat, SeatTuple } from "@domino-poker/engine";
 import { getTile } from "@domino-poker/engine";
 
 import { BOT_DIFFICULTIES, type BotBehaviorChoice, type BotDifficulty } from "./difficulty";
-import { assemblePlayerView, seedFor } from "./playerView";
+import { assemblePlayerView, seedFor, toTileIndex } from "./playerView";
 
 /**
  * Uz cilvēku vērstas uzvedības payload worker-im (sk. `docs/bot-behaviors.md`). Tikai
@@ -32,7 +32,7 @@ type WorkerMoveBehavior = {
 /**
  * Atrisina per-seat uzvedības izvēli uz worker payload. `inclusion` / nav izvēles / nav cilvēka
  * pie galda → `undefined` (worker uzvedas kā šobrīd). Citādi — mērķē uz cilvēka sēdvietu.
- * `targetSeat` prasa pilnu `GameState`, tāpēc to dara TIKAI šeit (NE `decideMoveFromView` hint ceļā).
+ * `targetSeat` prasa pilnu `GameState`, tāpēc to dara TIKAI šeit.
  */
 function resolveWorkerBehavior(
   state: GameState,
@@ -156,6 +156,14 @@ type BotWorkerRequest =
       moveIterations: number;
       seed: number;
       behavior?: WorkerMoveBehavior;
+    }
+  | {
+      kind: "advice";
+      view: PlayerView;
+      moveIterations: number;
+      seed: number;
+      behaviors: readonly (WorkerMoveBehavior | undefined)[];
+      revealed: readonly { seat: Seat; tile: number }[];
     };
 
 function requestFromWorker(message: BotWorkerRequest): Promise<WorkerResponse> {
@@ -194,41 +202,14 @@ export type BotMove = {
   readonly declaredNumber: number | undefined;
 };
 
-/**
- * Aprēķina gājienu no JAU uzbūvēta `PlayerView` (dala SP + MP: SP būvē no core GameState,
- * MP no servera snapshot). Vienīgais worker-move ceļš — konversija atpakaļ uz {side1,side2}
- * + calledPip → declaredNumber notiek te, tāpēc abi izsaucēji dala identisku semantiku.
- */
-// Vienīgais worker-move ceļš: sūta pieprasījumu (ar opcionālu uzvedību) un konvertē atbildi
-// atpakaļ uz {side1,side2} + declaredNumber. `decideMoveFromView` (hint/MP) un `decideMove` (SP)
-// abi šo lieto ar identisku semantiku; atšķiras tikai uzvedība (hint to nekad nepadod).
-async function runMove(
-  view: PlayerView,
-  difficulty: BotDifficulty,
-  behavior?: WorkerMoveBehavior
-): Promise<BotMove> {
-  const { moveIterations } = BOT_DIFFICULTIES[difficulty];
-  const response = await requestFromWorker({
-    kind: "move",
-    view,
-    moveIterations,
-    seed: seedFor(view),
-    ...(behavior === undefined ? {} : { behavior })
-  });
-  if (!response.move) throw new Error("bot worker: invalid move response");
-  const tile = getTile(response.move.tile);
+/** Worker-a atbilde atpakaļ uz {side1,side2} + calledPip → declaredNumber. */
+function toBotTile({ move }: WorkerResponse): BotMove {
+  if (!move) throw new Error("bot worker: invalid move response");
+  const tile = getTile(move.tile);
   return {
     tile: { side1: tile.a, side2: tile.b },
-    declaredNumber: response.move.calledPip >= 0 ? response.move.calledPip : undefined
+    declaredNumber: move.calledPip >= 0 ? move.calledPip : undefined
   };
-}
-
-export async function decideMoveFromView(
-  view: PlayerView,
-  difficulty: BotDifficulty
-): Promise<BotMove> {
-  // Hint / MP ceļš — NEKAD nepadod uzvedību (nav `GameState`; uzvedas kā `inclusion`).
-  return runMove(view, difficulty);
 }
 
 export async function decideMove(
@@ -237,5 +218,46 @@ export async function decideMove(
   difficulty: BotDifficulty,
   behavior?: BotBehaviorChoice
 ): Promise<BotMove> {
-  return runMove(buildPlayerView(state, seat), difficulty, resolveWorkerBehavior(state, behavior));
+  const view = buildPlayerView(state, seat);
+  const hunt = resolveWorkerBehavior(state, behavior);
+  return toBotTile(
+    await requestFromWorker({
+      kind: "move",
+      view,
+      moveIterations: BOT_DIFFICULTIES[difficulty].moveIterations,
+      seed: seedFor(view),
+      ...(hunt === undefined ? {} : { behavior: hunt })
+    })
+  );
+}
+
+/**
+ * What The Sage advises the player whose view it is, in every kind of game. `revealed`: tiles of
+ * the others that lie face up. `behaviors`, by the seat: who hunts the player.
+ */
+export async function decideAdvice(
+  view: PlayerView,
+  revealed: readonly RevealedTile[],
+  behaviors: readonly (WorkerMoveBehavior | undefined)[] = []
+): Promise<BotMove> {
+  return toBotTile(
+    await requestFromWorker({
+      kind: "advice",
+      view,
+      moveIterations: BOT_DIFFICULTIES.epic.moveIterations,
+      seed: seedFor(view),
+      behaviors,
+      revealed: revealed.map(({ seat, tile }) => ({ seat, tile: toTileIndex(tile) }))
+    })
+  );
+}
+
+/** The same in a game against the computer, whose bots may be bosses. */
+export async function decideHint(
+  state: GameState,
+  seat: number,
+  revealed: readonly RevealedTile[],
+  behaviors?: readonly BotBehaviorChoice[]
+): Promise<BotMove> {
+  return decideAdvice(buildPlayerView(state, seat), revealed, behaviors?.map((choice) => resolveWorkerBehavior(state, choice)));
 }
