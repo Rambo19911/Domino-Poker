@@ -60,6 +60,27 @@ describe("a game against the computer", () => {
     expect(opened).toBeGreaterThan(3);
   });
 
+  it("says that a tile was opened just now only until the next thing happens, and never of a charge that opened none", () => {
+    let struck = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const moments = [...played(start(seed, true))];
+      moments.slice(1).forEach((after, nth) => {
+        const isOpened = spLightning(after).revealed.some((one) => !spLightning(moments[nth]!).revealed.some(({ tile }) => tileKey(tile) === tileKey(one.tile)));
+        expect(after.hasJustStruck).toBe(isOpened);
+        if (isOpened) struck += 1;
+      });
+    }
+    expect(struck).toBeGreaterThan(3);
+    const table = [...played(start(1, true))].find((one) => one.game.currentPlayerIndex === 0 && one.game.phase === "playing" && one.lightning!.charges[0]?.tile !== undefined && one.game.currentTrick.length < 4)!;
+    const { game, lightning } = table;
+    const move = safetyMove(game.players[0]!, game)!;
+    const others = game.players.flatMap(({ hand }, seat) => (seat === 0 ? [] : hand.map((tile) => ({ seat: seat as 1 | 2 | 3, tile }))));
+    const next = playTile(game, move.tile, move.declaredNumber).state;
+    const charges = [{ seat: 0, fromRound: 1, tile: move.tile }] as const;
+    const after = (revealed: typeof others) => stepSpTable({ ...table, lightning: { ...lightning!, charges, revealed } }, next).hasJustStruck;
+    expect([after([]), after(others)]).toEqual([true, false]);
+  });
+
   it("knows the newest tile on the table, also when its trick has just been taken", () => {
     const moments = [...played(start(5, true))];
     let last: string | null = null;

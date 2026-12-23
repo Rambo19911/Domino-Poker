@@ -11,6 +11,7 @@ import {
   type Seat,
   type Tile
 } from "@domino-poker/core/classic";
+import { pauseAfterStrike } from "@domino-poker/shared";
 
 import type { Seats } from "./room.js";
 import { mapSeats, withSeat } from "./roomParts.js";
@@ -26,6 +27,7 @@ import { mapSeats, withSeat } from "./roomParts.js";
  *   - a bot (J3), a leaver's bot (J9), a person away (J15) and a person who let
  *     the clock run out `idleMarkAfterTimeouts` times in a row (K7) are moved
  *     the same way, a bot's pause after the move before, until the person acts;
+ *   - a tile that Lightning turned up is shown before the server moves a seat;
  *   - a turn's clock opens once the passes before it are shown (`passPauseMs`
  *     each); a finished round is shown for `roundPauseMs`, then dealt anew.
  *
@@ -60,6 +62,8 @@ export interface Table {
   /** Every command applied, in order. */
   readonly moves: readonly ClassicCommand[];
   readonly pace: TablePace;
+  /** When Lightning last turned a tile up; missing before it has. */
+  readonly struckAt?: number | undefined;
 }
 
 export interface TableTimes {
@@ -113,7 +117,7 @@ export function openTable(start: TableStart, now: number, times: TableTimes): Ta
     throw new Error(`[classic] table ${start.matchId} cannot start: ${opened.errors.map((error) => error.code).join(", ")}`);
   }
   const seats = mapSeats(start.controls, (control): TableSeat => ({ control, timeouts: 0 }));
-  const table: Table = { matchId: start.matchId, setup: start.setup, game: opened.state, seats, moves: [], pace: paceAfter(opened.state, opened.events, now, times) };
+  const table: Table = { matchId: start.matchId, setup: start.setup, game: opened.state, seats, moves: [], pace: paceAfter(opened.state, opened.events, undefined, now, times) };
   return { table, events: opened.events };
 }
 
@@ -184,7 +188,7 @@ function control(table: Table, at: Seat, to: Control, now: number, times: TableT
   if (pace.kind !== "turn" || turnOf(table.game) !== at) {
     return { ...table, seats };
   }
-  return { ...table, seats, pace: { ...pace, botAt: Math.max(pace.opensAt, now) + times.botMs } };
+  return { ...table, seats, pace: { ...pace, botAt: botMovesAt(Math.max(pace.opensAt, now), table.struckAt, times) } };
 }
 
 function play(table: Table, input: Extract<TableInput, { readonly type: "PLAY" }>, now: number, times: TableTimes): TableStep {
@@ -225,15 +229,21 @@ function command(table: Table, made: ClassicCommand, now: number, times: TableTi
 }
 
 function applied(table: Table, made: ClassicCommand, game: ClassicState, events: readonly ClassicEvent[], now: number, times: TableTimes): Table {
-  return { ...table, game, moves: [...table.moves, made], pace: paceAfter(game, events, now, times) };
+  const struckAt = events.some((event) => event.type === "TILE_REVEALED") ? now : table.struckAt;
+  return { ...table, game, moves: [...table.moves, made], pace: paceAfter(game, events, struckAt, now, times), struckAt };
+}
+
+/** The server moves a seat a bot's pause after `from`, and not before a tile turned up at `struckAt` has been shown. */
+function botMovesAt(from: number, struckAt: number | undefined, times: TableTimes): number {
+  return from + pauseAfterStrike(times.botMs, struckAt === undefined ? undefined : from - struckAt);
 }
 
 /** What the table waits for after `events`: each pass is shown for a pass pause before anything else happens. */
-function paceAfter(game: ClassicState, events: readonly ClassicEvent[], now: number, times: TableTimes): TablePace {
+function paceAfter(game: ClassicState, events: readonly ClassicEvent[], struckAt: number | undefined, now: number, times: TableTimes): TablePace {
   const shown = now + events.filter((event) => event.type === "PASSED").length * times.passPauseMs;
   switch (game.phase.kind) {
     case "playing":
-      return { kind: "turn", opensAt: shown, endsAt: shown + times.turnMs, botAt: shown + times.botMs };
+      return { kind: "turn", opensAt: shown, endsAt: shown + times.turnMs, botAt: botMovesAt(shown, struckAt, times) };
     case "roundOver":
       return { kind: "break", nextRoundAt: shown + times.roundPauseMs };
     case "matchOver":

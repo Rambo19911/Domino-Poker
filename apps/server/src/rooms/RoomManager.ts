@@ -25,7 +25,7 @@ import {
 } from "./LobbyManager.js";
 import { GameDirector, type StepResult } from "./GameDirector.js";
 import { LobbyError } from "./lobbyErrors.js";
-import { pacingDelayAfter } from "./pacing.js";
+import { nextStepDelay, pacingDelayAfter } from "./pacing.js";
 import {
   RoomEngine,
   type HintOutcome,
@@ -840,10 +840,15 @@ export class RoomManager {
         this.clearPacing(roomId);
         return;
       }
-      timer.schedule(this.clock() + this.pacingDelayFor(result), runStep);
+      runStepAfter(this.pacingDelayFor(result));
+    };
+    const runStepAfter = (delayMs: number): void => {
+      const engine = this.requireEngine(roomId);
+      const now = this.clock();
+      timer.schedule(now + nextStepDelay(delayMs, { turn: engine.getGameState().currentTurn, struckAt: engine.struckAt }, now), runStep);
     };
 
-    timer.schedule(this.clock() + this.botPaceMs, runStep);
+    runStepAfter(this.botPaceMs);
   }
 
   /** Aizture pirms NĀKAMĀ soļa pēc dotā soļa veida. */

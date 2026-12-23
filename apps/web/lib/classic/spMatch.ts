@@ -63,6 +63,8 @@ export interface SpMatch {
   readonly beat: Beat;
   /** The tiles that Lightning opened, until the round's result lays every hand open. */
   readonly revealed: readonly RevealedTile[];
+  /** How long passes have been shown since the latest tile was played, if that turned one of a bot up; missing if it did not. */
+  readonly sinceStrikeMs?: number | undefined;
 }
 
 export type SpAction =
@@ -195,7 +197,8 @@ function passShown(match: SpMatch): SpMatch {
   }
   const [, ...rest] = match.beat.seats;
   const [seat, ...more] = rest;
-  return { ...match, beat: seat === undefined ? phaseBeat(match.game) : { kind: "pass", seats: [seat, ...more] } };
+  const sinceStrikeMs = match.sinceStrikeMs === undefined ? undefined : match.sinceStrikeMs + CLASSIC_CONFIG.passPauseMs;
+  return { ...match, sinceStrikeMs, beat: seat === undefined ? phaseBeat(match.game) : { kind: "pass", seats: [seat, ...more] } };
 }
 
 function next(match: SpMatch): SpMatch {
@@ -226,7 +229,8 @@ function absorb(match: SpMatch, game: ClassicState, events: readonly ClassicEven
   const [seat, ...more] = passes;
   const beat: Beat = seat === undefined ? phaseBeat(game) : { kind: "pass", seats: [seat, ...more] };
   const revealed = game.phase.kind === "playing" ? (game.lightning?.revealed ?? []) : stillHeld(match.revealed, game.phase.result.hands);
-  return { ...match, game, lastEnd, beat, revealed };
+  const sinceStrikeMs = events.some((event) => event.type === "TILE_REVEALED") ? 0 : undefined;
+  return { ...match, game, lastEnd, beat, revealed, sinceStrikeMs };
 }
 
 /** What the engine's phase shows once no pass is left to show. */

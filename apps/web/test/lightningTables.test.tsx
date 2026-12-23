@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type { DominoTile, GameState, RevealedTile } from "@domino-poker/core";
 import { mulberry32 } from "@domino-poker/engine";
+import { LIGHTNING_SHOWN_MS } from "@domino-poker/shared";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -251,6 +252,31 @@ describe("against the computer", () => {
     expect(opened).toHaveLength(1);
     expect(opened[0]).toMatch(/^AI [123]: \d-\d, seen by everyone$/);
     expect(told).toEqual(opened);
+  });
+
+  it("the bot after the strike waits until the tile has been seen, and the next one does not", async () => {
+    render(game(true));
+    const played = () => all(".playedTileWithLabel").length;
+    const charged = () => all(".chargeMark").length > 0;
+    // Until the charge is the only thing left to press on.
+    const ask = () => press(".bidDialog .bidButton") || press(".numberDialog .numberChoices button") || press(".primaryButton", labels.continueGame);
+    let before = 0;
+    for (let ms = 0; ms < 400_000; ms += 250) {
+      const own = all(".humanTileButton.valid");
+      const ofCharge = own.find((button) => button.querySelector(".chargeMark") !== null);
+      before = played();
+      if (!ask() && own.length > 0) act(() => (ofCharge ?? own[0]!).click());
+      // A tile that may lead with either number asks which one first.
+      if (press(".numberDialog .numberChoices button") || ofCharge !== undefined) if (!charged()) break;
+      await wait(250);
+    }
+    expect([charged(), played()]).toEqual([false, before + 1]);
+    await wait(LIGHTNING_SHOWN_MS - 1);
+    expect([openTiles().length, played()]).toEqual([1, before + 1]);
+    await wait(1);
+    expect(played()).toBe(before + 2);
+    await wait(1_000);
+    expect(played()).toBe(before + 3);
   });
 
   it("there is none for who owns no Lightning, nor when it is only known in the middle of the game", async () => {

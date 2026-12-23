@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type { RevealedTile } from "@domino-poker/core";
 import { CLASSIC_CONFIG, type Seat, type Tile } from "@domino-poker/core/classic";
+import { LIGHTNING_SHOWN_MS } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { useReducer } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClassicScreen } from "../../components/classic/ClassicScreen";
 import { ClassicTable } from "../../components/classic/ClassicTable";
 import { ClassicRoomsScreen } from "../../components/classic/rooms/ClassicRoomsScreen";
-import { spStep, type SpMatch } from "../../lib/classic/spMatch";
+import { spStep, startSpMatch, type SpMatch } from "../../lib/classic/spMatch";
+import { BOT_PAUSE_MS, botPause } from "../../lib/classic/useClassicSp";
 import { classicTexts } from "../../lib/classic/texts";
 import { markTutorialUsed } from "../../lib/classic/tutorial/firstMatch";
 import { getAppStrings } from "../../lib/i18n";
@@ -285,7 +287,7 @@ describe("against the computer", () => {
     expect(openTiles()).toEqual([]);
   });
 
-  const game = (ownsLightning: boolean) => <ClassicScreen me={{ name: "Marta", avatarUrl: null, title: null }} player={{ kind: "guest" }} labels={labels} locale="en" audio={audio} level="easy" target={300} seed="lightning-1" ownsLightning={ownsLightning} onExit={noop} />;
+  const game = (ownsLightning: boolean, seed = "lightning-1") => <ClassicScreen me={{ name: "Marta", avatarUrl: null, title: null }} player={{ kind: "guest" }} labels={labels} locale="en" audio={audio} level="easy" target={300} seed={seed} ownsLightning={ownsLightning} onExit={noop} />;
   const marks = () => all(".chargeMark").length;
 
   it("is for who owns it as the match begins, and for nobody who comes to own it in the middle", () => {
@@ -295,6 +297,38 @@ describe("against the computer", () => {
     cleanup();
     render(game(true)).rerender(game(false));
     expect(marks()).toBe(1);
+  });
+
+  const lineCount = () => all(".classicLine .classicTile").length;
+
+  it("the next bot plays the very tile it opened, once that has been seen", async () => {
+    render(game(true, "seen-20"));
+    for (let waited = 0; all(".classicHandTile.can").length === 0 && waited < 20; waited += 1) await wait(BOT_PAUSE_MS);
+    tap("Play 3-6, Lightning");
+    const tiles = lineCount();
+    await wait(LIGHTNING_SHOWN_MS - 1);
+    expect([openTiles(), lineCount()]).toEqual([["AI 1: 1-3, seen by everyone"], tiles]);
+    await wait(1);
+    expect([openTiles(), lineCount()]).toEqual([[], tiles + 1]);
+    // The bot after it takes no longer than ever.
+    await wait(BOT_PAUSE_MS);
+    expect(lineCount()).toBeGreaterThan(tiles + 1);
+  });
+
+  it("a bot waits for the tile only after a strike that opened one, and the passes told since count", () => {
+    const struck = spStep(withCharge(humanToPlay(), tile(5, 6)), { type: "tap", tile: tile(5, 6) });
+    expect(struck.revealed).toHaveLength(1);
+    expect(botPause(struck)).toBe(LIGHTNING_SHOWN_MS);
+    const passed = spStep({ ...struck, beat: { kind: "pass", seats: [1] } }, { type: "passShown" });
+    expect(botPause(passed)).toBe(Math.max(BOT_PAUSE_MS, LIGHTNING_SHOWN_MS - CLASSIC_CONFIG.passPauseMs));
+
+    const charged = withCharge(humanToPlay(), tile(5, 6));
+    const { phase } = charged.game;
+    if (phase.kind !== "playing") throw new Error("no round in play");
+    const others = phase.hands.flatMap((hand, seat) => (seat === 0 ? [] : hand.map((held) => ({ seat: seat as Seat, tile: held }))));
+    const allOpen = { ...charged, revealed: others, game: { ...charged.game, lightning: { ...charged.game.lightning!, revealed: others } } };
+    expect(botPause(spStep(allOpen, { type: "tap", tile: tile(5, 6) }))).toBe(BOT_PAUSE_MS);
+    expect(botPause(startSpMatch({ level: "easy", target: 100, seed: "seen-20" }))).toBe(BOT_PAUSE_MS);
   });
 
   it("is not in the browser's first match, which may show the tutorial", () => {

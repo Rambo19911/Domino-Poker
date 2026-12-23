@@ -1,5 +1,6 @@
 "use client";
 
+import { pauseAfterStrike } from "@domino-poker/shared";
 import { useEffect, useReducer, useState } from "react";
 
 import { createBotThinker, type BotThinker } from "./botThinker";
@@ -7,6 +8,9 @@ import { botTurn, pauseOf, spStep, startSpMatch, type SpAction, type SpMatch, ty
 
 /** How long a bot seems to think before its tile goes down, so the player sees who played what. */
 export const BOT_PAUSE_MS = 800;
+
+/** The pause of the bot to move: longer where the player is still to see the tile that Lightning turned up. */
+export const botPause = ({ sinceStrikeMs }: SpMatch): number => pauseAfterStrike(BOT_PAUSE_MS, sinceStrikeMs);
 
 /**
  * A single-player match on the screen: the step function, and time. A bot's move is
@@ -30,7 +34,7 @@ export function useClassicSp(
     if (request !== null) {
       // The move goes down when both the pause and the thinking are done; leaving clears
       // the pause, so a move worked out after that is never played.
-      const paused = new Promise<void>((resolve) => timers.push(setTimeout(resolve, BOT_PAUSE_MS)));
+      const paused = new Promise<void>((resolve) => timers.push(setTimeout(resolve, botPause(match))));
       const thought = thinker.think({ view: request.view, level: request.level, seed: request.seed });
       void Promise.all([thought, paused]).then(([play]) => act({ type: "bot", turnId: request.turnId, play }));
     } else if (pause !== null) {

@@ -2,7 +2,7 @@ import type { MultiplayerCommand, MultiplayerGameState, PlayerSnapshot } from "@
 import { cup, type PublicLoadout } from "@domino-poker/shared";
 
 import { GameDirector } from "../rooms/GameDirector.js";
-import { pacingDelayAfter, type Pace } from "../rooms/pacing.js";
+import { nextStepDelay, pacingDelayAfter, type Pace } from "../rooms/pacing.js";
 import { RoomEngine, type SequencedRoomEvent } from "../rooms/RoomEngine.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import { checkpointFor, takeCheckpoint, type CupTableCheckpoint } from "./tableCheckpoint.js";
@@ -541,7 +541,10 @@ export class CupTableHost {
   // ---- the loop ----
 
   private stepAfter(delayMs: number): void {
-    this.later("server_move", this.clock() + delayMs, () => this.step());
+    const now = this.clock();
+    const { engine } = this;
+    const wait = nextStepDelay(delayMs, { turn: engine.getGameState().currentTurn, struckAt: engine.struckAt }, now);
+    this.later("server_move", now + wait, () => this.step());
   }
 
   /**

@@ -14,7 +14,7 @@ import {
   tileKey
 } from "@domino-poker/core";
 import type { DominoTile, GameState, InvalidMoveReason } from "@domino-poker/core";
-import { hintsPerRound, type PublicLoadout } from "@domino-poker/shared";
+import { hintsPerRound, pauseAfterStrike, type PublicLoadout } from "@domino-poker/shared";
 import { decideBid as botDecideBid, decideMove as botDecideMove } from "../lib/bot/botBridge";
 import { BOSS_BEHAVIORS, BOSS_FACES, BOSS_LOOKS, BOSS_SLAMS_FROM, bossNames, type BossMatch } from "../lib/boss/bosses";
 import { useBossGameBack } from "../lib/boss/useBossArena";
@@ -125,7 +125,7 @@ export function DominoPokerGame({
   const behaviors = isBossGame ? BOSS_BEHAVIORS : undefined;
   const humanPlayerName = humanProfile.displayName.trim() || labels.you;
   const [table, setTable] = useState(() => startSpTable({ numberOfRounds, playerName: humanPlayerName }, ownsLightning, botNames));
-  const gameState = table.game;
+  const { game: gameState, hasJustStruck } = table;
   const setGameState = useCallback(
     (next: (latest: GameState) => GameState) => setTable((latest) => stepSpTable(latest, next(latest.game))),
     []
@@ -458,7 +458,7 @@ export function DominoPokerGame({
       });
     };
 
-    const delay = gameState.phase === "bidding" ? 800 : 1000;
+    const delay = pauseAfterStrike(gameState.phase === "bidding" ? 800 : 1000, hasJustStruck ? 0 : undefined);
     const timer = window.setTimeout(() => {
       void runAiTurn();
     }, delay);
@@ -467,7 +467,7 @@ export function DominoPokerGame({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [currentPlayer, gameState.phase, gameState.currentPlayerIndex, isProcessingTrick, setGameState]);
+  }, [currentPlayer, gameState.phase, gameState.currentPlayerIndex, hasJustStruck, isProcessingTrick, setGameState]);
 
   const makeHumanBid = (bid: number) => {
     audio.play("bidClick");

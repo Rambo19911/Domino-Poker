@@ -105,6 +105,7 @@ export class RoomEngine {
     | ((events: readonly SequencedRoomEvent[]) => void)
     | undefined;
   private pendingTurnId: string | undefined;
+  private lastStruckAt: number | undefined;
 
   /**
    * "supportHuman" padoma kvota (B daļa, D7): efemēra, per-core-spēlētājs izlietoto
@@ -221,6 +222,11 @@ export class RoomEngine {
       return { mode: "incremental", events: this.log.filter((entry) => entry.seq > lastSeq) };
     }
     return { mode: "snapshot" }; // robs: daļa eventu izstumta no bufera
+  }
+
+  /** When Lightning last turned a tile up, as far as this engine has seen; undefined if it has not. */
+  get struckAt(): number | undefined {
+    return this.lastStruckAt;
   }
 
   getSeq(): number {
@@ -374,6 +380,7 @@ export class RoomEngine {
     if (this.log.length > this.maxEventLog) {
       this.log.splice(0, this.log.length - this.maxEventLog); // ring-buferis: izstumj vecākos
     }
+    if (result.events.some((event) => event.type === "TILE_REVEALED")) this.lastStruckAt = this.clock();
     this.updateTurnTimer(result.events);
     this.notifyEventsAppended(sequenced);
 

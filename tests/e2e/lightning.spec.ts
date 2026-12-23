@@ -507,6 +507,33 @@ test.describe("against the computer", () => {
     }
   }
 
+  for (const size of SIZES) {
+    test(`a bot that is about to play the very tile it opened lets it be seen first: ${size.width} px`, async ({ page }) => {
+      test.skip(!CLASSIC_RUN, CLASSIC_RUN_NOTE);
+      await page.addInitScript(() => localStorage.setItem("domino-poker-classic-tutorial", "used"));
+      // When the tile lay open, face up, and when it was gone again.
+      await page.addInitScript(() => {
+        const seen: { from?: number; to?: number } = ((window as unknown as { seen: object }).seen = {});
+        const look = (): void => {
+          const isOpen = document.querySelector('[data-revealed="1-3"]:not([data-turn])') !== null;
+          if (isOpen && seen.from === undefined) seen.from = performance.now();
+          if (!isOpen && seen.from !== undefined) seen.to ??= performance.now();
+        };
+        new MutationObserver(look).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-revealed", "data-turn"] });
+      });
+      // In this deal the player's charged 3-6 opens the 1-3 of the next bot, which plays it at once.
+      await lobby(page, size, "en", ["slam.lightning"], "/#classic=seen-20");
+      await page.getByRole("dialog").getByRole("button", { name: "Play", exact: true }).click();
+      await page.locator(".classicHandTile.can").filter({ has: page.locator(".chargeMark") }).click();
+      const open = page.locator('[data-revealed="1-3"]:not([data-turn]) .classicTile');
+      await expect(open).toBeVisible();
+      await shoot(page, "classic-sp-seen", size);
+      await expect(page.locator(".revealedTile")).toHaveCount(0);
+      const { from, to } = await page.evaluate(() => (window as unknown as { seen: { from: number; to: number } }).seen);
+      expect(to - from).toBeGreaterThan(400);
+    });
+  }
+
   test("there is no charge for who does not own it", async ({ page }) => {
     await start(page, SIZES[0]!, "en", ["slam.phoenix"]);
     await playOn(page, async () => (await page.locator(".playedTileWithLabel").count()) > 0);
