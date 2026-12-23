@@ -20,6 +20,7 @@ import type { AppStrings, Locale } from "../../../lib/i18n";
 import { clockOf, playOf, reactionSeats } from "../../../lib/mp/tablePlayers";
 import { useIsPhonePortrait } from "../../../lib/mobileStage";
 import { TileDown } from "../../../lib/slam/useLanding";
+import { tableEmblem } from "../../../lib/store/tableEmblem";
 import { tableEffects } from "../../../lib/tableEffects";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { loadLaurel } from "../../../lib/victory/effects/laurelArt";
@@ -37,6 +38,9 @@ import { Countdown } from "../../Countdown";
 
 import { CupTableChat } from "./CupTableChat";
 import { CupTableEnd, localNow, secondsOf } from "./CupTableEnd";
+
+/** Every table of the tournament has it: a cup has no host. */
+const CUP_EMBLEM = tableEmblem(CUP_EMBLEM_SRC);
 
 type Shown = Extract<TableScreen, { kind: "table" }>;
 
@@ -256,7 +260,7 @@ function ShownTable({
             reactionPlace="reactionsRight"
             showsWinner
             infoPanelBelow={phone ? undefined : <div className="cupTableChatDock">{chat}</div>}
-            tableLogo={CUP_EMBLEM_SRC}
+            emblem={CUP_EMBLEM}
             onSubmitBid={api.bid}
             onSubmitMove={api.move}
             onShowRules={() => setRules(true)}

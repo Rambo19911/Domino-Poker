@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StoreDialog } from "../../components/StoreDialog";
 import { getAppStrings, type Locale } from "../../lib/i18n";
 import { EarnedTitleContext, LoadoutContext, NOTHING_WORN } from "../../lib/store/LoadoutContext";
+import { LOGO_SRC } from "../../lib/site";
 import { themeArt } from "../../lib/store/shopArt";
 import type { ShopTabId } from "../../lib/store/shopTabs";
 import { usePlayerStore } from "../../lib/store/usePlayerStore";
@@ -183,7 +184,7 @@ describe("the store today", () => {
 
   it("has the six themes on the table's tab, after the standard look", async () => {
     await store({ initialTab: "table", balance: 5_000 });
-    expect(names(tabs("Table"))).toEqual(["Themes", "Slams", "Victories", "Sounds", "Stickers"]);
+    expect(names(tabs("Table"))).toEqual(["Themes", "Emblems", "Slams", "Victories", "Sounds", "Stickers"]);
     expect(cards()).toEqual(["DefaultEquippedYours", ...["Twilight", "Rain Drops", "Pop Out", "Confetti", "Bubbles", "Luminous"].map((name) => `${name}200,000`)]);
   });
 
@@ -354,6 +355,18 @@ describe("an item in the panel", () => {
     expect(shown.querySelector(".shopPreviewPlayer")?.textContent).toBe("cup_p2");
     expect(shown.querySelector(".shopPreviewPlayer img")?.getAttribute("src")).toContain("avatar-03");
     expect(shown.textContent).toContain("In the middle of the table in rooms you host.");
+  });
+
+  it("shows an emblem in the middle of a table, as bright as a room's host has it there, and the game's own mark for the standard look", async () => {
+    const middle = () => [...panel().querySelectorAll(".table > .tableLogo")].map((picture) => [picture.getAttribute("src"), picture.hasAttribute("data-worn")]);
+    const shown = await item("Table", "Emblems", "Wisdom Owl");
+    expect(middle()).toEqual([["/assets/shop/emblem/owl.webp", true]]);
+    expect(shown.textContent).toContain("Everyone there sees it.");
+    await click(card("Imperial Phoenix"));
+    expect(middle()).toEqual([["/assets/shop/emblem/phoenix.webp", true]]);
+    await click(card("Default"));
+    expect(middle()).toEqual([[LOGO_SRC, false]]);
+    expect(card("Default").querySelector("img")?.getAttribute("src")).toBe(LOGO_SRC);
   });
 
   describe("a material", () => {

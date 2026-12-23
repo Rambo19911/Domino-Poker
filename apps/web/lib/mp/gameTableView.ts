@@ -146,6 +146,11 @@ export function playerLoadout({ seats }: MpGameTableView, { gameSeatIndex }: MpT
   return seats.find((seat) => seat.gameSeatIndex === gameSeatIndex)?.loadout;
 }
 
+/** What the room's host wears; nothing for a guest, and when a bot plays the host's seat. */
+export function hostLoadout({ seats }: Pick<MpGameTableView, "seats">): PublicLoadout | undefined {
+  return seats.find((seat) => seat.isHost && !seat.isAI)?.loadout;
+}
+
 /**
  * Apvieno autoritatīvo spēles `snapshot` ar publisko `room` (displayId avots) un
  * pašreizējo `turnId` vienā attēlojamā galda skatā. Atgriež `undefined`, ja nav

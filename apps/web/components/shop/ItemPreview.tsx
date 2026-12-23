@@ -3,8 +3,11 @@ import type { ComponentType } from "react";
 
 import type { Locale } from "../../lib/i18n";
 import { shownTitle } from "../../lib/auth/titleLabel";
+import { LOGO_SRC } from "../../lib/site";
+import { EmblemPicture } from "../../lib/store/EmblemPicture";
 import { useEarnedTitle, useLoadout } from "../../lib/store/LoadoutContext";
 import { artPath, scrimStyle, themeArt } from "../../lib/store/shopArt";
+import { tableEmblem } from "../../lib/store/tableEmblem";
 import { DominoTileView, HiddenTile } from "../DominoTileView";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { CardHead } from "../profile/CardHead";
@@ -42,11 +45,11 @@ const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {
   victory_fx: VictoryPreview,
   sound_pack: SoundArt,
   sticker_pack: StickersPreview,
-  bot_assistant: PictureAlone
+  medallion: EmblemPreview
 };
 
 export function ItemPreview(shown: PreviewProps) {
-  const Preview = PREVIEWS[shown.kind] ?? PicturePreview;
+  const Preview = PREVIEWS[shown.kind] ?? PictureAlone;
   return (
     <div className="shopPreview" data-kind={shown.kind}>
       <Preview {...shown} />
@@ -110,13 +113,15 @@ function PictureAlone({ item }: PreviewProps) {
   return item === null ? null : <img className="shopPreviewArt" src={artPath(item.id)} alt="" draggable={false} />;
 }
 
-/** The item's picture over the player's own avatar and name; the player alone where there is no picture. */
-function PicturePreview({ item, player }: PreviewProps) {
-  const picture = item === null ? undefined : artPath(item.id);
+/** The middle of a table, and who has opened the room it is in: the emblem is as bright as the whole table sees it there. */
+function EmblemPreview({ item, player }: PreviewProps) {
+  const emblem = tableEmblem(LOGO_SRC, { medallion: item?.id });
   return (
     <>
-      {picture === undefined ? null : <img className="shopPreviewArt" src={picture} alt="" draggable={false} />}
-      <span className="shopPreviewPlayer" data-alone={picture === undefined || undefined}>
+      <div className="table">
+        <EmblemPicture key={emblem.src} className="tableLogo shopPreviewArt" emblem={emblem} />
+      </div>
+      <span className="shopPreviewPlayer">
         <img src={player.avatarSrc} alt="" draggable={false} />
         <span>{player.name}</span>
       </span>

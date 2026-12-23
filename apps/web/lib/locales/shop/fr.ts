@@ -55,7 +55,7 @@ export const fr = {
   aboutNameplates: "La plaque derrière votre nom.",
   aboutBanners: "Le haut de votre carte de profil.",
   aboutThemes: "L'arrière-plan du salon et de la table. Vous seul le voyez.",
-  aboutEmblems: "Au centre de la table dans les salles que vous hébergez.",
+  aboutEmblems: "Au centre de la table dans les salles que vous hébergez. Tous les joueurs présents le voient. Il apparaît aussi dans vos parties contre les bots.",
   aboutSlams: "Se déclenche sur vos tuiles clés\u00a0: as, atouts et tuiles décisives dans Domino Poker\u00a0; doubles, tuiles bloquantes et gagnantes dans Classic Domino. Purement visuel.",
   aboutLightning: "Une fois par partie, une de vos tuiles est chargée. Jouez-la pour révéler à toute la table une tuile adverse au hasard.",
   aboutVictories: "Visible par toute la table quand vous gagnez.",

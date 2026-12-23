@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { TableContent, TableShell, useTablePlaces } from "../../../components/classic/ClassicTable";
 import { SlamEffect } from "../../../components/SlamEffect";
 import { classicMoment } from "../../../lib/audio/tableMoment";
+import { CLASSIC_EMBLEM_SRC } from "../../../lib/classic/brand";
 import { landedScene, type ShownHand, type TableScene, type Verdict } from "../../../lib/classic/scene";
 import { spSeats } from "../../../lib/classic/spView";
 import { classicTexts } from "../../../lib/classic/texts";
@@ -14,6 +15,7 @@ import { classicPlay } from "../../../lib/slam/tablePlay";
 import { classicLightning } from "../../../lib/slam/strike";
 import { useLanding } from "../../../lib/slam/useLanding";
 import type { Locale } from "../../../lib/i18n";
+import { tableEmblem } from "../../../lib/store/tableEmblem";
 import { ANSWER_MS, Choice, EFFECTS, lightningOf, OPEN_BEFORE, TURNS_UP, useSteps, type Effect, type OpenBefore, type TurnsUp } from "./controls";
 import styles from "./slams.module.css";
 
@@ -156,7 +158,7 @@ function Table({ locale, room }: TableProps) {
         </>
       }
     >
-      <TableContent scene={landedScene(scene, landing)} at={at} t={t} locale={locale} phone={viewport.phone} onTap={noop} onEnd={noop} onNext={noop} />
+      <TableContent scene={landedScene(scene, landing)} at={at} t={t} locale={locale} phone={viewport.phone} emblem={tableEmblem(CLASSIC_EMBLEM_SRC)} onTap={noop} onEnd={noop} onNext={noop} />
     </TableShell>
   );
 }

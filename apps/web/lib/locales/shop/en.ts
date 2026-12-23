@@ -54,7 +54,7 @@ export const en = {
   aboutNameplates: "The plate behind your name.",
   aboutBanners: "The top of your profile card.",
   aboutThemes: "The background of the lobby and the table. Only you see it.",
-  aboutEmblems: "In the middle of the table in rooms you host.",
+  aboutEmblems: "In the middle of the table in rooms you host. Everyone there sees it. It is also in your games against bots.",
   aboutSlams: "Plays on your big tiles: aces, trumps and deciding tiles in Domino Poker; doubles, blocking and winning tiles in Classic Domino. Looks only.",
   aboutLightning: "Once per game one of your tiles is charged. Play it and it reveals a random opponent tile to the whole table.",
   aboutVictories: "The whole table sees it when you win.",

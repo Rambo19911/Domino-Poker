@@ -7,7 +7,7 @@ import { tileEquals } from "@domino-poker/core";
 import { clockOf, playOf, reactionSeats } from "../../../lib/classic/players";
 import type { ClassicLive } from "../../../lib/classic/rooms/classicLive";
 import { knownAt, resultShown, roomPayout, roomPlaces, roomScene, type RoomPayout, type SeatWords } from "../../../lib/classic/rooms/roomScene";
-import { roomScreen, type AfterResult, type LeaveKind, type RoomScreen, type SeatSlot } from "../../../lib/classic/rooms/roomScreen";
+import { ownerLoadout, roomScreen, type AfterResult, type LeaveKind, type RoomScreen, type SeatSlot } from "../../../lib/classic/rooms/roomScreen";
 import type { HeldRoom } from "../../../lib/classic/rooms/roomsState";
 import { landedScene, namesOf, type TableScene } from "../../../lib/classic/scene";
 import { tapOutcome } from "../../../lib/classic/tap";
@@ -26,6 +26,8 @@ import { useCountdownSound, useCueSounds } from "../../../lib/audio/useTableSoun
 import { classicPlay } from "../../../lib/slam/tablePlay";
 import { classicLightning } from "../../../lib/slam/strike";
 import { useLanding } from "../../../lib/slam/useLanding";
+import { EmblemPicture } from "../../../lib/store/EmblemPicture";
+import { tableEmblem, type TableEmblem } from "../../../lib/store/tableEmblem";
 import { useVictory, winnerFirst } from "../../../lib/victory/useVictory";
 import { classicWinner } from "../../../lib/victory/winner";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
@@ -171,6 +173,9 @@ export function ClassicRoomTable({
   );
 }
 
+/** The emblem of the room's owner, before the match and in it. */
+const roomEmblem = ({ view }: HeldRoom): TableEmblem => tableEmblem(CLASSIC_EMBLEM_SRC, ownerLoadout(view));
+
 /** The match on the table, while it is the room's stage. */
 function sceneOf(room: HeldRoom, screen: RoomScreen, now: number, words: SeatWords): TableScene | null {
   return screen.stage === "match" && room.table !== null ? roomScene(room, room.table, now, words) : null;
@@ -249,6 +254,7 @@ function MatchStage({
         t={t}
         locale={locale}
         phone={phone}
+        emblem={roomEmblem(room)}
         tutorial={tutorial}
         onTap={(tile) => tapTile(room, live, tile)}
         onEnd={(side) => playAtEnd(room, live, side)}
@@ -360,7 +366,7 @@ function SeatsStage({
   const place = (shown: number) => (shown === 0 ? at.me : at.seats[shown as 1 | 2 | 3].profile);
   return (
     <>
-      <img className="classicEmblem classicEmblemDim" src={CLASSIC_EMBLEM_SRC} alt="" aria-hidden="true" style={box(at.emblem)} />
+      <EmblemPicture className="classicEmblem classicEmblemDim" emblem={roomEmblem(room)} style={box(at.emblem)} />
       {screen.seats.map((slot, shown) => (
         <SeatSpot key={slot.seat} slot={slot} at={place(shown)} phone={phone} t={t} roomId={room.view.id} live={live} />
       ))}

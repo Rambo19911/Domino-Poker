@@ -29,6 +29,9 @@ import { desktopTablePlace, phoneTablePlace } from "../../lib/mp/tablePlace";
 import { seatLabel } from "../../lib/mp/seatLabel";
 import { useTrickFreeze } from "../../lib/mp/useTrickFreeze";
 import { LOGO_SRC } from "../../lib/site";
+import { tableEmblem, type TableEmblem } from "../../lib/store/tableEmblem";
+
+const GAME_MARK = tableEmblem(LOGO_SRC);
 
 /**
  * The multiplayer table in play: the stage for a phone or a desktop, the table's
@@ -47,7 +50,7 @@ export function MpPlayStage({
   stageOverlay,
   reactionPlace,
   infoPanelBelow,
-  tableLogo = LOGO_SRC,
+  emblem = GAME_MARK,
   showsWinner = false,
   onSubmitBid,
   onSubmitMove,
@@ -71,8 +74,8 @@ export function MpPlayStage({
   readonly reactionPlace?: "reactionsLeft" | "reactionsRight";
   /** Desktop only: drawn under the score panel, from where it ends to the stage's bottom margin. */
   readonly infoPanelBelow?: ReactNode;
-  /** The picture in the table's centre: the game's logo unless the table brings its own. */
-  readonly tableLogo?: string;
+  /** The picture in the table's centre: the game's own mark unless the table brings another. */
+  readonly emblem?: TableEmblem;
   /** The winner of the match is shown before the window with its result. */
   readonly showsWinner?: boolean;
   readonly onSubmitBid: (bid: number) => void;
@@ -164,7 +167,7 @@ export function MpPlayStage({
           onLeave={onShowExit}
           stageOverlay={stageOverlay}
           reactionPlace={reactionPlace}
-          tableLogo={tableLogo}
+          emblem={emblem}
           {...hintProps}
         />
       ) : (
@@ -187,7 +190,7 @@ export function MpPlayStage({
           onShowExit={onShowExit}
           stageOverlay={stageOverlay}
           infoPanelBelow={infoPanelBelow}
-          tableLogo={tableLogo}
+          emblem={emblem}
           {...hintProps}
         />
       )}

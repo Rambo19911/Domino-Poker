@@ -470,7 +470,8 @@ button.classicLobbySeat:disabled {
 }
 
 /* ── A room's table ────────────────────────────────────────────────────── */
-.classicEmblemDim {
+.classicEmblemDim,
+.classicEmblemDim[data-worn] {
   opacity: 0.1;
 }
 

@@ -25,6 +25,8 @@ import { MobileRoundCount } from "./MobileRoundCount";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PlayerName } from "./PlayerName";
 import { LOGO_SRC } from "../lib/site";
+import { EmblemPicture } from "../lib/store/EmblemPicture";
+import { tableEmblem } from "../lib/store/tableEmblem";
 
 type SpPlayer = GameState["players"][number];
 
@@ -110,7 +112,7 @@ export function SpMobileTable({
           aria-label={t.currentTrickLabel}
           style={centerBox(MP_MOBILE_POS.table, MP_MOBILE_SIZE.tablePx, MP_MOBILE_SIZE.tableAspect)}
         >
-          <img className="mpmTableLogo" src={LOGO_SRC} alt="" aria-hidden="true" />
+          <EmblemPicture className="mpmTableLogo" emblem={tableEmblem(LOGO_SRC, looks[0])} />
         </section>
 
         {showLeadInfo && (gameState.isTrumpLead || gameState.isAceLead) ? (

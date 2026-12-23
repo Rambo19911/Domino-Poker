@@ -1,4 +1,5 @@
 import type { Seat } from "@domino-poker/core/classic";
+import type { PublicLoadout } from "@domino-poker/shared";
 
 import type { Four, SeatLook } from "../scene";
 import type { HeldRoom } from "./roomsState";
@@ -88,6 +89,12 @@ export function roomScreen(room: HeldRoom, now: number, context: ScreenContext):
     ownerAway: seconds(view.ownerAwayUntil, at),
     leave: leaveKind(room, owner)
   };
+}
+
+/** What the room's owner wears; nothing for a guest, and once the owner has left the match. */
+export function ownerLoadout({ ownerSeat, seats }: HeldRoom["view"]): PublicLoadout | undefined {
+  const owner = ownerSeat === null ? undefined : seats[ownerSeat];
+  return owner?.kind === "human" ? owner.loadout : undefined;
 }
 
 /** The room's seat shown at a place of the table, the client's own at the bottom. */

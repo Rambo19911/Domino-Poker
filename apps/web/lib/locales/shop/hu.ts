@@ -55,7 +55,7 @@ export const hu = {
   aboutNameplates: "A neved mögötti tábla.",
   aboutBanners: "A profilkártyád felső része.",
   aboutThemes: "A lobbi és az asztal háttere. Csak te látod.",
-  aboutEmblems: "Az asztal közepén az általad létrehozott szobákban.",
+  aboutEmblems: "Az asztal közepén az általad létrehozott szobákban. Ott mindenki látja. A gépek elleni játszmáidban is megjelenik.",
   aboutSlams: "A nagy köveidnél aktiválódik: ászok, aduk és döntő kövek (Domino Poker); dupla, elakasztó és nyerő kövek (Classic Domino). Csak látvány.",
   aboutLightning: "Játszmánként egyszer az egyik köved feltöltődik. Ha kijátszod, felfedi egy ellenfél véletlenszerű kövét az egész asztalnak.",
   aboutVictories: "Az egész asztal látja, amikor nyersz.",

@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import type { AppStrings } from "../../lib/i18n";
 import type { ClientView } from "../../lib/mp/clientView";
-import type { MpGameTableView, MpTableSeat } from "../../lib/mp/gameTableView";
+import { hostLoadout, type MpGameTableView, type MpTableSeat } from "../../lib/mp/gameTableView";
 import type { MpHint } from "../../lib/mp/useMpHint";
 import type { MoveIntent } from "../../lib/mp/MultiplayerClient";
 import type { AudioSettings } from "../../lib/useAudioSettings";
@@ -26,6 +26,8 @@ import { seatLabel } from "../../lib/mp/seatLabel";
 import { clockOf, playOf, reactionSeats } from "../../lib/mp/tablePlayers";
 import type { ReactionLine } from "../../lib/reactions/news";
 import { useTurnErrorToast } from "../../lib/mp/useTurnErrorToast";
+import { LOGO_SRC } from "../../lib/site";
+import { tableEmblem } from "../../lib/store/tableEmblem";
 import { numberFor } from "../../lib/text/numberFor";
 
 export function MpGameTable({
@@ -91,6 +93,7 @@ export function MpGameTable({
             errorToast={errorToast}
             hint={hint}
             ownsBot={ownsBot}
+            emblem={tableEmblem(LOGO_SRC, hostLoadout(table))}
             showsWinner
             onSubmitBid={onSubmitBid}
             onSubmitMove={onSubmitMove}

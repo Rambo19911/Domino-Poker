@@ -55,7 +55,7 @@ export const nl = {
   aboutNameplates: "Het plaatje achter je naam.",
   aboutBanners: "De bovenkant van je profielkaart.",
   aboutThemes: "De achtergrond van de lobby en de tafel. Alleen jij ziet het.",
-  aboutEmblems: "In het midden van de tafel in kamers die jij host.",
+  aboutEmblems: "In het midden van de tafel in kamers die jij host. Iedereen daar ziet het. Het is ook te zien in je potjes tegen bots.",
   aboutSlams: "Verschijnt bij je sterkste stenen: azen, troeven en beslissende in Domino Poker; dubbele, blokkerende en winnende in Classic Domino. Puur visueel.",
   aboutLightning: "Elk potje is één van je stenen opgeladen. Speel hem en de hele tafel ziet een willekeurige steen van een tegenstander.",
   aboutVictories: "De hele tafel ziet het als je wint.",

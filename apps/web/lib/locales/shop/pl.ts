@@ -55,7 +55,7 @@ export const pl = {
   aboutNameplates: "Tabliczka za Twoją nazwą.",
   aboutBanners: "Górna część Twojej karty profilu.",
   aboutThemes: "Tło lobby i stołu. Widzisz je tylko Ty.",
-  aboutEmblems: "Na środku stołu w utworzonych przez Ciebie pokojach.",
+  aboutEmblems: "Na środku stołu w utworzonych przez Ciebie pokojach. Widzą to wszyscy w pokoju. Pojawia się też w Twoich grach przeciwko botom.",
   aboutSlams: "Pojawia się przy Twoich ważnych kostkach: asach, atutach i decydujących w Domino Poker; dubletach, blokujących i zwycięskich w Classic Domino. Tylko efekt wizualny.",
   aboutLightning: "Raz na grę jedna z Twoich kostek jest naładowana. Zagraj ją, aby odkryć całemu stołowi losową kostkę przeciwnika.",
   aboutVictories: "Gdy wygrasz, widzi to cały stół.",

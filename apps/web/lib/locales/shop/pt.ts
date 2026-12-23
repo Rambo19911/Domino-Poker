@@ -55,7 +55,7 @@ export const pt = {
   aboutNameplates: "A placa por trás do teu nome.",
   aboutBanners: "O topo do teu cartão de perfil.",
   aboutThemes: "O fundo do lobby e da mesa. Só tu o vês.",
-  aboutEmblems: "No centro da mesa nas salas que crias.",
+  aboutEmblems: "No centro da mesa nas salas que crias. Todos na sala o veem. Também aparece nas tuas partidas contra os bots.",
   aboutSlams: "Ativa-se nas tuas peças-chave: ases, trunfos e peças decisivas no Domino Poker; duplos, peças de bloqueio e de vitória no Classic Domino. Apenas visual.",
   aboutLightning: "Uma vez por partida, uma peça tua fica carregada. Joga-a para revelar uma peça aleatória de um adversário a toda a mesa.",
   aboutVictories: "Toda a mesa vê quando vences.",

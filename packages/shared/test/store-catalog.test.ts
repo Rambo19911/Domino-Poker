@@ -71,7 +71,7 @@ describe("store-catalog", () => {
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 
-  it("sells only the themes, the backs, frames and banners of no season, the materials, the titles, the nameplates, the sound packs, the slams, the victories, the stickers, the five levels of the Sage and the engravings; the other 26 items are hidden", () => {
+  it("sells only the themes, the backs, frames and banners of no season, the materials, the titles, the nameplates, the emblems of no season, the sound packs, the slams, the victories, the stickers, the five levels of the Sage and the engravings; the other 16 items are hidden", () => {
     const sold = STORE_CATALOG.filter((item) => !item.hidden && !item.retired);
     expect(sold.filter((item) => item.kind === "vault_tier")).toHaveLength(84);
     const visible = sold.filter((item) => item.kind !== "vault_tier").map((item) => item.name);
@@ -133,6 +133,16 @@ describe("store-catalog", () => {
       "Amethyst",
       "Gold",
       "Aurora",
+      "Classic Master",
+      "Emerald Compass",
+      "Constellation",
+      "Royal Double Six",
+      "Wisdom Owl",
+      "Black Diamond",
+      "Molten One-One",
+      "Sovereign Seal",
+      "Golden Crown",
+      "Imperial Phoenix",
       "Cosmic Club",
       "Obsidian Art Deco",
       "Royal Velvet",
@@ -155,7 +165,7 @@ describe("store-catalog", () => {
       "Attitude",
       "Big Moments"
     ]);
-    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(26);
+    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(16);
   });
 
   it("gives every item a name and a price in whole coins", () => {

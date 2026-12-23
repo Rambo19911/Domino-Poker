@@ -20,6 +20,8 @@ import { useCueSounds } from "../../lib/audio/useTableSounds";
 import { classicPlay } from "../../lib/slam/tablePlay";
 import { classicLightning } from "../../lib/slam/strike";
 import { openTilesOf, useLanding } from "../../lib/slam/useLanding";
+import { EmblemPicture } from "../../lib/store/EmblemPicture";
+import { tableEmblem, type TableEmblem } from "../../lib/store/tableEmblem";
 import { useVictory, winnerFirst } from "../../lib/victory/useVictory";
 import { classicWinner } from "../../lib/victory/winner";
 import type { AudioSettings } from "../../lib/useAudioSettings";
@@ -130,6 +132,7 @@ export function ClassicTable({
         t={t}
         locale={locale}
         phone={viewport.phone}
+        emblem={tableEmblem(CLASSIC_EMBLEM_SRC, me.loadout)}
         tutorial={tutorial}
         onTap={(tile) => act({ type: "tap", tile })}
         onEnd={(end) => act({ type: "end", end })}
@@ -229,6 +232,7 @@ export function TableContent({
   t,
   locale,
   phone,
+  emblem,
   tutorial = null,
   onTap,
   onEnd,
@@ -239,6 +243,7 @@ export function TableContent({
   readonly t: ClassicTexts;
   readonly locale: Locale;
   readonly phone: boolean;
+  readonly emblem: TableEmblem;
   /** The first game's tutorial while it runs at this table; `null` at every other table. */
   readonly tutorial?: TableTutorial | null;
   readonly onTap: (tile: Tile) => void;
@@ -253,7 +258,7 @@ export function TableContent({
   const bottom = view.hands[0];
   return (
     <>
-      <img className="classicEmblem" src={CLASSIC_EMBLEM_SRC} alt="" aria-hidden="true" style={box(at.emblem)} />
+      <EmblemPicture className="classicEmblem" emblem={emblem} style={box(at.emblem)} />
       <ClassicLine layout={layout} seats={seats} last={view.last} choosing={hand.picked !== null} onEnd={onEnd} t={t} />
       {([1, 2, 3] as const).map((seat) => (
         <OtherSeat

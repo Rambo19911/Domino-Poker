@@ -55,7 +55,7 @@ export const da = {
   aboutNameplates: "Pladen bag dit navn.",
   aboutBanners: "Toppen af dit profilkort.",
   aboutThemes: "Baggrunden for lobbyen og bordet. Kun du kan se den.",
-  aboutEmblems: "Midt på bordet i rum, du er vært for.",
+  aboutEmblems: "Midt på bordet i rum, du er vært for. Alle i rummet ser det. Det vises også i dine spil mod bots.",
   aboutSlams: "Vises ved dine vigtige brikker: esser, trumfer og afgørende brikker i Domino Poker; dobbelt-, blokerings- og vinderbrikker i Classic Domino. Kun visuelt.",
   aboutLightning: "Én gang pr. spil oplades en af dine brikker. Spil den for at afsløre en tilfældig modstanderbrik for hele bordet.",
   aboutVictories: "Hele bordet ser det, når du vinder.",

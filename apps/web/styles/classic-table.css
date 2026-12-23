@@ -96,6 +96,10 @@
   user-select: none;
 }
 
+.classicEmblem[data-worn] {
+  opacity: 0.3;
+}
+
 .classicLine {
   position: absolute;
   inset: 0;

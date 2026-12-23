@@ -55,7 +55,7 @@ export const sk = {
   aboutNameplates: "Štítok za vaším menom.",
   aboutBanners: "Horná časť vašej profilovej karty.",
   aboutThemes: "Pozadie lobby a stola. Vidíte ho len vy.",
-  aboutEmblems: "V strede stola v miestnostiach, ktoré vytvoríte.",
+  aboutEmblems: "V strede stola v miestnostiach, ktoré vytvoríte. Vidia ho všetci v miestnosti. Zobrazuje sa aj vo vašich hrách proti počítačom.",
   aboutSlams: "Spustí sa, keď zahráte kľúčový kameň: eso, tromf alebo rozhodujúci kameň v Domino Poker; dvojitý, blokujúci alebo víťazný kameň v Classic Domino. Len vizuálny efekt.",
   aboutLightning: "Raz za hru je jeden z vašich kameňov nabitý. Keď ho zahráte, odhalí celému stolu náhodný súperov kameň.",
   aboutVictories: "Keď vyhráte, uvidí to celý stôl.",

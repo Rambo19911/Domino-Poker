@@ -55,7 +55,7 @@ export const de = {
   aboutNameplates: "Die Plakette hinter deinem Namen.",
   aboutBanners: "Der obere Bereich deiner Profilkarte.",
   aboutThemes: "Der Hintergrund von Lobby und Tisch. Nur du siehst ihn.",
-  aboutEmblems: "In der Tischmitte in Räumen, die du erstellst.",
+  aboutEmblems: "In der Tischmitte in Räumen, die du erstellst. Alle im Raum sehen es. Es wird auch in deinen Partien gegen Bots angezeigt.",
   aboutSlams: "Für große Züge: Asse, Trümpfe, entscheidende Steine (Domino Poker); Doppel-, Blockier- und Siegsteine (Classic Domino). Rein optisch.",
   aboutLightning: "Einmal pro Spiel ist ein Stein von dir aufgeladen. Spiele ihn und der ganze Tisch sieht einen zufälligen gegnerischen Stein.",
   aboutVictories: "Der ganze Tisch sieht es, wenn du gewinnst.",

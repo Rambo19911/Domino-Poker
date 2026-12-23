@@ -698,6 +698,44 @@ test.describe("a pack of stickers", () => {
   }
 });
 
+test.describe("an emblem", () => {
+  const WORDS = {
+    en: { tab: "Table", section: "Emblems", confirm: "Confirm", worn: "Equipped" },
+    lv: { tab: "Galds", section: "Emblēmas", confirm: "Apstiprināt", worn: "Uzvilkts" }
+  };
+
+  for (const size of SIZES) {
+    for (const language of ["en", "lv"] as const) {
+      test(`is shown in the middle of a table, and is bought and put on (${size.width}x${size.height}, ${language})`, async ({ page }) => {
+        const words = WORDS[language];
+        const account = newAccount();
+        const dialog = await openStore(page, size, { language, account });
+        await pickTab(dialog, words.tab);
+        await pickTab(dialog, words.section);
+        // The game's own mark and the ten on sale: those of the seasons wait.
+        await expect(dialog.locator(".shopCard")).toHaveCount(11);
+        await shoot(page, `emblems-${language}`, size);
+
+        await card(dialog, "Wisdom Owl").click();
+        const preview = panel(dialog).locator(".shopPreview");
+        await expect(preview.locator('.table > img[src$="/emblem/owl.webp"]')).toBeVisible();
+        const [round, picture] = await Promise.all([preview, preview.locator(".table > img")].map((part) => part.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)));
+        expect([picture!.left >= round!.left, picture!.right <= round!.right, picture!.top >= round!.top, picture!.bottom <= round!.bottom]).toEqual([true, true, true, true]);
+        expect(Math.abs(picture!.width - picture!.height)).toBeLessThanOrEqual(1);
+        await expect(panel(dialog).locator(".shopBuy")).toBeInViewport({ ratio: 1 });
+        expect(await panel(dialog).evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
+        expect(await cutOff(panel(dialog))).toEqual([]);
+        await shoot(page, `emblem-${language}`, size);
+
+        await panel(dialog).locator(".shopBuy").click();
+        await panel(dialog).getByRole("button", { name: words.confirm }).click();
+        await expect.poll(() => account.owned).toEqual(["emblem.owl"]);
+        await shoot(page, `emblem-owned-${language}`, size);
+      });
+    }
+  }
+});
+
 test.describe("a banner", () => {
   const WORN = { frame: "frame.gold-casino", plate: "plate.steel", title: "title.club-member" };
 

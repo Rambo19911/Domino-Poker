@@ -16,6 +16,7 @@ import { slamMoment } from "../../../lib/slam/moment";
 import { roomLightning } from "../../../lib/slam/strike";
 import { useLanding } from "../../../lib/slam/useLanding";
 import { LOGO_SRC } from "../../../lib/site";
+import { tableEmblem } from "../../../lib/store/tableEmblem";
 import { useAudioSettings } from "../../../lib/useAudioSettings";
 import { ANSWER_MS, Choice, EFFECTS, lightningOf, OPEN_BEFORE, TURNS_UP, useSteps, type Effect, type OpenBefore, type TurnsUp } from "./controls";
 import styles from "./slams.module.css";
@@ -169,7 +170,7 @@ export function SlamTable({ locale }: { readonly locale: Locale }) {
     preGameSeconds: undefined,
     errorToast: null,
     onTileClick: noop,
-    tableLogo: LOGO_SRC
+    emblem: tableEmblem(LOGO_SRC)
   };
 
   return (

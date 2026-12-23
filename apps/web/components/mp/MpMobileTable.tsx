@@ -20,6 +20,8 @@ import { playerAt } from "../../lib/mp/tablePlayers";
 import { useMobileStageLayout } from "../../lib/mobileStage";
 import { PHONE_BUBBLES } from "../../lib/reactions/bubblePlaces";
 import { openTilesOf, type ShownLightning } from "../../lib/slam/useLanding";
+import { EmblemPicture } from "../../lib/store/EmblemPicture";
+import type { TableEmblem } from "../../lib/store/tableEmblem";
 import { DominoTileView } from "../DominoTileView";
 import { FlockText } from "../FlockText";
 import { ExitIcon } from "../GameDialogs";
@@ -58,7 +60,7 @@ export function MpMobileTable({
   onLeave,
   stageOverlay,
   reactionPlace = "reactionsLeft",
-  tableLogo,
+  emblem,
   recommendedTileKey = null,
   recommendedDeclaredNumber,
   onUseHint,
@@ -85,7 +87,7 @@ export function MpMobileTable({
   /** Beside the player's own avatar, the side the table leaves free. */
   readonly reactionPlace?: "reactionsLeft" | "reactionsRight" | undefined;
   /** The picture in the table's centre. */
-  readonly tableLogo: string;
+  readonly emblem: TableEmblem;
   /** B daļa: "supportHuman" padoma UI (visi undefined/false → poga slēpta, ja nav `onUseHint`). */
   readonly recommendedTileKey?: string | null;
   readonly recommendedDeclaredNumber?: number | undefined;
@@ -125,7 +127,7 @@ export function MpMobileTable({
         aria-label={t.currentTrickLabel}
         style={centerBox(MP_MOBILE_POS.table, MP_MOBILE_SIZE.tablePx, MP_MOBILE_SIZE.tableAspect)}
       >
-        <img className="mpmTableLogo" src={tableLogo} alt="" aria-hidden="true" />
+        <EmblemPicture className="mpmTableLogo" emblem={emblem} />
       </section>
 
       {showLeadInfo && (table.isTrumpLead || table.isAceLead) ? (

@@ -3,6 +3,7 @@
 import { STICKER_PACKS, type ReactionId, type StoreItem, type StoreItemKind, type ThemeSlug } from "@domino-poker/shared";
 import type { CSSProperties } from "react";
 
+import { LOGO_SRC } from "../site";
 import { themeOfItem } from "../theme";
 import type { ShopTabId } from "./shopTabs";
 
@@ -156,6 +157,7 @@ export function themeArt(id: string | undefined): { readonly lobby: Picture; rea
 /** The picture on an item's card, or on the card of the standard look; `undefined` where there is none. */
 export function cardPicture(kind: StoreItemKind, item: StoreItem | null): Picture | undefined {
   if (kind === "theme") return themeArt(item?.id).lobby;
+  if (kind === "medallion" && item === null) return { src: LOGO_SRC };
   const src = item === null ? undefined : artPath(item.id);
   return src === undefined ? undefined : { src };
 }

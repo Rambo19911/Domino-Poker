@@ -138,6 +138,12 @@ describe("the cup table screen", () => {
     expect(onPhone.querySelector(".mpmTableLogo")?.getAttribute("src")).toBe(emblem);
   });
 
+  it("keeps the tournament's emblem whatever emblem anyone at the table wears", () => {
+    const emblem = { loadout: { medallion: "emblem.owl" } };
+    const drawn = draw(run(frame(seatFrame({ seats: seatsOf({ 0: emblem, 2: emblem, 3: emblem }) }))));
+    expect([...drawn.querySelectorAll(".tableLogo")].map((picture) => [picture.getAttribute("src"), picture.hasAttribute("data-worn")])).toEqual([["/assets/images/weekly-cup-emblem.webp", false]]);
+  });
+
   it("the result's button goes back to the challenge lobby while no table waits, and says it goes to the table once the next one has come", () => {
     draw(over());
     expect(screen.getByRole("button", { name: "Challenge Lobby" })).toBeTruthy();

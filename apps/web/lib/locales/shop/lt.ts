@@ -55,7 +55,7 @@ export const lt = {
   aboutNameplates: "Lentelė už tavo vardo.",
   aboutBanners: "Tavo profilio kortelės viršus.",
   aboutThemes: "Vestibiulio ir stalo fonas. Jį matai tik tu.",
-  aboutEmblems: "Stalo viduryje tavo sukurtuose kambariuose.",
+  aboutEmblems: "Stalo viduryje tavo sukurtuose kambariuose. Ten ją mato visi. Ji rodoma ir tavo partijose prieš botus.",
   aboutSlams: "Suveikia dedant svarbius kauliukus: Domino Poker – tūzus, kozirius ir lemiamus; Classic Domino – dublius, blokuojančius ir pergalingus. Tik vizualinis efektas.",
   aboutLightning: "Kartą per partiją vienas iš tavo kauliukų būna įkrautas. Padėk jį, ir visam stalui atsivers atsitiktinis varžovo kauliukas.",
   aboutVictories: "Kai laimi, tai mato visas stalas.",

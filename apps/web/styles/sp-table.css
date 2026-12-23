@@ -45,6 +45,54 @@
   opacity: 0.3;
 }
 
+/* One emblem fades into another when the host has left or has changed it (`CROSSING_MS` in EmblemPicture.tsx). */
+.tableLogo,
+.mpmTableLogo,
+.classicEmblem {
+  transition: opacity 0.8s ease-in-out;
+}
+
+/* How much is seen of the emblem's middle and of its rim. */
+@property --emblem-middle {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --emblem-rim {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+/* The emblem a room's host wears, or a player's own against bots: a little brighter than the game's own mark. */
+.tableLogo[data-worn],
+.mpmTableLogo[data-worn] {
+  opacity: 0.38;
+  mask-image: radial-gradient(closest-side, rgb(0 0 0 / var(--emblem-middle)) 74%, rgb(0 0 0 / var(--emblem-rim)) 90%);
+  /* It comes back slowly, and not between two tricks. */
+  transition:
+    opacity 0.8s ease-in-out,
+    --emblem-middle 1.2s ease-in-out 1.6s,
+    --emblem-rim 1.2s ease-in-out 1.6s;
+}
+
+/* A trump and an ace are seen through, and the emblem would be read as their pips: under a trick only its rim stays as bright. */
+.table:has(.playedWrap) .tableLogo[data-worn],
+.mpmTable:has(~ .mpmTrickTile) .mpmTableLogo[data-worn] {
+  --emblem-middle: 0.25;
+
+  transition:
+    opacity 0.8s ease-in-out,
+    --emblem-middle 0.4s ease-out,
+    --emblem-rim 0.4s ease-out;
+}
+
+/* On a phone the tiles lie across the rim too. */
+.mpmTable:has(~ .mpmTrickTile) .mpmTableLogo[data-worn] {
+  --emblem-rim: 0.5;
+}
+
 .tableContent {
   position: absolute;
   inset: 0;

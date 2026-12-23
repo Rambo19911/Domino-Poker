@@ -55,7 +55,7 @@ export const it = {
   aboutNameplates: "La targhetta dietro il tuo nome.",
   aboutBanners: "La parte superiore della tua scheda profilo.",
   aboutThemes: "Lo sfondo della lobby e del tavolo. Lo vedi solo tu.",
-  aboutEmblems: "Al centro del tavolo nelle stanze che crei.",
+  aboutEmblems: "Al centro del tavolo nelle stanze che crei. Lo vedono tutti nella stanza. Appare anche nelle tue partite contro i bot.",
   aboutSlams: "Si attiva con le tue tessere chiave: assi, briscole e tessere decisive in Domino Poker; tessere doppie, di blocco e vincenti in Classic Domino. Solo estetico.",
   aboutLightning: "Una volta a partita una tua tessera è carica. Giocala per rivelare a tutto il tavolo una tessera a caso di un avversario.",
   aboutVictories: "Visibile a tutto il tavolo quando vinci.",

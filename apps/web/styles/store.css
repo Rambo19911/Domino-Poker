@@ -610,13 +610,23 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   white-space: nowrap;
 }
 
-.shopPreviewPlayer[data-alone] {
-  flex-direction: column;
+/* The table's middle as on a computer, made small, in a room as dark as the game's. */
+.shopPreview[data-kind="medallion"] {
+  gap: 10px;
+  padding: 14px 0 12px;
+  background: #0b1210;
 }
 
-.shopPreviewPlayer[data-alone] img {
-  width: 140px;
-  height: 140px;
+.shopPreview > .table {
+  position: relative;
+  left: 0;
+  top: 0;
+  zoom: 0.46;
+}
+
+.shopPreview .tableLogo {
+  max-width: none;
+  height: 430px;
 }
 
 .shopItemName {
@@ -1282,8 +1292,7 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   }
 
   .shopPreview:not([data-kind="title"], [data-kind="nameplate"]) .profileBottom,
-  .shopPreviewPlayer:not([data-alone]),
-  .shopPreviewPlayer span {
+  .shopPreviewPlayer {
     display: none;
   }
 
@@ -1332,9 +1341,13 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     background: rgb(var(--shadow-rgb) / 0.667);
   }
 
-  .shopPreviewPlayer[data-alone] img {
-    width: 54px;
-    height: 54px;
+  .shopPreview[data-kind="medallion"] {
+    padding: 0;
+    background: none;
+  }
+
+  .shopPreview > .table {
+    zoom: 0.16;
   }
 
   .shopItemName,

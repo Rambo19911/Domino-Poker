@@ -14,6 +14,8 @@ import { chestForPot } from "../../lib/mp/potChest";
 import type { StageContainLayout } from "../../lib/mp/desktopStage";
 import { DESKTOP_BUBBLES } from "../../lib/reactions/bubblePlaces";
 import { openTilesOf, type ShownLightning } from "../../lib/slam/useLanding";
+import { EmblemPicture } from "../../lib/store/EmblemPicture";
+import type { TableEmblem } from "../../lib/store/tableEmblem";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { AudioControls, VolumeIcon, VolumeOffIcon } from "../AudioControls";
 import { CoinGif } from "../CoinGif";
@@ -88,7 +90,7 @@ export function MpDesktopTable({
   onShowExit,
   stageOverlay,
   infoPanelBelow,
-  tableLogo,
+  emblem,
   recommendedTileKey = null,
   recommendedDeclaredNumber,
   onUseHint,
@@ -121,7 +123,7 @@ export function MpDesktopTable({
    */
   readonly infoPanelBelow?: ReactNode;
   /** The picture in the table's centre. */
-  readonly tableLogo: string;
+  readonly emblem: TableEmblem;
   /** B daļa: "supportHuman" padoma UI (poga slēpta, ja nav `onUseHint`). */
   readonly recommendedTileKey?: string | null;
   readonly recommendedDeclaredNumber?: number | undefined;
@@ -143,7 +145,7 @@ export function MpDesktopTable({
           }}
           aria-label={t.gameTableLabel}
         >
-          <MpTableCenter labels={t} table={table} trick={trick} frozen={frozen} logo={tableLogo} />
+          <MpTableCenter labels={t} table={table} trick={trick} frozen={frozen} emblem={emblem} />
 
           {table.seats.map((seat) => (
             <MpSeat
@@ -219,20 +221,20 @@ function MpTableCenter({
   table,
   trick,
   frozen,
-  logo
+  emblem
 }: {
   readonly labels: AppStrings;
   readonly table: MpGameTableView;
   readonly trick: readonly MpTrickPlay[];
   readonly frozen: boolean;
-  readonly logo: string;
+  readonly emblem: TableEmblem;
 }) {
   const hasTrick = trick.length > 0;
   // Aiztures laikā rādām tikai pabeigtā trika kauliņus (lead-info attiecas uz jauno triku).
   const showLeadInfo = !frozen && table.leadTile !== undefined && table.phase === "playing";
   return (
     <section className="table" aria-label={t.currentTrickLabel}>
-      <img className="tableLogo" src={logo} alt="" aria-hidden="true" />
+      <EmblemPicture className="tableLogo" emblem={emblem} />
       <div className="tableContent">
         {showLeadInfo ? <MpTrickInfo labels={t} table={table} /> : null}
         {hasTrick ? (

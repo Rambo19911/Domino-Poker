@@ -21,7 +21,9 @@ import { useBossGameBack } from "../lib/boss/useBossArena";
 import type { BotDifficulty } from "../lib/bot/difficulty";
 import { resolveAiMove, tryAdvance, type SimpleMove } from "../lib/bot/liveness";
 import { NO_FACES, pokerBotLooks, type SeatFaces, type SeatLooks } from "../lib/seatLooks";
+import { EmblemPicture } from "../lib/store/EmblemPicture";
 import { useLoadout } from "../lib/store/LoadoutContext";
+import { tableEmblem } from "../lib/store/tableEmblem";
 import { apiFetchOwned } from "../lib/store/storeApi";
 import { useSpReview } from "../lib/review/useSpReview";
 import type { SpGameResult } from "../lib/sp/spReward";
@@ -769,12 +771,7 @@ function GameTable({
 }) {
   return (
     <section className="table" aria-label={labels.currentTrickLabel}>
-      <img
-        className="tableLogo"
-        src={LOGO_SRC}
-        alt=""
-        aria-hidden="true"
-      />
+      <EmblemPicture className="tableLogo" emblem={tableEmblem(LOGO_SRC, looks[0])} />
       <div className="tableContent">
         {gameState.currentTrick.length === 0 ? (
           gameState.leadTile && gameState.phase === "playing" ? (

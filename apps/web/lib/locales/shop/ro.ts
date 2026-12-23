@@ -55,7 +55,7 @@ export const ro = {
   aboutNameplates: "Plăcuța din spatele numelui tău.",
   aboutBanners: "Partea de sus a cardului tău de profil.",
   aboutThemes: "Fundalul lobby-ului și al mesei. Doar tu îl vezi.",
-  aboutEmblems: "În mijlocul mesei, în camerele găzduite de tine.",
+  aboutEmblems: "În mijlocul mesei, în camerele găzduite de tine. O văd toți cei de acolo. Apare și în partidele tale împotriva boților.",
   aboutSlams: "Apare la piesele tale mari: ași, atuuri și piese decisive în Domino Poker; duble, piese de blocaj și câștigătoare în Classic Domino. Doar efect vizual.",
   aboutLightning: "O dată pe joc, o piesă de-a ta este încărcată. Dacă o joci, dezvăluie întregii mese o piesă aleatorie a unui adversar.",
   aboutVictories: "Se vede la toată masa când câștigi.",

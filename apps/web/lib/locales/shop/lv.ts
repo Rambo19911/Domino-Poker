@@ -55,7 +55,7 @@ export const lv = {
   aboutNameplates: "Plāksnīte aiz tava vārda.",
   aboutBanners: "Tavas profila kartītes augšdaļa.",
   aboutThemes: "Lobija un galda fons. To redzi tikai tu.",
-  aboutEmblems: "Galda vidū tevis izveidotajās istabās.",
+  aboutEmblems: "Galda vidū tevis izveidotajās istabās. Tur to redz visi. To redzēsi arī spēlēs pret botiem.",
   aboutSlams: "Parādās pie taviem lielajiem gājieniem: Domino Poker spēlē dūži, trumpji un izšķirošie kauliņi; Classic Domino dubultnieki, bloķējoši un uzvaras gājieni. Tikai vizuāls efekts.",
   aboutLightning: "Reizi spēlē viens no taviem kauliņiem ir uzlādēts. Izspēlē to, un tas visam galdam atklās nejaušu pretinieka kauliņu.",
   aboutVictories: "To redz viss galds, kad uzvari.",
