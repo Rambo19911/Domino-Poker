@@ -18,28 +18,28 @@ function browser() {
   };
   return { asked, fetchFile, come };
 }
-const FILES = ["1", "2", "3", "4", "5", "6", "7"];
+const FILES = Array.from({ length: 20 }, (_, nth) => `/${nth + 1}`);
+const upTo = (count: number): string[] => FILES.slice(0, count);
 
 describe("files loaded ahead", () => {
-  it("are asked for in their order, three at a time", async () => {
+  it("are asked for in their order, six at a time", async () => {
     const { asked, fetchFile, come } = browser();
     createFetchAhead(fetchFile, 1_000).start(FILES);
-    expect(asked).toEqual(["1", "2", "3"]);
+    expect(asked).toEqual(upTo(6));
     await come();
-    expect(asked).toEqual(["1", "2", "3", "4"]);
-    await come(6);
+    expect(asked).toEqual(upTo(7));
+    for (let round = 0; round < 4; round += 1) await come(6);
     expect(asked).toEqual(FILES);
   });
 
   it("end when as much has come as may, in all the visits to the lobby together", async () => {
     const { asked, fetchFile, come } = browser();
-    const ahead = createFetchAhead(fetchFile, 40);
+    const ahead = createFetchAhead(fetchFile, 70);
     ahead.start(FILES);
-    await come(7);
-    await come(7);
-    expect(asked).toEqual(["1", "2", "3", "4", "5", "6"]);
+    for (let round = 0; round < 4; round += 1) await come(6);
+    expect(asked).toEqual(upTo(12));
     ahead.start(FILES);
-    expect(asked).toHaveLength(6);
+    expect(asked).toHaveLength(12);
   });
 
   it("wait while a game goes on, and go on after it from where they were", async () => {
@@ -47,16 +47,16 @@ describe("files loaded ahead", () => {
     const ahead = createFetchAhead(fetchFile, 1_000);
     const stop = ahead.start(FILES);
     stop();
-    await come(3);
-    expect(asked).toEqual(["1", "2", "3"]);
+    await come(6);
+    expect(asked).toEqual(upTo(6));
     ahead.start(FILES);
-    expect(asked).toEqual(["1", "2", "3", "4", "5", "6"]);
+    expect(asked).toEqual(upTo(12));
   });
 
   it("do not end with one that does not come", async () => {
     const { asked, fetchFile, come } = browser();
     createFetchAhead(fetchFile, 1_000).start(FILES);
-    await come(3, null);
-    expect(asked).toEqual(["1", "2", "3", "4", "5", "6"]);
+    await come(6, null);
+    expect(asked).toEqual(upTo(12));
   });
 });

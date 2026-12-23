@@ -1,5 +1,5 @@
-/** So few at a time that a file the player asks for meanwhile does not wait. */
-const AT_A_TIME = 3;
+/** Most files are small, so a far server's answers are what takes the time; yet so few that a file the player asks for meanwhile does not wait. */
+const AT_A_TIME = 6;
 
 /** Gets a file into the browser's cache, and says how many bytes it is. */
 export type FetchFile = (path: string) => Promise<number>;

@@ -83,8 +83,8 @@ describe("loading ahead", () => {
     expect(asked()).toHaveLength(before);
   });
 
-  it("brings at most about 10 MB to a computer and 3 MB to a phone", async () => {
-    size = MB;
+  it("brings at most about 10 MB to a computer and 4 MB to a phone", async () => {
+    size = MB / 8;
     open();
     await rest();
     const computer = asked().length;
@@ -92,6 +92,6 @@ describe("loading ahead", () => {
     phone(true);
     open();
     await rest();
-    expect([computer, asked().length]).toEqual([12, 5]);
+    expect([computer, asked().length]).toEqual([85, 37]);
   });
 });

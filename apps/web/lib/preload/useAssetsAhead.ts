@@ -14,8 +14,8 @@ import { createFetchAhead, fetchFromBrowser } from "./fetchAhead";
 const MB = 1024 * 1024;
 /** More than all there is to load now (about 5 MB): it is there for what will be added. */
 const COMPUTER_BUDGET = 10 * MB;
-/** The tables, the card, the leaderboard and most of the store. */
-const PHONE_BUDGET = 3 * MB;
+/** Everything but the end of the list: stickers, gifts and sounds, which a table loads by itself. */
+const PHONE_BUDGET = 4 * MB;
 /** The lobby has shown itself, and has the server's answers. */
 const SETTLE_MS = 2_000;
 
