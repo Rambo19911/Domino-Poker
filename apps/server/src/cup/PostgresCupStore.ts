@@ -1,7 +1,8 @@
 import { cup } from "@domino-poker/shared";
-import { Pool, type PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
+import { openPool } from "../storage/pgPool.js";
 import { readKeyedRows } from "../storage/publicKey.js";
 import { readFields } from "./cupFields.js";
 import { DONATION_REF_SQL, ENTRY_REF_SQL } from "./cupLedger.js";
@@ -105,7 +106,7 @@ export class PostgresCupStore implements CupStore {
 
   /** The tables must exist already: the storage layer runs the migrations at boot. */
   static open(connectionString: string): PostgresCupStore {
-    const pool = new Pool({ connectionString, max: POOL_SIZE, connectionTimeoutMillis: CONNECT_TIMEOUT_MS, query_timeout: QUERY_TIMEOUT_MS });
+    const pool = openPool({ connectionString, max: POOL_SIZE, connectionTimeoutMillis: CONNECT_TIMEOUT_MS, query_timeout: QUERY_TIMEOUT_MS });
     // An idle connection that breaks must not take the process down; the next query reconnects.
     pool.on("error", () => undefined);
     return new PostgresCupStore(pool);

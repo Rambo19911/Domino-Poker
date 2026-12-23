@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 
-import { Pool, type QueryResult, type QueryResultRow } from "pg";
+import type { QueryResult, QueryResultRow } from "pg";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
 import { publicAvatarKey, type BossTicketTier, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SpVariant } from "@domino-poker/shared";
@@ -84,6 +84,7 @@ import {
   type WeekResultsRow
 } from "./PlayerStatsStore.js";
 import { runMigrations } from "./migrations.js";
+import { openPool } from "./pgPool.js";
 import type { RoomLeaseRecord, RoomLeaseRequest, RoomLeaseStore } from "./RoomLeaseStore.js";
 import type {
   CreateDurableSessionResult,
@@ -191,7 +192,7 @@ export class PostgresStorage
     connectionString: string,
     poolOptions: PgPoolOptions = {}
   ): Promise<PostgresStorage> {
-    const storage = new PostgresStorage(new Pool({ connectionString, ...poolOptions }));
+    const storage = new PostgresStorage(openPool({ connectionString, ...poolOptions }));
     await storage.migrate();
     return storage;
   }
