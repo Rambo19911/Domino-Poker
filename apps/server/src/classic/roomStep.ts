@@ -180,7 +180,7 @@ function whenDue(room: PreMatchRoom | ResultRoom, now: number): Step<Room> {
     case "REMATCH":
       return rematchOrStart(room, [], now);
     case "RESULT":
-      return room.decideBy <= now ? close(room, "expired") : same(room);
+      return room.decideBy <= now ? close(room, "game_over") : same(room);
   }
 }
 

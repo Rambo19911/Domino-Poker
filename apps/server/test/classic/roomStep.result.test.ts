@@ -133,8 +133,8 @@ describe("RESULT × 30 s without the owner's decision (J13)", () => {
     const scene = Scene.result().after(29_999).timer();
     expect(scene.room.state).toBe("RESULT");
     scene.after(1).timer();
-    expect(scene.room).toMatchObject({ state: "CLOSED", reason: "expired" });
-    expect(scene.effects).toEqual([{ kind: "timer", at: null }, { kind: "closed", reason: "expired" }, { kind: "forget" }]);
+    expect(scene.room).toMatchObject({ state: "CLOSED", reason: "game_over" });
+    expect(scene.effects).toEqual([{ kind: "timer", at: null }, { kind: "closed", reason: "game_over" }, { kind: "forget" }]);
   });
 });
 
