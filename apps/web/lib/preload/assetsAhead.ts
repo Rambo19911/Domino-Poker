@@ -1,10 +1,12 @@
 import { AVATAR_IDS, avatarFilePath, RANKED_BADGE_LIMIT, rankToBadge, STICKER_PACKS, TROPHY_IDS, type PublicLoadout, type SeasonId } from "@domino-poker/shared";
 
+import { SPINNING_COIN } from "../../components/CoinGif";
+import { WINNER_GIFS } from "../../components/WinnerGif";
 import { effectFiles, TABLE_SOUNDS } from "../audio/effectFiles";
 import { BOSS_FACES } from "../boss/bosses";
 import { badgeAssetPath } from "../leaderboard/badgeAsset";
 import { POT_CHEST_TIERS } from "../mp/potChest";
-import { artPath, artPathsOf, cardPicture, clubScenePath, COIN_PICTURE, SMALL_FRAME_PATHS, stickerPath, tabArtPath } from "../store/shopArt";
+import { artPath, artPathsOf, cardPicture, clubScenePath, COIN_PICTURE, SMALL_FRAME_PATHS, stickerPath, tabArtPath, themeArt } from "../store/shopArt";
 import { onShow, SHOP_ITEMS, SHOP_TABS } from "../store/shopTabs";
 
 /** Whose browser it is, as far as it decides what they will see next. */
@@ -39,14 +41,17 @@ export function assetsAhead({ worn, sound, season, drawn }: Viewer): readonly st
     ...SMALL_FRAME_PATHS,
     ...artPathsOf("back"),
     ...POT_CHEST_TIERS.map(({ src }) => src),
+    ...WINNER_GIFS,
     // The player's card and the leaderboard.
     ...TROPHY_IDS.flatMap((id) => artPath(id) ?? []),
     ...badges,
     // The store, tab by tab.
+    SPINNING_COIN,
     COIN_PICTURE,
     ...SHOP_TABS.map(({ id }) => tabArtPath(id)),
     ...(season === undefined ? [] : [clubScenePath(season)]),
     ...SHOP_TABS.flatMap(({ sections }) => sections.flatMap(({ kind }) => onSale.filter((item) => item.kind === kind).flatMap((item) => cardPicture(kind, item)?.src ?? []))),
+    ...onSale.filter((item) => item.kind === "theme").map((item) => themeArt(item.id).table.src),
     // The Boss Arena.
     ...artPathsOf("boss"),
     ...Object.values(BOSS_FACES),

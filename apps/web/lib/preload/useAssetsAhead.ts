@@ -42,7 +42,8 @@ export function useAssetsAhead({ worn, season, status }: Pick<UsePlayerStore, "w
   const known = status !== "loading";
   const seasonId = season?.id;
   useEffect(() => {
-    if (!inLobby || !known) return undefined;
+    // The development server would compile the game for it, and has no worker that keeps the files.
+    if (!inLobby || !known || process.env.NODE_ENV === "development") return undefined;
     let stop: (() => void) | undefined;
     let cancel: (() => void) | undefined;
     const begin = (): void => {

@@ -1,3 +1,8 @@
+const winnerGifPath = (place: number): string => `/assets/winner/winner-number-${place}.gif`;
+
+/** The picture of each place, from the first. */
+export const WINNER_GIFS: readonly string[] = [1, 2, 3, 4].map(winnerGifPath);
+
 /**
  * Apbalvojuma GIF pēc spēlētāja beigu vietas (1.–4.) — animēts numura žetons spēles
  * beigu summary dialogā (SP + MP). Avots ir 100×100 GIF, tāpēc NELIETOT lielāku par
@@ -9,7 +14,7 @@ export function WinnerGif({ place, className }: { readonly place: number; readon
   return (
     <img
       className={className}
-      src={`/assets/winner/winner-number-${n}.gif`}
+      src={winnerGifPath(n)}
       alt=""
       aria-hidden="true"
       draggable={false}
