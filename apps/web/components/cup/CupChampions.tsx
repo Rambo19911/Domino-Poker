@@ -2,21 +2,19 @@
 
 import { useEffect, useState } from "react";
 
-import type { cup } from "@domino-poker/shared";
-
 import type { CupFormat } from "../../lib/cup/format";
 import type { CupLiveApi } from "../../lib/cup/live/useCupLive";
 import { weekOf } from "../../lib/cup/model";
-import { biggestPrizes, mostCups } from "../../lib/cup/tablesView";
+import { biggestPrizes, mostCups, type ChampionRows } from "../../lib/cup/tablesView";
 import type { CupTexts } from "../../lib/cup/texts";
 import { formatNumber } from "../../lib/text/format";
 
 import { PlayerName } from "../PlayerName";
-import { CupPlayerAvatar } from "./CupPlayerAvatar";
+import { CupPlayerAvatar, GoneAvatar } from "./CupPlayerAvatar";
 
 type ChampionsState =
   | { readonly kind: "loading" }
-  | { readonly kind: "ready"; readonly rows: readonly cup.ChampionRow[] }
+  | { readonly kind: "ready"; readonly rows: ChampionRows }
   | { readonly kind: "failed"; readonly offline: boolean };
 
 /** The Champions tab: every paid cup's champion, latest first, and who won most. */
@@ -83,8 +81,7 @@ export function CupChampions({
                 <td>{week(row.cupId)}</td>
                 <td>
                   <span className="cupChampion">
-                    <CupPlayerAvatar player={row} size={22} own={row.u === viewerId} />
-                    <PlayerName variant="compact" loadout={row.loadout}>{row.n}</PlayerName>
+                    <Champion row={row} viewerId={viewerId} />
                   </span>
                 </td>
                 <td data-num="">{number(row.fieldSize)}</td>
@@ -109,8 +106,7 @@ export function CupChampions({
         <ul className="cupPeople cupPeopleSmall">
           {biggestPrizes(state.rows, 3).map((row) => (
             <li key={row.cupId} className="cupPerson" data-mine={row.u === viewerId || undefined}>
-              <CupPlayerAvatar player={row} size={22} own={row.u === viewerId} />
-              <PlayerName variant="compact" loadout={row.loadout} className="cupPersonName">{row.n}</PlayerName>
+              <Champion row={row} viewerId={viewerId} className="cupPersonName" />
               <span className="cupPersonState">
                 {week(row.cupId)}: {number(row.prize)}
               </span>
@@ -119,5 +115,25 @@ export function CupChampions({
         </ul>
       </aside>
     </div>
+  );
+}
+
+/** The champion of a cup: the picture and the name, or neither once the account is deleted. */
+function Champion({ row, viewerId, className }: { readonly row: ChampionRows[number]; readonly viewerId: string | null; readonly className?: string }) {
+  if ("gone" in row) {
+    return (
+      <>
+        <GoneAvatar size={22} />
+        <span className={className}>{row.n}</span>
+      </>
+    );
+  }
+  return (
+    <>
+      <CupPlayerAvatar player={row} size={22} own={row.u === viewerId} />
+      <PlayerName variant="compact" loadout={row.loadout} {...(className === undefined ? {} : { className })}>
+        {row.n}
+      </PlayerName>
+    </>
   );
 }

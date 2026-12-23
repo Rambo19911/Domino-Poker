@@ -210,7 +210,8 @@ export class CupAdmin {
       guarantee: row.guarantee,
       entries: field.entries,
       checkedIn: field.checkedIn,
-      noShows: facts.entries.filter((entry) => entry.state === "no_show").length,
+      // Of a cup that was drawn all who did not come, also those whose account is deleted since.
+      noShows: facts.fieldSize === null ? 0 : field.entries - field.checkedIn,
       fieldSize: facts.fieldSize,
       prizePool: cup.prizePool(field.entries, row),
       prizes: cup.prizes(field.entries, row),

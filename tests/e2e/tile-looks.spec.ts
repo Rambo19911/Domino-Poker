@@ -262,14 +262,14 @@ const TRICK = [[1, [5, 2]], [2, [1, 1]], [3, [5, 5]], [0, [5, 4]]] as const;
 const HAND = [[6, 6], [5, 3], [4, 0], [2, 0], [3, 3], [6, 1], [5, 0]] as const;
 const tileOf = ([side1, side2]: readonly [number, number]) => ({ side1, side2 });
 
-/** Domino Poker's table with `played` tiles in the trick. */
-function pokerAt(played: number, seq: number): object {
+/** Domino Poker's table with `played` tiles in the trick, and `score` points for everyone. */
+function pokerAt(played: number, seq: number, score = 0): object {
   const snapshot = {
     gameId: "r1", phase: "playing", currentRound: 1, totalRounds: 7, dealerIndex: 0, currentPlayerIndex: played % 4 === 3 ? 0 : (played + 1) % 4, trickLeaderIndex: 1,
     isTrumpLead: false, isAceLead: false, leadTile: tileOf([5, 2]), requiredNumber: 5,
     currentTrick: TRICK.slice(0, played).map(([playerIndex, tile], at) => ({ playerIndex, tile: tileOf(tile), ...(at === 0 ? { declaredNumber: 5 } : {}) })),
     completedTricks: [], trickWinners: [], trickValidations: [],
-    players: NAMES.map((_, index) => ({ playerId: `p${index}`, name: NAMES[index], seatIndex: index, isAI: false, status: "active", connectionState: "connected", inactiveScore: 0, autoPlayEnabled: false, bid: 2, tricksWon: 0, totalScore: 0, handCount: 7 })),
+    players: NAMES.map((_, index) => ({ playerId: `p${index}`, name: NAMES[index], seatIndex: index, isAI: false, status: "active", connectionState: "connected", inactiveScore: 0, autoPlayEnabled: false, bid: 2, tricksWon: 0, totalScore: score, handCount: 7 })),
     eventSeq: seq, deadlineAt: NOW + 24_000, turnId: `t${seq}`, viewerPlayerId: "p0", hand: HAND.map(tileOf)
   };
   return { type: "STATE_SNAPSHOT", roomId: "r1", seq, serverNow: NOW, snapshot };
@@ -416,22 +416,40 @@ const lit = (page: Page): Promise<string[]> =>
     })
   );
 
+/**
+ * Every light that starts, ends or is cut short from now on, with its tile. The browser starts a light
+ * only once it has drawn the tile, on a busy machine more than half a second after the tile is there: so
+ * a test waits for the light's own end, and not for a time.
+ */
+async function watchLights(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(() => {
+    const seen: string[] = ((window as unknown as { lights: string[] }).lights = []);
+    for (const type of ["animationstart", "animationend", "animationcancel"] as const) {
+      document.addEventListener(type, ({ animationName, target }) => {
+        if (animationName === "vaultShimmer") seen.push(`${type} ${[...(target as Element).querySelectorAll(".tileHalf")].map((half) => half.querySelectorAll(".pip").length).join("-")}`);
+      });
+    }
+  });
+  return () => page.evaluate(() => (window as unknown as { lights: string[] }).lights);
+}
+
 test.describe("a relic that is played", () => {
   test.use({ javaScriptEnabled: true, contextOptions: { reducedMotion: "no-preference" } });
 
   for (const [width, height] of [[1366, 768], [390, 844]] as const) {
-    test(`lights up once, by itself, and a second later nothing of it runs (${width}px)`, async ({ page }) => {
+    test(`lights up once, by itself, and once it is over nothing of it runs (${width}px)`, async ({ page }) => {
       // The first tile is a relic too; so are the seven in the hand.
       const send = await openPoker(page, { width, height }, 3);
       expect(await lit(page)).toEqual([]);
+      const lights = await watchLights(page);
       send(pokerAt(4, 2));
-      await expect.poll(() => lit(page), { intervals: [20] }).toEqual(["5-4"]);
-      await page.waitForTimeout(1_000);
+      await expect.poll(lights).toEqual(["animationstart 5-4", "animationend 5-4"]);
       expect(await lit(page)).toEqual([]);
-      // The same table told once more, as after a lost connection.
-      send(pokerAt(4, 3));
-      await page.waitForTimeout(100);
+      // The same table told once more, as after a lost connection. The score says when it is drawn.
+      send(pokerAt(4, 3, 87));
+      await expect(page.getByText("87").filter({ visible: true }).first()).toBeVisible();
       expect(await lit(page)).toEqual([]);
+      expect(await lights()).toHaveLength(2);
     });
 
     test(`is the only one lit when a line of 27 relics grows (Classic, ${width}px)`, async ({ page }) => {

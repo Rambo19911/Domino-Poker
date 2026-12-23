@@ -6,7 +6,7 @@ import type { CupFormat } from "../../lib/cup/format";
 import { keyOf, peopleAt, playersNamed, wayOf, type CupGridView, type GridStage, type GridTable, type GridThread } from "../../lib/cup/grid";
 import { gridLayout, threadWays, type Box, type GridLayout } from "../../lib/cup/gridLayout";
 import { stageName, stageProgress } from "../../lib/cup/stageText";
-import { tableNumber, type SeatView } from "../../lib/cup/tablesView";
+import { sitterName, tableNumber, type SeatView } from "../../lib/cup/tablesView";
 import type { CupTexts } from "../../lib/cup/texts";
 import { effectsAllowed } from "../../lib/effects/motion";
 import { Mycelium, type MyceliumThread } from "../../lib/effects/mycelium";
@@ -62,6 +62,7 @@ export function CupGrid({ view, viewerId, note, details, onStage, t, f }: GridPr
       table={table}
       box={box}
       rounds={view.stages[table.stage]!.stage.rounds}
+      final={view.stages[table.stage]!.stage.rule === "final"}
       dim={query.trim() !== "" && !found.has(keyOf(table))}
       lit={found.has(keyOf(table))}
       open={pressed === keyOf(table)}
@@ -100,7 +101,7 @@ export function CupGrid({ view, viewerId, note, details, onStage, t, f }: GridPr
           ))}
           <div className="cupGridHead" data-final="" style={headingPlace(layout, view.stages.length)}>
             <span className="cupRailName">{t("ovChampion")}</span>
-            <span className="cupRailSub">{view.champion?.n ?? "–"}</span>
+            <span className="cupRailSub">{sitterName(view.champion, "–")}</span>
           </div>
         </div>
       )}
@@ -117,7 +118,7 @@ export function CupGrid({ view, viewerId, note, details, onStage, t, f }: GridPr
               <section className="cupGridStage">
                 <div className="cupGridHead" data-final="">
                   <span className="cupRailName">{t("ovChampion")}</span>
-                  <span className="cupRailSub">{view.champion.n}</span>
+                  <span className="cupRailSub">{sitterName(view.champion, "")}</span>
                 </div>
                 <Champion view={view} />
               </section>
@@ -208,6 +209,7 @@ const GridCard = memo(function GridCard({
   table,
   box,
   rounds,
+  final,
   dim,
   lit,
   open,
@@ -218,6 +220,7 @@ const GridCard = memo(function GridCard({
   readonly table: GridTable;
   readonly box: Box | undefined;
   readonly rounds: number;
+  readonly final: boolean;
   readonly dim: boolean;
   readonly lit: boolean;
   readonly open: boolean;
@@ -240,7 +243,7 @@ const GridCard = memo(function GridCard({
       </div>
     );
   }
-  const words = [t("tbTable", { table: table.no }), table.mine ? t("tbYourTable") : "", tableState(table.table, rounds, t), table.seats.map((seat) => seat.player?.n ?? t("botLabel")).join(", ")];
+  const words = [t("tbTable", { table: table.no }), table.mine ? t("tbYourTable") : "", tableState(table.table, rounds, t), table.seats.map((seat) => sitterName(seat.player, t("botLabel"))).join(", ")];
   return (
     <button
       type="button"
@@ -260,8 +263,8 @@ const GridCard = memo(function GridCard({
       onBlur={() => onHover(null)}
     >
       {table.seats.map((seat, index) => (
-        <span key={index} className="cupGridSeat" data-fate={fateOf(seat)}>
-          {seat.player === null ? <BotMark /> : <CupPlayerAvatar player={seat.player} size={48} />}
+        <span key={index} className="cupGridSeat" data-fate={fateOf(seat, final)}>
+          {seat.player === null ? <BotMark /> : seat.player === "gone" ? <span className="cupGridGone">{sitterName(seat.player, "")}</span> : <CupPlayerAvatar player={seat.player} size={48} />}
         </span>
       ))}
       {number}
@@ -270,12 +273,12 @@ const GridCard = memo(function GridCard({
 });
 
 /** In the final only the champion's face is marked. */
-const fateOf = (seat: SeatView): string | undefined => seat.fate ?? (seat.place === 1 ? "champion" : undefined);
+const fateOf = (seat: SeatView, final: boolean): string | undefined => seat.fate ?? (final && seat.place === 1 ? "champion" : undefined);
 
 function Champion({ view, box }: { readonly view: CupGridView; readonly box?: Box }) {
   return (
     <div className="cupGridChampion" data-key="champion" data-known={view.champion !== null || undefined} style={boxStyle(box)}>
-      {view.champion === null ? (
+      {view.champion === null || view.champion === "gone" ? (
         <img src="/assets/images/cup-trophy.webp" alt="" draggable={false} />
       ) : (
         <CupPlayerAvatar player={view.champion} size={96} />

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import type { cup } from "@domino-poker/shared";
+import { cup as shared, type cup } from "@domino-poker/shared";
 
 import type { CupFormat } from "../../lib/cup/format";
 import type { CupLiveApi } from "../../lib/cup/live/useCupLive";
@@ -13,7 +13,7 @@ import { weekOf } from "../../lib/cup/model";
 import type { CupTexts } from "../../lib/cup/texts";
 import { formatNumber } from "../../lib/text/format";
 
-import { CupPlayerAvatar } from "./CupPlayerAvatar";
+import { CupPlayerAvatar, GoneAvatar } from "./CupPlayerAvatar";
 import { opener, TableCard, watchReason } from "./CupTableCard";
 
 export interface CupTablesProps {
@@ -322,14 +322,16 @@ function Race({
       ) : (
         <ol className="cupRace">
           {view.lines.map((line) => (
-            <li key={line.row.u} className="cupRaceRow" data-mine={line.mine || undefined} data-through={line.place <= view.lucky || undefined}>
+            <li key={line.row.u || line.place} className="cupRaceRow" data-mine={line.mine || undefined} data-through={line.place <= view.lucky || undefined}>
               <span className="cupRacePlace">{line.place}</span>
-              <CupPlayerAvatar player={line.row} size={22} own={line.mine} />
+              {"gone" in line.row ? <GoneAvatar size={22} /> : <CupPlayerAvatar player={line.row} size={22} own={line.mine} />}
               <span className="cupRaceName">{line.row.n}</span>
-              <span className="cupRaceTable" data-live={line.row.live || undefined}>
-                T{line.row.t}
-              </span>
-              <b className="cupRacePoints">{formatNumber(f.locale, line.row.pts)}</b>
+              {"gone" in line.row ? null : (
+                <span className="cupRaceTable" data-live={line.row.live || undefined}>
+                  T{line.row.t}
+                </span>
+              )}
+              <b className="cupRacePoints">{"gone" in line.row ? shared.GONE_NAME : formatNumber(f.locale, line.row.pts)}</b>
               {line.cutBelow ? (
                 <span className="cupRaceCut" role="presentation">
                   <span>{t("raceCut")}</span>

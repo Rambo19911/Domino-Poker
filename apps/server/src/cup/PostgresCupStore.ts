@@ -3,6 +3,7 @@ import { Pool, type PoolClient } from "pg";
 import { z } from "zod";
 
 import { readKeyedRows } from "../storage/publicKey.js";
+import { readFields } from "./cupFields.js";
 import { ENTRY_REF_SQL } from "./cupLedger.js";
 import type { CupStore, EntryKey, WriteResult } from "./CupStore.js";
 import { CUP_COLUMNS, cupRow, integer, publicKeyColumn } from "./cupRows.js";
@@ -48,8 +49,6 @@ function standingOf(row: z.infer<typeof accountRow>): cup.CupStanding | undefine
   return undefined;
 }
 
-const fieldRow = z.object({ entries: integer, checked_in: integer });
-
 /** A cup that is over, as its row and the rows of its final hold it. Only here is a seed read. */
 const overRow = z
   .object({ id: z.string(), local_start: z.string(), tz: z.string(), starts_at: integer, entry_fee: integer, guarantee: integer })
@@ -77,11 +76,6 @@ const POOL_SIZE = 4;
  */
 export const CONNECT_TIMEOUT_MS = 5_000;
 export const QUERY_TIMEOUT_MS = 10_000;
-
-/** States of an entry that came to the start: from the draw on it plays, is out, or is a finalist. */
-const PRESENT_STATES = "'checked_in', 'playing', 'eliminated', 'finalist'";
-/** States of an entry whose fee the cup holds: those that came, and those who did not check in. The rule's own list, as SQL. */
-const PAID_STATES = cup.FEE_HELD_STATES.map((state) => `'${state}'`).join(", ");
 
 export class PostgresCupStore implements CupStore {
   /** The rows of a cup that is played, on the same pool. */
@@ -141,14 +135,17 @@ export class PostgresCupStore implements CupStore {
     if (row.state === "refunded") {
       return { ...common, state: row.state, seedCommitment: row.seed_commit, seed: row.seed, cancelReason: row.cancel_reason };
     }
-    const places = await readKeyedRows(
+    const held = await readKeyedRows(
       this.pool,
       `SELECT e.user_id, u.public_key, e.final_place, e.display_name, e.prize
          FROM cup_entries e JOIN users u ON u.id = e.user_id
         WHERE e.cup_id = $1 AND e.state = 'finalist' ORDER BY e.final_place`,
       [row.id]
     );
-    return { ...common, state: row.state, seedCommitment: row.seed_commit, seed: row.seed, places: places.map((place) => placeRow.parse(place)) };
+    const known = new Map(held.map((raw) => placeRow.parse(raw)).map((place) => [place.place, place]));
+    // An account deleted since took its entry with it: its place stays, with the prize the pool gives it.
+    const places = cup.prizes(common.field.entries, common).map((prize, index): cup.CupPlace | cup.GonePlace => known.get(index + 1) ?? { gone: true, place: index + 1, name: cup.GONE_NAME, prize });
+    return { ...common, state: row.state, seedCommitment: row.seed_commit, seed: row.seed, places };
   }
 
   async currentCup(): Promise<cup.Cup | undefined> {
@@ -256,14 +253,7 @@ export class PostgresCupStore implements CupStore {
   }
 
   async field(cupId: string): Promise<cup.FieldCounts> {
-    const result = await this.pool.query(
-      `SELECT COUNT(*) FILTER (WHERE state IN (${PAID_STATES})) AS entries,
-              COUNT(*) FILTER (WHERE state IN (${PRESENT_STATES})) AS checked_in
-         FROM cup_entries WHERE cup_id = $1`,
-      [cupId]
-    );
-    const row = fieldRow.parse(result.rows[0]);
-    return { entries: row.entries, checkedIn: row.checked_in };
+    return (await readFields(this.pool, [cupId])).get(cupId) ?? { entries: 0, checkedIn: 0 };
   }
 
   async unsettled(): Promise<readonly EntryKey[]> {

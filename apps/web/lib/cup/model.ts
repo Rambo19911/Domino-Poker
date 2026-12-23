@@ -59,7 +59,7 @@ export type LastCup = {
       readonly outcome: "paid";
       readonly prizePool: number;
       /** The final, champion first. */
-      readonly places: readonly cup.CupPlace[];
+      readonly places: readonly (cup.CupPlace | cup.GonePlace)[];
       readonly mine: LastCupMine | null;
     }
   | {

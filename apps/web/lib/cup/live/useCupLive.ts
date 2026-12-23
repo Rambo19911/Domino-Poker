@@ -26,7 +26,7 @@ export interface CupLiveApi {
   /** Shows a stage; null follows the one being played. */
   showStage(index: number | null): void;
   players(query: PlayersQuery): Promise<ListAnswer<PlayersPage>>;
-  champions(): Promise<ListAnswer<readonly cup.ChampionRow[]>>;
+  champions(): Promise<ListAnswer<cup.LiveChampionsList["rows"]>>;
   /** For slice 5d: the cup's tables on the same socket. */
   readonly table: TableChannel;
 }

@@ -12,6 +12,12 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const SEED = Uint8Array.from({ length: 32 }, (_, i) => (i * 13 + 5) & 0xff);
 const SEED_HEX = Buffer.from(SEED).toString("hex");
 
+/** No account is deleted in these cups: every seat has its row. */
+const held = (seat: cup.SeatFact | cup.GoneSeat): cup.SeatFact => {
+  if ("gone" in seat) throw new Error("a seat is gone");
+  return seat;
+};
+
 describeIfPostgres("Weekly Cup: the rows the live topics are made of (real PostgreSQL)", () => {
   let world: PlayWorld;
 
@@ -62,7 +68,7 @@ describeIfPostgres("Weekly Cup: the rows the live topics are made of (real Postg
     }
     expect(played!.tables.flatMap((table) => table.seats).filter((row) => row.userId === null)).toHaveLength(2);
     // Nobody has gone on or out yet: neither "yes" nor "no".
-    expect(new Set(played!.tables.flatMap((table) => table.seats.map((row) => row.advanced)))).toEqual(new Set([null]));
+    expect(new Set(played!.tables.flatMap((table) => table.seats.map((row) => held(row).advanced)))).toEqual(new Set([null]));
     const players = new Map(played!.players.map((player) => [player.userId, player]));
     expect(players.get(present[0]!)).toEqual({ userId: present[0], name: nameOf(present[0]!), avatar: "avatar-01", state: "playing" });
     expect(players.get(present[2]!)?.avatar).toBe(publicAvatarKey(publicKeyOf(present[2]!), "custom", 4242));
@@ -116,7 +122,7 @@ describeIfPostgres("Weekly Cup: the rows the live topics are made of (real Postg
     ]);
     expect(finalists.rows.every((row) => row.stage === 1 && row.tableNo === 1)).toBe(true);
     const heats = (await live().played())!.tables.filter((table) => table.stage === 0).flatMap((table) => table.seats);
-    expect(new Set(heats.filter((row) => row.userId !== null).map((row) => row.advanced))).toEqual(new Set([true, false]));
+    expect(new Set(heats.filter((row) => row.userId !== null).map((row) => held(row).advanced))).toEqual(new Set([true, false]));
     const out = await page({ q: "", filter: "out", cursor: undefined, limit: 50 });
     expect(out.rows).toHaveLength(5);
     expect(out.rows.every((row) => row.state === "eliminated" && row.stage === 0 && row.place === null)).toBe(true);

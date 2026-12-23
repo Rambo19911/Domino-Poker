@@ -115,7 +115,7 @@ export class CupLive {
     );
   }
 
-  champions(): Promise<ListAnswer<readonly cup.ChampionRow[]>> {
+  champions(): Promise<ListAnswer<cup.LiveChampionsList["rows"]>> {
     return this.ask({ type: "CUP_CHAMPIONS" }, (frame) => (frame.kind === "champions" ? { ok: true, value: frame.rows } : null));
   }
 

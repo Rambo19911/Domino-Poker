@@ -2060,6 +2060,11 @@ button.cupCard {
   color: rgb(var(--text-primary-rgb) / 0.7);
 }
 
+/* Where the picture was of one whose account is deleted: its room only. */
+.cupGone {
+  flex: 0 0 auto;
+}
+
 .cupSeatBot svg {
   width: 14px;
   height: 14px;

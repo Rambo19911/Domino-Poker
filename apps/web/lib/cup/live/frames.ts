@@ -15,7 +15,7 @@ export type CupFrame =
   | ({ readonly kind: "snapshot"; readonly v: number; readonly now: number } & cup.TopicData)
   | { readonly kind: "delta"; readonly topic: cup.SharedTopic; readonly v: number; readonly from: number; readonly ops: readonly cup.LiveOp[] }
   | { readonly kind: "players"; readonly requestId: string; readonly rows: readonly cup.PlayerRow[]; readonly next: string | null }
-  | { readonly kind: "champions"; readonly requestId: string; readonly rows: readonly cup.ChampionRow[] }
+  | { readonly kind: "champions"; readonly requestId: string; readonly rows: cup.LiveChampionsList["rows"] }
   | { readonly kind: "error"; readonly requestId: string | null; readonly code: cup.LiveErrorCode }
   /** A frame of a cup table: slice 5d reads these. */
   | { readonly kind: "table"; readonly message: cup.TableServerMessage };
@@ -34,7 +34,7 @@ export function parseCupFrame(json: unknown): CupFrame | null {
         : null;
     case "CUP_CHAMPIONS_LIST":
       return typeof json.requestId === "string" && isListOf(json.rows, isChampionRow)
-        ? { kind: "champions", requestId: json.requestId, rows: (json.rows as cup.ChampionRow[]).map((row) => ({ ...row, loadout: listedLook(row) })) }
+        ? { kind: "champions", requestId: json.requestId, rows: (json.rows as cup.LiveChampionsList["rows"]).map((row) => ("gone" in row ? row : { ...row, loadout: listedLook(row) })) }
         : null;
     case "CUP_LIVE_ERROR":
       return isErrorCode(json.code)
@@ -124,7 +124,7 @@ function isSummaryStage(stage: unknown): boolean {
 
 /** A person as the lists show them: the fields every row of a list starts with. */
 function isPlayer(player: unknown): player is Record<string, unknown> {
-  return isRecord(player) && isString(player.u) && isString(player.n) && isString(player.a);
+  return isRecord(player) && isString(player.u) && isString(player.n) && isString(player.a) && isGoneMark(player);
 }
 
 function isRaceTopic(data: unknown): data is cup.RaceTopic {
@@ -160,9 +160,13 @@ function isTable(table: unknown, players: number): boolean {
   );
 }
 
+/** `gone`, where the account is deleted: it is there and true, or not there. */
+const isGoneMark = (row: Record<string, unknown>): boolean => !("gone" in row) || row.gone === true;
+
 /** A person's seat points at one of the stage's players. */
 function isSeat(seat: unknown, players: number): boolean {
-  if (!isRecord(seat) || !isNumber(seat.pts)) return false;
+  if (!isRecord(seat) || !isNumber(seat.pts) || !isGoneMark(seat)) return false;
+  if ("gone" in seat) return seat.p === null && isNumber(seat.pl);
   if (seat.p === null) return true;
   return (
     isNumber(seat.p) &&

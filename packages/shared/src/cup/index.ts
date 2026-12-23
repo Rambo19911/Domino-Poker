@@ -7,6 +7,7 @@ export * from "./payout.js";
 export * from "./schedule.js";
 export * from "./lifecycle.js";
 export * from "./entry.js";
+export * from "./gone.js";
 export * from "./view.js";
 export * from "./status.js";
 export * from "./conduct.js";

@@ -358,6 +358,52 @@ describe("race", () => {
   });
 });
 
+describe("a paid cup whose people deleted their accounts", () => {
+  const GONE = { gone: true, userId: null } as const;
+  const heats = (tableNo: number, people: number, runnerUpThrough: boolean): TableFact => {
+    const at = (seatNo: SeatNo): SeatFact =>
+      seatNo < people
+        ? seat(0, tableNo, seatNo, `t${tableNo}s${seatNo}`, { points: 50 - 10 * seatNo - tableNo, place: seatNo + 1, advanced: seatNo === 0 || (seatNo === 1 && runnerUpThrough) })
+        : seat(0, tableNo, seatNo, null, { points: 5, advanced: false });
+    return { stage: 0, tableNo, state: "complete", round: 7, seats: [at(0), at(1), at(2), at(3)] };
+  };
+  const TABLES = [heats(1, 4, true), heats(2, 4, true), heats(3, 3, false), heats(4, 3, false)];
+  /** Four tables of heats, the runners-up of tables 1 and 2 through; `gone`: "table/seat" of who is not there any more. */
+  const paid = (...gone: readonly string[]): PlayedFacts => ({
+    cupId: RUNNING.id,
+    state: "paid",
+    stages: [{ index: 0, rule: "heats", players: 14, tables: 4, lucky: 2, rounds: 7, state: "complete", startsAt: START }],
+    tables: TABLES.map((table) => {
+      const at = (seatNo: SeatNo) => (gone.includes(`${table.tableNo}/${seatNo}`) ? GONE : table.seats[seatNo]);
+      return { ...table, seats: [at(0), at(1), at(2), at(3)] };
+    }),
+    players: []
+  });
+  const topicsOf = (...gone: readonly string[]) => liveTopics(facts({ current: { ...RUNNING, id: "cup-2026-W52", state: "registration" }, played: paid(...gone), live: [] }));
+  const raceOf = (...gone: readonly string[]) => topicsOf(...gone).race?.rows.map((row) => ("gone" in row ? row.n : row.t));
+
+  it("keeps their seats, as neither a bot's nor anyone's, in the places nobody left holds", () => {
+    const [first, , third] = topicsOf("1/0", "1/2", "3/2").stages[0]!.tables;
+    expect(first!.s).toEqual([
+      { p: null, pts: 0, gone: true, pl: 1 },
+      expect.objectContaining({ p: 0, pl: 2 }),
+      { p: null, pts: 0, gone: true, pl: 3 },
+      expect.objectContaining({ p: 1, pl: 4 })
+    ]);
+    expect(third!.s.slice(2)).toEqual([{ p: null, pts: 0, gone: true, pl: 3 }, { p: null, pts: 5 }]);
+  });
+
+  it("keeps the runners-up who are gone on their side of the race's cut", () => {
+    expect(raceOf()).toEqual([1, 2, 3, 4]);
+    expect(raceOf("1/1")).toEqual([2, "—", 3, 4]);
+    expect(raceOf("3/1")).toEqual([1, 2, 4, "—"]);
+    expect(raceOf("1/1", "2/1", "4/1")).toEqual(["—", "—", 3, "—"]);
+    // The third of a table was no runner-up.
+    expect(raceOf("1/2")).toEqual([1, 2, 3, 4]);
+    expect(topicsOf("1/1").race!.rows[1]).toEqual({ gone: true, u: "", n: "—", a: "", t: 0, pts: 0, live: false });
+  });
+});
+
 describe("me", () => {
   it("tells the account its status, its entry and its seat, with who moves for it and its place in the race", () => {
     const topics = liveTopics(facts());

@@ -21,6 +21,7 @@ import type { PublicKey } from "../avatarCatalog.js";
 import { maxIdentifierLength } from "../clientMessages.js";
 import type { ListLook } from "../loadout.js";
 import type { Control } from "./control.js";
+import type { GonePlayer } from "./gone.js";
 import type { LiveOp } from "./liveDiff.js";
 import type { CupState } from "./lifecycle.js";
 import type { Stage } from "./plan.js";
@@ -151,7 +152,12 @@ export type LiveSeat =
       readonly off?: true;
     }
   /** A bot. */
-  | { readonly p: null; readonly pts: number };
+  | { readonly p: null; readonly pts: number }
+  /**
+   * Someone whose account is deleted. `pl`: a place nobody else at the table holds; where two are gone,
+   * which of them held which is not known. `pts` says nothing: a page of the release before takes the seat for a bot's.
+   */
+  | { readonly p: null; readonly pts: 0; readonly gone: true; readonly pl: number };
 
 /** `wait`: seated, play has not started; `play`; `done`: the result is written. */
 export type TableState = "wait" | "play" | "done";
@@ -184,6 +190,13 @@ export interface RaceRow extends LivePlayer {
   readonly live: boolean;
 }
 
+/** A runner-up whose account is deleted. `t` and `pts` say nothing: with two gone, which table's went through is not known. */
+export interface GoneRaceRow extends GonePlayer {
+  readonly t: 0;
+  readonly pts: 0;
+  readonly live: false;
+}
+
 export interface RaceTopic {
   readonly cupId: string;
   /** The first `lucky` rows go through. */
@@ -192,7 +205,7 @@ export interface RaceTopic {
   readonly tablesDone: number;
   /** The heats are over: the order is the one the cup went on with. */
   readonly final: boolean;
-  readonly rows: readonly RaceRow[];
+  readonly rows: readonly (RaceRow | GoneRaceRow)[];
 }
 
 export interface MySeat {
@@ -252,20 +265,28 @@ export interface LivePlayersPage {
   readonly next: string | null;
 }
 
-export interface ChampionRow extends LivePlayer {
+/** A paid cup, as the champions list tells it. */
+export interface PaidCupRow {
   readonly cupId: string;
   readonly localStart: string;
   readonly timeZone: string;
   readonly fieldSize: number;
+  /** What the champion got. */
   readonly prize: number;
+}
+
+export interface ChampionRow extends LivePlayer, PaidCupRow {
   /** What the champion wears now; missing when it could not be read. */
   readonly loadout?: ListLook | undefined;
 }
 
+/** The champion's account is deleted: the cup and its prize stay. */
+export interface GoneChampionRow extends GonePlayer, PaidCupRow {}
+
 export interface LiveChampionsList {
   readonly type: "CUP_CHAMPIONS_LIST";
   readonly requestId: string;
-  readonly rows: readonly ChampionRow[];
+  readonly rows: readonly (ChampionRow | GoneChampionRow)[];
 }
 
 export const liveErrorCodes = [

@@ -113,7 +113,7 @@ describeIfPostgres("Weekly Cup: nobody is sent an account id (real PostgreSQL)",
     expect(guest.last("CUP_PLAYERS_PAGE").rows.map((row) => row.u).sort()).toEqual(players.map(publicKeyOf).sort());
     expect(guest.last("CUP_CHAMPIONS_LIST").rows.map((row) => row.u)).toEqual(placed.slice(0, 1));
     const last = (JSON.parse(views.at(-1)!) as cup.CupView).last;
-    expect(last?.state === "paid" ? last.places.map((place) => place.publicKey) : []).toEqual(placed);
+    expect(last?.state === "paid" ? last.places.map((place) => ("gone" in place ? place.name : place.publicKey)) : []).toEqual(placed);
 
     expect(listeners[1]!.frames.some((frame) => frame.includes('"topic":"me"'))).toBe(true);
     expectNoAccountIds(

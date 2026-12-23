@@ -2,7 +2,7 @@ import { createSeededRng } from "@domino-poker/core/multiplayer";
 import { describe, expect, it } from "vitest";
 
 import { CUP_CONFIG } from "../../src/cup/config.js";
-import { prizePool, prizes, splitPool } from "../../src/cup/payout.js";
+import { paidEntries, prizePool, prizes, splitPool } from "../../src/cup/payout.js";
 
 const CUP_WEIGHTS = CUP_CONFIG.prizeWeights;
 const sum = (values: readonly number[]): number => values.reduce((total, value) => total + value, 0);
@@ -71,6 +71,20 @@ describe("splitPool", () => {
       expect(prizes, `field ${field}`).toEqual(CUP_WEIGHTS.map((weight) => (pool * weight) / 100));
       expect(prizes.every(Number.isInteger), `field ${field}`).toBe(true);
     }
+  });
+
+  it("tells from any one prize how many had paid, though fewer are left to count", () => {
+    for (const terms of [CUP_CONFIG, { entryFee: 1, guarantee: 0 }, { entryFee: 7, guarantee: 13 }]) {
+      for (const paid of [9, 12, 57]) {
+        // A fee of one coin does not move every place's prize: then one that got as much is as good an answer.
+        prizes(paid, terms).forEach((amount, index) => {
+          expect(prizes(paidEntries(3, { place: index + 1, amount }, terms), terms)[index], `${paid} at ${terms.entryFee}`).toBe(amount);
+        });
+      }
+    }
+    expect(paidEntries(9, { place: 4, amount: prizes(12)[3]! })).toBe(12);
+    expect(paidEntries(12, { place: 1, amount: prizes(12)[0]! })).toBe(12);
+    expect(paidEntries(9, undefined)).toBe(9);
   });
 
   it("keeps the sum for awkward pools and other weights, and never pays a lower place more", () => {

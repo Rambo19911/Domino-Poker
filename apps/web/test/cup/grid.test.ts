@@ -60,7 +60,7 @@ describe("the cup's grid", () => {
 
   it("ends at the champion when the final is played", () => {
     const view = gridOf({ field: 22, drawn: 3, done: 1 });
-    expect(view.champion?.u).toBe(keyOf("p1"));
+    expect(view.champion).toMatchObject({ u: keyOf("p1") });
     expect(view.threads.at(-1)).toMatchObject({ to: "champion", kind: "taken", players: [keyOf("p1")] });
   });
 

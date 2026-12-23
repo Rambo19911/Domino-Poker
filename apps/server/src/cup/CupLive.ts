@@ -39,10 +39,7 @@ const REQUEST_BURST = 5;
 const REQUEST_REFILL_MS = 200;
 
 /** A row of the champions list and the account it is of, which goes to nobody. */
-export interface ChampionFact {
-  readonly userId: string;
-  readonly row: cup.ChampionRow;
-}
+export type ChampionFact = { readonly userId: string; readonly row: cup.ChampionRow } | { readonly userId: null; readonly row: cup.GoneChampionRow };
 
 /** The rows the topics are made of. */
 export interface CupLiveRows {
@@ -50,6 +47,8 @@ export interface CupLiveRows {
   balances(userIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
   players(query: PlayersQuery): Promise<PlayersPage>;
   champions(limit: number): Promise<readonly ChampionFact[]>;
+  /** How many champions still have their account: fewer once one is deleted. */
+  championsLeft(): Promise<number>;
 }
 
 export interface CupLiveDeps {
@@ -384,16 +383,17 @@ export class CupLive {
   }
 
   /**
-   * The champions change only when a cup is paid: they are read again when the last cup that is over changes.
+   * The champions change only when a cup is paid or a champion's account is deleted: they are read again when
+   * the last cup that is over changes, or how many of them are left. So a deleted name is not told from memory.
    * What they wear changes any day, so it is asked for each time.
    */
-  private async championRows(): Promise<readonly cup.ChampionRow[]> {
-    const key = this.lastId ?? "";
+  private async championRows(): Promise<cup.LiveChampionsList["rows"]> {
+    const key = `${this.lastId ?? ""}/${await this.deps.rows.championsLeft()}`;
     if (this.champions?.key !== key) {
       this.champions = { key, rows: await this.deps.rows.champions(cup.CHAMPIONS_LIMIT) };
     }
     const { rows } = this.champions;
-    const looks = await this.deps.listLooks?.(rows.map(({ userId }) => userId));
-    return rows.map(({ userId, row }) => ({ ...row, loadout: looks?.get(userId) }));
+    const looks = await this.deps.listLooks?.(rows.flatMap(({ userId }) => (userId === null ? [] : [userId])));
+    return rows.map((champion) => (champion.userId === null ? champion.row : { ...champion.row, loadout: looks?.get(champion.userId) }));
   }
 }

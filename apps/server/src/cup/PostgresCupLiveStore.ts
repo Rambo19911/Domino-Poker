@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import { z } from "zod";
 
 import { readKeyedRows } from "../storage/publicKey.js";
+import { readFields } from "./cupFields.js";
 import type { ChampionFact } from "./CupLive.js";
 import { integer, publicKeyColumn } from "./cupRows.js";
 
@@ -74,7 +75,9 @@ const pageRow = z.object({
   stage_idx: integer,
   table_no: integer
 });
-const championRow = z.object({ ...personColumns, id: z.string(), local_start: z.string(), tz: z.string(), field_size: integer.nullable(), display_name: z.string(), prize: integer });
+const paidCupRow = z.object({ id: z.string(), local_start: z.string(), tz: z.string(), entry_fee: integer, guarantee: integer });
+const championRow = z.object({ ...personColumns, cup_id: z.string(), display_name: z.string() });
+const countRow = z.object({ count: integer });
 const balanceRow = z.object({ user_id: z.string(), balance: integer });
 
 const PERSON_SQL = "u.public_key, u.avatar, u.updated_at AS avatar_version";
@@ -112,7 +115,8 @@ export class PostgresCupLiveStore {
       tables: tablesWithSeats(
         tables.rows.map((row) => tableRow.parse(row)),
         seats.rows.map((row) => seatRow.parse(row)),
-        new Map(people.map((player) => [player.user_id, player.public_key]))
+        new Map(people.map((player) => [player.user_id, player.public_key])),
+        state === "paid"
       ),
       players: people.map((player) => ({ userId: player.user_id, name: player.display_name, avatar: avatarOf(player), state: player.state }))
     };
@@ -148,73 +152,92 @@ export class PostgresCupLiveStore {
       const entry = pageRow.parse(row);
       return { u: entry.public_key, n: entry.display_name, a: avatarOf(entry), state: entry.state, stage: entry.stage_idx, tableNo: entry.table_no, place: entry.final_place };
     });
+    if (rows.length === 0 && query.cursor !== undefined && !(await this.inPlayedCup(query.cursor))) {
+      // Deleted since the page before: where the list goes on is not known, and an empty page would say it is over.
+      throw new Error("The person the page starts after is not in the cup.");
+    }
     const page = rows.slice(0, query.limit);
     return { rows: page, next: rows.length > query.limit ? page.at(-1)!.u : null };
   }
 
-  /** The champion of each cup that was paid, the latest first. */
-  async champions(limit: number): Promise<readonly ChampionFact[]> {
-    const found = await readKeyedRows(
-      this.pool,
-      `SELECT c.id, c.local_start, c.tz, c.field_size, e.user_id, e.display_name, e.prize, ${PERSON_SQL}
-         FROM cups c
-         JOIN cup_entries e ON e.cup_id = c.id AND e.final_place = 1
-         JOIN users u ON u.id = e.user_id
-        WHERE c.state = 'paid'
-        ORDER BY c.starts_at DESC, c.id DESC
-        LIMIT $1`,
-      [limit]
+  private async inPlayedCup(publicKey: string): Promise<boolean> {
+    const result = await this.pool.query(
+      `WITH played AS (${PLAYED_CUP_SQL})
+       SELECT 1 FROM cup_entries e JOIN played p ON p.id = e.cup_id JOIN users u ON u.id = e.user_id WHERE u.public_key = $1`,
+      [publicKey]
     );
-    return found.map((row) => {
-      const champion = championRow.parse(row);
-      return {
-        userId: champion.user_id,
-        row: {
-          cupId: champion.id,
-          localStart: champion.local_start,
-          timeZone: champion.tz,
-          fieldSize: champion.field_size ?? 0,
-          u: champion.public_key,
-          n: champion.display_name,
-          a: avatarOf(champion),
-          prize: champion.prize
-        }
-      };
+    return result.rows.length > 0;
+  }
+
+  /** How many champions of paid cups still have their account. */
+  async championsLeft(): Promise<number> {
+    const result = await this.pool.query(`SELECT COUNT(*) AS count FROM cup_entries e JOIN cups c ON c.id = e.cup_id WHERE c.state = 'paid' AND e.final_place = 1`);
+    return countRow.parse(result.rows[0]).count;
+  }
+
+  /** The champion of each cup that was paid, the latest first. A cup whose champion deleted the account is there without one. */
+  async champions(limit: number): Promise<readonly ChampionFact[]> {
+    const result = await this.pool.query(`SELECT id, local_start, tz, entry_fee, guarantee FROM cups WHERE state = 'paid' ORDER BY starts_at DESC, id DESC LIMIT $1`, [limit]);
+    const cups = result.rows.map((row) => paidCupRow.parse(row));
+    const ids = cups.map(({ id }) => id);
+    const [fields, found] = await Promise.all([
+      readFields(this.pool, ids),
+      readKeyedRows(
+        this.pool,
+        `SELECT e.cup_id, e.user_id, e.display_name, ${PERSON_SQL}
+           FROM cup_entries e JOIN users u ON u.id = e.user_id WHERE e.cup_id = ANY($1) AND e.final_place = 1`,
+        [ids]
+      )
+    ]);
+    const champions = new Map(found.map((row) => championRow.parse(row)).map((row) => [row.cup_id, row]));
+    return cups.map(({ id, local_start: localStart, tz: timeZone, entry_fee: entryFee, guarantee }): ChampionFact => {
+      const { entries, checkedIn: fieldSize } = fields.get(id)!;
+      const paid: cup.PaidCupRow = { cupId: id, localStart, timeZone, fieldSize, prize: cup.prizes(entries, { entryFee, guarantee })[0]! };
+      const champion = champions.get(id);
+      return champion === undefined
+        ? { userId: null, row: { ...paid, ...cup.GONE_PLAYER } }
+        : { userId: champion.user_id, row: { ...paid, u: champion.public_key, n: champion.display_name, a: avatarOf(champion) } };
     });
   }
 }
 
 /**
- * Each table with its four seats, and the key of each person in them. A table without four, or
- * a seat of someone who is not of the field, is a broken row: it throws, and nothing is shown of it.
+ * Each table with its four seats, and the key of each person in them. In a cup that is `paid` a
+ * seat without its row, or without its person, is of a deleted account. Before that no account
+ * of the cup can be deleted: a table without four seats, or a seat of someone who is not of the
+ * field, is a broken row, it throws, and nothing is shown of it.
  */
 function tablesWithSeats(
   tables: readonly z.infer<typeof tableRow>[],
   seats: readonly z.infer<typeof seatRow>[],
-  keys: ReadonlyMap<string, PublicKey>
+  keys: ReadonlyMap<string, PublicKey>,
+  paid: boolean
 ): cup.TableFact[] {
-  const personAt = (userId: string): cup.KeyedPlayer => {
-    const publicKey = keys.get(userId);
-    if (publicKey === undefined) {
-      throw new Error("A cup table has a seat of someone who is not of the field.");
+  const without = (problem: string): cup.GoneSeat => {
+    if (!paid) {
+      throw new Error(problem);
     }
-    return { userId, publicKey };
+    return { gone: true, userId: null };
   };
   const bySeat = new Map(seats.map((row) => [`${row.stage_idx}/${row.table_no}/${row.seat}`, row]));
   return tables.map((table) => {
-    const at = (seat: cup.SeatNo): cup.SeatFact => {
+    const at = (seat: cup.SeatNo): cup.SeatFact | cup.GoneSeat => {
       const row = bySeat.get(`${table.stage_idx}/${table.table_no}/${seat}`);
       if (row === undefined) {
-        throw new Error("A cup table has a seat missing.");
+        return without("A cup table has a seat missing.");
       }
-      return {
-        ...(row.user_id === null ? { userId: null } : personAt(row.user_id)),
+      const result = {
         points: row.points,
         exactBids: row.exact_bids,
         lastRoundPoints: row.last_round_points,
         place: row.place,
         advanced: row.advanced === null ? null : row.advanced === 1
       };
+      if (row.user_id === null) {
+        return { userId: null, ...result };
+      }
+      const publicKey = keys.get(row.user_id);
+      return publicKey === undefined ? without("A cup table has a seat of someone who is not of the field.") : { userId: row.user_id, publicKey, ...result };
     };
     return { stage: table.stage_idx, tableNo: table.table_no, state: table.state, round: table.round_no, seats: [at(0), at(1), at(2), at(3)] };
   });

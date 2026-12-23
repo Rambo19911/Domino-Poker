@@ -26,6 +26,24 @@ export function prizes(paid: number, terms: PoolTerms = CUP_CONFIG): number[] {
 }
 
 /**
+ * How many entries paid the fee of a cup that is paid, once some accounts were
+ * deleted and their entries with them. `known`: those there still are to count,
+ * at the least. `paidOut`: the prize of a finalist whose entry is left; it was
+ * cut from the whole pool, so it tells how many paid. With every finalist gone,
+ * what can be counted is all there is.
+ */
+export function paidEntries(known: number, paidOut: { readonly place: number; readonly amount: number } | undefined, terms: PoolTerms = CUP_CONFIG): number {
+  if (paidOut === undefined) {
+    return known;
+  }
+  let paid = known;
+  while (prizes(paid, terms)[paidOut.place - 1]! < paidOut.amount) {
+    paid += 1;
+  }
+  return paid;
+}
+
+/**
  * Cuts `pool` by `weights`, 1st place first. Every place gets its share rounded
  * down; the coins the rounding leaves over all go to 1st place.
  *

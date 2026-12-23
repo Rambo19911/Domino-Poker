@@ -75,6 +75,15 @@ export interface CupPlace {
   readonly prize: number;
 }
 
+/** A place of that final whose person has deleted the account: the place and its prize stay. */
+export interface GonePlace {
+  readonly gone: true;
+  readonly place: number;
+  /** `GONE_NAME`. */
+  readonly name: string;
+  readonly prize: number;
+}
+
 interface OverCupRow {
   readonly id: string;
   readonly localStart: string;
@@ -93,7 +102,7 @@ interface OverCupRow {
  */
 export type OverCup = OverCupRow &
   (
-    | { readonly state: "paid"; readonly seedCommitment: string; readonly seed: string; readonly places: readonly CupPlace[] }
+    | { readonly state: "paid"; readonly seedCommitment: string; readonly seed: string; readonly places: readonly (CupPlace | GonePlace)[] }
     | { readonly state: "refunded"; readonly seedCommitment: string | null; readonly seed: string | null; readonly cancelReason: CupCancelReason }
   );
 
@@ -106,7 +115,7 @@ export type SettledCup = Pick<OverCupRow, "id" | "localStart" | "timeZone" | "st
         readonly state: "paid";
         readonly prizePool: number;
         /** The final, champion first. */
-        readonly places: readonly CupPlace[];
+        readonly places: readonly (CupPlace | GonePlace)[];
         readonly seedCommitment: string;
         readonly seed: string;
       }

@@ -14,10 +14,12 @@ import type { StageRow } from "./conduct.js";
 import type { Control, Presence } from "./control.js";
 import type { KeyedPlayer, SeatNo } from "./draw.js";
 import type { Entry, EntryState } from "./entry.js";
+import { GONE_PLAYER } from "./gone.js";
 import type { Cup, CupState } from "./lifecycle.js";
 import {
   RACE_BELOW_CUT,
   type Fate,
+  type GoneRaceRow,
   type LivePlayer,
   type LiveSeat,
   type LiveTable,
@@ -50,13 +52,19 @@ export type SeatFact = (KeyedPlayer | { readonly userId: null }) & {
   readonly advanced: boolean | null;
 };
 
+/** A seat of a paid cup whose person has deleted the account: its row went with the account. `gone` tells it from a bot's, which has no account either. */
+export interface GoneSeat {
+  readonly gone: true;
+  readonly userId: null;
+}
+
 export interface TableFact {
   readonly stage: number;
   readonly tableNo: number;
   readonly state: "seated" | "running" | "complete";
   /** Rounds written: all of them once the table is complete. */
   readonly round: number;
-  readonly seats: Four<SeatFact>;
+  readonly seats: Four<SeatFact | GoneSeat>;
 }
 
 /** A person of the drawn field: the name frozen at the start, the avatar as others are told it now. */
@@ -175,6 +183,17 @@ function stageOf(row: StageRow): Stage {
   }
 }
 
+const isGone = (seat: SeatFact | GoneSeat): seat is GoneSeat => "gone" in seat;
+
+/** The places of a table nobody left holds, best first: those of the people who are gone. The people of a table hold 1 to their number. */
+function gonePlaces(table: TableFact): number[] {
+  const people = table.seats.filter((seat) => isGone(seat) || seat.userId !== null);
+  const held = table.seats.map((seat) => (isGone(seat) ? null : seat.place));
+  return people.map((_seat, index) => index + 1).filter((place) => !held.includes(place));
+}
+
+const GONE_RACE_ROW: GoneRaceRow = { ...GONE_PLAYER, t: 0, pts: 0, live: false };
+
 /** A row of the race with what orders it and whose it is: the account stays here, no topic tells it. */
 interface RaceEntry extends RaceRow {
   readonly userId: string;
@@ -217,6 +236,7 @@ class Played {
     return this.facts.stages.map((row) => this.stageTopic(row));
   }
 
+  /** `order`: the runners-up whose accounts are there. In the topic those who are gone come after them, on their side of the cut. */
   race(): { readonly topic: RaceTopic; readonly order: readonly RaceEntry[] } | undefined {
     const heats = this.facts.stages.find((row) => row.rule === "heats");
     if (heats === undefined || heats.lucky === 0) {
@@ -227,6 +247,11 @@ class Played {
     const order = tables
       .flatMap((table) => this.runnerUp(table))
       .sort((a, b) => (final ? Number(b.advanced) - Number(a.advanced) : 0) || b.pts - a.pts || b.exactBids - a.exactBids || b.lastRoundPoints - a.lastRoundPoints || a.t - b.t);
+    const rows = order.map(({ u, n, a, t, pts, live }): RaceRow => ({ u, n, a, t, pts, live }));
+    // Nobody is gone before the cup is paid, and then exactly `lucky` of them went through.
+    const gone = tables.filter((table) => table.seats.some(isGone) && gonePlaces(table).includes(2)).map(() => GONE_RACE_ROW);
+    const through = order.filter((row) => row.advanced === true).length;
+    const all = gone.length === 0 ? rows : [...rows.slice(0, through), ...gone.slice(0, heats.lucky - through), ...rows.slice(through), ...gone.slice(heats.lucky - through)];
     return {
       order,
       topic: {
@@ -235,7 +260,7 @@ class Played {
         tables: tables.length,
         tablesDone: tables.filter((table) => table.state === "complete").length,
         final,
-        rows: order.slice(0, heats.lucky + RACE_BELOW_CUT).map(({ u, n, a, t, pts, live }) => ({ u, n, a, t, pts, live }))
+        rows: all.slice(0, heats.lucky + RACE_BELOW_CUT)
       }
     };
   }
@@ -246,7 +271,7 @@ class Played {
     for (const table of this.facts.tables) {
       const now = this.nowOf(table);
       mapFour(table.seats, (row, seat) => {
-        if (row.userId !== null) {
+        if (!isGone(row) && row.userId !== null) {
           const control = now?.seats[seat].control ?? null;
           seats.set(row.userId, { stage: table.stage, tableNo: table.tableNo, seat, control, race: racePlaces.get(row.userId) ?? null });
         }
@@ -269,7 +294,11 @@ class Played {
   private table(stage: StageFact, table: TableFact, playerIndex: (person: KeyedPlayer) => number): LiveTable {
     const now = this.nowOf(table);
     const st: TableState = table.state === "complete" ? "done" : now !== undefined ? (now.moment === "countdown" ? "wait" : "play") : table.state === "seated" ? "wait" : "play";
+    const places = table.seats.some(isGone) ? gonePlaces(table) : [];
     const s = mapFour(table.seats, (row, seat): LiveSeat => {
+      if (isGone(row)) {
+        return { p: null, pts: 0, gone: true, pl: places.shift()! };
+      }
       const shown = now?.seats[seat];
       const pts = shown?.points ?? row.points;
       if (row.userId === null) {
@@ -294,7 +323,7 @@ class Played {
   private runnerUp(table: TableFact): RaceEntry[] {
     const now = this.nowOf(table);
     const people = table.seats.flatMap((row, seat) =>
-      row.userId === null ? [] : [{ row, seat, pts: now?.seats[seat as SeatNo].points ?? row.points }]
+      isGone(row) || row.userId === null ? [] : [{ row, seat, pts: now?.seats[seat as SeatNo].points ?? row.points }]
     );
     const live = table.state !== "complete";
     const second = live ? [...people].sort((a, b) => b.pts - a.pts || a.seat - b.seat)[1] : people.find((person) => person.row.place === 2);

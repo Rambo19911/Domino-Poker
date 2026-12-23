@@ -9,10 +9,13 @@ import { playedOf } from "./live/topics";
  */
 export type TableFilter = "all" | "live" | "done" | "mine";
 
+/** Who sits in a seat, or won: null for a bot; `gone` when the account is deleted, and nothing of the person is known. */
+export type Sitter = cup.LivePlayer | "gone" | null;
+
 export interface SeatView {
-  /** Null for a bot. */
-  readonly player: cup.LivePlayer | null;
-  readonly points: number;
+  readonly player: Sitter;
+  /** Null for one who is gone. */
+  readonly points: number | null;
   /** Where the person goes from the table, once it is done; null in the final and while it plays. */
   readonly fate: cup.Fate | null;
   /** Place at the table, once it is done: in the final, the prize place. */
@@ -46,17 +49,24 @@ export function viewerAt(state: LiveState, cupId: string, viewerId: string | nul
 
 export function seatsOf(table: cup.LiveTable, players: readonly cup.LivePlayer[]): readonly SeatView[] {
   return table.s.map((seat) =>
-    seat.p === null
-      ? { player: null, points: seat.pts, fate: null, place: null, autopilot: false, away: false }
-      : {
-          player: players[seat.p] ?? null,
-          points: seat.pts,
-          fate: seat.f ?? null,
-          place: seat.pl ?? null,
-          autopilot: seat.ap === true,
-          away: seat.off === true
-        }
+    "gone" in seat
+      ? { player: "gone", points: null, fate: null, place: seat.pl, autopilot: false, away: false }
+      : seat.p === null
+        ? { player: null, points: seat.pts, fate: null, place: null, autopilot: false, away: false }
+        : {
+            player: players[seat.p] ?? null,
+            points: seat.pts,
+            fate: seat.f ?? null,
+            place: seat.pl ?? null,
+            autopilot: seat.ap === true,
+            away: seat.off === true
+          }
   );
+}
+
+/** The name written for a seat; `bot`: the word for a bot. */
+export function sitterName(player: Sitter, bot: string): string {
+  return player === null ? bot : player === "gone" ? cup.GONE_NAME : player.n;
 }
 
 export function isMine(stage: number, table: cup.LiveTable, mine: MyPlace | null): boolean {
@@ -99,7 +109,7 @@ export function playingCount(stage: cup.StageTopic): number {
 
 export interface RaceLine {
   readonly place: number;
-  readonly row: cup.RaceRow;
+  readonly row: cup.RaceTopic["rows"][number];
   /** The line is the viewer's. */
   readonly mine: boolean;
   /** The cut falls under this line: the first `lucky` go through. */
@@ -140,17 +150,20 @@ export interface ChampionCount {
   readonly cups: number;
 }
 
-/** Who won most, most first; a tie keeps the one who won latest first. */
-export function mostCups(rows: readonly cup.ChampionRow[], limit: number): readonly ChampionCount[] {
+export type ChampionRows = cup.LiveChampionsList["rows"];
+
+/** Who won most, most first; a tie keeps the one who won latest first. Cups of champions who are gone count for nobody: whether two are of one person is not known. */
+export function mostCups(rows: ChampionRows, limit: number): readonly ChampionCount[] {
   const counts = new Map<string, ChampionCount>();
   for (const row of rows) {
+    if ("gone" in row) continue;
     const known = counts.get(row.u);
     counts.set(row.u, { player: known?.player ?? { u: row.u, n: row.n, a: row.a, loadout: row.loadout }, cups: (known?.cups ?? 0) + 1 });
   }
   return [...counts.values()].sort((a, b) => b.cups - a.cups).slice(0, limit);
 }
 
-export function biggestPrizes(rows: readonly cup.ChampionRow[], limit: number): readonly cup.ChampionRow[] {
+export function biggestPrizes(rows: ChampionRows, limit: number): ChampionRows {
   return [...rows].sort((a, b) => b.prize - a.prize).slice(0, limit);
 }
 
@@ -158,12 +171,18 @@ export function biggestPrizes(rows: readonly cup.ChampionRow[], limit: number): 
  * The seats as the tab lists them: in seat order while the table plays, and
  * once it is done best first, as it ended. Points first; a tie between people
  * is broken by their place, which the server ranked with every tiebreak. A bot
- * holds no place and sits where its points put it.
+ * holds no place and sits where its points put it. One who is gone has a place
+ * but no points: right before whoever came next, or last.
  */
 export function seatsShown(table: cup.LiveTable, players: readonly cup.LivePlayer[]): readonly SeatView[] {
   const seats = seatsOf(table, players);
   if (table.st !== "done") return seats;
-  return [...seats].sort((a, b) => b.points - a.points || (a.place ?? Infinity) - (b.place ?? Infinity));
+  const shown = seats.filter((seat) => seat.points !== null).sort((a, b) => b.points! - a.points! || (a.place ?? Infinity) - (b.place ?? Infinity));
+  for (const gone of seats.filter((seat) => seat.points === null).sort((a, b) => a.place! - b.place!)) {
+    const next = shown.findIndex((seat) => seat.place !== null && seat.place > gone.place!);
+    shown.splice(next < 0 ? shown.length : next, 0, gone);
+  }
+  return shown;
 }
 
 /**

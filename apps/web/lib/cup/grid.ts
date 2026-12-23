@@ -1,6 +1,6 @@
 import type { cup } from "@domino-poker/shared";
 
-import { isMine, seatsOf, type MyPlace, type SeatView } from "./tablesView";
+import { isMine, seatsOf, type MyPlace, type SeatView, type Sitter } from "./tablesView";
 
 /**
  * The whole cup as one grid: every table of every stage, and the threads
@@ -43,7 +43,8 @@ export interface GridThread {
 export interface CupGridView {
   readonly stages: readonly GridStage[];
   readonly threads: readonly GridThread[];
-  readonly champion: cup.LivePlayer | null;
+  /** Null while nobody has won. */
+  readonly champion: Sitter;
 }
 
 export const keyOf = (end: GridEnd): string => (end === "champion" ? end : `${end.stage}/${end.no}`);
@@ -85,7 +86,7 @@ function threadsFrom(row: GridStage, next: GridStage | undefined): readonly Grid
 
 function championThread(table: GridTable): GridThread {
   const winner = table.seats === null ? null : winnerOf(table.seats);
-  return thread(table, "champion", winner === null ? "plan" : "taken", winner === null ? [] : [winner.u]);
+  return thread(table, "champion", winner === null ? "plan" : "taken", winner === null || winner === "gone" ? [] : [winner.u]);
 }
 
 /** The tables of a stage fall evenly on those of the next: who goes where is drawn only when the stage begins. */
@@ -121,12 +122,12 @@ function thread(from: GridTable, to: GridTable | GridEnd, kind: GridThread["kind
 }
 
 export function peopleAt(table: GridTable): readonly string[] {
-  return (table.seats ?? []).flatMap((seat) => (seat.player === null ? [] : [seat.player.u]));
+  return (table.seats ?? []).flatMap((seat) => (seat.player === null || seat.player === "gone" ? [] : [seat.player.u]));
 }
 
-const winnerOf = (seats: readonly SeatView[]): cup.LivePlayer | null => seats.find((seat) => seat.place === 1)?.player ?? null;
+const winnerOf = (seats: readonly SeatView[]): Sitter => seats.find((seat) => seat.place === 1)?.player ?? null;
 
-function championOf(final: GridStage | undefined): cup.LivePlayer | null {
+function championOf(final: GridStage | undefined): Sitter {
   const seats = final?.stage.rule === "final" ? final.tables[0]?.seats : null;
   return seats == null ? null : winnerOf(seats);
 }
@@ -157,7 +158,8 @@ export function playersNamed(view: CupGridView, query: string): ReadonlySet<stri
   for (const row of view.stages) {
     for (const table of row.tables) {
       for (const seat of table.seats ?? []) {
-        if (seat.player?.n.toLocaleLowerCase().includes(wanted)) found.add(seat.player.u);
+        if (seat.player === null || seat.player === "gone") continue;
+        if (seat.player.n.toLocaleLowerCase().includes(wanted)) found.add(seat.player.u);
       }
     }
   }

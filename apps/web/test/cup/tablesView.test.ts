@@ -9,6 +9,7 @@ import {
   raceView,
   seatsOf,
   seatsShown,
+  sitterName,
   visibleTables,
   watchOffer
 } from "../../lib/cup/tablesView";
@@ -34,7 +35,7 @@ describe("a table's seats", () => {
   it("names each person from the stage's players and keeps the bot a bot", () => {
     const stage = done();
     const seats = seatsOf(stage.tables[0]!, stage.players);
-    expect(seats.map((seat) => [seat.player?.n ?? "bot", seat.points, seat.fate])).toEqual([
+    expect(seats.map((seat) => [sitterName(seat.player, "bot"), seat.points, seat.fate])).toEqual([
       ["fill-2026-w52-02", 35, "out"],
       ["cup_owner", 110, "through"],
       ["fill-2026-w52-03", 75, "out"],
@@ -126,7 +127,7 @@ describe("the champions", () => {
 describe("the seats of a finished table", () => {
   it("are listed by how the table ended, best first, a bot where its points put it", () => {
     const stage = done();
-    expect(seatsShown(stage.tables[0]!, stage.players).map((seat) => [seat.player?.n ?? "bot", seat.points])).toEqual([
+    expect(seatsShown(stage.tables[0]!, stage.players).map((seat) => [sitterName(seat.player, "bot"), seat.points])).toEqual([
       ["cup_owner", 110],
       ["fill-2026-w52-03", 75],
       ["bot", 70],

@@ -49,6 +49,7 @@ class Rows {
   /** How many times the rows were read, and the champions. */
   reads = 0;
   championReads = 0;
+  championsLeft = 1;
   readonly asked: PlayersQuery[] = [];
 
   deps(): Pick<CupLiveDeps, "store" | "rows" | "balance"> {
@@ -85,13 +86,17 @@ class Rows {
         champions: async () => {
           fail();
           this.championReads += 1;
+          if (this.championsLeft === 0) {
+            return [{ userId: null, row: { ...cup.GONE_PLAYER, cupId: "cup-2026-W50", localStart: "2026-12-12T10:00", timeZone: "Europe/Riga", fieldSize: 9, prize: 220_000 } }];
+          }
           return [
             {
               userId: "zed",
               row: { cupId: "cup-2026-W50", localStart: "2026-12-12T10:00", timeZone: "Europe/Riga", fieldSize: 9, u: publicKeyOf("zed"), n: "Zed", a: "avatar-09", prize: 220_000 }
             }
           ];
-        }
+        },
+        championsLeft: async () => this.championsLeft
       },
       balance: async () => 77
     };
@@ -472,6 +477,18 @@ describe("the cup's live topics over the socket", () => {
     expect(messages(ann).filter((frame) => frame.type === "CUP_CHAMPIONS_LIST")).toHaveLength(3);
   });
 
+  it("reads the champions again once one of them has deleted the account, and tells the old name no more", async () => {
+    const guest = await world.connect(undefined);
+    guest.say({ type: "CUP_CHAMPIONS", requestId: "c1" });
+    await new Promise((resolve) => setImmediate(resolve));
+    rows.championsLeft = 0;
+    guest.say({ type: "CUP_CHAMPIONS", requestId: "c2" });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(rows.championReads).toBe(2);
+    const told = messages(guest).map((message) => (message.type === "CUP_CHAMPIONS_LIST" ? message.rows.map((row) => row.n) : message.type));
+    expect(told).toEqual([["Zed"], ["—"]]);
+  });
+
   it("says what each champion wears now, though the champions themselves are not read again", async () => {
     let frame = "frame.brushed-steel";
     world = new NetWorld({
@@ -485,7 +502,7 @@ describe("the cup's live topics over the socket", () => {
     guest.say({ type: "CUP_CHAMPIONS", requestId: "c2" });
     await new Promise((resolve) => setImmediate(resolve));
 
-    const worn = messages(guest).map((message) => (message.type === "CUP_CHAMPIONS_LIST" ? message.rows.map((row) => [row.u, row.loadout]) : message.type));
+    const worn = messages(guest).map((message) => (message.type === "CUP_CHAMPIONS_LIST" ? message.rows.map((row) => [row.u, "gone" in row ? row.n : row.loadout]) : message.type));
     expect(worn).toEqual([[[publicKeyOf("zed"), { frame: "frame.brushed-steel" }]], [[publicKeyOf("zed"), { frame: "frame.gold-casino" }]]]);
     expect(rows.championReads).toBe(1);
   });

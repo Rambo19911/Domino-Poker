@@ -255,6 +255,14 @@ i.cupGridSeat {
   height: 68%;
 }
 
+.cupGridGone {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--text-secondary);
+  line-height: 1;
+}
+
 .cupGridSeat[data-fate="through"] {
   box-shadow: 0 0 0 2px var(--cup-through);
 }

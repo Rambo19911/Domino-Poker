@@ -2,14 +2,14 @@
 
 import { memo } from "react";
 
-import type { cup } from "@domino-poker/shared";
+import { cup as shared, type cup } from "@domino-poker/shared";
 
 import type { CupFormat } from "../../lib/cup/format";
-import { seatsShown, type SeatView, type TableViewer, type WatchOffer } from "../../lib/cup/tablesView";
+import { seatsShown, sitterName, type SeatView, type TableViewer, type WatchOffer } from "../../lib/cup/tablesView";
 import type { CupTexts } from "../../lib/cup/texts";
 
 import { BotMark } from "./BotMark";
-import { CupPlayerAvatar } from "./CupPlayerAvatar";
+import { CupPlayerAvatar, GoneAvatar } from "./CupPlayerAvatar";
 
 /**
  * One table. Drawn again only when its own data changes: a delta keeps every
@@ -51,10 +51,12 @@ export const TableCard = memo(function TableCard({
           <li key={index} className="cupSeat" data-fate={seat.fate ?? undefined} data-bot={seat.player === null || undefined}>
             {seat.player === null ? (
               <BotMark />
+            ) : seat.player === "gone" ? (
+              <GoneAvatar size={20} />
             ) : (
               <CupPlayerAvatar player={seat.player} size={20} />
             )}
-            <span className="cupSeatName">{seat.player?.n ?? t("botLabel")}</span>
+            <span className="cupSeatName">{sitterName(seat.player, t("botLabel"))}</span>
             <SeatMarks seat={seat} t={t} />
             {final && seat.place !== null ? (
               <i className="cupMark" data-mark="place" data-place={seat.place}>
@@ -62,7 +64,7 @@ export const TableCard = memo(function TableCard({
                 <span className="srOnly">{t("plPlace", { place: f.place(seat.place) })}</span>
               </i>
             ) : null}
-            <b className="cupSeatPoints">{seat.points}</b>
+            <b className="cupSeatPoints">{seat.points ?? shared.GONE_NAME}</b>
           </li>
         ))}
       </ol>

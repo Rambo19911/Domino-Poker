@@ -35,3 +35,8 @@ export function CupPlayerAvatar({ player, size, own = false }: { readonly player
   // The avatar-sizes branch adds small pictures (48 and 96 px): pass `size` to avatarUrl here once it lands.
   return <CupAvatar src={avatarUrl(player.a)} size={size} own={own} loadout={player.loadout} />;
 }
+
+/** The room of the picture of one whose account is deleted, so that the names stand in line: there is no picture. */
+export function GoneAvatar({ size }: { readonly size: number }) {
+  return <span className="cupGone" style={{ width: size, height: size }} aria-hidden="true" />;
+}
