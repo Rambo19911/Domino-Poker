@@ -168,7 +168,7 @@ function onFrame(state: RoomsState, message: classic.ClassicServerMessage, now: 
     case "CLASSIC_ROOM":
       return onRoom(state, message, now);
     case "CLASSIC_ROOM_CLOSED":
-      return onClosed(state, message.roomId, message.reason, now);
+      return onClosed(state, message, now);
     case "CLASSIC_ERROR":
       return isOwnCode(message.code) ? onError(state, message.code, message.roomId, now) : state;
     // A reaction is of the moment, and no part of what the room or its table shows; a gift is shown by the room that comes after it.
@@ -224,7 +224,8 @@ function freshRoom(view: RoomView, you: Seat | null, offset: number): HeldRoom {
   return { view, you, offset, table: null, chat: [], picked: null, moving: null, seenResult: false };
 }
 
-function onClosed(state: RoomsState, roomId: string, reason: classic.ClassicCloseReason, now: number): RoomsState {
+/** A room whose last game is over tells nothing more: its result said who won and when the room closes. */
+function onClosed(state: RoomsState, { roomId, reason, gameOver }: Extract<classic.ClassicServerMessage, { type: "CLASSIC_ROOM_CLOSED" }>, now: number): RoomsState {
   if (roomId === state.left) {
     return { ...state, left: null };
   }
@@ -232,7 +233,7 @@ function onClosed(state: RoomsState, roomId: string, reason: classic.ClassicClos
     return state;
   }
   const room = shownRoom(state, roomId) === null ? state.room : null;
-  return { ...state, room, opening: openingAfter(state.opening, roomId), asked: null, notice: { kind: "closed", reason, at: now } };
+  return { ...state, room, opening: openingAfter(state.opening, roomId), asked: null, notice: gameOver === true ? null : { kind: "closed", reason, at: now } };
 }
 
 function onError(state: RoomsState, code: classic.ClassicErrorCode, roomId: string | undefined, now: number): RoomsState {

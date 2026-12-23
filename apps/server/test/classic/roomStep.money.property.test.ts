@@ -239,7 +239,7 @@ function resultShowsWhatWasPaid(before: Room, room: Room, effects: readonly Effe
   expect(paid.reduce((sum, amount) => sum + amount, 0) + burned).toBe(before.pot);
 }
 
-/** No player holds two seats; a guest never sits in a paid room; the owner is seated outside a match; a last result has no owner and someone to see it. */
+/** No player holds two seats; a guest never sits in a paid room; the owner is seated outside a match; a last result has no owner. */
 function seatsAreLegal(room: Room): void {
   if (room.state === "CLOSED") {
     return;
@@ -249,7 +249,6 @@ function seatsAreLegal(room: Room): void {
   expect(room.fee === 0 || ids.every((player) => player.registered)).toBe(true);
   if (room.state === "LAST_RESULT") {
     expect(ids.map((player) => player.id)).not.toContain(room.owner);
-    expect(room.seats.map((seat) => seat.kind)).toContain("seated");
   } else if (room.state !== "PLAYING") {
     expect(ids.map((player) => player.id)).toContain(room.owner);
   }

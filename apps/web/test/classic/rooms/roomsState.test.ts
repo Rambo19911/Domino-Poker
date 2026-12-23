@@ -9,6 +9,7 @@ import {
   closedFrame,
   errorFrame,
   eventFrame,
+  gameOverFrame,
   free,
   human,
   listFrame,
@@ -109,6 +110,13 @@ describe("a closed room", () => {
     const state = run(frame(roomFrame({}, 1)), frame(closedFrame("owner_left"), 9_000));
     expect(state.room).toBeNull();
     expect(state.notice).toEqual({ kind: "closed", reason: "owner_left", at: 9_000 });
+  });
+
+  it("whose last game is over goes back to the lobby and says nothing: the result said it, and when the room closes", () => {
+    const state = run(frame(roomFrame({ state: "RESULT", ownerSeat: null }, null)), { type: "view", roomId: ROOM }, frame(roomFrame({ state: "RESULT", ownerSeat: null }, null)), frame(gameOverFrame(), 9_000));
+    expect(state.room).toBeNull();
+    expect(state.opening).toBeNull();
+    expect(state.notice).toBeNull();
   });
 
   it("closes a room the client was about to see", () => {

@@ -1,9 +1,9 @@
 import { matchIdOf, payoutRef } from "./classicLedger.js";
 import { decidePayout } from "./payout.js";
-import type { ClosedRoom, CloseReason, CountdownRoom, HumanSeat, LastResultRoom, LastResultSeat, MatchPayout, MatchSeat, PlayerId, PlayingRoom, ReadySeat, RematchRoom, ResultRoom, ResultSeat, Room, Seat, Seats } from "./room.js";
+import type { CloseReason, CountdownRoom, HumanSeat, LastResultRoom, LastResultSeat, MatchPayout, MatchSeat, PlayerId, PlayingRoom, ReadySeat, RematchRoom, ResultRoom, ResultSeat, Room, Seat, Seats } from "./room.js";
 import { ROOM_TIMES } from "./roomConfig.js";
 import type { Effect, MatchPlayer, Step } from "./roomEvents.js";
-import { base, closedRoom, findSeat, lastResult, mapSeats, refuse, same, SEATS, step, withSeat } from "./roomParts.js";
+import { base, closedRoom, findSeat, mapSeats, refuse, same, SEATS, step, withSeat } from "./roomParts.js";
 
 /**
  * A room while its match is played (`PLAYING`) and how a match begins and ends.
@@ -110,9 +110,9 @@ function result(room: PlayingRoom, owner: HumanSeat, payout: MatchPayout | null,
 }
 
 /** J14: the result of a match its owner left. It is shown for as long as an owner would have had to choose; nobody sits down after it, so a leaver's bot keeps its seat. */
-function lastResultOf(room: PlayingRoom, payout: MatchPayout | null, now: number): LastResultRoom | ClosedRoom {
+function lastResultOf(room: PlayingRoom, payout: MatchPayout | null, now: number): LastResultRoom {
   const seats = mapSeats(room.seats, (seat): LastResultSeat => (seat.kind === "leaverBot" ? seat : afterMatch(seat, room.owner)));
-  return lastResult(room, seats, now + ROOM_TIMES.decisionMs, payout);
+  return { ...base(room), state: "LAST_RESULT", seats, closesAt: now + ROOM_TIMES.decisionMs, payout };
 }
 
 /** J11: a leaver's bot frees its seat for the next match; J15: so does an absent player, except the owner, who has the RESULT row's 10 s. */

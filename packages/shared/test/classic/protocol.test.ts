@@ -203,7 +203,9 @@ describe("the Classic protocol: what a client is sent", () => {
     for (const reason of classicCloseReasons) {
       expect(classicServerMessageSchema.safeParse({ type: "CLASSIC_ROOM_CLOSED", roomId: "r", reason }).success).toBe(true);
     }
+    // So an end that a released page does not know is told beside a reason it does.
     expect(classicServerMessageSchema.safeParse({ type: "CLASSIC_ROOM_CLOSED", roomId: "r", reason: "bored" }).success).toBe(false);
+    expect(classicServerMessageSchema.parse({ type: "CLASSIC_ROOM_CLOSED", roomId: "r", reason: "owner_left", gameOver: true })).toMatchObject({ gameOver: true });
     for (const code of classicErrorCodes) {
       expect(classicServerMessageSchema.safeParse({ type: "CLASSIC_ERROR", code }).success).toBe(true);
     }

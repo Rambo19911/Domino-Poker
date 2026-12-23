@@ -527,7 +527,9 @@ export class ClassicRooms {
   }
 
   private announceClosed(cell: RoomCell, prev: Room, reason: CloseReason): void {
-    const closed = frame({ type: "CLASSIC_ROOM_CLOSED", roomId: cell.id, reason });
+    // A page from before `gameOver` refuses a whole message for a reason it does not know, and would stay in the room.
+    const said = reason === "game_over" ? ({ reason: "owner_left", gameOver: true } as const) : { reason };
+    const closed = frame({ type: "CLASSIC_ROOM_CLOSED", roomId: cell.id, ...said });
     for (const link of this.hearers(cell, prev)) {
       link.send(closed);
     }

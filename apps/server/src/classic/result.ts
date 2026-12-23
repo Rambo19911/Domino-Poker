@@ -2,7 +2,7 @@ import { entrySeat, noneFree } from "./preMatch.js";
 import type { LastResultRoom, LastResultSeat, OpenSeat, Player, PlayerId, ResultRoom, ResultSeat, Room, Seat } from "./room.js";
 import { ROOM_TIMES } from "./roomConfig.js";
 import type { Effect, Step } from "./roomEvents.js";
-import { base, closedRoom, lastResult, mapSeats, ownerAway, refuse, same, seatOf, step, withSeat } from "./roomParts.js";
+import { base, closedRoom, mapSeats, ownerAway, refuse, same, seatOf, step, withSeat } from "./roomParts.js";
 
 /**
  * A room after its match. Every fee of the match is settled, so no seat holds
@@ -38,12 +38,9 @@ export function dropSeat(room: AfterMatchRoom, playerId: PlayerId): Step<Room> {
   return at === undefined ? same(room) : step(withoutSeat(room, at));
 }
 
-/** The room with the seat free. A last result is over with its last person (J14). */
+/** The room with the seat free. A last result stays for its time whoever goes: someone may be watching. */
 function withoutSeat(room: AfterMatchRoom, at: Seat): Room {
-  if (room.state === "RESULT") {
-    return { ...room, seats: withSeat(room.seats, at, FREE) };
-  }
-  return lastResult(room, withSeat<LastResultSeat>(room.seats, at, FREE), room.closesAt, room.payout);
+  return room.state === "RESULT" ? { ...room, seats: withSeat(room.seats, at, FREE) } : { ...room, seats: withSeat<LastResultSeat>(room.seats, at, FREE) };
 }
 
 /**

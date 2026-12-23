@@ -49,6 +49,11 @@ export function closedFrame(reason: classic.ClassicCloseReason, roomId = ROOM): 
   return { type: "CLASSIC_ROOM_CLOSED", roomId, reason };
 }
 
+/** The room's last game is over: nobody closed it. */
+export function gameOverFrame(roomId = ROOM): Frame {
+  return { type: "CLASSIC_ROOM_CLOSED", roomId, reason: "owner_left", gameOver: true };
+}
+
 export function errorFrame(code: Extract<Frame, { type: "CLASSIC_ERROR" }>["code"], roomId?: string): Frame {
   return { type: "CLASSIC_ERROR", code, ...(roomId === undefined ? {} : { roomId }) };
 }

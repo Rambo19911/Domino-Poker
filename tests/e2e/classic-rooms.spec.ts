@@ -329,9 +329,9 @@ test("the owner leaves the match: a bot plays their seat, the one who stays sees
   await expect(phone.getByRole("button", { name: "Play again" })).toHaveCount(0);
   await expect(result.getByRole("button", { name: "Leave room" })).toBeVisible();
 
-  // The room closes by itself within the time an owner would have had to choose; its owner can open another.
-  await expect(phone.getByText("The room was closed by its owner.")).toBeVisible({ timeout: 40_000 });
-  await phone.getByRole("button", { name: "OK" }).click();
+  // The room closes by itself within the time an owner would have had to choose, and nobody is told that its owner did; its owner can open another.
+  await expect(phone.getByRole("button", { name: "Create room" }).first()).toBeVisible({ timeout: 40_000 });
+  for (const page of [owner, phone]) await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(phone.getByRole("listitem", { name: roomName })).toHaveCount(0);
   await owner.getByRole("button", { name: "Create room" }).first().click();
   await owner.getByRole("button", { name: "Create", exact: true }).click();

@@ -323,7 +323,8 @@ export const classicServerMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("CLASSIC_ROOMS"), serverNow: z.number(), rooms: z.array(roomSummary).readonly() }),
   /** A room as it is now, to its seated and its viewers. `you`: the receiver's seat, if they hold one. */
   z.object({ type: z.literal("CLASSIC_ROOM"), serverNow: z.number(), room: roomView, you: seat.nullable() }),
-  z.object({ type: z.literal("CLASSIC_ROOM_CLOSED"), roomId, reason: z.enum(classicCloseReasons) }),
+  /** `gameOver`: nobody closed the room, its last game is over and its result was shown; `reason` is then only for a page that does not know the field. */
+  z.object({ type: z.literal("CLASSIC_ROOM_CLOSED"), roomId, reason: z.enum(classicCloseReasons), gameOver: z.literal(true).optional() }),
   z.object({ type: z.literal("CLASSIC_ERROR"), code: refusalCode, roomId: roomId.optional() }),
   /** The table as it is now, to its seated and its viewers. */
   z.object({ type: z.literal("CLASSIC_STATE"), ...atTable }),

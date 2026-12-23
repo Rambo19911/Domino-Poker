@@ -4,15 +4,15 @@ import { ANNA, BEN, CARL, DORA, FEE, OWNER, ROOM_ID, Scene, T0 } from "./roomSce
 
 /**
  * J14, the owner's decision of 2026-12-21: a match its owner left ends in the
- * room's last result. Whoever is still seated sees the places and the payout;
- * nobody holds the owner's role, so nothing can follow it, and the room closes
- * (`owner_left`) after the 30 s a result is shown for (J13) or with its last
- * person, whichever is first.
+ * room's last result. Whoever is still seated or watches sees the places and the
+ * payout; nobody holds the owner's role, so nothing can follow it, and the room
+ * closes after the 30 s a result is shown for (J13). Nobody closed it: the game
+ * is over (`game_over`, 2026-12-23).
  */
 
 const ENDED = T0 + 10_000;
 const CLOSES = ENDED + 30_000;
-const CLOSED_BY_ITSELF = [{ kind: "timer", at: null }, { kind: "closed", reason: "owner_left" }, { kind: "forget" }];
+const CLOSED_BY_ITSELF = [{ kind: "timer", at: null }, { kind: "closed", reason: "game_over" }, { kind: "forget" }];
 
 describe("LAST_RESULT: what it holds", () => {
   it("the seats of those still there, what the match paid, and when the room closes; no owner's time to choose, no owner to wait for", () => {
@@ -110,33 +110,23 @@ describe("LAST_RESULT × a participant leaves or disconnects (J12, K6)", () => {
     expect(scene.effects).toEqual([{ kind: "reject", playerId: DORA.id, code: "not_seated" }]);
   });
 
-  it("the last person leaves: nobody is left to show it to, so the room is CLOSED (owner_left) before its 30 s", () => {
-    const scene = Scene.lastResult().leave(ANNA).leave(BEN);
-    expect(scene.room.state).toBe("LAST_RESULT");
-    scene.after(1_000).leave(CARL);
-    expect(scene.room).toMatchObject({ state: "CLOSED", reason: "owner_left" });
-    expect(scene.effects).toEqual(CLOSED_BY_ITSELF);
-  });
-
-  it("the last person disconnects: the same", () => {
-    const scene = Scene.lastResult().leave(ANNA).disconnect(BEN).disconnect(CARL);
-    expect(scene.room).toMatchObject({ state: "CLOSED", reason: "owner_left" });
-    expect(scene.effects).toEqual(CLOSED_BY_ITSELF);
-  });
-
-  it("the owner's bots are nobody to show it to", () => {
-    const scene = Scene.waiting(0).addBot(1).addBot(2).seat(CARL, 3).after(10_000).timer().leave(OWNER).end([3, 1, 2, 0]).leave(CARL);
-    expect(scene.room).toMatchObject({ state: "CLOSED", reason: "owner_left" });
+  it("the last person leaves or disconnects: whoever watches still sees it for its 30 s", () => {
+    for (const scene of [Scene.lastResult().leave(ANNA).leave(BEN).leave(CARL), Scene.lastResult().leave(ANNA).disconnect(BEN).disconnect(CARL)]) {
+      expect(scene.room).toMatchObject({ state: "LAST_RESULT", closesAt: CLOSES });
+      expect(scene.seatKinds()).toEqual(["leaverBot", "free", "free", "free"]);
+      scene.after(30_000).timer();
+      expect(scene.effects).toEqual(CLOSED_BY_ITSELF);
+    }
   });
 });
 
 describe("LAST_RESULT × the 30 s a result is shown for (J13)", () => {
-  it("CLOSED (owner_left) when they are over, not a moment before; no money moves", () => {
+  it("CLOSED (game_over) when they are over, not a moment before; no money moves", () => {
     const scene = Scene.lastResult().after(29_999).timer();
     expect(scene.room.state).toBe("LAST_RESULT");
     expect(scene.effects).toEqual([]);
     scene.after(1).timer();
-    expect(scene.room).toMatchObject({ state: "CLOSED", reason: "owner_left" });
+    expect(scene.room).toMatchObject({ state: "CLOSED", reason: "game_over" });
     expect(scene.effects).toEqual(CLOSED_BY_ITSELF);
   });
 
@@ -144,7 +134,7 @@ describe("LAST_RESULT × the 30 s a result is shown for (J13)", () => {
     const scene = Scene.lastResult().after(12_000).leave(ANNA).after(17_999).timer();
     expect(scene.room).toMatchObject({ state: "LAST_RESULT", closesAt: CLOSES });
     scene.after(1).timer();
-    expect(scene.room).toMatchObject({ state: "CLOSED", reason: "owner_left" });
+    expect(scene.room).toMatchObject({ state: "CLOSED", reason: "game_over" });
   });
 });
 

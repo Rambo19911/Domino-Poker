@@ -107,7 +107,8 @@ export class RoomIndex {
     if (prev !== undefined && this.owners.get(prev.owner) === next.id) {
       this.owners.delete(prev.owner);
     }
-    if (next.state !== "CLOSED") {
+    // Nothing can follow a last result, and its owner has left: they may open another room beside it.
+    if (next.state !== "CLOSED" && next.state !== "LAST_RESULT") {
       this.owners.set(next.owner, next.id);
     }
   }

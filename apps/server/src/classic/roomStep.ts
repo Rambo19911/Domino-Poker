@@ -156,7 +156,8 @@ function onSettled(room: Room, entryId: string, ok: boolean, now: number): Step<
  * 07, "Sacensības": closing beats the countdown's end, so the owner's grace is
  * looked at first. Leaving and removing a bot beat it too: they are applied to
  * the room as it is, so one that the shell runs before the `TIMER` wins. A last
- * result has no owner to wait for: its one deadline closes it (J14).
+ * result has no owner to wait for: its one deadline closes it (J14), and nobody
+ * closed it: the game is over.
  */
 function onTimer(room: Room, now: number): Step<Room> {
   switch (room.state) {
@@ -164,7 +165,7 @@ function onTimer(room: Room, now: number): Step<Room> {
     case "CLOSED":
       return same(room);
     case "LAST_RESULT":
-      return room.closesAt <= now ? close(room, "owner_left") : same(room);
+      return room.closesAt <= now ? close(room, "game_over") : same(room);
     default:
       return room.ownerGoneAt !== null && room.ownerGoneAt <= now ? close(room, "owner_gone") : whenDue(room, now);
   }

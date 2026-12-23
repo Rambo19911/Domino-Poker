@@ -13,6 +13,9 @@ import { publicKeyOf } from "../cup/keys.js";
  * the line, the turn id it was shown.
  */
 
+/** What those in a room are told when it is over by itself. A page from before `gameOver` reads the reason, which it knows. */
+const GAME_OVER = (roomId: string) => ({ type: "CLASSIC_ROOM_CLOSED", roomId, reason: "owner_left", gameOver: true });
+
 const FEE = 100;
 const TARGET = 50;
 
@@ -329,7 +332,7 @@ describe("the owner leaves the match (J14)", () => {
     expect(ben.closures()).toEqual([]);
     expect(world.live!.size).toBe(1);
     await world.advance(1);
-    const closed = [{ type: "CLASSIC_ROOM_CLOSED", roomId, reason: "owner_left" }];
+    const closed = [GAME_OVER(roomId)];
     expect([ben.closures(), dan.closures(), eve.closures()]).toEqual([closed, closed, closed]);
     expect(world.live!.size).toBe(0);
     expect(world.rooms.isLive(roomId)).toBe(false);
@@ -343,7 +346,7 @@ describe("the owner leaves the match (J14)", () => {
     expect(ann.room()).toMatchObject({ you: 0, room: { state: "WAITING" } });
   });
 
-  it("the last one to stay leaves: the room closes at once; a match that ends with nobody there closes without a result", async () => {
+  it("the last one to stay leaves the result: nobody closed the room, so nobody is told that its owner did", async () => {
     const world = new ClassicWorld({ tables: "live", seeds: () => "last-2" });
     const people = await world.connectAll(["ann", "ben"]);
     const [ann, ben] = people as [Client, Client];
@@ -354,14 +357,14 @@ describe("the owner leaves the match (J14)", () => {
     expect(ben.room()!.room).toMatchObject({ state: "RESULT", ownerSeat: null });
 
     ben.leave(roomId);
-    await world.settle();
+    await world.advance(30_000);
 
-    expect(ben.closures()).toEqual([{ type: "CLASSIC_ROOM_CLOSED", roomId, reason: "owner_left" }]);
+    expect([ann, ben].map((client) => client.closures())).toEqual([[], []]);
     expect(world.rooms.isLive(roomId)).toBe(false);
     expect(world.live!.size).toBe(0);
     expect(world.clock.pendingTimers()).toBeLessThanOrEqual(1);
 
-    // Both gone before the end: the bots finish, the pot burns, and the room closes with no result to show.
+    // Both gone before the end: the bots finish, the pot burns, and neither hears of the result.
     const [cid, dan] = (await world.connectAll(["cid", "dan"])) as [Client, Client];
     const second = await matchOf(world, [cid, dan], ["human", "human", "bot", "bot"]);
     cid.leave(second);
@@ -371,6 +374,31 @@ describe("the owner leaves the match (J14)", () => {
     expect(cid.rooms().concat(dan.rooms()).filter((frame) => frame.room.id === second && frame.room.state === "RESULT")).toEqual([]);
     expect(world.memory.settled.at(-1)).toMatchObject({ matchId: `${second}:m1`, payouts: [], burned: 2 * FEE });
     expect(world.live!.size).toBe(0);
+  });
+
+  it("bots play out a match everyone left: who watches sees who won, then the room is over; the owner hears nothing, and may open another room once the match is", async () => {
+    const world = new ClassicWorld({ tables: "live", seeds: () => "last-3" });
+    const [ann, eve] = (await world.connectAll(["ann", "eve"])) as [Client, Client];
+    const roomId = await matchOf(world, [ann], ["human", "bot", "bot", "bot"], 0);
+    eve.view(roomId);
+    ann.leave(roomId);
+    await world.settle();
+    const annHeard = ann.classic().length;
+
+    await world.playOut(roomId, [], isOver(eve));
+
+    expect(eve.room()).toMatchObject({ you: null, room: { state: "RESULT", ownerSeat: null, decideBy: world.clock.now() + 30_000 } });
+    expect(eve.table()).toMatchObject({ table: { phase: { kind: "matchOver" } } });
+    expect(eve.closures()).toEqual([]);
+    ann.create(TARGET, 0);
+    await world.settle();
+    expect(ann.room()).toMatchObject({ you: 0, room: { state: "WAITING" } });
+
+    await world.advance(30_000);
+    expect(eve.closures()).toEqual([GAME_OVER(roomId)]);
+    expect(world.rooms.isLive(roomId)).toBe(false);
+    expect(ann.classic().slice(annHeard).filter((frame) => "roomId" in frame && frame.roomId === roomId)).toEqual([]);
+    expect(ann.closures()).toEqual([]);
   });
 });
 

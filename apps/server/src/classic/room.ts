@@ -103,7 +103,7 @@ export interface Abandoned {
   readonly userId: PlayerId;
 }
 
-export type CloseReason = "owner_left" | "owner_gone" | "expired" | "maintenance" | "admin";
+export type CloseReason = "owner_left" | "owner_gone" | "expired" | "game_over" | "maintenance" | "admin";
 
 export interface RoomBase {
   readonly id: string;
@@ -165,12 +165,12 @@ export interface ResultRoom extends RoomBase, OwnerPresence {
 
 /**
  * The result of a match its owner left (J14), shown to whoever is still
- * seated. Nobody has the owner's role, so the room has no choice to wait for
+ * seated or watches; all may have left, and only bots ended the match.
+ * Nobody has the owner's role, so the room has no choice to wait for
  * and nothing after it: no rematch, no new seat, no bot. It closes by itself.
  */
 export interface LastResultRoom extends RoomBase {
   readonly state: "LAST_RESULT";
-  /** At least one is `seated`: a result nobody is left to see is a closed room. */
   readonly seats: Seats<LastResultSeat>;
   /** When the room closes: a result is shown for as long as an owner has to choose (J13). */
   readonly closesAt: number;

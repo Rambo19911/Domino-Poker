@@ -113,16 +113,16 @@ describe("PLAYING × the owner leaves (J14)", () => {
     ]);
   });
 
-  it("with nobody left to see it (the rest are away at the end), the room is CLOSED at once; the pot burns as ever", () => {
+  it("with nobody seated any more (the rest are away at the end), the result stands for those who watch; the pot burns as ever", () => {
     const scene = Scene.playing();
     const all = entries(scene);
     scene.leave(OWNER).disconnect(ANNA).disconnect(BEN).disconnect(CARL).end([0, 3, 1, 2]);
-    expect(scene.room).toMatchObject({ state: "CLOSED", reason: "owner_left" });
+    expect(scene.room).toMatchObject({ state: "LAST_RESULT", payout: { shares: [0, 0, 0, 0], burned: POT } });
     expect(scene.effects).toEqual([
       { kind: "settleBank", matchId: MATCH, entryIds: all.slice(1) },
       { kind: "burn", matchId: MATCH, amount: POT },
-      { kind: "closed", reason: "owner_left" },
-      { kind: "forget" }
+      { kind: "timer", at: START + 30_000 },
+      { kind: "changed" }
     ]);
   });
 });
@@ -207,10 +207,11 @@ describe("PLAYING × the match ends", () => {
     expect(scene.seatKinds()).toEqual(["seated", "free", "free", "free"]);
   });
 
-  it("K5: everyone pressed Leave: the pot burns and the room is CLOSED", () => {
+  it("K5: everyone pressed Leave: the pot burns and the bots' result is the room's last", () => {
     const scene = Scene.playing().leave(ANNA).leave(BEN).leave(CARL).leave(OWNER).end([3, 2, 1, 0]);
-    expect(scene.room).toMatchObject({ state: "CLOSED", reason: "owner_left" });
-    expect(scene.effects).toEqual([{ kind: "burn", matchId: MATCH, amount: POT }, { kind: "closed", reason: "owner_left" }, { kind: "forget" }]);
+    expect(scene.room).toMatchObject({ state: "LAST_RESULT", closesAt: START + 30_000 });
+    expect(scene.seatKinds()).toEqual(["leaverBot", "leaverBot", "leaverBot", "leaverBot"]);
+    expect(scene.effects).toEqual([{ kind: "burn", matchId: MATCH, amount: POT }, { kind: "timer", at: START + 30_000 }, { kind: "changed" }]);
   });
 
   it("owner-added bots stay after the match; free room: no money at all", () => {
