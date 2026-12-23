@@ -140,6 +140,11 @@ describe("the review of a game", () => {
     answer(mistake(review, last, 0.4));
     expect(story()).toContain(`You bid ${bids[0]} and had ${tricksWon[0]}. You needed no more.`);
     expect(story()).toContain(`Janis bid ${bids[1]}, has ${tricksWon[1]}`);
+    press("Close");
+    cleanup();
+    const followed = gameOf("trump");
+    await open({ from: "table", review: followed });
+    answer(mistake(followed, followed.decisions.length - 1, 0.4));
     expect(story()).toContain("On the table");
     press("Close");
     cleanup();
