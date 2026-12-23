@@ -53,6 +53,6 @@
 @import "../styles/whats-new.css";
 /* Publiskās satura lapas — atsevišķs, no spēles UI neatkarīgs slānis. */
 @import "../styles/public-pages.css";
-/* Glass slānis pēdējais — `.glass`/`.glass-strong` jāpārraksta chrome elementu foni. */
+/* Last, so that the surface of a window is what glass.css says. */
 @import "../styles/glass.css";
 @import "../styles/glass-controls.css";

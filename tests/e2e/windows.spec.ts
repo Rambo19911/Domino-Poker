@@ -1,0 +1,660 @@
+import type { cup, update } from "@domino-poker/shared";
+import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
+
+import { DEFAULT_GLASS_SETTINGS, GLASS_CHANGE_EVENT, GLASS_PRESET_IDS, GLASS_SETTINGS_KEY, glassCss, withPreset, type GlassPresetId, type GlassSettings } from "../../apps/web/lib/glass/settings";
+import { THEME_SLUGS } from "../../packages/shared/src/store-catalog";
+import { exampleReview } from "../../apps/web/lib/review/exampleReview";
+import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
+import { chatFrame, closedFrame, human, matchOverTable, playingTable, roomFrame, stateFrame } from "../../apps/web/test/classic/rooms/frames";
+import { chatHistory, RESULT, seatFrame, seatsOf, type SeatFrameInput } from "../../apps/web/test/cup/table/messages";
+import { playedFrames } from "../../apps/web/test/cup/played";
+import { viewOf } from "../../apps/web/test/cup/views";
+import { keyOf } from "../../apps/web/test/publicKey";
+import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
+import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, START, STATES } from "./cup-mocks";
+import { serverPort } from "./ports";
+import { readings } from "./readable";
+import { openRoomTable, type RoomMoment } from "./room-table";
+import { MP_BEFORE_START, MP_ROOM, mockUpdate, openAt, PAGE_VERSION } from "./update-mocks";
+
+// Every window of the game, with Glass off and with each of its styles: it has the one surface
+// of `glass.css`, and its words can be read over the worst there is behind a window, a table
+// full of white tiles.
+//
+// WINDOW_SHOTS_DIR names a folder to also write pictures to, of each window where it really
+// stands, off and on; WINDOW_SIZES (`1366x768,390x844`) and WINDOW_LANGUAGES what they are of.
+
+const shots = process.env.WINDOW_SHOTS_DIR;
+const SIZES = (process.env.WINDOW_SIZES ?? "1366x768,390x844").split(",").map((size) => {
+  const [width, height] = size.split("x").map(Number) as [number, number];
+  return { width, height };
+});
+type Size = (typeof SIZES)[number];
+const LANGUAGES = process.env.WINDOW_LANGUAGES?.split(",") ?? ["en"];
+/** The least contrast there may be: solid, every word has it; through glass, what is easy to read may have less. */
+const LEAST = { normal: 4.5, easyOnGlass: 3 } as const;
+
+test.use({ locale: "en-GB", contextOptions: { reducedMotion: "reduce" } });
+test.setTimeout(240_000);
+
+/** White tiles side by side, as close as they never lie on a table. */
+const TILES = `url("data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="112"><rect width="64" height="112" fill="#1b6048"/><rect x="3" y="3" width="58" height="106" rx="8" fill="#ecedee"/><path d="M10 56h44" stroke="#111" stroke-width="2"/><g fill="#111"><circle cx="20" cy="20" r="5"/><circle cx="44" cy="40" r="5"/><circle cx="32" cy="82" r="5"/></g></svg>'
+)}")`;
+
+const EVERY_THEME = ["", ...THEME_SLUGS];
+
+type Glass = GlassPresetId | "off";
+
+/** What the settings' own switch and styles do, without the settings' window in the way. */
+async function setGlass(page: Page, glass: Glass, own: Partial<GlassSettings> = {}): Promise<void> {
+  const settings = glass === "off" ? DEFAULT_GLASS_SETTINGS : { ...withPreset(DEFAULT_GLASS_SETTINGS, glass), enabled: true, quality: "full" as const, ...own };
+  await page.evaluate(
+    ([css, key, saved, changed]) => {
+      const root = document.documentElement;
+      delete root.dataset.glass;
+      Object.assign(root.dataset, css.attrs);
+      for (const [name, value] of Object.entries(css.vars)) root.style.setProperty(name, value);
+      localStorage.setItem(key, saved);
+      window.dispatchEvent(new CustomEvent(changed));
+    },
+    [glassCss(settings), GLASS_SETTINGS_KEY, JSON.stringify(settings), GLASS_CHANGE_EVENT] as const
+  );
+  // The lens is made a task later, and drawn in the frame after it.
+  await page.waitForTimeout(80);
+}
+
+/** Lays the white tiles right behind the window, under the shade a dialog has over the page. */
+async function overTiles(window: Locator): Promise<void> {
+  await window.evaluate((element, tiles) => {
+    const shade = element.closest<HTMLElement>(".modalBackdrop");
+    const around = shade ?? element.parentElement!;
+    around.style.isolation = "isolate";
+    const bed = document.createElement("div");
+    bed.dataset.bed = "";
+    const scrim = shade === null ? "transparent" : getComputedStyle(shade).backgroundColor;
+    bed.style.cssText = `position:absolute;inset:-3000px;z-index:-1;pointer-events:none;background:linear-gradient(${scrim},${scrim}),${tiles}`;
+    around.prepend(bed);
+  }, TILES);
+}
+
+interface Look {
+  /** One window, as it stands open now; read in the game's own colours, or in those of `themes` too. */
+  (name: string, window: Locator, themes?: readonly string[]): Promise<void>;
+  readonly size: Size;
+  readonly phone: boolean;
+  readonly language: string;
+  /** Every word that is not read well enough. */
+  readonly unread: string[];
+  /** The least contrast found, by what was read. */
+  readonly least: Map<string, readonly [contrast: number, what: string]>;
+}
+
+function lookAt(page: Page, size: Size, language: string): Look {
+  const unread: string[] = [];
+  const found: Look["least"] = new Map();
+  const look = async (name: string, window: Locator, themes: readonly string[] = [""]): Promise<void> => {
+    await expect(window, name).toBeVisible({ timeout: 30_000 });
+    await window.evaluate((element) => Promise.all([element, element.closest(".modalBackdrop")].flatMap((each) => each?.getAnimations() ?? []).filter(({ effect }) => effect?.getComputedTiming().endTime !== Infinity).map((each) => each.finished)));
+    // The development server's own badge lies over the corner, and over what is pressed there.
+    await page.addStyleTag({ content: "nextjs-portal { display: none }" });
+    if (shots !== undefined) {
+      for (const glass of ["off", DEFAULT_GLASS_SETTINGS.preset as GlassPresetId] as const) {
+        await setGlass(page, glass);
+        await page.screenshot({ path: `${shots}/${name}-${language}-${size.width}-${glass === "off" ? "off" : "on"}.png` });
+      }
+    }
+    await overTiles(window);
+    // A card or a button filled with a colour of its own is read, or not, whatever window it is in; what is dimmed is dimmed on purpose.
+    await window.evaluate((element) => {
+      const pen = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
+      for (const part of element.querySelectorAll<HTMLElement>("*")) {
+        const { backgroundColor, opacity } = getComputedStyle(part);
+        pen.clearRect(0, 0, 1, 1);
+        pen.fillStyle = backgroundColor;
+        pen.fillRect(0, 0, 1, 1);
+        if (pen.getImageData(0, 0, 1, 1).data[3] === 255 || Number(opacity) < 1) part.dataset.own = "";
+      }
+    });
+    expect((await window.boundingBox())!.y, `${name}: its top is on the screen`).toBeGreaterThanOrEqual(0);
+    const inWindow = await window.evaluate((element) => element.parentElement!.closest(".glass") !== null && element.closest("dialog") === null);
+    for (const [theme, glass] of themes.flatMap((theme) => (["off", ...GLASS_PRESET_IDS] as const).map((glass) => [theme, glass] as const))) {
+      await page.evaluate((id) => (document.documentElement.dataset.theme = id), theme);
+      await setGlass(page, glass);
+      const surface = await window.evaluate((element) => {
+        const { backdropFilter, backgroundColor } = getComputedStyle(element);
+        return { blurs: backdropFilter !== "none", solid: !/\/ 0?\.\d|rgba/u.test(backgroundColor) };
+      });
+      expect(surface, `${name}, glass ${glass}`).toEqual({ blurs: glass !== "off" && !inWindow, solid: glass === "off" || inWindow });
+      for (const { words, contrast, easy } of await readings(page, window.locator("*:not([data-own], [data-own] *)").or(window))) {
+        if (!/[\p{L}\p{N}]/u.test(words)) continue;
+        const what = `${name}${theme && `, ${theme}`}, glass ${glass}: ${contrast.toFixed(2)} "${words}"`;
+        const kind = `${glass}, ${easy ? "easy" : "normal"}`;
+        if (contrast < (found.get(kind)?.[0] ?? Infinity)) found.set(kind, [contrast, what]);
+        const least = easy && glass !== "off" ? LEAST.easyOnGlass : LEAST.normal;
+        if (contrast < least) unread.push(what);
+      }
+    }
+    await page.evaluate(() => delete document.documentElement.dataset.theme);
+    await page.locator("[data-bed]").evaluateAll((all) => all.forEach((bed) => bed.remove()));
+    await setGlass(page, "off");
+  };
+  return Object.assign(look, { size, phone: size.width < 768, language, unread, least: found });
+}
+
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS" };
+
+/** The server's answers at these paths; at any other it knows nothing. */
+async function serve(page: Page, answers: Readonly<Record<string, unknown>>): Promise<void> {
+  await page.route(
+    (url) => Number(url.port) === serverPort,
+    (route) => {
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+      const answer = answers[new URL(route.request().url()).pathname];
+      return route.fulfill({ status: answer === undefined ? 404 : 200, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify(answer ?? { error: "not_found" }) });
+    }
+  );
+}
+
+const MARTA = "0123456789abcdef0123456789abcdef";
+const LEVELS = ["bot.sage.1", "bot.sage.2", "bot.sage.3", "bot.sage.4"];
+const people = ["Marta", "Long_Name_Of_20_Char", "Aleks77", "Cids"];
+const listed = people.map((username, nth) => ({ rank: nth + 1, publicKey: nth === 0 ? MARTA : keyOf(username), username, avatar: `avatar-0${nth + 1}`, wins: 40 - nth, losses: 10 + nth, gamesPlayed: 50, winRate: (40 - nth) / 50, language: "en" }));
+const accountAnswers = (language: string): Record<string, unknown> => ({
+  "/auth/me": { user: { id: "windows-e2e", publicKey: MARTA, username: "Marta", avatar: "avatar-02" }, stats: { wins: 17, losses: 24, gamesPlayed: 41 }, rankBadge: null, balance: 9_000_000, language },
+  "/store/owned": { owned: LEVELS },
+  "/store/loadout": { loadout: {}, public: {}, saved: true },
+  "/profile/me": { publicStats: true, showcase: null, earned: ["cup.champion"] },
+  [`/profile/${MARTA}`]: { username: "Marta", avatar: "avatar-02", loadout: {}, trophies: [], stats: { wins: 17, winRate: 0.41, games: 41, classicWins: 3 } },
+  "/auth/leaderboard": { entries: listed, me: { status: "ranked", entry: listed[0] }, minGames: 10 },
+  "/classic/leaderboard": people.map((displayName, nth) => ({ rank: nth + 1, displayName, avatar: `avatar-0${nth + 1}`, games: 35 - nth, wins: 30 - nth, winRate: 0.8, publicKey: nth === 0 ? MARTA : keyOf(displayName) })),
+  "/stats": { bidAccuracy: { met: 12, exceeded: 4, missed: 6 }, spByDifficulty: { medium: { p1: 4, p2: 3, p3: 2, p4: 2 }, hard: { p1: 1, p2: 1, p3: 1, p4: 1 }, epic: { p1: 0, p2: 0, p3: 0, p4: 0 } }, mpPlacement: { p1: 9, p2: 8, p3: 12, p4: 12 } },
+  "/review/recent": { games: [{ matchId: "three", finishedAt: Date.now() - 86_400_000, rounds: 7, placement: 2 }] },
+  "/review/three": { ...exampleReview(), matchId: "three", names: [...people] },
+  "/daily/tasks": {
+    serverDay: "20261223", secondsUntilReset: 3_661, anyClaimable: true,
+    tasks: [["win10_medium", "medium", 10, 2_000], ["win20_hard", "hard", 20, 4_000], ["win30_epic", "epic", 30, 8_000], ["win50_epic", "epic", 50, 16_000]].map(([id, difficulty, requiredRounds, rewardCoins], nth) => ({ id, difficulty, requiredRounds, rewardCoins, order: nth + 1, progress: nth === 0 ? 1 : 0, claimed: false, unlocked: nth === 0, claimable: nth === 0 }))
+  },
+  "/weekly/tasks": weeklyTasks({ boss30: { progress: 1, claimable: true } }),
+  "/update/notes": { lang: "en", hasMore: false, notes: [{ version: PAGE_VERSION, appliedAt: Date.now() - 3_600_000, appliedWith: null, sections: { new: ["**Player cards**: press a player's picture to see who they are."], changes: ["A turn in Classic Domino is now 20 seconds."], fixes: ["The leaderboard no longer shows a player twice."] } }] } satisfies update.ReleaseNotesPage
+});
+
+const signIn = (page: Page) => page.addInitScript(() => localStorage.setItem("domino-poker-auth-token", "windows-e2e-token"));
+/** A busy development server shows the page a while before its buttons work. */
+async function open(button: Locator, window: Locator): Promise<Locator> {
+  await expect(async () => {
+    if (!(await window.isVisible())) await button.click({ timeout: 1_000 });
+    await expect(window).toBeVisible({ timeout: 1_500 });
+  }).toPass({ timeout: 40_000 });
+  return window;
+}
+async function escape(page: Page, window: Locator): Promise<void> {
+  await expect(async () => {
+    await page.keyboard.press("Escape");
+    await expect(window).toHaveCount(0, { timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
+}
+
+/** A moment of a room with a tile each has put down, and the player's turn. */
+const TURN: RoomMoment = { done: 3, hand: [[6, 1], [3, 2], [5, 4], [0, 0]], trick: [[4, 3], [4, 1], [4, 0]], turn: 0 };
+
+type Scene = (page: Page, look: Look) => Promise<void>;
+
+const SCENES: Readonly<Record<string, Scene>> = {
+  "a guest's lobby": async (page, look) => {
+    await page.addInitScript((code) => localStorage.setItem("domino-poker-locale", code), look.language);
+    await serve(page, accountAnswers(look.language));
+    await page.goto("/");
+    const bar = page.locator(".lobbyTopBar");
+    const settings = await open(bar.locator(".lobbySettingsButton"), page.locator(".settingsDialog"));
+    await look("settings", settings);
+    await settings.locator(".settingsBody").evaluate((body) => body.scrollTo(0, body.scrollHeight));
+    await look("settings-end", settings);
+    await settings.locator(".settingsTabs button").nth(1).click();
+    await look("about", settings);
+    await escape(page, settings);
+    for (const [name, button, window] of [["rules", ".lobbyHelpButton", ".rulesDialog"], ["leaderboard", ".lobbyLeaderboardButton", ".leaderboardDialog"], ["whats-new", ".lobbyNewsButton", ".whatsNewDialog"]] as const) {
+      const opened = await open(bar.locator(button), page.locator(window));
+      if (name === "leaderboard") await expect(opened).toContainText("Aleks77");
+      await look(name, opened);
+      await escape(page, opened);
+    }
+    const login = await open(bar.locator(".lobbyLoginButton"), page.locator(".authDialog"));
+    await look("sign-in", login, EVERY_THEME);
+    for (const field of await login.locator("input").all()) await field.fill("somebody1");
+    await login.locator("button[type=submit]").click();
+    await expect(login.locator(".authError")).toBeVisible();
+    await look("sign-in-refused", login);
+    await login.getByRole("tab").nth(1).click();
+    await look("sign-up", login);
+    await escape(page, login);
+    await page.evaluate(() => window.dispatchEvent(Object.assign(new Event("beforeinstallprompt"), { prompt: () => Promise.resolve(), userChoice: Promise.resolve({ outcome: "dismissed" }) })));
+    await look("install", page.locator(".installBanner"));
+  },
+
+  "an account's lobby": async (page, look) => {
+    await signIn(page);
+    await serve(page, accountAnswers(look.language));
+    await page.goto("/");
+    const profile = await open(page.locator(".lobbyProfile"), page.locator(".authDialog"));
+    for (const [nth, name] of ["profile", "looks", "statistics"].entries()) {
+      await profile.getByRole("tab").nth(nth).click();
+      await look(name, profile);
+    }
+    const games = profile.locator(".recentGames");
+    await games.evaluate((list) => list.scrollIntoView({ block: "center" }));
+    await look("recent-games", profile);
+    await games.locator(".reviewButton").first().click();
+    const review = page.locator(".reviewDialog");
+    await expect(review.locator(".reviewWork")).toHaveCount(0, { timeout: 60_000 });
+    await expect(review.getByRole("tab").first()).toBeVisible({ timeout: 60_000 });
+    await look("review", review);
+    await escape(page, review);
+    await profile.getByRole("tab").nth(0).click();
+    await profile.locator(".authMyCard button").click();
+    const card = page.locator(".playerCardDialog");
+    await expect(card.locator(".cardStats")).toBeVisible();
+    await look("my-card", card);
+    await escape(page, card);
+    if (await profile.isVisible()) await escape(page, profile);
+
+    const bar = page.locator(".lobbyTopBar");
+    const tasks = await open(bar.locator(".lobbyDailyButton"), page.locator(".dailyDialog"));
+    await look("tasks", tasks);
+    await tasks.locator(".dailyInfoButton").first().click();
+    await look("tasks-help", tasks.locator(".dailyTooltip"));
+    await escape(page, tasks);
+    const store = await open(bar.locator(".lobbyStoreButton"), page.locator(".storeDialog"));
+    await look("vault", store);
+    await store.getByRole("tab").nth(1).click();
+    await expect(store.locator(".shopCard").first()).toBeVisible();
+    await look("store", store);
+    await store.locator(".shopCard").nth(1).click();
+    await expect(store.locator(".shopPanel")).toBeVisible();
+    await look("store-item", store);
+  },
+
+  "the multiplayer lobby": async (page, look) => {
+    const world = await mockUpdate(page, { place: "lobby", signedIn: true, language: look.language });
+    await page.addInitScript(() => sessionStorage.setItem("domino-poker-screen", "mp-lobby"));
+    await page.goto("/");
+    const window = page.locator(".modalBackdrop .glass");
+    const actions = page.locator(".mpLobbyActionRow, .mplActions").locator("button");
+    await expect(page.locator(".mpConn-connected")).toBeVisible({ timeout: 60_000 });
+    for (const [nth, name] of ["create-room", "join-by-code"].entries()) {
+      await open(actions.nth(nth), window);
+      await look(name, window, name === "join-by-code" ? EVERY_THEME : undefined);
+      await escape(page, window);
+    }
+    await open(page.locator(".mpHelpButton"), window);
+    await look("room-rules", window);
+    await escape(page, window);
+    world.tell({ type: "CHAT_HISTORY", messages: ["Hello! Who is in for a quick game?", "Me, give me a minute."].map((text, nth) => ({ id: `m${nth}`, scope: "lobby", authorDisplayId: people[nth], text, createdAt: Date.now() })) });
+    if (look.phone) {
+      await look("chat-button", page.locator(".mplChatFab"));
+      await page.locator(".mplChatFab").click();
+      await expect(page.locator(".mplChatMessage")).toHaveCount(2);
+      await look("lobby-chat", page.locator(".mplChatOverlay"));
+      await page.locator(".mpEmojiToggle").click();
+      await look("lobby-chat-emoji", page.locator(".mpEmojiPanel"));
+    } else {
+      await page.locator(".mpEmojiToggle").click();
+      await look("emoji", page.locator(".mpEmojiPanel"));
+    }
+  },
+
+  "a multiplayer table": async (page, look) => {
+    await page.addInitScript((code) => localStorage.setItem("domino-poker-locale", code), look.language);
+    const table = await openRoomTable(page, TURN, [], { [`/profile/${keyOf("aleks")}`]: { username: "Aleks77", avatar: "avatar-03", loadout: {}, trophies: [], stats: { wins: 17, winRate: 0.41, games: 41, classicWins: 3 } } }, [{}, { isAI: true }, { publicKey: keyOf("aleks") }, {}]);
+    const window = page.locator(".modalBackdrop .glass");
+    if (!look.phone) {
+      await page.locator(".soundButton").click();
+      await look("sound", page.locator(".soundPanel"));
+      await page.locator(".soundButton").click();
+    }
+    const seats = page.locator(".openPlayer");
+    await seats.nth(0).click();
+    await look("player-window", window);
+    await escape(page, window);
+    await seats.nth(1).click();
+    await look("player-window-2", window);
+    await escape(page, window);
+    await page.locator(".exitButton, .mpmLeaveButton").click();
+    await look("leave", window, EVERY_THEME);
+    await escape(page, window);
+    table.show({ done: 0, hand: TURN.hand, trick: [], first: 0, turn: 0 });
+    await page.locator('[aria-label="Play 5-4"], .humanTileButton.valid, .mpmHandTile.valid').nth(2).click();
+    await look("number", page.locator(".numberDialog"));
+    await escape(page, window);
+    const last: RoomMoment = { done: 3, hand: [], trick: [[6, 5], [6, 4], [6, 3], [6, 2]], taker: 3 };
+    table.show(last);
+    table.show({ ...last, done: 7, trick: [], ended: true });
+    await look("room-result", page.locator(".summaryDialog"));
+  },
+
+  "before a game, and a lost connection": async (page, look) => {
+    const world = await mockUpdate(page, { place: "mp-table", signedIn: true, language: look.language });
+    await openAt(page, "mp-table");
+    await expect(page.locator(".gameShell")).toBeVisible({ timeout: 60_000 });
+    MP_BEFORE_START.forEach(world.tell);
+    await look("game-starts", page.locator(".mpPreGameCard"));
+    world.status = "down";
+    await world.close(1012);
+    await look("connection", page.locator(".mpGameConnection .mpConnBanner"));
+  },
+
+  "the player's own room": async (page, look) => {
+    const world = await mockUpdate(page, { place: "mp-room", signedIn: true, language: look.language });
+    await openAt(page, "mp-room");
+    const window = page.locator(".mpDeleteRoomDialog");
+    // A phone's room has no button for it.
+    if (!look.phone) {
+      await open(page.locator('.uiButton[data-variant="danger"]').first(), window);
+      await look("delete-room", window);
+      await escape(page, window);
+    }
+    const lost = page.locator(".modalBackdrop .glass");
+    // Said again until the page has the room to lose.
+    await expect(async () => {
+      world.tell({ type: "ROOM_LEFT", roomId: MP_ROOM, reason: "update" });
+      await expect(lost).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 40_000 });
+    await look("room-lost", lost);
+  },
+
+  "a new password": async (page, look) => {
+    await page.addInitScript((code) => localStorage.setItem("domino-poker-locale", code), look.language);
+    await page.goto("/#reset=windows-e2e");
+    await look("new-password", page.locator(".authResetScreen"));
+  },
+
+  "a game against the bosses": async (page, look) => {
+    await signIn(page);
+    await serve(page, { ...accountAnswers(look.language), "/weekly/tasks": weeklyTasks({ boss30: { exactRounds: 1 } }) });
+    await page.goto("/#boss-arena");
+    await open(page.locator(".bossChallenge button").first(), page.locator(".gameShell"));
+    const bid = page.locator(".bidDialog");
+    await look("bid", bid);
+    // The rest of the round by the first answer there is.
+    const result = page.locator(".summaryDialog");
+    const question = page.locator(".bidDialog .bidButton:enabled, .numberDialog .numberChoices button:enabled").first();
+    const mine = page.locator(".humanTileButton.valid, .mpmHandTile.valid").first();
+    await expect(async () => {
+      if ((await result.count()) === 0) await ((await question.count()) > 0 ? question : mine).click({ timeout: 250 }).catch(() => undefined);
+      expect(await result.count()).toBe(1);
+    }).toPass({ timeout: 150_000, intervals: [100] });
+    await look("round-result", result.filter({ has: page.locator("table") }));
+    await result.locator(".primaryButton").click();
+    await page.locator(".victorySkip").click({ timeout: 10_000 });
+    await look("game-result", result.filter({ has: page.locator(".finalScores") }), EVERY_THEME);
+  }
+};
+
+/** A cup's table whose server is the test. */
+async function openCupTable(page: Page, look: Look): Promise<{ readonly show: (input: SeatFrameInput) => void; readonly send: (frame: object) => void; readonly taken: () => Promise<void>; readonly drop: () => Promise<void> }> {
+  await page.addInitScript((code) => localStorage.setItem("domino-poker-locale", code), look.language);
+  let socket: WebSocketRoute | null = null;
+  let refuses = false;
+  let v = 10;
+  const send = (frame: object): void => socket?.send(JSON.stringify(frame));
+  const show = (input: SeatFrameInput): void => send(seatFrame({ ...input, v: (v += 1), serverNow: Date.now() }));
+  await mockCup(page, STATES.playing);
+  await page.routeWebSocket(
+    (url) => Number(url.port) === serverPort && url.pathname === "/ws",
+    (ws) => {
+      if (refuses) return void ws.close({ code: 1006 });
+      socket = ws;
+      ws.onMessage((data) => {
+        const { type, clientTime, topics = [] } = JSON.parse(String(data)) as { type: string; clientTime?: number; topics?: readonly string[] };
+        if (type === "HELLO") {
+          send({ type: "WELCOME", sessionId: "e2e", playerId: "e2e", displayId: "#1", reconnectToken: "e2e", serverNow: Date.now() });
+          show(CUP_TURN);
+        } else if (type === "PING") send({ type: "PONG", clientTime, serverNow: Date.now() });
+        else if (type === "CUP_SUBSCRIBE") for (const topic of topics) send({ type: "CUP_SNAPSHOT", v: 1, now: Date.now(), topic, data: null });
+      });
+    }
+  );
+  await page.goto("/");
+  await expect(page.locator(look.phone ? ".cupTableLayer[data-phone]" : ".cupTableLayer")).toBeVisible({ timeout: 60_000 });
+  return {
+    show,
+    send,
+    // The same player's table opened in another tab.
+    taken: async () => socket?.close({ code: 4003 }),
+    drop: async () => {
+      refuses = true;
+      await socket?.close({ code: 1006 });
+    }
+  };
+}
+const CUP_TURN: SeatFrameInput = { game: { phase: "playing", currentPlayerIndex: 2 }, seats: seatsOf({ 0: { bid: 2 }, 1: { bid: 1 }, 2: { bid: 3 }, 3: { bid: 0 } }) };
+
+const CUP_SCENES: Readonly<Record<string, Scene>> = {
+  "the cup's questions": async (page, look) => {
+    await page.addInitScript((code) => localStorage.setItem("domino-poker-locale", code), look.language);
+    const world = await mockCup(page, STATES.notRegistered);
+    await page.goto("/");
+    const window = page.locator(".cupConfirm");
+    await open(page.locator("[data-cup-branch]:visible"), page.locator(".cupYou"));
+    await open(page.locator(".cupYou button").first(), window);
+    await look("cup-register", window);
+    await escape(page, window);
+    world.view = STATES.registered.view;
+    await page.reload();
+    await open(page.locator("[data-cup-branch]:visible"), page.locator(".cupYou"));
+    await open(page.locator(".cupYou button").first(), window);
+    await look("cup-withdraw", window);
+  },
+
+  "a table of the cup's grid": async (page, look) => {
+    await page.addInitScript((code) => localStorage.setItem("domino-poker-locale", code), look.language);
+    const view = { guest: true, entries: 64, state: "running", now: START + 540_000, checkedIn: 64 } as const;
+    await mockLive(page, [playedFrames({ field: 64, drawn: 3, done: 1 }, viewOf(view).cup).map((frame) => ({ ...frame, now: view.now }))]);
+    await mockCup(page, { view });
+    await page.goto("/");
+    await open(page.locator("[data-cup-branch]:visible"), page.locator(".cupYou"));
+    await page.locator(".cupArena").getByRole("tab").nth(1).click();
+    await open(page.locator(".cupGridCard").first(), page.locator(".cupGridDetails"));
+    await look("cup-grid-table", page.locator(".cupGridDetails"));
+  },
+
+  "a cup table": async (page, look) => {
+    const table = await openCupTable(page, look);
+    const later = Date.now() + 3_600_000;
+    for (const [name, input, part] of [
+      ["cup-countdown", { moment: { kind: "countdown", startsAt: later } }, ".mpPreGameCard"],
+      ["cup-deal", { moment: { kind: "dealing", until: later }, game: { currentRound: 2 } }, ".cupTableCenterCard"],
+      ["cup-round-over", { ...CUP_TURN, moment: { kind: "round_result", round: 1, until: later } }, '.cupTableCenterCard[data-kind="roundResult"]'],
+      ["cup-paused", { ...CUP_TURN, paused: true }, '.cupTableBanner[data-kind="paused"]'],
+      ["cup-autopilot", { ...CUP_TURN, seats: seatsOf({ 0: { control: "autopilot" } }) }, ".cupTableAutopilot"]
+    ] as const satisfies readonly (readonly [string, SeatFrameInput, string])[]) {
+      table.show(input);
+      await look(name, page.locator(part));
+    }
+    table.show(CUP_TURN);
+    await expect(page.locator(".cupTableAutopilot")).toHaveCount(0);
+    if (look.phone) {
+      await look("cup-chat-button", page.locator(".cupTableChatToggle"));
+      table.send(chatHistory([{ id: "c1", at: Date.now(), text: "Good luck, everyone!" }, { id: "c2", at: Date.now(), text: "Have fun" }]));
+      await page.locator(".cupTableChatToggle").click();
+      await look("cup-chat", page.locator(".cupTableChatSheet"));
+      await page.locator(".cupTableChatClose").click();
+    }
+    await page.locator(".exitButton, .mpmLeaveButton").click();
+    const window = page.locator(".modalBackdrop .glass");
+    await look("cup-leave", window);
+    await escape(page, window);
+    await table.taken();
+    const elsewhere = page.locator('.cupTableBanner[data-kind="elsewhere"]');
+    await look("cup-elsewhere", elsewhere);
+    await elsewhere.locator("button").click();
+    await expect(elsewhere).toHaveCount(0);
+    await table.drop();
+    await look("cup-link", page.locator('.cupTableBanner[data-kind="link"]'));
+  },
+
+  "the end of a cup table": async (page, look) => {
+    const table = await openCupTable(page, look);
+    const trick = [1, 2, 3, 0].map((playerIndex) => ({ playerIndex, tile: { side1: 6, side2: playerIndex } })) as cup.SeatTableMessage["view"]["game"]["currentTrick"];
+    table.show({ hand: [], moment: { kind: "over" }, result: RESULT, game: { phase: "gameEnd", currentRound: 7, completedTricks: Array.from({ length: 7 }, () => trick), trickWinners: Array.from({ length: 7 }, () => 2) } });
+    await look("cup-end", page.locator(".cupTableEnd"));
+  }
+};
+
+/** Classic Domino's rooms, whose server is the test: `frames` are what it says as the page asks for them. */
+async function openClassicRoom(page: Page, look: Look, frames: readonly object[]): Promise<(frame: object) => void> {
+  let socket: WebSocketRoute | null = null;
+  const send = (frame: object): void => socket?.send(JSON.stringify(frame));
+  await signIn(page);
+  await serve(page, accountAnswers(look.language));
+  await page.routeWebSocket(
+    (url) => Number(url.port) === serverPort && url.pathname === "/ws",
+    (ws) => {
+      socket = ws;
+      ws.onMessage((data) => {
+        const { type, clientTime } = JSON.parse(String(data)) as { type: string; clientTime?: number };
+        if (type === "PING") send({ type: "PONG", clientTime, serverNow: Date.now() });
+        if (type === "HELLO") send({ type: "WELCOME", sessionId: "e2e", playerId: "p0", displayId: "Marta", reconnectToken: "e2e", serverNow: Date.now() });
+        if (type === "CLASSIC_LIST_SUBSCRIBE") frames.forEach(send);
+      });
+    }
+  );
+  await page.goto("/#classic-rooms");
+  return send;
+}
+
+const CLASSIC_SCENES: Readonly<Record<string, Scene>> = {
+  "Classic Domino's lobby": async (page, look) => {
+    await signIn(page);
+    await serve(page, accountAnswers(look.language));
+    await page.goto("/");
+    const hub = page.locator(look.phone ? ".compactLobbyPanel" : ".modeWheel");
+    await expect(async () => {
+      if ((await hub.locator(".gameCoin").getAttribute("data-game")) !== "classic") await hub.locator("[data-game-branch]").click({ timeout: 1_000 });
+      await expect(hub.locator(".gameCoin")).toHaveAttribute("data-game", "classic", { timeout: 1_000 });
+    }).toPass({ timeout: 40_000 });
+    const window = page.locator(".modalBackdrop .glass");
+    for (const [name, button] of [["classic-rules", ".lobbyHelpButton"], ["classic-leaderboard", ".lobbyLeaderboardButton"]] as const) {
+      await open(page.locator(button), window);
+      if (name === "classic-leaderboard") await expect(window).toContainText("Aleks77");
+      await look(name, window);
+      await escape(page, window);
+    }
+  },
+
+  "a Classic match against bots": async (page, look) => {
+    await page.addInitScript((code) => localStorage.setItem("domino-poker-locale", code), look.language);
+    await page.clock.install();
+    await page.goto("/#classic=e2e-tutorial-1");
+    const setup = page.locator(".classicSetupDialog");
+    await look("classic-setup", setup);
+    await setup.locator(".primaryButton, button[type=submit]").last().click();
+    await expect(page.locator("main.classicScreen")).toBeVisible();
+    const asked = page.locator(".classicHandTile.can, .classicSlot, .classicNext");
+    for (let step = 0; step < 400 && (await asked.count()) === 0; step += 1) await page.clock.runFor(400);
+    await expect(async () => {
+      await page.clock.runFor(400);
+      await expect(page.locator(".classicHint")).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 20_000 });
+    await look("classic-hint", page.locator(look.phone ? ".classicHint" : ".classicHintText"));
+  },
+
+  "a Classic room": async (page, look) => {
+    const now = Date.now();
+    const seats = [human("Marta"), human("Aleks77"), { kind: "free" }, { kind: "free" }] as const;
+    const send = await openClassicRoom(page, look, [roomFrame({ expiresAt: now + 3_600_000, entryFee: 1_000, seats }, 0, now)]);
+    await look("classic-room", page.locator(".classicMoment"));
+    if (look.phone) {
+      send(chatFrame([{ id: "c1", at: now, text: "Hi! Two more and we play." }]));
+      await look("classic-chat-button", page.locator(".classicChatToggle"));
+      await page.locator(".classicChatToggle").click();
+      await look("classic-chat", page.locator(".cupTableChatSheet"));
+      await page.locator(".cupTableChatClose").click();
+    }
+    const playing = [human("Marta"), human("Aleks77"), human("Cids"), human("Janis")] as const;
+    const clock = { turnClock: { opensAt: now, endsAt: now + 3_600_000 } };
+    send(roomFrame({ state: "PLAYING", seats: playing }, 0, now));
+    send(stateFrame(playingTable(clock), 0, now));
+    await page.locator(".classicLeave, .exitButton").first().click();
+    await look("classic-leave", page.locator(".classicLeaveDialog"));
+    await escape(page, page.locator(".classicLeaveDialog"));
+    send(roomFrame({ state: "RESULT", seats: playing, entryFee: 1_000, pot: 4_000, payout: { shares: [1_000, 2_600, 0, 0], burned: 400 }, decideBy: now + 600_000 }, 0, now));
+    send(stateFrame(matchOverTable(), 0, now));
+    await look("classic-result", page.locator(".classicResult"));
+    send(closedFrame("expired"));
+    await look("classic-notice", page.locator(".classicNotice"));
+  },
+
+  "making a Classic room": async (page, look) => {
+    await openClassicRoom(page, look, [{ type: "CLASSIC_ROOMS", serverNow: Date.now(), rooms: [] }]);
+    await open(page.locator(".classicRoomsHead button, .classicRoomsPanel button").first(), page.locator(".classicCreateDialog"));
+    await look("classic-create", page.locator(".classicCreateDialog"));
+  }
+};
+
+function told(scenes: Readonly<Record<string, Scene>>): void {
+  for (const size of SIZES)
+    for (const language of LANGUAGES)
+      for (const [name, scene] of Object.entries(scenes)) {
+        test(`${name}: every window is of one surface and is read (${size.width}x${size.height}, ${language})`, async ({ page }) => {
+          await page.setViewportSize(size);
+          const look = lookAt(page, size, language);
+          await scene(page, look);
+          test.info().annotations.push(...[...look.least].map(([type, [, description]]) => ({ type, description })));
+          expect(look.unread).toEqual([]);
+        });
+      }
+}
+
+told(SCENES);
+
+test("glass shows what is behind a window: shapes, each style in its own way, lighter or darker by its tint, with the lens and without", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openRoomTable(page, TURN, [], {}, [{}, {}, {}, {}]);
+  const window = page.locator(".modalBackdrop .glass");
+  await open(page.locator(".exitButton"), window);
+  await overTiles(window);
+  await page.addStyleTag({ content: "nextjs-portal { display: none } .modalBackdrop .glass > * { visibility: hidden }" });
+  const box = (await window.boundingBox())!;
+  /** The light of the window's surface, point by point, from 0 to 255. */
+  const surface = async (glass: Glass, own: Partial<GlassSettings> = {}): Promise<number[]> => {
+    await setGlass(page, glass, own);
+    await page.waitForTimeout(150);
+    const png = (await page.screenshot({ clip: box })).toString("base64");
+    return page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const pen = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }).getContext("2d")!;
+      pen.drawImage(image, 0, 0, image.width / 2, image.height / 2);
+      const { data: all } = pen.getImageData(0, 0, Math.floor(image.width / 2), Math.floor(image.height / 2));
+      return Array.from({ length: all.length / 4 }, (_, nth) => 0.2126 * all[nth * 4]! + 0.7152 * all[nth * 4 + 1]! + 0.0722 * all[nth * 4 + 2]!);
+    }, png);
+  };
+  const mean = (all: readonly number[]): number => all.reduce((sum, one) => sum + one, 0) / all.length;
+  const apart = (one: readonly number[], other: readonly number[]): number => mean(one.map((light, nth) => Math.abs(light - other[nth]!)));
+  const tiles = async (there: boolean) => page.locator("[data-bed]").evaluate((bed, shown) => bed.toggleAttribute("hidden", !shown), there);
+
+  const solid = await surface("off");
+  const styles = new Map<GlassPresetId, number[]>();
+  for (const style of GLASS_PRESET_IDS) styles.set(style, await surface(style));
+  await tiles(false);
+  expect(apart(solid, await surface("off")), "solid: the same whatever is behind it, but at its round corners").toBeLessThan(2);
+  for (const [style, one] of styles) expect(apart(one, await surface(style)), `${style}: the tiles are seen`).toBeGreaterThan(12);
+  await tiles(true);
+
+  for (const [style, one] of styles) {
+    for (const [other, its] of styles) if (other !== style) expect(apart(one, its), `${style} is not ${other}`).toBeGreaterThan(1.5);
+    expect(Math.abs(mean(one) - mean(await surface(style, { quality: "basic" }))), `${style}: as light without the lens`).toBeLessThan(6);
+    expect(mean(await surface(style, { tint: 0 })), `${style}: lighter with no tint`).toBeGreaterThan(mean(one) + 6);
+    expect(mean(await surface(style, { tint: 0.7 })), `${style}: darker with much of it`).toBeLessThan(mean(one) - 6);
+  }
+});
+test.describe("the Weekly Cup", () => {
+  test.skip(!CUP_RUN, CUP_RUN_NOTE);
+  told(CUP_SCENES);
+});
+test.describe("Classic Domino", () => {
+  test.skip(!CLASSIC_RUN, CLASSIC_RUN_NOTE);
+  told(CLASSIC_SCENES);
+});

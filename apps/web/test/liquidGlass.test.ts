@@ -2,22 +2,24 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_GLASS_SETTINGS } from "../lib/glass/settings";
 import { filterMarkup, lensWanted, opticsFor } from "../lib/glass/liquidGlass";
 
+const ON = { ...DEFAULT_GLASS_SETTINGS, enabled: true };
+
 describe("when the lens runs", () => {
   const env = { supported: true, lowMotion: false };
 
   it("runs for enabled glass on a supporting browser", () => {
-    expect(lensWanted(DEFAULT_GLASS_SETTINGS, env)).toBe(true);
+    expect(lensWanted(ON, env)).toBe(true);
   });
 
   it("stays off when glass is off, blur-only, or unsupported", () => {
-    expect(lensWanted({ ...DEFAULT_GLASS_SETTINGS, enabled: false }, env)).toBe(false);
-    expect(lensWanted({ ...DEFAULT_GLASS_SETTINGS, quality: "basic" }, env)).toBe(false);
-    expect(lensWanted(DEFAULT_GLASS_SETTINGS, { ...env, supported: false })).toBe(false);
+    expect(lensWanted({ ...ON, enabled: false }, env)).toBe(false);
+    expect(lensWanted({ ...ON, quality: "basic" }, env)).toBe(false);
+    expect(lensWanted(ON, { ...env, supported: false })).toBe(false);
   });
 
   it("auto quality gives way on low-end devices; full quality does not", () => {
-    expect(lensWanted(DEFAULT_GLASS_SETTINGS, { ...env, lowMotion: true })).toBe(false);
-    expect(lensWanted({ ...DEFAULT_GLASS_SETTINGS, quality: "full" }, { ...env, lowMotion: true })).toBe(true);
+    expect(lensWanted(ON, { ...env, lowMotion: true })).toBe(false);
+    expect(lensWanted({ ...ON, quality: "full" }, { ...env, lowMotion: true })).toBe(true);
   });
 });
 
@@ -33,6 +35,13 @@ describe("SVG filter", () => {
     expect(m.match(/feDisplacementMap/g)).toHaveLength(1);
     expect(m).toContain('scale="70"');
     expect(m).toContain('type="saturate" values="1.5"');
+  });
+
+  it("takes the light of what is behind a window down last, and leaves it to a knob", () => {
+    const m = filterMarkup({ ...base, dispersion: 0, dim: { gain: 3, light: 0.25 } });
+    const steps = [...m.matchAll(/type="(saturate|linear)"[^>]*?(?:slope="([\d.]+)")?\/>/gu)].map(([, step, slope]) => slope ?? step);
+    expect(steps).toEqual(["saturate", "3", "3", "3", "0.25", "0.25", "0.25"]);
+    expect(filterMarkup({ ...base, dispersion: 0 })).not.toContain("feComponentTransfer");
   });
 
   it("splits red, green and blue with different strengths for dispersion", () => {

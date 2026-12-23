@@ -32,7 +32,6 @@
   padding: 7px 18px;
   border: 1px solid rgb(var(--primary-rgb) / 0.55);
   border-radius: var(--radius-xl);
-  background: rgb(var(--overlay-rgb) / 0.92);
   box-shadow: 0 6px 18px rgb(var(--shadow-rgb) / 0.35);
   color: var(--text-primary);
   font-size: 18px;
@@ -100,7 +99,6 @@
   padding: calc(5px * var(--k)) calc(7px * var(--k));
   border: 1px solid rgb(var(--primary-rgb) / 0.55);
   border-radius: calc(10px * var(--k));
-  background: rgb(var(--overlay-rgb) / 0.92);
   box-shadow: 0 4px 12px rgb(var(--shadow-rgb) / 0.35);
   font-size: max(10px, calc(11.5px * var(--k)));
   line-height: 1.2;
@@ -112,7 +110,6 @@
   padding: 0;
   border: 0;
   border-radius: 0;
-  background: none;
   box-shadow: none;
   font-size: inherit;
   line-height: inherit;

@@ -52,7 +52,7 @@ export function ReviewWindow({ source, owned, getToken, labels, onClose }: Revie
   };
   return (
     <dialog ref={layer} className="reviewLayer" role="presentation" onCancel={cancel}>
-      <Dialog ariaLabelledBy={title} className="alertDialog reviewDialog glass-tinted" onEscape={onClose}>
+      <Dialog ariaLabelledBy={title} className="alertDialog reviewDialog" onEscape={onClose}>
         <header className="reviewHead">
           <h2 id={title}>{text("reviewTitle")}</h2>
           <IconButton label={labels.close} onClick={onClose}>

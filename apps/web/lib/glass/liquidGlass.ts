@@ -1,25 +1,25 @@
 import { bakeDisplacement, bakeRim, type BakedMap } from "./lens";
 import {
   GLASS_CHANGE_EVENT,
-  GLASS_PRESETS,
+  GLASS_DIM,
   readGlassSettings,
   type GlassLook,
   type GlassSettings
 } from "./settings";
 
 /**
- * Šķidrā stikla runtime: atrod VISUS stikla elementus, katram izcep lēcu
+ * Šķidrā stikla runtime: atrod VISUS logus, katram izcep lēcu
  * (`lens.ts`) un piesaista SVG filtru caur `backdrop-filter: url(#…)`, kas lauž
  * dzīvo fonu (galdu, kauliņus, animēto SVG fonu) zem elementa.
  *
  * `backdrop-filter: url()` strādā Chromium pārlūkos (Chrome, Edge, Android Chrome,
  * Opera). Citur stikls paliek pie `glass.css` blur receptes — nekas nesalūzt.
  *
- * Elementi tiek atrasti pēc tā paša selektora kā `glass.css`, tāpēc komponentus nav
- * jāmaina, lai tie saņemtu jauno stiklu.
+ * Elementi ir tie paši, kas `glass.css`: logs loga iekšpusē ir necaurspīdīgs, tāpēc lēcas
+ * tam nav, ja vien pārlūka `<dialog>` to neceļ pāri visai lapai.
  */
-export const GLASS_SELECTOR =
-  ".glass, .soundPanel, .mpGameConnection .mpConnBanner:not(.mpConn-connected), .lgKnob";
+const lensElements = (): HTMLElement[] =>
+  [...document.querySelectorAll<HTMLElement>(".glass, .lgKnob")].filter((one) => !one.matches(".glass .glass") || one.matches("dialog .glass"));
 
 /**
  * Elementa optika. Paneļi seko lietotāja iestatījumiem; slīdņu un slēdžu kloķi
@@ -27,9 +27,10 @@ export const GLASS_SELECTOR =
  * (`thumbMaterial` pacelts = `Material.LENS`), jo tie ir mazi un tiem jālauž sliede.
  */
 export type OpticsKind = "knob";
+const KNOB: GlassLook = { refraction: 20, depth: 9, dispersion: 0.17, blur: 0, saturation: 1.06, rim: 1, tint: 0, shadow: 0.17 };
 
 export function opticsFor(kind: string | undefined, s: GlassSettings): GlassLook {
-  return kind === "knob" ? { ...GLASS_PRESETS.lens, rim: 1 } : s;
+  return kind === "knob" ? KNOB : s;
 }
 
 export interface LensEnvironment {
@@ -55,6 +56,8 @@ export interface FilterSpec {
   readonly blur: number;
   readonly saturation: number;
   readonly dispersion: number;
+  /** How a window darkens what is behind it; a knob does not. */
+  readonly dim?: typeof GLASS_DIM | undefined;
 }
 
 const attr = (v: string | number) =>
@@ -76,8 +79,11 @@ export function filterMarkup(f: FilterSpec): string {
   const disp = (scale: number, result: string) =>
     `<feDisplacementMap in="b" in2="m" scale="${num(scale)}" xChannelSelector="R" ` +
     `yChannelSelector="G" result="${result}"/>`;
+  const linear = (slope: number) =>
+    `<feComponentTransfer>${["R", "G", "B"].map((one) => `<feFunc${one} type="linear" slope="${num(slope)}"/>`).join("")}</feComponentTransfer>`;
   const tail = (input: string) =>
-    `<feColorMatrix in="${input}" type="saturate" values="${num(f.saturation)}"/></filter>`;
+    `<feColorMatrix in="${input}" type="saturate" values="${num(f.saturation)}"/>` +
+    `${f.dim === undefined ? "" : linear(f.dim.gain) + linear(f.dim.light)}</filter>`;
   if (f.dispersion <= 0.001) return head + disp(f.scale, "d") + tail("d");
   const k = f.dispersion * 0.5;
   const only = (input: string, row: number, result: string) => {
@@ -120,8 +126,27 @@ interface Bake {
 
 const MAX_CACHE = 24;
 
-/** Palaiž runtime; atgriež apturēšanas funkciju. */
+/** Keeps the lens at work while glass is on, and nothing at all while it is off; answers with what stops it. */
 export function startLiquidGlass(): () => void {
+  let stop: (() => void) | null = null;
+  const follow = () => {
+    const { enabled } = readGlassSettings();
+    if (enabled) stop ??= runLens();
+    else {
+      stop?.();
+      stop = null;
+    }
+  };
+  window.addEventListener(GLASS_CHANGE_EVENT, follow);
+  follow();
+  return () => {
+    window.removeEventListener(GLASS_CHANGE_EVENT, follow);
+    stop?.();
+  };
+}
+
+/** Palaiž lēcas; atgriež apturēšanas funkciju. */
+function runLens(): () => void {
   const root = document.documentElement;
   const supported = supportsLens();
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -178,7 +203,8 @@ export function startLiquidGlass(): () => void {
     const b = bake(w, h, r, dpr, look);
     const markup = filterMarkup({
       id: t.id, width: w, height: h, map: b.map, scale: b.scale,
-      blur: look.blur, saturation: look.saturation, dispersion: look.dispersion
+      blur: look.blur, saturation: look.saturation, dispersion: look.dispersion,
+      dim: el.dataset.lgOptics === "knob" ? undefined : GLASS_DIM
     });
     const parsed = new DOMParser().parseFromString(markup, "image/svg+xml").documentElement;
     const filter = document.importNode(parsed, true);
@@ -198,7 +224,7 @@ export function startLiquidGlass(): () => void {
     const on = active();
     if (on) root.dataset.glassFx = "lens";
     else delete root.dataset.glassFx;
-    const found = new Set(document.querySelectorAll<HTMLElement>(GLASS_SELECTOR));
+    const found = new Set(lensElements());
     for (const el of [...tracked.keys()]) {
       if (!found.has(el) || !el.isConnected) {
         tracked.get(el)?.filter?.remove();

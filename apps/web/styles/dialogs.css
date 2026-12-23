@@ -67,7 +67,6 @@
   padding: 12px;
   border: 2px solid var(--primary);
   border-radius: var(--radius-xl);
-  background: rgb(var(--overlay-rgb) / 0.8);
 }
 
 /* Bid dialogs saņem centralizēto glass virsmu (caur Dialog.tsx), bet PATUR savu
@@ -139,7 +138,6 @@
   padding: 16px 20px;
   border: 1px solid rgb(var(--primary-rgb) / 0.3);
   border-radius: var(--radius-xl);
-  background: rgb(var(--overlay-rgb) / 0.95);
   color: var(--text-primary);
 }
 
@@ -330,7 +328,7 @@
   border-radius: var(--radius-lg);
   background: linear-gradient(
     to right,
-    rgb(var(--primary-rgb) / 0.2),
+    rgb(var(--primary-rgb) / 0.17),
     rgb(var(--primary-rgb) / 0.05)
   );
   color: var(--primary);
@@ -417,7 +415,8 @@
 }
 
 .dangerButton {
-  background: var(--error);
+  /* White on the bare red is 3.97:1. */
+  background: color-mix(in srgb, var(--error) 88%, #000);
   color: var(--text-primary);
 }
 

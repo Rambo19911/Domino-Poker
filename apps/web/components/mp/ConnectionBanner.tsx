@@ -11,15 +11,18 @@ import type { ConnectionStatus } from "../../lib/mp/clientView";
  */
 export function ConnectionBanner({
   status,
+  floating = false,
   labels: t
 }: {
   readonly status: ConnectionStatus;
+  /** Over a game's table, not in a lobby's head: its words then stand in a small window. */
+  readonly floating?: boolean;
   readonly labels: AppStrings;
 }) {
   const label = connectionLabel(status, t);
   const isConnected = status === "connected";
   return (
-    <div className={`mpConnBanner mpConn-${status}`} role="status" aria-live="polite" title={label}>
+    <div className={`mpConnBanner mpConn-${status}${floating && !isConnected ? " glass" : ""}`} role="status" aria-live="polite" title={label}>
       <span className="mpConnDot" aria-hidden="true" />
       {/* Savienots → tekstu paslēpj vizuāli (paliek pieejams ekrānlasītājiem). */}
       <span className={isConnected ? "srOnly" : "mpConnText"}>{label}</span>

@@ -608,7 +608,7 @@
 
 .classicChoice button[aria-pressed="true"] {
   border-color: var(--primary);
-  background: rgb(var(--primary-rgb) / 0.18);
+  background: rgb(var(--primary-rgb) / 0.12);
   box-shadow: inset 0 0 0 1px var(--primary);
   color: var(--primary);
 }

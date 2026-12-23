@@ -290,7 +290,7 @@ function RoomChat({
 /** On a phone the chat opens over the table. */
 function ChatSheet({ t, labels, onClose, chat }: { readonly t: ClassicTexts; readonly labels: AppStrings; readonly onClose: () => void; readonly chat: ReactNode }) {
   return (
-    <div className="cupTableChatSheet glass glass-tinted" role="dialog" aria-label={t("chat")}>
+    <div className="cupTableChatSheet glass" role="dialog" aria-label={t("chat")}>
       <button className="cupTableChatClose" type="button" aria-label={labels.close} onClick={onClose}>
         ×
       </button>
@@ -548,7 +548,7 @@ function LeaveDialog({
   if (kind === "none") return null;
   const words = LEAVE_WORDS[kind];
   return (
-    <Dialog ariaLabelledBy="classic-leave-title" className="alertDialog classicLeaveDialog glass-tinted" onEscape={onStay}>
+    <Dialog ariaLabelledBy="classic-leave-title" className="alertDialog classicLeaveDialog" onEscape={onStay}>
       <h2 id="classic-leave-title">{t("leaveTitle")}</h2>
       <p>{t(fee > 0 ? words.paid : words.free)}</p>
       <div className="dialogActions">
@@ -594,7 +594,7 @@ function ResultDialog({
   const who: SeatNames = { names: namesOf(scene), self: scene.self };
   const after = screen.after ?? RESULT_OVER;
   return (
-    <Dialog ariaLabelledBy="classic-result-title" className="alertDialog summaryDialog classicResult glass-tinted">
+    <Dialog ariaLabelledBy="classic-result-title" className="alertDialog summaryDialog classicResult">
       <h2 id="classic-result-title">{t("resultTitle")}</h2>
       <div className="winnerBanner">{winnerLine(standings, who, t)}</div>
       <Standings standings={standings} who={who} paid={(seat) => <PaidCoins coins={payout?.coins[seat] ?? 0} t={t} locale={locale} />} />

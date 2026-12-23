@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Dialog } from "../components/Dialog";
@@ -51,5 +51,49 @@ describe("a dialog that goes", () => {
     expect(document.activeElement).toBe(button("second"));
     view.rerender(<Page open={false} next />);
     expect(document.activeElement).toBe(button("second"));
+  });
+});
+
+describe("a dialog over another", () => {
+  const tab = () => fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+  const Card = ({ failed, onClose }: { readonly failed: boolean; readonly onClose?: () => void }) => (
+    <>
+      <Dialog ariaLabelledBy="bid" className="">
+        <button type="button">bid 0</button>
+      </Dialog>
+      <Dialog ariaLabelledBy="card" className="" {...(onClose === undefined ? {} : { onEscape: onClose })}>
+        <button type="button">Close</button>
+        {failed ? <button type="button">Try again</button> : null}
+      </Dialog>
+    </>
+  );
+
+  it("keeps the Tab key to itself, so what came into it since is reached", () => {
+    const view = render(<Card failed={false} />);
+    view.rerender(<Card failed />);
+    expect(document.activeElement).toBe(button("Close"));
+    // Between its first and its last the browser moves the focus: no dialog may stop it or move it elsewhere.
+    expect(tab()).toBe(true);
+    expect(document.activeElement).toBe(button("Close"));
+    button("Try again").focus();
+    expect(tab()).toBe(false);
+    expect(document.activeElement).toBe(button("Close"));
+  });
+
+  it("gives the keys back to the one under it when it goes", () => {
+    const closeUnder = vi.fn();
+    const closeOver = vi.fn();
+    const Two = ({ over }: { readonly over: boolean }) => (
+      <>
+        <Dialog ariaLabelledBy="under" className="" onEscape={closeUnder}><button type="button">under</button></Dialog>
+        {over ? <Dialog ariaLabelledBy="over" className="" onEscape={closeOver}><button type="button">over</button></Dialog> : null}
+      </>
+    );
+    const view = render(<Two over />);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect([closeUnder.mock.calls.length, closeOver.mock.calls.length]).toEqual([0, 1]);
+    view.rerender(<Two over={false} />);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect([closeUnder.mock.calls.length, closeOver.mock.calls.length]).toEqual([1, 1]);
   });
 });

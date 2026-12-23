@@ -868,7 +868,7 @@ function SoundMenu({
         {audio.isMuted ? <VolumeOffIcon /> : <VolumeIcon />}
       </IconButton>
       {open ? (
-        <div className="soundPanel">
+        <div className="soundPanel glass">
           <AudioControls audio={audio} labels={labels} />
         </div>
       ) : null}

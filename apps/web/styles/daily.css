@@ -64,6 +64,9 @@
 /* Dialogs */
 .dailyDialog {
   max-width: 30rem;
+  /* A small phone is lower than the tasks: they scroll, and the close button stays on the screen. */
+  max-height: calc(100dvh - var(--app-top) - 40px);
+  overflow-y: auto;
 }
 
 /* Cilņu josla (Daily | Weekly) — atkārtoti lieto `.settingsTab` tokenus, tikai kompaktāka

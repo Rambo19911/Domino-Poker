@@ -108,9 +108,7 @@
 /* ---- the autopilot: laid over the player's own hand ---- */
 
 /* Over the hand's tiles (seven from x 493, 90 apart, 80×144 at y 824), so the
-   player sees at once it is meant for them; on glass, so the tiles show
-   through. A tint of its own under the glass keeps the line readable over the
-   white tiles, whatever the glass's own tint. */
+   player sees at once it is meant for them. */
 .cupTableAutopilot {
   position: absolute;
   left: 803px;
@@ -128,14 +126,12 @@
   font-size: 28px;
   line-height: 1.25;
   text-align: center;
-  text-shadow: 0 1px 3px rgb(var(--shadow-rgb) / 0.7);
   transform: translate(-50%, -50%);
 }
 
 .cupTableAutopilot .mpPrimaryButton {
   font-size: 22px;
   padding: 10px 26px;
-  text-shadow: none;
 }
 
 /* ---- the moments: countdown, deal, round result ---- */

@@ -29,7 +29,7 @@ export function PlayerNoteDialog({ labels: t, locale, player, clock, playClick, 
   };
   const what = player.kind === "bot" ? cupTexts(locale)("botLabel") : t.guestLabel;
   return (
-    <Dialog ariaLabelledBy={NAME_ID} className="playerNoteDialog glass-tinted" onEscape={close}>
+    <Dialog ariaLabelledBy={NAME_ID} className="playerNoteDialog" onEscape={close}>
       <IconButton className="playerCardClose" size="sm" label={t.close} onClick={close}>
         <CloseIcon />
       </IconButton>

@@ -343,7 +343,7 @@ function MatchResult({
   readonly onLeave: () => void;
 }) {
   return (
-    <Dialog ariaLabelledBy="classic-result-title" className="alertDialog summaryDialog classicResult glass-tinted" onEscape={onLeave}>
+    <Dialog ariaLabelledBy="classic-result-title" className="alertDialog summaryDialog classicResult" onEscape={onLeave}>
       <h2 id="classic-result-title">{t("gameOver")}</h2>
       <div className="winnerBanner">{winnerLine(standings, who, t)}</div>
       <Standings standings={standings} who={who} />

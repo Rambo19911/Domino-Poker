@@ -54,11 +54,10 @@ export function Dialog({
         className="modalScale"
         style={place === undefined ? undefined : { left: place.x, top: place.y, transform: `translate(-50%, -50%) scale(${place.scale})` }}
       >
-        {/* Glass tēma centralizēta ŠEIT — VISI dialogi to saņem konsekventi (Fāze 4);
-            atsevišķi dialogi vairs neopt-in pa vienam. */}
+        {/* Logu virsma (`glass`, glass.css) ir ŠEIT — visiem dialogiem viena; sava fona nevienam nav. */}
         <section
           ref={dialogRef}
-          className={`glass glass-strong ${className}`}
+          className={`glass ${className}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby={ariaLabelledBy}

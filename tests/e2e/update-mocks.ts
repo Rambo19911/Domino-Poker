@@ -62,6 +62,11 @@ export const MP_ROOM = (mpFrames[1]!.room as { id: string }).id;
 const mpTable = mpFrames.map((frame) =>
   frame.type === "STATE_SNAPSHOT" ? { ...frame, snapshot: { ...(frame.snapshot as object), deadlineAt: Date.now() + 3_600_000 } } : frame
 );
+/** The same table before its first turn, as it counts down to it. */
+export const MP_BEFORE_START: readonly Frame[] = [
+  { ...mpTable[2]!, snapshot: { ...(mpTable[2]!.snapshot as object), turnId: undefined } },
+  { type: "GAME_STARTING", roomId: MP_ROOM, startsAt: Date.now() + 3_600_000, serverNow: Date.now() }
+];
 const WELCOME = { sessionId: "e2e", playerId: "e2e", displayId: "#83892", reconnectToken: "e2e" } as const;
 const classicSeats = [human("Marta"), bot, bot, bot] as const;
 const ONE_HOUR = 3_600_000;

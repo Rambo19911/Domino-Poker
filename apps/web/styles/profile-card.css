@@ -15,11 +15,6 @@
   color: var(--text-primary);
 }
 
-/* As dark as the store's window, and for the same reason. */
-.playerCardDialog.glass {
-  background-color: rgb(11 18 16 / 0.91);
-}
-
 /* It stands where another dialog stood: the shade behind them stays as it is. */
 .modalBackdrop[data-state="open"]:has(.dialogInPlace) {
   animation: none;
@@ -81,7 +76,7 @@
 .cardPerson .lobbyProfileAvatar {
   border: 0;
   background: #17231f;
-  box-shadow: 0 0 0 4px #0b1210;
+  box-shadow: 0 0 0 4px var(--window, #0b1210);
 }
 
 .cardWords {
@@ -503,7 +498,7 @@ button.cardTrophy:focus-visible {
 .playerNoteDialog .lobbyProfileAvatar {
   border: 0;
   background: #17231f;
-  box-shadow: 0 0 0 4px #0b1210;
+  box-shadow: 0 0 0 4px var(--window, #0b1210);
 }
 
 .playerNoteDialog .cupSeatBot {

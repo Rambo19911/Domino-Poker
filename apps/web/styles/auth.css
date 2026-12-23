@@ -507,11 +507,6 @@
 }
 
 /* ---- The advanced statistics (components/stats), under the free ones ---- */
-/* As dark as the store's window and a player's card: small numbers and a thin line are read here. */
-.authDialog.glass:has(.lab) {
-  background-color: rgb(11 18 16 / 0.91);
-}
-
 .lab {
   --lab-text: 13px;
   display: flex;

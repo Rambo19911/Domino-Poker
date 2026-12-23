@@ -47,11 +47,6 @@
   color: var(--text-primary);
 }
 
-/* Glass that is nearly solid: the wheel behind the window must not draw a pattern under the items. */
-.storeDialog.glass {
-  background-color: rgb(11 18 16 / 0.91);
-}
-
 .shopHeader {
   display: flex;
   flex: none;

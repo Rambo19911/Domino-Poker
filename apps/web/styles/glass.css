@@ -1,101 +1,77 @@
-/* Dark/BLACK-glass slānis (Fāze 4) — TIKAI chrome (dialogi caur Dialog.tsx, sound
-   panelis, peldoši elementi), NEKAD blīvām vai galda virsmām (daudzi blur slāņi nogalina
-   mobilo FPS). Lieto Fāzes 2/4 glass tokenus.
+/* The surface of a window: this file alone says it. Whatever opens over a screen (every
+   dialog through Dialog.tsx, the sound panel, a sheet with a chat, a banner, a bubble)
+   has the class `glass` and no ground, see-through or blur of its own
+   (test/windowSurface.test.ts holds the styles to it).
 
-   Recepte: gandrīz-melna ZEMA necaurspīdības virsma + spēcīgs `backdrop-filter` blur →
-   REDZAMS frosted melnstikls; GLANCĒJUMU dod balts top-highlight (inset + gradients-sheen),
-   gaiša mala un dziļa ēna (NE necaurspīdība, NE zaļš tonis). Bāze ir necaurspīdīgs FALLBACK
-   (pārlūkiem bez backdrop-filter — lasāms); īsto stiklu ieslēdz `@supports`. */
-.glass,
-.soundPanel,
-.mpGameConnection .mpConnBanner:not(.mpConn-connected) {
-  background: var(--glass-bg-fallback);
+   Glass off, as it is until the player turns it on: solid, dark, in the colour of the
+   screen it stands on (`--surface`, tokens.css), a little lighter at the top. */
+.glass {
+  --window: color-mix(in srgb, var(--surface) 22%, #0c1311);
+  --window-sheen: linear-gradient(180deg, rgb(var(--glass-highlight-rgb) / 0.045), rgb(var(--glass-highlight-rgb) / 0) 180px);
+  background: var(--window-sheen), var(--window);
   border: 1px solid var(--glass-border);
   box-shadow:
-    0 22px 60px var(--glass-shadow-color),
-    inset 0 1px 0 rgb(var(--glass-highlight-rgb) / var(--glass-highlight-alpha, 0.22)),
+    0 22px 60px rgb(var(--shadow-rgb) / 0.48),
+    inset 0 1px 0 rgb(var(--glass-highlight-rgb) / 0.14),
     inset 0 -1px 0 var(--glass-inset-shadow-color);
 }
 
-/* Savienojuma indikators (TIKAI spēlē, TIKAI ne-savienots stāvoklis ar tekstu) kļūst
-   par mazu frosted čipu; savienots = paliek tīrs punkts. Mērena floating ēna, ne dialoga. */
-.mpGameConnection .mpConnBanner:not(.mpConn-connected) {
-  padding: 6px 12px;
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-md);
+/* What is said in red or green right on that surface: the colours of buttons and marks are too dark to be read there. */
+.glass :is(.authError, .dailyError, .uiFieldError, .mpChatTranslationError, .mpChatError, .mplChatError, .contactStatusError, .uiButton[data-variant="danger"]),
+.exitDialog.glass h2 {
+  color: var(--danger-text-coral);
 }
 
-.glass-strong {
-  background: var(--glass-bg-strong-fallback);
-  border-color: var(--glass-border-strong);
+.glass .contactStatusOk {
+  color: var(--positive);
 }
 
+/* Glass on: the same glass on every window, its tint, blur, edge and shadow by the player's
+   settings (lib/glass/settings.ts puts them on <html>). A window inside a window stays
+   solid: it cannot blur what its own window shows, unless a `<dialog>` of the browser's
+   own lifts it over the page. So does every window in a browser without `backdrop-filter`. `:where` keeps this as weak as the rule above. */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass,
-  .soundPanel,
-  .mpGameConnection .mpConnBanner:not(.mpConn-connected) {
-    /* Balts atspīduma sheen (augšā spilgtāks) virs caurspīdīgās melnās virsmas.
-       Caurspīdīgā virsma pati (sheen + `--glass-bg`) paliek NEATKARĪGI no "Glass"
-       pārslēdzēja — tāpēc blur izslēgšana NENOŅEM caurspīdīgumu, tikai aizmiglojumu. */
-    background:
-      linear-gradient(
-        180deg,
-        rgb(var(--glass-highlight-rgb) / 0.16) 0%,
-        rgb(var(--glass-highlight-rgb) / 0.055) 38%,
-        rgb(var(--glass-highlight-rgb) / 0.015) 100%
-      ),
-      var(--glass-bg);
+  :where(:root[data-glass="on"]) .glass:not(:where(.glass .glass:not(dialog .glass))) {
+    --window-sheen: linear-gradient(180deg, rgb(var(--glass-highlight-rgb) / 0.015), rgb(var(--glass-highlight-rgb) / 0) 180px);
+    background: var(--window-sheen), color-mix(in srgb, var(--window) var(--glass-tint), transparent);
+    box-shadow:
+      0 22px 60px var(--glass-shadow-color),
+      inset 0 1px 0 rgb(var(--glass-highlight-rgb) / var(--glass-highlight-alpha)),
+      inset 0 -1px 0 var(--glass-inset-shadow-color);
+    /* A faint dark halo behind the letters, each of its own colour's need: the most behind the middling bright colours
+       of a theme, less behind white, and none behind the dark words of a bright button. */
+    --halo: oklch(from currentColor 0 0 0 / min((l - 0.4) * 5, 1.9 - l * 1.3));
+    text-shadow: 0 0 3px var(--halo), 0 0 3px var(--halo), 0 0 2px var(--halo);
+    /* What is behind is darkened, not the window: made lighter, which cuts it off at white, and then taken down
+       (GLASS_DIM). The lens has the same steps, and half the blur as its deviation. */
+    --glass-filter: blur(calc(var(--glass-blur) / 2)) saturate(var(--glass-saturate)) brightness(var(--glass-gain)) brightness(var(--glass-light));
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
   }
 
-  /* Aizmiglojums (blur) — vada "Glass" personalizācijas pārslēdzējs. Noklusējums = OFF
-     (nav `data-glass` → bez blur, caurspīdīgā virsma paliek); `data-glass="on"` → blur. */
-  :root[data-glass="on"] .glass,
-  :root[data-glass="on"] .soundPanel,
-  :root[data-glass="on"] .mpGameConnection .mpConnBanner:not(.mpConn-connected) {
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  /* A button has none of its own accord. */
+  :where(:root[data-glass="on"] .glass) button {
+    text-shadow: inherit;
   }
 
-  .glass-strong {
-    background:
-      linear-gradient(
-        180deg,
-        rgb(var(--glass-highlight-rgb) / 0.18) 0%,
-        rgb(var(--glass-highlight-rgb) / 0.065) 38%,
-        rgb(var(--glass-highlight-rgb) / 0.02) 100%
-      ),
-      var(--glass-bg-strong);
-  }
-}
-
-/* Glass over something busy (tiles, other text): the same glass, dark enough that small
-   lines are read. Without the blur what lies behind is sharp, so it is darker. */
-.glass.glass-tinted {
-  background-color: rgb(var(--overlay-rgb) / 0.98);
-}
-
-:root[data-glass="on"] .glass.glass-tinted {
-  background-color: rgb(var(--overlay-rgb) / 0.7);
-}
-
-/* Glass inside glass cannot blur what its own panel shows: there it is nearly solid. */
-:root .glass .glass.glass-tinted {
-  background-color: rgb(var(--overlay-rgb) / 0.98);
-}
-
-/* Šķidrā stikla lēca (`lib/glass/liquidGlass.ts`). Runtime katram elementam uzliek
-   `--lg-filter` (SVG filtrs: blur + laušana + dispersija + piesātinājums, izcepts no
-   rust-glass lēcas matemātikas) un `--lg-rim` (spīdīgā mala un virziena gaisma).
-   `data-glass-fx="lens"` ir tikai Chromium pārlūkos un ne vājos datoros (kvalitāte
-   "Auto"); citur paliek blur recepte augstāk. Kamēr elements vēl nav izcepts, `var()`
-   atkāpjas uz to pašu blur. */
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root[data-glass="on"][data-glass-fx="lens"] :is(.glass, .soundPanel, .mpGameConnection .mpConnBanner:not(.mpConn-connected), .lgKnob) {
-    -webkit-backdrop-filter: var(--lg-filter, blur(var(--glass-blur)) saturate(var(--glass-saturate)));
-    backdrop-filter: var(--lg-filter, blur(var(--glass-blur)) saturate(var(--glass-saturate)));
+  /* Šķidrā stikla lēca (`lib/glass/liquidGlass.ts`). Runtime katram elementam uzliek
+     `--lg-filter` (SVG filtrs: blur + laušana + dispersija + piesātinājums, izcepts no
+     rust-glass lēcas matemātikas) un `--lg-rim` (spīdīgā mala un virziena gaisma).
+     `data-glass-fx="lens"` ir tikai Chromium pārlūkos un ne vājos datoros (kvalitāte
+     "Auto"); citur paliek blur recepte augstāk. Kamēr elements vēl nav izcepts, `var()`
+     atkāpjas uz to pašu blur. */
+  :where(:root[data-glass="on"][data-glass-fx="lens"]) .glass:not(:where(.glass .glass:not(dialog .glass))) {
+    -webkit-backdrop-filter: var(--lg-filter, var(--glass-filter));
+    backdrop-filter: var(--lg-filter, var(--glass-filter));
+    background-image: var(--lg-rim, none), var(--window-sheen);
+    background-size: 100% 100%, auto;
+    background-repeat: no-repeat;
   }
 
-  :root[data-glass-fx="lens"] :is(.glass, .soundPanel, .mpGameConnection .mpConnBanner:not(.mpConn-connected), .lgKnob) {
+  /* The clear lens of a slider's or a switch's knob: its edge and a little light, no tint. */
+  :where(:root[data-glass="on"][data-glass-fx="lens"]) .lgKnob {
+    -webkit-backdrop-filter: var(--lg-filter, none);
+    backdrop-filter: var(--lg-filter, none);
     background-image:
       var(--lg-rim, none),
       linear-gradient(180deg, rgb(var(--glass-highlight-rgb) / 0.06) 0%, rgb(var(--glass-highlight-rgb) / 0) 40%);

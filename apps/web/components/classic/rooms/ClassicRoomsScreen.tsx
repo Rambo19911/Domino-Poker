@@ -174,7 +174,7 @@ function NoticeDialog({ notice, t, onClose }: { readonly notice: Notice; readonl
   // A start refused during an update's countdown is refused for it, whatever else the code could mean.
   const held = notice.kind === "refused" && notice.code === "wrong_state";
   return (
-    <Dialog ariaLabelledBy="classic-notice-title" className="alertDialog classicNotice glass-tinted" onEscape={onClose}>
+    <Dialog ariaLabelledBy="classic-notice-title" className="alertDialog classicNotice" onEscape={onClose}>
       <h2 id="classic-notice-title">{notice.kind === "closed" ? CLASSIC_NAME : t("errTitle")}</h2>
       <p role="alert">{(held ? heldNote : null) ?? noticeWords(notice, t)}</p>
       <div className="dialogActions">

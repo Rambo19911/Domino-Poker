@@ -501,7 +501,7 @@ function MpSoundMenu({ audio, labels: t }: { readonly audio: AudioSettings; read
         {audio.isMuted ? <VolumeOffIcon /> : <VolumeIcon />}
       </IconButton>
       {open ? (
-        <div className="soundPanel">
+        <div className="soundPanel glass">
           <AudioControls audio={audio} labels={t} />
         </div>
       ) : null}

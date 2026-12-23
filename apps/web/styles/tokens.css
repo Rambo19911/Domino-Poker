@@ -208,25 +208,12 @@
   --weight-semibold: 700;
   --weight-bold: 800;
 
-  /* Dark/BLACK-glass tokeni (Fāze 4). Tonis = `--overlay-rgb` (gandrīz-melns), NE
-     `--surface-rgb` (citādi sanāk zaļš stikls). Zema necaurspīdība, lai frosted blur
-     ir REDZAMS; glancējumu dod balts top-highlight + gaiša mala + dziļa ēna.
-     `*-fallback` = necaurspīdīgs variants pārlūkiem bez backdrop-filter (lasāms).
-     `saturate` zems (1.35) — lai zaļais galds nespīd cauri pārāk un nepievelk uz zaļu. */
-  /* Noklusējumi pirms bootstrap; īstās vērtības (tonis, blur, ēna, mala) uzliek stikla
-     iestatījumi kā inline `--glass-*` uz `<html>` (sk. `lib/glass/settings.ts`).
-     `*-fallback` = variants pārlūkiem bez backdrop-filter. */
-  --glass-bg: rgb(var(--overlay-rgb) / 0);
-  --glass-bg-strong: rgb(var(--overlay-rgb) / 0);
-  --glass-bg-fallback: rgb(var(--overlay-rgb) / 0);
-  --glass-bg-strong-fallback: rgb(var(--overlay-rgb) / 0);
+  /* The windows' surface (glass.css): what is the same with Glass off and on. The rest of
+     the glass (tint, blur, edge light, shadow) is the player's settings, which
+     `lib/glass/settings.ts` puts on <html> before the first paint. */
   --glass-border: rgb(var(--text-primary-rgb) / 0.22);
-  --glass-border-strong: rgb(var(--text-primary-rgb) / 0.28);
   --glass-highlight-rgb: 255 255 255;
-  --glass-shadow-color: rgb(0 0 0 / 0.48);
   --glass-inset-shadow-color: rgb(0 0 0 / 0.34);
-  --glass-blur: 40px;
-  --glass-saturate: 1.5;
   --modal-scrim: rgb(0 0 0 / 0.30);
 }
 

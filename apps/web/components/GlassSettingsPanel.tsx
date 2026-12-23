@@ -144,7 +144,8 @@ export function GlassSettingsPanel({
       <button
         className="glassResetButton"
         type="button"
-        onClick={() => commit(DEFAULT_GLASS_SETTINGS)}
+        disabled={!s.enabled}
+        onClick={() => commit({ ...DEFAULT_GLASS_SETTINGS, enabled: true })}
       >
         {t.glassResetLabel}
       </button>

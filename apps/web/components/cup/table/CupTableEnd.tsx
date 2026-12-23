@@ -49,7 +49,7 @@ export function CupTableEnd({
 }) {
   const cancelled = ending.kind === "cancelled";
   return (
-    <Dialog ariaLabelledBy="cup-table-end-title" className="alertDialog summaryDialog cupTableEnd glass-tinted" onEscape={onBack}>
+    <Dialog ariaLabelledBy="cup-table-end-title" className="alertDialog summaryDialog cupTableEnd" onEscape={onBack}>
       {cancelled ? (
         <>
           <h2 id="cup-table-end-title">{t("ttCancelledTitle")}</h2>

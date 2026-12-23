@@ -199,6 +199,13 @@
   gap: 8px;
 }
 
+/* In a game, and only while there is something to say: a small window with the words. */
+.mpGameConnection .mpConnBanner.glass {
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-md);
+}
+
 .mpConnDot {
   width: 11px;
   height: 11px;
@@ -249,7 +256,7 @@
   padding: 36px 56px;
   border-radius: 18px;
   color: var(--white);
-  /* On glass (`glass` class): the table shows through, the shadow keeps the text off it when Glass is off. */
+  /* Keeps the text off the table where it shows through (Glass on). */
   text-shadow: 0 1px 3px rgb(var(--shadow-rgb) / 0.7);
 }
 

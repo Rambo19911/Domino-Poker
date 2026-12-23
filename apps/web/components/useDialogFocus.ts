@@ -12,6 +12,11 @@ const focusableSelector = [
   '[tabindex]:not([tabindex="-1"])'
 ].join(",");
 
+/** The dialogs on the page, the last to come at the end. */
+const open: HTMLElement[] = [];
+/** Only the one on top answers the keys: one under it would take the focus back to itself. One that is on its way out no longer counts. */
+const isOnTop = (dialog: HTMLElement): boolean => open.filter((each) => !each.inert).at(-1) === dialog;
+
 export function useDialogFocus<T extends HTMLElement>(
   onEscape?: () => void
 ): RefObject<T | null> {
@@ -32,6 +37,8 @@ export function useDialogFocus<T extends HTMLElement>(
     initialFocus.focus({ preventScroll: true });
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (!isOnTop(dialog)) return;
+
       // Ligzdots native `<dialog open>` (Domino Slots Rules/Auto Spin lieto `showModal()`)
       // jau pats slazdo fokusu un apstrādā Escape. Šis klausītājs ir uz `document`
       // CAPTURE fāzē, tāpēc bez šī vārta tas nostrādātu PIRMS iekšējā dialoga un
@@ -52,8 +59,10 @@ export function useDialogFocus<T extends HTMLElement>(
       escapeHandler();
     };
 
+    open.push(dialog);
     document.addEventListener("keydown", handleKeyDown, true);
     return () => {
+      open.splice(open.indexOf(dialog), 1);
       document.removeEventListener("keydown", handleKeyDown, true);
       if (!isFocusTaken(dialog) && previousFocus?.isConnected) {
         previousFocus.focus({ preventScroll: true });

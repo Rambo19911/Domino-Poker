@@ -50,7 +50,7 @@ export function ClassicTutorial({
   return (
     <Presence open={hint !== null}>
       {hint === null ? null : (
-        <Hint key={hint} hint={hint} place={at.hint[hintPlace(scene)]} lang={intlLocale(locale)} words={hintWords(hint, t, scene)} skip={t("skip")} onSkip={onSkip} />
+        <Hint key={hint} hint={hint} place={at.hint[hintPlace(scene)]} phone={at.roundNo !== null} lang={intlLocale(locale)} words={hintWords(hint, t, scene)} skip={t("skip")} onSkip={onSkip} />
       )}
     </Presence>
   );
@@ -72,6 +72,7 @@ function useSettled(hint: HintId | null): HintId | null {
 function Hint({
   hint,
   place,
+  phone,
   lang,
   words,
   skip,
@@ -79,6 +80,8 @@ function Hint({
 }: {
   readonly hint: HintId;
   readonly place: Rect;
+  /** There the whole hint is one bubble; on a computer the words are, with the button beside them. */
+  readonly phone: boolean;
   readonly lang: string;
   readonly words: string;
   readonly skip: string;
@@ -86,8 +89,8 @@ function Hint({
 }) {
   const status = useContext(PresenceContext);
   return (
-    <div className="classicHint" data-hint={hint} data-status={status} lang={lang} style={{ left: place.x, top: place.y, width: place.w, maxHeight: place.h }}>
-      <p className="classicHintText">{words}</p>
+    <div className={`classicHint${phone ? " glass" : ""}`} data-hint={hint} data-status={status} lang={lang} style={{ left: place.x, top: place.y, width: place.w, maxHeight: place.h }}>
+      <p className={`classicHintText${phone ? "" : " glass"}`}>{words}</p>
       <button type="button" className="classicHintSkip" onClick={onSkip}>
         {skip}
       </button>

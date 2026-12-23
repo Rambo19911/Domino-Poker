@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { THEME_SLUGS } from "../../packages/shared/src/store-catalog";
+import { readings } from "./readable";
 import { openRoomTable, type RoomMoment } from "./room-table";
 
 // The winner of a match, shown over a real table before the result, on the page that ends a match at a
@@ -115,46 +116,11 @@ test("the points lost can be read on the results' ground in every theme", async 
   for (const contrast of contrasts) expect(contrast).toBeGreaterThanOrEqual(4.5);
 });
 
-/** The contrast of each line of the results with all that is behind it, but for its darkest or lightest 5 %. */
-async function readable(page: Page, lines: string): Promise<number[]> {
-  const words = await page.locator(lines).evaluateAll((all) =>
-    all.map((line) => {
-      const range = document.createRange();
-      range.selectNodeContents(line);
-      const { x, y, width, height } = range.getBoundingClientRect();
-      return { x, y, width, height, color: getComputedStyle(line).color };
-    })
-  );
-  await page.addStyleTag({ content: `${lines} { color: transparent !important }` });
-  const picture = (await page.screenshot()).toString("base64");
-  return page.evaluate(
-    async ([all, png]) => {
-      const image = new Image();
-      image.src = `data:image/png;base64,${png}`;
-      await image.decode();
-      const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
-      const pen = canvas.getContext("2d")!;
-      pen.drawImage(image, 0, 0);
-      const light = (...rgb: number[]): number => {
-        const [r, g, b] = rgb.map((part) => (part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4)) as [number, number, number];
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      };
-      return all.map(({ x, y, width, height, color }) => {
-        const own = light(...color.match(/[\d.]+/gu)!.slice(0, 3).map(Number));
-        const ground = pen.getImageData(x, y, width, height).data;
-        const found = Array.from({ length: ground.length / 4 }, (_, nth) => light(ground[nth * 4]!, ground[nth * 4 + 1]!, ground[nth * 4 + 2]!)).map((other) => (Math.max(own, other) + 0.05) / (Math.min(own, other) + 0.05));
-        return found.sort((a, b) => a - b)[Math.floor(found.length * 0.05)]!;
-      });
-    },
-    [words, picture] as const
-  );
-}
-
 for (const size of [SIZES[1], SIZES[3], SIZES[4]]) {
   for (const glass of ["on", "off"] as const) {
     test(`a room's result is read over the tiles of the table (${size.width}px, glass ${glass})`, async ({ page }) => {
       await page.setViewportSize(size);
-      if (glass === "off") await page.addInitScript(() => localStorage.setItem("domino-poker-glass-v2", JSON.stringify({ enabled: false })));
+      await page.addInitScript((enabled) => localStorage.setItem("domino-poker-glass-v2", JSON.stringify({ enabled })), glass === "on");
       const last: RoomMoment = { done: 3, hand: [[6, 1], [3, 2], [5, 4], [0, 0]], trick: [[6, 5], [6, 4], [6, 3]] };
       const table = await openRoomTable(page, last);
       table.show({ ...last, trick: [[6, 5], [6, 4], [6, 3], [6, 2]], taker: 3 });
@@ -162,7 +128,9 @@ for (const size of [SIZES[1], SIZES[3], SIZES[4]]) {
       await expect(page.locator(".finalScores")).toBeVisible({ timeout: 10_000 });
       await expect(page.locator(".victory")).toHaveCount(0);
       await page.waitForTimeout(500);
-      expect(Math.min(...(await readable(page, ".summaryDialog :is(dt, dd)")))).toBeGreaterThanOrEqual(4.5);
+      const lines = await readings(page, page.locator(".summaryDialog :is(dt, dd, dt *, dd *)"));
+      expect(lines.length).toBeGreaterThanOrEqual(8);
+      expect(Math.min(...lines.map(({ contrast }) => contrast))).toBeGreaterThanOrEqual(4.5);
     });
   }
 }

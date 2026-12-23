@@ -15,7 +15,7 @@ import { useAuthUser, type UseAuthUser } from "../lib/auth/useAuthUser";
 import { CupTableScreen } from "./cup/table/CupTableScreen";
 import { createBrowserConnection } from "../lib/live/browserConnection";
 import { LiveConnectionProvider, useLiveConnection } from "../lib/live/LiveConnection";
-import { applyGlassCss, glassCss, readGlassSettings } from "../lib/glass/settings";
+import { startGlassSettings } from "../lib/glass/settings";
 import { startLiquidGlass } from "../lib/glass/liquidGlass";
 import { apiSpStart } from "../lib/sp/spReward";
 import type { AppStrings } from "../lib/i18n";
@@ -114,10 +114,10 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const [openWhatsNew, setOpenWhatsNew] = useState<(() => void) | null>(null);
   const offerWhatsNew = useCallback<OfferWhatsNew>((open) => setOpenWhatsNew(() => open), []);
 
-  // Šķidrais stikls: pielieto iestatījumus (arī vecā "Dark glass" migrāciju) un palaiž
-  // lēcas runtime, kas lauž fonu zem VISIEM stikla elementiem (sk. `lib/glass/`).
+  // Logu stikls: pielieto spēlētāja iestatījumus (arī no vecajām izvēlēm) un, ja stikls
+  // ir ieslēgts, palaiž lēcas runtime, kas lauž fonu zem visiem logiem (sk. `lib/glass/`).
   useEffect(() => {
-    applyGlassCss(glassCss(readGlassSettings()));
+    startGlassSettings();
     return startLiquidGlass();
   }, []);
 

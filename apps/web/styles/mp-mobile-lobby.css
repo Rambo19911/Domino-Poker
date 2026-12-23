@@ -152,11 +152,10 @@
   border: 2px solid rgb(var(--primary-rgb) / 0.5);
   border-right: 0;
   border-radius: 30px 0 0 30px;
-  background: rgb(var(--surface-floating-rgb) / 0.92);
   color: var(--text-primary);
   z-index: var(--z-floating);
 }
-/* FAB ir black-glass (`.glass`), bet PATUR savu zelta malu — primārās darbības
+/* FAB ir uz logu virsmas (`.glass`), bet PATUR savu zelta malu — primārās darbības
    (čats) afordance identitāte. Mērena ēna (NE dialoga mēroga). */
 .mplChatFab.glass {
   border: 2px solid rgb(var(--primary-rgb) / 0.5);
@@ -185,10 +184,6 @@
   display: flex;
   flex-direction: column;
   padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
-  /* Pilnekrāna čata sheet paliek NECAURSPĪDĪGS (lasīšanas virsma, ne glass chrome;
-     pilnekrāna backdrop-filter = augstākais mobilo FPS risks). Tonis tokenizēts, lai
-     sekotu tēmai. */
-  background: rgb(var(--overlay-rgb) / 0.98);
   z-index: var(--z-sheet);
 }
 .mplChatHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex: 0 0 auto; }

@@ -87,9 +87,10 @@ async function shoot(page: Page, name: string, { width }: Size): Promise<void> {
   await page.screenshot({ path: `${shots}/${name}-${width}.png` });
 }
 
-/** What reaches past the sides of the window, or cannot be brought to view in it. */
+/** What reaches past the sides of the window, or cannot be brought to view in it, once it stands: as it comes in, it is moved down a little. */
 const cutOff = (window: Locator): Promise<string[]> =>
-  window.evaluate((element) => {
+  window.evaluate(async (element) => {
+    await Promise.all(element.getAnimations().map((animation) => animation.finished));
     const edge = element.getBoundingClientRect();
     const lost = element.scrollWidth > element.clientWidth ? ["the window scrolls sideways"] : [];
     if (edge.top < 0 || edge.left < 0 || edge.right > innerWidth || edge.bottom > innerHeight) lost.push("the window");

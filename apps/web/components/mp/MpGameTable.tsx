@@ -100,7 +100,7 @@ export function MpGameTable({
       </PlayerWindows>
 
       <div className="mpGameConnection">
-        <ConnectionBanner status={view.connection} labels={t} />
+        <ConnectionBanner status={view.connection} floating labels={t} />
       </div>
 
       <Presence open={showRulesDialog}>
@@ -147,7 +147,7 @@ function MpGameEndDialog({
       : [...table.seats];
   const winner = table.seats.find((seat) => seat.gameSeatIndex === table.winnerSeatIndex);
   return (
-    <Dialog ariaLabelledBy="mp-game-end-title" className="alertDialog summaryDialog glass-tinted" onEscape={onClose}>
+    <Dialog ariaLabelledBy="mp-game-end-title" className="alertDialog summaryDialog" onEscape={onClose}>
       <h2 id="mp-game-end-title">{t.gameOver}</h2>
       <div className="winnerBanner">
         {t.winner}: {winner ? seatLabel(winner.displayId, winner.isAI, winner.gameSeatIndex, t) : ""}
