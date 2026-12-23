@@ -85,7 +85,8 @@ const BIDDER: OpponentProfile = { ...DEFAULT_PROFILE, bidSigma: 0.8 };
 const FIRST_BIDDER: OpponentProfile = { ...BIDDER, bidBias: -1 };
 // Now and then somebody bids what no hand explains. Then the other bids still tell the deals apart.
 const ODD_BID = 0.02;
-const DEALS = 2000;
+// Many, for a rare set of bids leaves only one deal in ten that counts; they take some 20 ms.
+const DEALS = 16_000;
 
 // The unseen tiles, dealt as the rules and the play so far allow, and the more often the better the
 // hands fit what was bid on them: who bid 4 holds trumps. Dealt once and then drawn from.
