@@ -129,6 +129,7 @@ export const lt = {
   arenaOpen: "Atidaryti",
 
   skip: "Praleisti",
+  finalist: "Finalininkas",
 
   labAll: "Visi",
   labBids: "Jūsų deklaracijos",

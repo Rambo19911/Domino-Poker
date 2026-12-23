@@ -2,6 +2,7 @@ import { canPlayTile, getStandings, isTrump, tileKey, trumpPriority } from "@dom
 import type { DominoTile, GameState, Player, RevealedTile } from "@domino-poker/core";
 import { publicLoadoutSchema, type PublicLoadout, type RankBadgeId, type RoomSeatView, type RoomView, type TitleId } from "@domino-poker/shared";
 
+import type { VictoryWinner } from "../victory/winner";
 import type { GameSnapshot } from "./clientView";
 
 /**
@@ -119,6 +120,8 @@ export interface MpGameTableView {
   readonly revealed?: readonly RevealedTile[] | undefined;
   /** The viewer's own charged tile (Lightning). */
   readonly chargedTile?: DominoTile | undefined;
+  /** Who is shown as the match ends, where the table's own server says it (a cup's); null: nobody. Missing: who sits in `winnerSeatIndex`. */
+  readonly victor?: VictoryWinner | null;
 }
 
 /** Pārvērš spēles sēdvietas indeksu vizuālā pozīcijā ar skatītāju apakšā. */

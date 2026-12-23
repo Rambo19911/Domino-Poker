@@ -169,6 +169,11 @@ export function nextTableWaits(state: TableState): boolean {
   return state.shown === "seat" && state.ended !== null && state.seat !== null && state.seat.message.result === undefined;
 }
 
+/** The next table is played already, behind the result: nothing may hold the player up any more. */
+export function nextTablePlays(state: TableState): boolean {
+  return nextTableWaits(state) && state.seat?.message.view.moment.kind !== "countdown";
+}
+
 function leave(state: TableState): TableState {
   if (state.shown === "seat" && state.ended !== null) {
     return { ...state, ended: null, shown: nextTableWaits(state) ? "seat" : null };

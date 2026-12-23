@@ -129,6 +129,7 @@ export const et = {
   arenaOpen: "Ava",
 
   skip: "Jäta vahele",
+  finalist: "Finalist",
 
   labAll: "Kõik",
   labBids: "Sinu pakkumised",

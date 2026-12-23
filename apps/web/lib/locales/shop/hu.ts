@@ -129,6 +129,7 @@ export const hu = {
   arenaOpen: "Megnyitás",
 
   skip: "Kihagyás",
+  finalist: "Döntős",
 
   labAll: "Összes",
   labBids: "Bemondásaid",

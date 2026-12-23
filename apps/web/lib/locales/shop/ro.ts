@@ -129,6 +129,7 @@ export const ro = {
   arenaOpen: "Deschide",
 
   skip: "Omite",
+  finalist: "Finalist",
 
   labAll: "Toate",
   labBids: "Anunțurile tale",

@@ -76,7 +76,8 @@ const NAME_ID = "victory-name";
  * The winner of a match over the whole table, for a few seconds: it goes on by itself,
  * or at once by a click anywhere, Escape or Enter. `onEnd`: what comes after it may be shown.
  */
-export function VictoryOverlay({ fx, title, winner, skip, onEnd }: Omit<SceneProps, "titleId" | "nameId"> & { readonly skip: string; readonly onEnd: () => void }) {
+export function VictoryOverlay({ fx: worn, title: usual, winner, skip, onEnd }: Omit<SceneProps, "titleId" | "nameId"> & { readonly skip: string; readonly onEnd: () => void }) {
+  const { fx, title } = winner.honour ?? { fx: worn, title: usual };
   const overlay = useRef<HTMLDivElement | null>(null);
   const isLeaving = useContext(PresenceContext) === "closing";
   const end = useRef(onEnd);

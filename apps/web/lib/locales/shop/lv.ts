@@ -129,6 +129,7 @@ export const lv = {
   arenaOpen: "Atvērt",
 
   skip: "Izlaist",
+  finalist: "Finālists",
 
   labAll: "Visas",
   labBids: "Tavi solījumi",

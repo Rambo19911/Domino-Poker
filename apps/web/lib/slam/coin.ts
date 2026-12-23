@@ -1,5 +1,6 @@
 import { COIN_BACK_PICTURE, COIN_PICTURE } from "../store/shopArt";
 import type { Particle, Pen } from "./particles";
+import { loadPicture } from "./picture";
 
 /** A gold coin that turns in the air. Its turn is drawn once, into 32 pictures: the rim shows as it turns, and the light passes over the face. */
 
@@ -21,18 +22,11 @@ let loading: Promise<void> | undefined;
 
 /** Asked for before the coins are: until their pictures have come there is nothing to see of them. */
 export function loadCoins(): Promise<void> {
-  return (loading ??= Promise.all([load(COIN_PICTURE), load(COIN_BACK_PICTURE)]).then(
+  return (loading ??= Promise.all([loadPicture(COIN_PICTURE), loadPicture(COIN_BACK_PICTURE)]).then(
     ([front, back]) => void (pictures = turning(front, back)),
     // Another match may have better luck.
     () => void (loading = undefined)
   ));
-}
-
-async function load(src: string): Promise<HTMLImageElement> {
-  const image = new Image();
-  image.src = src;
-  await image.decode();
-  return image;
 }
 
 function turning(front: HTMLImageElement, back: HTMLImageElement): HTMLCanvasElement | null {

@@ -129,6 +129,7 @@ export const fi = {
   arenaOpen: "Avaa",
 
   skip: "Ohita",
+  finalist: "Finalisti",
 
   labAll: "Kaikki",
   labBids: "Huutosi",

@@ -129,6 +129,7 @@ export const da = {
   arenaOpen: "Åbn",
 
   skip: "Spring over",
+  finalist: "Finalist",
 
   labAll: "Alle",
   labBids: "Dine meldinger",

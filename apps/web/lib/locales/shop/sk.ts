@@ -129,6 +129,7 @@ export const sk = {
   arenaOpen: "Otvoriť",
 
   skip: "Preskočiť",
+  finalist: "Finalista",
 
   labAll: "Všetky",
   labBids: "Vaše hlášky",

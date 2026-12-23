@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { coinRain } from "../../lib/victory/effects/coinRain";
 import { fireworks } from "../../lib/victory/effects/fireworks";
+import { championLaurel, finalistLaurel } from "../../lib/victory/effects/laurel";
 import { plain } from "../../lib/victory/effects/plain";
 import type { VictoryFx } from "../../lib/victory/effects/victoryFx";
 import { VictoryShow } from "../../lib/victory/show";
@@ -12,6 +13,13 @@ import { holdClock, stubPen } from "../slam/table";
 /** What each celebration draws, with a clock and a screen that are the test's. */
 
 vi.mock("../../lib/slam/coin", () => ({ loadCoins: async () => undefined, drawCoin: (pen: CanvasRenderingContext2D) => pen.drawImage(null as never, 0, 0) }));
+
+vi.mock("../../lib/victory/effects/laurelArt", () => ({
+  LEAF_KINDS: 4,
+  loadLaurel: async () => undefined,
+  drawLeaf: (pen: CanvasRenderingContext2D) => pen.drawImage(null as never, 0, 0),
+  drawWreath: (pen: CanvasRenderingContext2D) => pen.drawImage(null as never, 0, 0)
+}));
 
 const COMPUTER = { width: 1920, height: 1080 };
 const PHONE = { width: 390, height: 844 };
@@ -51,9 +59,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe.each([coinRain, fireworks, plain])("$id", (fx) => {
-  it("is over in three seconds, with something in the air until close to its end", () => {
-    expect(fx.ms).toBeLessThanOrEqual(3000);
+describe.each([
+  { fx: coinRain, atMost: 3000 },
+  { fx: fireworks, atMost: 3000 },
+  { fx: plain, atMost: 3000 },
+  { fx: finalistLaurel, atMost: 4000 },
+  { fx: championLaurel, atMost: 5000 }
+])("$fx.id", ({ fx, atMost }) => {
+  it("is over in time, with something in the air until close to its end", () => {
+    expect(fx.ms).toBeLessThanOrEqual(atMost);
     const seen = watch(stage(COMPUTER, fx), fx.ms);
     expect(seen.slice(0, Math.floor((fx.ms * 0.85) / FRAME)).filter(({ drawn }) => drawn === 0).length).toBeLessThan(3);
   });

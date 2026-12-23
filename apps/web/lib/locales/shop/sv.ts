@@ -129,6 +129,7 @@ export const sv = {
   arenaOpen: "Öppna",
 
   skip: "Hoppa över",
+  finalist: "Finalist",
 
   labAll: "Alla",
   labBids: "Dina bud",

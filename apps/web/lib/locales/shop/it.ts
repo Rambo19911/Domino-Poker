@@ -129,6 +129,7 @@ export const it = {
   arenaOpen: "Apri",
 
   skip: "Salta",
+  finalist: "Finalista",
 
   labAll: "Tutte",
   labBids: "Le tue dichiarazioni",

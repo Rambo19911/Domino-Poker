@@ -129,6 +129,7 @@ export const cs = {
   arenaOpen: "Otevřít",
 
   skip: "Přeskočit",
+  finalist: "Finalista",
 
   labAll: "Vše",
   labBids: "Vaše sázky",

@@ -128,6 +128,7 @@ export const en = {
   arenaOpen: "Open",
 
   skip: "Skip",
+  finalist: "Finalist",
 
   labAll: "All",
   labBids: "Your bids",

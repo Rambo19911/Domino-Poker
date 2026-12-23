@@ -129,6 +129,7 @@ export const pl = {
   arenaOpen: "Otwórz",
 
   skip: "Pomiń",
+  finalist: "Finalista",
 
   labAll: "Wszystkie",
   labBids: "Twoje deklaracje",

@@ -129,6 +129,7 @@ export const uk = {
   arenaOpen: "Відкрити",
 
   skip: "Пропустити",
+  finalist: "Фіналіст",
 
   labAll: "Усі",
   labBids: "Ваші заявки",

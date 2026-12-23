@@ -11,6 +11,9 @@ const ROOT = "/assets/shop";
 /** The still coin beside a price, and the front of one that falls. */
 export const COIN_PICTURE = `${ROOT}/victory/coin.webp`;
 export const COIN_BACK_PICTURE = `${ROOT}/victory/coinback.webp`;
+/** What a cup's final ends with. It is no item, and nobody can wear it. */
+export const LAUREL_PICTURE = `${ROOT}/victory/wreath.webp`;
+export const LAUREL_LEAF_PICTURES = [1, 2, 3, 4].map((nth) => `${ROOT}/victory/leaf${nth}.webp`);
 
 export interface FrameArt {
   /** Diameter of the opening, as a part of the picture's width. */

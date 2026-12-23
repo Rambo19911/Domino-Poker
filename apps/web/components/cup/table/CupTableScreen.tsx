@@ -7,9 +7,10 @@ import { cupFormat, type CupFormat } from "../../../lib/cup/format";
 import type { CupModel } from "../../../lib/cup/model";
 import { ownTable } from "../../../lib/cup/ownTable";
 import { stageName } from "../../../lib/cup/stageText";
+import { cupVictory, finalHonour } from "../../../lib/cup/table/cupVictory";
 import { fateAt, matchOutcome, rankingRows, type MatchOutcome } from "../../../lib/cup/table/matchOutcome";
 import { minutesToNextStage, tableCup, type TableScreen } from "../../../lib/cup/table/tableScreen";
-import { nextTableWaits, tableName, unreadLines, type HeldTable, type TableMessage } from "../../../lib/cup/table/tableState";
+import { nextTablePlays, nextTableWaits, tableName, unreadLines, type HeldTable, type TableMessage } from "../../../lib/cup/table/tableState";
 import { cupTableView } from "../../../lib/cup/table/tableView";
 import { chatProblemText, turnProblemText } from "../../../lib/cup/table/tableWords";
 import type { CupTableApi } from "../../../lib/cup/table/useCupTable";
@@ -18,7 +19,9 @@ import type { UseCup } from "../../../lib/cup/useCup";
 import type { AppStrings, Locale } from "../../../lib/i18n";
 import { useIsPhonePortrait } from "../../../lib/mobileStage";
 import { TileDown } from "../../../lib/slam/useLanding";
+import { tableEffects } from "../../../lib/tableEffects";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
+import { loadLaurel } from "../../../lib/victory/effects/laurelArt";
 import { Dialog } from "../../Dialog";
 import { ChatIcon } from "../../ui/ChatIcon";
 import { RulesDialog } from "../../RulesDialog";
@@ -113,18 +116,28 @@ function ShownTable({
   const live = cupApi.live;
   const stageRow = model?.stages[view.stage];
   const shownName = t("ttTableName", { stage: stageRow === undefined ? "" : stageName(stageRow.stage, t), table: view.tableNo });
+  const isFinal = stageRow?.stage.rule === "final";
+  useEffect(() => {
+    if (isFinal && tableEffects.on()) void loadLaurel();
+  }, [isFinal]);
   const played = screen.ending === null && !screen.restoring && held.closedAt === null;
-  const table = cupTableView(held.message, {
-    words: { bot: t("botLabel"), autopilot: t("ttSeatAutopilot") },
-    moving: api.state.moving,
-    offset: held.offset,
-    here: !played ? "gone" : api.link === "open" ? "live" : "offline"
-  });
+  const table = {
+    ...cupTableView(held.message, {
+      words: { bot: t("botLabel"), autopilot: t("ttSeatAutopilot") },
+      moving: api.state.moving,
+      offset: held.offset,
+      here: !played ? "gone" : api.link === "open" ? "live" : "offline"
+    }),
+    victor:
+      screen.ending?.kind === "result" && !nextTablePlays(api.state)
+        ? cupVictory(screen.ending.result, view.seats, viewerId, isFinal ? (place) => finalHonour(place, t, labels.localeCode) : null)
+        : null
+  };
 
   const outcome = screen.ending?.kind === "result" && model !== null ? outcomeOf(screen.ending.result, held, model, live, viewerId) : null;
   const prizes = model === null ? null : prizesOf(model);
   const rows =
-    screen.ending?.kind === "result" ? rankingRows(screen.ending.result, view.seats, t("botLabel"), viewerId, stageRow?.stage.rule === "final" ? prizes : null) : [];
+    screen.ending?.kind === "result" ? rankingRows(screen.ending.result, view.seats, t("botLabel"), viewerId, isFinal ? prizes : null) : [];
   const winnerName = rows.find((row) => row.place === 1)?.name ?? null;
 
   const askLeave = (): void => {
@@ -228,6 +241,7 @@ function ShownTable({
         live={api.link === "open"}
         errorToast={screen.turnProblem === null ? null : turnProblemText(screen.turnProblem, t)}
         stageOverlay={overlay}
+        showsWinner
         infoPanelBelow={phone ? undefined : <div className="cupTableChatDock">{chat}</div>}
         tableLogo={CUP_EMBLEM_SRC}
         onSubmitBid={api.bid}

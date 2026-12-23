@@ -7,6 +7,7 @@ import type { AppStrings } from "../i18n";
 import type { MpGameTableView } from "../mp/gameTableView";
 import { seatLabel } from "../mp/seatLabel";
 import type { SeatFaces, SeatLooks } from "../seatLooks";
+import type { VictoryFx } from "./effects/victoryFx";
 
 /** Who has won a match, as every table shows them. */
 export interface VictoryWinner {
@@ -14,6 +15,15 @@ export interface VictoryWinner {
   /** Null: a bot without a face. */
   readonly avatarSrc: string | null;
   readonly loadout: PublicLoadout | undefined;
+  /** Missing: they are the match's winner, in the effect they wear. */
+  readonly honour?: Honour;
+}
+
+/** What is given only where it is earned, in place of what is worn: no loadout can ask for it. */
+export interface Honour {
+  readonly fx: VictoryFx;
+  /** What the one who has it is called. */
+  readonly title: string;
 }
 
 /** A person always has a picture: a guest the one every guest has. */
@@ -27,7 +37,8 @@ export function spWinner(game: GameState, faces: SeatFaces, looks: SeatLooks): V
   return { name: winner.name, avatarSrc: faceOf(faces[seat] ?? null, winner.isAI), loadout: looks[seat] };
 }
 
-export function roomWinner({ seats, winnerSeatIndex }: MpGameTableView, labels: AppStrings): VictoryWinner | null {
+export function roomWinner({ victor, seats, winnerSeatIndex }: MpGameTableView, labels: AppStrings): VictoryWinner | null {
+  if (victor !== undefined) return victor;
   const seat = seats.find(({ gameSeatIndex }) => gameSeatIndex === winnerSeatIndex);
   if (seat === undefined) return null;
   return { name: seatLabel(seat.displayId, seat.isAI, seat.gameSeatIndex, labels), avatarSrc: faceOf(seat.avatar === undefined ? null : avatarUrl(seat.avatar), seat.isAI), loadout: seat.loadout };

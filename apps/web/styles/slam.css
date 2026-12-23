@@ -362,6 +362,11 @@
   text-align: center;
 }
 
+/* Under the wreath, which reaches out 218 of these units below the avatar's middle. */
+.victory[data-effect^="laurel"] .victoryWords {
+  top: calc(44% + 226 * var(--u));
+}
+
 /* What falls behind the words does not outshine them. */
 .victoryWords::before {
   content: "";

@@ -129,6 +129,7 @@ export const es = {
   arenaOpen: "Abrir",
 
   skip: "Omitir",
+  finalist: "Finalista",
 
   labAll: "Todas",
   labBids: "Tus anuncios",

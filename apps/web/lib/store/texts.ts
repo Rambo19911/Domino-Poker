@@ -60,6 +60,11 @@ export function skipText(localeCode: string): string {
   return shopTexts(isLocale(localeCode) ? localeCode : defaultLocale)("skip");
 }
 
+/** What one who played in a cup's final and did not win it is called there. */
+export function finalistText(localeCode: string): string {
+  return shopTexts(isLocale(localeCode) ? localeCode : defaultLocale)("finalist");
+}
+
 /** The month each season begins in, from 0. */
 const SEASON_BEGINS: Readonly<Record<SeasonId, number>> = { winter: 11, spring: 2, summer: 5, autumn: 8 };
 

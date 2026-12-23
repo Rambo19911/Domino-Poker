@@ -4,6 +4,9 @@ import type { PublicLoadout } from "@domino-poker/shared";
 import { useState } from "react";
 
 import { MpGameTable } from "../../../components/mp/MpGameTable";
+import { avatarUrl } from "../../../lib/auth/avatarUrl";
+import { finalHonour } from "../../../lib/cup/table/cupVictory";
+import { cupTexts } from "../../../lib/cup/texts";
 import { getAppStrings, type Locale } from "../../../lib/i18n";
 import { initialClientView } from "../../../lib/mp/clientView";
 import type { MpGameTableView } from "../../../lib/mp/gameTableView";
@@ -16,7 +19,16 @@ const WINNER = 2;
 const NO_HINT = { recommendedTileKey: null, recommendedDeclaredNumber: undefined, useHint: async () => undefined, hintsRemaining: 0, hintEnabled: false, hintComputing: false };
 const noop = (): void => undefined;
 
-export function VictoryTable({ locale, name, isBot, look }: { readonly locale: Locale; readonly name: string; readonly isBot: boolean; readonly look: PublicLoadout }) {
+interface Asked {
+  readonly locale: Locale;
+  readonly name: string;
+  readonly isBot: boolean;
+  /** The place in a cup's final; null: it is the match of a room. */
+  readonly finalPlace: number | null;
+  readonly look: PublicLoadout;
+}
+
+export function VictoryTable({ locale, name, isBot, finalPlace, look }: Asked) {
   const audio = useAudioSettings();
   const [ended, setEnded] = useState(false);
   const before = tableOf(LAST, { down: ended ? 4 : 3, over: true, answered: false });
@@ -25,7 +37,8 @@ export function VictoryTable({ locale, name, isBot, look }: { readonly locale: L
     phase: ended ? "gameEnd" : "playing",
     currentRound: 7,
     seats: before.seats.map((seat) => (seat.gameSeatIndex === WINNER ? { ...seat, displayId: isBot ? undefined : name, avatar: isBot ? undefined : seat.avatar, isAI: isBot, loadout: look } : seat)),
-    ...(ended ? { winnerSeatIndex: WINNER, standingsSeatOrder: [2, 3, 1, 0] } : {})
+    ...(ended ? { winnerSeatIndex: WINNER, standingsSeatOrder: [2, 3, 1, 0] } : {}),
+    ...(ended && finalPlace !== null ? { victor: { name, avatarSrc: avatarUrl("avatar-03"), loadout: look, honour: finalHonour(finalPlace, cupTexts(locale), locale) } } : {})
   };
   return (
     <>

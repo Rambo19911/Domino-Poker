@@ -129,6 +129,7 @@ export const nl = {
   arenaOpen: "Openen",
 
   skip: "Overslaan",
+  finalist: "Finalist",
 
   labAll: "Alles",
   labBids: "Je biedingen",

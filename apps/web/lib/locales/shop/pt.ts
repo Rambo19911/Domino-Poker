@@ -129,6 +129,7 @@ export const pt = {
   arenaOpen: "Abrir",
 
   skip: "Saltar",
+  finalist: "Finalista",
 
   labAll: "Todas",
   labBids: "As tuas apostas",
