@@ -932,6 +932,17 @@ test.describe("the vault", () => {
             }).map((each) => each.className);
           });
           expect(over.filter((name) => size.width > 480 || name !== "vaultPick")).toEqual(["shopPanel"]);
+          if (set === "doubles") {
+            // The next level is asked about in its place, so that both answers are in sight; it is there again after a no.
+            await expect(offer).toHaveClass(/shopBuy/u);
+            await expect(offer).toBeEnabled();
+            await offer.click();
+            const cancel = panel(dialog).locator(".shopCancel");
+            await expect(cancel).toBeInViewport({ ratio: 1 });
+            expect(await panel(dialog).evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
+            await cancel.click();
+            await expect(news).toBeInViewport({ ratio: 1 });
+          }
           await expect(dialog.locator(".vaultSet[data-done]")).toHaveCount(set === "all" ? 3 : 1);
           await expect(dialog.locator(".vaultTrophy")).toHaveCount(set === "all" ? 1 : 0);
           await expect(dialog.locator(".vaultPick .trumpSpark")).toHaveCount(set === "doubles" ? 0 : 8);

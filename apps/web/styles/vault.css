@@ -84,12 +84,13 @@
   line-height: 18px;
 }
 
-.vaultNews:empty {
+/* It steps aside while the next purchase is asked about: a low window has no room for both. */
+.vaultNews:is(:empty, :has(~ .shopItemButtons > .shopCancel)) {
   display: none;
 }
 
 /* The button stays at the panel's foot. */
-.vaultNews:empty + * {
+.vaultNews:is(:empty, :has(~ .shopItemButtons > .shopCancel)) + * {
   margin-top: auto;
 }
 

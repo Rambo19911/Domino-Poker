@@ -54,12 +54,12 @@ export function ItemOffer({ labels: t, locale, kind, item, state, buying, bought
       {shown.line === undefined ? null : <p className="shopItemLine">{shown.line}</p>}
       <ItemButtons>{shown.buttons}</ItemButtons>
       {/* There also when it is empty: the button stands where it stood as this comes and goes. */}
-      <div className="shopItemUnder">{shown.under}</div>
+      {shown.under === null ? null : <div className="shopItemUnder">{shown.under}</div>}
       <p className="srOnly" role="status">{bought ? text("purchased") : ""}</p>
     </>
   );
 
-  /** The line over the buttons, the buttons, and what is under them. */
+  /** The line over the buttons, the buttons, and what is under them: null where two buttons need its room. */
   function parts(): { readonly line?: ReactNode | undefined; readonly buttons: ReactNode; readonly under?: ReactNode } {
     if (bought) return { buttons: <BoughtButton>{text("purchased")}</BoughtButton> };
     switch (state.kind) {
@@ -109,7 +109,8 @@ export function ItemOffer({ labels: t, locale, kind, item, state, buying, bought
             {/* Takes the focus from the button before: a key held down there must not confirm. */}
             <Button className="shopCancel" variant="secondary" autoFocus onClick={() => setAsking(false)}>{t.cancel}</Button>
           </>
-        )
+        ),
+        under: null
       };
     }
     return {
