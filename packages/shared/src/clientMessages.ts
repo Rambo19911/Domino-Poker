@@ -5,6 +5,7 @@ import {
   maxRoomNumberOfRounds,
   minRoomNumberOfRounds
 } from "./roomTypes.js";
+import { reactionIdSchema } from "./tableReactions.js";
 
 // ---- Atkārtoti lietotie primitīvi ----
 /**
@@ -153,6 +154,12 @@ export const sendChatSchema = z.object({
   text: z.string().max(maxChatTextLength)
 });
 
+/** A reaction to the table the sender plays at. Which seat it comes from, the server knows. */
+export const sendReactionSchema = z.object({
+  type: z.literal("SEND_REACTION"),
+  reactionId: reactionIdSchema
+});
+
 export const pingSchema = z.object({
   type: z.literal("PING"),
   clientTime: z.number()
@@ -175,6 +182,7 @@ export const clientMessageSchema = z.union([
   playerResumeSchema,
   requestSnapshotSchema,
   sendChatSchema,
+  sendReactionSchema,
   pingSchema
 ]);
 

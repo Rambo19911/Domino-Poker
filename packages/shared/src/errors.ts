@@ -1,5 +1,15 @@
 import { z } from "zod";
 
+/** Why a table did not take a reaction, in every game. */
+export const reactionErrorCodes = [
+  /** A sticker of a pack the sender does not own. */
+  "reaction_not_owned",
+  /** The sender's last one is too recent. */
+  "reaction_rate_limited"
+] as const;
+
+export type ReactionErrorCode = (typeof reactionErrorCodes)[number];
+
 /**
  * Protokola kļūdu kodi. Apvieno transporta/validācijas kodus ar lobby/istabu
  * kodiem (sakrīt ar servera `LobbyErrorCode`) un gājienu kodiem.
@@ -22,7 +32,8 @@ export const protocolErrorCodes = [
   // Gājieni / kārta
   "NOT_YOUR_TURN",
   "ACTION_TOO_LATE",
-  "MOVE_REJECTED"
+  "MOVE_REJECTED",
+  ...reactionErrorCodes
 ] as const;
 
 export type ProtocolErrorCode = (typeof protocolErrorCodes)[number];

@@ -1,4 +1,4 @@
-import type { PublicKey, RoomView, ServerEvent } from "@domino-poker/shared";
+import { FREE_REACTIONS, type PublicKey, type RoomView, type ServerEvent } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AuthService } from "../../src/auth/AuthService.js";
@@ -130,6 +130,10 @@ describe("no account id in Domino Poker", () => {
     expect(lobby.map((looker) => looker.room()!.seats[0]!.publicKey)).toEqual([ann.key, ann.key]);
 
     host.say({ type: "START_GAME" });
+    for (const [index, client] of [host, friend, guest].entries()) client.say({ type: "SEND_REACTION", reactionId: FREE_REACTIONS[index] });
+    host.say({ type: "SEND_REACTION", reactionId: "sticker.sleepy" });
+    expect(guest.events().filter((event) => event.type === "REACTION_RECEIVED")).toHaveLength(3);
+    expect(host.events().at(-1)).toMatchObject({ type: "ERROR", code: "reaction_rate_limited" });
     const over = (): boolean => host.events().some((event) => event.type === "STATE_SNAPSHOT" && event.snapshot.phase === "gameEnd");
     for (let turn = 0; turn < 200 && !over(); turn += 1) {
       for (const client of [host, friend, guest]) client.act(roomId);

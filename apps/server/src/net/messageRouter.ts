@@ -6,11 +6,13 @@ import type {
   HintDenyReason,
   ProtocolErrorCode,
   PublicKey,
+  ReactionErrorCode,
   ServerEvent
 } from "@domino-poker/shared";
 import { hintsPerRound } from "@domino-poker/shared";
 
 import type { LobbyChat } from "../chat/LobbyChat.js";
+import { TableReactions, type ReactionVerdict } from "../reactions/TableReactions.js";
 import type { SeatEntry } from "../rooms/LobbyManager.js";
 import { LobbyError, type LobbyErrorCode } from "../rooms/lobbyErrors.js";
 import {
@@ -67,6 +69,12 @@ const CODE_LOOKUP_REFILL_MS = 6000;
 const ROOM_CREATE_BURST = 5;
 const ROOM_CREATE_REFILL_MS = 5000;
 
+const NO_GAME_ON: ReactionVerdict = { ok: false, error: "not_playing" };
+const REACTION_REFUSALS: Readonly<Record<ReactionErrorCode, string>> = {
+  reaction_not_owned: "You do not own this sticker.",
+  reaction_rate_limited: "You are reacting too quickly."
+};
+
 export type { GatewayHub };
 
 /** Maršrutēšanas konteksts: kas sūta, kur atbildēt, un kā sasniegt pārējos. */
@@ -104,7 +112,7 @@ export interface MessageRouter {
 
 /**
  * Maks debet/refund vajadzībām (Fāze 3) + īpašumtiesību lasīšanai (B daļa: MP padoma
- * vārti pārbauda padomnieka līmeni caur `listOwnedItems`). Opcionāls — bez tā
+ * vārti pārbauda padomnieka līmeni un reakcijas — uzlīmju paku caur `listOwnedItems`). Opcionāls — bez tā
  * maksas istabas un padomi tiek noraidīti deterministiski.
  */
 export type RouterWallet = Pick<
@@ -174,6 +182,8 @@ export class CoreMessageRouter implements MessageRouter {
   private readonly hintBuckets = new Map<string, TokenBucket>();
   /** Per-spēlētāja istabas-koda meklējumu žetonu spainis (aizmirsts pie atvienošanās). */
   private readonly codeLookupBuckets = new Map<string, TokenBucket>();
+  /** The reactions of each room whose game is on: made as it starts, gone as the room ends. */
+  private readonly reactions = new Map<string, TableReactions>();
   /**
    * Fāze 3 refundu retry rinda (atslēga = `entryId`): ja `refundEntryFee` DB izsaukums
    * neizdodas PĒC tam, kad sēdvieta jau atbrīvota, refundu aiztur šeit un periodiskais
@@ -242,6 +252,8 @@ export class CoreMessageRouter implements MessageRouter {
       case "SEND_CHAT":
         this.handleSendChat(ctx, message);
         return;
+      case "SEND_REACTION":
+        return this.handleSendReaction(ctx, message);
       default: {
         // Izsmeļošības pārbaude kompilēšanas laikā: ja pievieno jaunu ziņojuma
         // tipu, šī piešķire `never` neizdosies, kamēr nav pievienots `case`.
@@ -583,6 +595,7 @@ export class CoreMessageRouter implements MessageRouter {
     }
     return this.withOwnedRoom(ctx, roomId, () => {
       const { room, startsAt, startsNow } = this.rooms.startGame(ctx.identity.playerId, lightningOwners);
+      this.reactions.set(room.id, new TableReactions(async (userId) => this.wallet?.listOwnedItems(userId) ?? []));
       this.pushRoomView(ctx.hub, room.id);
       if (startsNow) {
         // Bez pirms-spēles grace: sākam uzreiz (dzen līdz 1. cilvēka turnam).
@@ -914,6 +927,48 @@ export class CoreMessageRouter implements MessageRouter {
     ctx.hub.broadcast({ type: "CHAT_MESSAGE", ...this.withAuthor(result.message) });
   }
 
+  /**
+   * A reaction goes the way a move does, through the room's lease, so everyone at the table is
+   * told of both in the order they were sent. It never reaches the room's engine.
+   */
+  private handleSendReaction(
+    ctx: RouteContext,
+    message: Extract<PostHandshakeMessage, { type: "SEND_REACTION" }>
+  ): MaybePromise<void> {
+    return this.guard(ctx, () => {
+      const roomId = this.requireCurrentRoom(ctx);
+      return this.withOwnedRoom(ctx, roomId, () => {
+        const sender = { userId: ctx.identity.userId, seatNow: () => this.seatIn(roomId, ctx.identity.playerId) };
+        const verdict = this.reactions.get(roomId)?.send(sender, message.reactionId, ctx.serverNow) ?? NO_GAME_ON;
+        return isPromiseLike(verdict)
+          ? verdict.then((late) => this.answerReaction(ctx, roomId, late))
+          : this.answerReaction(ctx, roomId, verdict);
+      });
+    });
+  }
+
+  /** Whose turn it is, or that the clock has moved for them, does not matter: the seat is theirs until they leave the room or it ends. */
+  private seatIn(roomId: string, playerId: string): number | undefined {
+    return this.rooms.roomOf(playerId) === roomId
+      ? this.rooms.findRoom(roomId).seats.find((seat) => seat.playerId === playerId)?.index
+      : undefined;
+  }
+
+  private answerReaction(ctx: RouteContext, roomId: string, verdict: ReactionVerdict): void {
+    if (verdict.ok) {
+      const { seat, reactionId } = verdict;
+      for (const human of this.rooms.getSeatedHumans(roomId)) {
+        ctx.hub.sendToPlayer(human.clientId, { type: "REACTION_RECEIVED", seat, reactionId });
+      }
+      return;
+    }
+    ctx.conn.send(
+      verdict.error === "not_playing"
+        ? errorEvent("FORBIDDEN", "Only a player can react, while the game is on.")
+        : errorEvent(verdict.error, REACTION_REFUSALS[verdict.error])
+    );
+  }
+
   private withAuthor(line: ChatMessage): ChatMessage {
     const publicKey = this.chatAuthors.get(line);
     return publicKey === undefined ? line : { ...line, publicKey };
@@ -1198,13 +1253,13 @@ export class CoreMessageRouter implements MessageRouter {
   private withOwnedRoom(
     ctx: RouteContext,
     roomId: string,
-    run: () => void
+    run: () => MaybePromise<void>
   ): MaybePromise<void> {
     const ownership = this.roomOwnership.ensureOwner(roomId, ctx.serverNow);
     if (isPromiseLike(ownership)) {
       return ownership.then(run);
     }
-    run();
+    return run();
   }
 
   private withNewRoomLease(
@@ -1331,7 +1386,9 @@ export class CoreMessageRouter implements MessageRouter {
     }
   }
 
+  /** Every room whose game was on comes through here as it ends. */
   private releaseRoomLease(roomId: string): void {
+    this.reactions.delete(roomId);
     const released = this.roomOwnership.release(roomId);
     if (isPromiseLike(released)) {
       void released.catch((error: unknown) => {

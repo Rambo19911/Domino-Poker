@@ -8,6 +8,7 @@ import type {
 import type { PublicKey } from "./avatarCatalog.js";
 import { errorCodeSchema, type ErrorPayload } from "./errors.js";
 import type { RoomSummary, RoomView } from "./roomTypes.js";
+import { reactionIdSchema, type ReactionId } from "./tableReactions.js";
 
 /** Viena čata ziņa (autors = servera `displayId`; nekādu state/kauliņu). */
 export interface ChatMessage {
@@ -169,6 +170,17 @@ export interface HintDeniedEvent {
   readonly hintsRemaining: number;
 }
 
+/**
+ * A player at the table reacted; the sender is told too. It is of the moment: it is no part
+ * of the game, has no `seq`, and whoever connects later is not told of it.
+ */
+export interface ReactionReceivedEvent {
+  readonly type: "REACTION_RECEIVED";
+  /** 0–3, the `index` of the room's seat. */
+  readonly seat: number;
+  readonly reactionId: ReactionId;
+}
+
 /** Visu servera → klients eventu diskriminētā union (pēc `type`). */
 export type ServerEvent =
   | WelcomeEvent
@@ -187,7 +199,8 @@ export type ServerEvent =
   | PongEvent
   | WalletUpdatedEvent
   | HintGrantedEvent
-  | HintDeniedEvent;
+  | HintDeniedEvent
+  | ReactionReceivedEvent;
 
 export type ServerEventType = ServerEvent["type"];
 
@@ -286,6 +299,11 @@ export const serverEventSchema = z.discriminatedUnion("type", [
     requestId: z.string(),
     reason: z.enum(["not_owned", "not_your_turn", "no_quota", "no_active_game"]),
     hintsRemaining: z.number()
+  }),
+  z.object({
+    type: z.literal("REACTION_RECEIVED"),
+    seat: z.number().int().min(0).max(3),
+    reactionId: reactionIdSchema
   })
 ]);
 
