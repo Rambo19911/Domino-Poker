@@ -10,8 +10,8 @@
 
 import { mulberry32 } from "@domino-poker/engine";
 import type { Move, PlayerView, Seat } from "@domino-poker/engine";
-import { chooseInclusionBid, createBehaviorReward, IsmctsSearcher } from "@domino-poker/ai";
-import type { BotObjective } from "@domino-poker/ai";
+import { adviseMove, chooseInclusionBid, createBehaviorReward, IsmctsSearcher } from "@domino-poker/ai";
+import type { BotObjective, RevealedTile } from "@domino-poker/ai";
 
 type BidRequest = {
   readonly id: number;
@@ -29,8 +29,8 @@ type MoveRequest = {
   readonly seed: number;
   /**
    * Opcionāla uz cilvēku vērsta uzvedība (sk. `docs/bot-behaviors.md`). Kad padota, būvē
-   * `RewardFn`, kas pārraksta `rewardKind` TIKAI šī bota sēdvietai. Kad NAV (parasta spēle /
-   * MP hint) → `inclusion` kā šobrīd (regression-safe). `botSeat` = `view.seat` (nav jāsūta).
+   * `RewardFn`, kas pārraksta `rewardKind` TIKAI šī bota sēdvietai. Kad NAV (parasta
+   * spēle) → `inclusion`. `botSeat` = `view.seat` (nav jāsūta).
    */
   readonly behavior?: {
     readonly objective: BotObjective;
@@ -39,7 +39,17 @@ type MoveRequest = {
   };
 };
 
-type WorkerRequest = BidRequest | MoveRequest;
+/** What The Sage advises the player at `view.seat`. */
+type AdviceRequest = {
+  readonly id: number;
+  readonly kind: "advice";
+  readonly view: PlayerView;
+  readonly moveIterations: number;
+  readonly seed: number;
+  readonly revealed: readonly RevealedTile[];
+};
+
+type WorkerRequest = BidRequest | MoveRequest | AdviceRequest;
 
 // ISMCTS iterē pa blokiem; off-thread nav jāatdod vadība UI, tāpēc bloks ir tikai cilpas granularitāte.
 const MOVE_CHUNK = 64;
@@ -54,6 +64,12 @@ ctx.onmessage = (event: MessageEvent<WorkerRequest>) => {
         samples: request.bidSamples
       }).bid;
       ctx.postMessage({ id: request.id, bid });
+      return;
+    }
+
+    if (request.kind === "advice") {
+      const { view, moveIterations: iterations, revealed } = request;
+      ctx.postMessage({ id: request.id, move: adviseMove(view, mulberry32(request.seed), { iterations, revealed }) });
       return;
     }
 

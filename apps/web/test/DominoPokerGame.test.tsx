@@ -23,7 +23,8 @@ const HUMAN_BID = 2;
 
 vi.mock("../lib/bot/botBridge", () => ({
   decideBid: async () => BOT_BID,
-  decideMove: async (state: GameState, seat: number) => safetyMove(state.players[seat]!, state)
+  decideMove: async (state: GameState, seat: number) => safetyMove(state.players[seat]!, state),
+  decideHint: async (state: GameState, seat: number) => safetyMove(state.players[seat]!, state)
 }));
 
 const t = getAppStrings("en");

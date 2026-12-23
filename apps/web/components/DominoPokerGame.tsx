@@ -15,7 +15,7 @@ import {
 } from "@domino-poker/core";
 import type { DominoTile, GameState, InvalidMoveReason } from "@domino-poker/core";
 import { hintsPerRound, pauseAfterStrike, type PublicLoadout } from "@domino-poker/shared";
-import { decideBid as botDecideBid, decideMove as botDecideMove } from "../lib/bot/botBridge";
+import { decideBid as botDecideBid, decideHint, decideMove as botDecideMove } from "../lib/bot/botBridge";
 import { bossBehaviors, BOSS_FACES, BOSS_LOOKS, BOSS_SLAMS_FROM, bossNames, type BossMatch } from "../lib/boss/bosses";
 import { useBossGameBack } from "../lib/boss/useBossArena";
 import type { BotDifficulty } from "../lib/bot/difficulty";
@@ -177,6 +177,8 @@ export function DominoPokerGame({
   // Parastā spēlē `undefined` → boti uzvedas kā šobrīd (inclusion). Nemainās spēles laikā.
   const behaviorsRef = useRef(behaviors);
   const ownsLightningRef = useRef(ownsLightning);
+  const lightningRef = useRef(table.lightning);
+  lightningRef.current = table.lightning;
   const stageLayout = useStageContainLayout();
 
   // A4: SupportHuman padoms. `hintsAllowed` — cik raundā dod konta līmenis (ledger-atvasināts,
@@ -274,8 +276,8 @@ export function DominoPokerGame({
     setRecommendedMove(null);
   }, [decisionPoint]);
 
-  // A4: izmanto vienu padomu — epic ISMCTS uz cilvēka PAŠA skata (inclusion reward = palīdz trāpīt
-  // solījumu) atgriež PILNU gājienu (kauliņš + pieteiktais pips), ko izgaismo. Aprēķins iet
+  // A4: izmanto vienu padomu — meklēšana uz cilvēka PAŠA skata (visvairāk punktu pret pārējiem)
+  // atgriež PILNU gājienu (kauliņš + pieteiktais pips), ko izgaismo. Aprēķins iet
   // worker-ī (async). Kvotu atskaita TIKAI pēc DERĪGA (legāla, ne-stale) rezultāta — stale/kļūda/
   // nelegāls netērē padomu.
   const useHint = useCallback(async () => {
@@ -290,7 +292,7 @@ export function DominoPokerGame({
     setHintComputing(true);
     let move: SimpleMove | null = null;
     try {
-      move = await botDecideMove(snapshot, HUMAN_SEAT, "epic");
+      move = await decideHint(snapshot, HUMAN_SEAT, lightningRef.current?.revealed ?? []);
     } catch (error) {
       console.error("SupportHuman hint failed.", error);
     }
