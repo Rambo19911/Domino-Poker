@@ -1,0 +1,411 @@
+/* A player's card (components/profile): 480 px, on a phone 366. The banner on top, the avatar
+   over its edge, the trophies and the numbers under it. Its top alone is the store's preview
+   of a banner. Before avatar-badge.css, which makes the avatar fit its frame. */
+.modalBackdrop:has(.playerCardDialog) {
+  padding: 0;
+}
+
+.playerCardDialog {
+  position: relative;
+  display: flex;
+  width: min(480px, 100vw - 24px);
+  max-height: calc(100dvh - var(--app-top) - 24px);
+  overflow: hidden;
+  border-radius: 18px;
+  color: var(--text-primary);
+}
+
+/* As dark as the store's window, and for the same reason. */
+.playerCardDialog.glass {
+  background-color: rgb(11 18 16 / 0.91);
+}
+
+/* It stands where another dialog stood: the shade behind them stays as it is. */
+.modalBackdrop[data-state="open"]:has(.dialogInPlace) {
+  animation: none;
+}
+
+/* In a low window the card scrolls under its own way out. */
+.playerCard {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  outline: none;
+  overscroll-behavior: contain;
+}
+
+.playerCardClose {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  right: 10px;
+  border-radius: var(--radius-md);
+  background: rgb(var(--shadow-rgb) / 0.67);
+  color: var(--text-primary);
+}
+
+/* --- Who it is. --- */
+.cardHead {
+  --card-banner: 120px;
+  --card-avatar: 112px;
+}
+
+.cardBanner {
+  height: var(--card-banner, 120px);
+  overflow: hidden;
+  background: radial-gradient(closest-side, #1b6048, #0d211a);
+}
+
+.cardBanner img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cardPerson {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  margin-top: -46px;
+  padding: 0 18px;
+}
+
+.cardPerson .lobbyProfileAvatarWrap {
+  width: var(--card-avatar);
+  height: var(--card-avatar);
+}
+
+/* Without a frame a dark edge cuts the circle out of the banner. */
+.cardPerson .lobbyProfileAvatar {
+  border: 0;
+  background: #17231f;
+  box-shadow: 0 0 0 4px #0b1210;
+}
+
+.cardWords {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+  min-width: 0;
+  padding-bottom: 4px;
+}
+
+.cardName {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardName.plateBox {
+  max-width: 100%;
+  margin: 0;
+  padding: 3px 12px;
+}
+
+.cardTitle {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Trophies: the six places, and all there are to choose from. --- */
+.cardTrophies {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 16px 18px;
+  list-style: none;
+}
+
+.cardTrophy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+  border: 1px solid rgb(var(--text-primary-rgb) / 0.12);
+  border-radius: 14px;
+  background: rgb(20 27 24 / 0.9);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.cardTrophy img,
+.cardTrophyEmpty {
+  width: 84px;
+  height: 84px;
+}
+
+.cardTrophy img {
+  margin-bottom: 5px;
+}
+
+.cardTrophyEmpty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  border: 1.5px dashed rgb(var(--text-primary-rgb) / 0.2);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: 20px;
+}
+
+.cardTrophyEmpty + .cardTrophyName,
+.cardTrophyCondition {
+  color: var(--text-secondary);
+}
+
+.cardTrophyCondition {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+button.cardTrophy {
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-standard);
+}
+
+button.cardTrophy:hover:not(:disabled) {
+  border-color: rgb(var(--primary-rgb) / 0.6);
+}
+
+button.cardTrophy[aria-pressed="true"] {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+button.cardTrophy:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+/* Not earned yet: a grey shape, but words that can be read. */
+.cardTrophy:disabled {
+  cursor: default;
+}
+
+.cardTrophy:disabled img {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+.cardTrophyMark {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--primary);
+  fill: none;
+  stroke: var(--on-primary);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* --- The numbers, and what stands in their place. --- */
+.cardStats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(min-content, 1fr)); /* room for one long word, as "Voittoprosentti" */
+  gap: 8px;
+  margin: 0;
+  padding: 0 18px 18px;
+  text-align: center;
+}
+
+.cardStats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+.cardStats dd {
+  margin: 0;
+  color: var(--primary);
+  font-size: 19px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.cardStats dt {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: break-word;
+}
+
+.cardNote {
+  margin: 0;
+  padding: 18px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  text-align: center;
+}
+
+.cardNote + .cardTrophies {
+  padding-top: 0;
+}
+
+.cardTrophies + .cardNote {
+  padding-top: 4px;
+}
+
+.cardProblem {
+  margin: 0;
+  padding: 0 18px 14px;
+  color: #f0b45a;
+  font-size: 14px;
+  text-align: center;
+}
+
+.cardSwitch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 44px;
+  margin: 0 18px;
+  padding: 10px 0 14px;
+  border-top: 1px solid rgb(var(--text-primary-rgb) / 0.12);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.cardFoot {
+  padding: 0 18px 18px;
+}
+
+.cardFoot .uiButton {
+  width: 100%;
+  font-size: 15px;
+}
+
+/* --- Not there. As high as a card without trophies, so that little moves when it comes. --- */
+.cardWaiting,
+.cardFailed {
+  display: grid;
+  gap: 14px;
+  place-content: center;
+  place-items: center;
+  min-height: 260px;
+  padding: 24px;
+  text-align: center;
+}
+
+.cardFailed p {
+  margin: 0;
+}
+
+@media (max-width: 480px) {
+  .playerCardDialog {
+    width: min(366px, 100vw - 24px);
+  }
+
+  .cardHead {
+    --card-banner: 100px;
+  }
+
+  .playerCard > .cardBanner {
+    height: 100px;
+  }
+
+  .cardTrophy img {
+    width: 70px;
+    height: 70px;
+  }
+
+  .cardTrophyEmpty {
+    height: 70px;
+  }
+
+  /* Small bold letters run together. */
+  .cardTitle {
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .cardName[data-long] {
+    font-size: 14px;
+  }
+
+  .cardName[data-long].plateBox {
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 359px) {
+  .cardHead {
+    --card-avatar: 88px;
+  }
+
+  .cardName[data-long] {
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .cardPerson {
+    gap: 10px;
+    margin-top: -36px;
+    padding: 0 12px;
+  }
+
+  .cardTrophies {
+    gap: 6px;
+    padding: 14px 12px;
+  }
+
+  .cardTrophy {
+    padding: 6px 3px;
+  }
+
+  .cardTrophyCondition {
+    font-size: 11px; /* "daudzspēlētāju" in one line */
+  }
+
+  .cardStats {
+    gap: 4px;
+    padding-inline: 10px;
+  }
+
+  .cardStats dd {
+    font-size: 17px;
+  }
+}
+
+/* The way to the player's own card, over the form of their profile. */
+.authMyCard {
+  margin-top: 16px;
+}
+
+.authMyCard .uiButton {
+  width: 100%;
+  font-size: 15px;
+}
+
+@media (max-width: 480px) {
+  /* The window is drawn smaller here, and small bold letters run together. */
+  .authMyCard .uiButton {
+    font-weight: 500;
+  }
+}

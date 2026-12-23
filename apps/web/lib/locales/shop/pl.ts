@@ -92,5 +92,19 @@ export const pl = {
   vaultSetDone: "Zestaw ukończony: {reward}",
   vaultDoublesReward: "Tytuł „Lord of Doubles”",
   vaultTrumpsReward: "Iskrzące atuty",
-  vaultAllReward: "Rewers Master Vault i trofeum"
+  vaultAllReward: "Rewers Master Vault i trofeum",
+
+  myPlayerCard: "Moja karta gracza",
+  cardNoTrophies: "Brak trofeów",
+  cardEmptySlot: "Puste",
+  cardClassicWins: "Wygrane Classic",
+  cardStatsPrivate: "Statystyki tego gracza są prywatne",
+  cardShowStats: "Pokazuj moje statystyki innym",
+  cardLoadFailed: "Nie udało się wczytać profilu.",
+  trophyCupChampion: "Wygraj Wyzwanie Tygodnia",
+  trophyVaultMaster: "Ukończ cały Skarbiec na poziomie Relikwia",
+  trophyBossSlayer: "Pokonaj bossów",
+  trophyClassicChampion: "Wygraj 25 gier rankingowych w Classic",
+  trophyWinStreak: "Wygraj 5 gier wieloosobowych z rzędu",
+  trophyHighRoller: "Posiadaj przedmioty o wartości {worth}"
 } as const satisfies ShopMessages;

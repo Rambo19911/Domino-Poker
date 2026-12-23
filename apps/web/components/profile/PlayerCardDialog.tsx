@@ -1,0 +1,202 @@
+"use client";
+
+import { titleForWins, type PublicKey, type TrophyId } from "@domino-poker/shared";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import { avatarUrl } from "../../lib/auth/avatarUrl";
+import { shownTitle, titleLabel } from "../../lib/auth/titleLabel";
+import type { AppStrings, Locale } from "../../lib/i18n";
+import type { CardView } from "../../lib/profile/playerCard";
+import { usePlayerCard } from "../../lib/profile/usePlayerCard";
+import { shopTexts } from "../../lib/store/texts";
+import { formatNumber } from "../../lib/text/format";
+import { intlLocale } from "../../lib/text/translate";
+import { Dialog } from "../Dialog";
+import { GlassSwitch } from "../GlassControls";
+import { Button } from "../ui/Button";
+import { CloseIcon } from "../ui/CloseIcon";
+import { IconButton } from "../ui/IconButton";
+import { CardBanner, CardHead } from "./CardHead";
+import { TrophyPicker, TrophyShowcase } from "./Trophies";
+
+const NAME_ID = "player-card-name";
+
+export interface PlayerCardDialogProps {
+  readonly labels: AppStrings;
+  readonly locale: Locale;
+  /** Whose card it is. */
+  readonly playerKey: PublicKey;
+  /** The token of the account that looks at its own card, and so can change it; undefined on the card of another player. */
+  readonly ownToken: string | undefined;
+  /** It takes the place of another dialog, whose shade stays. */
+  readonly inPlace?: boolean;
+  readonly playClick?: (() => void) | undefined;
+  readonly onClose: () => void;
+}
+
+/**
+ * A player's card, as anyone sees it: the banner, the avatar and the name with all they
+ * wear, six trophies and four numbers. On their own the player also chooses the
+ * trophies, and whether others see the numbers.
+ */
+export function PlayerCardDialog({ labels: t, locale, playerKey, ownToken, inPlace = false, playClick, onClose }: PlayerCardDialogProps) {
+  const card = usePlayerCard(playerKey, ownToken);
+  const [picking, setPicking] = useState(false);
+  /** The place the trophies were opened from. */
+  const [place, setPlace] = useState<number | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const goBack = (): void => {
+    playClick?.();
+    setPicking(false);
+  };
+  const close = (): void => {
+    playClick?.();
+    onClose();
+  };
+  const retry = (): void => {
+    playClick?.();
+    // The button goes away with the words it stands under.
+    box.current?.focus({ preventScroll: true });
+    void card.load();
+  };
+  const openTrophies = (from: number): void => {
+    playClick?.();
+    setPlace(from);
+    setPicking(true);
+  };
+  const toggleTrophy = (id: TrophyId): void => {
+    playClick?.();
+    card.toggleTrophy(id);
+  };
+  const showStats = (shown: boolean): void => {
+    playClick?.();
+    card.showStats(shown);
+  };
+
+  const content = (): ReactNode => {
+    if (card.state.status !== "ready") return <NoCard labels={t} locale={locale} status={card.state.status} onRetry={retry} />;
+    const { card: view, unsaved } = card.state;
+    const problem = unsaved ? <p className="cardProblem" role="alert">{shopTexts(locale)("saveFailed")}</p> : null;
+    return (
+      <>
+        <CardHead name={view.username} nameId={NAME_ID} avatarSrc={avatarUrl(view.avatar)} loadout={view.loadout} title={titleOf(t, view)} />
+        {picking && view.own !== null ? (
+          <Picker labels={t} locale={locale} shown={view.trophies} earned={view.own.earned} problem={problem} onToggle={toggleTrophy} onBack={goBack} />
+        ) : (
+          <Face labels={t} locale={locale} view={view} place={place} problem={problem} onShowStats={showStats} onOpen={openTrophies} />
+        )}
+      </>
+    );
+  };
+
+  return (
+    <Dialog ariaLabelledBy={NAME_ID} className={`playerCardDialog${inPlace ? " dialogInPlace" : ""}`} onEscape={picking ? goBack : close}>
+      <IconButton className="playerCardClose" size="sm" label={t.close} onClick={close}>
+        <CloseIcon />
+      </IconButton>
+      <div className="playerCard" ref={box} tabIndex={-1} aria-busy={card.state.status === "loading"}>
+        {content()}
+      </div>
+    </Dialog>
+  );
+}
+
+/** What stands in the card's place until it is there, or when it is not. */
+function NoCard({ labels: t, locale, status, onRetry }: { readonly labels: AppStrings; readonly locale: Locale; readonly status: "loading" | "failed" | "missing"; readonly onRetry: () => void }) {
+  const text = shopTexts(locale);
+  return (
+    <>
+      <h2 className="srOnly" id={NAME_ID}>{t.profile}</h2>
+      <CardBanner id={undefined} />
+      {status === "loading" ? (
+        <div className="cardWaiting" aria-hidden="true" />
+      ) : (
+        <div className="cardFailed" role="alert">
+          <p>{text("cardLoadFailed")}</p>
+          {status === "failed" ? <Button onClick={onRetry}>{text("tryAgain")}</Button> : null}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** What everyone sees under the name, and on the player's own card the switch. */
+function Face({ labels: t, locale, view, place, problem, onOpen, onShowStats }: {
+  readonly labels: AppStrings;
+  readonly locale: Locale;
+  readonly view: CardView;
+  readonly place: number | null;
+  readonly problem: ReactNode;
+  readonly onOpen: (place: number) => void;
+  readonly onShowStats: (shown: boolean) => void;
+}) {
+  const text = shopTexts(locale);
+  const { trophies, own } = view;
+  const none = own === null ? trophies.length === 0 : own.earned.length === 0;
+  return (
+    <>
+      {none ? <p className="cardNote">{text("cardNoTrophies")}</p> : null}
+      {none && own === null ? null : <TrophyShowcase locale={locale} trophies={trophies} focusPlace={place} onOpen={own === null ? null : onOpen} />}
+      <Stats labels={t} locale={locale} stats={view.stats} />
+      {problem}
+      {own === null ? null : (
+        <label className="cardSwitch">
+          <span>{text("cardShowStats")}</span>
+          <GlassSwitch role="switch" checked={own.publicStats} onChange={(event) => onShowStats(event.target.checked)} />
+        </label>
+      )}
+    </>
+  );
+}
+
+function Stats({ labels: t, locale, stats }: { readonly labels: AppStrings; readonly locale: Locale; readonly stats: CardView["stats"] }) {
+  const text = shopTexts(locale);
+  if (stats === "private") return <p className="cardNote">{text("cardStatsPrivate")}</p>;
+  const known = stats === "loading" ? undefined : stats;
+  const written = (value: number | undefined): string => (value === undefined ? "…" : formatNumber(locale, value));
+  const rate = known === undefined ? "…" : new Intl.NumberFormat(intlLocale(locale), { style: "percent", maximumFractionDigits: 0 }).format(known.winRate);
+  const numbers = [
+    [t.statsWins, written(known?.wins)],
+    [t.statsWinRate, rate],
+    [t.statsGames, written(known?.games)],
+    [text("cardClassicWins"), written(known?.classicWins)]
+  ] as const;
+  return (
+    <dl className="cardStats">
+      {numbers.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Picker({ labels: t, locale, shown, earned, problem, onToggle, onBack }: {
+  readonly labels: AppStrings;
+  readonly locale: Locale;
+  readonly shown: readonly TrophyId[];
+  readonly earned: readonly TrophyId[];
+  readonly problem: ReactNode;
+  readonly onToggle: (id: TrophyId) => void;
+  readonly onBack: () => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  // The place that was pressed is gone.
+  useEffect(() => box.current?.querySelector<HTMLElement>("button:not([disabled])")?.focus({ preventScroll: true }), []);
+  return (
+    <div ref={box}>
+      <TrophyPicker locale={locale} shown={shown} earned={earned} onToggle={onToggle} />
+      {problem}
+      <div className="cardFoot">
+        <Button variant="secondary" onClick={onBack}>{t.ok}</Button>
+      </div>
+    </div>
+  );
+}
+
+/** The one they wear, or else the one earned, which follows from the wins: with those private it is not told either. */
+function titleOf(t: AppStrings, { loadout, stats }: CardView): string | null {
+  return shownTitle(loadout, typeof stats === "string" ? null : titleLabel(t, titleForWins(stats.wins)));
+}

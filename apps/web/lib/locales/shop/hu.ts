@@ -92,5 +92,19 @@ export const hu = {
   vaultSetDone: "Szett teljesítve: {reward}",
   vaultDoublesReward: "„Lord of Doubles” cím",
   vaultTrumpsReward: "Csillogó aduk",
-  vaultAllReward: "Master Vault hátlap és trófea"
+  vaultAllReward: "Master Vault hátlap és trófea",
+
+  myPlayerCard: "Játékoskártyám",
+  cardNoTrophies: "Még nincsenek trófeák",
+  cardEmptySlot: "Üres",
+  cardClassicWins: "Classic győzelmek",
+  cardStatsPrivate: "Ez a játékos elrejtette a statisztikáit",
+  cardShowStats: "Statisztikáim mutatása másoknak",
+  cardLoadFailed: "Nem sikerült betölteni a profilt.",
+  trophyCupChampion: "Nyerj egy Heti kihívást",
+  trophyVaultMaster: "Teljesítsd az egész Páncéltermet ereklye szinten",
+  trophyBossSlayer: "Győzd le a főellenfeleket",
+  trophyClassicChampion: "Nyerj 25 rangsorolt Classic játszmát",
+  trophyWinStreak: "Nyerj 5 többjátékos játszmát egymás után",
+  trophyHighRoller: "Birtokolj {worth} értékű tárgyakat"
 } as const satisfies ShopMessages;

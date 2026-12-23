@@ -1,10 +1,12 @@
 import { loadoutPlace, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
 import type { ComponentType } from "react";
 
+import { shownTitle } from "../../lib/auth/titleLabel";
 import { useEarnedTitle, useLoadout } from "../../lib/store/LoadoutContext";
 import { artPath, scrimStyle, themeArt } from "../../lib/store/shopArt";
 import { DominoTileView, HiddenTile } from "../DominoTileView";
 import { PlayerAvatar } from "../PlayerAvatar";
+import { CardHead } from "../profile/CardHead";
 import { SlamPreview } from "./SlamPreview";
 import { SoundArt } from "./SoundArt";
 
@@ -28,6 +30,7 @@ const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {
   avatar_frame: LookPreview,
   title: LookPreview,
   nameplate: LookPreview,
+  banner: BannerPreview,
   tile_back: BackPreview,
   tile_material: MaterialPreview,
   theme: ThemePreview,
@@ -51,6 +54,12 @@ function LookPreview({ kind, item, player }: PreviewProps) {
   const place = loadoutPlace(kind);
   const look = place === undefined ? worn : { ...worn, [place]: item?.id };
   return <PlayerAvatar place="shop" src={player.avatarSrc} loadout={look} name={player.name} title={useEarnedTitle()} />;
+}
+
+/** The top of the player's own card, made small, with all they wear now. */
+function BannerPreview({ item, player }: PreviewProps) {
+  const look = { ...useLoadout(), banner: item?.id };
+  return <CardHead name={player.name} avatarSrc={player.avatarSrc} loadout={look} title={shownTitle(look, useEarnedTitle())} />;
 }
 
 /** The player's place at a computer's table, as the others see it: tiles face down beside the avatar, in the frame worn now. */

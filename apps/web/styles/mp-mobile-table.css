@@ -538,8 +538,8 @@
     transform: translate(-50%, -50%) scale(0.72);
   }
 
-  /* The store is the whole screen, at its own size. */
-  .modalScale:has(.storeDialog) {
+  /* The store is the whole screen, and a player's card has a phone's measures of its own: both at their own size. */
+  .modalScale:has(.storeDialog, .playerCardDialog) {
     display: contents;
   }
 

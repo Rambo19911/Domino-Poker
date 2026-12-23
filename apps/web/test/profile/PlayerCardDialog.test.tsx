@@ -1,0 +1,225 @@
+// @vitest-environment happy-dom
+import { TROPHIES, type TrophyId } from "@domino-poker/shared";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { AuthDialog } from "../../components/auth/AuthDialog";
+import { PlayerCardDialog } from "../../components/profile/PlayerCardDialog";
+import type { AuthUser } from "../../lib/auth/authApi";
+import { getAppStrings, type Locale } from "../../lib/i18n";
+import { trophyCondition } from "../../lib/profile/trophyTexts";
+import type { UsePlayerStore } from "../../lib/store/usePlayerStore";
+import { keyOf, PUBLIC_KEY } from "../publicKey";
+import { EMPTY, FULL, profileServer } from "./profileServer";
+
+const close = vi.fn();
+const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
+
+beforeEach(() => void vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([new DOMRect(0, 0, 9, 9)] as unknown as DOMRectList));
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  close.mockReset();
+});
+
+async function open({ own = false, locale = "en", playerKey = PUBLIC_KEY }: { readonly own?: boolean; readonly locale?: Locale; readonly playerKey?: typeof PUBLIC_KEY } = {}): Promise<HTMLElement> {
+  render(<PlayerCardDialog labels={getAppStrings(locale)} locale={locale} playerKey={playerKey} ownToken={own ? "token-1" : undefined} onClose={close} />);
+  await settle();
+  return screen.getByRole("dialog");
+}
+
+async function press(element: HTMLElement): Promise<void> {
+  element.focus();
+  act(() => void fireEvent.click(element));
+  await settle();
+}
+const escape = () => act(() => void fireEvent.keyDown(document, { key: "Escape" }));
+
+const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
+/** Each number of the card with the words under it. */
+const numbers = (): Record<string, string> =>
+  Object.fromEntries(screen.getAllByRole("term").map((term) => [term.textContent ?? "", term.parentElement?.querySelector("dd")?.textContent?.replace(/\s/gu, " ") ?? ""]));
+const fields = (): (string | null)[] => screen.getAllByRole("listitem").map((item) => item.textContent);
+
+describe("another player's card", () => {
+  it("shows who it is, all they wear, their trophies and their numbers, and nothing to press but the way out", async () => {
+    profileServer();
+    const card = await open();
+    expect(screen.getByRole("dialog", { name: "Marta" })).toBe(card);
+    expect(card.textContent).toContain("Trump Hunter");
+    expect([...card.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(
+      expect.arrayContaining(["/assets/shop/banner/highroller.webp", "/assets/shop/frame/royal-velvet.webp", "/assets/shop/trophy/cup-champion.webp"])
+    );
+    expect(fields()).toEqual(["Cup Champion", "Vault Master", "Classic Champion", "Win Streak", "High Roller", "Empty"]);
+    expect(numbers()).toEqual({ Wins: "1,128", "Win rate": "41%", Games: "2,727", "Classic wins": "27" });
+    expect(screen.getAllByRole("button").map((each) => each.getAttribute("aria-label"))).toEqual(["Close"]);
+  });
+
+  it("writes the numbers, and the title earned, as the reader's language does", async () => {
+    profileServer({ ...FULL, loadout: {}, stats: { wins: 12_345, winRate: 0.4136, games: 67_890, classicWins: 0 } });
+    const card = await open({ locale: "fi" });
+    expect(Object.values(numbers())).toEqual(["12 345", "41 %", "67 890", "0"]);
+    expect(card.textContent).toContain(getAppStrings("fi").titleUniverseGod);
+  });
+
+  it("without a trophy and a game says so, with a win rate of 0%", async () => {
+    profileServer(EMPTY);
+    const card = await open();
+    expect(card.textContent).toContain("No trophies yet");
+    expect(screen.queryAllByRole("listitem")).toEqual([]);
+    expect(numbers()).toEqual({ Wins: "0", "Win rate": "0%", Games: "0", "Classic wins": "0" });
+  });
+
+  it("with private stats shows no number, and no title that would tell how many wins there are", async () => {
+    profileServer({ ...FULL, loadout: {} }, { publicStats: false });
+    const card = await open();
+    expect(card.textContent).toContain("This player keeps their stats private");
+    expect(screen.queryAllByRole("term")).toEqual([]);
+    expect(card.querySelector(".cardWords")?.textContent).toBe("Marta");
+  });
+
+  it("says when it did not load, and tries again", async () => {
+    const server = profileServer();
+    server.read = 500;
+    const card = await open();
+    expect(card.textContent).toContain("This profile didn't load.");
+    server.read = "answers";
+    await press(button("Try again"));
+    expect(screen.getByRole("dialog", { name: "Marta" })).toBe(card);
+  });
+
+  it("of an account that is gone is not worth trying again", async () => {
+    profileServer();
+    const card = await open({ playerKey: keyOf("gone") });
+    expect(card.textContent).toContain("This profile didn't load.");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("is busy until it is there", () => {
+    profileServer();
+    render(<PlayerCardDialog labels={getAppStrings("en")} locale="en" playerKey={PUBLIC_KEY} ownToken={undefined} onClose={close} />);
+    expect(screen.getByRole("dialog").querySelector("[aria-busy=true]")).not.toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("the player's own card", () => {
+  const EARNED: readonly TrophyId[] = ["trophy.cup-champion", "trophy.vault-master", "trophy.win-streak"];
+  const pressed = () => screen.getAllByRole("button").filter((each) => each.getAttribute("aria-pressed") === "true").map((each) => each.textContent);
+
+  it("has six places to press, each of which opens all the trophies there are to earn", async () => {
+    profileServer(FULL, { earned: EARNED, showcase: ["trophy.win-streak"] });
+    const card = await open({ own: true });
+    expect(within(card).getAllByRole("listitem").map((item) => within(item).getByRole("button").textContent)).toEqual(["Win Streak", "+Empty", "+Empty", "+Empty", "+Empty", "+Empty"]);
+    await press(within(card).getAllByRole("button", { name: "Empty" })[1]!);
+    expect(fields()).toEqual([
+      "Cup Champion",
+      "Vault Master",
+      "Boss SlayerBeat the bosses",
+      "Classic ChampionWin 25 rated Classic games",
+      "Win Streak",
+      "High RollerOwn goods worth 10,000,000"
+    ]);
+    expect(pressed()).toEqual(["Win Streak"]);
+  });
+
+  it("takes the trophies earned on and off, and never one that is not", async () => {
+    const server = profileServer(FULL, { earned: EARNED, showcase: ["trophy.win-streak"] });
+    await open({ own: true });
+    await press(button("Win Streak"));
+    expect(button(/^Boss Slayer/u).disabled).toBe(true);
+    await press(button(/^Boss Slayer/u));
+    expect(server.saves).toEqual([]);
+    await press(button("Vault Master"));
+    await press(button("Win Streak"));
+    expect(pressed()).toEqual(["Vault Master"]);
+    expect(server.own.showcase).toEqual(["trophy.vault-master"]);
+    await press(button("OK"));
+    expect(fields()[0]).toBe("Vault Master");
+  });
+
+  it("goes back from the trophies with Escape to the place they were opened from, and only then closes", async () => {
+    profileServer(FULL, { earned: EARNED });
+    const card = await open({ own: true });
+    const place = () => within(card).getAllByRole("listitem")[3]!.querySelector("button")!;
+    await press(place());
+    expect(card.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.textContent).toBe("Cup Champion");
+    escape();
+    expect(document.activeElement).toBe(place());
+    expect(close).not.toHaveBeenCalled();
+    escape();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("with nothing earned says so, and still shows what there is to earn", async () => {
+    profileServer(EMPTY);
+    const card = await open({ own: true });
+    expect(card.textContent).toContain("No trophies yet");
+    await press(within(card).getAllByRole("button", { name: "Empty" })[0]!);
+    expect(screen.getAllByRole("listitem").map((item) => within(item).getByRole<HTMLButtonElement>("button").disabled)).toEqual(Array.from({ length: 6 }, () => true));
+    expect(document.activeElement).toBe(button("OK"));
+  });
+
+  it("hides and shows the numbers with its switch, as others will see them", async () => {
+    const server = profileServer();
+    const card = await open({ own: true });
+    const shown = () => screen.getByRole<HTMLInputElement>("switch", { name: "Show my stats to others" });
+    expect(shown().checked).toBe(true);
+    await press(shown());
+    expect(shown().checked).toBe(false);
+    expect(card.textContent).toContain("This player keeps their stats private");
+    expect(server.own.publicStats).toBe(false);
+    await press(shown());
+    expect(numbers().Wins).toBe("1,128");
+  });
+
+  it("says when a change was not saved, and shows what it was before", async () => {
+    const server = profileServer();
+    server.save = 500;
+    await open({ own: true });
+    await press(screen.getByRole("switch"));
+    expect(screen.getByRole("alert").textContent).toBe("That didn't save. Try again.");
+    expect(screen.getByRole<HTMLInputElement>("switch").checked).toBe(true);
+  });
+});
+
+it("tells what each trophy takes in the same words as the server's list", () => {
+  const told = TROPHIES.flatMap((trophy) => ("hidden" in trophy ? [] : [[trophyCondition("en", trophy.id), trophy.condition]]));
+  for (const [here, there] of told) expect(here).toBe(there);
+});
+
+describe("in the profile", () => {
+  const user: AuthUser = { id: "u1", publicKey: PUBLIC_KEY, username: "Marta", avatar: "avatar-02" };
+  const nothing = vi.fn();
+  const Profile = () => (
+    <AuthDialog
+      labels={getAppStrings("en")}
+      locale="en"
+      status="authenticated"
+      user={user}
+      register={nothing}
+      login={nothing}
+      logout={nothing}
+      updateProfile={nothing}
+      uploadAvatar={nothing}
+      getToken={() => "token-1"}
+      store={{ load: nothing } as unknown as UsePlayerStore}
+      onOpenStore={nothing}
+      onClose={close}
+    />
+  );
+
+  it("the player's own card is opened with a button, and closing it leads back to that button", async () => {
+    profileServer();
+    render(<Profile />);
+    await press(button("My player card"));
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    screen.getByRole("dialog", { name: "Marta" });
+    expect(screen.getByRole("switch")).not.toBeNull();
+    await press(button("Close"));
+    expect(document.activeElement).toBe(button("My player card"));
+    expect(close).not.toHaveBeenCalled();
+  });
+});

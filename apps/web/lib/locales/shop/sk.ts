@@ -92,5 +92,19 @@ export const sk = {
   vaultSetDone: "Sada dokončená: {reward}",
   vaultDoublesReward: "Titul „Lord of Doubles“",
   vaultTrumpsReward: "Trblietavé tromfy",
-  vaultAllReward: "Rub Master Vault a trofej"
+  vaultAllReward: "Rub Master Vault a trofej",
+
+  myPlayerCard: "Moja hráčska karta",
+  cardNoTrophies: "Zatiaľ žiadne trofeje",
+  cardEmptySlot: "Prázdne",
+  cardClassicWins: "Výhry Classic",
+  cardStatsPrivate: "Tento hráč má súkromné štatistiky",
+  cardShowStats: "Zobrazovať moje štatistiky ostatným",
+  cardLoadFailed: "Tento profil sa nepodarilo načítať.",
+  trophyCupChampion: "Vyhraj Týždennú výzvu",
+  trophyVaultMaster: "Dokonči celý trezor na úrovni relikvie",
+  trophyBossSlayer: "Poraz bossov",
+  trophyClassicChampion: "Vyhraj 25 hodnotených hier Classic",
+  trophyWinStreak: "Vyhraj 5 hier pre viac hráčov po sebe",
+  trophyHighRoller: "Vlastni predmety v hodnote {worth}"
 } as const satisfies ShopMessages;

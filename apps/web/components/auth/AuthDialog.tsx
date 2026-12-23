@@ -29,6 +29,7 @@ import { shopTexts } from "../../lib/store/texts";
 import type { UsePlayerStore } from "../../lib/store/usePlayerStore";
 import { itemOfTheme, THEME_IDS, themeOfItem } from "../../lib/theme";
 import { Dialog } from "../Dialog";
+import { PlayerCardDialog } from "../profile/PlayerCardDialog";
 
 type Tab = "login" | "register" | "profile" | "personalization" | "statistics" | "forgot";
 
@@ -100,6 +101,15 @@ export function AuthDialog(props: AuthDialogProps) {
   const [tab, setTab] = useState<Tab>(authenticated ? "profile" : "login");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The player's own card stands in the place of this dialog; `closed`: it did, and the focus goes back to its button. */
+  const [card, setCard] = useState<"never" | "open" | "closed">("never");
+  const cardButton = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (card !== "closed") return undefined;
+    // After this dialog, which is drawn anew, has given the focus to its first button.
+    const timer = window.setTimeout(() => cardButton.current?.querySelector("button")?.focus({ preventScroll: true }), 0);
+    return () => window.clearTimeout(timer);
+  }, [card]);
 
   const selectTab = (next: Tab) => {
     if (next === tab) return;
@@ -108,10 +118,24 @@ export function AuthDialog(props: AuthDialogProps) {
     setTab(next);
   };
 
+  if (authenticated && card === "open") {
+    return (
+      <PlayerCardDialog
+        labels={t}
+        locale={props.locale}
+        playerKey={user.publicKey}
+        ownToken={props.getToken()}
+        inPlace
+        playClick={playClick}
+        onClose={() => setCard("closed")}
+      />
+    );
+  }
+
   return (
     <Dialog
       ariaLabelledBy="auth-dialog-title"
-      className={`alertDialog authDialog ${authenticated ? "authDialogAuthenticated" : ""}`}
+      className={`alertDialog authDialog ${authenticated ? "authDialogAuthenticated" : ""} ${card === "closed" ? "dialogInPlace" : ""}`}
       onEscape={onClose}
       resetScrollOnMount
     >
@@ -256,6 +280,20 @@ export function AuthDialog(props: AuthDialogProps) {
             }
           }}
         />
+      ) : null}
+
+      {tab === "profile" && authenticated ? (
+        <div className="authMyCard" ref={cardButton}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              playClick?.();
+              setCard("open");
+            }}
+          >
+            {shopTexts(props.locale)("myPlayerCard")}
+          </Button>
+        </div>
       ) : null}
 
       {tab === "profile" && authenticated ? (

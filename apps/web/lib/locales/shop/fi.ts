@@ -92,5 +92,19 @@ export const fi = {
   vaultSetDone: "Sarja valmis: {reward}",
   vaultDoublesReward: "”Lord of Doubles” -titteli",
   vaultTrumpsReward: "Kimaltelevat valtit",
-  vaultAllReward: "Master Vault -selkäpuoli ja pokaali"
+  vaultAllReward: "Master Vault -selkäpuoli ja pokaali",
+
+  myPlayerCard: "Oma pelaajakortti",
+  cardNoTrophies: "Ei vielä pokaaleja",
+  cardEmptySlot: "Tyhjä",
+  cardClassicWins: "Classic-voitot",
+  cardStatsPrivate: "Tämä pelaaja pitää tilastonsa yksityisinä",
+  cardShowStats: "Näytä tilastoni muille",
+  cardLoadFailed: "Profiilia ei voitu ladata.",
+  trophyCupChampion: "Voita Viikkohaaste",
+  trophyVaultMaster: "Viimeistele koko holvi reliikkitasolla",
+  trophyBossSlayer: "Päihitä pomot",
+  trophyClassicChampion: "Voita 25 rankattua Classic-peliä",
+  trophyWinStreak: "Voita 5 moninpeliä peräkkäin",
+  trophyHighRoller: "Omista esineitä {worth} kolikon arvosta"
 } as const satisfies ShopMessages;

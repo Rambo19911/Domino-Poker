@@ -1,4 +1,4 @@
-/** The texts of the store's window. The names of the items stay English and come from the catalogue. */
+/** The texts of the store's window, and of a player's card, where what is bought is seen. The names of the items stay English and come from the catalogue. */
 export const en = {
   tabTiles: "Tiles",
   tabIdentity: "Identity",
@@ -91,5 +91,19 @@ export const en = {
   vaultSetDone: "Set complete: {reward}",
   vaultDoublesReward: "“Lord of Doubles” title",
   vaultTrumpsReward: "Sparkling trumps",
-  vaultAllReward: "Master Vault back and trophy"
+  vaultAllReward: "Master Vault back and trophy",
+
+  myPlayerCard: "My player card",
+  cardNoTrophies: "No trophies yet",
+  cardEmptySlot: "Empty",
+  cardClassicWins: "Classic wins",
+  cardStatsPrivate: "This player keeps their stats private",
+  cardShowStats: "Show my stats to others",
+  cardLoadFailed: "This profile didn't load.",
+  trophyCupChampion: "Win a Weekly Challenge",
+  trophyVaultMaster: "Finish the whole vault in Relic",
+  trophyBossSlayer: "Beat the bosses",
+  trophyClassicChampion: "Win 25 rated Classic games",
+  trophyWinStreak: "Win 5 multiplayer games in a row",
+  trophyHighRoller: "Own goods worth {worth}"
 } as const;

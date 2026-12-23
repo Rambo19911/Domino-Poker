@@ -92,5 +92,19 @@ export const no = {
   vaultSetDone: "Sett fullført: {reward}",
   vaultDoublesReward: "Tittelen «Lord of Doubles»",
   vaultTrumpsReward: "Glitrende trumf",
-  vaultAllReward: "Master Vault-bakside og trofé"
+  vaultAllReward: "Master Vault-bakside og trofé",
+
+  myPlayerCard: "Mitt spillerkort",
+  cardNoTrophies: "Ingen trofeer ennå",
+  cardEmptySlot: "Tom",
+  cardClassicWins: "Classic-seire",
+  cardStatsPrivate: "Denne spilleren holder statistikken sin privat",
+  cardShowStats: "Vis statistikken min til andre",
+  cardLoadFailed: "Denne profilen kunne ikke lastes inn.",
+  trophyCupChampion: "Vinn Ukens utfordring",
+  trophyVaultMaster: "Fullfør hele hvelvet i relikvie",
+  trophyBossSlayer: "Slå bossene",
+  trophyClassicChampion: "Vinn 25 rangerte Classic-spill",
+  trophyWinStreak: "Vinn 5 flerspillerpartier på rad",
+  trophyHighRoller: "Ha varer verdt {worth}"
 } as const satisfies ShopMessages;

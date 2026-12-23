@@ -92,5 +92,19 @@ export const de = {
   vaultSetDone: "Set komplett: {reward}",
   vaultDoublesReward: "Titel „Lord of Doubles“",
   vaultTrumpsReward: "Funkelnde Trümpfe",
-  vaultAllReward: "Steinrückseite „Master Vault“ und Trophäe"
+  vaultAllReward: "Steinrückseite „Master Vault“ und Trophäe",
+
+  myPlayerCard: "Meine Spielerkarte",
+  cardNoTrophies: "Noch keine Trophäen",
+  cardEmptySlot: "Leer",
+  cardClassicWins: "Classic-Siege",
+  cardStatsPrivate: "Dieser Spieler hält seine Statistiken privat",
+  cardShowStats: "Meine Statistiken anderen zeigen",
+  cardLoadFailed: "Dieses Profil konnte nicht geladen werden.",
+  trophyCupChampion: "Gewinne eine Wochen-Challenge",
+  trophyVaultMaster: "Vervollständige den gesamten Tresor als Relikt",
+  trophyBossSlayer: "Besiege die Bosse",
+  trophyClassicChampion: "Gewinne 25 Classic-Wertungsspiele",
+  trophyWinStreak: "Gewinne 5 Mehrspieler-Partien in Folge",
+  trophyHighRoller: "Besitze Artikel im Wert von {worth}"
 } as const satisfies ShopMessages;

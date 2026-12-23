@@ -92,5 +92,19 @@ export const nl = {
   vaultSetDone: "Set compleet: {reward}",
   vaultDoublesReward: "Titel “Lord of Doubles”",
   vaultTrumpsReward: "Glinsterende troeven",
-  vaultAllReward: "Master Vault-achterkant en trofee"
+  vaultAllReward: "Master Vault-achterkant en trofee",
+
+  myPlayerCard: "Mijn spelerskaart",
+  cardNoTrophies: "Nog geen trofeeën",
+  cardEmptySlot: "Leeg",
+  cardClassicWins: "Classic-zeges",
+  cardStatsPrivate: "Deze speler houdt de statistieken privé",
+  cardShowStats: "Toon mijn statistieken aan anderen",
+  cardLoadFailed: "Dit profiel kon niet worden geladen.",
+  trophyCupChampion: "Win een Weekuitdaging",
+  trophyVaultMaster: "Voltooi de hele kluis in reliek",
+  trophyBossSlayer: "Versla de bazen",
+  trophyClassicChampion: "Win 25 ranglijstspellen in Classic",
+  trophyWinStreak: "Win 5 multiplayer-potjes op rij",
+  trophyHighRoller: "Bezit spullen ter waarde van {worth}"
 } as const satisfies ShopMessages;

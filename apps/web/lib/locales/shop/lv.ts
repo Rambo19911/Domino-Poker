@@ -92,5 +92,19 @@ export const lv = {
   vaultSetDone: "Komplekts pabeigts: {reward}",
   vaultDoublesReward: "Tituls „Lord of Doubles”",
   vaultTrumpsReward: "Mirdzoši trumpji",
-  vaultAllReward: "Master Vault muguriņa un trofeja"
+  vaultAllReward: "Master Vault muguriņa un trofeja",
+
+  myPlayerCard: "Mana spēlētāja kartīte",
+  cardNoTrophies: "Vēl nav trofeju",
+  cardEmptySlot: "Tukša",
+  cardClassicWins: "Classic uzvaras",
+  cardStatsPrivate: "Šī spēlētāja statistika ir privāta",
+  cardShowStats: "Rādīt manu statistiku citiem",
+  cardLoadFailed: "Šo profilu neizdevās ielādēt.",
+  trophyCupChampion: "Uzvari Nedēļas izaicinājumā",
+  trophyVaultMaster: "Pabeidz visu seifu relikvijā",
+  trophyBossSlayer: "Uzveic bosus",
+  trophyClassicChampion: "Uzvari 25 Classic reitinga spēles",
+  trophyWinStreak: "Uzvari 5 daudzspēlētāju spēles pēc kārtas",
+  trophyHighRoller: "Tev pieder preces {worth} monētu vērtībā"
 } as const satisfies ShopMessages;

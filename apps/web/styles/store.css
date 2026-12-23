@@ -301,11 +301,20 @@
   height: 64%;
 }
 
-/* A banner is wide: it fills the card from side to side. */
-.shopCard[data-kind="banner"] .shopCardArt img {
+/* A banner is wide: so is its card, and it fills that from side to side. */
+.shopGrid[data-kind="banner"] {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+
+.shopCard[data-kind="banner"] .shopCardArt {
+  height: auto;
+}
+
+.shopCard[data-kind="banner"] .shopCardArt :is(img, .cardBanner) {
   width: 100%;
   max-width: none;
   height: auto;
+  aspect-ratio: 4;
 }
 
 /* A theme is a whole screen: it fills the card. */
@@ -448,10 +457,28 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   object-fit: contain;
 }
 
-.shopPreview[data-kind="banner"] .shopPreviewArt {
-  width: 100%;
-  max-width: none;
-  height: auto;
+/* The top of a phone's card, made a little smaller: a computer's would be too small to read. */
+.shopPreview[data-kind="banner"] {
+  display: block;
+  place-items: normal;
+  min-height: 0;
+  border: 1px solid rgb(var(--text-primary-rgb) / 0.12);
+  background: #0b1210;
+}
+
+.shopPreview .cardHead {
+  --card-banner: 100px;
+
+  padding-bottom: 14px;
+  zoom: 0.88;
+}
+
+.shopPreview .cardName[data-long] {
+  font-size: 14px;
+}
+
+.shopPreview .cardTitle {
+  font-size: 14px;
 }
 
 /* As dark as the game draws it. In the same cell as the picture and not positioned, so that the outline and the marks stay over it. */
@@ -991,10 +1018,6 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     aspect-ratio: 1;
   }
 
-  .shopGrid[data-kind="banner"] .shopCardWord {
-    aspect-ratio: 4;
-  }
-
   /* No room for them here: a screen reader says them, and the strip shows them. */
   .shopCardName,
   .shopCardTag {
@@ -1157,6 +1180,38 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 
   .shopPreview[data-kind="slam_fx"] .shopPreviewArt {
     height: 88px;
+  }
+
+  /* A small card: its banner and avatar. A name this small could not be read. */
+  .shopPanel:has(> .shopPreview[data-kind="banner"]) {
+    grid-template-columns: 132px minmax(0, 1fr);
+  }
+
+  .shopPreview[data-kind="banner"] {
+    width: 132px;
+    margin-bottom: 8px;
+  }
+
+  .shopPreview .cardHead {
+    zoom: 0.355;
+  }
+
+  .shopPreview .cardWords {
+    display: none;
+  }
+
+  @media (max-width: 359px) {
+    .shopPanel:has(> .shopPreview[data-kind="banner"]) {
+      grid-template-columns: 108px minmax(0, 1fr);
+    }
+
+    .shopPreview[data-kind="banner"] {
+      width: 108px;
+    }
+
+    .shopPreview .cardHead {
+      zoom: 0.29;
+    }
   }
 
   /* One tile, for its picture alone. */

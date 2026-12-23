@@ -92,5 +92,19 @@ export const lt = {
   vaultSetDone: "Rinkinys surinktas: {reward}",
   vaultDoublesReward: "„Lord of Doubles“ titulas",
   vaultTrumpsReward: "Žėrintys koziriai",
-  vaultAllReward: "„Master Vault“ nugarėlė ir trofėjus"
+  vaultAllReward: "„Master Vault“ nugarėlė ir trofėjus",
+
+  myPlayerCard: "Mano žaidėjo kortelė",
+  cardNoTrophies: "Dar nėra trofėjų",
+  cardEmptySlot: "Tuščia",
+  cardClassicWins: "Classic pergalės",
+  cardStatsPrivate: "Šio žaidėjo statistika privati",
+  cardShowStats: "Rodyti mano statistiką kitiems",
+  cardLoadFailed: "Nepavyko įkelti šio profilio.",
+  trophyCupChampion: "Laimėk Savaitės iššūkį",
+  trophyVaultMaster: "Užbaik visą saugyklą relikviniu lygiu",
+  trophyBossSlayer: "Įveik bosus",
+  trophyClassicChampion: "Laimėk 25 reitinguojamus Classic žaidimus",
+  trophyWinStreak: "Laimėk 5 kelių žaidėjų partijas iš eilės",
+  trophyHighRoller: "Turėk {worth} vertės prekių"
 } as const satisfies ShopMessages;

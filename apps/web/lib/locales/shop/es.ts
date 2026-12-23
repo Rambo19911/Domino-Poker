@@ -92,5 +92,19 @@ export const es = {
   vaultSetDone: "Conjunto completado: {reward}",
   vaultDoublesReward: "Título «Lord of Doubles»",
   vaultTrumpsReward: "Triunfos centelleantes",
-  vaultAllReward: "Dorso Master Vault y trofeo"
+  vaultAllReward: "Dorso Master Vault y trofeo",
+
+  myPlayerCard: "Mi tarjeta de jugador",
+  cardNoTrophies: "Aún no hay trofeos",
+  cardEmptySlot: "Vacío",
+  cardClassicWins: "Victorias Classic",
+  cardStatsPrivate: "Este jugador mantiene sus estadísticas en privado",
+  cardShowStats: "Mostrar mis estadísticas a los demás",
+  cardLoadFailed: "No se pudo cargar este perfil.",
+  trophyCupChampion: "Gana un Desafío semanal",
+  trophyVaultMaster: "Completa toda la bóveda en Reliquia",
+  trophyBossSlayer: "Derrota a los jefes",
+  trophyClassicChampion: "Gana 25 partidas clasificatorias de Classic",
+  trophyWinStreak: "Gana 5 partidas multijugador seguidas",
+  trophyHighRoller: "Ten artículos por valor de {worth}"
 } as const satisfies ShopMessages;

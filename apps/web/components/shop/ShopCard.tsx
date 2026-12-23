@@ -9,6 +9,7 @@ import { shopTexts } from "../../lib/store/texts";
 import { formatNumber } from "../../lib/text/format";
 import { DominoTileView, HiddenTile } from "../DominoTileView";
 import { PlayerName } from "../PlayerName";
+import { CardBanner } from "../profile/CardHead";
 import type { ShopPlayer } from "./ItemPreview";
 import { SoundArt } from "./SoundArt";
 
@@ -59,10 +60,11 @@ export function ShopCard({ labels: t, locale, kind, item, state, player, picked,
   );
 }
 
-/** What is drawn by the game and not from a picture: a tile of each material, one with the standard back, and what a sound pack sounds like. */
+/** What is drawn by the game and not from a picture: a tile of each material, one with the standard back, a card's standard ground, and what a sound pack sounds like. */
 function cardDrawing(kind: StoreItemKind, item: StoreItem | null): ReactNode {
   if (kind === "tile_material") return <DominoTileView tile={{ side1: 6, side2: 3 }} look={{ material: item?.id, onShow: true }} />;
   if (kind === "sound_pack") return <SoundArt item={item} />;
+  if (kind === "banner" && item === null) return <CardBanner id={undefined} />;
   return kind === "tile_back" && item === null ? <HiddenTile orientation="vertical" /> : undefined;
 }
 

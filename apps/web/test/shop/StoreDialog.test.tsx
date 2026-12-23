@@ -174,7 +174,7 @@ describe("the store today", () => {
 
   it("has the frames on the tab of the player's identity, cheapest first, after the standard look", async () => {
     await store({ initialTab: "identity", balance: 5_000 });
-    expect(names(tabs("Identity"))).toEqual(["Frames", "Titles", "Nameplates"]);
+    expect(names(tabs("Identity"))).toEqual(["Frames", "Titles", "Nameplates", "Banners"]);
     expect(cards()).toHaveLength(14);
     expect(cards().slice(0, 3)).toEqual(["DefaultDefaultEquippedYours", "Brushed Steel15,000", "Bronze Laurels40,000"]);
     expect(cards().at(-1)).toBe("Domino Sovereign1,000,000");
@@ -438,6 +438,18 @@ describe("an item in the panel", () => {
     expect([plate?.dataset.plate, plate?.textContent]).toEqual(["gold", "cup_p2"]);
     expect(shown.querySelector(".profileTitle")?.textContent).toBe("Cool Head");
     expect(shown.textContent).toContain("The plate behind your name.");
+  });
+
+  it("shows a banner on the top of the player's own card, with all they wear now; the standard look is a card without one", async () => {
+    look = { frame: "frame.clockwork", plate: "plate.steel", title: "title.cool-head", banner: "banner.aurora" };
+    const shown = await item("Identity", "Banners", "Obsidian Art Deco");
+    const pictures = () => [...panel().querySelectorAll(".cardHead img")].map((img) => img.getAttribute("src"));
+    expect(shown.querySelector(".cardWords")?.textContent).toBe("cup_p2Cool Head");
+    expect(shown.querySelector('[data-plate="steel"]')).not.toBeNull();
+    expect(pictures()).toEqual(["/assets/shop/banner/art-deco.webp", "/assets/avatars/avatar-03.svg", "/assets/shop/frame/clockwork.webp"]);
+    await click(card("Default"));
+    expect(pictures()).toEqual(["/assets/avatars/avatar-03.svg", "/assets/shop/frame/clockwork.webp"]);
+    expect(card("Default").querySelector(".cardBanner")).not.toBeNull();
   });
 
   it("has words of its own for Lightning", async () => {

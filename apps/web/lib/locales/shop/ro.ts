@@ -92,5 +92,19 @@ export const ro = {
   vaultSetDone: "Set complet: {reward}",
   vaultDoublesReward: "Titlul „Lord of Doubles”",
   vaultTrumpsReward: "Atuuri sclipitoare",
-  vaultAllReward: "Revers Master Vault și trofeu"
+  vaultAllReward: "Revers Master Vault și trofeu",
+
+  myPlayerCard: "Cardul meu de jucător",
+  cardNoTrophies: "Încă niciun trofeu",
+  cardEmptySlot: "Gol",
+  cardClassicWins: "Victorii Classic",
+  cardStatsPrivate: "Acest jucător are statisticile private",
+  cardShowStats: "Arată-le altora statisticile mele",
+  cardLoadFailed: "Acest profil nu s-a încărcat.",
+  trophyCupChampion: "Câștigă Provocarea săptămânii",
+  trophyVaultMaster: "Completează întregul tezaur cu relicve",
+  trophyBossSlayer: "Învinge boșii",
+  trophyClassicChampion: "Câștigă 25 de jocuri Classic de clasament",
+  trophyWinStreak: "Câștigă 5 partide multiplayer la rând",
+  trophyHighRoller: "Deține bunuri în valoare de {worth}"
 } as const satisfies ShopMessages;

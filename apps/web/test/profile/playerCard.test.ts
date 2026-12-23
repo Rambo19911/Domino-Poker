@@ -1,0 +1,191 @@
+import { SHOWCASE_SIZE, TROPHY_IDS, type TrophyId } from "@domino-poker/shared";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { createPlayerCard, type PlayerCard } from "../../lib/profile/playerCard";
+import { keyOf, PUBLIC_KEY } from "../publicKey";
+import { FULL, profileServer } from "./profileServer";
+
+afterEach(() => vi.unstubAllGlobals());
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const theirs = () => createPlayerCard(PUBLIC_KEY, undefined);
+const mine = () => createPlayerCard(PUBLIC_KEY, "token-1");
+
+async function opened(card: PlayerCard): Promise<PlayerCard> {
+  await card.load();
+  return card;
+}
+
+/** What the card shows, once it is there. */
+function shown(card: PlayerCard) {
+  const state = card.get();
+  if (state.status !== "ready") throw new Error(`the card is ${state.status}`);
+  const { trophies, stats } = state.card;
+  return { trophies, stats, unsaved: state.unsaved };
+}
+
+describe("another player's card", () => {
+  it("is loading, and then what the server tells", async () => {
+    profileServer();
+    const card = theirs();
+    expect(card.get()).toEqual({ status: "loading" });
+    await card.load();
+    expect(card.get()).toEqual({ status: "ready", unsaved: false, card: { username: "Marta", avatar: "avatar-02", loadout: FULL.loadout, trophies: FULL.trophies, stats: FULL.stats, own: null } });
+  });
+
+  it("says that its stats are private when the server does not send them", async () => {
+    profileServer(FULL, { publicStats: false });
+    expect(shown(await opened(theirs())).stats).toBe("private");
+  });
+
+  it("is missing when no account has the key", async () => {
+    profileServer();
+    const card = createPlayerCard(keyOf("nobody"), undefined);
+    await card.load();
+    expect(card.get()).toEqual({ status: "missing" });
+  });
+
+  it.each([500, "unreachable", "nonsense"] as const)("has failed when the server's answer is %s, and can be asked for again", async (read) => {
+    const server = profileServer();
+    server.read = read;
+    const card = await opened(theirs());
+    expect(card.get()).toEqual({ status: "failed" });
+    server.read = "answers";
+    const again = card.load();
+    expect(card.get()).toEqual({ status: "loading" });
+    await again;
+    expect(shown(card).trophies).toEqual(FULL.trophies);
+  });
+});
+
+describe("the player's own card", () => {
+  const EARNED: readonly TrophyId[] = ["trophy.cup-champion", "trophy.vault-master", "trophy.win-streak"];
+
+  it("has failed when only one of its two answers came", async () => {
+    profileServer();
+    const card = createPlayerCard(PUBLIC_KEY, "another-token");
+    await card.load();
+    expect(card.get()).toEqual({ status: "failed" });
+  });
+
+  it("shows a trophy put on or taken off at once, and saves it", async () => {
+    const server = profileServer(FULL, { earned: EARNED, showcase: ["trophy.win-streak"] });
+    server.hold = true;
+    const card = await opened(mine());
+    card.toggleTrophy("trophy.cup-champion");
+    expect(shown(card).trophies).toEqual(["trophy.win-streak", "trophy.cup-champion"]);
+    server.letGo();
+    await settle();
+    card.toggleTrophy("trophy.win-streak");
+    expect(shown(card).trophies).toEqual(["trophy.cup-champion"]);
+    server.letGo();
+    await settle();
+    expect(server.own.showcase).toEqual(["trophy.cup-champion"]);
+    expect(shown(card)).toMatchObject({ trophies: ["trophy.cup-champion"], unsaved: false });
+  });
+
+  it("begins from the trophies shown when none were ever chosen, and leaves that so until one is", async () => {
+    const server = profileServer(FULL, { earned: EARNED });
+    const card = await opened(mine());
+    card.showStats(false);
+    await settle();
+    expect(server.saves).toEqual([{ publicStats: false, showcase: null }]);
+    card.toggleTrophy("trophy.vault-master");
+    await settle();
+    expect(server.saves.at(-1)).toEqual({ publicStats: false, showcase: ["trophy.cup-champion", "trophy.win-streak"] });
+  });
+
+  it("can show no trophy at all", async () => {
+    const server = profileServer(FULL, { earned: EARNED, showcase: ["trophy.win-streak"] });
+    const card = await opened(mine());
+    card.toggleTrophy("trophy.win-streak");
+    await settle();
+    expect(server.own.showcase).toEqual([]);
+    expect(shown(card).trophies).toEqual([]);
+  });
+
+  it("never asks for a trophy that is not earned, not even one chosen before", async () => {
+    const server = profileServer(FULL, { earned: EARNED, showcase: ["trophy.high-roller", "trophy.win-streak"] });
+    const card = await opened(mine());
+    card.toggleTrophy("trophy.boss-slayer");
+    await settle();
+    expect(server.saves).toEqual([]);
+    card.toggleTrophy("trophy.cup-champion");
+    await settle();
+    expect(server.own.showcase).toEqual(["trophy.win-streak", "trophy.cup-champion"]);
+  });
+
+  it("has room for every trophy there is to earn", () => {
+    expect(TROPHY_IDS.length, "with more than this, a full card needs a way to say so").toBeLessThanOrEqual(SHOWCASE_SIZE);
+  });
+
+  it("hides its stats and shows them again at once", async () => {
+    const server = profileServer();
+    const card = await opened(mine());
+    card.showStats(false);
+    expect(shown(card).stats).toBe("private");
+    card.showStats(true);
+    expect(shown(card).stats).toEqual(FULL.stats);
+    await settle();
+    expect(server.own.publicStats).toBe(true);
+  });
+
+  it("asks for the stats it never saw once they are public", async () => {
+    profileServer(FULL, { publicStats: false });
+    const card = await opened(mine());
+    expect(shown(card).stats).toBe("private");
+    card.showStats(true);
+    expect(shown(card).stats).toBe("loading");
+    await settle();
+    expect(shown(card).stats).toEqual(FULL.stats);
+  });
+
+  it("sends quick changes one after another, and of those made meanwhile only the last", async () => {
+    const server = profileServer(FULL, { earned: EARNED, showcase: [] });
+    server.hold = true;
+    const card = await opened(mine());
+    card.toggleTrophy("trophy.cup-champion");
+    card.toggleTrophy("trophy.vault-master");
+    card.showStats(false);
+    expect(server.saves).toHaveLength(1);
+    server.letGo();
+    await settle();
+    expect(server.saves).toEqual([
+      { publicStats: true, showcase: ["trophy.cup-champion"] },
+      { publicStats: false, showcase: ["trophy.cup-champion", "trophy.vault-master"] }
+    ]);
+    expect(shown(card).trophies).toEqual(["trophy.cup-champion", "trophy.vault-master"]);
+    server.letGo();
+    await settle();
+    expect(server.own).toMatchObject({ publicStats: false, showcase: ["trophy.cup-champion", "trophy.vault-master"] });
+  });
+
+  it.each([400, 500] as const)("goes back to what is saved when the server answers %i, says so, and forgets that with the next change", async (save) => {
+    const server = profileServer(FULL, { earned: EARNED });
+    const card = await opened(mine());
+    server.save = save;
+    card.toggleTrophy("trophy.vault-master");
+    expect(shown(card).trophies).toEqual(["trophy.cup-champion", "trophy.win-streak"]);
+    await settle();
+    expect(shown(card)).toMatchObject({ trophies: EARNED, unsaved: true });
+    server.save = "answers";
+    card.showStats(false);
+    expect(shown(card).unsaved).toBe(false);
+    await settle();
+    expect(shown(card)).toMatchObject({ stats: "private", unsaved: false });
+  });
+
+  it("opened again while a change is on its way, waits for it", async () => {
+    const server = profileServer(FULL, { earned: EARNED, showcase: [] });
+    server.hold = true;
+    const card = await opened(mine());
+    card.toggleTrophy("trophy.cup-champion");
+    const again = mine();
+    const opening = again.load();
+    await settle();
+    expect(again.get()).toEqual({ status: "loading" });
+    server.letGo();
+    await opening;
+    expect(shown(again).trophies).toEqual(["trophy.cup-champion"]);
+  });
+});

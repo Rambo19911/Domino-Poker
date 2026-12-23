@@ -92,5 +92,19 @@ export const it = {
   vaultSetDone: "Set completato: {reward}",
   vaultDoublesReward: "Titolo «Lord of Doubles»",
   vaultTrumpsReward: "Briscole scintillanti",
-  vaultAllReward: "Dorso Master Vault e trofeo"
+  vaultAllReward: "Dorso Master Vault e trofeo",
+
+  myPlayerCard: "La mia scheda giocatore",
+  cardNoTrophies: "Ancora nessun trofeo",
+  cardEmptySlot: "Vuoto",
+  cardClassicWins: "Vittorie Classic",
+  cardStatsPrivate: "Questo giocatore mantiene private le statistiche",
+  cardShowStats: "Mostra le mie statistiche agli altri",
+  cardLoadFailed: "Impossibile caricare questo profilo.",
+  trophyCupChampion: "Vinci una Sfida settimanale",
+  trophyVaultMaster: "Completa tutto il Caveau in Reliquia",
+  trophyBossSlayer: "Batti i boss",
+  trophyClassicChampion: "Vinci 25 partite classificate di Classic",
+  trophyWinStreak: "Vinci 5 partite multigiocatore di fila",
+  trophyHighRoller: "Possiedi oggetti per un valore di {worth}"
 } as const satisfies ShopMessages;

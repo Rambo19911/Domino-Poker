@@ -1,0 +1,138 @@
+import type { OwnProfile, ProfileChoice, PublicKey, PublicProfile, TrophyId } from "@domino-poker/shared";
+
+import { fetchOwnProfile, fetchProfile, saveProfileChoice } from "./profileApi";
+
+export type ProfileStats = NonNullable<PublicProfile["stats"]>;
+
+/** A player's card as it is drawn. */
+export interface CardView extends Pick<PublicProfile, "username" | "avatar" | "loadout"> {
+  /** The ones shown, in their order. */
+  readonly trophies: readonly TrophyId[];
+  /** `loading`: just made public again, and not known here yet. */
+  readonly stats: ProfileStats | "private" | "loading";
+  /** What only its owner sees; null on another player's card. */
+  readonly own: Pick<OwnProfile, "earned" | "publicStats"> | null;
+}
+
+export type PlayerCardState =
+  | { readonly status: "loading" }
+  | { readonly status: "failed" }
+  /** No account has this key (any more). */
+  | { readonly status: "missing" }
+  /** `unsaved`: the last change was refused, and the card is as it was before it. */
+  | { readonly status: "ready"; readonly card: CardView; readonly unsaved: boolean };
+
+/**
+ * One player's card: another's, or the player's own, which can be changed. The server
+ * decides; what is here is its last answer, with the owner's change shown before it is saved.
+ */
+export interface PlayerCard {
+  readonly get: () => PlayerCardState;
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly load: () => Promise<void>;
+  /** Puts an earned trophy on the card, after the others, or takes it off. */
+  readonly toggleTrophy: (id: TrophyId) => void;
+  readonly showStats: (shown: boolean) => void;
+}
+
+/** The change on its way to the server: a card opened meanwhile must not show, and then save, what was before it. */
+let onItsWay: Promise<void> = Promise.resolve();
+
+/** `token`: of the account whose card it is; undefined for the card of another player. */
+export function createPlayerCard(key: PublicKey, token: string | undefined): PlayerCard {
+  let state: PlayerCardState = { status: "loading" };
+  const listeners = new Set<() => void>();
+  const set = (next: PlayerCardState): void => {
+    state = next;
+    for (const listener of listeners) listener();
+  };
+
+  /** The server's own answers, and the choice that is not saved yet. */
+  let profile: PublicProfile | null = null;
+  let confirmed: OwnProfile | null = null;
+  let wanted: ProfileChoice | null = null;
+  let saving = false;
+  let loading: Promise<void> | null = null;
+
+  const own = (): OwnProfile | null => (confirmed === null || wanted === null ? confirmed : { ...confirmed, ...wanted });
+  const show = (unsaved: boolean): void => {
+    if (profile !== null) set({ status: "ready", card: cardOf(profile, own()), unsaved });
+  };
+
+  const read = async (): Promise<void> => {
+    if (state.status !== "loading") set({ status: "loading" });
+    if (token !== undefined) await onItsWay;
+    const [answer, mine] = await Promise.all([fetchProfile(key), token === undefined ? null : fetchOwnProfile(token)]);
+    if (answer.kind !== "ready") return set({ status: answer.kind });
+    if (mine === undefined) return set({ status: "failed" });
+    profile = answer.profile;
+    confirmed = mine;
+    show(false);
+  };
+
+  /** One request at a time, and of the changes made meanwhile only the last: each replaces the whole choice. */
+  const save = async (known: string): Promise<void> => {
+    saving = true;
+    let saved = true;
+    while (wanted !== null) {
+      const choice: ProfileChoice = wanted;
+      const answer = await saveProfileChoice(known, choice);
+      saved = answer !== undefined;
+      confirmed = answer ?? confirmed;
+      if (wanted === choice) wanted = null;
+    }
+    saving = false;
+    show(!saved);
+    if (confirmed?.publicStats === true && profile?.stats === undefined) void readStats();
+  };
+
+  /** The server does not send stats that are private: once public, they have to be asked for. */
+  const readStats = async (): Promise<void> => {
+    const answer = await fetchProfile(key);
+    if (answer.kind !== "ready") return set({ status: answer.kind });
+    profile = answer.profile;
+    show(state.status === "ready" && state.unsaved);
+  };
+
+  const choose = (change: Partial<ProfileChoice>): void => {
+    const now = own();
+    if (token === undefined || now === null) return;
+    wanted = { publicStats: now.publicStats, showcase: now.showcase, ...change };
+    show(false);
+    if (!saving) onItsWay = save(token);
+  };
+
+  return {
+    get: () => state,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    load: () => {
+      loading ??= read().finally(() => {
+        loading = null;
+      });
+      return loading;
+    },
+    toggleTrophy: (id) => {
+      const now = own();
+      if (profile === null || now?.earned.includes(id) !== true) return;
+      const { trophies } = cardOf(profile, now);
+      choose({ showcase: trophies.includes(id) ? trophies.filter((each) => each !== id) : [...trophies, id] });
+    },
+    showStats: (publicStats) => choose({ publicStats })
+  };
+}
+
+function cardOf({ username, avatar, loadout, trophies, stats }: PublicProfile, own: OwnProfile | null): CardView {
+  const person = { username, avatar, loadout };
+  if (own === null) return { ...person, trophies, stats: stats ?? "private", own };
+  const { earned, publicStats, showcase } = own;
+  return {
+    ...person,
+    // Until the player chooses, the server does. One chosen before may no longer be earned.
+    trophies: showcase === null ? trophies : showcase.flatMap((id) => earned.filter((each) => each === id)),
+    stats: publicStats ? (stats ?? "loading") : "private",
+    own: { earned, publicStats }
+  };
+}

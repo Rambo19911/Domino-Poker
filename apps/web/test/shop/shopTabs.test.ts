@@ -15,12 +15,12 @@ describe("the store's tabs", () => {
   });
 
   it("show what is on sale, and the levels of the Sage still to come", () => {
-    expect(outline(SHOP_ITEMS)).toEqual(["tiles: vault_tier, tile_material, tile_back", "identity: avatar_frame, title, nameplate", "table: theme, slam_fx, sound_pack", "advisor: bot_assistant"]);
+    expect(outline(SHOP_ITEMS)).toEqual(["tiles: vault_tier, tile_material, tile_back", "identity: avatar_frame, title, nameplate, banner", "table: theme, slam_fx, sound_pack", "advisor: bot_assistant"]);
     const names = SHOP_ITEMS.map((item) => item.name);
-    expect(names).toHaveLength(66 + 84);
+    expect(names).toHaveLength(71 + 84);
     expect(names).toEqual(expect.arrayContaining(["Twilight", "Rain Drops", "Pop Out", "Confetti", "Bubbles", "Luminous", "Apprentice", "Tactician", "The Sage", "Match Analyst", "Grandmaster Lab"]));
     expect(SHOP_ITEMS.filter((item) => item.kind === "tile_material").map((item) => item.name)).toEqual(["Walnut", "Obsidian", "Jade", "Marble", "Crystal", "Forged Gold"]);
-    // No back and no frame of a season: those come with their season.
+    // No back, no frame and no banner of a season: those come with their season.
     expect(SHOP_ITEMS.filter((item) => item.kind === "tile_back").map((item) => item.name)).toEqual([
       "Emerald Geometry", "Obsidian Hex", "Platinum Checker", "Crystal Prism", "Midnight Diamond", "Art Deco Brass",
       "Amethyst Royal", "Obsidian Circuit", "Royal Velvet", "Cosmic Constellation", "Golden Filigree", "Crimson Deco"
@@ -30,6 +30,7 @@ describe("the store's tabs", () => {
       "Amethyst Silver", "Obsidian Deco", "Clockwork", "Platinum Prism",
       "Royal Velvet Crown", "Molten Obsidian", "Cosmic Astrolabe", "Domino Sovereign"
     ]);
+    expect(SHOP_ITEMS.filter((item) => item.kind === "banner").map((item) => item.name)).toEqual(["Cosmic Club", "Obsidian Art Deco", "Royal Velvet", "Aurora", "Golden Vault"]);
     expect(SHOP_ITEMS.map((item) => item.id)).not.toContain("bot.supportHuman");
   });
 

@@ -10,7 +10,7 @@ export function plateOf(loadout: PublicLoadout | undefined): string | undefined 
 /** How much of a nameplate there is room for: all of it behind the name, or in a list a stripe of its colour. */
 const VARIANTS = { full: "plateBox plate", compact: "plateStripe" } as const;
 
-type Tag = "span" | "strong" | "div" | "dt";
+type Tag = "span" | "strong" | "div" | "dt" | "h2";
 
 /**
  * A player's name with the nameplate they wear, anywhere but on their avatar (`PlayerAvatar`).

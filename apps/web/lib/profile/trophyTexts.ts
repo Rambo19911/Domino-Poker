@@ -1,0 +1,24 @@
+import { TROPHIES, type TrophyId } from "@domino-poker/shared";
+
+import type { Locale } from "../i18n";
+import type { ShopMessages } from "../locales/shop/types";
+import { shopTexts } from "../store/texts";
+
+/** What a trophy is called: in English in every language, as the items of the store are. */
+export function trophyName(id: TrophyId): string {
+  return TROPHIES.find((trophy) => trophy.id === id)!.name;
+}
+
+const CONDITIONS: Readonly<Record<TrophyId, keyof ShopMessages>> = {
+  "trophy.cup-champion": "trophyCupChampion",
+  "trophy.vault-master": "trophyVaultMaster",
+  "trophy.boss-slayer": "trophyBossSlayer",
+  "trophy.classic-champion": "trophyClassicChampion",
+  "trophy.win-streak": "trophyWinStreak",
+  "trophy.high-roller": "trophyHighRoller"
+};
+
+/** What it takes to earn it. */
+export function trophyCondition(locale: Locale, id: TrophyId): string {
+  return shopTexts(locale)(CONDITIONS[id], { worth: 10_000_000 });
+}

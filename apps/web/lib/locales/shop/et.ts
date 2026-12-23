@@ -92,5 +92,19 @@ export const et = {
   vaultSetDone: "Komplekt koos: {reward}",
   vaultDoublesReward: "Tiitel „Lord of Doubles“",
   vaultTrumpsReward: "Sädelevad trumbid",
-  vaultAllReward: "Master Vaulti tagakülg ja trofee"
+  vaultAllReward: "Master Vaulti tagakülg ja trofee",
+
+  myPlayerCard: "Minu mängijakaart",
+  cardNoTrophies: "Trofeesid veel pole",
+  cardEmptySlot: "Tühi",
+  cardClassicWins: "Classicu võidud",
+  cardStatsPrivate: "See mängija hoiab oma statistika privaatsena",
+  cardShowStats: "Näita mu statistikat teistele",
+  cardLoadFailed: "Seda profiili ei õnnestunud laadida.",
+  trophyCupChampion: "Võida Nädala väljakutse",
+  trophyVaultMaster: "Vii kogu varakamber reliikviani",
+  trophyBossSlayer: "Alista bossid",
+  trophyClassicChampion: "Võida 25 Classicu reitingumängu",
+  trophyWinStreak: "Võida 5 mitmikmängu partiid järjest",
+  trophyHighRoller: "Kogu {worth} väärtuses kaupa"
 } as const satisfies ShopMessages;

@@ -92,5 +92,19 @@ export const be = {
   vaultSetDone: "Набор сабраны: {reward}",
   vaultDoublesReward: "Тытул «Lord of Doubles»",
   vaultTrumpsReward: "Зіхоткія козыры",
-  vaultAllReward: "Кашуля Master Vault і трафей"
+  vaultAllReward: "Кашуля Master Vault і трафей",
+
+  myPlayerCard: "Мая картка гульца",
+  cardNoTrophies: "Трафеяў пакуль няма",
+  cardEmptySlot: "Пуста",
+  cardClassicWins: "Перамогі Classic",
+  cardStatsPrivate: "Гэты гулец схаваў сваю статыстыку",
+  cardShowStats: "Паказваць маю статыстыку іншым",
+  cardLoadFailed: "Гэты профіль не загрузіўся.",
+  trophyCupChampion: "Перамажы ў Выкліку тыдня",
+  trophyVaultMaster: "Давядзі ўсю скарбніцу да ўзроўню рэліквіі",
+  trophyBossSlayer: "Перамажы босаў",
+  trophyClassicChampion: "Выйграй 25 рэйтынгавых гульняў у Classic",
+  trophyWinStreak: "Выйграй 5 сеткавых партый запар",
+  trophyHighRoller: "Валодай таварамі на суму {worth}"
 } as const satisfies ShopMessages;

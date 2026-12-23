@@ -92,5 +92,19 @@ export const uk = {
   vaultSetDone: "Набір зібрано: {reward}",
   vaultDoublesReward: "Титул «Lord of Doubles»",
   vaultTrumpsReward: "Іскристі козирі",
-  vaultAllReward: "Сорочка Master Vault і трофей"
+  vaultAllReward: "Сорочка Master Vault і трофей",
+
+  myPlayerCard: "Моя картка гравця",
+  cardNoTrophies: "Поки що немає трофеїв",
+  cardEmptySlot: "Порожньо",
+  cardClassicWins: "Перемоги Classic",
+  cardStatsPrivate: "Статистика цього гравця прихована",
+  cardShowStats: "Показувати мою статистику іншим",
+  cardLoadFailed: "Не вдалося завантажити профіль.",
+  trophyCupChampion: "Переможи у Виклику тижня",
+  trophyVaultMaster: "Доведи все Сховище до рівня реліквії",
+  trophyBossSlayer: "Переможи босів",
+  trophyClassicChampion: "Виграй 25 рейтингових партій у Classic",
+  trophyWinStreak: "Виграй 5 мережевих партій поспіль",
+  trophyHighRoller: "Володій товарами на суму {worth}"
 } as const satisfies ShopMessages;

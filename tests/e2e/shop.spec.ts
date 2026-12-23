@@ -592,6 +592,63 @@ test.describe("a slam", () => {
   }
 });
 
+test.describe("a banner", () => {
+  const WORN = { frame: "frame.gold-casino", plate: "plate.steel", title: "title.club-member" };
+
+  for (const size of [...SIZES, { width: 320, height: 640 }]) {
+    const phone = size.width <= 480;
+
+    for (const language of ["en", "lv"]) {
+      test(`is a wide picture, shown on the top of the player's own card, and is bought and put on (${size.width}x${size.height}, ${language})`, async ({ page }) => {
+        const account: Account = { ...newAccount(), username: "Long_Name_Of_20_Char", owned: Object.values(WORN), loadout: WORN, saved: true };
+        const dialog = await openStore(page, size, { language, account });
+        await pickTab(dialog, language === "lv" ? "Identitāte" : "Identity");
+        const section = dialog.getByRole("tab", { name: language === "lv" ? "Baneri" : "Banners" });
+        await section.click();
+        await expect(section).toBeInViewport({ ratio: 0.98 });
+        await expect(dialog.locator(".shopCard")).toHaveCount(6);
+        for (const each of await dialog.locator(".shopCard").all()) await expect(each).toBeInViewport({ ratio: 1 });
+        const drawn = await dialog.locator(".shopCard").evaluateAll((cards) =>
+          cards.map((each) => {
+            const picture = each.querySelector(".shopCardArt > :is(img, .cardBanner)")!.getBoundingClientRect();
+            return { fills: Math.abs(picture.width - each.clientWidth) <= 1, shape: Math.round((picture.width / picture.height) * 10) };
+          })
+        );
+        expect(drawn).toEqual(Array.from({ length: 6 }, () => ({ fills: true, shape: 40 })));
+        expect(new Set(await dialog.locator(".shopCard").evaluateAll((cards) => cards.map((each) => each.getBoundingClientRect().left))).size).toBe(phone ? 2 : 3);
+        await shoot(page, `banners-${language}`, size);
+
+        for (const name of ["Obsidian Art Deco", "Golden Vault"]) {
+          await card(dialog, name).click();
+          const preview = panel(dialog).locator(".shopPreview");
+          await expect(preview.locator(".frameImg")).toBeVisible();
+          const parts = await preview.evaluate((element) => {
+            const whole = element.getBoundingClientRect();
+            const all = [...element.querySelectorAll(".cardBanner, .frameImg, .cardName, .cardTitle")].map((part) => part.getBoundingClientRect()).filter(({ width }) => width > 0);
+            return { seen: all.length, inside: all.every(({ left, right, top, bottom }) => left >= whole.left && right <= whole.right && top >= whole.top && bottom <= whole.bottom) };
+          });
+          expect(parts).toEqual({ seen: phone ? 2 : 4, inside: true });
+          await expect(panel(dialog).locator(".shopBuy")).toBeInViewport({ ratio: 1 });
+          expect(await cutOff(panel(dialog))).toEqual([]);
+          expect(await panel(dialog).evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
+          await shoot(page, `banner-${name.split(" ")[0]!.toLowerCase()}-${language}`, size);
+        }
+
+        await card(dialog, "Cosmic Club").click();
+        await panel(dialog).locator(".shopBuy").click();
+        await panel(dialog).getByRole("button", { name: language === "lv" ? "Lietot" : "Equip", exact: true }).click();
+        await expect(card(dialog, "Cosmic Club")).toHaveAttribute("data-state", "worn");
+        await expect.poll(() => account.loadout).toEqual({ ...WORN, banner: "banner.cosmic-club" });
+        await dialog.locator(".shopCard").first().click();
+        await expect(panel(dialog).locator(".cardBanner img")).toHaveCount(0);
+        // Without a picture the standard ground is as wide as one.
+        expect(await panel(dialog).locator(".shopPreview").evaluate((element) => Math.abs(element.clientWidth - element.querySelector(".cardBanner")!.getBoundingClientRect().width))).toBeLessThanOrEqual(1);
+        await shoot(page, `banner-default-${language}`, size);
+      });
+    }
+  }
+});
+
 test.describe("the vault", () => {
   const TILES = getFullSet();
   const engraved = (level: (index: number) => number): string[] => TILES.flatMap((tile, index) => Array.from({ length: level(index) }, (_, at) => `vault.${tileKey(tile)}.${at + 1}`));

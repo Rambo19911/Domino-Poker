@@ -59,7 +59,7 @@ describe("store-catalog", () => {
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 
-  it("sells only the themes, the backs and frames of no season, the materials, the titles, the nameplates, the sound packs, the slams but one, three levels of the Sage and the engravings; the other 40 items are hidden", () => {
+  it("sells only the themes, the backs, frames and banners of no season, the materials, the titles, the nameplates, the sound packs, the slams but one, three levels of the Sage and the engravings; the other 35 items are hidden", () => {
     const sold = STORE_CATALOG.filter((item) => !item.hidden && !item.retired);
     expect(sold.filter((item) => item.kind === "vault_tier")).toHaveLength(84);
     const visible = sold.filter((item) => item.kind !== "vault_tier").map((item) => item.name);
@@ -119,6 +119,11 @@ describe("store-catalog", () => {
       "Amethyst",
       "Gold",
       "Aurora",
+      "Cosmic Club",
+      "Obsidian Art Deco",
+      "Royal Velvet",
+      "Aurora",
+      "Golden Vault",
       "Oak Table",
       "Marble Hall",
       "Casino Chips",
@@ -129,7 +134,7 @@ describe("store-catalog", () => {
       "Phoenix Flame",
       "Nebula Portal"
     ]);
-    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(40);
+    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(35);
   });
 
   it("gives every item a name and a price in whole coins", () => {
