@@ -65,3 +65,10 @@ it("at a room's table, where a bot can take any seat, four bots have four backs,
     for (const place of ["back", "frame", "title"] as const) expect(new Set(four.map((look) => look[place])).size, `${seed} ${place}`).toBe(4);
   }
 });
+
+it("is never made of a season's goods, which a player finds in the Store only in their season", () => {
+  const seasonal = new Set(STORE_CATALOG.filter((item) => item.season !== undefined).map((item) => item.id));
+  expect(seasonal.size).toBe(16);
+  const worn = TIERS.flatMap((tier) => seeds.flatMap((seed) => ([0, 1, 2, 3] as const).flatMap((seat) => Object.values(botLoadout(seed, seat, tier)))));
+  expect(worn.filter((id) => typeof id === "string" && seasonal.has(id))).toEqual([]);
+});

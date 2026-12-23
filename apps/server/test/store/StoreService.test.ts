@@ -62,8 +62,10 @@ describe("StoreService", () => {
   it("refuses every hidden item as unknown and takes no coins", async () => {
     await wallet.grantSignupBonus("u1");
     await wallet.adminAdjust("u1", "topup", 1_000_000_000);
-    const hidden = STORE_CATALOG.filter((item) => item.hidden);
+    // Nothing of the catalogue is hidden today.
+    const hidden = STORE_CATALOG.filter((item) => item.season !== undefined).map((item) => ({ ...item, hidden: true as const }));
     expect(hidden.length).toBeGreaterThan(0);
+    store = new StoreService(wallet, { catalog: hidden, isSeasonOpen: () => true });
     for (const item of hidden) {
       expect(await store.purchase("u1", item.id, NOW), item.id).toEqual({ ok: false, reason: "unknown_item" });
     }

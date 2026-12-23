@@ -1,6 +1,7 @@
 import { getStoreItem, ownedWithRewards, publicLoadoutSchema, vaultString, type LoadoutChoice } from "@domino-poker/shared";
 
 import { readErrorBalance } from "../slots/slotsApi";
+import { deviceSeason, seasonOf, type SeasonNow } from "./season";
 import { apiBuyItem, apiFetchLoadout, apiFetchOwned, apiSaveLoadout, type LoadoutView } from "./storeApi";
 
 /**
@@ -25,12 +26,17 @@ export interface PlayerStoreState {
   readonly owned: readonly string[] | null;
   /** Null until known. */
   readonly worn: LoadoutView | null;
+  /** As the server says it, and by its clock; a guest, who asks it nothing, goes by the device's. */
+  readonly season?: SeasonNow | undefined;
   /** The item being paid for. */
   readonly buying: string | null;
 }
 
-/** `owned`: it was the player's already, and cost nothing. `busy`: another purchase was still under way. */
-export type BuyOutcome = "bought" | "owned" | "insufficient" | "failed" | "busy";
+/**
+ * `owned`: it was the player's already, and cost nothing. `offSeason`: its season has ended, and
+ * `season` says so by now. `busy`: another purchase was still under way.
+ */
+export type BuyOutcome = "bought" | "owned" | "insufficient" | "offSeason" | "failed" | "busy";
 
 const NOTHING_KNOWN: PlayerStoreState = { status: "loading", owned: null, worn: null, buying: null };
 const GUEST: PlayerStoreState = { status: "ready", owned: [], worn: { loadout: {}, public: {}, saved: false }, buying: null };
@@ -43,7 +49,7 @@ export function createPlayerStore({ getToken, onBalance, browserTheme }: {
 }): PlayerStore {
   // One store belongs to one account: a choice still waiting must not be saved for the next one.
   const token = getToken();
-  let state = token === undefined ? GUEST : NOTHING_KNOWN;
+  let state = token === undefined ? { ...GUEST, season: deviceSeason() } : NOTHING_KNOWN;
   const listeners = new Set<() => void>();
   const set = (change: Partial<PlayerStoreState>): void => {
     state = { ...state, ...change };
@@ -73,7 +79,7 @@ export function createPlayerStore({ getToken, onBalance, browserTheme }: {
     const theme = browserTheme();
     const toMove = worn.ok && !worn.data.saved && theme !== undefined && nowOwned?.includes(theme) === true;
     if (worn.ok) confirmed = toMove ? { ...worn.data, loadout: { ...worn.data.loadout, theme } } : worn.data;
-    set({ owned: nowOwned, worn: shown(), status: nowOwned !== null && confirmed !== null ? "ready" : "failed" });
+    set({ owned: nowOwned, season: owned.ok ? seasonOf(owned.data) : state.season, worn: shown(), status: nowOwned !== null && confirmed !== null ? "ready" : "failed" });
     // The account has never chosen: what the browser kept is its first choice. Not saved, it is still worn here and asked for again with the next look.
     if (toMove && confirmed !== null && wanted === null) void choose(known, confirmed.loadout);
   };
@@ -103,25 +109,29 @@ export function createPlayerStore({ getToken, onBalance, browserTheme }: {
     return saving;
   };
 
+  const load = (known: string): Promise<void> => {
+    loading ??= read(known).finally(() => {
+      loading = null;
+    });
+    return loading;
+  };
+
   return {
     get: () => state,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    load: () => {
-      if (token === undefined) return Promise.resolve();
-      loading ??= read(token).finally(() => {
-        loading = null;
-      });
-      return loading;
-    },
+    load: () => (token === undefined ? Promise.resolve() : load(token)),
     buy: async (itemId) => {
       if (state.buying !== null) return "busy";
       if (token === undefined) return "failed";
       set({ buying: itemId });
       const result = await apiBuyItem(token, itemId);
       changes += 1;
+      const offSeason = !result.ok && result.error === "off_season";
+      // Until the server has said which season it is, the item must not look as if it could be bought.
+      if (offSeason) await load(token);
       const balance = result.ok ? result.data.balance : readErrorBalance(result.body);
       const owned = result.ok ? ownedWithRewards([...(state.owned ?? []), itemId]) : state.owned;
       // An engraving is worn as soon as it is owned: the answer does not say so, but the server draws it from the same list.
@@ -129,6 +139,8 @@ export function createPlayerStore({ getToken, onBalance, browserTheme }: {
       set({ buying: null, owned, worn: shown() });
       if (balance !== undefined && getToken() === token) onBalance(balance);
       if (result.ok) return result.data.alreadyOwned ? "owned" : "bought";
+      // Still in season by what is known: the question failed too.
+      if (offSeason && getStoreItem(itemId)?.season !== state.season?.id) return "offSeason";
       return result.error === "insufficient_coins" ? "insufficient" : "failed";
     },
     wear: (place, itemId) => {

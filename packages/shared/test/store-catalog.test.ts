@@ -71,7 +71,7 @@ describe("store-catalog", () => {
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 
-  it("sells only the themes, the backs, frames and banners of no season, the materials, the titles, the nameplates, the emblems of no season, the sound packs, the slams, the victories, the stickers, the five levels of the Sage and the engravings; the other 16 items are hidden", () => {
+  it("sells the themes, the backs, frames, emblems and banners, each with those of the four seasons, the materials, the titles, the nameplates, the sound packs, the slams, the victories, the stickers, the five levels of the Sage and the engravings; nothing is hidden", () => {
     const sold = STORE_CATALOG.filter((item) => !item.hidden && !item.retired);
     expect(sold.filter((item) => item.kind === "vault_tier")).toHaveLength(84);
     const visible = sold.filter((item) => item.kind !== "vault_tier").map((item) => item.name);
@@ -99,6 +99,10 @@ describe("store-catalog", () => {
       "Cosmic Constellation",
       "Golden Filigree",
       "Crimson Deco",
+      "Sapphire Frost",
+      "Emerald Scales",
+      "Golden Sunburst",
+      "Amber Oak",
       "Walnut",
       "Obsidian",
       "Jade",
@@ -118,6 +122,10 @@ describe("store-catalog", () => {
       "Molten Obsidian",
       "Cosmic Astrolabe",
       "Domino Sovereign",
+      "Sapphire Frost",
+      "Emerald Botanical",
+      "Solar Eclipse",
+      "Amber Oak",
       "Club Member",
       "Night Owl",
       "Cool Head",
@@ -143,11 +151,19 @@ describe("store-catalog", () => {
       "Sovereign Seal",
       "Golden Crown",
       "Imperial Phoenix",
+      "Winter Frost",
+      "Spring Blossom",
+      "Summer Sun",
+      "Amber Oak",
       "Cosmic Club",
       "Obsidian Art Deco",
       "Royal Velvet",
       "Aurora",
       "Golden Vault",
+      "Crystal Palace",
+      "Emerald Sanctuary",
+      "Imperial Eclipse",
+      "Amber Oak",
       "Oak Table",
       "Marble Hall",
       "Casino Chips",
@@ -165,7 +181,7 @@ describe("store-catalog", () => {
       "Attitude",
       "Big Moments"
     ]);
-    expect(STORE_CATALOG.filter((item) => item.hidden)).toHaveLength(16);
+    expect(STORE_CATALOG.filter((item) => item.hidden)).toEqual([]);
   });
 
   it("gives every item a name and a price in whole coins", () => {

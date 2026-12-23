@@ -5,12 +5,13 @@ import type { AppStrings, Locale } from "../../lib/i18n";
 import type { ItemState } from "../../lib/store/itemState";
 import { useEarnedTitle } from "../../lib/store/LoadoutContext";
 import { cardPicture, COIN_PICTURE, scrimStyle } from "../../lib/store/shopArt";
-import { shopTexts } from "../../lib/store/texts";
+import { seasonTexts, shopTexts } from "../../lib/store/texts";
 import { formatNumber } from "../../lib/text/format";
 import { DominoTileView, HiddenTile } from "../DominoTileView";
 import { PlayerName } from "../PlayerName";
 import { CardBanner } from "../profile/CardHead";
 import type { ShopPlayer } from "./ItemPreview";
+import { SeasonGlyph } from "./SeasonGlyph";
 import { SoundArt } from "./SoundArt";
 import { PackOfStickers } from "./StickersPreview";
 
@@ -42,6 +43,12 @@ export function ShopCard({ labels: t, locale, kind, item, state, player, picked,
           {state.kind === "locked" ? <Mark path={LOCK} /> : null}
         </span>
         <span className="shopCardName">{name}</span>
+        {item?.season === undefined ? null : (
+          <span className="shopCardTag" data-tag="season" data-season={item.season}>
+            <SeasonGlyph season={item.season} />
+            <span>{seasonTexts(locale, item.season).name}</span>
+          </span>
+        )}
         {state.kind === "worn" ? <span className="shopCardTag" data-tag="worn">{text("equipped")}</span> : null}
         {owned && state.kind !== "worn" && item !== null ? <span className="shopCardTag">{t.storeOwned}</span> : null}
         {state.kind === "soon" ? <span className="shopCardTag" data-tag="soon">{text("soon")}</span> : null}

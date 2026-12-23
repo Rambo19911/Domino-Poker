@@ -50,7 +50,7 @@ function Store() {
       isAuthed
       onClose={close}
       onRequireLogin={vi.fn()}
-      onEarnCoins={vi.fn()}
+      onEarnCoins={vi.fn()} onOpenArena={vi.fn()}
     />
   );
 }

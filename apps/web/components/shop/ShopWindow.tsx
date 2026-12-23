@@ -4,7 +4,8 @@ import type { StoreItem, StoreItemKind } from "@domino-poker/shared";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { tabArtPath } from "../../lib/store/shopArt";
-import { filledTabs, type FilledSection, type ShopTabId } from "../../lib/store/shopTabs";
+import type { SeasonNow } from "../../lib/store/season";
+import { collectionOf, filledTabs, onShow, type FilledSection, type ShopTabId } from "../../lib/store/shopTabs";
 import { shopTexts } from "../../lib/store/texts";
 import { CoinBalance } from "../CoinBalance";
 import { Dialog } from "../Dialog";
@@ -12,6 +13,7 @@ import { Button } from "../ui/Button";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 import { panelId, tabId, Tabs } from "../ui/Tabs";
+import { ClubSection } from "./ClubSection";
 import { ShopSection, type SectionProps } from "./ShopSection";
 import { usePhone } from "./usePhone";
 import { VaultSection } from "./VaultSection";
@@ -27,34 +29,40 @@ const SECTIONS_BASE = "shop-section";
  */
 export function ShopWindow({
   items,
+  season,
   initialTab,
   onRetry,
   onPick,
+  onOpenArena,
   onClose,
   ...rest
 }: SectionProps & {
   readonly items: readonly StoreItem[];
+  /** Undefined until known, and where the server names none. */
+  readonly season: SeasonNow | undefined;
   /** The tab to open on, if it is there. */
   readonly initialTab?: ShopTabId | undefined;
   readonly onRetry: () => void;
   /** A tab, a section or an item was picked, or an item put away. */
   readonly onPick: () => void;
+  readonly onOpenArena: () => void;
   readonly onClose: () => void;
 }) {
   const { labels: t, locale, shopper } = rest;
   const text = shopTexts(locale);
   const phone = usePhone();
-  const tabs = filledTabs(items);
   const [pickedTab, setPickedTab] = useState(initialTab);
   const [pickedKind, setPickedKind] = useState<StoreItemKind>();
   const [pickedId, setPickedId] = useState<string>();
+  // Until the server has answered the club is there, and waits like any tab: it does not push the others aside as it comes.
+  const tabs = filledTabs(onShow(items, { season: season?.id, owned: shopper.owned, pickedId }), rest.status !== "ready" || collectionOf(items, season?.id).length > 0);
   const card = usePickedCard(phone ? pickedId : undefined);
 
   const tab = tabs.find(({ id }) => id === pickedTab) ?? tabs[0];
   const section = tab?.sections.find(({ kind }) => kind === pickedKind) ?? tab?.sections[0];
   const named = tab?.sections.flatMap(({ kind, label }) => (label === null ? [] : [{ id: kind, label: text(label) }])) ?? [];
 
-  const goTo = (to: { readonly tab?: ShopTabId | undefined; readonly kind?: StoreItemKind; readonly id?: string }): void => {
+  const goTo = (to: { readonly tab?: ShopTabId | undefined; readonly kind?: StoreItemKind | undefined; readonly id?: string }): void => {
     onPick();
     setPickedTab(to.tab ?? tab?.id);
     setPickedKind(to.kind);
@@ -70,7 +78,8 @@ export function ShopWindow({
     goTo({ tab: tabs.find(({ sections }) => sections.some((each) => each.kind === kind))?.id, kind, id });
   };
 
-  const drawSection = ({ kind, items: sold }: FilledSection): ReactNode => {
+  /** Without a section: the club, whose items are of many kinds. */
+  const drawSection = (shownSection: FilledSection | undefined): ReactNode => {
     if (rest.status === "failed") {
       return (
         <div className="shopFailed" role="alert">
@@ -81,17 +90,27 @@ export function ShopWindow({
     }
     const shown = {
       ...rest,
+      actions: {
+        ...rest.actions,
+        // It stays in the panel, whatever is first there by the time the server answers: the season may have ended.
+        onBuy: (item: StoreItem) => {
+          if (item.season !== undefined) setPickedId(item.id);
+          rest.actions.onBuy(item);
+        }
+      },
       ref: card.section,
       phone,
       pickedId,
-      onPick: (id: string) => (phone && id === pickedId ? putAway() : goTo({ kind, id })),
+      onPick: (id: string) => (phone && id === pickedId ? putAway() : goTo({ kind: shownSection?.kind, id })),
       onPutAway: putAway,
       onPickItem: goToItem
     };
+    if (shownSection === undefined) return <ClubSection {...shown} season={season} items={items} onOpenArena={onOpenArena} />;
+    const { kind, items: sold } = shownSection;
     // The vault begins anew once it is known what is in it: which tile to show first follows from that.
     return kind === "vault_tier" ? <VaultSection {...shown} key={`${kind} ${rest.status}`} /> : <ShopSection {...shown} key={kind} kind={kind} items={sold} />;
   };
-  const content = section === undefined ? null : drawSection(section);
+  const content = drawSection(section);
 
   return (
     <Dialog ariaLabelledBy="store-title" className="storeDialog" onEscape={phone && pickedId !== undefined ? putAway : onClose}>
@@ -103,7 +122,7 @@ export function ShopWindow({
         </IconButton>
       </header>
 
-      {tab === undefined || section === undefined ? null : (
+      {tab === undefined ? null : (
         <>
           <div className="shopTabsFrame" style={tabPictures(tabs)}>
             <Tabs
@@ -116,7 +135,7 @@ export function ShopWindow({
             />
           </div>
           <div className="shopTabPanel" id={panelId(TABS_BASE, tab.id)} role="tabpanel" aria-labelledby={tabId(TABS_BASE, tab.id)}>
-            {named.length === 0 ? (
+            {section === undefined || named.length === 0 ? (
               content
             ) : (
               <>

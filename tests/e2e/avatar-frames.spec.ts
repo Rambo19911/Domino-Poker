@@ -864,7 +864,7 @@ for (const size of SIZES) {
 test.describe("every frame on sale", () => {
   const ON_SALE = STORE_CATALOG.filter(({ kind, hidden }) => kind === "avatar_frame" && hidden !== true).map(({ id }) => id);
   /** Four to a table. */
-  const TABLES = [0, 4, 8, 12].map((from) => [0, 1, 2, 3].map((seat) => ON_SALE[(from + seat) % ON_SALE.length]!));
+  const TABLES = [0, 4, 8, 12, 16].map((from) => [0, 1, 2, 3].map((seat) => ON_SALE[(from + seat) % ON_SALE.length]!));
   const drawn = (page: Page): Promise<boolean[]> =>
     page.locator(".frameImg").evaluateAll((frames) => Promise.all(frames.map((frame) => (frame as HTMLImageElement).decode().then(() => true, () => false))));
 

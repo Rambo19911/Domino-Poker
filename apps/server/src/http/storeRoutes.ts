@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import { seasonAt } from "@domino-poker/shared";
 import { z } from "zod";
 
 import type { AuthService } from "../auth/AuthService.js";
@@ -11,7 +12,7 @@ import { RateLimiter } from "./rateLimiter.js";
 
 /**
  * Veikala HTTP maršruti (Fāze 4): `POST /store/buy` (nopērk preci par monētām) un
- * `GET /store/owned` (piederošo preču saraksts), `GET`/`PUT /store/loadout` (ko spēlētājs valkā). Auth obligāts (anonīmie nepērk).
+ * `GET /store/owned` (piederošo preču saraksts un sezona, kuras preces pārdod), `GET`/`PUT /store/loadout` (ko spēlētājs valkā). Auth obligāts (anonīmie nepērk).
  * Serveris ir autoritatīvs: cena no kataloga, debets+īpašums atomiski (`StoreService`).
  * (Prod: vajag Caddy `reverse_proxy /store`, citādi 404.)
  */
@@ -136,7 +137,10 @@ async function handleOwned(
   const userId = await admit(request, response, options, limiter);
   if (userId === undefined) return;
   const owned = await options.store.listOwned(userId);
-  writeJson(response, 200, { owned });
+  const now = options.clock();
+  const season = seasonAt(now);
+  // With its own time, so that a computer whose clock is wrong still counts the days right.
+  writeJson(response, 200, { owned, season: season.id, seasonEndsAt: season.endsAt, serverNow: now });
 }
 
 async function handleBuy(

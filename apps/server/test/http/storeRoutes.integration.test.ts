@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { STORE_CATALOG, THEME_PRICE, type StoreItem } from "@domino-poker/shared";
+import { isSeasonOpen, STORE_CATALOG, THEME_PRICE, type StoreItem } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AuthService } from "../../src/auth/AuthService.js";
@@ -27,13 +27,15 @@ describe("Store HTTP routes (integration)", () => {
   let wallet: WalletService;
   let server: ReturnType<typeof createHealthHttpServer>;
   let base: string;
+  let now: number;
 
   beforeEach(async () => {
-    const clock = () => 100_000;
+    now = Date.UTC(2026, 6, 15);
+    const clock = () => now;
     storage = new SqliteStorage({ filename: ":memory:" });
     const auth = new AuthService({ store: storage, clock });
     wallet = new WalletService({ coins: storage, clock });
-    const store = new StoreService(wallet, { catalog: [...STORE_CATALOG, ...RULED_ITEMS], onPurchase: (userId) => loadouts.forget(userId) });
+    const store = new StoreService(wallet, { catalog: [...STORE_CATALOG, ...RULED_ITEMS], isSeasonOpen, onPurchase: (userId) => loadouts.forget(userId) });
     const loadouts = new LoadoutService({ store: storage, wallet, clock });
     server = createHealthHttpServer({
       apiHandlers: [
@@ -124,7 +126,7 @@ describe("Store HTTP routes (integration)", () => {
 
     const owned = await get("/store/owned", token);
     expect(owned.status).toBe(200);
-    expect((await owned.json()) as { owned: string[] }).toEqual({ owned: ["theme.bubbles"] });
+    expect((await owned.json()) as { owned: string[] }).toMatchObject({ owned: ["theme.bubbles"] });
 
     // Atkārtots pirkums = alreadyOwned, bez dubulta debeta.
     const rebuy = await post("/store/buy", { itemId: "theme.bubbles" }, token);
@@ -145,6 +147,31 @@ describe("Store HTTP routes (integration)", () => {
     expect(res.status).toBe(409);
     expect((await res.json()) as unknown).toEqual(answer);
     expect(await wallet.getBalance(id)).toBe(5000);
+  });
+
+  it("says which season it is, until when and what time it is, and sells by the same clock to the millisecond", async () => {
+    const spring = Date.UTC(2028, 2, 1);
+    now = spring - 1; // the 29th of February
+    const { token, id } = await registerUser("Fay");
+    await wallet.adminAdjust(id, "topup", 1_000_000);
+    const season = async () => (await (await get("/store/owned", token)).json()) as unknown;
+    const buy = async (itemId: string) => {
+      const res = await post("/store/buy", { itemId }, token);
+      return [res.status, await res.json()];
+    };
+
+    expect(await season()).toEqual({ owned: [], season: "winter", seasonEndsAt: spring, serverNow: now });
+    expect(await buy("back.emerald-scales")).toEqual([409, { error: "off_season", season: "spring" }]);
+    expect(await buy("back.sapphire-frost")).toEqual([200, { owned: true, alreadyOwned: false, balance: 755_000 }]);
+
+    now = spring;
+    expect(await season()).toEqual({ owned: ["back.sapphire-frost"], season: "spring", seasonEndsAt: Date.UTC(2028, 5, 1), serverNow: now });
+    expect(await buy("frame.sapphire-frost")).toEqual([409, { error: "off_season", season: "winter" }]);
+    expect(await wallet.getBalance(id)).toBe(755_000);
+
+    // What was bought in winter is worn in spring.
+    const worn = await put("/store/loadout", { loadout: { back: "back.sapphire-frost" } }, token);
+    expect([worn.status, await worn.json()]).toEqual([200, { loadout: { back: "back.sapphire-frost" }, public: { back: "back.sapphire-frost" }, saved: true }]);
   });
 
   it("shows a bought engraving in the player's look at once, and the next level in its place", async () => {

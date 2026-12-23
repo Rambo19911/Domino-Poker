@@ -1,6 +1,6 @@
 /** Where the pictures of the shop items are, and what the game must know to draw them. */
 
-import { STICKER_PACKS, type GiftId, type ReactionId, type StoreItem, type StoreItemKind, type ThemeSlug } from "@domino-poker/shared";
+import { STICKER_PACKS, type GiftId, type ReactionId, type SeasonId, type StoreItem, type StoreItemKind, type ThemeSlug } from "@domino-poker/shared";
 import type { CSSProperties } from "react";
 
 import { LOGO_SRC } from "../site";
@@ -211,6 +211,11 @@ export function backArt(id: string | undefined): BackArt | undefined {
 /** A boss's face alone, for the circle of an avatar. */
 export function bossFacePath(id: "boss.architect" | "boss.warden" | "boss.raider"): string {
   return `${ROOT}/${id.replace(".", "/")}-face.webp`;
+}
+
+/** The place a season's collection is shown in. */
+export function clubScenePath(season: SeasonId): string {
+  return `${ROOT}/club/${season}.webp`;
 }
 
 export function tabArtPath(tab: ShopTabId): string {

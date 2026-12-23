@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import type { AppStrings, Locale } from "../../lib/i18n";
 import type { ItemState } from "../../lib/store/itemState";
 import { COIN_PICTURE } from "../../lib/store/shopArt";
-import { seasonMonth, shopTexts } from "../../lib/store/texts";
+import { seasonTexts, shopTexts } from "../../lib/store/texts";
 import { Button } from "../ui/Button";
 
 /** What the player can do with the item in the panel. */
@@ -62,7 +62,7 @@ export function ItemOffer({ labels: t, locale, kind, item, state, buying, proble
         return { buttons: <Button onClick={firstClick(actions.onRequireLogin)}>{text("guestBuy")}</Button> };
       case "offSeason":
         return {
-          line: text("returnsIn", { month: seasonMonth(locale, state.season) }),
+          line: seasonTexts(locale, state.season).returns,
           buttons: <Button variant="secondary" disabled>{text("outOfSeason")}</Button>
         };
       case "soon":

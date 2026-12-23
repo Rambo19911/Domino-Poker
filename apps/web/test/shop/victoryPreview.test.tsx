@@ -15,7 +15,7 @@ const store: UsePlayerStore = { status: "ready", owned: [], worn: { loadout: {},
 const audio = { play: vi.fn(), effectsOn: true, turnEffectsOn: vi.fn() } as unknown as AudioSettings;
 const open = () =>
   render(
-    <StoreDialog audio={audio} labels={getAppStrings("en")} locale="en" initialTab="table" store={store} user={null} balance={null} isAuthed={false} onClose={vi.fn()} onRequireLogin={vi.fn()} onEarnCoins={vi.fn()} />
+    <StoreDialog audio={audio} labels={getAppStrings("en")} locale="en" initialTab="table" store={store} user={null} balance={null} isAuthed={false} onClose={vi.fn()} onRequireLogin={vi.fn()} onEarnCoins={vi.fn()} onOpenArena={vi.fn()} />
   );
 const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 const click = (element: HTMLElement) => act(() => void fireEvent.click(element));

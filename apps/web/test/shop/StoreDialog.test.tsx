@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { getFullSet, tileKey } from "@domino-poker/core";
-import { STORE_CATALOG, type LoadoutChoice, type PublicLoadout, type StoreItem } from "@domino-poker/shared";
+import { STORE_CATALOG, type LoadoutChoice, type PublicLoadout, type SeasonId, type StoreItem } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -43,6 +43,8 @@ let look: PublicLoadout;
 let coins: number;
 let purchases: string[];
 let broken: "nothing" | "loadout" | "put" | "buy";
+/** The season whose goods it sells; `seasons.test.tsx` has more of them. */
+let season: SeasonId | undefined;
 let phone: boolean;
 
 function Store({ items, balance = coins, locale = "en", initialTab, avatar = user.avatar }: Setup) {
@@ -66,6 +68,7 @@ function Store({ items, balance = coins, locale = "en", initialTab, avatar = use
         onClose={close}
         onRequireLogin={login}
         onEarnCoins={earn}
+        onOpenArena={vi.fn()}
         {...(items === undefined ? {} : { items })}
         {...(initialTab === undefined ? {} : { initialTab })}
       />
@@ -117,17 +120,19 @@ beforeEach(() => {
   coins = 200_000;
   purchases = [];
   broken = "nothing";
+  season = undefined;
   phone = false;
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: phone && query.includes("max-width: 480px"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
       const path = new URL(String(url), "http://localhost").pathname;
-      if (path === "/store/owned") return Response.json({ owned });
+      if (path === "/store/owned") return Response.json({ owned, ...(season === undefined ? {} : { season, seasonEndsAt: Date.now() + 86_400_000, serverNow: Date.now() }) });
       if (path === "/store/buy") {
         const { itemId } = JSON.parse(String(init.body)) as { itemId: string };
         purchases.push(itemId);
-        const price = STORE_CATALOG.find((each) => each.id === itemId)?.price ?? 0;
+        const { price, season: sold } = STORE_CATALOG.find((each) => each.id === itemId)!;
+        if (sold !== season && sold !== undefined) return Response.json({ error: "off_season", season: sold }, { status: 409 });
         if (broken === "buy") return Response.json({ error: "retired" }, { status: 409 });
         if (price > coins) return Response.json({ error: "insufficient_coins", balance: coins }, { status: 402 });
         coins -= price;
@@ -569,10 +574,16 @@ describe("an item in the panel", () => {
   });
 
   it.each([
-    ["en", "Tiles", "Backs", "Emerald Scales", "Returns in March"],
-    ["en", "Tiles", "Backs", "Sapphire Frost", "Returns in December"]
-  ] as const)("is out of season (%s, %s, %s, %s)", async (locale, tab, section, name, line) => {
+    ["en", "Tiles", "Backs", "Emerald Scales", "Returns in March", "spring"],
+    ["en", "Tiles", "Backs", "Sapphire Frost", "Returns in December", "winter"]
+  ] as const)("is out of season (%s, %s, %s, %s)", async (locale, tab, section, name, line, sold) => {
+    // It is there to pick only in its season, which ends while the store is open.
+    season = sold;
+    coins = 1_000_000;
     await item(tab, section, name, { locale });
+    season = "summer";
+    await click(button("Buy · 250,000"));
+    await click(button("Confirm · 250,000"));
     expect(offer()).toEqual({ lines: [line], buttons: ["Out of season (off)"] });
   });
 

@@ -24,6 +24,8 @@ export interface Shopper {
   /** As the server lists it: what came with an item is not in it. */
   readonly owned: readonly string[] | null;
   readonly loadout: LoadoutChoice | null;
+  /** The season whose goods are on sale; undefined until known, and where the server names none. */
+  readonly season: SeasonId | undefined;
 }
 
 const ASK_FIRST_FROM = 100_000;
@@ -34,13 +36,12 @@ export function comingSoon(item: StoreItem): boolean {
 }
 
 /** The server's own order of refusals, so that the store promises nothing the server then refuses. */
-export function itemState(item: StoreItem, { signedIn, balance, owned: bought, loadout }: Shopper): ItemState {
+export function itemState(item: StoreItem, { signedIn, balance, owned: bought, loadout, season }: Shopper): ItemState {
   if (comingSoon(item)) return { kind: "soon" };
   if (bought === null || loadout === null) return { kind: "loading" };
   const owned = ownedWithGrants(bought);
   if (owned.includes(item.id)) return ownedState(item, loadout);
-  // The server has no season open yet and does not say so: nothing seasonal can be bought.
-  if (item.season !== undefined) return { kind: "offSeason", season: item.season };
+  if (item.season !== undefined && item.season !== season) return { kind: "offSeason", season: item.season };
   if (!signedIn) return { kind: "guest" };
   if (item.requires !== undefined && !owned.includes(item.requires)) return { kind: "locked", requires: item.requires };
   if (balance === null) return { kind: "loading" };

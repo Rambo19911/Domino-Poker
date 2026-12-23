@@ -22,8 +22,9 @@ import { pt } from "../locales/shop/pt";
 import { sk } from "../locales/shop/sk";
 import { hu } from "../locales/shop/hu";
 import { be } from "../locales/shop/be";
+import { ENDS_IN_DAYS } from "../locales/shop/endsInDays";
 import type { ShopMessages } from "../locales/shop/types";
-import { intlLocale, translator, type Translate } from "../text/translate";
+import { pluralForm, translator, type Translate } from "../text/translate";
 
 /** The texts of the store's window in every language of the app; the compiler keeps all 21 to the English keys. */
 const shopMessages = { en, lv, et, lt, pl, de, fr, es, sv, no, fi, da, it, nl, cs, uk, ro, pt, sk, hu, be } as const satisfies Record<Locale, ShopMessages>;
@@ -65,10 +66,29 @@ export function finalistText(localeCode: string): string {
   return shopTexts(isLocale(localeCode) ? localeCode : defaultLocale)("finalist");
 }
 
-/** The month each season begins in, from 0. */
-const SEASON_BEGINS: Readonly<Record<SeasonId, number>> = { winter: 11, spring: 2, summer: 5, autumn: 8 };
+interface SeasonTexts {
+  readonly name: string;
+  readonly collection: string;
+  /** Said of one item that is not on sale now. */
+  readonly returns: string;
+  /** Said of the collection while it is. */
+  readonly every: string;
+}
 
-/** The name of the month a season begins in. */
-export function seasonMonth(locale: Locale, season: SeasonId): string {
-  return new Intl.DateTimeFormat(intlLocale(locale), { month: "long", timeZone: "UTC" }).format(Date.UTC(2026, SEASON_BEGINS[season]));
+/** Whole sentences for each season: in many languages a month's name changes with the words round it. */
+const SEASON_KEYS: Readonly<Record<SeasonId, Readonly<Record<keyof SeasonTexts, keyof ShopMessages>>>> = {
+  winter: { name: "seasonWinter", collection: "collectionWinter", returns: "returnsWinter", every: "everyWinter" },
+  spring: { name: "seasonSpring", collection: "collectionSpring", returns: "returnsSpring", every: "everySpring" },
+  summer: { name: "seasonSummer", collection: "collectionSummer", returns: "returnsSummer", every: "everySummer" },
+  autumn: { name: "seasonAutumn", collection: "collectionAutumn", returns: "returnsAutumn", every: "everyAutumn" }
+};
+
+export function seasonTexts(locale: Locale, season: SeasonId): SeasonTexts {
+  const text = shopTexts(locale);
+  const { name, collection, returns, every } = SEASON_KEYS[season];
+  return { name: text(name), collection: text(collection), returns: text(returns), every: text(every) };
+}
+
+export function endsInDays(locale: Locale, days: number): string {
+  return pluralForm(locale, ENDS_IN_DAYS[locale], days).replace("{count}", String(days));
 }

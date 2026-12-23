@@ -1554,3 +1554,357 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     height: 62px;
   }
 }
+
+/* --- The seasons: a colour of its own for each, on its goods and in the club. --- */
+:is(.club, .shopCardTag)[data-season="winter"] { --season: #b4dcff; --season-rgb: 122 186 255; }
+:is(.club, .shopCardTag)[data-season="spring"] { --season: #ffc9d6; --season-rgb: 126 226 160; }
+:is(.club, .shopCardTag)[data-season="summer"] { --season: #ffd977; --season-rgb: 255 196 84; }
+:is(.club, .shopCardTag)[data-season="autumn"] { --season: #ffbd72; --season-rgb: 240 146 58; }
+
+.seasonGlyph {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.seasonGlyphHeart {
+  fill: #f0c85a;
+}
+
+.shopCardTag[data-tag="season"] {
+  right: auto;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgb(var(--shadow-rgb) / 0.72);
+  color: var(--season);
+}
+
+.shopCardTag[data-tag="season"] .seasonGlyph {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+/* --- The club: the season's collection in a scene of its own, as high as the window has room for. --- */
+.shopScroll:has(> .club) {
+  padding: 0;
+}
+
+.club {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  justify-items: center;
+  height: 100%;
+  min-height: 480px;
+  overflow: hidden;
+  container-type: size;
+}
+
+.clubScene,
+.club::before,
+.clubDrift {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.clubScene {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 40%;
+}
+
+/* The words and the goods stand on the dark of the scene. */
+.club::before {
+  background:
+    radial-gradient(62% 60% at 50% 50%, rgb(var(--shadow-rgb) / 0.5), transparent);
+  content: "";
+}
+
+.clubDrift {
+  overflow: hidden;
+  color: var(--season);
+  pointer-events: none;
+}
+
+.clubDrift i {
+  --size: calc(8px + var(--near) * 11px);
+  --takes: calc(30s - var(--near) * 14s);
+
+  position: absolute;
+  top: calc(var(--y) * 100%);
+  left: calc(var(--x) * 100%);
+  width: var(--size);
+  height: var(--size);
+  opacity: calc(0.4 + var(--near) * 0.45);
+  animation: clubFall var(--takes) calc(var(--y) * var(--takes) * -1) linear infinite;
+}
+
+.clubDrift i:empty {
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--season), rgb(var(--season-rgb) / 0.35) 45%, transparent);
+}
+
+.clubDrift svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: clubSway 5s calc(var(--x) * -5s) ease-in-out infinite alternate;
+}
+
+/* What the sun sends up rises. */
+.club[data-season="summer"] .clubDrift i {
+  animation-direction: reverse;
+}
+
+.club[data-season="autumn"] .clubDrift i {
+  --size: calc(12px + var(--near) * 12px);
+}
+
+[data-theme-motion="static"] .clubDrift :is(i, svg) {
+  animation: none;
+}
+
+@keyframes clubFall {
+  from {
+    transform: translate(-3cqw, calc(var(--y) * -100cqh - 30px));
+  }
+
+  to {
+    transform: translate(5cqw, calc(105cqh - var(--y) * 100cqh));
+  }
+}
+
+@keyframes clubSway {
+  from {
+    transform: rotate(-50deg);
+  }
+
+  to {
+    transform: rotate(70deg);
+  }
+}
+
+/* In the arch's opening, under what hangs from its top: that ends at 17% of the scene. */
+.clubWords {
+  padding: max(14px, 17 * max(1cqw, 1cqh) - 0.4 * max(0px, 100cqw - 100cqh)) 40px 0;
+  background: radial-gradient(closest-side at 50% calc(100% - 38px), rgb(var(--shadow-rgb) / 0.6), transparent) bottom / 100% 130px no-repeat;
+  text-align: center;
+  text-shadow: 0 1px 10px rgb(var(--shadow-rgb) / 0.9);
+}
+
+.clubWords h3 {
+  margin: 0;
+  color: color-mix(in srgb, var(--season) 45%, white);
+  font-size: min(clamp(28px, 6cqh, 42px), 8cqw);
+  line-height: 1.15;
+}
+
+.clubWords p {
+  margin: 6px 0 0;
+  color: var(--text-primary);
+  font-size: 15px;
+}
+
+/* A sentence that does not fit beside the other goes under it whole. */
+.clubWords p > * {
+  display: inline-block;
+}
+
+.clubGoods {
+  /* As high as the window has room for, and no wider than three of them can stand. */
+  --art: min(clamp(128px, 29cqh, 236px), (100cqw - 120px) / 2.6);
+
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, auto));
+  gap: 8px clamp(10px, 3cqw, 34px);
+  place-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clubGoods > li:last-child {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+
+.clubGoods .shopCard {
+  align-items: center;
+  padding: 10px min(12px, 1.3cqw) 0;
+  overflow: visible;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  text-align: center;
+  text-shadow: 0 1px 6px rgb(var(--shadow-rgb) / 0.95);
+}
+
+.clubGoods .shopCard:hover {
+  border-color: rgb(var(--season-rgb) / 0.45);
+}
+
+.clubGoods .shopCard[aria-pressed="true"] {
+  border-color: var(--season);
+  background: radial-gradient(90% 80% at 50% 45%, rgb(var(--season-rgb) / 0.3), rgb(var(--season-rgb) / 0.06));
+}
+
+.clubGoods .shopCard .shopCardArt {
+  width: auto;
+  height: auto;
+  overflow: visible;
+  background: none;
+}
+
+.clubGoods .shopCard .shopCardArt img {
+  width: auto;
+  max-width: none;
+  height: var(--art);
+  filter: drop-shadow(0 10px 14px rgb(var(--shadow-rgb) / 0.75));
+}
+
+.clubGoods .shopCard[data-kind="banner"] .shopCardArt img {
+  height: calc(var(--art) * 0.62);
+  border-radius: var(--radius-md);
+  outline: 1px solid rgb(var(--season-rgb) / 0.4);
+  aspect-ratio: 4;
+  object-fit: cover;
+}
+
+.clubGoods .shopCardPrice {
+  justify-content: center;
+}
+
+.clubGoods .shopCardTag[data-tag="season"] {
+  display: none;
+}
+
+.clubArena {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 16px;
+  padding: 5px 16px 5px 6px;
+  border: 1px solid rgb(var(--season-rgb) / 0.55);
+  border-radius: var(--radius-pill);
+  background: rgb(var(--shadow-rgb) / 0.6);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.clubArena:hover {
+  border-color: var(--season);
+}
+
+.clubArena:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.clubArena img {
+  width: 40px;
+  height: 40px;
+}
+
+.clubArena > span > * {
+  display: block;
+}
+
+.clubArena strong {
+  font-size: 15px;
+}
+
+.clubArena svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--season);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A phone on its side: the collection is higher than the window, and scrolls. */
+@media (min-width: 481px) and (max-width: 1000px) and (max-height: 700px) {
+  .club {
+    min-height: 580px;
+  }
+}
+
+@media (max-width: 480px) {
+  .club {
+    min-height: 360px;
+  }
+
+  .clubWords {
+    padding-inline: 12px;
+  }
+
+  .clubWords p {
+    font-size: 14px;
+  }
+
+  /* The strip takes its room from what is not looked at now. */
+  .shopBody:has(> .shopPanel) .clubArena {
+    display: none;
+  }
+
+  .clubGoods {
+    --art: min(27cqw, 22cqh);
+
+    gap: clamp(8px, 3cqh, 26px) 3cqw;
+  }
+
+  .clubGoods .shopCard,
+  .clubGoods .shopCard[aria-pressed="true"] {
+    padding: 6px;
+    background: none;
+  }
+
+  .clubGoods .shopCard[data-kind="banner"] .shopCardArt img {
+    height: min(21cqw, 17cqh);
+  }
+
+  .clubGoods .shopCard[data-kind]:is([aria-pressed="true"], [data-state="worn"]) .shopCardArt {
+    outline-color: var(--season);
+    outline-offset: 3px;
+  }
+
+  .clubGoods .shopCard .shopCardPrice {
+    margin-top: 6px;
+    padding: 0 7px;
+    border-radius: var(--radius-pill);
+    background: rgb(var(--shadow-rgb) / 0.5);
+  }
+
+  .clubGoods .shopCard .shopCardPrice:empty {
+    background: none;
+  }
+
+  /* The mark alone: a screen reader has the word. */
+  .shopCardTag[data-tag="season"] {
+    top: -4px;
+    left: 0;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    clip-path: none;
+    background: #101714;
+  }
+
+  .shopCardTag[data-tag="season"] > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

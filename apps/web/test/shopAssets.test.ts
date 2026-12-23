@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { STORE_CATALOG, SUPPORT_HUMAN_ITEM_ID, type StoreItemKind } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { artPath, backColor, frameArt, stickerPath, stickersOf } from "../lib/store/shopArt";
+import { artPath, backColor, clubScenePath, frameArt, stickerPath, stickersOf } from "../lib/store/shopArt";
 
 const stickerPaths = (pack: string): readonly string[] => stickersOf(pack).map(stickerPath);
 
@@ -165,6 +165,10 @@ const FILES: readonly ShopFile[] = [
   { file: "tab/table.webp", maxKB: 12, size: [128, 128], alpha: true },
   { file: "tab/advisor.webp", maxKB: 12, size: [128, 128], alpha: true },
   { file: "tab/club.webp", maxKB: 12, size: [128, 128], alpha: true },
+  { file: "club/winter.webp", maxKB: 130, size: [1024, 1024], alpha: false },
+  { file: "club/spring.webp", maxKB: 130, size: [1024, 1024], alpha: false },
+  { file: "club/summer.webp", maxKB: 130, size: [1024, 1024], alpha: false },
+  { file: "club/autumn.webp", maxKB: 130, size: [1024, 1024], alpha: false },
   { file: "victory/wreath.webp", maxKB: 180, size: [840, 840], alpha: true },
   { file: "victory/leaf1.webp", maxKB: 180, size: [200, 79], alpha: true },
   { file: "victory/leaf2.webp", maxKB: 180, size: [200, 74], alpha: true },
@@ -300,6 +304,10 @@ describe("shop art", () => {
   it("has a file for every catalog item that is shown as a picture", () => {
     const ids = KINDS_WITH_PICTURE.flatMap(catalogIds).filter((id) => id !== "mat.gold" && id !== SUPPORT_HUMAN_ITEM_ID);
     expect(ids.filter((id) => !isPublicFile(artPath(id)))).toEqual([]);
+  });
+
+  it("has a scene for the collection of every season", () => {
+    expect((["winter", "spring", "summer", "autumn"] as const).filter((season) => !isPublicFile(clubScenePath(season)))).toEqual([]);
   });
 
   it("has no path for an item without a picture or an unknown id", () => {

@@ -1,4 +1,4 @@
-import type { LoadoutChoice, PublicLoadout } from "@domino-poker/shared";
+import type { LoadoutChoice, PublicLoadout, SeasonId } from "@domino-poker/shared";
 
 import { jsonInit, requestJson, type AuthResult } from "../auth/authApi";
 
@@ -17,9 +17,17 @@ export interface BuyResult {
   readonly balance: number;
 }
 
+export interface OwnedAnswer {
+  readonly owned: string[];
+  /** The season whose goods are sold, when it ends and what time the server has. A server from before the seasons says none of it. */
+  readonly season?: SeasonId;
+  readonly seasonEndsAt?: number;
+  readonly serverNow?: number;
+}
+
 /** Piederošo preču itemId saraksts (auth). */
-export function apiFetchOwned(token: string): Promise<AuthResult<{ owned: string[] }>> {
-  return requestJson<{ owned: string[] }>("/store/owned", jsonInit("GET", undefined, token));
+export function apiFetchOwned(token: string): Promise<AuthResult<OwnedAnswer>> {
+  return requestJson<OwnedAnswer>("/store/owned", jsonInit("GET", undefined, token));
 }
 
 /** Nopērk preci par monētām (auth). 402 → `insufficient_coins`; 400 → `unknown_item`. */

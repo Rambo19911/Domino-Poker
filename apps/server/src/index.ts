@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 
+import { isSeasonOpen } from "@domino-poker/shared";
+
 import { AdminAuditService } from "./admin/AdminAuditService.js";
 import { AdminAuthService } from "./admin/AdminAuthService.js";
 import { AdminPlayerService } from "./admin/AdminPlayerService.js";
@@ -215,7 +217,7 @@ const profiles = wallet && loadouts && isProfileStore(storage) ? new ProfileServ
 // A player's own finished multiplayer games, to look back at.
 const reviews = isReviewStore(storage) ? new ReviewService({ store: storage }) : undefined;
 // Fāze 4: veikals (tēmu pirkšana par monētām) virs maka. Īpašumtiesības atvasinātas no ledger.
-const store = wallet ? new StoreService(wallet, { patrons, onPurchase: (userId) => loadouts?.forget(userId) }) : undefined;
+const store = wallet ? new StoreService(wallet, { patrons, isSeasonOpen, onPurchase: (userId) => loadouts?.forget(userId) }) : undefined;
 // Who plays with Lightning: every kind of table asks this as its game starts.
 const whoOwnsLightning = store ? lightningOwners((userId) => store.listOwned(userId)) : undefined;
 // Domino Slots: servera puses RNG + norēķins vienā transakcijā (sk. domino-slots-integration-plan.md).

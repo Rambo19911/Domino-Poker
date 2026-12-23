@@ -361,6 +361,10 @@ export function LobbyScreen({
             onClose={closeDialog("store")}
             onRequireLogin={openAuth}
             onEarnCoins={() => openDialog("tasks")}
+            onOpenArena={() => {
+              closeDialog("store")();
+              openBossArena();
+            }}
           />
         </Presence>
 

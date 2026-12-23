@@ -7,6 +7,7 @@ import { DEFAULT_AVATAR_ID, loadoutPlace, type StoreItem, type StoreItemKind } f
 import { ShopWindow } from "./shop/ShopWindow";
 import type { AuthUser } from "../lib/auth/authApi";
 import { avatarUrl } from "../lib/auth/avatarUrl";
+import { useSeason } from "../lib/store/season";
 import { SHOP_ITEMS, type ShopTabId } from "../lib/store/shopTabs";
 import { shopTexts } from "../lib/store/texts";
 import type { UsePlayerStore } from "../lib/store/usePlayerStore";
@@ -29,7 +30,8 @@ export function StoreDialog({
   isAuthed,
   onClose,
   onRequireLogin,
-  onEarnCoins
+  onEarnCoins,
+  onOpenArena
 }: {
   readonly audio: AudioSettings;
   readonly labels: AppStrings;
@@ -45,10 +47,13 @@ export function StoreDialog({
   readonly onClose: () => void;
   readonly onRequireLogin: () => void;
   readonly onEarnCoins: () => void;
+  /** To the Boss Arena, in place of the store. */
+  readonly onOpenArena: () => void;
 }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const text = shopTexts(locale);
+  const season = useSeason(store.season);
 
   const load = store.load;
   useEffect(() => void load(), [load]);
@@ -73,7 +78,7 @@ export function StoreDialog({
       audio.play("coinClaim");
       setNotice(text("purchased"));
     }
-    // Too few coins needs no words of its own: the balance has come with the refusal, and the panel counts what is missing.
+    // Too few coins, or a season that has ended, needs no words of its own: what is known has come with the refusal, and the panel says it.
     if (outcome === "failed") setProblem(t.authErrorGeneric);
   };
 
@@ -91,7 +96,8 @@ export function StoreDialog({
       locale={locale}
       items={items}
       initialTab={initialTab}
-      shopper={{ signedIn: isAuthed, balance, owned: store.owned, loadout: store.worn?.loadout ?? null }}
+      shopper={{ signedIn: isAuthed, balance, owned: store.owned, loadout: store.worn?.loadout ?? null, season: season?.id }}
+      season={season}
       player={{ name: user?.username ?? t.you, avatarSrc: avatarUrl(user?.avatar ?? DEFAULT_AVATAR_ID, user?.publicKey, user?.avatarVersion) }}
       sound={audio}
       status={store.status}
@@ -112,6 +118,7 @@ export function StoreDialog({
         audio.play("uiClick");
         setProblem(null);
       }}
+      onOpenArena={onOpenArena}
       onClose={handleClose}
     />
   );

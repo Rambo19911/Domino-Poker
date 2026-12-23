@@ -20,7 +20,7 @@ const names = (of: ParentNode) => stickers(of).map((each) => each.getAttribute("
 const preview = () => document.querySelector<HTMLElement>('.shopPreview[data-kind="sticker_pack"]')!;
 
 function showStickers() {
-  render(<StoreDialog audio={audio} labels={getAppStrings("en")} locale="en" initialTab="table" store={store} user={null} balance={null} isAuthed={false} onClose={vi.fn()} onRequireLogin={vi.fn()} onEarnCoins={vi.fn()} />);
+  render(<StoreDialog audio={audio} labels={getAppStrings("en")} locale="en" initialTab="table" store={store} user={null} balance={null} isAuthed={false} onClose={vi.fn()} onRequireLogin={vi.fn()} onEarnCoins={vi.fn()} onOpenArena={vi.fn()} />);
   click(screen.getByRole("tab", { name: "Stickers" }));
 }
 

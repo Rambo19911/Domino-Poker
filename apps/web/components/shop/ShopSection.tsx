@@ -1,7 +1,7 @@
 "use client";
 
 import { getStoreItem, REWARDS, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { itemState, standardState, type ItemState, type Shopper } from "../../lib/store/itemState";
@@ -52,33 +52,15 @@ export interface SectionPlace {
  * The items of one kind, and the one picked: beside them, where there is always
  * one, or on a phone in a strip under them, only while one is picked.
  */
-export function ShopSection({ ref, labels: t, locale, shopper, player, sound, status, buying, problem, notice, actions, kind, items, phone, pickedId, onPick, onPutAway, onPickItem }: SectionProps & SectionPlace & {
+export function ShopSection({ ref, kind, items, phone, pickedId, onPick, onPutAway, onPickItem, ...rest }: SectionProps & SectionPlace & {
   readonly kind: StoreItemKind;
   readonly items: readonly StoreItem[];
 }) {
+  const { labels: t, locale, shopper, player, status, notice } = rest;
   const cards = cardsOf(kind, items, shopper);
   const shown = cards.find(({ id }) => id === pickedId) ?? (phone ? undefined : cards.find(({ item }) => item !== null));
-  const panel = shown === undefined ? null : {
-    name: nameOf(shown.item),
-    content: (
-      <ItemPanel
-        key={shown.id}
-        labels={t}
-        locale={locale}
-        kind={kind}
-        item={shown.item}
-        state={shown.state}
-        player={player}
-        sound={sound}
-        buying={buying}
-        problem={problem}
-        first={firstOf(shown.state, onPickItem)}
-        actions={actions}
-      />
-    )
-  };
   return (
-    <ShopBody ref={ref} labels={t} phone={phone} notice={notice} panel={panel} onPutAway={onPutAway}>
+    <ShopBody ref={ref} labels={t} phone={phone} notice={notice} panel={shown === undefined ? null : panelOf(kind, shown, rest, onPickItem)} onPutAway={onPutAway}>
       <ul
         className="shopGrid"
         data-kind={kind}
@@ -87,21 +69,52 @@ export function ShopSection({ ref, labels: t, locale, shopper, player, sound, st
         aria-busy={status === "loading"}
       >
         {status === "loading"
-          ? Array.from({ length: kind === "bot_assistant" ? WAITING_LEVELS : WAITING_CARDS }, (_, at) => <li key={at} className="shopCard shopCardWaiting" aria-hidden="true" />)
+          ? waitingCards(kind === "bot_assistant" ? WAITING_LEVELS : WAITING_CARDS)
           : cards.map(({ id, item, state }) => (
               <ShopCard key={id} labels={t} locale={locale} kind={kind} item={item} state={state} player={player} picked={id === shown?.id} onPick={() => onPick(id)} />
             ))}
       </ul>
     </ShopBody>
   );
+}
 
-  function nameOf(item: StoreItem | null): string {
-    return item === null ? standardName(kind, locale) : item.name;
-  }
+/** Stand where the cards will, until the server has answered. */
+export function waitingCards(count: number): ReactNode {
+  return Array.from({ length: count }, (_, at) => <li key={at} className="shopCard shopCardWaiting" aria-hidden="true" />);
+}
+
+interface ShownItem {
+  readonly id: string;
+  /** Null: the standard look. */
+  readonly item: StoreItem | null;
+  readonly state: ItemState;
+}
+
+/** The one picked, for the panel beside the cards. */
+export function panelOf(kind: StoreItemKind, { id, item, state }: ShownItem, { labels, locale, player, sound, buying, problem, actions }: SectionProps, onPickItem: (item: StoreItem) => void) {
+  return {
+    name: item === null ? standardName(kind, locale) : item.name,
+    content: (
+      <ItemPanel
+        key={id}
+        labels={labels}
+        locale={locale}
+        kind={kind}
+        item={item}
+        state={state}
+        player={player}
+        sound={sound}
+        buying={buying}
+        problem={problem}
+        first={firstOf(state, onPickItem)}
+        actions={actions}
+      />
+    )
+  };
 }
 
 /** The standard look first, where the kind has one, then the items, and last the rewards the player has. */
-function cardsOf(kind: StoreItemKind, items: readonly StoreItem[], shopper: Shopper): readonly { readonly id: string; readonly item: StoreItem | null; readonly state: ItemState }[] {
+function cardsOf(kind: StoreItemKind, items: readonly StoreItem[], shopper: Shopper): readonly ShownItem[] {
   const standard = standardState(kind, shopper.loadout);
   const rewards = REWARDS.filter((reward) => reward.kind === kind && shopper.owned?.includes(reward.id) === true);
   return [

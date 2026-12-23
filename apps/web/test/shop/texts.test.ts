@@ -12,13 +12,13 @@ const CODES = locales.map((entry) => entry.code as Locale);
 const SAME_EVERYWHERE: ReadonlySet<string> = new Set(["Club"]);
 /** Words a language writes as English does. */
 const SAME_WORD: Partial<Record<Locale, readonly string[]>> = {
-  de: ["Standard", "Gold", "Finalist", "Tickets"],
+  de: ["Standard", "Gold", "Finalist", "Tickets", "Winter"],
   fr: ["Table", "Stickers", "Standard", "Pause", "Tickets"],
   sv: ["Standard", "Silver", "Finalist"],
   no: ["Standard", "Finalist", "Pause", "Start", "Send {gift} · {price}"],
   da: ["Standard", "Finalist", "Pause", "Start", "Send {gift} · {price}"],
   it: ["Standard"],
-  nl: ["Banners", "Stickers", "Week", "Finalist", "Tickets"],
+  nl: ["Banners", "Stickers", "Week", "Finalist", "Tickets", "Winter"],
   pl: ["Standard"],
   ro: ["Standard", "Finalist"],
   pt: ["Banners"],

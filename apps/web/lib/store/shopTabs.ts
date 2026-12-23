@@ -1,4 +1,4 @@
-import { STORE_CATALOG, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
+import { STORE_CATALOG, type SeasonId, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
 
 import type { ShopMessages } from "../locales/shop/types";
 import { comingSoon } from "./itemState";
@@ -81,12 +81,28 @@ export interface FilledSection extends ShopSection {
   readonly items: readonly StoreItem[];
 }
 
-/** The tabs and sections that have something to show. */
-export function filledTabs(items: readonly StoreItem[]): readonly ShopTab<FilledSection>[] {
+export function collectionOf(items: readonly StoreItem[], season: SeasonId | undefined): readonly StoreItem[] {
+  return season === undefined ? [] : items.filter((item) => item.season === season);
+}
+
+/**
+ * What is shown among the items of its kind: of the seasons' goods those of `season`, and
+ * the player's own all year. The one looked at stays when its season ends, and says so.
+ */
+export function onShow(items: readonly StoreItem[], { season, owned, pickedId }: {
+  readonly season: SeasonId | undefined;
+  readonly owned: readonly string[] | null;
+  readonly pickedId: string | undefined;
+}): readonly StoreItem[] {
+  return items.filter((item) => item.season === undefined || item.season === season || item.id === pickedId || owned?.includes(item.id) === true);
+}
+
+/** The tabs and sections that have something to show. `club`: there is a season's collection. */
+export function filledTabs(items: readonly StoreItem[], club = false): readonly ShopTab<FilledSection>[] {
   return SHOP_TABS.map((tab) => ({
     ...tab,
     sections: tab.sections
       .map((section) => ({ ...section, items: items.filter((item) => item.kind === section.kind) }))
       .filter((section) => section.items.length > 0)
-  })).filter((tab) => tab.sections.length > 0);
+  })).filter((tab) => tab.sections.length > 0 || (club && tab.id === "club"));
 }

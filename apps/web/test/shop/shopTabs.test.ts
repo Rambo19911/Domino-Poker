@@ -1,7 +1,7 @@
 import { STORE_CATALOG, type StoreItem } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { filledTabs, SHOP_ITEMS, SHOP_TABS } from "../../lib/store/shopTabs";
+import { filledTabs, onShow, SHOP_ITEMS, SHOP_TABS } from "../../lib/store/shopTabs";
 
 /** A tab and its sections, as `tiles: tile_material, tile_back`. */
 const outline = (items: readonly StoreItem[]): string[] =>
@@ -17,20 +17,21 @@ describe("the store's tabs", () => {
   it("show what is on sale, all five levels of the Sage among it", () => {
     expect(outline(SHOP_ITEMS)).toEqual(["tiles: vault_tier, tile_material, tile_back", "identity: avatar_frame, title, nameplate, banner", "table: theme, medallion, slam_fx, victory_fx, sound_pack, sticker_pack", "advisor: bot_assistant"]);
     const names = SHOP_ITEMS.map((item) => item.name);
-    expect(names).toHaveLength(88 + 84);
+    expect(names).toHaveLength(104 + 84);
     expect(names).toEqual(expect.arrayContaining(["Twilight", "Rain Drops", "Pop Out", "Confetti", "Bubbles", "Luminous", "Apprentice", "Tactician", "The Sage", "Match Analyst", "Grandmaster Lab"]));
     expect(SHOP_ITEMS.filter((item) => item.kind === "tile_material").map((item) => item.name)).toEqual(["Walnut", "Obsidian", "Jade", "Marble", "Crystal", "Forged Gold"]);
-    // No back, no frame and no banner of a season: those come with their season.
     expect(SHOP_ITEMS.filter((item) => item.kind === "tile_back").map((item) => item.name)).toEqual([
       "Emerald Geometry", "Obsidian Hex", "Platinum Checker", "Crystal Prism", "Midnight Diamond", "Art Deco Brass",
-      "Amethyst Royal", "Obsidian Circuit", "Royal Velvet", "Cosmic Constellation", "Golden Filigree", "Crimson Deco"
+      "Amethyst Royal", "Obsidian Circuit", "Royal Velvet", "Cosmic Constellation", "Golden Filigree", "Crimson Deco",
+      "Sapphire Frost", "Emerald Scales", "Golden Sunburst", "Amber Oak"
     ]);
     expect(SHOP_ITEMS.filter((item) => item.kind === "avatar_frame").map((item) => item.name)).toEqual([
       "Brushed Steel", "Bronze Laurels", "Silver Filigree", "Casino Gold", "Emerald Circuit",
       "Amethyst Silver", "Obsidian Deco", "Clockwork", "Platinum Prism",
-      "Royal Velvet Crown", "Molten Obsidian", "Cosmic Astrolabe", "Domino Sovereign"
+      "Royal Velvet Crown", "Molten Obsidian", "Cosmic Astrolabe", "Domino Sovereign",
+      "Sapphire Frost", "Emerald Botanical", "Solar Eclipse", "Amber Oak"
     ]);
-    expect(SHOP_ITEMS.filter((item) => item.kind === "banner").map((item) => item.name)).toEqual(["Cosmic Club", "Obsidian Art Deco", "Royal Velvet", "Aurora", "Golden Vault"]);
+    expect(SHOP_ITEMS.filter((item) => item.kind === "banner").map((item) => item.name)).toEqual(["Cosmic Club", "Obsidian Art Deco", "Royal Velvet", "Aurora", "Golden Vault", "Crystal Palace", "Emerald Sanctuary", "Imperial Eclipse", "Amber Oak"]);
     expect(SHOP_ITEMS.map((item) => item.id)).not.toContain("bot.supportHuman");
   });
 
@@ -47,5 +48,28 @@ describe("the store's tabs", () => {
   it("lose no item on the way", () => {
     const shown = filledTabs(STORE_CATALOG).flatMap((tab) => tab.sections.flatMap((section) => section.items));
     expect(new Set(shown)).toEqual(new Set(STORE_CATALOG));
+  });
+
+  it("have the club last, while there is a season's collection for it", () => {
+    expect(filledTabs(SHOP_ITEMS, true).map(({ id }) => id)).toEqual(["tiles", "identity", "table", "advisor", "club"]);
+  });
+});
+
+describe("the goods of the seasons", () => {
+  const seasonal = (shown: readonly StoreItem[]) => shown.filter((item) => item.season !== undefined).map(({ id }) => id);
+
+  it("are on show in their season alone, or to who owns them", () => {
+    expect(seasonal(onShow(SHOP_ITEMS, { season: "winter", owned: [], pickedId: undefined }))).toEqual(["back.sapphire-frost", "frame.sapphire-frost", "emblem.snowflake", "banner.crystal-palace"]);
+    expect(seasonal(onShow(SHOP_ITEMS, { season: undefined, owned: null, pickedId: undefined }))).toEqual([]);
+    expect(seasonal(onShow(SHOP_ITEMS, { season: undefined, owned: ["banner.eclipse"], pickedId: undefined }))).toEqual(["banner.eclipse"]);
+  });
+
+  it("stay while they are looked at, though the season ended meanwhile", () => {
+    expect(seasonal(onShow(SHOP_ITEMS, { season: undefined, owned: [], pickedId: "frame.botanical" }))).toEqual(["frame.botanical"]);
+  });
+
+  it("take nothing else away", () => {
+    const shown = onShow(SHOP_ITEMS, { season: undefined, owned: [], pickedId: undefined });
+    expect(shown).toEqual(SHOP_ITEMS.filter((item) => item.season === undefined));
   });
 });

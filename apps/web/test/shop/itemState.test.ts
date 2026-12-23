@@ -17,8 +17,8 @@ const analystToCome: StoreItem = { ...analyst, hidden: true };
 const labToCome: StoreItem = { ...lab, hidden: true };
 const needsSteel: StoreItem = { ...casino, id: "frame.gold-casino", requires: steel.id };
 
-const rich: Shopper = { signedIn: true, balance: 1_000_000, owned: [], loadout: {} };
-const guest: Shopper = { signedIn: false, balance: null, owned: [], loadout: {} };
+const rich: Shopper = { signedIn: true, balance: 1_000_000, owned: [], loadout: {}, season: "summer" };
+const guest: Shopper = { signedIn: false, balance: null, owned: [], loadout: {}, season: "summer" };
 
 describe("the state of an item", () => {
   it.each<[string, StoreItem, Shopper, ReturnType<typeof itemState>]>([
@@ -29,6 +29,10 @@ describe("the state of an item", () => {
     ["needs another first", needsSteel, rich, { kind: "locked", requires: steel.id }],
     ["needs another that is owned", needsSteel, { ...rich, owned: [steel.id] }, { kind: "forSale", askFirst: true }],
     ["is out of season", frost, rich, { kind: "offSeason", season: "winter" }],
+    ["is out of season for a guest too", frost, guest, { kind: "offSeason", season: "winter" }],
+    ["is out of season where the server names none", frost, { ...rich, season: undefined }, { kind: "offSeason", season: "winter" }],
+    ["is on sale in its season", frost, { ...rich, season: "winter" }, { kind: "forSale", askFirst: true }],
+    ["is seen by a guest in its season", frost, { ...guest, season: "winter" }, { kind: "guest" }],
     ["is owned", steel, { ...rich, owned: [steel.id] }, { kind: "ownedToWear" }],
     ["is owned though out of season", frost, { ...rich, owned: [frost.id] }, { kind: "ownedToWear" }],
     ["is worn", steel, { ...rich, owned: [steel.id], loadout: { frame: steel.id } }, { kind: "worn" }],

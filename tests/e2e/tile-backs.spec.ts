@@ -246,7 +246,7 @@ for (const { game, openTable } of GAMES) {
 
     test("every back on sale", async ({ page }) => {
       test.setTimeout(180_000);
-      expect(ON_SALE).toHaveLength(12);
+      expect(ON_SALE).toHaveLength(16);
       for (const [index, backs] of TABLES.entries()) {
         await openTable(page, COMPUTERS[0], backs);
         const drawn = await backsDrawn(page);

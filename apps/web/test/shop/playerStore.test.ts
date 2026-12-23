@@ -1,4 +1,4 @@
-import type { LoadoutChoice, PublicLoadout } from "@domino-poker/shared";
+import { seasonAt, type LoadoutChoice, type PublicLoadout } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createPlayerStore } from "../../lib/store/playerStore";
@@ -93,7 +93,7 @@ describe("what the account has", () => {
     token = undefined;
     const store = account();
     await store.load();
-    expect(store.get()).toEqual({ status: "ready", owned: [], worn: { loadout: {}, public: {}, saved: false }, buying: null });
+    expect(store.get()).toEqual({ status: "ready", owned: [], worn: { loadout: {}, public: {}, saved: false }, buying: null, season: { ...seasonAt(Date.now()), now: expect.any(Function) } });
     expect(fetch).not.toHaveBeenCalled();
   });
 });
