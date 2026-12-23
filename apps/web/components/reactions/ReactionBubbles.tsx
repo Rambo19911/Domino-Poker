@@ -23,7 +23,7 @@ function Bubbles({ places, reactions }: { readonly places: BubblePlaces; readonl
           style={{ left: places.at[seat.at].x, top: places.at[seat.at].y, width: places.size, height: places.size, fontSize: places.size }}
           aria-hidden="true"
         >
-          <div className="reactionBox glass">
+          <div className="reactionBox">
             <ReactionPicture id={bubble.reactionId} />
           </div>
         </div>

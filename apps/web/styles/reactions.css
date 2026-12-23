@@ -24,12 +24,13 @@
 .reactionBubble[data-at="2"] { --from: 50% -40%; }
 .reactionBubble[data-at="3"] { --from: 130% 130%; }
 
-.reactionBox.glass {
+/* The picture alone, with no box: its shadow keeps it apart from the tiles and avatars under it. */
+.reactionBox {
   display: grid;
   place-items: center;
   width: 100%;
   height: 100%;
-  border-radius: 0.17em;
+  filter: drop-shadow(0 0 0.02em rgb(var(--shadow-rgb))) drop-shadow(0 0.03em 0.06em rgb(var(--shadow-rgb) / 0.75));
 }
 
 /* On a phone's Classic table, between the score and a name that something under it lifts, there is less room. */
@@ -50,13 +51,8 @@
 
 .reactionEmoji {
   display: block;
-  font-size: 0.6em;
+  font-size: 0.72em;
   line-height: 1;
-}
-
-.reactionBox .reactionSticker {
-  width: 86%;
-  height: 86%;
 }
 
 /* In, stand, and out: the last part of its time. */
@@ -360,7 +356,7 @@
   padding: 4px;
   border: 1px solid transparent;
   border-radius: 12px;
-  background: rgb(var(--text-primary-rgb) / 0.06);
+  background: none;
   cursor: pointer;
 }
 
