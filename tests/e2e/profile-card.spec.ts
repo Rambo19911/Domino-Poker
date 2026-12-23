@@ -193,7 +193,8 @@ test.describe("at a table", () => {
     expect(await person("Janis").evaluate((button) => getComputedStyle(button).outlineStyle)).toBe("solid");
     await shoot(page, "focus-en");
     await page.keyboard.press("Enter");
-    await expect(windowOf(page)).toBeVisible();
+    // The window listens to the keys from when it has the focus.
+    await expect(windowOf(page).getByRole("button", { name: "Close" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(windowOf(page)).toHaveCount(0);
     await expect(person("Janis")).toBeFocused();
@@ -312,13 +313,17 @@ test.describe("on the real server", () => {
     await his.getByRole("button", { name: "Send", exact: true }).click();
     await seeCard(his, ben, "real-lobby-chat", his.locator(".mpChatId").getByRole("button", { name: `Profile of ${ben.name}` }));
     // The list calls a host by the number of their visit; the card says who it is.
-    await seeCard(his, marta, "real-room-list", his.locator(".mpRoomName").getByRole("button", { name: /^Profile of / }));
-    await his.getByRole("button", { name: "Join", exact: true }).first().click();
+    // Rooms of other specs may still be there.
+    const created = sent.get(hers)!.find((message) => message.startsWith('{"type":"ROOM_CREATED"'))!;
+    const { id: roomId, hostDisplayId: host } = (JSON.parse(created) as { room: { id: string; hostDisplayId: string } }).room;
+    const room = his.locator(".mpRoomRow", { hasText: host });
+    await seeCard(his, marta, "real-room-list", room.locator(".mpRoomName").getByRole("button", { name: /^Profile of / }));
+    await room.getByRole("button", { name: "Join", exact: true }).click();
     await his.getByRole("button", { name: "Choose seat" }).first().click();
     await expect(hers.locator(".mpSeatCard.isFilled")).toHaveCount(2);
     const guests = await visit(browser, null, "/", PHONE);
     await guests.getByRole("button", { name: "Multiplayer", exact: true }).filter({ visible: true }).first().click();
-    await guests.locator(".mplRowBtn:not(.start)").first().click();
+    await guests.locator(".mplRow", { hasText: roomId.replace(/-/gu, "").slice(0, 6).toUpperCase() }).locator(".mplRowBtn:not(.start)").click();
     await guests.getByRole("button", { name: "Choose seat" }).first().click();
     await expect(hers.locator(".mpSeatCard.isFilled")).toHaveCount(3);
     await seeCard(hers, ben);
@@ -345,7 +350,8 @@ test.describe("on the real server", () => {
     await seeCard(his, marta, "real-classic-list");
     await his.getByRole("listitem", { name: `${marta.name}'s room` }).getByRole("button", { name: "Sit at seat 2" }).click();
     for (const seat of [3, 4]) await hers.getByRole("button", { name: `Add a bot at seat ${seat}` }).click();
-    await expect(hers.locator(".classicClock, .classicHand button").first()).toBeVisible({ timeout: 30_000 });
+    // A turn that comes closes the card, so they look while hers lasts.
+    await expect(hers.getByRole("status").filter({ hasText: "Your turn" })).toBeVisible({ timeout: 60_000 });
     await seeCard(hers, ben, "real-classic-table");
     await seeCard(his, marta, "real-classic-table");
     await seeNote(hers, "AI 4", "Bot");

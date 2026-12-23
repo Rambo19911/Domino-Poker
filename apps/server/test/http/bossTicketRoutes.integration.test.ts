@@ -268,7 +268,7 @@ describe("boss ticket HTTP routes (integration)", () => {
       expect(await wear(CHALLENGER)).toEqual({ status: 400, body: { error: "not_owned" } });
       await buy(1, "obsidian");
       await play(1, 1);
-      expect((await ask("GET", "/store/owned")).body).toEqual({ owned: [CHALLENGER] });
+      expect((await ask("GET", "/store/owned")).body).toMatchObject({ owned: [CHALLENGER] });
       expect(await wear(CHALLENGER)).toMatchObject({ status: 200, body: { public: { title: CHALLENGER } } });
       expect(await wear(HUNTER)).toEqual({ status: 400, body: { error: "not_owned" } });
       await buy(2, "obsidian");

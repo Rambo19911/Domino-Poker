@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { newcomer } from "./newcomer";
 import { serverOrigin } from "./ports";
 
 /**
@@ -13,7 +14,7 @@ import { serverOrigin } from "./ports";
  */
 
 const AUTH_TOKEN_STORAGE_KEY = "domino-poker-auth-token";
-/** Katram laidienam savs konts; `/auth/register` ir 5/h uz IP, tāpēc reģistrē VIENREIZ. */
+/** Katram laidienam savs konts. */
 const suffix = `${Date.now()}`.slice(-6);
 const account = {
   username: `slots${suffix}`,
@@ -24,7 +25,7 @@ const account = {
 let token = "";
 
 test.beforeAll(async ({ request }) => {
-  const response = await request.post(`${serverOrigin}/auth/register`, { data: account });
+  const response = await request.post(`${serverOrigin}/auth/register`, { headers: newcomer(), data: account });
   expect(response.ok(), `register failed: ${response.status()} ${await response.text()}`).toBe(true);
   token = ((await response.json()) as { token: string }).token;
   expect(token).toBeTruthy();

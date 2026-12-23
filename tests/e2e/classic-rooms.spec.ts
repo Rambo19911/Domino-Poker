@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { Client } from "pg";
 
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
+import { newcomer } from "./newcomer";
 import { serverOrigin } from "./ports";
 
 // Classic Domino's open rooms with real browsers on the real server (its Classic on,
@@ -43,6 +44,7 @@ async function account(request: import("@playwright/test").APIRequestContext, na
   if (known !== undefined) return known;
   const username = `${name}${suffix}`;
   const response = await request.post(`${serverOrigin}/auth/register`, {
+    headers: newcomer(),
     data: { username, password: "Classic-e2e-1234", email: `${username}@example.com` }
   });
   expect(response.ok(), `register failed: ${response.status()} ${await response.text()}`).toBe(true);

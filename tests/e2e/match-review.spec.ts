@@ -4,6 +4,7 @@ import type { RoomView } from "@domino-poker/shared";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
 import { packedReviewSchema, unpackReview } from "../../apps/web/lib/review/packedReview";
+import { newcomer } from "./newcomer";
 import { serverOrigin, serverPort } from "./ports";
 
 // What a game leaves behind for its review. A whole game against the computer is played at the
@@ -128,7 +129,7 @@ const playerOf = async (request: APIRequestContext) => (account ??= await regist
 
 async function register(request: APIRequestContext, prefix: string) {
   const username = `${prefix}${`${Date.now()}`.slice(-8)}`;
-  const answer = await request.post(`${serverOrigin}/auth/register`, { data: { username, password: "match-review-e2e-1", email: `${username}@example.test` } });
+  const answer = await request.post(`${serverOrigin}/auth/register`, { headers: newcomer(), data: { username, password: "match-review-e2e-1", email: `${username}@example.test` } });
   expect(answer.ok(), await answer.text()).toBe(true);
   const { token, user } = (await answer.json()) as { readonly token: string; readonly user: { readonly id: string } };
   return { token, username, id: user.id };

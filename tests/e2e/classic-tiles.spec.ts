@@ -1,3 +1,5 @@
+import { writeFile } from "node:fs/promises";
+
 import type { PlacedTile, Seat } from "@domino-poker/core/classic";
 import type { classic } from "@domino-poker/shared";
 import { expect, test, type Page } from "@playwright/test";
@@ -188,8 +190,14 @@ async function still(page: Page, name: string, size: Size): Promise<Buffer> {
   await page.waitForLoadState("networkidle");
   await page.addStyleTag({ content: STILL });
   await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode().catch(() => undefined))));
-  await page.waitForTimeout(300);
-  return page.screenshot(shots === undefined ? {} : { path: `${shots}/plain-${name}-${size.width}.png` });
+  // Until nothing changes any more: a busy computer draws the last of it late.
+  let [before, picture] = [Buffer.alloc(0), await page.screenshot()];
+  for (let tries = 0; tries < 20 && !picture.equals(before); tries += 1) {
+    await page.waitForTimeout(300);
+    [before, picture] = [picture, await page.screenshot()];
+  }
+  if (shots !== undefined) await writeFile(`${shots}/plain-${name}-${size.width}.png`, picture);
+  return picture;
 }
 
 test("a table without materials, one whose server does not say who played what, and one shown with all tiles the same look the same to the pixel", async ({ page }) => {

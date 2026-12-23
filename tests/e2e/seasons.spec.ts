@@ -1,5 +1,6 @@
 import { seasonAt, type SeasonId } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { newcomer } from "./newcomer";
 import { serverOrigin, serverPort } from "./ports";
 
 // The Store's Club tab: the collection of the season it is, whole on every screen, in a scene
@@ -205,7 +206,7 @@ for (const motion of ["reduce", "no-preference"] as const) {
 
 test("the real server names the season, sells by it, and the Store shows the same", async ({ page, request }) => {
   const username = `s${Date.now()}`.slice(0, 16);
-  const registered = await request.post(`${serverOrigin}/auth/register`, { data: { username, password: "seasons-e2e-1", email: `${username}@example.com` } });
+  const registered = await request.post(`${serverOrigin}/auth/register`, { headers: newcomer(), data: { username, password: "seasons-e2e-1", email: `${username}@example.com` } });
   expect(registered.ok()).toBe(true);
   const { token } = (await registered.json()) as { token: string };
   const headers = { authorization: `Bearer ${token}` };

@@ -78,6 +78,8 @@ export default defineConfig({
         DATABASE_URL: database ?? ":memory:",
         ...(classicOn && database !== undefined ? { CLASSIC_MODE: "on" } : {}),
         ...(cupOn && database !== undefined ? { CUP_MODE: "on" } : {}),
+        // The specs that register say whose address they come from (tests/e2e/newcomer.ts).
+        TRUST_PROXY: "true",
         NODE_ENV: "development"
       }
     },

@@ -3,6 +3,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from "@
 
 import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
 import { outOfPlace } from "./arena-parts";
+import { newcomer } from "./newcomer";
 import { serverOrigin, serverPort } from "./ports";
 
 // Boss tickets as a player meets them: bought in the arena for coins once, played at the real
@@ -314,7 +315,7 @@ test("the real server takes the price once, counts each start, and has the page'
 
 async function register(request: APIRequestContext): Promise<string> {
   const username = `tick${`${Date.now()}`.slice(-8)}`;
-  const answer = await request.post(`${serverOrigin}/auth/register`, { data: { username, password: "boss-tickets-e2e-1", email: `${username}@example.test` } });
+  const answer = await request.post(`${serverOrigin}/auth/register`, { headers: newcomer(), data: { username, password: "boss-tickets-e2e-1", email: `${username}@example.test` } });
   expect(answer.ok(), await answer.text()).toBe(true);
   return ((await answer.json()) as { token: string }).token;
 }

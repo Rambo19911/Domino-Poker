@@ -5,6 +5,7 @@ import { outOfPlace } from "./arena-parts";
 import { CLASSIC_RUN } from "./classic-run";
 import { CUP_RUN, mockCup, STATES } from "./cup-mocks";
 import { overlapsOf } from "./lobby-parts";
+import { newcomer } from "./newcomer";
 import { serverOrigin, serverPort } from "./ports";
 
 // The Boss Arena as a player finds it: a plate of its own on the lobby's wheel, a button
@@ -256,7 +257,7 @@ test("lobby, arena, game, reward: a game started in the arena comes back to it, 
 
 async function register(request: APIRequestContext): Promise<string> {
   const username = `boss${`${Date.now()}`.slice(-8)}`;
-  const answer = await request.post(`${serverOrigin}/auth/register`, { data: { username, password: "boss-arena-e2e-1", email: `${username}@example.test` } });
+  const answer = await request.post(`${serverOrigin}/auth/register`, { headers: newcomer(), data: { username, password: "boss-arena-e2e-1", email: `${username}@example.test` } });
   expect(answer.ok(), await answer.text()).toBe(true);
   return ((await answer.json()) as { token: string }).token;
 }
