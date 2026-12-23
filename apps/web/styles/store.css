@@ -162,8 +162,8 @@
     grid-template-columns: minmax(0, 1fr) 360px;
   }
 
-  /* A low window takes a little from the table, and nothing from the words and the buttons. */
-  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"]) {
+  /* A low window takes a little from the picture, and nothing from the words and the buttons. */
+  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="vault_tier"]) {
     flex: 0 1 250px;
     min-height: 180px;
   }
