@@ -171,7 +171,7 @@ test("a ticket is paid for once, started when asked, left, and started once more
   expect(account.starts).toBe(1);
   await leave(page, "You can start again with the same ticket, once.");
   await expect(button(page, "silver")).toHaveText("Continue");
-  await expect(ticket(page, "silver")).toContainText("One start left");
+  await expect(ticket(page, "silver")).toContainText("You left this game.");
 
   // The page is closed in the middle of the game: the arena has the ticket as it was left.
   await button(page, "silver").click();
@@ -179,11 +179,11 @@ test("a ticket is paid for once, started when asked, left, and started once more
   await page.goBack();
   await expect(page.locator(".exitDialog")).toContainText("This is the ticket's last start. If you leave, the ticket is lost.");
   await page.reload();
-  await expect(ticket(page, "silver")).toContainText("This ticket is used up.");
+  await expect(button(page, "silver")).toHaveText(/^Buy/u);
   await expect(page.locator(".gameShell")).toHaveCount(0);
   expect(account.starts).toBe(2);
   await button(page, "obsidian").click();
-  await expect(dialog(page)).toContainText("Your used-up ticket is closed.");
+  await expect(dialog(page)).toContainText("If the game of your last ticket is still open in another window, it will no longer count.");
 });
 
 test("a page closed in the middle of the first game leaves a ticket to continue", async ({ page }) => {
@@ -216,8 +216,8 @@ test("a game won with the network lost keeps its result, and brings its points o
   account.offline = false;
   await page.reload();
   await expect(arena(page).getByText("+5 boss points")).toBeVisible();
-  await expect(arena(page).getByText("New trophy: “Boss Slayer”")).toBeVisible();
-  await expect(arena(page).getByText("5 boss points", { exact: true })).toBeVisible();
+  await expect(arena(page).getByText("New trophy on your player card")).toBeVisible();
+  await expect(arena(page).getByText("Your boss points: 5")).toBeVisible();
   expect(account.finished).toEqual([1]);
   expect(account.balance).toBe(180_000);
 });
@@ -231,7 +231,7 @@ for (const [place, language] of [[3, "en"], [1, "en"], ...(shots === undefined ?
     await playToEnd(page);
     const result = page.locator(".summaryDialog");
     if (language === "en") {
-      for (const words of place === 1 ? ["+1 boss point", "New trophy: “Boss Slayer”", "New title: “Boss Challenger”"] : ["No points this time"]) await expect(result).toContainText(words);
+      for (const words of place === 1 ? ["+1 boss point", "New trophy on your player card", "New title: “Boss Challenger”"] : ["No boss points this time"]) await expect(result).toContainText(words);
     }
     for (const size of SIZES) {
       await page.setViewportSize(size);
@@ -305,7 +305,7 @@ test("the real server takes the price once, counts each start, and has the page'
   await button(page, "silver").click();
   await expect(page.locator(".gameShell")).toBeVisible();
   await page.reload();
-  await expect(ticket(page, "silver")).toContainText("This ticket is used up.");
+  await expect(button(page, "silver")).toHaveText(/^Buy/u);
   await button(page, "obsidian").click();
   await dialog(page).getByRole("button", { name: "Confirm" }).click();
   await expect(button(page, "obsidian")).toHaveText("Play");

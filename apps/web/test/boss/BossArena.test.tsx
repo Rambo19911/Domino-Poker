@@ -185,23 +185,36 @@ describe("the tickets", () => {
     }
   });
 
-  it("say what each costs, how long its game is, who attacks, what it can bring, and that no coins come back", () => {
+  /** The three titles of the ladder, as they are read, with a mark at the one that comes next. */
+  const steps = () => within(screen.getByRole("list", { name: "Titles" })).getAllByRole("listitem").map((step) => `${step.textContent}${step.getAttribute("aria-current") === "step" ? " <" : ""}`);
+
+  it("say what each costs, how long its game is, who attacks and what it can bring", () => {
     open({ tickets: ready(null), coins: RICH });
-    expect(screen.getByText("For glory: trophies and titles, no coins")).toBeTruthy();
-    expect(ticket("Silver").textContent).toContain("20 rounds. Come first for 1 point.");
+    expect(screen.getByText("Free to play, for coins.")).toBeTruthy();
+    expect(screen.getByText("You pay coins and play for boss points.")).toBeTruthy();
+    expect(ticket("Silver").textContent).toContain("20 rounds against the three bosses. Finish 1st to earn 1 boss point.");
     expect(buttonOf("Silver").textContent).toContain("25,000");
-    expect(ticket("Obsidian").textContent).toContain("20 rounds, all three attack you. Come first for 5 points.");
+    expect(ticket("Obsidian").textContent).toContain("20 rounds, and all three bosses attack you. Finish 1st to earn 5 boss points.");
     expect(buttonOf("Obsidian").textContent).toContain("100,000");
   });
 
-  it.each([[0, "0 boss points", "Next at 1: “Boss Challenger”"], [1, "1 boss point", "Next at 10: “Boss Hunter”"], [10, "10 boss points", "Next at 50: “Boss Slayer”"], [50, "50 boss points", null]])(
-    "%i points are shown with the way to the next title", (points, label, next) => {
-      open({ tickets: ready(null, points) });
-      expect(screen.getByText(label)).toBeTruthy();
-      if (next === null) expect(screen.queryByText(/^Next at/u)).toBeNull();
-      else expect(screen.getByText(next)).toBeTruthy();
-    }
-  );
+  it("say what the points are for before they are offered", () => {
+    open({ tickets: ready(null), coins: RICH });
+    const why = screen.getByText("Points are never spent. They unlock titles you can wear under your name at every table.");
+    expect(why.compareDocumentPosition(ticket("Silver")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each([
+    [0, "1 more for the title “Boss Challenger”", ["Boss Challenger1 point + trophy on your player card <", "Boss Hunter10 points", "Boss Slayer50 points"]],
+    [4, "6 more for the title “Boss Hunter”", ["Boss ChallengerEarned", "Boss Hunter10 points <", "Boss Slayer50 points"]],
+    [10, "40 more for the title “Boss Slayer”", ["Boss ChallengerEarned", "Boss HunterEarned", "Boss Slayer50 points <"]],
+    [60, "You have every boss title.", ["Boss ChallengerEarned", "Boss HunterEarned", "Boss SlayerEarned"]]
+  ])("%i points stand on a ladder of three titles, with what is missing to the next", (points, next, ladder) => {
+    open({ tickets: ready(null, points) });
+    expect(screen.getByText(`Your boss points: ${points}`)).toBeTruthy();
+    expect(screen.getByText(next)).toBeTruthy();
+    expect(steps()).toEqual(ladder);
+  });
 
   it("are bought only after the price and the balance after it were shown", async () => {
     const buy = vi.fn(async () => true);
@@ -212,8 +225,10 @@ describe("the tickets", () => {
     expect(asked.textContent).toContain("Obsidian ticket");
     expect(asked.textContent).toMatch(/Price100,000/u);
     expect(asked.textContent).toMatch(/Your balance after100,000/u);
-    expect(asked.textContent).toContain("A win brings boss points, never coins.");
-    expect(asked.textContent).toContain("Purchases can't be refunded.");
+    expect(asked.textContent).toContain("Finish 1st to earn 5 boss points.");
+    expect(asked.textContent).toContain("The ticket is for one game. The coins are not returned, even if you win.");
+    expect(asked.textContent).toContain("If you leave in the middle, you can start over once. Leave again, and the ticket is lost.");
+    expect(asked.textContent).not.toContain("another window");
     await act(async () => fireEvent.click(within(asked).getByRole("button", { name: "Confirm · 100,000" })));
     expect(buy.mock.calls).toEqual([["obsidian"]]);
     expect(audio.play).toHaveBeenCalledWith("coinClaim");
@@ -241,7 +256,7 @@ describe("the tickets", () => {
 
   it("bought and not played yet: Play in place of the price, and the other one waits", () => {
     open({ tickets: ready(0), coins: RICH });
-    expect(ticket("Silver").textContent).toContain("Paid. You can start its game twice.");
+    expect(ticket("Silver").textContent).toContain("Paid. If you leave the game, you can start it over once.");
     expect(buttonOf("Silver").textContent).toBe("Play");
     expect(ticket("Obsidian").textContent).toContain("Play your open ticket first.");
     expect(buttonOf("Obsidian").disabled).toBe(true);
@@ -252,23 +267,26 @@ describe("the tickets", () => {
   it("left once: Continue, with what one more leaving costs", () => {
     open({ tickets: ready(1), coins: RICH });
     expect(buttonOf("Silver").textContent).toBe("Continue");
-    expect(ticket("Silver").textContent).toContain("One start left: a new game from round 1. If you leave again, the ticket is used up.");
+    expect(ticket("Silver").textContent).toContain("You left this game. You can start it over once, from round 1. If you leave again, the ticket is lost.");
   });
 
-  it("left twice: used up, sold again, and the purchase says that it closes the old one", () => {
+  it("left twice: sold as if there had been none, and only the purchase tells of a game that may still be open", () => {
+    open({ tickets: ready(null), coins: RICH });
+    const plain = ticket("Silver").textContent;
+    cleanup();
     open({ tickets: ready(2), coins: RICH });
-    expect(ticket("Silver").textContent).toContain("This ticket is used up. Buying a new one closes it.");
-    expect(ticket("Obsidian").textContent).not.toContain("used up");
+    expect(ticket("Silver").textContent).toBe(plain);
     fireEvent.click(buttonOf("Obsidian"));
-    expect(dialog()!.textContent).toContain("Your used-up ticket is closed.");
+    expect(dialog()!.textContent).toContain("If the game of your last ticket is still open in another window, it will no longer count.");
   });
 
-  it("lead a guest to signing in, and count nothing", () => {
+  it("lead a guest to signing in, and show the ladder without a count", () => {
     open({ viewer: "guest", tickets: { list: { kind: "guest" } } });
+    expect(steps()).toHaveLength(3);
     fireEvent.click(buttonOf("Silver"));
     fireEvent.click(screen.getByRole("button", { name: "Create a free account to buy" }));
     expect(calls.login).toHaveBeenCalledTimes(2);
-    expect(screen.queryByText(/boss point/u)).toBeNull();
+    expect(screen.queryByText(/^Your boss points/u)).toBeNull();
     expect(dialog()).toBeNull();
   });
 
@@ -276,7 +294,6 @@ describe("the tickets", () => {
     open({ tickets: { ...ready(2), pending: true, result: { kind: "sending" } }, coins: RICH });
     expect(screen.getByText("Your result is saved. It is sent as soon as there is a connection.")).toBeTruthy();
     expect([buttonOf("Silver").disabled, buttonOf("Obsidian").disabled]).toEqual([true, true]);
-    expect(ticket("Silver").textContent).not.toContain("used up");
   });
 
   it("let no other game begin while theirs is about to", () => {
@@ -306,10 +323,11 @@ describe("the tickets", () => {
   });
 
   it.each([
-    [{ kind: "won", awarded: 1, points: 1, trophy: true }, ["+1 boss point", "New trophy: “Boss Slayer”", "New title: “Boss Challenger”"]],
-    [{ kind: "won", awarded: 5, points: 12, trophy: false }, ["+5 boss points", "New title: “Boss Hunter”"]],
-    [{ kind: "won", awarded: 5, points: 20, trophy: false }, ["+5 boss points"]],
-    [{ kind: "noPoints" }, ["No points this time"]],
+    [{ kind: "won", awarded: 1, points: 1, trophy: true }, ["+1 boss point", "New trophy on your player card", "New title: “Boss Challenger”", "Put it on in the Store: Identity → Titles"]],
+    [{ kind: "won", awarded: 5, points: 12, trophy: false }, ["+5 boss points", "New title: “Boss Hunter”", "Put it on in the Store: Identity → Titles"]],
+    [{ kind: "won", awarded: 5, points: 20, trophy: false }, ["+5 boss points", "30 more for the title “Boss Slayer”"]],
+    [{ kind: "won", awarded: 5, points: 60, trophy: false }, ["+5 boss points"]],
+    [{ kind: "noPoints" }, ["No boss points this time: only 1st place earns them."]],
     [{ kind: "notCounted" }, ["This ticket had already ended, so this game didn't count."]]
   ] as const)("tell what the last game brought: %o", (result, lines) => {
     open({ tickets: { ...ready(null), result } });

@@ -2,7 +2,7 @@ import { BOSS_TICKET_STARTS, BOSS_TICKETS, BOSS_TITLES, type BossTicketTier } fr
 
 import type { TicketList } from "./ticketStore";
 
-/** What the arena says of each ticket, and what the player can do with it now. */
+/** What the player can do with each ticket now, and how far their boss points have brought them. */
 
 export const TICKET_TIERS = Object.keys(BOSS_TICKETS) as readonly BossTicketTier[];
 
@@ -16,23 +16,17 @@ export type TicketAction =
   /** `otherOpen`: one bought before is to be played first. */
   | { readonly kind: "wait"; readonly otherOpen: boolean };
 
-export interface TicketCard {
-  readonly action: TicketAction;
-  /** This is the ticket no game can be started on any more. */
-  readonly usedUp: boolean;
-}
-
 export type ShownTicketList = Extract<TicketList, { kind: "guest" | "ready" }>;
 
 /** `pending`: a result is still on its way, and until it is there nobody can say how the open ticket ended. */
-export function ticketCard(tier: BossTicketTier, list: ShownTicketList, { balance, pending }: { readonly balance: number | null; readonly pending: boolean }): TicketCard {
-  if (list.kind === "guest") return { action: { kind: "signIn" }, usedUp: false };
-  if (pending) return { action: { kind: "wait", otherOpen: false }, usedUp: false };
+export function ticketAction(tier: BossTicketTier, list: ShownTicketList, { balance, pending }: { readonly balance: number | null; readonly pending: boolean }): TicketAction {
+  if (list.kind === "guest") return { kind: "signIn" };
+  if (pending) return { kind: "wait", otherOpen: false };
   const { open } = list;
   if (open !== null && open.starts < BOSS_TICKET_STARTS) {
-    return { action: open.tier === tier ? { kind: "play", lastStart: open.starts === BOSS_TICKET_STARTS - 1 } : { kind: "wait", otherOpen: true }, usedUp: false };
+    return open.tier === tier ? { kind: "play", lastStart: open.starts === BOSS_TICKET_STARTS - 1 } : { kind: "wait", otherOpen: true };
   }
-  return { action: saleOf(BOSS_TICKETS[tier].price, balance, open !== null), usedUp: open?.tier === tier };
+  return saleOf(BOSS_TICKETS[tier].price, balance, open !== null);
 }
 
 function saleOf(price: number, balance: number | null, closesOld: boolean): TicketAction {
@@ -40,9 +34,33 @@ function saleOf(price: number, balance: number | null, closesOld: boolean): Tick
   return balance < price ? { kind: "short", missing: price - balance } : { kind: "buy", closesOld };
 }
 
-/** The first title the points do not bring yet; undefined once they have brought them all. */
-export function nextBossTitle(points: number): (typeof BOSS_TITLES)[number] | undefined {
-  return BOSS_TITLES.find((title) => title.points > points);
+/** A title on the ladder of boss points. */
+export interface LadderStep {
+  readonly name: string;
+  /** How many points it takes. */
+  readonly points: number;
+  readonly state: "reached" | "next" | "later";
+  /** How much of the way from the title before is behind the player, 0 to 1. */
+  readonly done: number;
+}
+
+export function bossLadder(points: number): readonly LadderStep[] {
+  const next = nextBossTitle(points)?.title;
+  return BOSS_TITLES.map(({ name, points: needed }, index) => {
+    const from = BOSS_TITLES[index - 1]?.points ?? 0;
+    return {
+      name,
+      points: needed,
+      state: points >= needed ? "reached" : name === next ? "next" : "later",
+      done: Math.min(1, Math.max(0, (points - from) / (needed - from)))
+    };
+  });
+}
+
+/** The first title the points do not bring yet, and how many are missing to it; undefined once they have brought them all. */
+export function nextBossTitle(points: number): { readonly title: string; readonly missing: number } | undefined {
+  const next = BOSS_TITLES.find((title) => title.points > points);
+  return next === undefined ? undefined : { title: next.name, missing: next.points - points };
 }
 
 /** The titles that came with the last `awarded` of the points. */
