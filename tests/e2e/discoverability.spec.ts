@@ -126,6 +126,8 @@ test.describe("publiskās lapas bez JavaScript", () => {
   });
 
   test("katrā lapā ir pilna, rāpojama navigācija uz visām publiskajām lapām", async ({ page }) => {
+    // It walks through every public page, in every language.
+    test.slow();
     for (const doc of PUBLIC_DOCUMENTS) {
       await page.goto(doc.path);
       const { links } = await collect(page);
@@ -165,6 +167,8 @@ test.describe("publiskās lapas bez JavaScript", () => {
   });
 
   test("attēliem ir alt teksts, un tie ielādējas arī bez JavaScript", async ({ page }) => {
+    // It walks through every public page, in every language.
+    test.slow();
     let checked = 0;
     for (const doc of PUBLIC_DOCUMENTS) {
       await page.goto(doc.path);

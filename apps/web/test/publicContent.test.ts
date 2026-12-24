@@ -1,4 +1,5 @@
 import { TRUMPS } from "@domino-poker/core";
+import { PYRAMID_CLEAR_COINS } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { PUBLIC_DOCUMENTS } from "../lib/publicDocuments";
@@ -345,5 +346,14 @@ describe("About", () => {
   it("skaidri pasaka, ka monētām nav reālas naudas vērtības", () => {
     expect(getAbout("en").coinsNote).toContain("no real-world value");
     expect(getAbout("lv").coinsNote).toContain("nav reālas naudas vērtības");
+  });
+
+  it("tells of the Daily Pyramid, and how many coins it pays, in both languages", () => {
+    const coins = new RegExp(`${PYRAMID_CLEAR_COINS / 1000}[,.\\s]?000`, "u");
+    for (const locale of INDEXED_LOCALES) {
+      expect(getAbout(locale).coinsNote, locale).toMatch(coins);
+      expect(getAbout(locale).facts.map(({ value }) => value).join(), locale).toContain("Daily Pyramid");
+      expect(getHome(locale).sections.map(({ heading }) => heading), locale).toContain("Daily Pyramid");
+    }
   });
 });

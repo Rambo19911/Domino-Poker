@@ -270,6 +270,8 @@ test.describe("rāpotāju faili piegādes slānī", () => {
     request,
     page
   }) => {
+    // It walks through every public page, in every language.
+    test.slow();
     // Iepriekšējais tests pierāda tikai to, ka `robots.txt` ATĻAUJ. Tas nav tas pats, kas
     // "var izlasīt": UA atkarīga starpprogrammatūra vai botu filtrs varētu atbildēt `403`.
     //

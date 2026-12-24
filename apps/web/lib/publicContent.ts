@@ -32,9 +32,12 @@
 // vairāki apgalvojumi ir kļūdaini vai pārspīlēti (piem. “četri viena skaita kauliņi
 // nozīmē, ka diviem pretiniekiem tā nav” — patiesībā garantē tikai vienu).
 
+import { PYRAMID_CLEAR_COINS } from "@domino-poker/shared";
+
 import { BUILD_PARTS } from "./publicPages";
 import { SCREENSHOT_FILES, type PublicImage } from "./publicScreenshots";
 import { GITHUB_REPO_URL, type BuildParts, type IndexedLocale } from "./site";
+import { formatNumber } from "./text/format";
 
 /** What tells of a part of the game a build may be without: such a build does not say it. */
 interface OfPart {
@@ -82,7 +85,7 @@ type ScreenshotText = { readonly alt: string; readonly caption: string };
 const SCREENSHOT_TEXT: Record<IndexedLocale, Readonly<Record<ScreenshotSlug, ScreenshotText>>> = {
   en: {
     "domino-poker-single-player-lobby": {
-      alt: "The Domino Poker lobby: the single-player and multiplayer wheel around the game's coin with the round counter at seven, the Weekly Cup plate with its countdown and the Boss Arena plate on the left, and the Classic Domino plate above the player's profile on the right.",
+      alt: "The Domino Poker lobby: the single-player and multiplayer wheel around the game's coin with the round counter at seven, the Daily Pyramid, the Weekly Cup with its countdown and the Boss Arena on the left, and Classic Domino above the player's profile on the right.",
       caption:
         "The lobby: pick single player or multiplayer, and choose how many rounds the match lasts."
     },
@@ -114,7 +117,7 @@ const SCREENSHOT_TEXT: Record<IndexedLocale, Readonly<Record<ScreenshotSlug, Scr
   },
   lv: {
     "domino-poker-single-player-lobby": {
-      alt: "Domino Poker lobijs: viena spēlētāja un daudzspēlētāju ripa ap spēles monētu ar raundu skaitītāju uz septiņiem, kreisajā pusē Weekly Cup plāksne ar laika atskaiti un Boss Arena plāksne, labajā — Classic Domino plāksne virs spēlētāja profila.",
+      alt: "Domino Poker lobijs: viena spēlētāja un daudzspēlētāju ripa ap spēles monētu ar raundu skaitītāju uz septiņiem, kreisajā pusē Daily Pyramid, Weekly Cup ar laika atskaiti un Boss Arena, labajā — Classic Domino virs spēlētāja profila.",
       caption:
         "Lobijs: izvēlies viena spēlētāja vai daudzspēlētāju režīmu un to, cik raundu ilgs partija."
     },
@@ -355,6 +358,9 @@ const STRATEGY: Record<IndexedLocale, StrategyContent> = {
   }
 };
 
+/** What the day's pyramid pays, as the language writes a number. */
+const coins = (locale: IndexedLocale): string => formatNumber(locale, PYRAMID_CLEAR_COINS);
+
 const ABOUT: Record<IndexedLocale, AboutContent> = {
   en: {
     intro:
@@ -373,6 +379,10 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
         value: "Real-time four-seat tables; the host can fill empty seats with bots"
       },
       {
+        label: "Daily puzzle",
+        value: "Daily Pyramid, the same deal for everyone, new every day"
+      },
+      {
         part: "cup",
         label: "Tournament",
         value: "The Weekly Challenge, a live knockout every Saturday"
@@ -388,7 +398,7 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       }
     ],
     coinsNote:
-      "Gold coins are a virtual in-game currency. They are earned by playing and spent inside the game: in the Store on the look of your tiles, avatar, profile card and table, on sounds, stickers and gifts for other players, on optional coin-entry rooms, on tickets for games against the bosses, and on the prizes of the Weekly Challenge. Two things in the Store do more than change looks. The Sage suggests a move a few times per round, also in multiplayer rooms, where the whole table sees how many hints a player has used; its higher levels explain your finished games. The slam Lightning turns one random tile of an opponent face up for the whole table, once per game. Coins cannot be bought, cannot be paid out, and have no real-world value."
+      `Gold coins are a virtual in-game currency. They are earned by playing, for example ${coins("en")} for clearing the day's Daily Pyramid, and spent inside the game: in the Store on the look of your tiles, avatar, profile card and table, on sounds, stickers and gifts for other players, on optional coin-entry rooms, on tickets for games against the bosses, and on the prizes of the Weekly Challenge. Two things in the Store do more than change looks. The Sage suggests a move a few times per round, also in multiplayer rooms, where the whole table sees how many hints a player has used; its higher levels explain your finished games. The slam Lightning turns one random tile of an opponent face up for the whole table, once per game. Coins cannot be bought, cannot be paid out, and have no real-world value.`
   },
   lv: {
     intro:
@@ -410,6 +420,10 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
         value: "Reāllaika galdi ar četrām vietām; saimnieks tukšās vietas var aizpildīt ar botiem"
       },
       {
+        label: "Dienas uzdevums",
+        value: "Daily Pyramid — visiem vienādi izdalīti kauliņi, katru dienu no jauna"
+      },
+      {
         part: "cup",
         label: "Turnīrs",
         value: "Nedēļas izaicinājums — izslēgšanas turnīrs reāllaikā katru sestdienu"
@@ -425,7 +439,7 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       }
     ],
     coinsNote:
-      "Zelta monētas ir virtuāla spēles valūta. Tās nopelna spēlējot un tērē spēles iekšienē: veikalā kauliņu, avatāra, profila kartes un galda izskatam, skaņām, uzlīmēm un dāvanām citiem spēlētājiem, neobligātajām istabām ar monētu dalības maksu, biļetēm uz spēlēm pret bosiem un Nedēļas izaicinājuma balvām. Divas lietas veikalā maina ne tikai izskatu. The Sage dažas reizes raundā iesaka gājienu, arī istabās ar citiem spēlētājiem, un tur viss galds redz, cik padomu spēlētājs izmantojis; tā augstākie līmeņi izskaidro tavas pabeigtās spēles. Sitiens Lightning reizi spēlē atver visam galdam vienu nejaušu pretinieka kauliņu. Monētas nevar nopirkt, nevar izmaksāt, un tām nav reālas naudas vērtības."
+      `Zelta monētas ir virtuāla spēles valūta. Tās nopelna spēlējot, piemēram, ${coins("lv")} par dienas piramīdas atrisināšanu spēlē Daily Pyramid, un tērē spēles iekšienē: veikalā kauliņu, avatāra, profila kartes un galda izskatam, skaņām, uzlīmēm un dāvanām citiem spēlētājiem, neobligātajām istabām ar monētu dalības maksu, biļetēm uz spēlēm pret bosiem un Nedēļas izaicinājuma balvām. Divas lietas veikalā maina ne tikai izskatu. The Sage dažas reizes raundā iesaka gājienu, arī istabās ar citiem spēlētājiem, un tur viss galds redz, cik padomu spēlētājs izmantojis; tā augstākie līmeņi izskaidro tavas pabeigtās spēles. Sitiens Lightning reizi spēlē atver visam galdam vienu nejaušu pretinieka kauliņu. Monētas nevar nopirkt, nevar izmaksāt, un tām nav reālas naudas vērtības.`
   }
 };
 
@@ -456,6 +470,13 @@ const HOME: Record<IndexedLocale, HomeContent> = {
           "Multiplayer seats four players at a real-time table. The host can fill empty seats with bots, and can start the match once all four seats are taken.",
           "Free rooms are open to everyone; rooms with a gold-coin entry fee require an account.",
           "At an online table you can react with an emoji or a sticker, give another player a gift, and press a player's picture to open their card with their trophies and wins."
+        ]
+      },
+      {
+        heading: "Daily Pyramid",
+        paragraphs: [
+          "A puzzle for one player: take away pairs of free tiles that make 12 until the pyramid is gone. Everyone gets the same deal each day, and every deal can be cleared.",
+          "The best of the day are on one list. You can practise on as many new pyramids as you like, without an account."
         ]
       },
       {
@@ -507,6 +528,13 @@ const HOME: Record<IndexedLocale, HomeContent> = {
           "Daudzspēlētāju režīmā pie reāllaika galda ir četras vietas. Saimnieks tukšās vietas var aizpildīt ar botiem un var sākt partiju, kad visas četras vietas ir aizņemtas.",
           "Bezmaksas istabas ir pieejamas visiem; istabām ar zelta monētu dalības maksu vajag kontu.",
           "Pie tiešsaistes galda vari reaģēt ar emocijzīmi vai uzlīmi, uzdāvināt citam spēlētājam dāvanu un, nospiežot uz spēlētāja attēla, atvērt kartīti ar trofejām un uzvarām."
+        ]
+      },
+      {
+        heading: "Daily Pyramid",
+        paragraphs: [
+          "Uzdevums vienam spēlētājam: noņem pa diviem brīviem kauliņiem, kas kopā dod 12, līdz piramīda ir tukša. Katru dienu visiem kauliņi ir izdalīti vienādi, un katru piramīdu var atrisināt.",
+          "Dienas labākie ir vienā sarakstā. Trenēties vari ar jaunām piramīdām, cik vien gribi, arī bez konta."
         ]
       },
       {
