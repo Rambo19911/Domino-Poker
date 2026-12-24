@@ -264,10 +264,10 @@ const SCENES: Readonly<Record<string, Scene>> = {
     if (await profile.isVisible()) await escape(page, profile);
 
     const bar = page.locator(".lobbyTopBar");
-    const tasks = await open(bar.locator(".lobbyDailyButton"), page.locator(".dailyDialog"));
+    const tasks = await open(bar.locator(".lobbyDailyButton"), page.locator(".dailyWindow"));
     await look("tasks", tasks);
     await tasks.locator(".dailyInfoButton").first().click();
-    await look("tasks-help", tasks.locator(".dailyTooltip"));
+    await look("tasks-help", tasks.locator(".dailyTooltip").first());
     await escape(page, tasks);
     const store = await open(bar.locator(".lobbyStoreButton"), page.locator(".storeDialog"));
     await look("vault", store);
@@ -676,6 +676,58 @@ function told(scenes: Readonly<Record<string, Scene>>): void {
 }
 
 told(SCENES);
+
+test.describe("the daily rewards in a low window", () => {
+  test.use({ hasTouch: true });
+
+  for (const size of [{ width: 1366, height: 650 }, { width: 390, height: 664 }, { width: 360, height: 640 }]) {
+    test(`stand in the middle, scroll to their end, and are collected, or say that they were not (${size.width}x${size.height})`, async ({ page }) => {
+      const phone = size.width < 768;
+      const press = (button: Locator) => (phone ? button.tap() : button.click());
+      const answers = accountAnswers("en");
+      const daily = answers["/daily/tasks"] as { tasks: { id: string }[] };
+      // The reward waits on the last card, where the window has the least room under it.
+      daily.tasks = daily.tasks.map((task) => ({ ...task, unlocked: true, claimable: task.id === "win50_epic" }));
+      const paid = <T extends { id: string }>(tasks: readonly T[], id: string) => tasks.map((task) => (task.id === id ? { ...task, progress: 2, claimed: true, claimable: false } : task));
+      const weekly = weeklyTasks({ sp_epic50_x2: { progress: 2, claimable: true } });
+      await page.setViewportSize(size);
+      await signIn(page);
+      answers["/weekly/tasks"] = weekly;
+      const paying = {
+        "/daily/tasks/claim": { awarded: 16_000, balance: 9_016_000, alreadyClaimed: false, state: { ...daily, tasks: paid(daily.tasks, "win50_epic") } },
+        "/weekly/tasks/claim": { awarded: 100_000, balance: 9_116_000, alreadyClaimed: false, state: { ...weekly, tasks: paid(weekly.tasks, "sp_epic50_x2") } }
+      };
+      await serve(page, answers);
+      await page.goto("/");
+      const window = await open(page.locator(".lobbyDailyButton"), page.locator(".dailyWindow"));
+
+      const box = (await window.boundingBox())!;
+      expect(Math.abs(box.x - (size.width - box.x - box.width)), "as much room on its left as on its right").toBeLessThan(1);
+      expect(box.y >= 0 && box.y + box.height <= size.height, "on the screen").toBe(true);
+      expect(await window.evaluate((element) => element.scrollWidth - element.clientWidth), "scrolls sideways").toBe(0);
+      const clock = window.getByRole("region", { name: "Daily" }).getByText(/^Resets in/u);
+      await expect(clock).not.toBeInViewport({ ratio: 1 });
+      await page.mouse.move(size.width / 2, size.height / 2);
+      await page.mouse.wheel(0, 1_000);
+      await expect(clock).toBeInViewport({ ratio: 1 });
+
+      for (const [name, path, coins] of [["Daily", "/daily/tasks/claim", "9,016,000"], ["Weekly", "/weekly/tasks/claim", "9,116,000"]] as const) {
+        if (phone && name === "Weekly") await press(window.getByRole("button", { name, exact: true }));
+        const list = window.getByRole("region", { name });
+        const claim = list.getByRole("button", { name: "Claim" });
+        await claim.evaluate((button) => button.scrollIntoView({ block: "end" }));
+        await press(claim);
+        await expect(list.getByText("Could not claim right now. Try again.")).toBeInViewport({ ratio: 1 });
+
+        answers[path] = paying[path];
+        await press(claim);
+        await expect(list.getByText("Claimed")).toBeVisible();
+        await expect(list.getByRole("button", { name: "Claim" })).toHaveCount(0);
+        await expect(page.locator(".lobbyProfile")).toContainText(coins);
+      }
+    });
+  }
+});
 
 test("glass shows what is behind a window: shapes, each style in its own way, lighter or darker by its tint, with the lens and without", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });

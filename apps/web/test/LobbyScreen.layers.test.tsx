@@ -34,7 +34,7 @@ const LAYERS = {
   settings: ".settingsDialog",
   rules: ".rulesDialog",
   leaderboard: ".leaderboardDialog",
-  tasks: ".dailyDialog",
+  tasks: ".dailyWindow",
   store: ".storeDialog",
   slots: ".slotsDialog",
   auth: ".authDialog",
@@ -330,7 +330,6 @@ describe("the lobby's layers", () => {
     await settle();
     const dialog = document.querySelector<HTMLElement>(LAYERS.tasks);
     if (dialog === null) throw new Error("no tasks dialog");
-    click(within(dialog).getByRole("button", { name: t.weeklyTab }));
     expect(within(dialog).queryByRole("button", { name: t.weeklyPlay })).toBeNull();
     click(within(dialog).getByRole("button", { name: "Open" }));
     expect(shownLayers()).toEqual(["boss"]);
@@ -740,7 +739,6 @@ describe("the Daily Pyramid's branch and layer", () => {
     await settle();
     const dialog = document.querySelector<HTMLElement>(LAYERS.tasks);
     if (dialog === null) throw new Error("no tasks dialog");
-    click(within(dialog).getByRole("button", { name: t.weeklyTab }));
     click(within(dialog).getByRole("button", { name: "Open" }));
     expect(shownLayers()).toEqual(["boss"]);
   });

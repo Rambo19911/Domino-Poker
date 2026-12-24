@@ -186,9 +186,10 @@ test.describe("the arena's layer", () => {
     for (const size of [COMPUTER, PHONE]) {
       await openLobby(page, size, WON);
       await page.getByRole("button", { name: "Tasks", exact: true }).click();
-      const tasks = page.getByRole("dialog", { name: /Tasks/u });
-      await tasks.getByRole("button", { name: "Weekly", exact: true }).click();
-      await expect(tasks.locator(".dailyCard")).toHaveCount(3);
+      const tasks = page.getByRole("dialog", { name: "Daily Rewards" });
+      // A computer shows both lists at once; a phone has a switch between them.
+      if (size === PHONE) await tasks.getByRole("button", { name: "Weekly", exact: true }).click();
+      await expect(tasks.getByRole("region", { name: "Weekly" }).locator(".dailyCard")).toHaveCount(3);
       await expect(tasks.getByRole("button", { name: "Play" })).toHaveCount(0);
       await tasks.getByRole("button", { name: "Open" }).click();
       await expect(tasks).toHaveCount(0);

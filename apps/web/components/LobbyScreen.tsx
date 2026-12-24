@@ -23,7 +23,8 @@ import { PyramidBranch } from "./pyramid/PyramidBranch";
 import { PyramidLayer, type PyramidActions } from "./pyramid/PyramidLayer";
 import { CupArena, type ArenaOrigin } from "./cup/CupArena";
 import { CupBranch } from "./cup/CupBranch";
-import { DailyTasksDialog, DailyTasksIcon } from "./DailyTasksDialog";
+import { DailyTasksIcon, DailyWindow } from "./daily/DailyWindow";
+import { TasksTab } from "./daily/TasksTab";
 import { StoreDialog, StoreIcon } from "./StoreDialog";
 import { SlotsDialog, SlotsIcon, useSlotsAvailable } from "./SlotsDialog";
 import { HelpIcon, RulesDialog } from "./RulesDialog";
@@ -349,19 +350,33 @@ export function LobbyScreen({
         </Presence>
 
         <Presence open={dialog === "tasks"}>
-          <DailyTasksDialog
+          <DailyWindow
             audio={audio}
             labels={t}
-            state={daily.state}
-            claim={daily.claim}
-            weeklyState={weekly.state}
-            weeklyClaim={weekly.claim}
-            bosses={bosses}
-            onOpenArena={() => {
-              closeDialog("tasks")();
-              openBossArena();
-            }}
-            onBalanceChange={auth.applyBalance}
+            locale={locale}
+            tabs={[
+              {
+                id: "tasks",
+                waits: anyTaskClaimable,
+                body: (
+                  <TasksTab
+                    audio={audio}
+                    labels={t}
+                    locale={locale}
+                    state={daily.state}
+                    claim={daily.claim}
+                    weeklyState={weekly.state}
+                    weeklyClaim={weekly.claim}
+                    bosses={bosses}
+                    onOpenArena={() => {
+                      closeDialog("tasks")();
+                      openBossArena();
+                    }}
+                    onBalanceChange={auth.applyBalance}
+                  />
+                )
+              }
+            ]}
             onClose={closeDialog("tasks")}
           />
         </Presence>
