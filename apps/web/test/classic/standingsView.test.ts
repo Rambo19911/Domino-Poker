@@ -1,8 +1,9 @@
 import { classic } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { leaderboardView, statsView } from "../../lib/classic/standingsView";
+import { leaderboardView, STANDINGS_GAMES, standingsWords, statsView } from "../../lib/classic/standingsView";
 import { classicTexts } from "../../lib/classic/texts";
+import { fivesTexts } from "../../lib/fives/texts";
 import { getAppStrings } from "../../lib/i18n";
 
 /** What Classic Domino's leaderboard and a person's statistics say, in the screen's words. */
@@ -29,6 +30,19 @@ const statsOf = (over: Partial<classic.ClassicStats> = {}): classic.ClassicStats
   places: [5, 4, 2, 1],
   rated: { games: 6, wins: 3 },
   ...over
+});
+
+describe("the game the numbers are of", () => {
+  it("is Classic Domino or All Fives, each by the name it has in every language", () => {
+    expect(STANDINGS_GAMES.map(({ id, label }) => `${id}: ${label}`)).toEqual(["classic: Classic Domino", "fives: All Fives"]);
+  });
+
+  it.each(["en", "lv", "de"] as const)("has its own name, title and lead sentence (%s)", (locale) => {
+    const classicWords = classicTexts(locale);
+    const fivesWords = fivesTexts(locale);
+    expect(standingsWords("classic", locale)).toEqual({ name: "Classic Domino", title: classicWords("lbTitle"), lead: classicWords("statsLead") });
+    expect(standingsWords("fives", locale)).toEqual({ name: "All Fives", title: fivesWords("lbTitle"), lead: fivesWords("statsLead") });
+  });
 });
 
 describe("the leaderboard", () => {

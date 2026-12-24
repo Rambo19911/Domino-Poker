@@ -18,7 +18,10 @@ function answers(status: number, body: unknown) {
   return fetched;
 }
 
-const asked = (fetched: ReturnType<typeof answers>): string => new URL(String(fetched.mock.calls[0]?.[0])).pathname;
+const asked = (fetched: ReturnType<typeof answers>): string => {
+  const { pathname, search } = new URL(String(fetched.mock.calls[0]?.[0]));
+  return `${pathname}${search}`;
+};
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -28,6 +31,15 @@ describe("the leaderboard's read", () => {
     expect(await fetchClassicLeaderboard()).toEqual({ kind: "ready", data: [row] });
     expect(asked(fetched)).toBe("/classic/leaderboard");
     expect(fetched.mock.calls[0]?.[1]?.method).toBe("GET");
+  });
+
+  it("names All Fives when that table is wanted, and leaves Classic Domino unnamed", async () => {
+    const fives = answers(200, [row]);
+    expect(await fetchClassicLeaderboard("fives")).toEqual({ kind: "ready", data: [row] });
+    expect(asked(fives)).toBe("/classic/leaderboard?rules=fives");
+    const own = answers(200, [row]);
+    await fetchClassicLeaderboard("classic");
+    expect(asked(own)).toBe("/classic/leaderboard");
   });
 
   it("gives an empty table as an empty table", async () => {
@@ -66,6 +78,13 @@ describe("a person's statistics read", () => {
     const fetched = answers(200, stats);
     expect(await fetchClassicStats("token-1")).toEqual({ kind: "ready", data: stats });
     expect(String(fetched.mock.calls[0]?.[0])).toMatch(/\/classic\/stats\/me$/u);
+    expect(fetched.mock.calls[0]?.[1]?.headers).toMatchObject({ authorization: "Bearer token-1" });
+  });
+
+  it("asks for the same account's own of All Fives", async () => {
+    const fetched = answers(200, stats);
+    expect(await fetchClassicStats("token-1", "fives")).toEqual({ kind: "ready", data: stats });
+    expect(asked(fetched)).toBe("/classic/stats/me?rules=fives");
     expect(fetched.mock.calls[0]?.[1]?.headers).toMatchObject({ authorization: "Bearer token-1" });
   });
 

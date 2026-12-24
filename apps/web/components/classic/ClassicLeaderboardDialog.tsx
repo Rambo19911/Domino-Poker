@@ -1,12 +1,14 @@
 "use client";
 
+import type { Rules } from "@domino-poker/core/classic";
 import type { classic } from "@domino-poker/shared";
 import { useEffect, useState } from "react";
 
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 import { fetchClassicLeaderboard, fetchClassicStats, type StandingsRead } from "../../lib/classic/standingsApi";
-import { leaderboardView, type LeaderboardRowView, type LeaderboardView } from "../../lib/classic/standingsView";
+import { leaderboardView, standingsWords, type LeaderboardRowView, type LeaderboardView } from "../../lib/classic/standingsView";
 import { classicTexts } from "../../lib/classic/texts";
+import { FIVES_ON } from "../../lib/fives/fivesSwitch";
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { accountOf } from "../../lib/profile/player";
 import type { AudioSettings } from "../../lib/useAudioSettings";
@@ -15,6 +17,7 @@ import { TrophyIcon } from "../LeaderboardDialog";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
 import { PlayerWindows, usePlayerOpener } from "../profile/PlayerWindows";
+import { GameStandings } from "./ClassicStatsSection";
 
 /** The signed-in player who looks at the table: their account and its sign-in, for their own numbers, and their name on it. */
 export interface BoardViewer {
@@ -28,8 +31,8 @@ type Board =
   | { readonly status: "error" }
   | { readonly status: "ready"; readonly entries: readonly classic.ClassicLeaderboardEntry[]; readonly stats: classic.ClassicStats | null };
 
-/** The table and the viewer's own numbers, read anew for each viewer and each retry. */
-function useBoard(viewer: BoardViewer | null): { readonly board: Board; readonly retry: () => void } {
+/** A game's table and the viewer's own numbers in it, read anew for each game, each viewer and each retry. */
+function useBoard(rules: Rules, viewer: BoardViewer | null): { readonly board: Board; readonly retry: () => void } {
   const [board, setBoard] = useState<Board>({ status: "loading" });
   const [tries, setTries] = useState(0);
   const viewerId = viewer?.id;
@@ -37,13 +40,13 @@ function useBoard(viewer: BoardViewer | null): { readonly board: Board; readonly
   useEffect(() => {
     let cancelled = false;
     setBoard({ status: "loading" });
-    void Promise.all([fetchClassicLeaderboard(), getToken === undefined ? null : fetchClassicStats(getToken())]).then(([table, own]) => {
+    void Promise.all([fetchClassicLeaderboard(rules), getToken === undefined ? null : fetchClassicStats(getToken(), rules)]).then(([table, own]) => {
       if (!cancelled) setBoard(boardOf(table, own));
     });
     return () => {
       cancelled = true;
     };
-  }, [viewerId, getToken, tries]);
+  }, [rules, viewerId, getToken, tries]);
   return { board, retry: () => setTries((count) => count + 1) };
 }
 
@@ -57,23 +60,29 @@ function boardOf(table: StandingsRead<readonly classic.ClassicLeaderboardEntry[]
  * Classic Domino's leaderboard: its own table, apart from Domino Poker's. How
  * the rating is counted stands above it always, so an empty table explains
  * itself. A signed-in player short of the games needed is told how many they
- * have; a player whose own numbers did not come still sees the table.
+ * have; a player whose own numbers did not come still sees the table. A switch
+ * under the title turns it to All Fives' table.
  */
 export function ClassicLeaderboardDialog({
   audio,
   labels: t,
   locale,
   viewer,
+  opensOn = "classic",
   onClose
 }: {
   readonly audio: AudioSettings;
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly viewer: BoardViewer | null;
+  /** The game whose table shows first. */
+  readonly opensOn?: Rules;
   readonly onClose: () => void;
 }) {
   const ct = classicTexts(locale);
-  const { board, retry } = useBoard(viewer);
+  const [rules, setRules] = useState(opensOn);
+  const { title } = standingsWords(rules, locale);
+  const { board, retry } = useBoard(rules, viewer);
   const ready = board.status === "ready" ? board : null;
   const view = leaderboardView(ready?.entries ?? [], viewer === null || ready === null ? null : { name: viewer.name, stats: ready.stats }, ct);
 
@@ -84,23 +93,34 @@ export function ClassicLeaderboardDialog({
         labels={t}
         titleId="classic-leaderboard-title"
         icon={<TrophyIcon />}
-        title={ct("lbTitle")}
-        description={view.rule}
+        title={title}
+        description={FIVES_ON ? undefined : view.rule}
         className="leaderboardDialog classicDialog classicLeaderboard"
         onClose={onClose}
       >
-        {ready === null ? (
-          <BoardWait
-            failed={board.status === "error"}
-            labels={t}
-            onRetry={() => {
-              audio.play("uiClick");
-              retry();
-            }}
-          />
-        ) : (
-          <BoardTable view={view} labels={t} title={ct("lbTitle")} />
-        )}
+        <GameStandings
+          base="classic-leaderboard"
+          locale={locale}
+          rules={rules}
+          onRules={(next) => {
+            audio.play("uiClick");
+            setRules(next);
+          }}
+        >
+          {FIVES_ON ? <p className="leaderboardRule">{view.rule}</p> : null}
+          {ready === null ? (
+            <BoardWait
+              failed={board.status === "error"}
+              labels={t}
+              onRetry={() => {
+                audio.play("uiClick");
+                retry();
+              }}
+            />
+          ) : (
+            <BoardTable view={view} labels={t} title={title} />
+          )}
+        </GameStandings>
       </TitledDialog>
     </PlayerWindows>
   );

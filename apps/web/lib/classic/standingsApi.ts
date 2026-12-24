@@ -1,3 +1,4 @@
+import type { Rules } from "@domino-poker/core/classic";
 import { classic } from "@domino-poker/shared";
 
 import { jsonInit, requestJson } from "../auth/authApi";
@@ -8,6 +9,7 @@ import { jsonInit, requestJson } from "../auth/authApi";
  *   GET /classic/leaderboard      the rated table (J21), for anyone
  *   GET /classic/stats/me         the signed-in account's own Classic statistics
  *
+ * All Fives keeps its own under the same two paths, asked for with `?rules=fives`.
  * Both are parsed with the schemas the server builds them by. Whatever is not
  * such a body (no connection, an error, a server without Classic Domino, a
  * malformed answer) is one thing to the screen: the numbers did not come.
@@ -26,10 +28,13 @@ async function read<T>(path: string, schema: Parser<T>, token?: string): Promise
   return parsed.success ? { kind: "ready", data: parsed.data } : { kind: "failed" };
 }
 
-export function fetchClassicLeaderboard(): Promise<StandingsRead<classic.ClassicLeaderboardEntry[]>> {
-  return read("/classic/leaderboard", classic.classicLeaderboardSchema);
+/** Classic Domino goes unnamed: a server without All Fives is asked as it always was. */
+const ofGame = (path: string, rules: Rules): string => (rules === "classic" ? path : `${path}?rules=${rules}`);
+
+export function fetchClassicLeaderboard(rules: Rules = "classic"): Promise<StandingsRead<classic.ClassicLeaderboardEntry[]>> {
+  return read(ofGame("/classic/leaderboard", rules), classic.classicLeaderboardSchema);
 }
 
-export function fetchClassicStats(token: string | undefined): Promise<StandingsRead<classic.ClassicStats>> {
-  return read("/classic/stats/me", classic.classicStatsSchema, token);
+export function fetchClassicStats(token: string | undefined, rules: Rules = "classic"): Promise<StandingsRead<classic.ClassicStats>> {
+  return read(ofGame("/classic/stats/me", rules), classic.classicStatsSchema, token);
 }

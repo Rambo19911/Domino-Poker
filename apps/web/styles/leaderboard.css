@@ -48,6 +48,28 @@
   line-height: 1.4;
 }
 
+/* The switch between Classic Domino's and All Fives' standings, in the leaderboard
+   and in the profile's statistics: two halves of the row, so both names fit a phone. */
+.standingsSwitch .uiTab {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 4px;
+}
+
+.classicStats .standingsPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* How the rating is counted: under the switch, in the words of a window's head. */
+.leaderboardRule {
+  margin: 12px 0 16px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
 .leaderboardStatus {
   padding: 28px 8px;
   text-align: center;

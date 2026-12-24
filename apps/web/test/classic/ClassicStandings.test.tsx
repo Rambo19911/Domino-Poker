@@ -6,17 +6,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClassicLeaderboardDialog, type BoardViewer } from "../../components/classic/ClassicLeaderboardDialog";
 import { ClassicStatsSection } from "../../components/classic/ClassicStatsSection";
 import { classicTexts } from "../../lib/classic/texts";
+import { fivesTexts } from "../../lib/fives/texts";
 import { getAppStrings } from "../../lib/i18n";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { PUBLIC_KEY } from "../publicKey";
 
 /**
  * Classic Domino's leaderboard and a person's Classic statistics, as a player
- * opens and reads them. The server is played by the test over `fetch`.
+ * opens and reads them, and All Fives' beside them in a build that has it. The
+ * server is played by the test over `fetch`.
  */
+
+const build = vi.hoisted(() => ({ fives: false }));
+vi.mock("../../lib/fives/fivesSwitch", () => ({
+  get FIVES_ON() {
+    return build.fives;
+  }
+}));
 
 const t = getAppStrings("en");
 const ct = classicTexts("en");
+const ft = fivesTexts("en");
 const MIN = classic.CLASSIC_LEADERBOARD_MIN_GAMES;
 const audio = { play: vi.fn() } as unknown as AudioSettings;
 
@@ -26,16 +36,17 @@ const benStats = { games: 14, wins: 5, winRate: 5 / 14, points: 2310, roundsWon:
 
 type Answer = { readonly status: number; readonly body: unknown };
 
-/** A server that answers each path as told; a path it was not told is a 404. `asked`: each path, and the sign-in it was asked with. */
-function server(routes: Record<string, Answer>) {
+/** A server that answers each path as told, at once or when the test lets it; a path it was not told is a 404. `asked`: each path, and the sign-in it was asked with. */
+function server(routes: Record<string, Answer | Promise<Answer>>) {
   const asked: string[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
-      const path = new URL(String(url)).pathname;
+      const { pathname, search } = new URL(String(url));
+      const path = `${pathname}${search}`;
       const token = new Headers(init?.headers).get("authorization");
       asked.push(token === null ? path : `${path} ${token}`);
-      const answer = routes[path] ?? { status: 404, body: { error: "not_found" } };
+      const answer = (await routes[path]) ?? { status: 404, body: { error: "not_found" } };
       return new Response(JSON.stringify(answer.body), { status: answer.status, headers: { "content-type": "application/json" } });
     })
   );
@@ -45,6 +56,16 @@ function server(routes: Record<string, Answer>) {
 const getToken = () => "token-of-ben";
 const BEN = { id: "u-ben", name: "Ben", getToken };
 const ok = (body: unknown): Answer => ({ status: 200, body });
+const FAILED: Answer = { status: 500, body: {} };
+
+/** An answer that comes when the test says so. */
+function later() {
+  let send: (answer: Answer) => void = () => undefined;
+  const answer = new Promise<Answer>((resolve) => {
+    send = resolve;
+  });
+  return { answer, send };
+}
 
 async function settle(): Promise<void> {
   await act(async () => {
@@ -59,6 +80,13 @@ async function openBoard(viewer: BoardViewer | null = null) {
   return { onClose, dialog: screen.getByRole("dialog", { name: ct("lbTitle") }) };
 }
 
+async function turnTo(game: string): Promise<void> {
+  fireEvent.click(screen.getByRole("tab", { name: game }));
+  await settle();
+}
+
+const picked = (): string[] => screen.getAllByRole("tab").map((tab) => `${tab.textContent}: ${tab.getAttribute("aria-selected")}`);
+
 const rows = (dialog: HTMLElement): string[][] =>
   within(dialog)
     .getAllByRole("row")
@@ -71,6 +99,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  build.fives = false;
   vi.unstubAllGlobals();
 });
 
@@ -183,9 +212,137 @@ describe("Classic Domino's leaderboard", () => {
   });
 });
 
+describe("the leaderboard with All Fives in the build", () => {
+  const cleo = { ...anna, displayName: "Cleo", wins: 6 };
+  const fivesStats = { ...benStats, rated: { games: 4, wins: 1 } };
+
+  beforeEach(() => {
+    build.fives = true;
+  });
+
+  it("opens on Classic Domino, and its switch asks for All Fives and shows that list under its own title", async () => {
+    const { asked } = server({ "/classic/leaderboard": ok([anna, ben]), "/classic/leaderboard?rules=fives": ok([cleo]) });
+    const { dialog } = await openBoard();
+    expect(picked()).toEqual(["Classic Domino: true", "All Fives: false"]);
+    await turnTo("All Fives");
+    expect(asked).toEqual(["/classic/leaderboard", "/classic/leaderboard?rules=fives"]);
+    expect(picked()).toEqual(["Classic Domino: false", "All Fives: true"]);
+    expect(rows(dialog)).toEqual([["1", "", "Cleo", "6", "12", "50%"]]);
+    expect(screen.getByRole("dialog", { name: ft("lbTitle") })).toBe(dialog);
+    expect(within(dialog).getByRole("table", { name: ft("lbTitle") })).toBeTruthy();
+    expect(within(dialog).getByText(ct("lbRule", { min: MIN }))).toBeTruthy();
+    expect(within(dialog).getByRole("tabpanel", { name: "All Fives" })).toBeTruthy();
+  });
+
+  it("tells a signed-in player their rated games of the game that shows", async () => {
+    const { asked } = server({
+      "/classic/leaderboard": ok([]),
+      "/classic/stats/me": ok(benStats),
+      "/classic/leaderboard?rules=fives": ok([]),
+      "/classic/stats/me?rules=fives": ok(fivesStats)
+    });
+    const { dialog } = await openBoard(BEN);
+    expect(within(dialog).getByRole("note").textContent).toBe(ct("lbYours", { count: 6, min: MIN }));
+    await turnTo("All Fives");
+    expect(within(dialog).getByRole("note").textContent).toBe(ct("lbYours", { count: 4, min: MIN }));
+    expect(asked.slice(2).sort()).toEqual(["/classic/leaderboard?rules=fives", "/classic/stats/me?rules=fives Bearer token-of-ben"]);
+  });
+
+  it("shows no numbers of the one game while the other's are on their way, and drops an answer that comes after the switch was turned back", async () => {
+    const fives = later();
+    server({ "/classic/leaderboard": ok([anna]), "/classic/leaderboard?rules=fives": fives.answer });
+    const { dialog } = await openBoard();
+    await turnTo("All Fives");
+    expect(within(dialog).queryByRole("table")).toBeNull();
+    expect(within(dialog).getByText(t.leaderboardLoading)).toBeTruthy();
+    await turnTo("Classic Domino");
+    fives.send(ok([cleo]));
+    await settle();
+    expect(rows(dialog).map((row) => row[2])).toEqual(["Anna"]);
+    expect(screen.getByRole("dialog", { name: ct("lbTitle") })).toBe(dialog);
+  });
+
+  it("says that All Fives' list did not come, and asks for that one again", async () => {
+    const world = server({ "/classic/leaderboard": ok([anna]), "/classic/leaderboard?rules=fives": FAILED });
+    const { dialog } = await openBoard();
+    await turnTo("All Fives");
+    expect(within(dialog).getByText(t.leaderboardError)).toBeTruthy();
+    expect(within(dialog).queryByRole("table")).toBeNull();
+    world.routes["/classic/leaderboard?rules=fives"] = ok([cleo]);
+    fireEvent.click(within(dialog).getByRole("button", { name: t.leaderboardRetry }));
+    await settle();
+    expect(rows(dialog).map((row) => row[2])).toEqual(["Cleo"]);
+  });
+
+  it("keeps the height it had while the other list is on its way and after a shorter one has come", async () => {
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(480);
+    const fives = later();
+    server({ "/classic/leaderboard": ok([anna]), "/classic/leaderboard?rules=fives": fives.answer });
+    const { dialog } = await openBoard();
+    const height = () => within(dialog).getByRole("tabpanel").style.minHeight;
+    expect(height()).toBe("");
+    await turnTo("All Fives");
+    expect(height()).toBe("480px");
+    fives.send(ok([]));
+    await settle();
+    expect(within(dialog).getByText(ct("lbEmpty"))).toBeTruthy();
+    expect(height()).toBe("480px");
+  });
+
+  it("opens on the game it is told", async () => {
+    const { asked } = server({ "/classic/leaderboard?rules=fives": ok([cleo]) });
+    render(<ClassicLeaderboardDialog audio={audio} labels={t} locale="en" viewer={null} opensOn="fives" onClose={vi.fn()} />);
+    await settle();
+    expect(asked).toEqual(["/classic/leaderboard?rules=fives"]);
+    expect(rows(screen.getByRole("dialog", { name: ft("lbTitle") }))).toHaveLength(1);
+  });
+});
+
 describe("a person's Classic Domino statistics", () => {
   const figures = (): string[][] =>
     [...document.querySelectorAll(".classicFigures")].map((list) => [...list.querySelectorAll("div")].map((figure) => `${figure.querySelector("dt")?.textContent}: ${figure.querySelector("dd")?.textContent}`));
+
+  it("turn to All Fives' own in a build that has it: heading, sentence and numbers", async () => {
+    build.fives = true;
+    const { asked } = server({ "/classic/stats/me": ok(benStats), "/classic/stats/me?rules=fives": ok({ ...benStats, points: 480, roundsWon: 9 }) });
+    render(<ClassicStatsSection getToken={getToken} labels={t} locale="en" />);
+    await settle();
+    expect(picked()).toEqual(["Classic Domino: true", "All Fives: false"]);
+    expect(within(screen.getByRole("region", { name: "Classic Domino" })).getByText(ct("statsLead"))).toBeTruthy();
+    await turnTo("All Fives");
+    const section = screen.getByRole("region", { name: "All Fives" });
+    expect(asked).toEqual(["/classic/stats/me Bearer token-of-ben", "/classic/stats/me?rules=fives Bearer token-of-ben"]);
+    expect(within(section).getByText(ft("statsLead"))).toBeTruthy();
+    expect(within(section).queryByText(ct("statsLead"))).toBeNull();
+    expect(figures()[0]?.slice(3)).toEqual([`${ct("statPoints")}: 480`, `${ct("statRounds")}: 9`]);
+  });
+
+  it("take the one game's numbers away while the other's are on their way", async () => {
+    build.fives = true;
+    server({ "/classic/stats/me": ok(benStats), "/classic/stats/me?rules=fives": later().answer });
+    render(<ClassicStatsSection getToken={getToken} labels={t} locale="en" />);
+    await settle();
+    expect(figures()).toHaveLength(3);
+    await turnTo("All Fives");
+    expect(figures()).toEqual([]);
+  });
+
+  it("show none of the other game's numbers while they wait, when they fail, or when an answer comes too late", async () => {
+    build.fives = true;
+    const fives = later();
+    server({ "/classic/stats/me": ok(benStats), "/classic/stats/me?rules=fives": fives.answer });
+    render(<ClassicStatsSection getToken={getToken} labels={t} locale="en" opensOn="fives" />);
+    await settle();
+    expect(figures()).toEqual([]);
+    await turnTo("Classic Domino");
+    fives.send(FAILED);
+    await settle();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(figures()[0]?.[3]).toBe(`${ct("statPoints")}: 2310`);
+    await turnTo("All Fives");
+    expect(screen.getByRole("alert").textContent).toBe(t.statsLoadError);
+    expect(figures()).toEqual([]);
+  });
 
   it("show the games, the places and the rated games, each under its name", async () => {
     const { asked } = server({ "/classic/stats/me": ok(benStats) });
@@ -210,5 +367,30 @@ describe("a person's Classic Domino statistics", () => {
     await settle();
     expect(within(screen.getByRole("region", { name: "Classic Domino" })).getByRole("alert").textContent).toBe(t.statsLoadError);
     expect(figures()).toEqual([]);
+  });
+});
+
+describe("without All Fives in the build", () => {
+  it("neither window has a switch", async () => {
+    server({ "/classic/leaderboard": ok([anna]), "/classic/stats/me": ok(benStats) });
+    render(<ClassicStatsSection getToken={getToken} labels={t} locale="en" />);
+    await openBoard();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByRole("tabpanel")).toBeNull();
+  });
+
+  it.each([
+    ["on", "on", true],
+    ["on", undefined, false],
+    ["on", "yes", false],
+    ["off", "on", false],
+    [undefined, "on", false]
+  ])("the build has it only with Classic on too: Classic %s, All Fives %s", async (classicMode, fives, on) => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_CLASSIC_MODE", classicMode);
+    vi.stubEnv("NEXT_PUBLIC_CLASSIC_FIVES", fives);
+    const real = await vi.importActual<typeof import("../../lib/fives/fivesSwitch")>("../../lib/fives/fivesSwitch");
+    vi.unstubAllEnvs();
+    expect(real.FIVES_ON).toBe(on);
   });
 });

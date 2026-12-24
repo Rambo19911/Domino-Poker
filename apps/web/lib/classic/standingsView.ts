@@ -1,14 +1,39 @@
+import type { Rules } from "@domino-poker/core/classic";
 import { classic, type PublicKey, type PublicLoadout } from "@domino-poker/shared";
 
-import type { AppStrings } from "../i18n";
+import { fivesMessagesOf } from "../fives/texts";
+import type { AppStrings, Locale } from "../i18n";
 
-import type { ClassicTexts } from "./texts";
+import { CLASSIC_NAME } from "./brand";
+import { classicMessagesOf, type ClassicTexts } from "./texts";
 
 /**
  * Classic Domino's leaderboard and a person's statistics as the screen says
  * them. The leaderboard's rating is the share of rated games won; a rated game
- * is one whose four players were all registered people (J21).
+ * is one whose four players were all registered people (J21). All Fives' numbers
+ * are kept apart from Classic's but counted and said the same way.
  */
+
+/** The games with standings of their own. Neither name is translated. */
+const NAMES: Readonly<Record<Rules, string>> = { classic: CLASSIC_NAME, fives: "All Fives" };
+
+/** The same games as the switch between them shows them. */
+export const STANDINGS_GAMES = (["classic", "fives"] as const).map((id) => ({ id, label: NAMES[id] }));
+
+export interface StandingsWords {
+  /** The game's name, over a person's statistics. */
+  readonly name: string;
+  /** The leaderboard's title. */
+  readonly title: string;
+  /** Which games a person's statistics count. */
+  readonly lead: string;
+}
+
+/** What tells the one game's standings from the other's in words. */
+export function standingsWords(rules: Rules, locale: Locale): StandingsWords {
+  const { lbTitle, statsLead } = rules === "fives" ? fivesMessagesOf(locale) : classicMessagesOf(locale);
+  return { name: NAMES[rules], title: lbTitle, lead: statsLead };
+}
 
 const MIN_GAMES = classic.CLASSIC_LEADERBOARD_MIN_GAMES;
 
