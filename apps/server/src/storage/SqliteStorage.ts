@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { publicAvatarKey, update, type BossTicketTier, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SpVariant } from "@domino-poker/shared";
+import { publicAvatarKey, update, type BossTicketTier, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SpVariant, type WheelSpin } from "@domino-poker/shared";
 
 import type {
   MatchEventRecord,
@@ -114,6 +114,22 @@ import {
   type SlotSpinSettleResult,
   type SlotStore
 } from "./SlotStore.js";
+import {
+  findWheelSpinSql,
+  goldenSpinsUsedSql,
+  keepWheelSpinSql,
+  listWheelSpinsSql,
+  prizeEntry,
+  rowToWheelSpin,
+  settledSpin,
+  spinColumns,
+  wheelDaysSql,
+  type DrawnWheelSpin,
+  type SettledWheelSpin,
+  type WheelCountRow,
+  type WheelSpinRow,
+  type WheelStore
+} from "./WheelStore.js";
 import { scrubSeats } from "./matchAnonymize.js";
 import { newPublicKey, storedPublicKey } from "./publicKey.js";
 import {
@@ -167,6 +183,7 @@ export class SqliteStorage
     FinishedGamesStore,
     SoloGameStore,
     PyramidStore,
+    WheelStore,
     AdminStore
 {
   private readonly db: DatabaseSync;
@@ -1561,6 +1578,36 @@ export class SqliteStorage
   async pyramidPlace(userId: string, day: string): Promise<number | undefined> {
     const row = this.db.prepare(pyramidPlaceSql("?")).get(day, userId) as Pick<PyramidPlaceRow, "place"> | undefined;
     return row && Number(row.place);
+  }
+
+  async settleWheelSpin(spin: DrawnWheelSpin, now: number): Promise<SettledWheelSpin> {
+    return this.inTransaction(() => {
+      const kept = this.db.prepare(keepWheelSpinSql("?")).get(...spinColumns(spin, now));
+      const stored = rowToWheelSpin(kept as unknown as WheelSpinRow);
+      return settledSpin(stored, this.applyLedgerRow(prizeEntry(spin, stored, now)));
+    });
+  }
+
+  async findWheelSpin(userId: string, ref: string): Promise<WheelSpin | undefined> {
+    const row = this.db.prepare(findWheelSpinSql("?")).get(userId, ref);
+    return row && rowToWheelSpin(row as unknown as WheelSpinRow);
+  }
+
+  async listWheelSpins(userId: string, day: string): Promise<readonly WheelSpin[]> {
+    const rows = this.db.prepare(listWheelSpinsSql("?")).all(userId, day) as unknown as WheelSpinRow[];
+    return rows.map(rowToWheelSpin);
+  }
+
+  async wheelDays(userId: string): Promise<number> {
+    return this.countOfWheel(wheelDaysSql("?"), userId);
+  }
+
+  async goldenSpinsUsed(userId: string): Promise<number> {
+    return this.countOfWheel(goldenSpinsUsedSql("?"), userId);
+  }
+
+  private countOfWheel(sql: string, userId: string): number {
+    return Number((this.db.prepare(sql).get(userId) as unknown as WheelCountRow).total);
   }
 
   async getLeaderboard(limit: number, minGames: number): Promise<readonly LeaderboardEntryRecord[]> {

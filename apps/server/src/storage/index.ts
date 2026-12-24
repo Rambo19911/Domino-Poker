@@ -32,6 +32,8 @@ export { isPyramidStore } from "./PyramidStore.js";
 export type { PyramidDayRecord, PyramidListEntry, PyramidRun, PyramidSettlement, PyramidStore, SettledPyramidRun } from "./PyramidStore.js";
 export { isSoloGameStore } from "./SoloGameStore.js";
 export type { NewSoloGame, SoloGame, SoloGameStore } from "./SoloGameStore.js";
+export { isWheelStore } from "./WheelStore.js";
+export type { DrawnWheelSpin, SettledWheelSpin, WheelStore } from "./WheelStore.js";
 export { isSlotStore, slotSpinRowToRecord } from "./SlotStore.js";
 export type {
   SlotSpinRecord,

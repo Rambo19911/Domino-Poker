@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { QueryResult, QueryResultRow } from "pg";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { publicAvatarKey, type BossTicketTier, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SpVariant } from "@domino-poker/shared";
+import { publicAvatarKey, type BossTicketTier, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SpVariant, type WheelSpin } from "@domino-poker/shared";
 
 import {
   ADMIN_LOGIN_CODE_ID,
@@ -95,6 +95,22 @@ import {
   type SlotSpinSettleResult,
   type SlotStore
 } from "./SlotStore.js";
+import {
+  findWheelSpinSql,
+  goldenSpinsUsedSql,
+  keepWheelSpinSql,
+  listWheelSpinsSql,
+  prizeEntry,
+  rowToWheelSpin,
+  settledSpin,
+  spinColumns,
+  wheelDaysSql,
+  type DrawnWheelSpin,
+  type SettledWheelSpin,
+  type WheelCountRow,
+  type WheelSpinRow,
+  type WheelStore
+} from "./WheelStore.js";
 import { scrubSeats } from "./matchAnonymize.js";
 import { newPublicKey, storedPublicKey } from "./publicKey.js";
 import {
@@ -214,6 +230,7 @@ export class PostgresStorage
     FinishedGamesStore,
     SoloGameStore,
     PyramidStore,
+    WheelStore,
     AdminStore
 {
   private constructor(private readonly pool: PgPool) {}
@@ -1661,6 +1678,39 @@ export class PostgresStorage
   async pyramidPlace(userId: string, day: string): Promise<number | undefined> {
     const found = await this.pool.query<Pick<PyramidPlaceRow, "place">>(pyramidPlaceSql("$"), [day, userId]);
     return found.rows[0] && Number(found.rows[0].place);
+  }
+
+  async settleWheelSpin(spin: DrawnWheelSpin, now: number): Promise<SettledWheelSpin> {
+    return this.inTransaction(async (client) => {
+      // The wallet first, as for every movement of coins: of two at once the second waits here, and is given the first's spin.
+      await holdWallet(client, spin.userId, now);
+      const kept = await client.query<WheelSpinRow>(keepWheelSpinSql("$"), spinColumns(spin, now));
+      const stored = rowToWheelSpin(kept.rows[0]!);
+      return settledSpin(stored, await applyLedgerIn(client, prizeEntry(spin, stored, now)));
+    });
+  }
+
+  async findWheelSpin(userId: string, ref: string): Promise<WheelSpin | undefined> {
+    const found = await this.pool.query<WheelSpinRow>(findWheelSpinSql("$"), [userId, ref]);
+    return found.rows[0] && rowToWheelSpin(found.rows[0]);
+  }
+
+  async listWheelSpins(userId: string, day: string): Promise<readonly WheelSpin[]> {
+    const { rows } = await this.pool.query<WheelSpinRow>(listWheelSpinsSql("$"), [userId, day]);
+    return rows.map(rowToWheelSpin);
+  }
+
+  async wheelDays(userId: string): Promise<number> {
+    return this.countOfWheel(wheelDaysSql("$"), userId);
+  }
+
+  async goldenSpinsUsed(userId: string): Promise<number> {
+    return this.countOfWheel(goldenSpinsUsedSql("$"), userId);
+  }
+
+  private async countOfWheel(sql: string, userId: string): Promise<number> {
+    const { rows } = await this.pool.query<WheelCountRow>(sql, [userId]);
+    return Number(rows[0]!.total);
   }
 
   async getLeaderboard(limit: number, minGames: number): Promise<readonly LeaderboardEntryRecord[]> {

@@ -21,6 +21,7 @@ import type { SlotStore } from "../../src/storage/SlotStore.js";
 import { isSoloGameStore, type NewSoloGame, type SoloGameStore } from "../../src/storage/SoloGameStore.js";
 import type { SpTokenRecord, SpTokenStore } from "../../src/storage/SpTokenStore.js";
 import type { MatchStartedRecord, StoragePort } from "../../src/storage/StoragePort.js";
+import { isWheelStore, type DrawnWheelSpin, type WheelStore } from "../../src/storage/WheelStore.js";
 
 /**
  * Parametrizēta `StoragePort` kontrakt-svīta (Fāze 3, 13. punkts). Vienas un tās
@@ -49,6 +50,7 @@ export type ContractStorage = StoragePort &
   FinishedGamesStore &
   SoloGameStore &
   PyramidStore &
+  WheelStore &
   AdminStore;
 
 /** sha256-garuma (64 hex) palīgs admin OTP/sesijas hash testiem. */
@@ -1056,6 +1058,118 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await storage.hardDeleteUser("user-1")).toBe("deleted");
         expect(await query("SELECT user_id FROM pyramid_runs")).toEqual([{ user_id: "user-2" }]);
         expect(await storage.findPyramidDay(DAY)).toEqual(deal());
+      });
+    });
+
+    describe("the Daily Wheel's spins (each drawn and paid once)", () => {
+      const DAY = "20261224";
+      const FIRST = `wheel:${DAY}:1`;
+      const spin = (over: Partial<DrawnWheelSpin> = {}): DrawnWheelSpin => ({ ledgerId: "l1", userId: "user-1", day: DAY, ref: FIRST, stops: [{ sector: 5 }, { sector: 0 }, { ring: 2 }], coins: 10_500, ...over });
+      const golden = (n: number, over: Partial<DrawnWheelSpin> = {}) => spin({ ledgerId: `gold-${n}`, day: null, ref: `wheel:gold:${n}`, stops: [{ ring: 0 }], coins: 50_000, ...over });
+      const first = { ref: FIRST, stops: [{ sector: 5 }, { sector: 0 }, { ring: 2 }], coins: 10_500 };
+      const ledger = () => query("SELECT user_id, ref, delta FROM coin_ledger WHERE reason = 'wheel_prize'");
+      const refs = async (userId: string, day: string) => (await storage.listWheelSpins(userId, day)).map(({ ref }) => ref);
+
+      beforeEach(async () => {
+        await storage.createUser(makeUser());
+        await storage.createUser(makeUser({ id: "user-2", username: "Two", usernameNorm: "two" }));
+      });
+
+      it("is asked of a storage that keeps it", () => {
+        expect(isWheelStore(storage)).toBe(true);
+        for (const other of [undefined, null, {}]) expect(isWheelStore(other)).toBe(false);
+      });
+
+      it("different draws for one ref at the same moment give one row and one credit, and all are answered with one spin", async () => {
+        // A wallet that is there already: calls that make it wait for each other for that alone.
+        await storage.applyLedger({ id: "start", userId: "user-1", delta: 50, reason: "signup", ref: "user-1", now: 1 });
+        const all = Array.from({ length: 8 }, (_unused, n) => n);
+        // Opens the database's connections first: calls that wait for one of their own come one after another.
+        await Promise.all(all.map(() => storage.findWheelSpin("user-1", FIRST)));
+
+        const answers = await Promise.all(all.map((n) => storage.settleWheelSpin(spin({ ledgerId: `l${n}`, stops: [{ sector: n }], coins: 1_000 + n }), 9_000 + n)));
+
+        const kept = await storage.findWheelSpin("user-1", FIRST);
+        const coins = kept?.coins ?? 0;
+        expect(kept).toEqual({ ref: FIRST, stops: [{ sector: coins - 1_000 }], coins });
+        for (const answer of answers) expect(answer).toEqual({ spin: kept, balance: 50 + coins });
+        expect(await query("SELECT ref FROM wheel_spins")).toHaveLength(1);
+        expect(await ledger()).toEqual([{ user_id: "user-1", ref: FIRST, delta: coins }]);
+        expect(await storage.getBalance("user-1")).toBe(50 + coins);
+      });
+
+      it("a ref sent again changes nothing: the stored spin with the balance of now", async () => {
+        expect(await storage.findWheelSpin("user-1", FIRST)).toBeUndefined();
+        expect(await storage.settleWheelSpin(spin(), 9_000)).toEqual({ spin: first, balance: 10_500 });
+        await storage.applyLedger({ id: "spent", userId: "user-1", delta: -500, reason: "store_purchase", ref: "x", now: 9_100 });
+        const rows = await query("SELECT * FROM wheel_spins");
+
+        expect(await storage.settleWheelSpin(spin({ ledgerId: "l2", day: "20261225", stops: [{ sector: 6 }], coins: 6_000 }), 9_500)).toEqual({ spin: first, balance: 10_000 });
+
+        expect(await storage.findWheelSpin("user-1", FIRST)).toEqual(first);
+        expect(await query("SELECT * FROM wheel_spins")).toEqual(rows);
+        expect(await ledger()).toHaveLength(1);
+      });
+
+      it("each ref and each account is paid by itself", async () => {
+        await storage.settleWheelSpin(spin(), 1);
+        expect(await storage.settleWheelSpin(spin({ ledgerId: "l2", ref: `wheel:${DAY}:2` }), 2)).toMatchObject({ balance: 21_000 });
+        expect(await storage.findWheelSpin("user-2", FIRST)).toBeUndefined();
+        expect(await storage.settleWheelSpin(spin({ ledgerId: "l3", userId: "user-2", coins: 700 }), 3)).toEqual({ spin: { ...first, coins: 700 }, balance: 700 });
+      });
+
+      it("a spin the table does not take is not paid, and one that can not be paid is not kept", async () => {
+        for (const refused of [{ coins: 0 }, { userId: "nobody" }]) await expect(storage.settleWheelSpin(spin(refused), 1)).rejects.toThrow();
+        expect(await query("SELECT id FROM coin_ledger")).toEqual([]);
+
+        await query("ALTER TABLE coin_ledger RENAME TO away");
+        await expect(storage.settleWheelSpin(spin(), 1)).rejects.toThrow();
+        expect(await query("SELECT ref FROM wheel_spins")).toEqual([]);
+        expect(await storage.getBalance("user-1")).toBe(0);
+      });
+
+      it("lists a day's spins in their order, without golden ones and other accounts'", async () => {
+        expect(await storage.listWheelSpins("user-1", DAY)).toEqual([]);
+        for (const n of [2, 1, 3]) await storage.settleWheelSpin(spin({ ledgerId: `l${n}`, ref: `wheel:${DAY}:${n}` }), 10 - n);
+        await storage.settleWheelSpin(spin({ ledgerId: "next", day: "20261225", ref: "wheel:20261225:1" }), 20);
+        await storage.settleWheelSpin(golden(1), 21);
+        await storage.settleWheelSpin(spin({ ledgerId: "two", userId: "user-2" }), 22);
+        expect(await refs("user-1", DAY)).toEqual([1, 2, 3].map((n) => `wheel:${DAY}:${n}`));
+        expect((await storage.listWheelSpins("user-1", DAY))[0]).toEqual(first);
+        expect(await refs("user-1", "20261225")).toEqual(["wheel:20261225:1"]);
+      });
+
+      it("counts the days with an ordinary spin and the golden spins used, each account's own", async () => {
+        const counts = async (userId: string) => [await storage.wheelDays(userId), await storage.goldenSpinsUsed(userId)];
+        expect(await counts("user-1")).toEqual([0, 0]);
+        await storage.settleWheelSpin(golden(1), 1);
+        expect(await counts("user-1")).toEqual([0, 1]);
+        for (const ref of [FIRST, `wheel:${DAY}:2`, `wheel:${DAY}:3`]) await storage.settleWheelSpin(spin({ ledgerId: ref, ref }), 2);
+        for (const day of ["20261225", "20270101"]) await storage.settleWheelSpin(spin({ ledgerId: day, day, ref: `wheel:${day}:1` }), 3);
+        await storage.settleWheelSpin(golden(2), 4);
+        expect(await counts("user-1")).toEqual([3, 2]);
+        expect(await counts("user-2")).toEqual([0, 0]);
+      });
+
+      it("spins go with their account", async () => {
+        await storage.settleWheelSpin(spin(), 1);
+        await storage.settleWheelSpin(spin({ ledgerId: "l2", userId: "user-2" }), 1);
+        expect(await storage.hardDeleteUser("user-1")).toBe("deleted");
+        expect(await query("SELECT user_id FROM wheel_spins")).toEqual([{ user_id: "user-2" }]);
+      });
+
+      it("spins and the deletion of their account at once end with neither the account nor a trace of it", async () => {
+        for (let round = 0; round < 10; round += 1) {
+          await storage.createUser(makeUser());
+          await storage.applyLedger({ id: "start", userId: "user-1", delta: 50, reason: "signup", ref: "user-1", now: 1 });
+          const spins = [1, 2, 3].map((n) => storage.settleWheelSpin(spin({ ledgerId: `l${n}`, ref: `wheel:${DAY}:${n}` }), 2));
+          const [deleted, ...spun] = await Promise.allSettled([storage.hardDeleteUser("user-1"), ...spins]);
+
+          expect(deleted).toEqual({ status: "fulfilled", value: "deleted" });
+          // A spin that comes too late finds no account. None may be ended because the two waited for each other.
+          for (const answer of spun) expect(answer.status === "rejected" ? String(answer.reason) : "").not.toContain("deadlock");
+          expect(await query("SELECT user_id FROM wheel_spins UNION ALL SELECT user_id FROM coin_ledger")).toEqual([]);
+        }
       });
     });
 

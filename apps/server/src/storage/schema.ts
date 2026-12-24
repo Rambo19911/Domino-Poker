@@ -1251,6 +1251,25 @@ function dailyPyramidSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0034: the Daily Wheel's spins (`WheelStore.ts`), each with what it paid. `ref` is one per
+ * account: `wheel:<yyyymmdd>:<1-3>`, or `wheel:gold:<n>` for a golden spin, whose `day` is NULL.
+ * Goes with its account. Only adds.
+ */
+function dailyWheelSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS wheel_spins (
+    user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    ref        TEXT NOT NULL,
+    day        TEXT,
+    stops      TEXT NOT NULL,
+    coins      INTEGER NOT NULL CHECK (coins > 0),
+    created_at ${t.bigint} NOT NULL,
+    PRIMARY KEY (user_id, ref)
+  );
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1308,6 +1327,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0030_boss_tickets", up: bossTicketsSchema(t) },
     { id: "0031_finished_games", up: finishedGamesSchema(t, dialect) },
     { id: "0032_solo_games", up: soloGamesSchema(t) },
-    { id: "0033_daily_pyramid", up: dailyPyramidSchema(t) }
+    { id: "0033_daily_pyramid", up: dailyPyramidSchema(t) },
+    { id: "0034_daily_wheel", up: dailyWheelSchema(t) }
   ];
 }
