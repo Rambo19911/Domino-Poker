@@ -34,8 +34,10 @@ test.skip(!CUP_RUN || !CLASSIC_RUN, "the public pictures show a lobby with the c
 const LOBBY = { width: 1440, height: 971 } as const;
 const BIDDING = { width: 1440, height: 791 } as const;
 const TRICK = { width: 1440, height: 757 } as const;
-/** The Boss Arena, the Store and a table with gifts. */
+/** The Store and a table with gifts. */
 const WIDE = { width: 1440, height: 810 } as const;
+/** The Boss Arena in the same shape, so high that its tickets are seen whole. */
+const ARENA = { width: 1760, height: 990 } as const;
 /** The sharing images are cut from a table at their own shape, 1200×630. */
 const SHARE = { width: 1200, height: 630 } as const;
 
@@ -163,12 +165,13 @@ test("the Weekly Cup: its lobby as a guest finds it", async ({ page }) => {
 });
 
 test("the Boss Arena", async ({ page }) => {
-  await page.setViewportSize(WIDE);
+  await page.setViewportSize(ARENA);
   await mockCup(page, STATES.notRegistered);
-  await serve(page, answers({ "/weekly/tasks": weeklyTasks({ boss30: { progress: 1, claimable: true } }) }));
+  await serve(page, answers({ "/weekly/tasks": weeklyTasks({ boss30: { progress: 1, claimable: true } }), "/sp/boss-ticket": { open: null, points: 4 } }));
   await page.goto("/");
   await page.locator("[data-boss-branch]:visible").click();
-  await expect(page.locator(".bossChallenge")).toHaveCount(2);
+  // The two challenges and the two tickets.
+  await expect(page.locator(".bossChallenge")).toHaveCount(4);
   await settle(page);
   await page.screenshot({ path: `${dir}/boss-arena.png` });
 });
