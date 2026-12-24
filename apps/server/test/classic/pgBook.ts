@@ -98,11 +98,11 @@ export async function resultsOf(book: Book, matchId: string): Promise<Record<str
   return result.rows as Record<string, unknown>[];
 }
 
-/** An account's Classic statistics, or `undefined` if it has none. */
-export async function statsRow(book: Book, userId: string): Promise<Record<string, unknown> | undefined> {
+/** An account's statistics in Classic, or in the other game's table, or `undefined` if it has none. */
+export async function statsRow(book: Book, userId: string, table: "classic_user_stats" | "fives_user_stats" = "classic_user_stats"): Promise<Record<string, unknown> | undefined> {
   const result = await book.schema.sql.query(
     `SELECT games, place1, place2, place3, place4, left_games, points, rounds_won, rated_games, rated_wins, last_rated_win_at::int AS last_rated_win_at
-       FROM classic_user_stats WHERE user_id = $1`,
+       FROM ${table} WHERE user_id = $1`,
     [userId]
   );
   return result.rows[0] as Record<string, unknown> | undefined;

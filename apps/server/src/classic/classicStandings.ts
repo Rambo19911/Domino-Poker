@@ -1,17 +1,23 @@
+import type { Rules } from "@domino-poker/core/classic";
 import { publicAvatarKey, type classic, type ListLook, type PublicKey } from "@domino-poker/shared";
+import { z } from "zod";
 
 /**
- * Classic Domino's leaderboard and a person's statistics, as read from
- * `classic_user_stats` (0021) for `GET /classic/leaderboard` and
- * `GET /classic/stats/me`. The store ranks and counts; this file turns
- * its rows into the bodies `@domino-poker/shared` describes. Pure.
+ * The leaderboard and a person's statistics in Classic Domino, or in All
+ * Fives, as read from `classic_user_stats` (0021) or `fives_user_stats` (0035)
+ * for `GET /classic/leaderboard` and `GET /classic/stats/me`. The store ranks
+ * and counts; this file turns its rows into the bodies `@domino-poker/shared`
+ * describes. Pure.
  */
+
+/** Which game's standings: from an address, or from a match's row. */
+export const rulesSchema = z.enum(["classic", "fives"] satisfies Rules[]);
 
 export interface ClassicStandings {
   /** The leaderboard's first `limit` rows, best first. */
-  leaderboard(limit: number): Promise<readonly classic.ClassicLeaderboardEntry[]>;
-  /** The account's Classic statistics; `undefined` if there is no such account. */
-  stats(userId: string): Promise<classic.ClassicStats | undefined>;
+  leaderboard(limit: number, rules: Rules): Promise<readonly classic.ClassicLeaderboardEntry[]>;
+  /** The account's statistics in that game; `undefined` if there is no such account. */
+  stats(userId: string, rules: Rules): Promise<classic.ClassicStats | undefined>;
 }
 
 /** A leaderboard row as the store reads it, best first: the account, its name and avatar, its rated games and wins. */
@@ -25,7 +31,7 @@ export interface LeaderRow {
   readonly wins: number;
 }
 
-/** An account's Classic row; zeros for an account that never played. */
+/** An account's row in one game; zeros for an account that never played. */
 export interface StatsRow {
   readonly games: number;
   readonly places: readonly [number, number, number, number];

@@ -10,7 +10,7 @@ import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { createTestSchema, postgresUrl } from "../cup/pgSchema.js";
 
 /**
- * Migrations 0020 and 0021 in both dialects, through the real migration runners. Each
+ * Migrations 0020, 0021 and 0035 in both dialects, through the real migration runners. Each
  * test writes a legal row first and then its illegal twin, so a typo in the
  * test's SQL cannot make the illegal row fail for the wrong reason.
  */
@@ -136,9 +136,11 @@ function result(matchId: string, seat: number, more: Record<string, string> = {}
   return `INSERT INTO classic_results (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).join(", ")})`;
 }
 
-function stats(more: Record<string, string> = {}): string {
+type StatsTable = "classic_user_stats" | "fives_user_stats";
+
+function stats(table: StatsTable, more: Record<string, string> = {}): string {
   const row: Record<string, string> = { user_id: "'u1'", games: "3", place1: "1", place2: "1", place3: "0", place4: "0", left_games: "1", updated_at: "1", ...more };
-  return `INSERT INTO classic_user_stats (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).join(", ")})`;
+  return `INSERT INTO ${table} (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).join(", ")})`;
 }
 
 describe.each(dialects)("migration 0021 Classic results and statistics (%s)", (_name, open) => {
@@ -174,14 +176,18 @@ describe.each(dialects)("migration 0021 Classic results and statistics (%s)", (_
     await expect(db.run(result("r:m3", 1, { points: "-1" }))).rejects.toThrow();
   });
 
-  it("an account's statistics add up: every game has a place or was left, and the rated ones are a part of them", async () => {
-    await db.run(stats({ rated_games: "2", rated_wins: "1", last_rated_win_at: "9" }));
-    await db.run(`DELETE FROM classic_user_stats`);
-    await expect(db.run(stats({ games: "4" }))).rejects.toThrow();
-    await expect(db.run(stats({ rated_games: "4" }))).rejects.toThrow();
-    await expect(db.run(stats({ rated_games: "2", rated_wins: "2", last_rated_win_at: "9" }))).rejects.toThrow();
-    await expect(db.run(stats({ rated_games: "1", rated_wins: "1" }))).rejects.toThrow();
-    await expect(db.run(stats({ last_rated_win_at: "9" }))).rejects.toThrow();
-    await expect(db.run(stats({ user_id: "'nobody'" }))).rejects.toThrow();
+  it.each<StatsTable>(["classic_user_stats", "fives_user_stats"])("an account's statistics (%s) add up: every game has a place or was left, and the rated ones are a part of them; they go with the account", async (table) => {
+    await db.run(stats(table, { rated_games: "2", rated_wins: "1", last_rated_win_at: "9" }));
+    await db.run(`DELETE FROM ${table}`);
+    await expect(db.run(stats(table, { games: "4" }))).rejects.toThrow();
+    await expect(db.run(stats(table, { rated_games: "4" }))).rejects.toThrow();
+    await expect(db.run(stats(table, { rated_games: "2", rated_wins: "2", last_rated_win_at: "9" }))).rejects.toThrow();
+    await expect(db.run(stats(table, { rated_games: "1", rated_wins: "1" }))).rejects.toThrow();
+    await expect(db.run(stats(table, { last_rated_win_at: "9" }))).rejects.toThrow();
+    await expect(db.run(stats(table, { user_id: "'nobody'" }))).rejects.toThrow();
+    await db.run(stats(table));
+    await db.run(`DELETE FROM users WHERE id = 'u1'`);
+    await db.run(USER);
+    await db.run(stats(table));
   });
 });

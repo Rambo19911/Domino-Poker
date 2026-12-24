@@ -1,5 +1,6 @@
 import type { AddressInfo } from "node:net";
 
+import type { Rules } from "@domino-poker/core/classic";
 import { classic } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -30,16 +31,20 @@ const auth: Pick<AuthService, "resolveToken"> = {
 class MemoryStandings implements ClassicStandings {
   readonly limits: number[] = [];
   readonly asked: string[] = [];
+  /** The game each read was for. */
+  readonly rules: string[] = [];
   failure: Error | undefined;
 
-  async leaderboard(limit: number): Promise<readonly classic.ClassicLeaderboardEntry[]> {
+  async leaderboard(limit: number, rules: Rules): Promise<readonly classic.ClassicLeaderboardEntry[]> {
     this.limits.push(limit);
+    this.rules.push(rules);
     if (this.failure) throw this.failure;
     return [ANN];
   }
 
-  async stats(userId: string): Promise<classic.ClassicStats | undefined> {
+  async stats(userId: string, rules: Rules): Promise<classic.ClassicStats | undefined> {
     this.asked.push(userId);
+    this.rules.push(rules);
     if (this.failure) throw this.failure;
     return userId === "u-ann" ? ANN_STATS : undefined;
   }
@@ -132,6 +137,29 @@ describe("Classic HTTP routes", () => {
       await listen();
       expect(await get(`/classic/stats/${whose}`, AS_ANN)).toMatchObject({ status: 404, body: { error: "not_found" } });
       expect(standings.asked).toEqual([]);
+    });
+  });
+
+  describe("?rules=", () => {
+    it("says which game is read, and without it that is Classic", async () => {
+      await listen();
+      for (const path of ["/classic/leaderboard", "/classic/stats/me"]) {
+        for (const query of ["", "?rules=classic", "?rules=fives"]) expect((await get(`${path}${query}`, AS_ANN)).status).toBe(200);
+      }
+      await get("/classic/leaderboard?limit=7&rules=fives");
+
+      expect(standings.rules).toEqual(["classic", "classic", "fives", "classic", "classic", "fives", "fives"]);
+      expect(standings.limits.at(-1)).toBe(7);
+    });
+
+    it.each(["", "poker", "Fives", "fives ", "toString"])("%j is no game: refused with 400, and nothing is read", async (rules) => {
+      await listen();
+      for (const path of ["/classic/leaderboard", "/classic/stats/me"]) {
+        expect(await get(`${path}?rules=${encodeURIComponent(rules)}`, AS_ANN)).toMatchObject({ status: 400, body: { error: "invalid_input" } });
+      }
+      expect(await get(`/classic/stats/me?rules=${encodeURIComponent(rules)}`)).toMatchObject({ status: 401, body: { error: "unauthorized" } });
+
+      expect(standings.rules).toEqual([]);
     });
   });
 

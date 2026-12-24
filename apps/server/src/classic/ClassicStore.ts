@@ -1,4 +1,4 @@
-import type { ClassicCommand } from "@domino-poker/core/classic";
+import type { ClassicCommand, Rules } from "@domino-poker/core/classic";
 
 import type { Seat } from "./room.js";
 
@@ -36,6 +36,8 @@ export interface PlannedPayout {
 export interface MatchBegin {
   readonly matchId: string;
   readonly roomId: string;
+  /** The game of the match: whose statistics it counts for. Missing: Classic. */
+  readonly rules?: Rules;
   readonly seed: string;
   readonly target: number;
   readonly fee: number;
@@ -122,7 +124,7 @@ export interface ClassicStore {
   holdForfeited(matchId: string, entryId: string, now: number): Promise<void>;
   /**
    * The fees open → paid / forfeited, and the match ended normally with its prizes and burned coins, in one
-   * transaction; with its record, also its moves, its results and its players' statistics. Once: a second call changes nothing.
+   * transaction; with its record, also its moves, its results and its players' statistics in the match's game. Once: a second call changes nothing.
    */
   settleMatch(settlement: MatchSettlement, now: number): Promise<void>;
   /** Every planned prize of the match is in the ledger. */

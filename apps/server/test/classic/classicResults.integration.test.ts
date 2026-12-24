@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-import type { MatchRecord } from "../../src/classic/ClassicStore.js";
+import type { MatchBegin, MatchRecord } from "../../src/classic/ClassicStore.js";
+import { earnedTrophies } from "../../src/profile/trophies.js";
 import { describeIfPostgres } from "../cup/pgSchema.js";
 import { matchRow, movesOf, openBook, resultsOf, statsRow, type Book } from "./pgBook.js";
 
@@ -28,11 +29,17 @@ function record(rated: boolean): MatchRecord {
   };
 }
 
-async function begin(book: Book, matchId: string): Promise<void> {
-  await book.money.begin({ matchId, roomId: ROOM, seed: "s", target: 50, fee: 0, pot: 0, entryIds: [] });
+async function begin(book: Book, matchId: string, game: Pick<MatchBegin, "rules"> = {}): Promise<void> {
+  await book.money.begin({ matchId, roomId: ROOM, seed: "s", target: 50, fee: 0, pot: 0, entryIds: [], ...game });
 }
 
 const settlement = (matchId: string, rated: boolean) => ({ matchId, paid: [], forfeited: [], payouts: [], burned: 0, record: record(rated) });
+
+/** All that Classic's results tell of an account: its row, what it is told itself, the leaderboard, and its profile with the trophies. */
+async function classicOf(book: Book, userId: string): Promise<unknown> {
+  const profile = await book.storage.getProfileOf(userId);
+  return { row: await statsRow(book, userId), stats: await book.store.stats(userId, "classic"), board: await book.store.leaderboard(10, "classic"), profile, trophies: earnedTrophies({ ...profile!, bought: [], weeklyTaskClaims: [], bossPoints: 0, clubPatron: false }) };
+}
 
 describeIfPostgres("Classic results and statistics (PostgreSQL)", () => {
   let book: Book;
@@ -77,6 +84,54 @@ describeIfPostgres("Classic results and statistics (PostgreSQL)", () => {
     });
     expect(await statsRow(book, "cid")).toMatchObject({ games: 2, left_games: 2, place3: 0, points: 0, rated_games: 2, rated_wins: 0, last_rated_win_at: null });
     expect(await statsRow(book, "dan")).toMatchObject({ games: 2, place4: 2, rated_games: 2 });
+  });
+
+  it("a finished All Fives match moves no number of Classic's statistics, leaderboard, profile or trophy", async () => {
+    book = await openBook("classic_results_fives", ["ann", "ben", "cid", "dan"]);
+    // One rated win more would give ben Classic's trophy, and one rated game more would put ann on the leaderboard.
+    await book.schema.sql.query(
+      `INSERT INTO classic_user_stats (user_id, games, place1, left_games, rated_games, rated_wins, last_rated_win_at, updated_at)
+       VALUES ('ben', 24, 24, 0, 24, 24, 5, 5), ('ann', 9, 0, 9, 9, 0, NULL, 5)`
+    );
+    const people = ["ann", "ben", "cid", "dan"];
+    const before = await Promise.all(people.map((id) => classicOf(book, id)));
+    book.now = 7_000;
+    await begin(book, `${ROOM}:m1`, { rules: "fives" });
+
+    await book.money.settle(settlement(`${ROOM}:m1`, true));
+    await book.money.settle(settlement(`${ROOM}:m1`, true));
+
+    expect(await Promise.all(people.map((id) => classicOf(book, id)))).toEqual(before);
+    expect(await statsRow(book, "ben", "fives_user_stats")).toEqual({
+      games: 1, place1: 1, place2: 0, place3: 0, place4: 0, left_games: 0, points: 52, rounds_won: 3, rated_games: 1, rated_wins: 1, last_rated_win_at: 7_000
+    });
+    expect(await statsRow(book, "cid", "fives_user_stats")).toMatchObject({ games: 1, left_games: 1, rated_games: 1, rated_wins: 0 });
+    expect(await resultsOf(book, `${ROOM}:m1`)).toHaveLength(4);
+    // A Classic match of the same people counts for Classic alone.
+    await begin(book, `${ROOM}:m2`);
+    await book.money.settle(settlement(`${ROOM}:m2`, true));
+    expect(await statsRow(book, "ben")).toMatchObject({ games: 25, rated_wins: 25 });
+    expect(await statsRow(book, "ben", "fives_user_stats")).toMatchObject({ games: 1, rated_wins: 1 });
+  });
+
+  it("a finished All Fives match is a finished game of the day, as every game is", async () => {
+    book = await openBook("classic_results_fives_day", ["ann"]);
+    await begin(book, `${ROOM}:m1`, { rules: "fives" });
+    await book.money.settle(settlement(`${ROOM}:m1`, false));
+
+    expect(await book.storage.countFinishedGames("ann", 0, book.now + 1)).toBe(1);
+  });
+
+  it("a deleted account takes its All Fives statistics along, and its seat in the match keeps no account", async () => {
+    book = await openBook("classic_results_fives_gone", ["ann", "ben"]);
+    await begin(book, `${ROOM}:m1`, { rules: "fives" });
+    await book.money.settle(settlement(`${ROOM}:m1`, false));
+
+    expect(await book.storage.hardDeleteUser("ben")).toBe("deleted");
+
+    expect(await statsRow(book, "ben", "fives_user_stats")).toBeUndefined();
+    expect(await statsRow(book, "ann", "fives_user_stats")).toMatchObject({ games: 1 });
+    expect((await resultsOf(book, `${ROOM}:m1`)).map((row) => row.user_id)).toEqual(["ann", null, null, null]);
   });
 
   it("an account deleted before the match ended: the match still settles, its seat's row keeps no account and nobody gets its statistics", async () => {

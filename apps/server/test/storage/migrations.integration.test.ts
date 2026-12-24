@@ -100,4 +100,30 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
     await add(51, 52);
     expect((await keys()).filter((key) => key === null)).toHaveLength(2);
   });
+
+  it("0035 calls every match there was a Classic one, and leaves it and its statistics as they were; a match written without a game is Classic's too", async () => {
+    const before = MIGRATIONS.filter((migration) => migration.id < "0035_all_fives");
+    const migrations = MIGRATIONS.filter((migration) => migration.id <= "0035_all_fives");
+    const add = (id: string) =>
+      schema.sql.query(`INSERT INTO classic_matches (id, room_id, seed, target, fee, pot, started_at) VALUES ($1, 'r', 's', 100, 50, 200, 1)`, [id]);
+    const rows = async (table: string): Promise<unknown[]> => (await schema.sql.query(`SELECT * FROM ${table} ORDER BY 1`)).rows;
+    await runMigrations(pool(), { migrations: before });
+    await schema.sql.query(`INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) VALUES ('u', 'u', 'u', 'h', 'avatar-01', 1, 1)`);
+    await schema.sql.query(`INSERT INTO classic_user_stats (user_id, games, place1, updated_at) VALUES ('u', 3, 3, 1)`);
+    await add("old");
+    const [match] = await rows("classic_matches");
+    const stats = await rows("classic_user_stats");
+
+    expect(await runMigrations(pool(), { migrations })).toEqual(["0035_all_fives"]);
+    await add("written by the release before");
+
+    expect(await rows("classic_matches")).toEqual([
+      { ...(match as object), rules: "classic" },
+      { ...(match as object), id: "written by the release before", rules: "classic" }
+    ]);
+    expect(await rows("classic_user_stats")).toEqual(stats);
+    expect(await rows("fives_user_stats")).toEqual([]);
+    await schema.sql.query(MIGRATIONS.find((migration) => migration.id === "0035_all_fives")!.up);
+    expect(await rows("classic_matches")).toHaveLength(2);
+  });
 });

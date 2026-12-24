@@ -36,7 +36,8 @@ const EXPECTED_IDS = [
   "0031_finished_games",
   "0032_solo_games",
   "0033_daily_pyramid",
-  "0034_daily_wheel"
+  "0034_daily_wheel",
+  "0035_all_fives"
 ];
 
 const SHARED_TABLES = [
@@ -81,7 +82,8 @@ const SHARED_TABLES = [
   "solo_games",
   "pyramid_days",
   "pyramid_runs",
-  "wheel_spins"
+  "wheel_spins",
+  "fives_user_stats"
 ];
 
 const PG_ONLY_TABLES = ["player_sessions", "room_leases", "server_event_fanout"];

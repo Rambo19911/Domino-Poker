@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import type { Rules } from "@domino-poker/core/classic";
 import { classic } from "@domino-poker/shared";
 import { z } from "zod";
 
@@ -8,7 +9,7 @@ import { failureKind } from "../cup/failureKind.js";
 import { applyCors, bearerToken, clientIp, writeJson } from "../http/httpUtils.js";
 import { RateLimiter } from "../http/rateLimiter.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
-import type { ClassicStandings } from "./classicStandings.js";
+import { rulesSchema, type ClassicStandings } from "./classicStandings.js";
 
 /**
  * Classic Domino's HTTP reads (design 02, `classicRoutes.ts`). Mounted only
@@ -16,6 +17,8 @@ import type { ClassicStandings } from "./classicStandings.js";
  *
  *   GET /classic/leaderboard?limit=N   the leaderboard (J21), N in 1..100, 100 without it
  *   GET /classic/stats/me              the signed-in account's own Classic statistics
+ *
+ * Both take `rules=classic|fives`, the game that is read; without it, Classic.
  *
  * The leaderboard is public. An account's statistics are for the account
  * alone, since it may hide them: there is no route to another's. Neither is
@@ -101,24 +104,35 @@ async function answer(response: ServerResponse, read: () => Promise<Answer>): Pr
 function readOf(request: IncomingMessage, url: URL, options: ClassicRoutesOptions): (() => Promise<Answer>) | undefined {
   switch (url.pathname) {
     case LEADERBOARD:
-      return () => leaderboard(url.searchParams.get("limit"), options.standings);
+      return () => leaderboard(url.searchParams, options.standings);
     case OWN_STATS:
-      return () => ownStats(bearerToken(request), options);
+      return () => ownStats(bearerToken(request), url.searchParams, options);
     default:
       return undefined;
   }
 }
 
-async function leaderboard(raw: string | null, standings: ClassicStandings): Promise<Answer> {
-  const limit = raw === null ? { success: true as const, data: classic.CLASSIC_LEADERBOARD_MAX } : limitParam.safeParse(raw);
-  return limit.success ? { status: 200, body: await standings.leaderboard(limit.data) } : INVALID;
+/** The game asked for; `undefined` if there is no such game. */
+function rulesOf(query: URLSearchParams): Rules | undefined {
+  return rulesSchema.safeParse(query.get("rules") ?? "classic").data;
 }
 
-async function ownStats(token: string | undefined, { auth, standings }: ClassicRoutesOptions): Promise<Answer> {
+async function leaderboard(query: URLSearchParams, standings: ClassicStandings): Promise<Answer> {
+  const raw = query.get("limit");
+  const limit = raw === null ? { success: true as const, data: classic.CLASSIC_LEADERBOARD_MAX } : limitParam.safeParse(raw);
+  const rules = rulesOf(query);
+  return limit.success && rules !== undefined ? { status: 200, body: await standings.leaderboard(limit.data, rules) } : INVALID;
+}
+
+async function ownStats(token: string | undefined, query: URLSearchParams, { auth, standings }: ClassicRoutesOptions): Promise<Answer> {
   const user = token === undefined ? undefined : await auth.resolveToken(token);
   if (user === undefined) {
     return UNAUTHORIZED;
   }
-  const found = await standings.stats(user.id);
+  const rules = rulesOf(query);
+  if (rules === undefined) {
+    return INVALID;
+  }
+  const found = await standings.stats(user.id, rules);
   return found === undefined ? NOT_FOUND : { status: 200, body: found };
 }

@@ -960,7 +960,12 @@ function classicResultsSchema(t: DialectTypes): string {
 
   CREATE INDEX IF NOT EXISTS idx_classic_results_user ON classic_results (user_id);
 
-  CREATE TABLE IF NOT EXISTS classic_user_stats (
+${classicStatsTable(t, "classic_user_stats")}`;
+}
+
+/** An account's statistics in one of the games of Classic's rooms, as 0021 describes them. */
+function classicStatsTable(t: DialectTypes, table: "classic_user_stats" | "fives_user_stats"): string {
+  return `  CREATE TABLE IF NOT EXISTS ${table} (
     user_id           TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
     games             INTEGER NOT NULL DEFAULT 0 CHECK (games >= 0),
     place1            INTEGER NOT NULL DEFAULT 0 CHECK (place1 >= 0),
@@ -979,7 +984,7 @@ function classicResultsSchema(t: DialectTypes): string {
     CHECK ((rated_wins = 0 AND last_rated_win_at IS NULL) OR (rated_wins > 0 AND last_rated_win_at IS NOT NULL))
   );
 
-  CREATE INDEX IF NOT EXISTS idx_classic_user_stats_rated ON classic_user_stats (rated_games);
+  CREATE INDEX IF NOT EXISTS idx_${table}_rated ON ${table} (rated_games);
 `;
 }
 
@@ -1270,6 +1275,20 @@ function dailyWheelSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0035: All Fives in Classic's rooms. `classic_matches.rules` says which game a match was; the ones
+ * there are, and any the release before writes, are Classic's. Its results stay in `classic_results`,
+ * its statistics have a table of their own, so no number of Classic's ever counts one. Only adds.
+ * The column has no CHECK: PostgreSQL would read every match to prove it while nobody can write one.
+ */
+function allFivesSchema(t: DialectTypes, dialect: SchemaDialect): string {
+  const addColumn = dialect === "pg" ? "ADD COLUMN IF NOT EXISTS" : "ADD COLUMN";
+  return `
+${classicStatsTable(t, "fives_user_stats")}
+  ALTER TABLE classic_matches ${addColumn} rules TEXT NOT NULL DEFAULT 'classic';
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1328,6 +1347,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0031_finished_games", up: finishedGamesSchema(t, dialect) },
     { id: "0032_solo_games", up: soloGamesSchema(t) },
     { id: "0033_daily_pyramid", up: dailyPyramidSchema(t) },
-    { id: "0034_daily_wheel", up: dailyWheelSchema(t) }
+    { id: "0034_daily_wheel", up: dailyWheelSchema(t) },
+    { id: "0035_all_fives", up: allFivesSchema(t, dialect) }
   ];
 }
