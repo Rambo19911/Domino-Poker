@@ -39,7 +39,7 @@ describe("the day's pyramid", () => {
     show(ready(), {}, "back.obsidian-hex");
     expect(document.querySelectorAll(".pyrFaceDown .hiddenTile")).toHaveLength(28);
     expect(document.querySelectorAll(".pyrFaceDown .hiddenWithBack")).toHaveLength(28);
-    expect(figures()).toEqual(["4par"]);
+    expect(figures()).toEqual(["4minimum"]);
     expect(words()).toContain("The same 28 tiles for everyone.");
     expect(words()).toContain("The clock starts when you press Play and does not stop.");
     expect(words()).toContain("1,000 coins for clearing it.");
@@ -59,8 +59,8 @@ describe("the day's pyramid", () => {
     expect(document.querySelector(".pyrHero img")).not.toBeNull();
     expect(document.querySelector(".pyrFaceDown")).toBeNull();
     expect(screen.getByRole("heading", { name: "Cleared" })).toBeTruthy();
-    expect(figures()).toEqual(["5your parks", "4par", "2:34time"]);
-    expect(words()).toContain("1 over par. You are number 12 today.");
+    expect(figures()).toEqual(["5your parks", "4minimum", "2:34time"]);
+    expect(words()).toContain("1 over the minimum. You are number 12 today.");
     expect(words()).not.toContain("coins for clearing it");
     expect(button("Play it again")).toBeTruthy();
   });

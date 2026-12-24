@@ -33,9 +33,9 @@ describe("the words with the circle", () => {
   });
 
   it("say how it was cleared on the wheel, and one word on a phone", () => {
-    expect(words(cleared(4))).toEqual({ wheel: "Cleared, on par", plate: "Cleared", spoken: "Daily Pyramid. Cleared, on par" });
-    expect(words(cleared(5))).toEqual({ wheel: "Cleared, 1 over par", plate: "Cleared", spoken: "Daily Pyramid. Cleared, 1 over par" });
-    expect(words(guest({ parks: 6, timeMs: 1 })).wheel).toBe("Cleared, 2 over par");
+    expect(words(cleared(4))).toEqual({ wheel: "Cleared with the minimum", plate: "Cleared", spoken: "Daily Pyramid. Cleared with the minimum" });
+    expect(words(cleared(5))).toEqual({ wheel: "Cleared, 1 over the minimum", plate: "Cleared", spoken: "Daily Pyramid. Cleared, 1 over the minimum" });
+    expect(words(guest({ parks: 6, timeMs: 1 })).wheel).toBe("Cleared, 2 over the minimum");
   });
 });
 
@@ -46,9 +46,9 @@ describe("the result in the layer", () => {
   });
 
   it("is told in a line, with the place for an account", () => {
-    expect(line(cleared(4))).toBe("On par: nobody can use fewer parks. You are number 2 today.");
-    expect(line(cleared(6, 12))).toBe("2 over par. You are number 12 today.");
-    expect(line(guest({ parks: 4, timeMs: 9 }))).toBe("On par: nobody can use fewer parks.");
+    expect(line(cleared(4))).toBe("The minimum: nobody can use fewer parks. You are number 2 today.");
+    expect(line(cleared(6, 12))).toBe("2 over the minimum. You are number 12 today.");
+    expect(line(guest({ parks: 4, timeMs: 9 }))).toBe("The minimum: nobody can use fewer parks.");
   });
 });
 

@@ -300,7 +300,7 @@ describe("the side panel", () => {
     expect(button("Normal").getAttribute("aria-pressed")).toBe("true");
     press("Hard", "New pyramid");
     expect(onNew.mock.calls).toEqual([["hard"], ["normal"]]);
-    expect(figure("par")).toBe(String(par));
+    expect(figure("minimum")).toBe(String(par));
   });
 
   it("runs the clock from the start it is given, and stands still at a time", () => {
@@ -346,7 +346,7 @@ describe("on an upright phone", () => {
     phone();
     render(<Table panel={day} clock={{ ms: 64_931_000 }} />);
     expect(document.querySelector(".pyrTitle")!.textContent).toBe("Daily Pyramid 24 December");
-    expect([figure("par"), figure("parks"), figure("time")]).toEqual([String(par), "0", "18:02:11"]);
+    expect([figure("minimum"), figure("parks"), figure("time")]).toEqual([String(par), "0", "18:02:11"]);
     press("1-5, 6 points");
     expect(sum().textContent).toBe("6 + 6 = 12No free 6. Park it?");
     fireEvent.click(screen.getAllByRole("button", { name: "Empty pocket" })[0]!);
