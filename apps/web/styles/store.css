@@ -198,40 +198,32 @@
 
 .shopGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 22px 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* An item stands on the window itself: its picture, and the words under it. Nothing is drawn
+   round it; only the one picked has a light behind it. */
 .shopCard {
   position: relative;
   display: flex;
   flex-direction: column;
+  align-items: center;
   width: 100%;
   min-width: 0;
   padding: 0;
-  overflow: hidden;
-  border: 1.5px solid rgb(var(--text-primary-rgb) / 0.11);
+  border: 0;
   border-radius: var(--radius-lg);
-  background: #141b18;
+  background: none;
   color: inherit;
   font: inherit;
   font-size: 14px;
   font-weight: var(--weight-semibold);
-  text-align: left;
+  text-align: center;
   cursor: pointer;
-  transition: border-color var(--motion-fast) var(--ease-standard);
-}
-
-.shopCard:hover {
-  border-color: rgb(var(--primary-rgb) / 0.6);
-}
-
-.shopCard[aria-pressed="true"] {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px rgb(var(--primary-rgb) / 0.33);
 }
 
 .shopCard:focus-visible {
@@ -241,40 +233,46 @@
 
 .shopCardWaiting {
   height: 198px;
-  border-color: transparent;
   background: rgb(var(--text-primary-rgb) / 0.08);
   cursor: default;
 }
 
 .shopCardArt {
+  position: relative;
+  isolation: isolate;
   display: grid;
   place-items: center;
   width: 100%;
-  height: 138px;
-  overflow: hidden;
-  background: radial-gradient(closest-side, #1f4d3e, #111a17);
+  height: 148px;
+  transition: filter var(--motion-fast) var(--ease-standard);
+}
+
+.shopCard:hover .shopCardArt {
+  filter: brightness(1.18);
+}
+
+.shopCard[aria-pressed="true"] .shopCardArt::before {
+  position: absolute;
+  inset: -14px;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(var(--primary-rgb) / 0.6), transparent);
+  content: "";
+}
+
+.shopCard[aria-pressed="true"] .shopCardName {
+  color: var(--primary);
 }
 
 .shopCardArt img {
-  max-width: 82%;
-  height: 118px;
+  max-width: 100%;
+  height: 144px;
   object-fit: contain;
 }
 
-/* A tile of the game, as high as the pictures beside it. */
-.shopCardArt > :is(.dominoTile, .hiddenTile) {
-  position: relative;
-  zoom: 0.82;
-}
-
 /* What a sound pack sounds like. The loudspeaker lies on the corner of it. */
-.shopCard[data-kind="sound_pack"] .shopCardArt {
-  position: relative;
-}
-
 .shopCardArt .shopChips {
-  width: 116px;
-  height: 116px;
+  width: 140px;
+  height: 140px;
 }
 
 .shopSoundMark {
@@ -295,9 +293,20 @@
   height: 64%;
 }
 
-/* A banner is wide: so is its card, and it fills that from side to side. */
-.shopGrid[data-kind="banner"] {
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+@media (min-width: 481px) {
+  .shopSoundMark {
+    right: auto;
+    left: calc(50% + 26px);
+  }
+}
+
+/* A banner and a theme are wide, and fill their place from side to side. */
+.shopGrid:is([data-kind="banner"], [data-kind="theme"]) {
+  grid-template-columns: repeat(auto-fill, minmax(var(--shop-wide, 260px), 1fr));
+}
+
+.shopGrid[data-kind="theme"] {
+  --shop-wide: 190px;
 }
 
 .shopCard[data-kind="banner"] .shopCardArt {
@@ -308,14 +317,20 @@
   width: 100%;
   max-width: none;
   height: auto;
+  border-radius: var(--radius-md);
   aspect-ratio: 4;
 }
 
-/* A theme is a whole screen: it fills the card. */
+/* A theme is a whole screen. */
+.shopCard[data-kind="theme"] .shopCardArt {
+  height: auto;
+}
+
 .shopCard[data-kind="theme"] .shopCardArt img {
   width: 100%;
   max-width: none;
-  height: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
   aspect-ratio: 1536 / 791;
   object-fit: cover;
 }
@@ -330,6 +345,13 @@
   width: 100%;
   max-width: none;
   height: 100%;
+  border-radius: var(--radius-md);
+}
+
+/* A picture that has edges of its own hides a light behind it: the picked one has it round them. */
+.shopCard:is([data-kind="banner"], [data-kind="theme"], [data-kind="bot_assistant"])[aria-pressed="true"] .shopCardArt {
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 2px var(--primary);
 }
 
 .shopCard[data-kind="bot_assistant"]:is([data-state="locked"], [data-state="soon"]) .shopCardArt img {
@@ -338,19 +360,23 @@
 
 .shopCardWord {
   display: -webkit-box;
-  padding: 0 14px;
+  max-width: 100%;
   overflow: hidden;
   color: var(--text-secondary);
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1.25;
-  text-align: center;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-/* A title as it is under a name, and the player's own name on a nameplate. */
+/* A title as it is under a name, and the player's own name on a nameplate: as high as the words are. */
+.shopCard:is([data-kind="title"], [data-kind="nameplate"]) .shopCardArt {
+  height: 48px;
+}
+
 .shopCard[data-kind="title"] .shopCardWord {
   color: var(--primary);
+  font-size: 19px;
 }
 
 li:first-child > .shopCard[data-kind="title"] .shopCardWord {
@@ -358,17 +384,19 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 }
 
 .shopCardArt .shopCardPlate {
-  max-width: calc(100% - 20px);
+  max-width: 100%;
   margin: 0;
+  padding: 2px 18px;
   overflow: hidden;
-  font-size: 15px;
+  border-width: 2px;
+  font-size: 25px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .shopCardName {
   max-width: 100%;
-  padding: 9px 11px 0;
+  padding-top: 8px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -378,8 +406,8 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   display: flex;
   align-items: center;
   gap: 5px;
-  min-height: calc(1lh + 12px);
-  padding: 2px 11px 10px;
+  min-height: 1lh;
+  padding-top: 2px;
   color: var(--coin);
   font-variant-numeric: tabular-nums;
 }
@@ -399,11 +427,10 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   color: var(--text-secondary);
 }
 
+/* Where the others have their price. */
 .shopCardTag {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  max-width: calc(100% - 16px);
+  max-width: 100%;
+  margin-top: 4px;
   padding: 2px 8px;
   overflow: hidden;
   border-radius: var(--radius-pill);
@@ -413,6 +440,12 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   font-weight: 800;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (min-width: 481px) {
+  .shopCardTag:not([data-tag="season"]) ~ .shopCardPrice {
+    display: none;
+  }
 }
 
 .shopCardTag[data-tag="worn"] {
@@ -440,20 +473,25 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   place-content: center;
   place-items: center;
   min-height: 250px;
-  overflow: hidden;
   border-radius: var(--radius-lg);
+}
+
+/* A table with something happening on it has its own ground and its own edges. */
+.shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"]) {
+  overflow: hidden;
   background: radial-gradient(closest-side, #1b6048, #0d211a);
 }
 
 .shopPreviewArt {
-  max-width: 82%;
-  height: 168px;
+  max-width: 100%;
+  height: 236px;
   object-fit: contain;
 }
 
 /* The top of a phone's card, made a little smaller: a computer's would be too small to read. */
 .shopPreview[data-kind="banner"] {
   display: block;
+  overflow: hidden;
   place-items: normal;
   min-height: 0;
   border: 1px solid rgb(var(--text-primary-rgb) / 0.12);
@@ -509,7 +547,6 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   gap: 8px;
   place-content: stretch;
   aspect-ratio: 20 / 21;
-  background: none;
 }
 
 .shopPreviewScreen,
@@ -535,12 +572,12 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   border-radius: 10px;
 }
 
-/* The avatar of a computer's table, enlarged until its frame is 210 px wide. */
+/* The avatar of a computer's table, enlarged until its frame is 238 px wide. */
 .shopPreview .playerProfileWrap {
   position: relative;
   width: 144px;
   height: 144px;
-  zoom: 1.28;
+  zoom: 1.45;
 }
 
 /* A place at a computer's table, a little smaller: its tiles are not smaller than on their card. */
@@ -563,7 +600,7 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 .shopHand {
   display: flex;
   gap: 9px;
-  zoom: 1.1;
+  zoom: 1.2;
 }
 
 /* Lower than the others: the button that plays it needs the room. */
@@ -581,8 +618,7 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 }
 
 .shopPreview .shopSoundMark {
-  right: 12px;
-  bottom: 12px;
+  bottom: 32px;
   width: 36px;
   height: 36px;
 }
@@ -612,15 +648,14 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 /* The table's middle as on a computer, made small, in a room as dark as the game's. */
 .shopPreview[data-kind="medallion"] {
   gap: 10px;
-  padding: 14px 0 12px;
-  background: #0b1210;
+  padding: 4px 0;
 }
 
 .shopPreview > .table {
   position: relative;
   left: 0;
   top: 0;
-  zoom: 0.46;
+  zoom: 0.5;
 }
 
 .shopPreview .tableLogo {
@@ -906,7 +941,7 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
-  /* A title and a name on its plate are words: small, and with nothing behind them. */
+  /* A title and a name on its plate are words: small. */
   .shopGrid:is([data-kind="title"], [data-kind="nameplate"]) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14px 8px;
@@ -922,7 +957,6 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 
   .shopCard[data-kind="title"] .shopCardWord {
     min-height: 0;
-    background: none;
     font-size: 14px;
   }
 
@@ -932,15 +966,9 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     font-weight: 400;
   }
 
-  .shopCard,
-  .shopCard[aria-pressed="true"] {
-    align-items: center;
+  .shopCard {
     height: 100%;
-    overflow: visible;
-    border: 0;
     border-radius: var(--radius-sm);
-    background: none;
-    box-shadow: none;
   }
 
   .shopCardWaiting {
@@ -950,11 +978,8 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 
   .shopCardArt,
   .shopCard[data-kind="banner"] .shopCardArt {
-    position: relative;
     height: auto;
-    overflow: visible;
     border-radius: 6px;
-    background: none;
   }
 
   .shopCardArt img {
@@ -1011,17 +1036,6 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     filter: none; /* the lock's own dimming is enough */
   }
 
-  .shopCard[aria-pressed="true"] .shopCardArt,
-  .shopCard[data-state="worn"] .shopCardArt {
-    outline: 2px solid var(--primary);
-    outline-offset: 1px;
-  }
-
-  /* Two wide pictures side by side: inside, or the outlines of the worn and the picked one touch. */
-  .shopCard:is([data-kind="banner"], [data-kind="theme"]):is([aria-pressed="true"], [data-state="worn"]) .shopCardArt {
-    outline-offset: -2px;
-  }
-
   .shopCard:focus-visible {
     outline-offset: 1px;
   }
@@ -1031,8 +1045,6 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     width: 100%;
     min-height: 34px;
     padding: 0 2px;
-    border-radius: inherit;
-    background: rgb(var(--text-primary-rgb) / 0.1);
     color: var(--text-primary);
     font-size: 13px;
     font-weight: 400;
@@ -1162,7 +1174,6 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     gap: 0;
     width: 72px;
     min-height: 72px;
-    border-radius: var(--radius-sm);
   }
 
   .shopPreviewArt {
@@ -1194,7 +1205,6 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 
   .shopPreview[data-kind="tile_material"] {
     width: 108px;
-    background: none;
   }
 
   .shopHand {
@@ -1249,11 +1259,6 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     .shopPreview .cardHead {
       zoom: 0.29;
     }
-  }
-
-  /* One tile, for its picture alone. */
-  .shopPreview:is([data-kind="tile_back"], [data-kind="sound_pack"]) {
-    background: none;
   }
 
   .shopPreview[data-kind="sound_pack"] {
@@ -1353,7 +1358,6 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 
   .shopPreview[data-kind="medallion"] {
     padding: 0;
-    background: none;
   }
 
   .shopPreview > .table {
@@ -1582,8 +1586,10 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 }
 
 .shopCardTag[data-tag="season"] {
-  right: auto;
-  left: 8px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1745,30 +1751,16 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 }
 
 .clubGoods .shopCard {
-  align-items: center;
+  --primary: var(--season);
+  --primary-rgb: var(--season-rgb);
+
   padding: 10px min(12px, 1.3cqw) 0;
-  overflow: visible;
-  border-color: transparent;
-  background: none;
-  box-shadow: none;
-  text-align: center;
   text-shadow: 0 1px 6px rgb(var(--shadow-rgb) / 0.95);
-}
-
-.clubGoods .shopCard:hover {
-  border-color: rgb(var(--season-rgb) / 0.45);
-}
-
-.clubGoods .shopCard[aria-pressed="true"] {
-  border-color: var(--season);
-  background: radial-gradient(90% 80% at 50% 45%, rgb(var(--season-rgb) / 0.3), rgb(var(--season-rgb) / 0.06));
 }
 
 .clubGoods .shopCard .shopCardArt {
   width: auto;
   height: auto;
-  overflow: visible;
-  background: none;
 }
 
 .clubGoods .shopCard .shopCardArt img {
@@ -1784,10 +1776,6 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   outline: 1px solid rgb(var(--season-rgb) / 0.4);
   aspect-ratio: 4;
   object-fit: cover;
-}
-
-.clubGoods .shopCardPrice {
-  justify-content: center;
 }
 
 .clubGoods .shopCardTag[data-tag="season"] {
@@ -1873,19 +1861,12 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     gap: clamp(8px, 3cqh, 26px) 3cqw;
   }
 
-  .clubGoods .shopCard,
-  .clubGoods .shopCard[aria-pressed="true"] {
+  .clubGoods .shopCard {
     padding: 6px;
-    background: none;
   }
 
   .clubGoods .shopCard[data-kind="banner"] .shopCardArt img {
     height: min(21cqw, 17cqh);
-  }
-
-  .clubGoods .shopCard[data-kind]:is([aria-pressed="true"], [data-state="worn"]) .shopCardArt {
-    outline-color: var(--season);
-    outline-offset: 3px;
   }
 
   .clubGoods .shopCard .shopCardPrice {

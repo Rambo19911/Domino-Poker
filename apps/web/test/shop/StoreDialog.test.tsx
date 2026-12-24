@@ -451,7 +451,7 @@ describe("an item in the panel", () => {
 
     it("is a card with the title itself, the first with the title earned", async () => {
       await titles("Night Owl");
-      expect(cards().slice(0, 3)).toEqual(["SēneEarned titleEquippedYours", "Club MemberClub Member10,000", "Night OwlNight Owl20,000"]);
+      expect(cards().slice(0, 3)).toEqual(["SēneEarned titleEquippedEarned title", "Club MemberClub Member10,000", "Night OwlNight Owl20,000"]);
       expect(cards()).toHaveLength(11);
     });
 

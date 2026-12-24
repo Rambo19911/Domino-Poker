@@ -216,6 +216,27 @@ for (const size of SIZES) {
   });
 }
 
+test("an item stands on the window without a box, and is most of the place it takes", async ({ page }) => {
+  const dialog = await openStore(page, SIZES[1], { account: { ...newAccount(), username: "Boss" } });
+  for (const [tab, section, least] of [["Tiles", "Materials", 0.7], ["Tiles", "Backs", 0.7], ["Identity", "Frames", 0.7], ["Identity", "Titles", 0.25], ["Identity", "Nameplates", 0.4]] as const) {
+    await pickTab(dialog, tab);
+    await pickTab(dialog, section);
+    const item = dialog.locator('.shopCard[aria-pressed="false"]').last();
+    await item.scrollIntoViewIfNeeded();
+    const seen = await item.evaluate((element) => {
+      const drawn = [element, element.querySelector(".shopCardArt")!].map((box) => {
+        const { backgroundColor, backgroundImage, borderTopWidth, boxShadow } = getComputedStyle(box);
+        return { backgroundColor, backgroundImage, borderTopWidth, boxShadow };
+      });
+      const thing = element.querySelector(".shopCardArt > *")!.getBoundingClientRect();
+      return { drawn, share: thing.height / element.getBoundingClientRect().height };
+    });
+    const nothing = { backgroundColor: "rgba(0, 0, 0, 0)", backgroundImage: "none", borderTopWidth: "0px", boxShadow: "none" };
+    expect(seen.drawn, section).toEqual([nothing, nothing]);
+    expect(seen.share, section).toBeGreaterThan(least);
+  }
+});
+
 const pickTab = (dialog: Locator, name: string) => dialog.getByRole("tab", { name, exact: true }).click();
 const card = (dialog: Locator, name: string) => dialog.locator(".shopCard").filter({ has: dialog.page().getByText(name, { exact: true }) });
 const panel = (dialog: Locator) => dialog.getByRole("complementary");
@@ -326,7 +347,7 @@ test.describe("a frame", () => {
           const [whole, frame, circle] = [box(element), box(element.querySelector(".frameImg")), box(element.querySelector(".framedCircle"))];
           return { frame: frame.width, circle: circle.width, name: box(element.querySelector(".profileName")).width, inside: frame.top >= whole.top - 0.5 && frame.bottom <= whole.bottom + 0.5 };
         });
-        expect(drawn.frame).toBeCloseTo(phone ? 72 : 210, 0);
+        expect(drawn.frame).toBeCloseTo(phone ? 72 : 238, 0);
         expect(Math.abs(drawn.circle - drawn.frame * 0.707)).toBeLessThanOrEqual(3);
         expect(drawn.inside).toBe(true);
         expect(drawn.name > 0, "a name is written where it can be read").toBe(!phone);
@@ -429,7 +450,8 @@ test.describe("a material", () => {
         const lines = (words: Locator) => words.evaluate((element) => {
           const range = document.createRange();
           range.selectNodeContents(element);
-          return new Set([...range.getClientRects()].map(({ bottom }) => Math.round(bottom / 8))).size;
+          const feet = [...range.getClientRects()].map(({ bottom }) => bottom);
+          return Math.max(...feet) - Math.min(...feet) < 10 ? 1 : 2;
         });
         expect(await lines(card(dialog, "Forged Gold").locator(".shopCardPrice"))).toBe(1);
         const buttons = panel(dialog).locator(".shopItemButtons .uiButton");
@@ -474,11 +496,11 @@ test.describe("a sound pack", () => {
         await expect(dialog.locator(".shopCard")).toHaveCount(5);
         await expect(dialog.locator(".shopCardArt > .dominoTile")).toHaveCount(4);
         await expect(dialog.locator(".shopCardWord")).toHaveCount(0);
-        // Every loudspeaker lies on its own card, clear of the price.
+        // Every loudspeaker lies on its own card, clear of the price, where the card has one.
         const marks = await dialog.locator(".shopCard").evaluateAll((cards) =>
           cards.map((each) => {
             const [mark, price, cell] = [".shopSoundMark", ".shopCardPrice", null].map((part) => (part === null ? each : each.querySelector(part)!).getBoundingClientRect());
-            return mark!.right <= cell!.right + 1 && mark!.left >= cell!.left && mark!.bottom <= price!.top + 4;
+            return mark!.right <= cell!.right + 1 && mark!.left >= cell!.left && (price!.height === 0 || mark!.bottom <= price!.top + 4);
           })
         );
         expect(marks).toEqual([true, true, true, true, true]);

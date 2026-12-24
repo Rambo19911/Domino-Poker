@@ -124,34 +124,35 @@
 
 /* --- Trophies: the places of the card, four over three, and all there are to choose from. --- */
 .cardTrophies {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 10px;
+  --trophy-gap: 10px;
+
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px var(--trophy-gap);
   margin: 0;
   padding: 16px 18px;
   list-style: none;
 }
 
 .cardTrophies li {
-  grid-column: span 2;
+  flex: 0 0 calc((100% - 3 * var(--trophy-gap)) / 4);
+  min-width: 0;
 }
 
-/* Of seven the last three stand between the four over them. */
-.cardTrophies li:nth-child(5):nth-last-child(3) {
-  grid-column: 2 / span 2;
-}
-
+/* A trophy stands on the card itself, with nothing drawn round it. */
 .cardTrophy {
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   align-items: center;
   width: 100%;
   height: 100%;
-  padding: 8px 6px;
-  border: 1px solid rgb(var(--text-primary-rgb) / 0.12);
+  padding: 0;
+  border: 0;
   border-radius: 14px;
-  background: rgb(20 27 24 / 0.9);
+  background: none;
   color: inherit;
   font: inherit;
   font-size: 12px;
@@ -161,8 +162,8 @@
 
 .cardTrophy img,
 .cardTrophyEmpty {
-  width: 76px;
-  height: 76px;
+  width: 96px;
+  height: 96px;
 }
 
 .cardTrophy img {
@@ -172,11 +173,12 @@
 .cardTrophyEmpty {
   display: grid;
   place-items: center;
-  width: 100%;
-  border: 1.5px dashed rgb(var(--text-primary-rgb) / 0.2);
-  border-radius: var(--radius-md);
+  border: 1.5px dashed rgb(var(--text-primary-rgb) / 0.3);
+  border-radius: 50%;
+  zoom: 0.55;
+  margin-block: 36px;
   color: var(--text-secondary);
-  font-size: 20px;
+  font-size: 36px;
 }
 
 .cardTrophyEmpty + .cardTrophyName,
@@ -191,16 +193,20 @@
 
 button.cardTrophy {
   cursor: pointer;
-  transition: border-color var(--motion-fast) var(--ease-standard);
+  transition: filter var(--motion-fast) var(--ease-standard);
 }
 
 button.cardTrophy:hover:not(:disabled) {
-  border-color: rgb(var(--primary-rgb) / 0.6);
+  filter: brightness(1.18);
 }
 
-button.cardTrophy[aria-pressed="true"] {
-  border-color: var(--primary);
-  box-shadow: inset 0 0 0 1px var(--primary);
+button.cardTrophy[aria-pressed="true"]::before {
+  position: absolute;
+  inset: -6px 0 auto;
+  z-index: -1;
+  height: 108px;
+  background: radial-gradient(closest-side, rgb(var(--primary-rgb) / 0.45), transparent);
+  content: "";
 }
 
 button.cardTrophy:focus-visible {
@@ -343,23 +349,16 @@ button.cardTrophy:focus-visible {
   }
 
   .cardTrophies {
-    gap: 6px;
+    --trophy-gap: 6px;
+
+    row-gap: 10px;
     padding: 14px 14px 12px;
   }
 
-  .cardTrophy {
-    padding: 6px 2px;
-    border-radius: 11px;
-  }
-
-  .cardTrophy img {
-    width: 56px;
-    height: 56px;
-  }
-
+  .cardTrophy img,
   .cardTrophyEmpty {
-    width: 56px;
-    height: 56px;
+    width: 64px;
+    height: 64px;
   }
 
   /* What each takes needs a line's length: a list. */
@@ -367,11 +366,6 @@ button.cardTrophy:focus-visible {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 5px;
-  }
-
-  .cardTrophyChoice li,
-  .cardTrophyChoice li:nth-child(5):nth-last-child(3) {
-    grid-column: 1;
   }
 
   .cardTrophyChoice .cardTrophy {
@@ -411,6 +405,12 @@ button.cardTrophy:focus-visible {
     top: calc(50% - 10px);
   }
 
+  button.cardTrophy[aria-pressed="true"]::before {
+    inset: 0 auto 0 0;
+    width: 60px;
+    height: auto;
+  }
+
   /* Small bold letters run together. */
   .cardTitle {
     font-size: 13px;
@@ -448,18 +448,15 @@ button.cardTrophy:focus-visible {
   }
 
   .cardTrophies {
-    gap: 5px;
-    padding: 10px 10px 8px;
-  }
+    --trophy-gap: 5px;
 
-  .cardTrophy {
-    padding: 4px 1px;
+    padding: 10px 10px 8px;
   }
 
   .cardTrophy img,
   .cardTrophyEmpty {
-    width: 46px;
-    height: 46px;
+    width: 52px;
+    height: 52px;
   }
 
   .cardTrophyChoice .cardTrophy {

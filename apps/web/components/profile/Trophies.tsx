@@ -10,7 +10,7 @@ import { shopTexts } from "../../lib/store/texts";
 
 const PLACES = Array.from({ length: SHOWCASE_SIZE }, (_, place) => place);
 
-/** The places of a card. On the player's own (`onOpen`) each is a button that opens the trophies there are. */
+/** The trophies of a card. On the player's own (`onOpen`) the empty places are there too, and each is a button that opens the trophies there are. */
 export function TrophyShowcase({ locale, trophies, focusPlace, onOpen }: {
   readonly locale: Locale;
   readonly trophies: readonly TrophyId[];
@@ -21,14 +21,16 @@ export function TrophyShowcase({ locale, trophies, focusPlace, onOpen }: {
   const text = shopTexts(locale);
   const opened = useRef<HTMLButtonElement>(null);
   useEffect(() => opened.current?.focus({ preventScroll: true }), []);
+  const places = onOpen === null ? PLACES.slice(0, trophies.length) : PLACES;
+  if (places.length === 0) return null;
   return (
     <ul className="cardTrophies">
-      {PLACES.map((place) => {
+      {places.map((place) => {
         const id = trophies[place];
         const content =
           id === undefined ? (
             <>
-              <span className="cardTrophyEmpty" aria-hidden="true">{onOpen === null ? null : "+"}</span>
+              <span className="cardTrophyEmpty" aria-hidden="true">+</span>
               <span className="cardTrophyName">{text("cardEmptySlot")}</span>
             </>
           ) : (

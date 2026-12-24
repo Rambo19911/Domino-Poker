@@ -17,8 +17,8 @@ import { PackOfStickers } from "./StickersPreview";
 
 /**
  * One item in the store's grid, a button that picks it: its picture, name and price.
- * Without an item it is the standard look of its kind. On a phone (`store.css`) there is
- * no card round the picture: small marks then stand for the words of its state.
+ * Without an item it is the standard look of its kind. There is
+ * no box round the picture. On a phone (`store.css`) small marks stand for the words of its state.
  */
 export function ShopCard({ labels: t, locale, kind, item, state, player, picked, onPick }: {
   readonly labels: AppStrings;
@@ -42,7 +42,7 @@ export function ShopCard({ labels: t, locale, kind, item, state, player, picked,
           {state.kind === "worn" ? <Mark path={CHECK} /> : null}
           {state.kind === "locked" ? <Mark path={LOCK} /> : null}
         </span>
-        <span className="shopCardName">{name}</span>
+        <span className={kind === "title" ? "shopCardName srOnly" : "shopCardName"}>{name}</span>
         {item?.season === undefined ? null : (
           <span className="shopCardTag" data-tag="season" data-season={item.season}>
             <SeasonGlyph season={item.season} />
@@ -55,7 +55,7 @@ export function ShopCard({ labels: t, locale, kind, item, state, player, picked,
         {state.kind === "locked" ? <span className="srOnly">{text("locked")}</span> : null}
         <span className="shopCardPrice">
           {state.kind === "ownedToWear" || state.kind === "owned" ? <Mark path={CHECK} /> : null}
-          {item === null ? <span className="shopCardYours">{text("yours")}</span> : null}
+          {item === null ? <span className="shopCardYours">{kind === "title" ? <span aria-hidden="true">{name}</span> : text("yours")}</span> : null}
           {item === null || owned ? null : (
             <>
               {formatNumber(locale, item.price)}

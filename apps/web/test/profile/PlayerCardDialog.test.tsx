@@ -51,7 +51,7 @@ describe("another player's card", () => {
     expect([...card.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(
       expect.arrayContaining(["/assets/shop/banner/highroller.webp", "/assets/shop/frame/royal-velvet.webp", "/assets/shop/trophy/cup-champion.webp"])
     );
-    expect(fields()).toEqual(["Cup Champion", "Vault Master", "Classic Champion", "Win Streak", "High Roller", "Empty", "Empty"]);
+    expect(fields()).toEqual(["Cup Champion", "Vault Master", "Classic Champion", "Win Streak", "High Roller"]);
     expect(numbers()).toEqual({ Wins: "1,128", "Win rate": "41%", Games: "2,727", "Classic wins": "27" });
     expect(screen.getAllByRole("button").map((each) => each.getAttribute("aria-label"))).toEqual(["Close"]);
   });
