@@ -19,8 +19,14 @@
  * tile lies and each finished round how it ended, so a client that joins
  * halfway draws what the others do. The design's `CLASSIC_CHAT`
  * carries one line as it is said, or the lines so far to one who joins.
+ *
+ * All Fives is played in rooms of the same kind, over the same messages. What
+ * came with it is optional, and missing means Classic; only its table has a
+ * shape of its own. A page without `fives1` drops a whole message at a value it
+ * does not know, and would show an All Fives room as Classic's, because it drops
+ * `rules`: it must be sent nothing about such a room.
  */
-import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
+import { CLASSIC_CONFIG, type Rules } from "@domino-poker/core/classic";
 import { z } from "zod";
 
 import { publicKeySchema } from "../avatarCatalog.js";
@@ -34,6 +40,9 @@ import { reactionIdSchema } from "../tableReactions.js";
 /** What a client names in HELLO `capabilities` to be sent Classic messages. */
 export const CLASSIC_CAPABILITY = "classic1";
 
+/** What a client names beside it to be sent anything about All Fives rooms too. */
+export const FIVES_CAPABILITY = "fives1";
+
 /** Every Classic message type, either way, starts with this; no other message type does. */
 export const CLASSIC_MESSAGE_PREFIX = "CLASSIC_";
 
@@ -41,6 +50,11 @@ const roomId = z.string().min(1).max(maxIdentifierLength);
 const seat = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
 /** R1: the pips of a tile's side, typed as the core types them. */
 const pip = z.literal([0, 1, 2, 3, 4, 5, 6]);
+/** Where a tile goes: Classic's line has the first two, All Fives all four. */
+const arm = z.enum(["left", "right", "up", "down"]);
+const rules = z.enum(["classic", "fives"] satisfies Rules[]);
+/** Which of the two games; missing: Classic. A game not known is refused, never taken for Classic. */
+const ofGame = { rules: rules.optional() };
 const { min, max, step } = CLASSIC_CONFIG.target;
 
 /** R11: the score a match is played to. */
@@ -57,7 +71,7 @@ export const classicClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("CLASSIC_LIST_SUBSCRIBE") }),
   z.object({ type: z.literal("CLASSIC_LIST_UNSUBSCRIBE") }),
   /** A new room, with its creator at seat 0 (05, "Gaita" 3). */
-  z.object({ type: z.literal("CLASSIC_CREATE"), target: classicTargetSchema, entryFee: classicEntryFeeSchema }),
+  z.object({ type: z.literal("CLASSIC_CREATE"), target: classicTargetSchema, entryFee: classicEntryFeeSchema, ...ofGame }),
   /** The connection watches the room named, and no longer the one it watched. */
   z.object({ type: z.literal("CLASSIC_VIEW"), ...inRoom }),
   z.object({ type: z.literal("CLASSIC_UNVIEW") }),
@@ -65,13 +79,13 @@ export const classicClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("CLASSIC_LEAVE"), ...inRoom }),
   z.object({ type: z.literal("CLASSIC_ADD_BOT"), ...inRoom, seat }),
   z.object({ type: z.literal("CLASSIC_REMOVE_BOT"), ...inRoom, seat }),
-  /** `turnId` is the turn the client saw open. */
+  /** `turnId` is the turn the client saw open. In a Classic room `up` and `down` are ends no tile fits. */
   z.object({
     type: z.literal("CLASSIC_PLAY"),
     ...inRoom,
     turnId: z.number().int().min(0),
     tile: z.object({ side1: pip, side2: pip }),
-    end: z.enum(["left", "right"])
+    end: arm
   }),
   z.object({ type: z.literal("CLASSIC_PLAY_AGAIN"), ...inRoom }),
   /** Any string is a request: whether the text will do is the chat's to answer. */
@@ -172,6 +186,7 @@ const coins = z.number().int().min(0);
 
 const roomViewFields = z.object({
   id: roomId,
+  ...ofGame,
   state: z.enum(roomStates),
   target: z.number().int(),
   entryFee: z.number().int(),
@@ -204,6 +219,7 @@ export type ClassicRoomSeat = z.infer<typeof roomSeat>;
 
 const roomSummary = z.object({
   id: roomId,
+  ...ofGame,
   owner: z.object(person),
   target: z.number().int(),
   entryFee: z.number().int(),
@@ -273,6 +289,7 @@ const tablePhase = z.discriminatedUnion("kind", [
 ]);
 
 const tableView = z.object({
+  rules: z.literal("classic").optional(),
   matchId: z.string(),
   target: z.number().int(),
   round: z.number().int(),
@@ -291,16 +308,71 @@ const tableView = z.object({
 
 export type ClassicTableView = z.infer<typeof tableView>;
 
+const roundStarted = z.object({ type: z.literal("ROUND_STARTED"), round: z.number().int(), lead: seat });
+const passed = z.object({ type: z.literal("PASSED"), seat });
+const matchEnded = z.object({ type: z.literal("MATCH_ENDED"), standings, totals });
+
 /** The engine's events, as it says them: none of them holds a hand still in play. */
 const classicEvent = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("ROUND_STARTED"), round: z.number().int(), lead: seat }),
+  roundStarted,
   z.object({ type: z.literal("PLAYED"), seat, tile, end: z.enum(["left", "right"]), source: z.enum(["player", "timeout", "opening"]) }),
-  z.object({ type: z.literal("PASSED"), seat }),
+  passed,
   z.object({ type: z.literal("ROUND_ENDED"), round: z.number().int(), result: roundResult, totals }),
-  z.object({ type: z.literal("MATCH_ENDED"), standings, totals })
+  matchEnded
 ]);
 
 export type ClassicTableEvent = z.infer<typeof classicEvent>;
+
+// ---- the same for All Fives ----
+
+/** `near` touches the arm, `far` looks outwards. `arm: null`: the round's first tile, its left number in `near`. */
+const laidTile = z.object({ arm: arm.nullable(), near: pip, far: pip, seat });
+/** The tiles in the order they were played, because the table is drawn from that order: only the first lies on no arm. */
+const laid = z
+  .array(laidTile)
+  .readonly()
+  .refine((tiles) => tiles.every((one, index) => (one.arm === null) === (index === 0)));
+
+/** `gain`: what the winner got for the hands. `target`: a play reached the match's target, and the hands did not count. */
+const fivesRoundResult = z.discriminatedUnion("kind", [
+  z.object({ kind: z.enum(["out", "blocked"]), winner: seat, gain: z.number().int(), hands, laid }),
+  z.object({ kind: z.literal("blockedTie"), hands, laid }),
+  z.object({ kind: z.literal("target"), winner: seat, hands, laid })
+]);
+
+/** A finished round. `gain` is for the hands alone, `points` all that each seat got in the round. */
+const fivesGain = z.discriminatedUnion("kind", [
+  z.object({ round: z.number().int(), kind: z.enum(["out", "blocked"]), seat, gain: z.number().int(), points: totals }),
+  z.object({ round: z.number().int(), kind: z.literal("blockedTie"), seat: z.null(), gain: z.literal(0), points: totals }),
+  z.object({ round: z.number().int(), kind: z.literal("target"), seat, gain: z.literal(0), points: totals })
+]);
+
+const fivesTableView = tableView.extend({
+  rules: z.literal("fives"),
+  /** The turn at which each seat's total last grew: on equal totals the one who got there first is higher. */
+  scoredAt: totals,
+  gains: z.array(fivesGain).readonly(),
+  phase: z.discriminatedUnion("kind", [
+    playingPhase.omit({ line: true }).extend({ laid }),
+    z.object({ kind: z.literal("roundOver"), result: fivesRoundResult, nextLead: seat }),
+    z.object({ kind: z.literal("matchOver"), result: fivesRoundResult, standings })
+  ])
+});
+
+export type FivesTableView = z.infer<typeof fivesTableView>;
+
+const fivesEvent = z.discriminatedUnion("type", [
+  roundStarted,
+  /** `sum`: the open ends added up after the play; `points`: what the player got for it. */
+  z.object({ type: z.literal("PLAYED"), seat, tile, end: arm, source: z.enum(["player", "timeout"]), sum: z.number().int(), points: z.number().int() }),
+  passed,
+  z.object({ type: z.literal("ROUND_ENDED"), round: z.number().int(), result: fivesRoundResult, totals }),
+  matchEnded
+]);
+
+export type FivesTableEvent = z.infer<typeof fivesEvent>;
+
+// ---- every message ----
 
 /**
  * A line of the room's chat. The author is named as the room shows them, with their seat or `null` for one who only
@@ -315,21 +387,32 @@ const chatLine = z.object({
 
 export type ClassicChatLine = z.infer<typeof chatLine>;
 
-/** `you`: the receiver's seat, whose hand the table shows; `null` for a spectator. */
-const atTable = { roomId, serverNow: z.number(), you: seat.nullable(), table: tableView };
+/**
+ * `CLASSIC_STATE`: the table as it is now, to its seated and its viewers. `CLASSIC_EVENT`: what just happened at
+ * the table, in order, and the table after it. `you`: the receiver's seat, whose hand the table shows; `null` for
+ * a spectator.
+ */
+const tableMessages = <Table extends z.ZodType, Event extends z.ZodType>(table: Table, event: Event) => {
+  const atTable = { roomId, serverNow: z.number(), you: seat.nullable(), table };
+  return [
+    z.object({ type: z.literal("CLASSIC_STATE"), ...atTable }),
+    z.object({ type: z.literal("CLASSIC_EVENT"), ...atTable, events: z.array(event).readonly() })
+  ] as const;
+};
 
-export const classicServerMessageSchema = z.discriminatedUnion("type", [
-  /** The whole list, to a connection that subscribed: rooms with a free seat first, newest first. */
-  z.object({ type: z.literal("CLASSIC_ROOMS"), serverNow: z.number(), rooms: z.array(roomSummary).readonly() }),
+const classicMessage = z.discriminatedUnion("type", [
+  /**
+   * The whole list, to a connection that subscribed: rooms with a free seat first, newest first. `games`: what a
+   * room may be opened for; an older server does not say, and would open a Classic room whatever `rules` it is sent.
+   * A game not known here does not cost the list.
+   */
+  z.object({ type: z.literal("CLASSIC_ROOMS"), serverNow: z.number(), rooms: z.array(roomSummary).readonly(), games: z.array(rules).readonly().optional().catch(undefined) }),
   /** A room as it is now, to its seated and its viewers. `you`: the receiver's seat, if they hold one. */
   z.object({ type: z.literal("CLASSIC_ROOM"), serverNow: z.number(), room: roomView, you: seat.nullable() }),
   /** `gameOver`: nobody closed the room, its last game is over and its result was shown; `reason` is then only for a page that does not know the field. */
   z.object({ type: z.literal("CLASSIC_ROOM_CLOSED"), roomId, reason: z.enum(classicCloseReasons), gameOver: z.literal(true).optional() }),
   z.object({ type: z.literal("CLASSIC_ERROR"), code: refusalCode, roomId: roomId.optional() }),
-  /** The table as it is now, to its seated and its viewers. */
-  z.object({ type: z.literal("CLASSIC_STATE"), ...atTable }),
-  /** What just happened at the table, in order, and the table after it. */
-  z.object({ type: z.literal("CLASSIC_EVENT"), ...atTable, events: z.array(classicEvent).readonly() }),
+  ...tableMessages(tableView, classicEvent),
   /** One new line, or the lines so far to a connection that joins the room. */
   z.object({ type: z.literal("CLASSIC_CHAT"), roomId, messages: z.array(chatLine).readonly() }),
   /** A player reacted, told to everyone in the room, the sender too. It is of the moment: no table shows it, and whoever joins later is not told of it. */
@@ -337,5 +420,8 @@ export const classicServerMessageSchema = z.discriminatedUnion("type", [
   /** A gift was given, told to everyone in the room, the sender too. It is no event of the table: the room's view shows it until the round ends. */
   z.object({ type: z.literal("CLASSIC_GIFT"), roomId, ...tableGift })
 ]);
+
+/** A table is one game's as a whole, with that game's events: the two are told apart by the table's `rules`. */
+export const classicServerMessageSchema = z.union([classicMessage, z.discriminatedUnion("type", tableMessages(fivesTableView, fivesEvent))]);
 
 export type ClassicServerMessage = z.infer<typeof classicServerMessageSchema>;

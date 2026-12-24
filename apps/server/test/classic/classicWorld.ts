@@ -47,7 +47,7 @@ type RoomMessage = Extract<Message, { readonly type: "CLASSIC_ROOM" }>;
 type ListMessage = Extract<Message, { readonly type: "CLASSIC_ROOMS" }>;
 type ErrorMessage = Extract<Message, { readonly type: "CLASSIC_ERROR" }>;
 type ClosedMessage = Extract<Message, { readonly type: "CLASSIC_ROOM_CLOSED" }>;
-type TableMessage = Extract<Message, { readonly type: "CLASSIC_STATE" | "CLASSIC_EVENT" }>;
+type TableMessage = Extract<Message, { readonly type: "CLASSIC_STATE" | "CLASSIC_EVENT"; readonly table: classic.ClassicTableView }>;
 type ChatMessage = Extract<Message, { readonly type: "CLASSIC_CHAT" }>;
 
 /** A ledger in memory with the real one's rule: one movement per key. Debits can be held, as while the database is slow. */

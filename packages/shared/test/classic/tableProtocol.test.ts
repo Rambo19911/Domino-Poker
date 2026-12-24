@@ -40,7 +40,8 @@ const parse = (message: unknown) => classicServerMessageSchema.parse(message);
 
 describe("the Classic protocol: the match at the table", () => {
   it("adds the table's five messages after the room's", () => {
-    const serverTypes = classicServerMessageSchema.options.map((option) => option.shape.type.value);
+    const [classicMessages] = classicServerMessageSchema.options;
+    const serverTypes = classicMessages.options.map((option) => option.shape.type.value);
     expect(serverTypes).toEqual(["CLASSIC_ROOMS", "CLASSIC_ROOM", "CLASSIC_ROOM_CLOSED", "CLASSIC_ERROR", "CLASSIC_STATE", "CLASSIC_EVENT", "CLASSIC_CHAT", "CLASSIC_REACTION", "CLASSIC_GIFT"]);
   });
 
@@ -81,7 +82,7 @@ describe("the Classic protocol: the match at the table", () => {
       { left: 6, right: 3 }
     ];
     const parsed = parse(stateOf({ tiles, first: 1 }));
-    expect(parsed.type === "CLASSIC_STATE" && parsed.table.phase.kind === "playing" && parsed.table.phase.line).toEqual({ tiles, first: 1 });
+    expect(parsed.type === "CLASSIC_STATE" && parsed.table.rules !== "fives" && parsed.table.phase.kind === "playing" && parsed.table.phase.line).toEqual({ tiles, first: 1 });
 
     const refused = (line: unknown): boolean => !classicServerMessageSchema.safeParse(stateOf(line)).success;
     expect(refused({ tiles })).toBe(true);
@@ -100,7 +101,7 @@ describe("the Classic protocol: the match at the table", () => {
     const stateOf = (tiles: unknown) => ({ type: "CLASSIC_STATE", roomId: "r", serverNow: 1, you: 0, table: { ...table, phase: { ...table.phase, line: { tiles, first: 0 } } } });
     const linePlayed = (message: unknown) => {
       const parsed = parse(message);
-      return parsed.type === "CLASSIC_STATE" && parsed.table.phase.kind === "playing" && parsed.table.phase.line.tiles;
+      return parsed.type === "CLASSIC_STATE" && parsed.table.rules !== "fives" && parsed.table.phase.kind === "playing" && parsed.table.phase.line.tiles;
     };
     const mixed = [{ left: 6, right: 6, seat: 3 }, { left: 6, right: 2 }];
     expect(linePlayed(stateOf(mixed))).toEqual(mixed);

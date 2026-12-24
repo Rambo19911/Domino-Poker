@@ -117,6 +117,19 @@ export function stateFrame(table: TableView = playingTable(), you: Seat | null =
   return { type: "CLASSIC_STATE", roomId, serverNow, you, table };
 }
 
+/** The table of an All Fives match on its first turn, and the play that led to it. */
+export function fivesFrames(roomId = ROOM): readonly Frame[] {
+  const { rules: _rules, phase, ...rest } = playingTable();
+  if (phase.kind !== "playing") throw new Error("the round is not in play");
+  const { line: _line, ...open } = phase;
+  const table: classic.FivesTableView = { ...rest, rules: "fives", scoredAt: [0, 0, 0, 1], gains: [], phase: { ...open, laid: [{ arm: null, near: 5, far: 5, seat: 3 }] } };
+  const at = { roomId, serverNow: 10_000, you: 0, table } as const;
+  return [
+    { type: "CLASSIC_STATE", ...at },
+    { type: "CLASSIC_EVENT", ...at, events: [{ type: "PLAYED", seat: 3, tile: { side1: 5, side2: 5 }, end: "left", source: "player", sum: 10, points: 10 }] }
+  ];
+}
+
 export function eventFrame(events: readonly classic.ClassicTableEvent[], table: TableView = playingTable(), you: Seat | null = 0, serverNow = 10_000, roomId = ROOM): Frame {
   return { type: "CLASSIC_EVENT", roomId, serverNow, you, table, events };
 }

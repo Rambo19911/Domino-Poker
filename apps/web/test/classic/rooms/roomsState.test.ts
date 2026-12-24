@@ -11,6 +11,7 @@ import {
   eventFrame,
   gameOverFrame,
   free,
+  fivesFrames,
   human,
   listFrame,
   matchOverTable,
@@ -202,6 +203,12 @@ describe("the table of the room", () => {
     expect(state.room?.table?.view.turnId).toBe(5);
     expect(state.room?.table?.offset).toBe(10_000);
     expect(run(frame(stateFrame())).room).toBeNull();
+  });
+
+  it("drops a table of All Fives, which it can not draw, and keeps what it held", () => {
+    for (const held of [seated(), from(seated(), frame(stateFrame()))]) {
+      for (const message of fivesFrames()) expect(from(held, frame(message))).toBe(held);
+    }
   });
 
   it("shows each pass of a move in turn, from when the server sent it", () => {

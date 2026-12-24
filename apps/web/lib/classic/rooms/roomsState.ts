@@ -178,7 +178,7 @@ function onFrame(state: RoomsState, message: classic.ClassicServerMessage, now: 
     case "CLASSIC_CHAT":
       return inRoom(state, message.roomId, (room) => ({ ...room, chat: merged(room.chat, message.messages) }));
     default:
-      return inRoom(state, message.roomId, (room) => onTable(room, message, now));
+      return isClassicTable(message) ? inRoom(state, message.roomId, (room) => onTable(room, message, now)) : state;
   }
 }
 
@@ -249,7 +249,11 @@ function roomAfterError(room: HeldRoom | null, code: classic.ClassicErrorCode, r
   return MOVE_REFUSALS.has(code) ? { ...room, moving: null, picked: null } : room;
 }
 
-type TableFrame = Extract<classic.ClassicServerMessage, { type: "CLASSIC_STATE" | "CLASSIC_EVENT" }>;
+type AnyTableFrame = Extract<classic.ClassicServerMessage, { type: "CLASSIC_STATE" | "CLASSIC_EVENT" }>;
+type TableFrame = Extract<AnyTableFrame, { table: TableView }>;
+
+/** The screen draws Classic's line only: a table of All Fives is dropped, not shown as something it is not. */
+const isClassicTable = (message: AnyTableFrame): message is TableFrame => message.table.rules !== "fives";
 
 function onTable(room: HeldRoom, message: TableFrame, now: number): HeldRoom {
   const before = sameMatch(room.table, message.table.matchId);
