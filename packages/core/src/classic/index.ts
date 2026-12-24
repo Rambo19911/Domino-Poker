@@ -1,6 +1,7 @@
 export * from "./applyClassicCommand";
 export * from "./bot";
 export * from "./config";
+export * from "./record";
 export * from "./replay";
 export * from "./rules";
 export * from "./seats";
