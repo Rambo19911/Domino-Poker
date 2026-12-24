@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { replay, type Deal, type Pockets } from "../../src/pyramid";
+import { replay, type Pockets } from "../../src/pyramid";
 import golden from "./golden.json";
-
-/** The golden file names a tile by its two sides, "2-5". */
-function dealOf(keys: readonly string[]): Deal {
-  return keys.map((key) => ({ side1: Number(key[0]), side2: Number(key[2]) }));
-}
+import { dealOf } from "./helpers";
 
 describe("replay", () => {
   it.each(golden.replays)("$name", ({ deal, pockets, moves, expect: expected }) => {

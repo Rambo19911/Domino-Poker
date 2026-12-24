@@ -1,23 +1,10 @@
-import { tileTotalValue } from "../dominoTile";
 import { COVERS, POSITIONS } from "./layout";
 import { parseMove } from "./moves";
+import { goesAlone, pairError } from "./rules";
 import type { Deal, Move, MoveError, Pockets, Position, PyramidPosition, Replay, Status } from "./types";
 
 /** What the moves change; the rest of a position follows from it. */
 type Table = Pick<PyramidPosition, "left" | "slots" | "parks">;
-
-function pipsAt(deal: Deal, at: Position): number {
-  const tile = deal[at];
-  if (tile === undefined) {
-    throw new Error(`The deal has no tile at position ${at}.`);
-  }
-  return tileTotalValue(tile);
-}
-
-/** 0-0 and 6-6: they leave by themselves, never in a pair and never through a pocket. */
-function goesAlone(deal: Deal, at: Position): boolean {
-  return [0, 12].includes(pipsAt(deal, at));
-}
 
 function isFree(left: readonly Position[], at: Position): boolean {
   return left.includes(at) && !COVERS[at]?.some((above) => left.includes(above));
@@ -36,13 +23,6 @@ function reachError(table: Table, at: Position): MoveError | null {
     return null;
   }
   return table.left.includes(at) ? "covered" : "not_here";
-}
-
-function pairError(deal: Deal, at: Position, other: Position): MoveError | null {
-  if (goesAlone(deal, at) || goesAlone(deal, other)) {
-    return "goes_alone";
-  }
-  return pipsAt(deal, at) + pipsAt(deal, other) === 12 ? null : "not_twelve";
 }
 
 function parkError(deal: Deal, table: Table, at: Position): MoveError | null {
