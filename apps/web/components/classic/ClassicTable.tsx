@@ -4,7 +4,6 @@ import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { End, Seat, Tile } from "@domino-poker/core/classic";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
-import { layoutLine } from "../../lib/classic/layoutLine";
 import { classicBotLooks, PLAIN_BOTS } from "../../lib/seatLooks";
 import { landedScene, namesOf, type Place, type TableScene } from "../../lib/classic/scene";
 import { type SpAction, type SpMatch } from "../../lib/classic/spMatch";
@@ -15,6 +14,7 @@ import type { ClassicTexts } from "../../lib/classic/texts";
 import type { TutorialPlayer } from "../../lib/classic/tutorial/experience";
 import { tutorialUsed } from "../../lib/classic/tutorial/firstMatch";
 import { useTutorial, type TableTutorial } from "../../lib/classic/tutorial/useTutorial";
+import { isFives, type FivesScene } from "../../lib/fives/scene";
 import { classicMoment } from "../../lib/audio/tableMoment";
 import { useCueSounds } from "../../lib/audio/useTableSounds";
 import { classicPlay } from "../../lib/slam/tablePlay";
@@ -36,6 +36,7 @@ import { SlamEffect } from "../SlamEffect";
 import { ClassicHand, ClassicVerdict, HandBacks, TurnPill } from "./ClassicMySeat";
 import { ClassicLine } from "./ClassicLine";
 import { ClassicPanel } from "./ClassicPanel";
+import { FivesLine } from "./FivesLine";
 import { CLASSIC_EMBLEM_SRC } from "../../lib/classic/brand";
 import { box, OpenTiles, OtherSeat, Profile, seatChip, type Person } from "./ClassicSeats";
 import { LazyClassicTutorial } from "./tutorial/LazyClassicTutorial";
@@ -45,12 +46,12 @@ export { CLASSIC_EMBLEM_SRC };
 
 const STAGE = { width: DESKTOP.width, height: DESKTOP.height };
 
-/** The window, and where everything sits at the table in it: the stage on a computer, the phone table on a phone. */
-export function useTablePlaces(): { readonly viewport: TableViewport; readonly at: TablePlaces } {
+/** The window, and where everything sits at the table in it: the stage on a computer (`desktop`: a game's own places there), the phone table on a phone. */
+export function useTablePlaces(desktop: TablePlaces = DESKTOP): { readonly viewport: TableViewport; readonly at: TablePlaces } {
   const viewport = useTableViewport();
   const at: TablePlaces = useMemo(
-    () => (viewport.phone ? phonePlaces(viewport.width, viewport.height) : DESKTOP),
-    [viewport.phone, viewport.width, viewport.height]
+    () => (viewport.phone ? phonePlaces(viewport.width, viewport.height) : desktop),
+    [viewport.phone, viewport.width, viewport.height, desktop]
   );
   return { viewport, at };
 }
@@ -237,7 +238,7 @@ export function TableContent({
   onEnd,
   onNext
 }: {
-  readonly scene: TableScene;
+  readonly scene: TableScene | FivesScene;
   readonly at: TablePlaces;
   readonly t: ClassicTexts;
   readonly locale: Locale;
@@ -250,7 +251,6 @@ export function TableContent({
   readonly onNext: () => void;
 }) {
   const { view, verdict, hand, seats, lightning } = scene;
-  const layout = useMemo(() => layoutLine(view.line, view.first, at.line), [view.line, view.first, at.line]);
   const who: SeatNames = { names: namesOf(scene), self: scene.self };
   const chip = (seat: 0 | 1 | 2 | 3) =>
     seatChip({ seat, passing: view.passing === seat, verdict, seconds: scene.clock?.seat === seat ? scene.clock.seconds : null, t });
@@ -258,9 +258,7 @@ export function TableContent({
   return (
     <>
       <EmblemPicture className="classicEmblem" emblem={emblem} style={box(at.emblem)} />
-      {/* The drawn tiles say nothing to a screen reader: what can be played on the line is told here. */}
-      <p className="srOnly">{endsWords(view, t)}</p>
-      <ClassicLine layout={layout} seats={seats} last={view.last} choosing={hand.picked !== null} onEnd={onEnd} t={t} />
+      <Line scene={scene} at={at} onEnd={onEnd} t={t} />
       {([1, 2, 3] as const).map((seat) => (
         <OtherSeat
           key={seat}
@@ -278,11 +276,7 @@ export function TableContent({
       ))}
       <Profile look={seats[0]} at={0} place={at.me} phone={phone} active={view.turn === 0} chip={chip(0)} count={null} />
       {verdict === null ? (
-        typeof bottom === "number" ? (
-          <HandBacks count={bottom} opened={openTilesOf(lightning, 0)} person={seats[0].person} places={at} phone={phone} locale={locale} />
-        ) : (
-          <ClassicHand hand={bottom} places={at} playable={hand.playable} myTurn={hand.myTurn} picked={hand.picked} lightning={lightning} look={seats[0].person.loadout} onTap={onTap} t={t} locale={locale} />
-        )
+        <BottomHand scene={scene} at={at} t={t} locale={locale} phone={phone} onTap={onTap} />
       ) : (
         <>
           {typeof bottom === "number" ? null : <OpenTiles hand={bottom} stack={at.myOpen} look={seats[0].person.loadout} />}
@@ -298,20 +292,69 @@ export function TableContent({
         </>
       )}
       {hand.myTurn ? <TurnPill places={at} choosing={hand.picked !== null} t={t} /> : null}
-      <ClassicPanel scene={scene} places={at} t={t} />
-      <LightningNews labels={{ localeCode: locale }} revealed={lightning.revealed} nameOf={(seat) => (scene.self && seat === 0 ? null : (who.names[seat] ?? null))} />
+      <Panel scene={scene} at={at} t={t} />
+      <LightningNews labels={{ localeCode: locale }} revealed={lightning.revealed} nameOf={(seat) => otherName(who, seat)} />
       {at.roundNo === null ? null : (
         <div className="classicRoundNo" style={box(at.roundNo)} aria-hidden="true">
           {scene.round}
         </div>
       )}
-      {tutorial === null ? null : (
-        // Announced politely. The region is on the table before the hints' own code has come, so the first hint is new to it.
-        <div className="classicTutorial" aria-live="polite">
-          <LazyClassicTutorial tutorial={tutorial} scene={scene} at={at} locale={locale} />
-        </div>
-      )}
+      <Hints tutorial={tutorial} scene={scene} at={at} locale={locale} />
     </>
+  );
+}
+
+/** The tiles on the table: each game lays its own way. */
+function Line({ scene, at, onEnd, t }: { readonly scene: TableScene | FivesScene; readonly at: TablePlaces; readonly onEnd: (end: End) => void; readonly t: ClassicTexts }) {
+  if (isFives(scene)) return <FivesLine view={scene.view} box={at.line} seats={scene.seats} />;
+  return (
+    <>
+      {/* The drawn tiles say nothing to a screen reader: what can be played on the line is told here. */}
+      <p className="srOnly">{endsWords(scene.view, t)}</p>
+      <ClassicLine view={scene.view} box={at.line} seats={scene.seats} choosing={scene.hand.picked !== null} onEnd={onEnd} t={t} />
+    </>
+  );
+}
+
+/** The name of a seat that is not the player's own; `null` for that one. */
+const otherName = ({ names, self }: SeatNames, seat: number): string | null => (self && seat === 0 ? null : (names[seat] ?? null));
+
+/** The hand at the bottom while the round goes on: the player's own, or the backs of a seat one watches. */
+function BottomHand({
+  scene: {
+    view: {
+      hands: [bottom]
+    },
+    seats: [{ person }],
+    hand,
+    lightning
+  },
+  at,
+  t,
+  locale,
+  phone,
+  onTap
+}: Pick<Parameters<typeof TableContent>[0], "scene" | "at" | "t" | "locale" | "phone" | "onTap">) {
+  return typeof bottom === "number" ? (
+    <HandBacks count={bottom} opened={openTilesOf(lightning, 0)} person={person} places={at} phone={phone} locale={locale} />
+  ) : (
+    <ClassicHand hand={bottom} places={at} playable={hand.playable} myTurn={hand.myTurn} picked={hand.picked} lightning={lightning} look={person.loadout} onTap={onTap} t={t} locale={locale} />
+  );
+}
+
+/** Classic's side panel. All Fives has none yet. */
+function Panel({ scene, at, t }: { readonly scene: TableScene | FivesScene; readonly at: TablePlaces; readonly t: ClassicTexts }) {
+  return isFives(scene) ? null : <ClassicPanel scene={scene} places={at} t={t} />;
+}
+
+/** The hint of the moment in a player's first match of Classic. */
+function Hints({ tutorial, scene, at, locale }: { readonly tutorial: TableTutorial | null; readonly scene: TableScene | FivesScene; readonly at: TablePlaces; readonly locale: Locale }) {
+  if (tutorial === null || isFives(scene)) return null;
+  return (
+    // Announced politely. The region is on the table before the hints' own code has come, so the first hint is new to it.
+    <div className="classicTutorial" aria-live="polite">
+      <LazyClassicTutorial tutorial={tutorial} scene={scene} at={at} locale={locale} />
+    </div>
   );
 }
 

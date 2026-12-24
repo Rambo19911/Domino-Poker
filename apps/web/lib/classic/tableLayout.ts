@@ -140,6 +140,16 @@ export const DESKTOP: TablePlaces = {
 };
 
 /**
+ * All Fives on a computer: Classic's places but two. The pill stands higher, so that a picked
+ * first tile of seven does not rise into it; a hint stands lower, under the points below the hand.
+ */
+export const FIVES_DESKTOP: TablePlaces = {
+  ...DESKTOP,
+  pill: { ...DESKTOP.pill, y: 763 },
+  hint: { ...DESKTOP.hint, play: { ...DESKTOP_HINT, y: 1014, h: 64 } }
+};
+
+/**
  * Phones: the prototype's phone table at 390×844 times `k`. As `k` is never more than
  * width / 390, the hand (7 × 46 + 6 × 6 = 358) and the emblem (250, under the line's
  * 348 rows) fit as they do on the prototype's phone.

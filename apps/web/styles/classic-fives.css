@@ -1,0 +1,29 @@
+/* What All Fives adds to Classic Domino's table (classic-table.css). Lengths are the
+   stage's units, on a phone pixels. */
+
+/* What an open end counts, on the place where the next tile goes. */
+.fivesEnd {
+  position: absolute;
+  color: var(--primary);
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 1px 3px rgb(var(--shadow-rgb) / 0.9);
+  transform: translate(-50%, -50%);
+  transition:
+    left 0.5s var(--ease-standard),
+    top 0.5s var(--ease-standard);
+}
+
+/* An open arm of the spinner with no tile yet: a place, but nothing to count. */
+.fivesEnd.bare {
+  width: 0.34em;
+  height: 0.34em;
+  border: 2px solid rgb(var(--primary-rgb) / 0.6);
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fivesEnd {
+    transition: none;
+  }
+}

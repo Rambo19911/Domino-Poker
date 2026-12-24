@@ -18,7 +18,19 @@ export type Four<T> = readonly [T, T, T, T];
 /** A seat's tiles as the table shows them: face up, or only how many, face down. */
 export type ShownHand = Hand | number;
 
-export interface TableView {
+/** What a table shows round its tiles, whichever game lies on it. */
+export interface SeatsView {
+  readonly hands: Four<ShownHand>;
+  /** Every hand face up: the round is over and its result is shown. */
+  readonly open: boolean;
+  /** Whose ring is lit: the seat to play, or the seat passing. */
+  readonly turn: Seat | null;
+  /** The seat that "Pass" is shown over. */
+  readonly passing: Seat | null;
+}
+
+/** Classic Domino's table, whose tiles are a line with two ends. */
+export interface TableView extends SeatsView {
   /** Each tile's `seat` is the table's own, as every seat here. */
   readonly line: readonly PlacedTile[];
   /** Index in `line` of the round's first tile (0 for an empty line). */
@@ -27,13 +39,6 @@ export interface TableView {
   readonly last: number | null;
   /** Index in `line` of the tile played last, the one that ended the round too; `null` where nobody here saw it go down. */
   readonly newest: number | null;
-  readonly hands: Four<ShownHand>;
-  /** Every hand face up: the round is over and its result is shown. */
-  readonly open: boolean;
-  /** Whose ring is lit: the seat to play, or the seat passing. */
-  readonly turn: Seat | null;
-  /** The seat that "Pass" is shown over. */
-  readonly passing: Seat | null;
   /** The numbers at the two open ends while the round is played; `null` before its first tile and after it. */
   readonly ends: { readonly left: Pip; readonly right: Pip } | null;
 }
@@ -133,8 +138,9 @@ export interface HandPlay {
 /** How the table moves on from a round's result: on the player's word, or by itself in `seconds`. */
 export type Onward = { readonly kind: "button" } | { readonly kind: "auto"; readonly seconds: number };
 
-export interface TableScene {
-  readonly view: TableView;
+/** Classic's table; All Fives' has a view of its own (`lib/fives/scene`). */
+export interface TableScene<View extends SeatsView = TableView> {
+  readonly view: View;
   readonly seats: Four<SeatLook>;
   /** Seat 0 is the player's own: the table says "you" for it. */
   readonly self: boolean;
