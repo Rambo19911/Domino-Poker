@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { CLASSIC_CONFIG, FIVES_CONFIG, fives, type Pip, type Tile } from "../../../src/classic";
+import { CLASSIC_CONFIG, FIVES_CONFIG, fives } from "../../../src/classic";
+import { tile } from "./fixtures";
 import golden from "./golden.json";
 
 const { lay, legalPlays, openEnds, playPoints, roundTo5, sumOf } = fives;
-
-const tile = (text: string): Tile => {
-  const [side1, side2] = text.split("-").map(Number) as [Pip, Pip];
-  return { side1, side2 };
-};
 
 /** The table after every play of a golden list. Which seat plays does not matter to these rules. */
 function tablesOf(plays: readonly (readonly (string | null)[])[]): readonly (readonly fives.LaidTile[])[] {

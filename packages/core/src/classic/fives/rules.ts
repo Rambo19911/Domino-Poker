@@ -1,7 +1,9 @@
-import type { Hand, Pip, Seat, Tile } from "../types";
+import { handPips, pipFlagsWhere, roundGain } from "../rules";
+import { SEATS } from "../seats";
+import type { Hand, Hands, PassedOn, Pip, Seat, Tile } from "../types";
 import type { Arm, FivesPlay, LaidTile, OpenEnd, OpenEnds } from "./types";
 
-const ARMS: readonly Arm[] = ["left", "right", "up", "down"];
+export const ARMS: readonly Arm[] = ["left", "right", "up", "down"];
 
 /**
  * The ends a tile can go to now. The spinner is the round's first double; its side arms open
@@ -83,4 +85,28 @@ export function playPoints(sum: number): number {
 /** For the pips left in the hands: 1 and 2 over a five go down, 3 and 4 go up. */
 export function roundTo5(pips: number): number {
   return Math.round(pips / 5) * 5;
+}
+
+/** What the winner of a round gets for the pips in the other three hands: rounded once, not hand by hand. */
+export function handPoints(hands: Hands, winner: Seat): number {
+  return roundTo5(roundGain(hands, winner));
+}
+
+/** Who holds the fewest pips. A blocked round is won only by a seat that is alone here. */
+export function lowestHands(hands: Hands): readonly Seat[] {
+  const least = Math.min(...hands.map(handPips));
+  return SEATS.filter((seat) => handPips(hands[seat]) === least);
+}
+
+/** The seat passed, so it holds none of the numbers that are open now. */
+export function rememberPass(passedOn: PassedOn, seat: Seat, laid: readonly LaidTile[]): PassedOn {
+  const open = Object.values(openEnds(laid)).map((end) => end.pip);
+  return withSeat(passedOn, seat, pipFlagsWhere((pip) => passedOn[seat][pip] || open.includes(pip)));
+}
+
+/** The same four, with a new value for one seat. */
+export function withSeat<T>(four: readonly [T, T, T, T], seat: Seat, value: T): readonly [T, T, T, T] {
+  const next: [T, T, T, T] = [...four];
+  next[seat] = value;
+  return next;
 }
