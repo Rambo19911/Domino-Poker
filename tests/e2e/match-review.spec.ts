@@ -118,8 +118,10 @@ test("a multiplayer game played at the table can be reviewed right after its end
   await result.getByRole("button", { name: "Review", exact: true }).click();
   const review = page.locator(".reviewDialog");
   await expect(review.locator(".reviewWork")).toHaveCount(0, { timeout: 60_000 });
-  // Whatever was played, it was read and gone over to its end: mistakes, or none.
-  await expect(review.locator(".reviewMoment").or(review.getByText("Clean game.")).first()).toBeVisible();
+  // Whatever was played, it was read and gone over to its end, and there is something to say of it.
+  await expect(review.locator(".reviewVerdict")).toBeVisible();
+  await review.getByRole("button", { name: /^Round 1\./u }).click();
+  await expect(review.getByRole("tab")).toHaveCount(8);
   await expect(review).not.toContainText("no longer saved");
 });
 

@@ -250,7 +250,7 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await games.locator(".reviewButton").first().click();
     const review = page.locator(".reviewDialog");
     await expect(review.locator(".reviewWork")).toHaveCount(0, { timeout: 60_000 });
-    await expect(review.locator(".reviewMoment")).toBeVisible({ timeout: 60_000 });
+    await expect(review.locator(".reviewVerdict")).toBeVisible({ timeout: 60_000 });
     await look("review", review);
     await escape(page, review);
     await profile.getByRole("tab").nth(0).click();
