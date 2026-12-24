@@ -1,6 +1,7 @@
 import { PublicPageShell } from "../../../../components/public/PublicPageShell";
 import { getAppStrings } from "../../../../lib/i18n";
 import { getMpRulesDoc } from "../../../../lib/mpRulesContent";
+import { getRulesIntro } from "../../../../lib/publicContent";
 import { getPublicChrome } from "../../../../lib/publicNav";
 import { publicMetadataOf, publicStaticParams, resolvePublicPage } from "../../../../lib/publicPage";
 import { getSpRulesSections } from "../../../../lib/rulesContent";
@@ -31,6 +32,10 @@ export default async function RulesPage({
 
   return (
     <PublicPageShell doc={doc}>
+      {getRulesIntro(locale).map((paragraph) => (
+        <p key={paragraph}>{paragraph}</p>
+      ))}
+
       <nav className="publicToc" aria-label={chrome.contentsLabel}>
         <h2>{chrome.contentsLabel}</h2>
         <ol>

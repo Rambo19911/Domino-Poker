@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 
 import { AppShell } from "../../components/AppShell";
+import { JsonLd } from "../../components/JsonLd";
 import { appStrings, defaultLocale } from "../../lib/i18n";
 import { GAME_PATH, OG_IMAGE, SITE_NAME, SITE_URL } from "../../lib/site";
+import { siteStructuredData } from "../../lib/siteStructuredData";
 
 // The game's own sharing image; `alt` šeit ir angļu, jo šīs saknes metadati
 // nāk no `appStrings[defaultLocale]`.
@@ -50,5 +52,10 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <AppShell />;
+  return (
+    <>
+      <JsonLd data={siteStructuredData()} />
+      <AppShell />
+    </>
+  );
 }

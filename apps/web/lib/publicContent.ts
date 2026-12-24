@@ -545,6 +545,26 @@ export function getHowToPlay(locale: IndexedLocale): HowToPlayContent {
   return HOW_TO_PLAY[locale];
 }
 
+/**
+ * What stands before the rules on the public rules page: which game this is. An older
+ * game has the same name (twenty tiles, poker hands), and a search engine answers with
+ * that one unless the page says it is another.
+ */
+const RULES_INTRO: Record<IndexedLocale, readonly string[]> = {
+  en: [
+    "Domino Poker is a trick-taking game for four players. Each player is dealt seven tiles from a double-six set, bids from 0 to 7 tricks, and scores by how closely the tricks taken match the bid.",
+    "It is not the older game of the same name, where two to four players hold five of twenty tiles, bet, and compare poker hands. There are no poker hands here: these are the rules of the trick-taking game you can play free in your browser on this site."
+  ],
+  lv: [
+    "Domino Poker ir stiķu spēle četriem spēlētājiem. Katrs no dubultsešinieku komplekta saņem septiņus kauliņus, sola no 0 līdz 7 stiķiem un krāj punktus pēc tā, cik precīzi paņemtie stiķi atbilst solījumam.",
+    "Tā nav senākā spēle ar tādu pašu nosaukumu, kurā diviem līdz četriem spēlētājiem ir pa pieciem no divdesmit kauliņiem, tiek izdarītas likmes un salīdzinātas pokera kombinācijas. Šeit pokera kombināciju nav: šie ir noteikumi stiķu spēlei, ko šajā vietnē vari spēlēt bez maksas pārlūkā."
+  ]
+};
+
+export function getRulesIntro(locale: IndexedLocale): readonly string[] {
+  return RULES_INTRO[locale];
+}
+
 export function getStrategy(locale: IndexedLocale): StrategyContent {
   return STRATEGY[locale];
 }

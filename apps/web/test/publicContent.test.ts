@@ -8,6 +8,7 @@ import {
   getAbout,
   getHome,
   getHowToPlay,
+  getRulesIntro,
   getScreenshots,
   getStrategy
 } from "../lib/publicContent";
@@ -26,6 +27,7 @@ function allStrings(locale: (typeof INDEXED_LOCALES)[number]): string[] {
   return [
     howTo.intro,
     howTo.fullRulesNote,
+    ...getRulesIntro(locale),
     ...howTo.steps.flatMap((step) => [step.title, step.body]),
     strategy.intro,
     strategy.disclaimer,
