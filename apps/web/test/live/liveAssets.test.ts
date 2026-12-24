@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { ARENA_EMBLEM_LOOP, bossFaceClip, bossFigureClip } from "../../lib/boss/bossArt";
 import { BOSS_MOODS } from "../../lib/boss/bossMoods";
 import { BOSSES } from "../../lib/boss/bosses";
-import { sageLoopPath } from "../../lib/store/shopArt";
+import { artPath, sageLoopPath } from "../../lib/store/shopArt";
+import { SHOP_ITEMS } from "../../lib/store/shopTabs";
 
 /** The moving pictures, by the addresses the screens ask for, with the most each may weigh in KB. */
 const EXPECTED = new Map<string, number>([
@@ -40,4 +41,11 @@ describe("the moving pictures", () => {
     expect(weights.filter(({ KB, maxKB }) => KB > maxKB)).toEqual([]);
     expect(weights.reduce((sum, { KB }) => sum + KB, 0)).toBeLessThan(5 * 1024);
   });
+});
+
+it("The Sage's pictures, still and moving, are called as the store calls the levels", () => {
+  for (const { id, name } of SHOP_ITEMS.filter((item) => item.kind === "bot_assistant")) {
+    const file = name.toLowerCase().replaceAll(" ", "-");
+    expect([artPath(id), sageLoopPath(id)]).toEqual([`/assets/shop/sage/${file}.webp`, `/assets/live/sage/${file}.avif`]);
+  }
 });

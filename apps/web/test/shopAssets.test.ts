@@ -145,11 +145,11 @@ const FILES: readonly ShopFile[] = [
   { file: "trophy/win-streak.webp", maxKB: 40, size: [384, 384], alpha: true },
   { file: "trophy/high-roller.webp", maxKB: 40, size: [384, 384], alpha: true },
   { file: "trophy/winter-crown.webp", maxKB: 40, size: [384, 384], alpha: true },
-  { file: "sage/1.webp", maxKB: 90, size: [600, 800], alpha: false },
-  { file: "sage/2.webp", maxKB: 90, size: [600, 800], alpha: false },
-  { file: "sage/3.webp", maxKB: 90, size: [600, 800], alpha: false },
-  { file: "sage/4.webp", maxKB: 90, size: [600, 800], alpha: false },
-  { file: "sage/5.webp", maxKB: 90, size: [600, 800], alpha: false },
+  { file: "sage/apprentice.webp", maxKB: 90, size: [600, 800], alpha: false },
+  { file: "sage/tactician.webp", maxKB: 90, size: [600, 800], alpha: false },
+  { file: "sage/the-sage.webp", maxKB: 90, size: [600, 800], alpha: false },
+  { file: "sage/match-analyst.webp", maxKB: 90, size: [600, 800], alpha: false },
+  { file: "sage/grandmaster-lab.webp", maxKB: 90, size: [600, 800], alpha: false },
   { file: "boss/architect.webp", maxKB: 90, size: [600, 800], alpha: false },
   { file: "boss/architect-face.webp", maxKB: 20, size: [256, 256], alpha: false },
   { file: "boss/warden.webp", maxKB: 90, size: [600, 800], alpha: false },
@@ -321,7 +321,7 @@ describe("shop art", () => {
     ["back.amber-oak", "/assets/shop/back/amber-oak.svg"],
     ["frame.clockwork", "/assets/shop/frame/clockwork.webp"],
     ["mat.jade", "/assets/shop/material/jade.webp"],
-    ["bot.sage.3", "/assets/shop/sage/3.webp"],
+    ["bot.sage.3", "/assets/shop/sage/the-sage.webp"],
     ["slam.gold-sparks", "/assets/shop/slam/gold-sparks.webp"],
     ["boss.warden", "/assets/shop/boss/warden.webp"],
     ["reward.back.master-vault", "/assets/shop/back/master-vault.svg"],
@@ -330,9 +330,9 @@ describe("shop art", () => {
     expect(artPath(id)).toBe(path);
   });
 
-  it("reaches every gift, trophy, ticket, boss and Sage picture by its id", () => {
+  it("reaches every gift, trophy, ticket and boss picture by its id", () => {
     const prefixes: Readonly<Record<string, string>> = {
-      gift: "gift", trophy: "trophy", ticket: "ticket", boss: "boss", sage: "bot.sage"
+      gift: "gift", trophy: "trophy", ticket: "ticket", boss: "boss"
     };
     const unreachable = FILES.filter(({ file }) => {
       const [folder, name] = file.replace(/\.webp$/, "").split("/") as [string, string];

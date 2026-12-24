@@ -205,7 +205,7 @@ describe("the store today", () => {
       "Match AnalystLocked2,500,000",
       "Grandmaster LabLocked3,500,000"
     ]);
-    expect(card("Apprentice").querySelector("img")?.getAttribute("src")).toBe("/assets/shop/sage/1.webp");
+    expect(card("Apprentice").querySelector("img")?.getAttribute("src")).toBe("/assets/shop/sage/apprentice.webp");
     expect(within(panel()).getByRole("heading").textContent).toBe("Apprentice");
   });
 
@@ -249,7 +249,7 @@ describe("the store today", () => {
       "Your bids, your win rate week by week, and your results against every bot."
     ]);
     expect(offer()).toEqual({ lines: ["Buy Match Analyst first"], buttons: ["Locked (off)"] });
-    expect(panel().querySelector(".shopPreviewArt")?.getAttribute("src")).toBe("/assets/shop/sage/5.webp");
+    expect(panel().querySelector(".shopPreviewArt")?.getAttribute("src")).toBe("/assets/shop/sage/grandmaster-lab.webp");
     expect(panel().querySelector(".shopPreviewPlayer")).toBeNull();
   });
 

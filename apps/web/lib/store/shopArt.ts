@@ -103,16 +103,25 @@ const PICTURES: readonly { idPrefix: string; folder: string; names: readonly str
     "high-roller", "winter-crown"
   ] },
   { idPrefix: "boss", folder: "boss", names: ["architect", "warden", "raider"] },
-  { idPrefix: "ticket", folder: "ticket", names: ["silver", "obsidian"] },
-  { idPrefix: "bot.sage", folder: "sage", names: ["1", "2", "3", "4", "5"] }
+  { idPrefix: "ticket", folder: "ticket", names: ["silver", "obsidian"] }
 ];
+
+/** The Sage's levels have numbers for ids; their pictures, still and moving, are called as the store calls the levels. */
+const SAGE_PICTURES: ReadonlyMap<string, string> = new Map([
+  ["bot.sage.1", "apprentice"],
+  ["bot.sage.2", "tactician"],
+  ["bot.sage.3", "the-sage"],
+  ["bot.sage.4", "match-analyst"],
+  ["bot.sage.5", "grandmaster-lab"]
+]);
 
 const ART_PATHS: ReadonlyMap<string, string> = new Map([
   ...[...BACK_COLORS.keys()].map((id) => [id, `${ROOT}/${id.replace(".", "/")}.svg`] as const),
   ...[...FRAMES.keys()].map((id) => [id, `${ROOT}/${id.replace(".", "/")}.webp`] as const),
   ...PICTURES.flatMap(({ idPrefix, folder, names }) =>
     names.map((name) => [`${idPrefix}.${name}`, `${ROOT}/${folder}/${name}.webp`] as const)
-  )
+  ),
+  ...[...SAGE_PICTURES].map(([id, name]) => [id, `${ROOT}/sage/${name}.webp`] as const)
 ]);
 
 /** A reward uses the same picture as an item of its kind: `reward.back.x` is drawn as `back.x`. */
@@ -126,7 +135,7 @@ export function artPath(id: string): string | undefined {
 }
 
 /** A level of The Sage, moving; its still picture is `artPath`. */
-export const sageLoopPath = (id: string): string => `/assets/live/sage/${id.slice("bot.sage.".length)}.avif`;
+export const sageLoopPath = (id: string): string => `/assets/live/sage/${SAGE_PICTURES.get(id)}.avif`;
 
 /** The pictures of every item whose id begins so: `boss` for `boss.*`. */
 export function artPathsOf(idPrefix: string): readonly string[] {
