@@ -29,7 +29,7 @@ function record(rated: boolean): MatchRecord {
   };
 }
 
-async function begin(book: Book, matchId: string, game: Pick<MatchBegin, "rules"> = {}): Promise<void> {
+async function begin(book: Book, matchId: string, game: Pick<MatchBegin, "rules"> = { rules: "classic" }): Promise<void> {
   await book.money.begin({ matchId, roomId: ROOM, seed: "s", target: 50, fee: 0, pot: 0, entryIds: [], ...game });
 }
 

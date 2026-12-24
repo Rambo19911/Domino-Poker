@@ -132,7 +132,7 @@ describeIfPostgres("Classic leaderboard and statistics (PostgreSQL)", () => {
     for (const id of ["ann", "ben", "cid", "dan"]) await seed(book, id, { ratedGames: MIN - 1, ratedWins: 0 });
     expect(await book.store.leaderboard(10, "classic")).toEqual([]);
     const matchId = "room:m1";
-    await book.money.begin({ matchId, roomId: "room", seed: "s", target: 50, fee: 0, pot: 0, entryIds: [] });
+    await book.money.begin({ matchId, roomId: "room", rules: "classic", seed: "s", target: 50, fee: 0, pot: 0, entryIds: [] });
     book.now = 77_000;
 
     await book.money.settle({ matchId, paid: [], forfeited: [], payouts: [], burned: 0, record: ratedRecord() });

@@ -1,4 +1,4 @@
-import { CLASSIC_CONFIG, legalPlays, type End, type Rules, type Tile } from "@domino-poker/core/classic";
+import { CLASSIC_CONFIG, fives, legalPlays, type Rules, type Tile } from "@domino-poker/core/classic";
 import { classic, type GiftId, type PublicLoadout, type SeatGift, type ServerEvent } from "@domino-poker/shared";
 import { expect } from "vitest";
 
@@ -48,6 +48,7 @@ type ListMessage = Extract<Message, { readonly type: "CLASSIC_ROOMS" }>;
 type ErrorMessage = Extract<Message, { readonly type: "CLASSIC_ERROR" }>;
 type ClosedMessage = Extract<Message, { readonly type: "CLASSIC_ROOM_CLOSED" }>;
 type TableMessage = Extract<Message, { readonly type: "CLASSIC_STATE" | "CLASSIC_EVENT"; readonly table: classic.ClassicTableView }>;
+type FivesTableMessage = Extract<Message, { readonly type: "CLASSIC_STATE" | "CLASSIC_EVENT"; readonly table: classic.FivesTableView }>;
 type ChatMessage = Extract<Message, { readonly type: "CLASSIC_CHAT" }>;
 
 /** A ledger in memory with the real one's rule: one movement per key. Debits can be held, as while the database is slow. */
@@ -170,16 +171,16 @@ export class ScriptedMatches implements ClassicMatches {
 export interface ClientMove {
   readonly turnId: number;
   readonly tile: Tile;
-  readonly end: End;
+  readonly end: fives.Arm;
 }
 
-/** What a client that plays does: on its own turn, the first tile that fits, as its own table shows it. */
+/** What a client that plays does, in either game: on its own turn, the first tile that fits, as its own table shows it. */
 export function firstLegal(client: Client): ClientMove | undefined {
-  const frame = client.table();
+  const frame = client.eitherTable();
   if (frame === undefined || frame.you === null) return undefined;
   const { phase, turnId } = frame.table;
   if (phase.kind !== "playing" || phase.turn !== frame.you || phase.hand === undefined) return undefined;
-  const [play] = legalPlays(phase.hand, phase.line);
+  const [play] = "laid" in phase ? fives.legalPlays(phase.hand, phase.laid) : legalPlays(phase.hand, phase.line);
   return play === undefined ? undefined : { turnId, tile: play.tile, end: play.end };
 }
 
@@ -235,7 +236,7 @@ export class Client implements GatewayConnection {
     this.say({ type: "CLASSIC_VIEW", roomId });
   }
 
-  play(roomId: string, turnId: number, tile: Tile, end: End): void {
+  play(roomId: string, turnId: number, tile: Tile, end: fives.Arm): void {
     this.say({ type: "CLASSIC_PLAY", roomId, turnId, tile, end });
   }
 
@@ -307,12 +308,30 @@ export class Client implements GatewayConnection {
       .map((frame) => frame.code);
   }
 
-  /** Every table frame, in order. */
-  tables(): TableMessage[] {
-    return this.classic().filter((frame): frame is TableMessage => frame.type === "CLASSIC_STATE" || frame.type === "CLASSIC_EVENT");
+  /** Every frame of a table of either game, in order. */
+  private eitherTables(): (TableMessage | FivesTableMessage)[] {
+    return this.classic().filter((frame) => frame.type === "CLASSIC_STATE" || frame.type === "CLASSIC_EVENT");
   }
 
-  /** The last table frame: all this client knows of the table. */
+  eitherTable(): TableMessage | FivesTableMessage | undefined {
+    return this.eitherTables().at(-1);
+  }
+
+  /** Every frame of a Classic table, in order. */
+  tables(): TableMessage[] {
+    return this.eitherTables().filter((frame): frame is TableMessage => frame.table.rules !== "fives");
+  }
+
+  /** Every frame of an All Fives table, in order. */
+  fivesTables(): FivesTableMessage[] {
+    return this.eitherTables().filter((frame): frame is FivesTableMessage => frame.table.rules === "fives");
+  }
+
+  fivesTable(): FivesTableMessage | undefined {
+    return this.fivesTables().at(-1);
+  }
+
+  /** The last frame of a Classic table: all this client knows of it. */
   table(): TableMessage | undefined {
     return this.tables().at(-1);
   }
@@ -345,7 +364,7 @@ export interface WorldOptions {
   readonly attach?: boolean;
   /** `live`: the real tables; otherwise a script the test ends by hand. */
   readonly tables?: "scripted" | "live";
-  /** `true`: as with CLASSIC_FIVES=on. The scripted tables take a match of either game, the real ones Classic's alone. */
+  /** `true`: as with CLASSIC_FIVES=on. */
   readonly fives?: boolean;
   /** The seed of each match, in order; `seed` for every one if not given. */
   readonly seeds?: () => string;
@@ -402,7 +421,6 @@ export class ClassicWorld {
       said: options.said,
       gifts: options.purse && new GiftTill(options.purse),
       fives: options.fives,
-      fivesTables: options.tables !== "live",
       log: (line) => this.logged.push(line)
     });
     this.gateway = new WebSocketGateway({
@@ -457,9 +475,9 @@ export class ClassicWorld {
     return client;
   }
 
-  async connectAll(userIds: readonly string[]): Promise<Client[]> {
+  async connectAll(userIds: readonly string[], options: { readonly fives?: boolean } = {}): Promise<Client[]> {
     const clients: Client[] = [];
-    for (const userId of userIds) clients.push(await this.connect(userId));
+    for (const userId of userIds) clients.push(await this.connect(userId, options));
     return clients;
   }
 
@@ -529,9 +547,24 @@ export class ClassicWorld {
   }
 
   /** A paid room with its owner seated and paid. */
-  async roomOf(owner: Client, entryFee = 100, target = 100): Promise<string> {
-    owner.create(target, entryFee);
+  async roomOf(owner: Client, entryFee = 100, target = 100, rules?: Rules): Promise<string> {
+    owner.create(target, entryFee, rules);
     await this.settle();
     return owner.roomId();
+  }
+
+  /** An All Fives room of `people`, with the owner's bots in the seats they leave, and its countdown run: the match is on. */
+  async fivesMatch(people: readonly Client[], entryFee = 100, target = 50): Promise<string> {
+    const owner = people[0]!;
+    const roomId = await this.roomOf(owner, entryFee, target, "fives");
+    for (const seat of [1, 2, 3] as const) {
+      const person = people[seat];
+      if (person === undefined) owner.say({ type: "CLASSIC_ADD_BOT", roomId, seat });
+      else person.sit(roomId, seat);
+    }
+    await this.settle();
+    await this.advance(CLASSIC_CONFIG.countdownMs);
+    expect(owner.room()!.room).toMatchObject({ rules: "fives", state: "PLAYING" });
+    return roomId;
   }
 }

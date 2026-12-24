@@ -141,7 +141,7 @@ describe("COUNTDOWN × the countdown ends", () => {
     expect(scene.room).toMatchObject({ state: "PLAYING", pot: 4 * FEE, matches: 1 });
     expect(scene.effects).toEqual([
       { kind: "bank", matchId: MATCH, entryIds: entries, pot: 4 * FEE },
-      { kind: "startMatch", matchId: MATCH, target: 100, players: humans(OWNER.id, ANNA.id, BEN.id, CARL.id) },
+      { kind: "startMatch", matchId: MATCH, rules: "classic", target: 100, players: humans(OWNER.id, ANNA.id, BEN.id, CARL.id) },
       { kind: "timer", at: null },
       { kind: "changed" }
     ]);
@@ -154,6 +154,7 @@ describe("COUNTDOWN × the countdown ends", () => {
     expect(scene.effects[1]).toEqual({
       kind: "startMatch",
       matchId: MATCH,
+      rules: "classic",
       target: 100,
       players: [{ kind: "human", playerId: OWNER.id, registered: true }, { kind: "bot" }, { kind: "human", playerId: BEN.id, registered: true }, { kind: "bot" }]
     });

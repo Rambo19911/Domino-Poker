@@ -1,13 +1,15 @@
 import {
-  applyClassicCommand,
+  applyCommand,
   CLASSIC_CONFIG,
-  startClassicMatch,
-  type ClassicCommand,
+  startMatch,
   type ClassicErrorCode,
   type ClassicEvent,
   type ClassicSetup,
   type ClassicState,
-  type End,
+  type fives,
+  type MatchEvent,
+  type MatchState,
+  type Rules,
   type Seat,
   type Tile
 } from "@domino-poker/core/classic";
@@ -19,8 +21,8 @@ import { mapSeats, withSeat } from "./roomParts.js";
 /**
  * One match at its table (design 02, "ClassicTable"): a pure function from a
  * table, an input and the time to the next table and what happened. The rules
- * are the core's (`applyClassicCommand`); what is added here is time and who
- * moves each seat:
+ * are the core's (`applyCommand`, the door to Classic and to All Fives); what is
+ * added here, the same in both games, is time and who moves each seat:
  *
  *   - a person's turn runs a clock of `turnMs` (J18); when it runs out the
  *     server moves for them with the `normal` bot (R13: `TIMEOUT`);
@@ -31,7 +33,7 @@ import { mapSeats, withSeat } from "./roomParts.js";
  *   - a turn's clock opens once the passes before it are shown (`passPauseMs`
  *     each); a finished round is shown for `roundPauseMs`, then dealt anew.
  *
- * Every command the table applies is kept in `moves`, so `replayClassic(setup,
+ * Every command the table applies is kept in `moves`, so `replayMatch(setup,
  * moves)` is the match. The engine refuses a copy of a move or one the clock
  * beat by its `turnId` (K12), so nothing is applied twice. The table has no
  * timer: when it next wakes is `wakeAt`, and a wake before then changes nothing.
@@ -54,13 +56,23 @@ export type TablePace =
   | { readonly kind: "break"; readonly nextRoundAt: number }
   | { readonly kind: "over" };
 
-export interface Table {
+/** What a match is made of in each game. */
+interface Games {
+  readonly classic: { readonly state: ClassicState; readonly event: ClassicEvent };
+  readonly fives: { readonly state: fives.FivesState; readonly event: fives.FivesEvent };
+}
+
+/** A command as either game takes it: Classic's are All Fives' at two ends of the four. */
+export type TableCommand = fives.FivesCommand;
+
+/** `R`: the game played at it, or `Rules` where it may be either. */
+export interface Table<R extends Rules = "classic"> {
   readonly matchId: string;
   readonly setup: ClassicSetup;
-  readonly game: ClassicState;
+  readonly game: Games[R]["state"];
   readonly seats: Seats<TableSeat>;
   /** Every command applied, in order. */
-  readonly moves: readonly ClassicCommand[];
+  readonly moves: readonly TableCommand[];
   readonly pace: TablePace;
   /** When Lightning last turned a tile up; missing before it has. */
   readonly struckAt?: number | undefined;
@@ -74,15 +86,15 @@ export interface TableTimes {
   readonly botMs: number;
 }
 
-export interface TableStart {
+export interface TableStart<R extends Rules = "classic"> {
   readonly matchId: string;
-  readonly setup: ClassicSetup;
+  readonly setup: ClassicSetup & { readonly rules?: R | undefined };
   readonly controls: Seats<Control>;
 }
 
 export type TableInput =
   /** A person's move on the turn their client saw. */
-  | { readonly type: "PLAY"; readonly seat: Seat; readonly turnId: number; readonly tile: Tile; readonly end: End }
+  | { readonly type: "PLAY"; readonly seat: Seat; readonly turnId: number; readonly tile: Tile; readonly end: fives.Arm }
   /** The table's timer: whatever is due is done. */
   | { readonly type: "WAKE" }
   /** The room handed the seat to the autopilot or a bot, or back to its person. */
@@ -93,9 +105,9 @@ export type TableInput =
 export type TableRefusal = "not_your_turn" | "stale_turn" | "illegal_play";
 
 /** The next table and the engine's events. A refused move changes no more than the mover's (A) mark. */
-export interface TableStep {
-  readonly table: Table;
-  readonly events: readonly ClassicEvent[];
+export interface TableStep<R extends Rules = "classic"> {
+  readonly table: Table<R>;
+  readonly events: readonly Games[R]["event"][];
   readonly refusal?: TableRefusal;
 }
 
@@ -111,17 +123,17 @@ const REFUSALS: Readonly<Record<ClassicErrorCode, TableRefusal>> = {
   invalid_setup: "illegal_play"
 };
 
-export function openTable(start: TableStart, now: number, times: TableTimes): TableStep {
-  const opened = startClassicMatch(start.setup);
+export function openTable<R extends Rules = "classic">(start: TableStart<R>, now: number, times: TableTimes): TableStep<R> {
+  const opened = startMatch(start.setup);
   if (!opened.ok) {
     throw new Error(`[classic] table ${start.matchId} cannot start: ${opened.errors.map((error) => error.code).join(", ")}`);
   }
   const seats = mapSeats(start.controls, (control): TableSeat => ({ control, timeouts: 0 }));
-  const table: Table = { matchId: start.matchId, setup: start.setup, game: opened.state, seats, moves: [], pace: paceAfter(opened.state, opened.events, undefined, now, times) };
-  return { table, events: opened.events };
+  const { state: game, events } = ofGame<R>(opened);
+  return { table: { matchId: start.matchId, setup: start.setup, game, seats, moves: [], pace: paceAfter(game, events, undefined, now, times) }, events };
 }
 
-export function tableStep(table: Table, input: TableInput, now: number, times: TableTimes): TableStep {
+export function tableStep<R extends Rules>(table: Table<R>, input: TableInput, now: number, times: TableTimes): TableStep<R> {
   switch (input.type) {
     case "PLAY":
       return play(acted(table, input.seat), input, now, times);
@@ -135,7 +147,7 @@ export function tableStep(table: Table, input: TableInput, now: number, times: T
 }
 
 /** When the table next has something to do; `null` once the match is over. */
-export function wakeAt(table: Table): number | null {
+export function wakeAt(table: Table<Rules>): number | null {
   const pace = table.pace;
   switch (pace.kind) {
     case "turn":
@@ -161,11 +173,11 @@ function movedByServer(seat: TableSeat): boolean {
   return seat.control !== "player" || isIdle(seat);
 }
 
-function quiet(table: Table): TableStep {
+function quiet<R extends Rules>(table: Table<R>): TableStep<R> {
   return { table, events: [] };
 }
 
-function turnOf(game: ClassicState): Seat {
+function turnOf(game: MatchState): Seat {
   if (game.phase.kind !== "playing") {
     throw new Error("[classic] a turn of a table with no round in play");
   }
@@ -173,13 +185,13 @@ function turnOf(game: ClassicState): Seat {
 }
 
 /** The person acted: their timeouts no longer run in a row. */
-function acted(table: Table, at: Seat): Table {
+function acted<R extends Rules>(table: Table<R>, at: Seat): Table<R> {
   const seat = table.seats[at];
   return seat.timeouts === 0 ? table : { ...table, seats: withSeat(table.seats, at, { ...seat, timeouts: 0 }) };
 }
 
 /** A seat changes hands. If it is the seat to move, the server moves it a bot's pause from now, never before the turn opens. */
-function control(table: Table, at: Seat, to: Control, now: number, times: TableTimes): Table {
+function control<R extends Rules>(table: Table<R>, at: Seat, to: Control, now: number, times: TableTimes): Table<R> {
   if (table.seats[at].control === to) {
     return table;
   }
@@ -191,18 +203,18 @@ function control(table: Table, at: Seat, to: Control, now: number, times: TableT
   return { ...table, seats, pace: { ...pace, botAt: botMovesAt(Math.max(pace.opensAt, now), table.struckAt, times) } };
 }
 
-function play(table: Table, input: Extract<TableInput, { readonly type: "PLAY" }>, now: number, times: TableTimes): TableStep {
-  const command: ClassicCommand = { type: "PLAY", seat: input.seat, turnId: input.turnId, tile: input.tile, end: input.end };
-  const result = applyClassicCommand(table.game, command);
+function play<R extends Rules>(table: Table<R>, input: Extract<TableInput, { readonly type: "PLAY" }>, now: number, times: TableTimes): TableStep<R> {
+  const command: TableCommand = { type: "PLAY", seat: input.seat, turnId: input.turnId, tile: input.tile, end: input.end };
+  const result = applyCommand(table.game, command);
   const [error] = result.errors;
   if (error !== undefined) {
     // A move for a turn that is over is stale, whoever's turn it is now: a copy of a move, or one the clock beat (K12).
     return { table, events: [], refusal: input.turnId === table.game.turnId ? REFUSALS[error.code] : "stale_turn" };
   }
-  return { table: applied(table, command, result.state, result.events, now, times), events: result.events };
+  return applied(table, command, ofGame<R>(result), now, times);
 }
 
-function wake(table: Table, now: number, times: TableTimes): TableStep {
+function wake<R extends Rules>(table: Table<R>, now: number, times: TableTimes): TableStep<R> {
   const due = wakeAt(table);
   if (due === null || now < due) {
     return quiet(table);
@@ -211,7 +223,7 @@ function wake(table: Table, now: number, times: TableTimes): TableStep {
 }
 
 /** R13: the server moves for the seat. A person's own clock that ran out counts toward K7; a seat already played for does not. */
-function timeout(table: Table, now: number, times: TableTimes): TableStep {
+function timeout<R extends Rules>(table: Table<R>, now: number, times: TableTimes): TableStep<R> {
   const at = turnOf(table.game);
   const seat = table.seats[at];
   const counted = movedByServer(seat) ? table : { ...table, seats: withSeat(table.seats, at, { ...seat, timeouts: seat.timeouts + 1 }) };
@@ -219,18 +231,29 @@ function timeout(table: Table, now: number, times: TableTimes): TableStep {
 }
 
 /** A command the table makes itself: the engine never refuses one, so a refusal is a bug and is loud. */
-function command(table: Table, made: ClassicCommand, now: number, times: TableTimes): TableStep {
-  const result = applyClassicCommand(table.game, made);
+function command<R extends Rules>(table: Table<R>, made: TableCommand, now: number, times: TableTimes): TableStep<R> {
+  const result = applyCommand(table.game, made);
   const [error] = result.errors;
   if (error !== undefined) {
     throw new Error(`[classic] table ${table.matchId}: its own ${made.type} was refused (${error.code})`);
   }
-  return { table: applied(table, made, result.state, result.events, now, times), events: result.events };
+  return applied(table, made, ofGame<R>(result), now, times);
 }
 
-function applied(table: Table, made: ClassicCommand, game: ClassicState, events: readonly ClassicEvent[], now: number, times: TableTimes): Table {
+function applied<R extends Rules>(table: Table<R>, made: TableCommand, { state: game, events }: Played<R>, now: number, times: TableTimes): TableStep<R> {
   const struckAt = events.some((event) => event.type === "TILE_REVEALED") ? now : table.struckAt;
-  return { ...table, game, moves: [...table.moves, made], pace: paceAfter(game, events, struckAt, now, times), struckAt };
+  return { table: { ...table, game, moves: [...table.moves, made], pace: paceAfter(game, events, struckAt, now, times), struckAt }, events };
+}
+
+/** A game after a command, and what happened in it. */
+interface Played<R extends Rules> {
+  readonly state: Games[R]["state"];
+  readonly events: readonly Games[R]["event"][];
+}
+
+/** The core's door answers in the game it was asked in, which its type leaves open. */
+function ofGame<R extends Rules>(answer: { readonly state: MatchState; readonly events: readonly MatchEvent[] }): Played<R> {
+  return answer as Played<R>;
 }
 
 /** The server moves a seat a bot's pause after `from`, and not before a tile turned up at `struckAt` has been shown. */
@@ -239,7 +262,7 @@ function botMovesAt(from: number, struckAt: number | undefined, times: TableTime
 }
 
 /** What the table waits for after `events`: each pass is shown for a pass pause before anything else happens. */
-function paceAfter(game: ClassicState, events: readonly ClassicEvent[], struckAt: number | undefined, now: number, times: TableTimes): TablePace {
+function paceAfter(game: MatchState, events: readonly MatchEvent[], struckAt: number | undefined, now: number, times: TableTimes): TablePace {
   const shown = now + events.filter((event) => event.type === "PASSED").length * times.passPauseMs;
   switch (game.phase.kind) {
     case "playing":

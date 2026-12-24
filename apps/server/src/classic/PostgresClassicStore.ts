@@ -122,7 +122,7 @@ export class PostgresClassicStore implements ClassicStore, ClassicStandings {
     await this.inTransaction(async (client) => {
       await client.query(
         `INSERT INTO classic_matches (id, room_id, seed, target, fee, pot, started_at, rules) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING`,
-        [match.matchId, match.roomId, match.seed, match.target, match.fee, match.pot, now, match.rules ?? "classic"]
+        [match.matchId, match.roomId, match.seed, match.target, match.fee, match.pot, now, match.rules]
       );
       await moveHolds(client, match.entryIds, "banked", match.matchId, now);
     });

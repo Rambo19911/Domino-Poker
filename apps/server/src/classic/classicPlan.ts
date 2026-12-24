@@ -1,5 +1,5 @@
 import type { MatchCancel, MatchSettlement } from "./ClassicStore.js";
-import type { Seats } from "./room.js";
+import type { Rules, Seats } from "./room.js";
 import type { Effect, MatchPlayer } from "./roomEvents.js";
 
 /**
@@ -23,6 +23,7 @@ export type Action =
   | {
       readonly kind: "begin";
       readonly matchId: string;
+      readonly rules: Rules;
       readonly target: number;
       readonly pot: number;
       readonly entryIds: readonly string[];
@@ -68,7 +69,7 @@ function actionOf(effect: Effect, effects: readonly Effect[], matchEntries: (mat
 
 function beginOf(start: Of<"startMatch">, effects: readonly Effect[]): Action {
   const bank = effects.filter(ofKind("bank")).find((effect) => effect.matchId === start.matchId);
-  return { kind: "begin", matchId: start.matchId, target: start.target, pot: bank?.pot ?? 0, entryIds: bank?.entryIds ?? [], players: start.players };
+  return { kind: "begin", matchId: start.matchId, rules: start.rules, target: start.target, pot: bank?.pot ?? 0, entryIds: bank?.entryIds ?? [], players: start.players };
 }
 
 function burnedIn(effects: readonly Effect[], matchId: string): number {

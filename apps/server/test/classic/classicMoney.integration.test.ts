@@ -63,7 +63,7 @@ describeIfPostgres("Classic money on the real ledger (PostgreSQL)", () => {
     const entries = [fee("ann", 0, 0), fee("ben", 1, 1), fee("cid", 2, 2)];
     for (const one of entries) await book.money.debit(one);
     const matchId = `${ROOM}:m1`;
-    await book.money.begin({ matchId, roomId: ROOM, seed: "seed", target: 100, fee: FEE, pot: 900, entryIds: entries.map((one) => one.entryId) });
+    await book.money.begin({ matchId, roomId: ROOM, rules: "classic", seed: "seed", target: 100, fee: FEE, pot: 900, entryIds: entries.map((one) => one.entryId) });
     expect(Object.values(await holdStates(book))).toEqual(["banked", "banked", "banked"]);
     await book.money.forfeit(matchId, entries[2]!.entryId);
 
@@ -86,7 +86,7 @@ describeIfPostgres("Classic money on the real ledger (PostgreSQL)", () => {
     const entries = [fee("ann", 0, 0), fee("ben", 1, 1)];
     for (const one of entries) await book.money.debit(one);
     const matchId = `${ROOM}:m1`;
-    await book.money.begin({ matchId, roomId: ROOM, seed: "s", target: 100, fee: FEE, pot: 600, entryIds: entries.map((one) => one.entryId) });
+    await book.money.begin({ matchId, roomId: ROOM, rules: "classic", seed: "s", target: 100, fee: FEE, pot: 600, entryIds: entries.map((one) => one.entryId) });
     const wallet = book.wallet;
     const flaky = new LedgerMoney({
       store: book.store,
@@ -125,7 +125,7 @@ describeIfPostgres("Classic money on the real ledger (PostgreSQL)", () => {
     book = await openBook("classic_money_unsettled", ["ann"], failing("settleMatch"));
     await book.money.debit(fee("ann", 0));
     const matchId = `${ROOM}:m1`;
-    await book.money.begin({ matchId, roomId: ROOM, seed: "s", target: 100, fee: FEE, pot: FEE, entryIds: [`${ROOM}:e0:s0`] });
+    await book.money.begin({ matchId, roomId: ROOM, rules: "classic", seed: "s", target: 100, fee: FEE, pot: FEE, entryIds: [`${ROOM}:e0:s0`] });
 
     await book.money.settle({ matchId, paid: [`${ROOM}:e0:s0`], forfeited: [], payouts: [{ ref: `${matchId}:0`, userId: "ann", amount: FEE }], burned: 0 });
 
@@ -162,7 +162,7 @@ describeIfPostgres("Classic money on the real ledger (PostgreSQL)", () => {
     const entries = [fee("ann", 0, 0), fee("ben", 1, 1)];
     for (const one of entries) await book.money.debit(one);
     const matchId = `${ROOM}:m1`;
-    await book.money.begin({ matchId, roomId: ROOM, seed: "s", target: 100, fee: FEE, pot: 600, entryIds: entries.map((one) => one.entryId) });
+    await book.money.begin({ matchId, roomId: ROOM, rules: "classic", seed: "s", target: 100, fee: FEE, pot: 600, entryIds: entries.map((one) => one.entryId) });
     await book.money.forfeit(matchId, entries[1]!.entryId);
 
     await book.money.refund({ entryId: entries[0]!.entryId, userId: "ann", fee: FEE });
@@ -176,7 +176,7 @@ describeIfPostgres("Classic money on the real ledger (PostgreSQL)", () => {
   it("a match in a free room has a row and ends normally with nothing to pay", async () => {
     book = await openBook("classic_money_free", []);
     const matchId = `${ROOM}:m1`;
-    await book.money.begin({ matchId, roomId: ROOM, seed: "s", target: 50, fee: 0, pot: 0, entryIds: [] });
+    await book.money.begin({ matchId, roomId: ROOM, rules: "classic", seed: "s", target: 50, fee: 0, pot: 0, entryIds: [] });
     expect(await matchRow(book, matchId)).toEqual({ ended_normally: 0, burned: 0, paid_out: 0, ended: false });
 
     await book.money.settle({ matchId, paid: [], forfeited: [], payouts: [], burned: 0 });

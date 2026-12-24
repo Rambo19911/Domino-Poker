@@ -71,13 +71,6 @@ export interface ClassicGatewayDeps {
 export function classicGateway(rooms: ClassicRooms, deps: ClassicGatewayDeps): GatewayExtension {
   const limits = new ClassicLimits(deps.clock);
   const refuse = (link: ExtensionLink, code: classic.ClassicErrorCode, roomId?: string): void => link.send(JSON.stringify({ type: "CLASSIC_ERROR", code, roomId }));
-  const play: Handlers["CLASSIC_PLAY"] = (link, { roomId, turnId, tile, end }) => {
-    // Every table here is Classic's, whose line has two ends.
-    if (end === "up" || end === "down") {
-      return refuse(link, "illegal_play", roomId);
-    }
-    rooms.play(link, roomId, { turnId, tile, end });
-  };
 
   const handlers: Handlers = {
     CLASSIC_LIST_SUBSCRIBE: (link) => rooms.subscribe(link),
@@ -90,7 +83,7 @@ export function classicGateway(rooms: ClassicRooms, deps: ClassicGatewayDeps): G
     CLASSIC_ADD_BOT: (link, message) => rooms.command(link, message.roomId, { type: "ADD_BOT", seat: message.seat }),
     CLASSIC_REMOVE_BOT: (link, message) => rooms.command(link, message.roomId, { type: "REMOVE_BOT", seat: message.seat }),
     CLASSIC_PLAY_AGAIN: (link, message) => rooms.command(link, message.roomId, { type: "PLAY_AGAIN" }),
-    CLASSIC_PLAY: play,
+    CLASSIC_PLAY: (link, { roomId, turnId, tile, end }) => rooms.play(link, roomId, { turnId, tile, end }),
     CLASSIC_CHAT: (link, message) => rooms.chat(link, message.roomId, message.text),
     CLASSIC_REACTION_SEND: (link, message) => rooms.react(link, message.roomId, message.reactionId),
     CLASSIC_GIFT_SEND: (link, message) => rooms.give(link, message.roomId, message)

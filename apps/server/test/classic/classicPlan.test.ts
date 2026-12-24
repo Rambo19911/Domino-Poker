@@ -29,6 +29,7 @@ describe("the shell's plan of a room's effects", () => {
       {
         kind: "begin",
         matchId: MATCH,
+        rules: "classic",
         target: 100,
         pot: 4 * FEE,
         entryIds: entries,

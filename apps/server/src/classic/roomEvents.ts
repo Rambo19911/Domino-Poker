@@ -1,4 +1,4 @@
-import type { CloseReason, Player, PlayerId, Seat, Seats } from "./room.js";
+import type { CloseReason, Player, PlayerId, Rules, Seat, Seats } from "./room.js";
 
 /**
  * What can happen to a room, already parsed (`roomInput.ts`). A command comes
@@ -57,7 +57,7 @@ export type Effect =
   | { readonly kind: "settleBank"; readonly matchId: string; readonly entryIds: readonly string[] }
   | { readonly kind: "payout"; readonly matchId: string; readonly ref: string; readonly userId: PlayerId; readonly amount: number }
   | { readonly kind: "burn"; readonly matchId: string; readonly amount: number }
-  | { readonly kind: "startMatch"; readonly matchId: string; readonly target: number; readonly players: Seats<MatchPlayer> }
+  | { readonly kind: "startMatch"; readonly matchId: string; readonly rules: Rules; readonly target: number; readonly players: Seats<MatchPlayer> }
   | { readonly kind: "botTakesOver"; readonly matchId: string; readonly seat: Seat }
   | { readonly kind: "autopilot"; readonly matchId: string; readonly seat: Seat; readonly on: boolean }
   | { readonly kind: "cancelMatch"; readonly matchId: string }

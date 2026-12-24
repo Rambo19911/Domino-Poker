@@ -16,13 +16,13 @@ import { matchIdOf } from "./classicLedger.js";
 import type { ClassicMatches, SeatMove, TableHost } from "./classicMatches.js";
 import type { ClassicMoney } from "./classicMoney.js";
 import { planEffects, type Action } from "./classicPlan.js";
+import { tableFrame } from "./classicTableView.js";
 import { listOrder, roomSummary, roomView, seatOfPlayer, type LiveRoom } from "./classicView.js";
 import type { MatchCancel, MatchSettlement } from "./ClassicStore.js";
 import type { CloseReason, PlayerId, Room, Rules, Seat, Seats } from "./room.js";
 import { holders, RoomCell, RoomIndex, type Turn } from "./roomCell.js";
 import type { Command, MatchPlayer, RoomEvent } from "./roomEvents.js";
 import { parseNewRoom, parseRoomEvent } from "./roomInput.js";
-import { SEATS } from "./roomParts.js";
 import { createRoom, roomStep } from "./roomStep.js";
 
 /**
@@ -87,8 +87,6 @@ export interface ClassicRoomsDeps {
   readonly matchChanged: () => void;
   /** Rooms for All Fives may be opened too (`CLASSIC_FIVES`); without it, Classic's alone. */
   readonly fives?: boolean | undefined;
-  /** The tables can play All Fives. Without it such a room does not take its last player, so no match of it ever starts. */
-  readonly fivesTables?: boolean | undefined;
   readonly newRoomId: () => string;
   readonly newSeed: () => string;
   readonly log: (line: string) => void;
@@ -282,6 +280,11 @@ export class ClassicRooms {
       link.send(frame({ type: "CLASSIC_ERROR", code: "room_not_found", roomId }));
       return;
     }
+    if (cell.room.rules === "classic" && (move.end === "up" || move.end === "down")) {
+      // A Classic line has two ends. No page asks for a third, so it is no act of the seat's person either (K7).
+      link.send(frame({ type: "CLASSIC_ERROR", code: "illegal_play", roomId }));
+      return;
+    }
     cell.enqueue((room) => {
       const at = room.state === "PLAYING" ? seatOfPlayer(room, person.player.id) : null;
       const refusal = at === null ? "not_playing" : this.matches.play(matchIdOf(room.id, room.matches), at, move);
@@ -436,19 +439,7 @@ export class ClassicRooms {
     if (TOWARDS_A_MATCH.includes(command.type) && !this.deps.mayStartGame()) {
       return "wrong_state";
     }
-    if (this.fillsInVain(room, command)) {
-      return "wrong_state";
-    }
     return command.type === "SIT" ? this.whyNotSit(person, room.id) : undefined;
-  }
-
-  /** The command would fill a room whose match no table can play: fees would be banked for nothing. */
-  private fillsInVain(room: Room, command: Command): boolean {
-    if (room.rules === "classic" || this.deps.fivesTables === true || room.state !== "WAITING") {
-      return false;
-    }
-    const free = SEATS.filter((at) => room.seats[at].kind === "free");
-    return (command.type === "SIT" || command.type === "ADD_BOT") && free.length === 1 && free[0] === command.seat;
   }
 
   private whyNotCreate(person: Person): classic.ClassicErrorCode | undefined {
@@ -499,13 +490,14 @@ export class ClassicRooms {
   }
 
   private async begin(cell: RoomCell, action: Extract<Action, { readonly kind: "begin" }>): Promise<void> {
+    const { matchId, rules, target } = action;
     const seed = this.deps.newSeed();
-    cell.gifts = new TableGifts(this.giftTill, action.matchId, this.deps.clock());
-    cell.matchEntries.set(action.matchId, action.entryIds);
-    await this.deps.money.begin({ matchId: action.matchId, roomId: cell.id, seed, target: action.target, fee: cell.room.fee, pot: action.pot, entryIds: action.entryIds });
+    cell.gifts = new TableGifts(this.giftTill, matchId, this.deps.clock());
+    cell.matchEntries.set(matchId, action.entryIds);
+    await this.deps.money.begin({ matchId, roomId: cell.id, rules, seed, target, fee: cell.room.fee, pot: action.pot, entryIds: action.entryIds });
     const lightningSeats = await this.lightningSeatsOf(action.players);
-    this.matches.start({ roomId: cell.id, matchId: action.matchId, seed, target: action.target, players: action.players, ...(lightningSeats.length > 0 ? { lightningSeats } : {}) });
-    this.deps.log(`[classic] match ${action.matchId} started (pot ${action.pot})`);
+    this.matches.start({ roomId: cell.id, matchId, rules, seed, target, players: action.players, ...(lightningSeats.length > 0 ? { lightningSeats } : {}) });
+    this.deps.log(`[classic] match ${matchId} started (pot ${action.pot})`);
   }
 
   /** A guest and a bot own nothing: only an account is asked about. */
@@ -612,7 +604,7 @@ export class ClassicRooms {
     const you = seatOfPlayer(room, this.audience.personAt(link).player.id);
     const table = this.matches.view(matchIdOf(room.id, room.matches), you);
     if (table !== undefined) {
-      link.send(frame({ type: "CLASSIC_STATE", roomId: cell.id, serverNow: this.deps.clock(), you, table }));
+      link.send(tableFrame(cell.id, this.deps.clock(), you, table));
     }
     this.sendChat(link, cell);
   }

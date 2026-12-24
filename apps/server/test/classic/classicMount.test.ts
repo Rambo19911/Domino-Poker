@@ -216,11 +216,13 @@ describeIfPostgres("CLASSIC_MODE=on (PostgreSQL)", () => {
     const roomId = ann.roomId();
     [ben, cid, dan].forEach((client, index) => client.sit(roomId, (index + 1) as 1 | 2 | 3));
     await module!.rooms.idle();
-    // The tables have no All Fives yet, so the room does not take its fourth.
-    expect(dan.errors()).toEqual(["wrong_state"]);
-    expect(await balanceOf(book, "cid")).toBe(START_COINS - 100);
-    ann.leave(roomId);
+    world.clock.advance(CLASSIC_CONFIG.countdownMs);
     await module!.rooms.idle();
+    expect(dan.fivesTable()).toMatchObject({ you: 3, table: { rules: "fives", phase: { kind: "playing" } } });
+    expect(await balanceOf(book, "cid")).toBe(START_COINS - 100);
+    // An update of the server closes the room in the middle of its match.
+    await module!.rooms.stop();
+    await module!.rooms.stop();
     for (const name of ["ann", "ben", "cid", "dan"]) expect(await balanceOf(book, name), name).toBe(START_COINS);
   });
 

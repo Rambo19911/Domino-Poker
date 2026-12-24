@@ -1,5 +1,6 @@
-import type { ClassicCommand, Rules } from "@domino-poker/core/classic";
+import type { Rules } from "@domino-poker/core/classic";
 
+import type { TableCommand } from "./classicTable.js";
 import type { Seat } from "./room.js";
 
 /**
@@ -36,8 +37,8 @@ export interface PlannedPayout {
 export interface MatchBegin {
   readonly matchId: string;
   readonly roomId: string;
-  /** The game of the match: whose statistics it counts for. Missing: Classic. */
-  readonly rules?: Rules;
+  /** The game of the match: whose statistics it counts for. */
+  readonly rules: Rules;
   readonly seed: string;
   readonly target: number;
   readonly fee: number;
@@ -66,8 +67,8 @@ export type SeatResult =
 
 /** A match that ended at its table, as its results are kept (02, "Datubāze"; decisions 6 and 7). */
 export interface MatchRecord {
-  /** Every command the table applied: `replayClassic({ seed, target }, moves)` is the match (07, "Strīdi"). */
-  readonly moves: readonly ClassicCommand[];
+  /** Every command the table applied: with the match's row, `replayMatch({ rules, seed, target }, moves)` is the match (07, "Strīdi"). */
+  readonly moves: readonly TableCommand[];
   /** In seat order. */
   readonly seats: readonly SeatResult[];
   /** Decision 6, J21: four registered accounts sat down, so the match counts for the leaderboard. */

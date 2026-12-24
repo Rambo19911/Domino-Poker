@@ -1,9 +1,9 @@
-import type { End, Tile } from "@domino-poker/core/classic";
-import type { classic } from "@domino-poker/shared";
+import type { fives, Tile } from "@domino-poker/core/classic";
 
 import type { TableRefusal } from "./classicTable.js";
+import type { TableView } from "./classicTableView.js";
 import type { MatchRecord, PlannedPayout } from "./ClassicStore.js";
-import type { Seat, Seats } from "./room.js";
+import type { Rules, Seat, Seats } from "./room.js";
 import type { MatchPlayer } from "./roomEvents.js";
 
 /**
@@ -20,6 +20,7 @@ import type { MatchPlayer } from "./roomEvents.js";
 export interface MatchStart {
   readonly roomId: string;
   readonly matchId: string;
+  readonly rules: Rules;
   readonly seed: string;
   readonly target: number;
   readonly players: Seats<MatchPlayer>;
@@ -31,7 +32,8 @@ export interface MatchStart {
 export interface SeatMove {
   readonly turnId: number;
   readonly tile: Tile;
-  readonly end: End;
+  /** All Fives has all four; a Classic line has no `up` and no `down`. */
+  readonly end: fives.Arm;
 }
 
 /** What the rooms give the tables. */
@@ -56,7 +58,7 @@ export interface ClassicMatches {
   /** The person at `seat` did something at the table (K7). */
   active(matchId: string, seat: Seat): void;
   /** The table as `seat` sees it now, or a spectator (`null`); `undefined` if the match has no table here. */
-  view(matchId: string, seat: Seat | null): classic.ClassicTableView | undefined;
+  view(matchId: string, seat: Seat | null): TableView | undefined;
   /** The finished match as its results are kept, with the prizes decided; `undefined` if it has no table here. */
   record(matchId: string, payouts: readonly PlannedPayout[]): MatchRecord | undefined;
   /** The room is gone: so is its last table. */

@@ -42,7 +42,7 @@ describeIfPostgres("the reconcile loop after a restart (PostgreSQL)", () => {
   /** The same three in a match, the third having left it. */
   async function playing(): Promise<EntryFee[]> {
     const entries = await seated();
-    await book.money.begin({ matchId: MATCH, roomId: ROOM, seed: "s", target: 100, fee: FEE, pot: 600, entryIds: entries.map((one) => one.entryId) });
+    await book.money.begin({ matchId: MATCH, roomId: ROOM, rules: "classic", seed: "s", target: 100, fee: FEE, pot: 600, entryIds: entries.map((one) => one.entryId) });
     await book.money.forfeit(MATCH, entries[2]!.entryId);
     return entries;
   }

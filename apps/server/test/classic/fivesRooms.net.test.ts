@@ -314,36 +314,3 @@ describe("CLASSIC_FIVES=off", () => {
     expect(heard(eve)).toEqual(heard(eveOld));
   });
 });
-
-describe("while the tables play Classic alone", () => {
-  it("an All Fives room does not take its last player, so no match starts and no fee is banked; Classic's does", async () => {
-    const world = new ClassicWorld({ fives: true, tables: "live" });
-    const [ann, ben, cid, dan] = (await newPages(world, ["ann", "ben", "cid", "dan"])) as [Client, Client, Client, Client];
-    const roomId = await fivesRoom(world, [ann, ben, cid]);
-
-    dan.sit(roomId, 3);
-    dan.sit(roomId, 1);
-    ann.say({ type: "CLASSIC_ADD_BOT", roomId, seat: 3 });
-    await world.settle();
-    expect(dan.errors()).toEqual(["wrong_state", "seat_taken"]);
-    expect(ann.errors()).toEqual(["wrong_state"]);
-    expect(world.memory.balance("dan")).toBe(START_COINS);
-
-    // A seat freed is a seat to take.
-    cid.leave(roomId);
-    dan.sit(roomId, 3);
-    await world.settle();
-    expect(ann.room()!.room).toMatchObject({ state: "WAITING", seats: [{ name: "ann" }, { name: "ben" }, { kind: "free" }, { name: "dan" }] });
-
-    await world.advance(60 * 60_000);
-    expect(world.memory.begun).toEqual([]);
-    expect(ann.closures()).toMatchObject([{ roomId, reason: "expired" }]);
-    expect(world.memory.balanced()).toEqual({ fees: 4 * FEE, out: 4 * FEE });
-
-    const classicRoom = await world.roomOf(ann, FEE);
-    [ben, cid, dan].forEach((client, index) => client.sit(classicRoom, (index + 1) as 1 | 2 | 3));
-    await world.settle();
-    await world.advance(CLASSIC_CONFIG.countdownMs);
-    expect(ann.room()!.room.state).toBe("PLAYING");
-  });
-});

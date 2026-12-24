@@ -1,13 +1,12 @@
-import type { ClassicEvent } from "@domino-poker/core/classic";
-import type { classic } from "@domino-poker/shared";
+import type { MatchEvent } from "@domino-poker/core/classic";
 
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import type { ClassicMatches, MatchStart, SeatMove, TableHost } from "./classicMatches.js";
 import { matchRecord } from "./classicRecord.js";
 import { openTable, tableStep, wakeAt, type Control, type Table, type TableInput, type TableRefusal, type TableStep, type TableTimes } from "./classicTable.js";
-import { tableView } from "./classicTableView.js";
+import { tableFrame, tableView, type TableView } from "./classicTableView.js";
 import type { MatchRecord, PlannedPayout } from "./ClassicStore.js";
-import type { Seat, Seats } from "./room.js";
+import type { Rules, Seat, Seats } from "./room.js";
 import { mapSeats } from "./roomParts.js";
 import type { MatchPlayer } from "./roomEvents.js";
 import { lightningSeed } from "../store/lightning.js";
@@ -35,7 +34,7 @@ interface LiveTable {
   readonly roomId: string;
   readonly players: Seats<MatchPlayer>;
   readonly timer: TurnTimerScheduler;
-  table: Table;
+  table: Table<Rules>;
 }
 
 export class ClassicTables implements ClassicMatches {
@@ -48,8 +47,8 @@ export class ClassicTables implements ClassicMatches {
   start(match: MatchStart): void {
     this.forget(match.roomId);
     const controls = mapSeats(match.players, (player): Control => (player.kind === "human" ? "player" : "bot"));
-    const { seed, target, lightningSeats = [] } = match;
-    const setup = { seed, target, ...(lightningSeats.length > 0 ? { lightning: { seed: lightningSeed(seed), seats: lightningSeats } } : {}) };
+    const { rules, seed, target, lightningSeats = [] } = match;
+    const setup = { rules, seed, target, ...(lightningSeats.length > 0 ? { lightning: { seed: lightningSeed(seed), seats: lightningSeats } } : {}) };
     const opened = openTable({ matchId: match.matchId, setup, controls }, this.deps.clock(), this.deps.times);
     const live: LiveTable = { roomId: match.roomId, players: match.players, timer: this.deps.createScheduler(), table: opened.table };
     this.tables.set(match.matchId, live);
@@ -78,14 +77,15 @@ export class ClassicTables implements ClassicMatches {
     this.input(matchId, { type: "ACTIVE", seat });
   }
 
-  view(matchId: string, seat: Seat | null): classic.ClassicTableView | undefined {
+  view(matchId: string, seat: Seat | null): TableView | undefined {
     const live = this.tables.get(matchId);
     return live === undefined ? undefined : tableView(live.table, seat);
   }
 
   record(matchId: string, payouts: readonly PlannedPayout[]): MatchRecord | undefined {
     const live = this.tables.get(matchId);
-    return live === undefined ? undefined : matchRecord(live.table, live.players, payouts);
+    // The record reads what a match of either game ends with: its places, totals, the rounds' winners and its commands.
+    return live === undefined ? undefined : matchRecord(live.table as Table, live.players, payouts);
   }
 
   forget(roomId: string): void {
@@ -110,7 +110,7 @@ export class ClassicTables implements ClassicMatches {
     this.lastOf.delete(live.roomId);
   }
 
-  private input(matchId: string, input: TableInput): TableStep | undefined {
+  private input(matchId: string, input: TableInput): TableStep<Rules> | undefined {
     const live = this.tables.get(matchId);
     if (live === undefined) {
       return undefined;
@@ -122,7 +122,7 @@ export class ClassicTables implements ClassicMatches {
   }
 
   /** The table is now `step.table`: everyone is told if it `changed`, the timer is set, and the room hears of the end. */
-  private after(live: LiveTable, step: TableStep, changed: boolean): void {
+  private after(live: LiveTable, step: TableStep<Rules>, changed: boolean): void {
     live.table = step.table;
     if (changed) {
       this.tell(live, step.events);
@@ -139,7 +139,7 @@ export class ClassicTables implements ClassicMatches {
     } else {
       live.timer.schedule(due, () => this.deps.host.queue(live.roomId, () => this.input(matchId, { type: "WAKE" })));
     }
-    const ended = step.events.find((event): event is Extract<ClassicEvent, { readonly type: "MATCH_ENDED" }> => event.type === "MATCH_ENDED");
+    const ended = step.events.find((event): event is Extract<MatchEvent, { readonly type: "MATCH_ENDED" }> => event.type === "MATCH_ENDED");
     if (ended !== undefined) {
       this.deps.host.ended(live.roomId, matchId, ended.standings);
     }
@@ -149,14 +149,10 @@ export class ClassicTables implements ClassicMatches {
    * `CLASSIC_EVENT` with what happened, or `CLASSIC_STATE` when only the table's look changed (an (A) mark).
    * A strike of Lightning is told by the table beside the play (`revealed`), never as an event.
    */
-  private tell(live: LiveTable, happened: readonly ClassicEvent[]): void {
+  private tell(live: LiveTable, happened: readonly MatchEvent[]): void {
     const events = happened.filter((event) => event.type !== "TILE_REVEALED");
     const { roomId, table } = live;
     const serverNow = this.deps.clock();
-    this.deps.host.tell(roomId, (seat) => {
-      const body = { roomId, serverNow, you: seat, table: tableView(table, seat) };
-      const message: classic.ClassicServerMessage = events.length > 0 ? { type: "CLASSIC_EVENT", ...body, events } : { type: "CLASSIC_STATE", ...body };
-      return JSON.stringify(message);
-    });
+    this.deps.host.tell(roomId, (seat) => tableFrame(roomId, serverNow, seat, tableView(table, seat), events));
   }
 }

@@ -22,7 +22,7 @@ export function startMatch(room: CountdownRoom | RematchRoom, seats: Seats<Ready
   const bank: readonly Effect[] = pot > 0 ? [{ kind: "bank", matchId, entryIds, pot }] : [];
   const players = mapSeats(matchSeats, (seat): MatchPlayer => (seat.kind === "human" ? { kind: "human", playerId: seat.player.id, registered: seat.player.registered } : { kind: "bot" }));
   const autopilot = SEATS.filter((at) => isAway(matchSeats, at)).map((at): Effect => ({ kind: "autopilot", matchId, seat: at, on: true }));
-  return step(next, [...before, ...bank, { kind: "startMatch", matchId, target: room.target, players }, ...autopilot]);
+  return step(next, [...before, ...bank, { kind: "startMatch", matchId, rules: room.rules, target: room.target, players }, ...autopilot]);
 }
 
 function humanEntries(seats: Seats<MatchSeat>): readonly string[] {

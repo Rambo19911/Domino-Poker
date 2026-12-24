@@ -432,6 +432,32 @@ describe("a move once, and only on its turn (K12)", () => {
   });
 });
 
+describe("a move at an end that only All Fives has", () => {
+  it("is refused in a Classic room as one that fits nowhere, to the page that sent it, and is no act of its person: (A) stays, and nobody is told", async () => {
+    const world = new ClassicWorld({ tables: "live", seeds: () => "arms-1" });
+    const [ann, eve] = (await world.connectAll(["ann", "eve"])) as [Client, Client];
+    const annToo = await world.connect("ann");
+    const roomId = await matchOf(world, [ann], ["human", "bot", "bot", "bot"], 0);
+    eve.view(roomId);
+    // ann lets her clock run out until the server plays for her, and then her turn comes.
+    await world.playOut(roomId, [], () => ann.table()!.table.autopilot[0] && firstLegal(ann) !== undefined);
+    const move = firstLegal(ann)!;
+    const told = [annToo, eve].map((client) => client.frames.length);
+
+    for (const end of ["up", "down"] as const) ann.play(roomId, move.turnId, move.tile, end);
+    await world.settle();
+
+    const refused = { type: "CLASSIC_ERROR", code: "illegal_play", roomId };
+    expect(ann.classic().slice(-2)).toEqual([refused, refused]);
+    expect([annToo, eve].map((client) => client.frames.length)).toEqual(told);
+    expect(world.live!.view(`${roomId}:m1`, null)).toMatchObject({ turnId: move.turnId, autopilot: [true, false, false, false] });
+    // The same tile at an end the line has is played, and is her back at the table.
+    ann.play(roomId, move.turnId, move.tile, move.end);
+    await world.settle();
+    expect(eve.table()).toMatchObject({ type: "CLASSIC_EVENT", events: [{ type: "PLAYED", seat: 0, source: "player" }], table: { autopilot: [false, false, false, false] } });
+  });
+});
+
 describe("the room's chat (J6, J20)", () => {
   it("a line said while the room waits or at its table may be translated; one refused was never said", async () => {
     const said = new SaidTexts();
