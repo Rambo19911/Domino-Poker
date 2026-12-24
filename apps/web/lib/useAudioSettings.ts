@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { EffectName } from "./audio/effectFiles";
+import type { EffectName, SoundPlace } from "./audio/effectFiles";
 import { soundEffects } from "./audio/soundEffects";
 import { readLocalStorage, writeLocalStorage } from "./safeStorage";
 
@@ -11,6 +11,7 @@ const BACKGROUND_MUSIC = "/assets/sounds/background_music.mp3";
 const EFFECTS_VOLUME = 0.7;
 
 const play = (name: EffectName): void => soundEffects.play(name);
+const loadPlace = (place: SoundPlace): void => soundEffects.loadPlace(place);
 
 /** `pack`: the sound pack the player wears, by its item in the store; none for a guest. */
 export function useAudioSettings(pack?: string) {
@@ -79,7 +80,8 @@ export function useAudioSettings(pack?: string) {
       setMusicVolume,
       toggleMute: () => setIsMuted((value) => !value),
       toggleMusic: () => setIsMusicEnabled((value) => !value),
-      play
+      play,
+      loadPlace
     }),
     [
       effectsVolume,

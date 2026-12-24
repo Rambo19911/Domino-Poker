@@ -6,7 +6,12 @@ export type TableSound = (typeof TABLE_SOUNDS)[number];
 
 /** The same in every pack, and heard outside a table too. */
 export const COMMON_SOUNDS = ["bidClick", "uiClick", "coinClaim"] as const;
-export type EffectName = TableSound | (typeof COMMON_SOUNDS)[number];
+
+/** The same in every pack too, but heard in one place only, and loaded when it opens. */
+export const PLACE_SOUNDS = { pyramid: ["pyramidPick", "pyramidAlone", "pyramidUndo", "pyramidStuck"] } as const;
+export type SoundPlace = keyof typeof PLACE_SOUNDS;
+
+export type EffectName = TableSound | (typeof COMMON_SOUNDS)[number] | (typeof PLACE_SOUNDS)[SoundPlace][number];
 
 /** Each sound's files; one with several plays them by turns. */
 export type EffectFiles = Readonly<Record<EffectName, readonly string[]>>;
@@ -19,7 +24,11 @@ const STANDARD: EffectFiles = {
   matchWin: ["/assets/sounds/round_win.mp3"],
   bidClick: ["/assets/sounds/bid_click.mp3"],
   uiClick: ["/assets/sounds/mixkit-typewriter-soft-click.wav"],
-  coinClaim: ["/assets/sounds/Coin_claim.mp3"]
+  coinClaim: ["/assets/sounds/Coin_claim.mp3"],
+  pyramidPick: ["/assets/sounds/pyramid_pick.mp3"],
+  pyramidAlone: ["/assets/sounds/pyramid_alone.mp3"],
+  pyramidUndo: ["/assets/sounds/pyramid_undo.mp3"],
+  pyramidStuck: ["/assets/sounds/pyramid_stuck.mp3"]
 };
 
 /** The files of a sound pack, by its item in the store; the standard ones for none, or one this version does not know. */

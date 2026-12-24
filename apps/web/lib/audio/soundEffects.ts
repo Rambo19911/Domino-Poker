@@ -1,4 +1,4 @@
-import { COMMON_SOUNDS, effectFiles, TABLE_SOUNDS, type EffectFiles, type EffectName, type TableSound } from "./effectFiles";
+import { COMMON_SOUNDS, effectFiles, PLACE_SOUNDS, TABLE_SOUNDS, type EffectFiles, type EffectName, type SoundPlace, type TableSound } from "./effectFiles";
 
 export interface EffectSettings {
   readonly muted: boolean;
@@ -66,6 +66,12 @@ export class SoundEffects {
     for (const name of COMMON_SOUNDS) this.worn.files[name].forEach((path) => void this.load(path));
   }
 
+  /** Loads the sounds of a place that opens; those already there are not asked for again. */
+  loadPlace(place: SoundPlace): void {
+    this.askAgain();
+    void this.ready(this.worn.files, PLACE_SOUNDS[place]);
+  }
+
   /** Has sounds of a pack at hand before they are asked for. */
   loadPack(pack: string | undefined, sounds: readonly TableSound[]): void {
     void this.ready(effectFiles(pack), sounds);
@@ -124,7 +130,7 @@ export class SoundEffects {
   }
 
   /** Ready to sound when it can be: only loaded before the first touch. */
-  private async ready(files: EffectFiles, sounds: readonly TableSound[]): Promise<void> {
+  private async ready(files: EffectFiles, sounds: readonly EffectName[]): Promise<void> {
     await Promise.all(sounds.flatMap((name) => files[name]).map((path) => (this.output === null ? this.load(path) : this.decode(path))));
   }
 
