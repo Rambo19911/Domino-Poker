@@ -52,6 +52,27 @@ export const WHEEL_SPINS_A_DAY = 3;
 /** Every so many days with a spin give one golden spin, straight on the ring. */
 export const GOLDEN_EVERY = 7;
 
+/** One step of the Domino Tree. */
+export interface TreeStep {
+  readonly price: number;
+  /** What the fruit of a played day is worth while the tree has this step. */
+  readonly fruit: number;
+  /** Played days an account needs in total before it can buy the step. */
+  readonly days: number;
+}
+
+/** From the first step to the last. They are bought in this order. */
+export const TREE_STEPS: readonly TreeStep[] = [
+  { price: 100_000, fruit: 1_000, days: 0 },
+  { price: 300_000, fruit: 3_000, days: 7 },
+  { price: 700_000, fruit: 6_000, days: 21 },
+  { price: 1_400_000, fruit: 10_000, days: 45 },
+  { price: 2_500_000, fruit: 15_000, days: 90 }
+];
+
+/** The fruit of so many last played days waits on the tree; an older one has fallen. */
+export const TREE_FRUITS_KEPT = 3;
+
 /** The most hints the Sage gives in a round; how many a player gets is `hintsPerRound`. */
 export const MAX_HINTS_PER_ROUND = 3;
 

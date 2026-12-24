@@ -6,13 +6,14 @@ import {
   GOLDEN_EVERY,
   PYRAMID_CLEAR_COINS,
   spinCoins,
+  TREE_STEPS,
   WHEEL_FIELDS,
   WHEEL_RING,
   WHEEL_SPINS_A_DAY
 } from "../src/index.js";
 
 /** The best fruit of the Domino Tree. */
-const BEST_FRUIT = 15_000;
+const BEST_FRUIT = Math.max(...TREE_STEPS.map((step) => step.fruit));
 
 describe("what the Daily Wheel pays on average", () => {
   it("is 14,375 on the ring and 3,325 for a spin, new spins counted", () => {

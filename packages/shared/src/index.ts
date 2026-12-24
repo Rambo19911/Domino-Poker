@@ -21,6 +21,7 @@ export * from "./tableReactions.js";
 export * from "./tableGifts.js";
 export * from "./pyramid.js";
 export * from "./dailyWheel.js";
+export * from "./dominoTree.js";
 export * from "./bossTickets.js";
 export * from "./soloGames.js";
 // Weekly Cup rules. Kept under one name because its domain words (Stage, Seat,
