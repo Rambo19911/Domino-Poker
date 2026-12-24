@@ -37,12 +37,21 @@ export function intlLocale(locale: Locale): string {
   return locale === "no" ? "nb" : locale;
 }
 
+/**
+ * The tags for what Belarusian has the same as Ukrainian: how lists are joined, how numbers are
+ * written and which form a number takes. Chrome knows no Belarusian, and would do it in the
+ * browser's own language. Not for names of months and days, which differ.
+ */
+export function intlTags(locale: Locale): string[] {
+  return locale === "be" ? ["be", "uk"] : [intlLocale(locale)];
+}
+
 export function pluralForm(locale: Locale, forms: PluralForms, count: number): string {
-  return forms[new Intl.PluralRules(intlLocale(locale)).select(count)] ?? forms.other;
+  return forms[new Intl.PluralRules(intlTags(locale)).select(count)] ?? forms.other;
 }
 
 export function translator<M extends { readonly [K in keyof M]: Message }>(locale: Locale, messages: M): Translate<M> {
-  const numbers = new Intl.NumberFormat(intlLocale(locale));
+  const numbers = new Intl.NumberFormat(intlTags(locale));
   return (key: keyof M, params: TextParams = {}): string => {
     const message: Message = messages[key];
     const template = typeof message === "string" ? message : pluralForm(locale, message, Number(params.count));

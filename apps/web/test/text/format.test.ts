@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   countdownClock,
@@ -10,6 +10,7 @@ import {
   formatSeconds,
   formatTimeZoneName
 } from "../../lib/text/format";
+import { pluralForm } from "../../lib/text/translate";
 
 /** Saturday 20:00 in Riga. */
 const START = Date.parse("2026-12-19T18:00:00Z");
@@ -145,5 +146,19 @@ describe("formatTimeZoneName: a zone as the language calls it, the same in winte
 
   it("is the name alone, with nothing of the date", () => {
     for (const code of ["en", "lv", "fi", "uk", "hu"] as const) expect(formatTimeZoneName(code, "Europe/Riga", WINTER), code).not.toMatch(/\d/u);
+  });
+});
+
+describe("a browser that knows no Belarusian, as Chrome", () => {
+  /** What such a browser does with a language: it takes the next that is asked for, and its own in the end. */
+  const without = <T extends new (locales?: string | string[], options?: never) => object>(Known: T): T =>
+    new Proxy(Known, { construct: (target, [locales, options]) => new target([...[locales as string[]].flat().filter((tag) => tag !== "be"), "lv"], options as never) });
+
+  it("writes lists, numbers and the forms of words as Ukrainian does, which are the same, and never in the browser's own language", () => {
+    vi.stubGlobal("Intl", { ...Object.fromEntries(Object.getOwnPropertyNames(Intl).map((name) => [name, Intl[name as keyof typeof Intl]])), ListFormat: without(Intl.ListFormat), PluralRules: without(Intl.PluralRules), NumberFormat: without(Intl.NumberFormat) });
+    expect(formatList("be", ["20", "50"], "conjunction")).toBe("20 і 50");
+    expect(formatNumber("be", 1234567.5)).toBe("1\u00a0234\u00a0567,5");
+    expect(pluralForm("be", { one: "one", few: "few", many: "many", other: "other" }, 5)).toBe("many");
+    vi.unstubAllGlobals();
   });
 });

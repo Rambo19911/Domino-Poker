@@ -21,7 +21,7 @@ import { sk } from "../locales/classic/sk";
 import { sv } from "../locales/classic/sv";
 import { uk } from "../locales/classic/uk";
 import type { ClassicMessages } from "../locales/classic/types";
-import { intlLocale, translator, type Translate } from "../text/translate";
+import { intlTags, translator, type Translate } from "../text/translate";
 
 /**
  * Classic Domino's texts in every language of the app, apart from the flat
@@ -41,5 +41,5 @@ export function classicTexts(locale: Locale): ClassicTexts {
 
 /** Names joined as the language joins a list: "AI 1 and AI 3". */
 export function joinNames(locale: Locale, names: readonly string[]): string {
-  return new Intl.ListFormat(intlLocale(locale), { style: "long", type: "conjunction" }).format(names);
+  return new Intl.ListFormat(intlTags(locale), { style: "long", type: "conjunction" }).format(names);
 }

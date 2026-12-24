@@ -1,6 +1,6 @@
 import type { Locale } from "../i18n";
 
-import { intlLocale } from "./translate";
+import { intlLocale, intlTags } from "./translate";
 
 /**
  * Numbers, instants, lengths and lists in the app's language.
@@ -11,7 +11,7 @@ import { intlLocale } from "./translate";
  */
 
 export function formatNumber(locale: Locale, value: number): string {
-  return new Intl.NumberFormat(intlLocale(locale)).format(value);
+  return new Intl.NumberFormat(intlTags(locale)).format(value);
 }
 
 /**
@@ -102,5 +102,5 @@ export function formatSeconds(locale: Locale, seconds: number): string {
 }
 
 export function formatList(locale: Locale, items: readonly string[], type: "conjunction" | "disjunction"): string {
-  return new Intl.ListFormat(intlLocale(locale), { type }).format(items);
+  return new Intl.ListFormat(intlTags(locale), { type }).format(items);
 }
