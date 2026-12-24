@@ -14,8 +14,10 @@ const LOBBY_PARTS: Readonly<Record<string, string>> = {
   "Boss Arena name": ".bossBranchName",
   "Daily Pyramid plate": ".pyrBranchWheel, .lobbyPlate[data-pyramid-branch] > span:first-child",
   "Daily Pyramid words": ".pyrBranchState, .lobbyPlate[data-pyramid-branch] > span:last-child",
-  "game plate": ".gameBranch .gameBranchBg",
-  "game plate words": ".gameBranch .gameBranchText",
+  "game plate": ".gameBranch:not([data-second]) .gameBranchBg",
+  "game plate words": ".gameBranch:not([data-second]) .gameBranchText",
+  "second game plate": ".gameBranch[data-second] .gameBranchBg",
+  "second game plate words": ".gameBranch[data-second] .gameBranchText",
   coin: ".compactLobbyLogo, .modeWheelLogo",
   profile: ".lobbyProfile",
   "rounds selector": ".compactRoundSelector",
@@ -26,7 +28,8 @@ const LOBBY_PARTS: Readonly<Record<string, string>> = {
 /** On the wheel a plate's words are written on the plate itself: those two are one part. */
 const WRITTEN_ON: Readonly<Record<string, string>> = {
   "Weekly Cup timer": "Weekly Cup plate",
-  "game plate words": "game plate"
+  "game plate words": "game plate",
+  "second game plate words": "second game plate"
 };
 
 /** The round plates about the wheel. */
@@ -34,7 +37,8 @@ const WHEEL_PLATES: Readonly<Record<string, string>> = {
   "Weekly Cup": ".cupBranchWheel .cupBranchBg",
   "Boss Arena": ".bossBranchWheel",
   "Daily Pyramid": ".pyrBranchWheel",
-  "game": ".gameBranchWheel .gameBranchBg"
+  "game": ".gameBranchWheel:not([data-second]) .gameBranchBg",
+  "second game": ".gameBranchWheel[data-second] .gameBranchBg"
 };
 /** Words under a plate that come near the wheel. */
 const WHEEL_WORDS: Readonly<Record<string, string>> = { "Daily Pyramid": ".pyrBranchState" };

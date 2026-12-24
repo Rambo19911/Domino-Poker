@@ -1,12 +1,14 @@
 /* Classic Domino in the lobby: the coin of its games in the wheel's centre and
-   the branch that flips it, on the wheel's right side. Nothing here is drawn
+   the branches that flip it, on the wheel's right side. Nothing here is drawn
    without NEXT_PUBLIC_CLASSIC_MODE=on. Colours come from tokens only.
 
    Where the branch's plate stands on the desktop wheel:
      no profile beside the wheel     on the wheel's axis, the cup's branch mirrored
      a signed-in player's profile    on the axis from 1600px; under that the plate
                                      climbs its orbit, clear of the profile, and its
-                                     spoke passes behind the wheel's upper arc */
+                                     spoke passes behind the wheel's upper arc
+     with All Fives, two plates      one above the axis and one under it, the lower
+                                     from 1340px only */
 
 /* ── The coin ────────────────────────────────────────────────────────────── */
 /* Each face carries its own rim and shadow, so they turn with the coin. */
@@ -139,13 +141,13 @@
   stroke-width: 1;
 }
 
-.modeWheel:has(.gameBranch:hover) .gamePlate,
-.modeWheel:has(.gameBranch:focus-visible) .gamePlate {
+.gameBranchArt:has(+ .gameBranch:hover) .gamePlate,
+.gameBranchArt:has(+ .gameBranch:focus-visible) .gamePlate {
   fill: rgb(var(--wheel-arc-top-rgb) / 0.98);
   filter: drop-shadow(0 0 14px rgb(var(--primary-rgb) / 0.45));
 }
 
-.modeWheel:has(.gameBranch:hover) .gameSpark {
+.gameBranchArt:has(+ .gameBranch:hover) .gameSpark {
   animation: gameSparkRun 0.9s var(--ease-standard) infinite;
 }
 
@@ -296,6 +298,62 @@
     left: var(--game-narrow-lift-x);
     top: var(--game-narrow-lift-y);
     width: var(--game-narrow-d);
+  }
+}
+
+/* Two plates, for the two games the coin does not show: neither stands on the axis, at any
+   width. The orbit is theirs together, so it stays where the axis is. */
+.gameBranchArt[data-lifts="always"] .gameOrbit {
+  transform: rotate(calc(-1 * var(--game-lift)));
+  transform-origin: 250px 250px;
+}
+
+@media (min-width: 1600px) {
+  .gameBranchArt[data-lifts="always"] g {
+    transform: rotate(var(--game-lift));
+  }
+
+  .gameBranchArt[data-lifts="always"] .gameShaft {
+    stroke-dasharray: 35 100 200;
+  }
+
+  .gameBranchArt[data-lifts="always"] .gameSpark {
+    display: none;
+  }
+
+  .gameBranchWheel[data-lifts="always"] {
+    left: var(--game-wide-lift-x);
+    top: var(--game-wide-lift-y);
+  }
+}
+
+/* The lower place is the profile's until the window is this wide: the upper plate goes round the games alone. */
+@media (max-width: 1339px) {
+  .gameBranchArt[data-second],
+  .gameBranchWheel[data-second] {
+    display: none;
+  }
+}
+
+/* The profile's numbers reach furthest towards the lower plate. Where that plate is close, their
+   box is never wider than the picture: its halves are equal while the words fit, and else the
+   longer words take room from the other half. A second line of words would leave a low window. */
+@media (min-width: 1340px) and (max-width: 1439px) and (min-height: 681px) {
+  .lobbyShell:has(.gameBranchWheel[data-second]) .lobbyProfileAuthed {
+    display: flex;
+    flex-wrap: wrap;
+    width: min-content;
+  }
+
+  .lobbyShell:has(.gameBranchWheel[data-second]) .lobbyProfileAvatarBlock {
+    flex: 0 0 100%;
+    order: -1;
+  }
+
+  .lobbyShell:has(.gameBranchWheel[data-second]) .lobbyProfileStats {
+    flex: 1 1 0;
+    min-width: max-content;
+    padding-inline: 6px;
   }
 }
 

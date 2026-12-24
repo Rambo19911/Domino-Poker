@@ -2,7 +2,7 @@
 //
 // `npm run test` has no PostgreSQL, and `npm run test:web` builds the client without the Weekly
 // Challenge and Classic Domino, so each skips what it cannot run. Here a throwaway PostgreSQL runs
-// in Docker, and the browser tests run on the site with both games, as it is live; the specs that
+// in Docker, and the browser tests run on the site with both games, as it is live, and All Fives; the specs that
 // leave something out there run again on a site without the games. At the end every test that no
 // run has executed is named, and fails the command unless NOT_HERE gives the reason. The output of
 // each step is in .cache/test-all.
@@ -88,7 +88,7 @@ async function everything(address) {
   await vitest("core-slow", "packages/core", { args: "--config vitest.slow.config.ts" });
   await vitest("core-math", "packages/core", { args: "--config vitest.math.config.ts" });
   // Four files at a time, each in a browser of its own; the tests of one file still go one after another.
-  await browser("browser-with-both-games", { args: "--workers=4", env: { CUP_E2E: "1", CLASSIC_E2E: "1", E2E_DATABASE_URL: address("domino_e2e") } });
+  await browser("browser-with-both-games", { args: "--workers=4", env: { CUP_E2E: "1", CLASSIC_E2E: "1", FIVES_E2E: "1", E2E_DATABASE_URL: address("domino_e2e") } });
   const leftOut = new Set(neverExecuted().flatMap((test) => /^tests\/e2e\/[^:]+/u.exec(test) ?? []));
   // One at a time: these measure how smoothly the themes move.
   if (leftOut.size > 0) await browser("browser-without-the-games", { args: [...leftOut].join(" "), env: { THEME_PERF: "1" } });

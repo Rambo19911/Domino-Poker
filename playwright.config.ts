@@ -12,6 +12,8 @@ const cupOn = process.env.CUP_E2E === "1";
 // Classic Domino likewise: its specs run in a run of their own, CLASSIC_E2E=1, against
 // a client built with it on; every other run checks that it is not there.
 const classicOn = process.env.CLASSIC_E2E === "1";
+// All Fives is a game of Classic Domino's module: FIVES_E2E=1 turns its two switches on, in a run with Classic on.
+const fivesOn = classicOn && process.env.FIVES_E2E === "1";
 // The server's side of either (Classic Domino's open rooms, the cup) needs PostgreSQL:
 // a run that gives one (E2E_DATABASE_URL, e.g. a throwaway container) turns on there
 // what the client has on, as a deployment does. Both together, CUP_E2E=1 CLASSIC_E2E=1,
@@ -29,7 +31,8 @@ const webEnv = {
   // The client finds the game server on port 4000 by itself; told only when it is elsewhere.
   ...(serverPort === 4000 ? {} : { NEXT_PUBLIC_MP_WS_URL: `ws://127.0.0.1:${serverPort}/ws` }),
   ...(cupOn ? { NEXT_PUBLIC_CUP_MODE: "on" } : {}),
-  ...(classicOn ? { NEXT_PUBLIC_CLASSIC_MODE: "on" } : {})
+  ...(classicOn ? { NEXT_PUBLIC_CLASSIC_MODE: "on" } : {}),
+  ...(fivesOn ? { NEXT_PUBLIC_CLASSIC_FIVES: "on" } : {})
 };
 
 // These take pictures and check nothing: they are there only for who names a directory.
@@ -76,7 +79,7 @@ export default defineConfig({
       env: {
         HTTP_PORT: String(serverPort),
         DATABASE_URL: database ?? ":memory:",
-        ...(classicOn && database !== undefined ? { CLASSIC_MODE: "on" } : {}),
+        ...(classicOn && database !== undefined ? { CLASSIC_MODE: "on", ...(fivesOn ? { CLASSIC_FIVES: "on" } : {}) } : {}),
         ...(cupOn && database !== undefined ? { CUP_MODE: "on" } : {}),
         // The specs that register say whose address they come from (tests/e2e/newcomer.ts).
         TRUST_PROXY: "true",

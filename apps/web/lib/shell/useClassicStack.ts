@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CLASSIC_CONFIG, type BotLevel } from "@domino-poker/core/classic";
+import type { BotLevel, Rules } from "@domino-poker/core/classic";
 import type { SoloGameStarted } from "@domino-poker/shared";
 
 import { useClassicLink, type ClassicLink } from "../classic/classicLink";
@@ -9,6 +9,7 @@ import { CLASSIC_ON } from "../classic/classicSwitch";
 import { nextGame, useLobbyGame, type LobbyGame } from "../classic/lobbyGame";
 import { useSeatHold } from "../classic/rooms/seatHold";
 import { askForMatch } from "../classic/soloRecord";
+import { FIRST_TARGETS, type Targets } from "../classic/targets";
 
 /** The setup of a match against bots, open over the lobby: its two ways out. */
 export interface ClassicSetup {
@@ -20,27 +21,33 @@ export interface ClassicSetup {
   readonly onCancel: () => void;
 }
 
-/** What the lobby draws of Classic Domino and can ask of it. */
+/** The setup as the lobby opens it: it names its game, which need not be the coin's (an address can ask for either). */
+export interface LobbySetup extends ClassicSetup {
+  readonly rules: Rules;
+}
+
+/** What the lobby draws of Classic Domino and All Fives and can ask of them. */
 export interface LobbyClassic {
   /** The game the centre's coin shows. */
   readonly game: LobbyGame;
   /** How many times the player has flipped the coin since the page opened: a flip is played, a kept choice is not. */
   readonly flips: number;
-  /** Flips the coin to the next game. */
-  readonly onSwitch: () => void;
-  /** The points a Classic match is played to: the wheel's arc and the setup choose the same ones. */
-  readonly target: number;
-  readonly onTargetChange: (target: number) => void;
+  /** Flips the coin to this game; to the next one in the coin's order when none is named. */
+  readonly onSwitch: (to?: LobbyGame) => void;
+  /** The points a match of each game is played to: the wheel's arc and the setup choose the same ones. */
+  readonly targets: Targets;
+  readonly onTargetChange: (rules: Rules, target: number) => void;
   /** The wheel's single-player half: the setup of a match against bots. */
-  readonly onStartBots: () => void;
+  readonly onStartBots: (rules: Rules) => void;
   /** The setup, while it is open over the lobby; `null` while it is not. */
-  readonly setup: ClassicSetup | null;
+  readonly setup: LobbySetup | null;
   /** The wheel's multiplayer half: the open rooms. */
-  readonly onOpenRooms: () => void;
+  readonly onOpenRooms: (rules: Rules) => void;
 }
 
 /** A match the player confirmed on this visit to its address: its bots, and its table once the table's code and the server's answer have come. */
 export interface ConfirmedMatch<Table> {
+  readonly rules: Rules;
   readonly level: BotLevel;
   readonly table: Table | null;
   /** The match as the server deals it; `null` when the page deals it itself. */
@@ -51,25 +58,36 @@ export interface ConfirmedMatch<Table> {
 export type ClassicShown<Table> =
   | { readonly kind: "none" }
   /** The setup of a match against bots, over the lobby; `busy` once it is confirmed, until its table can be shown. */
-  | { readonly kind: "setup"; readonly busy: boolean }
+  | { readonly kind: "setup"; readonly rules: Rules; readonly busy: boolean }
   /** A match against bots at its table, in place of the lobby. */
-  | { readonly kind: "bots"; readonly seed: string | null; readonly level: BotLevel; readonly table: Table; readonly dealt: SoloGameStarted | null }
-  /** The open rooms, in place of the lobby. */
-  | { readonly kind: "rooms" };
+  | {
+      readonly kind: "bots";
+      readonly rules: Rules;
+      readonly seed: string | null;
+      readonly level: BotLevel;
+      readonly table: Table;
+      readonly dealt: SoloGameStarted | null;
+    }
+  /** The open rooms of the game the address names, in place of the lobby. */
+  | { readonly kind: "rooms"; readonly rules: Rules };
 
 /**
  * What the address, the player's confirmation and a held seat show. The bots'
- * address (`#classic`) is a match against bots from its setup to its table:
+ * address (`#classic`, `#fives`) is a match against bots from its setup to its table:
  * the setup over the lobby until the player confirms it and its table can be
  * shown, the table from then on. A seat at a room's table holds the player
  * at the rooms whatever the address says.
  */
 export function classicShown<Table>(link: ClassicLink | null, confirmed: ConfirmedMatch<Table> | null, seated: boolean): ClassicShown<Table> {
-  if (seated || link?.kind === "rooms") return { kind: "rooms" };
+  if (seated || link?.kind === "rooms") return { kind: "rooms", rules: link?.rules ?? "classic" };
   if (link === null) return { kind: "none" };
-  if (confirmed === null || confirmed.table === null) return { kind: "setup", busy: confirmed !== null };
-  return { kind: "bots", seed: link.seed, level: confirmed.level, table: confirmed.table, dealt: confirmed.dealt };
+  const { rules } = link;
+  if (confirmed === null || confirmed.table === null) return { kind: "setup", rules, busy: confirmed !== null };
+  return { kind: "bots", rules, seed: link.seed, level: confirmed.level, table: confirmed.table, dealt: confirmed.dealt };
 }
+
+/** Whether the address is still the one the match was confirmed at: a match belongs to one visit of its game's. */
+const isAtMatch = (link: ClassicLink | null, { rules }: ConfirmedMatch<unknown>): boolean => link?.kind === "bots" && link.rules === rules;
 
 /** Whether the address names the very match to deal. */
 const givesSeed = (link: ClassicLink | null): boolean => link?.kind === "bots" && link.seed !== null;
@@ -81,15 +99,15 @@ export interface ClassicStack<Table> {
   readonly shown: ClassicShown<Table>;
   /** The rooms' screen heard from the server whether the player holds a seat. */
   readonly onSeated: (seated: boolean) => void;
-  /** The points the confirmed match against bots is played to. */
-  readonly target: number;
-  /** Leaves a Classic screen, or the setup, for the lobby, with the coin on Classic. */
+  /** The points a match of each game against bots is played to. */
+  readonly targets: Targets;
+  /** Leaves a screen of either game, or its setup, for the lobby, with the coin on that game. */
   readonly exit: () => void;
 }
 
 /**
- * Classic Domino above the screens: which game the lobby's coin shows, the
- * points chosen for a match, the way into and out of Classic's screens, and
+ * Classic Domino and All Fives above the screens: which game the lobby's coin shows, the
+ * points chosen for a match of each, the way into and out of their screens, and
  * the seat that holds its player at the rooms. `loadTable` fetches the code of
  * the bots' table, only once a match is confirmed: the lobby stays until it is
  * here, so no empty page stands between the two. An account's match is dealt by
@@ -100,22 +118,22 @@ export function useClassicStack<Table>(loadTable: () => Promise<Table>, getToken
   const { game, choose } = useLobbyGame(on);
   const seat = useSeatHold(on);
   const [flips, setFlips] = useState(0);
-  const [target, setTarget] = useState<number>(CLASSIC_CONFIG.target.default);
+  const [targets, setTargets] = useState(FIRST_TARGETS);
   const [confirmed, setConfirmed] = useState<ConfirmedMatch<Table> | null>(null);
   // A match belongs to one visit of its address: leaving the address (the system's Back too) leaves the match.
-  if (confirmed !== null && link.link?.kind !== "bots") setConfirmed(null);
+  if (confirmed !== null && !isAtMatch(link.link, confirmed)) setConfirmed(null);
   const shown = classicShown(link.link, confirmed, seat.hold !== "none");
   const exit = () => {
     seat.release();
     link.close();
-    choose("classic");
+    if (shown.kind !== "none") choose(shown.rules);
   };
-  const play = (level: BotLevel) => {
-    const mine: ConfirmedMatch<Table> = { level, table: null, dealt: null };
+  const play = (rules: Rules, level: BotLevel) => {
+    const mine: ConfirmedMatch<Table> = { rules, level, table: null, dealt: null };
     setConfirmed(mine);
-    Promise.all([loadTable(), givesSeed(link.link) ? null : askForMatch(getToken(), { rules: "classic", target, level })]).then(
+    Promise.all([loadTable(), givesSeed(link.link) ? null : askForMatch(getToken(), { rules, target: targets[rules], level })]).then(
       // A setup closed meanwhile confirmed nothing: its table is not shown, nor its deals in a match confirmed since.
-      ([table, dealt]) => setConfirmed((now) => (now === mine ? { level, table, dealt } : now)),
+      ([table, dealt]) => setConfirmed((now) => (now === mine ? { ...mine, table, dealt } : now)),
       // Code that does not come fails as every screen's does: thrown where the app's error screen catches it.
       (failure: unknown) =>
         setConfirmed(() => {
@@ -127,16 +145,17 @@ export function useClassicStack<Table>(loadTable: () => Promise<Table>, getToken
     ? {
         game,
         flips,
-        onSwitch: () => {
-          choose(nextGame(game));
+        onSwitch: (to = nextGame(game)) => {
+          if (to === game) return;
+          choose(to);
           setFlips((count) => count + 1);
         },
-        target,
-        onTargetChange: setTarget,
-        onStartBots: () => link.open("bots"),
-        setup: shown.kind === "setup" ? { busy: shown.busy, onPlay: play, onCancel: exit } : null,
-        onOpenRooms: () => link.open("rooms")
+        targets,
+        onTargetChange: (rules, target) => setTargets((all) => ({ ...all, [rules]: target })),
+        onStartBots: (rules) => link.open(rules, "bots"),
+        setup: shown.kind === "setup" ? { rules: shown.rules, busy: shown.busy, onPlay: (level) => play(shown.rules, level), onCancel: exit } : null,
+        onOpenRooms: (rules) => link.open(rules, "rooms")
       }
     : null;
-  return { lobby, shown, onSeated: seat.told, target, exit };
+  return { lobby, shown, onSeated: seat.told, targets, exit };
 }

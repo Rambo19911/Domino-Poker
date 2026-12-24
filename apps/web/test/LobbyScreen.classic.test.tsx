@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
+import { CLASSIC_CONFIG, FIVES_CONFIG } from "@domino-poker/core/classic";
 
 import { LobbyScreen } from "../components/LobbyScreen";
 import { CLASSIC_EMBLEM_SRC } from "../components/classic/ClassicTable";
 import type { LobbyParts } from "../components/classic/hub/lobbyParts";
 import { COIN_EDGE_MS } from "../components/classic/hub/useCoinTurn";
+import { FIRST_TARGETS } from "../lib/classic/targets";
 import { classicTexts } from "../lib/classic/texts";
+import { fivesTexts } from "../lib/fives/texts";
 import { useBossArena } from "../lib/boss/useBossArena";
 import { bossTickets } from "./boss/tickets";
 import { useCupArena } from "../lib/cup/useCupArena";
@@ -27,9 +29,10 @@ import type { UseAuthUser } from "../lib/auth/useAuthUser";
 
 // The lobby reaches Classic's side through one lazy door, so that a lobby without Classic loads none of it
 // (the end-to-end runs check both sides of that). Here the door is open already: these tests are of what it shows.
-vi.mock("../components/classic/hub/LazyClassicLobbyFace", async () => ({
-  LazyClassicLobbyFace: (await import("../components/classic/hub/ClassicLobbyFace")).ClassicLobbyFace
+const { openDoor } = vi.hoisted(() => ({
+  openDoor: async () => ({ LazyClassicLobbyFace: (await import("../components/classic/hub/ClassicLobbyFace")).ClassicLobbyFace })
 }));
+vi.mock("../components/classic/hub/LazyClassicLobbyFace", openDoor);
 
 const t = getAppStrings("en");
 const ct = classicTexts("en");
@@ -70,21 +73,29 @@ const calls = {
   cancel: vi.fn()
 };
 
+/** `target`: the points chosen for Classic Domino; All Fives' stay the first ones. */
 function classicOf(game: LobbyClassic["game"], target: number = CLASSIC_CONFIG.target.default, flips = 0): LobbyClassic {
-  return { game, flips, onSwitch: calls.flip, target, onTargetChange: calls.target, onStartBots: calls.bots, setup: null, onOpenRooms: calls.rooms };
+  return { game, flips, onSwitch: calls.flip, targets: { ...FIRST_TARGETS, classic: target }, onTargetChange: calls.target, onStartBots: calls.bots, setup: null, onOpenRooms: calls.rooms };
 }
 
 /** The lobby with the setup of a match against bots open over it. */
 function settingUp(target: number = CLASSIC_CONFIG.target.default, busy = false, game: LobbyClassic["game"] = "classic"): LobbyClassic {
-  return { ...classicOf(game, target), setup: { busy, onPlay: calls.play, onCancel: calls.cancel } };
+  return { ...classicOf(game, target), setup: { rules: "classic", busy, onPlay: calls.play, onCancel: calls.cancel } };
 }
 
-function Lobby({ classic, status = "anonymous" }: { readonly classic: LobbyClassic | null; readonly status?: "authenticated" | "anonymous" }) {
+interface LobbyProps {
+  readonly classic: LobbyClassic | null;
+  readonly status?: "authenticated" | "anonymous";
+  /** The lobby of another build than this one. */
+  readonly Screen?: typeof LobbyScreen;
+}
+
+function Lobby({ classic, status = "anonymous", Screen = LobbyScreen }: LobbyProps) {
   const audio = useAudioSettings();
   const cupArena = useCupArena();
   const auth = authOf(status);
   return (
-    <LobbyScreen
+    <Screen
       audio={audio}
       labels={t}
       locale="en"
@@ -267,7 +278,7 @@ describe("the lobby with the coin on Classic Domino", () => {
     click(labelled(".roundArcSelector button", ct("morePoints")));
     click(labelled(".roundArcSelector button", ct("fewerPoints")));
     click(labelled(".compactRoundSelector button", ct("morePoints")));
-    expect(calls.target.mock.calls.map(([value]) => value)).toEqual([150 + step, 150 - step, 150 + step]);
+    expect(calls.target.mock.calls).toEqual([150 + step, 150 - step, 150 + step].map((points) => ["classic", points]));
     expect(calls.rounds).not.toHaveBeenCalled();
   });
 
@@ -276,9 +287,11 @@ describe("the lobby with the coin on Classic Domino", () => {
     click(one(".singleModeControls .playButton"));
     click(one(".compactPlayButton"));
     expect(calls.bots).toHaveBeenCalledTimes(2);
+    expect(calls.bots).toHaveBeenLastCalledWith("classic");
     click(one(".multiModeControls .playButton"));
     click(one(".compactMultiplayerButton"));
     expect(calls.rooms).toHaveBeenCalledTimes(2);
+    expect(calls.rooms).toHaveBeenLastCalledWith("classic");
     expect([calls.single.mock.calls.length, calls.multi.mock.calls.length]).toEqual([0, 0]);
   });
 
@@ -317,7 +330,7 @@ describe("the setup of a match against bots", () => {
   it("changes the points where the wheel keeps them: one choice for both", () => {
     render(<Lobby classic={settingUp(100)} />);
     press("300");
-    expect(calls.target.mock.calls).toEqual([[300]]);
+    expect(calls.target.mock.calls).toEqual([["classic", 300]]);
   });
 
   it("starts the match with the level chosen, only when Play is pressed", () => {
@@ -632,6 +645,87 @@ describe("the coin of three games, in a build with All Fives", () => {
       vi.advanceTimersByTime(1);
     });
     expect(one("p").textContent).toBe(to);
+  });
+});
+
+describe("the lobby of a build with All Fives", () => {
+  /** The whole lobby as such a build has it: the switches are read once, when it loads. */
+  async function lobbyWithFives(): Promise<typeof LobbyScreen> {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_CLASSIC_MODE", "on");
+    vi.stubEnv("NEXT_PUBLIC_CLASSIC_FIVES", "on");
+    // What a mock gave once is kept: registered anew, the door leads to this build's hub.
+    vi.doMock("../components/classic/hub/LazyClassicLobbyFace", openDoor);
+    const { LobbyScreen: built } = await import("../components/LobbyScreen");
+    vi.unstubAllEnvs();
+    return built;
+  }
+  const ft = fivesTexts("en");
+  /** The games offered beside the coin in one place, in the order they stand. */
+  const offers = (place: (typeof PLACES)[number]) => [...document.querySelectorAll<HTMLElement>(`${place} .gameBranch`)].map((plate) => plate.getAttribute("aria-label"));
+
+  it.each([
+    ["poker", "Classic Domino", "All Fives"],
+    ["classic", "All Fives", "Domino Poker"],
+    ["fives", "Domino Poker", "Classic Domino"]
+  ] as const)("offers the two other games on the wheel with the coin on %s, the next one first, and the next one alone on a phone", async (game, next, other) => {
+    render(<Lobby Screen={await lobbyWithFives()} classic={classicOf(game)} />);
+    expect(offers(".modeWheel")).toEqual([`Switch game to ${next}`, `Switch game to ${other}`]);
+    expect(offers(".compactLobbyPanel")).toEqual([`Switch game to ${next}`]);
+  });
+
+  it("flips on to the next game from the upper plate, and to the very game the lower one shows", async () => {
+    render(<Lobby Screen={await lobbyWithFives()} classic={classicOf("poker")} />);
+    for (const plate of document.querySelectorAll<HTMLElement>(".modeWheel .gameBranch")) click(plate);
+    expect(calls.flip.mock.calls).toEqual([[], ["fives"]]);
+  });
+
+  it("chooses All Fives' own points on the arc and describes All Fives with them, whatever was chosen for Classic Domino", async () => {
+    render(<Lobby Screen={await lobbyWithFives()} classic={classicOf("fives", 250)} />);
+    const { min, max, step } = FIVES_CONFIG.target;
+    expect(arc()).toEqual({ label: ct("target"), range: [min, max, 150], shown: [ct("target"), "150"] });
+    click(labelled(".roundArcSelector button", ct("morePoints")));
+    expect(calls.target.mock.calls).toEqual([["fives", 150 + step]]);
+    expect(one(".lobbyAboutText").textContent).toBe(ft("about", { target: 150 }));
+  });
+
+  it("starts a match of All Fives from the single-player half, and opens its rooms from the multiplayer half", async () => {
+    render(<Lobby Screen={await lobbyWithFives()} classic={classicOf("fives")} />);
+    click(one(".singleModeControls .playButton"));
+    click(one(".compactPlayButton"));
+    expect(calls.bots.mock.calls).toEqual([["fives"], ["fives"]]);
+    click(one(".multiModeControls .playButton"));
+    click(one(".compactMultiplayerButton"));
+    expect([calls.rooms.mock.calls, calls.multi.mock.calls.length]).toEqual([[["fives"], ["fives"]], 0]);
+  });
+
+  it("sets up the game its setup names, over any game on the coin", async () => {
+    const setup = { rules: "fives", busy: false, onPlay: calls.play, onCancel: calls.cancel } as const;
+    render(<Lobby Screen={await lobbyWithFives()} classic={{ ...classicOf("classic", 250), setup }} />);
+    const dialog = within(screen.getByRole("dialog", { name: "All Fives" }));
+    expect(dialog.getByRole("button", { name: "150" }).getAttribute("aria-pressed")).toBe("true");
+    click(dialog.getByRole("button", { name: "300" }));
+    expect(calls.target.mock.calls).toEqual([["fives", 300]]);
+  });
+
+  it.each([
+    ["poker", "Classic Domino"],
+    ["classic", "Classic Domino"],
+    ["fives", "All Fives"]
+  ] as const)("opens the profile's statistics, with the coin on %s, on those of %s", async (game, name) => {
+    render(<Lobby Screen={await lobbyWithFives()} classic={classicOf(game)} status="authenticated" />);
+    click(one(".lobbyProfile"));
+    click(screen.getByRole("tab", { name: t.statistics }));
+    expect(screen.getByRole("region", { name })).toBeTruthy();
+  });
+
+  it.each([
+    ["classic", ct("lbTitle")],
+    ["fives", ft("lbTitle")]
+  ] as const)("opens the leaderboard on the coin's game: %s", async (game, name) => {
+    render(<Lobby Screen={await lobbyWithFives()} classic={classicOf(game)} status="authenticated" />);
+    click(topBarButton(t.leaderboard));
+    expect(screen.getByRole("dialog", { name })).toBeTruthy();
   });
 });
 

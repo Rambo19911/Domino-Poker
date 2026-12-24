@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
+import { FIVES_RUN } from "./fives-run";
 
 // Classic Domino as a visitor meets it: through the lobby's wheel, on a computer and
 // on an upright phone. The branch on the wheel's right flips the centre's coin; with
@@ -77,7 +78,7 @@ for (const size of SIZES) {
     const points = hub.getByRole("slider", { name: "Points" });
     await expect(points).toBeVisible();
     await expect(hub.getByRole("slider", { name: "Rounds" })).toHaveCount(0);
-    await expect(hub.getByRole("button", { name: "Switch game to Domino Poker" })).toBeVisible();
+    await expect(hub.getByRole("button", { name: `Switch game to ${FIVES_RUN ? "All Fives" : "Domino Poker"}` })).toBeVisible();
     await hub.getByRole("button", { name: "Fewer points" }).click();
     await expect(page.locator(".lobbyAbout")).toContainText("play to 50 points");
     expect(await misplaced(page, drawn())).toEqual([]);
@@ -183,7 +184,8 @@ for (const size of SIZES) {
     await expect(coin).not.toHaveAttribute("data-moved", "");
     await expect(points).toBeVisible();
 
-    // And back to Domino Poker.
+    // And back to Domino Poker, past the third game where there is one.
+    if (FIVES_RUN) await hub.getByRole("button", { name: "Switch game to All Fives" }).click();
     await hub.getByRole("button", { name: "Switch game to Domino Poker" }).click();
     await expect(coin).toHaveAttribute("data-game", "poker");
     await expect(hub.getByRole("slider", { name: "Rounds" })).toBeVisible();

@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { CLASSIC_HASH, CLASSIC_ROOMS_HASH, enterClassic, leaveClassic, readClassicLink } from "../../lib/classic/classicLink";
+import { CLASSIC_HASH, CLASSIC_ROOMS_HASH, FIVES_ROOMS_HASH, enterClassic, leaveClassic, readClassicLink } from "../../lib/classic/classicLink";
 
 describe("the address of Classic Domino", () => {
   it("opens a match against bots, with a seed when the address gives one", () => {
-    expect(readClassicLink("#classic", true)).toEqual({ kind: "bots", seed: null });
-    expect(readClassicLink("#classic=abc%20d", true)).toEqual({ kind: "bots", seed: "abc d" });
+    expect(readClassicLink("#classic", true)).toEqual({ kind: "bots", rules: "classic", seed: null });
+    expect(readClassicLink("#classic=abc%20d", true)).toEqual({ kind: "bots", rules: "classic", seed: "abc d" });
   });
 
   it("opens the open rooms' lobby", () => {
-    expect(readClassicLink("#classic-rooms", true)).toEqual({ kind: "rooms" });
+    expect(readClassicLink("#classic-rooms", true)).toEqual({ kind: "rooms", rules: "classic" });
   });
 
   it("means nothing without the switch, or for another address", () => {
@@ -19,6 +19,25 @@ describe("the address of Classic Domino", () => {
     expect(readClassicLink("#classic=%E0%A4%A", true)).toBeNull();
     expect(readClassicLink("#classic-roomsx", true)).toBeNull();
     expect(readClassicLink("#cup", true)).toBeNull();
+  });
+});
+
+describe("the address of All Fives", () => {
+  it("opens the same screens as Classic Domino's, for its own game", () => {
+    expect(readClassicLink("#fives", true, true)).toEqual({ kind: "bots", rules: "fives", seed: null });
+    expect(readClassicLink("#fives=abc%20d", true, true)).toEqual({ kind: "bots", rules: "fives", seed: "abc d" });
+    expect(readClassicLink(FIVES_ROOMS_HASH, true, true)).toEqual({ kind: "rooms", rules: "fives" });
+    expect(readClassicLink("#classic", true, true)).toEqual({ kind: "bots", rules: "classic", seed: null });
+  });
+
+  it("means nothing in a build without All Fives or without Classic, or for another address", () => {
+    for (const hash of ["#fives", "#fives=abc", "#fives-rooms"]) {
+      expect(readClassicLink(hash, true, false)).toBeNull();
+      expect(readClassicLink(hash, true)).toBeNull();
+      expect(readClassicLink(hash, false, true)).toBeNull();
+    }
+    expect(readClassicLink("#fives=", true, true)).toBeNull();
+    expect(readClassicLink("#fivesx", true, true)).toBeNull();
   });
 });
 

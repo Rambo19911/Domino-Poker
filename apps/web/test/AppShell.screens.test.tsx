@@ -57,6 +57,8 @@ const fake = vi.hoisted(() => ({
   look: {} as { readonly frame?: string },
   /** The build's Classic Domino switch (NEXT_PUBLIC_CLASSIC_MODE). */
   classic: false,
+  /** The build's All Fives switch (NEXT_PUBLIC_CLASSIC_FIVES). */
+  fives: false,
   /** The connection's link changes. */
   link: (_link: string): void => undefined,
   wantReload: vi.fn(),
@@ -69,6 +71,11 @@ vi.mock("../lib/classic/classicSwitch", () => ({
     return fake.classic;
   }
 }));
+vi.mock("../lib/fives/fivesSwitch", () => ({
+  get FIVES_ON() {
+    return fake.fives;
+  }
+}));
 vi.mock("../components/classic/ClassicScreen", () => ({
   ClassicScreen: (props: Props) => {
     const me = props.me as { name: string; avatarUrl: string | null; loadout?: { frame?: string } };
@@ -76,6 +83,7 @@ vi.mock("../components/classic/ClassicScreen", () => ({
       <div
         data-testid="screen"
         data-screen="classic"
+        data-rules={String(props.rules)}
         data-seed={String(props.seed)}
         data-dealt={JSON.stringify(props.dealt)}
         data-token={String(call(props, "getToken"))}
@@ -203,18 +211,18 @@ vi.mock("../components/LobbyScreen", () => ({
         data-boss-arena={bossArena.open ? "open" : "closed"}
         data-pyramid={pyramid.open ? "open" : "closed"}
         data-pyramid-day={pyramid.day.data.status}
-        data-classic={classic === null ? "none" : `${classic.game}:${classic.target}`}
+        data-classic={classic === null ? "none" : `${classic.game}:${classic.targets[classic.game === "fives" ? "fives" : "classic"]}`}
         data-flips={classic === null ? "none" : String(classic.flips)}
         data-setup={setupOf(classic)}
         data-earned={String(useEarnedTitle())}
       >
         {classic === null ? null : (
           <>
-            <button type="button" onClick={classic.onSwitch}>switch game</button>
-            <button type="button" onClick={() => classic.onTargetChange(150)}>pick 150 points</button>
-            <button type="button" onClick={() => classic.onTargetChange(250)}>pick 250 points</button>
-            <button type="button" onClick={classic.onStartBots}>classic bots</button>
-            <button type="button" onClick={classic.onOpenRooms}>classic rooms</button>
+            <button type="button" onClick={() => classic.onSwitch()}>switch game</button>
+            <button type="button" onClick={() => classic.onTargetChange("classic", 150)}>pick 150 points</button>
+            <button type="button" onClick={() => classic.onTargetChange("classic", 250)}>pick 250 points</button>
+            <button type="button" onClick={() => classic.onStartBots("classic")}>classic bots</button>
+            <button type="button" onClick={() => classic.onOpenRooms("classic")}>classic rooms</button>
             <button type="button" onClick={() => classic.setup?.onPlay("hard")}>play hard</button>
             <button type="button" onClick={() => classic.setup?.onCancel()}>close setup</button>
           </>
@@ -359,6 +367,7 @@ async function mount(auth: FakeAuth = GUEST) {
 
 beforeEach(() => {
   fake.classic = false;
+  fake.fives = false;
   fake.look = {};
   window.localStorage.clear();
   window.sessionStorage.clear();
@@ -902,6 +911,27 @@ describe("Classic Domino", () => {
     expect(shown().dataset.player).toBe("You");
   });
 
+  it("plays All Fives from its own address, at its table and to its own points, and leaves the coin on it", async () => {
+    fake.classic = true;
+    fake.fives = true;
+    window.history.replaceState(null, "", "/#fives=seed-1");
+    await mount();
+    expect(shown().dataset).toMatchObject({ screen: "lobby", setup: "open", classic: "poker:100" });
+    await press("play hard");
+    expect(shown().dataset).toMatchObject({ screen: "classic", rules: "fives", target: "150", seed: "seed-1", level: "hard" });
+    await press("leave classic");
+    expect(shown().dataset).toMatchObject({ screen: "lobby", setup: "closed", classic: "fives:150" });
+    expect(window.location.hash).toBe("");
+  });
+
+  it("deals Classic Domino at Classic's address", async () => {
+    fake.classic = true;
+    window.history.replaceState(null, "", "/#classic");
+    await mount();
+    await press("play hard");
+    expect(shown().dataset.rules).toBe("classic");
+  });
+
   it("ignores an address that only starts like Classic's", async () => {
     fake.classic = true;
     for (const hash of ["#classic=", "#classics", "#cup", "#classic=%E0%A4%A"]) {
@@ -1142,6 +1172,7 @@ describe("a seat at a Classic table", () => {
 
   it("remembers no seat without Classic's switch, and reads none", async () => {
     fake.classic = false;
+  fake.fives = false;
     window.localStorage.setItem(SEAT_KEY, "1");
     window.history.replaceState(null, "", "/");
     const read = vi.spyOn(Storage.prototype, "getItem");

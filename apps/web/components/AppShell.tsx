@@ -351,7 +351,7 @@ interface ScreenParams {
   readonly game: object;
   /** A cup table, shown in place of the lobby. */
   readonly "cup-table": object;
-  /** A confirmed Classic Domino match against bots at its table, in place of the lobby (see `useClassicStack`). */
+  /** A confirmed match of Classic Domino or All Fives against bots at its table, in place of the lobby (see `useClassicStack`). */
   readonly classic: Omit<Extract<ClassicShown<ClassicTable>, { readonly kind: "bots" }>, "kind">;
   /** The Daily Pyramid's table, in place of the lobby. */
   readonly pyramid: { readonly table: Awaited<ReturnType<typeof loadPyramidScreen>>; readonly game: PyramidGame };
@@ -410,8 +410,9 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
         labels={app.shellLocale.labels}
         locale={app.shellLocale.locale}
         audio={app.audio}
+        rules={screen.rules}
         level={screen.level}
-        target={app.classic.target}
+        target={app.classic.targets[screen.rules]}
         seed={screen.seed}
         dealt={screen.dealt}
         getToken={app.auth.getToken}
