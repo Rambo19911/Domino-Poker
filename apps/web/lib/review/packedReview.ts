@@ -1,5 +1,5 @@
 import { completeTrick, createPlayer, playTile, type DominoTile, type GameState } from "@domino-poker/core";
-import { reviewDecision, reviewRound, type MatchReview, type ReviewDecision, type ReviewRound } from "@domino-poker/shared";
+import { reviewDecision, type MatchReview, type ReviewDecision, type ReviewRound } from "@domino-poker/shared";
 import { z } from "zod";
 
 /**
@@ -57,26 +57,28 @@ function packRound(decisions: readonly ReviewDecision[], seat: number, whole: Re
 /** Throws when the rules do not allow what is written. Its caller checks the form of the result. */
 export function unpackReview({ matchId, seat, names, rounds }: PackedReview): unknown {
   const unpacked = rounds.map((round, index) => unpackRound(round, seat, index + 1, rounds.length));
-  return { matchId, rounds: rounds.length, seat, names, decisions: unpacked.flatMap(({ decisions }) => decisions), playedRounds: unpacked.flatMap(({ whole }) => whole ?? []) };
+  return { matchId, rounds: rounds.length, seat, names, decisions: unpacked.flatMap(({ decisions }) => decisions), playedRounds: unpacked.map(({ whole }) => whole) };
 }
 
-function unpackRound(round: PackedRound, seat: number, currentRound: number, totalRounds: number): { readonly decisions: ReviewDecision[]; readonly whole: ReviewRound | undefined } {
+function unpackRound(round: PackedRound, seat: number, currentRound: number, totalRounds: number): { readonly decisions: ReviewDecision[]; readonly whole: ReviewRound } {
   const reveals = (round.revealed?.split(" ") ?? []).map((text) => {
     const [after, what] = text.split(":") as [string, string];
     return { after: Number(after), seat: Number(what[0]) as 0 | 1 | 2 | 3, tile: tileOf(what.slice(1)) };
   });
   const played = new Set<string>();
   const decisions: ReviewDecision[] = [];
+  const plays: ReviewRound["plays"] = [];
   let game = dealt(round, seat, currentRound, totalRounds);
   round.plays.split(" ").forEach((text, index) => {
     const move: Move = { tile: tileOf(text), ...(text.length === 3 ? { declaredNumber: Number(text[2]) } : {}) };
     if (game.currentPlayerIndex === seat) {
       decisions.push(reviewDecision(game, reveals.filter(({ after, tile }) => after <= index && !played.has(digits(tile))), move));
     }
+    plays.push({ seat: game.currentPlayerIndex, ...move });
     game = afterMove(game, seat, move);
     played.add(digits(move.tile));
   });
-  return { decisions, whole: reviewRound(game, true) };
+  return { decisions, whole: { round: currentRound, ownBid: true, plays } };
 }
 
 function dealt({ lead, bids, hand }: PackedRound, seat: number, currentRound: number, totalRounds: number): GameState {

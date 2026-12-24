@@ -13,12 +13,16 @@ function review(index: number, length?: number): MatchReview {
 const stored = (game: MatchReview): string => JSON.stringify(packReview(game));
 
 describe("a review packed for the browser's storage", () => {
-  it("opens a game kept before whole rounds were, without those it cannot tell", () => {
+  it("opens a game kept before whole rounds were, as far as each was kept", () => {
     const { playedRounds, ...before } = review(3);
     expect(playedRounds).toHaveLength(before.rounds);
     const opened = unpackReview(JSON.parse(JSON.stringify(packReview(before))) as ReturnType<typeof packReview>) as MatchReview;
     expect(opened.decisions).toEqual(before.decisions);
-    for (const round of opened.playedRounds!) expect(playedRounds).toContainEqual(round);
+    opened.playedRounds!.forEach(({ round, ownBid, plays }, nth) => {
+      expect({ round, ownBid }).toEqual({ round: nth + 1, ownBid: true });
+      expect(plays.length).toBeGreaterThanOrEqual(25);
+      expect(plays).toEqual(playedRounds![nth]!.plays.slice(0, plays.length));
+    });
   });
 
   it("comes out as it went in, for a hundred random games, with Lightning and with called numbers", () => {

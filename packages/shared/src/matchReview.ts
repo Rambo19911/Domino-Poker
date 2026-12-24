@@ -39,8 +39,8 @@ const roundSchema = z.strictObject({
   round: z.int().positive(),
   /** False: the clock or a bot made the bid. */
   ownBid: z.boolean(),
-  /** Every tile of the round in the order played, each four a trick: open to all once the round is over. */
-  plays: z.array(moveSchema.extend({ seat: seatSchema })).length(28)
+  /** Every tile of the round in the order played, each four a trick. Fewer than 28 where the end was not written down. */
+  plays: z.array(moveSchema.extend({ seat: seatSchema })).min(1).max(28)
 });
 
 /** Strict: the server sends its answer through this, so a field that is not named here cannot leave it. */
@@ -54,7 +54,7 @@ export const matchReviewSchema = z.strictObject({
   names: eachSeat(z.string().nullable()),
   /** The player's own, in order. What the clock or a bot played for them is not here. */
   decisions: z.array(decisionSchema),
-  /** The rounds played to their end while the player was there. Missing where nobody had written them down yet. */
+  /** The rounds that ended while the player was there. */
   playedRounds: z.array(roundSchema).optional()
 });
 
