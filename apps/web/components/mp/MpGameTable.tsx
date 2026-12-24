@@ -123,7 +123,8 @@ export function MpGameTable({
         <RulesDialog audio={audio} labels={t} onClose={() => setShowRulesDialog(false)} />
       </Presence>
 
-      <Presence open={showExitDialog}>
+      {/* A game that is over cannot be left: the room is gone, and only its result is closed. */}
+      <Presence open={showExitDialog && table.phase !== "gameEnd"}>
         <ExitDialog
           audio={audio}
           labels={t}
