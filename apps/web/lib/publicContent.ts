@@ -476,7 +476,7 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         heading: "The Store and your look",
         paragraphs: [
           "Gold coins are earned by playing and spent in the Store: on what your tiles are made of, their backs, avatar frames, titles, banners, emblems, themes and sounds. In the Vault you forge your own 28 tiles step by step, and every season has a collection of its own.",
-          "The other players see what you wear, and the bots wear things from the Store too. Two things do more than change looks: The Sage suggests moves and goes over your finished games, and the slam Lightning turns one random tile of an opponent face up, once per game."
+          "The other players see what you wear, and the bots wear things from the Store too. Two things do more than change looks: The Sage suggests moves, and its fourth level, Match Analyst, judges every bid and every tile of your finished games; and the slam Lightning turns one random tile of an opponent face up, once per game."
         ]
       }
     ]
@@ -527,7 +527,7 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         heading: "Veikals un tavs izskats",
         paragraphs: [
           "Zelta monētas nopelna spēlējot un tērē veikalā: kauliņu materiālam un muguriņām, avatāra rāmjiem, tituliem, baneriem, emblēmām, tēmām un skaņām. Seifā soli pa solim izkal savus 28 kauliņus, un katram gadalaikam ir sava kolekcija.",
-          "Pārējie spēlētāji redz, ko tu nēsā, un arī boti nēsā lietas no veikala. Divas lietas maina ne tikai izskatu: The Sage iesaka gājienus un izskaidro tavas pabeigtās spēles, bet sitiens Lightning reizi spēlē atver vienu nejaušu pretinieka kauliņu."
+          "Pārējie spēlētāji redz, ko tu nēsā, un arī boti nēsā lietas no veikala. Divas lietas maina ne tikai izskatu: The Sage iesaka gājienus, bet tā ceturtais līmenis Match Analyst izvērtē katru solījumu un katru kauliņu tavās pabeigtajās spēlēs; savukārt sitiens Lightning reizi spēlē atver vienu nejaušu pretinieka kauliņu."
         ]
       }
     ]
