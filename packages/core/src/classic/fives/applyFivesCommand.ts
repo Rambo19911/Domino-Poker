@@ -6,14 +6,17 @@ import { parseClassicSetup } from "../parse";
 import { NO_PASSES } from "../rules";
 import { SEATS, nextSeat } from "../seats";
 import type { ClassicErrorCode, Seat, Totals } from "../types";
+import { fivesBotView, normalMove } from "./bot";
 import { parseFivesCommand } from "./parse";
 import { handPoints, lay, legalPlays, lowestHands, playPoints, rememberPass, sumOf, withSeat } from "./rules";
+import { fivesPlayerSnapshot } from "./snapshot";
 import { fivesStandings } from "./standings";
 import type {
   FivesCommand,
   FivesEvent,
   FivesGain,
   FivesPlay,
+  FivesPlaySource,
   FivesPlayingPhase,
   FivesResult,
   FivesRoundResult,
@@ -69,9 +72,7 @@ export function applyFivesCommand(state: FivesState, input: unknown): FivesResul
   if (command.turnId !== turnId) {
     return reject(state, "stale_turn", `This command is for turn ${command.turnId}; the current turn is ${turnId}.`);
   }
-  return command.type === "PLAY"
-    ? applyPlay(state, phase, command)
-    : reject(state, "invalid_command", "All Fives has nobody yet to play for a seat whose time is up.");
+  return command.type === "PLAY" ? applyPlay(state, phase, command) : applyTimeout(state, phase);
 }
 
 function applyNextRound(state: FivesState): FivesResult {
@@ -90,7 +91,15 @@ function applyPlay(state: FivesState, phase: FivesPlayingPhase, command: Extract
   const play = legalPlays([held], phase.laid).find((one) => one.end === end);
   return play === undefined
     ? reject(state, "illegal_play", `That tile does not match the ${end} end.`)
-    : accept(commitPlay(state, phase, play));
+    : accept(commitPlay(state, phase, play, "player"));
+}
+
+/** The seat's time is up: `normal` plays for it, and sees no more than the seat does. */
+function applyTimeout(state: FivesState, phase: FivesPlayingPhase): FivesResult {
+  const view = fivesBotView(fivesPlayerSnapshot(state, phase.turn));
+  return view === undefined
+    ? reject(state, "no_legal_play", "The seat to move has no legal play.")
+    : accept(commitPlay(state, phase, normalMove(view), "timeout"));
 }
 
 /** What a match carries from round to round. */
@@ -117,7 +126,7 @@ function beginRound(match: Match, round: number, lead: Seat): FivesStep {
 }
 
 /** A legal play and all that follows from it without a decision. */
-function commitPlay(state: FivesState, phase: FivesPlayingPhase, play: FivesPlay): FivesStep {
+function commitPlay(state: FivesState, phase: FivesPlayingPhase, play: FivesPlay, source: FivesPlaySource): FivesStep {
   const seat = phase.turn;
   const laid = lay(phase.laid, play, seat);
   const hand = phase.hands[seat].filter((tile) => !tileEquals(tile, play.tile));
@@ -127,7 +136,7 @@ function commitPlay(state: FivesState, phase: FivesPlayingPhase, play: FivesPlay
   const struck = state.lightning && strike(state.lightning, { round: state.round, seat, tile: play.tile }, hands);
   const played = score(struck ? { ...state, lightning: struck.lightning } : state, seat, points);
   const events: readonly FivesEvent[] = [
-    { type: "PLAYED", seat, ...play, source: "player", sum, points },
+    { type: "PLAYED", seat, ...play, source, sum, points },
     ...(struck?.hit ? [struck.hit] : [])
   ];
   // The target comes before going out: a match won by a play stops there, and the hands do not count.

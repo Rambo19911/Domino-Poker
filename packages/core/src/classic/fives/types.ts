@@ -110,13 +110,15 @@ export type FivesCommand =
   | { readonly type: "TIMEOUT"; readonly seat: Seat; readonly turnId: number }
   | { readonly type: "NEXT_ROUND" };
 
+/** Here the core lays no opening tile itself. */
+export type FivesPlaySource = Exclude<PlaySource, "opening">;
+
 export type FivesEvent =
   | { readonly type: "ROUND_STARTED"; readonly round: number; readonly lead: Seat }
   | ({
       readonly type: "PLAYED";
       readonly seat: Seat;
-      /** Here the core lays no opening tile itself. */
-      readonly source: Exclude<PlaySource, "opening">;
+      readonly source: FivesPlaySource;
       /** The open ends added up after the play, and what the player got for them. */
       readonly sum: number;
       readonly points: number;

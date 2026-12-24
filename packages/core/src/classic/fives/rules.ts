@@ -54,6 +54,18 @@ function touches(tile: Tile, end: OpenEnd | undefined): end is OpenEnd {
   return end !== undefined && (tile.side1 === end.pip || tile.side2 === end.pip);
 }
 
+/**
+ * One play of each kind: plays of one tile that leave the same open ends are one choice. The ends
+ * are those after the play: of two ways that look alike, one may open the side arms and the other not.
+ */
+export function choicesOf(plays: readonly FivesPlay[], laid: readonly LaidTile[]): readonly FivesPlay[] {
+  const kinds = plays.map((play) => {
+    const ends = Object.values(openEnds(lay(laid, play, 0))).map(({ pip, counts }) => `${pip}/${counts}`);
+    return [play.tile.side1, play.tile.side2, ...ends.sort()].join();
+  });
+  return plays.filter((_, index) => kinds.indexOf(kinds[index] ?? "") === index);
+}
+
 /** The table after a legal play. The first tile lies as the hand holds it, `side1` to the left. */
 export function lay(laid: readonly LaidTile[], play: FivesPlay, seat: Seat): readonly LaidTile[] {
   const { tile, end } = play;

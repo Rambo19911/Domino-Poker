@@ -127,7 +127,8 @@ describe("refusals leave the match as it is", () => {
     ["a tile of another hand", middle, { ...good, tile: tile("6-6") }, "tile_not_in_hand"],
     ["an arm that is not open", middle, { ...good, end: "up" }, "illegal_play"],
     ["a number that does not match", middle, { ...good, end: "left" }, "illegal_play"],
-    ["the clock, which has nobody to play for the seat", middle, { type: "TIMEOUT", seat: 0, turnId: 10 }, "invalid_command"],
+    ["the clock of another seat", middle, { type: "TIMEOUT", seat: 1, turnId: 10 }, "not_your_turn"],
+    ["the clock of an old turn", middle, { type: "TIMEOUT", seat: 0, turnId: 9 }, "stale_turn"],
     ["the next round in the middle of one", middle, { type: "NEXT_ROUND" }, "wrong_phase"],
     ["a play after the end", over, good, "wrong_phase"],
     ["a round after the end", over, { type: "NEXT_ROUND" }, "wrong_phase"]
