@@ -22,8 +22,117 @@
   border-radius: 50%;
 }
 
+/* A place for the tile the player has picked (Classic's slot), with what the ends would make there. */
+.fivesSlot {
+  display: grid;
+  place-items: center;
+  color: var(--text-primary);
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  text-shadow: 0 1px 3px rgb(var(--shadow-rgb) / 0.9);
+}
+
+/* No points: "= 26" is in the words' colour, so that it does not read as an end's number. In a place that stands it takes two lines. */
+.fivesSlot > span {
+  font-size: 0.86em;
+}
+
+.fivesSlot.scores {
+  border-color: var(--coin);
+  background: rgb(var(--coin-rgb) / 0.2);
+  box-shadow: 0 0 22px rgb(var(--coin-rgb) / 0.55);
+  color: var(--coin);
+  animation-name: fivesBreathe;
+}
+
+.fivesSlot.scores > span {
+  font-size: 1em;
+}
+
+@keyframes fivesBreathe {
+  50% {
+    background: rgb(var(--coin-rgb) / 0.4);
+  }
+}
+
+/* Only pointed at: a look ahead, not a question. */
+span.fivesSlot {
+  box-shadow: none;
+  pointer-events: none;
+  animation: none;
+}
+
+/* ---- the hand ---- */
+
+.fivesHandPoints {
+  position: absolute;
+  color: var(--coin);
+  font-weight: 900;
+  line-height: 1;
+  text-align: center;
+  text-shadow: 0 1px 3px rgb(var(--shadow-rgb) / 0.9);
+  pointer-events: none;
+}
+
+/* ---- the sum ---- */
+
+/* Its place names the right edge. */
+.fivesSum {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  color: var(--text-secondary);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(-100%);
+}
+
+.fivesSum b {
+  color: var(--text-primary);
+  font-size: 1.65em;
+  font-weight: 900;
+}
+
+/* A phone: the total, and its addition under it. */
+.fivesSum[data-phone] {
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 0;
+  font-size: calc(12px * var(--k));
+  line-height: 1.15;
+}
+
+/* From the screen's edge to the reactions' button of a room there is this much room: a long addition, and "Any tile starts", take more lines. */
+.fivesSum[data-phone] span {
+  max-width: calc(83px * var(--k));
+  text-align: right;
+  text-wrap: balance;
+  white-space: normal;
+}
+
+.fivesSum[data-phone] b {
+  font-size: calc(26px * var(--k));
+  line-height: 1;
+}
+
+/* ---- the pill on a phone ---- */
+
+/* In either game: the longest "Your turn" ("Jij bent aan de beurt") reached over the screen's edge. */
+.classicPhone .classicPill {
+  padding: 0 calc(6px * var(--k));
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fivesEnd {
     transition: none;
+  }
+
+  .fivesSlot.fivesSlot {
+    animation: none;
   }
 }

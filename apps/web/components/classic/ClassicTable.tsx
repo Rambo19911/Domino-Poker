@@ -1,20 +1,23 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import type { End, Seat, Tile } from "@domino-poker/core/classic";
+import { useMemo, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { tileEquals } from "@domino-poker/core";
+import type { End, fives, Seat, Tile } from "@domino-poker/core/classic";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { classicBotLooks, PLAIN_BOTS } from "../../lib/seatLooks";
 import { landedScene, namesOf, type Place, type TableScene } from "../../lib/classic/scene";
 import { type SpAction, type SpMatch } from "../../lib/classic/spMatch";
 import { places as standingsOf, spScene } from "../../lib/classic/spView";
-import { endsWords, verdictWords, type SeatNames } from "../../lib/classic/tableWords";
+import { endsWords, fivesEndsWords, verdictWords, type SeatNames } from "../../lib/classic/tableWords";
 import { DESKTOP, phonePlaces, type TablePlaces } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
 import type { TutorialPlayer } from "../../lib/classic/tutorial/experience";
 import { tutorialUsed } from "../../lib/classic/tutorial/firstMatch";
 import { useTutorial, type TableTutorial } from "../../lib/classic/tutorial/useTutorial";
+import { placesOf } from "../../lib/fives/choices";
 import { isFives, type FivesScene } from "../../lib/fives/scene";
+import { fivesTexts } from "../../lib/fives/texts";
 import { classicMoment } from "../../lib/audio/tableMoment";
 import { useCueSounds } from "../../lib/audio/useTableSounds";
 import { classicPlay } from "../../lib/slam/tablePlay";
@@ -36,7 +39,9 @@ import { SlamEffect } from "../SlamEffect";
 import { ClassicHand, ClassicVerdict, HandBacks, TurnPill } from "./ClassicMySeat";
 import { ClassicLine } from "./ClassicLine";
 import { ClassicPanel } from "./ClassicPanel";
+import { EndsSum } from "./EndsSum";
 import { FivesLine } from "./FivesLine";
+import { HandPoints, LookedHand } from "./HandPoints";
 import { CLASSIC_EMBLEM_SRC } from "../../lib/classic/brand";
 import { box, OpenTiles, OtherSeat, Profile, seatChip, type Person } from "./ClassicSeats";
 import { LazyClassicTutorial } from "./tutorial/LazyClassicTutorial";
@@ -219,26 +224,8 @@ function Stage({ width, height, children }: { readonly width: number; readonly h
   );
 }
 
-/**
- * Everything on the table during a match: the emblem and the line, the seats, the
- * player's hand (or a seat's backs for a spectator), the round's result, the side
- * panel. It draws a scene and sends back what the player does. In a player's first
- * match it also draws the tutorial's hint of the moment (`useTutorial`), whose own
- * code is asked for only then.
- */
-export function TableContent({
-  scene,
-  at,
-  t,
-  locale,
-  phone,
-  emblem,
-  tutorial = null,
-  onTap,
-  onEnd,
-  onNext
-}: {
-  readonly scene: TableScene | FivesScene;
+interface TableProps<Scene extends TableScene | FivesScene> {
+  readonly scene: Scene;
   readonly at: TablePlaces;
   readonly t: ClassicTexts;
   readonly locale: Locale;
@@ -247,9 +234,28 @@ export function TableContent({
   /** The first game's tutorial while it runs at this table; `null` at every other table. */
   readonly tutorial?: TableTutorial | null;
   readonly onTap: (tile: Tile) => void;
-  readonly onEnd: (end: End) => void;
+  /** The end chosen for the picked tile: one of the ends the scene's game has. */
+  readonly onEnd: (end: Scene extends FivesScene ? fives.Arm : End) => void;
   readonly onNext: () => void;
-}) {
+}
+
+/** The table of either game. */
+type AnyTable = TableProps<TableScene> | TableProps<FivesScene>;
+
+const isFivesTable = (table: AnyTable): table is TableProps<FivesScene> => isFives(table.scene);
+
+/**
+ * Everything on the table during a match: the emblem and the line, the seats, the
+ * player's hand (or a seat's backs for a spectator), the round's result, the side
+ * panel. It draws a scene and sends back what the player does. In a player's first
+ * match it also draws the tutorial's hint of the moment (`useTutorial`), whose own
+ * code is asked for only then.
+ */
+export function TableContent<Scene extends TableScene | FivesScene>(table: TableProps<Scene>): ReactElement;
+export function TableContent(table: AnyTable) {
+  const { scene, at, t, locale, phone, emblem, tutorial = null, onTap, onNext } = table;
+  /** The tile of the hand that the mouse or the keyboard is on, at an All Fives table. */
+  const [looked, setLooked] = useState<Tile | null>(null);
   const { view, verdict, hand, seats, lightning } = scene;
   const who: SeatNames = { names: namesOf(scene), self: scene.self };
   const chip = (seat: 0 | 1 | 2 | 3) =>
@@ -258,7 +264,7 @@ export function TableContent({
   return (
     <>
       <EmblemPicture className="classicEmblem" emblem={emblem} style={box(at.emblem)} />
-      <Line scene={scene} at={at} onEnd={onEnd} t={t} />
+      <Line table={table} looked={looked} />
       {([1, 2, 3] as const).map((seat) => (
         <OtherSeat
           key={seat}
@@ -276,7 +282,7 @@ export function TableContent({
       ))}
       <Profile look={seats[0]} at={0} place={at.me} phone={phone} active={view.turn === 0} chip={chip(0)} count={null} />
       {verdict === null ? (
-        <BottomHand scene={scene} at={at} t={t} locale={locale} phone={phone} onTap={onTap} />
+        <BottomHand scene={scene} at={at} t={t} locale={locale} phone={phone} onTap={onTap} onLook={setLooked} />
       ) : (
         <>
           {typeof bottom === "number" ? null : <OpenTiles hand={bottom} stack={at.myOpen} look={seats[0].person.loadout} />}
@@ -292,6 +298,7 @@ export function TableContent({
         </>
       )}
       {hand.myTurn ? <TurnPill places={at} choosing={hand.picked !== null} t={t} /> : null}
+      {isFives(scene) && !view.open ? <EndsSum laid={scene.view.laid} places={at} phone={phone} t={fivesTexts(locale)} /> : null}
       <Panel scene={scene} at={at} t={t} />
       <LightningNews labels={{ localeCode: locale }} revealed={lightning.revealed} nameOf={(seat) => otherName(who, seat)} />
       {at.roundNo === null ? null : (
@@ -305,8 +312,9 @@ export function TableContent({
 }
 
 /** The tiles on the table: each game lays its own way. */
-function Line({ scene, at, onEnd, t }: { readonly scene: TableScene | FivesScene; readonly at: TablePlaces; readonly onEnd: (end: End) => void; readonly t: ClassicTexts }) {
-  if (isFives(scene)) return <FivesLine view={scene.view} box={at.line} seats={scene.seats} />;
+function Line({ table, looked }: { readonly table: AnyTable; readonly looked: Tile | null }) {
+  if (isFivesTable(table)) return <FivesTiles table={table} looked={looked} />;
+  const { scene, at, onEnd, t } = table;
   return (
     <>
       {/* The drawn tiles say nothing to a screen reader: what can be played on the line is told here. */}
@@ -316,29 +324,51 @@ function Line({ scene, at, onEnd, t }: { readonly scene: TableScene | FivesScene
   );
 }
 
+/** All Fives' tiles, and where the picked tile can go, or else the one the player looks at. */
+function FivesTiles({ table: { scene, at, locale, onEnd }, looked }: { readonly table: TableProps<FivesScene>; readonly looked: Tile | null }) {
+  const { view, seats, hand } = scene;
+  const t = fivesTexts(locale);
+  const shown = hand.picked ?? looked;
+  const tilePlaces = shown !== null && hand.playable.some((tile) => tileEquals(tile, shown)) ? placesOf(shown, view.laid) : [];
+  return (
+    <>
+      <p className="srOnly">{fivesEndsWords(view, t)}</p>
+      <FivesLine view={view} box={at.line} seats={seats} tilePlaces={tilePlaces} choosing={hand.picked !== null} onEnd={onEnd} t={t} />
+    </>
+  );
+}
+
 /** The name of a seat that is not the player's own; `null` for that one. */
 const otherName = ({ names, self }: SeatNames, seat: number): string | null => (self && seat === 0 ? null : (names[seat] ?? null));
 
 /** The hand at the bottom while the round goes on: the player's own, or the backs of a seat one watches. */
 function BottomHand({
-  scene: {
+  scene,
+  at,
+  t,
+  locale,
+  phone,
+  onTap,
+  onLook
+}: Pick<TableProps<TableScene | FivesScene>, "scene" | "at" | "t" | "locale" | "phone" | "onTap"> & { readonly onLook: (tile: Tile | null) => void }) {
+  const {
     view: {
       hands: [bottom]
     },
     seats: [{ person }],
     hand,
     lightning
-  },
-  at,
-  t,
-  locale,
-  phone,
-  onTap
-}: Pick<Parameters<typeof TableContent>[0], "scene" | "at" | "t" | "locale" | "phone" | "onTap">) {
-  return typeof bottom === "number" ? (
-    <HandBacks count={bottom} opened={openTilesOf(lightning, 0)} person={person} places={at} phone={phone} locale={locale} />
-  ) : (
+  } = scene;
+  if (typeof bottom === "number") return <HandBacks count={bottom} opened={openTilesOf(lightning, 0)} person={person} places={at} phone={phone} locale={locale} />;
+  const tiles = (
     <ClassicHand hand={bottom} places={at} playable={hand.playable} myTurn={hand.myTurn} picked={hand.picked} lightning={lightning} look={person.loadout} onTap={onTap} t={t} locale={locale} />
+  );
+  if (!isFives(scene)) return tiles;
+  return (
+    <LookedHand hand={bottom} onLook={onLook}>
+      {tiles}
+      <HandPoints hand={bottom} laid={scene.view.laid} play={hand} charged={lightning.charged} places={at} phone={phone} />
+    </LookedHand>
   );
 }
 

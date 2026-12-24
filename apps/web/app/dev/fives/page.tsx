@@ -1,25 +1,29 @@
 "use client";
 
 import { fives, type Tile } from "@domino-poker/core/classic";
-import { tileEquals } from "@domino-poker/core";
+import { chargedTile, tileEquals } from "@domino-poker/core";
 import { avatarFilePath } from "@domino-poker/shared";
 import { notFound } from "next/navigation";
 import { use, useEffect, useState } from "react";
 
+import { sortedHand } from "../../../components/classic/ClassicMySeat";
 import { TableContent, TableShell, useTablePlaces } from "../../../components/classic/ClassicTable";
 import { spSeats } from "../../../lib/classic/spView";
 import { FIVES_DESKTOP } from "../../../lib/classic/tableLayout";
+import { fivesTapOutcome } from "../../../lib/classic/tap";
 import { classicTexts } from "../../../lib/classic/texts";
 import { FIVES_TABLE_EMBLEM_SRC, type FivesScene } from "../../../lib/fives/scene";
 import { fivesTexts } from "../../../lib/fives/texts";
-import { getAppStrings } from "../../../lib/i18n";
+import { getAppStrings, locales, type Locale } from "../../../lib/i18n";
 import { PLAIN_BOTS } from "../../../lib/seatLooks";
 import { tableEmblem } from "../../../lib/store/tableEmblem";
 
-// All Fives' table, held still at a moment of a match: `?at=turn` the player's turn, `?at=choose` a tile picked that
-// fits several ends, `?at=late` a long line with all four arms open. `?seed=5` is another match.
+// All Fives' table at a moment of a match: `?at=turn` the player's turn, `?at=choose` a tile picked that fits several
+// ends, `?at=late` a long line with all four arms open, `?at=start` no tile yet, `?at=double` a double alone, `?at=first`
+// the first of seven tiles picked, `?at=charged` the player's own Lightning tile can score. `?seed=5` is another match,
+// `?lang=lv` another language. The player can play on: the bots answer at once, and the table stands still again.
 
-type Asked = Partial<Record<"at" | "seed", string>>;
+type Asked = Partial<Record<"at" | "seed" | "lang", string>>;
 
 /** A match on the player's turn. */
 interface Turn {
@@ -33,19 +37,38 @@ const noop = (): void => undefined;
 
 const scores = ({ phase: { laid } }: Turn, play: fives.FivesPlay): boolean => fives.playPoints(fives.sumOf(fives.lay(laid, play, 0))) > 0;
 
+const waysOf = ({ plays }: Turn, tile: Tile) => plays.filter((play) => tileEquals(play.tile, tile));
+const tapOn = (turn: Turn, tile: Tile) => fivesTapOutcome(waysOf(turn, tile), turn.phase.laid);
+
 /** The tile that has several ends to choose from and scores at one of them. */
 function toChoose(turn: Turn): Tile | null {
-  const waysOf = (tile: Tile) => turn.plays.filter((play) => tileEquals(play.tile, tile));
-  const { hands, laid } = turn.phase;
-  return hands[0].find((tile) => fives.choicesOf(waysOf(tile), laid).length > 1 && waysOf(tile).some((play) => scores(turn, play))) ?? null;
+  return turn.phase.hands[0].find((tile) => tapOn(turn, tile).kind === "choose" && waysOf(turn, tile).some((play) => scores(turn, play))) ?? null;
 }
+
+/** The hand's first tile, when all seven are there and it has several ends to choose from. */
+function firstOfSeven(turn: Turn): Tile | null {
+  const [first, ...others] = sortedHand(turn.phase.hands[0]);
+  return first !== undefined && others.length === 6 && tapOn(turn, first).kind === "choose" ? first : null;
+}
+
+/** The player's tile that Lightning has charged. */
+const chargedOf = ({ game: { lightning } }: Turn) => lightning && chargedTile(lightning, 0);
 
 const MOMENTS = {
   turn: (turn) => turn.game.round === 2 && turn.phase.laid.length >= 11 && turn.plays.some((play) => scores(turn, play)),
   choose: (turn) => turn.phase.laid.length >= 8 && toChoose(turn) !== null,
-  late: ({ phase: { laid } }) => laid.length >= 21 && Object.keys(fives.openEnds(laid)).length === 4
+  late: ({ phase: { laid } }) => laid.length >= 21 && Object.keys(fives.openEnds(laid)).length === 4,
+  start: ({ phase: { laid } }) => laid.length === 0,
+  double: ({ phase: { laid } }) => laid.length === 1 && laid[0]?.near === laid[0]?.far,
+  first: (turn) => firstOfSeven(turn) !== null,
+  charged: (turn) => {
+    const charged = chargedOf(turn);
+    return charged !== undefined && turn.phase.laid.length >= 4 && turn.plays.some((play) => tileEquals(play.tile, charged) && scores(turn, play));
+  }
 } as const satisfies Record<string, (turn: Turn) => boolean>;
 type Moment = keyof typeof MOMENTS;
+/** The tile picked at a moment that shows one. */
+const PICKED: Partial<Record<Moment, (turn: Turn) => Tile | null>> = { choose: toChoose, first: firstOfSeven };
 const isMoment = (at: string | undefined): at is Moment => at !== undefined && Object.hasOwn(MOMENTS, at);
 
 function turnOf(game: fives.FivesState): Turn | null {
@@ -63,7 +86,8 @@ function goOn(game: fives.FivesState): fives.FivesState {
 /** Bots play this match, and the next ones if it has no such moment, until the moment comes. */
 function turnAt(moment: Moment, seed: string): Turn {
   for (let nth = 0; ; nth++) {
-    const started = fives.startFivesMatch({ seed: `${seed}-${nth}`, target: TARGET });
+    const lightning = moment === "charged" ? { seed: `${seed}-${nth}:lightning`, seats: [0] } : undefined;
+    const started = fives.startFivesMatch({ seed: `${seed}-${nth}`, target: TARGET, lightning });
     if (!started.ok) throw new Error(started.errors[0]?.message);
     for (let game = started.state; game.phase.kind !== "matchOver"; game = goOn(game)) {
       const turn = turnOf(game);
@@ -72,7 +96,15 @@ function turnAt(moment: Moment, seed: string): Turn {
   }
 }
 
-function sceneOf({ game, phase, plays }: Turn, picked: Tile | null): FivesScene {
+/** The player's next turn after their play, over the end of a round too; `null` when the match ends before it. */
+function turnAfter({ game }: Turn, play: fives.FivesPlay): Turn | null {
+  let next = fives.applyFivesCommand(game, { type: "PLAY", seat: 0, turnId: game.turnId, ...play }).state;
+  while (next.phase.kind !== "matchOver" && turnOf(next) === null) next = goOn(next);
+  return turnOf(next);
+}
+
+function sceneOf(turn: Turn, picked: Tile | null): FivesScene {
+  const { game, phase, plays } = turn;
   const [hand, left, across, right] = phase.hands;
   return {
     view: { laid: phase.laid, hands: [hand, left.length, across.length, right.length], open: false, turn: 0, passing: null },
@@ -87,29 +119,46 @@ function sceneOf({ game, phase, plays }: Turn, picked: Tile | null): FivesScene 
     lastRound: false,
     onward: { kind: "button" },
     clock: null,
-    lightning: { revealed: [] }
+    lightning: { revealed: game.lightning?.revealed ?? [], charged: chargedOf(turn) }
   };
 }
 
-function Table({ moment, seed }: { readonly moment: Moment; readonly seed: string }) {
+function Table({ moment, seed, locale }: { readonly moment: Moment; readonly seed: string; readonly locale: Locale }) {
   const { viewport, at } = useTablePlaces(FIVES_DESKTOP);
-  const [scene] = useState(() => {
-    const turn = turnAt(moment, seed);
-    return sceneOf(turn, moment === "choose" ? toChoose(turn) : null);
+  const [{ turn, picked }, setShown] = useState(() => {
+    const first = turnAt(moment, seed);
+    return { turn: first, picked: PICKED[moment]?.(first) ?? null };
   });
+  const play = (one: fives.FivesPlay): void => setShown({ turn: turnAfter(turn, one) ?? turnAt(moment, seed), picked: null });
+  const tap = (tile: Tile): void => {
+    const outcome = tapOn(turn, tile);
+    if (outcome.kind === "play") play(outcome.play);
+    else setShown({ turn, picked: picked !== null && tileEquals(picked, tile) ? null : tile });
+  };
   return (
-    <TableShell viewport={viewport} at={at} label={fivesTexts("en")("tableLabel")} room="sp" exitLabel={getAppStrings("en").exit} onExit={noop}>
-      <TableContent scene={scene} at={at} t={classicTexts("en")} locale="en" phone={viewport.phone} emblem={tableEmblem(FIVES_TABLE_EMBLEM_SRC)} onTap={noop} onEnd={noop} onNext={noop} />
+    <TableShell viewport={viewport} at={at} label={fivesTexts(locale)("tableLabel")} room="sp" exitLabel={getAppStrings(locale).exit} onExit={noop}>
+      <TableContent
+        scene={sceneOf(turn, picked)}
+        at={at}
+        t={classicTexts(locale)}
+        locale={locale}
+        phone={viewport.phone}
+        emblem={tableEmblem(FIVES_TABLE_EMBLEM_SRC)}
+        onTap={tap}
+        onEnd={(end) => (picked === null ? undefined : play({ tile: picked, end }))}
+        onNext={noop}
+      />
     </TableShell>
   );
 }
 
-function Moments({ asked: { at, seed = "77" } }: { readonly asked: Asked }) {
+function Moments({ asked: { at, seed = "77", lang } }: { readonly asked: Asked }) {
   // The table is laid out by the window, so it comes once there is one.
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(true), []);
   const moment = isMoment(at) ? at : "turn";
-  return open ? <Table key={`${moment}-${seed}`} moment={moment} seed={seed} /> : null;
+  const locale = locales.find(({ code }) => code === lang)?.code ?? "en";
+  return open ? <Table key={`${moment}-${seed}`} moment={moment} seed={seed} locale={locale} /> : null;
 }
 
 export default function FivesPage({ searchParams }: { readonly searchParams: Promise<Asked> }) {

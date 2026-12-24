@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import type { fives, Pip } from "@domino-poker/core/classic";
+
 import type { TableView } from "../../lib/classic/scene";
-import { endsWords, roundWords, verdictWords, type SeatNames } from "../../lib/classic/tableWords";
+import { endsWords, fivesEndsWords, roundWords, verdictWords, type SeatNames } from "../../lib/classic/tableWords";
 import { classicTexts } from "../../lib/classic/texts";
+import { fivesTexts } from "../../lib/fives/texts";
 
 /** The table's words, in English and Latvian, as the player reads them. */
 
@@ -61,6 +64,22 @@ describe("endsWords", () => {
   it("says any tile starts an empty line, and nothing once the hands are open", () => {
     expect(endsWords(view({}), en)).toBe("Any tile starts the line");
     expect(endsWords(view({ open: true }), en)).toBeNull();
+  });
+});
+
+describe("fivesEndsWords", () => {
+  const laid = (arm: fives.Arm | null, near: number, far: number): fives.LaidTile => ({ arm, near: near as Pip, far: far as Pip, seat: 1 });
+  const words = (tiles: readonly fives.LaidTile[], open = false) => fivesEndsWords({ laid: tiles, open }, fivesTexts("en"));
+
+  it("says what the open ends make, as the table writes it", () => {
+    expect(words([laid(null, 5, 5)])).toBe("The open ends make 10: 5 + 5");
+    expect(words([laid(null, 5, 5), laid("left", 5, 1), laid("right", 5, 4), laid("up", 5, 0)])).toBe("The open ends make 5: 1 + 4 + 0");
+  });
+
+  it("says any tile starts an empty table, and nothing once the hands are open", () => {
+    expect(words([])).toBe("Any tile starts");
+    expect(words([], true)).toBeNull();
+    expect(words([laid(null, 5, 5)], true)).toBeNull();
   });
 });
 

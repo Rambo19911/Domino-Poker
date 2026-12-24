@@ -1,5 +1,7 @@
-import type { Seat } from "@domino-poker/core/classic";
+import { fives, type Seat } from "@domino-poker/core/classic";
 
+import { sumParts, type FivesView } from "../fives/scene";
+import type { FivesTexts } from "../fives/texts";
 import type { Locale } from "../i18n";
 import type { Four, RoundRecord, TableView, Verdict } from "./scene";
 import { joinNames, type ClassicTexts } from "./texts";
@@ -50,6 +52,13 @@ export function endsWords(view: TableView, t: ClassicTexts): string | null {
     return left === right ? t("bothEnds", { end: left }) : t("playEnds", { left, right });
   }
   return view.open ? null : t("anyTile");
+}
+
+/** "The open ends make 15: 1 + 4 + 10" while a round of All Fives is played; nothing once it is over. */
+export function fivesEndsWords({ laid, open }: Pick<FivesView, "laid" | "open">, t: FivesTexts): string | null {
+  if (open) return null;
+  if (laid.length === 0) return t("anyTileStarts");
+  return `${t("sumSpoken", { sum: fives.sumOf(laid) })}: ${sumParts(laid).join(" + ")}`;
 }
 
 /** A finished round in the side panel's list. */
