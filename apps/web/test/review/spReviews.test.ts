@@ -8,8 +8,8 @@ import { playBoth } from "./randomGames";
 
 const KEY = "domino-poker-sp-reviews";
 /** Any whole game will do. */
-const { decisions } = playBoth(0).single;
-const game = (matchId: string, finishedAt = 1): SpReview => ({ finishedAt, placement: 2, review: { matchId, rounds: 1, seat: 0, names: ["Marta", "AI 1", "AI 2", "AI 3"], decisions: [...decisions] } });
+const { decisions, playedRounds } = playBoth(0).single;
+const game = (matchId: string, finishedAt = 1): SpReview => ({ finishedAt, placement: 2, review: { matchId, rounds: 1, seat: 0, names: ["Marta", "AI 1", "AI 2", "AI 3"], decisions: [...decisions], playedRounds: [...playedRounds] } });
 const stored = () => JSON.parse(localStorage.getItem(KEY)!) as { version: number; games: { packed: { rounds: Record<string, unknown>[] } }[] };
 const ids = () => readSpReviews().map(({ review }) => review.matchId);
 

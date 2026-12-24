@@ -6,13 +6,25 @@ import { playBoth } from "./randomGames";
 
 function review(index: number, length?: number): MatchReview {
   const { single, rounds } = playBoth(index, length);
-  return { matchId: `sp-${index}`, rounds, seat: 0, names: ["Marta", "AI 1", "AI 2", "AI 3"], decisions: [...single.decisions] };
+  return { matchId: `sp-${index}`, rounds, seat: 0, names: ["Marta", "AI 1", "AI 2", "AI 3"], decisions: [...single.decisions], playedRounds: [...single.playedRounds] };
 }
 
 /** By way of the text that is stored. */
 const stored = (game: MatchReview): string => JSON.stringify(packReview(game));
 
 describe("a review packed for the browser's storage", () => {
+  it("opens a game kept before whole rounds were, as far as each was kept", () => {
+    const { playedRounds, ...before } = review(3);
+    expect(playedRounds).toHaveLength(before.rounds);
+    const opened = unpackReview(JSON.parse(JSON.stringify(packReview(before))) as ReturnType<typeof packReview>) as MatchReview;
+    expect(opened.decisions).toEqual(before.decisions);
+    opened.playedRounds!.forEach(({ round, ownBid, plays }, nth) => {
+      expect({ round, ownBid }).toEqual({ round: nth + 1, ownBid: true });
+      expect(plays.length).toBeGreaterThanOrEqual(25);
+      expect(plays).toEqual(playedRounds![nth]!.plays.slice(0, plays.length));
+    });
+  });
+
   it("comes out as it went in, for a hundred random games, with Lightning and with called numbers", () => {
     let [revealed, called] = [0, 0];
     for (let index = 0; index < 100; index += 1) {

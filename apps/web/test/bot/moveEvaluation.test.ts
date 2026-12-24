@@ -1,5 +1,5 @@
-import { chooseMove, evaluateMoves, inferConstraints, IsmctsSearcher, sampleDeal, seatInclusionReward, type RewardFn } from "@domino-poker/ai";
-import { applyBid, applyMove, createGameState, createPlayerView, currentTrickSeat, legalMoves, moveKey, mulberry32, tileBit, tileIndex, tileMask, type Seat } from "@domino-poker/engine";
+import { chooseMove, inferConstraints, IsmctsSearcher, lookAtMoves, sampleDeal, type RewardFn } from "@domino-poker/ai";
+import { applyBid, applyMove, createGameState, createPlayerView, currentTrickSeat, legalMoves, mulberry32, score, tileBit, tileIndex, tileMask, type Seat } from "@domino-poker/engine";
 import { describe, expect, it } from "vitest";
 
 const SEATS: readonly Seat[] = [0, 1, 2, 3];
@@ -23,8 +23,7 @@ describe("what a move is worth", () => {
     searcher.iterate(100);
     const told = [
       chooseMove(view, mulberry32(1), { iterations: 100, reward: bySeat }).stats.evaluations,
-      searcher.rootVisits(),
-      evaluateMoves(view, mulberry32(1), { iterations: 10, reward: bySeat })
+      searcher.rootVisits()
     ];
     for (const evaluations of told) {
       expect(evaluations.length).toBeGreaterThan(1);
@@ -32,18 +31,16 @@ describe("what a move is worth", () => {
     }
   });
 
-  it("is told for every move there is, each looked at as often as the next, and for chosen ones alone", () => {
+  it("is told for every move there is, and comes out the same whatever others it is looked at with", () => {
     const view = leadOf(2);
     const legal = legalMoves(view.hand, view.trick);
-    const all = evaluateMoves(view, mulberry32(1), { iterations: 25, rewardKind: "inclusion" });
-    expect(all.map(({ move }) => moveKey(move))).toEqual(legal.map(moveKey));
-    expect(all.every(({ visits }) => visits === 25)).toBe(true);
-    const chosen = evaluateMoves(view, mulberry32(1), { iterations: 25, rewardKind: "inclusion", moves: legal.slice(1, 3) });
-    expect(chosen.map(({ move }) => moveKey(move))).toEqual(legal.slice(1, 3).map(moveKey));
+    const all = lookAtMoves(view, mulberry32(1), { playouts: 50 });
+    expect(all).toHaveLength(legal.length);
+    expect(lookAtMoves(view, mulberry32(1), { playouts: 50, moves: legal.slice(1, 3) })).toEqual(all.slice(1, 3));
   });
 
   it("is the same again from the same seed", () => {
-    const look = (seed: number) => evaluateMoves(leadOf(1), mulberry32(seed), { iterations: 50, rewardKind: "inclusion" });
+    const look = (seed: number) => lookAtMoves(leadOf(1), mulberry32(seed), { playouts: 50 });
     expect(look(7)).toEqual(look(7));
     expect(look(7)).not.toEqual(look(8));
   });
@@ -79,6 +76,11 @@ it("a move that ends the last trick is worth exactly what it brings", () => {
   const seat = currentTrickSeat(state.trick);
   const view = createPlayerView(state, seat);
   const [last] = legalMoves(view.hand, view.trick);
-  const after = applyMove(state, last!);
-  expect(evaluateMoves(view, mulberry32(1), { iterations: 5, rewardKind: "inclusion" })).toEqual([{ move: last, visits: 5, reward: seatInclusionReward(after.taken[seat], 2) }]);
+  const { bids, taken } = applyMove(state, last!);
+  const points = bids.map((bid, one) => score(bid, taken[one]!));
+  const [outlook] = lookAtMoves(view, mulberry32(1), { playouts: 10 });
+  expect(outlook!.points).toBe(points[seat]);
+  expect(outlook!.ahead).toBeCloseTo(points[seat]! - (points.reduce((sum, one) => sum + one, 0) - points[seat]!) / 3);
+  expect(outlook!.makes).toEqual(bids.map((bid, one) => (bid === taken[one] ? 1 : 0)));
+  expect(outlook!.winner).toEqual(taken.map((one, other) => one - state.taken[other]!));
 });

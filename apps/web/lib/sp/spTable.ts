@@ -10,7 +10,7 @@ import {
   type NewGameOptions,
   type PlayedTile
 } from "@domino-poker/core";
-import { reviewDecision, type ReviewDecision } from "@domino-poker/shared";
+import { reviewDecision, reviewRound, type ReviewDecision, type ReviewRound } from "@domino-poker/shared";
 
 import type { LightningFrame } from "../slam/strike";
 
@@ -26,16 +26,18 @@ export interface SpTable {
   readonly hasJustStruck: boolean;
   /** Every tile the player has played in the whole game, with what they knew then: what its review is made of. */
   readonly decisions: readonly ReviewDecision[];
+  /** The rounds that are over, whole. The player makes every bid of theirs here. */
+  readonly playedRounds: readonly ReviewRound[];
 }
 
 /** `botNames`: of the bots at seats 1 to 3, where they have names of their own. */
 export function startSpTable(options: NewGameOptions, ownsLightning: boolean, botNames?: readonly [string, string, string]): SpTable {
   const game = named(createNewGame(options), botNames);
-  if (!ownsLightning) return { game, lightning: undefined, hasJustStruck: false, decisions: [] };
+  if (!ownsLightning) return { game, lightning: undefined, hasJustStruck: false, decisions: [], playedRounds: [] };
   // From the chance that dealt the tiles, after it: the deal is the same with Lightning and without.
   const chance = options.rng ?? Math.random;
   const lightning = createLightning({ seed: `${chance()}:${chance()}:lightning`, seats: [HUMAN_SEAT] }, game.totalRounds);
-  return { game, lightning: lightning && chargeHands(lightning, game.currentRound, handsOf(game)), hasJustStruck: false, decisions: [] };
+  return { game, lightning: lightning && chargeHands(lightning, game.currentRound, handsOf(game)), hasJustStruck: false, decisions: [], playedRounds: [] };
 }
 
 const named = (game: GameState, botNames: readonly string[] | undefined): GameState =>
@@ -47,7 +49,8 @@ export function stepSpTable(table: SpTable, game: GameState): SpTable {
   const play = newPlay(table.game, game);
   const { lightning, hit } = table.lightning === undefined ? NO_STRIKE : stepLightning(table.lightning, table.game, game, play);
   const decisions = play?.playerIndex === HUMAN_SEAT ? [...table.decisions, reviewDecision(table.game, table.lightning?.revealed ?? [], play)] : table.decisions;
-  return { game, lightning, hasJustStruck: hit !== undefined, decisions };
+  const over = table.game.completedTricks.length < 7 ? reviewRound(game, true) : undefined;
+  return { game, lightning, hasJustStruck: hit !== undefined, decisions, playedRounds: over === undefined ? table.playedRounds : [...table.playedRounds, over] };
 }
 
 /** The tile that led from one to the other, if one did. */

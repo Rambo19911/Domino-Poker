@@ -1,6 +1,6 @@
 import { completeTrick, makeBid, playTile, startNextRound, type GameState } from "@domino-poker/core";
 import { applyCommand, createMultiplayerGameSetup, createSeededRng, legalMoves, replaySteps, shuffleMultiplayerDominoSet, type MultiplayerCommand, type MultiplayerEvent, type MultiplayerGameState } from "@domino-poker/core/multiplayer";
-import { reviewDecisions } from "@domino-poker/shared";
+import { reviewDecisions, reviewRounds } from "@domino-poker/shared";
 import { expect } from "vitest";
 
 import { startSpTable, stepSpTable, type SpTable } from "../../lib/sp/spTable";
@@ -53,5 +53,6 @@ export function playBoth(index: number, rounds = 1 + (index % 3)) {
     step((game) => playTile(game, tile, declaredNumber).state);
     if (single.game.currentTrick.length === 4) step(completeTrick);
   }
-  return { single, server: reviewDecisions(replaySteps(events, seed, rounds, lightning), "1"), rounds, before };
+  const steps = replaySteps(events, seed, rounds, lightning);
+  return { single, server: reviewDecisions(steps, "1"), serverRounds: reviewRounds(steps, "1"), rounds, before };
 }

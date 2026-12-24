@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { DominoTile } from "@domino-poker/core";
 import type { MatchReview } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { StrictMode } from "react";
@@ -8,48 +9,62 @@ import { ReviewButton } from "../../components/review/ReviewButton";
 import { getAppStrings, type Locale } from "../../lib/i18n";
 import type { ReviewSource } from "../../lib/review/openReview";
 import type { PlayedGame } from "../../lib/review/playedGame";
-import { skipReason, type MistakeKind, type ReviewOutcome } from "../../lib/review/reviewedMove";
-import type { ReviewAsk } from "../../lib/review/reviewRun";
+import { choicesOf, type MoveAnalysis, type MoveReason } from "../../lib/review/gameAnalysis";
+import type { MistakeKind } from "../../lib/review/reviewedMove";
+import type { ReviewAnswer, ReviewAsk } from "../../lib/review/reviewRun";
+import { foundBid, foundMove } from "./findings";
 import { OBVIOUS_MISTAKES, reviewOf } from "./obviousMistakes";
 
 /** The page's worker, held by the test: it answers when told to. */
 class HeldWorker {
   static all: HeldWorker[] = [];
-  onmessage: ((event: MessageEvent<ReviewOutcome>) => void) | null = null;
+  onmessage: ((event: MessageEvent<ReviewAnswer>) => void) | null = null;
   onerror: ((event: ErrorEvent) => void) | null = null;
   terminated = false;
-  ask: ReviewAsk | null = null;
+  readonly asked: ReviewAsk[] = [];
   constructor() {
     HeldWorker.all.push(this);
   }
   postMessage(ask: ReviewAsk): void {
-    this.ask = ask;
+    this.asked.push(ask);
   }
   terminate(): void {
     this.terminated = true;
   }
 }
 const running = () => HeldWorker.all.filter(({ terminated }) => !terminated);
-const answer = (...outcomes: ReviewOutcome[]): void =>
+const answer = (...moves: MoveAnalysis[]): void =>
   act(() => {
-    for (const outcome of outcomes) running()[0]!.onmessage?.({ data: outcome } as MessageEvent<ReviewOutcome>);
+    for (const found of moves) running()[0]!.onmessage?.({ data: { kind: "move", found } } as MessageEvent<ReviewAnswer>);
+  });
+/** All the choices not in `besides` turn out to be the best there were. */
+const answerTheRest = (review: MatchReview, ...besides: MoveAnalysis[]): void =>
+  act(() => {
+    for (const one of choicesOf(review)) {
+      if (one.kind === "move" && besides.some(({ index }) => index === one.index)) continue;
+      const data: ReviewAnswer = one.kind === "bid" ? { kind: "bid", found: foundBid(one.round) } : { kind: "move", found: foundMove(review, one.index) };
+      running()[0]?.onmessage?.({ data } as MessageEvent<ReviewAnswer>);
+    }
   });
 
 const OWNER = ["bot.sage.4"];
 let nth = 0;
 /** Another game each time: what was found in one is kept for the visit. */
-const gameOf = (kind: MistakeKind = "plain", more: Partial<MatchReview> = {}): MatchReview => ({
-  ...reviewOf(OBVIOUS_MISTAKES.filter((one) => one.kind === kind).at(-1)!, { matchId: `game-${(nth += 1)}` }),
-  names: ["Marta", "Janis", null, "Cids"],
-  ...more
-});
-const skipped = (index: number): ReviewOutcome => ({ index, skipped: "forced" });
-/** A mistake in the decision `index`, whose better tile is another of the hand. */
-function mistake(review: MatchReview, index: number, gap: number, kind: MistakeKind = "plain"): ReviewOutcome {
-  const { played, hand } = review.decisions[index]!;
-  const tile = hand.find((one) => one.side1 !== played.tile.side1 || one.side2 !== played.tile.side2) ?? hand[0]!;
-  return { index, played, best: { tile }, before: 0.3, after: 0.3 + gap, gap, mistake: kind, sureness: 3 };
+function gameOf(kind: MistakeKind = "plain", more: Partial<MatchReview> = {}): MatchReview {
+  const why = { plain: "the last tile, one trick too many by the wrong number", trump: "needs two tricks and spends 0-0 where 1-2 was enough", lead: "needs one trick and does not lead the tile that cannot lose" }[kind];
+  const review = reviewOf(OBVIOUS_MISTAKES.find((one) => one.why === why)!, { matchId: `game-${(nth += 1)}` });
+  // Any tile could have been played in place of any other: there is always a better one to tell of.
+  const decisions = review.decisions.map((decision) => ({ ...decision, legal: [decision.played, ...[...decision.hand, { side1: 6, side2: 6 }].filter((tile) => !isSame(tile, decision.played.tile)).map((tile) => ({ tile }))] }));
+  return { ...review, decisions, names: ["Marta", "Janis", null, "Cids"], ...more };
 }
+const isSame = (one: DominoTile, other: DominoTile): boolean => one.side1 === other.side1 && one.side2 === other.side2;
+const REASONS: Readonly<Record<MistakeKind, readonly MoveReason[]>> = {
+  plain: [],
+  trump: [{ kind: "trumpWasted", trump: { side1: 0, side2: 0 }, lower: { side1: 1, side2: 2 }, took: true }],
+  lead: [{ kind: "easyToBeat", beaters: 5, better: 1 }]
+};
+/** A mistake in the decision `index`, whose better tile is another of the hand. */
+const mistake = (review: MatchReview, index: number, gap: number, kind: MistakeKind = "plain"): MoveAnalysis => foundMove(review, index, { before: 0.3, after: 0.3 + gap, why: REASONS[kind] });
 
 let phone = false;
 let hidden = false;
@@ -59,7 +74,10 @@ beforeEach(() => {
   phone = false;
   hidden = false;
   vi.useFakeTimers();
+  localStorage.clear();
   vi.stubGlobal("Worker", HeldWorker);
+  // Leaves the review one worker.
+  vi.spyOn(navigator, "hardwareConcurrency", "get").mockReturnValue(2);
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: phone && query.includes("max-width: 480px"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
 });
@@ -97,7 +115,7 @@ describe("the review of a game", () => {
     const last = review.decisions.length - 1;
     await open({ from: "table", review });
     expect(running()).toHaveLength(1);
-    expect(running()[0]!.ask).toMatchObject({ review, from: 0 });
+    expect(running()[0]!.asked[0]).toEqual({ review });
     expect(said()).toMatch(/Looking at move 1 of \d+/u);
     expect(moment()).toBeNull();
 
@@ -106,7 +124,8 @@ describe("the review of a game", () => {
     expect(story()).toMatch(/You played.*30%.*chance to make your bid.*Better.*50%.*chance to make your bid/u);
     // There is no other to go to.
     expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
-    answer(...review.decisions.slice(1, last).map((_one, index) => skipped(index + 1)), mistake(review, last, 0.4));
+    answer(mistake(review, last, 0.4));
+    answerTheRest(review, mistake(review, 0, 0.2), mistake(review, last, 0.4));
     // The bigger one was made later: it comes after, and the one being read stays.
     expect(moment()).toBe("Mistake 1 of 2 Round 1 of 1, trick 1");
     expect(running()).toEqual([]);
@@ -163,14 +182,14 @@ describe("the review of a game", () => {
     const review = gameOf(kind);
     const last = review.decisions.length - 1;
     await open({ from: "table", review });
-    answer(...review.decisions.slice(0, last).map((_one, index) => skipped(index)), mistake(review, last, 0.4, kind));
+    answer(mistake(review, last, 0.4, kind));
     expect(screen.getByRole("region").querySelector(".reviewWhy")!.textContent).toMatch(sentence);
   });
 
   it("never says that anything is certain", async () => {
     const review = gameOf();
     await open({ from: "table", review });
-    answer({ ...mistake(review, 0, 0.5), before: 0, after: 1 } as ReviewOutcome);
+    answer(foundMove(review, 0, { before: 0, after: 1 }));
     expect(story()).toMatch(/<1%.*>99%/u);
   });
 
@@ -186,13 +205,12 @@ describe("the review of a game", () => {
   it("says of a game without mistakes that it is clean", async () => {
     const review = gameOf();
     await open({ from: "table", review });
-    answer(...review.decisions.map((_one, index) => skipped(index)));
+    answerTheRest(review);
     expect(said()).toContain("Clean game. The Sage found no big mistakes.");
   });
 
   it("says so at once of a game with nothing in it to look at", async () => {
-    const { decisions, ...review } = gameOf();
-    await open({ from: "table", review: { ...review, decisions: decisions.filter((decision) => skipReason(decision, 0) !== null) } });
+    await open({ from: "table", review: gameOf("plain", { decisions: [] }) });
     expect(said()).toContain("Clean game.");
     expect(said()).not.toContain("Looking at move");
   });
@@ -237,7 +255,7 @@ describe("the work behind it", () => {
     vi.stubGlobal("Worker", worker);
     await open({ from: "table", review: gameOf() }, { owned });
     expect(said()).toContain("This is an example game, not yours. Buy Match Analyst to review your own games.");
-    expect(moment()).toMatch(/^Mistake 1 of 3 Round 1 of 7, trick 1$/u);
+    expect(moment()).toMatch(/^Mistake 1 of 3 Round 4 of 7, trick 4$/u);
     await wait(60_000);
     expect(worker).not.toHaveBeenCalled();
   });
@@ -269,7 +287,8 @@ describe("the work behind it", () => {
   it("is done once for a game: opened again, it is there", async () => {
     const review = gameOf();
     await open({ from: "table", review });
-    answer(mistake(review, 0, 0.5), ...review.decisions.slice(1).map((_one, index) => skipped(index + 1)));
+    answer(mistake(review, 0, 0.5));
+    answerTheRest(review, mistake(review, 0, 0.5));
     const begun = HeldWorker.all.length;
     press("Close");
     fireEvent.click(screen.getByRole("button"));
@@ -319,7 +338,7 @@ describe("the work behind it", () => {
     const first = told.textContent;
     const seen = new Set([first]);
     for (let index = 0; index < 3; index += 1) {
-      answer({ ...mistake(review, index, 0), mistake: null } as ReviewOutcome);
+      answer(foundMove(review, index));
       await wait(1_000);
       seen.add(told.textContent);
     }

@@ -6,7 +6,8 @@ import { useId, useState, type CSSProperties, type ReactNode } from "react";
 
 import { isLocale, type AppStrings } from "../../lib/i18n";
 import { calledNumber, chance, mistakeView, whyBetter, type BidView, type HandTile, type MistakeView, type SeatView } from "../../lib/review/mistakeView";
-import type { ReviewedMove, ReviewMove } from "../../lib/review/reviewedMove";
+import type { ReviewMove } from "../../lib/review/gameAnalysis";
+import type { ReviewedMove } from "../../lib/review/reviewedMove";
 import { seatLabel } from "../../lib/mp/seatLabel";
 import { useLoadout } from "../../lib/store/LoadoutContext";
 import { lightningTexts, type ShopTexts } from "../../lib/store/texts";

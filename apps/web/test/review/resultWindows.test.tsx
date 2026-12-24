@@ -24,7 +24,7 @@ const noop = (): void => undefined;
 const audio = { play: noop } as unknown as AudioSettings;
 const getToken = () => "token-1";
 const { single, rounds } = playBoth(0);
-const review: MatchReview = { matchId: "m1", rounds, seat: 0, names: ["Marta", null, null, null], decisions: [...single.decisions] };
+const review: MatchReview = { matchId: "m1", rounds, seat: 0, names: ["Marta", null, null, null], decisions: [...single.decisions], playedRounds: [...single.playedRounds] };
 const OWNER = ["bot.sage.4"];
 
 let asked: string[];
@@ -97,7 +97,7 @@ describe("the result of a multiplayer game", () => {
 
 describe("a game against the computer, as it ends", () => {
   const players = ["Marta", "AI 1", "AI 2", "AI 3"].map((name, at) => ({ id: String(at), name, totalScore: 40 - at, bid: 1, tricksWon: 1 }));
-  const over = { game: { phase: "gameEnd", totalRounds: rounds, dealerIndex: 0, players } as unknown as GameState, decisions: single.decisions } as unknown as SpTable;
+  const over = { game: { phase: "gameEnd", totalRounds: rounds, dealerIndex: 0, players } as unknown as GameState, decisions: single.decisions, playedRounds: single.playedRounds } as unknown as SpTable;
   const end = async (isAuthed: boolean) => {
     const { result } = renderHook(() => useSpReview(over, isAuthed, getToken));
     await settle();
