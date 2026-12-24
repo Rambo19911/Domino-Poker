@@ -1,40 +1,84 @@
 "use client";
 
 import type { Level } from "@domino-poker/core/pyramid";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
+import { lessMotion } from "../../lib/effects/motion";
 import type { Locale } from "../../lib/i18n";
 import { PYRAMID_MARKS } from "../../lib/pyramid/brand";
 import { bestRows } from "../../lib/pyramid/dayView";
 import { pyramidTexts } from "../../lib/pyramid/texts";
-import { useDayGame, usePractice, type DayGame, type PyramidGame } from "../../lib/pyramid/useDayGame";
+import { useDayGame, usePractice, type DayGame, type PlayedGame, type PyramidGame } from "../../lib/pyramid/useDayGame";
+import type { PyramidResults } from "../../lib/pyramid/usePyramidDay";
 import { useGameBack } from "../../lib/shell/useLayerAddress";
 import { intlLocale } from "../../lib/text/translate";
+import { PyramidEnd, type PyramidEndProps } from "./PyramidEnd";
 import { PyramidTable, type PyramidTableProps } from "./PyramidTable";
 
 type Given = Pick<PyramidTableProps, "me" | "t" | "labels" | "onLeave"> & { readonly locale: Locale };
 
+interface DayGiven {
+  readonly serverNow: () => number;
+  readonly results: PyramidResults;
+  /** From the end of the day's pyramid to practice, at once. */
+  readonly onPractice: () => void;
+}
+
 /** The Daily Pyramid's table in place of the lobby: the day's pyramid, or practice. Leaving it asks nothing. */
-export function PyramidScreen({ game, serverNow, onLeave, locale, ...rest }: Omit<Given, "t"> & { readonly game: PyramidGame; readonly serverNow: () => number }) {
+export function PyramidScreen({ game, serverNow, results, onPractice, onLeave, locale, ...rest }: Omit<Given, "t"> & DayGiven & { readonly game: PyramidGame }) {
   const t = useMemo(() => pyramidTexts(locale), [locale]);
   useGameBack(PYRAMID_MARKS.game, true, () => {
     onLeave();
     return "leave";
   });
   const given = { ...rest, locale, onLeave, t };
-  return game.kind === "practice" ? <Practice first={game.level} {...given} /> : <Day game={game} serverNow={serverNow} {...given} />;
+  return game.kind === "practice" ? <Practice first={game.level} {...given} /> : <Day game={game} serverNow={serverNow} results={results} onPractice={onPractice} {...given} />;
 }
 
-function Practice({ first, locale: _, ...given }: Given & { readonly first: Level }) {
+/** The emblem lights up first, and the window opens in its place. */
+const EMBLEM_MS = 700;
+
+/** The end of a game, once the emblem has been seen. */
+function useEndWindow({ end, par }: PlayedGame, given: Pick<PyramidEndProps, "locale" | "t" | "ways" | "onRetry" | "onLeave">): NonNullable<PyramidTableProps["end"]> | null {
+  const isCleared = end !== null;
+  const [isSeen, setSeen] = useState(false);
+  useEffect(() => {
+    setSeen(false);
+    if (!isCleared) return undefined;
+    const timer = window.setTimeout(() => setSeen(true), lessMotion() ? 0 : EMBLEM_MS);
+    return () => window.clearTimeout(timer);
+  }, [isCleared]);
+  return end !== null && isSeen ? (place) => <PyramidEnd {...given} end={end} par={par} place={place} /> : null;
+}
+
+const NOTHING_TO_SEND = async (): Promise<void> => undefined;
+
+function Practice({ first, locale, ...given }: Given & { readonly first: Level }) {
   const { level, onNew, ...played } = usePractice(first);
-  return <PyramidTable {...given} {...played} panel={{ kind: "practice", level, onNew }} />;
+  const { t, onLeave } = given;
+  const end = useEndWindow(played, {
+    locale,
+    t,
+    ways: [{ label: t("done"), onPress: onLeave }, { label: t("newPyramid"), onPress: () => onNew(level) }],
+    onRetry: NOTHING_TO_SEND,
+    onLeave
+  });
+  return <PyramidTable {...given} {...played} end={end} panel={{ kind: "practice", level, onNew }} />;
 }
 
-function Day({ game, serverNow, locale, ...given }: Given & { readonly game: DayGame; readonly serverNow: () => number }) {
+function Day({ game, serverNow, results, onPractice, locale, ...given }: Given & DayGiven & { readonly game: DayGame }) {
   const { kind, day, player } = game;
-  const played = useDayGame(game, serverNow);
-  const about = kind === "again" ? given.t("again") : dayText(day.endsAt, locale);
-  return <PyramidTable {...given} {...played} panel={{ kind: "day", about, rows: bestRows(day), own: player }} />;
+  const played = useDayGame(game, serverNow, results);
+  const { t, onLeave } = given;
+  const end = useEndWindow(played, {
+    locale,
+    t,
+    ways: [{ label: t("practice"), onPress: onPractice }, { label: t("done"), onPress: onLeave }],
+    onRetry: () => (player === null ? NOTHING_TO_SEND() : results.send(player)),
+    onLeave
+  });
+  const about = kind === "again" ? t("again") : dayText(day.endsAt, locale);
+  return <PyramidTable {...given} {...played} end={end} panel={{ kind: "day", about, rows: played.end?.rows ?? bestRows(day), own: player }} />;
 }
 
 /** The day that ends at this midnight, as the language writes it: "24 December". The days are UTC's. */

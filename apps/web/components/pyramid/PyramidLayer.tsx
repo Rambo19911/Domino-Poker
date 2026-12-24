@@ -201,7 +201,7 @@ function Figures({ day, standing, t }: { readonly day: PyramidDay | null; readon
 }
 
 /** A button's action, and whether what it asked for is still on its way. */
-function useWaiting(action: (() => void | Promise<void>) | undefined): readonly [busy: boolean, run: () => void] {
+export function useWaiting(action: (() => void | Promise<void>) | undefined): readonly [busy: boolean, run: () => void] {
   const [busy, setBusy] = useState(false);
   const run = async (): Promise<void> => {
     setBusy(true);

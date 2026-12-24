@@ -5,8 +5,10 @@ import { readPyramidDeal, type PublicKey } from "@domino-poker/shared";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import type { OpenedPyramid } from "./api";
+import { endOf, type Ended, type EndView, type Player } from "./endView";
 import { forgetGame, savedGames, saveGame, tableFrom, type SavedGame } from "./saved";
 import { newTable, step, view, type Action, type TableState } from "./table";
+import { deliveryKey, type PyramidResults } from "./usePyramidDay";
 
 export interface DayGame {
   /** `again`: the day has its result already. This one is for oneself, and nothing of it is kept. */
@@ -45,6 +47,8 @@ function change(game: Game, now: Change): Game {
   return { ...game, table, endedAt: game.endedAt ?? (isCleared(table) ? now.at : null) };
 }
 
+const endedOf = ({ table, since, endedAt }: Game): Ended | null => (endedAt === null ? null : { parks: view(table).position.parks, timeMs: endedAt - since, undos: table.undos });
+
 function useGame(begin: () => Game) {
   const [game, dispatch] = useReducer(change, undefined, begin);
   const { table, par, since, endedAt } = game;
@@ -52,6 +56,7 @@ function useGame(begin: () => Game) {
     game,
     state: table,
     par,
+    ended: endedOf(game),
     clock: endedAt === null ? { since } : { ms: endedAt - since },
     /** The same function at every render. */
     act: useCallback((action: Action) => dispatch({ action, at: Date.now() }), []),
@@ -67,27 +72,62 @@ function beginDay({ kind, day, player }: DayGame, serverNow: () => number): Game
   // Moves that this deal does not allow are of no use, and would be in the way of the new ones.
   if (saved !== null && table.moves !== saved.moves) forgetGame(player, day.day);
   const since = day.run?.status === "open" ? now - (serverNow() - day.run.startedAt) : (saved?.startedAt ?? now);
-  return { table, par: day.par, since, endedAt: isCleared(table) ? now : null };
+  return { table, par: day.par, since, endedAt: isCleared(table) ? since + (saved?.result?.timeMs ?? now - since) : null };
 }
 
-/** What stays in this browser. A guest's clock and result are kept nowhere else. */
-function toSave({ table, since, endedAt }: Game, { day: { day }, player }: DayGame): SavedGame {
-  const game = { day, moves: table.moves, undos: table.undos };
-  if (player !== null) return game;
-  const result = endedAt === null ? {} : { result: { parks: view(table).position.parks, timeMs: endedAt - since } };
-  return { ...game, startedAt: since, ...result };
+/** What stays in this browser. A guest's clock is kept nowhere else. */
+function toSave(game: Game, { day: { day }, player }: DayGame): SavedGame {
+  const { moves, undos } = game.table;
+  const ended = endedOf(game);
+  return {
+    day,
+    moves,
+    undos,
+    ...(player === null ? { startedAt: game.since } : {}),
+    ...(ended === null ? {} : { result: { parks: ended.parks, timeMs: ended.timeMs } })
+  };
 }
 
-/** The day's pyramid at the table: it goes on where this browser left it, and every move is saved. */
-export function useDayGame(played: DayGame, serverNow: () => number) {
-  const { game, state, par, clock, act } = useGame(() => beginDay(played, serverNow));
+function whoPlays({ kind, player }: DayGame): Player {
+  if (kind === "again") return "oneself";
+  return player === null ? "guest" : "account";
+}
+
+/** What the table shows of a game and of its end. */
+export interface PlayedGame {
+  readonly state: TableState;
+  readonly par: number;
+  readonly clock: { readonly since: number } | { readonly ms: number };
+  readonly act: (action: Action) => void;
+  /** `null` until it is cleared. */
+  readonly end: EndView | null;
+}
+
+/** The day's pyramid at the table: it goes on where this browser left it, every move is saved, and an account's result is sent. */
+export function useDayGame(played: DayGame, serverNow: () => number, { deliveries, send }: PyramidResults): PlayedGame {
+  const { game, state, par, ended, clock, act, start } = useGame(() => beginDay(played, serverNow));
   const { moves } = state;
+  const account = played.kind === "day" ? played.player : null;
+  const delivery = account === null ? undefined : deliveries[deliveryKey(account, played.day.day)];
   const latest = useRef(game);
   latest.current = game;
   useEffect(() => {
-    if (played.kind === "day") saveGame(played.player, toSave(latest.current, played));
-  }, [played, moves]);
-  return { state, par, clock, act };
+    if (played.kind !== "day") return;
+    const saved = toSave(latest.current, played);
+    saveGame(played.player, saved);
+    if (account !== null && saved.result !== undefined) void send(account, saved);
+  }, [played, account, moves, send]);
+
+  // The full pyramid again, with the clock where it is.
+  useEffect(() => {
+    const { table, endedAt } = latest.current;
+    if (delivery?.kind === "wrong" && endedAt !== null) start({ ...latest.current, table: newTable(table.deal, table.pockets), endedAt: null });
+  }, [delivery, start]);
+
+  const end = ended && endOf(whoPlays(played), par, ended, delivery);
+  // Two clocks never agree to the second: once the server has told its time, that one stands.
+  const isTold = delivery?.kind === "saved" && delivery.isOwn && end !== null;
+  return { state, par, clock: isTold ? { ms: end.timeMs } : clock, act, end };
 }
 
 function practiceGame(level: Level): Game {
@@ -96,9 +136,9 @@ function practiceGame(level: Level): Game {
 }
 
 /** Practice at the table: one pyramid after another, of any level. Nothing of it is kept. */
-export function usePractice(first: Level) {
+export function usePractice(first: Level): PlayedGame & { readonly level: Level; readonly onNew: (level: Level) => void } {
   const [level, setLevel] = useState(first);
-  const { state, par, clock, act, start } = useGame(() => practiceGame(first));
+  const { state, par, ended, clock, act, start } = useGame(() => practiceGame(first));
   const onNew = useCallback(
     (next: Level): void => {
       setLevel(next);
@@ -106,5 +146,5 @@ export function usePractice(first: Level) {
     },
     [start]
   );
-  return { state, par, clock, act, level, onNew };
+  return { state, par, clock, act, end: ended && endOf("oneself", par, ended, undefined), level, onNew };
 }

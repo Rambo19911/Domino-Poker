@@ -1,11 +1,12 @@
 "use client";
 
 import type { Position } from "@domino-poker/core/pyramid";
-import { useEffect, useMemo, type CSSProperties } from "react";
+import { useEffect, useMemo, type CSSProperties, type ReactNode } from "react";
 
 import { DESKTOP, type Rect } from "../../lib/classic/tableLayout";
 import type { AppStrings } from "../../lib/i18n";
 import { PYRAMID_EMBLEM_SRC } from "../../lib/pyramid/brand";
+import { endPlace } from "../../lib/pyramid/endView";
 import { hintOf, madeHint, type Hint, type Sum } from "../../lib/pyramid/hint";
 import { step, view, type Action, type TableState } from "../../lib/pyramid/table";
 import { computerPlaces, phonePlaces, type PhonePlaces, type PyramidPlaces } from "../../lib/pyramid/tableLayout";
@@ -16,6 +17,8 @@ import { TableShell } from "../classic/ClassicTable";
 import { useTableViewport } from "../classic/useTableViewport";
 import { HelpIcon } from "../RulesDialog";
 import { IconButton } from "../ui/IconButton";
+import { Presence } from "../usePresence";
+import type { PyramidEndProps } from "./PyramidEnd";
 import { Figures, PYRAMID_NAME, PyramidPanel, titleOf, type GameClock, type PanelContent } from "./PyramidPanel";
 import { LeavingTile, PyramidTile } from "./PyramidTile";
 import { useNews, usePyramidMotion, whereIs } from "./usePyramidMotion";
@@ -33,10 +36,12 @@ export interface PyramidTableProps {
   /** The way to the rules. Without it the button can not be pressed. */
   readonly onHelp?: (() => void) | undefined;
   readonly onLeave: () => void;
+  /** The window over the emblem once the end is to be told; `null` before. */
+  readonly end?: ((place: PyramidEndProps["place"]) => ReactNode) | null;
 }
 
 /** The pyramid's table: it draws the game it is given and sends back what the player does. */
-export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onHelp, onLeave }: PyramidTableProps) {
+export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onHelp, onLeave, end = null }: PyramidTableProps) {
   const viewport = useTableViewport();
   const isPractice = panel.kind === "practice";
   const places = useMemo(
@@ -49,17 +54,18 @@ export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onH
   useTableKeys(state, act);
   const middle = (
     <>
-      <img className="pyrEmblem" src={PYRAMID_EMBLEM_SRC} alt="" style={box(places.emblem)} data-shown={position.status === "cleared" || undefined} />
+      <img className="pyrEmblem" src={PYRAMID_EMBLEM_SRC} alt="" style={box(places.emblem)} data-shown={position.status === "cleared" || undefined} data-under={end !== null || undefined} />
       <PocketRow state={state} act={act} places={places} t={t} />
       <Tiles state={state} act={act} places={places} me={me} isNews={isNews} t={t} />
       <SumLine nth={state.moves.length} hint={(isNews ? madeHint(state, t) : null) ?? hintOf(state, t)} place={places.sum} />
       <TakeBack state={state} act={act} places={places} t={t} />
     </>
   );
+  const endWindow = <Presence open={end !== null}>{end?.(endPlace(viewport, places.emblem))}</Presence>;
   const figures = { par, parks: position.parks, clock, t };
   if (places.phone) {
     return (
-      <TableShell viewport={viewport} at={{ ...DESKTOP, k: places.k, leave: places.leave }} label={PYRAMID_NAME} room="sp" exitLabel={labels.exit} onExit={onLeave}>
+      <TableShell viewport={viewport} at={{ ...DESKTOP, k: places.k, leave: places.leave }} label={PYRAMID_NAME} room="sp" exitLabel={labels.exit} onExit={onLeave} outside={endWindow}>
         <div className="pyrPhone" style={{ "--tile": `${places.tiles[0]!.w}px`, "--corner": places.corner, "--buttons": places.buttons } as CSSProperties}>
           <PhoneHead content={panel} places={places} t={t} onHelp={onHelp} />
           <Figures {...figures} style={box(places.figures)} />
@@ -82,11 +88,14 @@ export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onH
       exitLabel={labels.exit}
       onExit={onLeave}
       outside={
-        <div className="safeControls">
-          <IconButton className="gameHelpButton pyrHelp" label={t("howToPlay")} disabled={onHelp === undefined} onClick={onHelp}>
-            <HelpIcon />
-          </IconButton>
-        </div>
+        <>
+          <div className="safeControls">
+            <IconButton className="gameHelpButton pyrHelp" label={t("howToPlay")} disabled={onHelp === undefined} onClick={onHelp}>
+              <HelpIcon />
+            </IconButton>
+          </div>
+          {endWindow}
+        </>
       }
     >
       {middle}

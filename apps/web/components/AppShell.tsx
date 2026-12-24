@@ -167,6 +167,11 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
 
   const atLobby = shown.kind === "lobby";
   const pyramidDay = usePyramidDay(auth, atLobby, pyramidLayer.open);
+  // The table's code comes while there is a connection: practice works without one.
+  const isTableAhead = atLobby && pyramidLayer.open && pyramidDay.data.status === "ready";
+  useEffect(() => {
+    if (isTableAhead) void loadPyramidScreen().catch(() => undefined);
+  }, [isTableAhead]);
   useEffect(() => {
     if (atLobby) sendWaitingRecords();
   }, [atLobby]);
@@ -202,20 +207,24 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   // A pyramid's table takes the place of its own layer only: not of what the player went to meanwhile.
   const isAtPyramidLayer = useRef(false);
   isAtPyramidLayer.current = atLobby && pyramidLayer.open;
+  /** The last press counts, until the day is asked for: its clock runs then, and its table has to come up. */
+  const pyramidPress = useRef({ nth: 0, isOpening: false });
   const beginPyramid = async (ask: () => Promise<PyramidGame | null>): Promise<void> => {
+    const press = pyramidPress.current;
+    if (press.isOpening) return;
     audio.play("uiClick");
+    const nth = ++press.nth;
+    const isWanted = () => isAtPyramidLayer.current && nth === press.nth;
+    const table = await pyramidDay.bring(loadPyramidScreen, isWanted);
+    if (table === null || !isWanted()) return;
+    press.isOpening = true;
     try {
       const game = await ask();
-      if (game === null) return;
-      const table = await loadPyramidScreen();
-      if (!isAtPyramidLayer.current) return;
+      if (game === null || !isWanted()) return;
       pyramidLayer.enterGame();
       setScreen({ kind: "pyramid", table, game });
-    } catch (failure) {
-      // Practice's code that does not come fails as every screen's does: thrown where the app's error screen catches it.
-      setScreen(() => {
-        throw failure;
-      });
+    } finally {
+      press.isOpening = false;
     }
   };
 
@@ -250,10 +259,11 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     onPlayBossTicket: () => void bossTickets.start(loadGame, beginTicketGame),
     onPlayPyramid: () =>
       beginPyramid(async () => {
-        const day = await pyramidDay.open(loadPyramidScreen, () => isAtPyramidLayer.current);
+        const day = await pyramidDay.open();
         return day && dayGame(day, auth.user?.publicKey ?? null);
       }),
     onPracticePyramid: (level) => void beginPyramid(async () => ({ kind: "practice", level })),
+    onPracticeNext: () => setScreen((now) => (typeof now === "string" ? now : { ...now, game: { kind: "practice", level: "normal" } })),
     onExitPyramid: () => {
       pyramidLayer.leaveGame();
       setScreen("lobby");
@@ -325,6 +335,8 @@ interface ScreenProps {
   readonly onPlayBossTicket: () => void;
   readonly onPlayPyramid: () => Promise<void>;
   readonly onPracticePyramid: (level: PyramidLevel) => void;
+  /** Practice in place of the day's pyramid, at the table. */
+  readonly onPracticeNext: () => void;
   readonly onExitPyramid: () => void;
   readonly onStartMultiplayer: () => void;
   readonly onExitMultiplayer: () => void;
@@ -412,6 +424,8 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
     <Table
       game={game}
       serverNow={app.pyramidDay.serverNow}
+      results={app.pyramidDay.results}
+      onPractice={app.onPracticeNext}
       me={app.auth.status === "authenticated" ? seatedAs(app) : null}
       labels={app.shellLocale.labels}
       locale={app.shellLocale.locale}

@@ -10,8 +10,9 @@ const savedSchema = z.object({
   day: z.string().regex(/^\d{8}$/),
   moves: z.array(z.string()).readonly(),
   undos: z.number().int().min(0),
-  /** For a guest only, whose clock and result no server keeps. */
+  /** For a guest only, whose clock no server keeps. */
   startedAt: z.number().optional(),
+  /** Once it is cleared. A guest's is kept nowhere else; an account's is shown until the server has answered. */
   result: z.object({ parks: z.number(), timeMs: z.number() }).readonly().optional()
 }).readonly();
 
@@ -54,10 +55,17 @@ function isCleared({ moves }: SavedGame): boolean {
   return moves.map(parseMove).reduce((tiles, move) => tiles + (move ? taken[move.kind] : 0), 0) === COVERS.length;
 }
 
+const unsentIn = (owner: Owner, games: readonly SavedGame[]): readonly SavedGame[] => (owner === null ? [] : games.filter(isCleared));
+
+/** As in `SavedGames`, when today is not known. */
+export function unsentGames(owner: Owner): readonly SavedGame[] {
+  return unsentIn(owner, read(owner));
+}
+
 /** What this browser holds for the player as a page opens. Throws away what has no use any more. */
 export function savedGames(owner: Owner, today: string): SavedGames {
   const games = read(owner);
-  const unsent = owner === null ? [] : games.filter(isCleared);
+  const unsent = unsentIn(owner, games);
   write(owner, games.filter((game) => game.day === today || unsent.includes(game)));
   return { today: games.find((game) => game.day === today) ?? null, unsent };
 }

@@ -218,6 +218,12 @@ button.pyrTile {
   opacity: 1;
 }
 
+/* The end's window lies over it: nothing of the ring looks out from behind. */
+.pyrEmblem[data-under] {
+  opacity: 0;
+  transition-duration: 0.2s;
+}
+
 /* ---- motion that the tiles' own (usePyramidMotion.ts) leaves out ---- */
 
 @media (prefers-reduced-motion: no-preference) {
@@ -292,10 +298,10 @@ button.pyrTile {
   list-style: none;
 }
 
-/* The last column has room for a time of many hours: 18:03:20. */
+/* The first column has room for a place of four digits, and the last one for a time of many hours: 18:03:20. */
 .pyrList li {
   display: grid;
-  grid-template-columns: 1.7em 28px minmax(0, 1fr) 3.2em 4.7em;
+  grid-template-columns: 2.4em 28px minmax(0, 1fr) 3.2em 4.7em;
   align-items: center;
   gap: 8px;
   min-height: 44px;
@@ -358,6 +364,111 @@ button.pyrTile {
 .pyrPractice .pyrAct {
   position: static;
   height: 58px;
+}
+
+/* ---- the end's window: its two numbers stand as in the layer (.pyrPar, pyramid-lobby.css) ---- */
+
+/* Of one width, whatever the server's answer adds to its lines. */
+.alertDialog.pyrEnd {
+  width: 460px;
+  max-width: 100%;
+  padding: 26px 28px 22px;
+  text-align: center;
+}
+
+.pyrEnd h2 {
+  justify-content: center;
+  margin: 0;
+  font-size: 34px;
+  font-weight: 300;
+}
+
+.pyrEnd .pyrPar {
+  margin: 16px 0 6px;
+}
+
+.pyrEnd .pyrPar b {
+  font-size: 60px;
+}
+
+.pyrEnd .pyrPar > span:last-child b {
+  color: var(--text-primary);
+}
+
+.pyrEnd p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.pyrEnd .pyrVerdict {
+  color: var(--text-primary);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+/* As high before the server's answer as with it. */
+.pyrOutcome {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+}
+
+.pyrOutcome .uiButton {
+  padding: 0 10px;
+}
+
+.pyrCoins {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--coin);
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.pyrCoins img {
+  width: 26px;
+  height: 26px;
+}
+
+.pyrEnd .dialogActions {
+  justify-content: center;
+  margin-top: 14px;
+}
+
+.pyrEnd .dialogActions .primaryButton {
+  min-width: 130px;
+  margin-left: 0;
+}
+
+/* On a phone at its full size, as the windows of the cup that are about coins; one held sideways scrolls in it. */
+@media (max-width: 480px), (max-height: 480px) {
+  .alertDialog.pyrEnd {
+    max-height: calc(100dvh - var(--app-top) - 32px);
+    padding: 20px 16px 16px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (max-width: 480px) {
+  .modalScale:has(.pyrEnd) {
+    width: calc(100vw - 32px);
+    transform: translate(-50%, -50%);
+  }
+
+  .alertDialog.pyrEnd {
+    width: 100%;
+  }
+
+  .pyrEnd .dialogActions .primaryButton {
+    min-width: 110px;
+  }
 }
 
 /* ---- an upright phone: --tile is a tile's short side, --corner and --buttons scale the words ---- */

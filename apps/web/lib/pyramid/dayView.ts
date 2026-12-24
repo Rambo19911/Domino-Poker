@@ -53,9 +53,14 @@ export function circleWords(standing: Standing, name: string, t: PyramidTexts): 
   return { wheel, plate, spoken: t("spoken", { state: wheel }) };
 }
 
+/** How good a result is. `over`: its parks above the par. */
+export function parWords(over: number, t: PyramidTexts): string {
+  return over === 0 ? t("onPar") : t("overPar", { over });
+}
+
 /** The line under the word "Cleared": how good it was, and for an account its place. */
 export function clearedLine({ over, place }: Extract<Standing, { kind: "cleared" }>, t: PyramidTexts): string {
-  const result = over === 0 ? t("onPar") : t("overPar", { over });
+  const result = parWords(over, t);
   return place === null ? result : `${result} ${t("yourPlace", { place })}`;
 }
 
