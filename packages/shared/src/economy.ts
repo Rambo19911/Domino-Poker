@@ -19,6 +19,39 @@ export const THEME_PRICE = 200_000;
 /** For clearing the Daily Pyramid, once a day and the same for every place. */
 export const PYRAMID_CLEAR_COINS = 1_000;
 
+/** One field of the Daily Wheel. All have the same chance. */
+export interface WheelField {
+  readonly id: string;
+  /** `ring`: opens the inner ring, which pays. `respin`: pays, and the wheel turns once more. */
+  readonly kind: "coins" | "respin" | "ring";
+  readonly coins: number;
+}
+
+/** Clockwise from the pointer, in the order the disc is painted. An id of two digits is a tile. */
+export const WHEEL_FIELDS = [
+  { id: "00", kind: "ring", coins: 0 },
+  { id: "plain1000", kind: "coins", coins: 1_000 },
+  { id: "15", kind: "coins", coins: 2_500 },
+  { id: "55", kind: "coins", coins: 1_200 },
+  { id: "06", kind: "coins", coins: 1_500 },
+  { id: "respin", kind: "respin", coins: 500 },
+  { id: "11", kind: "coins", coins: 6_000 },
+  { id: "44", kind: "coins", coins: 1_000 },
+  { id: "16", kind: "coins", coins: 3_000 },
+  { id: "66", kind: "coins", coins: 1_500 },
+  { id: "plain2000", kind: "coins", coins: 2_000 },
+  { id: "chest", kind: "coins", coins: 2_000 }
+] as const satisfies readonly WheelField[];
+
+/** The wheel's inner ring, clockwise from the pointer. All fields have the same chance. */
+export const WHEEL_RING: readonly number[] = [50_000, 5_000, 10_000, 5_000, 20_000, 10_000, 5_000, 10_000];
+
+/** Free spins in a UTC day, one for each finished game. */
+export const WHEEL_SPINS_A_DAY = 3;
+
+/** Every so many days with a spin give one golden spin, straight on the ring. */
+export const GOLDEN_EVERY = 7;
+
 /** The most hints the Sage gives in a round; how many a player gets is `hintsPerRound`. */
 export const MAX_HINTS_PER_ROUND = 3;
 
