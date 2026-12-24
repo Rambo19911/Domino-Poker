@@ -631,7 +631,6 @@ export class RoomManager {
       .filter((seat) => seat.kind === "human")
       .map((seat) => seat.index);
 
-    const missedLastMove = new Set<string>();
     const engine = new RoomEngine({
       clock: this.clock,
       scheduler: this.createTurnScheduler(),
@@ -639,12 +638,11 @@ export class RoomManager {
       // Persistence (10.3): visi room eventi no dzinēja vienīgā numerācijas punkta.
       onEventsAppended: (events) => {
         this.onMatchEvents?.(events);
-        noteLastMoves(missedLastMove, events);
         // Fāze 3: pie GAME_OVER aprēķinām pilnu rangu no dzinēja gala stāvokļa
         // (core `getStandings`) un paziņojam kontu iznākuma reģistrētājam.
         if (this.onMatchFinished && events.some((entry) => entry.event.type === "GAME_OVER")) {
           const { coreState, players } = engine.getGameState();
-          this.onMatchFinished(roomId, getStandings(coreState), awayPlayers(players, missedLastMove));
+          this.onMatchFinished(roomId, getStandings(coreState), awayPlayers(players));
         }
       }
     });
@@ -1050,33 +1048,9 @@ export class RoomManager {
   }
 }
 
-/**
- * Keeps in `missed` the core player ids whose latest tile was played for them. Bids are not
- * looked at: everybody's last turn of a game is a tile.
- */
-function noteLastMoves(missed: Set<string>, events: readonly SequencedRoomEvent[]): void {
-  // A turn that ran out tells the timeout and the move made for the player together.
-  const timedOut = events.some(({ event }) => event.type === "TURN_TIMEOUT");
-  for (const { event } of events) {
-    if (event.type !== "MOVE_ACCEPTED") continue;
-    if (timedOut) missed.add(event.playerId);
-    else missed.delete(event.playerId);
-  }
-}
-
-/**
- * Core player ids of the seats the game played for at the end: who left (a bot sits there
- * now), and who is idle. `autoPlayEnabled` alone does not tell the second: it stays on when a
- * person who never lost the connection plays by hand again.
- */
-function awayPlayers(
-  players: readonly MultiplayerPlayerState[],
-  missedLastMove: ReadonlySet<string>
-): readonly string[] {
-  return players
-    .filter(({ playerId, status, autoPlayEnabled }) =>
-      autoPlayEnabled && (status === "bot" || missedLastMove.has(playerId)))
-    .map(({ playerId }) => playerId);
+/** Core player ids of the seats the game played for at the end: who left, and who is idle. */
+function awayPlayers(players: readonly MultiplayerPlayerState[]): readonly string[] {
+  return players.filter(({ autoPlayEnabled }) => autoPlayEnabled).map(({ playerId }) => playerId);
 }
 
 function defaultSeed(): string {

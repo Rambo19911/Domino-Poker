@@ -283,6 +283,7 @@ describe("RoomManager: who was away when the game ended", () => {
       return idles(id);
     });
     expect(tookOver).toBe(true);
+    expect(view().players[2]).toMatchObject({ autoPlayEnabled: false, status: "active" });
     expect(finished).toEqual([[]]);
   });
 

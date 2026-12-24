@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyDisableAutoPlay,
   applyPlayerActivity,
+  applyPlayerForfeit,
   applyPlayerResume,
   applyTimeoutInactivity,
   createInitialMultiplayerGameState,
@@ -90,7 +91,7 @@ describe("multiplayer inactivity", () => {
     });
   });
 
-  it("keeps auto-play enabled until an explicit resume or disable command exists", () => {
+  it("gives the seat back to a person who plays by hand again", () => {
     const autoPlay = applyTimeoutInactivity(
       applyTimeoutInactivity(applyTimeoutInactivity(createState(), "1"), "1"),
       "1"
@@ -99,9 +100,15 @@ describe("multiplayer inactivity", () => {
 
     expect(playerState(afterActivity, "1")).toMatchObject({
       inactiveScore: 2,
-      status: "auto_play",
-      autoPlayEnabled: true
+      status: "inactive",
+      autoPlayEnabled: false
     });
+  });
+
+  it("leaves the seat of a person who left to the game", () => {
+    const left = applyPlayerForfeit(applyTimeoutInactivity(createState(), "1"), "1");
+
+    expect(playerState(applyPlayerActivity(left, "1"), "1")).toEqual(playerState(left, "1"));
   });
 
   it("resumes a human player by disabling auto-play and clearing inactivity", () => {

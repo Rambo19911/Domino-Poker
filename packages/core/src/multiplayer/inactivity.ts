@@ -101,11 +101,13 @@ function applyActivityToPlayer(
 ): MultiplayerPlayerState {
   if (player.status === "bot" || player.inactiveScore === 0) return player;
 
-  const inactiveScore = Math.max(0, player.inactiveScore - 1);
+  // Whoever bids or plays has their seat back, also when the connection was never lost.
+  const inactiveScore = player.inactiveScore - 1;
   return {
     ...player,
     inactiveScore,
-    status: player.autoPlayEnabled ? player.status : statusForInactiveScore(inactiveScore)
+    status: statusForManualControl(inactiveScore),
+    autoPlayEnabled: false
   };
 }
 
