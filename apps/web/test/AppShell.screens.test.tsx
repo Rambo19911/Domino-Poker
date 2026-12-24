@@ -39,6 +39,8 @@ const fake = vi.hoisted(() => ({
   spComplete: vi.fn(),
   tickets: vi.fn(),
   startTicket: vi.fn(),
+  askForMatch: vi.fn(),
+  sendWaitingRecords: vi.fn(),
   finishTicket: vi.fn(),
   fetchOwned: vi.fn(),
   /** What the server says the others see on the account. */
@@ -65,6 +67,8 @@ vi.mock("../components/classic/ClassicScreen", () => ({
         data-testid="screen"
         data-screen="classic"
         data-seed={String(props.seed)}
+        data-dealt={JSON.stringify(props.dealt)}
+        data-token={String(call(props, "getToken"))}
         data-level={String(props.level)}
         data-target={String(props.target)}
         data-player={me.name}
@@ -130,6 +134,7 @@ vi.mock("../lib/cup/table/useCupTable", () => ({
   }
 }));
 vi.mock("../lib/boss/ticketApi", () => ({ apiBossTickets: fake.tickets, apiStartBossTicket: fake.startTicket, apiFinishBossTicket: fake.finishTicket }));
+vi.mock("../lib/classic/soloRecord", () => ({ askForMatch: fake.askForMatch, sendWaitingRecords: fake.sendWaitingRecords }));
 vi.mock("../lib/profile/profileApi", () => ({ fetchOwnProfile: async () => ({ publicStats: true, showcase: null, earned: [] }) }));
 vi.mock("../lib/sp/spReward", () => ({ apiSpStart: fake.spStart, apiSpComplete: fake.spComplete }));
 /** An account that has never chosen what to wear, and whose choice is saved. */
@@ -324,6 +329,7 @@ beforeEach(() => {
   fake.spStart.mockResolvedValue({ ok: true, data: { gameToken: "game-1" } });
   fake.spComplete.mockResolvedValue({ ok: true, data: { coinsAwarded: 50 } });
   fake.tickets.mockResolvedValue({ ok: false, status: 404, error: "not_found" });
+  fake.askForMatch.mockResolvedValue(null);
   fake.fetchOwned.mockResolvedValue({ ok: true, data: { owned: [] } });
   fake.register.mockResolvedValue({ ok: true, data: {} });
 });
@@ -726,6 +732,24 @@ describe("Classic Domino in the lobby", () => {
     expect(shown().dataset.screen).toBe("lobby");
     expect(shown().dataset.setup).toBe("closed");
     expect(shown().dataset.classic).toBe("classic:250");
+  });
+
+  it("hands the table the match the server dealt for the account, and sends the records that wait each time the lobby shows", async () => {
+    fake.classic = true;
+    const dealt = { id: "game-1", seed: "seed-1" };
+    fake.askForMatch.mockResolvedValue(dealt);
+    await mount(SIGNED_IN);
+    expect(fake.sendWaitingRecords).toHaveBeenCalledTimes(1);
+    await press("switch game");
+    await press("pick 150 points");
+    await press("classic bots");
+    await press("play hard");
+    expect(fake.askForMatch.mock.calls).toEqual([["token-1", { rules: "classic", target: 150, level: "hard" }]]);
+    expect(shown().dataset).toMatchObject({ screen: "classic", seed: "null", dealt: JSON.stringify(dealt), token: "token-1" });
+    expect(fake.sendWaitingRecords).toHaveBeenCalledTimes(1);
+    await press("leave classic");
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(fake.sendWaitingRecords).toHaveBeenCalledTimes(2);
   });
 
   it("closes the setup into the lobby as it was: the coin on Classic, the points kept", async () => {

@@ -26,6 +26,7 @@ import { useAccountTheme } from "../lib/shell/useAccountTheme";
 import { useBotDifficulty, type ShellDifficulty } from "../lib/shell/useBotDifficulty";
 import { useCupStack, type CupStack } from "../lib/shell/useCupStack";
 import { useClassicStack, type ClassicShown, type ClassicStack } from "../lib/shell/useClassicStack";
+import { sendWaitingRecords } from "../lib/classic/soloRecord";
 import { tutorialPlayerOf } from "../lib/classic/tutorial/experience";
 import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
@@ -111,7 +112,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const bossArena = useBossArena();
   const bossTickets = useBossTickets(auth, bossArena.open && screen === "lobby");
   const shellLocale = useLocale(auth);
-  const classic = useClassicStack(loadClassicScreen);
+  const classic = useClassicStack(loadClassicScreen, auth.getToken);
   const store = usePlayerStore(auth);
   useAccountTheme(auth.status, store);
   const owned = useMemo(() => ({ owned: store.owned, load: store.load }), [store.owned, store.load]);
@@ -154,6 +155,11 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
 
   useAssetsAhead(store, shown.kind === "lobby", loadGame);
   useOwnCardAhead(auth, store.worn?.public, shown.kind === "lobby");
+
+  const atLobby = shown.kind === "lobby";
+  useEffect(() => {
+    if (atLobby) sendWaitingRecords();
+  }, [atLobby]);
 
   // A new version loads the page again only where nothing of the player's is lost
   // (`reloadGate`); a dialog over the lobby holds it by itself (`Dialog`).
@@ -343,6 +349,8 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
         level={screen.level}
         target={app.classic.target}
         seed={screen.seed}
+        dealt={screen.dealt}
+        getToken={app.auth.getToken}
         ownsLightning={app.store.owned?.includes(LIGHTNING) ?? false}
         onExit={app.classic.exit}
       />

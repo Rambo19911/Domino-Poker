@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
+import { newcomer } from "./newcomer";
+import { serverOrigin } from "./ports";
 
 // A whole Classic Domino match against three Easy bots to 50, played by clicking as a
 // player does, on a computer and on an upright phone. The match is dealt from a seed
@@ -9,7 +11,8 @@ import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 // middle of a match finds the setup again, never an empty page. After the result the
 // player plays again with the same choice, or goes back to the lobby. The page's clock is the test's,
 // so the bots' pauses pass at once; the bots' moves still come from their Worker,
-// which counts the moves it answered.
+// which counts the moves it answered. A signed-in player's match has no seed in the
+// address: the game server deals it, takes its plays, and finds the place the page shows.
 
 test.skip(!CLASSIC_RUN, CLASSIC_RUN_NOTE);
 
@@ -52,6 +55,41 @@ function overlaps(list: [string, { x: number; y: number; width: number; height: 
   return out;
 }
 
+/** Plays the match on the table until its result shows, first tile first, and looks for boxes that cover one another. */
+async function playToTheResult(page: Page, table: Locator): Promise<{ readonly rounds: number; readonly myTiles: number; readonly seenOverlaps: readonly string[] }> {
+  const result = page.getByRole("dialog");
+  let rounds = 0;
+  let myTiles = 0;
+  let seenOverlaps: string[] = [];
+  for (let step = 0; step < 3000 && !(await result.isVisible()); step++) {
+    const next = table.getByRole("button", { name: /^(Next round|See the result)$/u });
+    const slot = table.getByRole("button", { name: "Place at the left end" });
+    const mine = table.locator(".classicHandTile.can");
+    if (await next.isVisible()) {
+      rounds += 1;
+      seenOverlaps = seenOverlaps.concat(overlaps(await boxes(table)));
+      const last = (await next.textContent()) === "See the result";
+      await next.click();
+      // The last round's button stays on the table under the result, which opens a moment after the click.
+      if (last) {
+        // The winner is shown first, once the last tile has been seen.
+        await page.clock.runFor(1100);
+        await page.getByRole("button", { name: "Skip" }).click();
+        await expect(result).toBeVisible();
+      }
+    } else if (await slot.isVisible()) {
+      await slot.click();
+    } else if ((await mine.count()) > 0) {
+      if (myTiles % 5 === 0) seenOverlaps = seenOverlaps.concat(overlaps(await boxes(table)));
+      myTiles += 1;
+      await mine.first().click();
+    } else {
+      await page.clock.runFor(400);
+    }
+  }
+  return { rounds, myTiles, seenOverlaps };
+}
+
 for (const size of SIZES) {
   test(`a whole Easy match to 50 on a ${size.name}, the bots thinking in their Worker`, async ({ page }) => {
     test.setTimeout(240_000);
@@ -89,35 +127,7 @@ for (const size of SIZES) {
     await expect(setup).toHaveCount(0);
 
     const result = page.getByRole("dialog");
-    let rounds = 0;
-    let myTiles = 0;
-    let seenOverlaps: string[] = [];
-    for (let step = 0; step < 3000 && !(await result.isVisible()); step++) {
-      const next = table.getByRole("button", { name: /^(Next round|See the result)$/u });
-      const slot = table.getByRole("button", { name: "Place at the left end" });
-      const mine = table.locator(".classicHandTile.can");
-      if (await next.isVisible()) {
-        rounds += 1;
-        seenOverlaps = seenOverlaps.concat(overlaps(await boxes(table)));
-        const last = (await next.textContent()) === "See the result";
-        await next.click();
-        // The last round's button stays on the table under the result, which opens a moment after the click.
-        if (last) {
-          // The winner is shown first, once the last tile has been seen.
-          await page.clock.runFor(1100);
-          await page.getByRole("button", { name: "Skip" }).click();
-          await expect(result).toBeVisible();
-        }
-      } else if (await slot.isVisible()) {
-        await slot.click();
-      } else if ((await mine.count()) > 0) {
-        if (myTiles % 5 === 0) seenOverlaps = seenOverlaps.concat(overlaps(await boxes(table)));
-        myTiles += 1;
-        await mine.first().click();
-      } else {
-        await page.clock.runFor(400);
-      }
-    }
+    const { rounds, myTiles, seenOverlaps } = await playToTheResult(page, table);
 
     await expect(result.getByRole("heading", { name: "Game over" })).toBeVisible();
     const totals = await result.locator(".finalScores dd").allTextContents();
@@ -150,3 +160,49 @@ for (const size of SIZES) {
     expect(errors).toEqual([]);
   });
 }
+
+test("a signed-in player's match is dealt by the server, which finds the place the page shows", async ({ page, request }) => {
+  test.setTimeout(240_000);
+  const username = `solo${Date.now().toString(36)}`;
+  const registered = await request.post(`${serverOrigin}/auth/register`, { headers: newcomer(), data: { username, password: "classic-sp-e2e-1", email: `${username}@example.test` } });
+  expect(registered.ok()).toBe(true);
+  const { token } = (await registered.json()) as { token: string };
+  await page.addInitScript((value) => window.localStorage.setItem("domino-poker-auth-token", value), token);
+
+  // The page's clock runs ahead, and the server takes no match that was over too soon: the
+  // record is held until a player's own match with as many tiles would have ended.
+  let startedAt = 0;
+  await page.route("**/classic/solo/finish", async (route) => {
+    const { plays } = route.request().postDataJSON() as { plays: string };
+    const takes = Math.max(10_000, (plays.length / 3) * 700) + 500;
+    await new Promise((resolve) => setTimeout(resolve, startedAt + takes - Date.now()));
+    await route.continue();
+  });
+  const started = page.waitForResponse("**/classic/solo/start");
+  const finished = page.waitForResponse("**/classic/solo/finish", { timeout: 220_000 });
+
+  await page.clock.install();
+  await page.goto("/#classic");
+  const setup = page.getByRole("dialog", { name: "Classic Domino" });
+  await setup.getByRole("button", { name: "Easy" }).click();
+  await setup.getByRole("button", { name: "50", exact: true }).click();
+  await setup.getByRole("button", { name: "Play", exact: true }).click();
+  expect((await started).status()).toBe(200);
+  startedAt = Date.now();
+  const table = page.locator("main.classicScreen");
+  await expect(table).toBeVisible();
+  await playToTheResult(page, table);
+
+  const result = page.getByRole("dialog");
+  const names = await result.locator(".finalScores dt").allTextContents();
+  const answer = await finished;
+  expect(answer.status()).toBe(200);
+  expect(await answer.json()).toEqual({ place: names.indexOf(username) + 1 });
+
+  // The next match is a new one of the server's.
+  const again = page.waitForResponse("**/classic/solo/start");
+  await result.getByRole("button", { name: "Play again" }).click();
+  expect((await again).status()).toBe(200);
+  await expect(result).toHaveCount(0);
+  await expect(table.getByText("Round 1", { exact: true })).toHaveCount(1);
+});

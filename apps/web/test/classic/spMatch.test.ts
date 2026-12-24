@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { applyClassicCommand, chooseMove, CLASSIC_CONFIG, legalPlays, type ClassicState, type Seat } from "@domino-poker/core/classic";
+import { applyClassicCommand, chooseMove, CLASSIC_CONFIG, legalPlays, readRecord, type BotLevel, type ClassicState, type Seat } from "@domino-poker/core/classic";
 import { createSeededRng } from "@domino-poker/core/multiplayer";
 
 import { botTurn, HUMAN, pauseOf, playersTurn, spStep, startSpMatch, type SpAction, type SpMatch } from "../../lib/classic/spMatch";
-import { spScene } from "../../lib/classic/spView";
+import { places, spScene } from "../../lib/classic/spView";
 import { blocking, goingOut, humanToPlay, midRound, placed, tile } from "./fixtures";
 
 /**
@@ -247,11 +247,7 @@ describe("spStep: passes, the round's end and the match's end", () => {
 describe("a whole match driven as the screen drives it", () => {
   for (const level of ["easy", "normal", "hard"] as const) {
     it(`reaches the target and ends with every round in the history (${level} bots)`, () => {
-      let match = startSpMatch({ level, target: 50, seed: `whole-${level}` });
-      const rng = createSeededRng("human");
-      for (let steps = 0; steps < 2000 && !(match.beat.kind === "matchEnd" && match.beat.places); steps++) {
-        match = spStep(match, nextAction(match, rng));
-      }
+      const match = playedOut(level, `whole-${level}`);
       const game: ClassicState = match.game;
       expect(match.beat).toEqual({ kind: "matchEnd", places: true });
       expect(Math.max(...game.totals)).toBeGreaterThanOrEqual(50);
@@ -260,7 +256,28 @@ describe("a whole match driven as the screen drives it", () => {
       expect(gained).toBe(game.totals.reduce((a, b) => a + b, 0));
     });
   }
+
+  it("keeps the plays of all four seats, from which the server reads the place the page shows", () => {
+    const shown = ["record-1", "record-2", "record-3", "record-4", "record-5", "record-6"].map((seed) => {
+      const match = playedOut("easy", seed);
+      const place = places(match)!.find(({ seat }) => seat === HUMAN)!.place;
+      expect(readRecord({ seed, target: 50 }, match.plays!)).toMatchObject({ ok: true, place });
+      return place;
+    });
+    // Not one and the same place each time.
+    expect(new Set(shown).size).toBeGreaterThan(1);
+  });
 });
+
+/** A match to 50 played until its places are shown. */
+function playedOut(level: BotLevel, seed: string): SpMatch {
+  let match = startSpMatch({ level, target: 50, seed });
+  const rng = createSeededRng("human");
+  for (let steps = 0; steps < 2000 && !(match.beat.kind === "matchEnd" && match.beat.places); steps++) {
+    match = spStep(match, nextAction(match, rng));
+  }
+  return match;
+}
 
 /** What the screen does next: the player taps a playable tile (the right end if asked), bots play, pauses end. */
 function nextAction(match: SpMatch, rng: () => number): SpAction {

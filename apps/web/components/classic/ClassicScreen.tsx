@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { BotLevel } from "@domino-poker/core/classic";
+import type { SoloGameStarted } from "@domino-poker/shared";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
+import { askForMatch, sendRecord } from "../../lib/classic/soloRecord";
 import type { SpSettings } from "../../lib/classic/spMatch";
 import { classicTexts, type ClassicTexts } from "../../lib/classic/texts";
 import type { TutorialPlayer } from "../../lib/classic/tutorial/experience";
@@ -13,15 +15,27 @@ import type { AudioSettings } from "../../lib/useAudioSettings";
 import { ClassicTable } from "./ClassicTable";
 import type { Person } from "./ClassicSeats";
 
-/** A new match's seed: random, unless the address gave one (to play a match again exactly). */
+/** A match's seed, when neither the address nor the server gives one. */
 function freshSeed(): string {
   return `sp:${Date.now().toString(36)}:${Math.random().toString(36).slice(2)}`;
 }
 
+/** Where a match's deals come from. `id`: the server's name for a match it dealt, which gets the plays at the end; `null` for the page's own. */
+interface Deal {
+  readonly id: string | null;
+  readonly seed: string;
+}
+
+const asGuest = (): undefined => undefined;
+
+/** The server's deals; without them the page deals the match itself. */
+const dealFrom = (dealt: SoloGameStarted | null): Deal => dealt ?? { id: null, seed: freshSeed() };
+
 /**
  * Classic Domino against three bots at its table: the match the player set up
  * over the lobby (`ClassicSetupDialog`), dealt at once. "Play again" deals a
- * new match with the same choice.
+ * new match with the same choice; the result stays until the server has
+ * answered with its deals, or has not in time.
  */
 export function ClassicScreen({
   me,
@@ -32,6 +46,8 @@ export function ClassicScreen({
   level,
   target,
   seed,
+  dealt = null,
+  getToken = asGuest,
   ownsLightning = false,
   onExit
 }: {
@@ -44,8 +60,12 @@ export function ClassicScreen({
   /** How strong the bots are, and the points to play to: the setup's choice. */
   readonly level: BotLevel;
   readonly target: number;
-  /** The first match's seed, from the address; a random one without it. */
+  /** The first match's seed, from the address: it wins over the server's deals. */
   readonly seed: string | null;
+  /** The first match as the server deals it; `null` when the page deals it itself. */
+  readonly dealt?: SoloGameStarted | null;
+  /** The account the matches are played for, a guest without it. The same function at every render. */
+  readonly getToken?: () => string | undefined;
   /** The player owns Lightning, as far as it is known when a match begins: later changes nothing in that match. */
   readonly ownsLightning?: boolean;
   readonly onExit: () => void;
@@ -53,7 +73,21 @@ export function ClassicScreen({
   const t = classicTexts(locale);
   // The browser's first match may show the tutorial, which tells nothing of Lightning.
   const hasLightning = (): boolean => ownsLightning && tutorialUsed();
-  const [settings, setSettings] = useState<SpSettings>(() => ({ level, target, seed: seed ?? freshSeed(), ownsLightning: hasLightning() }));
+  const matchOf = (deal: Deal) => ({ id: deal.id, settings: { level, target, seed: deal.seed, ownsLightning: hasLightning() } });
+  const [{ id, settings }, setMatch] = useState(() => matchOf(seed === null ? dealFrom(dealt) : { id: null, seed }));
+  const [asking, setAsking] = useState(false);
+  const playAgain = async () => {
+    setAsking(true);
+    const next = await askForMatch(getToken(), { rules: "classic", target, level });
+    setAsking(false);
+    setMatch(matchOf(dealFrom(next)));
+  };
+  const sendPlays = useCallback(
+    (plays: string) => {
+      if (id !== null) void sendRecord(getToken(), { id, plays });
+    },
+    [id, getToken]
+  );
   return (
     <ClassicGame
       key={settings.seed}
@@ -64,7 +98,9 @@ export function ClassicScreen({
       labels={labels}
       locale={locale}
       audio={audio}
-      onPlayAgain={() => setSettings({ ...settings, seed: freshSeed(), ownsLightning: hasLightning() })}
+      onOver={sendPlays}
+      asking={asking}
+      onPlayAgain={() => void playAgain()}
       onExit={onExit}
     />
   );
@@ -78,6 +114,8 @@ function ClassicGame({
   labels,
   locale,
   audio,
+  onOver,
+  asking,
   onPlayAgain,
   onExit
 }: {
@@ -88,10 +126,12 @@ function ClassicGame({
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly audio: AudioSettings;
+  readonly onOver: (plays: string) => void;
+  readonly asking: boolean;
   readonly onPlayAgain: () => void;
   readonly onExit: () => void;
 }) {
-  const { match, act } = useClassicSp(settings);
+  const { match, act } = useClassicSp(settings, onOver);
   return (
     <ClassicTable
       match={match}
@@ -102,6 +142,7 @@ function ClassicGame({
       labels={labels}
       locale={locale}
       audio={audio}
+      asking={asking}
       onPlayAgain={() => {
         audio.play("uiClick");
         onPlayAgain();

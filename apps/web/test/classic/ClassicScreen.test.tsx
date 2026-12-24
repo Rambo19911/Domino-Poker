@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { chooseMove, CLASSIC_CONFIG, type BotLevel } from "@domino-poker/core/classic";
+import { chooseMove, CLASSIC_CONFIG, readRecord, type BotLevel } from "@domino-poker/core/classic";
 import { createSeededRng } from "@domino-poker/core/multiplayer";
+import type { SoloGameStarted } from "@domino-poker/shared";
 
 import { ClassicScreen } from "../../components/classic/ClassicScreen";
 import { botTurn, startSpMatch } from "../../lib/classic/spMatch";
@@ -22,8 +23,9 @@ const audio = { play: () => undefined } as unknown as AudioSettings;
 /** The table as the shell opens it once the setup is confirmed: the bots' level and the points are the setup's. */
 function open(
   seed: string | null = "screen-1",
-  { level = "easy", target = CLASSIC_CONFIG.target.default, ownsLightning = false, onExit = () => undefined }: { level?: BotLevel; target?: number; ownsLightning?: boolean; onExit?: () => void } = {}
+  { level = "easy", target = CLASSIC_CONFIG.target.default, ownsLightning = false, dealt = null, token, onExit = () => undefined }: { level?: BotLevel; target?: number; ownsLightning?: boolean; dealt?: SoloGameStarted | null; token?: string; onExit?: () => void } = {}
 ) {
+  const getToken = () => token;
   return render(
     <ClassicScreen
       me={{ name: "Marta", avatarUrl: null, title: null }}
@@ -34,6 +36,8 @@ function open(
       level={level}
       target={target}
       seed={seed}
+      dealt={dealt}
+      getToken={getToken}
       ownsLightning={ownsLightning}
       onExit={onExit}
     />
@@ -70,7 +74,44 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
+
+/** Plays the match on the table to its last round, and says how many rounds it had: the first one's result goes on by itself. */
+async function playToTheEnd(): Promise<number> {
+  let rounds = 0;
+  for (let step = 0; step < 2000 && screen.queryByRole("dialog") === null; step++) {
+    const next = screen.queryByRole("button", { name: /Next round|See the result/ });
+    const slot = screen.queryByRole("button", { name: "Place at the left end" });
+    const mine = [...document.querySelectorAll<HTMLButtonElement>(".classicHandTile.can")];
+    if (next !== null && rounds === 0) {
+      rounds += 1;
+      const round = screen.getByText(/^Round \d+$/).textContent;
+      await wait(CLASSIC_CONFIG.roundPauseMs - 1);
+      expect(screen.getByText(round!)).toBeTruthy();
+      await wait(1);
+      expect(screen.queryByRole("button", { name: "Next round" })).toBeNull();
+    } else if (next !== null) {
+      rounds += 1;
+      act(() => {
+        fireEvent.click(next);
+      });
+      // The last tile is looked at before the winner is shown.
+      await wait(1100);
+    } else if (slot !== null) {
+      act(() => {
+        fireEvent.click(slot);
+      });
+    } else if (mine.length > 0) {
+      act(() => {
+        fireEvent.click(mine[0]!);
+      });
+    } else {
+      await wait(250);
+    }
+  }
+  return rounds;
+}
 
 describe("ClassicScreen: the match the player set up", () => {
   it("is on the table at once: nothing more is asked", () => {
@@ -153,37 +194,7 @@ describe("ClassicScreen: the match in time", () => {
     open("screen-1", { ownsLightning: true });
     // The first match in a browser may show the tutorial: it has no charged tile, and the next one has.
     expect(document.querySelectorAll(".chargeMark")).toHaveLength(0);
-    let rounds = 0;
-    for (let step = 0; step < 2000 && screen.queryByRole("dialog") === null; step++) {
-      const next = screen.queryByRole("button", { name: /Next round|See the result/ });
-      const slot = screen.queryByRole("button", { name: "Place at the left end" });
-      const mine = [...document.querySelectorAll<HTMLButtonElement>(".classicHandTile.can")];
-      if (next !== null && rounds === 0) {
-        rounds += 1;
-        const round = screen.getByText(/^Round \d+$/).textContent;
-        await wait(CLASSIC_CONFIG.roundPauseMs - 1);
-        expect(screen.getByText(round!)).toBeTruthy();
-        await wait(1);
-        expect(screen.queryByRole("button", { name: "Next round" })).toBeNull();
-      } else if (next !== null) {
-        rounds += 1;
-        act(() => {
-          fireEvent.click(next);
-        });
-        // The last tile is looked at before the winner is shown.
-        await wait(1100);
-      } else if (slot !== null) {
-        act(() => {
-          fireEvent.click(slot);
-        });
-      } else if (mine.length > 0) {
-        act(() => {
-          fireEvent.click(mine[0]!);
-        });
-      } else {
-        await wait(250);
-      }
-    }
+    const rounds = await playToTheEnd();
     // The winner is shown before the result.
     click("Skip");
     const dialog = document.querySelector<HTMLElement>(".classicResult")!;
@@ -194,6 +205,7 @@ describe("ClassicScreen: the match in time", () => {
     expect([...totals].sort((a, b) => b - a)).toEqual(totals);
     // Play again deals a new match with the same choice, at round 1.
     click("Play again");
+    await wait(0);
     expect(screen.getByText("Round 1")).toBeTruthy();
     expect(screen.getByText("first to 100")).toBeTruthy();
     expect(document.querySelectorAll(".classicLine .classicTile")).toHaveLength(1);
@@ -206,4 +218,76 @@ describe("ClassicScreen: the match in time", () => {
     await wait(0);
     expect(vi.getTimerCount()).toBe(0);
   });
+});
+
+describe("ClassicScreen: the match the server deals", () => {
+  const FIRST = { id: "6a1c0f5e-0d0b-4a53-9a55-0a4c86f1b001", seed: "6a1c0f5e-0d0b-4a53-9a55-0a4c86f1b002" };
+  const SECOND = { id: "6a1c0f5e-0d0b-4a53-9a55-0a4c86f1b003", seed: "6a1c0f5e-0d0b-4a53-9a55-0a4c86f1b004" };
+  const dealtHand = () => [...document.querySelectorAll(".classicHandTile")].map((one) => one.getAttribute("aria-label"));
+
+  /** The game server: what was asked of it, and each answer when the test gives it. */
+  function server() {
+    const asked: { readonly path: string; readonly body: unknown; readonly answer: (status: number, body: unknown) => void }[] = [];
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) =>
+      new Promise<Response>((resolve) =>
+        asked.push({ path: new URL(url).pathname, body: JSON.parse(String(init.body)), answer: (status, body) => resolve(new Response(JSON.stringify(body), { status })) })
+      )
+    );
+    return asked;
+  }
+
+  it("is played from the server's seed, its plays are sent as it ends, and the next match waits for the server with the result still there", async () => {
+    // What the second match shows, whoever deals it.
+    const second = open(SECOND.seed, { target: 50 });
+    const secondHand = dealtHand();
+    second.unmount();
+
+    const asked = server();
+    open(null, { target: 50, dealt: FIRST, token: "token-1" });
+    await playToTheEnd();
+    expect(asked.map(({ path }) => path)).toEqual(["/classic/solo/finish"]);
+    const { id, plays } = asked[0]!.body as { id: string; plays: string };
+    expect(id).toBe(FIRST.id);
+    click("Skip");
+    const names = [...document.querySelectorAll(".classicResult .finalScores dt")].map((name) => name.textContent);
+    expect(readRecord({ seed: FIRST.seed, target: 50 }, plays)).toMatchObject({ ok: true, place: names.indexOf("Marta") + 1 });
+
+    click("Play again");
+    click("Play again");
+    await wait(0);
+    expect(asked.slice(1).map(({ path, body }) => ({ path, body }))).toEqual([{ path: "/classic/solo/start", body: { rules: "classic", target: 50, level: "easy" } }]);
+    expect(document.querySelector(".classicResult")).not.toBeNull();
+    // As the setup's button: busy while the server is asked.
+    const again = screen.getByRole<HTMLButtonElement>("button", { name: "Play again" });
+    expect({ disabled: again.disabled, busy: again.getAttribute("aria-busy") }).toEqual({ disabled: true, busy: "true" });
+    asked[1]!.answer(200, SECOND);
+    await wait(0);
+    expect(document.querySelector(".classicResult")).toBeNull();
+    expect(dealtHand()).toEqual(secondHand);
+
+    // The next match has its own record.
+    await playToTheEnd();
+    expect(asked).toHaveLength(3);
+    expect(asked[2]).toMatchObject({ path: "/classic/solo/finish", body: { id: SECOND.id } });
+
+    // Refused, the page deals the match itself, and asks again before the one after it.
+    click("Skip");
+    click("Play again");
+    asked[3]!.answer(429, { error: "rate_limited" });
+    await wait(0);
+    expect(screen.getByText("Round 1")).toBeTruthy();
+    await playToTheEnd();
+    expect(asked).toHaveLength(4);
+  }, 60_000);
+
+  it("deals the address's match whatever the server gave, and sends no record of it", async () => {
+    const seeded = open("screen-1", { target: 50 });
+    const hand = dealtHand();
+    seeded.unmount();
+    const asked = server();
+    open("screen-1", { target: 50, dealt: FIRST, token: "token-1" });
+    expect(dealtHand()).toEqual(hand);
+    await playToTheEnd();
+    expect(asked).toEqual([]);
+  }, 30_000);
 });

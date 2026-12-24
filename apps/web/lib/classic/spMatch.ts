@@ -4,6 +4,7 @@ import {
   classicBotView,
   classicPlayerSnapshot,
   legalPlays,
+  playText,
   startClassicMatch,
   type BotLevel,
   type ClassicBotView,
@@ -65,6 +66,8 @@ export interface SpMatch {
   readonly revealed: readonly RevealedTile[];
   /** How long passes have been shown since the latest tile was played, if that turned one of a bot up; missing if it did not. */
   readonly sinceStrikeMs?: number | undefined;
+  /** Every play of all four seats since the match began, as `readRecord` reads them; missing in a match taken up in its middle. */
+  readonly plays?: string | undefined;
 }
 
 export type SpAction =
@@ -86,7 +89,7 @@ export function startSpMatch(settings: SpSettings): SpMatch {
   if (!started.ok) {
     throw new Error(`A Classic match needs a seed and a target from 50 to 300 in steps of 50, not ${settings.target}.`);
   }
-  return absorb({ settings, game: started.state, lastEnd: null, beat: { kind: "turn", picked: null }, revealed: [] }, started.state, started.events);
+  return absorb({ settings, game: started.state, lastEnd: null, beat: { kind: "turn", picked: null }, revealed: [], plays: "" }, started.state, started.events);
 }
 
 export function spStep(match: SpMatch, action: SpAction): SpMatch {
@@ -230,7 +233,12 @@ function absorb(match: SpMatch, game: ClassicState, events: readonly ClassicEven
   const beat: Beat = seat === undefined ? phaseBeat(game) : { kind: "pass", seats: [seat, ...more] };
   const revealed = game.phase.kind === "playing" ? (game.lightning?.revealed ?? []) : stillHeld(match.revealed, game.phase.result.hands);
   const sinceStrikeMs = events.some((event) => event.type === "TILE_REVEALED") ? 0 : undefined;
-  return { ...match, game, lastEnd, beat, revealed, sinceStrikeMs };
+  return { ...match, game, lastEnd, beat, revealed, sinceStrikeMs, plays: withPlays(match.plays, events) };
+}
+
+/** The plays so far and those among these events. The 6-6 that opens a match is no play: the engine lays it itself. */
+function withPlays(plays: string | undefined, events: readonly ClassicEvent[]): string | undefined {
+  return plays === undefined ? undefined : events.reduce((text, event) => (event.type === "PLAYED" && event.source !== "opening" ? text + playText(event) : text), plays);
 }
 
 /** What the engine's phase shows once no pass is left to show. */

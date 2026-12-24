@@ -9,7 +9,8 @@ import { classicShown, useClassicStack } from "../../lib/shell/useClassicStack";
  * Classic Domino above the screens: what the address and the player's
  * confirmation show. A match against bots is set up in a dialog over the
  * lobby, and its table takes the lobby's place only when the setup is
- * confirmed and the table's code has come.
+ * confirmed, the table's code has come and the server has given the match's
+ * deals, or has not in time.
  */
 
 /** A table's code: whatever the shell loads for it. */
@@ -18,27 +19,30 @@ type Table = typeof TABLE;
 
 const BOTS = { kind: "bots", seed: null } as const;
 const ROOMS = { kind: "rooms" } as const;
+/** Matches as the server deals them. */
+const DEALT = { id: "6a1c0f5e-0d0b-4a53-9a55-0a4c86f1b001", seed: "6a1c0f5e-0d0b-4a53-9a55-0a4c86f1b002" };
+const OTHER = { id: "6a1c0f5e-0d0b-4a53-9a55-0a4c86f1b003", seed: "6a1c0f5e-0d0b-4a53-9a55-0a4c86f1b004" };
 
 describe("classicShown: what Classic shows beside the lobby's own face", () => {
   it("shows nothing at the lobby's own address, whatever was confirmed before it was left", () => {
     expect(classicShown<Table>(null, null, false)).toEqual({ kind: "none" });
-    expect(classicShown(null, { level: "hard", table: TABLE }, false)).toEqual({ kind: "none" });
+    expect(classicShown(null, { level: "hard", table: TABLE, dealt: null }, false)).toEqual({ kind: "none" });
   });
 
   it("shows the setup at the bots' address until a match is confirmed: waiting for the choice, then for the table's code", () => {
     expect(classicShown<Table>(BOTS, null, false)).toEqual({ kind: "setup", busy: false });
-    expect(classicShown<Table>(BOTS, { level: "hard", table: null }, false)).toEqual({ kind: "setup", busy: true });
+    expect(classicShown<Table>(BOTS, { level: "hard", table: null, dealt: null }, false)).toEqual({ kind: "setup", busy: true });
   });
 
-  it("shows the table of the confirmed match once its code has come, dealt from the address's seed", () => {
-    expect(classicShown(BOTS, { level: "easy", table: TABLE }, false)).toEqual({ kind: "bots", seed: null, level: "easy", table: TABLE });
-    expect(classicShown({ kind: "bots", seed: "s 1" }, { level: "hard", table: TABLE }, false)).toEqual({ kind: "bots", seed: "s 1", level: "hard", table: TABLE });
+  it("shows the table of the confirmed match once its code has come, with the server's deals or the address's seed", () => {
+    expect(classicShown(BOTS, { level: "easy", table: TABLE, dealt: DEALT }, false)).toEqual({ kind: "bots", seed: null, level: "easy", table: TABLE, dealt: DEALT });
+    expect(classicShown({ kind: "bots", seed: "s 1" }, { level: "hard", table: TABLE, dealt: null }, false)).toEqual({ kind: "bots", seed: "s 1", level: "hard", table: TABLE, dealt: null });
   });
 
   it("shows the rooms at their address, and at any address while a seat holds the player", () => {
     expect(classicShown<Table>(ROOMS, null, false)).toEqual({ kind: "rooms" });
     expect(classicShown<Table>(null, null, true)).toEqual({ kind: "rooms" });
-    expect(classicShown(BOTS, { level: "hard", table: TABLE }, true)).toEqual({ kind: "rooms" });
+    expect(classicShown(BOTS, { level: "hard", table: TABLE, dealt: null }, true)).toEqual({ kind: "rooms" });
   });
 });
 
@@ -49,8 +53,17 @@ function loader() {
   return { load, asked };
 }
 
-function mount(load: () => Promise<Table>, on = true) {
-  return renderHook(() => useClassicStack(load, on));
+function mount(load: () => Promise<Table>, { on = true, token }: { readonly on?: boolean; readonly token?: string } = {}) {
+  return renderHook(() => useClassicStack(load, () => token, on));
+}
+
+/** The game server: what it was asked for, and each answer when the test gives it. */
+function server() {
+  const asked: { readonly body: unknown; readonly answer: (status: number, body: unknown) => void }[] = [];
+  vi.stubGlobal("fetch", (_url: string, init: RequestInit) =>
+    new Promise<Response>((resolve) => asked.push({ body: JSON.parse(String(init.body)), answer: (status, body) => resolve(new Response(JSON.stringify(body), { status })) }))
+  );
+  return asked;
 }
 
 /** The address changes under the app, as the browser's Back does it. */
@@ -66,7 +79,10 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("useClassicStack: a match against bots", () => {
   it("opens the setup over the lobby from the wheel, at the bots' address, and asks for no table yet", () => {
@@ -89,7 +105,7 @@ describe("useClassicStack: a match against bots", () => {
     expect(result.current.shown).toEqual({ kind: "setup", busy: true });
     expect(result.current.lobby?.setup?.busy).toBe(true);
     await act(async () => asked[0]!.come(TABLE));
-    expect(result.current.shown).toEqual({ kind: "bots", seed: null, level: "hard", table: TABLE });
+    expect(result.current.shown).toEqual({ kind: "bots", seed: null, level: "hard", table: TABLE, dealt: null });
     expect(result.current.lobby?.setup).toBeNull();
   });
 
@@ -143,6 +159,71 @@ describe("useClassicStack: a match against bots", () => {
     expect(result.current.lobby?.setup).toBeNull();
   });
 
+  it("waits for the table's code and the server's deals, whichever comes last, and opens the table with them", async () => {
+    for (const last of ["code", "deals"]) {
+      const asked = server();
+      const { load, asked: tables } = loader();
+      const { result, unmount } = mount(load, { token: "token-1" });
+      act(() => result.current.lobby?.onStartBots());
+      act(() => result.current.lobby?.onTargetChange(150));
+      act(() => result.current.lobby?.setup?.onPlay("hard"));
+      expect(asked.map(({ body }) => body)).toEqual([{ rules: "classic", target: 150, level: "hard" }]);
+      const come = [() => tables[0]!.come(TABLE), () => asked[0]!.answer(200, DEALT)];
+      if (last === "code") come.reverse();
+      await act(async () => come[0]!());
+      expect(result.current.shown).toEqual({ kind: "setup", busy: true });
+      await act(async () => come[1]!());
+      expect(result.current.shown).toEqual({ kind: "bots", seed: null, level: "hard", table: TABLE, dealt: DEALT });
+      unmount();
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("opens the table without the server's deals when it refuses", async () => {
+    const asked = server();
+    const { load, asked: tables } = loader();
+    const { result } = mount(load, { token: "token-1" });
+    act(() => result.current.lobby?.onStartBots());
+    act(() => result.current.lobby?.setup?.onPlay("easy"));
+    await act(async () => {
+      tables[0]!.come(TABLE);
+      asked[0]!.answer(429, { error: "rate_limited" });
+    });
+    expect(result.current.shown).toEqual({ kind: "bots", seed: null, level: "easy", table: TABLE, dealt: null });
+  });
+
+  it("asks the server for nothing when the address gives the seed", async () => {
+    const asked = server();
+    const { load, asked: tables } = loader();
+    window.history.replaceState(null, "", "/#classic=seed-1");
+    const { result } = mount(load, { token: "token-1" });
+    act(() => result.current.lobby?.setup?.onPlay("easy"));
+    await act(async () => tables[0]!.come(TABLE));
+    expect(result.current.shown).toEqual({ kind: "bots", seed: "seed-1", level: "easy", table: TABLE, dealt: null });
+    expect(asked).toEqual([]);
+  });
+
+  it("gives a match no deals that were asked for another, closed before they came", async () => {
+    const asked = server();
+    const { load, asked: tables } = loader();
+    const { result } = mount(load, { token: "token-1" });
+    act(() => result.current.lobby?.onStartBots());
+    act(() => result.current.lobby?.setup?.onPlay("hard"));
+    address("");
+    act(() => result.current.lobby?.onStartBots());
+    act(() => result.current.lobby?.setup?.onPlay("easy"));
+    await act(async () => {
+      tables[0]!.come(TABLE);
+      asked[0]!.answer(200, DEALT);
+    });
+    expect(result.current.shown).toEqual({ kind: "setup", busy: true });
+    await act(async () => {
+      tables[1]!.come(TABLE);
+      asked[1]!.answer(200, OTHER);
+    });
+    expect(result.current.shown).toEqual({ kind: "bots", seed: null, level: "easy", table: TABLE, dealt: OTHER });
+  });
+
   it("fails as every screen whose code does not come: the app's error screen takes over", async () => {
     /** The app's error boundary, as far as this test needs it. */
     class Boundary extends Component<{ readonly children: ReactNode }, { readonly failure: string | null }> {
@@ -156,7 +237,7 @@ describe("useClassicStack: a match against bots", () => {
     }
     const { load, asked } = loader();
     function Shell() {
-      const stack = useClassicStack(load, true);
+      const stack = useClassicStack(load, () => undefined, true);
       return (
         <button type="button" onClick={() => stack.lobby?.setup?.onPlay("hard")}>
           {stack.shown.kind}
@@ -179,7 +260,7 @@ describe("useClassicStack: a match against bots", () => {
   it("is nothing without Classic's switch: no setup, no table, whatever the address", () => {
     const { load } = loader();
     window.history.replaceState(null, "", "/#classic");
-    const { result } = mount(load, false);
+    const { result } = mount(load, { on: false });
     expect(result.current.lobby).toBeNull();
     expect(result.current.shown).toEqual({ kind: "none" });
   });

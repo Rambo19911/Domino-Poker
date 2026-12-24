@@ -16,10 +16,13 @@ export const botPause = ({ sinceStrikeMs }: SpMatch): number => pauseAfterStrike
  * A single-player match on the screen: the step function, and time. A bot's move is
  * worked out in the bots' Worker while its pause runs, and goes down when both are
  * done; each "Pass" stays for `passPauseMs`, a round's result for `roundPauseMs`
- * (the player may go on sooner). Leaving the screen stops it all.
+ * (the player may go on sooner). Leaving the screen stops it all. `onOver` is told
+ * the match's plays as its last tile goes down, before any result is shown; it has
+ * to stay the same function, or it is told again.
  */
 export function useClassicSp(
   settings: SpSettings,
+  onOver: (plays: string) => void,
   makeThinker: () => BotThinker = createBotThinker
 ): { readonly match: SpMatch; readonly act: (action: SpAction) => void } {
   const [match, act] = useReducer(spStep, settings, startSpMatch);
@@ -42,6 +45,11 @@ export function useClassicSp(
     }
     return () => timers.forEach(clearTimeout);
   }, [match, thinker]);
+
+  const record = match.game.phase.kind === "matchOver" ? match.plays : undefined;
+  useEffect(() => {
+    if (record !== undefined) onOver(record);
+  }, [record, onOver]);
 
   return { match, act };
 }

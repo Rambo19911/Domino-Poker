@@ -71,6 +71,7 @@ export function ClassicTable({
   labels,
   locale,
   audio,
+  asking = false,
   onPlayAgain,
   onLeave
 }: {
@@ -83,6 +84,8 @@ export function ClassicTable({
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly audio: AudioSettings;
+  /** The next match is on its way: "Play again" waits. */
+  readonly asking?: boolean;
   readonly onPlayAgain: () => void;
   readonly onLeave: () => void;
 }) {
@@ -120,7 +123,7 @@ export function ClassicTable({
           </Presence>
           <VictoryFirst victory={victory} winner={classicWinner(scene, standings)} labels={labels}>
             <EndWindow open={standings !== null}>
-              <MatchResult standings={standings ?? []} who={{ names: namesOf(scene), self: true }} t={t} onPlayAgain={onPlayAgain} onLeave={onLeave} />
+              <MatchResult standings={standings ?? []} who={{ names: namesOf(scene), self: true }} t={t} asking={asking} onPlayAgain={onPlayAgain} onLeave={onLeave} />
             </EndWindow>
           </VictoryFirst>
         </>
@@ -340,12 +343,14 @@ function MatchResult({
   standings,
   who,
   t,
+  asking,
   onPlayAgain,
   onLeave
 }: {
   readonly standings: readonly Place[];
   readonly who: SeatNames;
   readonly t: ClassicTexts;
+  readonly asking: boolean;
   readonly onPlayAgain: () => void;
   readonly onLeave: () => void;
 }) {
@@ -358,7 +363,7 @@ function MatchResult({
         <button className="textButton" type="button" onClick={onLeave}>
           {t("backToLobby")}
         </button>
-        <button className="primaryButton" type="button" onClick={onPlayAgain}>
+        <button className="primaryButton" type="button" disabled={asking} aria-busy={asking || undefined} onClick={onPlayAgain}>
           {t("playAgain")}
         </button>
       </div>
