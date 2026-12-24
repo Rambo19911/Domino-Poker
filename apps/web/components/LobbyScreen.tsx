@@ -23,13 +23,17 @@ import { PyramidBranch } from "./pyramid/PyramidBranch";
 import { PyramidLayer, type PyramidActions } from "./pyramid/PyramidLayer";
 import { CupArena, type ArenaOrigin } from "./cup/CupArena";
 import { CupBranch } from "./cup/CupBranch";
-import { DailyTasksIcon, DailyWindow } from "./daily/DailyWindow";
+import { DailyTasksIcon, DailyWindow, type DailyTab } from "./daily/DailyWindow";
 import { TasksTab } from "./daily/TasksTab";
+import { WheelFoot, WheelTab } from "./daily/WheelTab";
 import { StoreDialog, StoreIcon } from "./StoreDialog";
 import { SlotsDialog, SlotsIcon, useSlotsAvailable } from "./SlotsDialog";
 import { HelpIcon, RulesDialog } from "./RulesDialog";
 import { WhatsNewDialog, WhatsNewIcon } from "./WhatsNewDialog";
+import { dailyTexts } from "../lib/daily/texts";
+import { useDailyRewards } from "../lib/daily/useDailyRewards";
 import { useDailyTasks } from "../lib/daily/useDailyTasks";
+import { isLate } from "../lib/daily/wheelView";
 import { useWeeklyTasks } from "../lib/weekly/useWeeklyTasks";
 import { PlayerWindows } from "./profile/PlayerWindows";
 import { Presence } from "./usePresence";
@@ -185,6 +189,8 @@ export function LobbyScreen({
       storeDot.seen();
       setStoreTab(tab);
     }
+    // The record of a match against bots may have come after the lobby asked, or the spin was made on another device.
+    if (next === "tasks") void rewards.refresh();
     setDialog(next);
   };
   // A dialog closes only itself: one still leaving must not close the one that replaced it.
@@ -199,8 +205,16 @@ export function LobbyScreen({
   // remontē šo ekrānu → progress atsvaidzinās); ikona pulsē, kad kāda balva savācama.
   const daily = useDailyTasks(auth.getToken, isAuthed, tasksRefreshSignal);
   const weekly = useWeeklyTasks(auth.getToken, isAuthed, tasksRefreshSignal);
+  const rewards = useDailyRewards(auth.getToken, isAuthed, tasksRefreshSignal);
   // Ikona pulsē, ja KĀDA no dienas/nedēļas balvām ir savācama.
   const anyTaskClaimable = daily.anyClaimable || weekly.anyClaimable;
+  const wheelTabs = wheelTabsOf(rewards, {
+    audio,
+    locale,
+    look: store.worn?.public,
+    onPlay: closeDialog("tasks"),
+    onBalanceChange: auth.applyBalance
+  });
 
   const openAuth = () => openDialog("auth");
   const openNews = () => openDialog("news");
@@ -253,7 +267,7 @@ export function LobbyScreen({
     const noDialog = dialog === null && setup === undefined;
     return (
       <main className="lobbyShell" data-cup-open={layerOpen ? "" : undefined}>
-        <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} tasksClaimable={anyTaskClaimable} newsUnread={news.unread} storeDot={storeDot.shown} onOpen={openDialog} />
+        <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} rewardWaits={anyTaskClaimable || wheelTabs.some(({ waits }) => waits)} newsUnread={news.unread} storeDot={storeDot.shown} onOpen={openDialog} />
 
         <section className="lobbyContent" aria-labelledby="lobby-title" inert={layerOpen}>
           <h1 className="srOnly" id="lobby-title">{t.lobbyTitle}</h1>
@@ -377,7 +391,8 @@ export function LobbyScreen({
                     onBalanceChange={auth.applyBalance}
                   />
                 )
-              }
+              },
+              ...wheelTabs
             ]}
             onClose={closeDialog("tasks")}
           />
@@ -513,7 +528,7 @@ function LobbyTopBar({
   labels: t,
   locale,
   isAuthed,
-  tasksClaimable,
+  rewardWaits,
   newsUnread,
   storeDot,
   onOpen
@@ -521,8 +536,8 @@ function LobbyTopBar({
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly isAuthed: boolean;
-  /** Some daily or weekly reward waits to be claimed: the tasks button pulses. */
-  readonly tasksClaimable: boolean;
+  /** A reward of the daily or weekly tasks, or a spin, waits: the button of the daily rewards pulses. */
+  readonly rewardWaits: boolean;
   /** Some version brought something the player has not read of: the button has a dot. */
   readonly newsUnread: boolean;
   /** The account can buy its first item: the store's button has a dot. */
@@ -561,11 +576,11 @@ function LobbyTopBar({
       {isAuthed ? (
         <IconButton
           className={
-            tasksClaimable ? "lobbyDailyButton dailyPulse" : "lobbyDailyButton"
+            rewardWaits ? "lobbyDailyButton dailyPulse" : "lobbyDailyButton"
           }
-          label={t.tasks}
-          title={t.tasks}
-          data-claimable={tasksClaimable || undefined}
+          label={dailyTexts(locale)("dailyTitle")}
+          title={dailyTexts(locale)("dailyTitle")}
+          data-claimable={rewardWaits || undefined}
           onClick={() => onOpen("tasks")}
         >
           <DailyTasksIcon />
@@ -608,6 +623,23 @@ function LobbyTopBar({
       </IconButton>
     </header>
   );
+}
+
+/** The Daily Wheel's part of the window of daily rewards; none until the server has said what waits. */
+function wheelTabsOf(
+  { rewards, endsAt, spin }: ReturnType<typeof useDailyRewards>,
+  shown: Omit<ComponentProps<typeof WheelTab>, "wheel" | "spin">
+): readonly DailyTab[] {
+  if (rewards === null || endsAt === null) return [];
+  const { wheel } = rewards;
+  return [
+    {
+      id: "wheel",
+      waits: wheel.next !== null,
+      body: <WheelTab {...shown} wheel={wheel} spin={spin} />,
+      foot: <WheelFoot locale={shown.locale} late={isLate(rewards)} endsAt={endsAt} />
+    }
+  ];
 }
 
 /** A layer that grows out of a branch of the wheel and covers the lobby. */

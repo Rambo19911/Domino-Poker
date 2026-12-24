@@ -8,6 +8,7 @@ import { cupModel } from "../lib/cup/model";
 import { useCupArena } from "../lib/cup/useCupArena";
 import type { UseCup } from "../lib/cup/useCup";
 import { getAppStrings } from "../lib/i18n";
+import { dailyTexts } from "../lib/daily/texts";
 import { usePlayerStore } from "../lib/store/usePlayerStore";
 import { useAudioSettings } from "../lib/useAudioSettings";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
@@ -28,6 +29,7 @@ import { viewOf, type ViewInput } from "./cup/views";
  */
 
 const t = getAppStrings("en");
+const DAILY = dailyTexts("en")("dailyTitle");
 
 /** Every layer the lobby can show, by the element a player sees. */
 const LAYERS = {
@@ -266,7 +268,7 @@ describe("the lobby's layers", () => {
     ["settings", t.settings],
     ["rules", t.rules],
     ["leaderboard", t.leaderboard],
-    ["tasks", t.tasks],
+    ["tasks", DAILY],
     ["store", t.store],
     ["slots", t.slots],
     ["news", "What's new"]
@@ -293,7 +295,7 @@ describe("the lobby's layers", () => {
 
   it("offers a guest neither tasks nor slots", () => {
     render(<Lobby status="anonymous" />);
-    expect(() => topBarButton(t.tasks)).toThrow();
+    expect(() => topBarButton(DAILY)).toThrow();
     expect(() => topBarButton(t.slots)).toThrow();
   });
 
@@ -326,7 +328,7 @@ describe("the lobby's layers", () => {
   it("closes the tasks and opens the Boss Arena from the bosses' row, where Play starts their room", async () => {
     render(<Lobby />);
     await settle();
-    click(topBarButton(t.tasks));
+    click(topBarButton(DAILY));
     await settle();
     const dialog = document.querySelector<HTMLElement>(LAYERS.tasks);
     if (dialog === null) throw new Error("no tasks dialog");
@@ -491,14 +493,29 @@ describe("the lobby around its layers", () => {
   it("makes the tasks button pulse when a weekly reward waits, and only then", async () => {
     render(<Lobby />);
     await settle();
-    expect(topBarButton(t.tasks).className).not.toContain("dailyPulse");
-    expect(topBarButton(t.tasks).hasAttribute("data-claimable")).toBe(false);
+    expect(topBarButton(DAILY).className).not.toContain("dailyPulse");
+    expect(topBarButton(DAILY).hasAttribute("data-claimable")).toBe(false);
     cleanup();
     weeklyClaimable = true;
     render(<Lobby />);
     await settle();
-    expect(topBarButton(t.tasks).className).toContain("dailyPulse");
-    expect(topBarButton(t.tasks).getAttribute("data-claimable")).toBe("true");
+    expect(topBarButton(DAILY).className).toContain("dailyPulse");
+    expect(topBarButton(DAILY).getAttribute("data-claimable")).toBe("true");
+  });
+
+  it("asks what waits again each time the daily rewards open: a spin may have been made on another device", async () => {
+    render(<Lobby />);
+    await settle();
+    const asked = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/daily/rewards")).length;
+    const before = asked();
+    click(topBarButton(DAILY));
+    await settle();
+    expect(asked()).toBe(before + 1);
+    escape();
+    expect(shownLayers()).toEqual([]);
+    click(topBarButton(DAILY));
+    await settle();
+    expect(asked()).toBe(before + 2);
   });
 });
 
@@ -672,7 +689,7 @@ describe("the Boss Arena's branch and layer", () => {
       expect(branch(place).hasAttribute("data-dot")).toBe(true);
       expect(branch(place).getAttribute("aria-label")).toBe("Boss Arena: Claim");
     }
-    expect(topBarButton(t.tasks).className).toContain("dailyPulse");
+    expect(topBarButton(DAILY).className).toContain("dailyPulse");
   });
 
   it("loads no boss's portrait before the arena is open", () => {
@@ -735,7 +752,7 @@ describe("the Daily Pyramid's branch and layer", () => {
     render(<Lobby pyramid />);
     await settle();
     click(branch(".modeWheel"));
-    click(topBarButton(t.tasks));
+    click(topBarButton(DAILY));
     await settle();
     const dialog = document.querySelector<HTMLElement>(LAYERS.tasks);
     if (dialog === null) throw new Error("no tasks dialog");

@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { assetsAhead, type Viewer } from "../../lib/preload/assetsAhead";
@@ -45,6 +45,13 @@ describe("what is loaded ahead", () => {
     expect(live({ ...GUEST, isPhone: true }).filter((path) => path.includes("/sage/"))).toEqual([]);
     expect(live({ ...GUEST, isPhone: true }).length).toBeGreaterThan(20);
     expect(live({ ...GUEST, moves: false })).toEqual([]);
+  });
+
+  it("has every picture of the Daily Wheel before the store: it is a press away from the lobby, and turns at once", () => {
+    const paths = assetsAhead(GUEST);
+    const wheel = readdirSync(new URL("../../public/assets/daily/wheel", import.meta.url)).map((file) => `/assets/daily/wheel/${file}`);
+    expect(wheel).toHaveLength(7);
+    for (const picture of wheel) expect(first(paths, picture), picture).toBeLessThan(first(paths, "/tab/"));
   });
 
   it("leaves out the slots and the music", () => {

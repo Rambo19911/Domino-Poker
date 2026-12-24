@@ -185,7 +185,7 @@ test.describe("the arena's layer", () => {
   test("is reached from the weekly tasks, where the bosses' own tasks were", async ({ page }) => {
     for (const size of [COMPUTER, PHONE]) {
       await openLobby(page, size, WON);
-      await page.getByRole("button", { name: "Tasks", exact: true }).click();
+      await page.getByRole("button", { name: "Daily Rewards", exact: true }).click();
       const tasks = page.getByRole("dialog", { name: "Daily Rewards" });
       // A computer shows both lists at once; a phone has a switch between them.
       if (size === PHONE) await tasks.getByRole("button", { name: "Weekly", exact: true }).click();

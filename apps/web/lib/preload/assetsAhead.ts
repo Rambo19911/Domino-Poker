@@ -6,6 +6,7 @@ import { effectFiles, TABLE_SOUNDS } from "../audio/effectFiles";
 import { bossFaceClip, bossFigureClip } from "../boss/bossArt";
 import { BOSS_MOODS } from "../boss/bossMoods";
 import { BOSS_FACES, BOSSES } from "../boss/bosses";
+import { WHEEL_PICTURES } from "../daily/wheelArt";
 import { badgeAssetPath } from "../leaderboard/badgeAsset";
 import { POT_CHEST_TIERS } from "../mp/potChest";
 import { artPath, artPathsOf, cardPicture, clubScenePath, COIN_PICTURE, sageLoopPath, SMALL_FRAME_PATHS, stickerPath, tabArtPath, themeArt } from "../store/shopArt";
@@ -54,6 +55,8 @@ export function assetsAhead({ worn, sound, season, drawn, moves, isPhone }: View
     ...artPathsOf("back"),
     ...POT_CHEST_TIERS.map(({ src }) => src),
     ...WINNER_GIFS,
+    // The daily rewards.
+    ...WHEEL_PICTURES,
     // The player's card and the leaderboard.
     ...TROPHY_IDS.flatMap((id) => artPath(id) ?? []),
     ...badges,

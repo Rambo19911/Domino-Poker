@@ -24,20 +24,25 @@ export interface DailyTab {
   readonly foot?: ReactNode;
 }
 
+/** What is opened first when several parts wait. */
+const OPENING_ORDER: readonly DailyTab["id"][] = ["wheel", "tree", "tasks"];
+
+const firstThatWaits = (tabs: readonly DailyTab[]): DailyTab["id"] | undefined => OPENING_ORDER.find((id) => tabs.some((tab) => tab.id === id && tab.waits));
+
 /** The window of daily rewards: one visit a day, one window. A part that stands alone needs no row of tabs. */
 export function DailyWindow({
   audio,
   labels,
   locale,
   tabs,
-  startAt = tabs[0].id,
+  startAt = firstThatWaits(tabs) ?? tabs[0].id,
   onClose
 }: {
   readonly audio: Pick<AudioSettings, "play">;
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly tabs: readonly [DailyTab, ...DailyTab[]];
-  /** The part that is open at first; the first one without it. */
+  /** The part that is open at first; without it the first that waits, or else the first of the row. */
   readonly startAt?: DailyTab["id"];
   readonly onClose: () => void;
 }) {

@@ -1,5 +1,5 @@
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { PYRAMID_CLEAR_COINS, pyramidDealText, type cup, type PyramidDay, type PyramidFinished, type update } from "@domino-poker/shared";
+import { PYRAMID_CLEAR_COINS, pyramidDealText, type cup, type DailyRewards, type PyramidDay, type PyramidFinished, type update, type WheelView } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { DEFAULT_GLASS_SETTINGS, GLASS_CHANGE_EVENT, GLASS_PRESET_IDS, GLASS_SETTINGS_KEY, glassCss, withPreset, type GlassPresetId, type GlassSettings } from "../../apps/web/lib/glass/settings";
@@ -184,6 +184,13 @@ const accountAnswers = (language: string): Record<string, unknown> => ({
   "/update/notes": { lang: "en", hasMore: false, notes: [{ version: PAGE_VERSION, appliedAt: Date.now() - 3_600_000, appliedWith: null, sections: { new: ["**Player cards**: press a player's picture to see who they are."], changes: ["A turn in Classic Domino is now 20 seconds."], fixes: ["The leaderboard no longer shows a player twice."] } }] } satisfies update.ReleaseNotesPage
 });
 
+/** The day of a wheel: spins that wait, or a golden one before them. */
+const spins = (wheel: Partial<WheelView>): DailyRewards => ({
+  serverDay: "20261223",
+  secondsUntilReset: 3_661,
+  wheel: { day: "20261223", earned: 3, used: 1, next: "wheel:20261223:2", goldenDays: 4, goldenReady: 0, ...wheel }
+});
+
 const signIn = (page: Page) => page.addInitScript(() => localStorage.setItem("domino-poker-auth-token", "windows-e2e-token"));
 /** A busy development server shows the page a while before its buttons work. */
 async function open(button: Locator, window: Locator): Promise<Locator> {
@@ -239,7 +246,8 @@ const SCENES: Readonly<Record<string, Scene>> = {
 
   "an account's lobby": async (page, look) => {
     await signIn(page);
-    await serve(page, accountAnswers(look.language));
+    const answers = { ...accountAnswers(look.language), "/daily/rewards": spins({}) };
+    await serve(page, answers);
     await page.goto("/");
     const profile = await open(page.locator(".lobbyProfile"), page.locator(".authDialog"));
     for (const [nth, name] of ["profile", "looks", "statistics"].entries()) {
@@ -265,6 +273,15 @@ const SCENES: Readonly<Record<string, Scene>> = {
 
     const bar = page.locator(".lobbyTopBar");
     const tasks = await open(bar.locator(".lobbyDailyButton"), page.locator(".dailyWindow"));
+    await look("wheel", tasks);
+    answers["/daily/rewards"] = spins({ goldenDays: 7, goldenReady: 1, next: "wheel:gold:1" });
+    await escape(page, tasks);
+    await open(bar.locator(".lobbyDailyButton"), tasks);
+    await expect(tasks.locator(".sceneStage[data-ring]")).toBeVisible();
+    // The ring is a picture of its own: its words lie on its paint in any window.
+    await tasks.locator(".sceneStage[data-ring] .prizeWords").evaluateAll((all) => all.forEach((words) => (words.dataset.own = "")));
+    await look("wheel-golden", tasks);
+    await tasks.getByRole("tab").first().click();
     await look("tasks", tasks);
     await tasks.locator(".dailyInfoButton").first().click();
     await look("tasks-help", tasks.locator(".dailyTooltip").first());
@@ -693,6 +710,7 @@ test.describe("the daily rewards in a low window", () => {
       await page.setViewportSize(size);
       await signIn(page);
       answers["/weekly/tasks"] = weekly;
+      answers["/daily/rewards"] = spins({ used: 3, next: null });
       const paying = {
         "/daily/tasks/claim": { awarded: 16_000, balance: 9_016_000, alreadyClaimed: false, state: { ...daily, tasks: paid(daily.tasks, "win50_epic") } },
         "/weekly/tasks/claim": { awarded: 100_000, balance: 9_116_000, alreadyClaimed: false, state: { ...weekly, tasks: paid(weekly.tasks, "sp_epic50_x2") } }

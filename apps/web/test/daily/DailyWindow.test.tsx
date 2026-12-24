@@ -345,7 +345,7 @@ describe("the window of daily rewards", () => {
   });
 
   it("has a tab for each part, says which of the others wait, and ends with the open part's own line", () => {
-    render(<DailyWindow audio={audio} labels={en} locale="en" tabs={[tab("tasks", true), tab("wheel", true, "New spins in 01:00:00"), tab("tree", false)]} onClose={vi.fn()} />);
+    render(<DailyWindow audio={audio} labels={en} locale="en" tabs={[tab("tasks", true), tab("wheel", true, "New spins in 01:00:00"), tab("tree", false)]} startAt="tasks" onClose={vi.fn()} />);
     const row = () => screen.getByRole("tablist");
     expect(within(row()).getAllByRole("tab").map((each) => each.textContent)).toEqual(["Tasks", "Wheel", "Tree"]);
     expect(row().getAttribute("aria-label")).toBe("Parts of the window. Wheel: something waits here");
@@ -358,5 +358,27 @@ describe("the window of daily rewards", () => {
     expect(screen.getByText("New spins in 01:00:00")).toBeTruthy();
     expect(row().parentElement?.dataset.waits).toBe("tasks");
     expect(audio.play).toHaveBeenCalledWith("uiClick");
+  });
+
+  it("opens on what waits, first the wheel, then the tree, then the tasks, and marks the tasks that wait too", () => {
+    const windowOf = (tasks: boolean, wheel: boolean) => <DailyWindow audio={audio} labels={en} locale="en" tabs={[tab("tasks", tasks), tab("wheel", wheel)]} onClose={vi.fn()} />;
+    const open = () => screen.getByRole("tab", { selected: true }).textContent;
+    const dots = () => screen.getByRole("tablist").parentElement?.dataset.waits;
+
+    const { rerender } = render(windowOf(true, true));
+    expect([open(), dots()]).toEqual(["Wheel", "tasks"]);
+    // The spin is used: the wheel stays on the screen.
+    rerender(windowOf(true, false));
+    expect([open(), dots()]).toEqual(["Wheel", "tasks"]);
+
+    for (const [tasks, wheel, opened] of [[false, true, "Wheel"], [true, false, "Tasks"], [false, false, "Tasks"]] as const) {
+      cleanup();
+      render(windowOf(tasks, wheel));
+      expect([open(), dots()]).toEqual([opened, ""]);
+    }
+
+    cleanup();
+    render(<DailyWindow audio={audio} labels={en} locale="en" tabs={[tab("tasks", true), tab("wheel", false), tab("tree", true)]} onClose={vi.fn()} />);
+    expect([open(), dots()]).toEqual(["Tree", "tasks"]);
   });
 });

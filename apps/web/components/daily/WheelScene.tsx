@@ -5,6 +5,7 @@ import { useEffect, type CSSProperties } from "react";
 
 import { dailyTexts } from "../../lib/daily/texts";
 import { useTurning } from "../../lib/daily/useSpin";
+import { wheelPicture } from "../../lib/daily/wheelArt";
 import { degreesOfField, type WheelAngles, type WheelTurn } from "../../lib/daily/wheelMotion";
 import type { WheelPlace } from "../../lib/daily/wheelView";
 import type { Locale } from "../../lib/i18n";
@@ -13,8 +14,6 @@ import { formatNumber } from "../../lib/text/format";
 import type { TileChoice } from "../../lib/tileLook";
 import { ClassicTile } from "../classic/ClassicTile";
 
-const ART = "/assets/daily/wheel";
-const RING_PICTURE = `${ART}/ring.webp`;
 const TOP_PRIZE = Math.max(...WHEEL_RING);
 
 type Field = (typeof WHEEL_FIELDS)[number];
@@ -45,7 +44,7 @@ export function WheelScene({
   const parts = useTurning(turn);
   // The picture is there when the ring opens.
   useEffect(() => {
-    new Image().src = RING_PICTURE;
+    new Image().src = wheelPicture("ring");
   }, []);
   const shade = field === null ? null : <div className="wheelShade" style={turned(field * degreesOfField(ring))} />;
   return (
@@ -64,9 +63,9 @@ export function WheelScene({
           </div>
         ) : null}
         {/* A peg stands on every border of the disc, so the rim turns with it and not with the ring. */}
-        <img ref={parts.rim} className="wheelRim" src={`${ART}/rim.webp`} alt="" style={turned(angles.wheel)} />
-        <img className="wheelHub" src={`${ART}/hub.webp`} alt="" />
-        <img ref={parts.pointer} className="wheelPointer" src={`${ART}/pointer.webp`} alt="" />
+        <img ref={parts.rim} className="wheelRim" src={wheelPicture("rim")} alt="" style={turned(angles.wheel)} />
+        <img className="wheelHub" src={wheelPicture("hub")} alt="" />
+        <img ref={parts.pointer} className="wheelPointer" src={wheelPicture("pointer")} alt="" />
       </div>
     </div>
   );
@@ -75,7 +74,7 @@ export function WheelScene({
 function DiscFields({ locale, look }: { readonly locale: Locale; readonly look: TileChoice | undefined }) {
   return (
     <>
-      <img className="wheelDisc" src={`${ART}/disc.webp`} alt="" />
+      <img className="wheelDisc" src={wheelPicture("disc")} alt="" />
       {WHEEL_FIELDS.map((field, nth) => (
         <div key={field.id} className="wheelPrize" data-gold={GOLD.includes(field.id) || undefined} style={turned(nth * degreesOfField(false))}>
           <span className="prizeWords">{fieldWords(field, locale)}</span>
@@ -89,7 +88,7 @@ function DiscFields({ locale, look }: { readonly locale: Locale; readonly look: 
 function RingFields({ locale }: { readonly locale: Locale }) {
   return (
     <>
-      <img className="wheelRing" src={RING_PICTURE} alt="" />
+      <img className="wheelRing" src={wheelPicture("ring")} alt="" />
       {WHEEL_RING.map((coins, nth) => (
         <div key={nth} className="wheelPrize" data-top={coins === TOP_PRIZE || undefined} style={turned(nth * degreesOfField(true))}>
           <span className="prizeWords">{formatNumber(locale, coins)}</span>
@@ -109,7 +108,7 @@ export function FieldPicture({ field: { id }, look, size }: { readonly field: Fi
   switch (id) {
     case "respin":
     case "chest":
-      return <img data-art={id} src={`${ART}/${id}.webp`} alt="" />;
+      return <img data-art={id} src={wheelPicture(id)} alt="" />;
     case "plain1000":
     case "plain2000":
       return <img data-art="coin" src={COIN_PICTURE} alt="" />;
