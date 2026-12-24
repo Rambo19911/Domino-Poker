@@ -451,8 +451,7 @@
 
 /* The rounds scroll from their newest end: a reversed column starts there and stays
    there while the list grows or the room for it shrinks. Its sides reach as far as
-   the marked round's row does. No scrollbar is drawn, as in the dialogs: the wheel,
-   a finger and the keyboard scroll it. */
+   the marked round's row does. */
 .classicHistoryView {
   display: flex;
   flex-direction: column-reverse;
@@ -460,11 +459,6 @@
   padding: 0 0.5em;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  scrollbar-width: none;
-}
-
-.classicHistoryView::-webkit-scrollbar {
-  display: none;
 }
 
 .classicHistory {

@@ -16,6 +16,16 @@ body {
   padding-top: var(--app-top);
 }
 
+/* No scrollbar is drawn anywhere: the browser's white bar cut into the windows. What is
+   higher than its place still scrolls by wheel, finger and keyboard. */
+* {
+  scrollbar-width: none;
+}
+
+::-webkit-scrollbar {
+  display: none;
+}
+
 button,
 input,
 select,

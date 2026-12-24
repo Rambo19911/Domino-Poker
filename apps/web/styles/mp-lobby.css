@@ -159,31 +159,6 @@
   min-height: 0;
   padding: 14px;
   overflow-y: auto;
-  scrollbar-color: rgb(var(--primary-rgb) / 0.62) rgb(var(--overlay-rgb) / 0.34);
-  scrollbar-width: thin;
-}
-
-.mpColumnBody::-webkit-scrollbar,
-.mpChatFeed::-webkit-scrollbar {
-  width: 10px;
-}
-
-.mpColumnBody::-webkit-scrollbar-track,
-.mpChatFeed::-webkit-scrollbar-track {
-  border-radius: var(--radius-pill);
-  background: rgb(var(--overlay-rgb) / 0.34);
-}
-
-.mpColumnBody::-webkit-scrollbar-thumb,
-.mpChatFeed::-webkit-scrollbar-thumb {
-  border: 2px solid rgb(var(--overlay-rgb) / 0.34);
-  border-radius: var(--radius-pill);
-  background: rgb(var(--primary-rgb) / 0.62);
-}
-
-.mpColumnBody::-webkit-scrollbar-thumb:hover,
-.mpChatFeed::-webkit-scrollbar-thumb:hover {
-  background: rgb(var(--primary-rgb) / 0.84);
 }
 
 .mpChip {
@@ -301,15 +276,7 @@
   margin: 0;
   padding: 0 6px 0 0;
   overflow-y: auto;
-  scrollbar-color: rgb(var(--primary-rgb) / 0.62) rgb(var(--overlay-rgb) / 0.34);
-  scrollbar-width: none;
   list-style: none;
-}
-
-.mpChatFeed::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
 }
 
 .mpChatMessage {

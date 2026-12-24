@@ -31,12 +31,7 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  scrollbar-width: none; /* Firefox: paslēpj ritjoslu (saglabā ritināšanu) */
 }
-.authDialogAuthenticated .authDialogBody::-webkit-scrollbar {
-  display: none; /* WebKit/Chromium: paslēpj ritjoslu */
-}
-
 /* Auth dialoga tabi (Login/Register vai Profile/Personalization): mazāki un ne
    trekni (lietotāja lūgums; SettingsDialog tabi paliek neskarti). */
 .authDialog .settingsTab {
@@ -199,7 +194,6 @@
   gap: 8px;
   max-height: 220px;
   overflow-y: auto;
-  scrollbar-width: none; /* Firefox: paslēpj ritjoslu */
 }
 /* Profila dialogā forma + avatāru izvēle aug, lai aizpildītu dialoga augstumu →
    redzams vairāk avatāru rindu, kājene [Log out]/[Save changes] noslīd pie apakšas.
@@ -219,9 +213,6 @@
   flex: 1;
   min-height: 0;
   max-height: none;
-}
-.avatarGrid::-webkit-scrollbar {
-  display: none; /* WebKit/Blink: paslēpj ritjoslu */
 }
 .avatarOption {
   padding: 2px;

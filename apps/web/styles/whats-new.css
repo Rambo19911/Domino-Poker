@@ -104,8 +104,6 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: 8px;
-  scrollbar-color: rgb(var(--primary-rgb) / 0.4) transparent;
-  scrollbar-width: thin;
 }
 
 .whatsNewList:focus {

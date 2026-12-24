@@ -233,7 +233,7 @@ export function LobbyScreen({
     const branches: readonly LobbyBranch[] = [...cupBranches(cupLayer, cup.serverNow), ...gameBranches];
     const noDialog = dialog === null && setup === undefined;
     return (
-      <main className="lobbyShell" data-cup-open={cupLayer.shellMark ?? bossLayer.shellMark}>
+      <main className="lobbyShell" data-cup-open={layerOpen ? "" : undefined}>
         <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} tasksClaimable={anyTaskClaimable} newsUnread={news.unread} storeDot={storeDot.shown} onOpen={openDialog} />
 
         <section className="lobbyContent" aria-labelledby="lobby-title" inert={layerOpen}>
@@ -576,25 +576,19 @@ function LobbyTopBar({
 interface WheelLayer {
   /** Where the layer grows from: the branch and the wheel it was opened from. */
   readonly origin: ArenaOrigin;
-  /** The lobby shell's mark while the layer is open: whether it keeps the scrollbar's room. */
-  readonly shellMark: "gutter" | "plain" | undefined;
   readonly enter: () => void;
 }
 
 /** `branch`: the selector of the branch the layer grows from, and gives the focus back to. */
 function useWheelLayer(open: boolean, onEnter: () => void, branch: string, audio: AudioSettings): WheelLayer {
   const [origin, setOrigin] = useState<ArenaOrigin>({ branch: null, wheel: null });
-  // The page stops scrolling under the layer. Where it had a scrollbar, the
-  // scrollbar's room is kept, so nothing jumps sideways as the layer opens.
-  const [keepsGutter, setKeepsGutter] = useState(false);
   const enter = (): void => {
     audio.play("uiClick");
     setOrigin({ branch: rectOf(branch), wheel: rectOf(".modeWheel, .compactLobbyLogo") });
-    setKeepsGutter(window.innerWidth > document.documentElement.clientWidth);
     onEnter();
   };
   useFocusBranchOnClose(open, branch);
-  return { origin, shellMark: shellMark(open, keepsGutter), enter };
+  return { origin, enter };
 }
 
 const CUP_BRANCH = "[data-cup-branch]";
@@ -621,11 +615,6 @@ function useCupLayer(cup: UseCup, cupArena: CupArenaState, locale: Locale, audio
     if (cupArena.open && absent) leave();
   }, [cupArena.open, absent, leave]);
   return { ...useWheelLayer(open, cupArena.enter, CUP_BRANCH, audio), branch, open, leave };
-}
-
-function shellMark(open: boolean, keepsGutter: boolean): WheelLayer["shellMark"] {
-  if (!open) return undefined;
-  return keepsGutter ? "gutter" : "plain";
 }
 
 /** Focus goes back to the branch the layer grew from; where that is not drawn (the cup's, once it is gone), to the tasks. */

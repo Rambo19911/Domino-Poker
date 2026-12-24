@@ -360,14 +360,9 @@
    The Boss Arena's layer is this one too (boss.css adds what it holds), and
    `data-cup-open` on the lobby's shell says that either is open. */
 
-/* The page behind does not scroll while the layer is open. Where it had a
-   scrollbar, the scrollbar's room stays, so nothing jumps sideways. */
+/* The page behind does not scroll while the layer is open. */
 html:has(.lobbyShell[data-cup-open]) {
   overflow: hidden;
-}
-
-html:has(.lobbyShell[data-cup-open="gutter"]) {
-  scrollbar-gutter: stable;
 }
 
 /* The wheel has docked into the layer's corner: it is not also behind it. Nor
@@ -1604,7 +1599,6 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
   padding: 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
 }
 
 .cupPatronsScroll .cupPatronList {
@@ -2170,7 +2164,6 @@ html:has(.lobbyShell[data-cup-open="gutter"]) {
   display: flex;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scrollbar-width: thin;
 }
 
 .cupRailStage {

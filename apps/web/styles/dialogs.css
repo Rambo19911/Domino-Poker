@@ -446,20 +446,6 @@
   stroke-linejoin: round;
 }
 
-/* Dialogos ritjoslas nav redzamas (ritināšana ar riteni, pirkstu un tastatūru paliek):
-   pārlūka baltā josla izgriezās no stikla paneļa. */
-.modalBackdrop,
-.modalBackdrop * {
-  scrollbar-width: none;
-}
-
-.modalBackdrop::-webkit-scrollbar,
-.modalBackdrop *::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-}
-
 /* A result's window is never taller than the screen: its list scrolls, and its buttons stay. */
 .summaryDialog {
   display: flex;

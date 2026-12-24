@@ -99,12 +99,6 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  /* Paslēpj redzamo ritjoslu, saglabājot ritināšanu (gan single-, gan multiplayer noteikumu logā). */
-  scrollbar-width: none;
-}
-
-.rulesContent::-webkit-scrollbar {
-  display: none;
 }
 
 .rulesSection {
@@ -524,8 +518,6 @@
 .contactField textarea {
   height: 130px;
   resize: none;
-  scrollbar-width: thin;
-  scrollbar-color: rgb(var(--ink) / 0.4) transparent;
 }
 
 .contactField input:focus,
@@ -656,18 +648,7 @@
   font-size: 14px;
   font-weight: 800;
   appearance: none;
-  /* 21 valodas dēļ atvērtais native saraksts ieguva baltu OS ritjoslu (sk. ekrānšāviņu).
-     `scrollbar-width` ir standarta ceļš, ko Chromium piemēro arī `<select>` popup sarakstam;
-     saraksts paliek ritināms ar peli/taustiņiem. Webkit pseudo zemāk = fallback. */
-  scrollbar-width: none;
 }
-
-.languageSelector select::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-  display: none;
-}
-
 
 /* Stikla iestatījumi (`GlassSettingsPanel`). Pogas lieto `.difficultyOption` stilu;
    slīdņi — `.audioControls .sliderLabel` konvenciju. */

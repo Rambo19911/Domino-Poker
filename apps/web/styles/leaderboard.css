@@ -79,16 +79,8 @@
   flex-direction: column;
   max-height: min(60vh, 60dvh);
   overflow-y: auto;
-  /* TIKAI vertikāls scroll: `overflow-y:auto` citādi liek `overflow-x` aprēķināties
-     kā `auto`, un vertikālā scrollbar atņemtais platums radītu lieku horizontālo scroll. */
+  /* TIKAI vertikāls scroll: `overflow-y:auto` citādi liek `overflow-x` aprēķināties kā `auto`. */
   overflow-x: hidden;
-  /* Neredzama ritjosla (paliek ritināma ar peli/skārienu): novērš balto joslu un tās
-     atņemtā platuma radīto galvenes/datu nobīdi. */
-  scrollbar-width: none;
-}
-
-.leaderboardTable::-webkit-scrollbar {
-  display: none;
 }
 
 .leaderboardRow {

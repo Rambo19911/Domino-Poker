@@ -491,23 +491,13 @@ describe("the cup's layer over the lobby", () => {
   }
   const shell = (): HTMLElement | null => document.querySelector("main.lobbyShell");
 
-  it("marks the page while the layer is open, keeping no scrollbar room where the page had none", () => {
+  it("marks the page while the layer is open", () => {
     render(<Lobby cup={{}} />);
-    const width = vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(window.innerWidth);
     expect(shell()?.hasAttribute("data-cup-open")).toBe(false);
     openCup();
-    expect(shell()?.getAttribute("data-cup-open")).toBe("plain");
+    expect(shell()?.hasAttribute("data-cup-open")).toBe(true);
     click(document.querySelector(".cupDock") as Element);
     expect(shell()?.hasAttribute("data-cup-open")).toBe(false);
-    width.mockRestore();
-  });
-
-  it("keeps the scrollbar's room where the page had a scrollbar", () => {
-    render(<Lobby cup={{}} />);
-    const width = vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(window.innerWidth - 15);
-    openCup();
-    expect(shell()?.getAttribute("data-cup-open")).toBe("gutter");
-    width.mockRestore();
   });
 
   it("gives focus back to the branch it was opened from, without scrolling, and not before", () => {

@@ -108,7 +108,6 @@ button.cupGridHead:focus-visible {
   margin: 0 14px 12px;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
 }
 
 .cupGridRoom {

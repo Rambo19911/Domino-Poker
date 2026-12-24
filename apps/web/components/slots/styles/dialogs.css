@@ -360,7 +360,6 @@
   font-size: calc(26 * var(--px));
   line-height: 1.5;
   color: var(--gold-100);
-  scrollbar-color: var(--gold-700) transparent;
 }
 
 .slotsGameRoot .rules-body:focus-visible {
