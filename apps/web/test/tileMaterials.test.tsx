@@ -23,7 +23,8 @@ vi.mock("../lib/mobileStage", async (original) => ({
 }));
 vi.mock("../lib/bot/botBridge", () => ({
   decideBid: async () => 1,
-  decideMove: async (state: GameState, seat: number) => safetyMove(state.players[seat]!, state)
+  decideMove: async (state: GameState, seat: number) => safetyMove(state.players[seat]!, state),
+  decideHint: async (state: GameState, seat: number) => safetyMove(state.players[seat]!, state)
 }));
 
 const labels = getAppStrings("en");

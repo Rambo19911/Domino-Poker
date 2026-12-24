@@ -44,6 +44,8 @@ for (const { game, open, skip, note } of GAMES) {
           // The menu first: with the player's own reaction the wait for the next one begins.
           await button(page).click();
           await expect(menu(page)).toBeVisible();
+          // It slides into its place.
+          await menu(page).evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
           await shoot(page, `${game}-menu-${language}`, size);
           const at = (await menu(page).boundingBox())!;
           expect(at.x).toBeGreaterThanOrEqual(0);
