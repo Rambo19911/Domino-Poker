@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 
+import { TREE_STEPS } from "./economy.js";
 import { publicLoadoutSchema } from "./loadout.js";
 
 interface Trophy {
@@ -48,6 +49,8 @@ export const publicProfileSchema = z.strictObject({
   trophies: z.array(z.enum(TROPHY_IDS)).max(SHOWCASE_SIZE),
   /** The player gave to a cup that is not paid yet. */
   patron: z.literal(true).optional(),
+  /** The step of the player's Domino Tree. Missing when none is planted. */
+  tree: z.int().min(1).max(TREE_STEPS.length).optional(),
   /** Missing when the player keeps them private. Multiplayer Domino Poker, and the wins in Classic Domino. */
   stats: z
     .strictObject({
@@ -75,6 +78,7 @@ export const profileAnswerSchema = z.object({
   loadout: publicLoadoutSchema.catch({}),
   trophies: knownTrophiesSchema.transform((ids) => ids.slice(0, SHOWCASE_SIZE)),
   patron: publicProfileSchema.shape.patron.catch(undefined),
+  tree: publicProfileSchema.shape.tree.catch(undefined),
   stats: z.object(publicProfileSchema.shape.stats.unwrap().shape).optional().catch(undefined)
 });
 

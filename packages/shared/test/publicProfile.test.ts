@@ -57,6 +57,18 @@ describe("the badge of a patron", () => {
   });
 });
 
+describe("the step of the Domino Tree", () => {
+  it("is one of the five there are, or it is not told", () => {
+    for (const tree of [1, 5]) expect(publicProfileSchema.parse({ ...PROFILE, tree })).toEqual({ ...PROFILE, tree });
+    for (const tree of [0, 6, 1.5, "3", null]) expect(publicProfileSchema.safeParse({ ...PROFILE, tree }).success, String(tree)).toBe(false);
+  });
+
+  it("is read by a client, and one it does not know costs nobody the card", () => {
+    expect(profileAnswerSchema.parse({ ...PROFILE, tree: 3 })).toEqual({ ...PROFILE, tree: 3 });
+    expect(profileAnswerSchema.parse({ ...PROFILE, tree: 9 })).toEqual(PROFILE);
+  });
+});
+
 describe("a public profile as a client reads it", () => {
   it("leaves out what a newer server added, and shows the rest", () => {
     const newer = {

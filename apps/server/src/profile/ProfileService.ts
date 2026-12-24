@@ -19,7 +19,7 @@ import { earnedTrophies } from "./trophies.js";
 
 export interface ProfileServiceOptions {
   readonly store: ProfileStore;
-  readonly wallet: Pick<WalletService, "listOwnedItems" | "listWeeklyTaskClaims" | "bossPoints">;
+  readonly wallet: Pick<WalletService, "listOwnedItems" | "listWeeklyTaskClaims" | "bossPoints" | "treeLedger">;
   readonly loadouts: Pick<LoadoutService, "view">;
   /** Without it nobody gave to a cup. */
   readonly patrons?: PatronStore | undefined;
@@ -49,11 +49,12 @@ export class ProfileService {
 
   /** What anyone may read of the account with this key; `undefined` when there is none. */
   async publicProfile(key: PublicKey): Promise<PublicProfile | undefined> {
-    const { store, loadouts } = this.options;
+    const { store, loadouts, wallet } = this.options;
     const profile = await store.getProfileByKey(key);
     if (profile === undefined) return undefined;
     const earned = await this.earnedBy(profile);
     const { public: loadout } = await loadouts.view(profile.userId);
+    const { steps } = await wallet.treeLedger(profile.userId);
     const { wins, games, classicWins } = profile;
     return publicProfileSchema.parse({
       username: profile.username,
@@ -62,6 +63,7 @@ export class ProfileService {
       // Hidden stats hide no trophy: it was earned, and its owner chooses which are shown.
       trophies: shownTrophies(profile.showcase, earned),
       ...(profile.patron ? { patron: true } : {}),
+      ...(steps.length > 0 ? { tree: steps.length } : {}),
       ...(profile.publicStats ? { stats: { wins, winRate: games === 0 ? 0 : wins / games, games, classicWins } } : {})
     });
   }

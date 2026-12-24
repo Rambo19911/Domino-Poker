@@ -155,6 +155,21 @@ describe("Profile HTTP routes (integration)", () => {
       }
     });
 
+    it("tells the step of the tree and nothing else of it, with hidden stats too, and no word of a tree that is not planted", async () => {
+      const before = await read(marta.key);
+      expect(JSON.parse(before.body)).not.toHaveProperty("tree");
+      await wallet.creditTreeFruit(marta.id, "20261224", 1_000);
+      expect(await read(marta.key)).toEqual(before);
+
+      await storage.applyLedger({ id: "gift", userId: marta.id, delta: 400_000, reason: "admin_adjust", ref: "gift", now });
+      await wallet.buyTreeStep(marta.id, 1, 100_000);
+      expect(JSON.parse((await read(marta.key)).body)).toEqual({ ...(JSON.parse(before.body) as object), tree: 1 });
+      await wallet.buyTreeStep(marta.id, 2, 300_000);
+      await save({ publicStats: false, showcase: null }, marta.token);
+      expect(JSON.parse((await read(marta.key)).body)).toEqual({ username: "Marta", avatar: "avatar-01", loadout: {}, trophies: [], tree: 2 });
+      expect(await card(peteris)).not.toHaveProperty("tree");
+    });
+
     it("gives a new picture a new address", async () => {
       const picture = { userId: marta.id, contentType: "image/webp", bytes: new Uint8Array([1]) };
       await storage.setUserAvatar({ ...picture, updatedAt: 1 });
