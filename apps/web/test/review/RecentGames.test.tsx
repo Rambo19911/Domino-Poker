@@ -63,7 +63,7 @@ describe("the last games in the profile", () => {
     await show(OWNER);
     act(() => void fireEvent.click(within(screen.getAllByRole("listitem")[1]!).getByRole("button")));
     await settle();
-    expect(asked).toEqual(["/review/recent", "/review/m1"]);
+    expect(asked.slice(0, 2)).toEqual(["/review/recent", "/review/m1"]);
     expect(document.querySelectorAll(".reviewDialog")).toHaveLength(1);
     expect(document.querySelector(".reviewGame")?.textContent).toMatch(/^Domino Poker · Multiplayer · 10 Dec, 20:05 · Rounds: \d+ · Place: 4 of 4$/u);
   });
@@ -109,7 +109,7 @@ describe("the last games in the profile", () => {
     await show(["bot.sage.3"]);
     expect(rows()).toEqual([]);
     expect(asked).toEqual([]);
-    expect(document.body.textContent).toContain("After a game, see your three biggest mistakes.");
+    expect(document.body.textContent).toContain("After each of your games: how many points you lost, and where. Every bid and every tile is judged, with the better choice and why.");
     act(() => void fireEvent.click(screen.getByRole("button", { name: "See a review" })));
     await settle();
     expect(document.querySelector(".reviewDialog")?.textContent).toContain("This is an example game, not yours. Buy Match Analyst");

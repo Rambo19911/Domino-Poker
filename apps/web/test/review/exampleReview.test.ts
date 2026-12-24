@@ -1,15 +1,27 @@
 import { describe, expect, it } from "vitest";
 
-import { EXAMPLE_WORST, exampleReview } from "../../lib/review/exampleReview";
-import { choicesOf } from "../../lib/review/gameAnalysis";
-import { judgeMove } from "../../lib/review/reviewEngine";
-import { worstMistakes } from "../../lib/review/reviewedMove";
+import { EXAMPLE_FINDINGS } from "../../lib/review/exampleFindings";
+import { exampleReview } from "../../lib/review/exampleReview";
+import { analyseGame, choicesOf } from "../../lib/review/gameAnalysis";
+import { verdictOf } from "../../lib/review/gameView";
+import { judgeBid, judgeMove } from "../../lib/review/reviewEngine";
 
 describe("the example shown to who has not bought the analysis", () => {
-  it("is a real game with what the analysis really finds in it, one mistake of each kind", () => {
-    const review = exampleReview();
-    const moves = choicesOf(review).flatMap((one) => (one.kind === "move" ? [judgeMove(review, one.index, "deep")] : []));
-    expect(worstMistakes(review, { bids: [], moves })).toEqual(EXAMPLE_WORST);
-    expect(new Set(EXAMPLE_WORST.map(({ mistake }) => mistake)).size).toBe(3);
-  }, 120_000);
+  const review = exampleReview();
+
+  it("is a real game with what the analysis really finds in it", () => {
+    const choices = choicesOf(review);
+    expect({
+      bids: choices.flatMap((one) => (one.kind === "bid" ? [judgeBid(review, one.round, "deep")] : [])),
+      moves: choices.flatMap((one) => (one.kind === "move" ? [judgeMove(review, one.index, "deep")] : []))
+    }).toEqual(EXAMPLE_FINDINGS);
+  }, 240_000);
+
+  it("shows what is sold: a bid that lost points, a tile that lost many, and rounds played well", () => {
+    const { rounds, worst } = verdictOf(review, analyseGame(review, EXAMPLE_FINDINGS));
+    expect(worst?.choice.kind).toBe("move");
+    expect(worst?.loss).toBeGreaterThan(20);
+    expect(rounds.some(({ inBids, inTiles }) => inBids > 0 && inTiles === 0)).toBe(true);
+    expect(rounds.filter(({ lost }) => lost === 0).length).toBeGreaterThanOrEqual(2);
+  });
 });

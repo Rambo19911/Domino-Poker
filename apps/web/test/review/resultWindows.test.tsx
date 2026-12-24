@@ -61,7 +61,7 @@ describe("the result of a game against the computer", () => {
     show(OWNER);
     expect(buttons()).toEqual(["OK", "Review"]);
     await press("Review");
-    expect(document.querySelector(".reviewDialog")?.textContent).toContain("Looking at move");
+    expect(document.querySelector(".reviewDialog")?.textContent).toContain("Looking at your game");
     await press("Close");
     expect(document.querySelector(".reviewDialog")).toBeNull();
     expect(buttons()).toEqual(["OK", "Review"]);
@@ -91,7 +91,7 @@ describe("the result of a multiplayer game", () => {
     expect(asked).toContain("/review/r1");
     // The viewer's own place, whoever has won.
     expect(document.querySelector(".reviewGame")?.textContent).toMatch(/^Domino Poker · Multiplayer · Last game · Today, \d\d:\d\d · Rounds: \d+ · Place: 2 of 4$/u);
-    expect(document.querySelector(".reviewDialog")?.textContent).toContain("Looking at move");
+    expect(document.querySelector(".reviewDialog")?.textContent).toContain("Looking at your game");
   });
 });
 

@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import type { DominoTile } from "@domino-poker/core";
 import type { MatchReview } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { StrictMode } from "react";
@@ -9,11 +8,13 @@ import { ReviewButton } from "../../components/review/ReviewButton";
 import { getAppStrings, type Locale } from "../../lib/i18n";
 import type { ReviewSource } from "../../lib/review/openReview";
 import type { PlayedGame } from "../../lib/review/playedGame";
-import { choicesOf, type MoveAnalysis, type MoveReason } from "../../lib/review/gameAnalysis";
-import type { MistakeKind } from "../../lib/review/reviewedMove";
+import { choicesOf, type BidAnalysis, type MoveAnalysis } from "../../lib/review/gameAnalysis";
+import { keepAnalysis } from "../../lib/review/keptAnalyses";
+import { keepSpReview } from "../../lib/review/spReviews";
 import type { ReviewAnswer, ReviewAsk } from "../../lib/review/reviewRun";
 import { foundBid, foundMove } from "./findings";
-import { OBVIOUS_MISTAKES, reviewOf } from "./obviousMistakes";
+import { playBoth } from "./randomGames";
+import { keyOf } from "../publicKey";
 
 /** The page's worker, held by the test: it answers when told to. */
 class HeldWorker {
@@ -33,38 +34,40 @@ class HeldWorker {
   }
 }
 const running = () => HeldWorker.all.filter(({ terminated }) => !terminated);
-const answer = (...moves: MoveAnalysis[]): void =>
-  act(() => {
-    for (const found of moves) running()[0]!.onmessage?.({ data: { kind: "move", found } } as MessageEvent<ReviewAnswer>);
-  });
-/** All the choices not in `besides` turn out to be the best there were. */
-const answerTheRest = (review: MatchReview, ...besides: MoveAnalysis[]): void =>
+type Found = MoveAnalysis | BidAnalysis;
+const isBid = (found: Found): found is BidAnalysis => "bid" in found;
+const send = (found: Found): void => {
+  const data: ReviewAnswer = isBid(found) ? { kind: "bid", found } : { kind: "move", found };
+  running()[0]?.onmessage?.({ data } as MessageEvent<ReviewAnswer>);
+};
+const answer = (...all: Found[]): void => act(() => all.forEach(send));
+/** Every choice is looked at, and those not in `besides` turn out to be the best there were. */
+const answerAll = (review: MatchReview, ...besides: Found[]): void =>
   act(() => {
     for (const one of choicesOf(review)) {
-      if (one.kind === "move" && besides.some(({ index }) => index === one.index)) continue;
-      const data: ReviewAnswer = one.kind === "bid" ? { kind: "bid", found: foundBid(one.round) } : { kind: "move", found: foundMove(review, one.index) };
-      running()[0]?.onmessage?.({ data } as MessageEvent<ReviewAnswer>);
+      const known = besides.find((found) => (isBid(found) ? one.kind === "bid" && one.round === found.round : one.kind === "move" && one.index === found.index));
+      send(known ?? (one.kind === "bid" ? foundBid(one.round, 0, USUAL) : foundMove(review, one.index)));
     }
   });
+const USUAL = { hand: { worth: 6, usual: 6 } } as const;
 
 const OWNER = ["bot.sage.4"];
 let nth = 0;
-/** Another game each time: what was found in one is kept for the visit. */
-function gameOf(kind: MistakeKind = "plain", more: Partial<MatchReview> = {}): MatchReview {
-  const why = { plain: "the last tile, one trick too many by the wrong number", trump: "needs two tricks and spends 0-0 where 1-2 was enough", lead: "needs one trick and does not lead the tile that cannot lose" }[kind];
-  const review = reviewOf(OBVIOUS_MISTAKES.find((one) => one.why === why)!, { matchId: `game-${(nth += 1)}` });
-  // Any tile could have been played in place of any other: there is always a better one to tell of.
-  const decisions = review.decisions.map((decision) => ({ ...decision, legal: [decision.played, ...[...decision.hand, { side1: 6, side2: 6 }].filter((tile) => !isSame(tile, decision.played.tile)).map((tile) => ({ tile }))] }));
-  return { ...review, decisions, names: ["Marta", "Janis", null, "Cids"], ...more };
+/** One of several rounds, each with something to choose. */
+const PLAYED = Array.from({ length: 30 }, (_none, index) => playBoth(index)).find(({ single, rounds }) => rounds > 2 && [1, 2].every((round) => single.decisions.filter((one) => one.round === round && one.legal.length > 1).length > 2))!;
+/** Another game each time: what was found in one is kept for the visit. Of random players, with names. */
+function gameOf(more: Partial<MatchReview> = {}): MatchReview {
+  const { single, rounds } = PLAYED;
+  return { matchId: `game-${(nth += 1)}`, rounds, seat: 0, names: ["Marta", "Janis", null, "Cids"], decisions: [...single.decisions], playedRounds: [...single.playedRounds], ...more };
 }
-const isSame = (one: DominoTile, other: DominoTile): boolean => one.side1 === other.side1 && one.side2 === other.side2;
-const REASONS: Readonly<Record<MistakeKind, readonly MoveReason[]>> = {
-  plain: [],
-  trump: [{ kind: "trumpWasted", trump: { side1: 0, side2: 0 }, lower: { side1: 1, side2: 2 }, took: true }],
-  lead: [{ kind: "easyToBeat", beaters: 5, better: 1 }]
-};
-/** A mistake in the decision `index`, whose better tile is another of the hand. */
-const mistake = (review: MatchReview, index: number, gap: number, kind: MistakeKind = "plain"): MoveAnalysis => foundMove(review, index, { before: 0.3, after: 0.3 + gap, why: REASONS[kind] });
+/** Decisions of `round` in which there was something to choose. */
+const choicesIn = (review: MatchReview, round: number): number[] => review.decisions.flatMap((one, index) => (one.round === round && one.legal.length > 1 ? [index] : []));
+/** A tile that cost so many points. */
+const slip = (review: MatchReview, index: number, points: number, more: Partial<MoveAnalysis> = {}): MoveAnalysis => foundMove(review, index, { before: 0, after: points / 10, ...more });
+
+const DOWN = () => Response.json({ error: "down" }, { status: 503 });
+/** A server that has this game and answers nothing else. */
+const served = (url: string, review: MatchReview) => (new URL(url).pathname.startsWith("/review/") ? Response.json(review) : DOWN());
 
 let phone = false;
 let hidden = false;
@@ -76,6 +79,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
   vi.stubGlobal("Worker", HeldWorker);
+  // Nobody tells of the player's other games but where a test does.
+  vi.stubGlobal("fetch", async () => DOWN());
   // Leaves the review one worker.
   vi.spyOn(navigator, "hardwareConcurrency", "get").mockReturnValue(2);
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: phone && query.includes("max-width: 480px"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
@@ -101,118 +106,264 @@ async function open(source: ReviewSource, { owned = OWNER, locale = "en", played
   await settle();
   return screen.getByRole("dialog");
 }
-const press = (name: string): void => void act(() => void fireEvent.click(screen.getByRole("button", { name })));
-/** Which mistake is shown, and when in the game it was; null: none. */
-const moment = () => document.querySelector(".reviewMoment")?.textContent.trim() ?? null;
-const story = () => screen.getByRole("region").textContent;
+const press = (name: string | RegExp): void => void act(() => void fireEvent.click(screen.getByRole("button", { name })));
 /** The game the window says it goes over. */
 const game = () => document.querySelector(".reviewGame")?.textContent;
 const said = () => screen.getByRole("dialog").textContent;
+const part = (name: string) => screen.getByRole("region", { name }).textContent;
+const tabs = () => screen.getAllByRole("tab");
+const chosen = () => tabs().findIndex((tab) => tab.getAttribute("aria-selected") === "true");
+const panel = () => screen.getByRole("tabpanel").textContent;
 
-describe("the review of a game", () => {
-  it("shows each mistake as soon as it is found, in the order they were made, and keeps the one looked at", async () => {
-    const review = gameOf("plain");
-    const last = review.decisions.length - 1;
+describe("the verdict of a game", () => {
+  it("comes once every choice was looked at, and says how much was lost and where", async () => {
+    const review = gameOf();
+    const [first] = choicesIn(review, 1) as [number];
     await open({ from: "table", review });
     expect(running()).toHaveLength(1);
     expect(running()[0]!.asked[0]).toEqual({ review });
-    expect(said()).toMatch(/Looking at move 1 of \d+/u);
-    expect(moment()).toBeNull();
-
-    answer(mistake(review, 0, 0.2));
-    expect(moment()).toBe("Round 1 of 1, trick 1");
-    expect(story()).toMatch(/You played.*30%.*chance to make your bid.*Better.*50%.*chance to make your bid/u);
-    // There is no other to go to.
-    expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
-    answer(mistake(review, last, 0.4));
-    answerTheRest(review, mistake(review, 0, 0.2), mistake(review, last, 0.4));
-    // The bigger one was made later: it comes after, and the one being read stays.
-    expect(moment()).toBe("Mistake 1 of 2 Round 1 of 1, trick 1");
+    expect(said()).toContain("Looking at your game");
+    answer(slip(review, first, 20));
+    expect(said()).not.toContain("Points lost");
+    answerAll(review, slip(review, first, 20), foundBid(2, 6, USUAL));
     expect(running()).toEqual([]);
-    expect(said()).not.toContain("Looking at move");
-    press("Next");
-    expect(moment()).toBe(`Mistake 2 of 2 Round 1 of 1, trick ${review.decisions[last]!.trick}`);
-    expect(story()).toContain("70%");
-    expect(said()).toContain("The Sage played the rest of the round many times");
+    expect(said()).toContain("The tiles you played cost you more than your bids.");
+    expect(said()).toMatch(/Points lost to the best play.*about 26.*Bids.*6.*Tiles played.*20/u);
+    expect(said()).toContain("Your tiles were about as good as usual.");
+    expect(said()).toMatch(/Good choices: \d+ of \d+/u);
+    expect(said()).toContain("Match Analyst plays every choice on thousands of times");
+    expect(said()).not.toContain("The Sage");
   });
 
-  it("goes to the next mistake and back, and no further than there are", async () => {
+  it("shows the costliest moment, and leads into its round", async () => {
+    const review = gameOf();
+    const [first] = choicesIn(review, 1) as [number];
+    const { round, trick } = review.decisions[first]!;
+    await open({ from: "table", review });
+    answerAll(review, slip(review, first, 20, { reasons: [{ kind: "opponentHelped", seat: 1, needed: 2, withTrick: true }] }), foundBid(2, 6, USUAL));
+    expect(part("The costliest moment")).toContain(`Round ${round}, trick ${trick}`);
+    expect(part("The costliest moment")).toMatch(/You played.*Better.*about 20 points lost.*gave the trick to Janis, who still needed 2 more/u);
+    press("See the round");
+    expect(chosen()).toBe(trick);
+    expect(panel()).toContain("Mistake, about 20 points lost");
+    expect(panel()).toContain("The costliest moment of the round.");
+  });
+
+  it("does not call a game clean when points were lost, whatever the place", async () => {
     const review = gameOf();
     await open({ from: "table", review });
-    answer(mistake(review, 0, 0.5), mistake(review, 1, 0.3));
-    const at = () => /Mistake \d of \d/u.exec(moment()!)![0];
-    press("Previous");
-    expect(at()).toBe("Mistake 1 of 2");
-    press("Next");
-    press("Next");
-    expect(at()).toBe("Mistake 2 of 2");
-    expect(screen.getByRole("button", { name: "Next" }).getAttribute("aria-disabled")).toBe("true");
-    press("Previous");
-    expect(at()).toBe("Mistake 1 of 2");
+    answerAll(review, foundBid(1, 2, { ...USUAL, grade: "inaccurate" }));
+    expect(said()).toContain("Your bids cost you more than the tiles you played.");
+    expect(said()).not.toMatch(/nearly nothing/u);
   });
 
-  it("tells of the moment as a person would: what was bid and taken, and what was on the table", async () => {
-    const review = gameOf("plain");
-    const last = review.decisions.length - 1;
-    const { bids, tricksWon } = review.decisions[last]!;
+  it("says of a clean one how little was lost", async () => {
+    const review = gameOf();
     await open({ from: "table", review });
-    answer(mistake(review, last, 0.4));
-    expect(story()).toContain(`You bid ${bids[0]} and had ${tricksWon[0]}. You needed no more.`);
-    expect(story()).toContain(`Janis bid ${bids[1]}, has ${tricksWon[1]}`);
-    press("Close");
+    answerAll(review, foundBid(1, 1.6, { ...USUAL, grade: "good" }), foundBid(2, 1.4, { ...USUAL, grade: "good" }));
+    expect(said()).toContain("You gave away nearly nothing: about 3 points in the whole game.");
+    expect(screen.queryByRole("region", { name: "The costliest moment" })).toBeNull();
+  });
+
+  it("does not blame the player for weak tiles", async () => {
+    const review = gameOf();
+    await open({ from: "table", review });
+    act(() => choicesOf(review).forEach((one) => send(one.kind === "bid" ? foundBid(one.round, 0, { hand: { worth: -6, usual: 6 } }) : foundMove(review, one.index))));
+    expect(said()).toContain("Weak tiles cost you more than your own play did.");
+    expect(said()).toContain("You were dealt weaker tiles than usual: about 12 points less a round.");
+  });
+
+  it("says once that the bids of an older game are not judged", async () => {
+    const { playedRounds: _none, ...older } = gameOf();
+    await open({ from: "table", review: older });
+    act(() => choicesOf(older).forEach((one) => send(one.kind === "bid" ? foundBid(one.round, 0, { ...USUAL, grade: null }) : foundMove(older, one.index))));
+    expect(said().match(/saved before bids were judged/gu)).toHaveLength(1);
+  });
+
+  it("says so of a game in which the player chose nothing", async () => {
+    await open({ from: "table", review: gameOf({ decisions: [] }) });
+    expect(said()).toContain("There is nothing to look at in this game");
+    expect(said()).not.toContain("nearly nothing");
+  });
+
+  it("holds its numbers still for a while as it looks closer, and has the last word at the end", async () => {
+    const review = gameOf();
+    const quick = (found: Found): Found => ({ ...found, depth: "quick" });
+    await open({ from: "table", review });
+    answerAll(review, quick(foundBid(1, 9, USUAL)), quick(foundBid(2, 3, USUAL)), ...choicesOf(review).flatMap((one) => (one.kind === "move" ? [quick(foundMove(review, one.index))] : [])));
+    expect(said()).toContain("The numbers may still change a little.");
+    expect(said()).toContain("about 12");
+    await wait(2_600);
+    answer(foundBid(1, 7, USUAL));
+    expect(said()).toContain("about 12");
+    await wait(2_600);
+    expect(said()).toContain("about 10");
+    answerAll(review, foundBid(1, 7, USUAL), foundBid(2, 0, USUAL));
+    expect(said()).toContain("about 7");
+    expect(said()).not.toContain("may still change");
+  });
+});
+
+describe("the rounds", () => {
+  it("are one line each, and open at what cost the most in them", async () => {
+    const review = gameOf();
+    const [, second] = choicesIn(review, 1) as [number, number];
+    await open({ from: "table", review });
+    answerAll(review, slip(review, second, 9), foundBid(1, 4, USUAL));
+    const rows = within(screen.getByRole("region", { name: "Rounds" })).getAllByRole("listitem");
+    expect(rows).toHaveLength(review.rounds);
+    expect(rows[0]!.textContent).toMatch(/Round 1\. You bid \d and took \d\. Points: \S+\. Lost to the best play: about 13\./u);
+    expect(rows[1]!.textContent).toContain("Well played");
+    press(/^Round 1\./u);
+    expect(screen.getByRole("heading", { name: /^Round 1 of/u })).toBe(document.activeElement);
+    expect(chosen()).toBe(review.decisions[second]!.trick);
+    expect(tabs()).toHaveLength(8);
+    press("All rounds");
+    expect(document.activeElement?.textContent).toMatch(/^Round 1\./u);
+  });
+
+  it("follow one another, and end at the last", async () => {
+    const review = gameOf();
+    await open({ from: "table", review });
+    answerAll(review);
+    press(/^Round 1\./u);
+    press("Previous round");
+    expect(screen.getByRole("heading", { name: /^Round 1 of/u })).toBeTruthy();
+    act(() => tabs()[3]!.click());
+    const next = screen.getByRole("button", { name: "Next round" });
+    act(() => next.focus());
+    press("Next round");
+    expect(screen.getByRole("heading", { name: /^Round 2 of/u })).toBeTruthy();
+    // The next one begins at its own beginning, and the key can be pressed again.
+    expect(chosen()).toBe(0);
+    expect(document.activeElement).toBe(next);
+  });
+
+  it("come with the costliest first in a long game, or in order", async () => {
+    const short = gameOf();
+    const [round] = [short.decisions.filter((one) => one.round === 1)];
+    const review = { ...short, rounds: 12, playedRounds: [], decisions: Array.from({ length: 12 }, (_none, at) => round!.map((one) => ({ ...one, round: at + 1 }))).flat() };
+    await open({ from: "table", review });
+    answerAll(review, foundBid(7, 5, USUAL), foundBid(9, 30, USUAL));
+    const order = () => within(screen.getByRole("region", { name: "Rounds" })).getAllByRole("listitem").map(({ textContent }) => Number(/Round (\d+)/u.exec(textContent)![1]));
+    expect(order().slice(0, 3)).toEqual([9, 7, 1]);
+    press("In order");
+    expect(order()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  });
+});
+
+describe("a round", () => {
+  const openRound = async (review: MatchReview, ...found: Found[]): Promise<void> => {
+    await open({ from: "table", review });
+    answerAll(review, ...found);
+    press(/^Round 1\./u);
+  };
+
+  it("tells what the bid cost, why, and what every other bid would have brought", async () => {
+    const review = gameOf();
+    const options = Array.from({ length: 8 }, (_none, bid) => ({ points: 10 - bid, ahead: 10 - bid, makesBid: bid === 1 ? 0.72 : 0.31 }));
+    await openRound(review, foundBid(1, 6.2, { ...USUAL, bid: 3, best: 1, options }));
+    expect(chosen()).toBe(0);
+    expect(panel()).toMatch(/You bid.*Better.*With this hand a bid of 1 brings about 6 points more\./u);
+    expect(panel()).toContain("You make a bid of 3 about 30% of the time, and a bid of 1 about 70%.");
+    const bids = within(screen.getByRole("list", { name: /^Average points for each bid/u })).getAllByRole("listitem");
+    expect(bids).toHaveLength(8);
+    expect(bids[1]!.textContent).toContain("Bid 1: about 9 points, made 70% of the time");
+  });
+
+  it("names the four in the order they bid, the one who leads the last", async () => {
+    const review = gameOf();
+    const lead = review.playedRounds!.find(({ round }) => round === 1)!.plays[0]!.seat;
+    await openRound(review);
+    const order = [...document.querySelectorAll(".reviewOrder li")].map(({ textContent }) => textContent);
+    expect(order).toHaveLength(4);
+    expect(order[3]).toContain(["You", "Janis", "AI 3", "Cids"][lead]);
+    expect(order[3]).toContain("leads the first trick");
+  });
+
+  it("does not blame the player for a bid of the clock", async () => {
+    await openRound(gameOf(), foundBid(1, 0, { ...USUAL, bid: 3, best: 1, grade: null }));
+    expect(panel()).toContain("The clock or a bot made this bid, so it is not judged.");
+    expect(panel()).not.toMatch(/Mistake|points more/u);
+  });
+
+  it("goes from one trick to the next with the arrow keys", async () => {
+    await openRound(gameOf());
+    act(() => tabs()[0]!.focus());
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+    expect([chosen(), document.activeElement]).toEqual([1, tabs()[1]]);
+    expect(panel()).toContain("Trick 1");
+    fireEvent.keyDown(document.activeElement!, { key: "End" });
+    expect(chosen()).toBe(7);
+    // The last tile is the only one there is.
+    expect(panel()).toContain("This was the only tile you were allowed to play.");
+  });
+
+  it("lays out the trick with who played what, and points under every tile that was allowed", async () => {
+    const review = gameOf();
+    const [first] = choicesIn(review, 1) as [number];
+    const { trick, legal } = review.decisions[first]!;
+    await openRound(review, slip(review, first, 9));
+    expect(chosen()).toBe(trick);
+    expect(document.querySelectorAll(".reviewTrick > li")).toHaveLength(4);
+    expect(panel()).toMatch(/Janis\s*bid \d, has \d/u);
+    expect(panel()).toMatch(/Trick taken by: (You|Janis|AI 3|Cids)/u);
+    const tiles = new Set(legal.map(({ tile }) => `${tile.side1}-${tile.side2}`));
+    expect([...document.querySelectorAll(".reviewHand > li")].filter((tile) => tile.querySelector(".reviewChoice") !== null)).toHaveLength(tiles.size);
+    // Not by a colour alone.
+    expect(document.querySelector('.reviewHand .reviewSign[data-grade="mistake"]')!.textContent).toBe("✕");
+    expect(document.querySelector('.reviewHand .reviewSign[data-grade="best"]')!.textContent).toBe("✓");
+  });
+
+  it("does not call a good choice a mistake", async () => {
+    const review = gameOf();
+    const [first] = choicesIn(review, 1) as [number];
+    await openRound(review, slip(review, first, 1.5, { grade: "good", reasons: [{ kind: "extraTrickTaken", holds: 0.6 }] }));
+    act(() => void fireEvent.click(tabs()[review.decisions[first]!.trick]!));
+    expect(panel()).toContain("A good choice");
+    expect(panel()).not.toMatch(/Mistake|points lost|one too many/u);
+  });
+
+  it("stays at the moment that is read while the numbers settle", async () => {
+    const review = gameOf();
+    const [first] = choicesIn(review, 1) as [number];
+    const quick = choicesOf(review).map((one): Found => ({ ...(one.kind === "bid" ? foundBid(one.round, 0, USUAL) : one.index === first ? slip(review, first, 9) : foundMove(review, one.index)), depth: "quick" }));
+    await open({ from: "table", review });
+    answerAll(review, ...quick);
+    press(/^Round 1\./u);
+    const { trick } = review.decisions[first]!;
+    expect(chosen()).toBe(trick);
+    answerAll(review, foundBid(1, 30, USUAL));
+    expect(chosen()).toBe(trick);
+    expect(panel()).toContain("The best choice");
+  });
+});
+
+describe("what repeats", () => {
+  const twice = (review: MatchReview): Found[] => choicesIn(review, 1).slice(0, 2).map((index) => slip(review, index, 6, { reasons: [{ kind: "neededTrickMissed", needed: 1, holds: 0.8 }] }));
+
+  it("is told with one piece of advice, and only when something does", async () => {
+    const review = gameOf();
+    await open({ from: "table", review });
+    answerAll(review, ...twice(review));
+    expect(part("What repeats In this game")).toMatch(/Tricks you needed and did not take.*2×, about 12 points.*Advice:.*While you still need tricks/u);
     cleanup();
-    const followed = gameOf("trump");
-    await open({ from: "table", review: followed });
-    answer(mistake(followed, followed.decisions.length - 1, 0.4));
-    expect(story()).toContain("On the table");
-    press("Close");
-    cleanup();
-    const led = gameOf("lead");
-    await open({ from: "table", review: led });
-    answer(mistake(led, led.decisions.length - 1, 0.4));
-    expect(story()).toContain("The table was empty: you started the trick.");
-    expect(story()).toMatch(/You bid \d and had \d\. You needed [1-7] more\./u);
+    const once = gameOf();
+    await open({ from: "table", review: once });
+    answerAll(once, twice(once)[0]!);
+    expect(said()).not.toContain("What repeats");
   });
 
-  it.each<[MistakeKind, RegExp]>([
-    ["plain", /^You needed no more tricks: one more would break your bid\. With \S+ you would make your bid of \d more often\.$/u],
-    ["trump", /^\S+ is a trump\. You still needed tricks, so it was worth keeping for later\. With \S+ you would make your bid of \d more often\.$/u],
-    ["lead", /^You still needed tricks, but \S+ is easier to beat than \S+\. With \S+ you would make your bid of \d more often\.$/u]
-  ])("says in a sentence why: %s", async (kind, sentence) => {
-    const review = gameOf(kind);
-    const last = review.decisions.length - 1;
+  it("is looked for in the account's other last games too, and in nobody else's", async () => {
+    const [review, before, foreign] = [gameOf(), gameOf(), gameOf()];
+    keepAnalysis(before.matchId, { bids: [], moves: twice(before) as MoveAnalysis[] });
+    keepAnalysis(foreign.matchId, { bids: [], moves: twice(foreign) as MoveAnalysis[] });
+    keepSpReview({ finishedAt: 1, placement: 2, review: before }, keyOf("marta"));
+    vi.stubGlobal("fetch", async (url: string) => (new URL(url).pathname === "/auth/me" ? Response.json({ user: { publicKey: keyOf("marta") } }) : Response.json({ games: [] })));
     await open({ from: "table", review });
-    answer(mistake(review, last, 0.4, kind));
-    expect(screen.getByRole("region").querySelector(".reviewWhy")!.textContent).toMatch(sentence);
-  });
-
-  it("never says that anything is certain", async () => {
-    const review = gameOf();
-    await open({ from: "table", review });
-    answer(foundMove(review, 0, { before: 0, after: 1 }));
-    expect(story()).toMatch(/<1%.*>99%/u);
-  });
-
-  it("marks the tile played and the better one with a sign too, not with a colour alone", async () => {
-    const review = gameOf();
-    await open({ from: "table", review });
-    answer(mistake(review, 0, 0.5));
-    const hand = within(screen.getByRole("list", { name: "Your hand" }));
-    expect(hand.getAllByRole("listitem")).toHaveLength(review.decisions[0]!.hand.length);
-    expect(hand.getAllByRole("listitem").flatMap((tile) => /You played|Better/u.exec(tile.textContent)?.[0] ?? [])).toEqual(expect.arrayContaining(["You played", "Better"]));
-  });
-
-  it("says of a game without mistakes that it is clean", async () => {
-    const review = gameOf();
-    await open({ from: "table", review });
-    answerTheRest(review);
-    expect(said()).toContain("Clean game. The Sage found no big mistakes.");
-  });
-
-  it("says so at once of a game with nothing in it to look at", async () => {
-    await open({ from: "table", review: gameOf("plain", { decisions: [] }) });
-    expect(said()).toContain("Clean game.");
-    expect(said()).not.toContain("Looking at move");
+    await settle();
+    answerAll(review, ...twice(review));
+    expect(part("What repeats In your last games looked at: 2")).toContain("4×, about 24 points");
   });
 });
 
@@ -223,13 +374,13 @@ describe("which game it is", () => {
   beforeEach(() => void vi.setSystemTime(NOON));
 
   it("says the game, whom it was against, when, how long it was and the place", async () => {
-    await open({ from: "table", review: gameOf("plain", { rounds: 7 }) }, { played: played(1, { isLast: true }) });
+    await open({ from: "table", review: gameOf({ rounds: 7 }) }, { played: played(1, { isLast: true }) });
     expect(game()).toBe("Domino Poker · Against the computer · Last game · Today, 11:00 · Rounds: 7 · Place: 2 of 4");
   });
 
   it("says of a game with others that it was one, and yesterday, the day or the year", async () => {
-    const review = gameOf("plain", { rounds: 7 });
-    vi.stubGlobal("fetch", async () => Response.json(review));
+    const review = gameOf({ rounds: 7 });
+    vi.stubGlobal("fetch", async (url: string) => served(url, review));
     for (const [hours, when] of [[20, "Yesterday, 16:00"], [24 * 5, "18 Dec, 12:00"], [24 * 365, "23 Dec 2025, 12:00"]] as const) {
       await open({ from: "server", matchId: review.matchId }, { played: played(hours) });
       await settle();
@@ -239,7 +390,7 @@ describe("which game it is", () => {
   });
 
   it("does not make up what it is not told", async () => {
-    await open({ from: "table", review: gameOf("plain", { rounds: 7 }) });
+    await open({ from: "table", review: gameOf({ rounds: 7 }) });
     expect(game()).toBe("Domino Poker · Against the computer · Rounds: 7");
   });
 
@@ -255,7 +406,8 @@ describe("the work behind it", () => {
     vi.stubGlobal("Worker", worker);
     await open({ from: "table", review: gameOf() }, { owned });
     expect(said()).toContain("This is an example game, not yours. Buy Match Analyst to review your own games.");
-    expect(moment()).toMatch(/^Mistake 1 of 3 Round 4 of 7, trick 4$/u);
+    expect(part("The costliest moment")).toContain("Round 5, trick 1");
+    expect(said()).toMatch(/Points lost to the best play.*about 93/u);
     await wait(60_000);
     expect(worker).not.toHaveBeenCalled();
   });
@@ -273,43 +425,39 @@ describe("the work behind it", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("stands still while it is paused, and Cancel leaves it", async () => {
+  it("stands still while it is paused", async () => {
     await open({ from: "table", review: gameOf() });
     press("Pause");
     expect(running()).toEqual([]);
     press("Resume");
     expect(running()).toHaveLength(1);
-    press("Cancel");
-    expect(running()).toEqual([]);
-    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("is done once for a game: opened again, it is there", async () => {
     const review = gameOf();
     await open({ from: "table", review });
-    answer(mistake(review, 0, 0.5));
-    answerTheRest(review, mistake(review, 0, 0.5));
+    answerAll(review, foundBid(1, 6, USUAL));
     const begun = HeldWorker.all.length;
     press("Close");
     fireEvent.click(screen.getByRole("button"));
     await settle();
-    expect(moment()).toBe("Round 1 of 1, trick 1");
+    expect(part("The costliest moment")).toContain("Round 1, the bid");
     expect(HeldWorker.all).toHaveLength(begun);
   });
 
   it("asks before a long game on a phone, and only there", async () => {
     phone = true;
-    await open({ from: "table", review: gameOf("plain", { rounds: 20 }) });
+    await open({ from: "table", review: gameOf({ rounds: 20 }) });
     expect(said()).toContain("This game has 20 rounds. It can take a few minutes.");
     expect(HeldWorker.all).toEqual([]);
     press("Start");
     expect(running()).toHaveLength(1);
     cleanup();
-    await open({ from: "table", review: gameOf("plain", { rounds: 19 }) });
+    await open({ from: "table", review: gameOf({ rounds: 19 }) });
     expect(running()).toHaveLength(1);
     cleanup();
     phone = false;
-    await open({ from: "table", review: gameOf("plain", { rounds: 50 }) });
+    await open({ from: "table", review: gameOf({ rounds: 50 }) });
     expect(running()).toHaveLength(1);
   });
 
@@ -367,7 +515,7 @@ describe("a game that does not open", () => {
   it("can be asked for again when nobody answered", async () => {
     const review = gameOf();
     let up = false;
-    vi.stubGlobal("fetch", async () => (up ? Response.json(review) : Response.json({ error: "down" }, { status: 503 })));
+    vi.stubGlobal("fetch", async (url: string) => (up ? served(url, review) : DOWN()));
     await open({ from: "server", matchId: review.matchId });
     await settle();
     up = true;

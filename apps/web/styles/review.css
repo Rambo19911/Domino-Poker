@@ -22,25 +22,29 @@
 
 .reviewDialog {
   /* Beside the 80 px a tile is made at. */
-  --review-table: 0.8;
-  --review-hand: 0.95;
-  --review-move: 0.8;
-  --review-played: #ff7a6b;
+  --review-table: 0.55;
+  --review-hand: 0.62;
+  --review-swap: 0.6;
+  --review-bad: #ff7a6b;
+  --review-weak: #f2b84b;
   --review-best: #5effd8;
+  /* The two parts of what was lost: the same in every bar. */
+  --review-bids: #c98500;
+  --review-tiles: #3987e5;
 
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  width: min(920px, 100%);
+  gap: 14px;
+  width: min(1060px, 100%);
   /* The same in every state: it does not jump, and its glass, which is made anew for each size, is made once. */
-  height: min(710px, calc(100dvh - var(--app-top) - 40px));
-  padding: 18px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  height: min(730px, calc(100dvh - var(--app-top) - 40px));
+  padding: 18px 20px 14px;
+  overflow: hidden;
 }
 
 .reviewHead {
   display: flex;
+  flex: none;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
@@ -65,7 +69,33 @@
   white-space: nowrap;
 }
 
-/* --- What it says without a mistake to show. --- */
+/* What was found. Only this scrolls: the window's head and foot stay. */
+.reviewBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.reviewBody :where(p, ul, ol, dl, dd, figure, h3, h4) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reviewBody h3 {
+  font-size: 17px;
+  font-weight: var(--weight-medium);
+}
+
+.reviewBody small {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+/* --- What it says without a game to show. --- */
 .reviewMessage {
   display: flex;
   flex-direction: column;
@@ -89,33 +119,42 @@
 }
 
 .reviewExample {
+  flex: none;
   margin: 0;
-  padding: 8px 12px;
-  border: 1px solid rgb(var(--text-primary-rgb) / 0.3);
-  border-radius: var(--radius-md);
   font-size: 15px;
   line-height: 1.4;
 }
 
-/* --- How far the analysis is: a row over the mistakes, a column alone. --- */
+/* --- How far the analysis is: a line at the foot, a column where there is nothing else yet. --- */
+.reviewFoot {
+  display: grid;
+  flex: none;
+  align-items: center;
+  min-height: 32px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.reviewFoot > p {
+  margin: 0;
+}
+
 .reviewWork {
   display: grid;
   grid-template-columns: auto minmax(60px, 1fr) auto;
   align-items: center;
   gap: 8px 16px;
-  font-size: 15px;
 }
 
 .reviewWork > p {
   margin: 0;
-  font-variant-numeric: tabular-nums;
 }
 
 .reviewMessage .reviewWork {
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   width: min(320px, 100%);
-  font-size: 18px;
 }
 
 .reviewBar {
@@ -133,56 +172,557 @@
   transform-origin: 0 50%;
 }
 
-.reviewWorkButtons {
+/* --- The whole game: what it came to on the left, every round on the right. --- */
+.reviewOverview {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 36px;
+  min-height: 0;
+}
+
+.reviewSummary {
   display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.reviewVerdict {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
 
-/* --- One mistake: what the player saw on the left, what they did and why it was one on the right. --- */
-.reviewMistake {
-  display: grid;
-  flex: 1 0 auto;
-  grid-template-rows: auto 1fr;
-  grid-template-columns: 1.15fr 1fr;
-  gap: 10px 20px;
+.reviewSays {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 20px;
+  line-height: 1.35;
+  text-wrap: balance;
 }
 
-.reviewMoment {
+.reviewSays > img {
+  flex: none;
+  width: 66px;
+  height: auto;
+}
+
+.reviewLost {
   display: flex;
   flex-wrap: wrap;
-  grid-column: 1 / -1;
   align-items: baseline;
-  gap: 2px 12px;
-  margin: 0;
-  font-size: 18px;
-  font-weight: 400;
-}
-
-/* From one mistake to another: quiet, under what is read. */
-.reviewSteps {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  margin-top: auto;
+  justify-content: space-between;
+  gap: 0 16px;
   font-size: 15px;
-  font-variant-numeric: tabular-nums;
 }
 
-.reviewSteps > .uiButton {
-  min-width: 120px;
+.reviewBody .reviewLost strong {
+  font-size: 28px;
+  font-weight: var(--weight-medium);
 }
 
-.reviewSteps > .uiButton[aria-disabled="true"] {
-  opacity: 0.4;
-  cursor: default;
+/* What was lost, in its two parts, with the ground between them. */
+.reviewSplit {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  height: 8px;
 }
 
-.reviewBoard {
+.reviewSplit > span {
+  min-width: 3px;
+  border-radius: 2px;
+}
+
+.reviewSplit > span:last-child {
+  border-radius: 2px 4px 4px 2px;
+}
+
+[data-part="bids"] {
+  --part: var(--review-bids);
+}
+
+[data-part="tiles"] {
+  --part: var(--review-tiles);
+}
+
+.reviewSplit > span,
+.reviewParts > div::before {
+  background: var(--part);
+}
+
+.reviewParts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  font-size: 15px;
+}
+
+.reviewParts > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.reviewParts > div::before {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  content: "";
+}
+
+.reviewParts dd {
+  font-weight: var(--weight-medium);
+}
+
+.reviewBody .reviewFacts {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.reviewWorst,
+.reviewHabits {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.reviewWorst > div {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.reviewWorst > div > div:last-child {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+
+.reviewWorst .uiButton {
+  margin-top: 8px;
+}
+
+.reviewWhen {
+  font-size: 17px;
+}
+
+.reviewWhy {
+  line-height: 1.55;
+}
+
+.reviewHabits > ul {
+  display: grid;
+  gap: 4px;
+}
+
+.reviewHabits li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+
+/* What was chosen, and what was better: two tiles or two numbers side by side. */
+.reviewSwap {
+  display: flex;
+  flex: none;
+  gap: 20px;
+}
+
+.reviewSwap figure {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 12px;
+}
+
+.reviewSwap figcaption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.reviewSwap .reviewTile {
+  --tile-scale: var(--review-swap);
+}
+
+.reviewBidNumber {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 2px solid rgb(var(--text-primary-rgb) / 0.4);
+  border-radius: 50%;
+  font-size: 26px;
+  font-weight: var(--weight-medium);
+}
+
+/* --- The rounds. --- */
+.reviewRounds {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.reviewRounds > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  margin-bottom: 6px;
+}
+
+.reviewRounds > header > div {
+  display: flex;
+  gap: 4px;
+}
+
+.reviewRounds > header button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.reviewRounds > header button[aria-pressed="true"] {
+  background: rgb(var(--text-primary-rgb) / 0.12);
+  color: var(--text-primary);
+}
+
+.reviewRounds > ol {
+  overflow-y: auto;
+}
+
+/* Where there is room the list scrolls, and has all of them. */
+.reviewRest {
+  display: none;
+}
+
+.reviewRow {
+  display: grid;
+  grid-template-columns: 56px 52px 64px 60px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0 10px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.reviewRow > :last-child {
+  text-align: start;
+}
+
+.reviewBody p.reviewRow {
+  padding-bottom: 4px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+p.reviewRow > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+button.reviewRow {
+  min-height: 48px;
+  border: 0;
+  border-top: 1px solid rgb(var(--text-primary-rgb) / 0.12);
+  background: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+button.reviewRow:hover {
+  background: rgb(var(--text-primary-rgb) / 0.07);
+}
+
+.reviewRow b {
+  font-weight: var(--weight-medium);
+}
+
+.reviewRowLost {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+button.reviewRow .reviewRowLost > b {
+  flex: none;
+  width: 2em;
+  text-align: end;
+}
+
+.reviewBody :is(button, [role="tab"], h3):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+/* --- One round: its eight choices in a row, and the one that is looked at under them. --- */
+.reviewRoundView {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reviewRoundHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.reviewRoundHead > .uiButton {
+  justify-self: start;
+}
+
+.reviewRoundHead p {
+  font-size: 15px;
+}
+
+.reviewRoundHead > nav {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.reviewRoundHead [aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.reviewArrow {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.reviewSteps {
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr);
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+}
+
+.reviewSteps > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 2px 10px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.reviewSteps > button:hover {
+  background: rgb(var(--text-primary-rgb) / 0.06);
+}
+
+.reviewSteps > button[aria-selected="true"] {
+  border-bottom-color: var(--primary);
+  background: rgb(var(--text-primary-rgb) / 0.1);
+}
+
+.reviewStepName {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.reviewStepTiles {
+  display: flex;
+  gap: 3px;
+}
+
+.reviewStepTiles .reviewTile {
+  --tile-scale: 0.3;
+}
+
+.reviewStepTiles [data-own] {
+  border-radius: 3px;
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.reviewSteps .reviewBidNumber {
+  width: 40px;
+  height: 40px;
+  font-size: 20px;
+}
+
+.reviewPanel {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 24px;
+}
+
+.reviewWords,
+.reviewShown {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.reviewJudged {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.reviewJudged > h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  font-size: 17px;
+  font-weight: var(--weight-medium);
+}
+
+.reviewJudged > h4 > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+}
+
+.reviewBody .reviewDeciding {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+/* --- What each bid would have brought. The bid made and the best one are coloured, the rest stand back. --- */
+.reviewChart {
+  display: grid;
+  gap: 8px;
+}
+
+.reviewChart > figcaption {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.reviewChart > ol {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+.reviewChart li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.reviewColumn {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 120px;
+  margin-block: 20px;
+}
+
+/* The line of no points at all runs through all eight. */
+.reviewColumn::after {
+  position: absolute;
+  top: var(--above);
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: rgb(var(--text-primary-rgb) / 0.35);
+  content: "";
+}
+
+.reviewColumn > span {
+  position: absolute;
+  bottom: calc(100% - var(--above));
+  left: 50%;
+  width: 22px;
+  border-radius: 4px 4px 0 0;
+  background: rgb(var(--text-primary-rgb) / 0.32);
+  transform: translateX(-50%);
+}
+
+.reviewColumn > span[data-below] {
+  top: var(--above);
+  bottom: auto;
+  border-radius: 0 0 4px 4px;
+}
+
+.reviewColumn b {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  transform: translateX(-50%);
+}
+
+.reviewColumn > [data-below] > b {
+  top: 100%;
+  bottom: auto;
+}
+
+.reviewChart li[data-mark] b {
+  font-size: 16px;
+  font-weight: var(--weight-medium);
+}
+
+.reviewBidOf {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 22px;
+  font-size: 16px;
+}
+
+/* --- The felt: the table as the player saw it. --- */
+.reviewBoard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-self: start;
+  width: 100%;
   min-width: 0;
   container-type: inline-size;
   padding: 14px 16px 16px;
@@ -191,42 +731,23 @@
   color: #ecf5f1;
 }
 
-.reviewBoard :where(p, ul, ol) {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.reviewMistake h4 {
+.reviewBoard h4 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
-  margin: 0;
+  color: #b5cfc5;
   font-size: 13px;
   font-weight: 400;
 }
 
-.reviewBoard h4 {
+.reviewBody .reviewBoard small {
   color: #b5cfc5;
 }
 
-.reviewBoard > * + h4 {
-  margin-top: 6px;
-}
-
-.reviewVerdict > h4 {
-  margin-bottom: -6px;
-}
-
 .reviewOwn {
-  font-size: 17px;
+  font-size: 16px;
   line-height: 1.35;
-}
-
-.reviewLed {
-  margin-block: 6px;
-  font-size: 15px;
 }
 
 .reviewAsked {
@@ -237,25 +758,6 @@
   font-size: 14px;
 }
 
-.reviewSeats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.reviewSeats > li {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-width: 0;
-  font-size: 14px;
-}
-
-.reviewSeats .reviewWho {
-  font-weight: 700;
-}
-
 .reviewWho {
   max-width: 100%;
   overflow: hidden;
@@ -264,70 +766,161 @@
 }
 
 .reviewTrick {
-  display: flex;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .reviewTrick > li {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 4px;
-  width: calc(80px * var(--review-table) + 8px);
+  gap: 8px;
   font-size: 13px;
+  line-height: 1.35;
+}
+
+.reviewTrick > li > span:last-child,
+.reviewTrick .reviewWho {
+  display: block;
+}
+
+.reviewTrick .reviewWho {
+  font-size: 14px;
+}
+
+.reviewPlayed {
+  position: relative;
+}
+
+.reviewTrick > [data-later] > .reviewPlayed {
+  opacity: 0.45;
+}
+
+.reviewPlayed > .reviewSign {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+}
+
+.reviewOrder {
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.reviewOrder > h4 {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.reviewOrder > ol {
+  display: grid;
+  gap: 4px;
+}
+
+.reviewOrder li {
+  display: grid;
+  grid-template-columns: minmax(0, 9em) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+}
+
+.reviewOrder [data-own] {
+  font-weight: var(--weight-medium);
 }
 
 /* All of the hand is in one row: with six or seven tiles each is as wide as the board leaves it. */
 .reviewHand {
-  --gap: 8px;
+  --gap: 10px;
   display: flex;
   gap: var(--gap);
-  padding-top: 6px;
 }
 
 .reviewHand > li {
-  position: relative;
-  border-radius: 8px;
-}
-
-.reviewHand > li[data-played] {
-  outline: 3px solid var(--review-played);
-}
-
-.reviewHand > li[data-best] {
-  outline: 3px solid var(--review-best);
-}
-
-/* The same tile, called by another number. */
-.reviewHand > li[data-played][data-best] {
-  outline-color: var(--review-played);
-  box-shadow: 0 0 0 6px var(--review-best);
-}
-
-.reviewMarks {
-  position: absolute;
-  top: -10px;
-  right: -8px;
   display: flex;
-  gap: 2px;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.reviewChoice {
+  display: grid;
+  justify-items: center;
+  font-size: 15px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.reviewChoice > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 20px;
+}
+
+.reviewChoice i {
+  min-width: 20px;
+  border-radius: var(--radius-pill);
+  background: #ecf5f1;
+  color: #0c3d2f;
+  font-size: 13px;
+  font-style: normal;
+  line-height: 20px;
+  text-align: center;
+}
+
+.reviewChoice b {
+  font-weight: 400;
+}
+
+.reviewChoice[data-chosen] b {
+  font-size: 18px;
+  font-weight: var(--weight-medium);
 }
 
 .reviewSign {
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: var(--review-best);
+  background: var(--sign);
   color: #06231a;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1;
 }
 
-.reviewSign[data-move="played"] {
-  background: var(--review-played);
+.reviewSign[data-grade="best"],
+.reviewChart li[data-mark="best"] {
+  --sign: var(--review-best);
+}
+
+.reviewSign[data-grade="good"] {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--review-best);
+  color: inherit;
+}
+
+.reviewChart li[data-mark="good"] {
+  --sign: rgb(var(--text-primary-rgb) / 0.6);
+}
+
+.reviewSign[data-grade="inaccurate"],
+.reviewChart li[data-mark="inaccurate"] {
+  --sign: var(--review-weak);
+}
+
+.reviewSign[data-grade="mistake"],
+.reviewChart li[data-mark="mistake"] {
+  --sign: var(--review-bad);
+}
+
+.reviewChart li[data-mark] .reviewColumn > span {
+  background: var(--sign);
 }
 
 /* A tile is drawn at its own size and made smaller; its engraving asks how large it is (tiles.css). */
@@ -342,11 +935,7 @@
 }
 
 .reviewHand .reviewTile {
-  --tile-scale: min(var(--review-hand), tan(atan2(calc((100cqw - 6 * var(--gap)) / var(--tiles)), 80px)));
-}
-
-.reviewMoves .reviewTile {
-  --tile-scale: var(--review-move);
+  --tile-scale: min(var(--review-hand), tan(atan2(calc((100cqw - 6 * var(--gap)) / 7), 80px)));
 }
 
 .reviewCalled {
@@ -360,7 +949,7 @@
   background: #ecf5f1;
   color: #0c3d2f;
   font-size: 14px;
-  line-height: 22px;
+  line-height: 20px;
   text-align: center;
   transform: translateX(-50%);
 }
@@ -374,69 +963,23 @@
   box-shadow: 0 0 22px #59c8ff;
 }
 
-.reviewVerdict {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
+/* Among words a tile lies on its side: its first number is read first. */
+.reviewInline {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 21px;
+  margin-inline: 2px;
+  vertical-align: -5px;
 }
 
-.reviewVerdict p {
-  margin: 0;
-}
-
-.reviewMoves {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.reviewMoves figure {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  margin: 0;
-  padding: 12px 8px;
-  border: 2px solid var(--review-best);
-  border-radius: var(--radius-lg);
-}
-
-.reviewMoves [data-move="played"] {
-  border-color: var(--review-played);
-}
-
-.reviewMoves figcaption {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
-}
-
-.reviewMoves figure > p {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  font-size: 13px;
-  line-height: 1.3;
-  text-align: center;
-}
-
-.reviewMoves strong {
-  font-size: 24px;
-  font-variant-numeric: tabular-nums;
-}
-
-.reviewWhy {
-  font-size: 17px;
-  line-height: 1.45;
-}
-
-.reviewNote {
-  color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.4;
+.reviewInline > .dominoTile {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  box-shadow: none;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  zoom: 0.26;
 }
 
 /* --- A phone, upright or on its side: the whole screen. --- */
@@ -451,20 +994,52 @@
   }
 
   .modalScale .reviewDialog {
-    --review-table: 0.6;
-    --review-hand: 0.775;
-    --review-move: 0.6;
-
     width: 100%;
     max-width: none;
     height: 100%;
-    padding: 10px 12px 12px;
+    padding: 10px 14px 8px;
     border: 0;
     border-radius: 0;
   }
 
   .reviewMessage > img {
     width: min(168px, 34dvh);
+  }
+
+  /* The whole of it scrolls as one: no list has a scroll of its own. */
+  .reviewOverview {
+    flex: none;
+  }
+
+  .reviewSummary,
+  .reviewRounds > ol {
+    overflow: visible;
+  }
+
+  /* The row of a round names the tricks and how they went; the tiles of one are under it. */
+  .reviewSteps {
+    gap: 0;
+  }
+
+  .reviewSteps > button {
+    min-height: 52px;
+    padding-block: 6px;
+  }
+
+  .reviewStepName {
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .reviewStepTiles,
+  .reviewStepLoss,
+  .reviewSteps .reviewBidNumber {
+    display: none;
+  }
+
+  /* How it was found is told where there is room for it. */
+  .reviewFoot:has(> p) {
+    display: none;
   }
 }
 
@@ -473,91 +1048,102 @@
     gap: 10px;
   }
 
-  .reviewWork {
+  .reviewRounds [data-rest] {
+    display: none;
+  }
+
+  .reviewRest {
+    display: inline-flex;
+    align-self: start;
+  }
+
+  .reviewOverview {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .reviewSays {
+    font-size: 18px;
+  }
+
+  .reviewSays > img {
+    width: 68px;
+  }
+
+  .reviewRow {
+    grid-template-columns: 46px 40px 56px 46px minmax(0, 1fr);
+    gap: 4px;
+    padding-inline: 0;
+  }
+
+  .reviewFoot .reviewWork {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .reviewWork > .reviewBar {
+  .reviewFoot .reviewBar {
     grid-row: 2;
     grid-column: 1 / -1;
   }
 
-  .reviewMessage .reviewBar {
-    grid-row: auto;
+  .reviewRoundHead {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    text-align: start;
   }
 
-  .reviewMistake {
-    flex-grow: 0;
-    grid-template-rows: none;
+  .reviewRoundHead > div {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .reviewPanel {
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-  }
-
-  .reviewMoment {
-    font-size: 16px;
-  }
-
-  .reviewOwn,
-  .reviewWhy {
-    font-size: 16px;
-  }
-
-  /* What is left out here is only said once more, or is how it was found. */
-  .reviewNote {
-    display: none;
-  }
-
-  .reviewSteps {
-    justify-content: space-between;
-  }
-
-  .reviewBoard > * + h4 {
-    margin-top: 0;
+    align-content: start;
+    gap: 16px;
   }
 
   .reviewBoard {
-    gap: 8px;
-    padding: 10px 12px 14px;
+    align-self: stretch;
+    padding: 12px;
   }
 
-  /* The tile beside its words, not under them: the whole of a mistake is then on the screen at once. */
-  .reviewMoves figure {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-content: center;
-    gap: 2px 10px;
-    padding: 8px 8px 8px 10px;
+  .reviewHand {
+    --gap: 6px;
   }
 
-  .reviewMoves .reviewTile {
-    grid-row: 1 / 3;
-    grid-column: 1;
+  .reviewTrick > li {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    align-content: start;
+    gap: 10px;
+    text-align: center;
   }
 
-  .reviewMoves figcaption {
-    flex-wrap: wrap;
-    align-self: end;
-    grid-column: 2;
-    gap: 4px 6px;
-    font-size: 14px;
-  }
-
-  .reviewMoves figure > p {
-    align-self: start;
-    justify-items: start;
-    grid-column: 2;
-    text-align: start;
+  .reviewTrick > li > span:last-child {
+    width: 100%;
   }
 }
 
 @media (max-width: 360px) {
   .modalScale .reviewDialog {
     --review-table: 0.5;
-    --review-move: 0.5;
+    --review-swap: 0.5;
   }
 
-  .reviewMoves strong {
-    font-size: 20px;
+  .reviewWorst > div {
+    gap: 14px;
+  }
+
+  .reviewSwap {
+    gap: 12px;
+  }
+
+  .reviewRow {
+    grid-template-columns: 40px 34px 48px 42px minmax(0, 1fr);
+  }
+
+  .reviewRowLost {
+    gap: 6px;
   }
 }
 

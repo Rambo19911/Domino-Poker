@@ -53,7 +53,7 @@ export function useReviewRun(review: MatchReview): UseReviewRun {
 
 const isPhone = (): boolean => window.matchMedia(PHONE).matches;
 
-const finishedProgress = (findings: Findings | null): ReviewProgress | null => findings && { state: "finished", findings, isUsable: true, done: 0, total: 0 };
+const finishedProgress = (findings: Findings | null): ReviewProgress | null => findings && { state: "finished", findings, isUsable: true, found: 0, done: 0, total: 0 };
 
 /** Pauses what runs on a page that nobody has seen for a while, and goes on once it is seen. What the player paused stays paused. */
 function usePauseUnseen(isRunning: boolean, run: { readonly current: ReviewRun | null }): void {

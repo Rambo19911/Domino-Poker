@@ -245,7 +245,7 @@ describe("the store today", () => {
       "One tip each round. Domino Poker only. The table sees when you use one.",
       "Two tips each round. Domino Poker only. The table sees when you use one.",
       "Three tips each round. Domino Poker only. The table sees when you use one.",
-      "After a game, see your three biggest mistakes.",
+      "After each of your games: how many points you lost, and where. Every bid and every tile is judged, with the better choice and why.",
       "Your bids, your win rate week by week, and your results against every bot."
     ]);
     expect(offer()).toEqual({ lines: ["Buy Match Analyst first"], buttons: ["Locked (off)"] });

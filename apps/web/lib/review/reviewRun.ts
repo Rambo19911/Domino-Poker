@@ -28,7 +28,8 @@ export interface ReviewProgress {
   readonly findings: Findings;
   /** Every choice has had its first look at least: there is a verdict to show, though it may still change a little. */
   readonly isUsable: boolean;
-  /** Choices looked at deeply, of all there are. */
+  /** Choices looked at at all, and those looked at deeply, of all there are. */
+  readonly found: number;
   readonly done: number;
   readonly total: number;
 }
@@ -152,6 +153,7 @@ export function startReview(review: MatchReview, onProgress: (progress: ReviewPr
       state: to,
       findings: { bids: [...bids.values()].sort((one, other) => one.round - other.round), moves: [...moves.values()].sort((one, other) => one.index - other.index) },
       isUsable: found.length === choices.length,
+      found: found.length,
       done: found.filter(({ depth }) => depth === "deep").length,
       total: choices.length
     });

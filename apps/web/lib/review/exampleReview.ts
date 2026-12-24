@@ -1,11 +1,10 @@
 import { matchReviewSchema, type MatchReview } from "@domino-poker/shared";
 
 import { unpackReview, type PackedReview } from "./packedReview";
-import type { ReviewedMove } from "./reviewedMove";
 
 /**
- * A finished game with one mistake of each kind, and what the analysis found in it: shown to who has
- * not bought the analysis, with nothing computed. A test goes over the game again and compares.
+ * A finished game with a bid that lost points, a trick that lost many, and rounds played well: shown to who
+ * has not bought the analysis. What was found in it is in `exampleFindings.ts`.
  */
 export const EXAMPLE_GAME: PackedReview = {
   matchId: "example",
@@ -21,11 +20,5 @@ export const EXAMPLE_GAME: PackedReview = {
     { lead: 2, bids: "3200", hand: "23240611121314", plays: "333 16 23 03 565 12 05 45 11 00 44 46 01 34 66 13 244 04 26 22 14 15 35 25 020 36 55 06" }
   ]
 };
-
-export const EXAMPLE_WORST: readonly ReviewedMove[] = [
-  { index: 28, played: { tile: { side1: 0, side2: 0 } }, best: { tile: { side1: 0, side2: 1 } }, before: 0.192, after: 0.477, mistake: "trump" },
-  { index: 24, played: { tile: { side1: 0, side2: 6 }, declaredNumber: 6 }, best: { tile: { side1: 2, side2: 2 } }, before: 0.528, after: 0.803, mistake: "lead" },
-  { index: 46, played: { tile: { side1: 2, side2: 4 }, declaredNumber: 4 }, best: { tile: { side1: 0, side2: 6 }, declaredNumber: 0 }, before: 0.342, after: 0.789, mistake: "plain" }
-];
 
 export const exampleReview = (): MatchReview => matchReviewSchema.parse(unpackReview(EXAMPLE_GAME));
