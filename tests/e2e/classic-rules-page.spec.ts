@@ -58,9 +58,9 @@ test.describe("with Classic Domino on", () => {
     await menu.locator('a[hreflang="uk"]').click();
     await expect(page).toHaveURL(/\/uk\/classic-domino-rules$/u);
     expect(await page.locator("html").getAttribute("lang")).toBe("uk");
-    // Ukrainian has no page of the site's section: with the Weekly Cup's page beside it
-    // the two lead to each other, and alone the page has no navigation.
-    await expect(page.locator(".publicNav a")).toHaveCount(CUP_RUN ? 2 : 0);
+    // Ukrainian has no page of the site's section: the Daily Pyramid's page is beside this
+    // one, and the Weekly Cup's in a build with the cup.
+    await expect(page.locator(".publicNav a")).toHaveCount(CUP_RUN ? 3 : 2);
   });
 
   for (const viewport of [

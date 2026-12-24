@@ -64,16 +64,16 @@ test.describe("with the Weekly Cup on", () => {
     await menu.locator('a[hreflang="uk"]').click();
     await expect(page).toHaveURL(/\/uk\/weekly-cup$/u);
     expect(await page.locator("html").getAttribute("lang")).toBe("uk");
-    // Ukrainian has no page of the site's section: with Classic Domino's rules beside it
-    // the two lead to each other, and alone the page has no navigation.
-    await expect(page.locator(".publicNav a")).toHaveText(CLASSIC_RUN ? [/Classic Domino/u, "Виклик тижня"] : []);
+    // Ukrainian has no page of the site's section: the Daily Pyramid's page is beside this
+    // one, and Classic Domino's rules in a build with Classic.
+    await expect(page.locator(".publicNav a")).toHaveText(["Daily Pyramid", ...(CLASSIC_RUN ? [/Classic Domino/u] : []), "Виклик тижня"]);
   });
 
   test("the site's navigation names every page of this build, the tournament's last, and marks the page one is on", async ({ page }) => {
     await page.goto("/en/weekly-cup");
     const links = page.locator(".publicNav a");
     await expect(links).toHaveCount(PUBLIC_PAGES.length);
-    expect(PUBLIC_PAGES).toHaveLength(CLASSIC_RUN ? 7 : 6);
+    expect(PUBLIC_PAGES).toHaveLength(CLASSIC_RUN ? 8 : 7);
     await expect(links.last()).toHaveText("Weekly Challenge");
     await expect(page.locator('.publicNav a[aria-current="page"]')).toHaveText(["Weekly Challenge"]);
     await page.goto("/lv");

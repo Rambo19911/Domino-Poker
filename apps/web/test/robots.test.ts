@@ -126,7 +126,7 @@ describe("robots.txt", () => {
   });
 
   it("the Weekly Cup's page is a public page in every language, though the server's weekly tasks are a technical route", () => {
-    expect(PUBLIC_PATHS).toHaveLength(1 + 10 + 21 + 21);
+    expect(PUBLIC_PATHS).toHaveLength(1 + 10 + 21 + 21 + 21);
     expect(PUBLIC_PATHS).toContain("/lv/weekly-cup");
     expect(RENDERING_PATHS).toContain("/images/weekly-cup-open-graph.jpg");
     for (const path of PUBLIC_PATHS.filter((address) => address.endsWith("/weekly-cup"))) {

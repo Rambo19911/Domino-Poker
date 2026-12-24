@@ -17,6 +17,7 @@ describe("the lobby's links to the public pages, in a build with the Weekly Cup"
       { href: "/en/how-to-play", text: "How to play", lang: "en" },
       { href: "/en/strategy", text: "Strategy", lang: "en" },
       { href: "/en/about", text: "About", lang: "en" },
+      { href: "/en/daily-pyramid", text: "Daily Pyramid", lang: "en" },
       { href: "/en/weekly-cup", text: "Weekly Challenge", lang: "en" }
     ]);
     expect(lobbyPublicLinks("lv").at(-1)).toEqual({ href: "/lv/weekly-cup", text: "Nedēļas izaicinājums", lang: "lv" });

@@ -11,13 +11,14 @@ vi.hoisted(() => {
 import { lobbyPublicLinks } from "./lobbyPublicLinks";
 
 describe("the lobby's links to the public pages, in a build with Classic Domino and the Weekly Cup", () => {
-  it("are seven: the five about Domino Poker, Classic Domino's rules, then the tournament", () => {
+  it("are eight: the five about Domino Poker, the Daily Pyramid, Classic Domino's rules, then the tournament", () => {
     expect(lobbyPublicLinks("lv")).toEqual([
       { href: "/lv", text: "Pārskats", lang: "lv" },
       { href: "/lv/rules", text: "Noteikumi", lang: "lv" },
       { href: "/lv/how-to-play", text: "Kā spēlēt", lang: "lv" },
       { href: "/lv/strategy", text: "Stratēģija", lang: "lv" },
       { href: "/lv/about", text: "Par spēli", lang: "lv" },
+      { href: "/lv/daily-pyramid", text: "Daily Pyramid", lang: "lv" },
       { href: "/lv/classic-domino-rules", text: "Classic Domino noteikumi", lang: "lv" },
       { href: "/lv/weekly-cup", text: "Nedēļas izaicinājums", lang: "lv" }
     ]);
@@ -27,6 +28,7 @@ describe("the lobby's links to the public pages, in a build with Classic Domino 
       "/en/how-to-play",
       "/en/strategy",
       "/en/about",
+      "/en/daily-pyramid",
       "/en/classic-domino-rules",
       "/en/weekly-cup"
     ]);

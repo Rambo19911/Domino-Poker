@@ -45,8 +45,9 @@ describe("lapas strukturētie dati", () => {
   it("saista lapu ar spēles entītiju", () => {
     // Bez šīs saites `WebPage` mezgls tikai atkārtotu `<title>`, meta aprakstu un
     // canonical, kas HTML jau ir. Saite ir tā, kas padara vietnes grafu saskanīgu.
+    // The Daily Pyramid's page names no entity: the site describes none for it.
     for (const doc of PUBLIC_DOCUMENTS) {
-      expect(publicPageStructuredData(doc).about).toEqual({ "@id": GAME_ENTITY_ID });
+      expect(publicPageStructuredData(doc).about, doc.path).toEqual(doc.page === "dailyPyramid" ? undefined : { "@id": GAME_ENTITY_ID });
     }
   });
 
@@ -72,7 +73,7 @@ describe("lapas strukturētie dati", () => {
   it("satur tikai paredzētos laukus", () => {
     for (const doc of PUBLIC_DOCUMENTS) {
       expect(Object.keys(publicPageStructuredData(doc)).sort()).toEqual(
-        ["@context", "@id", "@type", "about", "description", "inLanguage", "name", "url"].sort()
+        ["@context", "@id", "@type", ...(doc.page === "dailyPyramid" ? [] : ["about"]), "description", "inLanguage", "name", "url"].sort()
       );
     }
   });

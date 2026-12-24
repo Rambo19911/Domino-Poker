@@ -45,7 +45,7 @@ function jpegSize(bytes: Buffer): { width: number; height: number } {
 
 describe("kopīgošanas attēli", () => {
   it("the site declares the game's own image, and one for each game beside it", () => {
-    expect(Object.keys(SHARING_IMAGES)).toEqual(["poker", "classic", "cup"]);
+    expect(Object.keys(SHARING_IMAGES)).toEqual(["poker", "classic", "cup", "pyramid"]);
     expect(new Set(IMAGES.map(([, image]) => image.path)).size).toBe(IMAGES.length);
   });
 
@@ -104,7 +104,7 @@ describe("publisko lapu og:image", () => {
   });
 
   it("a page about Domino Poker shares the game's image, described in the page's language", () => {
-    const section = EVERY_DOCUMENT.filter((doc) => doc.page !== "classicRules" && doc.page !== "weeklyCup");
+    const section = EVERY_DOCUMENT.filter((doc) => doc.page !== "classicRules" && doc.page !== "weeklyCup" && doc.page !== "dailyPyramid");
     expect(section).toHaveLength(10);
     for (const doc of section) {
       expect(doc.image.path).toBe(SHARING_IMAGES.poker.path);
@@ -134,6 +134,16 @@ describe("publisko lapu og:image", () => {
       expect(doc.image.alt, doc.locale).toContain("Weekly Cup");
       // The picture has no table in it and no other game's emblem.
       expect(doc.image.alt, doc.locale).not.toContain("Classic Domino");
+    }
+    expect(new Set(pages.map((doc) => doc.image.alt)).size).toBe(pages.length);
+  });
+
+  it("the Daily Pyramid's page shares its table and emblem, described in each of its languages in that language's own words", () => {
+    const pages = EVERY_DOCUMENT.filter((doc) => doc.page === "dailyPyramid");
+    expect(pages).toHaveLength(21);
+    for (const doc of pages) {
+      expect(doc.image.path, doc.locale).toBe("/images/daily-pyramid-open-graph.jpg");
+      expect(doc.image.alt, doc.locale).toContain("Daily Pyramid");
     }
     expect(new Set(pages.map((doc) => doc.image.alt)).size).toBe(pages.length);
   });

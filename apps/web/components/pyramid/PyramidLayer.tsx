@@ -21,6 +21,7 @@ import { Button } from "../ui/Button";
 import { PresenceContext } from "../usePresence";
 import { WheelDock } from "../WheelDock";
 import { BestOfDay, PYRAMID_NAME } from "./PyramidPanel";
+import { usePyramidRules } from "./PyramidRulesDialog";
 
 /** What can be played from the layer. A button without its action can not be pressed. */
 export interface PyramidActions {
@@ -49,6 +50,7 @@ export function PyramidLayer({ locale, viewer, own, day: today, origin, onClose,
   const layer = useMemo(() => cupTexts(locale), [locale]);
   const section = useRef<HTMLElement | null>(null);
   const reserve = useTopBarReserve();
+  const [openRules, rules] = usePyramidRules(locale);
 
   // Focus moves into the layer as it opens, to the way back.
   useEffect(() => section.current?.querySelector<HTMLElement>(".cupDock")?.focus({ preventScroll: true }), []);
@@ -56,29 +58,32 @@ export function PyramidLayer({ locale, viewer, own, day: today, origin, onClose,
 
   const style = { ...layerOrigin(origin), ...(reserve === null ? {} : { "--cup-top-reserve": `${reserve}px` }) } as CSSProperties;
   return (
-    <section ref={section} className="cupArena pyramidLayer" data-state={presence} style={style} aria-labelledby="pyramid-layer-title" inert={presence === "closing"}>
-      <WheelDock label={layer("backToLobby")} caption={layer("lobby")} onClick={onClose} />
+    <>
+      <section ref={section} className="cupArena pyramidLayer" data-state={presence} style={style} aria-labelledby="pyramid-layer-title" inert={presence === "closing"}>
+        <WheelDock label={layer("backToLobby")} caption={layer("lobby")} onClick={onClose} />
 
-      <div className="cupStage">
-        <div className="cupPanel">
-          <header className="cupHead bossHead">
-            <img src={PYRAMID_EMBLEM_SRC} alt="" width={881} height={881} draggable={false} />
-            <h2 id="pyramid-layer-title">{PYRAMID_NAME}</h2>
-            <Button className="pyrHow" variant="text" disabled>
-              {t("howToPlay")}
-            </Button>
-          </header>
+        <div className="cupStage">
+          <div className="cupPanel">
+            <header className="cupHead bossHead">
+              <img src={PYRAMID_EMBLEM_SRC} alt="" width={881} height={881} draggable={false} />
+              <h2 id="pyramid-layer-title">{PYRAMID_NAME}</h2>
+              <Button className="pyrHow" variant="text" onClick={openRules}>
+                {t("howToPlay")}
+              </Button>
+            </header>
 
-          <div className="cupBody bossBody">
-            <div className="pyrPage">
-              <Today today={today} viewer={viewer} locale={locale} t={t} onPlay={onPlay} />
-              <Practice t={t} onPractice={onPractice} />
-              <Best today={today} viewer={viewer} own={own} t={t} />
+            <div className="cupBody bossBody">
+              <div className="pyrPage">
+                <Today today={today} viewer={viewer} locale={locale} t={t} onPlay={onPlay} />
+                <Practice t={t} onPractice={onPractice} />
+                <Best today={today} viewer={viewer} own={own} t={t} />
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+      {rules}
+    </>
   );
 }
 

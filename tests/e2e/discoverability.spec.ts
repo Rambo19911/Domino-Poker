@@ -116,9 +116,8 @@ test.describe("publiskās lapas bez JavaScript", () => {
     await expect(about).toBeVisible();
     expect((await about.innerText()).trim().length, "tilta bloks ir tukšs").toBeGreaterThan(20);
 
-    // Tieši šīs būves publisko lapu saites tajā pašā valodā (piecas; sešas ar Classic
-    // Domino) — kopu vienādība, nevis skaits: dublētas derīgi izskatošās adreses citādi
-    // izietu cauri.
+    // Tieši šīs būves publisko lapu saites tajā pašā valodā — kopu
+    // vienādība, nevis skaits: dublētas derīgi izskatošās adreses citādi izietu cauri.
     const hrefs = await about.locator("a[href]").evaluateAll((nodes) =>
       nodes.map((node) => node.getAttribute("href") ?? "")
     );

@@ -155,6 +155,11 @@ describe("the end of the moves", () => {
     expect(button("Undo").disabled).toBe(true);
     expect(figure("parks")).toBe(String(par));
   });
+
+  it("does not open the rules any more when all is cleared, because the end's window comes on its own", () => {
+    render(<Table initial={{ ...start, moves: TO_THE_END }} />);
+    expect(button("How to play").disabled).toBe(true);
+  });
 });
 
 describe("the keyboard", () => {
@@ -372,5 +377,11 @@ describe("on an upright phone", () => {
     render(<Table onHelp={onHelp} onLeave={onLeave} />);
     press("How to play", "Exit");
     expect([onHelp.mock.calls.length, onLeave.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  it("does not open the rules any more when all is cleared", () => {
+    phone();
+    render(<Table initial={{ ...start, moves: TO_THE_END }} />);
+    expect(button("How to play").disabled).toBe(true);
   });
 });

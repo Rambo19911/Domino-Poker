@@ -26,48 +26,50 @@ describe("a public page's navigation", () => {
         { href: "/en/rules", label: "Rules", current: false },
         { href: "/en/how-to-play", label: "How to play", current: false },
         { href: "/en/strategy", label: "Strategy", current: true },
-        { href: "/en/about", label: "About", current: false }
+        { href: "/en/about", label: "About", current: false },
+        { href: "/en/daily-pyramid", label: "Daily Pyramid", current: false }
       ]
     });
-    expect(shellNav(doc("lv", "home"))?.items.map((item) => item.href)).toEqual(["/lv", "/lv/rules", "/lv/how-to-play", "/lv/strategy", "/lv/about"]);
+    expect(shellNav(doc("lv", "home"))?.items.map((item) => item.href)).toEqual(["/lv", "/lv/rules", "/lv/how-to-play", "/lv/strategy", "/lv/about", "/lv/daily-pyramid"]);
     expect(shellNav(doc("lv", "home"))?.label).toBe("Domino Poker informācija");
   });
 
   it("gains Classic Domino's rules page in a build that has it", () => {
     const nav = shellNav(doc("lv", "about", WITH_CLASSIC), WITH_CLASSIC);
     expect(nav?.items.at(-1)).toEqual({ href: "/lv/classic-domino-rules", label: "Classic Domino noteikumi", current: false });
-    expect(nav?.items).toHaveLength(6);
+    expect(nav?.items).toHaveLength(7);
     expect(nav?.items.filter((item) => item.current).map((item) => item.href)).toEqual(["/lv/about"]);
   });
 
   it("is not there for a page that is the only one written in its language", () => {
     for (const { code } of locales.filter((entry) => entry.code !== "en" && entry.code !== "lv")) {
-      expect(shellNav(doc(code, "classicRules", WITH_CLASSIC), WITH_CLASSIC), code).toBeNull();
+      expect(shellNav(doc(code, "dailyPyramid")), code).toBeNull();
     }
   });
 
-  it("leads, in a language the site's section is not written in, from each page of that language to the other, each named as it is headed", () => {
+  it("leads, in a language the site's section is not written in, from each page of that language to the others, each named as it is headed", () => {
     for (const { code } of locales.filter((entry) => entry.code !== "en" && entry.code !== "lv")) {
       const rules = doc(code, "classicRules", WITH_BOTH);
       const cup = doc(code, "weeklyCup", WITH_BOTH);
       expect(shellNav(cup, WITH_BOTH), code).toEqual({
         label: "Domino Poker",
         items: [
+          { href: `/${code}/daily-pyramid`, label: "Daily Pyramid", current: false },
           { href: `/${code}/classic-domino-rules`, label: rules.heading, current: false },
           { href: `/${code}/weekly-cup`, label: cup.heading, current: true }
         ]
       });
-      expect(shellNav(rules, WITH_BOTH)?.items.map((item) => item.current), code).toEqual([true, false]);
+      expect(shellNav(rules, WITH_BOTH)?.items.map((item) => item.current), code).toEqual([false, true, false]);
     }
-    expect(shellNav(doc("de", "weeklyCup", WITH_BOTH), WITH_BOTH)?.items.map((item) => item.label)).toEqual(["Regeln von Classic Domino", "Wochen-Challenge"]);
+    expect(shellNav(doc("de", "weeklyCup", WITH_BOTH), WITH_BOTH)?.items.map((item) => item.label)).toEqual(["Daily Pyramid", "Regeln von Classic Domino", "Wochen-Challenge"]);
   });
 
-  it("names, in the site's two languages, all seven pages of a build with both, the two about the games as they are headed", () => {
+  it("names, in the site's two languages, all eight pages of a build with both, the three about the games as they are headed", () => {
     for (const code of ["en", "lv"] as const) {
       const nav = shellNav(doc(code, "home", WITH_BOTH), WITH_BOTH);
       expect(nav?.items.map((item) => item.href), code).toEqual(WITH_BOTH.filter((other) => other.locale === code).map((other) => other.path));
-      expect(nav?.items).toHaveLength(7);
-      expect(nav?.items.slice(-2).map((item) => item.label), code).toEqual([doc(code, "classicRules", WITH_BOTH).heading, doc(code, "weeklyCup", WITH_BOTH).heading]);
+      expect(nav?.items).toHaveLength(8);
+      expect(nav?.items.slice(-3).map((item) => item.label), code).toEqual((["dailyPyramid", "classicRules", "weeklyCup"] as const).map((page) => doc(code, page, WITH_BOTH).heading));
     }
   });
 });

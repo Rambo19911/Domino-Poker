@@ -17,6 +17,7 @@ describe("the lobby's links to the public pages, in a build with Classic Domino"
       { href: "/en/how-to-play", text: "How to play", lang: "en" },
       { href: "/en/strategy", text: "Strategy", lang: "en" },
       { href: "/en/about", text: "About", lang: "en" },
+      { href: "/en/daily-pyramid", text: "Daily Pyramid", lang: "en" },
       { href: "/en/classic-domino-rules", text: "Classic Domino rules", lang: "en" }
     ]);
     expect(lobbyPublicLinks("lv").at(-1)).toEqual({ href: "/lv/classic-domino-rules", text: "Classic Domino noteikumi", lang: "lv" });
@@ -31,6 +32,7 @@ describe("the lobby's links to the public pages, in a build with Classic Domino"
       "/en/how-to-play",
       "/en/strategy",
       "/en/about",
+      "/en/daily-pyramid",
       "/en/classic-domino-rules"
     ]);
   });

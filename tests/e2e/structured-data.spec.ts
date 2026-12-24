@@ -113,14 +113,16 @@ test.describe("strukturētie dati piegādātajā HTML", () => {
 
   test("bloku skaits katrā maršrutā ir tieši gaidītais", async ({ request, page }) => {
     // Sākumlapās ir divi (lapa + spēles entītija), pārējās publiskajās viens, spēles
-    // čaulā `/` neviens. Dublēts bloks sašķeltu entītiju un paliktu citādi nepamanīts.
+    // čaulā `/` viens (vietnes nosaukums, `WebSite`). Dublēts bloks sašķeltu entītiju un paliktu citādi nepamanīts.
     for (const path of PUBLIC_PATHS) {
       const expected = HOME_PATHS.includes(path) ? 2 : 1;
       expect((await delivered(request, page, path)).raw, `${path} bloku skaits`).toHaveLength(
         expected
       );
     }
-    expect((await delivered(request, page, GAME_PATH)).raw, "/ bloku skaits").toHaveLength(0);
+    const game = parseBlocks(GAME_PATH, await delivered(request, page, GAME_PATH));
+    expect(game, "/ bloku skaits").toHaveLength(1);
+    expect(nodesOfType(game, "WebSite"), "/ WebSite").toHaveLength(1);
   });
 
   test("katrai publiskajai lapai ir tieši viens WebPage ar pareizajiem laukiem", async ({
@@ -138,10 +140,10 @@ test.describe("strukturētie dati piegādātajā HTML", () => {
       expect(node["name"]).toBe(doc.title);
       expect(node["description"]).toBe(doc.description);
       expect(node["inLanguage"]).toBe(doc.locale);
-      // A page of the section is about the game entity the home page describes. Classic
-      // Domino's rules page and the Weekly Cup's page name no entity: the site describes
-      // none for them.
-      const aboutGame = doc.page !== "classicRules" && doc.page !== "weeklyCup";
+      // A page of the section is about the game entity the home page describes. The pages
+      // about the Daily Pyramid, Classic Domino's rules and the Weekly Cup name no entity:
+      // the site describes none for them.
+      const aboutGame = doc.page !== "dailyPyramid" && doc.page !== "classicRules" && doc.page !== "weeklyCup";
       expect(doc.subject, `${doc.path} subject`).toBe(aboutGame ? GAME_ENTITY_ID : undefined);
       expect(node["about"]).toEqual(aboutGame ? { "@id": GAME_ENTITY_ID } : undefined);
 
@@ -272,7 +274,7 @@ test.describe("strukturētie dati piegādātajā HTML", () => {
       return [];
     };
 
-    // Tikai publiskās lapas: `/` apzināti neizdod nevienu bloku, tāpēc tur nav ko pārbaudīt.
+    // Tikai publiskās lapas: `/` vienīgo bloku pārbauda `siteStructuredData` vienībtests.
     for (const path of PUBLIC_PATHS) {
       const urls = collect(parseBlocks(path, await delivered(request, page, path)));
       expect(urls.length, `${path} adrešu skaits`).toBeGreaterThan(0);

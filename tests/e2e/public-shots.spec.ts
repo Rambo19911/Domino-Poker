@@ -1,11 +1,12 @@
-import { seasonAt } from "@domino-poker/shared";
+import { dayDeal } from "@domino-poker/core/pyramid";
+import { seasonAt, type PyramidDay } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 
 import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { CLASSIC_RUN } from "./classic-run";
-import { CUP_RUN, mockCup, PLAYER, STATES } from "./cup-mocks";
+import { CUP_RUN, mockCup, PLAYER, STATES, WEDNESDAY } from "./cup-mocks";
 import { serverPort } from "./ports";
 import { openRoomTable } from "./room-table";
 
@@ -34,7 +35,7 @@ test.skip(!CUP_RUN || !CLASSIC_RUN, "the public pictures show a lobby with the c
 const LOBBY = { width: 1440, height: 971 } as const;
 const BIDDING = { width: 1440, height: 791 } as const;
 const TRICK = { width: 1440, height: 757 } as const;
-/** The Store and a table with gifts. */
+/** The Store, a table with gifts and the Daily Pyramid's. */
 const WIDE = { width: 1440, height: 810 } as const;
 /** The Boss Arena in the same shape, so high that its tickets are seen whole. */
 const ARENA = { width: 1760, height: 990 } as const;
@@ -154,6 +155,54 @@ test("Classic Domino: a table against bots, some tiles down", async ({ page }) =
   await settle(page);
   await page.screenshot({ path: `${dir}/classic-table-share.png` });
 });
+
+/** The best of the day, by invented names: how often each parked a tile, and the seconds it took. */
+const BEST = [
+  ["Ozols", 4, 131],
+  ["Kestrel", 4, 178],
+  ["Lina", 4, 246],
+  ["Marcin", 5, 122],
+  ["Sofia R", 5, 203],
+  ["Tuisku", 5, 307],
+  ["Bram", 6, 158],
+  ["Ilze", 6, 290],
+  ["Viktor", 7, 199],
+  ["Nadia", 8, 311]
+] as const;
+
+/** A day's pyramid that the player has just opened. */
+function pyramidDay(best: typeof BEST | readonly []): PyramidDay {
+  const { deal, par } = dayDeal("day-a");
+  return {
+    day: new Date(WEDNESDAY).toISOString().slice(0, 10).replaceAll("-", ""),
+    par,
+    pockets: 2,
+    serverNow: WEDNESDAY,
+    endsAt: new Date(WEDNESDAY).setUTCHours(24, 0, 0, 0),
+    deal: deal.map(({ side1, side2 }) => `${side1}-${side2}`).join(" "),
+    run: { status: "open", startedAt: WEDNESDAY },
+    top: best.map(([username, parks, seconds], nth) => ({ place: nth + 1, publicKey: keyOf(username), username, avatar: `avatar-${String(nth + 4).padStart(2, "0")}`, parks, timeMs: seconds * 1000 })),
+    me: null
+  };
+}
+
+for (const { name, size, best } of [
+  { name: "pyramid-table", size: WIDE, best: BEST },
+  // Without the list: the sharing image has the emblem in its place.
+  { name: "pyramid-table-share", size: SHARE, best: [] }
+] as const) {
+  test(`the Daily Pyramid: its table before the first move (${name})`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await mockCup(page, STATES.notRegistered);
+    const day = pyramidDay(best);
+    await serve(page, answers({ "/daily/pyramid": day, "/daily/pyramid/open": day }));
+    await page.goto("/#daily-pyramid");
+    await page.locator(".pyrPlay:enabled").click();
+    await expect(page.locator(".classicScreen .pyrPocket")).toHaveCount(2);
+    await settle(page);
+    await page.screenshot({ path: `${dir}/${name}.png` });
+  });
+}
 
 test("the Weekly Cup: its lobby as a guest finds it", async ({ page }) => {
   // Two columns wide: the sharing image has the cup's emblem beside them (`CUP_ARENA` in the script).

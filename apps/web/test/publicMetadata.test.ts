@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { generateMetadata as aboutMetadata } from "../app/(public)/[locale]/about/page";
 import { generateMetadata as classicRulesMetadata } from "../app/(public)/[locale]/classic-domino-rules/page";
+import { generateMetadata as dailyPyramidMetadata } from "../app/(public)/[locale]/daily-pyramid/page";
 import { generateMetadata as howToPlayMetadata } from "../app/(public)/[locale]/how-to-play/page";
 import { generateMetadata as homeMetadata } from "../app/(public)/[locale]/page";
 import { generateMetadata as rulesMetadata } from "../app/(public)/[locale]/rules/page";
 import { generateMetadata as strategyMetadata } from "../app/(public)/[locale]/strategy/page";
 import { generateMetadata as weeklyCupMetadata } from "../app/(public)/[locale]/weekly-cup/page";
-import { PUBLIC_DOCUMENTS, findPublicDocument } from "../lib/publicDocuments";
+import { PUBLIC_DOCUMENTS, findPublicDocument, writtenIn } from "../lib/publicDocuments";
 import { publicMetadataOf, publicPageMetadata } from "../lib/publicPage";
 import { PUBLIC_PAGES } from "../lib/publicPages";
 import {
@@ -24,8 +25,6 @@ import {
 // Metadatu slānis ir PROJEKCIJA no satura kontrakta (6.3), nevis otrs datu avots.
 // Tāpēc testi salīdzina pret `PUBLIC_DOCUMENTS`/`PUBLIC_ROUTES`, nevis pret šeit
 // ierakstītām adresēm — citādi tests apstiprinātu pats savu kopiju.
-
-const HREFLANG_KEYS = [...INDEXED_LOCALES, "x-default"].sort();
 
 /** `Metadata.alternates.languages` vērtība ir savienojums; publiskās lapas dod virknes. */
 function languageHref(value: unknown): string {
@@ -63,11 +62,11 @@ describe("publisko lapu metadati", () => {
     }
   });
 
-  it("hreflang kopā ir abas valodas, paš-atsauce un x-default", () => {
+  it("hreflang kopā ir visas lapas valodas, paš-atsauce un x-default", () => {
     for (const doc of PUBLIC_DOCUMENTS) {
       const languages = publicPageMetadata(doc).alternates?.languages;
       expect(languages).toBeDefined();
-      expect(Object.keys(languages ?? {}).sort()).toEqual(HREFLANG_KEYS);
+      expect(Object.keys(languages ?? {}).sort()).toEqual([...writtenIn(doc.page), "x-default"].sort());
 
       for (const locale of INDEXED_LOCALES) {
         const href = languageHref(languages?.[locale]);
@@ -156,6 +155,7 @@ const ROUTE_METADATA: Readonly<
   howToPlay: howToPlayMetadata,
   strategy: strategyMetadata,
   about: aboutMetadata,
+  dailyPyramid: dailyPyramidMetadata,
   // Classic Domino's rules page: in a build with Classic on (`classicRulesPublicPage.test.ts`).
   classicRules: classicRulesMetadata,
   // The Weekly Cup's page: in a build with the cup on (`weeklyCupPublicPage.test.ts`).

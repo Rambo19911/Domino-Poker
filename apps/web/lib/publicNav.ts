@@ -15,7 +15,7 @@ export interface PublicChrome {
    * game's texts). Written here once more because the lobby reads this module and must
    * not load Classic's texts; a test holds the two equal. `weeklyCup` is the cup's
    * name as people read it (the cup's `title`), written here once more for the same
-   * reason and held equal by a test.
+   * reason and held equal by a test. `dailyPyramid` is a name, the same in every language.
    */
   readonly nav: Readonly<Record<PublicPage, string>>;
   readonly playCta: string;
@@ -37,6 +37,7 @@ const CHROME: Record<IndexedLocale, PublicChrome> = {
       howToPlay: "How to play",
       strategy: "Strategy",
       about: "About",
+      dailyPyramid: "Daily Pyramid",
       classicRules: "Classic Domino rules",
       weeklyCup: "Weekly Challenge"
     },
@@ -56,6 +57,7 @@ const CHROME: Record<IndexedLocale, PublicChrome> = {
       howToPlay: "Kā spēlēt",
       strategy: "Stratēģija",
       about: "Par spēli",
+      dailyPyramid: "Daily Pyramid",
       classicRules: "Classic Domino noteikumi",
       weeklyCup: "Nedēļas izaicinājums"
     },

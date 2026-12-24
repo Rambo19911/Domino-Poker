@@ -13,6 +13,7 @@ import { GAME_ENTITY_ID } from "./gameStructuredData";
 import { locales, type Locale } from "./i18n";
 import { getPublicChrome } from "./publicNav";
 import { PUBLIC_PAGES } from "./publicPages";
+import { pyramidRulesContent } from "./pyramid/rulesPage";
 import {
   GAME_PATH,
   OG_IMAGE,
@@ -178,6 +179,7 @@ const WRITTEN: Record<PublicPage, (locale: Locale) => PageContent | undefined> =
   howToPlay: sectionContent("howToPlay"),
   strategy: sectionContent("strategy"),
   about: sectionContent("about"),
+  dailyPyramid: pyramidRulesContent,
   classicRules: classicRulesContent,
   weeklyCup: cupRulesContent
 };

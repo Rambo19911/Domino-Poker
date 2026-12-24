@@ -35,13 +35,15 @@ export interface PyramidTableProps {
   readonly labels: AppStrings;
   /** The way to the rules. Without it the button can not be pressed. */
   readonly onHelp?: (() => void) | undefined;
+  /** A window over the table, drawn in the table's own colours. */
+  readonly over?: ReactNode;
   readonly onLeave: () => void;
   /** The window over the emblem once the end is to be told; `null` before. */
   readonly end?: ((place: PyramidEndProps["place"]) => ReactNode) | null;
 }
 
 /** The pyramid's table: it draws the game it is given and sends back what the player does. */
-export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onHelp, onLeave, end = null }: PyramidTableProps) {
+export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onHelp, over, onLeave, end = null }: PyramidTableProps) {
   const viewport = useTableViewport();
   const isPractice = panel.kind === "practice";
   const places = useMemo(
@@ -49,6 +51,8 @@ export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onH
     [viewport, state.pockets, isPractice]
   );
   const { position } = view(state);
+  // Once all is cleared the end's window comes on its own: it would open under the rules and take the keys.
+  const help = position.status === "cleared" ? undefined : onHelp;
   const isNews = useNews(state.last);
   useTableSounds(state);
   useTableKeys(state, act);
@@ -61,13 +65,18 @@ export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onH
       <TakeBack state={state} act={act} places={places} t={t} />
     </>
   );
-  const endWindow = <Presence open={end !== null}>{end?.(endPlace(viewport, places.emblem))}</Presence>;
+  const windows = (
+    <>
+      <Presence open={end !== null}>{end?.(endPlace(viewport, places.emblem))}</Presence>
+      {over}
+    </>
+  );
   const figures = { par, parks: position.parks, clock, t };
   if (places.phone) {
     return (
-      <TableShell viewport={viewport} at={{ ...DESKTOP, k: places.k, leave: places.leave }} label={PYRAMID_NAME} room="sp" exitLabel={labels.exit} onExit={onLeave} outside={endWindow}>
+      <TableShell viewport={viewport} at={{ ...DESKTOP, k: places.k, leave: places.leave }} label={PYRAMID_NAME} room="sp" exitLabel={labels.exit} onExit={onLeave} outside={windows}>
         <div className="pyrPhone" style={{ "--tile": `${places.tiles[0]!.w}px`, "--corner": places.corner, "--buttons": places.buttons } as CSSProperties}>
-          <PhoneHead content={panel} places={places} t={t} onHelp={onHelp} />
+          <PhoneHead content={panel} places={places} t={t} onHelp={help} />
           <Figures {...figures} style={box(places.figures)} />
           {middle}
           {places.newPyramid === null || panel.kind === "day" ? null : (
@@ -90,11 +99,11 @@ export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onH
       outside={
         <>
           <div className="safeControls">
-            <IconButton className="gameHelpButton pyrHelp" label={t("howToPlay")} disabled={onHelp === undefined} onClick={onHelp}>
+            <IconButton className="gameHelpButton pyrHelp" label={t("howToPlay")} disabled={help === undefined} onClick={help}>
               <HelpIcon />
             </IconButton>
           </div>
-          {endWindow}
+          {windows}
         </>
       }
     >

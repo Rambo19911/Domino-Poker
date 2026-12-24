@@ -40,17 +40,21 @@ const SCREENSHOTS = [
   { from: "boss-arena.png", slug: "domino-poker-boss-arena" },
   { from: "store-season.png", slug: "domino-poker-store-season" },
   { from: "table-gifts.png", slug: "domino-poker-table-gifts" },
-  { from: "classic-table.png", slug: "classic-domino-table" }
+  { from: "classic-table.png", slug: "classic-domino-table" },
+  { from: "pyramid-table.png", slug: "daily-pyramid-table" }
 ];
 const WIDTHS = [1440, 800];
 
 const SHARE = { width: 1200, height: 630 };
 /** The emblem over a table: on the right, clear of the scoreboard above it. */
 const OVER_TABLE = { size: 320, left: 848, top: 294 };
+/** Clear of the pyramid's bottom row too, which is wider than any other table's middle. */
+const BY_PYRAMID = { size: 290, left: 873, top: 320 };
 /** The sharing images of the games that are played at a table. */
 const TABLES = [
   { from: "trick-share.png", emblem: "domino_poker_logo.webp", to: "domino-poker-open-graph.jpg" },
-  { from: "classic-table-share.png", emblem: "classic-domino.webp", to: "classic-domino-open-graph.jpg" }
+  { from: "classic-table-share.png", emblem: "classic-domino.webp", to: "classic-domino-open-graph.jpg" },
+  { from: "pyramid-table-share.png", emblem: "daily-pyramid.webp", to: "daily-pyramid-open-graph.jpg", over: BY_PYRAMID }
 ];
 /**
  * The cup's sharing image: its lobby two columns wide, and the emblem beside it on the
@@ -72,9 +76,9 @@ for (const { from, slug } of SCREENSHOTS) {
   }
 }
 
-for (const { from, emblem: name, to } of TABLES) {
+for (const { from, emblem: name, to, over = OVER_TABLE } of TABLES) {
   const table = sharp(join(shots, from)).resize(SHARE.width, SHARE.height);
-  await jpeg(table.composite([{ input: await emblem(name, OVER_TABLE.size), left: OVER_TABLE.left, top: OVER_TABLE.top }]), to);
+  await jpeg(table.composite([{ input: await emblem(name, over.size), left: over.left, top: over.top }]), to);
   await report(to);
 }
 

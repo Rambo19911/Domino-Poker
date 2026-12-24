@@ -13,9 +13,10 @@ import type { PyramidResults } from "../../lib/pyramid/usePyramidDay";
 import { useGameBack } from "../../lib/shell/useLayerAddress";
 import { intlLocale } from "../../lib/text/translate";
 import { PyramidEnd, type PyramidEndProps } from "./PyramidEnd";
+import { usePyramidRules } from "./PyramidRulesDialog";
 import { PyramidTable, type PyramidTableProps } from "./PyramidTable";
 
-type Given = Pick<PyramidTableProps, "me" | "t" | "labels" | "onLeave"> & { readonly locale: Locale };
+type Given = Pick<PyramidTableProps, "me" | "t" | "labels" | "onHelp" | "over" | "onLeave"> & { readonly locale: Locale };
 
 interface DayGiven {
   readonly serverNow: () => number;
@@ -25,13 +26,14 @@ interface DayGiven {
 }
 
 /** The Daily Pyramid's table in place of the lobby: the day's pyramid, or practice. Leaving it asks nothing. */
-export function PyramidScreen({ game, serverNow, results, onPractice, onLeave, locale, ...rest }: Omit<Given, "t"> & DayGiven & { readonly game: PyramidGame }) {
+export function PyramidScreen({ game, serverNow, results, onPractice, onLeave, locale, ...rest }: Omit<Given, "t" | "onHelp" | "over"> & DayGiven & { readonly game: PyramidGame }) {
   const t = useMemo(() => pyramidTexts(locale), [locale]);
   useGameBack(PYRAMID_MARKS.game, true, () => {
     onLeave();
     return "leave";
   });
-  const given = { ...rest, locale, onLeave, t };
+  const [onHelp, over] = usePyramidRules(locale);
+  const given = { ...rest, locale, onHelp, over, onLeave, t };
   return game.kind === "practice" ? <Practice first={game.level} {...given} /> : <Day game={game} serverNow={serverNow} results={results} onPractice={onPractice} {...given} />;
 }
 

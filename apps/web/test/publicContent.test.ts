@@ -232,8 +232,8 @@ describe("Ekrānattēli", () => {
     }
   });
 
-  it("the site declares the screenshots of the home page, and one of the Classic Domino table", () => {
-    expect(Object.keys(SCREENSHOT_FILES)).toEqual(["lobby", "bidding", "trick", "bosses", "store", "gifts", "classicTable"]);
+  it("the site declares the screenshots of the home page, and one each of the Classic Domino and the Daily Pyramid table", () => {
+    expect(Object.keys(SCREENSHOT_FILES)).toEqual(["lobby", "bidding", "trick", "bosses", "store", "gifts", "classicTable", "pyramidTable"]);
     expect(getScreenshots("en").map((image) => image.slug)).toEqual([
       SCREENSHOT_FILES.lobby.slug,
       SCREENSHOT_FILES.bidding.slug,

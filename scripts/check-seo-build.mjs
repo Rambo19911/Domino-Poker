@@ -40,8 +40,9 @@ const PUBLIC_PAGES = publicPages({
   cup: buildSwitch(process.env.NEXT_PUBLIC_CUP_MODE)
 });
 
-/** The pages about a part of the game, by the name the report gives each. */
+/** The pages about a part of the game, by the name the report gives each. The Daily Pyramid is in every build. */
 const PART_PAGES = [
+  { page: "dailyPyramid", name: "Daily Pyramid lapa" },
   { page: "classicRules", name: "Classic Domino noteikumi" },
   { page: "weeklyCup", name: "Weekly Cup lapa" }
 ];

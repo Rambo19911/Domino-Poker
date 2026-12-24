@@ -26,11 +26,13 @@ const EXPECTED_ROUTES = [
   "/en/how-to-play",
   "/en/strategy",
   "/en/about",
+  "/en/daily-pyramid",
   "/lv",
   "/lv/rules",
   "/lv/how-to-play",
   "/lv/strategy",
-  "/lv/about"
+  "/lv/about",
+  "/lv/daily-pyramid"
 ];
 
 // Faktiski ģenerētie ceļi. Invarianti jāpārbauda pret ŠO, nevis pret gaidīto sarakstu —
@@ -80,7 +82,7 @@ describe("site konfigurācija", () => {
   });
 
   it("a page about a part of the game is a page of the build only with that part on, after the site's own", () => {
-    const site = ["home", "rules", "howToPlay", "strategy", "about"];
+    const site = ["home", "rules", "howToPlay", "strategy", "about", "dailyPyramid"];
     expect(publicPages({ classic: false, cup: false })).toEqual(site);
     expect(publicPages({ classic: true, cup: false })).toEqual([...site, "classicRules"]);
     expect(publicPages({ classic: false, cup: true })).toEqual([...site, "weeklyCup"]);
@@ -98,6 +100,7 @@ describe("site konfigurācija", () => {
     expect(publicPath("en", "weeklyCup")).toBe("/en/weekly-cup");
     expect(publicPath("lv", "weeklyCup")).toBe("/lv/weekly-cup");
     expect(publicPath("uk", "weeklyCup")).toBe("/uk/weekly-cup");
+    expect(publicPath("lv", "dailyPyramid")).toBe("/lv/daily-pyramid");
     expect(publicPath("uk", "home")).toBe("/uk");
     expect(publicPath("en", "howToPlay")).toBe("/en/how-to-play");
   });
