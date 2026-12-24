@@ -67,7 +67,7 @@ async function openStatistics(page: Page, size: Size, stats: AdvancedStats | nul
   await page.addInitScript(() => localStorage.setItem("domino-poker-auth-token", "lab-e2e-token"));
   const answers: Readonly<Record<string, unknown>> = {
     "/auth/me": { user: { id: "lab-e2e", publicKey: "0123456789abcdef0123456789abcdef", username: "Marta", avatar: "avatar-02" }, stats: { wins: 17, losses: 24, gamesPlayed: 41 }, rankBadge: null, balance: 500, language },
-    "/store/owned": { owned: stats === null ? [] : ["bot.sage.1", "bot.sage.2", "bot.sage.3", "bot.sage.4", "bot.sage.5"] },
+    "/store/owned": { owned: stats === null ? [] : ["bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage", "bot.sage.match-analyst", "bot.sage.grandmaster-lab"] },
     "/store/loadout": { loadout: {}, public: {}, saved: true },
     "/stats": FREE,
     "/stats/advanced": stats ?? undefined,

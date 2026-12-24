@@ -22,7 +22,7 @@ import { IconButton } from "../ui/IconButton";
 import { GameReview } from "./GameReview";
 import type { Texts } from "./parts";
 
-const ANALYST = getStoreItem("bot.sage.4")!;
+const ANALYST = getStoreItem("bot.sage.match-analyst")!;
 /** How often a screen reader is told how far the analysis is. */
 const TELL_EVERY_MS = 5_000;
 /** How often the numbers move while the analysis goes on: not with each of the many things it finds. */

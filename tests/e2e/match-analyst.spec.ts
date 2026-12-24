@@ -21,7 +21,7 @@ const SIZES = [
 ] as const;
 type Size = (typeof SIZES)[number];
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS" };
-const LEVELS = ["bot.sage.1", "bot.sage.2", "bot.sage.3", "bot.sage.4"];
+const LEVELS = ["bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage", "bot.sage.match-analyst"];
 
 test.use({ locale: "en-GB", contextOptions: { reducedMotion: "reduce" } });
 

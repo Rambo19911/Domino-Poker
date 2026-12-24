@@ -87,11 +87,11 @@ export const STORE_CATALOG: readonly StoreItem[] = [
   })),
 
   { id: SUPPORT_HUMAN_ITEM_ID, kind: "bot_assistant", name: "The Sage", price: 5_000_000, retired: true },
-  { id: "bot.sage.1", kind: "bot_assistant", name: "Apprentice", price: 400_000 },
-  { id: "bot.sage.2", kind: "bot_assistant", name: "Tactician", price: 900_000, requires: "bot.sage.1" },
-  { id: "bot.sage.3", kind: "bot_assistant", name: "The Sage", price: 1_700_000, requires: "bot.sage.2" },
-  { id: "bot.sage.4", kind: "bot_assistant", name: "Match Analyst", price: 2_500_000, requires: "bot.sage.3" },
-  { id: "bot.sage.5", kind: "bot_assistant", name: "Grandmaster Lab", price: 3_500_000, requires: "bot.sage.4" },
+  { id: "bot.sage.apprentice", kind: "bot_assistant", name: "Apprentice", price: 400_000 },
+  { id: "bot.sage.tactician", kind: "bot_assistant", name: "Tactician", price: 900_000, requires: "bot.sage.apprentice" },
+  { id: "bot.sage.the-sage", kind: "bot_assistant", name: "The Sage", price: 1_700_000, requires: "bot.sage.tactician" },
+  { id: "bot.sage.match-analyst", kind: "bot_assistant", name: "Match Analyst", price: 2_500_000, requires: "bot.sage.the-sage" },
+  { id: "bot.sage.grandmaster-lab", kind: "bot_assistant", name: "Grandmaster Lab", price: 3_500_000, requires: "bot.sage.match-analyst" },
 
   { id: "back.emerald-geometry", kind: "tile_back", name: "Emerald Geometry", price: 8_000 },
   { id: "back.obsidian-hex", kind: "tile_back", name: "Obsidian Hex", price: 20_000 },
@@ -208,9 +208,12 @@ export function getStoreItem(
   return catalog.find((item) => item.id === id);
 }
 
+/** The levels of the Sage, the first at the start; each has its own item. */
+export const SAGE_ITEM_IDS = ["bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage", "bot.sage.match-analyst", "bot.sage.grandmaster-lab"] as const;
+
 /** Items that come with one that is owned, for nothing. */
 const GRANTS: ReadonlyMap<string, readonly string[]> = new Map([
-  [SUPPORT_HUMAN_ITEM_ID, ["bot.sage.1", "bot.sage.2", "bot.sage.3"]]
+  [SUPPORT_HUMAN_ITEM_ID, SAGE_ITEM_IDS.slice(0, 3)]
 ]);
 
 /** What the player owns, given what they bought (`/store/owned`): ask this, not the list, whether an item is theirs. */
@@ -223,7 +226,7 @@ const SAGE_LEVELS = [5, 4, 3, 2, 1] as const;
 /** The highest level of the Sage the player owns; 0 for none. */
 export function sageLevel(bought: readonly string[]): 0 | (typeof SAGE_LEVELS)[number] {
   const owned = ownedWithGrants(bought);
-  return SAGE_LEVELS.find((level) => owned.includes(`bot.sage.${level}`)) ?? 0;
+  return SAGE_LEVELS.find((level) => owned.includes(SAGE_ITEM_IDS[level - 1]!)) ?? 0;
 }
 
 /** How many hints the player may ask for in a round, alone or with others: one for each level up to the third. */

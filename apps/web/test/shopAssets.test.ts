@@ -321,7 +321,7 @@ describe("shop art", () => {
     ["back.amber-oak", "/assets/shop/back/amber-oak.svg"],
     ["frame.clockwork", "/assets/shop/frame/clockwork.webp"],
     ["mat.jade", "/assets/shop/material/jade.webp"],
-    ["bot.sage.3", "/assets/shop/sage/the-sage.webp"],
+    ["bot.sage.the-sage", "/assets/shop/sage/the-sage.webp"],
     ["slam.gold-sparks", "/assets/shop/slam/gold-sparks.webp"],
     ["boss.warden", "/assets/shop/boss/warden.webp"],
     ["reward.back.master-vault", "/assets/shop/back/master-vault.svg"],
@@ -330,9 +330,9 @@ describe("shop art", () => {
     expect(artPath(id)).toBe(path);
   });
 
-  it("reaches every gift, trophy, ticket and boss picture by its id", () => {
+  it("reaches every gift, trophy, ticket, boss and Sage picture by its id", () => {
     const prefixes: Readonly<Record<string, string>> = {
-      gift: "gift", trophy: "trophy", ticket: "ticket", boss: "boss"
+      gift: "gift", trophy: "trophy", ticket: "ticket", boss: "boss", sage: "bot.sage"
     };
     const unreachable = FILES.filter(({ file }) => {
       const [folder, name] = file.replace(/\.webp$/, "").split("/") as [string, string];

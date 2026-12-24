@@ -51,7 +51,7 @@ const answerAll = (review: MatchReview, ...besides: Found[]): void =>
   });
 const USUAL = { hand: { worth: 6, usual: 6 } } as const;
 
-const OWNER = ["bot.sage.4"];
+const OWNER = ["bot.sage.match-analyst"];
 let nth = 0;
 /** One of several rounds, each with something to choose. */
 const PLAYED = Array.from({ length: 30 }, (_none, index) => playBoth(index)).find(({ single, rounds }) => rounds > 2 && [1, 2].every((round) => single.decisions.filter((one) => one.round === round && one.legal.length > 1).length > 2))!;
@@ -401,7 +401,7 @@ describe("which game it is", () => {
 });
 
 describe("the work behind it", () => {
-  it.each([[[]], [["bot.supportHuman"]], [["bot.sage.1", "bot.sage.2", "bot.sage.3"]]])("never begins for who has not bought it: %j", async (owned) => {
+  it.each([[[]], [["bot.supportHuman"]], [["bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage"]]])("never begins for who has not bought it: %j", async (owned) => {
     const worker = vi.fn();
     vi.stubGlobal("Worker", worker);
     await open({ from: "table", review: gameOf() }, { owned });

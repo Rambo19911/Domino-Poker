@@ -8,6 +8,7 @@ import {
   hintsPerRound,
   ownedWithGrants,
   sageLevel,
+  SAGE_ITEM_IDS,
   STORE_CATALOG,
   SUPPORT_HUMAN_ITEM_ID,
   THEME_SLUGS,
@@ -30,11 +31,11 @@ describe("store-catalog", () => {
   it("sells the Sage level by level, each behind the one before", () => {
     const levels = STORE_CATALOG.filter((item) => item.kind === "bot_assistant" && !item.retired);
     expect(levels.map(({ id, name, price, requires, hidden }) => [id, name, price, requires, hidden])).toEqual([
-      ["bot.sage.1", "Apprentice", 400_000, undefined, undefined],
-      ["bot.sage.2", "Tactician", 900_000, "bot.sage.1", undefined],
-      ["bot.sage.3", "The Sage", 1_700_000, "bot.sage.2", undefined],
-      ["bot.sage.4", "Match Analyst", 2_500_000, "bot.sage.3", undefined],
-      ["bot.sage.5", "Grandmaster Lab", 3_500_000, "bot.sage.4", undefined]
+      ["bot.sage.apprentice", "Apprentice", 400_000, undefined, undefined],
+      ["bot.sage.tactician", "Tactician", 900_000, "bot.sage.apprentice", undefined],
+      ["bot.sage.the-sage", "The Sage", 1_700_000, "bot.sage.tactician", undefined],
+      ["bot.sage.match-analyst", "Match Analyst", 2_500_000, "bot.sage.the-sage", undefined],
+      ["bot.sage.grandmaster-lab", "Grandmaster Lab", 3_500_000, "bot.sage.match-analyst", undefined]
     ]);
   });
 
@@ -195,34 +196,34 @@ describe("store-catalog", () => {
 describe("the Sage's levels", () => {
   it.each<[string, readonly string[], number, number]>([
     ["nothing", ["theme.rain"], 0, 0],
-    ["the first level", ["bot.sage.1"], 1, 1],
-    ["two levels", ["bot.sage.2", "bot.sage.1"], 2, 2],
-    ["three levels", ["bot.sage.1", "bot.sage.2", "bot.sage.3"], 3, 3],
+    ["the first level", ["bot.sage.apprentice"], 1, 1],
+    ["two levels", ["bot.sage.tactician", "bot.sage.apprentice"], 2, 2],
+    ["three levels", ["bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage"], 3, 3],
     ["the Sage of before", [SUPPORT_HUMAN_ITEM_ID], 3, 3],
-    ["the Sage of before and the fourth level", [SUPPORT_HUMAN_ITEM_ID, "bot.sage.4"], 4, 3],
-    ["all five levels", ["bot.sage.1", "bot.sage.2", "bot.sage.3", "bot.sage.4", "bot.sage.5"], 5, 3]
+    ["the Sage of before and the fourth level", [SUPPORT_HUMAN_ITEM_ID, "bot.sage.match-analyst"], 4, 3],
+    ["all five levels", ["bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage", "bot.sage.match-analyst", "bot.sage.grandmaster-lab"], 5, 3]
   ])("owning %s", (_what, owned, level, hints) => {
     expect(sageLevel(owned)).toBe(level);
     expect(hintsPerRound(owned)).toBe(hints);
   });
 
   it("opens the review of a finished game with the fourth level, and the advanced statistics with the fifth", () => {
-    const levels = [1, 2, 3, 4, 5].map((level) => `bot.sage.${level}`);
+    const levels = [...SAGE_ITEM_IDS];
     const upTo = (level: number): readonly string[] => levels.slice(0, level);
     expect([0, 1, 2, 3, 4, 5].filter((level) => hasMatchReview(upTo(level)))).toEqual([4, 5]);
     expect([0, 1, 2, 3, 4, 5].filter((level) => hasAdvancedStats(upTo(level)))).toEqual([5]);
     expect(hasMatchReview([SUPPORT_HUMAN_ITEM_ID])).toBe(false);
-    expect(hasMatchReview([SUPPORT_HUMAN_ITEM_ID, "bot.sage.4"])).toBe(true);
+    expect(hasMatchReview([SUPPORT_HUMAN_ITEM_ID, "bot.sage.match-analyst"])).toBe(true);
   });
 
   it("gives the owner of the Sage of before its first three levels, and nobody else anything", () => {
     expect(ownedWithGrants(["theme.rain", SUPPORT_HUMAN_ITEM_ID])).toEqual([
       "theme.rain",
       SUPPORT_HUMAN_ITEM_ID,
-      "bot.sage.1",
-      "bot.sage.2",
-      "bot.sage.3"
+      "bot.sage.apprentice",
+      "bot.sage.tactician",
+      "bot.sage.the-sage"
     ]);
-    expect(ownedWithGrants(["theme.rain", "bot.sage.1"])).toEqual(["theme.rain", "bot.sage.1"]);
+    expect(ownedWithGrants(["theme.rain", "bot.sage.apprentice"])).toEqual(["theme.rain", "bot.sage.apprentice"]);
   });
 });

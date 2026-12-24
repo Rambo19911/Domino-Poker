@@ -12,7 +12,7 @@ import { Button } from "../ui/Button";
 import { RateTable } from "./RateTable";
 import { WinRateChart } from "./WinRateChart";
 
-const NAME = getStoreItem("bot.sage.5")?.name;
+const NAME = getStoreItem("bot.sage.grandmaster-lab")?.name;
 
 interface LabProps {
   readonly labels: AppStrings;

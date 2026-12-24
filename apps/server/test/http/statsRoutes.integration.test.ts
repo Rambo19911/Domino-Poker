@@ -149,7 +149,7 @@ describe("Stats HTTP route (integration)", () => {
 
       const { token, id } = await register("Alice");
       await played(id, "medium", 1, WEDNESDAY);
-      for (const owned of [[], ["bot.sage.1", "bot.sage.2", "bot.sage.3", "bot.sage.4"], ["bot.supportHuman"]]) {
+      for (const owned of [[], ["bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage", "bot.sage.match-analyst"], ["bot.supportHuman"]]) {
         await buy(id, ...owned);
         const refused = await getAdvanced(token);
         expect(refused.status).toBe(403);
@@ -157,7 +157,7 @@ describe("Stats HTTP route (integration)", () => {
       }
       expect((await getStats(token)).status, "the free statistics stay free").toBe(200);
 
-      await buy(id, "bot.sage.5");
+      await buy(id, "bot.sage.grandmaster-lab");
       const answer = await getAdvanced(token);
       expect(answer.status).toBe(200);
       expect(answer.headers.get("cache-control")).toBe("no-store");
@@ -165,7 +165,7 @@ describe("Stats HTTP route (integration)", () => {
 
     it("answers with twelve empty weeks and eight empty bids before the first game", async () => {
       const { token, id } = await register("Alice");
-      await buy(id, "bot.sage.5");
+      await buy(id, "bot.sage.grandmaster-lab");
       const none = { games: 0, wins: 0 };
       const bids = Array.from({ length: 8 }, () => ({ played: 0, made: 0 }));
       expect(await (await getAdvanced(token)).json()).toEqual({
@@ -177,7 +177,7 @@ describe("Stats HTTP route (integration)", () => {
 
     it("counts every bid, both modes apart, as counted by hand", async () => {
       const { token, id } = await register("Alice");
-      await buy(id, "bot.sage.5");
+      await buy(id, "bot.sage.grandmaster-lab");
       await played(id, "medium", 1, WEDNESDAY, "0+ 1+ 2- 3+ 4- 5+ 6- 7+");
       await played(id, "hard", 3, WEDNESDAY, "0+ 0- 7- 2+");
       await played(id, "mp", 1, WEDNESDAY, "0- 1+ 1+ 6+");
@@ -189,7 +189,7 @@ describe("Stats HTTP route (integration)", () => {
 
     it("puts each game in its week, from Monday 00:00 UTC, over the turn of the year", async () => {
       const { token, id } = await register("Alice");
-      await buy(id, "bot.sage.5");
+      await buy(id, "bot.sage.grandmaster-lab");
       await played(id, "medium", 1, MONDAY); // the first moment of this week
       await played(id, "medium", 4, WEDNESDAY);
       await played(id, "mp", 2, MONDAY - 1); // Sunday 3 January, the last moment of the week before
@@ -217,7 +217,7 @@ describe("Stats HTTP route (integration)", () => {
 
     it("begins its week when the weekly tasks do", async () => {
       const { token, id } = await register("Alice");
-      await buy(id, "bot.sage.5");
+      await buy(id, "bot.sage.grandmaster-lab");
       const weekly = new WeeklyTaskService({ stats: storage, wallet, clock });
       for (const at of [MONDAY - 1, MONDAY, WEDNESDAY, Date.UTC(2026, 11, 31, 23, 59)]) {
         now = at;
@@ -229,7 +229,7 @@ describe("Stats HTTP route (integration)", () => {
 
     it("takes first and second place for a win, keeps the bosses apart from Epic, and agrees with the free statistics", async () => {
       const { token, id } = await register("Alice");
-      await buy(id, "bot.sage.5");
+      await buy(id, "bot.sage.grandmaster-lab");
       for (const placement of [1, 2, 3, 4]) await played(id, "medium", placement, WEDNESDAY);
       for (const placement of [1, 3, 3]) await played(id, "hard", placement, WEDNESDAY - 5 * WEEK);
       for (const placement of [2, 4]) await played(id, "epic", placement, WEDNESDAY);
@@ -251,8 +251,8 @@ describe("Stats HTTP route (integration)", () => {
     it("tells nobody of another player's games, and forgets a deleted account's", async () => {
       const alice = await register("Alice");
       const bob = await register("Bobby");
-      await buy(alice.id, "bot.sage.5");
-      await buy(bob.id, "bot.sage.5");
+      await buy(alice.id, "bot.sage.grandmaster-lab");
+      await buy(bob.id, "bot.sage.grandmaster-lab");
       const empty = await (await getAdvanced(alice.token)).json();
       await played(bob.id, "bosses", 1, WEDNESDAY, "3+ 3+");
       await played(bob.id, "mp", 1, WEDNESDAY, "3+ 3+");
@@ -267,7 +267,7 @@ describe("Stats HTTP route (integration)", () => {
 
     it("limits how often it is asked, apart from the free statistics", async () => {
       const { token, id } = await register("Alice");
-      await buy(id, "bot.sage.5");
+      await buy(id, "bot.sage.grandmaster-lab");
       for (let i = 0; i < 120; i += 1) expect((await getAdvanced(token)).status).toBe(200);
       expect((await getAdvanced(token)).status).toBe(429);
       expect((await getStats(token)).status).toBe(200);

@@ -25,7 +25,7 @@ const audio = { play: noop } as unknown as AudioSettings;
 const getToken = () => "token-1";
 const { single, rounds } = playBoth(0);
 const review: MatchReview = { matchId: "m1", rounds, seat: 0, names: ["Marta", null, null, null], decisions: [...single.decisions], playedRounds: [...single.playedRounds] };
-const OWNER = ["bot.sage.4"];
+const OWNER = ["bot.sage.match-analyst"];
 
 let asked: string[];
 let me: Response | null;

@@ -49,11 +49,11 @@ export const SHOP_TABS: readonly ShopTab[] = [
 /** What an item is for, where that is not what its whole kind is for. */
 const ITEM_ABOUTS: ReadonlyMap<string, keyof ShopMessages> = new Map([
   ["slam.lightning", "aboutLightning"],
-  ["bot.sage.1", "aboutSage1"],
-  ["bot.sage.2", "aboutSage2"],
-  ["bot.sage.3", "aboutSage3"],
-  ["bot.sage.4", "aboutSage4"],
-  ["bot.sage.5", "aboutSage5"]
+  ["bot.sage.apprentice", "aboutSage1"],
+  ["bot.sage.tactician", "aboutSage2"],
+  ["bot.sage.the-sage", "aboutSage3"],
+  ["bot.sage.match-analyst", "aboutSage4"],
+  ["bot.sage.grandmaster-lab", "aboutSage5"]
 ]);
 
 /** The words for what an item is for, or the standard look of its kind (null). */

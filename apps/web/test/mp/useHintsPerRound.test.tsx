@@ -22,8 +22,8 @@ describe("useHintsPerRound", () => {
   });
 
   it.each([
-    [["bot.sage.1"], 1],
-    [["bot.sage.1", "bot.sage.2"], 2],
+    [["bot.sage.apprentice"], 1],
+    [["bot.sage.apprentice", "bot.sage.tactician"], 2],
     [[SUPPORT_HUMAN_ITEM_ID], 3]
   ])("follows the level owned once /store/owned answers: %j", async (owned, hints) => {
     vi.mocked(apiFetchOwned).mockResolvedValue({ ok: true, data: { owned } });

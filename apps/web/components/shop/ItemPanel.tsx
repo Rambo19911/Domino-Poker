@@ -26,7 +26,7 @@ export function ItemPanel({ player, sound, ...offer }: ItemOfferProps & { readon
       {kind === "sound_pack" ? <PackSample item={item} sound={sound} text={text} /> : null}
       {kind === "slam_fx" || kind === "victory_fx" ? <SlamAgain onPlay={() => setAgain(again + 1)} text={text} /> : null}
       {kind === "sticker_pack" ? <StickersAgain onPlay={() => setAgain(again + 1)} text={text} /> : null}
-      {item?.id === "bot.sage.4" ? <ReviewSample locale={locale} /> : null}
+      {item?.id === "bot.sage.match-analyst" ? <ReviewSample locale={locale} /> : null}
       <ItemOffer {...offer} />
     </>
   );

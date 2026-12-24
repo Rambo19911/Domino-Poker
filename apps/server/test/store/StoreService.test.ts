@@ -109,17 +109,17 @@ describe("StoreService", () => {
 
     it("is bought level by level, each once", async () => {
       await wallet.adminAdjust("u1", "topup", 3_000_000);
-      expect(await store.purchase("u1", "bot.sage.3", NOW)).toEqual({ ok: false, reason: "locked", requires: "bot.sage.2" });
-      expect(await store.purchase("u1", "bot.sage.1", NOW)).toEqual({ ok: true, alreadyOwned: false, balance: 2_605_000 });
-      expect(await store.purchase("u1", "bot.sage.1", NOW)).toEqual({ ok: true, alreadyOwned: true, balance: 2_605_000 });
-      expect(await store.purchase("u1", "bot.sage.3", NOW)).toEqual({ ok: false, reason: "locked", requires: "bot.sage.2" });
-      expect(await store.purchase("u1", "bot.sage.2", NOW)).toEqual({ ok: true, alreadyOwned: false, balance: 1_705_000 });
-      expect(await store.purchase("u1", "bot.sage.3", NOW)).toEqual({ ok: true, alreadyOwned: false, balance: 5_000 });
-      expect([...(await store.listOwned("u1"))].sort()).toEqual(["bot.sage.1", "bot.sage.2", "bot.sage.3"]);
+      expect(await store.purchase("u1", "bot.sage.the-sage", NOW)).toEqual({ ok: false, reason: "locked", requires: "bot.sage.tactician" });
+      expect(await store.purchase("u1", "bot.sage.apprentice", NOW)).toEqual({ ok: true, alreadyOwned: false, balance: 2_605_000 });
+      expect(await store.purchase("u1", "bot.sage.apprentice", NOW)).toEqual({ ok: true, alreadyOwned: true, balance: 2_605_000 });
+      expect(await store.purchase("u1", "bot.sage.the-sage", NOW)).toEqual({ ok: false, reason: "locked", requires: "bot.sage.tactician" });
+      expect(await store.purchase("u1", "bot.sage.tactician", NOW)).toEqual({ ok: true, alreadyOwned: false, balance: 1_705_000 });
+      expect(await store.purchase("u1", "bot.sage.the-sage", NOW)).toEqual({ ok: true, alreadyOwned: false, balance: 5_000 });
+      expect([...(await store.listOwned("u1"))].sort()).toEqual(["bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage"]);
     });
 
     it("takes nothing when the balance is below the price", async () => {
-      expect(await store.purchase("u1", "bot.sage.1", NOW)).toEqual({ ok: false, reason: "insufficient", balance: 5000 });
+      expect(await store.purchase("u1", "bot.sage.apprentice", NOW)).toEqual({ ok: false, reason: "insufficient", balance: 5000 });
       expect(await store.listOwned("u1")).toEqual([]);
     });
 
@@ -133,11 +133,11 @@ describe("StoreService", () => {
       await wallet.adminAdjust("u1", "topup", 7_500_000);
       await wallet.purchaseItem("u1", SUPPORT_HUMAN_ITEM_ID, 5_000_000, "bot_purchase");
       store = new StoreService(wallet, { catalog: ALL_LEVELS });
-      for (const id of [SUPPORT_HUMAN_ITEM_ID, "bot.sage.1", "bot.sage.2", "bot.sage.3"]) {
+      for (const id of [SUPPORT_HUMAN_ITEM_ID, "bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage"]) {
         expect(await store.purchase("u1", id, NOW), id).toEqual({ ok: true, alreadyOwned: true, balance: 2_505_000 });
       }
-      expect(await store.purchase("u1", "bot.sage.5", NOW)).toEqual({ ok: false, reason: "locked", requires: "bot.sage.4" });
-      expect(await store.purchase("u1", "bot.sage.4", NOW)).toEqual({ ok: true, alreadyOwned: false, balance: 5_000 });
+      expect(await store.purchase("u1", "bot.sage.grandmaster-lab", NOW)).toEqual({ ok: false, reason: "locked", requires: "bot.sage.match-analyst" });
+      expect(await store.purchase("u1", "bot.sage.match-analyst", NOW)).toEqual({ ok: true, alreadyOwned: false, balance: 5_000 });
       // Pages that were open before the levels came look for this id.
       expect(await store.listOwned("u1")).toContain(SUPPORT_HUMAN_ITEM_ID);
     });

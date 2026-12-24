@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { SAGE_ITEM_IDS } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { ARENA_EMBLEM_LOOP, bossFaceClip, bossFigureClip } from "../../lib/boss/bossArt";
@@ -16,7 +17,7 @@ const EXPECTED = new Map<string, number>([
     [bossFigureClip(id, "idle"), 160],
     [bossFigureClip(id, "taunt"), 200]
   ]),
-  ...[1, 2, 3, 4, 5].map((level): [string, number] => [sageLoopPath(`bot.sage.${level}`), 480])
+  ...SAGE_ITEM_IDS.map((id): [string, number] => [sageLoopPath(id), 480])
 ]);
 
 const PUBLIC_DIR = fileURLToPath(new URL("../../public", import.meta.url));

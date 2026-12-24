@@ -8,7 +8,7 @@ import { playBoth } from "./randomGames";
 
 const { single, rounds } = playBoth(0);
 const review: MatchReview = { matchId: "m1", rounds, seat: 0, names: ["Marta", null, null, null], decisions: [...single.decisions], playedRounds: [...single.playedRounds] };
-const OWNER = ["bot.sage.1", "bot.sage.2", "bot.sage.3", "bot.sage.4"];
+const OWNER = ["bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage", "bot.sage.match-analyst"];
 const viewer = (owned: ReviewViewer["owned"]): ReviewViewer => ({ owned, getToken: () => "token-1" });
 
 /** What the server answers by path; a missing path is 404 and a number is that status. */
@@ -39,7 +39,7 @@ describe("opening a finished game", () => {
 
   it("gives everybody else the example, whatever they ask for, and asks for no game", async () => {
     keepSpReview({ finishedAt: 1, placement: 1, review }, null);
-    for (const owned of [[], ["bot.supportHuman"], ["bot.sage.1", "bot.sage.2", "bot.sage.3"]]) {
+    for (const owned of [[], ["bot.supportHuman"], ["bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage"]]) {
       for (const source of [{ from: "table", review }, { from: "browser", matchId: "m1", account: null }, { from: "server", matchId: "m1" }, { from: "example" }] as const) {
         expect(await openReview(source, viewer(owned))).toEqual({ kind: "example" });
       }

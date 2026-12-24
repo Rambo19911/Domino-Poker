@@ -1,4 +1,4 @@
-import { getStoreItem, STORE_CATALOG, type StoreItem } from "@domino-poker/shared";
+import { getStoreItem, SAGE_ITEM_IDS, STORE_CATALOG, type StoreItem } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { itemState, type Shopper } from "../../lib/store/itemState";
@@ -12,7 +12,7 @@ const steel = item("frame.brushed-steel"); // 15,000
 const casino = item("frame.gold-casino"); // 125,000
 const moods = item("stickers.moods");
 const frost = item("frame.sapphire-frost");
-const [apprentice, tactician, sage, analyst, lab] = [1, 2, 3, 4, 5].map((level) => item(`bot.sage.${level}`)) as [StoreItem, StoreItem, StoreItem, StoreItem, StoreItem];
+const [apprentice, tactician, sage, analyst, lab] = SAGE_ITEM_IDS.map(item) as [StoreItem, StoreItem, StoreItem, StoreItem, StoreItem];
 const analystToCome: StoreItem = { ...analyst, hidden: true };
 const labToCome: StoreItem = { ...lab, hidden: true };
 const needsSteel: StoreItem = { ...casino, id: "frame.gold-casino", requires: steel.id };

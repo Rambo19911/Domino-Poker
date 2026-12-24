@@ -90,8 +90,8 @@ async function playUntil(done: () => boolean, seen: { bids: number; tiles: numbe
 describe("DominoPokerGame single-player loop", () => {
   it.each([
     [["theme.rain"], 0],
-    [["bot.sage.1"], 1],
-    [["bot.sage.1", "bot.sage.2"], 2],
+    [["bot.sage.apprentice"], 1],
+    [["bot.sage.apprentice", "bot.sage.tactician"], 2],
     [["bot.supportHuman"], 3]
   ])("gives as many hints a round as the level owned: %j", async (owned, hints) => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ owned })));

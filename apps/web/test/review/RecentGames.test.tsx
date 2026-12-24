@@ -13,7 +13,7 @@ const { single, rounds } = playBoth(0);
 const review: MatchReview = { matchId: "m1", rounds, seat: 0, names: ["Marta", null, null, null], decisions: [...single.decisions] };
 const at = (day: number): number => new Date(2026, 11, day, 20, 5).getTime();
 const played = (matchId: string, day: number, placement: number, count: number) => ({ matchId, finishedAt: at(day), rounds: count, placement });
-const OWNER = ["bot.sage.4"];
+const OWNER = ["bot.sage.match-analyst"];
 const openAdvisor = vi.fn();
 
 let recent: unknown;
@@ -106,7 +106,7 @@ describe("the last games in the profile", () => {
 
   it("are one row for who has not bought the analysis: what it is, an example, and where it is sold", async () => {
     keepSpReview({ finishedAt: at(15), placement: 2, review: { ...review, matchId: "s1" } }, keyOf("marta"));
-    await show(["bot.sage.3"]);
+    await show(["bot.sage.the-sage"]);
     expect(rows()).toEqual([]);
     expect(asked).toEqual([]);
     expect(document.body.textContent).toContain("After each of your games: how many points you lost, and where. Every bid and every tile is judged, with the better choice and why.");

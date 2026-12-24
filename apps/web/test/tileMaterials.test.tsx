@@ -129,7 +129,7 @@ describe.each(DEVICES)("against bots, on %s", (_, portrait) => {
   it("the player's hand, their tile in the trick and the one advised are made of what they chose, and no bot's is", async () => {
     phone.portrait = portrait;
     vi.useFakeTimers();
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ owned: ["bot.sage.1"] })));
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ owned: ["bot.sage.apprentice"] })));
     render(
       <LoadoutContext.Provider value={{ material: "mat.jade" }}>
         <DominoPokerGame audio={audio} difficulty="medium" humanProfile={human} isAuthed getToken={() => "token-1"} labels={labels} numberOfRounds={2} onExitToLobby={vi.fn()} />

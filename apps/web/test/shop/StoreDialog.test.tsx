@@ -226,7 +226,7 @@ describe("the store today", () => {
     await click(button("Apprentice"));
     await click(button("Buy · 400,000"));
     await click(button("Confirm · 400,000"));
-    expect(purchases).toEqual(["bot.sage.1"]);
+    expect(purchases).toEqual(["bot.sage.apprentice"]);
     expect(play).toHaveBeenCalledWith("coinClaim");
     await faded();
     expect(offer()).toEqual({ lines: [], buttons: ["Owned (off)"] });
@@ -268,7 +268,7 @@ describe("the store today", () => {
     await click(card("Grandmaster Lab"));
     await click(button("Buy · 3,500,000"));
     await click(button("Confirm · 3,500,000"));
-    expect(purchases).toEqual(["bot.sage.4", "bot.sage.5"]);
+    expect(purchases).toEqual(["bot.sage.match-analyst", "bot.sage.grandmaster-lab"]);
   });
 
   it("sells nothing again to who bought the Sage before it had levels", async () => {

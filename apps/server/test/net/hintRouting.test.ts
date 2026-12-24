@@ -182,9 +182,9 @@ describe("REQUEST_HINT routing (B daļa)", () => {
   });
 
   it.each([
-    [1, ["bot.sage.1"]],
-    [2, ["bot.sage.1", "bot.sage.2"]],
-    [3, ["bot.sage.1", "bot.sage.2", "bot.sage.3"]]
+    [1, ["bot.sage.apprentice"]],
+    [2, ["bot.sage.apprentice", "bot.sage.tactician"]],
+    [3, ["bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage"]]
   ])("grants %i a round to who owns that many levels, and refuses the next", async (level, items) => {
     const { gateway, wallet } = await buildHarness();
     await seedUser(wallet, "host");

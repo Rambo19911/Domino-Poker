@@ -96,7 +96,7 @@ test("a multiplayer game played at the table can be reviewed right after its end
   await page.route(`${serverOrigin}/store/owned`, (route) =>
     route.request().method() === "OPTIONS"
       ? route.fallback()
-      : route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "content-type": "application/json" }, body: JSON.stringify({ owned: ["bot.sage.1", "bot.sage.2", "bot.sage.3", "bot.sage.4"] }) })
+      : route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "content-type": "application/json" }, body: JSON.stringify({ owned: ["bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage", "bot.sage.match-analyst"] }) })
   );
   await page.addInitScript(() => sessionStorage.setItem("domino-poker-screen", "mp-lobby"));
   await page.goto("/");

@@ -160,7 +160,7 @@ async function serve(page: Page, answers: Readonly<Record<string, unknown>>): Pr
 }
 
 const MARTA = "0123456789abcdef0123456789abcdef";
-const LEVELS = ["bot.sage.1", "bot.sage.2", "bot.sage.3", "bot.sage.4"];
+const LEVELS = ["bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage", "bot.sage.match-analyst"];
 const people = ["Marta", "Long_Name_Of_20_Char", "Aleks77", "Cids"];
 const listed = people.map((username, nth) => ({ rank: nth + 1, publicKey: nth === 0 ? MARTA : keyOf(username), username, avatar: `avatar-0${nth + 1}`, wins: 40 - nth, losses: 10 + nth, gamesPlayed: 50, winRate: (40 - nth) / 50, language: "en" }));
 const accountAnswers = (language: string): Record<string, unknown> => ({

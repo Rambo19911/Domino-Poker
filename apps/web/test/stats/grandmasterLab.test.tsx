@@ -89,7 +89,7 @@ const readout = (): string => plain(document.querySelector(".labReadout")?.textC
 const nameOf = (week: HTMLElement): string => plain(week.getAttribute("aria-label"));
 
 beforeEach(() => {
-  owned = ["bot.sage.5"];
+  owned = ["bot.sage.grandmaster-lab"];
   advanced = statsOf({});
   broken = "nothing";
   asked = [];
@@ -113,7 +113,7 @@ afterEach(() => {
 
 describe("the advanced statistics in the profile", () => {
   it("are one row that leads to the Advisor for who does not own them, and are not asked for", async () => {
-    owned = ["bot.sage.4"];
+    owned = ["bot.sage.match-analyst"];
     await openStatistics();
     expect(asked).not.toContain("/stats/advanced");
     expect(screen.queryByRole("table")).toBeNull();

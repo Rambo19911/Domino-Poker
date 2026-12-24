@@ -14,7 +14,7 @@ const OVER = { done: 7, trick: [], hand: [], ended: true } as const;
 const { single, rounds } = playBoth(0);
 const ANSWERS = {
   "/auth/me": { user: { id: "u-marta", publicKey: PLAYER.publicKey, username: "Marta", avatar: "avatar-01" }, stats: { wins: 1, losses: 1, gamesPlayed: 2 }, rankBadge: null, balance: 500, language: "en" },
-  "/store/owned": { owned: ["bot.sage.1", "bot.sage.2", "bot.sage.3", "bot.sage.4"], season: null, seasonEndsAt: null, serverNow: Date.now() },
+  "/store/owned": { owned: ["bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage", "bot.sage.match-analyst"], season: null, seasonEndsAt: null, serverNow: Date.now() },
   "/review/r1": { matchId: "r1", rounds, seat: 0, names: ["Marta", "Janis", "Aleks77", "Cids"], decisions: single.decisions, playedRounds: single.playedRounds }
 };
 

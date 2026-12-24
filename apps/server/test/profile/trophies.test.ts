@@ -42,15 +42,15 @@ describe("trophies", () => {
   });
 
   it("goods are worth their prices in the catalogue, the old Sage what its three levels cost", () => {
-    const nine = ["bot.sage.1", "bot.sage.2", "bot.sage.3", "bot.sage.4", "bot.sage.5"]; // 9,000,000
+    const nine = ["bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage", "bot.sage.match-analyst", "bot.sage.grandmaster-lab"]; // 9,000,000
     const lightning = "slam.lightning"; // 800,000
     const frost = "back.sapphire-frost"; // 250,000
     expect(earned({ bought: [...nine, lightning] })).toEqual([]);
     expect(earned({ bought: [...nine, lightning, frost] })).toEqual(["trophy.high-roller"]);
     // Bought whole for 5,000,000 it still counts as 3,000,000, with its levels bought again or not.
-    expect(earned({ bought: ["bot.supportHuman", "bot.sage.4", "bot.sage.5", lightning] })).toEqual([]);
+    expect(earned({ bought: ["bot.supportHuman", "bot.sage.match-analyst", "bot.sage.grandmaster-lab", lightning] })).toEqual([]);
     expect(earned({ bought: ["bot.supportHuman", ...nine, lightning] })).toEqual([]);
-    expect(earned({ bought: ["bot.supportHuman", "bot.sage.4", "bot.sage.5", lightning, frost] })).toEqual(["trophy.high-roller"]);
+    expect(earned({ bought: ["bot.supportHuman", "bot.sage.match-analyst", "bot.sage.grandmaster-lab", lightning, frost] })).toEqual(["trophy.high-roller"]);
   });
 
   it("the winter's four items give nothing while nobody can buy them", () => {

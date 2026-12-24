@@ -11,7 +11,7 @@ import { shopTexts, type ShopTexts } from "../../lib/store/texts";
 import { Button } from "../ui/Button";
 import { ReviewButton } from "./ReviewButton";
 
-const ANALYST = getStoreItem("bot.sage.4")?.name;
+const ANALYST = getStoreItem("bot.sage.match-analyst")?.name;
 
 interface RecentGamesProps {
   readonly labels: AppStrings;
