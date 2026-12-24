@@ -150,12 +150,15 @@ export function analyseGame(review: MatchReview, { bids, moves }: Findings): Gam
   const rounds = roundsOf(review).map((facts): RoundAnalysis => {
     const bidding = bidOf.get(facts.round) ?? null;
     const own = review.decisions.flatMap(({ round, trick, legal }, index) => (round === facts.round ? [{ index, trick, isForced: legal.length === 1, found: moveAt.get(index) ?? null }] : []));
-    const costs: { choice: Choice; grade: Grade | null; loss: number }[] = [
-      ...(bidding === null ? [] : [{ choice: { kind: "bid", round: facts.round } as const, ...bidding }]),
-      ...own.flatMap(({ index, found }) => (found === null ? [] : [{ choice: { kind: "move", index } as const, ...found }]))
-    ];
-    const worst = costs.reduce<(typeof costs)[number] | null>((most, one) => (isLoss(one.grade) && one.loss > (most?.loss ?? 0) ? one : most), null);
-    return { ...facts, known: bidsKnown(facts, review.seat), bidding, moves: own, lostInBid: bidding?.loss ?? 0, lostInMoves: total(own.map(({ found }) => found?.loss ?? 0)), deciding: worst?.choice ?? null };
+    return {
+      ...facts,
+      known: bidsKnown(facts, review.seat),
+      bidding,
+      moves: own,
+      lostInBid: bidding?.loss ?? 0,
+      lostInMoves: total(own.map(({ found }) => found?.loss ?? 0)),
+      deciding: decidingOf(bidding, own.flatMap(({ found }) => found ?? []))
+    };
   });
   const grades = [...bids, ...moves].flatMap(({ grade }) => grade ?? []);
   return {
@@ -165,6 +168,14 @@ export function analyseGame(review: MatchReview, { bids, moves }: Findings): Gam
     precision: grades.length === 0 ? null : grades.filter((grade) => !isLoss(grade)).length / grades.length,
     luck: bids.length === 0 ? null : rounded(total(bids.map(({ hand }) => hand.worth - hand.usual)) / bids.length, 10)
   };
+}
+
+function decidingOf(bidding: BidAnalysis | null, moves: readonly MoveAnalysis[]): Choice | null {
+  const choices = [
+    ...(bidding === null ? [] : [{ choice: { kind: "bid", round: bidding.round } as const, ...bidding }]),
+    ...moves.map((found) => ({ choice: { kind: "move", index: found.index } as const, ...found }))
+  ].filter(({ grade }) => isLoss(grade));
+  return choices.sort((one, other) => other.loss - one.loss)[0]?.choice ?? null;
 }
 
 export function gradeOf(loss: number): Grade {

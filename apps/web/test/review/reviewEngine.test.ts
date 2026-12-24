@@ -57,6 +57,12 @@ describe("a trick with nothing to lose", () => {
   });
 });
 
+it("a tile that was not among the first to be compared is, once it looks better than those", () => {
+  const review = reviewOf(OBVIOUS_MISTAKES.find(({ why }) => why === "needs one trick and does not lead the tile that cannot lose")!);
+  const index = review.decisions.length - 1;
+  expect(judgeMove(review, index, "deep", { ...LIGHT, contenders: 0 }).best).toBe(judgeMove(review, index, "deep", LIGHT).best);
+});
+
 describe("the other players", () => {
   /** The player to the left has taken the first five tricks. 3-3 takes the sixth, 0-3 does not. */
   const twoLeft = (bids: string, plays: string): Position => ({ why: "", lead: 1, bids, hand: "01 16 25 36 04 33 03", plays: `00 12 13 01  11 14 15 16  55 45 35 25  66 56 46 36  44 34 24 04  ${plays}` });
