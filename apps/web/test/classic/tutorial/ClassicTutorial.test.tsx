@@ -6,10 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClassicTable } from "../../../components/classic/ClassicTable";
 import { ClassicRoomsScreen, type ClassicAccount } from "../../../components/classic/rooms/ClassicRoomsScreen";
 import { spStep, type SpAction, type SpMatch } from "../../../lib/classic/spMatch";
-import { DESKTOP, phonePlaces } from "../../../lib/classic/tableLayout";
+import { DESKTOP, FIVES_DESKTOP, phonePlaces } from "../../../lib/classic/tableLayout";
 import { classicTexts } from "../../../lib/classic/texts";
 import { TUTORIAL_USED_KEY } from "../../../lib/classic/tutorial/firstMatch";
-import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
+import { CLASSIC_CONFIG, type MatchState } from "@domino-poker/core/classic";
 
 import { HINT_MS, HINT_SETTLE_MS } from "../../../lib/classic/tutorial/hints";
 import { getAppStrings, type Locale } from "../../../lib/i18n";
@@ -17,6 +17,7 @@ import { LiveConnectionProvider } from "../../../lib/live/LiveConnection";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { fakeConnection } from "../../live/fakeServer";
 import { blocking, goingOut, humanToPlay, tile } from "../fixtures";
+import { fivesTurn } from "./fivesTable";
 import { bot, eventFrame, human, listFrame, outResult, playingTable, roomFrame, roundOverTable, stateFrame, summary } from "../rooms/frames";
 
 /**
@@ -37,8 +38,8 @@ const BLOCKED = "When nobody can play, the hand with the fewest dots wins the ro
 const TARGET = "Points add up from round to round. The first to reach 100 wins the game.";
 const CLOCK = "A turn lasts 20 seconds. After that, the game plays a tile for you.";
 
-function Table({ initial, locale = "en" }: { initial: SpMatch; locale?: Locale }) {
-  const [match, act] = useReducer(spStep, initial);
+function Table<State extends MatchState>({ initial, locale = "en" }: { initial: SpMatch<State>; locale?: Locale }) {
+  const [match, act] = useReducer(spStep<State>, initial);
   return (
     <ClassicTable
       match={match}
@@ -219,6 +220,40 @@ describe("the first match against the computer", () => {
     render(<Table initial={play(first(goingOut([0, 0, 0, 0])), { type: "tap", tile: tile(5, 6) })} />);
     await shown();
     expect(px(hint()!.style.left)).toBeCloseTo(places.hint.result.x, 3);
+  });
+});
+
+describe("the first match of All Fives against the computer", () => {
+  // Who has played Classic is new to the points all the same.
+  beforeEach(() => window.localStorage.setItem(TUTORIAL_USED_KEY, "used"));
+
+  it("says what the points at a tile are, under them, and then what the tile played has brought about", async () => {
+    render(<Table initial={fivesTurn()} />);
+    expect(await shown()).toBe("+5 at a tile is what it scores if you play it now.");
+    expect(px(hint()!.style.top)).toBe(FIVES_DESKTOP.hint.play.y);
+    click("Play 3-5");
+    expect(await shown()).toBe("The first double has a tile on both sides now, so two more arms are open: play there too.");
+  });
+
+  it("says how the hands left score beside a round's result, and is ended by \"Skip tutorial\"", async () => {
+    render(<Table initial={spStep(fivesTurn({ hand: [tile(3, 5)] }), { type: "tap", tile: tile(3, 5) })} />);
+    expect(await shown()).toBe("Whoever goes out scores the dots left in the other hands, to the nearest 5.");
+    click("Skip tutorial");
+    click("Next round");
+    await wait(2 * HINT_SETTLE_MS);
+    expect(document.querySelector(".classicTutorial")).toBeNull();
+  });
+
+  it("speaks the player's language", async () => {
+    render(<Table initial={fivesTurn()} locale="lv" />);
+    expect(await shown()).toBe("+5 pie kauliņa rāda, cik punktu iegūsi, ja to liksi tagad.");
+  });
+
+  it("is not in the second match", async () => {
+    render(<Table initial={fivesTurn()} />).unmount();
+    render(<Table initial={fivesTurn()} />);
+    await wait(2 * HINT_SETTLE_MS);
+    expect(document.querySelector(".classicTutorial")).toBeNull();
   });
 });
 

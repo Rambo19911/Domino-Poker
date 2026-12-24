@@ -4,8 +4,10 @@ import type { TableScene } from "../../../lib/classic/scene";
 import { spStep, type SpAction, type SpMatch } from "../../../lib/classic/spMatch";
 import { spScene } from "../../../lib/classic/spView";
 import { TICK_MS } from "../../../lib/classic/rooms/useClassicRooms";
-import { HINT_MS, HINT_SETTLE_MS, HINTS, hintPlace, openTutorial, tutorialStep, type Experience, type HintId, type Tutorial, type TutorialEvent } from "../../../lib/classic/tutorial/hints";
+import { FIVES_HINTS, HINT_MS, HINT_SETTLE_MS, HINTS, hintPlace, openTutorial, tutorialStep, type Experience, type Tutorial, type TutorialEvent, type TutorialHint } from "../../../lib/classic/tutorial/hints";
+import type { FivesScene } from "../../../lib/fives/scene";
 import { blocking, goingOut, humanToPlay, tile } from "../fixtures";
+import { fivesTurn, NOBODY_FITS } from "./fivesTable";
 
 /**
  * The first game's hints, told by the scenes a real match gives: the fixtures'
@@ -18,8 +20,8 @@ const play = (match: SpMatch, ...actions: SpAction[]) => actions.reduce(spStep, 
 const inRound = (match: SpMatch, round: number): SpMatch => ({ ...match, game: { ...match.game, round } });
 const scene = (match: SpMatch, round = 1): TableScene => spScene(inRound(match, round), ME);
 
-const table = (shown: TableScene | null, experience: Experience = "new"): TutorialEvent => ({ type: "table", scene: shown, experience });
-const current = (tutorial: Tutorial): HintId | null => (tutorial.status === "running" ? tutorial.current : null);
+const table = (shown: TableScene | FivesScene | null, experience: Experience = "new"): TutorialEvent => ({ type: "table", scene: shown, experience });
+const current = (tutorial: Tutorial): TutorialHint | null => (tutorial.status === "running" ? tutorial.current : null);
 /** The table has drawn the tutorial's hint, as it does a moment after the hint is due. */
 const drawn = (tutorial: Tutorial): Tutorial => {
   const hint = current(tutorial);
@@ -104,6 +106,59 @@ describe("the hint of the moment", () => {
   it("offers the hints of one moment in their order: how to play before the clock", () => {
     expect(current(run(table(onTheClock)))).toBe("play");
     expect(HINTS.indexOf("play")).toBeLessThan(HINTS.indexOf("clock"));
+  });
+});
+
+describe("the hints of All Fives", () => {
+  const PLAY: SpAction = { type: "tap", tile: tile(3, 5) };
+  const fives = (setup: Parameters<typeof fivesTurn>[0], ...actions: SpAction[]): FivesScene => spScene(actions.reduce(spStep, fivesTurn(setup)), ME);
+  const noScore = { hand: [tile(2, 6), tile(0, 0)] };
+  /** The hint of the moment once these have been shown. */
+  const after = (seen: readonly TutorialHint[], shown: TableScene | FivesScene) => current(tutorialStep({ status: "running", seen, current: null }, table(shown)));
+
+  it("says what the points at a tile are on the first turn with a tile that scores, on an empty table too", () => {
+    expect(current(run(table(fives({}))))).toBe("points");
+    expect(current(run(table(fives({ hand: [tile(2, 3)], table: [] }))))).toBe("points");
+  });
+
+  it("says how the open ends score on a turn with a line, and in the turn's free time after the points at a tile", () => {
+    expect(current(run(table(fives(noScore))))).toBe("ends");
+    expect(current(run(table(fives({})), { type: "expire", hint: "points" }, table(fives({}))))).toBe("ends");
+    expect(current(run(table(fives({ ...noScore, table: [] }))))).toBeNull();
+  });
+
+  it("explains the choice of an end in place of the hint on the table when a picked tile fits several", () => {
+    const setup = { hand: [tile(2, 5), tile(0, 0)] };
+    const choice = table(fives(setup, { type: "tap", tile: tile(2, 5) }));
+    expect(run(table(fives(setup)), choice)).toEqual({ status: "running", seen: ["points", "chooseEnd"], current: "chooseEnd" });
+    expect(current(run(table(fives(setup)), { type: "expire", hint: "points" }, table(fives(setup)), choice))).toBe("chooseEnd");
+  });
+
+  it("tells of the two more arms the moment the spinner has both sides, and not before", () => {
+    const waiting = fives({}, PLAY);
+    expect(waiting.hand.myTurn).toBe(false);
+    expect(current(run(table(fives({})), table(waiting)))).toBe("spinner");
+    expect(after(["points", "ends"], fives({}))).toBeNull();
+  });
+
+  it("has the result's hint for a round somebody went out of or nobody could play in, and none for a target reached", () => {
+    const out = fives({ hand: [tile(3, 5)] }, PLAY);
+    const blocked = fives({ bots: NOBODY_FITS, hand: [tile(3, 5), tile(6, 6)] }, PLAY, ...Array<SpAction>(4).fill({ type: "passShown" }));
+    const reached = fives({ totals: [145, 0, 0, 0] }, PLAY);
+    expect([out, blocked, reached].map((scene) => scene.verdict?.kind)).toEqual(["out", "blocked", "target"]);
+    expect([out, blocked, reached].map((scene) => current(run(table(scene))))).toEqual(["roundWon", "blocked", null]);
+  });
+
+  it("has Classic's for the clock, a pass and the match's points", () => {
+    const seen = ["points", "ends", "spinner"] as const;
+    expect(after(seen, { ...fives({}), clock: { seat: 0, seconds: 17 } })).toBe("clock");
+    expect(after(seen, spScene({ ...fivesTurn(), beat: { kind: "pass", seats: [0] } }, ME))).toBe("pass");
+    expect(after(seen, fives({ round: 2 }, PLAY))).toBe("target");
+  });
+
+  it("are not in a match of Classic, and Classic's hint on playing is not in one of All Fives", () => {
+    for (const shown of [myTurn, choosing, afterMyTile, passing, wentOut, blockedRound, leading, onTheClock]) expect(after(HINTS, shown)).toBeNull();
+    for (const shown of [fives({}), fives(noScore), fives({}, PLAY)]) expect(after(FIVES_HINTS, shown)).toBeNull();
   });
 });
 

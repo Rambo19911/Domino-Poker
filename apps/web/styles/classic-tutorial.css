@@ -1,4 +1,4 @@
-/* The first game's hints on the Classic Domino table (components/classic/tutorial).
+/* The first game's hints on the table of Classic Domino and All Fives (components/classic/tutorial).
    Loaded with the hints' own code, for a first match only. A hint stands in the place
    the table's layout keeps for one (lib/classic/tableLayout.ts, `hint`): in the stage's
    units on a computer, in pixels × --k on an upright phone. It takes no click: only
@@ -41,6 +41,11 @@
   max-width: 34em;
   text-wrap: pretty;
   overflow-wrap: break-word;
+}
+
+/* The longest hints, of All Fives alone: at 18px German and Belarusian take a third line, which the place has no room for. */
+.classicStage .classicHint:is([data-hint="ends"], [data-hint="spinner"]) .classicHintText {
+  font-size: 17px;
 }
 
 .classicHintSkip {

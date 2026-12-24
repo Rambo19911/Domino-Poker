@@ -59,9 +59,6 @@ const TABLES: Readonly<Record<Rules, { readonly desktop: TablePlaces; readonly m
   fives: { desktop: FIVES_DESKTOP, mark: FIVES_TABLE_EMBLEM_SRC }
 };
 
-/** The tutorial asks nothing about a guest. */
-const NOT_ASKED: TutorialPlayer = { kind: "guest" };
-
 /** The window, and where everything sits at the table in it: the stage on a computer (`desktop`: a game's own places there), the phone table on a phone. */
 export function useTablePlaces(desktop: TablePlaces = DESKTOP): { readonly viewport: TableViewport; readonly at: TablePlaces } {
   const viewport = useTableViewport();
@@ -118,9 +115,8 @@ export function ClassicTable({
   const victory = useVictory(moment, played.seats.map(({ person }) => person.loadout?.victory), useCueSounds(audio));
   const landing = useLanding(moment, winnerFirst(classicPlay(played)), victory.onCue, classicLightning(played));
   const scene = landedScene(played, landing);
-  // The hints of the first game of Classic: for the match until its places are shown.
-  const hinted = isFives(scene) ? null : scene;
-  const tutorial = useTutorial(standings === null ? hinted : null, hinted === null ? NOT_ASKED : player);
+  // The hints of the first match of the game: until its places are shown.
+  const tutorial = useTutorial(standings === null ? scene : null, player, rules);
   const who: SeatNames = { names: namesOf(scene), self: true };
   const winner = standings?.[0];
   const askToLeave = () => {
@@ -418,9 +414,9 @@ function Panel({ scene, at, t, locale }: { readonly scene: TableScene | FivesSce
   return isFives(scene) ? <FivesPanel scene={scene} places={at} t={t} locale={locale} /> : <ClassicPanel scene={scene} places={at} t={t} />;
 }
 
-/** The hint of the moment in a player's first match of Classic. */
+/** The hint of the moment in a player's first match of the game. */
 function Hints({ tutorial, scene, at, locale }: { readonly tutorial: TableTutorial | null; readonly scene: TableScene | FivesScene; readonly at: TablePlaces; readonly locale: Locale }) {
-  if (tutorial === null || isFives(scene)) return null;
+  if (tutorial === null) return null;
   return (
     // Announced politely. The region is on the table before the hints' own code has come, so the first hint is new to it.
     <div className="classicTutorial" aria-live="polite">

@@ -309,11 +309,11 @@ describe("ClassicScreen: All Fives", () => {
     open(null, { rules: "fives", target: 150, dealt: DEALT, token: "token-1", ownsLightning: true });
     expect(screen.getByRole("main", { name: "All Fives table" })).toBeTruthy();
     expect(document.querySelector(".classicEmblem")!.getAttribute("src")).toBe("/assets/images/all-fives-table.webp");
-    // Nobody lays the first tile but a player, and a browser's first match has Lightning too: Classic's hints are not for this game.
+    // Nobody lays the first tile but a player, and a browser's first match has Lightning too. Its hints are over with its end.
     expect(document.querySelectorAll(".chargeMark")).toHaveLength(1);
     await playToTheEnd(slotOf);
     expect(document.querySelector(".classicTutorial")).toBeNull();
-    expect(localStorage.length).toBe(0);
+    expect(Object.keys(localStorage)).toEqual(["domino-poker-fives-tutorial"]);
     // The winner is shown before the result here too.
     click("Skip");
     const result = document.querySelector<HTMLElement>(".classicResult")!;

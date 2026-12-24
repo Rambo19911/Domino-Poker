@@ -1,3 +1,5 @@
+import type { Rules } from "@domino-poker/core/classic";
+
 import { readLocalStorage, writeLocalStorage } from "../../safeStorage";
 
 /**
@@ -7,16 +9,20 @@ import { readLocalStorage, writeLocalStorage } from "../../safeStorage";
  * up for good. `markTutorialUsed` is the note's one writer.
  */
 export const TUTORIAL_USED_KEY = "domino-poker-classic-tutorial";
+/** The same note of All Fives. Only a match begun in this browser leaves it. */
+export const FIVES_TUTORIAL_USED_KEY = "domino-poker-fives-tutorial";
 
-/** A browser that cannot keep the note (private browsing) keeps it for the page, so the tutorial is still shown once, not in every match. */
-let unstored = false;
+const KEYS: Readonly<Record<Rules, string>> = { classic: TUTORIAL_USED_KEY, fives: FIVES_TUTORIAL_USED_KEY };
 
-export function tutorialUsed(): boolean {
-  return unstored || readLocalStorage(TUTORIAL_USED_KEY) !== null;
+/** The games whose note the browser could not keep (private browsing): the page keeps it, so the tutorial is still shown once, not in every match. */
+const unstored = new Set<Rules>();
+
+export function tutorialUsed(rules: Rules = "classic"): boolean {
+  return unstored.has(rules) || readLocalStorage(KEYS[rules]) !== null;
 }
 
 /** Leaves the note. Asked twice, or after the note is there, it changes nothing. */
-export function markTutorialUsed(): void {
-  if (tutorialUsed()) return;
-  unstored = !writeLocalStorage(TUTORIAL_USED_KEY, "used");
+export function markTutorialUsed(rules: Rules = "classic"): void {
+  if (tutorialUsed(rules)) return;
+  if (!writeLocalStorage(KEYS[rules], "used")) unstored.add(rules);
 }

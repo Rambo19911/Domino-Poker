@@ -3,12 +3,13 @@ import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { spScene } from "../../../lib/classic/spView";
-import { markTutorialUsed, TUTORIAL_USED_KEY, tutorialUsed } from "../../../lib/classic/tutorial/firstMatch";
+import { FIVES_TUTORIAL_USED_KEY, markTutorialUsed, TUTORIAL_USED_KEY, tutorialUsed } from "../../../lib/classic/tutorial/firstMatch";
 import { useTutorial } from "../../../lib/classic/tutorial/useTutorial";
 import { humanToPlay } from "../fixtures";
+import { fivesTurn } from "./fivesTable";
 
 /**
- * The browser's note of a first Classic match. The last test leaves this file's
+ * The browser's notes of a first match, one for each game. The last test leaves this file's
  * page with a note that cannot be stored, so it is the last.
  */
 
@@ -51,6 +52,17 @@ describe("the browser's note of a first match", () => {
     expect(browser.writes).toBe(1);
   });
 
+  it("is another one for All Fives: neither game's first match uses up the other's", () => {
+    const browser = storage();
+    markTutorialUsed("fives");
+    expect([tutorialUsed("fives"), tutorialUsed()]).toEqual([true, false]);
+    expect(FIVES_TUTORIAL_USED_KEY).toBe("domino-poker-fives-tutorial");
+    expect(browser.getItem(FIVES_TUTORIAL_USED_KEY)).not.toBeNull();
+    storage();
+    markTutorialUsed();
+    expect([tutorialUsed("fives"), tutorialUsed()]).toEqual([false, true]);
+  });
+
   it("is kept for the page in a browser that cannot store: the tutorial is in the first match and not in the one played after it", () => {
     const browser = storage(true);
     const first = renderHook(() => useTutorial(myTurn, { kind: "guest" }));
@@ -58,5 +70,8 @@ describe("the browser's note of a first match", () => {
     first.unmount();
     expect(browser.getItem(TUTORIAL_USED_KEY)).toBeNull();
     expect(renderHook(() => useTutorial(myTurn, { kind: "guest" })).result.current).toBeNull();
+    // The other game's first match is still to come.
+    const fives = spScene(fivesTurn(), { name: "You", avatarUrl: null, title: null });
+    expect(renderHook(() => useTutorial(fives, { kind: "guest" }, "fives")).result.current?.hint).toBe("points");
   });
 });

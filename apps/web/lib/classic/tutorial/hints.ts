@@ -1,3 +1,7 @@
+import { fives } from "@domino-poker/core/classic";
+
+import { bestPoints } from "../../fives/choices";
+import { isFives, type FivesScene } from "../../fives/scene";
 import type { TableScene } from "../scene";
 
 /**
@@ -14,10 +18,19 @@ import type { TableScene } from "../scene";
  * first one, and a moment has to stand (`HINT_SETTLE_MS`) to be a moment at all.
  */
 
-/** Every hint, in the order they are offered when the moments of several have come at once. */
+/** The table of either game. */
+export type AnyScene = TableScene | FivesScene;
+
+/** Every hint of Classic, in the order they are offered when the moments of several have come at once. */
 export const HINTS = ["chooseEnd", "play", "clock", "pass", "roundWon", "blocked", "target"] as const;
 
+/** The same of All Fives: how to play is told there with the points, not by Classic's `play`. */
+export const FIVES_HINTS = ["chooseEnd", "points", "ends", "spinner", "clock", "pass", "roundWon", "blocked", "target"] as const;
+
 export type HintId = (typeof HINTS)[number];
+
+/** A hint of either game. */
+export type TutorialHint = HintId | (typeof FIVES_HINTS)[number];
 
 /** How long a hint stays when its moment does not end sooner. */
 export const HINT_MS = 8_000;
@@ -47,16 +60,16 @@ export type Experience = "asking" | "new" | "played";
  */
 export type Tutorial =
   | { readonly status: "idle" }
-  | { readonly status: "running"; readonly seen: readonly HintId[]; readonly current: HintId | null }
+  | { readonly status: "running"; readonly seen: readonly TutorialHint[]; readonly current: TutorialHint | null }
   | { readonly status: "over" };
 
 export type TutorialEvent =
   /** What the table shows now: the match (`null` before one and once its result is shown), and what is known of the player. */
-  | { readonly type: "table"; readonly scene: TableScene | null; readonly experience: Experience }
+  | { readonly type: "table"; readonly scene: AnyScene | null; readonly experience: Experience }
   /** The table has drawn a hint: the player has it before their eyes. */
-  | { readonly type: "drawn"; readonly hint: HintId }
+  | { readonly type: "drawn"; readonly hint: TutorialHint }
   /** A hint's time is up. */
-  | { readonly type: "expire"; readonly hint: HintId }
+  | { readonly type: "expire"; readonly hint: TutorialHint }
   /** The player pressed "Skip tutorial". */
   | { readonly type: "skip" };
 
@@ -71,21 +84,34 @@ export function openTutorial(used: boolean): Tutorial {
 
 /** A hint's moment: when it `starts`, and how long it `lasts` once the hint is on the table. */
 interface Moment {
-  readonly starts: (scene: TableScene) => boolean;
-  readonly lasts: (scene: TableScene) => boolean;
+  readonly starts: (scene: AnyScene) => boolean;
+  readonly lasts: (scene: AnyScene) => boolean;
 }
 
 /** A moment that lasts as long as what started it. */
-const whilst = (on: (scene: TableScene) => boolean): Moment => ({ starts: on, lasts: on });
+const whilst = (on: (scene: AnyScene) => boolean): Moment => ({ starts: on, lasts: on });
 
-const roundOn = (scene: TableScene): boolean => scene.verdict === null;
-const myTurn = (scene: TableScene): boolean => scene.hand.myTurn;
+const roundOn = (scene: AnyScene): boolean => scene.verdict === null;
+const myTurn = (scene: AnyScene): boolean => scene.hand.myTurn;
+/** The player's turn, with no tile picked. */
+const toPlay = (scene: AnyScene): boolean => myTurn(scene) && scene.hand.picked === null;
 
-const MOMENTS: { readonly [Hint in HintId]: Moment } = {
-  /** A picked tile fits both ends, and the table asks which. */
+/** The most points a tile of the player's hand can give now; 0 when none scores. */
+export function mostPoints({ hand, view }: FivesScene): number {
+  return Math.max(0, ...hand.playable.map((tile) => bestPoints(tile, view.laid)));
+}
+
+const MOMENTS: { readonly [Hint in TutorialHint]: Moment } = {
+  /** A picked tile fits several ends, and the table asks which. */
   chooseEnd: whilst((scene) => myTurn(scene) && scene.hand.picked !== null),
   /** The player's turn with a line to play on: the tiles that fit are lit. */
-  play: whilst((scene) => myTurn(scene) && scene.hand.picked === null && scene.view.ends !== null),
+  play: whilst((scene) => toPlay(scene) && !isFives(scene) && scene.view.ends !== null),
+  /** The player's turn, and a tile of the hand can score: its points stand at it. */
+  points: whilst((scene) => toPlay(scene) && isFives(scene) && mostPoints(scene) > 0),
+  /** The player's turn with tiles on the table, whose open ends are added up. */
+  ends: whilst((scene) => toPlay(scene) && isFives(scene) && scene.view.laid.length > 0),
+  /** The round's first double has a tile on both sides, so its two other ends are open. */
+  spinner: whilst((scene) => roundOn(scene) && isFives(scene) && fives.openEnds(scene.view.laid).up !== undefined),
   /** The turn's clock runs on the player's seat: a room's table. */
   clock: whilst((scene) => myTurn(scene) && scene.clock?.seat === 0),
   /** "Pass" over the player. It is shown too briefly to read a hint by, so the hint stays until the player's next turn or the round's end. */
@@ -93,7 +119,7 @@ const MOMENTS: { readonly [Hint in HintId]: Moment } = {
   /** Someone went out: the round's result with its addition. */
   roundWon: whilst((scene) => scene.verdict?.kind === "out"),
   /** The round was blocked, with a winner or without one. */
-  blocked: whilst((scene) => scene.verdict !== null && scene.verdict.kind !== "out"),
+  blocked: whilst((scene) => scene.verdict?.kind === "blocked" || scene.verdict?.kind === "blockedTie"),
   /** A later round, while the player waits: the points add up to the target. It stays for the round. */
   target: { starts: (scene) => scene.round > 1 && roundOn(scene) && !myTurn(scene), lasts: roundOn }
 };
@@ -112,7 +138,7 @@ export function tutorialStep(tutorial: Tutorial, event: TutorialEvent): Tutorial
   }
 }
 
-function onTable(tutorial: Exclude<Tutorial, { status: "over" }>, scene: TableScene | null, experience: Experience): Tutorial {
+function onTable(tutorial: Exclude<Tutorial, { status: "over" }>, scene: AnyScene | null, experience: Experience): Tutorial {
   if (experience === "played") return OVER;
   if (experience === "asking") return tutorial;
   // A match the player only watches is none of the player's own.
@@ -120,7 +146,7 @@ function onTable(tutorial: Exclude<Tutorial, { status: "over" }>, scene: TableSc
   return advanced(tutorial.status === "idle" ? { status: "running", seen: [], current: null } : tutorial, scene);
 }
 
-function isCurrent(tutorial: Tutorial, hint: HintId): tutorial is Running {
+function isCurrent(tutorial: Tutorial, hint: TutorialHint): tutorial is Running {
   return tutorial.status === "running" && tutorial.current === hint;
 }
 
@@ -130,14 +156,15 @@ function closed(tutorial: Running): Running {
 }
 
 /** The tutorial at this moment of the match: its hint kept while its moment lasts, and the table, once free, given the first hint due. */
-function advanced(tutorial: Running, scene: TableScene): Running {
+function advanced(tutorial: Running, scene: AnyScene): Running {
   const now = tutorial.current !== null && MOMENTS[tutorial.current].lasts(scene) ? tutorial : closed(tutorial);
   if (now.current !== null) return now;
-  const due = HINTS.find((hint) => !now.seen.includes(hint) && MOMENTS[hint].starts(scene));
+  const hints: readonly TutorialHint[] = isFives(scene) ? FIVES_HINTS : HINTS;
+  const due = hints.find((hint) => !now.seen.includes(hint) && MOMENTS[hint].starts(scene));
   return due === undefined ? now : { ...now, current: due };
 }
 
 /** Where on the table a hint stands (`TablePlaces.hint`): beside the round's result while one is shown, beside the hand otherwise. */
-export function hintPlace(scene: Pick<TableScene, "verdict">): "play" | "result" {
+export function hintPlace(scene: Pick<AnyScene, "verdict">): "play" | "result" {
   return scene.verdict === null ? "play" : "result";
 }

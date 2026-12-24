@@ -2,11 +2,11 @@
 
 import { useContext, useEffect, useState } from "react";
 
-import type { TableScene } from "../../../lib/classic/scene";
 import type { Rect, TablePlaces } from "../../../lib/classic/tableLayout";
-import { HINT_MS, HINT_SETTLE_MS, hintPlace, type HintId } from "../../../lib/classic/tutorial/hints";
+import { HINT_MS, HINT_SETTLE_MS, hintPlace, mostPoints, type AnyScene, type TutorialHint } from "../../../lib/classic/tutorial/hints";
 import { hintWords, tutorialTexts } from "../../../lib/classic/tutorial/texts";
 import type { TableTutorial } from "../../../lib/classic/tutorial/useTutorial";
+import { isFives } from "../../../lib/fives/scene";
 import type { Locale } from "../../../lib/i18n";
 import { intlLocale } from "../../../lib/text/translate";
 import { Presence, PresenceContext } from "../../usePresence";
@@ -31,13 +31,14 @@ export function ClassicTutorial({
   locale
 }: {
   readonly tutorial: TableTutorial;
-  readonly scene: TableScene;
+  readonly scene: AnyScene;
   readonly at: TablePlaces;
   readonly locale: Locale;
 }) {
   const { onShown, onExpire, onSkip } = tutorial;
   const hint = useSettled(tutorial.hint);
-  const t = tutorialTexts(locale);
+  const t = tutorialTexts(locale, isFives(scene) ? "fives" : "classic");
+  const points = isFives(scene) ? mostPoints(scene) : 0;
 
   // A hint counts as shown from here, where it is drawn; and here its time starts.
   useEffect(() => {
@@ -50,15 +51,15 @@ export function ClassicTutorial({
   return (
     <Presence open={hint !== null}>
       {hint === null ? null : (
-        <Hint key={hint} hint={hint} place={at.hint[hintPlace(scene)]} phone={at.roundNo !== null} lang={intlLocale(locale)} words={hintWords(hint, t, scene)} skip={t("skip")} onSkip={onSkip} />
+        <Hint key={hint} hint={hint} place={at.hint[hintPlace(scene)]} phone={at.roundNo !== null} lang={intlLocale(locale)} words={hintWords(hint, t, { target: scene.target, points })} skip={t("skip")} onSkip={onSkip} />
       )}
     </Presence>
   );
 }
 
 /** The hint of the moment once the moment has stood `HINT_SETTLE_MS`; `null` until then, and when the moment has passed. */
-function useSettled(hint: HintId | null): HintId | null {
-  const [settled, setSettled] = useState<HintId | null>(null);
+function useSettled(hint: TutorialHint | null): TutorialHint | null {
+  const [settled, setSettled] = useState<TutorialHint | null>(null);
   useEffect(() => {
     if (hint === null) return undefined;
     const time = setTimeout(() => setSettled(hint), HINT_SETTLE_MS);
@@ -78,7 +79,7 @@ function Hint({
   skip,
   onSkip
 }: {
-  readonly hint: HintId;
+  readonly hint: TutorialHint;
   readonly place: Rect;
   /** There the whole hint is one bubble; on a computer the words are, with the button beside them. */
   readonly phone: boolean;

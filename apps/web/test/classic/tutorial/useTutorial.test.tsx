@@ -6,9 +6,10 @@ import type { TableScene } from "../../../lib/classic/scene";
 import { spStep } from "../../../lib/classic/spMatch";
 import { spScene } from "../../../lib/classic/spView";
 import { ASK_MS, type TutorialPlayer } from "../../../lib/classic/tutorial/experience";
-import { TUTORIAL_USED_KEY } from "../../../lib/classic/tutorial/firstMatch";
+import { FIVES_TUTORIAL_USED_KEY, TUTORIAL_USED_KEY } from "../../../lib/classic/tutorial/firstMatch";
 import { useTutorial } from "../../../lib/classic/tutorial/useTutorial";
 import { humanToPlay, tile } from "../fixtures";
+import { fivesTurn } from "./fivesTable";
 
 /**
  * The first game's tutorial at a table: who gets it, and that the browser
@@ -197,6 +198,34 @@ describe("an account at a browser that has no note", () => {
     const server = statsServer();
     table(myTurn, GUEST).unmount();
     table(myTurn, ANNA);
+    expect(server.fetched).not.toHaveBeenCalled();
+  });
+});
+
+describe("a browser's first match of All Fives", () => {
+  const fivesTable = (player: TutorialPlayer = GUEST) => renderHook(() => useTutorial(spScene(fivesTurn(), ME), player, "fives"));
+  const fivesUsed = () => window.localStorage.getItem(FIVES_TUTORIAL_USED_KEY) !== null;
+
+  it("gets its hints after a first match of Classic too, and leaves a note of its own", () => {
+    window.localStorage.setItem(TUTORIAL_USED_KEY, "used");
+    const first = fivesTable();
+    expect(first.result.current?.hint).toBe("points");
+    expect(fivesUsed()).toBe(true);
+    first.unmount();
+    expect(fivesTable().result.current).toBeNull();
+  });
+
+  it("leaves the first match of Classic its hints", () => {
+    fivesTable().unmount();
+    expect(used()).toBe(false);
+    expect(table(myTurn).result.current?.hint).toBe("play");
+  });
+
+  it("asks nothing about the account, and does not wait to know who plays", () => {
+    const server = statsServer();
+    expect(fivesTable(ANNA).result.current?.hint).toBe("points");
+    window.localStorage.clear();
+    expect(fivesTable({ kind: "unknown" }).result.current?.hint).toBe("points");
     expect(server.fetched).not.toHaveBeenCalled();
   });
 });

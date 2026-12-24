@@ -1,22 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { Rules } from "@domino-poker/core/classic";
 
-import type { TableScene } from "../scene";
 import { fetchClassicStats } from "../standingsApi";
 import { ASK_MS, experienceOf, playedBefore, type AccountAnswer, type TutorialPlayer } from "./experience";
 import { markTutorialUsed, tutorialUsed } from "./firstMatch";
-import { openTutorial, tutorialStep, type Experience, type HintId, type Tutorial } from "./hints";
+import { openTutorial, tutorialStep, type AnyScene, type Experience, type Tutorial, type TutorialHint } from "./hints";
 
 /** The first game's tutorial as a table draws it, while it runs. */
 export interface TableTutorial {
   /** The hint on the table now; none between hints. */
-  readonly hint: HintId | null;
+  readonly hint: TutorialHint | null;
   readonly onSkip: () => void;
   /** The table has drawn the hint. */
-  readonly onShown: (hint: HintId) => void;
+  readonly onShown: (hint: TutorialHint) => void;
   /** The hint's time is up. */
-  readonly onExpire: (hint: HintId) => void;
+  readonly onExpire: (hint: TutorialHint) => void;
 }
 
 /**
@@ -34,30 +34,32 @@ export interface TableTutorial {
  * The note is left as soon as the player's first match is on the table, so a
  * match left, or a page closed, in the middle is still the first and the last
  * with a tutorial.
+ *
+ * All Fives (`rules`) has a note of its own, and there no account is asked.
  */
-export function useTutorial(scene: TableScene | null, player: TutorialPlayer): TableTutorial | null {
+export function useTutorial(scene: AnyScene | null, player: TutorialPlayer, rules: Rules = "classic"): TableTutorial | null {
   // The one look at the browser's note: with it there, the table's tutorial is over before it starts.
-  const [fresh] = useState(() => !tutorialUsed());
+  const [fresh] = useState(() => !tutorialUsed(rules));
   const [tutorial, setTutorial] = useState<Tutorial>(() => openTutorial(!fresh));
   const open = tutorial.status !== "over";
-  const experience = useExperience(open ? player : null);
+  const experience = useExperience(open && rules === "classic" ? player : null);
   const next = open ? tutorialStep(tutorial, { type: "table", scene, experience }) : tutorial;
   if (next !== tutorial) setTutorial(next);
 
   // Begun, or found to be not due: either way this browser's first match is behind it.
   const spent = fresh && tutorial.status !== "idle";
   useEffect(() => {
-    if (spent) markTutorialUsed();
-  }, [spent]);
+    if (spent) markTutorialUsed(rules);
+  }, [spent, rules]);
 
   const onSkip = useCallback(() => setTutorial((now) => tutorialStep(now, { type: "skip" })), []);
-  const onShown = useCallback((hint: HintId) => setTutorial((now) => tutorialStep(now, { type: "drawn", hint })), []);
-  const onExpire = useCallback((hint: HintId) => setTutorial((now) => tutorialStep(now, { type: "expire", hint })), []);
+  const onShown = useCallback((hint: TutorialHint) => setTutorial((now) => tutorialStep(now, { type: "drawn", hint })), []);
+  const onExpire = useCallback((hint: TutorialHint) => setTutorial((now) => tutorialStep(now, { type: "expire", hint })), []);
   const hint = tutorial.status === "running" ? tutorial.current : undefined;
   return useMemo(() => (hint === undefined ? null : { hint, onSkip, onShown, onExpire }), [hint, onSkip, onShown, onExpire]);
 }
 
-/** What is known of the player's past games; nothing is asked for `null` (the tutorial is over). */
+/** What is known of the player's past games; nothing is asked for `null` (the tutorial is over, or its game does not ask). */
 function useExperience(player: TutorialPlayer | null): Experience {
   const [answer, setAnswer] = useState<AccountAnswer | null>(null);
   const [waited, setWaited] = useState(false);

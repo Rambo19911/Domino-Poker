@@ -1,5 +1,6 @@
-import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
+import { CLASSIC_CONFIG, type Rules } from "@domino-poker/core/classic";
 
+import { fivesMessagesOf } from "../../fives/texts";
 import type { Locale } from "../../i18n";
 import { be } from "../../locales/classicTutorial/be";
 import { cs } from "../../locales/classicTutorial/cs";
@@ -24,7 +25,7 @@ import { sv } from "../../locales/classicTutorial/sv";
 import { uk } from "../../locales/classicTutorial/uk";
 import type { TutorialMessages } from "../../locales/classicTutorial/types";
 import { translator, type Translate } from "../../text/translate";
-import type { HintId } from "./hints";
+import type { TutorialHint } from "./hints";
 
 /**
  * The first game's hints in every language of the app, apart from the game's
@@ -34,17 +35,28 @@ import type { HintId } from "./hints";
  */
 const tutorialMessages = { en, lv, et, lt, pl, de, fr, es, sv, no, fi, da, it, nl, cs, uk, ro, pt, sk, hu, be } as const satisfies Record<Locale, TutorialMessages>;
 
-export type TutorialTexts = Translate<TutorialMessages>;
+/** A text for every hint of either game, and one for the way out. */
+type HintMessages = Readonly<Record<TutorialHint | "skip", string>>;
+
+export type TutorialTexts = Translate<HintMessages>;
 
 export function tutorialMessagesOf(locale: Locale): TutorialMessages {
   return tutorialMessages[locale];
 }
 
-export function tutorialTexts(locale: Locale): TutorialTexts {
-  return translator<TutorialMessages>(locale, tutorialMessages[locale]);
+export function tutorialTexts(locale: Locale, rules: Rules = "classic"): TutorialTexts {
+  return translator<HintMessages>(locale, hintMessagesOf(locale, rules));
 }
 
-/** A hint's words at this table: the turn's time is the configuration's, the points to play to are the match's. */
-export function hintWords(hint: HintId, t: TutorialTexts, table: { readonly target: number }): string {
-  return t(hint, { seconds: CLASSIC_CONFIG.turnMs / 1000, target: table.target });
+/** All Fives has its own words, among the game's texts, for what it alone has and for what is not as in Classic. */
+function hintMessagesOf(locale: Locale, rules: Rules): HintMessages {
+  const classic = tutorialMessages[locale];
+  const fives = fivesMessagesOf(locale);
+  const messages = { ...classic, points: fives.hintPoints, ends: fives.hintEnds, spinner: fives.hintSpinner };
+  return rules === "classic" ? messages : { ...messages, chooseEnd: fives.hintChooseEnd, roundWon: fives.hintRoundWon };
+}
+
+/** A hint's words at this table: the turn's time is the configuration's, the points to play to are the match's. `points`: what a tile of the hand can score, in All Fives. */
+export function hintWords(hint: TutorialHint, t: TutorialTexts, table: { readonly target: number; readonly points?: number }): string {
+  return t(hint, { seconds: CLASSIC_CONFIG.turnMs / 1000, ...table });
 }

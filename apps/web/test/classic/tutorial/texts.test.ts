@@ -1,10 +1,11 @@
 import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
 import { describe, expect, it } from "vitest";
 
-import { HINTS } from "../../../lib/classic/tutorial/hints";
+import { FIVES_HINTS, HINTS } from "../../../lib/classic/tutorial/hints";
 import { hintWords, tutorialMessagesOf, tutorialTexts } from "../../../lib/classic/tutorial/texts";
 import { locales, type Locale } from "../../../lib/i18n";
 import { en } from "../../../lib/locales/classicTutorial/en";
+import { en as fivesEn } from "../../../lib/locales/fives/en";
 import type { TutorialMessages } from "../../../lib/locales/classicTutorial/types";
 
 const KEYS = Object.keys(en) as (keyof TutorialMessages)[];
@@ -31,6 +32,24 @@ describe("the first game's hints, English", () => {
   });
 });
 
+describe("the first game's hints of All Fives, English", () => {
+  const words = (hint: (typeof FIVES_HINTS)[number]) => hintWords(hint, tutorialTexts("en", "fives"), { target: 150, points: 15 });
+
+  it("has words of its own where the game differs, with the points the table has", () => {
+    expect(words("chooseEnd")).toBe(fivesEn.hintChooseEnd);
+    expect(words("points")).toBe("+15 at a tile is what it scores if you play it now.");
+    expect(words("ends")).toBe(fivesEn.hintEnds);
+    expect(words("spinner")).toBe(fivesEn.hintSpinner);
+    expect(words("roundWon")).toBe(fivesEn.hintRoundWon);
+  });
+
+  it("has Classic's for the rest", () => {
+    const classic = tutorialTexts("en");
+    for (const hint of ["clock", "pass", "blocked", "target"] as const) expect(words(hint), hint).toBe(hintWords(hint, classic, { target: 150 }));
+    expect(tutorialTexts("en", "fives")("skip")).toBe(en.skip);
+  });
+});
+
 describe.each(CODES)("the first game's hints: %s", (code) => {
   const messages = tutorialMessagesOf(code);
 
@@ -53,6 +72,11 @@ describe.each(CODES)("the first game's hints: %s", (code) => {
   it("fills every placeholder of every hint", () => {
     const t = tutorialTexts(code);
     for (const hint of HINTS) expect(hintWords(hint, t, { target: 100 }), hint).not.toMatch(/[{}]/u);
+  });
+
+  it("fills every placeholder of every hint of All Fives", () => {
+    const t = tutorialTexts(code, "fives");
+    for (const hint of FIVES_HINTS) expect(hintWords(hint, t, { target: 100, points: 15 }), hint).not.toMatch(/[{}]/u);
   });
 
   it("keeps every hint short: one or two sentences that fit the smallest phone's place", () => {
