@@ -1,4 +1,5 @@
-import type { cup, update } from "@domino-poker/shared";
+import { dayDeal } from "@domino-poker/core/pyramid";
+import { PYRAMID_CLEAR_COINS, pyramidDealText, type cup, type PyramidDay, type PyramidFinished, type update } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { DEFAULT_GLASS_SETTINGS, GLASS_CHANGE_EVENT, GLASS_PRESET_IDS, GLASS_SETTINGS_KEY, glassCss, withPreset, type GlassPresetId, type GlassSettings } from "../../apps/web/lib/glass/settings";
@@ -14,6 +15,7 @@ import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, START, STATES } from "./cup-mocks";
 import { openDomino } from "./full-tables";
 import { serverPort } from "./ports";
+import { bestLine, dealOn, play } from "./pyramid-run";
 import { readings } from "./readable";
 import { openRoomTable, type RoomMoment } from "./room-table";
 import { MP_BEFORE_START, MP_ROOM, mockUpdate, openAt, PAGE_VERSION } from "./update-mocks";
@@ -384,6 +386,31 @@ const SCENES: Readonly<Record<string, Scene>> = {
       await expect(lost).toBeVisible({ timeout: 500 });
     }).toPass({ timeout: 40_000 });
     await look("room-lost", lost);
+  },
+
+  "the Daily Pyramid": async (page, look) => {
+    await signIn(page);
+    const now = Date.now();
+    const { deal, par } = dayDeal("windows-e2e");
+    const day: PyramidDay = { day: new Date(now).toISOString().slice(0, 10).replaceAll("-", ""), par, pockets: 2, serverNow: now, endsAt: now + 3_600_000, deal: pyramidDealText(deal), run: { status: "open", startedAt: now }, top: [], me: null };
+    const answers = { ...accountAnswers(look.language), "/daily/pyramid": day, "/daily/pyramid/open": day };
+    await serve(page, answers);
+    await page.goto("/#daily-pyramid");
+    await page.locator(".pyrPlay:enabled").click();
+    await dealOn(page);
+    const rules = page.locator(".rulesDialog");
+    await open(page.locator(look.phone ? ".pyrTitle + .classicLeave" : ".pyrHelp"), rules);
+    await look("pyramid-rules", rules);
+    await escape(page, rules);
+    await play(page, deal, bestLine(deal, 2));
+    const end = page.locator(".pyrEnd");
+    await expect(end.locator(".pyrOutcome .uiButton")).toBeVisible();
+    await look("pyramid-not-saved", end);
+    const cleared: PyramidDay = { ...day, run: { status: "cleared", parks: par, undos: 0, timeMs: 131_000, place: 1 } };
+    Object.assign(answers, { "/daily/pyramid/finish": { day: cleared, coins: PYRAMID_CLEAR_COINS, balance: 9_001_000 } satisfies PyramidFinished });
+    await end.locator(".pyrOutcome .uiButton").click();
+    await expect(end.locator(".pyrCoins")).toBeVisible();
+    await look("pyramid-end", end, EVERY_THEME);
   },
 
   "a new password": async (page, look) => {

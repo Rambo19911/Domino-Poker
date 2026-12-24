@@ -40,11 +40,11 @@ const WHEEL_PLATES: Readonly<Record<string, string>> = {
 const WHEEL_WORDS: Readonly<Record<string, string>> = { "Daily Pyramid": ".pyrBranchState" };
 
 /**
- * Every pair of the lobby's visible parts whose boxes share more than half a pixel, as "a over b";
+ * Every pair of the visible parts, the lobby's unless others are named, whose boxes share more than half a pixel, as "a over b";
  * and the wheel itself, which is round, with less than 4 px between it and a plate, which is round
  * too, or with a plate's words over it.
  */
-export function overlapsOf(page: Page): Promise<string[]> {
+export function overlapsOf(page: Page, parts = LOBBY_PARTS): Promise<string[]> {
   return page.evaluate(
     ({ parts, writtenOn, plates, words }) => {
       const boxes = Object.entries(parts).flatMap(([part, selector]) =>
@@ -84,6 +84,6 @@ export function overlapsOf(page: Page): Promise<string[]> {
       }
       return found;
     },
-    { parts: LOBBY_PARTS, writtenOn: WRITTEN_ON, plates: WHEEL_PLATES, words: WHEEL_WORDS }
+    { parts, writtenOn: WRITTEN_ON, plates: WHEEL_PLATES, words: WHEEL_WORDS }
   );
 }
