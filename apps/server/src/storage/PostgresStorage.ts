@@ -41,7 +41,7 @@ import type {
 } from "./StoragePort.js";
 import { rulePurchase, type BossTicket, type BossTicketChange, type OpenBossTicket } from "../sp/bossTicket.js";
 import { BOSS_TICKET_COLUMNS, changingColumns, countByTier, rowToBossTicket, type BossTicketPurchase, type BossTicketRow, type BossTicketStore, type BuyBossTicketResult } from "./BossTicketStore.js";
-import { assertDebited, repeatedSpend, spendEntry, type ApplyLedgerResult, type CoinStore, type LedgerEntryInput, type LedgerRow, type SpendInput, type SpendRecord, type SpendResult, type SpendRow } from "./CoinStore.js";
+import { assertDebited, listLedgerRowsSql, repeatedSpend, spendEntry, toLedgerRowView, type ApplyLedgerResult, type CoinStore, type LedgerEntryInput, type LedgerReason, type LedgerRow, type LedgerRowView, type SpendInput, type SpendRecord, type SpendResult, type SpendRow, type StoredLedgerRow } from "./CoinStore.js";
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
 import { countFinishedGamesSql, playedDaysSql, rowToPlayedDay, type FinishedGamesStore } from "./finishedGames.js";
 import type { LoadoutStore } from "./LoadoutStore.js";
@@ -1230,6 +1230,11 @@ export class PostgresStorage
       [userId, reason]
     );
     return result.rows.map((row) => row.ref);
+  }
+
+  async listLedgerRows(userId: string, reason: LedgerReason): Promise<readonly LedgerRowView[]> {
+    const { rows } = await this.pool.query<StoredLedgerRow>(listLedgerRowsSql("$"), [userId, reason]);
+    return rows.map(toLedgerRowView);
   }
 
   async putSpToken(record: SpTokenRecord): Promise<void> {

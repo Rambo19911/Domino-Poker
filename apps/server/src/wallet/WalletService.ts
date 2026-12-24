@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { BOSS_TICKETS, bossPoints, STARTING_COINS, type BossTicketTier, type StoreItemKind } from "@domino-poker/shared";
+import { BOSS_TICKETS, bossPoints, STARTING_COINS, type BossTicketTier, type StoreItemKind, type TreeRecord } from "@domino-poker/shared";
 
 import type { BossTicketStore, BuyBossTicketResult } from "../storage/BossTicketStore.js";
 import type { CoinStore, LedgerEntryInput, Spend, SpendResult } from "../storage/CoinStore.js";
@@ -32,6 +32,11 @@ export const PURCHASE_REASON: Readonly<Record<StoreItemKind, PurchaseReason>> = 
   vault_tier: "store_purchase"
 };
 const OWNERSHIP_REASONS: readonly PurchaseReason[] = [...new Set(Object.values(PURCHASE_REASON))];
+
+type CreditReason = "cup_donation_refund" | "classic_refund" | "classic_payout" | "tree_fruit";
+
+const TREE_STEP_REF = "tree:step:";
+const TREE_FRUIT_REF = "tree:";
 
 /** Viena uzvarētāja daļa no mača bankas. */
 export interface PotShare {
@@ -276,15 +281,38 @@ export class WalletService {
     return this.creditOnce(userId, "classic_payout", ref, amount);
   }
 
+  /** Takes the price of a step (1-5) of the account's Domino Tree, once, and only if the balance covers it. */
+  async buyTreeStep(userId: string, step: number, price: number): Promise<DebitResult> {
+    return this.debitOnce(userId, "tree_step", `${TREE_STEP_REF}${step}`, price);
+  }
+
+  /** Pays the fruit of a played day (`yyyymmdd`), once. `applied`: it was paid this time. */
+  async creditTreeFruit(userId: string, day: string, amount: number): Promise<{ applied: boolean; balance: number }> {
+    return this.credit(userId, "tree_fruit", `${TREE_FRUIT_REF}${day}`, amount);
+  }
+
+  /** What the ledger knows of the account's tree. */
+  async treeLedger(userId: string): Promise<Pick<TreeRecord, "steps" | "collected">> {
+    const [steps, fruits] = await Promise.all([
+      this.coins.listLedgerRows(userId, "tree_step"),
+      this.coins.listLedgerRows(userId, "tree_fruit")
+    ]);
+    return { steps: steps.map((row) => row.createdAt), collected: fruits.map((row) => row.ref.slice(TREE_FRUIT_REF.length)) };
+  }
+
   /** Takes `fee` once per `(userId, reason, ref)`, and only if the balance covers it. */
-  private async debitOnce(userId: string, reason: "mp_entry" | "cup_entry" | "cup_donation" | "classic_entry", ref: string, fee: number): Promise<DebitResult> {
+  private async debitOnce(userId: string, reason: "mp_entry" | "cup_entry" | "cup_donation" | "classic_entry" | "tree_step", ref: string, fee: number): Promise<DebitResult> {
     const result = await this.coins.applyLedger({ id: this.createId(), userId, delta: -fee, reason, ref, minBalance: 0, now: this.clock() });
     return result.ok ? { ok: true, balance: result.balance } : result;
   }
 
-  private async creditOnce(userId: string, reason: "cup_donation_refund" | "classic_refund" | "classic_payout", ref: string, amount: number): Promise<number> {
+  private async creditOnce(userId: string, reason: CreditReason, ref: string, amount: number): Promise<number> {
+    return (await this.credit(userId, reason, ref, amount)).balance;
+  }
+
+  private async credit(userId: string, reason: CreditReason, ref: string, amount: number): Promise<{ applied: boolean; balance: number }> {
     const result = await this.coins.applyLedger({ id: this.createId(), userId, delta: amount, reason, ref, now: this.clock() });
-    return result.ok ? result.balance : this.coins.getBalance(userId);
+    return result.ok ? { applied: result.applied, balance: result.balance } : { applied: false, balance: await this.coins.getBalance(userId) };
   }
 
   /**

@@ -346,6 +346,37 @@ describe("WalletService", () => {
     });
   });
 
+  describe("the Domino Tree", () => {
+    it("takes the price of a step once, and nothing the balance cannot cover", async () => {
+      await wallet.adminAdjust("u1", "topup", 400_000);
+      expect(await wallet.buyTreeStep("u1", 1, 100_000)).toEqual({ ok: true, balance: 300_000 });
+      expect(await wallet.buyTreeStep("u1", 1, 100_000)).toEqual({ ok: true, balance: 300_000 });
+      expect(await wallet.buyTreeStep("u1", 2, 300_001)).toEqual({ ok: false, reason: "insufficient" });
+      expect(await storage.listLedgerRows("u1", "tree_step")).toEqual([{ ref: "tree:step:1", delta: -100_000, createdAt: 5000 }]);
+      // A balance that is exactly the price covers it, down to nothing.
+      expect(await wallet.buyTreeStep("u1", 2, 300_000)).toEqual({ ok: true, balance: 0 });
+    });
+
+    it("pays the fruit of a day once and says whether it was this time", async () => {
+      expect(await wallet.creditTreeFruit("u1", "20261224", 1_000)).toEqual({ applied: true, balance: 1_000 });
+      expect(await wallet.creditTreeFruit("u1", "20261224", 3_000)).toEqual({ applied: false, balance: 1_000 });
+      expect(await storage.listLedgerRows("u1", "tree_fruit")).toEqual([{ ref: "tree:20261224", delta: 1_000, createdAt: 5000 }]);
+    });
+
+    it("reads back when each step was bought and which days were collected", async () => {
+      let now = 1_000;
+      const later = new WalletService({ coins: storage, clock: () => (now += 1) });
+      expect(await later.treeLedger("u1")).toEqual({ steps: [], collected: [] });
+      await later.adminAdjust("u1", "topup", 400_000);
+      await later.buyTreeStep("u1", 1, 100_000);
+      await later.creditTreeFruit("u1", "20261223", 1_000);
+      await later.buyTreeStep("u1", 2, 300_000);
+      await later.creditTreeFruit("u1", "20261224", 3_000);
+
+      expect(await later.treeLedger("u1")).toEqual({ steps: [1_002, 1_004], collected: ["20261223", "20261224"] });
+    });
+  });
+
   describe("settleSlotSpin", () => {
     const input = {
       userId: "u1",

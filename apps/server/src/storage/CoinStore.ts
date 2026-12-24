@@ -57,7 +57,11 @@ export type LedgerReason =
   // The Daily Pyramid. `ref` = `pyramid:<yyyymmdd>`, one per account and day.
   | "pyramid_reward"
   // The Daily Wheel. `ref` = the spin's own, `wheel:<yyyymmdd>:<1-3>` or `wheel:gold:<n>`.
-  | "wheel_prize";
+  | "wheel_prize"
+  // The Domino Tree has no table: these rows are all that is kept of it. A step's price has
+  // `ref` = `tree:step:<1-5>`; the fruit of a played day `tree:<yyyymmdd>`, the day of the game.
+  | "tree_step"
+  | "tree_fruit";
 
 /**
  * Iemesli, ko drīkst rakstīt caur `applyLedger` (VIENA kustība). Slotu iemesli ir
@@ -168,6 +172,29 @@ export function assertDebited(applied: boolean, { kind, uuid }: SpendRecord): vo
   }
 }
 
+/** A row of the ledger as it is read back. */
+export interface LedgerRowView {
+  readonly ref: string;
+  readonly delta: number;
+  readonly createdAt: number;
+}
+
+/** The same row as either database gives it. PostgreSQL gives the time as text. */
+export interface StoredLedgerRow {
+  readonly ref: string;
+  readonly delta: number;
+  readonly created_at: number | string;
+}
+
+/** Parameters: the account, the reason. */
+export function listLedgerRowsSql(parameter: "$" | "?"): string {
+  return `SELECT ref, delta, created_at FROM coin_ledger WHERE user_id = ${parameter}1 AND reason = ${parameter}2 ORDER BY created_at`;
+}
+
+export function toLedgerRowView({ ref, delta, created_at }: StoredLedgerRow): LedgerRowView {
+  return { ref, delta, createdAt: Number(created_at) };
+}
+
 export interface CoinStore {
   /** Pašreizējā bilance vai 0, ja makam vēl nav rindas. */
   getBalance(userId: string): Promise<number>;
@@ -198,6 +225,9 @@ export interface CoinStore {
    * reason, ref)` garantē, ka katrs ref parādās vienreiz. Tukšs masīvs, ja nav.
    */
   listLedgerRefs(userId: string, reason: LedgerReason): Promise<readonly string[]>;
+
+  /** The rows of one reason, the oldest first. */
+  listLedgerRows(userId: string, reason: LedgerReason): Promise<readonly LedgerRowView[]>;
 }
 
 /** Runtime pārbaude, vai glabātuve atbalsta maku (abas to dara; sargs index.ts). */
@@ -209,6 +239,7 @@ export function isCoinStore(value: unknown): value is CoinStore {
     typeof (value as CoinStore).applyLedger === "function" &&
     typeof (value as CoinStore).spend === "function" &&
     typeof (value as CoinStore).sumLedgerSince === "function" &&
-    typeof (value as CoinStore).listLedgerRefs === "function"
+    typeof (value as CoinStore).listLedgerRefs === "function" &&
+    typeof (value as CoinStore).listLedgerRows === "function"
   );
 }

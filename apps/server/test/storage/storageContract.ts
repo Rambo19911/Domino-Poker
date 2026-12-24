@@ -1266,6 +1266,28 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await storage.sumLedgerSince("user-1", "mp_payout", 0)).toBe(0);
       });
 
+      it("lists the rows of one reason, the oldest first, each with its ref, delta and time", async () => {
+        const at = Date.UTC(2026, 11, 24);
+        const move = (reason: "signup" | "tree_step" | "tree_fruit", ref: string, delta: number, now: number, userId = "user-1") =>
+          storage.applyLedger({ id: `${userId}-${reason}-${ref}`, userId, delta, reason, ref, now });
+        await storage.createUser(makeUser({ id: "user-2", username: "Bob", usernameNorm: "bob" }));
+        await move("signup", "user-1", 500_000, 1);
+        await move("tree_step", "tree:step:2", -300_000, at + 1);
+        await move("tree_fruit", "tree:20261224", 1_000, at + 2);
+        await move("tree_step", "tree:step:1", -100_000, at);
+        await move("tree_fruit", "tree:20261222", 1_000, at + 4);
+        await move("tree_fruit", "tree:20261223", 1_000, at + 3);
+        await move("tree_fruit", "tree:20261225", 3_000, at + 3, "user-2");
+
+        expect(await storage.listLedgerRows("user-1", "tree_step")).toEqual([
+          { ref: "tree:step:1", delta: -100_000, createdAt: at },
+          { ref: "tree:step:2", delta: -300_000, createdAt: at + 1 }
+        ]);
+        // The time decides, not the ref.
+        expect((await storage.listLedgerRows("user-1", "tree_fruit")).map((row) => row.ref)).toEqual(["tree:20261224", "tree:20261223", "tree:20261222"]);
+        expect(await storage.listLedgerRows("user-2", "tree_step")).toEqual([]);
+      });
+
       it("rejects a debit that would breach the minBalance guard and leaves balance + ledger untouched", async () => {
         await storage.applyLedger({ id: "c1", userId: "user-1", delta: 100, reason: "signup", ref: "user-1", now: 100 });
         const tooBig = await storage.applyLedger({
