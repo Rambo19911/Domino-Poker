@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import dynamic from "next/dynamic";
+import type { Rules } from "@domino-poker/core/classic";
 import type { Level as PyramidLevel } from "@domino-poker/core/pyramid";
 import { BOSS_TICKET_ROUNDS, titleForWins } from "@domino-poker/shared";
 
@@ -355,8 +356,8 @@ interface ScreenParams {
   readonly classic: Omit<Extract<ClassicShown<ClassicTable>, { readonly kind: "bots" }>, "kind">;
   /** The Daily Pyramid's table, in place of the lobby. */
   readonly pyramid: { readonly table: Awaited<ReturnType<typeof loadPyramidScreen>>; readonly game: PyramidGame };
-  /** Classic Domino's open rooms, in place of the lobby. */
-  readonly "classic-rooms": object;
+  /** The open rooms of Classic Domino or All Fives, in place of the lobby. */
+  readonly "classic-rooms": { readonly game: Rules };
   readonly lobby: object;
 }
 type ScreenKind = keyof ScreenParams;
@@ -366,7 +367,7 @@ type Shown<K extends ScreenKind = ScreenKind> = { readonly [P in K]: { readonly 
 function shownScreen(resetToken: string | null, screen: AppScreen, atCupTable: boolean, classic: ClassicShown<ClassicTable>): Shown {
   if (resetToken !== null) return { kind: "reset", token: resetToken };
   if (screen === "lobby" && atCupTable) return { kind: "cup-table" };
-  if (screen === "lobby" && classic.kind === "rooms") return { kind: "classic-rooms" };
+  if (screen === "lobby" && classic.kind === "rooms") return { kind: "classic-rooms", game: classic.rules };
   if (screen === "lobby" && classic.kind === "bots") return { ...classic, kind: "classic" };
   return typeof screen === "string" ? { kind: screen } : screen;
 }
@@ -433,8 +434,9 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       onLeave={app.onExitPyramid}
     />
   ),
-  "classic-rooms": (_screen, app) => (
+  "classic-rooms": ({ game }, app) => (
     <ClassicRoomsScreen
+      game={game}
       account={{
         identity: app.auth.token ?? "guest",
         guest: app.auth.status !== "authenticated",

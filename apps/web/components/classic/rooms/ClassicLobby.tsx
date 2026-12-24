@@ -1,13 +1,16 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import type { Seat } from "@domino-poker/core/classic";
+import { FIVES_CONFIG, type Rules, type Seat } from "@domino-poker/core/classic";
 import type { classic } from "@domino-poker/shared";
 
+import { GAME_BRANDS } from "../../../lib/classic/brand";
 import { playerOf } from "../../../lib/classic/players";
 import { lobbyRows, type LobbyFilter, type LobbyRow, type LobbySeat } from "../../../lib/classic/rooms/lobbyView";
 import type { SeatWords } from "../../../lib/classic/rooms/roomScene";
 import type { ClassicTexts } from "../../../lib/classic/texts";
+import { fivesTexts } from "../../../lib/fives/texts";
+import type { Locale } from "../../../lib/i18n";
 import type { LinkState } from "../../../lib/live/sharedConnection";
 import { BotMark } from "../../cup/BotMark";
 import { PlayerAvatar } from "../../PlayerAvatar";
@@ -15,25 +18,25 @@ import { usePlayerOpener } from "../../profile/PlayerWindows";
 import { Button } from "../../ui/Button";
 import { panelId, Tabs } from "../../ui/Tabs";
 import { WheelDock } from "../../WheelDock";
-import { CLASSIC_NAME } from "../../../lib/classic/brand";
-
-export { CLASSIC_NAME };
 
 const TABS_BASE = "classic-rooms";
 
 /**
- * The open rooms' lobby (design 05, "Saskarne"): a glass layer over the whole
- * window that grew out of the lobby's wheel, the wheel docked in its corner as
+ * The open rooms' lobby of one game (design 05, "Saskarne"): a glass layer over
+ * the whole window that grew out of the lobby's wheel, the wheel docked in its corner as
  * the way back. The rooms in rows with four seat circles, the rules beside them
  * on a computer and under them on a phone, "Create room" in the header.
  */
 export function ClassicLobby({
+  game,
+  canOpen,
   rooms,
   link,
   guest,
   balance,
   words,
   t,
+  locale,
   onCreate,
   onSit,
   onWatch,
@@ -41,13 +44,17 @@ export function ClassicLobby({
   onBack,
   children
 }: {
-  /** The rooms as the server lists them; `null` until the list first comes. */
+  readonly game: Rules;
+  /** Whether the server opens rooms for the game (`opensRooms`). */
+  readonly canOpen: boolean;
+  /** The rooms of every game as the server lists them; `null` until the list first comes. */
   readonly rooms: readonly classic.ClassicRoomSummary[] | null;
   readonly link: LinkState;
   readonly guest: boolean;
   readonly balance: number | null;
   readonly words: SeatWords;
   readonly t: ClassicTexts;
+  readonly locale: Locale;
   readonly onCreate: () => void;
   readonly onSit: (roomId: string, seat: Seat) => void;
   readonly onWatch: (roomId: string) => void;
@@ -58,7 +65,7 @@ export function ClassicLobby({
   readonly children?: ReactNode;
 }) {
   const [filter, setFilter] = useState<LobbyFilter>("all");
-  const list = lobbyRows(rooms ?? [], filter, { guest, words });
+  const list = lobbyRows(rooms ?? [], filter, { game, guest, words });
   const offline = link !== "open";
 
   return (
@@ -66,10 +73,10 @@ export function ClassicLobby({
       <WheelDock label={t("backToLobby")} caption={t("lobby")} onClick={onBack} />
       <div className="classicRoomsPanel">
         <header className="classicRoomsHead">
-          <h1 id="classic-rooms-title">{CLASSIC_NAME}</h1>
+          <h1 id="classic-rooms-title">{GAME_BRANDS[game].name}</h1>
           <HeadChips balance={guest ? null : balance} offline={offline} t={t} />
           <div className="classicRoomsCreate">
-            <Button disabled={guest || offline} onClick={onCreate} aria-describedby={guest ? "classic-guest-note" : undefined}>
+            <Button disabled={guest || offline || !canOpen} onClick={onCreate} aria-describedby={guest ? "classic-guest-note" : undefined}>
               {t("createRoom")}
             </Button>
           </div>
@@ -91,10 +98,10 @@ export function ClassicLobby({
               </p>
             ) : null}
             {rooms === null ? null : (
-              <RoomList rows={list.rows} filtered={rooms.length > 0} guest={guest} offline={offline} t={t} onCreate={onCreate} onSit={onSit} onWatch={onWatch} />
+              <RoomList rows={list.rows} canCreate={canOpen && list.counts.all === 0} guest={guest} offline={offline} t={t} onCreate={onCreate} onSit={onSit} onWatch={onWatch} />
             )}
           </section>
-          <Rules t={t} onRules={onRules} />
+          <HowItWorks game={game} t={t} locale={locale} onRules={onRules} />
         </div>
       </div>
       {children}
@@ -119,7 +126,7 @@ function HeadChips({ balance, offline, t }: { readonly balance: number | null; r
 /** The rooms of the tab, or why there are none. */
 function RoomList({
   rows,
-  filtered,
+  canCreate,
   guest,
   offline,
   t,
@@ -128,8 +135,8 @@ function RoomList({
   onWatch
 }: {
   readonly rows: readonly LobbyRow[];
-  /** There are rooms, only none in this tab. */
-  readonly filtered: boolean;
+  /** With no rows, whether to offer a new room: not when another tab has rooms, nor when the server opens none for the game. */
+  readonly canCreate: boolean;
   readonly guest: boolean;
   readonly offline: boolean;
   readonly t: ClassicTexts;
@@ -137,7 +144,7 @@ function RoomList({
   readonly onSit: (roomId: string, seat: Seat) => void;
   readonly onWatch: (roomId: string) => void;
 }) {
-  if (rows.length === 0) return <Empty filtered={filtered} guest={guest} offline={offline} t={t} onCreate={onCreate} />;
+  if (rows.length === 0) return <Empty canCreate={canCreate} guest={guest} offline={offline} t={t} onCreate={onCreate} />;
   return (
     <ul className="classicRoomRows">
       {rows.map((row) => (
@@ -158,19 +165,19 @@ const STATE_KEYS = {
 } as const;
 
 function Empty({
-  filtered,
+  canCreate,
   guest,
   offline,
   t,
   onCreate
 }: {
-  readonly filtered: boolean;
+  readonly canCreate: boolean;
   readonly guest: boolean;
   readonly offline: boolean;
   readonly t: ClassicTexts;
   readonly onCreate: () => void;
 }) {
-  if (filtered) {
+  if (!canCreate) {
     return (
       <div className="classicRoomsEmpty">
         <b>{t("noRoomsFilter")}</b>
@@ -320,18 +327,22 @@ function FreeCircle({
   );
 }
 
-function Rules({ t, onRules }: { readonly t: ClassicTexts; readonly onRules: () => void }) {
+/** How a room works: the same for both games but for how the match ends. The button opens Classic's rules, so All Fives has none. */
+function HowItWorks({ game, t, locale, onRules }: { readonly game: Rules; readonly t: ClassicTexts; readonly locale: Locale; readonly onRules: () => void }) {
+  const target = game === "fives" ? fivesTexts(locale)("guideMatchTarget", FIVES_CONFIG.target) : t("ruleTarget");
   return (
     <aside className="classicRoomsRules" aria-labelledby="classic-rules-title">
       <h2 id="classic-rules-title">{t("rulesTitle")}</h2>
       <ul>
-        {(["ruleSeats", "ruleStart", "ruleTarget", "ruleClock", "ruleFee", "ruleLeave"] as const).map((key) => (
-          <li key={key}>{t(key)}</li>
+        {[t("ruleSeats"), t("ruleStart"), target, t("ruleClock"), t("ruleFee"), t("ruleLeave")].map((rule) => (
+          <li key={rule}>{rule}</li>
         ))}
       </ul>
-      <Button className="classicRoomsGuide" variant="secondary" onClick={onRules}>
-        {t("guideTitle")}
-      </Button>
+      {game === "classic" ? (
+        <Button className="classicRoomsGuide" variant="secondary" onClick={onRules}>
+          {t("guideTitle")}
+        </Button>
+      ) : null}
     </aside>
   );
 }

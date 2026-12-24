@@ -107,7 +107,7 @@ vi.mock("../components/classic/rooms/ClassicRoomsScreen", async () => {
         fake.roomsMounts += 1;
       }, []);
       return (
-        <div data-testid="screen" data-screen="classic-rooms">
+        <div data-testid="screen" data-screen="classic-rooms" data-game={String(props.game)}>
           <button type="button" onClick={() => call(props, "onExit")}>leave rooms</button>
           <button type="button" onClick={() => call(props, "onSeated", true)}>sit down</button>
           <button type="button" onClick={() => call(props, "onSeated", false)}>stand up</button>
@@ -1080,6 +1080,19 @@ describe("Classic Domino in the lobby", () => {
     await press("leave rooms");
     expect(shown().dataset.screen).toBe("lobby");
     expect(shown().dataset.classic).toBe("classic:100");
+  });
+
+  it("opens the rooms of the game its address names, and leaves the coin on that game", async () => {
+    fake.classic = true;
+    fake.fives = true;
+    window.history.replaceState(null, "", "/#fives-rooms");
+    await mount();
+    expect(shown().dataset).toMatchObject({ screen: "classic-rooms", game: "fives" });
+    await address("#classic-rooms");
+    expect(shown().dataset).toMatchObject({ screen: "classic-rooms", game: "classic" });
+    await address("#fives-rooms");
+    await press("leave rooms");
+    expect(shown().dataset).toMatchObject({ screen: "lobby", classic: "fives:150" });
   });
 
   it("leaves the coin on Classic after a Classic screen opened by its address, too", async () => {

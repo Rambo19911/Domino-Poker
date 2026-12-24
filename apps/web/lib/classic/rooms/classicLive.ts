@@ -1,5 +1,5 @@
 import { classic } from "@domino-poker/shared";
-import type { End, Seat, Tile } from "@domino-poker/core/classic";
+import type { End, Rules, Seat, Tile } from "@domino-poker/core/classic";
 
 import type { LinkState, SharedConnection } from "../../live/sharedConnection";
 import { giftRefusal, isReactionRefusal, type ReactionLine, type ReactionNews } from "../../reactions/news";
@@ -76,9 +76,9 @@ export class ClassicLive {
     this.send({ type: "CLASSIC_UNVIEW" });
   }
 
-  create(target: number, entryFee: number): void {
+  create(rules: Rules, target: number, entryFee: number): void {
     this.dispatch({ type: "create" });
-    this.send({ type: "CLASSIC_CREATE", target, entryFee });
+    this.send({ type: "CLASSIC_CREATE", rules, target, entryFee });
   }
 
   sit(roomId: string, seat: Seat): void {

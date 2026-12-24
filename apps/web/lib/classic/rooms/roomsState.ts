@@ -1,4 +1,4 @@
-import type { End, Seat, Tile } from "@domino-poker/core/classic";
+import type { End, Rules, Seat, Tile } from "@domino-poker/core/classic";
 import { tileEquals, type RevealedTile } from "@domino-poker/core";
 import { classic } from "@domino-poker/shared";
 
@@ -66,7 +66,8 @@ export type Notice =
   | { readonly kind: "refused"; readonly code: classic.ClassicErrorCode; readonly at: number };
 
 export interface RoomsState {
-  readonly list: { readonly rooms: readonly classic.ClassicRoomSummary[]; readonly offset: number } | null;
+  /** `games`: what the server says a room may be created for; none from a server that knows Classic only. */
+  readonly list: { readonly rooms: readonly classic.ClassicRoomSummary[]; readonly games: readonly Rules[]; readonly offset: number } | null;
   readonly room: HeldRoom | null;
   /** A room asked to be seen and not sent yet. */
   readonly opening: string | null;
@@ -92,6 +93,9 @@ export type RoomsAction =
   | { readonly type: "reset" };
 
 export const EMPTY_ROOMS: RoomsState = { list: null, room: null, opening: null, left: null, asked: null, notice: null };
+
+/** Whether the server opens rooms for the game. Every one does for Classic; one that has not named All Fives would open a Classic room in its place. */
+export const opensRooms = ({ list }: RoomsState, game: Rules): boolean => game === "classic" || (list !== null && list.games.includes(game));
 
 /** The chat lines a room keeps: as many as the server's history holds. */
 export const CHAT_LINES = 30;
@@ -164,7 +168,7 @@ const isOwnCode = (code: classic.ClassicRefusalCode): code is classic.ClassicErr
 function onFrame(state: RoomsState, message: classic.ClassicServerMessage, now: number): RoomsState {
   switch (message.type) {
     case "CLASSIC_ROOMS":
-      return { ...state, list: { rooms: message.rooms, offset: message.serverNow - now } };
+      return { ...state, list: { rooms: message.rooms, games: message.games ?? [], offset: message.serverNow - now } };
     case "CLASSIC_ROOM":
       return onRoom(state, message, now);
     case "CLASSIC_ROOM_CLOSED":

@@ -80,7 +80,7 @@ describe("the Classic side of the app's connection", () => {
   it("sends what the player does and remembers what was asked", () => {
     const { fake, live, sent } = world();
     const socket = fake.last().up();
-    live.create(100, 0);
+    live.create("fives", 100, 0);
     live.sit("room-1", 2);
     expect(live.getSnapshot().state.asked).toEqual({ kind: "sit", roomId: "room-1", seat: 2 });
     live.addBot("room-1", 3);
@@ -88,7 +88,7 @@ describe("the Classic side of the app's connection", () => {
     live.playAgain("room-1");
     live.chat("room-1", "hi");
     expect(sent(socket)).toEqual([
-      { type: "CLASSIC_CREATE", target: 100, entryFee: 0 },
+      { type: "CLASSIC_CREATE", rules: "fives", target: 100, entryFee: 0 },
       { type: "CLASSIC_SIT", roomId: "room-1", seat: 2 },
       { type: "CLASSIC_ADD_BOT", roomId: "room-1", seat: 3 },
       { type: "CLASSIC_REMOVE_BOT", roomId: "room-1", seat: 3 },

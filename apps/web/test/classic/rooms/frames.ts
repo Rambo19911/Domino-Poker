@@ -45,6 +45,11 @@ export function listFrame(rooms: readonly classic.ClassicRoomSummary[], serverNo
   return { type: "CLASSIC_ROOMS", serverNow, rooms };
 }
 
+/** The list of a server that has rooms for All Fives too, and says so. */
+export function bothGamesListFrame(rooms: readonly classic.ClassicRoomSummary[]): Frame {
+  return { type: "CLASSIC_ROOMS", serverNow: 10_000, rooms, games: ["classic", "fives"] };
+}
+
 export function closedFrame(reason: classic.ClassicCloseReason, roomId = ROOM): Frame {
   return { type: "CLASSIC_ROOM_CLOSED", roomId, reason };
 }

@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
+import type { Rules } from "@domino-poker/core/classic";
 
-import { TARGETS } from "../../../lib/classic/targets";
+import { TARGET_RANGES, TARGETS } from "../../../lib/classic/targets";
 import type { ClassicTexts } from "../../../lib/classic/texts";
 import { Dialog } from "../../Dialog";
 
@@ -15,16 +15,18 @@ function feeOf(input: string): number {
 
 /**
  * A new room (design 05, "Gaita" 3): the points to win and the entry fee, 0 for a
- * free room. The fee may not be more than the coins the player has; the server
- * decides in the end.
+ * free room. The points chosen at first are the game's own. The fee may not be
+ * more than the coins the player has; the server decides in the end.
  */
 export function CreateRoomDialog({
+  game,
   balance,
   busy,
   t,
   onCreate,
   onCancel
 }: {
+  readonly game: Rules;
   readonly balance: number | null;
   /** The room is being made: the dialog waits for the server. */
   readonly busy: boolean;
@@ -32,7 +34,7 @@ export function CreateRoomDialog({
   readonly onCreate: (target: number, entryFee: number) => void;
   readonly onCancel: () => void;
 }) {
-  const [target, setTarget] = useState<number>(CLASSIC_CONFIG.target.default);
+  const [target, setTarget] = useState<number>(TARGET_RANGES[game].default);
   const [feeInput, setFeeInput] = useState("0");
   const coins = balance ?? 0;
   const fee = feeOf(feeInput);

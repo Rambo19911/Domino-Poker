@@ -1,3 +1,4 @@
+import type { Rules } from "@domino-poker/core/classic";
 import type { classic } from "@domino-poker/shared";
 
 import type { Four, Person } from "../scene";
@@ -5,10 +6,10 @@ import { personOf, type SeatWords } from "./roomScene";
 import type { FreeAction } from "./roomScreen";
 
 /**
- * The Classic lobby's list (design 05, "Saskarne"): a row per room, in the
- * server's order (rooms with a free seat first, newest first), with its owner,
- * target, fee, state and four seat circles: a person's picture and name, a bot,
- * or a free seat with what it offers. Filtered to free rooms or rooms with a fee.
+ * The open rooms' list (design 05, "Saskarne"): a row per room of the lobby's
+ * game, in the server's order (rooms with a free seat first, newest first), with
+ * its owner, target, fee, state and four seat circles: a person's picture and
+ * name, a bot, or a free seat with what it offers. Filtered to free rooms or rooms with a fee.
  */
 
 export type LobbyFilter = "all" | "free" | "paid";
@@ -38,7 +39,15 @@ const KEEPS: { readonly [F in LobbyFilter]: (fee: number) => boolean } = {
   paid: (fee) => fee > 0
 };
 
-export function lobbyRows(rooms: readonly classic.ClassicRoomSummary[], filter: LobbyFilter, context: { readonly guest: boolean; readonly words: SeatWords }): LobbyList {
+interface LobbyContext {
+  /** The game whose lobby it is: a room of the other one is not listed. */
+  readonly game: Rules;
+  readonly guest: boolean;
+  readonly words: SeatWords;
+}
+
+export function lobbyRows(all: readonly classic.ClassicRoomSummary[], filter: LobbyFilter, context: LobbyContext): LobbyList {
+  const rooms = all.filter((room) => (room.rules ?? "classic") === context.game);
   const count = (kept: LobbyFilter): number => rooms.filter((room) => KEEPS[kept](room.entryFee)).length;
   return {
     rows: rooms.filter((room) => KEEPS[filter](room.entryFee)).map((room) => rowOf(room, context)),
@@ -46,7 +55,7 @@ export function lobbyRows(rooms: readonly classic.ClassicRoomSummary[], filter: 
   };
 }
 
-function rowOf(room: classic.ClassicRoomSummary, context: { readonly guest: boolean; readonly words: SeatWords }): LobbyRow {
+function rowOf(room: classic.ClassicRoomSummary, context: LobbyContext): LobbyRow {
   const seat = (index: 0 | 1 | 2 | 3): LobbySeat => {
     const one = room.seats[index];
     if (one.kind === "human") return { kind: "person", person: personOf(one), away: one.away };

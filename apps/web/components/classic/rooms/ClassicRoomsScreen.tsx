@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { Rules } from "@domino-poker/core/classic";
 import type { classic } from "@domino-poker/shared";
 
+import { GAME_BRANDS } from "../../../lib/classic/brand";
 import { noticeWords } from "../../../lib/classic/rooms/roomWords";
-import type { HeldRoom, Notice } from "../../../lib/classic/rooms/roomsState";
+import { opensRooms, type HeldRoom, type Notice } from "../../../lib/classic/rooms/roomsState";
 import { seatKnown } from "../../../lib/classic/rooms/seatHold";
 import { useClassicRooms, type ClassicRooms } from "../../../lib/classic/rooms/useClassicRooms";
 import { classicTexts, type ClassicTexts } from "../../../lib/classic/texts";
@@ -17,7 +19,7 @@ import { Dialog } from "../../Dialog";
 import { PlayerWindows } from "../../profile/PlayerWindows";
 import { Presence } from "../../usePresence";
 import { ClassicRulesDialog } from "../ClassicRulesDialog";
-import { CLASSIC_NAME, ClassicLobby } from "./ClassicLobby";
+import { ClassicLobby } from "./ClassicLobby";
 import { ClassicRoomTable } from "./ClassicRoomTable";
 import { CreateRoomDialog } from "./CreateRoomDialog";
 
@@ -36,11 +38,12 @@ export interface ClassicAccount {
 }
 
 /**
- * Classic Domino's open rooms: their lobby, and the table of the room the
- * player sits at or watches, on the app's one connection. Why the server
- * refused or closed a room is told in plain words over either.
+ * The open rooms of Classic Domino or of All Fives: their lobby, and the table
+ * of the room the player sits at or watches, on the app's one connection. Why
+ * the server refused or closed a room is told in plain words over either.
  */
 export function ClassicRoomsScreen({
+  game = "classic",
   account,
   labels,
   locale,
@@ -48,6 +51,8 @@ export function ClassicRoomsScreen({
   onExit,
   onSeated
 }: {
+  /** The game whose rooms are listed and created. */
+  readonly game?: Rules;
   readonly account: ClassicAccount;
   readonly labels: AppStrings;
   readonly locale: Locale;
@@ -62,10 +67,11 @@ export function ClassicRoomsScreen({
     if (seated !== null) onSeated?.(seated);
   }, [seated, onSeated]);
   if (rooms === null) return null;
-  return <RoomsScreen rooms={rooms} account={account} labels={labels} locale={locale} audio={audio} onExit={onExit} />;
+  return <RoomsScreen game={game} rooms={rooms} account={account} labels={labels} locale={locale} audio={audio} onExit={onExit} />;
 }
 
 function RoomsScreen({
+  game,
   rooms,
   account,
   labels,
@@ -73,6 +79,7 @@ function RoomsScreen({
   audio,
   onExit
 }: {
+  readonly game: Rules;
   readonly rooms: ClassicRooms;
   readonly account: ClassicAccount;
   readonly labels: AppStrings;
@@ -85,6 +92,7 @@ function RoomsScreen({
   const { room, notice, list } = snapshot.state;
   // One thing at a time over the lobby: the form of a new room, or the game's rules.
   const [dialog, setDialog] = useState<"create" | "rules" | null>(null);
+  const canOpen = opensRooms(snapshot.state, game);
   const words = { bot: labels.mpBot };
   useBalanceRefresh(room, account);
   useRefreshOnClose(notice, account.refresh);
@@ -98,7 +106,7 @@ function RoomsScreen({
   // Drawn inside the screen it is over: the theme's colours are the screen's.
   const noticeOver = (
     <Presence open={told.shown !== null}>
-      {told.shown === null ? null : <NoticeDialog notice={told.shown} t={t} onClose={() => live.local({ type: "dismiss" })} />}
+      {told.shown === null ? null : <NoticeDialog notice={told.shown} game={game} t={t} onClose={() => live.local({ type: "dismiss" })} />}
     </Presence>
   );
 
@@ -106,12 +114,15 @@ function RoomsScreen({
     return (
       <PlayerWindows labels={labels} playClick={() => audio.play("uiClick")}>
         <ClassicLobby
+          game={game}
+          canOpen={canOpen}
           rooms={list === null ? null : list.rooms}
           link={snapshot.link}
           guest={account.guest}
           balance={account.balance}
           words={words}
           t={t}
+          locale={locale}
           onCreate={() => {
             audio.play("uiClick");
             setDialog("create");
@@ -124,12 +135,13 @@ function RoomsScreen({
           onWatch={(roomId) => live.view(roomId)}
           onBack={onExit}
         >
-          <Presence open={dialog === "create"}>
+          <Presence open={dialog === "create" && canOpen}>
             <CreateRoomDialog
+              game={game}
               balance={account.balance}
               busy={snapshot.state.asked?.kind === "create"}
               t={t}
-              onCreate={(target, entryFee) => live.create(target, entryFee)}
+              onCreate={(target, entryFee) => live.create(game, target, entryFee)}
               onCancel={() => setDialog(null)}
             />
           </Presence>
@@ -169,13 +181,13 @@ function noticesOf(notice: Notice | null, inRoom: boolean): { readonly chat: Not
 }
 
 /** Why a room was closed, or why the server said no. */
-function NoticeDialog({ notice, t, onClose }: { readonly notice: Notice; readonly t: ClassicTexts; readonly onClose: () => void }) {
+function NoticeDialog({ notice, game, t, onClose }: { readonly notice: Notice; readonly game: Rules; readonly t: ClassicTexts; readonly onClose: () => void }) {
   const heldNote = useHeldNote();
   // A start refused during an update's countdown is refused for it, whatever else the code could mean.
   const held = notice.kind === "refused" && notice.code === "wrong_state";
   return (
     <Dialog ariaLabelledBy="classic-notice-title" className="alertDialog classicNotice" onEscape={onClose}>
-      <h2 id="classic-notice-title">{notice.kind === "closed" ? CLASSIC_NAME : t("errTitle")}</h2>
+      <h2 id="classic-notice-title">{notice.kind === "closed" ? GAME_BRANDS[game].name : t("errTitle")}</h2>
       <p role="alert">{(held ? heldNote : null) ?? noticeWords(notice, t)}</p>
       <div className="dialogActions">
         <button className="primaryButton" type="button" onClick={onClose}>

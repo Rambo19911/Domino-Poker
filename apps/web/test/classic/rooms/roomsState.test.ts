@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { EMPTY_ROOMS, reduceRooms, type RoomsAction, type RoomsState } from "../../../lib/classic/rooms/roomsState";
+import { EMPTY_ROOMS, opensRooms, reduceRooms, type RoomsAction, type RoomsState } from "../../../lib/classic/rooms/roomsState";
 import {
   OTHER,
   ROOM,
   bot,
+  bothGamesListFrame,
   chatFrame,
   closedFrame,
   errorFrame,
@@ -38,6 +39,25 @@ describe("the room list", () => {
   it("is replaced whole by the next list", () => {
     const state = run(frame(listFrame([summary(), summary({ id: OTHER })])), frame(listFrame([summary({ id: OTHER })])));
     expect(state.list?.rooms.map((room) => room.id)).toEqual([OTHER]);
+  });
+});
+
+describe("the games a room can be created for", () => {
+  it("are Classic alone at a server that names none: it would open a Classic room for All Fives", () => {
+    const state = run(frame(listFrame([])));
+    expect(opensRooms(state, "fives")).toBe(false);
+    expect(opensRooms(state, "classic")).toBe(true);
+  });
+
+  it("are All Fives too once the server has named it, and no more when its next list does not", () => {
+    expect(opensRooms(EMPTY_ROOMS, "fives")).toBe(false);
+    const named = run(frame(bothGamesListFrame([])));
+    expect(opensRooms(named, "fives")).toBe(true);
+    expect(opensRooms(from(named, frame(listFrame([]))), "fives")).toBe(false);
+  });
+
+  it("are Classic before any list has come: every server has it", () => {
+    expect(opensRooms(EMPTY_ROOMS, "classic")).toBe(true);
   });
 });
 

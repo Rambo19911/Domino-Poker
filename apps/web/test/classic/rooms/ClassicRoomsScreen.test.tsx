@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { Rules } from "@domino-poker/core/classic";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,7 +10,7 @@ import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { profileServer } from "../../profile/profileServer";
 import { PUBLIC_KEY } from "../../publicKey";
 import { fakeConnection, type FakeSocket } from "../../live/fakeServer";
-import { bot, chatFrame, closedFrame, errorFrame, free, human, leaverBot, listFrame, matchOverTable, playingTable, roomFrame, roundOverTable, stateFrame, summary } from "./frames";
+import { bot, bothGamesListFrame, chatFrame, closedFrame, errorFrame, fivesFrames, free, human, leaverBot, listFrame, matchOverTable, playingTable, roomFrame, roundOverTable, stateFrame, summary } from "./frames";
 
 /**
  * The open rooms as a player uses them: the list, a room's seats, the match, its
@@ -23,13 +24,13 @@ const anna: ClassicAccount = { identity: "u-anna", guest: false, player: { kind:
 const guest: ClassicAccount = { identity: "guest", guest: true, player: { kind: "guest" }, balance: null, refresh: () => undefined };
 
 /** The screen on a fake server whose clock is this device's: frames come at 10 s. */
-function mount(account: ClassicAccount = anna) {
+function mount(account: ClassicAccount = anna, game: Rules = "classic") {
   const world = fakeConnection();
   const onExit = vi.fn();
   const onSeated = vi.fn();
   render(
     <LiveConnectionProvider connection={world.connection} token="token-1">
-      <ClassicRoomsScreen account={account} labels={labels} locale="en" audio={audio} onExit={onExit} onSeated={onSeated} />
+      <ClassicRoomsScreen game={game} account={account} labels={labels} locale="en" audio={audio} onExit={onExit} onSeated={onSeated} />
     </LiveConnectionProvider>
   );
   const socket = world.last();
@@ -148,13 +149,82 @@ describe("the lobby", () => {
     expect((screen.getByRole("button", { name: "Create" }) as HTMLButtonElement).disabled).toBe(true);
     act(() => fireEvent.change(fee, { target: { value: "40" } }));
     click("Create");
-    expect(sent()).toContainEqual({ type: "CLASSIC_CREATE", target: 150, entryFee: 40 });
+    expect(sent()).toContainEqual({ type: "CLASSIC_CREATE", rules: "classic", target: 150, entryFee: 40 });
   });
 
   it("goes back to the main lobby from the wheel", () => {
     const { onExit } = mount();
     click("Back to lobby");
     expect(onExit).toHaveBeenCalled();
+  });
+});
+
+describe("the lobby of All Fives", () => {
+  const createButtons = () => screen.getAllByRole("button", { name: "Create room" }) as HTMLButtonElement[];
+
+  it("lists its own rooms under its own name, and Classic's lobby none of them", () => {
+    const rooms = [summary(), summary({ id: "room-2", rules: "fives", owner: { name: "Ben", avatar: null, publicKey: null }, target: 150 })];
+    const fives = mount(anna, "fives");
+    fives.emit(bothGamesListFrame(rooms));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("All Fives");
+    expect(screen.getByRole("tab", { name: "All · 1" })).toBeTruthy();
+    expect(within(screen.getByRole("listitem", { name: "Ben's room" })).getByText("To 150")).toBeTruthy();
+    expect(screen.queryByRole("listitem", { name: "Anna's room" })).toBeNull();
+    cleanup();
+    mount().emit(bothGamesListFrame(rooms));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Classic Domino");
+    expect(screen.getByRole("listitem", { name: "Anna's room" })).toBeTruthy();
+    expect(screen.queryByRole("listitem", { name: "Ben's room" })).toBeNull();
+  });
+
+  it("creates a room of All Fives, to 150 points unless others are chosen", () => {
+    const { emit, sent } = mount(anna, "fives");
+    emit(bothGamesListFrame([]));
+    expect(screen.getByText("No rooms yet")).toBeTruthy();
+    act(() => fireEvent.click(createButtons()[0]!));
+    expect(screen.getByRole("button", { name: "150", pressed: true })).toBeTruthy();
+    click("Create");
+    expect(sent()).toContainEqual({ type: "CLASSIC_CREATE", rules: "fives", target: 150, entryFee: 0 });
+  });
+
+  it("at a server without the game has no room to join and none to create, and says so", () => {
+    const { emit } = mount(anna, "fives");
+    // Until the server's list comes nobody knows whether it has the game.
+    expect(createButtons().map((button) => button.disabled)).toEqual([true]);
+    emit(listFrame([summary()]));
+    expect(screen.getByText("No rooms of this kind right now.")).toBeTruthy();
+    expect(createButtons().map((button) => button.disabled)).toEqual([true]);
+  });
+
+  it("puts the form of a new room away when the server comes back without the game", () => {
+    const { emit } = mount(anna, "fives");
+    emit(bothGamesListFrame([]));
+    act(() => fireEvent.click(createButtons()[0]!));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    emit(listFrame([]));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("tells how its own match ends, and does not offer Classic's rules", () => {
+    mount(anna, "fives");
+    expect(screen.getByText(/It stops the moment someone reaches them/)).toBeTruthy();
+    expect(screen.queryByText(/Going out scores the pips/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Classic Domino rules" })).toBeNull();
+  });
+
+  it("names the game whose room was closed", () => {
+    const { emit } = mount(anna, "fives");
+    emit(roomFrame({ rules: "fives", target: 150 }, 1));
+    emit(closedFrame("owner_left"));
+    expect(screen.getByRole("dialog", { name: "All Fives" })).toBeTruthy();
+  });
+
+  it("keeps a room whose match has started on its seats: its table is not drawn yet", () => {
+    const { emit } = mount(anna, "fives");
+    emit(roomFrame({ rules: "fives", target: 150, state: "PLAYING", seats: [human("Anna"), human("Ben"), bot, bot] }, 0));
+    fivesFrames().forEach(emit);
+    expect(screen.getByRole("heading", { name: "Anna's room" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Close room" })).toBeTruthy();
   });
 });
 
