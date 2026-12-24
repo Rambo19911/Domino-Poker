@@ -1,4 +1,5 @@
-import { FREE_REACTIONS, type PublicKey, type RoomView, type ServerEvent } from "@domino-poker/shared";
+import { moveText, solve } from "@domino-poker/core/pyramid";
+import { FREE_REACTIONS, readPyramidDeal, type PublicKey, type RoomView, type ServerEvent } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthService } from "../../src/auth/AuthService.js";
@@ -8,6 +9,7 @@ import { LeaderboardService } from "../../src/leaderboard/LeaderboardService.js"
 import type { GatewayConnection } from "../../src/net/GatewayConnection.js";
 import { CoreMessageRouter } from "../../src/net/messageRouter.js";
 import { WebSocketGateway } from "../../src/net/WebSocketGateway.js";
+import { PyramidService } from "../../src/pyramid/PyramidService.js";
 import { GiftTill } from "../../src/reactions/GiftTill.js";
 import { RoomManager } from "../../src/rooms/RoomManager.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
@@ -15,7 +17,7 @@ import { WalletService } from "../../src/wallet/WalletService.js";
 import { expectNoAccountIds, framesTo } from "../noAccountIds.js";
 
 /**
- * Domino Poker's rooms, table, chat and leaderboard with real accounts: nobody is
+ * Domino Poker's rooms, table, chat and leaderboard, and the Daily Pyramid, with real accounts: nobody is
  * sent an account's id, and whoever has an account is told by their public key.
  */
 
@@ -187,6 +189,28 @@ describe("no account id in Domino Poker", () => {
     expectNoAccountIds(
       [forNobody, forEve].map((body) => ({ what: "/auth/leaderboard", text: JSON.stringify(body) })),
       [ann.id, ben.id, eve.id]
+    );
+  });
+
+  it("the Daily Pyramid: no answer names an account's id, the day's seed or the moves of a result", async () => {
+    const [ann, ben, eve] = [await account("Ann", 9), await account("Ben", 5), await account("Eve", 1)];
+    const pyramid = new PyramidService({ store: storage, clock: () => NOW });
+    const sent: unknown[] = [await pyramid.day(ann.id), await pyramid.open()];
+    let moves: string[] = [];
+    for (const { id } of [ann, ben, eve]) {
+      const opened = await pyramid.open(id);
+      moves = solve(readPyramidDeal(opened.deal!), 2)!.line.map(moveText);
+      sent.push(opened, await pyramid.day(id));
+      if (id !== eve.id) sent.push(await pyramid.finish(id, { day: opened.day, moves, undos: 0 }), await pyramid.day(id));
+    }
+    const last = await pyramid.day();
+    sent.push(last, await pyramid.day(eve.id));
+
+    expect(last.top.map((row) => row.publicKey).sort()).toEqual([ann.key, ben.key].sort());
+    const { seed } = (await storage.findPyramidDay(last.day))!;
+    expectNoAccountIds(
+      sent.map((body, index) => ({ what: `pyramid answer ${index}`, text: JSON.stringify(body) })),
+      [ann.id, ben.id, eve.id, seed, moves.join(" "), JSON.stringify(moves)]
     );
   });
 });

@@ -32,6 +32,7 @@ import { createWeeklyTaskHandler } from "./http/weeklyTaskRoutes.js";
 import { createBossTicketHandler } from "./http/bossTicketRoutes.js";
 import { createSpRewardHandler } from "./http/spRewardRoutes.js";
 import { createProfileHandler } from "./http/profileRoutes.js";
+import { createPyramidHandler } from "./http/pyramidRoutes.js";
 import { createStatsHandler } from "./http/statsRoutes.js";
 import { mountReleaseNotes } from "./releaseNotes/mountReleaseNotes.js";
 import { createSlotHandler } from "./http/slotRoutes.js";
@@ -45,6 +46,7 @@ import { PostgresEventBus } from "./net/PostgresEventBus.js";
 import { WebSocketGateway } from "./net/WebSocketGateway.js";
 import { attachWebSocketGateway, drainWebSockets } from "./net/wsTransport.js";
 import { ProfileService } from "./profile/ProfileService.js";
+import { PyramidService } from "./pyramid/PyramidService.js";
 import { createReviewHandler } from "./review/reviewRoutes.js";
 import { ReviewService } from "./review/ReviewService.js";
 import { withSeatNames } from "./review/seatNames.js";
@@ -65,6 +67,7 @@ import { isSpTokenStore } from "./storage/SpTokenStore.js";
 import { isLoadoutStore } from "./storage/LoadoutStore.js";
 import { isPatronStore } from "./storage/PatronStore.js";
 import { isProfileStore } from "./storage/ProfileStore.js";
+import { isPyramidStore } from "./storage/PyramidStore.js";
 import { isReviewStore } from "./storage/ReviewStore.js";
 import { isPlayerStatsStore } from "./storage/PlayerStatsStore.js";
 import { MpStatsRecorder } from "./stats/MpStatsRecorder.js";
@@ -630,7 +633,8 @@ const server = createHealthHttpServer({
   connectionCount: () => gateway.onlineCount(),
   // The API modules in precedence order: the first that claims a request answers it. Most own
   // their paths alone, but Classic claims everything under /classic/, so matches against bots,
-  // /classic/solo/, stand before it. A new module adds one entry here.
+  // /classic/solo/, stand before it, and the daily tasks claim everything under /daily/, so the
+  // pyramid, /daily/pyramid, stands before them. A new module adds one entry here.
   apiHandlers: [
     ...(chatTranslation
       ? [
@@ -740,6 +744,18 @@ const server = createHealthHttpServer({
             webOrigins: config.webOrigins,
             clock,
             dev: config.nodeEnv !== "production"
+          })
+        ]
+      : []),
+    ...(authService && isPyramidStore(storage) && isAuthStore(storage)
+      ? [
+          createPyramidHandler({
+            auth: authService,
+            pyramid: new PyramidService({ store: storage, clock, listLooks: loadouts?.listLooks }),
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production",
+            trustProxy: config.trustProxy
           })
         ]
       : []),
