@@ -88,6 +88,7 @@ button.pyrTile {
 .pyrPocket {
   position: absolute;
   padding: 0;
+  -webkit-tap-highlight-color: transparent;
   border: 2px dashed rgb(var(--text-primary-rgb) / 0.32);
   border-radius: 12.5px;
   background: rgb(var(--shadow-rgb) / 0.22);
@@ -168,6 +169,7 @@ button.pyrTile {
 .pyrAct {
   position: absolute;
   padding: 0;
+  -webkit-tap-highlight-color: transparent;
   border: 2px solid rgb(var(--primary-rgb) / 0.8);
   border-radius: 999px;
   background: rgb(var(--overlay-rgb) / 0.9);
