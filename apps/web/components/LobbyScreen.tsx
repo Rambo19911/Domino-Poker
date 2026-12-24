@@ -211,7 +211,7 @@ export function LobbyScreen({
     branches: [
       {
         id: "bosses",
-        compact: "button",
+        compact: "plate",
         render: (place) => (
           <BossBranch
             place={place}

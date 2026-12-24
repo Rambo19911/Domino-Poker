@@ -78,6 +78,12 @@ describe("the wheel's dial of rounds", () => {
     expect(document.querySelector(".compactRoundHeader output")?.textContent).toBe("7");
   });
 
+  it("has no row of plates under the compact buttons while no branch is one", () => {
+    draw({ min: 1, max: 31, value: 7 });
+    expect(document.querySelector(".compactMultiplayerButton")).not.toBeNull();
+    expect(document.querySelector(".lobbyPlates")).toBeNull();
+  });
+
   it("steps by one from the arc's buttons, the compact buttons and the arrow keys", () => {
     const onChange = draw({ min: 1, max: 50, value: 7 });
     fireEvent.click(within(".roundArcSelector", t.increaseRounds));

@@ -208,6 +208,62 @@
   display: none;
 }
 
+/* The compact lobby's row of small round plates under its buttons: a picture in a circle, its name under it. */
+.lobbyPlates {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+
+.lobbyPlate {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 84px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-size: 11px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.lobbyPlate > span:first-child {
+  width: 64px;
+  height: 64px;
+  padding: 3px;
+  border-radius: 50%;
+  background: rgb(var(--wheel-arc-bottom-rgb) / 0.94);
+  box-shadow:
+    inset 0 0 0 2px rgb(var(--primary-rgb) / 0.8),
+    0 8px 18px rgb(var(--shadow-rgb) / 0.45);
+}
+
+.lobbyPlate img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  opacity: 0.95;
+}
+
+/* Something waits behind the plate: a gold dot on the circle's upper right edge. */
+.lobbyPlate[data-dot]::after {
+  position: absolute;
+  top: 9px;
+  left: calc(50% + 23px);
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--overlay);
+  border-radius: 50%;
+  background: var(--coin);
+  content: "";
+  transform: translate(-50%, -50%);
+}
+
 .modeWheel::before {
   content: "";
   position: absolute;

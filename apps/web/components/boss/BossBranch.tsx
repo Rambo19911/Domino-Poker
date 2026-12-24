@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { ARENA_EMBLEM_SRC, ARENA_NAME } from "../../lib/boss/bossArt";
 import type { BranchPlace } from "../LobbyWheel";
@@ -18,6 +18,8 @@ const BOXES: CSSProperties = Object.assign(
   })
 );
 
+const EMBLEM = <img className="bossBranchEmblem" src={ARENA_EMBLEM_SRC} alt="" width={512} height={512} draggable={false} />;
+
 interface BranchProps {
   /** What the button is called: the arena's name, and that a reward waits in it. */
   readonly spoken: string;
@@ -26,9 +28,14 @@ interface BranchProps {
   readonly onOpen: () => void;
 }
 
-/** The Boss Arena's branch where the lobby draws it: a plate on the wheel, or a button of its own on a phone. */
+/** The Boss Arena's branch where the lobby draws it: a plate on the wheel, or a small one in the row under a phone's buttons. */
 export function BossBranch({ place, ...props }: BranchProps & { readonly place: BranchPlace }) {
-  return place === "wheel" ? <BossWheelBranch {...props} /> : <BranchButton {...props} className="bossBranch bossBranchRow" />;
+  if (place === "wheel") return <BossWheelBranch {...props} />;
+  return (
+    <BranchButton {...props} className="bossBranch lobbyPlate">
+      <span>{EMBLEM}</span>
+    </BranchButton>
+  );
 }
 
 function BossWheelBranch(props: BranchProps) {
@@ -51,15 +58,24 @@ function BossWheelBranch(props: BranchProps) {
           </g>
         ))}
       </svg>
-      <BranchButton {...props} className="bossBranch bossBranchWheel" style={BOXES} />
+      <BranchButton {...props} className="bossBranch bossBranchWheel" style={BOXES}>
+        {EMBLEM}
+      </BranchButton>
     </>
   );
 }
 
-function BranchButton({ spoken, dot, onOpen, className, style }: BranchProps & { readonly className: string; readonly style?: CSSProperties }) {
+interface ButtonProps extends BranchProps {
+  readonly className: string;
+  readonly style?: CSSProperties;
+  /** The emblem as this place frames it; the name follows it. */
+  readonly children: ReactNode;
+}
+
+function BranchButton({ spoken, dot, onOpen, className, style, children }: ButtonProps) {
   return (
     <button className={className} style={style} type="button" data-boss-branch="" data-dot={dot || undefined} aria-label={spoken} onClick={onOpen}>
-      <img className="bossBranchEmblem" src={ARENA_EMBLEM_SRC} alt="" width={512} height={512} draggable={false} />
+      {children}
       <span className="bossBranchName">{ARENA_NAME}</span>
     </button>
   );

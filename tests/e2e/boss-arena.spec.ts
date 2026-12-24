@@ -8,8 +8,8 @@ import { overlapsOf } from "./lobby-parts";
 import { newcomer } from "./newcomer";
 import { serverOrigin, serverPort } from "./ports";
 
-// The Boss Arena as a player finds it: a plate of its own on the lobby's wheel, a button
-// under Multiplayer on a phone. It opens a layer over the lobby with the three bosses and the
+// The Boss Arena as a player finds it: a plate of its own on the lobby's wheel, a small
+// one under Multiplayer on a phone. It opens a layer over the lobby with the three bosses and the
 // two challenges; a game started there comes back there; its reward is paid once, whatever
 // tab asks for it. Runs in every run: with the cup or Classic Domino on, the arena stands
 // beside their branches, and without them on its own.

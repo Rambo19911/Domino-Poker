@@ -593,10 +593,14 @@ describe("the Boss Arena's branch and layer", () => {
     }
   });
 
-  it("is a button under Multiplayer on a phone, not a third plate beside the logo", () => {
+  it("is a small plate in the row under Multiplayer on a phone, not a third plate beside the logo", () => {
     render(<Lobby cup={{}} />);
     expect(document.querySelector(".cupCompactHub [data-boss-branch]")).toBeNull();
-    expect(document.querySelector(".compactMultiplayerButton")?.nextElementSibling).toBe(branch(".compactLobbyPanel"));
+    expect(document.querySelector(".compactMultiplayerButton")?.nextElementSibling?.className).toBe("lobbyPlates");
+    const plates = document.querySelectorAll<HTMLElement>(".compactLobbyPanel > .lobbyPlates > .lobbyPlate");
+    expect([...plates]).toEqual([branch(".compactLobbyPanel")]);
+    click(branch(".lobbyPlates"));
+    expect(shownLayers()).toEqual(["boss"]);
   });
 
   it.each(PLACES)("opens the arena from %s over a lobby that can not be reached, and closes it from the wheel", (place) => {

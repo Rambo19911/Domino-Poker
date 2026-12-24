@@ -1,5 +1,6 @@
-/* The Boss Arena: its branch on the lobby's wheel, its button on a phone, and
-   what its layer holds. The layer itself is the cup's (`.cupArena`, cup.css).
+/* The Boss Arena: its branch on the lobby's wheel, and what its layer holds.
+   Its small plate on a phone is the lobby's own (`.lobbyPlate`, lobby.css);
+   the layer itself is the cup's (`.cupArena`, cup.css).
    Colours come from tokens only; what is won in the arena is gold (--coin).
 
    The plate stands on the cup's orbit, one step under the cup, clear of the
@@ -189,35 +190,6 @@
     font-size: 12px;
     font-weight: 400;
   }
-}
-
-/* ── The button of the compact lobby: under Multiplayer, edged in gold ───── */
-.bossBranchRow {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 0 12px;
-  border: 2px solid rgb(var(--coin-rgb) / 0.75);
-  border-radius: var(--radius-sm);
-  background: rgb(var(--overlay-rgb) / 0.5);
-  color: var(--coin);
-  font-size: 16px;
-  font-weight: 900;
-}
-
-.bossBranchRow .bossBranchEmblem {
-  width: 34px;
-  height: 34px;
-}
-
-.bossBranchRow[data-dot]::after {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--coin);
-  content: "";
 }
 
 /* ── The arena's head ────────────────────────────────────────────────────── */
