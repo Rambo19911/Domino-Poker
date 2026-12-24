@@ -101,14 +101,21 @@ export function TurnPill({ places, choosing, t }: { readonly places: TablePlaces
   );
 }
 
+/** A title of All Fives with more letters than this is written smaller: at full size it takes a third line, which is cut. */
+const LONG_TITLE = 20;
+const FIVES_LOOK = "classicVerdict fivesVerdict";
+const fivesLook = (title: string): string => (title.length > LONG_TITLE ? `${FIVES_LOOK} long` : FIVES_LOOK);
+
 /**
  * The round's result in the hand's place: who won and why, the gain as an addition,
  * and what comes next: a button on to the next round (or to the match's result), or
- * the seconds until the next round is dealt by itself.
+ * the seconds until the next round is dealt by itself. `fives`: All Fives, whose words
+ * are longer, asks for more room for them (classic-fives.css).
  */
 export function ClassicVerdict({
   verdict,
   words,
+  fives = false,
   places,
   last,
   onward,
@@ -117,6 +124,7 @@ export function ClassicVerdict({
 }: {
   readonly verdict: Verdict;
   readonly words: VerdictWords;
+  readonly fives?: boolean;
   readonly places: TablePlaces;
   readonly last: boolean;
   readonly onward: Onward;
@@ -124,7 +132,7 @@ export function ClassicVerdict({
   readonly t: ClassicTexts;
 }) {
   return (
-    <section className="classicVerdict" style={box(places.verdict)} aria-live="polite">
+    <section className={fives ? fivesLook(words.title) : "classicVerdict"} style={box(places.verdict)} aria-live="polite">
       <div className="classicVerdictText">
         <h2>{words.title}</h2>
         {words.reason === null ? null : <p>{words.reason}</p>}

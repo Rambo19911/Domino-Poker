@@ -6,18 +6,19 @@ import type { End, fives, Seat, Tile } from "@domino-poker/core/classic";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { classicBotLooks, PLAIN_BOTS } from "../../lib/seatLooks";
-import { landedScene, namesOf, type Place, type TableScene } from "../../lib/classic/scene";
+import { landedScene, namesOf, type Place, type TableScene, type Verdict } from "../../lib/classic/scene";
 import { type SpAction, type SpMatch } from "../../lib/classic/spMatch";
 import { places as standingsOf, spScene } from "../../lib/classic/spView";
-import { endsWords, fivesEndsWords, verdictWords, type SeatNames } from "../../lib/classic/tableWords";
+import { endsWords, fivesEndsWords, verdictWords, type SeatNames, type VerdictWords } from "../../lib/classic/tableWords";
 import { DESKTOP, phonePlaces, type TablePlaces } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
 import type { TutorialPlayer } from "../../lib/classic/tutorial/experience";
 import { tutorialUsed } from "../../lib/classic/tutorial/firstMatch";
 import { useTutorial, type TableTutorial } from "../../lib/classic/tutorial/useTutorial";
 import { placesOf } from "../../lib/fives/choices";
-import { isFives, type FivesScene } from "../../lib/fives/scene";
+import { gainVerdict, isFives, type FivesScene } from "../../lib/fives/scene";
 import { fivesTexts } from "../../lib/fives/texts";
+import { fivesVerdictWords } from "../../lib/fives/words";
 import { classicMoment } from "../../lib/audio/tableMoment";
 import { useCueSounds } from "../../lib/audio/useTableSounds";
 import { classicPlay } from "../../lib/slam/tablePlay";
@@ -41,6 +42,7 @@ import { ClassicLine } from "./ClassicLine";
 import { ClassicPanel } from "./ClassicPanel";
 import { EndsSum } from "./EndsSum";
 import { FivesLine } from "./FivesLine";
+import { FivesPanel } from "./FivesPanel";
 import { HandPoints, LookedHand } from "./HandPoints";
 import { CLASSIC_EMBLEM_SRC } from "../../lib/classic/brand";
 import { box, OpenTiles, OtherSeat, Profile, seatChip, type Person } from "./ClassicSeats";
@@ -256,11 +258,11 @@ export function TableContent(table: AnyTable) {
   const { scene, at, t, locale, phone, emblem, tutorial = null, onTap, onNext } = table;
   /** The tile of the hand that the mouse or the keyboard is on, at an All Fives table. */
   const [looked, setLooked] = useState<Tile | null>(null);
-  const { view, verdict, hand, seats, lightning } = scene;
+  const { view, hand, seats, lightning } = scene;
+  const verdict = gainVerdict(scene.verdict);
   const who: SeatNames = { names: namesOf(scene), self: scene.self };
   const chip = (seat: 0 | 1 | 2 | 3) =>
     seatChip({ seat, passing: view.passing === seat, verdict, seconds: scene.clock?.seat === seat ? scene.clock.seconds : null, t });
-  const bottom = view.hands[0];
   return (
     <>
       <EmblemPicture className="classicEmblem" emblem={emblem} style={box(at.emblem)} />
@@ -284,22 +286,11 @@ export function TableContent(table: AnyTable) {
       {verdict === null ? (
         <BottomHand scene={scene} at={at} t={t} locale={locale} phone={phone} onTap={onTap} onLook={setLooked} />
       ) : (
-        <>
-          {typeof bottom === "number" ? null : <OpenTiles hand={bottom} stack={at.myOpen} look={seats[0].person.loadout} />}
-          <ClassicVerdict
-            verdict={verdict}
-            words={verdictWords(verdict, t, locale, who)}
-            places={at}
-            last={scene.lastRound}
-            onward={scene.onward}
-            onNext={onNext}
-            t={t}
-          />
-        </>
+        <RoundEnd scene={scene} verdict={verdict} who={who} at={at} t={t} locale={locale} onNext={onNext} />
       )}
       {hand.myTurn ? <TurnPill places={at} choosing={hand.picked !== null} t={t} /> : null}
       {isFives(scene) && !view.open ? <EndsSum laid={scene.view.laid} places={at} phone={phone} t={fivesTexts(locale)} /> : null}
-      <Panel scene={scene} at={at} t={t} />
+      <Panel scene={scene} at={at} t={t} locale={locale} />
       <LightningNews labels={{ localeCode: locale }} revealed={lightning.revealed} nameOf={(seat) => otherName(who, seat)} />
       {at.roundNo === null ? null : (
         <div className="classicRoundNo" style={box(at.roundNo)} aria-hidden="true">
@@ -372,9 +363,37 @@ function BottomHand({
   );
 }
 
-/** Classic's side panel. All Fives has none yet. */
-function Panel({ scene, at, t }: { readonly scene: TableScene | FivesScene; readonly at: TablePlaces; readonly t: ClassicTexts }) {
-  return isFives(scene) ? null : <ClassicPanel scene={scene} places={at} t={t} />;
+/** The round's result in the hand's place, and the tiles the player was left with. */
+function RoundEnd({
+  scene,
+  verdict,
+  who,
+  at,
+  t,
+  locale,
+  onNext
+}: Pick<TableProps<TableScene | FivesScene>, "scene" | "at" | "t" | "locale" | "onNext"> & { readonly verdict: Verdict; readonly who: SeatNames }) {
+  const [bottom] = scene.view.hands;
+  const words = roundEndWords(scene, t, locale, who);
+  return (
+    <>
+      {typeof bottom === "number" ? null : <OpenTiles hand={bottom} stack={at.myOpen} look={scene.seats[0].person.loadout} />}
+      {words === null ? null : (
+        <ClassicVerdict verdict={verdict} words={words} fives={isFives(scene)} places={at} last={scene.lastRound} onward={scene.onward} onNext={onNext} t={t} />
+      )}
+    </>
+  );
+}
+
+/** How the round ended, in the words of its game; `null` while it is played. */
+function roundEndWords(scene: TableScene | FivesScene, t: ClassicTexts, locale: Locale, who: SeatNames): VerdictWords | null {
+  if (isFives(scene)) return scene.verdict === null ? null : fivesVerdictWords(scene.verdict, scene.target, t, locale, who);
+  return scene.verdict === null ? null : verdictWords(scene.verdict, t, locale, who);
+}
+
+/** The side panel of either game. */
+function Panel({ scene, at, t, locale }: { readonly scene: TableScene | FivesScene; readonly at: TablePlaces; readonly t: ClassicTexts; readonly locale: Locale }) {
+  return isFives(scene) ? <FivesPanel scene={scene} places={at} t={t} locale={locale} /> : <ClassicPanel scene={scene} places={at} t={t} />;
 }
 
 /** The hint of the moment in a player's first match of Classic. */
@@ -411,12 +430,13 @@ export function winnerLine(standings: readonly Place[], who: SeatNames, t: Class
   return who.self && winner.seat === 0 ? t("youWin") : t("wins", { name: who.names[winner.seat] });
 }
 
-/** The single-player match's places, and what next. */
-function MatchResult({
+/** The single-player match's places, and what next. `reached`: All Fives says under the winner that they reached the target. */
+export function MatchResult({
   standings,
   who,
   t,
   asking,
+  reached,
   onPlayAgain,
   onLeave
 }: {
@@ -424,13 +444,17 @@ function MatchResult({
   readonly who: SeatNames;
   readonly t: ClassicTexts;
   readonly asking: boolean;
+  readonly reached?: string;
   readonly onPlayAgain: () => void;
   readonly onLeave: () => void;
 }) {
   return (
     <Dialog ariaLabelledBy="classic-result-title" className="alertDialog summaryDialog classicResult" onEscape={onLeave}>
       <h2 id="classic-result-title">{t("gameOver")}</h2>
-      <div className="winnerBanner">{winnerLine(standings, who, t)}</div>
+      <div className="winnerBanner">
+        {winnerLine(standings, who, t)}
+        {reached === undefined ? null : <span className="fivesReached">{reached}</span>}
+      </div>
       <Standings standings={standings} who={who} />
       <div className="dialogActions">
         <button className="textButton" type="button" onClick={onLeave}>

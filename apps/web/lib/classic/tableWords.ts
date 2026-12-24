@@ -17,7 +17,7 @@ export interface SeatNames {
   readonly self: boolean;
 }
 
-function isYou(who: SeatNames, seat: Seat): boolean {
+export function isYou(who: SeatNames, seat: Seat): boolean {
   return who.self && seat === 0;
 }
 
