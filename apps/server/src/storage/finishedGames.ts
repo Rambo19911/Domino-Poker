@@ -49,6 +49,11 @@ export const FINISHED_GAMES: readonly FinishedGamesPart[] = [
     name: "boss",
     sql: (user) => `
   SELECT 'boss:' || id AS game, finished_at AS at FROM boss_tickets WHERE user_id = ${user} AND finished_at IS NOT NULL`
+  },
+  {
+    name: "solo",
+    sql: (user) => `
+  SELECT 'solo:' || id AS game, finished_at AS at FROM solo_games WHERE user_id = ${user} AND finished_at IS NOT NULL`
   }
 ];
 

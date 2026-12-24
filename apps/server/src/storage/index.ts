@@ -28,6 +28,8 @@ export type {
   Spend,
   SpendResult
 } from "./CoinStore.js";
+export { isSoloGameStore } from "./SoloGameStore.js";
+export type { NewSoloGame, SoloGame, SoloGameStore } from "./SoloGameStore.js";
 export { isSlotStore, slotSpinRowToRecord } from "./SlotStore.js";
 export type {
   SlotSpinRecord,

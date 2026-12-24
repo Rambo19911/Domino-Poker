@@ -1195,6 +1195,31 @@ function finishedGamesSchema(t: DialectTypes, dialect: SchemaDialect): string {
 }
 
 /**
+ * 0032: matches against bots, from their start to the player's place (`SoloGameStore.ts`).
+ * `seed` gives the deals, so the server can play the match again from the plays the page sends.
+ * Open while it has neither a place nor an end; the checks let no row have only one of them.
+ * Goes with its account. Only adds.
+ */
+function soloGamesSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS solo_games (
+    id          TEXT PRIMARY KEY,
+    user_id     TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    rules       TEXT NOT NULL,
+    seed        TEXT NOT NULL,
+    target      INTEGER NOT NULL CHECK (target > 0),
+    level       TEXT NOT NULL,
+    started_at  ${t.bigint} NOT NULL,
+    finished_at ${t.bigint} CHECK (finished_at >= started_at),
+    place       INTEGER CHECK (place BETWEEN 1 AND 4),
+    CHECK ((finished_at IS NULL) = (place IS NULL))
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_solo_games_user ON solo_games (user_id, started_at);
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1250,6 +1275,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0028_cup_donations", up: cupDonationsSchema(t) },
     { id: "0029_store_spends", up: storeSpendsSchema(t) },
     { id: "0030_boss_tickets", up: bossTicketsSchema(t) },
-    { id: "0031_finished_games", up: finishedGamesSchema(t, dialect) }
+    { id: "0031_finished_games", up: finishedGamesSchema(t, dialect) },
+    { id: "0032_solo_games", up: soloGamesSchema(t) }
   ];
 }

@@ -33,7 +33,8 @@ const EXPECTED_IDS = [
   "0028_cup_donations",
   "0029_store_spends",
   "0030_boss_tickets",
-  "0031_finished_games"
+  "0031_finished_games",
+  "0032_solo_games"
 ];
 
 const SHARED_TABLES = [
@@ -74,7 +75,8 @@ const SHARED_TABLES = [
   "user_profile",
   "cup_donations",
   "store_spends",
-  "boss_tickets"
+  "boss_tickets",
+  "solo_games"
 ];
 
 const PG_ONLY_TABLES = ["player_sessions", "room_leases", "server_event_fanout"];

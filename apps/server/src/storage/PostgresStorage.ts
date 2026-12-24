@@ -60,6 +60,7 @@ import {
   type ReviewStore
 } from "./ReviewStore.js";
 import type { AppliedRelease, ReleaseNotesStore, ReleaseNoteTranslation } from "./ReleaseNotesStore.js";
+import { addSoloGameSql, columnsOf, findSoloGameSql, finishSoloGameSql, removalOf, removeOpenSoloGamesSql, rowToSoloGame, type NewSoloGame, type SoloGame, type SoloGameRow, type SoloGameStore } from "./SoloGameStore.js";
 import type { SpTokenRecord, SpTokenStore } from "./SpTokenStore.js";
 import {
   slotSpinRowToRecord,
@@ -186,6 +187,7 @@ export class PostgresStorage
     SlotStore,
     PlayerStatsStore,
     FinishedGamesStore,
+    SoloGameStore,
     AdminStore
 {
   private constructor(private readonly pool: PgPool) {}
@@ -1570,6 +1572,25 @@ export class PostgresStorage
   async listPlayedDays(userId: string, from: number): Promise<readonly string[]> {
     const result = await this.pool.query<{ day: string }>(playedDaysSql("$"), [userId, from]);
     return result.rows.map(rowToPlayedDay);
+  }
+
+  async startSoloGame(game: NewSoloGame, now: number): Promise<void> {
+    await this.inTransaction(async (client) => {
+      // One start of an account at a time: two at once would each leave two open games and add their own.
+      await client.query(`SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE`, [game.userId]);
+      await client.query(removeOpenSoloGamesSql("$"), removalOf(game, now));
+      await client.query(addSoloGameSql("$"), columnsOf(game, now));
+    });
+  }
+
+  async findSoloGame(userId: string, id: string): Promise<SoloGame | undefined> {
+    const found = await this.pool.query<SoloGameRow>(findSoloGameSql("$"), [userId, id]);
+    return found.rows[0] && rowToSoloGame(found.rows[0]);
+  }
+
+  async finishSoloGame(userId: string, id: string, place: number, now: number): Promise<SoloGame | undefined> {
+    await this.pool.query(finishSoloGameSql("$"), [userId, id, place, now]);
+    return this.findSoloGame(userId, id);
   }
 
   async getLeaderboard(limit: number, minGames: number): Promise<readonly LeaderboardEntryRecord[]> {

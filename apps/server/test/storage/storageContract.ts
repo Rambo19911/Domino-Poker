@@ -17,6 +17,7 @@ import type { GameResultRecord, PlayerStatsStore } from "../../src/storage/Playe
 import type { ReleaseNotesStore } from "../../src/storage/ReleaseNotesStore.js";
 import type { ReviewStore } from "../../src/storage/ReviewStore.js";
 import type { SlotStore } from "../../src/storage/SlotStore.js";
+import { isSoloGameStore, type NewSoloGame, type SoloGameStore } from "../../src/storage/SoloGameStore.js";
 import type { SpTokenRecord, SpTokenStore } from "../../src/storage/SpTokenStore.js";
 import type { MatchStartedRecord, StoragePort } from "../../src/storage/StoragePort.js";
 
@@ -45,6 +46,7 @@ export type ContractStorage = StoragePort &
   ReviewStore &
   PlayerStatsStore &
   FinishedGamesStore &
+  SoloGameStore &
   AdminStore;
 
 /** sha256-garuma (64 hex) palīgs admin OTP/sesijas hash testiem. */
@@ -754,9 +756,12 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await buy("given-up");
         for (const now of [1, 2, TODAY + 8]) await start("given-up", now);
 
-        expect(await count()).toBe(4);
+        for (const id of ["done", "left"]) await storage.startSoloGame({ id, userId: "user-1", rules: "classic", seed: "s", target: 100, level: "hard" }, TODAY);
+        await storage.finishSoloGame("user-1", "done", 3, TODAY + 9);
+
+        expect(await count()).toBe(5);
         expect(await storage.listPlayedDays("user-1", 0)).toEqual(["20261224", "20261225"]);
-        for (const at of [1, 5, 7, DAY - 1]) expect(await count(TODAY + at, TODAY + at + 1), `${at}`).toBe(1);
+        for (const at of [1, 5, 7, 9, DAY - 1]) expect(await count(TODAY + at, TODAY + at + 1), `${at}`).toBe(1);
         expect(await count(TODAY, TODAY + DAY, "user-2")).toBe(0);
       });
 
@@ -795,6 +800,105 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await classic([{ id: "m", endedAt: TODAY - DAY }]);
         expect(await storage.listPlayedDays("user-1", TODAY - DAY)).toEqual(["20261223", "20261224", "20270123"]);
         expect(await storage.listPlayedDays("user-1", TODAY)).toEqual(["20261224", "20270123"]);
+      });
+    });
+
+    describe("solo games (a match against bots, from its start to its place)", () => {
+      const HOUR = 3_600_000;
+      const game = (id: string, over: Partial<NewSoloGame> = {}): NewSoloGame => ({ id, userId: "user-1", rules: "classic", seed: `seed-${id}`, target: 100, level: "hard", ...over });
+      const start = (id: string, now: number, over: Partial<NewSoloGame> = {}) => storage.startSoloGame(game(id, over), now);
+      const ids = async () => ((await query("SELECT id FROM solo_games ORDER BY id")) as { id: string }[]).map(({ id }) => id).join(" ");
+
+      beforeEach(async () => {
+        await storage.createUser(makeUser());
+        await storage.createUser(makeUser({ id: "user-2", username: "Two", usernameNorm: "two" }));
+      });
+
+      it("are asked of a storage that keeps them", () => {
+        expect(isSoloGameStore(storage)).toBe(true);
+        for (const other of [undefined, null, {}]) expect(isSoloGameStore(other)).toBe(false);
+      });
+
+      it("one is found as it was started, by its own player only", async () => {
+        await start("a", 1_000);
+        expect(await storage.findSoloGame("user-1", "a")).toEqual({ ...game("a"), startedAt: 1_000 });
+        expect(await storage.findSoloGame("user-2", "a")).toBeUndefined();
+        expect(await storage.findSoloGame("user-1", "b")).toBeUndefined();
+      });
+
+      it("a fourth start removes the player's oldest open game, never a finished one and nobody else's", async () => {
+        await start("other", 1, { userId: "user-2" });
+        await start("done", 2);
+        await storage.finishSoloGame("user-1", "done", 4, 3);
+        // Their names are not in the order they were started in.
+        for (const [now, id] of ["c", "a", "b"].entries()) await start(id, 10 + now);
+        expect(await ids()).toBe("a b c done other");
+        await start("d", 20);
+        expect(await ids()).toBe("a b d done other");
+        await start("e", 21);
+        expect(await ids()).toBe("b d done e other");
+      });
+
+      it("a start removes open games older than six hours, never a finished one", async () => {
+        await start("done", 0);
+        await storage.finishSoloGame("user-1", "done", 1, 1);
+        await start("a", 0);
+        await start("b", 6 * HOUR);
+        expect(await ids()).toBe("a b done");
+        await start("c", 6 * HOUR + 1);
+        expect(await ids()).toBe("b c done");
+      });
+
+      it("many starts at once leave three open games", async () => {
+        const all = Array.from({ length: 8 }, (_unused, n) => n);
+        // Opens the database's connections first: starts that wait for one of their own come one after another.
+        await Promise.all(all.map(() => storage.findSoloGame("user-1", "none")));
+        await Promise.all(all.map((n) => start(`g${n}`, n)));
+        expect((await ids()).split(" ")).toHaveLength(3);
+      });
+
+      it("a start that fails removes nothing", async () => {
+        for (const [now, id] of ["a", "b", "c"].entries()) await start(id, now);
+        await expect(start("d", 7 * HOUR, { target: 0 })).rejects.toThrow();
+        expect(await ids()).toBe("a b c");
+      });
+
+      it("finishing twice keeps the first place and time, and the other games stay open", async () => {
+        await start("a", 1_000);
+        await start("b", 1_000);
+        const finished = { ...game("a"), startedAt: 1_000, finished: { place: 2, at: 5_000 } };
+        expect(await storage.finishSoloGame("user-1", "a", 2, 5_000)).toEqual(finished);
+        expect(await storage.finishSoloGame("user-1", "a", 1, 6_000)).toEqual(finished);
+        expect(await storage.findSoloGame("user-1", "a")).toEqual(finished);
+        expect(await storage.findSoloGame("user-1", "b")).toEqual({ ...game("b"), startedAt: 1_000 });
+      });
+
+      it("two finishes at once are answered with the same place", async () => {
+        await start("a", 1_000);
+        const [first, second] = await Promise.all([1, 2].map((place) => storage.finishSoloGame("user-1", "a", place, 5_000)));
+        expect(first).toMatchObject({ finished: { at: 5_000 } });
+        expect(second).toEqual(first);
+      });
+
+      it("a game that is not there, or is somebody else's, is not finished", async () => {
+        await start("a", 1_000);
+        expect(await storage.finishSoloGame("user-1", "b", 1, 5_000)).toBeUndefined();
+        expect(await storage.finishSoloGame("user-2", "a", 1, 5_000)).toBeUndefined();
+        expect(await storage.findSoloGame("user-1", "a")).toEqual({ ...game("a"), startedAt: 1_000 });
+      });
+
+      it("the table itself takes no state that means nothing", async () => {
+        const insert = (values: string) => query(`INSERT INTO solo_games (id, user_id, rules, seed, level, target, started_at, finished_at, place) VALUES ('a', 'user-1', 'classic', 's', 'hard', ${values}) RETURNING id`);
+        const impossible = ["0, 5, NULL, NULL", "100, 5, 6, NULL", "100, 5, NULL, 1", "100, 5, 4, 1", "100, 5, 6, 0", "100, 5, 6, 5"];
+        for (const values of impossible) await expect(insert(values), values).rejects.toThrow();
+        expect(await insert("1, 5, 5, 4")).toEqual([{ id: "a" }]);
+      });
+
+      it("go with their account", async () => {
+        await start("a", 1);
+        await start("b", 1, { userId: "user-2" });
+        expect(await storage.hardDeleteUser("user-1")).toBe("deleted");
+        expect(await ids()).toBe("b");
       });
     });
 

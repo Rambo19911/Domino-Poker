@@ -79,6 +79,7 @@ import {
   type ReviewStore
 } from "./ReviewStore.js";
 import type { AppliedRelease, ReleaseNotesStore, ReleaseNoteTranslation } from "./ReleaseNotesStore.js";
+import { addSoloGameSql, columnsOf, findSoloGameSql, finishSoloGameSql, removalOf, removeOpenSoloGamesSql, rowToSoloGame, type NewSoloGame, type SoloGame, type SoloGameRow, type SoloGameStore } from "./SoloGameStore.js";
 import type { SpTokenRecord, SpTokenStore } from "./SpTokenStore.js";
 import {
   slotSpinRowToRecord,
@@ -139,6 +140,7 @@ export class SqliteStorage
     SlotStore,
     PlayerStatsStore,
     FinishedGamesStore,
+    SoloGameStore,
     AdminStore
 {
   private readonly db: DatabaseSync;
@@ -1469,6 +1471,23 @@ export class SqliteStorage
   async listPlayedDays(userId: string, from: number): Promise<readonly string[]> {
     const rows = this.db.prepare(playedDaysSql("?")).all(userId, from) as unknown as { day: number }[];
     return rows.map(rowToPlayedDay);
+  }
+
+  async startSoloGame(game: NewSoloGame, now: number): Promise<void> {
+    this.inTransaction(() => {
+      this.db.prepare(removeOpenSoloGamesSql("?")).run(...removalOf(game, now));
+      this.db.prepare(addSoloGameSql("?")).run(...columnsOf(game, now));
+    });
+  }
+
+  async findSoloGame(userId: string, id: string): Promise<SoloGame | undefined> {
+    const row = this.db.prepare(findSoloGameSql("?")).get(userId, id);
+    return row && rowToSoloGame(row as unknown as SoloGameRow);
+  }
+
+  async finishSoloGame(userId: string, id: string, place: number, now: number): Promise<SoloGame | undefined> {
+    this.db.prepare(finishSoloGameSql("?")).run(userId, id, place, now);
+    return this.findSoloGame(userId, id);
   }
 
   async getLeaderboard(limit: number, minGames: number): Promise<readonly LeaderboardEntryRecord[]> {
