@@ -25,8 +25,11 @@ import type { AppStrings } from "../lib/i18n";
 import { useAccountTheme } from "../lib/shell/useAccountTheme";
 import { useBotDifficulty, type ShellDifficulty } from "../lib/shell/useBotDifficulty";
 import { useCupStack, type CupStack } from "../lib/shell/useCupStack";
+import { useLayerAddress, type LayerAddress } from "../lib/shell/useLayerAddress";
 import { useClassicStack, type ClassicShown, type ClassicStack } from "../lib/shell/useClassicStack";
 import { sendWaitingRecords } from "../lib/classic/soloRecord";
+import { PYRAMID_HASH, PYRAMID_MARKS } from "../lib/pyramid/brand";
+import { usePyramidDay, type PyramidToday } from "../lib/pyramid/usePyramidDay";
 import { tutorialPlayerOf } from "../lib/classic/tutorial/experience";
 import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
@@ -111,6 +114,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const cupStack = useCupStack(auth, screen === "lobby");
   const bossArena = useBossArena();
   const bossTickets = useBossTickets(auth, bossArena.open && screen === "lobby");
+  const pyramidLayer = useLayerAddress(PYRAMID_HASH, PYRAMID_MARKS);
   const shellLocale = useLocale(auth);
   const classic = useClassicStack(loadClassicScreen, auth.getToken);
   const store = usePlayerStore(auth);
@@ -157,6 +161,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   useOwnCardAhead(auth, store.worn?.public, shown.kind === "lobby");
 
   const atLobby = shown.kind === "lobby";
+  const pyramidDay = usePyramidDay(auth, atLobby, pyramidLayer.open);
   useEffect(() => {
     if (atLobby) sendWaitingRecords();
   }, [atLobby]);
@@ -201,6 +206,8 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     cupStack,
     bossArena,
     bossTickets,
+    pyramidLayer,
+    pyramidDay,
     classic,
     onResetDone: reset.done,
     onRoundCountChange: setSelectedRoundCount,
@@ -269,6 +276,9 @@ interface ScreenProps {
   /** Whether the Boss Arena is open over the lobby: kept above it, so a game started there comes back to it. */
   readonly bossArena: BossArenaState;
   readonly bossTickets: BossTickets;
+  /** Whether the Daily Pyramid's layer is open over the lobby. */
+  readonly pyramidLayer: LayerAddress;
+  readonly pyramidDay: PyramidToday;
   readonly classic: ClassicStack<ClassicTable>;
   readonly onResetDone: () => void;
   readonly onRoundCountChange: (count: number) => void;
@@ -385,6 +395,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       cupTable={app.cupStack.cupTable}
       bossArena={app.bossArena}
       bossTickets={app.bossTickets}
+      pyramid={{ open: app.pyramidLayer.open, onOpen: app.pyramidLayer.enter, onClose: app.pyramidLayer.leave, day: app.pyramidDay }}
       classic={app.classic.lobby}
       tasksRefreshSignal={app.sp.tasksRefreshSignal}
       selectedRoundCount={app.rounds}

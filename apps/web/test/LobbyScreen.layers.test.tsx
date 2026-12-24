@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LobbyScreen } from "../components/LobbyScreen";
@@ -12,6 +13,9 @@ import { useAudioSettings } from "../lib/useAudioSettings";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
 import { WhatsNewContext } from "../lib/update/UpdateContext";
 import { useBossArena } from "../lib/boss/useBossArena";
+import { PYRAMID_HASH, PYRAMID_MARKS } from "../lib/pyramid/brand";
+import type { PyramidToday } from "../lib/pyramid/usePyramidDay";
+import { useLayerAddress } from "../lib/shell/useLayerAddress";
 import { bossTickets } from "./boss/tickets";
 import { viewOf, type ViewInput } from "./cup/views";
 
@@ -19,7 +23,8 @@ import { viewOf, type ViewInput } from "./cup/views";
  * Pins the lobby's layers as a player meets them: each top-bar button opens its
  * dialog and the dialog closes again; the cup's branch on the wheel and on the
  * compact panel open the cup's layer; a dialog opened from the cup's layer lies
- * over it and closes first. The Boss Arena is a branch and a layer of its own.
+ * over it and closes first. The Boss Arena and the Daily Pyramid are branches
+ * and layers of their own.
  */
 
 const t = getAppStrings("en");
@@ -34,8 +39,9 @@ const LAYERS = {
   slots: ".slotsDialog",
   auth: ".authDialog",
   news: ".whatsNewDialog",
-  cup: ".cupArena:not(.bossArena)",
-  boss: ".bossArena"
+  cup: ".cupArena:not(.bossArena, .pyramidLayer)",
+  boss: ".bossArena",
+  pyramid: ".pyramidLayer"
 } as const;
 type Layer = keyof typeof LAYERS;
 
@@ -114,7 +120,14 @@ interface Setup {
   readonly withUser?: boolean;
   /** The cup the server has; none without. */
   readonly cup?: ViewInput | null;
+  /** The shell offers the Daily Pyramid. */
+  readonly pyramid?: boolean;
+  /** A cup table that stood in the lobby's place is over: the shell opens the cup, as `useCupStack` does. */
+  readonly afterCupTable?: boolean;
 }
+
+/** The day's pyramid before the server has answered. */
+const TODAY: PyramidToday = { data: { status: "loading" }, serverNow: () => NOW, refresh: async () => undefined };
 
 const playWeeklyBoss = vi.fn();
 /** Whether the server says a weekly reward waits to be claimed. */
@@ -126,12 +139,18 @@ let newestNotes: string | null = null;
 const localeChange = vi.fn();
 const difficultyChange = vi.fn();
 
-function Lobby({ status = "authenticated", withUser = true, cup = null }: Setup) {
+function Lobby({ status = "authenticated", withUser = true, cup = null, pyramid = false, afterCupTable = false }: Setup) {
   const audio = useAudioSettings();
   const cupArena = useCupArena();
+  const layer = useLayerAddress(PYRAMID_HASH, PYRAMID_MARKS);
   const auth = authOf(status, withUser);
+  const enterCup = cupArena.enter;
+  useEffect(() => {
+    if (afterCupTable) enterCup();
+  }, [afterCupTable, enterCup]);
   return (
     <LobbyScreen
+      key={afterCupTable ? "after" : "before"}
       audio={audio}
       labels={t}
       locale="en"
@@ -141,6 +160,7 @@ function Lobby({ status = "authenticated", withUser = true, cup = null }: Setup)
       cupArena={cupArena}
       bossArena={useBossArena()}
       bossTickets={bossTickets()}
+      {...(pyramid ? { pyramid: { open: layer.open, onOpen: layer.enter, onClose: layer.leave, day: TODAY } } : {})}
       onPlayBossTicket={() => undefined}
       cupTable={null}
       classic={null}
@@ -671,5 +691,67 @@ describe("the Boss Arena's branch and layer", () => {
     expect(shownLayers()).toEqual(["auth", "boss"]);
     escape();
     expect(shownLayers()).toEqual(["boss"]);
+  });
+});
+
+describe("the Daily Pyramid's branch and layer", () => {
+  const PLACES = [".modeWheel", ".compactLobbyPanel"] as const;
+  const branch = (place: string): HTMLElement => {
+    const found = document.querySelector<HTMLElement>(`${place} [data-pyramid-branch]`);
+    if (found === null) throw new Error(`no pyramid in ${place}`);
+    return found;
+  };
+  /** The system's Back, over an entry a layer added. */
+  const backTo = (address: string): void =>
+    act(() => {
+      window.history.replaceState(null, "", address);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+  it.each(PLACES)("opens the layer from %s over a lobby that can not be reached; Back closes it, and the focus is on the circle again", (place) => {
+    // Only the layout of this place is drawn, as in a browser.
+    const rects = vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+      return (this.closest(PLACES.find((other) => other !== place)!) === null ? [{}] : []) as unknown as DOMRectList;
+    });
+    render(<Lobby pyramid cup={{}} />);
+    click(branch(place));
+    expect(shownLayers()).toEqual(["pyramid"]);
+    expect(window.location.hash).toBe("#daily-pyramid");
+    expect(document.querySelector(LAYERS.pyramid)?.contains(document.activeElement)).toBe(true);
+    expect(document.querySelector(".lobbyContent")?.hasAttribute("inert")).toBe(true);
+    expect(screen.queryByRole("region", { name: t.installPromptTitle })).toBeNull();
+    backTo("/");
+    expect(shownLayers()).toEqual([]);
+    expect(document.activeElement).toBe(branch(place));
+    rects.mockRestore();
+  });
+
+  it("is the first small plate of a phone's row, before the arena's", () => {
+    render(<Lobby pyramid />);
+    const plates = document.querySelectorAll<HTMLElement>(".compactLobbyPanel > .lobbyPlates > .lobbyPlate");
+    expect([...plates].map((plate) => plate.textContent)).toEqual(["Daily Pyramid", "Boss Arena"]);
+  });
+
+  it("gives way to the Boss Arena, opened over it from the tasks", async () => {
+    render(<Lobby pyramid />);
+    await settle();
+    click(branch(".modeWheel"));
+    click(topBarButton(t.tasks));
+    await settle();
+    const dialog = document.querySelector<HTMLElement>(LAYERS.tasks);
+    if (dialog === null) throw new Error("no tasks dialog");
+    click(within(dialog).getByRole("button", { name: t.weeklyTab }));
+    click(within(dialog).getByRole("button", { name: "Open" }));
+    expect(shownLayers()).toEqual(["boss"]);
+  });
+
+  it("gives way to the cup a player comes back to from its table, and is there again after it", () => {
+    const view = render(<Lobby pyramid cup={{}} />);
+    click(branch(".modeWheel"));
+    view.rerender(<Lobby pyramid cup={{}} afterCupTable />);
+    expect(shownLayers()).toEqual(["cup"]);
+    expect(document.querySelector(LAYERS.cup)?.contains(document.activeElement)).toBe(true);
+    backTo("/#daily-pyramid");
+    expect(shownLayers()).toEqual(["pyramid"]);
   });
 });

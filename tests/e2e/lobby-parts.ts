@@ -12,6 +12,8 @@ const LOBBY_PARTS: Readonly<Record<string, string>> = {
   "Weekly Cup timer": "[data-cup-branch] .cupBranchText",
   "Boss Arena plate": ".bossBranchWheel, .lobbyPlate[data-boss-branch] > span:first-child",
   "Boss Arena name": ".bossBranchName",
+  "Daily Pyramid plate": ".pyrBranchWheel, .lobbyPlate[data-pyramid-branch] > span:first-child",
+  "Daily Pyramid words": ".pyrBranchState, .lobbyPlate[data-pyramid-branch] > span:last-child",
   "game plate": ".gameBranch .gameBranchBg",
   "game plate words": ".gameBranch .gameBranchText",
   coin: ".compactLobbyLogo, .modeWheelLogo",
@@ -27,13 +29,24 @@ const WRITTEN_ON: Readonly<Record<string, string>> = {
   "game plate words": "game plate"
 };
 
+/** The round plates about the wheel. */
+const WHEEL_PLATES: Readonly<Record<string, string>> = {
+  "Weekly Cup": ".cupBranchWheel .cupBranchBg",
+  "Boss Arena": ".bossBranchWheel",
+  "Daily Pyramid": ".pyrBranchWheel",
+  "game": ".gameBranchWheel .gameBranchBg"
+};
+/** Words under a plate that come near the wheel. */
+const WHEEL_WORDS: Readonly<Record<string, string>> = { "Daily Pyramid": ".pyrBranchState" };
+
 /**
  * Every pair of the lobby's visible parts whose boxes share more than half a pixel, as "a over b";
- * and the wheel itself, which is round, under the arena's plate, which is round too.
+ * and the wheel itself, which is round, with less than 4 px between it and a plate, which is round
+ * too, or with a plate's words over it.
  */
 export function overlapsOf(page: Page): Promise<string[]> {
   return page.evaluate(
-    ({ parts, writtenOn }) => {
+    ({ parts, writtenOn, plates, words }) => {
       const boxes = Object.entries(parts).flatMap(([part, selector]) =>
         [...document.querySelectorAll<HTMLElement>(selector)]
           .filter((element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden")
@@ -51,16 +64,26 @@ export function overlapsOf(page: Page): Promise<string[]> {
         }
       });
       const wheel = document.querySelector(".modeWheel")?.getBoundingClientRect();
-      const plate = document.querySelector(".bossBranchWheel")?.getBoundingClientRect();
-      if (wheel !== undefined && plate !== undefined && wheel.width > 0) {
-        const middle = (box: DOMRect) => [box.left + box.width / 2, box.top + box.height / 2] as const;
-        const [[x, y], [px, py]] = [middle(wheel), middle(plate)];
-        // The wheel's rim is drawn 245 of its box's 250 units from the centre.
-        const room = Math.hypot(x - px, y - py) - (wheel.width / 2) * (247 / 250) - plate.width / 2;
-        if (room < 4) found.push(`Boss Arena plate over the wheel: ${Math.round(room)} px between them`);
+      if (wheel === undefined || wheel.width === 0) return found;
+      const [x, y] = [wheel.left + wheel.width / 2, wheel.top + wheel.height / 2];
+      // The wheel's rim is drawn 245 of its box's 250 units from the centre.
+      const rim = (wheel.width / 2) * (247 / 250);
+      const boxOf = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
+      for (const [name, selector] of Object.entries(plates)) {
+        const plate = boxOf(selector);
+        if (plate === undefined) continue;
+        const room = Math.hypot(x - plate.left - plate.width / 2, y - plate.top - plate.height / 2) - rim - plate.width / 2;
+        if (room < 4) found.push(`${name} plate over the wheel: ${Math.round(room)} px between them`);
+      }
+      for (const [name, selector] of Object.entries(words)) {
+        const box = boxOf(selector);
+        if (box === undefined) continue;
+        const nearest = [Math.min(box.right, Math.max(box.left, x)), Math.min(box.bottom, Math.max(box.top, y))] as const;
+        const room = Math.hypot(x - nearest[0], y - nearest[1]) - rim;
+        if (room < 0) found.push(`${name} words over the wheel by ${Math.round(-room)} px`);
       }
       return found;
     },
-    { parts: LOBBY_PARTS, writtenOn: WRITTEN_ON }
+    { parts: LOBBY_PARTS, writtenOn: WRITTEN_ON, plates: WHEEL_PLATES, words: WHEEL_WORDS }
   );
 }

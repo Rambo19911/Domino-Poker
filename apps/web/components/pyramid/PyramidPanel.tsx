@@ -95,7 +95,7 @@ function RunningClock({ since }: { readonly since: number }) {
   return clockText(ms);
 }
 
-function BestOfDay({ rows, own, t }: { readonly rows: readonly PyramidRow[]; readonly own: PublicKey | null; readonly t: PyramidTexts }) {
+export function BestOfDay({ rows, own, t }: { readonly rows: readonly PyramidRow[]; readonly own: PublicKey | null; readonly t: PyramidTexts }) {
   return (
     <>
       <h3>{t("best")}</h3>

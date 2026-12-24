@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 
 import { AudioControls } from "./AudioControls";
 import { ContactForm } from "./ContactForm";
@@ -19,6 +19,8 @@ import type { CupArenaState } from "../lib/cup/useCupArena";
 import type { CupTableApi } from "../lib/cup/table/useCupTable";
 import { BossArena } from "./boss/BossArena";
 import { BossBranch } from "./boss/BossBranch";
+import { PyramidBranch } from "./pyramid/PyramidBranch";
+import { PyramidLayer, type PyramidActions } from "./pyramid/PyramidLayer";
 import { CupArena, type ArenaOrigin } from "./cup/CupArena";
 import { CupBranch } from "./cup/CupBranch";
 import { DailyTasksDialog, DailyTasksIcon } from "./DailyTasksDialog";
@@ -40,6 +42,8 @@ import type { UseAuthUser } from "../lib/auth/useAuthUser";
 import { branchView, type BranchView } from "../lib/cup/branchView";
 import { cupFormat } from "../lib/cup/format";
 import { cupTexts, type CupTexts } from "../lib/cup/texts";
+import { standingOf } from "../lib/pyramid/dayView";
+import type { PyramidToday } from "../lib/pyramid/usePyramidDay";
 import type { ShopTabId } from "../lib/store/shopTabs";
 import { shopTexts } from "../lib/store/texts";
 import { useStoreDot, type UsePlayerStore } from "../lib/store/usePlayerStore";
@@ -90,10 +94,19 @@ type LobbyAuth = Pick<
   | "applyBalance"
 >;
 
+/** The Daily Pyramid in the lobby. Without the two actions its buttons can not be pressed. */
+interface LobbyPyramid extends PyramidActions {
+  /** Whether its layer is open, and the two ways to change that. */
+  readonly open: boolean;
+  readonly onOpen: () => void;
+  readonly onClose: () => void;
+  readonly day: PyramidToday;
+}
+
 /**
- * The dialogs the lobby opens over itself, one at a time. The cup's layer and the
- * Boss Arena are not among them: they follow the address (`useCupArena`,
- * `useBossArena`), and a dialog can lie over them.
+ * The dialogs the lobby opens over itself, one at a time. The layers of the cup, the
+ * Boss Arena and the Daily Pyramid are not among them: they follow the address
+ * (`useCupArena`, `useLayerAddress`), and a dialog can lie over them.
  */
 type LobbyDialog = "settings" | "rules" | "leaderboard" | "tasks" | "store" | "slots" | "auth" | "news";
 
@@ -114,6 +127,7 @@ export function LobbyScreen({
   cupTable,
   bossArena,
   bossTickets,
+  pyramid,
   classic,
   tasksRefreshSignal,
   selectedRoundCount,
@@ -140,6 +154,8 @@ export function LobbyScreen({
   /** Whether the Boss Arena is open, and the two ways to change that. */
   readonly bossArena: BossArenaState;
   readonly bossTickets: BossTickets;
+  /** Nothing of the Daily Pyramid is drawn without it. */
+  readonly pyramid?: LobbyPyramid;
   /** Classic Domino in the lobby. `null` without its switch: nothing of it is drawn or asked for. */
   readonly classic: LobbyClassic | null;
   /** Palielinās pēc katras SP spēles pabeigšanas → dienas + nedēļas uzdevumu progress atsvaidzinās. */
@@ -196,8 +212,11 @@ export function LobbyScreen({
     if (isAuthed) void weekly.refresh();
     bossLayer.enter();
   };
+  // The cup opens by itself after a table, which the pyramid does not hear of: it would lie over the cup.
+  const pyramidOpen = (pyramid?.open ?? false) && !cupLayer.open;
+  const pyramidLayer = useWheelLayer(pyramidOpen, () => pyramid?.onOpen(), PYRAMID_BRANCH, audio);
   // A layer lies over the lobby: nothing behind it can be reached.
-  const layerOpen = cupLayer.open || bossArena.open;
+  const layerOpen = cupLayer.open || bossArena.open || pyramidOpen;
   // Domino Poker's parts: the whole lobby without Classic's switch. With it, Classic's side
   // (a chunk of its own) makes the parts of the game the coin shows out of these.
   const poker: LobbyParts = {
@@ -230,7 +249,7 @@ export function LobbyScreen({
 
   const draw = ({ face, coin, branches: gameBranches, rules, leaderboard, setup, moreStatistics }: LobbyParts) => {
     // What grows out of the wheel, drawn alike by the desktop wheel and the compact panel.
-    const branches: readonly LobbyBranch[] = [...cupBranches(cupLayer, cup.serverNow), ...gameBranches];
+    const branches: readonly LobbyBranch[] = [...pyramidBranches(pyramid, pyramidLayer, locale), ...cupBranches(cupLayer, cup.serverNow), ...gameBranches];
     const noDialog = dialog === null && setup === undefined;
     return (
       <main className="lobbyShell" data-cup-open={layerOpen ? "" : undefined}>
@@ -422,6 +441,9 @@ export function LobbyScreen({
               onOpenStore={() => openDialog("store")}
             />
           </Presence>
+          <Presence open={pyramidOpen}>
+            <PyramidOverLobby pyramid={pyramid} locale={locale} viewer={arenaViewer(auth.status)} own={auth.user?.publicKey ?? null} origin={pyramidLayer.origin} />
+          </Presence>
         </PlayerWindows>
 
         <Presence open={dialog === "auth"}>
@@ -593,6 +615,7 @@ function useWheelLayer(open: boolean, onEnter: () => void, branch: string, audio
 
 const CUP_BRANCH = "[data-cup-branch]";
 const BOSS_BRANCH = "[data-boss-branch]";
+const PYRAMID_BRANCH = "[data-pyramid-branch]";
 
 /** The Weekly Cup in the lobby: its branch on the wheel while there is a cup, and its layer over the lobby. */
 interface CupLayer extends WheelLayer {
@@ -639,6 +662,24 @@ function cupBranches(layer: CupLayer, now: () => number): readonly LobbyBranch[]
   ];
 }
 
+/** The Daily Pyramid's layer, where the shell offers it. */
+function PyramidOverLobby({ pyramid, ...rest }: { readonly pyramid: LobbyPyramid | undefined } & Pick<ComponentProps<typeof PyramidLayer>, "locale" | "viewer" | "own" | "origin">) {
+  return pyramid === undefined ? null : <PyramidLayer {...pyramid} {...rest} />;
+}
+
+/** The Daily Pyramid's entry in the wheel's branches, whichever game the coin shows. */
+function pyramidBranches(pyramid: LobbyPyramid | undefined, layer: WheelLayer, locale: Locale): readonly LobbyBranch[] {
+  if (pyramid === undefined) return [];
+  const standing = standingOf(pyramid.day.data);
+  return [
+    {
+      id: "pyramid",
+      compact: "plate",
+      render: (place) => <PyramidBranch place={place} standing={standing} locale={locale} onOpen={layer.enter} />
+    }
+  ];
+}
+
 /**
  * Slots ir darbvirsmas-tikai un tikai reģistrētiem. Ikonu jau paslēpj CSS/`isAuthed`,
  * bet JAU ATVĒRTS dialogs jāaizver arī tad, ja logs sarūk vai sesija beidzas — spēle
@@ -658,7 +699,7 @@ function cupViewer(auth: LobbyAuth): { readonly id: PublicKey; readonly name: st
     : null;
 }
 
-/** Whose challenges the Boss Arena shows. */
+/** Who looks at the Boss Arena and at the Daily Pyramid. */
 function arenaViewer(status: LobbyAuth["status"]): ArenaViewer {
   if (status === "authenticated") return "account";
   return status === "anonymous" ? "guest" : "loading";
