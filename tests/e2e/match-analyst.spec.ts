@@ -158,6 +158,7 @@ for (const size of SIZES) {
 
       // Of an older game the tiles are judged and the bids are not.
       await button(1).click();
+      await expect(review(page).locator(".reviewVerdict")).toBeVisible({ timeout: 60_000 });
       await isOver(page);
       await look("older");
       await expect(review(page).locator('.reviewParts [data-part="bids"]')).toHaveCount(0);
