@@ -1,0 +1,38 @@
+import type { DailyMessages } from "./types";
+
+export const es = {
+  dailyTitle: "Recompensas diarias",
+  dailyTabs: "Secciones de la ventana",
+  dailyTabTasks: "Tareas",
+  dailyTabWheel: "Ruleta",
+  dailyTabTree: "Árbol",
+  dailyWaits: "algo te espera aquí",
+  wheelReady: {
+    one: "{count} giro listo",
+    other: "{count} giros listos"
+  },
+  wheelNone: "Juega para conseguir un giro",
+  wheelDone: "Ya usaste todos los giros de hoy",
+  wheelRule: "Termina una partida, ganes o pierdas, y recibe un giro gratis. Hasta {spins} al día. No cuentan Slots ni las pirámides de práctica.",
+  wheelSpin: "Girar",
+  wheelSkip: "Saltar",
+  wheelPlay: "Jugar una partida",
+  wheelTomorrow: "Vuelve mañana",
+  wheelGolden: "Giro dorado",
+  wheelGoldenTitle: "Tu giro dorado",
+  wheelGoldenReady: "Giro dorado listo",
+  wheelGoldenIn: {
+    one: "Gira {count} día más para un giro dorado",
+    other: "Gira {count} días más para un giro dorado"
+  },
+  wheelRingOpens: "Se abre el anillo",
+  wheelRing: "ANILLO",
+  wheelRespin: "+{coins} y un nuevo giro",
+  wheelOdds: "Las {fields} casillas tienen la misma probabilidad: 1 entre {fields}. Las flechas pagan {coins} y dan un nuevo giro.",
+  wheelRingOdds: "El 0-0 abre el anillo: {prizes}, 1 entre {fields} cada uno. En promedio, un giro paga {average} monedas.",
+  wheelGoldenOdds: "El anillo: {prizes}, 1 entre {fields} cada uno. En promedio, paga {average} monedas.",
+  wheelReset: "Nuevos giros en {time}",
+  wheelLate: "Giros de ayer: tienes {time} para usarlos",
+  wheelMarks: "Giros de hoy: listos {ready}, usados {used}, máximo {spins}",
+  wheelError: "No se puede girar ahora. Inténtalo de nuevo."
+} as const satisfies DailyMessages;

@@ -1,0 +1,38 @@
+import type { DailyMessages } from "./types";
+
+export const et = {
+  dailyTitle: "Päevaauhinnad",
+  dailyTabs: "Akna osad",
+  dailyTabTasks: "Ülesanded",
+  dailyTabWheel: "Ratas",
+  dailyTabTree: "Puu",
+  dailyWaits: "siin ootab midagi",
+  wheelReady: {
+    one: "{count} keerutus valmis",
+    other: "{count} keerutust valmis"
+  },
+  wheelNone: "Mängi, et saada keerutus",
+  wheelDone: "Kõik tänased keerutused kasutatud",
+  wheelRule: "Mängi mäng lõpuni, ükskõik kas võidad või kaotad, ja saad tasuta keerutuse. Kuni {spins} päevas. Slotid ja harjutuspüramiidid arvesse ei lähe.",
+  wheelSpin: "Keeruta",
+  wheelSkip: "Jäta vahele",
+  wheelPlay: "Mängi üks mäng",
+  wheelTomorrow: "Tule homme tagasi",
+  wheelGolden: "Kuldne keerutus",
+  wheelGoldenTitle: "Sinu kuldne keerutus",
+  wheelGoldenReady: "Kuldne keerutus valmis",
+  wheelGoldenIn: {
+    one: "Veel {count} keerutuspäev kuldse keerutuseni",
+    other: "Veel {count} keerutuspäeva kuldse keerutuseni"
+  },
+  wheelRingOpens: "Ring avaneb",
+  wheelRing: "RING",
+  wheelRespin: "+{coins} ja uus keerutus",
+  wheelOdds: "Kõigil {fields} väljal on võrdne võimalus: 1/{fields}. Nooled annavad {coins} münti ja uue keerutuse.",
+  wheelRingOdds: "0-0 avab ringi: {prizes}, igaüks 1/{fields}. Keskmiselt annab keerutus {average} münti.",
+  wheelGoldenOdds: "Ring: {prizes}, igaüks 1/{fields}. Keskmiselt annab see {average} münti.",
+  wheelReset: "Uued keerutused {time} pärast",
+  wheelLate: "Eilsed keerutused: kasuta {time} jooksul",
+  wheelMarks: "Tänased keerutused: {ready} valmis, {used} kasutatud, kuni {spins}",
+  wheelError: "Praegu ei saanud keerutada. Proovi uuesti."
+} as const satisfies DailyMessages;
