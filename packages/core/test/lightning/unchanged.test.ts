@@ -10,11 +10,16 @@ import { playClassic, playDominoPoker } from "./games";
  * A game nobody owns Lightning in is the game it was before Lightning existed,
  * byte for byte. The fingerprints were recorded from the code of that time
  * (commit bc90a71) and are never to be updated for Lightning's sake.
+ * Since All Fives a Classic match says which game it is. That name is left out of
+ * the fingerprint, so everything else is still held to the code of that time.
  */
 
 /** A key holding `undefined` counts too: it would not show in plain JSON. */
 function fingerprint(value: unknown): string {
-  const text = JSON.stringify(value, (_key, held: unknown) => (held === undefined ? "<undefined>" : held));
+  const text = JSON.stringify(value, (key, held: unknown) => {
+    if (key === "rules") return undefined;
+    return held === undefined ? "<undefined>" : held;
+  });
   return createHash("sha256").update(text).digest("hex").slice(0, 16);
 }
 

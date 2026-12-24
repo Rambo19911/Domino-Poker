@@ -98,6 +98,7 @@ export function roundSwing(result: RoundResult, me: Seat): number {
  */
 function playout(view: ClassicBotView, hands: Hands, play: Play): number {
   const start: ClassicState = {
+    rules: "classic",
     seed: "playout",
     target: CLASSIC_CONFIG.target.max,
     totals: [0, 0, 0, 0],

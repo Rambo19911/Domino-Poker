@@ -37,6 +37,7 @@ export interface ClassicPlayingView {
  * izdales. Raunda un spēles beigās rokas ir publiskas (01. daļa), tāpēc fāze ir visa.
  */
 export interface ClassicPlayerSnapshot {
+  readonly rules: "classic";
   readonly seat: Seat;
   readonly target: number;
   readonly round: number;
@@ -47,14 +48,15 @@ export interface ClassicPlayerSnapshot {
 }
 
 export function classicPlayerSnapshot(state: ClassicState, seat: Seat): ClassicPlayerSnapshot {
-  const { target, round, turnId, totals, gains, phase, lightning } = state;
+  const { rules, target, round, turnId, totals, gains, phase, lightning } = state;
   if (phase.kind !== "playing") {
-    return { seat, target, round, turnId, totals, gains, phase };
+    return { rules, seat, target, round, turnId, totals, gains, phase };
   }
   const { hands, line, turn, passesInRow, lead, passedOn } = phase;
   const revealed = lightning?.revealed ?? [];
   const charged = lightning && chargedTile(lightning, seat);
   return {
+    rules,
     seat,
     target,
     round,

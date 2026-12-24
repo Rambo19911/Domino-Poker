@@ -21,6 +21,7 @@ export interface PlayingSetup {
 export function midRound(setup: PlayingSetup): SpMatch {
   const turn = setup.turn ?? 0;
   const game: ClassicState = {
+    rules: "classic",
     seed: "fixture",
     target: setup.target ?? 100,
     totals: setup.totals ?? [0, 0, 0, 0],

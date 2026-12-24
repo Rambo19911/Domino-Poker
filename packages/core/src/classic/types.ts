@@ -123,7 +123,11 @@ export interface MatchOverPhase {
 
 export type ClassicPhase = PlayingPhase | RoundOverPhase | MatchOverPhase;
 
+/** Which of the two games a match is: Classic Domino or All Fives. */
+export type Rules = "classic" | "fives";
+
 export interface ClassicState {
+  readonly rules: "classic";
   readonly seed: string;
   /** 50..300, solis 50 (R11, `CLASSIC_CONFIG.target`). */
   readonly target: number;
@@ -141,6 +145,8 @@ export interface ClassicState {
 
 /** Spēles sākuma iestatījumi. Tie paši dati vajadzīgi `replayClassic`. */
 export interface ClassicSetup {
+  /** Missing means Classic: a match stored before All Fives names no rules. */
+  readonly rules?: Rules | undefined;
   readonly seed: string;
   readonly target: number;
   /** The people who own Lightning. The core does not know who is a bot: the caller names people only. */

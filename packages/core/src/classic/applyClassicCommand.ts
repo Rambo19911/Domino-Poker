@@ -43,20 +43,20 @@ interface Step {
 }
 
 /** Spēles daļa, kas pāriet no raunda uz raundu. */
-type Scores = Pick<ClassicState, "seed" | "target" | "totals" | "turnId" | "gains" | "lightning">;
+type Scores = Pick<ClassicState, "rules" | "seed" | "target" | "totals" | "turnId" | "gains" | "lightning">;
 
 export function startClassicMatch(setup: unknown): ClassicStartResult {
   const parsed = parseClassicSetup(setup);
-  if (parsed === undefined) {
+  if (parsed?.rules !== "classic") {
     return {
       ok: false,
       errors: [error("invalid_setup", "A match needs a non-empty seed and a target from 50 to 300 in steps of 50; Lightning, if given, a non-empty seed and different seats from 0 to 3.")]
     };
   }
-  const { lightning: owners, ...rules } = parsed;
+  const { rules, seed, target } = parsed;
   // How many rounds there will be nobody knows, so every charge comes in the first.
-  const lightning = createLightning(owners, 1);
-  const scores: Scores = { ...rules, totals: [0, 0, 0, 0], turnId: 0, gains: [], ...(lightning ? { lightning } : {}) };
+  const lightning = createLightning(parsed.lightning, 1);
+  const scores: Scores = { rules, seed, target, totals: [0, 0, 0, 0], turnId: 0, gains: [], ...(lightning ? { lightning } : {}) };
   const opening = beginRound(scores, 1, holderOfOpening);
   const { state, events } = playOpening(opening);
   // Charged only now, so the 6-6 the core lays itself is never the charged tile.

@@ -1,7 +1,7 @@
 import { parseLightningSetup } from "../reveal";
 import { CLASSIC_CONFIG } from "./config";
 import { SEATS } from "./seats";
-import type { ClassicCommand, ClassicSetup, End, Pip, Seat, Tile } from "./types";
+import type { ClassicCommand, ClassicSetup, End, Pip, Rules, Seat, Tile } from "./types";
 
 /**
  * Robeža: ārējos datus (servera ziņu, SP pārlūka komandu, saglabātu `moves`) pārbauda šeit,
@@ -11,6 +11,7 @@ import type { ClassicCommand, ClassicSetup, End, Pip, Seat, Tile } from "./types
 
 const PIPS: readonly Pip[] = [0, 1, 2, 3, 4, 5, 6];
 const ENDS: readonly End[] = ["left", "right"];
+const RULES: readonly Rules[] = ["classic", "fives"];
 
 /** Lauks no nezināmas vērtības; `undefined`, ja tas nav objekts. */
 function field(value: unknown, name: string): unknown {
@@ -52,18 +53,24 @@ function isTarget(value: unknown): value is number {
   return Number.isInteger(value) && Number(value) >= min && Number(value) <= max && Number(value) % step === 0;
 }
 
-export function parseClassicSetup(input: unknown): ClassicSetup | undefined {
+function asRules(value: unknown): Rules | undefined {
+  return value === undefined ? "classic" : RULES.find((candidate) => candidate === value);
+}
+
+/** The setup of either game, always with its rules. */
+export function parseClassicSetup(input: unknown): (ClassicSetup & { readonly rules: Rules }) | undefined {
+  const rules = asRules(field(input, "rules"));
   const seed = field(input, "seed");
   const target = field(input, "target");
-  if (typeof seed !== "string" || seed.length === 0 || !isTarget(target)) {
+  if (rules === undefined || typeof seed !== "string" || seed.length === 0 || !isTarget(target)) {
     return undefined;
   }
   const owners = field(input, "lightning");
   if (owners === undefined) {
-    return { seed, target };
+    return { rules, seed, target };
   }
   const lightning = parseLightningSetup(owners);
-  return lightning === undefined ? undefined : { seed, target, lightning };
+  return lightning === undefined ? undefined : { rules, seed, target, lightning };
 }
 
 /** Komanda ar tikai zināmajiem laukiem; `undefined`, ja tā nav derīga. */

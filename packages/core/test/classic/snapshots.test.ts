@@ -28,6 +28,7 @@ describe("classicPlayerSnapshot", () => {
 
   it("during a round shows the seat its own hand, only the number of tiles of the others, and who passed on which numbers", () => {
     expect(classicPlayerSnapshot(state, 1)).toEqual({
+      rules: "classic",
       seat: 1,
       target: 150,
       round: 3,

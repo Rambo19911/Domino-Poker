@@ -101,6 +101,7 @@ export function playing(fixture: PlayingFixture): ClassicState {
   const passedOn: PassedOn = [pipFlags(texts[0]), pipFlags(texts[1]), pipFlags(texts[2]), pipFlags(texts[3])];
   assertPassesHonest(hands, passedOn);
   return {
+    rules: "classic",
     seed: "golden",
     target: fixture.target ?? 100,
     totals: fixture.totals ?? [0, 0, 0, 0],
