@@ -42,15 +42,16 @@ export function roundsOf({ rounds, seat, decisions, playedRounds = [] }: MatchRe
 function endOf({ plays }: ReviewRound, bid: number, seat: number): RoundFacts["end"] {
   if (plays.length < 28) return null;
   const tricks = Array.from({ length: 7 }, (_none, nth) => plays.slice(nth * 4, nth * 4 + 4));
-  const taken = tricks.filter((trick) => winnerOf(trick) === seat).length;
+  const taken = tricks.filter((trick) => trickTaker(trick) === seat).length;
   return { taken, points: score(bid, taken) };
 }
 
-const winnerOf = (trick: ReviewRound["plays"]): number =>
+/** Who took a whole trick. */
+export const trickTaker = (trick: ReviewRound["plays"]): number =>
   trickWinner(buildTrick({ completedTricks: [], currentPlayerIndex: trick[0]!.seat, currentTrick: trick.map(({ seat, ...play }) => ({ playerIndex: seat, ...play })) }));
 
 /** Which of the four the player was to bid, 1 to 4: who leads the first trick is the last. */
-export const biddingPlace = ({ lead }: RoundFacts, seat: number): number => ((seat - lead + 3) % 4) + 1;
+export const biddingPlace = ({ lead }: Pick<RoundFacts, "lead">, seat: number): number => ((seat - lead + 3) % 4) + 1;
 
 /** The bids the player knew as they made theirs, by seat; `null`: not made yet. */
 export function bidsKnown(facts: RoundFacts, seat: number): (number | null)[] {

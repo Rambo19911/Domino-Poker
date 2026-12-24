@@ -77,15 +77,20 @@ describe("habits", () => {
   const moves = [foundMove(review, open[0]!, { before: 0.4, after: 0.6, why: [wasted] }), foundMove(review, open[1]!, { before: 0.2, after: 0.6, why: [wasted, helped] })];
 
   it("are the reasons that come more than once, the costliest first, in one game", () => {
-    expect(habitsOf([{ bids: [], moves }])).toEqual([{ kind: "aceNotLed", choice: "move", times: 2, games: 1, points: 6 }]);
+    expect(habitsOf([{ bids: [], moves }])).toEqual([{ kind: "aceNotLed", times: 2, points: 6 }]);
   });
 
   it("and in several", () => {
-    const bids = [foundBid(1, 9, { reasons: [{ kind: "zeroPays", tricks: 1.2 }] })];
+    const bids = [foundBid(1, 9, { bid: 2, best: 0 }), foundBid(2, 1.5, { bid: 2, best: 3, grade: "good" })];
     expect(habitsOf([{ bids, moves }, { bids, moves: moves.slice(1) }])).toEqual([
-      { kind: "zeroPays", choice: "bid", times: 2, games: 2, points: 18 },
-      { kind: "aceNotLed", choice: "move", times: 3, games: 2, points: 10 },
-      { kind: "opponentHelped", choice: "move", times: 2, games: 2, points: 8 }
+      { kind: "bidHigh", times: 2, points: 18 },
+      { kind: "aceNotLed", times: 3, points: 10 },
+      { kind: "opponentHelped", times: 2, points: 8 }
     ]);
+  });
+
+  it("have no part in what was good enough, however often", () => {
+    const good = moves.map((one) => ({ ...one, loss: 1.5, grade: "good" as const }));
+    expect(habitsOf([{ bids: [foundBid(1, 1.5, { grade: "good" }), foundBid(2, 1.5, { grade: "good" })], moves: good }])).toEqual([]);
   });
 });
