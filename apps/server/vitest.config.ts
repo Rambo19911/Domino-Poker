@@ -14,6 +14,9 @@ export default defineConfig({
       ),
       "@domino-poker/core/slots": fileURLToPath(
         new URL("../../packages/core/src/slots/index.ts", import.meta.url)
+      ),
+      "@domino-poker/core/pyramid": fileURLToPath(
+        new URL("../../packages/core/src/pyramid/index.ts", import.meta.url)
       )
     }
   }

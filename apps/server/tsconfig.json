@@ -13,6 +13,9 @@
       "@domino-poker/core/slots": [
         "../../packages/core/src/slots/index.ts"
       ],
+      "@domino-poker/core/pyramid": [
+        "../../packages/core/src/pyramid/index.ts"
+      ],
       "@domino-poker/shared": [
         "../../packages/shared/src/index.ts"
       ]

@@ -21,6 +21,10 @@
     "./slots": {
       "types": "./dist/slots/index.d.ts",
       "import": "./dist/slots/index.js"
+    },
+    "./pyramid": {
+      "types": "./dist/pyramid/index.d.ts",
+      "import": "./dist/pyramid/index.js"
     }
   },
   "scripts": {
