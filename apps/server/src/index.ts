@@ -35,6 +35,7 @@ import { createProfileHandler } from "./http/profileRoutes.js";
 import { createStatsHandler } from "./http/statsRoutes.js";
 import { mountReleaseNotes } from "./releaseNotes/mountReleaseNotes.js";
 import { createSlotHandler } from "./http/slotRoutes.js";
+import { createSoloGameHandler } from "./http/soloGameRoutes.js";
 import { createStoreHandler } from "./http/storeRoutes.js";
 import { createHealthHttpServer } from "./httpServer.js";
 import { DisplayIdRegistry } from "./identity/DisplayIdRegistry.js";
@@ -58,6 +59,8 @@ import { isBossTicketStore } from "./storage/BossTicketStore.js";
 import { isCoinStore } from "./storage/CoinStore.js";
 import { SlotService } from "./slots/SlotService.js";
 import { isSlotStore } from "./storage/SlotStore.js";
+import { SoloGameService } from "./solo/SoloGameService.js";
+import { isSoloGameStore } from "./storage/SoloGameStore.js";
 import { isSpTokenStore } from "./storage/SpTokenStore.js";
 import { isLoadoutStore } from "./storage/LoadoutStore.js";
 import { isPatronStore } from "./storage/PatronStore.js";
@@ -625,8 +628,9 @@ await updates.start();
 
 const server = createHealthHttpServer({
   connectionCount: () => gateway.onlineCount(),
-  // The API modules in precedence order: the first that claims a request answers it. Each
-  // owns its own paths, so today the order decides nothing; a new module adds one entry here.
+  // The API modules in precedence order: the first that claims a request answers it. Most own
+  // their paths alone, but Classic claims everything under /classic/, so matches against bots,
+  // /classic/solo/, stand before it. A new module adds one entry here.
   apiHandlers: [
     ...(chatTranslation
       ? [
@@ -816,6 +820,18 @@ const server = createHealthHttpServer({
       trustProxy: config.trustProxy
     }),
     ...(cupModule ? [cupModule.handler] : []),
+    // Not a part of Classic's module: that one is there only with PostgreSQL and CLASSIC_MODE.
+    ...(authService && isSoloGameStore(storage)
+      ? [
+          createSoloGameHandler({
+            auth: authService,
+            games: new SoloGameService({ store: storage, clock }),
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production"
+          })
+        ]
+      : []),
     ...(classicModule ? [classicModule.handler] : []),
     ...(releaseNotes ? [releaseNotes.handler] : []),
     ...(authService
