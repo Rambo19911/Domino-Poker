@@ -7,7 +7,7 @@ import { isLocale, type AppStrings } from "../../lib/i18n";
 import { EXAMPLE_WORST, exampleReview } from "../../lib/review/exampleReview";
 import { openReview, type OpenedReview, type ReviewSource, type ReviewViewer } from "../../lib/review/openReview";
 import { whenPlayed, type PlayedGame } from "../../lib/review/playedGame";
-import { summarize } from "../../lib/review/reviewedMove";
+import { worstMistakes } from "../../lib/review/reviewedMove";
 import type { ReviewProgress } from "../../lib/review/reviewRun";
 import { useReviewRun, type UseReviewRun } from "../../lib/review/useReviewRun";
 import { SITE_NAME } from "../../lib/site";
@@ -169,9 +169,8 @@ function Analysis({ review, labels, text, onClose }: Shown & { readonly review: 
       </Message>
     );
   }
-  const { worst } = summarize(progress.outcomes);
-  // A game with nothing in it to look at is known to be clean before the worker says so.
-  const isOver = progress.state === "finished" || progress.total === 0;
+  const worst = worstMistakes(review, progress.findings);
+  const isOver = progress.state === "finished";
   const work = isOver ? null : <Work progress={progress} run={run} labels={labels} text={text} onCancel={onClose} />;
   if (worst.length === 0) return <Message>{work ?? <p role="status">{text("reviewClean")}</p>}</Message>;
   return (

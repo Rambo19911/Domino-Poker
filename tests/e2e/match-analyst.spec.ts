@@ -2,7 +2,6 @@ import type { MatchReview } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { exampleReview } from "../../apps/web/lib/review/exampleReview";
-import { skipReason, type MistakeKind } from "../../apps/web/lib/review/reviewedMove";
 import { OBVIOUS_MISTAKES, reviewOf } from "../../apps/web/test/review/obviousMistakes";
 import { serverPort } from "./ports";
 import { openRoomTable } from "./room-table";
@@ -29,10 +28,10 @@ test.use({ locale: "en-GB", contextOptions: { reducedMotion: "reduce" } });
 
 const NAMES = ["Marta", "Long_Name_Of_20_Char", null, "Aleks77"] as const;
 const named = (review: MatchReview, matchId: string): MatchReview => ({ ...review, matchId, names: [...NAMES] });
-const only = (kind: MistakeKind, why: string): MatchReview => named(reviewOf(OBVIOUS_MISTAKES.find((one) => one.kind === kind && one.why.startsWith(why))!), kind);
+const only = (matchId: string, why: string): MatchReview => named(reviewOf(OBVIOUS_MISTAKES.find((one) => one.why.startsWith(why))!), matchId);
 const example = exampleReview();
-/** Nothing in it is worth a look: every tile was the only one, or the bid was made or lost before it. */
-const clean: MatchReview = { ...named(example, "clean"), decisions: example.decisions.filter((decision) => skipReason(decision, 0) !== null) };
+/** No tile in it is worth a look: each was the only one. */
+const clean: MatchReview = { ...named(example, "clean"), decisions: example.decisions.filter(({ legal }) => legal.length === 1) };
 /** As long as a game can be, with the same seven rounds over and over. */
 const long: MatchReview = { ...named(example, "long"), rounds: 50, decisions: Array.from({ length: 50 }, (_none, round) => example.decisions.filter((one) => one.round === (round % 7) + 1).map((one) => ({ ...one, round: round + 1 }))).flat() };
 const GAMES: Readonly<Record<string, MatchReview>> = {

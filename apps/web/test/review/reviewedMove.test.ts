@@ -1,28 +1,23 @@
+import type { MatchReview } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { summarize, type ReviewedMove, type ReviewOutcome } from "../../lib/review/reviewedMove";
+import { worstMistakes } from "../../lib/review/reviewedMove";
+import { foundMove } from "./findings";
+import { playBoth } from "./randomGames";
 
-const tile = { tile: { side1: 1, side2: 2 } };
-const looked = (index: number, gap: number, mistake: ReviewedMove["mistake"]): ReviewedMove => ({ index, played: tile, best: tile, before: 0, after: gap, gap, mistake, sureness: gap / 0.08 });
+const review: MatchReview = { matchId: "m", rounds: 1, seat: 0, names: ["Marta", null, null, null], decisions: [...playBoth(3).single.decisions] };
+const open = review.decisions.flatMap(({ legal }, index) => (legal.length > 1 ? [index] : []));
 
-describe("what a game's review comes to", () => {
-  it("is the three biggest mistakes, the biggest first, and how many moves were looked at and left out", () => {
-    const outcomes: ReviewOutcome[] = [
-      looked(0, 0.1, "plain"),
-      { index: 1, skipped: "forced" },
-      looked(2, 0.4, "trump"),
-      looked(3, 0.07, null),
-      { index: 4, skipped: "decided" },
-      looked(5, 0.2, "lead"),
-      { index: 6, skipped: "forced" },
-      looked(7, 0.2, "plain")
-    ];
-    const { worst, ...counts } = summarize(outcomes);
-    expect(worst.map(({ index }) => index)).toEqual([2, 5, 7]);
-    expect(counts).toEqual({ mistakes: 4, reviewed: 5, forced: 2, decided: 1 });
+describe("the mistakes the window shows", () => {
+  it("are the three costliest, the costliest first, with the tiles and both chances", () => {
+    const [a, b, c, d] = open as [number, number, number, number];
+    const moves = [foundMove(review, a, { before: 0.5, after: 0.6 }), foundMove(review, b, { before: 0.2, after: 0.6 }), foundMove(review, c), foundMove(review, d, { before: 0.1, after: 0.9 })];
+    const worst = worstMistakes(review, { bids: [], moves });
+    expect(worst.map(({ index }) => index)).toEqual([d, b, a]);
+    expect(worst[0]).toMatchObject({ played: review.decisions[d]!.played, before: 0.1, after: 0.9, mistake: "plain" });
   });
 
-  it("is a clean game when nothing was a mistake, however near one came", () => {
-    expect(summarize([looked(0, 0.079, null), { index: 1, skipped: "forced" }])).toEqual({ worst: [], mistakes: 0, reviewed: 1, forced: 1, decided: 0 });
+  it("are none that leave the bid as likely, for the window has only the chance to tell of", () => {
+    expect(worstMistakes(review, { bids: [], moves: [foundMove(review, open[0]!, { before: 0.5, after: 0.57 })] })).toEqual([]);
   });
 });

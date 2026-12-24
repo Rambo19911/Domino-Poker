@@ -1,6 +1,6 @@
 import { matchReviewSchema, type MatchReview } from "@domino-poker/shared";
 
-import type { MistakeKind } from "../../lib/review/reviewedMove";
+import type { MoveReason } from "../../lib/review/gameAnalysis";
 import { unpackReview } from "../../lib/review/packedReview";
 
 /**
@@ -23,7 +23,8 @@ export interface Position {
 export interface ObviousMistake extends Position {
   /** Any of these is right. */
   readonly better: readonly string[];
-  readonly kind: MistakeKind;
+  /** Among the reasons told. */
+  readonly kind: MoveReason["kind"];
 }
 
 /** The player has led 0-0 and 1-1 and taken both tricks; no trump is left. */
@@ -37,20 +38,20 @@ const SIX_TAKEN = `${NO_TRUMPS_LEFT}  55 45 35 25  66 56 46 36  44 34 24 04`;
 
 /** The last tile is plainly wrong. */
 export const OBVIOUS_MISTAKES: readonly ObviousMistake[] = [
-  { why: "needs one trick and throws 1-1 under 0-0", lead: 1, bids: "1311", hand: "11 01 23 24 34 02 25", plays: "00 12 13 11", better: ["01"], kind: "trump" },
-  { why: "needs one trick and throws 1-5 under 1-1", lead: 1, bids: "1231", hand: "15 01 23 24 34 02 35", plays: "16 11 12 15", better: ["01"], kind: "trump" },
-  { why: "needs one trick, last to play, and does not take it", lead: 1, bids: "1321", hand: "01 16 55 25 02 03 23", plays: `${TRUMPS_GONE}  565 45 35 25`, better: ["55"], kind: "plain" },
-  { why: "needs one trick and does not lead the tile that cannot lose", lead: 0, bids: "3111", hand: "00 11 55 02 23 24 03", plays: `${NO_TRUMPS_LEFT}  233`, better: ["55"], kind: "lead" },
-  { why: "needs one trick and calls 0-6 by the wrong number", lead: 0, bids: "3111", hand: "00 11 06 23 24 25 03", plays: `${NO_TRUMPS_LEFT}  066`, better: ["060"], kind: "lead" },
-  { why: "needs none and calls 0-6 by the number that takes the trick", lead: 0, bids: "2221", hand: "00 11 06 23 24 35 02", plays: `${NO_TRUMPS_LEFT}  060`, better: ["066", "022", "020", "232", "233", "242", "244", "353", "355"], kind: "plain" },
-  { why: "needs none and leads a double", lead: 0, bids: "2221", hand: "00 11 44 02 23 25 03", plays: `${NO_TRUMPS_LEFT}  44`, better: ["022", "020", "232", "233", "252", "255", "033", "030"], kind: "plain" },
-  { why: "needs every trick and leads the one tile that can lose", lead: 0, bids: "7000", hand: "00 11 55 66 44 06 45", plays: `${NO_TRUMPS_LEFT}  454`, better: ["55", "66", "44", "060"], kind: "lead" },
-  { why: "needs one of the last two tricks and lets the one it can have go", lead: 1, bids: "1600", hand: "01 16 25 36 04 33 03", plays: `${LEFT_WINS_FIVE}  233 22 02 03`, better: ["33"], kind: "plain" },
-  { why: "the last tile, the last trick needed, the wrong number", lead: 0, bids: "7000", hand: "00 11 55 66 44 33 06", plays: `${SIX_TAKEN}  33 23 03 05  066`, better: ["060"], kind: "lead" },
-  { why: "the last tile, one trick too many by the wrong number", lead: 0, bids: "6001", hand: "00 11 55 66 44 33 06", plays: `${SIX_TAKEN}  33 23 03 05  060`, better: ["066"], kind: "plain" },
-  { why: "the last tile, 2-6 called by the number 2-2 is out in", lead: 0, bids: "7000", hand: "00 11 55 66 44 33 26", plays: `${SIX_TAKEN}  33 23 03 05  262`, better: ["266"], kind: "lead" },
-  { why: "needs two tricks and spends 0-0 where 1-2 was enough", lead: 1, bids: "2221", hand: "00 12 23 24 34 02 03", plays: "355 45 05 00", better: ["12"], kind: "trump" },
-  { why: "needs every trick and leads 1-2 with 1-3 still out", lead: 0, bids: "7000", hand: "00 11 16 15 14 12 66", plays: "12", better: ["00", "11", "16", "15", "14"], kind: "lead" }
+  { why: "needs one trick and throws 1-1 under 0-0", lead: 1, bids: "1311", hand: "11 01 23 24 34 02 25", plays: "00 12 13 11", better: ["01"], kind: "trumpWasted" },
+  { why: "needs one trick and throws 1-5 under 1-1", lead: 1, bids: "1231", hand: "15 01 23 24 34 02 35", plays: "16 11 12 15", better: ["01"], kind: "trumpWasted" },
+  { why: "needs one trick, last to play, and does not take it", lead: 1, bids: "1321", hand: "01 16 55 25 02 03 23", plays: `${TRUMPS_GONE}  565 45 35 25`, better: ["55"], kind: "neededTrickMissed" },
+  { why: "needs one trick and does not lead the tile that cannot lose", lead: 0, bids: "3111", hand: "00 11 55 02 23 24 03", plays: `${NO_TRUMPS_LEFT}  233`, better: ["55"], kind: "aceNotLed" },
+  { why: "needs one trick and calls 0-6 by the wrong number", lead: 0, bids: "3111", hand: "00 11 06 23 24 25 03", plays: `${NO_TRUMPS_LEFT}  066`, better: ["060"], kind: "otherNumber" },
+  { why: "needs none and calls 0-6 by the number that takes the trick", lead: 0, bids: "2221", hand: "00 11 06 23 24 35 02", plays: `${NO_TRUMPS_LEFT}  060`, better: ["066", "022", "020", "232", "233", "242", "244", "353", "355"], kind: "extraTrickTaken" },
+  { why: "needs none and leads a double", lead: 0, bids: "2221", hand: "00 11 44 02 23 25 03", plays: `${NO_TRUMPS_LEFT}  44`, better: ["022", "020", "232", "233", "252", "255", "033", "030"], kind: "extraTrickTaken" },
+  { why: "needs every trick and leads the one tile that can lose", lead: 0, bids: "7000", hand: "00 11 55 66 44 06 45", plays: `${NO_TRUMPS_LEFT}  454`, better: ["55", "66", "44", "060"], kind: "aceNotLed" },
+  { why: "needs one of the last two tricks and lets the one it can have go", lead: 1, bids: "1600", hand: "01 16 25 36 04 33 03", plays: `${LEFT_WINS_FIVE}  233 22 02 03`, better: ["33"], kind: "neededTrickMissed" },
+  { why: "the last tile, the last trick needed, the wrong number", lead: 0, bids: "7000", hand: "00 11 55 66 44 33 06", plays: `${SIX_TAKEN}  33 23 03 05  066`, better: ["060"], kind: "otherNumber" },
+  { why: "the last tile, one trick too many by the wrong number", lead: 0, bids: "6001", hand: "00 11 55 66 44 33 06", plays: `${SIX_TAKEN}  33 23 03 05  060`, better: ["066"], kind: "otherNumber" },
+  { why: "the last tile, 2-6 called by the number 2-2 is out in", lead: 0, bids: "7000", hand: "00 11 55 66 44 33 26", plays: `${SIX_TAKEN}  33 23 03 05  262`, better: ["266"], kind: "otherNumber" },
+  { why: "needs two tricks and spends 0-0 where 1-2 was enough", lead: 1, bids: "2221", hand: "00 12 23 24 34 02 03", plays: "355 45 05 00", better: ["12"], kind: "trumpWasted" },
+  { why: "needs every trick and leads 1-2 with 1-3 still out", lead: 0, bids: "7000", hand: "00 11 16 15 14 12 66", plays: "12", better: ["00", "11", "16", "15", "14"], kind: "easyToBeat" }
 ];
 
 /** With a bid of 0 a trick is worth 5 to the player and is missed by somebody else, though the bid is no longer made. */

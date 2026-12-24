@@ -4,7 +4,8 @@ import type { MatchReview, ReviewDecision } from "@domino-poker/shared";
 import type { Locale } from "../i18n";
 import type { ShopTexts } from "../store/texts";
 import { intlLocale } from "../text/translate";
-import type { ReviewedMove, ReviewMove } from "./reviewedMove";
+import type { ReviewMove } from "./gameAnalysis";
+import type { ReviewedMove } from "./reviewedMove";
 
 /** The table at the moment of one mistake, as the player saw it. */
 export interface MistakeView {

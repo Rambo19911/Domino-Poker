@@ -1,67 +1,128 @@
 import type { MatchReview } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { compare, REVIEW, reviewMove } from "../../lib/review/reviewEngine";
-import { summarize, type ReviewedMove, type ReviewOutcome } from "../../lib/review/reviewedMove";
-import { playBotGame } from "./botGames";
+import { analyseGame, choicesOf, type BidAnalysis, type MoveAnalysis } from "../../lib/review/gameAnalysis";
+import { EFFORT, judgeBid, judgeMove } from "../../lib/review/reviewEngine";
+import { bot, playBotGame } from "./botGames";
 import { OBVIOUS_MISTAKES, reviewOf, TRICKS_WITH_BID_0, written, type Position } from "./obviousMistakes";
 
 /** Less thought than a player's own game gets, which is `reviewQuality.test.ts`: these are clear enough. */
-const LIGHT = { ...REVIEW, full: 2500 };
-const look = (review: MatchReview, index: number): ReviewOutcome => reviewMove(review, index, LIGHT);
-const lastOutcome = (review: MatchReview): ReviewOutcome => look(review, review.decisions.length - 1);
-
-function lastMove(review: MatchReview): ReviewedMove {
-  const outcome = lastOutcome(review);
-  if (!("gap" in outcome)) throw new Error(`not looked at: ${outcome.skipped}`);
-  return outcome;
-}
-
+const LIGHT = { ...EFFORT, quick: 600, tile: 1500, bid: 1500 };
+const lastMove = (review: MatchReview): MoveAnalysis => judgeMove(review, review.decisions.length - 1, "deep", LIGHT);
 const because = (reason: string) => OBVIOUS_MISTAKES.find(({ why }) => why === reason)!;
+const legalAt = (review: MatchReview, { index }: MoveAnalysis) => review.decisions[index]!.legal.map(written);
 
 describe("an obvious mistake", () => {
-  it.each(OBVIOUS_MISTAKES)("is found: $why", (position) => {
-    const { best, before, after, gap, mistake, sureness } = lastMove(reviewOf(position));
-    expect(mistake).toBe(position.kind);
-    expect(position.better).toContain(written(best));
-    expect(gap).toBeCloseTo(after - before);
-    expect(sureness).toBeGreaterThan(1);
+  it.each(OBVIOUS_MISTAKES)("is found, with what there is to say of it: $why", (position) => {
+    const review = reviewOf(position);
+    const found = lastMove(review);
+    expect(position.better).toContain(legalAt(review, found)[found.best]);
+    expect(found.grade).toMatch(/inaccurate|mistake/u);
+    expect(found.loss).toBeCloseTo(found.options[found.best]!.ahead - found.options[found.played]!.ahead, 0);
+    expect(found.reasons.map(({ kind }) => kind)).toContain(position.kind);
+    expect(found.reasons.length).toBeLessThanOrEqual(2);
   });
 
   it("is found wherever the player sits, and costs the same", () => {
     const position = because("needs one trick and throws 1-1 under 0-0");
-    const { gap } = lastMove(reviewOf(position));
+    const { loss } = lastMove(reviewOf(position));
     for (const seat of [1, 2, 3]) {
       const there = lastMove(reviewOf(position, { seat }));
-      expect(there.mistake).toBe("trump");
-      expect(there.gap).toBeCloseTo(gap, 1);
+      expect(there.reasons[0]).toMatchObject({ kind: "trumpWasted", trump: { side1: 1, side2: 1 }, lower: { side1: 0, side2: 1 }, took: false });
+      expect(Math.abs(there.loss - loss)).toBeLessThan(2);
     }
   });
 });
 
-describe("the chance to make the bid", () => {
-  it("is never with the wrong last tile, and always with the right one", () => {
-    expect(lastMove(reviewOf(because("the last tile, the last trick needed, the wrong number")))).toMatchObject({ before: 0, after: 1, gap: 1 });
+describe("a trick with nothing to lose", () => {
+  it.each(TRICKS_WITH_BID_0)("is no mistake to take with a bid of 0: $why", (position) => {
+    expect(lastMove(reviewOf(position)).grade).toMatch(/best|good/u);
   });
 
-  it("comes out the same every time for a game, and hardly differs in another one just like it", () => {
-    const position = because("needs one trick and throws 1-5 under 1-1");
-    const once = lastMove(reviewOf(position));
-    expect(lastMove(reviewOf(position))).toEqual(once);
-    const again = lastMove(reviewOf(position, { matchId: "another" }));
-    expect(again.gap).not.toBe(once.gap);
-    expect(again.gap).toBeCloseTo(once.gap, 1);
+  it.each([
+    { because: "bidZero", bids: "0222" },
+    { because: "bidLost", bids: "7222" }
+  ])("is a mistake to leave: $because", ({ because: why, bids }) => {
+    // The last to play. 5-5 takes the trick for certain; two tricks were played and lost before it.
+    const found = lastMove(reviewOf({ why: "", lead: 1, bids, hand: "01 16 55 25 02 03 23", plays: "00 12 13 01  11 14 15 16  565 45 35 25" }));
+    if (why === "bidLost") return expect(found.options[found.played]!.points).toBe(-50);
+    expect(found.reasons).toContainEqual({ kind: "freeTrickMissed", because: why, holds: 1 });
+    expect(found.loss).toBeGreaterThan(3);
+  });
+
+  it("but not for its own sake: once the bid is passed, a double that will hold later may be kept", () => {
+    // Played out 160 times by The Sage, 0-2 brings a point or two more than 4-4.
+    const found = lastMove(reviewOf({ why: "", lead: 0, bids: "1221", hand: "00 11 44 02 23 25 03", plays: "00 12 13 14  11 01 15 16  022" }));
+    expect(found.grade).toMatch(/best|good/u);
   });
 });
 
-describe("a gap between two moves", () => {
-  it("is a mistake from 8 % on when the looks agree", () => {
-    expect(compare([0.5, 0.5, 0.5], [0.59, 0.59, 0.59])).toEqual({ before: 0.5, after: expect.closeTo(0.59), gap: expect.closeTo(0.09), sureness: expect.closeTo(1.125) });
-    expect(compare([0.5, 0.5, 0.5], [0.57, 0.57, 0.57]).sureness).toBeLessThan(1);
+describe("the other players", () => {
+  /** The player to the left has taken the first five tricks. 3-3 takes the sixth, 0-3 does not. */
+  const twoLeft = (bids: string, plays: string): Position => ({ why: "", lead: 1, bids, hand: "01 16 25 36 04 33 03", plays: `00 12 13 01  11 14 15 16  55 45 35 25  66 56 46 36  44 34 24 04  ${plays}` });
+
+  it("a trick given to the one who needed exactly it is told of, with who it was", () => {
+    const found = lastMove(reviewOf(twoLeft("7600", "233 22 02 03")));
+    expect(found.reasons).toContainEqual(expect.objectContaining({ kind: "opponentHelped", seat: 1, needed: 1 }));
   });
 
-  it("is none, however wide, when the looks disagree as much", () => {
-    expect(compare([0.3, 0.5, 0.7], [0.5, 0.7, 0.9])).toMatchObject({ gap: expect.closeTo(0.2), sureness: expect.closeTo(0.2 / (2 * Math.sqrt(0.08))) });
+  it("leaving them with one too many is no mistake", () => {
+    expect(lastMove(reviewOf(twoLeft("7500", "233 22 02 03"))).grade).toBe("best");
+  });
+});
+
+/** The bid of a round in which the player at seat 0 holds `hand`. `lead`: who opens it, and so bids last. */
+function bidOf({ hand, lead, bids }: { readonly hand: string; readonly lead: number; readonly bids: readonly [number, number, number, number] }, ownBid = true): BidAnalysis {
+  const tiles = hand.split(" ").map((tile) => ({ side1: Number(tile[0]), side2: Number(tile[1]) }));
+  // Tiles that others played before the player's first one: only who led matters.
+  const spare = ["12", "13", "01", "16"].filter((tile) => !hand.includes(tile)).map((tile) => ({ tile: { side1: Number(tile[0]), side2: Number(tile[1]) } }));
+  const table = Array.from({ length: (4 - lead) % 4 }, (_none, nth) => ({ seat: lead + nth, ...spare[nth]! }));
+  const first = { round: 1, trick: 1, hand: tiles, table, bids: [...bids] as [number, number, number, number], tricksWon: [0, 0, 0, 0] as [number, number, number, number], revealed: [], legal: [{ tile: tiles[0]! }], played: { tile: tiles[0]! } };
+  const review: MatchReview = { matchId: "bid", rounds: 1, seat: 0, names: ["A", "B", "C", "D"], decisions: [first], playedRounds: [{ round: 1, ownBid, plays: [...table, { seat: 0, tile: tiles[0]! }] }] };
+  return judgeBid(review, 1, "deep", LIGHT);
+}
+const LEADS = 0;
+const BIDS_FIRST = 3;
+const OWNERS_SEVEN = "00 11 15 14 55 56 05";
+const DOUBLES = "66 55 44 23 24 35 02";
+const NOTHING = "02 03 24 25 34 35 46";
+
+describe("a bid", () => {
+  it("of 7 is the best with trumps from the top and a number of one's own, in the lead", () => {
+    const found = bidOf({ hand: OWNERS_SEVEN, lead: LEADS, bids: [4, 1, 1, 1] });
+    expect(found.best).toBe(7);
+    // The verdict is right, the chance told is too low: The Sage, playing it 160 times, made it 94 times in 100.
+    expect(found.options[7]!.makesBid).toBeGreaterThan(0.6);
+    expect(found.grade).toBe("mistake");
+    expect(found.reasons[0]).toMatchObject({ kind: "sureTiles" });
+  });
+
+  it("counts on no doubles when another leads, and on one or two in the lead", () => {
+    const [first, last] = [BIDS_FIRST, LEADS].map((lead) => bidOf({ hand: DOUBLES, lead, bids: [3, 1, 2, 1] })) as [BidAnalysis, BidAnalysis];
+    expect(first.loss).toBeGreaterThan(5);
+    expect(first.reasons).toContainEqual(expect.objectContaining({ kind: "seldomHold", tiles: expect.arrayContaining([{ side1: 4, side2: 4 }]) }));
+    expect(first.options[2]!.ahead - first.options[0]!.ahead).toBeLessThan(last.options[2]!.ahead - last.options[0]!.ahead);
+  });
+
+  it("of 0 is right with nothing in the hand, and costs nothing", () => {
+    expect(bidOf({ hand: NOTHING, lead: LEADS, bids: [0, 1, 1, 1] })).toMatchObject({ best: 0, loss: 0, grade: "best", reasons: [] });
+  });
+
+  it("is too low with the two highest trumps and no trick bid on them", () => {
+    const found = bidOf({ hand: "00 11 23 24 35 46 02", lead: 2, bids: [0, 2, 2, 1] });
+    expect(found.best).toBe(2);
+    expect(found.reasons[0]).toEqual({ kind: "sureTiles", tiles: [{ side1: 0, side2: 0 }, { side1: 1, side2: 1 }], holds: 1 });
+  });
+
+  it("knows only the bids made before it", () => {
+    const [one, other] = [[2, 0, 0, 0], [2, 3, 3, 3]].map((bids) => bidOf({ hand: DOUBLES, lead: BIDS_FIRST, bids: bids as [number, number, number, number] })) as [BidAnalysis, BidAnalysis];
+    expect(one).toEqual(other);
+  });
+
+  it("that the clock made is not judged, though the tiles are", () => {
+    const found = bidOf({ hand: OWNERS_SEVEN, lead: LEADS, bids: [0, 1, 1, 1] }, false);
+    expect(found).toMatchObject({ grade: null, loss: 0, best: 7, reasons: [] });
+    expect(found.hand.worth).toBeGreaterThan(found.hand.usual + 50);
   });
 });
 
@@ -79,49 +140,33 @@ describe("tiles that lie face up", () => {
     ...(revealed === undefined ? {} : { revealed })
   });
   const bothInOneHand = "20:101 20:106";
+  const chanceOf = (position: Position): number => {
+    const { options, played } = lastMove(reviewOf(position));
+    return options[played]!.makesBid;
+  };
 
   it("are where they lie: 6-6 may lose, but not once 0-1 and 0-6 are seen in one hand", () => {
-    expect(lastMove(reviewOf(leads("66"))).before).toBeLessThan(0.5);
-    expect(lastMove(reviewOf(leads("66", bothInOneHand))).before).toBe(1);
-  });
-
-  it("make a mistake of a tile that was none before they were seen", () => {
-    expect(lastMove(reviewOf(leads("454"))).mistake).toBeNull();
-    const seen = lastMove(reviewOf(leads("454", bothInOneHand)));
-    expect(written(seen.best)).toBe("66");
-    expect(seen.mistake).toBe("plain");
+    expect(chanceOf(leads("66"))).toBeLessThan(0.6);
+    expect(chanceOf(leads("66", bothInOneHand))).toBeGreaterThan(0.95);
   });
 });
 
-describe("what is never called a mistake", () => {
-  it("a tile the rules left no choice about", () => {
-    const review = reviewOf({ why: "", lead: 1, bids: "0223", hand: "55 25 23 24 34 02 03", plays: "244 14 46 34" });
-    const only = { ...review, decisions: [{ ...review.decisions[0]!, legal: [review.decisions[0]!.played] }] };
-    expect(look(only, 0)).toEqual({ index: 0, skipped: "forced" });
-  });
-
-  it.each(TRICKS_WITH_BID_0)("a trick taken with a bid of 0, which brings points: $why", (position) => {
-    expect(lastMove(reviewOf(position)).mistake).toBeNull();
-  });
-
-  it("a tile played when the bid was lost already, by too many tricks or by too few left", () => {
-    const tooMany = { ...because("needs none and leads a double"), bids: "1221" };
-    const tooFew = { ...because("needs one trick, last to play, and does not take it"), bids: "6321" };
-    for (const position of [tooMany, tooFew]) expect(lastOutcome(reviewOf(position))).toEqual({ index: 2, skipped: "decided" });
-  });
-
-  it("a tile played when the bid could no longer be made, by either number of the last tile", () => {
-    const position = because("the last tile, the last trick needed, the wrong number");
-    const last = { ...position, hand: "00 11 55 66 44 33 02", plays: position.plays.replace(/066$/u, "020") };
-    expect(lastOutcome(reviewOf(last))).toEqual({ index: 6, skipped: "decided" });
-  });
-
+describe("a whole game", () => {
   // The bot plays and the review searches: some seconds, and more on a busy computer.
-  it("hardly any tile the bot itself chose", { timeout: 30_000 }, () => {
-    const review = playBotGame({ seed: "quick", rounds: 2, iterations: 4000 });
-    const { reviewed, mistakes, forced, decided } = summarize(review.decisions.map((_decision, index) => look(review, index)));
-    expect(reviewed).toBeGreaterThan(5);
-    expect(reviewed + forced + decided).toBe(14);
-    expect(mistakes).toBeLessThanOrEqual(1);
+  it("comes out the same every time, and is put together from its parts", { timeout: 60_000 }, () => {
+    const review = playBotGame({ seed: "quick", rounds: 2, player: bot(4000) });
+    const look = () => {
+      const choices = choicesOf(review);
+      return {
+        bids: choices.flatMap((one) => (one.kind === "bid" ? [judgeBid(review, one.round, "quick", LIGHT)] : [])),
+        moves: choices.flatMap((one) => (one.kind === "move" ? [judgeMove(review, one.index, "quick", LIGHT)] : []))
+      };
+    };
+    const findings = look();
+    expect(look()).toEqual(findings);
+    const game = analyseGame(review, findings);
+    expect(game.rounds.map(({ round, moves }) => [round, moves.length])).toEqual([[1, 7], [2, 7]]);
+    expect(game.lostInMoves).toBeCloseTo(findings.moves.reduce((sum, { loss }) => sum + loss, 0));
+    expect(game.lostInBids).toBeCloseTo(findings.bids.reduce((sum, { loss }) => sum + loss, 0));
   });
 });

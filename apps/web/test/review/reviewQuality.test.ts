@@ -1,83 +1,124 @@
+import { appendFileSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import type { MatchReview } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { REVIEW, reviewMove } from "../../lib/review/reviewEngine";
-import { summarize, type ReviewedMove, type ReviewOutcome } from "../../lib/review/reviewedMove";
-import { playBotGame } from "./botGames";
-import { OBVIOUS_MISTAKES, reviewOf } from "./obviousMistakes";
+import { analyseGame, choicesOf, type Findings, type Grade } from "../../lib/review/gameAnalysis";
+import { EFFORT, judgeBid, judgeMove } from "../../lib/review/reviewEngine";
+import { toBotMove } from "../../lib/bot/playerView";
+import { bot, careless, playBotGame, RANDOM, sage, SIMPLE, type Player } from "./botGames";
+import { replayBid, replayFrom, type Table } from "./replayRounds";
 
 /**
- * How good the review of a game is, over whole games: minutes of work, so only when asked for.
- * `REVIEW_QUALITY=1 npx vitest run test/review/reviewQuality.test.ts`, with `-t` for one part.
- * Run it after a change to the bot's search or to the numbers in `REVIEW`; it prints what it measured.
+ * How true the review of a game is, over whole games: hours of work for one processor, so it is shared
+ * out among several by `node scripts/review-quality.mjs`, which says how to run it. Run it after a
+ * change to the search, to `skill.ts` or to `EFFORT`.
  */
-const MINUTES = 60_000;
+const { REVIEW_QUALITY_DIR: folder, REVIEW_SHARE: share = "0/1", REVIEW_GAMES: games = "24", REVIEW_FULL: isFull } = process.env;
+const [mine, shares] = share.split("/").map(Number) as [number, number];
 
-const look = (review: MatchReview, search = REVIEW): ReviewOutcome[] => review.decisions.map((_decision, index) => reviewMove(review, index, search));
-const mistakesOf = (outcomes: readonly ReviewOutcome[]) => outcomes.filter((outcome): outcome is ReviewedMove => "gap" in outcome && outcome.mistake !== null);
-/** Someone who thinks a little and now and then plays any tile at all. Every other game has Lightning. */
-const careless = (nth: number, rounds = 7): MatchReview => playBotGame({ seed: `careless-${nth}`, rounds, iterations: 300, careless: 0.25, lightning: nth % 2 === 0 });
-const anotherSeed = (review: MatchReview): MatchReview => ({ ...review, matchId: `${review.matchId}-again` });
+/** `full`: as a player's own game is looked at, and rounds replayed at the strength of the hardest bot. */
+const effort = isFull ? EFFORT : { quick: 1000, looks: 2, tile: 3000, bid: 2000, contenders: 3 };
+const table: Table = isFull ? { player: sage(50_000), opponents: bot(20_000, 2000) } : { player: sage(4000), opponents: bot(2000) };
+const ROUNDS = 4;
+
+/** From the weakest to the strongest. */
+const PLAYERS: Readonly<Record<string, Player>> = {
+  random: RANDOM,
+  simple: SIMPLE,
+  medium: bot(8000, 1000),
+  sage: sage(isFull ? 50_000 : 10_000, 5000)
+};
+
+interface Told {
+  readonly player: string;
+  readonly points: number;
+  readonly lostInBids: number;
+  readonly lostInMoves: number;
+  readonly grades: readonly Grade[];
+}
+/** A better choice: what it was said to bring, and what it brought in the very same round. */
+interface Gain {
+  readonly gain: "bid" | "move";
+  readonly grade: Grade;
+  readonly promised: number;
+  readonly real: number;
+}
+
+const lookAt = (review: MatchReview): Findings => {
+  const choices = choicesOf(review);
+  return {
+    bids: choices.flatMap((one) => (one.kind === "bid" ? [judgeBid(review, one.round, "deep", effort)] : [])),
+    moves: choices.flatMap((one) => (one.kind === "move" ? [judgeMove(review, one.index, "deep", effort)] : []))
+  };
+};
+
+function gainsOf(review: MatchReview, { bids, moves }: Findings): Gain[] {
+  return [
+    ...bids.filter(({ loss }) => loss > 0).map(({ round, bid, best, loss, grade }) => ({ gain: "bid" as const, grade: grade!, promised: loss, real: replayBid(review, round, best, table) - replayBid(review, round, bid, table) })),
+    ...moves.filter(({ loss }) => loss > 0).map(({ index, played, best, loss, grade }) => {
+      const { legal, table: before } = review.decisions[index]!;
+      const [bad, good] = [played, best].map((one) => replayFrom(review, index, toBotMove({ playerIndex: review.seat, ...legal[one]! }, before.length % 4 === 0), table)) as [number, number];
+      return { gain: "move" as const, grade, promised: loss, real: good - bad };
+    })
+  ];
+}
+
+describe.skipIf(folder === undefined || share === "sum")("a share of the games", () => {
+  it("is played and looked at", () => {
+    const write = (line: Told | Gain): void => appendFileSync(join(folder!, `${mine}.jsonl`), `${JSON.stringify(line)}\n`);
+    for (let nth = mine; nth < Number(games); nth += shares) {
+      for (const [name, player] of Object.entries(PLAYERS)) {
+        const review = playBotGame({ seed: `quality-${nth}`, rounds: ROUNDS, player, opponents: bot(isFull ? 8000 : 2000, 1000) });
+        const findings = lookAt(review);
+        const { rounds, lostInBids, lostInMoves } = analyseGame(review, findings);
+        write({ player: name, points: rounds.reduce((sum, { end }) => sum + end!.points, 0), lostInBids, lostInMoves, grades: [...findings.bids, ...findings.moves].map(({ grade }) => grade!) });
+        if (name !== "sage") gainsOf(review, findings).forEach(write);
+      }
+      // Somebody who mostly plays well makes other mistakes than one who never does.
+      const review = playBotGame({ seed: `careless-${nth}`, rounds: ROUNDS, player: careless(bot(2000), 0.35), opponents: bot(2000) });
+      gainsOf(review, lookAt(review)).forEach(write);
+    }
+  }, 24 * 3_600_000);
+});
+
+const mean = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
+const errorOf = (values: readonly number[]): number => Math.sqrt(mean(values.map((value) => (value - mean(values)) ** 2)) / values.length);
 const say = (text: string): void => void process.stdout.write(`${text}\n`);
 
-describe.skipIf(process.env.REVIEW_QUALITY === undefined)("the review of whole games", () => {
-  it("finds every obvious mistake", () => {
-    const missed = OBVIOUS_MISTAKES.filter((position) => mistakesOf(look(reviewOf(position)).slice(-1)).length === 0);
-    say(`obvious mistakes: ${OBVIOUS_MISTAKES.length - missed.length} of ${OBVIOUS_MISTAKES.length} found`);
-    expect(missed).toEqual([]);
-  }, 5 * MINUTES);
+describe.skipIf(folder === undefined || share !== "sum")("the review of whole games", () => {
+  const lines = folder === undefined || share !== "sum" ? [] : readdirSync(folder).flatMap((file) => readFileSync(join(folder, file), "utf8").trim().split("\n").map((line) => JSON.parse(line) as Told | Gain));
+  const told = lines.filter((line) => "player" in line);
+  const gains = lines.filter((line) => "gain" in line);
 
-  it("calls at most 3 % of 200 tiles the medium bot chose a mistake", () => {
-    let [reviewed, mistakes] = [0, 0];
-    for (let nth = 0; reviewed < 200; nth += 1) {
-      const summary = summarize(look(playBotGame({ seed: `medium-${nth}`, rounds: 7, iterations: 8000, lightning: nth % 2 === 0 })));
-      reviewed += summary.reviewed;
-      mistakes += summary.mistakes;
-      if (summary.mistakes > 0) say(`  ${summary.worst.map(({ index, gap }) => `#${index} ${gap.toFixed(3)}`).join(", ")}`);
-    }
-    say(`the bot's own tiles: ${mistakes} of ${reviewed} called a mistake`);
-    expect(mistakes / reviewed).toBeLessThanOrEqual(0.03);
-  }, 20 * MINUTES);
-
-  it("names the same biggest mistake again from another seed in 9 games of 10", () => {
-    const games = Array.from({ length: 20 }, (_none, nth) => {
-      const review = careless(nth);
-      const [one, other] = [mistakesOf(look(review)), mistakesOf(look(anotherSeed(review)))].map((mistakes) => mistakes.sort((left, right) => right.gap - left.gap));
-      say(`  ${review.matchId}: ${[one!, other!].map((mistakes) => mistakes.map(({ index, gap }) => `#${index} ${gap.toFixed(3)}`).join(", ") || "clean").join(" | ")}`);
-      return [one![0]?.index, other![0]?.index];
+  it("puts players in the order of their strength, and finds next to nothing in what The Sage played", () => {
+    const sums = Object.keys(PLAYERS).map((name) => {
+      const own = told.filter(({ player }) => player === name);
+      const each = (of: (one: Told) => number): number => mean(own.map(of)) / ROUNDS;
+      const grades = own.flatMap((one) => one.grades);
+      const right = grades.filter((grade) => grade === "best" || grade === "good").length / grades.length;
+      say(`${name.padEnd(7)} a round: ${each(({ points }) => points).toFixed(1).padStart(5)} points, lost in bids ${each((one) => one.lostInBids).toFixed(1).padStart(4)}, in moves ${each((one) => one.lostInMoves).toFixed(1).padStart(4)}; precision ${(100 * right).toFixed(0)} %`);
+      return { lost: each((one) => one.lostInBids + one.lostInMoves), inMoves: each((one) => one.lostInMoves), right };
     });
-    const same = games.filter(([one, other]) => one === other).length;
-    const clean = games.filter(([one, other]) => one === undefined && other === undefined).length;
-    say(`the same biggest mistake: ${same} of ${games.length}, ${clean} of them clean both times`);
-    expect(same / games.length).toBeGreaterThanOrEqual(0.9);
-  }, 20 * MINUTES);
-
-  it("stands by its mistakes after five times the thought, and misses few by its first look", () => {
-    let [found, held, missed] = [0, 0, 0];
-    for (let nth = 0; nth < 6; nth += 1) {
-      const review = careless(nth);
-      const mistakes = mistakesOf(look(review));
-      const deep = anotherSeed(review);
-      for (const { index, gap } of mistakes) {
-        const again = reviewMove(deep, index, { ...REVIEW, doubt: -1, full: 5 * REVIEW.full }) as ReviewedMove;
-        say(`  ${review.matchId} #${index}: ${gap.toFixed(3)}, deeper ${again.gap.toFixed(3)}`);
-        held += again.gap > 0.04 ? 1 : 0;
-      }
-      found += mistakes.length;
-      const thorough = mistakesOf(look(review, { ...REVIEW, doubt: -1, contenders: 99 }));
-      missed += thorough.filter(({ index }) => !mistakes.some((mistake) => mistake.index === index)).length;
+    for (const [nth, one] of sums.slice(1).entries()) {
+      expect(one.lost).toBeLessThan(sums[nth]!.lost);
+      expect(one.right).toBeGreaterThan(sums[nth]!.right);
     }
-    say(`mistakes: ${found}, still so after five times the thought: ${held}, missed by the first look: ${missed}`);
-    expect(held / found).toBeGreaterThanOrEqual(0.95);
-    expect(missed / found).toBeLessThanOrEqual(0.05);
-  }, 40 * MINUTES);
+    expect(sums.at(-1)!.inMoves).toBeLessThan(1.5);
+  });
 
-  it.each([7, 50])("takes at most three minutes for %i rounds", (rounds) => {
-    const review = careless(100, rounds);
-    const from = Date.now();
-    const { reviewed, mistakes, forced, decided } = summarize(look(review));
-    const seconds = (Date.now() - from) / 1000;
-    say(`${rounds} rounds: ${seconds.toFixed(1)} s for ${reviewed} tiles looked at, ${forced} forced, ${decided} decided; ${mistakes} mistakes`);
-    expect(seconds).toBeLessThan(180);
-  }, 20 * MINUTES);
+  it("promises about what the better bid or tile really brings", () => {
+    for (const kind of ["bid", "move"] as const) {
+      for (const [least, most] of [[1, 2], [2, 5], [5, 10], [10, 20], [20, 200]] as const) {
+        const some = gains.filter(({ gain, promised }) => gain === kind && promised >= least && promised < most);
+        if (some.length > 1) say(`${kind.padEnd(4)} promised ${least}-${most}: ${String(some.length).padStart(4)} times, on average ${mean(some.map(({ promised }) => promised)).toFixed(1)}, really ${mean(some.map(({ real }) => real)).toFixed(1)} ± ${errorOf(some.map(({ real }) => real)).toFixed(1)}`);
+      }
+      const all = gains.filter(({ gain }) => gain === kind);
+      const [promised, real] = [mean(all.map((one) => one.promised)), mean(all.map((one) => one.real))];
+      say(`${kind.padEnd(4)} in all: promised ${promised.toFixed(1)}, really ${real.toFixed(1)} ± ${errorOf(all.map((one) => one.real)).toFixed(1)}`);
+      expect(real / promised).toBeGreaterThan(0.7);
+      expect(real / promised).toBeLessThan(1.4);
+    }
+  });
 });

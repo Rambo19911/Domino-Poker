@@ -12,20 +12,20 @@ export const EXAMPLE_GAME: PackedReview = {
   seat: 0,
   names: ["You", null, null, null],
   rounds: [
-    { lead: 2, bids: "6300", hand: "66004445461112", plays: "333 03 11 23 12 13 01 56 15 26 55 00 466 14 36 06 16 25 02 66 244 34 04 44 454" },
-    { lead: 1, bids: "5200", hand: "22231112131415", plays: "050 02 33 14 232 16 01 26 044 34 45 11 12 00 35 36 030 56 24 13 222 06 46 25 15" },
-    { lead: 0, bids: "1310", hand: "56660036440304", plays: "00 12 15 01 044 24 34 46 232 36 11 26 060 16 02 03 252 22 56 13 055 35 45 66 555 44" },
-    { lead: 1, bids: "7003", hand: "13140506116600", plays: "01 45 12 14 00 56 26 16 066 55 36 15 222 11 02 24 055 35 25 23 030 44 33 13 666" },
-    { lead: 1, bids: "3220", hand: "16222324061112", plays: "14 00 34 12 444 45 24 04 366 26 06 13 022 66 25 22 232 01 05 33 030 55 35 16 11" },
-    { lead: 0, bids: "0141", hand: "46263334020304", plays: "464 24 12 44 252 00 26 22 455 33 05 55 565 35 02 16 233 13 36 03 14 01 04 11 060 15 66 34" },
-    { lead: 2, bids: "1202", hand: "00010203555645", plays: "353 13 03 23 14 00 16 12 555 15 25 05 464 34 04 45 366 26 06 56 01 22 24 11 666 02" }
+    { lead: 2, bids: "0322", hand: "22232425261213", plays: "01 16 12 11 14 00 35 13 454 34 24 04 464 55 23 15 666 02 36 26 066 03 56 22 333 25 05 44" },
+    { lead: 1, bids: "0324", hand: "03044546555623", plays: "252 22 02 23 444 11 45 24 666 56 26 36 066 46 13 05 14 34 00 03 01 04 15 33 16 35 12 55" },
+    { lead: 1, bids: "1105", hand: "03040506660001", plays: "333 36 12 03 022 00 26 23 055 55 35 11 13 01 46 22 14 04 34 24 15 06 45 25 16 66 56 44" },
+    { lead: 3, bids: "3010", hand: "15162204050611", plays: "14 11 12 00 363 03 15 13 16 46 26 01 066 56 44 24 454 34 25 04 555 35 02 05 666 33 23 22" },
+    { lead: 1, bids: "5023", hand: "11555666000102", plays: "353 33 23 00 01 45 16 15 444 24 11 46 666 04 26 06 555 05 25 12 13 02 03 22 14 56 34 36" },
+    { lead: 3, bids: "1051", hand: "23242526660001", plays: "222 25 02 12 455 35 00 05 01 15 11 34 565 44 23 16 030 13 33 24 14 36 26 04 555 46 66 06" },
+    { lead: 2, bids: "3200", hand: "23240611121314", plays: "333 16 23 03 565 12 05 45 11 00 44 46 01 34 66 13 244 04 26 22 14 15 35 25 020 36 55 06" }
   ]
 };
 
 export const EXAMPLE_WORST: readonly ReviewedMove[] = [
-  { index: 23, played: { tile: { side1: 0, side2: 6 }, declaredNumber: 6 }, best: { tile: { side1: 1, side2: 1 } }, before: 0, after: 0.8461250000000001, gap: 0.8461250000000001, sureness: 10.576562500000001, mistake: "lead" },
-  { index: 0, played: { tile: { side1: 1, side2: 1 } }, best: { tile: { side1: 1, side2: 2 } }, before: 0.138875, after: 0.41054166666666664, gap: 0.2716666666666666, sureness: 3.3958333333333326, mistake: "trump" },
-  { index: 16, played: { tile: { side1: 3, side2: 6 } }, best: { tile: { side1: 5, side2: 6 } }, before: 0.7877500000000001, after: 0.9320833333333334, gap: 0.1443333333333333, sureness: 1.8041666666666665, mistake: "plain" }
+  { index: 28, played: { tile: { side1: 0, side2: 0 } }, best: { tile: { side1: 0, side2: 1 } }, before: 0.192, after: 0.477, mistake: "trump" },
+  { index: 24, played: { tile: { side1: 0, side2: 6 }, declaredNumber: 6 }, best: { tile: { side1: 2, side2: 2 } }, before: 0.528, after: 0.803, mistake: "lead" },
+  { index: 46, played: { tile: { side1: 2, side2: 4 }, declaredNumber: 4 }, best: { tile: { side1: 0, side2: 6 }, declaredNumber: 0 }, before: 0.342, after: 0.789, mistake: "plain" }
 ];
 
 export const exampleReview = (): MatchReview => matchReviewSchema.parse(unpackReview(EXAMPLE_GAME));

@@ -1,11 +1,12 @@
 import type { MatchReview } from "@domino-poker/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { ReviewOutcome } from "./reviewedMove";
-import { startReview, type ReviewProgress, type ReviewRun } from "./reviewRun";
+import type { Findings } from "./gameAnalysis";
+import { keepAnalysis, keptAnalysis } from "./keptAnalyses";
+import { startReview, workersFor, type ReviewProgress, type ReviewRun } from "./reviewRun";
 
-/** What was found in a game, for as long as the page is open: nobody waits for the same game twice. */
-const finished = new Map<string, readonly ReviewOutcome[]>();
+/** What had been found in a game whose window was closed before the end, for as long as the page is open. */
+const begunGames = new Map<string, Findings>();
 
 /** From this many rounds on a phone the player is asked before it begins. */
 const LONG_GAME = 20;
@@ -23,16 +24,18 @@ export interface UseReviewRun {
 
 /** The analysis of one game, begun by itself and stopped with the component that shows it. */
 export function useReviewRun(review: MatchReview): UseReviewRun {
-  const [progress, setProgress] = useState<ReviewProgress | null>(() => done(finished.get(review.matchId)));
-  const [mayBegin, setMayBegin] = useState(() => review.rounds < LONG_GAME || !window.matchMedia(PHONE).matches);
+  const [progress, setProgress] = useState<ReviewProgress | null>(() => finishedProgress(keptAnalysis(review.matchId)));
+  const [mayBegin, setMayBegin] = useState(() => review.rounds < LONG_GAME || !isPhone());
   const run = useRef<ReviewRun | null>(null);
 
   useEffect(() => {
-    if (!mayBegin || finished.has(review.matchId)) return undefined;
-    const begun = startReview(review, (now) => {
-      if (now.state === "finished") finished.set(review.matchId, now.outcomes);
+    if (!mayBegin || keptAnalysis(review.matchId) !== null) return undefined;
+    const tell = (now: ReviewProgress): void => {
+      begunGames.set(review.matchId, now.findings);
+      if (now.state === "finished") keepAnalysis(review.matchId, now.findings);
       setProgress(now);
-    });
+    };
+    const begun = startReview(review, tell, { workers: workersFor(navigator.hardwareConcurrency, isPhone()), known: begunGames.get(review.matchId) });
     run.current = begun;
     return () => begun.cancel();
   }, [review, mayBegin]);
@@ -48,7 +51,9 @@ export function useReviewRun(review: MatchReview): UseReviewRun {
   };
 }
 
-const done = (outcomes: readonly ReviewOutcome[] | undefined): ReviewProgress | null => (outcomes === undefined ? null : { state: "finished", outcomes, done: 0, total: 0 });
+const isPhone = (): boolean => window.matchMedia(PHONE).matches;
+
+const finishedProgress = (findings: Findings | null): ReviewProgress | null => findings && { state: "finished", findings, isUsable: true, done: 0, total: 0 };
 
 /** Pauses what runs on a page that nobody has seen for a while, and goes on once it is seen. What the player paused stays paused. */
 function usePauseUnseen(isRunning: boolean, run: { readonly current: ReviewRun | null }): void {

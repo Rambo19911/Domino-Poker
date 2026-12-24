@@ -7,7 +7,7 @@ import { keepSpReview } from "../../lib/review/spReviews";
 import { playBoth } from "./randomGames";
 
 const { single, rounds } = playBoth(0);
-const review: MatchReview = { matchId: "m1", rounds, seat: 0, names: ["Marta", null, null, null], decisions: [...single.decisions] };
+const review: MatchReview = { matchId: "m1", rounds, seat: 0, names: ["Marta", null, null, null], decisions: [...single.decisions], playedRounds: [...single.playedRounds] };
 const OWNER = ["bot.sage.1", "bot.sage.2", "bot.sage.3", "bot.sage.4"];
 const viewer = (owned: ReviewViewer["owned"]): ReviewViewer => ({ owned, getToken: () => "token-1" });
 

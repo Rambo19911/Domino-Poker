@@ -1,79 +1,132 @@
 import type { MatchReview } from "@domino-poker/shared";
 
-import { skipReason, type ReviewOutcome } from "./reviewedMove";
+import { choicesOf, type BidAnalysis, type Choice, type Depth, type Findings, type MoveAnalysis } from "./gameAnalysis";
 
-/** Goes over a finished game in a worker of its own, one decision after another, and tells of each as it is done. */
+/**
+ * Goes over a finished game in several workers at once: a quick look at every choice first, then a deep
+ * one at each, those that seem to have cost the most before the others. Which worker looks at what, and
+ * when, changes nothing in what is found.
+ */
 
-/** The worker answers with a `ReviewOutcome` for every decision, in order, beginning at `from`. */
-export interface ReviewAsk {
-  readonly review: MatchReview;
-  readonly from: number;
-}
+export type ReviewTask = Choice & { readonly depth: Depth };
+/** A worker is given the game once, and then one task after another. */
+export type ReviewAsk = { readonly review: MatchReview } | ReviewTask;
+export type ReviewAnswer = { readonly kind: "bid"; readonly found: BidAnalysis } | { readonly kind: "move"; readonly found: MoveAnalysis };
 
 /** The part of a `Worker` that is used. */
 export interface ReviewWorkerPort {
   postMessage(ask: ReviewAsk): void;
   terminate(): void;
-  onmessage: ((event: MessageEvent<ReviewOutcome>) => void) | null;
+  onmessage: ((event: MessageEvent<ReviewAnswer>) => void) | null;
   onerror: ((event: ErrorEvent) => void) | null;
 }
 
 export interface ReviewProgress {
-  /** `failed`: the worker could not start or broke. `resume` tries again from the same decision. */
+  /** `failed`: a worker could not start or broke. `resume` goes on from what was found by then. */
   readonly state: "running" | "paused" | "finished" | "failed";
-  /** Of the game's first decisions, in order. */
-  readonly outcomes: readonly ReviewOutcome[];
-  /** Counts only the decisions that take time: the rest are told at once. */
+  /** A deep look takes the place of the quick one at the same choice. */
+  readonly findings: Findings;
+  /** Every choice has had its first look at least: there is a verdict to show, though it may still change a little. */
+  readonly isUsable: boolean;
+  /** Choices looked at deeply, of all there are. */
   readonly done: number;
   readonly total: number;
 }
 
 export interface ReviewRun {
-  /** Stops at once. The decision being looked at is begun again later, and comes out the same. */
+  /** Stops at once. What was being looked at is begun again later, and comes out the same. */
   pause(): void;
   resume(): void;
   /** Stops at once and for good. Nothing more is told. */
   cancel(): void;
 }
 
-const browserWorker = (): ReviewWorkerPort => new Worker(new URL("./reviewWorker.ts", import.meta.url));
+const MOST_WORKERS = 6;
+const MOST_ON_PHONE = 2;
 
-export function startReview(review: MatchReview, onProgress: (progress: ReviewProgress) => void, spawn = browserWorker): ReviewRun {
-  const { decisions, seat } = review;
-  const timely = decisions.map((decision) => skipReason(decision, seat) === null);
-  const count = (length: number): number => timely.slice(0, length).filter(Boolean).length;
-  const total = count(decisions.length);
-  let outcomes: readonly ReviewOutcome[] = [];
+/** Leaves the page, and whatever else the player does, two processors. */
+export function workersFor(cores: number | undefined, isPhone: boolean): number {
+  return Math.max(1, Math.min((cores ?? 4) - 2, isPhone ? MOST_ON_PHONE : MOST_WORKERS));
+}
+
+export interface ReviewRunOptions {
+  readonly workers: number;
+  /** What an earlier run had found in the same game. */
+  readonly known?: Findings | undefined;
+  readonly spawn?: () => ReviewWorkerPort;
+}
+
+const browserWorker = (): ReviewWorkerPort => new Worker(new URL("./reviewWorker.ts", import.meta.url));
+const keyOf = (choice: Choice): string => (choice.kind === "bid" ? `bid:${choice.round}` : `move:${choice.index}`);
+
+export function startReview(review: MatchReview, onProgress: (progress: ReviewProgress) => void, { workers, known, spawn = browserWorker }: ReviewRunOptions): ReviewRun {
+  const choices = choicesOf(review);
+  const bids = new Map((known?.bids ?? []).map((one) => [one.round, one]));
+  const moves = new Map((known?.moves ?? []).map((one) => [one.index, one]));
+  /** What each worker is at. */
+  const busy = new Map<ReviewWorkerPort, string>();
+  const idle = new Set<ReviewWorkerPort>();
   let state: ReviewProgress["state"] | "cancelled" = "paused";
-  let worker: ReviewWorkerPort | null = null;
 
   resume();
   return { pause: () => stopIfRunning("paused"), resume, cancel };
 
   function resume(): void {
     if (state !== "paused" && state !== "failed") return;
-    if (outcomes.length === decisions.length) return enter("finished");
+    if (next() === undefined) return enter("finished");
     enter("running");
     try {
-      worker = spawn();
-      worker.onmessage = ({ data }) => take(data);
-      worker.onerror = () => stopIfRunning("failed");
-      worker.postMessage({ review, from: outcomes.length });
+      for (let nth = 0; nth < workers; nth += 1) {
+        const worker = spawn();
+        idle.add(worker);
+        worker.onmessage = ({ data }) => take(worker, data);
+        worker.onerror = () => stopIfRunning("failed");
+        worker.postMessage({ review });
+      }
+      handOut();
     } catch {
       stopIfRunning("failed");
     }
   }
 
-  function take(outcome: ReviewOutcome): void {
-    outcomes = [...outcomes, outcome];
-    if (outcomes.length === decisions.length) stopIfRunning("finished");
-    else enter("running");
+  function handOut(): void {
+    for (const worker of idle) {
+      const task = next();
+      if (task === undefined) return;
+      idle.delete(worker);
+      busy.set(worker, keyOf(task));
+      worker.postMessage(task);
+    }
   }
 
-  function stopIfRunning(next: "paused" | "failed" | "finished"): void {
+  function foundOf(choice: Choice): BidAnalysis | MoveAnalysis | undefined {
+    return choice.kind === "bid" ? bids.get(choice.round) : moves.get(choice.index);
+  }
+
+  /** The first choice nobody has looked at; after those, the one that seems to have cost the most. */
+  function next(): ReviewTask | undefined {
+    const taken = new Set(busy.values());
+    const open = choices.filter((choice) => foundOf(choice)?.depth !== "deep" && !taken.has(keyOf(choice)));
+    const unseen = open.find((choice) => foundOf(choice) === undefined);
+    if (unseen !== undefined) return { ...unseen, depth: "quick" };
+    const costliest = open.reduce<Choice | undefined>((most, one) => (most !== undefined && foundOf(most)!.loss >= foundOf(one)!.loss ? most : one), undefined);
+    return costliest && { ...costliest, depth: "deep" };
+  }
+
+  function take(worker: ReviewWorkerPort, answer: ReviewAnswer): void {
+    if (answer.kind === "bid") bids.set(answer.found.round, answer.found);
+    else moves.set(answer.found.index, answer.found);
+    busy.delete(worker);
+    idle.add(worker);
+    if (busy.size === 0 && next() === undefined) return stopIfRunning("finished");
+    handOut();
+    enter("running");
+  }
+
+  function stopIfRunning(to: "paused" | "failed" | "finished"): void {
     if (state !== "running") return;
     close();
-    enter(next);
+    enter(to);
   }
 
   function cancel(): void {
@@ -81,17 +134,26 @@ export function startReview(review: MatchReview, onProgress: (progress: ReviewPr
     state = "cancelled";
   }
 
-  /** What the worker had already sent may still arrive, so it is no longer listened to. */
+  /** What the workers had already sent may still arrive, so they are no longer listened to. */
   function close(): void {
-    if (worker === null) return;
-    worker.onmessage = null;
-    worker.onerror = null;
-    worker.terminate();
-    worker = null;
+    for (const worker of [...idle, ...busy.keys()]) {
+      worker.onmessage = null;
+      worker.onerror = null;
+      worker.terminate();
+    }
+    idle.clear();
+    busy.clear();
   }
 
-  function enter(next: ReviewProgress["state"]): void {
-    state = next;
-    onProgress({ state: next, outcomes, done: count(outcomes.length), total });
+  function enter(to: ReviewProgress["state"]): void {
+    state = to;
+    const found = choices.flatMap((choice) => foundOf(choice) ?? []);
+    onProgress({
+      state: to,
+      findings: { bids: [...bids.values()].sort((one, other) => one.round - other.round), moves: [...moves.values()].sort((one, other) => one.index - other.index) },
+      isUsable: found.length === choices.length,
+      done: found.filter(({ depth }) => depth === "deep").length,
+      total: choices.length
+    });
   }
 }

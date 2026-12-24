@@ -1,19 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import { chance, mistakeView, whyBetter } from "../../lib/review/mistakeView";
-import type { ReviewedMove, ReviewMove } from "../../lib/review/reviewedMove";
+import type { ReviewMove } from "../../lib/review/gameAnalysis";
+import type { ReviewedMove } from "../../lib/review/reviewedMove";
 import { shopTexts } from "../../lib/store/texts";
 import { OBVIOUS_MISTAKES, reviewOf, type Position } from "./obviousMistakes";
 
 const TRICK: Position = { why: "", lead: 1, bids: "0223", hand: "55 25 23 24 34 02 03", plays: "355 45 05 55", revealed: "1:366" };
 const TRUMP: Position = { why: "", lead: 1, bids: "1311", hand: "11 01 23 24 34 02 25", plays: "00 12 13 11" };
-const ownLead = OBVIOUS_MISTAKES.find(({ kind }) => kind === "lead")!;
+const ownLead = OBVIOUS_MISTAKES.find(({ kind }) => kind === "aceNotLed")!;
 const better = (tile: string): ReviewMove => ({ tile: { side1: Number(tile[0]), side2: Number(tile[1]) }, ...(tile[2] === undefined ? {} : { declaredNumber: Number(tile[2]) }) });
 
 function look(position: Position, best: string, seat = 0) {
   const review = reviewOf(position, { seat });
   const index = review.decisions.length - 1;
-  const move: ReviewedMove = { index, played: review.decisions[index]!.played, best: better(best), before: 0.2, after: 0.8, gap: 0.6, mistake: "plain", sureness: 3 };
+  const move: ReviewedMove = { index, played: review.decisions[index]!.played, best: better(best), before: 0.2, after: 0.8, mistake: "plain" };
   return { move, view: mistakeView(review, move) };
 }
 
