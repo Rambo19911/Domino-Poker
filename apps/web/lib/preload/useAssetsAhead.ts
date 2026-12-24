@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { whenIdle } from "../idle";
+import { picturesMove } from "../live/clips";
 import { PHONE_PORTRAIT_QUERY } from "../mobileStage";
 import { deviceSeason } from "../store/season";
 import { NOTHING_WORN } from "../store/LoadoutContext";
@@ -10,28 +11,18 @@ import type { UsePlayerStore } from "../store/usePlayerStore";
 import { assetsAhead } from "./assetsAhead";
 import { drawnPictures } from "./drawnPictures";
 import { createFetchAhead, fetchFromBrowser } from "./fetchAhead";
+import { networkIsScarce } from "./network";
 
 const MB = 1024 * 1024;
-/** More than all there is to load now (about 5 MB): it is there for what will be added. */
+/** More than all there is to load now: it is there for what will be added. */
 const COMPUTER_BUDGET = 10 * MB;
 /** Everything but the end of the list: stickers, gifts and sounds, which a table loads by itself. */
-const PHONE_BUDGET = 4 * MB;
+const PHONE_BUDGET = 6.5 * MB;
 /** The lobby has shown itself, and has the server's answers. */
 const SETTLE_MS = 2_000;
 
-/** What Chrome tells of the network; other browsers tell nothing. */
-interface NetworkInformation {
-  readonly saveData?: boolean;
-  readonly effectiveType?: string;
-}
-
-/** The player pays for each byte, or waits for it: then only what they look at is loaded. */
-function networkIsScarce(): boolean {
-  const { connection } = navigator as Navigator & { readonly connection?: NetworkInformation };
-  return connection?.saveData === true || ["slow-2g", "2g", "3g"].includes(connection?.effectiveType ?? "");
-}
-
-const createAhead = () => createFetchAhead(fetchFromBrowser, window.matchMedia(PHONE_PORTRAIT_QUERY).matches ? PHONE_BUDGET : COMPUTER_BUDGET);
+const isPhone = (): boolean => window.matchMedia(PHONE_PORTRAIT_QUERY).matches;
+const createAhead = () => createFetchAhead(fetchFromBrowser, isPhone() ? PHONE_BUDGET : COMPUTER_BUDGET);
 
 /**
  * Loads what the player will see and hear next while the lobby is at rest; stops when a game
@@ -50,7 +41,7 @@ export function useAssetsAhead({ worn, season, status }: Pick<UsePlayerStore, "w
       cancel = whenIdle(() => {
         if (networkIsScarce()) return;
         ahead.current ??= createAhead();
-        stop = ahead.current.start(assetsAhead({ worn: worn?.public ?? NOTHING_WORN, sound: worn?.loadout.sound, season: seasonId ?? deviceSeason().id, drawn: drawnPictures() }));
+        stop = ahead.current.start(assetsAhead({ worn: worn?.public ?? NOTHING_WORN, sound: worn?.loadout.sound, season: seasonId ?? deviceSeason().id, drawn: drawnPictures(), moves: picturesMove(), isPhone: isPhone() }));
         void loadCode().catch(() => undefined);
       }, SETTLE_MS);
     };

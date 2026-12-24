@@ -1,0 +1,20 @@
+/* A clip played once over the same picture at rest (LivePicture). It is four seconds long, begins
+   and ends in the pose at rest, and is gone just before it would begin again. */
+.liveCue {
+  animation:
+    liveCueIn 160ms linear backwards,
+    liveCueOut 220ms linear 3720ms forwards;
+  pointer-events: none;
+}
+
+@keyframes liveCueIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes liveCueOut {
+  to {
+    opacity: 0;
+  }
+}

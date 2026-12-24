@@ -2,13 +2,12 @@
 
 import { useContext, useEffect, useMemo, useRef, type CSSProperties } from "react";
 
-import { ARENA_EMBLEM_SRC, ARENA_NAME } from "../../lib/boss/bossArt";
+import { ARENA_NAME } from "../../lib/boss/bossArt";
 import type { ArenaViewer, BossArenaView, BossChallenge } from "../../lib/boss/bossArena";
 import { BOSSES } from "../../lib/boss/bosses";
 import { cupTexts } from "../../lib/cup/texts";
 import type { BossTickets as Tickets } from "../../lib/boss/useBossTickets";
 import type { AppStrings, Locale } from "../../lib/i18n";
-import { artPath } from "../../lib/store/shopArt";
 import { shopTexts, type ShopTexts } from "../../lib/store/texts";
 import { numberFor } from "../../lib/text/numberFor";
 import type { AudioSettings } from "../../lib/useAudioSettings";
@@ -21,6 +20,8 @@ import type { ArenaOrigin } from "../cup/CupArena";
 import { Button } from "../ui/Button";
 import { PresenceContext } from "../usePresence";
 import { WheelDock } from "../WheelDock";
+import { ArenaEmblem } from "./ArenaEmblem";
+import { BossFigure, useCalls } from "./BossFigure";
 import { BossTickets } from "./BossTickets";
 import { layerOrigin, useLayerEscape, useTopBarReserve } from "./arenaLayer";
 
@@ -64,6 +65,7 @@ export function BossArena({ audio, labels: t, locale, view, viewer, balance, res
   const reward = useRewardClaim(audio, onBalanceChange);
   const section = useRef<HTMLElement | null>(null);
   const reserve = useTopBarReserve();
+  const calls = useCalls();
 
   // Focus moves into the layer as it opens, to the way back.
   useEffect(() => section.current?.querySelector<HTMLElement>(".cupDock")?.focus({ preventScroll: true }), []);
@@ -77,7 +79,7 @@ export function BossArena({ audio, labels: t, locale, view, viewer, balance, res
       <div className="cupStage">
         <div className="cupPanel">
           <header className="cupHead bossHead">
-            <img src={ARENA_EMBLEM_SRC} alt="" width={512} height={512} draggable={false} />
+            <ArenaEmblem />
             <h2 id="boss-arena-title">{ARENA_NAME}</h2>
             {balance === null ? null : <CoinBalance className="bossBalance" value={balance} label={t.balanceLabel} localeCode={t.localeCode} />}
           </header>
@@ -87,7 +89,7 @@ export function BossArena({ audio, labels: t, locale, view, viewer, balance, res
               <div className="bossCards">
                 {BOSSES.map((boss) => (
                   <article className="bossCard" key={boss.id}>
-                    <img src={artPath(boss.id)} alt="" width={600} height={800} draggable={false} />
+                    <BossFigure boss={boss} calls={calls} />
                     <div>
                       <h3>{text(boss.name)}</h3>
                       <p>{text(boss.about)}</p>

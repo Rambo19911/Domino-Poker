@@ -6,14 +6,16 @@ import { shownTitle } from "../../lib/auth/titleLabel";
 import { LOGO_SRC } from "../../lib/site";
 import { EmblemPicture } from "../../lib/store/EmblemPicture";
 import { useEarnedTitle, useLoadout } from "../../lib/store/LoadoutContext";
-import { artPath, scrimStyle, themeArt } from "../../lib/store/shopArt";
+import { artPath, sageLoopPath, scrimStyle, themeArt } from "../../lib/store/shopArt";
 import { tableEmblem } from "../../lib/store/tableEmblem";
 import { DominoTileView, HiddenTile } from "../DominoTileView";
+import { LivePicture } from "../live/LivePicture";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { CardHead } from "../profile/CardHead";
 import { SlamPreview } from "./SlamPreview";
 import { SoundArt } from "./SoundArt";
 import { StickersPreview } from "./StickersPreview";
+import { usePhone } from "./usePhone";
 import { VictoryPreview } from "./VictoryPreview";
 
 /** The player who looks at the store, as the others see them. */
@@ -45,7 +47,8 @@ const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {
   victory_fx: VictoryPreview,
   sound_pack: SoundArt,
   sticker_pack: StickersPreview,
-  medallion: EmblemPreview
+  medallion: EmblemPreview,
+  bot_assistant: SagePreview
 };
 
 export function ItemPreview(shown: PreviewProps) {
@@ -106,6 +109,15 @@ function ThemePreview({ item }: PreviewProps) {
       ))}
     </>
   );
+}
+
+/** The Sage at each level is alive, but not in a phone's small strip. */
+function SagePreview(shown: PreviewProps) {
+  const isPhone = usePhone();
+  const { item } = shown;
+  const still = item === null ? undefined : artPath(item.id);
+  if (item === null || still === undefined || isPhone) return <PictureAlone {...shown} />;
+  return <LivePicture key={item.id} className="shopPreviewArt" still={still} loop={sageLoopPath(item.id)} />;
 }
 
 /** An item that is not seen on the player. */

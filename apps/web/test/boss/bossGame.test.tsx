@@ -77,6 +77,8 @@ async function playUntil(done: () => boolean, look: () => void = () => undefined
 
 beforeEach(() => {
   vi.useFakeTimers();
+  // The faces' moving pictures do not come: the still ones stay.
+  vi.stubGlobal("fetch", async () => ({ ok: false }));
   vi.spyOn(Math, "random").mockImplementation(mulberry32(20261218));
 });
 afterEach(() => {
@@ -86,6 +88,7 @@ afterEach(() => {
   phone.portrait = false;
   setUniformTiles(false);
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 

@@ -461,7 +461,7 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         paragraphs: [
           "Play against three bots at Medium, Hard or Epic difficulty. The bots run locally in your browser, and you choose how many rounds the match lasts.",
           "No account is needed to play single player. With a free one, your wins earn gold coins.",
-          "In the Boss Arena you meet the Architect, the Warden and the Raider, three bosses who each play in their own way. Two weekly challenges against them pay gold coins, and a ticket buys one game for boss points, titles and a trophy."
+          "In the Boss Arena you meet the Architect, the Warden and the Raider, three bosses who each play in their own way and show on their faces what they think of your game. Two weekly challenges against them pay gold coins, and a ticket buys one game for boss points, titles and a trophy."
         ]
       },
       {
@@ -519,7 +519,7 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         paragraphs: [
           "Spēlē pret trim botiem Medium, Hard vai Epic grūtībā. Boti darbojas lokāli tavā pārlūkā, un tu izvēlies, cik raundu ilgst partija.",
           "Viena spēlētāja režīmam konts nav vajadzīgs. Ar bezmaksas kontu uzvaras dod zelta monētas.",
-          "Boss Arena tevi gaida Arhitekts, Uzraugs un Sirotājs — trīs bosi, katrs ar savu spēles stilu. Divi nedēļas izaicinājumi pret viņiem dod zelta monētas, bet ar biļeti vari nospēlēt vienu spēli par bosu punktiem, tituliem un trofeju."
+          "Boss Arena tevi gaida Arhitekts, Uzraugs un Sirotājs — trīs bosi, katrs ar savu spēles stilu, un viņu sejās redzams, ko viņi domā par tavu spēli. Divi nedēļas izaicinājumi pret viņiem dod zelta monētas, bet ar biļeti vari nospēlēt vienu spēli par bosu punktiem, tituliem un trofeju."
         ]
       },
       {

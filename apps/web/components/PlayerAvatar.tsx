@@ -5,6 +5,7 @@ import { shownTitle } from "../lib/auth/titleLabel";
 import { MP_MOBILE_SIZE } from "../lib/mp/mobileLayout";
 import { frameArt, framePath, type FrameArt } from "../lib/store/shopArt";
 import { AvatarRankBadge } from "./AvatarRankBadge";
+import { FacePicture } from "./live/LiveFaces";
 import { plateOf } from "./PlayerName";
 import { OpenPlayer, type PlayerOpener } from "./profile/OpenPlayer";
 
@@ -124,7 +125,7 @@ export function PlayerAvatar(props: PlayerAvatarProps) {
         aria-label={props.label}
         aria-hidden={place === "waitingRoom" || undefined}
       >
-        {src === null ? props.instead : <img className={picture} src={src} alt="" aria-hidden="true" />}
+        {src === null ? props.instead : <FacePicture className={picture} src={src} />}
         {framed || plated ? null : caption}
       </div>
       {framed ? (

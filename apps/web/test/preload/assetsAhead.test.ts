@@ -5,7 +5,7 @@ import { assetsAhead, type Viewer } from "../../lib/preload/assetsAhead";
 import { cardPicture } from "../../lib/store/shopArt";
 import { SHOP_ITEMS } from "../../lib/store/shopTabs";
 
-const GUEST: Viewer = { worn: {}, sound: undefined, season: undefined, drawn: ["/assets/backgrounds/sp-room.svg?v=1"] };
+const GUEST: Viewer = { moves: true, isPhone: false, worn: {}, sound: undefined, season: undefined, drawn: ["/assets/backgrounds/sp-room.svg?v=1"] };
 const first = (paths: readonly string[], part: string): number => {
   const at = paths.findIndex((path) => path.includes(part));
   expect(at, part).toBeGreaterThanOrEqual(0);
@@ -35,6 +35,16 @@ describe("what is loaded ahead", () => {
       if (picture === undefined || item.kind === "avatar_frame" || item.kind === "tile_back") continue;
       expect(paths.includes(picture), item.id).toBe(item.season === undefined);
     }
+  });
+
+  it("has the moving pictures after the still ones of the same place, and only where they are shown", () => {
+    const live = (viewer: Viewer) => assetsAhead(viewer).filter((path) => path.startsWith("/assets/live/"));
+    const paths = assetsAhead(GUEST);
+    expect(first(paths, "/live/boss/")).toBeGreaterThan(first(paths, "/boss/raider-face.webp"));
+    expect(live(GUEST).filter((path) => path.includes("/sage/"))).toHaveLength(5);
+    expect(live({ ...GUEST, isPhone: true }).filter((path) => path.includes("/sage/"))).toEqual([]);
+    expect(live({ ...GUEST, isPhone: true }).length).toBeGreaterThan(20);
+    expect(live({ ...GUEST, moves: false })).toEqual([]);
   });
 
   it("leaves out the slots and the music", () => {

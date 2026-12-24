@@ -100,7 +100,8 @@ for (const size of shots === undefined ? [COMPUTER, PHONE] : [COMPUTER, LAPTOP, 
         })
       );
       for (const { face, frame } of BOSSES) {
-        const seat = seats.find((one) => one.face === `/assets/shop/boss/${face}-face.webp`);
+        // The moving face takes the still one's place as soon as it has come.
+        const seat = seats.find((one) => one.face === `/assets/shop/boss/${face}-face.webp` || one.face === `/assets/live/boss/${face}-face-idle.avif`);
         expect(seat?.frame, face).toContain(`/frame/${frame}`);
         expect(seat?.sharp, `${face} is sharp on a dense screen`).toBe(true);
       }

@@ -249,11 +249,23 @@
   gap: 16px;
 }
 
-.bossCard > img {
+.bossFigure {
+  position: relative;
   flex: 0 0 auto;
   width: 150px;
-  height: auto;
+  overflow: hidden;
   border-radius: 8px;
+}
+
+.bossFigure img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.bossFigure .liveCue {
+  position: absolute;
+  inset: 0;
 }
 
 .bossCard > div {
@@ -619,7 +631,7 @@
     text-align: start;
   }
 
-  .bossCard > img {
+  .bossFigure {
     width: 72px;
   }
 
@@ -646,7 +658,7 @@
     text-align: center;
   }
 
-  .bossCard > img {
+  .bossFigure {
     width: 100%;
   }
 

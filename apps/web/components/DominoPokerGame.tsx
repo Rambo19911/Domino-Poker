@@ -18,6 +18,7 @@ import { hintsPerRound, pauseAfterStrike, type PublicLoadout } from "@domino-pok
 import { decideBid as botDecideBid, decideHint, decideMove as botDecideMove } from "../lib/bot/botBridge";
 import { bossBehaviors, BOSS_FACES, BOSS_LOOKS, BOSS_SLAMS_FROM, bossNames, type BossMatch } from "../lib/boss/bosses";
 import { useBossGameBack } from "../lib/boss/useBossArena";
+import { useBossFaces } from "../lib/boss/useBossFaces";
 import type { BotDifficulty } from "../lib/bot/difficulty";
 import { resolveAiMove, tryAdvance, type SimpleMove } from "../lib/bot/liveness";
 import { NO_FACES, pokerBotLooks, type SeatFaces, type SeatLooks } from "../lib/seatLooks";
@@ -38,6 +39,7 @@ import {
   RoundSummaryDialog
 } from "./GameDialogs";
 import { InfoPanel } from "./InfoPanel";
+import { LiveFaces } from "./live/LiveFaces";
 import { EndWindow, VictoryFirst } from "./mp/EndWindow";
 import { LightningNews } from "./mp/LightningTiles";
 import { PlayerSeat } from "./PlayerSeat";
@@ -556,8 +558,9 @@ export function DominoPokerGame({
     return "stay";
   });
   useCloseWarning(exitWarning !== undefined && gameState.phase !== "gameEnd");
+  const liveFaces = useBossFaces(gameState, isBossGame);
 
-  return (
+  const screen = (
     <main className="gameShell spRoomBg">
       {isPhonePortrait ? (
         <SpMobileTable
@@ -750,6 +753,7 @@ export function DominoPokerGame({
       </Presence>
     </main>
   );
+  return <LiveFaces faces={liveFaces}>{screen}</LiveFaces>;
 }
 
 /** While something would be lost with the game, closing or reloading the page asks first. */

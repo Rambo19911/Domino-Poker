@@ -47,7 +47,7 @@ but the bidding, scoring, and special-tile rules here are their own thing.
 - 👹 **The Boss Arena.** A branch of its own on the lobby wheel. Meet the Architect, the Warden
   and the Raider, three bots with their own way of playing, in two weekly challenges for coins,
   or buy a ticket for one game against all three. Winning it brings boss points, a ladder of three
-  titles and a trophy, never coins. The arena is open from Classic Domino's side of the lobby too.
+  titles and a trophy, never coins. Their faces react to your bids and the tricks you take. The arena is open from Classic Domino's side of the lobby too.
 - 🏆 **The Weekly Challenge.** A live knockout tournament every Saturday: register for
   coins, check in, and play your way from the heats to a four-player final for a guaranteed
   prize pool. Watch any live table while you wait, or become a **Patron** and add to the prizes.
@@ -717,4 +717,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: 1778661 -->
+<!-- readme-sync: c312e07 -->

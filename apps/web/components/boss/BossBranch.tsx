@@ -2,8 +2,9 @@
 
 import type { CSSProperties, ReactNode } from "react";
 
-import { ARENA_EMBLEM_SRC, ARENA_NAME } from "../../lib/boss/bossArt";
+import { ARENA_NAME } from "../../lib/boss/bossArt";
 import type { BranchPlace } from "../LobbyWheel";
+import { ArenaEmblem } from "./ArenaEmblem";
 import { branchDrawings, loweredCentre, ORBIT_STEP_DEGREES, plateBox, WHEEL_CENTRE } from "../wheelBranch";
 
 /** The arena's branch grows out of the wheel's left side, on the cup's orbit, one step under the cup. */
@@ -18,7 +19,7 @@ const BOXES: CSSProperties = Object.assign(
   })
 );
 
-const EMBLEM = <img className="bossBranchEmblem" src={ARENA_EMBLEM_SRC} alt="" width={512} height={512} draggable={false} />;
+const EMBLEM = <ArenaEmblem className="bossBranchEmblem" />;
 
 interface BranchProps {
   /** What the button is called: the arena's name, and that a reward waits in it. */

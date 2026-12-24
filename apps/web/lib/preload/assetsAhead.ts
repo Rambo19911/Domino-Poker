@@ -3,10 +3,12 @@ import { AVATAR_IDS, avatarFilePath, RANKED_BADGE_LIMIT, rankToBadge, STICKER_PA
 import { SPINNING_COIN } from "../../components/CoinGif";
 import { WINNER_GIFS } from "../../components/WinnerGif";
 import { effectFiles, TABLE_SOUNDS } from "../audio/effectFiles";
-import { BOSS_FACES } from "../boss/bosses";
+import { bossFaceClip, bossFigureClip } from "../boss/bossArt";
+import { BOSS_MOODS } from "../boss/bossMoods";
+import { BOSS_FACES, BOSSES } from "../boss/bosses";
 import { badgeAssetPath } from "../leaderboard/badgeAsset";
 import { POT_CHEST_TIERS } from "../mp/potChest";
-import { artPath, artPathsOf, cardPicture, clubScenePath, COIN_PICTURE, SMALL_FRAME_PATHS, stickerPath, tabArtPath, themeArt } from "../store/shopArt";
+import { artPath, artPathsOf, cardPicture, clubScenePath, COIN_PICTURE, sageLoopPath, SMALL_FRAME_PATHS, stickerPath, tabArtPath, themeArt } from "../store/shopArt";
 import { onShow, SHOP_ITEMS, SHOP_TABS } from "../store/shopTabs";
 
 /** Whose browser it is, as far as it decides what they will see next. */
@@ -18,7 +20,17 @@ export interface Viewer {
   readonly season: SeasonId | undefined;
   /** What the stylesheet draws at the tables (`drawnPictures`). */
   readonly drawn: readonly string[];
+  /** Pictures move in it (`picturesMove`). */
+  readonly moves: boolean;
+  /** Held upright: the store shows The Sage small, and still. */
+  readonly isPhone: boolean;
 }
+
+/** The bosses as they move in the arena, and then at the table. */
+const BOSS_CLIPS: readonly string[] = [
+  ...BOSSES.flatMap(({ id }) => [bossFigureClip(id, "idle"), bossFigureClip(id, "taunt")]),
+  ...BOSSES.flatMap(({ id }) => (["idle", ...BOSS_MOODS] as const).map((mood) => bossFaceClip(id, mood)))
+];
 
 /**
  * The pictures and sounds a player in the lobby is likely to meet next, the nearest first.
@@ -28,7 +40,7 @@ export interface Viewer {
  * (2 MB, and it plays while it loads), the other themes' moving backgrounds (up to 0.3 MB
  * each, seen only by who puts one on) and what only a cup's final shows.
  */
-export function assetsAhead({ worn, sound, season, drawn }: Viewer): readonly string[] {
+export function assetsAhead({ worn, sound, season, drawn, moves, isPhone }: Viewer): readonly string[] {
   const wornPictures = Object.values(worn).flatMap((id) => (id === undefined ? [] : (artPath(id) ?? [])));
   const onSale = onShow(SHOP_ITEMS, { season, owned: null, pickedId: undefined });
   const badges = Array.from({ length: RANKED_BADGE_LIMIT }, (_, place) => rankToBadge(place + 1)).flatMap((badge) => (badge === null ? [] : badgeAssetPath(badge)));
@@ -56,10 +68,12 @@ export function assetsAhead({ worn, sound, season, drawn }: Viewer): readonly st
     ...artPathsOf("boss"),
     ...Object.values(BOSS_FACES),
     ...artPathsOf("ticket"),
+    ...(moves ? BOSS_CLIPS : []),
     // What players send each other.
     ...Object.values(STICKER_PACKS).flat().map(stickerPath),
     ...artPathsOf("gift"),
-    ...TABLE_SOUNDS.flatMap((name) => files[name])
+    ...TABLE_SOUNDS.flatMap((name) => files[name]),
+    ...(moves && !isPhone ? onSale.filter((item) => item.kind === "bot_assistant").map((item) => sageLoopPath(item.id)) : [])
   ];
   return [...new Set(paths)];
 }

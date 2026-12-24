@@ -125,6 +125,9 @@ export function artPath(id: string): string | undefined {
   return ART_PATHS.get(withoutReward(id));
 }
 
+/** A level of The Sage, moving; its still picture is `artPath`. */
+export const sageLoopPath = (id: string): string => `/assets/live/sage/${id.slice("bot.sage.".length)}.avif`;
+
 /** The pictures of every item whose id begins so: `boss` for `boss.*`. */
 export function artPathsOf(idPrefix: string): readonly string[] {
   return [...ART_PATHS].flatMap(([id, path]) => (id.startsWith(`${idPrefix}.`) ? [path] : []));
