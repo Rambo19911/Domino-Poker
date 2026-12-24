@@ -260,7 +260,7 @@ function live(seed: number, seen = new Set<string>()): void {
   const book = new Book(fee);
   let now = 1_000_000;
   const trail: string[] = [];
-  const created = createRoom({ id: ROOM_ID, owner: OWNER, target: 100, fee }, now);
+  const created = createRoom({ id: ROOM_ID, rules: "classic", owner: OWNER, target: 100, fee }, now);
   let room: Room = created.room;
   created.effects.forEach((effect) => book.apply(effect));
 

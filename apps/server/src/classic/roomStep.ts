@@ -1,7 +1,7 @@
 import { cancelMatch, endMatch, leaveMatch, setConnected, startMatch } from "./match.js";
 import { disconnectResult, dropSeat, leaveResult, leaveSeat, playAgain } from "./result.js";
 import { addBot, allReady, closeBeforeMatch, disconnect, entrySeat, isPreMatch, leave, rematchOrStart, removeBot, settleSeat, sit, type PreMatchRoom } from "./preMatch.js";
-import type { CloseReason, OpenSeat, Player, Room, ResultRoom, Seat, WaitingRoom } from "./room.js";
+import type { CloseReason, OpenSeat, Player, Room, ResultRoom, Rules, Seat, WaitingRoom } from "./room.js";
 import { ROOM_TIMES } from "./roomConfig.js";
 import type { Command, Effect, RoomEvent, Step } from "./roomEvents.js";
 import { closedRoom, refuse, same, step } from "./roomParts.js";
@@ -22,6 +22,7 @@ export type RegisteredPlayer = Player & { readonly registered: true };
 
 export interface NewRoom {
   readonly id: string;
+  readonly rules: Rules;
   /** Guests cannot create rooms (J20). */
   readonly owner: RegisteredPlayer;
   readonly target: number;
@@ -32,7 +33,7 @@ const FREE: OpenSeat = { kind: "free" };
 
 /** The creator sits at seat 0 at once (05, "Gaita" 3). */
 export function createRoom(input: NewRoom, now: number): Step<WaitingRoom> {
-  const draft = { id: input.id, owner: input.owner.id, target: input.target, fee: input.fee, entries: 0, matches: 0, abandoned: [] };
+  const draft = { id: input.id, rules: input.rules, owner: input.owner.id, target: input.target, fee: input.fee, entries: 0, matches: 0, abandoned: [] };
   const taking = entrySeat(draft, input.owner, 0);
   const room: WaitingRoom = {
     ...draft,

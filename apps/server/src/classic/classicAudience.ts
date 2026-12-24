@@ -5,9 +5,9 @@ import type { Player, PlayerId } from "./room.js";
 /**
  * Who hears what (design 05, "Reāllaiks"; 07, "Atgriešanās pie galda"): the
  * connections of each person, the room each connection views, and the
- * connections that listen to the room list. A person is present while they
- * have a connection at all, so a second tab takes over from the first and a
- * person is gone only when their last connection is.
+ * connections that listen to the room list. A person may have several, so a
+ * second tab takes over from the first. Which of them may be told of a room,
+ * and so whether its person is there, is `ClassicRooms`' to say.
  */
 
 /** Whoever a connection is, as Classic knows them. */
@@ -74,10 +74,6 @@ export class ClassicAudience {
   /** For what was asked a while ago: the connection may be gone by now. */
   find(link: ExtensionLink): Person | undefined {
     return this.persons.get(link);
-  }
-
-  isPresent(playerId: PlayerId): boolean {
-    return this.byPlayer.has(playerId);
   }
 
   linksOf(playerId: PlayerId): readonly ExtensionLink[] {

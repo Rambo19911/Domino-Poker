@@ -48,6 +48,8 @@ export interface ClassicModule {
 
 export interface MountClassicOptions {
   readonly mode: ClassicMode;
+  /** Whether rooms for All Fives may be opened (`CLASSIC_FIVES`). */
+  readonly fives: ClassicMode;
   readonly databaseUrl: string;
   /** Whose statistics are asked for: `GET /classic/stats/me`. */
   readonly auth: AuthService | undefined;
@@ -113,6 +115,7 @@ export function mountClassic(options: MountClassicOptions): ClassicModule | unde
     gifts: options.gifts,
     busyElsewhere: options.busyElsewhere,
     mayStartGame: options.mayStartGame,
+    fives: options.fives === "on",
     matchChanged: options.matchChanged,
     newRoomId: randomUUID,
     newSeed: () => randomBytes(16).toString("hex"),

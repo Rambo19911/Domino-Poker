@@ -2,7 +2,7 @@ import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
 import { MAX_ENTRY_FEE } from "@domino-poker/shared";
 import { z } from "zod";
 
-import type { Seat } from "./room.js";
+import type { Rules, Seat } from "./room.js";
 import type { RoomEvent } from "./roomEvents.js";
 import type { NewRoom } from "./roomStep.js";
 
@@ -17,10 +17,12 @@ export type Parsed<T> = { readonly ok: true; readonly value: T } | { readonly ok
 const id = z.string().min(1);
 const seat: z.ZodType<Seat> = z.literal([0, 1, 2, 3]);
 const player = z.object({ id, registered: z.boolean() });
+const rules: z.ZodType<Rules> = z.enum(["classic", "fives"]);
 const { min, max, step } = CLASSIC_CONFIG.target;
 
 const newRoom = z.object({
   id,
+  rules,
   owner: player,
   target: z.number().int().min(min).max(max).multipleOf(step),
   fee: z.number().int().min(0).max(MAX_ENTRY_FEE)

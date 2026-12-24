@@ -8,13 +8,13 @@ const OWNER = { id: "u-1", registered: true };
 
 describe("parseNewRoom", () => {
   it("takes a registered owner, a target on the wheel and a whole fee from 0", () => {
-    expect(parseNewRoom({ id: "r-1", owner: OWNER, target: 150, fee: 0 })).toEqual({ ok: true, value: { id: "r-1", owner: OWNER, target: 150, fee: 0 } });
-    expect(parseNewRoom({ id: "r-1", owner: OWNER, target: 50, fee: 1_000_000_000 })).toMatchObject({ ok: true });
-    expect(parseNewRoom({ id: "r-1", owner: OWNER, target: 300, fee: 7 })).toMatchObject({ ok: true });
+    expect(parseNewRoom({ id: "r-1", rules: "fives", owner: OWNER, target: 150, fee: 0 })).toEqual({ ok: true, value: { id: "r-1", rules: "fives", owner: OWNER, target: 150, fee: 0 } });
+    expect(parseNewRoom({ id: "r-1", rules: "classic", owner: OWNER, target: 50, fee: 1_000_000_000 })).toMatchObject({ ok: true });
+    expect(parseNewRoom({ id: "r-1", rules: "classic", owner: OWNER, target: 300, fee: 7 })).toMatchObject({ ok: true });
   });
 
   it("J20: a guest cannot create a room", () => {
-    expect(parseNewRoom({ id: "r-1", owner: { id: "g-1", registered: false }, target: 100, fee: 0 })).toEqual({ ok: false, error: "guests_cannot_create" });
+    expect(parseNewRoom({ id: "r-1", rules: "classic", owner: { id: "g-1", registered: false }, target: 100, fee: 0 })).toEqual({ ok: false, error: "guests_cannot_create" });
   });
 
   it.each([
@@ -25,9 +25,11 @@ describe("parseNewRoom", () => {
     ["a negative fee", { fee: -1 }],
     ["a fee above the sanity bound", { fee: 1_000_000_001 }],
     ["an empty room id", { id: "" }],
+    ["a game not known", { rules: "muggins" }],
+    ["no game", { rules: undefined }],
     ["an empty owner id", { owner: { id: "", registered: true } }]
   ])("refuses %s", (_name, patch) => {
-    expect(parseNewRoom({ id: "r-1", owner: OWNER, target: 100, fee: 10, ...patch })).toEqual({ ok: false, error: "invalid" });
+    expect(parseNewRoom({ id: "r-1", rules: "classic", owner: OWNER, target: 100, fee: 10, ...patch })).toEqual({ ok: false, error: "invalid" });
   });
 });
 

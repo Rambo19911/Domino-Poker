@@ -234,6 +234,19 @@ describe("a capability named in HELLO", () => {
     }
   });
 
+  it("the link says all that the client named, and what else it named hands it over to nobody", async () => {
+    const extension = new RecordingExtension();
+    const net = makeNet(extension);
+
+    const both = await connect(net, "c1", { userId: "ann", capabilities: ["notes1", "drawings1"] });
+    const one = await connect(net, "c2", { userId: "ann", capabilities: ["notes1"] });
+    await connect(net, "c3", { userId: "ann", capabilities: ["drawings1"] });
+
+    expect(extension.linkOf(both).capabilities).toEqual(["notes1", "drawings1"]);
+    expect(extension.linkOf(one).capabilities).toEqual(["notes1"]);
+    expect(extension.calls).toEqual(["connected c1", "connected c2"]);
+  });
+
   it("without an extension the capability means nothing", async () => {
     const net = makeNet(undefined);
 

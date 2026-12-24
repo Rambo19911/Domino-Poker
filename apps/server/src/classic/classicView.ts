@@ -86,10 +86,16 @@ function shownState(room: LiveRoom): classic.ClassicRoomView["state"] {
   return room.state === "LAST_RESULT" ? "RESULT" : room.state;
 }
 
+/** Said of All Fives alone: missing means Classic, whose rooms look as they did before there were two games. */
+function game({ rules }: LiveRoom): Pick<classic.ClassicRoomView, "rules"> {
+  return rules === "classic" ? {} : { rules };
+}
+
 /** `gift`: what each seat was given in the round being played, which is no part of the room. */
 export function roomView(room: LiveRoom, profiles: Profiles, gift?: Shown["gift"]): classic.ClassicRoomView {
   return {
     id: room.id,
+    ...game(room),
     state: shownState(room),
     target: room.target,
     entryFee: room.fee,
@@ -116,6 +122,7 @@ export function roomSummary(room: LiveRoom, profiles: Profiles): classic.Classic
   };
   return {
     id: room.id,
+    ...game(room),
     owner: person(room.owner),
     target: room.target,
     entryFee: room.fee,

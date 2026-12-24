@@ -61,6 +61,12 @@ export interface ExtensionLink {
    */
   readonly displayId: string;
   /**
+   * All the client named in HELLO, the extension's own capability among them:
+   * by the rest the extension can tell what more this client can read. A link
+   * that does not say is one of a client that reads nothing more.
+   */
+  readonly capabilities?: readonly string[];
+  /**
    * Sends one serialized message down this connection. If the connection is
    * too far behind it is closed instead, and `disconnected` is called before
    * this returns. After the connection ended this does nothing.

@@ -82,7 +82,7 @@ export function classicGateway(rooms: ClassicRooms, deps: ClassicGatewayDeps): G
   const handlers: Handlers = {
     CLASSIC_LIST_SUBSCRIBE: (link) => rooms.subscribe(link),
     CLASSIC_LIST_UNSUBSCRIBE: (link) => rooms.unsubscribe(link),
-    CLASSIC_CREATE: (link, message) => rooms.create(link, message.target, message.entryFee),
+    CLASSIC_CREATE: (link, message) => rooms.create(link, message.target, message.entryFee, message.rules),
     CLASSIC_VIEW: (link, message) => rooms.view(link, message.roomId),
     CLASSIC_UNVIEW: (link) => rooms.unview(link),
     CLASSIC_SIT: (link, message) => rooms.command(link, message.roomId, { type: "SIT", seat: message.seat }),

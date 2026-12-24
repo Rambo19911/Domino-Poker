@@ -35,6 +35,7 @@ const signedIn = (userId: string): AuthService => ({ resolveToken: async (token:
 const common = {
   clock: () => 1_000_000,
   createScheduler: () => noopTurnTimerScheduler,
+  fives: "off",
   botPaceMs: 800,
   busyElsewhere: () => false,
   profileOf: () => ({ avatar: null }),
@@ -193,6 +194,34 @@ describeIfPostgres("CLASSIC_MODE=on (PostgreSQL)", () => {
 
     await vi.waitFor(() => expect(ben!.gifts()).toEqual(["0>1 gift.rose"]));
     expect([await balanceOf(book, "ann"), await balanceOf(book, "ben")]).toEqual([START_COINS - 1_500, START_COINS]);
+  });
+
+  it.each(["off", "on"] as const)("on, CLASSIC_FIVES=%s: All Fives rooms are open to a page that knows them only when it is on, and their fees come back", async (fives) => {
+    book = await openBook(`classic_mount_fives_${fives}`, ["ann", "ben", "cid", "dan"]);
+    const world = new ClassicWorld({ attach: false });
+    const { now: clock, createScheduler } = world.clock;
+    module = mountClassic({ ...common, clock, createScheduler, fives, mode: "on", databaseUrl: book.schema.url, wallet: book.wallet, startLoop: handLoop().start });
+    world.gateway.attach(module!.extension);
+    const [ann, ben, cid, dan] = [await world.connect("ann", { fives: true }), await world.connect("ben", { fives: true }), await world.connect("cid", { fives: true }), await world.connect("dan", { fives: true })];
+    ann.say({ type: "CLASSIC_LIST_SUBSCRIBE" });
+    ann.create(50, 100, "fives");
+    await module!.rooms.idle();
+
+    if (fives === "off") {
+      expect(ann.lists()[0]).not.toHaveProperty("games");
+      expect([ann.errors(), ann.rooms()]).toEqual([["invalid"], []]);
+      return;
+    }
+    expect(ann.lists()[0]!.games).toEqual(["classic", "fives"]);
+    const roomId = ann.roomId();
+    [ben, cid, dan].forEach((client, index) => client.sit(roomId, (index + 1) as 1 | 2 | 3));
+    await module!.rooms.idle();
+    // The tables have no All Fives yet, so the room does not take its fourth.
+    expect(dan.errors()).toEqual(["wrong_state"]);
+    expect(await balanceOf(book, "cid")).toBe(START_COINS - 100);
+    ann.leave(roomId);
+    await module!.rooms.idle();
+    for (const name of ["ann", "ben", "cid", "dan"]) expect(await balanceOf(book, name), name).toBe(START_COINS);
   });
 
   it("on: the Classic routes answer from the database, for the web origin", async () => {

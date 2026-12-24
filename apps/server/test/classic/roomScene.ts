@@ -26,7 +26,7 @@ export class Scene {
 
   private constructor(fee: number) {
     this.now = T0;
-    const step = createRoom({ id: ROOM_ID, owner: OWNER, target: 100, fee }, T0);
+    const step = createRoom({ id: ROOM_ID, rules: "classic", owner: OWNER, target: 100, fee }, T0);
     this.room = step.room;
     this.effects = step.effects;
   }

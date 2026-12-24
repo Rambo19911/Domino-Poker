@@ -157,6 +157,16 @@ describe("the room list", () => {
     });
   });
 
+  it("names the game of an All Fives room, in the list and in the room; a Classic room names none, as before there were two", () => {
+    const { room } = Scene.waiting();
+    const fives = live({ ...room, rules: "fives" });
+
+    expect(view(fives)).toEqual({ ...view(room), rules: "fives" });
+    expect(roomSummary(fives, PROFILES)).toEqual({ ...roomSummary(live(room), PROFILES), rules: "fives" });
+    expect(Object.keys(view(room))).not.toContain("rules");
+    expect(Object.keys(roomSummary(live(room), PROFILES))).not.toContain("rules");
+  });
+
   it("lists a room showing its last result as a result, still by the owner who made it", () => {
     const scene = Scene.lastResult();
 

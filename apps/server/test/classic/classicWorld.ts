@@ -1,4 +1,4 @@
-import { CLASSIC_CONFIG, legalPlays, type End, type Tile } from "@domino-poker/core/classic";
+import { CLASSIC_CONFIG, legalPlays, type End, type Rules, type Tile } from "@domino-poker/core/classic";
 import { classic, type GiftId, type PublicLoadout, type SeatGift, type ServerEvent } from "@domino-poker/shared";
 import { expect } from "vitest";
 
@@ -219,8 +219,8 @@ export class Client implements GatewayConnection {
     this.gateway.close(this);
   }
 
-  create(target = 100, entryFee = 100): void {
-    this.say({ type: "CLASSIC_CREATE", target, entryFee });
+  create(target = 100, entryFee = 100, rules?: Rules): void {
+    this.say({ type: "CLASSIC_CREATE", target, entryFee, rules });
   }
 
   sit(roomId: string, seat: Seat): void {
@@ -345,6 +345,8 @@ export interface WorldOptions {
   readonly attach?: boolean;
   /** `live`: the real tables; otherwise a script the test ends by hand. */
   readonly tables?: "scripted" | "live";
+  /** `true`: as with CLASSIC_FIVES=on. The scripted tables take a match of either game, the real ones Classic's alone. */
+  readonly fives?: boolean;
   /** The seed of each match, in order; `seed` for every one if not given. */
   readonly seeds?: () => string;
   /** Default: always. */
@@ -399,6 +401,8 @@ export class ClassicWorld {
       listOwned: options.listOwned,
       said: options.said,
       gifts: options.purse && new GiftTill(options.purse),
+      fives: options.fives,
+      fivesTables: options.tables !== "live",
       log: (line) => this.logged.push(line)
     });
     this.gateway = new WebSocketGateway({
@@ -431,8 +435,8 @@ export class ClassicWorld {
     );
   }
 
-  /** Opens a connection and finishes its handshake: signed in as `userId`, or a guest. */
-  async connect(userId: string | undefined, options: { readonly inPlaceOf?: Client; readonly classic?: boolean } = {}): Promise<Client> {
+  /** Opens a connection and finishes its handshake: signed in as `userId`, or a guest. `fives`: a page that knows All Fives. */
+  async connect(userId: string | undefined, options: { readonly inPlaceOf?: Client; readonly classic?: boolean; readonly fives?: boolean } = {}): Promise<Client> {
     const id = `conn-${(this.connections += 1)}`;
     const session = options.inPlaceOf?.session();
     const client = new Client(id, session?.clientId ?? `device-${id}`, userId, this.gateway);
@@ -444,7 +448,7 @@ export class ClassicWorld {
       clientId: client.clientId,
       ...(session !== undefined ? { reconnectToken: session.reconnectToken } : {}),
       ...(userId !== undefined ? { authToken: `token-of-${userId}` } : {}),
-      ...(options.classic === false ? {} : { capabilities: [classic.CLASSIC_CAPABILITY] })
+      ...(options.classic === false ? {} : { capabilities: [classic.CLASSIC_CAPABILITY, ...(options.fives === true ? [classic.FIVES_CAPABILITY] : [])] })
     });
     for (let turns = 0; turns < 100 && !client.types().includes("WELCOME"); turns += 1) {
       await Promise.resolve();

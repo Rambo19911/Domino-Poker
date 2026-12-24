@@ -573,6 +573,7 @@ if (cupModule) {
 // extension, no reconcile loop, no connection, no row, no CLASSIC_ frame.
 const classicModule = mountClassic({
   mode: config.classicMode,
+  fives: config.classicFives,
   databaseUrl: config.databaseUrl,
   auth: authService,
   wallet,

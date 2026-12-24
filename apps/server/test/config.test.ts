@@ -59,6 +59,7 @@ describe("loadServerConfig", () => {
       trustProxy: false,
       cupMode: "off",
       classicMode: "off",
+      classicFives: "off",
       update: updateDefaults,
       email: {
         resendApiKey: undefined,
@@ -94,6 +95,7 @@ describe("loadServerConfig", () => {
       trustProxy: false,
       cupMode: "off",
       classicMode: "off",
+      classicFives: "off",
       update: updateDefaults,
       email: {
         resendApiKey: undefined,
@@ -312,6 +314,13 @@ describe("loadServerConfig", () => {
     expect(loadServerConfig({ CLASSIC_MODE: "" }, missingEnvPath).classicMode).toBe("off");
     expect(loadServerConfig({ CUP_MODE: "on" }, missingEnvPath).classicMode).toBe("off");
     expect(() => loadServerConfig({ CLASSIC_MODE: "yes" }, missingEnvPath)).toThrow('CLASSIC_MODE must be "off" or "on".');
+  });
+
+  it("keeps All Fives rooms off unless CLASSIC_FIVES says on, and refuses a typo", () => {
+    expect(loadServerConfig({ CLASSIC_MODE: "on" }, missingEnvPath).classicFives).toBe("off");
+    expect(loadServerConfig({ CLASSIC_FIVES: "off" }, missingEnvPath).classicFives).toBe("off");
+    expect(loadServerConfig({ CLASSIC_FIVES: "on" }, missingEnvPath)).toMatchObject({ classicFives: "on", classicMode: "off" });
+    expect(() => loadServerConfig({ CLASSIC_FIVES: "yes" }, missingEnvPath)).toThrow('CLASSIC_FIVES must be "off" or "on".');
   });
 
   it("reads the update service's directory and times", () => {

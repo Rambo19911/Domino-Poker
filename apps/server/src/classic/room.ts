@@ -1,4 +1,4 @@
-import type { Seat } from "@domino-poker/core/classic";
+import type { Rules, Seat } from "@domino-poker/core/classic";
 
 /**
  * The data of a Classic room (design 05, "Istabas dzīves cikls"; 07, "Nauda").
@@ -14,7 +14,7 @@ import type { Seat } from "@domino-poker/core/classic";
  * `abandoned` until the debit settles, then refunded. Nothing else holds money.
  */
 
-export type { Seat };
+export type { Rules, Seat };
 
 /** An account id, or a guest's `clientId`. */
 export type PlayerId = string;
@@ -107,6 +107,8 @@ export type CloseReason = "owner_left" | "owner_gone" | "expired" | "game_over" 
 
 export interface RoomBase {
   readonly id: string;
+  /** Which game is played here. A room's life is the same in both: no step looks at it. */
+  readonly rules: Rules;
   /**
    * The creator. Always registered (J20); always seated until the room closes
    * or they leave a match (J14). From then on nobody has the owner's role: the

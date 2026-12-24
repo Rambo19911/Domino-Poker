@@ -128,6 +128,11 @@ export interface ServerConfig {
    * attached, no reconcile loop runs and no Classic row is ever written. On needs PostgreSQL.
    */
   classicMode: ClassicMode;
+  /**
+   * All Fives in Classic's rooms (`CLASSIC_FIVES`; default `off`). Off: no page is offered
+   * the game and a request for such a room is refused. Without `CLASSIC_MODE=on` it means nothing.
+   */
+  classicFives: ClassicMode;
   /** The central update service (`UPDATE_*`). */
   update: UpdateConfig;
   /** Paroles atjaunošanas e-pasta konfigurācija (Fāze 5). */
@@ -273,6 +278,7 @@ export function loadServerConfig(
     trustProxy: readBool(env.TRUST_PROXY ?? fileEnv.TRUST_PROXY),
     cupMode: readMode("CUP_MODE", env.CUP_MODE ?? fileEnv.CUP_MODE),
     classicMode: readMode("CLASSIC_MODE", env.CLASSIC_MODE ?? fileEnv.CLASSIC_MODE),
+    classicFives: readMode("CLASSIC_FIVES", env.CLASSIC_FIVES ?? fileEnv.CLASSIC_FIVES),
     update: readUpdateConfig({ ...fileEnv, ...definedOf(env) }),
     email: {
       resendApiKey: readOptional(env.RESEND_API_KEY ?? fileEnv.RESEND_API_KEY),

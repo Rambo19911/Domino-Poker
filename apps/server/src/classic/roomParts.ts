@@ -8,8 +8,8 @@ type ResultRoom = Extract<Room, { readonly state: "RESULT" }>;
 /** Small pieces every room state uses. */
 
 export function base(room: Room): RoomBase {
-  const { id, owner, target, fee, entries, matches, abandoned } = room;
-  return { id, owner, target, fee, entries, matches, abandoned };
+  const { id, rules, owner, target, fee, entries, matches, abandoned } = room;
+  return { id, rules, owner, target, fee, entries, matches, abandoned };
 }
 
 export function same(room: Room): Step<Room> {
