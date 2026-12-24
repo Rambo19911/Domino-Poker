@@ -1,3 +1,4 @@
+import type { MultiplayerCommand, PlayerSnapshot } from "@domino-poker/core/multiplayer";
 import { botLoadout } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
@@ -199,6 +200,104 @@ describe("RoomManager multi-human start", () => {
       "bot",
       "bot"
     ]);
+  });
+});
+
+describe("RoomManager: who was away when the game ended", () => {
+  const PEOPLE = ["a", "b", "c", "d"];
+
+  /** A one-round game of four people, and what was told at its end. */
+  function fourPeople() {
+    const timer = new ManualTimerController(1_000);
+    const finished: Array<readonly string[]> = [];
+    const manager = new RoomManager({
+      clock: timer.now,
+      createTurnScheduler: () => timer.scheduler,
+      createRoomId: () => "room-1",
+      createSeed: () => "seed-1",
+      onMatchFinished: (_matchId, _standings, away) => finished.push(away)
+    });
+    manager.createRoom("a", { numberOfRounds: 1 });
+    PEOPLE.slice(1).forEach((id, index) => manager.joinRoom(id, { roomId: "room-1", seatIndex: index + 1 }));
+    manager.startGame("a");
+    manager.advanceGame("room-1");
+    const view = (): PlayerSnapshot => manager.getSnapshotForClient("room-1", "a");
+    const onTurn = (): string => PEOPLE[view().currentPlayerIndex]!;
+
+    /** The person on turn bids or plays the first thing the rules allow. */
+    const act = (): void => {
+      const { hand, turnId, eventSeq } = manager.getSnapshotForClient("room-1", onTurn());
+      const base = { gameId: "room-1", playerId: String(view().currentPlayerIndex + 1), turnId: turnId!, now: 0 };
+      const tries: MultiplayerCommand[] = view().phase === "bidding"
+        ? [0, 1].map((bid) => ({ ...base, type: "SUBMIT_BID", requestId: `${eventSeq}:${bid}`, bid }))
+        : hand.flatMap((tile) =>
+            [undefined, tile.side1, tile.side2].map((declaredNumber, at) => ({
+              ...base,
+              type: "SUBMIT_MOVE" as const,
+              requestId: `${eventSeq}:${tile.side1}${tile.side2}:${at}`,
+              tile,
+              ...(declaredNumber !== undefined ? { declaredNumber } : {})
+            }))
+          );
+      expect(tries.some((command) => manager.routeMessageToRoomEngine("room-1", command).accepted)).toBe(true);
+      manager.advanceGame("room-1");
+    };
+
+    /** Turn after turn to the end of the game; whoever `idles` lets the clock run out. */
+    const playOut = (idles: (id: string) => boolean): void => {
+      while (finished.length === 0) {
+        // A turn runs out just after its deadline, not on it.
+        if (idles(onTurn())) timer.advanceTo(view().deadlineAt! + 1);
+        else act();
+      }
+    };
+    return { manager, finished, view, playOut };
+  }
+
+  it("names nobody when all four play", () => {
+    const { finished, playOut } = fourPeople();
+    playOut(() => false);
+    expect(finished).toEqual([[]]);
+  });
+
+  it("names who left, and who missed three turns and stayed away", () => {
+    const { manager, finished, playOut } = fourPeople();
+    manager.forfeitInGame("d");
+    manager.advanceGame("room-1");
+    playOut((id) => id === "b");
+    expect(finished).toEqual([["2", "4"]]);
+  });
+
+  /** One person misses the turns `misses` tells (from 1), and plays every other turn by hand. */
+  const missing = (person: string, misses: (turn: number) => boolean) => {
+    let turn = 0;
+    return (id: string): boolean => id === person && misses(++turn);
+  };
+
+  it("does not name who missed three turns and then played on by hand", () => {
+    const { finished, view, playOut } = fourPeople();
+    let tookOver = false;
+    const idles = missing("c", (turn) => turn <= 3);
+    playOut((id) => {
+      tookOver ||= view().players[2]!.autoPlayEnabled;
+      return idles(id);
+    });
+    expect(tookOver).toBe(true);
+    expect(finished).toEqual([[]]);
+  });
+
+  it("does not name who missed only the last turn", () => {
+    const { finished, playOut } = fourPeople();
+    let turns = 0;
+    playOut(missing("c", (turn) => (turns = turn) === 8)); // one bid and seven tiles
+    expect(turns).toBe(8);
+    expect(finished).toEqual([[]]);
+  });
+
+  it("names who came back for two turns and was idle again to the end", () => {
+    const { finished, playOut } = fourPeople();
+    playOut(missing("c", (turn) => turn <= 3 || turn > 5));
+    expect(finished).toEqual([["3"]]);
   });
 });
 

@@ -71,7 +71,7 @@ describe("MpStatsRecorder", () => {
       ]),
       gameOver("g1", 21)
     ]);
-    rec.gameOver("g1", ["2", "1", "3", "4"]); // core2=1., core1=2.
+    rec.gameOver("g1", ["2", "1", "3", "4"], []); // core2=1., core1=2.
     await Promise.resolve();
 
     expect(store.records).toHaveLength(2); // anonīmais (core3) + bots (core4) izslēgti
@@ -85,6 +85,27 @@ describe("MpStatsRecorder", () => {
       bidMet: 1, bidExceeded: 1, bidMissed: 0, completedAt: 5000,
       rounds: [{ bid: 2, made: false }, { bid: 1, made: true }]
     });
+  });
+
+  it("marks who had left or was idle at the end, and nobody who played or came back", async () => {
+    const store = fakeStore();
+    const rec = new MpStatsRecorder({ store, clock: () => 1 });
+    const people = ["left", "idle", "back", "played"];
+    rec.matchStarted({
+      ...match("g7"),
+      players: people.map((userId, seatIndex) => ({ seatIndex, corePlayerId: String(seatIndex + 1), kind: "human" as const, userId }))
+    });
+    rec.recordEvents([roundResult("g7", 1, 10, people.map((_, seat) => ({ playerId: String(seat + 1), bid: 1, tricksWon: 1 })))]);
+    rec.gameOver("g7", ["4", "3", "2", "1"], ["1", "2"]);
+    await Promise.resolve();
+
+    expect(store.records.map(({ userId, away }) => [userId, away])).toEqual([
+      ["left", 1],
+      ["idle", 1],
+      ["back", undefined],
+      ["played", undefined]
+    ]);
+    expect(store.records[2]).not.toHaveProperty("away");
   });
 
   it("leaves a match's bids in the database once, even when the match is reported twice", async () => {
@@ -107,7 +128,7 @@ describe("MpStatsRecorder", () => {
         ]),
         gameOver("g1", 21)
       ]);
-      rec.gameOver("g1", ["1", "2", "3", "4"]);
+      rec.gameOver("g1", ["1", "2", "3", "4"], []);
       await new Promise((resolve) => setImmediate(resolve));
     }
 
@@ -131,7 +152,7 @@ describe("MpStatsRecorder", () => {
     ]);
     rec.recordEvents([round]);
     rec.recordEvents([round]); // atkārtota piegāde
-    rec.gameOver("g2", ["1", "2", "3", "4"]);
+    rec.gameOver("g2", ["1", "2", "3", "4"], []);
     await Promise.resolve();
     expect(store.records.find((r) => r.id === "mp:g2:uA")?.roundCount).toBe(1);
   });
@@ -154,7 +175,7 @@ describe("MpStatsRecorder", () => {
         { playerId: "4", bid: 0, tricksWon: 0 }
       ])
     ]);
-    rec.gameOver("g3", ["1", "2", "3", "4"]);
+    rec.gameOver("g3", ["1", "2", "3", "4"], []);
     await Promise.resolve();
     const uA = store.records.find((r) => r.id === "mp:g3:uA");
     expect(uA?.roundCount).toBe(1);
@@ -166,7 +187,7 @@ describe("MpStatsRecorder", () => {
     const errors: string[] = [];
     const rec = new MpStatsRecorder({ store, clock: () => 1, onError: (context) => errors.push(context) });
     rec.matchStarted(match("g4"));
-    rec.gameOver("g4", ["1", "2", "3", "4"]); // bez neviena ROUND_RESULT
+    rec.gameOver("g4", ["1", "2", "3", "4"], []); // bez neviena ROUND_RESULT
     await Promise.resolve();
     expect(store.records).toHaveLength(0);
     expect(errors.filter((e) => e === "gameOver")).toHaveLength(2); // abi reģistrētie izlaisti
@@ -186,7 +207,7 @@ describe("MpStatsRecorder", () => {
       ])
     ]);
     rec.forget("g5");
-    rec.gameOver("g5", ["1", "2", "3", "4"]);
+    rec.gameOver("g5", ["1", "2", "3", "4"], []);
     // bez reģistrētiem cilvēkiem → matchStarted neizveido stāvokli
     rec.matchStarted({
       ...match("g6"),
@@ -197,7 +218,7 @@ describe("MpStatsRecorder", () => {
         { seatIndex: 3, corePlayerId: "4", kind: "bot" }
       ]
     });
-    rec.gameOver("g6", ["1", "2", "3", "4"]);
+    rec.gameOver("g6", ["1", "2", "3", "4"], []);
     await Promise.resolve();
     expect(store.records).toHaveLength(0);
   });

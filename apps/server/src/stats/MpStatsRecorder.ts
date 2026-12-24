@@ -104,8 +104,9 @@ export class MpStatsRecorder {
    * Normāls fināls: katram reģistrētam cilvēkam persistē VIENU rindu — vieta no
    * `standings`, skaitītāji no uzkrātā. Idempotents pēc `mp:{matchId}:{userId}`.
    * Fire-and-forget (kā `OutcomeRecorder`); DB kļūdas reģistrē, ne met.
+   * `away`: core player ids the game played for at the end; their rows are marked.
    */
-  gameOver(matchId: string, standings: readonly string[]): void {
+  gameOver(matchId: string, standings: readonly string[], away: readonly string[]): void {
     const state = this.matches.get(matchId);
     if (!state) return;
     const now = this.clock();
@@ -132,7 +133,8 @@ export class MpStatsRecorder {
         bidExceeded: tally.exceeded,
         bidMissed: tally.missed,
         completedAt: now,
-        rounds: tally.rounds
+        rounds: tally.rounds,
+        ...(away.includes(corePlayerId) ? { away: 1 } : {})
       };
       try {
         this.store

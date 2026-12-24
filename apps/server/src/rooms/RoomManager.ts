@@ -1,6 +1,7 @@
 import { getStandings } from "@domino-poker/core";
 import type {
   MultiplayerCommand,
+  MultiplayerPlayerState,
   PlayerSnapshot
 } from "@domino-poker/core/multiplayer";
 import { botLoadout, type RankBadgeId, type SeatGift } from "@domino-poker/shared";
@@ -117,8 +118,10 @@ export interface RoomManagerOptions {
    * Partija pabeigta ar GAME_OVER (Fāze 3). `standings` ir core spēlētāju id rangā
    * (1. vieta → pēdējā), aprēķināts no dzinēja gala stāvokļa. Lieto kontu MP
    * iznākuma reģistrēšanai (`OutcomeRecorder.gameOver`). Fire-and-forget.
+   * `away`: core player ids of the seats the game played at the end instead of their
+   * person, who had left or was idle. A bot that sat there from the start is not in it.
    */
-  readonly onMatchFinished?: (matchId: string, standings: readonly string[]) => void;
+  readonly onMatchFinished?: (matchId: string, standings: readonly string[], away: readonly string[]) => void;
   /**
    * Spēlētājs forfeitēja (apzināts exit vai auto-forfeit pēc grace) — `lose` šim
    * core spēlētājam (Fāze 3, 5.5/5.6). Fire-and-forget.
@@ -182,7 +185,7 @@ export class RoomManager {
     | ((events: readonly SequencedRoomEvent[]) => void)
     | undefined;
   private readonly onMatchFinished:
-    | ((matchId: string, standings: readonly string[]) => void)
+    | ((matchId: string, standings: readonly string[], away: readonly string[]) => void)
     | undefined;
   private readonly onPlayerForfeited:
     | ((matchId: string, corePlayerId: string) => void)
@@ -628,6 +631,7 @@ export class RoomManager {
       .filter((seat) => seat.kind === "human")
       .map((seat) => seat.index);
 
+    const missedLastMove = new Set<string>();
     const engine = new RoomEngine({
       clock: this.clock,
       scheduler: this.createTurnScheduler(),
@@ -635,10 +639,12 @@ export class RoomManager {
       // Persistence (10.3): visi room eventi no dzinēja vienīgā numerācijas punkta.
       onEventsAppended: (events) => {
         this.onMatchEvents?.(events);
+        noteLastMoves(missedLastMove, events);
         // Fāze 3: pie GAME_OVER aprēķinām pilnu rangu no dzinēja gala stāvokļa
         // (core `getStandings`) un paziņojam kontu iznākuma reģistrētājam.
         if (this.onMatchFinished && events.some((entry) => entry.event.type === "GAME_OVER")) {
-          this.onMatchFinished(roomId, getStandings(engine.getGameState().coreState));
+          const { coreState, players } = engine.getGameState();
+          this.onMatchFinished(roomId, getStandings(coreState), awayPlayers(players, missedLastMove));
         }
       }
     });
@@ -1042,6 +1048,35 @@ export class RoomManager {
     }
     return room;
   }
+}
+
+/**
+ * Keeps in `missed` the core player ids whose latest tile was played for them. Bids are not
+ * looked at: everybody's last turn of a game is a tile.
+ */
+function noteLastMoves(missed: Set<string>, events: readonly SequencedRoomEvent[]): void {
+  // A turn that ran out tells the timeout and the move made for the player together.
+  const timedOut = events.some(({ event }) => event.type === "TURN_TIMEOUT");
+  for (const { event } of events) {
+    if (event.type !== "MOVE_ACCEPTED") continue;
+    if (timedOut) missed.add(event.playerId);
+    else missed.delete(event.playerId);
+  }
+}
+
+/**
+ * Core player ids of the seats the game played for at the end: who left (a bot sits there
+ * now), and who is idle. `autoPlayEnabled` alone does not tell the second: it stays on when a
+ * person who never lost the connection plays by hand again.
+ */
+function awayPlayers(
+  players: readonly MultiplayerPlayerState[],
+  missedLastMove: ReadonlySet<string>
+): readonly string[] {
+  return players
+    .filter(({ playerId, status, autoPlayEnabled }) =>
+      autoPlayEnabled && (status === "bot" || missedLastMove.has(playerId)))
+    .map(({ playerId }) => playerId);
 }
 
 function defaultSeed(): string {

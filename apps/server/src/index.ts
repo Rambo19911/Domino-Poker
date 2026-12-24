@@ -352,10 +352,10 @@ const rooms = new RoomManager({
     // Statistika: uzkrāj MP bid-accuracy no ROUND_RESULT (PIRMS GAME_OVER tajā pašā batch).
     mpStats?.recordEvents(events);
   },
-  onMatchFinished: (matchId, standings) => {
+  onMatchFinished: (matchId, standings, away) => {
     outcomes.gameOver(matchId, standings);
     // Statistika: persistē MP per-cilvēka rindu (vieta no standings + uzkrātie skaitītāji).
-    mpStats?.gameOver(matchId, standings);
+    mpStats?.gameOver(matchId, standings, away);
     // Fāze 3: sadala podu top-2 reģistrētajiem cilvēkiem un push WALLET_UPDATED.
     // Fire-and-forget (idempotents pēc matchId; kešs neatkarīgs no istabas dzīves cikla).
     if (payouts) {
