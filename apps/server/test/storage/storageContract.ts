@@ -14,6 +14,7 @@ import type { LoadoutStore } from "../../src/storage/LoadoutStore.js";
 import type { PatronStore } from "../../src/storage/PatronStore.js";
 import type { ProfileStore } from "../../src/storage/ProfileStore.js";
 import type { GameResultRecord, PlayerStatsStore } from "../../src/storage/PlayerStatsStore.js";
+import { isPyramidStore, type PyramidDayRecord, type PyramidSettlement, type PyramidStore } from "../../src/storage/PyramidStore.js";
 import type { ReleaseNotesStore } from "../../src/storage/ReleaseNotesStore.js";
 import type { ReviewStore } from "../../src/storage/ReviewStore.js";
 import type { SlotStore } from "../../src/storage/SlotStore.js";
@@ -47,6 +48,7 @@ export type ContractStorage = StoragePort &
   PlayerStatsStore &
   FinishedGamesStore &
   SoloGameStore &
+  PyramidStore &
   AdminStore;
 
 /** sha256-garuma (64 hex) palīgs admin OTP/sesijas hash testiem. */
@@ -759,9 +761,15 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         for (const id of ["done", "left"]) await storage.startSoloGame({ id, userId: "user-1", rules: "classic", seed: "s", target: 100, level: "hard" }, TODAY);
         await storage.finishSoloGame("user-1", "done", 3, TODAY + 9);
 
-        expect(await count()).toBe(5);
+        for (const day of ["20261223", "20261224"]) {
+          await storage.ensurePyramidDay({ day, seed: "s", deal: "0-0", par: 3, createdAt: 1 });
+          await storage.openPyramidRun("user-1", day, TODAY - 1);
+        }
+        await storage.settlePyramidRun({ ledgerId: "cleared", userId: "user-1", day: "20261223", parks: 3, undos: 0, moves: "t0", now: TODAY + 11 });
+
+        expect(await count()).toBe(6);
         expect(await storage.listPlayedDays("user-1", 0)).toEqual(["20261224", "20261225"]);
-        for (const at of [1, 5, 7, 9, DAY - 1]) expect(await count(TODAY + at, TODAY + at + 1), `${at}`).toBe(1);
+        for (const at of [1, 5, 7, 9, 11, DAY - 1]) expect(await count(TODAY + at, TODAY + at + 1), `${at}`).toBe(1);
         expect(await count(TODAY, TODAY + DAY, "user-2")).toBe(0);
       });
 
@@ -899,6 +907,155 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await start("b", 1, { userId: "user-2" });
         expect(await storage.hardDeleteUser("user-1")).toBe("deleted");
         expect(await ids()).toBe("b");
+      });
+    });
+
+    describe("the Daily Pyramid (a day's deal, and each account's one run of it)", () => {
+      const DAY = "20261224";
+      const deal = (day = DAY, over: Partial<PyramidDayRecord> = {}): PyramidDayRecord => ({ day, seed: `seed-${day}`, deal: "0-0 0-1", par: 4, createdAt: 1, ...over });
+      const settlement = (over: Partial<PyramidSettlement> = {}): PyramidSettlement => ({ ledgerId: "l1", userId: "user-1", day: DAY, parks: 5, undos: 2, moves: "p21 t22", now: 9_000, ...over });
+      const cleared = { userId: "user-1", day: DAY, startedAt: 1_000, cleared: { at: 9_000, parks: 5, undos: 2, moves: "p21 t22" } };
+      const ledger = () => query("SELECT id FROM coin_ledger");
+      /** An account that cleared the day; its key is given so that a test can say which of two comes first. */
+      const clear = async (userId: string, parks: number, startedAt: number, now: number, key = userId.slice(-1).repeat(32)) => {
+        await storage.createUser(makeUser({ id: userId, username: `Name ${userId}`, usernameNorm: userId, updatedAt: 77 }));
+        await query(`UPDATE users SET public_key = '${key}' WHERE id = '${userId}' RETURNING id`);
+        await storage.openPyramidRun(userId, DAY, startedAt);
+        await storage.settlePyramidRun(settlement({ ledgerId: userId, userId, parks, now }));
+      };
+      const top = async (limit = 10) => (await storage.listPyramidTop(DAY, limit)).map(({ userId }) => userId).join(" ");
+
+      beforeEach(async () => {
+        await storage.createUser(makeUser());
+        await storage.createUser(makeUser({ id: "user-2", username: "Two", usernameNorm: "two" }));
+      });
+
+      it("is asked of a storage that keeps it", () => {
+        expect(isPyramidStore(storage)).toBe(true);
+        for (const other of [undefined, null, {}]) expect(isPyramidStore(other)).toBe(false);
+      });
+
+      it("settling twice pays 1,000 once and keeps the first result", async () => {
+        await storage.ensurePyramidDay(deal());
+        await storage.openPyramidRun("user-1", DAY, 1_000);
+        await storage.applyLedger({ id: "start", userId: "user-1", delta: 50, reason: "signup", ref: "user-1", now: 1 });
+
+        expect(await storage.settlePyramidRun(settlement())).toEqual({ run: cleared, coins: 1_000, balance: 1_050 });
+        const better = settlement({ ledgerId: "l2", parks: 4, undos: 0, moves: "t22", now: 9_500 });
+        expect(await storage.settlePyramidRun(better)).toEqual({ run: cleared, coins: 0, balance: 1_050 });
+        expect(await storage.findPyramidRun("user-1", DAY)).toEqual(cleared);
+        expect(await storage.listLedgerRefs("user-1", "pyramid_reward")).toEqual([`pyramid:${DAY}`]);
+        expect(await storage.getBalance("user-1")).toBe(1_050);
+      });
+
+      it("settling many times at the same moment pays 1,000 once, and all are answered with one result", async () => {
+        await storage.ensurePyramidDay(deal());
+        await storage.openPyramidRun("user-1", DAY, 1_000);
+        // A wallet that is there already: calls that make it wait for each other for that alone.
+        await storage.applyLedger({ id: "start", userId: "user-1", delta: 50, reason: "signup", ref: "user-1", now: 1 });
+        const all = Array.from({ length: 8 }, (_unused, n) => n);
+        // Opens the database's connections first: calls that wait for one of their own come one after another.
+        await Promise.all(all.map(() => storage.findPyramidRun("user-1", DAY)));
+
+        const answers = await Promise.all(all.map((n) => storage.settlePyramidRun(settlement({ ledgerId: `l${n}`, parks: 4 + n }))));
+
+        expect(answers.map((answer) => answer?.coins).sort()).toEqual([0, 0, 0, 0, 0, 0, 0, 1_000]);
+        const kept = await storage.findPyramidRun("user-1", DAY);
+        expect(kept?.cleared?.at).toBe(9_000);
+        for (const answer of answers) expect(answer).toMatchObject({ run: kept, balance: 1_050 });
+        expect(await storage.getBalance("user-1")).toBe(1_050);
+        expect(await ledger()).toHaveLength(2);
+      });
+
+      it("each day is paid by itself", async () => {
+        for (const day of [DAY, "20261225"]) {
+          await storage.ensurePyramidDay(deal(day));
+          await storage.openPyramidRun("user-1", day, 1_000);
+        }
+        await storage.settlePyramidRun(settlement());
+        expect(await storage.findPyramidRun("user-1", "20261225")).toEqual({ userId: "user-1", day: "20261225", startedAt: 1_000 });
+        expect(await storage.settlePyramidRun(settlement({ ledgerId: "l2", day: "20261225" }))).toMatchObject({ coins: 1_000, balance: 2_000 });
+      });
+
+      it("a day the account has not opened is not settled, and nothing is paid", async () => {
+        await storage.ensurePyramidDay(deal());
+        await storage.openPyramidRun("user-2", DAY, 1_000);
+        expect(await storage.settlePyramidRun(settlement())).toBeUndefined();
+        expect(await ledger()).toEqual([]);
+        expect(await storage.findPyramidRun("user-2", DAY)).toEqual({ userId: "user-2", day: DAY, startedAt: 1_000 });
+      });
+
+      it("a result the table does not take pays nothing", async () => {
+        await storage.ensurePyramidDay(deal());
+        await storage.openPyramidRun("user-1", DAY, 1_000);
+        await expect(storage.settlePyramidRun(settlement({ parks: null as unknown as number }))).rejects.toThrow();
+        expect(await ledger()).toEqual([]);
+        expect(await storage.getBalance("user-1")).toBe(0);
+      });
+
+      it("the first deal of a day stays, also when several are made at the same moment", async () => {
+        expect(await storage.findPyramidDay(DAY)).toBeUndefined();
+        const made = await Promise.all(["a", "b", "c"].map((seed, n) => storage.ensurePyramidDay(deal(DAY, { seed, deal: `deal ${seed}`, par: 3 + n, createdAt: n }))));
+        const kept = await storage.findPyramidDay(DAY);
+        expect(kept).toMatchObject({ day: DAY, deal: `deal ${kept?.seed}` });
+        for (const answer of made) expect(answer).toEqual(kept);
+        expect(await storage.ensurePyramidDay(deal(DAY, { seed: "late" }))).toEqual(kept);
+        expect(await storage.ensurePyramidDay(deal("20261225"))).toEqual(deal("20261225"));
+      });
+
+      it("only a par of 3 to 6 is a day's", async () => {
+        for (const par of [2, 7]) await expect(storage.ensurePyramidDay(deal(DAY, { par })), `${par}`).rejects.toThrow();
+        for (const par of [3, 6]) expect(await storage.ensurePyramidDay(deal(`day-${par}`, { par }))).toMatchObject({ par });
+      });
+
+      it("opening starts the clock once, for a day that is there", async () => {
+        await expect(storage.openPyramidRun("user-1", DAY, 1_000)).rejects.toThrow();
+        await storage.ensurePyramidDay(deal());
+        expect(await storage.findPyramidRun("user-1", DAY)).toBeUndefined();
+        const open = { userId: "user-1", day: DAY, startedAt: 1_000 };
+        expect(await storage.openPyramidRun("user-1", DAY, 1_000)).toEqual(open);
+        expect(await storage.openPyramidRun("user-1", DAY, 2_000)).toEqual(open);
+        expect(await storage.openPyramidRun("user-2", DAY, 3_000)).toEqual({ ...open, userId: "user-2", startedAt: 3_000 });
+        await storage.settlePyramidRun(settlement());
+        expect(await storage.openPyramidRun("user-1", DAY, 10_000)).toEqual(cleared);
+      });
+
+      it("the list goes by parks, then time, then who was done first, then the public key; an open run has no place", async () => {
+        await storage.ensurePyramidDay(deal());
+        await storage.openPyramidRun("user-1", DAY, 1);
+        expect([await top(), await storage.pyramidPlace("user-1", DAY)]).toEqual(["", undefined]);
+        // Made in an order that is not the list's, and with names that would sort another way.
+        await clear("p-1", 5, 0, 100);
+        await clear("p-5", 4, 1_000, 1_200, "b".repeat(32));
+        await clear("p-2", 4, 1_000, 1_200, "a".repeat(32));
+        await clear("p-3", 4, 900, 1_100, "c".repeat(32));
+        await clear("p-4", 4, 5_000, 5_199);
+        await clear("p-6", 0, 0, 9_000_000_000_000);
+        await query("UPDATE users SET avatar = 'custom' WHERE id = 'p-6' RETURNING id");
+
+        const order = ["p-6", "p-4", "p-3", "p-2", "p-5", "p-1"];
+        expect(await top()).toBe(order.join(" "));
+        for (const [n, userId] of order.entries()) expect(await storage.pyramidPlace(userId, DAY), userId).toBe(n + 1);
+        expect(await top(2)).toBe("p-6 p-4");
+        expect((await storage.listPyramidTop(DAY, 2)).at(0)).toEqual({ userId: "p-6", place: 1, publicKey: "6".repeat(32), username: "Name p-6", avatar: `custom:${"6".repeat(32)}:77`, parks: 0, timeMs: 9_000_000_000_000 });
+        expect([await storage.listPyramidTop("20261225", 10), await storage.pyramidPlace("p-6", "20261225")]).toEqual([[], undefined]);
+      });
+
+      it("an account that has no public key yet is given one when it is listed", async () => {
+        await storage.ensurePyramidDay(deal());
+        await clear("p-1", 5, 0, 100);
+        await query("UPDATE users SET public_key = NULL WHERE id = 'p-1' RETURNING id");
+        const [entry] = await storage.listPyramidTop(DAY, 10);
+        expect(parsePublicKey(entry?.publicKey)).not.toBeNull();
+        expect(await storage.listPyramidTop(DAY, 10)).toEqual([entry]);
+      });
+
+      it("a run goes with its account, the day stays", async () => {
+        await storage.ensurePyramidDay(deal());
+        for (const userId of ["user-1", "user-2"]) await storage.openPyramidRun(userId, DAY, 1_000);
+        expect(await storage.hardDeleteUser("user-1")).toBe("deleted");
+        expect(await query("SELECT user_id FROM pyramid_runs")).toEqual([{ user_id: "user-2" }]);
+        expect(await storage.findPyramidDay(DAY)).toEqual(deal());
       });
     });
 

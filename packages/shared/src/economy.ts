@@ -16,6 +16,9 @@ export const STARTING_COINS = 5000;
  */
 export const THEME_PRICE = 200_000;
 
+/** For clearing the Daily Pyramid, once a day and the same for every place. */
+export const PYRAMID_CLEAR_COINS = 1_000;
+
 /** The most hints the Sage gives in a round; how many a player gets is `hintsPerRound`. */
 export const MAX_HINTS_PER_ROUND = 3;
 

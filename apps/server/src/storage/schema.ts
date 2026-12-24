@@ -1220,6 +1220,37 @@ function soloGamesSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0033: the Daily Pyramid (`PyramidStore.ts`). A day has one deal for everyone, and its `seed`
+ * never leaves the server. An account has one run of a day, open until `finished_at`: that is
+ * when it was cleared, and there is no other end. A run goes with its account. Only adds.
+ */
+function dailyPyramidSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS pyramid_days (
+    day        TEXT PRIMARY KEY,
+    seed       TEXT NOT NULL,
+    deal       TEXT NOT NULL,
+    par        INTEGER NOT NULL CHECK (par BETWEEN 3 AND 6),
+    created_at ${t.bigint} NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS pyramid_runs (
+    user_id     TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    day         TEXT NOT NULL REFERENCES pyramid_days (day),
+    started_at  ${t.bigint} NOT NULL,
+    finished_at ${t.bigint},
+    parks       INTEGER,
+    undos       INTEGER,
+    moves       TEXT,
+    PRIMARY KEY (user_id, day),
+    CHECK ((finished_at IS NULL) = (parks IS NULL))
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_pyramid_runs_list ON pyramid_runs (day, parks);
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1276,6 +1307,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0029_store_spends", up: storeSpendsSchema(t) },
     { id: "0030_boss_tickets", up: bossTicketsSchema(t) },
     { id: "0031_finished_games", up: finishedGamesSchema(t, dialect) },
-    { id: "0032_solo_games", up: soloGamesSchema(t) }
+    { id: "0032_solo_games", up: soloGamesSchema(t) },
+    { id: "0033_daily_pyramid", up: dailyPyramidSchema(t) }
   ];
 }

@@ -60,6 +60,31 @@ import {
   type ReviewStore
 } from "./ReviewStore.js";
 import type { AppliedRelease, ReleaseNotesStore, ReleaseNoteTranslation } from "./ReleaseNotesStore.js";
+import {
+  addPyramidDaySql,
+  clearingEntry,
+  clearPyramidRunSql,
+  dayColumns,
+  findPyramidDaySql,
+  findPyramidRunSql,
+  openPyramidRunSql,
+  pyramidPlaceSql,
+  pyramidTopSql,
+  resultColumns,
+  rowToPyramidDay,
+  rowToPyramidEntry,
+  rowToPyramidRun,
+  settledRun,
+  type PyramidDayRecord,
+  type PyramidDayRow,
+  type PyramidListEntry,
+  type PyramidPlaceRow,
+  type PyramidRun,
+  type PyramidRunRow,
+  type PyramidSettlement,
+  type PyramidStore,
+  type SettledPyramidRun
+} from "./PyramidStore.js";
 import { addSoloGameSql, columnsOf, findSoloGameSql, finishSoloGameSql, removalOf, removeOpenSoloGamesSql, rowToSoloGame, type NewSoloGame, type SoloGame, type SoloGameRow, type SoloGameStore } from "./SoloGameStore.js";
 import type { SpTokenRecord, SpTokenStore } from "./SpTokenStore.js";
 import {
@@ -188,6 +213,7 @@ export class PostgresStorage
     PlayerStatsStore,
     FinishedGamesStore,
     SoloGameStore,
+    PyramidStore,
     AdminStore
 {
   private constructor(private readonly pool: PgPool) {}
@@ -1591,6 +1617,50 @@ export class PostgresStorage
   async finishSoloGame(userId: string, id: string, place: number, now: number): Promise<SoloGame | undefined> {
     await this.pool.query(finishSoloGameSql("$"), [userId, id, place, now]);
     return this.findSoloGame(userId, id);
+  }
+
+  async ensurePyramidDay(day: PyramidDayRecord): Promise<PyramidDayRecord> {
+    await this.pool.query(addPyramidDaySql("$"), dayColumns(day));
+    return (await this.findPyramidDay(day.day))!;
+  }
+
+  async findPyramidDay(day: string): Promise<PyramidDayRecord | undefined> {
+    const found = await this.pool.query<PyramidDayRow>(findPyramidDaySql("$"), [day]);
+    return found.rows[0] && rowToPyramidDay(found.rows[0]);
+  }
+
+  async openPyramidRun(userId: string, day: string, now: number): Promise<PyramidRun> {
+    const opened = await this.pool.query<PyramidRunRow>(openPyramidRunSql("$"), [userId, day, now]);
+    return rowToPyramidRun(opened.rows[0]!);
+  }
+
+  async findPyramidRun(userId: string, day: string): Promise<PyramidRun | undefined> {
+    const found = await this.pool.query<PyramidRunRow>(findPyramidRunSql("$"), [userId, day]);
+    return found.rows[0] && rowToPyramidRun(found.rows[0]);
+  }
+
+  async settlePyramidRun(settlement: PyramidSettlement): Promise<SettledPyramidRun | undefined> {
+    return this.inTransaction(
+      async (client) => {
+        // The coins first: that holds the wallet, so of two at once the second finds the day paid and the first's result.
+        const paid = await applyLedgerIn(client, clearingEntry(settlement));
+        await client.query(clearPyramidRunSql("$"), resultColumns(settlement));
+        const found = await client.query<PyramidRunRow>(findPyramidRunSql("$"), [settlement.userId, settlement.day]);
+        return settledRun(found.rows[0] && rowToPyramidRun(found.rows[0]), paid);
+      },
+      (settled) => settled !== undefined
+    );
+  }
+
+  async listPyramidTop(day: string, limit: number): Promise<readonly PyramidListEntry[]> {
+    const { rows } = await this.pool.query<PyramidPlaceRow>(pyramidTopSql("$"), [day, limit]);
+    const keys = await Promise.all(rows.map((row) => this.publicKeyOf(row.user_id, row.public_key)));
+    return rows.flatMap((row, n) => (keys[n] === undefined ? [] : [rowToPyramidEntry(row, keys[n])]));
+  }
+
+  async pyramidPlace(userId: string, day: string): Promise<number | undefined> {
+    const found = await this.pool.query<Pick<PyramidPlaceRow, "place">>(pyramidPlaceSql("$"), [day, userId]);
+    return found.rows[0] && Number(found.rows[0].place);
   }
 
   async getLeaderboard(limit: number, minGames: number): Promise<readonly LeaderboardEntryRecord[]> {

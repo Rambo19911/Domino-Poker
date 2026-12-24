@@ -53,7 +53,9 @@ export type LedgerReason =
   | "classic_payout"
   // A spend that can be repeated (`CoinStore.spend`). `ref` = `<kind>:<uuid>`, one per row of
   // `store_spends`. It gives nothing to own: what one owns is never read from this reason.
-  | "store_spend";
+  | "store_spend"
+  // The Daily Pyramid. `ref` = `pyramid:<yyyymmdd>`, one per account and day.
+  | "pyramid_reward";
 
 /**
  * Iemesli, ko drīkst rakstīt caur `applyLedger` (VIENA kustība). Slotu iemesli ir
@@ -65,8 +67,9 @@ export type LedgerReason =
  *
  * `store_spend` is left out for the same reason: the ledger alone does not know what a uuid was
  * paid for, so only `CoinStore.spend` and `BossTicketStore.buyBossTicket` write it, with its row of `store_spends`.
+ * So is `pyramid_reward`: only `PyramidStore.settlePyramidRun` writes it, with the result it is paid for.
  */
-export type LedgerWriteReason = Exclude<LedgerReason, "slot_bet" | "slot_payout" | "store_spend">;
+export type LedgerWriteReason = Exclude<LedgerReason, "slot_bet" | "slot_payout" | "store_spend" | "pyramid_reward">;
 
 /** Viena (idempotenta) naudas kustība, ko piemēro `applyLedger`. */
 export interface LedgerEntryInput {

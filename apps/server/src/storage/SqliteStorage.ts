@@ -79,6 +79,31 @@ import {
   type ReviewStore
 } from "./ReviewStore.js";
 import type { AppliedRelease, ReleaseNotesStore, ReleaseNoteTranslation } from "./ReleaseNotesStore.js";
+import {
+  addPyramidDaySql,
+  clearingEntry,
+  clearPyramidRunSql,
+  dayColumns,
+  findPyramidDaySql,
+  findPyramidRunSql,
+  openPyramidRunSql,
+  pyramidPlaceSql,
+  pyramidTopSql,
+  resultColumns,
+  rowToPyramidDay,
+  rowToPyramidEntry,
+  rowToPyramidRun,
+  settledRun,
+  type PyramidDayRecord,
+  type PyramidDayRow,
+  type PyramidListEntry,
+  type PyramidPlaceRow,
+  type PyramidRun,
+  type PyramidRunRow,
+  type PyramidSettlement,
+  type PyramidStore,
+  type SettledPyramidRun
+} from "./PyramidStore.js";
 import { addSoloGameSql, columnsOf, findSoloGameSql, finishSoloGameSql, removalOf, removeOpenSoloGamesSql, rowToSoloGame, type NewSoloGame, type SoloGame, type SoloGameRow, type SoloGameStore } from "./SoloGameStore.js";
 import type { SpTokenRecord, SpTokenStore } from "./SpTokenStore.js";
 import {
@@ -141,6 +166,7 @@ export class SqliteStorage
     PlayerStatsStore,
     FinishedGamesStore,
     SoloGameStore,
+    PyramidStore,
     AdminStore
 {
   private readonly db: DatabaseSync;
@@ -1488,6 +1514,53 @@ export class SqliteStorage
   async finishSoloGame(userId: string, id: string, place: number, now: number): Promise<SoloGame | undefined> {
     this.db.prepare(finishSoloGameSql("?")).run(userId, id, place, now);
     return this.findSoloGame(userId, id);
+  }
+
+  async ensurePyramidDay(day: PyramidDayRecord): Promise<PyramidDayRecord> {
+    this.db.prepare(addPyramidDaySql("?")).run(...dayColumns(day));
+    return (await this.findPyramidDay(day.day))!;
+  }
+
+  async findPyramidDay(day: string): Promise<PyramidDayRecord | undefined> {
+    const row = this.db.prepare(findPyramidDaySql("?")).get(day);
+    return row && rowToPyramidDay(row as unknown as PyramidDayRow);
+  }
+
+  async openPyramidRun(userId: string, day: string, now: number): Promise<PyramidRun> {
+    return rowToPyramidRun(this.db.prepare(openPyramidRunSql("?")).get(userId, day, now) as unknown as PyramidRunRow);
+  }
+
+  async findPyramidRun(userId: string, day: string): Promise<PyramidRun | undefined> {
+    return this.pyramidRun(userId, day);
+  }
+
+  private pyramidRun(userId: string, day: string): PyramidRun | undefined {
+    const row = this.db.prepare(findPyramidRunSql("?")).get(userId, day);
+    return row && rowToPyramidRun(row as unknown as PyramidRunRow);
+  }
+
+  async settlePyramidRun(settlement: PyramidSettlement): Promise<SettledPyramidRun | undefined> {
+    return this.inTransaction(
+      () => {
+        const paid = this.applyLedgerRow(clearingEntry(settlement));
+        this.db.prepare(clearPyramidRunSql("?")).run(...resultColumns(settlement));
+        return settledRun(this.pyramidRun(settlement.userId, settlement.day), paid);
+      },
+      (settled) => settled !== undefined
+    );
+  }
+
+  async listPyramidTop(day: string, limit: number): Promise<readonly PyramidListEntry[]> {
+    const rows = this.db.prepare(pyramidTopSql("?")).all(day, limit) as unknown as PyramidPlaceRow[];
+    return rows.flatMap((row) => {
+      const publicKey = this.publicKeyOf(row.user_id, row.public_key);
+      return publicKey === undefined ? [] : [rowToPyramidEntry(row, publicKey)];
+    });
+  }
+
+  async pyramidPlace(userId: string, day: string): Promise<number | undefined> {
+    const row = this.db.prepare(pyramidPlaceSql("?")).get(day, userId) as Pick<PyramidPlaceRow, "place"> | undefined;
+    return row && Number(row.place);
   }
 
   async getLeaderboard(limit: number, minGames: number): Promise<readonly LeaderboardEntryRecord[]> {
