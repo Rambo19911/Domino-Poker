@@ -1,7 +1,7 @@
 // The playouts know a round's beginning well, but where their tree ends they go on by what was learned
-// from good moves (policy.ts), and good players do somewhat better than that. By how much was measured: rounds really played out, with The
-// Sage in the player's seat against the bots, beside what the playouts had told of the same hands
-// (tools/bot-benchmark/src/measureSkill.ts). What is told is put right by it here.
+// from good moves (policy.ts), and good players do somewhat better than that. By how much was measured:
+// rounds really played out, with The Sage in the player's seat against the bots, beside what the playouts
+// had told of the same hands (tools/bot-benchmark/src/measureSkill.ts). What is told is put right by it here.
 
 import type { PlayerView, Seat } from "@domino-poker/engine";
 import { score } from "@domino-poker/engine";
@@ -31,13 +31,14 @@ export function bidPlayedWell(told: Outlook, bid: number, seat: Seat): Outlook {
   return { ...told, points: told.points + more, ahead: told.ahead + more - MORE_FOR_OTHERS, makes };
 }
 
-// How much of a difference between two tiles is still there at the end, by the trick, for one who needs
-// tricks for the bid: early in the round a good player makes up for much of it later. To all others it
-// is there whole.
-const LASTS = [0.45, 0.45, 0.65, 0.65, 0.9, 0.9, 1];
+// How much of a difference between two tiles is still there at the end for one who needs tricks for the
+// bid: a good player makes up for some of it later. To all others it is there nearly whole. One number for
+// the whole round is rough: of 1500 rounds it was about half in the first two tricks and nearly all in the
+// last three, but another sample did not show the same.
+const LASTS_WHO_NEEDS_TRICKS = 0.8;
 
 export function differenceThatLasts({ seat, bids, taken, history }: PlayerView): number {
   const trick = Math.floor(history.length / 4);
   const needed = bids[seat] - taken[seat];
-  return needed > 0 && needed <= 7 - trick ? (LASTS[trick] as number) : 1;
+  return needed > 0 && needed <= 7 - trick ? LASTS_WHO_NEEDS_TRICKS : 1;
 }
