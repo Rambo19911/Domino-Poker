@@ -1,21 +1,23 @@
 "use client";
 
-import type { Position, PyramidPosition } from "@domino-poker/core/pyramid";
-import { useMemo, type CSSProperties } from "react";
+import type { Position } from "@domino-poker/core/pyramid";
+import { useEffect, useMemo, type CSSProperties } from "react";
 
 import { DESKTOP, type Rect } from "../../lib/classic/tableLayout";
 import type { AppStrings } from "../../lib/i18n";
-import { hintOf, type Hint, type Sum } from "../../lib/pyramid/hint";
+import { hintOf, madeHint, type Hint, type Sum } from "../../lib/pyramid/hint";
 import { step, view, type Action, type TableState } from "../../lib/pyramid/table";
 import { computerPlaces, phonePlaces, type PhonePlaces, type PyramidPlaces } from "../../lib/pyramid/tableLayout";
 import type { PyramidTexts } from "../../lib/pyramid/texts";
+import { useTableSounds } from "../../lib/pyramid/useTableSounds";
 import { box, Profile, type Person } from "../classic/ClassicSeats";
 import { TableShell } from "../classic/ClassicTable";
 import { useTableViewport } from "../classic/useTableViewport";
 import { HelpIcon } from "../RulesDialog";
 import { IconButton } from "../ui/IconButton";
 import { Figures, PYRAMID_NAME, PyramidPanel, titleOf, type GameClock, type PanelContent } from "./PyramidPanel";
-import { PyramidTile, type PyramidTileProps } from "./PyramidTile";
+import { LeavingTile, PyramidTile } from "./PyramidTile";
+import { useNews, usePyramidMotion, whereIs } from "./usePyramidMotion";
 
 const EMBLEM_SRC = "/assets/images/daily-pyramid.webp";
 
@@ -42,12 +44,15 @@ export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onH
     [viewport, state.pockets, isPractice]
   );
   const { position } = view(state);
+  const isNews = useNews(state.last);
+  useTableSounds(state);
+  useTableKeys(state, act);
   const middle = (
     <>
       <img className="pyrEmblem" src={EMBLEM_SRC} alt="" style={box(places.emblem)} data-shown={position.status === "cleared" || undefined} />
       <PocketRow state={state} act={act} places={places} t={t} />
-      <Tiles state={state} act={act} places={places} me={me} t={t} />
-      <SumLine hint={hintOf(state, t)} place={places.sum} />
+      <Tiles state={state} act={act} places={places} me={me} isNews={isNews} t={t} />
+      <SumLine nth={state.moves.length} hint={(isNews ? madeHint(state, t) : null) ?? hintOf(state, t)} place={places.sum} />
       <TakeBack state={state} act={act} places={places} t={t} />
     </>
   );
@@ -89,6 +94,27 @@ export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onH
       <PyramidPanel content={panel} place={places.panel} {...figures} />
     </TableShell>
   );
+}
+
+/** Escape lets go of the picked tile and U takes a move back, unless a window is open over the table. */
+function useTableKeys(state: TableState, act: (action: Action) => void): void {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      // The browser's own keys, and one press that is held.
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || document.querySelector('[aria-modal="true"]') !== null) {
+        return;
+      }
+      if (event.key === "Escape" && state.picked !== null) {
+        // Not the way out of the table too.
+        event.preventDefault();
+        act({ kind: "unpick" });
+      } else if (event.key.toLowerCase() === "u") {
+        act({ kind: "undo" });
+      }
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [state, act]);
 }
 
 /** The side panel's heading and the way to the rules; the shell adds the way out. */
@@ -138,45 +164,50 @@ function PocketRow({ state, act, places, t }: PartProps) {
   );
 }
 
-/** Where a tile lies now; `null` once it is gone. */
-function whereIs({ free, left, slots }: PyramidPosition, at: Position, places: PyramidPlaces): Pick<PyramidTileProps, "at" | "place"> | null {
-  const slot = slots.indexOf(at);
-  if (slot >= 0) {
-    return { at: "pocket", place: places.pockets[slot]! };
-  }
-  return left.includes(at) ? { at: free.includes(at) ? "free" : "covered", place: places.tiles[at]! } : null;
-}
-
 /** 0-0 and 6-6, as the table itself treats them: one touch, and they go. */
 function goesAlone(state: TableState, at: Position): boolean {
   return step({ ...state, picked: null }, { kind: "touch", at }).last?.kind === "alone";
 }
 
-function Tiles({ state, act, places, me, t }: PartProps & { readonly me: Person | null }) {
+/** `isNews`: what the last action did is still shown. */
+function Tiles({ state, act, places, me, isNews, t }: PartProps & { readonly me: Person | null; readonly isNews: boolean }) {
   const { position, picked, partners, covered } = view(state);
-  return state.deal.map((tile, at) => {
+  const { elements, gone, forget } = usePyramidMotion(state, places);
+  const tiles = state.deal.map((tile, at) => {
     const where = whereIs(position, at, places);
     return where === null ? null : (
       <PyramidTile
         key={at}
+        ref={(element) => {
+          elements.current[at] = element;
+        }}
         tile={tile}
         {...where}
         alone={goesAlone(state, at)}
         picked={at === picked}
         lit={partners.includes(at)}
-        blocks={covered?.by.includes(at) ?? false}
+        blocks={(isNews && covered?.by.includes(at)) ?? false}
         look={me?.loadout}
         t={t}
         onTouch={() => act({ kind: "touch", at })}
       />
     );
   });
+  return (
+    <>
+      {tiles}
+      {gone.map((one) => (
+        <LeavingTile key={one.at} gone={one} look={me?.loadout} onEnd={forget} />
+      ))}
+    </>
+  );
 }
 
-function SumLine({ hint, place }: { readonly hint: Hint | null; readonly place: Rect }) {
+/** `nth`: how many moves there were. A sum made right after another one is a new one. */
+function SumLine({ hint, nth, place }: { readonly hint: Hint | null; readonly nth: number; readonly place: Rect }) {
   return (
-    <div className="pyrSum" style={box(place)} data-kind={hint?.kind} aria-live="polite">
-      {hint === null || hint.line === null ? null : <b>{typeof hint.line === "string" ? hint.line : <SumText {...hint.line} />}</b>}
+    <div className="pyrSum" style={box(place)} data-kind={hint?.kind} role="status">
+      {hint === null || hint.line === null ? null : <b key={nth}>{typeof hint.line === "string" ? hint.line : <SumText {...hint.line} />}</b>}
       {hint === null || hint.words === null ? null : <small>{hint.words}</small>}
     </div>
   );

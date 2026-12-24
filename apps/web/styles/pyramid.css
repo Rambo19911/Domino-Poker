@@ -72,6 +72,12 @@ button.pyrTile {
   filter: none;
 }
 
+/* On its way out (usePyramidMotion.ts), over the tiles that stay. */
+.pyrTile[data-at="gone"] {
+  z-index: 2;
+  pointer-events: none;
+}
+
 .pyrTile:focus-visible {
   outline: 3px solid var(--primary);
   outline-offset: 3px;
@@ -127,6 +133,17 @@ button.pyrTile {
 
 .pyrSum[data-kind="none"] i {
   color: var(--text-secondary);
+}
+
+/* What was just made. */
+.pyrSum:is([data-kind="pair"], [data-kind="alone"]) :is(b, i) {
+  color: var(--coin);
+}
+
+/* Words, not a sum. */
+.pyrSum[data-kind="alone"] b {
+  font-size: 34px;
+  font-weight: 700;
 }
 
 .pyrSum small {
@@ -199,6 +216,49 @@ button.pyrTile {
 
 .pyrEmblem[data-shown] {
   opacity: 1;
+}
+
+/* ---- motion that the tiles' own (usePyramidMotion.ts) leaves out ---- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .pyrTile {
+    transition: transform 0.24s var(--ease-standard);
+  }
+
+  .pyrTile .classicTile {
+    transition:
+      filter 0.2s,
+      box-shadow 0.2s,
+      border-color 0.2s;
+  }
+
+  /* A free tile is another element than the covered one it was: it comes out of the dark. */
+  @starting-style {
+    .pyrTile[data-at="free"] .classicTile {
+      filter: brightness(0.6);
+    }
+  }
+
+  .pyrPocket {
+    transition:
+      border-color 0.2s,
+      background 0.2s,
+      box-shadow 0.2s;
+  }
+
+  .pyrEmblem {
+    transition: opacity 0.7s;
+  }
+
+  .pyrSum:is([data-kind="pair"], [data-kind="alone"]) b {
+    animation: pyrMade 0.4s var(--ease-standard);
+  }
+}
+
+@keyframes pyrMade {
+  from {
+    transform: scale(1.25);
+  }
 }
 
 /* ---- in the side panel ---- */

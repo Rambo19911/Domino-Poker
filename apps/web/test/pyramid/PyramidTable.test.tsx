@@ -2,11 +2,13 @@
 import { dayDeal, moveText, solve } from "@domino-poker/core/pyramid";
 import type { PyramidRow } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { useReducer } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { StrictMode, useReducer } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PanelContent } from "../../components/pyramid/PyramidPanel";
 import { PyramidTable, type PyramidTableProps } from "../../components/pyramid/PyramidTable";
+import type { EffectName } from "../../lib/audio/effectFiles";
+import { soundEffects } from "../../lib/audio/soundEffects";
 import { getAppStrings } from "../../lib/i18n";
 import { newTable, step, type TableState } from "../../lib/pyramid/table";
 import { pyramidTexts } from "../../lib/pyramid/texts";
@@ -25,23 +27,12 @@ const TO_THE_END = solve(deal, 2)!.line.map(moveText);
 const practice: PanelContent = { kind: "practice", level: "normal", onNew: () => undefined };
 const MARTA = { name: "Marta", avatarUrl: "/avatars/marta.webp", title: "Mushroom", loadout: { material: "mat.walnut" } };
 
+const noop = () => undefined;
+const given: Omit<PyramidTableProps, "state"> = { act: noop, par, clock: { ms: 0 }, panel: practice, me: MARTA, t: pyramidTexts("en"), labels: getAppStrings("en"), onHelp: noop, onLeave: noop };
+
 function Table({ initial = start, ...rest }: { readonly initial?: TableState } & Partial<PyramidTableProps>) {
   const [state, dispatch] = useReducer(step, initial);
-  return (
-    <PyramidTable
-      state={state}
-      act={dispatch}
-      par={par}
-      clock={{ ms: 0 }}
-      panel={practice}
-      me={MARTA}
-      t={pyramidTexts("en")}
-      labels={getAppStrings("en")}
-      onHelp={() => undefined}
-      onLeave={() => undefined}
-      {...rest}
-    />
-  );
+  return <PyramidTable {...given} state={state} act={dispatch} {...rest} />;
 }
 
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
@@ -75,7 +66,8 @@ describe("the pyramid's tiles", () => {
 
     press("1-3, 4 points");
     expect(tiles()).toHaveLength(26);
-    expect(sum().textContent).toBe("Find two that make 12");
+    expect(sum().textContent).toBe("8 + 4 = 12");
+    expect(marked("blocks")).toEqual([]);
   });
 
   it("shows what lies on a covered tile that is touched", () => {
@@ -162,6 +154,124 @@ describe("the end of the moves", () => {
     expect(document.querySelector(".pyrEmblem[data-shown]")).not.toBeNull();
     expect(button("Undo").disabled).toBe(true);
     expect(figure("parks")).toBe(String(par));
+  });
+});
+
+describe("the keyboard", () => {
+  const key = (name: string, more: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...more });
+    act(() => void document.body.dispatchEvent(event));
+    return event;
+  };
+
+  it("lets go of the picked tile with Escape, and leaves the key to others when none is picked", () => {
+    // What the table stands on listens too, and from before the table was there.
+    const free: boolean[] = [];
+    const listen = (event: Event) => void free.push(!event.defaultPrevented);
+    document.addEventListener("keydown", listen);
+    render(<Table />);
+    key("Escape");
+    press("4-4, 8 points");
+    key("Escape");
+    document.removeEventListener("keydown", listen);
+    expect(free).toEqual([true, false]);
+    expect(marked("picked")).toEqual([]);
+  });
+
+  it("takes one move back with U, once however long it is held, and not with the browser's own keys", () => {
+    render(<Table initial={{ ...start, moves: ["t21", "m22+24", "m23+27"] }} />);
+    key("u", { ctrlKey: true });
+    key("u", { metaKey: true });
+    key("u", { altKey: true });
+    key("x");
+    expect(tiles()).toHaveLength(23);
+    key("u");
+    key("u", { repeat: true });
+    expect(tiles()).toHaveLength(25);
+    key("U", { shiftKey: true });
+    expect(tiles()).toHaveLength(27);
+  });
+
+  it("is a window's while one is open over the table", () => {
+    render(<Table />);
+    press("0-0, 0 points", "4-4, 8 points");
+    render(<div role="dialog" aria-modal="true" />);
+    key("Escape");
+    key("u");
+    expect(marked("picked")).toEqual(["4-4"]);
+    expect(tiles()).toHaveLength(27);
+  });
+
+  it("reaches free and parked tiles, no covered one, and an empty pocket only while a tile can go into it", () => {
+    const reached = () => [...document.querySelectorAll<HTMLElement>(".pyrTile, .pyrPocket")].filter((one) => (one instanceof HTMLButtonElement ? !one.disabled : one.tabIndex >= 0)).map((one) => one.getAttribute("aria-label"));
+    render(<Table initial={{ ...start, moves: ["p26"] }} />);
+    const usable = ["0-0, 0 points", "4-4, 8 points", "2-5, 7 points", "1-3, 4 points", "0-2, 2 points", "1-5, 6 points, in a pocket", "0-5, 5 points"];
+    expect(reached()).toEqual(usable);
+    press("0-2, 2 points");
+    expect(reached()).toEqual(["Empty pocket", ...usable]);
+  });
+});
+
+describe("the sounds", () => {
+  let heard: EffectName[] = [];
+  /** What was heard since it was last asked. */
+  const news = () => heard.splice(0);
+
+  beforeEach(() => {
+    heard = [];
+    vi.spyOn(soundEffects, "play").mockImplementation((name) => void heard.push(name));
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("are at hand while the table is open: the pack's and the pyramid's own", () => {
+    const close = vi.fn();
+    const openTable = vi.spyOn(soundEffects, "openTable").mockReturnValue(close);
+    const loadPlace = vi.spyOn(soundEffects, "loadPlace").mockImplementation(() => undefined);
+    const { unmount } = render(<Table />);
+    expect([openTable.mock.calls, loadPlace.mock.calls]).toEqual([[[]], [["pyramid"]]]);
+    expect(close).not.toHaveBeenCalled();
+    unmount();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("tell of the deal, a pick, a pair, what goes alone, a park and what is taken back, once each", () => {
+    render(<StrictMode><Table /></StrictMode>);
+    expect(news()).toEqual(["deal"]);
+    press("4-4, 8 points");
+    expect(news()).toEqual(["pyramidPick"]);
+    press("2-5, 7 points");
+    expect(news()).toEqual(["pyramidPick"]);
+    press("2-5, 7 points");
+    fireEvent.click(screen.getByRole("img", { name: "0-4, 4 points, covered" }));
+    expect(news()).toEqual([]);
+    press("4-4, 8 points", "1-3, 4 points");
+    expect(news()).toEqual(["pyramidPick", "trickComplete"]);
+    press("0-0, 0 points");
+    expect(news()).toEqual(["pyramidAlone"]);
+    press("1-5, 6 points");
+    fireEvent.click(screen.getAllByRole("button", { name: "Empty pocket" })[0]!);
+    expect(news()).toEqual(["pyramidPick", "tilePlaced"]);
+    press("Undo", "Start over");
+    expect(news()).toEqual(["pyramidUndo", "pyramidUndo"]);
+  });
+
+  it("tell of the move that ends in a dead end or clears all, and then of the end", () => {
+    const { unmount } = render(<Table initial={{ ...start, moves: DEAD_END.slice(0, -1) }} />);
+    expect(news()).toEqual([]);
+    fireEvent.click(document.querySelectorAll<HTMLElement>(".pyrTile")[10]!);
+    fireEvent.click(screen.getByRole("button", { name: "Empty pocket" }));
+    expect(news()).toEqual(["pyramidPick", "tilePlaced", "pyramidStuck"]);
+    unmount();
+
+    const beforeLast: TableState = { ...start, moves: TO_THE_END.slice(0, -1) };
+    const { rerender } = render(<PyramidTable {...given} state={beforeLast} />);
+    rerender(<PyramidTable {...given} state={{ ...beforeLast, moves: TO_THE_END, last: { kind: "alone", at: 0 } }} />);
+    expect(news()).toEqual(["pyramidAlone", "matchWin"]);
+    // The same game handed over anew, and then another one.
+    rerender(<PyramidTable {...given} state={{ ...beforeLast, moves: TO_THE_END, last: null }} />);
+    expect(news()).toEqual([]);
+    rerender(<PyramidTable {...given} state={start} />);
+    expect(news()).toEqual(["deal"]);
   });
 });
 
