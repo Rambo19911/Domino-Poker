@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { tileEquals } from "@domino-poker/core";
-import type { End, fives, Seat, Tile } from "@domino-poker/core/classic";
+import type { End, fives, MatchState, Rules, Seat, Tile } from "@domino-poker/core/classic";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { classicBotLooks, PLAIN_BOTS } from "../../lib/seatLooks";
@@ -10,15 +10,15 @@ import { landedScene, namesOf, type Place, type TableScene, type Verdict } from 
 import { type SpAction, type SpMatch } from "../../lib/classic/spMatch";
 import { places as standingsOf, spScene } from "../../lib/classic/spView";
 import { endsWords, fivesEndsWords, verdictWords, type SeatNames, type VerdictWords } from "../../lib/classic/tableWords";
-import { DESKTOP, phonePlaces, type TablePlaces } from "../../lib/classic/tableLayout";
+import { DESKTOP, FIVES_DESKTOP, phonePlaces, type TablePlaces } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
 import type { TutorialPlayer } from "../../lib/classic/tutorial/experience";
 import { tutorialUsed } from "../../lib/classic/tutorial/firstMatch";
 import { useTutorial, type TableTutorial } from "../../lib/classic/tutorial/useTutorial";
 import { placesOf } from "../../lib/fives/choices";
-import { gainVerdict, isFives, type FivesScene } from "../../lib/fives/scene";
+import { FIVES_TABLE_EMBLEM_SRC, gainVerdict, isFives, type FivesScene } from "../../lib/fives/scene";
 import { fivesTexts } from "../../lib/fives/texts";
-import { fivesVerdictWords } from "../../lib/fives/words";
+import { fivesVerdictWords, reachedWords } from "../../lib/fives/words";
 import { classicMoment } from "../../lib/audio/tableMoment";
 import { useCueSounds } from "../../lib/audio/useTableSounds";
 import { classicPlay } from "../../lib/slam/tablePlay";
@@ -53,6 +53,15 @@ export { CLASSIC_EMBLEM_SRC };
 
 const STAGE = { width: DESKTOP.width, height: DESKTOP.height };
 
+/** What each game's table has of its own: its places on a computer and the mark under its tiles. */
+const TABLES: Readonly<Record<Rules, { readonly desktop: TablePlaces; readonly mark: string }>> = {
+  classic: { desktop: DESKTOP, mark: CLASSIC_EMBLEM_SRC },
+  fives: { desktop: FIVES_DESKTOP, mark: FIVES_TABLE_EMBLEM_SRC }
+};
+
+/** The tutorial asks nothing about a guest. */
+const NOT_ASKED: TutorialPlayer = { kind: "guest" };
+
 /** The window, and where everything sits at the table in it: the stage on a computer (`desktop`: a game's own places there), the phone table on a phone. */
 export function useTablePlaces(desktop: TablePlaces = DESKTOP): { readonly viewport: TableViewport; readonly at: TablePlaces } {
   const viewport = useTableViewport();
@@ -64,7 +73,7 @@ export function useTablePlaces(desktop: TablePlaces = DESKTOP): { readonly viewp
 }
 
 /**
- * The Classic Domino table (prototype `classic-table.html`): on a computer the Domino
+ * The table of Classic Domino or All Fives against bots (prototype `classic-table.html`): on a computer the Domino
  * Poker stage with the line snaking across its centre and the score where its info
  * panel is; on an upright phone the prototype's phone table. This is the
  * single-player table: it draws the match and sends what the player does; the
@@ -83,10 +92,10 @@ export function ClassicTable({
   onPlayAgain,
   onLeave
 }: {
-  readonly match: SpMatch;
+  readonly match: SpMatch<MatchState>;
   readonly act: (action: SpAction) => void;
   readonly me: Person;
-  /** Who plays, for the first game's tutorial. */
+  /** Who plays, for the tutorial of the first game of Classic. */
   readonly player: TutorialPlayer;
   readonly t: ClassicTexts;
   readonly labels: AppStrings;
@@ -97,18 +106,23 @@ export function ClassicTable({
   readonly onPlayAgain: () => void;
   readonly onLeave: () => void;
 }) {
-  const { viewport, at } = useTablePlaces();
+  const { rules } = match.game;
+  const table = TABLES[rules];
+  const { viewport, at } = useTablePlaces(table.desktop);
   const [leaving, setLeaving] = useState(false);
   const standings = standingsOf(match);
-  // Decided once, as the match opens: the bots of the browser's first match, which may show the tutorial, stay plain to its end.
-  const [bots] = useState(() => (tutorialUsed() ? classicBotLooks(match.settings.seed, match.settings.level) : PLAIN_BOTS));
+  // Decided once, as the match opens: the bots of the browser's first match of Classic, which may show the tutorial, stay plain to its end.
+  const [bots] = useState(() => (rules === "fives" || tutorialUsed() ? classicBotLooks(match.settings.seed, match.settings.level) : PLAIN_BOTS));
   const played = spScene(match, me, bots);
   const moment = classicMoment(played, { result: standings !== null, countdown: null, fromStart: true });
   const victory = useVictory(moment, played.seats.map(({ person }) => person.loadout?.victory), useCueSounds(audio));
   const landing = useLanding(moment, winnerFirst(classicPlay(played)), victory.onCue, classicLightning(played));
   const scene = landedScene(played, landing);
-  // The first game's hints: for the match until its places are shown.
-  const tutorial = useTutorial(standings === null ? scene : null, player);
+  // The hints of the first game of Classic: for the match until its places are shown.
+  const hinted = isFives(scene) ? null : scene;
+  const tutorial = useTutorial(standings === null ? hinted : null, hinted === null ? NOT_ASKED : player);
+  const who: SeatNames = { names: namesOf(scene), self: true };
+  const winner = standings?.[0];
   const askToLeave = () => {
     audio.play("uiClick");
     if (standings === null) setLeaving(true);
@@ -119,7 +133,7 @@ export function ClassicTable({
     <TableShell
       viewport={viewport}
       at={at}
-      label={t("tableLabel")}
+      label={rules === "fives" ? fivesTexts(locale)("tableLabel") : t("tableLabel")}
       room="sp"
       exitLabel={labels.exit}
       onExit={askToLeave}
@@ -131,7 +145,15 @@ export function ClassicTable({
           </Presence>
           <VictoryFirst victory={victory} winner={classicWinner(scene, standings)} labels={labels}>
             <EndWindow open={standings !== null}>
-              <MatchResult standings={standings ?? []} who={{ names: namesOf(scene), self: true }} t={t} asking={asking} onPlayAgain={onPlayAgain} onLeave={onLeave} />
+              <MatchResult
+                standings={standings ?? []}
+                who={who}
+                t={t}
+                asking={asking}
+                reached={rules === "fives" && winner !== undefined ? reachedWords(winner.seat, match.game.target, locale, who) : undefined}
+                onPlayAgain={onPlayAgain}
+                onLeave={onLeave}
+              />
             </EndWindow>
           </VictoryFirst>
         </>
@@ -143,7 +165,7 @@ export function ClassicTable({
         t={t}
         locale={locale}
         phone={viewport.phone}
-        emblem={tableEmblem(CLASSIC_EMBLEM_SRC, me.loadout)}
+        emblem={tableEmblem(table.mark, me.loadout)}
         tutorial={tutorial}
         onTap={(tile) => act({ type: "tap", tile })}
         onEnd={(end) => act({ type: "end", end })}
@@ -444,7 +466,7 @@ export function MatchResult({
   readonly who: SeatNames;
   readonly t: ClassicTexts;
   readonly asking: boolean;
-  readonly reached?: string;
+  readonly reached?: string | undefined;
   readonly onPlayAgain: () => void;
   readonly onLeave: () => void;
 }) {

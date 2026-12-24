@@ -1,14 +1,18 @@
 "use client";
 
-import { fives, type Tile } from "@domino-poker/core/classic";
+import { fives, FIVES_CONFIG, type BotLevel, type Tile } from "@domino-poker/core/classic";
 import { chargedTile, tileEquals } from "@domino-poker/core";
-import { avatarFilePath } from "@domino-poker/shared";
+import { avatarFilePath, type SoloGameStarted } from "@domino-poker/shared";
 import { notFound } from "next/navigation";
 import { use, useEffect, useState } from "react";
 
 import { sortedHand } from "../../../components/classic/ClassicMySeat";
+import { ClassicScreen } from "../../../components/classic/ClassicScreen";
+import { ClassicSetupDialog } from "../../../components/classic/ClassicSetupDialog";
 import { MatchResult, TableContent, TableShell, useTablePlaces } from "../../../components/classic/ClassicTable";
+import { AUTH_TOKEN_STORAGE_KEY } from "../../../lib/auth/useAuthUser";
 import { namesOf, placesOf } from "../../../lib/classic/scene";
+import { askForMatch } from "../../../lib/classic/soloRecord";
 import { spSeats } from "../../../lib/classic/spView";
 import { FIVES_DESKTOP } from "../../../lib/classic/tableLayout";
 import { fivesTapOutcome } from "../../../lib/classic/tap";
@@ -17,8 +21,10 @@ import { FIVES_TABLE_EMBLEM_SRC, fivesVerdictOf, type FivesScene } from "../../.
 import { fivesTexts } from "../../../lib/fives/texts";
 import { reachedWords } from "../../../lib/fives/words";
 import { getAppStrings, locales, type Locale } from "../../../lib/i18n";
+import { readLocalStorage } from "../../../lib/safeStorage";
 import { PLAIN_BOTS } from "../../../lib/seatLooks";
 import { tableEmblem } from "../../../lib/store/tableEmblem";
+import { useAudioSettings } from "../../../lib/useAudioSettings";
 
 // All Fives' table at a moment of a match: `?at=turn` the player's turn, `?at=choose` a tile picked that fits several
 // ends, `?at=late` a long line with all four arms open, `?at=start` no tile yet, `?at=double` a double alone, `?at=first`
@@ -27,8 +33,12 @@ import { tableEmblem } from "../../../lib/store/tableEmblem";
 // reached the target; `?at=match` the match's result. `?seed=5` is another match, `?lang=lv` another language,
 // `?wait=8` a round's end as in a room, which counts down 8 seconds in place of the button. The player can play on: the
 // bots answer at once, and the table stands still again.
+//
+// `?play` is a whole match on the game's own screen, from its setup to its places. The server deals it to the account
+// this browser is signed in to, and gets its record; `?play&seed=5` is dealt by the page and sent to nobody.
+// `&slam=frost` puts on a slam of the store, `&victory=coin-rain` how a win is shown, `&lightning` gives Lightning.
 
-type Asked = Partial<Record<"at" | "seed" | "lang" | "wait", string>>;
+type Asked = Partial<Record<"at" | "seed" | "lang" | "wait" | "play" | "slam" | "victory" | "lightning", string>>;
 
 /** A match on the player's turn. */
 interface Turn {
@@ -37,7 +47,8 @@ interface Turn {
   readonly plays: readonly fives.FivesPlay[];
 }
 
-const TARGET = 150;
+const TARGET = FIVES_CONFIG.target.default;
+const ME = { name: "Marta", avatarUrl: avatarFilePath("avatar-01"), title: "Strategist" } as const;
 const noop = (): void => undefined;
 
 const scores = ({ phase: { laid } }: Turn, play: fives.FivesPlay): boolean => fives.playPoints(fives.sumOf(fives.lay(laid, play, 0))) > 0;
@@ -152,7 +163,7 @@ function sceneOf({ game, picked }: Shown, onward: FivesScene["onward"] = { kind:
   const turn = turnOf(game);
   return {
     view: viewOf(game),
-    seats: spSeats({ name: "Marta", avatarUrl: avatarFilePath("avatar-01"), title: "Strategist" }, PLAIN_BOTS),
+    seats: spSeats(ME, PLAIN_BOTS),
     self: true,
     round: game.round,
     target: game.target,
@@ -215,13 +226,54 @@ function Table({ at: moment, seed, locale, onward }: { readonly at: At; readonly
   );
 }
 
-function Moments({ asked: { at, seed = "77", lang, wait } }: { readonly asked: Asked }) {
+const BRAND = { name: "All Fives", emblem: FIVES_TABLE_EMBLEM_SRC };
+/** The account this browser is signed in to on the site. */
+const getToken = (): string | undefined => readLocalStorage(AUTH_TOKEN_STORAGE_KEY) || undefined;
+const itemOf = (kind: "slam" | "victory", name: string | undefined) => (name === undefined ? {} : { [kind]: `${kind}.${name}` });
+
+/** The setup, and then the match it asks for. */
+function Match({ asked: { seed, slam, victory, lightning }, locale }: { readonly asked: Asked; readonly locale: Locale }) {
+  const audio = useAudioSettings();
+  const labels = getAppStrings(locale);
+  const [target, setTarget] = useState<number>(TARGET);
+  const [busy, setBusy] = useState(false);
+  const [match, setMatch] = useState<{ readonly level: BotLevel; readonly dealt: SoloGameStarted | null } | null>(null);
+  const begin = async (level: BotLevel): Promise<void> => {
+    setBusy(true);
+    const dealt = seed === undefined ? await askForMatch(getToken(), { rules: "fives", target, level }) : null;
+    setBusy(false);
+    setMatch({ level, dealt });
+  };
+  if (match === null) {
+    return <ClassicSetupDialog audio={audio} labels={labels} t={classicTexts(locale)} brand={BRAND} target={target} onTargetChange={setTarget} setup={{ busy, onPlay: (level) => void begin(level), onCancel: noop }} />;
+  }
+  return (
+    <ClassicScreen
+      {...match}
+      rules="fives"
+      me={{ ...ME, loadout: { ...itemOf("slam", slam), ...itemOf("victory", victory) } }}
+      player={{ kind: "guest" }}
+      labels={labels}
+      locale={locale}
+      audio={audio}
+      target={target}
+      seed={seed ?? null}
+      getToken={getToken}
+      ownsLightning={lightning !== undefined}
+      onExit={() => setMatch(null)}
+    />
+  );
+}
+
+function Moments({ asked }: { readonly asked: Asked }) {
+  const { at, seed = "77", lang, wait, play } = asked;
   // The table is laid out by the window, so it comes once there is one.
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(true), []);
   const moment = isAt(at) ? at : "turn";
   const locale = locales.find(({ code }) => code === lang)?.code ?? "en";
   const onward = wait === undefined ? undefined : ({ kind: "auto", seconds: Number(wait) } as const);
+  if (open && play !== undefined) return <Match asked={asked} locale={locale} />;
   return open ? <Table key={`${moment}-${seed}`} at={moment} seed={seed} locale={locale} onward={onward} /> : null;
 }
 

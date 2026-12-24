@@ -40,7 +40,7 @@ export class SoloGameService {
     if (game.finished !== undefined) {
       return { ok: true, answer: { place: game.finished.place } };
     }
-    const match = readRecord({ seed: game.seed, target: game.target }, plays);
+    const match = readRecord({ rules: game.rules, seed: game.seed, target: game.target }, plays);
     if (!match.ok) {
       return refused("wrong_record");
     }

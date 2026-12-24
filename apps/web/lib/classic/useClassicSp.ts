@@ -1,16 +1,23 @@
 "use client";
 
+import type { MatchState } from "@domino-poker/core/classic";
 import { pauseAfterStrike } from "@domino-poker/shared";
 import { useEffect, useReducer, useState } from "react";
 
 import { createBotThinker, type BotThinker } from "./botThinker";
-import { botTurn, pauseOf, spStep, startSpMatch, type SpAction, type SpMatch, type SpSettings } from "./spMatch";
+import { botTurn, pauseOf, spStep, startSpMatch, type FivesSettings, type SpAction, type SpMatch, type SpSettings } from "./spMatch";
 
 /** How long a bot seems to think before its tile goes down, so the player sees who played what. */
 export const BOT_PAUSE_MS = 800;
 
 /** The pause of the bot to move: longer where the player is still to see the tile that Lightning turned up. */
-export const botPause = ({ sinceStrikeMs }: SpMatch): number => pauseAfterStrike(BOT_PAUSE_MS, sinceStrikeMs);
+export const botPause = ({ sinceStrikeMs }: Pick<SpMatch, "sinceStrikeMs">): number => pauseAfterStrike(BOT_PAUSE_MS, sinceStrikeMs);
+
+/** A match on the screen, and the way to say what the player does. */
+interface SpGame<Match> {
+  readonly match: Match;
+  readonly act: (action: SpAction) => void;
+}
 
 /**
  * A single-player match on the screen: the step function, and time. A bot's move is
@@ -20,12 +27,10 @@ export const botPause = ({ sinceStrikeMs }: SpMatch): number => pauseAfterStrike
  * the match's plays as its last tile goes down, before any result is shown; it has
  * to stay the same function, or it is told again.
  */
-export function useClassicSp(
-  settings: SpSettings,
-  onOver: (plays: string) => void,
-  makeThinker: () => BotThinker = createBotThinker
-): { readonly match: SpMatch; readonly act: (action: SpAction) => void } {
-  const [match, act] = useReducer(spStep, settings, startSpMatch);
+export function useClassicSp(settings: SpSettings, onOver: (plays: string) => void, makeThinker?: () => BotThinker): SpGame<SpMatch>;
+export function useClassicSp(settings: SpSettings | FivesSettings, onOver: (plays: string) => void, makeThinker?: () => BotThinker): SpGame<SpMatch<MatchState>>;
+export function useClassicSp(settings: SpSettings | FivesSettings, onOver: (plays: string) => void, makeThinker: () => BotThinker = createBotThinker): SpGame<SpMatch<MatchState>> {
+  const [match, act] = useReducer(spStep<MatchState>, settings, startSpMatch);
   const [thinker] = useState(makeThinker);
 
   useEffect(() => () => thinker.dispose(), [thinker]);

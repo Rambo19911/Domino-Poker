@@ -9,7 +9,8 @@ import { classicTargetSchema } from "./classic/protocol.js";
 
 /** The body of `POST /classic/solo/start`. */
 export const startSoloGameSchema = z.object({
-  rules: z.literal("classic"),
+  /** All Fives is refused by a server that has its switch off. */
+  rules: z.enum(["classic", "fives"]),
   target: classicTargetSchema,
   level: z.enum(["easy", "normal", "hard"])
 });

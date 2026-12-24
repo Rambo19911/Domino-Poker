@@ -1,6 +1,7 @@
 import type { GameState } from "@domino-poker/core";
 
 import type { TableScene } from "../classic/scene";
+import { isFives, type FivesScene } from "../fives/scene";
 import type { MpGameTableView } from "../mp/gameTableView";
 
 /** What the sounds of a table follow: one moment of it, as the screen shows it. */
@@ -17,7 +18,7 @@ export interface TableMoment {
   readonly countdown: number | null;
   /** Nothing has happened in the match yet: one who sees this moment first sees the match from its start. */
   readonly fromStart: boolean;
-  /** The table tells that nobody could go on, and the round is over with it. Only Classic Domino has it. */
+  /** The table tells that nobody could go on, and the round is over with it. Only Classic Domino and All Fives have it. */
   readonly blocked?: boolean;
 }
 
@@ -54,20 +55,25 @@ export function roomMoment(table: MpGameTableView): TableMoment {
   };
 }
 
-/** A Classic Domino table; no scene: its match has not started. `result`: the match's places are on the screen. */
-export function classicMoment(scene: TableScene | null, { result, countdown, fromStart }: { readonly result: boolean } & Pick<TableMoment, "countdown" | "fromStart">): TableMoment {
+/** A table of Classic Domino or All Fives; no scene: its match has not started. `result`: the match's places are on the screen. */
+export function classicMoment(scene: TableScene | FivesScene | null, { result, countdown, fromStart }: { readonly result: boolean } & Pick<TableMoment, "countdown" | "fromStart">): TableMoment {
   if (scene === null) return { round: 0, tiles: 0, tricks: 0, over: null, countdown, fromStart };
-  // The 6-6 that opens round 1 comes down with the deal, by nobody's move.
-  const opening = scene.round === 1 ? 1 : 0;
   return {
     round: scene.round,
-    tiles: Math.max(0, scene.view.line.length - opening),
+    tiles: tilesPlayed(scene),
     tricks: 0,
     over: overOf({ round: scene.verdict !== null, match: result, last: scene.lastRound }),
     countdown,
     fromStart,
-    blocked: scene.verdict !== null && scene.verdict.kind !== "out"
+    blocked: scene.verdict?.kind === "blocked" || scene.verdict?.kind === "blockedTie"
   };
+}
+
+function tilesPlayed(scene: TableScene | FivesScene): number {
+  if (isFives(scene)) return scene.view.laid.length;
+  // The 6-6 that opens Classic's round 1 comes down with the deal, by nobody's move.
+  const opening = scene.round === 1 ? 1 : 0;
+  return Math.max(0, scene.view.line.length - opening);
 }
 
 function tilesDown(tricks: number, inTrick: number): number {

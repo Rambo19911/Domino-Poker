@@ -1,4 +1,5 @@
-import { fives, lineEnds, type Line, type Play } from "@domino-poker/core/classic";
+import { tileEquals } from "@domino-poker/core";
+import { fives, legalPlays, lineEnds, type Line, type Play, type PlayingPhase, type Seat, type Tile } from "@domino-poker/core/classic";
 
 /**
  * What a tap on a tile of the hand does, given the ways the tile can be played
@@ -23,6 +24,20 @@ export function tapOutcome(plays: readonly Play[], line: Line): TapOutcome {
 /** In All Fives ways are the same when they leave the same open ends, whatever the ends show before the play. */
 export function fivesTapOutcome(plays: readonly fives.FivesPlay[], laid: readonly fives.LaidTile[]): TapOutcome<fives.FivesPlay> {
   return outcomeOf(fives.choicesOf(plays, laid));
+}
+
+/** A round in play, of either game. */
+export type RoundInPlay = PlayingPhase | fives.FivesPlayingPhase;
+
+/** The seat's tiles that can be played now. */
+export function playableOf(round: RoundInPlay, seat: Seat): readonly Tile[] {
+  return round.hands[seat].filter((tile) => tapOn(round, seat, tile).kind !== "none");
+}
+
+/** What a tap on this tile of the seat's hand does; nothing where the hand has no such tile. */
+export function tapOn(round: RoundInPlay, seat: Seat, tile: Tile): TapOutcome<fives.FivesPlay> {
+  const held = round.hands[seat].filter((one) => tileEquals(one, tile));
+  return "laid" in round ? fivesTapOutcome(fives.legalPlays(held, round.laid), round.laid) : tapOutcome(legalPlays(held, round.line), round.line);
 }
 
 /** `ways`: those that differ in the game. */

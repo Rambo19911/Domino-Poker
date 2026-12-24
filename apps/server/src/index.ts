@@ -861,7 +861,8 @@ const server = createHealthHttpServer({
             games: new SoloGameService({ store: storage, clock }),
             webOrigins: config.webOrigins,
             clock,
-            dev: config.nodeEnv !== "production"
+            dev: config.nodeEnv !== "production",
+            fives: config.classicMode === "on" && config.classicFives === "on"
           })
         ]
       : []),

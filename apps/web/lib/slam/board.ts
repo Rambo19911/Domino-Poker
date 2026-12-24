@@ -22,8 +22,10 @@ const REACH: Readonly<Record<SlamReach | "all", Shares>> = {
   line: { trick: 1, hand: 0, others: 0 },
   all: { trick: 1, hand: 1, others: 1 }
 };
-/** This many tiles of a line are beside the slammed one. */
+/** Tiles of a line that are no farther from the slammed one than this, going from tile to tile, are beside it. */
 const BESIDE = 2;
+/** Two tiles of a line with less than this part of a tile's width between them touch. Any others lie at least half a width apart. */
+const TOUCHING = 0.4;
 /** Along a line a push goes from tile to tile, and each counts as this far from the one before: so it gets to the end of a long one. */
 const LINK = 30;
 const PHONE_SHAKE = 0.6;
@@ -46,7 +48,7 @@ interface Tile {
   readonly inHand: boolean;
   /** How much of a push it takes. */
   readonly takes: number;
-  /** Its place in the row it lies in with the slammed tile, counted from that; 0: it is in none. */
+  /** How many tiles on it is from the slammed one in the line they lie in; 0: they lie in none. */
   readonly steps: number;
   light: { readonly color: string; readonly seen: number } | null;
   frozen: boolean;
@@ -110,7 +112,7 @@ export class Board {
     this.zoom = zoom;
     this.placeOf = placeOf;
     this.slammed = tileAt(landing, placeOf(landing), 0);
-    this.tiles = [this.slammed, ...(reach === null ? [] : reached(table, landing, reach).map(({ element, takes, ...more }) => tileAt(element, placeOf(element), takes, more)))];
+    this.tiles = [this.slammed, ...(reach === null ? [] : reached(table, landing, reach, placeOf).map(({ element, takes, ...more }) => tileAt(element, placeOf(element), takes, more)))];
     const { backgroundImage, borderTopLeftRadius } = getComputedStyle(landing);
     this.clear = backgroundImage !== "none";
     this.corner = Number.parseFloat(borderTopLeftRadius) || 0;
@@ -480,17 +482,35 @@ export class Board {
 }
 
 /** The other tiles that a slam with this reach moves. */
-function reached(table: TableTiles, landing: HTMLElement, reach: SlamReach | "all"): readonly { readonly element: HTMLElement; readonly takes: number; readonly inHand: boolean; readonly steps: number }[] {
-  const nth = table.trick.indexOf(landing);
-  const inLine = landing.matches(".classicLineTile");
+function reached(table: TableTiles, landing: HTMLElement, reach: SlamReach | "all", placeOf: (element: HTMLElement) => Place): readonly { readonly element: HTMLElement; readonly takes: number; readonly inHand: boolean; readonly steps: number }[] {
+  const { trick } = table;
   const shares = REACH[reach];
-  const row = table.trick
-    .map((element, at) => ({ element, takes: shares.trick, inHand: false, steps: Math.abs(at - nth) }))
-    .filter(({ steps }) => steps > 0 && (reach !== "beside" || steps <= BESIDE))
-    .map((tile) => (inLine ? tile : { ...tile, steps: 0 }));
+  const steps = landing.matches(".classicLineTile") ? stepsFrom(trick.indexOf(landing), trick.map(placeOf)) : null;
+  const farthest = reach === "beside" ? BESIDE : trick.length;
+  const row = trick.map((element, nth) => ({ element, takes: shares.trick, inHand: false, steps: steps?.[nth] ?? 0 })).filter((tile) => tile.element !== landing && tile.steps <= farthest);
   const hand = table.hand.map((element) => ({ element, takes: shares.hand, inHand: true, steps: 0 }));
   const others = table.others.map((element) => ({ element, takes: shares.others, inHand: false, steps: 0 }));
   return [...row, ...hand, ...others].filter(({ takes }) => takes > 0);
+}
+
+/** How many tiles on from the `first` each one lies, going from tile to tile where they touch: a table may have four arms, and its tiles come in any order. */
+function stepsFrom(first: number, places: readonly Place[]): readonly number[] {
+  const steps = places.map((_, nth) => (nth === first ? 0 : Infinity));
+  const found = [first];
+  // The list grows as it is gone through.
+  for (const from of found) {
+    places.forEach((place, nth) => {
+      if (steps[nth] !== Infinity || !isTouching(places[from]!, place)) return;
+      steps[nth] = steps[from]! + 1;
+      found.push(nth);
+    });
+  }
+  return steps;
+}
+
+function isTouching(a: Place, b: Place): boolean {
+  const between = Math.max(Math.abs(a.centre.x - b.centre.x) - (a.width + b.width) / 2, Math.abs(a.centre.y - b.centre.y) - (a.height + b.height) / 2);
+  return between < TOUCHING * shortSide(a);
 }
 
 /** What stands beside a tile in its own place on the table. */

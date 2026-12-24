@@ -2,10 +2,11 @@ import { tileEquals, tileKey, type DominoTile, type RevealedTile } from "@domino
 
 import type { TableMoment } from "../audio/tableMoment";
 import type { TableScene } from "../classic/scene";
+import type { FivesScene } from "../fives/scene";
 import type { MpGameTableView } from "../mp/gameTableView";
 import { PASS_SLAM, TRUMP_SLAM } from "./moment";
 import type { TablePlay } from "./player";
-import { newestTrick } from "./tablePlay";
+import { newestLaid, newestTrick } from "./tablePlay";
 
 /**
  * What Lightning did at a table, told from what its messages show. Every mode of
@@ -66,10 +67,10 @@ export function roomLightning(table: MpGameTableView): LightningFrame {
   return { revealed: table.revealed ?? [], charged: table.chargedTile, newest: newest === undefined ? null : { seat: newest.gameSeatIndex, tile: newest.tile } };
 }
 
-/** A table of Classic Domino, against the computer or in a room. */
-export function classicLightning({ view: { line, newest }, lightning }: TableScene): LightningFrame {
-  const tile = newest === null ? undefined : line[newest];
-  return { ...lightning, newest: tile?.seat === undefined ? null : { seat: tile.seat, tile: { side1: tile.left, side2: tile.right } } };
+/** A table of Classic Domino or All Fives, against the computer or in a room. */
+export function classicLightning(scene: TableScene | FivesScene): LightningFrame {
+  const newest = newestLaid(scene);
+  return { ...scene.lightning, newest: newest?.seat === undefined ? null : { seat: newest.seat, tile: newest.tile } };
 }
 
 /**

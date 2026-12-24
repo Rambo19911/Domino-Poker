@@ -10,6 +10,8 @@ const START = 1_000_000;
 const SHORT = { seed: "match-366", plays: "26L24L04L46R34R13R11R14R00L44R05L45L", place: 2 };
 /** The bots lay 15 tiles in it. */
 const LONGER = { seed: "match-42", plays: "26L36R22L02L03L35L23R55L05L24R46R04L44L06R00R34L13L01L", place: 4 };
+/** All Fives to 50 points, with a tile at each of the four arms: records in the database are written so, and have to be read so for ever. */
+const FIVES = { seed: "match-124", plays: "66L36L26R06U56D55D33L22R00U24R", place: 4 };
 
 describe("SoloGameService", () => {
   let now: number;
@@ -52,6 +54,15 @@ describe("SoloGameService", () => {
     expect(await finish(LONGER.plays)).toEqual({ ok: false, refusal: "too_soon" });
     now = START + 10_500;
     expect(await finish(LONGER.plays)).toEqual({ ok: true, answer: { place: LONGER.place } });
+  });
+
+  it("reads the plays by the rules the game was started with: an All Fives match by its own, and not with an arm changed", async () => {
+    await storage.startSoloGame({ id: "game", userId, rules: "fives", seed: FIVES.seed, target: 50, level: "hard" }, START);
+    now = START + 10_000;
+    for (const changed of [FIVES.plays.replace("06U", "06D"), FIVES.plays.replace("24R", "24L"), FIVES.plays.slice(0, -3)]) {
+      expect(await finish(changed), changed).toEqual({ ok: false, refusal: "wrong_record" });
+    }
+    expect(await finish(FIVES.plays)).toEqual({ ok: true, answer: { place: FIVES.place } });
   });
 
   it("a finished game answers its place, whatever is sent", async () => {

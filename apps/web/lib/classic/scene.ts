@@ -1,6 +1,7 @@
 import type { PublicKey, PublicLoadout } from "@domino-poker/shared";
 import { handPips, type End, type Hand, type Hands, type Pip, type PlacedTile, type RoundGain, type RoundResult, type Seat, type Tile } from "@domino-poker/core/classic";
 
+import type { FivesScene } from "../fives/scene";
 import type { Landing, ShownLightning } from "../slam/useLanding";
 
 /**
@@ -160,13 +161,13 @@ export interface TableScene<View extends SeatsView = TableView> {
 }
 
 /** The table as it may be seen by now: what a tile brings about is told once it is down. */
-export const landedScene = (scene: TableScene, { down, lightning }: Pick<Landing, "down" | "lightning">): TableScene => ({ ...(down ? scene : beforeVerdict(scene)), lightning });
+export const landedScene = <Scene extends TableScene | FivesScene>(scene: Scene, { down, lightning }: Pick<Landing, "down" | "lightning">): Scene => ({ ...(down ? scene : beforeVerdict(scene)), lightning });
 
 /**
  * The table while the tile that ends the round is still in the air: it tells of the
  * end once the tile is down. Who only watches sees no face of the hand at the bottom.
  */
-export function beforeVerdict(scene: TableScene): TableScene {
+export function beforeVerdict<Scene extends TableScene | FivesScene>(scene: Scene): Scene {
   const { verdict, view, totals, history, self } = scene;
   if (verdict === null) return scene;
   const [bottom, ...others] = view.hands;

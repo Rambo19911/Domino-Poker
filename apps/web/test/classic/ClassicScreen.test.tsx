@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { chooseMove, CLASSIC_CONFIG, readRecord, type BotLevel } from "@domino-poker/core/classic";
+import { chooseMove, CLASSIC_CONFIG, readRecord, type BotLevel, type Rules } from "@domino-poker/core/classic";
 import { createSeededRng } from "@domino-poker/core/multiplayer";
 import type { SoloGameStarted } from "@domino-poker/shared";
 
 import { ClassicScreen } from "../../components/classic/ClassicScreen";
+import { ClassicSetupDialog } from "../../components/classic/ClassicSetupDialog";
 import { botTurn, startSpMatch } from "../../lib/classic/spMatch";
+import { classicTexts } from "../../lib/classic/texts";
 import { BOT_PAUSE_MS } from "../../lib/classic/useClassicSp";
 import { getAppStrings } from "../../lib/i18n";
 import type { AudioSettings } from "../../lib/useAudioSettings";
@@ -23,7 +25,7 @@ const audio = { play: () => undefined } as unknown as AudioSettings;
 /** The table as the shell opens it once the setup is confirmed: the bots' level and the points are the setup's. */
 function open(
   seed: string | null = "screen-1",
-  { level = "easy", target = CLASSIC_CONFIG.target.default, ownsLightning = false, dealt = null, token, onExit = () => undefined }: { level?: BotLevel; target?: number; ownsLightning?: boolean; dealt?: SoloGameStarted | null; token?: string; onExit?: () => void } = {}
+  { rules, level = "easy", target = CLASSIC_CONFIG.target.default, ownsLightning = false, dealt = null, token, onExit = () => undefined }: { rules?: Rules; level?: BotLevel; target?: number; ownsLightning?: boolean; dealt?: SoloGameStarted | null; token?: string; onExit?: () => void } = {}
 ) {
   const getToken = () => token;
   return render(
@@ -33,6 +35,7 @@ function open(
       labels={getAppStrings("en")}
       locale="en"
       audio={audio}
+      rules={rules}
       level={level}
       target={target}
       seed={seed}
@@ -78,11 +81,11 @@ afterEach(() => {
 });
 
 /** Plays the match on the table to its last round, and says how many rounds it had: the first one's result goes on by itself. */
-async function playToTheEnd(): Promise<number> {
+async function playToTheEnd(slotOf = (): HTMLElement | null => screen.queryByRole("button", { name: "Place at the left end" })): Promise<number> {
   let rounds = 0;
   for (let step = 0; step < 2000 && screen.queryByRole("dialog") === null; step++) {
     const next = screen.queryByRole("button", { name: /Next round|See the result/ });
-    const slot = screen.queryByRole("button", { name: "Place at the left end" });
+    const slot = slotOf();
     const mine = [...document.querySelectorAll<HTMLButtonElement>(".classicHandTile.can")];
     if (next !== null && rounds === 0) {
       rounds += 1;
@@ -290,4 +293,55 @@ describe("ClassicScreen: the match the server deals", () => {
     await playToTheEnd();
     expect(asked).toEqual([]);
   }, 30_000);
+});
+
+describe("ClassicScreen: All Fives", () => {
+  const DEALT = { id: "6a1c0f5e-0d0b-4a53-9a55-0a4c86f1b005", seed: "6a1c0f5e-0d0b-4a53-9a55-0a4c86f1b006" };
+  /** The newest of the places a picked tile can go to: an arm above or below, where there is one. */
+  const slotOf = (): HTMLElement | null => [...document.querySelectorAll<HTMLElement>("button.classicSlot")].at(-1) ?? null;
+
+  it("plays a whole match at its own table, its record is the game's, and the next one is asked for by its name", async () => {
+    const asked: { path: string; body: { rules?: string; plays?: string } }[] = [];
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+      asked.push({ path: new URL(url).pathname, body: JSON.parse(String(init.body)) });
+      return Promise.resolve(new Response("{}", { status: 429 }));
+    });
+    open(null, { rules: "fives", target: 150, dealt: DEALT, token: "token-1", ownsLightning: true });
+    expect(screen.getByRole("main", { name: "All Fives table" })).toBeTruthy();
+    expect(document.querySelector(".classicEmblem")!.getAttribute("src")).toBe("/assets/images/all-fives-table.webp");
+    // Nobody lays the first tile but a player, and a browser's first match has Lightning too: Classic's hints are not for this game.
+    expect(document.querySelectorAll(".chargeMark")).toHaveLength(1);
+    await playToTheEnd(slotOf);
+    expect(document.querySelector(".classicTutorial")).toBeNull();
+    expect(localStorage.length).toBe(0);
+    // The winner is shown before the result here too.
+    click("Skip");
+    const result = document.querySelector<HTMLElement>(".classicResult")!;
+    const places = [...result.querySelectorAll(".finalScores dt")].map((name) => name.textContent!);
+    expect(result.querySelector(".fivesReached")!.textContent).toBe(places[0] === "Marta" ? "You reached 150" : `${places[0]} reached 150`);
+    expect(asked.map(({ path }) => path)).toEqual(["/classic/solo/finish"]);
+    expect(readRecord({ rules: "fives", seed: DEALT.seed, target: 150 }, asked[0]!.body.plays!)).toMatchObject({ ok: true, place: places.indexOf("Marta") + 1 });
+    asked.length = 0;
+    click("Play again");
+    await wait(0);
+    expect(asked.map(({ path, body }) => [path, body.rules])).toContainEqual(["/classic/solo/start", "fives"]);
+    expect(screen.getByText("Round 1")).toBeTruthy();
+    expect(screen.getByRole("main", { name: "All Fives table" })).toBeTruthy();
+  }, 30_000);
+});
+
+describe("ClassicSetupDialog", () => {
+  const setup = { busy: false, onPlay: () => undefined, onCancel: () => undefined };
+  const shown = (more: Partial<Parameters<typeof ClassicSetupDialog>[0]> = {}) => {
+    const view = render(<ClassicSetupDialog audio={audio} labels={getAppStrings("en")} t={classicTexts("en")} target={150} onTargetChange={() => undefined} setup={setup} {...more} />);
+    const dialog = screen.getByRole("dialog");
+    const told = { title: within(dialog).getByRole("heading").textContent.trim(), emblem: dialog.querySelector(".classicSetupEmblem")!.getAttribute("src") };
+    view.unmount();
+    return told;
+  };
+
+  it("names and pictures the game it sets up: Classic Domino, or the one it is given", () => {
+    expect(shown()).toEqual({ title: "Classic Domino", emblem: "/assets/images/classic-domino.webp" });
+    expect(shown({ brand: { name: "All Fives", emblem: "/emblem.webp" } })).toEqual({ title: "All Fives", emblem: "/emblem.webp" });
+  });
 });

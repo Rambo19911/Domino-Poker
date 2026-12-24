@@ -1,4 +1,4 @@
-import type { Play } from "@domino-poker/core/classic";
+import type { fives } from "@domino-poker/core/classic";
 
 import { botMove, type BotAsk } from "./botMove";
 
@@ -8,7 +8,7 @@ import { botMove, type BotAsk } from "./botMove";
  * the same `botMove` runs on the page instead: the move is the same either way.
  */
 export interface BotThinker {
-  think(ask: BotAsk): Promise<Play>;
+  think(ask: BotAsk): Promise<fives.FivesPlay>;
   /** Where the next move will be worked out. */
   where(): "worker" | "page";
   /** Stops the Worker; see `createBotThinker`. */
@@ -23,7 +23,7 @@ export interface BotWorkerPort {
   onerror: ((event: ErrorEvent) => void) | null;
 }
 
-export type BotAnswer = { readonly id: number; readonly play: Play } | { readonly id: number; readonly error: string };
+export type BotAnswer = { readonly id: number; readonly play: fives.FivesPlay } | { readonly id: number; readonly error: string };
 
 /** A Worker that answers in this long is taken as hung: its moves are worked out on the page. */
 export const WORKER_TIMEOUT_MS = 10_000;
@@ -36,7 +36,7 @@ export function browserBotWorker(): (() => BotWorkerPort) | null {
 
 interface Waiting {
   readonly ask: BotAsk;
-  readonly resolve: (play: Play) => void;
+  readonly resolve: (play: fives.FivesPlay) => void;
   readonly timer: ReturnType<typeof setTimeout>;
 }
 
@@ -61,11 +61,11 @@ class WorkerThinker implements BotThinker {
     this.spawn = spawn ?? noWorker;
   }
 
-  think(ask: BotAsk): Promise<Play> {
+  think(ask: BotAsk): Promise<fives.FivesPlay> {
     const port = this.started();
     if (port === null) return Promise.resolve().then(() => botMove(ask));
     const id = this.nextId++;
-    return new Promise<Play>((resolve) => {
+    return new Promise<fives.FivesPlay>((resolve) => {
       this.waiting.set(id, { ask, resolve, timer: setTimeout(() => this.fail(port), WORKER_TIMEOUT_MS) });
       port.postMessage({ id, ...ask });
     });

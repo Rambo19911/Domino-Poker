@@ -44,6 +44,8 @@ export interface SoloGameRoutesOptions {
   readonly webOrigins: readonly string[];
   readonly clock: () => number;
   readonly dev: boolean;
+  /** Matches of All Fives may be started (`CLASSIC_FIVES`); without it, Classic's alone. */
+  readonly fives?: boolean;
 }
 
 export function createSoloGameHandler(options: SoloGameRoutesOptions): ApiHandler {
@@ -65,13 +67,15 @@ export function createSoloGameHandler(options: SoloGameRoutesOptions): ApiHandle
   };
 }
 
-function routesOf({ games, clock }: SoloGameRoutesOptions): ReadonlyMap<string, Route> {
+function routesOf({ games, clock, fives = false }: SoloGameRoutesOptions): ReadonlyMap<string, Route> {
   return new Map([
     [
       `POST ${PATH}start`,
       {
         limiter: new RateLimiter(20, HOUR_MS, clock),
-        answer: reading(startSoloGameSchema, async (userId, setup) => ({ status: 200, body: await games.start({ userId, ...setup }) }))
+        answer: reading(startSoloGameSchema, async (userId, setup) =>
+          setup.rules === "fives" && !fives ? refusal(400, "invalid_input") : { status: 200, body: await games.start({ userId, ...setup }) }
+        )
       }
     ],
     [

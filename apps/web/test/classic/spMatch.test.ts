@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyClassicCommand, chooseMove, CLASSIC_CONFIG, legalPlays, readRecord, type BotLevel, type ClassicState, type Seat } from "@domino-poker/core/classic";
+import { applyClassicCommand, chooseMove, CLASSIC_CONFIG, fives, legalPlays, readRecord, type BotLevel, type ClassicState, type MatchState, type Seat } from "@domino-poker/core/classic";
 import { createSeededRng } from "@domino-poker/core/multiplayer";
 
 import { botTurn, HUMAN, pauseOf, playersTurn, spStep, startSpMatch, type SpAction, type SpMatch } from "../../lib/classic/spMatch";
@@ -313,3 +313,100 @@ describe("pauseOf: what the table waits for before it goes on by itself", () => 
     expect(pauseOf(play(humanToPlay(), { type: "tap", tile: tile(5, 6) }))).toBeNull();
   });
 });
+
+describe("a match of All Fives", () => {
+  const fivesMatch = (seed: string, level: BotLevel = "easy", target = 50) => startSpMatch({ rules: "fives", level, target, seed });
+  /** The match goes on, the player tapping the first tile that can be played, until `there`. */
+  const until = (match: SpMatch<fives.FivesState>, there: (match: SpMatch<fives.FivesState>) => boolean): SpMatch<fives.FivesState> => {
+    let now = match;
+    for (let steps = 0; !there(now); steps++) {
+      if (steps > 3000) throw new Error("the match never came there");
+      now = spStep(now, fivesAction(now));
+    }
+    return now;
+  };
+  const isOver = ({ beat }: SpMatch<MatchState>) => beat.kind === "matchEnd" && beat.places;
+  const picked = ({ beat }: SpMatch<MatchState>) => (beat.kind === "turn" ? beat.picked : null);
+  const laidOf = ({ game: { phase } }: SpMatch<fives.FivesState>) => (phase.kind === "playing" ? phase.laid : phase.result.laid);
+  const me = { name: "Marta", avatarUrl: null, title: null };
+
+  it.each(["easy", "normal", "hard"] as const)("is played to its end, and the server's reader accepts its record (%s bots)", (level) => {
+    const match = until(fivesMatch(`fives-${level}`, level), isOver);
+    const place = places(match)!.find(({ seat }) => seat === HUMAN)!.place;
+    expect(Math.max(...match.game.totals)).toBeGreaterThanOrEqual(50);
+    const setup = { rules: "fives", seed: `fives-${level}`, target: 50 };
+    expect(readRecord(setup, match.plays!)).toMatchObject({ ok: true, place, points: match.game.totals[HUMAN] });
+    // One play changed to another tile, and the same record read as Classic's.
+    const [first, second] = [match.plays!.slice(0, 2), match.plays!.slice(3, 5)];
+    expect(readRecord(setup, match.plays!.replace(first, second))).toMatchObject({ ok: false, why: "illegal_play" });
+    expect(readRecord({ ...setup, rules: "classic" }, match.plays!).ok).toBe(false);
+  });
+
+  it("begins with an empty table: whoever is drawn may lead any tile", () => {
+    const match = until(fivesMatch("mine-0", "easy", 300), (now) => playersTurn(now) !== null && laidOf(now).length === 0);
+    expect(spScene(match, me)).toMatchObject({ view: { laid: [] }, hand: { myTurn: true, playable: match.game.phase.kind === "playing" ? match.game.phase.hands[HUMAN] : [] } });
+    const [tile] = match.game.phase.kind === "playing" ? match.game.phase.hands[HUMAN] : [];
+    expect(laidOf(spStep(match, { type: "tap", tile: tile! }))).toEqual([{ arm: null, near: tile!.side1, far: tile!.side2, seat: HUMAN }]);
+  });
+
+  it("asks where a tile goes that fits several ends, and lays it at the arm the player chooses, up and down too", () => {
+    const match = until(fivesMatch("arms", "easy", 300), (now) => playersTurn(now) !== null && picked(now) !== null && (["up", "down"] as const).every((arm) => armsFor(now, picked(now)).includes(arm)));
+    const held = picked(match)!;
+    expect(spScene(match, me).hand.picked).toEqual(held);
+    // How the record writes each arm: records are kept, so a sign never changes its meaning.
+    const signs = { left: "L", right: "R", up: "U", down: "D" };
+    for (const arm of armsFor(match, held)) {
+      const laid = spStep(match, { type: "end", end: arm });
+      expect(laidOf(laid).at(-1)).toMatchObject({ arm, seat: HUMAN });
+      expect(laid.plays).toBe(`${match.plays}${held.side1}${held.side2}${signs[arm]}`);
+    }
+    // Tapped again it is put back.
+    expect(spStep(match, { type: "tap", tile: held }).beat).toEqual({ kind: "turn", picked: null });
+    const closed = fives.ARMS.find((arm) => !armsFor(match, held).includes(arm));
+    expect(closed).toBeDefined();
+    expect(spStep(match, { type: "end", end: closed! })).toBe(match);
+  });
+
+  it("asks a bot with what its seat sees, and lets the clock's bot play when its move is refused", () => {
+    const match = until(fivesMatch("bots"), (now) => botTurn(now) !== null && laidOf(now).length > 0);
+    const request = botTurn(match)!;
+    expect(Object.keys(request.view).sort()).toEqual(["hand", "handCounts", "laid", "passedOn", "plays", "seat"]);
+    const [notHeld] = match.game.phase.kind === "playing" ? match.game.phase.hands[HUMAN] : [];
+    const moved = spStep(match, { type: "bot", turnId: request.turnId, play: { tile: notHeld!, end: "left" } });
+    expect(laidOf(moved)).toHaveLength(laidOf(match).length + 1);
+    expect(laidOf(moved).at(-1)!.seat).toBe(request.seat);
+  });
+
+  it("shows the passes, a round's result with every hand open, and the points of all four in the history", () => {
+    const passing = until(fivesMatch("round", "easy", 300), ({ beat }) => beat.kind === "pass");
+    const seat = passing.beat.kind === "pass" ? passing.beat.seats[0] : null;
+    expect(spScene(passing, me)).toMatchObject({ view: { passing: seat, turn: seat, open: false }, hand: { myTurn: false, playable: [] }, verdict: null });
+    const over = until(passing, ({ beat }) => beat.kind === "roundEnd");
+    const scene = spScene(over, me);
+    expect(scene).toMatchObject({ view: { open: true, turn: null, passing: null }, target: 300, lastRound: false });
+    expect(scene.verdict).not.toBeNull();
+    expect(scene.history).toBe(over.game.gains);
+    expect(scene.history).toHaveLength(1);
+    const next = spStep(over, { type: "next" });
+    expect([next.game.round, laidOf(next).length]).toEqual([2, 0]);
+  });
+});
+
+/** The arms a tile can go to on this player's turn. */
+function armsFor({ game: { phase } }: SpMatch<fives.FivesState>, one: { readonly side1: number; readonly side2: number } | null): readonly fives.Arm[] {
+  if (phase.kind !== "playing" || one === null) return [];
+  return fives.legalPlays(phase.hands[HUMAN], phase.laid).flatMap(({ tile: held, end }) => (held.side1 === one.side1 && held.side2 === one.side2 ? [end] : []));
+}
+
+/** What the screen does next at an All Fives table: the player taps a tile that asks for an end if there is one, and then the first end. */
+function fivesAction(match: SpMatch<fives.FivesState>): SpAction {
+  const request = botTurn(match);
+  if (request !== null) {
+    return { type: "bot", turnId: request.turnId, play: chooseMove(request.view, request.level, createSeededRng(request.seed)) };
+  }
+  const { beat } = match;
+  if (beat.kind !== "turn") return pauseOf(match)!.action;
+  if (beat.picked !== null) return { type: "end", end: armsFor(match, beat.picked)[0]! };
+  const playable = spScene(match, { name: "Marta", avatarUrl: null, title: null }).hand.playable;
+  return { type: "tap", tile: playable.find((one) => armsFor(match, one).length > 1) ?? playable[0]! };
+}

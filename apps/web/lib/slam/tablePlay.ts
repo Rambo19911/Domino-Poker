@@ -1,7 +1,9 @@
 import { completeTrick, type DominoTile, type GameState } from "@domino-poker/core";
+import type { Seat, Tile } from "@domino-poker/core/classic";
 
 import { playerLoadout, type MpGameTableView, type MpTrickPlay } from "../mp/gameTableView";
 import type { TableScene } from "../classic/scene";
+import { isFives, type FivesScene } from "../fives/scene";
 import type { SeatLooks } from "../seatLooks";
 import { HUMAN_SEAT } from "../sp/spTable";
 import { classicSlam, slamMoment, type PokerTable } from "./moment";
@@ -38,17 +40,39 @@ export function roomPlay(table: MpGameTableView): TablePlay | null {
 /** The trick with the newest tile: with its fourth tile the server has already counted a trick and taken it off the table. */
 export const newestTrick = ({ trick, lastCompletedTrick = [] }: MpGameTableView): readonly MpTrickPlay[] => (trick.length === 0 ? lastCompletedTrick : trick);
 
-/** The newest tile of a Classic Domino line; null before one is played, and where nobody here saw it go down. */
-export function classicPlay({ view, seats, verdict }: TableScene): TablePlay | null {
-  const { line, newest, passing } = view;
-  const tile = newest === null ? undefined : line[newest];
-  if (newest === null || tile === undefined) return null;
+/** The newest tile of a table of Classic Domino or All Fives; null before one is played, and where nobody here saw it go down. */
+export function classicPlay(scene: TableScene | FivesScene): TablePlay | null {
+  const { view, seats, verdict } = scene;
+  const newest = newestLaid(scene);
+  if (newest === null) return null;
+  const { tile, seat, nth, of } = newest;
   return {
-    effect: tile.seat === undefined ? undefined : seats[tile.seat].person.loadout?.slam,
-    moment: classicSlam({ double: tile.left === tile.right, passes: passing !== null, wins: verdict?.kind === "out" }),
-    nth: newest + 1,
-    of: line.length
+    effect: seat === undefined ? undefined : seats[seat].person.loadout?.slam,
+    moment: classicSlam({ double: tile.side1 === tile.side2, passes: view.passing !== null, wins: verdict?.kind === "out" || verdict?.kind === "target" }),
+    nth,
+    of
   };
+}
+
+/** A tile on the table and where it stands among them, as the page has them: Classic's from the line's left end, those of All Fives in the order they came. */
+interface LaidNewest {
+  readonly tile: Tile;
+  /** Missing where a server does not say whose it is. */
+  readonly seat: Seat | undefined;
+  /** From 1. */
+  readonly nth: number;
+  readonly of: number;
+}
+
+export function newestLaid(scene: TableScene | FivesScene): LaidNewest | null {
+  if (isFives(scene)) {
+    const { laid } = scene.view;
+    const tile = laid.at(-1);
+    return tile === undefined ? null : { tile: { side1: tile.near, side2: tile.far }, seat: tile.seat, nth: laid.length, of: laid.length };
+  }
+  const { line, newest } = scene.view;
+  const tile = newest === null ? undefined : line[newest];
+  return newest === null || tile === undefined ? null : { tile: { side1: tile.left, side2: tile.right }, seat: tile.seat, nth: newest + 1, of: line.length };
 }
 
 function playOf(tiles: readonly DominoTile[], table: Omit<PokerTable, "trick">, effect: string | undefined): TablePlay | null {

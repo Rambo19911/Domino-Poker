@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { botMove, type BotAsk } from "../../lib/classic/botMove";
 import { createBotThinker, WORKER_TIMEOUT_MS, type BotAnswer, type BotWorkerPort } from "../../lib/classic/botThinker";
-import { botTurn, spStep } from "../../lib/classic/spMatch";
+import { botTurn, spStep, startSpMatch } from "../../lib/classic/spMatch";
 import { humanToPlay, tile } from "./fixtures";
 
 /**
@@ -54,6 +54,24 @@ describe("botMove", () => {
 
   it("plays only what the engine allows: AI 1's 2-6 at the right", () => {
     expect(botMove(ask("easy"))).toEqual({ tile: tile(2, 6), end: "right" });
+  });
+});
+
+describe("the bots of All Fives", () => {
+  it("think in the same Worker: it is sent the tiles as they were laid, and answers with one of the arms", async () => {
+    const worker = new FakeWorker();
+    const thinker = createBotThinker(() => worker);
+    let match = startSpMatch({ rules: "fives", level: "hard", target: 150, seed: "fives-bots-5" });
+    for (let turns = 0; turns < 3; turns++) {
+      const request = botTurn(match)!;
+      const move = thinker.think({ view: request.view, level: request.level, seed: request.seed });
+      expect(Object.keys(worker.sent.at(-1)!.view).sort()).toEqual(["hand", "handCounts", "laid", "passedOn", "plays", "seat"]);
+      worker.answer();
+      const played = await move;
+      expect(request.view.plays).toContainEqual(played);
+      match = spStep(match, { type: "bot", turnId: request.turnId, play: played });
+    }
+    expect(match.game.phase).toMatchObject({ laid: [{ seat: 1 }, { seat: 2 }, { seat: 3 }] });
   });
 });
 

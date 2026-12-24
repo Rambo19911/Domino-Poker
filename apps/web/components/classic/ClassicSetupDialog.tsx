@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { BotLevel } from "@domino-poker/core/classic";
 
-import { CLASSIC_EMBLEM_SRC, CLASSIC_NAME } from "../../lib/classic/brand";
+import { GAME_BRANDS, type GameBrand } from "../../lib/classic/brand";
 import { TARGETS } from "../../lib/classic/targets";
 import type { ClassicTexts } from "../../lib/classic/texts";
 import type { AppStrings } from "../../lib/i18n";
@@ -23,6 +23,7 @@ export function ClassicSetupDialog({
   audio,
   labels,
   t,
+  brand = GAME_BRANDS.classic,
   target,
   onTargetChange,
   setup
@@ -30,6 +31,8 @@ export function ClassicSetupDialog({
   readonly audio: AudioSettings;
   readonly labels: AppStrings;
   readonly t: ClassicTexts;
+  /** The game to set up, of Classic Domino's module. */
+  readonly brand?: GameBrand;
   readonly target: number;
   readonly onTargetChange: (target: number) => void;
   readonly setup: ClassicSetup;
@@ -44,8 +47,8 @@ export function ClassicSetupDialog({
       audio={audio}
       labels={labels}
       titleId="classic-setup-title"
-      icon={<img className="classicSetupEmblem" src={CLASSIC_EMBLEM_SRC} alt="" />}
-      title={CLASSIC_NAME}
+      icon={<img className="classicSetupEmblem" src={brand.emblem} alt="" />}
+      title={brand.name}
       description={t("subtitle")}
       className="classicDialog classicSetupDialog"
       onClose={setup.onCancel}

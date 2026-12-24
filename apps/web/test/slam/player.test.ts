@@ -533,6 +533,36 @@ describe("a slam in a line", () => {
   });
 });
 
+describe("a slam at a table with four arms", () => {
+  /** In the order they came: a double, a tile on each of its four sides, and the slammed one after the tile at the right. */
+  const CROSS = [
+    ["double", 300, 480, ""], ["left", 258, 490, "lying"], ["right", 322, 490, "lying"], ["up", 300, 438, ""], ["down", 300, 522, ""], ["slammed", 364, 490, "lying"]
+  ] as const;
+  const OTHERS = ["right", "double", "left", "up", "down"];
+  /** When each of the others was first seen to move; -1: never. */
+  const pushed = (reach: "beside" | "line"): number[] => {
+    screenShake.set(false);
+    const { play } = open();
+    const tiles = CROSS.map(([name, left, top, lying]) => `<span class="classicLineTile ${lying}" data-tile="${name}" data-at="10,10" style="left: ${left}px; top: ${top}px; font-size: 20px;"></span>`);
+    document.getElementById("room")!.innerHTML = `<div class="classicPhone" data-at="960,540"><div class="classicLine">${tiles.join("")}</div></div>`;
+    play({ moment: { power: 1, shake: "none", reach }, nth: 6, of: 6, from: null });
+    vi.advanceTimersByTime(STRIKE_AT);
+    const seen = watch(1500, () => OTHERS.map(moved));
+    return OTHERS.map((_, nth) => seen.findIndex((now) => now[nth]! > 0.05));
+  };
+
+  it("goes from tile to tile where they touch, whenever they came", () => {
+    const [right, double, ...arms] = pushed("line") as [number, number, ...number[]];
+    expect(right).toBeGreaterThanOrEqual(0);
+    expect(double).toBeGreaterThan(right);
+    for (const arm of arms) expect(arm).toBeGreaterThan(double);
+  });
+
+  it("moves only the two tiles next to a double", () => {
+    expect(pushed("beside").map((at) => at >= 0)).toEqual([true, true, false, false, false]);
+  });
+});
+
 describe("a tile that only knocks", () => {
   it.each([["its player wears no effect", { effect: null }], ["it is a plain one", { moment: null }], ["its effect is not known here", { effect: "slam.not-yet" }]])("because %s: it dips for 120 ms, and nothing shakes", (_, more) => {
     const { play, cues, flash } = open({ trick: 2 });

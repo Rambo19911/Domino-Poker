@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { applyClassicCommand, legalPlays, playText, startClassicMatch } from "@domino-poker/core/classic";
+import { applyClassicCommand, applyCommand, legalPlays, playText, readRecord, startClassicMatch, startMatch } from "@domino-poker/core/classic";
 import { soloGameFinishedSchema, soloGameStartedSchema } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -41,12 +41,29 @@ function playMatch(seed: string, target: number): { readonly plays: string; read
   return { plays, place: state.phase.standings.indexOf(0) + 1 };
 }
 
+/** The same of All Fives, every seat played as its bot plays when the time is up. */
+function playFives(seed: string, target: number): string {
+  const started = startMatch({ rules: "fives", seed, target });
+  if (!started.ok) throw new Error("the match did not start");
+  let { state } = started;
+  let plays = "";
+  while (state.phase.kind !== "matchOver") {
+    const command = state.phase.kind === "playing" ? { type: "TIMEOUT", seat: state.phase.turn, turnId: state.turnId } : { type: "NEXT_ROUND" };
+    const next = applyCommand(state, command);
+    for (const event of next.events) if (event.type === "PLAYED") plays += playText(event);
+    ({ state } = next);
+  }
+  return plays;
+}
+
 describe("solo game HTTP routes (integration)", () => {
   let now: number;
   let storage: SqliteStorage;
   let auth: AuthService;
   let server: ReturnType<typeof createHealthHttpServer>;
   let base: string;
+  /** Another game server on the same accounts, with All Fives switched on. */
+  let withFives: typeof server;
   let marta: Player;
 
   beforeEach(async () => {
@@ -61,14 +78,16 @@ describe("solo game HTTP routes (integration)", () => {
         createClassicHandler({ ...common, standings: { leaderboard: async () => [], stats: async () => undefined }, trustProxy: false })
       ]
     });
+    withFives = createHealthHttpServer({ apiHandlers: [createSoloGameHandler({ ...common, games: new SoloGameService({ store: storage, clock }), fives: true })] });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolve) => withFives.listen(0, "127.0.0.1", resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     marta = await register("Marta");
   });
 
   afterEach(async () => {
     vi.restoreAllMocks();
-    await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    for (const one of [server, withFives]) await new Promise<void>((resolve, reject) => one.close((error) => (error ? reject(error) : resolve())));
     await storage.close();
   });
 
@@ -125,6 +144,23 @@ describe("solo game HTTP routes (integration)", () => {
       expect(await finish(id, wrong), wrong).toEqual(refused(409, "wrong_record"));
     }
     expect(await finishedGames()).toBe(0);
+  });
+
+  it("an All Fives match is taken with its switch on, refused with a move changed, and can not be started with it off", async () => {
+    const setup = { ...SETUP, rules: "fives" };
+    expect(await start(setup)).toEqual(refused(400, "invalid_input"));
+    base = `http://127.0.0.1:${(withFives.address() as AddressInfo).port}`;
+    const answer = await start(setup);
+    expect(answer.status).toBe(200);
+    const { id, seed } = soloGameStartedSchema.parse(answer.body);
+    const plays = playFives(seed, SETUP.target);
+    now += HOUR;
+    const [first, second] = [plays.slice(0, 2), plays.slice(3, 5)];
+    expect(await finish(id, plays.replace(first, second))).toEqual(refused(409, "wrong_record"));
+    expect(await finishedGames()).toBe(0);
+    const read = readRecord({ rules: "fives", seed, target: SETUP.target }, plays);
+    expect(await finish(id, plays)).toEqual({ status: 200, body: { place: read.ok && read.place } });
+    expect(await finishedGames()).toBe(1);
   });
 
   it("nobody finishes a game that is not their own", async () => {

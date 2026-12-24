@@ -44,8 +44,8 @@ export function roomWinner({ victor, seats, winnerSeatIndex }: MpGameTableView, 
   return { name: seatLabel(seat.displayId, seat.isAI, seat.gameSeatIndex, labels), avatarSrc: faceOf(seat.avatar === undefined ? null : avatarUrl(seat.avatar), seat.isAI), loadout: seat.loadout };
 }
 
-/** `places`: the match's, once they are known. */
-export function classicWinner(scene: TableScene | null, places: readonly Place[] | null): VictoryWinner | null {
+/** At a table of Classic Domino or All Fives. `places`: the match's, once they are known. */
+export function classicWinner(scene: Pick<TableScene, "seats"> | null, places: readonly Place[] | null): VictoryWinner | null {
   const first = places?.[0];
   if (scene === null || first === undefined) return null;
   const { person, isBot } = scene.seats[first.seat];
