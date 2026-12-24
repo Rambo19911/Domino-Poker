@@ -114,5 +114,6 @@ function trapTabFocus(event: KeyboardEvent, dialog: HTMLElement) {
 
 function getFocusableElements(dialog: HTMLElement): HTMLElement[] {
   return Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector))
-    .filter((element) => element.getClientRects().length > 0);
+    // `tabindex="-1"` is where the keyboard does not stop: the closed tabs of a window.
+    .filter((element) => element.getClientRects().length > 0 && (element.tabIndex >= 0 || element.hasAttribute("data-autofocus")));
 }

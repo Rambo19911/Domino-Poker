@@ -97,3 +97,16 @@ describe("a dialog over another", () => {
     expect([closeUnder.mock.calls.length, closeOver.mock.calls.length]).toEqual([1, 1]);
   });
 });
+
+it("a dialog's first focus passes by what the keyboard does not stop at, such as a closed tab", () => {
+  render(
+    <Dialog ariaLabelledBy="tabs" className="">
+      <button type="button" tabIndex={-1}>closed tab</button>
+      <button type="button">open tab</button>
+      <button type="button">last</button>
+    </Dialog>
+  );
+  expect(document.activeElement).toBe(button("open tab"));
+  fireEvent.keyDown(button("open tab"), { key: "Tab", shiftKey: true });
+  expect(document.activeElement).toBe(button("last"));
+});
