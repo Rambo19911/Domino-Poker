@@ -1,11 +1,11 @@
 import { LEVELS, type Level } from "@domino-poker/core/pyramid";
 import type { PublicKey, PyramidRow } from "@domino-poker/shared";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 import { accountOf } from "../../lib/profile/player";
 import { clockText } from "../../lib/pyramid/hint";
-import type { PyramidPlaces } from "../../lib/pyramid/tableLayout";
+import type { ComputerPlaces } from "../../lib/pyramid/tableLayout";
 import type { PyramidTexts } from "../../lib/pyramid/texts";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
@@ -29,37 +29,53 @@ export type PanelContent =
     }
   | { readonly kind: "practice"; readonly level: Level; readonly onNew: (level: Level) => void };
 
-export function PyramidPanel({ content, par, parks, clock, place, t }: {
+/** Which pyramid it is, and what of it. */
+export function titleOf(content: PanelContent, t: PyramidTexts): readonly [title: string, about: string] {
+  return content.kind === "day" ? [PYRAMID_NAME, content.about] : [t("practice"), t(content.level)];
+}
+
+export function PyramidPanel({ content, place, t, ...figures }: Omit<FiguresProps, "style"> & {
   readonly content: PanelContent;
-  readonly par: number;
-  readonly parks: number;
-  readonly clock: GameClock;
-  readonly place: PyramidPlaces["panel"];
-  readonly t: PyramidTexts;
+  readonly place: ComputerPlaces["panel"];
 }) {
-  const [title, about] = content.kind === "day" ? [PYRAMID_NAME, content.about] : [t("practice"), t(content.level)];
+  const [title, about] = titleOf(content, t);
   return (
     <aside className="classicPanel" style={{ left: place.x, top: place.y, width: place.w }} aria-label={title}>
       <header>
         <b>{title}</b>
         <span>{about}</span>
       </header>
-      <div className="pyrFigures">
-        <span>
-          <b>{par}</b>
-          {t("par")}
-        </span>
-        <span>
-          <b>{parks}</b>
-          {t("parks")}
-        </span>
-        <span>
-          <b>{"ms" in clock ? clockText(clock.ms) : <RunningClock since={clock.since} />}</b>
-          {t("time")}
-        </span>
-      </div>
+      <Figures {...figures} t={t} />
       {content.kind === "day" ? <BestOfDay rows={content.rows} own={content.own} t={t} /> : <Practice level={content.level} onNew={content.onNew} t={t} />}
     </aside>
+  );
+}
+
+interface FiguresProps {
+  readonly par: number;
+  readonly parks: number;
+  readonly clock: GameClock;
+  readonly t: PyramidTexts;
+  /** Its place on a phone, where it stands on the table itself. */
+  readonly style?: CSSProperties;
+}
+
+export function Figures({ par, parks, clock, t, style }: FiguresProps) {
+  return (
+    <div className="pyrFigures" style={style}>
+      <span>
+        <b>{par}</b>
+        {t("par")}
+      </span>
+      <span>
+        <b>{parks}</b>
+        {t("parks")}
+      </span>
+      <span>
+        <b>{"ms" in clock ? clockText(clock.ms) : <RunningClock since={clock.since} />}</b>
+        {t("time")}
+      </span>
+    </div>
   );
 }
 

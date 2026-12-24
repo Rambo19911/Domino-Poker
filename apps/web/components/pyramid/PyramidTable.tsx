@@ -1,20 +1,20 @@
 "use client";
 
 import type { Position, PyramidPosition } from "@domino-poker/core/pyramid";
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 
 import { DESKTOP, type Rect } from "../../lib/classic/tableLayout";
 import type { AppStrings } from "../../lib/i18n";
 import { hintOf, type Hint, type Sum } from "../../lib/pyramid/hint";
 import { step, view, type Action, type TableState } from "../../lib/pyramid/table";
-import { computerPlaces, type PyramidPlaces } from "../../lib/pyramid/tableLayout";
+import { computerPlaces, phonePlaces, type PhonePlaces, type PyramidPlaces } from "../../lib/pyramid/tableLayout";
 import type { PyramidTexts } from "../../lib/pyramid/texts";
 import { box, Profile, type Person } from "../classic/ClassicSeats";
 import { TableShell } from "../classic/ClassicTable";
 import { useTableViewport } from "../classic/useTableViewport";
 import { HelpIcon } from "../RulesDialog";
 import { IconButton } from "../ui/IconButton";
-import { PYRAMID_NAME, PyramidPanel, type GameClock, type PanelContent } from "./PyramidPanel";
+import { Figures, PYRAMID_NAME, PyramidPanel, titleOf, type GameClock, type PanelContent } from "./PyramidPanel";
 import { PyramidTile, type PyramidTileProps } from "./PyramidTile";
 
 const EMBLEM_SRC = "/assets/images/daily-pyramid.webp";
@@ -36,12 +36,41 @@ export interface PyramidTableProps {
 /** The pyramid's table: it draws the game it is given and sends back what the player does. */
 export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onHelp, onLeave }: PyramidTableProps) {
   const viewport = useTableViewport();
-  const places = useMemo(() => computerPlaces(state.pockets), [state.pockets]);
+  const isPractice = panel.kind === "practice";
+  const places = useMemo(
+    () => (viewport.phone ? phonePlaces(state.pockets, isPractice, viewport.width, viewport.height) : computerPlaces(state.pockets)),
+    [viewport, state.pockets, isPractice]
+  );
   const { position } = view(state);
+  const middle = (
+    <>
+      <img className="pyrEmblem" src={EMBLEM_SRC} alt="" style={box(places.emblem)} data-shown={position.status === "cleared" || undefined} />
+      <PocketRow state={state} act={act} places={places} t={t} />
+      <Tiles state={state} act={act} places={places} me={me} t={t} />
+      <SumLine hint={hintOf(state, t)} place={places.sum} />
+      <TakeBack state={state} act={act} places={places} t={t} />
+    </>
+  );
+  const figures = { par, parks: position.parks, clock, t };
+  if (places.phone) {
+    return (
+      <TableShell viewport={viewport} at={{ ...DESKTOP, k: places.k, leave: places.leave }} label={PYRAMID_NAME} room="sp" exitLabel={labels.exit} onExit={onLeave}>
+        <div className="pyrPhone" style={{ "--tile": `${places.tiles[0]!.w}px`, "--corner": places.corner, "--buttons": places.buttons } as CSSProperties}>
+          <PhoneHead content={panel} places={places} t={t} onHelp={onHelp} />
+          <Figures {...figures} style={box(places.figures)} />
+          {middle}
+          {places.newPyramid === null || panel.kind === "day" ? null : (
+            <button type="button" className="pyrAct" style={box(places.newPyramid)} onClick={() => panel.onNew(panel.level)}>
+              {t("newPyramid")}
+            </button>
+          )}
+        </div>
+      </TableShell>
+    );
+  }
   return (
     <TableShell
-      // The only table there is yet: an upright phone shows it whole and small.
-      viewport={{ ...viewport, phone: false }}
+      viewport={viewport}
       at={DESKTOP}
       label={PYRAMID_NAME}
       room="sp"
@@ -55,14 +84,25 @@ export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onH
         </div>
       }
     >
-      <img className="pyrEmblem" src={EMBLEM_SRC} alt="" style={box(places.emblem)} data-shown={position.status === "cleared" || undefined} />
-      <PocketRow state={state} act={act} places={places} t={t} />
-      <Tiles state={state} act={act} places={places} me={me} t={t} />
-      <SumLine hint={hintOf(state, t)} place={places.sum} />
-      <TakeBack state={state} act={act} places={places} t={t} />
+      {middle}
       {me === null ? null : <Profile look={{ person: me, auto: false, isBot: false }} place={places.me} phone={false} active={false} chip={null} count={null} />}
-      <PyramidPanel content={panel} par={par} parks={position.parks} clock={clock} place={places.panel} t={t} />
+      <PyramidPanel content={panel} place={places.panel} {...figures} />
     </TableShell>
+  );
+}
+
+/** The side panel's heading and the way to the rules; the shell adds the way out. */
+function PhoneHead({ content, places, t, onHelp }: { readonly content: PanelContent; readonly places: PhonePlaces; readonly t: PyramidTexts; readonly onHelp: () => void }) {
+  const [title, about] = titleOf(content, t);
+  return (
+    <>
+      <div className="pyrTitle" style={box(places.title)}>
+        {title} <small>{about}</small>
+      </div>
+      <button type="button" className="mpmLeaveButton classicLeave" style={box(places.help)} aria-label={t("howToPlay")} onClick={onHelp}>
+        <HelpIcon />
+      </button>
+    </>
   );
 }
 
@@ -89,9 +129,11 @@ function PocketRow({ state, act, places, t }: PartProps) {
           onClick={() => act({ kind: "pocket" })}
         />
       ))}
-      <div className="pyrPocketsName" style={box(places.pocketsWord)}>
-        {t(state.pockets === 1 ? "pocketWord" : "pocketsWord")}
-      </div>
+      {places.phone ? null : (
+        <div className="pyrPocketsName" style={box(places.pocketsWord)}>
+          {t(state.pockets === 1 ? "pocketWord" : "pocketsWord")}
+        </div>
+      )}
     </>
   );
 }

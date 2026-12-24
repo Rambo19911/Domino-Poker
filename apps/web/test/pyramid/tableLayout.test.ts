@@ -2,7 +2,7 @@ import { COVERS } from "@domino-poker/core/pyramid";
 import { describe, expect, it } from "vitest";
 
 import type { Rect } from "../../lib/classic/tableLayout";
-import { computerPlaces } from "../../lib/pyramid/tableLayout";
+import { computerPlaces, phonePlaces, type PhonePlaces } from "../../lib/pyramid/tableLayout";
 
 const apart = (a: Rect, b: Rect): boolean => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
 
@@ -55,5 +55,101 @@ describe("the pyramid's places on a computer", () => {
     parts.forEach((part, nth) => {
       expect([...tiles, ...parts.slice(nth + 1)].filter((other) => !apart(part, other))).toEqual([]);
     });
+  });
+});
+
+describe("the pyramid's places on an upright phone", () => {
+  const PHONES = [[390, 844], [390, 664], [360, 640]] as const;
+  const pocketsAndButtons = PHONES.flatMap(([width, height]) => ([1, 2, 3] as const).flatMap((pockets) => [true, false].map((isPractice) => ({ width, height, pockets, isPractice }))));
+
+  it.each(pocketsAndButtons)("keeps everything in the window and apart at $width x $height, with $pockets pockets, practice $isPractice", ({ width, height, pockets, isPractice }) => {
+    const { tiles, title, help, leave, figures, sum, undo, startOver, newPyramid, ...rest } = phonePlaces(pockets, isPractice, width, height);
+    expect(rest.pockets).toHaveLength(pockets);
+    expect(newPyramid !== null).toBe(isPractice);
+    const parts = [...rest.pockets, title, help, leave, figures, sum, undo, startOver, ...(newPyramid === null ? [] : [newPyramid])];
+    for (const part of [...tiles, ...parts]) {
+      expect(part.x >= 0 && part.y >= 0 && part.x + part.w <= width && part.y + part.h <= height).toBe(true);
+    }
+    parts.forEach((part, nth) => {
+      expect([...tiles, ...parts.slice(nth + 1)].filter((other) => !apart(part, other))).toEqual([]);
+    });
+  });
+
+  it.each([
+    [390, 844, 50],
+    [390, 664, 42],
+    [360, 640, 40]
+  ])("stands the tiles upright and wide enough for a finger at %i x %i", (width, height, wide) => {
+    const { tiles, pockets } = phonePlaces(2, false, width, height);
+    for (const { w, h } of [...tiles, ...pockets]) {
+      expect(w).toBeGreaterThanOrEqual(wide);
+      expect(w).toBeLessThan(wide + 1);
+      expect(h).toBe(2 * w);
+    }
+  });
+
+  it("lays two tiles over the lower edge of each, and over no pip", () => {
+    const { tiles } = phonePlaces(2, false, 390, 664);
+    COVERS.forEach((above, at) => {
+      const tile = tiles[at]!;
+      expect(tiles.flatMap((other, position) => (position > at && !apart(tile, other) ? [position] : []))).toEqual(above);
+      for (const position of above) {
+        expect(tile.y + tile.h - tiles[position]!.y).toBeLessThan(0.22 * tile.w);
+      }
+    });
+  });
+
+  it("puts the third pocket under the first", () => {
+    const [first, second, third] = phonePlaces(3, false, 390, 844).pockets;
+    expect(second).toEqual({ ...first!, x: first!.x + 56 });
+    expect(third).toEqual({ ...first!, y: first!.y + 108 });
+  });
+
+  it("puts the buttons in a row about the middle", () => {
+    const day = phonePlaces(2, false, 390, 844);
+    expect([day.undo, day.startOver]).toEqual([74, 198].map((x) => ({ x, y: 786, w: 118, h: 46 })));
+    const practice = phonePlaces(2, true, 390, 844);
+    expect([practice.undo, practice.startOver, practice.newPyramid]).toEqual([12, 136, 260].map((x) => ({ x, y: 786, w: 118, h: 46 })));
+  });
+
+  it("keeps the words readable on a low phone, and larger only where there is room", () => {
+    expect(phonePlaces(2, false, 390, 844)).toMatchObject({ k: 1, corner: 1, buttons: 1 });
+    // All else is a fifth smaller there.
+    const low = phonePlaces(2, false, 390, 664);
+    expect(low.k).toBeLessThan(0.8);
+    expect(low.corner).toBeGreaterThan(0.95);
+    expect(low.buttons).toBeGreaterThan(0.95);
+    // Two lines of a long word's button, as in German.
+    expect(low.undo.h).toBe(40);
+    expect(low.undo.y + low.undo.h).toBeCloseTo(664 - 12 * low.k);
+    expect(phonePlaces(2, false, 320, 568).corner).toBeLessThan(0.9);
+    expect(phonePlaces(2, false, 768, 1024)).toMatchObject({ k: 1024 / 844, corner: 1024 / 844, buttons: 1024 / 844 });
+  });
+
+  it("is the same table, larger, on a larger phone; only its two corner buttons keep their size", () => {
+    const parts = ({ tiles, pockets, sum, figures, undo, startOver, newPyramid, emblem }: PhonePlaces) => [...tiles, ...pockets, sum, figures, undo, startOver, newPyramid!, emblem];
+    const small = phonePlaces(3, true, 390, 844);
+    const large = phonePlaces(3, true, 1.2 * 390, 1.2 * 844);
+    parts(large).forEach((part, nth) => {
+      const { x, y, w, h } = parts(small)[nth]!;
+      [part.x, part.y, part.w, part.h].forEach((size, side) => expect(size).toBeCloseTo(1.2 * [x, y, w, h][side]!));
+    });
+    expect([large.help.w, large.leave.w]).toEqual([44, 44]);
+  });
+
+  it("makes the words and the buttons smaller where a narrow phone has no room for them", () => {
+    const { k, corner, sum } = phonePlaces(2, false, 360, 800);
+    expect(k).toBe(360 / 390);
+    expect(corner).toBeLessThan(1);
+    expect(corner).toBeCloseTo(sum.w / 122);
+    // The three buttons fill the row, from edge to edge.
+    const { undo, newPyramid } = phonePlaces(2, true, 360, 800);
+    expect([undo.x, newPyramid!.x + newPyramid!.w]).toEqual([expect.closeTo(10 * k), expect.closeTo(360 - 10 * k)]);
+  });
+
+  it("puts the emblem behind the middle of the tiles", () => {
+    const { tiles, emblem } = phonePlaces(2, false, 390, 844);
+    expect(emblem).toMatchObject({ x: 65, w: 260, h: 260 });
+    expect(emblem.y + 130).toBeCloseTo((tiles[0]!.y + tiles[27]!.y + tiles[27]!.h) / 2);
   });
 });

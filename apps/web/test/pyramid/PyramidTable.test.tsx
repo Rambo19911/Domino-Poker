@@ -54,6 +54,7 @@ const marked = (mark: string) => [...document.querySelectorAll(`[data-${mark}] .
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("the pyramid's tiles", () => {
@@ -211,4 +212,55 @@ it("has the ways to the rules and out of the table in its corner", () => {
   render(<Table onHelp={onHelp} onLeave={onLeave} />);
   press("How to play", "Exit");
   expect([onHelp.mock.calls.length, onLeave.mock.calls.length]).toEqual([1, 1]);
+});
+
+describe("on an upright phone", () => {
+  const day: PanelContent = { kind: "day", about: "24 December", rows: [], own: null };
+  const phone = () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("portrait"), addEventListener: () => undefined, removeEventListener: () => undefined }));
+    vi.stubGlobal("visualViewport", null);
+    vi.stubGlobal("innerWidth", 390);
+    vi.stubGlobal("innerHeight", 844);
+  };
+
+  it("stands the tiles upright and leaves out what has no room: the seat, the list, the word under the pockets", () => {
+    phone();
+    render(<Table panel={day} />);
+    expect(tiles()).toHaveLength(28);
+    expect(button("2-5, 7 points").style).toMatchObject({ width: "50px", height: "100px" });
+    expect(document.querySelectorAll('.classicTile[data-mat="walnut"]')).toHaveLength(28);
+    expect(document.querySelector(".profileName, .classicPanel, .pyrPocketsName, .fixedStage")).toBeNull();
+  });
+
+  it("says which pyramid it is, its par, the parks and the time", () => {
+    phone();
+    render(<Table panel={day} clock={{ ms: 64_931_000 }} />);
+    expect(document.querySelector(".pyrTitle")!.textContent).toBe("Daily Pyramid 24 December");
+    expect([figure("par"), figure("parks"), figure("time")]).toEqual([String(par), "0", "18:02:11"]);
+    press("1-5, 6 points");
+    expect(sum().textContent).toBe("6 + 6 = 12No free 6. Park it?");
+    fireEvent.click(screen.getAllByRole("button", { name: "Empty pocket" })[0]!);
+    expect(figure("parks")).toBe("1");
+  });
+
+  it("offers a new pyramid only in practice, of the same level", () => {
+    phone();
+    const onNew = vi.fn();
+    const { rerender } = render(<Table panel={day} />);
+    expect(screen.queryByRole("button", { name: "New pyramid" })).toBeNull();
+    rerender(<Table panel={{ kind: "practice", level: "hard", onNew }} />);
+    expect(document.querySelector(".pyrTitle")!.textContent).toBe("Practice Hard");
+    expect(screen.queryByRole("button", { name: "Normal" })).toBeNull();
+    press("New pyramid");
+    expect(onNew.mock.calls).toEqual([["hard"]]);
+  });
+
+  it("has the ways to the rules and out of the table, once each", () => {
+    phone();
+    const onHelp = vi.fn();
+    const onLeave = vi.fn();
+    render(<Table onHelp={onHelp} onLeave={onLeave} />);
+    press("How to play", "Exit");
+    expect([onHelp.mock.calls.length, onLeave.mock.calls.length]).toEqual([1, 1]);
+  });
 });

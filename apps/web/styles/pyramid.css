@@ -1,6 +1,7 @@
-/* The Daily Pyramid's table on a computer, in the units of the stage every table has there
-   (1920×1080); lib/pyramid/tableLayout.ts says where its parts stand. The tiles, the side
-   panel and the player's seat are Classic's (classic-table.css). */
+/* The Daily Pyramid's table: on a computer in the units of the stage every table has there
+   (1920×1080), on an upright phone in pixels, at the end of this sheet. lib/pyramid/tableLayout.ts
+   says where its parts stand. The tiles, the side panel and the player's seat are Classic's
+   (classic-table.css). */
 
 /* ---- the tiles: the font size is a tile's short side ---- */
 
@@ -30,8 +31,11 @@ button.pyrTile {
   filter: brightness(0.6);
 }
 
-button.pyrTile:hover .classicTile {
-  border-color: var(--primary);
+/* A finger's hover would stay on the tile touched last, and look like a lit one. */
+@media (hover: hover) {
+  button.pyrTile:hover .classicTile {
+    border-color: var(--primary);
+  }
 }
 
 .pyrTile[data-alone] .classicTile {
@@ -157,8 +161,10 @@ button.pyrTile:hover .classicTile {
   cursor: pointer;
 }
 
-.pyrAct:hover:enabled {
-  background: rgb(var(--primary-rgb) / 0.14);
+@media (hover: hover) {
+  .pyrAct:hover:enabled {
+    background: rgb(var(--primary-rgb) / 0.14);
+  }
 }
 
 .pyrAct:disabled {
@@ -292,4 +298,84 @@ button.pyrTile:hover .classicTile {
 .pyrPractice .pyrAct {
   position: static;
   height: 58px;
+}
+
+/* ---- an upright phone: --tile is a tile's short side, --corner and --buttons scale the words ---- */
+
+.pyrPhone .pyrTitle {
+  position: absolute;
+  overflow: hidden;
+  color: var(--primary);
+  font-size: 17px;
+  font-weight: 300;
+  line-height: 44px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pyrPhone .pyrTitle small {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.pyrPhone .pyrFigures {
+  position: absolute;
+  grid-template-columns: 1fr;
+  align-content: start;
+  gap: 2px;
+  padding: 0;
+}
+
+.pyrPhone .pyrFigures span {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 6px;
+  font-size: calc(13px * var(--corner));
+}
+
+.pyrPhone .pyrFigures b {
+  order: 1;
+  min-width: 1.3em;
+  font-size: calc(21px * var(--corner));
+  text-align: right;
+}
+
+/* There is no room for it to grow without covering a pip: its ring says it. */
+.pyrPhone .pyrTile[data-picked] {
+  transform: none;
+}
+
+.pyrPhone .pyrPocket {
+  border-radius: calc(0.13 * var(--tile));
+}
+
+.pyrPhone .pyrSum {
+  place-content: start end;
+  justify-items: end;
+  text-align: right;
+}
+
+.pyrPhone .pyrSum b {
+  font-size: calc(21px * var(--corner));
+  white-space: nowrap;
+}
+
+/* These two are sentences: they break, or they would lie on the tiles. */
+.pyrPhone .pyrSum:is([data-kind="stuck"], [data-kind="alone"]) b {
+  font-size: calc(17px * var(--corner));
+  white-space: normal;
+}
+
+.pyrPhone .pyrSum small {
+  margin-top: 2px;
+  font-size: calc(12px * var(--corner));
+  line-height: 1.25;
+}
+
+.pyrPhone .pyrAct {
+  padding: 0 6px;
+  font-size: calc(15px * var(--buttons));
+  line-height: 1.1;
+  white-space: normal;
 }
