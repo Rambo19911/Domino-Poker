@@ -24,7 +24,7 @@ export const lv = {
   yourParks: "tavas atlikšanas",
   time: "laiks",
   practice: "Treniņš",
-  practiceAbout: "Jaunas piramīdas bez gala. Katru var atrisināt. Bez monētām, saraksta un bezmaksas grieziena.",
+  practiceAbout: "Jaunas piramīdas bez gala. Katru var atrisināt. Bez monētām, bez saraksta.",
   easy: "Viegla",
   normal: "Parasta",
   hard: "Grūta",
@@ -92,5 +92,5 @@ export const lv = {
   ruleDayList: "Dienas sarakstā augstāk ir tas, kurš kauliņus atlicis mazāk reižu. Ja diviem spēlētājiem skaits ir vienāds, priekšā ir ātrākais. Pulkstenis sāk iet, kad nospied Spēlēt, un neapstājas pat tad, ja izej.",
   ruleDayResult: "Dienā tev ir viens rezultāts. Par atrisinātu piramīdu saņem {coins} monētu, lai kurā vietā tu būtu.",
   rulePracticeTitle: "Treniņš",
-  rulePractice: "Jaunas piramīdas bez gala — ar trim, divām vai vienu kabatu. Tās ir bez maksas, nedod ne monētas, ne bezmaksas griezienu, un konts nav vajadzīgs."
+  rulePractice: "Jaunas piramīdas bez gala — ar trim, divām vai vienu kabatu. Tās ir bez maksas, nedod monētas, un konts nav vajadzīgs."
 } as const satisfies PyramidMessages;

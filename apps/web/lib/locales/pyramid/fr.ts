@@ -24,7 +24,7 @@ export const fr = {
   yourParks: "vos dépôts",
   time: "temps",
   practice: "Entraînement",
-  practiceAbout: "De nouvelles pyramides à l'infini. Toutes peuvent être résolues. Pas de pièces, pas de classement, pas de tour gratuit.",
+  practiceAbout: "De nouvelles pyramides à l'infini. Toutes peuvent être résolues. Pas de pièces, pas de classement.",
   easy: "Facile",
   normal: "Normal",
   hard: "Difficile",
@@ -90,5 +90,5 @@ export const fr = {
   ruleDayList: "Le classement du jour affiche qui a fait le moins de dépôts. En cas d'égalité, le plus rapide passe devant. Le chrono démarre quand vous appuyez sur Jouer et ne s'arrête pas, même si vous quittez.",
   ruleDayResult: "Vous avez un résultat par jour. Résoudre la pyramide rapporte {coins} pièces, quel que soit votre rang.",
   rulePracticeTitle: "Entraînement",
-  rulePractice: "De nouvelles pyramides à l'infini, avec trois, deux ou une poche. Elles sont gratuites, ne rapportent ni pièces ni tour gratuit, et vous n'avez pas besoin de compte."
+  rulePractice: "De nouvelles pyramides à l'infini, avec trois, deux ou une poche. Elles sont gratuites, ne rapportent pas de pièces, et vous n'avez pas besoin de compte."
 } as const satisfies PyramidMessages;

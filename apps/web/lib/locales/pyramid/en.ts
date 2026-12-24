@@ -23,7 +23,7 @@ export const en = {
   yourParks: "your parks",
   time: "time",
   practice: "Practice",
-  practiceAbout: "New pyramids without end. Every one can be cleared. No coins, no list, no free spin.",
+  practiceAbout: "New pyramids without end. Every one can be cleared. No coins, no list.",
   easy: "Easy",
   normal: "Normal",
   hard: "Hard",
@@ -89,5 +89,5 @@ export const en = {
   ruleDayList: "The list of the day shows who used the fewest parks. When two players used the same number, the faster one is ahead. The clock starts when you press Play and does not stop, not even when you leave.",
   ruleDayResult: "You have one result a day. Clearing the pyramid brings {coins} coins, the same for every place.",
   rulePracticeTitle: "Practice",
-  rulePractice: "There is no end of new pyramids, with three, two or one pocket. They are free, they bring no coins and no free spin, and you do not need an account."
+  rulePractice: "There is no end of new pyramids, with three, two or one pocket. They are free, they bring no coins, and you do not need an account."
 } as const;

@@ -24,7 +24,7 @@ export const sk = {
   yourParks: "vaše odloženia",
   time: "čas",
   practice: "Tréning",
-  practiceAbout: "Nové pyramídy bez konca. Každá sa dá vyriešiť. Bez mincí, bez rebríčka, bez voľného zatočenia.",
+  practiceAbout: "Nové pyramídy bez konca. Každá sa dá vyriešiť. Bez mincí, bez rebríčka.",
   easy: "Ľahká",
   normal: "Stredná",
   hard: "Ťažká",
@@ -92,5 +92,5 @@ export const sk = {
   ruleDayList: "Denný rebríček ukazuje, kto potreboval najmenej odložení. Keď majú dvaja hráči rovnaký počet, vpredu je rýchlejší. Čas sa spustí, keď stlačíte Hrať, a nezastaví sa, ani keď odídete.",
   ruleDayResult: "Denne máte jeden výsledok. Za vyriešenie pyramídy získate {coins} mincí, rovnako za každé miesto.",
   rulePracticeTitle: "Tréning",
-  rulePractice: "Nových pyramíd je nekonečne veľa — s tromi, dvoma alebo jedným vreckom. Sú zadarmo, neprinášajú mince ani voľné zatočenie a nepotrebujete účet."
+  rulePractice: "Nových pyramíd je nekonečne veľa — s tromi, dvoma alebo jedným vreckom. Sú zadarmo, neprinášajú žiadne mince a nepotrebujete účet."
 } as const satisfies PyramidMessages;

@@ -24,7 +24,7 @@ export const ro = {
   yourParks: "păstrările tale",
   time: "timp",
   practice: "Antrenament",
-  practiceAbout: "Piramide noi la nesfârșit. Fiecare poate fi rezolvată. Fără monede, fără clasament, fără rotire gratuită.",
+  practiceAbout: "Piramide noi la nesfârșit. Fiecare poate fi rezolvată. Fără monede, fără clasament.",
   easy: "Ușor",
   normal: "Normal",
   hard: "Greu",
@@ -92,5 +92,5 @@ export const ro = {
   ruleDayList: "Clasamentul zilei arată cine a făcut cele mai puține păstrări. Când doi jucători au același număr, cel mai rapid e în față. Ceasul pornește când apeși Joacă și nu se oprește, nici măcar când ieși.",
   ruleDayResult: "Ai un singur rezultat pe zi. Rezolvarea piramidei aduce {coins} de monede, la fel pentru orice loc.",
   rulePracticeTitle: "Antrenament",
-  rulePractice: "Există piramide noi la nesfârșit, cu trei, două sau un buzunar. Sunt gratuite, nu aduc monede și nici rotire gratuită, și nu ai nevoie de cont."
+  rulePractice: "Există piramide noi la nesfârșit, cu trei, două sau un buzunar. Sunt gratuite, nu aduc monede și nu ai nevoie de cont."
 } as const satisfies PyramidMessages;

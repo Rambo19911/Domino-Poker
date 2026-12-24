@@ -24,7 +24,7 @@ export const da = {
   yourParks: "dine lommetræk",
   time: "tid",
   practice: "Træning",
-  practiceAbout: "Uendeligt mange nye pyramider. Alle kan løses. Ingen mønter, ingen liste, intet gratis spin.",
+  practiceAbout: "Uendeligt mange nye pyramider. Alle kan løses. Ingen mønter, ingen liste.",
   easy: "Let",
   normal: "Normal",
   hard: "Svær",
@@ -90,5 +90,5 @@ export const da = {
   ruleDayList: "Dagens liste viser, hvem der brugte færrest lommetræk. Når to spillere har brugt lige mange, kommer den hurtigste foran. Uret starter, når du trykker på Spil, og stopper ikke, heller ikke hvis du forlader spillet.",
   ruleDayResult: "Du har ét resultat om dagen. At løse pyramiden giver {coins} mønter, uanset placering.",
   rulePracticeTitle: "Træning",
-  rulePractice: "Der er uendeligt mange nye pyramider med tre, to eller én lomme. De er gratis, de giver ingen mønter og intet gratis spin, og du behøver ikke en konto."
+  rulePractice: "Der er uendeligt mange nye pyramider med tre, to eller én lomme. De er gratis, de giver ingen mønter, og du behøver ikke en konto."
 } as const satisfies PyramidMessages;

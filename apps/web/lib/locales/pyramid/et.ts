@@ -24,7 +24,7 @@ export const et = {
   yourParks: "su kõrvalepanekud",
   time: "aeg",
   practice: "Harjutamine",
-  practiceAbout: "Lõputult uusi püramiide. Igaüks neist on lahendatav. Ilma müntide, edetabeli ja tasuta keerutuseta.",
+  practiceAbout: "Lõputult uusi püramiide. Igaüks neist on lahendatav. Ilma müntide ja edetabelita.",
   easy: "Lihtne",
   normal: "Tavaline",
   hard: "Raske",
@@ -90,5 +90,5 @@ export const et = {
   ruleDayList: "Päeva edetabel näitab, kes tegi kõige vähem kõrvalepanekuid. Kui kahel mängijal on sama arv, on eespool kiirem. Kell käivitub, kui vajutad „Mängi“, ega peatu isegi siis, kui lahkud.",
   ruleDayResult: "Sul on üks tulemus päevas. Püramiidi lahendamine annab {coins} münti, kõigile kohtadele ühepalju.",
   rulePracticeTitle: "Harjutamine",
-  rulePractice: "Uusi püramiide on lõputult — kolme, kahe või ühe taskuga. Need on tasuta, ei anna münte ega tasuta keerutust ja kontot pole vaja."
+  rulePractice: "Uusi püramiide on lõputult — kolme, kahe või ühe taskuga. Need on tasuta, ei anna münte ja kontot pole vaja."
 } as const satisfies PyramidMessages;

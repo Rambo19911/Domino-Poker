@@ -24,7 +24,7 @@ export const fi = {
   yourParks: "omat taskusiirrot",
   time: "aika",
   practice: "Harjoittelu",
-  practiceAbout: "Loputtomasti uusia pyramideja. Jokaisen voi ratkaista. Ei kolikoita, ei listaa, ei ilmaispyöräytystä.",
+  practiceAbout: "Loputtomasti uusia pyramideja. Jokaisen voi ratkaista. Ei kolikoita, ei listaa.",
   easy: "Helppo",
   normal: "Normaali",
   hard: "Vaikea",
@@ -90,5 +90,5 @@ export const fi = {
   ruleDayList: "Päivän listalta näet, kuka selvisi vähimmillä taskusiirroilla. Jos kahdella pelaajalla on sama määrä, nopeampi on edellä. Kello käynnistyy, kun painat Pelaa, eikä pysähdy edes poistuessasi.",
   ruleDayResult: "Saat yhden tuloksen päivässä. Pyramidin ratkaiseminen tuo {coins} kolikkoa sijoituksesta riippumatta.",
   rulePracticeTitle: "Harjoittelu",
-  rulePractice: "Uusia pyramideja on loputtomasti kolmella, kahdella tai yhdellä taskulla. Ne ovat ilmaisia, eivät tuo kolikoita eivätkä ilmaispyöräytystä, etkä tarvitse tiliä."
+  rulePractice: "Uusia pyramideja on loputtomasti kolmella, kahdella tai yhdellä taskulla. Ne ovat ilmaisia, eivät tuo kolikoita, etkä tarvitse tiliä."
 } as const satisfies PyramidMessages;

@@ -24,7 +24,7 @@ export const hu = {
   yourParks: "félretevéseid",
   time: "idő",
   practice: "Gyakorlás",
-  practiceAbout: "Végtelen sok új piramis. Mindegyik megoldható. Nincs érme, nincs lista, nincs ingyenes pörgetés.",
+  practiceAbout: "Végtelen sok új piramis. Mindegyik megoldható. Nincs érme, nincs lista.",
   easy: "Könnyű",
   normal: "Normál",
   hard: "Nehéz",
@@ -90,5 +90,5 @@ export const hu = {
   ruleDayList: "A napi lista azt mutatja, ki oldotta meg a legkevesebb félretevéssel. Egyenlő számú félretevésnél a gyorsabb áll elöl. Az óra a Játék megnyomásakor indul, és nem áll meg — akkor sem, ha kilépsz.",
   ruleDayResult: "Naponta egy eredményed lehet. A piramis megoldása {coins} érmét ér, helyezéstől függetlenül.",
   rulePracticeTitle: "Gyakorlás",
-  rulePractice: "Végtelen sok új piramis vár, három, két vagy egy zsebbel. Ingyenesek, nem jár értük érme és ingyenes pörgetés sem, és fiók sem kell hozzájuk."
+  rulePractice: "Végtelen sok új piramis vár, három, két vagy egy zsebbel. Ingyenesek, nem jár értük érme, és fiók sem kell hozzájuk."
 } as const satisfies PyramidMessages;

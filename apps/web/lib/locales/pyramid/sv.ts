@@ -24,7 +24,7 @@ export const sv = {
   yourParks: "dina fickdrag",
   time: "tid",
   practice: "Övning",
-  practiceAbout: "Nya pyramider utan slut. Alla går att lösa. Inga mynt, ingen lista, inget gratissnurr.",
+  practiceAbout: "Nya pyramider utan slut. Alla går att lösa. Inga mynt, ingen lista.",
   easy: "Lätt",
   normal: "Normal",
   hard: "Svår",
@@ -90,5 +90,5 @@ export const sv = {
   ruleDayList: "Dagens lista visar vem som gjorde färst fickdrag. När två spelare har lika många ligger den snabbare före. Klockan startar när du trycker på Spela och stannar inte, inte ens när du lämnar spelet.",
   ruleDayResult: "Du har ett resultat per dag. Att lösa pyramiden ger {coins} mynt, lika mycket oavsett placering.",
   rulePracticeTitle: "Övning",
-  rulePractice: "Det finns oändligt med nya pyramider, med tre, två eller en ficka. De är gratis, ger inga mynt och inget gratissnurr, och du behöver inget konto."
+  rulePractice: "Det finns oändligt med nya pyramider, med tre, två eller en ficka. De är gratis, de ger inga mynt och du behöver inget konto."
 } as const satisfies PyramidMessages;

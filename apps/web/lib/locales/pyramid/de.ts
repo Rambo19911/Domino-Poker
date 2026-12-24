@@ -24,7 +24,7 @@ export const de = {
   yourParks: "deine Ablagen",
   time: "Zeit",
   practice: "Üben",
-  practiceAbout: "Immer wieder neue Pyramiden. Jede ist lösbar. Keine Münzen, keine Bestenliste, kein Freidreh.",
+  practiceAbout: "Immer wieder neue Pyramiden. Jede ist lösbar. Keine Münzen, keine Bestenliste.",
   easy: "Leicht",
   normal: "Normal",
   hard: "Schwer",
@@ -90,5 +90,5 @@ export const de = {
   ruleDayList: "Die Tagesbestenliste zeigt, wer die wenigsten Ablagen gebraucht hat. Bei gleicher Zahl liegt vorn, wer schneller war. Die Uhr startet, wenn du auf Spielen drückst, und hält nicht an – auch nicht, wenn du das Spiel verlässt.",
   ruleDayResult: "Du hast ein Ergebnis pro Tag. Das Lösen der Pyramide bringt {coins} Münzen – für jeden Platz gleich viel.",
   rulePracticeTitle: "Üben",
-  rulePractice: "Es gibt unendlich viele neue Pyramiden mit drei, zwei oder einem Fach. Sie sind kostenlos, bringen keine Münzen und keinen Freidreh, und du brauchst kein Konto."
+  rulePractice: "Es gibt unendlich viele neue Pyramiden mit drei, zwei oder einem Fach. Sie sind kostenlos, bringen keine Münzen, und du brauchst kein Konto."
 } as const satisfies PyramidMessages;

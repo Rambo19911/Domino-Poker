@@ -24,7 +24,7 @@ export const pl = {
   yourParks: "Twoje odłożenia",
   time: "czas",
   practice: "Trening",
-  practiceAbout: "Nowe piramidy bez końca. Każdą da się rozwiązać. Bez monet, bez listy, bez darmowego zakręcenia.",
+  practiceAbout: "Nowe piramidy bez końca. Każdą da się rozwiązać. Bez monet, bez listy.",
   easy: "Łatwy",
   normal: "Średni",
   hard: "Trudny",
@@ -94,5 +94,5 @@ export const pl = {
   ruleDayList: "Lista dnia pokazuje, kto miał najmniej odłożeń. Gdy dwóch graczy ma tyle samo odłożeń, wyżej jest szybszy. Zegar rusza po naciśnięciu Graj i nie zatrzymuje się, nawet gdy wyjdziesz.",
   ruleDayResult: "Masz jeden wynik dziennie. Rozwiązanie piramidy daje {coins} monet — tyle samo za każde miejsce.",
   rulePracticeTitle: "Trening",
-  rulePractice: "Nowe piramidy bez końca — z trzema, dwiema lub jedną kieszenią. Są darmowe, nie dają monet ani darmowego zakręcenia i nie wymagają konta."
+  rulePractice: "Nowe piramidy bez końca — z trzema, dwiema lub jedną kieszenią. Są darmowe, nie dają monet i nie wymagają konta."
 } as const satisfies PyramidMessages;

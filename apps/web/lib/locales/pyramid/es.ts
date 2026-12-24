@@ -24,7 +24,7 @@ export const es = {
   yourParks: "tus reservas",
   time: "tiempo",
   practice: "Práctica",
-  practiceAbout: "Pirámides nuevas sin fin. Todas se pueden resolver. Sin monedas, sin lista, sin giro gratis.",
+  practiceAbout: "Pirámides nuevas sin fin. Todas se pueden resolver. Sin monedas, sin lista.",
   easy: "Fácil",
   normal: "Normal",
   hard: "Difícil",
@@ -90,5 +90,5 @@ export const es = {
   ruleDayList: "La lista del día muestra quién usó menos reservas. Si dos jugadores usaron la misma cantidad, queda delante el más rápido. El reloj empieza a correr al pulsar Jugar y no se detiene, ni siquiera cuando sales.",
   ruleDayResult: "Tienes un resultado al día. Resolver la pirámide da {coins} monedas, lo mismo para cualquier puesto.",
   rulePracticeTitle: "Práctica",
-  rulePractice: "Hay pirámides nuevas sin fin, con tres, dos o un hueco. Son gratuitas, no dan monedas ni giro gratis, y no necesitas cuenta."
+  rulePractice: "Hay pirámides nuevas sin fin, con tres, dos o un hueco. Son gratuitas, no dan monedas y no necesitas cuenta."
 } as const satisfies PyramidMessages;

@@ -24,7 +24,7 @@ export const lt = {
   yourParks: "jūsų atidėjimai",
   time: "laikas",
   practice: "Treniruotė",
-  practiceAbout: "Neribotai naujų piramidžių. Kiekvieną galima išspręsti. Be monetų, be sąrašo, be nemokamo sukimo.",
+  practiceAbout: "Neribotai naujų piramidžių. Kiekvieną galima išspręsti. Be monetų, be sąrašo.",
   easy: "Lengvas",
   normal: "Vidutinis",
   hard: "Sunkus",
@@ -92,5 +92,5 @@ export const lt = {
   ruleDayList: "Dienos sąrašas rodo, kas išsivertė su mažiausiai atidėjimų. Kai du žaidėjai turi tiek pat, aukščiau yra greitesnis. Laikmatis įsijungia paspaudus „Žaisti“ ir nesustoja, net jei išeinate.",
   ruleDayResult: "Per dieną turite vieną rezultatą. Išsprendus piramidę skiriama {coins} monetų – tiek pat už bet kurią vietą.",
   rulePracticeTitle: "Treniruotė",
-  rulePractice: "Naujų piramidžių yra be galo daug – su trimis, dviem arba viena kišene. Jos nemokamos, nesuteikia nei monetų, nei nemokamo sukimo, ir jums nereikia paskyros."
+  rulePractice: "Naujų piramidžių yra be galo daug – su trimis, dviem arba viena kišene. Jos nemokamos, už jas neskiriama monetų, ir jums nereikia paskyros."
 } as const satisfies PyramidMessages;

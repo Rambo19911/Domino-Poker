@@ -24,7 +24,7 @@ export const it = {
   yourParks: "i tuoi appoggi",
   time: "tempo",
   practice: "Pratica",
-  practiceAbout: "Nuove piramidi senza fine. Tutte si possono risolvere. Niente monete, niente classifica, niente giro gratis.",
+  practiceAbout: "Nuove piramidi senza fine. Tutte si possono risolvere. Niente monete, niente classifica.",
   easy: "Facile",
   normal: "Normale",
   hard: "Difficile",
@@ -90,5 +90,5 @@ export const it = {
   ruleDayList: "La classifica del giorno mostra chi ha fatto meno appoggi. Se due giocatori hanno fatto lo stesso numero di appoggi, è davanti il più veloce. Il cronometro parte quando premi Gioca e non si ferma, nemmeno se esci.",
   ruleDayResult: "Hai un risultato al giorno. Risolvere la piramide dà {coins} monete, qualunque sia la tua posizione.",
   rulePracticeTitle: "Pratica",
-  rulePractice: "Nuove piramidi senza fine, con tre, due o una tasca. Sono gratis, non danno monete né un giro gratis e non serve un account."
+  rulePractice: "Nuove piramidi senza fine, con tre, due o una tasca. Sono gratis, non danno monete e non serve un account."
 } as const satisfies PyramidMessages;
