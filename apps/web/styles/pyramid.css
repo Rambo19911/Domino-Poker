@@ -1,0 +1,295 @@
+/* The Daily Pyramid's table on a computer, in the units of the stage every table has there
+   (1920×1080); lib/pyramid/tableLayout.ts says where its parts stand. The tiles, the side
+   panel and the player's seat are Classic's (classic-table.css). */
+
+/* ---- the tiles: the font size is a tile's short side ---- */
+
+.pyrTile {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 0.13em;
+  background: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button.pyrTile {
+  cursor: pointer;
+}
+
+/* A tile that lies on others throws its shadow up on them: that says which must go first. */
+.pyrTile .classicTile {
+  box-shadow:
+    0 -0.035em 0.09em rgb(var(--shadow-rgb) / 0.75),
+    0 0.05em 0.13em rgb(var(--shadow-rgb) / 0.45);
+}
+
+/* Covered: the same for every material. The pips still stand 5:1 against the face. */
+.pyrTile[data-at="covered"] .classicTile {
+  filter: brightness(0.6);
+}
+
+button.pyrTile:hover .classicTile {
+  border-color: var(--primary);
+}
+
+.pyrTile[data-alone] .classicTile {
+  border-color: var(--coin);
+  box-shadow:
+    0 0 0 0.02em var(--coin),
+    0 0 0.2em 0.03em rgb(var(--coin-rgb) / 0.6);
+}
+
+.pyrTile[data-lit] .classicTile {
+  border-color: var(--primary);
+  box-shadow:
+    0 0 0 0.03em var(--primary),
+    0 0 0.28em 0.05em rgb(var(--primary-rgb) / 0.75);
+}
+
+.pyrTile[data-picked] {
+  z-index: 1;
+  transform: scale(1.05);
+}
+
+.pyrTile[data-picked] .classicTile {
+  border-color: var(--primary);
+  box-shadow:
+    0 0 0 0.05em var(--primary),
+    0 0.08em 0.22em rgb(var(--shadow-rgb) / 0.7);
+}
+
+.pyrTile[data-blocks] .classicTile {
+  border-color: var(--cup-live);
+  box-shadow:
+    0 0 0 0.035em var(--cup-live),
+    0 0 0.24em 0.04em rgb(var(--cup-live-rgb) / 0.7);
+  filter: none;
+}
+
+.pyrTile:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+
+/* ---- the pockets ---- */
+
+.pyrPocket {
+  position: absolute;
+  padding: 0;
+  border: 2px dashed rgb(var(--text-primary-rgb) / 0.32);
+  border-radius: 12.5px;
+  background: rgb(var(--shadow-rgb) / 0.22);
+}
+
+.pyrPocket:enabled {
+  cursor: pointer;
+}
+
+.pyrPocket[data-ready] {
+  border-color: var(--primary);
+  background: rgb(var(--primary-rgb) / 0.14);
+  box-shadow: 0 0 20px rgb(var(--primary-rgb) / 0.4);
+}
+
+.pyrPocketsName {
+  position: absolute;
+  color: var(--text-secondary);
+  font-size: 17px;
+  text-align: center;
+}
+
+/* ---- the sum: what the picked tile needs ---- */
+
+.pyrSum {
+  position: absolute;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+}
+
+.pyrSum b {
+  font-size: 46px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.pyrSum i {
+  color: var(--primary);
+  font-style: normal;
+}
+
+.pyrSum[data-kind="none"] i {
+  color: var(--text-secondary);
+}
+
+.pyrSum small {
+  margin-top: 6px;
+  color: var(--text-secondary);
+  font-size: 17px;
+}
+
+.pyrSum[data-kind="idle"] small {
+  margin: 0;
+  font-size: 19px;
+}
+
+.pyrSum[data-kind="stuck"] b {
+  color: var(--primary);
+  font-size: 34px;
+  font-weight: 300;
+}
+
+/* ---- the buttons ---- */
+
+.pyrAct {
+  position: absolute;
+  padding: 0;
+  border: 2px solid rgb(var(--primary-rgb) / 0.8);
+  border-radius: 999px;
+  background: rgb(var(--overlay-rgb) / 0.9);
+  color: var(--primary);
+  font-size: 20px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pyrAct:hover:enabled {
+  background: rgb(var(--primary-rgb) / 0.14);
+}
+
+.pyrAct:disabled {
+  border-color: rgb(var(--text-primary-rgb) / 0.2);
+  color: var(--text-secondary);
+  cursor: default;
+}
+
+/* The way out of a dead end. */
+.pyrAct[data-now] {
+  background: rgb(var(--wheel-arc-top-rgb));
+  box-shadow: 0 0 22px rgb(var(--primary-rgb) / 0.5);
+}
+
+/* Beside the way out, where the other tables have it third from the corner. */
+.pyrHelp {
+  right: calc(var(--corner-inset) + 48px + var(--corner-gap));
+}
+
+/* A phone held sideways: the rules are read in the layer or upright. */
+@media (max-height: 480px) {
+  .pyrHelp {
+    display: none;
+  }
+}
+
+.pyrEmblem {
+  position: absolute;
+  opacity: 0.13;
+  pointer-events: none;
+}
+
+.pyrEmblem[data-shown] {
+  opacity: 1;
+}
+
+/* ---- in the side panel ---- */
+
+.pyrFigures {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 0.75em 0 0.5em;
+}
+
+.pyrFigures span {
+  display: grid;
+  color: var(--text-secondary);
+  font-size: 0.85em;
+}
+
+.pyrFigures b {
+  color: var(--text-primary);
+  font-size: 2.1em;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.pyrFigures span:first-child b {
+  color: var(--primary);
+}
+
+.pyrList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The last column has room for a time of many hours: 18:03:20. */
+.pyrList li {
+  display: grid;
+  grid-template-columns: 1.7em 28px minmax(0, 1fr) 3.2em 4.7em;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border-bottom: 1px solid rgb(var(--border-rgb) / 0.4);
+}
+
+.pyrList li > :is(:first-child, :last-child) {
+  color: var(--text-secondary);
+}
+
+.pyrList li > :nth-child(n + 4) {
+  text-align: right;
+}
+
+/* Its ground reaches as far out as the marked round's row in Classic's panel. */
+.pyrList li.me {
+  margin: 0 -0.5em;
+  padding: 0 0.5em;
+  border-radius: 6px;
+  background: rgb(var(--primary-rgb) / 0.14);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* Over the last two columns; a long word reaches to the left, where nothing is. */
+.pyrListHead {
+  display: grid;
+  grid-template-columns: 1fr 4.7em;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  border-bottom: 1px solid rgb(var(--border-rgb) / 0.4);
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+.pyrListHead span {
+  font-size: 14px;
+}
+
+.pyrEmpty {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.pyrPractice {
+  display: grid;
+  gap: 14px;
+  padding-top: 0.6em;
+}
+
+.pyrPractice .classicChoice button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 58px;
+  padding: 0;
+  font-size: 18px;
+}
+
+.pyrPractice .pyrAct {
+  position: static;
+  height: 58px;
+}

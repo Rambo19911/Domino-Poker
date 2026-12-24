@@ -47,6 +47,8 @@
 @import "../styles/classic-lobby.css";
 /* The Boss Arena: its branch in the lobby, and its layer, which is the cup's. */
 @import "../styles/boss.css";
+/* The Daily Pyramid's table; its tiles, panel and seat are Classic's. */
+@import "../styles/pyramid.css";
 /* The server's update: a bar over every screen. */
 @import "../styles/update-bar.css";
 /* What each update brought: the lobby's button with its dot, and the dialog. */
