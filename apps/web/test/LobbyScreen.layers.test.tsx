@@ -754,4 +754,15 @@ describe("the Daily Pyramid's branch and layer", () => {
     backTo("/#daily-pyramid");
     expect(shownLayers()).toEqual(["pyramid"]);
   });
+
+  it("is not the only one that gives way to it: the arena does too, and has the focus when it is there again", () => {
+    const view = render(<Lobby cup={{}} />);
+    click(document.querySelector<HTMLButtonElement>(".bossBranch")!);
+    const arena = shownLayers();
+    view.rerender(<Lobby cup={{}} afterCupTable />);
+    expect(shownLayers()).toEqual(["cup"]);
+    backTo("/#boss-arena");
+    expect(shownLayers()).toEqual(arena);
+    expect(document.activeElement).not.toBe(document.body);
+  });
 });

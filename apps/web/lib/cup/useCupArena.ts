@@ -36,7 +36,8 @@ export function useCupArena(): CupArenaState {
 
   const enter = useCallback((): void => {
     enterArena(window.history, window.location);
-    setOpen(true);
+    // An entry a page adds is announced to nobody: a layer that was open here has to hear that it is not.
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
   }, []);
 
   const leave = useCallback((): void => {

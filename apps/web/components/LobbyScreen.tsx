@@ -212,8 +212,7 @@ export function LobbyScreen({
     if (isAuthed) void weekly.refresh();
     bossLayer.enter();
   };
-  // The cup opens by itself after a table, which the pyramid does not hear of: it would lie over the cup.
-  const pyramidOpen = (pyramid?.open ?? false) && !cupLayer.open;
+  const pyramidOpen = pyramid?.open ?? false;
   const pyramidLayer = useWheelLayer(pyramidOpen, () => pyramid?.onOpen(), PYRAMID_BRANCH, audio);
   // A layer lies over the lobby: nothing behind it can be reached.
   const layerOpen = cupLayer.open || bossArena.open || pyramidOpen;

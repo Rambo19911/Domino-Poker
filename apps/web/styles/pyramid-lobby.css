@@ -334,8 +334,15 @@
   cursor: pointer;
 }
 
-.pyrLevel:enabled:is(:hover, :focus-visible) {
+.pyrLevel:enabled:focus-visible {
   background: rgb(var(--primary-rgb) / 0.1);
+}
+
+/* A finger's hover would stay on the level touched last. */
+@media (hover: hover) {
+  .pyrLevel:enabled:hover {
+    background: rgb(var(--primary-rgb) / 0.1);
+  }
 }
 
 .pyrLevel:focus-visible {
