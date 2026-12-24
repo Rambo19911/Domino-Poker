@@ -88,7 +88,7 @@ export const fi = {
   ruleDayTitle: "Päivän pyramidi",
   ruleDaySame: "Kaikki saavat saman pyramidin joka päivä. Uusi pyramidi tulee keskiyöllä UTC-aikaa.",
   ruleDayList: "Päivän listalta näet, kuka selvisi vähimmillä taskusiirroilla. Jos kahdella pelaajalla on sama määrä, nopeampi on edellä. Kello käynnistyy, kun painat Pelaa, eikä pysähdy edes poistuessasi.",
-  ruleDayResult: "Saat yhden tuloksen päivässä. Pyramidin ratkaiseminen tuo {coins} kolikkoa sijoituksesta riippumatta.",
+  ruleDayResult: "Kun sinulla on tili, saat yhden tuloksen päivässä, paikan listalla ja pyramidin ratkaisemisesta {coins} kolikkoa sijoituksesta riippumatta.",
   rulePracticeTitle: "Harjoittelu",
   rulePractice: "Uusia pyramideja on loputtomasti kolmella, kahdella tai yhdellä taskulla. Ne ovat ilmaisia, eivät tuo kolikoita, etkä tarvitse tiliä."
 } as const satisfies PyramidMessages;

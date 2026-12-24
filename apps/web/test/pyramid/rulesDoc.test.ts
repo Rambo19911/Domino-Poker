@@ -47,7 +47,7 @@ describe("the Daily Pyramid's rules", () => {
     expect(text).toContain("All 28 tiles lie face up in a pyramid of 7 rows.");
     expect(text).toContain("Take two free tiles that make 12 together");
     expect(text).toContain("Pockets in the daily pyramid: 2.");
-    expect(text).toContain("Clearing the pyramid brings 1,000 coins");
+    expect(text).toContain("With an account you have one result a day, a place on the list and 1,000 coins for clearing the pyramid");
   });
 
   it("take those numbers from the game: other numbers, other words", () => {

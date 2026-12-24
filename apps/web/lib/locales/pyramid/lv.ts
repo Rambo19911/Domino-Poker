@@ -90,7 +90,7 @@ export const lv = {
   ruleDayTitle: "Dienas piramīda",
   ruleDaySame: "Katru dienu visi saņem vienu un to pašu piramīdu. Jauna parādās pusnaktī pēc UTC.",
   ruleDayList: "Dienas sarakstā augstāk ir tas, kurš kauliņus atlicis mazāk reižu. Ja diviem spēlētājiem skaits ir vienāds, priekšā ir ātrākais. Pulkstenis sāk iet, kad nospied Spēlēt, un neapstājas pat tad, ja izej.",
-  ruleDayResult: "Dienā tev ir viens rezultāts. Par atrisinātu piramīdu saņem {coins} monētu, lai kurā vietā tu būtu.",
+  ruleDayResult: "Ar kontu tev ir viens rezultāts dienā, vieta sarakstā un {coins} monētu par piramīdas atrisināšanu, lai kurā vietā tu būtu.",
   rulePracticeTitle: "Treniņš",
   rulePractice: "Jaunas piramīdas bez gala — ar trim, divām vai vienu kabatu. Tās ir bez maksas, nedod monētas, un konts nav vajadzīgs."
 } as const satisfies PyramidMessages;

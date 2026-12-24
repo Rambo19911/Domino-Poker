@@ -87,7 +87,7 @@ export const en = {
   ruleDayTitle: "The daily pyramid",
   ruleDaySame: "Everyone gets the same pyramid each day. A new one comes at midnight UTC.",
   ruleDayList: "The list of the day shows who used the fewest parks. When two players used the same number, the faster one is ahead. The clock starts when you press Play and does not stop, not even when you leave.",
-  ruleDayResult: "You have one result a day. Clearing the pyramid brings {coins} coins, the same for every place.",
+  ruleDayResult: "With an account you have one result a day, a place on the list and {coins} coins for clearing the pyramid, the same for every place.",
   rulePracticeTitle: "Practice",
   rulePractice: "There is no end of new pyramids, with three, two or one pocket. They are free, they bring no coins, and you do not need an account."
 } as const;

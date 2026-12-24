@@ -88,7 +88,7 @@ export const fr = {
   ruleDayTitle: "La pyramide du jour",
   ruleDaySame: "Tout le monde reçoit la même pyramide chaque jour. Une nouvelle pyramide arrive à minuit UTC.",
   ruleDayList: "Le classement du jour affiche qui a fait le moins de dépôts. En cas d'égalité, le plus rapide passe devant. Le chrono démarre quand vous appuyez sur Jouer et ne s'arrête pas, même si vous quittez.",
-  ruleDayResult: "Vous avez un résultat par jour. Résoudre la pyramide rapporte {coins} pièces, quel que soit votre rang.",
+  ruleDayResult: "Avec un compte, vous avez un résultat par jour, une place au classement et {coins} pièces si vous résolvez la pyramide, quel que soit votre rang.",
   rulePracticeTitle: "Entraînement",
   rulePractice: "De nouvelles pyramides à l'infini, avec trois, deux ou une poche. Elles sont gratuites, ne rapportent pas de pièces, et vous n'avez pas besoin de compte."
 } as const satisfies PyramidMessages;

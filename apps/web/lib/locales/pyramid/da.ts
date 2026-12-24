@@ -88,7 +88,7 @@ export const da = {
   ruleDayTitle: "Dagens pyramide",
   ruleDaySame: "Alle får den samme pyramide hver dag. Der kommer en ny ved midnat UTC.",
   ruleDayList: "Dagens liste viser, hvem der brugte færrest lommetræk. Når to spillere har brugt lige mange, kommer den hurtigste foran. Uret starter, når du trykker på Spil, og stopper ikke, heller ikke hvis du forlader spillet.",
-  ruleDayResult: "Du har ét resultat om dagen. At løse pyramiden giver {coins} mønter, uanset placering.",
+  ruleDayResult: "Med en konto får du ét resultat om dagen, en plads på listen og {coins} mønter for at løse pyramiden, uanset placering.",
   rulePracticeTitle: "Træning",
   rulePractice: "Der er uendeligt mange nye pyramider med tre, to eller én lomme. De er gratis, de giver ingen mønter, og du behøver ikke en konto."
 } as const satisfies PyramidMessages;

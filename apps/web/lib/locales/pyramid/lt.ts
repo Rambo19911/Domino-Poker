@@ -90,7 +90,7 @@ export const lt = {
   ruleDayTitle: "Dienos piramidė",
   ruleDaySame: "Kiekvieną dieną visi gauna tą pačią piramidę. Nauja pasirodo vidurnaktį UTC laiku.",
   ruleDayList: "Dienos sąrašas rodo, kas išsivertė su mažiausiai atidėjimų. Kai du žaidėjai turi tiek pat, aukščiau yra greitesnis. Laikmatis įsijungia paspaudus „Žaisti“ ir nesustoja, net jei išeinate.",
-  ruleDayResult: "Per dieną turite vieną rezultatą. Išsprendus piramidę skiriama {coins} monetų – tiek pat už bet kurią vietą.",
+  ruleDayResult: "Su paskyra turite vieną rezultatą per dieną ir vietą sąraše, o išsprendę piramidę gaunate {coins} monetų – tiek pat už bet kurią vietą.",
   rulePracticeTitle: "Treniruotė",
   rulePractice: "Naujų piramidžių yra be galo daug – su trimis, dviem arba viena kišene. Jos nemokamos, už jas neskiriama monetų, ir jums nereikia paskyros."
 } as const satisfies PyramidMessages;

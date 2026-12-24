@@ -90,7 +90,7 @@ export const sk = {
   ruleDayTitle: "Denná pyramída",
   ruleDaySame: "Všetci dostanú každý deň rovnakú pyramídu. Nová prichádza o polnoci UTC.",
   ruleDayList: "Denný rebríček ukazuje, kto potreboval najmenej odložení. Keď majú dvaja hráči rovnaký počet, vpredu je rýchlejší. Čas sa spustí, keď stlačíte Hrať, a nezastaví sa, ani keď odídete.",
-  ruleDayResult: "Denne máte jeden výsledok. Za vyriešenie pyramídy získate {coins} mincí, rovnako za každé miesto.",
+  ruleDayResult: "S účtom máte jeden výsledok denne, miesto v rebríčku a {coins} mincí za vyriešenie pyramídy, rovnako za každé miesto.",
   rulePracticeTitle: "Tréning",
   rulePractice: "Nových pyramíd je nekonečne veľa — s tromi, dvoma alebo jedným vreckom. Sú zadarmo, neprinášajú žiadne mince a nepotrebujete účet."
 } as const satisfies PyramidMessages;

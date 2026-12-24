@@ -90,7 +90,7 @@ export const ro = {
   ruleDayTitle: "Piramida zilnică",
   ruleDaySame: "Toți primesc aceeași piramidă în fiecare zi. Una nouă apare la miezul nopții UTC.",
   ruleDayList: "Clasamentul zilei arată cine a făcut cele mai puține păstrări. Când doi jucători au același număr, cel mai rapid e în față. Ceasul pornește când apeși Joacă și nu se oprește, nici măcar când ieși.",
-  ruleDayResult: "Ai un singur rezultat pe zi. Rezolvarea piramidei aduce {coins} de monede, la fel pentru orice loc.",
+  ruleDayResult: "Cu un cont ai un singur rezultat pe zi, un loc în clasament și {coins} de monede pentru rezolvarea piramidei, la fel pentru orice loc.",
   rulePracticeTitle: "Antrenament",
   rulePractice: "Există piramide noi la nesfârșit, cu trei, două sau un buzunar. Sunt gratuite, nu aduc monede și nu ai nevoie de cont."
 } as const satisfies PyramidMessages;

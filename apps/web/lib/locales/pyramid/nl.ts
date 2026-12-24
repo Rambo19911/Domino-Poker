@@ -88,7 +88,7 @@ export const nl = {
   ruleDayTitle: "De dagelijkse piramide",
   ruleDaySame: "Iedereen krijgt elke dag dezelfde piramide. Om middernacht UTC komt er een nieuwe.",
   ruleDayList: "De lijst van vandaag laat zien wie het minst vaak een steen opzijlegde. Bij gelijk aantal staat de snelste hoger. De klok start zodra je op Spelen drukt en stopt niet, ook niet als je weggaat.",
-  ruleDayResult: "Je hebt één resultaat per dag. De piramide oplossen levert {coins} munten op, voor elke plek hetzelfde.",
+  ruleDayResult: "Met een account krijg je één resultaat per dag, een plek op de lijst en {coins} munten voor het oplossen van de piramide, voor elke plek hetzelfde.",
   rulePracticeTitle: "Oefenen",
   rulePractice: "Er komen eindeloos nieuwe piramides, met drie, twee of één vakje. Ze zijn gratis, leveren geen munten op, en je hebt geen account nodig."
 } as const satisfies PyramidMessages;

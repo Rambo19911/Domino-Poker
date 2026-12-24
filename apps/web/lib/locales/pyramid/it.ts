@@ -88,7 +88,7 @@ export const it = {
   ruleDayTitle: "La piramide del giorno",
   ruleDaySame: "Tutti ricevono la stessa piramide ogni giorno. Ne arriva una nuova a mezzanotte UTC.",
   ruleDayList: "La classifica del giorno mostra chi ha fatto meno appoggi. Se due giocatori hanno fatto lo stesso numero di appoggi, è davanti il più veloce. Il cronometro parte quando premi Gioca e non si ferma, nemmeno se esci.",
-  ruleDayResult: "Hai un risultato al giorno. Risolvere la piramide dà {coins} monete, qualunque sia la tua posizione.",
+  ruleDayResult: "Con un account hai un risultato al giorno, un posto in classifica e {coins} monete se risolvi la piramide, qualunque sia la tua posizione.",
   rulePracticeTitle: "Pratica",
   rulePractice: "Nuove piramidi senza fine, con tre, due o una tasca. Sono gratis, non danno monete e non serve un account."
 } as const satisfies PyramidMessages;

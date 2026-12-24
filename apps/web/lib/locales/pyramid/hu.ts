@@ -88,7 +88,7 @@ export const hu = {
   ruleDayTitle: "A napi piramis",
   ruleDaySame: "Mindenki ugyanazt a piramist kapja minden nap. Új piramis UTC szerint éjfélkor érkezik.",
   ruleDayList: "A napi lista azt mutatja, ki oldotta meg a legkevesebb félretevéssel. Egyenlő számú félretevésnél a gyorsabb áll elöl. Az óra a Játék megnyomásakor indul, és nem áll meg — akkor sem, ha kilépsz.",
-  ruleDayResult: "Naponta egy eredményed lehet. A piramis megoldása {coins} érmét ér, helyezéstől függetlenül.",
+  ruleDayResult: "Fiókkal naponta egy eredményed lehet, felkerülsz a listára, és a piramis megoldásáért {coins} érmét kapsz, helyezéstől függetlenül.",
   rulePracticeTitle: "Gyakorlás",
   rulePractice: "Végtelen sok új piramis vár, három, két vagy egy zsebbel. Ingyenesek, nem jár értük érme, és fiók sem kell hozzájuk."
 } as const satisfies PyramidMessages;

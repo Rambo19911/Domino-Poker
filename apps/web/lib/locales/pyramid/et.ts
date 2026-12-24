@@ -88,7 +88,7 @@ export const et = {
   ruleDayTitle: "Päevapüramiid",
   ruleDaySame: "Kõik saavad iga päev sama püramiidi. Uus tuleb keskööl (UTC).",
   ruleDayList: "Päeva edetabel näitab, kes tegi kõige vähem kõrvalepanekuid. Kui kahel mängijal on sama arv, on eespool kiirem. Kell käivitub, kui vajutad „Mängi“, ega peatu isegi siis, kui lahkud.",
-  ruleDayResult: "Sul on üks tulemus päevas. Püramiidi lahendamine annab {coins} münti, kõigile kohtadele ühepalju.",
+  ruleDayResult: "Kontoga on sul üks tulemus päevas ja koht edetabelis ning püramiidi lahendamise eest saad {coins} münti, kõigile kohtadele ühepalju.",
   rulePracticeTitle: "Harjutamine",
   rulePractice: "Uusi püramiide on lõputult — kolme, kahe või ühe taskuga. Need on tasuta, ei anna münte ja kontot pole vaja."
 } as const satisfies PyramidMessages;
