@@ -27,3 +27,14 @@ export const CLASSIC_CONFIG = Object.freeze({
   /** J17: bankas daļas procentos divām labākajām tiesīgajām vietām (07. daļa, "Izmaksa"). */
   potSharePercent: Object.freeze({ first: 70, second: 30 } as const)
 } as const);
+
+/** All Fives: its own default target; the hand, the target's range and the times are Classic's. */
+export const FIVES_CONFIG = Object.freeze({
+  handSize: CLASSIC_CONFIG.handSize,
+  target: Object.freeze({ ...CLASSIC_CONFIG.target, default: 150 } as const),
+  turnMs: CLASSIC_CONFIG.turnMs,
+  countdownMs: CLASSIC_CONFIG.countdownMs,
+  rematchCountdownMs: CLASSIC_CONFIG.rematchCountdownMs,
+  passPauseMs: CLASSIC_CONFIG.passPauseMs,
+  roundPauseMs: CLASSIC_CONFIG.roundPauseMs
+} as const);

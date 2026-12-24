@@ -1,0 +1,52 @@
+{
+  "about": "All Fives golden cases for the rules R1-R17 of ../40-all-fives.md. Every expected number was written by hand from the rules and is checked by two scorers written apart: node fives-check.mjs.",
+  "format": {
+    "tables": "plays: [tile, arm], in order; the first tile has the arm null and lies as written, left number first. after: [sum of the open ends, points] after each play. ends: number and what it counts, at the end. legal: arms a tile may go to at the end.",
+    "rounds": "what is left in the four hands when the round ends; winner and gain, or tie.",
+    "moves": "a position, one play, and all that follows from it by itself.",
+    "standings": "places at the end of a match, 1st first."
+  },
+  "tables": [
+    { "id": "first-double", "rules": ["R9", "R10"], "plays": [["5-5", null]], "after": [[10, 10]], "ends": { "left": [5, 10], "right": [5, 10] }, "legal": { "5-1": ["left", "right"], "2-3": [] } },
+    { "id": "first-plain-scores", "rules": ["R9", "R10"], "plays": [["4-6", null]], "after": [[10, 10]], "ends": { "left": [4, 4], "right": [6, 6] }, "legal": { "3-4": ["left"], "6-6": ["right"] } },
+    { "id": "first-plain-no-score", "rules": ["R10"], "plays": [["1-2", null]], "after": [[3, 0]], "ends": { "left": [1, 1], "right": [2, 2] } },
+    { "id": "first-double-blank", "rules": ["R10"], "plays": [["0-0", null]], "after": [[0, 0]], "ends": { "left": [0, 0], "right": [0, 0] } },
+    { "id": "spinner-stops-counting", "rules": ["R7", "R8", "R9"], "plays": [["5-5", null], ["5-3", "left"], ["5-2", "right"], ["5-4", "up"], ["5-1", "down"]], "after": [[10, 10], [13, 0], [5, 5], [9, 0], [10, 10]], "ends": { "left": [3, 3], "right": [2, 2], "up": [4, 4], "down": [1, 1] }, "legal": { "5-6": [], "4-1": ["up", "down"] } },
+    { "id": "side-arms-wait-for-both-sides", "rules": ["R7"], "plays": [["4-4", null], ["4-2", "left"]], "after": [[8, 0], [10, 10]], "ends": { "left": [2, 2], "right": [4, 8] }, "legal": { "4-1": ["right"], "2-6": ["left"] } },
+    { "id": "side-arms-open", "rules": ["R7", "R8"], "plays": [["4-4", null], ["4-2", "left"], ["4-5", "right"]], "after": [[8, 0], [10, 10], [7, 0]], "ends": { "left": [2, 2], "right": [5, 5], "up": [4, 0], "down": [4, 0] }, "legal": { "4-1": ["up", "down"], "2-5": ["left", "right"] } },
+    { "id": "spinner-comes-later-on-the-right", "rules": ["R7", "R8"], "plays": [["6-4", null], ["4-4", "right"], ["4-1", "right"], ["4-3", "up"]], "after": [[10, 10], [14, 0], [7, 0], [10, 10]], "ends": { "left": [6, 6], "right": [1, 1], "up": [3, 3], "down": [4, 0] } },
+    { "id": "spinner-comes-later-on-the-left", "rules": ["R7", "R8"], "plays": [["3-5", null], ["3-3", "left"], ["3-4", "left"], ["3-6", "down"]], "after": [[8, 0], [11, 0], [9, 0], [15, 15]], "ends": { "left": [4, 4], "right": [5, 5], "up": [3, 0], "down": [6, 6] } },
+    { "id": "later-doubles-are-no-spinners", "rules": ["R7", "R9"], "plays": [["6-6", null], ["6-5", "left"], ["6-3", "right"], ["5-5", "left"], ["3-3", "right"], ["6-4", "up"], ["5-0", "left"]], "after": [[12, 0], [17, 0], [8, 0], [13, 0], [16, 0], [20, 20], [10, 10]], "ends": { "left": [0, 0], "right": [3, 6], "up": [4, 4], "down": [6, 0] }, "legal": { "5-1": [], "3-0": ["left", "right"], "6-1": ["down"] } },
+    { "id": "sum-nought-gives-nothing", "rules": ["R10"], "plays": [["0-1", null], ["1-2", "right"], ["2-0", "right"]], "after": [[1, 0], [2, 0], [0, 0]], "ends": { "left": [0, 0], "right": [0, 0] }, "legal": { "0-0": ["left", "right"] } },
+    { "id": "most-one-play-can-give", "rules": ["R9", "R10"], "plays": [["3-3", null], ["3-6", "left"], ["6-6", "left"], ["3-5", "right"], ["5-5", "right"], ["3-4", "up"], ["4-4", "up"], ["3-2", "down"], ["2-5", "down"]], "after": [[6, 0], [12, 0], [18, 0], [17, 0], [22, 0], [26, 0], [30, 30], [32, 0], [35, 35]], "ends": { "left": [6, 12], "right": [5, 10], "up": [4, 8], "down": [5, 5] } },
+    { "id": "double-on-a-side-arm", "rules": ["R9"], "plays": [["2-2", null], ["2-6", "left"], ["2-0", "right"], ["2-4", "up"], ["4-4", "up"], ["4-1", "up"]], "after": [[4, 0], [10, 10], [6, 0], [10, 10], [14, 0], [7, 0]], "ends": { "left": [6, 6], "right": [0, 0], "up": [1, 1], "down": [2, 0] } }
+  ],
+  "rounds": [
+    { "id": "round-up-from-3", "rules": ["R13"], "how": "out", "hands": [["6-6"], [], ["3-2"], ["1-0"]], "winner": 1, "pips": 18, "gain": 20 },
+    { "id": "round-down-from-2", "rules": ["R13"], "how": "out", "hands": [[], ["6-6"], ["3-2"], ["0-0"]], "winner": 0, "pips": 17, "gain": 15 },
+    { "id": "round-up-from-4", "rules": ["R13"], "how": "out", "hands": [["6-6", "1-1"], ["3-2"], [], ["0-0"]], "winner": 2, "pips": 19, "gain": 20 },
+    { "id": "round-down-from-1", "rules": ["R13"], "how": "out", "hands": [["6-6"], ["3-2", "4-0"], ["0-0"], []], "winner": 3, "pips": 21, "gain": 20 },
+    { "id": "round-exact", "rules": ["R13"], "how": "out", "hands": [["6-4"], ["3-2"], ["0-0"], []], "winner": 3, "pips": 15, "gain": 15 },
+    { "id": "smallest-gain-there-is", "rules": ["R13"], "how": "out", "hands": [["0-0"], ["0-1"], ["1-1"], []], "winner": 3, "pips": 3, "gain": 5 },
+    { "id": "blocked-lowest-wins-own-pips-stay", "rules": ["R14"], "how": "blocked", "hands": [["6-5"], ["1-0"], ["2-2"], ["4-3", "0-0"]], "winner": 1, "pips": 22, "gain": 20 },
+    { "id": "blocked-blank-is-lowest", "rules": ["R14"], "how": "blocked", "hands": [["0-0"], ["1-0"], ["2-2"], ["4-3"]], "winner": 0, "pips": 12, "gain": 10 },
+    { "id": "blocked-two-share-the-lowest", "rules": ["R14"], "how": "blocked", "hands": [["5-0"], ["3-3"], ["3-2"], ["5-2"]], "tie": [0, 2] },
+    { "id": "blocked-tie-above-the-lowest-does-not-matter", "rules": ["R14"], "how": "blocked", "hands": [["5-0"], ["2-1"], ["3-2"], ["5-2"]], "winner": 1, "pips": 17, "gain": 15 }
+  ],
+  "moves": [
+    { "id": "target-reached-in-mid-round", "rules": ["R15"], "target": 150, "totals": [145, 120, 60, 0], "lead": 2, "turn": 0, "hands": [["5-2", "6-1"], ["6-6", "4-3"], ["2-1"], ["0-0", "4-1"]], "line": [["5-5", null], ["5-3", "left"]], "play": ["5-2", "right"], "expect": { "sum": 5, "points": 5, "passed": [], "end": "target", "winner": 0, "totals": [150, 120, 60, 0], "matchOver": true } },
+    { "id": "target-reached-by-the-last-tile-hands-not-counted", "rules": ["R15"], "target": 150, "totals": [145, 120, 60, 0], "lead": 2, "turn": 0, "hands": [["5-2"], ["6-6", "4-3"], ["2-1"], ["0-0"]], "line": [["5-5", null], ["5-3", "left"]], "play": ["5-2", "right"], "expect": { "sum": 5, "points": 5, "passed": [], "end": "target", "winner": 0, "totals": [150, 120, 60, 0], "matchOver": true } },
+    { "id": "last-tile-scores-and-goes-out", "rules": ["R10", "R13", "R4"], "target": 150, "totals": [100, 120, 60, 0], "lead": 2, "turn": 0, "hands": [["5-2"], ["6-6"], ["3-2"], ["1-0"]], "line": [["5-5", null], ["5-3", "left"]], "play": ["5-2", "right"], "expect": { "sum": 5, "points": 5, "passed": [], "end": "out", "winner": 0, "gain": 20, "totals": [125, 120, 60, 0], "matchOver": false, "nextLead": 0 } },
+    { "id": "going-out-reaches-the-target", "rules": ["R13", "R15"], "target": 150, "totals": [135, 120, 60, 0], "lead": 2, "turn": 0, "hands": [["5-1"], ["6-6"], ["3-2"], ["1-0"]], "line": [["5-5", null], ["5-3", "left"]], "play": ["5-1", "right"], "expect": { "sum": 4, "points": 0, "passed": [], "end": "out", "winner": 0, "gain": 20, "totals": [155, 120, 60, 0], "matchOver": true } },
+    { "id": "two-seats-are-passed-for", "rules": ["R11", "R12"], "target": 150, "totals": [0, 0, 0, 0], "lead": 0, "turn": 0, "hands": [["4-1", "0-0"], ["3-3", "2-5"], ["0-2"], ["1-5"]], "line": [["6-4", null]], "play": ["4-1", "right"], "expect": { "sum": 7, "points": 0, "passed": [1, 2], "end": null, "turn": 3, "totals": [0, 0, 0, 0], "matchOver": false } },
+    { "id": "everybody-else-passes-and-the-player-goes-again", "rules": ["R12"], "target": 150, "totals": [0, 0, 0, 0], "lead": 0, "turn": 0, "hands": [["4-1", "1-3"], ["3-3"], ["0-2"], ["5-2"]], "line": [["6-4", null]], "play": ["4-1", "right"], "expect": { "sum": 7, "points": 0, "passed": [1, 2, 3], "end": null, "turn": 0, "totals": [0, 0, 0, 0], "matchOver": false } },
+    { "id": "four-passes-block-the-round", "rules": ["R12", "R14", "R4"], "target": 150, "totals": [20, 0, 35, 0], "lead": 3, "turn": 0, "hands": [["4-1", "0-0"], ["3-3"], ["0-2"], ["5-2"]], "line": [["6-4", null]], "play": ["4-1", "right"], "expect": { "sum": 7, "points": 0, "passed": [1, 2, 3, 0], "end": "blocked", "winner": 0, "gain": 15, "totals": [35, 0, 35, 0], "matchOver": false, "nextLead": 0 } },
+    { "id": "blocked-tie-the-next-seat-leads", "rules": ["R14", "R4"], "target": 150, "totals": [20, 0, 35, 0], "lead": 3, "turn": 0, "hands": [["4-1", "0-5"], ["3-3"], ["2-3"], ["5-2"]], "line": [["6-4", null]], "play": ["4-1", "right"], "expect": { "sum": 7, "points": 0, "passed": [1, 2, 3, 0], "end": "tie", "tie": [0, 2], "totals": [20, 0, 35, 0], "matchOver": false, "nextLead": 0 } },
+    { "id": "a-play-on-the-fourth-arm-that-blocks", "rules": ["R10", "R12", "R14"], "target": 150, "totals": [20, 0, 35, 0], "lead": 2, "turn": 0, "hands": [["4-3", "0-0"], ["2-1"], ["0-1"], ["5-2"]], "line": [["6-4", null], ["4-4", "right"], ["4-1", "right"], ["1-6", "right"], ["4-5", "up"], ["5-3", "up"]], "play": ["4-3", "down"], "expect": { "sum": 18, "points": 0, "passed": [1, 2, 3, 0], "end": "blocked", "winner": 0, "gain": 10, "totals": [30, 0, 35, 0], "matchOver": false, "nextLead": 0 } }
+  ],
+  "standings": [
+    { "id": "equal-totals-the-earlier-is-higher", "rules": ["R17"], "totals": [150, 40, 40, 0], "scoredAt": [31, 27, 12, 0], "lead": 1, "places": [0, 2, 1, 3] },
+    { "id": "nobody-else-scored-turn-order-from-the-leader", "rules": ["R17"], "totals": [0, 155, 0, 0], "scoredAt": [0, 40, 0, 0], "lead": 2, "places": [1, 2, 3, 0] },
+    { "id": "over-the-target-counts-in-full", "rules": ["R15", "R17"], "totals": [145, 90, 175, 90], "scoredAt": [50, 48, 51, 33], "lead": 0, "places": [2, 0, 3, 1] }
+  ]
+}

@@ -1,10 +1,10 @@
 import { tileEquals } from "../dominoTile";
-import { shuffleMultiplayerDominoSet } from "../multiplayer/determinism";
 import { chargeHands, clearLightning, createLightning, strike } from "../reveal";
 import { normalMove } from "./bot/normal";
 import { classicBotView } from "./bot/view";
 import { CLASSIC_CONFIG } from "./config";
-import { isTile, parseClassicCommand, parseClassicSetup } from "./parse";
+import { dealHands } from "./deal";
+import { parseClassicCommand, parseClassicSetup } from "./parse";
 import { NO_PASSES, handPips, legalPlays, placeTile, rememberPass, roundGain } from "./rules";
 import { SEATS, nextSeat } from "./seats";
 import { classicPlayerSnapshot } from "./snapshots";
@@ -138,14 +138,6 @@ function applyTimeout(state: ClassicState, phase: PlayingPhase): ClassicResult {
     return reject(state, "no_legal_play", "The seat to move has no legal play.");
   }
   return accept(commitPlay(state, phase, normalMove(view), "timeout", []));
-}
-
-/** Jauna izdale no `seed:round` (R1, R2): katram 7 kauliņi pēc kārtas. */
-function dealHands(seed: string, round: number): Hands {
-  const deck = shuffleMultiplayerDominoSet(`${seed}:${round}`).filter(isTile);
-  const size = CLASSIC_CONFIG.handSize;
-  const hand = (seat: Seat): Hand => deck.slice(seat * size, (seat + 1) * size);
-  return [hand(0), hand(1), hand(2), hand(3)];
 }
 
 /** R3: kam rokā 6-6. Visi 28 kauliņi ir izdalīti, tāpēc tieši vienam. */
