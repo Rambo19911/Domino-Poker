@@ -8,7 +8,10 @@ export type TableSound = (typeof TABLE_SOUNDS)[number];
 export const COMMON_SOUNDS = ["bidClick", "uiClick", "coinClaim"] as const;
 
 /** The same in every pack too, but heard in one place only, and loaded when it opens. */
-export const PLACE_SOUNDS = { pyramid: ["pyramidPick", "pyramidAlone", "pyramidUndo", "pyramidStuck"] } as const;
+export const PLACE_SOUNDS = {
+  pyramid: ["pyramidPick", "pyramidAlone", "pyramidUndo", "pyramidStuck"],
+  daily: ["wheelTick", "wheelPrize", "wheelRing"]
+} as const;
 export type SoundPlace = keyof typeof PLACE_SOUNDS;
 
 export type EffectName = TableSound | (typeof COMMON_SOUNDS)[number] | (typeof PLACE_SOUNDS)[SoundPlace][number];
@@ -28,7 +31,10 @@ const STANDARD: EffectFiles = {
   pyramidPick: ["/assets/sounds/pyramid_pick.mp3"],
   pyramidAlone: ["/assets/sounds/pyramid_alone.mp3"],
   pyramidUndo: ["/assets/sounds/pyramid_undo.mp3"],
-  pyramidStuck: ["/assets/sounds/pyramid_stuck.mp3"]
+  pyramidStuck: ["/assets/sounds/pyramid_stuck.mp3"],
+  wheelTick: ["/assets/sounds/wheel_tick.mp3"],
+  wheelPrize: ["/assets/sounds/wheel_prize.mp3"],
+  wheelRing: ["/assets/sounds/wheel_ring.mp3"]
 };
 
 /** The files of a sound pack, by its item in the store; the standard ones for none, or one this version does not know. */

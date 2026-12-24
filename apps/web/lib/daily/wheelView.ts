@@ -18,7 +18,8 @@ import { dailyTexts } from "./texts";
 /** What the wheel is doing. While it turns, `WheelView` is already the one after the spin. */
 export type WheelPhase =
   | { readonly kind: "still" }
-  | { readonly kind: "turning" }
+  /** `at`: what is seen meanwhile; without it the disc, all bright. */
+  | { readonly kind: "turning"; readonly at?: WheelPlace }
   /** It stands on the arrows, and turns again. */
   | { readonly kind: "respin" }
   /** It stands on 0-0, and the ring opens. */
@@ -97,10 +98,25 @@ export function wheelPlace(view: WheelView, phase: WheelPhase): WheelPlace {
     case "ringOpens":
       return { ring: true, field: null };
     case "turning":
-      return { ring: false, field: null };
+      return phase.at ?? { ring: false, field: null };
     case "still":
     case "failed":
       return { ring: view.goldenReady > 0, field: null };
+  }
+}
+
+/** A golden spin waits or is being turned: only then the ring's prizes and odds are told, not whenever the ring is seen. */
+export function isGolden(view: WheelView, phase: WheelPhase): boolean {
+  switch (phase.kind) {
+    case "turning":
+      return phase.at?.ring === true;
+    case "respin":
+    case "ringOpens":
+      return false;
+    case "still":
+    case "failed":
+    case "paid":
+      return view.goldenReady > 0;
   }
 }
 

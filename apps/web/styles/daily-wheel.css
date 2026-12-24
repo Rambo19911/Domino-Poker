@@ -62,6 +62,29 @@
   height: 458px;
 }
 
+/* The ring opens: it grows out of the hub while the disc under it fades. */
+.wheelTurn[data-leaves] {
+  opacity: 0;
+  animation: wheelDiscOut 260ms var(--ease-standard);
+}
+
+.wheelTurn[data-opens] {
+  animation: wheelRingIn 500ms var(--ease-standard);
+}
+
+@keyframes wheelDiscOut {
+  from {
+    opacity: 1;
+  }
+}
+
+@keyframes wheelRingIn {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+}
+
 /* Its picture has a border at the top: turned by half a field, a field is there. */
 .wheelRing {
   position: absolute;
@@ -84,6 +107,8 @@
   width: 54px;
   height: 90px;
   filter: drop-shadow(0 4px 5px rgb(var(--shadow-rgb) / 0.5));
+  /* It hangs on its screw when the pegs push it. */
+  transform-origin: 50% 24%;
 }
 
 /* What stands on a field: from the rim to the middle, turned about the middle. */
@@ -134,7 +159,7 @@
 }
 
 /* The ring's picture is lively where the words stand: they lie on a soft shadow. */
-[data-ring] .wheelPrize > .prizeWords {
+.wheelTurn[data-ring] .wheelPrize > .prizeWords {
   top: 92px;
   padding: 13px 16px;
   border-radius: 50%;
@@ -142,7 +167,7 @@
   font-size: 25px;
 }
 
-[data-ring] .wheelPrize[data-top] > .prizeWords {
+.wheelTurn[data-ring] .wheelPrize[data-top] > .prizeWords {
   color: var(--coin);
   font-size: 30px;
 }
@@ -153,9 +178,16 @@
   inset: 42px;
   border-radius: 50%;
   background: conic-gradient(from 15deg, transparent 0, rgb(var(--shadow-rgb) / 0.62) 0.4deg 329.6deg, transparent 330deg);
+  animation: wheelShadeIn var(--motion-slow) var(--ease-standard);
 }
 
-[data-ring] .wheelShade {
+@keyframes wheelShadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.wheelTurn[data-ring] .wheelShade {
   background: conic-gradient(from 22.5deg, transparent 0, rgb(var(--shadow-rgb) / 0.62) 0.4deg 314.6deg, transparent 315deg);
 }
 

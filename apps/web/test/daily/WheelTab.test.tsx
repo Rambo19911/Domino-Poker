@@ -6,9 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DailyWindow } from "../../components/daily/DailyWindow";
 import { WheelFoot, WheelMoment, WheelTab } from "../../components/daily/WheelTab";
+import { soundEffects } from "../../lib/audio/soundEffects";
 import type { SpinReply } from "../../lib/daily/rewardsApi";
 import { useDailyRewards } from "../../lib/daily/useDailyRewards";
 import { en } from "../../lib/locales/en";
+import { holdClock, wantMotion } from "../slam/table";
 
 const TODAY = "20261224";
 const HOUR_MS = 3_600_000;
@@ -27,6 +29,8 @@ const GOLDEN: Partial<WheelView> = { next: "wheel:gold:1", goldenDays: 7, golden
 const answer = (ref: string, stops: readonly WheelStop[], coins: number, after: WheelView): WheelSpinAnswer => ({ spin: { ref, stops, coins }, balance: 50_000 + coins, wheel: after });
 
 const audio = { play: vi.fn() };
+vi.spyOn(soundEffects, "loadPlace").mockImplementation(() => undefined);
+const sound = vi.spyOn(soundEffects, "play").mockImplementation(() => undefined);
 
 /** The tab as the lobby holds it: the wheel is the one of the last answer. */
 function Held({ start, spin, ...rest }: { readonly start: WheelView } & Omit<ComponentProps<typeof WheelTab>, "audio" | "locale" | "wheel">) {
@@ -47,14 +51,26 @@ function renderTab(start: WheelView, spin: (ref: string) => Promise<SpinReply> =
 
 const press = (name: string): void => void fireEvent.click(screen.getByRole("button", { name }));
 const status = () => screen.getByRole("status").textContent;
-/** The field that is turned to the pointer: its words, by the turn of the wheel and of the field on it. */
+const degrees = (transform: unknown): number => Number(/rotate\((-?[\d.]+)deg\)/.exec(String(transform))?.[1]);
+const turned = (container: HTMLElement, selector: string): number => degrees(container.querySelector<HTMLElement>(selector)!.style.transform);
+/** The field that is turned to the pointer: its words, by the turn of the wheel and of the field on it. A spin ends up to 0.3 fields from the middle. */
 function underPointer(container: HTMLElement): readonly (string | null)[] {
-  const degrees = (element: Element): number => Number(/rotate\((-?[\d.]+)deg\)/.exec((element as HTMLElement).style.transform)?.[1]);
-  const turn = degrees(container.querySelector(".wheelTurn")!);
-  return [...container.querySelectorAll(".wheelPrize")].filter((field) => (degrees(field) + turn) % 360 === 0).map((field) => field.textContent);
+  const turn = turned(container, ".wheelTurn");
+  const fields = [...container.querySelectorAll<HTMLElement>(".wheelPrize")];
+  const off = (field: HTMLElement): number => Math.abs((((degrees(field.style.transform) + turn + 180) % 360) + 360) % 360 - 180);
+  return fields.filter((field) => off(field) <= (0.3 * 360) / fields.length + 1e-6).map((field) => field.textContent);
 }
+/** Whose prizes and odds are told: the best prize that has an amount, and the average. */
+const told = (): readonly (string | undefined)[] => [
+  within(screen.getByRole("list")).getAllByRole("listitem").map((item) => item.textContent).find((words) => words !== "RING"),
+  /([\d,]+) coins\.?$/u.exec(screen.getByText(/On average/u).textContent)?.[1]
+];
+const OF_WHEEL = ["6,000", "3,325"];
+const OF_RING = ["50,000", "14,375"];
 const isLit = (container: HTMLElement): boolean => container.querySelector(".wheelShade") !== null;
 
+// Without motion a spin shows its result at once.
+beforeEach(() => wantMotion(false));
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -129,6 +145,142 @@ describe("a spin of the wheel", () => {
     expect(spin).toHaveBeenCalledWith("wheel:gold:1");
     expect(underPointer(container)).toEqual(["20,000"]);
     expect(screen.getByRole("button", { name: "Spin" })).toBeTruthy();
+  });
+});
+
+describe("a wheel that turns", () => {
+  interface Moving {
+    readonly part: string;
+    readonly frames: readonly Keyframe[];
+    readonly ms: number;
+  }
+  /** What the browser turns now; happy-dom has no animations of its own. */
+  let moving: Moving[] = [];
+  const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  const ticks = () => sound.mock.calls.filter(([name]) => name === "wheelTick").length;
+  const spun = (after: WheelView, coins: number, ...stops: readonly WheelStop[]) => vi.fn().mockResolvedValue({ kind: "spun", answer: answer("ref", stops, coins, after) });
+  const pressSpin = async (name = "Spin") => {
+    press(name);
+    await act(async () => undefined);
+  };
+
+  beforeEach(() => {
+    holdClock();
+    wantMotion(true);
+    moving = [];
+    HTMLElement.prototype.animate = function (this: HTMLElement, frames: Keyframe[], ms: number) {
+      const one: Moving = { part: this.dataset.ring === "" ? "ring" : this.className, frames, ms };
+      moving.push(one);
+      return { cancel: () => void (moving = moving.filter((other) => other !== one)) };
+    } as never;
+  });
+  afterEach(() => {
+    cleanup();
+    // Nothing goes on: no frame, no timer and no animation.
+    expect(vi.getTimerCount()).toBe(0);
+    expect(moving).toEqual([]);
+    Reflect.deleteProperty(HTMLElement.prototype, "animate");
+  });
+
+  it("turns with its rim to the field that was drawn, while the pegs push the pointer and are heard", async () => {
+    const { container, onBalanceChange } = renderTab(wheel(2, 0), spun(wheel(2, 1), 6_000, { sector: 6 }));
+    wait(3_000);
+    await pressSpin();
+    expect(status()).toBe("1 spin ready");
+    expect(moving.map(({ part, ms }) => [part, ms])).toEqual([["wheelTurn", 4_600], ["wheelRim", 4_600]]);
+    const [first, last] = [moving[0]!.frames[0]!, moving[0]!.frames.at(-1)!];
+    expect(degrees(first.transform)).toBe(0);
+    expect(degrees(last.transform)).toBeCloseTo(turned(container, ".wheelTurn"));
+    expect(turned(container, ".wheelRim")).toBe(turned(container, ".wheelTurn"));
+    const way = moving[0]!.frames.map(({ transform }) => degrees(transform));
+    expect(way).toEqual([...way].sort((a, b) => a - b));
+    // Half of the time, and most of the way.
+    expect(way[Math.floor(way.length / 2)]! / way.at(-1)!).toBeCloseTo(0.87, 1);
+
+    const pushes = new Set<number>();
+    for (let ms = 0; ms < 1_000; ms += 20) {
+      wait(20);
+      pushes.add(Math.round(turned(container, ".wheelPointer")));
+    }
+    expect(Math.min(...pushes)).toBeLessThan(-10);
+    expect(Math.max(...pushes)).toBe(0);
+    // About 40 pegs pass in the first second.
+    expect(ticks()).toBeGreaterThan(12);
+    expect(ticks()).toBeLessThan(25);
+    expect(onBalanceChange).not.toHaveBeenCalled();
+
+    wait(3_600);
+    expect(status()).toBe("+6,000");
+    expect(underPointer(container)).toEqual(["6,000"]);
+    expect(container.querySelector<HTMLElement>(".wheelPointer")!.style.transform).toBe("");
+    expect(onBalanceChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the ring over the disc at 0-0 and turns it, while the rim stays where it stood", async () => {
+    const { container } = renderTab(wheel(2, 0), spun(wheel(2, 1), 20_000, { sector: 0 }, { ring: 4 }));
+    await pressSpin();
+    const rim = turned(container, ".wheelRim");
+    wait(4_600);
+    expect(isLit(container)).toBe(true);
+    expect(underPointer(container)).toEqual(["RING"]);
+    wait(700);
+    expect(status()).toBe("The ring opens");
+    expect(isLit(container)).toBe(false);
+    expect([...container.querySelectorAll<HTMLElement>(".wheelTurn")].map(({ dataset }) => [dataset.leaves, dataset.opens])).toEqual([["true", undefined], [undefined, "true"]]);
+    wait(1_400);
+    expect(moving.map(({ part, ms }) => [part, ms])).toEqual([["ring", 4_200]]);
+    expect(turned(container, ".wheelRim")).toBe(rim);
+    wait(4_200);
+    expect(status()).toBe("+20,000");
+    expect(underPointer(container)).toEqual(["20,000"]);
+    expect(turned(container, ".wheelRim")).toBe(rim);
+  });
+
+  it("tells the wheel's prizes and odds all through an ordinary spin, also when it opens the ring", async () => {
+    renderTab(wheel(2, 0), spun(wheel(2, 1), 20_500, { sector: 5 }, { sector: 0 }, { ring: 4 }));
+    await pressSpin();
+    const seen: unknown[] = [];
+    for (const [ms, words] of [[0, "1 spin ready"], [4_600, "+500 and a new spin"], [1_100, "1 spin ready"], [5_300, "The ring opens"], [1_400, "The ring opens"], [4_200, "+20,500"]] as const) {
+      wait(ms);
+      expect(status()).toBe(words);
+      seen.push(told());
+    }
+    expect(seen).toEqual(seen.map(() => OF_WHEEL));
+  });
+
+  it("tells the ring's prizes and odds while a golden spin turns, and the wheel's again when it is paid", async () => {
+    renderTab(wheel(3, 1, GOLDEN), spun(wheel(3, 1, { goldenDays: 0 }), 20_000, { ring: 4 }));
+    expect(told()).toEqual(OF_RING);
+    await pressSpin("Golden spin");
+    expect(told()).toEqual(OF_RING);
+    wait(4_200);
+    expect(status()).toBe("+20,000");
+    expect(told()).toEqual(OF_WHEEL);
+  });
+
+  it("tells the ring's prizes and odds after the ordinary spin that brought a golden one, not during it", async () => {
+    renderTab(wheel(1, 0, { goldenDays: 6 }), spun(wheel(1, 1, GOLDEN), 20_500, { sector: 5 }, { sector: 0 }, { ring: 4 }));
+    await pressSpin();
+    for (const [ms, words] of [[0, "Play for a spin"], [4_600, "+500 and a new spin"], [6_400, "The ring opens"]] as const) {
+      wait(ms);
+      expect(status()).toBe(words);
+      expect(told()).toEqual(OF_WHEEL);
+    }
+    wait(5_600);
+    expect(screen.getByRole("button", { name: "Golden spin" })).toBeTruthy();
+    expect(told()).toEqual(OF_RING);
+  });
+
+  it("turns the ring at once in a golden spin, and is skipped to its result", async () => {
+    const { container, onBalanceChange } = renderTab(wheel(3, 1, GOLDEN), spun(wheel(3, 1, { goldenDays: 0 }), 20_000, { ring: 4 }));
+    await pressSpin("Golden spin");
+    expect(container.querySelectorAll(".wheelPrize")).toHaveLength(8);
+    expect(moving.map(({ part }) => part)).toEqual(["ring"]);
+    wait(1_000);
+    press("Skip");
+    expect(status()).toBe("+20,000");
+    expect(underPointer(container)).toEqual(["20,000"]);
+    expect(onBalanceChange).toHaveBeenCalledTimes(1);
   });
 });
 

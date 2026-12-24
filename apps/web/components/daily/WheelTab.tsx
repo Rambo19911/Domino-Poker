@@ -1,12 +1,14 @@
 "use client";
 
 import { GOLDEN_EVERY, WHEEL_SPINS_A_DAY, type WheelView } from "@domino-poker/shared";
-import { useState } from "react";
 
 import type { SpinReply } from "../../lib/daily/rewardsApi";
 import { dailyTexts } from "../../lib/daily/texts";
+import { useSpin } from "../../lib/daily/useSpin";
+import { degreesOfField, type WheelAngles, type WheelTurn } from "../../lib/daily/wheelMotion";
 import {
   goldenWords,
+  isGolden,
   marksWords,
   oddsWords,
   RING_PRIZES,
@@ -16,7 +18,8 @@ import {
   wheelHead,
   wheelPlace,
   type WheelButton,
-  type WheelPhase
+  type WheelPhase,
+  type WheelPlace
 } from "../../lib/daily/wheelView";
 import type { Locale } from "../../lib/i18n";
 import { COIN_PICTURE } from "../../lib/store/shopArt";
@@ -48,35 +51,22 @@ export function WheelTab({
   readonly onPlay: () => void;
   readonly onBalanceChange: (balance: number) => void;
 }) {
-  const [phase, setPhase] = useState<WheelPhase>({ kind: "still" });
-  const [asking, setAsking] = useState(false);
-
-  const ask = async (ref: string): Promise<void> => {
-    setAsking(true);
-    const reply = await spin(ref);
-    setAsking(false);
-    setPhase(phaseAfter(reply));
-    if (reply.kind === "spun") onBalanceChange(reply.answer.balance);
-  };
+  const { now, asking, start, skip } = useSpin({ spin, onBalanceChange });
 
   const press = (does: WheelButton["does"]): void => {
     audio.play("uiClick");
     if (does === "play") onPlay();
-    if (does === "spin" && wheel.next !== null) void ask(wheel.next);
+    if (does === "skip") skip();
+    if (does === "spin" && wheel.next !== null) void start(wheel.next);
   };
 
-  return <WheelMoment locale={locale} wheel={wheel} look={look} phase={phase} asking={asking} onPress={press} />;
+  return <WheelMoment locale={locale} wheel={wheel} look={look} {...now} asking={asking} onPress={press} />;
 }
 
-function phaseAfter(reply: SpinReply): WheelPhase {
-  switch (reply.kind) {
-    case "spun":
-      return { kind: "paid", spin: reply.answer.spin };
-    case "gone":
-      return { kind: "still" };
-    case "failed":
-      return { kind: "failed" };
-  }
+/** The field that is lit stands with its middle under the pointer. */
+function anglesOf({ ring, field }: WheelPlace): WheelAngles {
+  const angle = -(field ?? 0) * degreesOfField(ring);
+  return ring ? { wheel: 0, ring: angle } : { wheel: angle, ring: 0 };
 }
 
 /** The wheel and its words at one moment. */
@@ -85,6 +75,8 @@ export function WheelMoment({
   wheel,
   look,
   phase,
+  angles,
+  turn,
   asking,
   onPress
 }: {
@@ -92,15 +84,19 @@ export function WheelMoment({
   readonly wheel: WheelView;
   readonly look?: TileChoice | undefined;
   readonly phase: WheelPhase;
+  /** Where a spin has brought the wheel; without it the middle of a field is under the pointer. */
+  readonly angles?: WheelAngles;
+  readonly turn?: WheelTurn | undefined;
   /** The server is asked for a spin. */
   readonly asking: boolean;
   readonly onPress: (does: WheelButton["does"]) => void;
 }) {
   const place = wheelPlace(wheel, phase);
+  const golden = isGolden(wheel, phase);
   const { label, does } = wheelButton(wheel, phase, locale);
   return (
     <div className="scenePane">
-      <WheelScene place={place} locale={locale} look={look} />
+      <WheelScene place={place} angles={angles ?? anglesOf(place)} turn={turn} opens={phase.kind === "ringOpens"} locale={locale} look={look} />
       <div className="dailySide">
         <Head wheel={wheel} phase={phase} locale={locale} />
         <Marks wheel={wheel} locale={locale} />
@@ -116,9 +112,9 @@ export function WheelMoment({
           </span>
           <span>{goldenWords(wheel, locale)}</span>
         </div>
-        {place.ring ? <RingPrizes locale={locale} /> : <WheelPrizes locale={locale} look={look} />}
+        {golden ? <RingPrizes locale={locale} /> : <WheelPrizes locale={locale} look={look} />}
         <div className="wheelOdds">
-          {oddsWords(place.ring, locale).map((line) => (
+          {oddsWords(golden, locale).map((line) => (
             <p key={line}>{line}</p>
           ))}
         </div>

@@ -13,6 +13,7 @@ import { browserAudio } from "./browserAudio";
 const TABLE: readonly EffectName[] = ["deal", "tilePlaced", "trickComplete", "roundWin", "matchWin"];
 const OTHERS: readonly EffectName[] = ["bidClick", "uiClick", "coinClaim"];
 const PYRAMID: readonly EffectName[] = ["pyramidPick", "pyramidAlone", "pyramidUndo", "pyramidStuck"];
+const DAILY: readonly EffectName[] = ["wheelTick", "wheelPrize", "wheelRing"];
 const PYRAMID_FILES = ["pyramid_alone.mp3", "pyramid_pick.mp3", "pyramid_stuck.mp3", "pyramid_undo.mp3"];
 const wood = "sound.wood";
 const PACKS = STORE_CATALOG.filter((item) => item.kind === "sound_pack").map((item) => item.id);
@@ -34,7 +35,7 @@ describe("the file of each sound", () => {
     const files = effectFiles(wood);
     expect(files.tilePlaced).toEqual([1, 2, 3].map((n) => `/assets/shop/sound/wood/tile_placed-${n}.mp3`));
     expect(files.matchWin).toEqual(["/assets/shop/sound/wood/match_win.mp3"]);
-    for (const name of [...OTHERS, ...PYRAMID]) expect(files[name]).toEqual(effectFiles(undefined)[name]);
+    for (const name of [...OTHERS, ...PYRAMID, ...DAILY]) expect(files[name]).toEqual(effectFiles(undefined)[name]);
   });
 
   it("is there for every pack in the store", () => {
@@ -97,6 +98,16 @@ describe("the page's sound effects", () => {
     page.effects.loadPlace("pyramid");
     await settled();
     expect(page.asked).toHaveLength(4);
+  });
+
+  it("asks for the wheel's sounds when the daily rewards open, and plays each from its own file", async () => {
+    const files = ["wheel_tick.mp3", "wheel_prize.mp3", "wheel_ring.mp3"];
+    page.effects.loadPlace("daily");
+    await settled();
+    expect(names(page.asked)).toEqual(files);
+    for (const name of DAILY) page.effects.play(name);
+    await settled();
+    expect(names(page.started)).toEqual(files);
   });
 
   it("asks again when the place opens the next time for a file that did not come", async () => {
