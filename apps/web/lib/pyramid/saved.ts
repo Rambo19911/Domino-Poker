@@ -62,9 +62,14 @@ export function savedGames(owner: Owner, today: string): SavedGames {
   return { today: games.find((game) => game.day === today) ?? null, unsent };
 }
 
-/** After every move. Another day's game is left alone: its table may be open in another tab. */
+/**
+ * After every move. Another day's game is left alone: its table may be open in another tab. So may
+ * this day's: once it is cleared in one, what is played in the other does not take the result away.
+ */
 export function saveGame(owner: Owner, game: SavedGame): void {
-  write(owner, [...read(owner).filter(({ day }) => day !== game.day), game]);
+  const games = read(owner);
+  if (games.some((one) => one.day === game.day && isCleared(one))) return;
+  write(owner, [...games.filter(({ day }) => day !== game.day), game]);
 }
 
 /** Once the server has answered for that day. */

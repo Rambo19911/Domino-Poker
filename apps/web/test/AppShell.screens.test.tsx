@@ -42,6 +42,10 @@ const fake = vi.hoisted(() => ({
   askForMatch: vi.fn(),
   sendWaitingRecords: vi.fn(),
   finishTicket: vi.fn(),
+  pyramidDay: vi.fn(),
+  openPyramid: vi.fn(),
+  /** How the pyramid's table comes from the network: `null` is at once. */
+  pyramidCode: null as Promise<never> | Promise<void> | null,
   fetchOwned: vi.fn(),
   /** What the server says the others see on the account. */
   look: {} as { readonly frame?: string },
@@ -134,6 +138,25 @@ vi.mock("../lib/cup/table/useCupTable", () => ({
   }
 }));
 vi.mock("../lib/boss/ticketApi", () => ({ apiBossTickets: fake.tickets, apiStartBossTicket: fake.startTicket, apiFinishBossTicket: fake.finishTicket }));
+vi.mock("../lib/pyramid/api", () => ({ apiPyramidDay: fake.pyramidDay, apiOpenPyramid: fake.openPyramid }));
+vi.mock("../components/pyramid/PyramidScreen", () => {
+  const PyramidScreen = (props: Props) => {
+    const game = props.game as { kind: string; level?: string; player?: string | null };
+    const me = props.me as { name: string } | null;
+    return (
+      <div data-testid="screen" data-screen="pyramid" data-game={game.kind} data-level={String(game.level)} data-whose={String(game.player)} data-player={String(me?.name)}>
+        <button type="button" onClick={() => call(props, "onLeave")}>leave pyramid</button>
+      </div>
+    );
+  };
+  // A module loads once in a test file. The shell takes the table out of it in a promise's `then`,
+  // so a promise in its place keeps the shell waiting, or fails, as the module's own would.
+  return {
+    get PyramidScreen() {
+      return fake.pyramidCode?.then(() => PyramidScreen) ?? PyramidScreen;
+    }
+  };
+});
 vi.mock("../lib/classic/soloRecord", () => ({ askForMatch: fake.askForMatch, sendWaitingRecords: fake.sendWaitingRecords }));
 vi.mock("../lib/profile/profileApi", () => ({ fetchOwnProfile: async () => ({ publicStats: true, showcase: null, earned: [] }) }));
 vi.mock("../lib/sp/spReward", () => ({ apiSpStart: fake.spStart, apiSpComplete: fake.spComplete }));
@@ -158,6 +181,7 @@ vi.mock("../components/LobbyScreen", () => ({
     const bossArena = props.bossArena as { open: boolean; enter: () => void };
     const auth = props.auth as { register: (input: unknown) => Promise<unknown> };
     const classic = props.classic as LobbyClassic | null;
+    const pyramid = props.pyramid as { open: boolean; onOpen: () => void; onClose: () => void; onPlay: () => void; onPractice: (level: string) => void; day: { data: { status: string }; refresh: () => Promise<void> } };
     return (
       <div
         data-testid="screen"
@@ -169,6 +193,8 @@ vi.mock("../components/LobbyScreen", () => ({
         data-tasks-signal={String(props.tasksRefreshSignal)}
         data-arena={cupArena.open ? "open" : "closed"}
         data-boss-arena={bossArena.open ? "open" : "closed"}
+        data-pyramid={pyramid.open ? "open" : "closed"}
+        data-pyramid-day={pyramid.day.data.status}
         data-classic={classic === null ? "none" : `${classic.game}:${classic.target}`}
         data-flips={classic === null ? "none" : String(classic.flips)}
         data-setup={setupOf(classic)}
@@ -188,6 +214,11 @@ vi.mock("../components/LobbyScreen", () => ({
         <button type="button" onClick={() => call(props, "onStartSinglePlayer")}>play</button>
         <button type="button" onClick={() => call(props, "onStartMultiplayer")}>multiplayer</button>
         <button type="button" onClick={bossArena.enter}>boss arena</button>
+        <button type="button" onClick={pyramid.onOpen}>pyramid</button>
+        <button type="button" onClick={pyramid.onClose}>close pyramid</button>
+        <button type="button" onClick={pyramid.onPlay}>play pyramid</button>
+        <button type="button" onClick={() => void pyramid.day.refresh()}>try pyramid again</button>
+        <button type="button" onClick={() => pyramid.onPractice("hard")}>practice hard</button>
         <button type="button" onClick={() => call(props, "onPlayWeeklyBoss", 30)}>weekly boss</button>
         <button type="button" onClick={() => call(props, "onPlayBossTicket")}>ticket game</button>
         <button type="button" onClick={() => call(props, "onLocaleChange", "de")}>pick de</button>
@@ -330,6 +361,8 @@ beforeEach(() => {
   fake.spComplete.mockResolvedValue({ ok: true, data: { coinsAwarded: 50 } });
   fake.tickets.mockResolvedValue({ ok: false, status: 404, error: "not_found" });
   fake.askForMatch.mockResolvedValue(null);
+  fake.pyramidDay.mockResolvedValue({ ok: false, status: 0, error: "network_error" });
+  fake.pyramidCode = null;
   fake.fetchOwned.mockResolvedValue({ ok: true, data: { owned: [] } });
   fake.register.mockResolvedValue({ ok: true, data: {} });
 });
@@ -581,6 +614,109 @@ describe("a game on a boss ticket", () => {
     await settle();
     expect(shown().dataset).toMatchObject({ screen: "game", rounds: "7" });
     expect(shown().dataset.bossMatch).toBeUndefined();
+  });
+});
+
+describe("the Daily Pyramid", () => {
+  const opened = (run: unknown) => ({ ok: true, data: { day: "20261224", par: 4, pockets: 2, serverNow: Date.now(), endsAt: Date.now() + 60_000, deal: "", run, top: [], me: null } });
+  const OPEN = { status: "open", startedAt: 5 };
+  const inLayer = async (auth: FakeAuth = SIGNED_IN) => {
+    await mount(auth);
+    await press("pyramid");
+    expect(shown().dataset.pyramid).toBe("open");
+  };
+
+  it("is played at its table in place of the lobby, where a reload loses nothing, and is left for its layer", async () => {
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => undefined);
+    fake.openPyramid.mockResolvedValue(opened(OPEN));
+    await inLayer();
+    await press("play pyramid");
+    expect(shown().dataset).toMatchObject({ screen: "pyramid", game: "day", whose: PUBLIC_KEY, player: "Marta" });
+    expect(fake.openPyramid.mock.calls).toEqual([["token-1"]]);
+    expect(reloadGate.isOpen()).toBe(true);
+    expect(window.history.state).toMatchObject({ pyramidGame: true });
+    await press("leave pyramid");
+    expect(shown().dataset).toMatchObject({ screen: "lobby", pyramid: "open" });
+    expect(back).toHaveBeenCalledTimes(1);
+    back.mockRestore();
+  });
+
+  it("is played by a guest, whom nobody seats", async () => {
+    fake.openPyramid.mockResolvedValue(opened(null));
+    await inLayer(GUEST);
+    await press("play pyramid");
+    expect(shown().dataset).toMatchObject({ screen: "pyramid", game: "day", whose: "null", player: "undefined" });
+  });
+
+  it("holds the page where a reload would lose the game: in practice, which asks the server nothing, and after the result", async () => {
+    await inLayer();
+    await press("practice hard");
+    expect(shown().dataset).toMatchObject({ screen: "pyramid", game: "practice", level: "hard" });
+    expect(fake.openPyramid).not.toHaveBeenCalled();
+    expect(reloadGate.isOpen()).toBe(false);
+    await press("leave pyramid");
+    expect(reloadGate.isOpen()).toBe(true);
+    fake.openPyramid.mockResolvedValue(opened({ status: "cleared", parks: 4, undos: 0, timeMs: 5, place: 1 }));
+    await press("play pyramid");
+    expect(shown().dataset.game).toBe("again");
+    expect(reloadGate.isOpen()).toBe(false);
+  });
+
+  it("stays in its layer when the server does not open it, and trying again is enough", async () => {
+    const reload = vi.spyOn(window.location, "reload").mockImplementation(() => undefined);
+    fake.openPyramid.mockResolvedValue({ ok: false, status: 0, error: "network_error" });
+    await inLayer();
+    await press("play pyramid");
+    expect(shown().dataset).toMatchObject({ screen: "lobby", pyramid: "open", pyramidDay: "failed" });
+    fake.pyramidDay.mockResolvedValue(opened(null));
+    await press("try pyramid again");
+    expect(shown().dataset.pyramidDay).toBe("ready");
+    expect(reload).not.toHaveBeenCalled();
+    reload.mockRestore();
+  });
+
+  it("does not come up once its layer is closed", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    fake.openPyramid.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await inLayer();
+    await press("play pyramid");
+    await press("close pyramid");
+    await act(async () => answer(opened(OPEN)));
+    await settle();
+    expect(shown().dataset).toMatchObject({ screen: "lobby", pyramid: "closed" });
+  });
+
+  it("does not start the clock of a player who left the layer while the table's code was on its way", async () => {
+    let arrive: () => void = () => undefined;
+    fake.pyramidCode = new Promise((resolve) => (arrive = resolve));
+    fake.openPyramid.mockResolvedValue(opened(OPEN));
+    await inLayer();
+    await press("play pyramid");
+    await press("close pyramid");
+    await act(async () => arrive());
+    await settle();
+    expect(fake.openPyramid).not.toHaveBeenCalled();
+    expect(shown().dataset).toMatchObject({ screen: "lobby", pyramid: "closed" });
+  });
+
+  it("says in its layer that it did not load when the table's code does not come, and trying again loads the page once the server is there", async () => {
+    const reload = vi.spyOn(window.location, "reload").mockImplementation(() => undefined);
+    fake.pyramidDay.mockResolvedValue(opened(null));
+    fake.openPyramid.mockResolvedValue(opened(OPEN));
+    await inLayer();
+    expect(shown().dataset.pyramidDay).toBe("ready");
+    fake.pyramidCode = Promise.reject(new Error("no connection"));
+    await press("play pyramid");
+    expect(shown().dataset).toMatchObject({ screen: "lobby", pyramid: "open", pyramidDay: "failed" });
+    expect(fake.openPyramid).not.toHaveBeenCalled();
+    fake.pyramidDay.mockResolvedValue({ ok: false, status: 0, error: "network_error" });
+    await press("try pyramid again");
+    expect(shown().dataset.pyramidDay).toBe("failed");
+    expect(reload).not.toHaveBeenCalled();
+    fake.pyramidDay.mockResolvedValue(opened(null));
+    await press("try pyramid again");
+    expect(reload).toHaveBeenCalledTimes(1);
+    reload.mockRestore();
   });
 });
 

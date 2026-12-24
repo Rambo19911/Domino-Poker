@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import dynamic from "next/dynamic";
+import type { Level as PyramidLevel } from "@domino-poker/core/pyramid";
 import { BOSS_TICKET_ROUNDS, titleForWins } from "@domino-poker/shared";
 
 import { ResetPasswordScreen } from "./auth/ResetPasswordScreen";
 import { TicketOutcome } from "./boss/TicketOutcome";
+import type { Person } from "./classic/ClassicSeats";
 import { LobbyScreen } from "./LobbyScreen";
 import { MultiplayerLobby } from "./MultiplayerLobby";
 import type { BossMatch } from "../lib/boss/bosses";
@@ -29,7 +31,8 @@ import { useLayerAddress, type LayerAddress } from "../lib/shell/useLayerAddress
 import { useClassicStack, type ClassicShown, type ClassicStack } from "../lib/shell/useClassicStack";
 import { sendWaitingRecords } from "../lib/classic/soloRecord";
 import { PYRAMID_HASH, PYRAMID_MARKS } from "../lib/pyramid/brand";
-import { usePyramidDay, type PyramidToday } from "../lib/pyramid/usePyramidDay";
+import { dayGame, type PyramidGame } from "../lib/pyramid/useDayGame";
+import { usePyramidDay, type PyramidDayState } from "../lib/pyramid/usePyramidDay";
 import { tutorialPlayerOf } from "../lib/classic/tutorial/experience";
 import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
@@ -59,13 +62,15 @@ const DominoPokerGame = dynamic(loadGame, { ssr: false });
 // come (`useClassicStack`), so no empty page stands between the two.
 const loadClassicScreen = () => import("./classic/ClassicScreen").then((module) => module.ClassicScreen);
 type ClassicTable = Awaited<ReturnType<typeof loadClassicScreen>>;
+// The Daily Pyramid's table likewise: asked for with the first pyramid.
+const loadPyramidScreen = () => import("./pyramid/PyramidScreen").then((module) => module.PyramidScreen);
 const ClassicRoomsScreen = dynamic(
   () => import("./classic/rooms/ClassicRoomsScreen").then((module) => module.ClassicRoomsScreen),
   { ssr: false }
 );
 
 /** The screens the player moves between. */
-type AppScreen = "lobby" | "game" | "mp-lobby";
+type AppScreen = "lobby" | "game" | "mp-lobby" | Shown<"pyramid">;
 
 const defaultRoundCount = 7;
 
@@ -168,7 +173,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
 
   // A new version loads the page again only where nothing of the player's is lost
   // (`reloadGate`); a dialog over the lobby holds it by itself (`Dialog`).
-  const place = reloadPlace(shown.kind, mismatch);
+  const place = reloadPlace(shown, mismatch);
   useEffect(() => {
     reloadGate.setPlace(place);
     return () => reloadGate.setPlace("unknown");
@@ -192,6 +197,26 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     setSpSpecial({ rounds: BOSS_TICKET_ROUNDS, bossMatch: { kind: ticket.tier }, ticket });
     setScreen("game");
     return true;
+  };
+
+  // A pyramid's table takes the place of its own layer only: not of what the player went to meanwhile.
+  const isAtPyramidLayer = useRef(false);
+  isAtPyramidLayer.current = atLobby && pyramidLayer.open;
+  const beginPyramid = async (ask: () => Promise<PyramidGame | null>): Promise<void> => {
+    audio.play("uiClick");
+    try {
+      const game = await ask();
+      if (game === null) return;
+      const table = await loadPyramidScreen();
+      if (!isAtPyramidLayer.current) return;
+      pyramidLayer.enterGame();
+      setScreen({ kind: "pyramid", table, game });
+    } catch (failure) {
+      // Practice's code that does not come fails as every screen's does: thrown where the app's error screen catches it.
+      setScreen(() => {
+        throw failure;
+      });
+    }
   };
 
   const drawn = renderScreen(shown, {
@@ -223,6 +248,16 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
       startGame({ rounds, bossMatch: { kind: "weekly" } }, (token) => apiSpStart(token, "epic", rounds, "weekly_bosses"));
     },
     onPlayBossTicket: () => void bossTickets.start(loadGame, beginTicketGame),
+    onPlayPyramid: () =>
+      beginPyramid(async () => {
+        const day = await pyramidDay.open(loadPyramidScreen, () => isAtPyramidLayer.current);
+        return day && dayGame(day, auth.user?.publicKey ?? null);
+      }),
+    onPracticePyramid: (level) => void beginPyramid(async () => ({ kind: "practice", level })),
+    onExitPyramid: () => {
+      pyramidLayer.leaveGame();
+      setScreen("lobby");
+    },
     onStartMultiplayer: () => {
       audio.play("uiClick");
       writeSessionStorage(screenStorageKey, "mp-lobby");
@@ -257,9 +292,12 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
 const ON_THE_SOCKET: ReadonlySet<ScreenKind> = new Set(["mp-lobby", "classic-rooms", "cup-table"]);
 
 /** Whether the page may be loaded again at this screen (see `reloadGate`). */
-function reloadPlace(kind: ScreenKind, mismatch: boolean): Place {
-  return kind === "lobby" || (mismatch && ON_THE_SOCKET.has(kind)) ? "free" : "busy";
+function reloadPlace(shown: Shown, mismatch: boolean): Place {
+  return shown.kind === "lobby" || isDayGame(shown) || (mismatch && ON_THE_SOCKET.has(shown.kind)) ? "free" : "busy";
 }
+
+/** The day's pyramid, whose every move is saved. Practice, and the day's once more after its result, are kept nowhere. */
+const isDayGame = (shown: Shown): boolean => shown.kind === "pyramid" && shown.game.kind === "day";
 
 /** What the screens are drawn from: the shell's state, and its ways to change it. */
 interface ScreenProps {
@@ -278,13 +316,16 @@ interface ScreenProps {
   readonly bossTickets: BossTickets;
   /** Whether the Daily Pyramid's layer is open over the lobby. */
   readonly pyramidLayer: LayerAddress;
-  readonly pyramidDay: PyramidToday;
+  readonly pyramidDay: PyramidDayState;
   readonly classic: ClassicStack<ClassicTable>;
   readonly onResetDone: () => void;
   readonly onRoundCountChange: (count: number) => void;
   readonly onStartSinglePlayer: () => void;
   readonly onPlayWeeklyBoss: (rounds: number) => void;
   readonly onPlayBossTicket: () => void;
+  readonly onPlayPyramid: () => Promise<void>;
+  readonly onPracticePyramid: (level: PyramidLevel) => void;
+  readonly onExitPyramid: () => void;
   readonly onStartMultiplayer: () => void;
   readonly onExitMultiplayer: () => void;
   readonly onExitGame: () => void;
@@ -300,6 +341,8 @@ interface ScreenParams {
   readonly "cup-table": object;
   /** A confirmed Classic Domino match against bots at its table, in place of the lobby (see `useClassicStack`). */
   readonly classic: Omit<Extract<ClassicShown<ClassicTable>, { readonly kind: "bots" }>, "kind">;
+  /** The Daily Pyramid's table, in place of the lobby. */
+  readonly pyramid: { readonly table: Awaited<ReturnType<typeof loadPyramidScreen>>; readonly game: PyramidGame };
   /** Classic Domino's open rooms, in place of the lobby. */
   readonly "classic-rooms": object;
   readonly lobby: object;
@@ -313,7 +356,7 @@ function shownScreen(resetToken: string | null, screen: AppScreen, atCupTable: b
   if (screen === "lobby" && atCupTable) return { kind: "cup-table" };
   if (screen === "lobby" && classic.kind === "rooms") return { kind: "classic-rooms" };
   if (screen === "lobby" && classic.kind === "bots") return { ...classic, kind: "classic" };
-  return { kind: screen };
+  return typeof screen === "string" ? { kind: screen } : screen;
 }
 
 /** The screens: one entry each. */
@@ -347,11 +390,10 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
     />
   ),
   classic: (screen, app) => {
-    const profile = humanProfileOf(app.auth, app.shellLocale.labels);
     const Table = screen.table;
     return (
       <Table
-        me={{ name: profile.displayName, avatarUrl: profile.avatarUrl, title: profile.title, loadout: app.store.worn?.public }}
+        me={seatedAs(app)}
         player={tutorialPlayerOf(app.auth)}
         labels={app.shellLocale.labels}
         locale={app.shellLocale.locale}
@@ -366,6 +408,16 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       />
     );
   },
+  pyramid: ({ table: Table, game }, app) => (
+    <Table
+      game={game}
+      serverNow={app.pyramidDay.serverNow}
+      me={app.auth.status === "authenticated" ? seatedAs(app) : null}
+      labels={app.shellLocale.labels}
+      locale={app.shellLocale.locale}
+      onLeave={app.onExitPyramid}
+    />
+  ),
   "classic-rooms": (_screen, app) => (
     <ClassicRoomsScreen
       account={{
@@ -395,7 +447,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       cupTable={app.cupStack.cupTable}
       bossArena={app.bossArena}
       bossTickets={app.bossTickets}
-      pyramid={{ open: app.pyramidLayer.open, onOpen: app.pyramidLayer.enter, onClose: app.pyramidLayer.leave, day: app.pyramidDay }}
+      pyramid={{ open: app.pyramidLayer.open, onOpen: app.pyramidLayer.enter, onClose: app.pyramidLayer.leave, day: app.pyramidDay, onPlay: app.onPlayPyramid, onPractice: app.onPracticePyramid }}
       classic={app.classic.lobby}
       tasksRefreshSignal={app.sp.tasksRefreshSignal}
       selectedRoundCount={app.rounds}
@@ -447,6 +499,12 @@ function playedFor({ sp, bossTickets, shellLocale: { labels, locale } }: ScreenP
       if (placement === 1 || placement === 2 || placement === 3 || placement === 4) bossTickets.finish(ticket.id, placement);
     }
   };
+}
+
+/** The player's seat at Classic Domino's table against bots, and at the pyramid's. */
+function seatedAs({ auth, shellLocale, store }: ScreenProps): Person {
+  const { displayName, avatarUrl, title } = humanProfileOf(auth, shellLocale.labels);
+  return { name: displayName, avatarUrl, title, loadout: store.worn?.public };
 }
 
 /**

@@ -25,7 +25,7 @@ import { BestOfDay, PYRAMID_NAME } from "./PyramidPanel";
 /** What can be played from the layer. A button without its action can not be pressed. */
 export interface PyramidActions {
   /** The day's pyramid: to open it, to go on with it, or once more after its result. */
-  readonly onPlay?: () => void;
+  readonly onPlay?: () => void | Promise<void>;
   readonly onPractice?: (level: Level) => void;
 }
 
@@ -140,11 +140,12 @@ const PLAY_WORD = { new: "play", open: "continue", cleared: "playAgain" } as con
 /** Under the tiles or the emblem: the numbers, the button, and what an account is told before it plays. `day`: `null` until the server has answered. */
 function ToPlay({ today, day, standing, viewer, locale, t, onPlay }: TodayProps & { readonly day: PyramidDay | null; readonly standing: Standing }) {
   const kind = standing.kind;
+  const [busy, play] = useWaiting(onPlay);
   const isTold = viewer === "account" && kind !== "cleared";
   return (
     <>
       <Figures day={day} standing={standing} t={t} />
-      <Button className="cupAction pyrPlay" variant={kind === "cleared" ? "text" : "secondary"} disabled={onPlay === undefined || day === null} onClick={onPlay}>
+      <Button className="cupAction pyrPlay" variant={kind === "cleared" ? "text" : "secondary"} loading={busy} disabled={onPlay === undefined || day === null} onClick={play}>
         {t(PLAY_WORD[kind])}
       </Button>
       {isTold && kind === "new" ? <p className="pyrNext">{t("clockLine")}</p> : null}
@@ -199,6 +200,17 @@ function Figures({ day, standing, t }: { readonly day: PyramidDay | null; readon
   );
 }
 
+/** A button's action, and whether what it asked for is still on its way. */
+function useWaiting(action: (() => void | Promise<void>) | undefined): readonly [busy: boolean, run: () => void] {
+  const [busy, setBusy] = useState(false);
+  const run = async (): Promise<void> => {
+    setBusy(true);
+    await action?.();
+    setBusy(false);
+  };
+  return [busy, () => void run()];
+}
+
 function NextIn({ until, now, locale, t }: { readonly until: number; readonly now: () => number; readonly locale: Locale; readonly t: PyramidTexts }) {
   return (
     <span role="timer">
@@ -210,18 +222,13 @@ function NextIn({ until, now, locale, t }: { readonly until: number; readonly no
 }
 
 function NotLoaded({ onRetry, t }: { readonly onRetry: () => Promise<void>; readonly t: PyramidTexts }) {
-  const [busy, setBusy] = useState(false);
-  const retry = async (): Promise<void> => {
-    setBusy(true);
-    await onRetry();
-    setBusy(false);
-  };
+  const [busy, retry] = useWaiting(onRetry);
   return (
     <>
       <p className="pyrFailed" role="alert">
         {t("loadFailed")}
       </p>
-      <Button className="cupAction pyrPlay" variant="secondary" loading={busy} onClick={() => void retry()}>
+      <Button className="cupAction pyrPlay" variant="secondary" loading={busy} onClick={retry}>
         {t("tryAgain")}
       </Button>
     </>

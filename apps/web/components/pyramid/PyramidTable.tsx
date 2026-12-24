@@ -5,6 +5,7 @@ import { useEffect, useMemo, type CSSProperties } from "react";
 
 import { DESKTOP, type Rect } from "../../lib/classic/tableLayout";
 import type { AppStrings } from "../../lib/i18n";
+import { PYRAMID_EMBLEM_SRC } from "../../lib/pyramid/brand";
 import { hintOf, madeHint, type Hint, type Sum } from "../../lib/pyramid/hint";
 import { step, view, type Action, type TableState } from "../../lib/pyramid/table";
 import { computerPlaces, phonePlaces, type PhonePlaces, type PyramidPlaces } from "../../lib/pyramid/tableLayout";
@@ -19,8 +20,6 @@ import { Figures, PYRAMID_NAME, PyramidPanel, titleOf, type GameClock, type Pane
 import { LeavingTile, PyramidTile } from "./PyramidTile";
 import { useNews, usePyramidMotion, whereIs } from "./usePyramidMotion";
 
-const EMBLEM_SRC = "/assets/images/daily-pyramid.webp";
-
 export interface PyramidTableProps {
   readonly state: TableState;
   readonly act: (action: Action) => void;
@@ -31,7 +30,8 @@ export interface PyramidTableProps {
   readonly me: Person | null;
   readonly t: PyramidTexts;
   readonly labels: AppStrings;
-  readonly onHelp: () => void;
+  /** The way to the rules. Without it the button can not be pressed. */
+  readonly onHelp?: (() => void) | undefined;
   readonly onLeave: () => void;
 }
 
@@ -49,7 +49,7 @@ export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onH
   useTableKeys(state, act);
   const middle = (
     <>
-      <img className="pyrEmblem" src={EMBLEM_SRC} alt="" style={box(places.emblem)} data-shown={position.status === "cleared" || undefined} />
+      <img className="pyrEmblem" src={PYRAMID_EMBLEM_SRC} alt="" style={box(places.emblem)} data-shown={position.status === "cleared" || undefined} />
       <PocketRow state={state} act={act} places={places} t={t} />
       <Tiles state={state} act={act} places={places} me={me} isNews={isNews} t={t} />
       <SumLine nth={state.moves.length} hint={(isNews ? madeHint(state, t) : null) ?? hintOf(state, t)} place={places.sum} />
@@ -83,7 +83,7 @@ export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onH
       onExit={onLeave}
       outside={
         <div className="safeControls">
-          <IconButton className="gameHelpButton pyrHelp" label={t("howToPlay")} onClick={onHelp}>
+          <IconButton className="gameHelpButton pyrHelp" label={t("howToPlay")} disabled={onHelp === undefined} onClick={onHelp}>
             <HelpIcon />
           </IconButton>
         </div>
@@ -95,6 +95,9 @@ export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onH
     </TableShell>
   );
 }
+
+/** U, or the key in its place where the letters typed are not Latin ones. */
+const isUndoKey = ({ key, code }: KeyboardEvent): boolean => key.toLowerCase() === "u" || (code === "KeyU" && !/^\p{Script=Latin}/u.test(key));
 
 /** Escape lets go of the picked tile and U takes a move back, unless a window is open over the table. */
 function useTableKeys(state: TableState, act: (action: Action) => void): void {
@@ -108,7 +111,7 @@ function useTableKeys(state: TableState, act: (action: Action) => void): void {
         // Not the way out of the table too.
         event.preventDefault();
         act({ kind: "unpick" });
-      } else if (event.key.toLowerCase() === "u") {
+      } else if (isUndoKey(event)) {
         act({ kind: "undo" });
       }
     };
@@ -118,14 +121,14 @@ function useTableKeys(state: TableState, act: (action: Action) => void): void {
 }
 
 /** The side panel's heading and the way to the rules; the shell adds the way out. */
-function PhoneHead({ content, places, t, onHelp }: { readonly content: PanelContent; readonly places: PhonePlaces; readonly t: PyramidTexts; readonly onHelp: () => void }) {
+function PhoneHead({ content, places, t, onHelp }: { readonly content: PanelContent; readonly places: PhonePlaces; readonly t: PyramidTexts; readonly onHelp: PyramidTableProps["onHelp"] }) {
   const [title, about] = titleOf(content, t);
   return (
     <>
       <div className="pyrTitle" style={box(places.title)}>
         {title} <small>{about}</small>
       </div>
-      <button type="button" className="mpmLeaveButton classicLeave" style={box(places.help)} aria-label={t("howToPlay")} onClick={onHelp}>
+      <button type="button" className="mpmLeaveButton classicLeave" style={box(places.help)} aria-label={t("howToPlay")} disabled={onHelp === undefined} onClick={onHelp}>
         <HelpIcon />
       </button>
     </>
