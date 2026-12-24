@@ -1,0 +1,392 @@
+/* The Daily Wheel in the window of daily rewards (daily.css), whose `--scene` is the size of the wheel where the
+   window is wide enough. */
+
+/* A scene and one column of words. */
+.dailyPane:has(> .scenePane) {
+  display: grid;
+}
+
+/* Under 260 px the words and the three columns of prizes have no room: in a narrow window the wheel is smaller.
+
+   A square that is turned reaches out of its place with empty corners, and that is no reason to scroll: they
+   are cut off inside the window's padding. */
+.scenePane {
+  display: grid;
+  grid-template-columns: minmax(0, var(--scene)) minmax(260px, 1fr);
+  gap: 32px;
+  align-items: center;
+  padding-top: 26px;
+  overflow: clip;
+  overflow-clip-margin: 14px;
+}
+
+.dailyScene {
+  position: relative;
+  container-type: inline-size;
+  width: min(100%, var(--scene));
+  aspect-ratio: 1;
+}
+
+/* Drawn 540 px wide and made to fit as a whole. */
+.sceneStage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 540px;
+  height: 540px;
+  transform: scale(tan(atan2(100cqw, 540px)));
+  transform-origin: 0 0;
+}
+
+.sceneStage img {
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+.wheelTurn,
+.wheelRim {
+  position: absolute;
+  inset: 0;
+  width: 540px;
+  height: 540px;
+  /* The corners lie over the words beside it. */
+  pointer-events: none;
+}
+
+.wheelDisc {
+  position: absolute;
+  top: 41px;
+  left: 41px;
+  width: 458px;
+  height: 458px;
+}
+
+/* Its picture has a border at the top: turned by half a field, a field is there. */
+.wheelRing {
+  position: absolute;
+  top: 38px;
+  left: 38px;
+  width: 464px;
+  height: 464px;
+  transform: rotate(22.5deg);
+}
+
+.sceneStage[data-ring] .wheelRim {
+  filter: drop-shadow(0 0 16px rgb(var(--coin-rgb) / 0.75));
+}
+
+/* The pointer stands 34 px over the wheel, in the padding of the pane. */
+.wheelPointer {
+  position: absolute;
+  top: -34px;
+  left: 243px;
+  width: 54px;
+  height: 90px;
+  filter: drop-shadow(0 4px 5px rgb(var(--shadow-rgb) / 0.5));
+}
+
+/* What stands on a field: from the rim to the middle, turned about the middle. */
+.wheelPrize {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 0;
+  height: 270px;
+  transform-origin: 50% 100%;
+}
+
+.wheelPrize > :is(span, img) {
+  position: absolute;
+  top: 88px;
+  left: 0;
+  max-width: none;
+  transform: translateX(-50%);
+}
+
+.wheelPrize > .prizeWords {
+  top: 60px;
+  color: var(--white);
+  font-size: 21px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgb(var(--shadow-rgb) / 0.8);
+}
+
+.wheelPrize[data-gold] > .prizeWords {
+  color: var(--on-primary);
+  text-shadow: none;
+}
+
+.wheelPrize > [data-art="coin"] {
+  top: 90px;
+  height: 50px;
+}
+
+.wheelPrize > [data-art="chest"] {
+  height: 62px;
+}
+
+.wheelPrize > [data-art="respin"] {
+  height: 58px;
+}
+
+/* The ring's picture is lively where the words stand: they lie on a soft shadow. */
+[data-ring] .wheelPrize > .prizeWords {
+  top: 92px;
+  padding: 13px 16px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--shadow-rgb) / 0.92) 45%, transparent);
+  font-size: 25px;
+}
+
+[data-ring] .wheelPrize[data-top] > .prizeWords {
+  color: var(--coin);
+  font-size: 30px;
+}
+
+/* All fields but the one at the top. The edge is soft by 0.4 degrees: a hard one looks like a saw. */
+.wheelShade {
+  position: absolute;
+  inset: 42px;
+  border-radius: 50%;
+  background: conic-gradient(from 15deg, transparent 0, rgb(var(--shadow-rgb) / 0.62) 0.4deg 329.6deg, transparent 330deg);
+}
+
+[data-ring] .wheelShade {
+  background: conic-gradient(from 22.5deg, transparent 0, rgb(var(--shadow-rgb) / 0.62) 0.4deg 314.6deg, transparent 315deg);
+}
+
+.wheelHub {
+  position: absolute;
+  top: 216px;
+  left: 216px;
+  width: 108px;
+  height: 108px;
+}
+
+/* The column of words. */
+.dailySide {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.dailySide p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.dailyMainButton.uiButton {
+  width: 100%;
+  min-height: 52px;
+  font-size: 17px;
+}
+
+.sideResult {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--text-primary);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.sideResult[data-prize] {
+  color: var(--coin);
+  font-size: 34px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sideResult img {
+  width: 34px;
+  height: 34px;
+}
+
+.spinMarks {
+  display: flex;
+  gap: 10px;
+}
+
+.spinMarks > span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px dashed rgb(var(--text-primary-rgb) / 0.35);
+  border-radius: 50%;
+}
+
+.spinMarks > [data-state="ready"] {
+  border: 0;
+  background: var(--coin);
+}
+
+.spinMarks > [data-state="used"] {
+  border: 2px solid rgb(var(--coin-rgb) / 0.6);
+  color: var(--coin);
+}
+
+.spinMarks svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.goldenLine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.goldenDots {
+  display: flex;
+  flex: none;
+  gap: 5px;
+}
+
+.goldenDots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgb(var(--muted-rgb) / 0.45);
+}
+
+.goldenDots i[data-on] {
+  background: var(--coin);
+}
+
+.prizeList {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px 14px;
+  margin: 0;
+  padding: 0;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+}
+
+.prizeList li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.prizeList[data-ring] {
+  grid-template-columns: repeat(2, 1fr);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.prizeList[data-ring] li {
+  gap: 6px;
+}
+
+.prizeList small {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.prizePicture {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 32px;
+  font-size: 16px;
+}
+
+.prizePicture img {
+  max-width: 26px;
+  max-height: 26px;
+}
+
+/* A laptop's browser leaves about 650 px. */
+@media (max-height: 740px) and (min-width: 901px) {
+  .dailySide {
+    gap: 9px;
+  }
+
+  .dailySide p {
+    font-size: 13px;
+    line-height: 1.38;
+  }
+
+  .dailyMainButton.uiButton {
+    min-height: 42px;
+    font-size: 16px;
+  }
+
+  .sideResult {
+    min-height: 34px;
+    font-size: 21px;
+  }
+
+  .sideResult[data-prize] {
+    font-size: 28px;
+  }
+
+  .prizeList {
+    gap: 1px 14px;
+  }
+
+  .prizePicture {
+    height: 28px;
+    font-size: 14px;
+  }
+}
+
+/* A phone has the words under the scene, and no list of prizes: the same amounts stand on the wheel. */
+@media (max-width: 900px) {
+  .scenePane {
+    grid-template-columns: 100%;
+    gap: 14px;
+    justify-items: center;
+    padding-top: 34px;
+  }
+
+  .dailySide {
+    gap: 11px;
+    width: 100%;
+    text-align: center;
+  }
+
+  .sideResult {
+    justify-content: center;
+    font-size: 20px;
+  }
+
+  .sideResult[data-prize] {
+    font-size: 28px;
+  }
+
+  .spinMarks,
+  .goldenLine {
+    justify-content: center;
+  }
+
+  .prizeList {
+    display: none;
+  }
+
+  .dailySide .wheelOdds p {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+}

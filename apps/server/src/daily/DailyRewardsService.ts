@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 
-import { spinCoins, type TreeView, type WheelSpin, type WheelView } from "@domino-poker/shared";
+import { spinCoins, type DailyRewards, type WheelSpinAnswer, type WheelView } from "@domino-poker/shared";
 
 import type { CoinStore } from "../storage/CoinStore.js";
 import type { FinishedGamesStore } from "../storage/finishedGames.js";
@@ -8,23 +8,7 @@ import type { SettledWheelSpin, WheelStore } from "../storage/WheelStore.js";
 import { DAY_MS, utcDayKey, utcDayStart } from "../time/utcDay.js";
 import { drawGoldenSpin, drawSpin, wheelView, type WheelRef } from "./wheel.js";
 
-/** What waits for an account today: `GET /daily/rewards`. */
-export interface DailyRewards {
-  readonly serverDay: string;
-  /** Seconds until the next UTC midnight. */
-  readonly secondsUntilReset: number;
-  readonly wheel: WheelView;
-  /** Missing on a server without the tree. */
-  readonly tree?: TreeView;
-}
-
-/** `POST /daily/wheel/spin`. */
-export interface WheelSpinAnswer {
-  readonly spin: WheelSpin;
-  readonly balance: number;
-  /** After the spin. */
-  readonly wheel: WheelView;
-}
+export type { WheelSpinAnswer };
 
 /** Refused: the account can not make this spin now. `wheel` has the one it can. */
 export type WheelSpinResult = { readonly ok: true; readonly answer: WheelSpinAnswer } | { readonly ok: false; readonly wheel: WheelView };

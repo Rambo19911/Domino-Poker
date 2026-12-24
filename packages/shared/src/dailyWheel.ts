@@ -1,3 +1,4 @@
+import type { TreeView } from "./dominoTree.js";
 import { WHEEL_FIELDS, WHEEL_RING } from "./economy.js";
 
 /** Where the wheel or its ring stands still: a position in `WHEEL_FIELDS` or in `WHEEL_RING`. */
@@ -24,6 +25,24 @@ export interface WheelView {
   readonly goldenDays: number;
   /** Golden spins that wait. */
   readonly goldenReady: number;
+}
+
+/** What waits for an account today: `GET /daily/rewards`. */
+export interface DailyRewards {
+  readonly serverDay: string;
+  /** Seconds until the next UTC midnight. */
+  readonly secondsUntilReset: number;
+  readonly wheel: WheelView;
+  /** Missing on a server without the tree. */
+  readonly tree?: TreeView;
+}
+
+/** `POST /daily/wheel/spin`. */
+export interface WheelSpinAnswer {
+  readonly spin: WheelSpin;
+  readonly balance: number;
+  /** After the spin. */
+  readonly wheel: WheelView;
 }
 
 /** What a golden spin pays on average. */

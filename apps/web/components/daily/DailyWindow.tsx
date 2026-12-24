@@ -30,15 +30,18 @@ export function DailyWindow({
   labels,
   locale,
   tabs,
+  startAt = tabs[0].id,
   onClose
 }: {
   readonly audio: Pick<AudioSettings, "play">;
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly tabs: readonly [DailyTab, ...DailyTab[]];
+  /** The part that is open at first; the first one without it. */
+  readonly startAt?: DailyTab["id"];
   readonly onClose: () => void;
 }) {
-  const [openId, setOpenId] = useState(tabs[0].id);
+  const [openId, setOpenId] = useState(startAt);
   const open = tabs.find(({ id }) => id === openId) ?? tabs[0];
   const t = dailyTexts(locale);
   const alone = tabs.length === 1;
