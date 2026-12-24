@@ -210,7 +210,7 @@ button.pyrTile {
 
 .pyrEmblem {
   position: absolute;
-  opacity: 0.13;
+  opacity: 0.25;
   pointer-events: none;
 }
 
