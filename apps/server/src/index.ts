@@ -27,6 +27,7 @@ import { mountCup } from "./cup/mountCup.js";
 import { createAuthHandler } from "./http/authRoutes.js";
 import { createClientErrorHandler, logClientError } from "./http/clientErrorRoutes.js";
 import { createContactHandler } from "./http/contactRoutes.js";
+import { createDailyRewardsHandler } from "./http/dailyRewardsRoutes.js";
 import { createDailyTaskHandler } from "./http/dailyTaskRoutes.js";
 import { createWeeklyTaskHandler } from "./http/weeklyTaskRoutes.js";
 import { createBossTicketHandler } from "./http/bossTicketRoutes.js";
@@ -67,10 +68,13 @@ import { isSpTokenStore } from "./storage/SpTokenStore.js";
 import { isLoadoutStore } from "./storage/LoadoutStore.js";
 import { isPatronStore } from "./storage/PatronStore.js";
 import { isProfileStore } from "./storage/ProfileStore.js";
+import { isFinishedGamesStore } from "./storage/finishedGames.js";
 import { isPyramidStore } from "./storage/PyramidStore.js";
 import { isReviewStore } from "./storage/ReviewStore.js";
+import { isWheelStore } from "./storage/WheelStore.js";
 import { isPlayerStatsStore } from "./storage/PlayerStatsStore.js";
 import { MpStatsRecorder } from "./stats/MpStatsRecorder.js";
+import { DailyRewardsService } from "./daily/DailyRewardsService.js";
 import { DailyTaskService } from "./daily/DailyTaskService.js";
 import { WeeklyTaskService } from "./weekly/WeeklyTaskService.js";
 import { PlayerStatsService } from "./stats/PlayerStatsService.js";
@@ -635,7 +639,8 @@ const server = createHealthHttpServer({
   // The API modules in precedence order: the first that claims a request answers it. Most own
   // their paths alone, but Classic claims everything under /classic/, so matches against bots,
   // /classic/solo/, stand before it, and the daily tasks claim everything under /daily/, so the
-  // pyramid, /daily/pyramid, stands before them. A new module adds one entry here.
+  // pyramid, /daily/pyramid, and the wheel, /daily/rewards and
+  // /daily/wheel/spin, stand before them. A new module adds one entry here.
   apiHandlers: [
     ...(chatTranslation
       ? [
@@ -757,6 +762,17 @@ const server = createHealthHttpServer({
             clock,
             dev: config.nodeEnv !== "production",
             trustProxy: config.trustProxy
+          })
+        ]
+      : []),
+    ...(authService && isWheelStore(storage) && isFinishedGamesStore(storage) && isCoinStore(storage)
+      ? [
+          createDailyRewardsHandler({
+            auth: authService,
+            rewards: new DailyRewardsService({ store: storage, clock }),
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production"
           })
         ]
       : []),
