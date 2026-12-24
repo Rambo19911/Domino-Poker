@@ -8,7 +8,7 @@ const DONE = T + FASTEST_BOSS_GAME_MS;
 const fresh: OpenBossTicket = { id: "t1", tier: "silver", status: "open", starts: 0 };
 const once: OpenBossTicket = { ...fresh, starts: 1, startedAt: T };
 const twice: OpenBossTicket = { ...fresh, starts: 2, startedAt: T };
-const won: BossTicket = { ...fresh, status: "won", starts: 1, startedAt: T, settledAt: DONE };
+const won: BossTicket = { ...fresh, status: "won", starts: 1, startedAt: T, settledAt: DONE, finishedAt: DONE };
 const lost: BossTicket = { ...won, status: "lost" };
 
 describe("starting a game on a ticket", () => {
@@ -56,6 +56,6 @@ describe("buying a ticket", () => {
   it("waits while another can still be played, and settles one that is used up", () => {
     expect(rulePurchase({ known: undefined, open: undefined, tier: "silver", now: T })).toEqual({ ruling: "sell", usedUp: undefined });
     for (const open of [fresh, once]) expect(rulePurchase({ known: undefined, open, tier: "silver", now: T })).toEqual({ ruling: "ticket_open" });
-    expect(rulePurchase({ known: undefined, open: twice, tier: "silver", now: DONE })).toEqual({ ruling: "sell", usedUp: { ...lost, starts: 2 } });
+    expect(rulePurchase({ known: undefined, open: twice, tier: "silver", now: DONE })).toEqual({ ruling: "sell", usedUp: { ...twice, status: "lost", settledAt: DONE } });
   });
 });

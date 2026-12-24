@@ -8,6 +8,7 @@ import {
 } from "@domino-poker/shared";
 
 import type { PlayerStatsStore } from "../storage/PlayerStatsStore.js";
+import { DAY_MS, utcDayKey, utcDayStart } from "../time/utcDay.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 import type { WalletService } from "../wallet/WalletService.js";
 
@@ -31,7 +32,6 @@ import type { WalletService } from "../wallet/WalletService.js";
  * min-vārtu (īpašnieka lēmums; maza balva).
  */
 
-const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
 
 /**
@@ -109,11 +109,6 @@ export interface WeeklyTaskServiceOptions {
   readonly minGameMsFloor?: number;
 }
 
-/** UTC dienas sākums (ms). */
-function utcDayStart(now: number): number {
-  return Math.floor(now / DAY_MS) * DAY_MS;
-}
-
 /** UTC nedēļas sākums (pirmdiena 00:00, ms). `getUTCDay()`: 0=svētdiena → pārkārto uz 0=pirmdiena. */
 function utcWeekStart(now: number): number {
   const dayStart = utcDayStart(now);
@@ -123,10 +118,7 @@ function utcWeekStart(now: number): number {
 
 /** Pirmdienas datuma atslēga `yyyymmdd` (ledger ref daļa + klienta serverWeek). */
 function utcWeekKey(now: number): string {
-  const d = new Date(utcWeekStart(now));
-  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(d.getUTCDate()).padStart(2, "0");
-  return `${d.getUTCFullYear()}${mm}${dd}`;
+  return utcDayKey(utcWeekStart(now));
 }
 
 /** Ledger `ref` konkrētam uzdevumam konkrētā UTC nedēļā. */

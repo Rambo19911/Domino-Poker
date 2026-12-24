@@ -32,7 +32,8 @@ const EXPECTED_IDS = [
   "0027_user_profile",
   "0028_cup_donations",
   "0029_store_spends",
-  "0030_boss_tickets"
+  "0030_boss_tickets",
+  "0031_finished_games"
 ];
 
 const SHARED_TABLES = [

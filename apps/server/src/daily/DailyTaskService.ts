@@ -1,6 +1,7 @@
 import { DAILY_TASKS, type CoinDifficulty, type DailyTask } from "@domino-poker/shared";
 
 import type { PlayerStatsStore } from "../storage/PlayerStatsStore.js";
+import { DAY_MS, utcDayKey, utcDayStart } from "../time/utcDay.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 import type { WalletService } from "../wallet/WalletService.js";
 
@@ -19,8 +20,6 @@ import type { WalletService } from "../wallet/WalletService.js";
  *   - Ikdienas atiestatīšana pēc UTC 00:00; savākšana SECĪGA (order 1→4 tajā pašā dienā),
  *     progress PARALĒLS.
  */
-
-const DAY_MS = 86_400_000;
 
 /**
  * Dienas uzdevumu funkcijas palaišanas laiks (UTC, ms). `windowStart = max(utcDayStart,
@@ -91,19 +90,6 @@ export interface DailyTaskServiceOptions {
   readonly launchEpochMs?: number;
   /** Testiem injicējams; noklusējums `DAILY_TASK_MIN_GAME_MS`. */
   readonly minGameMs?: Readonly<Record<CoinDifficulty, number>>;
-}
-
-/** UTC dienas sākums (ms) dotam laikam. */
-function utcDayStart(now: number): number {
-  return Math.floor(now / DAY_MS) * DAY_MS;
-}
-
-/** UTC dienas atslēga `yyyymmdd` (ledger ref daļa + klienta serverDay). */
-function utcDayKey(now: number): string {
-  const d = new Date(utcDayStart(now));
-  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(d.getUTCDate()).padStart(2, "0");
-  return `${d.getUTCFullYear()}${mm}${dd}`;
 }
 
 /** Ledger `ref` konkrētam uzdevumam konkrētā UTC dienā. */

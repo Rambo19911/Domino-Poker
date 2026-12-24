@@ -62,6 +62,7 @@ import { rulePurchase, type BossTicket, type BossTicketChange, type OpenBossTick
 import { BOSS_TICKET_COLUMNS, changingColumns, countByTier, rowToBossTicket, type BossTicketPurchase, type BossTicketRow, type BossTicketStore, type BuyBossTicketResult } from "./BossTicketStore.js";
 import { assertDebited, repeatedSpend, spendEntry, type ApplyLedgerResult, type CoinStore, type LedgerEntryInput, type LedgerRow, type SpendInput, type SpendRecord, type SpendResult, type SpendRow } from "./CoinStore.js";
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
+import { countFinishedGamesSql, playedDaysSql, rowToPlayedDay, type FinishedGamesStore } from "./finishedGames.js";
 import type { LoadoutStore } from "./LoadoutStore.js";
 import { clubPatronSql, type ClubPatronRow, type PatronStore } from "./PatronStore.js";
 import { profileSql, rowToProfile, type ProfileRecord, type ProfileRow, type ProfileStore } from "./ProfileStore.js";
@@ -137,6 +138,7 @@ export class SqliteStorage
     ReviewStore,
     SlotStore,
     PlayerStatsStore,
+    FinishedGamesStore,
     AdminStore
 {
   private readonly db: DatabaseSync;
@@ -904,7 +906,7 @@ export class SqliteStorage
 
   private saveBossTicket(userId: string, ticket: BossTicket): void {
     this.db
-      .prepare(`UPDATE boss_tickets SET status = ?, starts = ?, started_at = ?, settled_at = ? WHERE user_id = ? AND id = ?`)
+      .prepare(`UPDATE boss_tickets SET status = ?, starts = ?, started_at = ?, settled_at = ?, finished_at = ? WHERE user_id = ? AND id = ?`)
       .run(...changingColumns(ticket), userId, ticket.id);
   }
 
@@ -1332,8 +1334,8 @@ export class SqliteStorage
       .prepare(
         `INSERT OR IGNORE INTO player_game_results
            (id, user_id, mode, difficulty, placement, round_count,
-            bid_met, bid_exceeded, bid_missed, completed_at, duration_ms, variant)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            bid_met, bid_exceeded, bid_missed, completed_at, duration_ms, variant, away)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         record.id,
@@ -1347,7 +1349,8 @@ export class SqliteStorage
         record.bidMissed,
         record.completedAt,
         record.durationMs ?? null,
-        record.variant ?? null
+        record.variant ?? null,
+        record.away ?? null
       );
     return Number(inserted.changes) > 0;
   }
@@ -1456,6 +1459,16 @@ export class SqliteStorage
       .prepare(`SELECT user_id FROM player_game_results WHERE id = ?`)
       .get(id) as { user_id: string } | undefined;
     return row?.user_id;
+  }
+
+  async countFinishedGames(userId: string, from: number, to: number): Promise<number> {
+    const row = this.db.prepare(countFinishedGamesSql("?")).get(userId, from, to) as { games: number };
+    return row.games;
+  }
+
+  async listPlayedDays(userId: string, from: number): Promise<readonly string[]> {
+    const rows = this.db.prepare(playedDaysSql("?")).all(userId, from) as unknown as { day: number }[];
+    return rows.map(rowToPlayedDay);
   }
 
   async getLeaderboard(limit: number, minGames: number): Promise<readonly LeaderboardEntryRecord[]> {

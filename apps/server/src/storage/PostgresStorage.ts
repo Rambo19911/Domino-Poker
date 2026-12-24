@@ -43,6 +43,7 @@ import { rulePurchase, type BossTicket, type BossTicketChange, type OpenBossTick
 import { BOSS_TICKET_COLUMNS, changingColumns, countByTier, rowToBossTicket, type BossTicketPurchase, type BossTicketRow, type BossTicketStore, type BuyBossTicketResult } from "./BossTicketStore.js";
 import { assertDebited, repeatedSpend, spendEntry, type ApplyLedgerResult, type CoinStore, type LedgerEntryInput, type LedgerRow, type SpendInput, type SpendRecord, type SpendResult, type SpendRow } from "./CoinStore.js";
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
+import { countFinishedGamesSql, playedDaysSql, rowToPlayedDay, type FinishedGamesStore } from "./finishedGames.js";
 import type { LoadoutStore } from "./LoadoutStore.js";
 import { clubPatronSql, type ClubPatronRow, type PatronStore } from "./PatronStore.js";
 import { profileSql, rowToProfile, type ProfileRecord, type ProfileRow, type ProfileStore } from "./ProfileStore.js";
@@ -184,6 +185,7 @@ export class PostgresStorage
     ReviewStore,
     SlotStore,
     PlayerStatsStore,
+    FinishedGamesStore,
     AdminStore
 {
   private constructor(private readonly pool: PgPool) {}
@@ -1437,8 +1439,8 @@ export class PostgresStorage
     const result = await client.query(
       `INSERT INTO player_game_results
          (id, user_id, mode, difficulty, placement, round_count,
-          bid_met, bid_exceeded, bid_missed, completed_at, duration_ms, variant)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+          bid_met, bid_exceeded, bid_missed, completed_at, duration_ms, variant, away)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        ON CONFLICT (id) DO NOTHING`,
       [
         record.id,
@@ -1452,7 +1454,8 @@ export class PostgresStorage
         record.bidMissed,
         record.completedAt,
         record.durationMs ?? null,
-        record.variant ?? null
+        record.variant ?? null,
+        record.away ?? null
       ]
     );
     return (result.rowCount ?? 0) > 0;
@@ -1557,6 +1560,16 @@ export class PostgresStorage
       [id]
     );
     return result.rows[0]?.user_id;
+  }
+
+  async countFinishedGames(userId: string, from: number, to: number): Promise<number> {
+    const result = await this.pool.query<{ games: string }>(countFinishedGamesSql("$"), [userId, from, to]);
+    return Number(result.rows[0]!.games);
+  }
+
+  async listPlayedDays(userId: string, from: number): Promise<readonly string[]> {
+    const result = await this.pool.query<{ day: string }>(playedDaysSql("$"), [userId, from]);
+    return result.rows.map(rowToPlayedDay);
   }
 
   async getLeaderboard(limit: number, minGames: number): Promise<readonly LeaderboardEntryRecord[]> {
@@ -2581,7 +2594,7 @@ function rowToOpenTicket(row: BossTicketRow | undefined): OpenBossTicket | undef
 }
 
 async function saveBossTicket(client: PgPoolClient, userId: string, ticket: BossTicket): Promise<void> {
-  await client.query(`UPDATE boss_tickets SET status = $3, starts = $4, started_at = $5, settled_at = $6 WHERE user_id = $1 AND id = $2`, [
+  await client.query(`UPDATE boss_tickets SET status = $3, starts = $4, started_at = $5, settled_at = $6, finished_at = $7 WHERE user_id = $1 AND id = $2`, [
     userId,
     ticket.id,
     ...changingColumns(ticket)

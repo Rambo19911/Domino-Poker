@@ -18,7 +18,7 @@ export type BuyBossTicketResult =
   /** `mismatch`: the account used the uuid before, for something else. */
   | { readonly status: "mismatch" | "ticket_open" | "insufficient_coins" };
 
-/** Each account's boss tickets (migration 0030). The rules are in `sp/bossTicket.ts`. */
+/** Each account's boss tickets (migrations 0030 and 0031). The rules are in `sp/bossTicket.ts`. */
 export interface BossTicketStore {
   /** Takes the price and makes the ticket in one transaction: both or neither, also when asked twice at the same moment. */
   buyBossTicket(purchase: BossTicketPurchase): Promise<BuyBossTicketResult>;
@@ -33,25 +33,28 @@ export function isBossTicketStore(value: unknown): value is BossTicketStore {
   return typeof value === "object" && value !== null && typeof (value as BossTicketStore).buyBossTicket === "function";
 }
 
-export const BOSS_TICKET_COLUMNS = "id, tier, status, starts, started_at, settled_at";
+export const BOSS_TICKET_COLUMNS = "id, tier, status, starts, started_at, settled_at, finished_at";
 
 /** A row as either database gives it: the table's checks keep every other mix of these out. PostgreSQL gives a time as text. */
 export type BossTicketRow = { readonly id: string; readonly tier: BossTicketTier } & (
   | { readonly status: "open"; readonly starts: 0 }
   | { readonly status: "open"; readonly starts: 1 | 2; readonly started_at: number | string }
-  | { readonly status: "won" | "lost"; readonly starts: 1 | 2; readonly started_at: number | string; readonly settled_at: number | string }
+  | { readonly status: "won" | "lost"; readonly starts: 1 | 2; readonly started_at: number | string; readonly settled_at: number | string; readonly finished_at: number | string | null }
 );
 
 export function rowToBossTicket(row: BossTicketRow): BossTicket {
   const { id, tier } = row;
   if (row.starts === 0) return { id, tier, status: "open", starts: 0 };
   const played = { id, tier, starts: row.starts, startedAt: Number(row.started_at) };
-  return row.status === "open" ? { ...played, status: "open" } : { ...played, status: row.status, settledAt: Number(row.settled_at) };
+  if (row.status === "open") return { ...played, status: "open" };
+  const settled = { ...played, status: row.status, settledAt: Number(row.settled_at) };
+  return row.finished_at === null ? settled : { ...settled, finishedAt: Number(row.finished_at) };
 }
 
-/** The columns of a ticket that change: status, starts, started_at, settled_at. */
-export function changingColumns(ticket: BossTicket): readonly [string, number, number | null, number | null] {
-  return [ticket.status, ticket.starts, "startedAt" in ticket ? ticket.startedAt : null, "settledAt" in ticket ? ticket.settledAt : null];
+/** The columns of a ticket that change: status, starts, started_at, settled_at, finished_at. */
+export function changingColumns(ticket: BossTicket): readonly [string, number, number | null, number | null, number | null] {
+  const settled = ticket.status === "open" ? undefined : ticket;
+  return [ticket.status, ticket.starts, "startedAt" in ticket ? ticket.startedAt : null, settled?.settledAt ?? null, settled?.finishedAt ?? null];
 }
 
 /** How many of each tier, from one row for every tier there is any of. */

@@ -5,14 +5,15 @@ import { parsePublicKey, type ChatMessage } from "@domino-poker/shared";
 
 import type { AdminStore } from "../../src/admin/AdminStore.js";
 import type { AuthStore, UserRecord } from "../../src/auth/AuthStore.js";
-import { startBossTicket } from "../../src/sp/bossTicket.js";
+import { FASTEST_BOSS_GAME_MS, finishBossTicket, startBossTicket } from "../../src/sp/bossTicket.js";
 import type { CoinStore, SpendInput } from "../../src/storage/CoinStore.js";
 import type { BossTicketPurchase, BossTicketStore } from "../../src/storage/BossTicketStore.js";
 import type { EntryHoldStore } from "../../src/storage/EntryHoldStore.js";
+import { isFinishedGamesStore, type FinishedGamesStore } from "../../src/storage/finishedGames.js";
 import type { LoadoutStore } from "../../src/storage/LoadoutStore.js";
 import type { PatronStore } from "../../src/storage/PatronStore.js";
 import type { ProfileStore } from "../../src/storage/ProfileStore.js";
-import type { PlayerStatsStore } from "../../src/storage/PlayerStatsStore.js";
+import type { GameResultRecord, PlayerStatsStore } from "../../src/storage/PlayerStatsStore.js";
 import type { ReleaseNotesStore } from "../../src/storage/ReleaseNotesStore.js";
 import type { ReviewStore } from "../../src/storage/ReviewStore.js";
 import type { SlotStore } from "../../src/storage/SlotStore.js";
@@ -43,6 +44,7 @@ export type ContractStorage = StoragePort &
   PatronStore &
   ReviewStore &
   PlayerStatsStore &
+  FinishedGamesStore &
   AdminStore;
 
 /** sha256-garuma (64 hex) palīgs admin OTP/sesijas hash testiem. */
@@ -695,6 +697,104 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await expect(
           storage.recordGameResult({ ...base, id: "sp:vbad2", variant: "nope" as never })
         ).rejects.toThrow();
+      });
+    });
+
+    describe("finished games (what each kind of game wrote down, as one list)", () => {
+      const DAY = 86_400_000;
+      const TODAY = Date.UTC(2026, 11, 24);
+      const count = (from = TODAY, to = TODAY + DAY, userId = "user-1") => storage.countFinishedGames(userId, from, to);
+      const poker = (id: string, completedAt: number, more: Partial<GameResultRecord> = {}) =>
+        storage.recordGameResult({ id, userId: "user-1", mode: "mp", placement: 4, roundCount: 7, bidMet: 7, bidExceeded: 0, bidMissed: 0, completedAt, ...more });
+      const alone = (id: string, completedAt: number, durationMs?: number) => poker(id, completedAt, { mode: "sp", difficulty: "hard", durationMs });
+      const classic = async (matches: readonly { id: string; endedAt: number; outcome?: "finished" | "left"; normally?: 0 | 1 }[]) => {
+        for (const { id, endedAt, outcome = "finished", normally = 1 } of matches) {
+          await query(
+            `INSERT INTO classic_matches (id, room_id, seed, target, fee, pot, started_at, ended_at, ended_normally)
+             VALUES ('${id}', 'r', 's', 100, 0, 0, 0, ${endedAt}, ${normally}) RETURNING id`
+          );
+          await query(
+            `INSERT INTO classic_results (match_id, seat, player, user_id, place, points, rounds_won, outcome)
+             VALUES ('${id}', 0, 'human', 'user-1', 4, 0, 0, '${outcome}') RETURNING match_id`
+          );
+        }
+      };
+
+      beforeEach(async () => {
+        await storage.createUser(makeUser());
+        await storage.createUser(makeUser({ id: "user-2", username: "Two", usernameNorm: "two" }));
+      });
+
+      it("is asked of a storage that can answer", () => {
+        expect(isFinishedGamesStore(storage)).toBe(true);
+        for (const other of [undefined, null, {}]) expect(isFinishedGamesStore(other)).toBe(false);
+      });
+
+      it("has none for an account that finished none", async () => {
+        expect([await count(), await storage.listPlayedDays("user-1", 0)]).toEqual([0, []]);
+      });
+
+      it("has the games an account played to their end, in any place, and none that a script, the seat's bot or giving up ended", async () => {
+        await alone("sp:last-place", TODAY + 1, 300_000);
+        await poker("sp:script", TODAY + 2, { mode: "sp", difficulty: "epic", roundCount: 50, bidMet: 50, durationMs: 12_000 });
+        await alone("sp:old", TODAY + 3);
+        await poker("mp:x:u", TODAY + DAY - 1);
+        await poker("mp:y:u", TODAY + DAY);
+        await poker("mp:idle:u", TODAY + 10, { away: 1 });
+
+        await classic([{ id: "m", endedAt: TODAY + 5 }, { id: "l", endedAt: TODAY + 6, outcome: "left" }, { id: "cut", endedAt: TODAY + 6, normally: 0 }]);
+
+        await storage.applyLedger({ id: "start", userId: "user-1", delta: 1_000, reason: "signup", ref: "user-1", now: 1 });
+        const buy = (uuid: string) => storage.buyBossTicket({ ledgerId: uuid, userId: "user-1", uuid, kind: "boss_ticket", item: "silver", price: 300, target: "arena", now: 1 });
+        const start = (id: string, now: number) => storage.changeBossTicket("user-1", id, (ticket) => startBossTicket(ticket, now));
+        await buy("played");
+        await start("played", TODAY + 7 - FASTEST_BOSS_GAME_MS);
+        expect(await storage.changeBossTicket("user-1", "played", (ticket) => finishBossTicket(ticket, 4, TODAY + 7))).toBe("settled");
+        expect(await storage.changeBossTicket("user-1", "played", (ticket) => ({ ticket, answer: ticket }))).toMatchObject({ status: "lost", settledAt: TODAY + 7, finishedAt: TODAY + 7 });
+        await buy("given-up");
+        for (const now of [1, 2, TODAY + 8]) await start("given-up", now);
+
+        expect(await count()).toBe(4);
+        expect(await storage.listPlayedDays("user-1", 0)).toEqual(["20261224", "20261225"]);
+        for (const at of [1, 5, 7, DAY - 1]) expect(await count(TODAY + at, TODAY + at + 1), `${at}`).toBe(1);
+        expect(await count(TODAY, TODAY + DAY, "user-2")).toBe(0);
+      });
+
+      it("has a cup's table once it is complete, for the people who took a place there", async () => {
+        await query(
+          `INSERT INTO cups (id, game, local_start, tz, starts_at, state, entry_fee, guarantee, seed, seed_commit)
+           VALUES ('c', 'domino_poker', 'x', 'UTC', 1, 'finished', 1, 0, 's', 'c') RETURNING id`
+        );
+        await query(
+          `INSERT INTO cup_entries (cup_id, user_id, attempt, state) VALUES ('c', 'user-1', 1, 'finalist'), ('c', 'user-2', 1, 'finalist') RETURNING user_id`
+        );
+        await query(
+          `INSERT INTO cup_stages (cup_id, idx, rule, players, tables, rounds, state)
+           VALUES ('c', 0, 'heats', 8, 2, 1, 'running'), ('c', 1, 'final', 4, 1, 1, 'pending') RETURNING idx`
+        );
+        await query(
+          `INSERT INTO cup_tables (cup_id, stage_idx, table_no, state, completed_at)
+           VALUES ('c', 0, 1, 'complete', ${TODAY + 1}), ('c', 0, 2, 'complete', ${TODAY + 2}), ('c', 1, 1, 'running', NULL) RETURNING table_no`
+        );
+        await query(
+          `INSERT INTO cup_seats (cup_id, stage_idx, table_no, seat, user_id, place)
+           VALUES ('c', 0, 1, 0, 'user-1', 4), ('c', 0, 2, 0, 'user-2', NULL), ('c', 1, 1, 0, 'user-1', 1) RETURNING seat`
+        );
+        expect([await count(), await count(TODAY, TODAY + DAY, "user-2")]).toEqual([1, 0]);
+      });
+
+      it("believes a game against bots from 20 seconds a round", async () => {
+        await alone("sp:fast", TODAY, 7 * 20_000 - 1);
+        expect(await count()).toBe(0);
+        await alone("sp:slow", TODAY, 7 * 20_000);
+        expect(await count()).toBe(1);
+      });
+
+      it("names each played day once, the oldest first, from the moment asked for", async () => {
+        for (const [game, at] of [TODAY + 30 * DAY, TODAY, TODAY + 5].entries()) await poker(`mp:${game}:u`, at);
+        await classic([{ id: "m", endedAt: TODAY - DAY }]);
+        expect(await storage.listPlayedDays("user-1", TODAY - DAY)).toEqual(["20261223", "20261224", "20270123"]);
+        expect(await storage.listPlayedDays("user-1", TODAY)).toEqual(["20261224", "20270123"]);
       });
     });
 

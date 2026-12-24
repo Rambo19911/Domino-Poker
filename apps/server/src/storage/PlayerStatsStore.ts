@@ -59,6 +59,8 @@ export interface GameResultRecord {
    * migrācijas `0015`) NULL. Idempotentā INSERT dublikātā NEatjaunina.
    */
   readonly variant?: SpVariant | undefined;
+  /** Multiplayer only: 1 when the game played the seat at the end instead of its person, who had left or was idle. Missing: the person played. */
+  readonly away?: 1 | undefined;
   /** Each counted round, added to `player_bid_stats`. Missing when an older page reports the game. */
   readonly rounds?: readonly PlayedRound[] | undefined;
 }

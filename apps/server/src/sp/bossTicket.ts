@@ -20,8 +20,8 @@ interface PlayedTicket extends BoughtTicket {
 
 export type OpenBossTicket = (BoughtTicket & { readonly status: "open"; readonly starts: 0 }) | (PlayedTicket & { readonly status: "open" });
 
-/** Only one that was played can be won or lost. */
-export type SettledBossTicket = PlayedTicket & { readonly status: "won" | "lost"; readonly settledAt: number };
+/** Only one that was played can be won or lost. `finishedAt`: when its game was played to the end; without it the ticket was given up, or is older than the record. */
+export type SettledBossTicket = PlayedTicket & { readonly status: "won" | "lost"; readonly settledAt: number; readonly finishedAt?: number };
 
 export type BossTicket = OpenBossTicket | SettledBossTicket;
 
@@ -60,7 +60,7 @@ export function finishBossTicket(ticket: BossTicket, placement: BossGamePlacemen
   if (ticket.status !== "open") return { ticket, answer: "settled" };
   if (ticket.starts === 0) return { ticket, answer: "not_started" };
   if (now - ticket.startedAt < FASTEST_BOSS_GAME_MS) return { ticket, answer: "too_soon" };
-  return { ticket: settle(ticket, placement === 1 ? "won" : "lost", now), answer: "settled" };
+  return { ticket: { ...settle(ticket, placement === 1 ? "won" : "lost", now), finishedAt: now }, answer: "settled" };
 }
 
 export type PurchaseRuling =

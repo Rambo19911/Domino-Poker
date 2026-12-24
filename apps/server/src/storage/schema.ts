@@ -1179,6 +1179,22 @@ function bossTicketsSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0031: what tells a game that was played to its end from one that only ended (`finishedGames.ts`).
+ * `player_game_results.away` is 1 when the game played the seat at the end instead of its person;
+ * empty counts as played. `boss_tickets.finished_at` is when the ticket's game was played to its end;
+ * it stays empty for one lost by giving up, which `settled_at` does not tell apart.
+ *
+ * Only adds. Both are empty in every row from before, and in those the release before this one writes after a rollback.
+ */
+function finishedGamesSchema(t: DialectTypes, dialect: SchemaDialect): string {
+  const add = dialect === "pg" ? "ADD COLUMN IF NOT EXISTS" : "ADD COLUMN";
+  return `
+  ALTER TABLE player_game_results ${add} away INTEGER;
+  ALTER TABLE boss_tickets ${add} finished_at ${t.bigint};
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1233,6 +1249,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0027_user_profile", up: userProfileSchema() },
     { id: "0028_cup_donations", up: cupDonationsSchema(t) },
     { id: "0029_store_spends", up: storeSpendsSchema(t) },
-    { id: "0030_boss_tickets", up: bossTicketsSchema(t) }
+    { id: "0030_boss_tickets", up: bossTicketsSchema(t) },
+    { id: "0031_finished_games", up: finishedGamesSchema(t, dialect) }
   ];
 }
