@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { lessMotion } from "../../../lib/effects/motion";
-import { otherGame, type LobbyGame } from "../../../lib/classic/lobbyGame";
+import { COIN_GOES_ROUND, type LobbyGame } from "../../../lib/classic/lobbyGame";
 import type { LobbyClassic } from "../../../lib/shell/useClassicStack";
 
 /** How long after a flip the coin is edge-on: the lobby's words change behind it then. */
@@ -17,13 +17,20 @@ export const COIN_EDGE_MS = 380;
  * for less motion, whose coin does not turn.
  */
 export function useCoinTurn({ game, flips }: Pick<LobbyClassic, "game" | "flips">): LobbyGame {
-  const [turned, setTurned] = useState(flips);
-  const turns = !lessMotion();
+  const [shown, setShown] = useState({ game, flips });
+  // No flip brought this game: it is simply there, and the next flip starts from it.
+  if (shown.flips === flips && shown.game !== game) setShown({ game, flips });
+  const latest = useRef(shown);
   useEffect(() => {
-    if (turned === flips) return;
-    const timer = window.setTimeout(() => setTurned(flips), COIN_EDGE_MS);
+    latest.current = { game, flips };
+  }, [game, flips]);
+  // A flip in the middle of a turn sends a coin of two games back, and its edge comes anew;
+  // a coin that goes round turns on to the edge it was on its way to.
+  const turning = shown.flips === flips ? null : COIN_GOES_ROUND ? "on" : flips;
+  useEffect(() => {
+    if (turning === null) return;
+    const timer = window.setTimeout(() => setShown(latest.current), COIN_EDGE_MS);
     return () => window.clearTimeout(timer);
-  }, [turned, flips]);
-  // Each flip not yet shown turns the game once: an even number of them is the coin's own game.
-  return turns && (flips - turned) % 2 !== 0 ? otherGame(game) : game;
+  }, [turning]);
+  return lessMotion() ? game : shown.game;
 }

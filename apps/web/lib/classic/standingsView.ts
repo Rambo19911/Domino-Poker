@@ -4,7 +4,7 @@ import { classic, type PublicKey, type PublicLoadout } from "@domino-poker/share
 import { fivesMessagesOf } from "../fives/texts";
 import type { AppStrings, Locale } from "../i18n";
 
-import { CLASSIC_NAME } from "./brand";
+import { CLASSIC_NAME, FIVES_NAME } from "./brand";
 import { classicMessagesOf, type ClassicTexts } from "./texts";
 
 /**
@@ -15,7 +15,7 @@ import { classicMessagesOf, type ClassicTexts } from "./texts";
  */
 
 /** The games with standings of their own. Neither name is translated. */
-const NAMES: Readonly<Record<Rules, string>> = { classic: CLASSIC_NAME, fives: "All Fives" };
+const NAMES: Readonly<Record<Rules, string>> = { classic: CLASSIC_NAME, fives: FIVES_NAME };
 
 /** The same games as the switch between them shows them. */
 export const STANDINGS_GAMES = (["classic", "fives"] as const).map((id) => ({ id, label: NAMES[id] }));

@@ -84,6 +84,27 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("useClassicStack: the coin's games", () => {
+  it.each([
+    ["two games", undefined, ["classic", "poker", "classic"]],
+    ["three with All Fives in the build", "on", ["classic", "fives", "poker"]]
+  ])("are flipped through one after another, each flip counted and the last game kept on the device: %s", async (_, fives, met) => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_CLASSIC_MODE", "on");
+    vi.stubEnv("NEXT_PUBLIC_CLASSIC_FIVES", fives);
+    const built = await import("../../lib/shell/useClassicStack");
+    vi.unstubAllEnvs();
+    const { result } = renderHook(() => built.useClassicStack(loader().load, () => undefined, true));
+    const flipped = met.map(() => {
+      act(() => result.current.lobby?.onSwitch());
+      return result.current.lobby?.game;
+    });
+    expect(flipped).toEqual(met);
+    expect(result.current.lobby?.flips).toBe(3);
+    expect(window.localStorage.getItem("domino-poker-game")).toBe(met[2]);
+  });
+});
+
 describe("useClassicStack: a match against bots", () => {
   it("opens the setup over the lobby from the wheel, at the bots' address, and asks for no table yet", () => {
     const { load } = loader();

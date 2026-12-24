@@ -5,6 +5,7 @@ import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
 
 import { LobbyScreen } from "../components/LobbyScreen";
 import { CLASSIC_EMBLEM_SRC } from "../components/classic/ClassicTable";
+import type { LobbyParts } from "../components/classic/hub/lobbyParts";
 import { COIN_EDGE_MS } from "../components/classic/hub/useCoinTurn";
 import { classicTexts } from "../lib/classic/texts";
 import { useBossArena } from "../lib/boss/useBossArena";
@@ -15,7 +16,7 @@ import { getAppStrings } from "../lib/i18n";
 import { LOGO_SRC } from "../lib/site";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
 import { usePlayerStore } from "../lib/store/usePlayerStore";
-import { useAudioSettings } from "../lib/useAudioSettings";
+import { useAudioSettings, type AudioSettings } from "../lib/useAudioSettings";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
 
 /**
@@ -410,6 +411,17 @@ describe("the coin's turn", () => {
     }
   });
 
+  it("goes there and back between two games, each on a face of its own", () => {
+    const lies = () => PLACES.map((place) => [coin(place).style.getPropertyValue("--coin-half-turns"), ...[...coin(place).querySelectorAll("img")].map((img) => img.getAttribute("src"))]);
+    const at = (halfTurns: string) => PLACES.map(() => [halfTurns, LOGO_SRC, CLASSIC_EMBLEM_SRC]);
+    const view = render(<Lobby classic={classicOf("poker")} />);
+    expect(lies()).toEqual(at("0"));
+    view.rerender(<Lobby classic={classicOf("classic", 100, 1)} />);
+    expect(lies()).toEqual(at("1"));
+    view.rerender(<Lobby classic={classicOf("poker", 100, 2)} />);
+    expect(lies()).toEqual(at("0"));
+  });
+
   it("changes the wheel's words when the coin is edge-on, not before", () => {
     motion(false);
     vi.useFakeTimers();
@@ -447,6 +459,26 @@ describe("the coin's turn", () => {
     expect(branch(".modeWheel").words[0]).toBe("Classic Domino");
   });
 
+  it("waits for the last flip's own edge when it is flipped to and fro in a hurry", () => {
+    motion(false);
+    vi.useFakeTimers();
+    const view = render(<Lobby classic={classicOf("poker")} />);
+    for (const [flip, game] of (["classic", "poker", "classic"] as const).entries()) {
+      view.rerender(<Lobby classic={classicOf(game, 100, flip + 1)} />);
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+    }
+    act(() => {
+      vi.advanceTimersByTime(COIN_EDGE_MS - 101);
+    });
+    expect(arc().label).toBe(t.roundCount);
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(arc().label).toBe(ct("target"));
+  });
+
   it("changes the words at once for a player who asked for less motion", () => {
     const view = render(<Lobby classic={classicOf("poker")} />);
     view.rerender(<Lobby classic={classicOf("classic", 100, 1)} />);
@@ -460,6 +492,146 @@ describe("the coin's turn", () => {
     view.rerender(<Lobby classic={classicOf("classic")} />);
     expect(arc().label).toBe(ct("target"));
     expect(coin(".modeWheel").hasAttribute("data-moved")).toBe(false);
+  });
+});
+
+describe("the coin of three games, in a build with All Fives", () => {
+  /** The hub as such a build has it: the switches are read once, when it loads. */
+  async function withFives() {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_CLASSIC_MODE", "on");
+    vi.stubEnv("NEXT_PUBLIC_CLASSIC_FIVES", "on");
+    const { GameCoin } = await import("../components/classic/hub/GameCoin");
+    const { useCoinTurn } = await import("../components/classic/hub/useCoinTurn");
+    const { ClassicLobbyFace } = await import("../components/classic/hub/ClassicLobbyFace");
+    const { GAME_BRANDS } = await import("../lib/classic/brand");
+    vi.unstubAllEnvs();
+    return { GameCoin, useCoinTurn, ClassicLobbyFace, gameOf: (src: string | null) => Object.entries(GAME_BRANDS).find(([, { emblem }]) => emblem === src)?.[0] };
+  }
+
+  /** How the coin lies: the half turns it goes to, and the games on its front and its back. */
+  function lies(gameOf: (src: string | null) => string | undefined) {
+    const [front, back] = [...document.querySelectorAll(".gameCoinFace img")].map((img) => gameOf(img.getAttribute("src")));
+    return { halfTurns: Number(one(".gameCoin").style.getPropertyValue("--coin-half-turns")), front, back };
+  }
+
+  /** The coin caught in a turn, as the browser reports it: the cosine of its angle. */
+  function caughtAt(cosine: number): void {
+    vi.stubGlobal("getComputedStyle", () => ({ transform: `matrix3d(${cosine}, 0, -0.8, 0, 0, 1, 0, 0, 0.8, 0, ${cosine}, 0, 0, 0, 0, 1)` }));
+  }
+
+  it("goes round always the same way, each game coming on the face that was hidden", async () => {
+    const { GameCoin, gameOf } = await withFives();
+    const view = render(<GameCoin game="poker" flips={0} />);
+    expect(lies(gameOf)).toEqual({ halfTurns: 0, front: "poker", back: "classic" });
+    const turns = (["classic", "fives", "poker", "classic"] as const).map((game, turn) => {
+      view.rerender(<GameCoin game={game} flips={turn + 1} />);
+      return lies(gameOf);
+    });
+    expect(turns).toEqual([
+      { halfTurns: 1, front: "poker", back: "classic" },
+      { halfTurns: 2, front: "fives", back: "classic" },
+      { halfTurns: 3, front: "fives", back: "poker" },
+      { halfTurns: 4, front: "classic", back: "poker" }
+    ]);
+  });
+
+  it("changes only the face that is hidden when it is flipped again in the middle of a turn", async () => {
+    const { GameCoin, gameOf } = await withFives();
+    const view = render(<GameCoin game="poker" flips={0} />);
+    view.rerender(<GameCoin game="classic" flips={1} />);
+    // Domino Poker is still seen: the turn goes on, now to All Fives.
+    caughtAt(0.6);
+    view.rerender(<GameCoin game="fives" flips={2} />);
+    expect(lies(gameOf)).toEqual({ halfTurns: 1, front: "poker", back: "fives" });
+    // All Fives is seen, the turn not yet over: another half turn, with the next game on the other side.
+    caughtAt(-0.6);
+    view.rerender(<GameCoin game="poker" flips={3} />);
+    expect(lies(gameOf)).toEqual({ halfTurns: 2, front: "poker", back: "fives" });
+    view.rerender(<GameCoin game="classic" flips={4} />);
+    expect(lies(gameOf)).toEqual({ halfTurns: 2, front: "classic", back: "fives" });
+  });
+
+  it("has every emblem fetched before a first press", async () => {
+    const { GameCoin, gameOf } = await withFives();
+    const fetched: (string | undefined)[] = [];
+    vi.stubGlobal(
+      "Image",
+      class {
+        set src(src: string) {
+          fetched.push(gameOf(src));
+        }
+      }
+    );
+    render(<GameCoin game="poker" flips={0} />);
+    expect(fetched).toEqual(["poker", "classic", "fives"]);
+  });
+
+  it("has Classic's rules on All Fives too, not Domino Poker's", async () => {
+    const { ClassicLobbyFace } = await withFives();
+    const poker = { branches: [], rules: () => <p>Domino Poker rules</p> } as unknown as LobbyParts;
+    const audio = { play: vi.fn() } as unknown as AudioSettings;
+    render(
+      <ClassicLobbyFace classic={classicOf("fives")} audio={audio} labels={t} locale="en" user={null} getToken={() => undefined} poker={poker}>
+        {(parts) => parts.rules(() => undefined)}
+      </ClassicLobbyFace>
+    );
+    expect(screen.getByRole("dialog", { name: ct("guideTitle") })).toBeTruthy();
+  });
+
+  it("is simply there on the game the device kept, with no turn", async () => {
+    const { GameCoin, gameOf } = await withFives();
+    const view = render(<GameCoin game="poker" flips={0} />);
+    view.rerender(<GameCoin game="fives" flips={0} />);
+    expect(lies(gameOf)).toMatchObject({ halfTurns: 0, front: "fives" });
+    expect(one(".gameCoin").hasAttribute("data-moved")).toBe(false);
+    expect(screen.getByRole("status").textContent).toBe("All Fives");
+  });
+
+  it("changes the lobby's words once, as it comes edge-on, to the game flipped to last", async () => {
+    motion(false);
+    vi.useFakeTimers();
+    const { useCoinTurn } = await withFives();
+    const Words = (props: Pick<LobbyClassic, "game" | "flips">) => <p>{useCoinTurn(props)}</p>;
+    const view = render(<Words game="poker" flips={0} />);
+    const after = (ms: number) => {
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+      return one("p").textContent;
+    };
+    view.rerender(<Words game="classic" flips={1} />);
+    expect(after(COIN_EDGE_MS - 1)).toBe("poker");
+    view.rerender(<Words game="fives" flips={2} />);
+    expect(one("p").textContent).toBe("poker");
+    expect(after(1)).toBe("fives");
+    view.rerender(<Words game="poker" flips={3} />);
+    expect(after(COIN_EDGE_MS - 1)).toBe("fives");
+    expect(after(1)).toBe("poker");
+  });
+
+  it.each([
+    ["poker", "fives"],
+    ["classic", "poker"],
+    ["fives", "classic"]
+  ] as const)("keeps the words of %s until the edge when one flip leads past the next game, to %s", async (from, to) => {
+    motion(false);
+    vi.useFakeTimers();
+    const { useCoinTurn } = await withFives();
+    const Words = (props: Pick<LobbyClassic, "game" | "flips">) => <p>{useCoinTurn(props)}</p>;
+    // The lobby starts on Domino Poker and gets the game the device kept without a flip.
+    const view = render(<Words game="poker" flips={0} />);
+    view.rerender(<Words game={from} flips={0} />);
+    expect(one("p").textContent).toBe(from);
+    view.rerender(<Words game={to} flips={1} />);
+    act(() => {
+      vi.advanceTimersByTime(COIN_EDGE_MS - 1);
+    });
+    expect(one("p").textContent).toBe(from);
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(one("p").textContent).toBe(to);
   });
 });
 

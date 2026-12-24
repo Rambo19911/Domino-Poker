@@ -3,7 +3,7 @@
 import type { CSSProperties } from "react";
 
 import { GAME_BRANDS } from "../../../lib/classic/brand";
-import { otherGame, type LobbyGame } from "../../../lib/classic/lobbyGame";
+import { nextGame, type LobbyGame } from "../../../lib/classic/lobbyGame";
 import type { ClassicTexts } from "../../../lib/classic/texts";
 import type { BranchPlace } from "../../LobbyWheel";
 import { branchDrawings, plateBox, WHEEL_CENTRE } from "../../wheelBranch";
@@ -33,7 +33,7 @@ const BOXES: CSSProperties = Object.assign(
 );
 
 interface BranchProps {
-  /** The game the lobby shows now: the branch offers the other one. */
+  /** The game the lobby shows now: the branch offers the next one. */
   readonly shown: LobbyGame;
   readonly t: ClassicTexts;
   /** Whether a signed-in player's profile stands beside the wheel. */
@@ -41,7 +41,7 @@ interface BranchProps {
   readonly onSwitch: () => void;
 }
 
-/** The branch that flips the lobby's coin to the other game, where the lobby draws it. */
+/** The branch that flips the lobby's coin to the next game, where the lobby draws it. */
 export function GameBranch({ place, ...props }: BranchProps & { readonly place: BranchPlace }) {
   return place === "wheel" ? <GameWheelBranch {...props} /> : <SwitchButton {...props} className="gameBranch gameBranchCompact" />;
 }
@@ -82,7 +82,7 @@ function SwitchButton({
   style,
   lifts
 }: BranchProps & { readonly className: string; readonly style?: CSSProperties; readonly lifts?: string | undefined }) {
-  const offered = otherGame(shown);
+  const offered = nextGame(shown);
   const { name, emblem } = GAME_BRANDS[offered];
   return (
     <button

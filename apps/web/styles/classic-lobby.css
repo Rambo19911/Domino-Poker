@@ -1,4 +1,4 @@
-/* Classic Domino in the lobby: the coin of two games in the wheel's centre and
+/* Classic Domino in the lobby: the coin of its games in the wheel's centre and
    the branch that flips it, on the wheel's right side. Nothing here is drawn
    without NEXT_PUBLIC_CLASSIC_MODE=on. Colours come from tokens only.
 
@@ -25,16 +25,13 @@
 .gameCoin {
   position: absolute;
   inset: 0;
+  transform: rotateY(calc(var(--coin-half-turns) * 180deg));
   transform-style: preserve-3d;
 }
 
-/* The turn is played for a flip only: a coin that arrives on Classic Domino is there. */
+/* The turn is played for a flip only: a coin that arrives on another game than the first is there. */
 .gameCoin[data-moved] {
   transition: transform 0.85s cubic-bezier(0.3, 0.1, 0.2, 1);
-}
-
-.gameCoin[data-game="classic"] {
-  transform: rotateY(180deg);
 }
 
 .gameCoinFace {
@@ -199,7 +196,7 @@
   aspect-ratio: 1;
 }
 
-/* The other game's emblem fills the plate: it says where the branch leads. How
+/* The next game's emblem fills the plate: it says where the branch leads. How
    bright it is, and the veil behind the words, are the cup's branch's (cup.css). */
 .gameBranchBg {
   position: absolute;

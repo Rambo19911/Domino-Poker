@@ -6,7 +6,7 @@ import type { SoloGameStarted } from "@domino-poker/shared";
 
 import { useClassicLink, type ClassicLink } from "../classic/classicLink";
 import { CLASSIC_ON } from "../classic/classicSwitch";
-import { otherGame, useLobbyGame, type LobbyGame } from "../classic/lobbyGame";
+import { nextGame, useLobbyGame, type LobbyGame } from "../classic/lobbyGame";
 import { useSeatHold } from "../classic/rooms/seatHold";
 import { askForMatch } from "../classic/soloRecord";
 
@@ -26,7 +26,7 @@ export interface LobbyClassic {
   readonly game: LobbyGame;
   /** How many times the player has flipped the coin since the page opened: a flip is played, a kept choice is not. */
   readonly flips: number;
-  /** Flips the coin to the other game. */
+  /** Flips the coin to the next game. */
   readonly onSwitch: () => void;
   /** The points a Classic match is played to: the wheel's arc and the setup choose the same ones. */
   readonly target: number;
@@ -128,7 +128,7 @@ export function useClassicStack<Table>(loadTable: () => Promise<Table>, getToken
         game,
         flips,
         onSwitch: () => {
-          choose(otherGame(game));
+          choose(nextGame(game));
           setFlips((count) => count + 1);
         },
         target,
