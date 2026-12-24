@@ -367,6 +367,8 @@ export function LobbyScreen({
                     claim={daily.claim}
                     weeklyState={weekly.state}
                     weeklyClaim={weekly.claim}
+                    resetAt={daily.resetAt}
+                    weeklyResetAt={weekly.resetAt}
                     bosses={bosses}
                     onOpenArena={() => {
                       closeDialog("tasks")();

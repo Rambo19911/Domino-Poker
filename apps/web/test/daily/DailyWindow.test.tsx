@@ -57,6 +57,8 @@ function renderWindow(overrides: Partial<Props> = {}) {
     claim: vi.fn(),
     weeklyState: WEEKLY_STATE,
     weeklyClaim: vi.fn(),
+    resetAt: Date.now() + 3_661_000,
+    weeklyResetAt: Date.now() + 3_661_000,
     bosses: bossArenaView("account", WEEKLY_STATE),
     onOpenArena: vi.fn(),
     onBalanceChange: vi.fn(),
@@ -79,7 +81,7 @@ describe("the tasks on a computer", () => {
   beforeEach(() => setWidth(COMPUTER));
 
   it("has both lists on the screen at once, each with its own words and clock, and no switch between them", () => {
-    renderWindow({ weeklyState: { ...WEEKLY_STATE, secondsUntilReset: 4 * 86_400 + 3661 } });
+    renderWindow({ weeklyResetAt: Date.now() + (4 * 86_400 + 3661) * 1000 });
     expect(list(en.dailyTab).getByText("Win a game with 10 rounds on Medium")).toBeTruthy();
     expect(list(en.dailyTab).getByText(en.dailyTasksSubtitle)).toBeTruthy();
     expect(list(en.dailyTab).getByText("Resets in 01:01:01")).toBeTruthy();

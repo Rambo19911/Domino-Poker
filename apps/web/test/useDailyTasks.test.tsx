@@ -123,6 +123,19 @@ describe("useDailyTasks (game -> game end -> back to lobby -> available)", () =>
     expect(result.current.state?.tasks[0]?.progress).toBe(1);
   });
 
+  it("tells the end of the day as an instant, and asks for the new day's tasks when it comes", async () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    vi.mocked(apiDailyTasks).mockResolvedValue(ok(view(1)));
+    const { result } = renderHook(() => useDailyTasks(getToken, true, 0));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.resetAt).toBe(2_000_000);
+    vi.mocked(apiDailyTasks).mockResolvedValue(ok(view(0)));
+    await act(() => vi.advanceTimersByTimeAsync(1_000_000));
+    expect(result.current.anyClaimable).toBe(false);
+    expect(result.current.resetAt).toBe(3_000_000);
+    vi.useRealTimers();
+  });
+
   it("clears state when the user logs out (enabled -> false)", async () => {
     vi.mocked(apiDailyTasks).mockResolvedValue(ok(view(1)));
     const { result, rerender } = renderHook(

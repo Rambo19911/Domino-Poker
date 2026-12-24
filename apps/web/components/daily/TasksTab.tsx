@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { ARENA_EMBLEM_SRC } from "../../lib/boss/bossArt";
 import { isBossTask, type BossArenaView } from "../../lib/boss/bossArena";
@@ -62,6 +62,9 @@ interface TasksTabProps {
   readonly state: DailyTasksView | null;
   readonly claim: (taskId: string) => Promise<DailyClaimView | null>;
   readonly weeklyState: WeeklyTasksView | null;
+  /** When each list begins anew, by the device's clock; null until its tasks have come. */
+  readonly resetAt: number | null;
+  readonly weeklyResetAt: number | null;
   readonly weeklyClaim: (taskId: string) => Promise<WeeklyClaimView | null>;
   /** The boss challenges: played and paid in the Boss Arena, where the last row of the weekly list leads. */
   readonly bosses: BossArenaView;
@@ -70,7 +73,7 @@ interface TasksTabProps {
 }
 
 /** The daily and the weekly tasks: side by side, or one of them and a switch where there is no room for both. */
-export function TasksTab({ audio, labels: t, locale, state, claim, weeklyState, weeklyClaim, bosses, onOpenArena, onBalanceChange }: TasksTabProps) {
+export function TasksTab({ audio, labels: t, locale, state, claim, weeklyState, weeklyClaim, resetAt, weeklyResetAt, bosses, onOpenArena, onBalanceChange }: TasksTabProps) {
   const [shown, setShown] = useState<ListId>("daily");
   const narrow = useNarrow();
   const { claiming, failed, forget, run } = useRewardClaim(audio, onBalanceChange);
@@ -88,7 +91,7 @@ export function TasksTab({ audio, labels: t, locale, state, claim, weeklyState, 
     note: t.dailyTasksSubtitle,
     help: { label: t.dailyInfoLabel, lines: [t.dailyInfoConditions, t.dailyInfoDifficulty, t.dailyInfoSpOnly] },
     rows: dailyRows(t, state),
-    endsAt: useEndOf(state),
+    endsAt: resetAt,
     onClaim: (id) => collect(id, claim)
   };
   const weekly: TaskList = {
@@ -97,7 +100,7 @@ export function TasksTab({ audio, labels: t, locale, state, claim, weeklyState, 
     note: t.weeklyTasksSubtitle,
     help: { label: t.weeklyInfoLabel, lines: [t.weeklyInfoConditions, t.weeklyInfoReset] },
     rows: weeklyRows(t, weeklyState),
-    endsAt: useEndOf(weeklyState),
+    endsAt: weeklyResetAt,
     onClaim: (id) => collect(id, weeklyClaim)
   };
 
@@ -291,11 +294,6 @@ function Help({ id, label, lines, onPress }: { readonly id: string; readonly lab
 }
 
 const deviceClock = (): number => Date.now();
-
-/** When the tasks begin anew, by the device's clock: the server says only how long it is until then. */
-function useEndOf(tasks: { readonly secondsUntilReset: number } | null): number | null {
-  return useMemo(() => (tasks === null ? null : deviceClock() + tasks.secondsUntilReset * 1000), [tasks]);
-}
 
 function ResetLine({ text, locale, endsAt }: { readonly text: string; readonly locale: Locale; readonly endsAt: number }) {
   const days = cupTexts(locale);
