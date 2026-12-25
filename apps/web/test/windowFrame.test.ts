@@ -49,6 +49,13 @@ describe("the frame of a window", () => {
     expect(rules.filter(({ selector }) => /::(?:before|after)$/u.test(selector) && isForWindow(selector.replace(/::\w+$/u, ""))).map(told)).toEqual([]);
   });
 
+  it("has what a season leaves on it from that season alone: without one, its ordinary edge", () => {
+    expect(read("styles", "window-frame.css")).toMatch(/\n\.glass:where\([^{]*\{\s*border-image:\s*var\(--cap-image, none\)/u);
+    // The build writes `border-image: none` as nothing at all, and the picture stays: `border-image-source: none` is kept.
+    const lost = readdirSync(join(web, "styles")).filter((file) => /border-image:\s*none/u.test(read("styles", file).replace(/\/\*[\s\S]*?\*\//gu, "")));
+    expect(lost).toEqual([]);
+  });
+
   it("stays where it is: what is long scrolls inside a window, never the window", () => {
     expect(rules.filter(({ selector, body }) => isForWindow(selector) && !selector.includes("::") && /(?:^|;)\s*overflow(?:-y)?\s*:[^;]*\b(?:auto|scroll)\b/u.test(body)).map(told)).toEqual([]);
   });

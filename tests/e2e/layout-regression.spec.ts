@@ -421,6 +421,101 @@ test("a dialog uses a phone's width: the new multiplayer room's, as the settings
   expect(box.x + box.width).toBeLessThanOrEqual(width - 8);
 });
 
+// What a season leaves on a window (snow on its top, leaves at its foot) stands out over its edge, and the
+// window gives it that room. The seasons' own stylesheets say it; here two are put on by hand: the one that
+// is highest, over the window, and one that is wide too, under it.
+const CAPS = {
+  winter: "--cap-slice: 209 353 0 600; --cap-width: calc(104px * var(--cap-scale)) calc(176px * var(--cap-scale)) 0 calc(300px * var(--cap-scale)); --cap-top: calc(56px * var(--cap-scale)); --cap-side: calc(12px * var(--cap-scale)); --cap-outset: var(--cap-top) var(--cap-side) 0 var(--cap-side)",
+  autumn: "--cap-slice: 0 660 308 20; --cap-width: 0 calc(286px * var(--cap-scale)) calc(134px * var(--cap-scale)) calc(10px * var(--cap-scale)); --cap-top: calc(40px * var(--cap-scale)); --cap-side: calc(40px * var(--cap-scale)); --cap-outset: 0 var(--cap-side) var(--cap-top) 0"
+} as const;
+
+/** Once a window is open: the page sets the theme of its own accord as it starts. */
+async function wear(page: Page, season: keyof typeof CAPS): Promise<void> {
+  await page.addStyleTag({ content: `[data-theme="${season}"], [data-theme="${season}"] .glass { --cap-image: linear-gradient(#fff, #fff); ${CAPS[season]} }` });
+  await page.evaluate((id) => (document.documentElement.dataset.theme = id), season);
+}
+
+/** A window of the lobby, open and at rest. */
+async function openFromLobby(page: Page, button: string, dialog: string): Promise<Locator> {
+  const window = page.locator(dialog);
+  await expect(async () => {
+    if (!(await window.isVisible())) await page.locator(button).click({ timeout: 1_000 });
+    await expect(window).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+  await window.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
+  return window;
+}
+
+/** Whether a window has a cap, how far that stands out over its edges, how much of it the screen cuts off, and whether both its ends fit: if not, the browser draws it smaller, and it hangs in the air. */
+const capOf = (window: Locator) =>
+  window.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const scale = box.width / (element as HTMLElement).offsetWidth;
+    const { borderImageSource, borderImageOutset, borderImageWidth } = getComputedStyle(element);
+    const sides = (told: string): readonly [number, number, number, number] => {
+      const [top = 0, right = top, bottom = top, left = right] = told.split(" ").map((side) => Number.parseFloat(side) * scale);
+      return [top, right, bottom, left];
+    };
+    const out = sides(borderImageOutset);
+    const drawn = sides(borderImageWidth);
+    const room = [box.top, innerWidth - box.right, innerHeight - box.bottom, box.left];
+    return {
+      worn: borderImageSource !== "none",
+      out: Math.max(...out),
+      cut: Math.max(...out.map((side, nth) => side - room[nth]!)),
+      fits: drawn[1] + drawn[3] <= box.width + out[1] + out[3] + 0.5
+    };
+  });
+
+test("on a phone the Store fills the screen and the settings use its width, in a season as without one", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const season of [null, "winter", "autumn"] as const) {
+    await page.goto("/");
+    const settings = await openFromLobby(page, ".lobbySettingsButton", ".settingsDialog");
+    if (season !== null) await wear(page, season);
+    expect(Math.round((await settings.boundingBox())!.width), `the settings, ${season}`).toBe(352);
+    expect((await capOf(settings)).worn, `the settings' cap, ${season}`).toBe(season !== null);
+    await page.keyboard.press("Escape");
+    await expect(settings).toHaveCount(0);
+    const store = await openFromLobby(page, ".lobbyStoreButton", ".storeDialog");
+    expect(await store.boundingBox(), `the Store, ${season}`).toEqual({ x: 0, y: 0, width: 390, height: 844 });
+    expect((await capOf(store)).worn, `the Store's cap, ${season}`).toBe(false);
+  }
+});
+
+for (const [width, height] of [[1920, 910], [1366, 768], [1366, 600], [844, 390], [390, 844]] as const) {
+  test(`what a season leaves on a window is whole on the screen at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    for (const season of ["winter", "autumn"] as const) {
+      await page.goto("/");
+      await openFromLobby(page, ".lobbySettingsButton", ".settingsDialog");
+      await wear(page, season);
+      for (const [button, dialog] of [[".lobbySettingsButton", ".settingsDialog"], [".lobbyHelpButton", ".rulesDialog"], [".lobbyStoreButton", ".storeDialog"]] as const) {
+        const window = await openFromLobby(page, button, dialog);
+        const cap = await capOf(window);
+        const fills = dialog === ".storeDialog" && width <= 480;
+        expect(cap.worn, `${dialog} has it, ${season}`).toBe(!fills);
+        if (!fills) expect(cap.out, `${dialog}: it stands out, ${season}`).toBeGreaterThan(10);
+        expect(cap.cut, `${dialog}: cut off by the screen, px, ${season}`).toBeLessThanOrEqual(0);
+        await page.keyboard.press("Escape");
+        await expect(window).toHaveCount(0);
+      }
+    }
+  });
+}
+
+test("what a season leaves on a small question is smaller with it, and lies on its edge", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/");
+  await clickVisiblePlayButton(page, "desktop");
+  const question = await openFromLobby(page, ".exitButton", ".exitDialog");
+  await wear(page, "winter");
+  const cap = await capOf(question);
+  expect(cap).toMatchObject({ worn: true, fits: true });
+  expect(cap.out).toBeLessThan(56);
+  expect(cap.cut).toBeLessThanOrEqual(0);
+});
+
 test("with less motion a changed style is in place at once, not a frame later", async ({ page }) => {
   await page.goto("/");
   const top = await page.evaluate(() => {

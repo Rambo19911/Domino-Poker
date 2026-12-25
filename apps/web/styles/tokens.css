@@ -215,6 +215,20 @@
   --glass-highlight-rgb: 255 255 255;
   --glass-inset-shadow-color: rgb(0 0 0 / 0.34);
   --modal-scrim: rgb(0 0 0 / 0.30);
+
+  /* A season's pictures get smaller with the screen, without a step: whole from 1000 px on, 0.4 on a phone. */
+  --season-scale: clamp(0.4, tan(atan2(100vw, 1000px)), 1);
+  /* What it leaves on a window is smaller on a narrow one too (window-frame.css). */
+  --cap-scale: var(--season-scale);
+  /* The thin edge of a window, where that picture stands in the place of its border. */
+  --window-line: transparent;
+}
+
+/* A phone held sideways is wide, and is a phone. */
+@media (max-height: 500px) {
+  :root {
+    --season-scale: 0.4;
+  }
 }
 
 /* ── PER-EKRĀNA KRĀSU SASKAŅOŠANA AR SVG FONA PALETI ──────────────────────────

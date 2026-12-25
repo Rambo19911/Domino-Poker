@@ -13,7 +13,8 @@
   box-shadow:
     0 22px 60px rgb(var(--shadow-rgb) / 0.48),
     inset 0 1px 0 rgb(var(--glass-highlight-rgb) / 0.14),
-    inset 0 -1px 0 var(--glass-inset-shadow-color);
+    inset 0 -1px 0 var(--glass-inset-shadow-color),
+    inset 0 0 0 1px var(--window-line);
 }
 
 /* What is said in red or green right on that surface: the colours of buttons and marks are too dark to be read there. */
@@ -37,7 +38,8 @@
     box-shadow:
       0 22px 60px var(--glass-shadow-color),
       inset 0 1px 0 rgb(var(--glass-highlight-rgb) / var(--glass-highlight-alpha)),
-      inset 0 -1px 0 var(--glass-inset-shadow-color);
+      inset 0 -1px 0 var(--glass-inset-shadow-color),
+      inset 0 0 0 1px var(--window-line);
     /* A faint dark halo behind the letters, each of its own colour's need: the most behind the middling bright colours
        of a theme, less behind white, and none behind the dark words of a bright button. */
     --halo: oklch(from currentColor 0 0 0 / min((l - 0.4) * 5, 1.9 - l * 1.3));

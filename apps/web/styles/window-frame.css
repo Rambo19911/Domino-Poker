@@ -132,6 +132,66 @@
   animation: frameTurn var(--frame-lap) linear;
 }
 
+/* What a season leaves on a window, its cap: snow on the top, leaves at the foot. A picture in the place of the border, for
+   that one is not cut by the window's own `overflow`, and lies under the words and the buttons. The window leaves it room
+   on the screen (dialogs.css). As strong as glass.css, whose `border` would take it away: a window that has no border by a
+   stronger rule, as what fills a phone's screen, has no cap.
+
+   A season's own stylesheet says it, on `[data-theme="…"], [data-theme="…"] .glass`, so that a narrow window works it out
+   anew; every size is times `--cap-scale`:
+     --cap-image, --cap-slice, --cap-width, --cap-outset   the parts of `border-image`
+     --cap-top    how far it stands out above or below the window, whichever is more
+     --cap-side   how far at its left or right
+     --window-line   the window's thin edge, in the place of the border */
+.glass:where([role="dialog"]:not([data-frame="off"], [data-frame="corners"])) {
+  border-image: var(--cap-image, none) var(--cap-slice, 0) / var(--cap-width, 0) / var(--cap-outset, 0);
+}
+
+/* The slots' picture fills their window up to its edge, and would cut the cap off there. (The build leaves nothing of
+   `border-image: none`.) */
+.slotsDialog {
+  border-image-source: none;
+}
+
+/* The gifts are a sheet from the bottom there. */
+@media (orientation: portrait) and (max-width: 768px) {
+  .giftDialog {
+    border-image-source: none;
+  }
+}
+
+/* A cap is made for a window of 460 px or more. On a narrower one it is as much smaller: the browser would do that by
+   itself, but not to how far it stands out, and snow would hang in the air over the window. */
+:where(.exitDialog) {
+  --cap-scale: min(var(--season-scale), 400 / 460);
+}
+
+:where(.numberDialog) {
+  --cap-scale: min(var(--season-scale), 350 / 460);
+}
+
+:where(.playerNoteDialog) {
+  --cap-scale: min(var(--season-scale), 220 / 460);
+}
+
+/* A player's banner fills the top of the card, and would cut the cap off there: it is drawn once more over the banner, on
+   the same place, and stays there when the card scrolls. The picture of the player and the way out are over it. */
+.playerCardDialog .cardBanner {
+  overflow: clip;
+}
+
+.playerCardDialog .cardBanner::before {
+  position: sticky;
+  top: 0;
+  display: block;
+  height: 300px;
+  margin: 0 -1px -300px;
+  border-image: var(--cap-image, none) var(--cap-slice, 0) / var(--cap-width, 0) / var(--cap-outset, 0);
+  pointer-events: none;
+  content: "";
+  translate: 0 -1px;
+}
+
 @keyframes frameTurn {
   0% {
     opacity: 0;

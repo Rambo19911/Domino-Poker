@@ -62,12 +62,14 @@
 }
 
 /* The window of daily rewards: as wide as a scene and one column of words, and the same size on every tab,
-   so nothing jumps. What is higher than the window scrolls: nothing is cut or printed over. */
+   so nothing jumps. While a season is worn it leaves more room on the screen (`--window-room`, dialogs.css).
+   What is higher than the window scrolls: nothing is cut or printed over. */
 .dailyWindow {
-  --scene: min(620px, 100dvh - var(--app-top) - 232px);
+  --scene: min(620px, 100dvh - var(--app-top) - 192px - 2 * var(--window-room, 20px));
   width: min(var(--scene) + 440px, 100vw - 40px);
-  max-width: none;
+  max-width: 100%;
   height: calc(var(--scene) + 172px);
+  min-height: 0;
   max-height: calc(100dvh - var(--app-top) - 40px);
 }
 
@@ -394,7 +396,7 @@
 /* A laptop's browser leaves about 650 px. */
 @media (max-height: 740px) and (min-width: 901px) {
   .dailyWindow {
-    --scene: max(340px, 100dvh - var(--app-top) - 214px);
+    --scene: max(340px, 100dvh - var(--app-top) - 174px - 2 * var(--window-room, 20px));
     width: min(var(--scene) + 470px, 100vw - 40px);
     height: calc(var(--scene) + 154px);
   }
@@ -416,7 +418,7 @@
 
   /* Under 280 px a scene's words can not be read: then the window scrolls. */
   .modalScale .dailyWindow {
-    --scene: clamp(280px, 100dvh - var(--app-top) - 494px, min(100vw - 72px, 480px));
+    --scene: clamp(280px, 100dvh - var(--app-top) - 470px - 2 * var(--window-room, 12px), min(100vw - 72px, 480px));
     position: relative;
     width: min(100%, 560px);
     height: auto;

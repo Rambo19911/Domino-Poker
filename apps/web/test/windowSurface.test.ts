@@ -92,6 +92,12 @@ describe("the surface of a window", () => {
     expect(rules.filter(({ selector }) => /\.glass-/u.test(selector)).map(tells)).toEqual([]);
   });
 
+  it("has its thin edge where a season's picture takes the border's place, with Glass off and on", () => {
+    const shadows = rules.filter(({ file, body }) => file === "glass.css" && /box-shadow\s*:/u.test(body));
+    expect(shadows).toHaveLength(2);
+    for (const { body } of shadows) expect(body).toMatch(/inset 0 0 0 1px var\(--window-line\)/u);
+  });
+
   it("is on everything that opens as a dialog", () => {
     const without = sources.flatMap(({ name, text }) =>
       tags(text, /<[a-z]\w*\b/gu)
