@@ -73,6 +73,26 @@ describe("another player's card", () => {
     expect(screen.queryByRole("img", { name: "Patron" })).toBeNull();
   });
 
+  it.each([
+    ["en", 5, "Domino Tree: Star Tree"],
+    ["en", 1, "Domino Tree: Seedling"],
+    ["lv", 3, "Domino koks: Monētu koks"]
+  ] as const)("has the player's tree at the end of the name's row, named in the reader's language (%s, step %i)", async (locale, tree, name) => {
+    profileServer({ ...FULL, tree });
+    const card = await open({ locale });
+    const picture = within(card).getByRole("img", { name });
+    expect(picture.getAttribute("src")).toBe(`/assets/daily/tree/step-${tree}.webp`);
+    expect(picture.getAttribute("title")).toBe(name);
+    expect(picture.previousElementSibling?.textContent).toBe("MartaTrump Hunter");
+  });
+
+  it("without a tree has no picture of one", async () => {
+    profileServer(FULL);
+    const card = await open();
+    expect(card.querySelector("img[src*='/tree/']")).toBeNull();
+    expect(screen.queryByRole("img", { name: /Tree/u })).toBeNull();
+  });
+
   it("without a trophy and a game says so, with a win rate of 0%", async () => {
     profileServer(EMPTY);
     const card = await open();

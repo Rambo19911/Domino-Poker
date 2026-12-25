@@ -1,7 +1,7 @@
 "use client";
 
 import { titleForWins, type PublicKey, type TrophyId } from "@domino-poker/shared";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 import { shownTitle, titleLabel } from "../../lib/auth/titleLabel";
@@ -14,6 +14,9 @@ import { useEarnedTitle } from "../../lib/store/LoadoutContext";
 import { shopTexts } from "../../lib/store/texts";
 import { formatNumber } from "../../lib/text/format";
 import { intlLocale } from "../../lib/text/translate";
+import { treeTexts } from "../../lib/tree/texts";
+import { treePicture } from "../../lib/tree/treeArt";
+import { stepName } from "../../lib/tree/treeView";
 import { PatronBadge } from "../cup/PatronBadge";
 import { Dialog } from "../Dialog";
 import { GlassSwitch } from "../GlassControls";
@@ -97,7 +100,7 @@ export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken
     const problem = unsaved ? <p className="cardProblem" role="alert">{shopTexts(locale)("saveFailed")}</p> : null;
     return (
       <>
-        <CardHead name={now?.name ?? view.username} nameId={NAME_ID} avatarSrc={now?.avatarSrc ?? avatarUrl(view.avatar)} loadout={loadout} title={titleOf(t, { ...view, loadout })} badge={view.patron ? <PatronBadge localeCode={locale} /> : null} />
+        <CardHead name={now?.name ?? view.username} nameId={NAME_ID} avatarSrc={now?.avatarSrc ?? avatarUrl(view.avatar)} loadout={loadout} title={titleOf(t, { ...view, loadout })} badge={view.patron ? <PatronBadge localeCode={locale} /> : null} tree={<CardTree step={view.tree} locale={locale} />} />
         {picking && view.own !== null ? (
           <Picker labels={t} locale={locale} shown={view.trophies} earned={view.own.earned} problem={problem} onToggle={toggleTrophy} onBack={goBack} />
         ) : (
@@ -119,6 +122,18 @@ export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken
       </div>
     </Dialog>
   );
+}
+
+/** How high the tree of each step stands on a card, as a part of the full-grown one. */
+const GROWN = [[1, 0.5], [2, 0.72], [3, 0.84], [4, 0.93], [5, 1]] as const;
+
+/** The player's Domino Tree; nothing when none is planted. */
+function CardTree({ step, locale }: { readonly step: CardView["tree"]; readonly locale: Locale }) {
+  const grown = GROWN.find(([each]) => each === step);
+  if (grown === undefined) return null;
+  const [known, part] = grown;
+  const words = treeTexts(locale)("treeOnCard", { name: stepName(known, locale) });
+  return <img {...treePicture(`step-${known}`)} className="cardTree" alt={words} title={words} draggable={false} style={{ "--grown": part } as CSSProperties} />;
 }
 
 /** What stands in the card's place until it is there, or when it is not. */

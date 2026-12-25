@@ -33,6 +33,17 @@ describe("another player's card", () => {
     expect(card.get()).toEqual({ status: "ready", unsaved: false, card: { username: "Marta", avatar: "avatar-02", loadout: FULL.loadout, trophies: FULL.trophies, stats: FULL.stats, patron: false, own: null } });
   });
 
+  it("has the step of the player's tree, also on the player's own card, and none when the server tells none", async () => {
+    const steps = async () => (await Promise.all([theirs(), mine()].map(opened))).map((card) => {
+      const state = card.get();
+      return state.status === "ready" ? state.card.tree : state.status;
+    });
+    profileServer({ ...FULL, tree: 4 });
+    expect(await steps()).toEqual([4, 4]);
+    profileServer(FULL);
+    expect(await steps()).toEqual([undefined, undefined]);
+  });
+
   it("says that its stats are private when the server does not send them", async () => {
     profileServer(FULL, { publicStats: false });
     expect(shown(await opened(theirs())).stats).toBe("private");

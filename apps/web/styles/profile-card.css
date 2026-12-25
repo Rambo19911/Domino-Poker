@@ -43,6 +43,7 @@
 .cardHead {
   --card-banner: 120px;
   --card-avatar: 112px;
+  --card-tree: 126px;
 }
 
 .cardBanner {
@@ -120,6 +121,19 @@
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* It stands on the avatar's ground, free, with its crown over the banner's edge. */
+.cardTree {
+  flex: none;
+  width: auto;
+  height: calc(var(--card-tree) * var(--grown));
+  margin-left: auto;
+}
+
+/* A long name ends in "…" before the tree. */
+.cardWords:has(+ .cardTree) {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* --- Trophies: the places of the card, four over three, and all there are to choose from. --- */
@@ -342,10 +356,26 @@ button.cardTrophy:focus-visible {
 
   .cardHead {
     --card-banner: 100px;
+    --card-tree: 104px;
   }
 
   .playerCard > .cardBanner {
     height: 100px;
+  }
+
+  .cardTree {
+    max-width: 92px;
+    object-fit: contain;
+    object-position: 50% 100%;
+  }
+
+  /* A tree needs the room: any phone then takes the measures of the narrowest. */
+  .cardPerson:has(.cardTree) {
+    --card-avatar: 88px;
+
+    gap: 10px;
+    margin-top: -36px;
+    padding: 0 12px;
   }
 
   .cardTrophies {
@@ -417,11 +447,14 @@ button.cardTrophy:focus-visible {
     font-weight: 400;
   }
 
-  .cardName[data-long] {
+  /* Beside a tree there is less room for any name. */
+  .cardName[data-long],
+  .cardWords:has(+ .cardTree) .cardName {
     font-size: 14px;
   }
 
-  .cardName[data-long].plateBox {
+  .cardName[data-long].plateBox,
+  .cardWords:has(+ .cardTree) .cardName.plateBox {
     padding-inline: 8px;
   }
 }
@@ -436,7 +469,13 @@ button.cardTrophy:focus-visible {
     --card-banner: 60px;
   }
 
-  .cardName[data-long] {
+  /* On so low a banner its crown would lie under the way out. */
+  .playerCard:has(.cardTrophyChoice) .cardTree {
+    display: none;
+  }
+
+  .cardName[data-long],
+  .cardWords:has(+ .cardTree) .cardName {
     font-size: 13px;
     font-weight: 400;
   }

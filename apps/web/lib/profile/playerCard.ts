@@ -6,7 +6,7 @@ import { forgetProfile, keepProfile, keptProfile } from "./profileCache";
 export type ProfileStats = NonNullable<PublicProfile["stats"]>;
 
 /** A player's card as it is drawn. */
-export interface CardView extends Pick<PublicProfile, "username" | "avatar" | "loadout"> {
+export interface CardView extends Pick<PublicProfile, "username" | "avatar" | "loadout" | "tree"> {
   /** The ones shown, in their order. */
   readonly trophies: readonly TrophyId[];
   /** `loading`: just made public again, and not known here yet. */
@@ -155,8 +155,8 @@ export function createPlayerCard(key: PublicKey, token: string | undefined): Pla
   };
 }
 
-function cardOf({ username, avatar, loadout, trophies, stats, patron }: PublicProfile, own: OwnProfile | null): CardView {
-  const person = { username, avatar, loadout, patron: patron === true };
+function cardOf({ username, avatar, loadout, tree, trophies, stats, patron }: PublicProfile, own: OwnProfile | null): CardView {
+  const person = { username, avatar, loadout, tree, patron: patron === true };
   if (own === null) return { ...person, trophies, stats: stats ?? "private", own };
   const { earned, publicStats, showcase } = own;
   return {

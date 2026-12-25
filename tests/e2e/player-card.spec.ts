@@ -37,7 +37,9 @@ interface Account {
   showcase: string[] | null;
   readonly earned: readonly string[];
   /** Gave to the cup that is on. */
-  readonly patron?: true;
+  readonly patron?: true | undefined;
+  /** The step of the Domino Tree. */
+  readonly tree?: number;
   readonly stats: { readonly wins: number; readonly winRate: number; readonly games: number; readonly classicWins: number };
   /** The card's answer is an error. */
   broken: boolean;
@@ -48,7 +50,7 @@ const FULL: Account = { ...EMPTY, username: "Marta", loadout: WORN, earned: TROP
 const SOME = TROPHY_IDS.filter((_, at) => at < 2);
 
 function answerOf(asked: string, account: Account, language: string): unknown {
-  const { username, loadout, publicStats, showcase, earned, stats, patron } = account;
+  const { username, loadout, publicStats, showcase, earned, stats, patron, tree } = account;
   switch (asked) {
     case "/auth/me":
       return { user: { id: "card-e2e", publicKey: KEY, username, avatar: "avatar-02" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language };
@@ -59,7 +61,7 @@ function answerOf(asked: string, account: Account, language: string): unknown {
     case "/profile/me":
       return account.broken ? undefined : { publicStats, showcase, earned };
     case `/profile/${KEY}`:
-      return account.broken ? undefined : { username, avatar: "avatar-02", loadout, trophies: showcase ?? earned, ...(patron ? { patron } : {}), ...(publicStats ? { stats } : {}) };
+      return account.broken ? undefined : { username, avatar: "avatar-02", loadout, trophies: showcase ?? earned, ...(patron ? { patron } : {}), ...(tree ? { tree } : {}), ...(publicStats ? { stats } : {}) };
     default:
       return undefined;
   }
@@ -197,6 +199,70 @@ for (const size of SIZES) {
     });
   }
 }
+
+const TREES = [
+  { tree: 5, name: "Domino Tree: Star Tree", part: 1 },
+  { tree: 1, name: "Domino Tree: Seedling", part: 0.5 }
+] as const;
+
+/** The most common narrow phone: wide enough for the card's larger measures. */
+const NARROW = { width: 360, height: 800 } as const;
+
+for (const size of [...SIZES, NARROW])
+  for (const { tree, name, part } of TREES)
+    test(`the tree stands beside the longest name and a bought title, over neither (${size.width}x${size.height}, step ${tree})`, async ({ page }) => {
+      const card = await openCard(page, size, { ...FULL, username: LONG, loadout: { ...WORN, title: "title.tile-alchemist" }, tree });
+      const picture = card.getByRole("img", { name });
+      await shoot(page, `tree-${tree}`, size);
+      const boxes = async (...parts: readonly Locator[]) => (await Promise.all(parts.map((each) => each.boundingBox()))).map((box) => ({ ...box!, right: box!.x + box!.width, bottom: box!.y + box!.height }));
+      const [stands, avatar, line, title, close, trophies, whole] = await boxes(
+        picture, card.locator(".cardPerson .lobbyProfileAvatarWrap"), card.locator(".cardNameLine"), card.locator(".cardTitle"),
+        card.getByRole("button", { name: "Close" }), card.locator(".cardTrophies"), card
+      );
+      expect(stands!.height).toBeCloseTo((size.width <= 480 ? 104 : 126) * part, 0);
+      expect(stands!.bottom).toBeCloseTo(avatar!.bottom, 0);
+      expect(avatar!.width).toBeCloseTo(avatar!.height, 0);
+      expect(stands!.right).toBeLessThan(whole!.right);
+      expect(stands!.y).toBeGreaterThanOrEqual(close!.bottom);
+      expect(stands!.bottom).toBeLessThanOrEqual(trophies!.y);
+      for (const words of [line!, title!]) {
+        expect(words.x).toBeGreaterThan(avatar!.right);
+        expect(words.right).toBeLessThan(stands!.x);
+      }
+      // The narrowest phone ends it in "…", as it does a long name.
+      if (size.width >= 360) expect(await card.locator(".cardTitle").evaluate((element) => element.scrollWidth - element.clientWidth), "all of the title is read").toBeLessThanOrEqual(0);
+      await expect(card.getByRole("img", { name: "Patron" })).toBeVisible();
+
+      await card.getByRole("listitem").first().getByRole("button").click();
+      await shoot(page, `tree-trophies-${tree}`, size);
+      // There the banner is lower, for the whole list to be seen: no room for a tree under the way out.
+      if (size.width < 360) return expect(picture).toHaveCount(0);
+      const [crown, way] = await boxes(picture, card.getByRole("button", { name: "Close" }));
+      expect(crown!.y).toBeGreaterThanOrEqual(way!.bottom);
+    });
+
+// Common names, not the longest: these are whole beside any tree.
+const NEIGHBOURS = [
+  { username: "Marta", patron: true },
+  { username: "Aleksandra", patron: undefined }
+] as const;
+
+for (const size of [NARROW, SIZES[2]])
+  for (const { username, patron } of NEIGHBOURS)
+    test(`on a phone the tree is higher with every step, and ${username} on a plate${patron ? " with the seal" : ""} is read beside it (${size.width}x${size.height})`, async ({ page }) => {
+      const account: Account = { ...FULL, username, patron, loadout: { ...WORN, title: "title.tile-alchemist" } };
+      const heights: number[] = [];
+      for (const tree of [1, 2, 3, 4, 5]) {
+        Object.assign(account, { tree });
+        const card = await openCard(page, size, account);
+        const { width, height } = (await card.locator(".cardTree").boundingBox())!;
+        expect(width).toBeLessThanOrEqual(92);
+        expect.soft(await cutOff(card), `step ${tree}`).toEqual([]);
+        await shoot(page, `beside-${username}-${tree}`, size);
+        heights.push(Math.round(height));
+      }
+      expect(heights).toEqual([52, 75, 87, 97, 104]);
+    });
 
 test("the keyboard opens the card, stays on it, and goes back the way it came", async ({ page }) => {
   await openProfile(page, SIZES[1], { ...FULL });

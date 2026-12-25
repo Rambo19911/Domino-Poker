@@ -6,7 +6,7 @@ import { PlayerAvatar } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
 
 /** The top of a player's card: the banner, and over its edge who it is. The store shows a banner on it. */
-export function CardHead({ name, nameId, avatarSrc, loadout, title, badge = null }: {
+export function CardHead({ name, nameId, avatarSrc, loadout, title, badge = null, tree = null }: {
   readonly name: string;
   /** Where the name is the heading of a dialog. */
   readonly nameId?: string;
@@ -17,6 +17,8 @@ export function CardHead({ name, nameId, avatarSrc, loadout, title, badge = null
   readonly title: string | null;
   /** After the name. */
   readonly badge?: ReactNode;
+  /** At the end of the row, on the avatar's ground. */
+  readonly tree?: ReactNode;
 }) {
   return (
     <div className="cardHead">
@@ -32,6 +34,7 @@ export function CardHead({ name, nameId, avatarSrc, loadout, title, badge = null
           </div>
           {title === null ? null : <span className="cardTitle">{title}</span>}
         </div>
+        {tree}
       </div>
     </div>
   );
