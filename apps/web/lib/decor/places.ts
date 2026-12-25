@@ -256,14 +256,16 @@ export const PLACES = {
       { kind: "tiles", x: 1722, y: 300, width: 190, height: 460, opacity: 0.56, full: 0.49, flip: true, anchor: [1, 0.5] }
     ]
   },
+  // Round the scene, 620 px wide here, whose middle is at 520, 410: with it all of this gets smaller (daily-tree.css).
+  // `full`: the tree is fully grown, and there is none to come.
   dailyTree: {
-    region: [1057, 734], small: [1057, 630], from: WIDE,
+    region: [1040, 704], small: [899, 609], from: WIDE,
     pieces: [
-      { kind: "glow", colour: "deep", x: 14, y: -50, width: 640, height: 660, opacity: 0.55, full: 0.55, anchor: [0, 0.5] },
-      { kind: "rays", colour: "primary", x: -186, y: 20, width: 1040, height: 1040, from: -160, to: -20, count: 29, inner: 0.2, arcs: 0, opacity: 0.26, full: 0.26, anchor: [0, 1] },
-      { kind: "arch", x: 64, y: 14, width: 540, height: 640, opacity: 0.75, full: 0.75, anchor: [0, 0.5] },
-      { kind: "ghostTree", x: 34, y: -40, width: 600, height: 540, opacity: 0.85, full: 0.85, anchor: [0, 0] },
-      { kind: "beam", colour: "pale", x: 74, y: 20, width: 520, height: 560, opacity: 0.15, full: 0.15, anchor: [0, 0.5] }
+      { kind: "glow", colour: "deep", x: 200, y: 0, width: 640, height: 660, opacity: 0.7, full: 0.7, anchor: [0.5, 0.5] },
+      { kind: "rays", colour: "primary", x: 0, y: 70, width: 1040, height: 1040, from: -160, to: -20, count: 29, inner: 0.2, arcs: 0, opacity: 0.26, full: 0.26, anchor: [0.5, 0.5] },
+      { kind: "arch", x: 250, y: 64, width: 540, height: 640, opacity: 0.75, full: 0.75, anchor: [0.5, 0.5] },
+      { kind: "ghostTree", x: 220, y: 10, width: 600, height: 540, opacity: 0.85, full: 0, anchor: [0.5, 0.5] },
+      { kind: "beam", colour: "pale", x: 260, y: 70, width: 520, height: 560, opacity: 0.15, full: 0.15, anchor: [0.5, 0.5] }
     ]
   },
   // Light at the foot of the window. It ends where the cards of the lists begin, for they let it through.
@@ -397,11 +399,12 @@ export const PLACES = {
       { kind: "glow", colour: "gold", x: -34, y: 502, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [0.5, 1] }
     ]
   },
+  // `full`: the tree has grown off it.
   treeScene: {
     region: [540, 540], from: WIDE, below: 14,
     pieces: [
-      { kind: "object", name: "plinth", x: 122, y: 396, width: 296, height: 167, opacity: 1, full: 1, anchor: [0.5, 1] },
-      { kind: "glow", colour: "primary", x: 122, y: 402, width: 296, height: 87, opacity: 0.4, full: 0.4, anchor: [0.5, 1] }
+      { kind: "object", name: "plinth", x: 122, y: 396, width: 296, height: 167, opacity: 1, full: 0, anchor: [0.5, 1] },
+      { kind: "glow", colour: "primary", x: 122, y: 374, width: 296, height: 87, opacity: 0.4, full: 0, anchor: [0.5, 1] }
     ]
   }
 } as const satisfies Record<string, Place>;

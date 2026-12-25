@@ -63,6 +63,53 @@ describe("the tree on its scene", () => {
   });
 });
 
+describe("what stands behind the tree and under it", () => {
+  /** A window that is wide enough for decor, or is not, and lays its regions out at once. */
+  const inWindow = (hasRoom: boolean): void => {
+    vi.stubGlobal("matchMedia", () => ({ matches: hasRoom, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(private readonly told: (entries: readonly unknown[]) => void) {}
+      observe = () => this.told([{ contentRect: { width: 540, height: 540 } }]);
+      disconnect = () => undefined;
+    });
+  };
+  const STEPS = [0, 1, 2, 3, 4, 5] as const;
+  const atEach = (seen: (container: HTMLElement) => unknown): unknown[] =>
+    STEPS.map((step) => {
+      cleanup();
+      return seen(renderTab(tree(step, 90)).container);
+    });
+
+  it("is a pedestal for the acorn, the seedling and the sapling; the large trees have a base of their own", () => {
+    inWindow(true);
+    expect(atEach((container) => container.querySelectorAll('.sceneStage img[src$="/plinth.avif"]').length)).toEqual([1, 1, 1, 0, 0, 0]);
+  });
+
+  it("is, behind a sapling that grows into a large tree, the pedestal it stood on: that fades, and holds nothing", () => {
+    inWindow(true);
+    const tab = (step: TreeView["step"], motion: "rises" | null) => <TreeTab locale="en" tree={tree(step, 90)} balance={0} motion={motion} onPress={vi.fn()} />;
+    const { container, rerender } = render(tab(2, null));
+    const pedestal = () => container.querySelector<HTMLElement>('.sceneStage [data-kind="object"]');
+    const lift = () => container.querySelector<HTMLElement>(".sceneStage")!.style.getPropertyValue("--pedestal");
+    const [stoodOn, lifted] = [pedestal(), lift()];
+    rerender(tab(3, "rises"));
+    expect([stoodOn === pedestal(), pedestal()!.style.opacity]).toEqual([true, "0"]);
+    expect([lifted, lift()]).toEqual(["78px", "0px"]);
+    rerender(tab(3, null));
+    expect(pedestal()).toBeNull();
+  });
+
+  it("is the tree that will grow, until there is none to come", () => {
+    inWindow(true);
+    expect(atEach((container) => container.querySelector<HTMLElement>('[data-kind="ghostTree"]')!.style.opacity)).toEqual(["0.85", "0.85", "0.85", "0.85", "0.85", "0"]);
+  });
+
+  it("is nothing in a window without the room", () => {
+    inWindow(false);
+    expect(atEach((container) => container.querySelectorAll(".decor").length)).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+});
+
 describe("the words and buttons of the tree", () => {
   it("offer the next step after the fruit, and first when there is none", () => {
     const { onPress } = renderTab(tree(2, 23, [3_000]), { balance: 700_000 });
@@ -203,7 +250,7 @@ describe("the tree at play", () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   });
 
   it("lets the fruit fall, each a little after the one before, and then says what it was worth", async () => {

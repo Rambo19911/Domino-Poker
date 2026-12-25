@@ -11,6 +11,7 @@ import { askWords, fruitLine, growButton, headWords, ruleWords, stepRows, type S
 import { useTreeActions, type TreeNow, type TreePress } from "../../lib/tree/useTreeActions";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { Countdown } from "../Countdown";
+import { Decor } from "../decor/Decor";
 import { Button } from "../ui/Button";
 import { TreeScene } from "./TreeScene";
 
@@ -71,6 +72,7 @@ export function TreeTab({
         )}
         <Growing tree={tree} balance={balance} asked={phase === "asked"} asking={asking} collects={fruit?.collects === true} locale={locale} onPress={onPress} />
       </div>
+      <Decor place="dailyTree" full={tree.step === 5} />
     </div>
   );
 }

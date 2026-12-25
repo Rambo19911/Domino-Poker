@@ -1,10 +1,36 @@
 /* The Domino Tree in the window of daily rewards: the scene, the column of words and the main button are
    the wheel's (daily-wheel.css). */
 
+/* What stands behind it hangs on the scene, whatever room the words beside it take, and is as large as the scene lets
+   it be: `dailyTree` in lib/decor/places.ts, where the scene is 620 px wide and its middle at 520, 410. The words, the
+   tabs and the window's last line lie over it, and the window cuts it at its own edge, not the pane. The scene stands in
+   the middle of the pane without its padding at the top, so 13 px lower than the middle of all of it. */
+.dialogScroll:has(> .dailyPane > .treePane > .decor) {
+  isolation: isolate;
+}
+
+.treePane:has(> .decor) {
+  position: relative;
+  overflow: visible;
+}
+
+.treePane > .decor {
+  --px: calc(var(--scene) / 620);
+  top: calc(50% + 13px - 410 * var(--px));
+  left: calc(-210 * var(--px));
+  width: calc(1040 * var(--px));
+  height: calc(704 * var(--px));
+}
+
+/* The acorn and the small trees stand on the pedestal, where there is one, with all that hangs on them. */
+.sceneStage:has(> .decor) {
+  --tree-lift: var(--pedestal);
+}
+
 /* The tree stands free on the window, on a soft shadow. */
 .treeGround {
   position: absolute;
-  bottom: 0;
+  bottom: var(--tree-lift, 0px);
   left: 50%;
   width: 430px;
   height: 44px;
@@ -15,7 +41,7 @@
 
 .treeBox {
   position: absolute;
-  bottom: 16px;
+  bottom: calc(16px + var(--tree-lift, 0px));
   left: 50%;
   width: max-content;
   translate: -50% 0;
