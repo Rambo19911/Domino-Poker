@@ -87,6 +87,8 @@ async function everything(address) {
   for (const path of workspacesWithTests()) await vitest(path.replaceAll("/", "-"), path, { env: database });
   await vitest("core-slow", "packages/core", { args: "--config vitest.slow.config.ts" });
   await vitest("core-math", "packages/core", { args: "--config vitest.math.config.ts" });
+  // Built once and kept: beside the browsers it slowed their tests down until some ran out of time.
+  await step("release-before", `node -e "import('./tests/e2e/release-before.ts').then((made) => made.releaseBefore())"`);
   // Four files at a time, each in a browser of its own; the tests of one file still go one after another.
   await browser("browser-with-both-games", { args: "--workers=4", env: { CUP_E2E: "1", CLASSIC_E2E: "1", FIVES_E2E: "1", E2E_DATABASE_URL: address("domino_e2e") } });
   const leftOut = new Set(neverExecuted().flatMap((test) => /^tests\/e2e\/[^:]+/u.exec(test) ?? []));

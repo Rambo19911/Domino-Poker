@@ -3,9 +3,10 @@ import { randomBytes } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { Client } from "pg";
 
-import { FIVES_SERVER, FIVES_SERVER_NOTE, playIfMyTurn, releaseBefore, serveFrom, startPage, startServer, THIS_RELEASE, type Running } from "./fives-run";
+import { FIVES_SERVER, FIVES_SERVER_NOTE, playIfMyTurn, serveFrom, startPage, startServer, type Running } from "./fives-run";
 import { newcomer } from "./newcomer";
 import { serverPort } from "./ports";
+import { releaseBefore, THIS_RELEASE } from "./release-before";
 
 // The open rooms of All Fives with real browsers on the real server, on PostgreSQL: four
 // people play a room for coins to its end and once more, and the server's books hold what

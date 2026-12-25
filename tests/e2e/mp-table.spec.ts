@@ -170,12 +170,20 @@ test("who sees the trick from another seat sees the same tiles, and their own ha
   expect(await made(page, HAND_TILES)).toEqual(all("marble"));
 });
 
+/** The lobby's settings. A press on a page that is still loading may do nothing: it is pressed again. */
+async function openSettings(page: Page): Promise<void> {
+  await expect(async () => {
+    if (!(await page.locator(".settingsDialog").isVisible())) await page.locator(".lobbySettingsButton").click({ timeout: 1_000 });
+    await expect(page.locator(".settingsDialog")).toBeVisible({ timeout: 1_500 });
+  }).toPass({ timeout: 20_000 });
+}
+
 test("the switch in the settings changes a table open in another tab at once", async ({ page, context }) => {
   await openTable(page, COMPUTERS[1], FOUR, { played: 4 });
   const lobby = await context.newPage();
   await lobby.setViewportSize(COMPUTERS[1]);
   await lobby.goto("/");
-  await lobby.locator(".lobbySettingsButton").click();
+  await openSettings(lobby);
   const all = lobby.getByLabel("Show all tiles the same");
   await all.check({ force: true });
   await expect.poll(() => made(page, TRICK_TILES)).toEqual(ofThePlayers(NOBODY));
@@ -191,7 +199,7 @@ for (const size of SIZES) {
       await page.setViewportSize(size);
       await page.addInitScript((locale) => localStorage.setItem("domino-poker-locale", locale), language);
       await page.goto("/");
-      await page.locator(".lobbySettingsButton").click();
+      await openSettings(page);
       const dialog = page.locator(".settingsDialog");
       await expect(dialog.locator(".settingsSectionTitle").nth(2)).toHaveText(language === "lv" ? "Galds" : "Table");
       const rows = dialog.locator(".tableSettings label");
@@ -208,7 +216,7 @@ for (const size of SIZES) {
         await shoot(page, "settings-rain", size);
       }
       await page.reload();
-      await page.locator(".lobbySettingsButton").click();
+      await openSettings(page);
       await expect(row.getByRole("checkbox")).toBeChecked();
     });
   }
