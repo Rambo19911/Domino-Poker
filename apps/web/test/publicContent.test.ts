@@ -1,5 +1,5 @@
 import { TRUMPS } from "@domino-poker/core";
-import { PYRAMID_CLEAR_COINS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
+import { PYRAMID_CLEAR_COINS, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { PUBLIC_DOCUMENTS } from "../lib/publicDocuments";
@@ -17,6 +17,7 @@ import { getPublicChrome } from "../lib/publicNav";
 import { SCREENSHOT_FILES, SCREENSHOT_WIDTHS } from "../lib/publicScreenshots";
 import { PUBLIC_PAGES } from "../lib/publicPages";
 import { GITHUB_REPO_URL, INDEXED_LOCALES } from "../lib/site";
+import { formatNumber } from "../lib/text/format";
 
 /** Visas satura virknes vienā plūsmā — ērti kopīgām pārbaudēm. */
 function allStrings(locale: (typeof INDEXED_LOCALES)[number]): string[] {
@@ -368,6 +369,28 @@ describe("About", () => {
       for (const text of [getAbout(locale).coinsNote, home]) {
         expect(text, locale).toContain(spins);
         expect(text, locale).toContain(notSold);
+      }
+    }
+  });
+
+  it("tells of the Domino Tree by the shared amounts, that a day without a game takes nothing away, and that it is never sold back", () => {
+    const said = {
+      en: { heading: "Daily Rewards", name: "Domino Tree", noLoss: "A day without a game takes nothing away", notSold: "a tree is never sold back" },
+      lv: { heading: "Ikdienas balvas", name: "Domino koku", noLoss: "Diena bez spēles neko neatņem", notSold: "koku nekad nevar pārdot atpakaļ" }
+    };
+    const [first, last] = [TREE_STEPS[0]!, TREE_STEPS.at(-1)!];
+    for (const locale of INDEXED_LOCALES) {
+      const { heading, name, noLoss, notSold } = said[locale];
+      const { coinsNote } = getAbout(locale);
+      for (const amount of [first.price, first.fruit, last.fruit, last.days]) {
+        expect(coinsNote, locale).toContain(formatNumber(locale, amount));
+      }
+      expect(coinsNote, locale).toContain(notSold);
+      const home = getHome(locale).sections.find((section) => section.heading === heading)?.paragraphs.join(" ");
+      expect(home, locale).toContain(formatNumber(locale, first.price));
+      for (const text of [coinsNote, home]) {
+        expect(text, locale).toContain(name);
+        expect(text, locale).toContain(noLoss);
       }
     }
   });
