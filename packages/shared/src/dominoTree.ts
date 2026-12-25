@@ -11,6 +11,20 @@ export interface TreeView {
   readonly playedToday: boolean;
 }
 
+interface TreeAnswer {
+  readonly balance: number;
+  readonly tree: TreeView;
+}
+
+/** `POST /daily/tree/grow`. */
+export type TreeGrowAnswer = TreeAnswer;
+
+/** `POST /daily/tree/collect`. */
+export interface TreeCollectAnswer extends TreeAnswer {
+  /** What this request was paid, the oldest first. */
+  readonly paid: TreeView["waiting"];
+}
+
 /** What is known of an account's tree. A day is a UTC day as `yyyymmdd`. */
 export interface TreeRecord {
   /** The days with a finished game since the tree is in the game, the oldest first. */

@@ -1,0 +1,259 @@
+/* The Domino Tree in the window of daily rewards: the scene, the column of words and the main button are
+   the wheel's (daily-wheel.css). */
+
+/* The tree stands free on the window, on a soft shadow. */
+.treeGround {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 430px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--shadow-rgb) / 0.55), transparent);
+  transform: translateX(-50%) scaleX(var(--ground));
+}
+
+.treeBox {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  width: max-content;
+  transform: translateX(-50%);
+}
+
+.treeBox > img {
+  width: auto;
+}
+
+/* Hangs by the middle of its upper edge. Its worth may be wider than the fruit. */
+.treeFruit {
+  position: absolute;
+  display: grid;
+  grid-template-columns: 100%;
+  justify-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--white);
+  translate: -50% 0;
+}
+
+.treeFruit img {
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 3px 5px rgb(var(--shadow-rgb) / 0.55));
+  transform-origin: 50% 0;
+  animation: fruitSway 3.2s ease-in-out infinite alternate;
+}
+
+/* Each at its own time. */
+.treeFruit:nth-of-type(2) img {
+  animation-delay: -1.3s;
+}
+
+.treeFruit:nth-of-type(3) img {
+  animation-delay: -2.4s;
+}
+
+@keyframes fruitSway {
+  from {
+    transform: rotate(-3deg);
+  }
+
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+.treeFruit span {
+  margin-top: 1px;
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-shadow: 0 0 4px rgb(var(--shadow-rgb)), 0 1px 3px rgb(var(--shadow-rgb)), 0 0 9px rgb(var(--shadow-rgb));
+}
+
+.treeFruit:focus-visible {
+  outline: none;
+}
+
+.treeFruit:focus-visible img {
+  filter: drop-shadow(0 0 5px var(--white)) drop-shadow(0 0 2px var(--white));
+}
+
+/* Two lines of it are as high as the tree's name. */
+.sideResult[data-failed] {
+  font-size: 17px;
+}
+
+/* As high with words as with the button. */
+.fruitLine {
+  display: grid;
+  align-items: center;
+  min-height: 52px;
+}
+
+.treeGrowing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* What is missing for a step is a whole sentence in some languages. */
+.treeGrowing .uiButton {
+  white-space: normal;
+}
+
+.treeGrowing > * {
+  grid-area: 1 / 1;
+}
+
+.treeWay {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.treeSteps {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.treeSteps li {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-height: 56px;
+  padding: 3px 0;
+}
+
+.treeSteps li + li {
+  border-top: 1px solid rgb(var(--text-primary-rgb) / 0.12);
+}
+
+.treeSteps img {
+  justify-self: center;
+  width: auto;
+  max-width: 54px;
+}
+
+.treeSteps [data-state="later"] img {
+  filter: grayscale(0.8) brightness(0.75);
+}
+
+/* The two lines of a step; what has no room at the end of a line goes under it. */
+.treeSteps li > div {
+  display: grid;
+  gap: 1px;
+}
+
+.treeSteps li > div > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.treeSteps b {
+  margin-right: 7px;
+  color: var(--text-primary);
+  font-size: 15px;
+}
+
+.treeSteps small {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.treeSteps b + small {
+  white-space: nowrap;
+}
+
+.stepMark {
+  color: var(--primary);
+  font-size: 14px;
+}
+
+:is([data-state="next"], [data-state="later"]) .stepMark {
+  color: var(--coin);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.treeAsk {
+  display: grid;
+  gap: 12px;
+  align-self: start;
+}
+
+.treeAsk p {
+  color: var(--text-primary);
+}
+
+.treeAsk > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 10px;
+}
+
+.treeAsk .uiButton {
+  min-height: 48px;
+  font-size: 15px;
+}
+
+/* A laptop's browser leaves about 650 px. */
+@media (max-height: 740px) and (min-width: 901px) {
+  .fruitLine {
+    min-height: 42px;
+  }
+
+  .treeWay {
+    gap: 9px;
+  }
+
+  .treeSteps li {
+    min-height: 44px;
+    padding: 1px 0;
+  }
+
+  .treeSteps img {
+    max-height: 40px;
+  }
+}
+
+/* A phone shows the next step alone. */
+@media (max-width: 900px) {
+  .treePane {
+    padding-top: 10px;
+  }
+
+  .treeWay {
+    gap: 11px;
+  }
+
+  .treeSteps li:not([data-state="next"]) {
+    display: none;
+  }
+
+  .treeSteps li {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 8px;
+    text-align: left;
+  }
+
+  .treeSteps img {
+    max-width: 44px;
+    max-height: 44px;
+  }
+
+  .treeSteps small {
+    font-size: 12px;
+  }
+}

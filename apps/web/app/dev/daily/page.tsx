@@ -1,11 +1,12 @@
 "use client";
 
-import { DAILY_TASKS, spinCoins, WEEKLY_TASKS, type DailyRewards, type WheelStop, type WheelView } from "@domino-poker/shared";
+import { DAILY_TASKS, spinCoins, WEEKLY_TASKS, type DailyRewards, type TreeView, type WheelStop, type WheelView } from "@domino-poker/shared";
 import { notFound } from "next/navigation";
 import { use, useEffect, useState } from "react";
 
 import { DailyWindow, type DailyTab } from "../../../components/daily/DailyWindow";
 import { TasksTab } from "../../../components/daily/TasksTab";
+import { TreeFoot, TreeTab } from "../../../components/daily/TreeTab";
 import { WheelFoot, WheelMoment, WheelTab } from "../../../components/daily/WheelTab";
 import { bossArenaView } from "../../../lib/boss/bossArena";
 import type { SpinReply } from "../../../lib/daily/rewardsApi";
@@ -13,10 +14,12 @@ import { isLate, spinsEndAt, type WheelPhase } from "../../../lib/daily/wheelVie
 import { getAppStrings, isLocale, type Locale } from "../../../lib/i18n";
 import { isThemeId } from "../../../lib/theme";
 import type { TileChoice } from "../../../lib/tileLook";
+import type { TreePhase } from "../../../lib/tree/treeView";
 
-// The window of daily rewards with the wheel, at a moment of a day: `?tab=wheel` (or tasks) and `?state=new`, `ready`,
+// The window of daily rewards at a moment of a day: `?tab=wheel`, `tree` or `tasks`. The wheel's `?state=new`, `ready`,
 // `late` (yesterday's spins), `golden`, `done`, where the button makes a spin that the page itself invents; and
-// `turning`, `respin`, `ring`, `paid`, `paidRing`, `failed`, which stand still. `?material=mat.walnut` and `?vault=` with
+// `turning`, `respin`, `ring`, `paid`, `paidRing`, `failed`, which stand still. The tree's
+// `?state=` is a key of `TREES`; its buttons do nothing. `?material=mat.walnut` and `?vault=` with
 // 28 digits are the player's tiles, `?theme=rain` is a theme and `?lang=lv` a language.
 
 type Asked = Partial<Record<"tab" | "state" | "material" | "vault" | "theme" | "lang", string>>;
@@ -66,6 +69,40 @@ const MOMENTS = {
 
 const momentOf = (state: string | undefined): Moment => MOMENTS[state !== undefined && Object.hasOwn(MOMENTS, state) ? (state as keyof typeof MOMENTS) : "ready"];
 
+interface TreeMoment {
+  readonly tree: TreeView;
+  readonly coins: number;
+  readonly phase?: TreePhase;
+}
+
+const DAYS = ["20261221", "20261223", TODAY] as const;
+/** `waiting`: what each fruit is worth, the last one of today. */
+const treeOf = (step: TreeView["step"], playedDays: number, waiting: readonly number[] = [], playedToday = waiting.length > 0): TreeView => ({
+  step,
+  playedDays,
+  waiting: waiting.map((coins, nth) => ({ day: DAYS[DAYS.length - waiting.length + nth]!, coins })),
+  playedToday
+});
+
+const TREES = {
+  new: { tree: treeOf(0, 0), coins: 5_000 },
+  plant: { tree: treeOf(0, 3), coins: 120_000 },
+  askedPlant: { tree: treeOf(0, 3), coins: 120_000, phase: "asked" },
+  seedling: { tree: treeOf(1, 9, [1_000, 1_000, 1_000]), coins: 312_000 },
+  fruit: { tree: treeOf(2, 23, [3_000, 3_000, 3_000]), coins: 812_450 },
+  asked: { tree: treeOf(2, 23, [3_000, 3_000, 3_000]), coins: 812_450, phase: "asked" },
+  failed: { tree: treeOf(2, 23, [3_000, 3_000, 3_000]), coins: 812_450, phase: "failed" },
+  none: { tree: treeOf(2, 23), coins: 812_450 },
+  collected: { tree: treeOf(2, 23, [], true), coins: 821_450 },
+  days: { tree: treeOf(3, 23, [3_000, 6_000]), coins: 112_450 },
+  coins: { tree: treeOf(3, 61, [6_000]), coins: 812_450 },
+  crown: { tree: treeOf(4, 61, [10_000, 10_000, 10_000]), coins: 1_204_000 },
+  full: { tree: treeOf(5, 214, [15_000, 15_000, 15_000]), coins: 3_480_900 },
+  fullCollected: { tree: treeOf(5, 214, [], true), coins: 3_480_900 }
+} as const satisfies Record<string, TreeMoment>;
+
+const treeMomentOf = (state: string | undefined): TreeMoment => TREES[state !== undefined && Object.hasOwn(TREES, state) ? (state as keyof typeof TREES) : "fruit"];
+
 /** The day after a spin: a golden one is none of the day's three. */
 const afterSpin = (day: Day): Day => (day.goldenDays === 7 ? { ...day, goldenDays: 0 } : { ...day, used: (day.used + 1) as Day["used"] });
 
@@ -100,9 +137,10 @@ function Tasks({ locale }: { readonly locale: Locale }) {
   );
 }
 
-function Window({ moment, tab, look, locale }: { readonly moment: Moment; readonly tab: DailyTab["id"]; readonly look: TileChoice; readonly locale: Locale }) {
+function Window({ moment, treeMoment, tab, look, locale }: { readonly moment: Moment; readonly treeMoment: TreeMoment; readonly tab: DailyTab["id"]; readonly look: TileChoice; readonly locale: Locale }) {
   const [day, setDay] = useState(moment.day);
   const [resetAt] = useState(() => Date.now() + (moment.day.late ? LATE_SECONDS : DAY_SECONDS) * 1000);
+  const { tree, coins, phase } = treeMoment;
   const wheel = viewOf(day);
   const rewards: DailyRewards = { serverDay: TODAY, secondsUntilReset: 0, wheel };
 
@@ -122,7 +160,13 @@ function Window({ moment, tab, look, locale }: { readonly moment: Moment; readon
       locale={locale}
       tabs={[
         { id: "tasks", waits: true, body: <Tasks locale={locale} /> },
-        { id: "wheel", waits: wheel.next !== null, body, foot: <WheelFoot locale={locale} late={isLate(rewards)} endsAt={spinsEndAt(rewards, resetAt)} /> }
+        { id: "wheel", waits: wheel.next !== null, body, foot: <WheelFoot locale={locale} late={isLate(rewards)} endsAt={spinsEndAt(rewards, resetAt)} /> },
+        {
+          id: "tree",
+          waits: tree.waiting.length > 0,
+          body: <TreeTab locale={locale} tree={tree} balance={coins} phase={phase} onPress={noop} />,
+          foot: <TreeFoot locale={locale} resetAt={resetAt} />
+        }
       ]}
       startAt={tab}
       onClose={noop}
@@ -137,7 +181,7 @@ function Rewards({ asked: { tab, state, material, vault, theme, lang = "en" } }:
   return (
     <div data-theme={isThemeId(theme) ? theme : undefined}>
       <main className="lobbyShell">
-        {open ? <Window key={state} moment={momentOf(state)} tab={tab === "tasks" ? "tasks" : "wheel"} look={{ material, vault }} locale={isLocale(lang) ? lang : "en"} /> : null}
+        {open ? <Window key={state} moment={momentOf(state)} treeMoment={treeMomentOf(state)} tab={tab === "tasks" || tab === "tree" ? tab : "wheel"} look={{ material, vault }} locale={isLocale(lang) ? lang : "en"} /> : null}
       </main>
     </div>
   );

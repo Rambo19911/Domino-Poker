@@ -1,9 +1,10 @@
 "use client";
 
-import type { DailyRewards, WheelView } from "@domino-poker/shared";
+import type { DailyRewards, TreeView, WheelView } from "@domino-poker/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { apiDailyRewards, apiSpinWheel, type SpinReply } from "./rewardsApi";
+import type { AuthResult } from "../auth/authApi";
+import { apiCollectFruit, apiDailyRewards, apiGrowTree, apiSpinWheel, type SpinReply } from "./rewardsApi";
 import { spinsEndAt } from "./wheelView";
 
 /** How long to wait before the new day's spins are asked for again, when the server did not answer. */
@@ -23,9 +24,12 @@ export function useDailyRewards(getToken: () => string | undefined, enabled: boo
   const [known, setKnown] = useState<Known | null>(null);
   /** The number of the last question: an older answer must not write over a newer one. */
   const asked = useRef(0);
+  /** What was done since that question: its answer may not know of it. */
+  const since = useRef<Partial<DailyRewards>>({});
 
   const refresh = useCallback(async (): Promise<void> => {
     const id = ++asked.current;
+    since.current = {};
     const token = getToken();
     if (token === undefined) {
       setKnown(null);
@@ -33,7 +37,7 @@ export function useDailyRewards(getToken: () => string | undefined, enabled: boo
     }
     const answer = await apiDailyRewards(token);
     if (answer.ok && id === asked.current) {
-      setKnown({ rewards: answer.data, resetAt: Date.now() + answer.data.secondsUntilReset * 1000 });
+      setKnown({ rewards: { ...answer.data, ...since.current }, resetAt: Date.now() + answer.data.secondsUntilReset * 1000 });
     }
   }, [getToken]);
 
@@ -50,23 +54,38 @@ export function useDailyRewards(getToken: () => string | undefined, enabled: boo
 
   useAskAt(endsAt, refresh);
 
+  /** After something was done: it told its own half, the other may still come from a question under way. */
+  const takeOver = useCallback((changed: Pick<DailyRewards, "wheel"> | Pick<DailyRewards, "tree">): void => {
+    since.current = { ...since.current, ...changed };
+    setKnown((before) => before && { ...before, rewards: { ...before.rewards, ...changed } });
+  }, []);
+
   const spin = useCallback(
     async (ref: string): Promise<SpinReply> => {
       const token = getToken();
       if (token === undefined) return { kind: "failed" };
       const reply = await apiSpinWheel(token, ref);
       const wheel = wheelOf(reply);
-      if (wheel !== null) {
-        // What was asked before the spin was made does not know of it.
-        asked.current++;
-        setKnown((before) => before && { ...before, rewards: { ...before.rewards, wheel } });
-      }
+      if (wheel !== null) takeOver({ wheel });
       return reply;
     },
-    [getToken]
+    [getToken, takeOver]
   );
 
-  return { rewards: known?.rewards ?? null, endsAt, refresh, spin };
+  const askTree = useCallback(
+    async <Answer extends { readonly tree: TreeView }>(ask: (token: string) => Promise<AuthResult<Answer>>): Promise<AuthResult<Answer>> => {
+      const token = getToken();
+      if (token === undefined) return { ok: false, status: 401, error: "unauthorized" };
+      const reply = await ask(token);
+      if (reply.ok) takeOver({ tree: reply.data.tree });
+      return reply;
+    },
+    [getToken, takeOver]
+  );
+  const collectFruit = useCallback(() => askTree(apiCollectFruit), [askTree]);
+  const growTree = useCallback((step: number) => askTree((token) => apiGrowTree(token, step)), [askTree]);
+
+  return { rewards: known?.rewards ?? null, endsAt, resetAt: known?.resetAt ?? null, refresh, spin, collectFruit, growTree };
 }
 
 /** Asks when the instant comes, and again until another one is known. */

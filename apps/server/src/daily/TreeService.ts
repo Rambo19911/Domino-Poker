@@ -1,4 +1,4 @@
-import { TREE_STEPS, treeView, type TreeView } from "@domino-poker/shared";
+import { TREE_STEPS, treeView, type TreeCollectAnswer, type TreeGrowAnswer, type TreeView } from "@domino-poker/shared";
 
 import type { FinishedGamesStore } from "../storage/finishedGames.js";
 import type { WalletService } from "../wallet/WalletService.js";
@@ -9,20 +9,6 @@ import { createUserLock } from "./userLock.js";
  * not count, and until then there is no tree. The game does not have it yet: hence a day far ahead.
  */
 export const TREE_FIRST_DAY = Date.UTC(2100, 0, 1);
-
-interface TreeAnswer {
-  readonly balance: number;
-  readonly tree: TreeView;
-}
-
-/** `POST /daily/tree/grow`. */
-export type TreeGrowAnswer = TreeAnswer;
-
-/** `POST /daily/tree/collect`. */
-export interface TreeCollectAnswer extends TreeAnswer {
-  /** What this request was paid, the oldest first. */
-  readonly paid: TreeView["waiting"];
-}
 
 type NotOpen = "not_open";
 type NotBought = "not_next" | "not_enough_days" | "insufficient_coins";
@@ -95,7 +81,7 @@ export class TreeService {
   }
 
   /** Read anew once the coins have moved. */
-  private async present(userId: string): Promise<TreeAnswer> {
+  private async present(userId: string): Promise<TreeGrowAnswer> {
     return { balance: await this.options.wallet.getBalance(userId), tree: await this.read(userId, this.options.clock()) };
   }
 
