@@ -100,6 +100,16 @@ describe("the themes in the profile", () => {
     expect(themes()).toEqual(["Default", "Rain Drops (on)", "Bubbles"]);
   });
 
+  it("have a season's among them once it is earned, by its own name, and none of the other three", async () => {
+    owned = ["theme.rain", "reward.theme.winter"];
+    worn = { theme: "reward.theme.winter" };
+    await openThemes();
+    expect(themes()).toEqual(["Default", "Rain Drops", "Winter (on)"]);
+    await press(theme("Rain Drops"));
+    await press(theme("Winter"));
+    expect(worn).toEqual({ theme: "reward.theme.winter" });
+  });
+
   it("are chosen for the account, and the rest of what is worn stays", async () => {
     owned = ["theme.rain"];
     worn = { frame: "frame.clockwork" };

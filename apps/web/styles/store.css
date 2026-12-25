@@ -479,7 +479,7 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 /* A table with something happening on it has its own ground and its own edges. */
 .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"]) {
   overflow: hidden;
-  background: radial-gradient(closest-side, #1b6048, #0d211a);
+  background: radial-gradient(closest-side, var(--ground-light, #1b6048), var(--ground-dark, #0d211a));
 }
 
 .shopPreviewArt {

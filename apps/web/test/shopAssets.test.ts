@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { STORE_CATALOG, SUPPORT_HUMAN_ITEM_ID, type StoreItemKind } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { artPath, backColor, clubScenePath, frameArt, stickerPath, stickersOf } from "../lib/store/shopArt";
+import { artPath, backColor, clubScenePath, frameArt, stickerPath, stickersOf, themeArt } from "../lib/store/shopArt";
 
 const stickerPaths = (pack: string): readonly string[] => stickersOf(pack).map(stickerPath);
 
@@ -308,6 +308,13 @@ describe("shop art", () => {
 
   it("has a scene for the collection of every season", () => {
     expect((["winter", "spring", "summer", "autumn"] as const).filter((season) => !isPublicFile(clubScenePath(season)))).toEqual([]);
+  });
+
+  it.each(["winter", "spring", "summer", "autumn"])("shows the look of %s with its own still pictures, and no layer over them yet", (season) => {
+    expect(themeArt(`reward.theme.${season}`)).toEqual({
+      lobby: { src: `/assets/seasons/${season}/lobby.avif?v=1`, scrim: 0 },
+      table: { src: `/assets/seasons/${season}/mp-room.avif?v=1`, scrim: 0 }
+    });
   });
 
   it("has no path for an item without a picture or an unknown id", () => {

@@ -1,37 +1,45 @@
-import { getStoreItem, THEME_SLUGS, themeItemId, type StoreItem, type ThemeSlug } from "@domino-poker/shared";
+import { getWearable, SEASON_SETS, THEME_SLUGS, themeItemId, type SeasonId, type StoreItem, type ThemeSlug } from "@domino-poker/shared";
 
 import { readLocalStorage, removeLocalStorage, writeLocalStorage } from "./safeStorage";
 
 /**
  * Krāsu tēmas (vizuālā personalizācija). Tēma ir TĪRI CSS/DOM jēdziens — pielieto
- * caur `<html data-theme="<id>">`, kas pārraksta `tokens.css` tokenus; React nekas
- * uz to nereaģē. The choice belongs to the account (`useAccountTheme`); the browser keeps
+ * caur `<html data-theme="<id>">`, kas pārraksta `tokens.css` tokenus. A component that must
+ * know it asks `useTheme` (`lib/useTheme.ts`). The choice belongs to the account (`useAccountTheme`); the browser keeps
  * a copy, and the inline bootstrap (sk. `getThemeBootstrapScript`) draws the page
  * in it pirms krāsošanas (FOUC novēršana).
  *
  * The themes are sold in the store, so its catalogue lists and names them. Jaunu pievieno:
  * (1) prece `store-catalog.ts`; (2) bloki `[data-theme="<id>"]` `tokens.css` un attēli.
+ * The look of a season is a theme too. It is not sold but earned (`REWARDS`), and its
+ * backgrounds are still pictures.
  */
-export type ThemeId = "default" | ThemeSlug;
+export type ThemeId = "default" | ThemeSlug | SeasonId;
 
 export const DEFAULT_THEME: ThemeId = "default";
 export const THEME_STORAGE_KEY = "domino-poker-theme";
 
-export const THEME_IDS: readonly ThemeId[] = [DEFAULT_THEME, ...THEME_SLUGS];
+export const THEME_IDS: readonly ThemeId[] = [DEFAULT_THEME, ...THEME_SLUGS, ...(Object.keys(SEASON_SETS) as SeasonId[])];
 
 /** Vai vērtība ir reģistrēts tēmas id (sargs pret bojātu/novecojušu localStorage). */
 export function isThemeId(value: string | null | undefined): value is ThemeId {
   return THEME_IDS.some((id) => id === value);
 }
 
-/** The theme a store item is; the standard look without one, or for one this page does not know. */
-export function themeOfItem(itemId: string | undefined): ThemeId {
-  return THEME_SLUGS.find((slug) => themeItemId(slug) === itemId) ?? DEFAULT_THEME;
+/** A theme of the store, whose backgrounds move; those of a season and of the standard look are not sold. */
+export function isSoldTheme(id: string | undefined): id is ThemeSlug {
+  return THEME_SLUGS.some((slug) => slug === id);
 }
 
-/** The store item a theme is; the standard look is none. */
+/** The theme an item is; the standard look without one, or for one this page does not know. */
+export function themeOfItem(itemId: string | undefined): ThemeId {
+  return THEME_IDS.find((id) => itemOfTheme(id)?.id === itemId) ?? DEFAULT_THEME;
+}
+
+/** The item a theme is worn as: one of the store, or a season's reward. Only the standard look is none. */
 export function itemOfTheme(id: ThemeId): StoreItem | undefined {
-  return id === "default" ? undefined : getStoreItem(themeItemId(id));
+  if (id === "default") return undefined;
+  return getWearable(isSoldTheme(id) ? themeItemId(id) : `reward.theme.${id}`);
 }
 
 /** The theme this browser keeps. */
@@ -40,14 +48,39 @@ export function keptTheme(): ThemeId {
   return isThemeId(kept) ? kept : DEFAULT_THEME;
 }
 
+/** What `showTheme` was last given. Kept here too, for a browser may keep nothing. */
+let worn: ThemeId | undefined;
+/** What is tried on over it; the page is drawn in this as long as there is one. */
+let tried: ThemeId | null = null;
+
 /** Draws the page in a theme and keeps it in this browser, for the next load to begin with. */
 export function showTheme(id: ThemeId): void {
+  worn = id;
   // Noklusējumam atslēgu DZĒŠAM (nav atslēgas = noklusējums).
   if (id === DEFAULT_THEME) removeLocalStorage(THEME_STORAGE_KEY);
   else writeLocalStorage(THEME_STORAGE_KEY, id);
-  if ((document.documentElement.dataset.theme ?? DEFAULT_THEME) === id) return;
+  if (tried !== null || drawnTheme() === id) return;
   applyTheme(id);
   startMotionFpsProbe();
+}
+
+/**
+ * Draws the page in a theme that is only looked at, until it is called with `null`: then the
+ * worn one is back, also one that was put on meanwhile. Nothing is written down, so a page
+ * that is loaded again begins with the worn one.
+ */
+export function tryTheme(id: ThemeId | null): void {
+  tried = id;
+  applyTheme(id ?? worn ?? keptTheme());
+}
+
+/**
+ * The theme the page is drawn in now, worn or tried on. `<html data-theme>` is the only place
+ * that says it: the script before the first paint writes it too. A component asks `useTheme`.
+ */
+export function drawnTheme(): ThemeId {
+  const drawn = document.documentElement.dataset.theme;
+  return isThemeId(drawn) ? drawn : DEFAULT_THEME;
 }
 
 /**
@@ -92,18 +125,22 @@ export function getThemeBootstrapScript(): string {
  * krīt zem sliekšņa, pārslēdz fonu uz statisku posteri (`data-theme-motion="static"`).
  * Papildina bootstrap pre-paint heiristikas (reduced-motion / deviceMemory / hardwareConcurrency).
  * No-op, ja statisks jau uzlikts vai animēta tēma nav aktīva. Drošs SSR (sargs pret nav-DOM).
+ * Only a theme of the store moves. For a season it must say nothing: `static` would also stop
+ * slams, victories and the lens of the glass.
  */
 export function startMotionFpsProbe(): void {
   if (typeof document === "undefined" || typeof requestAnimationFrame === "undefined") return;
   const root = document.documentElement;
   if (root.dataset.themeMotion === "static") return; // jau statisks (heiristika)
-  if (!root.dataset.theme) return; // animēta tēma nav aktīva → nav ko sargāt
+  const moves = (): boolean => isSoldTheme(root.dataset.theme);
+  if (!moves()) return; // animēta tēma nav aktīva → nav ko sargāt
 
   const DURATION_MS = 1500;
   const MIN_FPS = 40;
   let frames = 0;
   let start = -1;
   const tick = (now: number): void => {
+    if (!moves()) return; // another theme has come meanwhile
     if (start < 0) start = now;
     frames += 1;
     const elapsed = now - start;

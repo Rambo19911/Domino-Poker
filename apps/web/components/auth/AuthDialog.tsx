@@ -28,7 +28,7 @@ import { emailLocale, type AppStrings, type Locale } from "../../lib/i18n";
 import type { ShopTabId } from "../../lib/store/shopTabs";
 import { shopTexts } from "../../lib/store/texts";
 import type { UsePlayerStore } from "../../lib/store/usePlayerStore";
-import { itemOfTheme, THEME_IDS, themeOfItem } from "../../lib/theme";
+import { DEFAULT_THEME, itemOfTheme, THEME_IDS, themeOfItem } from "../../lib/theme";
 import { Dialog } from "../Dialog";
 import { PlayerCardDialog } from "../profile/PlayerCardDialog";
 import { RecentGames } from "../review/RecentGames";
@@ -365,7 +365,7 @@ function PersonalizationPanel({
   useEffect(() => void load(), [load]);
 
   const theme = themeOfItem(worn?.loadout.theme);
-  const themes = THEME_IDS.map((id) => ({ id, item: itemOfTheme(id) })).filter(({ item }) => item === undefined || owned?.includes(item.id));
+  const themes = THEME_IDS.map((id) => ({ id, item: itemOfTheme(id) })).filter(({ id, item }) => id === DEFAULT_THEME || (item !== undefined && owned?.includes(item.id)));
   const choose = async (itemId: string | undefined): Promise<void> => {
     playClick?.();
     setUnsaved(false);

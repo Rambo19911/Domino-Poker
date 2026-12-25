@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthStatus } from "../../lib/auth/useAuthUser";
 import { useAccountTheme } from "../../lib/shell/useAccountTheme";
 import { usePlayerStore } from "../../lib/store/usePlayerStore";
-import { THEME_STORAGE_KEY } from "../../lib/theme";
+import { THEME_STORAGE_KEY, tryTheme } from "../../lib/theme";
 import { PUBLIC_KEY } from "../publicKey";
 
 /** The server's side of an account. */
@@ -93,6 +93,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  tryTheme(null);
   delete document.documentElement.dataset.theme;
   vi.unstubAllGlobals();
 });
@@ -136,6 +137,25 @@ describe("the theme of an account", () => {
     expect(kept()).toBe("bubbles");
   });
 
+  it("can be the look of a season, which is earned", async () => {
+    accounts.u1 = { owned: ["reward.theme.winter"], worn: { theme: "reward.theme.winter" }, saved: true };
+    await page();
+    expect(look()).toBe("winter");
+    expect(kept()).toBe("winter");
+  });
+
+  it("comes back after another was tried on, of which neither the account nor the browser hears", async () => {
+    accounts.u1 = { owned: ["theme.rain"], worn: { theme: "theme.rain" }, saved: true };
+    const { store } = await page();
+    tryTheme("winter");
+    await act(async () => void (await store().load()));
+    expect(look()).toBe("winter");
+    expect(kept()).toBe("rain");
+    expect(puts).toEqual([]);
+    tryTheme(null);
+    expect(look()).toBe("rain");
+  });
+
   it("is the standard look when this page does not know it", async () => {
     accounts.u1 = { owned: ["theme.future"], worn: { theme: "theme.future" }, saved: true };
     await page();
@@ -166,6 +186,14 @@ describe("a theme chosen before accounts kept it", () => {
 
   it("does not move when the account does not own it: the page has the standard look", async () => {
     accounts.u1 = { owned: ["theme.bubbles"], worn: {}, saved: false };
+    await page();
+    expect(puts).toEqual([]);
+    expect(look()).toBe("default");
+    expect(kept()).toBeNull();
+  });
+
+  it("does not move when it is a season's that the account has not earned", async () => {
+    localStorage.setItem(THEME_STORAGE_KEY, "winter");
     await page();
     expect(puts).toEqual([]);
     expect(look()).toBe("default");

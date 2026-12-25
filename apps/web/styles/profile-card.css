@@ -49,7 +49,15 @@
 .cardBanner {
   height: var(--card-banner, 120px);
   overflow: hidden;
-  background: radial-gradient(closest-side, #1b6048, #0d211a);
+  background: radial-gradient(closest-side, var(--ground-light, #1b6048), var(--ground-dark, #0d211a));
+}
+
+/* What a picture stands on, here and in the Store's previews (store.css): the accent of the
+   screen, dimmed until its light is as strong as the green of the standard look. That one has
+   no such token and keeps the green written with each of them. */
+[data-theme] :is(.lobbyShell, .mpLobby, .gameShell) {
+  --ground-light: color-mix(in srgb, var(--primary) 38%, #0a0d0c);
+  --ground-dark: color-mix(in srgb, var(--primary) 9%, #0a0d0c);
 }
 
 .cardBanner img {
@@ -76,7 +84,7 @@
 /* Without a frame a dark edge cuts the circle out of the banner. */
 .cardPerson .lobbyProfileAvatar {
   border: 0;
-  background: #17231f;
+  background: var(--ground-dark, #17231f);
   box-shadow: 0 0 0 4px var(--window, #0b1210);
 }
 
@@ -628,12 +636,12 @@ button.cardTrophy:focus-visible {
 
 .playerNoteDialog .lobbyProfileAvatar {
   border: 0;
-  background: #17231f;
+  background: var(--ground-dark, #17231f);
   box-shadow: 0 0 0 4px var(--window, #0b1210);
 }
 
 .playerNoteDialog .cupSeatBot {
-  --cup-layer: #17231f;
+  --cup-layer: var(--ground-dark, #17231f);
 
   width: 100%;
   height: 100%;

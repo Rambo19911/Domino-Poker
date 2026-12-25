@@ -1,10 +1,10 @@
 /** Where the pictures of the shop items are, and what the game must know to draw them. */
 
-import { STICKER_PACKS, type GiftId, type ReactionId, type SeasonId, type StoreItem, type StoreItemKind, type ThemeSlug } from "@domino-poker/shared";
+import { STICKER_PACKS, type GiftId, type ReactionId, type SeasonId, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
 import type { CSSProperties } from "react";
 
 import { LOGO_SRC } from "../site";
-import { themeOfItem } from "../theme";
+import { DEFAULT_THEME, isSoldTheme, themeOfItem, type ThemeId } from "../theme";
 import type { ShopTabId } from "./shopTabs";
 
 const ROOT = "/assets/shop";
@@ -144,23 +144,33 @@ export function scrimStyle(picture: Picture | undefined): CSSProperties {
   return { "--scrim": picture?.scrim } as CSSProperties;
 }
 
-/** How dark the game draws each theme: the `--scrim` of its screens in `tokens.css`. */
-const THEME_SCRIMS: Readonly<Record<ThemeSlug, { readonly lobby: number; readonly table: number }>> = {
+/** How dark the game draws each theme: the `--scrim` of its screens in its stylesheet. */
+const THEME_SCRIMS: Readonly<Record<ThemeId, { readonly lobby: number; readonly table: number }>> = {
+  default: { lobby: 0, table: 0 },
   twilight: { lobby: 0.58, table: 0.55 },
   rain: { lobby: 0.4, table: 0.48 },
   "pop-out": { lobby: 0.55, table: 0.48 },
   confetti: { lobby: 0.48, table: 0.45 },
   bubbles: { lobby: 0.42, table: 0.42 },
-  luminous: { lobby: 0.25, table: 0.3 }
+  luminous: { lobby: 0.25, table: 0.3 },
+  winter: { lobby: 0, table: 0 },
+  spring: { lobby: 0, table: 0 },
+  summer: { lobby: 0, table: 0 },
+  autumn: { lobby: 0, table: 0 }
 };
 
-/** The lobby and the table with other players as a theme draws them: the same files, and as dark, as in `tokens.css`. Without an item: the standard look. */
+/** The folder of a theme's still pictures, and their type. */
+function stillPictures(theme: ThemeId): readonly [folder: string, type: string] {
+  if (theme === DEFAULT_THEME) return ["/assets/backgrounds", "svg"];
+  return isSoldTheme(theme) ? [`/assets/backgrounds/themes/${theme}/poster`, "jpg"] : [`/assets/seasons/${theme}`, "avif"];
+}
+
+/** The lobby and the table with other players as a theme draws them: the same files, and as dark, as in its stylesheet. Without an item: the standard look. */
 export function themeArt(id: string | undefined): { readonly lobby: Picture; readonly table: Picture } {
   const theme = themeOfItem(id);
-  const standard = theme === "default";
-  const [folder, type] = standard ? ["", "svg"] : [`themes/${theme}/poster/`, "jpg"];
-  const scrims = standard ? { lobby: 0, table: 0 } : THEME_SCRIMS[theme];
-  const src = (screen: string): string => `/assets/backgrounds/${folder}${screen}.${type}?v=1`;
+  const [folder, type] = stillPictures(theme);
+  const scrims = THEME_SCRIMS[theme];
+  const src = (screen: string): string => `${folder}/${screen}.${type}?v=1`;
   return { lobby: { src: src("lobby"), scrim: scrims.lobby }, table: { src: src("mp-room"), scrim: scrims.table } };
 }
 
