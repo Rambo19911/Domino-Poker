@@ -8,7 +8,7 @@
  * Laiks visur ir servera ms (BIGINT/INTEGER), kā pārējā shēmā.
  */
 
-import type { GameLanguage, PublicKey } from "@domino-poker/shared";
+import type { GameLanguage, PublicKey, SmallAvatarSize } from "@domino-poker/shared";
 
 import { DONATION_REF_SQL } from "../cup/cupLedger.js";
 import type { UserStatsRecord } from "../storage/StoragePort.js";
@@ -167,6 +167,14 @@ export interface CustomAvatarRecord {
 /** An uploaded picture as anyone may see it: whose it is stays out. */
 export type AvatarPicture = Pick<CustomAvatarRecord, "contentType" | "bytes">;
 
+/** The small copies of an uploaded picture, all WebP. */
+export type SmallAvatars = Readonly<Record<SmallAvatarSize, Uint8Array>>;
+
+/** A small copy, or the picture to make the copies of when it has none of its own yet. */
+export type SmallAvatarLookup =
+  | { readonly kind: "kept"; readonly bytes: Uint8Array }
+  | { readonly kind: "missing"; readonly source: CustomAvatarRecord };
+
 export interface AuthStore {
   createUser(record: UserRecord): Promise<CreateUserResult>;
   getUserById(id: string): Promise<StoredUser | undefined>;
@@ -277,6 +285,10 @@ export interface AuthStore {
    * which of the two it was asked by.
    */
   findAvatarPicture(address: string): Promise<AvatarPicture | undefined>;
+  /** A small copy of the picture at an address. Copies of a picture since replaced do not count. */
+  findSmallAvatar(address: string, size: SmallAvatarSize): Promise<SmallAvatarLookup | undefined>;
+  /** Keeps the copies made of `source`; does nothing when that picture is no longer the account's. */
+  keepSmallAvatars(source: Pick<CustomAvatarRecord, "userId" | "updatedAt">, copies: SmallAvatars): Promise<void>;
   /** The account's uploaded picture; `undefined` when it has none. */
   getUserAvatar(userId: string): Promise<CustomAvatarRecord | undefined>;
   /** Dzēš augšupielādēto avataru (pārslēdzoties atpakaļ uz preset). */

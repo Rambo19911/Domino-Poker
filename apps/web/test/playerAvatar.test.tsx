@@ -4,6 +4,7 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DominoPokerGame } from "../components/DominoPokerGame";
+import { PlayerAvatar } from "../components/PlayerAvatar";
 import { MpDesktopLobby } from "../components/mp/MpDesktopLobby";
 import { MpPlayStage } from "../components/mp/MpPlayStage";
 import { cupTableView } from "../lib/cup/table/tableView";
@@ -255,5 +256,18 @@ describe("in the waiting room the avatar is too small for the picture", () => {
 
   it.each([["no object", "frame.gold-casino"], ["an unknown frame", { frame: "../../evil" }], ["nothing", null]])("a look that is %s is no look", (_, loadout) => {
     expect(rings(waitingRoom(loadout))).toEqual(["", "", "", ""]);
+  });
+});
+
+describe("an uploaded picture", () => {
+  const UPLOADED = "http://server/auth/avatar/key?v=7";
+  const asked = (avatar: React.ReactElement) => render(avatar).container.querySelector("img")!.getAttribute("src");
+
+  it("is asked for as large as the place shows it", () => {
+    expect(asked(<PlayerAvatar place="leaderboard" src={UPLOADED} loadout={undefined} />)).toBe(`${UPLOADED}&s=96`);
+    expect(asked(<PlayerAvatar place="cup" listSize={22} src={UPLOADED} loadout={undefined} />)).toBe(`${UPLOADED}&s=48`);
+    expect(asked(<PlayerAvatar place="cup" listSize={96} src={UPLOADED} loadout={undefined} />)).toBe(UPLOADED);
+    expect(asked(<PlayerAvatar place="results" src={UPLOADED} loadout={undefined} />)).toBe(`${UPLOADED}&s=96`);
+    expect(asked(<PlayerAvatar place="lobby" src={UPLOADED} loadout={undefined} />)).toBe(UPLOADED);
   });
 });

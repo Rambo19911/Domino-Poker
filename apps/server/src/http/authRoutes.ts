@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { GAME_LANGUAGES } from "@domino-poker/shared";
+import { AVATAR_SIZES, FULL_AVATAR_SIZE, GAME_LANGUAGES, type AvatarSize } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { emailField, passwordField, usernameField } from "../auth/authFields.js";
@@ -143,7 +143,8 @@ export function createAuthHandler(options: AuthRoutesOptions): AuthHandler {
   const profileLimiter = new RateLimiter(20, 15 * 60_000, options.clock);
 
   return async (request, response) => {
-    const path = new URL(request.url ?? "/", "http://localhost").pathname;
+    const url = new URL(request.url ?? "/", "http://localhost");
+    const path = url.pathname;
     if (!path.startsWith("/auth/")) {
       return false;
     }
@@ -221,7 +222,7 @@ export function createAuthHandler(options: AuthRoutesOptions): AuthHandler {
       } else if (request.method === "POST" && path === "/auth/avatar") {
         await handleAvatarUpload(request, response, options.auth, avatarLimiter, options.trustProxy);
       } else if (request.method === "GET" && path.startsWith("/auth/avatar/")) {
-        await handleAvatarFetch(response, options.auth, path.slice("/auth/avatar/".length));
+        await handleAvatarFetch(response, options.auth, path.slice("/auth/avatar/".length), url.searchParams);
       } else {
         writeJson(response, 404, { error: "not_found" });
       }
@@ -624,11 +625,24 @@ async function handleAvatarUpload(
   writeJson(response, 200, { user: { ...user, avatar: "custom", avatarVersion } });
 }
 
+/** `?s=`: the size asked for. Without it the whole picture, as the release before asks; `undefined`: no such size. */
+function avatarSizeOf(params: URLSearchParams): AvatarSize | undefined {
+  const asked = params.getAll("s");
+  if (asked.length === 0) return FULL_AVATAR_SIZE;
+  return AVATAR_SIZES.find((size) => asked.length === 1 && asked[0] === String(size));
+}
+
 async function handleAvatarFetch(
   response: ServerResponse,
   auth: AuthService,
-  rawAddress: string
+  rawAddress: string,
+  params: URLSearchParams
 ): Promise<void> {
+  const size = avatarSizeOf(params);
+  if (size === undefined) {
+    writeJson(response, 400, { error: "invalid_size" });
+    return;
+  }
   // The account's public key, or its id: which of them it was must not show in the answer.
   let address: string;
   try {
@@ -642,7 +656,7 @@ async function handleAvatarFetch(
     writeJson(response, 404, { error: "not_found" });
     return;
   }
-  const avatar = await auth.getAvatarUpload(address);
+  const avatar = await auth.getAvatarUpload(address, size);
   if (!avatar) {
     writeJson(response, 404, { error: "not_found" });
     return;

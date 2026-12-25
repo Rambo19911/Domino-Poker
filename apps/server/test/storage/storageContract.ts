@@ -2468,6 +2468,26 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await storage.findAvatarPicture("user-1")).toBeUndefined();
         expect(await query(`SELECT id FROM users WHERE public_key = '${publicKey}'`)).toEqual([]);
       });
+
+      it("keeps small copies of the picture there is, not of one since replaced", async () => {
+        await storage.createUser(makeUser());
+        const copies = { 48: new Uint8Array([48]), 96: new Uint8Array([96]) };
+        const first = { userId: "user-1", ...picture };
+        const second = { ...first, bytes: new Uint8Array([2]), updatedAt: picture.updatedAt + 1 };
+        expect(await storage.findSmallAvatar("user-1", 48)).toBeUndefined();
+        await storage.setUserAvatar(first);
+        expect(await storage.findSmallAvatar("user-1", 48)).toEqual({ kind: "missing", source: first });
+
+        await storage.keepSmallAvatars(first, copies);
+        expect(await storage.findSmallAvatar("user-1", 48)).toEqual({ kind: "kept", bytes: copies[48] });
+        expect(await storage.findSmallAvatar("user-1", 96)).toEqual({ kind: "kept", bytes: copies[96] });
+
+        await storage.setUserAvatar(second);
+        expect(await storage.findSmallAvatar("user-1", 96)).toEqual({ kind: "missing", source: second });
+        // Made of the first by a request that was still at it when the second came.
+        await storage.keepSmallAvatars(first, copies);
+        expect(await storage.findSmallAvatar("user-1", 96)).toEqual({ kind: "missing", source: second });
+      });
     });
 
     describe("chat blocked words (Phase 3.2)", () => {

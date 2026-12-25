@@ -10,7 +10,7 @@
     "migrate": "node dist/storage/migrate.js",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage.enabled --coverage.provider=v8 --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.include=\"src/**/*.ts\"",
-    "test:postgres": "vitest run test/storage/storageContract.test.ts test/storage/PostgresStorage.integration.test.ts test/storage/pgPool.integration.test.ts test/storage/migrations.integration.test.ts test/storage/coinConcurrency.integration.test.ts test/net/PostgresEventBus.integration.test.ts test/update/shutdownMoney.integration.test.ts test/daily/ test/cup/ test/classic/",
+    "test:postgres": "vitest run test/storage/storageContract.test.ts test/storage/PostgresStorage.integration.test.ts test/storage/pgPool.integration.test.ts test/storage/migrations.integration.test.ts test/storage/coinConcurrency.integration.test.ts test/net/PostgresEventBus.integration.test.ts test/update/shutdownMoney.integration.test.ts test/daily/ test/cup/ test/classic/ test/http/avatarSizes.integration.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

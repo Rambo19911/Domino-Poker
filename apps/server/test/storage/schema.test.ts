@@ -37,7 +37,8 @@ const EXPECTED_IDS = [
   "0032_solo_games",
   "0033_daily_pyramid",
   "0034_daily_wheel",
-  "0035_all_fives"
+  "0035_all_fives",
+  "0036_avatar_sizes"
 ];
 
 const SHARED_TABLES = [

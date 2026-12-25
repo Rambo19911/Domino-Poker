@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
-import { normalizeAvatar } from "../../src/auth/avatarImage.js";
+import { normalizeAvatar, smallAvatars } from "../../src/auth/avatarImage.js";
 import { jpeg512, webpAlpha512, webpLossy512, webpLossy600 } from "./imageFixtures.js";
 
 describe("normalizeAvatar", () => {
@@ -37,5 +37,26 @@ describe("normalizeAvatar", () => {
     expect(await normalizeAvatar(webpLossy600)).toBeUndefined();
     expect(await normalizeAvatar(animated)).toBeUndefined();
     expect(await normalizeAvatar(Buffer.from("definitely-not-an-image"))).toBeUndefined();
+  });
+});
+
+describe("smallAvatars", () => {
+  it("are 48 and 96 px WebP, cropped square as the round avatar shows them", async () => {
+    // Three bands: green, red, blue. The circle shows the square in the middle only, which is red.
+    const band = (background: string) => sharp({ create: { width: 100, height: 100, channels: 3, background } }).png().toBuffer();
+    const wide = await sharp({ create: { width: 300, height: 100, channels: 3, background: "red" } })
+      .composite([{ input: await band("green"), left: 0, top: 0 }, { input: await band("blue"), left: 200, top: 0 }])
+      .webp({ lossless: true }).toBuffer();
+    const small = (await smallAvatars(wide))!;
+    for (const size of [48, 96] as const) {
+      expect(await sharp(small[size]).metadata()).toMatchObject({ format: "webp", width: size, height: size });
+      const { channels } = await sharp(small[size]).stats();
+      expect(channels[0]!.mean).toBeGreaterThan(200);
+      expect(Math.max(channels[1]!.mean, channels[2]!.mean)).toBeLessThan(30);
+    }
+  });
+
+  it("of what is no picture are none", async () => {
+    expect(await smallAvatars(Buffer.from("definitely-not-an-image"))).toBeUndefined();
   });
 });

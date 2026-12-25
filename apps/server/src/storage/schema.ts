@@ -1289,6 +1289,20 @@ ${classicStatsTable(t, "fives_user_stats")}
 }
 
 /**
+ * 0036: the small copies of an uploaded avatar, beside it in its row, so that they go when it goes.
+ * `small_of` is the `updated_at` of the picture they were made of: the release before replaces a
+ * picture without knowing of its copies, and they must not outlive it. Only adds, all nullable.
+ */
+function avatarSizesSchema(t: DialectTypes, dialect: SchemaDialect): string {
+  const addColumn = dialect === "pg" ? "ADD COLUMN IF NOT EXISTS" : "ADD COLUMN";
+  return `
+  ALTER TABLE user_avatars ${addColumn} bytes_48 ${t.bytes};
+  ALTER TABLE user_avatars ${addColumn} bytes_96 ${t.bytes};
+  ALTER TABLE user_avatars ${addColumn} small_of ${t.bigint};
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1348,6 +1362,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0032_solo_games", up: soloGamesSchema(t) },
     { id: "0033_daily_pyramid", up: dailyPyramidSchema(t) },
     { id: "0034_daily_wheel", up: dailyWheelSchema(t) },
-    { id: "0035_all_fives", up: allFivesSchema(t, dialect) }
+    { id: "0035_all_fives", up: allFivesSchema(t, dialect) },
+    { id: "0036_avatar_sizes", up: avatarSizesSchema(t, dialect) }
   ];
 }

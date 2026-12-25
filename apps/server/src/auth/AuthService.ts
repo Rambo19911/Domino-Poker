@@ -2,14 +2,17 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 import {
   DEFAULT_AVATAR_ID,
+  FULL_AVATAR_SIZE,
   isValidAvatarId,
   publicAvatarKey,
   titleForWins,
+  type AvatarSize,
   type GameLanguage,
   type PublicKey,
   type TitleId
 } from "@domino-poker/shared";
 
+import { smallAvatars } from "./avatarImage.js";
 import type { AuthStore, AvatarPicture, StoredUser, UserRecord } from "./AuthStore.js";
 import type { EmailLocale, EmailSender } from "./EmailSender.js";
 import { hashPassword, verifyPassword } from "./passwords.js";
@@ -340,9 +343,19 @@ export class AuthService {
     return now;
   }
 
-  /** The uploaded picture at an address (`AuthStore.findAvatarPicture`); `undefined` when there is none. */
-  async getAvatarUpload(address: string): Promise<AvatarPicture | undefined> {
-    return this.store.findAvatarPicture(address);
+  /**
+   * The uploaded picture at an address (`AuthStore.findAvatarPicture`); `undefined` when there is none.
+   * Its small copies are made when one is first asked for. A picture that cannot be read is served whole.
+   */
+  async getAvatarUpload(address: string, size: AvatarSize = FULL_AVATAR_SIZE): Promise<AvatarPicture | undefined> {
+    if (size === FULL_AVATAR_SIZE) return this.store.findAvatarPicture(address);
+    const found = await this.store.findSmallAvatar(address, size);
+    if (found === undefined) return undefined;
+    if (found.kind === "kept") return { contentType: "image/webp", bytes: found.bytes };
+    const copies = await smallAvatars(found.source.bytes);
+    if (copies === undefined) return found.source;
+    await this.store.keepSmallAvatars(found.source, copies);
+    return { contentType: "image/webp", bytes: copies[size] };
   }
 
   /** Vai paroles atjaunošana pa e-pastu ir konfigurēta (ir e-pasta senderis). */

@@ -24,6 +24,16 @@ export function isValidAvatarId(id: string): boolean {
   return avatarIdSet.has(id);
 }
 
+/**
+ * An uploaded avatar's sizes, in pixels of its side. The largest is the picture itself; the small
+ * ones are copies for places that show it small: a cup's list can have a thousand at once.
+ */
+export const SMALL_AVATAR_SIZES = [48, 96] as const;
+export const FULL_AVATAR_SIZE = 512;
+export const AVATAR_SIZES = [...SMALL_AVATAR_SIZES, FULL_AVATAR_SIZE] as const;
+export type SmallAvatarSize = (typeof SMALL_AVATAR_SIZES)[number];
+export type AvatarSize = (typeof AVATAR_SIZES)[number];
+
 /** Publiskais ceļš avatara SVG failam (Next.js `public/`). */
 export function avatarFilePath(id: string): string {
   return `/assets/avatars/${id}.svg`;

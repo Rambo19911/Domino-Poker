@@ -2,6 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 
+import { sizedAvatar } from "../../lib/auth/avatarUrl";
 import { LivePicture, type Cue } from "./LivePicture";
 
 /** How a face moves at a table. */
@@ -18,8 +19,8 @@ export function LiveFaces({ faces, children }: { readonly faces: ReadonlyMap<str
   return <LiveFacesContext value={faces}>{children}</LiveFacesContext>;
 }
 
-/** The picture in an avatar's circle. */
-export function FacePicture({ src, className }: { readonly src: string; readonly className: string | undefined }) {
+/** The picture in an avatar's circle, `shownPx` wide. */
+export function FacePicture({ src, className, shownPx }: { readonly src: string; readonly className: string | undefined; readonly shownPx: number }) {
   const live = useContext(LiveFacesContext).get(src);
-  return live === undefined ? <img className={className} src={src} alt="" aria-hidden="true" /> : <LivePicture className={className} still={src} {...live} />;
+  return live === undefined ? <img className={className} src={sizedAvatar(src, shownPx)} alt="" aria-hidden="true" /> : <LivePicture className={className} still={src} {...live} />;
 }

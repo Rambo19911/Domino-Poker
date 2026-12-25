@@ -1,6 +1,7 @@
 import type { PublicLoadout, RankBadgeId } from "@domino-poker/shared";
 import type { CSSProperties, ReactNode } from "react";
 
+import { sizedAvatar } from "../lib/auth/avatarUrl";
 import { shownTitle } from "../lib/auth/titleLabel";
 import { MP_MOBILE_SIZE } from "../lib/mp/mobileLayout";
 import { frameArt, framePath, type FrameArt } from "../lib/store/shopArt";
@@ -106,7 +107,7 @@ export function PlayerAvatar(props: PlayerAvatarProps) {
   const opener = props.onOpen === undefined || props.openLabel === undefined ? null : <OpenPlayer onOpen={props.onOpen} openLabel={props.openLabel} />;
   const frame = wornFrame(loadout);
   if (wrap === undefined) {
-    const image = <ListPicture className={circle} src={src} ring={frame && ringOf(frame, size)} size={props.listSize} isOwn={props.isOwn} />;
+    const image = <ListPicture className={circle} src={src && sizedAvatar(src, props.listSize ?? size)} ring={frame && ringOf(frame, size)} size={props.listSize} isOwn={props.isOwn} />;
     return opener === null ? image : <div className="opensPlayer">{image}{opener}</div>;
   }
   const framed = frame !== undefined && size >= SMALLEST_PICTURED;
@@ -125,7 +126,7 @@ export function PlayerAvatar(props: PlayerAvatarProps) {
         aria-label={props.label}
         aria-hidden={place === "waitingRoom" || undefined}
       >
-        {src === null ? props.instead : <FacePicture className={picture} src={src} />}
+        {src === null ? props.instead : <FacePicture className={picture} src={src} shownPx={size} />}
         {framed || plated ? null : caption}
       </div>
       {framed ? (

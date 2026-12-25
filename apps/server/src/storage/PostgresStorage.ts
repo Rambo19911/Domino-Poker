@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { QueryResult, QueryResultRow } from "pg";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { publicAvatarKey, type BossTicketTier, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SpVariant, type WheelSpin } from "@domino-poker/shared";
+import { publicAvatarKey, type BossTicketTier, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SmallAvatarSize, type SpVariant, type WheelSpin } from "@domino-poker/shared";
 
 import {
   ADMIN_LOGIN_CODE_ID,
@@ -144,6 +144,8 @@ import type {
   AvatarPicture,
   CreateUserResult,
   CustomAvatarRecord,
+  SmallAvatarLookup,
+  SmallAvatars,
   LeaderboardEntryRecord,
   PasswordResetTokenRecord,
   ProfileUpdate,
@@ -938,6 +940,22 @@ export class PostgresStorage
     const result = await this.pool.query<{ content_type: string; bytes: Buffer }>(AVATAR_PICTURE_SQL, [address]);
     const row = result.rows[0];
     return row && { contentType: row.content_type, bytes: new Uint8Array(row.bytes) };
+  }
+
+  async findSmallAvatar(address: string, size: SmallAvatarSize): Promise<SmallAvatarLookup | undefined> {
+    const result = await this.pool.query<SmallAvatarRow>(smallAvatarSql(size), [address]);
+    const row = result.rows[0];
+    if (row === undefined) return undefined;
+    const bytes = new Uint8Array(row.bytes);
+    if (row.kept) return { kind: "kept", bytes };
+    return { kind: "missing", source: { userId: row.user_id, contentType: row.content_type, bytes, updatedAt: Number(row.updated_at) } };
+  }
+
+  async keepSmallAvatars({ userId, updatedAt }: Pick<CustomAvatarRecord, "userId" | "updatedAt">, copies: SmallAvatars): Promise<void> {
+    await this.pool.query(
+      `UPDATE user_avatars SET bytes_48 = $3, bytes_96 = $4, small_of = updated_at WHERE user_id = $1 AND updated_at = $2`,
+      [userId, updatedAt, Buffer.from(copies[48]), Buffer.from(copies[96])]
+    );
   }
 
   async getUserAvatar(userId: string): Promise<CustomAvatarRecord | undefined> {
@@ -2399,6 +2417,18 @@ function isUniqueViolation(error: unknown): boolean {
 const USER_SELECT = `SELECT id, username, username_norm, email, email_norm, password_hash, avatar, created_at, updated_at, public_key FROM users`;
 /** One statement for both kinds of address: see `AuthStore.findAvatarPicture`. */
 const AVATAR_PICTURE_SQL = `SELECT a.content_type, a.bytes FROM users u JOIN user_avatars a ON a.user_id = u.id WHERE u.id = $1 OR u.public_key = $1`;
+/** The small copy where it is of the picture there now, else that picture. One statement for both kinds of address, as above. */
+const smallAvatarSql = (size: SmallAvatarSize): string => `SELECT a.user_id, a.content_type, a.updated_at, a.small_of = a.updated_at AS kept,
+  CASE WHEN a.small_of = a.updated_at THEN a.bytes_${size} ELSE a.bytes END AS bytes
+  FROM users u JOIN user_avatars a ON a.user_id = u.id WHERE u.id = $1 OR u.public_key = $1`;
+
+interface SmallAvatarRow {
+  readonly user_id: string;
+  readonly content_type: string;
+  readonly updated_at: number | string;
+  readonly kept: boolean | null;
+  readonly bytes: Buffer;
+}
 
 interface UserRow {
   readonly id: string;
