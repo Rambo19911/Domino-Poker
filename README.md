@@ -18,10 +18,8 @@ installable web app that works on desktop and mobile. One tap on the lobby wheel
 whole lobby to **Classic Domino** or **All Fives**, against bots or in open rooms.
 
 **Status.** This is the codebase behind [domino-poker.com](https://domino-poker.com/) — a
-complete, playable game that is actively maintained and refined. `main` holds the core
-game; the branches add to it one after another: `feat/weekly-cup` the Weekly Challenge,
-`feat/classic-domino` Classic Domino, `feat/economy` the store as it is today, and
-`feat/expansion-2` the Daily Pyramid, the Daily Wheel, the Domino Tree and All Fives. The live site runs the newest one that is released. It is built and maintained by a **single developer, in their spare
+complete, playable game that is actively maintained and refined. `main` holds all of it, up to
+the newest release, which is what the live site runs. It is built and maintained by a **single developer, in their spare
 time**. Contributions are welcome (see [Contributing](#contributing)).
 
 **An original game.** Domino Poker's ruleset is **original** — designed from scratch by the
@@ -728,27 +726,27 @@ per-player statistics; the Boss Arena; player cards with trophies; reactions, st
 seasonal collections; an analysis of every bid and tile of finished games; a 21-language UI; email-based password reset; an internal
 admin/moderation portal; an installable PWA with a responsive desktop/mobile UI.
 
-**Weekly Challenge** (`feat/weekly-cup`): a weekly live knockout tournament with
+**Weekly Challenge**: a weekly live knockout tournament with
 registration, check-in, patrons, an adaptive bracket, autopilot, spectators, table chat, a champions
 history and an admin page for emergency control.
 
-**Classic Domino** (`feat/classic-domino`): matches against three bots at three levels, open
+**Classic Domino**: matches against three bots at three levels, open
 rooms with entry fees, spectators, table chat and rematches, its own leaderboard and
 statistics, first-match hints and a public rules page in 21 languages.
 
-**Daily Pyramid** (`feat/expansion-2`): one deal a day for everyone, the list of the day, coins
+**Daily Pyramid**: one deal a day for everyone, the list of the day, coins
 for clearing it, practice at three levels and a public rules page in 21 languages.
 
-**Daily Wheel** (`feat/expansion-2`): a free spin for a finished game, up to three a day, a golden
+**Daily Wheel**: a free spin for a finished game, up to three a day, a golden
 spin for every seventh day with one, and the daily and weekly tasks in the same window.
 
-**Domino Tree** (`feat/expansion-2`): planted and grown in five steps for coins, a fruit with coins
+**Domino Tree**: planted and grown in five steps for coins, a fruit with coins
 for every day with a finished game, and its place on the player card.
 
-**All Fives** (`feat/expansion-2`): matches against the three bots, open rooms with entry fees, its
+**All Fives**: matches against the three bots, open rooms with entry fees, its
 own leaderboard and statistics, first-match hints and a public rules page in 21 languages.
 
-**Update service** (`feat/update-service`): releases that wait for a quiet moment, the countdown
+**Update service**: releases that wait for a quiet moment, the countdown
 and refunds, What's new in 21 languages and the admin page for updates. Tested on a fake
 VPS; the live site runs on it since version 8.4, and 8.5 was the first release it switched by itself.
 
